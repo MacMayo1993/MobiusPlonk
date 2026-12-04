@@ -2,15 +2,12 @@ import type { Face, PartId } from '../core/index.ts';
 
 /** Colours from the design document's art direction. Presentation-only. */
 export const PALETTE = {
-  paper: 0xf3efe6,
-  enamel: 0xf6f1e6,
   brass: 0xd4a94f,
   cobalt: 0x1f5ae0,
   vermilion: 0xe8431f,
   mint: 0x3ddc97,
-  /** The cabinet's machined frame and the room around it. */
+  /** The cabinet's machined frame. */
   graphite: 0x1a202c,
-  ink: 0x07090d,
   /** Pale blue-white light: etched glass, idle rail slots. */
   etch: 0xbfd6ff,
   /** Brass light, for flashes. */
