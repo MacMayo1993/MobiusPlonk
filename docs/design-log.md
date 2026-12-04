@@ -11,6 +11,8 @@ two disagree.
 The Contract now runs from a title screen through five rounds and the workshop to a win, a
 loss or Endless. Where GDD §3–5 left details open:
 
+![Phone screens, left to right: the title screen over the demo board, the workshop, placing a part with teal rings on open sockets and amber rings on occupied ones, and the Contract complete screen](game-loop.jpg)
+
 - **Workshop.** The draft offers three parts and one is free. The shop holds two relics and
   one part. A shop part is paid for when it is placed, so backing out of a placement costs
   nothing. Placing on an occupied peg asks first and the old part is gone, with no refund. A
