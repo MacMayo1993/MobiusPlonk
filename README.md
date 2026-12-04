@@ -15,8 +15,11 @@ Milestone 1 in progress. Drops are fully simulated and play back in three.js: th
 parts and relics, both bin rows, and the round rules. Flipped (vermilion) discs fall upward
 and land in the top row. The cabinet is lit in 3D with shadows and bloom; when a disc goes
 through a rail, the board turns translucent and a ghost rides the Möbius band round the back
-until the disc returns flipped. Five rounds of drops on the starting board are playable; the workshop
-is next. See [docs/architecture.md](docs/architecture.md#9-build-order-gdd-12) for the build
+until the disc returns flipped. The whole Contract is playable: a title screen, five rounds
+with a workshop between them (free draft pick, relics and parts to buy, reroll, undo, peg
+placement including the two-socket Stitch Pair), a win or a loss, then Endless. Saves,
+settings, records, pause, help with a parts and relics codex, and synthesised sound are in.
+The Night Mint (Milestone 2) is next. See [docs/architecture.md](docs/architecture.md#9-build-order-gdd-12) for the build
 order and [docs/design-log.md](docs/design-log.md) for decisions since the design document.
 
 ## Getting started
@@ -25,11 +28,12 @@ Requires Node 22.18+ and npm 11 (Node 24 ships with it; on Node 22 run `npm i -g
 
 ```sh
 npm ci
-npm run dev          # http://localhost:5173  (add ?seed=123 for a fixed Contract)
+npm run dev          # http://localhost:5173  (add ?seed=123 to fix the next new Contract)
 ```
 
 Pick a chute with the buttons or arrow keys; Space or the Drop button launches, and skips a
-drop in progress.
+drop in progress. In the workshop, tap a card to take or buy it, then tap a glowing peg (or
+use the arrow keys and Enter, or the socket list) to install a part. Escape pauses.
 
 | Script                       | Does                                                                |
 | ---------------------------- | ------------------------------------------------------------------- |
@@ -45,9 +49,11 @@ drop in progress.
 ```
 src/core/      rules, simulation, content, run state; pure and deterministic
 tools/         Node scripts over core (balance sweeps)
-src/render/    three.js scene and drop playback
-src/ui/        DOM HUD and menus
-src/app/       entry point, store, wiring
+src/render/    three.js scene, drop playback, effects, placement picking
+src/ui/        DOM HUD, workshop, menus and dialogs
+src/audio/     synthesised sound driven by drop events
+src/platform/  browser storage
+src/app/       entry point, controller, settings, records, wiring
 prototype/     the original single-file prototype and its baseline harness
 docs/          design document and architecture
 ```

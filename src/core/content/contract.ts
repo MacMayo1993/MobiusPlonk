@@ -2,6 +2,8 @@
  * The five-round Contract and its economy. Section 5 of the design document.
  */
 
+import type { PartId } from './parts.ts';
+
 export type RoundRuleId = 'highTension' | 'parityAudit';
 
 export interface RoundDef {
@@ -66,3 +68,20 @@ export const ENDLESS = {
   quotaGrowthMilli: 2150,
   roundTo: 50,
 } as const;
+
+/** Draft quality rules (GDD §5). */
+export const DRAFT = {
+  /** Parts that change where a disc goes. The first standard workshop always offers one. */
+  routing: ['seamMagnet', 'brassBumper', 'inverterGate', 'splitterPrism'],
+  /** Parts that send a disc through a rail. Offered before the audit round if the board has none. */
+  physicalRouting: ['seamMagnet'],
+  /** The workshop (by the round it leads into) that must offer a routing part. */
+  routingRound: 2,
+  /** The workshop that must offer physical routing when the board lacks it. */
+  physicalRoutingRound: 5,
+} as const satisfies {
+  routing: readonly PartId[];
+  physicalRouting: readonly PartId[];
+  routingRound: number;
+  physicalRoutingRound: number;
+};

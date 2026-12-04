@@ -1,0 +1,174 @@
+/**
+ * Run state: one serialisable value describing a Contract in progress. Only `step` changes it.
+ * docs/architecture.md §4.7.
+ */
+
+import { buildPegs, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
+import { ECONOMY, ENDLESS, ROUNDS, type RoundRuleId } from '../content/contract.ts';
+import type { PartId } from '../content/parts.ts';
+import { RELICS, type RelicId } from '../content/relics.ts';
+
+export type Phase = 'aiming' | 'workshop' | 'placing' | 'won' | 'lost';
+
+export interface Placement {
+  readonly pegId: number;
+  readonly part: PartId;
+}
+
+/** A part waiting for a socket: drafted (free) or bought (paid when placed). */
+export interface Pending {
+  readonly source: 'draft' | 'shop';
+  readonly part: PartId;
+  readonly price: number;
+}
+
+/** What undo restores: everything a workshop action can change. */
+export interface WorkshopSnapshot {
+  readonly cash: number;
+  readonly placements: readonly Placement[];
+  readonly relics: readonly RelicId[];
+  readonly draftTaken: boolean;
+  readonly shopRelics: readonly RelicId[];
+  readonly shopPart: PartId | null;
+  readonly partsInstalled: number;
+}
+
+export interface Workshop {
+  /** The round this workshop leads into. */
+  readonly nextRound: number;
+  /** Cash paid for clearing the round (already in the wallet). */
+  readonly pay: number;
+  /** Three distinct parts; one may be taken for free. */
+  readonly draft: readonly PartId[];
+  readonly draftTaken: boolean;
+  /** Relics still for sale (bought ones leave the shelf). */
+  readonly shopRelics: readonly RelicId[];
+  /** The shop's part, or null once bought. */
+  readonly shopPart: PartId | null;
+  readonly rerolls: number;
+  readonly pending: Pending | null;
+  readonly undo: readonly WorkshopSnapshot[];
+}
+
+export interface RunStats {
+  readonly drops: number;
+  readonly bestDrop: number;
+  readonly totalScore: number;
+  readonly crossings: number;
+  readonly partsInstalled: number;
+  readonly cashEarned: number;
+}
+
+export interface RunState {
+  readonly seed: number;
+  readonly cabinetId: string;
+  readonly phase: Phase;
+  /** 1-based. Rounds past the last standard round are Endless. */
+  readonly round: number;
+  readonly roundScore: number;
+  readonly dropsLeft: number;
+  /** Drops launched this round; part of each drop's seed path. */
+  readonly dropIndex: number;
+  readonly chute: number;
+  readonly cash: number;
+  readonly roundsCleared: number;
+  /** Installed parts, ordered by peg id. */
+  readonly placements: readonly Placement[];
+  /** Owned relics in purchase order. */
+  readonly relics: readonly RelicId[];
+  readonly workshop: Workshop | null;
+  /** True once round five is beaten; stays true through Endless. */
+  readonly won: boolean;
+  readonly stats: RunStats;
+}
+
+export interface RoundInfo {
+  readonly number: number;
+  readonly name: string;
+  readonly quota: number;
+  readonly rule: RoundRuleId | null;
+  readonly brief: string;
+  readonly endless: boolean;
+}
+
+/** The next Endless quota: the last one × 2.15, rounded to the nearest 50 (halves up). */
+export function nextEndlessQuota(quota: number): number {
+  const unit = ENDLESS.roundTo * 1000;
+  return Math.floor((quota * ENDLESS.quotaGrowthMilli + unit / 2) / unit) * ENDLESS.roundTo;
+}
+
+export function roundInfo(round: number): RoundInfo {
+  const standard = ROUNDS[round - 1];
+  if (standard) return { ...standard, number: round, endless: false };
+  const depth = round - ROUNDS.length;
+  let quota = ROUNDS[ROUNDS.length - 1]!.quota;
+  for (let i = 0; i < depth; i++) quota = nextEndlessQuota(quota);
+  return {
+    number: round,
+    name: `Endless ${depth}`,
+    quota,
+    rule: null,
+    brief: 'Each Endless quota is 2.15× the last. How far can the board go?',
+    endless: true,
+  };
+}
+
+/** Drops at the start of a round: the base five, plus the Extra Token's. */
+export function dropsForRound(relics: readonly RelicId[]): number {
+  return (
+    ECONOMY.dropsPerRound + (relics.includes('extraToken') ? RELICS.extraToken.params.drops : 0)
+  );
+}
+
+/** Discs launched by the next drop: Twin Hopper doubles the last drop of a round. */
+export function discsForDrop(state: RunState): 1 | 2 {
+  return state.relics.includes('twinHopper') && state.dropsLeft === 1 ? 2 : 1;
+}
+
+export function placementMap(placements: readonly Placement[]): Map<number, PartId> {
+  return new Map(placements.map((p) => [p.pegId, p.part]));
+}
+
+export function sortPlacements(map: ReadonlyMap<number, PartId>): Placement[] {
+  return [...map].sort((a, b) => a[0] - b[0]).map(([pegId, part]) => ({ pegId, part }));
+}
+
+export const EMPTY_STATS: RunStats = {
+  drops: 0,
+  bestDrop: 0,
+  totalScore: 0,
+  crossings: 0,
+  partsInstalled: 0,
+  cashEarned: 0,
+};
+
+/** A fresh Contract: round one, starting cash, the cabinet's starter parts. */
+export function startContract(
+  seed: number,
+  chute = 2,
+  cabinet: Cabinet = STARTER_CABINET,
+): RunState {
+  const pegs = buildPegs(cabinet);
+  const map = new Map<number, PartId>();
+  for (const { row, col, part } of cabinet.starterParts) {
+    const peg = pegs.find((p) => p.row === row && p.col === col);
+    if (peg) map.set(peg.id, part);
+  }
+  return {
+    seed: seed >>> 0,
+    cabinetId: cabinet.id,
+    phase: 'aiming',
+    round: 1,
+    roundScore: 0,
+    dropsLeft: dropsForRound([]),
+    dropIndex: 0,
+    chute: Math.max(0, Math.min(cabinet.chutes - 1, chute)),
+    cash: ECONOMY.startingCash,
+    roundsCleared: 0,
+    placements: sortPlacements(map),
+    relics: [],
+    workshop: null,
+    won: false,
+    stats: EMPTY_STATS,
+  };
+}

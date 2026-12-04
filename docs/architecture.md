@@ -35,8 +35,8 @@ flowchart LR
   SIM -- DropResult --> RUN
   RUN -- new RunState --> CTRL
   CTRL -- save --> STORE[("platform: storage")]
-  CTRL -- state --> APPSTORE["app: store"]
-  APPSTORE --> UI
+  CTRL -- state --> MAIN["app: main (shown state)"]
+  MAIN -- models --> UI
   CTRL -- DropResult --> PB["render: playback"]
   PB -- disc positions --> SCENE["render: three.js scene"]
   PB -- events as they play --> FX["render/fx, audio"]
@@ -46,8 +46,8 @@ What this buys:
 
 - **Speed, skip and replay cannot change outcomes.** They are playback rates over a result that
   already exists. Frame rate cannot either: the simulation never sees frame time.
-- **Crash recovery is simple.** The save already holds the result; on resume the game plays it
-  once or skips to the settled board.
+- **Crash recovery is simple.** The save already holds the result; on resume the game shows
+  the settled board (replaying the unseen drop once is still to do).
 - **One source of truth for explanations.** The end-of-drop strip, the "most valuable
   interaction" replay (GDD §1), analytics and tests all read the same ledger.
 - **One simulation everywhere.** The game, the balance runner and the Night Mint calibration
@@ -60,10 +60,10 @@ src/
   core/       Rules, simulation, content and run state. Pure TypeScript.
   render/     three.js scene, drop playback, visual effects.
   ui/         DOM HUD, workshop, menus.
-  audio/      Web Audio, driven by ledger events.               (to build)
+  audio/      Web Audio, driven by ledger events.
   meta/       Night Mint: blueprints, calibration, idle brass.  (to build, Milestone 2)
-  platform/   Storage, clock, analytics, ads, purchases.        (to build)
-  app/        Entry point, store, controller. Wires everything together.
+  platform/   Storage now; clock, analytics, ads, purchases later.
+  app/        Entry point, controller, settings, records. Wires everything together.
 tools/        Node scripts that import core: balance sweeps.
 prototype/    The original single-file prototype, frozen, plus a baseline harness.
 ```
@@ -205,13 +205,17 @@ running totals at any frame and the presentation never computes a score. Events 
 processing order (4.4); a scoring contact is followed by its markers (gate flip, split, Stitch),
 then the pulses it caused, then relic effects. Tests assert on ledgers.
 
-### 4.7 Run state (`core/run`, to build)
+### 4.7 Run state (`core/run`, exists)
 
 One serialisable `RunState`, changed only by a pure step function:
 
 ```ts
-function step(state: RunState, command: Command): { state: RunState; drop?: DropResult };
+function step(state: RunState, command: Command): StepResult;
+// StepResult = { state, drop?, outcome?: 'continue' | 'cleared' | 'won' | 'lost', rejected? }
 ```
+
+A refused command returns the state unchanged with a reason, so the UI can offer every button
+and let `step` decide.
 
 ```mermaid
 stateDiagram-v2
@@ -228,11 +232,22 @@ stateDiagram-v2
 ```
 
 - `launch` simulates the drop and folds its settlement and cash into the state in one step: the
-  commit. The state records the last drop and whether it has been shown, so a resumed app can
-  play it exactly once.
-- State is immutable. Undo (GDD §3: until the next paid drop) restores the workshop snapshot.
-- The seed plus the command log reproduces a whole run: bug reports, replays and the
-  "highlight one interaction" screen after a loss.
+  commit. Seeds: `drop = deriveSeed(seed, 'drop', round, dropIndex)`; the workshop's offers
+  come from `'draft'` and `'shop'` streams keyed by the round they lead into (and the reroll
+  count), so they are fixed for a seed and never share a drop's stream.
+- Clearing a round pays `clearCash + cashPerUnusedDrop × drops left` and opens the workshop
+  (`run/offers.ts`): three distinct draft parts (one free pick; the first workshop always
+  offers a routing part, and the one before the audit offers a Seam Magnet if the board has no
+  physical routing) and a shop of two unowned relics and one part. A shop part is paid when it
+  is placed, so cancelling a placement costs nothing.
+- A Stitch Pair occupies both outer sockets of one row; placing anything on either socket
+  removes the whole pair (`socketsFor`, `displacedBy`).
+- State is immutable. Each purchase or placement pushes a snapshot; undo pops one. A reroll
+  shows new stock and so clears the undo stack, as does leaving the workshop.
+- Beating round five wins the Contract; `continueEndless` opens a workshop into Endless
+  rounds, whose quotas grow ×2.15 (rounded to 50) and carry no rule.
+- The seed plus the command list reproduces a whole run. Recording that list in saves (for
+  bug reports, replays and the "highlight one interaction" screen) is still to do.
 
 ### 4.8 Content as data (`core/content`, exists)
 
@@ -241,31 +256,36 @@ Parts, relics, rounds, economy and base scoring rules are typed tables transcrib
 exits (GDD §12) is a new `Cabinet` value with `seam: { kind: 'offset' }`, not new code.
 `RULES_VERSION` changes whenever a change alters outcomes for the same seed and inputs.
 
-### 4.9 Saves (`core/save`, to build)
+### 4.9 Saves (`core/save`, exists)
 
-`{ schema, rulesVersion, run, commandLog }` as JSON, written after every committed command.
-Schema migrations are keyed by `schema`. An in-progress Contract continues under the current
-rules; the recorded `rulesVersion` is for analytics and support.
+`{ schema, rulesVersion, run }` as JSON, written by the controller after every accepted
+command, launches included (so a drop is saved before it plays). `decodeRun` checks the shape
+and every id against the content tables and returns null for anything it cannot continue, so a
+corrupt or outdated save is dropped rather than crashing the game. Schema migrations will be
+keyed by `schema`. An in-progress Contract continues under the current rules; the recorded
+`rulesVersion` is for analytics and support. A resumed app shows the state after the last
+committed drop; replaying an unseen drop on resume is still to do.
 
 ## 5. Presentation
 
 ### 5.1 `render/` (three.js)
 
-| Module            | Status   | Job                                                                                                                                                                                                                       |
-| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stage.ts`        | exists   | Full-window renderer, key light with shadows, rim and fill, bloom (`EffectComposer`), DOM label layer. Frames the board inside the HUD's `#board` slot with a view offset. Camera rig: idle sway, lean, trauma shake      |
-| `coords.ts`       | exists   | Cabinet units to world space; frames the visible cabinet                                                                                                                                                                  |
-| `textures.ts`     | exists   | Procedural canvas textures (enamel board, band stripes, glow, shadow, backdrop) with a fixed grain seed                                                                                                                   |
-| `materials.ts`    | exists   | Shared brass and lacquer recipes                                                                                                                                                                                          |
-| `cabinetView.ts`  | exists   | Enamel board (translucent when backlit), brass rails with flash halos, lacquer caps, brass posts (instanced) with part jewels and hit halos, recessed bins, idle disc with aiming light                                   |
-| `mobiusBand.ts`   | exists   | The rest of the Möbius strip behind the board, half-twist across the back. Ghost rides round it for a crossing, with a trail on the band, a light, and a silhouette projected onto the board                              |
-| `discsView.ts`    | exists   | Coin with brass rim, inset enamel faces and a rim nick; rolls as it moves; a face change is a real half-turn; trail in the face colour                                                                                    |
-| `playback.ts`     | exists   | Playhead in ticks, advanced by the (possibly slowed) frame time × 120; interpolates disc paths; emits ledger events as it passes them; `skip()` jumps to the end. The only place where presentation time meets simulation |
-| `director.ts`     | exists   | Ledger events to effects: peg and bin flashes, sparks, popups, shake. Stages the seam crossing (slow motion, backlit board, band ride, paired rail flashes). Owns the playback speed factor                               |
-| `fx/particles.ts` | exists   | Additive sparks in one `Points` draw call: bursts, streaks, rings                                                                                                                                                         |
-| `fx/popups.ts`    | exists   | DOM score popups over the board, capped and self-removing                                                                                                                                                                 |
-| `fx/motes.ts`     | exists   | Ambient dust in the void behind the cabinet                                                                                                                                                                               |
-| `picking.ts`      | to build | Raycast to pegs for placement. The accessible socket list (GDD §8) issues the same command                                                                                                                                |
+| Module            | Status | Job                                                                                                                                                                                                                                                                                                                |
+| ----------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `stage.ts`        | exists | Full-window renderer, key light with shadows, rim and fill, bloom (`EffectComposer`), DOM label layer. Frames the board inside the HUD's `#board` slot with a view offset. Camera rig: idle sway, lean, trauma shake                                                                                               |
+| `coords.ts`       | exists | Cabinet units to world space; frames the visible cabinet                                                                                                                                                                                                                                                           |
+| `textures.ts`     | exists | Procedural canvas textures (enamel board, band stripes, glow, shadow, backdrop) with a fixed grain seed                                                                                                                                                                                                            |
+| `materials.ts`    | exists | Shared brass and lacquer recipes                                                                                                                                                                                                                                                                                   |
+| `cabinetView.ts`  | exists | Enamel board (translucent when backlit), brass rails with flash halos, lacquer caps, brass posts (instanced) with part jewels and hit halos, recessed bins, idle disc with aiming light. Placement: socket rings (teal open, amber replaces a part), a hover ring with a preview jewel, and the Stitch Pair thread |
+| `mobiusBand.ts`   | exists | The rest of the Möbius strip behind the board, half-twist across the back. Ghost rides round it for a crossing, with a trail on the band, a light, and a silhouette projected onto the board                                                                                                                       |
+| `discsView.ts`    | exists | Coin with brass rim, inset enamel faces and a rim nick; rolls as it moves; a face change is a real half-turn; trail in the face colour                                                                                                                                                                             |
+| `playback.ts`     | exists | Playhead in ticks, advanced by the (possibly slowed) frame time × 120; interpolates disc paths; emits ledger events as it passes them; `skip()` jumps to the end. The only place where presentation time meets simulation                                                                                          |
+| `director.ts`     | exists | Ledger events to effects: peg and bin flashes, sparks, popups, shake. Stages the seam crossing (slow motion, backlit board, band ride, paired rail flashes). Owns the playback speed factor                                                                                                                        |
+| `fx/particles.ts` | exists | Additive sparks in one `Points` draw call: bursts, streaks, rings                                                                                                                                                                                                                                                  |
+| `fx/popups.ts`    | exists | DOM score popups over the board, capped and self-removing                                                                                                                                                                                                                                                          |
+| `fx/motes.ts`     | exists | Ambient dust in the void behind the cabinet                                                                                                                                                                                                                                                                        |
+| `picking.ts`      | exists | Nearest peg to the pointer in screen space (projected centres, so it works however the board is framed). The accessible socket list (GDD §8) issues the same command                                                                                                                                               |
+| `prefs.ts`        | exists | The live presentation preferences (reduced motion, popups, flashes), shared by reference so a settings change applies on the next frame                                                                                                                                                                            |
 
 Effects randomness (sparks, shake, motes) uses `Math.random` here and never touches a drop's
 stream. Reduced motion keeps the camera still, drops particles and the band ride, and shows a
@@ -283,27 +303,46 @@ bloom, particles and the ride, never simulation work, so it cannot change outcom
 
 ### 5.2 `ui/` (DOM)
 
-HUD, workshop cards, placement preview, end-of-drop strip, run end, settings, help. Each is a
-plain module, `mount(root, handlers) → { update(model) }`, with no framework yet; add Preact if
-the workshop outgrows that. Settlement is announced through an `aria-live` region; controls
-are at least 44 px; keyboard play works throughout (GDD §8). The HUD sits over the full-window
-canvas; `screenFlash.ts` washes the screen in a face colour from one edge during a crossing.
+Each module is plain DOM, `mount(root, handlers) → { update(model) }`, with no framework; the
+models are built in `app/models.ts`, so `ui` imports only `core`.
 
-### 5.3 `audio/` (to build)
+| Module           | Job                                                                                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hud.ts`         | Pause button, round kicker and name, drops, cash, 1×/2× speed; rule badge (the Parity Audit badge turns green once a disc crosses); quota bar; chips × mult strip; relic tray; `aria-live` status |
+| `aimBar.ts`      | Chute buttons and Drop / Skip (Drop ×2 on a Twin Hopper drop)                                                                                                                                     |
+| `workshop.ts`    | Workshop panel (draft, shop, reroll, undo, start) and the placement bar with the accessible socket `<select>`                                                                                     |
+| `menu.ts`        | Title screen over the attract-mode board: Continue (with a summary of the save), New Contract, How to play, Settings, Records                                                                     |
+| `modal.ts`       | Dialog stack: focus in and back, Tab kept inside, Escape closes; `confirm()` for replace and abandon                                                                                              |
+| `screens.ts`     | Dialog bodies: settings, help with a codex of parts, relics and rounds, records, pause, and the end of a Contract with stats and a tip                                                            |
+| `announce.ts`    | Round intro banners, settle stamps (Round cleared, Out of drops, Contract complete) and toasts                                                                                                    |
+| `screenFlash.ts` | Washes the screen in a face colour from one edge during a crossing                                                                                                                                |
 
-Subscribes to the same event stream as `fx`: pentatonic ticks, a two-note seam phrase across
-the stereo field, a ticket punch on settlement (GDD §8), with a voice budget and separate
-effects, music and haptics settings.
+Controls are at least 44 px and keyboard play works throughout (GDD §8): arrows choose a chute
+or a socket, Space drops or skips, Enter places, Escape pauses or cancels a placement. On wide
+screens the workshop sits beside the board instead of below it.
+
+### 5.3 `audio/` (exists)
+
+`sound.ts` synthesises everything with oscillators and filtered noise, driven by ledger events
+as they play: pentatonic plucks pitched by peg and panned to it, a two-note seam phrase that
+travels from the exit rail to the entry rail, a bin clack, coins for cash, and a ticket punch
+on settlement (GDD §8), plus UI cues. It has a voice budget, starts on the first user gesture,
+and reads the sound and volume settings live. Demo drops behind the menu are silent. Music and
+haptics are still to do.
 
 ## 6. `app/`
 
-- `store.ts` (exists): a small observable store holding run state and UI state (selected
-  panel, playback speed, hover).
-- `controller.ts` (to build): the only place commands run. UI handler → `dispatch(command)` →
-  `core` step → save → store → playback.
-- `main.ts` (exists): wiring. For now it also runs an interim Contract (rounds, quotas, drops,
-  no workshop) that `core/run` will replace. Later: pause on `visibilitychange`; on start, load
-  the save and play an unseen committed drop. `?seed=N` in the URL fixes the Contract seed.
+- `controller.ts`: the only place commands run. UI handler → `dispatch(command)` → `core`
+  step → save (or delete the save when the Contract is lost) → records.
+- `models.ts`: pure builders from run state to UI models (HUD, workshop, sockets, end screen,
+  tips, records). Unit-tested.
+- `settings.ts`, `records.ts`: device settings (speed, motion, flashes, popups, sound, volume)
+  and lifetime bests, stored through `platform/storage.ts`.
+- `main.ts`: wiring and screen flow. The screen shows a `shown` run that lags the committed one
+  while a drop plays: the HUD catches up when the disc lands, then a stamp, then the workshop
+  or the end screen. Pause freezes playback and effects and also opens on `visibilitychange`.
+  Behind the menu, the board plays demo drops on random seeds that no Contract uses. `?seed=N`
+  in the URL fixes the seed of the next new Contract.
 
 ## 7. `platform/` and `meta/` (to build)
 
@@ -311,13 +350,13 @@ The game is free-to-play (design-log.md), following GDD §9-10: free entry, a re
 the Night Mint, and cosmetic purchases. Platform services are interfaces first, one
 implementation per target.
 
-| Service   | Web now               | Later                                                                                              |
-| --------- | --------------------- | -------------------------------------------------------------------------------------------------- |
-| Storage   | `localStorage` (JSON) | IndexedDB, or native storage through a wrapper                                                     |
-| Clock     | `Date.now`            | Rollback-aware time for the Night Mint (GDD §7)                                                    |
-| Analytics | Console or no-op      | A provider, with the GDD §11 event list                                                            |
-| Ads       | None                  | Rewarded Mint claim (GDD §9) through a mediation SDK with a consent flow; needs the native wrapper |
-| Purchases | None                  | One cosmetic cabinet finish, then the Machinist's Case (GDD §9); store APIs via the wrapper        |
+| Service   | Web now                                               | Later                                                                                              |
+| --------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Storage   | `localStorage` (JSON), `platform/storage.ts` (exists) | IndexedDB, or native storage through a wrapper                                                     |
+| Clock     | `Date.now`                                            | Rollback-aware time for the Night Mint (GDD §7)                                                    |
+| Analytics | Console or no-op                                      | A provider, with the GDD §11 event list                                                            |
+| Ads       | None                                                  | Rewarded Mint claim (GDD §9) through a mediation SDK with a consent flow; needs the native wrapper |
+| Purchases | None                                                  | One cosmetic cabinet finish, then the Machinist's Case (GDD §9); store APIs via the wrapper        |
 
 The Night Mint lives in `src/meta/`, depends only on `core`, and runs calibration (24
 `simulateDrop` calls on the calibration stream) in a Web Worker. Ads and purchases never touch
@@ -348,12 +387,13 @@ interrupted claim is credited exactly once (GDD §9).
 2. ~~`core/rules`: all parts and relics, separate crossing and gate counters, Parity Audit reads
    physical crossings.~~ Done.
 3. ~~`tools/balance`: the opening-drop table from the new core.~~ Done.
-4. `core/run`: the Contract step function with quotas, draft, shop, reroll, placement and undo.
-   Replaces the interim loop in `app/main.ts`.
+4. ~~`core/run`: the Contract step function with quotas, draft, shop, reroll, placement and
+   undo.~~ Done, with Endless.
 5. ~~`render/playback`, `discsView`, `fx`, the band and the crossing sequence~~ (done); the
    end-of-drop strip with queued destination, face glyph and event log (GDD §12, first ticket).
-6. Workshop UI; Stitch Pair placement with its lit thread and two-socket preview.
-7. Save and resume; a scripted teaching drop that works with rising discs.
+6. ~~Workshop UI; Stitch Pair placement with its lit thread and two-socket preview.~~ Done.
+7. ~~Save and resume~~ (done, with settings, records, menu, pause, help and audio); a scripted
+   teaching drop that works with rising discs.
 
 **Milestone 2: a board worth keeping** — `meta/` Night Mint: blueprints, three archive slots,
 calibration in a worker, idle accrual with `platform` storage and clock.

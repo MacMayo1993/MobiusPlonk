@@ -1,0 +1,301 @@
+import { buildPegs, type Cabinet, type LedgerEvent } from '../core/index.ts';
+
+/**
+ * Synthesised sound (docs/architecture.md §5.3): no samples, just oscillators and filtered
+ * noise. Contacts are pentatonic plucks panned to the peg; a seam crossing is a two-note phrase
+ * that travels across the stereo field from the exit rail to the entry rail; settlement is a
+ * ticket punch (GDD §8). Driven by ledger events as they play, so it never touches the rules.
+ */
+export interface Sound {
+  /** Browsers only start audio after a user gesture; call from one. */
+  unlock(): void;
+  /** Re-read volume and mute. */
+  refresh(): void;
+  event(event: LedgerEvent): void;
+  cue(cue: UiCue): void;
+}
+
+export type UiCue =
+  'click' | 'buy' | 'place' | 'deny' | 'punch' | 'clear' | 'win' | 'lose' | 'round';
+
+/** Read on every sound, so settings apply at once. */
+export interface SoundPrefs {
+  readonly sound: boolean;
+  /** 0..1 */
+  readonly volume: number;
+}
+
+/** C major pentatonic, from C4. */
+const PENTATONIC = [261.63, 293.66, 329.63, 392.0, 440.0];
+const note = (degree: number): number => {
+  const octave = Math.floor(degree / PENTATONIC.length);
+  const step = degree - octave * PENTATONIC.length;
+  return PENTATONIC[step]! * 2 ** octave;
+};
+
+/** Simultaneous voices allowed before contact ticks start dropping out. */
+const VOICE_BUDGET = 14;
+
+interface ToneOptions {
+  readonly type?: OscillatorType;
+  readonly at?: number;
+  readonly duration?: number;
+  readonly gain?: number;
+  readonly pan?: number;
+  readonly attack?: number;
+  readonly glideTo?: number;
+}
+
+interface NoiseOptions {
+  readonly at?: number;
+  readonly duration?: number;
+  readonly gain?: number;
+  readonly pan?: number;
+  readonly filter: BiquadFilterType;
+  readonly frequency: number;
+  readonly q?: number;
+  readonly sweepTo?: number;
+}
+
+export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
+  const pegs = buildPegs(cabinet);
+  const rowCount = cabinet.rows.length;
+  let ctx: AudioContext | null = null;
+  let master: GainNode | null = null;
+  let noiseBuffer: AudioBuffer | null = null;
+  const voiceEnds: number[] = [];
+
+  const panFor = (x: number): number => Math.max(-0.8, Math.min(0.8, (x / cabinet.width) * 2 - 1));
+
+  const ready = (): AudioContext | null => {
+    if (!prefs.sound || !ctx || !master || ctx.state !== 'running') return null;
+    return ctx;
+  };
+
+  const claimVoice = (now: number, end: number, essential: boolean): boolean => {
+    for (let i = voiceEnds.length - 1; i >= 0; i--)
+      if (voiceEnds[i]! <= now) voiceEnds.splice(i, 1);
+    if (!essential && voiceEnds.length >= VOICE_BUDGET) return false;
+    voiceEnds.push(end);
+    return true;
+  };
+
+  const output = (audio: AudioContext, pan: number): AudioNode => {
+    if (pan === 0) return master!;
+    const panner = audio.createStereoPanner();
+    panner.pan.value = pan;
+    panner.connect(master!);
+    return panner;
+  };
+
+  const tone = (frequency: number, options: ToneOptions = {}, essential = true): void => {
+    const audio = ready();
+    if (!audio) return;
+    const start = audio.currentTime + (options.at ?? 0);
+    const duration = options.duration ?? 0.25;
+    if (!claimVoice(audio.currentTime, start + duration, essential)) return;
+    const osc = audio.createOscillator();
+    osc.type = options.type ?? 'triangle';
+    osc.frequency.setValueAtTime(frequency, start);
+    if (options.glideTo)
+      osc.frequency.exponentialRampToValueAtTime(options.glideTo, start + duration);
+    const gain = audio.createGain();
+    const peak = options.gain ?? 0.2;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(peak, start + (options.attack ?? 0.004));
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    osc.connect(gain).connect(output(audio, options.pan ?? 0));
+    osc.start(start);
+    osc.stop(start + duration + 0.02);
+  };
+
+  const noise = (options: NoiseOptions): void => {
+    const audio = ready();
+    if (!audio || !noiseBuffer) return;
+    const start = audio.currentTime + (options.at ?? 0);
+    const duration = options.duration ?? 0.1;
+    if (!claimVoice(audio.currentTime, start + duration, true)) return;
+    const source = audio.createBufferSource();
+    source.buffer = noiseBuffer;
+    const filter = audio.createBiquadFilter();
+    filter.type = options.filter;
+    filter.frequency.setValueAtTime(options.frequency, start);
+    if (options.sweepTo)
+      filter.frequency.exponentialRampToValueAtTime(options.sweepTo, start + duration);
+    filter.Q.value = options.q ?? 1;
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(
+      options.gain ?? 0.2,
+      start + Math.min(0.02, duration / 4),
+    );
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    source
+      .connect(filter)
+      .connect(gain)
+      .connect(output(audio, options.pan ?? 0));
+    source.start(start, Math.random() * 0.5);
+    source.stop(start + duration + 0.02);
+  };
+
+  /** A plucked peg: pitch rises toward the top of the board and with the column. */
+  const pluck = (pegId: number, loud: number, essential: boolean): void => {
+    const peg = pegs[pegId];
+    if (!peg) return;
+    const degree = rowCount - 1 - peg.row + peg.col;
+    const frequency = note(degree) * (1 + (Math.random() - 0.5) * 0.006);
+    const pan = panFor(peg.x);
+    tone(frequency, { type: 'triangle', duration: 0.22, gain: 0.11 * loud, pan }, essential);
+    tone(frequency * 2, { type: 'sine', duration: 0.12, gain: 0.04 * loud, pan }, false);
+  };
+
+  const coin = (at = 0, pan = 0): void => {
+    tone(1568, { type: 'square', at, duration: 0.07, gain: 0.04, pan });
+    tone(2093, { type: 'square', at: at + 0.06, duration: 0.18, gain: 0.05, pan });
+  };
+
+  const arpeggio = (degrees: readonly number[], gap: number, gain: number): void => {
+    degrees.forEach((degree, i) =>
+      tone(note(degree), { type: 'triangle', at: i * gap, duration: 0.5, gain }),
+    );
+  };
+
+  return {
+    unlock() {
+      if (!ctx) {
+        try {
+          ctx = new AudioContext();
+        } catch {
+          return;
+        }
+        const compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.value = -16;
+        compressor.ratio.value = 4;
+        compressor.connect(ctx.destination);
+        master = ctx.createGain();
+        master.connect(compressor);
+        noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      }
+      this.refresh();
+      if (ctx.state === 'suspended') void ctx.resume();
+    },
+    refresh() {
+      if (master && ctx) master.gain.setTargetAtTime(prefs.volume * 0.9, ctx.currentTime, 0.02);
+    },
+    event(event) {
+      switch (event.kind) {
+        case 'launch':
+          noise({ filter: 'lowpass', frequency: 900, duration: 0.08, gain: 0.08 });
+          tone(196, { type: 'sine', duration: 0.12, gain: 0.08 });
+          break;
+        case 'contact':
+          pluck(event.pegId, event.part ? 1.4 : 1, event.part !== null);
+          if (event.cash > 0) coin(0.03, panFor(pegs[event.pegId]?.x ?? cabinet.width / 2));
+          break;
+        case 'pulse':
+          pluck(event.pegId, 0.5, false);
+          break;
+        case 'cross': {
+          const from = event.from === 'left' ? -0.8 : 0.8;
+          const rising = event.face === 1;
+          const first = rising ? note(7) : note(9);
+          const second = rising ? note(9) : note(7);
+          noise({
+            filter: 'bandpass',
+            frequency: 600,
+            sweepTo: 3200,
+            q: 3,
+            duration: 0.35,
+            gain: 0.12,
+            pan: from,
+          });
+          tone(first, { type: 'sine', duration: 0.3, gain: 0.16, pan: from });
+          tone(second, { type: 'sine', at: 0.14, duration: 0.45, gain: 0.18, pan: -from });
+          tone(second * 1.5, { type: 'sine', at: 0.14, duration: 0.4, gain: 0.05, pan: -from });
+          break;
+        }
+        case 'gateFlip':
+          tone(event.face === 1 ? 520 : 780, {
+            type: 'sine',
+            duration: 0.16,
+            gain: 0.12,
+            glideTo: event.face === 1 ? 780 : 520,
+          });
+          break;
+        case 'split':
+          pluck(event.pegId, 1.2, true);
+          tone(note(12), { type: 'triangle', at: 0.05, duration: 0.2, gain: 0.08 });
+          break;
+        case 'stitchCharge':
+          tone(note(5), { type: 'sine', duration: 0.18, gain: 0.08 });
+          break;
+        case 'stitchRelease':
+          arpeggio([10, 12, 14], 0.04, 0.09);
+          break;
+        case 'relic':
+          tone(note(14), { type: 'sine', duration: 0.6, gain: 0.07 });
+          tone(note(16), { type: 'sine', at: 0.03, duration: 0.5, gain: 0.05 });
+          break;
+        case 'bin': {
+          const bin = event.row === 'bottom' ? cabinet.bins : (cabinet.topBins?.bins ?? []);
+          const x = ((event.bin + 0.5) / Math.max(1, bin.length)) * cabinet.width;
+          noise({
+            filter: 'bandpass',
+            frequency: 1900,
+            q: 2,
+            duration: 0.07,
+            gain: 0.25,
+            pan: panFor(x),
+          });
+          tone(110, { type: 'sine', duration: 0.18, gain: 0.2, pan: panFor(x) });
+          if (event.cash > 0) coin(0.05, panFor(x));
+          break;
+        }
+        case 'settle':
+          this.cue('punch');
+          break;
+        case 'cap':
+          break;
+      }
+    },
+    cue(cue) {
+      switch (cue) {
+        case 'click':
+          tone(1200, { type: 'sine', duration: 0.04, gain: 0.05 });
+          break;
+        case 'buy':
+          coin();
+          break;
+        case 'place':
+          noise({ filter: 'lowpass', frequency: 700, duration: 0.1, gain: 0.15 });
+          tone(note(9), { type: 'triangle', at: 0.04, duration: 0.3, gain: 0.12 });
+          tone(note(11), { type: 'triangle', at: 0.1, duration: 0.35, gain: 0.1 });
+          break;
+        case 'deny':
+          tone(140, { type: 'sawtooth', duration: 0.18, gain: 0.05 });
+          break;
+        case 'punch':
+          noise({ filter: 'highpass', frequency: 2500, duration: 0.05, gain: 0.3 });
+          tone(90, { type: 'square', at: 0.01, duration: 0.09, gain: 0.08 });
+          break;
+        case 'clear':
+          arpeggio([5, 7, 9, 10], 0.09, 0.12);
+          break;
+        case 'win':
+          arpeggio([5, 7, 9, 10, 12, 14, 15], 0.1, 0.12);
+          break;
+        case 'lose':
+          [9, 7, 6, 4].forEach((degree, i) =>
+            tone(note(degree) * 0.94, { type: 'triangle', at: i * 0.16, duration: 0.5, gain: 0.1 }),
+          );
+          break;
+        case 'round':
+          tone(note(7), { type: 'sine', duration: 0.4, gain: 0.1 });
+          tone(note(10), { type: 'sine', at: 0.12, duration: 0.6, gain: 0.1 });
+          break;
+      }
+    },
+  };
+}
