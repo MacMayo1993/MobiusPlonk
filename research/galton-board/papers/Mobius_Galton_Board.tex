@@ -1,0 +1,294 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.96in,top=0.85in,bottom=0.89in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={The Möbius Galton Board},pdfauthor={Mac Mayo}}
+\newtheorem{theorem}{Theorem}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\evenp}{\alpha_+}
+\raggedbottom
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries The M\"obius Galton Board\par}
+\vspace{4pt}
+{\large Exact parity statistics from a non-orientable boundary condition\par}
+\vspace{9pt}
+Mac Mayo\\
+{\small December 2026}
+\end{center}
+
+\begin{abstract}
+A particle on a Galton board moves left or right at each row and flips a binary label whenever it crosses a seam. For a uniform starting column, the fraction of particles finishing with their initial parity is an observable of the antiperiodic cycle walk. We derive its finite spectral sum and identify the first row at which the board's circumference alters its increments. Before that row the scaled increments reproduce the return probabilities of a line walk, whose even-indexed terms are the coefficients of a discrete half-integral. At width four the first correction gives a difference of $1/32$ in a measurable probability increment. We also derive the full diffusive crossover for any chosen parity threshold and compare it with exact propagation and Monte Carlo trials. A guided-disc experiment would test the finite-width prediction by scoring the same particle on two successive rows.
+\end{abstract}
+
+\section{A seam with a countable output}
+A Galton board records the accumulation of local left/right choices. Identifying the sides gives a cylindrical board, as studied by Mardia, Goodall and Rubbo \cite{mardia}. Here the identification also reverses a binary label. Twisted cycle spectra and their image-sum representations are established \cite{dowker}. What would a counter at the bottom of such a classical board actually read?
+
+Let $W\ge 2$ be the number of columns and $H\ge0$ the number of rows, both integers. Launch a particle uniformly in $x\in\{0,\ldots,W-1\}$ with parity zero (even). At each row choose an independent fair step $\pm1$ and reduce the column modulo $W$. Crossing the seam between $W-1$ and $0$ in either direction toggles parity. At $W=2$ the ordinary and seam edges are distinct even though they lead to the same column. Equivalently, for parity $j\in\{0,1\}$ the lifted position $y=x+jW$ follows the ordinary walk on a cycle of $2W$ sites. Define $\evenp(W,H)=\Pr(j_H=0)$.
+
+\section{The periodic and antiperiodic sectors}
+Let $f_t(x)=\rho_t(x,0)+\rho_t(x,1)$ and $g_t(x)=\rho_t(x,0)-\rho_t(x,1)$, where $\rho_t$ is the joint distribution. Both fields evolve by nearest-neighbor averaging. Across the seam the two parity channels exchange, giving the extensions $f_t(x+W)=f_t(x)$ and $g_t(x+W)=-g_t(x)$.
+
+\begin{theorem}[Block decoupling]
+The averaging operators $K_+$ on $f$ and $K_-$ on $g$ have eigenvalues $\cos(2\pi k/W)$ and $\cos q_k$ respectively, where $q_k=(2k+1)\pi/W$ and $0\le k<W$. The even fraction is $\evenp(W,H)=(1+\sum_x g_H(x))/2$.
+\end{theorem}
+\begin{proof}
+A mode $e^{iqx}$ acquires the factor $(e^{iq}+e^{-iq})/2=\cos q$. The extension requires $e^{iqW}=+1$ or $-1$ in the respective sectors. Summing $\rho_H(x,0)=(f_H(x)+g_H(x))/2$ and using $\sum_x f_H(x)=1$ gives the count.
+\end{proof}
+
+\newpage
+\section{The exact count and the first full wrap}
+\begin{theorem}[Uniform even launch]
+For all $W\ge2$ and $H\ge0$,
+\begin{equation}
+\boxed{\displaystyle
+\evenp(W,H)=\frac12\!\left[1+\frac1{W^2}
+  \sum_{k=0}^{W-1}\frac{\cos^H q_k}{\sin^2(q_k/2)}\right].}
+\label{eq:finite}
+\end{equation}
+The zeroth power at $H=0$ is one for every mode.
+\end{theorem}
+\begin{proof}
+The initial contrast is $g_0=\one/W$. In the orthonormal basis $W^{-1/2}e^{iq_k x}$, the overlap weight in $\one^{\mathsf T}K_-^H\one/W$ is
+$W^{-2}|\sum_{x=0}^{W-1}e^{iq_kx}|^2$. The geometric sum equals $2/(1-e^{iq_k})$, giving the weight $W^{-2}\csc^2(q_k/2)$ in \eqref{eq:finite}.
+\end{proof}
+
+\paragraph{Checks at small sizes.}
+A single step crosses the seam with probability $1/W$, so $\evenp(W,1)=1-1/W$. At $W=2$, both contrast eigenvalues vanish and $\evenp(2,H)=1/2$ for every $H\ge1$. At $W=3$ the eigenvalues are $1/2,-1,1/2$. The even fractions at heights $1,3,5$ are $2/3,1/2,11/24$. Thus odd parity can become the majority.
+
+\paragraph{Counting by displacement.}
+Write $p_h=1-\evenp(W,h)$ for the odd fraction, $D_h=W(p_{h+1}-p_h)$ for its scaled increment, and $S_h$ for a simple symmetric walk on $\Z$ started at zero. Conditional on $S_h=d$, the final parity is $\lfloor(x+d)/W\rfloor\bmod 2$. Among the $W$ starting columns the number finishing odd is
+\begin{equation}
+ a_W(d)=\min_{\ell\in\Z}|d-2\ell W|,\qquad
+ Wp_h=\E\big[a_W(S_h)\big].
+ \label{eq:tri}
+\end{equation}
+For $0\le d\le W$ exactly the last $d$ columns finish odd. Reflection and $2W$-periodicity give the triangular count at every other displacement.
+
+\begin{theorem}[First full-wrap correction]\label{thm:wrap}
+Let $b_h=\Pr(S_h=0)$. Then $D_h=b_h$ for $0\le h<W$ and
+$D_W=b_W-2^{1-W}$. The first correction to the observed increment $p_{h+1}-p_h$ occurs between rows $W$ and $W+1$ and has magnitude $2^{1-W}/W$.
+\end{theorem}
+\begin{proof}
+Averaging the two neighbors of $a_W$ leaves it unchanged except at $d=\ell W$, where the average minus its current value is $(-1)^\ell$. Conditioning on the next step yields
+\begin{equation}
+ D_h=\sum_{\ell\in\Z}(-1)^\ell\Pr(S_h=\ell W).
+ \label{eq:images}
+\end{equation}
+Only zero is reachable when $h<W$. At $h=W$ the two straight paths reach $\pm W$, each with probability $2^{-W}$ and a negative sign.
+\end{proof}
+
+The line-walk returns are $b_{2m}=\binom{2m}{m}4^{-m}$ and $b_{2m+1}=0$. The generating function of the even terms is
+\[
+ \sum_{m\ge0}b_{2m}z^m=(1-z)^{-1/2},\qquad |z|<1.
+\]
+This is the discrete half-integral kernel \cite{li}. The board reproduces these coefficients exactly for $2m<W$, independently of any detection threshold.
+
+\newpage
+\section{Which width reaches a chosen parity threshold?}
+At fixed $H$, $W>H$ implies $a_W(S_H)=|S_H|$. Equation~\eqref{eq:tri} then gives $\evenp(W,H)=1-\E|S_H|/W\to1$. A different regime occurs when $H$ and $W$ grow together with $H/W^2\to r\in(0,\infty)$.
+
+\begin{theorem}[Diffusive crossover]
+In this joint limit, $\evenp(W,H)\to F(r)$, where
+\begin{equation}
+ F(r)=\frac12+\frac4{\pi^2}
+ \sum_{m=0}^{\infty}\frac{\exp[-(2m+1)^2\pi^2r/2]}{(2m+1)^2}.
+ \label{eq:curve}
+\end{equation}
+For each $\tau\in(1/2,1)$ there is a unique $r_\tau>0$ satisfying $F(r_\tau)=\tau$. The corresponding continuum width is $W_c(H;\tau)=\sqrt{H/r_\tau}$.
+\end{theorem}
+\begin{proof}
+Pair $q$ with $2\pi-q$ in \eqref{eq:finite}. At fixed odd $n=2m+1$, the pair $q=n\pi/W$, $2\pi-q$ contributes $4e^{-n^2\pi^2r/2}/(\pi^2n^2)$ in the limit. For $n\le W$, $\sin(n\pi/2W)\ge n/W$, so each pair is bounded in absolute value by $1/n^2$. An unpaired $q=\pi$ at odd width contributes at most $1/(2W^2)$. Dominated convergence gives \eqref{eq:curve}. Each term decreases strictly with $r$, and the series is continuous with endpoint values $F(0)=1$ and $F(\infty)=1/2$, using $\sum_{n\ge1,\,n\text{ odd}}n^{-2}=\pi^2/8$.
+\end{proof}
+
+Retaining the lowest conjugate pair gives $F_2(r)=1/2+(4/\pi^2)e^{-\pi^2r/2}$. In the limiting curve the omitted contribution satisfies
+\[
+ 0\le F(r)-F_2(r)\le(1/2-4/\pi^2)e^{-9\pi^2r/2}.
+\]
+The two-mode width can therefore be written
+\begin{equation}
+ W_{c,2}(H;\tau)=\pi\sqrt{\frac{H}{2\ln\!\big(8/[\pi^2(2\tau-1)]\big)}},
+ \qquad \tfrac12<\tau<\tfrac12+4/\pi^2\simeq0.9053 .
+ \label{eq:edge}
+\end{equation}
+
+\paragraph{Two benchmarks.}
+Choosing a target even fraction of $\tau=3/4$ gives $W_c=3.188445\sqrt H$ from the full curve and $W_{c,2}=3.195975\sqrt H$ from the pair, with coefficients rounded. Taking $\tau=0.95$ gives $W_c=15.957691\sqrt H$ from the full curve. The second threshold is above the two-mode ceiling. Each choice specifies an operating point on the same smooth curve (Fig.~\ref{fig:curve}).
+
+\paragraph{Finite boards.}
+Compare the integer widths of a particular apparatus directly using \eqref{eq:finite}. At fixed odd $W$ the $q=\pi$ term survives as $H$ grows, giving $\evenp(W,H)=[1+(-1)^H/W^2]/2+o(1)$. At $W=3$ even heights approach $5/9$, already above $0.55$. Thus the smallest finite width passing a low threshold can remain small even as the diffusive crossover width grows.
+
+
+\begin{figure}[ht]
+\centering
+\pgfplotstableread{
+u full pair
+0.50 0.5000000 0.5000000
+0.75 0.5000628 0.5000628
+1.00 0.5029148 0.5029148
+1.25 0.5172242 0.5172242
+1.50 0.5452112 0.5452112
+1.75 0.5809010 0.5809010
+2.00 0.6180248 0.6180242
+2.25 0.6529116 0.6529046
+2.50 0.6840527 0.6840158
+2.75 0.7111681 0.7110413
+3.00 0.7345480 0.7342241
+3.25 0.7546862 0.7540141
+3.50 0.7720998 0.7708998
+3.75 0.7872532 0.7853369
+4.00 0.8005360 0.7977234
+4.25 0.8122646 0.8083954
+4.50 0.8226929 0.8176328
+4.75 0.8320245 0.8256662
+5.00 0.8404231 0.8326856
+5.25 0.8480220 0.8388473
+5.50 0.8549301 0.8442802
+5.75 0.8612375 0.8490912
+6.00 0.8670192 0.8533687
+6.25 0.8723385 0.8571868
+6.50 0.8772485 0.8606074
+6.75 0.8817949 0.8636826
+7.00 0.8860165 0.8664564
+7.25 0.8899470 0.8689663
+7.50 0.8936154 0.8712442
+7.75 0.8970472 0.8733173
+8.00 0.9002644 0.8752091
+8.25 0.9032867 0.8769399
+8.50 0.9061312 0.8785273
+8.75 0.9088132 0.8799863
+9.00 0.9113462 0.8813305
+9.25 0.9137422 0.8825713
+9.50 0.9160122 0.8837190
+9.75 0.9181657 0.8847827
+10.00 0.9202115 0.8857702
+10.25 0.9221576 0.8866886
+10.50 0.9240110 0.8875441
+10.75 0.9257782 0.8883424
+11.00 0.9274650 0.8890883
+11.25 0.9290769 0.8897864
+11.50 0.9306187 0.8904405
+11.75 0.9320949 0.8910544
+12.00 0.9335096 0.8916311
+12.25 0.9348666 0.8921737
+12.50 0.9361692 0.8926848
+12.75 0.9374208 0.8931666
+13.00 0.9386243 0.8936215
+13.25 0.9397823 0.8940514
+13.50 0.9408974 0.8944580
+13.75 0.9419720 0.8948431
+14.00 0.9430082 0.8952080
+14.25 0.9440081 0.8955543
+14.50 0.9449735 0.8958830
+14.75 0.9459061 0.8961954
+15.00 0.9468077 0.8964926
+15.25 0.9476797 0.8967755
+15.50 0.9485236 0.8970450
+15.75 0.9493407 0.8973019
+16.00 0.9501322 0.8975471
+16.25 0.9508994 0.8977811
+16.50 0.9516434 0.8980047
+16.75 0.9523651 0.8982185
+17.00 0.9530656 0.8984231
+17.25 0.9537458 0.8986189
+17.50 0.9544066 0.8988065
+17.75 0.9550488 0.8989862
+18.00 0.9556731 0.8991587
+}\crossoverdata
+\begin{tikzpicture}
+\begin{axis}[
+ width=0.92\linewidth,height=1.53in,scale only axis=false,
+ xmin=0,xmax=18,ymin=.49,ymax=1.01,xtick={0,3,6,9,12,15,18},
+ ytick={.5,.6,.7,.8,.9,1},xlabel={$W/\sqrt H$},ylabel={Even fraction},
+ axis lines=left,tick label style={font=\scriptsize},label style={font=\small},
+ xlabel style={at={(axis description cs:0.99,-0.10)},anchor=north east},
+ legend style={draw=none,font=\scriptsize,at={(0.54,.12)},anchor=west},
+ legend columns=2,clip=false]
+\addplot[black,thick,no marks] table[x=u,y=full] {\crossoverdata};
+\addlegendentry{Full diffusion curve}
+\addplot[black,dashed,no marks] table[x=u,y=pair] {\crossoverdata};
+\addlegendentry{Two modes}
+\addplot[black,only marks,mark=*,mark size=1.7pt,forget plot]
+ coordinates {(3.188445,0.75) (15.957691,0.95)};
+\node[anchor=north west,font=\scriptsize] at (axis cs:3.188445,.75) {$0.75$};
+\node[anchor=south east,font=\scriptsize] at (axis cs:15.957691,.95) {$0.95$};
+\end{axis}
+\end{tikzpicture}
+\caption{The two curves nearly coincide at $\tau=3/4$. A target of $0.95$ is reached only by the full series.}
+\label{fig:curve}
+\end{figure}
+
+\newpage
+\section{Numerical validation and inference}
+Table~\ref{tab:valid} compares the finite spectral sum, exact integer propagation on the $2W$-cycle, and independent Monte Carlo particles. Each particle starts in a uniformly selected column. Sampling $H$ independent fair bits gives its final displacement and hence its parity through the floor rule above. The two-mode column evaluates $F_2(H/W^2)$.
+
+\begin{table}[h!]
+\centering
+\caption{Even-parity fraction at $H=25$. Each width uses $N=200{,}000$ trials with seed $42{,}000+W$. The discrepancy uses unrounded values.}
+\label{tab:valid}
+\vspace{5pt}
+\small
+\begin{tabular}{r r r r r r}
+\toprule
+$W$ & Spectral & Exact propagation & Monte Carlo & Two modes & $|\text{spectral}-\text{MC}|$\\
+\midrule
+ 8 & 0.5545 & 0.5545 & 0.5541 & 0.5590 & 0.0004\\
+10 & 0.6136 & 0.6136 & 0.6128 & 0.6180 & 0.0009\\
+12 & 0.6684 & 0.6684 & 0.6681 & 0.6721 & 0.0002\\
+13 & 0.6916 & 0.6916 & 0.6896 & 0.6953 & 0.0021\\
+14 & 0.7131 & 0.7131 & 0.7133 & 0.7160 & 0.0002\\
+15 & 0.7317 & 0.7317 & 0.7317 & 0.7342 & 0.0001\\
+18 & 0.7762 & 0.7762 & 0.7763 & 0.7769 & 0.0002\\
+20 & 0.7985 & 0.7985 & 0.7989 & 0.7977 & 0.0004\\
+25 & 0.8388 & 0.8388 & 0.8382 & 0.8327 & 0.0007\\
+30 & 0.8657 & 0.8657 & 0.8637 & 0.8534 & 0.0020\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At height 25 the exact integer-width fractions at $W=16$ and $17$ are 0.7483 and 0.7630, bracketing $3/4$. The continuum crossover is $W_c\simeq15.94$. At $W=30$ the two-mode approximation is low by $0.0123$. The finite lattice and higher continuum modes both matter when comparing $F_2$ with a finite board. The Monte Carlo standard error at a given width is $\sqrt{\evenp(1-\evenp)/N}$.
+
+\paragraph{Reproducibility.}
+The accompanying \texttt{verify\_galton.py} (Python 3.10 or later, standard library) regenerates the table and the crossover examples. Across $2\le W\le20$, $0\le H\le100$, the largest spectral discrepancy against rational propagation was $1.22\times10^{-15}$ in 1,919 comparisons. It also checks \eqref{eq:images} exactly for all 1,235 combinations of $2\le W\le20$ and $0\le h\le64$.
+
+\paragraph{What can be inferred from a count?}
+If $n$ of $N$ independent launches finish even at known height $H$, a candidate integer width has likelihood
+\[
+ L(W)\propto\evenp(W,H)^n[1-\evenp(W,H)]^{N-n}.
+\]
+Evaluate this likelihood across the admissible widths. Independent batches at different heights contribute multiplicatively and can help resolve ambiguity. At $H=3$ both $W=2$ and $3$ give exactly $1/2$, so an arbitrarily large batch at that height cannot distinguish them. With an ideal untwisted seam, parity always remains even. An apparatus with accidental flips requires a measured error rate before a count can discriminate between seam rules. These comparisons identify the implemented parity dynamics under the stated model assumptions.
+
+\paragraph{Scoring a recording.} Give each launch one CSV row with fields \texttt{particle\_id}, \texttt{start\_column}, \texttt{odd\_row4} and \texttt{odd\_row5}. Encode front as 0 and back as 1. Keep the assigned column and leave missing readings blank. Run \texttt{python verify\_galton.py -{}-pairs drops.csv} for stratified counts, a paired standard error and worst-case missingness bounds.
+
+\newpage
+\section{Physical realizations and extensions}
+\paragraph{A mechanical readout.}
+Mark the two faces of a flat disc and guide it between transparent plates. If the disc has thickness $t$ and diameter $d$, choose a channel gap $g$ satisfying $t<g<d$ to prevent a free turnover on ordinary paths. At each seam exit, route the disc through a close-fitting slot whose guide plane rotates by $180^\circ$ about the direction of travel. The disc should return to the board with its opposite face visible. The local gap, twist radius, clearance at junctions and entry alignment require bench tests. A two-tone sphere can tumble at every peg and lose the intended record of crossing parity.
+
+\paragraph{A four-column test with real trajectories.}
+A camera can track one disc from launch to row 5. First observe ordinary transitions and forced seam traversals in both directions to measure face preservation and inversion. Use an untwisted seam insert as a control. Record particle ID, initial column, step direction, crossing status and visible face at each row. Check the launch distribution, left/right frequencies and successive-step dependence. Keep a count of unreadable tracks and jams.
+
+For the twisted configuration, let $I_h$ be the odd-face indicator at row $h$ and form $X=I_5-I_4$ for each trajectory. At $W=4$, Theorem~\ref{thm:wrap} predicts
+\[
+ (D_0,D_2,D_4)=(1,1/2,1/4),\qquad
+ \E X=p_5-p_4=7/16-3/8=1/16.
+\]
+Extending the line-walk kernel through $h=4$ would give $3/32$, a difference of $1/32$. Assign one launch per column in each shuffled block of four, for 1,024 launches per column. The conditional means of $X$ are $(1/8,0,0,1/8)$ and $\E[X^2\mid j]=1/4$ in each column. The equal-weight mean has ideal standard error $\sqrt{31/(128\cdot4096)}\simeq0.00769$. Include assigned launches with missing readings in the bounds and calibrate the first peg after each seam exit. These are predictions for a proposed prototype.
+
+\paragraph{Optical implementations.}
+An incoherent optical network can implement fair routing with balanced splitters and a polarization swap at the seam. Integrated waveguides offer a second routing geometry. For a single-photon walk the swap is $\sigma_x$ on the parity channels. Recovering the classical theorem requires fresh, fair directional choices each row and distinguishable or dephased alternatives before recombination. A coherent network retains interference and requires its own evolution law. M\"obius quantum walks have been studied separately \cite{moradi}.
+
+\paragraph{A second physical comparison.} At width eight, row 4 precedes the first full-wrap correction, so $\E[I_5-I_4]=(3/8)/8=3/64$. Multiplying the measured increments by their respective widths lets two twisted boards test the predicted $1/4$ versus $3/8$ directly. A comparison of two measured means must include sampling variation from both boards.
+
+\begin{thebibliography}{9}\small
+\bibitem{mardia} K. V. Mardia, C. Goodall and J. Rubbo, A cylindrical Galton board at the Galton Board's 150th anniversary, \emph{J. R. Stat. Soc. Ser. A} (2026). \href{https://doi.org/10.1093/jrsssa/qnag110}{doi:10.1093/jrsssa/qnag110}.
+\bibitem{dowker} J. S. Dowker, Heat-kernels on the discrete circle and interval (2012). \href{https://arxiv.org/abs/1207.2096}{arXiv:1207.2096}.
+\bibitem{li} L. Li and J.-G. Liu, A note on deconvolution with completely monotone sequences and discrete fractional calculus, \emph{Q. Appl. Math.} \textbf{76}, 189--198 (2018). \href{https://doi.org/10.1090/qam/1479}{doi:10.1090/qam/1479}.
+\bibitem{moradi} M. Moradi and M. Annabestani, M\"obius quantum walk, \emph{J. Phys. A} \textbf{50}, 505302 (2017). \href{https://doi.org/10.1088/1751-8121/aa9796}{doi:10.1088/1751-8121/aa9796}.
+\end{thebibliography}
+\end{document}
