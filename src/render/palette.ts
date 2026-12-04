@@ -5,13 +5,16 @@ export const PALETTE = {
   brass: 0xd4a94f,
   cobalt: 0x1f5ae0,
   vermilion: 0xe8431f,
-  mint: 0x3ddc97,
-  /** The cabinet's machined frame. */
-  graphite: 0x1a202c,
-  /** Pale blue-white light: etched glass, idle rail slots. */
-  etch: 0xbfd6ff,
+  /** Money and "go": the cash bins, open sockets. */
+  mint: 0x179a62,
+  /** The cabinet's frame: pale enamel (GDD §8). */
+  enamel: 0xf2ead9,
+  /** The room the cabinet stands in. */
+  room: 0xe8e1d3,
+  /** Printing ink: the markings on the glass, rail grooves, the tunnel's frames. */
+  ink: 0x272a33,
   /** Brass light, for flashes. */
-  spark: 0xffd27a,
+  spark: 0xf0b445,
 } as const;
 
 /** Face colours as surfaces, indexed by `Face`. */
@@ -20,10 +23,10 @@ export const FACE_COLORS: Readonly<Record<Face, number>> = {
   1: PALETTE.vermilion,
 };
 
-/** Face colours as light: brighter, for glows, trails and flashes. */
-export const FACE_GLOW: Readonly<Record<Face, number>> = { 0: 0x4d8dff, 1: 0xff6a3d };
+/** Face colours for trails, washes and flashes: a little brighter than the enamel. */
+export const FACE_GLOW: Readonly<Record<Face, number>> = { 0: 0x3d7bff, 1: 0xff5a36 };
 
-/** Enamel colours of the parts: distinct hues that read on the dark board and on paper cards. */
+/** Enamel colours of the parts: distinct hues that read on the glass and on paper cards. */
 export const PART_COLORS: Record<PartId, number> = {
   mint: 0x2fc98a,
   furnace: 0xff5a24,

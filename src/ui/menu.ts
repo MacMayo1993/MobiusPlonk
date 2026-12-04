@@ -18,17 +18,9 @@ export interface Menu {
   isShown(): boolean;
 }
 
-function item(label: string, detail: string, onClick: () => void): HTMLButtonElement {
-  const node = button('', 'menu-item', onClick);
-  const num = el('span', 'menu-num');
-  num.setAttribute('aria-hidden', 'true');
-  node.append(num, el('span', 'menu-label', label), el('span', 'menu-detail', detail));
-  return node;
-}
-
 /**
- * The title screen: the name set large over the cabinet, which keeps playing demo drops, and a
- * numbered list of what to do. Entering goes to the Mint, where Contracts start.
+ * The title screen: the name set large over the cabinet, which keeps playing demo drops, one
+ * big key into the Mint (where Contracts start) and a row of smaller keys under it.
  */
 export function mountMenu(root: HTMLElement, handlers: MenuHandlers, version: string): Menu {
   const element = el('div', 'menu');
@@ -55,17 +47,18 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers, version: st
   );
   title.append(logo, strap);
 
-  const enter = item('Enter the Mint', '', () => handlers.onEnter());
-  enter.classList.add('is-primary');
-  const enterDetail = enter.querySelector<HTMLElement>('.menu-detail')!;
+  const enter = button('', 'menu-enter', () => handlers.onEnter());
+  const enterDetail = el('span', 'menu-enter-detail');
+  enter.append(el('span', 'menu-enter-label', 'Enter the Mint'), enterDetail);
+  const more = el('div', 'menu-more');
+  more.append(
+    button('How to play', 'btn menu-key', () => handlers.onHelp()),
+    button('Settings', 'btn menu-key', () => handlers.onSettings()),
+    button('Records', 'btn menu-key', () => handlers.onRecords()),
+  );
   const nav = el('nav', 'menu-list');
   nav.setAttribute('aria-label', 'Main menu');
-  nav.append(
-    enter,
-    item('How to play', 'Rules, parts, relics', () => handlers.onHelp()),
-    item('Settings', 'Speed, sound, motion', () => handlers.onSettings()),
-    item('Records', 'Best runs on this device', () => handlers.onRecords()),
-  );
+  nav.append(enter, more);
   const foot = el('footer', 'menu-foot');
   foot.append(el('span', '', version), el('span', 'menu-foot-hint', 'Enter to play · Space drops'));
   const panel = el('div', 'menu-panel');

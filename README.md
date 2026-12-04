@@ -8,7 +8,7 @@ on a Contract: build the machine between rounds and beat five rising quotas.
 Built with TypeScript, three.js and Vite. Portrait mobile first; the browser build is the
 playtest surface.
 
-<img src="docs/screenshot.jpg" alt="Mid-drop on a phone: a cobalt chip falls through brass pegs on a glass board, the two-toned Möbius band and its tunnel of frames twist behind the glass, and the HUD shows the round plate, quota meter and chips times multiplier" width="440">
+<img src="docs/screenshot.jpg" alt="The Mint on a phone: chips with tier-coloured bezels drop through brass posts on a milky glass board with the cobalt and vermilion band behind it, over a rack of chips, the chute keys and the Buy chip, Merge, Upgrades and Contract keys" width="440">
 
 ## Status
 

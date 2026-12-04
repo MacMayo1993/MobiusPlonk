@@ -14,6 +14,7 @@ import {
   mulMilli,
   MINT,
   MINT_LEVELS,
+  PHYSICS,
   placementMap,
   roundHalfUp,
   simulateDrop,
@@ -51,6 +52,9 @@ export interface MintState {
   readonly chipsBought: number;
   readonly hopperLevel: number;
   readonly polishLevel: number;
+  readonly shiftLevel: number;
+  /** When the Mint was last on screen (ms since 1970, from the app); 0 before the first time. */
+  readonly seenAt: number;
   readonly stats: MintStats;
 }
 
@@ -61,16 +65,31 @@ export type MintCommand =
   | { readonly type: 'buySlot' }
   | { readonly type: 'upgradeHopper' }
   | { readonly type: 'upgradePolish' }
+  | { readonly type: 'upgradeShift' }
+  /** The Mint is on screen at `now`. */
+  | { readonly type: 'seen'; readonly now: number }
+  /** The Mint is back on screen at `now`: pay for the time since it was last seen. */
+  | { readonly type: 'collectAway'; readonly now: number }
   /** Two chips of one tier become one of the next, in `to`. */
   | { readonly type: 'merge'; readonly from: number; readonly to: number }
   /** Swap two slots (either may be empty). */
   | { readonly type: 'move'; readonly from: number; readonly to: number };
+
+/** What an absence paid. */
+export interface AwayReport {
+  /** How long the Mint was away, in whole seconds. */
+  readonly seconds: number;
+  /** The part of it that earned (at most the cap). */
+  readonly counted: number;
+  readonly brass: number;
+}
 
 export interface MintStepResult {
   readonly state: MintState;
   readonly drop?: DropResult;
   /** Brass the drop paid. */
   readonly brass?: number;
+  readonly away?: AwayReport;
   /** Set when the command was refused; the state is unchanged. */
   readonly rejected?: string;
 }
@@ -98,6 +117,8 @@ export function startMint(seed: number, cabinet: Cabinet = STARTER_CABINET): Min
     chipsBought: 0,
     hopperLevel: 0,
     polishLevel: 0,
+    shiftLevel: 0,
+    seenAt: 0,
     stats: EMPTY_STATS,
   };
 }
@@ -141,6 +162,7 @@ export const slotPrice = (state: MintState): number =>
   priceAt(MINT.slot, state.rack.length - MINT.startingSlots);
 export const hopperPrice = (state: MintState): number => priceAt(MINT.hopper, state.hopperLevel);
 export const polishPrice = (state: MintState): number => priceAt(MINT.polish, state.polishLevel);
+export const shiftPrice = (state: MintState): number => priceAt(MINT.shift, state.shiftLevel);
 
 /** Time between hopper drops at a hopper level, in milliseconds. */
 export function hopperInterval(level: number): number {
@@ -166,6 +188,80 @@ export function dropBrass(
   return Math.max(1, roundHalfUp(mulMilli(seam, bonusMilli) / MINT.pointsPerBrass));
 }
 
+const reject = (state: MintState, reason: string): MintStepResult => ({ state, rejected: reason });
+
+/** The longest absence that earns, in seconds, at a Night shift level. */
+export function awayCap(shiftLevel: number): number {
+  return (MINT.away.capHours + shiftLevel * MINT.shift.hoursPerLevel) * 3600;
+}
+
+/** The Mint's board, measured: what a drop pays and how long it flies, on average. */
+export interface Calibration {
+  /** Payout of a drop, doubled when it crosses the seam (mean). */
+  readonly points: number;
+  /** Seconds a drop is in the air on screen (mean). */
+  readonly flight: number;
+}
+
+/**
+ * Simulates `MINT.away.calibrationDrops` drops down the current chute on the calibration stream,
+ * which no real drop uses, and averages them. A plain mean: leaving out the extremes would cut
+ * the rare big drops, which carry much of what the hopper earns.
+ */
+export function calibrate(state: MintState): Calibration {
+  const cabinet = cabinetById(state.cabinetId);
+  if (!cabinet) return { points: 0, flight: 1 };
+  const placements = placementMap(state.placements);
+  let points = 0;
+  let ticks = 0;
+  for (let trial = 0; trial < MINT.away.calibrationDrops; trial++) {
+    const result = simulateDrop({
+      cabinet,
+      placements,
+      chute: state.chute,
+      seed: deriveSeed(state.seed, 'calibration', state.chute, trial),
+    });
+    const crossed = result.stats.physicalCrossings > 0;
+    points += mulMilli(result.settlement.payout, crossed ? MINT.seamMilli : 1000);
+    ticks += result.ticks;
+  }
+  const drops = MINT.away.calibrationDrops;
+  return { points: points / drops, flight: ticks / drops / PHYSICS.tickHz / MINT.flightSpeed };
+}
+
+/**
+ * Brass per second the hopper would make on screen with this rack and board, with no taps: one
+ * chip per hopper interval, unless too few chips are back from their last flight.
+ */
+export function mintRate(state: MintState, calibration: Calibration = calibrate(state)): number {
+  const chips = state.rack.filter((tier): tier is number => tier !== null);
+  if (chips.length === 0) return 0;
+  const value = chips.reduce((sum, tier) => sum + TIERS[tier]!.value, 0) / chips.length;
+  const flight = Math.max(calibration.flight, 0.001);
+  const dropsPerSecond = Math.min(
+    1000 / hopperInterval(state.hopperLevel),
+    chips.length / flight,
+    MINT.maxAirborne / flight,
+  );
+  const bonus = brassBonusMilli(state.polishLevel, levelFor(state.lifetime));
+  return (dropsPerSecond * calibration.points * value * bonus) / 1000 / MINT.pointsPerBrass;
+}
+
+function collectAway(state: MintState, now: number): MintStepResult {
+  if (!Number.isSafeInteger(now) || now < 0) return reject(state, 'Bad time');
+  const seen = { ...state, seenAt: now };
+  // The first visit, or a clock that went back: start counting from now.
+  if (state.seenAt === 0 || now <= state.seenAt) return { state: seen };
+  const seconds = Math.floor((now - state.seenAt) / 1000);
+  if (seconds < MINT.away.minSeconds) return { state: seen };
+  const counted = Math.min(seconds, awayCap(state.shiftLevel));
+  const brass = roundHalfUp((mintRate(state) * counted * MINT.away.efficiencyMilli) / 1000);
+  return {
+    state: { ...seen, brass: state.brass + brass, lifetime: state.lifetime + brass },
+    away: { seconds, counted, brass },
+  };
+}
+
 /**
  * A pair that can merge right now, lowest tier first, merging into the earlier slot. Slots in
  * `busy` (chips in the air) are left out.
@@ -186,8 +282,6 @@ export function findMerge(
   }
   return best ? { from: best.from, to: best.to } : null;
 }
-
-const reject = (state: MintState, reason: string): MintStepResult => ({ state, rejected: reason });
 
 function spend(state: MintState, price: number): MintState | null {
   return state.brass >= price ? { ...state, brass: state.brass - price } : null;
@@ -263,7 +357,7 @@ function move(state: MintState, from: number, to: number): MintStepResult {
 
 function upgrade(
   state: MintState,
-  key: 'hopperLevel' | 'polishLevel',
+  key: 'hopperLevel' | 'polishLevel' | 'shiftLevel',
   def: { readonly maxLevel: number; readonly unlockLevel: number },
   price: number,
 ): MintStepResult {
@@ -304,6 +398,13 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
       return upgrade(state, 'hopperLevel', MINT.hopper, hopperPrice(state));
     case 'upgradePolish':
       return upgrade(state, 'polishLevel', MINT.polish, polishPrice(state));
+    case 'upgradeShift':
+      return upgrade(state, 'shiftLevel', MINT.shift, shiftPrice(state));
+    case 'seen':
+      if (!Number.isSafeInteger(command.now) || command.now < 0) return reject(state, 'Bad time');
+      return { state: { ...state, seenAt: command.now } };
+    case 'collectAway':
+      return collectAway(state, command.now);
     case 'merge':
       return merge(state, command.from, command.to);
     case 'move':

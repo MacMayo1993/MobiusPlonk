@@ -109,6 +109,7 @@ All gameplay randomness comes from streams derived from the Contract seed and a 
 | shop        | `(seed, 'shop', round, rerollIndex)`    | Shop stock and rerolls                                |
 | calibration | `(blueprintHash, 'calibration', trial)` | Night Mint's 24 trials                                |
 | mint        | `(mintSeed, 'mint', dropNumber)`        | Every Mint drop (its own seed, kept in the Mint save) |
+| calibration | `(mintSeed, 'calibration', chute, n)`   | The Mint's 400 sample drops for brass earned away     |
 | effects     | owned by `render`, never derived        | Particles, shake, audio variation                     |
 
 Rules:
@@ -272,40 +273,42 @@ committed drop; replaying an unseen drop on resume is still to do.
 
 ### 5.1 `render/` (three.js)
 
-| Module            | Status | Job                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ----------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stage.ts`        | exists | Full-window renderer, key light with shadows, rim and fill, bloom (`EffectComposer`), DOM label layer. Frames the board inside the HUD's `#board` slot with a view offset. Camera rig: idle sway, lean, trauma shake                                                                                                                                                                                                                        |
-| `coords.ts`       | exists | Cabinet units to world space; frames the visible cabinet                                                                                                                                                                                                                                                                                                                                                                                    |
-| `textures.ts`     | exists | Procedural canvas textures (etched glass markings, the band's light pattern, chip faces and edge, glow, shadow, beam, sheen, backdrop) with a fixed grain seed                                                                                                                                                                                                                                                                              |
-| `materials.ts`    | exists | Shared brass and graphite recipes                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `cabinetView.ts`  | exists | Glass board (transmission, so the band behind it is always in view) with etched markings, machined rails with light slots that flare on a crossing, graphite caps, brass posts set through the glass (instanced) with part jewels and hit halos, tinted glass bins with light strips, idle disc with aiming beam. Placement: socket rings (mint open, amber replaces a part), a hover ring with a preview jewel, and the Stitch Pair thread |
-| `mobiusBand.ts`   | exists | The rest of the Möbius strip behind the board, half-twist across the back: cobalt on one side and vermilion on the other, light along both edges, and a tunnel of frames that twist with it and light up as a ghost passes. Ghost rides round it for a crossing, with a trail on the band, a light, and its silhouette thrown onto the glass as light                                                                                       |
-| `discsView.ts`    | exists | Chip with printed enamel faces behind brass bezels, an edge that is cobalt on its front half and vermilion on its back, and a rim nick; a Mint tier changes the bezel metal and the ring inlaid in each face, never the faces. Rolls as it moves; a face change is a real half-turn; a pool of light under it on the glass and a light trail, both in the colour of the face showing                                                        |
-| `playback.ts`     | exists | Playhead in ticks, advanced by the (possibly slowed) frame time × 120; interpolates disc paths; emits ledger events as it passes them; `skip()` jumps to the end. The only place where presentation time meets simulation                                                                                                                                                                                                                   |
-| `flights.ts`      | exists | Several drops playing back at once for the Mint, each in a lane whose disc ids never collide; lanes are reused when a chip lands                                                                                                                                                                                                                                                                                                            |
-| `director.ts`     | exists | Ledger events to effects: peg and bin flashes, sparks, popups, shake. Stages the seam crossing (slow motion, backlit board, band ride, paired rail flashes). Owns the playback speed factor. A calm mode for the Mint drops the ride, slow motion, washes, shake and score popups                                                                                                                                                           |
-| `fx/particles.ts` | exists | Additive sparks in one `Points` draw call: bursts, streaks, rings                                                                                                                                                                                                                                                                                                                                                                           |
-| `fx/popups.ts`    | exists | DOM score popups over the board, capped and self-removing                                                                                                                                                                                                                                                                                                                                                                                   |
-| `fx/motes.ts`     | exists | Ambient dust in the void behind the cabinet                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `picking.ts`      | exists | Nearest peg to the pointer in screen space (projected centres, so it works however the board is framed). The accessible socket list (GDD §8) issues the same command                                                                                                                                                                                                                                                                        |
-| `prefs.ts`        | exists | The live presentation preferences (reduced motion, popups, flashes), shared by reference so a settings change applies on the next frame                                                                                                                                                                                                                                                                                                     |
+| Module            | Status | Job                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stage.ts`        | exists | Full-window renderer in a lit room: environment light, a key light with shadows, fill from behind and a hemisphere; a multisampled render pass with no bloom (`EffectComposer`), DOM label layer. Frames the board inside the HUD's `#board` slot with a view offset. Camera rig: idle sway, lean, trauma shake                                                                                                                                                                                                        |
+| `coords.ts`       | exists | Cabinet units to world space; frames the visible cabinet                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `textures.ts`     | exists | Procedural canvas textures (the markings printed on the glass, the band's track lines, chip faces and edge, glow, shadow, beam, sheen, the paper wall) with a fixed grain seed                                                                                                                                                                                                                                                                                                                                         |
+| `materials.ts`    | exists | Shared brass and pale enamel recipes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `cabinetView.ts`  | exists | Milky glass board (part transmission, so the band behind it is always in view as soft colour; it clears during a ride) with markings printed in ink, enamel rails with inked grooves that flare on a crossing, enamel caps, brass posts set through the glass (instanced) with part jewels and hit washes, tinted glass bins with colour strips, idle disc with aiming beam and soft shadow. Placement: socket rings (mint open, amber replaces a part), a hover ring with a preview jewel, and the Stitch Pair thread |
+| `mobiusBand.ts`   | exists | The rest of the Möbius strip behind the board, half-twist across the back: cobalt enamel on one side and vermilion on the other with printed track lines, brass along both edges, and a tunnel of frames that twist with it and take the ghost's colour as it passes. Ghost rides round it for a crossing on a pale halo, with a chalk trail on the band, a light, and its silhouette thrown onto the glass as a shadow                                                                                                |
+| `discsView.ts`    | exists | Chip with printed enamel faces behind brass bezels, an edge that is cobalt on its front half and vermilion on its back, and a rim nick; a Mint tier changes the bezel metal and the ring inlaid in each face, never the faces. Rolls as it moves; a face change is a real half-turn; a soft shadow under it on the glass and a trail in the colour of the face showing                                                                                                                                                 |
+| `playback.ts`     | exists | Playhead in ticks, advanced by the (possibly slowed) frame time × 120; interpolates disc paths; emits ledger events as it passes them; `skip()` jumps to the end. The only place where presentation time meets simulation                                                                                                                                                                                                                                                                                              |
+| `flights.ts`      | exists | Several drops playing back at once for the Mint, each in a lane whose disc ids never collide; lanes are reused when a chip lands                                                                                                                                                                                                                                                                                                                                                                                       |
+| `director.ts`     | exists | Ledger events to effects: peg and bin flashes, sparks, popups, shake. Stages the seam crossing (slow motion, backlit board, band ride, paired rail flashes). Owns the playback speed factor. A calm mode for the Mint drops the ride, slow motion, washes, shake and score popups                                                                                                                                                                                                                                      |
+| `fx/particles.ts` | exists | Sparks as soft flecks of colour in one `Points` draw call: bursts, streaks, rings                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `fx/popups.ts`    | exists | DOM score popups over the board, capped and self-removing                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `fx/motes.ts`     | exists | Pale dust in the light round the cabinet                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `picking.ts`      | exists | Nearest peg to the pointer in screen space (projected centres, so it works however the board is framed). The accessible socket list (GDD §8) issues the same command                                                                                                                                                                                                                                                                                                                                                   |
+| `prefs.ts`        | exists | The live presentation preferences (reduced motion, popups, flashes), shared by reference so a settings change applies on the next frame                                                                                                                                                                                                                                                                                                                                                                                |
 
 Effects randomness (sparks, shake, motes) uses `Math.random` here and never touches a drop's
 stream. Reduced motion keeps the camera still, drops particles and the band ride, and shows a
 crossing as both rails flashing at once.
 
-The board is a slab of glass with `transmission`: three.js renders the opaque scene once more
-into a texture, and the glass shows it softened and tinted. Anything seen through the glass
-must therefore be opaque (the band, its edges and frames, the posts), and the glass writes no
-depth, so additive light behind it (the ghost's aura and trail, the light behind the band)
-still draws over it. Chips are drawn 0.02 world units larger than their collision radius and
+The room is lit, so nothing is drawn as added light: glows, flashes, trails and sparks use
+normal blending (a wash of colour, or a shadow), because additive light vanishes on a pale
+background. The board is a slab of glass with `transmission`: three.js renders the opaque scene
+once more into a texture, and the glass shows it softened and tinted. Anything seen through
+the glass must therefore be opaque (the band, its edges and frames, the posts), and the glass
+writes no depth, so washes behind it (the ghost's halo and trail, the tint behind the band)
+still draw over it. Chips are drawn 0.02 world units larger than their collision radius and
 post caps 0.02 smaller, so contacts look exact.
 
 Text on the board (bin labels, popups) is DOM positioned over the canvas: sharp at any
 pixel ratio and styled with the HUD's CSS. Budgets: 60 fps on the reference phone, instancing
 for repeated meshes, pixel ratio capped at 2 and at about 4 megapixels, 1024 shadow maps on
 coarse-pointer devices. The GDD's 30 fps effects fallback (to build) will drop effects such as
-bloom, particles and the ride, never simulation work, so it cannot change outcomes.
+transmission, particles and the ride, never simulation work, so it cannot change outcomes.
 
 ### 5.2 `ui/` (DOM)
 
@@ -317,18 +320,20 @@ models are built in `app/models.ts`, so `ui` imports only `core`.
 | `hud.ts`         | Pause button, round plate (R1 of 5) and name, drops as pips, cash, 1×/2× speed; rule badge (the Parity Audit badge turns green once a disc crosses); segmented quota meter; labelled chips × mult = payout cells; relic tray; `aria-live` status |
 | `aimBar.ts`      | Chute keys and the Drop / Skip key with its keyboard hint (Drop ×2 on a Twin Hopper drop)                                                                                                                                                        |
 | `workshop.ts`    | Workshop panel (draft, shop, reroll, undo, start) and the placement bar with the accessible socket `<select>`                                                                                                                                    |
-| `menu.ts`        | Title screen over the attract-mode board: the name, then a numbered list: Enter the Mint (with its level and bank), How to play, Settings, Records                                                                                               |
-| `mint.ts`        | The Mint: bank, rate and level bar on top; under the board the rack (drag a chip onto one of its tier, or tap one then the other, to merge), Buy chip, Merge, an upgrades drawer and the Contract button                                         |
+| `menu.ts`        | Title screen over the attract-mode board: the name, one big key into the Mint (with its level and bank), and How to play, Settings and Records under it                                                                                          |
+| `mint.ts`        | The Mint: bank, rate and level bar on top; under the board the rack (drag a chip onto one of its tier, or tap one then the other, to merge), Buy chip, Merge, an upgrades drawer and the Contract button; the return screen's body               |
 | `modal.ts`       | Dialog stack: focus in and back, Tab kept inside, Escape closes; `confirm()` for replace and abandon                                                                                                                                             |
 | `screens.ts`     | Dialog bodies: settings, help with a codex of parts, relics and rounds, records, pause, and the end of a Contract with stats and a tip                                                                                                           |
 | `announce.ts`    | Round intro banners, settle stamps (Round cleared, Out of drops, Contract complete) and toasts                                                                                                                                                   |
-| `screenFlash.ts` | Washes the screen in a face colour from one edge during a crossing                                                                                                                                                                               |
+| `screenFlash.ts` | Tints the screen in a face colour from one edge during a crossing (multiplied, like ink)                                                                                                                                                         |
 
-`styles.css` holds the whole look: flat solid panels on near-black with hairline rules, Big
-Shoulders Display for names and big numbers, Archivo for reading and IBM Plex Mono for counters
-and labels (bundled with `@fontsource`, so nothing loads from a font service). Colour carries
+`styles.css` holds the whole look, enamel and paper: warm paper bars and cards, ink type and
+outlines, and keys with a solid bottom edge that goes down when pressed. No glows, gradients or
+letter-spaced capitals. Big Shoulders Display sets names and big numbers, Archivo everything
+else (labels in sentence case, counters in tabular figures), and IBM Plex Mono only the keycap
+hints (all bundled with `@fontsource`, so nothing loads from a font service). Colour carries
 meaning only: cobalt for chips and the front face, vermilion for multiplier and the back face,
-mint for money and go, brass for relics, paper white for the action.
+green for money and go, brass for the Mint's currency and relics, ink for the action.
 
 Controls are at least 44 px and keyboard play works throughout (GDD §8): arrows choose a chute
 or a socket, Space drops or skips, Enter places, Escape pauses or cancels a placement. On wide
@@ -359,7 +364,10 @@ haptics are still to do.
   drop plays: the HUD catches up when the disc lands, then a stamp, then the workshop or the
   end screen. Pause freezes playback and effects and also opens on `visibilitychange`. In the
   Mint the app runs the hopper's timer and issues `drop` commands; the bank on screen is the
-  committed one less the brass of chips still in the air. Behind the title screen, the board
+  committed one less the brass of chips still in the air and of a return screen not yet
+  collected. While the Mint is on screen the app saves the time (`seen`) every 10 seconds,
+  when the tab is hidden and when leaving; on entering the Mint or coming back to the tab it
+  sends `collectAway` with the time and shows the return screen if it paid. Behind the title screen, the board
   plays demo drops on random seeds that no Contract uses. `?seed=N` in the URL fixes the seed
   of the next new Contract.
 
@@ -379,8 +387,8 @@ target.
 
 The Mint (design-log.md, 2026-12-04) lives in `src/meta/` and depends only on `core`; its
 numbers are in `core/content/mint.ts`. `meta/mint.ts` holds one serialisable `MintState` (the
-board, chute, bank, lifetime brass, the rack as a tier per slot, upgrade levels, stats) and the
-pure `mintStep(state, command)`:
+board, chute, bank, lifetime brass, the rack as a tier per slot, upgrade levels, when it was
+last on screen, stats) and the pure `mintStep(state, command)`:
 
 | Command                          | Does                                                                    |
 | -------------------------------- | ----------------------------------------------------------------------- |
@@ -388,12 +396,20 @@ pure `mintStep(state, command)`:
 | `selectChute`                    | Picks the hopper's chute                                                |
 | `buyChip`, `buySlot`             | A Bronze chip into the first empty slot; one more slot                  |
 | `upgradeHopper`, `upgradePolish` | Shorter hopper interval; more brass per drop (each opens at a level)    |
+| `upgradeShift`                   | Night shift: an hour more of brass earned away                          |
+| `seen(now)`                      | Records that the Mint is on screen at `now`                             |
+| `collectAway(now)`               | Pays for the time since it was last seen (once), and records `now`      |
 | `merge(from, to)`                | Two chips of a tier become one of the next in `to`, if the level allows |
 | `move(from, to)`                 | Swaps two slots                                                         |
 
 The Mint never reads a clock: the app owns the hopper's timer and which chips are in the air
-(presentation state), and only ever asks for a `drop`. Brass earned while away will be computed
-from elapsed time passed in as an argument. `meta/mintSave.ts` encodes and validates the save.
+(presentation state), and passes the time in with `seen` and `collectAway`. Brass earned away
+is the on-screen rate × the time away (capped) × 50%. The rate comes from `calibrate`: the
+mean of 400 drops down the current chute on the calibration stream (payouts are heavy-tailed,
+and the rare big drops carry much of the mean, so none are left out; about 80 ms, once per
+return) and their mean flight time; the hopper drops one chip per interval unless too few chips
+are back from their last flight. A save from before away
+earnings loads with `seenAt` 0, which starts the count on the next visit. `meta/mintSave.ts` encodes and validates the save.
 Nothing in `meta` reaches a Contract. Purchases, when they come, grant cosmetics through `meta`,
 recorded against a claim id so an interrupted claim is credited exactly once (GDD §9).
 

@@ -27,6 +27,9 @@ const isCount = (value: unknown): value is number =>
 const isPart = (value: unknown): value is PartId =>
   typeof value === 'string' && Object.hasOwn(PARTS, value);
 
+/** Fields added after the first Mint saves, with the value an older save gets. */
+const LATER_FIELDS = { shiftLevel: 0, seenAt: 0 } as const;
+
 /** The Mint in `text`, or null if it is not a save this version can read. */
 export function decodeMint(text: string): MintState | null {
   let file: unknown;
@@ -36,7 +39,7 @@ export function decodeMint(text: string): MintState | null {
     return null;
   }
   if (!isRecord(file) || file.schema !== MINT_SCHEMA || !isRecord(file.mint)) return null;
-  const mint = file.mint;
+  const mint: Record<string, unknown> = { ...LATER_FIELDS, ...file.mint };
   const cabinet = typeof mint.cabinetId === 'string' ? cabinetById(mint.cabinetId) : undefined;
   if (!cabinet) return null;
   const counts = [
@@ -47,12 +50,15 @@ export function decodeMint(text: string): MintState | null {
     'chipsBought',
     'hopperLevel',
     'polishLevel',
+    'shiftLevel',
+    'seenAt',
   ];
   if (!counts.every((key) => isCount(mint[key]))) return null;
   if ((mint.chute as number) >= cabinet.chutes) return null;
   if ((mint.brass as number) > (mint.lifetime as number)) return null;
   if ((mint.hopperLevel as number) > MINT.hopper.maxLevel) return null;
   if ((mint.polishLevel as number) > MINT.polish.maxLevel) return null;
+  if ((mint.shiftLevel as number) > MINT.shift.maxLevel) return null;
   const pegCount = buildPegs(cabinet).length;
   const placements = mint.placements;
   if (

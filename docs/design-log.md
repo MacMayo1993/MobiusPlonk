@@ -6,6 +6,60 @@ two disagree.
 
 ## 2026-12-04
 
+### Brass while away, and a light look
+
+![Phone screens, left to right: the light title screen, the While you were away screen crediting 216,720 brass for three hours away, the Mint after collecting, and the workshop with its part and relic cards](light-look.jpg)
+
+**Brass while away.** The Mint keeps earning while it is closed, and while a Contract or the
+title screen is up. On return a "While you were away" screen shows how long the player was gone
+and what the Mint made; closing it, by Collect or any other way, banks the brass, and any
+level-up is announced after.
+
+- **Pace.** Away brass is 50% of what the hopper would have made on screen with the same rack,
+  chute, hopper level, Polish and level bonus. It counts like any other brass toward lifetime
+  and levels.
+- **Cap.** An absence counts for at most 2 h. **Night shift** adds an hour per level, up to 8 h:
+
+  | Purchase                | First price | Each time | Limit    | Opens at |
+  | ----------------------- | ----------- | --------- | -------- | -------- |
+  | Night shift (+1 h away) | 1,500       | ×3        | 6 levels | level 3  |
+
+- **Nothing for short gaps.** Under a minute away pays nothing and shows no screen, and so do
+  the first visit and a clock that went backwards: the count starts again from then.
+- **Measured, not guessed.** The on-screen rate comes from 400 drops down the current chute on a
+  calibration seed stream that no real drop uses: their mean brass and mean flight time. The
+  hopper drops a chip every interval unless too few are back from their flights, with at most
+  eight in the air. Payouts are heavy-tailed (rare drops carry much of the mean), so no drop is
+  left out. Against a simulated hopper over the same time, the estimate lands between about
+  half and 1.3 times what the hopper made, and slightly low on average. It takes about 80 ms, once per return.
+- **When the clock runs.** While the Mint is open it notes the time every 10 s, and again when
+  the tab is hidden or closed or the player leaves for a Contract or the title screen. A crash
+  costs at most 10 s of the count.
+- **Contracts are untouched.** Away brass is Mint-only, and drop outcomes do not change.
+
+**A light look.** This replaces the near-black interface of "A glass board and a new look" and
+the dark room of "The band behind the board". The first pass still read as generic: neon on
+black, mono uppercase labels, a numbered menu, striped banners.
+
+- **Enamel and paper.** Warm off-white cards on a paper ground, ink text, 2 px ink outlines,
+  and keys with a solid ink bottom edge that presses down. Colour still means one thing each:
+  cobalt and vermilion for the faces, green for money and go, brass for brass and relics, amber
+  for a taken socket.
+- **Type.** Labels are Archivo in sentence case; names and big numbers stay in Big Shoulders;
+  monospace only for keycap hints. No gradients, glows or striped edges. Banners are stamped
+  cards, set slightly askew for a cleared round, a win and a loss.
+- **Title screen.** One large Enter the Mint key with the Mint level and bank, and three plain
+  keys under it: How to play, Settings, Records.
+- **The cabinet in a lit room.** A paper backdrop and warm light. The glass is milky at rest,
+  so the band reads as soft colour behind it, and turns clear while a ghost rides the band.
+  Etching is ink rather than light. Chips, the ghost and lit posts cast soft ink shadows instead
+  of pools of light; trails are chalk-tinted; a post's halo shrinks as it cools. There is no
+  bloom and no additive blending (light added to a light ground vanishes); screen flashes
+  multiply.
+
+Still to come, in order: stamping a Contract's board into the Mint; turning the band (a reset
+for Twist tokens, around level 12–15); a Seam storm event and a daily Contract.
+
 ### PLONK, and the Mint as home
 
 The game is called **PLONK**. The repository and the GitHub Pages address keep their old name,
@@ -57,9 +111,7 @@ Mint brings that idea back in a later step.
   per landing.
 - **No ads** for now. GDD §9's rewarded Mint claim is on hold.
 
-Still to come, in order: brass earned while away and a return screen; stamping a Contract's board
-into the Mint; turning the band (a reset for Twist tokens, around level 12–15); a Seam storm event
-and a daily Contract.
+Brass earned while away and the return screen came next (above).
 
 ### A glass board and a new look
 
@@ -87,7 +139,7 @@ serif. This pass changes the art direction in GDD §8 where the two disagree.
 - **Crossings light the room behind the band.** The glow sits behind the band, in the colour
   of the face that left, so the band stands out against it. The ghost's silhouette is thrown
   onto the glass as light rather than as a shadow.
-- **Interface.** Flat solid panels on near-black with hairline rules, no gradients or blur.
+- **Interface** (since replaced by the light look above). Flat solid panels on near-black with hairline rules, no gradients or blur.
   Names and big numbers are in a condensed display face (Big Shoulders Display), reading text
   in Archivo, counters and labels in IBM Plex Mono. Colour carries meaning only: cobalt chips,
   vermilion multiplier, mint money and go, brass relics, paper white for the action. The HUD
@@ -125,7 +177,7 @@ loss or Endless. Where GDD §3–5 left details open:
 
 ### The band behind the board
 
-The cabinet now sits in a dark room and the rest of the Möbius strip is built in 3D: the board
+The cabinet now sits in a dark room (lit since; see "A light look" above) and the rest of the Möbius strip is built in 3D: the board
 is the front of a loop, and a band leaves each rail, curls behind the board and carries the
 half-twist across the back. With the board's top and bottom trim, the band's brass edges close
 into a single edge. GDD §8's art direction still holds for the cabinet itself (pale enamel,

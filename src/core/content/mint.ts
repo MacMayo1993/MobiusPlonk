@@ -80,6 +80,29 @@ export const MINT = {
     unlockLevel: 4,
     bonusMilli: 200,
   } satisfies UpgradeDef & { bonusMilli: number },
+  /** Night shift: each level lets the Mint earn for `hoursPerLevel` longer while away. */
+  shift: {
+    base: 1500,
+    growthMilli: 3000,
+    maxLevel: 6,
+    unlockLevel: 3,
+    hoursPerLevel: 1,
+  } satisfies UpgradeDef & { hoursPerLevel: number },
+  /** Brass earned while the Mint is closed or a Contract is on. */
+  away: {
+    /** Shorter absences earn nothing and bring no return screen. */
+    minSeconds: 60,
+    /** An absence counts for at most this long, plus the Night shift's hours. */
+    capHours: 2,
+    /** Away brass is this share of what the hopper would have made on screen. */
+    efficiencyMilli: 500,
+    /**
+     * Drops simulated on the Mint's board to find what a drop pays on average. Payouts are
+     * heavy-tailed (a rare drop pays a hundred times the median, and those carry much of the
+     * average), so it takes a few hundred to land within about a third of the true mean.
+     */
+    calibrationDrops: 400,
+  },
   /** Most chips in the air at once. The hopper waits while this many are. */
   maxAirborne: 8,
   /** Mint drops play back this much faster than a Contract's 1×. */

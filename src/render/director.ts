@@ -117,7 +117,7 @@ export function createDirector(options: DirectorOptions): Director {
         size: 0.055,
         direction: outward[other(side)],
         bias: 0.6,
-        brightness: 3.2,
+        brightness: 1,
       });
     }
     rig.shake(0.35);
@@ -160,7 +160,7 @@ export function createDirector(options: DirectorOptions): Director {
         size: 0.05,
         direction: outward[event.from],
         bias: 0.7,
-        brightness: 3,
+        brightness: 1,
       });
     }
     if (first)

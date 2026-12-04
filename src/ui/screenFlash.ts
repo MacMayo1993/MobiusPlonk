@@ -7,7 +7,7 @@ export interface FlashPrefs {
 }
 
 export interface ScreenFlash {
-  /** A brief wash of colour over the whole screen, brightest at `from`. */
+  /** A brief tint over the whole screen, strongest at `from` (multiplied, like ink). */
   flash(colour: number, from: FlashOrigin, strength: number): void;
 }
 
@@ -29,7 +29,7 @@ export function mountScreenFlash(parent: HTMLElement, prefs: FlashPrefs): Screen
       layer.style.backgroundImage = GRADIENT[from];
       running?.cancel();
       if (!prefs.flashes) return;
-      const peak = Math.min(1, strength * (prefs.reducedMotion ? 0.5 : 1));
+      const peak = Math.min(0.6, strength * (prefs.reducedMotion ? 0.4 : 0.8));
       running = layer.animate([{ opacity: peak }, { opacity: 0 }], {
         duration: 520,
         easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)',

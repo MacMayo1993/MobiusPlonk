@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { MINT, MINT_LEVELS, startContract } from '../core/index.ts';
 import { startMint, type MintState } from '../meta/mint.ts';
-import { brassText, contractHint, levelUnlocks, mintModel, rateText } from './mintModels.ts';
+import {
+  awayModel,
+  brassText,
+  contractHint,
+  durationText,
+  levelUnlocks,
+  mintModel,
+  rateText,
+} from './mintModels.ts';
 
 const view = (state: MintState, airborne: number[] = []) => ({
   brass: state.brass,
@@ -24,7 +32,7 @@ describe('Mint models', () => {
 
   it('names what each level brings', () => {
     expect(levelUnlocks(2)).toEqual(['Hopper upgrades', '+10% brass']);
-    expect(levelUnlocks(3)).toEqual(['Sapphire chips', '+10% brass']);
+    expect(levelUnlocks(3)).toEqual(['Sapphire chips', 'Night shift', '+10% brass']);
     expect(levelUnlocks(MINT.polish.unlockLevel)).toContain('Polish');
   });
 
@@ -40,7 +48,7 @@ describe('Mint models', () => {
     expect(model.merge).toBe('→ Silver');
     expect(model.level).toBe(1);
     expect(model.nextUnlock).toBe('Lv 2: Hopper upgrades, +10% brass');
-    expect(model.upgrades.map((u) => u.offer)).toEqual(['poor', 'locked', 'locked']);
+    expect(model.upgrades.map((u) => u.offer)).toEqual(['poor', 'locked', 'locked', 'locked']);
     // Brass still in the air is not spendable yet.
     expect(mintModel(state, { ...view(state), brass: 20 }).chip.offer).toBe('poor');
   });
@@ -64,5 +72,32 @@ describe('Mint models', () => {
     expect(contractHint(null)).toBe('New run');
     expect(contractHint(startContract(1))).toBe('Resume R1');
     expect(contractHint({ ...startContract(1), phase: 'won', won: true })).toBe('Endless');
+  });
+
+  it('writes absences in plain units', () => {
+    expect(durationText(59)).toBe('1 min');
+    expect(durationText(45 * 60 + 30)).toBe('45 min');
+    expect(durationText(3600)).toBe('1 h');
+    expect(durationText(5 * 3600 + 12 * 60)).toBe('5 h 12 min');
+    expect(durationText(24 * 3600)).toBe('1 day');
+    expect(durationText(76 * 3600)).toBe('3 days 4 h');
+  });
+
+  it('explains the return screen, and the cap when there was one', () => {
+    const state = startMint(1);
+    const short = awayModel({ seconds: 1800, counted: 1800, brass: 1234 }, state);
+    expect(short).toEqual({
+      brass: '1,234',
+      away: 'Away 30 min',
+      note: 'The hopper kept going at 50% of its usual pace.',
+    });
+    const long = awayModel({ seconds: 9 * 3600, counted: 7200, brass: 99 }, state);
+    expect(long.note).toBe(
+      'The hopper ran for the first 2 h at 50% of its usual pace. Night shift, at level 3, keeps it going longer.',
+    );
+    const shifted = { ...state, lifetime: MINT_LEVELS[2]!, shiftLevel: MINT.shift.maxLevel };
+    expect(awayModel({ seconds: 99 * 3600, counted: 8 * 3600, brass: 1 }, shifted).note).toBe(
+      'The hopper ran for the first 8 h at 50% of its usual pace.',
+    );
   });
 });

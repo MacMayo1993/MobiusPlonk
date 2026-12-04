@@ -6,12 +6,15 @@ import {
   hopperPrice,
   levelProgress,
   polishPrice,
+  shiftPrice,
+  awayCap,
   slotPrice,
   tierCap,
+  type AwayReport,
   type MintState,
 } from '../meta/mint.ts';
 import { TIER_CSS } from '../render/palette.ts';
-import type { MintModel, MintSlotModel, MintUpgradeModel, Offer } from '../ui/mint.ts';
+import type { AwayModel, MintModel, MintSlotModel, MintUpgradeModel, Offer } from '../ui/mint.ts';
 import type { StatRow } from '../ui/screens.ts';
 
 /**
@@ -50,6 +53,7 @@ export function levelUnlocks(level: number): string[] {
     (tier) => `${tier.name} chips`,
   );
   if (MINT.hopper.unlockLevel === level) unlocks.push('Hopper upgrades');
+  if (MINT.shift.unlockLevel === level) unlocks.push('Night shift');
   if (MINT.polish.unlockLevel === level) unlocks.push('Polish');
   if (level > 1) unlocks.push(`+${MINT.levelBonusMilli / 10}% brass`);
   return unlocks;
@@ -94,7 +98,10 @@ export function upgradeModels(state: MintState, brass: number, level: number): M
   const hopperMax = state.hopperLevel >= hopper.maxLevel;
   const polish = MINT.polish;
   const polishMax = state.polishLevel >= polish.maxLevel;
+  const shift = MINT.shift;
+  const shiftMax = state.shiftLevel >= shift.maxLevel;
   const bonus = (polishLevel: number): string => `+${(polishLevel * polish.bonusMilli) / 10}%`;
+  const hours = (shiftLevel: number): string => durationText(awayCap(shiftLevel));
   const gated = (
     unlockLevel: number,
     max: boolean,
@@ -133,6 +140,15 @@ export function upgradeModels(state: MintState, brass: number, level: number): M
         : `Brass ${bonus(state.polishLevel)} → ${bonus(state.polishLevel + 1)} per drop`,
       ...gated(polish.unlockLevel, polishMax, polishMax ? 0 : polishPrice(state)),
     },
+    {
+      id: 'shift',
+      name: 'Night shift',
+      level: `Lv ${state.shiftLevel} / ${shift.maxLevel}`,
+      effect: shiftMax
+        ? `Earns for ${hours(state.shiftLevel)} while away`
+        : `Earns for ${hours(state.shiftLevel)} → ${hours(state.shiftLevel + 1)} while away`,
+      ...gated(shift.unlockLevel, shiftMax, shiftMax ? 0 : shiftPrice(state)),
+    },
   ];
 }
 
@@ -164,6 +180,39 @@ export function mintModel(state: MintState, view: MintView): MintModel {
     merge: pairTier === null || pairTier === undefined ? null : `→ ${TIERS[pairTier + 1]!.name}`,
     upgrades: upgradeModels(state, view.brass, level),
     contract: view.contract,
+  };
+}
+
+/** "45 min", "5 h 12 min", "3 days 4 h". */
+export function durationText(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  if (days > 0) {
+    const rest = hours % 24;
+    return `${days} ${days === 1 ? 'day' : 'days'}${rest > 0 ? ` ${rest} h` : ''}`;
+  }
+  if (hours > 0) return `${hours} h${minutes % 60 > 0 ? ` ${minutes % 60} min` : ''}`;
+  return `${Math.max(1, minutes)} min`;
+}
+
+/** The return screen. `state` is the Mint as it was before the absence was paid. */
+export function awayModel(report: AwayReport, state: MintState): AwayModel {
+  const share = `${MINT.away.efficiencyMilli / 10}%`;
+  const capped = report.counted < report.seconds;
+  const level = levelProgress(state.lifetime).level;
+  let longer = '';
+  if (capped && state.shiftLevel < MINT.shift.maxLevel)
+    longer =
+      level < MINT.shift.unlockLevel
+        ? ` Night shift, at level ${MINT.shift.unlockLevel}, keeps it going longer.`
+        : ' Night shift keeps it going longer.';
+  return {
+    brass: brassText(report.brass),
+    away: `Away ${durationText(report.seconds)}`,
+    note: capped
+      ? `The hopper ran for the first ${durationText(report.counted)} at ${share} of its usual pace.${longer}`
+      : `The hopper kept going at ${share} of its usual pace.`,
   };
 }
 
