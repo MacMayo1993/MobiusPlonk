@@ -66,8 +66,8 @@ export function createModalHost(root: HTMLElement): ModalHost {
           first.focus();
         }
       }
-      // Game keys do not reach the board while a dialog is open.
-      if (event.key === ' ' || event.key.startsWith('Arrow')) event.stopImmediatePropagation();
+      // Other keys (arrows for tabs, segmented controls, the volume slider) must reach the
+      // dialog's controls. The game's own key handler ignores input while a dialog is open.
     },
     { capture: true },
   );
