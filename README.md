@@ -21,6 +21,17 @@ order and [docs/design-log.md](docs/design-log.md) for decisions since the desig
 
 ## Getting started
 
+### Playtest in a browser
+
+Open [Möbius Plonk on GitHub Pages](https://macmayo1993.github.io/MobiusPlonk/).
+Add `?seed=123` to replay the same starting contract on another device.
+
+For the first deployment, select **GitHub Actions** under **Settings → Pages → Build and deployment → Source**.
+Each push to `main` publishes the game after CI passes. To publish the current version again, go to
+**Actions → CI → Run workflow**, select `main`, and run it. The deployment job links to the live game.
+
+### Run locally
+
 Requires Node 22.18+ and npm 11 (Node 24 ships with it; on Node 22 run `npm i -g npm@11`).
 
 ```sh
