@@ -1,0 +1,296 @@
+import {
+  buildPegs,
+  ECONOMY,
+  edgeSockets,
+  PARTS,
+  RELICS,
+  roundInfo,
+  ROUND_RULES,
+  ROUNDS,
+  type Cabinet,
+  type PartId,
+  type RelicId,
+  type RunState,
+  type Tally,
+} from '../core/index.ts';
+import { PART_COLORS } from '../render/palette.ts';
+import type { SocketMark } from '../render/cabinetView.ts';
+import { money, score } from '../ui/dom.ts';
+import type { HudModel, RelicChip, RuleBadge } from '../ui/hud.ts';
+import type { EndModel, StatRow } from '../ui/screens.ts';
+import type { CardModel, PlacingModel, SocketOption, WorkshopModel } from '../ui/workshop.ts';
+import type { Records } from './records.ts';
+
+/** Pure builders from run state to UI models. */
+
+export const css = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
+
+const RELIC_COLOUR = '#c89d46';
+
+export function roundTitle(round: number): string {
+  const info = roundInfo(round);
+  return info.endless ? info.name : `Round ${round} · ${info.name}`;
+}
+
+export function relicChips(relics: readonly RelicId[]): RelicChip[] {
+  return relics.map((id) => ({ id, name: RELICS[id].name, summary: RELICS[id].summary }));
+}
+
+/** The round rule badge. `audited` is null outside a drop. */
+export function ruleBadge(round: number, audited: boolean | null): RuleBadge | null {
+  const rule = roundInfo(round).rule;
+  if (rule === 'highTension') {
+    const factor = ROUND_RULES.highTension.seamMultFactorMilli / 1000;
+    return {
+      label: 'High Tension',
+      detail: `Rail crossings add ${factor}× the usual multiplier.`,
+      state: 'neutral',
+    };
+  }
+  if (rule === 'parityAudit') {
+    return {
+      label: audited ? 'Audit passed' : 'Parity Audit',
+      detail: 'A drop where no disc crossed a rail pays half.',
+      state: audited === null ? 'neutral' : audited ? 'ok' : 'warn',
+    };
+  }
+  return null;
+}
+
+export interface HudInputs {
+  readonly run: RunState;
+  readonly tally: Tally | null;
+  readonly audited: boolean | null;
+  readonly speed: number;
+  readonly status: string;
+}
+
+export function hudModel({ run, tally, audited, speed, status }: HudInputs): HudModel {
+  const workshop = run.workshop;
+  if (workshop) {
+    const next = roundInfo(workshop.nextRound);
+    return {
+      kicker: 'Workshop · next round',
+      title: next.name,
+      brief: '',
+      quota: next.quota,
+      roundScore: 0,
+      quotaLabel: 'Next quota',
+      dropsLeft: null,
+      cash: run.cash,
+      tally: null,
+      rule: ruleBadge(workshop.nextRound, null),
+      relics: relicChips(run.relics),
+      speed,
+      status,
+    };
+  }
+  const info = roundInfo(run.round);
+  return {
+    kicker: info.endless ? 'Beyond the Contract' : `Round ${run.round} of ${ROUNDS.length}`,
+    title: info.name,
+    brief: info.brief,
+    quota: info.quota,
+    roundScore: run.roundScore,
+    quotaLabel: 'Quota',
+    dropsLeft: run.dropsLeft,
+    cash: run.cash,
+    tally,
+    rule: ruleBadge(run.round, audited),
+    relics: relicChips(run.relics),
+    speed,
+    status,
+  };
+}
+
+function partCard(id: PartId, price: number, cash: number, note?: string): CardModel {
+  const part = PARTS[id];
+  const short = price > cash ? `Need ${money(price - cash)} more` : undefined;
+  return {
+    kind: 'part',
+    name: part.name,
+    summary: part.summary,
+    price,
+    colour: css(PART_COLORS[id]),
+    available: note === undefined && short === undefined,
+    ...((note ?? short) !== undefined ? { note: (note ?? short)! } : {}),
+  };
+}
+
+function relicCard(id: RelicId, cash: number): CardModel {
+  const relic = RELICS[id];
+  const short = relic.price > cash ? `Need ${money(relic.price - cash)} more` : undefined;
+  return {
+    kind: 'relic',
+    name: relic.name,
+    summary: relic.summary,
+    price: relic.price,
+    colour: RELIC_COLOUR,
+    available: short === undefined,
+    ...(short !== undefined ? { note: short } : {}),
+  };
+}
+
+/** Sockets a pending part can go to, in peg order. */
+export function candidateSockets(cabinet: Cabinet, part: PartId): number[] {
+  if (part !== 'stitchPair') return buildPegs(cabinet).map((peg) => peg.id);
+  const ids: number[] = [];
+  cabinet.rows.forEach((_, row) => {
+    const edges = edgeSockets(cabinet, row);
+    if (edges) ids.push(edges[0].id, edges[1].id);
+  });
+  return ids;
+}
+
+export function socketMarks(
+  cabinet: Cabinet,
+  part: PartId,
+  placements: ReadonlyMap<number, PartId>,
+): SocketMark[] {
+  return candidateSockets(cabinet, part).map((pegId) => ({
+    pegId,
+    occupied: placements.has(pegId),
+  }));
+}
+
+function socketOptions(
+  cabinet: Cabinet,
+  part: PartId,
+  placements: ReadonlyMap<number, PartId>,
+): SocketOption[] {
+  const pegs = buildPegs(cabinet);
+  return candidateSockets(cabinet, part).map((pegId) => {
+    const peg = pegs[pegId]!;
+    const last = pegs.filter((p) => p.row === peg.row).length - 1;
+    const where =
+      part === 'stitchPair'
+        ? `Row ${peg.row + 1}, ${peg.col === 0 ? 'left' : 'right'} edge`
+        : `Row ${peg.row + 1}, peg ${peg.col + 1} of ${last + 1}`;
+    const existing = placements.get(pegId);
+    return { pegId, label: existing ? `${where}: replaces ${PARTS[existing].name}` : where };
+  });
+}
+
+export function workshopModel(
+  cabinet: Cabinet,
+  run: RunState,
+  placements: ReadonlyMap<number, PartId>,
+  selected: number | null,
+): WorkshopModel {
+  const w = run.workshop!;
+  const next = roundInfo(w.nextRound);
+  const shopping = run.phase === 'workshop';
+  const draft = w.draft.map((id) =>
+    partCard(id, 0, run.cash, w.draftTaken ? 'Taken' : shopping ? undefined : 'Placing…'),
+  );
+  const shop: (CardModel | null)[] = [
+    ...w.shopRelics.map((id) => relicCard(id, run.cash)),
+    w.shopPart ? partCard(w.shopPart, PARTS[w.shopPart].price, run.cash) : null,
+  ];
+  let placing: PlacingModel | null = null;
+  if (run.phase === 'placing' && w.pending) {
+    const { part, price } = w.pending;
+    placing = {
+      name: PARTS[part].name,
+      colour: css(PART_COLORS[part]),
+      priceLabel: price > 0 ? `${money(price)}, paid when placed` : 'Free draft pick',
+      hint:
+        part === 'stitchPair'
+          ? 'Tap an outer peg: the pair takes both ends of that row.'
+          : 'Tap a glowing peg. Gold rings replace the part there.',
+      sockets: socketOptions(cabinet, part, placements),
+      selected,
+    };
+  }
+  return {
+    heading: `Before ${roundTitle(w.nextRound)}`,
+    brief: `Quota ${score(next.quota)}. ${next.brief}`,
+    pay: w.pay,
+    draft,
+    draftTaken: w.draftTaken,
+    shop,
+    rerollCost: ECONOMY.rerollCost,
+    canReroll: shopping && run.cash >= ECONOMY.rerollCost,
+    canUndo: shopping && w.undo.length > 0,
+    startLabel: `Start ${next.endless ? next.name : `Round ${w.nextRound}`}`,
+    placing,
+  };
+}
+
+/** One tip for a lost Contract, chosen from how it went. */
+export function hintFor(run: RunState): string {
+  const info = roundInfo(run.round);
+  const crossingRate = run.stats.drops > 0 ? run.stats.crossings / run.stats.drops : 0;
+  if (info.rule === 'parityAudit' && crossingRate < 1) {
+    return 'The Parity Audit halves any drop where no disc crossed a rail. Edge chutes and Seam Magnets send discs through.';
+  }
+  if (crossingRate < 0.5) {
+    return 'Crossings flip a disc and add chips and multiplier. Edge chutes and Seam Magnets send discs through the rails.';
+  }
+  if (run.relics.length === 0) {
+    return 'Relics act on every drop for the rest of the Contract. A Twisted Ribbon makes each crossing worth far more.';
+  }
+  if (run.placements.length <= 3) {
+    return 'Take the free draft part at every workshop: each part adds to every drop that touches it.';
+  }
+  return 'Multiplier wins late rounds: Furnace Pegs and vermilion hits build it, and Parity Amplifiers multiply it after a face change.';
+}
+
+export function endModel(run: RunState): EndModel {
+  const info = roundInfo(run.round);
+  const stats: StatRow[] = [
+    { label: 'Total score', value: score(run.stats.totalScore) },
+    { label: 'Best drop', value: score(run.stats.bestDrop) },
+    { label: 'Rounds cleared', value: String(run.roundsCleared) },
+    { label: 'Seam crossings', value: String(run.stats.crossings) },
+    { label: 'Parts installed', value: String(run.stats.partsInstalled) },
+    { label: 'Cash earned', value: money(run.stats.cashEarned) },
+  ];
+  if (run.phase === 'won') {
+    return {
+      won: true,
+      headline: 'Contract complete',
+      detail: `All ${ROUNDS.length} rounds cleared in ${run.stats.drops} drops. The board is yours to push further.`,
+      stats,
+      hint: null,
+      canEndless: true,
+    };
+  }
+  return {
+    won: false,
+    headline: info.endless ? 'Endless run over' : 'Contract lost',
+    detail: `${roundTitle(run.round)}: ${score(run.roundScore)} of ${score(info.quota)}.`,
+    stats,
+    hint: hintFor(run),
+    canEndless: false,
+  };
+}
+
+export function recordRows(records: Records, fresh: readonly string[] = []): StatRow[] {
+  const round =
+    records.bestRound <= 0
+      ? '—'
+      : roundInfo(records.bestRound).endless
+        ? roundInfo(records.bestRound).name
+        : `Round ${records.bestRound}`;
+  return [
+    { label: 'Contracts started', value: String(records.contracts) },
+    { label: 'Contracts won', value: String(records.wins) },
+    { label: 'Best drop', value: score(records.bestDrop), fresh: fresh.includes('bestDrop') },
+    { label: 'Furthest round', value: round, fresh: fresh.includes('bestRound') },
+    {
+      label: 'Best Contract total',
+      value: score(records.bestTotal),
+      fresh: fresh.includes('bestTotal'),
+    },
+    { label: 'Seam crossings', value: score(records.crossings) },
+  ];
+}
+
+/** A one-line summary of a saved run for the Continue button. */
+export function savedSummary(run: RunState): string {
+  if (run.phase === 'won') return 'Contract complete · Endless awaits';
+  const round = run.workshop ? run.workshop.nextRound : run.round;
+  const where = run.workshop ? `Workshop before ${roundTitle(round)}` : roundTitle(round);
+  return `${where} · ${money(run.cash)}`;
+}

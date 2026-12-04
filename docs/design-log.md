@@ -6,6 +6,32 @@ two disagree.
 
 ## 2026-12-04
 
+### The game around the board
+
+The Contract now runs from a title screen through five rounds and the workshop to a win, a
+loss or Endless. Where GDD §3–5 left details open:
+
+![Phone screens, left to right: the title screen over the demo board, the workshop, placing a part with teal rings on open sockets and amber rings on occupied ones, and the Contract complete screen](game-loop.jpg)
+
+- **Workshop.** The draft offers three parts and one is free. The shop holds two relics and
+  one part. A shop part is paid for when it is placed, so backing out of a placement costs
+  nothing. Placing on an occupied peg asks first and the old part is gone, with no refund. A
+  Stitch Pair takes both outer pegs of a row; replacing either end removes the pair.
+- **Undo.** Every purchase and placement can be undone until the player rerolls or starts the
+  round. A reroll shows new stock, so it locks in what came before. (GDD §3 says undo lasts
+  until the next paid drop; leaving the workshop is that point.)
+- **Endless.** After round five the player can continue. The clear pay for round five is paid
+  on continuing. Endless quotas are the previous quota × 2.15, rounded to the nearest 50, and
+  carry no round rule.
+- **Saves.** A drop is committed and saved when it is launched, before it plays. Quitting
+  mid-drop cannot undo it. A lost Contract deletes its save. A won one keeps it, so Endless
+  stays open from the menu. Records (best drop, furthest round, best total, wins, crossings)
+  are kept on the device.
+- **Title screen.** The board behind the menu plays demo drops on random seeds that no
+  Contract uses, with no sound, on a showcase board with a Stitch Pair, magnets and a prism.
+- **Comfort.** Motion follows the system setting unless the player picks Full or Reduced.
+  Screen flashes and score popups can be turned off, and drops play at 1× or 2×.
+
 ### The band behind the board
 
 The cabinet now sits in a dark room and the rest of the Möbius strip is built in 3D: the board

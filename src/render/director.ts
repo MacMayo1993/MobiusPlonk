@@ -7,6 +7,7 @@ import type { Particles } from './fx/particles.ts';
 import type { Popups } from './fx/popups.ts';
 import type { MobiusBand } from './mobiusBand.ts';
 import { FACE_GLOW, PART_COLORS } from './palette.ts';
+import type { Prefs } from './prefs.ts';
 import type { CameraRig } from './stage.ts';
 
 /**
@@ -40,7 +41,7 @@ export interface DirectorOptions {
   readonly rig: CameraRig;
   /** Full-screen colour wash from one edge (or the centre). */
   readonly flash: (colour: number, from: Side | 'centre', strength: number) => void;
-  readonly reducedMotion: boolean;
+  readonly prefs: Prefs;
 }
 
 /** Ride length in real seconds: long the first time a disc crosses in a drop, brisk after. */
@@ -59,8 +60,7 @@ const other = (side: Side): Side => (side === 'left' ? 'right' : 'left');
 const flip = (face: Face): Face => (face === 0 ? 1 : 0);
 
 export function createDirector(options: DirectorOptions): Director {
-  const { cabinet, frame, view, discs, band, particles, popups, rig, flash, reducedMotion } =
-    options;
+  const { cabinet, frame, view, discs, band, particles, popups, rig, flash, prefs } = options;
   const windows: SlowWindow[] = [];
   const crossed = new Set<number>();
   const railX: Record<Side, number> = { left: cabinet.railLeft, right: cabinet.railRight };
@@ -73,7 +73,7 @@ export function createDirector(options: DirectorOptions): Director {
   const scratch = new THREE.Vector3();
 
   const sparks = (at: THREE.Vector3, colour: number, count: number, speed: number): void => {
-    if (reducedMotion) return;
+    if (prefs.reducedMotion) return;
     particles.burst({ at, colour, count, speed, life: 0.45, size: 0.045 });
   };
 
@@ -100,7 +100,7 @@ export function createDirector(options: DirectorOptions): Director {
     const at = railPoint(side, y);
     view.flashRail(side, FACE_GLOW[face], 1.4);
     flash(FACE_GLOW[face], side, 0.4);
-    if (!reducedMotion) {
+    if (!prefs.reducedMotion) {
       particles.ring(at, xAxis, FACE_GLOW[face], 0.4);
       particles.burst({
         at,
@@ -131,7 +131,7 @@ export function createDirector(options: DirectorOptions): Director {
 
     view.flashRail(event.from, FACE_GLOW[before], 1.6);
     flash(FACE_GLOW[before], event.from, 0.35);
-    if (!reducedMotion) {
+    if (!prefs.reducedMotion) {
       particles.ring(exit, xAxis, FACE_GLOW[before], 0.45);
       particles.burst({
         at: exit,
@@ -155,7 +155,7 @@ export function createDirector(options: DirectorOptions): Director {
     const entry = other(event.from);
     const duration = first ? FIRST_RIDE : LATER_RIDE;
     const riding =
-      !reducedMotion &&
+      !prefs.reducedMotion &&
       band.ride({
         from: event.from,
         y: event.y,
@@ -193,7 +193,7 @@ export function createDirector(options: DirectorOptions): Director {
       }
       case 'pulse': {
         view.flashPeg(event.pegId, 0.6 + event.strengthMilli / 1000);
-        if (!reducedMotion) {
+        if (!prefs.reducedMotion) {
           particles.streak(
             view.pegPosition(event.sourcePegId).clone().setZ(0.24),
             view.pegPosition(event.pegId).clone().setZ(0.24),
@@ -212,7 +212,7 @@ export function createDirector(options: DirectorOptions): Director {
           .pegPosition(event.pegId)
           .clone()
           .setZ(DISC_Z + 0.05);
-        if (!reducedMotion) particles.ring(at, zAxis, FACE_GLOW[event.face], 0.3);
+        if (!prefs.reducedMotion) particles.ring(at, zAxis, FACE_GLOW[event.face], 0.3);
         flash(FACE_GLOW[event.face], 'centre', 0.15);
         break;
       }
@@ -228,7 +228,7 @@ export function createDirector(options: DirectorOptions): Director {
       case 'stitchRelease': {
         view.flashPeg(event.pegId, 1.4);
         view.flashPeg(event.partnerPegId, 1.4);
-        if (!reducedMotion) {
+        if (!prefs.reducedMotion) {
           particles.streak(
             view.pegPosition(event.pegId).clone().setZ(0.24),
             view.pegPosition(event.partnerPegId).clone().setZ(0.24),
@@ -249,7 +249,7 @@ export function createDirector(options: DirectorOptions): Director {
       case 'bin': {
         view.flashBin(event.row, event.bin);
         const at = view.binPosition(event.row, event.bin);
-        if (!reducedMotion) {
+        if (!prefs.reducedMotion) {
           particles.burst({
             at,
             colour: FACE_GLOW[event.face],

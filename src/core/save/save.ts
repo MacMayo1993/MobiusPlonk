@@ -1,0 +1,93 @@
+/**
+ * Save files: a run as JSON with a schema number (docs/architecture.md §4.9). Pure: the app
+ * decides where the text is stored. Decoding checks the shape and every id against the
+ * content tables, so a corrupt or outdated save is dropped instead of crashing the game.
+ */
+
+import { buildPegs, cabinetById } from '../cabinet.ts';
+import { PARTS, type PartId } from '../content/parts.ts';
+import { RELICS, type RelicId } from '../content/relics.ts';
+import { RULES_VERSION } from '../content/rules.ts';
+import type { Phase, RunState } from '../run/state.ts';
+
+export const SAVE_SCHEMA = 1;
+
+export interface SaveFile {
+  readonly schema: number;
+  readonly rulesVersion: string;
+  readonly run: RunState;
+}
+
+export function encodeRun(run: RunState): string {
+  const file: SaveFile = { schema: SAVE_SCHEMA, rulesVersion: RULES_VERSION, run };
+  return JSON.stringify(file);
+}
+
+const PHASES: readonly Phase[] = ['aiming', 'workshop', 'placing', 'won', 'lost'];
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0;
+const isPart = (value: unknown): value is PartId => typeof value === 'string' && value in PARTS;
+const isRelic = (value: unknown): value is RelicId => typeof value === 'string' && value in RELICS;
+const everyIs = (value: unknown, check: (item: unknown) => boolean): boolean =>
+  Array.isArray(value) && value.every(check);
+
+/** The run in `text`, or null if it is not a save this version can continue. */
+export function decodeRun(text: string): RunState | null {
+  let file: unknown;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isRecord(file) || file.schema !== SAVE_SCHEMA || !isRecord(file.run)) return null;
+  const run = file.run;
+  const cabinet = typeof run.cabinetId === 'string' ? cabinetById(run.cabinetId) : undefined;
+  if (!cabinet) return null;
+  const pegCount = buildPegs(cabinet).length;
+  const counts = [
+    'seed',
+    'round',
+    'roundScore',
+    'dropsLeft',
+    'dropIndex',
+    'chute',
+    'cash',
+    'roundsCleared',
+  ];
+  if (!counts.every((key) => isCount(run[key]))) return null;
+  if (!PHASES.includes(run.phase as Phase) || typeof run.won !== 'boolean') return null;
+  if ((run.round as number) < 1 || (run.chute as number) >= cabinet.chutes) return null;
+  const placementOk = (p: unknown): boolean =>
+    isRecord(p) && isCount(p.pegId) && p.pegId < pegCount && isPart(p.part);
+  if (!everyIs(run.placements, placementOk) || !everyIs(run.relics, isRelic)) return null;
+  const stats = run.stats;
+  const statKeys = ['drops', 'bestDrop', 'totalScore', 'crossings', 'partsInstalled', 'cashEarned'];
+  if (!isRecord(stats) || !statKeys.every((key) => isCount(stats[key]))) return null;
+
+  const inWorkshop = run.phase === 'workshop' || run.phase === 'placing';
+  const workshop = run.workshop;
+  if (!inWorkshop) return workshop === null ? (run as unknown as RunState) : null;
+  if (!isRecord(workshop)) return null;
+  const pending = workshop.pending;
+  const pendingOk =
+    pending === null ||
+    (isRecord(pending) &&
+      (pending.source === 'draft' || pending.source === 'shop') &&
+      isPart(pending.part) &&
+      isCount(pending.price));
+  if ((run.phase === 'placing') !== (pending !== null)) return null;
+  const ok =
+    isCount(workshop.nextRound) &&
+    isCount(workshop.pay) &&
+    isCount(workshop.rerolls) &&
+    everyIs(workshop.draft, isPart) &&
+    typeof workshop.draftTaken === 'boolean' &&
+    everyIs(workshop.shopRelics, isRelic) &&
+    (workshop.shopPart === null || isPart(workshop.shopPart)) &&
+    pendingOk &&
+    Array.isArray(workshop.undo);
+  return ok ? (run as unknown as RunState) : null;
+}

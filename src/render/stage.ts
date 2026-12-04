@@ -5,6 +5,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
+import type { Prefs } from './prefs.ts';
 import { backdropTexture } from './textures.ts';
 
 /**
@@ -37,7 +38,7 @@ export interface StageOptions {
   /** World-space size the camera must always show in full. */
   readonly fitWidth: number;
   readonly fitHeight: number;
-  readonly reducedMotion: boolean;
+  readonly prefs: Prefs;
 }
 
 const FOV_DEGREES = 30;
@@ -139,6 +140,11 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       (fullHeight / (2 * halfTan)) *
       Math.max(options.fitHeight / slotHeight, options.fitWidth / slotWidth) *
       1.06;
+    // A short slot (the workshop open on a phone) pushes the camera far back: keep the board,
+    // and the band behind it inside the clip range.
+    camera.near = Math.max(0.1, fitDistance * 0.35);
+    camera.far = fitDistance * 1.6 + 30;
+    camera.updateProjectionMatrix();
   };
   const observer = new ResizeObserver(resize);
   observer.observe(container);
@@ -160,7 +166,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     trauma = Math.max(0, trauma - dt * 1.8);
     let yaw = lean.yaw;
     let pitch = BASE_PITCH + lean.pitch;
-    if (!options.reducedMotion) {
+    if (!options.prefs.reducedMotion) {
       yaw += Math.sin(clock * 0.21) * 0.012;
       pitch += Math.sin(clock * 0.29 + 1.3) * 0.008;
     }
@@ -173,7 +179,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     focus.set(0, 0, 0);
     camera.lookAt(focus);
     const shake = trauma * trauma;
-    if (shake > 0 && !options.reducedMotion) {
+    if (shake > 0 && !options.prefs.reducedMotion) {
       camera.rotateZ((Math.random() - 0.5) * 0.03 * shake);
       camera.translateX((Math.random() - 0.5) * 0.12 * shake);
       camera.translateY((Math.random() - 0.5) * 0.12 * shake);
@@ -200,7 +206,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
         trauma = Math.min(1, trauma + amount);
       },
       lean(yaw, pitch, dolly) {
-        if (options.reducedMotion) return;
+        if (options.prefs.reducedMotion) return;
         leanTarget.yaw = yaw;
         leanTarget.pitch = pitch;
         leanTarget.dolly = dolly;

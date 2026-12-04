@@ -172,3 +172,21 @@ export function seamExit(cabinet: Cabinet, side: Side, y: number): { side: Side;
 export function railGap(cabinet: Cabinet, row: PegRowSpec): number {
   return (cabinet.width - row.span) / 2 - cabinet.railLeft - cabinet.pegRadius;
 }
+
+/** Cabinets by id, so a saved run can name its board. */
+const CABINETS: Readonly<Record<string, Cabinet>> = {
+  [STARTER_CABINET.id]: STARTER_CABINET,
+  [PROTOTYPE_CABINET.id]: PROTOTYPE_CABINET,
+};
+
+export function cabinetById(id: string): Cabinet | undefined {
+  return CABINETS[id];
+}
+
+/** The two outer pegs of a row: the sockets a Stitch Pair occupies. */
+export function edgeSockets(cabinet: Cabinet, row: number): [left: Peg, right: Peg] | null {
+  const pegs = buildPegs(cabinet).filter((peg) => peg.row === row);
+  const left = pegs[0];
+  const right = pegs[pegs.length - 1];
+  return left && right && left !== right ? [left, right] : null;
+}

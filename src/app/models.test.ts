@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildPegs,
+  ECONOMY,
+  PARTS,
+  START_TALLY,
+  startContract,
+  STARTER_CABINET,
+  step,
+  type RunState,
+} from '../core/index.ts';
+import { createController } from './controller.ts';
+import {
+  candidateSockets,
+  endModel,
+  hintFor,
+  hudModel,
+  ruleBadge,
+  savedSummary,
+  workshopModel,
+} from './models.ts';
+
+/** A run that has just cleared round one. */
+function inWorkshop(): RunState {
+  for (let seed = 1; seed < 200; seed++) {
+    let s = startContract(seed, 0);
+    while (s.phase === 'aiming') s = step(s, { type: 'launch' }).state;
+    if (s.phase === 'workshop') return s;
+  }
+  throw new Error('No seed cleared round one');
+}
+
+describe('candidateSockets', () => {
+  it('offers every peg for a part and only the edge pegs for a Stitch Pair', () => {
+    const pegs = buildPegs(STARTER_CABINET);
+    expect(candidateSockets(STARTER_CABINET, 'mint')).toHaveLength(pegs.length);
+    const stitch = candidateSockets(STARTER_CABINET, 'stitchPair');
+    expect(stitch).toHaveLength(STARTER_CABINET.rows.length * 2);
+    for (const id of stitch) {
+      const peg = pegs[id]!;
+      const row = pegs.filter((p) => p.row === peg.row);
+      expect([row[0]!.id, row[row.length - 1]!.id]).toContain(id);
+    }
+  });
+});
+
+describe('hudModel', () => {
+  it('shows the round while aiming and the next round in the workshop', () => {
+    const aiming = hudModel({
+      run: startContract(1),
+      tally: START_TALLY,
+      audited: null,
+      speed: 1,
+      status: '',
+    });
+    expect(aiming).toMatchObject({ kicker: 'Round 1 of 5', title: 'Commission', dropsLeft: 5 });
+    const workshop = hudModel({
+      run: inWorkshop(),
+      tally: null,
+      audited: null,
+      speed: 2,
+      status: '',
+    });
+    expect(workshop).toMatchObject({
+      title: 'Installation',
+      dropsLeft: null,
+      tally: null,
+      speed: 2,
+    });
+  });
+
+  it('turns the Parity Audit badge green once a disc crosses', () => {
+    expect(ruleBadge(5, null)?.state).toBe('neutral');
+    expect(ruleBadge(5, false)?.state).toBe('warn');
+    expect(ruleBadge(5, true)).toMatchObject({ state: 'ok', label: 'Audit passed' });
+    expect(ruleBadge(3, null)?.label).toBe('High Tension');
+    expect(ruleBadge(1, null)).toBeNull();
+  });
+});
+
+describe('workshopModel', () => {
+  it('marks what the wallet cannot cover and the taken draft', () => {
+    const s: RunState = { ...inWorkshop(), cash: 0 };
+    const model = workshopModel(STARTER_CABINET, s, new Map(), null);
+    expect(model.draft.every((card) => card.available && card.price === 0)).toBe(true);
+    expect(model.shop.filter((card) => card?.available)).toHaveLength(0);
+    expect(model.shop[0]?.note).toMatch(/^Need \$\d+ more$/);
+    expect(model.canReroll).toBe(false);
+    expect(model.canUndo).toBe(false);
+
+    const rich: RunState = { ...s, cash: 40 };
+    const picked = step(rich, { type: 'pickDraft', index: 0 }).state;
+    const placing = workshopModel(STARTER_CABINET, picked, new Map(), 3);
+    expect(placing.placing?.selected).toBe(3);
+    expect(placing.draft.every((card) => !card.available)).toBe(true);
+    const done = step(picked, { type: 'place', pegId: 20 }).state;
+    const after = workshopModel(STARTER_CABINET, done, new Map(), null);
+    expect(after.draft.every((card) => card.note === 'Taken')).toBe(true);
+    expect(after.canUndo).toBe(true);
+  });
+
+  it('labels sockets that would replace a part', () => {
+    const base = inWorkshop();
+    const s: RunState = {
+      ...base,
+      phase: 'placing',
+      workshop: { ...base.workshop!, pending: { source: 'draft', part: 'chainBell', price: 0 } },
+    };
+    const map = new Map(s.placements.map((p) => [p.pegId, p.part]));
+    const sockets = workshopModel(STARTER_CABINET, s, map, null).placing!.sockets;
+    const replacing = sockets.filter((socket) => /replaces/.test(socket.label));
+    expect(replacing).toHaveLength(map.size);
+    expect(replacing[0]!.label).toContain(PARTS.mint.name);
+  });
+});
+
+describe('end of a Contract', () => {
+  it('offers Endless after a win and a tip after a loss', () => {
+    const won = endModel({ ...startContract(1), phase: 'won', won: true });
+    expect(won).toMatchObject({ won: true, canEndless: true, hint: null });
+    const lost = endModel({ ...startContract(1), phase: 'lost', round: 5 });
+    expect(lost.won).toBe(false);
+    expect(lost.hint).toMatch(/Parity Audit/);
+  });
+
+  it('points a run without crossings at the rails', () => {
+    const s: RunState = {
+      ...startContract(1),
+      round: 2,
+      stats: { ...startContract(1).stats, drops: 6 },
+    };
+    expect(hintFor(s)).toMatch(/Crossings/);
+  });
+
+  it('summarises a save for the Continue button', () => {
+    expect(savedSummary(startContract(1))).toBe(`Round 1 · Commission · $${ECONOMY.startingCash}`);
+    expect(savedSummary(inWorkshop())).toMatch(/^Workshop before Round 2/);
+  });
+});
+
+describe('controller', () => {
+  it('runs commands through step and refuses what step refuses', () => {
+    // No browser storage here: saving fails quietly and play goes on.
+    const controller = createController();
+    expect(controller.dispatch({ type: 'launch' }).rejected).toBe('No Contract');
+    const run = controller.start(42, 0);
+    expect(run.round).toBe(1);
+    const result = controller.dispatch({ type: 'launch' });
+    expect(result.drop).toBeDefined();
+    expect(controller.run()).toBe(result.state);
+    expect(controller.dispatch({ type: 'undo' }).rejected).toBeDefined();
+    controller.abandon();
+    expect(controller.run()).toBeNull();
+  });
+});

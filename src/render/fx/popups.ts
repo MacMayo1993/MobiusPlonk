@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { formatMilli, type ScoreOp } from '../../core/index.ts';
+import type { Prefs } from '../prefs.ts';
 
 /**
  * Score popups: DOM text placed over the board where points were made. CSS animates them
@@ -18,12 +19,13 @@ export interface Popups {
 const MAX_LIVE = 28;
 const LIFETIME_MS = 1100;
 
-export function createPopups(): Popups {
+export function createPopups(prefs: Prefs): Popups {
   const root = new THREE.Group();
   root.name = 'popups';
   const live: CSS2DObject[] = [];
 
   const add = (at: THREE.Vector3, build: (node: HTMLElement) => void, className: string): void => {
+    if (!prefs.popups) return;
     while (live.length >= MAX_LIVE) live.shift()?.removeFromParent();
     const outer = document.createElement('div');
     outer.className = 'popup-anchor';

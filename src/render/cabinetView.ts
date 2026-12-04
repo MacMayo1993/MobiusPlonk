@@ -14,6 +14,7 @@ import type { CabinetFrame } from './coords.ts';
 import { brassMaterial, lacquerMaterial } from './materials.ts';
 import { DISC_Z } from './discsView.ts';
 import { FACE_GLOW, PALETTE, PART_COLORS } from './palette.ts';
+import type { Prefs } from './prefs.ts';
 import { boardTexture, glowTexture } from './textures.ts';
 
 export interface CabinetView {
@@ -31,11 +32,21 @@ export interface CabinetView {
   /** The colour a peg glows in: its part's colour, or brass. */
   pegGlow(pegId: number): number;
   binPosition(row: BinRow, index: number): THREE.Vector3;
+  /** Workshop placement: a ring on every socket the part can go to; null hides them. */
+  setSockets(marks: readonly SocketMark[] | null): void;
+  /** Preview a placement on these sockets in the part's colour; [] clears it. */
+  setHover(pegIds: readonly number[], colour: number): void;
   update(dt: number): void;
 }
 
+export interface SocketMark {
+  readonly pegId: number;
+  /** Placing here removes the part already installed. */
+  readonly occupied: boolean;
+}
+
 export interface CabinetViewOptions {
-  readonly reducedMotion: boolean;
+  readonly prefs: Prefs;
   /** Builds a disc mesh (shared with drop playback so both look the same). */
   readonly makeDisc: () => THREE.Object3D;
 }
@@ -338,6 +349,46 @@ export function createCabinetView(
   idleHalo.position.z = 0.01;
   root.add(idle);
 
+  // Placement: socket rings, a hover ring with a preview jewel, and the Stitch Pair thread.
+  // Ink colours with normal blending: light added to cream enamel would wash out to white.
+  const SOCKET_OPEN = new THREE.Color(0x0f9e88);
+  const SOCKET_TAKEN = new THREE.Color(0xc77d0a);
+  const ink = (colour: number, opacity: number): THREE.MeshBasicMaterial =>
+    new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false });
+  const sockets = new THREE.InstancedMesh(
+    new THREE.RingGeometry(0.16, 0.21, 48),
+    ink(0xffffff, 0.9),
+    pegs.length,
+  );
+  sockets.renderOrder = 31;
+  sockets.count = 0;
+  sockets.frustumCulled = false;
+  root.add(sockets);
+  let marks: readonly SocketMark[] = [];
+  const hoverRings = [0, 1].map(() => {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.19, 0.27, 48), ink(0x0b7f6d, 0.95));
+    ring.renderOrder = 32;
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), additive(PALETTE.band, 1));
+    halo.renderOrder = 30;
+    const preview = new THREE.Mesh(
+      jewelGeometry,
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }),
+    );
+    preview.position.z = 0.2 - 0.24;
+    const group = new THREE.Group();
+    group.add(halo, ring, preview);
+    group.visible = false;
+    root.add(group);
+    return { group, ring, halo, preview };
+  });
+  const thread = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.045), ink(0x0b7f6d, 0.85));
+  thread.renderOrder = 31;
+  thread.visible = false;
+  root.add(thread);
+  const tint = (mesh: THREE.Mesh, hex: number): void => {
+    (mesh.material as THREE.MeshBasicMaterial).color.setHex(hex);
+  };
+
   let backlight = 0;
   let clock = 0;
   const FLIP_PERIOD = 3.2;
@@ -379,8 +430,49 @@ export function createCabinetView(
     pegPosition: (pegId) => pegPositions[pegId]!,
     pegGlow: pegGlowHex,
     binPosition: (row, index) => bins[row][index]?.centre ?? new THREE.Vector3(),
+    setSockets(next) {
+      marks = next ?? [];
+      sockets.count = marks.length;
+      marks.forEach((mark, i) => {
+        matrix.compose(
+          pegPositions[mark.pegId]!.clone().setZ(0.24),
+          quaternion,
+          scale.setScalar(1),
+        );
+        sockets.setMatrixAt(i, matrix);
+        sockets.setColorAt(i, mark.occupied ? SOCKET_TAKEN : SOCKET_OPEN);
+      });
+      sockets.instanceMatrix.needsUpdate = true;
+      if (sockets.instanceColor) sockets.instanceColor.needsUpdate = true;
+    },
+    setHover(pegIds, hex) {
+      hoverRings.forEach((hover, i) => {
+        const id = pegIds[i];
+        hover.group.visible = id !== undefined;
+        if (id === undefined) return;
+        hover.group.position.copy(pegPositions[id]!).setZ(0.24);
+        tint(hover.preview, hex);
+      });
+      const [a, b] = pegIds;
+      thread.visible = a !== undefined && b !== undefined;
+      if (a !== undefined && b !== undefined) {
+        const from = pegPositions[a]!;
+        const to = pegPositions[b]!;
+        thread.position.copy(from).add(to).multiplyScalar(0.5).setZ(0.235);
+        thread.scale.set(from.distanceTo(to), 1, 1);
+      }
+    },
     update(dt) {
       clock += dt;
+      if (marks.length > 0) {
+        const pulse = options.prefs.reducedMotion ? 1 : 0.7 + 0.3 * Math.sin(clock * 4);
+        (sockets.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.45 * pulse;
+      }
+      for (const hover of hoverRings) {
+        if (!hover.group.visible) continue;
+        const beat = options.prefs.reducedMotion ? 1 : 1 + 0.08 * Math.sin(clock * 6);
+        hover.ring.scale.setScalar(beat);
+      }
       let pegsDirty = false;
       for (let i = 0; i < pegHeat.length; i++) {
         if (pegHeat[i]! <= 0) continue;
@@ -407,9 +499,9 @@ export function createCabinetView(
       (backGlow.material as THREE.MeshBasicMaterial).opacity = backlight * 0.9;
 
       if (idle.visible) {
-        const breathe = options.reducedMotion ? 0.8 : 0.65 + 0.25 * Math.sin(clock * 2.4);
+        const breathe = options.prefs.reducedMotion ? 0.8 : 0.65 + 0.25 * Math.sin(clock * 2.4);
         (idleHalo.material as THREE.MeshBasicMaterial).opacity = breathe;
-        if (!options.reducedMotion) {
+        if (!options.prefs.reducedMotion) {
           idleDisc.position.y = Math.sin(clock * 1.7) * 0.015;
           const progress = Math.min(1, (clock % FLIP_PERIOD) / FLIP_TIME);
           const eased = progress * progress * (3 - 2 * progress);

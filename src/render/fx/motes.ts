@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Prefs } from '../prefs.ts';
 import { glowPoints } from './particles.ts';
 
 /**
@@ -13,7 +14,7 @@ export interface Motes {
 const COUNT = 220;
 const SPAN = { x: 8, y: 5.5, zNear: -0.3, zFar: -9 };
 
-export function createMotes(reducedMotion: boolean): Motes {
+export function createMotes(prefs: Prefs): Motes {
   const position = new Float32Array(COUNT * 3);
   const tint = new Float32Array(COUNT * 4);
   const size = new Float32Array(COUNT);
@@ -43,9 +44,9 @@ export function createMotes(reducedMotion: boolean): Motes {
   return {
     root: points,
     update(dt) {
-      clock += reducedMotion ? 0 : dt;
+      clock += prefs.reducedMotion ? 0 : dt;
       for (let i = 0; i < COUNT; i++) {
-        if (!reducedMotion) {
+        if (!prefs.reducedMotion) {
           let y = position[i * 3 + 1]! + rise[i]! * dt;
           if (y > SPAN.y) y -= 2 * SPAN.y;
           position[i * 3 + 1] = y;
