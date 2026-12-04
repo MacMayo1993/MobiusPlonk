@@ -29,8 +29,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0;
-const isPart = (value: unknown): value is PartId => typeof value === 'string' && value in PARTS;
-const isRelic = (value: unknown): value is RelicId => typeof value === 'string' && value in RELICS;
+// Own keys only: `in` would also accept inherited names such as "constructor".
+const isPart = (value: unknown): value is PartId =>
+  typeof value === 'string' && Object.hasOwn(PARTS, value);
+const isRelic = (value: unknown): value is RelicId =>
+  typeof value === 'string' && Object.hasOwn(RELICS, value);
 const everyIs = (value: unknown, check: (item: unknown) => boolean): boolean =>
   Array.isArray(value) && value.every(check);
 
@@ -79,6 +82,16 @@ export function decodeRun(text: string): RunState | null {
       isPart(pending.part) &&
       isCount(pending.price));
   if ((run.phase === 'placing') !== (pending !== null)) return null;
+  // Undo copies a snapshot straight back into the run, so each one must be a valid workshop.
+  const snapshotOk = (snapshot: unknown): boolean =>
+    isRecord(snapshot) &&
+    isCount(snapshot.cash) &&
+    everyIs(snapshot.placements, placementOk) &&
+    everyIs(snapshot.relics, isRelic) &&
+    typeof snapshot.draftTaken === 'boolean' &&
+    everyIs(snapshot.shopRelics, isRelic) &&
+    (snapshot.shopPart === null || isPart(snapshot.shopPart)) &&
+    isCount(snapshot.partsInstalled);
   const ok =
     isCount(workshop.nextRound) &&
     isCount(workshop.pay) &&
@@ -88,6 +101,6 @@ export function decodeRun(text: string): RunState | null {
     everyIs(workshop.shopRelics, isRelic) &&
     (workshop.shopPart === null || isPart(workshop.shopPart)) &&
     pendingOk &&
-    Array.isArray(workshop.undo);
+    everyIs(workshop.undo, snapshotOk);
   return ok ? (run as unknown as RunState) : null;
 }
