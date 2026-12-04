@@ -6,6 +6,16 @@ two disagree.
 
 ## 2026-12-04
 
+### Workshop cards turn over
+
+Workshop cards are two-sided, like playing cards. The front shows only the part or relic: its
+emblem and name. Pressing it turns the card over to what it does and a Take or Buy button with
+the price; pressing the back turns it face up again. Taking or buying is now that button, not a
+press anywhere on the card, so reading a card never spends anything. Any number of cards can be
+turned over at once, and they stay that way through a purchase or an undo; a reroll lays the
+new stock face up. A card the player cannot take right now is dimmed on its front, and its back
+says why ("Need $2", "Taken"). With reduced motion the card changes sides without turning.
+
 ### Parts that care which way a disc faces
 
 A disc that has been round the band an odd number of times shows its other face, and that is

@@ -83,7 +83,6 @@ body {
 .tally-label,
 .ws-kicker,
 .ws-section,
-.card-kind,
 .settings-group,
 .stat dt,
 .banner-kicker,
@@ -914,95 +913,189 @@ body[data-phase='workshop'] .bin-label {
   gap: 8px;
 }
 
-/* Parts: white catalogue cards. Relics: brass-tinted cards. */
+/*
+ * Two-sided cards, like playing cards. The front shows only the part or relic; pressing it
+ * turns the card over to what it does and the button that takes or buys it. Parts are white
+ * catalogue cards, relics brass-tinted.
+ */
 .card {
   position: relative;
   display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: auto auto 1fr auto;
-  align-items: start;
-  column-gap: 6px;
-  row-gap: 4px;
   min-height: 150px;
-  padding: 8px 8px 0;
+  perspective: 700px;
+}
+
+.card-inner {
+  position: relative;
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 0.4s var(--ease-out);
+}
+
+.card.is-flipped .card-inner {
+  transform: rotateY(180deg);
+}
+
+.card-face {
+  position: relative;
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px;
   text-align: left;
   color: var(--ink);
   background: var(--card);
   border: 2px solid var(--ink);
   border-radius: var(--radius);
   box-shadow: var(--edge);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-front {
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 8px 18px;
+  text-align: center;
   transition:
     transform 0.08s var(--ease-out),
     box-shadow 0.08s;
 }
 
-.card:hover:not(:disabled) {
+.card-front:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 0 var(--ink);
 }
 
-.card:active:not(:disabled) {
+.card-front:active {
   transform: translateY(2px);
   box-shadow: var(--edge-down);
 }
 
-.card:disabled {
-  opacity: 0.5;
-  box-shadow: none;
+.card-back {
+  gap: 6px;
+  transform: rotateY(180deg);
+  cursor: pointer;
+}
+
+.card.is-unavailable .card-front {
+  opacity: 0.55;
+  box-shadow: var(--edge-down);
 }
 
 .card-gem {
-  grid-row: 1;
-  grid-column: 1;
+  flex: none;
   width: 12px;
   height: 12px;
-  margin-top: 1px;
   border-radius: 50%;
   background: var(--part, var(--brass));
   box-shadow: 0 0 0 1.5px var(--ink);
 }
 
-.card-kind {
-  grid-row: 1;
-  grid-column: 2;
-  font-size: 0.64rem;
-  color: var(--ink-2);
+.card-front .card-gem {
+  width: 24px;
+  height: 24px;
+  box-shadow: 0 0 0 2px var(--ink);
 }
 
 .card-name {
-  grid-column: 1 / -1;
   font-family: var(--display);
-  font-size: 1.18rem;
+  font-size: 1.32rem;
   font-weight: 800;
   line-height: 0.98;
+  overflow-wrap: anywhere;
+}
+
+/* The corner mark that says a card turns over. */
+.card-turn {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.card-front .card-turn {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding-right: 20px;
+}
+
+.card-title {
+  min-width: 0;
+  font-family: var(--display);
+  font-size: 0.98rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.card-hide {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+}
+
+.card-hide .card-turn {
+  width: 14px;
+  height: 14px;
+  stroke: var(--ink-2);
 }
 
 .card-summary {
-  grid-column: 1 / -1;
+  flex: 1;
   font-size: 0.68rem;
   line-height: 1.3;
   color: var(--ink-2);
 }
 
-.card-price {
-  grid-column: 1 / -1;
-  margin: 0 -8px;
-  padding: 6px 8px;
+.card-take {
+  padding: 7px 6px;
   font-size: 0.8rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  border-top: 1px dashed var(--rule-2);
+  color: var(--card);
+  background: var(--ink);
+  border: 0;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 var(--ink-2);
 }
 
-.card-price.is-free {
-  color: var(--green);
+.card-take.is-free {
+  background: var(--green);
 }
 
-.card:disabled .card-price {
+.card-take:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.card-take:disabled {
   color: var(--vermilion-deep);
+  background: var(--sunk);
+  box-shadow: none;
 }
 
-.card-relic {
+.card-relic .card-face {
   background: var(--brass-tint);
 }
 
@@ -1011,13 +1104,9 @@ body[data-phase='workshop'] .bin-label {
   transform: rotate(45deg) scale(0.85);
 }
 
-.card-relic .card-kind,
-.card-relic .card-name {
+.card-relic .card-name,
+.card-relic .card-title {
   color: var(--brass-deep);
-}
-
-.card-relic .card-price {
-  border-top-color: var(--brass);
 }
 
 .card-empty {
@@ -2504,7 +2593,8 @@ body[data-phase='mint'] .bin-label {
 }
 
 :root[data-motion='reduced'] .hud-quota-fill,
-:root[data-motion='reduced'] .card,
+:root[data-motion='reduced'] .card-inner,
+:root[data-motion='reduced'] .card-front,
 :root[data-motion='reduced'] .switch::after {
   transition: none;
 }

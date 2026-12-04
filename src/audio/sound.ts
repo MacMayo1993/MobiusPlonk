@@ -16,7 +16,7 @@ export interface Sound {
 }
 
 export type UiCue =
-  'click' | 'buy' | 'place' | 'deny' | 'punch' | 'clear' | 'win' | 'lose' | 'round';
+  'click' | 'flip' | 'buy' | 'place' | 'deny' | 'punch' | 'clear' | 'win' | 'lose' | 'round';
 
 /** Read on every sound, so settings apply at once. */
 export interface SoundPrefs {
@@ -277,6 +277,17 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
       switch (cue) {
         case 'click':
           tone(1200, { type: 'sine', duration: 0.04, gain: 0.05 });
+          break;
+        case 'flip':
+          // A card turned over: a short swish of card stock.
+          noise({
+            filter: 'bandpass',
+            frequency: 2400,
+            sweepTo: 900,
+            q: 1.5,
+            duration: 0.09,
+            gain: 0.07,
+          });
           break;
         case 'buy':
           coin();

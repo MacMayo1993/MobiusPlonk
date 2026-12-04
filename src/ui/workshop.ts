@@ -45,6 +45,8 @@ export interface WorkshopHandlers {
   onDraft(index: number): void;
   /** Index into the shop row: relics first, then the part. */
   onShop(index: number): void;
+  /** A card was turned over (sound only). */
+  onFlip(): void;
   onReroll(): void;
   onUndo(): void;
   onStart(): void;
@@ -59,29 +61,95 @@ export interface WorkshopPanel {
   update(model: WorkshopModel): void;
 }
 
-function card(model: CardModel | null, onClick: () => void): HTMLElement {
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** A small turn-over mark for a card's corner. */
+function turnMark(): SVGSVGElement {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('class', 'card-turn');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  const arc = document.createElementNS(SVG, 'path');
+  arc.setAttribute('d', 'M3 8a5 5 0 1 0 1.6-3.7M3 2.5v2.8h2.8');
+  svg.append(arc);
+  return svg;
+}
+
+function gem(): HTMLElement {
+  const node = el('span', 'card-gem');
+  node.setAttribute('aria-hidden', 'true');
+  return node;
+}
+
+interface CardHooks {
+  /** Whether the card starts turned over (it was before this render). */
+  readonly flipped: boolean;
+  onFlip(flipped: boolean): void;
+  onTake(): void;
+}
+
+/**
+ * A two-sided card, like a playing card: the front shows only the part or relic, the back what
+ * it does and the button that takes or buys it. Pressing a side turns the card over.
+ */
+function card(model: CardModel | null, hooks: CardHooks): HTMLElement {
   if (!model) {
     const empty = el('div', 'card card-empty');
     empty.append(el('span', 'card-sold', 'Sold'));
     return empty;
   }
-  const node = button('', `card card-${model.kind}`, onClick);
+  const kind = model.kind === 'part' ? 'Part' : 'Relic';
+  const node = el('div', `card card-${model.kind}`);
   node.style.setProperty('--part', model.colour);
-  node.disabled = !model.available;
-  const price = model.note ?? (model.price === 0 ? 'Free' : money(model.price));
-  node.setAttribute(
+  node.classList.toggle('is-unavailable', !model.available);
+
+  const front = button('', 'card-face card-front', () => turn(true));
+  front.setAttribute('aria-label', `${kind}: ${model.name}. Show what it does.`);
+  front.append(gem(), el('span', 'card-name', model.name), turnMark());
+
+  const back = el('div', 'card-face card-back');
+  back.setAttribute('role', 'group');
+  back.setAttribute('aria-label', `${kind}: ${model.name}`);
+  // Pressing the back anywhere but its buttons turns the card face up again.
+  back.addEventListener('click', (event) => {
+    if (!(event.target as Element).closest('button')) turn(false);
+  });
+  const head = el('div', 'card-head');
+  head.append(gem(), el('span', 'card-title', model.name));
+  const hide = button('', 'card-hide', () => turn(false));
+  hide.setAttribute('aria-label', `Turn ${model.name} back over`);
+  hide.append(turnMark());
+  const price = model.price === 0 ? 'free' : money(model.price);
+  const verb = model.price === 0 ? 'Take' : 'Buy';
+  const take = button(
+    model.available ? `${verb} ${price}` : (model.note ?? 'Unavailable'),
+    `card-take${model.price === 0 ? ' is-free' : ''}`,
+    () => hooks.onTake(),
+  );
+  take.disabled = !model.available;
+  take.setAttribute(
     'aria-label',
-    `${model.kind === 'part' ? 'Part' : 'Relic'}: ${model.name}. ${model.summary} ${price}.`,
+    model.available ? `${verb} ${model.name}, ${price}` : `${model.name}: ${take.textContent}`,
   );
-  const gem = el('span', 'card-gem');
-  gem.setAttribute('aria-hidden', 'true');
-  node.append(
-    el('span', 'card-kind', model.kind === 'part' ? 'Part' : 'Relic'),
-    gem,
-    el('span', 'card-name', model.name),
-    el('span', 'card-summary', model.summary),
-    el('span', `card-price${model.price === 0 ? ' is-free' : ''}`, price),
-  );
+  back.append(head, hide, el('span', 'card-summary', model.summary), take);
+
+  const inner = el('div', 'card-inner');
+  inner.append(front, back);
+  node.append(inner);
+
+  const show = (flipped: boolean): void => {
+    node.classList.toggle('is-flipped', flipped);
+    // Only the side facing up can be reached; the other is hidden from focus and readers.
+    front.inert = flipped;
+    back.inert = !flipped;
+    front.setAttribute('aria-expanded', String(flipped));
+  };
+  const turn = (flipped: boolean): void => {
+    show(flipped);
+    hooks.onFlip(flipped);
+    (flipped ? (take.disabled ? hide : take) : front).focus({ preventScroll: true });
+  };
+  show(hooks.flipped);
   return node;
 }
 
@@ -142,6 +210,32 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   placeBar.append(info, controls);
 
   let socketKey = '';
+  // Cards turned over, by row and name (a bought relic leaves the shelf and the rest move up),
+  // so a re-render keeps them turned over and a reroll lays the new stock face up.
+  const flipped = new Set<string>();
+  const row = (
+    name: string,
+    cards: readonly (CardModel | null)[],
+    onTake: (index: number) => void,
+  ): HTMLElement[] => {
+    const shown = new Set<string>();
+    const nodes = cards.map((model, i) => {
+      const key = `${name}:${model?.name ?? ''}`;
+      if (model) shown.add(key);
+      return card(model, {
+        flipped: flipped.has(key),
+        onFlip: (up) => {
+          if (up) flipped.add(key);
+          else flipped.delete(key);
+          handlers.onFlip();
+        },
+        onTake: () => onTake(i),
+      });
+    });
+    for (const key of flipped)
+      if (key.startsWith(`${name}:`) && !shown.has(key)) flipped.delete(key);
+    return nodes;
+  };
 
   return {
     panel,
@@ -154,8 +248,8 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
         'Draft',
         el('span', '', model.draftTaken ? 'Taken this visit' : 'Take one part, free'),
       );
-      draftRow.replaceChildren(...model.draft.map((c, i) => card(c, () => handlers.onDraft(i))));
-      shopRow.replaceChildren(...model.shop.map((c, i) => card(c, () => handlers.onShop(i))));
+      draftRow.replaceChildren(...row('draft', model.draft, (i) => handlers.onDraft(i)));
+      shopRow.replaceChildren(...row('shop', model.shop, (i) => handlers.onShop(i)));
       undo.disabled = !model.canUndo;
       reroll.textContent = `Reroll ${money(model.rerollCost)}`;
       reroll.disabled = !model.canReroll;

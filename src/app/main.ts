@@ -266,6 +266,10 @@ function main(): void {
       else command({ type: 'buyPart' }, 'click');
     },
     onReroll: () => command({ type: 'reroll' }, 'buy'),
+    onFlip: () => {
+      sound.unlock();
+      sound.cue('flip');
+    },
     onUndo: () => command({ type: 'undo' }, 'click'),
     onStart: () => {
       if (command({ type: 'leaveWorkshop' }, 'click')) {
