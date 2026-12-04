@@ -261,7 +261,7 @@ export function chipRimTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-/** Soft white radial falloff for additive glows and halos. */
+/** Soft white radial falloff for washes, halos and soft shadows. */
 export function glowTexture(): THREE.CanvasTexture {
   const [canvas, g] = surface(128, 128);
   const glow = g.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -286,19 +286,16 @@ export function shadowTexture(): THREE.CanvasTexture {
   return colourTexture(canvas);
 }
 
-/** The room around the cabinet: blue-black, lifted a little behind the board. */
+/** The wall behind the cabinet. */
 export function backdropTexture(): THREE.CanvasTexture {
   const [canvas, g] = surface(512, 512);
-  const sky = g.createRadialGradient(256, 230, 0, 256, 256, 400);
-  sky.addColorStop(0, '#141a2b');
-  sky.addColorStop(0.5, '#0a0d17');
-  sky.addColorStop(1, '#030407');
-  g.fillStyle = sky;
+  // A plain wall of warm paper, with a fine grain so it is a surface and not a fill.
+  g.fillStyle = '#e8e1d3';
   g.fillRect(0, 0, 512, 512);
-  // Dither so the gradient does not band.
   const random = grain(0xd17);
-  for (let i = 0; i < 16000; i++) {
-    g.fillStyle = `rgba(255,255,255,${random() * 0.02})`;
+  for (let i = 0; i < 20000; i++) {
+    g.fillStyle =
+      random() < 0.5 ? `rgba(255,255,255,${random() * 0.18})` : `rgba(60,45,20,${random() * 0.05})`;
     g.fillRect(random() * 512, random() * 512, 1, 1);
   }
   return colourTexture(canvas);

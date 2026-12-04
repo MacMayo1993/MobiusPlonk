@@ -18,7 +18,7 @@ export interface MintSlotModel {
   readonly airborne: boolean;
 }
 
-export type UpgradeId = 'slot' | 'hopper' | 'polish';
+export type UpgradeId = 'slot' | 'hopper' | 'polish' | 'shift';
 export type Offer = 'buy' | 'poor' | 'locked' | 'max';
 
 export interface MintUpgradeModel {
@@ -82,6 +82,31 @@ function priceTag(text: string): HTMLElement {
   return node;
 }
 
+export interface AwayModel {
+  /** "12,345" */
+  readonly brass: string;
+  /** "Away 5 h 12 min" */
+  readonly away: string;
+  /** How it was worked out, and what would make it more. */
+  readonly note: string;
+}
+
+/** The return screen's body: what the Mint made while the player was away. */
+export function awayBody(model: AwayModel, onCollect: () => void): HTMLElement {
+  const body = el('div', 'modal-body away');
+  const amount = el('p', 'away-brass');
+  amount.append(coin(), el('b', '', `+${model.brass}`), el('span', 'away-unit', 'brass'));
+  const collect = button('Collect', 'btn btn-primary btn-wide', onCollect);
+  collect.dataset.autofocus = '';
+  body.append(
+    el('p', 'away-time', model.away),
+    amount,
+    el('p', 'confirm-text away-note', model.note),
+    collect,
+  );
+  return body;
+}
+
 /** Drag starts after the pointer travels this far, so a tap stays a tap. */
 const DRAG_START_PX = 8;
 
@@ -94,7 +119,7 @@ export function mountMint(handlers: MintHandlers): MintView {
     '<span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>';
   const plateNo = el('span', 'hud-plate-no');
   const plate = el('div', 'hud-plate mint-plate');
-  plate.append(plateNo, el('span', 'hud-plate-of', 'Mint lv'));
+  plate.append(plateNo, el('span', 'hud-plate-of', 'Level'));
   const plateLabel = el('span', 'sr-only');
   plate.prepend(plateLabel);
   const bankValue = el('b', 'mint-bank-value');

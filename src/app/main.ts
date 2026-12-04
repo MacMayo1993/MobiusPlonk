@@ -42,7 +42,7 @@ import { mountAnnouncer } from '../ui/announce.ts';
 import { money, score } from '../ui/dom.ts';
 import { mountHud } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
-import { mountMint } from '../ui/mint.ts';
+import { awayBody, mountMint, type UpgradeId } from '../ui/mint.ts';
 import { confirm, createModalHost, type Modal } from '../ui/modal.ts';
 import {
   contractBody,
@@ -66,6 +66,7 @@ import {
   brassText,
   contractHint,
   levelUnlocks,
+  awayModel,
   mintModel,
   mintRecordRows,
   mintSummary,
@@ -93,6 +94,16 @@ import { loadSettings, saveSettings, type Settings } from './settings.ts';
  * the disc lands. The Mint does the same with brass: a drop is banked when the hopper releases
  * it, and the bank on screen counts it when the chip lands.
  */
+
+/** While the Mint is on screen, it saves the time this often, so a closed tab loses little. */
+const MINT_HEARTBEAT_S = 10;
+
+const UPGRADE_COMMANDS = {
+  slot: 'buySlot',
+  hopper: 'upgradeHopper',
+  polish: 'upgradePolish',
+  shift: 'upgradeShift',
+} as const satisfies Record<UpgradeId, MintCommand['type']>;
 
 function contractSeed(): number {
   const fromUrl = Number(new URLSearchParams(window.location.search).get('seed'));
@@ -223,6 +234,10 @@ function main(): void {
   const landed: { at: number; brass: number }[] = [];
   let shownLevel = 1;
   let contractLabel = '';
+  /** Brass paid for time away, kept off the bank on screen until the player collects it. */
+  let pendingAway = 0;
+  let awayModal: Modal | null = null;
+  let heartbeat = 0;
 
   // UI
   const app = document.getElementById('app')!;
@@ -276,13 +291,7 @@ function main(): void {
     },
     onMerge: (from, to) => mergeChips(from, to),
     onMove: (from, to) => mintCommand({ type: 'move', from, to }, 'click'),
-    onUpgrade: (id) =>
-      mintCommand(
-        {
-          type: id === 'slot' ? 'buySlot' : id === 'hopper' ? 'upgradeHopper' : 'upgradePolish',
-        },
-        'buy',
-      ),
+    onUpgrade: (id) => mintCommand({ type: UPGRADE_COMMANDS[id] }, 'buy'),
     onContract: () => openContracts(),
   });
   document.getElementById('hud-top')!.append(mintView.top);
@@ -654,9 +663,9 @@ function main(): void {
     for (const flight of airborne.values()) brass += flight.brass;
     return brass;
   };
-  /** Brass that has landed (the bank less what is still in the air). */
-  const shownBrass = (): number => mint.state().brass - inFlight();
-  const shownLifetime = (): number => mint.state().lifetime - inFlight();
+  /** Brass that has landed and been collected (the bank less what is in the air). */
+  const shownBrass = (): number => mint.state().brass - inFlight() - pendingAway;
+  const shownLifetime = (): number => mint.state().lifetime - inFlight() - pendingAway;
 
   /** The next chip the hopper takes: round the rack from the last one, skipping the air. */
   function nextSlot(): number | null {
@@ -777,6 +786,12 @@ function main(): void {
       );
     }
     mintView.pulseBank();
+    announceLevel();
+    render();
+  }
+
+  /** A banner when the landed lifetime brass reaches a new level. */
+  function announceLevel(): void {
     const level = levelFor(shownLifetime());
     if (level > shownLevel) {
       shownLevel = level;
@@ -789,12 +804,53 @@ function main(): void {
         duration: 1800,
       });
     }
+  }
+
+  /** The Mint is on screen now. Saved, so an absence is counted from here. */
+  function markSeen(): void {
+    heartbeat = 0;
+    mint.dispatch({ type: 'seen', now: Date.now() });
+  }
+
+  /** Back in the Mint: pay for the time since it was last on screen. */
+  function collectAway(): void {
+    const before = mint.state();
+    const result = mint.dispatch({ type: 'collectAway', now: Date.now() });
+    heartbeat = 0;
+    const report = result.away;
+    if (!report || report.brass <= 0) return;
+    // A second absence while the first is still on screen: collect the first.
+    awayModal?.close();
+    pendingAway += report.brass;
+    sound.cue('round');
+    const modal = modals.open({
+      title: 'While you were away',
+      className: 'modal-small',
+      body: awayBody(awayModel(report, before), () => modal.close()),
+      onClose: () => {
+        if (awayModal === modal) awayModal = null;
+        releaseAway();
+      },
+    });
+    awayModal = modal;
+  }
+
+  /** Put collected away brass on the bank on screen. */
+  function releaseAway(): void {
+    if (pendingAway === 0) return;
+    pendingAway = 0;
+    if (mode !== 'mint') return;
+    sound.cue('buy');
+    mintView.pulseBank();
+    announceLevel();
     render();
   }
 
   /** Stop the Mint's flights when leaving it. Their brass is already in the bank. */
   function leaveMint(): void {
     if (mode !== 'mint') return;
+    markSeen();
+    pendingAway = 0;
     flights.clear();
     airborne.clear();
     landingAt.clear();
@@ -823,6 +879,7 @@ function main(): void {
     shownLevel = levelFor(shownLifetime());
     contractLabel = contractHint(controller.savedRun());
     render();
+    collectAway();
   }
 
   function openContracts(): void {
@@ -1054,6 +1111,8 @@ function main(): void {
       flights.update(dt, MINT.flightSpeed);
       hopperWait -= dt;
       if (hopperWait <= 0 && !document.hidden && nextSlot() !== null) launchMint();
+      heartbeat += dt;
+      if (heartbeat >= MINT_HEARTBEAT_S) markSeen();
     }
     if (mode === 'menu' && playing === 'none' && !document.hidden) {
       demoWait -= dt;
@@ -1132,6 +1191,13 @@ function main(): void {
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && mode === 'game' && !modals.isOpen()) openPause();
+    if (mode === 'mint') {
+      if (document.hidden) markSeen();
+      else collectAway();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    if (mode === 'mint') markSeen();
   });
   motionQuery.addEventListener('change', applySettings);
 

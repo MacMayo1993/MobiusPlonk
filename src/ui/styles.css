@@ -1,36 +1,49 @@
 /*
- * PLONK interface. Flat, solid panels on near-black; hairline rules; one condensed
- * display face for names and big numbers, a workhorse sans for reading, a mono for counters
- * and labels. Colour is reserved for meaning: cobalt is chips and the front face, vermilion is
- * multiplier and the back face, mint is money and "go", brass is relics, paper is the action.
+ * PLONK interface: enamel and paper. The cabinet stands in a lit room, and the interface is
+ * printed around it: warm paper bars, ink type, and keys that look and feel like physical
+ * buttons (an ink outline and a solid bottom edge that goes down when pressed). No glows, no
+ * gradients, no letter-spaced capitals. Colour carries meaning only: cobalt is chips and the
+ * front face, vermilion is multiplier and the back face, green is money and "go", brass is the
+ * Mint's currency and relics, ink is the action.
  */
 
 :root {
-  --ink: #07090d;
-  --panel: #0e1218;
-  --panel-2: #151a22;
-  --panel-3: #1d232d;
-  --line: rgba(255, 255, 255, 0.08);
-  --line-2: rgba(255, 255, 255, 0.16);
-  --paper: #f3efe6;
-  --paper-2: #e2dccd;
-  --text: #e9e6df;
-  --muted: #8b919c;
-  --dim: #5b616b;
-  --cobalt: #3d7bff;
-  --cobalt-deep: #1f5ae0;
-  --vermilion: #ff5a36;
-  --vermilion-deep: #e2401c;
-  --mint: #3ddc97;
-  --mint-deep: #0f8a5a;
+  /* Surfaces, lightest raised to recessed. The wall matches the 3D room. */
+  --card: #fffdf8;
+  --paper: #f7f2e8;
+  --wall: #e8e1d3;
+  --sunk: #ebe4d5;
+  /* Ink and rules. */
+  --ink: #23211c;
+  --ink-2: #5a554c;
+  --ink-3: #8c8578;
+  --rule: #dcd3c2;
+  --rule-2: #c5b9a3;
+  /* Spot colours, each with a tint for backgrounds. */
+  --cobalt: #1f5ae0;
+  --cobalt-deep: #1846b8;
+  --cobalt-tint: #e1e8fb;
+  --vermilion: #e8431f;
+  --vermilion-deep: #bd3213;
+  --vermilion-tint: #fbe3dc;
+  --green: #17865a;
+  --green-deep: #0f6a46;
+  --green-tint: #dbeee3;
   --brass: #d4a94f;
-  --amber: #ffb340;
+  --brass-deep: #8a6116;
+  --brass-tint: #f4e7c8;
+  --amber: #d9820f;
+  --amber-tint: #fbe9cc;
   --display: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
   --body: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --radius: 3px;
+  --radius: 8px;
+  --radius-lg: 14px;
+  /* A key's bottom edge, at rest and pressed. */
+  --edge: 0 3px 0 var(--ink);
+  --edge-down: 0 1px 0 var(--ink);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 * {
@@ -42,8 +55,8 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--ink);
-  color: var(--text);
+  background: var(--wall);
+  color: var(--ink);
   font-family: var(--body);
   font-size: 16px;
   line-height: 1.35;
@@ -64,7 +77,7 @@ body {
   white-space: nowrap;
 }
 
-/* Labels: small mono capitals, used everywhere a value needs a name. */
+/* Labels: small, semibold, in sentence case. Used wherever a value needs a name. */
 .hud-label,
 .hud-kicker,
 .tally-label,
@@ -76,13 +89,11 @@ body {
 .banner-kicker,
 .menu-strap,
 .menu-foot,
-.pause-summary,
-.key-hint {
-  font-family: var(--mono);
-  font-size: 0.64rem;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.pause-summary {
+  font-family: var(--body);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 /* ---------------------------------------------------------------- layout */
@@ -142,13 +153,14 @@ body {
   visibility: hidden;
 }
 
+/* Flashes tint the screen like ink rather than adding light. */
 .screen-flash {
   position: fixed;
   inset: 0;
   z-index: 2;
   pointer-events: none;
   opacity: 0;
-  mix-blend-mode: screen;
+  mix-blend-mode: multiply;
 }
 
 /* ---------------------------------------------------------------- controls */
@@ -170,21 +182,24 @@ button:focus-visible,
 select:focus-visible,
 input:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--cobalt);
+  outline: 3px solid var(--cobalt);
   outline-offset: 2px;
 }
 
+/* A keycap: what to press on a keyboard. */
 .key-hint {
   display: inline-grid;
   place-items: center;
-  min-width: 2.4em;
-  height: 1.7em;
-  padding: 0 0.5em;
-  font-size: 0.58rem;
-  letter-spacing: 0.08em;
+  min-width: 2.2em;
+  height: 1.6em;
+  padding: 0 0.45em;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 500;
   border: 1px solid currentColor;
-  border-radius: 2px;
-  opacity: 0.55;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  opacity: 0.6;
 }
 
 @media (pointer: coarse) {
@@ -194,6 +209,7 @@ input:focus-visible,
   }
 }
 
+/* Keys. Every button that does something has an ink outline and a bottom edge. */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -201,61 +217,57 @@ input:focus-visible,
   gap: 8px;
   min-height: 44px;
   padding: 0 16px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--text);
-  background: var(--panel-2);
-  border: 1px solid var(--line-2);
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--ink);
+  background: var(--card);
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
+  box-shadow: var(--edge);
   transition:
     background 0.12s,
-    border-color 0.12s,
-    transform 0.08s;
+    transform 0.06s,
+    box-shadow 0.06s;
 }
 
 .btn:hover:not(:disabled) {
-  background: var(--panel-3);
-  border-color: rgba(255, 255, 255, 0.28);
+  background: var(--paper);
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: translateY(2px);
+  box-shadow: var(--edge-down);
 }
 
 .btn:disabled {
-  color: var(--dim);
-  background: transparent;
-  border-color: var(--line);
+  color: var(--ink-3);
+  background: var(--sunk);
+  border-color: var(--rule-2);
+  box-shadow: none;
 }
 
 .btn-primary {
-  color: var(--ink);
-  background: var(--paper);
-  border-color: var(--paper);
+  color: var(--paper);
+  background: var(--ink);
 }
 
 .btn-primary:hover:not(:disabled) {
-  color: var(--ink);
-  background: #fff;
-  border-color: #fff;
+  background: #3a372f;
 }
 
 .btn-danger {
   color: #fff;
-  background: var(--vermilion-deep);
+  background: var(--vermilion);
   border-color: var(--vermilion-deep);
+  box-shadow: 0 3px 0 var(--vermilion-deep);
 }
 
 .btn-danger:hover:not(:disabled) {
-  background: var(--vermilion);
-  border-color: var(--vermilion);
+  background: var(--vermilion-deep);
 }
 
 .btn-danger-quiet {
-  color: var(--vermilion);
-  background: transparent;
-  border-color: rgba(255, 90, 54, 0.35);
+  color: var(--vermilion-deep);
 }
 
 .btn-wide {
@@ -268,13 +280,19 @@ input:focus-visible,
   width: 40px;
   height: 40px;
   flex: none;
-  background: var(--panel-2);
-  border: 1px solid var(--line-2);
+  background: var(--card);
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
+  box-shadow: var(--edge);
 }
 
 .icon-btn:hover {
-  background: var(--panel-3);
+  background: var(--paper);
+}
+
+.icon-btn:active {
+  transform: translateY(2px);
+  box-shadow: var(--edge-down);
 }
 
 /* The pause glyph: two bars. */
@@ -287,7 +305,8 @@ input:focus-visible,
   display: block;
   width: 3px;
   height: 13px;
-  background: var(--text);
+  background: var(--ink);
+  border-radius: 1px;
 }
 
 select {
@@ -296,9 +315,9 @@ select {
   padding: 0 10px;
   font: inherit;
   font-size: 0.85rem;
-  color: var(--text);
-  background: var(--panel-2);
-  border: 1px solid var(--line-2);
+  color: var(--ink);
+  background: var(--card);
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
 }
 
@@ -308,8 +327,8 @@ select {
   display: grid;
   gap: 8px;
   padding: max(10px, env(safe-area-inset-top)) 12px 10px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule-2);
 }
 
 .hud-head {
@@ -325,7 +344,7 @@ select {
   justify-items: center;
   min-width: 44px;
   padding: 0 10px 0 0;
-  border-right: 1px solid var(--line-2);
+  border-right: 1px solid var(--rule-2);
   line-height: 1;
 }
 
@@ -334,16 +353,14 @@ select {
   font-size: 1.9rem;
   font-weight: 900;
   line-height: 0.85;
-  color: var(--paper);
+  color: var(--ink);
 }
 
 .hud-plate-of {
   margin-top: 3px;
-  font-family: var(--mono);
-  font-size: 0.56rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .hud-title {
@@ -351,7 +368,7 @@ select {
 }
 
 .hud-kicker {
-  color: var(--muted);
+  color: var(--ink-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -360,12 +377,10 @@ select {
 .hud-round {
   margin-top: 1px;
   font-family: var(--display);
-  font-size: 1.45rem;
+  font-size: 1.5rem;
   font-weight: 800;
   line-height: 1;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-  color: var(--paper);
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -378,9 +393,8 @@ select {
 }
 
 .hud-stat {
-  font-family: var(--mono);
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: 0.92rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -396,35 +410,36 @@ select {
 .pip {
   width: 6px;
   height: 14px;
-  background: var(--panel-3);
-  border-radius: 1px;
+  background: var(--sunk);
+  border: 1px solid var(--rule-2);
+  border-radius: 2px;
 }
 
 .pip.is-on {
-  background: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
 }
 
 .hud-cash {
-  color: var(--mint);
+  color: var(--green);
 }
 
 .speed-btn {
   min-width: 40px;
   height: 32px;
   padding: 0 8px;
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--muted);
-  background: transparent;
-  border: 1px solid var(--line-2);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink-2);
+  background: var(--card);
+  border: 2px solid var(--rule-2);
   border-radius: var(--radius);
 }
 
 .speed-btn[aria-pressed='true'] {
-  color: var(--ink);
-  background: var(--paper);
-  border-color: var(--paper);
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
 }
 
 .hud-brief-row {
@@ -435,33 +450,28 @@ select {
 }
 
 .hud-brief {
-  font-size: 0.78rem;
-  color: var(--muted);
+  font-size: 0.8rem;
+  color: var(--ink-2);
 }
 
 .rule-badge {
   flex: none;
-  padding: 2px 6px;
-  font-family: var(--mono);
-  font-size: 0.6rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  padding: 2px 7px;
+  font-size: 0.68rem;
+  font-weight: 700;
   color: var(--amber);
-  border: 1px solid rgba(255, 179, 64, 0.5);
-  border-radius: 2px;
+  background: var(--amber-tint);
+  border-radius: 999px;
 }
 
 .rule-badge[data-state='warn'] {
   color: var(--ink);
   background: var(--amber);
-  border-color: var(--amber);
 }
 
 .rule-badge[data-state='ok'] {
-  color: var(--ink);
-  background: var(--mint);
-  border-color: var(--mint);
+  color: #fff;
+  background: var(--green);
 }
 
 .hud-quota {
@@ -472,20 +482,19 @@ select {
 }
 
 .hud-label {
-  color: var(--muted);
+  color: var(--ink-2);
 }
 
 .hud-quota-text {
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  font-weight: 500;
+  font-size: 0.8rem;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
 /* Twenty segments, cut by a mask so the fill and the track share them. */
 .hud-quota-track {
   height: 8px;
-  background: var(--panel-3);
+  background: var(--sunk);
   mask-image: repeating-linear-gradient(
     to right,
     #000 0 calc(5% - 2px),
@@ -496,12 +505,12 @@ select {
 .hud-quota-fill {
   height: 100%;
   width: 0;
-  background: var(--paper);
+  background: var(--ink);
   transition: width 0.45s var(--ease-out);
 }
 
 .hud-quota-track.is-full .hud-quota-fill {
-  background: var(--mint);
+  background: var(--green);
 }
 
 /* Chips × Mult = payout */
@@ -521,8 +530,8 @@ select {
 }
 
 .tally-label {
-  font-size: 0.56rem;
-  opacity: 0.78;
+  font-size: 0.66rem;
+  opacity: 0.85;
 }
 
 .tally-value {
@@ -540,24 +549,25 @@ select {
 
 .tally-chips {
   color: #fff;
-  background: var(--cobalt-deep);
+  background: var(--cobalt);
 }
 
 .tally-mult {
   color: #fff;
-  background: var(--vermilion-deep);
+  background: var(--vermilion);
 }
 
 .tally-payout {
   color: var(--ink);
-  background: var(--paper);
+  background: var(--card);
+  border: 2px solid var(--ink);
 }
 
 .tally-op {
   align-self: center;
-  font-family: var(--mono);
-  font-size: 0.9rem;
-  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink-3);
 }
 
 .bump {
@@ -584,27 +594,23 @@ select {
 
 .relic-chip {
   min-height: 26px;
-  padding: 0 8px;
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--brass);
-  border: 1px solid rgba(212, 169, 79, 0.45);
-  border-radius: 2px;
+  padding: 0 9px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--brass-deep);
+  background: var(--brass-tint);
+  border: 1px solid var(--brass);
+  border-radius: 999px;
 }
 
 .relic-chip:hover {
-  color: var(--ink);
-  background: var(--brass);
+  background: #eedaa9;
 }
 
 .hud-status {
   min-height: 1em;
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  color: var(--muted);
+  font-size: 0.74rem;
+  color: var(--ink-2);
 }
 
 .hud-status:empty {
@@ -615,25 +621,25 @@ select {
 
 .bin-label {
   padding: 1px 4px;
-  font-family: var(--mono);
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: var(--paper);
+  font-size: 0.8rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
   text-shadow:
-    0 0 6px rgba(0, 0, 0, 0.9),
-    0 1px 1px rgba(0, 0, 0, 0.9);
+    0 0 3px var(--card),
+    0 0 1px var(--card);
 }
 
 .bin-mult {
-  color: #ff9d82;
+  color: var(--vermilion-deep);
 }
 
 .bin-chips {
-  color: #9dbdff;
+  color: var(--cobalt-deep);
 }
 
 .bin-cash {
-  color: #7af2be;
+  color: var(--green-deep);
 }
 
 body[data-phase='workshop'] .bin-label {
@@ -647,45 +653,42 @@ body[data-phase='workshop'] .bin-label {
 .popup {
   display: flex;
   gap: 2px;
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  font-weight: 600;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   animation: popup-rise 1.1s var(--ease-out) forwards;
 }
 
 .popup span {
-  padding: 0 4px;
-  border-radius: 1px;
+  padding: 1px 5px;
+  border-radius: 4px;
   color: #fff;
 }
 
 .popup .popup-chips {
-  background: var(--cobalt-deep);
+  background: var(--cobalt);
 }
 
 .popup .popup-mult {
-  background: var(--vermilion-deep);
+  background: var(--vermilion);
 }
 
 .popup .popup-cash {
-  color: var(--ink);
-  background: var(--mint);
+  background: var(--green);
 }
 
 .popup-big {
-  font-size: 0.9rem;
+  font-size: 0.92rem;
 }
 
 .popup .popup-word {
-  padding: 2px 6px 1px;
+  padding: 2px 8px 1px;
   font-family: var(--display);
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink);
-  background: var(--paper);
+  color: var(--paper);
+  background: var(--ink);
 }
 
 @keyframes popup-rise {
@@ -720,8 +723,8 @@ body[data-phase='workshop'] .bin-label {
 
 #hud-bottom {
   padding: 10px 12px max(12px, env(safe-area-inset-bottom));
-  background: var(--panel);
-  border-top: 1px solid var(--line);
+  background: var(--paper);
+  border-top: 1px solid var(--rule-2);
 }
 
 .aim-bar {
@@ -730,37 +733,39 @@ body[data-phase='workshop'] .bin-label {
   gap: 10px;
 }
 
+/* The chute keys: one row of keys in a single outline. */
 .chutes {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  border: 1px solid var(--line-2);
+  background: var(--card);
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
+  box-shadow: var(--edge);
   overflow: hidden;
 }
 
 .chute {
   position: relative;
-  min-height: 52px;
+  min-height: 50px;
   font-family: var(--display);
-  font-size: 1.35rem;
+  font-size: 1.4rem;
   font-weight: 800;
-  color: var(--muted);
-  background: var(--panel-2);
+  color: var(--ink-2);
 }
 
 .chute + .chute {
-  border-left: 1px solid var(--line);
+  border-left: 1px solid var(--rule-2);
 }
 
 .chute:hover:not(:disabled) {
-  color: var(--text);
-  background: var(--panel-3);
+  color: var(--ink);
+  background: var(--paper);
 }
 
 .chute[aria-pressed='true'] {
   color: #fff;
-  background: var(--cobalt-deep);
+  background: var(--cobalt);
 }
 
 /* A notch over the chosen chute, pointing down the board. */
@@ -769,58 +774,62 @@ body[data-phase='workshop'] .bin-label {
   position: absolute;
   left: 50%;
   top: 0;
-  border: 5px solid transparent;
-  border-top-color: var(--paper);
+  border: 6px solid transparent;
+  border-top-color: var(--ink);
   transform: translateX(-50%);
 }
 
 .chute:disabled:not([aria-pressed='true']) {
-  color: var(--dim);
+  color: var(--ink-3);
 }
 
+/* Drop: the one ink key. */
 .drop {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
   min-width: 128px;
-  min-height: 52px;
+  min-height: 54px;
   padding: 0 16px;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--paper);
+  color: var(--paper);
+  background: var(--ink);
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
+  box-shadow: 0 3px 0 #000;
   transition:
     background 0.12s,
-    transform 0.08s;
+    transform 0.06s,
+    box-shadow 0.06s;
 }
 
 .drop-label {
   font-family: var(--display);
-  font-size: 1.55rem;
+  font-size: 1.65rem;
   font-weight: 900;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  line-height: 1;
 }
 
 .drop:hover:not(:disabled) {
-  background: #fff;
+  background: #3a372f;
 }
 
 .drop:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #000;
 }
 
 .drop.is-skip {
-  color: var(--paper);
-  background: transparent;
-  border-color: var(--paper);
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: var(--edge);
 }
 
 .drop:disabled {
-  color: var(--dim);
-  background: var(--panel-2);
-  border-color: var(--line);
+  color: var(--ink-3);
+  background: var(--sunk);
+  border-color: var(--rule-2);
+  box-shadow: none;
 }
 
 /* ---------------------------------------------------------------- workshop */
@@ -840,40 +849,39 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .ws-kicker {
-  color: var(--mint);
+  color: var(--green);
 }
 
 .ws-title {
   margin: 2px 0 0;
   font-family: var(--display);
-  font-size: 1.7rem;
+  font-size: 1.8rem;
   font-weight: 900;
   line-height: 0.95;
-  text-transform: uppercase;
-  color: var(--paper);
+  color: var(--ink);
 }
 
 .ws-brief {
   margin: 4px 0 0;
-  font-size: 0.76rem;
-  color: var(--muted);
+  font-size: 0.8rem;
+  color: var(--ink-2);
 }
 
 .ws-pay {
   flex: none;
-  padding: 4px 8px;
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--ink);
-  background: var(--mint);
-  border-radius: 2px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: var(--green);
+  border-radius: 999px;
 }
 
 .ws-scroll {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-right: 2px;
+  padding: 0 2px 4px 0;
 }
 
 .ws-section {
@@ -881,7 +889,7 @@ body[data-phase='workshop'] .bin-label {
   align-items: baseline;
   gap: 8px;
   margin: 8px 0;
-  color: var(--text);
+  color: var(--ink);
 }
 
 .ws-section::after {
@@ -890,23 +898,23 @@ body[data-phase='workshop'] .bin-label {
   flex: 1;
   height: 1px;
   align-self: center;
-  background: var(--line);
+  background: var(--rule-2);
 }
 
 .ws-section span {
   order: 2;
-  font-size: 0.6rem;
-  letter-spacing: 0.06em;
-  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--ink-2);
 }
 
 .cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 
-/* Parts: paper catalogue cards. Relics: dark cards edged in brass. */
+/* Parts: white catalogue cards. Relics: brass-tinted cards. */
 .card {
   position: relative;
   display: grid;
@@ -919,21 +927,28 @@ body[data-phase='workshop'] .bin-label {
   padding: 8px 8px 0;
   text-align: left;
   color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--paper);
+  background: var(--card);
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
+  box-shadow: var(--edge);
   transition:
-    transform 0.12s var(--ease-out),
-    box-shadow 0.12s;
+    transform 0.08s var(--ease-out),
+    box-shadow 0.08s;
 }
 
 .card:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 0 0 2px var(--part, var(--brass));
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 var(--ink);
+}
+
+.card:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: var(--edge-down);
 }
 
 .card:disabled {
-  opacity: 0.42;
+  opacity: 0.5;
+  box-shadow: none;
 }
 
 .card-gem {
@@ -944,46 +959,43 @@ body[data-phase='workshop'] .bin-label {
   margin-top: 1px;
   border-radius: 50%;
   background: var(--part, var(--brass));
-  box-shadow:
-    inset 0 0 0 2px rgba(255, 255, 255, 0.35),
-    0 0 0 1px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 0 0 1.5px var(--ink);
 }
 
 .card-kind {
   grid-row: 1;
   grid-column: 2;
-  font-size: 0.56rem;
-  color: rgba(7, 9, 13, 0.55);
+  font-size: 0.64rem;
+  color: var(--ink-2);
 }
 
 .card-name {
   grid-column: 1 / -1;
   font-family: var(--display);
-  font-size: 1.12rem;
+  font-size: 1.18rem;
   font-weight: 800;
   line-height: 0.98;
-  text-transform: uppercase;
 }
 
 .card-summary {
   grid-column: 1 / -1;
-  font-size: 0.66rem;
+  font-size: 0.68rem;
   line-height: 1.3;
-  color: rgba(7, 9, 13, 0.72);
+  color: var(--ink-2);
 }
 
 .card-price {
   grid-column: 1 / -1;
   margin: 0 -8px;
   padding: 6px 8px;
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  font-weight: 600;
-  border-top: 1px dashed rgba(7, 9, 13, 0.25);
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border-top: 1px dashed var(--rule-2);
 }
 
 .card-price.is-free {
-  color: var(--mint-deep);
+  color: var(--green);
 }
 
 .card:disabled .card-price {
@@ -991,9 +1003,7 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .card-relic {
-  color: var(--text);
-  background: var(--ink);
-  border-color: rgba(212, 169, 79, 0.55);
+  background: var(--brass-tint);
 }
 
 .card-relic .card-gem {
@@ -1001,50 +1011,39 @@ body[data-phase='workshop'] .bin-label {
   transform: rotate(45deg) scale(0.85);
 }
 
-.card-relic .card-kind {
-  color: var(--brass);
-}
-
+.card-relic .card-kind,
 .card-relic .card-name {
-  color: var(--brass);
-}
-
-.card-relic .card-summary {
-  color: var(--muted);
+  color: var(--brass-deep);
 }
 
 .card-relic .card-price {
-  border-top-color: var(--line-2);
+  border-top-color: var(--brass);
 }
 
 .card-empty {
   display: grid;
   place-items: center;
   min-height: 150px;
-  border: 1px dashed var(--line-2);
+  border: 2px dashed var(--rule-2);
   border-radius: var(--radius);
 }
 
 .card-sold {
-  font-family: var(--mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--dim);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-3);
 }
 
 .ws-actions {
   display: grid;
   grid-template-columns: auto auto 1fr;
-  gap: 6px;
+  gap: 8px;
 }
 
 .ws-start {
   font-family: var(--display);
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .place-bar {
@@ -1065,35 +1064,34 @@ body[data-phase='workshop'] .bin-label {
 
 .place-line strong {
   font-family: var(--display);
-  font-size: 1.35rem;
+  font-size: 1.45rem;
   font-weight: 800;
   line-height: 1;
-  text-transform: uppercase;
-  color: var(--paper);
+  color: var(--ink);
 }
 
 .swatch {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3);
+  box-shadow: 0 0 0 1.5px var(--ink);
 }
 
 .place-price {
-  font-family: var(--mono);
-  font-size: 0.76rem;
-  color: var(--mint);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--green);
 }
 
 .place-hint {
-  font-size: 0.76rem;
-  color: var(--muted);
+  font-size: 0.8rem;
+  color: var(--ink-2);
 }
 
 .place-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 6px;
+  gap: 8px;
 }
 
 /* ---------------------------------------------------------------- overlays */
@@ -1109,7 +1107,7 @@ body[data-phase='workshop'] .bin-label {
   pointer-events: auto;
 }
 
-/* Title screen: the name over the cabinet, a numbered list below it. */
+/* Title screen: the name over the cabinet, one big key and three small ones under it. */
 .menu {
   position: absolute;
   inset: 0;
@@ -1126,8 +1124,8 @@ body[data-phase='workshop'] .bin-label {
 
 .menu-title {
   padding: max(18px, env(safe-area-inset-top)) 16px 14px;
-  background: var(--ink);
-  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule-2);
 }
 
 .logo {
@@ -1138,7 +1136,6 @@ body[data-phase='workshop'] .bin-label {
   font-weight: 900;
   line-height: 0.8;
   letter-spacing: 0.01em;
-  text-transform: uppercase;
   perspective: 600px;
 }
 
@@ -1183,9 +1180,10 @@ body[data-phase='workshop'] .bin-label {
 .menu-strap {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 8px;
+  gap: 0 6px;
   margin: 10px 0 0;
-  color: var(--muted);
+  font-size: 0.86rem;
+  color: var(--ink-2);
 }
 
 .strap-cobalt {
@@ -1197,7 +1195,7 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .strap-sep {
-  color: var(--dim);
+  color: var(--ink-3);
 }
 
 .menu-spacer {
@@ -1206,94 +1204,87 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .menu-panel {
-  padding: 0 0 max(10px, env(safe-area-inset-bottom));
-  background: var(--ink);
-  border-top: 1px solid var(--line);
+  padding: 14px 16px max(12px, env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-top: 1px solid var(--rule-2);
 }
 
 .menu-list {
   display: grid;
-  counter-reset: menu;
+  gap: 10px;
 }
 
-.menu-item {
-  display: grid;
-  grid-template-columns: 2.6rem minmax(0, auto) minmax(0, 1fr);
-  align-items: baseline;
-  gap: 10px;
-  min-height: 54px;
+.menu-enter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
   padding: 10px 16px;
   text-align: left;
-  border-bottom: 1px solid var(--line);
-  counter-increment: menu;
+  color: var(--paper);
+  background: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 0 #000;
   transition:
-    background 0.1s,
-    color 0.1s;
+    background 0.12s,
+    transform 0.06s,
+    box-shadow 0.06s;
 }
 
-.menu-num::before {
-  content: counter(menu, decimal-leading-zero);
+.menu-enter:hover {
+  background: #3a372f;
 }
 
-.menu-num {
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  color: var(--dim);
+.menu-enter:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #000;
 }
 
-.menu-label {
+.menu-enter-label {
+  flex: none;
   font-family: var(--display);
-  font-size: 1.6rem;
-  font-weight: 800;
+  font-size: 2rem;
+  font-weight: 900;
   line-height: 1;
-  text-transform: uppercase;
-  color: var(--text);
+  white-space: nowrap;
 }
 
-.menu-detail {
-  justify-self: end;
-  max-width: 11rem;
-  font-size: 0.72rem;
-  line-height: 1.25;
-  color: var(--muted);
+.menu-enter-label::after {
+  content: ' →';
+  color: var(--brass);
+}
+
+.menu-enter-detail {
+  min-width: 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #cfc7b8;
   text-align: right;
 }
 
-.menu-item.is-primary .menu-num {
-  color: var(--mint);
+.menu-more {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
-.menu-item.is-primary .menu-label {
-  color: var(--paper);
-}
-
-.menu-item.is-primary .menu-label::after {
-  content: ' →';
-  color: var(--mint);
-}
-
-.menu-item:hover,
-.menu-item:focus-visible {
-  outline: none;
-  background: var(--paper);
-}
-
-.menu-item:hover > *,
-.menu-item:focus-visible > *,
-.menu-item:hover .menu-label::after,
-.menu-item:focus-visible .menu-label::after {
-  color: var(--ink);
+.menu-key {
+  min-height: 46px;
+  padding: 0 8px;
 }
 
 .menu-foot {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 16px 0;
-  color: var(--dim);
+  padding: 12px 2px 0;
+  font-weight: 500;
+  color: var(--ink-3);
 }
 
-/* Dialogs */
+/* Dialogs: cards on a warm scrim. */
 .modal-scrim {
   position: fixed;
   inset: 0;
@@ -1301,7 +1292,7 @@ body[data-phase='workshop'] .bin-label {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(4, 5, 8, 0.8);
+  background: rgba(58, 50, 36, 0.42);
   animation: fade-in 0.16s ease-out;
 }
 
@@ -1310,11 +1301,11 @@ body[data-phase='workshop'] .bin-label {
   max-height: calc(100dvh - 32px);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  background: var(--panel);
-  border: 1px solid var(--line-2);
-  border-top: 3px solid var(--paper);
-  border-radius: var(--radius);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  color: var(--ink);
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 6px 0 var(--ink);
   animation: rise-in 0.2s var(--ease-out);
 }
 
@@ -1331,17 +1322,16 @@ body[data-phase='workshop'] .bin-label {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px 10px;
+  padding: 14px 16px 8px;
 }
 
 .modal-title {
   margin: 0;
   font-family: var(--display);
-  font-size: 1.75rem;
+  font-size: 1.65rem;
   font-weight: 900;
   line-height: 0.95;
-  text-transform: uppercase;
-  color: var(--paper);
+  color: var(--ink);
 }
 
 .modal-close {
@@ -1350,13 +1340,13 @@ body[data-phase='workshop'] .bin-label {
   gap: 8px;
   height: 36px;
   padding: 0 4px 0 8px;
-  color: var(--muted);
+  color: var(--ink-2);
   border-radius: var(--radius);
 }
 
 .modal-close:hover {
-  color: var(--text);
-  background: var(--panel-2);
+  color: var(--ink);
+  background: var(--sunk);
 }
 
 .modal-x {
@@ -1368,7 +1358,7 @@ body[data-phase='workshop'] .bin-label {
   display: grid;
   align-content: start;
   gap: 10px;
-  padding: 4px 16px 16px;
+  padding: 4px 16px 18px;
   overflow-y: auto;
 }
 
@@ -1376,7 +1366,7 @@ body[data-phase='workshop'] .bin-label {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 8px;
 }
 
 .modal-actions .btn {
@@ -1386,23 +1376,24 @@ body[data-phase='workshop'] .bin-label {
 .confirm-text {
   margin: 0;
   line-height: 1.5;
-  color: var(--text);
+  color: var(--ink);
 }
 
 .pause-summary {
   margin: 0 0 6px;
   padding: 8px 10px;
-  color: var(--muted);
-  background: var(--panel-2);
-  border-left: 2px solid var(--paper);
+  color: var(--ink-2);
+  background: var(--sunk);
+  border-radius: var(--radius);
 }
 
 /* Settings */
 .settings-group {
   margin: 10px 0 0;
   padding-bottom: 6px;
-  color: var(--muted);
-  border-bottom: 1px solid var(--line);
+  font-size: 0.78rem;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--rule);
 }
 
 .setting {
@@ -1419,15 +1410,15 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .setting-name {
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: 0.92rem;
+  font-weight: 650;
 }
 
 .setting-detail,
 .setting-note {
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   line-height: 1.4;
-  color: var(--muted);
+  color: var(--ink-2);
 }
 
 .setting-note {
@@ -1437,7 +1428,7 @@ body[data-phase='workshop'] .bin-label {
 .segmented {
   display: inline-grid;
   grid-auto-flow: column;
-  border: 1px solid var(--line-2);
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
   overflow: hidden;
 }
@@ -1446,32 +1437,31 @@ body[data-phase='workshop'] .bin-label {
   min-width: 58px;
   min-height: 36px;
   padding: 0 10px;
-  font-family: var(--mono);
-  font-size: 0.74rem;
-  font-weight: 500;
-  color: var(--muted);
-  background: var(--panel-2);
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--ink-2);
+  background: var(--card);
 }
 
 .segment + .segment {
-  border-left: 1px solid var(--line);
+  border-left: 1px solid var(--rule-2);
 }
 
 .segment[aria-checked='true'] {
-  color: var(--ink);
-  background: var(--paper);
+  color: var(--paper);
+  background: var(--ink);
 }
 
 .switch {
   appearance: none;
   position: relative;
   flex: none;
-  width: 40px;
-  height: 22px;
+  width: 44px;
+  height: 26px;
   margin: 0;
-  background: var(--panel-3);
-  border: 1px solid var(--line-2);
-  border-radius: 2px;
+  background: var(--sunk);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -1481,26 +1471,25 @@ body[data-phase='workshop'] .bin-label {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 16px;
-  height: 16px;
-  background: var(--muted);
-  border-radius: 1px;
+  width: 18px;
+  height: 18px;
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
   transition: transform 0.15s var(--ease-out);
 }
 
 .switch:checked {
-  background: var(--mint-deep);
-  border-color: var(--mint);
+  background: var(--green);
 }
 
 .switch:checked::after {
-  background: var(--paper);
   transform: translateX(18px);
 }
 
 .volume {
   width: min(52%, 200px);
-  accent-color: var(--paper);
+  accent-color: var(--ink);
 }
 
 /* How to play */
@@ -1519,29 +1508,27 @@ body[data-phase='workshop'] .bin-label {
 
 .tab-list {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  border-bottom: 1px solid var(--line-2);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-bottom: 1px solid var(--rule-2);
 }
 
 .tab {
   min-height: 40px;
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
-  border-bottom: 2px solid transparent;
+  font-size: 0.84rem;
+  font-weight: 650;
+  color: var(--ink-2);
+  border-bottom: 3px solid transparent;
   margin-bottom: -1px;
 }
 
 .tab:hover {
-  color: var(--text);
+  color: var(--ink);
 }
 
 .tab[aria-selected='true'] {
-  color: var(--paper);
-  border-bottom-color: var(--paper);
+  color: var(--ink);
+  border-bottom-color: var(--ink);
 }
 
 .tab-panel {
@@ -1558,20 +1545,19 @@ body[data-phase='workshop'] .bin-label {
 .codex-name {
   margin: 0 0 3px;
   font-family: var(--display);
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   font-weight: 800;
   line-height: 1.05;
-  text-transform: uppercase;
-  color: var(--paper);
+  color: var(--ink);
 }
 
 .help-item p,
 .codex-row p,
 .round-item p {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   line-height: 1.5;
-  color: var(--muted);
+  color: var(--ink-2);
 }
 
 .keys {
@@ -1585,16 +1571,17 @@ body[data-phase='workshop'] .bin-label {
   justify-self: start;
   padding: 1px 6px;
   font-family: var(--mono);
-  font-size: 0.7rem;
-  color: var(--text);
-  border: 1px solid var(--line-2);
-  border-radius: 2px;
+  font-size: 0.72rem;
+  color: var(--ink);
+  border: 1px solid var(--ink-2);
+  border-bottom-width: 2px;
+  border-radius: 4px;
 }
 
 .keys dd {
   margin: 0;
-  font-size: 0.8rem;
-  color: var(--muted);
+  font-size: 0.84rem;
+  color: var(--ink-2);
 }
 
 .codex {
@@ -1606,7 +1593,7 @@ body[data-phase='workshop'] .bin-label {
   grid-template-columns: auto 1fr;
   gap: 10px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule);
 }
 
 .codex-gem {
@@ -1615,7 +1602,7 @@ body[data-phase='workshop'] .bin-label {
   margin-top: 3px;
   border-radius: 50%;
   background: var(--part, var(--brass));
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3);
+  box-shadow: 0 0 0 1.5px var(--ink);
 }
 
 .codex-relic {
@@ -1630,10 +1617,10 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .codex-price {
-  font-family: var(--mono);
-  font-size: 0.76rem;
-  font-weight: 500;
-  color: var(--mint);
+  font-family: var(--body);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--green);
 }
 
 .round-list {
@@ -1647,7 +1634,7 @@ body[data-phase='workshop'] .bin-label {
 .round-item {
   position: relative;
   padding: 10px 0 10px 34px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule);
   counter-increment: round;
 }
 
@@ -1660,58 +1647,62 @@ body[data-phase='workshop'] .bin-label {
   font-size: 1.6rem;
   font-weight: 900;
   line-height: 1;
-  color: var(--dim);
+  color: var(--ink-3);
 }
 
 /* Records and end of Contract */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
+  gap: 6px;
   margin: 0;
-  background: var(--line);
-  border: 1px solid var(--line);
 }
 
 .stat {
-  padding: 10px 12px;
-  background: var(--panel);
+  padding: 9px 12px 10px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
 }
 
 .stat dt {
-  color: var(--muted);
+  color: var(--ink-2);
 }
 
 .stat dd {
-  margin: 2px 0 0;
+  margin: 3px 0 0;
   font-family: var(--display);
-  font-size: 1.55rem;
+  font-size: 1.6rem;
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: var(--paper);
+  color: var(--ink);
+}
+
+.stat.is-fresh {
+  background: var(--green-tint);
+  border-color: var(--green);
 }
 
 .stat.is-fresh dd {
-  color: var(--mint);
+  color: var(--green-deep);
 }
 
 .stat.is-fresh dt::after {
   content: ' · new';
-  color: var(--mint);
+  color: var(--green);
 }
 
 .end-headline {
   margin: 0;
   font-family: var(--display);
-  font-size: 2.4rem;
+  font-size: 2.5rem;
   font-weight: 900;
   line-height: 0.9;
-  text-transform: uppercase;
 }
 
 .end-won .end-headline {
-  color: var(--mint);
+  color: var(--green);
 }
 
 .end-lost .end-headline {
@@ -1720,26 +1711,23 @@ body[data-phase='workshop'] .bin-label {
 
 .end-detail {
   margin: 0;
-  font-size: 0.86rem;
-  color: var(--muted);
+  font-size: 0.88rem;
+  color: var(--ink-2);
 }
 
 .end-hint {
   margin: 0;
   padding: 8px 10px;
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   line-height: 1.45;
-  color: var(--text);
-  background: var(--panel-2);
-  border-left: 2px solid var(--brass);
+  color: var(--ink);
+  background: var(--brass-tint);
+  border-radius: var(--radius);
 }
 
 .end-hint strong {
-  font-family: var(--mono);
-  font-size: 0.64rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--brass);
+  font-weight: 700;
+  color: var(--brass-deep);
 }
 
 .end-actions .btn-wide {
@@ -1747,14 +1735,14 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .modal-end.is-won .modal {
-  border-top-color: var(--mint);
+  box-shadow: 0 6px 0 var(--green);
 }
 
 .modal-end.is-lost .modal {
-  border-top-color: var(--vermilion);
+  box-shadow: 0 6px 0 var(--vermilion);
 }
 
-/* Banners: a solid ribbon across the board with hazard-striped edges. */
+/* Banners: a stamped enamel plate over the board. */
 .banner {
   position: fixed;
   left: 0;
@@ -1763,39 +1751,23 @@ body[data-phase='workshop'] .bin-label {
   z-index: 8;
   display: grid;
   place-items: center;
+  padding: 0 16px;
   transform: translateY(-50%);
   cursor: pointer;
 }
 
 .banner-ribbon {
-  --tone: var(--paper);
+  --tone: var(--card);
   --on-tone: var(--ink);
-  position: relative;
-  width: 100%;
-  padding: 16px 20px 14px;
+  width: min(100%, 420px);
+  padding: 14px 20px 16px;
   text-align: center;
   color: var(--on-tone);
   background: var(--tone);
-  animation: banner-in 0.34s var(--ease-out);
-}
-
-.banner-ribbon::before,
-.banner-ribbon::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 6px;
-  background: repeating-linear-gradient(-45deg, var(--ink) 0 6px, transparent 6px 12px);
-  opacity: 0.85;
-}
-
-.banner-ribbon::before {
-  top: 0;
-}
-
-.banner-ribbon::after {
-  bottom: 0;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 6px 0 var(--ink);
+  animation: rise-in 0.3s var(--ease-out);
 }
 
 .banner.is-leaving {
@@ -1803,44 +1775,48 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .banner-kicker {
-  opacity: 0.7;
+  font-size: 0.82rem;
+  opacity: 0.8;
 }
 
 .banner-title {
   margin-top: 2px;
   font-family: var(--display);
-  font-size: clamp(2.6rem, 13vw, 4.2rem);
+  font-size: clamp(2.6rem, 13vw, 4rem);
   font-weight: 900;
-  line-height: 0.88;
-  text-transform: uppercase;
+  line-height: 0.9;
 }
 
 .banner-detail {
   margin-top: 6px;
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   font-weight: 500;
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
 .banner-clear .banner-ribbon {
-  --tone: var(--mint);
+  --tone: var(--green);
+  --on-tone: #fff;
+  transform: rotate(-1.5deg);
   animation-name: stamp-in;
 }
 
 .banner-won .banner-ribbon {
   --tone: var(--brass);
+  transform: rotate(-1.5deg);
   animation-name: stamp-in;
 }
 
 .banner-lost .banner-ribbon {
-  --tone: var(--vermilion-deep);
+  --tone: var(--vermilion);
   --on-tone: #fff;
+  transform: rotate(-1.5deg);
   animation-name: stamp-in;
 }
 
 .banner-info .banner-ribbon {
-  --tone: var(--panel-2);
-  --on-tone: var(--text);
+  --tone: var(--card);
+  --on-tone: var(--ink);
 }
 
 .toast {
@@ -1850,14 +1826,14 @@ body[data-phase='workshop'] .bin-label {
   z-index: 9;
   max-width: min(92vw, 420px);
   padding: 10px 14px;
-  font-size: 0.84rem;
+  font-size: 0.86rem;
+  font-weight: 500;
   line-height: 1.4;
-  color: var(--text);
-  background: var(--panel-2);
-  border: 1px solid var(--line-2);
-  border-left: 3px solid var(--paper);
+  color: var(--ink);
+  background: var(--card);
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--edge);
   transform: translateX(-50%);
   animation: toast-in 0.2s var(--ease-out);
 }
@@ -1888,23 +1864,17 @@ body[data-phase='workshop'] .bin-label {
   }
 }
 
-@keyframes banner-in {
-  from {
-    transform: scaleY(0);
-  }
-}
-
 @keyframes stamp-in {
   0% {
     opacity: 0;
-    transform: scale(1.35) rotate(-2deg);
+    transform: scale(1.3) rotate(-4deg);
   }
   60% {
     opacity: 1;
-    transform: scale(0.98) rotate(-1deg);
+    transform: scale(0.98) rotate(-1.5deg);
   }
   100% {
-    transform: scale(1) rotate(-1deg);
+    transform: scale(1) rotate(-1.5deg);
   }
 }
 
@@ -1928,7 +1898,7 @@ body[data-phase='workshop'] .bin-label {
 }
 
 body[data-phase='mint'] .bin-label {
-  opacity: 0.55;
+  opacity: 0.7;
 }
 
 .mint-top {
@@ -1954,11 +1924,12 @@ body[data-phase='mint'] .bin-label {
   display: block;
   width: 15px;
   height: 2px;
-  background: var(--text);
+  background: var(--ink);
+  border-radius: 1px;
 }
 
 .mint-plate .hud-plate-no {
-  color: var(--brass);
+  color: var(--brass-deep);
 }
 
 .mint-bank {
@@ -1970,29 +1941,29 @@ body[data-phase='mint'] .bin-label {
 .mint-bank-value {
   overflow: hidden;
   font-family: var(--display);
-  font-size: 2.1rem;
+  font-size: 2.2rem;
   font-weight: 900;
   line-height: 0.9;
-  color: var(--paper);
+  color: var(--ink);
   text-overflow: ellipsis;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .mint-rate {
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--mint);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
   white-space: nowrap;
 }
 
 .mint-level-track {
-  height: 6px;
+  height: 8px;
   overflow: hidden;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  border-radius: 1px;
+  background: var(--sunk);
+  border: 1px solid var(--rule-2);
+  border-radius: 999px;
 }
 
 .mint-level-fill {
@@ -2007,10 +1978,8 @@ body[data-phase='mint'] .bin-label {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.04em;
-  color: var(--muted);
+  font-size: 0.74rem;
+  color: var(--ink-2);
 }
 
 .mint-level-next {
@@ -2022,17 +1991,19 @@ body[data-phase='mint'] .bin-label {
 
 .mint-level-text {
   flex: none;
-  color: var(--text);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
 }
 
 .mint-bottom {
   position: relative;
   display: grid;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
-/* The rack: chips waiting for the hopper. */
+/* The rack: chips waiting for the hopper, in recessed wells. */
 .rack {
   display: grid;
   grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr));
@@ -2043,10 +2014,11 @@ body[data-phase='mint'] .bin-label {
   position: relative;
   display: grid;
   place-items: center;
-  height: 54px;
-  background: var(--panel-2);
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius);
+  height: 56px;
+  background: var(--sunk);
+  border: 1px solid var(--rule-2);
+  border-radius: 10px;
+  box-shadow: inset 0 2px 0 rgba(60, 45, 20, 0.08);
   touch-action: none;
   transition:
     background 0.12s,
@@ -2057,28 +2029,27 @@ body[data-phase='mint'] .bin-label {
 .slot.is-empty {
   background: transparent;
   border-style: dashed;
-  border-color: var(--line-2);
+  box-shadow: none;
 }
 
 .slot:hover:not(.is-empty, .is-airborne) {
-  background: var(--panel-3);
+  background: #e3dac8;
 }
 
+/* A chip seen face-on, printed flat: the bezel metal, the ring, the cobalt face and its dot. */
 .slot-chip {
   position: relative;
   width: min(36px, 72%);
   aspect-ratio: 1;
-  margin-bottom: 10px;
+  margin-bottom: 11px;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.6), transparent 42%), var(--metal);
+  background: var(--metal);
   box-shadow:
-    0 2px 0 rgba(0, 0, 0, 0.5),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+    0 0 0 1.5px var(--ink),
+    0 2px 0 1.5px var(--ink);
   transition: transform 0.2s var(--ease-out);
 }
 
-/* The ring inlaid in the face, then the cobalt face with its dot. */
 .slot-chip::before {
   content: '';
   position: absolute;
@@ -2091,7 +2062,7 @@ body[data-phase='mint'] .bin-label {
   position: absolute;
   inset: 24%;
   border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, #6d9bff, var(--cobalt-deep) 72%);
+  background: var(--cobalt);
 }
 
 .slot-face::after {
@@ -2102,29 +2073,22 @@ body[data-phase='mint'] .bin-label {
   background: #fff;
 }
 
-/* Gem tiers glow. */
-.slot-chip:is(.tier-3, .tier-4, .tier-5, .tier-6, .tier-7, .tier-8) {
-  box-shadow:
-    0 2px 0 rgba(0, 0, 0, 0.5),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.35),
-    0 0 12px 1px rgba(255, 255, 255, 0.22);
-}
-
 .slot-value {
   position: absolute;
   bottom: 3px;
   left: 0;
   right: 0;
-  font-family: var(--mono);
-  font-size: 0.6rem;
-  font-weight: 600;
+  font-size: 0.64rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   text-align: center;
-  color: var(--muted);
+  color: var(--ink-2);
 }
 
 .slot.is-airborne {
-  opacity: 0.38;
+  opacity: 0.45;
   border-style: dashed;
+  box-shadow: none;
 }
 
 .slot.is-airborne .slot-chip {
@@ -2136,20 +2100,19 @@ body[data-phase='mint'] .bin-label {
 }
 
 .slot.is-selected {
-  border-color: var(--paper);
-  box-shadow: inset 0 0 0 1px var(--paper);
+  background: var(--card);
+  border: 2px solid var(--ink);
 }
 
 .slot.is-target {
-  background: rgba(61, 220, 151, 0.12);
-  border-color: var(--mint);
-  border-style: solid;
+  background: var(--green-tint);
+  border: 2px solid var(--green);
   animation: slot-target 0.9s ease-in-out infinite alternate;
 }
 
 @keyframes slot-target {
   to {
-    background: rgba(61, 220, 151, 0.24);
+    background: #c2e3d1;
   }
 }
 
@@ -2160,14 +2123,12 @@ body[data-phase='mint'] .bin-label {
 @keyframes slot-minted {
   0% {
     transform: scale(0.4);
-    filter: brightness(2.6);
   }
   60% {
-    transform: scale(1.18);
+    transform: scale(1.2);
   }
   100% {
     transform: none;
-    filter: none;
   }
 }
 
@@ -2183,7 +2144,9 @@ body[data-phase='mint'] .bin-label {
 .rack-ghost .slot-chip {
   width: 44px;
   margin: -22px 0 0 -22px;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6);
+  box-shadow:
+    0 0 0 1.5px var(--ink),
+    0 8px 0 rgba(35, 33, 28, 0.25);
 }
 
 .mint-actions {
@@ -2197,88 +2160,89 @@ body[data-phase='mint'] .bin-label {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
-  min-height: 52px;
+  min-height: 54px;
   padding: 4px 6px;
-  background: var(--panel-2);
-  border: 1px solid var(--line-2);
+  color: var(--ink);
+  background: var(--card);
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
+  box-shadow: var(--edge);
   transition:
     background 0.12s,
-    transform 0.08s;
+    transform 0.06s,
+    box-shadow 0.06s;
 }
 
 .mint-action:hover:not(:disabled) {
-  background: var(--panel-3);
+  background: var(--paper);
 }
 
 .mint-action:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: translateY(2px);
+  box-shadow: var(--edge-down);
 }
 
 .mint-action-label {
   font-family: var(--display);
-  font-size: 1.1rem;
+  font-size: 1.15rem;
   font-weight: 800;
   line-height: 1;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .mint-action-detail {
   max-width: 100%;
   overflow: hidden;
-  font-family: var(--mono);
-  font-size: 0.6rem;
-  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .mint-action:disabled {
-  color: var(--dim);
+  color: var(--ink-3);
+  background: var(--sunk);
+  border-color: var(--rule-2);
+  box-shadow: none;
 }
 
 .mint-action:disabled .mint-action-detail {
-  color: var(--dim);
+  color: var(--ink-3);
 }
 
+/* Buying is paid in brass: the brass key. */
 .mint-buy {
-  color: var(--ink);
-  background: var(--paper);
-  border-color: var(--paper);
+  background: var(--brass);
 }
 
 .mint-buy .mint-action-detail {
+  font-weight: 650;
   color: var(--ink);
 }
 
 .mint-buy:hover:not(:disabled) {
-  background: #fff;
-}
-
-.mint-buy:disabled {
-  background: var(--panel-2);
-  border-color: var(--line);
+  background: #c99b3f;
 }
 
 .mint-action.is-open {
-  border-color: var(--brass);
+  background: var(--brass-tint);
 }
 
-.mint-contract {
-  border-top: 3px solid var(--cobalt);
+.mint-contract .mint-action-label {
+  color: var(--cobalt);
 }
 
 .mint-dot {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 4px;
+  right: 4px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--mint);
+  background: var(--green);
 }
 
 .price {
@@ -2288,14 +2252,17 @@ body[data-phase='mint'] .bin-label {
   font-variant-numeric: tabular-nums;
 }
 
+/* A brass coin, printed flat. */
 .coin {
   display: inline-block;
   flex: none;
   width: 0.9em;
   height: 0.9em;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffe7a6, var(--brass) 55%, #8a6420);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+  background: var(--brass);
+  box-shadow:
+    inset 0 0 0 1.5px var(--brass-deep),
+    inset 0 0 0 3px var(--brass-tint);
 }
 
 /* Upgrades: a drawer over the foot of the board. */
@@ -2303,14 +2270,13 @@ body[data-phase='mint'] .bin-label {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(100% + 8px);
+  bottom: calc(100% + 10px);
   z-index: 5;
   padding: 10px 14px 6px;
-  background: var(--panel);
-  border: 1px solid var(--line-2);
-  border-top: 3px solid var(--brass);
-  border-radius: var(--radius);
-  box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.5);
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 5px 0 var(--ink);
   pointer-events: auto;
 }
 
@@ -2323,9 +2289,8 @@ body[data-phase='mint'] .bin-label {
 .mint-drawer-title {
   margin: 0;
   font-family: var(--display);
-  font-size: 1.4rem;
+  font-size: 1.5rem;
   font-weight: 900;
-  text-transform: uppercase;
 }
 
 .mint-upgrade {
@@ -2334,7 +2299,7 @@ body[data-phase='mint'] .bin-label {
   align-items: center;
   gap: 12px;
   padding: 10px 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--rule);
 }
 
 .mint-upgrade-text {
@@ -2348,74 +2313,127 @@ body[data-phase='mint'] .bin-label {
   align-items: baseline;
   gap: 8px;
   font-family: var(--display);
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   font-weight: 800;
-  text-transform: uppercase;
 }
 
 .mint-upgrade-level {
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  font-weight: 500;
-  color: var(--muted);
-  text-transform: none;
+  font-family: var(--body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .mint-upgrade-effect {
-  font-size: 0.8rem;
-  color: var(--muted);
+  font-size: 0.82rem;
+  color: var(--ink-2);
 }
 
 .mint-upgrade[data-offer='locked'] .mint-upgrade-name {
-  color: var(--dim);
+  color: var(--ink-3);
 }
 
 .mint-upgrade-buy {
   min-width: 104px;
+  font-variant-numeric: tabular-nums;
 }
 
 .mint-upgrade-buy[data-offer='buy'] {
-  color: var(--ink);
-  background: var(--paper);
-  border-color: var(--paper);
+  background: var(--brass);
+}
+
+.mint-upgrade-buy[data-offer='buy']:hover {
+  background: #c99b3f;
 }
 
 .popup-brass .popup-word {
   font-size: 1.05rem;
-  letter-spacing: 0.02em;
   color: var(--ink);
   background: var(--brass);
 }
 
+/* A seam drop pays double: the tag is half cobalt, half vermilion, like the chip. */
 .popup-brass.is-seam .popup-word {
   color: #fff;
-  background: linear-gradient(90deg, var(--cobalt-deep), var(--vermilion-deep));
+  background: linear-gradient(90deg, var(--cobalt) 50%, var(--vermilion) 50%);
 }
 
 /* Starting a Contract from the Mint. */
 .contract-actions {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   margin-top: 14px;
 }
 
 .contract-continue {
   display: grid;
   gap: 2px;
+  min-height: 56px;
   padding: 8px 16px;
 }
 
 .contract-saved {
-  font-family: var(--mono);
-  font-size: 0.66rem;
+  font-size: 0.74rem;
   font-weight: 500;
+  color: #cfc7b8;
+}
+
+/* Back from an absence. */
+.away {
+  gap: 12px;
+}
+
+.away-time {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.away-brass {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--brass-tint);
+  border: 1px solid var(--brass);
+  border-radius: var(--radius);
+}
+
+.away-brass .coin {
+  width: 1.8rem;
+  height: 1.8rem;
+  box-shadow:
+    inset 0 0 0 2px var(--brass-deep),
+    inset 0 0 0 6px var(--brass-tint);
+}
+
+.away-brass b {
+  font-family: var(--display);
+  font-size: 2.6rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.away-unit {
+  align-self: flex-end;
+  padding-bottom: 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--brass-deep);
+}
+
+.away-note {
+  color: var(--ink-2);
 }
 
 /* ---------------------------------------------------------------- wider screens */
 
 @media (min-width: 700px) {
   .card-summary {
-    font-size: 0.72rem;
+    font-size: 0.74rem;
   }
 
   .tally-value {
@@ -2426,7 +2444,7 @@ body[data-phase='mint'] .bin-label {
 /* Narrow phones: tighter HUD. */
 @media (max-width: 380px) {
   .hud-round {
-    font-size: 1.25rem;
+    font-size: 1.3rem;
   }
 
   .tally-value {
@@ -2435,6 +2453,10 @@ body[data-phase='mint'] .bin-label {
 
   .drop {
     min-width: 104px;
+  }
+
+  .menu-enter-label {
+    font-size: 1.75rem;
   }
 }
 
@@ -2450,9 +2472,10 @@ body[data-phase='mint'] .bin-label {
     grid-column: 2;
     grid-row: 1 / span 2;
     align-self: center;
-    border: 1px solid var(--line-2);
-    border-top: 3px solid var(--mint);
-    border-radius: var(--radius);
+    background: var(--card);
+    border: 2px solid var(--ink);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 5px 0 var(--ink);
   }
 
   #app[data-phase='workshop'] .workshop {

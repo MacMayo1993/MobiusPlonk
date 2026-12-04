@@ -3,8 +3,8 @@ import type { Prefs } from '../prefs.ts';
 import { glowPoints } from './particles.ts';
 
 /**
- * Dust in the void behind and around the cabinet: slow and faint, so the band and
- * the board sit in a space with depth. Purely ambient; reduced motion freezes it.
+ * Dust in the light round the cabinet: pale specks, seen where they drift in front of the band,
+ * so the band and the board sit in a space with depth. Purely ambient; reduced motion freezes it.
  */
 export interface Motes {
   readonly root: THREE.Object3D;
@@ -25,9 +25,7 @@ export function createMotes(prefs: Prefs): Motes {
     position[i * 3] = (Math.random() * 2 - 1) * SPAN.x;
     position[i * 3 + 1] = (Math.random() * 2 - 1) * SPAN.y;
     position[i * 3 + 2] = SPAN.zFar + Math.random() * (SPAN.zNear - SPAN.zFar);
-    colour
-      .setHex(Math.random() < 0.7 ? 0xbfd6ff : 0xffd9a0)
-      .multiplyScalar(0.3 + Math.random() * 0.5);
+    colour.setHex(Math.random() < 0.7 ? 0xffffff : 0xffeccc);
     tint.set([colour.r, colour.g, colour.b, 0], i * 4);
     size[i] = 0.018 + Math.random() * 0.03;
     phase[i] = Math.random() * Math.PI * 2;
@@ -54,7 +52,7 @@ export function createMotes(prefs: Prefs): Motes {
           position[i * 3 + 1] = y;
           position[i * 3] = position[i * 3]! + Math.sin(clock * 0.4 + phase[i]!) * 0.02 * dt;
         }
-        tint[i * 4 + 3] = 0.25 + 0.2 * Math.sin(clock * 1.3 + phase[i]!);
+        tint[i * 4 + 3] = 0.3 + 0.2 * Math.sin(clock * 1.3 + phase[i]!);
       }
       positionAttr.needsUpdate = true;
       tintAttr.needsUpdate = true;

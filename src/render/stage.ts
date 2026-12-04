@@ -3,16 +3,15 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { Prefs } from './prefs.ts';
 import { backdropTexture } from './textures.ts';
 
 /**
- * Renderer, lights, post-processing, camera rig and frame loop. Knows nothing about the game:
+ * Renderer, lights, the render pass, camera rig and frame loop. Knows nothing about the game:
  * callers add objects to `scene` and register per-frame callbacks.
  *
- * The canvas fills the window so the band and the void around the cabinet show on wide
+ * The canvas fills the window so the band and the room around the cabinet show on wide
  * screens; the camera frames the board inside `fitTarget`, the layout slot between the HUD bars.
  */
 export interface Stage {
@@ -74,11 +73,13 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = environment;
-  scene.environmentIntensity = 0.42;
+  // A daylit room: the environment carries most of the light, so enamel reads pale and brass
+  // has a room to reflect.
+  scene.environmentIntensity = 0.85;
   pmrem.dispose();
 
   // Key: warm, high and to the left, so pegs and discs throw shadows down and to the right.
-  const key = new THREE.DirectionalLight(0xfff1dc, 1.9);
+  const key = new THREE.DirectionalLight(0xfff4e4, 1.6);
   key.position.set(-3.2, 5.2, 7.5);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(coarse ? 1024 : 2048);
@@ -89,10 +90,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.015;
   key.shadow.radius = 3;
-  // Rim: cool light from behind that catches the band and the tunnel.
-  const rim = new THREE.DirectionalLight(0x9fc6ff, 1.4);
+  // Fill from behind, so the band behind the glass is not in shade.
+  const rim = new THREE.DirectionalLight(0xfff8ee, 0.9);
   rim.position.set(4, 3, -7);
-  scene.add(key, key.target, rim, new THREE.HemisphereLight(0xe6ecff, 0x0a0d16, 0.32));
+  scene.add(key, key.target, rim, new THREE.HemisphereLight(0xfffaf2, 0xcfc4b0, 0.7));
 
   const camera = new THREE.PerspectiveCamera(FOV_DEGREES, 1, 0.1, 80);
 
@@ -101,9 +102,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     samples: 4,
   });
   const composer = new EffectComposer(renderer, renderTarget);
+  // No bloom: in a lit room, glows are colour and opacity, not light spilling past white.
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.4, 1.25);
-  composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
   // Framing: distance that fits the board into fitTarget, and a view offset that centres it there.

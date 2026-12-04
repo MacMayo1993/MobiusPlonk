@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
 /**
- * Additive sparks: one `Points` draw call for every burst on screen. Effects randomness lives
+ * Sparks: one `Points` draw call for every burst on screen. The room is lit, so they are drawn
+ * as solid flecks of colour (normal blending), not as added light. Effects randomness lives
  * here (Math.random is fine in render); nothing here can reach the simulation.
  */
 export interface Particles {
@@ -29,7 +30,7 @@ export interface BurstOptions {
   readonly bias?: number;
   /** World units per second squared, along -y. */
   readonly gravity?: number;
-  /** HDR brightness for bloom. */
+  /** How solid the sparks start (0..1). */
   readonly brightness?: number;
 }
 
@@ -53,12 +54,12 @@ const FRAGMENT = /* glsl */ `
     float d = dot(c, c) * 4.0;
     float a = smoothstep(1.0, 0.0, d);
     a *= a;
-    gl_FragColor = vec4(vTint.rgb * a * vTint.a, 1.0);
+    gl_FragColor = vec4(vTint.rgb, a * vTint.a);
   }
 `;
 
 /**
- * Additive round points whose size is in world units (they shrink with distance). Geometry
+ * Soft round points whose size is in world units (they shrink with distance). Geometry
  * needs `position`, `size` (float) and `tint` (rgb plus alpha) attributes.
  */
 export function glowPoints(geometry: THREE.BufferGeometry): THREE.Points {
@@ -69,7 +70,6 @@ export function glowPoints(geometry: THREE.BufferGeometry): THREE.Points {
     fragmentShader: FRAGMENT,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
   });
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
@@ -91,6 +91,7 @@ export function createParticles(capacity = 900): Particles {
   const life = new Float32Array(capacity);
   const age = new Float32Array(capacity);
   const gravity = new Float32Array(capacity);
+  const strength = new Float32Array(capacity);
   let next = 0;
   let live = 0;
 
@@ -120,8 +121,9 @@ export function createParticles(capacity = 900): Particles {
     next = (next + 1) % capacity;
     position.set([at.x, at.y, at.z], i * 3);
     velocity.set([vx, vy, vz], i * 3);
-    colour.setHex(hex).multiplyScalar(brightness);
+    colour.setHex(hex);
     base.set([colour.r, colour.g, colour.b], i * 3);
+    strength[i] = Math.min(1, brightness);
     life[i] = seconds;
     age[i] = 0;
     startSize[i] = radius;
@@ -144,7 +146,7 @@ export function createParticles(capacity = 900): Particles {
         direction,
         bias = 0,
         gravity: fall = 0,
-        brightness = 2.5,
+        brightness = 0.9,
       } = options;
       for (let n = 0; n < count; n++) {
         // Random direction, mostly in the board plane so sparks skate over the enamel.
@@ -175,7 +177,7 @@ export function createParticles(capacity = 900): Particles {
           (Math.random() - 0.5) * 0.3,
           0.1,
           hex,
-          2.2,
+          0.85,
           0.35 + Math.random() * 0.2,
           0.045,
           0,
@@ -192,7 +194,7 @@ export function createParticles(capacity = 900): Particles {
         const angle = (n / count) * Math.PI * 2;
         scratch.copy(u).multiplyScalar(Math.cos(angle)).addScaledVector(w, Math.sin(angle));
         const v = radius * 2.6 * (0.9 + Math.random() * 0.2);
-        spawn(centre, scratch.x * v, scratch.y * v, scratch.z * v, hex, 3, 0.45, 0.06, 0);
+        spawn(centre, scratch.x * v, scratch.y * v, scratch.z * v, hex, 0.9, 0.45, 0.06, 0);
       }
     },
     clear() {
@@ -227,7 +229,7 @@ export function createParticles(capacity = 900): Particles {
         tint[i * 4] = base[i * 3]!;
         tint[i * 4 + 1] = base[i * 3 + 1]!;
         tint[i * 4 + 2] = base[i * 3 + 2]!;
-        tint[i * 4 + 3] = fade;
+        tint[i * 4 + 3] = fade * strength[i]!;
         size[i] = startSize[i]! * (0.4 + 0.6 * (1 - k));
       }
       live = alive;

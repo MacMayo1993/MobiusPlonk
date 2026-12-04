@@ -3,7 +3,7 @@ import type { Cabinet, Face } from '../core/index.ts';
 import type { CabinetFrame } from './coords.ts';
 import { brassMaterial } from './materials.ts';
 import type { Prefs } from './prefs.ts';
-import { FACE_GLOW, TIER_FINISHES } from './palette.ts';
+import { FACE_GLOW, PALETTE, TIER_FINISHES } from './palette.ts';
 import { chipFaceTexture, chipRimTexture, glowTexture } from './textures.ts';
 
 /** Height of a disc's centre above the board face, in world units. */
@@ -64,7 +64,7 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     clearcoatRoughness: 0.1,
     emissive: 0xffffff,
     emissiveMap: rimTexture,
-    emissiveIntensity: 0.16,
+    emissiveIntensity: 0.06,
   });
   const enamel = (face: Face, ring?: readonly string[]): THREE.MeshPhysicalMaterial => {
     const texture = chipFaceTexture(face, ring);
@@ -75,7 +75,7 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
       clearcoatRoughness: 0.06,
       emissive: 0xffffff,
       emissiveMap: texture,
-      emissiveIntensity: 0.2,
+      emissiveIntensity: 0.08,
     });
   };
   interface Skin {
@@ -99,7 +99,7 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
         metalness: 0.9,
         roughness: def.roughness,
         emissive: def.glow > 0 ? glow : new THREE.Color(def.metal).multiplyScalar(0.2),
-        emissiveIntensity: def.glow > 0 ? def.glow * 2 : 0.18,
+        emissiveIntensity: def.glow > 0 ? def.glow : 0.1,
       }),
     };
     skins.set(key, skin);
@@ -107,7 +107,7 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
   };
   // GDD art direction: a bright nick on one rim, so the roll and the turn are visible.
   const nickGeometry = new THREE.BoxGeometry(r * 0.12, r * 0.1, half * 2.05);
-  const nick = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.3, 2.1) });
+  const nick = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
   const shadowed = (mesh: THREE.Mesh): THREE.Mesh => {
     mesh.castShadow = true;
@@ -159,6 +159,9 @@ export interface DiscsView {
 }
 
 const TRAIL_POINTS = 24;
+/** The soft shadow a chip throws on the glass, tinted a little by the face showing. */
+const SHADOW = new THREE.Color(PALETTE.ink);
+const scratchColour = new THREE.Color();
 /** A frame-to-frame jump longer than this is a cut (seam crossing), not motion. */
 const CUT = 1;
 
@@ -218,7 +221,7 @@ function drawTrail(trail: Trail, width: number): void {
     ny = (ny / length) * width * fade;
     position.setXYZ(i * 2, p.x + nx, p.y + ny, p.z);
     position.setXYZ(i * 2 + 1, p.x - nx, p.y - ny, p.z);
-    const alpha = 0.85 * fade * fade;
+    const alpha = 0.55 * fade * fade;
     const { r, g, b } = trail.colour;
     colour.setXYZW(i * 2, r, g, b, alpha);
     colour.setXYZW(i * 2 + 1, r, g, b, alpha);
@@ -231,7 +234,7 @@ interface Entry {
   object: THREE.Object3D;
   finish: number | undefined;
   readonly trail: Trail;
-  /** Light the chip throws on the glass under it. */
+  /** The soft shadow the chip throws on the glass under it. */
   readonly halo: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   turns: number;
   face: Face;
@@ -242,8 +245,8 @@ interface Entry {
 }
 
 /**
- * Pooled discs for drop playback: roll, face half-turns, a pool of light on the glass under each
- * chip and a fading light trail, both in the colour of the face showing.
+ * Pooled discs for drop playback: roll, face half-turns, a soft shadow on the glass under each
+ * chip, tinted by the face showing, and a fading trail in that face's colour.
  */
 export function createDiscsView(
   frame: CabinetFrame,
@@ -259,7 +262,6 @@ export function createDiscsView(
     vertexColors: true,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
   });
   const haloGeometry = new THREE.PlaneGeometry(1, 1);
@@ -284,14 +286,13 @@ export function createDiscsView(
             haloGeometry,
             new THREE.MeshBasicMaterial({
               map: haloTexture,
-              color: FACE_GLOW[disc.face],
+              color: SHADOW,
               transparent: true,
-              opacity: 0.55,
+              opacity: 0.3,
               depthWrite: false,
-              blending: THREE.AdditiveBlending,
             }),
           );
-          halo.scale.setScalar(radius * 5.5);
+          halo.scale.setScalar(radius * 3.4);
           halo.renderOrder = 19;
           entry = {
             object,
@@ -377,7 +378,7 @@ export function createDiscsView(
         entry.object.rotation.y = Math.min(target, entry.object.rotation.y + FLIP_SPEED * dt);
         // The light follows whichever face is turned towards the player.
         const facing: Face = Math.cos(entry.object.rotation.y) >= 0 ? 0 : 1;
-        entry.halo.material.color.setHex(FACE_GLOW[facing]);
+        entry.halo.material.color.copy(SHADOW).lerp(scratchColour.setHex(FACE_GLOW[facing]), 0.25);
         if (!entry.live || entry.hidden || prefs.reducedMotion) continue;
         const { points } = entry.trail;
         const head = points[0];

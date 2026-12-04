@@ -9,13 +9,16 @@ import {
   TIERS,
 } from '../core/index.ts';
 import {
+  awayCap,
   brassBonusMilli,
+  calibrate,
   chipPrice,
   dropBrass,
   findMerge,
   hopperInterval,
   levelFor,
   levelProgress,
+  mintRate,
   mintStep,
   priceAt,
   startMint,
@@ -225,5 +228,92 @@ describe('saves', () => {
     expect(decodeMint(bad({ cabinetId: 'nope' }))).toBeNull();
     expect(decodeMint(bad({ placements: [{ pegId: 0, part: 'constructor' }] }))).toBeNull();
     expect(decodeMint(bad({ chute: 9 }))).toBeNull();
+    expect(decodeMint(bad({ shiftLevel: MINT.shift.maxLevel + 1 }))).toBeNull();
+    expect(decodeMint(bad({ seenAt: -1 }))).toBeNull();
+  });
+
+  it('reads saves from before away earnings', () => {
+    const file = JSON.parse(encodeMint(startMint(7)));
+    delete file.mint.seenAt;
+    delete file.mint.shiftLevel;
+    expect(decodeMint(JSON.stringify(file))).toEqual(startMint(7));
+  });
+});
+
+describe('away', () => {
+  const HOUR = 3_600_000;
+  const T0 = 1_800_000_000_000;
+  const seen = (state: MintState = startMint(3)): MintState =>
+    run(state, { type: 'collectAway', now: T0 });
+
+  it('starts counting on the first visit and pays nothing for it', () => {
+    const result = mintStep(startMint(3), { type: 'collectAway', now: T0 });
+    expect(result.away).toBeUndefined();
+    expect(result.state).toEqual({ ...startMint(3), seenAt: T0 });
+  });
+
+  it('pays half the on-screen rate for the time away, once', () => {
+    const state = seen();
+    const result = mintStep(state, { type: 'collectAway', now: T0 + HOUR });
+    const expected = Math.round(mintRate(state) * 3600 * 0.5);
+    expect(result.away).toEqual({ seconds: 3600, counted: 3600, brass: expected });
+    expect(expected).toBeGreaterThan(0);
+    expect(result.state.brass).toBe(expected);
+    expect(result.state.lifetime).toBe(expected);
+    expect(result.state.seenAt).toBe(T0 + HOUR);
+    // Collecting again at the same moment pays nothing more.
+    const again = mintStep(result.state, { type: 'collectAway', now: T0 + HOUR });
+    expect(again.away).toBeUndefined();
+    expect(again.state.brass).toBe(expected);
+  });
+
+  it('ignores short absences and clocks that went back', () => {
+    const state = seen();
+    const short = mintStep(state, { type: 'collectAway', now: T0 + 59_999 });
+    expect(short.away).toBeUndefined();
+    expect(short.state).toEqual({ ...state, seenAt: T0 + 59_999 });
+    const back = mintStep(state, { type: 'collectAway', now: T0 - HOUR });
+    expect(back.away).toBeUndefined();
+    expect(back.state.brass).toBe(0);
+    expect(mintStep(state, { type: 'collectAway', now: Number.NaN }).rejected).toBeTruthy();
+  });
+
+  it('stops counting at the cap, which the Night shift raises', () => {
+    const state = seen();
+    const day = mintStep(state, { type: 'collectAway', now: T0 + 24 * HOUR }).away!;
+    expect(day.counted).toBe(MINT.away.capHours * 3600);
+    expect(day.seconds).toBe(24 * 3600);
+    let shifted = run(rich(), { type: 'upgradeShift' }, { type: 'upgradeShift' });
+    expect(awayCap(shifted.shiftLevel)).toBe((MINT.away.capHours + 2) * 3600);
+    shifted = run(shifted, { type: 'collectAway', now: T0 });
+    const longer = mintStep(shifted, { type: 'collectAway', now: T0 + 24 * HOUR }).away!;
+    expect(longer.counted).toBe((MINT.away.capHours + 2) * 3600);
+    expect(mintStep(startMint(1), { type: 'upgradeShift' }).rejected).toMatch(/level 3/);
+  });
+
+  it('keeps the heartbeat from paying', () => {
+    const state = run(seen(), { type: 'seen', now: T0 + HOUR });
+    expect(state.seenAt).toBe(T0 + HOUR);
+    expect(state.brass).toBe(0);
+  });
+
+  it('rates the rack and board without touching the Mint stream', () => {
+    const state = startMint(3);
+    const calibration = calibrate(state);
+    expect(calibration).toEqual(calibrate(state));
+    expect(calibration.points).toBeGreaterThan(0);
+    expect(calibration.flight).toBeGreaterThan(0.5);
+    const bronze = mintRate(state, calibration);
+    // A Gold chip is worth nine Bronze; more chips fly more often until the hopper is the limit.
+    const gold: MintState = { ...state, rack: [2, null, null, null, null, null] };
+    expect(mintRate(gold, calibration)).toBeCloseTo(bronze * 9);
+    const full: MintState = { ...state, rack: [0, 0, 0, 0, 0, 0] };
+    expect(mintRate(full, calibration)).toBeGreaterThan(bronze);
+    expect(mintRate(full, calibration)).toBeLessThanOrEqual(
+      (1000 / hopperInterval(0)) * calibration.points * 0.01 + 1e-9,
+    );
+    // Collecting draws nothing from the drop stream.
+    const after = run(seen(state), { type: 'collectAway', now: T0 + HOUR });
+    expect(after.stats.drops).toBe(0);
   });
 });

@@ -275,7 +275,7 @@ function mintSection(): HTMLElement {
   );
   item(
     'Brass',
-    `A drop pays its score × the chip's value ÷ ${MINT.pointsPerBrass}, doubled if the chip crossed the seam. Brass buys chips, rack slots, a faster hopper and Polish. It stays in the Mint: every Contract starts the same.`,
+    `A drop pays its score × the chip's value ÷ ${MINT.pointsPerBrass}, doubled if the chip crossed the seam. Brass buys chips, rack slots, a faster hopper, Polish and Night shift. It stays in the Mint: every Contract starts the same.`,
   );
   item(
     'Merging',
@@ -284,6 +284,10 @@ function mintSection(): HTMLElement {
   item(
     'Levels',
     `All the brass you mint raises the Mint's level. Each level adds ${MINT.levelBonusMilli / 10}% to every drop and opens a new tier or upgrade.`,
+  );
+  item(
+    'While you are away',
+    `When the Mint is closed, or you are in a Contract, the hopper keeps going at ${MINT.away.efficiencyMilli / 10}% of its pace for up to ${MINT.away.capHours} hours. Night shift adds an hour a level. Collect it when you come back.`,
   );
   return section;
 }

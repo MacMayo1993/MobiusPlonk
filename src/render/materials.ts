@@ -4,22 +4,19 @@ import { PALETTE } from './palette.ts';
 /** Shared surface recipes. */
 export function brassMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
-    color: 0xd9ad5c,
+    color: 0xd2a24e,
     metalness: 0.9,
-    roughness: 0.45,
-    // The room is dim and neutral; a little warmth keeps brass from reading as steel.
-    emissive: 0x3a2508,
-    emissiveIntensity: 0.18,
+    roughness: 0.38,
   });
 }
 
-/** The cabinet's machined frame: dark anodised metal with a soft clearcoat. */
-export function graphiteMaterial(): THREE.MeshPhysicalMaterial {
+/** The cabinet's frame: pale enamel over steel, glossy. */
+export function enamelMaterial(): THREE.MeshPhysicalMaterial {
   return new THREE.MeshPhysicalMaterial({
-    color: PALETTE.graphite,
-    metalness: 0.55,
-    roughness: 0.42,
-    clearcoat: 0.6,
-    clearcoatRoughness: 0.25,
+    color: PALETTE.enamel,
+    metalness: 0,
+    roughness: 0.4,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.2,
   });
 }
