@@ -1,2 +1,59 @@
-# MobiusPlonk
-Mobius Galton Roguelike
+# Möbius Plonk
+
+A roguelike score-attack game played on a pachinko-style board with a half-twist. Drop a cobalt
+disc through a bank of pegs, send it over the rim, and catch it on the other side with its
+vermilion face showing. Build the machine between rounds; beat five rising quotas.
+
+Built with TypeScript, three.js and Vite. Portrait mobile first; the browser build is the
+playtest surface.
+
+<img src="docs/screenshot.jpg" alt="Mid-crossing: the board turns translucent, the twisted band glows behind it, and a ghost disc rides round the back while its shadow falls on the board" width="440">
+
+## Status
+
+Milestone 1 in progress. Drops are fully simulated and play back in three.js: the seam, all
+parts and relics, both bin rows, and the round rules. Flipped (vermilion) discs fall upward
+and land in the top row. The cabinet is lit in 3D with shadows and bloom; when a disc goes
+through a rail, the board turns translucent and a ghost rides the Möbius band round the back
+until the disc returns flipped. Five rounds of drops on the starting board are playable; the workshop
+is next. See [docs/architecture.md](docs/architecture.md#9-build-order-gdd-12) for the build
+order and [docs/design-log.md](docs/design-log.md) for decisions since the design document.
+
+## Getting started
+
+Requires Node 22.18+ and npm 11 (Node 24 ships with it; on Node 22 run `npm i -g npm@11`).
+
+```sh
+npm ci
+npm run dev          # http://localhost:5173  (add ?seed=123 for a fixed Contract)
+```
+
+Pick a chute with the buttons or arrow keys; Space or the Drop button launches, and skips a
+drop in progress.
+
+| Script                       | Does                                                                |
+| ---------------------------- | ------------------------------------------------------------------- |
+| `npm run dev`                | Dev server with hot reload                                          |
+| `npm run build`              | Production build in `dist/`                                         |
+| `npm run check`              | Typecheck, lint, format check and tests (what CI runs, minus build) |
+| `npm test`                   | Unit tests (Vitest)                                                 |
+| `npm run format`             | Format with Prettier                                                |
+| `npm run prototype:baseline` | Replay the original prototype and print the GDD §2 table            |
+
+## Layout
+
+```
+src/core/      rules, simulation, content, run state; pure and deterministic
+tools/         Node scripts over core (balance sweeps)
+src/render/    three.js scene and drop playback
+src/ui/        DOM HUD and menus
+src/app/       entry point, store, wiring
+prototype/     the original single-file prototype and its baseline harness
+docs/          design document and architecture
+```
+
+## Docs
+
+- [Game design document (v0.1)](docs/Mobius_Plonk_Game_Design.pdf)
+- [Design log](docs/design-log.md): decisions since the design document
+- [Architecture](docs/architecture.md)

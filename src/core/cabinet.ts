@@ -1,0 +1,174 @@
+/**
+ * Cabinet geometry: the board a Contract is played on, as data.
+ *
+ * Units are the prototype's: the cabinet is 600 wide and 680 tall, x grows right and y grows
+ * down. Keeping those units means numbers in the design document ("adjacent means within 88")
+ * and in the prototype apply unchanged.
+ */
+
+import type { PartId } from './content/parts.ts';
+
+export type BinEffect =
+  | { readonly kind: 'mult'; readonly factorMilli: number }
+  | { readonly kind: 'chips'; readonly chips: number }
+  | { readonly kind: 'cash'; readonly cash: number };
+
+export interface BinSpec {
+  readonly label: string;
+  readonly effect: BinEffect;
+  /** Centre bins pay the crossing bonus to discs that physically crossed. */
+  readonly centre: boolean;
+}
+
+export interface PegRowSpec {
+  readonly y: number;
+  readonly count: number;
+  /** Distance between the first and last peg centres in the row. */
+  readonly span: number;
+}
+
+/** How a disc leaving through one rail re-enters through the other. */
+export type SeamSpec =
+  /** Re-enter at the same height (the starting cabinet). */
+  | { readonly kind: 'sameHeight' }
+  /** Re-enter shifted by `dy` (a later cabinet with offset rail exits). */
+  | { readonly kind: 'offset'; readonly dy: number };
+
+export interface Cabinet {
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+  /** x of the inner face of each brass rail. */
+  readonly railLeft: number;
+  readonly railRight: number;
+  /** y where discs are released. */
+  readonly launchY: number;
+  readonly binTop: number;
+  readonly binBottom: number;
+  readonly discRadius: number;
+  readonly pegRadius: number;
+  readonly chutes: number;
+  readonly rows: readonly PegRowSpec[];
+  readonly bins: readonly BinSpec[];
+  readonly seam: SeamSpec;
+  /**
+   * When true, gravity follows the visible face: cobalt discs fall, vermilion discs rise.
+   * A crossing or an Inverter flip turns a falling disc into a rising one. Requires `topBins`.
+   */
+  readonly gravityFollowsFace: boolean;
+  /** Bins along the top edge that catch rising discs. Same count as `bins`. */
+  readonly topBins: {
+    readonly top: number;
+    readonly bottom: number;
+    readonly bins: readonly BinSpec[];
+  } | null;
+  /** Parts installed when a Contract starts. */
+  readonly starterParts: readonly {
+    readonly row: number;
+    readonly col: number;
+    readonly part: PartId;
+  }[];
+}
+
+export interface Peg {
+  /** Row-major index; stable for a cabinet and used to order simultaneous events. */
+  readonly id: number;
+  readonly row: number;
+  readonly col: number;
+  readonly x: number;
+  readonly y: number;
+}
+
+export type Side = 'left' | 'right';
+
+const BOTTOM_BINS: readonly BinSpec[] = [
+  { label: '×1.5', effect: { kind: 'mult', factorMilli: 1500 }, centre: false },
+  { label: '+40', effect: { kind: 'chips', chips: 40 }, centre: false },
+  { label: '+$3', effect: { kind: 'cash', cash: 3 }, centre: true },
+  { label: '×2.0', effect: { kind: 'mult', factorMilli: 2000 }, centre: true },
+  { label: '+40', effect: { kind: 'chips', chips: 40 }, centre: false },
+  { label: '×1.5', effect: { kind: 'mult', factorMilli: 1500 }, centre: false },
+];
+
+/**
+ * The starting cabinet: the prototype's board, with gravity following the face. Rising
+ * (vermilion) discs land in a top row of bins, the bottom row mirrored left to right.
+ */
+export const STARTER_CABINET: Cabinet = {
+  id: 'starter',
+  width: 600,
+  height: 680,
+  railLeft: 46,
+  railRight: 554,
+  launchY: 96,
+  binTop: 588,
+  binBottom: 656,
+  discRadius: 13.5,
+  pegRadius: 11.5,
+  chutes: 6,
+  rows: Array.from({ length: 7 }, (_, r) =>
+    r % 2 === 0
+      ? { y: 148 + r * 62, count: 6, span: 390 }
+      : { y: 148 + r * 62, count: 7, span: 455 },
+  ),
+  bins: BOTTOM_BINS,
+  seam: { kind: 'sameHeight' },
+  gravityFollowsFace: true,
+  topBins: { top: 12, bottom: 80, bins: [...BOTTOM_BINS].reverse() },
+  starterParts: [
+    { row: 2, col: 1, part: 'mint' },
+    { row: 2, col: 4, part: 'furnace' },
+  ],
+};
+
+/**
+ * The prototype exactly: gravity always points down and there are no top bins. Kept for
+ * comparing the port against prototype/harness.mjs and for balance comparisons.
+ */
+export const PROTOTYPE_CABINET: Cabinet = {
+  ...STARTER_CABINET,
+  id: 'prototype',
+  gravityFollowsFace: false,
+  topBins: null,
+};
+
+/** Peg positions, centred horizontally in the cabinet. */
+export function buildPegs(cabinet: Cabinet): Peg[] {
+  const pegs: Peg[] = [];
+  cabinet.rows.forEach((row, r) => {
+    const startX = (cabinet.width - row.span) / 2;
+    const dx = row.count > 1 ? row.span / (row.count - 1) : 0;
+    for (let c = 0; c < row.count; c++) {
+      pegs.push({ id: pegs.length, row: r, col: c, x: startX + c * dx, y: row.y });
+    }
+  });
+  return pegs;
+}
+
+export function playWidth(cabinet: Cabinet): number {
+  return cabinet.railRight - cabinet.railLeft;
+}
+
+/** x of the centre of chute `index` (0 = leftmost). */
+export function chuteX(cabinet: Cabinet, index: number): number {
+  return cabinet.railLeft + (index + 0.5) * (playWidth(cabinet) / cabinet.chutes);
+}
+
+/** Bin index under x, clamped to the cabinet. Top and bottom rows share columns. */
+export function binIndexAt(cabinet: Cabinet, x: number): number {
+  const i = Math.floor((x - cabinet.railLeft) / (playWidth(cabinet) / cabinet.bins.length));
+  return Math.max(0, Math.min(cabinet.bins.length - 1, i));
+}
+
+/** Where a disc that left through `side` at height `y` comes back in. */
+export function seamExit(cabinet: Cabinet, side: Side, y: number): { side: Side; y: number } {
+  const entry: Side = side === 'left' ? 'right' : 'left';
+  return cabinet.seam.kind === 'sameHeight'
+    ? { side: entry, y }
+    : { side: entry, y: y + cabinet.seam.dy };
+}
+
+/** Free space between a row's outermost pegs and the rails. Below a disc diameter, discs cannot fall past. */
+export function railGap(cabinet: Cabinet, row: PegRowSpec): number {
+  return (cabinet.width - row.span) / 2 - cabinet.railLeft - cabinet.pegRadius;
+}

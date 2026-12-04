@@ -1,0 +1,42 @@
+/**
+ * Base scoring and resolution rules from the design document (sections 4 and 6).
+ * Multipliers are in thousandths: 150 means +0.15.
+ */
+
+/**
+ * Bump whenever a change alters outcomes for the same seed and inputs (physics, scoring, RNG,
+ * content numbers). Saves and Night Mint calibrations record the version they were made under.
+ */
+export const RULES_VERSION = '0.2.0';
+
+/** What a plain (empty) peg does on direct contact, by the disc's visible face. */
+export const PLAIN_PEG = {
+  cobaltChips: 8,
+  vermilionMultMilli: 150,
+} as const;
+
+/** A physical crossing of the seam (a disc leaving one rail and entering the other). */
+export const SEAM_CROSSING = {
+  chips: 15,
+  multMilli: 250,
+} as const;
+
+/** Bonus from either centre bin when the landing disc has physically crossed. */
+export const CENTRE_BIN_CROSSING_BONUS = {
+  chips: 25,
+  multMilli: 350,
+} as const;
+
+/** Resolution conventions (section 6). Lengths are in cabinet units. */
+export const RESOLUTION = {
+  /** Pegs whose centres are within this distance are adjacent. */
+  adjacencyRadius: 88,
+  /** What a Bell or Furnace gives when it is pulsed, at full strength. */
+  pulsedBellOrFurnace: { chips: 12, multMilli: 150 },
+  /** Stop generating triggers after this many scoring contacts in one drop. */
+  maxScoringContactsPerDrop: 256,
+  /** Stop generating triggers after this much simulated time in one drop. */
+  maxDropSeconds: 20,
+  /** Most discs alive at once (Splitter Prism, Twin Hopper). */
+  maxLiveDiscs: 6,
+} as const;

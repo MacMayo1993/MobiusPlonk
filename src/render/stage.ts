@@ -1,0 +1,224 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
+import { backdropTexture } from './textures.ts';
+
+/**
+ * Renderer, lights, post-processing, camera rig and frame loop. Knows nothing about the game:
+ * callers add objects to `scene` and register per-frame callbacks.
+ *
+ * The canvas fills the window so the band and the void around the cabinet show on wide
+ * screens; the camera frames the board inside `fitTarget`, the layout slot between the HUD bars.
+ */
+export interface Stage {
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly renderer: THREE.WebGLRenderer;
+  readonly rig: CameraRig;
+  /** Called every frame with real elapsed seconds (clamped). */
+  onFrame(callback: (dt: number) => void): void;
+  dispose(): void;
+}
+
+export interface CameraRig {
+  /** Add trauma (0..1); the camera shakes with trauma squared and settles by itself. */
+  shake(trauma: number): void;
+  /** Ease toward a lean: yaw and pitch offsets in radians, dolly as a distance factor. */
+  lean(yaw: number, pitch: number, dolly: number): void;
+}
+
+export interface StageOptions {
+  /** The element whose box the board must fill. */
+  readonly fitTarget: HTMLElement;
+  /** World-space size the camera must always show in full. */
+  readonly fitWidth: number;
+  readonly fitHeight: number;
+  readonly reducedMotion: boolean;
+}
+
+const FOV_DEGREES = 30;
+const BASE_PITCH = 0.07;
+const MAX_PIXELS = 4_000_000;
+
+export function createStage(container: HTMLElement, options: StageOptions): Stage {
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  const renderer = new THREE.WebGLRenderer({
+    antialias: false,
+    powerPreference: 'high-performance',
+  });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // Neutral keeps enamel, cobalt and vermilion close to their specified hues.
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  container.append(renderer.domElement);
+
+  // Text on the board is DOM positioned over the canvas: crisp at any DPI, readable by
+  // assistive technology, and styled with the same CSS as the HUD.
+  const labels = new CSS2DRenderer();
+  labels.domElement.className = 'stage-labels';
+  container.append(labels.domElement);
+
+  const scene = new THREE.Scene();
+  const backdrop = backdropTexture();
+  scene.background = backdrop;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = environment;
+  scene.environmentIntensity = 0.25;
+  pmrem.dispose();
+
+  // Key: warm, high and to the left, so pegs and discs throw shadows down and to the right.
+  const key = new THREE.DirectionalLight(0xfff1dc, 1.9);
+  key.position.set(-3.2, 5.2, 7.5);
+  key.castShadow = true;
+  key.shadow.mapSize.setScalar(coarse ? 1024 : 2048);
+  const reach = Math.max(options.fitWidth, options.fitHeight) * 0.62;
+  Object.assign(key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
+  key.shadow.camera.near = 1;
+  key.shadow.camera.far = 25;
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.015;
+  key.shadow.radius = 3;
+  // Rim: cool light from behind that catches the band.
+  const rim = new THREE.DirectionalLight(0x9fc6ff, 1.6);
+  rim.position.set(4, 3, -7);
+  scene.add(key, key.target, rim, new THREE.HemisphereLight(0xfff4e0, 0x1b2e2a, 0.4));
+
+  const camera = new THREE.PerspectiveCamera(FOV_DEGREES, 1, 0.1, 80);
+
+  const renderTarget = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType,
+    samples: 4,
+  });
+  const composer = new EffectComposer(renderer, renderTarget);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.7, 0.45, 1.0);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+
+  // Framing: distance that fits the board into fitTarget, and a view offset that centres it there.
+  let fitDistance = 10;
+  const resize = (): void => {
+    const width = Math.max(1, container.clientWidth);
+    const height = Math.max(1, container.clientHeight);
+    const pixelRatio = Math.min(
+      window.devicePixelRatio,
+      2,
+      Math.sqrt(MAX_PIXELS / (width * height)),
+    );
+    renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(width, height, false);
+    composer.setPixelRatio(pixelRatio);
+    composer.setSize(width, height);
+    labels.setSize(width, height);
+
+    const box = container.getBoundingClientRect();
+    const slot = options.fitTarget.getBoundingClientRect();
+    const slotWidth = Math.max(1, slot.width);
+    const slotHeight = Math.max(1, slot.height);
+    const cx = slot.left - box.left + slotWidth / 2;
+    const cy = slot.top - box.top + slotHeight / 2;
+    const fullWidth = 2 * Math.max(cx, width - cx);
+    const fullHeight = 2 * Math.max(cy, height - cy);
+    camera.setViewOffset(
+      fullWidth,
+      fullHeight,
+      fullWidth / 2 - cx,
+      fullHeight / 2 - cy,
+      width,
+      height,
+    );
+    const halfTan = Math.tan(THREE.MathUtils.degToRad(FOV_DEGREES / 2));
+    fitDistance =
+      (fullHeight / (2 * halfTan)) *
+      Math.max(options.fitHeight / slotHeight, options.fitWidth / slotWidth) *
+      1.06;
+  };
+  const observer = new ResizeObserver(resize);
+  observer.observe(container);
+  observer.observe(options.fitTarget);
+  resize();
+
+  // Camera rig: idle sway, lean toward targets, trauma shake. Reduced motion keeps it still.
+  const lean = { yaw: 0, pitch: 0, dolly: 1 };
+  const leanTarget = { yaw: 0, pitch: 0, dolly: 1 };
+  let trauma = 0;
+  let clock = 0;
+  const focus = new THREE.Vector3();
+  const place = (dt: number): void => {
+    clock += dt;
+    const ease = 1 - Math.exp(-dt * 3.2);
+    lean.yaw += (leanTarget.yaw - lean.yaw) * ease;
+    lean.pitch += (leanTarget.pitch - lean.pitch) * ease;
+    lean.dolly += (leanTarget.dolly - lean.dolly) * ease;
+    trauma = Math.max(0, trauma - dt * 1.8);
+    let yaw = lean.yaw;
+    let pitch = BASE_PITCH + lean.pitch;
+    if (!options.reducedMotion) {
+      yaw += Math.sin(clock * 0.21) * 0.012;
+      pitch += Math.sin(clock * 0.29 + 1.3) * 0.008;
+    }
+    const d = fitDistance * lean.dolly;
+    camera.position.set(
+      Math.sin(yaw) * Math.cos(pitch) * d,
+      Math.sin(pitch) * d,
+      Math.cos(yaw) * Math.cos(pitch) * d,
+    );
+    focus.set(0, 0, 0);
+    camera.lookAt(focus);
+    const shake = trauma * trauma;
+    if (shake > 0 && !options.reducedMotion) {
+      camera.rotateZ((Math.random() - 0.5) * 0.03 * shake);
+      camera.translateX((Math.random() - 0.5) * 0.12 * shake);
+      camera.translateY((Math.random() - 0.5) * 0.12 * shake);
+    }
+  };
+
+  const callbacks: ((dt: number) => void)[] = [];
+  const timer = new THREE.Timer();
+  renderer.setAnimationLoop((time) => {
+    timer.update(time);
+    const dt = Math.min(timer.getDelta(), 0.1);
+    for (const callback of callbacks) callback(dt);
+    place(dt);
+    composer.render(dt);
+    labels.render(scene, camera);
+  });
+
+  return {
+    scene,
+    camera,
+    renderer,
+    rig: {
+      shake(amount) {
+        trauma = Math.min(1, trauma + amount);
+      },
+      lean(yaw, pitch, dolly) {
+        if (options.reducedMotion) return;
+        leanTarget.yaw = yaw;
+        leanTarget.pitch = pitch;
+        leanTarget.dolly = dolly;
+      },
+    },
+    onFrame(callback) {
+      callbacks.push(callback);
+    },
+    dispose() {
+      renderer.setAnimationLoop(null);
+      observer.disconnect();
+      composer.dispose();
+      renderTarget.dispose();
+      environment.dispose();
+      backdrop.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+      labels.domElement.remove();
+    },
+  };
+}

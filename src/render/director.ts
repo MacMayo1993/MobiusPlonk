@@ -1,0 +1,314 @@
+import * as THREE from 'three';
+import { chuteX, type Cabinet, type Face, type LedgerEvent, type Side } from '../core/index.ts';
+import type { CabinetView } from './cabinetView.ts';
+import type { CabinetFrame } from './coords.ts';
+import { DISC_Z, type DiscsView } from './discsView.ts';
+import type { Particles } from './fx/particles.ts';
+import type { Popups } from './fx/popups.ts';
+import type { MobiusBand } from './mobiusBand.ts';
+import { FACE_GLOW, PART_COLORS } from './palette.ts';
+import type { CameraRig } from './stage.ts';
+
+/**
+ * Turns ledger events into light, sparks, popups and camera moves, and stages the seam
+ * crossing: the disc leaves through a rail, the board goes translucent, a ghost rides the band
+ * round the back through the half-twist while its shadow sweeps across the board, and the disc
+ * comes back through the other rail showing its other face.
+ *
+ * Presentation only: it reads events and never feeds anything back. Slow motion is a playback
+ * speed, so it cannot change an outcome.
+ */
+export interface Director {
+  onEvent(event: LedgerEvent): void;
+  /** Playback speed factor right now (below 1 during a band ride). */
+  timeScale(): number;
+  /** A new drop is starting. */
+  startDrop(): void;
+  /** Cut every effect short (skip, new run). */
+  reset(): void;
+  update(dt: number): void;
+}
+
+export interface DirectorOptions {
+  readonly cabinet: Cabinet;
+  readonly frame: CabinetFrame;
+  readonly view: CabinetView;
+  readonly discs: DiscsView;
+  readonly band: MobiusBand;
+  readonly particles: Particles;
+  readonly popups: Popups;
+  readonly rig: CameraRig;
+  /** Full-screen colour wash from one edge (or the centre). */
+  readonly flash: (colour: number, from: Side | 'centre', strength: number) => void;
+  readonly reducedMotion: boolean;
+}
+
+/** Ride length in real seconds: long the first time a disc crosses in a drop, brisk after. */
+const FIRST_RIDE = 0.95;
+const LATER_RIDE = 0.5;
+/** Playback speed while a ghost rides: the board all but stops. */
+const RIDE_SPEED = 0.03;
+
+interface SlowWindow {
+  remaining: number;
+  readonly length: number;
+  readonly factor: number;
+}
+
+const other = (side: Side): Side => (side === 'left' ? 'right' : 'left');
+const flip = (face: Face): Face => (face === 0 ? 1 : 0);
+
+export function createDirector(options: DirectorOptions): Director {
+  const { cabinet, frame, view, discs, band, particles, popups, rig, flash, reducedMotion } =
+    options;
+  const windows: SlowWindow[] = [];
+  const crossed = new Set<number>();
+  const railX: Record<Side, number> = { left: cabinet.railLeft, right: cabinet.railRight };
+  const outward: Record<Side, THREE.Vector3> = {
+    left: new THREE.Vector3(-1, 0, 0),
+    right: new THREE.Vector3(1, 0, 0),
+  };
+  const xAxis = new THREE.Vector3(1, 0, 0);
+  const zAxis = new THREE.Vector3(0, 0, 1);
+  const scratch = new THREE.Vector3();
+
+  const sparks = (at: THREE.Vector3, colour: number, count: number, speed: number): void => {
+    if (reducedMotion) return;
+    particles.burst({ at, colour, count, speed, life: 0.45, size: 0.045 });
+  };
+
+  const contactPoint = (pegId: number, discId: number): THREE.Vector3 => {
+    const peg = view.pegPosition(pegId);
+    const disc = discs.positionOf(discId);
+    const at = new THREE.Vector3(peg.x, peg.y, DISC_Z + 0.06);
+    if (!disc) return at;
+    scratch.set(disc.x - peg.x, disc.y - peg.y, 0);
+    const length = scratch.length();
+    if (length > 1e-4) at.addScaledVector(scratch, frame.len(cabinet.pegRadius) / length);
+    return at;
+  };
+
+  const railPoint = (side: Side, y: number): THREE.Vector3 =>
+    frame.toWorld(railX[side], y, DISC_Z + 0.05);
+
+  const arrive = (
+    side: Side,
+    y: number,
+    face: Face,
+    event: LedgerEvent & { kind: 'cross' },
+  ): void => {
+    const at = railPoint(side, y);
+    view.flashRail(side, FACE_GLOW[face], 1.4);
+    flash(FACE_GLOW[face], side, 0.4);
+    if (!reducedMotion) {
+      particles.ring(at, xAxis, FACE_GLOW[face], 0.4);
+      particles.burst({
+        at,
+        colour: FACE_GLOW[face],
+        count: 30,
+        speed: 2.4,
+        life: 0.6,
+        size: 0.055,
+        direction: outward[other(side)],
+        bias: 0.6,
+        brightness: 3.2,
+      });
+    }
+    rig.shake(0.35);
+    popups.score(
+      at.clone().addScaledVector(outward[other(side)], 0.5),
+      event.ops,
+      event.cash,
+      true,
+    );
+  };
+
+  const cross = (event: LedgerEvent & { kind: 'cross' }): void => {
+    const before = flip(event.face);
+    const exit = railPoint(event.from, event.y);
+    const first = !crossed.has(event.discId);
+    crossed.add(event.discId);
+
+    view.flashRail(event.from, FACE_GLOW[before], 1.6);
+    flash(FACE_GLOW[before], event.from, 0.35);
+    if (!reducedMotion) {
+      particles.ring(exit, xAxis, FACE_GLOW[before], 0.45);
+      particles.burst({
+        at: exit,
+        colour: FACE_GLOW[before],
+        count: 26,
+        speed: 2,
+        life: 0.5,
+        size: 0.05,
+        direction: outward[event.from],
+        bias: 0.7,
+        brightness: 3,
+      });
+    }
+    if (first)
+      popups.word(
+        exit.clone().addScaledVector(outward[other(event.from)], 0.9),
+        'non-orientable',
+        'popup-cross',
+      );
+
+    const entry = other(event.from);
+    const duration = first ? FIRST_RIDE : LATER_RIDE;
+    const riding =
+      !reducedMotion &&
+      band.ride({
+        from: event.from,
+        y: event.y,
+        faceBefore: before,
+        duration,
+        onDone: () => {
+          discs.setHidden(event.discId, false);
+          arrive(entry, event.y, event.face, event);
+        },
+      });
+    if (riding) {
+      discs.setHidden(event.discId, true);
+      windows.push({ remaining: duration, length: duration, factor: RIDE_SPEED });
+      rig.shake(0.2);
+    } else {
+      arrive(entry, event.y, event.face, event);
+    }
+  };
+
+  const onEvent = (event: LedgerEvent): void => {
+    switch (event.kind) {
+      case 'launch': {
+        const at = frame.toWorld(chuteX(cabinet, event.chute), cabinet.launchY, DISC_Z);
+        sparks(at, FACE_GLOW[event.face], 16, 1.1);
+        break;
+      }
+      case 'contact': {
+        const part = event.part !== null;
+        view.flashPeg(event.pegId, part ? 1.5 : 1);
+        const at = contactPoint(event.pegId, event.discId);
+        sparks(at, view.pegGlow(event.pegId), part ? 20 : 7, part ? 1.8 : 1.1);
+        popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
+        if (part) rig.shake(0.1);
+        break;
+      }
+      case 'pulse': {
+        view.flashPeg(event.pegId, 0.6 + event.strengthMilli / 1000);
+        if (!reducedMotion) {
+          particles.streak(
+            view.pegPosition(event.sourcePegId).clone().setZ(0.24),
+            view.pegPosition(event.pegId).clone().setZ(0.24),
+            view.pegGlow(event.sourcePegId),
+          );
+        }
+        popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
+        break;
+      }
+      case 'cross':
+        cross(event);
+        break;
+      case 'gateFlip': {
+        view.flashPeg(event.pegId, 1.6);
+        const at = view
+          .pegPosition(event.pegId)
+          .clone()
+          .setZ(DISC_Z + 0.05);
+        if (!reducedMotion) particles.ring(at, zAxis, FACE_GLOW[event.face], 0.3);
+        flash(FACE_GLOW[event.face], 'centre', 0.15);
+        break;
+      }
+      case 'split': {
+        view.flashPeg(event.pegId, 1.6);
+        sparks(view.pegPosition(event.pegId).clone().setZ(0.2), PART_COLORS.splitterPrism, 28, 2.2);
+        rig.shake(0.15);
+        break;
+      }
+      case 'stitchCharge':
+        view.flashPeg(event.pegId, 1.2);
+        break;
+      case 'stitchRelease': {
+        view.flashPeg(event.pegId, 1.4);
+        view.flashPeg(event.partnerPegId, 1.4);
+        if (!reducedMotion) {
+          particles.streak(
+            view.pegPosition(event.pegId).clone().setZ(0.24),
+            view.pegPosition(event.partnerPegId).clone().setZ(0.24),
+            PART_COLORS.stitchPair,
+            24,
+          );
+        }
+        break;
+      }
+      case 'relic':
+        popups.score(
+          frame.toWorld(cabinet.width / 2, cabinet.launchY + 40, 0.1),
+          event.ops,
+          event.cash,
+          true,
+        );
+        break;
+      case 'bin': {
+        view.flashBin(event.row, event.bin);
+        const at = view.binPosition(event.row, event.bin);
+        if (!reducedMotion) {
+          particles.burst({
+            at,
+            colour: FACE_GLOW[event.face],
+            count: 34,
+            speed: 2.6,
+            life: 0.7,
+            size: 0.05,
+            direction: new THREE.Vector3(0, event.row === 'bottom' ? 1 : -1, 0.3).normalize(),
+            bias: 0.75,
+            gravity: event.row === 'bottom' ? 5 : -5,
+          });
+        }
+        popups.score(at, event.ops, event.cash, true);
+        rig.shake(0.18);
+        break;
+      }
+      case 'cap':
+      case 'settle':
+        break;
+    }
+  };
+
+  return {
+    onEvent,
+    timeScale() {
+      let factor = 1;
+      for (const window of windows) {
+        // Hold the slow speed, then ease back up over the last fifth of the window.
+        const ramp = Math.min(1, window.remaining / (window.length * 0.2));
+        factor = Math.min(factor, window.factor + (1 - window.factor) * (1 - ramp));
+      }
+      return factor;
+    },
+    startDrop() {
+      crossed.clear();
+    },
+    reset() {
+      windows.length = 0;
+      crossed.clear();
+      band.cancel();
+      discs.reset();
+      particles.clear();
+      popups.clear();
+      view.setBacklight(0);
+      rig.lean(0, 0, 1);
+    },
+    update(dt) {
+      for (let i = windows.length - 1; i >= 0; i--) {
+        windows[i]!.remaining -= dt;
+        if (windows[i]!.remaining <= 0) windows.splice(i, 1);
+      }
+      view.setBacklight(band.backlight());
+      const ride = band.current();
+      if (ride) {
+        const lean = (ride.from === 'left' ? -1 : 1) * 0.16 * Math.cos(Math.PI * ride.t);
+        rig.lean(lean, 0.025, 1.07);
+      } else {
+        rig.lean(0, 0, 1);
+      }
+    },
+  };
+}
