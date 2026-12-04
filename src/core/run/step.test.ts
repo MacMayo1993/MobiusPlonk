@@ -253,4 +253,41 @@ describe('saves', () => {
     ).toBeNull();
     expect(decodeRun(encodeRun(startContract(2)))).toEqual(startContract(2));
   });
+
+  it('reject inherited names posing as content ids', () => {
+    const good = JSON.parse(encodeRun(startContract(2)));
+    const withRun = (patch: object): string =>
+      JSON.stringify({ ...good, run: { ...good.run, ...patch } });
+    expect(decodeRun(withRun({ relics: ['constructor'] }))).toBeNull();
+    expect(decodeRun(withRun({ placements: [{ pegId: 3, part: 'toString' }] }))).toBeNull();
+  });
+
+  it('keep a real undo history and reject malformed snapshots', () => {
+    const s = run(
+      { ...clearedRoundOne(), cash: 40 },
+      { type: 'pickDraft', index: 0 },
+      { type: 'place', pegId: 20 },
+      { type: 'buyRelic', index: 0 },
+    );
+    expect(s.workshop!.undo).toHaveLength(2);
+    const restored = decodeRun(encodeRun(s));
+    expect(restored).toEqual(s);
+    expect(run(restored!, { type: 'undo' }, { type: 'undo' }).placements).toEqual(
+      run(s, { type: 'undo' }, { type: 'undo' }).placements,
+    );
+
+    const good = JSON.parse(encodeRun(s));
+    const [first] = good.run.workshop.undo;
+    const withUndo = (undo: unknown[]): string =>
+      JSON.stringify({ ...good, run: { ...good.run, workshop: { ...good.run.workshop, undo } } });
+    expect(decodeRun(withUndo([{}]))).toBeNull();
+    expect(decodeRun(withUndo([{ ...first, cash: -1 }]))).toBeNull();
+    expect(decodeRun(withUndo([{ ...first, placements: undefined }]))).toBeNull();
+    expect(decodeRun(withUndo([{ ...first, relics: ['goldenGoose'] }]))).toBeNull();
+    expect(decodeRun(withUndo([{ ...first, shopPart: 'constructor' }]))).toBeNull();
+    expect(
+      decodeRun(withUndo([{ ...first, placements: [{ pegId: 999, part: 'mint' }] }])),
+    ).toBeNull();
+    expect(decodeRun(withUndo([first]))).not.toBeNull();
+  });
 });
