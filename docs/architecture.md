@@ -1,0 +1,332 @@
+# Möbius Plonk: internal architecture
+
+Version 0.1, written alongside the walking skeleton. The design document
+([Mobius_Plonk_Game_Design.pdf](Mobius_Plonk_Game_Design.pdf), cited below as GDD §n) decides
+what the game does. This file decides how the code is organised. A change that breaks one of
+the rules here updates this file in the same pull request.
+
+## 1. What the architecture has to deliver
+
+| Requirement                                                                                 | Source      | What it forces                                                        |
+| ------------------------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------- |
+| Same seed, parts, placements and chute give the same ledger at 30/60/120 fps, 1×/2×         | GDD §11     | Fixed simulation ticks, seeded randomness, no frame time in the rules |
+| Audio, particles and 2× playback never draw from gameplay randomness                        | GDD §2, §11 | A separate effects RNG; presentation cannot feed back into the rules  |
+| Killing the app mid-drop replays the committed launch once, with nothing lost or duplicated | GDD §11     | Results are committed at launch and saved after every decision        |
+| The end-of-drop strip names what fired and reconstructs every term                          | GDD §3, §4  | A ledger of scoring events with running totals                        |
+| Night Mint calibration: 24 fixed-seed drops per blueprint, off the render thread            | GDD §7, §11 | The simulation runs headless (Node, Web Worker)                       |
+| Balance work: 1,000-seed sweeps per chute                                                   | GDD §2, §12 | Same, plus a command-line runner                                      |
+| Keyboard and screen-reader access, reduced motion, 44 px targets                            | GDD §8      | HUD and menus are DOM, not canvas                                     |
+| Portrait mobile; the browser build is the fastest playtest surface                          | GDD §1, §11 | Web stack first, native wrapper later                                 |
+
+## 2. The central idea: simulate first, present second
+
+Nothing the player does can change a drop once it is released. So pressing Drop runs the
+whole drop to completion inside `src/core` (at most 2,400 ticks of a handful of circles) and
+returns a `DropResult`: the ledger of events, every disc's path and the settlement. The run
+state takes the payout and cash in the same step and is saved. Only then does the
+presentation play the result back, at any speed and with any effects.
+
+```mermaid
+flowchart LR
+  UI["ui: HUD, workshop"] -- command --> CTRL["app: controller"]
+  CTRL -- command --> RUN["core/run: step()"]
+  RUN -- drop input --> SIM["core/sim: simulateDrop()"]
+  SIM -- DropResult --> RUN
+  RUN -- new RunState --> CTRL
+  CTRL -- save --> STORE[("platform: storage")]
+  CTRL -- state --> APPSTORE["app: store"]
+  APPSTORE --> UI
+  CTRL -- DropResult --> PB["render: playback"]
+  PB -- disc positions --> SCENE["render: three.js scene"]
+  PB -- events as they play --> FX["render/fx, audio"]
+```
+
+What this buys:
+
+- **Speed, skip and replay cannot change outcomes.** They are playback rates over a result that
+  already exists. Frame rate cannot either: the simulation never sees frame time.
+- **Crash recovery is simple.** The save already holds the result; on resume the game plays it
+  once or skips to the settled board.
+- **One source of truth for explanations.** The end-of-drop strip, the "most valuable
+  interaction" replay (GDD §1), analytics and tests all read the same ledger.
+- **One simulation everywhere.** The game, the balance runner and the Night Mint calibration
+  call the same function.
+
+## 3. Layers and dependency rules
+
+```
+src/
+  core/       Rules, simulation, content and run state. Pure TypeScript.
+  render/     three.js scene, drop playback, visual effects.
+  ui/         DOM HUD, workshop, menus.
+  audio/      Web Audio, driven by ledger events.            (to build)
+  platform/   Storage, clock, analytics; later ads/purchases. (to build)
+  app/        Entry point, store, controller. Wires everything together.
+tools/        Node scripts that import core: balance sweeps.  (to build)
+prototype/    The original single-file prototype, frozen, plus a baseline harness.
+```
+
+| Layer      | May import                            | Must not import                 |
+| ---------- | ------------------------------------- | ------------------------------- |
+| `core`     | `core`                                | anything else, DOM, three, Node |
+| `render`   | `core` (types, pure helpers), `three` | `ui`, `app`, `platform`         |
+| `ui`       | `core`                                | `render`, `app`                 |
+| `audio`    | `core`                                | `render`, `ui`, `app`           |
+| `platform` | nothing from the game                 | game layers                     |
+| `app`      | everything                            |                                 |
+| `tools`    | `core`                                | browser layers                  |
+
+The `core` rules are enforced: ESLint rejects imports of `three` or outer layers, host globals
+(`window`, `document`, `performance`…), `Math.random`, `Date.now`, `new Date()` and
+engine-dependent maths (see 4.3) in `src/core`, and `tsconfig.core.json` typechecks `core` with
+no DOM or Node types. The other rows are enforced by review for now.
+
+## 4. core
+
+### 4.1 Units and time
+
+- **Cabinet units are the prototype's pixels**: 600 × 680, x grows right, y grows down. Numbers in
+  the GDD ("adjacent means within 88") apply unchanged. The renderer converts (100 units = 1 world
+  unit, y flipped).
+- **One tick is 1/120 s.** Speeds are units per second. A drop stops generating triggers after
+  20 s (2,400 ticks) or 256 scoring contacts (GDD §6).
+- **core never reads a clock.** Anything time-based (the Night Mint) receives time as an argument.
+
+### 4.2 Randomness
+
+All gameplay randomness comes from streams derived from the Contract seed and a path
+(`core/rng.ts`, `deriveSeed`):
+
+| Stream      | Derived as                              | Used for                                              |
+| ----------- | --------------------------------------- | ----------------------------------------------------- |
+| drop        | `(seed, 'drop', round, dropIndex)`      | Launch jitter, collision scatter, stall nudges, twins |
+| practice    | `(seed, 'practice', round, shotIndex)`  | Free practice shots and placement previews (GDD §3)   |
+| draft       | `(seed, 'draft', round)`                | The three draft offers                                |
+| shop        | `(seed, 'shop', round, rerollIndex)`    | Shop stock and rerolls                                |
+| calibration | `(blueprintHash, 'calibration', trial)` | Night Mint's 24 trials                                |
+| effects     | owned by `render`, never derived        | Particles, shake, audio variation                     |
+
+Rules:
+
+- **Streams are independent.** Rerolling the shop never changes how the next drop falls, and a
+  seeded weekly Contract is the same for everyone who makes the same choices.
+- **Nothing shown before a paid drop uses that drop's stream.** Previews and practice shots use
+  `practice`, so a player cannot search placements for the real outcome.
+- **The generator is locked by golden tests** (`rng.test.ts`). Changing it changes every seeded
+  outcome; do it deliberately and bump `RULES_VERSION`.
+
+### 4.3 Numbers
+
+- Chips and cash are integers. **The multiplier is an integer number of thousandths** (1.55 is
+  1550). Multiplying the multiplier rounds half up to thousandths. Settlement is chips ×
+  multiplier rounded half up, then any round tax, rounded again (GDD §4). All rounding goes
+  through `core/fixed.ts`.
+- The simulation uses only `+ − × ÷` and `Math.sqrt`, which IEEE 754 defines exactly, so every
+  browser and device computes identical drops. `Math.sin`, `cos`, `pow`, `hypot`, `exp` and
+  friends may differ between engines and are banned in `core`. Constants such as per-tick
+  damping are precomputed literals. Weekly seeded Contracts, ranked challenges and shareable
+  replays (GDD §12) depend on this.
+- Integers are exact below 2^53. The product chips × multiplier-in-thousandths passes that after
+  roughly 25 Endless rounds; switch settlement to `BigInt` or a log scale before then.
+
+### 4.4 Drop simulation (`core/sim`, to build)
+
+```ts
+function simulateDrop(input: DropInput): DropResult; // DropResult is in core/events.ts
+
+interface DropInput {
+  cabinet: Cabinet;
+  placements: ReadonlyMap<number, PartId>; // peg id -> part
+  relics: readonly RelicId[]; // purchase order
+  roundRule: RoundRuleId | null;
+  chute: number;
+  discs: 1 | 2; // Twin Hopper
+  seed: number; // from the drop or practice stream
+  wallet: number; // Ledger Peg reads it
+  roundsCleared: number; // Scaling Core reads it
+}
+```
+
+Each tick, in this order:
+
+1. Move each live disc (gravity, damping), in disc-id order.
+2. **Seam.** A disc whose centre passes a rail re-enters as `cabinet.seam` says: a `cross` event,
+   and the face toggles.
+3. **Contacts.** For each disc (id order) and each overlapping peg (id order): resolve the
+   collision. If it is a new contact and that disc/peg pair's re-hit cooldown has expired, emit
+   `contact` and run the rules.
+4. **Landings.** A disc below `binTop` emits `bin` and leaves the board.
+5. Nudge any disc that has been nearly still for too long.
+6. On a cap, emit `cap` and sweep the remaining discs into the bins beneath them.
+
+After the last landing, emit `settle`.
+
+Each disc tracks physical crossings `s` and gate flips `i` separately; its face is
+`(b₀ + s + i) mod 2` (GDD §4). The drop keeps the same two counters, and the Parity Audit
+reads physical crossings only. That fixes the prototype's shared counter, where an Inverter
+alone cleared the audit. Twins start with the opposite current face and fresh counters.
+
+### 4.5 Rules engine (`core/rules`, to build)
+
+Parts, relics and round rules implement one hook interface. For each event, hooks run in a
+fixed order: **the part on the peg, then relics in purchase order, then the round rule.** A
+pulse resolves immediately after the event that caused it, in peg-id order, and never chains.
+
+What a hook may do depends on the context type it receives, so the GDD §6 rule "a pulse
+cannot move a disc, pay cash, charge a Stitch or spawn a twin" is enforced by the compiler:
+
+| Context          | Can                                                                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ContactContext` | add chips, add or multiply the multiplier, add cash, kick the disc, flip its face, spawn a twin, pulse neighbours, charge or release a Stitch |
+| `PulseContext`   | add chips, add or multiply the multiplier                                                                                                     |
+| `SettleContext`  | apply a tax factor                                                                                                                            |
+
+Handlers read their numbers from `content/*.ts` params, never from literals.
+
+### 4.6 The ledger (`core/events.ts`, exists)
+
+The contract between `core` and everything that draws, plays or explains a drop. Every
+scoring event carries its score operations, cash and the tally after it, so playback can show
+running totals at any frame and the presentation never computes a score. Simultaneous events
+are ordered by (tick, disc id, peg id). Tests assert on ledgers.
+
+### 4.7 Run state (`core/run`, to build)
+
+One serialisable `RunState`, changed only by a pure step function:
+
+```ts
+function step(state: RunState, command: Command): { state: RunState; drop?: DropResult };
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> Aiming: startContract(seed)
+  Aiming --> Aiming: selectChute / launch (quota not met)
+  Aiming --> Workshop: launch (quota met, rounds 1-4)
+  Aiming --> Won: launch (round 5 quota met)
+  Aiming --> Lost: launch (last drop, quota not met)
+  Workshop --> Placing: pickDraft / buyPart
+  Placing --> Workshop: place / cancel
+  Workshop --> Workshop: buyRelic / reroll / undo
+  Workshop --> Aiming: leaveWorkshop
+  Won --> Workshop: continueEndless
+```
+
+- `launch` simulates the drop and folds its settlement and cash into the state in one step: the
+  commit. The state records the last drop and whether it has been shown, so a resumed app can
+  play it exactly once.
+- State is immutable. Undo (GDD §3: until the next paid drop) restores the workshop snapshot.
+- The seed plus the command log reproduces a whole run: bug reports, replays and the
+  "highlight one interaction" screen after a loss.
+
+### 4.8 Content as data (`core/content`, exists)
+
+Parts, relics, rounds, economy and base scoring rules are typed tables transcribed from GDD
+§4–6. Cabinets are data too (`core/cabinet.ts`): the planned second cabinet with offset rail
+exits (GDD §12) is a new `Cabinet` value with `seam: { kind: 'offset' }`, not new code.
+`RULES_VERSION` changes whenever a change alters outcomes for the same seed and inputs.
+
+### 4.9 Saves (`core/save`, to build)
+
+`{ schema, rulesVersion, run, commandLog }` as JSON, written after every committed command.
+Schema migrations are keyed by `schema`. An in-progress Contract continues under the current
+rules; the recorded `rulesVersion` is for analytics and support.
+
+## 5. Presentation
+
+### 5.1 `render/` (three.js)
+
+| Module           | Status   | Job                                                                                                                                                                                                              |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stage.ts`       | exists   | Renderer, camera framing, frame loop, DOM label layer (`CSS2DRenderer`)                                                                                                                                          |
+| `cabinetView.ts` | exists   | Backboard, rails, pegs (one `InstancedMesh`), bins, chute plates, idle disc                                                                                                                                      |
+| `playback.ts`    | to build | Playhead in ticks, advanced by real time × 120 × speed; interpolates disc paths; emits ledger events as it passes them; `skip()` jumps to the end. The only place where presentation time meets simulation ticks |
+| `discView.ts`    | to build | Two-faced coin (cobalt with one dot, vermilion with two bars); flips are real rotations on `cross` and `gateFlip`                                                                                                |
+| `fx/`            | to build | Particles, rail flash, peg glow, popups, shake. Uses the effects RNG; reduced motion removes it                                                                                                                  |
+| `picking.ts`     | to build | Raycast to pegs for placement. The accessible socket list (GDD §8) issues the same command                                                                                                                       |
+
+Text on the board (bin labels, popups) is DOM positioned over the canvas: sharp at any
+pixel ratio and styled with the HUD's CSS. Budgets: 60 fps on the reference phone, instancing
+for repeated meshes, pixel ratio capped at 2. The GDD's 30 fps effects fallback drops
+effects, never simulation work, so it cannot change outcomes.
+
+### 5.2 `ui/` (DOM)
+
+HUD, workshop cards, placement preview, end-of-drop strip, run end, settings, help. Each is a
+plain module, `mount(root, handlers) → { update(model) }`, with no framework yet; add Preact if
+the workshop outgrows that. Settlement is announced through an `aria-live` region; controls
+are at least 44 px; keyboard play works throughout (GDD §8).
+
+### 5.3 `audio/` (to build)
+
+Subscribes to the same event stream as `fx`: pentatonic ticks, a two-note seam phrase across
+the stereo field, a ticket punch on settlement (GDD §8), with a voice budget and separate
+effects, music and haptics settings.
+
+## 6. `app/`
+
+- `store.ts` (exists): a small observable store holding run state and UI state (selected
+  panel, playback speed, hover).
+- `controller.ts` (to build): the only place commands run. UI handler → `dispatch(command)` →
+  `core` step → save → store → playback.
+- `main.ts` (exists): wiring. Pauses on `visibilitychange`; on start, loads the save and plays an
+  unseen committed drop.
+
+## 7. `platform/` (to build when needed)
+
+Interfaces first, one implementation per target.
+
+| Service        | Web now               | Later                                                  |
+| -------------- | --------------------- | ------------------------------------------------------ |
+| Storage        | `localStorage` (JSON) | IndexedDB, or native storage through a wrapper         |
+| Clock          | `Date.now`            | Rollback-aware time for the Night Mint (GDD §7)        |
+| Analytics      | Console or no-op      | A provider, with the GDD §11 event list                |
+| Ads, purchases | None                  | Only if the business model calls for them (section 10) |
+
+The Night Mint, if built, lives in `src/meta/`, depends only on `core`, and runs calibration
+(24 `simulateDrop` calls on the calibration stream) in a Web Worker.
+
+## 8. Testing and tooling
+
+- Unit tests sit next to the code (`*.test.ts`, Vitest, Node environment).
+- Golden tests: RNG values, the GDD §4 worked drop (221). Once the simulation exists: ledger
+  hashes for fixed seeds, plus the GDD §12 fixtures (one crossing, two crossings, an
+  Inverter-only drop).
+- `tools/balance` (to build): runs `simulateDrop` over N seeds per chute and prints the GDD §2
+  table. Cabinet geometry is data, so sweeps such as the outer-peg spacing are command-line
+  flags.
+- `prototype/harness.mjs` replays the original prototype headlessly with the GDD's seeded
+  generator and reproduces its §2 table exactly. The TypeScript port should match those
+  distributions (not exact values: tick rate and streams differ) before balance changes land.
+- CI runs typecheck (both configs), lint, format check, tests and build on pushes to `main`
+  and on pull requests.
+
+## 9. Build order: Milestone 1, "prove the twist" (GDD §12)
+
+1. `core/sim`: port the prototype's physics at 120 Hz with contact entry and per-pair cooldown,
+   seam crossing, bins and caps. Tests: determinism, fixtures, distribution check against the
+   prototype baseline.
+2. `core/rules`: plain pegs, seam, bins, Mint and Furnace; separate crossing and gate counters;
+   Parity Audit reads physical crossings.
+3. `tools/balance`: the opening-drop table from the new core.
+4. `core/run`: the Contract step function with quotas, draft, shop, reroll, placement and undo.
+5. `render/playback`, `discView`, basic `fx`; the end-of-drop strip with queued destination,
+   face glyph and event log (GDD §12, first ticket).
+6. The remaining parts and relics; Stitch Pair with its lit thread and two-socket preview.
+7. Save and resume; the scripted teaching drop.
+
+## 10. Open decisions
+
+| Decision                                       | Default until decided                                     | Affects                                  |
+| ---------------------------------------------- | --------------------------------------------------------- | ---------------------------------------- |
+| Paid game or free-to-play                      | Build the Contract only: no meta, ads or purchases        | Whether `meta/`, ads and purchases exist |
+| Edge-chute balance (outer-peg spacing, bosses) | Starting cabinet matches the prototype                    | Content numbers only                     |
+| What a pulsed Parity Amplifier does            | Undecided; GDD §6 says "base points only", which it lacks | `core/rules`                             |
+| Native wrapper                                 | None until the mobile vertical slice                      | `platform`                               |
+| UI framework                                   | None; Preact if the workshop needs it                     | `ui`                                     |
+| Interface vocabulary                           | GDD terms (chips, multiplier)                             | UI strings                               |
+
+The starting cabinet keeps the prototype's 15-unit gap between the outer pegs of the 7-peg
+rows and the rails, narrower than a disc (`cabinet.test.ts` records this). That gap traps
+discs at the seam and drives most of the edge chutes' scoring advantage, which makes it the
+first knob to try in `tools/balance`.

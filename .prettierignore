@@ -1,0 +1,5 @@
+dist/
+coverage/
+prototype/
+package-lock.json
+*.pdf
