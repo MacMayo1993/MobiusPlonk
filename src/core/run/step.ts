@@ -1,0 +1,321 @@
+/**
+ * The Contract step function: the only way a run changes (docs/architecture.md §4.7).
+ *
+ * `launch` simulates the drop and folds its result into the state in one step, so a drop is
+ * committed the moment it is launched; presentation only plays it back. Invalid commands
+ * return the state unchanged with a reason, so the UI can stay simple.
+ */
+
+import { buildPegs, cabinetById, edgeSockets, type Cabinet } from '../cabinet.ts';
+import { ECONOMY } from '../content/contract.ts';
+import { PARTS, type PartId } from '../content/parts.ts';
+import { RELICS } from '../content/relics.ts';
+import type { DropResult } from '../events.ts';
+import { deriveSeed } from '../rng.ts';
+import { simulateDrop } from '../sim/simulateDrop.ts';
+import { draftOffers, shopStock } from './offers.ts';
+import {
+  discsForDrop,
+  dropsForRound,
+  placementMap,
+  roundInfo,
+  sortPlacements,
+  type RunState,
+  type Workshop,
+  type WorkshopSnapshot,
+} from './state.ts';
+
+export type Command =
+  | { readonly type: 'selectChute'; readonly chute: number }
+  | { readonly type: 'launch' }
+  | { readonly type: 'pickDraft'; readonly index: number }
+  | { readonly type: 'buyPart' }
+  | { readonly type: 'place'; readonly pegId: number }
+  | { readonly type: 'cancelPlacement' }
+  | { readonly type: 'buyRelic'; readonly index: number }
+  | { readonly type: 'reroll' }
+  | { readonly type: 'undo' }
+  | { readonly type: 'leaveWorkshop' }
+  | { readonly type: 'continueEndless' };
+
+/** What a launch did to the Contract, for the presentation to announce. */
+export type LaunchOutcome = 'continue' | 'cleared' | 'won' | 'lost';
+
+export interface StepResult {
+  readonly state: RunState;
+  readonly drop?: DropResult;
+  readonly outcome?: LaunchOutcome;
+  /** Set when the command was not allowed; the state is unchanged. */
+  readonly rejected?: string;
+}
+
+function reject(state: RunState, reason: string): StepResult {
+  return { state, rejected: reason };
+}
+
+function cabinetOf(state: RunState): Cabinet {
+  const cabinet = cabinetById(state.cabinetId);
+  if (!cabinet) throw new Error(`Unknown cabinet ${state.cabinetId}`);
+  return cabinet;
+}
+
+/** Pay for the cleared round and open the workshop for the next one. */
+function enterWorkshop(state: RunState): RunState {
+  const nextRound = state.round + 1;
+  const pay = ECONOMY.clearCash + state.dropsLeft * ECONOMY.cashPerUnusedDrop;
+  const stock = shopStock(state.seed, nextRound, 0, state.relics);
+  return {
+    ...state,
+    phase: 'workshop',
+    cash: state.cash + pay,
+    workshop: {
+      nextRound,
+      pay,
+      draft: draftOffers(state.seed, nextRound, state.placements),
+      draftTaken: false,
+      shopRelics: stock.relics,
+      shopPart: stock.part,
+      rerolls: 0,
+      pending: null,
+      undo: [],
+    },
+  };
+}
+
+function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
+  return {
+    cash: state.cash,
+    placements: state.placements,
+    relics: state.relics,
+    draftTaken: workshop.draftTaken,
+    shopRelics: workshop.shopRelics,
+    shopPart: workshop.shopPart,
+    partsInstalled: state.stats.partsInstalled,
+  };
+}
+
+function launch(state: RunState): StepResult {
+  if (state.phase !== 'aiming') return reject(state, 'Not aiming');
+  const cabinet = cabinetOf(state);
+  const info = roundInfo(state.round);
+  const drop = simulateDrop({
+    cabinet,
+    placements: placementMap(state.placements),
+    relics: state.relics,
+    roundRule: info.rule,
+    chute: state.chute,
+    discs: discsForDrop(state),
+    seed: deriveSeed(state.seed, 'drop', state.round, state.dropIndex),
+    wallet: state.cash,
+    roundsCleared: state.roundsCleared,
+  });
+  const payout = drop.settlement.payout;
+  const played: RunState = {
+    ...state,
+    roundScore: state.roundScore + payout,
+    dropsLeft: state.dropsLeft - 1,
+    dropIndex: state.dropIndex + 1,
+    cash: state.cash + drop.cashEarned,
+    stats: {
+      drops: state.stats.drops + 1,
+      bestDrop: Math.max(state.stats.bestDrop, payout),
+      totalScore: state.stats.totalScore + payout,
+      crossings: state.stats.crossings + drop.stats.physicalCrossings,
+      partsInstalled: state.stats.partsInstalled,
+      cashEarned: state.stats.cashEarned + drop.cashEarned,
+    },
+  };
+  if (played.roundScore >= info.quota) {
+    const cleared = { ...played, roundsCleared: played.roundsCleared + 1 };
+    if (!info.endless && roundInfo(state.round + 1).endless && !state.won) {
+      return { state: { ...cleared, phase: 'won', won: true }, drop, outcome: 'won' };
+    }
+    return { state: enterWorkshop(cleared), drop, outcome: 'cleared' };
+  }
+  if (played.dropsLeft <= 0) return { state: { ...played, phase: 'lost' }, drop, outcome: 'lost' };
+  return { state: played, drop, outcome: 'continue' };
+}
+
+/** Sockets a part would occupy if placed on `pegId`, or null if it cannot go there. */
+export function socketsFor(cabinet: Cabinet, part: PartId, pegId: number): number[] | null {
+  const peg = buildPegs(cabinet)[pegId];
+  if (!peg) return null;
+  if (part !== 'stitchPair') return [peg.id];
+  const edges = edgeSockets(cabinet, peg.row);
+  if (!edges || (edges[0].id !== peg.id && edges[1].id !== peg.id)) return null;
+  return [edges[0].id, edges[1].id];
+}
+
+/** Parts that placing here would remove (a Stitch Pair goes as a whole). */
+export function displacedBy(
+  cabinet: Cabinet,
+  placements: ReadonlyMap<number, PartId>,
+  sockets: readonly number[],
+): number[] {
+  const removed = new Set<number>();
+  for (const socket of sockets) {
+    const existing = placements.get(socket);
+    if (!existing) continue;
+    removed.add(socket);
+    if (existing === 'stitchPair') {
+      const peg = buildPegs(cabinet)[socket]!;
+      for (const edge of edgeSockets(cabinet, peg.row) ?? []) {
+        if (placements.get(edge.id) === 'stitchPair') removed.add(edge.id);
+      }
+    }
+  }
+  return [...removed].sort((a, b) => a - b);
+}
+
+function place(state: RunState, pegId: number): StepResult {
+  const workshop = state.workshop;
+  const pending = workshop?.pending;
+  if (state.phase !== 'placing' || !workshop || !pending) return reject(state, 'Nothing to place');
+  const cabinet = cabinetOf(state);
+  const sockets = socketsFor(cabinet, pending.part, pegId);
+  if (!sockets) return reject(state, 'That socket cannot take this part');
+  if (pending.price > state.cash) return reject(state, 'Not enough cash');
+  const map = placementMap(state.placements);
+  for (const id of displacedBy(cabinet, map, sockets)) map.delete(id);
+  for (const id of sockets) map.set(id, pending.part);
+  return {
+    state: {
+      ...state,
+      phase: 'workshop',
+      cash: state.cash - pending.price,
+      placements: sortPlacements(map),
+      stats: { ...state.stats, partsInstalled: state.stats.partsInstalled + 1 },
+      workshop: {
+        ...workshop,
+        draftTaken: workshop.draftTaken || pending.source === 'draft',
+        shopPart: pending.source === 'shop' ? null : workshop.shopPart,
+        pending: null,
+        undo: [...workshop.undo, snapshot(state, workshop)],
+      },
+    },
+  };
+}
+
+export function step(state: RunState, command: Command): StepResult {
+  const workshop = state.workshop;
+  switch (command.type) {
+    case 'selectChute': {
+      const chutes = cabinetOf(state).chutes;
+      const chute = Math.max(0, Math.min(chutes - 1, Math.trunc(command.chute)));
+      return { state: chute === state.chute ? state : { ...state, chute } };
+    }
+    case 'launch':
+      return launch(state);
+    case 'pickDraft': {
+      if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
+      if (workshop.draftTaken) return reject(state, 'The draft is already taken');
+      const part = workshop.draft[command.index];
+      if (!part) return reject(state, 'No such draft offer');
+      return {
+        state: {
+          ...state,
+          phase: 'placing',
+          workshop: { ...workshop, pending: { source: 'draft', part, price: 0 } },
+        },
+      };
+    }
+    case 'buyPart': {
+      if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
+      const part = workshop.shopPart;
+      if (!part) return reject(state, 'The shop part is sold');
+      const price = PARTS[part].price;
+      if (price > state.cash) return reject(state, 'Not enough cash');
+      return {
+        state: {
+          ...state,
+          phase: 'placing',
+          workshop: { ...workshop, pending: { source: 'shop', part, price } },
+        },
+      };
+    }
+    case 'place':
+      return place(state, command.pegId);
+    case 'cancelPlacement': {
+      if (state.phase !== 'placing' || !workshop) return reject(state, 'Nothing to cancel');
+      return { state: { ...state, phase: 'workshop', workshop: { ...workshop, pending: null } } };
+    }
+    case 'buyRelic': {
+      if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
+      const relic = workshop.shopRelics[command.index];
+      if (!relic) return reject(state, 'No such relic');
+      const price = RELICS[relic].price;
+      if (price > state.cash) return reject(state, 'Not enough cash');
+      return {
+        state: {
+          ...state,
+          cash: state.cash - price,
+          relics: [...state.relics, relic],
+          workshop: {
+            ...workshop,
+            shopRelics: workshop.shopRelics.filter((_, i) => i !== command.index),
+            undo: [...workshop.undo, snapshot(state, workshop)],
+          },
+        },
+      };
+    }
+    case 'reroll': {
+      if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
+      if (ECONOMY.rerollCost > state.cash) return reject(state, 'Not enough cash');
+      const rerolls = workshop.rerolls + 1;
+      const stock = shopStock(state.seed, workshop.nextRound, rerolls, state.relics);
+      return {
+        state: {
+          ...state,
+          cash: state.cash - ECONOMY.rerollCost,
+          // A reroll shows new stock, so it locks in everything before it.
+          workshop: {
+            ...workshop,
+            rerolls,
+            shopRelics: stock.relics,
+            shopPart: stock.part,
+            undo: [],
+          },
+        },
+      };
+    }
+    case 'undo': {
+      if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
+      const last = workshop.undo[workshop.undo.length - 1];
+      if (!last) return reject(state, 'Nothing to undo');
+      return {
+        state: {
+          ...state,
+          cash: last.cash,
+          placements: last.placements,
+          relics: last.relics,
+          stats: { ...state.stats, partsInstalled: last.partsInstalled },
+          workshop: {
+            ...workshop,
+            draftTaken: last.draftTaken,
+            shopRelics: last.shopRelics,
+            shopPart: last.shopPart,
+            undo: workshop.undo.slice(0, -1),
+          },
+        },
+      };
+    }
+    case 'leaveWorkshop': {
+      if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
+      return {
+        state: {
+          ...state,
+          phase: 'aiming',
+          round: workshop.nextRound,
+          roundScore: 0,
+          dropsLeft: dropsForRound(state.relics),
+          dropIndex: 0,
+          workshop: null,
+        },
+      };
+    }
+    case 'continueEndless': {
+      if (state.phase !== 'won') return reject(state, 'The Contract is not won');
+      return { state: enterWorkshop(state) };
+    }
+  }
+}

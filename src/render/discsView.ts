@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Cabinet, Face } from '../core/index.ts';
 import type { CabinetFrame } from './coords.ts';
 import { brassMaterial } from './materials.ts';
+import type { Prefs } from './prefs.ts';
 import { FACE_COLORS, FACE_GLOW, PALETTE } from './palette.ts';
 
 /** Height of a disc's centre above the board face, in world units. */
@@ -191,7 +192,7 @@ export function createDiscsView(
   frame: CabinetFrame,
   makeDisc: () => THREE.Object3D,
   radius: number,
-  reducedMotion: boolean,
+  prefs: Prefs,
 ): DiscsView {
   const root = new THREE.Group();
   root.name = 'discs';
@@ -236,7 +237,7 @@ export function createDiscsView(
           entry.face = disc.face;
           entry.turns += 1;
           // While hidden (riding the band) the flip happens out of sight.
-          if (reducedMotion || entry.hidden) entry.object.rotation.y = entry.turns * Math.PI;
+          if (prefs.reducedMotion || entry.hidden) entry.object.rotation.y = entry.turns * Math.PI;
         }
         const next = frame.toWorld(disc.x, disc.y, DISC_Z);
         if (!entry.live || next.distanceTo(entry.last) > CUT) clearTrail(entry);
@@ -282,7 +283,7 @@ export function createDiscsView(
       for (const entry of pool.values()) {
         const target = entry.turns * Math.PI;
         entry.object.rotation.y = Math.min(target, entry.object.rotation.y + FLIP_SPEED * dt);
-        if (!entry.live || entry.hidden || reducedMotion) continue;
+        if (!entry.live || entry.hidden || prefs.reducedMotion) continue;
         const { points } = entry.trail;
         const head = points[0];
         if (!head || head.distanceToSquared(entry.last) > 1e-6) {
