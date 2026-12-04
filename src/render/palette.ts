@@ -37,3 +37,40 @@ export const PART_COLORS: Record<PartId, number> = {
   scalingCore: 0xe0244f,
   stitchPair: 0x4a6cff,
 };
+
+/**
+ * Chip finishes for the Mint's tiers, lowest first (core/content/mint.ts `TIERS`). The faces
+ * stay cobalt and vermilion, because the face is the rules; a tier shows in the bezel metal
+ * and the ring inlaid in each face. Gem tiers light their ring.
+ */
+export interface ChipFinish {
+  /** Bezel metal. */
+  readonly metal: number;
+  readonly roughness: number;
+  /** Ring inlaid in the face, as CSS: one colour, or two for a ring that turns over. */
+  readonly ring: readonly string[];
+  /** Light from the ring and bezel (gem tiers). */
+  readonly glow: number;
+}
+
+export const TIER_FINISHES: readonly ChipFinish[] = [
+  { metal: 0xb06a3b, roughness: 0.5, ring: ['#d08a52'], glow: 0 }, // bronze
+  { metal: 0xd9dee6, roughness: 0.32, ring: ['#eef2f7'], glow: 0 }, // silver
+  { metal: 0xf0bd45, roughness: 0.3, ring: ['#ffd66b'], glow: 0.05 }, // gold
+  { metal: 0x8fa2c8, roughness: 0.25, ring: ['#3f7bff'], glow: 0.35 }, // sapphire
+  { metal: 0xc9a0a0, roughness: 0.25, ring: ['#ff3157'], glow: 0.35 }, // ruby
+  { metal: 0xb7a3d6, roughness: 0.25, ring: ['#b06bff'], glow: 0.4 }, // amethyst
+  { metal: 0x9fc9b0, roughness: 0.25, ring: ['#25d47c'], glow: 0.4 }, // emerald
+  { metal: 0xf4f8ff, roughness: 0.12, ring: ['#e9fbff'], glow: 0.6 }, // diamond
+  { metal: 0x2a2f3a, roughness: 0.15, ring: ['#4d8dff', '#ff6a3d'], glow: 0.7 }, // möbius
+];
+
+/** The same finishes as CSS, for the rack. */
+export const TIER_CSS: readonly { readonly metal: string; readonly ring: string }[] =
+  TIER_FINISHES.map((finish) => ({
+    metal: `#${finish.metal.toString(16).padStart(6, '0')}`,
+    ring:
+      finish.ring.length > 1
+        ? `conic-gradient(${finish.ring[0]} 0 50%, ${finish.ring[1]} 50% 100%)`
+        : finish.ring[0]!,
+  }));

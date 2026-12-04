@@ -7,6 +7,7 @@ export * from './content/rules.ts';
 export * from './content/parts.ts';
 export * from './content/relics.ts';
 export * from './content/contract.ts';
+export * from './content/mint.ts';
 export * from './sim/simulateDrop.ts';
 export * from './rules/contexts.ts';
 export * from './content/physics.ts';

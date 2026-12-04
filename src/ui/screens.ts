@@ -1,6 +1,8 @@
 import {
   ECONOMY,
   formatMilli,
+  MINT,
+  TIERS,
   PART_IDS,
   PARTS,
   RELIC_IDS,
@@ -260,11 +262,38 @@ function roundsSection(): HTMLElement {
   return list;
 }
 
+function mintSection(): HTMLElement {
+  const section = el('div', 'help-rules');
+  const item = (title: string, text: string): void => {
+    const block = el('div', 'help-item');
+    block.append(el('h3', '', title), el('p', '', text));
+    section.append(block);
+  };
+  item(
+    'The hopper',
+    'Chips in the rack drop on their own, down the chute you choose. Tap the board, press Space or Drop to release the next one now. A chip comes back to the rack when it lands.',
+  );
+  item(
+    'Brass',
+    `A drop pays its score × the chip's value ÷ ${MINT.pointsPerBrass}, doubled if the chip crossed the seam. Brass buys chips, rack slots, a faster hopper and Polish. It stays in the Mint: every Contract starts the same.`,
+  );
+  item(
+    'Merging',
+    `Drag a chip onto another of the same tier, or tap one and then the other, to mint one of the next tier, worth three times as much. ${TIERS.map((tier) => tier.name).join(' → ')}.`,
+  );
+  item(
+    'Levels',
+    `All the brass you mint raises the Mint's level. Each level adds ${MINT.levelBonusMilli / 10}% to every drop and opens a new tier or upgrade.`,
+  );
+  return section;
+}
+
 export function helpBody(colours: CodexColours): HTMLElement {
   const body = el('div', 'modal-body help');
   body.append(
     tabs([
       { label: 'Rules', build: rulesSection },
+      { label: 'Mint', build: mintSection },
       { label: 'Parts', build: () => partsSection(colours) },
       { label: 'Relics', build: relicsSection },
       { label: 'Rounds', build: roundsSection },
@@ -317,7 +346,7 @@ export function pauseBody(summary: string, handlers: PauseHandlers): HTMLElement
   body.append(
     resume,
     row,
-    button('Save and quit to menu', 'btn btn-wide', () => handlers.onMenu()),
+    button('Save and go to the Mint', 'btn btn-wide', () => handlers.onMenu()),
     button('Abandon Contract', 'btn btn-wide btn-danger-quiet', () => handlers.onAbandon()),
   );
   return body;
@@ -361,8 +390,44 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
   if (!model.canEndless) fresh.dataset.autofocus = '';
   actions.append(
     fresh,
-    button('Main menu', 'btn', () => handlers.onMenu()),
+    button('Back to the Mint', 'btn', () => handlers.onMenu()),
   );
+  body.append(actions);
+  return body;
+}
+
+export interface ContractChoiceHandlers {
+  onContinue(): void;
+  onNewContract(): void;
+}
+
+/**
+ * Starting a Contract from the Mint. `saved` summarises the Contract that can be continued, or
+ * is null. Contracts and the Mint keep separate books: brass never buys Contract power.
+ */
+export function contractBody(saved: string | null, handlers: ContractChoiceHandlers): HTMLElement {
+  const body = el('div', 'modal-body contract-choice');
+  body.append(
+    el(
+      'p',
+      'confirm-text',
+      'Five rounds, rising quotas, parts and relics to build with. Brass stays in the Mint: every Contract starts from the same board.',
+    ),
+  );
+  const actions = el('div', 'contract-actions');
+  if (saved) {
+    const resume = button('', 'btn btn-primary btn-wide contract-continue', () =>
+      handlers.onContinue(),
+    );
+    resume.append(el('span', '', 'Continue'), el('small', 'contract-saved', saved));
+    resume.dataset.autofocus = '';
+    actions.append(resume);
+  }
+  const fresh = button('New Contract', saved ? 'btn btn-wide' : 'btn btn-primary btn-wide', () =>
+    handlers.onNewContract(),
+  );
+  if (!saved) fresh.dataset.autofocus = '';
+  actions.append(fresh);
   body.append(actions);
   return body;
 }

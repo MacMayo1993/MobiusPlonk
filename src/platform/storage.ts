@@ -3,6 +3,7 @@
  * blocked site data, quota), so every call is guarded and the game runs without it.
  */
 
+// The game's first name. Kept after the rename to PLONK so saves made before it still load.
 const PREFIX = 'mobius-plonk/';
 
 export function readText(key: string): string | null {

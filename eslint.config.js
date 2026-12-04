@@ -39,9 +39,9 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
   },
   {
-    // src/core must stay pure and deterministic: see docs/architecture.md, "Determinism rules".
-    files: ['src/core/**/*.ts'],
-    ignores: ['src/core/**/*.test.ts'],
+    // src/core and src/meta must stay pure and deterministic: see docs/architecture.md §3.
+    files: ['src/core/**/*.ts', 'src/meta/**/*.ts'],
+    ignores: ['src/core/**/*.test.ts', 'src/meta/**/*.test.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -50,7 +50,7 @@ export default defineConfig(
             { group: ['three', 'three/*'], message: 'src/core must not depend on rendering.' },
             {
               group: ['**/render/**', '**/ui/**', '**/app/**', '**/audio/**', '**/platform/**'],
-              message: 'src/core must not depend on outer layers.',
+              message: 'src/core and src/meta must not depend on outer layers.',
             },
           ],
         },

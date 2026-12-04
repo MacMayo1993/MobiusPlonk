@@ -3,7 +3,7 @@ import type { Cabinet, Face } from '../core/index.ts';
 import type { CabinetFrame } from './coords.ts';
 import { brassMaterial } from './materials.ts';
 import type { Prefs } from './prefs.ts';
-import { FACE_GLOW } from './palette.ts';
+import { FACE_GLOW, TIER_FINISHES } from './palette.ts';
 import { chipFaceTexture, chipRimTexture, glowTexture } from './textures.ts';
 
 /** Height of a disc's centre above the board face, in world units. */
@@ -20,13 +20,17 @@ export function chipRadius(cabinet: Cabinet, frame: CabinetFrame): number {
   return frame.len(cabinet.discRadius) + CHIP_GROW;
 }
 
+/** Makes a chip: the Contract's brass-bezelled chip, or a Mint tier's finish (an index). */
+export type DiscFactory = (finish?: number) => THREE.Group;
+
 /**
  * A two-faced chip: printed enamel faces (cobalt with one dot on the front, +z; vermilion with
  * two bars on the back) behind brass bezels, on an edge that is cobalt on its front half and
  * vermilion on its back half, so a chip seen edge-on shows both faces. Showing the other face
- * is a real half-turn about the vertical axis.
+ * is a real half-turn about the vertical axis. A Mint tier changes the bezel metal and the ring
+ * inlaid in each face (palette.ts `TIER_FINISHES`); the faces themselves never change.
  */
-export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): () => THREE.Group {
+export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFactory {
   const r = chipRadius(cabinet, frame);
   const half = 0.03;
   const lip = half * 0.72;
@@ -48,6 +52,8 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): () => 
   rimGeometry.rotateX(Math.PI / 2);
   const faceGeometry = new THREE.CircleGeometry(inner * 1.005, 48);
   const bezelGeometry = new THREE.TorusGeometry(inner, half * 0.22, 8, 48);
+  // Mint tiers wear a heavier bezel, so the metal reads at a glance.
+  const tierBezelGeometry = new THREE.TorusGeometry(inner * 0.985, half * 0.4, 8, 48);
 
   const rimTexture = chipRimTexture();
   rimTexture.repeat.set(1, 1);
@@ -60,8 +66,8 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): () => 
     emissiveMap: rimTexture,
     emissiveIntensity: 0.16,
   });
-  const enamel = (face: Face): THREE.MeshPhysicalMaterial => {
-    const texture = chipFaceTexture(face);
+  const enamel = (face: Face, ring?: readonly string[]): THREE.MeshPhysicalMaterial => {
+    const texture = chipFaceTexture(face, ring);
     return new THREE.MeshPhysicalMaterial({
       map: texture,
       roughness: 0.34,
@@ -72,9 +78,33 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): () => 
       emissiveIntensity: 0.2,
     });
   };
-  const cobalt = enamel(0);
-  const vermilion = enamel(1);
-  const bezel = brassMaterial();
+  interface Skin {
+    readonly cobalt: THREE.Material;
+    readonly vermilion: THREE.Material;
+    readonly bezel: THREE.Material;
+  }
+  const skins = new Map<number, Skin>();
+  skins.set(-1, { cobalt: enamel(0), vermilion: enamel(1), bezel: brassMaterial() });
+  const skinFor = (finish: number | undefined): Skin => {
+    const key = finish ?? -1;
+    const cached = skins.get(key);
+    if (cached) return cached;
+    const def = TIER_FINISHES[key] ?? TIER_FINISHES[0]!;
+    const glow = new THREE.Color(def.ring[def.ring.length - 1]);
+    const skin: Skin = {
+      cobalt: enamel(0, def.ring),
+      vermilion: enamel(1, def.ring),
+      bezel: new THREE.MeshStandardMaterial({
+        color: def.metal,
+        metalness: 0.9,
+        roughness: def.roughness,
+        emissive: def.glow > 0 ? glow : new THREE.Color(def.metal).multiplyScalar(0.2),
+        emissiveIntensity: def.glow > 0 ? def.glow * 2 : 0.18,
+      }),
+    };
+    skins.set(key, skin);
+    return skin;
+  };
   // GDD art direction: a bright nick on one rim, so the roll and the turn are visible.
   const nickGeometry = new THREE.BoxGeometry(r * 0.12, r * 0.1, half * 2.05);
   const nick = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.3, 2.1) });
@@ -84,7 +114,8 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): () => 
     return mesh;
   };
 
-  return () => {
+  return (finish) => {
+    const { cobalt, vermilion, bezel } = skinFor(finish);
     const coin = new THREE.Group();
     coin.add(shadowed(new THREE.Mesh(rimGeometry, rim)));
     const front = shadowed(new THREE.Mesh(faceGeometry, cobalt));
@@ -94,7 +125,7 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): () => 
     back.rotation.y = Math.PI;
     coin.add(front, back);
     for (const z of [lip, -lip]) {
-      const ring = new THREE.Mesh(bezelGeometry, bezel);
+      const ring = new THREE.Mesh(finish === undefined ? bezelGeometry : tierBezelGeometry, bezel);
       ring.position.z = z;
       coin.add(ring);
     }
@@ -110,6 +141,8 @@ export interface DiscState {
   readonly x: number;
   readonly y: number;
   readonly face: Face;
+  /** A Mint tier's finish; absent for a Contract chip. */
+  readonly finish?: number;
 }
 
 export interface DiscsView {
@@ -195,7 +228,8 @@ function drawTrail(trail: Trail, width: number): void {
 }
 
 interface Entry {
-  readonly object: THREE.Object3D;
+  object: THREE.Object3D;
+  finish: number | undefined;
   readonly trail: Trail;
   /** Light the chip throws on the glass under it. */
   readonly halo: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
@@ -213,7 +247,7 @@ interface Entry {
  */
 export function createDiscsView(
   frame: CabinetFrame,
-  makeDisc: () => THREE.Object3D,
+  makeDisc: (finish?: number) => THREE.Object3D,
   radius: number,
   prefs: Prefs,
 ): DiscsView {
@@ -244,7 +278,7 @@ export function createDiscsView(
         seen.add(disc.id);
         let entry = pool.get(disc.id);
         if (!entry) {
-          const object = makeDisc();
+          const object = makeDisc(disc.finish);
           object.rotation.y = disc.face * Math.PI;
           const halo = new THREE.Mesh(
             haloGeometry,
@@ -261,6 +295,7 @@ export function createDiscsView(
           halo.renderOrder = 19;
           entry = {
             object,
+            finish: disc.finish,
             trail: createTrail(trailMaterial),
             halo,
             turns: disc.face,
@@ -273,7 +308,20 @@ export function createDiscsView(
           pool.set(disc.id, entry);
           root.add(object, entry.trail.mesh, halo);
         }
-        if (disc.face !== entry.face) {
+        if (disc.finish !== entry.finish) {
+          // The id has been handed to a chip of another finish (the Mint reuses lanes).
+          root.remove(entry.object);
+          entry.object = makeDisc(disc.finish);
+          entry.finish = disc.finish;
+          root.add(entry.object);
+        }
+        if (!entry.live) {
+          // A chip coming onto the board shows its face at once, without a turn.
+          entry.face = disc.face;
+          entry.turns = disc.face;
+          entry.spin = 0;
+          entry.object.rotation.y = disc.face * Math.PI;
+        } else if (disc.face !== entry.face) {
           entry.face = disc.face;
           entry.turns += 1;
           // While hidden (riding the band) the flip happens out of sight.

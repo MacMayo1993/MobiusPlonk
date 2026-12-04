@@ -1,5 +1,5 @@
 /*
- * Möbius Plonk interface. Flat, solid panels on near-black; hairline rules; one condensed
+ * PLONK interface. Flat, solid panels on near-black; hairline rules; one condensed
  * display face for names and big numbers, a workhorse sans for reading, a mono for counters
  * and labels. Colour is reserved for meaning: cobalt is chips and the front face, vermilion is
  * multiplier and the back face, mint is money and "go", brass is relics, paper is the action.
@@ -1132,28 +1132,28 @@ body[data-phase='workshop'] .bin-label {
 
 .logo {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 0.18em;
   margin: 0;
   font-family: var(--display);
-  font-size: clamp(3.4rem, 17vw, 5.6rem);
+  font-size: clamp(4.6rem, 27vw, 8rem);
   font-weight: 900;
-  line-height: 0.82;
-  letter-spacing: -0.005em;
+  line-height: 0.8;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
+  perspective: 600px;
 }
 
-.logo-mobius {
-  color: var(--paper);
-}
-
-/* Plonk turns over now and then, and comes back the other colour: it has two faces too. */
+/* The word has two faces too: a wave runs along it and each letter turns over, cobalt to
+   vermilion and back. */
 .logo-plonk {
+  display: inline-flex;
+}
+
+.logo-letter {
   display: inline-block;
   color: var(--cobalt);
   transform-origin: 50% 55%;
   animation: plonk-flip 9s var(--ease-out) infinite;
+  animation-delay: calc(var(--i) * 0.11s);
 }
 
 @keyframes plonk-flip {
@@ -1908,6 +1908,509 @@ body[data-phase='workshop'] .bin-label {
   }
 }
 
+/* ---------------------------------------------------------------- the Mint */
+
+/* The Mint and the Contract share the top and bottom bars; each hides the other's pieces. */
+#app[data-screen='mint'] #hud-top > :not(.mint-top),
+#app[data-screen='mint'] #hud-bottom > :not(.mint-bottom, .aim-bar) {
+  display: none !important;
+}
+
+#app:not([data-screen='mint']) .mint-top,
+#app:not([data-screen='mint']) .mint-bottom {
+  display: none;
+}
+
+#board.is-tappable {
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+body[data-phase='mint'] .bin-label {
+  opacity: 0.55;
+}
+
+.mint-top {
+  display: grid;
+  gap: 8px;
+}
+
+.mint-head {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Three bars: the main menu. */
+.mint-menu {
+  grid-auto-flow: row;
+  align-content: center;
+  gap: 3px;
+}
+
+.mint-menu span {
+  display: block;
+  width: 15px;
+  height: 2px;
+  background: var(--text);
+}
+
+.mint-plate .hud-plate-no {
+  color: var(--brass);
+}
+
+.mint-bank {
+  display: grid;
+  min-width: 0;
+  line-height: 1;
+}
+
+.mint-bank-value {
+  overflow: hidden;
+  font-family: var(--display);
+  font-size: 2.1rem;
+  font-weight: 900;
+  line-height: 0.9;
+  color: var(--paper);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.mint-rate {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--mint);
+  white-space: nowrap;
+}
+
+.mint-level-track {
+  height: 6px;
+  overflow: hidden;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 1px;
+}
+
+.mint-level-fill {
+  height: 100%;
+  background: var(--brass);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.4s var(--ease-out);
+}
+
+.mint-level {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.mint-level-next {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mint-level-text {
+  flex: none;
+  color: var(--text);
+}
+
+.mint-bottom {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* The rack: chips waiting for the hopper. */
+.rack {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr));
+  gap: 6px;
+}
+
+.slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 54px;
+  background: var(--panel-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  touch-action: none;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    opacity 0.2s;
+}
+
+.slot.is-empty {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--line-2);
+}
+
+.slot:hover:not(.is-empty, .is-airborne) {
+  background: var(--panel-3);
+}
+
+.slot-chip {
+  position: relative;
+  width: min(36px, 72%);
+  aspect-ratio: 1;
+  margin-bottom: 10px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.6), transparent 42%), var(--metal);
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.5),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s var(--ease-out);
+}
+
+/* The ring inlaid in the face, then the cobalt face with its dot. */
+.slot-chip::before {
+  content: '';
+  position: absolute;
+  inset: 13%;
+  border-radius: 50%;
+  background: var(--ring);
+}
+
+.slot-face {
+  position: absolute;
+  inset: 24%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #6d9bff, var(--cobalt-deep) 72%);
+}
+
+.slot-face::after {
+  content: '';
+  position: absolute;
+  inset: 36%;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* Gem tiers glow. */
+.slot-chip:is(.tier-3, .tier-4, .tier-5, .tier-6, .tier-7, .tier-8) {
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.5),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 0 12px 1px rgba(255, 255, 255, 0.22);
+}
+
+.slot-value {
+  position: absolute;
+  bottom: 3px;
+  left: 0;
+  right: 0;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--muted);
+}
+
+.slot.is-airborne {
+  opacity: 0.38;
+  border-style: dashed;
+}
+
+.slot.is-airborne .slot-chip {
+  transform: translateY(-4px) scale(0.82);
+}
+
+.slot.is-lifted {
+  opacity: 0.3;
+}
+
+.slot.is-selected {
+  border-color: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--paper);
+}
+
+.slot.is-target {
+  background: rgba(61, 220, 151, 0.12);
+  border-color: var(--mint);
+  border-style: solid;
+  animation: slot-target 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes slot-target {
+  to {
+    background: rgba(61, 220, 151, 0.24);
+  }
+}
+
+.slot.is-minted .slot-chip {
+  animation: slot-minted 0.55s var(--ease-out);
+}
+
+@keyframes slot-minted {
+  0% {
+    transform: scale(0.4);
+    filter: brightness(2.6);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+
+/* The chip under a finger while dragging. */
+.rack-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.rack-ghost .slot-chip {
+  width: 44px;
+  margin: -22px 0 0 -22px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6);
+}
+
+.mint-actions {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr 1fr;
+  gap: 6px;
+}
+
+.mint-action {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 4px 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  transition:
+    background 0.12s,
+    transform 0.08s;
+}
+
+.mint-action:hover:not(:disabled) {
+  background: var(--panel-3);
+}
+
+.mint-action:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.mint-action-label {
+  font-family: var(--display);
+  font-size: 1.1rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.mint-action-detail {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mint-action:disabled {
+  color: var(--dim);
+}
+
+.mint-action:disabled .mint-action-detail {
+  color: var(--dim);
+}
+
+.mint-buy {
+  color: var(--ink);
+  background: var(--paper);
+  border-color: var(--paper);
+}
+
+.mint-buy .mint-action-detail {
+  color: var(--ink);
+}
+
+.mint-buy:hover:not(:disabled) {
+  background: #fff;
+}
+
+.mint-buy:disabled {
+  background: var(--panel-2);
+  border-color: var(--line);
+}
+
+.mint-action.is-open {
+  border-color: var(--brass);
+}
+
+.mint-contract {
+  border-top: 3px solid var(--cobalt);
+}
+
+.mint-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mint);
+}
+
+.price {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.coin {
+  display: inline-block;
+  flex: none;
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe7a6, var(--brass) 55%, #8a6420);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
+
+/* Upgrades: a drawer over the foot of the board. */
+.mint-drawer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 5;
+  padding: 10px 14px 6px;
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-top: 3px solid var(--brass);
+  border-radius: var(--radius);
+  box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+}
+
+.mint-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mint-drawer-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.4rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.mint-upgrade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.mint-upgrade-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mint-upgrade-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.mint-upgrade-level {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: none;
+}
+
+.mint-upgrade-effect {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.mint-upgrade[data-offer='locked'] .mint-upgrade-name {
+  color: var(--dim);
+}
+
+.mint-upgrade-buy {
+  min-width: 104px;
+}
+
+.mint-upgrade-buy[data-offer='buy'] {
+  color: var(--ink);
+  background: var(--paper);
+  border-color: var(--paper);
+}
+
+.popup-brass .popup-word {
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  background: var(--brass);
+}
+
+.popup-brass.is-seam .popup-word {
+  color: #fff;
+  background: linear-gradient(90deg, var(--cobalt-deep), var(--vermilion-deep));
+}
+
+/* Starting a Contract from the Mint. */
+.contract-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.contract-continue {
+  display: grid;
+  gap: 2px;
+  padding: 8px 16px;
+}
+
+.contract-saved {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 500;
+}
+
 /* ---------------------------------------------------------------- wider screens */
 
 @media (min-width: 700px) {
@@ -1968,7 +2471,9 @@ body[data-phase='workshop'] .bin-label {
 }
 
 :root[data-motion='reduced'] .bump,
-:root[data-motion='reduced'] .logo-plonk,
+:root[data-motion='reduced'] .slot.is-target,
+:root[data-motion='reduced'] .slot.is-minted .slot-chip,
+:root[data-motion='reduced'] .logo-letter,
 :root[data-motion='reduced'] .banner-ribbon,
 :root[data-motion='reduced'] .modal,
 :root[data-motion='reduced'] .toast {

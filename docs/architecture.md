@@ -1,4 +1,4 @@
-# Möbius Plonk: internal architecture
+# PLONK: internal architecture
 
 Version 0.1, written alongside the walking skeleton. The design document
 ([Mobius_Plonk_Game_Design.pdf](Mobius_Plonk_Game_Design.pdf), cited below as GDD §n) decides
@@ -61,7 +61,7 @@ src/
   render/     three.js scene, drop playback, visual effects.
   ui/         DOM HUD, workshop, menus.
   audio/      Web Audio, driven by ledger events.
-  meta/       Night Mint: blueprints, calibration, idle brass.  (to build, Milestone 2)
+  meta/       The Mint: chips, merges, upgrades and brass (exists). Pure, like core.
   platform/   Storage now; clock, analytics, ads, purchases later.
   app/        Entry point, controller, settings, records. Wires everything together.
 tools/        Node scripts that import core: balance sweeps.
@@ -79,10 +79,11 @@ prototype/    The original single-file prototype, frozen, plus a baseline harnes
 | `app`      | everything                            |                                 |
 | `tools`    | `core`                                | browser layers                  |
 
-The `core` rules are enforced: ESLint rejects imports of `three` or outer layers, host globals
-(`window`, `document`, `performance`…), `Math.random`, `Date.now`, `new Date()` and
-engine-dependent maths (see 4.3) in `src/core`, and `tsconfig.core.json` typechecks `core` with
-no DOM or Node types. The other rows are enforced by review for now.
+The `core` rules are enforced, and apply to `meta` too: ESLint rejects imports of `three` or
+outer layers, host globals (`window`, `document`, `performance`…), `Math.random`, `Date.now`,
+`new Date()` and engine-dependent maths (see 4.3) in `src/core` and `src/meta`, and
+`tsconfig.core.json` typechecks both with no DOM or Node types. The other rows are enforced by
+review for now.
 
 ## 4. core
 
@@ -107,6 +108,7 @@ All gameplay randomness comes from streams derived from the Contract seed and a 
 | draft       | `(seed, 'draft', round)`                | The three draft offers                                |
 | shop        | `(seed, 'shop', round, rerollIndex)`    | Shop stock and rerolls                                |
 | calibration | `(blueprintHash, 'calibration', trial)` | Night Mint's 24 trials                                |
+| mint        | `(mintSeed, 'mint', dropNumber)`        | Every Mint drop (its own seed, kept in the Mint save) |
 | effects     | owned by `render`, never derived        | Particles, shake, audio variation                     |
 
 Rules:
@@ -278,9 +280,10 @@ committed drop; replaying an unseen drop on resume is still to do.
 | `materials.ts`    | exists | Shared brass and graphite recipes                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `cabinetView.ts`  | exists | Glass board (transmission, so the band behind it is always in view) with etched markings, machined rails with light slots that flare on a crossing, graphite caps, brass posts set through the glass (instanced) with part jewels and hit halos, tinted glass bins with light strips, idle disc with aiming beam. Placement: socket rings (mint open, amber replaces a part), a hover ring with a preview jewel, and the Stitch Pair thread |
 | `mobiusBand.ts`   | exists | The rest of the Möbius strip behind the board, half-twist across the back: cobalt on one side and vermilion on the other, light along both edges, and a tunnel of frames that twist with it and light up as a ghost passes. Ghost rides round it for a crossing, with a trail on the band, a light, and its silhouette thrown onto the glass as light                                                                                       |
-| `discsView.ts`    | exists | Chip with printed enamel faces behind brass bezels, an edge that is cobalt on its front half and vermilion on its back, and a rim nick; rolls as it moves; a face change is a real half-turn; a pool of light under it on the glass and a light trail, both in the colour of the face showing                                                                                                                                               |
+| `discsView.ts`    | exists | Chip with printed enamel faces behind brass bezels, an edge that is cobalt on its front half and vermilion on its back, and a rim nick; a Mint tier changes the bezel metal and the ring inlaid in each face, never the faces. Rolls as it moves; a face change is a real half-turn; a pool of light under it on the glass and a light trail, both in the colour of the face showing                                                        |
 | `playback.ts`     | exists | Playhead in ticks, advanced by the (possibly slowed) frame time × 120; interpolates disc paths; emits ledger events as it passes them; `skip()` jumps to the end. The only place where presentation time meets simulation                                                                                                                                                                                                                   |
-| `director.ts`     | exists | Ledger events to effects: peg and bin flashes, sparks, popups, shake. Stages the seam crossing (slow motion, backlit board, band ride, paired rail flashes). Owns the playback speed factor                                                                                                                                                                                                                                                 |
+| `flights.ts`      | exists | Several drops playing back at once for the Mint, each in a lane whose disc ids never collide; lanes are reused when a chip lands                                                                                                                                                                                                                                                                                                            |
+| `director.ts`     | exists | Ledger events to effects: peg and bin flashes, sparks, popups, shake. Stages the seam crossing (slow motion, backlit board, band ride, paired rail flashes). Owns the playback speed factor. A calm mode for the Mint drops the ride, slow motion, washes, shake and score popups                                                                                                                                                           |
 | `fx/particles.ts` | exists | Additive sparks in one `Points` draw call: bursts, streaks, rings                                                                                                                                                                                                                                                                                                                                                                           |
 | `fx/popups.ts`    | exists | DOM score popups over the board, capped and self-removing                                                                                                                                                                                                                                                                                                                                                                                   |
 | `fx/motes.ts`     | exists | Ambient dust in the void behind the cabinet                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -314,7 +317,8 @@ models are built in `app/models.ts`, so `ui` imports only `core`.
 | `hud.ts`         | Pause button, round plate (R1 of 5) and name, drops as pips, cash, 1×/2× speed; rule badge (the Parity Audit badge turns green once a disc crosses); segmented quota meter; labelled chips × mult = payout cells; relic tray; `aria-live` status |
 | `aimBar.ts`      | Chute keys and the Drop / Skip key with its keyboard hint (Drop ×2 on a Twin Hopper drop)                                                                                                                                                        |
 | `workshop.ts`    | Workshop panel (draft, shop, reroll, undo, start) and the placement bar with the accessible socket `<select>`                                                                                                                                    |
-| `menu.ts`        | Title screen over the attract-mode board: a numbered list of Continue (with a summary of the save), New Contract, How to play, Settings, Records                                                                                                 |
+| `menu.ts`        | Title screen over the attract-mode board: the name, then a numbered list: Enter the Mint (with its level and bank), How to play, Settings, Records                                                                                               |
+| `mint.ts`        | The Mint: bank, rate and level bar on top; under the board the rack (drag a chip onto one of its tier, or tap one then the other, to merge), Buy chip, Merge, an upgrades drawer and the Contract button                                         |
 | `modal.ts`       | Dialog stack: focus in and back, Tab kept inside, Escape closes; `confirm()` for replace and abandon                                                                                                                                             |
 | `screens.ts`     | Dialog bodies: settings, help with a codex of parts, relics and rounds, records, pause, and the end of a Contract with stats and a tip                                                                                                           |
 | `announce.ts`    | Round intro banners, settle stamps (Round cleared, Out of drops, Contract complete) and toasts                                                                                                                                                   |
@@ -341,23 +345,29 @@ haptics are still to do.
 
 ## 6. `app/`
 
-- `controller.ts`: the only place commands run. UI handler → `dispatch(command)` → `core`
-  step → save (or delete the save when the Contract is lost) → records.
+- `controller.ts`: the only place Contract commands run. UI handler → `dispatch(command)` →
+  `core` step → save (or delete the save when the Contract is lost) → records.
+- `mintController.ts`: the same for the Mint: `mintStep` → save (`mint/v1`).
+- `mintModels.ts`: pure builders from Mint state to the Mint's UI model (bank, level bar,
+  rack, prices and offers, records lines). Unit-tested.
 - `models.ts`: pure builders from run state to UI models (HUD, workshop, sockets, end screen,
   tips, records). Unit-tested.
 - `settings.ts`, `records.ts`: device settings (speed, motion, flashes, popups, sound, volume)
   and lifetime bests, stored through `platform/storage.ts`.
-- `main.ts`: wiring and screen flow. The screen shows a `shown` run that lags the committed one
-  while a drop plays: the HUD catches up when the disc lands, then a stamp, then the workshop
-  or the end screen. Pause freezes playback and effects and also opens on `visibilitychange`.
-  Behind the menu, the board plays demo drops on random seeds that no Contract uses. `?seed=N`
-  in the URL fixes the seed of the next new Contract.
+- `main.ts`: wiring and screen flow: title screen → the Mint (home) → Contracts, which return
+  to the Mint. In a Contract the screen shows a `shown` run that lags the committed one while a
+  drop plays: the HUD catches up when the disc lands, then a stamp, then the workshop or the
+  end screen. Pause freezes playback and effects and also opens on `visibilitychange`. In the
+  Mint the app runs the hopper's timer and issues `drop` commands; the bank on screen is the
+  committed one less the brass of chips still in the air. Behind the title screen, the board
+  plays demo drops on random seeds that no Contract uses. `?seed=N` in the URL fixes the seed
+  of the next new Contract.
 
-## 7. `platform/` and `meta/` (to build)
+## 7. `platform/` and `meta/`
 
-The game is free-to-play (design-log.md), following GDD §9-10: free entry, a rewarded ad at
-the Night Mint, and cosmetic purchases. Platform services are interfaces first, one
-implementation per target.
+The game is free-to-play (design-log.md), following GDD §9-10: free entry and cosmetic
+purchases. Ads are on hold. Platform services are interfaces first, one implementation per
+target.
 
 | Service   | Web now                                               | Later                                                                                              |
 | --------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -367,10 +377,25 @@ implementation per target.
 | Ads       | None                                                  | Rewarded Mint claim (GDD §9) through a mediation SDK with a consent flow; needs the native wrapper |
 | Purchases | None                                                  | One cosmetic cabinet finish, then the Machinist's Case (GDD §9); store APIs via the wrapper        |
 
-The Night Mint lives in `src/meta/`, depends only on `core`, and runs calibration (24
-`simulateDrop` calls on the calibration stream) in a Web Worker. Ads and purchases never touch
-scoring: they grant brass or cosmetics through `meta`, recorded against a claim id so an
-interrupted claim is credited exactly once (GDD §9).
+The Mint (design-log.md, 2026-12-04) lives in `src/meta/` and depends only on `core`; its
+numbers are in `core/content/mint.ts`. `meta/mint.ts` holds one serialisable `MintState` (the
+board, chute, bank, lifetime brass, the rack as a tier per slot, upgrade levels, stats) and the
+pure `mintStep(state, command)`:
+
+| Command                          | Does                                                                    |
+| -------------------------------- | ----------------------------------------------------------------------- |
+| `drop(slot)`                     | Simulates the slot's chip on the Mint stream and banks its brass        |
+| `selectChute`                    | Picks the hopper's chute                                                |
+| `buyChip`, `buySlot`             | A Bronze chip into the first empty slot; one more slot                  |
+| `upgradeHopper`, `upgradePolish` | Shorter hopper interval; more brass per drop (each opens at a level)    |
+| `merge(from, to)`                | Two chips of a tier become one of the next in `to`, if the level allows |
+| `move(from, to)`                 | Swaps two slots                                                         |
+
+The Mint never reads a clock: the app owns the hopper's timer and which chips are in the air
+(presentation state), and only ever asks for a `drop`. Brass earned while away will be computed
+from elapsed time passed in as an argument. `meta/mintSave.ts` encodes and validates the save.
+Nothing in `meta` reaches a Contract. Purchases, when they come, grant cosmetics through `meta`,
+recorded against a claim id so an interrupted claim is credited exactly once (GDD §9).
 
 ## 8. Testing and tooling
 
@@ -404,8 +429,9 @@ interrupted claim is credited exactly once (GDD §9).
 7. ~~Save and resume~~ (done, with settings, records, menu, pause, help and audio); a scripted
    teaching drop that works with rising discs.
 
-**Milestone 2: a board worth keeping** — `meta/` Night Mint: blueprints, three archive slots,
-calibration in a worker, idle accrual with `platform` storage and clock.
+**Milestone 2: a board worth keeping** — ~~the Mint as the home screen: hopper, chips and
+merges, upgrades, levels, saves~~ (done); brass earned while away; stamping a Contract's board
+into the Mint; turning the band (prestige).
 
 **Milestone 3: mobile vertical slice** — native wrapper, accessible socket list, verified
 offline accounting, device profiling.

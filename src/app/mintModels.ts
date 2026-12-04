@@ -1,0 +1,193 @@
+import { MINT, roundInfo, ROUNDS, TIERS, type RunState } from '../core/index.ts';
+import {
+  chipPrice,
+  findMerge,
+  hopperInterval,
+  hopperPrice,
+  levelProgress,
+  polishPrice,
+  slotPrice,
+  tierCap,
+  type MintState,
+} from '../meta/mint.ts';
+import { TIER_CSS } from '../render/palette.ts';
+import type { MintModel, MintSlotModel, MintUpgradeModel, Offer } from '../ui/mint.ts';
+import type { StatRow } from '../ui/screens.ts';
+
+/**
+ * Pure builders from Mint state to the Mint's UI model. The screen shows brass that has landed:
+ * `shown` is the committed bank less what is still in the air.
+ */
+
+/** Big numbers stay readable: 12,345 then 1.23M, 4.5B. */
+export function brassText(value: number): string {
+  if (value < 1_000_000) return Math.floor(value).toLocaleString('en-US');
+  const units: [number, string][] = [
+    [1e15, 'Q'],
+    [1e12, 'T'],
+    [1e9, 'B'],
+    [1e6, 'M'],
+  ];
+  for (const [size, unit] of units) {
+    if (value >= size) {
+      const scaled = value / size;
+      const digits = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
+      return `${Number(scaled.toFixed(digits))}${unit}`;
+    }
+  }
+  return String(value);
+}
+
+export function rateText(perSecond: number): string {
+  if (perSecond <= 0) return '';
+  if (perSecond < 10) return `+${perSecond.toFixed(1)}/s`;
+  return `+${brassText(Math.round(perSecond))}/s`;
+}
+
+/** What reaching `level` brings, for the level bar and the level-up banner. */
+export function levelUnlocks(level: number): string[] {
+  const unlocks = TIERS.filter((tier) => tier.level === level && level > 1).map(
+    (tier) => `${tier.name} chips`,
+  );
+  if (MINT.hopper.unlockLevel === level) unlocks.push('Hopper upgrades');
+  if (MINT.polish.unlockLevel === level) unlocks.push('Polish');
+  if (level > 1) unlocks.push(`+${MINT.levelBonusMilli / 10}% brass`);
+  return unlocks;
+}
+
+export interface MintView {
+  /** Brass that has landed. */
+  readonly brass: number;
+  readonly lifetime: number;
+  readonly airborne: ReadonlySet<number>;
+  /** Landed brass per second, lately. */
+  readonly rate: number;
+  /** "R2 · Continue", or "New run". */
+  readonly contract: string;
+}
+
+const offer = (price: number, brass: number): Offer => (brass >= price ? 'buy' : 'poor');
+
+const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
+
+export function slotModels(state: MintState, airborne: ReadonlySet<number>): MintSlotModel[] {
+  return state.rack.map((tier, slot) => {
+    if (tier === null)
+      return { tier, label: 'Empty slot', value: '', metal: '', ring: '', airborne: false };
+    const def = TIERS[tier]!;
+    const css = TIER_CSS[tier]!;
+    return {
+      tier,
+      label: `${def.name} chip, ×${def.value.toLocaleString('en-US')}`,
+      value: `×${brassText(def.value)}`,
+      metal: css.metal,
+      ring: css.ring,
+      airborne: airborne.has(slot),
+    };
+  });
+}
+
+export function upgradeModels(state: MintState, brass: number, level: number): MintUpgradeModel[] {
+  const slots = state.rack.length;
+  const slotFull = slots >= MINT.maxSlots;
+  const hopper = MINT.hopper;
+  const hopperMax = state.hopperLevel >= hopper.maxLevel;
+  const polish = MINT.polish;
+  const polishMax = state.polishLevel >= polish.maxLevel;
+  const bonus = (polishLevel: number): string => `+${(polishLevel * polish.bonusMilli) / 10}%`;
+  const gated = (
+    unlockLevel: number,
+    max: boolean,
+    price: number,
+  ): { offer: Offer; price: string } =>
+    level < unlockLevel
+      ? { offer: 'locked', price: `Lv ${unlockLevel}` }
+      : max
+        ? { offer: 'max', price: 'Max' }
+        : { offer: offer(price, brass), price: brassText(price) };
+  return [
+    {
+      id: 'slot',
+      name: 'Rack slot',
+      level: `${slots} / ${MINT.maxSlots}`,
+      effect: slotFull ? 'The rack is at its largest' : 'Room for one more chip',
+      ...gated(1, slotFull, slotFull ? 0 : slotPrice(state)),
+    },
+    {
+      id: 'hopper',
+      name: 'Hopper',
+      level: `Lv ${state.hopperLevel} / ${hopper.maxLevel}`,
+      effect: hopperMax
+        ? `A chip every ${seconds(hopperInterval(state.hopperLevel))}`
+        : `A chip every ${seconds(hopperInterval(state.hopperLevel))} → ${seconds(
+            hopperInterval(state.hopperLevel + 1),
+          )}`,
+      ...gated(hopper.unlockLevel, hopperMax, hopperMax ? 0 : hopperPrice(state)),
+    },
+    {
+      id: 'polish',
+      name: 'Polish',
+      level: `Lv ${state.polishLevel} / ${polish.maxLevel}`,
+      effect: polishMax
+        ? `Brass ${bonus(state.polishLevel)}`
+        : `Brass ${bonus(state.polishLevel)} → ${bonus(state.polishLevel + 1)} per drop`,
+      ...gated(polish.unlockLevel, polishMax, polishMax ? 0 : polishPrice(state)),
+    },
+  ];
+}
+
+export function mintModel(state: MintState, view: MintView): MintModel {
+  const progress = levelProgress(view.lifetime);
+  const { level } = progress;
+  const full = !state.rack.includes(null);
+  const pair = findMerge({ ...state, lifetime: view.lifetime }, view.airborne);
+  const pairTier = pair ? state.rack[pair.to] : null;
+  const next = progress.to === null ? [] : levelUnlocks(level + 1);
+  return {
+    brass: brassText(view.brass),
+    rate: rateText(view.rate),
+    level,
+    levelFill:
+      progress.to === null
+        ? 1
+        : Math.min(1, (view.lifetime - progress.from) / (progress.to - progress.from)),
+    levelText:
+      progress.to === null
+        ? `${brassText(view.lifetime)} lifetime`
+        : `${brassText(view.lifetime)} / ${brassText(progress.to)}`,
+    nextUnlock: progress.to === null ? 'Top level' : `Lv ${level + 1}: ${next.join(', ')}`,
+    slots: slotModels(state, view.airborne),
+    mergeCap: tierCap(level),
+    chip: full
+      ? { price: '', offer: 'full' }
+      : { price: brassText(chipPrice(state)), offer: offer(chipPrice(state), view.brass) },
+    merge: pairTier === null || pairTier === undefined ? null : `→ ${TIERS[pairTier + 1]!.name}`,
+    upgrades: upgradeModels(state, view.brass, level),
+    contract: view.contract,
+  };
+}
+
+/** The title screen's line for the Mint. */
+export function mintSummary(state: MintState): string {
+  if (state.stats.drops === 0) return 'Start minting';
+  return `Lv ${levelProgress(state.lifetime).level} · ${brassText(state.brass)} brass`;
+}
+
+/** The Contract button's line: where the saved Contract stands, or a new one. */
+export function contractHint(saved: RunState | null): string {
+  if (!saved) return 'New run';
+  if (saved.phase === 'won') return 'Endless';
+  const round = saved.workshop ? saved.workshop.nextRound : saved.round;
+  return roundInfo(round).endless ? `Resume E${round - ROUNDS.length}` : `Resume R${round}`;
+}
+
+/** The Mint's lines on the records screen. */
+export function mintRecordRows(state: MintState): StatRow[] {
+  return [
+    { label: 'Mint level', value: String(levelProgress(state.lifetime).level) },
+    { label: 'Brass minted', value: brassText(state.lifetime) },
+    { label: 'Best Mint drop', value: brassText(state.stats.bestDrop) },
+    { label: 'Chips merged', value: brassText(state.stats.merges) },
+    { label: 'Best chip', value: TIERS[state.stats.topTier]?.name ?? '—' },
+  ];
+}
