@@ -37,7 +37,8 @@ export interface CabinetView {
   /** Workshop placement: a ring on every socket the part can go to; null hides them. */
   setSockets(marks: readonly SocketMark[] | null): void;
   /** Preview a placement on these sockets in the part's colour; [] clears it. */
-  setHover(pegIds: readonly number[], colour: number): void;
+  /** Preview a part on these sockets; [] (or null) clears it. */
+  setHover(pegIds: readonly number[], part: PartId | null): void;
   update(dt: number): void;
 }
 
@@ -269,7 +270,37 @@ export function createCabinetView(
     pegs.length,
   );
   halos.renderOrder = 30;
-  root.add(posts, jewels, halos);
+  // Parts whose look is their rule. A Chiral Bumper's jewel is split, cobalt on the left and
+  // vermilion on the right: the side it sends each face. A One-Sided Peg has no brass post,
+  // only a vermilion ring, because cobalt discs pass through it.
+  const splitGeometry = splitJewelGeometry(jewelGeometry);
+  const splitJewels = shadowed(
+    new THREE.InstancedMesh(
+      splitGeometry,
+      new THREE.MeshPhysicalMaterial({
+        vertexColors: true,
+        roughness: 0.15,
+        clearcoat: 1,
+        clearcoatRoughness: 0.04,
+      }),
+      pegs.length,
+    ),
+  );
+  const gateTube = capRadius * 0.2;
+  const gateGeometry = new THREE.TorusGeometry(capRadius - gateTube, gateTube, 10, 40);
+  const gateRings = shadowed(
+    new THREE.InstancedMesh(
+      gateGeometry,
+      new THREE.MeshPhysicalMaterial({
+        color: PALETTE.vermilion,
+        roughness: 0.3,
+        clearcoat: 1,
+        clearcoatRoughness: 0.1,
+      }),
+      pegs.length,
+    ),
+  );
+  root.add(posts, jewels, splitJewels, gateRings, halos);
 
   const parts: (PartId | undefined)[] = pegs.map(() => undefined);
   const pegHeat = new Float32Array(pegs.length);
@@ -284,15 +315,22 @@ export function createCabinetView(
   const placePeg = (id: number): void => {
     const heat = Math.min(1, pegHeat[id]!);
     const pop = 1 + 0.18 * heat;
-    matrix.compose(pegPositions[id]!, quaternion, scale.set(pop, pop, 1 + 0.5 * heat));
-    posts.setMatrixAt(id, matrix);
-    const jewel = parts[id] ? pop : 0;
+    const look = partLook(parts[id]);
+    const post = look === 'ring' ? 0 : 1;
     matrix.compose(
-      toWorld(pegs[id]!.x, pegs[id]!.y, 0.082 + 0.05 * heat),
+      pegPositions[id]!,
       quaternion,
-      scale.set(jewel, jewel, jewel * 0.6),
+      scale.set(pop * post, pop * post, (1 + 0.5 * heat) * post),
     );
-    jewels.setMatrixAt(id, matrix);
+    posts.setMatrixAt(id, matrix);
+    const at = toWorld(pegs[id]!.x, pegs[id]!.y, 0.082 + 0.05 * heat);
+    const jewel = (shown: boolean): THREE.Matrix4 =>
+      matrix.compose(at, quaternion, shown ? scale.set(pop, pop, pop * 0.6) : scale.setScalar(0));
+    jewels.setMatrixAt(id, jewel(look === 'jewel'));
+    splitJewels.setMatrixAt(id, jewel(look === 'split'));
+    const ring = look === 'ring' ? pop : 0;
+    matrix.compose(at.setZ(gateTube + 0.02 * heat), quaternion, scale.setScalar(ring));
+    gateRings.setMatrixAt(id, matrix);
     // The wash shrinks as it fades: with normal blending a dimmer colour would be a darker one.
     const halo = 0.62 * Math.sqrt(heat);
     matrix.compose(toWorld(pegs[id]!.x, pegs[id]!.y, 0.12), quaternion, scale.setScalar(halo));
@@ -302,6 +340,8 @@ export function createCabinetView(
   const refreshPegs = (): void => {
     posts.instanceMatrix.needsUpdate = true;
     jewels.instanceMatrix.needsUpdate = true;
+    splitJewels.instanceMatrix.needsUpdate = true;
+    gateRings.instanceMatrix.needsUpdate = true;
     halos.instanceMatrix.needsUpdate = true;
     if (halos.instanceColor) halos.instanceColor.needsUpdate = true;
   };
@@ -409,17 +449,25 @@ export function createCabinetView(
     ring.renderOrder = 32;
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), wash(PALETTE.mint, 0.35));
     halo.renderOrder = 30;
-    const preview = new THREE.Mesh(
-      jewelGeometry,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }),
-    );
-    preview.scale.set(1, 1, 0.6);
-    preview.position.z = 0.09 - 0.12;
+    const see = (geometry: THREE.BufferGeometry, material: THREE.MeshBasicMaterial) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.scale.set(1, 1, 0.6);
+      mesh.position.z = 0.09 - 0.12;
+      return mesh;
+    };
+    const previews: Record<PartLook, THREE.Mesh> = {
+      jewel: see(jewelGeometry, lit(0xffffff, 0.9)),
+      split: see(splitGeometry, new THREE.MeshBasicMaterial({ vertexColors: true })),
+      ring: see(gateGeometry, lit(PALETTE.vermilion, 0.9)),
+    };
+    // Above the post it will replace, so the preview is not hidden under the brass cap.
+    previews.ring.scale.setScalar(1.08);
+    previews.ring.position.z = 0.1 + gateTube - 0.12;
     const group = new THREE.Group();
-    group.add(halo, ring, preview);
+    group.add(halo, ring, ...Object.values(previews));
     group.visible = false;
     root.add(group);
-    return { group, ring, halo, preview };
+    return { group, ring, halo, previews };
   });
   const thread = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.03), lit(PALETTE.mint, 0.9));
   thread.renderOrder = 31;
@@ -497,13 +545,15 @@ export function createCabinetView(
       sockets.instanceMatrix.needsUpdate = true;
       if (sockets.instanceColor) sockets.instanceColor.needsUpdate = true;
     },
-    setHover(pegIds, hex) {
+    setHover(pegIds, part) {
+      const look = partLook(part ?? undefined);
       hoverRings.forEach((hover, i) => {
-        const id = pegIds[i];
+        const id = part ? pegIds[i] : undefined;
         hover.group.visible = id !== undefined;
-        if (id === undefined) return;
+        if (id === undefined || !part) return;
         hover.group.position.copy(pegPositions[id]!).setZ(0.12);
-        tint(hover.preview, hex);
+        for (const [kind, mesh] of Object.entries(hover.previews)) mesh.visible = kind === look;
+        tint(hover.previews.jewel, PART_COLORS[part]);
       });
       const [a, b] = pegIds;
       thread.visible = a !== undefined && b !== undefined;
@@ -568,4 +618,31 @@ export function createCabinetView(
       }
     },
   };
+}
+
+type PartLook = 'jewel' | 'split' | 'ring';
+
+/** How a peg's part is drawn: most are a jewel in the part's colour. */
+function partLook(part: PartId | undefined): PartLook | 'none' {
+  if (!part) return 'none';
+  if (part === 'chiralBumper') return 'split';
+  if (part === 'oneSidedPeg') return 'ring';
+  return 'jewel';
+}
+
+/** The jewel dome split down the middle: cobalt on the left, vermilion on the right. */
+function splitJewelGeometry(dome: THREE.BufferGeometry): THREE.BufferGeometry {
+  const geometry = dome.toNonIndexed();
+  const position = geometry.getAttribute('position');
+  const colours = new Float32Array(position.count * 3);
+  const left = new THREE.Color(PALETTE.cobalt);
+  const right = new THREE.Color(PALETTE.vermilion);
+  // Whole triangles take one colour, so the split is a clean edge, not a blend.
+  for (let i = 0; i < position.count; i += 3) {
+    const x = position.getX(i) + position.getX(i + 1) + position.getX(i + 2);
+    const c = x < 0 ? left : right;
+    for (let k = 0; k < 3; k++) c.toArray(colours, (i + k) * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  return geometry;
 }

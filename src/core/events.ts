@@ -35,7 +35,11 @@ export type LedgerEvent =
       readonly chute: number;
       readonly face: Face;
     }
-  /** A disc touched a peg (after the per disc/peg re-hit cooldown). `face` is before the part acts. */
+  /**
+   * A disc touched a peg (after the per disc/peg re-hit cooldown). `face` is before the part
+   * acts. `passed`: the peg was open to the disc's face (One-Sided Peg), so it went straight
+   * through instead of bouncing.
+   */
   | (Scored & {
       readonly kind: 'contact';
       readonly tick: number;
@@ -43,6 +47,7 @@ export type LedgerEvent =
       readonly pegId: number;
       readonly part: PartId | null;
       readonly face: Face;
+      readonly passed: boolean;
     })
   /** A part fired a neighbouring peg without a disc touching it. Pulses never chain. */
   | (Scored & {

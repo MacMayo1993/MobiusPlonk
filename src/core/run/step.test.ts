@@ -213,7 +213,9 @@ describe('offers', () => {
   it('offers physical routing before the audit round when the board has none', () => {
     for (let seed = 0; seed < 300; seed++) {
       const draft = draftOffers(seed, DRAFT.physicalRoutingRound, []);
-      expect(draft).toContain('seamMagnet');
+      expect(draft.some((p) => (DRAFT.physicalRouting as readonly string[]).includes(p))).toBe(
+        true,
+      );
     }
   });
 

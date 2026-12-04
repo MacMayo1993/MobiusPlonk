@@ -51,11 +51,26 @@ export const PARTS = {
     summary: '+20 chips and an upward rebound on direct contact.',
     params: { chips: 20, reboundSpeed: 310, jitter: 140 },
   },
+  chiralBumper: {
+    name: 'Chiral Bumper',
+    price: 5,
+    summary:
+      '+25 chips and a sideways kick on direct contact: cobalt goes left, vermilion goes right.',
+    params: { chips: 25, kickSpeed: 320, liftSpeed: 40 },
+  },
   inverterGate: {
     name: 'Inverter Gate',
     price: 5,
     summary: 'Flips the disc in place for +15 chips and +0.25 multiplier. Not a seam crossing.',
     params: { chips: 15, multMilli: 250 },
+  },
+  oneSidedPeg: {
+    name: 'One-Sided Peg',
+    price: 5,
+    summary:
+      'Cobalt discs pass straight through it for +40 chips. Vermilion discs bounce off for +0.60 multiplier.',
+    // openFace: the face that passes through (0 cobalt, 1 vermilion).
+    params: { openFace: 0, passChips: 40, multMilli: 600 },
   },
   chainBell: {
     name: 'Chain Bell',

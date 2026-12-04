@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPegs, PROTOTYPE_CABINET, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
-import { PART_IDS, type PartId } from '../content/parts.ts';
+import { PART_IDS, PARTS, type PartId } from '../content/parts.ts';
 import { RELIC_IDS } from '../content/relics.ts';
 import type { DropResult, Face } from '../events.ts';
 import { deriveSeed } from '../rng.ts';
@@ -195,6 +195,49 @@ describe('simulateDrop', () => {
     }
   });
 
+  it('One-Sided Pegs are open to cobalt and solid to vermilion', () => {
+    const cabinet = STARTER_CABINET;
+    const pegs = buildPegs(cabinet);
+    const lastRow = Math.max(...pegs.map((p) => p.row));
+    const run = (placements: Map<number, PartId>, chute: number) =>
+      Array.from({ length: 60 }, (_, s) =>
+        simulateDrop({ cabinet, placements, chute, seed: deriveSeed(s, 'drop', 1, 0) }),
+      );
+    // Open everywhere: a middle drop that never reaches a rail falls straight through, scoring
+    // each peg once on the way and bouncing off none of them.
+    const open = new Map(pegs.map((peg) => [peg.id, 'oneSidedPeg' as PartId]));
+    const straight = run(open, 2).filter((r) => r.stats.physicalCrossings === 0);
+    expect(straight.length).toBeGreaterThan(0);
+    for (const r of straight) {
+      const track = r.tracks[0]!;
+      // No bounce: the disc never moves against its gravity.
+      for (let i = 1; i < track.ys.length; i++)
+        expect(track.ys[i]!).toBeGreaterThan(track.ys[i - 1]!);
+      const passes = r.ledger.filter((e) => e.kind === 'contact');
+      expect(new Set(passes.map((e) => e.kind === 'contact' && e.pegId)).size).toBe(passes.length);
+    }
+    // Inverters along the bottom turn a cobalt disc vermilion, and it rises into the pegs above.
+    const inverted = new Map(
+      pegs.map((peg) => [peg.id, (peg.row === lastRow ? 'inverterGate' : 'oneSidedPeg') as PartId]),
+    );
+    const { passChips, multMilli } = PARTS.oneSidedPeg.params;
+    const hits = { passes: 0, bounces: 0 };
+    for (const result of [...run(inverted, 2), ...run(inverted, 3)]) {
+      for (const e of result.ledger) {
+        if (e.kind !== 'contact' || e.part !== 'oneSidedPeg') continue;
+        if (e.face === 0) {
+          expect(e.ops).toEqual([{ kind: 'addChips', chips: passChips }]);
+          hits.passes++;
+        } else {
+          expect(e.ops).toEqual([{ kind: 'addMult', milli: multMilli }]);
+          hits.bounces++;
+        }
+      }
+    }
+    expect(hits.passes).toBeGreaterThan(0);
+    expect(hits.bounces).toBeGreaterThan(0);
+  });
+
   it('reproduces the prototype when gravity always points down', () => {
     const placements = starterPlacements(PROTOTYPE_CABINET);
     const rate = (chute: number) => {
@@ -226,5 +269,5 @@ describe('simulateDrop', () => {
 
 const GOLDEN = {
   plain: [131, 302, 11],
-  crowded: [13285, 1007, 53],
+  crowded: [26579, 1870, 75],
 };
