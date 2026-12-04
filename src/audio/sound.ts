@@ -191,7 +191,20 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           tone(196, { type: 'sine', duration: 0.12, gain: 0.08 });
           break;
         case 'contact':
-          pluck(event.pegId, event.part ? 1.4 : 1, event.part !== null);
+          if (event.passed) {
+            // Through an open peg: a soft brush instead of a strike.
+            noise({
+              filter: 'bandpass',
+              frequency: 1400,
+              sweepTo: 2600,
+              q: 2,
+              duration: 0.12,
+              gain: 0.06,
+              pan: panFor(pegs[event.pegId]?.x ?? cabinet.width / 2),
+            });
+          } else {
+            pluck(event.pegId, event.part ? 1.4 : 1, event.part !== null);
+          }
           if (event.cash > 0) coin(0.03, panFor(pegs[event.pegId]?.x ?? cabinet.width / 2));
           break;
         case 'pulse':

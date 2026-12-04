@@ -14,7 +14,7 @@ import {
   type RunState,
   type Tally,
 } from '../core/index.ts';
-import { PART_COLORS } from '../render/palette.ts';
+import { PALETTE, PART_COLORS } from '../render/palette.ts';
 import type { SocketMark } from '../render/cabinetView.ts';
 import { money, score } from '../ui/dom.ts';
 import type { HudModel, RelicChip, RuleBadge } from '../ui/hud.ts';
@@ -25,6 +25,20 @@ import type { Records } from './records.ts';
 /** Pure builders from run state to UI models. */
 
 export const css = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
+
+/**
+ * A part's swatch on cards and in the codex: its colour, or the look that is its rule (the
+ * Chiral Bumper's split jewel, the One-Sided Peg's ring).
+ */
+export function partSwatch(part: PartId): string {
+  const cobalt = css(PALETTE.cobalt);
+  const vermilion = css(PALETTE.vermilion);
+  if (part === 'chiralBumper') return `linear-gradient(90deg, ${cobalt} 50%, ${vermilion} 50%)`;
+  if (part === 'oneSidedPeg') {
+    return `radial-gradient(circle closest-side, transparent 50%, ${vermilion} 56%)`;
+  }
+  return css(PART_COLORS[part]);
+}
 
 const RELIC_COLOUR = '#d4a94f';
 
@@ -122,7 +136,7 @@ function partCard(id: PartId, price: number, cash: number, note?: string): CardM
     name: part.name,
     summary: part.summary,
     price,
-    colour: css(PART_COLORS[id]),
+    colour: partSwatch(id),
     available: note === undefined && short === undefined,
     ...((note ?? short) !== undefined ? { note: (note ?? short)! } : {}),
   };
@@ -203,7 +217,7 @@ export function workshopModel(
     const { part, price } = w.pending;
     placing = {
       name: PARTS[part].name,
-      colour: css(PART_COLORS[part]),
+      colour: partSwatch(part),
       priceLabel: price > 0 ? `${money(price)}, paid when placed` : 'Free draft pick',
       hint:
         part === 'stitchPair'

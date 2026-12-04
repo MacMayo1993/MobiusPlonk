@@ -57,6 +57,8 @@ interface Disc {
   alive: boolean;
   /** Per peg: first tick a new scoring contact is allowed. */
   readonly cooldownUntil: Int32Array;
+  /** Per peg: 1 while the disc is passing through an open peg, so a pass scores once. */
+  readonly passing: Uint8Array;
   /** Stitch row -> charged socket and crossings at charge time. */
   readonly stitchCharges: Map<number, { pegId: number; crossings: number }>;
   readonly stitchReleased: Set<number>;
@@ -141,6 +143,12 @@ export function simulateDrop(input: DropInput): DropResult {
   let landedBottom = 0;
   let capped: 'contacts' | 'time' | null = null;
   const usedPrisms = new Set<number>();
+  // Per peg, the face that passes through it (One-Sided Peg), or -1 for a solid peg.
+  const openTo = new Int8Array(pegs.length).fill(-1);
+  for (const [pegId, part] of input.placements) {
+    const face = PART_BEHAVIOURS[part].openTo;
+    if (face !== undefined && pegId < pegs.length) openTo[pegId] = face;
+  }
   const partPegsHit = new Set<number>();
 
   const gravityDir = (disc: Disc): 1 | -1 => (cab.gravityFollowsFace && disc.face === 1 ? -1 : 1);
@@ -182,6 +190,7 @@ export function simulateDrop(input: DropInput): DropResult {
       stallTicks: 0,
       alive: true,
       cooldownUntil: new Int32Array(pegs.length),
+      passing: new Uint8Array(pegs.length),
       stitchCharges: new Map(),
       stitchReleased: new Set(),
       startTick: tick,
@@ -304,7 +313,7 @@ export function simulateDrop(input: DropInput): DropResult {
     }
   };
 
-  const scoreContact = (disc: Disc, peg: Peg): void => {
+  const scoreContact = (disc: Disc, peg: Peg, passed = false): void => {
     contacts++;
     const part = input.placements.get(peg.id) ?? null;
     const faceAtContact = disc.face;
@@ -384,6 +393,7 @@ export function simulateDrop(input: DropInput): DropResult {
       pegId: peg.id,
       part,
       face: faceAtContact,
+      passed,
       ...commit(collector),
     });
 
@@ -430,7 +440,21 @@ export function simulateDrop(input: DropInput): DropResult {
       const dx = disc.x - peg.x;
       const dy = disc.y - peg.y;
       const d2 = dx * dx + dy * dy;
-      if (d2 >= minDist2 || d2 <= 1e-6) continue;
+      if (d2 >= minDist2) {
+        disc.passing[peg.id] = 0;
+        continue;
+      }
+      if (openTo[peg.id] === disc.face) {
+        // An open peg: the disc passes straight through and scores once on the way in.
+        if (disc.passing[peg.id]) continue;
+        disc.passing[peg.id] = 1;
+        disc.cooldownUntil[peg.id] = tick + PHYSICS.rehitCooldownTicks;
+        scoreContact(disc, peg, true);
+        if (capped) return;
+        continue;
+      }
+      disc.passing[peg.id] = 0;
+      if (d2 <= 1e-6) continue;
       const dist = Math.sqrt(d2);
       const nx = dx / dist;
       const ny = dy / dist;

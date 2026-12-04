@@ -73,9 +73,9 @@ import {
 } from './mintModels.ts';
 import {
   candidateSockets,
-  css,
   endModel,
   hudModel,
+  partSwatch,
   recordRows,
   roundTitle,
   savedSummary,
@@ -331,7 +331,7 @@ function main(): void {
       view.setSockets(part ? socketMarks(cabinet, part, placements) : null);
       if (!part) {
         selectedSocket = null;
-        view.setHover([], 0);
+        view.setHover([], null);
       }
     }
     if (mode === 'mint') {
@@ -533,12 +533,12 @@ function main(): void {
     const part = pendingPart();
     selectedSocket = part && pegId !== null && socketsFor(cabinet, part, pegId) ? pegId : null;
     if (part && selectedSocket !== null) {
-      view.setHover(socketsFor(cabinet, part, selectedSocket) ?? [], PART_COLORS[part]);
+      view.setHover(socketsFor(cabinet, part, selectedSocket) ?? [], part);
       const peg = pegs[selectedSocket]!;
       const existing = shown ? placementMap(shown.placements).get(selectedSocket) : undefined;
       status = `Row ${peg.row + 1}, peg ${peg.col + 1}${existing ? `: replaces ${PARTS[existing].name}` : ''}`;
     } else {
-      view.setHover([], 0);
+      view.setHover([], null);
       status = '';
     }
     render();
@@ -1023,7 +1023,7 @@ function main(): void {
     modals.open({
       title: 'How to play',
       className: 'modal-tall',
-      body: helpBody({ part: (id) => css(PART_COLORS[id]) }),
+      body: helpBody({ part: partSwatch }),
     });
   }
 

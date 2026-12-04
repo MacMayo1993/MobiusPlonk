@@ -6,6 +6,60 @@ two disagree.
 
 ## 2026-12-04
 
+### Parts that care which way a disc faces
+
+A disc that has been round the band an odd number of times shows its other face, and that is
+the twist's whole consequence on the board. Gravity and plain pegs already read the face, and
+so do the Mint Peg, Furnace, Parity Amplifier and Stitch Pair. Until now, though, no part sent
+a disc somewhere different, or let it through, because of the face it showed. Two new parts do,
+so a player plans for a disc to arrive flipped or unflipped.
+
+![Phone screens, left to right: the workshop offering a Chiral Bumper and a One-Sided Peg, placing a Chiral Bumper with its split jewel previewed on a socket, a board with Chiral Bumpers and One-Sided Pegs installed, and a cobalt disc passing straight through a One-Sided Peg](orientation-parts.jpg)
+
+| Part          | Price | Effect                                                                                                           |
+| ------------- | ----- | ---------------------------------------------------------------------------------------------------------------- |
+| Chiral Bumper | 5     | +25 chips and a sideways kick on direct contact: cobalt goes left, vermilion goes right                          |
+| One-Sided Peg | 5     | Cobalt discs pass straight through for +40 chips, once per pass; vermilion discs bounce off for +0.60 multiplier |
+
+- **Chiral Bumper.** The same bumper sends a disc the other way once it has turned over. Like
+  the Seam Magnet, the disc leaves with a little speed against its own gravity. Its jewel is
+  split, cobalt on the left and vermilion on the right: the side it sends each face. On the left
+  half of the board it pumps cobalt discs into the left rail, so they come back vermilion on
+  the right, and it sends vermilion discs back toward the middle. On the right half it does the
+  mirror image. It counts as a routing part and as physical routing for the draft guarantees.
+- **One-Sided Peg.** It has no brass post, only a vermilion ring: it is solid for vermilion
+  discs only. A cobalt disc keeps its path through it, so the peg opens a lane for unflipped
+  discs and catches flipped ones as they rise. A pass is a contact for relics and the contact
+  cap, and the ledger marks it (`passed`). It shows as a ring of the disc's colour and a soft
+  brush sound, with no strike or shake. When a neighbour pulses it, it gives the multiplier.
+- **Value.** Each part was tested on the same sockets of the starting board, 3,000 drops each,
+  every chute. Median payouts (the mean is dominated by rare big drops):
+
+  | Sockets                 | None | Mint Peg | Brass Bumper | Seam Magnet | Chiral Bumper | One-Sided Peg |
+  | ----------------------- | ---- | -------- | ------------ | ----------- | ------------- | ------------- |
+  | Three mid-board pegs    | 254  | 304      | 336          | 375         | 309           | 288           |
+  | Three pegs by the rails | 254  | 263      | 256          | 268         | 268           | 290           |
+
+  By the rails, One-Sided Pegs also raise the share of drops that cross from 64% to 69%,
+  because cobalt discs slip past the outer pegs to the rail. A first version without a pass
+  bonus paid less than an empty peg, so the pass now scores.
+
+- **Rules 0.3.0.** Two more parts in the pool change which parts a seed's workshops offer, so
+  the rules version moves on. Saves made under 0.2.0 still load.
+
+From the same brainstorm, left out for now:
+
+- **Parity scoring** (bonuses after an odd number of crossings) is already the Parity
+  Amplifier, the Stitch Pair, Pocket Magnet and the plain pegs.
+- **A "full loop" set piece** is the seam ride: slow motion, the ghost riding the band, both
+  rails flashing.
+- **Orientation arrows etched on the glass** would add a third thing to read. The split jewel
+  and the ring carry the handedness on the part itself.
+- **Relics that switch the flip off or halve it** ("Handedness Lock", "Double Cover") remove
+  the game's one rule for a whole run. They may suit a single round's rule later.
+- **A flip that spreads to resting chips** needs chips that rest on the board, which a drop does
+  not have.
+
 ### Brass while away, and a light look
 
 ![Phone screens, left to right: the light title screen, the While you were away screen crediting 216,720 brass for three hours away, the Mint after collecting, and the workshop with its part and relic cards](light-look.jpg)

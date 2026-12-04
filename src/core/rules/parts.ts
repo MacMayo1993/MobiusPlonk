@@ -5,12 +5,15 @@
 
 import { PARTS, type PartId } from '../content/parts.ts';
 import { RESOLUTION } from '../content/rules.ts';
+import type { Face } from '../events.ts';
 import { mulMilli } from '../fixed.ts';
 import type { ContactContext, PulseContext } from './contexts.ts';
 
 export interface PartBehaviour {
   onContact(ctx: ContactContext): void;
   onPulse(ctx: PulseContext): void;
+  /** Discs showing this face pass through the peg without bouncing; a pass scores once. */
+  readonly openTo?: Face;
 }
 
 const scaled = (value: number, ctx: PulseContext): number => mulMilli(value, ctx.strengthMilli);
@@ -22,7 +25,10 @@ const pulsedBellOrFurnace = (ctx: PulseContext): void => {
 };
 
 const { mint, furnace, seamMagnet, parityAmplifier, splitterPrism, brassBumper } = PARTS;
-const { inverterGate, chainBell, ledgerPeg, scalingCore, stitchPair } = PARTS;
+const { chiralBumper, inverterGate, oneSidedPeg, chainBell, ledgerPeg, scalingCore } = PARTS;
+const { stitchPair } = PARTS;
+
+const openFace: Face = oneSidedPeg.params.openFace === 0 ? 0 : 1;
 
 export const PART_BEHAVIOURS: Record<PartId, PartBehaviour> = {
   mint: {
@@ -93,6 +99,22 @@ export const PART_BEHAVIOURS: Record<PartId, PartBehaviour> = {
     },
   },
 
+  chiralBumper: {
+    onContact(ctx) {
+      ctx.addChips(chiralBumper.params.chips);
+      const { disc } = ctx;
+      // Handed: the same bumper sends a disc the other way once it has turned over.
+      const kick = disc.face === 0 ? -chiralBumper.params.kickSpeed : chiralBumper.params.kickSpeed;
+      const lift = chiralBumper.params.liftSpeed;
+      // Always leave with at least a little speed against the disc's own gravity.
+      const vy = disc.gravityDir > 0 ? Math.min(disc.vy, -lift) : Math.max(disc.vy, lift);
+      ctx.setVelocity(kick, vy);
+    },
+    onPulse(ctx) {
+      ctx.addChips(scaled(chiralBumper.params.chips, ctx));
+    },
+  },
+
   inverterGate: {
     onContact(ctx) {
       ctx.flipFace();
@@ -102,6 +124,18 @@ export const PART_BEHAVIOURS: Record<PartId, PartBehaviour> = {
     onPulse(ctx) {
       ctx.addChips(scaled(inverterGate.params.chips, ctx));
       ctx.addMult(scaled(inverterGate.params.multMilli, ctx));
+    },
+  },
+
+  oneSidedPeg: {
+    openTo: openFace,
+    onContact(ctx) {
+      // The open face passes through; the other bounces off.
+      if (ctx.disc.face === openFace) ctx.addChips(oneSidedPeg.params.passChips);
+      else ctx.addMult(oneSidedPeg.params.multMilli);
+    },
+    onPulse(ctx) {
+      ctx.addMult(scaled(oneSidedPeg.params.multMilli, ctx));
     },
   },
 

@@ -203,11 +203,20 @@ export function createDirector(options: DirectorOptions): Director {
       case 'contact': {
         const part = event.part !== null;
         view.flashPeg(event.pegId, part ? 1.5 : 1);
-        const at = contactPoint(event.pegId, event.discId);
-        sparks(at, view.pegGlow(event.pegId), part ? 20 : 7, part ? 1.8 : 1.1);
+        if (event.passed) {
+          // Straight through an open peg: a ring in the disc's colour, no impact.
+          const at = view
+            .pegPosition(event.pegId)
+            .clone()
+            .setZ(DISC_Z + 0.05);
+          if (!prefs.reducedMotion) particles.ring(at, zAxis, FACE_GLOW[event.face], 0.22);
+        } else {
+          const at = contactPoint(event.pegId, event.discId);
+          sparks(at, view.pegGlow(event.pegId), part ? 20 : 7, part ? 1.8 : 1.1);
+        }
         if (calm) break;
         popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
-        if (part) rig.shake(0.1);
+        if (part && !event.passed) rig.shake(0.1);
         break;
       }
       case 'pulse': {
