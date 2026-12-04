@@ -45,3 +45,25 @@ export function screenDistance(
   const dy = ((pa.y - pb.y) / 2) * rect.height;
   return Math.sqrt(dx * dx + dy * dy);
 }
+
+/** Index of the point whose projected x is nearest `clientX` (choosing a chute by tapping). */
+export function nearestByX(
+  camera: THREE.Camera,
+  canvas: HTMLElement,
+  clientX: number,
+  points: readonly THREE.Vector3[],
+): number {
+  const rect = canvas.getBoundingClientRect();
+  const point = new THREE.Vector3();
+  let best = 0;
+  let bestDistance = Infinity;
+  points.forEach((world, index) => {
+    point.copy(world).project(camera);
+    const distance = Math.abs(rect.left + ((point.x + 1) / 2) * rect.width - clientX);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = index;
+    }
+  });
+  return best;
+}

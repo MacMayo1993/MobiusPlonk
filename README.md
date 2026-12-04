@@ -1,8 +1,9 @@
-# Möbius Plonk
+# PLONK
 
-A roguelike score-attack game played on a pachinko-style board with a half-twist. Drop a cobalt
-disc through a bank of pegs, send it over the rim, and catch it on the other side with its
-vermilion face showing. Build the machine between rounds; beat five rising quotas.
+A pachinko-style game on a board with a half-twist. Drop a cobalt chip through a bank of pegs,
+send it over the rim, and catch it on the other side with its vermilion face showing. At home in
+the Mint, chips drop on their own and pay brass; merge them from Bronze up to Möbius. Then take
+on a Contract: build the machine between rounds and beat five rising quotas.
 
 Built with TypeScript, three.js and Vite. Portrait mobile first; the browser build is the
 playtest surface.
@@ -11,22 +12,28 @@ playtest surface.
 
 ## Status
 
-Milestone 1 in progress. Drops are fully simulated and play back in three.js: the seam, all
-parts and relics, both bin rows, and the round rules. Flipped (vermilion) discs fall upward
-and land in the top row. The board is a slab of glass, so the two-toned Möbius band
-and its tunnel are always in view behind it; when a disc goes through a rail, a ghost rides the
-band round the back until the disc returns flipped. The whole Contract is playable: a title screen, five rounds
-with a workshop between them (free draft pick, relics and parts to buy, reroll, undo, peg
-placement including the two-socket Stitch Pair), a win or a loss, then Endless. Saves,
-settings, records, pause, help with a parts and relics codex, and synthesised sound are in.
-The Night Mint (Milestone 2) is next. See [docs/architecture.md](docs/architecture.md#9-build-order-gdd-12) for the build
-order and [docs/design-log.md](docs/design-log.md) for decisions since the design document.
+Milestones 1 and 2 in progress. Drops are fully simulated and play back in three.js: the seam,
+all parts and relics, both bin rows, and the round rules. Flipped (vermilion) chips fall upward
+and land in the top row. The board is a slab of glass, so the two-toned Möbius band and its
+tunnel are always in view behind it; when a chip goes through a rail in a Contract, a ghost
+rides the band round the back until the chip returns flipped.
+
+The game opens on a title screen and goes to the Mint, an idle and merge home screen: an
+auto-hopper drops chips of nine tiers on the board, each drop pays brass, two chips of a tier
+merge into the next, and brass buys chips, rack slots and upgrades for the Mint only (Contracts
+start level). The whole Contract is playable from the Mint: five rounds with a workshop between
+them (free draft pick, relics and parts to buy, reroll, undo, peg placement including the
+two-socket Stitch Pair), a win or a loss, then Endless. Saves, settings, records, pause, help
+with a parts and relics codex, and synthesised sound are in. Brass earned while away, stamping
+a Contract's board into the Mint, and a prestige reset are next. See
+[docs/architecture.md](docs/architecture.md#9-build-order-gdd-12) for the build order and
+[docs/design-log.md](docs/design-log.md) for decisions since the design document.
 
 ## Getting started
 
 ### Playtest in a browser
 
-Open [Möbius Plonk on GitHub Pages](https://macmayo1993.github.io/MobiusPlonk/).
+Open [PLONK on GitHub Pages](https://macmayo1993.github.io/MobiusPlonk/).
 Add `?seed=123` to replay the same starting contract on another device.
 
 For the first deployment, select **GitHub Actions** under **Settings → Pages → Build and deployment → Source**.

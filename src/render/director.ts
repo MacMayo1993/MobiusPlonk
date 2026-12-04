@@ -27,6 +27,11 @@ export interface Director {
   startDrop(): void;
   /** Cut every effect short (skip, new run). */
   reset(): void;
+  /**
+   * Calm staging for the Mint, where several chips fly at once: no slow motion, band rides,
+   * screen washes, shake or score popups, just lights and sparks on the board.
+   */
+  setCalm(calm: boolean): void;
   update(dt: number): void;
 }
 
@@ -63,6 +68,7 @@ export function createDirector(options: DirectorOptions): Director {
   const { cabinet, frame, view, discs, band, particles, popups, rig, flash, prefs } = options;
   const windows: SlowWindow[] = [];
   const crossed = new Set<number>();
+  let calm = false;
   const railX: Record<Side, number> = { left: cabinet.railLeft, right: cabinet.railRight };
   const outward: Record<Side, THREE.Vector3> = {
     left: new THREE.Vector3(-1, 0, 0),
@@ -123,7 +129,19 @@ export function createDirector(options: DirectorOptions): Director {
     );
   };
 
+  /** A crossing in the Mint: both rails flash in their face colours and the chip carries on. */
+  const calmCross = (event: LedgerEvent & { kind: 'cross' }): void => {
+    const before = flip(event.face);
+    view.flashRail(event.from, FACE_GLOW[before], 1.2);
+    view.flashRail(other(event.from), FACE_GLOW[event.face], 1.2);
+    sparks(railPoint(other(event.from), event.y), FACE_GLOW[event.face], 14, 1.6);
+  };
+
   const cross = (event: LedgerEvent & { kind: 'cross' }): void => {
+    if (calm) {
+      calmCross(event);
+      return;
+    }
     const before = flip(event.face);
     const exit = railPoint(event.from, event.y);
     const first = !crossed.has(event.discId);
@@ -187,6 +205,7 @@ export function createDirector(options: DirectorOptions): Director {
         view.flashPeg(event.pegId, part ? 1.5 : 1);
         const at = contactPoint(event.pegId, event.discId);
         sparks(at, view.pegGlow(event.pegId), part ? 20 : 7, part ? 1.8 : 1.1);
+        if (calm) break;
         popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
         if (part) rig.shake(0.1);
         break;
@@ -200,7 +219,7 @@ export function createDirector(options: DirectorOptions): Director {
             view.pegGlow(event.sourcePegId),
           );
         }
-        popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
+        if (!calm) popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
         break;
       }
       case 'cross':
@@ -213,13 +232,13 @@ export function createDirector(options: DirectorOptions): Director {
           .clone()
           .setZ(DISC_Z + 0.05);
         if (!prefs.reducedMotion) particles.ring(at, zAxis, FACE_GLOW[event.face], 0.3);
-        flash(FACE_GLOW[event.face], 'centre', 0.15);
+        if (!calm) flash(FACE_GLOW[event.face], 'centre', 0.15);
         break;
       }
       case 'split': {
         view.flashPeg(event.pegId, 1.6);
         sparks(view.pegPosition(event.pegId).clone().setZ(0.2), PART_COLORS.splitterPrism, 28, 2.2);
-        rig.shake(0.15);
+        if (!calm) rig.shake(0.15);
         break;
       }
       case 'stitchCharge':
@@ -262,6 +281,7 @@ export function createDirector(options: DirectorOptions): Director {
             gravity: event.row === 'bottom' ? 5 : -5,
           });
         }
+        if (calm) break;
         popups.score(at, event.ops, event.cash, true);
         rig.shake(0.18);
         break;
@@ -285,6 +305,9 @@ export function createDirector(options: DirectorOptions): Director {
     },
     startDrop() {
       crossed.clear();
+    },
+    setCalm(next) {
+      calm = next;
     },
     reset() {
       windows.length = 0;

@@ -1,5 +1,5 @@
 {
-  "name": "mobius-plonk",
+  "name": "plonk",
   "private": true,
   "version": "0.1.0",
   "description": "Roguelike pachinko-style score-attack game on a board with a half-twist.",

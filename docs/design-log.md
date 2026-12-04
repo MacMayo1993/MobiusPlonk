@@ -6,6 +6,61 @@ two disagree.
 
 ## 2026-12-04
 
+### PLONK, and the Mint as home
+
+The game is called **PLONK**. The repository and the GitHub Pages address keep their old name,
+and saves made under the old name still load. "Möbius" stays as the name of the geometry and of
+the top chip tier.
+
+The game now opens on a title screen, and entering goes to **the Mint**, an idle and merge home
+screen built on the same board. Contracts (the five-round score attack) start from the Mint and
+return to it. This replaces GDD §7's Night Mint (blueprints archived after a Contract, brass
+accruing overnight) as the place where idle progress lives; stamping a Contract's board into the
+Mint brings that idea back in a later step.
+
+![Phone screens, left to right: the PLONK title screen, the Mint with a chip being dragged onto another of its tier, the upgrades drawer, and a late Mint with all nine tiers in the rack and gem chips on the board](mint.jpg)
+
+- **The hopper.** Chips wait in a rack under the board and drop on their own, one every 2.4 s
+  at first, down the chute the player picks. Every drop is a real single-chip drop on the Mint's
+  board, simulated from the Mint's own seed stream (`(mintSeed, 'mint', drop number)`), so the
+  rules, the seam and the bins are the Contract's. A chip in the air comes back to its slot
+  when it lands, and the hopper skips it until then. A tap on the board, Space or the Drop key
+  releases the next chip at once. At most eight chips fly at a time.
+- **Brass.** A drop pays its payout × the chip's tier value ÷ 100, doubled if the chip
+  physically crossed the seam, plus Polish and level bonuses (rounded half up, at least 1). Like
+  a Contract drop, it is banked and saved the moment the chip leaves the hopper; the bank on
+  screen counts it when the chip lands, with a popup at the bin.
+- **Tiers.** Bronze → Silver → Gold → Sapphire → Ruby → Amethyst → Emerald → Diamond →
+  Möbius. Two chips of a tier merge into one of the next, worth three times as much: drag one
+  onto the other, tap one then the other, or press Merge for the lowest pair. Gold is open from
+  the start; each tier after it opens at a Mint level (3, 5, 7, …, 13). A chip's faces stay
+  cobalt and vermilion; its tier shows in the bezel metal and the ring inlaid in each face, and
+  gem tiers glow.
+- **What brass buys**, all for the Mint only:
+
+  | Purchase                       | First price | Each time | Limit     | Opens at |
+  | ------------------------------ | ----------- | --------- | --------- | -------- |
+  | Bronze chip                    | 50          | ×1.2      | rack room | level 1  |
+  | Rack slot (6 to start)         | 500         | ×2.5      | 12 slots  | level 1  |
+  | Hopper (−12% between chips)    | 200         | ×2.2      | 10 levels | level 2  |
+  | Polish (+20% brass every drop) | 1,000       | ×2.6      | 20 levels | level 4  |
+
+- **Levels.** Lifetime brass sets the Mint level (thresholds from 150 to 1.5 billion over 15
+  levels). Each level adds 10% to every drop and opens something: a tier, the hopper, Polish.
+- **Fair to Contracts.** Nothing bought in the Mint reaches a Contract. Every Contract starts
+  from the same board with the same cash, so records and seeded runs stay comparable.
+- **Pacing.** A simulated player who merges and buys at once reaches level 5 in about 3
+  minutes, level 8 in about 10, level 10 in about 35 and level 12 in about 3 hours. Real players
+  will be slower; the numbers live in `core/content/mint.ts`.
+- **Effects.** With several chips in the air the board stays calm: crossings flash both rails
+  without the band ride or slow motion, and per-peg score popups give way to one brass popup
+  per landing.
+- **No ads** for now. GDD §9's rewarded Mint claim is on hold.
+
+Still to come, in order: brass earned while away and a return screen; stamping a Contract's board
+into the Mint; turning the band (a reset for Twist tokens, around level 12–15); a Seam storm event
+and a daily Contract.
+
 ### A glass board and a new look
 
 The first pass looked generic: an opaque cream board hid the band except during a crossing, the

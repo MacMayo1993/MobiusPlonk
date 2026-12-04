@@ -168,7 +168,10 @@ export function tunnelTexture(): THREE.CanvasTexture {
  * ring, fine engraving, and the face's mark in white (GDD §8: cobalt one dot, vermilion two
  * bars). The canvas edge is the face's edge.
  */
-export function chipFaceTexture(face: Face): THREE.CanvasTexture {
+export function chipFaceTexture(
+  face: Face,
+  ring: readonly string[] = ['#f0c46a'],
+): THREE.CanvasTexture {
   const size = 256;
   const c = size / 2;
   const [canvas, g] = surface(size, size);
@@ -193,12 +196,15 @@ export function chipFaceTexture(face: Face): THREE.CanvasTexture {
     g.fill();
     g.restore();
   }
-  // Inlaid brass ring and engraving.
-  g.strokeStyle = '#f0c46a';
-  g.lineWidth = 7;
-  g.beginPath();
-  g.arc(c, c, c * 0.7, 0, Math.PI * 2);
-  g.stroke();
+  // Inlaid ring (brass, or a Mint tier's colours, each taking an equal arc) and engraving.
+  g.lineWidth = ring.length > 1 || ring[0] !== '#f0c46a' ? 22 : 7;
+  ring.forEach((colour, i) => {
+    g.strokeStyle = colour;
+    g.beginPath();
+    const turn = (Math.PI * 2) / ring.length;
+    g.arc(c, c, c * 0.7, -Math.PI / 2 + i * turn, -Math.PI / 2 + (i + 1) * turn);
+    g.stroke();
+  });
   g.strokeStyle = 'rgba(0,0,0,0.28)';
   g.lineWidth = 2;
   for (const r of [0.62, 0.76]) {

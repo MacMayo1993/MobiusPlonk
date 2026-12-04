@@ -1,13 +1,12 @@
 import { button, el } from './dom.ts';
 
 export interface MenuModel {
-  /** A one-line summary of the saved Contract, or null when there is none. */
-  readonly saved: string | null;
+  /** A one-line summary of the Mint ("Lv 3 · 1,234 brass"). */
+  readonly mint: string;
 }
 
 export interface MenuHandlers {
-  onContinue(): void;
-  onNewContract(): void;
+  onEnter(): void;
   onHelp(): void;
   onSettings(): void;
   onRecords(): void;
@@ -29,15 +28,23 @@ function item(label: string, detail: string, onClick: () => void): HTMLButtonEle
 
 /**
  * The title screen: the name set large over the cabinet, which keeps playing demo drops, and a
- * numbered list of what to do. Numbers come from a CSS counter, so they close up when Continue
- * is hidden.
+ * numbered list of what to do. Entering goes to the Mint, where Contracts start.
  */
 export function mountMenu(root: HTMLElement, handlers: MenuHandlers, version: string): Menu {
   const element = el('div', 'menu');
   element.hidden = true;
   const title = el('header', 'menu-title');
   const logo = el('h1', 'logo');
-  logo.append(el('span', 'logo-mobius', 'Möbius'), el('span', 'logo-plonk', 'Plonk'));
+  logo.setAttribute('aria-label', 'PLONK');
+  const word = el('span', 'logo-plonk');
+  word.setAttribute('aria-hidden', 'true');
+  // One letter per span, so the word can turn over a letter at a time.
+  [...'PLONK'].forEach((letter, i) => {
+    const node = el('span', 'logo-letter', letter);
+    node.style.setProperty('--i', String(i));
+    word.append(node);
+  });
+  logo.append(word);
   const strap = el('p', 'menu-strap');
   strap.append(
     el('span', 'strap-cobalt', 'One board'),
@@ -48,20 +55,19 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers, version: st
   );
   title.append(logo, strap);
 
-  const continueButton = item('Continue', '', () => handlers.onContinue());
-  const continueDetail = continueButton.querySelector<HTMLElement>('.menu-detail')!;
-  const fresh = item('New Contract', 'Five rounds, rising quotas', () => handlers.onNewContract());
+  const enter = item('Enter the Mint', '', () => handlers.onEnter());
+  enter.classList.add('is-primary');
+  const enterDetail = enter.querySelector<HTMLElement>('.menu-detail')!;
   const nav = el('nav', 'menu-list');
   nav.setAttribute('aria-label', 'Main menu');
   nav.append(
-    continueButton,
-    fresh,
+    enter,
     item('How to play', 'Rules, parts, relics', () => handlers.onHelp()),
     item('Settings', 'Speed, sound, motion', () => handlers.onSettings()),
     item('Records', 'Best runs on this device', () => handlers.onRecords()),
   );
   const foot = el('footer', 'menu-foot');
-  foot.append(el('span', '', version), el('span', 'menu-foot-hint', 'Esc pauses · Space drops'));
+  foot.append(el('span', '', version), el('span', 'menu-foot-hint', 'Enter to play · Space drops'));
   const panel = el('div', 'menu-panel');
   panel.append(nav, foot);
   element.append(title, el('div', 'menu-spacer'), panel);
@@ -70,13 +76,10 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers, version: st
   let shownBefore = false;
   return {
     show(model) {
-      continueButton.hidden = model.saved === null;
-      continueDetail.textContent = model.saved ?? '';
-      fresh.classList.toggle('is-primary', model.saved === null);
-      continueButton.classList.toggle('is-primary', model.saved !== null);
+      enterDetail.textContent = model.mint;
       element.hidden = false;
       // Keep focus on the menu when returning to it; on first load leave the page unfocused.
-      if (shownBefore) (model.saved ? continueButton : fresh).focus();
+      if (shownBefore) enter.focus();
       shownBefore = true;
     },
     hide() {

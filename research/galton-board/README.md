@@ -44,7 +44,7 @@ On the open line a return at step $2m$ needs exactly $m$ right steps. Its probab
 
 The technical paper also uses complex numbers to describe a lap around the board. Write a wave as $e^{iqx}$. The parity contrast changes sign after one lap, so $e^{iqW}=-1$. This gives the allowed angles $q=(2k+1)\pi/W$. A disc's face takes only two values. A quaternion could describe the orientation of a 3-D rendered disc, but the probability calculation only needs the face and the column.
 
-## Using the reference in Möbius Plonk
+## Using the reference in PLONK
 
 - **Test the seam.** Crossing in either direction toggles the face exactly once. An immediate return across the seam restores the original face. At width two the two possible steps lead to the same column but only one crosses the seam. Use the attempted step and starting column to distinguish them.
 - **Check a fair test board.** Give each starting column equal weight, turn off peg effects and use one independent fair choice per row. Across the four starts and all 32 five-step strings, the row-four/row-five face pairs are FF = 60, FB = 20, BF = 12 and BB = 36. This is a deterministic test fixture.

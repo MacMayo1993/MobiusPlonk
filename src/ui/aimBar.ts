@@ -8,6 +8,8 @@ export interface AimModel {
   readonly action: DropAction;
   /** The Twin Hopper's last drop launches two discs. */
   readonly twin: boolean;
+  /** Chutes can be changed (default: only when a drop can start). */
+  readonly chutesEnabled?: boolean;
 }
 
 export interface AimHandlers {
@@ -43,7 +45,7 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
     update(model) {
       chuteButtons.forEach((node, i) => {
         node.setAttribute('aria-pressed', String(i === model.chute));
-        node.disabled = model.action !== 'drop';
+        node.disabled = !(model.chutesEnabled ?? model.action === 'drop');
       });
       dropLabel.textContent =
         model.action === 'skip'

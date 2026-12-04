@@ -21,6 +21,8 @@ export interface CabinetView {
   readonly root: THREE.Group;
   setSelectedChute(index: number): void;
   setIdleDiscVisible(visible: boolean): void;
+  /** The idle disc's finish: a Mint tier, or undefined for the Contract chip. */
+  setIdleFinish(finish: number | undefined): void;
   setPlacements(placements: ReadonlyMap<number, PartId>): void;
   /** Light a peg up; strength 1 is a direct hit. */
   flashPeg(pegId: number, strength?: number): void;
@@ -48,7 +50,7 @@ export interface SocketMark {
 export interface CabinetViewOptions {
   readonly prefs: Prefs;
   /** Builds a disc mesh (shared with drop playback so both look the same). */
-  readonly makeDisc: () => THREE.Object3D;
+  readonly makeDisc: (finish?: number) => THREE.Object3D;
 }
 
 interface Rail {
@@ -363,7 +365,8 @@ export function createCabinetView(
   }
 
   // Idle disc over the selected chute, an aiming beam down the glass, and a pool of light.
-  const idleDisc = options.makeDisc();
+  let idleDisc = options.makeDisc();
+  let idleFinish: number | undefined;
   const beamLength = len(cabinet.binTop - cabinet.launchY);
   const beamMaterial = additive(FACE_GLOW[0], 0.22, beamTexture());
   const beam = new THREE.Mesh(
@@ -436,6 +439,16 @@ export function createCabinetView(
     },
     setIdleDiscVisible(visible) {
       idle.visible = visible;
+    },
+    setIdleFinish(finish) {
+      if (finish === idleFinish) return;
+      idleFinish = finish;
+      const next = options.makeDisc(finish);
+      next.position.copy(idleDisc.position);
+      next.rotation.copy(idleDisc.rotation);
+      idle.remove(idleDisc);
+      idle.add(next);
+      idleDisc = next;
     },
     setPlacements(placements) {
       for (const peg of pegs) {

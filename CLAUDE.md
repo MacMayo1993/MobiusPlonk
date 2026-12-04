@@ -1,4 +1,4 @@
-# Möbius Plonk
+# PLONK
 
 Roguelike score-attack game on a pachinko-style board with a half-twist. TypeScript, three.js, Vite.
 
@@ -18,6 +18,7 @@ Roguelike score-attack game on a pachinko-style board with a half-twist. TypeScr
 
 - `src/core` is pure: no DOM, no three, no host globals, no `Math.random`, no clock reads, no
   `Math.sin`/`cos`/`pow`/`hypot`/`exp` (ESLint enforces this). Use `+ - * /` and `Math.sqrt`.
+  `src/meta` (the Mint) follows the same rules and imports only `core`.
 - Gameplay randomness only from `deriveSeed` streams in `core/rng.ts`. Previews and practice shots
   never use a real drop's stream. Effects randomness lives in `render`.
 - The multiplier is integer thousandths; all rounding goes through `core/fixed.ts` (half up).
