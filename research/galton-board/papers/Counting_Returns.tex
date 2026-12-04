@@ -1,0 +1,146 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=.93in,top=.78in,bottom=.85in]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,hyperref}
+\hypersetup{hidelinks,pdftitle={Counting Returns with a Möbius Galton Board},pdfauthor={Mac Mayo}}
+\newcommand{\E}{\mathbb E}
+\raggedbottom
+\begin{document}
+\begin{center}
+{\LARGE\bfseries Counting Returns with a M\"obius Galton Board\par}
+\vspace{5pt}
+{\large A four-column experiment in random walks\par}
+\vspace{8pt}
+Mac Mayo \quad{\small$\cdot$\quad December 2026}
+\end{center}
+
+\section*{1 \quad Six paths come home}
+Stand a token on zero. Toss a fair coin four times. On heads, move the token one place right. On tails, move it one place left. There are sixteen equally likely paths. To finish at zero, the token must take two steps each way. Six paths do that.
+
+Now draw walls at $-2$ and $+2$. Stop the token as soon as it touches either wall. Which of the six returns can still happen? Look at the first two steps. Two lefts hit the left wall. Two rights hit the right wall. Four paths reach zero at step four without ever touching a wall.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=.96\linewidth]{figures/six_return_paths.pdf}
+\caption{The six four-step paths that return when the walls are absent. Vertical position is the token's location. Horizontal lines at $-2$ and $+2$ mark the walls. A cross marks absorption. Dots beyond a cross show where the unrestricted token would have gone.}
+\end{figure}
+
+The chance of returning at step four is $6/16$ on the open line and $4/16$ with the walls. We divide by all sixteen original paths in both experiments. A stopped token still counts as a trial.
+
+This article builds a second way to measure $4/16$. A disc on a four-column board keeps moving and turns over when it crosses one marked edge. Count how many discs show their back face on row four, then count the same discs again on row five. Four times the change in the back-face fraction gives the return probability we just counted. The next page shows exactly which face changes enter that measurement. The subsequent argument explains why it works at other rows and widths.
+
+\newpage
+\section*{2 \quad A board that records crossings}
+Label four columns $0,1,2,3$. The next column to the right of 3 is 0, and the next column to the left of 0 is 3. Call the edge joining 3 and 0 the \emph{seam}. A disc moves one column left or right at each row. Ordinary edges preserve the visible face. The seam flips it in either direction. A second crossing restores the original face. This reversal after a trip around the board is the M\"obius rule.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=.87\linewidth]{figures/four_column_states.pdf}
+\caption{Each circle gives the column number, and its row gives the visible face. At every circle the disc chooses either neighboring circle with equal probability. The dashed edges implement the same physical seam for the two possible starting faces.}
+\end{figure}
+
+Start every disc front up. Use each starting column equally often. Write $I_h=1$ if a disc shows its back after $h$ steps and $I_h=0$ otherwise. Count the launch as row zero. For one disc the change $X=I_5-I_4$ is $+1$ for front to back, $-1$ for back to front, and zero for a face that stays the same. Averaging $X$ gives the net change in the back-face fraction.
+
+\begin{table}[ht]
+\centering\small
+\caption{Every starting column paired with every five-step sequence gives $4\times 2^5=128$ equally likely cases. These are exact counts.}
+\vspace{3pt}
+\begin{tabular}{lrrr}
+\toprule
+Face on row 4 & Front on row 5 & Back on row 5 & Total\\
+\midrule
+Front & 60 & 20 & 80\\
+Back & 12 & 36 & 48\\
+\midrule
+Total & 72 & 56 & 128\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Twenty discs turn to the back and twelve turn to the front. The net gain is $8/128=1/16$. Equivalently, the back fraction goes from $48/128=3/8$ to $56/128=7/16$. The promised result is
+\[
+ \boxed{\quad 4\times\frac{20-12}{128}=\frac4{16}.\quad}
+\]
+The two machines can give different outcomes on the same sequence. Start a disc in column 0 and take right, right, left, left, left. The token on the line stops on its second step. The disc returns front up to column 0 on row four, then crosses left through the seam and scores $+1$. The equality concerns the averages over the specified launches and steps.
+
+\newpage
+\section*{3 \quad Why the counts agree at any even width}
+Suppose the board has an even number $W=2L$ of columns, with $W\ge2$. Place the comparison walls at $-L$ and $+L$. Steps are independent and fair. The disc starts front up in a uniformly selected column. At width two the leftward and rightward edges are distinguished even though both lead to the same neighboring column.
+
+Let $p_h=\Pr(I_h=1)$ be the board's back-face fraction after $h$ steps. On the line, let $S_h$ be the position at step $h$ for a walker starting at zero, and let $\tau_L$ be the first time it touches a wall. Then
+\begin{equation}
+ \boxed{D_h:=W(p_{h+1}-p_h)=\Pr(S_h=0,\ \tau_L>h).}
+ \label{eq:main}
+\end{equation}
+The extra board row on the left matters. It measures the change from row $h$ to row $h+1$. Read the walk on the right at step $h$.
+
+\paragraph{First count the possible starting columns.}
+Unroll the board onto a line and fix the disc's net displacement $d$. If $0\le d\le W$, exactly the last $d$ starting columns finish showing the back face. An excursion across the seam and back cancels two flips. Moving a net $2W$ columns preserves the final face, and reversing $d$ gives the same count by symmetry. Consequently the number of starting columns finishing back up is the triangular sequence
+\[
+ a(d)=\min_{j\in\mathbb Z}|d-2jW|,\qquad Wp_h=\E[a(S_h)] .
+\]
+At each integer $d$ define $g(d)=[a(d-1)+a(d+1)]/2-a(d)$. Along a straight segment $g(d)=0$. At a trough $g=1$, and at a peak $g=-1$. Thus $g(jW)=(-1)^j$, and $g=0$ elsewhere. Averaging over the next step gives $D_h=\E[g(S_h)]$.
+
+\paragraph{Where do the absorbing walls come from?}
+Define $v_h(x)=\E[g(x+S_h)]$. Fair steps give the recurrence $v_{h+1}(x)=[v_h(x-1)+v_h(x+1)]/2$. The sequence $g$ is even and changes sign under a shift of $W=2L$. In particular $g(L+j)=-g(L-j)$, with the same cancellation about $-L$. Symmetry of the steps gives $v_h(L)=v_h(-L)=0$ for every $h$. Inside those walls the initial value $v_0$ is one at zero and zero elsewhere.
+
+The probability that a walker started at $x$ is at zero after exactly $h$ steps and has avoided both walls satisfies this same recurrence, initial condition, and zero boundary values. Induction gives equality at every row. Taking $x=0$ proves Eq.~\eqref{eq:main}. The absorbing interval is a classical random-walk problem \cite{feller}. Here the two faces and the one-row difference supply the boundary values through cancellation.
+
+\paragraph{Watch the cancellation.}
+At width four, $g$ gives weight $+1$ at zero, $-1$ at $\pm4$, and zero at $\pm2$. Reflect the steps after the first wall hit. RRLL pairs with RRRR, and LLRR with LLLL. Each pair has equal probability and opposite weights. The signed count is $6-1-1=4$ out of sixteen.
+
+\paragraph{Where the assumptions enter.}
+At odd width $W=3$, $D_3=-1/4$. Fair steps also matter. At $W=4$, $h=2$, with independent right steps of probability $3/4$, the scaled board increment is $5/8$ and the wall return probability is $3/8$.
+
+\newpage
+\section*{4 \quad The first experiment}
+On the unrestricted line, a walker that touches a wall needs at least $L$ steps to get there and $L$ more to come home. Before $L+L=W$ steps, placing the walls cannot remove a return. At exactly $W$ steps the walls remove two paths, each going straight to one wall and straight back. The board's scaled increment therefore obeys
+\[
+ D_h=\Pr(S_h=0)\quad(0\le h<W),\qquad
+ D_W=\Pr(S_W=0)-2^{1-W}.
+\]
+A disc may cross the seam on its very first step. The first change at $h=W$ concerns the population increment. This gives a control we can build. Widen the board to eight columns and read the same rows, four and five. A four-step walk can touch a wall at $\pm4$, but it needs eight steps to get there and back. All six four-step returns survive. Thus $D_4=6/16$ at width eight and $D_4=4/16$ at width four. The difference of $2/16$ counts precisely the two returns lost on the narrow board.
+
+\paragraph{Read two faces on the same disc.}
+Four columns suffice to see both surviving and lost returns. A proposed apparatus uses a disc with visibly distinct faces, shallow guides that preserve the face on ordinary paths, and a half-twisted guide at the seam. Direct discs through the seam in both directions and record whether they invert. A clean flip can still send the disc into the next peg at an angle. Alternate twisted and untwisted inserts feeding the same peg. For each incoming direction, count how often the next step goes right with each insert. Pooling the two directions could hide equal and opposite biases.
+
+For a trial with 4,096 independent launches, assign exactly 1,024 to each column in shuffled blocks. The expected value of $X=I_5-I_4$ by starting column is $(1/8,0,0,1/8)$. These values explain why equal allocation matters. A surplus of launches from the outside columns increases the apparent effect. Keep disc ID, starting column, both face readings, and any failed or unreadable passage.
+
+For valid paired observations in column $j$, let $\bar X_j$ be the mean of $X$, $s_j^2$ its sample variance and $n_j$ its count. Compute
+\[
+ \widehat\Delta=\tfrac14\sum_{j=0}^{3}\bar X_j,\qquad
+ \widehat{\mathrm{SE}}(\widehat\Delta)
+ =\tfrac14\sqrt{\sum_{j=0}^{3}s_j^2/n_j}.
+\]
+Under ideal routing, $\E[X^2\mid j]=1/4$ in every column. With the planned allocation and complete readings the standard error is $0.00769$. The board predicts $\Delta=1/16=6.25\%$. Using the unrestricted return count instead would give $(6/16)/4=3/32=9.375\%$. The gap is $1/32$, about four ideal standard errors. These are design values. An actual run measures its own routing errors, missingness and uncertainty.
+
+\paragraph{What the two displays should show.}
+The board shows the signed face changes. The line shows surviving returns divided by all launches. Compare $4\widehat\Delta$ with the line fraction. A deterministic enumeration can first reproduce the exact counts on page two. A random batch then shows the amount those counts can fluctuate. Reproducible deviations in the apparatus call for checking launch balance, serial dependence of steps, direction-specific flipping and face-read errors.
+
+\newpage
+\section*{5 \quad From four steps to diffusion}
+\paragraph{Where half order comes from.}
+On an unrestricted line a return at step $2m$ requires $m$ steps in each direction. Reading at successive even steps gives return probabilities $1,\ 1/2,\ 3/8,\ 5/16,\ldots$, with coefficient $b_m=\binom{2m}{m}/4^m$. A compact way to record them is the generating function
+\[
+ \sum_{m=0}^\infty b_m u^m=(1-u)^{-1/2},\qquad |u|<1 .
+\]
+To see the meaning of the exponent, imagine feeding a sequence of inputs into a filter whose successive weights are the $b_m$. Passing it through that filter twice multiplies the generating functions. The result $(1-u)^{-1}$ has every coefficient equal to one, the rule for an ordinary running sum. One pass is therefore a discrete \emph{half-integral} \cite{li}. The even-width board reproduces these weights exactly while $2m<W$. At $2m=W$ the walls remove the two straight out-and-back returns.
+
+\paragraph{What happens as the walls move apart?}
+For readers who want the limiting shape, define $B_W(u)=\sum_{m\ge0}D_{2m}u^m$. Discounting later returns with $0<u<1$ makes this a weighted count. Put $z=\sqrt u$ and let $G(x)$ be the sum of $z^h$ times the probability that the wall walk, started at $x$, is at zero and still active after $h$ steps. Every return at zero from zero occurs at an even time, so $G(0)=B_W(u)$. The first step gives
+\[
+ G(x)=\mathbf1_{\{x=0\}}+\tfrac{z}{2}[G(x-1)+G(x+1)],\qquad G(\pm L)=0 .
+\]
+Set $\cosh\gamma=1/z$. A solution satisfying symmetry and both walls is $G(x)=C\sinh[(L-|x|)\gamma]$. Substitution at zero gives
+\[
+ B_W(u)=\frac{\tanh(L\gamma)}{\sqrt{1-u}},\qquad B_W(1)=L .
+\]
+With $u=\exp(-\eta/L^2)$ and $\eta>0$ fixed, $L\gamma\to\sqrt\eta$ and $L\sqrt{1-u}\to\sqrt\eta$. Consequently $B_W(u)/L\to\tanh(\sqrt\eta)/\sqrt\eta$. This same normalized function describes diffusion through a finite slab driven by flux at one face with the far-face value held fixed \cite{warburg}. The quadratic time scale means doubling the distance to a wall multiplies the characteristic number of steps by four.
+
+The four-column experiment tests the earliest finite-width correction. The half-integral weights and the diffusion limit explain what that small count belongs to. Measuring the later curve requires more rows and a separate uncertainty analysis.
+
+\begin{thebibliography}{9}\small\raggedright
+\bibitem{feller} W. Feller, \emph{An Introduction to Probability Theory and Its Applications}, Vol.~I, 3rd ed., Wiley (1968), Ch.~XIV.
+\bibitem{li} L. Li and J.-G. Liu, A note on deconvolution with completely monotone sequences and discrete fractional calculus, \emph{Q. Appl. Math.} 76, 189--198 (2018). \href{https://doi.org/10.1090/qam/1479}{doi:10.1090/qam/1479}.
+\bibitem{warburg} W. Li et al., Model reduction of fractional impedance spectra for time--frequency analysis of batteries, fuel cells, and supercapacitors, \emph{Carbon Energy} 6, e360 (2024). \href{https://doi.org/10.1002/cey2.360}{doi:10.1002/cey2.360}.
+\end{thebibliography}
+\end{document}

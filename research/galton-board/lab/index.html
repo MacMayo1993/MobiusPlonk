@@ -1,0 +1,2455 @@
+<!doctype html>
+<!-- prettier-ignore -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Counting Returns · The reflection experiment</title>
+  <style>
+    :root {
+      --bg-paper: #faf8f4;
+      --bg-card: #ffffff;
+      --bg-subtle: #f3efe6;
+      --ink: #1c242b;
+      --ink-muted: #5a6570;
+      --border: #ddd6c7;
+      --border-strong: #c5bca9;
+      --cobalt: #1d5fa7;
+      --cobalt-soft: rgba(29, 95, 167, 0.10);
+      --vermilion: #d95d24;
+      --vermilion-soft: rgba(217, 93, 36, 0.12);
+      --teal: #0e7a6d;
+      --teal-soft: rgba(14, 122, 109, 0.11);
+      --rust: #c44d27;
+      --rust-soft: rgba(196, 77, 39, 0.12);
+      --amber: #b86b11;
+      --amber-soft: rgba(184, 107, 17, 0.12);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-serif: Georgia, "Times New Roman", serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg-paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Laboratory Bar */
+    header {
+      background: rgba(250, 248, 244, 0.96);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .header-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand h1 {
+      font-family: var(--font-serif);
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+
+    .brand .subtitle {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+
+    .eq-pill {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 999px;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .top-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .control-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px 6px;
+    }
+
+    .control-label {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      padding: 0 4px;
+    }
+
+    button {
+      font-family: var(--font-sans);
+      cursor: pointer;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink);
+      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .seg-btn {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 4px;
+      color: var(--ink-muted);
+      position: relative;
+    }
+
+    .seg-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--ink);
+    }
+
+    .seg-btn.featured {
+      color: var(--ink);
+      border-color: var(--border);
+    }
+
+    .seg-btn.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+
+    .btn {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      background: var(--bg-subtle);
+    }
+
+    .btn-primary {
+      background: var(--cobalt);
+      border-color: var(--cobalt);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: #174d88;
+      border-color: #174d88;
+    }
+
+    .btn-accent {
+      background: var(--amber-soft);
+      border-color: rgba(184, 107, 17, 0.45);
+      color: #8a4f0a;
+    }
+
+    .btn-accent:hover {
+      background: rgba(184, 107, 17, 0.20);
+    }
+
+    .btn-walls-on {
+      background: var(--teal-soft);
+      border-color: rgba(14, 122, 109, 0.45);
+      color: var(--teal);
+    }
+
+    .btn-walls-off {
+      background: var(--rust-soft);
+      border-color: rgba(196, 77, 39, 0.45);
+      color: var(--rust);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Main Container */
+    main {
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 16px 18px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Stage Grid */
+    .stage-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 960px) {
+      .stage-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .panel-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .panel-meta {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+    }
+
+    .target-pill {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+    }
+
+    .target-pill.board { color: var(--cobalt); border-color: rgba(29, 95, 167, 0.35); }
+    .target-pill.line { color: var(--teal); border-color: rgba(14, 122, 109, 0.35); }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 340px;
+      background: var(--bg-card);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .panel-footer {
+      padding: 8px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-paper);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+
+    .score-badge {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+      background: var(--bg-subtle);
+      color: var(--ink-muted);
+      border: 1px solid var(--border);
+    }
+
+    .score-badge.pos { background: var(--vermilion-soft); color: var(--vermilion); border-color: rgba(217, 93, 36, 0.35); }
+    .score-badge.neg { background: var(--cobalt-soft); color: var(--cobalt); border-color: rgba(29, 95, 167, 0.35); }
+    .score-badge.ret { background: var(--teal-soft); color: var(--teal); border-color: rgba(14, 122, 109, 0.35); }
+    .score-badge.stop { background: var(--rust-soft); color: var(--rust); border-color: rgba(196, 77, 39, 0.35); }
+
+    /* Playback & 16-Path Card */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .playback-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .playback-left, .playback-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .path-readout {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--cobalt);
+      background: var(--cobalt-soft);
+      padding: 4px 9px;
+      border-radius: var(--radius-sm);
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      width: 100%;
+    }
+
+    /* 16-Path Grid */
+    .path-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .path-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .legend-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.73rem;
+      font-weight: 600;
+    }
+
+    .legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    .legend-pill.teal { background: var(--teal-soft); color: var(--teal); border-color: rgba(14, 122, 109, 0.35); }
+    .legend-pill.rust { background: var(--rust-soft); color: var(--rust); border-color: rgba(196, 77, 39, 0.35); }
+
+    .path-grid {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    @media (max-width: 760px) {
+      .path-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+
+    .path-btn {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 6px 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-paper);
+      color: var(--ink-muted);
+      text-align: center;
+    }
+
+    .path-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--ink);
+    }
+
+    .path-btn.survives {
+      background: var(--teal-soft);
+      border-color: rgba(14, 122, 109, 0.45);
+      color: var(--teal);
+    }
+
+    .path-btn.stopped-ret {
+      background: var(--rust-soft);
+      border-color: rgba(196, 77, 39, 0.45);
+      color: var(--rust);
+    }
+
+    .path-btn.selected {
+      box-shadow: 0 0 0 2px var(--cobalt);
+      border-color: var(--cobalt);
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    /* Batch & Convergence Section */
+    .ensemble-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 960px) {
+      .ensemble-grid { grid-template-columns: 1fr; }
+    }
+
+    .status-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+    }
+
+    .status-banner.match {
+      background: var(--teal-soft);
+      border-color: rgba(14, 122, 109, 0.35);
+      color: var(--teal);
+    }
+
+    .status-banner.diverge {
+      background: var(--rust-soft);
+      border-color: rgba(196, 77, 39, 0.40);
+      color: var(--rust);
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 680px) {
+      .telemetry-grid { grid-template-columns: 1fr; }
+    }
+
+    .tele-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-paper);
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+    }
+
+    .tele-title {
+      font-family: var(--font-sans);
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 2px;
+    }
+
+    .tele-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .tele-row span:first-child { color: var(--ink-muted); }
+    .tele-row.strong {
+      border-top: 1px solid var(--border);
+      padding-top: 5px;
+      margin-top: 2px;
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 215px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-paper);
+    }
+
+    /* Acceptance Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(28, 36, 43, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      max-width: 560px;
+      width: 100%;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(28, 36, 43, 0.22);
+    }
+
+    .modal-head {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .check-row {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      background: var(--bg-paper);
+    }
+
+    .check-row.pass { border-left: 4px solid var(--teal); }
+    .check-row.fail { border-left: 4px solid var(--rust); }
+
+    .check-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-family: var(--font-sans);
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+
+    .badge-pass { background: var(--teal); color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.68rem; }
+    .badge-fail { background: var(--rust); color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.68rem; }
+
+    .hidden { display: none !important; }
+[hidden]{display:none!important}
+header{position:static}
+:focus-visible{outline:3px solid #155ba0;outline-offset:3px}
+.opening{display:grid;grid-template-columns:1fr 1fr;gap:clamp(18px,4vw,64px);align-items:center;padding:18px 6px 14px}
+.opening h2{font:600 clamp(1.65rem,3.2vw,2.85rem)/1.06 var(--font-serif);letter-spacing:-.035em;max-width:19em;margin:0 0 10px}
+.opening p,.strip p,.pair-box p,.bias-controls p{font-size:.89rem;line-height:1.48;margin:5px 0 8px;max-width:75ch}
+.theorem{border-left:3px solid var(--teal);padding-left:17px}.theorem p{font-size:.82rem}
+.formula{font:600 clamp(.9rem,1.65vw,1.24rem)/1.5 var(--font-serif);overflow-wrap:anywhere}
+.actions,.miniheading{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.miniheading{justify-content:space-between}.actions{margin-top:7px}
+.strip{background:#f8f6ef;padding:10px 14px;border-top:1px solid var(--border)}
+h3,.pair-box caption{font:600 1.04rem/1.25 var(--font-serif);color:var(--ink)}
+.strip-wrap{height:66px;position:relative}.strip-wrap canvas{width:100%;height:100%;display:block}
+.strip p,.pair-box td,.pair-box th,.pair-box details,.research small{font-size:.79rem}
+.strip p{margin:2px 0}.compact{padding:4px 9px}
+.pair-box{display:grid;grid-template-columns:1.1fr 1fr;gap:22px;border-top:1px solid var(--border);margin-top:14px;padding:14px 2px 0}
+.pair-box table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.pair-box th,.pair-box td{text-align:right;padding:3px 8px;border-bottom:1px solid var(--border)}
+.pair-box th:first-child{text-align:left}.pair-box caption{text-align:left;margin-bottom:6px}
+.pair-box tr.chosen{background:#ffedce}.pair-box tfoot{color:#125a52;font-weight:bold}
+#signed-ledger p{font-size:.76rem;color:var(--ink-muted)}#pair-count{font-weight:650;color:#18594e}
+#pair-prompt{min-height:2.7em}.pair-box summary,.research summary{cursor:pointer}
+.research>summary{font:600 1.12rem var(--font-serif)}.research small{font-family:var(--font-sans);font-weight:400;color:var(--ink-muted);margin-left:8px}
+.bias-controls{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;padding:16px 0;margin:12px 0;border-block:1px solid var(--border)}
+.bias-controls label{font-size:.85rem;font-weight:600}.bias-controls input{display:block;width:100%;accent-color:var(--cobalt)}
+#bias-result{grid-column:1/-1;font-weight:650;color:var(--cobalt)}.btn:disabled{opacity:.55;cursor:default}
+#research .ensemble-grid{min-width:0}.panel,.miniheading,.panel-title-wrap{min-width:0}.panel-footer{flex-wrap:wrap}
+.path-btn.partner{outline:2px dashed #b86b11;outline-offset:-3px}.path-btn.selected{outline:2px solid var(--cobalt);outline-offset:-2px}
+@media(max-width:760px){.opening,.pair-box,.bias-controls{grid-template-columns:1fr}.opening{gap:12px;padding:4px 0}.panel-header{flex-wrap:wrap}.research small{display:block;margin:5px 0 0}.opening h2{font-size:1.85rem}.stage-grid{grid-template-columns:minmax(0,1fr)}main{padding:10px}.header-inner{padding:8px 10px}.actions .btn{min-height:36px}.pair-box{gap:12px}}
+@media (max-width: 760px){
+  .stage-grid{gap:0;scroll-margin-top:6px}
+  .stage-grid>.panel{display:contents}
+  .stage-grid .canvas-wrap{height:176px;border-inline:1px solid var(--border)}
+  .stage-grid .panel-header,.stage-grid .panel-footer{padding:5px 8px;gap:4px}
+  .stage-grid .panel:first-child .panel-header{order:1}
+  .stage-grid .panel:first-child .canvas-wrap{order:2}
+  .stage-grid .panel:first-child .panel-footer{order:3}
+  .stage-grid .panel:nth-child(2) .panel-header{order:4}
+  .stage-grid .panel:nth-child(2) .canvas-wrap{order:5}
+  .stage-grid .panel:nth-child(2) .panel-footer{order:6}
+  #pair-box{order:7}.stage-grid .panel:first-child .strip{order:8}
+  #pair-prompt{min-height:0}.panel-title-wrap{gap:4px}
+}
+    .grid-ledger .path-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  </style>
+</head>
+<body>
+
+  <!-- TOP LABORATORY BAR -->
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Counting Returns</h1>
+        <span class="subtitle">The Möbius Galton Board Two-Walk Demonstration</span>
+
+      </div>
+
+      <div class="top-controls">
+        <!-- Width W Selector -->
+        <div class="control-group" role="group" aria-label="Board Width W">
+          <span class="control-label">Width W</span>
+          <button class="seg-btn" data-w="2">2</button>
+          <button class="seg-btn featured active" data-w="4">4</button>
+          <button class="seg-btn" data-w="6">6</button>
+          <button class="seg-btn featured" data-w="8">8</button>
+        </div>
+
+        <!-- Readout Row h Selector -->
+        <div class="control-group" role="group" aria-label="Readout Row h">
+          <span class="control-label">Row h</span>
+          <button class="seg-btn" data-h="2">2</button>
+          <button class="seg-btn active" data-h="4">4</button>
+          <button class="seg-btn" data-h="6">6</button>
+        </div>
+
+        <!-- Walls ON/OFF Toggle -->
+        <button id="btn-walls" class="btn btn-walls-on">
+          <span id="walls-dot" class="dot" style="background: var(--teal);"></span>
+          <span id="walls-text">Walls: ON (&plusmn;2)</span>
+        </button>
+
+        <!-- Verify Acceptance Tests -->
+        <button id="btn-verify" class="btn">Verify Acceptance Tests</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+<section class="opening" aria-labelledby="lesson-title">
+  <div>
+    <h2 id="lesson-title">Where did the two missing returns go?</h2>
+    <p>Six of sixteen paths come home after four tosses. With walls two steps away, only four can finish. Choose a path, watch it hit a wall, then reflect the steps that follow.</p>
+    <div class="actions"><button id="lesson-right" class="btn btn-primary">Watch RRLL</button><button id="lesson-left" class="btn">Watch LLRR</button></div>
+  </div>
+  <div class="theorem">
+    <div class="formula"><i>W</i>(<i>p</i><sub>h+1</sub> − <i>p</i><sub>h</sub>) = Pr(<i>S</i><sub>h</sub> = 0, τ<sub>W/2</sub> &gt; <i>h</i>)</div>
+    <p>Exact for every even width <i>W</i> ≥ 2 and integer <i>h</i> ≥ 0, with independent fair tosses and front-up discs launched uniformly across columns. A walk can touch a wall at step <i>W</i>/2. The earliest return after touching one is step <i>W</i>.</p>
+    <p><i>p</i><sub>h</sub> is the back-face fraction. The right side counts walks back at zero that have avoided both walls through step <i>h</i>.</p>
+  </div>
+</section>
+    <!-- MAIN STAGE: SIDE-BY-SIDE HIGH-DPI CANVASES -->
+    <section class="stage-grid">
+      <!-- LEFT PANEL: MÖBIUS GALTON BOARD -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <span class="panel-title">Möbius Galton Board</span>
+            <span id="board-meta" class="panel-meta">W=4 cols &middot; Readout rows 4 &rarr; 5</span>
+          </div>
+          <span id="board-target-pill" class="target-pill board">Board Target: 1/4 (0.2500)</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="canvas-board"></canvas>
+        </div>
+        <div class="panel-footer">
+          <span id="board-state-readout">Row 0 &middot; Col 0 &middot; Front (0)</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span id="board-face-transition" style="color: var(--ink-muted);">Row 4 &rarr; Row 5: &mdash;</span>
+            <span id="board-score-badge" class="score-badge">X = &mdash;</span>
+          </div>
+        </div>
+<div class="strip">
+  <div class="miniheading"><h3>Unfold the seam</h3><button class="btn compact" id="tour-strip">Trace two crossings</button></div>
+  <div class="strip-wrap"><canvas id="strip-canvas" aria-label="Unfolded columns before and after a seam crossing"></canvas></div>
+  <p id="strip-readout" aria-live="polite"></p>
+  <p>Between the two highlighted rows, count <b>+1</b> for front-to-back and <b>−1</b> for back-to-front. A disc that keeps its face scores zero.</p>
+</div>
+      </div>
+
+      <!-- RIGHT PANEL: 1D RANDOM WALK -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <span class="panel-title">1D Random Walk</span>
+            <span id="line-meta" class="panel-meta">Walls at &plusmn;2 &middot; Steps 0..4</span>
+          </div>
+          <span id="line-target-pill" class="target-pill line">Line Target: 1/4 (0.2500)</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="canvas-line"></canvas>
+        </div>
+        <div class="panel-footer">
+          <span id="line-state-readout">Step 0 &middot; Pos 0 &middot; Active</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span id="line-stop-note" style="color: var(--rust); font-weight: 600;"></span>
+            <span id="line-score-badge" class="score-badge">J = &mdash;</span>
+          </div>
+        </div>
+<div class="strip" id="pair-box">
+  <div>
+    <h3>Pair the paths</h3>
+    <p id="pair-prompt" aria-live="polite"></p>
+    <div class="actions"><button id="reflect" class="btn btn-accent" hidden>Reflect the rest of this path</button><button id="other-pair" class="btn" hidden>Try the other return</button><button id="return-lesson" class="btn" hidden>Open the four-column example</button></div>
+    <p id="pair-count" class="pair-count"></p>
+  </div>
+</div>
+      </div>
+    </section>
+
+    <!-- PLAYBACK, COUNTEREXAMPLE & PERSISTENT 16-PATH EXPLORER -->
+    <section class="card">
+      <div class="playback-bar">
+        <div class="playback-left">
+          <button id="btn-demo" class="btn btn-accent">Demo: RRLL + L (Col 0)</button>
+          <button id="btn-step" class="btn btn-primary">Step Forward &rarr;</button>
+          <button id="btn-play" class="btn">Play</button>
+          <button id="btn-replay" class="btn">Replay</button>
+          <button id="btn-clear" class="btn">Reset lesson</button>
+          <label>Speed <select id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+          <button id="audio" aria-pressed="false" class="btn">Audio off</button>
+          <span id="path-readout" class="path-readout">Col 0 &middot; RRLL + L</span>
+        </div>
+        <div class="playback-right">
+          <div class="control-group">
+            <span class="control-label">Start Col</span>
+            <div id="col-buttons" style="display:flex; gap:2px;"></div>
+          </div>
+          <div class="control-group">
+            <span class="control-label">Step <span id="extra-step-label">5</span></span>
+            <button id="btn-extra-L" class="seg-btn active">L</button>
+            <button id="btn-extra-R" class="seg-btn">R</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Persistent 16-Path Explorer (Visible for h=4 across ALL widths W) -->
+      <div id="explorer-active">
+        <div class="path-header" style="margin-bottom: 8px;">
+          <span class="path-title">All 16 four-step paths</span>
+          <div class="legend-pills">
+            <span class="legend-pill teal">
+              <span class="dot" style="background: var(--teal);"></span>
+              <span id="legend-survive">4 of the 6 returns survive</span>
+            </span>
+            <span class="legend-pill rust">
+              <span class="dot" style="background: var(--rust);"></span>
+              <span id="legend-stopped">2 of the 6 returns hit a wall</span>
+            </span>
+          </div>
+        </div>
+        <div class="pair-box grid-ledger" style="border:0;padding:0;margin:0"><div id="path-grid" class="path-grid" style="align-content:start"></div><div id="signed-ledger">
+    <table><caption>Board count at width 4, row 4</caption><thead><tr><th>Endpoint</th><th>Paths</th><th>Signed count</th></tr></thead><tbody id="bins"></tbody>
+    <tfoot><tr><th>All paths</th><td>16</td><td id="net-count"></td></tr></tfoot></table>
+    <p>Each sign is the scaled board score averaged over four launch columns and both fifth steps. A single disc can give a different score.</p>
+    <details id="count-detail"><summary>See the eight cases for this path</summary><div id="path-cases"></div></details>
+  </div></div>
+      </div>
+
+      <div id="explorer-inactive" class="hidden" style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:0.8rem; color:var(--ink-muted);">
+        <span>Currently inspecting <strong>h = <span id="inactive-h-val">6</span></strong> steps. Single-trial playback and stratified batch simulation remain active.</span>
+        <button id="btn-switch-h4" class="btn">Switch to h=4 to inspect all 16 four-step paths</button>
+      </div>
+    </section>
+
+<details id="research" class="card research">
+  <summary>Research view <small>Biased coin, balanced batches, and exact targets</small></summary>
+  <div class="bias-controls">
+    <div><h3>What changes when the coin is biased?</h3><p>At width four and row two, move the slider away from 50%. A path and its reflection can now have different probabilities.</p></div>
+    <div><label for="bias">Chance of a right step <output id="bias-readout">50%</output></label>
+    <input id="bias" type="range" min="0" max="100" step="5" value="50">
+    <div class="actions"><button class="btn compact" id="bias-example">Try 75% at row two</button><button class="btn compact" id="fair-coin">Set fair coin</button></div></div>
+    <p id="bias-result" aria-live="polite"></p>
+  </div>
+      <div class="playback-bar">
+        <div class="playback-left">
+          <span class="panel-title">Stratified Batch Simulation</span>
+          <button id="btn-batch-100" class="btn">+100</button>
+          <button id="btn-batch-1024" class="btn">+1,024</button>
+          <button id="btn-batch-4096" class="btn btn-primary">+4,096</button>
+          <button id="btn-reset" class="btn" style="color: var(--rust);">Reset Counts</button>
+        </div>
+        <div id="target-status-banner" class="status-banner match">
+          Targets Match (W&middot;&Delta; = Line Return)
+        </div>
+      </div>
+
+      <div class="ensemble-grid">
+        <!-- Exposed Denominators & Paired Difference Telemetry -->
+        <div class="telemetry-grid">
+          <!-- Board Telemetry -->
+          <div class="tele-box">
+            <div class="tele-title" style="color: var(--cobalt);">Möbius Board</div>
+            <div class="tele-row"><span>N+ (F&rarr;B)</span><span id="stat-nplus">0</span></div>
+            <div class="tele-row"><span>N&minus; (B&rarr;F)</span><span id="stat-nminus">0</span></div>
+            <div class="tele-row"><span>Launches N</span><span id="stat-bn">0</span></div>
+            <div class="tele-row strong" style="color: var(--cobalt);">
+              <span>W(N+&minus;N&minus;)/N</span><span id="stat-b-est">&mdash;</span>
+            </div>
+            <div class="tele-row"><span>&plusmn; SE</span><span id="stat-b-se">&mdash;</span></div>
+            <div class="tele-row"><span>Exact Target</span><span id="stat-b-target">1/4 (0.2500)</span></div>
+          </div>
+
+          <!-- Line Telemetry -->
+          <div class="tele-box">
+            <div class="tele-title" style="color: var(--teal);">1D Random Walk</div>
+            <div class="tele-row"><span>Returns J</span><span id="stat-j">0</span></div>
+            <div class="tele-row"><span>All Trials N</span><span id="stat-ln">0</span></div>
+            <div class="tele-row"><span>Wall Stops</span><span id="stat-stops">0</span></div>
+            <div class="tele-row strong" style="color: var(--teal);">
+              <span>Estimate J/N</span><span id="stat-l-est">&mdash;</span>
+            </div>
+            <div class="tele-row"><span>&plusmn; SE</span><span id="stat-l-se">&mdash;</span></div>
+            <div class="tele-row"><span>Exact Target</span><span id="stat-l-target">1/4 (0.2500)</span></div>
+          </div>
+
+          <!-- Paired Difference Telemetry -->
+          <div class="tele-box">
+            <div class="tele-title" style="color: var(--ink);">Paired Difference</div>
+            <div class="tele-row"><span>Per-trial</span><span>W&middot;X &minus; J</span></div>
+            <div class="tele-row"><span>Stratified</span><span id="stat-cols-label">4 cols</span></div>
+            <div class="tele-row strong">
+              <span>Mean Diff</span><span id="stat-diff-est">&mdash;</span>
+            </div>
+            <div class="tele-row"><span>&plusmn; Paired SE</span><span id="stat-diff-se">&mdash;</span></div>
+            <div class="tele-row"><span>Expected Diff</span><span id="stat-diff-exact">0.0000</span></div>
+          </div>
+        </div>
+
+        <!-- Live Convergence Chart -->
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.73rem; font-family:var(--font-mono); color:var(--ink-muted);">
+            <span style="font-family:var(--font-sans); font-weight:700; color:var(--ink);">Live Convergence vs. Exact Targets</span>
+            <div style="display:flex; gap:10px;">
+              <span style="color:var(--cobalt);">&#9473; Board W&middot;&Delta;&#770;</span>
+              <span style="color:var(--teal);">&#9473; Line J/N</span>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="canvas-chart"></canvas>
+          </div>
+        </div>
+      </div>
+    <div class="actions"><button class="btn compact" id="save-counts">Download counts as CSV</button>
+    <small>Shuffled blocks launch one disc per column. Shading shows pointwise estimates ±1.96 standard errors.</small></div>
+    </details>
+  </main>
+
+  <!-- ACCEPTANCE TESTS MODAL -->
+  <div id="modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2 id="modal-title" style="font-size:0.95rem; font-weight:700;">Live acceptance checks</h2>
+          <p style="font-size:0.74rem; color:var(--ink-muted);">Executed directly through the active simulation engines</p>
+        </div>
+        <button id="btn-modal-close" class="btn" style="padding:4px 9px;">Close</button>
+      </div>
+      <div id="modal-results" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =======================================================================
+      // 1. TWO INDEPENDENT SIMULATION ENGINES
+      // =======================================================================
+
+      /**
+       * Engine A: Möbius Galton Board single step.
+       * Even width W in {2, 4, 6, 8}. Columns 0..W-1.
+       * Explicitly distinguishes left (-1) and right (+1) edges at W=2:
+       *   col 0 + L(-1) -> col W-1, face flips (seam)
+       *   col 0 + R(+1) -> col 1, face preserved (ordinary)
+       *   col W-1 + R(+1) -> col 0, face flips (seam)
+       *   col W-1 + L(-1) -> col W-2, face preserved (ordinary)
+       */
+      function stepBoard(col, face, dir, W) {
+        if (dir === -1) {
+          if (col === 0) {
+            return { col: W - 1, face: 1 - face, crossedSeam: true, seamDir: -1 };
+          }
+          return { col: col - 1, face, crossedSeam: false, seamDir: 0 };
+        } else {
+          if (col === W - 1) {
+            return { col: 0, face: 1 - face, crossedSeam: true, seamDir: 1 };
+          }
+          return { col: col + 1, face, crossedSeam: false, seamDir: 0 };
+        }
+      }
+
+      /**
+       * Run a complete board trajectory of h+1 steps (rows 0..h+1).
+       */
+      function runBoardTrajectory(startCol, dirs, extraDir, W) {
+        const states = [{ row: 0, col: startCol, face: 0, crossedSeam: false, seamDir: 0 }];
+        let col = startCol;
+        let face = 0;
+        for (let i = 0; i < dirs.length; i++) {
+          const next = stepBoard(col, face, dirs[i], W);
+          col = next.col;
+          face = next.face;
+          states.push({ row: i + 1, col, face, crossedSeam: next.crossedSeam, seamDir: next.seamDir });
+        }
+        const finalNext = stepBoard(col, face, extraDir, W);
+        states.push({
+          row: dirs.length + 1,
+          col: finalNext.col,
+          face: finalNext.face,
+          crossedSeam: finalNext.crossedSeam,
+          seamDir: finalNext.seamDir,
+        });
+        const X = states[dirs.length + 1].face - states[dirs.length].face;
+        return { states, X };
+      }
+
+      /**
+       * Engine B: 1D Random Walk with Toggleable Absorbing Walls at +/- L (L = W/2).
+       * Tracks unrestrictedTrace[0..h] and walledTrace[0..h] independently.
+       * unrestrictedTrace ALWAYS updates as unrestrictedTrace[t-1] + dir[t].
+       */
+      function runLineTrajectory(dirs, L, wallsOn) {
+        const h = dirs.length;
+        const unrestrictedTrace = [0];
+        const walledTrace = [0];
+        let active = true;
+        let stoppedAt = null;
+
+        for (let t = 1; t <= h; t++) {
+          const uPos = unrestrictedTrace[t - 1] + dirs[t - 1];
+          unrestrictedTrace.push(uPos);
+
+          if (active) {
+            if (wallsOn && Math.abs(uPos) >= L) {
+              active = false;
+              stoppedAt = t;
+              walledTrace.push(uPos);
+            } else {
+              walledTrace.push(uPos);
+            }
+          } else {
+            // Freeze walledTrace at the wall position where it was absorbed
+            walledTrace.push(walledTrace[t - 1]);
+          }
+        }
+
+        const J = wallsOn
+          ? (active && walledTrace[h] === 0 ? 1 : 0)
+          : (unrestrictedTrace[h] === 0 ? 1 : 0);
+
+        return { unrestrictedTrace, walledTrace, active, stoppedAt, J };
+      }
+
+      // =======================================================================
+      // 2. EXACT DP TARGETS
+      // =======================================================================
+
+      function gcd(a, b) {
+        a = Math.abs(a); b = Math.abs(b);
+        while (b !== 0) { const t = b; b = a % b; a = t; }
+        return a;
+      }
+
+      function formatFraction(num, denom) {
+        if (num === 0) return '0';
+        const g = gcd(num, denom);
+        return denom / g === 1 ? String(num / g) : `${num / g}/${denom / g}`;
+      }
+
+      // Integer path weights give exact targets at each slider tick.
+      function computeExactTargets(W, h, wallsOn, percent = 50) {
+        const divisor = gcd(percent, 100);
+        const base = 100 / divisor;
+        const right = percent / divisor;
+        const transitions = [[-1, base - right], [1, right]];
+        const board = Array.from({length: W * 2}, (_, i) => i % 2 === 0 ? 1 : 0);
+        let states = board;
+        let backsAtH = 0;
+        for (let row = 0; row <= h; row++) {
+          if (row === h) backsAtH = states.reduce((n, count, i) => n + (i % 2 ? count : 0), 0);
+          const next = new Array(W * 2).fill(0);
+          states.forEach((count, i) => {
+            for (const [dir, weight] of transitions) {
+              const dest = stepBoard(Math.floor(i / 2), i % 2, dir, W);
+              next[dest.col * 2 + dest.face] += count * weight;
+            }
+          });
+          states = next;
+        }
+        const backsAfter = states.reduce((n, count, i) => n + (i % 2 ? count : 0), 0);
+        const boardNum = backsAfter - base * backsAtH;
+        let line = new Map([[0, 1]]);
+        for (let t = 0; t < h; t++) {
+          const next = new Map();
+          for (const [pos, count] of line) {
+            for (const [dir, weight] of transitions) {
+              const dest = pos + dir;
+              if (!wallsOn || Math.abs(dest) < W / 2) next.set(dest, (next.get(dest) || 0) + count * weight);
+            }
+          }
+          line = next;
+        }
+        const denom = base ** (h + 1);
+        const lineNum = base * (line.get(0) || 0);
+        const fraction = n => ({val:n / denom, frac:formatFraction(n, denom)});
+        return {
+          board:fraction(boardNum), line:fraction(lineNum),
+          gap:fraction(Math.abs(boardNum - lineNum)), expectedDiff:(boardNum - lineNum) / denom
+        };
+      }
+
+      function reflectAtFirstHit(directions, halfWidth) {
+        const hit = runLineTrajectory(directions, halfWidth, true).stoppedAt;
+        if (hit === null) return null;
+        return directions.map((d, i) => i < hit ? d : -d);
+      }
+
+      function word(directions) { return directions.map(d => d === 1 ? 'R' : 'L').join(''); }
+      function scoreText(value) { return value > 0 ? '+' + value : String(value); }
+
+      function signedCases(directions) {
+        return Array.from({length:4}, (_, col) =>
+          [-1, 1].map(extra => runBoardTrajectory(col, directions, extra, 4).X));
+      }
+
+      function endpointLedger() {
+        const rows = new Map();
+        for (let mask = 0; mask < 16; mask++) {
+          const dirs = Array.from({length:4}, (_, i) => mask & (1 << i) ? 1 : -1);
+          const endpoint = dirs.reduce((a, d) => a + d, 0);
+          const entry = rows.get(endpoint) || {count:0, signed:0};
+          entry.count++;
+          entry.signed += signedCases(dirs).flat().reduce((a, b) => a + b, 0) / 2;
+          rows.set(endpoint, entry);
+        }
+        return rows;
+      }
+
+      function chartBounds(targets, points) {
+        const values = [targets.board.val, targets.line.val];
+        for (const p of points) {
+          values.push(p.board, p.line);
+          if (p.bSE != null) values.push(p.board - 1.96*p.bSE, p.board + 1.96*p.bSE);
+          if (p.lSE != null) values.push(p.line - 1.96*p.lSE, p.line + 1.96*p.lSE);
+        }
+        const lo = Math.min(...values), hi = Math.max(...values);
+        const pad = Math.max(.035, (hi - lo) * .09);
+        return [lo-pad, hi+pad];
+      }
+
+      // =======================================================================
+      // 3. APPLICATION STATE
+      // =======================================================================
+
+      const state = {
+        percent: 50, speed: 1, audio: false,
+        W: 4,
+        h: 4,
+        wallsOn: true,
+        startCol: 0,
+        dirs: [1, 1, -1, -1], // Default: RRLL
+        extraDir: -1,         // Default: + L
+        currentStep: 0,       // 0 .. h+1
+        isPlaying: false,
+        animProgress: 1,
+        lastTs: 0,
+
+        boardTraj: null,
+        lineTraj: null,
+
+        stats: null,
+        convergence: [],
+      };
+
+      const completedPairs = new Set();
+      const ledger = endpointLedger();
+      let overlay = null;
+      let tourFrame = 0;
+      let tourRunning = false;
+      let wallPause = 0;
+      let stripSpoken = '';
+      let drawnEndpoint = null;
+      const byId = id => document.getElementById(id);
+      const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const activeLesson = () => state.W === 4 && state.h === 4 && state.wallsOn && state.percent === 50;
+
+      function announce(message) {
+        if (!state.audio || !window.speechSynthesis) return;
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(message));
+      }
+
+      function drawStrip() {
+        const {ctx, w, h} = prepCanvas(byId('strip-canvas'));
+        const W = state.W;
+        const n = W + 2, dx = (w - 12) / n, cy = h * .54;
+        ctx.clearRect(0, 0, w, h);
+        for (let i = 0; i < n; i++) {
+          const back = i > 0 && i <= W;
+          const col = (W - 1 + i) % W;
+          ctx.fillStyle = back ? '#f9e5da' : '#deebf6';
+          ctx.fillRect(6+i*dx, cy-14, dx-1, 26);
+          ctx.fillStyle = '#39424a';
+          ctx.textAlign = 'center';
+          ctx.font = '11px monospace';
+          ctx.fillText(String(col), 6+(i+.5)*dx, cy+28);
+        }
+        for (const i of [1, W+1]) {
+          ctx.strokeStyle = '#985423';
+          ctx.beginPath(); ctx.moveTo(6+i*dx, cy-18); ctx.lineTo(6+i*dx, cy+14); ctx.stroke();
+        }
+        const pos = Math.min(tourFrame, W+1);
+        const back = pos >= .5 && pos < W+.5;
+        const x = 6+(pos+.5)*dx;
+        ctx.fillStyle = back ? '#aa481f' : '#215b8e';
+        ctx.beginPath(); ctx.arc(x,cy,10,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(back ? 'B' : 'F',x,cy+4);
+        const message = pos < .5 ? 'Start front-up at the last column.' : back ? 'First seam crossing. The disc shows its back.' : 'Second seam crossing. The same disc is front-up again.';
+        if (stripSpoken !== message) {byId('strip-readout').textContent = message;stripSpoken = message;}
+      }
+
+      function reflectSelected() {
+        const source = state.dirs.slice();
+        const dest = reflectAtFirstHit(source, 2);
+        if (!activeLesson() || !dest || !['RRLL','LLRR','RRRR','LLLL'].includes(word(source))) return;
+        const hit = state.lineTraj.stoppedAt;
+        if (state.currentStep < hit) return;
+        const side = source[0];
+        completedPairs.add(side);
+        state.dirs = dest;
+        state.currentStep = 5;
+        state.isPlaying = false;
+        state.animProgress = 1;
+        recomputeTrajectories();
+        overlay = {from:runLineTrajectory(source, 2, false).unrestrictedTrace,
+                   clock:0, progress:reduceMotion() ? 1 : 0, hit, side};
+        updateAllUI();
+        announce(word(source) + ' pairs with ' + word(dest) + '. Their signed contributions cancel.');
+      }
+
+      function showApparatuses() {
+        if (window.matchMedia('(max-width: 760px)').matches) {
+          document.querySelector('.stage-grid').scrollIntoView({block:'start',behavior:'instant'});
+        }
+      }
+
+      function startLesson(side) {
+        const modelChanged = !activeLesson();
+        state.W = 4; state.h = 4; state.percent = 50; state.wallsOn = true;
+        state.startCol = 0; state.extraDir = -1;
+        state.dirs = [side,side,-side,-side];
+        state.isPlaying = true; state.animProgress = 1; state.currentStep = 0;
+        tourFrame = 0; tourRunning = false;
+        if (modelChanged) resetStats();
+        recomputeTrajectories(); updateAllUI();
+        showApparatuses();
+      }
+
+      function showLedger() {
+        const end = state.dirs.reduce((a, b) => a+b, 0);
+        const key = activeLesson() ? word(state.dirs) : '';
+        if (drawnEndpoint === key) return;
+        drawnEndpoint = key;
+        const group = (ends, name) => {
+          const hits = ends.reduce((s, i) => s + ledger.get(i).count, 0);
+          const signed = ends.reduce((s, i) => s + ledger.get(i).signed, 0);
+          return '<tr class="'+(ends.includes(end) ? 'chosen' : '')+'"><th>'+name+'</th><td>'+hits+'</td><td>'+scoreText(signed)+'</td></tr>';
+        };
+        byId('bins').innerHTML = group([0],'0') + group([4],'+4') + group([-4],'−4') + group([-2,2],'±2');
+        const net = [...ledger.values()].reduce((sum, row) => sum + row.signed,0);
+        byId('net-count').textContent = net + '/16 = 1/4';
+        if (!key) return;
+        const rows = signedCases(state.dirs);
+        const sum = rows.flat().reduce((a,b)=>a+b,0);
+        byId('path-cases').innerHTML = '<table><caption>'+key+' · fifth step</caption><thead><tr><th>Start column</th><th>L</th><th>R</th></tr></thead><tbody>'+rows.map(([l,r],i)=>'<tr><th>'+i+'</th><td>'+scoreText(l)+'</td><td>'+scoreText(r)+'</td></tr>').join('')+'</tbody></table><p>Scaled mean = 4 × ('+sum+'/8) = '+scoreText(sum/2)+'.</p>';
+      }
+
+      function updatePair() {
+        const on = activeLesson();
+        const name = word(state.dirs);
+        const relevant = on && ['RRLL','LLRR','RRRR','LLLL'].includes(name);
+        const reached = relevant && state.lineTraj.stoppedAt !== null && (state.currentStep > state.lineTraj.stoppedAt || (state.currentStep === state.lineTraj.stoppedAt && state.animProgress >= 1));
+        byId('reflect').hidden = !reached;
+        byId('reflect').textContent = overlay ? 'Reflect this pair again' : 'Reflect the rest of this path';
+        byId('return-lesson').hidden = on;
+        byId('signed-ledger').hidden = !on;
+        byId('other-pair').hidden = !on || !completedPairs.size;
+        let hint;
+        if (!on) hint = 'The reflection lesson uses a fair coin, four columns, row four and walls at ±2.';
+        else if (overlay) {
+          const returnWord = state.dirs[0] === 1 ? 'RRLL' : 'LLRR';
+          const outerWord = state.dirs[0] === 1 ? 'RRRR' : 'LLLL';
+          hint = returnWord+' (+1) and '+outerWord+' (−1) cancel. The line loses the return because it hit a wall. Its outer partner already ends away from zero on the open line. The dotted tail shows the freely continued path.';
+        } else if (reached) hint = 'The walker hit '+scoreText(state.lineTraj.walledTrace[state.lineTraj.stoppedAt])+' on step two. Keep the first two tosses and reverse every remaining direction.';
+        else if (relevant) hint = 'Watch the first two steps. The cross marks the first wall hit.';
+        else hint = 'Choose RRLL or LLRR in the grid to pair a missing return with its reflection.';
+        if (byId('pair-prompt').textContent !== hint) byId('pair-prompt').textContent = hint;
+        byId('pair-count').textContent = on && completedPairs.size ? (completedPairs.size === 2 ? 'Both pairs found. Four of sixteen paths return without touching a wall.' : 'One pair found. Try the return that touches the opposite wall.') : '';
+        showLedger();
+      }
+
+      function setBias(percent, example = false) {
+        state.percent = percent;
+        if (example) {
+          state.W = 4; state.h = 2; state.wallsOn = true; state.dirs = [1,-1]; state.startCol = 0; state.extraDir = -1;
+        }
+        state.currentStep = state.h+1; state.animProgress = 1; state.isPlaying = false;
+        resetStats(); recomputeTrajectories(); updateAllUI();
+      }
+
+      function createEmptyStats(W) {
+        return {
+          N: 0,
+          Nplus: 0,
+          Nminus: 0,
+          J: 0,
+          stops: 0,
+          colN: new Array(W).fill(0),
+          colSumX: new Array(W).fill(0),
+          colSumX2: new Array(W).fill(0),
+          colSumJ: new Array(W).fill(0),
+          colSumDiff: new Array(W).fill(0),
+          colSumDiff2: new Array(W).fill(0),
+        };
+      }
+
+      function resetStats() {
+        state.stats = createEmptyStats(state.W);
+        state.convergence = [];
+        updateStatsUI();
+        drawChart();
+      }
+
+      function recomputeTrajectories() {
+        overlay = null; wallPause = 0;
+        state.boardTraj = runBoardTrajectory(state.startCol, state.dirs, state.extraDir, state.W);
+        state.lineTraj = runLineTrajectory(state.dirs, state.W / 2, state.wallsOn);
+      }
+
+      function computeEstimates() {
+        const s = state.stats;
+        const W = state.W;
+        if (s.N === 0) return null;
+
+        const allCols = s.colN.every((n) => n > 1);
+        let meanX = 0, varMeanX = 0;
+        let meanDiff = 0, varMeanDiff = 0;
+
+        if (allCols) {
+          for (let j = 0; j < W; j++) {
+            const nj = s.colN[j];
+            const mx = s.colSumX[j] / nj;
+            const md = s.colSumDiff[j] / nj;
+            meanX += mx / W;
+            meanDiff += md / W;
+            const s2x = Math.max(0, (s.colSumX2[j] - (s.colSumX[j] * s.colSumX[j]) / nj) / (nj - 1));
+            const s2d = Math.max(0, (s.colSumDiff2[j] - (s.colSumDiff[j] * s.colSumDiff[j]) / nj) / (nj - 1));
+            varMeanX += s2x / (nj * W * W);
+            varMeanDiff += s2d / (nj * W * W);
+          }
+        } else {
+          meanX = (s.Nplus - s.Nminus) / s.N;
+          meanDiff = s.colSumDiff.reduce((a, b) => a + b, 0) / s.N;
+        }
+
+        const pLine = s.J / s.N;
+        const seLine = s.N > 1 ? Math.sqrt((pLine * (1 - pLine)) / s.N) : null;
+
+        return {
+          scaledBoard: W * meanX,
+          scaledBoardSE: allCols ? W * Math.sqrt(varMeanX) : null,
+          lineFrac: pLine,
+          lineSE: seLine,
+          meanDiff,
+          seDiff: allCols ? Math.sqrt(varMeanDiff) : null,
+        };
+      }
+
+      function runBalancedBatch(totalTrials) {
+        const W = state.W;
+        const h = state.h;
+        const L = W / 2;
+        const wallsOn = state.wallsOn;
+        const blocks = Math.max(1, Math.round(totalTrials / W));
+        const sampleEvery = Math.max(1, Math.floor(blocks / 40));
+        const cols = Array.from({ length: W }, (_, i) => i);
+        const s = state.stats;
+
+        for (let b = 0; b < blocks; b++) {
+          // Fisher-Yates block shuffle
+          for (let i = W - 1; i > 0; i--) {
+            const r = Math.floor(Math.random() * (i + 1));
+            const tmp = cols[i]; cols[i] = cols[r]; cols[r] = tmp;
+          }
+
+          for (let k = 0; k < W; k++) {
+            const c0 = cols[k];
+            let bCol = c0, bFace = 0;
+            let uPos = 0, lActive = true, wasStopped = false;
+
+            for (let t = 0; t < h; t++) {
+              const dir = Math.random() < state.percent / 100 ? 1 : -1;
+              const bNext = stepBoard(bCol, bFace, dir, W);
+              bCol = bNext.col; bFace = bNext.face;
+
+              uPos += dir;
+              if (lActive && wallsOn && Math.abs(uPos) >= L) {
+                lActive = false;
+                wasStopped = true;
+              }
+            }
+            const faceH = bFace;
+            const dirExtra = Math.random() < state.percent / 100 ? 1 : -1;
+            const bFinal = stepBoard(bCol, bFace, dirExtra, W);
+            const X = bFinal.face - faceH;
+            const J = wallsOn ? (lActive && uPos === 0 ? 1 : 0) : (uPos === 0 ? 1 : 0);
+
+            s.N++;
+            if (X === 1) s.Nplus++;
+            if (X === -1) s.Nminus++;
+            s.J += J;
+            if (wasStopped) s.stops++;
+
+            s.colN[c0]++;
+            s.colSumX[c0] += X;
+            s.colSumX2[c0] += X * X;
+            s.colSumJ[c0] += J;
+            const diff = W * X - J;
+            s.colSumDiff[c0] += diff;
+            s.colSumDiff2[c0] += diff * diff;
+          }
+
+          if ((b + 1) % sampleEvery === 0 || b === blocks - 1) {
+            const est = computeEstimates();
+            state.convergence.push({ n: s.N, board: est.scaledBoard, line: est.lineFrac, bSE:est.scaledBoardSE, lSE:est.lineSE });
+            if (state.convergence.length > 260) {
+              state.convergence = state.convergence.filter((_, idx, arr) => idx % 2 === 0 || idx >= arr.length - 40);
+            }
+          }
+        }
+
+        updateStatsUI();
+        drawChart();
+      }
+
+      // =======================================================================
+      // 4. HIGH-DPI CANVAS RENDERING (LABORATORY PAPER AESTHETIC)
+      // =======================================================================
+
+      const boardCanvas = document.getElementById('canvas-board');
+      const lineCanvas = document.getElementById('canvas-line');
+      const chartCanvas = document.getElementById('canvas-chart');
+
+      function prepCanvas(canvas) {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(10, Math.floor(rect.width));
+        const h = Math.max(10, Math.floor(rect.height));
+        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+          canvas.width = Math.floor(w * dpr);
+          canvas.height = Math.floor(h * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w, h };
+      }
+
+      function ease(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function drawBoard() {
+        const { ctx, w, h } = prepCanvas(boardCanvas);
+        ctx.clearRect(0, 0, w, h);
+
+        const W = state.W;
+        const rows = state.h + 1;
+        const padX = Math.max(52, w * 0.12);
+        const padTop = 34;
+        const padBot = 28;
+        const innerW = w - 2 * padX;
+        const innerH = h - padTop - padBot;
+
+        const colX = (c) => padX + ((c + 0.5) / W) * innerW;
+        const rowY = (r) => padTop + (r / rows) * innerH;
+
+        // Board frame
+        ctx.fillStyle = '#faf8f4';
+        ctx.strokeStyle = '#d4ccb8';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.roundRect(padX - 16, padTop - 14, innerW + 32, innerH + 28, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Highlight Readout Rows h and h+1
+        const bandH = Math.min(24, (innerH / rows) * 0.58);
+        ctx.fillStyle = 'rgba(29, 95, 167, 0.08)';
+        ctx.fillRect(padX - 15, rowY(state.h) - bandH / 2, innerW + 30, bandH);
+        ctx.fillStyle = 'rgba(217, 93, 36, 0.09)';
+        ctx.fillRect(padX - 15, rowY(state.h + 1) - bandH / 2, innerW + 30, bandH);
+
+        // Left & Right Seam Edges (dashed vermilion/amber)
+        ctx.save();
+        ctx.strokeStyle = '#d95d24';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(padX - 16, padTop - 6);
+        ctx.lineTo(padX - 16, padTop + innerH + 6);
+        ctx.moveTo(padX + innerW + 16, padTop - 6);
+        ctx.lineTo(padX + innerW + 16, padTop + innerH + 6);
+        ctx.stroke();
+        ctx.restore();
+
+        // Seam labels
+        ctx.save();
+        ctx.font = '600 9.5px ui-monospace, Menlo, monospace';
+        ctx.fillStyle = '#b86b11';
+        ctx.textAlign = 'center';
+        ctx.translate(padX - 30, padTop + innerH / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText('SEAM (FLIP ⇄)', 0, 0);
+        ctx.restore();
+
+        ctx.save();
+        ctx.font = '600 9.5px ui-monospace, Menlo, monospace';
+        ctx.fillStyle = '#b86b11';
+        ctx.textAlign = 'center';
+        ctx.translate(padX + innerW + 30, padTop + innerH / 2);
+        ctx.rotate(Math.PI / 2);
+        ctx.fillText('SEAM (FLIP ⇄)', 0, 0);
+        ctx.restore();
+
+        // Column headers & faint guides
+        ctx.font = '600 10.5px ui-monospace, Menlo, monospace';
+        ctx.textAlign = 'center';
+        for (let c = 0; c < W; c++) {
+          const x = colX(c);
+          ctx.strokeStyle = 'rgba(28, 36, 43, 0.07)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x, padTop);
+          ctx.lineTo(x, padTop + innerH);
+          ctx.stroke();
+
+          ctx.fillStyle = '#5a6570';
+          ctx.fillText(`c${c}`, x, padTop - 19);
+        }
+
+        // Row labels & pegs
+        for (let r = 0; r <= rows; r++) {
+          const y = rowY(r);
+          ctx.font = r >= state.h ? '700 10px ui-monospace, Menlo, monospace' : '500 10px ui-monospace, Menlo, monospace';
+          ctx.fillStyle = r === state.h ? '#1d5fa7' : r === state.h + 1 ? '#d95d24' : '#7b848c';
+          ctx.textAlign = 'left';
+          ctx.fillText(`r${r}`, 6, y + 3.5);
+
+          for (let c = 0; c < W; c++) {
+            ctx.beginPath();
+            ctx.arc(colX(c), y, 2.8, 0, Math.PI * 2);
+            ctx.fillStyle = '#a89f8d';
+            ctx.fill();
+          }
+        }
+
+        // Trajectory trace
+        const states = state.boardTraj.states;
+        const maxS = Math.min(state.currentStep, states.length - 1);
+        const t = ease(state.animProgress);
+
+        for (let s = 0; s < maxS; s++) {
+          const a = states[s];
+          const b = states[s + 1];
+          const prog = (s === maxS - 1 && state.animProgress < 1) ? t : 1;
+          const x1 = colX(a.col), y1 = rowY(a.row);
+          const x2 = colX(b.col), y2 = rowY(b.row);
+
+          ctx.lineWidth = 2.4;
+          ctx.strokeStyle = b.crossedSeam ? '#b86b11' : (b.face === 0 ? '#1d5fa7' : '#d95d24');
+
+          if (!b.crossedSeam) {
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x1 + (x2 - x1) * prog, y1 + (y2 - y1) * prog);
+            ctx.stroke();
+          } else {
+            const exitX = b.seamDir === -1 ? padX - 16 : padX + innerW + 16;
+            const enterX = b.seamDir === -1 ? padX + innerW + 16 : padX - 16;
+            const midY = (y1 + y2) / 2;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            if (prog <= 0.5) {
+              const p1 = prog * 2;
+              ctx.lineTo(x1 + (exitX - x1) * p1, y1 + (midY - y1) * p1);
+              ctx.stroke();
+            } else {
+              ctx.lineTo(exitX, midY);
+              ctx.stroke();
+              const p2 = (prog - 0.5) * 2;
+              ctx.beginPath();
+              ctx.moveTo(enterX, midY);
+              ctx.lineTo(enterX + (x2 - enterX) * p2, midY + (y2 - midY) * p2);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // Active two-faced disc with 3D horizontal flip on seam crossing
+        let dx, dy, dFace, sx = 1;
+        if (maxS === 0 || state.animProgress >= 1) {
+          const cur = states[maxS];
+          dx = colX(cur.col); dy = rowY(cur.row); dFace = cur.face;
+        } else {
+          const a = states[maxS - 1], b = states[maxS];
+          const x1 = colX(a.col), y1 = rowY(a.row);
+          const x2 = colX(b.col), y2 = rowY(b.row);
+          if (!b.crossedSeam) {
+            dx = x1 + (x2 - x1) * t;
+            dy = y1 + (y2 - y1) * t;
+            dFace = a.face;
+          } else {
+            const exitX = b.seamDir === -1 ? padX - 16 : padX + innerW + 16;
+            const enterX = b.seamDir === -1 ? padX + innerW + 16 : padX - 16;
+            const midY = (y1 + y2) / 2;
+            sx = Math.max(0.08, Math.abs(Math.cos(t * Math.PI)));
+            if (t <= 0.5) {
+              const p1 = t * 2;
+              dx = x1 + (exitX - x1) * p1; dy = y1 + (midY - y1) * p1; dFace = a.face;
+            } else {
+              const p2 = (t - 0.5) * 2;
+              dx = enterX + (x2 - enterX) * p2; dy = midY + (y2 - midY) * p2; dFace = b.face;
+            }
+          }
+        }
+
+        const rad = Math.min(13.5, Math.max(9.5, innerW / (W * 4.2)));
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.scale(sx, 1);
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+        ctx.fillStyle = dFace === 0 ? '#1d5fa7' : '#d95d24';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `700 ${Math.round(rad * 0.95)}px ui-monospace, Menlo, monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(dFace === 0 ? 'F' : 'B', 0, 0.5);
+        ctx.restore();
+      }
+
+      function drawLine() {
+        const { ctx, w, h } = prepCanvas(lineCanvas);
+        ctx.clearRect(0, 0, w, h);
+
+        const L = state.W / 2;
+        const maxPos = Math.max(L, ...state.lineTraj.unrestrictedTrace.map(Math.abs), ...(overlay ? overlay.from.map(Math.abs) : []), ...(activeLesson() ? [4] : [])) + .65;
+        const padL = 44, padR = 26, padT = 28, padB = 34;
+        const innerW = w - padL - padR;
+        const innerH = h - padT - padB;
+
+        const stepX = (s) => padL + (s / state.h) * innerW;
+        const posY = (p) => padT + ((maxPos - p) / (2 * maxPos)) * innerH;
+
+        // Horizontal grid & y-axis labels
+        ctx.font = '500 10px ui-monospace, Menlo, monospace';
+        for (let p = -Math.ceil(maxPos); p <= Math.ceil(maxPos); p++) {
+          if (Math.abs(p) > maxPos) continue;
+          const y = posY(p);
+          ctx.strokeStyle = p === 0 ? 'rgba(28, 36, 43, 0.25)' : 'rgba(28, 36, 43, 0.08)';
+          ctx.lineWidth = p === 0 ? 1.4 : 1;
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(padL + innerW, y);
+          ctx.stroke();
+
+          ctx.fillStyle = '#5a6570';
+          ctx.textAlign = 'right';
+          ctx.fillText(p > 0 ? `+${p}` : `${p}`, padL - 8, y + 3.5);
+        }
+
+        // Step vertical grid & x-axis labels
+        for (let s = 0; s <= state.h; s++) {
+          const x = stepX(s);
+          ctx.strokeStyle = 'rgba(28, 36, 43, 0.08)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x, padT);
+          ctx.lineTo(x, padT + innerH);
+          ctx.stroke();
+
+          ctx.fillStyle = '#5a6570';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${s}`, x, padT + innerH + 18);
+        }
+
+        // Wall lines at +L and -L (bold when ON, dashed/faded when OFF)
+        for (const wv of [L, -L]) {
+          const wy = posY(wv);
+          ctx.save();
+          ctx.strokeStyle = state.wallsOn ? '#c44d27' : 'rgba(196, 77, 39, 0.28)';
+          ctx.lineWidth = state.wallsOn ? 2.2 : 1.4;
+          if (!state.wallsOn) ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.moveTo(padL, wy);
+          ctx.lineTo(padL + innerW, wy);
+          ctx.stroke();
+
+          ctx.fillStyle = state.wallsOn ? '#c44d27' : 'rgba(196, 77, 39, 0.55)';
+          ctx.font = '700 9.5px ui-monospace, Menlo, monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText(
+            state.wallsOn ? `WALL ${wv > 0 ? '+' : ''}${wv}` : `(walls off: ${wv > 0 ? '+' : ''}${wv})`,
+            padL + innerW - 2,
+            wy + (wv > 0 ? -6 : 12)
+          );
+          ctx.restore();
+        }
+
+        const { walledTrace, stoppedAt } = state.lineTraj;
+        const actual = state.lineTraj.unrestrictedTrace;
+        const unrestrictedTrace = overlay ? actual.map((v,i)=>overlay.from[i]+(v-overlay.from[i])*ease(overlay.progress)) : actual;
+        if (overlay) {
+          ctx.save(); ctx.strokeStyle = '#b6a48c'; ctx.lineWidth = 1.5; ctx.setLineDash([2,5]); ctx.beginPath();
+          overlay.from.slice(overlay.hit).forEach((v,i)=>{if(i===0)ctx.moveTo(stepX(overlay.hit),posY(v));else ctx.lineTo(stepX(overlay.hit+i),posY(v));});
+          ctx.stroke(); ctx.restore();
+        }
+        const lineStep = Math.min(state.currentStep, state.h);
+        const isAnim = state.currentStep <= state.h && state.animProgress < 1;
+        const t = ease(state.animProgress);
+
+        // Draw segments 0 -> lineStep
+        for (let s = 0; s < lineStep; s++) {
+          const prog = (s === lineStep - 1 && isAnim) ? t : 1;
+          const x1 = stepX(s), x2 = stepX(s + 1);
+          const isPostStop = stoppedAt !== null && s >= stoppedAt;
+
+          if (!isPostStop) {
+            const y1 = posY(walledTrace[s]);
+            const y2 = posY(walledTrace[s + 1]);
+            const isHittingNow = stoppedAt !== null && s + 1 === stoppedAt;
+            ctx.strokeStyle = isHittingNow ? '#c44d27' : '#0e7a6d';
+            ctx.lineWidth = 2.8;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x1 + (x2 - x1) * prog, y1 + (y2 - y1) * prog);
+            ctx.stroke();
+          } else {
+            // Accurate dotted unrestricted ghost trace after absorption
+            const y1 = posY(unrestrictedTrace[s]);
+            const y2 = posY(unrestrictedTrace[s + 1]);
+            ctx.save();
+            ctx.strokeStyle = '#7b848c';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x1 + (x2 - x1) * prog, y1 + (y2 - y1) * prog);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // Draw nodes
+        for (let s = 0; s <= lineStep; s++) {
+          if (s === lineStep && isAnim) continue;
+          const x = stepX(s);
+          if (stoppedAt !== null && s === stoppedAt) {
+            const y = posY(walledTrace[s]);
+            ctx.save();
+            ctx.strokeStyle = '#c44d27';
+            ctx.lineWidth = 2.8;
+            ctx.beginPath();
+            ctx.moveTo(x - 6, y - 6); ctx.lineTo(x + 6, y + 6);
+            ctx.moveTo(x + 6, y - 6); ctx.lineTo(x - 6, y + 6);
+            ctx.stroke();
+            ctx.restore();
+          } else if (stoppedAt === null || s < stoppedAt) {
+            ctx.beginPath();
+            ctx.arc(x, posY(walledTrace[s]), 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#0e7a6d';
+            ctx.fill();
+          } else {
+            // Subtle ghost dot on unrestrictedTrace
+            ctx.beginPath();
+            ctx.arc(x, posY(unrestrictedTrace[s]), 3, 0, Math.PI * 2);
+            ctx.fillStyle = '#7b848c';
+            ctx.fill();
+          }
+        }
+
+        if (overlay && lineStep === state.h) {
+          const x=stepX(lineStep), y=posY(unrestrictedTrace[lineStep]);
+          ctx.save(); ctx.fillStyle='#99541b'; ctx.beginPath(); ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();
+          ctx.font='bold 11px sans-serif';ctx.textAlign='right';
+          if (overlay.progress === 1) ctx.fillText('Free endpoint '+scoreText(actual[lineStep]),x-7,y-8);ctx.restore();
+        }
+        // Teal return ring if surviving return at step h
+        if (lineStep === state.h && !isAnim && state.lineTraj.J === 1) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(stepX(state.h), posY(0), 10, 0, Math.PI * 2);
+          ctx.strokeStyle = '#0e7a6d';
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawChart() {
+        const { ctx, w, h } = prepCanvas(chartCanvas);
+        ctx.clearRect(0, 0, w, h);
+
+        const targets = computeExactTargets(state.W, state.h, state.wallsOn, state.percent);
+        const padL = 42, padR = 14, padT = 14, padB = 22;
+        const innerW = w - padL - padR;
+        const innerH = h - padT - padB;
+
+        const [yMin,yMax] = chartBounds(targets, state.convergence);
+        const mapY = v => padT + (yMax-v)/(yMax-yMin)*innerH;
+
+        // Grid & Y labels
+        ctx.font = '500 9.5px ui-monospace, Menlo, monospace';
+        ctx.fillStyle = '#5a6570';
+        ctx.textAlign = 'right';
+        for (let i = 0; i <= 4; i++) {
+          const val = yMin + (i / 4) * (yMax - yMin);
+          const y = mapY(val);
+          ctx.strokeStyle = 'rgba(28, 36, 43, 0.08)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(padL + innerW, y);
+          ctx.stroke();
+          ctx.fillText(val.toFixed(2), padL - 6, y + 3);
+        }
+
+        // Board Exact Target (Cobalt dashed)
+        ctx.save();
+        ctx.strokeStyle = '#1d5fa7';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(padL, mapY(targets.board.val));
+        ctx.lineTo(padL + innerW, mapY(targets.board.val));
+        ctx.stroke();
+        ctx.restore();
+
+        // Line Exact Target (Teal dotted)
+        ctx.save();
+        ctx.strokeStyle = '#0e7a6d';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath();
+        ctx.moveTo(padL, mapY(targets.line.val));
+        ctx.lineTo(padL + innerW, mapY(targets.line.val));
+        ctx.stroke();
+        ctx.restore();
+
+        const pts = state.convergence;
+        if (pts.length === 0) {
+          ctx.fillStyle = '#7b848c';
+          ctx.font = '500 11px -apple-system, BlinkMacSystemFont, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Run a stratified batch (+100 / +1,024 / +4,096) to plot convergence', padL + innerW / 2, padT + innerH / 2);
+          return;
+        }
+
+        const maxN = pts[pts.length - 1].n;
+        const mapX = (n) => padL + (maxN <= 1 ? 0.5 : n / maxN) * innerW;
+
+        for(const [key,err,color] of [['board','bSE','rgba(29,95,167,.13)'], ['line','lSE','rgba(14,122,109,.12)']]) {
+          const band=pts.filter(p=>p[err]!=null);
+          if(band.length<2) continue;
+          ctx.beginPath();
+          band.forEach((p,i)=>{const x=mapX(p.n),y=mapY(p[key]+1.96*p[err]);if(!i)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+          for(let i=band.length-1;i>=0;i--)ctx.lineTo(mapX(band[i].n),mapY(band[i][key]-1.96*band[i][err]));
+          ctx.closePath();ctx.fillStyle=color;ctx.fill();
+        }
+        // Empirical Line J/N
+        ctx.strokeStyle = '#0e7a6d';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        pts.forEach((p, idx) => {
+          const x = mapX(p.n), y = mapY(p.line);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Empirical Board W * Delta_hat
+        ctx.strokeStyle = '#1d5fa7';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        pts.forEach((p, idx) => {
+          const x = mapX(p.n), y = mapY(p.board);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        ctx.fillStyle = '#5a6570';
+        ctx.font = '500 9.5px ui-monospace, Menlo, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(`N = ${maxN.toLocaleString()}`, padL + innerW, h - 5);
+      }
+
+      // =======================================================================
+      // 5. UI UPDATES
+      // =======================================================================
+
+      function updateAllUI() {
+        const targets = computeExactTargets(state.W, state.h, state.wallsOn, state.percent);
+
+        // Top controls active states
+        document.querySelectorAll('[data-w]').forEach((b) => {
+          b.classList.toggle('active', Number(b.dataset.w) === state.W);
+        });
+        document.querySelectorAll('[data-h]').forEach((b) => {
+          b.classList.toggle('active', Number(b.dataset.h) === state.h);
+        });
+
+        const btnWalls = document.getElementById('btn-walls');
+        btnWalls.className = `btn ${state.wallsOn ? 'btn-walls-on' : 'btn-walls-off'}`;
+        document.getElementById('walls-dot').style.background = state.wallsOn ? 'var(--teal)' : 'var(--rust)';
+        document.getElementById('walls-text').textContent = state.wallsOn
+          ? `Walls: ON (±${state.W / 2})`
+          : 'Walls: OFF (Open Line)';
+
+        // Panel headers & separate targets
+        document.getElementById('board-meta').textContent = `W=${state.W} cols · Readout rows ${state.h} → ${state.h + 1}`;
+        document.getElementById('line-meta').textContent = state.wallsOn
+          ? `Walls at ±${state.W / 2} · Steps 0..${state.h}`
+          : `Open Line (No Walls) · Steps 0..${state.h}`;
+
+        const bTargetStr = `${targets.board.frac} (${targets.board.val.toFixed(4)})`;
+        const lTargetStr = `${targets.line.frac} (${targets.line.val.toFixed(4)})`;
+        document.getElementById('board-target-pill').textContent = `Board Target: ${bTargetStr}`;
+        document.getElementById('line-target-pill').textContent = `Line Target: ${lTargetStr}`;
+        document.getElementById('stat-b-target').textContent = bTargetStr;
+        document.getElementById('stat-l-target').textContent = lTargetStr;
+        document.getElementById('stat-diff-exact').textContent = targets.expectedDiff.toFixed(4);
+        document.getElementById('stat-cols-label').textContent = `${state.W} cols`;
+
+        // Status Banner (Match vs. Diverge)
+        const banner = document.getElementById('target-status-banner');
+        if (targets.gap.val === 0) {
+          banner.className = 'status-banner match';
+          banner.textContent = 'Targets Match (W·Δ = Line Return)';
+        } else {
+          banner.className = 'status-banner diverge';
+          banner.textContent = `Targets Diverge (Predicted Gap: ${targets.gap.frac} = ${targets.gap.val.toFixed(4)})`;
+        }
+
+        byId('bias').value = state.percent;
+        byId('bias-readout').textContent = state.percent+'%';
+        byId('bias-result').textContent = 'Width '+state.W+', row '+state.h+' · Board '+targets.board.frac+' · Line '+targets.line.frac+' · Board minus line '+(targets.expectedDiff<0?'−':'')+targets.gap.frac;
+        [100,1024,4096].forEach(n => byId('btn-batch-'+n).textContent='+'+(Math.round(n/state.W)*state.W).toLocaleString());
+        // Column selector
+        const colWrap = document.getElementById('col-buttons');
+        colWrap.innerHTML = '';
+        for (let c = 0; c < state.W; c++) {
+          const btn = document.createElement('button');
+          btn.textContent = String(c);
+          btn.className = `seg-btn ${c === state.startCol ? 'active' : ''}`;
+          btn.addEventListener('click', () => {
+            state.startCol = c;
+            state.currentStep = state.h + 1;
+            state.animProgress = 1;
+            state.isPlaying = false;
+            recomputeTrajectories();
+            updateAllUI();
+          });
+          colWrap.appendChild(btn);
+        }
+
+        // Extra step & path readout
+        document.getElementById('extra-step-label').textContent = String(state.h + 1);
+        document.getElementById('btn-extra-L').classList.toggle('active', state.extraDir === -1);
+        document.getElementById('btn-extra-R').classList.toggle('active', state.extraDir === 1);
+        const dirStr = state.dirs.map((d) => (d === -1 ? 'L' : 'R')).join('');
+        document.getElementById('path-readout').textContent = `Col ${state.startCol} · ${dirStr} + ${state.extraDir === -1 ? 'L' : 'R'}`;
+
+        // Persistent 16-path explorer (visible whenever h === 4 across ALL W)
+        const isH4 = state.h === 4;
+        document.getElementById('explorer-active').classList.toggle('hidden', !isH4);
+        document.getElementById('explorer-inactive').classList.toggle('hidden', isH4);
+        if (isH4) {
+          build16PathGrid();
+        } else {
+          document.getElementById('inactive-h-val').textContent = String(state.h);
+        }
+
+        updateSingleTrialFooter();
+        updatePlayBtn();
+        drawStrip();
+        drawBoard();
+        drawLine();
+      }
+
+      function build16PathGrid() {
+        const grid = document.getElementById('path-grid');
+        grid.innerHTML = '';
+        const L = state.W / 2;
+        const curStr = state.dirs.map((d) => (d === -1 ? 'L' : 'R')).join('');
+
+        let totalReturns = 0;
+        let survivingReturns = 0;
+
+        for (let mask = 0; mask < 16; mask++) {
+          const dirs = [];
+          let str = '';
+          for (let bit = 3; bit >= 0; bit--) {
+            const d = (mask >> bit) & 1 ? 1 : -1;
+            dirs.push(d);
+            str += d === 1 ? 'R' : 'L';
+          }
+          const traj = runLineTrajectory(dirs, L, state.wallsOn);
+          const isUnrestReturn = traj.unrestrictedTrace[4] === 0;
+          if (isUnrestReturn) {
+            totalReturns++;
+            if (traj.J === 1) survivingReturns++;
+          }
+
+          const btn = document.createElement('button');
+          btn.textContent = str;
+          let cls = 'path-btn';
+          if (isUnrestReturn && traj.J === 1) cls += ' survives';
+          else if (isUnrestReturn && traj.J === 0) cls += ' stopped-ret';
+          if (overlay && activeLesson() && str === word(reflectAtFirstHit(state.dirs, 2))) cls += ' partner';
+          if (str === curStr) cls += ' selected';
+          btn.setAttribute('aria-pressed', String(str === curStr));
+          btn.className = cls;
+
+          btn.addEventListener('click', () => {
+            state.dirs = dirs;
+            showApparatuses();
+            state.currentStep = 0;
+            state.animProgress = 1;
+            state.isPlaying = true;
+            recomputeTrajectories();
+            updateAllUI();
+          });
+          grid.appendChild(btn);
+        }
+
+        const stoppedReturns = totalReturns - survivingReturns;
+        document.getElementById('legend-survive').textContent = `${survivingReturns} of the ${totalReturns} returns survive`;
+        document.getElementById('legend-stopped').textContent = `${stoppedReturns} of the ${totalReturns} returns hit a wall`;
+      }
+
+      function updateSingleTrialFooter() {
+        const bStates = state.boardTraj.states;
+        const bCur = bStates[Math.min(state.currentStep, bStates.length - 1)];
+        document.getElementById('board-state-readout').textContent =
+          `Row ${bCur.row} · Col ${bCur.col} · ${bCur.face === 0 ? 'Front (0)' : 'Back (1)'}`;
+
+        const bTrans = document.getElementById('board-face-transition');
+        const bBadge = document.getElementById('board-score-badge');
+        if (state.currentStep >= state.h + 1) {
+          const fH = bStates[state.h].face === 0 ? 'Front' : 'Back';
+          const fH1 = bStates[state.h + 1].face === 0 ? 'Front' : 'Back';
+          bTrans.textContent = `Row ${state.h} (${fH}) → Row ${state.h + 1} (${fH1})`;
+          const x = state.boardTraj.X;
+          bBadge.textContent = `X = ${x > 0 ? '+1' : x}`;
+          bBadge.className = `score-badge ${x === 1 ? 'pos' : x === -1 ? 'neg' : ''}`;
+        } else {
+          bTrans.textContent = `Row ${state.h} → Row ${state.h + 1}: —`;
+          bBadge.textContent = 'X = —';
+          bBadge.className = 'score-badge';
+        }
+
+        const lStep = Math.min(state.currentStep, state.h);
+        const lTraj = state.lineTraj;
+        const isStoppedNow = lTraj.stoppedAt !== null && lStep >= lTraj.stoppedAt;
+        const pos = isStoppedNow ? lTraj.walledTrace[lStep] : lTraj.unrestrictedTrace[lStep];
+        document.getElementById('line-state-readout').textContent =
+          `Step ${lStep} · Pos ${pos > 0 ? '+' : ''}${pos} · ${isStoppedNow ? 'Stopped' : 'Active'}`;
+
+        document.getElementById('line-stop-note').textContent = isStoppedNow
+          ? `Absorbed at step ${lTraj.stoppedAt} (${lTraj.walledTrace[lTraj.stoppedAt] > 0 ? '+' : ''}${lTraj.walledTrace[lTraj.stoppedAt]})`
+          : '';
+
+        const lBadge = document.getElementById('line-score-badge');
+        if (state.currentStep >= state.h) {
+          lBadge.textContent = `J = ${lTraj.J}`;
+          lBadge.className = `score-badge ${lTraj.J === 1 ? 'ret' : isStoppedNow ? 'stop' : ''}`;
+        } else {
+          lBadge.textContent = 'J = —';
+          lBadge.className = 'score-badge';
+        }
+        updatePair();
+      }
+
+      function updateStatsUI() {
+        const s = state.stats;
+        document.getElementById('stat-nplus').textContent = s.Nplus.toLocaleString();
+        document.getElementById('stat-nminus').textContent = s.Nminus.toLocaleString();
+        document.getElementById('stat-bn').textContent = s.N.toLocaleString();
+        document.getElementById('stat-j').textContent = s.J.toLocaleString();
+        document.getElementById('stat-ln').textContent = s.N.toLocaleString();
+        document.getElementById('stat-stops').textContent = s.stops.toLocaleString();
+
+        const est = computeEstimates();
+        if (!est) {
+          document.getElementById('stat-b-est').textContent = '—';
+          document.getElementById('stat-b-se').textContent = '—';
+          document.getElementById('stat-l-est').textContent = '—';
+          document.getElementById('stat-l-se').textContent = '—';
+          document.getElementById('stat-diff-est').textContent = '—';
+          document.getElementById('stat-diff-se').textContent = '—';
+          return;
+        }
+
+        document.getElementById('stat-b-est').textContent = est.scaledBoard.toFixed(4);
+        document.getElementById('stat-b-se').textContent = est.scaledBoardSE !== null ? `±${est.scaledBoardSE.toFixed(4)}` : '—';
+        document.getElementById('stat-l-est').textContent = est.lineFrac.toFixed(4);
+        document.getElementById('stat-l-se').textContent = est.lineSE !== null ? `±${est.lineSE.toFixed(4)}` : '—';
+        document.getElementById('stat-diff-est').textContent = `${est.meanDiff >= 0 ? '+' : ''}${est.meanDiff.toFixed(4)}`;
+        document.getElementById('stat-diff-se').textContent = est.seDiff !== null ? `±${est.seDiff.toFixed(4)}` : '—';
+      }
+
+      function updatePlayBtn() {
+        document.getElementById('btn-play').textContent = state.isPlaying ? 'Pause' : 'Play';
+      }
+
+      // =======================================================================
+      // 6. BUILT-IN ACCEPTANCE TESTS (ALL 8 CHECKS)
+      // =======================================================================
+
+      function runAcceptanceTests() {
+        let ff = 0, fb = 0, bf = 0, bb = 0;
+        let lineWalls = 0, lineOpen = 0;
+
+        for (let c0 = 0; c0 < 4; c0++) {
+          for (let mask = 0; mask < 32; mask++) {
+            const dirs4 = [
+              (mask >> 4) & 1 ? 1 : -1,
+              (mask >> 3) & 1 ? 1 : -1,
+              (mask >> 2) & 1 ? 1 : -1,
+              (mask >> 1) & 1 ? 1 : -1,
+            ];
+            const extra = (mask & 1) ? 1 : -1;
+            const b = runBoardTrajectory(c0, dirs4, extra, 4);
+            const f4 = b.states[4].face, f5 = b.states[5].face;
+            if (f4 === 0 && f5 === 0) ff++;
+            else if (f4 === 0 && f5 === 1) fb++;
+            else if (f4 === 1 && f5 === 0) bf++;
+            else bb++;
+
+            const lw = runLineTrajectory(dirs4, 2, true);
+            const lo = runLineTrajectory(dirs4, 2, false);
+            lineWalls += lw.J;
+            lineOpen += lo.J;
+          }
+        }
+
+        // Check 6: W=2 parity-distinct edges
+        const w2L = stepBoard(0, 0, -1, 2);
+        const w2R = stepBoard(0, 0, 1, 2);
+        const w2Pass = w2L.col === 1 && w2L.face === 1 && w2R.col === 1 && w2R.face === 0;
+
+        // Check 7: RRLL trace test
+        const rrll = runLineTrajectory([1, 1, -1, -1], 2, true);
+        const rrllExpected = [0, 1, 2, 1, 0];
+        const rrllTraceOk = JSON.stringify(rrll.unrestrictedTrace) === JSON.stringify(rrllExpected);
+        const rrllPass = rrll.stoppedAt === 2 && rrll.walledTrace[2] === 2 && rrll.J === 0 && rrllTraceOk;
+
+        // Check 8: LLRR trace test
+        const llrr = runLineTrajectory([-1, -1, 1, 1], 2, true);
+        const llrrExpected = [0, -1, -2, -1, 0];
+        const llrrTraceOk = JSON.stringify(llrr.unrestrictedTrace) === JSON.stringify(llrrExpected);
+        const llrrPass = llrr.stoppedAt === 2 && llrr.walledTrace[2] === -2 && llrr.J === 0 && llrrTraceOk;
+
+        const signedChange = (fb - bf) / 128;
+        const checks = [
+          {
+            title: '1. W=4, h=4 Board face pairs (FF / FB / BF / BB)',
+            exp: '60 / 20 / 12 / 36 of 128',
+            obs: `${ff} / ${fb} / ${bf} / ${bb} of 128`,
+            pass: ff === 60 && fb === 20 && bf === 12 && bb === 36,
+          },
+          {
+            title: '2. W=4, h=4 Board signed change',
+            exp: '(20 - 12)/128 = 1/16 (0.0625)',
+            obs: `(${fb} - ${bf})/128 = ${signedChange.toFixed(4)}`,
+            pass: fb - bf === 8,
+          },
+          {
+            title: '3. W=4, h=4 Line returns (Walls ON)',
+            exp: '4/16 (32/128 = 0.2500)',
+            obs: `${lineWalls}/128 = ${(lineWalls / 128).toFixed(4)}`,
+            pass: lineWalls === 32,
+          },
+          {
+            title: '4. W=4, h=4 Line returns (Walls OFF)',
+            exp: '6/16 (48/128 = 0.3750)',
+            obs: `${lineOpen}/128 = ${(lineOpen / 128).toFixed(4)}`,
+            pass: lineOpen === 48,
+          },
+          {
+            title: '5. Matched scale comparison: 4 × (1/16) === 4/16',
+            exp: '0.2500 === 0.2500',
+            obs: `${(4 * signedChange).toFixed(4)} === ${(lineWalls / 128).toFixed(4)}`,
+            pass: Math.abs(4 * signedChange - lineWalls / 128) < 1e-12,
+          },
+          {
+            title: '6. W=2 parity-distinct edges from col 0',
+            exp: 'L → col 1 (flip=1), R → col 1 (flip=0)',
+            obs: `L → col ${w2L.col} (face=${w2L.face}), R → col ${w2R.col} (face=${w2R.face})`,
+            pass: w2Pass,
+          },
+          {
+            title: '7. RRLL trace test (W=4, h=4, Walls ON)',
+            exp: 'Stops step 2 (+2), J=0, unrestricted=[0,1,2,1,0]',
+            obs: `Stops step ${rrll.stoppedAt} (${rrll.walledTrace[2]}), J=${rrll.J}, unrestricted=[${rrll.unrestrictedTrace.join(',')}]`,
+            pass: rrllPass,
+          },
+          {
+            title: '8. LLRR trace test (W=4, h=4, Walls ON)',
+            exp: 'Stops step 2 (-2), J=0, unrestricted=[0,-1,-2,-1,0]',
+            obs: `Stops step ${llrr.stoppedAt} (${llrr.walledTrace[2]}), J=${llrr.J}, unrestricted=[${llrr.unrestrictedTrace.join(',')}]`,
+            pass: llrrPass,
+          },
+        ];
+
+        const rr = [1,1,-1,-1], ll = rr.map(d=>-d);
+        const involution = [rr,ll].every(d => word(reflectAtFirstHit(reflectAtFirstHit(d,2),2)) === word(d));
+        const sums = [...ledger].sort((a,b)=>a[0]-b[0]).map(([,v])=>v.signed);
+        const biasTargets = computeExactTargets(4,2,true,75);
+        const split = computeExactTargets(4,4,false,50);
+        const bounds = chartBounds(split, [{board:-.5,line:1,bSE:.1,lSE:.05}]);
+        checks.push(
+          {title:'Both reflection pairs and their inverses',exp:'RRLL ↔ RRRR, LLRR ↔ LLLL',obs:word(reflectAtFirstHit(rr,2))+' / '+word(reflectAtFirstHit(ll,2)),pass:involution && word(reflectAtFirstHit(rr,2))==='RRRR' && word(reflectAtFirstHit(ll,2))==='LLLL'},
+          {title:'Endpoint weights from disc moves',exp:'−1, 0, +6, 0, −1',obs:sums.join(', '),pass:sums.join() === '-1,0,6,0,-1'},
+          {title:'Biased coin at width four, row two',exp:'Board 5/8, line 3/8',obs:biasTargets.board.frac+' / '+biasTargets.line.frac,pass:biasTargets.board.frac==='5/8' && biasTargets.line.frac==='3/8'},
+          {title:'Open line at width four, row four',exp:'Board 1/4, line 3/8',obs:split.board.frac+' / '+split.line.frac,pass:split.board.frac==='1/4' && split.line.frac==='3/8'},
+          {title:'Convergence range includes signed observations and ribbons',exp:'Lower than −0.696 and higher than 1.098',obs:bounds.map(x=>x.toFixed(3)).join(' … '),pass:bounds[0]<-.696 && bounds[1]>1.098}
+        );
+        document.getElementById('modal-results').innerHTML = checks.map((c) => `
+          <div class="check-row ${c.pass ? 'pass' : 'fail'}">
+            <div class="check-head">
+              <span>${c.title}</span>
+              <span class="${c.pass ? 'badge-pass' : 'badge-fail'}">${c.pass ? 'PASS' : 'FAIL'}</span>
+            </div>
+            <div style="color:var(--ink-muted);">Expected: ${c.exp}</div>
+            <div style="font-weight:600;">Observed: ${c.obs}</div>
+          </div>
+        `).join('');
+      }
+
+      // =======================================================================
+      // 7. ANIMATION LOOP & EVENT LISTENERS
+      // =======================================================================
+
+      function advanceStep() {
+        if (state.currentStep >= state.h + 1) {
+          state.isPlaying = false;
+          updatePlayBtn();
+          return;
+        }
+        state.currentStep++;
+        state.animProgress = 0;
+        updateSingleTrialFooter();
+      }
+
+      function tick(ts) {
+        if (!state.lastTs) state.lastTs = ts;
+        const dt = Math.min(0.05, (ts - state.lastTs) / 1000);
+        state.lastTs = ts;
+
+        if (tourRunning) {
+          tourFrame = Math.min(state.W+1,tourFrame+dt*2.3*state.speed);
+          if (tourFrame >= state.W+1) tourRunning=false;
+          drawStrip();
+        }
+        if (overlay && overlay.progress < 1) {
+          overlay.progress = Math.min(1,overlay.progress+dt*1.05*state.speed);
+          drawLine();
+        }
+        let redraw = false;
+        if (wallPause > 0 && state.isPlaying) {
+          wallPause -= dt * state.speed;
+          requestAnimationFrame(tick);
+          return;
+        }
+        if (state.animProgress < 1) {
+          state.animProgress = Math.min(1, state.animProgress + dt * 2.8 * state.speed);
+          redraw = true;
+          if (state.animProgress >= 1 && activeLesson() && state.currentStep === state.lineTraj.stoppedAt) {
+            updatePair();
+            if (state.isPlaying) wallPause = .8;
+            announce('First wall hit. Reflect the remaining steps or continue watching.');
+          } else if (state.animProgress >= 1 && state.isPlaying) {
+            if (state.currentStep < state.h + 1) advanceStep();
+            else { state.isPlaying = false; updatePlayBtn(); }
+          }
+        } else if (state.isPlaying) {
+          if (state.currentStep < state.h + 1) { advanceStep(); redraw = true; }
+          else { state.isPlaying = false; updatePlayBtn(); }
+        }
+
+        if (redraw) { drawBoard(); drawLine(); }
+        requestAnimationFrame(tick);
+      }
+
+      // Width W buttons (PRESERVE selected path, col clamped only if >= newW, extraDir)
+      document.querySelectorAll('[data-w]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const newW = Number(btn.dataset.w);
+          if (newW === state.W) return;
+          state.W = newW; tourRunning = false; tourFrame = 0;
+          if (state.startCol >= newW) state.startCol = newW - 1;
+          state.isPlaying = false;
+          state.currentStep = state.h + 1;
+          state.animProgress = 1;
+          resetStats();
+          recomputeTrajectories();
+          updateAllUI();
+        });
+      });
+
+      // Row h buttons
+      function setRowH(newH) {
+        if (newH === state.h) return;
+        state.h = newH;
+        // Preserve prefix of dirs or pad cleanly
+        if (state.dirs.length > newH) {
+          state.dirs = state.dirs.slice(0, newH);
+        } else {
+          while (state.dirs.length < newH) state.dirs.push(state.dirs.length % 2 === 0 ? 1 : -1);
+        }
+        state.isPlaying = false;
+        state.currentStep = state.h + 1;
+        state.animProgress = 1;
+        resetStats();
+        recomputeTrajectories();
+        updateAllUI();
+      }
+
+      document.querySelectorAll('[data-h]').forEach((btn) => {
+        btn.addEventListener('click', () => setRowH(Number(btn.dataset.h)));
+      });
+      document.getElementById('btn-switch-h4').addEventListener('click', () => setRowH(4));
+
+      // Walls ON/OFF toggle (PRESERVE selected path!)
+      document.getElementById('btn-walls').addEventListener('click', () => {
+        state.wallsOn = !state.wallsOn;
+        state.isPlaying = false;
+        state.currentStep = state.h + 1;
+        state.animProgress = 1;
+        resetStats();
+        recomputeTrajectories();
+        updateAllUI();
+      });
+
+      // Playback buttons
+      byId('btn-demo').addEventListener('click', () => startLesson(1));
+      document.getElementById('btn-step').addEventListener('click', () => {
+        state.isPlaying = false;
+        updatePlayBtn();
+        if (state.currentStep >= state.h + 1) {
+          state.currentStep = 0;
+          state.animProgress = 1;
+          updateSingleTrialFooter();
+          drawBoard(); drawLine();
+        } else {
+          advanceStep();
+          drawBoard(); drawLine();
+        }
+      });
+
+      document.getElementById('btn-play').addEventListener('click', () => {
+        if (state.currentStep >= state.h + 1) {
+          state.currentStep = 0;
+          state.animProgress = 1;
+        }
+        state.isPlaying = !state.isPlaying;
+        updatePlayBtn();
+      });
+
+      document.getElementById('btn-replay').addEventListener('click', () => {
+        state.currentStep = 0;
+        state.animProgress = 1;
+        state.isPlaying = true;
+        overlay = null; wallPause = 0;
+        updateSingleTrialFooter();
+        updatePlayBtn();
+        drawStrip();
+        drawBoard(); drawLine();
+      });
+
+      document.getElementById('btn-extra-L').addEventListener('click', () => {
+        state.extraDir = -1;
+        state.currentStep = state.h + 1;
+        state.animProgress = 1;
+        recomputeTrajectories();
+        updateAllUI();
+      });
+
+      document.getElementById('btn-extra-R').addEventListener('click', () => {
+        state.extraDir = 1;
+        state.currentStep = state.h + 1;
+        state.animProgress = 1;
+        recomputeTrajectories();
+        updateAllUI();
+      });
+
+      // Batch buttons
+      document.getElementById('btn-batch-100').addEventListener('click', () => runBalancedBatch(100));
+      document.getElementById('btn-batch-1024').addEventListener('click', () => runBalancedBatch(1024));
+      document.getElementById('btn-batch-4096').addEventListener('click', () => runBalancedBatch(4096));
+      document.getElementById('btn-reset').addEventListener('click', resetStats);
+
+      // Modal
+      const modal = document.getElementById('modal-backdrop');
+      document.getElementById('btn-verify').addEventListener('click', () => {
+        runAcceptanceTests();
+        modal.classList.add('open');
+      });
+      document.getElementById('btn-modal-close').addEventListener('click', () => modal.classList.remove('open'));
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
+
+      window.addEventListener('resize', () => {
+        drawBoard();
+        drawLine();
+        drawStrip();
+        drawChart();
+      });
+
+      byId('lesson-right').addEventListener('click',()=>startLesson(1));
+      byId('lesson-left').addEventListener('click',()=>startLesson(-1));
+      byId('return-lesson').addEventListener('click',()=>startLesson(1));
+      byId('other-pair').addEventListener('click',()=>startLesson(-state.dirs[0]));
+      byId('reflect').addEventListener('click',reflectSelected);
+      byId('btn-clear').addEventListener('click',()=>{
+        completedPairs.clear(); startLesson(1); state.isPlaying=false;
+        resetStats();updateAllUI();
+      });
+      byId('tour-strip').addEventListener('click',()=>{
+        if (reduceMotion()) {
+          tourFrame = tourFrame < .5 ? 1 : tourFrame < state.W+.5 ? state.W+1 : 0;
+          tourRunning = false;
+        } else { tourFrame=0; tourRunning=true; }
+        drawStrip();
+      });
+      byId('bias').addEventListener('input',e=>setBias(Number(e.target.value)));
+      byId('bias-example').addEventListener('click',()=>setBias(75,true));
+      byId('fair-coin').addEventListener('click',()=>setBias(50));
+      byId('speed').addEventListener('change',e=>{state.speed=Number(e.target.value);});
+      byId('research').addEventListener('toggle',()=>{if(byId('research').open)drawChart();});
+      const audioButton = byId('audio');
+      if (!window.speechSynthesis) {
+        audioButton.disabled = true;
+        audioButton.title = 'Spoken cues are unavailable in this browser.';
+      }
+      audioButton.addEventListener('click',()=>{
+        state.audio=!state.audio;
+        audioButton.setAttribute('aria-pressed',String(state.audio));
+        audioButton.textContent=state.audio?'Audio on':'Audio off';
+        if(state.audio)announce('Spoken experiment cues on.');
+        else window.speechSynthesis.cancel();
+      });
+      byId('save-counts').addEventListener('click',()=>{
+        const s=state.stats;
+        const csv=[['width','row','right_percent','walls_on','start_column','launches','front_to_back','back_to_front','line_returns','paired_sum','paired_squared_sum']];
+        s.colN.forEach((n,j)=>csv.push([state.W,state.h,state.percent,state.wallsOn,j,n,(s.colSumX2[j]+s.colSumX[j])/2,
+          (s.colSumX2[j]-s.colSumX[j])/2,s.colSumJ[j],s.colSumDiff[j],s.colSumDiff2[j]]));
+        const url=URL.createObjectURL(new Blob([csv.map(row=>row.join(',')).join('\n')+'\n'],{type:'text/csv'}));
+        const link=document.createElement('a'); link.href=url;link.download='counting-returns-W'+state.W+'-h'+state.h+'.csv';
+        document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      });
+      document.addEventListener('keydown',e=>{
+        if(e.key==='Escape' && modal.classList.contains('open')) {modal.classList.remove('open');byId('btn-verify').focus();}
+      });
+      if (reduceMotion()) byId('tour-strip').textContent = 'Step through crossings';
+      // Open at launch so the wall hit can be discovered.
+      state.currentStep = 0;
+      resetStats();
+      recomputeTrajectories();
+      updateAllUI();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

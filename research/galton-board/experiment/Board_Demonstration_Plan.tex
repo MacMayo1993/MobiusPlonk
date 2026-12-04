@@ -1,0 +1,66 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=.92in,top=.8in,bottom=.82in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,hyperref}
+\hypersetup{hidelinks,pdftitle={Building the two-walk demonstration}}
+\raggedbottom
+\begin{document}
+\begin{center}
+{\LARGE\bfseries Building the two-walk demonstration\par}
+\vspace{5pt}{\large Simulator and four-column apparatus plan\par}
+\end{center}
+\section*{1 \quad Build the smallest useful scene}
+Open with two experiments the reader can operate. On the left is a four-column board. A two-faced disc starts front up and flips when it traverses the seam in either direction. On the right is a walker at zero with walls at $-2$ and $+2$. Freeze it on the first wall hit. Show four steps on both panels, keep the walker's result visible, then take the fifth board step. One button advances one step. A replay repeats the same launch and choices.
+
+\paragraph{First interaction.}
+Show the sixteen possible four-step strings. A reader can select any string and see its trace. Highlight the six unrestricted returns. Switching the walls on leaves four successful returns. Replay RRLL on the line, and RRLL followed by L on a disc starting in column 0. The line stops on step 2. The disc scores a front-to-back change on step 5. Display one-trial scores separately from accumulated estimates.
+
+\paragraph{Implement two independent rules.}
+The board state is (row, column, visible face). A step that would leave the numbered columns wraps and toggles the face. The wall state is (step, position, active/stopped). The walker scores one only if it is active at zero after step four. A hit is permanent. Feed the first four directions to both panels so the path comparison can be inspected. Store the fifth board direction separately. Reset both panels and their sample counts when geometry, step law or launch design changes. Preserve the counts when a reader adjusts the camera or playback speed.
+
+\paragraph{Expose the two denominators.}
+The board displays front-to-back $N_+$, back-to-front $N_-$, and complete launch count $N$. With balanced launches its estimate is $4(N_+-N_-)/N$. The line displays successful returns $J$ divided by every original trial, including stops. Label the common exact target $1/4$. In a random run with shared directions the two estimates are correlated. To show uncertainty on their difference, use the per-trial paired score $4X-J_i$, where $J_i$ is that trial's success indicator, and account for launch strata.
+
+\paragraph{Acceptance tests before animation or camera work.}
+Enumerate the four starts and all 32 five-step strings. Verify the following from the state histories, then bind the counters and plotting code to the same histories.
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Check & Required result\\
+\midrule
+Board, face pairs FF / FB / BF / BB & $60\,/\,20\,/\,12\,/\,36$ of 128\\
+Board, signed change & $(20-12)/128=1/16$\\
+Line, four-step returns with walls & $4/16$ or $32/128$ in the joint enumeration\\
+Line, four-step returns without walls & $6/16$\\
+Comparison on matched scale & $4(1/16)=4/16$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Test both crossing directions, a crossing followed immediately by its reversal, and width two, where a left step and a right step can share a destination but differ in parity. At zero trials show the theoretical target and leave the empirical estimate empty.
+
+\newpage
+\small
+\section*{2 \quad Turn the count into a bench measurement}
+\paragraph{Prototype and calibrate.}
+Build one ordinary branch and one guided seam. Use a two-faced disc and a local gap between its thickness and diameter. Film both travel directions through the $180^\circ$ guide. Record attempted passages, flips, unreadable faces and jams. An ordinary branch should preserve the face.
+
+\paragraph{Calibrate the first peg after the seam.}
+Alternate the twisted insert with an untwisted insert of similar length and bend feeding the same peg. Use the same entry conditions. For each insert and incoming direction record the right/left count at the next peg, with exit speed and angle from the video if measurable. Report the fraction going right and its uncertainty in each group. Compare each group with $1/2$ and compare inserts within each direction. A pooled $50{:}50$ split can hide opposite biases. As a sensitivity check, rerun the five-step calculation over the plausible post-seam branch probabilities. If routing or face-read errors can shift the signed mean by $1/32$, refine calibration before the main run.
+
+\paragraph{Run a balanced experiment.}
+Film rows four and five. Shuffle blocks of four launches, one per column, until each has 1,024 assigned launches. For every launch ID log assigned and actual start, directions, crossings, both face readings and any missing observation. Check branch balance and serial dependence by column and route.
+
+\paragraph{Score and report.}
+Compute $X=I_5-I_4$ for each readable pair. Report each start's attempted count, readable count, signed mean and face-change counts. Equal weighting of the four stratum means estimates the intended balanced-board quantity. Ideal conditional means are $1/8,0,0,1/8$ for starting columns 0 through 3. At the planned allocation the ideal standard error is 0.00769. Plot the observed equal-weight mean and its paired, stratified uncertainty with horizontal references at $1/16$ and $3/32$. For an approximate 95\% interval use $1.96$ times the observed standard error. If launches within sessions are correlated, estimate uncertainty across independent runs or blocks.
+
+For missing pairs, also give a worst-case interval. In each column with $N_j$ assigned launches, $m_j$ missing and readable signed sum $S_j$, the full assigned-launch mean lies between $(S_j-m_j)/N_j$ and $(S_j+m_j)/N_j$. Average those bounds across columns. If plausible error or missingness can span the prediction gap, report the experiment as inconclusive and locate the problem before scaling up.
+
+\paragraph{Decision after the first run.}
+An interval containing $1/16$ and excluding $3/32$ supports the predicted correction if calibration is adequate. An interval containing both is inconclusive. Report a reproducible departure from $1/16$ with the counts and calibration data.
+
+\section*{3 \quad Extend only after the first comparison works}
+For each even width, set the simulator walls at $\pm W/2$. Compare the scaled board increment with surviving returns at each row $h$, and check the first deficit at $h=W$. The reference script verifies 1,296 width--row pairs by independent enumeration.
+
+Use $W=8$ as the unrestricted-line control at $h=4$. A walk needs at least eight steps to touch $\pm4$ and return. All six four-step returns survive. Width four loses two. On both boards read the faces at rows four and five, balancing launches within each width. Compare the scaled increments $D_4=W(p_5-p_4)$. They are $6/16$ and $4/16$ at widths eight and four, a deficit of $1/8$ on the narrower board. The corresponding raw changes are $3/64$ and $1/16$.
+
+For longer digital runs, compare weighted sums of even-row increments at matched time scales proportional to $W^2$. Truncate the theory at the same last row as the data.
+\end{document}
