@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { buildPegs, type Cabinet } from '../core/index.ts';
+import { buildPegs, chuteX, type Cabinet, type Face } from '../core/index.ts';
 import type { CabinetFrame } from './coords.ts';
 
 /**
  * Procedural textures drawn on 2D canvases at startup, so the game ships no image files.
- * Each uses a fixed-seed generator: the board looks the same on every load.
+ * Each uses a fixed-seed generator: the cabinet looks the same on every load.
  */
 
 function surface(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -35,143 +35,221 @@ function colourTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   return texture;
 }
 
+/** Surface and glow colours of the two faces, as CSS. */
+const FACE_CSS: Record<Face, { base: string; deep: string; light: string }> = {
+  0: { base: '#1f5ae0', deep: '#0b2a7a', light: '#6fa2ff' },
+  1: { base: '#e8431f', deep: '#7c1606', light: '#ff8a5c' },
+};
+
 /**
- * The enamel playfield between the rails: warm paper grain, a vignette, peg sockets, seam
- * chevrons along both rails and a faint Möbius emblem behind the peg field.
+ * Markings etched into the glass board, white on transparent: a fine dot field, a ring round
+ * every peg socket, chute ticks under the launch line, the seam lanes along both rails with
+ * outward chevrons, and a frame line. Drawn as light so it catches the bloom faintly.
  */
-export function boardTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.CanvasTexture {
+export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.CanvasTexture {
   const playWidth = cabinet.railRight - cabinet.railLeft;
   const boardHeight = frame.bottom - frame.top;
-  const scale = 1024 / boardHeight;
-  const [canvas, g] = surface(Math.round(playWidth * scale), 1024);
+  const scale = 2048 / boardHeight;
+  const [canvas, g] = surface(Math.round(playWidth * scale), 2048);
   const px = (x: number): number => (x - cabinet.railLeft) * scale;
   const py = (y: number): number => (y - frame.top) * scale;
   const w = canvas.width;
   const h = canvas.height;
-  const random = grain(0x5eed);
 
-  const base = g.createRadialGradient(w / 2, h * 0.45, 0, w / 2, h * 0.45, h * 0.75);
-  base.addColorStop(0, '#f8f3e6');
-  base.addColorStop(0.65, '#efe6d0');
-  base.addColorStop(1, '#d9ccad');
-  g.fillStyle = base;
-  g.fillRect(0, 0, w, h);
-
-  // Paper grain.
-  for (let i = 0; i < 9000; i++) {
-    const shade = random() < 0.5 ? '90,70,40' : '255,255,255';
-    g.fillStyle = `rgba(${shade},${0.025 + random() * 0.05})`;
-    g.fillRect(random() * w, random() * h, 1 + random() * 1.5, 1 + random() * 1.5);
+  // Dot field.
+  g.fillStyle = 'rgba(255,255,255,0.10)';
+  const step = 15 * scale;
+  for (let y = step / 2; y < h; y += step) {
+    for (let x = step / 2; x < w; x += step) g.fillRect(x - 1, y - 1, 2, 2);
   }
 
-  // Möbius emblem: the boundary of a twisted ring, seen at a tilt.
-  g.save();
-  g.translate(w / 2, py((cabinet.launchY + cabinet.binTop) / 2));
-  g.strokeStyle = 'rgba(140,104,35,0.10)';
-  g.lineWidth = 5;
-  const radius = w * 0.3;
-  g.beginPath();
-  for (let i = 0; i <= 720; i++) {
-    const u = (i / 720) * 4 * Math.PI;
-    const ring = 1 + 0.42 * Math.cos(u / 2);
-    const x = ring * Math.cos(u);
-    const y = ring * Math.sin(u) * 0.55 + 0.42 * Math.sin(u / 2) * 0.8;
-    if (i === 0) g.moveTo(x * radius, y * radius);
-    else g.lineTo(x * radius, y * radius);
-  }
-  g.stroke();
+  // Peg sockets: a ring and four ticks.
+  g.strokeStyle = 'rgba(255,255,255,0.30)';
   g.lineWidth = 2;
-  for (let i = 0; i < 28; i++) {
-    const u = (i / 28) * 2 * Math.PI;
+  for (const peg of buildPegs(cabinet)) {
+    const cx = px(peg.x);
+    const cy = py(peg.y);
+    const r = (cabinet.pegRadius + 7) * scale;
     g.beginPath();
-    for (const v of [-0.42, 0.42]) {
-      const ring = 1 + v * Math.cos(u / 2);
-      const x = ring * Math.cos(u);
-      const y = ring * Math.sin(u) * 0.55 + v * Math.sin(u / 2) * 0.8;
-      if (v < 0) g.moveTo(x * radius, y * radius);
-      else g.lineTo(x * radius, y * radius);
-    }
+    g.arc(cx, cy, r, 0, Math.PI * 2);
     g.stroke();
-  }
-  g.restore();
-
-  // Seam chevrons: both rails lead off the board and around the band.
-  g.strokeStyle = 'rgba(140,104,35,0.22)';
-  g.lineWidth = 3;
-  const chevron = 10;
-  for (let y = py(cabinet.launchY) + 20; y < py(cabinet.binTop) - 10; y += 34) {
-    for (const [x, dir] of [
-      [14, -1],
-      [w - 14, 1],
-    ] as const) {
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2 + Math.PI / 4;
       g.beginPath();
-      g.moveTo(x - dir * chevron * 0.6, y - chevron);
-      g.lineTo(x + dir * chevron * 0.4, y);
-      g.lineTo(x - dir * chevron * 0.6, y + chevron);
+      g.moveTo(cx + Math.cos(a) * (r + 4), cy + Math.sin(a) * (r + 4));
+      g.lineTo(cx + Math.cos(a) * (r + 12), cy + Math.sin(a) * (r + 12));
       g.stroke();
     }
   }
 
-  // Peg sockets: a pressed ring under every peg grounds the brass posts.
-  for (const peg of buildPegs(cabinet)) {
-    const cx = px(peg.x);
-    const cy = py(peg.y);
-    const r = (cabinet.pegRadius + 5) * scale;
-    const socket = g.createRadialGradient(cx, cy, r * 0.5, cx, cy, r);
-    socket.addColorStop(0, 'rgba(80,60,30,0.20)');
-    socket.addColorStop(0.8, 'rgba(80,60,30,0.10)');
-    socket.addColorStop(1, 'rgba(80,60,30,0)');
-    g.fillStyle = socket;
+  // Chute ticks under the launch line.
+  g.strokeStyle = 'rgba(255,255,255,0.45)';
+  g.lineWidth = 3;
+  for (let i = 0; i < cabinet.chutes; i++) {
+    const cx = px(chuteX(cabinet, i));
+    const cy = py(cabinet.launchY + cabinet.discRadius + 10);
     g.beginPath();
-    g.arc(cx, cy, r, 0, Math.PI * 2);
-    g.fill();
+    g.moveTo(cx - 12, cy);
+    g.lineTo(cx, cy + 12);
+    g.lineTo(cx + 12, cy);
+    g.stroke();
+  }
+  g.setLineDash([10, 14]);
+  g.strokeStyle = 'rgba(255,255,255,0.16)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(0, py(cabinet.launchY));
+  g.lineTo(w, py(cabinet.launchY));
+  g.stroke();
+  g.setLineDash([]);
+
+  // Seam lanes: a dashed line inside each rail, chevrons pointing out through it.
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? 18 * scale : w - 18 * scale;
+    g.strokeStyle = 'rgba(255,255,255,0.22)';
+    g.lineWidth = 2;
+    g.setLineDash([6, 10]);
+    g.beginPath();
+    g.moveTo(x, py(cabinet.launchY));
+    g.lineTo(x, py(cabinet.binTop));
+    g.stroke();
+    g.setLineDash([]);
+    g.strokeStyle = 'rgba(255,255,255,0.32)';
+    g.lineWidth = 3;
+    for (let y = cabinet.launchY + 40; y < cabinet.binTop - 20; y += 62) {
+      const cy = py(y);
+      const tip = side < 0 ? 6 * scale : w - 6 * scale;
+      const back = side < 0 ? 12 * scale : w - 12 * scale;
+      g.beginPath();
+      g.moveTo(back, cy - 10);
+      g.lineTo(tip, cy);
+      g.lineTo(back, cy + 10);
+      g.stroke();
+    }
   }
 
-  // Edge vignette.
-  const shade = g.createLinearGradient(0, 0, w, 0);
-  shade.addColorStop(0, 'rgba(60,40,10,0.22)');
-  shade.addColorStop(0.08, 'rgba(60,40,10,0)');
-  shade.addColorStop(0.92, 'rgba(60,40,10,0)');
-  shade.addColorStop(1, 'rgba(60,40,10,0.22)');
-  g.fillStyle = shade;
-  g.fillRect(0, 0, w, h);
+  // Frame line.
+  g.strokeStyle = 'rgba(255,255,255,0.22)';
+  g.lineWidth = 2;
+  g.strokeRect(6, 6, w - 12, h - 12);
+  const texture = colourTexture(canvas);
+  texture.generateMipmaps = true;
+  return texture;
+}
 
+/**
+ * Light pattern for the band's surface, one repeat: rulings across the band (they make the twist
+ * legible), a pair of bright edge lines, faint lanes along it and two dotted runway lines.
+ * u (canvas x) runs along the band, v (canvas y) across it; one repeat is a quarter of the band's
+ * width long, hence the tall canvas.
+ */
+export function tunnelTexture(): THREE.CanvasTexture {
+  const [canvas, g] = surface(256, 1024);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 256, 1024);
+  g.fillStyle = 'rgba(255,255,255,0.07)';
+  for (let y = 128; y < 1024; y += 128) g.fillRect(0, y - 1, 256, 2);
+  g.fillStyle = 'rgba(255,255,255,0.3)';
+  for (let x = 0; x < 256; x += 64) g.fillRect(x, 0, 3, 1024);
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  for (const y of [256, 768]) {
+    for (let x = 16; x < 256; x += 32) g.fillRect(x - 3, y - 3, 6, 6);
+  }
+  g.fillStyle = 'rgba(255,255,255,0.95)';
+  g.fillRect(0, 10, 256, 6);
+  g.fillRect(0, 1008, 256, 6);
+  const texture = colourTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  return texture;
+}
+
+/**
+ * One face of a chip: enamel in the face colour, twelve white edge inserts, an inlaid brass
+ * ring, fine engraving, and the face's mark in white (GDD §8: cobalt one dot, vermilion two
+ * bars). The canvas edge is the face's edge.
+ */
+export function chipFaceTexture(face: Face): THREE.CanvasTexture {
+  const size = 256;
+  const c = size / 2;
+  const [canvas, g] = surface(size, size);
+  const colours = FACE_CSS[face];
+  const body = g.createRadialGradient(c * 0.8, c * 0.7, 0, c, c, c);
+  body.addColorStop(0, colours.light);
+  body.addColorStop(0.45, colours.base);
+  body.addColorStop(1, colours.deep);
+  g.fillStyle = body;
+  g.beginPath();
+  g.arc(c, c, c, 0, Math.PI * 2);
+  g.fill();
+
+  // Edge inserts.
+  g.fillStyle = '#f6f1e6';
+  for (let i = 0; i < 12; i++) {
+    g.save();
+    g.translate(c, c);
+    g.rotate((i / 12) * Math.PI * 2);
+    g.beginPath();
+    g.roundRect(-c * 0.1, -c * 0.99, c * 0.2, c * 0.2, 4);
+    g.fill();
+    g.restore();
+  }
+  // Inlaid brass ring and engraving.
+  g.strokeStyle = '#f0c46a';
+  g.lineWidth = 7;
+  g.beginPath();
+  g.arc(c, c, c * 0.7, 0, Math.PI * 2);
+  g.stroke();
+  g.strokeStyle = 'rgba(0,0,0,0.28)';
+  g.lineWidth = 2;
+  for (const r of [0.62, 0.76]) {
+    g.beginPath();
+    g.arc(c, c, c * r, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.strokeStyle = 'rgba(255,255,255,0.12)';
+  g.lineWidth = 1;
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    g.beginPath();
+    g.moveTo(c + Math.cos(a) * c * 0.38, c + Math.sin(a) * c * 0.38);
+    g.lineTo(c + Math.cos(a) * c * 0.58, c + Math.sin(a) * c * 0.58);
+    g.stroke();
+  }
+
+  // The face's mark.
+  g.fillStyle = '#ffffff';
+  g.shadowColor = 'rgba(0,0,0,0.35)';
+  g.shadowBlur = 6;
+  if (face === 0) {
+    g.beginPath();
+    g.arc(c, c, c * 0.2, 0, Math.PI * 2);
+    g.fill();
+  } else {
+    for (const dx of [-0.17, 0.17]) {
+      g.beginPath();
+      g.roundRect(c + dx * c - c * 0.065, c - c * 0.3, c * 0.13, c * 0.6, 5);
+      g.fill();
+    }
+  }
   return colourTexture(canvas);
 }
 
 /**
- * Emissive pattern for the Möbius band: rulings across the band (they show the twist), two
- * edge lines and chevrons down the middle. u runs along the band, v across it.
+ * The chip's edge, wrapped round its rim: the front half cobalt, the back half vermilion, a
+ * brass seam between them, and eight white inserts across both. A chip seen edge-on shows both
+ * faces at once.
  */
-export function bandTexture(): THREE.CanvasTexture {
-  const [canvas, g] = surface(512, 256);
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, 512, 256);
-  g.strokeStyle = 'rgba(255,255,255,0.28)';
-  g.lineWidth = 2;
-  for (let x = 0; x < 512; x += 32) {
-    g.beginPath();
-    g.moveTo(x + 1, 0);
-    g.lineTo(x + 1, 256);
-    g.stroke();
-  }
-  g.strokeStyle = 'rgba(255,255,255,0.9)';
-  g.lineWidth = 4;
-  for (const y of [10, 246]) {
-    g.beginPath();
-    g.moveTo(0, y);
-    g.lineTo(512, y);
-    g.stroke();
-  }
-  g.lineWidth = 7;
-  g.lineJoin = 'round';
-  for (let x = 32; x < 512; x += 128) {
-    g.beginPath();
-    g.moveTo(x, 96);
-    g.lineTo(x + 30, 128);
-    g.lineTo(x, 160);
-    g.stroke();
-  }
+export function chipRimTexture(): THREE.CanvasTexture {
+  const [canvas, g] = surface(512, 64);
+  // Canvas top is the front (+z) side once wrapped.
+  g.fillStyle = FACE_CSS[0].base;
+  g.fillRect(0, 0, 512, 32);
+  g.fillStyle = FACE_CSS[1].base;
+  g.fillRect(0, 32, 512, 32);
+  g.fillStyle = '#f0c46a';
+  g.fillRect(0, 30, 512, 4);
+  g.fillStyle = '#f6f1e6';
+  for (let i = 0; i < 8; i++) g.fillRect(i * 64 + 18, 14, 28, 36);
   const texture = colourTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   return texture;
@@ -202,20 +280,57 @@ export function shadowTexture(): THREE.CanvasTexture {
   return colourTexture(canvas);
 }
 
-/** The void around the cabinet: a deep green-black with a lift behind the board. */
+/** The room around the cabinet: blue-black, lifted a little behind the board. */
 export function backdropTexture(): THREE.CanvasTexture {
   const [canvas, g] = surface(512, 512);
-  const sky = g.createRadialGradient(256, 236, 0, 256, 256, 380);
-  sky.addColorStop(0, '#1d3d36');
-  sky.addColorStop(0.45, '#0e201c');
-  sky.addColorStop(1, '#040807');
+  const sky = g.createRadialGradient(256, 230, 0, 256, 256, 400);
+  sky.addColorStop(0, '#141a2b');
+  sky.addColorStop(0.5, '#0a0d17');
+  sky.addColorStop(1, '#030407');
   g.fillStyle = sky;
   g.fillRect(0, 0, 512, 512);
   // Dither so the gradient does not band.
   const random = grain(0xd17);
   for (let i = 0; i < 16000; i++) {
-    g.fillStyle = `rgba(255,255,255,${random() * 0.025})`;
+    g.fillStyle = `rgba(255,255,255,${random() * 0.02})`;
     g.fillRect(random() * 512, random() * 512, 1, 1);
+  }
+  return colourTexture(canvas);
+}
+
+/** A soft column of light, brightest at the top: the aiming beam under the idle chip. */
+export function beamTexture(): THREE.CanvasTexture {
+  const [canvas, g] = surface(64, 256);
+  const across = g.createLinearGradient(0, 0, 64, 0);
+  across.addColorStop(0, 'rgba(255,255,255,0)');
+  across.addColorStop(0.5, 'rgba(255,255,255,1)');
+  across.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = across;
+  g.fillRect(0, 0, 64, 256);
+  g.globalCompositeOperation = 'destination-in';
+  const down = g.createLinearGradient(0, 0, 0, 256);
+  down.addColorStop(0, 'rgba(0,0,0,1)');
+  down.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = down;
+  g.fillRect(0, 0, 64, 256);
+  return colourTexture(canvas);
+}
+
+/** Two broad diagonal reflections, as a window would leave on a sheet of glass. */
+export function sheenTexture(): THREE.CanvasTexture {
+  const [canvas, g] = surface(256, 512);
+  const bands: [number, number, number][] = [
+    [0.18, 0.1, 0.5],
+    [0.34, 0.035, 0.8],
+    [0.72, 0.16, 0.35],
+  ];
+  for (const [at, width, strength] of bands) {
+    const shine = g.createLinearGradient(0, 0, 256, 512);
+    shine.addColorStop(Math.max(0, at - width), 'rgba(255,255,255,0)');
+    shine.addColorStop(at, `rgba(255,255,255,${strength})`);
+    shine.addColorStop(Math.min(1, at + width), 'rgba(255,255,255,0)');
+    g.fillStyle = shine;
+    g.fillRect(0, 0, 256, 512);
   }
   return colourTexture(canvas);
 }

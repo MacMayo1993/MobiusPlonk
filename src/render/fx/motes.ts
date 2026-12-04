@@ -11,7 +11,7 @@ export interface Motes {
   update(dt: number): void;
 }
 
-const COUNT = 220;
+const COUNT = 90;
 const SPAN = { x: 8, y: 5.5, zNear: -0.3, zFar: -9 };
 
 export function createMotes(prefs: Prefs): Motes {
@@ -25,9 +25,11 @@ export function createMotes(prefs: Prefs): Motes {
     position[i * 3] = (Math.random() * 2 - 1) * SPAN.x;
     position[i * 3 + 1] = (Math.random() * 2 - 1) * SPAN.y;
     position[i * 3 + 2] = SPAN.zFar + Math.random() * (SPAN.zNear - SPAN.zFar);
-    colour.setHex(Math.random() < 0.6 ? 0x3fe0c5 : 0xffd27a).multiplyScalar(0.5 + Math.random());
+    colour
+      .setHex(Math.random() < 0.7 ? 0xbfd6ff : 0xffd9a0)
+      .multiplyScalar(0.3 + Math.random() * 0.5);
     tint.set([colour.r, colour.g, colour.b, 0], i * 4);
-    size[i] = 0.025 + Math.random() * 0.05;
+    size[i] = 0.018 + Math.random() * 0.03;
     phase[i] = Math.random() * Math.PI * 2;
     rise[i] = 0.04 + Math.random() * 0.1;
   }
@@ -52,7 +54,7 @@ export function createMotes(prefs: Prefs): Motes {
           position[i * 3 + 1] = y;
           position[i * 3] = position[i * 3]! + Math.sin(clock * 0.4 + phase[i]!) * 0.02 * dt;
         }
-        tint[i * 4 + 3] = 0.35 + 0.3 * Math.sin(clock * 1.3 + phase[i]!);
+        tint[i * 4 + 3] = 0.25 + 0.2 * Math.sin(clock * 1.3 + phase[i]!);
       }
       positionAttr.needsUpdate = true;
       tintAttr.needsUpdate = true;

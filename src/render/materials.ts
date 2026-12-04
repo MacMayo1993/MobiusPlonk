@@ -1,28 +1,25 @@
 import * as THREE from 'three';
 import { PALETTE } from './palette.ts';
 
-/**
- * Shared surface recipes. Brass leans on the environment map for its colour, so it gets a
- * stronger environment response than the dim room around the cabinet would give it.
- */
+/** Shared surface recipes. */
 export function brassMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
-    color: 0xe0b25a,
-    metalness: 0.8,
-    roughness: 0.28,
-    envMapIntensity: 3.2,
-    // The room around the cabinet is neutral grey; a little warmth keeps brass from reading as steel.
-    emissive: 0x5a3c0c,
-    emissiveIntensity: 0.3,
+    color: 0xd9ad5c,
+    metalness: 0.9,
+    roughness: 0.45,
+    // The room is dim and neutral; a little warmth keeps brass from reading as steel.
+    emissive: 0x3a2508,
+    emissiveIntensity: 0.18,
   });
 }
 
-export function lacquerMaterial(): THREE.MeshPhysicalMaterial {
+/** The cabinet's machined frame: dark anodised metal with a soft clearcoat. */
+export function graphiteMaterial(): THREE.MeshPhysicalMaterial {
   return new THREE.MeshPhysicalMaterial({
-    color: PALETTE.lacquer,
-    roughness: 0.4,
-    metalness: 0.1,
-    clearcoat: 1,
-    clearcoatRoughness: 0.18,
+    color: PALETTE.graphite,
+    metalness: 0.55,
+    roughness: 0.42,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.25,
   });
 }

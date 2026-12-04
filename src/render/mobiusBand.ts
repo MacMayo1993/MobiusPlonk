@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import type { Cabinet, Face, Side } from '../core/index.ts';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAIL_HOUSING } from './cabinetView.ts';
 import type { CabinetFrame } from './coords.ts';
-import { brassMaterial } from './materials.ts';
-import { FACE_GLOW, PALETTE } from './palette.ts';
-import { bandTexture, glowTexture, shadowTexture } from './textures.ts';
+import { FACE_GLOW } from './palette.ts';
+import { glowTexture, shadowTexture, tunnelTexture } from './textures.ts';
 
 /**
  * The rest of the Möbius strip. The board is the front straight of a loop; the band leaves
@@ -12,6 +12,10 @@ import { bandTexture, glowTexture, shadowTexture } from './textures.ts';
  * band together are one surface with one edge. A disc that goes through a rail rides the band
  * round to the other rail (a ghost stands in for it) and comes back showing its other face:
  * the twist is what flips it.
+ *
+ * The band is two-toned, cobalt on one side and vermilion on the other, and runs through a
+ * tunnel of rectangular frames that twist with it. Through the glass board the back straight
+ * shows one colour on the left and the other on the right: the twist is visible at rest.
  *
  * Band coordinates: s ∈ [0, 1] runs from the left rail, round the back, to the right rail;
  * v ∈ [-1, 1] runs across the band, +1 at the top of the board at s = 0.
@@ -63,6 +67,12 @@ interface Ghost {
 const SAMPLES = 360;
 const ACROSS = 16;
 const TRAIL_SAMPLES = 48;
+/** Tunnel frames along the band, and how far each stands off the band's surface. */
+const FRAMES = 36;
+const FRAME_DEPTH = 0.34;
+/** Resting colours: the frames are dim steel, the edges warm. Both are light, not surfaces. */
+const FRAME_REST = new THREE.Color(0.06, 0.075, 0.11);
+const EDGE_REST = new THREE.Color(0.55, 0.36, 0.17);
 /** The virtual lamp behind the band that casts a ghost's silhouette onto the board. */
 const LAMP = new THREE.Vector3(0, 0.5, -9);
 /** Ghosts are drawn larger than discs so they read from behind the board. */
@@ -147,7 +157,8 @@ export function createMobiusBand(
     return sampleAt(s, centre, out).addScaledVector(w, v * halfWidth);
   };
 
-  // Surface.
+  // Surface. Front faces are the loop's inner side (they face the camera on the left half of
+  // the back straight); back faces the outer side.
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
@@ -172,35 +183,78 @@ export function createMobiusBand(
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  const stripes = bandTexture();
-  stripes.repeat.set(1, 1);
-  const bandMaterial = new THREE.MeshStandardMaterial({
-    color: 0x0d2a25,
-    roughness: 0.3,
-    metalness: 0.4,
-    emissive: PALETTE.band,
-    emissiveMap: stripes,
-    emissiveIntensity: 0.9,
-    transparent: true,
-    opacity: 0.72,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const surface = new THREE.Mesh(geometry, bandMaterial);
-  surface.renderOrder = 1;
-  root.add(surface);
+  const lines = tunnelTexture();
+  const sideMaterial = (face: Face, base: number, side: THREE.Side): THREE.MeshStandardMaterial =>
+    new THREE.MeshStandardMaterial({
+      color: base,
+      roughness: 0.7,
+      metalness: 0.1,
+      emissive: FACE_GLOW[face],
+      emissiveMap: lines,
+      emissiveIntensity: 0.5,
+      side,
+    });
+  const sides = [
+    sideMaterial(0, 0x0c1838, THREE.FrontSide),
+    sideMaterial(1, 0x34100a, THREE.BackSide),
+  ];
+  for (const material of sides) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
 
-  // Brass edge: with the board's top and bottom trim it closes into a single loop.
-  const brass = brassMaterial();
+  // Edges: lines of light along both edges of the band. With the board's caps they close into
+  // a single loop: a Möbius strip has one edge.
+  const edgeMaterial = new THREE.MeshBasicMaterial({ color: EDGE_REST.clone() });
   for (const v of [-1, 1]) {
     const points: THREE.Vector3[] = [];
     for (let k = 0; k <= SAMPLES; k += 2) points.push(pointAt(k / SAMPLES, v, new THREE.Vector3()));
-    const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 240, 0.03, 10),
-      brass,
+    root.add(
+      new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 240, 0.022, 8),
+        edgeMaterial,
+      ),
     );
-    root.add(tube);
   }
+
+  // The tunnel: rectangular frames round the band, standing FRAME_DEPTH off each side. Built in
+  // a unit frame (x along the band, y across it, z off it) and placed per instance.
+  const bar = (w: number, h: number, d: number, x: number, y: number, z: number) =>
+    new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+  const t = 0.028;
+  const span = halfWidth + 0.05;
+  const frameGeometry = mergeGeometries([
+    bar(t, 2 * span, t, 0, 0, FRAME_DEPTH),
+    bar(t, 2 * span, t, 0, 0, -FRAME_DEPTH),
+    bar(t, t, 2 * FRAME_DEPTH + t, 0, span, 0),
+    bar(t, t, 2 * FRAME_DEPTH + t, 0, -span, 0),
+  ]);
+  const frames = new THREE.InstancedMesh(
+    frameGeometry,
+    new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    FRAMES,
+  );
+  frames.frustumCulled = false;
+  const frameS: number[] = [];
+  {
+    const along = new THREE.Vector3();
+    const width = new THREE.Vector3();
+    const off = new THREE.Vector3();
+    const at = new THREE.Vector3();
+    const placement = new THREE.Matrix4();
+    for (let i = 0; i < FRAMES; i++) {
+      const s = (i + 0.5) / FRAMES;
+      frameS.push(s);
+      sampleAt(s, tangent, along).normalize();
+      sampleAt(s, across, width).normalize();
+      off.crossVectors(along, width).normalize();
+      placement.makeBasis(along, width, off).setPosition(sampleAt(s, centre, at));
+      frames.setMatrixAt(i, placement);
+      frames.setColorAt(i, FRAME_REST);
+    }
+  }
+  root.add(frames);
 
   // Ghosts.
   const glow = glowTexture();
@@ -213,10 +267,12 @@ export function createMobiusBand(
     coin.traverse((object) => {
       object.castShadow = false;
       if (!(object instanceof THREE.Mesh)) return;
-      const material = (object.material as THREE.MeshStandardMaterial).clone();
-      if (material.emissive.getHex() === 0) material.emissive.copy(material.color);
-      material.emissiveIntensity = 1.3;
-      object.material = material;
+      const material = object.material as THREE.Material;
+      if (!(material instanceof THREE.MeshStandardMaterial)) return;
+      const lit = material.clone();
+      if (lit.emissive.getHex() === 0) lit.emissive.copy(lit.color);
+      lit.emissiveIntensity = 1.3;
+      object.material = lit;
     });
     const auraMaterial = new THREE.MeshBasicMaterial({
       map: glow,
@@ -231,11 +287,13 @@ export function createMobiusBand(
     group.add(coin, aura, light);
     group.visible = false;
 
+    // The ghost's silhouette, thrown onto the glass as light in its colour.
     const shadowMaterial = new THREE.MeshBasicMaterial({
       map: shade,
-      color: 0x0a1210,
+      color: 0xffffff,
       transparent: true,
       opacity: 0,
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 40), shadowMaterial);
@@ -345,7 +403,7 @@ export function createMobiusBand(
       ghost.shadow.rotation.z = Math.atan2(normal.y, normal.x);
       ghost.shadow.scale.set(r * Math.max(0.07, facing), r, 1);
       const edge = Math.min(1, (halfBoard - Math.abs(p.x)) / 0.4);
-      ghost.shadowMaterial.opacity = 0.85 * edge * presence;
+      ghost.shadowMaterial.opacity = 0.32 * edge * presence;
     }
 
     // Trail painted on the band behind the ghost.
@@ -374,6 +432,7 @@ export function createMobiusBand(
     colourAttr.needsUpdate = true;
     const tint = colour.clone().lerp(flipped, t);
     ghost.auraMaterial.color.copy(tint);
+    ghost.shadowMaterial.color.copy(tint);
     ghost.light.color.copy(tint);
   };
 
@@ -387,6 +446,8 @@ export function createMobiusBand(
 
   let flow = 0;
   let surge = 0;
+  const frameColour = new THREE.Color();
+  const scratch = new THREE.Color();
 
   return {
     root,
@@ -424,10 +485,24 @@ export function createMobiusBand(
     },
     update(dt) {
       surge = Math.max(rides.length > 0 ? 1 : 0, surge - dt * 1.5);
-      flow += dt * (0.08 + surge * 0.9);
-      stripes.offset.x = -flow;
-      bandMaterial.emissiveIntensity = 0.75 + surge * 1.6;
-      bandMaterial.opacity = 0.7 + surge * 0.2;
+      flow += dt * (0.05 + surge * 0.9);
+      lines.offset.x = -flow;
+      for (const material of sides) material.emissiveIntensity = 0.5 + surge * 1.2;
+      edgeMaterial.color.copy(EDGE_REST).multiplyScalar(1 + surge * 2.2);
+      // Frames near a ghost light up in its colour; the rest breathe with the surge.
+      for (let i = 0; i < FRAMES; i++) {
+        frameColour.copy(FRAME_REST).multiplyScalar(1 + surge * 1.5);
+        for (const ride of rides) {
+          const ghostS = sAt(ride, Math.min(1, ride.elapsed / ride.options.duration));
+          const near = Math.max(0, 1 - Math.abs(frameS[i]! - ghostS) * 9);
+          if (near > 0)
+            frameColour.add(
+              scratch.copy(ride.ghost.auraMaterial.color).multiplyScalar(near * near * 3),
+            );
+        }
+        frames.setColorAt(i, frameColour);
+      }
+      if (frames.instanceColor) frames.instanceColor.needsUpdate = true;
       for (let i = rides.length - 1; i >= 0; i--) {
         const ride = rides[i]!;
         ride.elapsed += dt;
