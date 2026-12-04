@@ -1,0 +1,66 @@
+import type { Cabinet, Peg } from '../cabinet.ts';
+import type { Face } from '../events.ts';
+
+/** What every scoring hook can do. */
+export interface ScoreContext {
+  addChips(chips: number): void;
+  addMult(milli: number): void;
+  mulMult(factorMilli: number): void;
+}
+
+/** Read-only facts about the disc involved. */
+export interface DiscFacts {
+  readonly id: number;
+  readonly face: Face;
+  readonly physicalCrossings: number;
+  readonly gateFlips: number;
+  readonly x: number;
+  readonly y: number;
+  readonly vx: number;
+  readonly vy: number;
+  /** 1 if this disc falls toward larger y, -1 if it rises. "Upward" for a part means -gravityDir. */
+  readonly gravityDir: 1 | -1;
+}
+
+interface RunFacts {
+  /** Run cash before this hit, including cash earned earlier in this drop. */
+  readonly wallet: number;
+  readonly roundsCleared: number;
+}
+
+/** A disc touched this part directly. Full capabilities. */
+export interface ContactContext extends ScoreContext, RunFacts {
+  readonly cabinet: Cabinet;
+  readonly disc: DiscFacts;
+  readonly peg: Peg;
+  /** Draw from the drop's gameplay stream. */
+  random(): number;
+  addCash(cash: number): void;
+  setVelocity(vx: number, vy: number): void;
+  flipFace(): void;
+  /** Request an opposite-face twin. The simulation enforces once per prism per drop and the live-disc cap. */
+  spawnTwin(): void;
+  pulseNeighbours(strengthMilli: number): void;
+  /** Charge this Stitch socket for this disc (no effect if already charged). */
+  stitchCharge(): void;
+  /** True if this contact completes a charged pair: partner socket, physically crossed since, vermilion, first time. */
+  stitchRelease(): boolean;
+}
+
+/**
+ * A part was fired by a neighbour's pulse. Score only: a pulse cannot move a disc, pay cash,
+ * charge a Stitch or spawn a twin (GDD §6). The type enforces it.
+ */
+export interface PulseContext extends ScoreContext, RunFacts {
+  readonly disc: DiscFacts;
+  readonly peg: Peg;
+  readonly strengthMilli: number;
+}
+
+/** A relic reacting to an event. */
+export interface RelicContext extends ScoreContext {
+  readonly disc: DiscFacts;
+  /** Scoring contacts so far this drop, including the current one. */
+  readonly contacts: number;
+  addCash(cash: number): void;
+}

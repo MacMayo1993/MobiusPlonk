@@ -2,20 +2,26 @@
  * The drop ledger: what the simulation reports and the presentation plays back.
  *
  * This is the contract between src/core and everything that draws, sounds or explains a drop.
- * Each scoring event carries the tally after it, so any frame of playback can show running
- * totals without recomputing, and the end-of-drop strip can reconstruct every term.
+ * Each scoring event carries its score operations, cash and the tally after it, so any frame
+ * of playback can show running totals without recomputing, and the end-of-drop strip can
+ * reconstruct every term.
  *
- * Simultaneous events are ordered by (tick, discId, pegId).
+ * Within a tick, discs are processed in id order; for each disc: seam, then contacts in peg-id
+ * order, then landing. A scoring contact is followed by its markers (gate flip, split, Stitch),
+ * then the pulses it caused (peg-id order), then relic effects (purchase order).
  */
 
 import type { Side } from './cabinet.ts';
 import type { PartId } from './content/parts.ts';
+import type { RelicId } from './content/relics.ts';
 import type { ScoreOp, Settlement, Tally } from './scoring.ts';
 
 /** 0 = cobalt (one punched dot), 1 = vermilion (two stamped bars). */
 export type Face = 0 | 1;
 
-interface Scored {
+export type BinRow = 'top' | 'bottom';
+
+export interface Scored {
   readonly ops: readonly ScoreOp[];
   readonly cash: number;
   readonly after: Tally;
@@ -29,7 +35,7 @@ export type LedgerEvent =
       readonly chute: number;
       readonly face: Face;
     }
-  /** A disc touched a peg (contact entry, after the per disc/peg cooldown). */
+  /** A disc touched a peg (after the per disc/peg re-hit cooldown). `face` is before the part acts. */
   | (Scored & {
       readonly kind: 'contact';
       readonly tick: number;
@@ -45,6 +51,7 @@ export type LedgerEvent =
       readonly discId: number;
       readonly sourcePegId: number;
       readonly pegId: number;
+      readonly part: PartId | null;
       readonly strengthMilli: number;
     })
   /** A physical seam crossing: the disc left through one rail and entered the other. */
@@ -54,16 +61,17 @@ export type LedgerEvent =
       readonly discId: number;
       readonly from: Side;
       readonly y: number;
+      /** Face after crossing. */
       readonly face: Face;
     })
-  /** A local flip by an Inverter Gate. Does not count as a physical crossing. */
-  | (Scored & {
+  /** An Inverter Gate flipped the disc in place. Not a physical crossing. */
+  | {
       readonly kind: 'gateFlip';
       readonly tick: number;
       readonly discId: number;
       readonly pegId: number;
       readonly face: Face;
-    })
+    }
   | {
       readonly kind: 'split';
       readonly tick: number;
@@ -72,22 +80,31 @@ export type LedgerEvent =
       readonly pegId: number;
       readonly twinFace: Face;
     }
-  | (Scored & {
+  | {
       readonly kind: 'stitchCharge';
       readonly tick: number;
       readonly discId: number;
       readonly pegId: number;
-    })
-  | (Scored & {
+    }
+  | {
       readonly kind: 'stitchRelease';
       readonly tick: number;
       readonly discId: number;
       readonly pegId: number;
+      readonly partnerPegId: number;
+    }
+  /** A relic's own effect (e.g. Brass Resonance, Pocket Magnet). */
+  | (Scored & {
+      readonly kind: 'relic';
+      readonly tick: number;
+      readonly discId: number;
+      readonly relic: RelicId;
     })
   | (Scored & {
       readonly kind: 'bin';
       readonly tick: number;
       readonly discId: number;
+      readonly row: BinRow;
       readonly bin: number;
       readonly face: Face;
     })
@@ -99,18 +116,33 @@ export type LedgerEvent =
       readonly physicalCrossings: number;
     });
 
-/** Disc positions per simulation tick, for playback. Render-only, so Float32 is fine. */
+/** Disc state per simulation tick, for playback. Render-only, so Float32 is fine. */
 export interface DiscTrack {
   readonly discId: number;
+  /** Tick of the first sample; sample i is at tick `startTick + i`. */
   readonly startTick: number;
   readonly xs: Float32Array;
   readonly ys: Float32Array;
+  readonly faces: Uint8Array;
+}
+
+export interface DropStats {
+  readonly discs: number;
+  readonly contacts: number;
+  readonly physicalCrossings: number;
+  readonly gateFlips: number;
+  /** Distinct pegs with parts hit by direct contact (the Night Mint's T). */
+  readonly partsHit: number;
+  readonly landedTop: number;
+  readonly landedBottom: number;
 }
 
 export interface DropResult {
   readonly ledger: readonly LedgerEvent[];
   readonly tracks: readonly DiscTrack[];
   readonly settlement: Settlement;
+  readonly finalTally: Tally;
   readonly cashEarned: number;
   readonly ticks: number;
+  readonly stats: DropStats;
 }

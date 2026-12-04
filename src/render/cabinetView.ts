@@ -1,42 +1,43 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { buildPegs, chuteX, playWidth, type Cabinet, type PartId } from '../core/index.ts';
+import {
+  buildPegs,
+  chuteX,
+  playWidth,
+  type BinRow,
+  type BinSpec,
+  type Cabinet,
+  type PartId,
+} from '../core/index.ts';
+import type { CabinetFrame } from './coords.ts';
 import { PALETTE, PART_COLORS } from './palette.ts';
-
-/** Cabinet units (prototype pixels) per world unit. */
-const UNITS_PER_WORLD = 100;
 
 export interface CabinetView {
   readonly root: THREE.Group;
-  /** World-space size of the visible cabinet (rails to bins, plates included), for camera framing. */
-  readonly worldWidth: number;
-  readonly worldHeight: number;
   setSelectedChute(index: number): void;
+  setIdleDiscVisible(visible: boolean): void;
   setPlacements(placements: ReadonlyMap<number, PartId>): void;
+  flashPeg(pegId: number): void;
+  flashRails(): void;
+  flashBin(row: BinRow, index: number): void;
   update(dt: number): void;
 }
 
 export interface CabinetViewOptions {
   readonly reducedMotion: boolean;
+  /** Builds a disc mesh (shared with drop playback so both look the same). */
+  readonly makeDisc: () => THREE.Object3D;
 }
 
-/**
- * Static cabinet: backboard, rails, pegs, bins and chute plates, plus an idle disc over the
- * selected chute. Drop playback will live in its own module and add discs to `root`.
- */
-export function createCabinetView(cabinet: Cabinet, options: CabinetViewOptions): CabinetView {
-  const toWorld = (x: number, y: number, z = 0): THREE.Vector3 =>
-    new THREE.Vector3(
-      (x - cabinet.width / 2) / UNITS_PER_WORLD,
-      (cabinet.height / 2 - y) / UNITS_PER_WORLD,
-      z,
-    );
-  const w = (units: number): number => units / UNITS_PER_WORLD;
-
+/** Static cabinet plus feedback: peg glow, rail flash, bin flash, and the idle disc. */
+export function createCabinetView(
+  cabinet: Cabinet,
+  frame: CabinetFrame,
+  options: CabinetViewOptions,
+): CabinetView {
+  const { toWorld, len } = frame;
   const root = new THREE.Group();
   root.name = 'cabinet';
-  // Centre the visible cabinet on the world origin so the camera can frame it.
-  root.position.y = -w((cabinet.binBottom + cabinet.launchY - 80) / 2 - cabinet.height / 2);
 
   const brass = new THREE.MeshStandardMaterial({
     color: PALETTE.brass,
@@ -45,32 +46,32 @@ export function createCabinetView(cabinet: Cabinet, options: CabinetViewOptions)
   });
   const enamel = new THREE.MeshStandardMaterial({ color: PALETTE.enamel, roughness: 0.85 });
 
-  // Backboard spans the play area from the launch line to the bottom of the bins.
-  const boardTop = cabinet.launchY - 40;
-  const boardHeight = cabinet.binBottom - boardTop;
+  const boardHeight = frame.bottom - frame.top;
+  const midX = (cabinet.railLeft + cabinet.railRight) / 2;
   const backboard = new THREE.Mesh(
-    new THREE.PlaneGeometry(w(playWidth(cabinet)), w(boardHeight)),
+    new THREE.PlaneGeometry(len(playWidth(cabinet)), len(boardHeight)),
     enamel,
   );
-  backboard.position.copy(
-    toWorld((cabinet.railLeft + cabinet.railRight) / 2, boardTop + boardHeight / 2, -0.08),
-  );
+  backboard.position.copy(toWorld(midX, (frame.top + frame.bottom) / 2, -0.08));
   root.add(backboard);
 
-  // Brass rails: the two edges joined by the seam.
-  const railGeometry = new THREE.BoxGeometry(w(10), w(boardHeight), w(16));
+  // Rails: the two edges joined by the seam. They glow when a disc crosses.
+  const railMaterial = brass.clone();
+  railMaterial.emissive.setHex(PALETTE.brass);
+  railMaterial.emissiveIntensity = 0;
+  const railGeometry = new THREE.BoxGeometry(len(10), len(boardHeight), len(16));
   for (const x of [cabinet.railLeft - 5, cabinet.railRight + 5]) {
-    const rail = new THREE.Mesh(railGeometry, brass);
-    rail.position.copy(toWorld(x, boardTop + boardHeight / 2, 0));
+    const rail = new THREE.Mesh(railGeometry, railMaterial);
+    rail.position.copy(toWorld(x, (frame.top + frame.bottom) / 2, 0));
     root.add(rail);
   }
 
-  // Pegs as one instanced mesh; installed parts are shown by instance colour.
+  // Pegs: one instanced mesh; parts shown by instance colour; glow by lerping toward white.
   const pegs = buildPegs(cabinet);
   const pegGeometry = new THREE.CylinderGeometry(
-    w(cabinet.pegRadius),
-    w(cabinet.pegRadius),
-    w(14),
+    len(cabinet.pegRadius),
+    len(cabinet.pegRadius),
+    len(14),
     32,
   );
   pegGeometry.rotateX(Math.PI / 2);
@@ -86,110 +87,116 @@ export function createCabinetView(cabinet: Cabinet, options: CabinetViewOptions)
     pegMesh.setMatrixAt(peg.id, matrix);
   }
   root.add(pegMesh);
-
-  const colour = new THREE.Color();
-  const setPlacements = (placements: ReadonlyMap<number, PartId>): void => {
+  const baseColours = pegs.map(() => new THREE.Color(PALETTE.brass));
+  const glow = new Float32Array(pegs.length);
+  const white = new THREE.Color(0xffffff);
+  const scratch = new THREE.Color();
+  const paintPegs = (): void => {
     for (const peg of pegs) {
-      const part = placements.get(peg.id);
-      pegMesh.setColorAt(peg.id, colour.setHex(part ? PART_COLORS[part] : PALETTE.brass));
+      scratch.copy(baseColours[peg.id]!).lerp(white, glow[peg.id]! * 0.75);
+      pegMesh.setColorAt(peg.id, scratch);
     }
     if (pegMesh.instanceColor) pegMesh.instanceColor.needsUpdate = true;
   };
 
-  // Bins with DOM labels.
+  // Bin rows with DOM labels.
   const binWidth = playWidth(cabinet) / cabinet.bins.length;
-  const binHeight = cabinet.binBottom - cabinet.binTop;
-  cabinet.bins.forEach((bin, i) => {
-    const fill =
-      bin.effect.kind === 'mult'
-        ? PALETTE.binMult
-        : bin.effect.kind === 'chips'
-          ? PALETTE.binChips
-          : PALETTE.binCash;
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(w(binWidth - 6), w(binHeight - 6), w(6)),
-      new THREE.MeshStandardMaterial({ color: fill, roughness: 0.7 }),
-    );
-    const cx = cabinet.railLeft + (i + 0.5) * binWidth;
-    mesh.position.copy(toWorld(cx, cabinet.binTop + binHeight / 2, -0.04));
-    const label = document.createElement('div');
-    label.className = `bin-label bin-${bin.effect.kind}`;
-    label.textContent = bin.label;
-    const labelObject = new CSS2DObject(label);
-    mesh.add(labelObject);
-    root.add(mesh);
-  });
-
-  // Chute plates along the top.
-  const chuteWidth = playWidth(cabinet) / cabinet.chutes;
-  const plateMaterial = new THREE.MeshStandardMaterial({ color: PALETTE.enamel, roughness: 0.6 });
-  const selectedPlateMaterial = new THREE.MeshStandardMaterial({
-    color: PALETTE.cobalt,
-    roughness: 0.5,
-  });
-  const plates: THREE.Mesh[] = [];
-  for (let i = 0; i < cabinet.chutes; i++) {
-    const plate = new THREE.Mesh(
-      new THREE.BoxGeometry(w(chuteWidth - 8), w(26), w(6)),
-      plateMaterial,
-    );
-    plate.position.copy(toWorld(chuteX(cabinet, i), boardTop - 18, 0));
-    plates.push(plate);
-    root.add(plate);
+  const binMaterials: Record<BinRow, THREE.MeshStandardMaterial[]> = { top: [], bottom: [] };
+  const addBinRow = (row: BinRow, bins: readonly BinSpec[], top: number, bottom: number): void => {
+    const height = bottom - top;
+    bins.forEach((bin, i) => {
+      const fill =
+        bin.effect.kind === 'mult'
+          ? PALETTE.binMult
+          : bin.effect.kind === 'chips'
+            ? PALETTE.binChips
+            : PALETTE.binCash;
+      const material = new THREE.MeshStandardMaterial({
+        color: fill,
+        roughness: 0.7,
+        emissive: PALETTE.brass,
+        emissiveIntensity: 0,
+      });
+      binMaterials[row].push(material);
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(len(binWidth - 6), len(height - 6), len(6)),
+        material,
+      );
+      mesh.position.copy(toWorld(cabinet.railLeft + (i + 0.5) * binWidth, top + height / 2, -0.04));
+      const label = document.createElement('div');
+      label.className = `bin-label bin-${bin.effect.kind}`;
+      label.textContent = bin.label;
+      mesh.add(new CSS2DObject(label));
+      root.add(mesh);
+    });
+  };
+  addBinRow('bottom', cabinet.bins, cabinet.binTop, cabinet.binBottom);
+  if (cabinet.topBins) {
+    addBinRow('top', cabinet.topBins.bins, cabinet.topBins.top, cabinet.topBins.bottom);
   }
 
-  // Idle disc: cobalt on the cap facing the camera, vermilion on the back.
-  const discGeometry = new THREE.CylinderGeometry(
-    w(cabinet.discRadius),
-    w(cabinet.discRadius),
-    w(5),
-    48,
-  );
-  discGeometry.rotateX(Math.PI / 2);
-  const disc = new THREE.Mesh(discGeometry, [
-    brass,
-    new THREE.MeshStandardMaterial({ color: PALETTE.cobalt, metalness: 0.3, roughness: 0.4 }),
-    new THREE.MeshStandardMaterial({ color: PALETTE.vermilion, metalness: 0.3, roughness: 0.4 }),
-  ]);
-  root.add(disc);
+  // Idle disc over the selected chute; flips every few seconds to hint at the twist.
+  const idleDisc = options.makeDisc();
+  root.add(idleDisc);
 
-  let selected = 0;
-  const setSelectedChute = (index: number): void => {
-    selected = index;
-    plates.forEach((plate, i) => {
-      plate.material = i === index ? selectedPlateMaterial : plateMaterial;
-    });
-    disc.position.copy(toWorld(chuteX(cabinet, index), cabinet.launchY, 0.05));
+  let railGlow = 0;
+  const binGlow: Record<BinRow, Float32Array> = {
+    top: new Float32Array(cabinet.bins.length),
+    bottom: new Float32Array(cabinet.bins.length),
   };
-
-  // Idle flip every few seconds to hint at the twist (skipped with reduced motion).
   let clock = 0;
   const FLIP_PERIOD = 3;
   const FLIP_TIME = 0.45;
-  const update = (dt: number): void => {
-    if (options.reducedMotion) return;
-    clock += dt;
-    const phase = clock % FLIP_PERIOD;
-    const flips = Math.floor(clock / FLIP_PERIOD);
-    const progress = Math.min(1, phase / FLIP_TIME);
-    const eased = progress * progress * (3 - 2 * progress);
-    disc.rotation.y = (flips + eased) * Math.PI;
-  };
 
-  const starter = new Map<number, PartId>();
-  for (const { row, col, part } of cabinet.starterParts) {
-    const peg = pegs.find((p) => p.row === row && p.col === col);
-    if (peg) starter.set(peg.id, part);
-  }
-  setPlacements(starter);
-  setSelectedChute(selected);
+  const setPlacements = (placements: ReadonlyMap<number, PartId>): void => {
+    for (const peg of pegs) {
+      const part = placements.get(peg.id);
+      baseColours[peg.id]!.setHex(part ? PART_COLORS[part] : PALETTE.brass);
+    }
+    paintPegs();
+  };
 
   return {
     root,
-    worldWidth: w(playWidth(cabinet) + 40),
-    worldHeight: w(cabinet.binBottom - (boardTop - 40)),
-    setSelectedChute,
+    setSelectedChute(index) {
+      idleDisc.position.copy(toWorld(chuteX(cabinet, index), cabinet.launchY, 0.05));
+    },
+    setIdleDiscVisible(visible) {
+      idleDisc.visible = visible;
+    },
     setPlacements,
-    update,
+    flashPeg(pegId) {
+      glow[pegId] = 1;
+    },
+    flashRails() {
+      railGlow = 1;
+    },
+    flashBin(row, index) {
+      binGlow[row][index] = 1;
+    },
+    update(dt) {
+      let pegsDirty = false;
+      for (let i = 0; i < glow.length; i++) {
+        if (glow[i]! > 0) {
+          glow[i] = Math.max(0, glow[i]! - dt * 3);
+          pegsDirty = true;
+        }
+      }
+      if (pegsDirty) paintPegs();
+      railGlow = Math.max(0, railGlow - dt * 2.5);
+      railMaterial.emissiveIntensity = railGlow * 0.9;
+      for (const row of ['top', 'bottom'] as const) {
+        binGlow[row].forEach((g, i) => {
+          binGlow[row][i] = Math.max(0, g - dt * 1.5);
+          binMaterials[row][i]!.emissiveIntensity = binGlow[row][i]! * 0.6;
+        });
+      }
+      if (!options.reducedMotion && idleDisc.visible) {
+        clock += dt;
+        const progress = Math.min(1, (clock % FLIP_PERIOD) / FLIP_TIME);
+        const eased = progress * progress * (3 - 2 * progress);
+        idleDisc.rotation.y = (Math.floor(clock / FLIP_PERIOD) + eased) * Math.PI;
+      }
+    },
   };
 }

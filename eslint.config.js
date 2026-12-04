@@ -82,6 +82,10 @@ export default defineConfig(
       'no-restricted-syntax': [
         'error',
         {
+          selector: "BinaryExpression[operator='**'], AssignmentExpression[operator='**=']",
+          message: 'Exponentiation is not bit-identical across engines. Multiply instead.',
+        },
+        {
           selector: "NewExpression[callee.name='Date']",
           message: 'Time is passed in, never read, inside core.',
         },

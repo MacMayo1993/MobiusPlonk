@@ -51,6 +51,17 @@ export interface Cabinet {
   readonly rows: readonly PegRowSpec[];
   readonly bins: readonly BinSpec[];
   readonly seam: SeamSpec;
+  /**
+   * When true, gravity follows the visible face: cobalt discs fall, vermilion discs rise.
+   * A crossing or an Inverter flip turns a falling disc into a rising one. Requires `topBins`.
+   */
+  readonly gravityFollowsFace: boolean;
+  /** Bins along the top edge that catch rising discs. Same count as `bins`. */
+  readonly topBins: {
+    readonly top: number;
+    readonly bottom: number;
+    readonly bins: readonly BinSpec[];
+  } | null;
   /** Parts installed when a Contract starts. */
   readonly starterParts: readonly {
     readonly row: number;
@@ -70,7 +81,19 @@ export interface Peg {
 
 export type Side = 'left' | 'right';
 
-/** The starting cabinet, matching the prototype (prototype/mobius-drop.html). */
+const BOTTOM_BINS: readonly BinSpec[] = [
+  { label: '×1.5', effect: { kind: 'mult', factorMilli: 1500 }, centre: false },
+  { label: '+40', effect: { kind: 'chips', chips: 40 }, centre: false },
+  { label: '+$3', effect: { kind: 'cash', cash: 3 }, centre: true },
+  { label: '×2.0', effect: { kind: 'mult', factorMilli: 2000 }, centre: true },
+  { label: '+40', effect: { kind: 'chips', chips: 40 }, centre: false },
+  { label: '×1.5', effect: { kind: 'mult', factorMilli: 1500 }, centre: false },
+];
+
+/**
+ * The starting cabinet: the prototype's board, with gravity following the face. Rising
+ * (vermilion) discs land in a top row of bins, the bottom row mirrored left to right.
+ */
 export const STARTER_CABINET: Cabinet = {
   id: 'starter',
   width: 600,
@@ -88,19 +111,25 @@ export const STARTER_CABINET: Cabinet = {
       ? { y: 148 + r * 62, count: 6, span: 390 }
       : { y: 148 + r * 62, count: 7, span: 455 },
   ),
-  bins: [
-    { label: '×1.5', effect: { kind: 'mult', factorMilli: 1500 }, centre: false },
-    { label: '+40', effect: { kind: 'chips', chips: 40 }, centre: false },
-    { label: '+$3', effect: { kind: 'cash', cash: 3 }, centre: true },
-    { label: '×2.0', effect: { kind: 'mult', factorMilli: 2000 }, centre: true },
-    { label: '+40', effect: { kind: 'chips', chips: 40 }, centre: false },
-    { label: '×1.5', effect: { kind: 'mult', factorMilli: 1500 }, centre: false },
-  ],
+  bins: BOTTOM_BINS,
   seam: { kind: 'sameHeight' },
+  gravityFollowsFace: true,
+  topBins: { top: 12, bottom: 80, bins: [...BOTTOM_BINS].reverse() },
   starterParts: [
     { row: 2, col: 1, part: 'mint' },
     { row: 2, col: 4, part: 'furnace' },
   ],
+};
+
+/**
+ * The prototype exactly: gravity always points down and there are no top bins. Kept for
+ * comparing the port against prototype/harness.mjs and for balance comparisons.
+ */
+export const PROTOTYPE_CABINET: Cabinet = {
+  ...STARTER_CABINET,
+  id: 'prototype',
+  gravityFollowsFace: false,
+  topBins: null,
 };
 
 /** Peg positions, centred horizontally in the cabinet. */
@@ -125,7 +154,7 @@ export function chuteX(cabinet: Cabinet, index: number): number {
   return cabinet.railLeft + (index + 0.5) * (playWidth(cabinet) / cabinet.chutes);
 }
 
-/** Bin index under x, clamped to the cabinet. */
+/** Bin index under x, clamped to the cabinet. Top and bottom rows share columns. */
 export function binIndexAt(cabinet: Cabinet, x: number): number {
   const i = Math.floor((x - cabinet.railLeft) / (playWidth(cabinet) / cabinet.bins.length));
   return Math.max(0, Math.min(cabinet.bins.length - 1, i));

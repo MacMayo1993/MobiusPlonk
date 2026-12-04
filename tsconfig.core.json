@@ -2,7 +2,7 @@
   "//": "Typechecks src/core without DOM or Node types, so the simulation cannot reach for browser or Node APIs.",
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "lib": ["ES2022"],
+    "lib": ["ES2023"],
     "types": []
   },
   "include": ["src/core"],

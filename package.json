@@ -19,7 +19,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
-    "prototype:baseline": "node prototype/harness.mjs"
+    "prototype:baseline": "node prototype/harness.mjs",
+    "balance": "node tools/balance.ts"
   },
   "dependencies": {
     "three": "0.187.0"

@@ -204,3 +204,20 @@ button:focus-visible {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.hud-brief {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.hud-status {
+  min-height: 1.2em;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.chute:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

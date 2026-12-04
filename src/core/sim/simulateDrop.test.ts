@@ -1,0 +1,230 @@
+import { describe, expect, it } from 'vitest';
+import { buildPegs, PROTOTYPE_CABINET, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
+import { PART_IDS, type PartId } from '../content/parts.ts';
+import { RELIC_IDS } from '../content/relics.ts';
+import type { DropResult, Face } from '../events.ts';
+import { deriveSeed } from '../rng.ts';
+import { applyOps, settle, START_TALLY } from '../scoring.ts';
+import { simulateDrop, type DropInput } from './simulateDrop.ts';
+
+function placementsFor(cabinet: Cabinet, entries: [row: number, col: number, part: PartId][]) {
+  const pegs = buildPegs(cabinet);
+  return new Map(
+    entries.map(([row, col, part]) => [pegs.find((p) => p.row === row && p.col === col)!.id, part]),
+  );
+}
+
+const starterPlacements = (cabinet: Cabinet) =>
+  placementsFor(
+    cabinet,
+    cabinet.starterParts.map((s) => [s.row, s.col, s.part]),
+  );
+
+/** Every part somewhere, a Stitch Pair on row 1's outer sockets, everything else plain. */
+function busyPlacements(cabinet: Cabinet): Map<number, PartId> {
+  const pegs = buildPegs(cabinet);
+  const parts = PART_IDS.filter((p) => p !== 'stitchPair');
+  const map = new Map<number, PartId>();
+  pegs.forEach((peg, i) => {
+    if (i % 2 === 0) map.set(peg.id, parts[(i / 2) % parts.length]!);
+  });
+  const row1 = pegs.filter((p) => p.row === 1);
+  map.set(row1[0]!.id, 'stitchPair');
+  map.set(row1[row1.length - 1]!.id, 'stitchPair');
+  return map;
+}
+
+const drops = (base: Omit<DropInput, 'seed' | 'chute'>, n: number): DropResult[] =>
+  Array.from({ length: n }, (_, i) =>
+    simulateDrop({ ...base, chute: i % base.cabinet.chutes, seed: deriveSeed(i, 'drop', 1, 0) }),
+  );
+
+const busy: Omit<DropInput, 'seed' | 'chute'> = {
+  cabinet: STARTER_CABINET,
+  placements: busyPlacements(STARTER_CABINET),
+  relics: RELIC_IDS,
+  roundRule: 'parityAudit',
+  wallet: 7,
+  roundsCleared: 3,
+};
+
+describe('simulateDrop', () => {
+  it('is deterministic', () => {
+    const input: DropInput = { ...busy, chute: 0, seed: 42 };
+    const a = simulateDrop(input);
+    const b = simulateDrop(input);
+    expect(b.ledger).toEqual(a.ledger);
+    expect(b.tracks).toEqual(a.tracks);
+    expect(simulateDrop({ ...input, seed: 43 }).ledger).not.toEqual(a.ledger);
+  });
+
+  it('matches golden results (changing these changes outcomes: bump RULES_VERSION)', () => {
+    const plain = simulateDrop({
+      cabinet: STARTER_CABINET,
+      placements: starterPlacements(STARTER_CABINET),
+      chute: 2,
+      seed: 7,
+    });
+    const crowded = simulateDrop({ ...busy, chute: 0, seed: 42 });
+    expect([plain.settlement.payout, plain.ticks, plain.ledger.length]).toEqual(GOLDEN.plain);
+    expect([crowded.settlement.payout, crowded.ticks, crowded.ledger.length]).toEqual(
+      GOLDEN.crowded,
+    );
+  });
+
+  const sample = [...drops(busy, 240), ...drops({ ...busy, discs: 2 }, 60)];
+
+  it('keeps the ledger consistent: every tally follows from its operations', () => {
+    for (const result of sample) {
+      let tally = START_TALLY;
+      let lastTick = 0;
+      for (const event of result.ledger) {
+        expect(event.tick).toBeGreaterThanOrEqual(lastTick);
+        lastTick = event.tick;
+        if ('after' in event) {
+          tally = applyOps(tally, event.ops);
+          expect(event.after).toEqual(tally);
+        }
+      }
+      const settleEvent = result.ledger.at(-1)!;
+      expect(settleEvent.kind).toBe('settle');
+      expect(result.settlement).toEqual(settle(tally, result.settlement.taxMilli));
+    }
+  });
+
+  it('flips gravity with the face: rising discs land on top, falling ones below', () => {
+    let top = 0;
+    for (const result of sample) {
+      const initial = new Map<number, Face>();
+      const flips = new Map<number, number>();
+      for (const e of result.ledger) {
+        if (e.kind === 'launch') initial.set(e.discId, e.face);
+        if (e.kind === 'split') initial.set(e.twinId, e.twinFace);
+        if (e.kind === 'cross' || e.kind === 'gateFlip')
+          flips.set(e.discId, (flips.get(e.discId) ?? 0) + 1);
+        if (e.kind === 'bin') {
+          // Face = (birth face + physical crossings + gate flips) mod 2 (GDD §4).
+          expect(e.face).toBe(((initial.get(e.discId)! + (flips.get(e.discId) ?? 0)) % 2) as Face);
+          expect(e.row).toBe(e.face === 1 ? 'top' : 'bottom');
+          if (e.row === 'top') top++;
+        }
+      }
+      expect(result.ledger.filter((e) => e.kind === 'bin')).toHaveLength(result.stats.discs);
+    }
+    expect(top).toBeGreaterThan(0);
+  });
+
+  it('enforces pulse limits: no chains, no cash, twins only from direct contact', () => {
+    let pulses = 0;
+    let splits = 0;
+    for (const result of sample) {
+      result.ledger.forEach((e, i) => {
+        if (e.kind === 'pulse') {
+          pulses++;
+          expect(e.cash).toBe(0);
+          const source = result.ledger
+            .slice(0, i)
+            .findLast((p) => p.kind === 'contact' || p.kind === 'pulse');
+          // The nearest preceding contact-or-pulse chain starts at a direct contact on the source.
+          const origin = result.ledger
+            .slice(0, i)
+            .findLast((p) => p.kind === 'contact' && p.tick === e.tick && p.discId === e.discId);
+          expect(source).toBeDefined();
+          expect(origin && origin.kind === 'contact' && origin.pegId).toBe(e.sourcePegId);
+        }
+        if (e.kind === 'split') {
+          splits++;
+          const contact = result.ledger.slice(0, i).findLast((p) => p.kind === 'contact');
+          expect(contact && contact.kind === 'contact' && contact.pegId).toBe(e.pegId);
+          expect(contact && contact.kind === 'contact' && contact.part).toBe('splitterPrism');
+        }
+      });
+      expect(result.stats.discs).toBeLessThanOrEqual(1 + 6 * 2);
+    }
+    expect(pulses).toBeGreaterThan(0);
+    expect(splits).toBeGreaterThan(0);
+  });
+
+  it('releases a Stitch only after a charge and a physical crossing', () => {
+    let releases = 0;
+    for (const result of sample) {
+      result.ledger.forEach((e, i) => {
+        if (e.kind !== 'stitchRelease') return;
+        releases++;
+        const before = result.ledger.slice(0, i);
+        const charge = before.findLast((p) => p.kind === 'stitchCharge' && p.discId === e.discId);
+        expect(charge && charge.kind === 'stitchCharge' && charge.pegId).toBe(e.partnerPegId);
+        const chargeIndex = before.lastIndexOf(charge!);
+        expect(
+          before.slice(chargeIndex).some((p) => p.kind === 'cross' && p.discId === e.discId),
+        ).toBe(true);
+      });
+    }
+    expect(releases).toBeGreaterThan(0);
+  });
+
+  it('Parity Audit taxes drops without a physical crossing, even if an Inverter flipped the disc', () => {
+    const cabinet = STARTER_CABINET;
+    const inverters = placementsFor(cabinet, [
+      [0, 2, 'inverterGate'],
+      [0, 3, 'inverterGate'],
+      [1, 3, 'inverterGate'],
+    ]);
+    const results = Array.from({ length: 200 }, (_, s) =>
+      simulateDrop({
+        cabinet,
+        placements: inverters,
+        roundRule: 'parityAudit',
+        chute: 2 + (s % 2),
+        seed: s,
+      }),
+    );
+    const inverterOnly = results.filter(
+      (r) => r.stats.gateFlips > 0 && r.stats.physicalCrossings === 0,
+    );
+    // Edge drops always cross the seam.
+    const crossed = Array.from({ length: 50 }, (_, s) =>
+      simulateDrop({ cabinet, placements: inverters, roundRule: 'parityAudit', chute: 0, seed: s }),
+    );
+    expect(inverterOnly.length).toBeGreaterThan(0);
+    expect(crossed.length).toBeGreaterThan(0);
+    for (const r of inverterOnly) expect(r.settlement.taxMilli).toBe(500);
+    for (const r of crossed) {
+      expect(r.stats.physicalCrossings).toBeGreaterThan(0);
+      expect(r.settlement.taxMilli).toBe(1000);
+    }
+  });
+
+  it('reproduces the prototype when gravity always points down', () => {
+    const placements = starterPlacements(PROTOTYPE_CABINET);
+    const rate = (chute: number) => {
+      const rs = Array.from({ length: 300 }, (_, s) =>
+        simulateDrop({
+          cabinet: PROTOTYPE_CABINET,
+          placements,
+          chute,
+          seed: deriveSeed(s, 'drop', 1, 0),
+        }),
+      );
+      for (const r of rs) expect(r.stats.landedTop).toBe(0);
+      return rs.filter((r) => r.stats.physicalCrossings > 0).length / rs.length;
+    };
+    // Prototype (GDD §2): edge chutes 100%, chutes 3-4 about 40%.
+    expect(rate(0)).toBeGreaterThan(0.95);
+    expect(rate(2)).toBeGreaterThan(0.3);
+    expect(rate(2)).toBeLessThan(0.55);
+  });
+
+  it('caps runaway drops and still settles once', () => {
+    for (const result of sample) {
+      expect(result.ticks).toBeLessThanOrEqual(20 * 120 + 1);
+      expect(result.stats.contacts).toBeLessThanOrEqual(256);
+      expect(result.ledger.filter((e) => e.kind === 'settle')).toHaveLength(1);
+    }
+  });
+});
+
+const GOLDEN = {
+  plain: [131, 302, 11],
+  crowded: [13285, 1007, 53],
+};

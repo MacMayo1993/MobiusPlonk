@@ -2,13 +2,15 @@
 
 Roguelike score-attack game on a pachinko-style board with a half-twist. TypeScript, three.js, Vite.
 
-- Game rules: `docs/Mobius_Plonk_Game_Design.pdf` (GDD). Code organisation: `docs/architecture.md`.
+- Game rules: `docs/Mobius_Plonk_Game_Design.pdf` (GDD), amended by `docs/design-log.md` (the log wins).
+  Code organisation: `docs/architecture.md`.
   Read the architecture doc before adding a module or moving code between layers.
 - `prototype/` is a frozen reference. Port from it; don't edit it.
 
 ## Commands
 
 - `npm run check`: typecheck, lint, format check, tests. Run before committing.
+- `npm run balance`: opening-drop table from the core simulation (`--cabinet`, `--seeds`, `--span7`).
 - `npm run build`, `npm run dev`, `npm test`, `npm run format`.
 - npm 11 is required (npm 10 cannot install this dependency tree).
 

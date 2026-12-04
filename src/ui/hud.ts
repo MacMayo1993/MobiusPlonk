@@ -1,8 +1,11 @@
 import { formatMilli, mulMilli, type Tally } from '../core/index.ts';
 
+export type DropAction = 'drop' | 'skip' | 'newRun';
+
 export interface HudModel {
   readonly roundNumber: number;
   readonly roundName: string;
+  readonly roundBrief: string;
   readonly quota: number;
   readonly roundScore: number;
   readonly dropsLeft: number;
@@ -10,12 +13,13 @@ export interface HudModel {
   readonly tally: Tally;
   readonly chute: number;
   readonly chutes: number;
-  readonly canDrop: boolean;
+  readonly dropAction: DropAction;
+  readonly status: string;
 }
 
 export interface HudHandlers {
   onSelectChute(index: number): void;
-  onDrop(): void;
+  onDropAction(): void;
 }
 
 export interface Hud {
@@ -33,6 +37,8 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+const ACTION_LABEL: Record<DropAction, string> = { drop: 'Drop', skip: 'Skip', newRun: 'New run' };
+
 /**
  * The portrait HUD from design document section 8: quota, drops and the chips × multiplier
  * strip above the board; chute selector and Drop button in a fixed bottom bar.
@@ -44,6 +50,7 @@ export function mountHud(
   chutes: number,
 ): Hud {
   const round = el('div', 'hud-round');
+  const brief = el('div', 'hud-brief');
   const quotaText = el('span', 'hud-quota-text');
   const quotaFill = el('div', 'hud-quota-fill');
   const quotaTrack = el('div', 'hud-quota-track');
@@ -63,9 +70,13 @@ export function mountHud(
   strip.setAttribute('aria-label', 'Current drop');
   strip.append(chips, el('span', 'tally-op', '×'), mult, el('span', 'tally-op', '='), payout);
 
+  const status = el('div', 'hud-status');
+  status.setAttribute('role', 'status');
+  status.setAttribute('aria-live', 'polite');
+
   const head = el('div', 'hud-head');
   head.append(round, stats);
-  top.append(head, quotaRow, quotaTrack, strip);
+  top.append(head, brief, quotaRow, quotaTrack, strip, status);
 
   const chuteGroup = el('div', 'chutes');
   chuteGroup.setAttribute('role', 'group');
@@ -80,12 +91,13 @@ export function mountHud(
   });
   const drop = el('button', 'drop', 'Drop');
   drop.type = 'button';
-  drop.addEventListener('click', () => handlers.onDrop());
+  drop.addEventListener('click', () => handlers.onDropAction());
   bottom.append(chuteGroup, drop);
 
   return {
     update(model) {
       round.textContent = `Round ${model.roundNumber} · ${model.roundName}`;
+      brief.textContent = model.roundBrief;
       quotaText.textContent = `${model.roundScore.toLocaleString()} / ${model.quota.toLocaleString()}`;
       quotaFill.style.width = `${Math.min(100, (model.roundScore / model.quota) * 100)}%`;
       drops.textContent = `Drops ${model.dropsLeft}`;
@@ -93,10 +105,12 @@ export function mountHud(
       chips.textContent = model.tally.chips.toLocaleString();
       mult.textContent = formatMilli(model.tally.multMilli);
       payout.textContent = mulMilli(model.tally.chips, model.tally.multMilli).toLocaleString();
-      chuteButtons.forEach((button, i) =>
-        button.setAttribute('aria-pressed', String(i === model.chute)),
-      );
-      drop.disabled = !model.canDrop;
+      if (status.textContent !== model.status) status.textContent = model.status;
+      chuteButtons.forEach((button, i) => {
+        button.setAttribute('aria-pressed', String(i === model.chute));
+        button.disabled = model.dropAction !== 'drop';
+      });
+      drop.textContent = ACTION_LABEL[model.dropAction];
     },
   };
 }

@@ -7,13 +7,15 @@ vermilion face showing. Build the machine between rounds; beat five rising quota
 Built with TypeScript, three.js and Vite. Portrait mobile first; the browser build is the
 playtest surface.
 
-<img src="docs/skeleton-phone.png" alt="The starting cabinet in the walking skeleton" width="260">
+<img src="docs/screenshot.png" alt="A flipped vermilion disc rising toward the top bins mid-drop" width="260">
 
 ## Status
 
-Walking skeleton. The starting cabinet renders, the HUD is in place and the chute selector
-works. Scoring, the seeded generator and all content tables are in `src/core` with tests. The
-drop simulation is next; see the build order in [docs/architecture.md](docs/architecture.md#9-build-order-milestone-1-prove-the-twist).
+Milestone 1 in progress. Drops are fully simulated and play back in three.js: the seam, all
+parts and relics, both bin rows, and the round rules. Flipped (vermilion) discs fall upward
+and land in the top row. Five rounds of drops on the starting board are playable; the workshop
+is next. See [docs/architecture.md](docs/architecture.md#9-build-order-gdd-12) for the build
+order and [docs/design-log.md](docs/design-log.md) for decisions since the design document.
 
 ## Getting started
 
@@ -21,8 +23,11 @@ Requires Node 22.18+ and npm 11 (Node 24 ships with it; on Node 22 run `npm i -g
 
 ```sh
 npm ci
-npm run dev          # http://localhost:5173
+npm run dev          # http://localhost:5173  (add ?seed=123 for a fixed Contract)
 ```
+
+Pick a chute with the buttons or arrow keys; Space or the Drop button launches, and skips a
+drop in progress.
 
 | Script                       | Does                                                                |
 | ---------------------------- | ------------------------------------------------------------------- |
@@ -37,6 +42,7 @@ npm run dev          # http://localhost:5173
 
 ```
 src/core/      rules, simulation, content, run state; pure and deterministic
+tools/         Node scripts over core (balance sweeps)
 src/render/    three.js scene and drop playback
 src/ui/        DOM HUD and menus
 src/app/       entry point, store, wiring
@@ -47,4 +53,5 @@ docs/          design document and architecture
 ## Docs
 
 - [Game design document (v0.1)](docs/Mobius_Plonk_Game_Design.pdf)
+- [Design log](docs/design-log.md): decisions since the design document
 - [Architecture](docs/architecture.md)

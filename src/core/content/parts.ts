@@ -30,12 +30,13 @@ export const PARTS = {
     name: 'Seam Magnet',
     price: 5,
     summary: '+0.30 multiplier and an outward kick toward the nearer rail on direct contact.',
-    params: { multMilli: 300, kickSpeed: 340 },
+    params: { multMilli: 300, kickSpeed: 340, liftSpeed: 40 },
   },
   parityAmplifier: {
     name: 'Parity Amplifier',
     price: 6,
-    summary: 'No flip: +10 chips. One face change: multiplier ×1.5. Two or more: ×2.',
+    summary:
+      'No flip: +10 chips. One face change: multiplier ×1.5. Two or more: ×2. Pulsed: +10 chips.',
     params: { noFlipChips: 10, oneFlipFactorMilli: 1500, twoFlipFactorMilli: 2000 },
   },
   splitterPrism: {
@@ -48,7 +49,7 @@ export const PARTS = {
     name: 'Brass Bumper',
     price: 4,
     summary: '+20 chips and an upward rebound on direct contact.',
-    params: { chips: 20, reboundSpeed: 310 },
+    params: { chips: 20, reboundSpeed: 310, jitter: 140 },
   },
   inverterGate: {
     name: 'Inverter Gate',
