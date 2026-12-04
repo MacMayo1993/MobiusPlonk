@@ -6,6 +6,31 @@ two disagree.
 
 ## 2026-12-04
 
+### The band behind the board
+
+The cabinet now sits in a dark room and the rest of the Möbius strip is built in 3D: the board
+is the front of a loop, and a band leaves each rail, curls behind the board and carries the
+half-twist across the back. With the board's top and bottom trim, the band's brass edges close
+into a single edge. GDD §8's art direction still holds for the cabinet itself (pale enamel,
+machined brass, cobalt with one dot, vermilion with two bars, a bright nick on the rim, rails
+flashing as a pair). The dark surround and the band are additions.
+
+![A seam crossing, left to right: the left rail flashes as the disc leaves; the board turns translucent and the ghost's shadow crosses it; the ghost reaches the right loop; the disc re-enters vermilion on the right](seam-crossing.jpg)
+
+A physical crossing is staged as a ride:
+
+- The exit rail flashes in the old face colour and playback drops to 3% speed.
+- The board turns translucent and lit from behind. A ghost of the disc rides the band round the
+  back. It keeps its height round the loops and crosses the band's axis mid-twist, so it comes
+  back at the height it left at. The twist turns it over.
+- A lamp behind the band casts the ghost's silhouette onto the board. The silhouette narrows to a
+  line as the coin passes edge-on through the twist.
+- The entry rail flashes in the new face colour and the disc reappears there.
+- A disc's first crossing in a drop rides for 0.95 s; later ones ride for 0.5 s. With reduced
+  motion there is no ride: both rails flash and the disc carries on.
+
+Slow motion is a playback speed, so none of this changes an outcome.
+
 ### Free-to-play
 
 The business model follows GDD §9–10: free entry, a rewarded ad at the Night Mint, direct

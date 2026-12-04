@@ -1,4 +1,4 @@
-import type { PartId } from '../core/index.ts';
+import type { Face, PartId } from '../core/index.ts';
 
 /** Colours from the design document's art direction. Presentation-only. */
 export const PALETTE = {
@@ -12,7 +12,23 @@ export const PALETTE = {
   binMult: 0xf1d8cd,
   binChips: 0xd9e0e8,
   binCash: 0xd6e8dc,
+  /** The cabinet's lacquer and the void around it. */
+  lacquer: 0x13211d,
+  ink: 0x0b1714,
+  /** The band's light: a cool teal, away from both disc faces. */
+  band: 0x3fe0c5,
+  /** Brass light, for flashes. */
+  spark: 0xffd27a,
 } as const;
+
+/** Face colours as surfaces, indexed by `Face`. */
+export const FACE_COLORS: Readonly<Record<Face, number>> = {
+  0: PALETTE.cobalt,
+  1: PALETTE.vermilion,
+};
+
+/** Face colours as light: brighter, for glows, trails and flashes. */
+export const FACE_GLOW: Readonly<Record<Face, number>> = { 0: 0x4f9dff, 1: 0xff7a4a };
 
 export const PART_COLORS: Record<PartId, number> = {
   mint: 0x1d5aa8,

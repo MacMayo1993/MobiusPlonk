@@ -12,11 +12,16 @@ import {
 } from '../core/index.ts';
 import { createCabinetView } from '../render/cabinetView.ts';
 import { cabinetFrame } from '../render/coords.ts';
+import { createDirector } from '../render/director.ts';
 import { createDiscFactory, createDiscsView } from '../render/discsView.ts';
-import { PALETTE } from '../render/palette.ts';
+import { createMotes } from '../render/fx/motes.ts';
+import { createParticles } from '../render/fx/particles.ts';
+import { createPopups } from '../render/fx/popups.ts';
+import { createMobiusBand } from '../render/mobiusBand.ts';
 import { createPlayback } from '../render/playback.ts';
 import { createStage } from '../render/stage.ts';
 import { mountHud, type DropAction } from '../ui/hud.ts';
+import { mountScreenFlash } from '../ui/screenFlash.ts';
 import '../ui/styles.css';
 import { createStore } from './store.ts';
 
@@ -77,25 +82,50 @@ function main(): void {
   const makeDisc = createDiscFactory(cabinet, frame);
   const view = createCabinetView(cabinet, frame, { reducedMotion, makeDisc });
   view.setPlacements(placements);
-  const discs = createDiscsView(frame, makeDisc, reducedMotion);
+  const band = createMobiusBand(cabinet, frame, makeDisc);
+  const discs = createDiscsView(frame, makeDisc, frame.len(cabinet.discRadius), reducedMotion);
+  const particles = createParticles();
+  const popups = createPopups();
+  const motes = createMotes(reducedMotion);
   const playback = createPlayback(discs);
-  const stage = createStage(document.getElementById('board')!, {
+  const stage = createStage(document.getElementById('stage')!, {
+    fitTarget: document.getElementById('board')!,
+    // The board plus its lacquer caps and rail housings.
     fitWidth: frame.worldWidth,
-    fitHeight: frame.worldHeight,
-    background: PALETTE.paper,
+    fitHeight: frame.worldHeight + 0.4,
+    reducedMotion,
   });
-  stage.scene.add(view.root, discs.root);
+  stage.scene.add(motes.root, band.root, view.root, discs.root, particles.root, popups.root);
+  const screen = mountScreenFlash(document.body, reducedMotion);
+  const director = createDirector({
+    cabinet,
+    frame,
+    view,
+    discs,
+    band,
+    particles,
+    popups,
+    rig: stage.rig,
+    flash: (colour, from, strength) => screen.flash(colour, from, strength),
+    reducedMotion,
+  });
   stage.onFrame((dt) => {
-    playback.update(dt);
+    const scale = director.timeScale();
+    playback.update(dt * scale);
+    band.update(dt);
+    director.update(dt);
     discs.update(dt);
     view.update(dt);
+    // Sparks slow down with the board, but never freeze.
+    particles.update(dt * Math.max(0.25, scale));
+    motes.update(dt);
   });
 
+  // While skipping, events still update the tally but draw nothing.
+  let skipping = false;
   const onEvent = (event: LedgerEvent): void => {
     if ('after' in event) store.set({ tally: event.after });
-    if (event.kind === 'contact' || event.kind === 'pulse') view.flashPeg(event.pegId);
-    if (event.kind === 'cross') view.flashRails();
-    if (event.kind === 'bin') view.flashBin(event.row, event.bin);
+    if (!skipping) director.onEvent(event);
   };
 
   const launch = (): void => {
@@ -113,6 +143,7 @@ function main(): void {
     // The outcome is decided now; playback only shows it.
     store.set({ dropAction: 'skip', tally: START_TALLY, status: '' });
     view.setIdleDiscVisible(false);
+    director.startDrop();
     playback.start(result, {
       onEvent,
       onFinish: (done) => {
@@ -171,8 +202,12 @@ function main(): void {
   const dropAction = (): void => {
     const action = store.get().dropAction;
     if (action === 'drop') launch();
-    else if (action === 'skip') playback.skip();
-    else store.set(freshRun(contractSeed(), store.get().chute));
+    else if (action === 'skip') {
+      skipping = true;
+      playback.skip();
+      skipping = false;
+      director.reset();
+    } else store.set(freshRun(contractSeed(), store.get().chute));
   };
 
   const hud = mountHud(

@@ -1,0 +1,83 @@
+import * as THREE from 'three';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { formatMilli, type ScoreOp } from '../../core/index.ts';
+
+/**
+ * Score popups: DOM text placed over the board where points were made. CSS animates them
+ * (and keeps them still under reduced motion); they remove themselves when done.
+ */
+export interface Popups {
+  readonly root: THREE.Object3D;
+  /** Show what a scoring event added. Returns without drawing if there is nothing to show. */
+  score(at: THREE.Vector3, ops: readonly ScoreOp[], cash: number, big?: boolean): void;
+  /** A short word over the board (e.g. a seam crossing). */
+  word(at: THREE.Vector3, text: string, className: string): void;
+  clear(): void;
+}
+
+const MAX_LIVE = 28;
+const LIFETIME_MS = 1100;
+
+export function createPopups(): Popups {
+  const root = new THREE.Group();
+  root.name = 'popups';
+  const live: CSS2DObject[] = [];
+
+  const add = (at: THREE.Vector3, build: (node: HTMLElement) => void, className: string): void => {
+    while (live.length >= MAX_LIVE) live.shift()?.removeFromParent();
+    const outer = document.createElement('div');
+    outer.className = 'popup-anchor';
+    const inner = document.createElement('div');
+    inner.className = `popup ${className}`;
+    build(inner);
+    outer.append(inner);
+    const object = new CSS2DObject(outer);
+    object.position.copy(at);
+    object.position.z += 0.3;
+    root.add(object);
+    live.push(object);
+    window.setTimeout(() => {
+      object.removeFromParent();
+      const index = live.indexOf(object);
+      if (index >= 0) live.splice(index, 1);
+    }, LIFETIME_MS);
+  };
+
+  const span = (text: string, className: string): HTMLSpanElement => {
+    const node = document.createElement('span');
+    node.className = className;
+    node.textContent = text;
+    return node;
+  };
+
+  return {
+    root,
+    score(at, ops, cash, big = false) {
+      let chips = 0;
+      let added = 0;
+      const factors: number[] = [];
+      for (const op of ops) {
+        if (op.kind === 'addChips') chips += op.chips;
+        else if (op.kind === 'addMult') added += op.milli;
+        else factors.push(op.factorMilli);
+      }
+      if (chips === 0 && added === 0 && factors.length === 0 && cash === 0) return;
+      add(
+        at,
+        (node) => {
+          if (chips !== 0) node.append(span(`+${chips}`, 'popup-chips'));
+          if (added !== 0) node.append(span(`+${formatMilli(added)}`, 'popup-mult'));
+          for (const factor of factors) node.append(span(`×${formatMilli(factor)}`, 'popup-mult'));
+          if (cash !== 0) node.append(span(`+$${cash}`, 'popup-cash'));
+        },
+        big ? 'popup-big' : '',
+      );
+    },
+    word(at, text, className) {
+      add(at, (node) => node.append(span(text, 'popup-word')), className);
+    },
+    clear() {
+      for (const object of live.splice(0)) object.removeFromParent();
+    },
+  };
+}

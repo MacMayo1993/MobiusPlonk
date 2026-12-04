@@ -94,6 +94,15 @@ export function mountHud(
   drop.addEventListener('click', () => handlers.onDropAction());
   bottom.append(chuteGroup, drop);
 
+  /** Restart a short scale-up on a number that just grew. */
+  const bump = (node: HTMLElement): void => {
+    node.classList.remove('bump');
+    void node.offsetWidth;
+    node.classList.add('bump');
+  };
+  let lastChips = 0;
+  let lastMult = 0;
+
   return {
     update(model) {
       round.textContent = `Round ${model.roundNumber} · ${model.roundName}`;
@@ -104,6 +113,11 @@ export function mountHud(
       cash.textContent = `$${model.cash}`;
       chips.textContent = model.tally.chips.toLocaleString();
       mult.textContent = formatMilli(model.tally.multMilli);
+      if (model.tally.chips > lastChips) bump(chips);
+      if (model.tally.multMilli > lastMult) bump(mult);
+      if (model.tally.chips > lastChips || model.tally.multMilli > lastMult) bump(payout);
+      lastChips = model.tally.chips;
+      lastMult = model.tally.multMilli;
       payout.textContent = mulMilli(model.tally.chips, model.tally.multMilli).toLocaleString();
       if (status.textContent !== model.status) status.textContent = model.status;
       chuteButtons.forEach((button, i) => {

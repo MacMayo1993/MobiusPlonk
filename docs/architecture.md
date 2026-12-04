@@ -251,27 +251,43 @@ rules; the recorded `rulesVersion` is for analytics and support.
 
 ### 5.1 `render/` (three.js)
 
-| Module           | Status   | Job                                                                                                                                                                                                              |
-| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stage.ts`       | exists   | Renderer, camera framing, frame loop, DOM label layer (`CSS2DRenderer`)                                                                                                                                          |
-| `coords.ts`      | exists   | Cabinet units to world space; frames the visible cabinet                                                                                                                                                         |
-| `cabinetView.ts` | exists   | Backboard, rails, pegs (one `InstancedMesh`), both bin rows, idle disc; peg glow, rail flash, bin flash                                                                                                          |
-| `playback.ts`    | exists   | Playhead in ticks, advanced by real time × 120 × speed; interpolates disc paths; emits ledger events as it passes them; `skip()` jumps to the end. The only place where presentation time meets simulation ticks |
-| `discsView.ts`   | exists   | Two-faced coin (cobalt with one dot, vermilion with two bars); a face change is a real half-turn                                                                                                                 |
-| `fx/`            | to build | Particles, popups, shake. Uses the effects RNG; reduced motion removes it                                                                                                                                        |
-| `picking.ts`     | to build | Raycast to pegs for placement. The accessible socket list (GDD §8) issues the same command                                                                                                                       |
+| Module            | Status   | Job                                                                                                                                                                                                                       |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stage.ts`        | exists   | Full-window renderer, key light with shadows, rim and fill, bloom (`EffectComposer`), DOM label layer. Frames the board inside the HUD's `#board` slot with a view offset. Camera rig: idle sway, lean, trauma shake      |
+| `coords.ts`       | exists   | Cabinet units to world space; frames the visible cabinet                                                                                                                                                                  |
+| `textures.ts`     | exists   | Procedural canvas textures (enamel board, band stripes, glow, shadow, backdrop) with a fixed grain seed                                                                                                                   |
+| `materials.ts`    | exists   | Shared brass and lacquer recipes                                                                                                                                                                                          |
+| `cabinetView.ts`  | exists   | Enamel board (translucent when backlit), brass rails with flash halos, lacquer caps, brass posts (instanced) with part jewels and hit halos, recessed bins, idle disc with aiming light                                   |
+| `mobiusBand.ts`   | exists   | The rest of the Möbius strip behind the board, half-twist across the back. Ghost rides round it for a crossing, with a trail on the band, a light, and a silhouette projected onto the board                              |
+| `discsView.ts`    | exists   | Coin with brass rim, inset enamel faces and a rim nick; rolls as it moves; a face change is a real half-turn; trail in the face colour                                                                                    |
+| `playback.ts`     | exists   | Playhead in ticks, advanced by the (possibly slowed) frame time × 120; interpolates disc paths; emits ledger events as it passes them; `skip()` jumps to the end. The only place where presentation time meets simulation |
+| `director.ts`     | exists   | Ledger events to effects: peg and bin flashes, sparks, popups, shake. Stages the seam crossing (slow motion, backlit board, band ride, paired rail flashes). Owns the playback speed factor                               |
+| `fx/particles.ts` | exists   | Additive sparks in one `Points` draw call: bursts, streaks, rings                                                                                                                                                         |
+| `fx/popups.ts`    | exists   | DOM score popups over the board, capped and self-removing                                                                                                                                                                 |
+| `fx/motes.ts`     | exists   | Ambient dust in the void behind the cabinet                                                                                                                                                                               |
+| `picking.ts`      | to build | Raycast to pegs for placement. The accessible socket list (GDD §8) issues the same command                                                                                                                                |
+
+Effects randomness (sparks, shake, motes) uses `Math.random` here and never touches a drop's
+stream. Reduced motion keeps the camera still, drops particles and the band ride, and shows a
+crossing as both rails flashing at once.
+
+Render order matters because the board can turn translucent: the band and the ghost draw
+first, then the light behind the board, the board, the projected silhouette, then trails, halos
+and sparks.
 
 Text on the board (bin labels, popups) is DOM positioned over the canvas: sharp at any
 pixel ratio and styled with the HUD's CSS. Budgets: 60 fps on the reference phone, instancing
-for repeated meshes, pixel ratio capped at 2. The GDD's 30 fps effects fallback drops
-effects, never simulation work, so it cannot change outcomes.
+for repeated meshes, pixel ratio capped at 2 and at about 4 megapixels, 1024 shadow maps on
+coarse-pointer devices. The GDD's 30 fps effects fallback (to build) will drop effects such as
+bloom, particles and the ride, never simulation work, so it cannot change outcomes.
 
 ### 5.2 `ui/` (DOM)
 
 HUD, workshop cards, placement preview, end-of-drop strip, run end, settings, help. Each is a
 plain module, `mount(root, handlers) → { update(model) }`, with no framework yet; add Preact if
 the workshop outgrows that. Settlement is announced through an `aria-live` region; controls
-are at least 44 px; keyboard play works throughout (GDD §8).
+are at least 44 px; keyboard play works throughout (GDD §8). The HUD sits over the full-window
+canvas; `screenFlash.ts` washes the screen in a face colour from one edge during a crossing.
 
 ### 5.3 `audio/` (to build)
 
@@ -334,8 +350,8 @@ interrupted claim is credited exactly once (GDD §9).
 3. ~~`tools/balance`: the opening-drop table from the new core.~~ Done.
 4. `core/run`: the Contract step function with quotas, draft, shop, reroll, placement and undo.
    Replaces the interim loop in `app/main.ts`.
-5. ~~`render/playback`, `discsView`~~ (done); `fx` popups; the end-of-drop strip with queued
-   destination, face glyph and event log (GDD §12, first ticket).
+5. ~~`render/playback`, `discsView`, `fx`, the band and the crossing sequence~~ (done); the
+   end-of-drop strip with queued destination, face glyph and event log (GDD §12, first ticket).
 6. Workshop UI; Stitch Pair placement with its lit thread and two-socket preview.
 7. Save and resume; a scripted teaching drop that works with rising discs.
 

@@ -1,0 +1,60 @@
+import * as THREE from 'three';
+import { glowPoints } from './particles.ts';
+
+/**
+ * Dust in the void behind and around the cabinet: slow and faint, so the band and
+ * the board sit in a space with depth. Purely ambient; reduced motion freezes it.
+ */
+export interface Motes {
+  readonly root: THREE.Object3D;
+  update(dt: number): void;
+}
+
+const COUNT = 220;
+const SPAN = { x: 8, y: 5.5, zNear: -0.3, zFar: -9 };
+
+export function createMotes(reducedMotion: boolean): Motes {
+  const position = new Float32Array(COUNT * 3);
+  const tint = new Float32Array(COUNT * 4);
+  const size = new Float32Array(COUNT);
+  const phase = new Float32Array(COUNT);
+  const rise = new Float32Array(COUNT);
+  const colour = new THREE.Color();
+  for (let i = 0; i < COUNT; i++) {
+    position[i * 3] = (Math.random() * 2 - 1) * SPAN.x;
+    position[i * 3 + 1] = (Math.random() * 2 - 1) * SPAN.y;
+    position[i * 3 + 2] = SPAN.zFar + Math.random() * (SPAN.zNear - SPAN.zFar);
+    colour.setHex(Math.random() < 0.6 ? 0x3fe0c5 : 0xffd27a).multiplyScalar(0.5 + Math.random());
+    tint.set([colour.r, colour.g, colour.b, 0], i * 4);
+    size[i] = 0.025 + Math.random() * 0.05;
+    phase[i] = Math.random() * Math.PI * 2;
+    rise[i] = 0.04 + Math.random() * 0.1;
+  }
+  const geometry = new THREE.BufferGeometry();
+  const positionAttr = new THREE.BufferAttribute(position, 3).setUsage(THREE.DynamicDrawUsage);
+  const tintAttr = new THREE.BufferAttribute(tint, 4).setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('position', positionAttr);
+  geometry.setAttribute('tint', tintAttr);
+  geometry.setAttribute('size', new THREE.BufferAttribute(size, 1));
+  const points = glowPoints(geometry);
+  points.renderOrder = 0;
+  let clock = 0;
+
+  return {
+    root: points,
+    update(dt) {
+      clock += reducedMotion ? 0 : dt;
+      for (let i = 0; i < COUNT; i++) {
+        if (!reducedMotion) {
+          let y = position[i * 3 + 1]! + rise[i]! * dt;
+          if (y > SPAN.y) y -= 2 * SPAN.y;
+          position[i * 3 + 1] = y;
+          position[i * 3] = position[i * 3]! + Math.sin(clock * 0.4 + phase[i]!) * 0.02 * dt;
+        }
+        tint[i * 4 + 3] = 0.35 + 0.3 * Math.sin(clock * 1.3 + phase[i]!);
+      }
+      positionAttr.needsUpdate = true;
+      tintAttr.needsUpdate = true;
+    },
+  };
+}

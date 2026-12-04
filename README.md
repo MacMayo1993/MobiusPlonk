@@ -7,13 +7,15 @@ vermilion face showing. Build the machine between rounds; beat five rising quota
 Built with TypeScript, three.js and Vite. Portrait mobile first; the browser build is the
 playtest surface.
 
-<img src="docs/screenshot.png" alt="A flipped vermilion disc rising toward the top bins mid-drop" width="260">
+<img src="docs/screenshot.jpg" alt="Mid-crossing: the board turns translucent, the twisted band glows behind it, and a ghost disc rides round the back while its shadow falls on the board" width="440">
 
 ## Status
 
 Milestone 1 in progress. Drops are fully simulated and play back in three.js: the seam, all
 parts and relics, both bin rows, and the round rules. Flipped (vermilion) discs fall upward
-and land in the top row. Five rounds of drops on the starting board are playable; the workshop
+and land in the top row. The cabinet is lit in 3D with shadows and bloom; when a disc goes
+through a rail, the board turns translucent and a ghost rides the Möbius band round the back
+until the disc returns flipped. Five rounds of drops on the starting board are playable; the workshop
 is next. See [docs/architecture.md](docs/architecture.md#9-build-order-gdd-12) for the build
 order and [docs/design-log.md](docs/design-log.md) for decisions since the design document.
 

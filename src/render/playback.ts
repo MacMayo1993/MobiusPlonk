@@ -19,8 +19,9 @@ export interface Playback {
 const TELEPORT = 100;
 
 /**
- * Plays a finished drop back. The playhead is in simulation ticks and advances with real time
- * × speed; this is the only place presentation time meets simulation time.
+ * Plays a finished drop back. The playhead is in simulation ticks and advances with frame time
+ * (slowed by the director during a band ride) × speed; this is the only place presentation
+ * time meets simulation time.
  */
 export function createPlayback(discs: DiscsView): Playback {
   let result: DropResult | null = null;
