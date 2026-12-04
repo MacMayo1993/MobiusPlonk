@@ -85,8 +85,13 @@ export function createModalHost(root: HTMLElement): ModalHost {
       head.append(heading);
       const modal: Modal = { element: scrim, close: () => close(modal) };
       if (options.dismissable !== false) {
-        const x = button('×', 'modal-close', () => close(modal));
+        const x = button('', 'modal-close', () => close(modal));
         x.setAttribute('aria-label', 'Close');
+        const hint = el('kbd', 'key-hint', 'Esc');
+        hint.setAttribute('aria-hidden', 'true');
+        const cross = el('span', 'modal-x', '×');
+        cross.setAttribute('aria-hidden', 'true');
+        x.append(hint, cross);
         head.append(x);
         scrim.addEventListener('pointerdown', (event) => {
           if (event.target === scrim) close(modal);

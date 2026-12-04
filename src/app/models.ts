@@ -1,5 +1,6 @@
 import {
   buildPegs,
+  dropsForRound,
   ECONOMY,
   edgeSockets,
   PARTS,
@@ -25,7 +26,7 @@ import type { Records } from './records.ts';
 
 export const css = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
 
-const RELIC_COLOUR = '#c89d46';
+const RELIC_COLOUR = '#d4a94f';
 
 export function roundTitle(round: number): string {
   const info = roundInfo(round);
@@ -70,6 +71,9 @@ export function hudModel({ run, tally, audited, speed, status }: HudInputs): Hud
   if (workshop) {
     const next = roundInfo(workshop.nextRound);
     return {
+      plate: 'WS',
+      plateOf: '',
+      plateLabel: 'Workshop',
       kicker: 'Workshop · next round',
       title: next.name,
       brief: '',
@@ -77,6 +81,7 @@ export function hudModel({ run, tally, audited, speed, status }: HudInputs): Hud
       roundScore: 0,
       quotaLabel: 'Next quota',
       dropsLeft: null,
+      dropsTotal: 0,
       cash: run.cash,
       tally: null,
       rule: ruleBadge(workshop.nextRound, null),
@@ -87,13 +92,19 @@ export function hudModel({ run, tally, audited, speed, status }: HudInputs): Hud
   }
   const info = roundInfo(run.round);
   return {
-    kicker: info.endless ? 'Beyond the Contract' : `Round ${run.round} of ${ROUNDS.length}`,
+    plate: info.endless ? `E${run.round - ROUNDS.length}` : `R${run.round}`,
+    plateOf: info.endless ? 'endless' : `of ${ROUNDS.length}`,
+    plateLabel: info.endless
+      ? `Endless round ${run.round - ROUNDS.length}`
+      : `Round ${run.round} of ${ROUNDS.length}`,
+    kicker: info.endless ? 'Beyond the Contract' : 'Contract',
     title: info.name,
     brief: info.brief,
     quota: info.quota,
     roundScore: run.roundScore,
     quotaLabel: 'Quota',
     dropsLeft: run.dropsLeft,
+    dropsTotal: dropsForRound(run.relics),
     cash: run.cash,
     tally,
     rule: ruleBadge(run.round, audited),

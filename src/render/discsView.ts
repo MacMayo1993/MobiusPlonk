@@ -3,61 +3,81 @@ import type { Cabinet, Face } from '../core/index.ts';
 import type { CabinetFrame } from './coords.ts';
 import { brassMaterial } from './materials.ts';
 import type { Prefs } from './prefs.ts';
-import { FACE_COLORS, FACE_GLOW, PALETTE } from './palette.ts';
+import { FACE_GLOW } from './palette.ts';
+import { chipFaceTexture, chipRimTexture, glowTexture } from './textures.ts';
 
 /** Height of a disc's centre above the board face, in world units. */
-export const DISC_Z = 0.034;
+export const DISC_Z = 0.036;
 
 /**
- * A two-faced coin: a brass rim around inset enamel faces, cobalt with one raised dot on the
- * front (+z), vermilion with two raised bars on the back. Showing the other face is a real
- * half-turn about the vertical axis.
+ * Chips are drawn this much larger than their collision radius, and peg caps this much
+ * smaller, so a chip resting on a peg still looks like it touches it.
+ */
+export const CHIP_GROW = 0.02;
+
+/** Drawn radius of a chip, in world units. */
+export function chipRadius(cabinet: Cabinet, frame: CabinetFrame): number {
+  return frame.len(cabinet.discRadius) + CHIP_GROW;
+}
+
+/**
+ * A two-faced chip: printed enamel faces (cobalt with one dot on the front, +z; vermilion with
+ * two bars on the back) behind brass bezels, on an edge that is cobalt on its front half and
+ * vermilion on its back half, so a chip seen edge-on shows both faces. Showing the other face
+ * is a real half-turn about the vertical axis.
  */
 export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): () => THREE.Group {
-  const r = frame.len(cabinet.discRadius);
+  const r = chipRadius(cabinet, frame);
   const half = 0.03;
-  const inset = half * 0.6;
-  // Rim profile (radius, height), swept around the coin's axis.
+  const lip = half * 0.72;
+  const inner = r * 0.88;
+  // Edge profile (radius, height) from the back face round to the front; v runs back to front.
   const rimGeometry = new THREE.LatheGeometry(
     [
-      new THREE.Vector2(r * 0.8, -inset),
-      new THREE.Vector2(r * 0.83, -half),
+      new THREE.Vector2(inner, -lip),
       new THREE.Vector2(r * 0.95, -half),
-      new THREE.Vector2(r, -half * 0.55),
-      new THREE.Vector2(r, half * 0.55),
+      new THREE.Vector2(r * 0.99, -half * 0.8),
+      new THREE.Vector2(r, -half * 0.45),
+      new THREE.Vector2(r, half * 0.45),
+      new THREE.Vector2(r * 0.99, half * 0.8),
       new THREE.Vector2(r * 0.95, half),
-      new THREE.Vector2(r * 0.83, half),
-      new THREE.Vector2(r * 0.8, inset),
+      new THREE.Vector2(inner, lip),
     ],
-    48,
+    64,
   );
   rimGeometry.rotateX(Math.PI / 2);
-  const faceGeometry = new THREE.CircleGeometry(r * 0.81, 40);
-  const dotGeometry = new THREE.CylinderGeometry(r * 0.2, r * 0.22, half * 0.5, 24);
-  dotGeometry.rotateX(Math.PI / 2);
-  const barGeometry = new THREE.BoxGeometry(r * 0.17, r * 0.95, half * 0.5);
+  const faceGeometry = new THREE.CircleGeometry(inner * 1.005, 48);
+  const bezelGeometry = new THREE.TorusGeometry(inner, half * 0.22, 8, 48);
 
-  const rim = brassMaterial();
-  rim.side = THREE.DoubleSide;
-  const enamel = (face: Face): THREE.MeshPhysicalMaterial =>
-    new THREE.MeshPhysicalMaterial({
-      color: FACE_COLORS[face],
-      roughness: 0.32,
+  const rimTexture = chipRimTexture();
+  rimTexture.repeat.set(1, 1);
+  const rim = new THREE.MeshPhysicalMaterial({
+    map: rimTexture,
+    roughness: 0.3,
+    clearcoat: 1,
+    clearcoatRoughness: 0.1,
+    emissive: 0xffffff,
+    emissiveMap: rimTexture,
+    emissiveIntensity: 0.16,
+  });
+  const enamel = (face: Face): THREE.MeshPhysicalMaterial => {
+    const texture = chipFaceTexture(face);
+    return new THREE.MeshPhysicalMaterial({
+      map: texture,
+      roughness: 0.34,
       clearcoat: 1,
-      clearcoatRoughness: 0.12,
-      emissive: FACE_COLORS[face],
-      emissiveIntensity: 0.22,
+      clearcoatRoughness: 0.06,
+      emissive: 0xffffff,
+      emissiveMap: texture,
+      emissiveIntensity: 0.2,
     });
+  };
   const cobalt = enamel(0);
   const vermilion = enamel(1);
-  const mark = new THREE.MeshStandardMaterial({ color: PALETTE.enamel, roughness: 0.35 });
+  const bezel = brassMaterial();
   // GDD art direction: a bright nick on one rim, so the roll and the turn are visible.
-  const nickGeometry = new THREE.BoxGeometry(r * 0.16, r * 0.12, half * 2.1);
-  const nick = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    emissive: 0xfff4d6,
-    emissiveIntensity: 0.9,
-  });
+  const nickGeometry = new THREE.BoxGeometry(r * 0.12, r * 0.1, half * 2.05);
+  const nick = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.3, 2.1) });
 
   const shadowed = (mesh: THREE.Mesh): THREE.Mesh => {
     mesh.castShadow = true;
@@ -68,21 +88,19 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): () => 
     const coin = new THREE.Group();
     coin.add(shadowed(new THREE.Mesh(rimGeometry, rim)));
     const front = shadowed(new THREE.Mesh(faceGeometry, cobalt));
-    front.position.z = inset;
+    front.position.z = lip;
     const back = shadowed(new THREE.Mesh(faceGeometry, vermilion));
-    back.position.z = -inset;
+    back.position.z = -lip;
     back.rotation.y = Math.PI;
-    const dot = shadowed(new THREE.Mesh(dotGeometry, mark));
-    dot.position.z = inset + half * 0.25;
-    coin.add(front, back, dot);
-    const notch = new THREE.Mesh(nickGeometry, nick);
-    notch.position.y = r * 0.95;
-    coin.add(notch);
-    for (const dx of [-r * 0.28, r * 0.28]) {
-      const bar = shadowed(new THREE.Mesh(barGeometry, mark));
-      bar.position.set(dx, 0, -inset - half * 0.25);
-      coin.add(bar);
+    coin.add(front, back);
+    for (const z of [lip, -lip]) {
+      const ring = new THREE.Mesh(bezelGeometry, bezel);
+      ring.position.z = z;
+      coin.add(ring);
     }
+    const notch = new THREE.Mesh(nickGeometry, nick);
+    notch.position.y = r * 0.985;
+    coin.add(notch);
     return coin;
   };
 }
@@ -167,7 +185,7 @@ function drawTrail(trail: Trail, width: number): void {
     ny = (ny / length) * width * fade;
     position.setXYZ(i * 2, p.x + nx, p.y + ny, p.z);
     position.setXYZ(i * 2 + 1, p.x - nx, p.y - ny, p.z);
-    const alpha = 0.5 * fade * fade;
+    const alpha = 0.85 * fade * fade;
     const { r, g, b } = trail.colour;
     colour.setXYZW(i * 2, r, g, b, alpha);
     colour.setXYZW(i * 2 + 1, r, g, b, alpha);
@@ -179,6 +197,8 @@ function drawTrail(trail: Trail, width: number): void {
 interface Entry {
   readonly object: THREE.Object3D;
   readonly trail: Trail;
+  /** Light the chip throws on the glass under it. */
+  readonly halo: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   turns: number;
   face: Face;
   spin: number;
@@ -187,7 +207,10 @@ interface Entry {
   readonly last: THREE.Vector3;
 }
 
-/** Pooled discs for drop playback: roll, face half-turns and a fading trail in the face colour. */
+/**
+ * Pooled discs for drop playback: roll, face half-turns, a pool of light on the glass under each
+ * chip and a fading light trail, both in the colour of the face showing.
+ */
 export function createDiscsView(
   frame: CabinetFrame,
   makeDisc: () => THREE.Object3D,
@@ -202,8 +225,11 @@ export function createDiscsView(
     vertexColors: true,
     transparent: true,
     depthWrite: false,
+    blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
   });
+  const haloGeometry = new THREE.PlaneGeometry(1, 1);
+  const haloTexture = glowTexture();
 
   const clearTrail = (entry: Entry): void => {
     entry.trail.points.length = 0;
@@ -220,9 +246,23 @@ export function createDiscsView(
         if (!entry) {
           const object = makeDisc();
           object.rotation.y = disc.face * Math.PI;
+          const halo = new THREE.Mesh(
+            haloGeometry,
+            new THREE.MeshBasicMaterial({
+              map: haloTexture,
+              color: FACE_GLOW[disc.face],
+              transparent: true,
+              opacity: 0.55,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending,
+            }),
+          );
+          halo.scale.setScalar(radius * 5.5);
+          halo.renderOrder = 19;
           entry = {
             object,
             trail: createTrail(trailMaterial),
+            halo,
             turns: disc.face,
             face: disc.face,
             spin: 0,
@@ -231,7 +271,7 @@ export function createDiscsView(
             last: new THREE.Vector3(),
           };
           pool.set(disc.id, entry);
-          root.add(object, entry.trail.mesh);
+          root.add(object, entry.trail.mesh, halo);
         }
         if (disc.face !== entry.face) {
           entry.face = disc.face;
@@ -250,11 +290,14 @@ export function createDiscsView(
         entry.object.position.copy(next);
         entry.object.rotation.z = entry.spin;
         entry.object.visible = !entry.hidden;
+        entry.halo.position.set(next.x, next.y, 0.004);
+        entry.halo.visible = !entry.hidden;
       }
       for (const [id, entry] of pool) {
         if (seen.has(id)) continue;
         entry.live = false;
         entry.object.visible = false;
+        entry.halo.visible = false;
         clearTrail(entry);
       }
     },
@@ -263,6 +306,7 @@ export function createDiscsView(
       if (!entry) return;
       entry.hidden = hidden;
       entry.object.visible = entry.live && !hidden;
+      entry.halo.visible = entry.live && !hidden;
       if (hidden) {
         clearTrail(entry);
         entry.object.rotation.y = entry.turns * Math.PI;
@@ -283,6 +327,9 @@ export function createDiscsView(
       for (const entry of pool.values()) {
         const target = entry.turns * Math.PI;
         entry.object.rotation.y = Math.min(target, entry.object.rotation.y + FLIP_SPEED * dt);
+        // The light follows whichever face is turned towards the player.
+        const facing: Face = Math.cos(entry.object.rotation.y) >= 0 ? 0 : 1;
+        entry.halo.material.color.setHex(FACE_GLOW[facing]);
         if (!entry.live || entry.hidden || prefs.reducedMotion) continue;
         const { points } = entry.trail;
         const head = points[0];
@@ -294,7 +341,7 @@ export function createDiscsView(
           points.pop();
         }
         entry.trail.colour.setHex(FACE_GLOW[entry.face]);
-        drawTrail(entry.trail, radius * 0.75);
+        drawTrail(entry.trail, radius * 0.55);
       }
     },
   };

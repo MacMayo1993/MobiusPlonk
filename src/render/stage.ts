@@ -57,6 +57,9 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // The glass board samples the scene behind it from a second render; it is blurred by the
+  // glass's roughness anyway, so a smaller one costs little to the eye.
+  renderer.transmissionResolutionScale = coarse ? 0.5 : 0.75;
   container.append(renderer.domElement);
 
   // Text on the board is DOM positioned over the canvas: crisp at any DPI, readable by
@@ -71,7 +74,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = environment;
-  scene.environmentIntensity = 0.25;
+  scene.environmentIntensity = 0.42;
   pmrem.dispose();
 
   // Key: warm, high and to the left, so pegs and discs throw shadows down and to the right.
@@ -86,10 +89,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.015;
   key.shadow.radius = 3;
-  // Rim: cool light from behind that catches the band.
-  const rim = new THREE.DirectionalLight(0x9fc6ff, 1.6);
+  // Rim: cool light from behind that catches the band and the tunnel.
+  const rim = new THREE.DirectionalLight(0x9fc6ff, 1.4);
   rim.position.set(4, 3, -7);
-  scene.add(key, key.target, rim, new THREE.HemisphereLight(0xfff4e0, 0x1b2e2a, 0.4));
+  scene.add(key, key.target, rim, new THREE.HemisphereLight(0xe6ecff, 0x0a0d16, 0.32));
 
   const camera = new THREE.PerspectiveCamera(FOV_DEGREES, 1, 0.1, 80);
 
@@ -99,7 +102,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   });
   const composer = new EffectComposer(renderer, renderTarget);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.7, 0.45, 1.0);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.4, 1.25);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 

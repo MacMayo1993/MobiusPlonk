@@ -53,7 +53,15 @@ describe('hudModel', () => {
       speed: 1,
       status: '',
     });
-    expect(aiming).toMatchObject({ kicker: 'Round 1 of 5', title: 'Commission', dropsLeft: 5 });
+    expect(aiming).toMatchObject({
+      plate: 'R1',
+      plateOf: 'of 5',
+      plateLabel: 'Round 1 of 5',
+      kicker: 'Contract',
+      title: 'Commission',
+      dropsLeft: 5,
+      dropsTotal: 5,
+    });
     const workshop = hudModel({
       run: inWorkshop(),
       tally: null,

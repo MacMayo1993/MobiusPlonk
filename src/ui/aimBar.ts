@@ -32,7 +32,11 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
     group.append(node);
     return node;
   });
-  const drop = button('Drop', 'drop', () => handlers.onDropAction());
+  const drop = button('', 'drop', () => handlers.onDropAction());
+  const dropLabel = el('span', 'drop-label', 'Drop');
+  const key = el('kbd', 'key-hint', 'Space');
+  key.setAttribute('aria-hidden', 'true');
+  drop.append(dropLabel, key);
   element.append(group, drop);
   return {
     element,
@@ -41,7 +45,7 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
         node.setAttribute('aria-pressed', String(i === model.chute));
         node.disabled = model.action !== 'drop';
       });
-      drop.textContent =
+      dropLabel.textContent =
         model.action === 'skip'
           ? 'Skip'
           : model.twin && model.action === 'drop'

@@ -15,7 +15,12 @@ export interface RelicChip {
 }
 
 export interface HudModel {
-  /** "Round 3 of 5", "Endless 2" or "Workshop". */
+  /** The plate at the left: "R3" ("E2" in Endless, "WS" in the workshop) over "of 5". */
+  readonly plate: string;
+  readonly plateOf: string;
+  /** The plate in words, for assistive technology: "Round 3 of 5". */
+  readonly plateLabel: string;
+  /** A word over the round's name: "Contract", "Beyond the Contract", "Workshop · next round". */
   readonly kicker: string;
   /** The round's name. */
   readonly title: string;
@@ -24,6 +29,8 @@ export interface HudModel {
   readonly roundScore: number;
   readonly quotaLabel: string;
   readonly dropsLeft: number | null;
+  /** Drops this round started with, for the pips. */
+  readonly dropsTotal: number;
   readonly cash: number;
   readonly tally: Tally | null;
   readonly rule: RuleBadge | null;
@@ -43,13 +50,21 @@ export interface Hud {
 }
 
 /**
- * The top of the portrait HUD (GDD §8): round and rule, drops, cash and speed; the quota bar;
- * the chips × multiplier strip; the relic tray; and a polite live region for announcements.
+ * The top of the portrait HUD (GDD §8): the round plate and name, drops as pips, cash and speed;
+ * the round's brief and rule; the segmented quota meter; the chips × multiplier readout; the
+ * relic tray; and a polite live region for announcements.
  */
 export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   const pause = button('', 'icon-btn hud-pause', () => handlers.onPause());
   pause.setAttribute('aria-label', 'Pause and menu');
   pause.innerHTML = '<span aria-hidden="true"></span><span aria-hidden="true"></span>';
+  const plateNo = el('span', 'hud-plate-no');
+  const plateOf = el('span', 'hud-plate-of');
+  const plateLabel = el('span', 'sr-only');
+  plateNo.setAttribute('aria-hidden', 'true');
+  plateOf.setAttribute('aria-hidden', 'true');
+  const plate = el('div', 'hud-plate');
+  plate.append(plateLabel, plateNo, plateOf);
   const kicker = el('div', 'hud-kicker');
   const title = el('div', 'hud-round');
   const badge = el('span', 'rule-badge');
@@ -58,6 +73,10 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   titleBox.append(kicker, title);
 
   const drops = el('span', 'hud-stat hud-drops');
+  const pips = el('span', 'pips');
+  pips.setAttribute('aria-hidden', 'true');
+  const dropsText = el('span', 'sr-only');
+  drops.append(pips, dropsText);
   const cash = el('span', 'hud-stat hud-cash');
   const speed = button('1×', 'speed-btn', () => handlers.onToggleSpeed());
   speed.setAttribute('aria-label', 'Playback speed');
@@ -65,7 +84,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   stats.append(drops, cash, speed);
 
   const head = el('div', 'hud-head');
-  head.append(pause, titleBox, stats);
+  head.append(pause, plate, titleBox, stats);
 
   const brief = el('span', 'hud-brief');
   const briefRow = el('div', 'hud-brief-row');
@@ -78,12 +97,24 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   const quotaTrack = el('div', 'hud-quota-track');
   quotaTrack.append(quotaFill);
 
-  const chips = el('span', 'tally-chips');
-  const mult = el('span', 'tally-mult');
-  const payout = el('span', 'tally-payout');
+  const cell = (className: string, label: string): HTMLElement => {
+    const node = el('span', `tally-cell ${className}`);
+    const value = el('b', 'tally-value', '0');
+    node.append(el('small', 'tally-label', label), value);
+    return value;
+  };
+  const chips = cell('tally-chips', 'Chips');
+  const mult = cell('tally-mult', 'Mult');
+  const payout = cell('tally-payout', 'Drop pays');
   const strip = el('div', 'tally');
   strip.setAttribute('aria-label', 'Current drop');
-  strip.append(chips, el('span', 'tally-op', '×'), mult, el('span', 'tally-op', '='), payout);
+  strip.append(
+    chips.parentElement!,
+    el('span', 'tally-op', '×'),
+    mult.parentElement!,
+    el('span', 'tally-op', '='),
+    payout.parentElement!,
+  );
 
   const tray = el('div', 'relic-tray');
   tray.setAttribute('aria-label', 'Relics');
@@ -98,9 +129,13 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   let lastMult = 0;
   let lastCash = -1;
   let relicKey = '';
+  let pipKey = '';
 
   return {
     update(model) {
+      plateNo.textContent = model.plate;
+      plateOf.textContent = model.plateOf;
+      plateLabel.textContent = model.plateLabel;
       kicker.textContent = model.kicker;
       title.textContent = model.title;
       badge.hidden = model.rule === null;
@@ -114,10 +149,21 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       briefRow.hidden = model.brief === '' && model.rule === null;
       quotaLabel.textContent = model.quotaLabel;
       quotaText.textContent = `${score(model.roundScore)} / ${score(model.quota)}`;
-      quotaFill.style.width = `${Math.min(100, (model.roundScore / Math.max(1, model.quota)) * 100)}%`;
+      const filled = Math.min(1, model.roundScore / Math.max(1, model.quota));
+      quotaFill.style.width = `${filled * 100}%`;
       quotaTrack.classList.toggle('is-full', model.roundScore >= model.quota);
       drops.hidden = model.dropsLeft === null;
-      drops.textContent = `Drops ${model.dropsLeft ?? 0}`;
+      const left = model.dropsLeft ?? 0;
+      dropsText.textContent = `${left} of ${model.dropsTotal} drops left`;
+      const nextPips = `${left}/${model.dropsTotal}`;
+      if (nextPips !== pipKey) {
+        pipKey = nextPips;
+        pips.replaceChildren(
+          ...Array.from({ length: Math.max(model.dropsTotal, left) }, (_, i) =>
+            el('i', i < left ? 'pip is-on' : 'pip'),
+          ),
+        );
+      }
       cash.textContent = money(model.cash);
       if (lastCash >= 0 && model.cash > lastCash) bump(cash);
       lastCash = model.cash;

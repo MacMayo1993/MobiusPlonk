@@ -6,6 +6,42 @@ two disagree.
 
 ## 2026-12-04
 
+### A glass board and a new look
+
+The first pass looked generic: an opaque cream board hid the band except during a crossing, the
+discs were plain coins, and the HUD was a stack of translucent gradient boxes in a default
+serif. This pass changes the art direction in GDD §8 where the two disagree.
+
+![Phone screens, left to right: the title screen over the demo board, a chip mid-drop with the two-toned band behind the glass, the Round cleared stamp, and the workshop with paper part cards and dark relic cards](visual-overhaul.jpg)
+
+- **The board is glass.** A clear slab, so the half-twist is always visible behind the pegs,
+  not only while a disc rides it. Markings (socket rings, chute marks, the seam lanes with
+  chevrons pointing out through the rails) are etched into it as faint light. Brass posts run
+  through the glass.
+- **The band is two-toned.** Cobalt on one side, vermilion on the other. Through the glass the
+  back straight shows one colour on the left and the other on the right, meeting at the twist,
+  which is the board's rule drawn at full size. A tunnel of frames twists with it, and the
+  frames light up in the ghost's colour as it passes. Both edges carry a line of light; with
+  the board's caps they are the strip's single edge.
+- **Chips, not coins.** Each face is printed enamel with twelve edge inserts, a brass ring and
+  the face's mark (one dot, two bars) behind a brass bezel. The edge is cobalt on the front half
+  and vermilion on the back, so a chip seen edge-on, mid-flip, shows both faces. A chip throws a
+  pool of light in the colour of the face showing onto the glass under it, and leaves a light
+  trail. Chips are drawn slightly larger than their collision radius and post caps slightly
+  smaller, so contacts still look exact.
+- **Crossings light the room behind the band.** The glow sits behind the band, in the colour
+  of the face that left, so the band stands out against it. The ghost's silhouette is thrown
+  onto the glass as light rather than as a shadow.
+- **Interface.** Flat solid panels on near-black with hairline rules, no gradients or blur.
+  Names and big numbers are in a condensed display face (Big Shoulders Display), reading text
+  in Archivo, counters and labels in IBM Plex Mono. Colour carries meaning only: cobalt chips,
+  vermilion multiplier, mint money and go, brass relics, paper white for the action. The HUD
+  leads with a round plate (R1 of 5), shows drops as pips and the quota as a segmented meter,
+  and the drop readout is three labelled cells. Drop is a paper key with its keyboard hint.
+  Parts are paper catalogue cards and relics dark cards edged in brass. The title screen sets
+  the name large and lists the choices with numbers. Banners are solid ribbons with striped
+  edges.
+
 ### The game around the board
 
 The Contract now runs from a title screen through five rounds and the workshop to a win, a

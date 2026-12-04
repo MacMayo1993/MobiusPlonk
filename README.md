@@ -7,15 +7,15 @@ vermilion face showing. Build the machine between rounds; beat five rising quota
 Built with TypeScript, three.js and Vite. Portrait mobile first; the browser build is the
 playtest surface.
 
-<img src="docs/screenshot.jpg" alt="Mid-crossing: the board turns translucent, the twisted band glows behind it, and a ghost disc rides round the back while its shadow falls on the board" width="440">
+<img src="docs/screenshot.jpg" alt="Mid-drop on a phone: a cobalt chip falls through brass pegs on a glass board, the two-toned Möbius band and its tunnel of frames twist behind the glass, and the HUD shows the round plate, quota meter and chips times multiplier" width="440">
 
 ## Status
 
 Milestone 1 in progress. Drops are fully simulated and play back in three.js: the seam, all
 parts and relics, both bin rows, and the round rules. Flipped (vermilion) discs fall upward
-and land in the top row. The cabinet is lit in 3D with shadows and bloom; when a disc goes
-through a rail, the board turns translucent and a ghost rides the Möbius band round the back
-until the disc returns flipped. The whole Contract is playable: a title screen, five rounds
+and land in the top row. The board is a slab of glass, so the two-toned Möbius band
+and its tunnel are always in view behind it; when a disc goes through a rail, a ghost rides the
+band round the back until the disc returns flipped. The whole Contract is playable: a title screen, five rounds
 with a workshop between them (free draft pick, relics and parts to buy, reroll, undo, peg
 placement including the two-socket Stitch Pair), a win or a loss, then Endless. Saves,
 settings, records, pause, help with a parts and relics codex, and synthesised sound are in.

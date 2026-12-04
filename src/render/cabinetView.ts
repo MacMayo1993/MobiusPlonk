@@ -11,11 +11,11 @@ import {
   type Side,
 } from '../core/index.ts';
 import type { CabinetFrame } from './coords.ts';
-import { brassMaterial, lacquerMaterial } from './materials.ts';
-import { DISC_Z } from './discsView.ts';
+import { CHIP_GROW, DISC_Z } from './discsView.ts';
+import { brassMaterial, graphiteMaterial } from './materials.ts';
 import { FACE_GLOW, PALETTE, PART_COLORS } from './palette.ts';
 import type { Prefs } from './prefs.ts';
-import { boardTexture, glowTexture } from './textures.ts';
+import { beamTexture, etchTexture, glowTexture, sheenTexture } from './textures.ts';
 
 export interface CabinetView {
   readonly root: THREE.Group;
@@ -26,7 +26,7 @@ export interface CabinetView {
   flashPeg(pegId: number, strength?: number): void;
   flashRail(side: Side, colour: number, strength?: number): void;
   flashBin(row: BinRow, index: number): void;
-  /** 0 = solid enamel, 1 = lit from behind and see-through (the band shows). */
+  /** 0 = at rest, 1 = a disc is on the band: the glass and the room behind it light up. */
   setBacklight(amount: number): void;
   pegPosition(pegId: number): THREE.Vector3;
   /** The colour a peg glows in: its part's colour, or brass. */
@@ -52,28 +52,36 @@ export interface CabinetViewOptions {
 }
 
 interface Rail {
-  readonly material: THREE.MeshStandardMaterial;
+  readonly slot: THREE.MeshBasicMaterial;
   readonly haloMaterial: THREE.MeshBasicMaterial;
+  readonly colour: THREE.Color;
   glow: number;
 }
 
-/** Thickness of the brass housing outside each rail, in world units. */
-export const RAIL_HOUSING = 0.11;
+interface Bin {
+  readonly tile: THREE.MeshStandardMaterial;
+  readonly strip: THREE.MeshBasicMaterial;
+  readonly colour: THREE.Color;
+  readonly centre: THREE.Vector3;
+  glow: number;
+}
 
-const BIN_FILL: Record<BinSpec['effect']['kind'], number> = {
-  mult: PALETTE.binMult,
-  chips: PALETTE.binChips,
-  cash: PALETTE.binCash,
-};
-const BIN_GLOW: Record<BinSpec['effect']['kind'], number> = {
-  mult: 0xff7a4a,
-  chips: 0x4f9dff,
-  cash: 0x3ee08f,
+/** Thickness of the frame outside each rail, in world units. */
+export const RAIL_HOUSING = 0.11;
+/** Thickness of the glass board; its front face is z = 0. */
+export const GLASS = 0.14;
+
+const BIN_LIGHT: Record<BinSpec['effect']['kind'], number> = {
+  mult: FACE_GLOW[1],
+  chips: FACE_GLOW[0],
+  cash: PALETTE.mint,
 };
 
 /**
- * The cabinet in depth: an enamel board between brass rails, lacquer caps, brass posts with
- * enamel jewels for parts, recessed bins, and the idle disc with its aiming light.
+ * The cabinet: a slab of clear glass between machined rails, so the Möbius band behind it is
+ * always in view. Brass posts run through the glass; parts sit on them as enamel jewels. The
+ * markings are etched into the glass and catch the light. Bins are tinted glass cells with a
+ * light strip each; the idle disc hangs over its chute with an aiming beam.
  */
 export function createCabinetView(
   cabinet: Cabinet,
@@ -86,10 +94,10 @@ export function createCabinetView(
   const glow = glowTexture();
 
   const brass = brassMaterial();
-  const lacquer = lacquerMaterial();
-  const additive = (colour: number, opacity = 1): THREE.MeshBasicMaterial =>
+  const graphite = graphiteMaterial();
+  const additive = (colour: number, opacity = 1, map: THREE.Texture = glow) =>
     new THREE.MeshBasicMaterial({
-      map: glow,
+      map,
       color: colour,
       transparent: true,
       opacity,
@@ -107,100 +115,136 @@ export function createCabinetView(
   const halfWidth = boardWidth / 2;
   const halfHeight = boardHeight / 2;
 
-  // The board. Transparent so the crossing can light it from behind and show the band.
-  const boardMaterial = new THREE.MeshPhysicalMaterial({
-    map: boardTexture(cabinet, frame),
-    roughness: 0.55,
-    clearcoat: 0.5,
-    clearcoatRoughness: 0.35,
-    transparent: true,
-    emissive: 0xc8fff2,
-    emissiveIntensity: 0,
+  // The glass. Transmission shows what is behind it (the band, opaque) slightly softened and
+  // tinted; it writes no depth so the glows behind it still draw over it.
+  const glassMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    metalness: 0,
+    roughness: 0.06,
+    transmission: 1,
+    thickness: GLASS,
+    ior: 1.5,
+    attenuationColor: new THREE.Color(0xc4dcff),
+    attenuationDistance: 2.5,
+    specularIntensity: 0.5,
+    emissive: 0x000000,
+    depthWrite: false,
   });
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(boardWidth, boardHeight), boardMaterial);
-  board.receiveShadow = true;
-  board.renderOrder = 10;
-  root.add(board);
-
-  // Light behind the board for the crossing; invisible until backlit.
-  const backGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(boardWidth * 1.9, boardHeight * 1.5),
-    additive(PALETTE.band, 0),
+  const glass = new THREE.Mesh(
+    new THREE.BoxGeometry(boardWidth, boardHeight, GLASS),
+    glassMaterial,
   );
-  backGlow.position.z = -2.2;
+  glass.position.z = -GLASS / 2;
+  glass.renderOrder = 5;
+  root.add(glass);
+
+  // Etched markings on the front face, and a faint reflection across it.
+  const etch = new THREE.Mesh(
+    new THREE.PlaneGeometry(boardWidth, boardHeight),
+    additive(PALETTE.etch, 0.55, etchTexture(cabinet, frame)),
+  );
+  etch.position.z = 0.0015;
+  etch.renderOrder = 11;
+  const sheen = new THREE.Mesh(
+    new THREE.PlaneGeometry(boardWidth, boardHeight),
+    additive(0xdde8ff, 0.05, sheenTexture()),
+  );
+  sheen.position.z = 0.002;
+  sheen.renderOrder = 11;
+  root.add(etch, sheen);
+
+  // Light in the room behind the band for a crossing, in the colour of the face that left. It
+  // sits behind the band, so the band stands out against it.
+  const backGlowMaterial = additive(FACE_GLOW[0], 0);
+  const backGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(boardWidth * 2.6, boardHeight * 1.8),
+    backGlowMaterial,
+  );
+  backGlow.position.z = -4.2;
   backGlow.renderOrder = 4;
   root.add(backGlow);
 
-  // Lacquer caps along the top and bottom edges, with brass trim.
+  // Caps along the top and bottom edges: machined bars with a brass inlay line.
   const capWidth = boardWidth + 2 * RAIL_HOUSING;
   const capGeometry = new THREE.BoxGeometry(capWidth, 0.16, 0.3);
-  const trimGeometry = new THREE.CylinderGeometry(0.024, 0.024, capWidth, 16);
-  trimGeometry.rotateZ(Math.PI / 2);
+  const inlayGeometry = new THREE.BoxGeometry(capWidth, 0.014, 0.012);
   for (const sign of [1, -1]) {
-    const cap = shadowed(new THREE.Mesh(capGeometry, lacquer), true);
-    cap.position.set(0, sign * (halfHeight + 0.08), 0.0);
-    const trim = shadowed(new THREE.Mesh(trimGeometry, brass));
-    trim.position.set(0, sign * (halfHeight + 0.005), 0.15);
-    root.add(cap, trim);
+    const cap = shadowed(new THREE.Mesh(capGeometry, graphite), true);
+    cap.position.set(0, sign * (halfHeight + 0.08), -0.04);
+    const inlay = new THREE.Mesh(inlayGeometry, brass);
+    inlay.position.set(0, sign * (halfHeight + 0.08), 0.112);
+    root.add(cap, inlay);
   }
 
-  // Rails: brass housings outside the play area and a rod at the rail line. They flash in
-  // the face colour when a disc goes through.
+  // Rails: machined housings with a light slot down the inner face. The slot is where a disc
+  // leaves the board for the band, and it flares in the face colour when one goes through.
   const housingGeometry = new THREE.BoxGeometry(RAIL_HOUSING, boardHeight + 0.32, 0.3);
-  const rodGeometry = new THREE.CylinderGeometry(0.045, 0.045, boardHeight, 20);
+  const slotGeometry = new THREE.PlaneGeometry(0.03, boardHeight);
   const haloGeometry = new THREE.PlaneGeometry(0.9, boardHeight);
   // Sample only the glow texture's middle row: a horizontal falloff the full height of the rail.
   const haloUv = haloGeometry.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < haloUv.count; i++) haloUv.setY(i, 0.5);
   const makeRail = (side: Side): Rail => {
     const sign = side === 'left' ? -1 : 1;
-    const material = brass.clone();
-    material.emissive.setHex(0xffffff);
-    material.emissiveIntensity = 0;
-    const housing = shadowed(new THREE.Mesh(housingGeometry, lacquer), true);
-    housing.position.set(sign * (halfWidth + RAIL_HOUSING / 2), 0, 0);
-    const rod = shadowed(new THREE.Mesh(rodGeometry, material));
-    rod.position.set(sign * (halfWidth + 0.045), 0, 0.12);
+    const housing = shadowed(new THREE.Mesh(housingGeometry, graphite), true);
+    housing.position.set(sign * (halfWidth + RAIL_HOUSING / 2), 0, -0.04);
+    const slot = new THREE.MeshBasicMaterial({ color: PALETTE.etch });
+    const strip = new THREE.Mesh(slotGeometry, slot);
+    strip.position.set(sign * (halfWidth + 0.02), 0, 0.111);
     const haloMaterial = additive(0xffffff, 0);
     const halo = new THREE.Mesh(haloGeometry, haloMaterial);
     halo.position.set(sign * halfWidth, 0, 0.16);
     halo.renderOrder = 30;
-    root.add(housing, rod, halo);
-    return { material, haloMaterial, glow: 0 };
+    root.add(housing, strip, halo);
+    return { slot, haloMaterial, colour: new THREE.Color(PALETTE.etch), glow: 0 };
   };
   const rails: Record<Side, Rail> = { left: makeRail('left'), right: makeRail('right') };
+  const railRest = new THREE.Color(PALETTE.etch).multiplyScalar(0.35);
 
-  // Pegs: brass posts (one instanced mesh), enamel jewels on parts, and additive halos.
+  // Pegs: brass posts set into the glass (one instanced mesh), enamel jewels on the ones that
+  // carry parts, and additive halos. Posts are drawn a little slimmer than their collision
+  // radius and chips a little larger, so contacts still look exact.
   const pegs = buildPegs(cabinet);
   const pegPositions = pegs.map((peg) => toWorld(peg.x, peg.y, 0));
-  // Profile from the base up (LatheGeometry faces point outward in that order).
+  const capRadius = len(cabinet.pegRadius) - CHIP_GROW;
+  // Profile from the bottom up (LatheGeometry faces point outward in that order), unit radius.
   const postGeometry = new THREE.LatheGeometry(
     [
-      [0.14, 0],
-      [0.122, 0.012],
-      [0.104, 0.04],
-      [0.108, 0.15],
-      [0.118, 0.165],
-      [0.114, 0.18],
-      [0.09, 0.2],
-      [0.05, 0.212],
-      [0.0001, 0.215],
-    ].map(([r, h]) => new THREE.Vector2(r! * (len(cabinet.pegRadius) / 0.115), h!)),
-    32,
+      [0.0001, -GLASS + 0.01],
+      [0.45, -GLASS + 0.01],
+      [0.45, -0.004],
+      [1, 0],
+      [1, 0.05],
+      [0.9, 0.058],
+      [0.9, 0.064],
+      [0.97, 0.07],
+      [0.97, 0.08],
+      [0.78, 0.092],
+      [0.0001, 0.094],
+    ].map(([r, h]) => new THREE.Vector2(r! * capRadius, h!)),
+    40,
   );
   postGeometry.rotateX(Math.PI / 2);
   const posts = shadowed(new THREE.InstancedMesh(postGeometry, brass, pegs.length));
-  const jewelGeometry = new THREE.SphereGeometry(0.082, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  const jewelGeometry = new THREE.SphereGeometry(
+    capRadius * 0.72,
+    28,
+    10,
+    0,
+    Math.PI * 2,
+    0,
+    Math.PI / 2,
+  );
   jewelGeometry.rotateX(Math.PI / 2);
   const jewels = shadowed(
     new THREE.InstancedMesh(
       jewelGeometry,
       new THREE.MeshPhysicalMaterial({
         color: 0xffffff,
-        roughness: 0.18,
+        roughness: 0.15,
         clearcoat: 1,
-        clearcoatRoughness: 0.05,
-        emissive: 0x222222,
+        clearcoatRoughness: 0.04,
+        emissive: 0x2a2a2a,
       }),
       pegs.length,
     ),
@@ -224,27 +268,27 @@ export function createCabinetView(
   const scale = new THREE.Vector3();
   const quaternion = new THREE.Quaternion();
   const colour = new THREE.Color();
-  const placePeg = (id: number): void => {
-    const heat = pegHeat[id]!;
-    const pop = 1 + 0.22 * Math.min(1, heat);
-    matrix.compose(pegPositions[id]!, quaternion, scale.set(pop, pop, 1 + 0.4 * Math.min(1, heat)));
-    posts.setMatrixAt(id, matrix);
-    const jewel = parts[id] ? pop : 0;
-    matrix.compose(
-      toWorld(pegs[id]!.x, pegs[id]!.y, 0.19 + 0.08 * Math.min(1, heat)),
-      quaternion,
-      scale.set(jewel, jewel, jewel),
-    );
-    jewels.setMatrixAt(id, matrix);
-    const halo = heat > 0 ? 0.3 + 0.38 * heat : 0;
-    matrix.compose(toWorld(pegs[id]!.x, pegs[id]!.y, 0.23), quaternion, scale.setScalar(halo));
-    halos.setMatrixAt(id, matrix);
-    colour.setHex(pegGlowHex(id)).multiplyScalar(heat * 1.7);
-    halos.setColorAt(id, colour);
-  };
   const pegGlowHex = (id: number): number => {
     const part = parts[id];
     return part ? PART_COLORS[part] : PALETTE.spark;
+  };
+  const placePeg = (id: number): void => {
+    const heat = Math.min(1, pegHeat[id]!);
+    const pop = 1 + 0.18 * heat;
+    matrix.compose(pegPositions[id]!, quaternion, scale.set(pop, pop, 1 + 0.5 * heat));
+    posts.setMatrixAt(id, matrix);
+    const jewel = parts[id] ? pop : 0;
+    matrix.compose(
+      toWorld(pegs[id]!.x, pegs[id]!.y, 0.082 + 0.05 * heat),
+      quaternion,
+      scale.set(jewel, jewel, jewel * 0.6),
+    );
+    jewels.setMatrixAt(id, matrix);
+    const halo = heat > 0 ? 0.3 + 0.38 * pegHeat[id]! : 0;
+    matrix.compose(toWorld(pegs[id]!.x, pegs[id]!.y, 0.12), quaternion, scale.setScalar(halo));
+    halos.setMatrixAt(id, matrix);
+    colour.setHex(pegGlowHex(id)).multiplyScalar(pegHeat[id]! * 1.7);
+    halos.setColorAt(id, colour);
   };
   const refreshPegs = (): void => {
     posts.instanceMatrix.needsUpdate = true;
@@ -258,47 +302,59 @@ export function createCabinetView(
   }
   refreshPegs();
 
-  // Bins: tinted recessed panels between brass dividers, with a brass lip and DOM labels.
+  // Bins: tinted glass cells between brass blades, a light strip along the far edge of each,
+  // and DOM labels.
   const binWidth = len(playWidth(cabinet) / cabinet.bins.length);
-  const bins: Record<
-    BinRow,
-    { material: THREE.MeshStandardMaterial; centre: THREE.Vector3; glow: number }[]
-  > = { top: [], bottom: [] };
+  const bins: Record<BinRow, Bin[]> = { top: [], bottom: [] };
   const addBinRow = (row: BinRow, specs: readonly BinSpec[], top: number, bottom: number): void => {
     const height = len(bottom - top);
     const centreY = toWorld(0, (top + bottom) / 2).y;
-    const lipY = toWorld(0, row === 'bottom' ? top : bottom).y;
-    const dividerGeometry = new THREE.BoxGeometry(0.035, height, 0.16);
+    const mouthY = toWorld(0, row === 'bottom' ? top : bottom).y;
+    const floorY = toWorld(0, row === 'bottom' ? bottom : top).y;
+    const inward = row === 'bottom' ? 1 : -1;
+    const bladeGeometry = new THREE.BoxGeometry(0.026, height, 0.13);
+    const tileGeometry = new THREE.PlaneGeometry(binWidth - 0.05, height - 0.04);
+    const stripGeometry = new THREE.PlaneGeometry(binWidth - 0.16, 0.026);
     specs.forEach((bin, i) => {
       const x = -halfWidth + (i + 0.5) * binWidth;
-      const material = new THREE.MeshStandardMaterial({
-        color: BIN_FILL[bin.effect.kind],
-        roughness: 0.6,
-        emissive: BIN_GLOW[bin.effect.kind],
-        emissiveIntensity: 0,
+      const light = BIN_LIGHT[bin.effect.kind];
+      const tile = new THREE.MeshStandardMaterial({
+        color: light,
+        roughness: 0.25,
+        transparent: true,
+        opacity: 0.05,
+        emissive: light,
+        emissiveIntensity: 0.04,
+        depthWrite: false,
       });
-      const panel = new THREE.Mesh(
-        new THREE.PlaneGeometry(binWidth - 0.04, height - 0.03),
-        material,
-      );
+      const panel = new THREE.Mesh(tileGeometry, tile);
       panel.position.set(x, centreY, 0.003);
-      panel.receiveShadow = true;
+      panel.renderOrder = 12;
+      const strip = new THREE.MeshBasicMaterial({ color: light });
+      const stripMesh = new THREE.Mesh(stripGeometry, strip);
+      stripMesh.position.set(x, floorY + inward * 0.05, 0.004);
       const label = document.createElement('div');
       label.className = `bin-label bin-${bin.effect.kind}`;
       label.textContent = bin.label;
       const tag = new CSS2DObject(label);
       tag.position.z = 0.05;
       panel.add(tag);
-      root.add(panel);
-      bins[row].push({ material, centre: new THREE.Vector3(x, centreY, DISC_Z), glow: 0 });
+      root.add(panel, stripMesh);
+      bins[row].push({
+        tile,
+        strip,
+        colour: new THREE.Color(light),
+        centre: new THREE.Vector3(x, centreY, DISC_Z),
+        glow: 0,
+      });
       if (i > 0) {
-        const divider = shadowed(new THREE.Mesh(dividerGeometry, brass));
-        divider.position.set(-halfWidth + i * binWidth, centreY, 0.08);
-        root.add(divider);
+        const blade = shadowed(new THREE.Mesh(bladeGeometry, brass));
+        blade.position.set(-halfWidth + i * binWidth, centreY, 0.065);
+        root.add(blade);
       }
     });
-    const lip = shadowed(new THREE.Mesh(new THREE.BoxGeometry(boardWidth, 0.035, 0.14), brass));
-    lip.position.set(0, lipY, 0.07);
+    const lip = shadowed(new THREE.Mesh(new THREE.BoxGeometry(boardWidth, 0.024, 0.13), brass));
+    lip.position.set(0, mouthY, 0.065);
     root.add(lip);
   };
   addBinRow('bottom', cabinet.bins, cabinet.binTop, cabinet.binBottom);
@@ -306,58 +362,32 @@ export function createCabinetView(
     addBinRow('top', cabinet.topBins.bins, cabinet.topBins.top, cabinet.topBins.bottom);
   }
 
-  // Idle disc over the selected chute, an aiming light down the board, and a halo under it.
+  // Idle disc over the selected chute, an aiming beam down the glass, and a pool of light.
   const idleDisc = options.makeDisc();
   const beamLength = len(cabinet.binTop - cabinet.launchY);
-  const beamTexture = (() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 64;
-    canvas.height = 256;
-    const g = canvas.getContext('2d')!;
-    const across = g.createLinearGradient(0, 0, 64, 0);
-    across.addColorStop(0, 'rgba(255,255,255,0)');
-    across.addColorStop(0.5, 'rgba(255,255,255,1)');
-    across.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = across;
-    g.fillRect(0, 0, 64, 256);
-    g.globalCompositeOperation = 'destination-in';
-    const down = g.createLinearGradient(0, 0, 0, 256);
-    down.addColorStop(0, 'rgba(0,0,0,1)');
-    down.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = down;
-    g.fillRect(0, 0, 64, 256);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    return texture;
-  })();
+  const beamMaterial = additive(FACE_GLOW[0], 0.22, beamTexture());
   const beam = new THREE.Mesh(
-    new THREE.PlaneGeometry(len(cabinet.discRadius * 2.4), beamLength),
-    new THREE.MeshBasicMaterial({
-      map: beamTexture,
-      color: FACE_GLOW[0],
-      transparent: true,
-      opacity: 0.32,
-      depthWrite: false,
-    }),
+    new THREE.PlaneGeometry(len(cabinet.discRadius * 1.6), beamLength),
+    beamMaterial,
   );
   beam.renderOrder = 15;
-  const idleHalo = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7), additive(FACE_GLOW[0], 0.8));
+  const idleHalo = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), additive(FACE_GLOW[0], 0.8));
   idleHalo.renderOrder = 30;
   const idle = new THREE.Group();
   idle.add(idleDisc, beam, idleHalo);
-  beam.position.set(0, -beamLength / 2, 0.004);
-  idleHalo.position.z = 0.01;
+  beam.position.set(0, -beamLength / 2, 0.003 - DISC_Z);
+  idleHalo.position.z = 0.004 - DISC_Z;
   root.add(idle);
 
   // Placement: socket rings, a hover ring with a preview jewel, and the Stitch Pair thread.
-  // Ink colours with normal blending: light added to cream enamel would wash out to white.
-  const SOCKET_OPEN = new THREE.Color(0x0f9e88);
-  const SOCKET_TAKEN = new THREE.Color(0xc77d0a);
-  const ink = (colour: number, opacity: number): THREE.MeshBasicMaterial =>
-    new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false });
+  const SOCKET_OPEN = new THREE.Color(PALETTE.mint);
+  const SOCKET_TAKEN = new THREE.Color(0xffb340);
+  const lit = (hex: number, opacity: number): THREE.MeshBasicMaterial =>
+    new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity, depthWrite: false });
+  const ringInner = capRadius + 0.06;
   const sockets = new THREE.InstancedMesh(
-    new THREE.RingGeometry(0.16, 0.21, 48),
-    ink(0xffffff, 0.9),
+    new THREE.RingGeometry(ringInner, ringInner + 0.035, 48),
+    lit(0xffffff, 0.9),
     pegs.length,
   );
   sockets.renderOrder = 31;
@@ -366,22 +396,26 @@ export function createCabinetView(
   root.add(sockets);
   let marks: readonly SocketMark[] = [];
   const hoverRings = [0, 1].map(() => {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.19, 0.27, 48), ink(0x0b7f6d, 0.95));
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(ringInner + 0.02, ringInner + 0.075, 48),
+      lit(0xffffff, 0.95),
+    );
     ring.renderOrder = 32;
-    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), additive(PALETTE.band, 1));
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), additive(PALETTE.mint, 0.9));
     halo.renderOrder = 30;
     const preview = new THREE.Mesh(
       jewelGeometry,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }),
     );
-    preview.position.z = 0.2 - 0.24;
+    preview.scale.set(1, 1, 0.6);
+    preview.position.z = 0.09 - 0.12;
     const group = new THREE.Group();
     group.add(halo, ring, preview);
     group.visible = false;
     root.add(group);
     return { group, ring, halo, preview };
   });
-  const thread = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.045), ink(0x0b7f6d, 0.85));
+  const thread = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.03), lit(PALETTE.mint, 0.9));
   thread.renderOrder = 31;
   thread.visible = false;
   root.add(thread);
@@ -393,6 +427,7 @@ export function createCabinetView(
   let clock = 0;
   const FLIP_PERIOD = 3.2;
   const FLIP_TIME = 0.45;
+  const lastExit = new THREE.Color(FACE_GLOW[0]);
 
   return {
     root,
@@ -417,8 +452,9 @@ export function createCabinetView(
     flashRail(side, hex, strength = 1) {
       const rail = rails[side];
       rail.glow = Math.max(rail.glow, strength);
-      rail.material.emissive.setHex(hex);
+      rail.colour.setHex(hex);
       rail.haloMaterial.color.setHex(hex);
+      lastExit.setHex(hex);
     },
     flashBin(row, index) {
       const bin = bins[row][index];
@@ -435,7 +471,7 @@ export function createCabinetView(
       sockets.count = marks.length;
       marks.forEach((mark, i) => {
         matrix.compose(
-          pegPositions[mark.pegId]!.clone().setZ(0.24),
+          pegPositions[mark.pegId]!.clone().setZ(0.12),
           quaternion,
           scale.setScalar(1),
         );
@@ -450,7 +486,7 @@ export function createCabinetView(
         const id = pegIds[i];
         hover.group.visible = id !== undefined;
         if (id === undefined) return;
-        hover.group.position.copy(pegPositions[id]!).setZ(0.24);
+        hover.group.position.copy(pegPositions[id]!).setZ(0.12);
         tint(hover.preview, hex);
       });
       const [a, b] = pegIds;
@@ -458,8 +494,9 @@ export function createCabinetView(
       if (a !== undefined && b !== undefined) {
         const from = pegPositions[a]!;
         const to = pegPositions[b]!;
-        thread.position.copy(from).add(to).multiplyScalar(0.5).setZ(0.235);
+        thread.position.copy(from).add(to).multiplyScalar(0.5).setZ(0.115);
         thread.scale.set(from.distanceTo(to), 1, 1);
+        thread.rotation.z = Math.atan2(to.y - from.y, to.x - from.x);
       }
     },
     update(dt) {
@@ -484,19 +521,24 @@ export function createCabinetView(
 
       for (const rail of Object.values(rails)) {
         rail.glow = Math.max(0, rail.glow - dt * 1.8);
-        rail.material.emissiveIntensity = rail.glow * 3;
+        // At rest a dim etch-white slot; flashing, the face colour well past white for bloom.
+        rail.slot.color.copy(railRest).lerp(colour.copy(rail.colour).multiplyScalar(4), rail.glow);
         rail.haloMaterial.opacity = Math.min(1, rail.glow);
       }
       for (const row of ['top', 'bottom'] as const) {
         for (const bin of bins[row]) {
           bin.glow = Math.max(0, bin.glow - dt * 1.2);
-          bin.material.emissiveIntensity = bin.glow * 2.2;
+          bin.tile.emissiveIntensity = 0.04 + bin.glow * 1.6;
+          bin.tile.opacity = 0.05 + bin.glow * 0.3;
+          bin.strip.color.copy(bin.colour).multiplyScalar(0.8 + bin.glow * 3);
         }
       }
 
-      boardMaterial.opacity = 1 - 0.62 * backlight;
-      boardMaterial.emissiveIntensity = 0.35 * backlight;
-      (backGlow.material as THREE.MeshBasicMaterial).opacity = backlight * 0.9;
+      // A disc on the band lights the room behind the glass and brings the etching up.
+      (etch.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.45 * backlight;
+      backGlowMaterial.color.copy(lastExit);
+      backGlowMaterial.opacity = backlight * 0.45;
+      glassMaterial.emissive.copy(lastExit).multiplyScalar(0.04 * backlight);
 
       if (idle.visible) {
         const breathe = options.prefs.reducedMotion ? 0.8 : 0.65 + 0.25 * Math.sin(clock * 2.4);
