@@ -54,6 +54,41 @@ const FACE_CSS: Record<Face, { base: string; deep: string; light: string }> = {
  * every peg socket, chute ticks under the launch line, the seam lanes along both rails with
  * outward chevrons, and a frame line. Drawn as light so it catches the bloom faintly.
  */
+/**
+ * The shadow a casing throws into its own cavity: clear in the middle, darkening into every
+ * edge. Laid over the slab, it is what makes the board read as sunk into the case rather than
+ * printed on its front.
+ */
+export function cavityShadowTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const [canvas, g] = surface(size, size);
+  const edge = size * 0.17;
+  const band = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    gx0: number,
+    gy0: number,
+    gx1: number,
+    gy1: number,
+  ): void => {
+    const grad = g.createLinearGradient(gx0, gy0, gx1, gy1);
+    grad.addColorStop(0, 'rgba(255,255,255,0.55)');
+    grad.addColorStop(0.55, 'rgba(255,255,255,0.10)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(x, y, w, h);
+  };
+  band(0, 0, size, edge, 0, 0, 0, edge);
+  band(0, size - edge, size, edge, 0, size, 0, size - edge);
+  band(0, 0, edge, size, 0, 0, edge, 0);
+  band(size - edge, 0, edge, size, size, 0, size - edge, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.CanvasTexture {
   const playWidth = cabinet.railRight - cabinet.railLeft;
   const boardHeight = frame.bottom - frame.top;

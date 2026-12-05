@@ -40,6 +40,7 @@ import {
 import type { Prefs } from './prefs.ts';
 import {
   beamTexture,
+  cavityShadowTexture,
   etchTexture,
   glowTexture,
   METER_TEXTURE_HEIGHT,
@@ -125,11 +126,19 @@ interface Bin {
 
 /** Thickness of the frame outside each rail, in world units. */
 export const RAIL_HOUSING = 0.11;
+/**
+ * The casing. Its walls run from behind the back slab to `CASE_FRONT`, well clear of the pin
+ * heads, so the pins sit in a cavity rather than on a sheet; the cover glass is set into that
+ * cavity just under the lip, so the board is seen through glass and the frame stands proud of
+ * it. Without this the frame ended flush with the pin tops and the board read as a flat plate.
+ */
+const CASE_BACK = -0.19;
+const CASE_FRONT = 0.3;
+const COVER_Z = 0.22;
 /** Thickness of the glass board; its front face is z = 0. */
 export const GLASS = 0.14;
 /** Opacity of the printing on the glass, and of a bin's tint, at rest. */
 const ETCH_REST = 0.85;
-/** The glass at rest: how much light it lets through, and how frosted it is. */
 /**
  * The glass at rest: translucent rather than milky-opaque, so the slab reads as ruled glass with
  * the band's colour sitting behind it, and the pins sit on a surface instead of a white plate.
@@ -238,19 +247,22 @@ export function createCabinetView(
 
   // Caps along the top and bottom edges: enamel bars with a brass inlay line.
   const capWidth = boardWidth + 2 * RAIL_HOUSING;
-  const capGeometry = new THREE.BoxGeometry(capWidth, 0.16, 0.3);
+  const caseDepth = CASE_FRONT - CASE_BACK;
+  const caseZ = (CASE_FRONT + CASE_BACK) / 2;
+  const capGeometry = new THREE.BoxGeometry(capWidth, 0.16, caseDepth);
   const inlayGeometry = new THREE.BoxGeometry(capWidth, 0.014, 0.012);
   for (const sign of [1, -1]) {
     const cap = shadowed(new THREE.Mesh(capGeometry, enamel), true);
-    cap.position.set(0, sign * (halfHeight + 0.08), -0.04);
+    cap.position.set(0, sign * (halfHeight + 0.08), caseZ);
+    // The inlay runs along the front lip of the casing, so the lip has a visible edge.
     const inlay = new THREE.Mesh(inlayGeometry, brass);
-    inlay.position.set(0, sign * (halfHeight + 0.08), 0.112);
+    inlay.position.set(0, sign * (halfHeight + 0.08), CASE_FRONT - 0.008);
     root.add(cap, inlay);
   }
 
   // Rails: enamel housings with an inked groove down the inner face. The groove is where a disc
   // leaves the board for the band, and it flares in the face colour when one goes through.
-  const housingGeometry = new THREE.BoxGeometry(RAIL_HOUSING, boardHeight + 0.32, 0.3);
+  const housingGeometry = new THREE.BoxGeometry(RAIL_HOUSING, boardHeight + 0.32, caseDepth);
   const slotGeometry = new THREE.PlaneGeometry(0.03, boardHeight);
   const haloGeometry = new THREE.PlaneGeometry(0.9, boardHeight);
   // Sample only the glow texture's middle row: a horizontal falloff the full height of the rail.
@@ -259,7 +271,7 @@ export function createCabinetView(
   const makeRail = (side: Side): Rail => {
     const sign = side === 'left' ? -1 : 1;
     const housing = shadowed(new THREE.Mesh(housingGeometry, enamel), true);
-    housing.position.set(sign * (halfWidth + RAIL_HOUSING / 2), 0, -0.04);
+    housing.position.set(sign * (halfWidth + RAIL_HOUSING / 2), 0, caseZ);
     const slot = new THREE.MeshBasicMaterial({ color: PALETTE.ink });
     const strip = new THREE.Mesh(slotGeometry, slot);
     strip.position.set(sign * (halfWidth + 0.02), 0, 0.111);
@@ -271,6 +283,42 @@ export function createCabinetView(
     return { slot, haloMaterial, colour: new THREE.Color(PALETTE.ink), glow: 0 };
   };
   const rails: Record<Side, Rail> = { left: makeRail('left'), right: makeRail('right') };
+
+  // The cover: a real pane set into the casing in front of the pins, so the board is seen
+  // through glass. It carries no transmission — a second transmissive layer would cost another
+  // full scene pass — and reads as glass from its specular highlight and the sheen across it.
+  const cover = new THREE.Mesh(
+    new THREE.BoxGeometry(capWidth, boardHeight + 0.32, 0.028),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      metalness: 0,
+      roughness: 0.06,
+      transparent: true,
+      opacity: 0.1,
+      clearcoat: 1,
+      clearcoatRoughness: 0.04,
+      ior: 1.5,
+      specularIntensity: 1,
+      depthWrite: false,
+    }),
+  );
+  // The casing's shadow thrown into its own cavity, over the slab and under the pins.
+  const cavityShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(boardWidth, boardHeight),
+    wash(PALETTE.ink, 0.5, cavityShadowTexture()),
+  );
+  cavityShadow.position.z = 0.004;
+  cavityShadow.renderOrder = 10;
+  root.add(cavityShadow);
+  cover.position.z = COVER_Z;
+  cover.renderOrder = 40;
+  const coverSheen = new THREE.Mesh(
+    new THREE.PlaneGeometry(capWidth, boardHeight + 0.32),
+    wash(0xffffff, 0.12, sheenTexture()),
+  );
+  coverSheen.position.z = COVER_Z + 0.016;
+  coverSheen.renderOrder = 41;
+  root.add(cover, coverSheen);
   const railRest = new THREE.Color(PALETTE.ink);
 
   // Pegs: brass posts set into the glass (one instanced mesh), enamel jewels on the ones that
