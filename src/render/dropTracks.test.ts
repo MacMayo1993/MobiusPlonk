@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PHYSICS, STARTER_CABINET as cabinet, simulateDrop } from '../core/index.ts';
+import {
+  PHYSICS,
+  STARTER_CABINET as cabinet,
+  simulateDrop,
+  type LedgerEvent,
+} from '../core/index.ts';
 import type { DiscState } from './discsView.ts';
 import { createFlights, LANE_STRIDE } from './flights.ts';
 import { createPlayback } from './playback.ts';
@@ -55,6 +60,51 @@ describe('payout slab landings', () => {
     playback.start(drop, handlers, NEGA_FINISH);
     const byId = (ids: readonly number[]): number[] => [...ids].sort((a, b) => a - b);
     expect(byId(view.shown().map((d) => d.id))).toEqual(byId(rested.map((d) => d.id)));
+  });
+
+  it('hands a later drop’s events the ids its own discs are drawn as, twins included', () => {
+    // Splits and crosses the seam: the twin's id and the band ride's hidden disc both matter.
+    const split = simulateDrop({
+      cabinet,
+      placements: new Map([[0, 'splitterPrism']]),
+      x: 90,
+      discs: 2,
+      seed: 0,
+    });
+    expect(split.ledger.some((e) => e.kind === 'split')).toBe(true);
+    expect(split.ledger.some((e) => e.kind === 'cross')).toBe(true);
+    const view = scene();
+    const playback = createPlayback(view, cabinet);
+    playback.start(drop, { onFinish: vi.fn(), onEvent: vi.fn() });
+    playback.skip();
+    const earlier = new Set(view.shown().map((d) => d.id));
+
+    const events: LedgerEvent[] = [];
+    playback.start(split, {
+      onFinish: vi.fn(),
+      onEvent(event) {
+        events.push(event);
+        // The director hides the crossing disc and reads its position by id: it must be the
+        // chip in flight, never one the earlier drop left resting.
+        if (event.kind === 'cross') {
+          expect(earlier.has(event.discId)).toBe(false);
+          expect(view.shown().find((d) => d.id === event.discId)).toBeDefined();
+        }
+      },
+    });
+    while (playback.isPlaying()) playback.update(1 / PHYSICS.tickHz);
+
+    const drawn = new Set(
+      view
+        .shown()
+        .map((d) => d.id)
+        .filter((id) => !earlier.has(id)),
+    );
+    const named = events.flatMap((e) =>
+      e.kind === 'split' ? [e.discId, e.twinId] : 'discId' in e ? [e.discId] : [],
+    );
+    expect(drawn.size).toBe(split.tracks.length);
+    expect(new Set(named)).toEqual(drawn);
   });
 
   it('keeps concurrent Mint finishes visible, credits each lane once, and clears on exit', () => {

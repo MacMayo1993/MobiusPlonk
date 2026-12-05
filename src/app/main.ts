@@ -1310,6 +1310,9 @@ function main(): void {
     director.startDrop();
     playback.setSpeed(1);
     view.setIdleDiscVisible(false);
+    // Attract drops are not a round, so nothing else sweeps the board between them: clear the
+    // last demo's chips here, or an idle title screen piles up chips (and disc ids) without end.
+    playback.clearResting();
     const token = generation;
     playback.start(drop, {
       onEvent,
