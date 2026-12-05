@@ -1,8 +1,7 @@
 import type { ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
 import type { Cabinet, Face, Side } from '../core/index.ts';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RAIL_HOUSING } from './cabinetView.ts';
+import { CASE_BACK, CASE_FRONT, CASE_RIM, RAIL_HOUSING } from './cabinetView.ts';
 import type { CabinetFrame } from './coords.ts';
 import { FACE_COLORS, FACE_GLOW, NEGA_FINISH, PALETTE } from './palette.ts';
 import { glowTexture, shadowTexture, tunnelTexture } from './textures.ts';
@@ -75,16 +74,27 @@ interface Ghost {
 const SAMPLES = 360;
 const ACROSS = 16;
 const TRAIL_SAMPLES = 48;
-/** Tunnel frames along the band, and how far each stands off the band's surface. */
-const FRAMES = 36;
-const FRAME_DEPTH = 0.34;
 /**
- * Resting colours: the edges are brass, and the frames sit a shade under the room behind them,
- * so at rest the tunnel is a faint tracery rather than a row of grey bars. Their material is
- * unlit, so this colour is what reaches the screen; a ghost lerps them the whole way to its
- * face colour, and the quieter rest makes that arrival land harder.
+ * How far the casing stands off the band on each side: half the case's own depth, so where the
+ * tube meets the board the two are exactly as deep as each other.
  */
-const FRAME_REST = new THREE.Color(0xdcd5c6);
+const FRAME_DEPTH = (CASE_FRONT - CASE_BACK) / 2;
+/** How much of the back straight the half-twist occupies, centred on its far midpoint. */
+const TWIST_SPAN = 0.34;
+/**
+ * Resting colours: the band's edges are brass, and the border rails are the same graphite as
+ * the board's case, so case and band read as one enclosure. A ghost lerps the stretch it passes
+ * the whole way to its face colour, which against graphite is the strongest light on the loop.
+ */
+const FRAME_REST = new THREE.Color(0x2f343d);
+/**
+ * The flash a ghost drags along the border rails. Not the disc's face colour: lerping graphite,
+ * which is already blue-grey, toward cobalt only made lavender. It is a light instead — a
+ * white-yellow core falling off through a cooler blue at the edges of the lit stretch.
+ */
+const FLASH_CORE = new THREE.Color(0xfff6d2);
+const FLASH_EDGE = new THREE.Color(0xa8c6ff);
+const flashTint = new THREE.Color();
 const EDGE_REST = new THREE.Color(PALETTE.brass);
 /** The brass edges brighten toward this while a ghost rides. */
 const EDGE_LIT = new THREE.Color(0xffe7ad);
@@ -107,11 +117,27 @@ export function createMobiusBand(
   root.name = 'mobius-band';
 
   const halfBoard = frame.len(cabinet.railRight - cabinet.railLeft) / 2;
-  const xL = -(halfBoard + RAIL_HOUSING);
-  const xR = halfBoard + RAIL_HOUSING;
-  const z0 = -0.02;
-  const depth = 3.4;
-  const reach = 1.0; // how far each loop bulges out past its rail
+  // The mouth starts inside the rail housing rather than on its outer face. Flush with the face
+  // it was coplanar with it, and two surfaces at the same depth fight pixel by pixel — that was
+  // the grain where the glass met the black. Buried, the cap is occluded by the housing and the
+  // tube reads as running on into the case instead of butting against it.
+  const mouth = halfBoard + RAIL_HOUSING * 0.35;
+  const xL = -mouth;
+  const xR = mouth;
+  // Flush with the case, not behind it: the band's mouth is centred on the case's own depth, so
+  // the tube's cross-section at the rails fills the case's cross-section exactly and the two
+  // meet edge to edge at all four corners.
+  const z0 = (CASE_FRONT + CASE_BACK) / 2;
+  // The camera sits about 13 world units from the board at a 30° field of view, so a loop only
+  // 3.4 deep barely receded: the band read as standing beside the board rather than running
+  // away behind it, and the twist looked like it was flipping in front of the player. Taken
+  // back past twice the camera's distance, perspective does the work — the back straight is
+  // half the size of the front, and the twist happens near the vanishing point.
+  const depth = 13;
+  const reach = 0.72; // how far each loop bulges out past its rail
+  // Exactly the board's height, so the band is flush with the slot it leaves from: board and
+  // band are one surface. The casing round it still clears the board's own case, which stands
+  // 0.16 proud against the casing's 0.065.
   const halfWidth = frame.worldHeight / 2;
   const centreY = 0;
 
@@ -155,15 +181,23 @@ export function createMobiusBand(
     const next = centre[Math.min(SAMPLES, k + 1)]!;
     const t = next.clone().sub(prev).normalize();
     tangent.push(t);
-    // Width direction: up, turned through a half-twist about the tangent across the back.
+    // Width direction: up, turned through a half-twist about the tangent across the back. The
+    // sign of the rotation term is the band's handedness; either is a Möbius strip, and it is
+    // presentation only — a disc's face comes from the crossing counters in core, not from here.
     const s = k / SAMPLES;
-    const u = Math.min(1, Math.max(0, (s - twistStart) / (twistEnd - twistStart)));
+    // The twist is squeezed into the middle of the back straight rather than spread along the
+    // whole of it. Spread out, the band went edge-on across the width of the view and read as a
+    // sliver flipping in front of the player; concentrated, it turns over at the far point of
+    // the loop, near enough the vanishing point, and the straights either side stay flat.
+    const mid = (twistStart + twistEnd) / 2;
+    const half = ((twistEnd - twistStart) * TWIST_SPAN) / 2;
+    const u = Math.min(1, Math.max(0, (s - (mid - half)) / (2 * half)));
     const theta = Math.PI * u * u * (3 - 2 * u);
     const normal = new THREE.Vector3(-t.z, 0, t.x);
     across.push(
       new THREE.Vector3(0, 1, 0)
         .multiplyScalar(Math.cos(theta))
-        .addScaledVector(normal, Math.sin(theta)),
+        .addScaledVector(normal, -Math.sin(theta)),
     );
   }
 
@@ -236,43 +270,160 @@ export function createMobiusBand(
     );
   }
 
-  // The tunnel: rectangular frames round the band, standing FRAME_DEPTH off each side. Built in
-  // a unit frame (x along the band, y across it, z off it) and placed per instance.
-  const bar = (w: number, h: number, d: number, x: number, y: number, z: number) =>
-    new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-  const t = 0.028;
-  const span = halfWidth + 0.05;
-  const frameGeometry = mergeGeometries([
-    bar(t, 2 * span, t, 0, 0, FRAME_DEPTH),
-    bar(t, 2 * span, t, 0, 0, -FRAME_DEPTH),
-    bar(t, t, 2 * FRAME_DEPTH + t, 0, span, 0),
-    bar(t, t, 2 * FRAME_DEPTH + t, 0, -span, 0),
-  ]);
-  const frames = new THREE.InstancedMesh(
-    frameGeometry,
-    new THREE.MeshBasicMaterial({ color: 0xffffff }),
-    FRAMES,
-  );
-  frames.frustumCulled = false;
-  const frameS: number[] = [];
+  // The casing: one channel swept the whole way along the band, closed behind it and along both
+  // its edges and open on the outward face, so the band runs through an enclosure and the board
+  // is the window in its front straight. This replaces a row of separate frames, which read as
+  // loose boxes floating beside the board rather than as one object wrapping the loop.
+  // The casing's outer edge, carried out to where the board's case ends, so the tube's top and
+  // bottom line up with the case's top and bottom instead of sitting inside them. The band
+  // itself still ends at halfWidth; CASE_RIM is the rim around it, the same rim the board has.
+  const caseLip = halfWidth + CASE_RIM;
+  /** Thickness of the border rail, which is what sits flush with the case. */
+  const railT = 0.13;
+  /**
+   * The glass sits clear inside the rim, with a real gap rather than touching it. Two previous
+   * passes put its walls on a surface something else already occupied — first the case's outer
+   * faces, then, once inset by exactly `railT`, the rim's inner face — and coplanar surfaces
+   * fight pixel by pixel, which is the mottling where the glass met the black. Nothing of the
+   * glass now shares a plane with the rim or the case.
+   */
+  const CLEARANCE = railT * 0.75;
+  const glassLip = caseLip - railT - CLEARANCE;
+  const glassDepth = FRAME_DEPTH - CLEARANCE;
+  const casePositions: number[] = [];
+  const caseIndices: number[] = [];
   {
     const along = new THREE.Vector3();
     const width = new THREE.Vector3();
     const off = new THREE.Vector3();
     const at = new THREE.Vector3();
-    const placement = new THREE.Matrix4();
-    for (let i = 0; i < FRAMES; i++) {
-      const s = (i + 0.5) / FRAMES;
-      frameS.push(s);
+    const corner = new THREE.Vector3();
+    for (let k = 0; k <= SAMPLES; k++) {
+      const s = k / SAMPLES;
       sampleAt(s, tangent, along).normalize();
       sampleAt(s, across, width).normalize();
       off.crossVectors(along, width).normalize();
-      placement.makeBasis(along, width, off).setPosition(sampleAt(s, centre, at));
-      frames.setMatrixAt(i, placement);
-      frames.setColorAt(i, FRAME_REST);
+      sampleAt(s, centre, at);
+      // Four corners of the channel's cross-section, from one outward lip round to the other.
+      for (const [w, o] of [
+        [1, 1],
+        [1, -1],
+        [-1, -1],
+        [-1, 1],
+      ] as const) {
+        corner
+          .copy(at)
+          .addScaledVector(width, w * glassLip)
+          .addScaledVector(off, o * glassDepth);
+        casePositions.push(corner.x, corner.y, corner.z);
+      }
+    }
+    // Four walls, closed: an open-faced channel showed its glass on one loop and its opening on
+    // the other, because the half-twist turns the open face a different way round each side.
+    for (let k = 0; k < SAMPLES; k++) {
+      const a = k * 4;
+      const b = (k + 1) * 4;
+      for (let j = 0; j < 4; j++) {
+        const n = (j + 1) % 4;
+        caseIndices.push(a + j, b + j, b + n, a + j, b + n, a + n);
+      }
+    }
+    // Cap both ends. Left open, the tube showed its cross-section where it met the board's case
+    // and read as a cut pipe rather than as something running on behind it.
+    const tail = SAMPLES * 4;
+    caseIndices.push(0, 1, 2, 0, 2, 3);
+    caseIndices.push(tail, tail + 2, tail + 1, tail, tail + 3, tail + 2);
+  }
+  const caseGeometry = new THREE.BufferGeometry();
+  caseGeometry.setAttribute('position', new THREE.Float32BufferAttribute(casePositions, 3));
+  caseGeometry.setIndex(caseIndices);
+  caseGeometry.computeVertexNormals();
+  // The border: a solid bar swept along each edge of the band, standing off it both ways, so
+  // the enclosure has a rim the whole way round instead of being glass on every side with no
+  // edge to it. These are what a ghost lights as it passes; the glass between them stays plain.
+  const railPositions: number[] = [];
+  const railColours: number[] = [];
+  const railIndices: number[] = [];
+  {
+    const along = new THREE.Vector3();
+    const width = new THREE.Vector3();
+    const off = new THREE.Vector3();
+    const at = new THREE.Vector3();
+    const seat = new THREE.Vector3();
+    const corner = new THREE.Vector3();
+    for (const edge of [1, -1]) {
+      const base = railPositions.length / 3;
+      for (let k = 0; k <= SAMPLES; k++) {
+        const s = k / SAMPLES;
+        sampleAt(s, tangent, along).normalize();
+        sampleAt(s, across, width).normalize();
+        off.crossVectors(along, width).normalize();
+        sampleAt(s, centre, at);
+        // Seated so the rim's outer face is flush with the band's edge, not centred on it.
+        // Centred, it stood railT/2 proud, and from an off-axis camera that half-thickness
+        // projected above the board's case and broke the line at the corners.
+        seat.copy(at).addScaledVector(width, edge * (caseLip - railT / 2));
+        for (const [dw, doff] of [
+          [1, 1],
+          [1, -1],
+          [-1, -1],
+          [-1, 1],
+        ] as const) {
+          corner
+            .copy(seat)
+            .addScaledVector(width, (dw * railT) / 2)
+            .addScaledVector(off, doff * FRAME_DEPTH);
+          railPositions.push(corner.x, corner.y, corner.z);
+          railColours.push(FRAME_REST.r, FRAME_REST.g, FRAME_REST.b);
+        }
+      }
+      for (let k = 0; k < SAMPLES; k++) {
+        const a = base + k * 4;
+        const b = base + (k + 1) * 4;
+        for (let j = 0; j < 4; j++) {
+          const n = (j + 1) % 4;
+          railIndices.push(a + j, b + j, b + n, a + j, b + n, a + n);
+        }
+      }
+      // Capped at both ends for the same reason as the tube.
+      const tail = base + SAMPLES * 4;
+      railIndices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      railIndices.push(tail, tail + 2, tail + 1, tail, tail + 3, tail + 2);
     }
   }
-  root.add(frames);
+  const railGeometry = new THREE.BufferGeometry();
+  railGeometry.setAttribute('position', new THREE.Float32BufferAttribute(railPositions, 3));
+  railGeometry.setAttribute(
+    'color',
+    new THREE.Float32BufferAttribute(railColours, 3).setUsage(THREE.DynamicDrawUsage),
+  );
+  railGeometry.setIndex(railIndices);
+  railGeometry.computeVertexNormals();
+  const railColour = railGeometry.getAttribute('color') as THREE.BufferAttribute;
+  /** Vertices per edge, so ring k of the second edge is this much further along. */
+  const railStride = (SAMPLES + 1) * 4;
+  const borders = new THREE.Mesh(
+    railGeometry,
+    new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.1, roughness: 0.42 }),
+  );
+  borders.frustumCulled = false;
+  root.add(borders);
+  // Glass, not a solid shell: the channel's walls turn with the twist, so an opaque one would
+  // hide the band wherever its open face points away from the camera. Clear, it reads as a tube
+  // wrapping the whole loop, and the stretch a ghost is passing lights up and travels with it.
+  const casing = new THREE.Mesh(
+    caseGeometry,
+    new THREE.MeshBasicMaterial({
+      color: 0xa8ccc8,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    }),
+  );
+  casing.renderOrder = 3;
+  casing.frustumCulled = false;
+  root.add(casing);
 
   // Ghosts.
   const glow = glowTexture();
@@ -475,6 +626,8 @@ export function createMobiusBand(
 
   let flow = 0;
   let surge = 0;
+  /** Whether the casing is currently carrying a ghost's colour and still needs settling back. */
+  let caseLit = false;
   const frameColour = new THREE.Color();
 
   return {
@@ -527,17 +680,30 @@ export function createMobiusBand(
       lines.offset.x = -flow;
       for (const material of sides) material.emissiveIntensity = LINES_REST + surge * 0.35;
       edgeMaterial.color.copy(EDGE_REST).lerp(EDGE_LIT, surge * 0.7);
-      // Frames near a ghost take on its colour.
-      for (let i = 0; i < FRAMES; i++) {
-        frameColour.copy(FRAME_REST);
-        for (const ride of rides) {
-          const ghostS = sAt(ride, Math.min(1, ride.elapsed / ride.options.duration));
-          const near = Math.max(0, 1 - Math.abs(frameS[i]! - ghostS) * 9);
-          if (near > 0) frameColour.lerp(ride.ghost.tint, near);
+      // The stretch of casing a ghost is passing takes on its colour. Idle frames skip the whole
+      // sweep; the run after the last ride ends still writes, to settle every ring back to rest.
+      if (rides.length > 0 || caseLit) {
+        for (let k = 0; k <= SAMPLES; k++) {
+          const s = k / SAMPLES;
+          frameColour.copy(FRAME_REST);
+          for (const ride of rides) {
+            const ghostS = sAt(ride, Math.min(1, ride.elapsed / ride.options.duration));
+            const near = Math.max(0, 1 - Math.abs(s - ghostS) * 9);
+            if (near > 0) {
+              // Blue at the fringe of the lit stretch, white-yellow at its centre.
+              flashTint.copy(FLASH_EDGE).lerp(FLASH_CORE, near);
+              frameColour.lerp(flashTint, near);
+            }
+          }
+          // Both border rails at this point along the band, four vertices each.
+          for (let j = 0; j < 4; j++) {
+            railColour.setXYZ(k * 4 + j, frameColour.r, frameColour.g, frameColour.b);
+            railColour.setXYZ(railStride + k * 4 + j, frameColour.r, frameColour.g, frameColour.b);
+          }
         }
-        frames.setColorAt(i, frameColour);
+        railColour.needsUpdate = true;
+        caseLit = rides.length > 0;
       }
-      if (frames.instanceColor) frames.instanceColor.needsUpdate = true;
       for (let i = rides.length - 1; i >= 0; i--) {
         const ride = rides[i]!;
         ride.elapsed += dt;

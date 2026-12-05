@@ -25,12 +25,14 @@ import { SLAB_Z, type CabinetFrame } from './coords.ts';
 import { CHIP_GROW, DISC_Z } from './discsView.ts';
 import { createPegFlares } from './fx/pegFlares.ts';
 import { createPegMarks, type PegMark } from './fx/pegMarks.ts';
-import { brassMaterial, enamelMaterial } from './materials.ts';
+import { brassMaterial, caseMaterial } from './materials.ts';
 import {
   FACE_GLOW,
   HAZARD_COLORS,
   HAZARD_LOOKS,
   HOLE_BLACK,
+  PIN_BRASS,
+  PIN_STEEL,
   METER_COLORS,
   PALETTE,
   PART_COLORS,
@@ -38,6 +40,7 @@ import {
 import type { Prefs } from './prefs.ts';
 import {
   beamTexture,
+  cavityShadowTexture,
   etchTexture,
   glowTexture,
   METER_TEXTURE_HEIGHT,
@@ -123,13 +126,28 @@ interface Bin {
 
 /** Thickness of the frame outside each rail, in world units. */
 export const RAIL_HOUSING = 0.11;
+/**
+ * The casing. Its walls run from behind the back slab to `CASE_FRONT`, well clear of the pin
+ * heads, so the pins sit in a cavity rather than on a sheet; the cover glass is set into that
+ * cavity just under the lip, so the board is seen through glass and the frame stands proud of
+ * it. Without this the frame ended flush with the pin tops and the board read as a flat plate.
+ */
+export const CASE_BACK = -0.19;
+export const CASE_FRONT = 0.3;
+const COVER_Z = 0.22;
+/** How far the case stands proud of the board top and bottom; the band's casing matches it. */
+export const CASE_RIM = 0.16;
 /** Thickness of the glass board; its front face is z = 0. */
 export const GLASS = 0.14;
 /** Opacity of the printing on the glass, and of a bin's tint, at rest. */
 const ETCH_REST = 0.85;
-/** The glass at rest: how much light it lets through, and how frosted it is. */
-const GLASS_MILK = 0.52;
-const GLASS_ROUGH = 0.32;
+/**
+ * The glass at rest: translucent rather than milky-opaque, so the slab reads as ruled glass with
+ * the band's colour sitting behind it, and the pins sit on a surface instead of a white plate.
+ * A ride still raises transmission to 1, so the crossing shows through as before.
+ */
+const GLASS_MILK = 0.3;
+const GLASS_ROUGH = 0.26;
 const BIN_REST = 0.4;
 
 const BIN_LIGHT: Record<BinSpec['effect']['kind'], number> = {
@@ -139,8 +157,11 @@ const BIN_LIGHT: Record<BinSpec['effect']['kind'], number> = {
 };
 
 /**
- * The cabinet: a slab of clear glass between pale enamel rails, so the Möbius band behind it is
- * always in view. Brass posts run through the glass; parts sit on them as enamel jewels. The
+ * The cabinet: a ruled glass slab in a dark moulded case, under a cover pane, so the Möbius
+ * band behind it is always in view. The case is dark because glass cannot read against a
+ * background of its own value: pale on pale left the cover's edges and highlights nothing to
+ * catch against, and the band's colour washed out. Steel pins run through the glass, tinted
+ * back to brass where one carries a part, and parts sit on them as enamel jewels. The
  * markings are printed on the glass in ink. Bins are tinted glass cells with a coloured strip
  * each; the idle disc hangs over its chute with an aiming beam.
  *
@@ -158,7 +179,7 @@ export function createCabinetView(
   const glow = glowTexture();
 
   const brass = brassMaterial();
-  const enamel = enamelMaterial();
+  const casePlate = caseMaterial();
   const wash = (colour: number, opacity = 1, map: THREE.Texture = glow) =>
     new THREE.MeshBasicMaterial({
       map,
@@ -222,28 +243,36 @@ export function createCabinetView(
   // that left. It sits behind the band, so the band stands out against it.
   const backGlowMaterial = wash(FACE_GLOW[0], 0);
   const backGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(boardWidth * 2.6, boardHeight * 1.8),
+    // Scaled with the distance it moved: it sat at z = -4.2 and now sits behind the band's far
+    // straight, so at the old size it read as a rectangle hanging in the room during a ride
+    // rather than as a wash behind everything.
+    new THREE.PlaneGeometry(boardWidth * 4.6, boardHeight * 3.2),
     backGlowMaterial,
   );
-  backGlow.position.z = -4.2;
+  // Behind the band's far straight, which now runs well back; in front of it the glow would
+  // wash the loop out instead of sitting behind it.
+  backGlow.position.z = -15;
   backGlow.renderOrder = 4;
   root.add(backGlow);
 
   // Caps along the top and bottom edges: enamel bars with a brass inlay line.
   const capWidth = boardWidth + 2 * RAIL_HOUSING;
-  const capGeometry = new THREE.BoxGeometry(capWidth, 0.16, 0.3);
+  const caseDepth = CASE_FRONT - CASE_BACK;
+  const caseZ = (CASE_FRONT + CASE_BACK) / 2;
+  const capGeometry = new THREE.BoxGeometry(capWidth, CASE_RIM, caseDepth);
   const inlayGeometry = new THREE.BoxGeometry(capWidth, 0.014, 0.012);
   for (const sign of [1, -1]) {
-    const cap = shadowed(new THREE.Mesh(capGeometry, enamel), true);
-    cap.position.set(0, sign * (halfHeight + 0.08), -0.04);
+    const cap = shadowed(new THREE.Mesh(capGeometry, casePlate), true);
+    cap.position.set(0, sign * (halfHeight + CASE_RIM / 2), caseZ);
+    // The inlay runs along the front lip of the casing, so the lip has a visible edge.
     const inlay = new THREE.Mesh(inlayGeometry, brass);
-    inlay.position.set(0, sign * (halfHeight + 0.08), 0.112);
+    inlay.position.set(0, sign * (halfHeight + 0.08), CASE_FRONT - 0.008);
     root.add(cap, inlay);
   }
 
   // Rails: enamel housings with an inked groove down the inner face. The groove is where a disc
   // leaves the board for the band, and it flares in the face colour when one goes through.
-  const housingGeometry = new THREE.BoxGeometry(RAIL_HOUSING, boardHeight + 0.32, 0.3);
+  const housingGeometry = new THREE.BoxGeometry(RAIL_HOUSING, boardHeight + 0.32, caseDepth);
   const slotGeometry = new THREE.PlaneGeometry(0.03, boardHeight);
   const haloGeometry = new THREE.PlaneGeometry(0.9, boardHeight);
   // Sample only the glow texture's middle row: a horizontal falloff the full height of the rail.
@@ -251,8 +280,8 @@ export function createCabinetView(
   for (let i = 0; i < haloUv.count; i++) haloUv.setY(i, 0.5);
   const makeRail = (side: Side): Rail => {
     const sign = side === 'left' ? -1 : 1;
-    const housing = shadowed(new THREE.Mesh(housingGeometry, enamel), true);
-    housing.position.set(sign * (halfWidth + RAIL_HOUSING / 2), 0, -0.04);
+    const housing = shadowed(new THREE.Mesh(housingGeometry, casePlate), true);
+    housing.position.set(sign * (halfWidth + RAIL_HOUSING / 2), 0, caseZ);
     const slot = new THREE.MeshBasicMaterial({ color: PALETTE.ink });
     const strip = new THREE.Mesh(slotGeometry, slot);
     strip.position.set(sign * (halfWidth + 0.02), 0, 0.111);
@@ -264,6 +293,60 @@ export function createCabinetView(
     return { slot, haloMaterial, colour: new THREE.Color(PALETTE.ink), glow: 0 };
   };
   const rails: Record<Side, Rail> = { left: makeRail('left'), right: makeRail('right') };
+
+  // The cover: a real pane set into the casing in front of the pins, so the board is seen
+  // through glass. It carries no transmission — a second transmissive layer would cost another
+  // full scene pass — and reads as glass from its specular highlight and the sheen across it.
+  const pane = new THREE.MeshPhysicalMaterial({
+    color: 0xeaf4f6,
+    metalness: 0,
+    roughness: 0.05,
+    transparent: true,
+    opacity: 0.14,
+    clearcoat: 1,
+    clearcoatRoughness: 0.03,
+    ior: 1.5,
+    specularIntensity: 1,
+    depthWrite: false,
+  });
+  // A pane is read from its edges: seen through its thickness, glass is green-cyan and far
+  // denser than its face. Without them the cover was a flat film nobody could see.
+  const paneEdge = new THREE.MeshPhysicalMaterial({
+    color: 0x9fd6cf,
+    metalness: 0,
+    roughness: 0.08,
+    transparent: true,
+    opacity: 0.85,
+    clearcoat: 1,
+    ior: 1.5,
+    specularIntensity: 1,
+  });
+  // BoxGeometry material order is +x, -x, +y, -y, +z, -z: the four sides are the glass edge.
+  const cover = new THREE.Mesh(new THREE.BoxGeometry(capWidth, boardHeight + 0.32, 0.05), [
+    paneEdge,
+    paneEdge,
+    paneEdge,
+    paneEdge,
+    pane,
+    pane,
+  ]);
+  // The casing's shadow thrown into its own cavity, over the slab and under the pins.
+  const cavityShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(boardWidth, boardHeight),
+    wash(PALETTE.ink, 0.5, cavityShadowTexture()),
+  );
+  cavityShadow.position.z = 0.004;
+  cavityShadow.renderOrder = 10;
+  root.add(cavityShadow);
+  cover.position.z = COVER_Z;
+  cover.renderOrder = 40;
+  const coverSheen = new THREE.Mesh(
+    new THREE.PlaneGeometry(capWidth, boardHeight + 0.32),
+    wash(0xffffff, 0.12, sheenTexture()),
+  );
+  coverSheen.position.z = COVER_Z + 0.016;
+  coverSheen.renderOrder = 41;
+  root.add(cover, coverSheen);
   const railRest = new THREE.Color(PALETTE.ink);
 
   // Pegs: brass posts set into the glass (one instanced mesh), enamel jewels on the ones that
@@ -272,9 +355,10 @@ export function createCabinetView(
   const pegs = buildPegs(cabinet);
   const pegPositions = pegs.map((peg) => toWorld(peg.x, peg.y, 0));
   const capRadius = len(cabinet.pegRadius) - CHIP_GROW;
-  // A glass-mounted foot, a recessed barrel and a rounded brass crown. The barrel
-  // retains the peg's contact radius at chip height; height is purely visual.
-  const crownZ = capRadius * 2.2;
+  // A glass-mounted foot, a recessed barrel and a flat machined head. The barrel retains the
+  // peg's contact radius at chip height; height is purely visual, and a tall domed crown read
+  // as a marble rather than as a pin pressed into a board.
+  const crownZ = capRadius * 1.25;
   const jewelZ = crownZ - capRadius * 0.14;
   const profile = [
     [0, -GLASS + 0.01],
@@ -283,14 +367,12 @@ export function createCabinetView(
     [1, 0.005],
     [1, 0.025],
     [0.94, 0.034],
-    [0.94, crownZ * 0.66],
-    [0.82, crownZ * 0.71],
-    [0.82, crownZ * 0.75],
-    [1, crownZ * 0.78],
-    [1, crownZ * 0.85],
-    [0.9, crownZ * 0.92],
-    [0.67, crownZ * 0.98],
-    [0.39, crownZ],
+    [0.94, crownZ * 0.62],
+    [0.82, crownZ * 0.68],
+    [0.82, crownZ * 0.74],
+    [1, crownZ * 0.8],
+    [1, crownZ * 0.93],
+    [0.88, crownZ],
     [0, crownZ],
   ];
   const postGeometry = new THREE.LatheGeometry(
@@ -298,7 +380,11 @@ export function createCabinetView(
     40,
   );
   postGeometry.rotateX(Math.PI / 2);
-  const posts = shadowed(new THREE.InstancedMesh(postGeometry, brass, pegs.length));
+  // The pins have their own metal: steel, tinted back to brass per instance where a peg carries
+  // something. The cap inlay and the bin blades keep the shared brass.
+  const pinMetal = brassMaterial();
+  pinMetal.color.setHex(PIN_STEEL);
+  const posts = shadowed(new THREE.InstancedMesh(postGeometry, pinMetal, pegs.length));
   // The transparent glass doesn't receive shadow maps. Lay the posts' soft shadows
   // down and right, away from the stage key, in one draw call for the whole board.
   const shadows = new THREE.InstancedMesh(
@@ -491,12 +577,18 @@ export function createCabinetView(
     shadows.setMatrixAt(id, matrix);
     matrix.compose(base, tilt, scale.set(pop * post, pop * post, heightScale * post));
     posts.setMatrixAt(id, matrix);
-    // The post glows hot: brass tinted toward white light (colours above 1 brighten the metal).
-    // A Rust or Leech Peg's post is corroded.
-    const [pr, pg, pb] = hazard && hazard !== 'rift' ? HAZARD_LOOKS[hazard].post : [1, 1, 1];
+    // A bare pin is steel; one that carries a part or a hazard is tinted back to brass, and the
+    // corroded tints of a Rust or Leech Peg mix on top of that. The post glows hot toward white
+    // light (colours above 1 brighten the metal).
+    const [mr, mg, mb] = part || hazard ? PIN_BRASS : [1, 1, 1];
+    const [hr, hg, hb] = hazard && hazard !== 'rift' ? HAZARD_LOOKS[hazard].post : [1, 1, 1];
     posts.setColorAt(
       id,
-      colour.setRGB(pr * (1 + 1.1 * heat), pg * (1 + 0.95 * heat), pb * (1 + 0.6 * heat)),
+      colour.setRGB(
+        mr! * hr! * (1 + 1.1 * heat),
+        mg! * hg! * (1 + 0.95 * heat),
+        mb! * hb! * (1 + 0.6 * heat),
+      ),
     );
     const at = lift
       .set(0, 0, jewelZ * heightScale)
