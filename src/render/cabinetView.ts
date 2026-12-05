@@ -31,6 +31,8 @@ import {
   HAZARD_COLORS,
   HAZARD_LOOKS,
   HOLE_BLACK,
+  PIN_BRASS,
+  PIN_STEEL,
   METER_COLORS,
   PALETTE,
   PART_COLORS,
@@ -128,8 +130,13 @@ export const GLASS = 0.14;
 /** Opacity of the printing on the glass, and of a bin's tint, at rest. */
 const ETCH_REST = 0.85;
 /** The glass at rest: how much light it lets through, and how frosted it is. */
-const GLASS_MILK = 0.52;
-const GLASS_ROUGH = 0.32;
+/**
+ * The glass at rest: translucent rather than milky-opaque, so the slab reads as ruled glass with
+ * the band's colour sitting behind it, and the pins sit on a surface instead of a white plate.
+ * A ride still raises transmission to 1, so the crossing shows through as before.
+ */
+const GLASS_MILK = 0.3;
+const GLASS_ROUGH = 0.26;
 const BIN_REST = 0.4;
 
 const BIN_LIGHT: Record<BinSpec['effect']['kind'], number> = {
@@ -272,9 +279,10 @@ export function createCabinetView(
   const pegs = buildPegs(cabinet);
   const pegPositions = pegs.map((peg) => toWorld(peg.x, peg.y, 0));
   const capRadius = len(cabinet.pegRadius) - CHIP_GROW;
-  // A glass-mounted foot, a recessed barrel and a rounded brass crown. The barrel
-  // retains the peg's contact radius at chip height; height is purely visual.
-  const crownZ = capRadius * 2.2;
+  // A glass-mounted foot, a recessed barrel and a flat machined head. The barrel retains the
+  // peg's contact radius at chip height; height is purely visual, and a tall domed crown read
+  // as a marble rather than as a pin pressed into a board.
+  const crownZ = capRadius * 1.25;
   const jewelZ = crownZ - capRadius * 0.14;
   const profile = [
     [0, -GLASS + 0.01],
@@ -283,14 +291,12 @@ export function createCabinetView(
     [1, 0.005],
     [1, 0.025],
     [0.94, 0.034],
-    [0.94, crownZ * 0.66],
-    [0.82, crownZ * 0.71],
-    [0.82, crownZ * 0.75],
-    [1, crownZ * 0.78],
-    [1, crownZ * 0.85],
-    [0.9, crownZ * 0.92],
-    [0.67, crownZ * 0.98],
-    [0.39, crownZ],
+    [0.94, crownZ * 0.62],
+    [0.82, crownZ * 0.68],
+    [0.82, crownZ * 0.74],
+    [1, crownZ * 0.8],
+    [1, crownZ * 0.93],
+    [0.88, crownZ],
     [0, crownZ],
   ];
   const postGeometry = new THREE.LatheGeometry(
@@ -298,7 +304,11 @@ export function createCabinetView(
     40,
   );
   postGeometry.rotateX(Math.PI / 2);
-  const posts = shadowed(new THREE.InstancedMesh(postGeometry, brass, pegs.length));
+  // The pins have their own metal: steel, tinted back to brass per instance where a peg carries
+  // something. The cap inlay and the bin blades keep the shared brass.
+  const pinMetal = brassMaterial();
+  pinMetal.color.setHex(PIN_STEEL);
+  const posts = shadowed(new THREE.InstancedMesh(postGeometry, pinMetal, pegs.length));
   // The transparent glass doesn't receive shadow maps. Lay the posts' soft shadows
   // down and right, away from the stage key, in one draw call for the whole board.
   const shadows = new THREE.InstancedMesh(
@@ -491,12 +501,18 @@ export function createCabinetView(
     shadows.setMatrixAt(id, matrix);
     matrix.compose(base, tilt, scale.set(pop * post, pop * post, heightScale * post));
     posts.setMatrixAt(id, matrix);
-    // The post glows hot: brass tinted toward white light (colours above 1 brighten the metal).
-    // A Rust or Leech Peg's post is corroded.
-    const [pr, pg, pb] = hazard && hazard !== 'rift' ? HAZARD_LOOKS[hazard].post : [1, 1, 1];
+    // A bare pin is steel; one that carries a part or a hazard is tinted back to brass, and the
+    // corroded tints of a Rust or Leech Peg mix on top of that. The post glows hot toward white
+    // light (colours above 1 brighten the metal).
+    const [mr, mg, mb] = part || hazard ? PIN_BRASS : [1, 1, 1];
+    const [hr, hg, hb] = hazard && hazard !== 'rift' ? HAZARD_LOOKS[hazard].post : [1, 1, 1];
     posts.setColorAt(
       id,
-      colour.setRGB(pr * (1 + 1.1 * heat), pg * (1 + 0.95 * heat), pb * (1 + 0.6 * heat)),
+      colour.setRGB(
+        mr! * hr! * (1 + 1.1 * heat),
+        mg! * hg! * (1 + 0.95 * heat),
+        mb! * hb! * (1 + 0.6 * heat),
+      ),
     );
     const at = lift
       .set(0, 0, jewelZ * heightScale)

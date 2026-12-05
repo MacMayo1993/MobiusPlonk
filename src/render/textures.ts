@@ -64,17 +64,35 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
   const w = canvas.width;
   const h = canvas.height;
 
-  // Dot field.
-  g.fillStyle = 'rgba(255,255,255,0.10)';
+  // Ruled grid. The board is a measured surface, so it carries graph-paper ruling rather than a
+  // dot field: fine lines throughout with a heavier one every fifth, printed on the glass with
+  // the rest of the markings so the slab reads as ruled glass rather than a blank plate.
   const step = 15 * scale;
-  for (let y = step / 2; y < h; y += step) {
-    for (let x = step / 2; x < w; x += step) g.fillRect(x - 1, y - 1, 2, 2);
+  // Lines thinner than about 4px on this 2048-tall canvas minify away to nothing on screen.
+  const rule = (i: number): string =>
+    i % 5 === 0 ? 'rgba(255,255,255,0.52)' : 'rgba(255,255,255,0.28)';
+  g.lineWidth = 4;
+  for (let i = 0, x = 0; x <= w + 0.5; i++, x += step) {
+    g.strokeStyle = rule(i);
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x, h);
+    g.stroke();
   }
+  for (let i = 0, y = 0; y <= h + 0.5; i++, y += step) {
+    g.strokeStyle = rule(i);
+    g.beginPath();
+    g.moveTo(0, y);
+    g.lineTo(w, y);
+    g.stroke();
+  }
+
+  const pegs = buildPegs(cabinet);
 
   // Peg sockets: a ring and four ticks.
   g.strokeStyle = 'rgba(255,255,255,0.30)';
   g.lineWidth = 2;
-  for (const peg of buildPegs(cabinet)) {
+  for (const peg of pegs) {
     const cx = px(peg.x);
     const cy = py(peg.y);
     const r = (cabinet.pegRadius + 7) * scale;
@@ -134,6 +152,38 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
       g.lineTo(back, cy + 10);
       g.stroke();
     }
+  }
+
+  // The reference curve a Galton board is printed with: the binomial these rows of pegs would
+  // produce from a centre launch, normalised to its own peak. It is the instrument's prediction
+  // to read landings against, not a forecast of payouts, so it stays faint. Drawn against both
+  // bin rows, because a disc's face decides which way it falls.
+  {
+    const steps = new Set(pegs.map((peg) => peg.row)).size;
+    // The normal a binomial over this many rows tends to: standard deviation sqrt(steps)/2 in
+    // steps, so steps/(2*sqrt(steps)) across the width. Smooth, because interpolating the
+    // coefficients themselves draws a tent at this few rows.
+    const sd = 0.5 / Math.sqrt(steps);
+    const at = (t: number): number => {
+      const z = (t - 0.5) / sd;
+      return Math.exp(-0.5 * z * z);
+    };
+    const rise = 132 * scale;
+    const curve = (baseY: number, sign: number): void => {
+      g.beginPath();
+      for (let i = 0; i <= 192; i++) {
+        const t = i / 192;
+        const x = t * w;
+        const y = baseY + sign * at(t) * rise;
+        if (i === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.stroke();
+    };
+    g.strokeStyle = 'rgba(255,255,255,0.42)';
+    g.lineWidth = 4;
+    curve(py(cabinet.binTop) - 6 * scale, -1);
+    if (cabinet.topBins) curve(py(cabinet.topBins.bottom) + 6 * scale, 1);
   }
 
   // Frame line.
