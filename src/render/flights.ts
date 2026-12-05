@@ -1,5 +1,11 @@
-import { PHYSICS, RESOLUTION, type DropResult, type LedgerEvent } from '../core/index.ts';
-import { NEGA_FINISH } from './palette.ts';
+import {
+  PHYSICS,
+  RESOLUTION,
+  type Cabinet,
+  type DropResult,
+  type LedgerEvent,
+} from '../core/index.ts';
+import { prepareTracks, sampleTracks } from './dropTracks.ts';
 import type { DiscState, DiscsView } from './discsView.ts';
 
 /**
@@ -27,13 +33,10 @@ export interface Flights {
 /** Disc ids per lane: more than any drop can launch. */
 export const LANE_STRIDE = RESOLUTION.maxLiveDiscs + 2;
 
-/** A jump this large between ticks is a seam crossing: draw it as a cut, not a sweep. */
-const TELEPORT = 100;
-
 interface Flight {
   readonly lane: number;
   readonly result: DropResult;
-  readonly finish: number;
+  readonly tracks: ReturnType<typeof prepareTracks>;
   readonly handlers: FlightHandlers;
   playhead: number;
   nextEvent: number;
@@ -47,10 +50,10 @@ function inLane(event: LedgerEvent, lane: number): LedgerEvent {
   return { ...event, discId: base + event.discId };
 }
 
-export function createFlights(discs: DiscsView): Flights {
+export function createFlights(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet): Flights {
   const flights: Flight[] = [];
-  /** True while discs.sync is ours to call: from the first launch until the last landing. */
-  let drawing = false;
+  // Keep finished lanes on display until the next chip is released.
+  const resting: DiscState[] = [];
 
   const emitUntil = (flight: Flight, tick: number): void => {
     const { ledger } = flight.result;
@@ -60,51 +63,26 @@ export function createFlights(discs: DiscsView): Flights {
     }
   };
 
-  const discStates = (flight: Flight, out: DiscState[]): void => {
-    const base = flight.lane * LANE_STRIDE;
-    for (const track of flight.result.tracks) {
-      const t = flight.playhead - track.startTick;
-      const last = track.xs.length - 1;
-      if (t < 0 || t > last) continue;
-      const i = Math.floor(t);
-      const j = Math.min(last, i + 1);
-      const f = t - i;
-      const x0 = track.xs[i]!;
-      const y0 = track.ys[i]!;
-      const x1 = track.xs[j]!;
-      const y1 = track.ys[j]!;
-      const cut = Math.abs(x1 - x0) > TELEPORT;
-      out.push({
-        id: base + track.discId,
-        x: cut ? (f < 0.5 ? x0 : x1) : x0 + (x1 - x0) * f,
-        y: cut ? (f < 0.5 ? y0 : y1) : y0 + (y1 - y0) * f,
-        face: track.faces[f < 0.5 ? i : j] === 1 ? 1 : 0,
-        finish:
-          track.negadiscFrom !== undefined && flight.playhead >= track.negadiscFrom
-            ? NEGA_FINISH
-            : flight.finish,
-      });
-    }
-  };
-
   return {
     launch(result, finish, handlers) {
       let lane = 0;
       while (flights.some((flight) => flight.lane === lane)) lane++;
-      const flight: Flight = { lane, result, finish, handlers, playhead: 0, nextEvent: 0 };
+      resting.length = 0;
+      const tracks = prepareTracks(cabinet, result, finish, lane * LANE_STRIDE);
+      const flight: Flight = { lane, result, tracks, handlers, playhead: 0, nextEvent: 0 };
       flights.push(flight);
-      drawing = true;
+
       emitUntil(flight, 0);
       return lane;
     },
     count: () => flights.length,
     clear() {
       flights.length = 0;
-      if (drawing) discs.sync([]);
-      drawing = false;
+      resting.length = 0;
+      discs.sync([]);
     },
     update(dt, speed) {
-      if (!drawing) return;
+      if (!flights.length) return;
       const states: DiscState[] = [];
       const landed: Flight[] = [];
       for (const flight of flights) {
@@ -112,12 +90,12 @@ export function createFlights(discs: DiscsView): Flights {
         emitUntil(flight, Math.floor(flight.playhead));
         if (flight.playhead >= flight.result.ticks) {
           emitUntil(flight, Infinity);
+          sampleTracks(flight.tracks, Infinity, resting);
           landed.push(flight);
-        } else discStates(flight, states);
+        } else sampleTracks(flight.tracks, flight.playhead, states);
       }
       for (const flight of landed) flights.splice(flights.indexOf(flight), 1);
-      discs.sync(states);
-      if (flights.length === 0) drawing = false;
+      discs.sync(states.concat(resting));
       for (const flight of landed) flight.handlers.onLand(flight.result, flight.lane);
     },
   };

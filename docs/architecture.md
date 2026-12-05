@@ -343,6 +343,10 @@ writes no depth, so washes behind it (the ghost's halo and trail, the tint behin
 still draw over it. Chips are drawn 0.02 world units larger than their collision radius and
 post caps 0.02 smaller, so contacts look exact.
 
+Contract playback and Mint flights use `dropTracks.ts` to sample the same paths. On a bin
+event the chip rests on the glass at its final position, constrained to the awarded cell.
+Settled chips stay visible until the next launch or a mode change.
+
 Text on the board (bin labels, popups) is DOM positioned over the canvas: sharp at any
 pixel ratio and styled with the HUD's CSS. Budgets: 60 fps on the reference phone, instancing
 for repeated meshes, pixel ratio capped at 2 and at about 4 megapixels, 1024 shadow maps on
