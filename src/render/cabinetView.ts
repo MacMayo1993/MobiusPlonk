@@ -354,6 +354,8 @@ export function createCabinetView(
   const parts: (PartId | undefined)[] = pegs.map(() => undefined);
   const facings: (Facing | undefined)[] = pegs.map(() => undefined);
   const hazards: (HazardId | undefined)[] = pegs.map(() => undefined);
+  /** A Black Hole's spiral, as a share of the reach of its pull. */
+  const HOLE_MARK_SCALE = 0.55;
   const markFor = (id: number): PegMark | null => {
     const part = parts[id];
     const hazard = part ? undefined : hazards[id];
@@ -373,7 +375,8 @@ export function createCabinetView(
       return {
         kind: 'pull',
         colour: PART_COLORS.blackHole,
-        radius: len(PARTS.blackHole.params.fieldRadius),
+        // Drawn smaller than its pull reaches, so it doesn't swamp the pegs round it.
+        radius: len(PARTS.blackHole.params.fieldRadius) * HOLE_MARK_SCALE,
       };
     }
     if (hazard === 'rift') {
@@ -453,7 +456,9 @@ export function createCabinetView(
     jewels.setColorAt(
       id,
       dark
-        ? colour.setHex(jewelHex).lerp(glowColour.setHex(pegGlowHex(id)), 0.7 * heat)
+        ? colour
+            .setHex(jewelHex)
+            .lerp(glowColour.setHex(pegGlowHex(id)), (part === 'blackHole' ? 0.45 : 0.7) * heat)
         : colour.setHex(jewelHex).lerp(white, 0.55 * heat),
     );
     const ring = look === 'ring' ? pop : 0;

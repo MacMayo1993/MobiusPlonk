@@ -70,3 +70,10 @@ export const RELICS = {
 export type RelicId = keyof typeof RELICS;
 
 export const RELIC_IDS = Object.keys(RELICS) as RelicId[];
+
+/**
+ * Relics the shop leaves out while what they change is switched off: Grounding Strap takes away
+ * a red zone, and the drop meter has none for now (design log, 2026-12-05). A save that already
+ * owns one keeps it.
+ */
+export const SHELVED_RELICS: readonly RelicId[] = ['groundingStrap'];

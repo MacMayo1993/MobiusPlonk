@@ -29,6 +29,8 @@ export interface PegMarks {
 }
 
 const KIND_INDEX: Record<MarkKind, number> = { push: 1, pull: 2, rift: 3, hazard: 4 };
+/** A Black Hole's accretion ring, as a share of a Rift's: the part is drawn smaller. */
+const HOLE_RING_SCALE = 0.85;
 
 const VERTEX = /* glsl */ `
   attribute vec3 markColour;
@@ -87,7 +89,8 @@ const FRAGMENT = /* glsl */ `
       float band = smoothstep(0.31, 0.33, d) * (1.0 - smoothstep(0.41, 0.43, d));
       float hatch = step(0.5, fract((vUv.x + vUv.y) * 10.8));
       float danger = rift * band * mix(0.35, 0.9, hatch);
-      alpha = max(max(max(arm * field * 0.5, rim), core * 0.92), danger);
+      // A Black Hole's arms are fainter than a Rift's: it is a part, not a warning.
+      alpha = max(max(max(arm * field * mix(0.3, 0.5, rift), rim), core * 0.92), danger);
       colour = mix(colour, vec3(0.02, 0.02, 0.03), core);
     } else {
       // Hazard: a hatched danger ring round the peg.
@@ -152,7 +155,7 @@ export function createPegMarks(
   const tilt = new THREE.Quaternion();
   const spin = new THREE.Quaternion();
   const euler = new THREE.Euler();
-  const one = new THREE.Vector3(1, 1, 1);
+  const ringScale = new THREE.Vector3(1, 1, 1);
   const zAxis = new THREE.Vector3(0, 0, 1);
   const ringAt = new THREE.Vector3();
   const marks: (PegMark | null)[] = positions.map(() => null);
@@ -175,7 +178,8 @@ export function createPegMarks(
     spin.setFromAxisAngle(zAxis, turn);
     spin.multiply(tilt);
     const at = positions[i]!;
-    matrix.compose(ringAt.set(at.x, at.y, ringZ), spin, one);
+    const size = mark.kind === 'rift' ? 1 : HOLE_RING_SCALE;
+    matrix.compose(ringAt.set(at.x, at.y, ringZ), spin, ringScale.setScalar(size));
     rings.setMatrixAt(i, matrix);
   };
 
