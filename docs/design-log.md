@@ -6,6 +6,22 @@ two disagree.
 
 ## 2026-12-05
 
+### A round's chips stay in the bins
+
+A chip used to vanish the moment the next drop launched, so the board forgot the round as it
+went. Every drop in a round now leaves its chips where they landed, and they pile up in the
+bins until the round ends.
+
+- **Presentation only.** `playback.ts` keeps the landed states in a resting set and hands them
+  to `discsView.sync` alongside the live drop, the same way `flights.ts` already does for the
+  Mint's concurrent chips. No rule, seed or ledger is touched, and outcomes are unchanged.
+- **Ids.** Each drop's discs are drawn as `drop × DROP_STRIDE + disc id`, so drops in a round
+  never share a disc. The counter restarts when the board is swept, which keeps the pool of
+  chip objects bounded.
+- **Swept** when the round ends, after the Round cleared banner, so the workshop and its
+  placement previews start from a clear slab; also on any move between the Mint, a Contract and
+  the title screen.
+
 ### Three faces, one job each
 
 "A light look" below specified Archivo for labels, Big Shoulders for names and big numbers, and

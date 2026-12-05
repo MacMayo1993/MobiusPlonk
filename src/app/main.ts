@@ -673,6 +673,9 @@ function main(): void {
     }
     if (token !== generation) return;
     busy = false;
+    // The round's chips rest in the bins through the Round cleared banner, then the board is
+    // swept as the workshop opens, so placement starts from a clear slab.
+    playback.clearResting();
     shown = after;
     audited = null;
     status = outcome === 'cleared' ? 'Round cleared. Spend your pay in the workshop.' : '';
@@ -1082,7 +1085,7 @@ function main(): void {
   function enterMint(): void {
     generation++;
     skip();
-    discs.sync([]);
+    playback.clearResting();
     modals.closeAll();
     announcer.clear();
     menu.hide();
@@ -1144,7 +1147,7 @@ function main(): void {
     leaveMint();
     generation++;
     skip();
-    discs.sync([]);
+    playback.clearResting();
     modals.closeAll();
     announcer.clear();
     menu.hide();
@@ -1190,7 +1193,7 @@ function main(): void {
     leaveMint();
     generation++;
     skip();
-    discs.sync([]);
+    playback.clearResting();
     modals.closeAll();
     announcer.clear();
     paused = false;
