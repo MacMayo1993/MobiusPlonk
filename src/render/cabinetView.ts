@@ -130,7 +130,12 @@ export const GLASS = 0.14;
 /** Opacity of the printing on the glass, and of a bin's tint, at rest. */
 const ETCH_REST = 0.85;
 /** The glass at rest: how much light it lets through, and how frosted it is. */
-const GLASS_MILK = 0.52;
+/**
+ * The glass at rest. Milk is low, so the play field reads as a pale slab with the pins on it and
+ * the band's colour framing it at the rails and round the loops, the way a Galton board's plate
+ * is printed. A ride still raises transmission to 1, so the crossing shows through as before.
+ */
+const GLASS_MILK = 0.16;
 const GLASS_ROUGH = 0.32;
 const BIN_REST = 0.4;
 
