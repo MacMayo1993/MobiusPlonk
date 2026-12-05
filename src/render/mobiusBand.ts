@@ -436,15 +436,15 @@ export function createMobiusBand(
   // Stabiliser beams: rectangular clamps round the casing at intervals, the frames that used to
   // sit here given a job. A pulse runs along them in the band's own direction of travel, so they
   // read as the magnets driving it round rather than as decoration bolted to it.
-  const beamT = 0.055;
-  // Stubs reaching in from inside the top and bottom rims toward the band, not a cage around
-  // the outside of it: the drive presses on the band from within the enclosure.
-  const beamReach = halfWidth * 0.14;
-  const bar = (w: number, h: number, d: number, y: number) =>
-    new THREE.BoxGeometry(w, h, d).translate(0, y, 0);
+  const beamT = 0.05;
+  // Window-frame members: a bar laid across the outside of the glass at each station, on the
+  // same line as the black rim, so the enclosure reads as panes in a frame. Inside the glass
+  // they were lost against the band; ringing it they merged with the rails.
+  const bar = (w: number, h: number, d: number, z: number) =>
+    new THREE.BoxGeometry(w, h, d).translate(0, 0, z);
   const beamGeometry = mergeGeometries([
-    bar(beamT, beamReach, beamT * 2.2, halfWidth - beamReach / 2),
-    bar(beamT, beamReach, beamT * 2.2, -(halfWidth - beamReach / 2)),
+    bar(beamT, 2 * caseLip, beamT, FRAME_DEPTH),
+    bar(beamT, 2 * caseLip, beamT, -FRAME_DEPTH),
   ]);
   const beamMaterial = caseMaterial();
   beamMaterial.color.setHex(0xffffff);
