@@ -210,7 +210,7 @@ export function createMobiusBand(
     across.push(
       new THREE.Vector3(0, 1, 0)
         .multiplyScalar(Math.cos(theta))
-        .addScaledVector(normal, -Math.sin(theta)),
+        .addScaledVector(normal, Math.sin(theta)),
     );
   }
 
@@ -225,7 +225,7 @@ export function createMobiusBand(
    * the board — which is what the grey streak at the centre was. Pinching it closed there leaves
    * nothing wide enough to catch, and reads as the casing narrowing through the turn.
    */
-  const taper = (s: number): number => 0.16 + 0.84 * Math.min(1, Math.abs(s - 0.5) / 0.2);
+  const taper = (s: number): number => 0.02 + 0.98 * Math.min(1, Math.abs(s - 0.5) / 0.26);
 
   const pointAt = (s: number, v: number, out: THREE.Vector3): THREE.Vector3 => {
     const w = sampleAt(s, across, new THREE.Vector3());
@@ -392,7 +392,7 @@ export function createMobiusBand(
         ] as const) {
           corner
             .copy(seat)
-            .addScaledVector(width, (dw * railT) / 2)
+            .addScaledVector(width, (dw * railT * taper(s)) / 2)
             .addScaledVector(off, doff * FRAME_DEPTH * taper(s));
           railPositions.push(corner.x, corner.y, corner.z);
           railColours.push(FRAME_REST.r, FRAME_REST.g, FRAME_REST.b);
@@ -439,12 +439,12 @@ export function createMobiusBand(
   const beamT = 0.055;
   // Stubs reaching in from inside the top and bottom rims toward the band, not a cage around
   // the outside of it: the drive presses on the band from within the enclosure.
-  const beamReach = caseLip * 0.22;
+  const beamReach = halfWidth * 0.14;
   const bar = (w: number, h: number, d: number, y: number) =>
     new THREE.BoxGeometry(w, h, d).translate(0, y, 0);
   const beamGeometry = mergeGeometries([
-    bar(beamT, beamReach, beamT * 2.2, caseLip - beamReach / 2),
-    bar(beamT, beamReach, beamT * 2.2, -(caseLip - beamReach / 2)),
+    bar(beamT, beamReach, beamT * 2.2, halfWidth - beamReach / 2),
+    bar(beamT, beamReach, beamT * 2.2, -(halfWidth - beamReach / 2)),
   ]);
   const beamMaterial = caseMaterial();
   beamMaterial.color.setHex(0xffffff);
