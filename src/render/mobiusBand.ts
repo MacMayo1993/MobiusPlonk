@@ -117,8 +117,13 @@ export function createMobiusBand(
   root.name = 'mobius-band';
 
   const halfBoard = frame.len(cabinet.railRight - cabinet.railLeft) / 2;
-  const xL = -(halfBoard + RAIL_HOUSING);
-  const xR = halfBoard + RAIL_HOUSING;
+  // The mouth starts inside the rail housing rather than on its outer face. Flush with the face
+  // it was coplanar with it, and two surfaces at the same depth fight pixel by pixel — that was
+  // the grain where the glass met the black. Buried, the cap is occluded by the housing and the
+  // tube reads as running on into the case instead of butting against it.
+  const mouth = halfBoard + RAIL_HOUSING * 0.35;
+  const xL = -mouth;
+  const xR = mouth;
   // Flush with the case, not behind it: the band's mouth is centred on the case's own depth, so
   // the tube's cross-section at the rails fills the case's cross-section exactly and the two
   // meet edge to edge at all four corners.
