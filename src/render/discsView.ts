@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Cabinet, Face } from '../core/index.ts';
-import type { CabinetFrame } from './coords.ts';
+import { SLAB_Z, type CabinetFrame } from './coords.ts';
 import { brassMaterial } from './materials.ts';
 import type { Prefs } from './prefs.ts';
 import { FACE_GLOW, NEGA_FINISH, NEGADISC_FINISH, PALETTE, TIER_FINISHES } from './palette.ts';
@@ -159,6 +159,7 @@ export interface DiscState {
   readonly face: Face;
   /** A Mint tier's finish or `NEGA_FINISH`; absent for a plain Contract chip. */
   readonly finish?: number;
+  readonly resting?: boolean;
 }
 
 export interface DiscsView {
@@ -257,6 +258,7 @@ interface Entry {
   spin: number;
   hidden: boolean;
   live: boolean;
+  resting: boolean;
   readonly last: THREE.Vector3;
 }
 
@@ -320,6 +322,7 @@ export function createDiscsView(
             spin: 0,
             hidden: false,
             live: false,
+            resting: false,
             last: new THREE.Vector3(),
           };
           pool.set(disc.id, entry);
@@ -332,7 +335,9 @@ export function createDiscsView(
           entry.finish = disc.finish;
           root.add(entry.object);
         }
-        if (!entry.live) {
+        const resting = disc.resting === true;
+        if (resting) entry.hidden = false;
+        if (!entry.live || (entry.resting && !resting)) {
           // A chip coming onto the board shows its face at once, without a turn.
           entry.face = disc.face;
           entry.turns = disc.face;
@@ -344,18 +349,25 @@ export function createDiscsView(
           // While hidden (riding the band) the flip happens out of sight.
           if (prefs.reducedMotion || entry.hidden) entry.object.rotation.y = entry.turns * Math.PI;
         }
-        const next = frame.toWorld(disc.x, disc.y, DISC_Z);
-        if (!entry.live || next.distanceTo(entry.last) > CUT) clearTrail(entry);
+        const surface = resting ? SLAB_Z : 0;
+        const next = frame.toWorld(disc.x, disc.y, surface + DISC_Z);
+        if (!entry.live || resting || entry.resting || next.distanceTo(entry.last) > CUT)
+          clearTrail(entry);
         else {
           const dx = next.x - entry.last.x;
           entry.spin -= (dx / radius) * Math.sign(Math.cos(entry.object.rotation.y) || 1);
+        }
+        entry.resting = resting;
+        if (resting) {
+          entry.turns = disc.face;
+          entry.object.rotation.y = disc.face * Math.PI;
         }
         entry.live = true;
         entry.last.copy(next);
         entry.object.position.copy(next);
         entry.object.rotation.z = entry.spin;
         entry.object.visible = !entry.hidden;
-        entry.halo.position.set(next.x, next.y, 0.004);
+        entry.halo.position.set(next.x, next.y, surface + 0.004);
         entry.halo.visible = !entry.hidden;
       }
       for (const [id, entry] of pool) {
@@ -395,7 +407,7 @@ export function createDiscsView(
         // The light follows whichever face is turned towards the player.
         const facing: Face = Math.cos(entry.object.rotation.y) >= 0 ? 0 : 1;
         entry.halo.material.color.copy(SHADOW).lerp(scratchColour.setHex(FACE_GLOW[facing]), 0.25);
-        if (!entry.live || entry.hidden || prefs.reducedMotion) continue;
+        if (!entry.live || entry.resting || entry.hidden || prefs.reducedMotion) continue;
         const { points } = entry.trail;
         const head = points[0];
         if (!head || head.distanceToSquared(entry.last) > 1e-6) {

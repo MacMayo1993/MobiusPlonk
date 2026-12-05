@@ -4,6 +4,9 @@ import type { Cabinet } from '../core/index.ts';
 /** Cabinet units (prototype pixels) per world unit. */
 export const UNITS_PER_WORLD = 100;
 
+/** Height of the polished face of a payout slab above the board, in world units. */
+export const SLAB_Z = 0.095;
+
 export interface CabinetFrame {
   /** Visible cabinet edges in cabinet units (y down). */
   readonly top: number;

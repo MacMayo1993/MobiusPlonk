@@ -20,7 +20,7 @@ import {
   type PartId,
   type Side,
 } from '../core/index.ts';
-import type { CabinetFrame } from './coords.ts';
+import { SLAB_Z, type CabinetFrame } from './coords.ts';
 import { CHIP_GROW, DISC_Z } from './discsView.ts';
 import { createPegFlares } from './fx/pegFlares.ts';
 import { createPegMarks, type PegMark } from './fx/pegMarks.ts';
@@ -43,6 +43,7 @@ import {
   METER_TEXTURE_WIDTH,
   meterTexture,
   sheenTexture,
+  slabReflectionTexture,
   shadowTexture,
 } from './textures.ts';
 
@@ -122,7 +123,7 @@ const ETCH_REST = 0.85;
 /** The glass at rest: how much light it lets through, and how frosted it is. */
 const GLASS_MILK = 0.6;
 const GLASS_ROUGH = 0.2;
-const BIN_REST = 0.14;
+const BIN_REST = 0.29;
 
 const BIN_LIGHT: Record<BinSpec['effect']['kind'], number> = {
   mult: FACE_GLOW[1],
@@ -535,6 +536,7 @@ export function createCabinetView(
   // each, and DOM labels.
   const binWidth = len(playWidth(cabinet) / cabinet.bins.length);
   const bins: Record<BinRow, Bin[]> = { top: [], bottom: [] };
+  const reflection = wash(0xffffff, 0.85, slabReflectionTexture());
   const addBinRow = (row: BinRow, specs: readonly BinSpec[], top: number, bottom: number): void => {
     const height = len(bottom - top);
     const centreY = toWorld(0, (top + bottom) / 2).y;
@@ -542,31 +544,64 @@ export function createCabinetView(
     const floorY = toWorld(0, row === 'bottom' ? bottom : top).y;
     const inward = row === 'bottom' ? 1 : -1;
     const bladeGeometry = new THREE.BoxGeometry(0.026, height, 0.13);
-    const tileGeometry = new THREE.PlaneGeometry(binWidth - 0.05, height - 0.04);
+    // Cut corners and polished bevels catch the room light even from straight on.
+    const bevel = 0.022;
+    const w = binWidth / 2 - bevel - 0.018;
+    const h = height / 2 - bevel - 0.016;
+    const corner = 0.055;
+    const outline = new THREE.Shape();
+    outline.moveTo(-w + corner, -h);
+    outline.lineTo(w - corner, -h);
+    outline.lineTo(w, -h + corner);
+    outline.lineTo(w, h - corner);
+    outline.lineTo(w - corner, h);
+    outline.lineTo(-w + corner, h);
+    outline.lineTo(-w, h - corner);
+    outline.lineTo(-w, -h + corner);
+    outline.closePath();
+    const tileGeometry = new THREE.ExtrudeGeometry(outline, {
+      depth: SLAB_Z - 2 * bevel,
+      bevelThickness: bevel,
+      bevelSize: bevel,
+      bevelSegments: 1,
+    });
+    const edgeGlass = new THREE.MeshPhysicalMaterial({
+      color: 0x589ca8,
+      clearcoat: 1,
+      roughness: 0.12,
+      transparent: true,
+      opacity: 0.71,
+      depthWrite: false,
+    });
+    const reflectionGeometry = new THREE.PlaneGeometry(2 * w, 2 * h);
     const stripGeometry = new THREE.PlaneGeometry(binWidth - 0.16, 0.026);
     specs.forEach((bin, i) => {
       const x = -halfWidth + (i + 0.5) * binWidth;
       const light = BIN_LIGHT[bin.effect.kind];
-      const tile = new THREE.MeshStandardMaterial({
-        color: light,
-        roughness: 0.25,
+      const tile = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(0xc0e8ea).lerp(new THREE.Color(light), 0.36),
+        clearcoat: 1,
+        roughness: 0.12,
         transparent: true,
         opacity: BIN_REST,
         depthWrite: false,
       });
-      const panel = new THREE.Mesh(tileGeometry, tile);
-      panel.position.set(x, centreY, 0.003);
+      const panel = new THREE.Mesh(tileGeometry, [tile, edgeGlass]);
+      panel.position.set(x, centreY, bevel);
       panel.renderOrder = 12;
+      const glint = new THREE.Mesh(reflectionGeometry, reflection);
+      glint.position.set(x, centreY, SLAB_Z + 0.001);
+      glint.renderOrder = 13;
       const strip = new THREE.MeshBasicMaterial({ color: light });
       const stripMesh = new THREE.Mesh(stripGeometry, strip);
-      stripMesh.position.set(x, floorY + inward * 0.05, 0.004);
+      stripMesh.position.set(x, floorY + inward * 0.06, SLAB_Z + 0.002);
       const label = document.createElement('div');
       label.className = `bin-label bin-${bin.effect.kind}`;
       label.textContent = bin.label;
       const tag = new CSS2DObject(label);
-      tag.position.z = 0.05;
+      tag.position.set(0, -inward * height * 0.18, SLAB_Z - bevel + 0.004);
       panel.add(tag);
-      root.add(panel, stripMesh);
+      root.add(panel, glint, stripMesh);
       bins[row].push({
         tile,
         centre: new THREE.Vector3(x, centreY, DISC_Z),

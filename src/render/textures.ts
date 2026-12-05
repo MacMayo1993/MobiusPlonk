@@ -340,6 +340,39 @@ export function sheenTexture(): THREE.CanvasTexture {
   return colourTexture(canvas);
 }
 
+/** Reflection and internal edge on a payout slab, shared across both rows. */
+export function slabReflectionTexture(): THREE.CanvasTexture {
+  const [canvas, g] = surface(256, 192);
+  const pane = g.createLinearGradient(0, 0, 256, 100);
+  for (const [at, colour] of [
+    [0, 'rgba(100,183,198,0.22)'],
+    [0.25, 'rgba(109,185,201,0.07)'],
+    [0.26, 'rgba(255,255,255,0.62)'],
+    [0.39, 'rgba(255,255,255,0.22)'],
+    [0.4, 'rgba(95,167,184,0.12)'],
+    [0.74, 'rgba(106,176,191,0.17)'],
+    [0.75, 'rgba(255,255,255,0.48)'],
+    [0.78, 'rgba(255,255,255,0.26)'],
+    [0.79, 'rgba(116,187,199,0.24)'],
+    [1, 'rgba(90,165,181,0.27)'],
+  ] as const)
+    pane.addColorStop(at, colour);
+  g.beginPath();
+  g.roundRect(2, 2, 252, 188, 13);
+  g.fillStyle = pane;
+  g.fill();
+  const bevel = g.createLinearGradient(0, 0, 60, 192);
+  bevel.addColorStop(0, 'rgba(255,255,255,0.96)');
+  bevel.addColorStop(0.4, 'rgba(212,242,246,0.8)');
+  bevel.addColorStop(1, 'rgba(69,140,152,0.68)');
+  g.strokeStyle = bevel;
+  g.lineWidth = 5;
+  g.beginPath();
+  g.roundRect(4, 4, 248, 184, 11);
+  g.stroke();
+  return colourTexture(canvas);
+}
+
 /** Height of the drop meter's texture; its width is `METER_TEXTURE_WIDTH`. */
 export const METER_TEXTURE_WIDTH = 1024;
 export const METER_TEXTURE_HEIGHT = 72;

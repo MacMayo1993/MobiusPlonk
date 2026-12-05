@@ -191,8 +191,8 @@ function main(): void {
   const particles = createParticles();
   const popups = createPopups(prefs);
   const motes = createMotes(prefs);
-  const playback = createPlayback(discs);
-  const flights = createFlights(discs);
+  const playback = createPlayback(discs, cabinet);
+  const flights = createFlights(discs, cabinet);
   const board = document.getElementById('board')!;
   const stage = createStage(document.getElementById('stage')!, {
     fitTarget: board,
@@ -1025,6 +1025,7 @@ function main(): void {
   function enterMint(): void {
     generation++;
     skip();
+    discs.sync([]);
     modals.closeAll();
     announcer.clear();
     menu.hide();
@@ -1086,6 +1087,7 @@ function main(): void {
     leaveMint();
     generation++;
     skip();
+    discs.sync([]);
     modals.closeAll();
     announcer.clear();
     menu.hide();
@@ -1131,6 +1133,7 @@ function main(): void {
     leaveMint();
     generation++;
     skip();
+    discs.sync([]);
     modals.closeAll();
     announcer.clear();
     paused = false;
