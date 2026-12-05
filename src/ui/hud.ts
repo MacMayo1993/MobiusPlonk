@@ -20,11 +20,8 @@ export interface HudModel {
   readonly plateOf: string;
   /** The plate in words, for assistive technology: "Round 3 of 5". */
   readonly plateLabel: string;
-  /** A word over the round's name: "Contract", "Beyond the Contract", "Workshop · next round". */
-  readonly kicker: string;
   /** The round's name. */
   readonly title: string;
-  readonly brief: string;
   readonly quota: number;
   readonly roundScore: number;
   readonly quotaLabel: string;
@@ -53,7 +50,7 @@ export interface Hud {
 
 /**
  * The top of the portrait HUD (GDD §8): the round plate and name, drops as pips, cash and speed;
- * the round's brief and rule; the segmented quota meter; the chips × multiplier readout; the
+ * the active rule and segmented quota meter; the chips × multiplier readout; the
  * relic tray; and a polite live region for announcements.
  */
 export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
@@ -67,12 +64,9 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   plateOf.setAttribute('aria-hidden', 'true');
   const plate = el('div', 'hud-plate');
   plate.append(plateLabel, plateNo, plateOf);
-  const kicker = el('div', 'hud-kicker');
   const title = el('div', 'hud-round');
   const badge = el('span', 'rule-badge');
   badge.hidden = true;
-  const titleBox = el('div', 'hud-title');
-  titleBox.append(kicker, title);
 
   const drops = el('span', 'hud-stat hud-drops');
   const pips = el('span', 'pips');
@@ -86,15 +80,12 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   stats.append(drops, cash, speed);
 
   const head = el('div', 'hud-head');
-  head.append(pause, plate, titleBox, stats);
+  head.append(pause, plate, title, stats);
 
-  const brief = el('span', 'hud-brief');
-  const briefRow = el('div', 'hud-brief-row');
-  briefRow.append(badge, brief);
   const quotaText = el('span', 'hud-quota-text');
   const quotaLabel = el('span', 'hud-label', 'Quota');
   const quotaRow = el('div', 'hud-quota');
-  quotaRow.append(quotaLabel, quotaText);
+  quotaRow.append(quotaLabel, badge, quotaText);
   const quotaFill = el('div', 'hud-quota-fill');
   const quotaTrack = el('div', 'hud-quota-track');
   quotaTrack.append(quotaFill);
@@ -126,7 +117,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
 
-  top.append(head, briefRow, quotaRow, quotaTrack, strip, tray, status);
+  top.append(head, quotaRow, quotaTrack, strip, tray, status);
 
   let lastChips = 0;
   let lastMult = 0;
@@ -139,7 +130,6 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       plateNo.textContent = model.plate;
       plateOf.textContent = model.plateOf;
       plateLabel.textContent = model.plateLabel;
-      kicker.textContent = model.kicker;
       title.textContent = model.title;
       badge.hidden = model.rule === null;
       if (model.rule) {
@@ -148,8 +138,6 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
         badge.setAttribute('aria-label', `${model.rule.label}: ${model.rule.detail}`);
         badge.dataset.state = model.rule.state;
       }
-      brief.textContent = model.brief;
-      briefRow.hidden = model.brief === '' && model.rule === null;
       quotaLabel.textContent = model.quotaLabel;
       quotaText.textContent = `${score(model.roundScore)} / ${score(model.quota)}`;
       const filled = Math.min(1, model.roundScore / Math.max(1, model.quota));

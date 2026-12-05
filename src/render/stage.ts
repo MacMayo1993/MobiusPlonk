@@ -141,8 +141,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     const halfTan = Math.tan(THREE.MathUtils.degToRad(FOV_DEGREES / 2));
     fitDistance =
       (fullHeight / (2 * halfTan)) *
-      Math.max(options.fitHeight / slotHeight, options.fitWidth / slotWidth) *
-      1.06;
+      // Leave room above the bins for the camera tilt. The side rails need less margin.
+      Math.max((options.fitHeight * 1.06) / slotHeight, (options.fitWidth * 1.02) / slotWidth);
     // A short slot (the workshop open on a phone) pushes the camera far back: keep the board,
     // and the band behind it inside the clip range.
     camera.near = Math.max(0.1, fitDistance * 0.35);

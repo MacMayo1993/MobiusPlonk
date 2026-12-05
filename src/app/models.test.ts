@@ -57,7 +57,6 @@ describe('hudModel', () => {
       plate: 'R1',
       plateOf: 'of 5',
       plateLabel: 'Round 1 of 5',
-      kicker: 'Contract',
       title: 'Commission',
       dropsLeft: 5,
       dropsTotal: 5,
@@ -81,7 +80,7 @@ describe('hudModel', () => {
     expect(ruleBadge(5, null)?.state).toBe('neutral');
     expect(ruleBadge(5, false)?.state).toBe('warn');
     expect(ruleBadge(5, true)).toMatchObject({ state: 'ok', label: 'Audit passed' });
-    expect(ruleBadge(3, null)?.label).toBe('High Tension');
+    expect(ruleBadge(3, null)?.label).toBe('2× seam Mult');
     expect(ruleBadge(1, null)).toBeNull();
   });
 });
