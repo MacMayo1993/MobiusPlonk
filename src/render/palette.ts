@@ -7,10 +7,10 @@ export const PALETTE = {
   vermilion: 0xe8431f,
   /** Money and "go": the cash bins, open sockets. */
   mint: 0x179a62,
-  /** The cabinet's frame: pale enamel (GDD §8). */
-  enamel: 0xf2ead9,
+  /** The cabinet's frame: petrol enamel (GDD §8). */
+  enamel: 0x245851,
   /** The room the cabinet stands in. */
-  room: 0xe8e1d3,
+  room: 0x132e30,
   /** Printing ink: the markings on the glass, rail grooves, the tunnel's frames. */
   ink: 0x272a33,
   /** Brass light, for flashes. */

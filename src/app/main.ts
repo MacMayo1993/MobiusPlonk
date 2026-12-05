@@ -63,11 +63,11 @@ import {
   settingsBody,
 } from '../ui/screens.ts';
 import { mountScreenFlash } from '../ui/screenFlash.ts';
-import '@fontsource-variable/big-shoulders-display/wght';
-import '@fontsource-variable/archivo/wdth.css';
-import '@fontsource/ibm-plex-mono/400.css';
-import '@fontsource/ibm-plex-mono/500.css';
-import '@fontsource/ibm-plex-mono/600.css';
+import '@fontsource/alegreya-sans/latin-400.css';
+import '@fontsource/alegreya-sans/latin-500.css';
+import '@fontsource/alegreya-sans/latin-700.css';
+import '@fontsource/alegreya-sans/latin-900.css';
+import '@fontsource/alegreya-sans/latin-900-italic.css';
 import '../ui/styles.css';
 import { mountWorkshop } from '../ui/workshop.ts';
 import { createController } from './controller.ts';

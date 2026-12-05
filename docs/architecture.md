@@ -366,13 +366,10 @@ models are built in `app/models.ts`, so `ui` imports only `core`.
 | `announce.ts`    | Round intro banners, settle stamps (Round cleared, Out of drops, Contract complete) and toasts                                                                                                                                                                                                                                                     |
 | `screenFlash.ts` | Tints the screen in a face colour from one edge during a crossing (multiplied, like ink)                                                                                                                                                                                                                                                           |
 
-`styles.css` holds the whole look, enamel and paper: warm paper bars and cards, ink type and
-outlines, and keys with a solid bottom edge that goes down when pressed. No glows, gradients or
-letter-spaced capitals. Big Shoulders Display sets names and big numbers, Archivo everything
-else (labels in sentence case, counters in tabular figures), and IBM Plex Mono only the keycap
-hints (all bundled with `@fontsource`, so nothing loads from a font service). Colour carries
-meaning only: cobalt for chips and the front face, vermilion for multiplier and the back face,
-green for money and go, brass for the Mint's currency and relics, ink for the action.
+The cabinet uses petrol enamel, gilt engraving and smoked glass. Workshop tokens and Mint
+keys carry stamped symbols. Cobalt and vermilion identify the two faces, green indicates cash,
+and brass identifies Mint currency and relics. Alegreya Sans is bundled locally for the UI,
+wordmark and meter. Routine peg strikes flash on the board while the HUD tracks their score.
 
 Controls are at least 44 px and keyboard play works throughout (GDD §8): Space (or a tap on the
 board) stops the drop meter or skips, arrows choose a socket (or the Mint's chute), Enter places,

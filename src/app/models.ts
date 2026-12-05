@@ -172,6 +172,7 @@ function partCard(id: PartId, price: number, cash: number, note?: string): CardM
   const part = PARTS[id];
   const short = price > cash ? `Need ${money(price - cash)} more` : undefined;
   return {
+    id,
     kind: 'part',
     name: part.name,
     summary: part.summary,
@@ -186,6 +187,7 @@ function relicCard(id: RelicId, cash: number): CardModel {
   const relic = RELICS[id];
   const short = relic.price > cash ? `Need ${money(relic.price - cash)} more` : undefined;
   return {
+    id,
     kind: 'relic',
     name: relic.name,
     summary: relic.summary,
@@ -269,7 +271,7 @@ export function workshopModel(
   }
   return {
     heading: `Before ${roundTitle(w.nextRound)}`,
-    brief: `Quota ${score(next.quota)}. ${next.brief}`,
+    brief: `Quota ${score(next.quota)}`,
     pay: w.pay,
     draft,
     draftTaken: w.draftTaken,

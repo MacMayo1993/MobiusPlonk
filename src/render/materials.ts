@@ -4,13 +4,13 @@ import { PALETTE } from './palette.ts';
 /** Shared surface recipes. */
 export function brassMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
-    color: 0xd2a24e,
+    color: 0xf1bd66,
     metalness: 0.9,
-    roughness: 0.38,
+    roughness: 0.28,
   });
 }
 
-/** The cabinet's frame: pale enamel over steel, glossy. */
+/** The cabinet's frame: petrol enamel over steel, glossy. */
 export function enamelMaterial(): THREE.MeshPhysicalMaterial {
   return new THREE.MeshPhysicalMaterial({
     color: PALETTE.enamel,

@@ -238,7 +238,7 @@ export function createDirector(options: DirectorOptions): Director {
           sparks(at, view.pegGlow(event.pegId), part ? 20 : 7, part ? 1.8 : 1.1);
         }
         if (calm) break;
-        popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
+        if (part || event.cash) popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
         if (part && !event.passed) rig.shake(0.1);
         break;
       }

@@ -119,7 +119,9 @@ export const GLASS = 0.14;
 /** Opacity of the printing on the glass, and of a bin's tint, at rest. */
 const ETCH_REST = 0.85;
 /** The glass at rest: how much light it lets through, and how frosted it is. */
-const GLASS_MILK = 0.6;
+const REST_TRANSMISSION = 0.48;
+const GLASS_TINT = new THREE.Color(0x28645d);
+const CLEAR_TINT = new THREE.Color(0xffffff);
 const GLASS_ROUGH = 0.2;
 const BIN_REST = 0.14;
 
@@ -130,9 +132,9 @@ const BIN_LIGHT: Record<BinSpec['effect']['kind'], number> = {
 };
 
 /**
- * The cabinet: a slab of clear glass between pale enamel rails, so the Möbius band behind it is
+ * The cabinet: petrol-tinted glass between enamel rails, so the Möbius band behind it is
  * always in view. Brass posts run through the glass; parts sit on them as enamel jewels. The
- * markings are printed on the glass in ink. Bins are tinted glass cells with a coloured strip
+ * markings are picked out in gold on the glass. Bins are tinted glass cells with a coloured strip
  * each; the idle disc hangs over its chute with an aiming beam.
  *
  * The room is lit, so nothing here is additive light: glows are washes of colour drawn with
@@ -169,15 +171,13 @@ export function createCabinetView(
   const halfWidth = boardWidth / 2;
   const halfHeight = boardHeight / 2;
 
-  // The glass is milky: part clear, part pale, so the band behind it reads as soft colour and
-  // the chips in front, in the same colours at full strength, stand out from it. It clears
-  // while a chip rides the band, so the ride shows through. Transmission shows what is behind
-  // (the band, opaque); the glass writes no depth so washes behind it still draw over it.
+  // The smoked glass clears while a chip rides the band. Leaving depth unwritten lets
+  // the crossing's colour wash show through the glass.
   const glassMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
+    color: GLASS_TINT,
     metalness: 0,
     roughness: GLASS_ROUGH,
-    transmission: GLASS_MILK,
+    transmission: REST_TRANSMISSION,
     thickness: GLASS,
     ior: 1.5,
     attenuationColor: new THREE.Color(0xc4dcff),
@@ -197,13 +197,13 @@ export function createCabinetView(
   // Markings printed on the front face, and a faint reflection across it.
   const etch = new THREE.Mesh(
     new THREE.PlaneGeometry(boardWidth, boardHeight),
-    wash(PALETTE.ink, ETCH_REST, etchTexture(cabinet, frame)),
+    wash(0xffdc98, ETCH_REST, etchTexture(cabinet, frame)),
   );
   etch.position.z = 0.0015;
   etch.renderOrder = 11;
   const sheen = new THREE.Mesh(
     new THREE.PlaneGeometry(boardWidth, boardHeight),
-    wash(0xffffff, 0.14, sheenTexture()),
+    wash(0xd3f6ec, 0.08, sheenTexture()),
   );
   sheen.position.z = 0.002;
   sheen.renderOrder = 11;
@@ -240,22 +240,30 @@ export function createCabinetView(
   // Sample only the glow texture's middle row: a horizontal falloff the full height of the rail.
   const haloUv = haloGeometry.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < haloUv.count; i++) haloUv.setY(i, 0.5);
+  const lampCount = 11;
+  const lampGeometry = new THREE.OctahedronGeometry(1);
+  const railRest = new THREE.Color(0x997446);
   const makeRail = (side: Side): Rail => {
     const sign = side === 'left' ? -1 : 1;
     const housing = shadowed(new THREE.Mesh(housingGeometry, enamel), true);
     housing.position.set(sign * (halfWidth + RAIL_HOUSING / 2), 0, -0.04);
-    const slot = new THREE.MeshBasicMaterial({ color: PALETTE.ink });
+    const slot = new THREE.MeshBasicMaterial({ color: railRest });
+    const lamps = new THREE.InstancedMesh(lampGeometry, slot, lampCount);
+    const mount = new THREE.Matrix4().makeScale(0.032, 0.057, 0.013);
+    for (let i = 0; i < lampCount; i++) {
+      const y = (i / (lampCount - 1) - 0.5) * (boardHeight - 0.25);
+      lamps.setMatrixAt(i, mount.setPosition(sign * (halfWidth + RAIL_HOUSING * 0.68), y, 0.121));
+    }
     const strip = new THREE.Mesh(slotGeometry, slot);
     strip.position.set(sign * (halfWidth + 0.02), 0, 0.111);
     const haloMaterial = wash(0xffffff, 0);
     const halo = new THREE.Mesh(haloGeometry, haloMaterial);
     halo.position.set(sign * halfWidth, 0, 0.16);
     halo.renderOrder = 30;
-    root.add(housing, strip, halo);
+    root.add(housing, strip, lamps, halo);
     return { slot, haloMaterial, colour: new THREE.Color(PALETTE.ink), glow: 0 };
   };
   const rails: Record<Side, Rail> = { left: makeRail('left'), right: makeRail('right') };
-  const railRest = new THREE.Color(PALETTE.ink);
 
   // Pegs: brass posts set into the glass (one instanced mesh), enamel jewels on the ones that
   // carry parts, and a wash of colour round a post that is hit. Posts are drawn a little slimmer than their collision
@@ -816,7 +824,8 @@ export function createCabinetView(
       backGlowMaterial.color.copy(lastExit);
       backGlowMaterial.opacity = backlight * 0.3;
       glassMaterial.emissive.copy(lastExit).multiplyScalar(0.03 * backlight);
-      glassMaterial.transmission = GLASS_MILK + (1 - GLASS_MILK) * backlight;
+      glassMaterial.color.lerpColors(GLASS_TINT, CLEAR_TINT, backlight);
+      glassMaterial.transmission = REST_TRANSMISSION + (1 - REST_TRANSMISSION) * backlight;
       glassMaterial.roughness = GLASS_ROUGH * (1 - 0.7 * backlight);
 
       if (idle.visible) {

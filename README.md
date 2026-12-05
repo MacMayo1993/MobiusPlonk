@@ -8,7 +8,7 @@ on a Contract: build the machine between rounds and beat ten rising quotas. Each
 Built with TypeScript, three.js and Vite. Portrait mobile first; the browser build is the
 playtest surface.
 
-<img src="docs/screenshot.jpg" alt="The Mint on a phone: chips with tier-coloured bezels drop through brass posts on a milky glass board with the cobalt and vermilion band behind it, over a rack of chips, the chute keys and the Buy chip, Merge, Upgrades and Contract keys" width="440">
+<img src="docs/screenshot.jpg" alt="The Mint on a phone: chips with tier-coloured bezels drop through brass posts on a petrol-green glass board with a gold Möbius engraving and the cobalt and vermilion band behind it, over a rack of chips, the chute keys and the Buy chip, Merge, Upgrades and Contract keys" width="440">
 
 ## Status
 
