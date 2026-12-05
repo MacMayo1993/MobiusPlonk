@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   buildPegs,
   ECONOMY,
+  encodeRun,
   meterFor,
   PARTS,
   START_TALLY,
@@ -148,7 +149,7 @@ describe('end of a Contract', () => {
 });
 
 describe('controller', () => {
-  it('banks clear rewards once, recovers interrupted deposits, and spends them on a permanent hopper', () => {
+  it('banks clear rewards once, recovers interrupted deposits, and spends them on a permanent disc stamp', () => {
     const data = new Map<string, string>();
     let interruptDeposit = false;
     vi.stubGlobal('window', {
@@ -170,41 +171,41 @@ describe('controller', () => {
           const crit = meterFor(controller.run()!).zones.find((zone) => zone.kind === 'crit')!;
           const result = controller.dispatch({ type: 'launch', at: crit.from });
           expect(result.rejected).toBeUndefined();
-          if (result.outcome === 'cleared') return result.mintBrass!;
-          expect(result.mintBrass).toBeUndefined();
+          if (result.outcome === 'cleared') return result.seals!;
+          expect(result.seals).toBeUndefined();
         }
         throw new Error('Did not clear');
       };
       interruptDeposit = true;
-      expect(clear(first)).toBe(70);
+      expect(clear(first)).toBe(2);
       interruptDeposit = false;
       const bank = createMintController(() => 2);
       expect(bank.state().brass).toBe(0);
       const next = createController(bank);
-      expect(bank.state()).toMatchObject({ brass: 70, lifetime: 70, contractBrass: 70 });
+      expect(bank.state()).toMatchObject({ seals: 2, lifetime: 0, contractSeals: 2, brass: 0 });
       next.resume();
       next.dispatch({ type: 'leaveWorkshop' });
-      expect(clear(next)).toBe(170);
-      expect(bank.dispatch({ type: 'upgradeHopper' }).state).toMatchObject({
-        brass: 40,
-        lifetime: 240,
-        hopperLevel: 1,
+      expect(clear(next)).toBe(3);
+      expect(bank.dispatch({ type: 'buyStamp' }).state).toMatchObject({
+        seals: 1,
+        lifetime: 0,
+        stampLevel: 1,
       });
       next.abandon();
       const reopened = createMintController(() => 3);
       const fresh = createController(reopened);
       expect(fresh.resume()).toBeNull();
-      expect(reopened.state()).toMatchObject({ brass: 40, lifetime: 240, hopperLevel: 1 });
+      expect(reopened.state()).toMatchObject({ seals: 1, lifetime: 0, stampLevel: 1 });
       fresh.start(1);
-      expect(clear(fresh)).toBe(70);
-      expect(reopened.state().brass).toBe(110);
+      expect(clear(fresh)).toBe(2);
+      expect(reopened.state().seals).toBe(3);
     } finally {
       vi.unstubAllGlobals();
     }
   });
 
   it.each(['reload', 'resume', 'next command', 'new Contract', 'abandon', 'legacy bank'] as const)(
-    'holds brass when only the Contract write fails and recovers on %s',
+    'holds seals when only the Contract write fails and recovers on %s',
     (recovery) => {
       const data = new Map<string, string>();
       let blockContract = false;
@@ -234,13 +235,13 @@ describe('controller', () => {
         blockContract = true;
         clearOpening();
         expect(data.get('mobius-plonk/run/v1')).toBe(storedRun);
-        expect(mint.state().contractBrass).toBe(0);
+        expect(mint.state().contractSeals).toBe(0);
         expect(JSON.parse(data.get('mobius-plonk/mint/v1')!).mint.brass).toBe(0);
         expect(controller.resume()?.phase).toBe('workshop');
-        expect(mint.state().brass).toBe(0);
+        expect(mint.state().seals).toBe(0);
         if (recovery === 'legacy bank') {
           // Reproduce a pre-fix profile: the Mint has paid the clear, but the run save is stale.
-          mint.dispatch({ type: 'depositContracts', earned: 70 });
+          mint.dispatch({ type: 'depositContracts', earned: 0, seals: 2 });
         }
         blockContract = false;
         if (recovery === 'reload' || recovery === 'legacy bank') {
@@ -248,24 +249,64 @@ describe('controller', () => {
           controller = createController(mint);
         } else if (recovery === 'resume') {
           expect(controller.resume()?.phase).toBe('workshop');
-          expect(mint.state().brass).toBe(70);
+          expect(mint.state().seals).toBe(2);
         } else if (recovery === 'next command') {
           controller.dispatch({ type: 'leaveWorkshop' });
-          expect(mint.state().brass).toBe(70);
+          expect(mint.state().seals).toBe(2);
         } else if (recovery === 'abandon') {
           controller.abandon();
-          expect(mint.state().brass).toBe(70);
+          expect(mint.state().seals).toBe(2);
         }
         controller.start(1);
         clearOpening();
-        const total = recovery === 'reload' ? 70 : 140;
-        expect(mint.state()).toMatchObject({ brass: total, contractBrass: total, lifetime: total });
-        expect(JSON.parse(data.get('mobius-plonk/run/v1')!).mintBrassEarned).toBe(total);
+        const total = recovery === 'reload' ? 2 : 4;
+        expect(mint.state()).toMatchObject({
+          seals: total,
+          contractSeals: total,
+          lifetime: 0,
+          brass: 0,
+        });
+        expect(JSON.parse(data.get('mobius-plonk/run/v1')!).sealsEarned).toBe(total);
       } finally {
         vi.unstubAllGlobals();
       }
     },
   );
+
+  it('recovers unpaid legacy brass and refunds a seal purchase if the Mint write fails', () => {
+    const data = new Map([['mobius-plonk/run/v1', encodeRun(null, 70, 5)]]);
+    let blocked = false;
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => data.get(key) ?? null,
+        setItem(key: string, value: string) {
+          if (blocked && key === 'mobius-plonk/mint/v1') throw new Error('Quota');
+          data.set(key, value);
+        },
+      },
+    });
+    try {
+      const mint = createMintController(() => 1);
+      createController(mint);
+      expect(mint.state()).toMatchObject({ brass: 70, lifetime: 70, seals: 5 });
+      blocked = true;
+      for (const command of [
+        { type: 'buyStamp' },
+        { type: 'selectSkin', skin: 'aurora' },
+        { type: 'buyDouble', now: 2000 },
+      ] as const) {
+        expect(mint.dispatch(command).rejected).toBeTruthy();
+        expect(mint.state()).toMatchObject({ seals: 5, stampLevel: 0, doubleUntil: 0, skin: null });
+      }
+      blocked = false;
+      expect(mint.dispatch({ type: 'buyStamp' }).state.seals).toBe(1);
+      const reloaded = createMintController(() => 2);
+      createController(reloaded);
+      expect(reloaded.state()).toMatchObject({ brass: 70, seals: 1, stampLevel: 1 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it('runs commands through step and refuses what step refuses', () => {
     // No browser storage here: saving fails quietly and play goes on.

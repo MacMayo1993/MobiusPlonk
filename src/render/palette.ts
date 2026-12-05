@@ -88,6 +88,13 @@ export interface ChipFinish {
   readonly solid?: string;
 }
 
+export function mintFinish(tier: number, skin: 'aurora' | 'porcelain' | null): number {
+  return skin === 'aurora'
+    ? TIER_FINISHES.length - 2
+    : skin === 'porcelain'
+      ? TIER_FINISHES.length - 1
+      : tier;
+}
 export const TIER_FINISHES: readonly ChipFinish[] = [
   { metal: 0xb06a3b, roughness: 0.5, ring: ['#d08a52'], glow: 0 }, // bronze
   { metal: 0xd9dee6, roughness: 0.32, ring: ['#eef2f7'], glow: 0 }, // silver
@@ -98,6 +105,8 @@ export const TIER_FINISHES: readonly ChipFinish[] = [
   { metal: 0x9fc9b0, roughness: 0.25, ring: ['#25d47c'], glow: 0.4 }, // emerald
   { metal: 0xf4f8ff, roughness: 0.12, ring: ['#e9fbff'], glow: 0.6 }, // diamond
   { metal: 0x2a2f3a, roughness: 0.15, ring: ['#4d8dff', '#ff6a3d'], glow: 0.7 }, // möbius
+  { metal: 0x355b56, roughness: 0.21, ring: ['#41e6b5', '#a883ef'], glow: 0.46 },
+  { metal: 0xf3eee4, roughness: 0.16, ring: ['#fff8ea', '#2345ad'], glow: 0.17 },
 ];
 
 /**

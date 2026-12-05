@@ -1,3 +1,4 @@
+import { sealShop } from '../ui/sealShop.ts';
 import { specialFinish } from '../render/finishes.ts';
 import {
   chuteX,
@@ -33,7 +34,13 @@ import {
 import type * as THREE from 'three';
 import { createHaptics } from '../audio/haptics.ts';
 import { createSound, type UiCue } from '../audio/sound.ts';
-import { hopperInterval, levelFor, findMerge, type MintCommand } from '../meta/mint.ts';
+import {
+  doubleActive,
+  hopperInterval,
+  levelFor,
+  findMerge,
+  type MintCommand,
+} from '../meta/mint.ts';
 import { createCabinetView } from '../render/cabinetView.ts';
 import { cabinetFrame } from '../render/coords.ts';
 import { createDirector } from '../render/director.ts';
@@ -43,7 +50,7 @@ import { createMotes } from '../render/fx/motes.ts';
 import { createParticles } from '../render/fx/particles.ts';
 import { createPopups } from '../render/fx/popups.ts';
 import { createMobiusBand } from '../render/mobiusBand.ts';
-import { NEGA_FINISH, PART_COLORS } from '../render/palette.ts';
+import { mintFinish, NEGA_FINISH, PART_COLORS } from '../render/palette.ts';
 import { nearestByX, nearestPeg, screenDistance } from '../render/picking.ts';
 import { createPlayback } from '../render/playback.ts';
 import type { Prefs } from '../render/prefs.ts';
@@ -328,6 +335,18 @@ function main(): void {
     onMove: (from, to) => mintCommand({ type: 'move', from, to }, 'click'),
     onUpgrade: (id) => mintCommand({ type: UPGRADE_COMMANDS[id] }, 'buy'),
     onContract: () => openContracts(),
+    onSealShop: () => {
+      const shop = sealShop(
+        () => mint.state(),
+        (cmd) => mintCommand(cmd, 'buy'),
+      );
+      const timer = window.setInterval(shop.update, 1000);
+      modals.open({
+        title: 'Seal shop',
+        body: shop.body,
+        onClose: () => window.clearInterval(timer),
+      });
+    },
   });
   document.getElementById('hud-top')!.append(mintView.top);
   bottom.append(mintView.bottom);
@@ -408,7 +427,9 @@ function main(): void {
       const next = nextSlot();
       view.setSelectedChute(mint.state().chute);
       view.setIdleDiscVisible(next !== null);
-      if (next !== null) view.setIdleFinish(mint.state().rack[next] ?? undefined);
+      if (next !== null)
+        view.setIdleFinish(mintFinish(mint.state().rack[next]!, mint.state().skin));
+      view.setIdleCount(doubleActive(mint.state(), Date.now()) ? 2 : 1);
     } else {
       if (!meter) {
         view.setIdleFinish(undefined);
@@ -549,10 +570,10 @@ function main(): void {
       return;
     }
     const drop = result.drop;
-    const brass = brassText(result.mintBrass ?? 0);
+    const seals = result.seals ?? 0;
     const rewardLabel = result.rewardPendingSave
-      ? `${brass} brass pending save`
-      : `+${brass} Mint brass`;
+      ? `${seals} seals pending save`
+      : `+${seals} seals`;
     const zone = result.aim?.zone ?? null;
     liveLit = [...(before.boardMemory?.lit ?? [])];
     playing = 'run';
@@ -897,7 +918,7 @@ function main(): void {
       chute: state.chute,
       chutes: cabinet.chutes,
       action: nextSlot() === null ? 'wait' : 'drop',
-      twin: false,
+      twin: doubleActive(state, Date.now()),
       chutesEnabled: true,
     });
     mintView.update(
@@ -951,11 +972,11 @@ function main(): void {
     const slot = nextSlot();
     if (slot === null) return;
     const tier = mint.state().rack[slot]!;
-    const result = mint.dispatch({ type: 'drop', slot });
+    const result = mint.dispatch({ type: 'drop', slot, now: Date.now() });
     if (result.rejected || !result.drop || result.brass === undefined) return;
     lastSlot = slot;
     hopperWait = hopperInterval(mint.state().hopperLevel) / 1000;
-    const lane = flights.launch(result.drop, tier, {
+    const lane = flights.launch(result.drop, mintFinish(tier, result.state.skin), {
       onEvent: (event, at) => {
         director.onEvent(event);
         if (event.kind === 'bin') landingAt.set(at, view.binPosition(event.row, event.bin));

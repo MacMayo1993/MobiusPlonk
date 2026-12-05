@@ -6,6 +6,16 @@ two disagree.
 
 ## 2026-12-05
 
+### Contract seals and the Mint shop (rules 0.11.0)
+
+A clear pays one seal plus the round number, capped at ten seals per clear in both Contract and Endless. Workshop cash still pays separately. Existing brass and previously earned brass awaiting a deposit keep their value. New clears go to a separate seal wallet after the Contract save succeeds.
+
+| Purchase           | Seal price | Mine effect                                                                                                                                                                     |
+| ------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Disc stamp         | 4 / 8 / 12 | Three permanent ranks. Each adds 2 brass per chip released, including the second chip during double discs.                                                                      |
+| Aurora / Porcelain | 3 / 5      | Permanent finishes, equip or switch back to tier metal for free.                                                                                                                |
+| Double discs       | 2          | Two discs launch from each occupied rack slot per drop for two real hours. Away earnings use the two-disc calibration only for time within the boost and the ordinary away cap. |
+
 ### Workshop discs, pegs and relics (rules 0.10.0)
 
 The Workshop now stocks four single-use discs. One purchase loads the lead chip of the next drop. Extra chips from a crit, Twin Hopper or Splitter Prism keep their ordinary finish. Undo refunds the purchase, and continuing a saved Contract keeps the loaded chip.

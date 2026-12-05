@@ -40,8 +40,23 @@ export function createMintController(newSeed: () => number): MintController {
       }
       const result = mintStep(current, command);
       if (result.rejected) return result;
-      current = result.state;
-      persist();
+      if (
+        command.type === 'buyStamp' ||
+        command.type === 'buyDouble' ||
+        command.type === 'selectSkin'
+      ) {
+        const text = encodeMint(result.state);
+        if (!writeText(SAVE_KEY, text))
+          return {
+            state: current,
+            rejected: 'Could not save this purchase. Your seals are still available.',
+          };
+        savedText = text;
+        current = result.state;
+      } else {
+        current = result.state;
+        persist();
+      }
       return result;
     },
   };

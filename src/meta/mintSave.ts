@@ -12,7 +12,7 @@ import {
   TIERS,
   type PartId,
 } from '../core/index.ts';
-import type { MintState } from './mint.ts';
+import { SEAL_SHOP, type MintState } from './mint.ts';
 
 export const MINT_SCHEMA = 1;
 
@@ -28,7 +28,17 @@ const isPart = (value: unknown): value is PartId =>
   typeof value === 'string' && Object.hasOwn(PARTS, value);
 
 /** Fields added after the first Mint saves, with the value an older save gets. */
-const LATER_FIELDS = { shiftLevel: 0, seenAt: 0, contractBrass: 0 } as const;
+const LATER_FIELDS = {
+  shiftLevel: 0,
+  seenAt: 0,
+  contractBrass: 0,
+  seals: 0,
+  contractSeals: 0,
+  stampLevel: 0,
+  skins: [],
+  skin: null,
+  doubleUntil: 0,
+} as const;
 
 /** The Mint in `text`, or null if it is not a save this version can read. */
 export function decodeMint(text: string): MintState | null {
@@ -47,6 +57,10 @@ export function decodeMint(text: string): MintState | null {
     'chute',
     'brass',
     'contractBrass',
+    'contractSeals',
+    'seals',
+    'stampLevel',
+    'doubleUntil',
     'lifetime',
     'chipsBought',
     'hopperLevel',
@@ -61,6 +75,17 @@ export function decodeMint(text: string): MintState | null {
   if ((mint.hopperLevel as number) > MINT.hopper.maxLevel) return null;
   if ((mint.polishLevel as number) > MINT.polish.maxLevel) return null;
   if ((mint.shiftLevel as number) > MINT.shift.maxLevel) return null;
+  if (
+    (mint.seals as number) > (mint.contractSeals as number) ||
+    (mint.stampLevel as number) > SEAL_SHOP.stampPrices.length
+  )
+    return null;
+  if (
+    !Array.isArray(mint.skins) ||
+    !mint.skins.every((id) => typeof id === 'string' && Object.hasOwn(SEAL_SHOP.skins, id)) ||
+    (mint.skin !== null && !mint.skins.includes(mint.skin))
+  )
+    return null;
   const pegCount = buildPegs(cabinet).length;
   const placements = mint.placements;
   if (

@@ -1,6 +1,6 @@
 import {
   decodeRun,
-  decodeMintBrassEarned,
+  decodeRewardEarned,
   encodeRun,
   startContract,
   step,
@@ -43,34 +43,37 @@ export function createController(mint: MintController): Controller {
 
   let savedText = readText(SAVE_KEY);
   let sessionText = savedText;
-  let earned = decodeMintBrassEarned(savedText);
+  let earned = decodeRewardEarned(savedText, 'sealsEarned');
+  let legacyBrass = decodeRewardEarned(savedText, 'mintBrassEarned');
   // Only a durable Contract total can authorize a Mint deposit.
-  const deposit = (durableTotal: number): void => {
-    if (durableTotal > mint.state().contractBrass)
-      mint.dispatch({ type: 'depositContracts', earned: durableTotal });
+  const deposit = (durableTotal: number, brass: number): void => {
+    if (durableTotal > mint.state().contractSeals || brass > mint.state().contractBrass)
+      mint.dispatch({ type: 'depositContracts', earned: brass, seals: durableTotal });
   };
-  deposit(earned);
+  deposit(earned, legacyBrass);
 
   const refresh = (): void => {
     const latest = readText(SAVE_KEY);
-    const durableTotal = decodeMintBrassEarned(latest);
+    const durableTotal = decodeRewardEarned(latest, 'sealsEarned');
+    const brass = decodeRewardEarned(latest, 'mintBrassEarned');
     if (latest !== savedText) {
       savedText = latest;
       sessionText = latest;
       earned = durableTotal;
+      legacyBrass = brass;
     }
-    deposit(durableTotal);
+    deposit(durableTotal, brass);
   };
 
   const saveSession = (): boolean => {
     if (sessionText === null || !writeText(SAVE_KEY, sessionText)) return false;
     savedText = sessionText;
-    deposit(earned);
+    deposit(earned, legacyBrass);
     return true;
   };
 
   const persist = (run: RunState | null): boolean => {
-    sessionText = encodeRun(run?.phase === 'lost' ? null : run, earned);
+    sessionText = encodeRun(run?.phase === 'lost' ? null : run, legacyBrass, earned);
     return saveSession();
   };
 
@@ -87,7 +90,8 @@ export function createController(mint: MintController): Controller {
       refresh();
       // Older versions could bank a clear whose Contract write failed. A fresh run earns
       // from the already-paid total, even if that older Contract save is behind.
-      earned = Math.max(earned, mint.state().contractBrass);
+      earned = Math.max(earned, mint.state().contractSeals);
+      legacyBrass = Math.max(legacyBrass, mint.state().contractBrass);
       current = startContract(seed);
       records = startedContract(records);
       saveRecords(records);
@@ -111,7 +115,7 @@ export function createController(mint: MintController): Controller {
       const result = step(current, command);
       if (result.rejected) return { ...result, newRecords: [] };
       current = result.state;
-      earned += result.mintBrass ?? 0;
+      earned += result.seals ?? 0;
       const saved = persist(current);
       const newRecords: RecordKey[] = [];
       if (result.drop) {
@@ -127,7 +131,7 @@ export function createController(mint: MintController): Controller {
           if (records[key] > before[key] && before[key] > 0) newRecords.push(key);
         }
       }
-      return { ...result, newRecords, rewardPendingSave: !saved && !!result.mintBrass };
+      return { ...result, newRecords, rewardPendingSave: !saved && !!result.seals };
     },
     abandon() {
       current = null;
