@@ -1,6 +1,19 @@
-import { PHYSICS, type Cabinet, type DropResult, type LedgerEvent } from '../core/index.ts';
+import {
+  PHYSICS,
+  RESOLUTION,
+  type Cabinet,
+  type DropResult,
+  type LedgerEvent,
+} from '../core/index.ts';
 import { prepareTracks, sampleTracks } from './dropTracks.ts';
 import type { DiscState, DiscsView } from './discsView.ts';
+
+/**
+ * Each drop's discs are drawn as `drop × DROP_STRIDE + disc id`, so a round's drops never share
+ * a disc id and the chips they land can rest on the board together. The counter restarts with
+ * each round, which keeps the pool of chip objects bounded.
+ */
+const DROP_STRIDE = RESOLUTION.maxLiveDiscs + 2;
 
 export interface PlaybackHandlers {
   onEvent(event: LedgerEvent): void;
@@ -12,6 +25,8 @@ export interface Playback {
   start(result: DropResult, handlers: PlaybackHandlers, finish?: number): void;
   /** Jump to the settled result: the outcome is already decided (GDD §3). */
   skip(): void;
+  /** Sweep the chips this round's earlier drops left resting, and restart the id counter. */
+  clearResting(): void;
   setSpeed(speed: number): void;
   isPlaying(): boolean;
   update(dt: number): void;
@@ -29,6 +44,9 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
   let nextEvent = 0;
   let speed = 1;
   let tracks: ReturnType<typeof prepareTracks> = [];
+  /** Chips landed by this round's earlier drops; they stay on the board until it is swept. */
+  const resting: DiscState[] = [];
+  let drop = 0;
 
   const emitUntil = (tick: number): void => {
     while (result && nextEvent < result.ledger.length && result.ledger[nextEvent]!.tick <= tick) {
@@ -40,6 +58,10 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
   const end = (): void => {
     if (!result) return;
     emitUntil(Infinity);
+    // Hand this drop's landed chips to the resting set before the tracks go, so they keep their
+    // place in the bins while the next drop plays.
+    sampleTracks(tracks, Infinity, resting);
+    tracks = [];
     draw(Infinity);
     const done = result;
     const h = handlers;
@@ -51,20 +73,26 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
   const draw = (tick = playhead): void => {
     const states: DiscState[] = [];
     sampleTracks(tracks, tick, states);
-    discs.sync(states);
+    discs.sync(resting.length ? states.concat(resting) : states);
   };
 
   return {
     start(next, nextHandlers, nextFinish) {
       result = next;
       handlers = nextHandlers;
-      tracks = prepareTracks(cabinet, next, nextFinish);
+      tracks = prepareTracks(cabinet, next, nextFinish, drop * DROP_STRIDE);
+      drop++;
       playhead = 0;
       nextEvent = 0;
       emitUntil(0);
       draw();
     },
     skip: end,
+    clearResting() {
+      resting.length = 0;
+      drop = 0;
+      discs.sync([]);
+    },
     setSpeed(next) {
       speed = next;
     },

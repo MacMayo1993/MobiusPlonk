@@ -18,7 +18,7 @@ function scene() {
 }
 
 describe('payout slab landings', () => {
-  it('parks each chip as it lands, including an early finisher, and clears on the next launch', () => {
+  it('parks each chip as it lands and keeps the round’s chips until the board is swept', () => {
     const view = scene();
     const playback = createPlayback(view, cabinet);
     const handlers = { onFinish: vi.fn(), onEvent: vi.fn() };
@@ -39,12 +39,22 @@ describe('payout slab landings', () => {
         true,
       );
     }
-    const rested = view.shown();
+    // A later drop in the same round leaves the earlier chips where they landed, under disc ids
+    // of its own, so a round's payouts pile up in the bins.
+    const rested = [...view.shown()];
     playback.start(drop, handlers, NEGA_FINISH);
-    expect(view.shown().some((d) => d.resting)).toBe(false);
+    expect(view.shown()).toEqual(expect.arrayContaining(rested));
     playback.skip();
-    expect(view.shown()).toEqual(rested);
+    const parked = view.shown().filter((d) => d.resting);
+    expect(parked).toHaveLength(rested.length * 2);
+    expect(new Set(parked.map((d) => d.id)).size).toBe(parked.length);
     expect(handlers.onFinish).toHaveBeenCalledTimes(2);
+    // Sweeping the board for the workshop takes them all, and restarts the id counter.
+    playback.clearResting();
+    expect(view.shown()).toEqual([]);
+    playback.start(drop, handlers, NEGA_FINISH);
+    const byId = (ids: readonly number[]): number[] => [...ids].sort((a, b) => a - b);
+    expect(byId(view.shown().map((d) => d.id))).toEqual(byId(rested.map((d) => d.id)));
   });
 
   it('keeps concurrent Mint finishes visible, credits each lane once, and clears on exit', () => {

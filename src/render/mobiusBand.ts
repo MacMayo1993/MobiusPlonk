@@ -78,8 +78,13 @@ const TRAIL_SAMPLES = 48;
 /** Tunnel frames along the band, and how far each stands off the band's surface. */
 const FRAMES = 36;
 const FRAME_DEPTH = 0.34;
-/** Resting colours: the frames are warm grey steel, the edges brass. */
-const FRAME_REST = new THREE.Color(0x9c917e);
+/**
+ * Resting colours: the edges are brass, and the frames sit a shade under the room behind them,
+ * so at rest the tunnel is a faint tracery rather than a row of grey bars. Their material is
+ * unlit, so this colour is what reaches the screen; a ghost lerps them the whole way to its
+ * face colour, and the quieter rest makes that arrival land harder.
+ */
+const FRAME_REST = new THREE.Color(0xdcd5c6);
 const EDGE_REST = new THREE.Color(PALETTE.brass);
 /** The brass edges brighten toward this while a ghost rides. */
 const EDGE_LIT = new THREE.Color(0xffe7ad);
