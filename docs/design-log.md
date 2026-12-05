@@ -77,6 +77,23 @@ With the type system in place, three things were still under-executed.
   weight. The Contract is the Mint's one outward action, so it takes the ink fill that already
   means "go" on Drop and Enter the Mint.
 
+### The case is dark, because glass needs something to read against
+
+Every glass element added to the board — the cover, the casing round the band, the slab itself —
+was invisible, and the reason was the palette, not the material. Pale enamel on a pale room
+gives glass nothing to catch against: its edges and highlights are the same value as what is
+behind them, so there is nothing to see. The band's cobalt and vermilion washed out for the
+same reason.
+
+The casing is a dark moulded plate now. The cover reads because its edges do: seen through its
+thickness glass is green-cyan and far denser than its face, so the pane carries that colour on
+its four sides and the flat front stays near-clear. Against the dark case the board is a lit
+field, the steel pins carry, and the band's two colours are the strongest thing on screen —
+which is right, because the face is the rules.
+
+This is the one place the enamel-and-paper direction gives way. Everything printed — the HUD,
+the workshop, the cards — is unchanged; it is the apparatus itself that is dark.
+
 ### One casing, wrapped round the whole loop
 
 The board sat in a frame that stopped at its own edge, and the band ran through 36 separate

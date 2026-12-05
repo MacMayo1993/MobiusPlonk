@@ -25,7 +25,7 @@ import { SLAB_Z, type CabinetFrame } from './coords.ts';
 import { CHIP_GROW, DISC_Z } from './discsView.ts';
 import { createPegFlares } from './fx/pegFlares.ts';
 import { createPegMarks, type PegMark } from './fx/pegMarks.ts';
-import { brassMaterial, enamelMaterial } from './materials.ts';
+import { brassMaterial, caseMaterial } from './materials.ts';
 import {
   FACE_GLOW,
   HAZARD_COLORS,
@@ -155,8 +155,11 @@ const BIN_LIGHT: Record<BinSpec['effect']['kind'], number> = {
 };
 
 /**
- * The cabinet: a slab of clear glass between pale enamel rails, so the Möbius band behind it is
- * always in view. Brass posts run through the glass; parts sit on them as enamel jewels. The
+ * The cabinet: a ruled glass slab in a dark moulded case, under a cover pane, so the Möbius
+ * band behind it is always in view. The case is dark because glass cannot read against a
+ * background of its own value: pale on pale left the cover's edges and highlights nothing to
+ * catch against, and the band's colour washed out. Steel pins run through the glass, tinted
+ * back to brass where one carries a part, and parts sit on them as enamel jewels. The
  * markings are printed on the glass in ink. Bins are tinted glass cells with a coloured strip
  * each; the idle disc hangs over its chute with an aiming beam.
  *
@@ -174,7 +177,7 @@ export function createCabinetView(
   const glow = glowTexture();
 
   const brass = brassMaterial();
-  const enamel = enamelMaterial();
+  const casePlate = caseMaterial();
   const wash = (colour: number, opacity = 1, map: THREE.Texture = glow) =>
     new THREE.MeshBasicMaterial({
       map,
@@ -252,7 +255,7 @@ export function createCabinetView(
   const capGeometry = new THREE.BoxGeometry(capWidth, 0.16, caseDepth);
   const inlayGeometry = new THREE.BoxGeometry(capWidth, 0.014, 0.012);
   for (const sign of [1, -1]) {
-    const cap = shadowed(new THREE.Mesh(capGeometry, enamel), true);
+    const cap = shadowed(new THREE.Mesh(capGeometry, casePlate), true);
     cap.position.set(0, sign * (halfHeight + 0.08), caseZ);
     // The inlay runs along the front lip of the casing, so the lip has a visible edge.
     const inlay = new THREE.Mesh(inlayGeometry, brass);
@@ -270,7 +273,7 @@ export function createCabinetView(
   for (let i = 0; i < haloUv.count; i++) haloUv.setY(i, 0.5);
   const makeRail = (side: Side): Rail => {
     const sign = side === 'left' ? -1 : 1;
-    const housing = shadowed(new THREE.Mesh(housingGeometry, enamel), true);
+    const housing = shadowed(new THREE.Mesh(housingGeometry, casePlate), true);
     housing.position.set(sign * (halfWidth + RAIL_HOUSING / 2), 0, caseZ);
     const slot = new THREE.MeshBasicMaterial({ color: PALETTE.ink });
     const strip = new THREE.Mesh(slotGeometry, slot);
@@ -287,21 +290,39 @@ export function createCabinetView(
   // The cover: a real pane set into the casing in front of the pins, so the board is seen
   // through glass. It carries no transmission — a second transmissive layer would cost another
   // full scene pass — and reads as glass from its specular highlight and the sheen across it.
-  const cover = new THREE.Mesh(
-    new THREE.BoxGeometry(capWidth, boardHeight + 0.32, 0.028),
-    new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      metalness: 0,
-      roughness: 0.06,
-      transparent: true,
-      opacity: 0.1,
-      clearcoat: 1,
-      clearcoatRoughness: 0.04,
-      ior: 1.5,
-      specularIntensity: 1,
-      depthWrite: false,
-    }),
-  );
+  const pane = new THREE.MeshPhysicalMaterial({
+    color: 0xeaf4f6,
+    metalness: 0,
+    roughness: 0.05,
+    transparent: true,
+    opacity: 0.14,
+    clearcoat: 1,
+    clearcoatRoughness: 0.03,
+    ior: 1.5,
+    specularIntensity: 1,
+    depthWrite: false,
+  });
+  // A pane is read from its edges: seen through its thickness, glass is green-cyan and far
+  // denser than its face. Without them the cover was a flat film nobody could see.
+  const paneEdge = new THREE.MeshPhysicalMaterial({
+    color: 0x9fd6cf,
+    metalness: 0,
+    roughness: 0.08,
+    transparent: true,
+    opacity: 0.85,
+    clearcoat: 1,
+    ior: 1.5,
+    specularIntensity: 1,
+  });
+  // BoxGeometry material order is +x, -x, +y, -y, +z, -z: the four sides are the glass edge.
+  const cover = new THREE.Mesh(new THREE.BoxGeometry(capWidth, boardHeight + 0.32, 0.05), [
+    paneEdge,
+    paneEdge,
+    paneEdge,
+    paneEdge,
+    pane,
+    pane,
+  ]);
   // The casing's shadow thrown into its own cavity, over the slab and under the pins.
   const cavityShadow = new THREE.Mesh(
     new THREE.PlaneGeometry(boardWidth, boardHeight),

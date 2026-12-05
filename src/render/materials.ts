@@ -16,6 +16,22 @@ export function brassMaterial(): THREE.MeshStandardMaterial {
 }
 
 /** The cabinet's frame: pale enamel over steel, glossy. */
+/**
+ * The casing: a dark moulded plate. Everything here used to be pale enamel on a pale room, and
+ * glass cannot read against a background of its own value — its edges and highlights had nothing
+ * to catch against, so every glass element was invisible. Dark gives the cover something to sit
+ * on, and makes the band's cobalt and vermilion carry instead of washing out.
+ */
+export function caseMaterial(): THREE.MeshPhysicalMaterial {
+  return new THREE.MeshPhysicalMaterial({
+    color: 0x2f343d,
+    metalness: 0.1,
+    roughness: 0.42,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.18,
+  });
+}
+
 export function enamelMaterial(): THREE.MeshPhysicalMaterial {
   return new THREE.MeshPhysicalMaterial({
     color: PALETTE.enamel,
