@@ -5,7 +5,7 @@ import {
   type DropResult,
   type LedgerEvent,
 } from '../core/index.ts';
-import { prepareTracks, sampleTracks } from './dropTracks.ts';
+import { offsetDiscIds, prepareTracks, sampleTracks } from './dropTracks.ts';
 import type { DiscState, DiscsView } from './discsView.ts';
 
 /**
@@ -42,14 +42,6 @@ interface Flight {
   nextEvent: number;
 }
 
-function inLane(event: LedgerEvent, lane: number): LedgerEvent {
-  if (!('discId' in event)) return event;
-  const base = lane * LANE_STRIDE;
-  if (event.kind === 'split')
-    return { ...event, discId: base + event.discId, twinId: base + event.twinId };
-  return { ...event, discId: base + event.discId };
-}
-
 export function createFlights(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet): Flights {
   const flights: Flight[] = [];
   // Keep finished lanes on display until the next chip is released.
@@ -58,7 +50,10 @@ export function createFlights(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet):
   const emitUntil = (flight: Flight, tick: number): void => {
     const { ledger } = flight.result;
     while (flight.nextEvent < ledger.length && ledger[flight.nextEvent]!.tick <= tick) {
-      flight.handlers.onEvent(inLane(ledger[flight.nextEvent]!, flight.lane), flight.lane);
+      flight.handlers.onEvent(
+        offsetDiscIds(ledger[flight.nextEvent]!, flight.lane * LANE_STRIDE),
+        flight.lane,
+      );
       flight.nextEvent++;
     }
   };

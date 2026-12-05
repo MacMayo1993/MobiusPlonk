@@ -5,7 +5,7 @@ import {
   type DropResult,
   type LedgerEvent,
 } from '../core/index.ts';
-import { prepareTracks, sampleTracks } from './dropTracks.ts';
+import { offsetDiscIds, prepareTracks, sampleTracks } from './dropTracks.ts';
 import type { DiscState, DiscsView } from './discsView.ts';
 
 /**
@@ -16,6 +16,7 @@ import type { DiscState, DiscsView } from './discsView.ts';
 const DROP_STRIDE = RESOLUTION.maxLiveDiscs + 2;
 
 export interface PlaybackHandlers {
+  /** A ledger event, with disc ids already moved onto the ids this drop's discs are drawn as. */
   onEvent(event: LedgerEvent): void;
   onFinish(result: DropResult): void;
 }
@@ -47,10 +48,12 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
   /** Chips landed by this round's earlier drops; they stay on the board until it is swept. */
   const resting: DiscState[] = [];
   let drop = 0;
+  /** The current drop's `drop × DROP_STRIDE`: its tracks and its events both use it. */
+  let base = 0;
 
   const emitUntil = (tick: number): void => {
     while (result && nextEvent < result.ledger.length && result.ledger[nextEvent]!.tick <= tick) {
-      handlers?.onEvent(result.ledger[nextEvent]!);
+      handlers?.onEvent(offsetDiscIds(result.ledger[nextEvent]!, base));
       nextEvent++;
     }
   };
@@ -80,7 +83,8 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
     start(next, nextHandlers, nextFinish) {
       result = next;
       handlers = nextHandlers;
-      tracks = prepareTracks(cabinet, next, nextFinish, drop * DROP_STRIDE);
+      base = drop * DROP_STRIDE;
+      tracks = prepareTracks(cabinet, next, nextFinish, base);
       drop++;
       playhead = 0;
       nextEvent = 0;

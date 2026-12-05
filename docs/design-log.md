@@ -16,11 +16,14 @@ bins until the round ends.
   to `discsView.sync` alongside the live drop, the same way `flights.ts` already does for the
   Mint's concurrent chips. No rule, seed or ledger is touched, and outcomes are unchanged.
 - **Ids.** Each drop's discs are drawn as `drop × DROP_STRIDE + disc id`, so drops in a round
-  never share a disc. The counter restarts when the board is swept, which keeps the pool of
-  chip objects bounded.
+  never share a disc. Its ledger events reach the director with the same offset (twins
+  included), as the Mint's lanes already did, so a band ride hides the chip in flight and
+  effects find it, not a chip an earlier drop left resting. The counter restarts when the board
+  is swept, which keeps the pool of chip objects bounded.
 - **Swept** when the round ends, after the Round cleared banner, so the workshop and its
   placement previews start from a clear slab; also on any move between the Mint, a Contract and
-  the title screen.
+  the title screen, and before each attract-mode drop behind the title menu, which no round
+  end ever sweeps.
 
 ### Three faces, one job each
 

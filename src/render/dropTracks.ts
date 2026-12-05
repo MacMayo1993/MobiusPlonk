@@ -1,4 +1,10 @@
-import { playWidth, type Cabinet, type DiscTrack, type DropResult } from '../core/index.ts';
+import {
+  playWidth,
+  type Cabinet,
+  type DiscTrack,
+  type DropResult,
+  type LedgerEvent,
+} from '../core/index.ts';
 import type { DiscState } from './discsView.ts';
 import { trackFinish } from './finishes.ts';
 
@@ -42,6 +48,18 @@ export function prepareTracks(
     };
     return { track, id, finish, landing: { tick: bin.tick, state } };
   });
+}
+
+/**
+ * A ledger event with its disc ids moved by the same `base` its tracks were prepared with, so
+ * an effect that looks a disc up by id (its position, hiding it for a band ride) finds the chip
+ * this drop is drawing, not one an earlier drop left resting under the raw id.
+ */
+export function offsetDiscIds(event: LedgerEvent, base: number): LedgerEvent {
+  if (base === 0 || !('discId' in event)) return event;
+  if (event.kind === 'split')
+    return { ...event, discId: base + event.discId, twinId: base + event.twinId };
+  return { ...event, discId: base + event.discId };
 }
 
 /** Sample both live paths and the chips already resting in this drop's payout row. */
