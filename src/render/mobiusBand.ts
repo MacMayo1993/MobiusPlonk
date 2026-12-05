@@ -124,9 +124,10 @@ export function createMobiusBand(
   // half the size of the front, and the twist happens near the vanishing point.
   const depth = 13;
   const reach = 0.72; // how far each loop bulges out past its rail
-  // Narrower than the board is tall, so the casing around it tucks in behind the board's own
-  // case at the rails instead of poking out past it top and bottom.
-  const halfWidth = frame.worldHeight * 0.4;
+  // Exactly the board's height, so the band is flush with the slot it leaves from: board and
+  // band are one surface. The casing round it still clears the board's own case, which stands
+  // 0.16 proud against the casing's 0.065.
+  const halfWidth = frame.worldHeight / 2;
   const centreY = 0;
 
   // Centreline, sampled densely then resampled by arc length so s is uniform along the band.
@@ -262,7 +263,10 @@ export function createMobiusBand(
   // its edges and open on the outward face, so the band runs through an enclosure and the board
   // is the window in its front straight. This replaces a row of separate frames, which read as
   // loose boxes floating beside the board rather than as one object wrapping the loop.
-  const caseLip = halfWidth + 0.05;
+  // Seated on the band's own edge rather than standing 0.05 proud of it: the gap left the rim,
+  // the glass and the board's case stacked within a few hundredths at the junction, which is
+  // what was fighting and smearing there. The rim now overlaps the band's edge, as a rim should.
+  const caseLip = halfWidth;
   const casePositions: number[] = [];
   const caseIndices: number[] = [];
   {
@@ -333,7 +337,10 @@ export function createMobiusBand(
         sampleAt(s, across, width).normalize();
         off.crossVectors(along, width).normalize();
         sampleAt(s, centre, at);
-        seat.copy(at).addScaledVector(width, edge * caseLip);
+        // Seated so the rim's outer face is flush with the band's edge, not centred on it.
+        // Centred, it stood railT/2 proud, and from an off-axis camera that half-thickness
+        // projected above the board's case and broke the line at the corners.
+        seat.copy(at).addScaledVector(width, edge * (caseLip - railT / 2));
         for (const [dw, doff] of [
           [1, 1],
           [1, -1],

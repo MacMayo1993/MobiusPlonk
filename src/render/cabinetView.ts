@@ -241,7 +241,10 @@ export function createCabinetView(
   // that left. It sits behind the band, so the band stands out against it.
   const backGlowMaterial = wash(FACE_GLOW[0], 0);
   const backGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(boardWidth * 2.6, boardHeight * 1.8),
+    // Scaled with the distance it moved: it sat at z = -4.2 and now sits behind the band's far
+    // straight, so at the old size it read as a rectangle hanging in the room during a ride
+    // rather than as a wash behind everything.
+    new THREE.PlaneGeometry(boardWidth * 4.6, boardHeight * 3.2),
     backGlowMaterial,
   );
   // Behind the band's far straight, which now runs well back; in front of it the glow would
