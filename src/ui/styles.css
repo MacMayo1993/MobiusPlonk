@@ -2637,6 +2637,17 @@ body[data-phase='mint'] .bin-label {
 
 /* ---------------------------------------------------------------- wider screens */
 
+/*
+ * Portrait phones are the target and never reach this cap. On anything wider it was holding the
+ * whole app — and so the board the camera frames inside it — to a narrow column with dead room
+ * either side. It now grows with the viewport until the board's own height becomes the limit.
+ */
+@media (min-width: 620px) {
+  #app {
+    max-width: min(820px, calc(100dvh * 0.72));
+  }
+}
+
 @media (min-width: 700px) {
   .tally-value {
     font-size: 1.8rem;
