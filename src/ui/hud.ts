@@ -1,4 +1,5 @@
-import { formatMilli, settle, type DropTally } from '../core/index.ts';
+import { formatMilli, settle, type RelicId, type DropTally } from '../core/index.ts';
+import { itemArt } from './workshopArt.ts';
 import { bump, button, el, money, score } from './dom.ts';
 
 export interface RuleBadge {
@@ -9,7 +10,7 @@ export interface RuleBadge {
 }
 
 export interface RelicChip {
-  readonly id: string;
+  readonly id: RelicId;
   readonly name: string;
   readonly summary: string;
 }
@@ -187,6 +188,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
         tray.replaceChildren(
           ...model.relics.map((relic) => {
             const chip = button(relic.name, 'relic-chip', () => handlers.onRelic(relic));
+            chip.prepend(itemArt(relic.id));
             chip.title = relic.summary;
             chip.setAttribute('aria-label', `${relic.name}: ${relic.summary}`);
             return chip;

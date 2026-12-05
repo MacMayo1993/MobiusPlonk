@@ -1,5 +1,6 @@
 import {
   DISCS,
+  DISC_IDS,
   AIM,
   ECONOMY,
   formatMilli,
@@ -15,8 +16,8 @@ import {
   ROUNDS,
   SEAM_CROSSING,
   type HazardId,
-  type PartId,
 } from '../core/index.ts';
+import { itemArt, type WorkshopItem } from './workshopArt.ts';
 import { button, el, money, score } from './dom.ts';
 
 /** Bodies for the dialogs: settings, help and codex, records, pause, and the end of a Contract. */
@@ -149,7 +150,6 @@ export function settingsBody(
 }
 
 export interface CodexColours {
-  readonly part: (id: PartId) => string;
   readonly hazard: (id: HazardId) => string;
 }
 
@@ -240,21 +240,14 @@ function rulesSection(): HTMLElement {
   return section;
 }
 
-function partsSection(colours: CodexColours): HTMLElement {
-  const list = el('div', 'codex');
-  for (const id of PART_IDS) {
-    const part = PARTS[id];
-    const row = el('div', 'codex-row');
-    const gem = el('span', 'codex-gem');
-    gem.style.setProperty('--part', colours.part(id));
-    const text = el('div', 'codex-text');
-    const name = el('div', 'codex-name');
-    name.append(el('span', '', part.name), el('span', 'codex-price', money(part.price)));
-    text.append(name, el('p', '', part.summary));
-    row.append(gem, text);
-    list.append(row);
-  }
-  return list;
+function catalogItem(id: WorkshopItem, item: { name: string; summary: string; price: number }) {
+  const row = el('div', 'codex-row');
+  const text = el('div', 'codex-text');
+  const name = el('div', 'codex-name');
+  name.append(el('span', '', item.name), el('span', 'codex-price', money(item.price)));
+  text.append(name, el('p', '', item.summary));
+  row.append(itemArt(id), text);
+  return row;
 }
 
 function hazardsSection(colours: CodexColours): HTMLElement {
@@ -279,22 +272,6 @@ function hazardsSection(colours: CodexColours): HTMLElement {
   }
   wrap.append(list);
   return wrap;
-}
-
-function relicsSection(): HTMLElement {
-  const list = el('div', 'codex');
-  for (const id of RELIC_IDS) {
-    const relic = RELICS[id];
-    const row = el('div', 'codex-row');
-    const gem = el('span', 'codex-gem codex-relic');
-    const text = el('div', 'codex-text');
-    const name = el('div', 'codex-name');
-    name.append(el('span', '', relic.name), el('span', 'codex-price', money(relic.price)));
-    text.append(name, el('p', '', relic.summary));
-    row.append(gem, text);
-    list.append(row);
-  }
-  return list;
 }
 
 function roundsSection(): HTMLElement {
@@ -348,17 +325,27 @@ export function helpBody(colours: CodexColours): HTMLElement {
       {
         label: 'Discs',
         build: () => {
-          const list = el('dl', 'keys');
-          for (const disc of Object.values(DISCS))
-            list.append(
-              el('dt', '', disc.symbol + ' ' + disc.name + ' · ' + money(disc.price)),
-              el('dd', '', disc.summary),
-            );
+          const list = el('div', 'codex');
+          list.append(...DISC_IDS.map((id) => catalogItem(id, DISCS[id])));
           return list;
         },
       },
-      { label: 'Parts', build: () => partsSection(colours) },
-      { label: 'Relics', build: relicsSection },
+      {
+        label: 'Parts',
+        build: () => {
+          const list = el('div', 'codex');
+          list.append(...PART_IDS.map((id) => catalogItem(id, PARTS[id])));
+          return list;
+        },
+      },
+      {
+        label: 'Relics',
+        build: () => {
+          const list = el('div', 'codex');
+          list.append(...RELIC_IDS.map((id) => catalogItem(id, RELICS[id])));
+          return list;
+        },
+      },
       { label: 'Hazards', build: () => hazardsSection(colours) },
       { label: 'Rounds', build: roundsSection },
     ]),

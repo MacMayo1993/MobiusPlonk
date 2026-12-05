@@ -95,7 +95,6 @@ import {
   hudModel,
   hazardList,
   hazardSwatch,
-  partSwatch,
   recordRows,
   roundTitle,
   savedSummary,
@@ -1250,7 +1249,7 @@ function main(): void {
     modals.open({
       title: 'How to play',
       className: 'modal-tall',
-      body: helpBody({ part: partSwatch, hazard: hazardSwatch }),
+      body: helpBody({ hazard: hazardSwatch }),
     });
   }
 

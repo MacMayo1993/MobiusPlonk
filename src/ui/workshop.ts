@@ -1,15 +1,14 @@
 import { DISC_IDS, type DiscId } from '../core/index.ts';
+import { itemArt, type WorkshopItem } from './workshopArt.ts';
 import { button, el, money } from './dom.ts';
 
 export interface CardModel {
   readonly kind: 'part' | 'relic' | 'disc';
   readonly name: string;
-  readonly symbol?: string;
+  readonly id: WorkshopItem;
   readonly summary: string;
   /** 0 for a draft pick. */
   readonly price: number;
-  /** CSS colour of the part's enamel (relics use brass). */
-  readonly colour: string;
   readonly available: boolean;
   /** Shown instead of the price when unavailable ("Taken", "Sold", "Need $2"). */
   readonly note?: string;
@@ -21,6 +20,7 @@ export interface SocketOption {
 }
 
 export interface PlacingModel {
+  readonly id: WorkshopItem;
   readonly name: string;
   readonly colour: string;
   readonly priceLabel: string;
@@ -48,7 +48,7 @@ export interface WorkshopHandlers {
   onDraft(index: number): void;
   /** Index into the shop row: relics first, then the part. */
   onShop(index: number): void;
-  /** A card was turned over (sound only). */
+  /** A player inspected or closed an item (sound only). */
   onFlip(): void;
   onDisc(id: DiscId): void;
   onReroll(): void;
@@ -65,98 +65,102 @@ export interface WorkshopPanel {
   update(model: WorkshopModel): void;
 }
 
-const SVG = 'http://www.w3.org/2000/svg';
+/** Inspection and purchase are separate taps. The open item uses the full shelf width. */
+function shelf(id: string, node: HTMLElement, take: (i: number) => void, onInspect: () => void) {
+  const detail = el('div', 'item-detail');
+  detail.id = 'detail-' + id;
+  detail.hidden = true;
+  node.after(detail);
+  let selected: WorkshopItem | null = null;
+  let cards: readonly (CardModel | null)[] = [];
+  let triggers: (HTMLButtonElement | null)[] = [];
 
-/** A small turn-over mark for a card's corner. */
-function turnMark(): SVGSVGElement {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('class', 'card-turn');
-  svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('aria-hidden', 'true');
-  const arc = document.createElementNS(SVG, 'path');
-  arc.setAttribute('d', 'M3 8a5 5 0 1 0 1.6-3.7M3 2.5v2.8h2.8');
-  svg.append(arc);
-  return svg;
-}
-
-function gem(): HTMLElement {
-  const node = el('span', 'card-gem');
-  node.setAttribute('aria-hidden', 'true');
-  return node;
-}
-
-interface CardHooks {
-  /** Whether the card starts turned over (it was before this render). */
-  readonly flipped: boolean;
-  onFlip(flipped: boolean): void;
-  onTake(): void;
-}
-
-/**
- * A two-sided card, like a playing card: the front shows only the part or relic, the back what
- * it does and the button that takes or buys it. Pressing a side turns the card over.
- */
-function card(model: CardModel | null, hooks: CardHooks): HTMLElement {
-  if (!model) {
-    const empty = el('div', 'card card-empty');
-    empty.append(el('span', 'card-sold', 'Sold'));
-    return empty;
+  function close() {
+    selected = null;
+    detail.hidden = true;
+    detail.replaceChildren();
+    for (const trigger of triggers) {
+      trigger?.setAttribute('aria-expanded', 'false');
+      trigger?.removeAttribute('aria-describedby');
+    }
   }
-  const kind = model.kind === 'disc' ? 'Disc' : model.kind === 'part' ? 'Part' : 'Relic';
-  const node = el('div', `card card-${model.kind}`);
-  node.style.setProperty('--part', model.colour);
-  node.classList.toggle('is-unavailable', !model.available);
 
-  const front = button('', 'card-face card-front', () => turn(true));
-  front.setAttribute('aria-label', `${kind}: ${model.name}. Show what it does.`);
-  const token = gem();
-  if (model.symbol) token.textContent = model.symbol;
-  front.append(token, el('span', 'card-name', model.name), turnMark());
-
-  const back = el('div', 'card-face card-back');
-  back.setAttribute('role', 'group');
-  back.setAttribute('aria-label', `${kind}: ${model.name}`);
-  // Pressing the back anywhere but its buttons turns the card face up again.
-  back.addEventListener('click', (event) => {
-    if (!(event.target as Element).closest('button')) turn(false);
-  });
-  const head = el('div', 'card-head');
-  head.append(gem(), el('span', 'card-title', model.name));
-  const hide = button('', 'card-hide', () => turn(false));
-  hide.setAttribute('aria-label', `Turn ${model.name} back over`);
-  hide.append(turnMark());
-  const price = model.price === 0 ? 'free' : money(model.price);
-  const verb = model.price === 0 ? 'Take' : 'Buy';
-  const take = button(
-    model.available ? `${verb} ${price}` : (model.note ?? 'Unavailable'),
-    `card-take${model.price === 0 ? ' is-free' : ''}`,
-    () => hooks.onTake(),
-  );
-  take.disabled = !model.available;
-  take.setAttribute(
-    'aria-label',
-    model.available ? `${verb} ${model.name}, ${price}` : `${model.name}: ${take.textContent}`,
-  );
-  back.append(head, hide, el('span', 'card-summary', model.summary), take);
-
-  const inner = el('div', 'card-inner');
-  inner.append(front, back);
-  node.append(inner);
-
-  const show = (flipped: boolean): void => {
-    node.classList.toggle('is-flipped', flipped);
-    // Only the side facing up can be reached; the other is hidden from focus and readers.
-    front.inert = flipped;
-    back.inert = !flipped;
-    front.setAttribute('aria-expanded', String(flipped));
+  function inspect(index: number, focus: boolean) {
+    const model = cards[index];
+    if (!model) return;
+    selected = model.id;
+    triggers.forEach((btn, i) => btn?.setAttribute('aria-expanded', String(i === index)));
+    const copy = el('div', 'item-copy');
+    const summary = el('p', 'item-summary', model.summary);
+    summary.id = detail.id + '-summary';
+    triggers[index]?.setAttribute('aria-describedby', summary.id);
+    copy.append(el('strong', 'item-title', model.name), summary);
+    const price = model.price ? money(model.price) : 'free';
+    const verb = model.price ? 'Buy' : 'Take';
+    const action = button(
+      model.available ? verb + ' ' + price : (model.note ?? 'Unavailable'),
+      'card-take',
+      () => {
+        close();
+        take(index);
+        if (node.offsetParent && !node.contains(document.activeElement))
+          (triggers[index] ?? triggers.find(Boolean))?.focus({ preventScroll: true });
+      },
+    );
+    action.disabled = !model.available;
+    action.setAttribute('aria-describedby', summary.id);
+    action.setAttribute(
+      'aria-label',
+      model.available
+        ? verb + ' ' + model.name + ', ' + price
+        : model.name + ' · ' + action.textContent,
+    );
+    detail.className = 'item-detail card-' + model.kind;
+    detail.replaceChildren(copy, action);
+    detail.hidden = false;
+    if (focus) {
+      if (!action.disabled) action.focus({ preventScroll: true });
+      detail.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+  return {
+    close,
+    update(models: readonly (CardModel | null)[]) {
+      cards = models;
+      triggers = [];
+      const tiles = cards.map((model, i) => {
+        if (!model) {
+          triggers.push(null);
+          return el('div', 'card card-empty', 'Sold');
+        }
+        const kind = model.kind === 'part' ? 'Part' : model.kind === 'relic' ? 'Relic' : 'Disc';
+        const btn = button('', 'card card-' + model.kind, () => {
+          const opening = selected !== model.id;
+          onInspect();
+          if (opening) inspect(i, true);
+        });
+        triggers.push(btn);
+        btn.setAttribute('aria-expanded', 'false');
+        btn.setAttribute('aria-controls', detail.id);
+        btn.setAttribute('aria-label', kind + ': ' + model.name + '. Show what it does.');
+        const state = model.available ? '' : (model.note ?? 'Unavailable');
+        const price = model.price ? money(model.price) : 'Free';
+        const label = state && !state.startsWith('Need ') ? state : price;
+        const top = el('span', 'item-meta');
+        top.append(el('span', 'item-kind', kind), el('span', 'item-price', label));
+        btn.classList.toggle('is-unavailable', !model.available);
+        btn.setAttribute('aria-description', [price, state].filter(Boolean).join(' · '));
+        const stage = el('span', 'item-stage');
+        stage.append(itemArt(model.id));
+        btn.append(top, stage, el('span', 'card-name', model.name));
+        return btn;
+      });
+      node.replaceChildren(...tiles);
+      const current = cards.findIndex((m) => m && m.id === selected);
+      if (current >= 0) inspect(current, false);
+      else close();
+    },
   };
-  const turn = (flipped: boolean): void => {
-    show(flipped);
-    hooks.onFlip(flipped);
-    (flipped ? (take.disabled ? hide : take) : front).focus({ preventScroll: true });
-  };
-  show(hooks.flipped);
-  return node;
 }
 
 /**
@@ -179,7 +183,7 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   const draftTitle = el('h3', 'ws-section');
   const draftRow = el('div', 'cards');
   const shopTitle = el('h3', 'ws-section');
-  shopTitle.append('Shop', el('span', '', 'Relics last all run; parts go on a peg'));
+  shopTitle.append('Shop', el('span', '', 'Relics & parts'));
   const shopRow = el('div', 'cards');
   const scroll = el('div', 'ws-scroll');
   const discTitle = el('h3', 'ws-section');
@@ -219,32 +223,14 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   placeBar.append(info, controls);
 
   let socketKey = '';
-  // Cards turned over, by row and name (a bought relic leaves the shelf and the rest move up),
-  // so a re-render keeps them turned over and a reroll lays the new stock face up.
-  const flipped = new Set<string>();
-  const row = (
-    name: string,
-    cards: readonly (CardModel | null)[],
-    onTake: (index: number) => void,
-  ): HTMLElement[] => {
-    const shown = new Set<string>();
-    const nodes = cards.map((model, i) => {
-      const key = `${name}:${model?.name ?? ''}`;
-      if (model) shown.add(key);
-      return card(model, {
-        flipped: flipped.has(key),
-        onFlip: (up) => {
-          if (up) flipped.add(key);
-          else flipped.delete(key);
-          handlers.onFlip();
-        },
-        onTake: () => onTake(i),
-      });
-    });
-    for (const key of flipped)
-      if (key.startsWith(`${name}:`) && !shown.has(key)) flipped.delete(key);
-    return nodes;
+  const onInspect = () => {
+    for (const display of shelves) display.close();
+    handlers.onFlip();
   };
+  const draftShelf = shelf('draft', draftRow, handlers.onDraft, onInspect);
+  const shopShelf = shelf('shop', shopRow, handlers.onShop, onInspect);
+  const discShelf = shelf('discs', discRow, (i) => handlers.onDisc(DISC_IDS[i]!), onInspect);
+  const shelves = [draftShelf, shopShelf, discShelf];
 
   return {
     panel,
@@ -257,9 +243,9 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
         'Draft',
         el('span', '', model.draftTaken ? 'Taken this visit' : 'Take one part, free'),
       );
-      draftRow.replaceChildren(...row('draft', model.draft, (i) => handlers.onDraft(i)));
-      shopRow.replaceChildren(...row('shop', model.shop, (i) => handlers.onShop(i)));
-      discRow.replaceChildren(...row('discs', model.discs, (i) => handlers.onDisc(DISC_IDS[i]!)));
+      draftShelf.update(model.draft);
+      shopShelf.update(model.shop);
+      discShelf.update(model.discs);
       undo.disabled = !model.canUndo;
       reroll.textContent = `Reroll ${money(model.rerollCost)}`;
       reroll.disabled = !model.canReroll;
@@ -267,6 +253,7 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
 
       const placing = model.placing;
       if (!placing) return;
+      swatch.replaceChildren(itemArt(placing.id));
       swatch.style.background = placing.colour;
       placeName.textContent = placing.name;
       placePrice.textContent = placing.priceLabel;
