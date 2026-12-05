@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPegs, PROTOTYPE_CABINET, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
+import { buildPegs, chuteX, PROTOTYPE_CABINET, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
 import { PART_IDS, PARTS, type PartId } from '../content/parts.ts';
 import { RELIC_IDS } from '../content/relics.ts';
 import type { DropResult, Face } from '../events.ts';
@@ -34,12 +34,16 @@ function busyPlacements(cabinet: Cabinet): Map<number, PartId> {
   return map;
 }
 
-const drops = (base: Omit<DropInput, 'seed' | 'chute'>, n: number): DropResult[] =>
+const drops = (base: Omit<DropInput, 'seed' | 'x'>, n: number): DropResult[] =>
   Array.from({ length: n }, (_, i) =>
-    simulateDrop({ ...base, chute: i % base.cabinet.chutes, seed: deriveSeed(i, 'drop', 1, 0) }),
+    simulateDrop({
+      ...base,
+      x: chuteX(base.cabinet, i % base.cabinet.chutes),
+      seed: deriveSeed(i, 'drop', 1, 0),
+    }),
   );
 
-const busy: Omit<DropInput, 'seed' | 'chute'> = {
+const busy: Omit<DropInput, 'seed' | 'x'> = {
   cabinet: STARTER_CABINET,
   placements: busyPlacements(STARTER_CABINET),
   relics: RELIC_IDS,
@@ -50,7 +54,7 @@ const busy: Omit<DropInput, 'seed' | 'chute'> = {
 
 describe('simulateDrop', () => {
   it('is deterministic', () => {
-    const input: DropInput = { ...busy, chute: 0, seed: 42 };
+    const input: DropInput = { ...busy, x: chuteX(busy.cabinet, 0), seed: 42 };
     const a = simulateDrop(input);
     const b = simulateDrop(input);
     expect(b.ledger).toEqual(a.ledger);
@@ -62,10 +66,10 @@ describe('simulateDrop', () => {
     const plain = simulateDrop({
       cabinet: STARTER_CABINET,
       placements: starterPlacements(STARTER_CABINET),
-      chute: 2,
+      x: chuteX(STARTER_CABINET, 2),
       seed: 7,
     });
-    const crowded = simulateDrop({ ...busy, chute: 0, seed: 42 });
+    const crowded = simulateDrop({ ...busy, x: chuteX(busy.cabinet, 0), seed: 42 });
     expect([plain.settlement.payout, plain.ticks, plain.ledger.length]).toEqual(GOLDEN.plain);
     expect([crowded.settlement.payout, crowded.ticks, crowded.ledger.length]).toEqual(
       GOLDEN.crowded,
@@ -175,7 +179,7 @@ describe('simulateDrop', () => {
         cabinet,
         placements: inverters,
         roundRule: 'parityAudit',
-        chute: 2 + (s % 2),
+        x: chuteX(cabinet, 2 + (s % 2)),
         seed: s,
       }),
     );
@@ -184,7 +188,13 @@ describe('simulateDrop', () => {
     );
     // Edge drops always cross the seam.
     const crossed = Array.from({ length: 50 }, (_, s) =>
-      simulateDrop({ cabinet, placements: inverters, roundRule: 'parityAudit', chute: 0, seed: s }),
+      simulateDrop({
+        cabinet,
+        placements: inverters,
+        roundRule: 'parityAudit',
+        x: chuteX(cabinet, 0),
+        seed: s,
+      }),
     );
     expect(inverterOnly.length).toBeGreaterThan(0);
     expect(crossed.length).toBeGreaterThan(0);
@@ -201,7 +211,12 @@ describe('simulateDrop', () => {
     const lastRow = Math.max(...pegs.map((p) => p.row));
     const run = (placements: Map<number, PartId>, chute: number) =>
       Array.from({ length: 60 }, (_, s) =>
-        simulateDrop({ cabinet, placements, chute, seed: deriveSeed(s, 'drop', 1, 0) }),
+        simulateDrop({
+          cabinet,
+          placements,
+          x: chuteX(cabinet, chute),
+          seed: deriveSeed(s, 'drop', 1, 0),
+        }),
       );
     // Open everywhere: a middle drop that never reaches a rail falls straight through, scoring
     // each peg once on the way and bouncing off none of them.
@@ -245,7 +260,7 @@ describe('simulateDrop', () => {
         simulateDrop({
           cabinet: PROTOTYPE_CABINET,
           placements,
-          chute,
+          x: chuteX(PROTOTYPE_CABINET, chute),
           seed: deriveSeed(s, 'drop', 1, 0),
         }),
       );

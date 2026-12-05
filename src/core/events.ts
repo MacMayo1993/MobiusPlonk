@@ -32,7 +32,8 @@ export type LedgerEvent =
       readonly kind: 'launch';
       readonly tick: number;
       readonly discId: number;
-      readonly chute: number;
+      /** Where the disc starts on the launch line, in cabinet units. */
+      readonly x: number;
       readonly face: Face;
     }
   /**

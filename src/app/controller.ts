@@ -19,7 +19,7 @@ export interface Controller {
   /** The committed run (ahead of the screen while a drop plays back). */
   run(): RunState | null;
   savedRun(): RunState | null;
-  start(seed: number, chute: number): RunState;
+  start(seed: number): RunState;
   /** Continue the saved Contract, if there is one this version can read. */
   resume(): RunState | null;
   dispatch(command: Command): StepResult & { readonly newRecords: readonly RecordKey[] };
@@ -50,8 +50,8 @@ export function createController(): Controller {
   return {
     run: () => current,
     savedRun,
-    start(seed, chute) {
-      current = startContract(seed, chute);
+    start(seed) {
+      current = startContract(seed);
       records = startedContract(records);
       saveRecords(records);
       persist(current);

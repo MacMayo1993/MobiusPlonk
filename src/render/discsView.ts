@@ -3,7 +3,7 @@ import type { Cabinet, Face } from '../core/index.ts';
 import type { CabinetFrame } from './coords.ts';
 import { brassMaterial } from './materials.ts';
 import type { Prefs } from './prefs.ts';
-import { FACE_GLOW, PALETTE, TIER_FINISHES } from './palette.ts';
+import { FACE_GLOW, NEGA_FINISH, NEGADISC_FINISH, PALETTE, TIER_FINISHES } from './palette.ts';
 import { chipFaceTexture, chipRimTexture, glowTexture } from './textures.ts';
 
 /** Height of a disc's centre above the board face, in world units. */
@@ -20,7 +20,10 @@ export function chipRadius(cabinet: Cabinet, frame: CabinetFrame): number {
   return frame.len(cabinet.discRadius) + CHIP_GROW;
 }
 
-/** Makes a chip: the Contract's brass-bezelled chip, or a Mint tier's finish (an index). */
+/**
+ * Makes a chip: the Contract's brass-bezelled chip, a Mint tier's finish (an index), or a
+ * negadisc (`NEGA_FINISH`).
+ */
 export type DiscFactory = (finish?: number) => THREE.Group;
 
 /**
@@ -89,7 +92,7 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     const key = finish ?? -1;
     const cached = skins.get(key);
     if (cached) return cached;
-    const def = TIER_FINISHES[key] ?? TIER_FINISHES[0]!;
+    const def = key === NEGA_FINISH ? NEGADISC_FINISH : (TIER_FINISHES[key] ?? TIER_FINISHES[0]!);
     const glow = new THREE.Color(def.ring[def.ring.length - 1]);
     const skin: Skin = {
       cobalt: enamel(0, def.ring),
@@ -141,7 +144,7 @@ export interface DiscState {
   readonly x: number;
   readonly y: number;
   readonly face: Face;
-  /** A Mint tier's finish; absent for a Contract chip. */
+  /** A Mint tier's finish or `NEGA_FINISH`; absent for a plain Contract chip. */
   readonly finish?: number;
 }
 

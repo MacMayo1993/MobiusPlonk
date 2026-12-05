@@ -18,6 +18,8 @@ export interface Announcer {
   toast(text: string): void;
   /** Remove anything showing (resolving its promise). */
   clear(): void;
+  /** A banner is on screen. */
+  showing(): boolean;
 }
 
 export function mountAnnouncer(root: HTMLElement): Announcer {
@@ -72,5 +74,6 @@ export function mountAnnouncer(root: HTMLElement): Announcer {
       finish();
       toastNode?.remove();
     },
+    showing: () => current !== null,
   };
 }

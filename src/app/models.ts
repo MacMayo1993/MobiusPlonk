@@ -58,7 +58,7 @@ export function ruleBadge(round: number, audited: boolean | null): RuleBadge | n
     const factor = ROUND_RULES.highTension.seamMultFactorMilli / 1000;
     return {
       label: 'High Tension',
-      detail: `Rail crossings add ${factor}× the usual multiplier.`,
+      detail: `Rail crossings add ${factor}× the usual multiplier, and the drop meter runs fast.`,
       state: 'neutral',
     };
   }
@@ -75,12 +75,21 @@ export function ruleBadge(round: number, audited: boolean | null): RuleBadge | n
 export interface HudInputs {
   readonly run: RunState;
   readonly tally: Tally | null;
+  /** The drop playing is a negadisc. */
+  readonly nega?: boolean;
   readonly audited: boolean | null;
   readonly speed: number;
   readonly status: string;
 }
 
-export function hudModel({ run, tally, audited, speed, status }: HudInputs): HudModel {
+export function hudModel({
+  run,
+  tally,
+  nega = false,
+  audited,
+  speed,
+  status,
+}: HudInputs): HudModel {
   const workshop = run.workshop;
   if (workshop) {
     const next = roundInfo(workshop.nextRound);
@@ -98,6 +107,7 @@ export function hudModel({ run, tally, audited, speed, status }: HudInputs): Hud
       dropsTotal: 0,
       cash: run.cash,
       tally: null,
+      nega: false,
       rule: ruleBadge(workshop.nextRound, null),
       relics: relicChips(run.relics),
       speed,
@@ -121,6 +131,7 @@ export function hudModel({ run, tally, audited, speed, status }: HudInputs): Hud
     dropsTotal: dropsForRound(run.relics),
     cash: run.cash,
     tally,
+    nega,
     rule: ruleBadge(run.round, audited),
     relics: relicChips(run.relics),
     speed,

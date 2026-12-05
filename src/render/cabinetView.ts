@@ -1,31 +1,58 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import {
+  AIM,
   buildPegs,
   chuteX,
+  meterX,
+  PHYSICS,
   playWidth,
   type BinRow,
   type BinSpec,
   type Cabinet,
+  type MeterZone,
+  type MeterZoneKind,
   type PartId,
   type Side,
 } from '../core/index.ts';
 import type { CabinetFrame } from './coords.ts';
 import { CHIP_GROW, DISC_Z } from './discsView.ts';
+import { createPegFlares } from './fx/pegFlares.ts';
 import { brassMaterial, enamelMaterial } from './materials.ts';
-import { FACE_GLOW, PALETTE, PART_COLORS } from './palette.ts';
+import { FACE_GLOW, METER_COLORS, PALETTE, PART_COLORS } from './palette.ts';
 import type { Prefs } from './prefs.ts';
-import { beamTexture, etchTexture, glowTexture, sheenTexture } from './textures.ts';
+import {
+  beamTexture,
+  etchTexture,
+  glowTexture,
+  METER_TEXTURE_HEIGHT,
+  METER_TEXTURE_WIDTH,
+  meterTexture,
+  sheenTexture,
+} from './textures.ts';
 
 export interface CabinetView {
   readonly root: THREE.Group;
+  /** Hang the idle disc over a chute (the Mint, the title screen). */
   setSelectedChute(index: number): void;
+  /** The drop meter along the launch line (a Contract while aiming); null hides it. */
+  setMeter(zones: readonly MeterZone[] | null): void;
+  /** Hang the idle disc at a meter position. */
+  setMeterPosition(at: number): void;
+  /** The meter zone under the idle disc: gold for a crit, crimson for a negadisc. */
+  setIdleZone(zone: MeterZoneKind | null): void;
+  /** How many discs wait side by side: the drop that a launch here would make. */
+  setIdleCount(count: number): void;
   setIdleDiscVisible(visible: boolean): void;
-  /** The idle disc's finish: a Mint tier, or undefined for the Contract chip. */
+  /** The idle disc's finish: a Mint tier, a negadisc, or undefined for the Contract chip. */
   setIdleFinish(finish: number | undefined): void;
   setPlacements(placements: ReadonlyMap<number, PartId>): void;
-  /** Light a peg up; strength 1 is a direct hit. */
-  flashPeg(pegId: number, strength?: number): void;
+  /**
+   * Light a peg up: it glows white-hot in its colour and a ripple runs out from it. Strength 1
+   * is a plain direct hit. `knock` is where a blow came from (the disc): the peg rocks away from
+   * it in its socket and buzzes.
+   */
+  flashPeg(pegId: number, strength?: number, knock?: THREE.Vector3): void;
   flashRail(side: Side, colour: number, strength?: number): void;
   flashBin(row: BinRow, index: number): void;
   /** 0 = at rest, 1 = a disc is on the band: the glass and the room behind it light up. */
@@ -300,39 +327,67 @@ export function createCabinetView(
       pegs.length,
     ),
   );
-  root.add(posts, jewels, splitJewels, gateRings, halos);
+  // Flares: a white-hot core, a halo and a ripple ring over each peg that is struck.
+  const flares = createPegFlares(pegPositions, capRadius, capRadius * 3.4);
+  root.add(posts, jewels, splitJewels, gateRings, halos, flares.root);
 
   const parts: (PartId | undefined)[] = pegs.map(() => undefined);
   const pegHeat = new Float32Array(pegs.length);
+  // A knocked peg rocks in its socket away from the blow, a damped swing, with a fast buzz on
+  // top. Per peg: seconds since the knock, the push direction, and how hard.
+  const knockAge = new Float32Array(pegs.length).fill(KNOCK_SETTLE);
+  const knockX = new Float32Array(pegs.length);
+  const knockY = new Float32Array(pegs.length);
+  const knockPower = new Float32Array(pegs.length);
   const matrix = new THREE.Matrix4();
   const scale = new THREE.Vector3();
   const quaternion = new THREE.Quaternion();
+  const tilt = new THREE.Quaternion();
+  const tiltAxis = new THREE.Vector3();
+  const base = new THREE.Vector3();
+  const lift = new THREE.Vector3();
   const colour = new THREE.Color();
+  const white = new THREE.Color(0xffffff);
   const pegGlowHex = (id: number): number => {
     const part = parts[id];
     return part ? PART_COLORS[part] : PALETTE.spark;
   };
   const placePeg = (id: number): void => {
     const heat = Math.min(1, pegHeat[id]!);
-    const pop = 1 + 0.18 * heat;
+    const pop = 1 + 0.25 * heat;
     const look = partLook(parts[id]);
     const post = look === 'ring' ? 0 : 1;
-    matrix.compose(
-      pegPositions[id]!,
-      quaternion,
-      scale.set(pop * post, pop * post, (1 + 0.5 * heat) * post),
-    );
+    // The knock: a swing along the push direction that dies away, as an offset and a lean.
+    base.copy(pegPositions[id]!);
+    tilt.identity();
+    const age = knockAge[id]!;
+    if (age < KNOCK_SETTLE) {
+      const power = knockPower[id]!;
+      const swing = Math.sin(KNOCK_RATE * age) * Math.exp(-age / KNOCK_DECAY) * power;
+      const buzz = Math.exp(-age / BUZZ_DECAY) * power * capRadius * 0.07;
+      base.x += knockX[id]! * swing * capRadius * 0.3 + buzz * Math.sin(age * 173 + id);
+      base.y += knockY[id]! * swing * capRadius * 0.3 + buzz * Math.cos(age * 191 + id * 1.7);
+      tilt.setFromAxisAngle(tiltAxis.set(-knockY[id]!, knockX[id]!, 0), swing * 0.42);
+    }
+    flares.follow(id, base.x, base.y);
+    matrix.compose(base, tilt, scale.set(pop * post, pop * post, (1 + 0.5 * heat) * post));
     posts.setMatrixAt(id, matrix);
-    const at = toWorld(pegs[id]!.x, pegs[id]!.y, 0.082 + 0.05 * heat);
+    // The post glows hot: brass tinted toward white light (colours above 1 brighten the metal).
+    posts.setColorAt(id, colour.setRGB(1 + 1.1 * heat, 1 + 0.95 * heat, 1 + 0.6 * heat));
+    const at = lift
+      .set(0, 0, 0.082 + 0.05 * heat)
+      .applyQuaternion(tilt)
+      .add(base);
     const jewel = (shown: boolean): THREE.Matrix4 =>
-      matrix.compose(at, quaternion, shown ? scale.set(pop, pop, pop * 0.6) : scale.setScalar(0));
+      matrix.compose(at, tilt, shown ? scale.set(pop, pop, pop * 0.6) : scale.setScalar(0));
     jewels.setMatrixAt(id, jewel(look === 'jewel'));
     splitJewels.setMatrixAt(id, jewel(look === 'split'));
+    jewels.setColorAt(id, colour.setHex(pegGlowHex(id)).lerp(white, 0.55 * heat));
     const ring = look === 'ring' ? pop : 0;
-    matrix.compose(at.setZ(gateTube + 0.02 * heat), quaternion, scale.setScalar(ring));
+    matrix.compose(at.setZ(gateTube + 0.02 * heat), tilt, scale.setScalar(ring));
     gateRings.setMatrixAt(id, matrix);
     // The wash shrinks as it fades: with normal blending a dimmer colour would be a darker one.
-    const halo = 0.62 * Math.sqrt(heat);
+    const halo = 0.78 * Math.sqrt(heat);
     matrix.compose(toWorld(pegs[id]!.x, pegs[id]!.y, 0.12), quaternion, scale.setScalar(halo));
     halos.setMatrixAt(id, matrix);
     halos.setColorAt(id, colour.setHex(pegGlowHex(id)));
@@ -343,12 +398,11 @@ export function createCabinetView(
     splitJewels.instanceMatrix.needsUpdate = true;
     gateRings.instanceMatrix.needsUpdate = true;
     halos.instanceMatrix.needsUpdate = true;
+    if (posts.instanceColor) posts.instanceColor.needsUpdate = true;
+    if (jewels.instanceColor) jewels.instanceColor.needsUpdate = true;
     if (halos.instanceColor) halos.instanceColor.needsUpdate = true;
   };
-  for (const peg of pegs) {
-    jewels.setColorAt(peg.id, colour.setHex(PALETTE.brass));
-    placePeg(peg.id);
-  }
+  for (const peg of pegs) placePeg(peg.id);
   refreshPegs();
 
   // Bins: tinted glass cells between brass blades, a coloured strip along the far edge of
@@ -407,23 +461,51 @@ export function createCabinetView(
     addBinRow('top', cabinet.topBins.bins, cabinet.topBins.top, cabinet.topBins.bottom);
   }
 
-  // Idle disc over the selected chute, an aiming beam down the glass, and its soft shadow.
-  let idleDisc = options.makeDisc();
+  // The drop meter: a strip printed along the launch line, redrawn for each drop's zones.
+  const meterLeft = toWorld(meterX(cabinet, 0), cabinet.launchY, 0);
+  const meterRight = toWorld(meterX(cabinet, AIM.span), cabinet.launchY, 0);
+  const meterWidth = meterRight.x - meterLeft.x;
+  const meterMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+  const meter = new THREE.Mesh(
+    new THREE.PlaneGeometry(meterWidth, (meterWidth * METER_TEXTURE_HEIGHT) / METER_TEXTURE_WIDTH),
+    meterMaterial,
+  );
+  meter.position.set((meterLeft.x + meterRight.x) / 2, meterLeft.y, 0.004);
+  meter.renderOrder = 14;
+  meter.visible = false;
+  root.add(meter);
+
+  // Idle discs over the selected chute or meter position (several side by side for a Twin
+  // Hopper drop or a crit), an aiming beam down the glass, and a soft shadow under them.
+  const IDLE_MAX = 3;
   let idleFinish: number | undefined;
+  let idleDiscs = Array.from({ length: IDLE_MAX }, () => options.makeDisc());
+  let idleCount = 1;
+  const idleSpacing = len(2 * PHYSICS.hopperOffset);
+  const placeIdleDiscs = (): void => {
+    idleDiscs.forEach((disc, i) => {
+      disc.visible = i < idleCount;
+      disc.position.x = (2 * i - (idleCount - 1)) * (idleSpacing / 2);
+    });
+  };
   const beamLength = len(cabinet.binTop - cabinet.launchY);
   const beamMaterial = wash(FACE_GLOW[0], 0.16, beamTexture());
+  const beamRest = new THREE.Color(FACE_GLOW[0]);
   const beam = new THREE.Mesh(
     new THREE.PlaneGeometry(len(cabinet.discRadius * 1.6), beamLength),
     beamMaterial,
   );
   beam.renderOrder = 15;
-  const idleHalo = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), wash(PALETTE.ink, 0.3));
+  const idleHaloMaterial = wash(PALETTE.ink, 0.3);
+  const idleHalo = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), idleHaloMaterial);
   idleHalo.renderOrder = 30;
   const idle = new THREE.Group();
-  idle.add(idleDisc, beam, idleHalo);
+  idle.add(...idleDiscs, beam, idleHalo);
+  placeIdleDiscs();
   beam.position.set(0, -beamLength / 2, 0.003 - DISC_Z);
   idleHalo.position.z = 0.004 - DISC_Z;
   root.add(idle);
+  let idleZone: MeterZoneKind | null = null;
 
   // Placement: socket rings, a hover ring with a preview jewel, and the Stitch Pair thread.
   const SOCKET_OPEN = new THREE.Color(PALETTE.mint);
@@ -488,30 +570,69 @@ export function createCabinetView(
     setSelectedChute(index) {
       idle.position.copy(toWorld(chuteX(cabinet, index), cabinet.launchY, DISC_Z));
     },
+    setMeter(zones) {
+      meter.visible = zones !== null;
+      if (!zones) return;
+      meterMaterial.map?.dispose();
+      meterMaterial.map = meterTexture(zones, AIM.span);
+      meterMaterial.needsUpdate = true;
+    },
+    setMeterPosition(at) {
+      idle.position.copy(toWorld(meterX(cabinet, at), cabinet.launchY, DISC_Z));
+    },
+    setIdleZone(zone) {
+      if (zone === idleZone) return;
+      idleZone = zone;
+      const hex = zone ? METER_COLORS[zone] : null;
+      beamMaterial.color.copy(hex === null ? beamRest : colour.setHex(hex));
+      beamMaterial.opacity = zone ? 0.3 : 0.16;
+      idleHaloMaterial.color.setHex(hex ?? PALETTE.ink);
+    },
+    setIdleCount(count) {
+      const next = Math.max(1, Math.min(IDLE_MAX, count));
+      if (next === idleCount) return;
+      idleCount = next;
+      placeIdleDiscs();
+    },
     setIdleDiscVisible(visible) {
       idle.visible = visible;
     },
     setIdleFinish(finish) {
       if (finish === idleFinish) return;
       idleFinish = finish;
-      const next = options.makeDisc(finish);
-      next.position.copy(idleDisc.position);
-      next.rotation.copy(idleDisc.rotation);
-      idle.remove(idleDisc);
-      idle.add(next);
-      idleDisc = next;
+      const next = idleDiscs.map((old) => {
+        const disc = options.makeDisc(finish);
+        disc.position.copy(old.position);
+        disc.rotation.copy(old.rotation);
+        disc.visible = old.visible;
+        return disc;
+      });
+      idle.remove(...idleDiscs);
+      idle.add(...next);
+      idleDiscs = next;
     },
     setPlacements(placements) {
       for (const peg of pegs) {
         parts[peg.id] = placements.get(peg.id);
-        jewels.setColorAt(peg.id, colour.setHex(pegGlowHex(peg.id)));
         placePeg(peg.id);
       }
-      if (jewels.instanceColor) jewels.instanceColor.needsUpdate = true;
       refreshPegs();
     },
-    flashPeg(pegId, strength = 1) {
+    flashPeg(pegId, strength = 1, knock) {
+      const at = pegPositions[pegId];
+      if (!at) return;
       pegHeat[pegId] = Math.max(pegHeat[pegId]!, strength);
+      const part = parts[pegId];
+      flares.flare(pegId, part ? PART_COLORS[part] : PALETTE.flare, strength);
+      if (!knock || options.prefs.reducedMotion) return;
+      const dx = at.x - knock.x;
+      const dy = at.y - knock.y;
+      const length = Math.hypot(dx, dy);
+      if (length < 1e-5) return;
+      knockX[pegId] = dx / length;
+      knockY[pegId] = dy / length;
+      knockAge[pegId] = 0;
+      knockPower[pegId] = Math.min(1.6, strength);
     },
     flashRail(side, hex, strength = 1) {
       const rail = rails[side];
@@ -578,12 +699,15 @@ export function createCabinetView(
       }
       let pegsDirty = false;
       for (let i = 0; i < pegHeat.length; i++) {
-        if (pegHeat[i]! <= 0) continue;
-        pegHeat[i] = Math.max(0, pegHeat[i]! - dt * 2.6);
+        const knocked = knockAge[i]! < KNOCK_SETTLE;
+        if (pegHeat[i]! <= 0 && !knocked) continue;
+        pegHeat[i] = Math.max(0, pegHeat[i]! - dt * 2.2);
+        if (knocked) knockAge[i] = Math.min(KNOCK_SETTLE, knockAge[i]! + dt);
         placePeg(i);
         pegsDirty = true;
       }
       if (pegsDirty) refreshPegs();
+      flares.update(dt, !options.prefs.reducedMotion);
 
       for (const rail of Object.values(rails)) {
         rail.glow = Math.max(0, rail.glow - dt * 1.8);
@@ -607,18 +731,31 @@ export function createCabinetView(
       glassMaterial.roughness = GLASS_ROUGH * (1 - 0.7 * backlight);
 
       if (idle.visible) {
-        const breathe = options.prefs.reducedMotion ? 0.28 : 0.24 + 0.06 * Math.sin(clock * 2.4);
-        (idleHalo.material as THREE.MeshBasicMaterial).opacity = breathe;
+        // Over a meter zone the shadow becomes a glow of the zone's colour, and beats.
+        const beat = idleZone
+          ? 0.42 + 0.14 * Math.sin(clock * 12)
+          : 0.24 + 0.06 * Math.sin(clock * 2.4);
+        idleHaloMaterial.opacity = options.prefs.reducedMotion ? (idleZone ? 0.5 : 0.28) : beat;
+        idleHalo.scale.setScalar(idleZone ? 1.5 + 0.25 * (idleCount - 1) : 1);
         if (!options.prefs.reducedMotion) {
-          idleDisc.position.y = Math.sin(clock * 1.7) * 0.015;
           const progress = Math.min(1, (clock % FLIP_PERIOD) / FLIP_TIME);
           const eased = progress * progress * (3 - 2 * progress);
-          idleDisc.rotation.y = (Math.floor(clock / FLIP_PERIOD) + eased) * Math.PI * 2;
+          idleDiscs.forEach((disc, i) => {
+            disc.position.y = Math.sin(clock * 1.7 + i * 0.9) * 0.015;
+            disc.rotation.y = (Math.floor(clock / FLIP_PERIOD) + eased) * Math.PI * 2;
+          });
         }
       }
     },
   };
 }
+
+/** A knocked peg's swing: radians per second, decay time, and when it is still again. */
+const KNOCK_RATE = 2 * Math.PI * 15;
+const KNOCK_DECAY = 0.11;
+const KNOCK_SETTLE = 0.6;
+/** The buzz on top of the swing dies away faster. */
+const BUZZ_DECAY = 0.07;
 
 type PartLook = 'jewel' | 'split' | 'ring';
 

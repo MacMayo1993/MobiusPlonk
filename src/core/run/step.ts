@@ -13,6 +13,7 @@ import { RELICS } from '../content/relics.ts';
 import type { DropResult } from '../events.ts';
 import { deriveSeed } from '../rng.ts';
 import { simulateDrop } from '../sim/simulateDrop.ts';
+import { meterFor, meterStop, meterX, zoneAt, type Aim } from './aim.ts';
 import { draftOffers, shopStock } from './offers.ts';
 import {
   discsForDrop,
@@ -26,8 +27,8 @@ import {
 } from './state.ts';
 
 export type Command =
-  | { readonly type: 'selectChute'; readonly chute: number }
-  | { readonly type: 'launch' }
+  /** Drop at `at` on the drop meter (0 = left, AIM.span = right). */
+  | { readonly type: 'launch'; readonly at: number }
   | { readonly type: 'pickDraft'; readonly index: number }
   | { readonly type: 'buyPart' }
   | { readonly type: 'place'; readonly pegId: number }
@@ -44,6 +45,8 @@ export type LaunchOutcome = 'continue' | 'cleared' | 'won' | 'lost';
 export interface StepResult {
   readonly state: RunState;
   readonly drop?: DropResult;
+  /** Where a launch stopped the meter, and the zone it stopped in. */
+  readonly aim?: Aim;
   readonly outcome?: LaunchOutcome;
   /** Set when the command was not allowed; the state is unchanged. */
   readonly rejected?: string;
@@ -94,32 +97,42 @@ function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
   };
 }
 
-function launch(state: RunState): StepResult {
+/**
+ * Drop at a meter stop. A crit adds a disc. A negadisc (a red-zone stop) plays like any drop
+ * and pays its cash, but its payout comes off the round score, which stops at zero.
+ */
+function launch(state: RunState, stop: number): StepResult {
   if (state.phase !== 'aiming') return reject(state, 'Not aiming');
+  if (!Number.isFinite(stop)) return reject(state, 'No meter position');
   const cabinet = cabinetOf(state);
   const info = roundInfo(state.round);
+  const at = meterStop(stop);
+  const zone = zoneAt(meterFor(state), at);
   const drop = simulateDrop({
     cabinet,
     placements: placementMap(state.placements),
     relics: state.relics,
     roundRule: info.rule,
-    chute: state.chute,
-    discs: discsForDrop(state),
+    x: meterX(cabinet, at),
+    discs: discsForDrop(state) + (zone === 'crit' ? 1 : 0),
     seed: deriveSeed(state.seed, 'drop', state.round, state.dropIndex),
     wallet: state.cash,
     roundsCleared: state.roundsCleared,
   });
+  const aim: Aim = { at, zone };
   const payout = drop.settlement.payout;
+  const nega = zone === 'red';
+  const roundScore = nega ? Math.max(0, state.roundScore - payout) : state.roundScore + payout;
   const played: RunState = {
     ...state,
-    roundScore: state.roundScore + payout,
+    roundScore,
     dropsLeft: state.dropsLeft - 1,
     dropIndex: state.dropIndex + 1,
     cash: state.cash + drop.cashEarned,
     stats: {
       drops: state.stats.drops + 1,
-      bestDrop: Math.max(state.stats.bestDrop, payout),
-      totalScore: state.stats.totalScore + payout,
+      bestDrop: nega ? state.stats.bestDrop : Math.max(state.stats.bestDrop, payout),
+      totalScore: Math.max(0, state.stats.totalScore + roundScore - state.roundScore),
       crossings: state.stats.crossings + drop.stats.physicalCrossings,
       partsInstalled: state.stats.partsInstalled,
       cashEarned: state.stats.cashEarned + drop.cashEarned,
@@ -128,12 +141,14 @@ function launch(state: RunState): StepResult {
   if (played.roundScore >= info.quota) {
     const cleared = { ...played, roundsCleared: played.roundsCleared + 1 };
     if (!info.endless && roundInfo(state.round + 1).endless && !state.won) {
-      return { state: { ...cleared, phase: 'won', won: true }, drop, outcome: 'won' };
+      return { state: { ...cleared, phase: 'won', won: true }, drop, aim, outcome: 'won' };
     }
-    return { state: enterWorkshop(cleared), drop, outcome: 'cleared' };
+    return { state: enterWorkshop(cleared), drop, aim, outcome: 'cleared' };
   }
-  if (played.dropsLeft <= 0) return { state: { ...played, phase: 'lost' }, drop, outcome: 'lost' };
-  return { state: played, drop, outcome: 'continue' };
+  if (played.dropsLeft <= 0) {
+    return { state: { ...played, phase: 'lost' }, drop, aim, outcome: 'lost' };
+  }
+  return { state: played, drop, aim, outcome: 'continue' };
 }
 
 /** Sockets a part would occupy if placed on `pegId`, or null if it cannot go there. */
@@ -199,13 +214,8 @@ function place(state: RunState, pegId: number): StepResult {
 export function step(state: RunState, command: Command): StepResult {
   const workshop = state.workshop;
   switch (command.type) {
-    case 'selectChute': {
-      const chutes = cabinetOf(state).chutes;
-      const chute = Math.max(0, Math.min(chutes - 1, Math.trunc(command.chute)));
-      return { state: chute === state.chute ? state : { ...state, chute } };
-    }
     case 'launch':
-      return launch(state);
+      return launch(state, command.at);
     case 'pickDraft': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
       if (workshop.draftTaken) return reject(state, 'The draft is already taken');

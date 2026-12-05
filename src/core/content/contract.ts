@@ -30,7 +30,7 @@ export const ROUNDS: readonly RoundDef[] = [
     name: 'High Tension',
     quota: 1500,
     rule: 'highTension',
-    brief: 'Rail crossings add double the usual multiplier.',
+    brief: 'Rail crossings add double the usual multiplier, and the drop meter runs fast.',
   },
   {
     name: 'Overtime',
@@ -47,7 +47,7 @@ export const ROUNDS: readonly RoundDef[] = [
 ];
 
 export const ROUND_RULES = {
-  highTension: { seamMultFactorMilli: 2000 },
+  highTension: { seamMultFactorMilli: 2000, meterSpeedMilli: 1350 },
   parityAudit: { uncrossedPayoutMilli: 500 },
 } as const satisfies Record<RoundRuleId, Readonly<Record<string, number>>>;
 

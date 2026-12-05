@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  chuteX,
   deriveSeed,
   MINT,
   MINT_LEVELS,
@@ -92,7 +93,7 @@ describe('brass', () => {
     const expected = simulateDrop({
       cabinet: STARTER_CABINET,
       placements: placementMap(start.placements),
-      chute: start.chute,
+      x: chuteX(STARTER_CABINET, start.chute),
       seed: deriveSeed(42, 'mint', 0),
     });
     expect(result.drop?.settlement).toEqual(expected.settlement);

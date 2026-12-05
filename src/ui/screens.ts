@@ -22,6 +22,7 @@ export interface SettingsView {
   readonly popups: boolean;
   readonly sound: boolean;
   readonly volume: number;
+  readonly haptics: boolean;
 }
 
 function segmented<T extends string | number>(
@@ -106,6 +107,12 @@ export function settingsBody(
       (sound) => set({ sound }),
     ),
     volumeRow,
+    toggle(
+      'Vibration',
+      'Taps on peg strikes, crossings and landings, on phones that support it',
+      current.haptics,
+      (haptics) => set({ haptics }),
+    ),
     el('h3', 'settings-group', 'Comfort'),
     segmented(
       'Motion',
@@ -183,7 +190,11 @@ function rulesSection(): HTMLElement {
   };
   item(
     'Drop',
-    'Pick one of six chutes and drop a disc. Every peg it strikes adds chips (cobalt face) or multiplier (vermilion face). When it lands in a bin the drop pays chips × multiplier.',
+    'A disc sweeps along the top of the board on the drop meter. Press Drop, Space or tap the board to let it fall from where it is. Every peg it strikes adds chips (cobalt face) or multiplier (vermilion face). When it lands in a bin the drop pays chips × multiplier.',
+  );
+  item(
+    'The drop meter',
+    'Each drop’s meter is different. Stop on the gold notch (+1) for a crit: one more disc falls beside the first, and both score into the drop. Stop in a red zone and the disc is a negadisc: it plays as usual, but what it pays comes off the round score.',
   );
   item(
     'The half-twist',
@@ -205,8 +216,8 @@ function rulesSection(): HTMLElement {
   keys.append(el('h3', '', 'Keys'));
   const list = el('dl', 'keys');
   for (const [key, what] of [
-    ['← →', 'Choose a chute (or a socket while placing)'],
-    ['Space', 'Drop, or skip to the result'],
+    ['Space', 'Drop from the meter, or skip to the result'],
+    ['← →', 'Choose a socket while placing'],
     ['Enter', 'Place the part on the chosen socket'],
     ['Esc', 'Pause, or cancel a placement'],
   ] as const) {

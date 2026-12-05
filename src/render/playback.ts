@@ -7,7 +7,8 @@ export interface PlaybackHandlers {
 }
 
 export interface Playback {
-  start(result: DropResult, handlers: PlaybackHandlers): void;
+  /** Play a drop; `finish` dresses every disc in it (a negadisc). */
+  start(result: DropResult, handlers: PlaybackHandlers, finish?: number): void;
   /** Jump to the settled result: the outcome is already decided (GDD §3). */
   skip(): void;
   setSpeed(speed: number): void;
@@ -29,6 +30,7 @@ export function createPlayback(discs: DiscsView): Playback {
   let playhead = 0;
   let nextEvent = 0;
   let speed = 1;
+  let finish: number | undefined;
 
   const emitUntil = (tick: number): void => {
     while (result && nextEvent < result.ledger.length && result.ledger[nextEvent]!.tick <= tick) {
@@ -37,7 +39,7 @@ export function createPlayback(discs: DiscsView): Playback {
     }
   };
 
-  const finish = (): void => {
+  const end = (): void => {
     if (!result) return;
     emitUntil(Infinity);
     discs.sync([]);
@@ -68,21 +70,23 @@ export function createPlayback(discs: DiscsView): Playback {
         x: cut ? (f < 0.5 ? x0 : x1) : x0 + (x1 - x0) * f,
         y: cut ? (f < 0.5 ? y0 : y1) : y0 + (y1 - y0) * f,
         face: track.faces[f < 0.5 ? i : j] === 1 ? 1 : 0,
+        ...(finish === undefined ? {} : { finish }),
       });
     }
     discs.sync(states);
   };
 
   return {
-    start(next, nextHandlers) {
+    start(next, nextHandlers, nextFinish) {
       result = next;
       handlers = nextHandlers;
+      finish = nextFinish;
       playhead = 0;
       nextEvent = 0;
       emitUntil(0);
       draw();
     },
-    skip: finish,
+    skip: end,
     setSpeed(next) {
       speed = next;
     },
@@ -91,7 +95,7 @@ export function createPlayback(discs: DiscsView): Playback {
       if (!result) return;
       playhead += dt * PHYSICS.tickHz * speed;
       emitUntil(Math.floor(playhead));
-      if (playhead >= result.ticks) finish();
+      if (playhead >= result.ticks) end();
       else draw();
     },
   };

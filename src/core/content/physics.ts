@@ -14,7 +14,7 @@ export const PHYSICS = {
   scatterSpeed: 44,
   launchSpeed: 30,
   launchJitter: 48,
-  /** Twin Hopper: the two discs start this far either side of the chute centre. */
+  /** Discs launched together start `2 × hopperOffset` apart, centred on the launch point. */
   hopperOffset: 12,
   hopperSpeedPerOffset: 1.4,
   rehitCooldownTicks: 10,

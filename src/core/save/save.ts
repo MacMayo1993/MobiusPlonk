@@ -50,19 +50,12 @@ export function decodeRun(text: string): RunState | null {
   const cabinet = typeof run.cabinetId === 'string' ? cabinetById(run.cabinetId) : undefined;
   if (!cabinet) return null;
   const pegCount = buildPegs(cabinet).length;
-  const counts = [
-    'seed',
-    'round',
-    'roundScore',
-    'dropsLeft',
-    'dropIndex',
-    'chute',
-    'cash',
-    'roundsCleared',
-  ];
+  const counts = ['seed', 'round', 'roundScore', 'dropsLeft', 'dropIndex', 'cash', 'roundsCleared'];
   if (!counts.every((key) => isCount(run[key]))) return null;
   if (!PHASES.includes(run.phase as Phase) || typeof run.won !== 'boolean') return null;
-  if ((run.round as number) < 1 || (run.chute as number) >= cabinet.chutes) return null;
+  if ((run.round as number) < 1) return null;
+  // Saves from before the drop meter (rules 0.4.0) also kept the chosen chute.
+  delete run.chute;
   const placementOk = (p: unknown): boolean =>
     isRecord(p) && isCount(p.pegId) && p.pegId < pegCount && isPart(p.part);
   if (!everyIs(run.placements, placementOk) || !everyIs(run.relics, isRelic)) return null;

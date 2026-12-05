@@ -15,6 +15,8 @@ export const PALETTE = {
   ink: 0x272a33,
   /** Brass light, for flashes. */
   spark: 0xf0b445,
+  /** A struck brass peg's flare: hotter and deeper than `spark`, so it reads on pale glass. */
+  flare: 0xff8a00,
 } as const;
 
 /** Face colours as surfaces, indexed by `Face`. */
@@ -69,6 +71,28 @@ export const TIER_FINISHES: readonly ChipFinish[] = [
   { metal: 0xf4f8ff, roughness: 0.12, ring: ['#e9fbff'], glow: 0.6 }, // diamond
   { metal: 0x2a2f3a, roughness: 0.15, ring: ['#4d8dff', '#ff6a3d'], glow: 0.7 }, // möbius
 ];
+
+/**
+ * A negadisc (a drop stopped in a red zone of the drop meter): a blackened bezel and a crimson
+ * ring, so it reads as the same chip gone wrong. Not a Mint tier: its finish index is
+ * `NEGA_FINISH`.
+ */
+export const NEGA_FINISH = -2;
+export const NEGADISC_FINISH: ChipFinish = {
+  metal: 0x2b1418,
+  roughness: 0.3,
+  ring: ['#ff2340'],
+  glow: 0.6,
+};
+
+/**
+ * The drop meter's zones. Red is a deep crimson, well apart from vermilion, which is a face.
+ * Gold is the crit notch.
+ */
+export const METER_COLORS = {
+  crit: 0xf2b01e,
+  red: 0xc8102e,
+} as const;
 
 /** The same finishes as CSS, for the rack. */
 export const TIER_CSS: readonly { readonly metal: string; readonly ring: string }[] =

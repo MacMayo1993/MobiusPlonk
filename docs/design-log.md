@@ -6,6 +6,56 @@ two disagree.
 
 ## 2026-12-04
 
+### The drop meter
+
+A Contract drop is no longer aimed by picking one of six chutes. A disc sweeps along the top of
+the board on the drop meter, from the left rail to the right and back, and the player presses
+Drop (or Space, or taps the board) to let it fall from where it is. The meter is printed on the
+glass along the launch line, and the same meter sits in the bottom bar at thumb height.
+
+![Phone screens, left to right: the marker on the meter's gold notch with two discs waiting and the Drop key gold, the crit drop falling with a struck peg flaring white-hot in amber, the marker in a red zone with a negadisc waiting and the Drop key dark red, and the negadisc falling with its payout shown as a deduction](drop-meter.jpg)
+
+- **Zones.** Each drop's meter is laid out from its own stream, `(seed, 'aim', round,
+dropIndex)`, before the drop: one gold crit notch (+1) and some red zones, in a random order
+  with the spare room shared out between them. Red zones: one in rounds 1 and 2, two in rounds
+  3 to 5, three in Endless.
+- **Crit: one more disc.** Stopping on the notch adds a disc beside the first, as Twin Hopper
+  does, and both score into the drop. On the Twin Hopper's last drop a crit makes three.
+- **Negadisc.** Stopping in a red zone plays the drop as usual, in a blackened chip with a
+  crimson ring, but its payout comes off the round score, which stops at zero. Its cash still
+  pays, so the board's money is never taken back; it does not count toward the best drop.
+- **What changes it.** High Tension now also runs the meter 35% faster. Three relics work on
+  it: Steady Hand ($5, 30% slower), Gilded Notch ($6, the notch twice as wide) and Grounding
+  Strap ($6, one fewer red zone).
+- **Feel.** A sweep takes 1.5 s rail to rail. The notch is 7% of the line (about 0.1 s at
+  normal speed) and each red zone 11%. Over a zone the waiting disc shows what a drop there
+  would be (two discs on the notch, a negadisc in red) and the Drop key turns gold or crimson.
+  A badge on the key counts the discs, because changing its label would resize the meter under
+  the marker.
+- **Determinism.** The stop is part of the launch command as a whole number of thousandths of
+  the launch line, so a drop is still decided by its seed and its inputs. The sim now takes a
+  launch point (`x`) instead of a chute; the Mint and the balance tool pass their chute's
+  centre. The launch line stops 40 units inside each rail so a three-disc drop clears it, which
+  puts its ends slightly further out than the old edge chutes.
+- **Rules 0.4.0.** The launch point, the new relics in the shop and the faster High Tension
+  change what a seed does, so the rules version moves on. Saves from 0.3.0 still load; the
+  chute they kept is dropped.
+
+### Pegs that ring when struck
+
+A struck peg now flares and moves instead of only swelling. Its brass post brightens toward
+white and its jewel whitens; a flare blooms over it, a white-hot core in a body of its colour
+(deep amber for brass, a part's own colour for a part), while a wash and a ripple ring run out
+across the glass under the discs; and the peg rocks in its socket away from the disc that hit
+it, a fast damped swing with a buzz on top, harder for parts, the flare riding it. Points now
+rise from just above the peg, so they never cover its flare. A pass through an open One-Sided
+Peg flares but is not knocked. Reduced motion keeps the glow and drops the rock and the ripple.
+
+On phones the drop is felt as well (Android browsers; iOS Safari has no vibration): a tap per
+peg strike, heavier for a part and throttled so a busy drop stays a rhythm, a double pulse for
+a seam crossing, a thud for a landing, a flourish for a crit and a long buzz for a negadisc. It
+is on by default and has its own switch in Settings. Mint and demo drops never vibrate.
+
 ### Workshop cards turn over
 
 Workshop cards are two-sided, like playing cards. The front shows only the part or relic: its

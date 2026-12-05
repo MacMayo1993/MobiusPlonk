@@ -23,8 +23,8 @@ import {
 /** A run that has just cleared round one. */
 function inWorkshop(): RunState {
   for (let seed = 1; seed < 200; seed++) {
-    let s = startContract(seed, 0);
-    while (s.phase === 'aiming') s = step(s, { type: 'launch' }).state;
+    let s = startContract(seed);
+    while (s.phase === 'aiming') s = step(s, { type: 'launch', at: 0 }).state;
     if (s.phase === 'workshop') return s;
   }
   throw new Error('No seed cleared round one');
@@ -150,10 +150,10 @@ describe('controller', () => {
   it('runs commands through step and refuses what step refuses', () => {
     // No browser storage here: saving fails quietly and play goes on.
     const controller = createController();
-    expect(controller.dispatch({ type: 'launch' }).rejected).toBe('No Contract');
-    const run = controller.start(42, 0);
+    expect(controller.dispatch({ type: 'launch', at: 0 }).rejected).toBe('No Contract');
+    const run = controller.start(42);
     expect(run.round).toBe(1);
-    const result = controller.dispatch({ type: 'launch' });
+    const result = controller.dispatch({ type: 'launch', at: 0 });
     expect(result.drop).toBeDefined();
     expect(controller.run()).toBe(result.state);
     expect(controller.dispatch({ type: 'undo' }).rejected).toBeDefined();

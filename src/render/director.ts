@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { chuteX, type Cabinet, type Face, type LedgerEvent, type Side } from '../core/index.ts';
+import { type Cabinet, type Face, type LedgerEvent, type Side } from '../core/index.ts';
 import type { CabinetView } from './cabinetView.ts';
 import type { CabinetFrame } from './coords.ts';
 import { DISC_Z, type DiscsView } from './discsView.ts';
@@ -196,13 +196,15 @@ export function createDirector(options: DirectorOptions): Director {
   const onEvent = (event: LedgerEvent): void => {
     switch (event.kind) {
       case 'launch': {
-        const at = frame.toWorld(chuteX(cabinet, event.chute), cabinet.launchY, DISC_Z);
+        const at = frame.toWorld(event.x, cabinet.launchY, DISC_Z);
         sparks(at, FACE_GLOW[event.face], 16, 1.1);
         break;
       }
       case 'contact': {
         const part = event.part !== null;
-        view.flashPeg(event.pegId, part ? 1.5 : 1);
+        // A strike knocks the peg away from the disc; a pass through an open peg does not.
+        const knock = event.passed ? undefined : (discs.positionOf(event.discId) ?? undefined);
+        view.flashPeg(event.pegId, part ? 1.5 : 1, knock);
         if (event.passed) {
           // Straight through an open peg: a ring in the disc's colour, no impact.
           const at = view

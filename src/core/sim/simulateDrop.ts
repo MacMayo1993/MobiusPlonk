@@ -7,7 +7,6 @@
 import {
   binIndexAt,
   buildPegs,
-  chuteX,
   seamExit,
   type BinSpec,
   type Cabinet,
@@ -34,9 +33,10 @@ export interface DropInput {
   /** Owned relics in purchase order. */
   readonly relics?: readonly RelicId[];
   readonly roundRule?: RoundRuleId | null;
-  readonly chute: number;
-  /** 2 for a Twin Hopper drop. */
-  readonly discs?: 1 | 2;
+  /** Launch point on the launch line, in cabinet units (`chuteX`, or the Contract's meter). */
+  readonly x: number;
+  /** Discs launched side by side (Twin Hopper, a crit on the drop meter). Default 1. */
+  readonly discs?: number;
   /** From the drop or practice stream (core/rng.ts deriveSeed). */
   readonly seed: number;
   /** Run cash before the drop (Ledger Peg reads it). */
@@ -489,13 +489,13 @@ export function simulateDrop(input: DropInput): DropResult {
   };
 
   // Launch.
-  const count = input.discs ?? 1;
-  const x0 = chuteX(cab, input.chute);
+  // Several discs start side by side, `2 × hopperOffset` apart, centred on the launch point.
+  const count = Math.max(1, Math.min(RESOLUTION.maxLiveDiscs, Math.trunc(input.discs ?? 1)));
   for (let i = 0; i < count; i++) {
-    const offset = count === 2 ? (i === 0 ? -PHYSICS.hopperOffset : PHYSICS.hopperOffset) : 0;
+    const offset = (2 * i - (count - 1)) * PHYSICS.hopperOffset;
     const vx = (rng.next() - 0.5) * PHYSICS.launchJitter + offset * PHYSICS.hopperSpeedPerOffset;
-    const disc = spawn(x0 + offset, cab.launchY, vx, PHYSICS.launchSpeed, 0);
-    ledger.push({ kind: 'launch', tick, discId: disc.id, chute: input.chute, face: disc.face });
+    const disc = spawn(input.x + offset, cab.launchY, vx, PHYSICS.launchSpeed, 0);
+    ledger.push({ kind: 'launch', tick, discId: disc.id, x: disc.x, face: disc.face });
   }
 
   // Run.

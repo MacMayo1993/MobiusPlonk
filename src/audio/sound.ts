@@ -16,7 +16,18 @@ export interface Sound {
 }
 
 export type UiCue =
-  'click' | 'flip' | 'buy' | 'place' | 'deny' | 'punch' | 'clear' | 'win' | 'lose' | 'round';
+  | 'click'
+  | 'flip'
+  | 'buy'
+  | 'place'
+  | 'deny'
+  | 'punch'
+  | 'clear'
+  | 'win'
+  | 'lose'
+  | 'round'
+  | 'crit'
+  | 'nega';
 
 /** Read on every sound, so settings apply at once. */
 export interface SoundPrefs {
@@ -318,6 +329,16 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
         case 'round':
           tone(note(7), { type: 'sine', duration: 0.4, gain: 0.1 });
           tone(note(10), { type: 'sine', at: 0.12, duration: 0.6, gain: 0.1 });
+          break;
+        case 'crit':
+          // The gold notch: a bright rising chime and a second coin for the extra disc.
+          arpeggio([10, 12, 14, 17], 0.035, 0.1);
+          coin(0.12);
+          break;
+        case 'nega':
+          // A red zone: a low falling buzz, the drop going the wrong way.
+          tone(220, { type: 'sawtooth', duration: 0.45, gain: 0.06, glideTo: 82 });
+          tone(110, { type: 'square', at: 0.02, duration: 0.3, gain: 0.04, glideTo: 55 });
           break;
       }
     },

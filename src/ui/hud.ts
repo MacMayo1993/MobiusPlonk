@@ -33,6 +33,8 @@ export interface HudModel {
   readonly dropsTotal: number;
   readonly cash: number;
   readonly tally: Tally | null;
+  /** The drop is a negadisc: what it pays comes off the round score. */
+  readonly nega: boolean;
   readonly rule: RuleBadge | null;
   readonly relics: readonly RelicChip[];
   readonly speed: number;
@@ -106,6 +108,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   const chips = cell('tally-chips', 'Chips');
   const mult = cell('tally-mult', 'Mult');
   const payout = cell('tally-payout', 'Drop pays');
+  const payoutLabel = payout.previousElementSibling!;
   const strip = el('div', 'tally');
   strip.setAttribute('aria-label', 'Current drop');
   strip.append(
@@ -179,7 +182,10 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       if (tally.chips > lastChips || tally.multMilli > lastMult) bump(payout);
       lastChips = tally.chips;
       lastMult = tally.multMilli;
-      payout.textContent = score(mulMilli(tally.chips, tally.multMilli));
+      const pays = score(mulMilli(tally.chips, tally.multMilli));
+      payout.textContent = model.nega && pays !== '0' ? `−${pays}` : pays;
+      strip.classList.toggle('is-nega', model.nega);
+      payoutLabel.textContent = model.nega ? 'Negadisc takes' : 'Drop pays';
 
       const key = model.relics.map((relic) => relic.id).join();
       if (key !== relicKey) {

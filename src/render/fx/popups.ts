@@ -72,7 +72,7 @@ export function createPopups(prefs: Prefs): Popups {
           for (const factor of factors) node.append(span(`×${formatMilli(factor)}`, 'popup-mult'));
           if (cash !== 0) node.append(span(`+$${cash}`, 'popup-cash'));
         },
-        big ? 'popup-big' : '',
+        big ? 'popup-score popup-big' : 'popup-score',
       );
     },
     word(at, text, className) {

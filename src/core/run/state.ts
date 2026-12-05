@@ -69,7 +69,6 @@ export interface RunState {
   readonly dropsLeft: number;
   /** Drops launched this round; part of each drop's seed path. */
   readonly dropIndex: number;
-  readonly chute: number;
   readonly cash: number;
   readonly roundsCleared: number;
   /** Installed parts, ordered by peg id. */
@@ -120,7 +119,10 @@ export function dropsForRound(relics: readonly RelicId[]): number {
   );
 }
 
-/** Discs launched by the next drop: Twin Hopper doubles the last drop of a round. */
+/**
+ * Discs the next drop launches before the meter: Twin Hopper doubles the last drop of a
+ * round. A crit on the meter adds one more.
+ */
 export function discsForDrop(state: RunState): 1 | 2 {
   return state.relics.includes('twinHopper') && state.dropsLeft === 1 ? 2 : 1;
 }
@@ -143,11 +145,7 @@ export const EMPTY_STATS: RunStats = {
 };
 
 /** A fresh Contract: round one, starting cash, the cabinet's starter parts. */
-export function startContract(
-  seed: number,
-  chute = 2,
-  cabinet: Cabinet = STARTER_CABINET,
-): RunState {
+export function startContract(seed: number, cabinet: Cabinet = STARTER_CABINET): RunState {
   const pegs = buildPegs(cabinet);
   const map = new Map<number, PartId>();
   for (const { row, col, part } of cabinet.starterParts) {
@@ -162,7 +160,6 @@ export function startContract(
     roundScore: 0,
     dropsLeft: dropsForRound([]),
     dropIndex: 0,
-    chute: Math.max(0, Math.min(cabinet.chutes - 1, chute)),
     cash: ECONOMY.startingCash,
     roundsCleared: 0,
     placements: sortPlacements(map),
