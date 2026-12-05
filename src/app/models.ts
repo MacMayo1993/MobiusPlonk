@@ -15,7 +15,7 @@ import {
   type PartId,
   type RelicId,
   type RunState,
-  type Tally,
+  type DropTally,
 } from '../core/index.ts';
 import {
   HAZARD_COLORS,
@@ -107,7 +107,7 @@ export function ruleBadge(round: number, audited: boolean | null): RuleBadge | n
 
 export interface HudInputs {
   readonly run: RunState;
-  readonly tally: Tally | null;
+  readonly tally: DropTally | null;
   /** The drop playing is a negadisc. */
   readonly nega?: boolean;
   readonly audited: boolean | null;

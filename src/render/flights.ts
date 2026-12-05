@@ -1,4 +1,5 @@
 import { PHYSICS, RESOLUTION, type DropResult, type LedgerEvent } from '../core/index.ts';
+import { NEGA_FINISH } from './palette.ts';
 import type { DiscState, DiscsView } from './discsView.ts';
 
 /**
@@ -78,7 +79,10 @@ export function createFlights(discs: DiscsView): Flights {
         x: cut ? (f < 0.5 ? x0 : x1) : x0 + (x1 - x0) * f,
         y: cut ? (f < 0.5 ? y0 : y1) : y0 + (y1 - y0) * f,
         face: track.faces[f < 0.5 ? i : j] === 1 ? 1 : 0,
-        finish: flight.finish,
+        finish:
+          track.negadiscFrom !== undefined && flight.playhead >= track.negadiscFrom
+            ? NEGA_FINISH
+            : flight.finish,
       });
     }
   };

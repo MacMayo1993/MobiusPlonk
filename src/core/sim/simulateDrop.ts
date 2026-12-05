@@ -27,7 +27,7 @@ import type { ContactContext, DiscFacts, PulseContext, RelicContext } from '../r
 import { HAZARD_BEHAVIOURS } from '../rules/hazards.ts';
 import { buildModifiers, type RelicHook } from '../rules/modifiers.ts';
 import { PART_BEHAVIOURS, type FieldSpec, type SlingshotSpec } from '../rules/parts.ts';
-import { applyOps, settle, START_TALLY, type ScoreOp, type Tally } from '../scoring.ts';
+import { applyOps, settle, START_TALLY, type ScoreOp, type DropTally } from '../scoring.ts';
 
 export interface DropInput {
   readonly cabinet: Cabinet;
@@ -66,9 +66,10 @@ interface Disc {
   alive: boolean;
   /** Diving to a rail (a negadisc): straight along its velocity, touching nothing. */
   diving: boolean;
+  negadiscFrom?: number;
   /** While a Black Hole holds the disc: the hole, ticks left and the turning sense. */
   orbit: { peg: Peg; ticksLeft: number; sense: 1 | -1; spec: SlingshotSpec } | null;
-  /** Black Holes that have slung this disc: their pull lets it go, and it is not caught again. */
+  /** Black Holes and Rifts that released this disc. Their fields cannot capture it again. */
   readonly slungBy: Set<number>;
   /** Per peg: first tick a new scoring contact is allowed. */
   readonly cooldownUntil: Int32Array;
@@ -160,7 +161,7 @@ export function simulateDrop(input: DropInput): DropResult {
 
   const ledger: LedgerEvent[] = [];
   const discs: Disc[] = [];
-  let tally: Tally = START_TALLY;
+  let tally: DropTally = START_TALLY;
   let cashEarned = 0;
   let tick = 0;
   let contacts = 0;
@@ -214,8 +215,13 @@ export function simulateDrop(input: DropInput): DropResult {
     gravityDir: gravityDir(disc),
   });
 
-  const commit = (collector: Collector): Scored => {
-    tally = applyOps(tally, collector.ops);
+  const commit = (collector: Collector, disc: Disc): Scored => {
+    if (disc.negadiscFrom !== undefined && !input.dive) {
+      tally = { ...tally, rift: applyOps(tally.rift ?? START_TALLY, collector.ops) };
+    } else {
+      const next = applyOps(tally, collector.ops);
+      tally = tally.rift ? { ...next, rift: tally.rift } : next;
+    }
     cashEarned += collector.cash;
     return { ops: collector.ops, cash: collector.cash, after: tally };
   };
@@ -275,7 +281,7 @@ export function simulateDrop(input: DropInput): DropResult {
           tick,
           discId: disc.id,
           relic: hook.relic,
-          ...commit(collector),
+          ...commit(collector, disc),
         });
       }
     }
@@ -301,7 +307,7 @@ export function simulateDrop(input: DropInput): DropResult {
       row,
       bin: index,
       face: disc.face,
-      ...commit(collector),
+      ...commit(collector, disc),
     });
     runRelics(mods.onLand, disc);
     disc.alive = false;
@@ -322,12 +328,13 @@ export function simulateDrop(input: DropInput): DropResult {
     collector.addMult(mods.base.seamMultMilli);
     ledger.push({
       kind: 'cross',
+      ...(input.dive || disc.negadiscFrom !== undefined ? { negadisc: true as const } : {}),
       tick,
       discId: disc.id,
       from,
       y: disc.y,
       face: disc.face,
-      ...commit(collector),
+      ...commit(collector, disc),
     });
   };
 
@@ -362,7 +369,7 @@ export function simulateDrop(input: DropInput): DropResult {
         pegId: peg.id,
         part,
         strengthMilli,
-        ...commit(collector),
+        ...commit(collector, disc),
       });
     }
   };
@@ -453,7 +460,7 @@ export function simulateDrop(input: DropInput): DropResult {
       ...(hazard ? { hazard } : {}),
       face: faceAtContact,
       passed,
-      ...commit(collector),
+      ...commit(collector, disc),
     });
 
     if (twinRequested && !usedPrisms.has(peg.id) && liveCount() < RESOLUTION.maxLiveDiscs) {
@@ -468,6 +475,7 @@ export function simulateDrop(input: DropInput): DropResult {
         -t.speed * twinGravity,
         face,
       );
+      if (disc.negadiscFrom !== undefined) twin.negadiscFrom = tick;
       markers.push({
         kind: 'split',
         tick,
@@ -484,6 +492,21 @@ export function simulateDrop(input: DropInput): DropResult {
 
     if (contacts >= RESOLUTION.maxScoringContactsPerDrop) capped = 'contacts';
   };
+
+  // A dive heads for the rail nearer the launch point, halfway between the two middle rows of
+  // pegs: level with a row, it would come back in against that row's end peg and bounce
+  // straight back out through the rail, again and again.
+  const middle = (cab.rows.length - 2) >> 1;
+  const diveY = (cab.rows[middle]!.y + cab.rows[middle + 1]!.y) / 2;
+  function startDive(disc: Disc, originX: number, targetY: number): void {
+    const rail = originX * 2 < cab.width ? cab.railLeft - 1 : cab.railRight + 1;
+    const dx = rail - disc.x;
+    const dy = targetY - disc.y;
+    const length = Math.sqrt(dx * dx + dy * dy);
+    disc.vx = (dx / length) * PHYSICS.dive.speed;
+    disc.vy = (dy / length) * PHYSICS.dive.speed;
+    disc.diving = true;
+  }
 
   /** A negadisc's dive: straight on to the rail, then through the twist and back in. */
   const dive = (disc: Disc): void => {
@@ -601,12 +624,16 @@ export function simulateDrop(input: DropInput): DropResult {
         return;
       }
       const hazard = hazardAt[peg.id];
-      if (hazard && HAZARD_BEHAVIOURS[hazard].swallows) {
+      if (hazard && HAZARD_BEHAVIOURS[hazard].ejects) {
+        if (disc.slungBy.has(peg.id)) continue;
         disc.x = peg.x;
         disc.y = peg.y;
         scoreContact(disc, peg);
-        disc.alive = false;
-        ledger.push({ kind: 'swallow', tick, discId: disc.id, pegId: peg.id });
+        disc.slungBy.add(peg.id);
+        disc.negadiscFrom ??= tick;
+        disc.stallTicks = 0;
+        startDive(disc, disc.x, diveY);
+        ledger.push({ kind: 'eject', tick, discId: disc.id, pegId: peg.id });
         return;
       }
       if (d2 <= 1e-6) continue;
@@ -646,24 +673,11 @@ export function simulateDrop(input: DropInput): DropResult {
   // Launch.
   // Several discs start side by side, `2 × hopperOffset` apart, centred on the launch point.
   const count = Math.max(1, Math.min(RESOLUTION.maxLiveDiscs, Math.trunc(input.discs ?? 1)));
-  // A dive heads for the rail nearer the launch point, halfway between the two middle rows of
-  // pegs: level with a row, it would come back in against that row's end peg and bounce
-  // straight back out through the rail, again and again.
-  const diveRail = input.x * 2 < cab.width ? cab.railLeft - 1 : cab.railRight + 1;
-  const middle = (cab.rows.length - 2) >> 1;
-  const diveY = (cab.rows[middle]!.y + cab.rows[middle + 1]!.y) / 2;
   for (let i = 0; i < count; i++) {
     const offset = (2 * i - (count - 1)) * PHYSICS.hopperOffset;
     const vx = (rng.next() - 0.5) * PHYSICS.launchJitter + offset * PHYSICS.hopperSpeedPerOffset;
     const disc = spawn(input.x + offset, cab.launchY, vx, PHYSICS.launchSpeed, 0);
-    if (input.dive) {
-      const dx = diveRail - disc.x;
-      const dy = diveY + offset - disc.y;
-      const length = Math.sqrt(dx * dx + dy * dy);
-      disc.vx = (dx / length) * PHYSICS.dive.speed;
-      disc.vy = (dy / length) * PHYSICS.dive.speed;
-      disc.diving = true;
-    }
+    if (input.dive) startDive(disc, input.x, diveY + offset);
     ledger.push({
       kind: 'launch',
       tick,
@@ -705,6 +719,7 @@ export function simulateDrop(input: DropInput): DropResult {
   const tracks: DiscTrack[] = discs.map((d) => ({
     discId: d.id,
     startTick: d.startTick,
+    ...(d.negadiscFrom !== undefined ? { negadiscFrom: d.negadiscFrom } : {}),
     xs: Float32Array.from(d.xs),
     ys: Float32Array.from(d.ys),
     faces: Uint8Array.from(d.faces),

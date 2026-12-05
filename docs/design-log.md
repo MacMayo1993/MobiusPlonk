@@ -6,6 +6,13 @@ two disagree.
 
 ## 2026-12-05
 
+### Rifts eject negadiscs (rules 0.9.0)
+
+A Rift halves the multiplier on contact and sends the disc through the nearest rail.
+It comes back black and plays through to a bin. Its subsequent chips and multiplier
+build a separate tally that comes off the drop payout. Other discs still earn points,
+splitter twins inherit their parent’s finish, and cash pays normally.
+
 ### The meter keeps only the crit notch, for now
 
 - **No red zones.** Every round's meter, Endless included, has only the gold +1 notch, so a

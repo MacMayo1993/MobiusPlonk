@@ -3,7 +3,7 @@ import type { LedgerEvent } from '../core/index.ts';
 /**
  * Phone vibration for a Contract drop, driven by ledger events like the sound beside it: a tap
  * for each peg strike, a heavier one for a part, a hard double knock for a hazard, a double
- * for a seam crossing, a long fade when a Rift swallows a disc, a thud for a landing. Uses the Vibration API, which Android
+ * for a seam crossing, a long fade when a Rift ejects a disc, a thud for a landing. Uses the Vibration API, which Android
  * browsers have and iOS Safari does not; where it is missing every call does nothing. Browsers
  * only vibrate after the player has touched the page, which a drop always follows.
  *
@@ -57,7 +57,7 @@ export function createHaptics(prefs: HapticsPrefs): Haptics {
         case 'fling':
           strike(35);
           break;
-        case 'swallow':
+        case 'eject':
           lastStrike = performance.now() + 300;
           vibrate([20, 20, 30, 20, 220]);
           break;

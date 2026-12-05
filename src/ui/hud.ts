@@ -1,4 +1,4 @@
-import { formatMilli, mulMilli, type Tally } from '../core/index.ts';
+import { formatMilli, settle, type DropTally } from '../core/index.ts';
 import { bump, button, el, money, score } from './dom.ts';
 
 export interface RuleBadge {
@@ -29,7 +29,7 @@ export interface HudModel {
   /** Drops this round started with, for the pips. */
   readonly dropsTotal: number;
   readonly cash: number;
-  readonly tally: Tally | null;
+  readonly tally: DropTally | null;
   /** The drop is a negadisc: what it pays comes off the round score. */
   readonly nega: boolean;
   readonly rule: RuleBadge | null;
@@ -170,10 +170,16 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       if (tally.chips > lastChips || tally.multMilli > lastMult) bump(payout);
       lastChips = tally.chips;
       lastMult = tally.multMilli;
-      const pays = score(mulMilli(tally.chips, tally.multMilli));
-      payout.textContent = model.nega && pays !== '0' ? `−${pays}` : pays;
-      strip.classList.toggle('is-nega', model.nega);
-      payoutLabel.textContent = model.nega ? 'Negadisc takes' : 'Drop pays';
+      const net = settle(tally).raw;
+      const takes = model.nega || net < 0;
+      const pays = score(Math.abs(net));
+      payout.textContent = takes && pays !== '0' ? `−${pays}` : pays;
+      strip.classList.toggle('is-nega', takes);
+      payoutLabel.textContent = tally.rift
+        ? `After Rift −${score(settle(tally.rift).raw)}`
+        : model.nega
+          ? 'Negadisc takes'
+          : 'Drop pays';
 
       const key = model.relics.map((relic) => relic.id).join();
       if (key !== relicKey) {

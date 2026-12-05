@@ -3,7 +3,7 @@ import type { Cabinet, Face, Side } from '../core/index.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAIL_HOUSING } from './cabinetView.ts';
 import type { CabinetFrame } from './coords.ts';
-import { FACE_COLORS, FACE_GLOW, PALETTE } from './palette.ts';
+import { FACE_COLORS, FACE_GLOW, NEGA_FINISH, PALETTE } from './palette.ts';
 import { glowTexture, shadowTexture, tunnelTexture } from './textures.ts';
 
 /**
@@ -40,6 +40,7 @@ export interface RideOptions {
   readonly from: Side;
   readonly y: number;
   readonly faceBefore: Face;
+  readonly negadisc: boolean;
   readonly duration: number;
   readonly onDone: () => void;
 }
@@ -54,6 +55,8 @@ interface Ride {
 interface Ghost {
   readonly group: THREE.Group;
   readonly coin: THREE.Object3D;
+  readonly regular: THREE.Object3D;
+  readonly black: THREE.Object3D;
   readonly aura: THREE.Mesh;
   readonly auraMaterial: THREE.MeshBasicMaterial;
   readonly light: THREE.PointLight;
@@ -90,7 +93,7 @@ const GHOST_SCALE = 1.7;
 export function createMobiusBand(
   cabinet: Cabinet,
   frame: CabinetFrame,
-  makeDisc: () => THREE.Object3D,
+  makeDisc: (finish?: number) => THREE.Object3D,
 ): MobiusBand {
   const root = new THREE.Group();
   root.name = 'mobius-band';
@@ -268,10 +271,13 @@ export function createMobiusBand(
   const shade = shadowTexture();
   const makeGhost = (): Ghost => {
     const group = new THREE.Group();
-    const coin = makeDisc();
+    const coin = new THREE.Group();
+    const regular = makeDisc();
+    const black = makeDisc(NEGA_FINISH);
+    coin.add(regular, black);
     coin.scale.setScalar(GHOST_SCALE);
     // The ghost lights itself: it is seen through the board, away from the key light.
-    coin.traverse((object) => {
+    regular.traverse((object) => {
       object.castShadow = false;
       if (!(object instanceof THREE.Mesh)) return;
       const material = object.material as THREE.Material;
@@ -338,6 +344,8 @@ export function createMobiusBand(
     return {
       group,
       coin,
+      regular,
+      black,
       aura,
       auraMaterial,
       light,
@@ -465,6 +473,8 @@ export function createMobiusBand(
     ride(options) {
       const ghost = ghosts.find((g) => !g.busy);
       if (!ghost) return false;
+      ghost.regular.visible = !options.negadisc;
+      ghost.black.visible = options.negadisc;
       ghost.busy = true;
       ghost.group.visible = true;
       ghost.trail.visible = true;

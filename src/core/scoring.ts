@@ -1,7 +1,7 @@
 /**
  * The drop tally and settlement (design document section 4).
  *
- * All discs in a drop share one tally. Events apply in order; settlement happens once, after
+ * Ordinary discs share one tally; Rift ejecta share a debit tally. Settlement happens once, after
  * the last disc lands: chips × multiplier, rounded half up, then any round tax, rounded again.
  */
 
@@ -11,6 +11,11 @@ export interface Tally {
   readonly chips: number;
   /** Multiplier in thousandths. */
   readonly multMilli: number;
+}
+
+/** Rift ejecta share a separate chips × multiplier tally for the remainder of the drop. */
+export interface DropTally extends Tally {
+  readonly rift?: Tally;
 }
 
 export const START_TALLY: Tally = { chips: 0, multMilli: MILLI };
@@ -47,8 +52,9 @@ export interface Settlement {
   readonly payout: number;
 }
 
-export function settle(tally: Tally, taxMilli: number = MILLI): Settlement {
-  const raw = mulMilli(tally.chips, tally.multMilli);
-  const payout = taxMilli === MILLI ? raw : mulMilli(raw, taxMilli);
+export function settle(tally: DropTally, taxMilli: number = MILLI): Settlement {
+  const debit = tally.rift ? mulMilli(tally.rift.chips, tally.rift.multMilli) : 0;
+  const raw = mulMilli(tally.chips, tally.multMilli) - debit;
+  const payout = taxMilli === MILLI ? raw : Math.sign(raw) * mulMilli(Math.abs(raw), taxMilli);
   return { raw, taxMilli, payout };
 }

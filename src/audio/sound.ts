@@ -314,9 +314,9 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           noise({ filter: 'highpass', frequency: 1800, sweepTo: 5000, duration: 0.18, gain: 0.12 });
           tone(note(12), { type: 'triangle', duration: 0.15, gain: 0.08, glideTo: note(15) });
           break;
-        case 'swallow':
-          // Gone: a deep gulp that drops away.
-          tone(160, { type: 'sine', duration: 0.5, gain: 0.2, glideTo: 35 });
+        case 'eject':
+          // The gulp rebounds as the Rift spits the disc out.
+          tone(75, { type: 'sine', duration: 0.24, gain: 0.2, glideTo: 220 });
           noise({ filter: 'lowpass', frequency: 300, duration: 0.4, gain: 0.15 });
           break;
         case 'settle':

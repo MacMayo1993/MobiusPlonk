@@ -27,7 +27,7 @@ import {
   type MeterZoneKind,
   type PartId,
   type RunState,
-  type Tally,
+  type DropTally,
 } from '../core/index.ts';
 import type * as THREE from 'three';
 import { createHaptics } from '../audio/haptics.ts';
@@ -225,7 +225,7 @@ function main(): void {
   /** Bumped whenever the screen changes hands, so stale async steps do nothing. */
   let generation = 0;
   let shown: RunState | null = null;
-  let tally: Tally | null = null;
+  let tally: DropTally | null = null;
   let playing: Playing = 'none';
   let skipping = false;
   let paused = false;
@@ -567,9 +567,10 @@ function main(): void {
     tally = drop.finalTally;
     const payout = drop.settlement.payout;
     const taxed = drop.settlement.taxMilli !== 1000 ? ' Halved by the audit: no disc crossed.' : '';
-    status = nega
-      ? `Negadisc: ${score(payout)} off the round score.${taxed}`
-      : `Drop paid ${score(payout)}.${taxed}`;
+    status =
+      nega || payout < 0
+        ? `Negadisc payout −${score(Math.abs(payout))}.${taxed}`
+        : `Drop paid ${score(payout)}.${taxed}`;
     if (newRecords.includes('bestDrop')) {
       status += ' New best drop!';
       announcer.toast(`New best drop: ${score(payout)}`);
