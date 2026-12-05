@@ -979,11 +979,12 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .ws-title {
+  text-wrap: balance;
   margin: 2px 0 0;
   font-family: var(--display);
-  font-size: 1.8rem;
+  font-size: clamp(1.3rem, 4vw, 1.65rem);
   font-weight: 900;
-  line-height: 0.95;
+  line-height: 1;
   color: var(--ink);
 }
 
@@ -1007,7 +1008,8 @@ body[data-phase='workshop'] .bin-label {
 .ws-scroll {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 2px 4px 0;
+  padding: 0 3px 4px 1px;
+  scrollbar-width: thin;
 }
 
 .ws-section {
@@ -1040,217 +1042,167 @@ body[data-phase='workshop'] .bin-label {
   gap: 8px;
 }
 
-/*
- * Two-sided cards, like playing cards. The front shows only the part or relic; pressing it
- * turns the card over to what it does and the button that takes or buys it. Parts are white
- * catalogue cards, relics brass-tinted.
- */
+/* Enamel pieces on tinted cabinet trays, with the price visible before inspection. */
+.card-part {
+  --tray: #e2ede3;
+  --accent: #285748;
+  --edge-ink: #97ad9e;
+}
+.card-relic {
+  --tray: #f6e8c9;
+  --accent: #74511c;
+  --edge-ink: #b6a177;
+}
+.card-disc {
+  --tray: #e3e9f4;
+  --accent: #3c5179;
+  --edge-ink: #9aa8bf;
+}
+
 .card {
-  position: relative;
-  display: grid;
-  min-height: 150px;
-  perspective: 700px;
-}
-
-.card-inner {
-  position: relative;
-  display: grid;
-  transform-style: preserve-3d;
-  transition: transform 0.4s var(--ease-out);
-}
-
-.card.is-flipped .card-inner {
-  transform: rotateY(180deg);
-}
-
-.card-face {
-  position: relative;
-  grid-area: 1 / 1;
-  display: flex;
-  flex-direction: column;
   min-width: 0;
-  padding: 8px;
-  text-align: left;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: stretch;
+  gap: 2px;
+  padding: 7px 8px 9px;
   color: var(--ink);
-  background: var(--card);
-  border: 2px solid var(--ink);
-  border-radius: var(--radius);
-  box-shadow: var(--edge);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-
-.card-front {
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 14px 8px 18px;
   text-align: center;
-  transition:
-    transform 0.08s var(--ease-out),
-    box-shadow 0.08s;
+  border: 1px solid var(--edge-ink);
+  border-radius: 10px;
+  background: linear-gradient(155deg, #fffaf0, var(--tray) 76%);
+  box-shadow:
+    inset 0 1px 0 white,
+    0 2px 0 var(--edge-ink);
 }
-
-.card-front:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 0 var(--ink);
-}
-
-.card-front:active {
-  transform: translateY(2px);
-  box-shadow: var(--edge-down);
-}
-
-.card-back {
-  gap: 6px;
-  transform: rotateY(180deg);
-  cursor: pointer;
-}
-
-.card.is-unavailable .card-front {
-  opacity: 0.55;
-  box-shadow: var(--edge-down);
-}
-
-.card-gem {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--part, var(--brass));
-  box-shadow: 0 0 0 1.5px var(--ink);
-}
-
-.card-front .card-gem {
-  width: 24px;
-  height: 24px;
-  box-shadow: 0 0 0 2px var(--ink);
-}
-
-.card-name {
-  font-family: var(--display);
-  font-size: 1.32rem;
-  font-weight: 800;
-  line-height: 0.98;
-  overflow-wrap: anywhere;
-}
-
-/* The corner mark that says a card turns over. */
-.card-turn {
-  width: 12px;
-  height: 12px;
-  fill: none;
-  stroke: var(--ink-3);
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.card-front .card-turn {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-}
-
-.card-head {
+.item-meta {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 6px;
-  min-height: 22px;
-  padding-right: 20px;
+  gap: 3px;
 }
-
-.card-title {
-  min-width: 0;
-  font-family: var(--display);
-  font-size: 0.98rem;
+.item-kind {
+  color: var(--accent);
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+}
+.item-price {
+  font-size: 0.76rem;
   font-weight: 800;
-  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  background: #fff9;
+  padding: 1px 5px;
+  border-radius: 4px;
 }
-
-.card-hide {
-  position: absolute;
-  top: 3px;
-  right: 3px;
+.item-stage {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  background: none;
-  border: 0;
+  align-self: center;
+  position: relative;
+  height: 57px;
+  background: radial-gradient(ellipse 38% 10% at 50% 89%, #30251433, transparent);
+}
+.item-stage::before {
+  content: '';
+  position: absolute;
+  height: 82%;
+  aspect-ratio: 1;
+  border: 1px solid var(--edge-ink);
   border-radius: 50%;
+  opacity: 0.42;
 }
-
-.card-hide .card-turn {
-  width: 14px;
-  height: 14px;
-  stroke: var(--ink-2);
+.item-art {
+  display: block;
+  position: relative;
+  height: 66px;
+  width: 66px;
+  object-fit: contain;
 }
-
-.card-summary {
-  flex: 1;
-  font-size: 0.68rem;
-  line-height: 1.3;
-  color: var(--ink-2);
+.card-name {
+  font: 800 clamp(0.92rem, 3.5vw, 1.13rem)/1.02 var(--display);
+  min-height: 2.04em;
+  display: grid;
+  align-items: center;
+  overflow-wrap: anywhere;
 }
-
-.card-take {
-  padding: 7px 6px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--card);
-  background: var(--ink);
-  border: 0;
-  border-radius: 6px;
-  box-shadow: 0 2px 0 var(--ink-2);
+.card[aria-expanded='true'] {
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 0 0 1.5px var(--accent),
+    0 2px 0 var(--accent);
 }
-
-.card-take.is-free {
-  background: var(--green);
+@media (hover: hover) {
+  .card:hover {
+    border-color: var(--accent);
+  }
 }
-
-.card-take:active:not(:disabled) {
-  transform: translateY(1px);
-  box-shadow: none;
+.card:focus-visible,
+.card-take:focus-visible {
+  outline: 3px solid var(--cobalt-deep);
+  outline-offset: -3px;
 }
-
-.card-take:disabled {
-  color: var(--vermilion-deep);
-  background: var(--sunk);
-  box-shadow: none;
+.card.is-unavailable .item-art {
+  filter: saturate(0.45);
 }
-
-.card-relic .card-face {
-  background: var(--brass-tint);
-}
-
-.card-relic .card-gem {
-  border-radius: 2px;
-  transform: rotate(45deg) scale(0.85);
-}
-
-.card-relic .card-name,
-.card-relic .card-title {
-  color: var(--brass-deep);
-}
-
 .card-empty {
   display: grid;
   place-items: center;
-  min-height: 150px;
-  border: 2px dashed var(--rule-2);
-  border-radius: var(--radius);
+  min-height: 100px;
+  border: 1px dashed var(--rule-2);
+  color: var(--ink-2);
+  background: var(--sunk);
+  box-shadow: none;
 }
-
-.card-sold {
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: var(--ink-3);
+.item-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  margin: 7px 0 1px;
+  background: linear-gradient(100deg, var(--tray), #fffaf2);
+  border: 1px solid var(--edge-ink);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+}
+.item-detail[hidden] {
+  display: none;
+}
+.item-title {
+  font: 800 1.04rem/1 var(--display);
+  color: var(--accent);
+}
+.item-summary {
+  margin: 3px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.23;
+  color: var(--ink);
+}
+.card-take {
+  min-height: 44px;
+  min-width: 62px;
+  max-width: 7em;
+  padding: 6px 9px;
+  color: white;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  box-shadow:
+    inset 0 1px #fff4,
+    0 2px #0002;
+  font-weight: 800;
+}
+.card-take:disabled {
+  background: #fffa;
+  color: var(--accent);
+  box-shadow: none;
 }
 
 .ws-actions {
+  padding-top: 6px;
+  border-top: 1px solid var(--rule-2);
   display: grid;
   grid-template-columns: auto auto 1fr;
   gap: 8px;
@@ -1789,11 +1741,6 @@ body[data-phase='workshop'] .bin-label {
 
 .codex-intro {
   margin: 0 0 10px;
-}
-
-.codex-relic {
-  border-radius: 2px;
-  transform: rotate(45deg) scale(0.8);
 }
 
 .codex-name {
@@ -2643,10 +2590,6 @@ body[data-phase='mint'] .bin-label {
 /* ---------------------------------------------------------------- wider screens */
 
 @media (min-width: 700px) {
-  .card-summary {
-    font-size: 0.74rem;
-  }
-
   .tally-value {
     font-size: 1.8rem;
   }
@@ -2707,8 +2650,6 @@ body[data-phase='mint'] .bin-label {
 }
 
 :root[data-motion='reduced'] .hud-quota-fill,
-:root[data-motion='reduced'] .card-inner,
-:root[data-motion='reduced'] .card-front,
 :root[data-motion='reduced'] .switch::after {
   transition: none;
 }
@@ -2752,14 +2693,6 @@ body[data-phase='mint'] .bin-label {
 .disc-shelf {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.card-disc .card-gem {
-  display: grid;
-  place-items: center;
-  color: var(--ink);
-  font-size: 1.45rem;
-  line-height: 1;
-}
-
 .peg-badge {
   font: 800 0.68rem/1 var(--body);
   color: var(--ink);
@@ -2793,4 +2726,71 @@ body[data-phase='mint'] .bin-label {
   color: #176b54;
   font-size: 0.64em;
   margin-right: 0.16em;
+}
+
+.modal-head {
+  background: linear-gradient(110deg, #f4ecdc, #fffdf7);
+  border-radius: 12px 12px 0 0;
+  border-bottom: 1px solid var(--rule);
+}
+.modal-body {
+  padding-top: 12px;
+}
+.mint-upgrade,
+.seal-shop .mint-upgrade {
+  padding: 8px 10px;
+  border: 1px solid var(--rule-2);
+  border-radius: 8px;
+  background: linear-gradient(110deg, #faf4e7, #fffdf8);
+}
+.place-bar {
+  border-left: 3px solid var(--green);
+  padding-left: 9px;
+}
+.disc-shelf .card {
+  grid-template-columns: minmax(40px, 0.7fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  column-gap: 4px;
+}
+.disc-shelf .item-meta {
+  grid-column: 1/-1;
+}
+.disc-shelf .card-name {
+  text-align: left;
+}
+
+.codex-row .item-art {
+  width: 38px;
+  height: 38px;
+}
+.relic-chip {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  padding-left: 4px;
+}
+.relic-chip .item-art {
+  width: 20px;
+  height: 20px;
+}
+.place-line .swatch {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+}
+.place-line .item-art {
+  width: 28px;
+  height: 28px;
+}
+.toast {
+  border: 1px solid var(--rule-2);
+  border-left: 4px solid var(--green-deep);
+  background: linear-gradient(110deg, #fffdf8, #f7f2e7);
+  box-shadow: 0 3px 0 #56442f40;
+}
+.end-hint {
+  border: 1px solid #d9c79f;
+  border-left: 4px solid var(--brass-deep);
 }

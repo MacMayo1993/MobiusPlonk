@@ -75,8 +75,6 @@ export function hazardList(hazards: readonly HazardPlacement[]): string {
     : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
-const RELIC_COLOUR = '#d4a94f';
-
 export function roundTitle(round: number): string {
   const info = roundInfo(round);
   return info.endless ? info.name : `Round ${round} · ${info.name}`;
@@ -175,10 +173,10 @@ function partCard(id: PartId, price: number, cash: number, note?: string): CardM
   const short = price > cash ? `Need ${money(price - cash)} more` : undefined;
   return {
     kind: 'part',
+    id,
     name: part.name,
     summary: part.summary,
     price,
-    colour: partSwatch(id),
     available: note === undefined && short === undefined,
     ...((note ?? short) !== undefined ? { note: (note ?? short)! } : {}),
   };
@@ -189,10 +187,10 @@ function relicCard(id: RelicId, cash: number): CardModel {
   const short = relic.price > cash ? `Need ${money(relic.price - cash)} more` : undefined;
   return {
     kind: 'relic',
+    id,
     name: relic.name,
     summary: relic.summary,
     price: relic.price,
-    colour: RELIC_COLOUR,
     available: short === undefined,
     ...(short !== undefined ? { note: short } : {}),
   };
@@ -258,6 +256,7 @@ export function workshopModel(
   if (run.phase === 'placing' && w.pending) {
     const { part, price } = w.pending;
     placing = {
+      id: part,
       name: PARTS[part].name,
       colour: partSwatch(part),
       priceLabel: price > 0 ? `${money(price)}, paid when placed` : 'Free draft pick',
@@ -287,10 +286,9 @@ export function workshopModel(
       return {
         kind: 'disc',
         name: d.name,
-        symbol: d.symbol,
+        id,
         summary: d.summary,
         price: d.price,
-        colour: '#c99a4d',
         available: !note && shopping,
         ...(note ? { note } : {}),
       };

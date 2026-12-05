@@ -6,6 +6,10 @@ two disagree.
 
 ## 2026-12-05
 
+### Illustrated Workshop shelves
+
+Each part, relic and consumable has an enamel illustration and a visible shelf price. Inspecting an item opens its description and purchase button under the shelf. This keeps long effects readable on phones and leaves buying as a separate action. The same illustrations appear in the codex, the placement bar and the owned relic tray.
+
 ### Contract seals and the Mint shop (rules 0.11.0)
 
 A clear pays one seal plus the round number, capped at ten seals per clear in both Contract and Endless. Workshop cash still pays separately. Existing brass and previously earned brass awaiting a deposit keep their value. New clears go to a separate seal wallet after the Contract save succeeds.
