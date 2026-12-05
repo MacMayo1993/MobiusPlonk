@@ -303,7 +303,7 @@ export function createCabinetView(
   // down and right, away from the stage key, in one draw call for the whole board.
   const shadows = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(1, 1),
-    wash(0x43321e, 0.38, shadowTexture()),
+    wash(0x3a2a18, 0.52, shadowTexture()),
     pegs.length,
   );
   shadows.renderOrder = 12;

@@ -46,6 +46,9 @@ With the type system in place, three things were still under-executed.
   top of them. The glass is milkier and more frosted (transmission 0.60 → 0.52, roughness
   0.20 → 0.32), so the band stays visible as soft colour and the pegs win. The ride still clears
   the glass, as before.
+- **Posts are anchored.** With the band calmed down, the posts' shadow wash could do its job:
+  deeper and a little darker (0.38 → 0.52), so a brass post reads against the colour behind it
+  instead of floating on it.
 - **The rack shows its tier.** A tier lives in the bezel metal and the ring, and at 27px those
   were a 3px rim, so bronze, silver and gold were one pale disc. The chip is 33px, the bezel and
   ring bands are wider, and the face is smaller; counts are set in mono.
