@@ -84,6 +84,8 @@ export const ROUND_RULES = {
 export const ECONOMY = {
   dropsPerRound: 5,
   startingCash: 4,
+  /** Each completed quota pays permanent Mint brass. */
+  quotaPointsPerBrass: 5,
   /** Workshop pay on clearing a round: this, plus `cashPerUnusedDrop` for each drop left. */
   clearCash: 4,
   cashPerUnusedDrop: 1,

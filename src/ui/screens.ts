@@ -316,7 +316,7 @@ function mintSection(): HTMLElement {
   );
   item(
     'Brass',
-    `A drop pays its score × the chip's value ÷ ${MINT.pointsPerBrass}, doubled if the chip crossed the seam. Brass buys chips, rack slots, a faster hopper, Polish and Night shift. It stays in the Mint: every Contract starts the same.`,
+    `A drop pays its score × the chip's value ÷ ${MINT.pointsPerBrass}, doubled if the chip crossed the seam. Brass buys chips, rack slots, a faster hopper, Polish and Night shift. Contract clears also pay 1 brass per ${ECONOMY.quotaPointsPerBrass} quota points, banked immediately.`,
   );
   item(
     'Merging',
@@ -457,7 +457,7 @@ export function contractBody(saved: string | null, handlers: ContractChoiceHandl
     el(
       'p',
       'confirm-text',
-      `Clear ${ROUNDS.length} rounds to unlock Endless. Build your board between rounds. Brass stays in the Mint.`,
+      `Clear ${ROUNDS.length} rounds to unlock Endless. Each cleared quota earns brass for Mint upgrades.`,
     ),
   );
   const actions = el('div', 'contract-actions');

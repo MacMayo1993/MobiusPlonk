@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildPegs,
   ECONOMY,
+  meterFor,
   PARTS,
   START_TALLY,
   startContract,
@@ -9,6 +10,7 @@ import {
   step,
   type RunState,
 } from '../core/index.ts';
+import { createMintController } from './mintController.ts';
 import { createController } from './controller.ts';
 import {
   candidateSockets,
@@ -146,9 +148,128 @@ describe('end of a Contract', () => {
 });
 
 describe('controller', () => {
+  it('banks clear rewards once, recovers interrupted deposits, and spends them on a permanent hopper', () => {
+    const data = new Map<string, string>();
+    let interruptDeposit = false;
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => data.get(key) ?? null,
+        setItem(key: string, value: string) {
+          if (interruptDeposit && key === 'mobius-plonk/mint/v1')
+            throw new Error('Interrupted deposit');
+          data.set(key, value);
+        },
+      },
+    });
+    try {
+      const mint = createMintController(() => 1);
+      const first = createController(mint);
+      first.start(1);
+      const clear = (controller: ReturnType<typeof createController>): number => {
+        while (controller.run()!.phase === 'aiming') {
+          const crit = meterFor(controller.run()!).zones.find((zone) => zone.kind === 'crit')!;
+          const result = controller.dispatch({ type: 'launch', at: crit.from });
+          expect(result.rejected).toBeUndefined();
+          if (result.outcome === 'cleared') return result.mintBrass!;
+          expect(result.mintBrass).toBeUndefined();
+        }
+        throw new Error('Did not clear');
+      };
+      interruptDeposit = true;
+      expect(clear(first)).toBe(70);
+      interruptDeposit = false;
+      const bank = createMintController(() => 2);
+      expect(bank.state().brass).toBe(0);
+      const next = createController(bank);
+      expect(bank.state()).toMatchObject({ brass: 70, lifetime: 70, contractBrass: 70 });
+      next.resume();
+      next.dispatch({ type: 'leaveWorkshop' });
+      expect(clear(next)).toBe(170);
+      expect(bank.dispatch({ type: 'upgradeHopper' }).state).toMatchObject({
+        brass: 40,
+        lifetime: 240,
+        hopperLevel: 1,
+      });
+      next.abandon();
+      const reopened = createMintController(() => 3);
+      const fresh = createController(reopened);
+      expect(fresh.resume()).toBeNull();
+      expect(reopened.state()).toMatchObject({ brass: 40, lifetime: 240, hopperLevel: 1 });
+      fresh.start(1);
+      expect(clear(fresh)).toBe(70);
+      expect(reopened.state().brass).toBe(110);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each(['reload', 'resume', 'next command', 'new Contract', 'abandon', 'legacy bank'] as const)(
+    'holds brass when only the Contract write fails and recovers on %s',
+    (recovery) => {
+      const data = new Map<string, string>();
+      let blockContract = false;
+      vi.stubGlobal('window', {
+        localStorage: {
+          getItem: (key: string) => data.get(key) ?? null,
+          setItem(key: string, value: string) {
+            if (blockContract && key === 'mobius-plonk/run/v1') throw new Error('Quota exceeded');
+            data.set(key, value);
+          },
+        },
+      });
+      try {
+        let mint = createMintController(() => 1);
+        let controller = createController(mint);
+        const clearOpening = () => {
+          while (controller.run()!.phase === 'aiming') {
+            const crit = meterFor(controller.run()!).zones.find((z) => z.kind === 'crit')!;
+            const result = controller.dispatch({ type: 'launch', at: crit.from });
+            expect(result.rejected).toBeUndefined();
+            if (result.outcome === 'cleared') expect(result.rewardPendingSave).toBe(blockContract);
+          }
+          expect(controller.run()!.phase).toBe('workshop');
+        };
+        controller.start(1);
+        const storedRun = data.get('mobius-plonk/run/v1');
+        blockContract = true;
+        clearOpening();
+        expect(data.get('mobius-plonk/run/v1')).toBe(storedRun);
+        expect(mint.state().contractBrass).toBe(0);
+        expect(JSON.parse(data.get('mobius-plonk/mint/v1')!).mint.brass).toBe(0);
+        expect(controller.resume()?.phase).toBe('workshop');
+        expect(mint.state().brass).toBe(0);
+        if (recovery === 'legacy bank') {
+          // Reproduce a pre-fix profile: the Mint has paid the clear, but the run save is stale.
+          mint.dispatch({ type: 'depositContracts', earned: 70 });
+        }
+        blockContract = false;
+        if (recovery === 'reload' || recovery === 'legacy bank') {
+          mint = createMintController(() => 2);
+          controller = createController(mint);
+        } else if (recovery === 'resume') {
+          expect(controller.resume()?.phase).toBe('workshop');
+          expect(mint.state().brass).toBe(70);
+        } else if (recovery === 'next command') {
+          controller.dispatch({ type: 'leaveWorkshop' });
+          expect(mint.state().brass).toBe(70);
+        } else if (recovery === 'abandon') {
+          controller.abandon();
+          expect(mint.state().brass).toBe(70);
+        }
+        controller.start(1);
+        clearOpening();
+        const total = recovery === 'reload' ? 70 : 140;
+        expect(mint.state()).toMatchObject({ brass: total, contractBrass: total, lifetime: total });
+        expect(JSON.parse(data.get('mobius-plonk/run/v1')!).mintBrassEarned).toBe(total);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it('runs commands through step and refuses what step refuses', () => {
     // No browser storage here: saving fails quietly and play goes on.
-    const controller = createController();
+    const controller = createController(createMintController(() => 1));
     expect(controller.dispatch({ type: 'launch', at: 0 }).rejected).toBe('No Contract');
     const run = controller.start(42);
     expect(run.round).toBe(1);

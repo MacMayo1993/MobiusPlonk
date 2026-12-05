@@ -20,11 +20,12 @@ export const ADDED_CONTRACT_ROUNDS = 5;
 export interface SaveFile {
   readonly schema: number;
   readonly rulesVersion: string;
-  readonly run: RunState;
+  readonly run: RunState | null;
+  readonly mintBrassEarned: number;
 }
 
-export function encodeRun(run: RunState): string {
-  const file: SaveFile = { schema: SAVE_SCHEMA, rulesVersion: RULES_VERSION, run };
+export function encodeRun(run: RunState | null, mintBrassEarned = 0): string {
+  const file: SaveFile = { schema: SAVE_SCHEMA, rulesVersion: RULES_VERSION, run, mintBrassEarned };
   return JSON.stringify(file);
 }
 
@@ -43,6 +44,22 @@ const isRelic = (value: unknown): value is RelicId =>
   typeof value === 'string' && Object.hasOwn(RELICS, value);
 const everyIs = (value: unknown, check: (item: unknown) => boolean): boolean =>
   Array.isArray(value) && value.every(check);
+
+/** Lifetime Contract brass survives the end of a run. Old saves start earning at their next clear. */
+export function decodeMintBrassEarned(text: string | null): number {
+  try {
+    const file: unknown = JSON.parse(text ?? 'null');
+    if (
+      isRecord(file) &&
+      isCount(file.mintBrassEarned) &&
+      Number.isSafeInteger(file.mintBrassEarned)
+    )
+      return file.mintBrassEarned;
+  } catch {
+    // An unreadable save carries no reward.
+  }
+  return 0;
+}
 
 /** The run in `text`, or null if it is not a save this version can continue. */
 export function decodeRun(text: string): RunState | null {
