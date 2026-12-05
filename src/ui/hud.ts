@@ -15,10 +15,10 @@ export interface RelicChip {
 }
 
 export interface HudModel {
-  /** The plate at the left: "R3" ("E2" in Endless, "WS" in the workshop) over "of 5". */
+  /** The plate at the left: "R3" ("E2" in Endless, "WS" in the workshop) over "of 10". */
   readonly plate: string;
   readonly plateOf: string;
-  /** The plate in words, for assistive technology: "Round 3 of 5". */
+  /** The plate in words, for assistive technology: "Round 3 of 10". */
   readonly plateLabel: string;
   /** The round's name. */
   readonly title: string;

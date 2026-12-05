@@ -15,6 +15,7 @@ import {
   simulateDrop,
   socketsFor,
   START_TALLY,
+  ROUNDS,
   STARTER_CABINET,
   TIERS,
   buildPegs,
@@ -577,7 +578,7 @@ function main(): void {
       sound.cue('clear');
       const left = after.dropsLeft;
       await announcer.banner({
-        kicker: info.endless ? info.name : `Round ${info.number} of 5`,
+        kicker: info.endless ? info.name : `Round ${info.number} of ${ROUNDS.length}`,
         title: 'Round cleared',
         detail: `+${money(after.workshop?.pay ?? 0)} pay${left > 0 ? ` · ${left} drop${left === 1 ? '' : 's'} to spare` : ''}`,
         tone: 'clear',
@@ -586,7 +587,7 @@ function main(): void {
     } else if (outcome === 'won') {
       sound.cue('win');
       await announcer.banner({
-        kicker: 'All five rounds',
+        kicker: `All ${ROUNDS.length} rounds`,
         title: 'Contract complete',
         detail: `${score(after.stats.totalScore)} total`,
         tone: 'won',
@@ -1045,7 +1046,7 @@ function main(): void {
     render();
     const planted = hazardList(shown.hazards);
     void announcer.banner({
-      kicker: info.endless ? 'Endless' : `Round ${info.number} of 5`,
+      kicker: info.endless ? 'Endless' : `Round ${info.number} of ${ROUNDS.length}`,
       title: info.name,
       detail: info.rule ? info.brief : `Quota ${score(info.quota)}`,
       ...(planted ? { note: `Hazards: the house planted ${planted}.` } : {}),

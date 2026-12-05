@@ -336,7 +336,7 @@ select {
   gap: 10px;
 }
 
-/* The round plate: R1 over "of 5". */
+/* The round plate: R1 over "of 10". */
 .hud-plate {
   display: grid;
   justify-items: center;

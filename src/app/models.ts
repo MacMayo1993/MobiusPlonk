@@ -287,7 +287,7 @@ export function hintFor(run: RunState): string {
   const info = roundInfo(run.round);
   const crossingRate = run.stats.drops > 0 ? run.stats.crossings / run.stats.drops : 0;
   if (info.rule === 'parityAudit' && crossingRate < 1) {
-    return 'The Parity Audit halves any drop where no disc crossed a rail. Edge chutes and Seam Magnets send discs through.';
+    return `The ${info.name} halves drops without a rail crossing. Aim near an edge or install a Seam Magnet.`;
   }
   if (crossingRate < 0.5) {
     return 'Crossings flip a disc and add chips and multiplier. Edge chutes and Seam Magnets send discs through the rails.';
@@ -315,7 +315,7 @@ export function endModel(run: RunState): EndModel {
     return {
       won: true,
       headline: 'Contract complete',
-      detail: `All ${ROUNDS.length} rounds cleared in ${run.stats.drops} drops. The board is yours to push further.`,
+      detail: `${run.roundsCleared} rounds cleared in ${run.stats.drops} drops. The board is yours to push further.`,
       stats,
       hint: null,
       canEndless: true,
