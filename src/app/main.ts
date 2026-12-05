@@ -699,6 +699,22 @@ function main(): void {
         view.pegPosition(1),
       ) * 0.55,
     );
+  /**
+   * How near a tap must land to a Vane Magnet's centre to turn it, in CSS pixels: anywhere on
+   * its mark (its arrow reaches out to the edge of its field), and never less than half a
+   * fingertip, so it can be hit on a phone and on the small board above the workshop.
+   */
+  const magnetReach = (): number => {
+    const unitPx =
+      screenDistance(
+        stage.camera,
+        stage.renderer.domElement,
+        view.pegPosition(0),
+        view.pegPosition(1),
+      ) /
+      (pegs[1]!.x - pegs[0]!.x);
+    return Math.max(22, unitPx * PARTS.vaneMagnet.params.fieldRadius);
+  };
   /** The Vane Magnet under a tap, while magnets can turn (between drops, in the workshop). */
   const magnetAt = (event: MouseEvent): number | null => {
     const run = shown;
@@ -713,7 +729,7 @@ function main(): void {
       event.clientY,
       magnets,
       (id) => view.pegPosition(id),
-      pickReach(),
+      magnetReach(),
     );
   };
   function turnMagnet(pegId: number): void {

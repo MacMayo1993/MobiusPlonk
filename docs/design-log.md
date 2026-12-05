@@ -6,6 +6,27 @@ two disagree.
 
 ## 2026-12-05
 
+### The meter keeps only the crit notch, for now
+
+- **No red zones.** Every round's meter, Endless included, has only the gold +1 notch, so a
+  drop is never a negadisc. The rules for red zones, negadiscs and the dive stay in the code.
+  They are tested with red zones switched on (`run/redZones.test.ts`), ready for when they come
+  back: set the counts in `content/aim.ts`.
+- **Grounding Strap is shelved.** It takes away a red zone, so it has nothing to do. The shop
+  and the codex leave it out (`SHELVED_RELICS`); a save that owns one keeps it.
+- **Rules 0.6.0.** The same seed now lays out its meter and stocks its shop differently.
+- **A smaller Black Hole.**
+  - Its spiral covers 55% of the reach of its pull, so it no longer spreads past the
+    neighbouring pegs.
+  - Fainter arms, a smaller accretion ring and a dimmer glow when it catches a disc.
+  - A catch strikes like a plain peg (no part flare, no shake), and the fling is a small
+    burst, so the throw itself is what you see.
+  - Its pull is unchanged.
+- **Turning a magnet on a phone.** A tap anywhere on a Vane Magnet's mark turns it, and never
+  needs to be closer than 22 px to its centre. Before, the tap had to land within about 43
+  units of the peg while the arrow reaches 61, so a tap on the arrow's tip dropped the disc
+  instead.
+
 ### Magnets you turn, black holes, and a board that fights back
 
 Two new parts, hazard pegs the house plants each round, and a harsher red zone on the drop

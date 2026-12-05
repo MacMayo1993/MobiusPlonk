@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { buildPegs, STARTER_CABINET } from '../cabinet.ts';
 import { HAZARD_PLAN } from '../content/hazards.ts';
 import { decodeRun, encodeRun } from '../save/save.ts';
-import { meterFor, zoneAt } from './aim.ts';
 import { hazardCount, plantHazards } from './hazards.ts';
 import { startContract, type RunState } from './state.ts';
 import { step, type Command } from './step.ts';
@@ -87,21 +86,6 @@ describe('hazards', () => {
       }
     }
     expect(touched).toBeGreaterThan(0);
-  });
-});
-
-describe('red zone', () => {
-  it('sends the negadisc diving through the twist, and only the negadisc', () => {
-    const s: RunState = { ...startContract(6), round: 5, roundScore: 5000 };
-    const meter = meterFor(s);
-    const dives = (at: number): boolean | undefined => {
-      const launch = step(s, { type: 'launch', at }).drop!.ledger[0]!;
-      return launch.kind === 'launch' ? launch.dive : undefined;
-    };
-    expect(dives(meter.zones.find((z) => z.kind === 'red')!.from)).toBe(true);
-    let plain = 0;
-    while (zoneAt(meter, plain) !== null) plain++;
-    expect(dives(plain)).toBeUndefined();
   });
 });
 

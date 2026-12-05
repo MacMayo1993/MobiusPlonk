@@ -1,4 +1,5 @@
 import {
+  AIM,
   ECONOMY,
   formatMilli,
   HAZARD_IDS,
@@ -12,6 +13,7 @@ import {
   RELICS,
   ROUNDS,
   SEAM_CROSSING,
+  SHELVED_RELICS,
   type HazardId,
   type PartId,
 } from '../core/index.ts';
@@ -199,7 +201,11 @@ function rulesSection(): HTMLElement {
   );
   item(
     'The drop meter',
-    'Each drop’s meter is different. Stop on the gold notch (+1) for a crit: one more disc falls beside the first, and both score into the drop. Stop in a red zone and the disc is a negadisc: solid black, it dives straight into the twist, comes back in through the far rail and plays on, and everything it would have paid comes off the round score.',
+    `Each drop’s meter is different. Stop on the gold notch (+1) for a crit: one more disc falls beside the first, and both score into the drop.${
+      AIM.redZones.some((n) => n > 0) || AIM.endlessRedZones > 0
+        ? ' Stop in a red zone and the disc is a negadisc: solid black, it dives straight into the twist, comes back in through the far rail and plays on, and everything it would have paid comes off the round score.'
+        : ''
+    }`,
   );
   item(
     'The half-twist',
@@ -280,7 +286,7 @@ function hazardsSection(colours: CodexColours): HTMLElement {
 
 function relicsSection(): HTMLElement {
   const list = el('div', 'codex');
-  for (const id of RELIC_IDS) {
+  for (const id of RELIC_IDS.filter((relic) => !SHELVED_RELICS.includes(relic))) {
     const relic = RELICS[id];
     const row = el('div', 'codex-row');
     const gem = el('span', 'codex-gem codex-relic');

@@ -265,7 +265,8 @@ stateDiagram-v2
   into the state in one step: the commit. The meter's zones come from the `aim` stream before
   the drop, so they never depend on how it falls: a crit notch adds a disc, and a red zone
   makes the drop a negadisc, whose payout comes off the round score (floored at zero; its cash
-  still pays). Its sweep speed and zones are changed by High Tension and three relics. The
+  still pays). Red zones are off for now (`content/aim.ts` sets none); `run/redZones.test.ts`
+  switches them on to keep their rules tested. Its sweep speed and zones are changed by High Tension and three relics. The
   presentation times the sweep with `meterPosition` and sends the position on screen. Seeds:
   `drop = deriveSeed(seed, 'drop', round, dropIndex)`; the workshop's offers
   come from `'draft'` and `'shop'` streams keyed by the round they lead into (and the reroll
@@ -273,7 +274,8 @@ stateDiagram-v2
 - Clearing a round pays `clearCash + cashPerUnusedDrop × drops left` and opens the workshop
   (`run/offers.ts`): three distinct draft parts (one free pick; the first workshop always
   offers a routing part, and the one before the audit offers a Seam Magnet or Chiral Bumper if
-  the board has neither) and a shop of two unowned relics and one part. A shop part is paid when it
+  the board has neither) and a shop of two unowned relics (never a shelved one,
+  `SHELVED_RELICS`) and one part. A shop part is paid when it
   is placed, so cancelling a placement costs nothing.
 - `turnMagnet` turns a placed Vane Magnet 45° clockwise (`core/facing.ts`), while aiming, in
   the workshop or while placing; a new magnet faces the nearer rail. The facing is part of the

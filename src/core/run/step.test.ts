@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildPegs, edgeSockets, STARTER_CABINET } from '../cabinet.ts';
 import { DRAFT, ECONOMY, ROUNDS } from '../content/contract.ts';
 import { PARTS } from '../content/parts.ts';
-import { RELICS } from '../content/relics.ts';
+import { RELICS, SHELVED_RELICS } from '../content/relics.ts';
 import { AIM } from '../content/aim.ts';
 import { PHYSICS } from '../content/physics.ts';
 import { decodeRun, encodeRun } from '../save/save.ts';
@@ -105,20 +105,14 @@ describe('launch', () => {
     expect(crit.state.roundScore).toBe(crit.drop!.settlement.payout);
   });
 
-  it('takes a negadisc off the round score, never below zero', () => {
-    const s: RunState = { ...startContract(6), round: 5, roundScore: 5000 };
-    const at = stopIn(s, 'red');
-    const nega = step(s, { type: 'launch', at });
-    expect(nega.aim).toEqual({ at, zone: 'red' });
-    const payout = nega.drop!.settlement.payout;
-    expect(payout).toBeGreaterThan(0);
-    expect(nega.state.roundScore).toBe(5000 - payout);
-    expect(nega.state.cash).toBe(s.cash + nega.drop!.cashEarned);
-    expect(nega.state.stats.bestDrop).toBe(0);
-    expect(nega.state.dropsLeft).toBe(s.dropsLeft - 1);
-    const broke = step({ ...s, roundScore: 3 }, { type: 'launch', at });
-    expect(broke.state.roundScore).toBe(0);
-    expect(broke.state.stats.totalScore).toBe(0);
+  it('has only the crit notch on the meter for now, Endless included', () => {
+    const s = startContract(6);
+    for (const round of [1, 2, 3, 4, 5, 6, 7]) {
+      for (const dropIndex of [0, 3]) {
+        const zones = meterFor({ ...s, round, dropIndex }).zones;
+        expect(zones.map((z) => z.kind)).toEqual(['crit']);
+      }
+    }
   });
 
   it('opens the workshop on a clear and pays four plus one per unused drop', () => {
@@ -195,13 +189,8 @@ describe('drop meter', () => {
       const crit = meterFor(state).zones.find((z) => z.kind === 'crit')!;
       return crit.to - crit.from;
     };
-    const reds = (state: RunState): number =>
-      meterFor(state).zones.filter((z) => z.kind === 'red').length;
     expect(width(s)).toBe(AIM.critWidth);
     expect(width({ ...s, relics: ['gildedNotch'] })).toBe(2 * AIM.critWidth);
-    const overtime = { ...s, round: 4 };
-    expect(reds({ ...overtime, relics: ['groundingStrap'] })).toBe(reds(overtime) - 1);
-    expect(reds({ ...s, relics: ['groundingStrap'] })).toBe(0);
     expect(meterFor(s).sweepMs).toBe(AIM.sweepMs);
     expect(meterFor({ ...s, relics: ['steadyHand'] }).sweepMs).toBeGreaterThan(AIM.sweepMs);
     expect(meterFor({ ...s, round: 3 }).sweepMs).toBeLessThan(AIM.sweepMs);
@@ -328,6 +317,14 @@ describe('offers', () => {
   it('keeps the shop independent of the draft and stable for a seed', () => {
     expect(shopStock(4, 3, 1, [])).toEqual(shopStock(4, 3, 1, []));
     expect(shopStock(4, 3, 1, []).relics).toHaveLength(2);
+  });
+
+  it('never stocks a shelved relic', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      for (const relic of shopStock(seed, 2, 0, []).relics) {
+        expect(SHELVED_RELICS).not.toContain(relic);
+      }
+    }
   });
 });
 
