@@ -5,9 +5,11 @@
  */
 
 import { buildPegs, cabinetById } from '../cabinet.ts';
+import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
 import { RELICS, type RelicId } from '../content/relics.ts';
 import { RULES_VERSION } from '../content/rules.ts';
+import { isFacing } from '../facing.ts';
 import type { Phase, RunState } from '../run/state.ts';
 
 export const SAVE_SCHEMA = 1;
@@ -32,6 +34,8 @@ const isCount = (value: unknown): value is number =>
 // Own keys only: `in` would also accept inherited names such as "constructor".
 const isPart = (value: unknown): value is PartId =>
   typeof value === 'string' && Object.hasOwn(PARTS, value);
+const isHazard = (value: unknown): value is HazardId =>
+  typeof value === 'string' && Object.hasOwn(HAZARDS, value);
 const isRelic = (value: unknown): value is RelicId =>
   typeof value === 'string' && Object.hasOwn(RELICS, value);
 const everyIs = (value: unknown, check: (item: unknown) => boolean): boolean =>
@@ -57,8 +61,17 @@ export function decodeRun(text: string): RunState | null {
   // Saves from before the drop meter (rules 0.4.0) also kept the chosen chute.
   delete run.chute;
   const placementOk = (p: unknown): boolean =>
-    isRecord(p) && isCount(p.pegId) && p.pegId < pegCount && isPart(p.part);
+    isRecord(p) &&
+    isCount(p.pegId) &&
+    p.pegId < pegCount &&
+    isPart(p.part) &&
+    (p.facing === undefined || isFacing(p.facing));
   if (!everyIs(run.placements, placementOk) || !everyIs(run.relics, isRelic)) return null;
+  // Saves from before hazards (rules 0.5.0) have none.
+  run.hazards ??= [];
+  const hazardOk = (h: unknown): boolean =>
+    isRecord(h) && isCount(h.pegId) && h.pegId < pegCount && isHazard(h.hazard);
+  if (!everyIs(run.hazards, hazardOk)) return null;
   const stats = run.stats;
   const statKeys = ['drops', 'bestDrop', 'totalScore', 'crossings', 'partsInstalled', 'cashEarned'];
   if (!isRecord(stats) || !statKeys.every((key) => isCount(stats[key]))) return null;

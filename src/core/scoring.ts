@@ -20,12 +20,16 @@ export type ScoreOp =
   | { readonly kind: 'addMult'; readonly milli: number }
   | { readonly kind: 'mulMult'; readonly factorMilli: number };
 
+/** A negative operation (a hazard) takes the tally down to zero, never below. */
+const lower = (value: number, delta: number): number =>
+  delta < 0 ? Math.max(Math.min(value, 0), value + delta) : value + delta;
+
 export function applyOp(tally: Tally, op: ScoreOp): Tally {
   switch (op.kind) {
     case 'addChips':
-      return { chips: tally.chips + op.chips, multMilli: tally.multMilli };
+      return { chips: lower(tally.chips, op.chips), multMilli: tally.multMilli };
     case 'addMult':
-      return { chips: tally.chips, multMilli: tally.multMilli + op.milli };
+      return { chips: tally.chips, multMilli: lower(tally.multMilli, op.milli) };
     case 'mulMult':
       return { chips: tally.chips, multMilli: mulMilli(tally.multMilli, op.factorMilli) };
   }

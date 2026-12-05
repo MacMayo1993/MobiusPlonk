@@ -6,6 +6,8 @@ export interface BannerOptions {
   readonly kicker: string;
   readonly title: string;
   readonly detail?: string;
+  /** A warning line under the detail (the round's hazards). */
+  readonly note?: string;
   readonly tone: Tone;
   /** Milliseconds before it leaves by itself; a tap dismisses it sooner. */
   readonly duration: number;
@@ -48,6 +50,7 @@ export function mountAnnouncer(root: HTMLElement): Announcer {
           el('div', 'banner-title', options.title),
         );
         if (options.detail) ribbon.append(el('div', 'banner-detail', options.detail));
+        if (options.note) ribbon.append(el('div', 'banner-note', options.note));
         node.append(ribbon);
         node.addEventListener('pointerdown', finish);
         root.append(node);

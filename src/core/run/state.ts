@@ -5,14 +5,24 @@
 
 import { buildPegs, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
 import { ECONOMY, ENDLESS, ROUNDS, type RoundRuleId } from '../content/contract.ts';
+import type { HazardId } from '../content/hazards.ts';
 import type { PartId } from '../content/parts.ts';
 import { RELICS, type RelicId } from '../content/relics.ts';
+import type { Facing } from '../facing.ts';
 
 export type Phase = 'aiming' | 'workshop' | 'placing' | 'won' | 'lost';
 
 export interface Placement {
   readonly pegId: number;
   readonly part: PartId;
+  /** The way a Vane Magnet's arrow points (core/facing.ts); other parts have none. */
+  readonly facing?: Facing;
+}
+
+/** A hazard the house planted for this round (content/hazards.ts). */
+export interface HazardPlacement {
+  readonly pegId: number;
+  readonly hazard: HazardId;
 }
 
 /** A part waiting for a socket: drafted (free) or bought (paid when placed). */
@@ -73,6 +83,8 @@ export interface RunState {
   readonly roundsCleared: number;
   /** Installed parts, ordered by peg id. */
   readonly placements: readonly Placement[];
+  /** This round's hazards, ordered by peg id; none in the workshop. */
+  readonly hazards: readonly HazardPlacement[];
   /** Owned relics in purchase order. */
   readonly relics: readonly RelicId[];
   readonly workshop: Workshop | null;
@@ -131,8 +143,28 @@ export function placementMap(placements: readonly Placement[]): Map<number, Part
   return new Map(placements.map((p) => [p.pegId, p.part]));
 }
 
-export function sortPlacements(map: ReadonlyMap<number, PartId>): Placement[] {
-  return [...map].sort((a, b) => a[0] - b[0]).map(([pegId, part]) => ({ pegId, part }));
+/** Peg id -> facing, for the placed Vane Magnets. */
+export function facingMap(placements: readonly Placement[]): Map<number, Facing> {
+  const map = new Map<number, Facing>();
+  for (const p of placements) if (p.facing !== undefined) map.set(p.pegId, p.facing);
+  return map;
+}
+
+export function hazardMap(hazards: readonly HazardPlacement[]): Map<number, HazardId> {
+  return new Map(hazards.map((h) => [h.pegId, h.hazard]));
+}
+
+/** Placements in peg order; Vane Magnets keep their facing from `facing`. */
+export function sortPlacements(
+  map: ReadonlyMap<number, PartId>,
+  facing: ReadonlyMap<number, Facing> = new Map(),
+): Placement[] {
+  return [...map]
+    .sort((a, b) => a[0] - b[0])
+    .map(([pegId, part]) => {
+      const turned = part === 'vaneMagnet' ? facing.get(pegId) : undefined;
+      return turned === undefined ? { pegId, part } : { pegId, part, facing: turned };
+    });
 }
 
 export const EMPTY_STATS: RunStats = {
@@ -163,6 +195,8 @@ export function startContract(seed: number, cabinet: Cabinet = STARTER_CABINET):
     cash: ECONOMY.startingCash,
     roundsCleared: 0,
     placements: sortPlacements(map),
+    // Round one is learnt on a clean board (HAZARD_PLAN).
+    hazards: [],
     relics: [],
     workshop: null,
     won: false,

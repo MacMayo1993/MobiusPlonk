@@ -171,11 +171,13 @@ export function tunnelTexture(): THREE.CanvasTexture {
 export function chipFaceTexture(
   face: Face,
   ring: readonly string[] = ['#f0c46a'],
+  /** Paint the face this colour instead of cobalt or vermilion (the solid black negadisc). */
+  solid?: string,
 ): THREE.CanvasTexture {
   const size = 256;
   const c = size / 2;
   const [canvas, g] = surface(size, size);
-  const colours = FACE_CSS[face];
+  const colours = solid ? { light: '#34343c', base: solid, deep: '#000000' } : FACE_CSS[face];
   const body = g.createRadialGradient(c * 0.8, c * 0.7, 0, c, c, c);
   body.addColorStop(0, colours.light);
   body.addColorStop(0.45, colours.base);
@@ -186,7 +188,7 @@ export function chipFaceTexture(
   g.fill();
 
   // Edge inserts.
-  g.fillStyle = '#f6f1e6';
+  g.fillStyle = solid ? '#2a2a31' : '#f6f1e6';
   for (let i = 0; i < 12; i++) {
     g.save();
     g.translate(c, c);
@@ -222,8 +224,8 @@ export function chipFaceTexture(
     g.stroke();
   }
 
-  // The face's mark.
-  g.fillStyle = '#ffffff';
+  // The face's mark: on a solid face only a faint emboss, so the disc reads as all black.
+  g.fillStyle = solid ? '#3b3b44' : '#ffffff';
   g.shadowColor = 'rgba(0,0,0,0.35)';
   g.shadowBlur = 6;
   if (face === 0) {

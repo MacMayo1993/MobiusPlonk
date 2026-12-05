@@ -1,4 +1,4 @@
-import type { Face, PartId } from '../core/index.ts';
+import type { Face, HazardId, PartId } from '../core/index.ts';
 
 /** Colours from the design document's art direction. Presentation-only. */
 export const PALETTE = {
@@ -43,7 +43,29 @@ export const PART_COLORS: Record<PartId, number> = {
   ledgerPeg: 0x7ccf3a,
   scalingCore: 0xe0244f,
   stitchPair: 0x4a6cff,
+  vaneMagnet: 0xf032c8,
+  /** The accretion glow; the hole itself is drawn black. */
+  blackHole: 0x7b4dff,
 };
+
+/** Hazards the house plants (core/content/hazards.ts): the colour each flares and glows in. */
+export const HAZARD_COLORS: Record<HazardId, number> = {
+  rift: 0xd0122f,
+  rustPeg: 0xb4561e,
+  leechPeg: 0x86b51f,
+};
+
+/** A hazard peg's post, as a tint over the brass, and its jewel. */
+export const HAZARD_LOOKS: Record<
+  Exclude<HazardId, 'rift'>,
+  { readonly post: readonly [number, number, number]; readonly jewel: number }
+> = {
+  rustPeg: { post: [0.62, 0.34, 0.22], jewel: 0x7a3216 },
+  leechPeg: { post: [0.55, 0.66, 0.3], jewel: 0x7fae17 },
+};
+
+/** The dark heart of a Black Hole or a Rift. */
+export const HOLE_BLACK = 0x0c0c12;
 
 /**
  * Chip finishes for the Mint's tiers, lowest first (core/content/mint.ts `TIERS`). The faces
@@ -58,6 +80,8 @@ export interface ChipFinish {
   readonly ring: readonly string[];
   /** Light from the ring and bezel (gem tiers). */
   readonly glow: number;
+  /** Both faces and the edge painted this colour instead of cobalt and vermilion. */
+  readonly solid?: string;
 }
 
 export const TIER_FINISHES: readonly ChipFinish[] = [
@@ -73,16 +97,17 @@ export const TIER_FINISHES: readonly ChipFinish[] = [
 ];
 
 /**
- * A negadisc (a drop stopped in a red zone of the drop meter): a blackened bezel and a crimson
- * ring, so it reads as the same chip gone wrong. Not a Mint tier: its finish index is
- * `NEGA_FINISH`.
+ * A negadisc (a drop stopped in a red zone of the drop meter): solid black, faces, edge and
+ * bezel, with only a thin crimson ring, so it reads as a hole in the board's colours. Not a
+ * Mint tier: its finish index is `NEGA_FINISH`.
  */
 export const NEGA_FINISH = -2;
 export const NEGADISC_FINISH: ChipFinish = {
-  metal: 0x2b1418,
-  roughness: 0.3,
-  ring: ['#ff2340'],
-  glow: 0.6,
+  metal: 0x101013,
+  roughness: 0.35,
+  ring: ['#d0122f'],
+  glow: 0.25,
+  solid: '#0b0b0e',
 };
 
 /**

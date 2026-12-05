@@ -1,0 +1,198 @@
+import { describe, expect, it } from 'vitest';
+import { buildPegs, chuteX, STARTER_CABINET, type Peg } from '../cabinet.ts';
+import type { HazardId } from '../content/hazards.ts';
+import { HAZARDS } from '../content/hazards.ts';
+import { PARTS, type PartId } from '../content/parts.ts';
+import { PHYSICS } from '../content/physics.ts';
+import type { DropResult, LedgerEvent } from '../events.ts';
+import type { Facing } from '../facing.ts';
+import { deriveSeed } from '../rng.ts';
+import { applyOps, START_TALLY } from '../scoring.ts';
+import { simulateDrop, type DropInput } from './simulateDrop.ts';
+
+const cabinet = STARTER_CABINET;
+const pegs = buildPegs(cabinet);
+const pegAt = (row: number, col: number): Peg => pegs.find((p) => p.row === row && p.col === col)!;
+
+const drops = (input: Omit<DropInput, 'seed'>, n = 80): DropResult[] =>
+  Array.from({ length: n }, (_, s) =>
+    simulateDrop({ ...input, seed: deriveSeed(s, 'drop', 1, 0) }),
+  );
+
+const events = <K extends LedgerEvent['kind']>(r: DropResult, kind: K) =>
+  r.ledger.filter((e): e is Extract<LedgerEvent, { kind: K }> => e.kind === kind);
+
+describe('Vane Magnet', () => {
+  // A magnet in the middle of row 3, under a middle drop.
+  const magnet = pegAt(3, 3);
+  const placements = new Map<number, PartId>([[magnet.id, 'vaneMagnet']]);
+  const meanX = (facing: Facing): number => {
+    const results = drops({
+      cabinet,
+      placements,
+      facing: new Map([[magnet.id, facing]]),
+      x: magnet.x,
+    });
+    // Where each first disc is as it leaves the magnet's row.
+    let sum = 0;
+    for (const r of results) {
+      const track = r.tracks[0]!;
+      const i = track.ys.findIndex((y) => y > magnet.y + 70);
+      sum += track.xs[i < 0 ? track.xs.length - 1 : i]!;
+    }
+    return sum / results.length;
+  };
+
+  it('pushes passing discs the way its arrow points', () => {
+    expect(meanX(6)).toBeLessThan(meanX(2) - 30);
+  });
+
+  it('kicks a disc along its arrow on contact', () => {
+    const results = drops({ cabinet, placements, facing: new Map([[magnet.id, 4]]), x: magnet.x });
+    const hits = results.flatMap((r) => events(r, 'contact').filter((e) => e.pegId === magnet.id));
+    expect(hits.length).toBeGreaterThan(0);
+    for (const hit of hits) {
+      expect(hit.ops).toEqual([{ kind: 'addChips', chips: PARTS.vaneMagnet.params.chips }]);
+    }
+  });
+});
+
+describe('Black Hole', () => {
+  const hole = pegAt(2, 2);
+  const placements = new Map<number, PartId>([[hole.id, 'blackHole']]);
+  const results = drops({ cabinet, placements, x: hole.x }, 60);
+  const { multMilli, touchChips, orbitTicks } = PARTS.blackHole.params;
+
+  it('catches a disc that reaches it, whips it round and flings it out once', () => {
+    let caught = 0;
+    for (const r of results) {
+      const contacts = events(r, 'contact').filter((e) => e.pegId === hole.id);
+      const flings = events(r, 'fling');
+      if (contacts.length === 0) continue;
+      caught++;
+      // The first reach is the capture (+mult); any later touch by that disc is a plain one.
+      expect(contacts[0]!.ops).toEqual([{ kind: 'addMult', milli: multMilli }]);
+      for (const later of contacts.slice(1)) {
+        expect(later.ops).toEqual([{ kind: 'addChips', chips: touchChips }]);
+      }
+      expect(flings).toHaveLength(1);
+      expect(flings[0]!.tick - contacts[0]!.tick).toBe(orbitTicks);
+      // On the orbit, the disc keeps its distance from the hole.
+      const track = r.tracks[0]!;
+      const radius = cabinet.discRadius + cabinet.pegRadius + PHYSICS.separationSlop;
+      for (let t = contacts[0]!.tick; t < flings[0]!.tick; t++) {
+        const i = t - track.startTick;
+        const d = Math.sqrt((track.xs[i]! - hole.x) ** 2 + (track.ys[i]! - hole.y) ** 2);
+        expect(Math.abs(d - radius)).toBeLessThan(0.01);
+      }
+      // It leaves fast.
+      const i = flings[0]!.tick - track.startTick;
+      const step = Math.sqrt(
+        (track.xs[i + 1]! - track.xs[i]!) ** 2 + (track.ys[i + 1]! - track.ys[i]!) ** 2,
+      );
+      expect(step).toBeGreaterThan(3);
+    }
+    // Its pull brings in a good share of the drops aimed at it.
+    expect(caught).toBeGreaterThan(results.length / 4);
+  });
+});
+
+describe('hazards', () => {
+  const run = (hazard: HazardId, row: number, col: number, n = 60) => {
+    const peg = pegAt(row, col);
+    return {
+      peg,
+      results: drops(
+        { cabinet, placements: new Map(), hazards: new Map([[peg.id, hazard]]), x: peg.x },
+        n,
+      ),
+    };
+  };
+
+  it('a Rift swallows the discs that reach it and halves the multiplier', () => {
+    const { peg, results } = run('rift', 2, 2);
+    let swallowed = 0;
+    for (const r of results) {
+      const gone = events(r, 'swallow');
+      if (gone.length === 0) continue;
+      swallowed++;
+      const hit = events(r, 'contact').find((e) => e.pegId === peg.id)!;
+      expect(hit.hazard).toBe('rift');
+      expect(hit.part).toBeNull();
+      expect(hit.ops).toEqual([
+        { kind: 'mulMult', factorMilli: HAZARDS.rift.params.multFactorMilli },
+      ]);
+      // Swallowed: no bin, and the track ends at the rift.
+      expect(events(r, 'bin')).toHaveLength(0);
+      const track = r.tracks[0]!;
+      expect(track.xs.at(-1)).toBe(peg.x);
+      expect(track.ys.at(-1)).toBe(peg.y);
+    }
+    expect(swallowed).toBeGreaterThan(results.length / 4);
+  });
+
+  it('Rust and Leech Pegs take chips and multiplier, never below zero', () => {
+    for (const [hazard, op] of [
+      ['rustPeg', { kind: 'addChips', chips: HAZARDS.rustPeg.params.chips }],
+      ['leechPeg', { kind: 'addMult', milli: HAZARDS.leechPeg.params.multMilli }],
+    ] as const) {
+      const { peg, results } = run(hazard, 1, 3);
+      const hits = results.flatMap((r) => events(r, 'contact').filter((e) => e.pegId === peg.id));
+      expect(hits.length).toBeGreaterThan(0);
+      for (const hit of hits) {
+        expect(hit.hazard).toBe(hazard);
+        expect(hit.ops).toEqual([op]);
+        expect(hit.after.chips).toBeGreaterThanOrEqual(0);
+        expect(hit.after.multMilli).toBeGreaterThanOrEqual(0);
+      }
+    }
+    expect(applyOps(START_TALLY, [{ kind: 'addChips', chips: -20 }]).chips).toBe(0);
+    expect(applyOps(START_TALLY, [{ kind: 'addMult', milli: -1300 }]).multMilli).toBe(0);
+  });
+
+  it('a hazard is not pulsed and gives way to a part on the same peg', () => {
+    const bell = pegAt(2, 2);
+    const next = pegAt(2, 3);
+    const results = drops({
+      cabinet,
+      placements: new Map([[bell.id, 'chainBell']]),
+      hazards: new Map([
+        [next.id, 'leechPeg'],
+        [bell.id, 'rift'],
+      ]),
+      x: bell.x,
+    });
+    for (const r of results) {
+      expect(events(r, 'pulse').some((e) => e.pegId === next.id)).toBe(false);
+      expect(events(r, 'swallow')).toHaveLength(0);
+    }
+  });
+});
+
+describe('negadisc dive', () => {
+  it('dives to the nearer rail and through the twist before it touches anything', () => {
+    for (const chute of [0, 2, 3, 5]) {
+      const x = chuteX(cabinet, chute);
+      for (const r of drops({ cabinet, placements: new Map(), x, dive: true, discs: 2 }, 20)) {
+        const launches = events(r, 'launch');
+        expect(launches.every((e) => e.dive === true)).toBe(true);
+        const firsts = new Map<number, LedgerEvent>();
+        for (const e of r.ledger) {
+          if (e.kind === 'launch' || !('discId' in e) || firsts.has(e.discId)) continue;
+          firsts.set(e.discId, e);
+        }
+        for (const id of [0, 1]) {
+          const first = firsts.get(id)!;
+          expect(first.kind).toBe('cross');
+          if (first.kind === 'cross')
+            expect(first.from).toBe(x * 2 < cabinet.width ? 'left' : 'right');
+        }
+      }
+    }
+  });
+
+  it('plays without a dive by default', () => {
+    const [r] = drops({ cabinet, placements: new Map(), x: chuteX(cabinet, 2) }, 1);
+    expect(events(r!, 'launch')[0]!.dive).toBeUndefined();
+  });
+});

@@ -4,6 +4,44 @@ Decisions that change or settle something in the design document
 ([GDD v0.1](Mobius_Plonk_Game_Design.pdf)). Newest first. The code follows this log where the
 two disagree.
 
+## 2026-12-05
+
+### Magnets you turn, black holes, and a board that fights back
+
+Two new parts, hazard pegs the house plants each round, and a harsher red zone on the drop
+meter. Rules 0.5.0.
+
+![Phone screens, left to right: the round banner naming the hazards the house planted; the board with a Vane Magnet's arrow and chevrons, a Black Hole's violet spiral, a Rift's ragged crimson spiral and the hatched rings of a Rust Peg and a Leech Peg; a disc whipped round the Black Hole; and a solid black negadisc diving for the rail](magnets-hazards.jpg)
+
+- **Vane Magnet** ($5, routing). +20 chips on a touch, and a field (62 units) that pushes
+  passing discs the way its arrow points. A disc that touches it leaves along the arrow. The
+  arrow takes eight directions and starts facing the nearer rail. Turn it 45° clockwise by
+  tapping it, while placing it, in the workshop, or on the board between drops (a `turnMagnet`
+  command, so a turn is part of the run's inputs). Under a middle drop, pointing it left or
+  right moves where discs leave its row by more than 30 units on average.
+- **Black Hole** ($6, routing). A wide pull (90 units). A disc that reaches it is caught: it is
+  whipped one and a half times round the core and flung out along its orbit, fast, on the same
+  side of the board (+0.75 multiplier). Each hole slings a disc once per drop. Later touches
+  give +10 chips, and a pulse gives the multiplier scaled as usual. In the middle of row 3 it
+  catches 40% of drops on a fresh board and lifts the median from 228 to 320.
+- **Hazard pegs.** At the start of each round the house plants hazards on empty pegs below the
+  first row, from the round's own stream, and they go when the round ends. The banner names
+  them, and the board marks them, so you aim around them. None in round 1, then 1, 1, 2, 2,
+  and 3 in each Endless round, with at most one Rift.
+  - **Rift**: pulls discs in like a Black Hole, but swallows any that reach it. The disc
+    leaves the board (no bin) and the multiplier halves. Mid-board it swallows about a third of
+    drops.
+  - **Rust Peg**: −20 chips per touch, and a dead bounce that keeps 35% of the disc's speed.
+  - **Leech Peg**: −0.30 multiplier per touch.
+  - Chips and multiplier can go down now. A deduction stops at zero (the multiplier at zero
+    too), and a part on a peg always wins over a hazard. Hazards are not pulsed.
+- **The red zone dives.** Every drop stopped in a red zone is a solid black negadisc. It touches
+  nothing on the way: it shoots straight for the nearer rail at the height between the two
+  middle rows, through the twist, and comes back in flipped from the far rail. Whatever it then
+  scores comes off the round score, as before. Skipping the top half, it scores less than a
+  plain drop (median 143 against 228 on a fresh board), so a negadisc costs less than the full
+  drop it replaced would have paid.
+
 ## 2026-12-04
 
 ### The drop meter

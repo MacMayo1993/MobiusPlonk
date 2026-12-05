@@ -4,12 +4,17 @@ import {
   AIM,
   buildPegs,
   chuteX,
+  FACING_VECTORS,
+  HAZARDS,
   meterX,
+  PARTS,
   PHYSICS,
   playWidth,
   type BinRow,
   type BinSpec,
   type Cabinet,
+  type Facing,
+  type HazardId,
   type MeterZone,
   type MeterZoneKind,
   type PartId,
@@ -18,8 +23,17 @@ import {
 import type { CabinetFrame } from './coords.ts';
 import { CHIP_GROW, DISC_Z } from './discsView.ts';
 import { createPegFlares } from './fx/pegFlares.ts';
+import { createPegMarks, type PegMark } from './fx/pegMarks.ts';
 import { brassMaterial, enamelMaterial } from './materials.ts';
-import { FACE_GLOW, METER_COLORS, PALETTE, PART_COLORS } from './palette.ts';
+import {
+  FACE_GLOW,
+  HAZARD_COLORS,
+  HAZARD_LOOKS,
+  HOLE_BLACK,
+  METER_COLORS,
+  PALETTE,
+  PART_COLORS,
+} from './palette.ts';
 import type { Prefs } from './prefs.ts';
 import {
   beamTexture,
@@ -47,6 +61,10 @@ export interface CabinetView {
   /** The idle disc's finish: a Mint tier, a negadisc, or undefined for the Contract chip. */
   setIdleFinish(finish: number | undefined): void;
   setPlacements(placements: ReadonlyMap<number, PartId>): void;
+  /** Which way each Vane Magnet points (missing: its default, the nearer rail). */
+  setFacing(facing: ReadonlyMap<number, Facing>): void;
+  /** The hazards the house planted this round. */
+  setHazards(hazards: ReadonlyMap<number, HazardId>): void;
   /**
    * Light a peg up: it glows white-hot in its colour and a ripple runs out from it. Strength 1
    * is a plain direct hit. `knock` is where a blow came from (the disc): the peg rocks away from
@@ -329,9 +347,45 @@ export function createCabinetView(
   );
   // Flares: a white-hot core, a halo and a ripple ring over each peg that is struck.
   const flares = createPegFlares(pegPositions, capRadius, capRadius * 3.4);
-  root.add(posts, jewels, splitJewels, gateRings, halos, flares.root);
+  // Marks on the glass for pegs whose rule reaches past them: fields, arrows, hazards.
+  const pegMarks = createPegMarks(pegPositions, capRadius, 0.1);
+  root.add(posts, jewels, splitJewels, gateRings, halos, flares.root, pegMarks.root);
 
   const parts: (PartId | undefined)[] = pegs.map(() => undefined);
+  const facings: (Facing | undefined)[] = pegs.map(() => undefined);
+  const hazards: (HazardId | undefined)[] = pegs.map(() => undefined);
+  const markFor = (id: number): PegMark | null => {
+    const part = parts[id];
+    const hazard = part ? undefined : hazards[id];
+    if (part === 'vaneMagnet') {
+      const peg = pegs[id]!;
+      const facing = facings[id] ?? (peg.x * 2 < cabinet.width ? 6 : 2);
+      const arrow = FACING_VECTORS[facing]!;
+      return {
+        kind: 'push',
+        colour: PART_COLORS.vaneMagnet,
+        radius: len(PARTS.vaneMagnet.params.fieldRadius),
+        // The board's y grows downward; the world's grows up.
+        angle: Math.atan2(-arrow.y, arrow.x),
+      };
+    }
+    if (part === 'blackHole') {
+      return {
+        kind: 'pull',
+        colour: PART_COLORS.blackHole,
+        radius: len(PARTS.blackHole.params.fieldRadius),
+      };
+    }
+    if (hazard === 'rift') {
+      return {
+        kind: 'rift',
+        colour: HAZARD_COLORS.rift,
+        radius: len(HAZARDS.rift.params.fieldRadius),
+      };
+    }
+    if (hazard) return { kind: 'hazard', colour: METER_COLORS.red, radius: capRadius * 1.9 };
+    return null;
+  };
   const pegHeat = new Float32Array(pegs.length);
   // A knocked peg rocks in its socket away from the blow, a damped swing, with a fast buzz on
   // top. Per peg: seconds since the knock, the push direction, and how hard.
@@ -348,14 +402,19 @@ export function createCabinetView(
   const lift = new THREE.Vector3();
   const colour = new THREE.Color();
   const white = new THREE.Color(0xffffff);
+  const glowColour = new THREE.Color();
   const pegGlowHex = (id: number): number => {
     const part = parts[id];
-    return part ? PART_COLORS[part] : PALETTE.spark;
+    if (part) return PART_COLORS[part];
+    const hazard = hazards[id];
+    return hazard ? HAZARD_COLORS[hazard] : PALETTE.spark;
   };
   const placePeg = (id: number): void => {
     const heat = Math.min(1, pegHeat[id]!);
     const pop = 1 + 0.25 * heat;
-    const look = partLook(parts[id]);
+    const part = parts[id];
+    const hazard = part ? undefined : hazards[id];
+    const look = part ? partLook(part) : hazard ? 'jewel' : 'none';
     const post = look === 'ring' ? 0 : 1;
     // The knock: a swing along the push direction that dies away, as an offset and a lean.
     base.copy(pegPositions[id]!);
@@ -373,7 +432,12 @@ export function createCabinetView(
     matrix.compose(base, tilt, scale.set(pop * post, pop * post, (1 + 0.5 * heat) * post));
     posts.setMatrixAt(id, matrix);
     // The post glows hot: brass tinted toward white light (colours above 1 brighten the metal).
-    posts.setColorAt(id, colour.setRGB(1 + 1.1 * heat, 1 + 0.95 * heat, 1 + 0.6 * heat));
+    // A Rust or Leech Peg's post is corroded.
+    const [pr, pg, pb] = hazard && hazard !== 'rift' ? HAZARD_LOOKS[hazard].post : [1, 1, 1];
+    posts.setColorAt(
+      id,
+      colour.setRGB(pr * (1 + 1.1 * heat), pg * (1 + 0.95 * heat), pb * (1 + 0.6 * heat)),
+    );
     const at = lift
       .set(0, 0, 0.082 + 0.05 * heat)
       .applyQuaternion(tilt)
@@ -382,7 +446,16 @@ export function createCabinetView(
       matrix.compose(at, tilt, shown ? scale.set(pop, pop, pop * 0.6) : scale.setScalar(0));
     jewels.setMatrixAt(id, jewel(look === 'jewel'));
     splitJewels.setMatrixAt(id, jewel(look === 'split'));
-    jewels.setColorAt(id, colour.setHex(pegGlowHex(id)).lerp(white, 0.55 * heat));
+    // A Black Hole's and a Rift's jewel is a dark core that lights in its colour when struck.
+    const dark = part === 'blackHole' || hazard === 'rift';
+    const jewelHex =
+      hazard && hazard !== 'rift' ? HAZARD_LOOKS[hazard].jewel : dark ? HOLE_BLACK : pegGlowHex(id);
+    jewels.setColorAt(
+      id,
+      dark
+        ? colour.setHex(jewelHex).lerp(glowColour.setHex(pegGlowHex(id)), 0.7 * heat)
+        : colour.setHex(jewelHex).lerp(white, 0.55 * heat),
+    );
     const ring = look === 'ring' ? pop : 0;
     matrix.compose(at.setZ(gateTube + 0.02 * heat), tilt, scale.setScalar(ring));
     gateRings.setMatrixAt(id, matrix);
@@ -615,6 +688,21 @@ export function createCabinetView(
       for (const peg of pegs) {
         parts[peg.id] = placements.get(peg.id);
         placePeg(peg.id);
+        pegMarks.set(peg.id, markFor(peg.id));
+      }
+      refreshPegs();
+    },
+    setFacing(facing) {
+      for (const peg of pegs) {
+        facings[peg.id] = facing.get(peg.id);
+        pegMarks.set(peg.id, markFor(peg.id));
+      }
+    },
+    setHazards(next) {
+      for (const peg of pegs) {
+        hazards[peg.id] = next.get(peg.id);
+        placePeg(peg.id);
+        pegMarks.set(peg.id, markFor(peg.id));
       }
       refreshPegs();
     },
@@ -622,8 +710,8 @@ export function createCabinetView(
       const at = pegPositions[pegId];
       if (!at) return;
       pegHeat[pegId] = Math.max(pegHeat[pegId]!, strength);
-      const part = parts[pegId];
-      flares.flare(pegId, part ? PART_COLORS[part] : PALETTE.flare, strength);
+      const glowsAs = parts[pegId] || hazards[pegId];
+      flares.flare(pegId, glowsAs ? pegGlowHex(pegId) : PALETTE.flare, strength);
       if (!knock || options.prefs.reducedMotion) return;
       const dx = at.x - knock.x;
       const dy = at.y - knock.y;
@@ -708,6 +796,7 @@ export function createCabinetView(
       }
       if (pegsDirty) refreshPegs();
       flares.update(dt, !options.prefs.reducedMotion);
+      pegMarks.update(dt, options.prefs.reducedMotion);
 
       for (const rail of Object.values(rails)) {
         rail.glow = Math.max(0, rail.glow - dt * 1.8);

@@ -6,7 +6,7 @@ import { DISC_Z, type DiscsView } from './discsView.ts';
 import type { Particles } from './fx/particles.ts';
 import type { Popups } from './fx/popups.ts';
 import type { MobiusBand } from './mobiusBand.ts';
-import { FACE_GLOW, PART_COLORS } from './palette.ts';
+import { FACE_GLOW, HAZARD_COLORS, METER_COLORS, PART_COLORS } from './palette.ts';
 import type { Prefs } from './prefs.ts';
 import type { CameraRig } from './stage.ts';
 
@@ -197,11 +197,32 @@ export function createDirector(options: DirectorOptions): Director {
     switch (event.kind) {
       case 'launch': {
         const at = frame.toWorld(event.x, cabinet.launchY, DISC_Z);
-        sparks(at, FACE_GLOW[event.face], 16, 1.1);
+        sparks(at, event.dive ? METER_COLORS.red : FACE_GLOW[event.face], 16, 1.1);
+        break;
+      }
+      case 'fling': {
+        // Let go: a burst along the way the disc leaves.
+        view.flashPeg(event.pegId, 1.4);
+        const at = discs.positionOf(event.discId) ?? view.pegPosition(event.pegId);
+        sparks(at.clone(), PART_COLORS.blackHole, 18, 2.2);
+        if (!calm) rig.shake(0.12);
+        break;
+      }
+      case 'swallow': {
+        // Gone (its track ends here): the Rift flares dark crimson.
+        view.flashPeg(event.pegId, 1.8);
+        const at = view.pegPosition(event.pegId).clone().setZ(DISC_Z);
+        if (!prefs.reducedMotion) particles.ring(at, zAxis, HAZARD_COLORS.rift, 0.4);
+        sparks(at, HAZARD_COLORS.rift, 24, 1.4);
+        if (!calm) {
+          flash(HAZARD_COLORS.rift, 'centre', 0.2);
+          rig.shake(0.22);
+          popups.word(at, 'Swallowed', 'popup-nega');
+        }
         break;
       }
       case 'contact': {
-        const part = event.part !== null;
+        const part = event.part !== null || event.hazard !== undefined;
         // A strike knocks the peg away from the disc; a pass through an open peg does not.
         const knock = event.passed ? undefined : (discs.positionOf(event.discId) ?? undefined);
         view.flashPeg(event.pegId, part ? 1.5 : 1, knock);

@@ -1,6 +1,9 @@
 import {
   ECONOMY,
   formatMilli,
+  HAZARD_IDS,
+  HAZARD_PLAN,
+  HAZARDS,
   MINT,
   TIERS,
   PART_IDS,
@@ -9,6 +12,7 @@ import {
   RELICS,
   ROUNDS,
   SEAM_CROSSING,
+  type HazardId,
   type PartId,
 } from '../core/index.ts';
 import { button, el, money, score } from './dom.ts';
@@ -144,6 +148,7 @@ export function settingsBody(
 
 export interface CodexColours {
   readonly part: (id: PartId) => string;
+  readonly hazard: (id: HazardId) => string;
 }
 
 function tabs(sections: readonly { label: string; build: () => HTMLElement }[]): HTMLElement {
@@ -194,7 +199,7 @@ function rulesSection(): HTMLElement {
   );
   item(
     'The drop meter',
-    'Each drop’s meter is different. Stop on the gold notch (+1) for a crit: one more disc falls beside the first, and both score into the drop. Stop in a red zone and the disc is a negadisc: it plays as usual, but what it pays comes off the round score.',
+    'Each drop’s meter is different. Stop on the gold notch (+1) for a crit: one more disc falls beside the first, and both score into the drop. Stop in a red zone and the disc is a negadisc: solid black, it dives straight into the twist, comes back in through the far rail and plays on, and everything it would have paid comes off the round score.',
   );
   item(
     'The half-twist',
@@ -220,6 +225,7 @@ function rulesSection(): HTMLElement {
     ['← →', 'Choose a socket while placing'],
     ['Enter', 'Place the part on the chosen socket'],
     ['Esc', 'Pause, or cancel a placement'],
+    ['Tap', 'A Vane Magnet: turn it 45°, between drops or in the workshop'],
   ] as const) {
     list.append(el('dt', '', key), el('dd', '', what));
   }
@@ -243,6 +249,33 @@ function partsSection(colours: CodexColours): HTMLElement {
     list.append(row);
   }
   return list;
+}
+
+function hazardsSection(colours: CodexColours): HTMLElement {
+  const wrap = el('div', 'codex-wrap');
+  const [none, ...counts] = HAZARD_PLAN.perRound;
+  wrap.append(
+    el(
+      'p',
+      'codex-intro',
+      `At the start of each round the house plants hazards on empty pegs below the first row: ${
+        none ? `${none} in round 1, ` : 'none in round 1, '
+      }${counts.map((n, i) => `${n} in round ${i + 2}`).join(', ')}, and ${HAZARD_PLAN.endless} in Endless. Each wears a hatched red ring on the glass. They go when the round ends, so they never take a socket you want in the workshop.`,
+    ),
+  );
+  const list = el('div', 'codex');
+  for (const id of HAZARD_IDS) {
+    const hazard = HAZARDS[id];
+    const row = el('div', 'codex-row');
+    const gem = el('span', 'codex-gem codex-hazard');
+    gem.style.setProperty('--part', colours.hazard(id));
+    const text = el('div', 'codex-text');
+    text.append(el('div', 'codex-name', hazard.name), el('p', '', hazard.summary));
+    row.append(gem, text);
+    list.append(row);
+  }
+  wrap.append(list);
+  return wrap;
 }
 
 function relicsSection(): HTMLElement {
@@ -311,6 +344,7 @@ export function helpBody(colours: CodexColours): HTMLElement {
       { label: 'Mint', build: mintSection },
       { label: 'Parts', build: () => partsSection(colours) },
       { label: 'Relics', build: relicsSection },
+      { label: 'Hazards', build: () => hazardsSection(colours) },
       { label: 'Rounds', build: roundsSection },
     ]),
   );

@@ -200,6 +200,17 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
         case 'launch':
           noise({ filter: 'lowpass', frequency: 900, duration: 0.08, gain: 0.08 });
           tone(196, { type: 'sine', duration: 0.12, gain: 0.08 });
+          if (event.dive) {
+            // Into the twist: a falling rush.
+            noise({
+              filter: 'bandpass',
+              frequency: 2400,
+              sweepTo: 300,
+              q: 2,
+              duration: 0.4,
+              gain: 0.12,
+            });
+          }
           break;
         case 'contact':
           if (event.passed) {
@@ -212,6 +223,28 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
               duration: 0.12,
               gain: 0.06,
               pan: panFor(pegs[event.pegId]?.x ?? cabinet.width / 2),
+            });
+          } else if (event.hazard) {
+            // A hazard: a dull, sour knock instead of a note.
+            const pan = panFor(pegs[event.pegId]?.x ?? cabinet.width / 2);
+            noise({ filter: 'lowpass', frequency: 500, duration: 0.12, gain: 0.2, pan });
+            tone(event.hazard === 'rift' ? 70 : 123, {
+              type: 'sawtooth',
+              duration: 0.22,
+              gain: 0.06,
+              glideTo: event.hazard === 'rift' ? 40 : 98,
+              pan,
+            });
+          } else if (event.part === 'blackHole' && event.ops.some((op) => op.kind === 'addMult')) {
+            // Caught: a whirl rising round the hole.
+            tone(note(5), { type: 'sine', duration: 0.45, gain: 0.1, glideTo: note(12) });
+            noise({
+              filter: 'bandpass',
+              frequency: 500,
+              sweepTo: 1800,
+              q: 4,
+              duration: 0.45,
+              gain: 0.08,
             });
           } else {
             pluck(event.pegId, event.part ? 1.4 : 1, event.part !== null);
@@ -277,6 +310,15 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           if (event.cash > 0) coin(0.05, panFor(x));
           break;
         }
+        case 'fling':
+          noise({ filter: 'highpass', frequency: 1800, sweepTo: 5000, duration: 0.18, gain: 0.12 });
+          tone(note(12), { type: 'triangle', duration: 0.15, gain: 0.08, glideTo: note(15) });
+          break;
+        case 'swallow':
+          // Gone: a deep gulp that drops away.
+          tone(160, { type: 'sine', duration: 0.5, gain: 0.2, glideTo: 35 });
+          noise({ filter: 'lowpass', frequency: 300, duration: 0.4, gain: 0.15 });
+          break;
         case 'settle':
           this.cue('punch');
           break;

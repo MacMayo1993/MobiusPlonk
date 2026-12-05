@@ -12,6 +12,7 @@
  */
 
 import type { Side } from './cabinet.ts';
+import type { HazardId } from './content/hazards.ts';
 import type { PartId } from './content/parts.ts';
 import type { RelicId } from './content/relics.ts';
 import type { ScoreOp, Settlement, Tally } from './scoring.ts';
@@ -35,11 +36,13 @@ export type LedgerEvent =
       /** Where the disc starts on the launch line, in cabinet units. */
       readonly x: number;
       readonly face: Face;
+      /** A negadisc: it dives to the nearer rail and through the twist before it plays. */
+      readonly dive?: boolean;
     }
   /**
    * A disc touched a peg (after the per disc/peg re-hit cooldown). `face` is before the part
    * acts. `passed`: the peg was open to the disc's face (One-Sided Peg), so it went straight
-   * through instead of bouncing.
+   * through instead of bouncing. `hazard`: the peg is a hazard the house planted (no part).
    */
   | (Scored & {
       readonly kind: 'contact';
@@ -47,9 +50,24 @@ export type LedgerEvent =
       readonly discId: number;
       readonly pegId: number;
       readonly part: PartId | null;
+      readonly hazard?: HazardId;
       readonly face: Face;
       readonly passed: boolean;
     })
+  /** A Black Hole let go of a disc it had whipped round (its contact event marks the capture). */
+  | {
+      readonly kind: 'fling';
+      readonly tick: number;
+      readonly discId: number;
+      readonly pegId: number;
+    }
+  /** A Rift swallowed a disc, after its contact event: the disc is gone and lands nowhere. */
+  | {
+      readonly kind: 'swallow';
+      readonly tick: number;
+      readonly discId: number;
+      readonly pegId: number;
+    }
   /** A part fired a neighbouring peg without a disc touching it. Pulses never chain. */
   | (Scored & {
       readonly kind: 'pulse';

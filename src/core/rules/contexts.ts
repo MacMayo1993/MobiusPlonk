@@ -33,6 +33,10 @@ export interface ContactContext extends ScoreContext, RunFacts {
   readonly cabinet: Cabinet;
   readonly disc: DiscFacts;
   readonly peg: Peg;
+  /** This contact caught the disc in a Black Hole's orbit (its first reach of that hole). */
+  readonly captured: boolean;
+  /** The way the peg's arrow points, as a unit vector (a Vane Magnet); (0, 0) for other pegs. */
+  readonly facing: { readonly x: number; readonly y: number };
   /** Draw from the drop's gameplay stream. */
   random(): number;
   addCash(cash: number): void;

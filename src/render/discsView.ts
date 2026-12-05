@@ -69,8 +69,12 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     emissiveMap: rimTexture,
     emissiveIntensity: 0.06,
   });
-  const enamel = (face: Face, ring?: readonly string[]): THREE.MeshPhysicalMaterial => {
-    const texture = chipFaceTexture(face, ring);
+  const enamel = (
+    face: Face,
+    ring?: readonly string[],
+    solid?: string,
+  ): THREE.MeshPhysicalMaterial => {
+    const texture = chipFaceTexture(face, ring, solid);
     return new THREE.MeshPhysicalMaterial({
       map: texture,
       roughness: 0.34,
@@ -78,16 +82,17 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
       clearcoatRoughness: 0.06,
       emissive: 0xffffff,
       emissiveMap: texture,
-      emissiveIntensity: 0.08,
+      emissiveIntensity: solid ? 0.02 : 0.08,
     });
   };
   interface Skin {
     readonly cobalt: THREE.Material;
     readonly vermilion: THREE.Material;
     readonly bezel: THREE.Material;
+    readonly rim: THREE.Material;
   }
   const skins = new Map<number, Skin>();
-  skins.set(-1, { cobalt: enamel(0), vermilion: enamel(1), bezel: brassMaterial() });
+  skins.set(-1, { cobalt: enamel(0), vermilion: enamel(1), bezel: brassMaterial(), rim });
   const skinFor = (finish: number | undefined): Skin => {
     const key = finish ?? -1;
     const cached = skins.get(key);
@@ -95,8 +100,16 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     const def = key === NEGA_FINISH ? NEGADISC_FINISH : (TIER_FINISHES[key] ?? TIER_FINISHES[0]!);
     const glow = new THREE.Color(def.ring[def.ring.length - 1]);
     const skin: Skin = {
-      cobalt: enamel(0, def.ring),
-      vermilion: enamel(1, def.ring),
+      cobalt: enamel(0, def.ring, def.solid),
+      vermilion: enamel(1, def.ring, def.solid),
+      rim: def.solid
+        ? new THREE.MeshPhysicalMaterial({
+            color: def.solid,
+            roughness: 0.3,
+            clearcoat: 1,
+            clearcoatRoughness: 0.1,
+          })
+        : rim,
       bezel: new THREE.MeshStandardMaterial({
         color: def.metal,
         metalness: 0.9,
@@ -118,9 +131,9 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
   };
 
   return (finish) => {
-    const { cobalt, vermilion, bezel } = skinFor(finish);
+    const { cobalt, vermilion, bezel, rim: edge } = skinFor(finish);
     const coin = new THREE.Group();
-    coin.add(shadowed(new THREE.Mesh(rimGeometry, rim)));
+    coin.add(shadowed(new THREE.Mesh(rimGeometry, edge)));
     const front = shadowed(new THREE.Mesh(faceGeometry, cobalt));
     front.position.z = lip;
     const back = shadowed(new THREE.Mesh(faceGeometry, vermilion));

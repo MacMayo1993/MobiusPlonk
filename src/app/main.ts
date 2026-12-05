@@ -2,6 +2,9 @@ import {
   chuteX,
   displacedBy,
   discsForDrop,
+  facingMap,
+  facingName,
+  hazardMap,
   meterFor,
   meterPosition,
   meterX,
@@ -82,6 +85,8 @@ import {
   candidateSockets,
   endModel,
   hudModel,
+  hazardList,
+  hazardSwatch,
   partSwatch,
   recordRows,
   roundTitle,
@@ -230,6 +235,7 @@ function main(): void {
   let selectedSocket: number | null = null;
   let demoWait = 0.6;
   let placementsKey = '';
+  let extrasKey = '';
   let socketsKey = '';
   let pauseModal: Modal | null = null;
 
@@ -351,6 +357,16 @@ function main(): void {
       placementsKey = key;
       view.setPlacements(placements);
     }
+    // Vane Magnet facings and this round's hazards (a Contract only).
+    const run = mode === 'game' ? shown : null;
+    const facing = run ? facingMap(run.placements) : new Map();
+    const hazards = run ? hazardMap(run.hazards) : new Map();
+    const extras = `${[...facing].join(';')}|${[...hazards].join(';')}`;
+    if (extras !== extrasKey) {
+      extrasKey = extras;
+      view.setFacing(facing);
+      view.setHazards(hazards);
+    }
     const part = pendingPart();
     const nextSockets = part ? `${part}|${key}` : '';
     if (nextSockets !== socketsKey) {
@@ -382,6 +398,12 @@ function main(): void {
     }
     board.classList.toggle('is-picking', part !== null);
     board.classList.toggle('is-tappable', mode === 'mint');
+    // A Contract's board takes taps between drops (stop the meter, turn a magnet) and in the
+    // workshop (turn a magnet).
+    board.classList.toggle(
+      'is-live',
+      mode === 'game' && (shown?.phase === 'aiming' || shown?.phase === 'workshop'),
+    );
   };
 
   /** Lay out the meter for the Contract's next drop, or hide it (null: not aiming). */
@@ -677,6 +699,29 @@ function main(): void {
         view.pegPosition(1),
       ) * 0.55,
     );
+  /** The Vane Magnet under a tap, while magnets can turn (between drops, in the workshop). */
+  const magnetAt = (event: MouseEvent): number | null => {
+    const run = shown;
+    if (mode !== 'game' || !run || playing !== 'none' || busy || pendingPart()) return null;
+    if (run.phase !== 'aiming' && run.phase !== 'workshop') return null;
+    const magnets = run.placements.filter((p) => p.part === 'vaneMagnet').map((p) => p.pegId);
+    if (magnets.length === 0) return null;
+    return nearestPeg(
+      stage.camera,
+      stage.renderer.domElement,
+      event.clientX,
+      event.clientY,
+      magnets,
+      (id) => view.pegPosition(id),
+      pickReach(),
+    );
+  };
+  function turnMagnet(pegId: number): void {
+    if (!command({ type: 'turnMagnet', pegId }, 'click')) return;
+    view.flashPeg(pegId, 1.2);
+    status = `Vane Magnet turned: it points ${facingName(shown!, pegId)}.`;
+    render();
+  }
   const pegAt = (event: PointerEvent): number | null => {
     const part = pendingPart();
     if (!part) return null;
@@ -705,10 +750,20 @@ function main(): void {
     selectMintChute(nearestByX(stage.camera, stage.renderer.domElement, event.clientX, chutes));
     launchMint();
   });
-  // In a Contract a tap on the board stops the drop meter, like the Drop key.
-  board.addEventListener('click', () => {
-    if (mode !== 'game' || modals.isOpen() || pendingPart() || !meter) return;
-    launch();
+  // In a Contract a tap on a Vane Magnet turns it; anywhere else on the board it stops the
+  // drop meter, like the Drop key.
+  board.addEventListener('click', (event) => {
+    if (mode !== 'game' || modals.isOpen() || pendingPart()) return;
+    const magnet = magnetAt(event);
+    if (magnet !== null) {
+      turnMagnet(magnet);
+      return;
+    }
+    if (meter) launch();
+  });
+  board.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    board.classList.toggle('is-over-magnet', magnetAt(event) !== null);
   });
   board.addEventListener('click', (event) => {
     if (!pendingPart() || modals.isOpen()) return;
@@ -992,12 +1047,14 @@ function main(): void {
     sound.cue('round');
     status = '';
     render();
+    const planted = hazardList(shown.hazards);
     void announcer.banner({
       kicker: info.endless ? 'Endless' : `Round ${info.number} of 5`,
       title: info.name,
       detail: `Quota ${score(info.quota)} · ${info.brief}`,
+      ...(planted ? { note: `Hazards: the house planted ${planted}.` } : {}),
       tone: 'round',
-      duration: 2400,
+      duration: planted ? 3200 : 2400,
     });
   }
 
@@ -1107,7 +1164,7 @@ function main(): void {
     modals.open({
       title: 'How to play',
       className: 'modal-tall',
-      body: helpBody({ part: partSwatch }),
+      body: helpBody({ part: partSwatch, hazard: hazardSwatch }),
     });
   }
 
