@@ -27,11 +27,12 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers, version: st
   element.hidden = true;
   const title = el('header', 'menu-title');
   const logo = el('h1', 'logo');
-  logo.setAttribute('aria-label', 'PLONK');
+  const name = 'PLÖNK';
+  logo.setAttribute('aria-label', name);
   const word = el('span', 'logo-plonk');
   word.setAttribute('aria-hidden', 'true');
   // One letter per span, so the word can turn over a letter at a time.
-  [...'PLONK'].forEach((letter, i) => {
+  [...name].forEach((letter, i) => {
     const node = el('span', 'logo-letter', letter);
     node.style.setProperty('--i', String(i));
     word.append(node);
