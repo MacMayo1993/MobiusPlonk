@@ -29,7 +29,7 @@ export interface Director {
   reset(): void;
   /**
    * Calm staging for the Mint, where several chips fly at once: no slow motion, band rides,
-   * screen washes, shake or score popups, just lights and sparks on the board.
+   * screen washes or score popups. Rail crossings give the cabinet a gentler rock.
    */
   setCalm(calm: boolean): void;
   update(dt: number): void;
@@ -138,6 +138,8 @@ export function createDirector(options: DirectorOptions): Director {
   };
 
   const cross = (event: LedgerEvent & { kind: 'cross' }): void => {
+    const direction = event.from === 'left' ? -1 : 1;
+    rig.rock(direction * (calm ? 0.032 : 0.068));
     if (calm) {
       calmCross(event);
       return;
@@ -187,7 +189,6 @@ export function createDirector(options: DirectorOptions): Director {
     if (riding) {
       discs.setHidden(event.discId, true);
       windows.push({ remaining: duration, length: duration, factor: RIDE_SPEED });
-      rig.shake(0.2);
     } else {
       arrive(entry, event.y, event.face, event);
     }
@@ -350,6 +351,7 @@ export function createDirector(options: DirectorOptions): Director {
       particles.clear();
       popups.clear();
       view.setBacklight(0);
+      rig.rock(0);
       rig.lean(0, 0, 1);
     },
     update(dt) {

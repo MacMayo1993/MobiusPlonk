@@ -43,6 +43,7 @@ import {
   METER_TEXTURE_WIDTH,
   meterTexture,
   sheenTexture,
+  shadowTexture,
 } from './textures.ts';
 
 export interface CabinetView {
@@ -263,25 +264,41 @@ export function createCabinetView(
   const pegs = buildPegs(cabinet);
   const pegPositions = pegs.map((peg) => toWorld(peg.x, peg.y, 0));
   const capRadius = len(cabinet.pegRadius) - CHIP_GROW;
-  // Profile from the bottom up (LatheGeometry faces point outward in that order), unit radius.
+  // A glass-mounted foot, a recessed barrel and a rounded brass crown. The barrel
+  // retains the peg's contact radius at chip height; height is purely visual.
+  const crownZ = capRadius * 2.2;
+  const jewelZ = crownZ - capRadius * 0.14;
+  const profile = [
+    [0, -GLASS + 0.01],
+    [0.52, -GLASS + 0.01],
+    [0.52, 0],
+    [1, 0.005],
+    [1, 0.025],
+    [0.94, 0.034],
+    [0.94, crownZ * 0.66],
+    [0.82, crownZ * 0.71],
+    [0.82, crownZ * 0.75],
+    [1, crownZ * 0.78],
+    [1, crownZ * 0.85],
+    [0.9, crownZ * 0.92],
+    [0.67, crownZ * 0.98],
+    [0.39, crownZ],
+    [0, crownZ],
+  ];
   const postGeometry = new THREE.LatheGeometry(
-    [
-      [0.0001, -GLASS + 0.01],
-      [0.45, -GLASS + 0.01],
-      [0.45, -0.004],
-      [1, 0],
-      [1, 0.05],
-      [0.9, 0.058],
-      [0.9, 0.064],
-      [0.97, 0.07],
-      [0.97, 0.08],
-      [0.78, 0.092],
-      [0.0001, 0.094],
-    ].map(([r, h]) => new THREE.Vector2(r! * capRadius, h!)),
+    profile.map(([r, h]) => new THREE.Vector2(r! * capRadius, h!)),
     40,
   );
   postGeometry.rotateX(Math.PI / 2);
   const posts = shadowed(new THREE.InstancedMesh(postGeometry, brass, pegs.length));
+  // The transparent glass doesn't receive shadow maps. Lay the posts' soft shadows
+  // down and right, away from the stage key, in one draw call for the whole board.
+  const shadows = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1, 1),
+    wash(0x43321e, 0.38, shadowTexture()),
+    pegs.length,
+  );
+  shadows.renderOrder = 12;
   const jewelGeometry = new THREE.SphereGeometry(
     capRadius * 0.72,
     28,
@@ -348,8 +365,8 @@ export function createCabinetView(
   // Flares: a white-hot core, a halo and a ripple ring over each peg that is struck.
   const flares = createPegFlares(pegPositions, capRadius, capRadius * 3.4);
   // Marks on the glass for pegs whose rule reaches past them: fields, arrows, hazards.
-  const pegMarks = createPegMarks(pegPositions, capRadius, 0.1);
-  root.add(posts, jewels, splitJewels, gateRings, halos, flares.root, pegMarks.root);
+  const pegMarks = createPegMarks(pegPositions, capRadius, crownZ + 0.01);
+  root.add(shadows, posts, jewels, splitJewels, gateRings, halos, flares.root, pegMarks.root);
 
   const parts: (PartId | undefined)[] = pegs.map(() => undefined);
   const facings: (Facing | undefined)[] = pegs.map(() => undefined);
@@ -399,10 +416,15 @@ export function createCabinetView(
   const matrix = new THREE.Matrix4();
   const scale = new THREE.Vector3();
   const quaternion = new THREE.Quaternion();
+  const shadowRotation = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(0, 0, 1),
+    -Math.atan2(5.2, 3.2),
+  );
   const tilt = new THREE.Quaternion();
   const tiltAxis = new THREE.Vector3();
   const base = new THREE.Vector3();
   const lift = new THREE.Vector3();
+  const flareTip = new THREE.Vector3();
   const colour = new THREE.Color();
   const white = new THREE.Color(0xffffff);
   const glowColour = new THREE.Color();
@@ -431,8 +453,20 @@ export function createCabinetView(
       base.y += knockY[id]! * swing * capRadius * 0.3 + buzz * Math.cos(age * 191 + id * 1.7);
       tilt.setFromAxisAngle(tiltAxis.set(-knockY[id]!, knockX[id]!, 0), swing * 0.42);
     }
-    flares.follow(id, base.x, base.y);
-    matrix.compose(base, tilt, scale.set(pop * post, pop * post, (1 + 0.5 * heat) * post));
+    const heightScale = 1 + 0.32 * heat;
+    // Short shadows under the open gates; the full posts stand well clear of the glass.
+    const reach = look === 'ring' ? gateTube : crownZ * heightScale;
+    const shadowCentre = lift.copy(pegPositions[id]!);
+    shadowCentre.x += reach * 0.24;
+    shadowCentre.y -= reach * 0.39;
+    shadowCentre.z = 0.003;
+    matrix.compose(
+      shadowCentre,
+      shadowRotation,
+      scale.set(capRadius * 1.95 + reach * 0.83, capRadius * 1.9, 1),
+    );
+    shadows.setMatrixAt(id, matrix);
+    matrix.compose(base, tilt, scale.set(pop * post, pop * post, heightScale * post));
     posts.setMatrixAt(id, matrix);
     // The post glows hot: brass tinted toward white light (colours above 1 brighten the metal).
     // A Rust or Leech Peg's post is corroded.
@@ -442,9 +476,15 @@ export function createCabinetView(
       colour.setRGB(pr * (1 + 1.1 * heat), pg * (1 + 0.95 * heat), pb * (1 + 0.6 * heat)),
     );
     const at = lift
-      .set(0, 0, 0.082 + 0.05 * heat)
+      .set(0, 0, jewelZ * heightScale)
       .applyQuaternion(tilt)
       .add(base);
+    const flareHeight =
+      look === 'ring'
+        ? 2 * gateTube
+        : crownZ * heightScale + (look === 'none' ? 0 : capRadius * 0.53 * pop);
+    const tip = flareTip.set(0, 0, flareHeight).applyQuaternion(tilt).add(base);
+    flares.follow(id, tip.x, tip.y, tip.z + 0.012);
     const jewel = (shown: boolean): THREE.Matrix4 =>
       matrix.compose(at, tilt, shown ? scale.set(pop, pop, pop * 0.6) : scale.setScalar(0));
     jewels.setMatrixAt(id, jewel(look === 'jewel'));
@@ -462,7 +502,14 @@ export function createCabinetView(
         : colour.setHex(jewelHex).lerp(white, 0.55 * heat),
     );
     const ring = look === 'ring' ? pop : 0;
-    matrix.compose(at.setZ(gateTube + 0.02 * heat), tilt, scale.setScalar(ring));
+    matrix.compose(
+      lift
+        .set(0, 0, gateTube + 0.02 * heat)
+        .applyQuaternion(tilt)
+        .add(base),
+      tilt,
+      scale.setScalar(ring),
+    );
     gateRings.setMatrixAt(id, matrix);
     // The wash shrinks as it fades: with normal blending a dimmer colour would be a darker one.
     const halo = 0.78 * Math.sqrt(heat);
@@ -471,6 +518,7 @@ export function createCabinetView(
     halos.setColorAt(id, colour.setHex(pegGlowHex(id)));
   };
   const refreshPegs = (): void => {
+    shadows.instanceMatrix.needsUpdate = true;
     posts.instanceMatrix.needsUpdate = true;
     jewels.instanceMatrix.needsUpdate = true;
     splitJewels.instanceMatrix.needsUpdate = true;
@@ -612,7 +660,7 @@ export function createCabinetView(
     const see = (geometry: THREE.BufferGeometry, material: THREE.MeshBasicMaterial) => {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.scale.set(1, 1, 0.6);
-      mesh.position.z = 0.09 - 0.12;
+      mesh.position.z = jewelZ + 0.012 - 0.12;
       return mesh;
     };
     const previews: Record<PartLook, THREE.Mesh> = {
@@ -622,7 +670,7 @@ export function createCabinetView(
     };
     // Above the post it will replace, so the preview is not hidden under the brass cap.
     previews.ring.scale.setScalar(1.08);
-    previews.ring.position.z = 0.1 + gateTube - 0.12;
+    previews.ring.position.z = crownZ + gateTube - 0.12;
     const group = new THREE.Group();
     group.add(halo, ring, ...Object.values(previews));
     group.visible = false;
