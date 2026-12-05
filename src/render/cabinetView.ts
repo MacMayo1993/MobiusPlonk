@@ -270,6 +270,18 @@ export function createCabinetView(
     root.add(cap, inlay);
   }
 
+  // Floor and ceiling inside the cavity, in the same plate as the case, filling the strip above
+  // the top bins and below the bottom ones. Without them the glass ran off its own top and
+  // bottom edges with the room showing through, and the board read as a pane rather than as a
+  // closed box.
+  const linerHeight = len(10);
+  const linerGeometry = new THREE.BoxGeometry(boardWidth, linerHeight, caseDepth);
+  for (const sign of [1, -1]) {
+    const liner = shadowed(new THREE.Mesh(linerGeometry, casePlate), true);
+    liner.position.set(0, sign * (halfHeight - linerHeight / 2), caseZ);
+    root.add(liner);
+  }
+
   // Rails: enamel housings with an inked groove down the inner face. The groove is where a disc
   // leaves the board for the band, and it flares in the face colour when one goes through.
   const housingGeometry = new THREE.BoxGeometry(RAIL_HOUSING, boardHeight + 0.32, caseDepth);
