@@ -1,7 +1,6 @@
 import type { ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
 import type { Cabinet, Face, Side } from '../core/index.ts';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAIL_HOUSING } from './cabinetView.ts';
 import type { CabinetFrame } from './coords.ts';
 import { FACE_COLORS, FACE_GLOW, NEGA_FINISH, PALETTE } from './palette.ts';
@@ -75,8 +74,7 @@ interface Ghost {
 const SAMPLES = 360;
 const ACROSS = 16;
 const TRAIL_SAMPLES = 48;
-/** Tunnel frames along the band, and how far each stands off the band's surface. */
-const FRAMES = 36;
+/** How far the casing stands off the band on each side. */
 const FRAME_DEPTH = 0.34;
 /**
  * Resting colours: the edges are brass, and the frames sit a shade under the room behind them,
@@ -236,43 +234,74 @@ export function createMobiusBand(
     );
   }
 
-  // The tunnel: rectangular frames round the band, standing FRAME_DEPTH off each side. Built in
-  // a unit frame (x along the band, y across it, z off it) and placed per instance.
-  const bar = (w: number, h: number, d: number, x: number, y: number, z: number) =>
-    new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-  const t = 0.028;
-  const span = halfWidth + 0.05;
-  const frameGeometry = mergeGeometries([
-    bar(t, 2 * span, t, 0, 0, FRAME_DEPTH),
-    bar(t, 2 * span, t, 0, 0, -FRAME_DEPTH),
-    bar(t, t, 2 * FRAME_DEPTH + t, 0, span, 0),
-    bar(t, t, 2 * FRAME_DEPTH + t, 0, -span, 0),
-  ]);
-  const frames = new THREE.InstancedMesh(
-    frameGeometry,
-    new THREE.MeshBasicMaterial({ color: 0xffffff }),
-    FRAMES,
-  );
-  frames.frustumCulled = false;
-  const frameS: number[] = [];
+  // The casing: one channel swept the whole way along the band, closed behind it and along both
+  // its edges and open on the outward face, so the band runs through an enclosure and the board
+  // is the window in its front straight. This replaces a row of separate frames, which read as
+  // loose boxes floating beside the board rather than as one object wrapping the loop.
+  const caseLip = halfWidth + 0.05;
+  const casePositions: number[] = [];
+  const caseColours: number[] = [];
+  const caseIndices: number[] = [];
   {
     const along = new THREE.Vector3();
     const width = new THREE.Vector3();
     const off = new THREE.Vector3();
     const at = new THREE.Vector3();
-    const placement = new THREE.Matrix4();
-    for (let i = 0; i < FRAMES; i++) {
-      const s = (i + 0.5) / FRAMES;
-      frameS.push(s);
+    const corner = new THREE.Vector3();
+    for (let k = 0; k <= SAMPLES; k++) {
+      const s = k / SAMPLES;
       sampleAt(s, tangent, along).normalize();
       sampleAt(s, across, width).normalize();
       off.crossVectors(along, width).normalize();
-      placement.makeBasis(along, width, off).setPosition(sampleAt(s, centre, at));
-      frames.setMatrixAt(i, placement);
-      frames.setColorAt(i, FRAME_REST);
+      sampleAt(s, centre, at);
+      // Four corners of the channel's cross-section, from one outward lip round to the other.
+      for (const [w, o] of [
+        [1, 1],
+        [1, -1],
+        [-1, -1],
+        [-1, 1],
+      ] as const) {
+        corner
+          .copy(at)
+          .addScaledVector(width, w * caseLip)
+          .addScaledVector(off, o * FRAME_DEPTH);
+        casePositions.push(corner.x, corner.y, corner.z);
+        caseColours.push(FRAME_REST.r, FRAME_REST.g, FRAME_REST.b);
+      }
+    }
+    for (let k = 0; k < SAMPLES; k++) {
+      const a = k * 4;
+      const b = (k + 1) * 4;
+      for (let j = 0; j < 3; j++) {
+        caseIndices.push(a + j, b + j, b + j + 1, a + j, b + j + 1, a + j + 1);
+      }
     }
   }
-  root.add(frames);
+  const caseGeometry = new THREE.BufferGeometry();
+  caseGeometry.setAttribute('position', new THREE.Float32BufferAttribute(casePositions, 3));
+  caseGeometry.setAttribute(
+    'color',
+    new THREE.Float32BufferAttribute(caseColours, 3).setUsage(THREE.DynamicDrawUsage),
+  );
+  caseGeometry.setIndex(caseIndices);
+  caseGeometry.computeVertexNormals();
+  const caseColour = caseGeometry.getAttribute('color') as THREE.BufferAttribute;
+  // Glass, not a solid shell: the channel's walls turn with the twist, so an opaque one would
+  // hide the band wherever its open face points away from the camera. Clear, it reads as a tube
+  // wrapping the whole loop, and the stretch a ghost is passing lights up and travels with it.
+  const casing = new THREE.Mesh(
+    caseGeometry,
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+    }),
+  );
+  casing.renderOrder = 3;
+  casing.frustumCulled = false;
+  root.add(casing);
 
   // Ghosts.
   const glow = glowTexture();
@@ -475,6 +504,8 @@ export function createMobiusBand(
 
   let flow = 0;
   let surge = 0;
+  /** Whether the casing is currently carrying a ghost's colour and still needs settling back. */
+  let caseLit = false;
   const frameColour = new THREE.Color();
 
   return {
@@ -527,17 +558,24 @@ export function createMobiusBand(
       lines.offset.x = -flow;
       for (const material of sides) material.emissiveIntensity = LINES_REST + surge * 0.35;
       edgeMaterial.color.copy(EDGE_REST).lerp(EDGE_LIT, surge * 0.7);
-      // Frames near a ghost take on its colour.
-      for (let i = 0; i < FRAMES; i++) {
-        frameColour.copy(FRAME_REST);
-        for (const ride of rides) {
-          const ghostS = sAt(ride, Math.min(1, ride.elapsed / ride.options.duration));
-          const near = Math.max(0, 1 - Math.abs(frameS[i]! - ghostS) * 9);
-          if (near > 0) frameColour.lerp(ride.ghost.tint, near);
+      // The stretch of casing a ghost is passing takes on its colour. Idle frames skip the whole
+      // sweep; the run after the last ride ends still writes, to settle every ring back to rest.
+      if (rides.length > 0 || caseLit) {
+        for (let k = 0; k <= SAMPLES; k++) {
+          const s = k / SAMPLES;
+          frameColour.copy(FRAME_REST);
+          for (const ride of rides) {
+            const ghostS = sAt(ride, Math.min(1, ride.elapsed / ride.options.duration));
+            const near = Math.max(0, 1 - Math.abs(s - ghostS) * 9);
+            if (near > 0) frameColour.lerp(ride.ghost.tint, near);
+          }
+          for (let j = 0; j < 4; j++) {
+            caseColour.setXYZ(k * 4 + j, frameColour.r, frameColour.g, frameColour.b);
+          }
         }
-        frames.setColorAt(i, frameColour);
+        caseColour.needsUpdate = true;
+        caseLit = rides.length > 0;
       }
-      if (frames.instanceColor) frames.instanceColor.needsUpdate = true;
       for (let i = rides.length - 1; i >= 0; i--) {
         const ride = rides[i]!;
         ride.elapsed += dt;

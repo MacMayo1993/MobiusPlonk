@@ -77,6 +77,21 @@ With the type system in place, three things were still under-executed.
   weight. The Contract is the Mint's one outward action, so it takes the ink fill that already
   means "go" on Drop and Enter the Mint.
 
+### One casing, wrapped round the whole loop
+
+The board sat in a frame that stopped at its own edge, and the band ran through 36 separate
+tunnel frames. Two unrelated objects: a slab hanging in space beside a row of loose boxes.
+
+There is one enclosure now. A channel is swept the whole way along the band — closed behind it
+and along both its edges, open on the outward face — so the band runs through a casing and the
+board is the window in its front straight. The casing is glass rather than a solid shell: its
+walls turn with the half-twist, so an opaque one hides the band wherever the open face points
+away from the camera. The stretch a ghost is passing still takes its face colour, so the light
+now travels round the ring instead of jumping between frames.
+
+This supersedes "The tunnel frames rest just under the room" below; there are no frames left to
+rest.
+
 ### The board is an instrument, and it fills the screen
 
 The board read as an animated toy rather than as the Möbius Galton board `research/galton-board`
