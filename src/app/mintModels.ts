@@ -66,7 +66,7 @@ export interface MintView {
   readonly airborne: ReadonlySet<number>;
   /** Landed brass per second, lately. */
   readonly rate: number;
-  /** "R2 · Continue", or "New run". */
+  /** Resume label when there is a saved Contract. */
   readonly contract: string;
 }
 
@@ -218,13 +218,13 @@ export function awayModel(report: AwayReport, state: MintState): AwayModel {
 
 /** The title screen's line for the Mint. */
 export function mintSummary(state: MintState): string {
-  if (state.stats.drops === 0) return 'Start minting';
+  if (state.stats.drops === 0) return '';
   return `Lv ${levelProgress(state.lifetime).level} · ${brassText(state.brass)} brass`;
 }
 
-/** The Contract button's line: where the saved Contract stands, or a new one. */
+/** The Contract button's line: where the saved Contract stands. */
 export function contractHint(saved: RunState | null): string {
-  if (!saved) return 'New run';
+  if (!saved) return '';
   if (saved.phase === 'won') return 'Endless';
   const round = saved.workshop ? saved.workshop.nextRound : saved.round;
   return roundInfo(round).endless ? `Resume E${round - ROUNDS.length}` : `Resume R${round}`;

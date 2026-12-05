@@ -12,7 +12,6 @@ import {
   PARTS,
   placementMap,
   roundInfo,
-  RULES_VERSION,
   simulateDrop,
   socketsFor,
   START_TALLY,
@@ -330,16 +329,12 @@ function main(): void {
   document.getElementById('hud-top')!.append(mintView.top);
   bottom.append(mintView.bottom);
 
-  const menu = mountMenu(
-    overlays,
-    {
-      onEnter: () => enterMint(),
-      onHelp: () => openHelp(),
-      onSettings: () => openSettings(),
-      onRecords: () => openRecords(),
-    },
-    `Rules ${RULES_VERSION}`,
-  );
+  const menu = mountMenu(app, {
+    onEnter: () => enterMint(),
+    onHelp: () => openHelp(),
+    onSettings: () => openSettings(),
+    onRecords: () => openRecords(),
+  });
 
   // Rendering the DOM from state
   const pendingPart = (): PartId | null =>
@@ -440,6 +435,7 @@ function main(): void {
     }
     const run = shown;
     if (mode === 'menu' || !run) {
+      app.dataset.phase = 'menu';
       document.body.dataset.phase = 'menu';
       return;
     }
@@ -1051,7 +1047,7 @@ function main(): void {
     void announcer.banner({
       kicker: info.endless ? 'Endless' : `Round ${info.number} of 5`,
       title: info.name,
-      detail: `Quota ${score(info.quota)} · ${info.brief}`,
+      detail: info.rule ? info.brief : `Quota ${score(info.quota)}`,
       ...(planted ? { note: `Hazards: the house planted ${planted}.` } : {}),
       tone: 'round',
       duration: planted ? 3200 : 2400,

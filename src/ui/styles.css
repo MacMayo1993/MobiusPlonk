@@ -79,15 +79,12 @@ body {
 
 /* Labels: small, semibold, in sentence case. Used wherever a value needs a name. */
 .hud-label,
-.hud-kicker,
 .tally-label,
 .ws-kicker,
 .ws-section,
 .settings-group,
 .stat dt,
 .banner-kicker,
-.menu-strap,
-.menu-foot,
 .pause-summary {
   font-family: var(--body);
   font-size: 0.72rem;
@@ -146,10 +143,14 @@ body {
   touch-action: manipulation;
 }
 
-/* The menu shows the board alone: the HUD keeps its space so the framing does not jump. */
+/* Frame the demo cabinet between the actual title and menu controls. */
 #app[data-screen='menu'] #hud-top,
 #app[data-screen='menu'] #hud-bottom {
-  visibility: hidden;
+  display: none;
+}
+
+#app[data-screen='menu'] #board {
+  grid-row: 2;
 }
 
 /* Flashes tint the screen like ink rather than adding light. */
@@ -202,8 +203,7 @@ input:focus-visible,
 }
 
 @media (pointer: coarse) {
-  .key-hint,
-  .menu-foot-hint {
+  .key-hint {
     display: none;
   }
 }
@@ -276,13 +276,11 @@ input:focus-visible,
 .icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   flex: none;
-  background: var(--card);
-  border: 2px solid var(--ink);
+  background: transparent;
   border-radius: var(--radius);
-  box-shadow: var(--edge);
 }
 
 .icon-btn:hover {
@@ -296,6 +294,7 @@ input:focus-visible,
 
 /* The pause glyph: two bars. */
 .hud-pause {
+  justify-content: center;
   grid-auto-flow: column;
   gap: 4px;
 }
@@ -324,8 +323,8 @@ select {
 
 #hud-top {
   display: grid;
-  gap: 8px;
-  padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+  gap: 4px;
+  padding: max(3px, env(safe-area-inset-top)) 12px 5px;
   background: var(--paper);
   border-bottom: 1px solid var(--rule-2);
 }
@@ -360,17 +359,6 @@ select {
   font-size: 0.66rem;
   font-weight: 600;
   color: var(--ink-2);
-}
-
-.hud-title {
-  min-width: 0;
-}
-
-.hud-kicker {
-  color: var(--ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .hud-round {
@@ -441,18 +429,6 @@ select {
   border-color: var(--ink);
 }
 
-.hud-brief-row {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
-
-.hud-brief {
-  font-size: 0.8rem;
-  color: var(--ink-2);
-}
-
 .rule-badge {
   flex: none;
   padding: 2px 7px;
@@ -475,9 +451,8 @@ select {
 
 .hud-quota {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: -4px;
+  gap: 6px;
+  align-items: center;
 }
 
 .hud-label {
@@ -485,6 +460,7 @@ select {
 }
 
 .hud-quota-text {
+  margin-left: auto;
   font-size: 0.8rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -492,7 +468,7 @@ select {
 
 /* Twenty segments, cut by a mask so the fill and the track share them. */
 .hud-quota-track {
-  height: 8px;
+  height: 4px;
   background: var(--sunk);
   mask-image: repeating-linear-gradient(
     to right,
@@ -752,7 +728,7 @@ body[data-phase='workshop'] .bin-label {
 /* ---------------------------------------------------------------- bottom bar */
 
 #hud-bottom {
-  padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+  padding: 5px 10px max(7px, env(safe-area-inset-bottom));
   background: var(--paper);
   border-top: 1px solid var(--rule-2);
 }
@@ -777,7 +753,7 @@ body[data-phase='workshop'] .bin-label {
 
 .chute {
   position: relative;
-  min-height: 50px;
+  min-height: 44px;
   font-family: var(--display);
   font-size: 1.4rem;
   font-weight: 800;
@@ -819,7 +795,7 @@ body[data-phase='workshop'] .bin-label {
  */
 .meter {
   position: relative;
-  min-height: 54px;
+  min-height: 44px;
   background:
     repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--rule) 0 10%), var(--card);
   border: 2px solid var(--ink);
@@ -905,8 +881,8 @@ body[data-phase='workshop'] .bin-label {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  min-width: 128px;
-  min-height: 54px;
+  min-width: 80px;
+  min-height: 44px;
   padding: 0 16px;
   color: var(--paper);
   background: var(--ink);
@@ -1349,21 +1325,12 @@ body[data-phase='workshop'] .bin-label {
 
 /* Title screen: the name over the cabinet, one big key and three small ones under it. */
 .menu {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  width: min(100%, 560px);
-  margin: 0 auto;
-  pointer-events: none;
-}
-
-.menu > * {
-  pointer-events: auto;
+  display: contents;
 }
 
 .menu-title {
-  padding: max(18px, env(safe-area-inset-top)) 16px 14px;
+  grid-row: 1;
+  padding: max(8px, env(safe-area-inset-top)) 14px 6px;
   background: var(--paper);
   border-bottom: 1px solid var(--rule-2);
 }
@@ -1372,7 +1339,7 @@ body[data-phase='workshop'] .bin-label {
   display: flex;
   margin: 0;
   font-family: var(--display);
-  font-size: clamp(4.6rem, 27vw, 8rem);
+  font-size: clamp(2.5rem, 12vw, 4rem);
   font-weight: 900;
   line-height: 0.8;
   letter-spacing: 0.01em;
@@ -1417,41 +1384,16 @@ body[data-phase='workshop'] .bin-label {
   }
 }
 
-.menu-strap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
-  margin: 10px 0 0;
-  font-size: 0.86rem;
-  color: var(--ink-2);
-}
-
-.strap-cobalt {
-  color: var(--cobalt);
-}
-
-.strap-vermilion {
-  color: var(--vermilion);
-}
-
-.strap-sep {
-  color: var(--ink-3);
-}
-
-.menu-spacer {
-  min-height: 0;
-  pointer-events: none;
-}
-
 .menu-panel {
-  padding: 14px 16px max(12px, env(safe-area-inset-bottom));
+  grid-row: 3;
+  padding: 6px 12px max(8px, env(safe-area-inset-bottom));
   background: var(--paper);
   border-top: 1px solid var(--rule-2);
 }
 
 .menu-list {
   display: grid;
-  gap: 10px;
+  gap: 6px;
 }
 
 .menu-enter {
@@ -1459,8 +1401,8 @@ body[data-phase='workshop'] .bin-label {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 64px;
-  padding: 10px 16px;
+  min-height: 44px;
+  padding: 4px 12px;
   text-align: left;
   color: var(--paper);
   background: var(--ink);
@@ -1485,7 +1427,7 @@ body[data-phase='workshop'] .bin-label {
 .menu-enter-label {
   flex: none;
   font-family: var(--display);
-  font-size: 2rem;
+  font-size: 1.5rem;
   font-weight: 900;
   line-height: 1;
   white-space: nowrap;
@@ -1513,15 +1455,6 @@ body[data-phase='workshop'] .bin-label {
 .menu-key {
   min-height: 46px;
   padding: 0 8px;
-}
-
-.menu-foot {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 2px 0;
-  font-weight: 500;
-  color: var(--ink-3);
 }
 
 /* Dialogs: cards on a warm scrim. */
@@ -2175,7 +2108,7 @@ body[data-phase='mint'] .bin-label {
 
 .mint-top {
   display: grid;
-  gap: 8px;
+  gap: 2px;
 }
 
 .mint-head {
@@ -2231,7 +2164,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 .mint-level-track {
-  height: 8px;
+  height: 4px;
   overflow: hidden;
   background: var(--sunk);
   border: 1px solid var(--rule-2);
@@ -2271,8 +2204,8 @@ body[data-phase='mint'] .bin-label {
 .mint-bottom {
   position: relative;
   display: grid;
-  gap: 8px;
-  margin-top: 10px;
+  gap: 5px;
+  margin-top: 5px;
 }
 
 /* The rack: chips waiting for the hopper, in recessed wells. */
@@ -2286,7 +2219,7 @@ body[data-phase='mint'] .bin-label {
   position: relative;
   display: grid;
   place-items: center;
-  height: 56px;
+  height: 44px;
   background: var(--sunk);
   border: 1px solid var(--rule-2);
   border-radius: 10px;
@@ -2311,7 +2244,7 @@ body[data-phase='mint'] .bin-label {
 /* A chip seen face-on, printed flat: the bezel metal, the ring, the cobalt face and its dot. */
 .slot-chip {
   position: relative;
-  width: min(36px, 72%);
+  width: min(27px, 70%);
   aspect-ratio: 1;
   margin-bottom: 11px;
   border-radius: 50%;
@@ -2434,8 +2367,8 @@ body[data-phase='mint'] .bin-label {
   justify-items: center;
   gap: 2px;
   min-width: 0;
-  min-height: 54px;
-  padding: 4px 6px;
+  min-height: 44px;
+  padding: 3px 5px;
   color: var(--ink);
   background: var(--card);
   border: 2px solid var(--ink);
@@ -2461,6 +2394,10 @@ body[data-phase='mint'] .bin-label {
   font-size: 1.15rem;
   font-weight: 800;
   line-height: 1;
+}
+
+.mint-action-detail:empty {
+  display: none;
 }
 
 .mint-action-detail {
@@ -2721,14 +2658,6 @@ body[data-phase='mint'] .bin-label {
 
   .tally-value {
     font-size: 1.35rem;
-  }
-
-  .drop {
-    min-width: 104px;
-  }
-
-  .menu-enter-label {
-    font-size: 1.75rem;
   }
 }
 
