@@ -76,6 +76,8 @@ const ACROSS = 16;
 const TRAIL_SAMPLES = 48;
 /** How far the casing stands off the band on each side. */
 const FRAME_DEPTH = 0.34;
+/** How much of the back straight the half-twist occupies, centred on its far midpoint. */
+const TWIST_SPAN = 0.34;
 /**
  * Resting colours: the band's edges are brass, and the border rails are the same graphite as
  * the board's case, so case and band read as one enclosure. A ghost lerps the stretch it passes
@@ -160,15 +162,23 @@ export function createMobiusBand(
     const next = centre[Math.min(SAMPLES, k + 1)]!;
     const t = next.clone().sub(prev).normalize();
     tangent.push(t);
-    // Width direction: up, turned through a half-twist about the tangent across the back.
+    // Width direction: up, turned through a half-twist about the tangent across the back. The
+    // sign of the rotation term is the band's handedness; either is a Möbius strip, and it is
+    // presentation only — a disc's face comes from the crossing counters in core, not from here.
     const s = k / SAMPLES;
-    const u = Math.min(1, Math.max(0, (s - twistStart) / (twistEnd - twistStart)));
+    // The twist is squeezed into the middle of the back straight rather than spread along the
+    // whole of it. Spread out, the band went edge-on across the width of the view and read as a
+    // sliver flipping in front of the player; concentrated, it turns over at the far point of
+    // the loop, near enough the vanishing point, and the straights either side stay flat.
+    const mid = (twistStart + twistEnd) / 2;
+    const half = ((twistEnd - twistStart) * TWIST_SPAN) / 2;
+    const u = Math.min(1, Math.max(0, (s - (mid - half)) / (2 * half)));
     const theta = Math.PI * u * u * (3 - 2 * u);
     const normal = new THREE.Vector3(-t.z, 0, t.x);
     across.push(
       new THREE.Vector3(0, 1, 0)
         .multiplyScalar(Math.cos(theta))
-        .addScaledVector(normal, Math.sin(theta)),
+        .addScaledVector(normal, -Math.sin(theta)),
     );
   }
 
@@ -274,11 +284,14 @@ export function createMobiusBand(
         casePositions.push(corner.x, corner.y, corner.z);
       }
     }
+    // Four walls, closed: an open-faced channel showed its glass on one loop and its opening on
+    // the other, because the half-twist turns the open face a different way round each side.
     for (let k = 0; k < SAMPLES; k++) {
       const a = k * 4;
       const b = (k + 1) * 4;
-      for (let j = 0; j < 3; j++) {
-        caseIndices.push(a + j, b + j, b + j + 1, a + j, b + j + 1, a + j + 1);
+      for (let j = 0; j < 4; j++) {
+        const n = (j + 1) % 4;
+        caseIndices.push(a + j, b + j, b + n, a + j, b + n, a + n);
       }
     }
   }
@@ -289,7 +302,7 @@ export function createMobiusBand(
   // The border: a solid bar swept along each edge of the band, standing off it both ways, so
   // the enclosure has a rim the whole way round instead of being glass on every side with no
   // edge to it. These are what a ghost lights as it passes; the glass between them stays plain.
-  const railT = 0.055;
+  const railT = 0.13;
   const railPositions: number[] = [];
   const railColours: number[] = [];
   const railIndices: number[] = [];
@@ -356,10 +369,10 @@ export function createMobiusBand(
   const casing = new THREE.Mesh(
     caseGeometry,
     new THREE.MeshBasicMaterial({
-      color: 0xbfd9d6,
+      color: 0xa8ccc8,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.34,
       depthWrite: false,
     }),
   );
