@@ -74,8 +74,12 @@ interface Ghost {
 const SAMPLES = 360;
 const ACROSS = 16;
 const TRAIL_SAMPLES = 48;
-/** How far the casing stands off the band on each side. */
-const FRAME_DEPTH = 0.34;
+/**
+ * How far the casing stands off the band on each side. Kept under the rail housing's own
+ * thickness, so where the tube meets the board its corners stay inside the case's silhouette
+ * rather than flaring past it.
+ */
+const FRAME_DEPTH = 0.1;
 /** How much of the back straight the half-twist occupies, centred on its far midpoint. */
 const TWIST_SPAN = 0.34;
 /**
@@ -116,7 +120,10 @@ export function createMobiusBand(
   const halfBoard = frame.len(cabinet.railRight - cabinet.railLeft) / 2;
   const xL = -(halfBoard + RAIL_HOUSING);
   const xR = halfBoard + RAIL_HOUSING;
-  const z0 = -0.02;
+  // Behind the board's case, which runs from z = -0.19 to z = 0.3. Started at -0.02 the band's
+  // mouth sat inside that range, so the tube emerged alongside the case instead of from behind
+  // it and its corners stood out past the board's silhouette.
+  const z0 = -0.3;
   // The camera sits about 13 world units from the board at a 30° field of view, so a loop only
   // 3.4 deep barely receded: the band read as standing beside the board rather than running
   // away behind it, and the twist looked like it was flipping in front of the player. Taken
