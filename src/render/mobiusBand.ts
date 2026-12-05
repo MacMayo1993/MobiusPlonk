@@ -77,12 +77,19 @@ const TRAIL_SAMPLES = 48;
 /** How far the casing stands off the band on each side. */
 const FRAME_DEPTH = 0.34;
 /**
- * Resting colours: the edges are brass, and the frames sit a shade under the room behind them,
- * so at rest the tunnel is a faint tracery rather than a row of grey bars. Their material is
- * unlit, so this colour is what reaches the screen; a ghost lerps them the whole way to its
- * face colour, and the quieter rest makes that arrival land harder.
+ * Resting colours: the band's edges are brass, and the border rails are the same graphite as
+ * the board's case, so case and band read as one enclosure. A ghost lerps the stretch it passes
+ * the whole way to its face colour, which against graphite is the strongest light on the loop.
  */
-const FRAME_REST = new THREE.Color(0xdcd5c6);
+const FRAME_REST = new THREE.Color(0x2f343d);
+/**
+ * The flash a ghost drags along the border rails. Not the disc's face colour: lerping graphite,
+ * which is already blue-grey, toward cobalt only made lavender. It is a light instead — a
+ * white-yellow core falling off through a cooler blue at the edges of the lit stretch.
+ */
+const FLASH_CORE = new THREE.Color(0xfff6d2);
+const FLASH_EDGE = new THREE.Color(0xa8c6ff);
+const flashTint = new THREE.Color();
 const EDGE_REST = new THREE.Color(PALETTE.brass);
 /** The brass edges brighten toward this while a ghost rides. */
 const EDGE_LIT = new THREE.Color(0xffe7ad);
@@ -240,7 +247,6 @@ export function createMobiusBand(
   // loose boxes floating beside the board rather than as one object wrapping the loop.
   const caseLip = halfWidth + 0.05;
   const casePositions: number[] = [];
-  const caseColours: number[] = [];
   const caseIndices: number[] = [];
   {
     const along = new THREE.Vector3();
@@ -266,7 +272,6 @@ export function createMobiusBand(
           .addScaledVector(width, w * caseLip)
           .addScaledVector(off, o * FRAME_DEPTH);
         casePositions.push(corner.x, corner.y, corner.z);
-        caseColours.push(FRAME_REST.r, FRAME_REST.g, FRAME_REST.b);
       }
     }
     for (let k = 0; k < SAMPLES; k++) {
@@ -279,23 +284,82 @@ export function createMobiusBand(
   }
   const caseGeometry = new THREE.BufferGeometry();
   caseGeometry.setAttribute('position', new THREE.Float32BufferAttribute(casePositions, 3));
-  caseGeometry.setAttribute(
-    'color',
-    new THREE.Float32BufferAttribute(caseColours, 3).setUsage(THREE.DynamicDrawUsage),
-  );
   caseGeometry.setIndex(caseIndices);
   caseGeometry.computeVertexNormals();
-  const caseColour = caseGeometry.getAttribute('color') as THREE.BufferAttribute;
+  // The border: a solid bar swept along each edge of the band, standing off it both ways, so
+  // the enclosure has a rim the whole way round instead of being glass on every side with no
+  // edge to it. These are what a ghost lights as it passes; the glass between them stays plain.
+  const railT = 0.055;
+  const railPositions: number[] = [];
+  const railColours: number[] = [];
+  const railIndices: number[] = [];
+  {
+    const along = new THREE.Vector3();
+    const width = new THREE.Vector3();
+    const off = new THREE.Vector3();
+    const at = new THREE.Vector3();
+    const seat = new THREE.Vector3();
+    const corner = new THREE.Vector3();
+    for (const edge of [1, -1]) {
+      const base = railPositions.length / 3;
+      for (let k = 0; k <= SAMPLES; k++) {
+        const s = k / SAMPLES;
+        sampleAt(s, tangent, along).normalize();
+        sampleAt(s, across, width).normalize();
+        off.crossVectors(along, width).normalize();
+        sampleAt(s, centre, at);
+        seat.copy(at).addScaledVector(width, edge * caseLip);
+        for (const [dw, doff] of [
+          [1, 1],
+          [1, -1],
+          [-1, -1],
+          [-1, 1],
+        ] as const) {
+          corner
+            .copy(seat)
+            .addScaledVector(width, (dw * railT) / 2)
+            .addScaledVector(off, doff * FRAME_DEPTH);
+          railPositions.push(corner.x, corner.y, corner.z);
+          railColours.push(FRAME_REST.r, FRAME_REST.g, FRAME_REST.b);
+        }
+      }
+      for (let k = 0; k < SAMPLES; k++) {
+        const a = base + k * 4;
+        const b = base + (k + 1) * 4;
+        for (let j = 0; j < 4; j++) {
+          const n = (j + 1) % 4;
+          railIndices.push(a + j, b + j, b + n, a + j, b + n, a + n);
+        }
+      }
+    }
+  }
+  const railGeometry = new THREE.BufferGeometry();
+  railGeometry.setAttribute('position', new THREE.Float32BufferAttribute(railPositions, 3));
+  railGeometry.setAttribute(
+    'color',
+    new THREE.Float32BufferAttribute(railColours, 3).setUsage(THREE.DynamicDrawUsage),
+  );
+  railGeometry.setIndex(railIndices);
+  railGeometry.computeVertexNormals();
+  const railColour = railGeometry.getAttribute('color') as THREE.BufferAttribute;
+  /** Vertices per edge, so ring k of the second edge is this much further along. */
+  const railStride = (SAMPLES + 1) * 4;
+  const borders = new THREE.Mesh(
+    railGeometry,
+    new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.1, roughness: 0.42 }),
+  );
+  borders.frustumCulled = false;
+  root.add(borders);
   // Glass, not a solid shell: the channel's walls turn with the twist, so an opaque one would
   // hide the band wherever its open face points away from the camera. Clear, it reads as a tube
   // wrapping the whole loop, and the stretch a ghost is passing lights up and travels with it.
   const casing = new THREE.Mesh(
     caseGeometry,
     new THREE.MeshBasicMaterial({
-      vertexColors: true,
+      color: 0xbfd9d6,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.16,
       depthWrite: false,
     }),
   );
@@ -567,13 +631,19 @@ export function createMobiusBand(
           for (const ride of rides) {
             const ghostS = sAt(ride, Math.min(1, ride.elapsed / ride.options.duration));
             const near = Math.max(0, 1 - Math.abs(s - ghostS) * 9);
-            if (near > 0) frameColour.lerp(ride.ghost.tint, near);
+            if (near > 0) {
+              // Blue at the fringe of the lit stretch, white-yellow at its centre.
+              flashTint.copy(FLASH_EDGE).lerp(FLASH_CORE, near);
+              frameColour.lerp(flashTint, near);
+            }
           }
+          // Both border rails at this point along the band, four vertices each.
           for (let j = 0; j < 4; j++) {
-            caseColour.setXYZ(k * 4 + j, frameColour.r, frameColour.g, frameColour.b);
+            railColour.setXYZ(k * 4 + j, frameColour.r, frameColour.g, frameColour.b);
+            railColour.setXYZ(railStride + k * 4 + j, frameColour.r, frameColour.g, frameColour.b);
           }
         }
-        caseColour.needsUpdate = true;
+        railColour.needsUpdate = true;
         caseLit = rides.length > 0;
       }
       for (let i = rides.length - 1; i >= 0; i--) {

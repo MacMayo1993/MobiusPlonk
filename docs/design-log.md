@@ -94,6 +94,19 @@ which is right, because the face is the rules.
 This is the one place the enamel-and-paper direction gives way. Everything printed — the HUD,
 the workshop, the cards — is unchanged; it is the apparatus itself that is dark.
 
+### The enclosure has a rim, and the ride is a light
+
+The casing round the band was glass on all four sides, so it had volume but no edge — nothing
+read as a border. A solid bar is now swept along each edge of the band, standing off it both
+ways, in the same graphite as the board's case, so case and band are one enclosure with a rim
+the whole way round. The glass between the rails stays plain.
+
+The rails are what a ghost lights as it passes, and that light is no longer the disc's face
+colour. Lerping graphite, which is already blue-grey, toward cobalt only ever made lavender.
+It is a lamp instead: a white-yellow core falling off through a cooler blue at the edges of the
+lit stretch, so the ride reads as something travelling round the ring rather than as the band
+changing colour.
+
 ### One casing, wrapped round the whole loop
 
 The board sat in a frame that stopped at its own edge, and the band ran through 36 separate
