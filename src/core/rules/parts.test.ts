@@ -22,6 +22,8 @@ function chiralHit(face: Face, vx: number, vy: number) {
       gravityDir: face === 0 ? 1 : -1,
     },
     peg: buildPegs(STARTER_CABINET)[0]!,
+    captured: false,
+    facing: { x: 0, y: 0 },
     wallet: 0,
     roundsCleared: 0,
     random: () => 0.5,

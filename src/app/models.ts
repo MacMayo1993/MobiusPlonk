@@ -3,18 +3,27 @@ import {
   dropsForRound,
   ECONOMY,
   edgeSockets,
+  HAZARDS,
   PARTS,
   RELICS,
   roundInfo,
   ROUND_RULES,
   ROUNDS,
   type Cabinet,
+  type HazardId,
+  type HazardPlacement,
   type PartId,
   type RelicId,
   type RunState,
   type Tally,
 } from '../core/index.ts';
-import { PALETTE, PART_COLORS } from '../render/palette.ts';
+import {
+  HAZARD_COLORS,
+  HAZARD_LOOKS,
+  HOLE_BLACK,
+  PALETTE,
+  PART_COLORS,
+} from '../render/palette.ts';
 import type { SocketMark } from '../render/cabinetView.ts';
 import { money, score } from '../ui/dom.ts';
 import type { HudModel, RelicChip, RuleBadge } from '../ui/hud.ts';
@@ -28,7 +37,7 @@ export const css = (hex: number): string => `#${hex.toString(16).padStart(6, '0'
 
 /**
  * A part's swatch on cards and in the codex: its colour, or the look that is its rule (the
- * Chiral Bumper's split jewel, the One-Sided Peg's ring).
+ * Chiral Bumper's split jewel, the One-Sided Peg's ring, a Black Hole's dark core).
  */
 export function partSwatch(part: PartId): string {
   const cobalt = css(PALETTE.cobalt);
@@ -37,7 +46,31 @@ export function partSwatch(part: PartId): string {
   if (part === 'oneSidedPeg') {
     return `radial-gradient(circle closest-side, transparent 50%, ${vermilion} 56%)`;
   }
+  if (part === 'blackHole') return holeSwatch(PART_COLORS.blackHole);
   return css(PART_COLORS[part]);
+}
+
+const holeSwatch = (ring: number): string =>
+  `radial-gradient(circle closest-side, ${css(HOLE_BLACK)} 52%, ${css(ring)} 60%)`;
+
+/** A hazard's swatch in the codex and the round banner. */
+export function hazardSwatch(hazard: HazardId): string {
+  if (hazard === 'rift') return holeSwatch(HAZARD_COLORS.rift);
+  return css(HAZARD_LOOKS[hazard].jewel);
+}
+
+/** The hazards on the board, in words: "a Rift and two Rust Pegs". */
+export function hazardList(hazards: readonly HazardPlacement[]): string {
+  const counts = new Map<HazardId, number>();
+  for (const h of hazards) counts.set(h.hazard, (counts.get(h.hazard) ?? 0) + 1);
+  const words = ['', 'a', 'two', 'three', 'four', 'five'];
+  const parts = [...counts].map(([id, n]) => {
+    const name = HAZARDS[id].name;
+    return n === 1 ? `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}` : `${words[n] ?? n} ${name}s`;
+  });
+  return parts.length <= 1
+    ? (parts[0] ?? '')
+    : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
 const RELIC_COLOUR = '#d4a94f';
@@ -58,7 +91,7 @@ export function ruleBadge(round: number, audited: boolean | null): RuleBadge | n
     const factor = ROUND_RULES.highTension.seamMultFactorMilli / 1000;
     return {
       label: 'High Tension',
-      detail: `Rail crossings add ${factor}× the usual multiplier.`,
+      detail: `Rail crossings add ${factor}× the usual multiplier, and the drop meter runs fast.`,
       state: 'neutral',
     };
   }
@@ -75,12 +108,21 @@ export function ruleBadge(round: number, audited: boolean | null): RuleBadge | n
 export interface HudInputs {
   readonly run: RunState;
   readonly tally: Tally | null;
+  /** The drop playing is a negadisc. */
+  readonly nega?: boolean;
   readonly audited: boolean | null;
   readonly speed: number;
   readonly status: string;
 }
 
-export function hudModel({ run, tally, audited, speed, status }: HudInputs): HudModel {
+export function hudModel({
+  run,
+  tally,
+  nega = false,
+  audited,
+  speed,
+  status,
+}: HudInputs): HudModel {
   const workshop = run.workshop;
   if (workshop) {
     const next = roundInfo(workshop.nextRound);
@@ -98,6 +140,7 @@ export function hudModel({ run, tally, audited, speed, status }: HudInputs): Hud
       dropsTotal: 0,
       cash: run.cash,
       tally: null,
+      nega: false,
       rule: ruleBadge(workshop.nextRound, null),
       relics: relicChips(run.relics),
       speed,
@@ -121,6 +164,7 @@ export function hudModel({ run, tally, audited, speed, status }: HudInputs): Hud
     dropsTotal: dropsForRound(run.relics),
     cash: run.cash,
     tally,
+    nega,
     rule: ruleBadge(run.round, audited),
     relics: relicChips(run.relics),
     speed,

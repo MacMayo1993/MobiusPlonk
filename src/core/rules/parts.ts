@@ -9,11 +9,32 @@ import type { Face } from '../events.ts';
 import { mulMilli } from '../fixed.ts';
 import type { ContactContext, PulseContext } from './contexts.ts';
 
+/**
+ * A field acting on every disc within `radius` of the peg, every tick: an acceleration of
+ * `accel` at the peg's centre, fading linearly to nothing at the edge. A push points along the
+ * peg's facing; a pull points at the peg.
+ */
+export interface FieldSpec {
+  readonly kind: 'push' | 'pull';
+  readonly radius: number;
+  readonly accel: number;
+}
+
+/** Reaching the peg catches the disc in an orbit and flings it out (once per disc and peg). */
+export interface SlingshotSpec {
+  readonly ticks: number;
+  /** tan(θ/2) for the angle θ turned each tick: the rotation needs no trigonometry. */
+  readonly halfTan: number;
+  readonly speed: number;
+}
+
 export interface PartBehaviour {
   onContact(ctx: ContactContext): void;
   onPulse(ctx: PulseContext): void;
   /** Discs showing this face pass through the peg without bouncing; a pass scores once. */
   readonly openTo?: Face;
+  readonly field?: FieldSpec;
+  readonly slingshot?: SlingshotSpec;
 }
 
 const scaled = (value: number, ctx: PulseContext): number => mulMilli(value, ctx.strengthMilli);
@@ -26,7 +47,7 @@ const pulsedBellOrFurnace = (ctx: PulseContext): void => {
 
 const { mint, furnace, seamMagnet, parityAmplifier, splitterPrism, brassBumper } = PARTS;
 const { chiralBumper, inverterGate, oneSidedPeg, chainBell, ledgerPeg, scalingCore } = PARTS;
-const { stitchPair } = PARTS;
+const { stitchPair, vaneMagnet, blackHole } = PARTS;
 
 const openFace: Face = oneSidedPeg.params.openFace === 0 ? 0 : 1;
 
@@ -181,6 +202,42 @@ export const PART_BEHAVIOURS: Record<PartId, PartBehaviour> = {
     },
     onPulse() {
       // A socket has no base points.
+    },
+  },
+
+  vaneMagnet: {
+    field: {
+      kind: 'push',
+      radius: vaneMagnet.params.fieldRadius,
+      accel: vaneMagnet.params.pushAccel,
+    },
+    onContact(ctx) {
+      ctx.addChips(vaneMagnet.params.chips);
+      const kick = vaneMagnet.params.kickSpeed;
+      ctx.setVelocity(ctx.facing.x * kick, ctx.facing.y * kick);
+    },
+    onPulse(ctx) {
+      ctx.addChips(scaled(vaneMagnet.params.chips, ctx));
+    },
+  },
+
+  blackHole: {
+    field: {
+      kind: 'pull',
+      radius: blackHole.params.fieldRadius,
+      accel: blackHole.params.pullAccel,
+    },
+    slingshot: {
+      ticks: blackHole.params.orbitTicks,
+      halfTan: blackHole.params.orbitHalfTan,
+      speed: blackHole.params.flingSpeed,
+    },
+    onContact(ctx) {
+      if (ctx.captured) ctx.addMult(blackHole.params.multMilli);
+      else ctx.addChips(blackHole.params.touchChips);
+    },
+    onPulse(ctx) {
+      ctx.addMult(scaled(blackHole.params.multMilli, ctx));
     },
   },
 };

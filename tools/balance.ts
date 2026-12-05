@@ -5,6 +5,7 @@
 // --span7 sets the distance between the outer pegs of the 7-peg rows (prototype: 455).
 import {
   buildPegs,
+  chuteX,
   deriveSeed,
   PROTOTYPE_CABINET,
   simulateDrop,
@@ -55,7 +56,12 @@ for (let chute = 0; chute < cabinet.chutes; chute++) {
   let contacts = 0;
   const payouts: number[] = [];
   for (let s = 1; s <= seeds; s++) {
-    const result = simulateDrop({ cabinet, placements, chute, seed: deriveSeed(s, 'drop', 1, 0) });
+    const result = simulateDrop({
+      cabinet,
+      placements,
+      x: chuteX(cabinet, chute),
+      seed: deriveSeed(s, 'drop', 1, 0),
+    });
     if (result.stats.physicalCrossings >= 1) one++;
     if (result.stats.physicalCrossings >= 2) two++;
     top += result.stats.landedTop;

@@ -4,7 +4,95 @@ Decisions that change or settle something in the design document
 ([GDD v0.1](Mobius_Plonk_Game_Design.pdf)). Newest first. The code follows this log where the
 two disagree.
 
+## 2026-12-05
+
+### Magnets you turn, black holes, and a board that fights back
+
+Two new parts, hazard pegs the house plants each round, and a harsher red zone on the drop
+meter. Rules 0.5.0.
+
+![Phone screens, left to right: the round banner naming the hazards the house planted; the board with a Vane Magnet's arrow and chevrons, a Black Hole's violet spiral, a Rift's ragged crimson spiral and the hatched rings of a Rust Peg and a Leech Peg; a disc whipped round the Black Hole; and a solid black negadisc diving for the rail](magnets-hazards.jpg)
+
+- **Vane Magnet** ($5, routing). +20 chips on a touch, and a field (62 units) that pushes
+  passing discs the way its arrow points. A disc that touches it leaves along the arrow. The
+  arrow takes eight directions and starts facing the nearer rail. Turn it 45° clockwise by
+  tapping it, while placing it, in the workshop, or on the board between drops (a `turnMagnet`
+  command, so a turn is part of the run's inputs). Under a middle drop, pointing it left or
+  right moves where discs leave its row by more than 30 units on average.
+- **Black Hole** ($6, routing). A wide pull (90 units). A disc that reaches it is caught: it is
+  whipped one and a half times round the core and flung out along its orbit, fast, on the same
+  side of the board (+0.75 multiplier). Each hole slings a disc once per drop. Later touches
+  give +10 chips, and a pulse gives the multiplier scaled as usual. In the middle of row 3 it
+  catches 40% of drops on a fresh board and lifts the median from 228 to 320.
+- **Hazard pegs.** At the start of each round the house plants hazards on empty pegs below the
+  first row, from the round's own stream, and they go when the round ends. The banner names
+  them, and the board marks them, so you aim around them. None in round 1, then 1, 1, 2, 2,
+  and 3 in each Endless round, with at most one Rift.
+  - **Rift**: pulls discs in like a Black Hole, but swallows any that reach it. The disc
+    leaves the board (no bin) and the multiplier halves. Mid-board it swallows about a third of
+    drops.
+  - **Rust Peg**: −20 chips per touch, and a dead bounce that keeps 35% of the disc's speed.
+  - **Leech Peg**: −0.30 multiplier per touch.
+  - Chips and multiplier can go down now. A deduction stops at zero (the multiplier at zero
+    too), and a part on a peg always wins over a hazard. Hazards are not pulsed.
+- **The red zone dives.** Every drop stopped in a red zone is a solid black negadisc. It touches
+  nothing on the way: it shoots straight for the nearer rail at the height between the two
+  middle rows, through the twist, and comes back in flipped from the far rail. Whatever it then
+  scores comes off the round score, as before. Skipping the top half, it scores less than a
+  plain drop (median 143 against 228 on a fresh board), so a negadisc costs less than the full
+  drop it replaced would have paid.
+
 ## 2026-12-04
+
+### The drop meter
+
+A Contract drop is no longer aimed by picking one of six chutes. A disc sweeps along the top of
+the board on the drop meter, from the left rail to the right and back, and the player presses
+Drop (or Space, or taps the board) to let it fall from where it is. The meter is printed on the
+glass along the launch line, and the same meter sits in the bottom bar at thumb height.
+
+![Phone screens, left to right: the marker on the meter's gold notch with two discs waiting and the Drop key gold, the crit drop falling with a struck peg flaring white-hot in amber, the marker in a red zone with a negadisc waiting and the Drop key dark red, and the negadisc falling with its payout shown as a deduction](drop-meter.jpg)
+
+- **Zones.** Each drop's meter is laid out from its own stream, `(seed, 'aim', round,
+dropIndex)`, before the drop: one gold crit notch (+1) and some red zones, in a random order
+  with the spare room shared out between them. Red zones: one in rounds 1 and 2, two in rounds
+  3 to 5, three in Endless.
+- **Crit: one more disc.** Stopping on the notch adds a disc beside the first, as Twin Hopper
+  does, and both score into the drop. On the Twin Hopper's last drop a crit makes three.
+- **Negadisc.** Stopping in a red zone plays the drop as usual, in a blackened chip with a
+  crimson ring, but its payout comes off the round score, which stops at zero. Its cash still
+  pays, so the board's money is never taken back; it does not count toward the best drop.
+- **What changes it.** High Tension now also runs the meter 35% faster. Three relics work on
+  it: Steady Hand ($5, 30% slower), Gilded Notch ($6, the notch twice as wide) and Grounding
+  Strap ($6, one fewer red zone).
+- **Feel.** A sweep takes 1.5 s rail to rail. The notch is 7% of the line (about 0.1 s at
+  normal speed) and each red zone 11%. Over a zone the waiting disc shows what a drop there
+  would be (two discs on the notch, a negadisc in red) and the Drop key turns gold or crimson.
+  A badge on the key counts the discs, because changing its label would resize the meter under
+  the marker.
+- **Determinism.** The stop is part of the launch command as a whole number of thousandths of
+  the launch line, so a drop is still decided by its seed and its inputs. The sim now takes a
+  launch point (`x`) instead of a chute; the Mint and the balance tool pass their chute's
+  centre. The launch line stops 40 units inside each rail so a three-disc drop clears it, which
+  puts its ends slightly further out than the old edge chutes.
+- **Rules 0.4.0.** The launch point, the new relics in the shop and the faster High Tension
+  change what a seed does, so the rules version moves on. Saves from 0.3.0 still load; the
+  chute they kept is dropped.
+
+### Pegs that ring when struck
+
+A struck peg now flares and moves instead of only swelling. Its brass post brightens toward
+white and its jewel whitens; a flare blooms over it, a white-hot core in a body of its colour
+(deep amber for brass, a part's own colour for a part), while a wash and a ripple ring run out
+across the glass under the discs; and the peg rocks in its socket away from the disc that hit
+it, a fast damped swing with a buzz on top, harder for parts, the flare riding it. Points now
+rise from just above the peg, so they never cover its flare. A pass through an open One-Sided
+Peg flares but is not knocked. Reduced motion keeps the glow and drops the rock and the ripple.
+
+On phones the drop is felt as well (Android browsers; iOS Safari has no vibration): a tap per
+peg strike, heavier for a part and throttled so a busy drop stays a rhythm, a double pulse for
+a seam crossing, a thud for a landing, a flourish for a crit and a long buzz for a negadisc. It
+is on by default and has its own switch in Settings. Mint and demo drops never vibrate.
 
 ### Workshop cards turn over
 

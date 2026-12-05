@@ -2,6 +2,12 @@ import {
   chuteX,
   displacedBy,
   discsForDrop,
+  facingMap,
+  facingName,
+  hazardMap,
+  meterFor,
+  meterPosition,
+  meterX,
   MINT,
   PARTS,
   placementMap,
@@ -13,14 +19,18 @@ import {
   STARTER_CABINET,
   TIERS,
   buildPegs,
+  zoneAt,
   type Command,
   type DropResult,
   type LedgerEvent,
+  type Meter,
+  type MeterZoneKind,
   type PartId,
   type RunState,
   type Tally,
 } from '../core/index.ts';
 import type * as THREE from 'three';
+import { createHaptics } from '../audio/haptics.ts';
 import { createSound, type UiCue } from '../audio/sound.ts';
 import { hopperInterval, levelFor, findMerge, type MintCommand } from '../meta/mint.ts';
 import { createCabinetView } from '../render/cabinetView.ts';
@@ -32,7 +42,7 @@ import { createMotes } from '../render/fx/motes.ts';
 import { createParticles } from '../render/fx/particles.ts';
 import { createPopups } from '../render/fx/popups.ts';
 import { createMobiusBand } from '../render/mobiusBand.ts';
-import { PART_COLORS } from '../render/palette.ts';
+import { NEGA_FINISH, PART_COLORS } from '../render/palette.ts';
 import { nearestByX, nearestPeg, screenDistance } from '../render/picking.ts';
 import { createPlayback } from '../render/playback.ts';
 import type { Prefs } from '../render/prefs.ts';
@@ -75,6 +85,8 @@ import {
   candidateSockets,
   endModel,
   hudModel,
+  hazardList,
+  hazardSwatch,
   partSwatch,
   recordRows,
   roundTitle,
@@ -143,12 +155,13 @@ function main(): void {
   // Settings and the live preferences every presentation module reads.
   let settings = loadSettings();
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const prefs: Prefs & { sound: boolean; volume: number } = {
+  const prefs: Prefs & { sound: boolean; volume: number; haptics: boolean } = {
     reducedMotion: false,
     popups: true,
     flashes: true,
     sound: true,
     volume: 0.7,
+    haptics: true,
   };
   const applySettings = (): void => {
     prefs.reducedMotion =
@@ -157,6 +170,7 @@ function main(): void {
     prefs.flashes = settings.flashes;
     prefs.sound = settings.sound;
     prefs.volume = settings.volume;
+    prefs.haptics = settings.haptics;
     document.documentElement.dataset.motion = prefs.reducedMotion ? 'reduced' : 'full';
     if (playing === 'run') playback.setSpeed(settings.speed);
     sound.refresh();
@@ -202,6 +216,7 @@ function main(): void {
     prefs,
   });
   const sound = createSound(cabinet, prefs);
+  const haptics = createHaptics(prefs);
   const controller = createController();
   const mint = createMintController(randomU32);
 
@@ -220,8 +235,20 @@ function main(): void {
   let selectedSocket: number | null = null;
   let demoWait = 0.6;
   let placementsKey = '';
+  let extrasKey = '';
   let socketsKey = '';
   let pauseModal: Modal | null = null;
+
+  // The drop meter while a Contract is aiming. The marker's position is a pure function of how
+  // long this drop's meter has been sweeping (core `meterPosition`); a launch uses the position
+  // on screen, so the drop starts where the player saw the disc.
+  let meter: Meter | null = null;
+  let meterKey = '';
+  let meterClock = 0;
+  let meterAt = 0;
+  let meterZone: MeterZoneKind | null = null;
+  /** The drop playing (or last played) is a negadisc. */
+  let nega = false;
 
   // Mint state on screen. Chips in the air by rack slot, with the brass each has banked.
   const airborne = new Map<number, { lane: number; brass: number; crossed: boolean }>();
@@ -252,7 +279,9 @@ function main(): void {
   });
   const aim = mountAimBar(
     {
-      onSelectChute: (i) => (mode === 'mint' ? selectMintChute(i) : selectChute(i)),
+      onSelectChute: (i) => {
+        if (mode === 'mint') selectMintChute(i);
+      },
       onDropAction: () => (mode === 'mint' ? launchMint() : dropAction()),
     },
     cabinet.chutes,
@@ -328,6 +357,16 @@ function main(): void {
       placementsKey = key;
       view.setPlacements(placements);
     }
+    // Vane Magnet facings and this round's hazards (a Contract only).
+    const run = mode === 'game' ? shown : null;
+    const facing = run ? facingMap(run.placements) : new Map();
+    const hazards = run ? hazardMap(run.hazards) : new Map();
+    const extras = `${[...facing].join(';')}|${[...hazards].join(';')}`;
+    if (extras !== extrasKey) {
+      extrasKey = extras;
+      view.setFacing(facing);
+      view.setHazards(hazards);
+    }
     const part = pendingPart();
     const nextSockets = part ? `${part}|${key}` : '';
     if (nextSockets !== socketsKey) {
@@ -338,19 +377,59 @@ function main(): void {
         view.setHover([], null);
       }
     }
+    const aiming =
+      mode === 'game' && shown?.phase === 'aiming' && playing === 'none' && !busy ? shown : null;
+    syncMeter(aiming);
+    if (!meter) {
+      view.setIdleZone(null);
+      view.setIdleCount(1);
+    }
     if (mode === 'mint') {
       const next = nextSlot();
       view.setSelectedChute(mint.state().chute);
       view.setIdleDiscVisible(next !== null);
       if (next !== null) view.setIdleFinish(mint.state().rack[next] ?? undefined);
     } else {
-      view.setSelectedChute(shown?.chute ?? 2);
-      view.setIdleFinish(undefined);
-      view.setIdleDiscVisible(playing === 'none' && (mode === 'menu' || shown?.phase === 'aiming'));
+      if (!meter) {
+        view.setIdleFinish(undefined);
+        if (mode === 'menu' && playing === 'none') view.setSelectedChute(2);
+      }
+      view.setIdleDiscVisible(playing === 'none' && (mode === 'menu' || aiming !== null));
     }
     board.classList.toggle('is-picking', part !== null);
     board.classList.toggle('is-tappable', mode === 'mint');
+    // A Contract's board takes taps between drops (stop the meter, turn a magnet) and in the
+    // workshop (turn a magnet).
+    board.classList.toggle(
+      'is-live',
+      mode === 'game' && (shown?.phase === 'aiming' || shown?.phase === 'workshop'),
+    );
   };
+
+  /** Lay out the meter for the Contract's next drop, or hide it (null: not aiming). */
+  function syncMeter(run: RunState | null): void {
+    const key = run ? `${run.seed}:${run.round}:${run.dropIndex}:${run.relics.join()}` : '';
+    if (key !== meterKey) {
+      meterKey = key;
+      meter = run ? meterFor(run) : null;
+      meterClock = 0;
+      view.setMeter(meter?.zones ?? null);
+    }
+    tickMeter(0);
+  }
+
+  /** Sweep the marker on by `ms` and show the drop a launch would make there. */
+  function tickMeter(ms: number): void {
+    if (!meter || !shown) return;
+    meterClock += ms;
+    meterAt = meterPosition(meterClock, meter.sweepMs);
+    meterZone = zoneAt(meter, meterAt);
+    view.setMeterPosition(meterAt);
+    view.setIdleZone(meterZone);
+    view.setIdleFinish(meterZone === 'red' ? NEGA_FINISH : undefined);
+    view.setIdleCount(discsForDrop(shown) + (meterZone === 'crit' ? 1 : 0));
+    aim.setMeterAt(meterAt, meterZone);
+  }
 
   function render(): void {
     syncBoard();
@@ -367,7 +446,7 @@ function main(): void {
     const phase = playing === 'run' ? 'aiming' : run.phase;
     app.dataset.phase = phase;
     document.body.dataset.phase = phase;
-    hud.update(hudModel({ run, tally, audited, speed: settings.speed, status }));
+    hud.update(hudModel({ run, tally, nega, audited, speed: settings.speed, status }));
     aim.element.hidden = phase === 'workshop' || phase === 'placing';
     workshop.panel.hidden = phase !== 'workshop';
     workshop.placeBar.hidden = phase !== 'placing';
@@ -375,8 +454,9 @@ function main(): void {
       workshop.update(workshopModel(cabinet, run, placementMap(run.placements), selectedSocket));
     }
     aim.update({
-      chute: run.chute,
+      chute: 0,
       chutes: cabinet.chutes,
+      meter: meterFor(run).zones,
       action:
         playing === 'run'
           ? 'skip'
@@ -405,20 +485,16 @@ function main(): void {
     return true;
   }
 
-  function selectChute(index: number): void {
-    if (mode !== 'game' || !shown || shown.phase !== 'aiming' || playing !== 'none') return;
-    controller.dispatch({ type: 'selectChute', chute: index });
-    shown = controller.run();
-    render();
-  }
-
   // Drops
   const onEvent = (event: LedgerEvent): void => {
     if ('after' in event) tally = event.after;
     if (event.kind === 'cross') audited = true;
     if (!skipping) {
       director.onEvent(event);
-      if (playing === 'run') sound.event(event);
+      if (playing === 'run') {
+        sound.event(event);
+        haptics.event(event);
+      }
     }
     if (playing === 'run') render();
   };
@@ -426,32 +502,50 @@ function main(): void {
   function launch(): void {
     if (mode !== 'game' || !shown || shown.phase !== 'aiming' || playing !== 'none' || busy) return;
     sound.unlock();
+    // The first press over a round's banner only clears it, and the meter starts.
+    if (announcer.showing()) {
+      announcer.clear();
+      return;
+    }
     announcer.clear();
     const before = shown;
-    const result = controller.dispatch({ type: 'launch' });
+    const result = controller.dispatch({ type: 'launch', at: meterAt });
     if (result.rejected || !result.drop) {
       announcer.toast(result.rejected ?? 'The drop could not start');
       return;
     }
     const drop = result.drop;
+    const zone = result.aim?.zone ?? null;
     playing = 'run';
     tally = START_TALLY;
+    nega = zone === 'red';
     audited = false;
     status = '';
     shown = { ...before, dropsLeft: before.dropsLeft - 1 };
     director.startDrop();
     playback.setSpeed(settings.speed);
     render();
+    haptics.launch(zone);
+    if (zone) {
+      // Name the drop where it starts: a crit or a negadisc.
+      const at = frame.toWorld(meterX(cabinet, result.aim!.at), cabinet.launchY + 46, 0.3);
+      popups.word(at, zone === 'crit' ? 'Crit · +1 disc' : 'Negadisc', `popup-${zone}`);
+      sound.cue(zone === 'crit' ? 'crit' : 'nega');
+    }
     const token = generation;
-    playback.start(drop, {
-      onEvent,
-      onFinish: (done) => {
-        // Cut short by leaving the screen: the drop is already committed, just stop playing.
-        playing = 'none';
-        if (token !== generation) return;
-        void finishDrop(done, result.state, result.outcome ?? 'continue', result.newRecords);
+    playback.start(
+      drop,
+      {
+        onEvent,
+        onFinish: (done) => {
+          // Cut short by leaving the screen: the drop is already committed, just stop playing.
+          playing = 'none';
+          if (token !== generation) return;
+          void finishDrop(done, result.state, result.outcome ?? 'continue', result.newRecords);
+        },
       },
-    });
+      nega ? NEGA_FINISH : undefined,
+    );
   }
 
   async function finishDrop(
@@ -465,7 +559,9 @@ function main(): void {
     tally = drop.finalTally;
     const payout = drop.settlement.payout;
     const taxed = drop.settlement.taxMilli !== 1000 ? ' Halved by the audit: no disc crossed.' : '';
-    status = `Drop paid ${score(payout)}.${taxed}`;
+    status = nega
+      ? `Negadisc: ${score(payout)} off the round score.${taxed}`
+      : `Drop paid ${score(payout)}.${taxed}`;
     if (newRecords.includes('bestDrop')) {
       status += ' New best drop!';
       announcer.toast(`New best drop: ${score(payout)}`);
@@ -478,7 +574,7 @@ function main(): void {
       return;
     }
     // Show the final score against the quota under the stamp, then move on.
-    shown = { ...shown!, roundScore: shown!.roundScore + payout };
+    shown = { ...shown!, roundScore: after.roundScore };
     busy = true;
     render();
     if (outcome === 'cleared') {
@@ -524,6 +620,7 @@ function main(): void {
     skipping = true;
     playback.skip();
     skipping = false;
+    haptics.stop();
     director.reset();
   }
 
@@ -602,6 +699,29 @@ function main(): void {
         view.pegPosition(1),
       ) * 0.55,
     );
+  /** The Vane Magnet under a tap, while magnets can turn (between drops, in the workshop). */
+  const magnetAt = (event: MouseEvent): number | null => {
+    const run = shown;
+    if (mode !== 'game' || !run || playing !== 'none' || busy || pendingPart()) return null;
+    if (run.phase !== 'aiming' && run.phase !== 'workshop') return null;
+    const magnets = run.placements.filter((p) => p.part === 'vaneMagnet').map((p) => p.pegId);
+    if (magnets.length === 0) return null;
+    return nearestPeg(
+      stage.camera,
+      stage.renderer.domElement,
+      event.clientX,
+      event.clientY,
+      magnets,
+      (id) => view.pegPosition(id),
+      pickReach(),
+    );
+  };
+  function turnMagnet(pegId: number): void {
+    if (!command({ type: 'turnMagnet', pegId }, 'click')) return;
+    view.flashPeg(pegId, 1.2);
+    status = `Vane Magnet turned: it points ${facingName(shown!, pegId)}.`;
+    render();
+  }
   const pegAt = (event: PointerEvent): number | null => {
     const part = pendingPart();
     if (!part) return null;
@@ -629,6 +749,21 @@ function main(): void {
     sound.unlock();
     selectMintChute(nearestByX(stage.camera, stage.renderer.domElement, event.clientX, chutes));
     launchMint();
+  });
+  // In a Contract a tap on a Vane Magnet turns it; anywhere else on the board it stops the
+  // drop meter, like the Drop key.
+  board.addEventListener('click', (event) => {
+    if (mode !== 'game' || modals.isOpen() || pendingPart()) return;
+    const magnet = magnetAt(event);
+    if (magnet !== null) {
+      turnMagnet(magnet);
+      return;
+    }
+    if (meter) launch();
+  });
+  board.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    board.classList.toggle('is-over-magnet', magnetAt(event) !== null);
   });
   board.addEventListener('click', (event) => {
     if (!pendingPart() || modals.isOpen()) return;
@@ -912,12 +1047,14 @@ function main(): void {
     sound.cue('round');
     status = '';
     render();
+    const planted = hazardList(shown.hazards);
     void announcer.banner({
       kicker: info.endless ? 'Endless' : `Round ${info.number} of 5`,
       title: info.name,
       detail: `Quota ${score(info.quota)} · ${info.brief}`,
+      ...(planted ? { note: `Hazards: the house planted ${planted}.` } : {}),
       tone: 'round',
-      duration: 2400,
+      duration: planted ? 3200 : 2400,
     });
   }
 
@@ -963,7 +1100,7 @@ function main(): void {
       );
       if (!ok) return;
     }
-    startGame(controller.start(contractSeed(), 2), true);
+    startGame(controller.start(contractSeed()), true);
   }
 
   function showMenu(): void {
@@ -1027,7 +1164,7 @@ function main(): void {
     modals.open({
       title: 'How to play',
       className: 'modal-tall',
-      body: helpBody({ part: partSwatch }),
+      body: helpBody({ part: partSwatch, hazard: hazardSwatch }),
     });
   }
 
@@ -1059,7 +1196,7 @@ function main(): void {
         },
         onNewContract: () => {
           modals.closeAll();
-          startGame(controller.start(contractSeed(), shown?.chute ?? 2), true);
+          startGame(controller.start(contractSeed()), true);
         },
         onMenu: () => enterMint(),
       }),
@@ -1079,7 +1216,7 @@ function main(): void {
       cabinet,
       placements: demoPlacements,
       relics: ['twistedRibbon'],
-      chute,
+      x: chuteX(cabinet, chute),
       seed: randomU32(),
     });
     playing = 'demo';
@@ -1102,6 +1239,8 @@ function main(): void {
   stage.onFrame((dt) => {
     motes.update(dt);
     if (paused) return;
+    // The meter waits at the left rail while a banner covers the board.
+    if (meter && !modals.isOpen() && !announcer.showing()) tickMeter(dt * 1000);
     const scale = director.timeScale();
     playback.update(dt * scale);
     band.update(dt);
@@ -1167,13 +1306,12 @@ function main(): void {
         openPause();
         break;
       case 'ArrowLeft':
-      case 'ArrowRight': {
-        const dx = event.key === 'ArrowLeft' ? -1 : 1;
-        event.preventDefault();
-        if (placing) moveSocket(dx, 0);
-        else selectChute(shown.chute + dx);
+      case 'ArrowRight':
+        if (placing) {
+          event.preventDefault();
+          moveSocket(event.key === 'ArrowLeft' ? -1 : 1, 0);
+        }
         break;
-      }
       case 'ArrowUp':
       case 'ArrowDown':
         if (placing) {

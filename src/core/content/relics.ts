@@ -47,6 +47,24 @@ export const RELICS = {
     summary: '+1 drop in each later round.',
     params: { drops: 1 },
   },
+  steadyHand: {
+    name: 'Steady Hand',
+    price: 5,
+    summary: 'The drop meter sweeps 30% slower.',
+    params: { meterSpeedMilli: 700 },
+  },
+  gildedNotch: {
+    name: 'Gilded Notch',
+    price: 6,
+    summary: "The drop meter's crit notch is twice as wide.",
+    params: { critWidthMilli: 2000 },
+  },
+  groundingStrap: {
+    name: 'Grounding Strap',
+    price: 6,
+    summary: 'One fewer red zone on the drop meter.',
+    params: { redZones: 1 },
+  },
 } as const satisfies Record<string, RelicDef>;
 
 export type RelicId = keyof typeof RELICS;

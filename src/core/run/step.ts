@@ -11,12 +11,17 @@ import { ECONOMY } from '../content/contract.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
 import { RELICS } from '../content/relics.ts';
 import type { DropResult } from '../events.ts';
+import { defaultFacing, FACING_NAMES, turnFacing } from '../facing.ts';
 import { deriveSeed } from '../rng.ts';
 import { simulateDrop } from '../sim/simulateDrop.ts';
+import { meterFor, meterStop, meterX, zoneAt, type Aim } from './aim.ts';
+import { plantHazards } from './hazards.ts';
 import { draftOffers, shopStock } from './offers.ts';
 import {
   discsForDrop,
   dropsForRound,
+  facingMap,
+  hazardMap,
   placementMap,
   roundInfo,
   sortPlacements,
@@ -26,11 +31,13 @@ import {
 } from './state.ts';
 
 export type Command =
-  | { readonly type: 'selectChute'; readonly chute: number }
-  | { readonly type: 'launch' }
+  /** Drop at `at` on the drop meter (0 = left, AIM.span = right). */
+  | { readonly type: 'launch'; readonly at: number }
   | { readonly type: 'pickDraft'; readonly index: number }
   | { readonly type: 'buyPart' }
   | { readonly type: 'place'; readonly pegId: number }
+  /** Turn a Vane Magnet 45° clockwise: free, between drops or in the workshop. */
+  | { readonly type: 'turnMagnet'; readonly pegId: number }
   | { readonly type: 'cancelPlacement' }
   | { readonly type: 'buyRelic'; readonly index: number }
   | { readonly type: 'reroll' }
@@ -44,6 +51,8 @@ export type LaunchOutcome = 'continue' | 'cleared' | 'won' | 'lost';
 export interface StepResult {
   readonly state: RunState;
   readonly drop?: DropResult;
+  /** Where a launch stopped the meter, and the zone it stopped in. */
+  readonly aim?: Aim;
   readonly outcome?: LaunchOutcome;
   /** Set when the command was not allowed; the state is unchanged. */
   readonly rejected?: string;
@@ -68,6 +77,8 @@ function enterWorkshop(state: RunState): RunState {
     ...state,
     phase: 'workshop',
     cash: state.cash + pay,
+    // The round's hazards go with it.
+    hazards: [],
     workshop: {
       nextRound,
       pay,
@@ -94,32 +105,46 @@ function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
   };
 }
 
-function launch(state: RunState): StepResult {
+/**
+ * Drop at a meter stop. A crit adds a disc. A negadisc (a red-zone stop) dives through the
+ * twist before it plays, and pays its cash, but its payout comes off the round score, which
+ * stops at zero.
+ */
+function launch(state: RunState, stop: number): StepResult {
   if (state.phase !== 'aiming') return reject(state, 'Not aiming');
+  if (!Number.isFinite(stop)) return reject(state, 'No meter position');
   const cabinet = cabinetOf(state);
   const info = roundInfo(state.round);
+  const at = meterStop(stop);
+  const zone = zoneAt(meterFor(state), at);
   const drop = simulateDrop({
     cabinet,
     placements: placementMap(state.placements),
+    facing: facingMap(state.placements),
+    hazards: hazardMap(state.hazards),
     relics: state.relics,
     roundRule: info.rule,
-    chute: state.chute,
-    discs: discsForDrop(state),
+    x: meterX(cabinet, at),
+    discs: discsForDrop(state) + (zone === 'crit' ? 1 : 0),
+    dive: zone === 'red',
     seed: deriveSeed(state.seed, 'drop', state.round, state.dropIndex),
     wallet: state.cash,
     roundsCleared: state.roundsCleared,
   });
+  const aim: Aim = { at, zone };
   const payout = drop.settlement.payout;
+  const nega = zone === 'red';
+  const roundScore = nega ? Math.max(0, state.roundScore - payout) : state.roundScore + payout;
   const played: RunState = {
     ...state,
-    roundScore: state.roundScore + payout,
+    roundScore,
     dropsLeft: state.dropsLeft - 1,
     dropIndex: state.dropIndex + 1,
     cash: state.cash + drop.cashEarned,
     stats: {
       drops: state.stats.drops + 1,
-      bestDrop: Math.max(state.stats.bestDrop, payout),
-      totalScore: state.stats.totalScore + payout,
+      bestDrop: nega ? state.stats.bestDrop : Math.max(state.stats.bestDrop, payout),
+      totalScore: Math.max(0, state.stats.totalScore + roundScore - state.roundScore),
       crossings: state.stats.crossings + drop.stats.physicalCrossings,
       partsInstalled: state.stats.partsInstalled,
       cashEarned: state.stats.cashEarned + drop.cashEarned,
@@ -128,12 +153,14 @@ function launch(state: RunState): StepResult {
   if (played.roundScore >= info.quota) {
     const cleared = { ...played, roundsCleared: played.roundsCleared + 1 };
     if (!info.endless && roundInfo(state.round + 1).endless && !state.won) {
-      return { state: { ...cleared, phase: 'won', won: true }, drop, outcome: 'won' };
+      return { state: { ...cleared, phase: 'won', won: true }, drop, aim, outcome: 'won' };
     }
-    return { state: enterWorkshop(cleared), drop, outcome: 'cleared' };
+    return { state: enterWorkshop(cleared), drop, aim, outcome: 'cleared' };
   }
-  if (played.dropsLeft <= 0) return { state: { ...played, phase: 'lost' }, drop, outcome: 'lost' };
-  return { state: played, drop, outcome: 'continue' };
+  if (played.dropsLeft <= 0) {
+    return { state: { ...played, phase: 'lost' }, drop, aim, outcome: 'lost' };
+  }
+  return { state: played, drop, aim, outcome: 'continue' };
 }
 
 /** Sockets a part would occupy if placed on `pegId`, or null if it cannot go there. */
@@ -176,14 +203,22 @@ function place(state: RunState, pegId: number): StepResult {
   if (!sockets) return reject(state, 'That socket cannot take this part');
   if (pending.price > state.cash) return reject(state, 'Not enough cash');
   const map = placementMap(state.placements);
-  for (const id of displacedBy(cabinet, map, sockets)) map.delete(id);
-  for (const id of sockets) map.set(id, pending.part);
+  const facing = facingMap(state.placements);
+  for (const id of displacedBy(cabinet, map, sockets)) {
+    map.delete(id);
+    facing.delete(id);
+  }
+  const pegs = buildPegs(cabinet);
+  for (const id of sockets) {
+    map.set(id, pending.part);
+    if (pending.part === 'vaneMagnet') facing.set(id, defaultFacing(cabinet, pegs[id]!));
+  }
   return {
     state: {
       ...state,
       phase: 'workshop',
       cash: state.cash - pending.price,
-      placements: sortPlacements(map),
+      placements: sortPlacements(map, facing),
       stats: { ...state.stats, partsInstalled: state.stats.partsInstalled + 1 },
       workshop: {
         ...workshop,
@@ -196,16 +231,35 @@ function place(state: RunState, pegId: number): StepResult {
   };
 }
 
+function turnMagnet(state: RunState, pegId: number): StepResult {
+  if (state.phase !== 'aiming' && state.phase !== 'workshop' && state.phase !== 'placing') {
+    return reject(state, 'Magnets turn between drops and in the workshop');
+  }
+  const magnet = state.placements.find((p) => p.pegId === pegId && p.part === 'vaneMagnet');
+  if (!magnet) return reject(state, 'No Vane Magnet there');
+  const cabinet = cabinetOf(state);
+  const facing = turnFacing(magnet.facing ?? defaultFacing(cabinet, buildPegs(cabinet)[pegId]!));
+  return {
+    state: {
+      ...state,
+      placements: state.placements.map((p) => (p === magnet ? { ...p, facing } : p)),
+    },
+  };
+}
+
+/** How a Vane Magnet points, in words (the socket list and announcements). */
+export function facingName(state: RunState, pegId: number): string | null {
+  const magnet = state.placements.find((p) => p.pegId === pegId && p.part === 'vaneMagnet');
+  if (!magnet) return null;
+  const cabinet = cabinetOf(state);
+  return FACING_NAMES[magnet.facing ?? defaultFacing(cabinet, buildPegs(cabinet)[pegId]!)]!;
+}
+
 export function step(state: RunState, command: Command): StepResult {
   const workshop = state.workshop;
   switch (command.type) {
-    case 'selectChute': {
-      const chutes = cabinetOf(state).chutes;
-      const chute = Math.max(0, Math.min(chutes - 1, Math.trunc(command.chute)));
-      return { state: chute === state.chute ? state : { ...state, chute } };
-    }
     case 'launch':
-      return launch(state);
+      return launch(state, command.at);
     case 'pickDraft': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
       if (workshop.draftTaken) return reject(state, 'The draft is already taken');
@@ -235,6 +289,8 @@ export function step(state: RunState, command: Command): StepResult {
     }
     case 'place':
       return place(state, command.pegId);
+    case 'turnMagnet':
+      return turnMagnet(state, command.pegId);
     case 'cancelPlacement': {
       if (state.phase !== 'placing' || !workshop) return reject(state, 'Nothing to cancel');
       return { state: { ...state, phase: 'workshop', workshop: { ...workshop, pending: null } } };
@@ -309,6 +365,7 @@ export function step(state: RunState, command: Command): StepResult {
           roundScore: 0,
           dropsLeft: dropsForRound(state.relics),
           dropIndex: 0,
+          hazards: plantHazards(state.seed, workshop.nextRound, cabinetOf(state), state.placements),
           workshop: null,
         },
       };

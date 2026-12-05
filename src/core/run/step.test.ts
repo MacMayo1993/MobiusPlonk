@@ -3,7 +3,10 @@ import { buildPegs, edgeSockets, STARTER_CABINET } from '../cabinet.ts';
 import { DRAFT, ECONOMY, ROUNDS } from '../content/contract.ts';
 import { PARTS } from '../content/parts.ts';
 import { RELICS } from '../content/relics.ts';
+import { AIM } from '../content/aim.ts';
+import { PHYSICS } from '../content/physics.ts';
 import { decodeRun, encodeRun } from '../save/save.ts';
+import { meterFor, meterPosition, meterX, zoneAt, type MeterZoneKind } from './aim.ts';
 import { draftOffers, shopStock } from './offers.ts';
 import { nextEndlessQuota, roundInfo, startContract, type RunState } from './state.ts';
 import { step, type Command } from './step.ts';
@@ -15,17 +18,27 @@ const run = (state: RunState, ...commands: Command[]): RunState =>
     return result.state;
   }, state);
 
-/** Launch until the round ends one way or another. */
+/** A stop on the next drop's meter in a zone of this kind (null: outside every zone). */
+function stopIn(state: RunState, kind: MeterZoneKind | null): number {
+  const meter = meterFor(state);
+  if (kind) return meter.zones.find((z) => z.kind === kind)!.from;
+  for (let at = 0; at <= AIM.span; at++) if (zoneAt(meter, at) === null) return at;
+  throw new Error('The meter is all zones');
+}
+
+const plain = (state: RunState): Command => ({ type: 'launch', at: stopIn(state, null) });
+
+/** Launch outside the meter's zones until the round ends one way or another. */
 function playRound(state: RunState): RunState {
   let s = state;
-  while (s.phase === 'aiming') s = run(s, { type: 'launch' });
+  while (s.phase === 'aiming') s = run(s, plain(s));
   return s;
 }
 
 /** A Contract that has just cleared round one (searching seeds deterministically). */
 function clearedRoundOne(): RunState {
   for (let seed = 1; seed < 200; seed++) {
-    const s = playRound(startContract(seed, 0));
+    const s = playRound(startContract(seed));
     if (s.phase === 'workshop') return s;
   }
   throw new Error('No seed cleared round one');
@@ -43,33 +56,69 @@ describe('startContract', () => {
 
 describe('launch', () => {
   it('is deterministic for the same seed and commands', () => {
-    const a = run(
-      startContract(31),
-      { type: 'launch' },
-      { type: 'selectChute', chute: 5 },
-      {
-        type: 'launch',
-      },
-    );
-    const b = run(
-      startContract(31),
-      { type: 'launch' },
-      { type: 'selectChute', chute: 5 },
-      {
-        type: 'launch',
-      },
-    );
+    const commands: Command[] = [
+      { type: 'launch', at: 120 },
+      { type: 'launch', at: 870 },
+    ];
+    const a = run(startContract(31), ...commands);
+    const b = run(startContract(31), ...commands);
     expect(a).toEqual(b);
     expect(a.dropsLeft).toBe(ECONOMY.dropsPerRound - 2);
     expect(a.stats.drops).toBe(2);
   });
 
+  it('drops where the meter stopped', () => {
+    const s = startContract(4);
+    const x = (at: number): number => {
+      const first = step(s, { type: 'launch', at }).drop!.ledger[0]!;
+      return first.kind === 'launch' ? first.x : NaN;
+    };
+    const left = STARTER_CABINET.railLeft + AIM.inset;
+    expect(x(0)).toBeCloseTo(left);
+    expect(x(AIM.span)).toBeCloseTo(STARTER_CABINET.railRight - AIM.inset);
+    // Off the line clamps to it; fractions truncate.
+    expect(x(-50)).toBe(x(0));
+    expect(x(4000)).toBe(x(AIM.span));
+    expect(step(s, { type: 'launch', at: 300.9 }).aim!.at).toBe(300);
+    expect(step(s, { type: 'launch', at: NaN }).rejected).toBeDefined();
+  });
+
   it('adds the payout to the round score and the drop cash to the wallet', () => {
     // Round five: one drop cannot clear it, so no workshop pay lands in the wallet.
     const before: RunState = { ...startContract(5), round: 5 };
-    const { state, drop } = step(before, { type: 'launch' });
+    const { state, drop, aim } = step(before, plain(before));
+    expect(aim!.zone).toBeNull();
     expect(state.roundScore).toBe(drop!.settlement.payout);
     expect(state.cash).toBe(before.cash + drop!.cashEarned);
+  });
+
+  it('adds a disc on a crit', () => {
+    const s: RunState = { ...startContract(6), round: 5 };
+    const crit = step(s, { type: 'launch', at: stopIn(s, 'crit') });
+    expect(crit.aim!.zone).toBe('crit');
+    const launched = crit.drop!.ledger.filter((e) => e.kind === 'launch');
+    expect(launched).toHaveLength(2);
+    // Side by side, centred on the stop.
+    const [a, b] = launched.map((e) => (e.kind === 'launch' ? e.x : NaN));
+    expect(b! - a!).toBeCloseTo(2 * PHYSICS.hopperOffset);
+    expect((a! + b!) / 2).toBeCloseTo(meterX(STARTER_CABINET, crit.aim!.at));
+    expect(crit.state.roundScore).toBe(crit.drop!.settlement.payout);
+  });
+
+  it('takes a negadisc off the round score, never below zero', () => {
+    const s: RunState = { ...startContract(6), round: 5, roundScore: 5000 };
+    const at = stopIn(s, 'red');
+    const nega = step(s, { type: 'launch', at });
+    expect(nega.aim).toEqual({ at, zone: 'red' });
+    const payout = nega.drop!.settlement.payout;
+    expect(payout).toBeGreaterThan(0);
+    expect(nega.state.roundScore).toBe(5000 - payout);
+    expect(nega.state.cash).toBe(s.cash + nega.drop!.cashEarned);
+    expect(nega.state.stats.bestDrop).toBe(0);
+    expect(nega.state.dropsLeft).toBe(s.dropsLeft - 1);
+    const broke = step({ ...s, roundScore: 3 }, { type: 'launch', at });
+    expect(broke.state.roundScore).toBe(0);
+    expect(broke.state.stats.totalScore).toBe(0);
   });
 
   it('opens the workshop on a clear and pays four plus one per unused drop', () => {
@@ -84,14 +133,14 @@ describe('launch', () => {
 
   it('loses the Contract when the last drop misses the quota', () => {
     const s: RunState = { ...startContract(3), round: 5, dropsLeft: 1, placements: [] };
-    const result = step(s, { type: 'launch' });
+    const result = step(s, plain(s));
     expect(result.outcome).toBe('lost');
     expect(result.state.phase).toBe('lost');
   });
 
   it('wins on beating round five, then continues into Endless', () => {
     const s: RunState = { ...startContract(3), round: 5, roundScore: ROUNDS[4]!.quota - 1 };
-    const won = step(s, { type: 'launch' });
+    const won = step(s, plain(s));
     expect(won.outcome).toBe('won');
     expect(won.state.won).toBe(true);
     const endless = run(won.state, { type: 'continueEndless' }, { type: 'leaveWorkshop' });
@@ -99,15 +148,72 @@ describe('launch', () => {
     expect(roundInfo(6)).toMatchObject({ endless: true, quota: 16150, name: 'Endless 1' });
   });
 
-  it('launches two discs on the last drop with the Twin Hopper', () => {
+  it('launches two discs on the last drop with the Twin Hopper, three on a crit', () => {
     const s: RunState = { ...startContract(8), relics: ['twinHopper'], dropsLeft: 1, round: 5 };
-    expect(step(s, { type: 'launch' }).drop!.stats.discs).toBeGreaterThanOrEqual(2);
-    expect(step({ ...s, dropsLeft: 2 }, { type: 'launch' }).drop!.stats.discs).toBe(1);
+    expect(step(s, plain(s)).drop!.stats.discs).toBeGreaterThanOrEqual(2);
+    const early = { ...s, dropsLeft: 2 };
+    expect(step(early, plain(early)).drop!.stats.discs).toBe(1);
+    const crit = step(s, { type: 'launch', at: stopIn(s, 'crit') }).drop!;
+    expect(crit.ledger.filter((e) => e.kind === 'launch')).toHaveLength(3);
   });
 
   it('is rejected outside aiming', () => {
     const s = clearedRoundOne();
-    expect(step(s, { type: 'launch' }).rejected).toBeDefined();
+    expect(step(s, { type: 'launch', at: 500 }).rejected).toBeDefined();
+  });
+});
+
+describe('drop meter', () => {
+  it('lays out each drop from its own stream', () => {
+    const s = startContract(12);
+    expect(meterFor(s)).toEqual(meterFor(startContract(12)));
+    const zones = meterFor(s).zones;
+    expect(zones.filter((z) => z.kind === 'crit')).toHaveLength(1);
+    expect(zones.filter((z) => z.kind === 'red')).toHaveLength(AIM.redZones[0]);
+    expect(meterFor({ ...s, dropIndex: 1 }).zones).not.toEqual(zones);
+    // Rerolling the shop or taking cash never moves the zones.
+    expect(meterFor({ ...s, cash: 99 }).zones).toEqual(zones);
+  });
+
+  it('keeps zones apart and on the line', () => {
+    for (let seed = 0; seed < 300; seed++) {
+      const zones = meterFor({ ...startContract(seed), round: 7 }).zones;
+      expect(zones.filter((z) => z.kind === 'red')).toHaveLength(AIM.endlessRedZones);
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i]!;
+        expect(z.from).toBeGreaterThanOrEqual(0);
+        expect(z.to).toBeLessThanOrEqual(AIM.span);
+        const next = zones[i + 1];
+        if (next) expect(next.from - z.to).toBeGreaterThanOrEqual(AIM.gap);
+      }
+    }
+  });
+
+  it('is changed by relics and High Tension', () => {
+    const s = startContract(12);
+    const width = (state: RunState): number => {
+      const crit = meterFor(state).zones.find((z) => z.kind === 'crit')!;
+      return crit.to - crit.from;
+    };
+    const reds = (state: RunState): number =>
+      meterFor(state).zones.filter((z) => z.kind === 'red').length;
+    expect(width(s)).toBe(AIM.critWidth);
+    expect(width({ ...s, relics: ['gildedNotch'] })).toBe(2 * AIM.critWidth);
+    const overtime = { ...s, round: 4 };
+    expect(reds({ ...overtime, relics: ['groundingStrap'] })).toBe(reds(overtime) - 1);
+    expect(reds({ ...s, relics: ['groundingStrap'] })).toBe(0);
+    expect(meterFor(s).sweepMs).toBe(AIM.sweepMs);
+    expect(meterFor({ ...s, relics: ['steadyHand'] }).sweepMs).toBeGreaterThan(AIM.sweepMs);
+    expect(meterFor({ ...s, round: 3 }).sweepMs).toBeLessThan(AIM.sweepMs);
+  });
+
+  it('sweeps from the left rail to the right and back', () => {
+    expect(meterPosition(0, 1000)).toBe(0);
+    expect(meterPosition(500, 1000)).toBe(AIM.span / 2);
+    expect(meterPosition(1000, 1000)).toBe(AIM.span);
+    expect(meterPosition(1500, 1000)).toBe(AIM.span / 2);
+    expect(meterPosition(2000, 1000)).toBe(0);
+    expect(meterPosition(5250, 1000)).toBe(meterPosition(1250, 1000));
   });
 });
 
@@ -254,6 +360,12 @@ describe('saves', () => {
       ),
     ).toBeNull();
     expect(decodeRun(encodeRun(startContract(2)))).toEqual(startContract(2));
+  });
+
+  it('load a save from before the drop meter, dropping its chute', () => {
+    const good = JSON.parse(encodeRun(startContract(2)));
+    const old = JSON.stringify({ ...good, rulesVersion: '0.3.0', run: { ...good.run, chute: 4 } });
+    expect(decodeRun(old)).toEqual(startContract(2));
   });
 
   it('reject inherited names posing as content ids', () => {

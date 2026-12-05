@@ -10,6 +10,7 @@
 import {
   buildPegs,
   cabinetById,
+  chuteX,
   deriveSeed,
   mulMilli,
   MINT,
@@ -218,7 +219,7 @@ export function calibrate(state: MintState): Calibration {
     const result = simulateDrop({
       cabinet,
       placements,
-      chute: state.chute,
+      x: chuteX(cabinet, state.chute),
       seed: deriveSeed(state.seed, 'calibration', state.chute, trial),
     });
     const crossed = result.stats.physicalCrossings > 0;
@@ -295,7 +296,7 @@ function drop(state: MintState, slot: number): MintStepResult {
   const result = simulateDrop({
     cabinet,
     placements: placementMap(state.placements),
-    chute: state.chute,
+    x: chuteX(cabinet, state.chute),
     seed: deriveSeed(state.seed, 'mint', state.stats.drops),
   });
   const crossings = result.stats.physicalCrossings;

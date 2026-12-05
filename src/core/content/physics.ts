@@ -14,7 +14,7 @@ export const PHYSICS = {
   scatterSpeed: 44,
   launchSpeed: 30,
   launchJitter: 48,
-  /** Twin Hopper: the two discs start this far either side of the chute centre. */
+  /** Discs launched together start `2 × hopperOffset` apart, centred on the launch point. */
   hopperOffset: 12,
   hopperSpeedPerOffset: 1.4,
   rehitCooldownTicks: 10,
@@ -28,4 +28,10 @@ export const PHYSICS = {
   /** How far past a bin row's edge a disc must travel to land. */
   landingDepth: 12,
   twin: { offsetX: 16, offsetY: 8, reflect: 0.85, jitter: 60, speed: 130 },
+  /**
+   * A negadisc's dive: from the launch point straight to the nearer rail, between the two
+   * middle rows of pegs, touching nothing on the way; then through the twist and back in from
+   * the far rail at `exitSpeed`.
+   */
+  dive: { speed: 900, exitSpeed: 400 },
 } as const;

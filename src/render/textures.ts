@@ -171,11 +171,13 @@ export function tunnelTexture(): THREE.CanvasTexture {
 export function chipFaceTexture(
   face: Face,
   ring: readonly string[] = ['#f0c46a'],
+  /** Paint the face this colour instead of cobalt or vermilion (the solid black negadisc). */
+  solid?: string,
 ): THREE.CanvasTexture {
   const size = 256;
   const c = size / 2;
   const [canvas, g] = surface(size, size);
-  const colours = FACE_CSS[face];
+  const colours = solid ? { light: '#34343c', base: solid, deep: '#000000' } : FACE_CSS[face];
   const body = g.createRadialGradient(c * 0.8, c * 0.7, 0, c, c, c);
   body.addColorStop(0, colours.light);
   body.addColorStop(0.45, colours.base);
@@ -186,7 +188,7 @@ export function chipFaceTexture(
   g.fill();
 
   // Edge inserts.
-  g.fillStyle = '#f6f1e6';
+  g.fillStyle = solid ? '#2a2a31' : '#f6f1e6';
   for (let i = 0; i < 12; i++) {
     g.save();
     g.translate(c, c);
@@ -222,8 +224,8 @@ export function chipFaceTexture(
     g.stroke();
   }
 
-  // The face's mark.
-  g.fillStyle = '#ffffff';
+  // The face's mark: on a solid face only a faint emboss, so the disc reads as all black.
+  g.fillStyle = solid ? '#3b3b44' : '#ffffff';
   g.shadowColor = 'rgba(0,0,0,0.35)';
   g.shadowBlur = 6;
   if (face === 0) {
@@ -334,6 +336,85 @@ export function sheenTexture(): THREE.CanvasTexture {
     shine.addColorStop(Math.min(1, at + width), 'rgba(255,255,255,0)');
     g.fillStyle = shine;
     g.fillRect(0, 0, 256, 512);
+  }
+  return colourTexture(canvas);
+}
+
+/** Height of the drop meter's texture; its width is `METER_TEXTURE_WIDTH`. */
+export const METER_TEXTURE_WIDTH = 1024;
+export const METER_TEXTURE_HEIGHT = 72;
+
+/**
+ * The drop meter along the launch line: an inked groove with a tick every tenth, gold crit
+ * notches marked "+1", and red zones hatched like warning tape with a minus sign. `zones` are in
+ * meter positions, 0..`span`, and the texture spans the whole line.
+ */
+export function meterTexture(
+  zones: readonly { readonly kind: 'crit' | 'red'; readonly from: number; readonly to: number }[],
+  span: number,
+): THREE.CanvasTexture {
+  const W = METER_TEXTURE_WIDTH;
+  const H = METER_TEXTURE_HEIGHT;
+  const [canvas, g] = surface(W, H);
+  const mid = H / 2;
+  const x = (at: number): number => (at / span) * W;
+  const plate = (x0: number, x1: number, height: number): void => {
+    g.beginPath();
+    g.roundRect(x0 + 1.5, mid - height / 2, Math.max(4, x1 - x0 - 3), height, 6);
+  };
+
+  // The groove the chip rides in, with a tick every tenth of the line.
+  g.fillStyle = 'rgba(35,33,28,0.32)';
+  g.beginPath();
+  g.roundRect(0, mid - 5, W, 10, 5);
+  g.fill();
+  g.fillStyle = 'rgba(35,33,28,0.4)';
+  for (let i = 0; i <= 10; i++) {
+    const tx = Math.min(W - 4, Math.max(0, x((i * span) / 10) - 2));
+    g.fillRect(tx, mid - (i % 5 === 0 ? 18 : 12), 4, i % 5 === 0 ? 36 : 24);
+  }
+
+  for (const zone of zones) {
+    const x0 = x(zone.from);
+    const x1 = x(zone.to);
+    const cx = (x0 + x1) / 2;
+    if (zone.kind === 'red') {
+      plate(x0, x1, 54);
+      g.fillStyle = '#c8102e';
+      g.fill();
+      // Warning-tape hatching, clipped to the plate.
+      g.save();
+      g.clip();
+      g.strokeStyle = 'rgba(255,255,255,0.28)';
+      g.lineWidth = 7;
+      for (let hx = x0 - H; hx < x1 + H; hx += 20) {
+        g.beginPath();
+        g.moveTo(hx, mid + 30);
+        g.lineTo(hx + 50, mid - 30);
+        g.stroke();
+      }
+      g.restore();
+      plate(x0, x1, 54);
+      g.strokeStyle = '#6e0717';
+      g.lineWidth = 3;
+      g.stroke();
+      g.fillStyle = '#fff';
+      g.beginPath();
+      g.roundRect(cx - 12, mid - 4, 24, 8, 4);
+      g.fill();
+    } else {
+      plate(x0, x1, 68);
+      g.fillStyle = '#f2b01e';
+      g.fill();
+      g.strokeStyle = '#8a5a04';
+      g.lineWidth = 3;
+      g.stroke();
+      g.fillStyle = '#23211c';
+      g.font = '900 46px "Big Shoulders Display Variable", "Arial Narrow", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('+1', cx, mid + 2);
+    }
   }
   return colourTexture(canvas);
 }

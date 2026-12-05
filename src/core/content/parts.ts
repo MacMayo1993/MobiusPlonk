@@ -97,6 +97,32 @@ export const PARTS = {
       'Two linked sockets on opposite edges of one row. Charge on cobalt, cross, strike the partner on vermilion: +80 chips, +0.50 multiplier.',
     params: { chips: 80, multMilli: 500 },
   },
+  vaneMagnet: {
+    name: 'Vane Magnet',
+    price: 5,
+    summary:
+      '+20 chips. Pushes passing discs the way its arrow points. Tap it between drops to turn it.',
+    // The field pushes along the arrow, strongest at the peg and fading to nothing at its edge.
+    params: { chips: 20, fieldRadius: 62, pushAccel: 1300, kickSpeed: 300 },
+  },
+  blackHole: {
+    name: 'Black Hole',
+    price: 6,
+    summary:
+      'Pulls passing discs in. A disc that reaches it is whipped round and flung out: +0.75 multiplier.',
+    // A disc is slung once per hole per drop: it orbits for `orbitTicks`, turning by an angle
+    // whose half-tangent is `orbitHalfTan` each tick (10°, so 54 ticks is one and a half turns),
+    // then leaves along its orbit at `flingSpeed`. Later touches give `touchChips`.
+    params: {
+      multMilli: 750,
+      touchChips: 10,
+      fieldRadius: 90,
+      pullAccel: 2200,
+      orbitTicks: 54,
+      orbitHalfTan: 0.08748866352592401,
+      flingSpeed: 560,
+    },
+  },
 } as const satisfies Record<string, PartDef>;
 
 export type PartId = keyof typeof PARTS;

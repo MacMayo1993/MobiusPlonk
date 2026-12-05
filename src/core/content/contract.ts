@@ -30,7 +30,7 @@ export const ROUNDS: readonly RoundDef[] = [
     name: 'High Tension',
     quota: 1500,
     rule: 'highTension',
-    brief: 'Rail crossings add double the usual multiplier.',
+    brief: 'Rail crossings add double the usual multiplier, and the drop meter runs fast.',
   },
   {
     name: 'Overtime',
@@ -47,7 +47,7 @@ export const ROUNDS: readonly RoundDef[] = [
 ];
 
 export const ROUND_RULES = {
-  highTension: { seamMultFactorMilli: 2000 },
+  highTension: { seamMultFactorMilli: 2000, meterSpeedMilli: 1350 },
   parityAudit: { uncrossedPayoutMilli: 500 },
 } as const satisfies Record<RoundRuleId, Readonly<Record<string, number>>>;
 
@@ -72,9 +72,17 @@ export const ENDLESS = {
 /** Draft quality rules (GDD §5). */
 export const DRAFT = {
   /** Parts that change where a disc goes. The first standard workshop always offers one. */
-  routing: ['seamMagnet', 'brassBumper', 'chiralBumper', 'inverterGate', 'splitterPrism'],
+  routing: [
+    'seamMagnet',
+    'brassBumper',
+    'chiralBumper',
+    'inverterGate',
+    'splitterPrism',
+    'vaneMagnet',
+    'blackHole',
+  ],
   /** Parts that send a disc through a rail. Offered before the audit round if the board has none. */
-  physicalRouting: ['seamMagnet', 'chiralBumper'],
+  physicalRouting: ['seamMagnet', 'chiralBumper', 'vaneMagnet'],
   /** The workshop (by the round it leads into) that must offer a routing part. */
   routingRound: 2,
   /** The workshop that must offer physical routing when the board lacks it. */

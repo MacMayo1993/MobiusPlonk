@@ -1,4 +1,4 @@
-import type { Face, PartId } from '../core/index.ts';
+import type { Face, HazardId, PartId } from '../core/index.ts';
 
 /** Colours from the design document's art direction. Presentation-only. */
 export const PALETTE = {
@@ -15,6 +15,8 @@ export const PALETTE = {
   ink: 0x272a33,
   /** Brass light, for flashes. */
   spark: 0xf0b445,
+  /** A struck brass peg's flare: hotter and deeper than `spark`, so it reads on pale glass. */
+  flare: 0xff8a00,
 } as const;
 
 /** Face colours as surfaces, indexed by `Face`. */
@@ -41,7 +43,29 @@ export const PART_COLORS: Record<PartId, number> = {
   ledgerPeg: 0x7ccf3a,
   scalingCore: 0xe0244f,
   stitchPair: 0x4a6cff,
+  vaneMagnet: 0xf032c8,
+  /** The accretion glow; the hole itself is drawn black. */
+  blackHole: 0x7b4dff,
 };
+
+/** Hazards the house plants (core/content/hazards.ts): the colour each flares and glows in. */
+export const HAZARD_COLORS: Record<HazardId, number> = {
+  rift: 0xd0122f,
+  rustPeg: 0xb4561e,
+  leechPeg: 0x86b51f,
+};
+
+/** A hazard peg's post, as a tint over the brass, and its jewel. */
+export const HAZARD_LOOKS: Record<
+  Exclude<HazardId, 'rift'>,
+  { readonly post: readonly [number, number, number]; readonly jewel: number }
+> = {
+  rustPeg: { post: [0.62, 0.34, 0.22], jewel: 0x7a3216 },
+  leechPeg: { post: [0.55, 0.66, 0.3], jewel: 0x7fae17 },
+};
+
+/** The dark heart of a Black Hole or a Rift. */
+export const HOLE_BLACK = 0x0c0c12;
 
 /**
  * Chip finishes for the Mint's tiers, lowest first (core/content/mint.ts `TIERS`). The faces
@@ -56,6 +80,8 @@ export interface ChipFinish {
   readonly ring: readonly string[];
   /** Light from the ring and bezel (gem tiers). */
   readonly glow: number;
+  /** Both faces and the edge painted this colour instead of cobalt and vermilion. */
+  readonly solid?: string;
 }
 
 export const TIER_FINISHES: readonly ChipFinish[] = [
@@ -69,6 +95,29 @@ export const TIER_FINISHES: readonly ChipFinish[] = [
   { metal: 0xf4f8ff, roughness: 0.12, ring: ['#e9fbff'], glow: 0.6 }, // diamond
   { metal: 0x2a2f3a, roughness: 0.15, ring: ['#4d8dff', '#ff6a3d'], glow: 0.7 }, // möbius
 ];
+
+/**
+ * A negadisc (a drop stopped in a red zone of the drop meter): solid black, faces, edge and
+ * bezel, with only a thin crimson ring, so it reads as a hole in the board's colours. Not a
+ * Mint tier: its finish index is `NEGA_FINISH`.
+ */
+export const NEGA_FINISH = -2;
+export const NEGADISC_FINISH: ChipFinish = {
+  metal: 0x101013,
+  roughness: 0.35,
+  ring: ['#d0122f'],
+  glow: 0.25,
+  solid: '#0b0b0e',
+};
+
+/**
+ * The drop meter's zones. Red is a deep crimson, well apart from vermilion, which is a face.
+ * Gold is the crit notch.
+ */
+export const METER_COLORS = {
+  crit: 0xf2b01e,
+  red: 0xc8102e,
+} as const;
 
 /** The same finishes as CSS, for the rack. */
 export const TIER_CSS: readonly { readonly metal: string; readonly ring: string }[] =

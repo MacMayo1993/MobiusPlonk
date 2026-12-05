@@ -67,12 +67,18 @@ export function createPopups(prefs: Prefs): Popups {
       add(
         at,
         (node) => {
-          if (chips !== 0) node.append(span(`+${chips}`, 'popup-chips'));
-          if (added !== 0) node.append(span(`+${formatMilli(added)}`, 'popup-mult'));
+          // A hazard takes: its numbers show as losses.
+          const signed = (n: number, text: string): string => (n < 0 ? `−${text}` : `+${text}`);
+          if (chips !== 0) {
+            node.append(span(signed(chips, String(Math.abs(chips))), 'popup-chips'));
+          }
+          if (added !== 0) {
+            node.append(span(signed(added, formatMilli(Math.abs(added))), 'popup-mult'));
+          }
           for (const factor of factors) node.append(span(`×${formatMilli(factor)}`, 'popup-mult'));
           if (cash !== 0) node.append(span(`+$${cash}`, 'popup-cash'));
         },
-        big ? 'popup-big' : '',
+        big ? 'popup-score popup-big' : 'popup-score',
       );
     },
     word(at, text, className) {

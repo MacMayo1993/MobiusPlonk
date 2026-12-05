@@ -11,6 +11,8 @@ export interface Settings {
   readonly sound: boolean;
   /** 0..1 */
   readonly volume: number;
+  /** Vibrate the phone on peg strikes, crossings and landings (where the browser can). */
+  readonly haptics: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -20,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   popups: true,
   sound: true,
   volume: 0.7,
+  haptics: true,
 };
 
 const KEY = 'settings/v1';
@@ -34,6 +37,7 @@ export function loadSettings(): Settings {
     motion,
     speed: loaded.speed === 2 ? 2 : 1,
     volume: Math.min(1, Math.max(0, loaded.volume)),
+    haptics: loaded.haptics !== false,
   };
 }
 

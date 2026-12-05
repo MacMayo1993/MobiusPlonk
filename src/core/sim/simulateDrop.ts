@@ -7,7 +7,6 @@
 import {
   binIndexAt,
   buildPegs,
-  chuteX,
   seamExit,
   type BinSpec,
   type Cabinet,
@@ -15,28 +14,38 @@ import {
   type Side,
 } from '../cabinet.ts';
 import type { RoundRuleId } from '../content/contract.ts';
+import type { HazardId } from '../content/hazards.ts';
 import type { PartId } from '../content/parts.ts';
 import { PHYSICS } from '../content/physics.ts';
 import type { RelicId } from '../content/relics.ts';
 import { CENTRE_BIN_CROSSING_BONUS, RESOLUTION } from '../content/rules.ts';
 import type { BinRow, DiscTrack, DropResult, Face, LedgerEvent, Scored } from '../events.ts';
+import { defaultFacing, FACING_VECTORS, type Facing } from '../facing.ts';
 import { mulMilli } from '../fixed.ts';
 import { createRng } from '../rng.ts';
 import type { ContactContext, DiscFacts, PulseContext, RelicContext } from '../rules/contexts.ts';
+import { HAZARD_BEHAVIOURS } from '../rules/hazards.ts';
 import { buildModifiers, type RelicHook } from '../rules/modifiers.ts';
-import { PART_BEHAVIOURS } from '../rules/parts.ts';
+import { PART_BEHAVIOURS, type FieldSpec, type SlingshotSpec } from '../rules/parts.ts';
 import { applyOps, settle, START_TALLY, type ScoreOp, type Tally } from '../scoring.ts';
 
 export interface DropInput {
   readonly cabinet: Cabinet;
   /** Peg id -> installed part. */
   readonly placements: ReadonlyMap<number, PartId>;
+  /** Peg id -> the way a Vane Magnet points. A magnet missing here takes its default. */
+  readonly facing?: ReadonlyMap<number, Facing>;
+  /** Peg id -> a hazard the house planted. Hazards only stand on pegs without a part. */
+  readonly hazards?: ReadonlyMap<number, HazardId>;
+  /** A negadisc: every disc dives through the twist before it plays (PHYSICS.dive). */
+  readonly dive?: boolean;
   /** Owned relics in purchase order. */
   readonly relics?: readonly RelicId[];
   readonly roundRule?: RoundRuleId | null;
-  readonly chute: number;
-  /** 2 for a Twin Hopper drop. */
-  readonly discs?: 1 | 2;
+  /** Launch point on the launch line, in cabinet units (`chuteX`, or the Contract's meter). */
+  readonly x: number;
+  /** Discs launched side by side (Twin Hopper, a crit on the drop meter). Default 1. */
+  readonly discs?: number;
   /** From the drop or practice stream (core/rng.ts deriveSeed). */
   readonly seed: number;
   /** Run cash before the drop (Ledger Peg reads it). */
@@ -55,6 +64,12 @@ interface Disc {
   gateFlips: number;
   stallTicks: number;
   alive: boolean;
+  /** Diving to a rail (a negadisc): straight along its velocity, touching nothing. */
+  diving: boolean;
+  /** While a Black Hole holds the disc: the hole, ticks left and the turning sense. */
+  orbit: { peg: Peg; ticksLeft: number; sense: 1 | -1; spec: SlingshotSpec } | null;
+  /** Black Holes that have slung this disc: their pull lets it go, and it is not caught again. */
+  readonly slungBy: Set<number>;
   /** Per peg: first tick a new scoring contact is allowed. */
   readonly cooldownUntil: Int32Array;
   /** Per peg: 1 while the disc is passing through an open peg, so a pass scores once. */
@@ -75,6 +90,18 @@ interface CabinetCache {
 }
 
 const cabinetCache = new WeakMap<Cabinet, CabinetCache>();
+
+/** A field on the board: a part's or a hazard's (rules/parts.ts FieldSpec). */
+interface Field {
+  readonly peg: Peg;
+  readonly spec: FieldSpec;
+  readonly radius2: number;
+  /** For a push: the way it pushes. */
+  readonly x: number;
+  readonly y: number;
+}
+
+const NO_FACING = { x: 0, y: 0 } as const;
 
 function cacheFor(cabinet: Cabinet): CabinetCache {
   let cached = cabinetCache.get(cabinet);
@@ -150,6 +177,28 @@ export function simulateDrop(input: DropInput): DropResult {
     if (face !== undefined && pegId < pegs.length) openTo[pegId] = face;
   }
   const partPegsHit = new Set<number>();
+  // Per peg: the hazard on it, its arrow (a Vane Magnet), and its slingshot (a Black Hole).
+  const hazardAt: (HazardId | undefined)[] = pegs.map((peg) =>
+    input.placements.has(peg.id) ? undefined : input.hazards?.get(peg.id),
+  );
+  const facingAt = pegs.map((peg) =>
+    input.placements.get(peg.id) === 'vaneMagnet'
+      ? FACING_VECTORS[input.facing?.get(peg.id) ?? defaultFacing(cab, peg)]!
+      : NO_FACING,
+  );
+  const slingAt = pegs.map((peg) => {
+    const part = input.placements.get(peg.id);
+    return part ? PART_BEHAVIOURS[part].slingshot : undefined;
+  });
+  const fields: Field[] = [];
+  for (const peg of pegs) {
+    const part = input.placements.get(peg.id);
+    const hazard = hazardAt[peg.id];
+    const spec = part ? PART_BEHAVIOURS[part].field : hazard && HAZARD_BEHAVIOURS[hazard].field;
+    if (!spec) continue;
+    const arrow = facingAt[peg.id]!;
+    fields.push({ peg, spec, radius2: spec.radius * spec.radius, x: arrow.x, y: arrow.y });
+  }
 
   const gravityDir = (disc: Disc): 1 | -1 => (cab.gravityFollowsFace && disc.face === 1 ? -1 : 1);
 
@@ -189,6 +238,9 @@ export function simulateDrop(input: DropInput): DropResult {
       gateFlips: 0,
       stallTicks: 0,
       alive: true,
+      diving: false,
+      orbit: null,
+      slungBy: new Set(),
       cooldownUntil: new Int32Array(pegs.length),
       passing: new Uint8Array(pegs.length),
       stitchCharges: new Map(),
@@ -281,6 +333,8 @@ export function simulateDrop(input: DropInput): DropResult {
 
   const pulse = (disc: Disc, source: Peg, strengthMilli: number): void => {
     for (const peg of neighbours[source.id]!) {
+      // A hazard has no points to give.
+      if (hazardAt[peg.id]) continue;
       const part = input.placements.get(peg.id) ?? null;
       const collector = new Collector();
       const ctx: PulseContext = {
@@ -313,21 +367,24 @@ export function simulateDrop(input: DropInput): DropResult {
     }
   };
 
-  const scoreContact = (disc: Disc, peg: Peg, passed = false): void => {
+  const scoreContact = (disc: Disc, peg: Peg, passed = false, captured = false): void => {
     contacts++;
     const part = input.placements.get(peg.id) ?? null;
+    const hazard = hazardAt[peg.id] ?? null;
     const faceAtContact = disc.face;
     const collector = new Collector();
     const markers: LedgerEvent[] = [];
     const pulses: number[] = [];
     let twinRequested = false;
 
-    if (part) {
-      partPegsHit.add(peg.id);
+    if (part || hazard) {
+      if (part) partPegsHit.add(peg.id);
       const ctx: ContactContext = {
         cabinet: cab,
         disc: facts(disc),
         peg,
+        captured,
+        facing: facingAt[peg.id]!,
         wallet: startWallet + cashEarned,
         roundsCleared,
         random: () => rng.next(),
@@ -379,7 +436,8 @@ export function simulateDrop(input: DropInput): DropResult {
           return true;
         },
       };
-      PART_BEHAVIOURS[part].onContact(ctx);
+      if (part) PART_BEHAVIOURS[part].onContact(ctx);
+      else if (hazard) HAZARD_BEHAVIOURS[hazard].onContact(ctx);
     } else if (disc.face === 0) {
       collector.addChips(mods.base.plainCobaltChips);
     } else {
@@ -392,6 +450,7 @@ export function simulateDrop(input: DropInput): DropResult {
       discId: disc.id,
       pegId: peg.id,
       part,
+      ...(hazard ? { hazard } : {}),
       face: faceAtContact,
       passed,
       ...commit(collector),
@@ -426,7 +485,88 @@ export function simulateDrop(input: DropInput): DropResult {
     if (contacts >= RESOLUTION.maxScoringContactsPerDrop) capped = 'contacts';
   };
 
+  /** A negadisc's dive: straight on to the rail, then through the twist and back in. */
+  const dive = (disc: Disc): void => {
+    disc.x += disc.vx * dt;
+    disc.y += disc.vy * dt;
+    const from: Side | null =
+      disc.x < cab.railLeft ? 'left' : disc.x > cab.railRight ? 'right' : null;
+    if (!from) return;
+    cross(disc, from);
+    disc.diving = false;
+    // Leaving through the left rail brings it in at the right, heading inward (and vice versa).
+    disc.vx = (from === 'left' ? -1 : 1) * PHYSICS.dive.exitSpeed;
+    disc.vy = 0;
+  };
+
+  /** One tick round a Black Hole; the last one lets go along the orbit. */
+  const orbit = (disc: Disc): void => {
+    const held = disc.orbit!;
+    const { peg, spec, sense } = held;
+    const t2 = spec.halfTan * spec.halfTan;
+    const c = (1 - t2) / (1 + t2);
+    const s = ((2 * spec.halfTan) / (1 + t2)) * sense;
+    const ox = disc.x - peg.x;
+    const oy = disc.y - peg.y;
+    const rx = c * ox - s * oy;
+    const ry = s * ox + c * oy;
+    disc.x = peg.x + rx;
+    disc.y = peg.y + ry;
+    if (--held.ticksLeft > 0) return;
+    const r = Math.sqrt(rx * rx + ry * ry);
+    disc.vx = ((-ry * sense) / r) * spec.speed;
+    disc.vy = ((rx * sense) / r) * spec.speed;
+    disc.orbit = null;
+    disc.stallTicks = 0;
+    disc.cooldownUntil[peg.id] = tick + PHYSICS.rehitCooldownTicks;
+    ledger.push({ kind: 'fling', tick, discId: disc.id, pegId: peg.id });
+  };
+
+  /** Fields act before gravity: pushes along their arrow, pulls toward their peg. */
+  const applyFields = (disc: Disc): void => {
+    for (const field of fields) {
+      const dx = disc.x - field.peg.x;
+      const dy = disc.y - field.peg.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= field.radius2) continue;
+      const d = Math.sqrt(d2);
+      const a = field.spec.accel * (1 - d / field.spec.radius) * dt;
+      if (field.spec.kind === 'push') {
+        disc.vx += field.x * a;
+        disc.vy += field.y * a;
+      } else if (d > 1e-6 && !disc.slungBy.has(field.peg.id)) {
+        disc.vx -= (dx / d) * a;
+        disc.vy -= (dy / d) * a;
+      }
+    }
+  };
+
+  /** A Black Hole catches the disc: onto the orbit, turning the way it was already going. */
+  const capture = (disc: Disc, peg: Peg, spec: SlingshotSpec, d2: number): void => {
+    disc.slungBy.add(peg.id);
+    const dist = Math.sqrt(d2);
+    const nx = dist > 1e-6 ? (disc.x - peg.x) / dist : 0;
+    const ny = dist > 1e-6 ? (disc.y - peg.y) / dist : -1;
+    const r = minDist + PHYSICS.separationSlop;
+    disc.x = peg.x + nx * r;
+    disc.y = peg.y + ny * r;
+    const turn = nx * disc.vy - ny * disc.vx;
+    const sense: 1 | -1 = turn > 0 ? 1 : turn < 0 ? -1 : disc.face === 0 ? 1 : -1;
+    disc.orbit = { peg, ticksLeft: spec.ticks, sense, spec };
+    disc.cooldownUntil[peg.id] = tick + PHYSICS.rehitCooldownTicks;
+    scoreContact(disc, peg, false, true);
+  };
+
   const step = (disc: Disc): void => {
+    if (disc.diving) {
+      dive(disc);
+      return;
+    }
+    if (disc.orbit) {
+      orbit(disc);
+      return;
+    }
+    if (fields.length > 0) applyFields(disc);
     const g = gravityDir(disc);
     disc.vy += PHYSICS.gravity * g * dt;
     disc.vx *= PHYSICS.dampingPerTick;
@@ -454,6 +594,21 @@ export function simulateDrop(input: DropInput): DropResult {
         continue;
       }
       disc.passing[peg.id] = 0;
+      const sling = slingAt[peg.id];
+      if (sling && !disc.slungBy.has(peg.id)) {
+        capture(disc, peg, sling, d2);
+        // Held: nothing else touches it this tick.
+        return;
+      }
+      const hazard = hazardAt[peg.id];
+      if (hazard && HAZARD_BEHAVIOURS[hazard].swallows) {
+        disc.x = peg.x;
+        disc.y = peg.y;
+        scoreContact(disc, peg);
+        disc.alive = false;
+        ledger.push({ kind: 'swallow', tick, discId: disc.id, pegId: peg.id });
+        return;
+      }
       if (d2 <= 1e-6) continue;
       const dist = Math.sqrt(d2);
       const nx = dx / dist;
@@ -489,13 +644,34 @@ export function simulateDrop(input: DropInput): DropResult {
   };
 
   // Launch.
-  const count = input.discs ?? 1;
-  const x0 = chuteX(cab, input.chute);
+  // Several discs start side by side, `2 × hopperOffset` apart, centred on the launch point.
+  const count = Math.max(1, Math.min(RESOLUTION.maxLiveDiscs, Math.trunc(input.discs ?? 1)));
+  // A dive heads for the rail nearer the launch point, halfway between the two middle rows of
+  // pegs: level with a row, it would come back in against that row's end peg and bounce
+  // straight back out through the rail, again and again.
+  const diveRail = input.x * 2 < cab.width ? cab.railLeft - 1 : cab.railRight + 1;
+  const middle = (cab.rows.length - 2) >> 1;
+  const diveY = (cab.rows[middle]!.y + cab.rows[middle + 1]!.y) / 2;
   for (let i = 0; i < count; i++) {
-    const offset = count === 2 ? (i === 0 ? -PHYSICS.hopperOffset : PHYSICS.hopperOffset) : 0;
+    const offset = (2 * i - (count - 1)) * PHYSICS.hopperOffset;
     const vx = (rng.next() - 0.5) * PHYSICS.launchJitter + offset * PHYSICS.hopperSpeedPerOffset;
-    const disc = spawn(x0 + offset, cab.launchY, vx, PHYSICS.launchSpeed, 0);
-    ledger.push({ kind: 'launch', tick, discId: disc.id, chute: input.chute, face: disc.face });
+    const disc = spawn(input.x + offset, cab.launchY, vx, PHYSICS.launchSpeed, 0);
+    if (input.dive) {
+      const dx = diveRail - disc.x;
+      const dy = diveY + offset - disc.y;
+      const length = Math.sqrt(dx * dx + dy * dy);
+      disc.vx = (dx / length) * PHYSICS.dive.speed;
+      disc.vy = (dy / length) * PHYSICS.dive.speed;
+      disc.diving = true;
+    }
+    ledger.push({
+      kind: 'launch',
+      tick,
+      discId: disc.id,
+      x: disc.x,
+      face: disc.face,
+      ...(input.dive ? { dive: true } : {}),
+    });
   }
 
   // Run.
