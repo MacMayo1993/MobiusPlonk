@@ -1,8 +1,10 @@
 import type { ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
 import type { Cabinet, Face, Side } from '../core/index.ts';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CASE_BACK, CASE_FRONT, CASE_RIM, RAIL_HOUSING } from './cabinetView.ts';
 import type { CabinetFrame } from './coords.ts';
+import { caseMaterial } from './materials.ts';
 import { FACE_COLORS, FACE_GLOW, NEGA_FINISH, PALETTE } from './palette.ts';
 import { glowTexture, shadowTexture, tunnelTexture } from './textures.ts';
 
@@ -87,6 +89,17 @@ const TWIST_SPAN = 0.34;
  * the whole way to its face colour, which against graphite is the strongest light on the loop.
  */
 const FRAME_REST = new THREE.Color(0x2f343d);
+/**
+ * Window-frame members laid across the outside of the glass at intervals, so the enclosure
+ * reads as panes in a frame. They stop short of the rim at both ends rather than running the
+ * full width, which would bleed them through the top and bottom borders. A pulse travels along
+ * them in the band's direction of travel, on the same counter as its printed track lines, so
+ * they read as the magnets driving it round.
+ */
+const BEAMS = 26;
+const BEAM_REST = new THREE.Color(0x4a515c);
+const BEAM_LIT = new THREE.Color(0xbfe4ff);
+const beamColour = new THREE.Color();
 /**
  * The flash a ghost drags along the border rails. Not the disc's face colour: lerping graphite,
  * which is already blue-grey, toward cobalt only made lavender. It is a light instead — a
@@ -408,6 +421,39 @@ export function createMobiusBand(
   );
   borders.frustumCulled = false;
   root.add(borders);
+
+  const beamT = 0.085;
+  // Held back from the rim at both ends so the frame never crosses the border it sits on.
+  const beamSpan = caseLip - railT * 1.3;
+  const bar = (w: number, h: number, d: number, z: number) =>
+    new THREE.BoxGeometry(w, h, d).translate(0, 0, z);
+  const beamGeometry = mergeGeometries([
+    bar(beamT, 2 * beamSpan, beamT, FRAME_DEPTH),
+    bar(beamT, 2 * beamSpan, beamT, -FRAME_DEPTH),
+  ]);
+  const beamMaterial = caseMaterial();
+  beamMaterial.color.setHex(0xffffff);
+  const beams = new THREE.InstancedMesh(beamGeometry, beamMaterial, BEAMS);
+  beams.frustumCulled = false;
+  const beamS: number[] = [];
+  {
+    const along = new THREE.Vector3();
+    const width = new THREE.Vector3();
+    const off = new THREE.Vector3();
+    const at = new THREE.Vector3();
+    const placement = new THREE.Matrix4();
+    for (let i = 0; i < BEAMS; i++) {
+      const s = (i + 0.5) / BEAMS;
+      beamS.push(s);
+      sampleAt(s, tangent, along).normalize();
+      sampleAt(s, across, width).normalize();
+      off.crossVectors(along, width).normalize();
+      placement.makeBasis(along, width, off).setPosition(sampleAt(s, centre, at));
+      beams.setMatrixAt(i, placement);
+      beams.setColorAt(i, BEAM_REST);
+    }
+  }
+  root.add(beams);
   // Glass, not a solid shell: the channel's walls turn with the twist, so an opaque one would
   // hide the band wherever its open face points away from the camera. Clear, it reads as a tube
   // wrapping the whole loop, and the stretch a ghost is passing lights up and travels with it.
@@ -680,6 +726,15 @@ export function createMobiusBand(
       lines.offset.x = -flow;
       for (const material of sides) material.emissiveIntensity = LINES_REST + surge * 0.35;
       edgeMaterial.color.copy(EDGE_REST).lerp(EDGE_LIT, surge * 0.7);
+      for (let i = 0; i < BEAMS; i++) {
+        const phase = (((beamS[i]! * 3 - flow * 0.55) % 1) + 1) % 1;
+        const pulse = Math.max(0, 1 - Math.abs(phase - 0.5) * 3.4);
+        // Steady: the pulse does not take the ride's surge, so the frame stays structure while
+        // the band and its rails are the ones that light during a crossing.
+        beamColour.copy(BEAM_REST).lerp(BEAM_LIT, pulse * 0.42);
+        beams.setColorAt(i, beamColour);
+      }
+      if (beams.instanceColor) beams.instanceColor.needsUpdate = true;
       // The stretch of casing a ghost is passing takes on its colour. Idle frames skip the whole
       // sweep; the run after the last ride ends still writes, to settle every ring back to rest.
       if (rides.length > 0 || caseLit) {

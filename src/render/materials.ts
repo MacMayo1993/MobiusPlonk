@@ -25,10 +25,12 @@ export function brassMaterial(): THREE.MeshStandardMaterial {
 export function caseMaterial(): THREE.MeshPhysicalMaterial {
   return new THREE.MeshPhysicalMaterial({
     color: 0x2f343d,
-    metalness: 0.1,
-    roughness: 0.42,
-    clearcoat: 0.9,
-    clearcoatRoughness: 0.18,
+    metalness: 0.06,
+    roughness: 0.66,
+    // Barely any. At 0.9 the case took a bright sheen off the key light that slid about as the
+    // camera swayed, and every black surface read as a different black depending on its angle.
+    clearcoat: 0.1,
+    clearcoatRoughness: 0.55,
   });
 }
 
