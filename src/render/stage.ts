@@ -27,6 +27,8 @@ export interface Stage {
 export interface CameraRig {
   /** Add trauma (0..1); the camera shakes with trauma squared and settles by itself. */
   shake(trauma: number): void;
+  /** Signed seam impulse in radians. Zero settles the cabinet immediately. */
+  rock(impulse: number): void;
   /** Ease toward a lean: yaw and pitch offsets in radians, dolly as a distance factor. */
   lean(yaw: number, pitch: number, dolly: number): void;
 }
@@ -158,6 +160,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const lean = { yaw: 0, pitch: 0, dolly: 1 };
   const leanTarget = { yaw: 0, pitch: 0, dolly: 1 };
   let trauma = 0;
+  let roll = 0;
+  let rollKick = 0;
   let clock = 0;
   const focus = new THREE.Vector3();
   const place = (dt: number): void => {
@@ -181,6 +185,18 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     );
     focus.set(0, 0, 0);
     camera.lookAt(focus);
+    // Damped oscillation in real time. Adding to the kick preserves the current angle
+    // when a second chip crosses before the first swing has settled.
+    if (options.prefs.reducedMotion || Math.abs(roll) + Math.abs(rollKick) < 0.0001) {
+      roll = rollKick = 0;
+    } else {
+      const phase = dt * 13;
+      const decay = Math.exp(-3.5 * dt);
+      const nextRoll = decay * (roll * Math.cos(phase) + rollKick * Math.sin(phase));
+      rollKick = decay * (rollKick * Math.cos(phase) - roll * Math.sin(phase));
+      roll = nextRoll;
+      camera.rotateZ(roll);
+    }
     const shake = trauma * trauma;
     if (shake > 0 && !options.prefs.reducedMotion) {
       camera.rotateZ((Math.random() - 0.5) * 0.03 * shake);
@@ -207,6 +223,15 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     rig: {
       shake(amount) {
         trauma = Math.min(1, trauma + amount);
+      },
+      rock(impulse) {
+        if (impulse === 0 || options.prefs.reducedMotion) {
+          roll = rollKick = 0;
+          return;
+        }
+        // Cap the oscillator amplitude even if several Mint chips leave the same rail.
+        const limit = Math.sqrt(Math.max(0, 0.075 ** 2 - roll * roll));
+        rollKick = THREE.MathUtils.clamp(rollKick + impulse, -limit, limit);
       },
       lean(yaw, pitch, dolly) {
         if (options.prefs.reducedMotion) return;

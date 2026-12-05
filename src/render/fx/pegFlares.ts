@@ -18,7 +18,7 @@ export interface PegFlares {
   /** Flare a peg. `power` 1 is a plain direct hit; parts and pulses go higher or lower. */
   flare(id: number, colour: number, power: number): void;
   /** Move a peg's cap with its post while the post rocks from a knock. */
-  follow(id: number, x: number, y: number): void;
+  follow(id: number, x: number, y: number, z: number): void;
   clear(): void;
   /** `ripples` false (reduced motion) keeps the glow but drops the running ring. */
   update(dt: number, ripples: boolean): void;
@@ -26,8 +26,6 @@ export interface PegFlares {
 
 /** Seconds a flare lasts, at power 1 (stronger flares last a little longer). */
 const LIFE = 0.5;
-/** The cap's height: above the top of a struck post, which swells toward the viewer. */
-const CAP_Z = 0.17;
 
 const VERTEX = /* glsl */ `
   attribute vec3 flareColour;
@@ -121,11 +119,12 @@ export function createPegFlares(
   };
   // Halo and ripple on the glass, under the discs; the cap over a swollen post.
   layer(reach, 0.005, false, 13);
-  const caps = layer(capRadius * 2.4, CAP_Z, true, 31);
+  const caps = layer(capRadius * 2.4, 0, true, 31);
 
   const ages = new Float32Array(count).fill(1);
   const lives = new Float32Array(count).fill(LIFE);
   const colour = new THREE.Color();
+  const capZ = new Float64Array(count);
   const capX = Float64Array.from(positions, (at) => at.x);
   const capY = Float64Array.from(positions, (at) => at.y);
 
@@ -144,11 +143,12 @@ export function createPegFlares(
       colours.needsUpdate = true;
       states.needsUpdate = true;
     },
-    follow(id, x, y) {
-      if (id < 0 || id >= count || (capX[id] === x && capY[id] === y)) return;
+    follow(id, x, y, z) {
+      if (id < 0 || id >= count || (capX[id] === x && capY[id] === y && capZ[id] === z)) return;
       capX[id] = x;
       capY[id] = y;
-      caps.setMatrixAt(id, matrix.makeTranslation(x, y, CAP_Z));
+      capZ[id] = z;
+      caps.setMatrixAt(id, matrix.makeTranslation(x, y, z));
       caps.instanceMatrix.needsUpdate = true;
     },
     clear() {
