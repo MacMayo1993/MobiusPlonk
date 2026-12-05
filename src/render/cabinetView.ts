@@ -128,9 +128,9 @@ export const GLASS = 0.14;
 /** Opacity of the printing on the glass, and of a bin's tint, at rest. */
 const ETCH_REST = 0.85;
 /** The glass at rest: how much light it lets through, and how frosted it is. */
-const GLASS_MILK = 0.6;
-const GLASS_ROUGH = 0.2;
-const BIN_REST = 0.29;
+const GLASS_MILK = 0.52;
+const GLASS_ROUGH = 0.32;
+const BIN_REST = 0.4;
 
 const BIN_LIGHT: Record<BinSpec['effect']['kind'], number> = {
   mult: FACE_GLOW[1],
@@ -596,12 +596,12 @@ export function createCabinetView(
       depthWrite: false,
     });
     const reflectionGeometry = new THREE.PlaneGeometry(2 * w, 2 * h);
-    const stripGeometry = new THREE.PlaneGeometry(binWidth - 0.16, 0.026);
+    const stripGeometry = new THREE.PlaneGeometry(binWidth - 0.16, 0.042);
     specs.forEach((bin, i) => {
       const x = -halfWidth + (i + 0.5) * binWidth;
       const light = BIN_LIGHT[bin.effect.kind];
       const tile = new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color(0xc0e8ea).lerp(new THREE.Color(light), 0.36),
+        color: new THREE.Color(0xc0e8ea).lerp(new THREE.Color(light), 0.56),
         clearcoat: 1,
         roughness: 0.12,
         transparent: true,
@@ -962,7 +962,10 @@ export function createCabinetView(
       for (const row of ['top', 'bottom'] as const) {
         for (const bin of bins[row]) {
           bin.glow = Math.max(0, bin.glow - dt * 1.2);
-          bin.tile.opacity = BIN_REST + bin.glow * 0.45 + (bin.target ? 0.2 : bin.lit ? 0.1 : 0);
+          bin.tile.opacity = Math.min(
+            1,
+            BIN_REST + bin.glow * 0.45 + (bin.target ? 0.2 : bin.lit ? 0.1 : 0),
+          );
         }
       }
 

@@ -32,6 +32,27 @@ coins are struck, so the display voice is die-stamped signage against ledger pap
   shifts the number beside it.
 - Alegreya Sans is dropped, and the shipped licences follow the fonts.
 
+### Bins, board and rack carry their own weight
+
+With the type system in place, three things were still under-executed.
+
+- **Bins are struck plaques.** A bin is where a chip pays, and it read as a table header: a pale
+  cell with a hairline rule and a 0.8rem label. The value is now the display face at 1.15rem, the
+  tint is carried further toward the payout colour (0.36 → 0.56) at a higher rest opacity
+  (0.29 → 0.40), and the colour strip is thicker. The lit and target states are clamped so the
+  stronger rest value cannot push opacity past 1.
+- **The board was losing to its own background.** The Möbius band behind the glass covered most
+  of the play area in two saturated washes, and the brass posts sat at almost the same value on
+  top of them. The glass is milkier and more frosted (transmission 0.60 → 0.52, roughness
+  0.20 → 0.32), so the band stays visible as soft colour and the pegs win. The ride still clears
+  the glass, as before.
+- **The rack shows its tier.** A tier lives in the bezel metal and the ring, and at 27px those
+  were a 3px rim, so bronze, silver and gold were one pale disc. The chip is 33px, the bezel and
+  ring bands are wider, and the face is smaller; counts are set in mono.
+- **The Mint has a primary key.** Buy chip, Merge, Upgrades and Contract were four keys of equal
+  weight. The Contract is the Mint's one outward action, so it takes the ink fill that already
+  means "go" on Drop and Enter the Mint.
+
 ### Workshop pictures show what the item does
 
 ![The phone Workshop shelf beside every part, relic and disc picture](workshop-item-art.jpg)
