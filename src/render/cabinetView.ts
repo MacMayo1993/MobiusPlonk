@@ -244,7 +244,9 @@ export function createCabinetView(
     new THREE.PlaneGeometry(boardWidth * 2.6, boardHeight * 1.8),
     backGlowMaterial,
   );
-  backGlow.position.z = -4.2;
+  // Behind the band's far straight, which now runs well back; in front of it the glow would
+  // wash the loop out instead of sitting behind it.
+  backGlow.position.z = -15;
   backGlow.renderOrder = 4;
   root.add(backGlow);
 

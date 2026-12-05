@@ -117,8 +117,13 @@ export function createMobiusBand(
   const xL = -(halfBoard + RAIL_HOUSING);
   const xR = halfBoard + RAIL_HOUSING;
   const z0 = -0.02;
-  const depth = 3.4;
-  const reach = 1.0; // how far each loop bulges out past its rail
+  // The camera sits about 13 world units from the board at a 30° field of view, so a loop only
+  // 3.4 deep barely receded: the band read as standing beside the board rather than running
+  // away behind it, and the twist looked like it was flipping in front of the player. Taken
+  // back past twice the camera's distance, perspective does the work — the back straight is
+  // half the size of the front, and the twist happens near the vanishing point.
+  const depth = 13;
+  const reach = 0.72; // how far each loop bulges out past its rail
   const halfWidth = frame.worldHeight / 2;
   const centreY = 0;
 
