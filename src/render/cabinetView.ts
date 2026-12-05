@@ -132,9 +132,11 @@ export const RAIL_HOUSING = 0.11;
  * cavity just under the lip, so the board is seen through glass and the frame stands proud of
  * it. Without this the frame ended flush with the pin tops and the board read as a flat plate.
  */
-const CASE_BACK = -0.19;
-const CASE_FRONT = 0.3;
+export const CASE_BACK = -0.19;
+export const CASE_FRONT = 0.3;
 const COVER_Z = 0.22;
+/** How far the case stands proud of the board top and bottom; the band's casing matches it. */
+export const CASE_RIM = 0.16;
 /** Thickness of the glass board; its front face is z = 0. */
 export const GLASS = 0.14;
 /** Opacity of the printing on the glass, and of a bin's tint, at rest. */
@@ -257,11 +259,11 @@ export function createCabinetView(
   const capWidth = boardWidth + 2 * RAIL_HOUSING;
   const caseDepth = CASE_FRONT - CASE_BACK;
   const caseZ = (CASE_FRONT + CASE_BACK) / 2;
-  const capGeometry = new THREE.BoxGeometry(capWidth, 0.16, caseDepth);
+  const capGeometry = new THREE.BoxGeometry(capWidth, CASE_RIM, caseDepth);
   const inlayGeometry = new THREE.BoxGeometry(capWidth, 0.014, 0.012);
   for (const sign of [1, -1]) {
     const cap = shadowed(new THREE.Mesh(capGeometry, casePlate), true);
-    cap.position.set(0, sign * (halfHeight + 0.08), caseZ);
+    cap.position.set(0, sign * (halfHeight + CASE_RIM / 2), caseZ);
     // The inlay runs along the front lip of the casing, so the lip has a visible edge.
     const inlay = new THREE.Mesh(inlayGeometry, brass);
     inlay.position.set(0, sign * (halfHeight + 0.08), CASE_FRONT - 0.008);

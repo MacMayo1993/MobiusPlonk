@@ -1,7 +1,7 @@
 import type { ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
 import type { Cabinet, Face, Side } from '../core/index.ts';
-import { RAIL_HOUSING } from './cabinetView.ts';
+import { CASE_BACK, CASE_FRONT, CASE_RIM, RAIL_HOUSING } from './cabinetView.ts';
 import type { CabinetFrame } from './coords.ts';
 import { FACE_COLORS, FACE_GLOW, NEGA_FINISH, PALETTE } from './palette.ts';
 import { glowTexture, shadowTexture, tunnelTexture } from './textures.ts';
@@ -75,11 +75,10 @@ const SAMPLES = 360;
 const ACROSS = 16;
 const TRAIL_SAMPLES = 48;
 /**
- * How far the casing stands off the band on each side. Kept under the rail housing's own
- * thickness, so where the tube meets the board its corners stay inside the case's silhouette
- * rather than flaring past it.
+ * How far the casing stands off the band on each side: half the case's own depth, so where the
+ * tube meets the board the two are exactly as deep as each other.
  */
-const FRAME_DEPTH = 0.1;
+const FRAME_DEPTH = (CASE_FRONT - CASE_BACK) / 2;
 /** How much of the back straight the half-twist occupies, centred on its far midpoint. */
 const TWIST_SPAN = 0.34;
 /**
@@ -120,10 +119,10 @@ export function createMobiusBand(
   const halfBoard = frame.len(cabinet.railRight - cabinet.railLeft) / 2;
   const xL = -(halfBoard + RAIL_HOUSING);
   const xR = halfBoard + RAIL_HOUSING;
-  // Behind the board's case, which runs from z = -0.19 to z = 0.3. Started at -0.02 the band's
-  // mouth sat inside that range, so the tube emerged alongside the case instead of from behind
-  // it and its corners stood out past the board's silhouette.
-  const z0 = -0.3;
+  // Flush with the case, not behind it: the band's mouth is centred on the case's own depth, so
+  // the tube's cross-section at the rails fills the case's cross-section exactly and the two
+  // meet edge to edge at all four corners.
+  const z0 = (CASE_FRONT + CASE_BACK) / 2;
   // The camera sits about 13 world units from the board at a 30° field of view, so a loop only
   // 3.4 deep barely receded: the band read as standing beside the board rather than running
   // away behind it, and the twist looked like it was flipping in front of the player. Taken
@@ -270,10 +269,10 @@ export function createMobiusBand(
   // its edges and open on the outward face, so the band runs through an enclosure and the board
   // is the window in its front straight. This replaces a row of separate frames, which read as
   // loose boxes floating beside the board rather than as one object wrapping the loop.
-  // Seated on the band's own edge rather than standing 0.05 proud of it: the gap left the rim,
-  // the glass and the board's case stacked within a few hundredths at the junction, which is
-  // what was fighting and smearing there. The rim now overlaps the band's edge, as a rim should.
-  const caseLip = halfWidth;
+  // The casing's outer edge, carried out to where the board's case ends, so the tube's top and
+  // bottom line up with the case's top and bottom instead of sitting inside them. The band
+  // itself still ends at halfWidth; CASE_RIM is the rim around it, the same rim the board has.
+  const caseLip = halfWidth + CASE_RIM;
   const casePositions: number[] = [];
   const caseIndices: number[] = [];
   {
