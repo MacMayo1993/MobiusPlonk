@@ -124,7 +124,9 @@ export function createMobiusBand(
   // half the size of the front, and the twist happens near the vanishing point.
   const depth = 13;
   const reach = 0.72; // how far each loop bulges out past its rail
-  const halfWidth = frame.worldHeight / 2;
+  // Narrower than the board is tall, so the casing around it tucks in behind the board's own
+  // case at the rails instead of poking out past it top and bottom.
+  const halfWidth = frame.worldHeight * 0.4;
   const centreY = 0;
 
   // Centreline, sampled densely then resampled by arc length so s is uniform along the band.
@@ -299,6 +301,11 @@ export function createMobiusBand(
         caseIndices.push(a + j, b + j, b + n, a + j, b + n, a + n);
       }
     }
+    // Cap both ends. Left open, the tube showed its cross-section where it met the board's case
+    // and read as a cut pipe rather than as something running on behind it.
+    const tail = SAMPLES * 4;
+    caseIndices.push(0, 1, 2, 0, 2, 3);
+    caseIndices.push(tail, tail + 2, tail + 1, tail, tail + 3, tail + 2);
   }
   const caseGeometry = new THREE.BufferGeometry();
   caseGeometry.setAttribute('position', new THREE.Float32BufferAttribute(casePositions, 3));
@@ -349,6 +356,10 @@ export function createMobiusBand(
           railIndices.push(a + j, b + j, b + n, a + j, b + n, a + n);
         }
       }
+      // Capped at both ends for the same reason as the tube.
+      const tail = base + SAMPLES * 4;
+      railIndices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      railIndices.push(tail, tail + 2, tail + 1, tail, tail + 3, tail + 2);
     }
   }
   const railGeometry = new THREE.BufferGeometry();
