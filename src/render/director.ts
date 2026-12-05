@@ -201,11 +201,10 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'fling': {
-        // Let go: a burst along the way the disc leaves.
-        view.flashPeg(event.pegId, 1.4);
+        // Let go: a small burst where the disc leaves, kept quiet so the throw itself shows.
+        view.flashPeg(event.pegId, 0.9);
         const at = discs.positionOf(event.discId) ?? view.pegPosition(event.pegId);
-        sparks(at.clone(), PART_COLORS.blackHole, 18, 2.2);
-        if (!calm) rig.shake(0.12);
+        sparks(at.clone(), PART_COLORS.blackHole, 8, 1.4);
         break;
       }
       case 'swallow': {
@@ -222,7 +221,9 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'contact': {
-        const part = event.part !== null || event.hazard !== undefined;
+        // A Black Hole's catch is told by the orbit, so it gets a plain strike's effects.
+        const part =
+          (event.part !== null && event.part !== 'blackHole') || event.hazard !== undefined;
         // A strike knocks the peg away from the disc; a pass through an open peg does not.
         const knock = event.passed ? undefined : (discs.positionOf(event.discId) ?? undefined);
         view.flashPeg(event.pegId, part ? 1.5 : 1, knock);
@@ -238,7 +239,7 @@ export function createDirector(options: DirectorOptions): Director {
           sparks(at, view.pegGlow(event.pegId), part ? 20 : 7, part ? 1.8 : 1.1);
         }
         if (calm) break;
-        if (part || event.cash) popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
+        popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
         if (part && !event.passed) rig.shake(0.1);
         break;
       }

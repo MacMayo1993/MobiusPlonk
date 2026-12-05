@@ -56,45 +56,6 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
   const w = canvas.width;
   const h = canvas.height;
 
-  // Interleaved engraved ribbons, printed into the existing glass texture.
-  const middle = (py(cabinet.launchY) + py(cabinet.binTop)) / 2;
-  g.save();
-  g.translate(w / 2, middle);
-  g.rotate(-0.42);
-  for (let line = -6; line <= 6; line++) {
-    g.beginPath();
-    for (let i = 0; i <= 240; i++) {
-      const t = (i / 240) * 2 * Math.PI;
-      const x = w * 0.32 * Math.cos(t) + line * 7 * Math.cos(t / 2) * Math.sin(t);
-      const y = w * 0.14 * Math.sin(2 * t) + line * 7 * Math.sin(t / 2);
-      if (i === 0) g.moveTo(x, y);
-      else g.lineTo(x, y);
-    }
-    g.strokeStyle = Math.abs(line) === 6 ? 'rgba(255,255,255,.48)' : 'rgba(255,255,255,.20)';
-    g.lineWidth = Math.abs(line) === 6 ? 4 : 2;
-    g.stroke();
-  }
-  g.restore();
-  // Stepped corners and paired sidelines frame the field like a pinball backglass.
-  for (const sx of [-1, 1]) {
-    for (const sy of [-1, 1]) {
-      g.save();
-      g.translate(sx === 1 ? 0 : w, sy === 1 ? 0 : h);
-      g.scale(sx, sy);
-      g.strokeStyle = 'rgba(255,255,255,.65)';
-      g.lineWidth = 3;
-      for (const inset of [10, 20]) {
-        g.beginPath();
-        g.moveTo(inset, h * 0.2);
-        g.lineTo(inset, 65 + inset);
-        g.lineTo(65 + inset, inset);
-        g.lineTo(w * 0.23, inset);
-        g.stroke();
-      }
-      g.restore();
-    }
-  }
-
   // Dot field.
   g.fillStyle = 'rgba(255,255,255,0.10)';
   const step = 15 * scale;
@@ -263,23 +224,6 @@ export function chipFaceTexture(
     g.stroke();
   }
 
-  if (!solid) {
-    // Engine-turned rosette around the face mark, inside the tier ring.
-    g.strokeStyle = 'rgba(255,230,165,0.58)';
-    g.lineWidth = 2;
-    g.beginPath();
-    for (let i = 0; i <= 160; i++) {
-      const angle = (i / 160) * Math.PI * 2;
-      const radius = c * (0.48 + 0.075 * Math.cos(8 * angle));
-      const x = c + Math.cos(angle) * radius;
-      const y = c + Math.sin(angle) * radius;
-      if (i === 0) g.moveTo(x, y);
-      else g.lineTo(x, y);
-    }
-    g.closePath();
-    g.stroke();
-  }
-
   // The face's mark: on a solid face only a faint emboss, so the disc reads as all black.
   g.fillStyle = solid ? '#3b3b44' : '#ffffff';
   g.shadowColor = 'rgba(0,0,0,0.35)';
@@ -347,30 +291,13 @@ export function shadowTexture(): THREE.CanvasTexture {
 /** The wall behind the cabinet. */
 export function backdropTexture(): THREE.CanvasTexture {
   const [canvas, g] = surface(512, 512);
-  const pool = g.createRadialGradient(245, 200, 15, 255, 250, 360);
-  pool.addColorStop(0, '#37605a');
-  pool.addColorStop(0.6, '#193c3b');
-  pool.addColorStop(1, '#091d22');
-  g.fillStyle = pool;
+  // A plain wall of warm paper, with a fine grain so it is a surface and not a fill.
+  g.fillStyle = '#e8e1d3';
   g.fillRect(0, 0, 512, 512);
-  // Overlapping scallops form a subtle pressed-metal pattern across the cabinet surround.
-  g.lineWidth = 0.7;
-  g.strokeStyle = 'rgba(208,173,110,0.14)';
-  for (let row = 0; row < 18; row++) {
-    for (let col = -1; col < 10; col++) {
-      const x = col * 64 + (row % 2) * 32;
-      const y = row * 32;
-      for (const r of [22, 27, 32]) {
-        g.beginPath();
-        g.arc(x, y, r, Math.PI, 2 * Math.PI);
-        g.stroke();
-      }
-    }
-  }
   const random = grain(0xd17);
   for (let i = 0; i < 20000; i++) {
     g.fillStyle =
-      random() < 0.5 ? `rgba(255,255,255,${random() * 0.07})` : `rgba(60,45,20,${random() * 0.05})`;
+      random() < 0.5 ? `rgba(255,255,255,${random() * 0.18})` : `rgba(60,45,20,${random() * 0.05})`;
     g.fillRect(random() * 512, random() * 512, 1, 1);
   }
   return colourTexture(canvas);

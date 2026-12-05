@@ -1,15 +1,24 @@
+/*
+ * PLONK interface: enamel and paper. The cabinet stands in a lit room, and the interface is
+ * printed around it: warm paper bars, ink type, and keys that look and feel like physical
+ * buttons (an ink outline and a solid bottom edge that goes down when pressed). No glows, no
+ * gradients, no letter-spaced capitals. Colour carries meaning only: cobalt is chips and the
+ * front face, vermilion is multiplier and the back face, green is money and "go", brass is the
+ * Mint's currency and relics, ink is the action.
+ */
+
 :root {
   /* Surfaces, lightest raised to recessed. The wall matches the 3D room. */
-  --card: #fff4db;
-  --paper: #f1e5cb;
-  --wall: #132e30;
-  --sunk: #e2d1ae;
+  --card: #fffdf8;
+  --paper: #f7f2e8;
+  --wall: #e8e1d3;
+  --sunk: #ebe4d5;
   /* Ink and rules. */
-  --ink: #183736;
-  --ink-2: #36504a;
-  --ink-3: #655f50;
+  --ink: #23211c;
+  --ink-2: #5a554c;
+  --ink-3: #8c8578;
   --rule: #dcd3c2;
-  --rule-2: #bcab85;
+  --rule-2: #c5b9a3;
   /* Spot colours, each with a tint for backgrounds. */
   --cobalt: #1f5ae0;
   --cobalt-deep: #1846b8;
@@ -20,7 +29,7 @@
   --green: #17865a;
   --green-deep: #0f6a46;
   --green-tint: #dbeee3;
-  --brass: #edb85b;
+  --brass: #d4a94f;
   --brass-deep: #8a6116;
   --brass-tint: #f4e7c8;
   --amber: #d9820f;
@@ -31,7 +40,7 @@
   --radius: 8px;
   --radius-lg: 14px;
   /* A key's bottom edge, at rest and pressed. */
-  --edge: inset 0 1px 0 #fff8, 0 2px 0 #534733;
+  --edge: 0 3px 0 var(--ink);
   --edge-down: 0 1px 0 var(--ink);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   color-scheme: light;
@@ -1327,6 +1336,7 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .logo {
+  font-style: italic;
   display: flex;
   margin: 0;
   font-family: var(--display);
@@ -1347,6 +1357,32 @@ body[data-phase='workshop'] .bin-label {
   display: inline-block;
   color: var(--cobalt);
   transform-origin: 50% 55%;
+  animation: plonk-flip 9s var(--ease-out) infinite;
+  animation-delay: calc(var(--i) * 0.11s);
+}
+
+@keyframes plonk-flip {
+  0%,
+  44% {
+    transform: none;
+    color: var(--cobalt);
+  }
+  50% {
+    transform: rotateX(90deg);
+    color: var(--cobalt);
+  }
+  50.01% {
+    color: var(--vermilion);
+  }
+  56%,
+  94% {
+    transform: rotateX(180deg) scaleY(-1);
+    color: var(--vermilion);
+  }
+  100% {
+    transform: rotateX(360deg);
+    color: var(--cobalt);
+  }
 }
 
 .menu-panel {
@@ -1390,6 +1426,7 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .menu-enter-label {
+  font-style: italic;
   flex: none;
   font-family: var(--display);
   font-size: 1.5rem;
@@ -2601,245 +2638,6 @@ body[data-phase='mint'] .bin-label {
 
 .away-note {
   color: var(--ink-2);
-}
-
-/* Pressed enamel rims, engraved tokens and the lacquered control deck. */
-.menu-title,
-.menu-panel,
-#hud-top,
-#hud-bottom {
-  background-color: var(--paper);
-  background-image: linear-gradient(110deg, #fff8 0%, transparent 35%, #96764319 86%);
-  box-shadow:
-    inset 0 -1px #a78956,
-    inset 0 1px #fff9;
-}
-
-.menu-title {
-  background: linear-gradient(130deg, #193f40, #102d31 65%, #245351);
-  box-shadow:
-    inset 0 -1px #e2b565,
-    inset 0 -4px #122b30;
-  padding: max(8px, env(safe-area-inset-top)) 18px 8px;
-}
-
-.logo {
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  font-style: italic;
-  font-size: clamp(2rem, 9vw, 2.9rem);
-  line-height: 1;
-}
-
-.logo::before,
-.logo::after {
-  content: '';
-  width: min(18vw, 92px);
-  height: 8px;
-  border-block: 1px solid #cbac70;
-  background: linear-gradient(90deg, transparent, #d9b577) center / 100% 1px no-repeat;
-  transform: skewX(-32deg);
-}
-
-.logo::after {
-  transform: rotate(180deg) skewX(-32deg);
-}
-
-.logo-letter {
-  color: #ffe1a0;
-  text-shadow: 0 2px #6a4832;
-}
-
-.menu-enter,
-.drop,
-.btn-primary,
-.mint-action.is-open {
-  color: #fff1cf;
-  background: linear-gradient(#34625a, #173e3b);
-  border-color: #162d2a;
-  box-shadow:
-    inset 0 0 0 1px #bc9b61,
-    0 2px #162d2a;
-}
-
-.menu-enter-detail {
-  color: #e4d5ac;
-}
-.menu-enter-label {
-  font-style: italic;
-}
-.menu-enter:hover,
-.btn-primary:hover:not(:disabled),
-.drop:hover:not(:disabled) {
-  background: #34625a;
-}
-
-.rack {
-  padding: 2px;
-  gap: 4px;
-  background: #233c39;
-  border-radius: var(--radius);
-}
-
-.slot,
-.slot.is-empty {
-  background: radial-gradient(ellipse at center, #29433d, #152b29);
-  border: 1px solid #76806a;
-}
-
-.slot-value {
-  color: #fff0c9;
-  bottom: 1px;
-}
-.slot-chip {
-  background: repeating-conic-gradient(from 8deg, var(--metal) 0deg 23deg, #f8d79c 23deg 30deg);
-  box-shadow:
-    inset 0 0 0 1px #fff6,
-    0 2px 0 #101e1a,
-    0 3px 3px #000a;
-}
-
-.mint-action {
-  grid-template-columns: auto auto;
-  justify-content: center;
-  column-gap: 4px;
-  align-items: center;
-}
-.mint-action-detail {
-  grid-column: 1 / -1;
-}
-.mint-action-label {
-  font-size: 0.95rem;
-}
-.mint-action .emblem {
-  width: 15px;
-  height: 15px;
-}
-.mint-buy {
-  background: linear-gradient(#f1cb7c, #dca853);
-}
-
-.emblem {
-  display: block;
-  width: 1.25em;
-  height: 1.25em;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.card-front {
-  background:
-    radial-gradient(ellipse at top, #40726966, transparent 70%),
-    repeating-linear-gradient(130deg, transparent 0 6px, #ffffff05 6px 7px), #193e3c;
-  color: #fff1cd;
-  border-color: #32473b;
-  box-shadow:
-    inset 0 0 0 1px #cfaf70,
-    inset 0 0 0 4px #193a38,
-    inset 0 0 0 5px #71816b,
-    var(--edge);
-  gap: 7px;
-}
-
-.card-name {
-  font-size: 1.02rem;
-  line-height: 1.05;
-}
-.card-front .card-turn {
-  stroke: #e8c991;
-}
-.card-front .card-gem {
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  color: #172d2c;
-  border: 2px solid #e7c78d;
-  box-shadow:
-    inset 0 0 0 2px #312d2877,
-    0 0 0 1px #6a542d,
-    0 3px 2px #082121;
-}
-.card-front .card-gem .emblem {
-  width: 63%;
-  height: 63%;
-}
-.card-relic .card-front .card-gem {
-  border-radius: 34% 50%;
-}
-.card-front:hover {
-  box-shadow:
-    inset 0 0 0 2px #f9d98c,
-    var(--edge);
-}
-.card.is-unavailable .card-front {
-  opacity: 0.76;
-}
-
-.bin-label {
-  color: #f8ebca;
-  background: #112e30eb;
-  border: 1px solid #e3c78e69;
-  border-radius: 4px;
-  text-shadow: none;
-  line-height: 1.1;
-}
-.bin-mult {
-  color: #ffb19a;
-}
-.bin-chips {
-  color: #b9d9ff;
-}
-.bin-cash {
-  color: #a9efc0;
-}
-body[data-phase='mint'] .bin-label {
-  opacity: 0.95;
-}
-
-.banner-ribbon {
-  width: fit-content;
-  max-width: min(100%, 340px);
-  border-width: 1px;
-  padding: 9px 18px 10px;
-  box-shadow:
-    inset 0 0 0 2px #ffffff39,
-    0 3px 0 #172f2f;
-}
-.banner-title {
-  font-size: clamp(1.5rem, 6vw, 2rem);
-}
-.banner-note,
-.banner-detail {
-  margin-top: 3px;
-}
-.modal {
-  border-color: #42625a;
-  box-shadow:
-    inset 0 0 0 1px #ddbb7b,
-    0 12px 32px #061b1bb0;
-}
-.modal-head {
-  background: linear-gradient(110deg, #e5cd9c, var(--card) 80%);
-  border-bottom: 1px solid var(--rule-2);
-}
-.modal-scrim {
-  background: #0b2326ad;
-}
-@media (max-width: 380px) {
-  .mint-action {
-    column-gap: 2px;
-    padding-inline: 2px;
-  }
-  .mint-action .emblem {
-    width: 13px;
-    height: 13px;
-  }
 }
 
 /* ---------------------------------------------------------------- wider screens */

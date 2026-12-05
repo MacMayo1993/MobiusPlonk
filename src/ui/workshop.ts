@@ -1,9 +1,6 @@
-import type { PartId, RelicId } from '../core/index.ts';
-import { emblem } from './emblem.ts';
 import { button, el, money } from './dom.ts';
 
 export interface CardModel {
-  readonly id: PartId | RelicId;
   readonly kind: 'part' | 'relic';
   readonly name: string;
   readonly summary: string;
@@ -108,9 +105,7 @@ function card(model: CardModel | null, hooks: CardHooks): HTMLElement {
 
   const front = button('', 'card-face card-front', () => turn(true));
   front.setAttribute('aria-label', `${kind}: ${model.name}. Show what it does.`);
-  const seal = gem();
-  seal.append(emblem(model.id));
-  front.append(seal, el('span', 'card-name', model.name), turnMark());
+  front.append(gem(), el('span', 'card-name', model.name), turnMark());
 
   const back = el('div', 'card-face card-back');
   back.setAttribute('role', 'group');
@@ -178,7 +173,7 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   const draftTitle = el('h3', 'ws-section');
   const draftRow = el('div', 'cards');
   const shopTitle = el('h3', 'ws-section');
-  shopTitle.textContent = 'Shop';
+  shopTitle.append('Shop', el('span', '', 'Relics last all run; parts go on a peg'));
   const shopRow = el('div', 'cards');
   const scroll = el('div', 'ws-scroll');
   scroll.append(draftTitle, draftRow, shopTitle, shopRow);
@@ -251,7 +246,7 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
       pay.textContent = `+${money(model.pay)} pay`;
       draftTitle.replaceChildren(
         'Draft',
-        el('span', '', model.draftTaken ? 'Taken' : 'Choose one · free'),
+        el('span', '', model.draftTaken ? 'Taken this visit' : 'Take one part, free'),
       );
       draftRow.replaceChildren(...row('draft', model.draft, (i) => handlers.onDraft(i)));
       shopRow.replaceChildren(...row('shop', model.shop, (i) => handlers.onShop(i)));

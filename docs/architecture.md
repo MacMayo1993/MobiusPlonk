@@ -265,14 +265,15 @@ stateDiagram-v2
   into the state in one step: the commit. The meter's zones come from the `aim` stream before
   the drop, so they never depend on how it falls: a crit notch adds a disc, and a red zone
   makes the drop a negadisc, whose payout comes off the round score (floored at zero; its cash
-  still pays). Its sweep speed and zones are changed by High Tension and three relics. The
+  still pays). Red zones are off for now (`content/aim.ts` sets none); `run/redZones.test.ts`
+  switches them on to keep their rules tested. Its sweep speed and zones are changed by High Tension and three relics. The
   presentation times the sweep with `meterPosition` and sends the position on screen. Seeds:
   `drop = deriveSeed(seed, 'drop', round, dropIndex)`; the workshop's offers
   come from `'draft'` and `'shop'` streams keyed by the round they lead into (and the reroll
   count), so they are fixed for a seed and never share a drop's stream.
 - Clearing a round pays `clearCash + cashPerUnusedDrop × drops left` and opens the workshop
   (`run/offers.ts`): three distinct draft parts (one free pick; the first workshop always
-  offers a routing part, and each audit workshop offers physical routing if the board lacks it) and a shop of two unowned relics and one part. A shop part is paid when it
+  offers a routing part, and each audit workshop offers physical routing if the board lacks it) and a shop of two unowned relics (never a shelved one, `SHELVED_RELICS`) and one part. A shop part is paid when it
   is placed, so cancelling a placement costs nothing.
 - `turnMagnet` turns a placed Vane Magnet 45° clockwise (`core/facing.ts`), while aiming, in
   the workshop or while placing; a new magnet faces the nearer rail. The facing is part of the
@@ -366,10 +367,12 @@ models are built in `app/models.ts`, so `ui` imports only `core`.
 | `announce.ts`    | Round intro banners, settle stamps (Round cleared, Out of drops, Contract complete) and toasts                                                                                                                                                                                                                                                     |
 | `screenFlash.ts` | Tints the screen in a face colour from one edge during a crossing (multiplied, like ink)                                                                                                                                                                                                                                                           |
 
-The cabinet uses petrol enamel, gilt engraving and smoked glass. Workshop tokens and Mint
-keys carry stamped symbols. Cobalt and vermilion identify the two faces, green indicates cash,
-and brass identifies Mint currency and relics. Alegreya Sans is bundled locally for the UI,
-wordmark and meter. Routine peg strikes flash on the board while the HUD tracks their score.
+`styles.css` holds the whole look, enamel and paper: warm paper bars and cards, ink type and
+outlines, and keys with a solid bottom edge that goes down when pressed. No glows, gradients or
+letter-spaced capitals. Alegreya Sans sets the wordmark, names, counters, key hints and drop meter.
+The font files ship with the game. Colour carries
+meaning only: cobalt for chips and the front face, vermilion for multiplier and the back face,
+green for money and go, brass for the Mint's currency and relics, ink for the action.
 
 Controls are at least 44 px and keyboard play works throughout (GDD §8): Space (or a tap on the
 board) stops the drop meter or skips, arrows choose a socket (or the Mint's chute), Enter places,

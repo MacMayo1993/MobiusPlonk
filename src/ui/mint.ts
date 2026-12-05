@@ -1,4 +1,3 @@
-import { emblem } from './emblem.ts';
 import { bump, button, el } from './dom.ts';
 
 /**
@@ -163,10 +162,6 @@ export function mountMint(handlers: MintHandlers): MintView {
   const contractDetail = el('span', 'mint-action-detail');
   contract.append(el('span', 'mint-action-label', 'Contract'), contractDetail);
   const actions = el('div', 'mint-actions');
-  buyChip.prepend(emblem('extraToken'));
-  mergeBest.prepend(emblem('merge'));
-  upgradesToggle.prepend(emblem('upgrades'));
-  contract.prepend(emblem('contract'));
   actions.append(buyChip, mergeBest, upgradesToggle, contract);
 
   const drawer = el('section', 'mint-drawer');
