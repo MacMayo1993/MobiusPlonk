@@ -15,6 +15,8 @@ import type { Side } from './cabinet.ts';
 import type { HazardId } from './content/hazards.ts';
 import type { PartId } from './content/parts.ts';
 import type { RelicId } from './content/relics.ts';
+import type { BoardMemory } from './run/state.ts';
+import type { DiscId } from './content/discs.ts';
 import type { DropTally, ScoreOp, Settlement } from './scoring.ts';
 
 /** 0 = cobalt (one punched dot), 1 = vermilion (two stamped bars). */
@@ -53,10 +55,13 @@ export type LedgerEvent =
       readonly hazard?: HazardId;
       readonly face: Face;
       readonly passed: boolean;
+      readonly pegMemory?: number;
+      readonly held?: true;
     })
   /** A Black Hole let go of a disc it had whipped round (its contact event marks the capture). */
   | {
       readonly kind: 'fling';
+      readonly spring?: true;
       readonly tick: number;
       readonly discId: number;
       readonly pegId: number;
@@ -81,6 +86,9 @@ export type LedgerEvent =
   /** A physical seam crossing: the disc left through one rail and entered the other. */
   | (Scored & {
       readonly kind: 'cross';
+      readonly special?: DiscId;
+      readonly mark?: number;
+      readonly bankShot?: true;
       readonly negadisc?: true;
       readonly tick: number;
       readonly discId: number;
@@ -127,6 +135,7 @@ export type LedgerEvent =
     })
   | (Scored & {
       readonly kind: 'bin';
+      readonly copyStamp?: true;
       readonly tick: number;
       readonly discId: number;
       readonly row: BinRow;
@@ -143,6 +152,11 @@ export type LedgerEvent =
 
 /** Disc state per simulation tick, for playback. Render-only, so Float32 is fine. */
 export interface DiscTrack {
+  readonly special?: DiscId;
+  readonly marks?: readonly { tick: number; value: number }[];
+  readonly groundedAt?: number;
+  readonly recapturedAt?: number;
+  readonly bankChanges?: readonly { tick: number; active: boolean }[];
   readonly discId: number;
   /** Tick of the first sample; sample i is at tick `startTick + i`. */
   readonly startTick: number;
@@ -165,6 +179,7 @@ export interface DropStats {
 }
 
 export interface DropResult {
+  readonly memory: BoardMemory;
   readonly ledger: readonly LedgerEvent[];
   readonly tracks: readonly DiscTrack[];
   readonly settlement: Settlement;

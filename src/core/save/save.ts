@@ -5,6 +5,7 @@
  */
 
 import { buildPegs, cabinetById } from '../cabinet.ts';
+import { DISCS } from '../content/discs.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
 import { RELICS, type RelicId } from '../content/relics.ts';
@@ -22,10 +23,17 @@ export interface SaveFile {
   readonly rulesVersion: string;
   readonly run: RunState | null;
   readonly mintBrassEarned: number;
+  readonly sealsEarned: number;
 }
 
-export function encodeRun(run: RunState | null, mintBrassEarned = 0): string {
-  const file: SaveFile = { schema: SAVE_SCHEMA, rulesVersion: RULES_VERSION, run, mintBrassEarned };
+export function encodeRun(run: RunState | null, mintBrassEarned = 0, sealsEarned = 0): string {
+  const file: SaveFile = {
+    schema: SAVE_SCHEMA,
+    rulesVersion: RULES_VERSION,
+    run,
+    mintBrassEarned,
+    sealsEarned,
+  };
   return JSON.stringify(file);
 }
 
@@ -45,21 +53,23 @@ const isRelic = (value: unknown): value is RelicId =>
 const everyIs = (value: unknown, check: (item: unknown) => boolean): boolean =>
   Array.isArray(value) && value.every(check);
 
-/** Lifetime Contract brass survives the end of a run. Old saves start earning at their next clear. */
-export function decodeMintBrassEarned(text: string | null): number {
+/** Cumulative Contract rewards survive the end of the run. Missing counters start at zero. */
+export function decodeRewardEarned(
+  text: string | null,
+  field: 'mintBrassEarned' | 'sealsEarned',
+): number {
   try {
     const file: unknown = JSON.parse(text ?? 'null');
-    if (
-      isRecord(file) &&
-      isCount(file.mintBrassEarned) &&
-      Number.isSafeInteger(file.mintBrassEarned)
-    )
-      return file.mintBrassEarned;
+    if (isRecord(file) && isCount(file[field]) && Number.isSafeInteger(file[field]))
+      return file[field];
   } catch {
     // An unreadable save carries no reward.
   }
   return 0;
 }
+
+export const decodeMintBrassEarned = (text: string | null): number =>
+  decodeRewardEarned(text, 'mintBrassEarned');
 
 /** The run in `text`, or null if it is not a save this version can continue. */
 export function decodeRun(text: string): RunState | null {
@@ -75,6 +85,31 @@ export function decodeRun(text: string): RunState | null {
   const cabinet = typeof run.cabinetId === 'string' ? cabinetById(run.cabinetId) : undefined;
   if (!cabinet) return null;
   const pegCount = buildPegs(cabinet).length;
+  const slabOk = (s: unknown) => isCount(s) && s < cabinet.bins.length * 2;
+  const newFieldsOk = (value: Record<string, unknown>) => {
+    if (
+      value.loadedDisc != null &&
+      (typeof value.loadedDisc !== 'string' || !Object.hasOwn(DISCS, value.loadedDisc))
+    )
+      return false;
+    const mem = value.boardMemory;
+    if (mem === undefined) return true;
+    return (
+      isRecord(mem) &&
+      (mem.lastSlab === null || slabOk(mem.lastSlab)) &&
+      typeof mem.grounded === 'boolean' &&
+      everyIs(mem.lit, slabOk) &&
+      isRecord(mem.pegs) &&
+      Object.entries(mem.pegs).every(
+        ([key, n]) =>
+          isCount(Number(key)) &&
+          String(Number(key)) === key &&
+          Number(key) < pegCount &&
+          Number.isSafeInteger(n),
+      )
+    );
+  };
+  if (!newFieldsOk(run)) return null;
   const counts = ['seed', 'round', 'roundScore', 'dropsLeft', 'dropIndex', 'cash', 'roundsCleared'];
   if (!counts.every((key) => isCount(run[key]))) return null;
   if (!PHASES.includes(run.phase as Phase) || typeof run.won !== 'boolean') return null;
@@ -114,6 +149,7 @@ export function decodeRun(text: string): RunState | null {
   // Undo copies a snapshot straight back into the run, so each one must be a valid workshop.
   const snapshotOk = (snapshot: unknown): boolean =>
     isRecord(snapshot) &&
+    newFieldsOk(snapshot) &&
     isCount(snapshot.cash) &&
     everyIs(snapshot.placements, placementOk) &&
     everyIs(snapshot.relics, isRelic) &&

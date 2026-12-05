@@ -5,6 +5,7 @@ export * from './cabinet.ts';
 export * from './events.ts';
 export * from './content/rules.ts';
 export * from './content/parts.ts';
+export * from './content/discs.ts';
 export * from './content/hazards.ts';
 export * from './facing.ts';
 export * from './content/relics.ts';

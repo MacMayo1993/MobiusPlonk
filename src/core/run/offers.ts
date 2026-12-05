@@ -5,7 +5,7 @@
 
 import { DRAFT, ECONOMY } from '../content/contract.ts';
 import { PART_IDS, type PartId } from '../content/parts.ts';
-import { RELIC_IDS, SHELVED_RELICS, type RelicId } from '../content/relics.ts';
+import { RELIC_IDS, type RelicId } from '../content/relics.ts';
 import { createRng, deriveSeed } from '../rng.ts';
 import { roundInfo, type Placement } from './state.ts';
 
@@ -36,7 +36,7 @@ export function draftOffers(
   return picks;
 }
 
-/** Two different unowned relics (while any are left, and none that are shelved) and one part. */
+/** Two different unowned relics (while any are left) and one part. */
 export function shopStock(
   seed: number,
   nextRound: number,
@@ -45,7 +45,7 @@ export function shopStock(
 ): { relics: RelicId[]; part: PartId } {
   const rng = createRng(deriveSeed(seed, 'shop', nextRound, rerolls));
   const relics = rng
-    .shuffle(RELIC_IDS.filter((relic) => !owned.includes(relic) && !SHELVED_RELICS.includes(relic)))
+    .shuffle(RELIC_IDS.filter((relic) => !owned.includes(relic)))
     .slice(0, ECONOMY.shopRelics);
   return { relics, part: rng.pick(PART_IDS) };
 }

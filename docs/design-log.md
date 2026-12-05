@@ -6,6 +6,41 @@ two disagree.
 
 ## 2026-12-05
 
+### Contract seals and the Mint shop (rules 0.11.0)
+
+A clear pays one seal plus the round number, capped at ten seals per clear in both Contract and Endless. Workshop cash still pays separately. Existing brass and previously earned brass awaiting a deposit keep their value. New clears go to a separate seal wallet after the Contract save succeeds.
+
+| Purchase           | Seal price | Mine effect                                                                                                                                                                     |
+| ------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Disc stamp         | 4 / 8 / 12 | Three permanent ranks. Each adds 2 brass per chip released, including the second chip during double discs.                                                                      |
+| Aurora / Porcelain | 3 / 5      | Permanent finishes, equip or switch back to tier metal for free.                                                                                                                |
+| Double discs       | 2          | Two discs launch from each occupied rack slot per drop for two real hours. Away earnings use the two-disc calibration only for time within the boost and the ordinary away cap. |
+
+### Workshop discs, pegs and relics (rules 0.10.0)
+
+The Workshop now stocks four single-use discs. One purchase loads the lead chip of the next drop. Extra chips from a crit, Twin Hopper or Splitter Prism keep their ordinary finish. Undo refunds the purchase, and continuing a saved Contract keeps the loaded chip.
+
+| Disc        | Price | Effect                                                                                        |
+| ----------- | ----- | --------------------------------------------------------------------------------------------- |
+| Carbon Copy | $3    | Stamps the first scoring peg and repeats its chips and multiplier operations on landing.      |
+| Flywheel    | $3    | Spends one of three spokes on each of its first three hits for +15 chips and a sideways kick. |
+| Washer      | $4    | Passes straight through the first peg and takes its contact reward.                           |
+| Loaded Die  | $4    | Cycles from one through six on bounces. Landing pays 10 chips per pip, or 80 on six.          |
+
+| Peg        | Price | Effect                                                                                 |
+| ---------- | ----- | -------------------------------------------------------------------------------------- |
+| Turnstile  | $5    | Alternates left and right kicks. Its arrow remembers the next direction between drops. |
+| Spring Cup | $5    | Holds a chip for 0.2 seconds and launches it against gravity, once per chip per cup.   |
+| Escrow Peg | $5    | Banks 15 chips each hit. The opposite face collects the pot including its own deposit. |
+| Bank Shot  | $4    | Cross a rail before three further contacts to collect 50 chips.                        |
+
+| Relic           | Price | Effect                                                                                                                        |
+| --------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Looking Glass   | $7    | The last landing lights the mirrored slab on the opposite row. Landing there next drop multiplies the net payout by 1.5 once. |
+| Full House      | $7    | Landing on the fourth distinct slab in a round earns $5 and 60 chips.                                                         |
+| Grounding Strap | $6    | The first disc ejected by a Rift each round loses its black finish at the far rail and earns ordinary points again.           |
+| Bookends        | $7    | Ordinary discs landing on both rows in one drop add 1.00 multiplier once.                                                     |
+
 ### Rifts eject negadiscs (rules 0.9.0)
 
 A Rift halves the multiplier on contact and sends the disc through the nearest rail.

@@ -5,6 +5,7 @@
 
 import { buildPegs, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
 import { ECONOMY, ENDLESS, ROUNDS, type RoundRuleId } from '../content/contract.ts';
+import type { DiscId } from '../content/discs.ts';
 import type { HazardId } from '../content/hazards.ts';
 import type { PartId } from '../content/parts.ts';
 import { RELICS, type RelicId } from '../content/relics.ts';
@@ -34,6 +35,8 @@ export interface Pending {
 
 /** What undo restores: everything a workshop action can change. */
 export interface WorkshopSnapshot {
+  readonly loadedDisc?: DiscId | null;
+  readonly boardMemory?: BoardMemory;
   readonly cash: number;
   readonly placements: readonly Placement[];
   readonly relics: readonly RelicId[];
@@ -69,7 +72,18 @@ export interface RunStats {
   readonly cashEarned: number;
 }
 
+export interface BoardMemory {
+  /** Turnstile direction (0/1) or Escrow chips, signed by the depositing face. */
+  readonly pegs: Readonly<Record<number, number>>;
+  readonly lastSlab: number | null;
+  readonly lit: readonly number[];
+  readonly grounded: boolean;
+}
+export const EMPTY_BOARD: BoardMemory = { pegs: {}, lastSlab: null, lit: [], grounded: false };
+
 export interface RunState {
+  readonly boardMemory?: BoardMemory;
+  readonly loadedDisc?: DiscId | null;
   readonly seed: number;
   readonly cabinetId: string;
   readonly phase: Phase;

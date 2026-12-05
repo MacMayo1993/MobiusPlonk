@@ -1,6 +1,6 @@
 import { playWidth, type Cabinet, type DiscTrack, type DropResult } from '../core/index.ts';
 import type { DiscState } from './discsView.ts';
-import { NEGA_FINISH } from './palette.ts';
+import { trackFinish } from './finishes.ts';
 
 interface DisplayTrack {
   readonly track: DiscTrack;
@@ -31,8 +31,7 @@ export function prepareTracks(
     // the track's final coordinates wherever the disc fits on that slab.
     const x = Math.max(left + inset, Math.min(left + width - inset, track.xs.at(-1)!));
     const y = Math.max(top + inset, Math.min(bottom - inset, track.ys.at(-1)!));
-    const skin =
-      track.negadiscFrom !== undefined && bin.tick >= track.negadiscFrom ? NEGA_FINISH : finish;
+    const skin = trackFinish(track, bin.tick, finish);
     const state: DiscState = {
       id,
       x,
@@ -68,12 +67,14 @@ export function sampleTracks(
       y1 = track.ys[j]!;
     // A seam crossing is a cut, never a sweep through the middle of the board.
     const cut = Math.abs(x1 - x0) > 100;
-    const skin =
-      track.negadiscFrom !== undefined && tick >= track.negadiscFrom ? NEGA_FINISH : finish;
+    const skin = trackFinish(track, tick, finish);
     out.push({
       id,
       x: cut ? (f < 0.5 ? x0 : x1) : x0 + (x1 - x0) * f,
       y: cut ? (f < 0.5 ? y0 : y1) : y0 + (y1 - y0) * f,
+      ...(track.bankChanges?.findLast((change) => change.tick <= tick)?.active
+        ? { banked: true }
+        : {}),
       face: track.faces[f < 0.5 ? i : j] === 1 ? 1 : 0,
       ...(skin !== undefined ? { finish: skin } : {}),
     });

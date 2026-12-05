@@ -20,6 +20,7 @@ import {
   type PartId,
   type Side,
 } from '../core/index.ts';
+import type { ChipFinish } from './finishes.ts';
 import { SLAB_Z, type CabinetFrame } from './coords.ts';
 import { CHIP_GROW, DISC_Z } from './discsView.ts';
 import { createPegFlares } from './fx/pegFlares.ts';
@@ -61,11 +62,14 @@ export interface CabinetView {
   setIdleCount(count: number): void;
   setIdleDiscVisible(visible: boolean): void;
   /** The idle disc's finish: a Mint tier, a negadisc, or undefined for the Contract chip. */
-  setIdleFinish(finish: number | undefined): void;
+  setIdleFinish(finish: ChipFinish | undefined): void;
   setPlacements(placements: ReadonlyMap<number, PartId>): void;
   /** Which way each Vane Magnet points (missing: its default, the nearer rail). */
   setFacing(facing: ReadonlyMap<number, Facing>): void;
   /** The hazards the house planted this round. */
+  setPegMemory(id: number, value: number): void;
+  setSlabs(target: number | null, lit: readonly number[]): void;
+  holdSpring(id: number, held: boolean): void;
   setHazards(hazards: ReadonlyMap<number, HazardId>): void;
   /**
    * Light a peg up: it glows white-hot in its colour and a ripple runs out from it. Strength 1
@@ -98,7 +102,7 @@ export interface SocketMark {
 export interface CabinetViewOptions {
   readonly prefs: Prefs;
   /** Builds a disc mesh (shared with drop playback so both look the same). */
-  readonly makeDisc: (finish?: number) => THREE.Object3D;
+  readonly makeDisc: (finish?: ChipFinish) => THREE.Object3D;
 }
 
 interface Rail {
@@ -109,6 +113,9 @@ interface Rail {
 }
 
 interface Bin {
+  readonly label: HTMLElement;
+  lit: boolean;
+  target: boolean;
   readonly tile: THREE.MeshStandardMaterial;
   readonly centre: THREE.Vector3;
   glow: number;
@@ -369,6 +376,21 @@ export function createCabinetView(
   const pegMarks = createPegMarks(pegPositions, capRadius, crownZ + 0.01);
   root.add(shadows, posts, jewels, splitJewels, gateRings, halos, flares.root, pegMarks.root);
 
+  const badges = new Map<number, CSS2DObject>();
+  const badgeSymbol = (part: PartId | undefined, value: number) => {
+    switch (part) {
+      case 'turnstile':
+        return '➜';
+      case 'springCup':
+        return '≋';
+      case 'escrowPeg':
+        return String(Math.abs(value));
+      case 'bankShot':
+        return '↗';
+      default:
+        return '';
+    }
+  };
   const parts: (PartId | undefined)[] = pegs.map(() => undefined);
   const facings: (Facing | undefined)[] = pegs.map(() => undefined);
   const hazards: (HazardId | undefined)[] = pegs.map(() => undefined);
@@ -604,6 +626,9 @@ export function createCabinetView(
       root.add(panel, glint, stripMesh);
       bins[row].push({
         tile,
+        label,
+        lit: false,
+        target: false,
         centre: new THREE.Vector3(x, centreY, DISC_Z),
         glow: 0,
       });
@@ -639,7 +664,7 @@ export function createCabinetView(
   // Idle discs over the selected chute or meter position (several side by side for a Twin
   // Hopper drop or a crit), an aiming beam down the glass, and a soft shadow under them.
   const IDLE_MAX = 3;
-  let idleFinish: number | undefined;
+  let idleFinish: ChipFinish | undefined;
   let idleDiscs = Array.from({ length: IDLE_MAX }, () => options.makeDisc());
   let idleCount = 1;
   const idleSpacing = len(2 * PHYSICS.hopperOffset);
@@ -761,8 +786,8 @@ export function createCabinetView(
     setIdleFinish(finish) {
       if (finish === idleFinish) return;
       idleFinish = finish;
-      const next = idleDiscs.map((old) => {
-        const disc = options.makeDisc(finish);
+      const next = idleDiscs.map((old, i) => {
+        const disc = options.makeDisc(typeof finish === 'string' && i > 0 ? undefined : finish);
         disc.position.copy(old.position);
         disc.rotation.copy(old.rotation);
         disc.visible = old.visible;
@@ -772,9 +797,51 @@ export function createCabinetView(
       idle.add(...next);
       idleDiscs = next;
     },
+    setSlabs(target, lit) {
+      for (const row of ['top', 'bottom'] as const) {
+        bins[row].forEach((bin, index) => {
+          const slab = index + (row === 'top' ? cabinet.bins.length : 0);
+          bin.target = target === slab;
+          bin.lit = lit.includes(slab);
+          bin.label.classList.toggle('mirror-slab', bin.target);
+          bin.label.classList.toggle('house-slab', bin.lit);
+          bin.tile.emissive.setHex(bin.target ? 0xe6af28 : bin.lit ? 0x48bba0 : 0);
+          bin.tile.emissiveIntensity = bin.target ? 0.65 : 0.32;
+        });
+      }
+    },
+    setPegMemory(id, value) {
+      const badge = badges.get(id);
+      const glyph = badge?.element.firstElementChild;
+      if (!glyph || !badge) return;
+      glyph.textContent = badgeSymbol(parts[id], value);
+      badge.element.classList.toggle('points-left', parts[id] === 'turnstile' && value === 0);
+      badge.element.classList.toggle('vermilion-pot', parts[id] === 'escrowPeg' && value < 0);
+    },
+    holdSpring(id, held) {
+      badges.get(id)?.element.classList.toggle('compressed', held);
+    },
     setPlacements(placements) {
       for (const peg of pegs) {
         parts[peg.id] = placements.get(peg.id);
+        const symbol = badgeSymbol(parts[peg.id], 0);
+        const old = badges.get(peg.id);
+        if (old) {
+          old.removeFromParent();
+          badges.delete(peg.id);
+        }
+        if (symbol) {
+          const label = document.createElement('span');
+          label.className = 'peg-badge';
+          label.classList.toggle('points-left', parts[peg.id] === 'turnstile');
+          const glyph = document.createElement('span');
+          glyph.textContent = symbol;
+          label.append(glyph);
+          const badge = new CSS2DObject(label);
+          badge.position.copy(pegPositions[peg.id]!).setZ(crownZ + 0.09);
+          root.add(badge);
+          badges.set(peg.id, badge);
+        }
         placePeg(peg.id);
         pegMarks.set(peg.id, markFor(peg.id));
       }
@@ -895,7 +962,7 @@ export function createCabinetView(
       for (const row of ['top', 'bottom'] as const) {
         for (const bin of bins[row]) {
           bin.glow = Math.max(0, bin.glow - dt * 1.2);
-          bin.tile.opacity = BIN_REST + bin.glow * 0.45;
+          bin.tile.opacity = BIN_REST + bin.glow * 0.45 + (bin.target ? 0.2 : bin.lit ? 0.1 : 0);
         }
       }
 

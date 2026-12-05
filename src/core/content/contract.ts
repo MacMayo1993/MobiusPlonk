@@ -84,8 +84,7 @@ export const ROUND_RULES = {
 export const ECONOMY = {
   dropsPerRound: 5,
   startingCash: 4,
-  /** Each completed quota pays permanent Mint brass. */
-  quotaPointsPerBrass: 5,
+  maxSealsPerClear: 10,
   /** Workshop pay on clearing a round: this, plus `cashPerUnusedDrop` for each drop left. */
   clearCash: 4,
   cashPerUnusedDrop: 1,
@@ -112,9 +111,11 @@ export const DRAFT = {
     'splitterPrism',
     'vaneMagnet',
     'blackHole',
+    'turnstile',
+    'springCup',
   ],
   /** Parts that send a disc through a rail. Offered before the audit round if the board has none. */
-  physicalRouting: ['seamMagnet', 'chiralBumper', 'vaneMagnet'],
+  physicalRouting: ['seamMagnet', 'chiralBumper', 'vaneMagnet', 'turnstile'],
   /** The workshop (by the round it leads into) that must offer a routing part. */
   routingRound: 2,
 } as const satisfies {

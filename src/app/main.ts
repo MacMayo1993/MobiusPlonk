@@ -1,3 +1,5 @@
+import { sealShop } from '../ui/sealShop.ts';
+import { specialFinish } from '../render/finishes.ts';
 import {
   chuteX,
   displacedBy,
@@ -32,7 +34,13 @@ import {
 import type * as THREE from 'three';
 import { createHaptics } from '../audio/haptics.ts';
 import { createSound, type UiCue } from '../audio/sound.ts';
-import { hopperInterval, levelFor, findMerge, type MintCommand } from '../meta/mint.ts';
+import {
+  doubleActive,
+  hopperInterval,
+  levelFor,
+  findMerge,
+  type MintCommand,
+} from '../meta/mint.ts';
 import { createCabinetView } from '../render/cabinetView.ts';
 import { cabinetFrame } from '../render/coords.ts';
 import { createDirector } from '../render/director.ts';
@@ -42,7 +50,7 @@ import { createMotes } from '../render/fx/motes.ts';
 import { createParticles } from '../render/fx/particles.ts';
 import { createPopups } from '../render/fx/popups.ts';
 import { createMobiusBand } from '../render/mobiusBand.ts';
-import { NEGA_FINISH, PART_COLORS } from '../render/palette.ts';
+import { mintFinish, NEGA_FINISH, PART_COLORS } from '../render/palette.ts';
 import { nearestByX, nearestPeg, screenDistance } from '../render/picking.ts';
 import { createPlayback } from '../render/playback.ts';
 import type { Prefs } from '../render/prefs.ts';
@@ -288,6 +296,7 @@ function main(): void {
   );
   const workshop = mountWorkshop({
     onDraft: (index) => command({ type: 'pickDraft', index }, 'click'),
+    onDisc: (disc) => command({ type: 'buyDisc', disc }, 'buy'),
     onShop: (index) => {
       const w = shown?.workshop;
       if (!w) return;
@@ -326,6 +335,18 @@ function main(): void {
     onMove: (from, to) => mintCommand({ type: 'move', from, to }, 'click'),
     onUpgrade: (id) => mintCommand({ type: UPGRADE_COMMANDS[id] }, 'buy'),
     onContract: () => openContracts(),
+    onSealShop: () => {
+      const shop = sealShop(
+        () => mint.state(),
+        (cmd) => mintCommand(cmd, 'buy'),
+      );
+      const timer = window.setInterval(shop.update, 1000);
+      modals.open({
+        title: 'Seal shop',
+        body: shop.body,
+        onClose: () => window.clearInterval(timer),
+      });
+    },
   });
   document.getElementById('hud-top')!.append(mintView.top);
   bottom.append(mintView.bottom);
@@ -341,6 +362,8 @@ function main(): void {
   const pendingPart = (): PartId | null =>
     shown?.phase === 'placing' ? (shown.workshop?.pending?.part ?? null) : null;
 
+  let memoryKey = '';
+  let liveLit: number[] = [];
   const syncBoard = (): void => {
     const placements =
       mode === 'mint'
@@ -363,6 +386,26 @@ function main(): void {
       view.setFacing(facing);
       view.setHazards(hazards);
     }
+    const memory = run?.boardMemory;
+    const flags = run?.relics ?? [];
+    const last = memory?.lastSlab;
+    const target =
+      flags.includes('lookingGlass') && last != null ? 2 * cabinet.bins.length - 1 - last : null;
+    const lit = flags.includes('fullHouse')
+      ? playing === 'run'
+        ? liveLit
+        : (memory?.lit ?? [])
+      : [];
+    const memorySignature = [key, JSON.stringify(memory?.pegs), target, lit.join(',')].join('|');
+    if (memoryKey !== memorySignature) {
+      if (memoryKey.split('|')[0] !== key || playing !== 'run') {
+        for (const [id, part] of placements)
+          if (part === 'turnstile' || part === 'escrowPeg')
+            view.setPegMemory(id, memory?.pegs[id] ?? 0);
+      }
+      view.setSlabs(target, lit);
+      memoryKey = memorySignature;
+    }
     const part = pendingPart();
     const nextSockets = part ? `${part}|${key}` : '';
     if (nextSockets !== socketsKey) {
@@ -384,7 +427,9 @@ function main(): void {
       const next = nextSlot();
       view.setSelectedChute(mint.state().chute);
       view.setIdleDiscVisible(next !== null);
-      if (next !== null) view.setIdleFinish(mint.state().rack[next] ?? undefined);
+      if (next !== null)
+        view.setIdleFinish(mintFinish(mint.state().rack[next]!, mint.state().skin));
+      view.setIdleCount(doubleActive(mint.state(), Date.now()) ? 2 : 1);
     } else {
       if (!meter) {
         view.setIdleFinish(undefined);
@@ -422,7 +467,13 @@ function main(): void {
     meterZone = zoneAt(meter, meterAt);
     view.setMeterPosition(meterAt);
     view.setIdleZone(meterZone);
-    view.setIdleFinish(meterZone === 'red' ? NEGA_FINISH : undefined);
+    view.setIdleFinish(
+      meterZone === 'red'
+        ? NEGA_FINISH
+        : shown.loadedDisc
+          ? specialFinish(shown.loadedDisc)
+          : undefined,
+    );
     view.setIdleCount(discsForDrop(shown) + (meterZone === 'crit' ? 1 : 0));
     aim.setMeterAt(meterAt, meterZone);
   }
@@ -485,6 +536,13 @@ function main(): void {
   // Drops
   const onEvent = (event: LedgerEvent): void => {
     if ('after' in event) tally = event.after;
+    if (skipping && event.kind === 'fling' && event.spring) view.holdSpring(event.pegId, false);
+    if (event.kind === 'contact' && event.pegMemory !== undefined)
+      view.setPegMemory(event.pegId, event.pegMemory);
+    if (event.kind === 'bin' && playing === 'run' && shown?.relics.includes('fullHouse')) {
+      const slab = event.bin + (event.row === 'top' ? cabinet.bins.length : 0);
+      if (!liveLit.includes(slab)) liveLit.push(slab);
+    }
     if (event.kind === 'cross') audited = true;
     if (!skipping) {
       director.onEvent(event);
@@ -512,11 +570,12 @@ function main(): void {
       return;
     }
     const drop = result.drop;
-    const brass = brassText(result.mintBrass ?? 0);
+    const seals = result.seals ?? 0;
     const rewardLabel = result.rewardPendingSave
-      ? `${brass} brass pending save`
-      : `+${brass} Mint brass`;
+      ? `${seals} seals pending save`
+      : `+${seals} seals`;
     const zone = result.aim?.zone ?? null;
+    liveLit = [...(before.boardMemory?.lit ?? [])];
     playing = 'run';
     tally = START_TALLY;
     nega = zone === 'red';
@@ -859,7 +918,7 @@ function main(): void {
       chute: state.chute,
       chutes: cabinet.chutes,
       action: nextSlot() === null ? 'wait' : 'drop',
-      twin: false,
+      twin: doubleActive(state, Date.now()),
       chutesEnabled: true,
     });
     mintView.update(
@@ -913,11 +972,11 @@ function main(): void {
     const slot = nextSlot();
     if (slot === null) return;
     const tier = mint.state().rack[slot]!;
-    const result = mint.dispatch({ type: 'drop', slot });
+    const result = mint.dispatch({ type: 'drop', slot, now: Date.now() });
     if (result.rejected || !result.drop || result.brass === undefined) return;
     lastSlot = slot;
     hopperWait = hopperInterval(mint.state().hopperLevel) / 1000;
-    const lane = flights.launch(result.drop, tier, {
+    const lane = flights.launch(result.drop, mintFinish(tier, result.state.skin), {
       onEvent: (event, at) => {
         director.onEvent(event);
         if (event.kind === 'bin') landingAt.set(at, view.binPosition(event.row, event.bin));

@@ -1,5 +1,13 @@
+import { PART_COLORS } from './palette.ts';
 import * as THREE from 'three';
-import { buildPegs, chuteX, type Cabinet, type Face } from '../core/index.ts';
+import {
+  PART_IDS,
+  type DiscId,
+  buildPegs,
+  chuteX,
+  type Cabinet,
+  type Face,
+} from '../core/index.ts';
 import type { CabinetFrame } from './coords.ts';
 
 /**
@@ -173,6 +181,8 @@ export function chipFaceTexture(
   ring: readonly string[] = ['#f0c46a'],
   /** Paint the face this colour instead of cobalt or vermilion (the solid black negadisc). */
   solid?: string,
+  design?: DiscId,
+  mark = 0,
 ): THREE.CanvasTexture {
   const size = 256;
   const c = size / 2;
@@ -228,7 +238,40 @@ export function chipFaceTexture(
   g.fillStyle = solid ? '#3b3b44' : '#ffffff';
   g.shadowColor = 'rgba(0,0,0,0.35)';
   g.shadowBlur = 6;
-  if (face === 0) {
+  if (design === 'loadedDie') {
+    const n = Math.max(1, mark);
+    const pips: number[][] = [];
+    if (n % 2 === 1) pips.push([0, 0]);
+    if (n >= 2) pips.push([-1, -1], [1, 1]);
+    if (n >= 4) pips.push([1, -1], [-1, 1]);
+    if (n === 6) pips.push([-1, 0], [1, 0]);
+    for (const [x, y] of pips) {
+      g.beginPath();
+      g.arc(c + x! * c * 0.32, c + y! * c * 0.32, c * 0.115, 0, Math.PI * 2);
+      g.fill();
+    }
+  } else if (design === 'flywheel') {
+    for (let i = 0; i < 3; i++) {
+      g.save();
+      g.translate(c, c);
+      g.rotate((i * 2 * Math.PI) / 3);
+      g.fillStyle = i < mark ? '#fff0a4' : '#433f45';
+      g.fillRect(-c * 0.1, -c * 0.55, c * 0.2, c * 0.55);
+      g.restore();
+    }
+  } else if (design === 'carbonCopy') {
+    const part = PART_IDS[mark - 2];
+    g.strokeStyle = '#fbecbe';
+    g.lineWidth = 8;
+    g.strokeRect(c * 0.54, c * 0.56, c * 0.72, c * 0.72);
+    g.fillStyle = part
+      ? '#' + PART_COLORS[part].toString(16).padStart(6, '0')
+      : mark
+        ? '#f3c774'
+        : '#524e5a';
+    g.fillRect(c * 0.72, c * 0.76, c * 0.72, c * 0.72);
+    g.strokeRect(c * 0.72, c * 0.76, c * 0.72, c * 0.72);
+  } else if (face === 0) {
     g.beginPath();
     g.arc(c, c, c * 0.2, 0, Math.PI * 2);
     g.fill();

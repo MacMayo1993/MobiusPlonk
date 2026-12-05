@@ -8,6 +8,7 @@
 
 import { buildPegs, cabinetById, edgeSockets, type Cabinet } from '../cabinet.ts';
 import { ECONOMY } from '../content/contract.ts';
+import { DISCS, type DiscId } from '../content/discs.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
 import { RELICS } from '../content/relics.ts';
 import type { DropResult } from '../events.ts';
@@ -18,6 +19,7 @@ import { meterFor, meterStop, meterX, zoneAt, type Aim } from './aim.ts';
 import { plantHazards } from './hazards.ts';
 import { draftOffers, shopStock } from './offers.ts';
 import {
+  EMPTY_BOARD,
   discsForDrop,
   dropsForRound,
   facingMap,
@@ -34,6 +36,7 @@ export type Command =
   /** Drop at `at` on the drop meter (0 = left, AIM.span = right). */
   | { readonly type: 'launch'; readonly at: number }
   | { readonly type: 'pickDraft'; readonly index: number }
+  | { readonly type: 'buyDisc'; readonly disc: DiscId }
   | { readonly type: 'buyPart' }
   | { readonly type: 'place'; readonly pegId: number }
   /** Turn a Vane Magnet 45° clockwise: free, between drops or in the workshop. */
@@ -55,7 +58,7 @@ export interface StepResult {
   readonly aim?: Aim;
   readonly outcome?: LaunchOutcome;
   /** Permanent Mint reward committed by this clear. */
-  readonly mintBrass?: number;
+  readonly seals?: number;
   /** Set when the command was not allowed; the state is unchanged. */
   readonly rejected?: string;
 }
@@ -97,6 +100,8 @@ function enterWorkshop(state: RunState): RunState {
 
 function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
   return {
+    loadedDisc: state.loadedDisc ?? null,
+    boardMemory: state.boardMemory ?? EMPTY_BOARD,
     cash: state.cash,
     placements: state.placements,
     relics: state.relics,
@@ -128,6 +133,8 @@ function launch(state: RunState, stop: number): StepResult {
     roundRule: info.rule,
     x: meterX(cabinet, at),
     discs: discsForDrop(state) + (zone === 'crit' ? 1 : 0),
+    memory: state.boardMemory ?? EMPTY_BOARD,
+    special: state.loadedDisc ?? null,
     dive: zone === 'red',
     seed: deriveSeed(state.seed, 'drop', state.round, state.dropIndex),
     wallet: state.cash,
@@ -139,6 +146,8 @@ function launch(state: RunState, stop: number): StepResult {
   const roundScore = Math.max(0, state.roundScore + (nega ? -payout : payout));
   const played: RunState = {
     ...state,
+    boardMemory: drop.memory,
+    loadedDisc: null,
     roundScore,
     dropsLeft: state.dropsLeft - 1,
     dropIndex: state.dropIndex + 1,
@@ -153,18 +162,18 @@ function launch(state: RunState, stop: number): StepResult {
     },
   };
   if (played.roundScore >= info.quota) {
-    const mintBrass = Math.floor(info.quota / ECONOMY.quotaPointsPerBrass);
+    const seals = Math.min(state.round + 1, ECONOMY.maxSealsPerClear);
     const cleared = { ...played, roundsCleared: played.roundsCleared + 1 };
     if (!info.endless && roundInfo(state.round + 1).endless && !state.won) {
       return {
         state: { ...cleared, phase: 'won', won: true },
         drop,
         aim,
-        mintBrass,
+        seals,
         outcome: 'won',
       };
     }
-    return { state: enterWorkshop(cleared), drop, aim, mintBrass, outcome: 'cleared' };
+    return { state: enterWorkshop(cleared), drop, aim, seals, outcome: 'cleared' };
   }
   if (played.dropsLeft <= 0) {
     return { state: { ...played, phase: 'lost' }, drop, aim, outcome: 'lost' };
@@ -213,7 +222,10 @@ function place(state: RunState, pegId: number): StepResult {
   if (pending.price > state.cash) return reject(state, 'Not enough cash');
   const map = placementMap(state.placements);
   const facing = facingMap(state.placements);
+  const memory = state.boardMemory ?? EMPTY_BOARD;
+  const pegMemory = { ...memory.pegs };
   for (const id of displacedBy(cabinet, map, sockets)) {
+    delete pegMemory[id];
     map.delete(id);
     facing.delete(id);
   }
@@ -227,6 +239,7 @@ function place(state: RunState, pegId: number): StepResult {
       ...state,
       phase: 'workshop',
       cash: state.cash - pending.price,
+      boardMemory: { ...memory, pegs: pegMemory },
       placements: sortPlacements(map, facing),
       stats: { ...state.stats, partsInstalled: state.stats.partsInstalled + 1 },
       workshop: {
@@ -279,6 +292,21 @@ export function step(state: RunState, command: Command): StepResult {
           ...state,
           phase: 'placing',
           workshop: { ...workshop, pending: { source: 'draft', part, price: 0 } },
+        },
+      };
+    }
+    case 'buyDisc': {
+      if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
+      if (state.loadedDisc) return reject(state, 'A disc is already loaded');
+      if (!Object.hasOwn(DISCS, command.disc)) return reject(state, 'Unknown disc');
+      const disc = DISCS[command.disc];
+      if (disc.price > state.cash) return reject(state, 'Cannot buy that disc');
+      return {
+        state: {
+          ...state,
+          loadedDisc: command.disc,
+          cash: state.cash - disc.price,
+          workshop: { ...workshop, undo: [...workshop.undo, snapshot(state, workshop)] },
         },
       };
     }
@@ -350,6 +378,8 @@ export function step(state: RunState, command: Command): StepResult {
       return {
         state: {
           ...state,
+          loadedDisc: last.loadedDisc ?? null,
+          boardMemory: last.boardMemory ?? EMPTY_BOARD,
           cash: last.cash,
           placements: last.placements,
           relics: last.relics,
@@ -371,6 +401,7 @@ export function step(state: RunState, command: Command): StepResult {
           ...state,
           phase: 'aiming',
           round: workshop.nextRound,
+          boardMemory: { ...(state.boardMemory ?? EMPTY_BOARD), lit: [], grounded: false },
           roundScore: 0,
           dropsLeft: dropsForRound(state.relics),
           dropIndex: 0,

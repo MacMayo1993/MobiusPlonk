@@ -13,7 +13,7 @@ import {
   type AwayReport,
   type MintState,
 } from '../meta/mint.ts';
-import { TIER_CSS } from '../render/palette.ts';
+import { TIER_CSS, mintFinish } from '../render/palette.ts';
 import type { AwayModel, MintModel, MintSlotModel, MintUpgradeModel, Offer } from '../ui/mint.ts';
 import type { StatRow } from '../ui/screens.ts';
 
@@ -79,7 +79,7 @@ export function slotModels(state: MintState, airborne: ReadonlySet<number>): Min
     if (tier === null)
       return { tier, label: 'Empty slot', value: '', metal: '', ring: '', airborne: false };
     const def = TIERS[tier]!;
-    const css = TIER_CSS[tier]!;
+    const css = TIER_CSS[mintFinish(tier, state.skin)]!;
     return {
       tier,
       label: `${def.name} chip, ×${def.value.toLocaleString('en-US')}`,
@@ -161,6 +161,7 @@ export function mintModel(state: MintState, view: MintView): MintModel {
   const next = progress.to === null ? [] : levelUnlocks(level + 1);
   return {
     brass: brassText(view.brass),
+    seals: state.seals,
     rate: rateText(view.rate),
     level,
     levelFill:

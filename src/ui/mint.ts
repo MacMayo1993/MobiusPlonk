@@ -32,6 +32,7 @@ export interface MintUpgradeModel {
 
 export interface MintModel {
   readonly brass: string;
+  readonly seals: number;
   readonly rate: string;
   readonly level: number;
   /** 0..1 */
@@ -49,6 +50,7 @@ export interface MintModel {
 
 export interface MintHandlers {
   onMenu(): void;
+  onSealShop(): void;
   onBuyChip(): void;
   onMergeBest(): void;
   onMerge(from: number, to: number): void;
@@ -127,7 +129,8 @@ export function mountMint(handlers: MintHandlers): MintView {
   bank.append(el('span', 'hud-label', 'Brass'), bankValue);
   const rate = el('div', 'mint-rate');
   const head = el('div', 'mint-head');
-  head.append(menu, plate, bank, rate);
+  const seals = button('', 'btn seal-bank', () => handlers.onSealShop());
+  head.append(menu, plate, bank, rate, seals);
   const levelFill = el('div', 'mint-level-fill');
   const levelTrack = el('div', 'mint-level-track');
   levelTrack.append(levelFill);
@@ -357,6 +360,9 @@ export function mountMint(handlers: MintHandlers): MintView {
       plateNo.textContent = String(next.level);
       plateLabel.textContent = `Mint level ${next.level}`;
       bankValue.textContent = next.brass;
+      seals.textContent = 'Seals · ' + next.seals;
+      seals.setAttribute('aria-label', 'Seal shop · ' + next.seals + ' seals');
+      seals.title = 'Seal shop';
       rate.textContent = next.rate;
       levelFill.style.transform = `scaleX(${next.levelFill})`;
       levelNext.textContent = next.nextUnlock;
@@ -364,7 +370,7 @@ export function mountMint(handlers: MintHandlers): MintView {
 
       if (slotNodes.length !== next.slots.length) buildSlots(next.slots.length);
       next.slots.forEach((slot, i) => {
-        const key = `${slot.tier}|${slot.airborne}`;
+        const key = `${slot.tier}|${slot.airborne}|${slot.ring}`;
         const node = slotNodes[i]!;
         node.setAttribute('aria-label', slot.airborne ? `${slot.label}, in the air` : slot.label);
         node.classList.toggle('is-airborne', slot.airborne);

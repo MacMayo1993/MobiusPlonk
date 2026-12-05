@@ -1,4 +1,6 @@
 import {
+  DISC_IDS,
+  DISCS,
   buildPegs,
   dropsForRound,
   ECONOMY,
@@ -273,11 +275,31 @@ export function workshopModel(
     pay: w.pay,
     draft,
     draftTaken: w.draftTaken,
+    discs: DISC_IDS.map((id) => {
+      const d = DISCS[id];
+      const note = run.loadedDisc
+        ? run.loadedDisc === id
+          ? 'Loaded'
+          : 'Slot filled'
+        : run.cash < d.price
+          ? `Need ${money(d.price - run.cash)} more`
+          : undefined;
+      return {
+        kind: 'disc',
+        name: d.name,
+        symbol: d.symbol,
+        summary: d.summary,
+        price: d.price,
+        colour: '#c99a4d',
+        available: !note && shopping,
+        ...(note ? { note } : {}),
+      };
+    }),
     shop,
     rerollCost: ECONOMY.rerollCost,
     canReroll: shopping && run.cash >= ECONOMY.rerollCost,
     canUndo: shopping && w.undo.length > 0,
-    startLabel: `Start ${next.endless ? next.name : `Round ${w.nextRound}`}`,
+    startLabel: `${run.loadedDisc ? DISCS[run.loadedDisc].name + ' · ' : ''}Start ${next.endless ? next.name : `Round ${w.nextRound}`}`,
     placing,
   };
 }

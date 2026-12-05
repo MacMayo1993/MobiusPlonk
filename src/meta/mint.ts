@@ -29,6 +29,22 @@ import {
   type PriceCurve,
 } from '../core/index.ts';
 
+export const SEAL_SHOP = {
+  stampPrices: [4, 8, 12],
+  brassPerRank: 2,
+  doublePrice: 2,
+  doubleMs: 2 * 60 * 60 * 1000,
+  skins: { aurora: { name: 'Aurora', price: 3 }, porcelain: { name: 'Porcelain', price: 5 } },
+} as const;
+export type MintSkin = keyof typeof SEAL_SHOP.skins;
+export function doubleActive(state: MintState, now: number): boolean {
+  return (
+    now >= state.doubleUntil - SEAL_SHOP.doubleMs &&
+    now < state.doubleUntil &&
+    state.doubleUntil > 0
+  );
+}
+
 export interface MintStats {
   readonly drops: number;
   /** Most brass from one drop. */
@@ -48,6 +64,12 @@ export interface MintState {
   readonly brass: number;
   /** Lifetime Contract brass already deposited in this Mint. */
   readonly contractBrass: number;
+  readonly seals: number;
+  readonly contractSeals: number;
+  readonly stampLevel: number;
+  readonly skins: readonly MintSkin[];
+  readonly skin: MintSkin | null;
+  readonly doubleUntil: number;
   /** All brass ever earned: sets the Mint level. */
   readonly lifetime: number;
   /** A tier index per slot, or null for an empty slot. */
@@ -62,10 +84,13 @@ export interface MintState {
 }
 
 export type MintCommand =
-  | { readonly type: 'drop'; readonly slot: number }
+  | { readonly type: 'drop'; readonly slot: number; readonly now?: number }
   | { readonly type: 'selectChute'; readonly chute: number }
   | { readonly type: 'buyChip' }
-  | { readonly type: 'depositContracts'; readonly earned: number }
+  | { readonly type: 'depositContracts'; readonly earned: number; readonly seals?: number }
+  | { readonly type: 'buyStamp' }
+  | { readonly type: 'buyDouble'; readonly now: number }
+  | { readonly type: 'selectSkin'; readonly skin: MintSkin | null }
   | { readonly type: 'buySlot' }
   | { readonly type: 'upgradeHopper' }
   | { readonly type: 'upgradePolish' }
@@ -117,6 +142,12 @@ export function startMint(seed: number, cabinet: Cabinet = STARTER_CABINET): Min
     chute: Math.floor((cabinet.chutes - 1) / 2),
     brass: 0,
     contractBrass: 0,
+    seals: 0,
+    contractSeals: 0,
+    stampLevel: 0,
+    skins: [],
+    skin: null,
+    doubleUntil: 0,
     lifetime: 0,
     rack,
     chipsBought: 0,
@@ -213,7 +244,7 @@ export interface Calibration {
  * which no real drop uses, and averages them. A plain mean: leaving out the extremes would cut
  * the rare big drops, which carry much of what the hopper earns.
  */
-export function calibrate(state: MintState): Calibration {
+export function calibrate(state: MintState, discs = 1): Calibration {
   const cabinet = cabinetById(state.cabinetId);
   if (!cabinet) return { points: 0, flight: 1 };
   const placements = placementMap(state.placements);
@@ -224,6 +255,7 @@ export function calibrate(state: MintState): Calibration {
       cabinet,
       placements,
       x: chuteX(cabinet, state.chute),
+      discs,
       seed: deriveSeed(state.seed, 'calibration', state.chute, trial),
     });
     const crossed = result.stats.physicalCrossings > 0;
@@ -238,7 +270,11 @@ export function calibrate(state: MintState): Calibration {
  * Brass per second the hopper would make on screen with this rack and board, with no taps: one
  * chip per hopper interval, unless too few chips are back from their last flight.
  */
-export function mintRate(state: MintState, calibration: Calibration = calibrate(state)): number {
+export function mintRate(
+  state: MintState,
+  calibration: Calibration = calibrate(state),
+  discs = 1,
+): number {
   const chips = state.rack.filter((tier): tier is number => tier !== null);
   if (chips.length === 0) return 0;
   const value = chips.reduce((sum, tier) => sum + TIERS[tier]!.value, 0) / chips.length;
@@ -249,7 +285,11 @@ export function mintRate(state: MintState, calibration: Calibration = calibrate(
     MINT.maxAirborne / flight,
   );
   const bonus = brassBonusMilli(state.polishLevel, levelFor(state.lifetime));
-  return (dropsPerSecond * calibration.points * value * bonus) / 1000 / MINT.pointsPerBrass;
+  return (
+    dropsPerSecond *
+    ((calibration.points * value * bonus) / 1000 / MINT.pointsPerBrass +
+      state.stampLevel * SEAL_SHOP.brassPerRank * discs)
+  );
 }
 
 function collectAway(state: MintState, now: number): MintStepResult {
@@ -260,7 +300,14 @@ function collectAway(state: MintState, now: number): MintStepResult {
   const seconds = Math.floor((now - state.seenAt) / 1000);
   if (seconds < MINT.away.minSeconds) return { state: seen };
   const counted = Math.min(seconds, awayCap(state.shiftLevel));
-  const brass = roundHalfUp((mintRate(state) * counted * MINT.away.efficiencyMilli) / 1000);
+  const start = Math.max(state.seenAt, state.doubleUntil - SEAL_SHOP.doubleMs);
+  const end = Math.min(state.seenAt + counted * 1000, state.doubleUntil);
+  const boosted = Math.max(0, end - start) / 1000;
+  const normal = counted - boosted;
+  const gross =
+    (normal > 0 ? mintRate(state) * normal : 0) +
+    (boosted > 0 ? mintRate(state, calibrate(state, 2), 2) * boosted : 0);
+  const brass = roundHalfUp((gross * MINT.away.efficiencyMilli) / 1000);
   return {
     state: { ...seen, brass: state.brass + brass, lifetime: state.lifetime + brass },
     away: { seconds, counted, brass },
@@ -292,7 +339,7 @@ function spend(state: MintState, price: number): MintState | null {
   return state.brass >= price ? { ...state, brass: state.brass - price } : null;
 }
 
-function drop(state: MintState, slot: number): MintStepResult {
+function drop(state: MintState, slot: number, now: number): MintStepResult {
   const tier = state.rack[slot];
   if (tier === undefined || tier === null) return reject(state, 'That slot is empty');
   const cabinet = cabinetById(state.cabinetId);
@@ -301,11 +348,14 @@ function drop(state: MintState, slot: number): MintStepResult {
     cabinet,
     placements: placementMap(state.placements),
     x: chuteX(cabinet, state.chute),
+    discs: doubleActive(state, now) ? 2 : 1,
     seed: deriveSeed(state.seed, 'mint', state.stats.drops),
   });
   const crossings = result.stats.physicalCrossings;
   const bonus = brassBonusMilli(state.polishLevel, levelFor(state.lifetime));
-  const brass = dropBrass(result.settlement.payout, crossings > 0, tier, bonus);
+  const brass =
+    dropBrass(result.settlement.payout, crossings > 0, tier, bonus) +
+    state.stampLevel * SEAL_SHOP.brassPerRank * (doubleActive(state, now) ? 2 : 1);
   return {
     state: {
       ...state,
@@ -377,7 +427,7 @@ function upgrade(
 export function mintStep(state: MintState, command: MintCommand): MintStepResult {
   switch (command.type) {
     case 'drop':
-      return drop(state, command.slot);
+      return drop(state, command.slot, command.now ?? state.seenAt);
     case 'selectChute': {
       const cabinet = cabinetById(state.cabinetId);
       if (!cabinet || command.chute < 0 || command.chute >= cabinet.chutes)
@@ -388,16 +438,55 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
       const total = command.earned;
       if (!Number.isSafeInteger(total) || total < 0)
         return reject(state, 'Invalid Contract payout');
-      const brass = total - state.contractBrass;
-      if (brass <= 0) return { state };
+      const sealTotal = command.seals ?? state.contractSeals;
+      if (!Number.isSafeInteger(sealTotal) || sealTotal < 0)
+        return reject(state, 'Invalid seal payout');
+      const seals = Math.max(0, sealTotal - state.contractSeals);
+      const brass = Math.max(0, total - state.contractBrass);
+      if (!seals && !brass) return { state };
       return {
         state: {
           ...state,
           brass: state.brass + brass,
           lifetime: state.lifetime + brass,
-          contractBrass: total,
+          contractBrass: state.contractBrass + brass,
+          contractSeals: state.contractSeals + seals,
+          seals: state.seals + seals,
         },
         brass,
+      };
+    }
+    case 'buyStamp': {
+      const price = SEAL_SHOP.stampPrices[state.stampLevel];
+      if (price === undefined) return reject(state, 'Disc stamp is fully upgraded');
+      if (price > state.seals) return reject(state, 'Not enough seals');
+      return { state: { ...state, seals: state.seals - price, stampLevel: state.stampLevel + 1 } };
+    }
+    case 'buyDouble': {
+      if (
+        !Number.isSafeInteger(command.now) ||
+        command.now <= 0 ||
+        !Number.isSafeInteger(command.now + SEAL_SHOP.doubleMs)
+      )
+        return reject(state, 'Invalid time');
+      if (command.now < state.doubleUntil) return reject(state, 'Double discs are already active');
+      if (state.seals < SEAL_SHOP.doublePrice) return reject(state, 'Not enough seals');
+      return {
+        state: {
+          ...state,
+          seals: state.seals - SEAL_SHOP.doublePrice,
+          doubleUntil: command.now + SEAL_SHOP.doubleMs,
+        },
+      };
+    }
+    case 'selectSkin': {
+      const skin = command.skin;
+      if (skin === null || state.skins.includes(skin)) return { state: { ...state, skin } };
+      if (!Object.hasOwn(SEAL_SHOP.skins, skin)) return reject(state, 'Unknown finish');
+      const price = SEAL_SHOP.skins[skin].price;
+      if (price > state.seals) return reject(state, 'Not enough seals');
+      return {
+        state: { ...state, seals: state.seals - price, skin, skins: [...state.skins, skin] },
       };
     }
     case 'buyChip': {

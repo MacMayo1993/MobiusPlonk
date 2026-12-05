@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { Cabinet, Face } from '../core/index.ts';
+import { type DiscId, type Cabinet, type Face } from '../core/index.ts';
+import type { ChipFinish } from './finishes.ts';
 import { SLAB_Z, type CabinetFrame } from './coords.ts';
 import { brassMaterial } from './materials.ts';
 import type { Prefs } from './prefs.ts';
@@ -24,7 +25,7 @@ export function chipRadius(cabinet: Cabinet, frame: CabinetFrame): number {
  * Makes a chip: the Contract's brass-bezelled chip, a Mint tier's finish (an index), or a
  * negadisc (`NEGA_FINISH`).
  */
-export type DiscFactory = (finish?: number) => THREE.Group;
+export type DiscFactory = (finish?: ChipFinish) => THREE.Group;
 
 /**
  * A two-faced chip: printed enamel faces (cobalt with one dot on the front, +z; vermilion with
@@ -73,8 +74,10 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     face: Face,
     ring?: readonly string[],
     solid?: string,
+    design?: DiscId,
+    mark?: number,
   ): THREE.MeshPhysicalMaterial => {
-    const texture = chipFaceTexture(face, ring, solid);
+    const texture = chipFaceTexture(face, ring, solid, design, mark);
     return new THREE.MeshPhysicalMaterial({
       map: texture,
       roughness: 0.34,
@@ -91,12 +94,23 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     readonly bezel: THREE.Material;
     readonly rim: THREE.Material;
   }
-  const skins = new Map<number, Skin>();
+  const skins = new Map<ChipFinish, Skin>();
   skins.set(-1, { cobalt: enamel(0), vermilion: enamel(1), bezel: brassMaterial(), rim });
-  const skinFor = (finish: number | undefined): Skin => {
+  const skinFor = (finish: ChipFinish | undefined): Skin => {
     const key = finish ?? -1;
     const cached = skins.get(key);
     if (cached) return cached;
+    if (typeof key === 'string') {
+      const [kind, value] = key.split('/');
+      const skin = {
+        cobalt: enamel(0, undefined, undefined, kind as DiscId, Number(value)),
+        vermilion: enamel(1, undefined, undefined, kind as DiscId, Number(value)),
+        rim,
+        bezel: skins.get(-1)!.bezel,
+      };
+      skins.set(key, skin);
+      return skin;
+    }
     const def = key === NEGA_FINISH ? NEGADISC_FINISH : (TIER_FINISHES[key] ?? TIER_FINISHES[0]!);
     const glow = new THREE.Color(def.ring[def.ring.length - 1]);
     const skin: Skin = {
@@ -130,13 +144,25 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     return mesh;
   };
 
+  const washerFace = new THREE.RingGeometry(r * 0.48, inner, 48);
+  const innerWall = new THREE.CylinderGeometry(r * 0.48, r * 0.48, lip * 2, 48, 1, true);
+  innerWall.rotateX(Math.PI / 2);
+  const washerMetal = new THREE.MeshStandardMaterial({
+    color: 0xd2a24e,
+    metalness: 0.75,
+    roughness: 0.33,
+    side: THREE.DoubleSide,
+  });
   return (finish) => {
     const { cobalt, vermilion, bezel, rim: edge } = skinFor(finish);
     const coin = new THREE.Group();
     coin.add(shadowed(new THREE.Mesh(rimGeometry, edge)));
-    const front = shadowed(new THREE.Mesh(faceGeometry, cobalt));
+    const washer = typeof finish === 'string' && finish.startsWith('washer/');
+    if (washer) coin.add(shadowed(new THREE.Mesh(innerWall, washerMetal)));
+    const geometry = washer ? washerFace : faceGeometry;
+    const front = shadowed(new THREE.Mesh(geometry, washer ? washerMetal : cobalt));
     front.position.z = lip;
-    const back = shadowed(new THREE.Mesh(faceGeometry, vermilion));
+    const back = shadowed(new THREE.Mesh(geometry, washer ? washerMetal : vermilion));
     back.position.z = -lip;
     back.rotation.y = Math.PI;
     coin.add(front, back);
@@ -158,8 +184,9 @@ export interface DiscState {
   readonly y: number;
   readonly face: Face;
   /** A Mint tier's finish or `NEGA_FINISH`; absent for a plain Contract chip. */
-  readonly finish?: number;
+  readonly finish?: ChipFinish;
   readonly resting?: boolean;
+  readonly banked?: boolean;
 }
 
 export interface DiscsView {
@@ -249,7 +276,7 @@ function drawTrail(trail: Trail, width: number): void {
 
 interface Entry {
   object: THREE.Object3D;
-  finish: number | undefined;
+  finish: ChipFinish | undefined;
   readonly trail: Trail;
   /** The soft shadow the chip throws on the glass under it. */
   readonly halo: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
@@ -259,6 +286,7 @@ interface Entry {
   hidden: boolean;
   live: boolean;
   resting: boolean;
+  banked: boolean;
   readonly last: THREE.Vector3;
 }
 
@@ -268,7 +296,7 @@ interface Entry {
  */
 export function createDiscsView(
   frame: CabinetFrame,
-  makeDisc: (finish?: number) => THREE.Object3D,
+  makeDisc: (finish?: ChipFinish) => THREE.Object3D,
   radius: number,
   prefs: Prefs,
 ): DiscsView {
@@ -323,6 +351,7 @@ export function createDiscsView(
             hidden: false,
             live: false,
             resting: false,
+            banked: false,
             last: new THREE.Vector3(),
           };
           pool.set(disc.id, entry);
@@ -358,6 +387,7 @@ export function createDiscsView(
           entry.spin -= (dx / radius) * Math.sign(Math.cos(entry.object.rotation.y) || 1);
         }
         entry.resting = resting;
+        entry.banked = !!disc.banked;
         if (resting) {
           entry.turns = disc.face;
           entry.object.rotation.y = disc.face * Math.PI;
@@ -406,7 +436,12 @@ export function createDiscsView(
         entry.object.rotation.y = Math.min(target, entry.object.rotation.y + FLIP_SPEED * dt);
         // The light follows whichever face is turned towards the player.
         const facing: Face = Math.cos(entry.object.rotation.y) >= 0 ? 0 : 1;
-        entry.halo.material.color.copy(SHADOW).lerp(scratchColour.setHex(FACE_GLOW[facing]), 0.25);
+        if (entry.banked) entry.halo.material.color.setHex(0xffc32d);
+        else
+          entry.halo.material.color
+            .copy(SHADOW)
+            .lerp(scratchColour.setHex(FACE_GLOW[facing]), 0.25);
+        entry.halo.material.opacity = entry.banked ? 0.85 : 0.3;
         if (!entry.live || entry.resting || entry.hidden || prefs.reducedMotion) continue;
         const { points } = entry.trail;
         const head = points[0];

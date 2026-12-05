@@ -47,14 +47,4 @@ describe('red zones, when switched on', () => {
     expect(dives(red)).toBe(true);
     expect(dives(plain)).toBeUndefined();
   });
-
-  it('are one fewer with a Grounding Strap', () => {
-    const s = startContract(12);
-    const reds = (state: RunState): number =>
-      meterFor(state).zones.filter((z) => z.kind === 'red').length;
-    const overtime = { ...s, round: 4 };
-    expect(reds(overtime)).toBe(2);
-    expect(reds({ ...overtime, relics: ['groundingStrap'] })).toBe(1);
-    expect(reds({ ...s, relics: ['groundingStrap'] })).toBe(0);
-  });
 });

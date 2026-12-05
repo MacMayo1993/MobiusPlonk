@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildPegs, edgeSockets, STARTER_CABINET } from '../cabinet.ts';
 import { DRAFT, ECONOMY, ROUNDS } from '../content/contract.ts';
 import { PARTS } from '../content/parts.ts';
-import { RELICS, SHELVED_RELICS } from '../content/relics.ts';
+import { RELICS } from '../content/relics.ts';
 import { AIM } from '../content/aim.ts';
 import { PHYSICS } from '../content/physics.ts';
 import { decodeRun, encodeRun } from '../save/save.ts';
@@ -130,7 +130,7 @@ describe('launch', () => {
     const result = step(s, plain(s));
     expect(result.outcome).toBe('lost');
     expect(result.state.phase).toBe('lost');
-    expect(result.mintBrass).toBeUndefined();
+    expect(result.seals).toBeUndefined();
   });
 
   it('opens nine workshops, wins on round ten, then opens Endless 1', () => {
@@ -142,7 +142,7 @@ describe('launch', () => {
       const cleared = step(s, plain(s));
       expect(cleared.outcome).toBe(round === 10 ? 'won' : 'cleared');
       expect(cleared.state.roundsCleared).toBe(round);
-      expect(cleared.mintBrass).toBe(roundInfo(round).quota / ECONOMY.quotaPointsPerBrass);
+      expect(cleared.seals).toBe(Math.min(round + 1, 10));
       if (round === 10) {
         s = run(cleared.state, { type: 'continueEndless' });
       } else {
@@ -153,7 +153,7 @@ describe('launch', () => {
     }
     expect(s.round).toBe(11);
     const endless = step({ ...s, roundScore: roundInfo(11).quota - 1 }, plain(s));
-    expect(endless.mintBrass).toBe(8600);
+    expect(endless.seals).toBe(10);
     expect(roundInfo(11)).toMatchObject({ endless: true, quota: 43000, name: 'Endless 1' });
   });
 
@@ -334,12 +334,13 @@ describe('offers', () => {
     expect(shopStock(4, 3, 1, []).relics).toHaveLength(2);
   });
 
-  it('never stocks a shelved relic', () => {
-    for (let seed = 1; seed <= 60; seed++) {
-      for (const relic of shopStock(seed, 2, 0, []).relics) {
-        expect(SHELVED_RELICS).not.toContain(relic);
-      }
-    }
+  it('offers the reworked Grounding Strap and excludes relics already owned', () => {
+    const offers = Array.from(
+      { length: 60 },
+      (_, seed) => shopStock(seed, 2, 0, ['bookends']).relics,
+    ).flat();
+    expect(offers).toContain('groundingStrap');
+    expect(offers).not.toContain('bookends');
   });
 });
 
