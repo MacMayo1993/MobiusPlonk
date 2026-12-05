@@ -52,6 +52,11 @@ With the type system in place, three things were still under-executed.
 - **The rack shows its tier.** A tier lives in the bezel metal and the ring, and at 27px those
   were a 3px rim, so bronze, silver and gold were one pale disc. The chip is 33px, the bezel and
   ring bands are wider, and the face is smaller; counts are set in mono.
+- **A primary key looks the same everywhere.** In-game action keys (Drop, Contract, Start Round)
+  were ink-filled and set in the display face, but the dialog keys (Resume, New Contract,
+  Continue) were ink-filled and set in the body face, so the fill and the face disagreed about
+  what counted as the action. `.btn-primary` now takes the display face too: ink fill plus
+  display means "this is the action", and a plain `.btn` is navigation.
 - **The Mint has a primary key.** Buy chip, Merge, Upgrades and Contract were four keys of equal
   weight. The Contract is the Mint's one outward action, so it takes the ink fill that already
   means "go" on Drop and Enter the Mint.

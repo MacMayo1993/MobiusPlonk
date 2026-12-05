@@ -267,7 +267,14 @@ input:focus-visible,
   box-shadow: none;
 }
 
+/*
+ * Ink fill and the display face together mean "this is the action", the same pair the Drop,
+ * Contract and Start Round keys use. A plain .btn is navigation and stays in the body face.
+ */
 .btn-primary {
+  font-family: var(--display);
+  font-size: 1.3rem;
+  font-weight: 800;
   color: var(--paper);
   background: var(--ink);
 }
@@ -2571,6 +2578,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 .contract-saved {
+  font-family: var(--body);
   font-size: 0.74rem;
   font-weight: 500;
   color: #cfc7b8;
