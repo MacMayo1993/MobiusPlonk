@@ -88,7 +88,7 @@ export interface RunState {
   /** Owned relics in purchase order. */
   readonly relics: readonly RelicId[];
   readonly workshop: Workshop | null;
-  /** True once round five is beaten; stays true through Endless. */
+  /** True once the Contract is beaten; stays true through Endless. */
   readonly won: boolean;
   readonly stats: RunStats;
 }

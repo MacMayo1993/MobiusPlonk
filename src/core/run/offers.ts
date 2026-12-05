@@ -7,7 +7,7 @@ import { DRAFT, ECONOMY } from '../content/contract.ts';
 import { PART_IDS, type PartId } from '../content/parts.ts';
 import { RELIC_IDS, type RelicId } from '../content/relics.ts';
 import { createRng, deriveSeed } from '../rng.ts';
-import type { Placement } from './state.ts';
+import { roundInfo, type Placement } from './state.ts';
 
 const isIn =
   (list: readonly PartId[]) =>
@@ -32,7 +32,7 @@ export function draftOffers(
   };
   if (nextRound === DRAFT.routingRound) guarantee(DRAFT.routing);
   const hasPhysical = placements.some((p) => isIn(DRAFT.physicalRouting)(p.part));
-  if (nextRound === DRAFT.physicalRoutingRound && !hasPhysical) guarantee(DRAFT.physicalRouting);
+  if (roundInfo(nextRound).rule === 'parityAudit' && !hasPhysical) guarantee(DRAFT.physicalRouting);
   return picks;
 }
 

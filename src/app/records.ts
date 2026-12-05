@@ -1,12 +1,12 @@
-import type { RunState } from '../core/index.ts';
-import { readJson, writeText } from '../platform/storage.ts';
+import { ADDED_CONTRACT_ROUNDS, type RunState } from '../core/index.ts';
+import { readJson, readText, writeText } from '../platform/storage.ts';
 
 /** Lifetime bests, kept across Contracts on this device. */
 export interface Records {
   readonly contracts: number;
   readonly wins: number;
   readonly bestDrop: number;
-  /** Highest round reached (6 and up are Endless). */
+  /** Highest round reached, including Endless. */
   readonly bestRound: number;
   readonly bestTotal: number;
   readonly crossings: number;
@@ -21,10 +21,13 @@ export const EMPTY_RECORDS: Records = {
   crossings: 0,
 };
 
-const KEY = 'records/v1';
+const KEY = 'records/v2';
 
 export function loadRecords(): Records {
-  return readJson(KEY, EMPTY_RECORDS);
+  if (readText(KEY) !== null) return readJson(KEY, EMPTY_RECORDS);
+  const old = readJson('records/v1', EMPTY_RECORDS);
+  // Only rounds past the old finale were Endless.
+  return old.bestRound > 5 ? { ...old, bestRound: old.bestRound + ADDED_CONTRACT_ROUNDS } : old;
 }
 
 export function saveRecords(records: Records): void {

@@ -55,8 +55,8 @@ describe('hudModel', () => {
     });
     expect(aiming).toMatchObject({
       plate: 'R1',
-      plateOf: 'of 5',
-      plateLabel: 'Round 1 of 5',
+      plateOf: 'of 10',
+      plateLabel: 'Round 1 of 10',
       title: 'Commission',
       dropsLeft: 5,
       dropsTotal: 5,

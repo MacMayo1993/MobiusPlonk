@@ -12,7 +12,10 @@ import { RULES_VERSION } from '../content/rules.ts';
 import { isFacing } from '../facing.ts';
 import type { Phase, RunState } from '../run/state.ts';
 
-export const SAVE_SCHEMA = 1;
+export const SAVE_SCHEMA = 2;
+
+/** The five rounds added before Endless in schema 2 shift legacy winners and Endless depths. */
+export const ADDED_CONTRACT_ROUNDS = 5;
 
 export interface SaveFile {
   readonly schema: number;
@@ -49,7 +52,8 @@ export function decodeRun(text: string): RunState | null {
   } catch {
     return null;
   }
-  if (!isRecord(file) || file.schema !== SAVE_SCHEMA || !isRecord(file.run)) return null;
+  if (!isRecord(file) || (file.schema !== 1 && file.schema !== SAVE_SCHEMA) || !isRecord(file.run))
+    return null;
   const run = file.run;
   const cabinet = typeof run.cabinetId === 'string' ? cabinetById(run.cabinetId) : undefined;
   if (!cabinet) return null;
@@ -78,6 +82,8 @@ export function decodeRun(text: string): RunState | null {
 
   const inWorkshop = run.phase === 'workshop' || run.phase === 'placing';
   const workshop = run.workshop;
+  const roundOffset = file.schema === 1 && run.won ? ADDED_CONTRACT_ROUNDS : 0;
+  run.round = (run.round as number) + roundOffset;
   if (!inWorkshop) return workshop === null ? (run as unknown as RunState) : null;
   if (!isRecord(workshop)) return null;
   const pending = workshop.pending;
@@ -108,5 +114,7 @@ export function decodeRun(text: string): RunState | null {
     (workshop.shopPart === null || isPart(workshop.shopPart)) &&
     pendingOk &&
     everyIs(workshop.undo, snapshotOk);
-  return ok ? (run as unknown as RunState) : null;
+  if (!ok) return null;
+  workshop.nextRound = (workshop.nextRound as number) + roundOffset;
+  return run as unknown as RunState;
 }

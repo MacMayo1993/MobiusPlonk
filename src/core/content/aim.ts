@@ -21,7 +21,7 @@ export const AIM = {
   /** Clear space kept between two zones. */
   gap: 40,
   /** Red zones on the meter by round (index 0 is round one). */
-  redZones: [1, 1, 2, 2, 2],
+  redZones: [1, 1, 2, 2, 2, 2, 2, 2, 3, 3],
   /** Red zones in every Endless round. */
   endlessRedZones: 3,
 } as const;

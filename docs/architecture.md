@@ -249,8 +249,8 @@ and let `step` decide.
 stateDiagram-v2
   [*] --> Aiming: startContract(seed)
   Aiming --> Aiming: launch (quota not met)
-  Aiming --> Workshop: launch (quota met, rounds 1-4)
-  Aiming --> Won: launch (round 5 quota met)
+  Aiming --> Workshop: launch (quota met, rounds 1-9)
+  Aiming --> Won: launch (round 10 quota met)
   Aiming --> Lost: launch (last drop, quota not met)
   Workshop --> Placing: pickDraft / buyPart
   Placing --> Workshop: place / cancel
@@ -272,8 +272,7 @@ stateDiagram-v2
   count), so they are fixed for a seed and never share a drop's stream.
 - Clearing a round pays `clearCash + cashPerUnusedDrop × drops left` and opens the workshop
   (`run/offers.ts`): three distinct draft parts (one free pick; the first workshop always
-  offers a routing part, and the one before the audit offers a Seam Magnet or Chiral Bumper if
-  the board has neither) and a shop of two unowned relics and one part. A shop part is paid when it
+  offers a routing part, and each audit workshop offers physical routing if the board lacks it) and a shop of two unowned relics and one part. A shop part is paid when it
   is placed, so cancelling a placement costs nothing.
 - `turnMagnet` turns a placed Vane Magnet 45° clockwise (`core/facing.ts`), while aiming, in
   the workshop or while placing; a new magnet faces the nearer rail. The facing is part of the
@@ -286,7 +285,7 @@ stateDiagram-v2
   removes the whole pair (`socketsFor`, `displacedBy`).
 - State is immutable. Each purchase or placement pushes a snapshot; undo pops one. A reroll
   shows new stock and so clears the undo stack, as does leaving the workshop.
-- Beating round five wins the Contract; `continueEndless` opens a workshop into Endless
+- Beating round ten wins the Contract; `continueEndless` opens a workshop into Endless
   rounds, whose quotas grow ×2.15 (rounded to 50) and carry no rule.
 - The seed plus the command list reproduces a whole run. Recording that list in saves (for
   bug reports, replays and the "highlight one interaction" screen) is still to do.
@@ -303,8 +302,7 @@ exits (GDD §12) is a new `Cabinet` value with `seam: { kind: 'offset' }`, not n
 `{ schema, rulesVersion, run }` as JSON, written by the controller after every accepted
 command, launches included (so a drop is saved before it plays). `decodeRun` checks the shape
 and every id against the content tables and returns null for anything it cannot continue, so a
-corrupt or outdated save is dropped rather than crashing the game. Schema migrations will be
-keyed by `schema`. An in-progress Contract continues under the current rules; the recorded
+corrupt or outdated save is dropped rather than crashing the game. Schema 2 preserves the Endless depth of five-round winners and their pending workshops. An in-progress Contract continues under the current rules; the recorded
 `rulesVersion` is for analytics and support. A resumed app shows the state after the last
 committed drop; replaying an unseen drop on resume is still to do.
 
@@ -358,7 +356,7 @@ models are built in `app/models.ts`, so `ui` imports only `core`.
 
 | Module           | Job                                                                                                                                                                                                                                                                                                                                                |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hud.ts`         | Pause button, round plate (R1 of 5) and name, drops as pips, cash, 1×/2× speed; rule badge (the Parity Audit badge turns green once a disc crosses); segmented quota meter; labelled chips × mult = payout cells; relic tray; `aria-live` status                                                                                                   |
+| `hud.ts`         | Pause button, round plate (R1 of 10) and name, drops as pips, cash, 1×/2× speed; rule badge (the Parity Audit badge turns green once a disc crosses); segmented quota meter; labelled chips × mult = payout cells; relic tray; `aria-live` status                                                                                                  |
 | `aimBar.ts`      | The drop meter (a Contract) or the chute keys (the Mint), and the Drop / Skip key with its keyboard hint. The key takes the colour of the zone under the marker and wears a ×2 or ×3 badge for the discs in the drop; the label never changes while the marker sweeps, so the meter never resizes under it                                         |
 | `workshop.ts`    | Workshop panel (draft, shop, reroll, undo, start) and the placement bar with the accessible socket `<select>`. Cards are two-sided: the front is a button that turns the card over; the back holds the summary and the take or buy button. The side facing away is `inert`, and turned-over cards are remembered by row and name across re-renders |
 | `menu.ts`        | Title screen over the attract-mode board: the name, one big key into the Mint (with its level and bank), and How to play, Settings and Records under it                                                                                                                                                                                            |
