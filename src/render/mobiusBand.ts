@@ -281,12 +281,15 @@ export function createMobiusBand(
   /** Thickness of the border rail, which is what sits flush with the case. */
   const railT = 0.13;
   /**
-   * The glass tucks inside the rim rather than reaching the case's own surfaces. At `caseLip`
-   * and `FRAME_DEPTH` its walls were coplanar with the case's outer faces, and since the glass
-   * is transparent and writes no depth it won the overdraw and drew over the black border.
+   * The glass sits clear inside the rim, with a real gap rather than touching it. Two previous
+   * passes put its walls on a surface something else already occupied — first the case's outer
+   * faces, then, once inset by exactly `railT`, the rim's inner face — and coplanar surfaces
+   * fight pixel by pixel, which is the mottling where the glass met the black. Nothing of the
+   * glass now shares a plane with the rim or the case.
    */
-  const glassLip = caseLip - railT;
-  const glassDepth = FRAME_DEPTH - railT / 2;
+  const CLEARANCE = railT * 0.75;
+  const glassLip = caseLip - railT - CLEARANCE;
+  const glassDepth = FRAME_DEPTH - CLEARANCE;
   const casePositions: number[] = [];
   const caseIndices: number[] = [];
   {
