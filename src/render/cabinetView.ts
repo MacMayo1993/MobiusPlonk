@@ -272,9 +272,10 @@ export function createCabinetView(
   const pegs = buildPegs(cabinet);
   const pegPositions = pegs.map((peg) => toWorld(peg.x, peg.y, 0));
   const capRadius = len(cabinet.pegRadius) - CHIP_GROW;
-  // A glass-mounted foot, a recessed barrel and a rounded brass crown. The barrel
-  // retains the peg's contact radius at chip height; height is purely visual.
-  const crownZ = capRadius * 2.2;
+  // A glass-mounted foot, a recessed barrel and a flat machined head. The barrel retains the
+  // peg's contact radius at chip height; height is purely visual, and a tall domed crown read
+  // as a marble rather than as a pin pressed into a board.
+  const crownZ = capRadius * 1.25;
   const jewelZ = crownZ - capRadius * 0.14;
   const profile = [
     [0, -GLASS + 0.01],
@@ -283,14 +284,12 @@ export function createCabinetView(
     [1, 0.005],
     [1, 0.025],
     [0.94, 0.034],
-    [0.94, crownZ * 0.66],
-    [0.82, crownZ * 0.71],
-    [0.82, crownZ * 0.75],
-    [1, crownZ * 0.78],
-    [1, crownZ * 0.85],
-    [0.9, crownZ * 0.92],
-    [0.67, crownZ * 0.98],
-    [0.39, crownZ],
+    [0.94, crownZ * 0.62],
+    [0.82, crownZ * 0.68],
+    [0.82, crownZ * 0.74],
+    [1, crownZ * 0.8],
+    [1, crownZ * 0.93],
+    [0.88, crownZ],
     [0, crownZ],
   ];
   const postGeometry = new THREE.LatheGeometry(
