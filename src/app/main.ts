@@ -512,7 +512,10 @@ function main(): void {
       return;
     }
     const drop = result.drop;
-    const mintBrass = result.mintBrass ?? 0;
+    const brass = brassText(result.mintBrass ?? 0);
+    const rewardLabel = result.rewardPendingSave
+      ? `${brass} brass pending save`
+      : `+${brass} Mint brass`;
     const zone = result.aim?.zone ?? null;
     playing = 'run';
     tally = START_TALLY;
@@ -544,7 +547,7 @@ function main(): void {
             result.state,
             result.outcome ?? 'continue',
             result.newRecords,
-            mintBrass,
+            rewardLabel,
           );
         },
       },
@@ -557,7 +560,7 @@ function main(): void {
     after: RunState,
     outcome: 'continue' | 'cleared' | 'won' | 'lost',
     newRecords: readonly string[],
-    mintBrass: number,
+    rewardLabel: string,
   ): Promise<void> {
     const token = generation;
     playing = 'none';
@@ -587,7 +590,7 @@ function main(): void {
       await announcer.banner({
         kicker: info.endless ? info.name : `Round ${info.number} of ${ROUNDS.length}`,
         title: 'Round cleared',
-        detail: `+${money(after.workshop?.pay ?? 0)} workshop · +${brassText(mintBrass)} Mint brass`,
+        detail: `+${money(after.workshop?.pay ?? 0)} workshop · ${rewardLabel}`,
         tone: 'clear',
         duration: 1700,
       });
@@ -596,7 +599,7 @@ function main(): void {
       await announcer.banner({
         kicker: `All ${ROUNDS.length} rounds`,
         title: 'Contract complete',
-        detail: `${score(after.stats.totalScore)} points · +${brassText(mintBrass)} Mint brass`,
+        detail: `${score(after.stats.totalScore)} points · ${rewardLabel}`,
         tone: 'won',
         duration: 2200,
       });

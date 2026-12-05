@@ -24,7 +24,10 @@ export interface Controller {
   start(seed: number): RunState;
   /** Continue the saved Contract, if there is one this version can read. */
   resume(): RunState | null;
-  dispatch(command: Command): StepResult & { readonly newRecords: readonly RecordKey[] };
+  dispatch(command: Command): StepResult & {
+    readonly newRecords: readonly RecordKey[];
+    readonly rewardPendingSave?: boolean;
+  };
   /** Give up the current Contract and delete its save. */
   abandon(): void;
   records(): Records;
@@ -39,26 +42,41 @@ export function createController(mint: MintController): Controller {
   let records = loadRecords();
 
   let savedText = readText(SAVE_KEY);
+  let sessionText = savedText;
   let earned = decodeMintBrassEarned(savedText);
-  const deposit = (): void => {
-    if (earned > mint.state().contractBrass) mint.dispatch({ type: 'depositContracts', earned });
+  // Only a durable Contract total can authorize a Mint deposit.
+  const deposit = (durableTotal: number): void => {
+    if (durableTotal > mint.state().contractBrass)
+      mint.dispatch({ type: 'depositContracts', earned: durableTotal });
   };
-  // A clear and its reward share one save. Recover an interrupted deposit on startup or resume.
-  deposit();
+  deposit(earned);
+
   const refresh = (): void => {
-    savedText = readText(SAVE_KEY);
-    earned = Math.max(earned, decodeMintBrassEarned(savedText));
-    deposit();
+    const latest = readText(SAVE_KEY);
+    const durableTotal = decodeMintBrassEarned(latest);
+    if (latest !== savedText) {
+      savedText = latest;
+      sessionText = latest;
+      earned = durableTotal;
+    }
+    deposit(durableTotal);
   };
 
-  const persist = (run: RunState | null): void => {
-    // A lost Contract is over: nothing to continue.
-    const text = encodeRun(run?.phase === 'lost' ? null : run, earned);
-    if (writeText(SAVE_KEY, text)) savedText = text;
+  const saveSession = (): boolean => {
+    if (sessionText === null || !writeText(SAVE_KEY, sessionText)) return false;
+    savedText = sessionText;
+    deposit(earned);
+    return true;
+  };
+
+  const persist = (run: RunState | null): boolean => {
+    sessionText = encodeRun(run?.phase === 'lost' ? null : run, earned);
+    return saveSession();
   };
 
   const savedRun = (): RunState | null => {
-    const text = readText(SAVE_KEY);
+    const latest = readText(SAVE_KEY);
+    const text = latest === savedText ? sessionText : latest;
     return text ? decodeRun(text) : null;
   };
 
@@ -67,6 +85,9 @@ export function createController(mint: MintController): Controller {
     savedRun,
     start(seed) {
       refresh();
+      // Older versions could bank a clear whose Contract write failed. A fresh run earns
+      // from the already-paid total, even if that older Contract save is behind.
+      earned = Math.max(earned, mint.state().contractBrass);
       current = startContract(seed);
       records = startedContract(records);
       saveRecords(records);
@@ -75,7 +96,8 @@ export function createController(mint: MintController): Controller {
     },
     resume() {
       refresh();
-      current = savedText ? decodeRun(savedText) : null;
+      if (sessionText !== savedText) saveSession();
+      current = sessionText ? decodeRun(sessionText) : null;
       return current;
     },
     dispatch(command) {
@@ -90,8 +112,7 @@ export function createController(mint: MintController): Controller {
       if (result.rejected) return { ...result, newRecords: [] };
       current = result.state;
       earned += result.mintBrass ?? 0;
-      persist(current);
-      if (result.mintBrass) deposit();
+      const saved = persist(current);
       const newRecords: RecordKey[] = [];
       if (result.drop) {
         const before = records;
@@ -106,7 +127,7 @@ export function createController(mint: MintController): Controller {
           if (records[key] > before[key] && before[key] > 0) newRecords.push(key);
         }
       }
-      return { ...result, newRecords };
+      return { ...result, newRecords, rewardPendingSave: !saved && !!result.mintBrass };
     },
     abandon() {
       current = null;
