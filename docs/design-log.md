@@ -6,6 +6,61 @@ two disagree.
 
 ## 2026-12-05
 
+### Three faces, one job each
+
+"A light look" below specified Archivo for labels, Big Shoulders for names and big numbers, and
+monospace for keycap hints. That was never implemented: `--display` and `--mono` both aliased
+`--body`, so all 26 display sites and both mono sites rendered in Alegreya Sans and the whole
+interface spoke in one voice.
+
+The three faces are now real, and the interface is **struck, not printed** — this is a Mint, and
+coins are struck, so the display voice is die-stamped signage against ledger paper.
+
+| Token       | Face                   | Job                                            |
+| ----------- | ---------------------- | ---------------------------------------------- |
+| `--display` | Big Shoulders Variable | Wordmark, names, big numbers, keys, bin values |
+| `--body`    | Archivo Variable       | Labels and prose                               |
+| `--mono`    | JetBrains Mono         | Keycap hints and machine-set data              |
+
+- **Sizes, not weights.** Every display site was already at weight 800–900, so the condensed face
+  had to grow instead: the Drop key to 1.95rem, chute keys to 1.6rem, Mint action keys to 1.4rem.
+  Condensed type buys that height without costing width.
+- **No synthetic italic.** Big Shoulders has no italic, and the wordmark and Enter the Mint key
+  were asking for one, so the browser sheared them. Both are upright now, which suits a stamped
+  face better than a slant would.
+- **Tabular figures** on every counter, price and quota, so a digit rolling from 1 to 8 never
+  shifts the number beside it.
+- Alegreya Sans is dropped, and the shipped licences follow the fonts.
+
+### Bins, board and rack carry their own weight
+
+With the type system in place, three things were still under-executed.
+
+- **Bins are struck plaques.** A bin is where a chip pays, and it read as a table header: a pale
+  cell with a hairline rule and a 0.8rem label. The value is now the display face at 1.15rem, the
+  tint is carried further toward the payout colour (0.36 → 0.56) at a higher rest opacity
+  (0.29 → 0.40), and the colour strip is thicker. The lit and target states are clamped so the
+  stronger rest value cannot push opacity past 1.
+- **The board was losing to its own background.** The Möbius band behind the glass covered most
+  of the play area in two saturated washes, and the brass posts sat at almost the same value on
+  top of them. The glass is milkier and more frosted (transmission 0.60 → 0.52, roughness
+  0.20 → 0.32), so the band stays visible as soft colour and the pegs win. The ride still clears
+  the glass, as before.
+- **Posts are anchored.** With the band calmed down, the posts' shadow wash could do its job:
+  deeper and a little darker (0.38 → 0.52), so a brass post reads against the colour behind it
+  instead of floating on it.
+- **The rack shows its tier.** A tier lives in the bezel metal and the ring, and at 27px those
+  were a 3px rim, so bronze, silver and gold were one pale disc. The chip is 33px, the bezel and
+  ring bands are wider, and the face is smaller; counts are set in mono.
+- **A primary key looks the same everywhere.** In-game action keys (Drop, Contract, Start Round)
+  were ink-filled and set in the display face, but the dialog keys (Resume, New Contract,
+  Continue) were ink-filled and set in the body face, so the fill and the face disagreed about
+  what counted as the action. `.btn-primary` now takes the display face too: ink fill plus
+  display means "this is the action", and a plain `.btn` is navigation.
+- **The Mint has a primary key.** Buy chip, Merge, Upgrades and Contract were four keys of equal
+  weight. The Contract is the Mint's one outward action, so it takes the ink fill that already
+  means "go" on Drop and Enter the Mint.
+
 ### Workshop pictures show what the item does
 
 ![The phone Workshop shelf beside every part, relic and disc picture](workshop-item-art.jpg)

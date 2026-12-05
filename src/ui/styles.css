@@ -34,9 +34,14 @@
   --brass-tint: #f4e7c8;
   --amber: #d9820f;
   --amber-tint: #fbe9cc;
-  --body: 'Alegreya Sans', 'Trebuchet MS', sans-serif;
-  --display: var(--body);
-  --mono: var(--body);
+  /*
+   * Three voices, each with one job (design-log.md, "A light look"):
+   * display is struck metal (names, big numbers, keys), body is the printed label and prose,
+   * mono is machine-set data (keycaps, counters, quotas).
+   */
+  --body: 'Archivo Variable', 'Segoe UI', system-ui, sans-serif;
+  --display: 'Big Shoulders Variable', 'Haettenschweiler', 'Arial Narrow', var(--body);
+  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
   --radius: 8px;
   --radius-lg: 14px;
   /* A key's bottom edge, at rest and pressed. */
@@ -90,6 +95,23 @@ body {
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0;
+}
+
+/*
+ * Counters that change in place: tabular figures, so a digit rolling from 1 to 8 never
+ * shifts the number beside it. Every running total, price and quota goes through here.
+ */
+.tally-value,
+.hud-cash,
+.hud-quota-text,
+.hud-plate-no,
+.drop-count,
+.meter-zone,
+.mint-bank-value,
+.mint-rate,
+.seal-bank,
+.stat dd {
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------------------------------------------------------------- layout */
@@ -245,7 +267,14 @@ input:focus-visible,
   box-shadow: none;
 }
 
+/*
+ * Ink fill and the display face together mean "this is the action", the same pair the Drop,
+ * Contract and Start Round keys use. A plain .btn is navigation and stays in the body face.
+ */
 .btn-primary {
+  font-family: var(--display);
+  font-size: 1.3rem;
+  font-weight: 800;
   color: var(--paper);
   background: var(--ink);
 }
@@ -601,14 +630,21 @@ select {
 
 /* ---------------------------------------------------------------- board labels */
 
+/*
+ * A bin is where a chip pays, so its value is struck, not printed: the display face at a size
+ * that reads from arm's length, in the colour that says which kind of payout it is.
+ */
 .bin-label {
   padding: 1px 4px;
-  font-size: 0.8rem;
-  font-weight: 750;
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
   text-shadow:
     0 0 3px var(--card),
+    0 0 2px var(--card),
     0 0 1px var(--card);
 }
 
@@ -755,7 +791,7 @@ body[data-phase='workshop'] .bin-label {
   position: relative;
   min-height: 44px;
   font-family: var(--display);
-  font-size: 1.4rem;
+  font-size: 1.6rem;
   font-weight: 800;
   color: var(--ink-2);
 }
@@ -897,7 +933,7 @@ body[data-phase='workshop'] .bin-label {
 
 .drop-label {
   font-family: var(--display);
-  font-size: 1.65rem;
+  font-size: 1.95rem;
   font-weight: 900;
   line-height: 1;
 }
@@ -1279,7 +1315,6 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .logo {
-  font-style: italic;
   display: flex;
   margin: 0;
   font-family: var(--display);
@@ -1369,7 +1404,6 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .menu-enter-label {
-  font-style: italic;
   flex: none;
   font-family: var(--display);
   font-size: 1.5rem;
@@ -2181,10 +2215,14 @@ body[data-phase='mint'] .bin-label {
   background: #e3dac8;
 }
 
-/* A chip seen face-on, printed flat: the bezel metal, the ring, the cobalt face and its dot. */
+/*
+ * A chip seen face-on, printed flat: the bezel metal, the ring, the cobalt face and its dot.
+ * The tier is the whole merge game, and it lives in the metal and the ring, so those get the
+ * room: a wider bezel and a wider ring band, around a smaller face.
+ */
 .slot-chip {
   position: relative;
-  width: min(27px, 70%);
+  width: min(33px, 80%);
   aspect-ratio: 1;
   margin-bottom: 11px;
   border-radius: 50%;
@@ -2198,14 +2236,14 @@ body[data-phase='mint'] .bin-label {
 .slot-chip::before {
   content: '';
   position: absolute;
-  inset: 13%;
+  inset: 16%;
   border-radius: 50%;
   background: var(--ring);
 }
 
 .slot-face {
   position: absolute;
-  inset: 24%;
+  inset: 36%;
   border-radius: 50%;
   background: var(--cobalt);
 }
@@ -2223,8 +2261,9 @@ body[data-phase='mint'] .bin-label {
   bottom: 3px;
   left: 0;
   right: 0;
-  font-size: 0.64rem;
-  font-weight: 700;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-align: center;
   color: var(--ink-2);
@@ -2296,7 +2335,7 @@ body[data-phase='mint'] .bin-label {
 
 .mint-actions {
   display: grid;
-  grid-template-columns: 1.25fr 1fr 1fr 1fr;
+  grid-template-columns: 1.1fr 1fr 1fr 1.25fr;
   gap: 6px;
 }
 
@@ -2331,7 +2370,7 @@ body[data-phase='mint'] .bin-label {
 
 .mint-action-label {
   font-family: var(--display);
-  font-size: 1.15rem;
+  font-size: 1.4rem;
   font-weight: 800;
   line-height: 1;
 }
@@ -2380,8 +2419,25 @@ body[data-phase='mint'] .bin-label {
   background: var(--brass-tint);
 }
 
+/*
+ * Four keys of equal weight gave the Mint no primary. The Contract is its one outward action,
+ * so it takes the ink fill that means "go" on the Drop and Enter the Mint keys.
+ */
+.mint-contract {
+  color: var(--paper);
+  background: var(--ink);
+}
+
 .mint-contract .mint-action-label {
-  color: var(--cobalt);
+  color: var(--paper);
+}
+
+.mint-contract .mint-action-detail {
+  color: var(--rule);
+}
+
+.mint-contract:hover:not(:disabled) {
+  background: #3a372f;
 }
 
 .mint-dot {
@@ -2522,6 +2578,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 .contract-saved {
+  font-family: var(--body);
   font-size: 0.74rem;
   font-weight: 500;
   color: #cfc7b8;
