@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Cabinet, Face, Side } from '../core/index.ts';
 import { CASE_BACK, CASE_FRONT, CASE_RIM, RAIL_HOUSING } from './cabinetView.ts';
 import type { CabinetFrame } from './coords.ts';
+import { caseMaterial } from './materials.ts';
 import { FACE_COLORS, FACE_GLOW, NEGA_FINISH, PALETTE } from './palette.ts';
 import { glowTexture, shadowTexture, tunnelTexture } from './textures.ts';
 
@@ -424,6 +425,25 @@ export function createMobiusBand(
   casing.renderOrder = 3;
   casing.frustumCulled = false;
   root.add(casing);
+
+  // The box's inside: a floor and a ceiling running back from the board to the far end of the
+  // loop, in the same plate as the case. Past the band's own edges you were looking straight
+  // through the glass to the room, which is the white above and below the two lobes; now you
+  // are looking into an enclosure that recedes. No side walls, so the loops still show.
+  {
+    const inner = caseMaterial();
+    // Only as wide as the board and starting behind its case, so the panels are seen through
+    // the glass and never project past the silhouette as wings.
+    const far = z0 - depth - reach;
+    const near = CASE_BACK;
+    const liner = new THREE.BoxGeometry(xR - xL, 0.04, near - far);
+    for (const sign of [1, -1]) {
+      const face = new THREE.Mesh(liner, inner);
+      face.position.set(0, sign * caseLip, (near + far) / 2);
+      face.renderOrder = 2;
+      root.add(face);
+    }
+  }
 
   // Ghosts.
   const glow = glowTexture();
