@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Cabinet, Face, Side } from '../core/index.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CASE_BACK, CASE_FRONT, CASE_RIM, RAIL_HOUSING } from './cabinetView.ts';
+import { caseMaterial } from './materials.ts';
 import type { CabinetFrame } from './coords.ts';
 import { FACE_COLORS, FACE_GLOW, NEGA_FINISH, PALETTE } from './palette.ts';
 import { glowTexture, shadowTexture, tunnelTexture } from './textures.ts';
@@ -422,32 +423,32 @@ export function createMobiusBand(
   const railColour = railGeometry.getAttribute('color') as THREE.BufferAttribute;
   /** Vertices per edge, so ring k of the second edge is this much further along. */
   const railStride = (SAMPLES + 1) * 4;
-  const borders = new THREE.Mesh(
-    railGeometry,
-    new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.1, roughness: 0.42 }),
-  );
+  // The same plate the board's case is made of, so every black surface in the scene is one
+  // material. Its own colour goes white because the vertex colours carry the graphite and the
+  // ghost's flash, and the two would otherwise multiply into near-black.
+  const railMaterial = caseMaterial();
+  railMaterial.color.setHex(0xffffff);
+  railMaterial.vertexColors = true;
+  const borders = new THREE.Mesh(railGeometry, railMaterial);
   borders.frustumCulled = false;
   root.add(borders);
 
   // Stabiliser beams: rectangular clamps round the casing at intervals, the frames that used to
   // sit here given a job. A pulse runs along them in the band's own direction of travel, so they
   // read as the magnets driving it round rather than as decoration bolted to it.
-  const beamT = 0.05;
-  const beamSpan = caseLip + 0.02;
-  const beamDepth = FRAME_DEPTH + 0.02;
-  const bar = (w: number, h: number, d: number, y: number, z: number) =>
-    new THREE.BoxGeometry(w, h, d).translate(0, y, z);
+  const beamT = 0.055;
+  // Stubs reaching in from inside the top and bottom rims toward the band, not a cage around
+  // the outside of it: the drive presses on the band from within the enclosure.
+  const beamReach = caseLip * 0.22;
+  const bar = (w: number, h: number, d: number, y: number) =>
+    new THREE.BoxGeometry(w, h, d).translate(0, y, 0);
   const beamGeometry = mergeGeometries([
-    bar(beamT, 2 * beamSpan, beamT, 0, beamDepth),
-    bar(beamT, 2 * beamSpan, beamT, 0, -beamDepth),
-    bar(beamT, beamT, 2 * beamDepth + beamT, beamSpan, 0),
-    bar(beamT, beamT, 2 * beamDepth + beamT, -beamSpan, 0),
+    bar(beamT, beamReach, beamT * 2.2, caseLip - beamReach / 2),
+    bar(beamT, beamReach, beamT * 2.2, -(caseLip - beamReach / 2)),
   ]);
-  const beams = new THREE.InstancedMesh(
-    beamGeometry,
-    new THREE.MeshStandardMaterial({ metalness: 0.2, roughness: 0.46 }),
-    BEAMS,
-  );
+  const beamMaterial = caseMaterial();
+  beamMaterial.color.setHex(0xffffff);
+  const beams = new THREE.InstancedMesh(beamGeometry, beamMaterial, BEAMS);
   beams.frustumCulled = false;
   const beamS: number[] = [];
   {
