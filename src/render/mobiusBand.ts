@@ -278,6 +278,15 @@ export function createMobiusBand(
   // bottom line up with the case's top and bottom instead of sitting inside them. The band
   // itself still ends at halfWidth; CASE_RIM is the rim around it, the same rim the board has.
   const caseLip = halfWidth + CASE_RIM;
+  /** Thickness of the border rail, which is what sits flush with the case. */
+  const railT = 0.13;
+  /**
+   * The glass tucks inside the rim rather than reaching the case's own surfaces. At `caseLip`
+   * and `FRAME_DEPTH` its walls were coplanar with the case's outer faces, and since the glass
+   * is transparent and writes no depth it won the overdraw and drew over the black border.
+   */
+  const glassLip = caseLip - railT;
+  const glassDepth = FRAME_DEPTH - railT / 2;
   const casePositions: number[] = [];
   const caseIndices: number[] = [];
   {
@@ -301,8 +310,8 @@ export function createMobiusBand(
       ] as const) {
         corner
           .copy(at)
-          .addScaledVector(width, w * caseLip)
-          .addScaledVector(off, o * FRAME_DEPTH);
+          .addScaledVector(width, w * glassLip)
+          .addScaledVector(off, o * glassDepth);
         casePositions.push(corner.x, corner.y, corner.z);
       }
     }
@@ -329,7 +338,6 @@ export function createMobiusBand(
   // The border: a solid bar swept along each edge of the band, standing off it both ways, so
   // the enclosure has a rim the whole way round instead of being glass on every side with no
   // edge to it. These are what a ghost lights as it passes; the glass between them stays plain.
-  const railT = 0.13;
   const railPositions: number[] = [];
   const railColours: number[] = [];
   const railIndices: number[] = [];
