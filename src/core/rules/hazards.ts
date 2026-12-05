@@ -10,8 +10,8 @@ import type { FieldSpec } from './parts.ts';
 export interface HazardBehaviour {
   onContact(ctx: ContactContext): void;
   readonly field?: FieldSpec;
-  /** Reaching the peg swallows the disc: it is gone and lands nowhere. */
-  readonly swallows?: boolean;
+  /** Reaching the peg ejects this disc into a negadisc dive. */
+  readonly ejects?: boolean;
 }
 
 const { rift, rustPeg, leechPeg } = HAZARDS;
@@ -19,7 +19,7 @@ const { rift, rustPeg, leechPeg } = HAZARDS;
 export const HAZARD_BEHAVIOURS: Record<HazardId, HazardBehaviour> = {
   rift: {
     field: { kind: 'pull', radius: rift.params.fieldRadius, accel: rift.params.pullAccel },
-    swallows: true,
+    ejects: true,
     onContact(ctx) {
       ctx.mulMult(rift.params.multFactorMilli);
     },

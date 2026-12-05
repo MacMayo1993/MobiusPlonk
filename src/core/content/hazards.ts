@@ -14,7 +14,7 @@ export const HAZARDS = {
   rift: {
     name: 'Rift',
     summary:
-      'Pulls passing discs in and swallows any that reach it. Each one swallowed halves the multiplier.',
+      'Pulls discs in, halves the multiplier and spits a black negadisc through the twist. Its next points count against the drop.',
     params: { fieldRadius: 74, pullAccel: 1500, multFactorMilli: 500 },
   },
   rustPeg: {

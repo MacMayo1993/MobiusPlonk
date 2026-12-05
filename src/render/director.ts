@@ -180,6 +180,7 @@ export function createDirector(options: DirectorOptions): Director {
         from: event.from,
         y: event.y,
         faceBefore: before,
+        negadisc: event.negadisc === true,
         duration,
         onDone: () => {
           discs.setHidden(event.discId, false);
@@ -208,8 +209,8 @@ export function createDirector(options: DirectorOptions): Director {
         sparks(at.clone(), PART_COLORS.blackHole, 8, 1.4);
         break;
       }
-      case 'swallow': {
-        // Gone (its track ends here): the Rift flares dark crimson.
+      case 'eject': {
+        // A crimson burst marks the change to the black finish at the Rift.
         view.flashPeg(event.pegId, 1.8);
         const at = view.pegPosition(event.pegId).clone().setZ(DISC_Z);
         if (!prefs.reducedMotion) particles.ring(at, zAxis, HAZARD_COLORS.rift, 0.4);
@@ -217,7 +218,7 @@ export function createDirector(options: DirectorOptions): Director {
         if (!calm) {
           flash(HAZARD_COLORS.rift, 'centre', 0.2);
           rig.shake(0.22);
-          popups.word(at, 'Swallowed', 'popup-nega');
+          popups.word(at, 'Negadisc!', 'popup-nega');
         }
         break;
       }

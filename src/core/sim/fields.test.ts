@@ -7,7 +7,7 @@ import { PHYSICS } from '../content/physics.ts';
 import type { DropResult, LedgerEvent } from '../events.ts';
 import type { Facing } from '../facing.ts';
 import { deriveSeed } from '../rng.ts';
-import { applyOps, START_TALLY } from '../scoring.ts';
+import { applyOps, settle, START_TALLY } from '../scoring.ts';
 import { simulateDrop, type DropInput } from './simulateDrop.ts';
 
 const cabinet = STARTER_CABINET;
@@ -109,26 +109,77 @@ describe('hazards', () => {
     };
   };
 
-  it('a Rift swallows the discs that reach it and halves the multiplier', () => {
+  it('a Rift halves the multiplier and ejects the same disc through the seam to a bin', () => {
     const { peg, results } = run('rift', 2, 2);
-    let swallowed = 0;
+    let captures = 0;
     for (const r of results) {
-      const gone = events(r, 'swallow');
-      if (gone.length === 0) continue;
-      swallowed++;
+      const eject = events(r, 'eject');
+      if (eject.length === 0) continue;
+      captures++;
       const hit = events(r, 'contact').find((e) => e.pegId === peg.id)!;
       expect(hit.hazard).toBe('rift');
       expect(hit.part).toBeNull();
       expect(hit.ops).toEqual([
         { kind: 'mulMult', factorMilli: HAZARDS.rift.params.multFactorMilli },
       ]);
-      // Swallowed: no bin, and the track ends at the rift.
-      expect(events(r, 'bin')).toHaveLength(0);
+      expect(eject).toHaveLength(1);
+      const capture = eject[0]!;
       const track = r.tracks[0]!;
-      expect(track.xs.at(-1)).toBe(peg.x);
-      expect(track.ys.at(-1)).toBe(peg.y);
+      expect(track.negadiscFrom).toBe(capture.tick);
+      expect(track.xs[capture.tick]).toBe(peg.x);
+      expect(track.ys[capture.tick]).toBe(peg.y);
+      expect(events(r, 'cross').some((e) => e.tick > capture.tick && e.negadisc)).toBe(true);
+      expect(events(r, 'bin')).toHaveLength(1);
+      expect(events(r, 'bin')[0]!.discId).toBe(capture.discId);
     }
-    expect(swallowed).toBeGreaterThan(results.length / 4);
+    expect(captures).toBeGreaterThan(results.length / 4);
+  });
+
+  it('keeps the other disc positive and debits only events after ejection', () => {
+    const peg = pegAt(2, 2);
+    const r = simulateDrop({
+      cabinet,
+      placements: new Map(),
+      hazards: new Map([[peg.id, 'rift']]),
+      x: peg.x,
+      seed: 0,
+      discs: 2,
+    });
+    const [capture] = events(r, 'eject');
+    expect(capture).toBeDefined();
+    expect(r.tracks.filter((t) => t.negadiscFrom !== undefined)).toHaveLength(1);
+    let earned = START_TALLY;
+    let debit = START_TALLY;
+    for (const event of r.ledger) {
+      if (!('after' in event)) continue;
+      if (event.discId === capture!.discId && event.tick > capture!.tick) {
+        debit = applyOps(debit, event.ops);
+      } else {
+        earned = applyOps(earned, event.ops);
+      }
+    }
+    expect(events(r, 'bin')).toHaveLength(2);
+    expect(r.finalTally).toEqual({ ...earned, rift: debit });
+    expect(r.settlement.payout).toBe(settle(earned).payout - settle(debit).payout);
+    expect(r.settlement.payout).toBe(-43);
+  });
+
+  it('gives a splitter twin born from a negadisc the same finish and scoring side', () => {
+    const peg = pegAt(2, 2);
+    const r = simulateDrop({
+      cabinet,
+      placements: new Map([[pegAt(3, 5).id, 'splitterPrism']]),
+      hazards: new Map([[peg.id, 'rift']]),
+      x: peg.x,
+      seed: 0,
+    });
+    const twin = r.tracks[1]!;
+    expect(twin.negadiscFrom).toBe(twin.startTick);
+    expect(twin.startTick).toBeGreaterThan(r.tracks[0]!.negadiscFrom!);
+    expect(events(r, 'bin')).toHaveLength(2);
+    expect(r.finalTally.chips).toBe(
+      events(r, 'contact').find((e) => e.hazard === 'rift')!.after.chips,
+    );
   });
 
   it('Rust and Leech Pegs take chips and multiplier, never below zero', () => {
@@ -164,7 +215,7 @@ describe('hazards', () => {
     });
     for (const r of results) {
       expect(events(r, 'pulse').some((e) => e.pegId === next.id)).toBe(false);
-      expect(events(r, 'swallow')).toHaveLength(0);
+      expect(events(r, 'eject')).toHaveLength(0);
     }
   });
 });

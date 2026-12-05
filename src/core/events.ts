@@ -15,7 +15,7 @@ import type { Side } from './cabinet.ts';
 import type { HazardId } from './content/hazards.ts';
 import type { PartId } from './content/parts.ts';
 import type { RelicId } from './content/relics.ts';
-import type { ScoreOp, Settlement, Tally } from './scoring.ts';
+import type { DropTally, ScoreOp, Settlement } from './scoring.ts';
 
 /** 0 = cobalt (one punched dot), 1 = vermilion (two stamped bars). */
 export type Face = 0 | 1;
@@ -25,7 +25,7 @@ export type BinRow = 'top' | 'bottom';
 export interface Scored {
   readonly ops: readonly ScoreOp[];
   readonly cash: number;
-  readonly after: Tally;
+  readonly after: DropTally;
 }
 
 export type LedgerEvent =
@@ -61,9 +61,9 @@ export type LedgerEvent =
       readonly discId: number;
       readonly pegId: number;
     }
-  /** A Rift swallowed a disc, after its contact event: the disc is gone and lands nowhere. */
+  /** A Rift ejected the captured disc. Its track continues in a black finish. */
   | {
-      readonly kind: 'swallow';
+      readonly kind: 'eject';
       readonly tick: number;
       readonly discId: number;
       readonly pegId: number;
@@ -81,6 +81,7 @@ export type LedgerEvent =
   /** A physical seam crossing: the disc left through one rail and entered the other. */
   | (Scored & {
       readonly kind: 'cross';
+      readonly negadisc?: true;
       readonly tick: number;
       readonly discId: number;
       readonly from: Side;
@@ -145,6 +146,8 @@ export interface DiscTrack {
   readonly discId: number;
   /** Tick of the first sample; sample i is at tick `startTick + i`. */
   readonly startTick: number;
+  /** Absolute tick when the Rift finish starts, including inherited splitter twins. */
+  readonly negadiscFrom?: number;
   readonly xs: Float32Array;
   readonly ys: Float32Array;
   readonly faces: Uint8Array;
@@ -165,7 +168,7 @@ export interface DropResult {
   readonly ledger: readonly LedgerEvent[];
   readonly tracks: readonly DiscTrack[];
   readonly settlement: Settlement;
-  readonly finalTally: Tally;
+  readonly finalTally: DropTally;
   readonly cashEarned: number;
   readonly ticks: number;
   readonly stats: DropStats;

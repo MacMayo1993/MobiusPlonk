@@ -136,7 +136,7 @@ function launch(state: RunState, stop: number): StepResult {
   const aim: Aim = { at, zone };
   const payout = drop.settlement.payout;
   const nega = zone === 'red';
-  const roundScore = nega ? Math.max(0, state.roundScore - payout) : state.roundScore + payout;
+  const roundScore = Math.max(0, state.roundScore + (nega ? -payout : payout));
   const played: RunState = {
     ...state,
     roundScore,

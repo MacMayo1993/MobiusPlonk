@@ -1,4 +1,5 @@
 import { PHYSICS, type DropResult, type LedgerEvent } from '../core/index.ts';
+import { NEGA_FINISH } from './palette.ts';
 import type { DiscState, DiscsView } from './discsView.ts';
 
 export interface PlaybackHandlers {
@@ -65,12 +66,14 @@ export function createPlayback(discs: DiscsView): Playback {
       const x1 = track.xs[j]!;
       const y1 = track.ys[j]!;
       const cut = Math.abs(x1 - x0) > TELEPORT;
+      const currentFinish =
+        track.negadiscFrom !== undefined && playhead >= track.negadiscFrom ? NEGA_FINISH : finish;
       states.push({
         id: track.discId,
         x: cut ? (f < 0.5 ? x0 : x1) : x0 + (x1 - x0) * f,
         y: cut ? (f < 0.5 ? y0 : y1) : y0 + (y1 - y0) * f,
         face: track.faces[f < 0.5 ? i : j] === 1 ? 1 : 0,
-        ...(finish === undefined ? {} : { finish }),
+        ...(currentFinish === undefined ? {} : { finish: currentFinish }),
       });
     }
     discs.sync(states);
