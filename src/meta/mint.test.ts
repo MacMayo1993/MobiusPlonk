@@ -236,6 +236,7 @@ describe('saves', () => {
   it('reads saves from before away earnings', () => {
     const file = JSON.parse(encodeMint(startMint(7)));
     delete file.mint.seenAt;
+    delete file.mint.contractBrass;
     delete file.mint.shiftLevel;
     expect(decodeMint(JSON.stringify(file))).toEqual(startMint(7));
   });

@@ -16,7 +16,7 @@ const view = (state: MintState, airborne: number[] = []) => ({
   lifetime: state.lifetime,
   airborne: new Set(airborne),
   rate: 0,
-  contract: 'New run',
+  contract: '',
 });
 
 describe('Mint models', () => {
@@ -69,7 +69,7 @@ describe('Mint models', () => {
   });
 
   it('says where the saved Contract stands', () => {
-    expect(contractHint(null)).toBe('New run');
+    expect(contractHint(null)).toBe('');
     expect(contractHint(startContract(1))).toBe('Resume R1');
     expect(contractHint({ ...startContract(1), phase: 'won', won: true })).toBe('Endless');
   });

@@ -3,7 +3,7 @@
 A pachinko-style game on a board with a half-twist. Drop a cobalt chip through a bank of pegs,
 send it over the rim, and catch it on the other side with its vermilion face showing. At home in
 the Mint, chips drop on their own and pay brass; merge them from Bronze up to Möbius. Then take
-on a Contract: build the machine between rounds and beat five rising quotas.
+on a Contract: build the machine between rounds and beat ten rising quotas. Each cleared round, including Endless, banks one brass per five quota points for Mint upgrades.
 
 Built with TypeScript, three.js and Vite. Portrait mobile first; the browser build is the
 playtest surface.
@@ -21,7 +21,7 @@ rides the band round the back until the chip returns flipped.
 The game opens on a title screen and goes to the Mint, an idle and merge home screen: an
 auto-hopper drops chips of nine tiers on the board, each drop pays brass, two chips of a tier
 merge into the next, and brass buys chips, rack slots and upgrades for the Mint only (Contracts
-start level). The whole Contract is playable from the Mint: five rounds with a workshop between
+start level). The whole Contract is playable from the Mint: ten rounds with a workshop between
 them (free draft pick, relics and parts to buy, reroll, undo, peg placement including the
 two-socket Stitch Pair), a win or a loss, then Endless. Saves, settings, records, pause, help
 with a parts and relics codex, and synthesised sound are in. Brass earned while away, stamping

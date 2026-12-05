@@ -135,7 +135,7 @@ export function mountMint(handlers: MintHandlers): MintView {
   const levelText = el('span', 'mint-level-text');
   const levelRow = el('div', 'mint-level');
   levelRow.append(levelNext, levelText);
-  top.append(head, levelTrack, levelRow);
+  top.append(head, levelTrack);
 
   // Bottom: rack, actions, upgrades drawer.
   const bottom = el('div', 'mint-bottom');
@@ -176,7 +176,7 @@ export function mountMint(handlers: MintHandlers): MintView {
   close.append(cross);
   drawerHead.append(el('h2', 'mint-drawer-title', 'Upgrades'), close);
   const upgradeList = el('div', 'mint-upgrades');
-  drawer.append(drawerHead, upgradeList);
+  drawer.append(drawerHead, levelRow, upgradeList);
   bottom.append(drawer, rack, actions);
 
   function setDrawer(open: boolean): void {
@@ -387,7 +387,7 @@ export function mountMint(handlers: MintHandlers): MintView {
       );
       offerState(buyChip, next.chip.offer);
       mergeBest.disabled = next.merge === null;
-      mergeDetail.textContent = next.merge ?? 'No pairs';
+      mergeDetail.textContent = next.merge ?? '';
       contractDetail.textContent = next.contract;
 
       if (rows.size === 0) for (const up of next.upgrades) rowFor(up.id, up.name);
@@ -407,7 +407,7 @@ export function mountMint(handlers: MintHandlers): MintView {
         if (up.offer === 'buy') ready++;
       }
       upgradesDot.hidden = ready === 0;
-      upgradesDetail.textContent = ready > 0 ? `${ready} ready` : 'Rack, speed';
+      upgradesDetail.textContent = ready > 0 ? `${ready} ready` : '';
     },
     reset() {
       setDrawer(false);

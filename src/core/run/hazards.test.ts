@@ -38,7 +38,7 @@ function placingMagnet(seed: number, nextRound = 2): RunState {
 describe('hazards', () => {
   it('are planted from their own stream on empty pegs below the first row', () => {
     const placements = startContract(1).placements;
-    for (let round = 1; round <= 8; round++) {
+    for (let round = 1; round <= 11; round++) {
       for (let seed = 0; seed < 40; seed++) {
         const hazards = plantHazards(seed, round, STARTER_CABINET, placements);
         expect(hazards).toEqual(plantHazards(seed, round, STARTER_CABINET, placements));

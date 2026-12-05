@@ -1,5 +1,5 @@
 /**
- * The five-round Contract and its economy. Section 5 of the design document.
+ * The ten-round Contract and its economy. Section 5 of the design document.
  */
 
 import type { PartId } from './parts.ts';
@@ -16,13 +16,13 @@ export interface RoundDef {
 export const ROUNDS: readonly RoundDef[] = [
   {
     name: 'Commission',
-    quota: 250,
+    quota: 350,
     rule: null,
     brief: 'The first edge drop should make the seam unmistakable.',
   },
   {
     name: 'Installation',
-    quota: 650,
+    quota: 850,
     rule: null,
     brief: 'First round with a part you installed.',
   },
@@ -44,6 +44,36 @@ export const ROUNDS: readonly RoundDef[] = [
     rule: 'parityAudit',
     brief: 'A drop where no disc physically crossed a rail pays half.',
   },
+  {
+    name: 'Second Shift',
+    quota: 9000,
+    rule: null,
+    brief: 'Bring the upgraded board back online.',
+  },
+  {
+    name: 'Power Surge',
+    quota: 11000,
+    rule: 'highTension',
+    brief: 'The meter runs fast. Cross a rail for double the usual seam multiplier.',
+  },
+  {
+    name: 'Heavy Load',
+    quota: 13500,
+    rule: null,
+    brief: 'The house adds a third hazard.',
+  },
+  {
+    name: 'Peak Output',
+    quota: 16500,
+    rule: null,
+    brief: 'Three red zones crowd the meter.',
+  },
+  {
+    name: 'Final Audit',
+    quota: 20000,
+    rule: 'parityAudit',
+    brief: 'Cross a rail for full pay. Clear the quota to unlock Endless.',
+  },
 ];
 
 export const ROUND_RULES = {
@@ -54,6 +84,8 @@ export const ROUND_RULES = {
 export const ECONOMY = {
   dropsPerRound: 5,
   startingCash: 4,
+  /** Each completed quota pays permanent Mint brass. */
+  quotaPointsPerBrass: 5,
   /** Workshop pay on clearing a round: this, plus `cashPerUnusedDrop` for each drop left. */
   clearCash: 4,
   cashPerUnusedDrop: 1,
@@ -85,11 +117,8 @@ export const DRAFT = {
   physicalRouting: ['seamMagnet', 'chiralBumper', 'vaneMagnet'],
   /** The workshop (by the round it leads into) that must offer a routing part. */
   routingRound: 2,
-  /** The workshop that must offer physical routing when the board lacks it. */
-  physicalRoutingRound: 5,
 } as const satisfies {
   routing: readonly PartId[];
   physicalRouting: readonly PartId[];
   routingRound: number;
-  physicalRoutingRound: number;
 };

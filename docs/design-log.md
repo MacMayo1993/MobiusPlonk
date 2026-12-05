@@ -14,7 +14,7 @@ two disagree.
   back: set the counts in `content/aim.ts`.
 - **Grounding Strap is shelved.** It takes away a red zone, so it has nothing to do. The shop
   and the codex leave it out (`SHELVED_RELICS`); a save that owns one keeps it.
-- **Rules 0.6.0.** The same seed now lays out its meter and stocks its shop differently.
+- **Rules 0.8.0.** The same seed now lays out its meter and stocks its shop differently.
 - **A smaller Black Hole.**
   - Its spiral covers 55% of the reach of its pull, so it no longer spreads past the
     neighbouring pegs.

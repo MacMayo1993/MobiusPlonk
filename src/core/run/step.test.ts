@@ -107,7 +107,7 @@ describe('launch', () => {
 
   it('has only the crit notch on the meter for now, Endless included', () => {
     const s = startContract(6);
-    for (const round of [1, 2, 3, 4, 5, 6, 7]) {
+    for (let round = 1; round <= ROUNDS.length + 2; round++) {
       for (const dropIndex of [0, 3]) {
         const zones = meterFor({ ...s, round, dropIndex }).zones;
         expect(zones.map((z) => z.kind)).toEqual(['crit']);
@@ -130,16 +130,31 @@ describe('launch', () => {
     const result = step(s, plain(s));
     expect(result.outcome).toBe('lost');
     expect(result.state.phase).toBe('lost');
+    expect(result.mintBrass).toBeUndefined();
   });
 
-  it('wins on beating round five, then continues into Endless', () => {
-    const s: RunState = { ...startContract(3), round: 5, roundScore: ROUNDS[4]!.quota - 1 };
-    const won = step(s, plain(s));
-    expect(won.outcome).toBe('won');
-    expect(won.state.won).toBe(true);
-    const endless = run(won.state, { type: 'continueEndless' }, { type: 'leaveWorkshop' });
-    expect(endless.round).toBe(6);
-    expect(roundInfo(6)).toMatchObject({ endless: true, quota: 16150, name: 'Endless 1' });
+  it('opens nine workshops, wins on round ten, then opens Endless 1', () => {
+    let s = startContract(3);
+    expect(ROUNDS).toHaveLength(10);
+    for (let round = 1; round <= 10; round++) {
+      expect(s.round).toBe(round);
+      s = { ...s, roundScore: roundInfo(round).quota - 1 };
+      const cleared = step(s, plain(s));
+      expect(cleared.outcome).toBe(round === 10 ? 'won' : 'cleared');
+      expect(cleared.state.roundsCleared).toBe(round);
+      expect(cleared.mintBrass).toBe(roundInfo(round).quota / ECONOMY.quotaPointsPerBrass);
+      if (round === 10) {
+        s = run(cleared.state, { type: 'continueEndless' });
+      } else {
+        expect(step(cleared.state, { type: 'continueEndless' }).rejected).toBeDefined();
+        s = cleared.state;
+      }
+      s = run(s, { type: 'leaveWorkshop' });
+    }
+    expect(s.round).toBe(11);
+    const endless = step({ ...s, roundScore: roundInfo(11).quota - 1 }, plain(s));
+    expect(endless.mintBrass).toBe(8600);
+    expect(roundInfo(11)).toMatchObject({ endless: true, quota: 43000, name: 'Endless 1' });
   });
 
   it('launches two discs on the last drop with the Twin Hopper, three on a crit', () => {
@@ -171,7 +186,7 @@ describe('drop meter', () => {
 
   it('keeps zones apart and on the line', () => {
     for (let seed = 0; seed < 300; seed++) {
-      const zones = meterFor({ ...startContract(seed), round: 7 }).zones;
+      const zones = meterFor({ ...startContract(seed), round: ROUNDS.length + 1 }).zones;
       expect(zones.filter((z) => z.kind === 'red')).toHaveLength(AIM.endlessRedZones);
       for (let i = 0; i < zones.length; i++) {
         const z = zones[i]!;
@@ -305,9 +320,9 @@ describe('offers', () => {
     }
   });
 
-  it('offers physical routing before the audit round when the board has none', () => {
+  it.each([5, 10])('offers physical routing before the audit in round %i', (round) => {
     for (let seed = 0; seed < 300; seed++) {
-      const draft = draftOffers(seed, DRAFT.physicalRoutingRound, []);
+      const draft = draftOffers(seed, round, []);
       expect(draft.some((p) => (DRAFT.physicalRouting as readonly string[]).includes(p))).toBe(
         true,
       );
@@ -339,6 +354,23 @@ describe('saves', () => {
   it('round-trip a run in the workshop', () => {
     const s = run(clearedRoundOne(), { type: 'pickDraft', index: 1 });
     expect(decodeRun(encodeRun(s))).toEqual(s);
+  });
+
+  it('keeps unfinished legacy runs in the Contract and preserves completed runs and Endless depth', () => {
+    const oldSave = (run: RunState) => JSON.stringify({ schema: 1, rulesVersion: '0.5.0', run });
+    const unfinished = { ...startContract(12), round: 5, roundsCleared: 4 };
+    expect(decodeRun(oldSave(unfinished))).toEqual(unfinished);
+    const won = { ...unfinished, phase: 'won', won: true, roundsCleared: 5 } as const;
+    const restored = decodeRun(oldSave(won))!;
+    expect(restored).toEqual({ ...won, round: 10 });
+    const first = run(restored, { type: 'continueEndless' }, { type: 'leaveWorkshop' });
+    expect(roundInfo(first.round).name).toBe('Endless 1');
+    const workshop = run(won, { type: 'continueEndless' }, { type: 'pickDraft', index: 0 });
+    const placing = decodeRun(oldSave(workshop))!;
+    expect(placing.workshop).toEqual({ ...workshop.workshop, nextRound: 11 });
+    expect(decodeRun(encodeRun(placing))).toEqual(placing);
+    const playing = { ...unfinished, round: 8, won: true, roundsCleared: 7, roundScore: 3000 };
+    expect(decodeRun(oldSave(playing))).toEqual({ ...playing, round: 13 });
   });
 
   it('reject junk, other schemas and unknown content', () => {

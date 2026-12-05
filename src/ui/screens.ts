@@ -213,7 +213,7 @@ function rulesSection(): HTMLElement {
   );
   item(
     'Rounds',
-    `A Contract is five rounds with rising quotas and ${ECONOMY.dropsPerRound} drops each. Reach the quota to clear the round: you are paid ${money(ECONOMY.clearCash)} plus ${money(ECONOMY.cashPerUnusedDrop)} for every drop you did not need. Run out of drops and the Contract is lost.`,
+    `A Contract is ${ROUNDS.length} rounds with rising quotas and ${ECONOMY.dropsPerRound} drops each. Reach the quota to clear the round: you are paid ${money(ECONOMY.clearCash)} plus ${money(ECONOMY.cashPerUnusedDrop)} for every drop you did not need. Run out of drops and the Contract is lost.`,
   );
   item(
     'Workshop',
@@ -221,7 +221,7 @@ function rulesSection(): HTMLElement {
   );
   item(
     'Winning',
-    'Clear round five, the Parity Audit, to complete the Contract. Then keep going in Endless, where each quota is 2.15× the last.',
+    `Clear round ${ROUNDS.length}, the ${ROUNDS[ROUNDS.length - 1]!.name}, to unlock Endless. Each Endless quota is 2.15× the last.`,
   );
   const keys = el('div', 'help-item');
   keys.append(el('h3', '', 'Keys'));
@@ -259,14 +259,11 @@ function partsSection(colours: CodexColours): HTMLElement {
 
 function hazardsSection(colours: CodexColours): HTMLElement {
   const wrap = el('div', 'codex-wrap');
-  const [none, ...counts] = HAZARD_PLAN.perRound;
   wrap.append(
     el(
       'p',
       'codex-intro',
-      `At the start of each round the house plants hazards on empty pegs below the first row: ${
-        none ? `${none} in round 1, ` : 'none in round 1, '
-      }${counts.map((n, i) => `${n} in round ${i + 2}`).join(', ')}, and ${HAZARD_PLAN.endless} in Endless. Each wears a hatched red ring on the glass. They go when the round ends, so they never take a socket you want in the workshop.`,
+      `Hazards appear on empty pegs below the first row and clear after each round. Round 1 is safe. Watch for the hatched red rings as the count climbs to ${HAZARD_PLAN.endless} in Endless.`,
     ),
   );
   const list = el('div', 'codex');
@@ -325,7 +322,7 @@ function mintSection(): HTMLElement {
   );
   item(
     'Brass',
-    `A drop pays its score × the chip's value ÷ ${MINT.pointsPerBrass}, doubled if the chip crossed the seam. Brass buys chips, rack slots, a faster hopper, Polish and Night shift. It stays in the Mint: every Contract starts the same.`,
+    `A drop pays its score × the chip's value ÷ ${MINT.pointsPerBrass}, doubled if the chip crossed the seam. Brass buys chips, rack slots, a faster hopper, Polish and Night shift. Contract clears also pay 1 brass per ${ECONOMY.quotaPointsPerBrass} quota points, banked immediately.`,
   );
   item(
     'Merging',
@@ -466,7 +463,7 @@ export function contractBody(saved: string | null, handlers: ContractChoiceHandl
     el(
       'p',
       'confirm-text',
-      'Five rounds, rising quotas, parts and relics to build with. Brass stays in the Mint: every Contract starts from the same board.',
+      `Clear ${ROUNDS.length} rounds to unlock Endless. Each cleared quota earns brass for Mint upgrades.`,
     ),
   );
   const actions = el('div', 'contract-actions');

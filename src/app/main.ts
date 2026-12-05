@@ -12,10 +12,10 @@ import {
   PARTS,
   placementMap,
   roundInfo,
-  RULES_VERSION,
   simulateDrop,
   socketsFor,
   START_TALLY,
+  ROUNDS,
   STARTER_CABINET,
   TIERS,
   buildPegs,
@@ -217,8 +217,8 @@ function main(): void {
   });
   const sound = createSound(cabinet, prefs);
   const haptics = createHaptics(prefs);
-  const controller = createController();
   const mint = createMintController(randomU32);
+  const controller = createController(mint);
 
   // App state
   let mode: 'menu' | 'mint' | 'game' = 'menu';
@@ -330,16 +330,12 @@ function main(): void {
   document.getElementById('hud-top')!.append(mintView.top);
   bottom.append(mintView.bottom);
 
-  const menu = mountMenu(
-    overlays,
-    {
-      onEnter: () => enterMint(),
-      onHelp: () => openHelp(),
-      onSettings: () => openSettings(),
-      onRecords: () => openRecords(),
-    },
-    `Rules ${RULES_VERSION}`,
-  );
+  const menu = mountMenu(app, {
+    onEnter: () => enterMint(),
+    onHelp: () => openHelp(),
+    onSettings: () => openSettings(),
+    onRecords: () => openRecords(),
+  });
 
   // Rendering the DOM from state
   const pendingPart = (): PartId | null =>
@@ -440,6 +436,7 @@ function main(): void {
     }
     const run = shown;
     if (mode === 'menu' || !run) {
+      app.dataset.phase = 'menu';
       document.body.dataset.phase = 'menu';
       return;
     }
@@ -515,6 +512,10 @@ function main(): void {
       return;
     }
     const drop = result.drop;
+    const brass = brassText(result.mintBrass ?? 0);
+    const rewardLabel = result.rewardPendingSave
+      ? `${brass} brass pending save`
+      : `+${brass} Mint brass`;
     const zone = result.aim?.zone ?? null;
     playing = 'run';
     tally = START_TALLY;
@@ -541,7 +542,13 @@ function main(): void {
           // Cut short by leaving the screen: the drop is already committed, just stop playing.
           playing = 'none';
           if (token !== generation) return;
-          void finishDrop(done, result.state, result.outcome ?? 'continue', result.newRecords);
+          void finishDrop(
+            done,
+            result.state,
+            result.outcome ?? 'continue',
+            result.newRecords,
+            rewardLabel,
+          );
         },
       },
       nega ? NEGA_FINISH : undefined,
@@ -553,6 +560,7 @@ function main(): void {
     after: RunState,
     outcome: 'continue' | 'cleared' | 'won' | 'lost',
     newRecords: readonly string[],
+    rewardLabel: string,
   ): Promise<void> {
     const token = generation;
     playing = 'none';
@@ -579,20 +587,19 @@ function main(): void {
     render();
     if (outcome === 'cleared') {
       sound.cue('clear');
-      const left = after.dropsLeft;
       await announcer.banner({
-        kicker: info.endless ? info.name : `Round ${info.number} of 5`,
+        kicker: info.endless ? info.name : `Round ${info.number} of ${ROUNDS.length}`,
         title: 'Round cleared',
-        detail: `+${money(after.workshop?.pay ?? 0)} pay${left > 0 ? ` · ${left} drop${left === 1 ? '' : 's'} to spare` : ''}`,
+        detail: `+${money(after.workshop?.pay ?? 0)} workshop · ${rewardLabel}`,
         tone: 'clear',
         duration: 1700,
       });
     } else if (outcome === 'won') {
       sound.cue('win');
       await announcer.banner({
-        kicker: 'All five rounds',
+        kicker: `All ${ROUNDS.length} rounds`,
         title: 'Contract complete',
-        detail: `${score(after.stats.totalScore)} total`,
+        detail: `${score(after.stats.totalScore)} points · ${rewardLabel}`,
         tone: 'won',
         duration: 2200,
       });
@@ -1065,9 +1072,9 @@ function main(): void {
     render();
     const planted = hazardList(shown.hazards);
     void announcer.banner({
-      kicker: info.endless ? 'Endless' : `Round ${info.number} of 5`,
+      kicker: info.endless ? 'Endless' : `Round ${info.number} of ${ROUNDS.length}`,
       title: info.name,
-      detail: `Quota ${score(info.quota)} · ${info.brief}`,
+      detail: info.rule ? info.brief : `Quota ${score(info.quota)}`,
       ...(planted ? { note: `Hazards: the house planted ${planted}.` } : {}),
       tone: 'round',
       duration: planted ? 3200 : 2400,

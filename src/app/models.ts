@@ -90,14 +90,14 @@ export function ruleBadge(round: number, audited: boolean | null): RuleBadge | n
   if (rule === 'highTension') {
     const factor = ROUND_RULES.highTension.seamMultFactorMilli / 1000;
     return {
-      label: 'High Tension',
+      label: `${factor}× seam Mult`,
       detail: `Rail crossings add ${factor}× the usual multiplier, and the drop meter runs fast.`,
       state: 'neutral',
     };
   }
   if (rule === 'parityAudit') {
     return {
-      label: audited ? 'Audit passed' : 'Parity Audit',
+      label: audited ? 'Audit passed' : 'Cross for full pay',
       detail: 'A drop where no disc crossed a rail pays half.',
       state: audited === null ? 'neutral' : audited ? 'ok' : 'warn',
     };
@@ -130,9 +130,7 @@ export function hudModel({
       plate: 'WS',
       plateOf: '',
       plateLabel: 'Workshop',
-      kicker: 'Workshop · next round',
       title: next.name,
-      brief: '',
       quota: next.quota,
       roundScore: 0,
       quotaLabel: 'Next quota',
@@ -154,9 +152,7 @@ export function hudModel({
     plateLabel: info.endless
       ? `Endless round ${run.round - ROUNDS.length}`
       : `Round ${run.round} of ${ROUNDS.length}`,
-    kicker: info.endless ? 'Beyond the Contract' : 'Contract',
     title: info.name,
-    brief: info.brief,
     quota: info.quota,
     roundScore: run.roundScore,
     quotaLabel: 'Quota',
@@ -291,7 +287,7 @@ export function hintFor(run: RunState): string {
   const info = roundInfo(run.round);
   const crossingRate = run.stats.drops > 0 ? run.stats.crossings / run.stats.drops : 0;
   if (info.rule === 'parityAudit' && crossingRate < 1) {
-    return 'The Parity Audit halves any drop where no disc crossed a rail. Edge chutes and Seam Magnets send discs through.';
+    return `The ${info.name} halves drops without a rail crossing. Aim near an edge or install a Seam Magnet.`;
   }
   if (crossingRate < 0.5) {
     return 'Crossings flip a disc and add chips and multiplier. Edge chutes and Seam Magnets send discs through the rails.';
@@ -319,7 +315,7 @@ export function endModel(run: RunState): EndModel {
     return {
       won: true,
       headline: 'Contract complete',
-      detail: `All ${ROUNDS.length} rounds cleared in ${run.stats.drops} drops. The board is yours to push further.`,
+      detail: `${run.roundsCleared} rounds cleared in ${run.stats.drops} drops. The board is yours to push further.`,
       stats,
       hint: null,
       canEndless: true,

@@ -7,7 +7,9 @@ import { step } from './step.ts';
 // so the negadisc rules keep working for when they return.
 vi.mock('../content/aim.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../content/aim.ts')>();
-  return { AIM: { ...actual.AIM, redZones: [1, 1, 2, 2, 2], endlessRedZones: 3 } };
+  return {
+    AIM: { ...actual.AIM, redZones: [1, 1, 2, 2, 2, 2, 2, 2, 3, 3], endlessRedZones: 3 },
+  };
 });
 
 /** A stop on the next drop's meter in a red zone, and one outside every zone. */
