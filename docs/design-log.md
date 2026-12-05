@@ -6,6 +6,32 @@ two disagree.
 
 ## 2026-12-05
 
+### Three faces, one job each
+
+"A light look" below specified Archivo for labels, Big Shoulders for names and big numbers, and
+monospace for keycap hints. That was never implemented: `--display` and `--mono` both aliased
+`--body`, so all 26 display sites and both mono sites rendered in Alegreya Sans and the whole
+interface spoke in one voice.
+
+The three faces are now real, and the interface is **struck, not printed** — this is a Mint, and
+coins are struck, so the display voice is die-stamped signage against ledger paper.
+
+| Token       | Face                   | Job                                            |
+| ----------- | ---------------------- | ---------------------------------------------- |
+| `--display` | Big Shoulders Variable | Wordmark, names, big numbers, keys, bin values |
+| `--body`    | Archivo Variable       | Labels and prose                               |
+| `--mono`    | JetBrains Mono         | Keycap hints and machine-set data              |
+
+- **Sizes, not weights.** Every display site was already at weight 800–900, so the condensed face
+  had to grow instead: the Drop key to 1.95rem, chute keys to 1.6rem, Mint action keys to 1.4rem.
+  Condensed type buys that height without costing width.
+- **No synthetic italic.** Big Shoulders has no italic, and the wordmark and Enter the Mint key
+  were asking for one, so the browser sheared them. Both are upright now, which suits a stamped
+  face better than a slant would.
+- **Tabular figures** on every counter, price and quota, so a digit rolling from 1 to 8 never
+  shifts the number beside it.
+- Alegreya Sans is dropped, and the shipped licences follow the fonts.
+
 ### Workshop pictures show what the item does
 
 ![The phone Workshop shelf beside every part, relic and disc picture](workshop-item-art.jpg)

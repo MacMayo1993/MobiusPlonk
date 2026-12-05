@@ -34,9 +34,14 @@
   --brass-tint: #f4e7c8;
   --amber: #d9820f;
   --amber-tint: #fbe9cc;
-  --body: 'Alegreya Sans', 'Trebuchet MS', sans-serif;
-  --display: var(--body);
-  --mono: var(--body);
+  /*
+   * Three voices, each with one job (design-log.md, "A light look"):
+   * display is struck metal (names, big numbers, keys), body is the printed label and prose,
+   * mono is machine-set data (keycaps, counters, quotas).
+   */
+  --body: 'Archivo Variable', 'Segoe UI', system-ui, sans-serif;
+  --display: 'Big Shoulders Variable', 'Haettenschweiler', 'Arial Narrow', var(--body);
+  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
   --radius: 8px;
   --radius-lg: 14px;
   /* A key's bottom edge, at rest and pressed. */
@@ -90,6 +95,23 @@ body {
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0;
+}
+
+/*
+ * Counters that change in place: tabular figures, so a digit rolling from 1 to 8 never
+ * shifts the number beside it. Every running total, price and quota goes through here.
+ */
+.tally-value,
+.hud-cash,
+.hud-quota-text,
+.hud-plate-no,
+.drop-count,
+.meter-zone,
+.mint-bank-value,
+.mint-rate,
+.seal-bank,
+.stat dd {
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------------------------------------------------------------- layout */
@@ -755,7 +777,7 @@ body[data-phase='workshop'] .bin-label {
   position: relative;
   min-height: 44px;
   font-family: var(--display);
-  font-size: 1.4rem;
+  font-size: 1.6rem;
   font-weight: 800;
   color: var(--ink-2);
 }
@@ -897,7 +919,7 @@ body[data-phase='workshop'] .bin-label {
 
 .drop-label {
   font-family: var(--display);
-  font-size: 1.65rem;
+  font-size: 1.95rem;
   font-weight: 900;
   line-height: 1;
 }
@@ -1279,7 +1301,6 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .logo {
-  font-style: italic;
   display: flex;
   margin: 0;
   font-family: var(--display);
@@ -1369,7 +1390,6 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .menu-enter-label {
-  font-style: italic;
   flex: none;
   font-family: var(--display);
   font-size: 1.5rem;
@@ -2331,7 +2351,7 @@ body[data-phase='mint'] .bin-label {
 
 .mint-action-label {
   font-family: var(--display);
-  font-size: 1.15rem;
+  font-size: 1.4rem;
   font-weight: 800;
   line-height: 1;
 }

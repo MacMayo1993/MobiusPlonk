@@ -373,8 +373,10 @@ models are built in `app/models.ts`, so `ui` imports only `core`.
 
 `styles.css` holds the whole look, enamel and paper: warm paper bars and cards, ink type and
 outlines, and keys with a solid bottom edge that goes down when pressed. No glows, gradients or
-letter-spaced capitals. Alegreya Sans sets the wordmark, names, counters, key hints and drop meter.
-The font files ship with the game. Colour carries
+letter-spaced capitals. Three faces, one job each (`--display`, `--body`, `--mono`): Big Shoulders
+is struck metal and sets the wordmark, names, big numbers and keys; Archivo sets labels and prose;
+JetBrains Mono sets keycap hints. Counters carry `font-variant-numeric: tabular-nums` so a digit
+rolling over never shifts the number beside it. The font files ship with the game. Colour carries
 meaning only: cobalt for chips and the front face, vermilion for multiplier and the back face,
 green for money and go, brass for the Mint's currency and relics, ink for the action.
 
