@@ -77,6 +77,14 @@ With the type system in place, three things were still under-executed.
   weight. The Contract is the Mint's one outward action, so it takes the ink fill that already
   means "go" on Drop and Enter the Mint.
 
+### The tunnel frames rest just under the room
+
+The frames round the band were warm grey steel at rest, and their material is unlit, so that
+colour reached the screen unchanged: a row of grey rectangles flanking the board that read as
+stray geometry rather than as a tunnel. They now sit a shade under the room behind them, so at
+rest the tunnel is a faint tracery. A ghost still lerps the frames it passes the whole way to
+its face colour, and the quieter rest makes that arrival land harder than it did before.
+
 ### Workshop pictures show what the item does
 
 ![The phone Workshop shelf beside every part, relic and disc picture](workshop-item-art.jpg)
