@@ -64,11 +64,27 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
   const w = canvas.width;
   const h = canvas.height;
 
-  // Dot field.
-  g.fillStyle = 'rgba(255,255,255,0.10)';
+  // Ruled grid. The board is a measured surface, so it carries graph-paper ruling rather than a
+  // dot field: fine lines throughout with a heavier one every fifth, printed on the glass with
+  // the rest of the markings so the slab reads as ruled glass rather than a blank plate.
   const step = 15 * scale;
-  for (let y = step / 2; y < h; y += step) {
-    for (let x = step / 2; x < w; x += step) g.fillRect(x - 1, y - 1, 2, 2);
+  // Lines thinner than about 4px on this 2048-tall canvas minify away to nothing on screen.
+  const rule = (i: number): string =>
+    i % 5 === 0 ? 'rgba(255,255,255,0.52)' : 'rgba(255,255,255,0.28)';
+  g.lineWidth = 4;
+  for (let i = 0, x = 0; x <= w + 0.5; i++, x += step) {
+    g.strokeStyle = rule(i);
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x, h);
+    g.stroke();
+  }
+  for (let i = 0, y = 0; y <= h + 0.5; i++, y += step) {
+    g.strokeStyle = rule(i);
+    g.beginPath();
+    g.moveTo(0, y);
+    g.lineTo(w, y);
+    g.stroke();
   }
 
   const pegs = buildPegs(cabinet);

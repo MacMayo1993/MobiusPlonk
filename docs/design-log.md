@@ -94,6 +94,16 @@ describes. Three causes, three fixes.
   this board's rows tends to, faint, against both bin rows, because a disc's face decides which
   way it falls. It is the instrument's prediction, not a forecast of payouts, and it is drawn
   smooth — interpolating the binomial coefficients directly draws a tent at seven rows.
+- **The pins are steel, and brass means something is installed.** A field of identical brass
+  beads read as a toy. Plain pins are nickel steel with their own material (the cap inlay and
+  bin blades keep the shared brass); a peg carrying a part or a hazard is tinted back to brass
+  per instance, with the corroded Rust and Leech tints mixing on top. Their heads are machined
+  flat at 1.25× the cap radius, where a domed crown at 2.2× read as a marble.
+- **The slab is ruled glass, not a plate.** Transmission rests at 0.30 — translucent, so the
+  band sits behind the board as colour rather than flooding it — and the old dot field is now
+  graph-paper ruling, fine lines with a heavier one every fifth. Both the ruling and the
+  reference curve had to be drawn far heavier than they looked in the canvas: anything under
+  about 4px on a 2048-tall texture minifies away to nothing on screen.
 
 ### The tunnel frames rest just under the room
 

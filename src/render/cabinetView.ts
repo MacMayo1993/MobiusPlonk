@@ -131,12 +131,12 @@ export const GLASS = 0.14;
 const ETCH_REST = 0.85;
 /** The glass at rest: how much light it lets through, and how frosted it is. */
 /**
- * The glass at rest. Milk is low, so the play field reads as a pale slab with the pins on it and
- * the band's colour framing it at the rails and round the loops, the way a Galton board's plate
- * is printed. A ride still raises transmission to 1, so the crossing shows through as before.
+ * The glass at rest: translucent rather than milky-opaque, so the slab reads as ruled glass with
+ * the band's colour sitting behind it, and the pins sit on a surface instead of a white plate.
+ * A ride still raises transmission to 1, so the crossing shows through as before.
  */
-const GLASS_MILK = 0.16;
-const GLASS_ROUGH = 0.32;
+const GLASS_MILK = 0.3;
+const GLASS_ROUGH = 0.26;
 const BIN_REST = 0.4;
 
 const BIN_LIGHT: Record<BinSpec['effect']['kind'], number> = {
