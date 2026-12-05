@@ -410,7 +410,7 @@ export function meterTexture(
       g.lineWidth = 3;
       g.stroke();
       g.fillStyle = '#23211c';
-      g.font = '900 46px "Big Shoulders Display Variable", "Arial Narrow", sans-serif';
+      g.font = '900 46px "Alegreya Sans", "Trebuchet MS", sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText('+1', cx, mid + 2);

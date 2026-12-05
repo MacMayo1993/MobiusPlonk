@@ -34,9 +34,9 @@
   --brass-tint: #f4e7c8;
   --amber: #d9820f;
   --amber-tint: #fbe9cc;
-  --display: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
-  --body: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --body: 'Alegreya Sans', 'Trebuchet MS', sans-serif;
+  --display: var(--body);
+  --mono: var(--body);
   --radius: 8px;
   --radius-lg: 14px;
   /* A key's bottom edge, at rest and pressed. */
@@ -1336,6 +1336,7 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .logo {
+  font-style: italic;
   display: flex;
   margin: 0;
   font-family: var(--display);
@@ -1425,6 +1426,7 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .menu-enter-label {
+  font-style: italic;
   flex: none;
   font-family: var(--display);
   font-size: 1.5rem;
