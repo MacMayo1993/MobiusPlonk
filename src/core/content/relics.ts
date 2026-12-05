@@ -62,18 +62,31 @@ export const RELICS = {
   groundingStrap: {
     name: 'Grounding Strap',
     price: 6,
-    summary: 'One fewer red zone on the drop meter.',
-    params: { redZones: 1 },
+    summary:
+      'The first Rift negadisc each round sheds its coating when it returns through the seam.',
+    params: {},
+  },
+  lookingGlass: {
+    name: 'Looking Glass',
+    price: 7,
+    summary:
+      'Land on the slab mirrored from the previous drop’s last landing for ×1.5 payout, once per drop.',
+    params: { factor: 1500 },
+  },
+  fullHouse: {
+    name: 'Full House',
+    price: 7,
+    summary: 'Light four distinct slabs in a round for $5 and +60 chips on the fourth landing.',
+    params: { count: 4, cash: 5, chips: 60 },
+  },
+  bookends: {
+    name: 'Bookends',
+    price: 7,
+    summary: 'Land ordinary discs on both rows in one drop for +1.00 multiplier.',
+    params: { mult: 1000 },
   },
 } as const satisfies Record<string, RelicDef>;
 
 export type RelicId = keyof typeof RELICS;
 
 export const RELIC_IDS = Object.keys(RELICS) as RelicId[];
-
-/**
- * Relics the shop leaves out while what they change is switched off: Grounding Strap takes away
- * a red zone, and the drop meter has none for now (design log, 2026-12-05). A save that already
- * owns one keeps it.
- */
-export const SHELVED_RELICS: readonly RelicId[] = ['groundingStrap'];

@@ -123,6 +123,31 @@ export const PARTS = {
       flingSpeed: 560,
     },
   },
+  turnstile: {
+    name: 'Turnstile',
+    price: 5,
+    summary: 'Kicks left, then right on its next hit. Remembers its direction between drops.',
+    params: { speed: 340 },
+  },
+  springCup: {
+    name: 'Spring Cup',
+    price: 5,
+    summary:
+      'Catches a disc briefly, then fires it straight against gravity. Once per disc per cup.',
+    params: { holdTicks: 24, speed: 500 },
+  },
+  escrowPeg: {
+    name: 'Escrow Peg',
+    price: 5,
+    summary: 'Banks 15 chips per hit. An opposite-face hit collects the pot, including that hit.',
+    params: { chips: 15 },
+  },
+  bankShot: {
+    name: 'Bank Shot',
+    price: 4,
+    summary: 'Cross a rail within the next three peg contacts for +50 chips.',
+    params: { contacts: 3, chips: 50 },
+  },
 } as const satisfies Record<string, PartDef>;
 
 export type PartId = keyof typeof PARTS;

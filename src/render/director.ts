@@ -1,5 +1,6 @@
+import { specialFinish } from './finishes.ts';
 import * as THREE from 'three';
-import { type Cabinet, type Face, type LedgerEvent, type Side } from '../core/index.ts';
+import { RELICS, type Cabinet, type Face, type LedgerEvent, type Side } from '../core/index.ts';
 import type { CabinetView } from './cabinetView.ts';
 import type { CabinetFrame } from './coords.ts';
 import { DISC_Z, type DiscsView } from './discsView.ts';
@@ -144,6 +145,7 @@ export function createDirector(options: DirectorOptions): Director {
       calmCross(event);
       return;
     }
+    if (event.bankShot) popups.word(railPoint(event.from, event.y), 'Bank Shot', 'popup-cross');
     const before = flip(event.face);
     const exit = railPoint(event.from, event.y);
     const first = !crossed.has(event.discId);
@@ -181,6 +183,7 @@ export function createDirector(options: DirectorOptions): Director {
         y: event.y,
         faceBefore: before,
         negadisc: event.negadisc === true,
+        ...(event.special ? { finish: specialFinish(event.special, event.mark) } : {}),
         duration,
         onDone: () => {
           discs.setHidden(event.discId, false);
@@ -203,10 +206,11 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'fling': {
+        if (event.spring) view.holdSpring(event.pegId, false);
         // Let go: a small burst where the disc leaves, kept quiet so the throw itself shows.
         view.flashPeg(event.pegId, 0.9);
         const at = discs.positionOf(event.discId) ?? view.pegPosition(event.pegId);
-        sparks(at.clone(), PART_COLORS.blackHole, 8, 1.4);
+        sparks(at.clone(), event.spring ? PART_COLORS.springCup : PART_COLORS.blackHole, 8, 1.4);
         break;
       }
       case 'eject': {
@@ -223,6 +227,7 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'contact': {
+        if (event.held) view.holdSpring(event.pegId, true);
         // A Black Hole's catch is told by the orbit, so it gets a plain strike's effects.
         const part =
           (event.part !== null && event.part !== 'blackHole') || event.hazard !== undefined;
@@ -293,6 +298,13 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'relic':
+        if (['lookingGlass', 'fullHouse', 'bookends', 'groundingStrap'].includes(event.relic))
+          popups.word(
+            discs.positionOf(event.discId)?.clone() ??
+              frame.toWorld(cabinet.width / 2, cabinet.launchY),
+            RELICS[event.relic].name,
+            'popup-cross',
+          );
         popups.score(
           frame.toWorld(cabinet.width / 2, cabinet.launchY + 40, 0.1),
           event.ops,
@@ -303,6 +315,7 @@ export function createDirector(options: DirectorOptions): Director {
       case 'bin': {
         view.flashBin(event.row, event.bin);
         const at = view.binPosition(event.row, event.bin);
+        if (event.copyStamp) popups.word(at.clone(), '▣', 'popup-cross');
         if (!prefs.reducedMotion) {
           particles.burst({
             at,

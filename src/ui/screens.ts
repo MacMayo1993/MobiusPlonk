@@ -1,4 +1,5 @@
 import {
+  DISCS,
   AIM,
   ECONOMY,
   formatMilli,
@@ -13,7 +14,6 @@ import {
   RELICS,
   ROUNDS,
   SEAM_CROSSING,
-  SHELVED_RELICS,
   type HazardId,
   type PartId,
 } from '../core/index.ts';
@@ -283,7 +283,7 @@ function hazardsSection(colours: CodexColours): HTMLElement {
 
 function relicsSection(): HTMLElement {
   const list = el('div', 'codex');
-  for (const id of RELIC_IDS.filter((relic) => !SHELVED_RELICS.includes(relic))) {
+  for (const id of RELIC_IDS) {
     const relic = RELICS[id];
     const row = el('div', 'codex-row');
     const gem = el('span', 'codex-gem codex-relic');
@@ -345,6 +345,18 @@ export function helpBody(colours: CodexColours): HTMLElement {
     tabs([
       { label: 'Rules', build: rulesSection },
       { label: 'Mint', build: mintSection },
+      {
+        label: 'Discs',
+        build: () => {
+          const list = el('dl', 'keys');
+          for (const disc of Object.values(DISCS))
+            list.append(
+              el('dt', '', disc.symbol + ' ' + disc.name + ' · ' + money(disc.price)),
+              el('dd', '', disc.summary),
+            );
+          return list;
+        },
+      },
       { label: 'Parts', build: () => partsSection(colours) },
       { label: 'Relics', build: relicsSection },
       { label: 'Hazards', build: () => hazardsSection(colours) },

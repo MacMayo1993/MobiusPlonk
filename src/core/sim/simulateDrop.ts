@@ -15,9 +15,11 @@ import {
 } from '../cabinet.ts';
 import type { RoundRuleId } from '../content/contract.ts';
 import type { HazardId } from '../content/hazards.ts';
-import type { PartId } from '../content/parts.ts';
+import { DISCS, type DiscId } from '../content/discs.ts';
+import { EMPTY_BOARD, type BoardMemory } from '../run/state.ts';
+import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
 import { PHYSICS } from '../content/physics.ts';
-import type { RelicId } from '../content/relics.ts';
+import { RELICS, type RelicId } from '../content/relics.ts';
 import { CENTRE_BIN_CROSSING_BONUS, RESOLUTION } from '../content/rules.ts';
 import type { BinRow, DiscTrack, DropResult, Face, LedgerEvent, Scored } from '../events.ts';
 import { defaultFacing, FACING_VECTORS, type Facing } from '../facing.ts';
@@ -30,6 +32,8 @@ import { PART_BEHAVIOURS, type FieldSpec, type SlingshotSpec } from '../rules/pa
 import { applyOps, settle, START_TALLY, type ScoreOp, type DropTally } from '../scoring.ts';
 
 export interface DropInput {
+  readonly memory?: BoardMemory;
+  readonly special?: DiscId | null;
   readonly cabinet: Cabinet;
   /** Peg id -> installed part. */
   readonly placements: ReadonlyMap<number, PartId>;
@@ -67,6 +71,15 @@ interface Disc {
   /** Diving to a rail (a negadisc): straight along its velocity, touching nothing. */
   diving: boolean;
   negadiscFrom?: number;
+  groundedAt?: number;
+  recapturedAt?: number;
+  bankChanges: { tick: number; active: boolean }[];
+  spring: { peg: Peg; release: number } | null;
+  bankContacts: number;
+  washerPeg: number | null;
+  hits: number;
+  copied: readonly ScoreOp[] | null;
+  marks: { tick: number; value: number }[];
   /** While a Black Hole holds the disc: the hole, ticks left and the turning sense. */
   orbit: { peg: Peg; ticksLeft: number; sense: 1 | -1; spec: SlingshotSpec } | null;
   /** Black Holes and Rifts that released this disc. Their fields cannot capture it again. */
@@ -159,6 +172,21 @@ export function simulateDrop(input: DropInput): DropResult {
   const startWallet = input.wallet ?? 0;
   const roundsCleared = input.roundsCleared ?? 0;
 
+  const memory = input.memory ?? EMPTY_BOARD;
+  const pegMemory = { ...memory.pegs };
+  let grounded = memory.grounded;
+  let groundDisc: number | null = null;
+  let lastSlab = memory.lastSlab;
+  const lit = new Set(memory.lit);
+  const target = lastSlab === null ? null : 2 * cab.bins.length - 1 - lastSlab;
+  let mirrored = false;
+  let ordinaryRows = 0;
+  const has = (id: RelicId) => input.relics?.includes(id) === true;
+  const negative = (disc: Disc) =>
+    !!input.dive ||
+    (disc.negadiscFrom !== undefined &&
+      (disc.groundedAt === undefined || disc.recapturedAt !== undefined));
+  const design = (disc: Disc) => (disc.id === 0 ? input.special : null);
   const ledger: LedgerEvent[] = [];
   const discs: Disc[] = [];
   let tally: DropTally = START_TALLY;
@@ -215,13 +243,14 @@ export function simulateDrop(input: DropInput): DropResult {
     gravityDir: gravityDir(disc),
   });
 
-  const commit = (collector: Collector, disc: Disc): Scored => {
-    if (disc.negadiscFrom !== undefined && !input.dive) {
+  const commit = (collector: Collector, disc: Disc, ordinaryReward = false): Scored => {
+    if (!ordinaryReward && negative(disc) && !input.dive) {
       tally = { ...tally, rift: applyOps(tally.rift ?? START_TALLY, collector.ops) };
     } else {
       const next = applyOps(tally, collector.ops);
       tally = tally.rift ? { ...next, rift: tally.rift } : next;
     }
+    if (mirrored) tally = { ...tally, mirrorFactor: RELICS.lookingGlass.params.factor };
     cashEarned += collector.cash;
     return { ops: collector.ops, cash: collector.cash, after: tally };
   };
@@ -245,6 +274,13 @@ export function simulateDrop(input: DropInput): DropResult {
       stallTicks: 0,
       alive: true,
       diving: false,
+      spring: null,
+      bankContacts: 0,
+      bankChanges: [],
+      washerPeg: null,
+      hits: 0,
+      copied: null,
+      marks: [],
       orbit: null,
       slungBy: new Set(),
       cooldownUntil: new Int32Array(pegs.length),
@@ -300,15 +336,44 @@ export function simulateDrop(input: DropInput): DropResult {
       collector.addChips(CENTRE_BIN_CROSSING_BONUS.chips);
       collector.addMult(CENTRE_BIN_CROSSING_BONUS.multMilli);
     }
+    if (disc.copied) collector.ops.push(...disc.copied);
+    if (design(disc) === 'loadedDie') {
+      const die = DISCS.loadedDie;
+      const pips = 1 + (disc.hits % die.sides);
+      collector.addChips(pips === die.sides ? die.jackpot : pips * die.perPip);
+    }
     ledger.push({
       kind: 'bin',
       tick,
       discId: disc.id,
       row,
       bin: index,
+      ...(disc.copied ? { copyStamp: true as const } : {}),
       face: disc.face,
       ...commit(collector, disc),
     });
+    lastSlab = index + (row === 'top' ? cab.bins.length : 0);
+    const oldRows = ordinaryRows;
+    if (!negative(disc)) ordinaryRows |= row === 'top' ? 2 : 1;
+    for (const relic of input.relics ?? []) {
+      const reward = new Collector();
+      if (relic === 'lookingGlass' && target === lastSlab && !mirrored) mirrored = true;
+      else if (relic === 'fullHouse' && !lit.has(lastSlab)) {
+        lit.add(lastSlab);
+        if (lit.size !== RELICS.fullHouse.params.count) continue;
+        reward.addChips(RELICS.fullHouse.params.chips);
+        reward.addCash(RELICS.fullHouse.params.cash);
+      } else if (relic === 'bookends' && oldRows !== 3 && ordinaryRows === 3) {
+        reward.addMult(RELICS.bookends.params.mult);
+      } else continue;
+      ledger.push({
+        kind: 'relic',
+        relic,
+        tick,
+        discId: disc.id,
+        ...commit(reward, disc, relic === 'fullHouse'),
+      });
+    }
     runRelics(mods.onLand, disc);
     disc.alive = false;
     if (row === 'top') landedTop++;
@@ -324,11 +389,31 @@ export function simulateDrop(input: DropInput): DropResult {
     disc.physicalCrossings++;
     physicalCrossings++;
     const collector = new Collector();
+    const cleanse = groundDisc === disc.id;
+    if (cleanse) {
+      disc.groundedAt = tick;
+      groundDisc = null;
+    }
+    const banked = disc.bankContacts > 0;
+    if (banked) {
+      collector.addChips(PARTS.bankShot.params.chips);
+      disc.bankContacts = 0;
+      disc.bankChanges.push({ tick, active: false });
+    }
     collector.addChips(mods.base.seamChips);
     collector.addMult(mods.base.seamMultMilli);
     ledger.push({
       kind: 'cross',
-      ...(input.dive || disc.negadiscFrom !== undefined ? { negadisc: true as const } : {}),
+      ...(design(disc)
+        ? {
+            special: design(disc)!,
+            mark:
+              disc.marks.at(-1)?.value ??
+              (design(disc) === 'flywheel' ? 3 : design(disc) === 'loadedDie' ? 1 : 0),
+          }
+        : {}),
+      ...(banked ? { bankShot: true as const } : {}),
+      ...(cleanse || negative(disc) ? { negadisc: true as const } : {}),
       tick,
       discId: disc.id,
       from,
@@ -336,6 +421,14 @@ export function simulateDrop(input: DropInput): DropResult {
       face: disc.face,
       ...commit(collector, disc),
     });
+    if (cleanse)
+      ledger.push({
+        kind: 'relic',
+        relic: 'groundingStrap',
+        discId: disc.id,
+        tick,
+        ...commit(new Collector(), disc),
+      });
   };
 
   const pulse = (disc: Disc, source: Peg, strengthMilli: number): void => {
@@ -383,6 +476,9 @@ export function simulateDrop(input: DropInput): DropResult {
     const markers: LedgerEvent[] = [];
     const pulses: number[] = [];
     let twinRequested = false;
+    const wasBanked = disc.bankContacts > 0;
+    if (wasBanked) disc.bankContacts--;
+    const oldMemory = pegMemory[peg.id];
 
     if (part || hazard) {
       if (part) partPegsHit.add(peg.id);
@@ -391,6 +487,22 @@ export function simulateDrop(input: DropInput): DropResult {
         disc: facts(disc),
         peg,
         captured,
+        pegMemory: oldMemory ?? 0,
+        setPegMemory(value) {
+          pegMemory[peg.id] = value;
+        },
+        chargeBankShot() {
+          disc.bankContacts = PARTS.bankShot.params.contacts;
+        },
+        holdSpring() {
+          if (passed || disc.slungBy.has(peg.id)) return;
+          disc.slungBy.add(peg.id);
+          disc.spring = { peg, release: tick + PARTS.springCup.params.holdTicks };
+          disc.x = peg.x;
+          disc.y = peg.y;
+          disc.vx = 0;
+          disc.vy = 0;
+        },
         facing: facingAt[peg.id]!,
         wallet: startWallet + cashEarned,
         roundsCleared,
@@ -451,6 +563,19 @@ export function simulateDrop(input: DropInput): DropResult {
       collector.addMult(mods.base.plainVermilionMultMilli);
     }
 
+    if (wasBanked !== disc.bankContacts > 0) disc.bankChanges.push({ tick, active: !wasBanked });
+    const kind = design(disc);
+    if (kind === 'carbonCopy' && !disc.copied && collector.ops.length) {
+      disc.copied = [...collector.ops];
+      disc.marks.push({ tick, value: part ? PART_IDS.indexOf(part) + 2 : 1 });
+    }
+    if (kind === 'flywheel' && disc.hits < DISCS.flywheel.charges) {
+      disc.hits++;
+      collector.addChips(DISCS.flywheel.chips);
+      const direction = disc.vx === 0 ? (disc.x * 2 < cab.width ? -1 : 1) : Math.sign(disc.vx);
+      disc.vx += direction * DISCS.flywheel.kick;
+      disc.marks.push({ tick, value: DISCS.flywheel.charges - disc.hits });
+    }
     ledger.push({
       kind: 'contact',
       tick,
@@ -458,6 +583,8 @@ export function simulateDrop(input: DropInput): DropResult {
       pegId: peg.id,
       part,
       ...(hazard ? { hazard } : {}),
+      ...(disc.spring ? { held: true as const } : {}),
+      ...(oldMemory !== pegMemory[peg.id] ? { pegMemory: pegMemory[peg.id]! } : {}),
       face: faceAtContact,
       passed,
       ...commit(collector, disc),
@@ -475,7 +602,7 @@ export function simulateDrop(input: DropInput): DropResult {
         -t.speed * twinGravity,
         face,
       );
-      if (disc.negadiscFrom !== undefined) twin.negadiscFrom = tick;
+      if (negative(disc) && disc.negadiscFrom !== undefined) twin.negadiscFrom = tick;
       markers.push({
         kind: 'split',
         tick,
@@ -581,6 +708,17 @@ export function simulateDrop(input: DropInput): DropResult {
   };
 
   const step = (disc: Disc): void => {
+    if (disc.spring) {
+      const { peg, release } = disc.spring;
+      if (tick < release) return;
+      disc.spring = null;
+      const dir = gravityDir(disc);
+      disc.y = peg.y - dir * (minDist + PHYSICS.separationSlop);
+      disc.vx = 0;
+      disc.vy = -dir * PARTS.springCup.params.speed;
+      ledger.push({ kind: 'fling', spring: true, tick, discId: disc.id, pegId: peg.id });
+      return;
+    }
     if (disc.diving) {
       dive(disc);
       return;
@@ -607,12 +745,24 @@ export function simulateDrop(input: DropInput): DropResult {
         disc.passing[peg.id] = 0;
         continue;
       }
-      if (openTo[peg.id] === disc.face) {
+      const washer = design(disc) === 'washer' && disc.washerPeg === null && !hazardAt[peg.id];
+      if (washer) disc.washerPeg = peg.id;
+      if (
+        washer ||
+        (disc.washerPeg === peg.id && disc.passing[peg.id]) ||
+        openTo[peg.id] === disc.face
+      ) {
         // An open peg: the disc passes straight through and scores once on the way in.
         if (disc.passing[peg.id]) continue;
         disc.passing[peg.id] = 1;
         disc.cooldownUntil[peg.id] = tick + PHYSICS.rehitCooldownTicks;
+        const vx = disc.vx,
+          vy = disc.vy;
         scoreContact(disc, peg, true);
+        if (washer) {
+          disc.vx = vx;
+          disc.vy = vy;
+        }
         if (capped) return;
         continue;
       }
@@ -631,6 +781,11 @@ export function simulateDrop(input: DropInput): DropResult {
         scoreContact(disc, peg);
         disc.slungBy.add(peg.id);
         disc.negadiscFrom ??= tick;
+        if (disc.groundedAt !== undefined) disc.recapturedAt ??= tick;
+        if (!grounded && has('groundingStrap') && !input.dive) {
+          grounded = true;
+          groundDisc = disc.id;
+        }
         disc.stallTicks = 0;
         startDive(disc, disc.x, diveY);
         ledger.push({ kind: 'eject', tick, discId: disc.id, pegId: peg.id });
@@ -644,6 +799,10 @@ export function simulateDrop(input: DropInput): DropResult {
       disc.y = peg.y + ny * (minDist + PHYSICS.separationSlop);
       const vn = disc.vx * nx + disc.vy * ny;
       if (vn < 0) {
+        if (design(disc) === 'loadedDie') {
+          disc.hits++;
+          disc.marks.push({ tick, value: 1 + (disc.hits % DISCS.loadedDie.sides) });
+        }
         disc.vx -= (1 + PHYSICS.restitution) * vn * nx;
         disc.vy -= (1 + PHYSICS.restitution) * vn * ny;
         disc.vx += (rng.next() - 0.5) * PHYSICS.scatterSpeed;
@@ -651,7 +810,7 @@ export function simulateDrop(input: DropInput): DropResult {
       if (tick >= disc.cooldownUntil[peg.id]!) {
         disc.cooldownUntil[peg.id] = tick + PHYSICS.rehitCooldownTicks;
         scoreContact(disc, peg);
-        if (capped) return;
+        if (capped || disc.spring) return;
       }
     }
 
@@ -719,6 +878,10 @@ export function simulateDrop(input: DropInput): DropResult {
   const tracks: DiscTrack[] = discs.map((d) => ({
     discId: d.id,
     startTick: d.startTick,
+    ...(design(d) ? { special: design(d)!, marks: d.marks } : {}),
+    ...(d.bankChanges.length ? { bankChanges: d.bankChanges } : {}),
+    ...(d.recapturedAt !== undefined ? { recapturedAt: d.recapturedAt } : {}),
+    ...(d.groundedAt !== undefined ? { groundedAt: d.groundedAt } : {}),
     ...(d.negadiscFrom !== undefined ? { negadiscFrom: d.negadiscFrom } : {}),
     xs: Float32Array.from(d.xs),
     ys: Float32Array.from(d.ys),
@@ -729,6 +892,7 @@ export function simulateDrop(input: DropInput): DropResult {
     ledger,
     tracks,
     settlement,
+    memory: { pegs: pegMemory, grounded, lastSlab, lit: [...lit] },
     finalTally: tally,
     cashEarned,
     ticks: tick,

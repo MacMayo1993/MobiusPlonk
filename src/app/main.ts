@@ -1,3 +1,4 @@
+import { specialFinish } from '../render/finishes.ts';
 import {
   chuteX,
   displacedBy,
@@ -288,6 +289,7 @@ function main(): void {
   );
   const workshop = mountWorkshop({
     onDraft: (index) => command({ type: 'pickDraft', index }, 'click'),
+    onDisc: (disc) => command({ type: 'buyDisc', disc }, 'buy'),
     onShop: (index) => {
       const w = shown?.workshop;
       if (!w) return;
@@ -341,6 +343,8 @@ function main(): void {
   const pendingPart = (): PartId | null =>
     shown?.phase === 'placing' ? (shown.workshop?.pending?.part ?? null) : null;
 
+  let memoryKey = '';
+  let liveLit: number[] = [];
   const syncBoard = (): void => {
     const placements =
       mode === 'mint'
@@ -362,6 +366,26 @@ function main(): void {
       extrasKey = extras;
       view.setFacing(facing);
       view.setHazards(hazards);
+    }
+    const memory = run?.boardMemory;
+    const flags = run?.relics ?? [];
+    const last = memory?.lastSlab;
+    const target =
+      flags.includes('lookingGlass') && last != null ? 2 * cabinet.bins.length - 1 - last : null;
+    const lit = flags.includes('fullHouse')
+      ? playing === 'run'
+        ? liveLit
+        : (memory?.lit ?? [])
+      : [];
+    const memorySignature = [key, JSON.stringify(memory?.pegs), target, lit.join(',')].join('|');
+    if (memoryKey !== memorySignature) {
+      if (memoryKey.split('|')[0] !== key || playing !== 'run') {
+        for (const [id, part] of placements)
+          if (part === 'turnstile' || part === 'escrowPeg')
+            view.setPegMemory(id, memory?.pegs[id] ?? 0);
+      }
+      view.setSlabs(target, lit);
+      memoryKey = memorySignature;
     }
     const part = pendingPart();
     const nextSockets = part ? `${part}|${key}` : '';
@@ -422,7 +446,13 @@ function main(): void {
     meterZone = zoneAt(meter, meterAt);
     view.setMeterPosition(meterAt);
     view.setIdleZone(meterZone);
-    view.setIdleFinish(meterZone === 'red' ? NEGA_FINISH : undefined);
+    view.setIdleFinish(
+      meterZone === 'red'
+        ? NEGA_FINISH
+        : shown.loadedDisc
+          ? specialFinish(shown.loadedDisc)
+          : undefined,
+    );
     view.setIdleCount(discsForDrop(shown) + (meterZone === 'crit' ? 1 : 0));
     aim.setMeterAt(meterAt, meterZone);
   }
@@ -485,6 +515,13 @@ function main(): void {
   // Drops
   const onEvent = (event: LedgerEvent): void => {
     if ('after' in event) tally = event.after;
+    if (skipping && event.kind === 'fling' && event.spring) view.holdSpring(event.pegId, false);
+    if (event.kind === 'contact' && event.pegMemory !== undefined)
+      view.setPegMemory(event.pegId, event.pegMemory);
+    if (event.kind === 'bin' && playing === 'run' && shown?.relics.includes('fullHouse')) {
+      const slab = event.bin + (event.row === 'top' ? cabinet.bins.length : 0);
+      if (!liveLit.includes(slab)) liveLit.push(slab);
+    }
     if (event.kind === 'cross') audited = true;
     if (!skipping) {
       director.onEvent(event);
@@ -517,6 +554,7 @@ function main(): void {
       ? `${brass} brass pending save`
       : `+${brass} Mint brass`;
     const zone = result.aim?.zone ?? null;
+    liveLit = [...(before.boardMemory?.lit ?? [])];
     playing = 'run';
     tally = START_TALLY;
     nega = zone === 'red';

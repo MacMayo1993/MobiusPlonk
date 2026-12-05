@@ -1,3 +1,4 @@
+import type { ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
 import type { Cabinet, Face, Side } from '../core/index.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -41,6 +42,7 @@ export interface RideOptions {
   readonly y: number;
   readonly faceBefore: Face;
   readonly negadisc: boolean;
+  readonly finish?: ChipFinish;
   readonly duration: number;
   readonly onDone: () => void;
 }
@@ -55,6 +57,7 @@ interface Ride {
 interface Ghost {
   readonly group: THREE.Group;
   readonly coin: THREE.Object3D;
+  special: THREE.Object3D | null;
   readonly regular: THREE.Object3D;
   readonly black: THREE.Object3D;
   readonly aura: THREE.Mesh;
@@ -93,7 +96,7 @@ const GHOST_SCALE = 1.7;
 export function createMobiusBand(
   cabinet: Cabinet,
   frame: CabinetFrame,
-  makeDisc: (finish?: number) => THREE.Object3D,
+  makeDisc: (finish?: ChipFinish) => THREE.Object3D,
 ): MobiusBand {
   const root = new THREE.Group();
   root.name = 'mobius-band';
@@ -345,6 +348,7 @@ export function createMobiusBand(
       group,
       coin,
       regular,
+      special: null,
       black,
       aura,
       auraMaterial,
@@ -473,7 +477,15 @@ export function createMobiusBand(
     ride(options) {
       const ghost = ghosts.find((g) => !g.busy);
       if (!ghost) return false;
-      ghost.regular.visible = !options.negadisc;
+      if (ghost.special) {
+        ghost.coin.remove(ghost.special);
+        ghost.special = null;
+      }
+      if (!options.negadisc && options.finish !== undefined) {
+        ghost.special = makeDisc(options.finish);
+        ghost.coin.add(ghost.special);
+      }
+      ghost.regular.visible = !options.negadisc && !ghost.special;
       ghost.black.visible = options.negadisc;
       ghost.busy = true;
       ghost.group.visible = true;

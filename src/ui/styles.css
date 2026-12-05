@@ -2712,3 +2712,49 @@ body[data-phase='mint'] .bin-label {
 :root[data-motion='reduced'] .switch::after {
   transition: none;
 }
+
+.disc-shelf {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.card-disc .card-gem {
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.peg-badge {
+  font: 800 0.68rem/1 var(--body);
+  color: var(--ink);
+  text-shadow: 0 0 2px white;
+  pointer-events: none;
+}
+.peg-badge > span {
+  display: block;
+  transition: transform 140ms ease-out;
+}
+.peg-badge.points-left > span {
+  transform: rotate(180deg);
+}
+.peg-badge.vermilion-pot {
+  color: #a02c14;
+}
+:root[data-motion='reduced'] .peg-badge > span {
+  transition: none;
+}
+.peg-badge.compressed {
+  font-size: 0.46rem;
+  color: white;
+}
+.bin-label.mirror-slab {
+  outline: 2px solid #a66a0a;
+  border-radius: 3px;
+  background: #ffe4a4;
+}
+.bin-label.house-slab::before {
+  content: '◆';
+  color: #176b54;
+  font-size: 0.64em;
+  margin-right: 0.16em;
+}

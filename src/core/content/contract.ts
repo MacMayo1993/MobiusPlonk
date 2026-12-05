@@ -112,9 +112,11 @@ export const DRAFT = {
     'splitterPrism',
     'vaneMagnet',
     'blackHole',
+    'turnstile',
+    'springCup',
   ],
   /** Parts that send a disc through a rail. Offered before the audit round if the board has none. */
-  physicalRouting: ['seamMagnet', 'chiralBumper', 'vaneMagnet'],
+  physicalRouting: ['seamMagnet', 'chiralBumper', 'vaneMagnet', 'turnstile'],
   /** The workshop (by the round it leads into) that must offer a routing part. */
   routingRound: 2,
 } as const satisfies {

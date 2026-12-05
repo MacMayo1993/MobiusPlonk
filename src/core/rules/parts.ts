@@ -221,6 +221,37 @@ export const PART_BEHAVIOURS: Record<PartId, PartBehaviour> = {
     },
   },
 
+  turnstile: {
+    onContact(ctx) {
+      const right = ctx.pegMemory === 1;
+      ctx.setVelocity((right ? 1 : -1) * PARTS.turnstile.params.speed, ctx.disc.vy);
+      ctx.setPegMemory(right ? 0 : 1);
+    },
+    onPulse() {},
+  },
+  springCup: {
+    onContact(ctx) {
+      ctx.holdSpring();
+    },
+    onPulse() {},
+  },
+  escrowPeg: {
+    onContact(ctx) {
+      const sign = ctx.disc.face === 0 ? 1 : -1;
+      const pot = Math.abs(ctx.pegMemory) + PARTS.escrowPeg.params.chips;
+      if (ctx.pegMemory * sign < 0) {
+        ctx.addChips(pot);
+        ctx.setPegMemory(0);
+      } else ctx.setPegMemory(sign * pot);
+    },
+    onPulse() {},
+  },
+  bankShot: {
+    onContact(ctx) {
+      ctx.chargeBankShot();
+    },
+    onPulse() {},
+  },
   blackHole: {
     field: {
       kind: 'pull',

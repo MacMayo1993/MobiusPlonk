@@ -5,6 +5,7 @@
  */
 
 import { buildPegs, cabinetById } from '../cabinet.ts';
+import { DISCS } from '../content/discs.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
 import { RELICS, type RelicId } from '../content/relics.ts';
@@ -75,6 +76,31 @@ export function decodeRun(text: string): RunState | null {
   const cabinet = typeof run.cabinetId === 'string' ? cabinetById(run.cabinetId) : undefined;
   if (!cabinet) return null;
   const pegCount = buildPegs(cabinet).length;
+  const slabOk = (s: unknown) => isCount(s) && s < cabinet.bins.length * 2;
+  const newFieldsOk = (value: Record<string, unknown>) => {
+    if (
+      value.loadedDisc != null &&
+      (typeof value.loadedDisc !== 'string' || !Object.hasOwn(DISCS, value.loadedDisc))
+    )
+      return false;
+    const mem = value.boardMemory;
+    if (mem === undefined) return true;
+    return (
+      isRecord(mem) &&
+      (mem.lastSlab === null || slabOk(mem.lastSlab)) &&
+      typeof mem.grounded === 'boolean' &&
+      everyIs(mem.lit, slabOk) &&
+      isRecord(mem.pegs) &&
+      Object.entries(mem.pegs).every(
+        ([key, n]) =>
+          isCount(Number(key)) &&
+          String(Number(key)) === key &&
+          Number(key) < pegCount &&
+          Number.isSafeInteger(n),
+      )
+    );
+  };
+  if (!newFieldsOk(run)) return null;
   const counts = ['seed', 'round', 'roundScore', 'dropsLeft', 'dropIndex', 'cash', 'roundsCleared'];
   if (!counts.every((key) => isCount(run[key]))) return null;
   if (!PHASES.includes(run.phase as Phase) || typeof run.won !== 'boolean') return null;
@@ -114,6 +140,7 @@ export function decodeRun(text: string): RunState | null {
   // Undo copies a snapshot straight back into the run, so each one must be a valid workshop.
   const snapshotOk = (snapshot: unknown): boolean =>
     isRecord(snapshot) &&
+    newFieldsOk(snapshot) &&
     isCount(snapshot.cash) &&
     everyIs(snapshot.placements, placementOk) &&
     everyIs(snapshot.relics, isRelic) &&

@@ -50,11 +50,7 @@ export function meterFor(state: RunState): Meter {
   const critWidth = owned('gildedNotch')
     ? mulMilli(AIM.critWidth, RELICS.gildedNotch.params.critWidthMilli)
     : AIM.critWidth;
-  const baseRed = info.endless ? AIM.endlessRedZones : (AIM.redZones[state.round - 1] ?? 0);
-  const red = Math.max(
-    0,
-    baseRed - (owned('groundingStrap') ? RELICS.groundingStrap.params.redZones : 0),
-  );
+  const red = info.endless ? AIM.endlessRedZones : (AIM.redZones[state.round - 1] ?? 0);
   return {
     zones: meterLayout(deriveSeed(state.seed, 'aim', state.round, state.dropIndex), critWidth, red),
     sweepMs: roundHalfUp((AIM.sweepMs * MILLI) / speed),

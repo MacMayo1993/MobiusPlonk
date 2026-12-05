@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildPegs, edgeSockets, STARTER_CABINET } from '../cabinet.ts';
 import { DRAFT, ECONOMY, ROUNDS } from '../content/contract.ts';
 import { PARTS } from '../content/parts.ts';
-import { RELICS, SHELVED_RELICS } from '../content/relics.ts';
+import { RELICS } from '../content/relics.ts';
 import { AIM } from '../content/aim.ts';
 import { PHYSICS } from '../content/physics.ts';
 import { decodeRun, encodeRun } from '../save/save.ts';
@@ -334,12 +334,13 @@ describe('offers', () => {
     expect(shopStock(4, 3, 1, []).relics).toHaveLength(2);
   });
 
-  it('never stocks a shelved relic', () => {
-    for (let seed = 1; seed <= 60; seed++) {
-      for (const relic of shopStock(seed, 2, 0, []).relics) {
-        expect(SHELVED_RELICS).not.toContain(relic);
-      }
-    }
+  it('offers the reworked Grounding Strap and excludes relics already owned', () => {
+    const offers = Array.from(
+      { length: 60 },
+      (_, seed) => shopStock(seed, 2, 0, ['bookends']).relics,
+    ).flat();
+    expect(offers).toContain('groundingStrap');
+    expect(offers).not.toContain('bookends');
   });
 });
 

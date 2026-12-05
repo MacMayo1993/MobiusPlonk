@@ -45,6 +45,10 @@ export const PART_COLORS: Record<PartId, number> = {
   stitchPair: 0x4a6cff,
   vaneMagnet: 0xf032c8,
   /** The accretion glow; the hole itself is drawn black. */
+  turnstile: 0x13a48c,
+  springCup: 0x448dc5,
+  escrowPeg: 0xecab43,
+  bankShot: 0xe55a8e,
   blackHole: 0x7b4dff,
 };
 

@@ -16,6 +16,7 @@ export interface Tally {
 /** Rift ejecta share a separate chips × multiplier tally for the remainder of the drop. */
 export interface DropTally extends Tally {
   readonly rift?: Tally;
+  readonly mirrorFactor?: number;
 }
 
 export const START_TALLY: Tally = { chips: 0, multMilli: MILLI };
@@ -54,7 +55,10 @@ export interface Settlement {
 
 export function settle(tally: DropTally, taxMilli: number = MILLI): Settlement {
   const debit = tally.rift ? mulMilli(tally.rift.chips, tally.rift.multMilli) : 0;
-  const raw = mulMilli(tally.chips, tally.multMilli) - debit;
+  const net = mulMilli(tally.chips, tally.multMilli) - debit;
+  const raw = tally.mirrorFactor
+    ? Math.sign(net) * mulMilli(Math.abs(net), tally.mirrorFactor)
+    : net;
   const payout = taxMilli === MILLI ? raw : Math.sign(raw) * mulMilli(Math.abs(raw), taxMilli);
   return { raw, taxMilli, payout };
 }

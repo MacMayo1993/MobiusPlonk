@@ -1,8 +1,10 @@
+import { DISC_IDS, type DiscId } from '../core/index.ts';
 import { button, el, money } from './dom.ts';
 
 export interface CardModel {
-  readonly kind: 'part' | 'relic';
+  readonly kind: 'part' | 'relic' | 'disc';
   readonly name: string;
+  readonly symbol?: string;
   readonly summary: string;
   /** 0 for a draft pick. */
   readonly price: number;
@@ -33,6 +35,7 @@ export interface WorkshopModel {
   readonly pay: number;
   readonly draft: readonly CardModel[];
   readonly draftTaken: boolean;
+  readonly discs: readonly CardModel[];
   readonly shop: readonly (CardModel | null)[];
   readonly rerollCost: number;
   readonly canReroll: boolean;
@@ -47,6 +50,7 @@ export interface WorkshopHandlers {
   onShop(index: number): void;
   /** A card was turned over (sound only). */
   onFlip(): void;
+  onDisc(id: DiscId): void;
   onReroll(): void;
   onUndo(): void;
   onStart(): void;
@@ -98,14 +102,16 @@ function card(model: CardModel | null, hooks: CardHooks): HTMLElement {
     empty.append(el('span', 'card-sold', 'Sold'));
     return empty;
   }
-  const kind = model.kind === 'part' ? 'Part' : 'Relic';
+  const kind = model.kind === 'disc' ? 'Disc' : model.kind === 'part' ? 'Part' : 'Relic';
   const node = el('div', `card card-${model.kind}`);
   node.style.setProperty('--part', model.colour);
   node.classList.toggle('is-unavailable', !model.available);
 
   const front = button('', 'card-face card-front', () => turn(true));
   front.setAttribute('aria-label', `${kind}: ${model.name}. Show what it does.`);
-  front.append(gem(), el('span', 'card-name', model.name), turnMark());
+  const token = gem();
+  if (model.symbol) token.textContent = model.symbol;
+  front.append(token, el('span', 'card-name', model.name), turnMark());
 
   const back = el('div', 'card-face card-back');
   back.setAttribute('role', 'group');
@@ -176,7 +182,10 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   shopTitle.append('Shop', el('span', '', 'Relics last all run; parts go on a peg'));
   const shopRow = el('div', 'cards');
   const scroll = el('div', 'ws-scroll');
-  scroll.append(draftTitle, draftRow, shopTitle, shopRow);
+  const discTitle = el('h3', 'ws-section');
+  discTitle.append('Load a disc', el('span', '', 'Next drop only'));
+  const discRow = el('div', 'cards disc-shelf');
+  scroll.append(draftTitle, draftRow, shopTitle, shopRow, discTitle, discRow);
 
   const undo = button('Undo', 'btn', () => handlers.onUndo());
   const reroll = button('Reroll', 'btn', () => handlers.onReroll());
@@ -250,6 +259,7 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
       );
       draftRow.replaceChildren(...row('draft', model.draft, (i) => handlers.onDraft(i)));
       shopRow.replaceChildren(...row('shop', model.shop, (i) => handlers.onShop(i)));
+      discRow.replaceChildren(...row('discs', model.discs, (i) => handlers.onDisc(DISC_IDS[i]!)));
       undo.disabled = !model.canUndo;
       reroll.textContent = `Reroll ${money(model.rerollCost)}`;
       reroll.disabled = !model.canReroll;
