@@ -61,6 +61,24 @@ With the type system in place, three things were still under-executed.
   weight. The Contract is the Mint's one outward action, so it takes the ink fill that already
   means "go" on Drop and Enter the Mint.
 
+### The board is an instrument, and it fills the screen
+
+The board read as an animated toy rather than as the Möbius Galton board `research/galton-board`
+describes. Three causes, three fixes.
+
+- **It was small.** `#app` capped at 560px, and the camera frames the board inside that slot, so
+  on anything wider than a phone the board sat in a narrow column with dead room either side.
+  The cap now grows with the viewport (to 820px, or whatever the board's own height allows).
+  Portrait phones never reached the cap and are unaffected.
+- **The posts were glossy.** Brass at metalness 0.9 / roughness 0.38 is near-mirror, and read as
+  a lattice of marbles. It is machined now (0.72 / 0.55) — instrument hardware set into a board.
+  The same recipe dresses a chip's bezel, which is struck metal for the same reason.
+- **The defining marking was missing.** A Galton board is printed with the curve its rows
+  predict, to read the landings against. The glass now carries it: the normal a binomial over
+  this board's rows tends to, faint, against both bin rows, because a disc's face decides which
+  way it falls. It is the instrument's prediction, not a forecast of payouts, and it is drawn
+  smooth — interpolating the binomial coefficients directly draws a tent at seven rows.
+
 ### Workshop pictures show what the item does
 
 ![The phone Workshop shelf beside every part, relic and disc picture](workshop-item-art.jpg)

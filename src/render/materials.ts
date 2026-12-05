@@ -2,11 +2,16 @@ import * as THREE from 'three';
 import { PALETTE } from './palette.ts';
 
 /** Shared surface recipes. */
+/**
+ * Machined brass, not polished: the posts are instrument hardware set into a board, and a
+ * near-mirror finish read as glossy marbles. Shared with a chip's bezel, which is struck metal
+ * for the same reason.
+ */
 export function brassMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
-    color: 0xd2a24e,
-    metalness: 0.9,
-    roughness: 0.38,
+    color: 0xc79c52,
+    metalness: 0.72,
+    roughness: 0.55,
   });
 }
 
