@@ -21,17 +21,27 @@ export interface MintController {
 const SAVE_KEY = 'mint/v1';
 
 export function createMintController(newSeed: () => number): MintController {
-  const text = readText(SAVE_KEY);
-  let current = (text ? decodeMint(text) : null) ?? startMint(newSeed());
-  writeText(SAVE_KEY, encodeMint(current));
+  let savedText = readText(SAVE_KEY);
+  let current = (savedText ? decodeMint(savedText) : null) ?? startMint(newSeed());
+  const persist = (): void => {
+    const text = encodeMint(current);
+    if (writeText(SAVE_KEY, text)) savedText = text;
+  };
+  persist();
 
   return {
     state: () => current,
     dispatch(command) {
+      // Another open Mint may have spent brass or received a Contract payout.
+      const latest = readText(SAVE_KEY);
+      if (latest && latest !== savedText) {
+        current = decodeMint(latest) ?? current;
+        savedText = latest;
+      }
       const result = mintStep(current, command);
       if (result.rejected) return result;
       current = result.state;
-      writeText(SAVE_KEY, encodeMint(current));
+      persist();
       return result;
     },
   };

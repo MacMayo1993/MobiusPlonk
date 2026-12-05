@@ -46,6 +46,8 @@ export interface MintState {
   readonly placements: readonly Placement[];
   readonly chute: number;
   readonly brass: number;
+  /** Lifetime Contract brass already deposited in this Mint. */
+  readonly contractBrass: number;
   /** All brass ever earned: sets the Mint level. */
   readonly lifetime: number;
   /** A tier index per slot, or null for an empty slot. */
@@ -63,6 +65,7 @@ export type MintCommand =
   | { readonly type: 'drop'; readonly slot: number }
   | { readonly type: 'selectChute'; readonly chute: number }
   | { readonly type: 'buyChip' }
+  | { readonly type: 'depositContracts'; readonly earned: number }
   | { readonly type: 'buySlot' }
   | { readonly type: 'upgradeHopper' }
   | { readonly type: 'upgradePolish' }
@@ -113,6 +116,7 @@ export function startMint(seed: number, cabinet: Cabinet = STARTER_CABINET): Min
     placements: sortPlacements(map),
     chute: Math.floor((cabinet.chutes - 1) / 2),
     brass: 0,
+    contractBrass: 0,
     lifetime: 0,
     rack,
     chipsBought: 0,
@@ -379,6 +383,22 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
       if (!cabinet || command.chute < 0 || command.chute >= cabinet.chutes)
         return reject(state, 'No such chute');
       return { state: { ...state, chute: command.chute } };
+    }
+    case 'depositContracts': {
+      const total = command.earned;
+      if (!Number.isSafeInteger(total) || total < 0)
+        return reject(state, 'Invalid Contract payout');
+      const brass = total - state.contractBrass;
+      if (brass <= 0) return { state };
+      return {
+        state: {
+          ...state,
+          brass: state.brass + brass,
+          lifetime: state.lifetime + brass,
+          contractBrass: total,
+        },
+        brass,
+      };
     }
     case 'buyChip': {
       const slot = state.rack.indexOf(null);

@@ -28,7 +28,7 @@ const isPart = (value: unknown): value is PartId =>
   typeof value === 'string' && Object.hasOwn(PARTS, value);
 
 /** Fields added after the first Mint saves, with the value an older save gets. */
-const LATER_FIELDS = { shiftLevel: 0, seenAt: 0 } as const;
+const LATER_FIELDS = { shiftLevel: 0, seenAt: 0, contractBrass: 0 } as const;
 
 /** The Mint in `text`, or null if it is not a save this version can read. */
 export function decodeMint(text: string): MintState | null {
@@ -46,6 +46,7 @@ export function decodeMint(text: string): MintState | null {
     'seed',
     'chute',
     'brass',
+    'contractBrass',
     'lifetime',
     'chipsBought',
     'hopperLevel',
@@ -55,6 +56,7 @@ export function decodeMint(text: string): MintState | null {
   ];
   if (!counts.every((key) => isCount(mint[key]))) return null;
   if ((mint.chute as number) >= cabinet.chutes) return null;
+  if ((mint.contractBrass as number) > (mint.lifetime as number)) return null;
   if ((mint.brass as number) > (mint.lifetime as number)) return null;
   if ((mint.hopperLevel as number) > MINT.hopper.maxLevel) return null;
   if ((mint.polishLevel as number) > MINT.polish.maxLevel) return null;

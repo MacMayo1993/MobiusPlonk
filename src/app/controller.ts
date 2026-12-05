@@ -1,5 +1,6 @@
 import {
   decodeRun,
+  decodeMintBrassEarned,
   encodeRun,
   startContract,
   step,
@@ -7,7 +8,8 @@ import {
   type RunState,
   type StepResult,
 } from '../core/index.ts';
-import { readText, removeKey, writeText } from '../platform/storage.ts';
+import { readText, writeText } from '../platform/storage.ts';
+import type { MintController } from './mintController.ts';
 import { afterDrop, loadRecords, saveRecords, startedContract, type Records } from './records.ts';
 
 /**
@@ -32,14 +34,27 @@ export type RecordKey = 'bestDrop' | 'bestRound' | 'bestTotal';
 
 const SAVE_KEY = 'run/v1';
 
-export function createController(): Controller {
+export function createController(mint: MintController): Controller {
   let current: RunState | null = null;
   let records = loadRecords();
 
-  const persist = (run: RunState): void => {
+  let savedText = readText(SAVE_KEY);
+  let earned = decodeMintBrassEarned(savedText);
+  const deposit = (): void => {
+    if (earned > mint.state().contractBrass) mint.dispatch({ type: 'depositContracts', earned });
+  };
+  // A clear and its reward share one save. Recover an interrupted deposit on startup or resume.
+  deposit();
+  const refresh = (): void => {
+    savedText = readText(SAVE_KEY);
+    earned = Math.max(earned, decodeMintBrassEarned(savedText));
+    deposit();
+  };
+
+  const persist = (run: RunState | null): void => {
     // A lost Contract is over: nothing to continue.
-    if (run.phase === 'lost') removeKey(SAVE_KEY);
-    else writeText(SAVE_KEY, encodeRun(run));
+    const text = encodeRun(run?.phase === 'lost' ? null : run, earned);
+    if (writeText(SAVE_KEY, text)) savedText = text;
   };
 
   const savedRun = (): RunState | null => {
@@ -51,6 +66,7 @@ export function createController(): Controller {
     run: () => current,
     savedRun,
     start(seed) {
+      refresh();
       current = startContract(seed);
       records = startedContract(records);
       saveRecords(records);
@@ -58,15 +74,24 @@ export function createController(): Controller {
       return current;
     },
     resume() {
-      current = savedRun();
+      refresh();
+      current = savedText ? decodeRun(savedText) : null;
       return current;
     },
     dispatch(command) {
       if (!current) return { state: startContract(0), rejected: 'No Contract', newRecords: [] };
+      if (readText(SAVE_KEY) !== savedText)
+        return {
+          state: current,
+          rejected: 'Contract changed in another tab. Reopen it from the Mint.',
+          newRecords: [],
+        };
       const result = step(current, command);
       if (result.rejected) return { ...result, newRecords: [] };
       current = result.state;
+      earned += result.mintBrass ?? 0;
       persist(current);
+      if (result.mintBrass) deposit();
       const newRecords: RecordKey[] = [];
       if (result.drop) {
         const before = records;
@@ -85,7 +110,7 @@ export function createController(): Controller {
     },
     abandon() {
       current = null;
-      removeKey(SAVE_KEY);
+      if (readText(SAVE_KEY) === savedText) persist(null);
     },
     records: () => records,
   };

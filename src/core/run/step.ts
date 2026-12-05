@@ -54,6 +54,8 @@ export interface StepResult {
   /** Where a launch stopped the meter, and the zone it stopped in. */
   readonly aim?: Aim;
   readonly outcome?: LaunchOutcome;
+  /** Permanent Mint reward committed by this clear. */
+  readonly mintBrass?: number;
   /** Set when the command was not allowed; the state is unchanged. */
   readonly rejected?: string;
 }
@@ -151,11 +153,18 @@ function launch(state: RunState, stop: number): StepResult {
     },
   };
   if (played.roundScore >= info.quota) {
+    const mintBrass = Math.floor(info.quota / ECONOMY.quotaPointsPerBrass);
     const cleared = { ...played, roundsCleared: played.roundsCleared + 1 };
     if (!info.endless && roundInfo(state.round + 1).endless && !state.won) {
-      return { state: { ...cleared, phase: 'won', won: true }, drop, aim, outcome: 'won' };
+      return {
+        state: { ...cleared, phase: 'won', won: true },
+        drop,
+        aim,
+        mintBrass,
+        outcome: 'won',
+      };
     }
-    return { state: enterWorkshop(cleared), drop, aim, outcome: 'cleared' };
+    return { state: enterWorkshop(cleared), drop, aim, mintBrass, outcome: 'cleared' };
   }
   if (played.dropsLeft <= 0) {
     return { state: { ...played, phase: 'lost' }, drop, aim, outcome: 'lost' };

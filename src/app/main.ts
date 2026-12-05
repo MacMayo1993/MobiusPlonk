@@ -217,8 +217,8 @@ function main(): void {
   });
   const sound = createSound(cabinet, prefs);
   const haptics = createHaptics(prefs);
-  const controller = createController();
   const mint = createMintController(randomU32);
+  const controller = createController(mint);
 
   // App state
   let mode: 'menu' | 'mint' | 'game' = 'menu';
@@ -512,6 +512,7 @@ function main(): void {
       return;
     }
     const drop = result.drop;
+    const mintBrass = result.mintBrass ?? 0;
     const zone = result.aim?.zone ?? null;
     playing = 'run';
     tally = START_TALLY;
@@ -538,7 +539,13 @@ function main(): void {
           // Cut short by leaving the screen: the drop is already committed, just stop playing.
           playing = 'none';
           if (token !== generation) return;
-          void finishDrop(done, result.state, result.outcome ?? 'continue', result.newRecords);
+          void finishDrop(
+            done,
+            result.state,
+            result.outcome ?? 'continue',
+            result.newRecords,
+            mintBrass,
+          );
         },
       },
       nega ? NEGA_FINISH : undefined,
@@ -550,6 +557,7 @@ function main(): void {
     after: RunState,
     outcome: 'continue' | 'cleared' | 'won' | 'lost',
     newRecords: readonly string[],
+    mintBrass: number,
   ): Promise<void> {
     const token = generation;
     playing = 'none';
@@ -576,11 +584,10 @@ function main(): void {
     render();
     if (outcome === 'cleared') {
       sound.cue('clear');
-      const left = after.dropsLeft;
       await announcer.banner({
         kicker: info.endless ? info.name : `Round ${info.number} of ${ROUNDS.length}`,
         title: 'Round cleared',
-        detail: `+${money(after.workshop?.pay ?? 0)} pay${left > 0 ? ` · ${left} drop${left === 1 ? '' : 's'} to spare` : ''}`,
+        detail: `+${money(after.workshop?.pay ?? 0)} workshop · +${brassText(mintBrass)} Mint brass`,
         tone: 'clear',
         duration: 1700,
       });
@@ -589,7 +596,7 @@ function main(): void {
       await announcer.banner({
         kicker: `All ${ROUNDS.length} rounds`,
         title: 'Contract complete',
-        detail: `${score(after.stats.totalScore)} total`,
+        detail: `${score(after.stats.totalScore)} points · +${brassText(mintBrass)} Mint brass`,
         tone: 'won',
         duration: 2200,
       });

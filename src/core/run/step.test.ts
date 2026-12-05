@@ -136,6 +136,7 @@ describe('launch', () => {
     const result = step(s, plain(s));
     expect(result.outcome).toBe('lost');
     expect(result.state.phase).toBe('lost');
+    expect(result.mintBrass).toBeUndefined();
   });
 
   it('opens nine workshops, wins on round ten, then opens Endless 1', () => {
@@ -147,6 +148,7 @@ describe('launch', () => {
       const cleared = step(s, plain(s));
       expect(cleared.outcome).toBe(round === 10 ? 'won' : 'cleared');
       expect(cleared.state.roundsCleared).toBe(round);
+      expect(cleared.mintBrass).toBe(roundInfo(round).quota / ECONOMY.quotaPointsPerBrass);
       if (round === 10) {
         s = run(cleared.state, { type: 'continueEndless' });
       } else {
@@ -156,6 +158,8 @@ describe('launch', () => {
       s = run(s, { type: 'leaveWorkshop' });
     }
     expect(s.round).toBe(11);
+    const endless = step({ ...s, roundScore: roundInfo(11).quota - 1 }, plain(s));
+    expect(endless.mintBrass).toBe(8600);
     expect(roundInfo(11)).toMatchObject({ endless: true, quota: 43000, name: 'Endless 1' });
   });
 

@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildPegs,
   ECONOMY,
+  meterFor,
   PARTS,
   START_TALLY,
   startContract,
@@ -9,6 +10,7 @@ import {
   step,
   type RunState,
 } from '../core/index.ts';
+import { createMintController } from './mintController.ts';
 import { createController } from './controller.ts';
 import {
   candidateSockets,
@@ -146,9 +148,64 @@ describe('end of a Contract', () => {
 });
 
 describe('controller', () => {
+  it('banks clear rewards once, recovers interrupted deposits, and spends them on a permanent hopper', () => {
+    const data = new Map<string, string>();
+    let interruptDeposit = false;
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => data.get(key) ?? null,
+        setItem(key: string, value: string) {
+          if (interruptDeposit && key === 'mobius-plonk/mint/v1')
+            throw new Error('Interrupted deposit');
+          data.set(key, value);
+        },
+      },
+    });
+    try {
+      const mint = createMintController(() => 1);
+      const first = createController(mint);
+      first.start(1);
+      const clear = (controller: ReturnType<typeof createController>): number => {
+        while (controller.run()!.phase === 'aiming') {
+          const crit = meterFor(controller.run()!).zones.find((zone) => zone.kind === 'crit')!;
+          const result = controller.dispatch({ type: 'launch', at: crit.from });
+          expect(result.rejected).toBeUndefined();
+          if (result.outcome === 'cleared') return result.mintBrass!;
+          expect(result.mintBrass).toBeUndefined();
+        }
+        throw new Error('Did not clear');
+      };
+      interruptDeposit = true;
+      expect(clear(first)).toBe(70);
+      interruptDeposit = false;
+      const bank = createMintController(() => 2);
+      expect(bank.state().brass).toBe(0);
+      const next = createController(bank);
+      expect(bank.state()).toMatchObject({ brass: 70, lifetime: 70, contractBrass: 70 });
+      next.resume();
+      next.dispatch({ type: 'leaveWorkshop' });
+      expect(clear(next)).toBe(170);
+      expect(bank.dispatch({ type: 'upgradeHopper' }).state).toMatchObject({
+        brass: 40,
+        lifetime: 240,
+        hopperLevel: 1,
+      });
+      next.abandon();
+      const reopened = createMintController(() => 3);
+      const fresh = createController(reopened);
+      expect(fresh.resume()).toBeNull();
+      expect(reopened.state()).toMatchObject({ brass: 40, lifetime: 240, hopperLevel: 1 });
+      fresh.start(1);
+      expect(clear(fresh)).toBe(70);
+      expect(reopened.state().brass).toBe(110);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('runs commands through step and refuses what step refuses', () => {
     // No browser storage here: saving fails quietly and play goes on.
-    const controller = createController();
+    const controller = createController(createMintController(() => 1));
     expect(controller.dispatch({ type: 'launch', at: 0 }).rejected).toBe('No Contract');
     const run = controller.start(42);
     expect(run.round).toBe(1);
