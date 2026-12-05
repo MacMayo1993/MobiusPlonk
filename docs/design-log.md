@@ -6,6 +6,21 @@ two disagree.
 
 ## 2026-12-05
 
+### Workshop pictures show what the item does
+
+![The phone Workshop shelf beside every part, relic and disc picture](workshop-item-art.jpg)
+
+The enamel illustrations were decorative badges that said little about their items. Each
+picture is now a small diagram drawn from the board's own pieces: cobalt and vermilion discs,
+pegs with the jewel the part has on the board, slabs, rails and coins. A dotted line is a
+disc's path, a solid arrow is a kick, pull or payout, and a short label carries the number
+that matters (×2, +50, +0.6). Mint Peg shows coins leaving a struck peg, Chiral Bumper kicks
+cobalt one way and vermilion the other, Loaded Die rolls from one pip to five, and so on.
+
+The pictures are flat, with no gradients, rings or shadows, and stay readable from the
+60 px cards down to the 20 px relic tray. Part jewels must match `render/palette.ts`, and
+`app/art.test.ts` checks that they do.
+
 ### Illustrated Workshop shelves
 
 Each part, relic and consumable has an enamel illustration and a visible shelf price. Inspecting an item opens its description and purchase button under the shelf. This keeps long effects readable on phones and leaves buying as a separate action. The same illustrations appear in the codex, the placement bar and the owned relic tray.

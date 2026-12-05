@@ -1101,24 +1101,15 @@ body[data-phase='workshop'] .bin-label {
   place-items: center;
   align-self: center;
   position: relative;
-  height: 57px;
-  background: radial-gradient(ellipse 38% 10% at 50% 89%, #30251433, transparent);
+  height: 60px;
 }
-.item-stage::before {
-  content: '';
-  position: absolute;
-  height: 82%;
-  aspect-ratio: 1;
-  border: 1px solid var(--edge-ink);
-  border-radius: 50%;
-  opacity: 0.42;
-}
+/* A picture of what the item does (ui/workshopArt.ts), drawn from the board's own pieces. */
 .item-art {
   display: block;
   position: relative;
-  height: 66px;
-  width: 66px;
-  object-fit: contain;
+  height: 60px;
+  width: 60px;
+  overflow: visible;
 }
 .card-name {
   font: 800 clamp(0.92rem, 3.5vw, 1.13rem)/1.02 var(--display);
