@@ -1,6 +1,7 @@
 import type { ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
 import type { Cabinet, Face, Side } from '../core/index.ts';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CASE_BACK, CASE_FRONT, CASE_RIM, RAIL_HOUSING } from './cabinetView.ts';
 import type { CabinetFrame } from './coords.ts';
 import { FACE_COLORS, FACE_GLOW, NEGA_FINISH, PALETTE } from './palette.ts';
@@ -79,14 +80,27 @@ const TRAIL_SAMPLES = 48;
  * tube meets the board the two are exactly as deep as each other.
  */
 const FRAME_DEPTH = (CASE_FRONT - CASE_BACK) / 2;
-/** How much of the back straight the half-twist occupies, centred on its far midpoint. */
-const TWIST_SPAN = 0.34;
+/**
+ * How much of the back straight the half-twist occupies, centred on its far midpoint. At 1 the
+ * band turns over across the whole straight, which is the original routing; lower values squeeze
+ * it toward the far point and away from the player.
+ */
+const TWIST_SPAN = 1;
 /**
  * Resting colours: the band's edges are brass, and the border rails are the same graphite as
  * the board's case, so case and band read as one enclosure. A ghost lerps the stretch it passes
  * the whole way to its face colour, which against graphite is the strongest light on the loop.
  */
 const FRAME_REST = new THREE.Color(0x2f343d);
+/**
+ * Stabiliser beams clamped round the casing at intervals: the frames that used to sit here,
+ * given a job. A pulse travels along them in the band's direction of travel so they read as the
+ * magnets driving it round, rather than as decoration bolted to it.
+ */
+const BEAMS = 26;
+const BEAM_REST = new THREE.Color(0x4a515c);
+const BEAM_LIT = new THREE.Color(0xbfe4ff);
+const beamColour = new THREE.Color();
 /**
  * The flash a ghost drags along the border rails. Not the disc's face colour: lerping graphite,
  * which is already blue-grey, toward cobalt only made lavender. It is a light instead — a
@@ -128,13 +142,11 @@ export function createMobiusBand(
   // the tube's cross-section at the rails fills the case's cross-section exactly and the two
   // meet edge to edge at all four corners.
   const z0 = (CASE_FRONT + CASE_BACK) / 2;
-  // The camera sits about 13 world units from the board at a 30° field of view, so a loop only
-  // 3.4 deep barely receded: the band read as standing beside the board rather than running
-  // away behind it, and the twist looked like it was flipping in front of the player. Taken
-  // back past twice the camera's distance, perspective does the work — the back straight is
-  // half the size of the front, and the twist happens near the vanishing point.
-  const depth = 13;
-  const reach = 0.72; // how far each loop bulges out past its rail
+  // The loops stand out from the board and route the twist across the whole back straight,
+  // which is the shape asked for. It is nearer than the recessed version, so the twist reads
+  // closer to the player; TWIST_SPAN trades that back if it wants pushing away again.
+  const depth = 3.4;
+  const reach = 1.0; // how far each loop bulges out past its rail
   // Exactly the board's height, so the band is flush with the slot it leaves from: board and
   // band are one surface. The casing round it still clears the board's own case, which stands
   // 0.16 proud against the casing's 0.065.
@@ -206,6 +218,14 @@ export function createMobiusBand(
     const i = Math.min(SAMPLES - 1, Math.floor(x));
     return out.copy(field[i]!).lerp(field[i + 1]!, x - i);
   };
+  /**
+   * How much standoff the casing has at a point along the band. Through the twist the band goes
+   * edge-on, and there the casing's full depth projects as a bar straight across the middle of
+   * the board — which is what the grey streak at the centre was. Pinching it closed there leaves
+   * nothing wide enough to catch, and reads as the casing narrowing through the turn.
+   */
+  const taper = (s: number): number => 0.16 + 0.84 * Math.min(1, Math.abs(s - 0.5) / 0.2);
+
   const pointAt = (s: number, v: number, out: THREE.Vector3): THREE.Vector3 => {
     const w = sampleAt(s, across, new THREE.Vector3());
     return sampleAt(s, centre, out).addScaledVector(w, v * halfWidth);
@@ -314,7 +334,7 @@ export function createMobiusBand(
         corner
           .copy(at)
           .addScaledVector(width, w * glassLip)
-          .addScaledVector(off, o * glassDepth);
+          .addScaledVector(off, o * glassDepth * taper(s));
         casePositions.push(corner.x, corner.y, corner.z);
       }
     }
@@ -372,7 +392,7 @@ export function createMobiusBand(
           corner
             .copy(seat)
             .addScaledVector(width, (dw * railT) / 2)
-            .addScaledVector(off, doff * FRAME_DEPTH);
+            .addScaledVector(off, doff * FRAME_DEPTH * taper(s));
           railPositions.push(corner.x, corner.y, corner.z);
           railColours.push(FRAME_REST.r, FRAME_REST.g, FRAME_REST.b);
         }
@@ -408,6 +428,47 @@ export function createMobiusBand(
   );
   borders.frustumCulled = false;
   root.add(borders);
+
+  // Stabiliser beams: rectangular clamps round the casing at intervals, the frames that used to
+  // sit here given a job. A pulse runs along them in the band's own direction of travel, so they
+  // read as the magnets driving it round rather than as decoration bolted to it.
+  const beamT = 0.05;
+  const beamSpan = caseLip + 0.02;
+  const beamDepth = FRAME_DEPTH + 0.02;
+  const bar = (w: number, h: number, d: number, y: number, z: number) =>
+    new THREE.BoxGeometry(w, h, d).translate(0, y, z);
+  const beamGeometry = mergeGeometries([
+    bar(beamT, 2 * beamSpan, beamT, 0, beamDepth),
+    bar(beamT, 2 * beamSpan, beamT, 0, -beamDepth),
+    bar(beamT, beamT, 2 * beamDepth + beamT, beamSpan, 0),
+    bar(beamT, beamT, 2 * beamDepth + beamT, -beamSpan, 0),
+  ]);
+  const beams = new THREE.InstancedMesh(
+    beamGeometry,
+    new THREE.MeshStandardMaterial({ metalness: 0.2, roughness: 0.46 }),
+    BEAMS,
+  );
+  beams.frustumCulled = false;
+  const beamS: number[] = [];
+  {
+    const along = new THREE.Vector3();
+    const width = new THREE.Vector3();
+    const off = new THREE.Vector3();
+    const at = new THREE.Vector3();
+    const placement = new THREE.Matrix4();
+    for (let i = 0; i < BEAMS; i++) {
+      const s = (i + 0.5) / BEAMS;
+      beamS.push(s);
+      sampleAt(s, tangent, along).normalize();
+      sampleAt(s, across, width).normalize();
+      off.crossVectors(along, width).normalize();
+      off.multiplyScalar(taper(s));
+      placement.makeBasis(along, width, off).setPosition(sampleAt(s, centre, at));
+      beams.setMatrixAt(i, placement);
+      beams.setColorAt(i, BEAM_REST);
+    }
+  }
+  root.add(beams);
   // Glass, not a solid shell: the channel's walls turn with the twist, so an opaque one would
   // hide the band wherever its open face points away from the camera. Clear, it reads as a tube
   // wrapping the whole loop, and the stretch a ghost is passing lights up and travels with it.
@@ -680,6 +741,16 @@ export function createMobiusBand(
       lines.offset.x = -flow;
       for (const material of sides) material.emissiveIntensity = LINES_REST + surge * 0.35;
       edgeMaterial.color.copy(EDGE_REST).lerp(EDGE_LIT, surge * 0.7);
+      // A pulse travels along the stabiliser beams in the band's own direction of travel, so
+      // they read as driving it round. It runs with `flow`, the same counter the band's printed
+      // track lines move on, and brightens while a chip is riding.
+      for (let i = 0; i < BEAMS; i++) {
+        const phase = (((beamS[i]! * 3 - flow * 0.55) % 1) + 1) % 1;
+        const pulse = Math.max(0, 1 - Math.abs(phase - 0.5) * 3.4);
+        beamColour.copy(BEAM_REST).lerp(BEAM_LIT, pulse * (0.3 + surge * 0.7));
+        beams.setColorAt(i, beamColour);
+      }
+      if (beams.instanceColor) beams.instanceColor.needsUpdate = true;
       // The stretch of casing a ghost is passing takes on its colour. Idle frames skip the whole
       // sweep; the run after the last ride ends still writes, to settle every ring back to rest.
       if (rides.length > 0 || caseLit) {
