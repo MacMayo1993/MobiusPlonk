@@ -236,6 +236,34 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
  * u (canvas x) runs along the band, v (canvas y) across it; one repeat is a quarter of the band's
  * width long, hence the tall canvas.
  */
+/**
+ * The enclosure's floor and ceiling: ribs in two greys with a lit edge and a shadowed edge on
+ * each, running along v. Laid with v pointing back into the box, perspective fans them out from
+ * the middle, so on screen they are diagonal lines converging behind the board. Ribs laid at 45°
+ * on the floor instead foreshortened into near-horizontal hairlines, the direction the frosted
+ * glass blurs most, and vanished. Contrast is drawn heavy for the same reason.
+ */
+export function ribbedPlateTexture(tiles = 4): THREE.CanvasTexture {
+  const size = 256;
+  const period = size / tiles;
+  const band = period * 0.5;
+  const [canvas, g] = surface(size, size);
+  g.fillStyle = '#2a2c31';
+  g.fillRect(0, 0, size, size);
+  for (let x = 0; x < size; x += period) {
+    g.fillStyle = '#5a5f69';
+    g.fillRect(x, 0, band, size);
+    g.fillStyle = '#8d929d';
+    g.fillRect(x, 0, 5, size);
+    g.fillStyle = '#18191c';
+    g.fillRect(x + band - 4, 0, 4, size);
+  }
+  const texture = colourTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
 export function tunnelTexture(): THREE.CanvasTexture {
   const [canvas, g] = surface(256, 1024);
   g.fillStyle = '#000';
@@ -416,17 +444,49 @@ export function shadowTexture(): THREE.CanvasTexture {
   return colourTexture(canvas);
 }
 
-/** The wall behind the cabinet. */
+/**
+ * The void behind the cabinet: near-black, ruled with the faint geodesics of a hyperbolic plane
+ * (circle arcs that meet the edge of a disc at right angles, as in a Poincaré disc), so the
+ * space the board hangs in is quietly curved rather than a flat wall.
+ */
 export function backdropTexture(): THREE.CanvasTexture {
-  const [canvas, g] = surface(512, 512);
-  // A plain wall of warm paper, with a fine grain so it is a surface and not a fill.
-  g.fillStyle = '#e8e1d3';
-  g.fillRect(0, 0, 512, 512);
+  const size = 1024;
+  const [canvas, g] = surface(size, size);
+  const c = size / 2;
+  // Darkest at the edges: a neutral falloff, not a colour wash.
+  const falloff = g.createRadialGradient(c, c, size * 0.1, c, c, size * 0.75);
+  falloff.addColorStop(0, '#15161c');
+  falloff.addColorStop(1, '#08090c');
+  g.fillStyle = falloff;
+  g.fillRect(0, 0, size, size);
+
+  // Geodesics of the disc of radius R: for a boundary point at angle a and an arc spanning 2b,
+  // the orthogonal circle has its centre at R / cos(b) along the bisector, radius R * tan(b).
+  const R = size * 0.62;
+  g.lineWidth = 1.5;
+  const arc = (bisector: number, half: number, alpha: number): void => {
+    const d = R / Math.cos(half);
+    const r = R * Math.tan(half);
+    const x = c + Math.cos(bisector) * d;
+    const y = c + Math.sin(bisector) * d;
+    g.strokeStyle = `rgba(236,235,228,${alpha})`;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.stroke();
+  };
+  // Two interleaved rings of seven, at two scales: a {7,3}-like lattice, sparse enough to stay
+  // in the background.
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    arc(a, Math.PI / 7, 0.11);
+    arc(a + Math.PI / 7, Math.PI / 14, 0.08);
+    arc(a + Math.PI / 14, Math.PI / 28, 0.06);
+  }
+  // Fine grain, so the dark reads as a surface and does not band.
   const random = grain(0xd17);
-  for (let i = 0; i < 20000; i++) {
-    g.fillStyle =
-      random() < 0.5 ? `rgba(255,255,255,${random() * 0.18})` : `rgba(60,45,20,${random() * 0.05})`;
-    g.fillRect(random() * 512, random() * 512, 1, 1);
+  for (let i = 0; i < 40000; i++) {
+    g.fillStyle = `rgba(255,255,255,${random() * 0.012})`;
+    g.fillRect(random() * size, random() * size, 1, 1);
   }
   return colourTexture(canvas);
 }
