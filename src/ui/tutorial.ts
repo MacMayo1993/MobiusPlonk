@@ -13,7 +13,7 @@ import {
   type PartId,
   type StampId,
 } from '../core/index.ts';
-import { button, el, money } from './dom.ts';
+import { button, el } from './dom.ts';
 import { itemArt } from './workshopArt.ts';
 
 /**
@@ -58,7 +58,7 @@ function figure(markup: string, label: string): SVGSVGElement {
   return svg;
 }
 
-/** The board: rails (vermilion left, cobalt right), a peg field and a row of bins top and bottom. */
+/** The board: rails (red left, blue right), a peg field and a row of bins top and bottom. */
 function board(rows = 4): string {
   let pegs = '';
   for (let r = 0; r < rows; r++) {
@@ -85,7 +85,7 @@ function board(rows = 4): string {
   );
 }
 
-/** A disc: cobalt (one dot) or vermilion (two bars), as on the board. */
+/** A disc: blue (one dot) or red (two bars), as on the board. */
 const disc = (face: 0 | 1, x = 0, y = 0, r = 5.5): string =>
   `<circle cx="${x}" cy="${y}" r="${r}" fill="${face ? VERMILION : COBALT}" stroke="${INK}" stroke-width="1"/>` +
   (face
@@ -124,7 +124,7 @@ function steps(colours: TutorialColours): Step[] {
   return [
     {
       title: 'Blue falls, red rises',
-      text: 'Every disc has two faces. Blue (cobalt) discs fall to the bins at the bottom. Red (vermilion) discs rise to the bins at the top.',
+      text: 'Blue falls. Red rises.',
       figure: () =>
         figure(
           board() +
@@ -139,7 +139,7 @@ function steps(colours: TutorialColours): Step[] {
     },
     {
       title: 'Go off the side to switch',
-      text: `The board is a Möbius band. Fly off a side rail and the disc rides round the back and comes in through the other rail flipped: blue turns red, red turns blue. Every crossing pays +${crossChips} chips and +${crossMult} multiplier.`,
+      text: `Cross a side rail to flip faces. Earn +${crossChips} chips and +${crossMult} multiplier.`,
       figure: () =>
         figure(
           board() +
@@ -153,7 +153,7 @@ function steps(colours: TutorialColours): Step[] {
     },
     {
       title: 'Chips × multiplier',
-      text: `A blue disc striking a peg adds ${chips} chips; a red one adds ${mult} multiplier. Parts, crossings and bins add more. When the last disc lands, the drop pays chips × multiplier.`,
+      text: `Blue hits add ${chips} chips. Red hits add ${mult} multiplier. Score = chips × multiplier.`,
       figure: () =>
         figure(
           `<circle cx="50" cy="40" r="6" fill="${STEEL}"/>` +
@@ -178,7 +178,7 @@ function steps(colours: TutorialColours): Step[] {
     },
     {
       title: 'Where it lands',
-      text: `Each bin adds one thing as the disc lands: ×1.5 or ×2.0 multiplies the multiplier, +40 adds chips, and +$3 pays cash for the workshop. The bins along the bottom read ${bins.join(', ')}.`,
+      text: 'Land in a bin to gain chips, multiplier, or cash.',
       figure: () =>
         figure(
           bins
@@ -202,22 +202,20 @@ function steps(colours: TutorialColours): Step[] {
     },
     {
       title: 'Aim with the meter',
-      text: 'The disc sweeps along the top; press Drop, Space or tap to let go. Stop on the gold +1 notch for a crit: an extra disc falls. Later rounds add red zones. Stop in one and the disc becomes a negadisc, and its whole payout comes off your round score.',
+      text: 'Press Drop, Space, or tap the board. Hit the gold notch for an extra disc.',
       figure: () =>
         figure(
           `<rect x="20" y="60" width="200" height="30" rx="6" fill="none" stroke="${MUTED}"/>` +
             `<rect x="70" y="61" width="14" height="28" fill="${GOLD}"/>` +
             text(77, 104, '+1 disc', GOLD, 8) +
-            `<rect x="150" y="61" width="26" height="28" fill="${VERMILION}" opacity="0.5"/>` +
-            text(163, 104, 'negadisc', VERMILION, 8) +
             `<g>${disc(0, 0, 75, 8)}${motion('M28 0 L212 0 L28 0', 3)}</g>` +
             text(120, 40, 'stop it where you want it to fall', MUTED, 8),
-          'A drop meter with a gold crit notch and a red negadisc zone; the disc sweeps back and forth along it.',
+          'A disc sweeps back and forth over the gold notch.',
         ),
     },
     {
       title: 'Parts build your engine',
-      text: 'Between rounds you put parts on pegs. Some add chips, some add multiplier, and the rare ones multiply it. A good board mixes all three.',
+      text: 'Install parts between rounds to boost chips or multiplier.',
       figure: () =>
         shelf([
           { id: 'mint', caption: lead(PARTS.mint.summary) },
@@ -227,7 +225,7 @@ function steps(colours: TutorialColours): Step[] {
     },
     {
       title: 'Combos',
-      text: 'Parts work together. A Chain Bell fires the pegs around it, an Echo Chamber makes the next part score twice, and a Tracing Peg copies the part to its right. After each drop the receipt under the tally shows what paid most.',
+      text: 'Chain Bell triggers nearby pegs. Echo Chamber doubles the next part’s score. Tracing Peg copies its right neighbor.',
       figure: () =>
         shelf([
           { id: 'chainBell', caption: 'Fires its neighbours' },
@@ -237,7 +235,7 @@ function steps(colours: TutorialColours): Step[] {
     },
     {
       title: 'Stamps',
-      text: 'The shop also sells stamps, struck onto any peg, plain or not. They stay when you change the part on top.',
+      text: 'Stamp any peg. The stamp stays when you swap its part.',
       figure: () =>
         shelf([
           { id: 'foil', caption: lead(STAMPS.foil.summary) },
@@ -247,7 +245,7 @@ function steps(colours: TutorialColours): Step[] {
     },
     {
       title: 'The house fights back',
-      text: 'From round 2 the house plants hazards on empty pegs, marked with hatched red rings. They clear at the end of each round.',
+      text: 'Avoid red-ringed hazards. Rounds 5 and 10 have boss rules.',
       figure: () => {
         const list = el('div', 'tut-hazards');
         for (const id of HAZARD_IDS) {
@@ -264,7 +262,7 @@ function steps(colours: TutorialColours): Step[] {
     },
     {
       title: 'Clear the quota',
-      text: `Each round gives you ${ECONOMY.dropsPerRound} drops to reach its quota (round 1: ${first.quota.toLocaleString('en-US')}). Clear it and you are paid ${money(ECONOMY.clearCash)}, plus ${money(ECONOMY.cashPerUnusedDrop)} for every drop left, to spend in the workshop. Run out of drops and the run is over. Clear all ${ROUNDS.length} rounds to win.`,
+      text: `Hit the quota in ${ECONOMY.dropsPerRound} drops. Clear all ${ROUNDS.length} rounds to win.`,
       figure: () =>
         figure(
           text(20, 40, 'Quota', MUTED, 9, 'start') +

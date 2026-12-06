@@ -3,6 +3,7 @@
  * part's own effect, relics in purchase order, then the round rule.
  */
 
+import { BOSSES, type BossId } from '../content/bosses.ts';
 import { ROUND_RULES, type RoundRuleId } from '../content/contract.ts';
 import { RELICS, type RelicId } from '../content/relics.ts';
 import { PLAIN_PEG, SEAM_CROSSING } from '../content/rules.ts';
@@ -32,6 +33,7 @@ export interface Modifiers {
 export function buildModifiers(
   relics: readonly RelicId[],
   roundRule: RoundRuleId | null,
+  boss: BossId | null = null,
 ): Modifiers {
   let base: BaseValues = {
     plainCobaltChips: PLAIN_PEG.cobaltChips,
@@ -82,6 +84,16 @@ export function buildModifiers(
     base = {
       ...base,
       seamMultMilli: mulMilli(base.seamMultMilli, ROUND_RULES.highTension.seamMultFactorMilli),
+    };
+  }
+  // Bosses act last, so a relic cannot buy back what the boss takes.
+  if (boss === 'seamstress') base = { ...base, seamChips: 0, seamMultMilli: 0 };
+  if (boss === 'blank') {
+    const keep = BOSSES.blank.params.plainMilli;
+    base = {
+      ...base,
+      plainCobaltChips: mulMilli(base.plainCobaltChips, keep),
+      plainVermilionMultMilli: mulMilli(base.plainVermilionMultMilli, keep),
     };
   }
   const audit = roundRule === 'parityAudit';

@@ -66,6 +66,7 @@ export const PART_JEWELS: Readonly<Record<PartId, string>> = {
   twoFacedPeg: '#c04dbf',
   wormholePair: '#3b358f',
   quotientPeg: '#26c281',
+  jackpotPeg: '#398df5',
   shadowPeg: '#3a3a48',
 };
 
@@ -601,6 +602,10 @@ const ART: Record<WorkshopItem, () => string> = {
     straight(36, 31, 36, 37, INK, 1.8) +
     label(36, 47, '+', MONEY, 13),
 
+  jackpotPeg: () =>
+    part('jackpotPeg', 24, 13) +
+    straight(24, 23, 24, 31, COBALT, 2) +
+    label(24, 44, '+10', COBALT, 12),
   shadowPeg: () =>
     disc(12, 12, HOLE, 6) +
     `<circle cx="12" cy="12" r="6" fill="none" stroke="#d0122f" stroke-width="1.6"/>` +
@@ -713,6 +718,26 @@ const ART: Record<WorkshopItem, () => string> = {
     disc(36, 31, 0, 4.8),
 
   // Discs: loaded into the next drop.
+  seamTwin: () =>
+    trail('M24 35V25L12 12M24 25L36 12') +
+    disc(24, 38, 0, 6) +
+    disc(12, 10, 1, 7) +
+    disc(36, 10, 1, 7),
+  switchback: () => trail('M36 6L10 23L37 40') + disc(11, 23, 0, 7) + disc(37, 40, 1, 5),
+  honeycomb: () =>
+    [
+      [16, 15],
+      [31, 15],
+      [9, 28],
+      [24, 28],
+      [39, 28],
+      [16, 41],
+    ]
+      .map(([x, y]) => peg(x!, y!, 5))
+      .join(''),
+  deadeye: () =>
+    disc(24, 24, 0, 16) +
+    `<circle cx="24" cy="24" r="9" fill="none" stroke="${PAPER}" stroke-width="2"/><circle cx="24" cy="24" r="3" fill="${PAPER}"/>`,
   carbonCopy: () =>
     peg(10, 10, 4.4) +
     `<path d="M16.4 8.6L19 7.4M16 12.6L18.8 13.6M13.4 4.6L14.8 2.4" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>` +

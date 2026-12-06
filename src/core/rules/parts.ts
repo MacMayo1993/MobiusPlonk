@@ -10,14 +10,17 @@ import { mulMilli } from '../fixed.ts';
 import type { ContactContext, PulseContext } from './contexts.ts';
 
 /**
- * A field acting on every disc within `radius` of the peg, every tick: an acceleration of
- * `accel` at the peg's centre, fading linearly to nothing at the edge. A push points along the
- * peg's facing; a pull points at the peg.
+ * A field acting on discs within `radius` of the peg, every tick: an acceleration of `accel` at
+ * the peg's centre, fading linearly to nothing at the edge. A push points along the peg's facing;
+ * a pull points at the peg. When `coneMinDot` is set, discs past `innerRadius` only feel the
+ * field inside the directional cone where `dot(dirToDisc, fieldDir) >= coneMinDot`.
  */
 export interface FieldSpec {
   readonly kind: 'push' | 'pull';
   readonly radius: number;
   readonly accel: number;
+  readonly coneMinDot?: number;
+  readonly innerRadius?: number;
 }
 
 /** Reaching the peg catches the disc in an orbit and flings it out (once per disc and peg). */
@@ -116,6 +119,13 @@ export const PART_BEHAVIOURS: Record<PartId, PartBehaviour> = {
   },
 
   seamMagnet: {
+    field: {
+      kind: 'pull',
+      radius: seamMagnet.params.fieldRadius,
+      accel: seamMagnet.params.pullAccel,
+      coneMinDot: seamMagnet.params.coneMinDot,
+      innerRadius: seamMagnet.params.innerRadius,
+    },
     onContact(ctx) {
       ctx.addMult(seamMagnet.params.multMilli);
       const { cabinet, disc } = ctx;
@@ -252,10 +262,13 @@ export const PART_BEHAVIOURS: Record<PartId, PartBehaviour> = {
   },
 
   vaneMagnet: {
+    // Pulls discs inside the cone ahead of its arrow in toward the peg; a touch kicks them along it.
     field: {
-      kind: 'push',
+      kind: 'pull',
       radius: vaneMagnet.params.fieldRadius,
-      accel: vaneMagnet.params.pushAccel,
+      accel: vaneMagnet.params.pullAccel,
+      coneMinDot: vaneMagnet.params.coneMinDot,
+      innerRadius: vaneMagnet.params.innerRadius,
     },
     onContact(ctx) {
       ctx.addChips(vaneMagnet.params.chips);
@@ -568,6 +581,12 @@ export const PART_BEHAVIOURS: Record<PartId, PartBehaviour> = {
     onPulse(ctx) {
       ctx.addChips(scaled(quotientPeg.params.chips, ctx));
     },
+  },
+  jackpotPeg: {
+    onContact(ctx) {
+      ctx.chargeJackpot();
+    },
+    onPulse() {},
   },
   shadowPeg: {
     // A dark disc's ×2 is in the simulation, which knows the disc is dark.

@@ -409,30 +409,98 @@ select {
 
 #hud-top {
   display: grid;
-  gap: 6px;
-  padding: max(6px, env(safe-area-inset-top)) 12px 7px;
-  background: rgb(16 18 25 / 0.78);
-  border-bottom: 1px solid var(--hair);
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  justify-items: center;
+  gap: 5px;
+  padding: max(6px, env(safe-area-inset-top)) 10px 4px;
+  background: transparent;
+  border-bottom: none;
+  pointer-events: none;
+}
+
+#hud-top > * {
+  pointer-events: auto;
+}
+
+/* Option 1: Condensed Unified Glass Bridge housing telemetry, Chips × Mult = Payout, and Drop bar */
+.hud-bridge {
+  position: relative;
+  width: min(100%, 560px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 10px 9px;
+  background: rgb(14 18 28 / 0.84);
+  border: 1px solid rgb(215 236 255 / 0.17);
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  overflow: visible;
+}
+
+.hud-bridge.is-crit-punch {
+  animation: hud-crit-punch 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes hud-crit-punch {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  26% {
+    transform: translateY(3px) scale(1.015, 0.975);
+  }
+  65% {
+    transform: translateY(-1px) scale(1.004);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.hud-crit-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  pointer-events: none;
+  z-index: 8;
 }
 
 .hud-head {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: 9px;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
 }
 
-/* Circular Round Quota Ring (Direction A Precision Instrument). */
+.hud-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.hud-left .hud-quota-text {
+  min-width: 74px;
+  flex: none;
+}
+
+.hud-left .hud-cash {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Compact Circular Round Quota Ring */
 .hud-ring {
   position: relative;
   flex: none;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  padding: 2.5px;
+  width: 28px;
+  height: 28px;
+  padding: 2px;
   border-radius: 50%;
   background: conic-gradient(var(--brass) var(--quota-fill, 0deg), rgb(255 255 255 / 0.09) 0deg);
   transition: background 0.35s var(--ease-out);
@@ -598,25 +666,48 @@ select {
   color: var(--green-deep);
 }
 
-/* Chips × Mult = Payout (Direction B glazed arcade cards inside Direction A smoked glass). */
+/* Inline compact Chips × Mult = Payout inside the Unified Glass Bridge */
 .tally {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1.25fr);
-  align-items: stretch;
-  gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .tally-cell {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 2px;
-  min-width: 0;
-  padding: 5px 8px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 42px;
+  padding: 3px 8px;
   text-align: center;
   background: var(--card);
   border: 1px solid var(--hair-2);
-  border-radius: 9px;
+  border-radius: 6px;
+}
+
+.tally-payout {
+  min-width: 54px;
+}
+
+.tally-cell.is-crit-wave {
+  animation: hud-crit-wave 0.42s ease-out;
+}
+
+@keyframes hud-crit-wave {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  35% {
+    transform: scale(1.16);
+    filter: brightness(1.55);
+    box-shadow: 0 0 18px rgb(244 196 78 / 0.85);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
 }
 
 .tally-label {
@@ -631,14 +722,66 @@ select {
 .tally-value {
   display: inline-block;
   font-family: var(--display);
-  font-size: 1.38rem;
-  font-weight: 500;
-  line-height: 1.05;
+  font-size: 0.84rem;
+  font-weight: 800;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
   transform-origin: center;
   white-space: nowrap;
+}
+
+.hud-drop-slot {
+  position: relative;
+  width: 100%;
+  margin-top: 3px;
+  overflow: visible;
+}
+
+.hud-drop-slot:empty,
+.hud-drop-slot:has(.aim-bar[hidden]) {
+  display: none;
+}
+
+.hud-drop-slot .meter {
+  min-height: 24px;
+  padding: 0;
+  border-radius: 7px;
+  border-color: rgb(255 255 255 / 0.16);
+  overflow: visible;
+}
+
+.hud-drop-slot .meter-zones {
   overflow: hidden;
-  text-overflow: ellipsis;
+  border-radius: 6px;
+}
+
+.hud-drop-slot .meter-run {
+  overflow: visible;
+}
+
+.hud-drop-slot .meter.is-still .meter-marker {
+  opacity: 0;
+}
+
+.hud-drop-slot .meter-zone {
+  font-size: 0.68rem;
+}
+
+.hud-drop-slot .meter-prompt {
+  font-size: 0.68rem;
+  gap: 5px;
+}
+
+@media (max-width: 480px) {
+  .hud-head {
+    flex-wrap: wrap;
+    row-gap: 5px;
+  }
+  .hud-head .tally {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 .tally-chips {
@@ -668,10 +811,18 @@ select {
 }
 
 .tally-payout {
-  color: var(--on-metal);
+  color: #ffffff;
   background: linear-gradient(180deg, #f5c242 0%, #cf9114 100%);
   border-color: rgb(255 232 163 / 0.45);
   box-shadow: inset 0 1px 0 rgb(255 250 230 / 0.45);
+  -webkit-text-stroke: 1px #0d0b07;
+  paint-order: stroke fill;
+  text-shadow:
+    -1px -1px 0 #0d0b07,
+    1px -1px 0 #0d0b07,
+    -1px 1px 0 #0d0b07,
+    1px 1px 0 #0d0b07,
+    0 2px 3px rgb(0 0 0 / 0.55);
 }
 
 .tally-payout .tally-label {
@@ -1000,51 +1151,68 @@ select {
  * a six-bin row still fits on a phone.
  */
 /*
- * Bin numerals: laser-etched directly into the smoked glass cells — no solid pill boxes.
- * When a chip lands, the bin glass lights from inside and the score shoots out over the board.
+ * Bin numerals: large Monoton parallel Möbius grooves laser-etched in frosted white into the
+ * transparent optical glass blocks, igniting in their payout colour when struck.
  */
 .bin-label {
   display: inline-block;
-  min-width: 2.2em;
+  min-width: 1.8em;
   padding: 0;
-  font-family: var(--display);
-  font-size: clamp(0.84rem, 2.7vw, 1.24rem);
-  font-weight: 500;
+  font-family: 'Monoton', var(--display);
+  font-size: clamp(1.24rem, 4.1vw, 1.98rem);
+  font-weight: 400;
   line-height: 1;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
   text-align: center;
-  font-variant-numeric: tabular-nums;
-  color: rgb(236 242 250 / 0.72);
+  color: rgb(242 247 255 / 0.9);
   background: transparent;
   border: none;
   border-radius: 0;
   text-shadow:
-    0 1px 1px rgb(0 0 0 / 0.72),
-    0 -0.5px 0 rgb(255 255 255 / 0.24);
+    0 0 10px rgb(235 245 255 / 0.34),
+    0 1.5px 2px rgb(0 0 0 / 0.85);
   transition:
-    color 0.2s var(--ease-out),
-    text-shadow 0.2s var(--ease-out);
+    color 0.22s var(--ease-out),
+    text-shadow 0.22s var(--ease-out);
 }
 
-.bin-mult {
-  color: rgb(255 214 202 / 0.78);
+/* A chip lands: the etched Monoton numeral ignites in its payout colour. */
+.bin-label.jackpot-charged,
+.bin-label.jackpot-target {
+  color: #b4daff;
+  text-shadow: 0 0 8px #408cff;
+}
+.bin-label.jackpot-target {
+  outline: 1px dashed currentColor;
+  outline-offset: 3px;
 }
 
-.bin-chips {
-  color: rgb(206 226 255 / 0.78);
-}
-
-.bin-cash {
-  color: rgb(196 244 222 / 0.78);
-}
-
-/* A chip lands: the etched numeral flashes brightly as the bin glass lights from within. */
-.bin-label.is-hit {
-  color: #ffffff;
+.bin-mult.is-hit {
+  color: #ff7352;
   text-shadow:
-    0 0 12px rgb(255 255 255 / 0.8),
-    0 1px 2px rgb(0 0 0 / 0.8);
-  animation: bin-strike 0.34s var(--ease-out);
+    0 0 12px rgb(255 98 64 / 0.95),
+    0 0 28px rgb(255 98 64 / 0.72),
+    0 1.5px 2px rgb(0 0 0 / 0.88);
+  animation: bin-strike 0.45s var(--ease-out);
+}
+
+.bin-chips.is-hit {
+  color: #66a3ff;
+  text-shadow:
+    0 0 12px rgb(76 144 255 / 0.95),
+    0 0 28px rgb(76 144 255 / 0.72),
+    0 1.5px 2px rgb(0 0 0 / 0.88);
+  animation: bin-strike 0.45s var(--ease-out);
+}
+
+.bin-cash.is-hit {
+  color: #4ce6a3;
+  text-shadow:
+    0 0 12px rgb(54 224 152 / 0.95),
+    0 0 28px rgb(54 224 152 / 0.72),
+    0 1.5px 2px rgb(0 0 0 / 0.88);
+  animation: bin-strike 0.45s var(--ease-out);
 }
 
 @keyframes bin-strike {
@@ -1179,12 +1347,25 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .popup .popup-total-value {
-  padding: 0.1em 0.4em 0.06em;
+  padding: 0.1em 0.42em 0.08em;
+  font-family: var(--display);
+  font-weight: 800;
   font-size: clamp(2rem, 8vw, 3.25rem);
-  color: var(--on-metal);
-  background: var(--gold);
+  color: #ffffff;
+  background: linear-gradient(180deg, #f8ca4d 0%, #d49414 100%);
+  border: 1.5px solid rgb(255 238 175 / 0.65);
   border-radius: 10px;
-  box-shadow: var(--float);
+  box-shadow:
+    inset 0 1px 0 rgb(255 252 232 / 0.55),
+    var(--float);
+  -webkit-text-stroke: 2.5px #0d0b07;
+  paint-order: stroke fill;
+  text-shadow:
+    -2px -2px 0 #0d0b07,
+    2px -2px 0 #0d0b07,
+    -2px 2px 0 #0d0b07,
+    2px 2px 0 #0d0b07,
+    0 4px 8px rgb(0 0 0 / 0.55);
 }
 
 .popup-total.is-nega .popup-total-value {
@@ -1289,6 +1470,25 @@ body[data-phase='workshop'] .bin-label {
   border-top: 1px solid var(--hair);
   backdrop-filter: blur(18px) saturate(145%);
   -webkit-backdrop-filter: blur(18px) saturate(145%);
+}
+
+#app[data-screen='game'][data-phase='aiming'] #hud-bottom {
+  display: none;
+}
+
+#app[data-screen='mint'] #hud-bottom {
+  display: grid;
+  justify-items: center;
+  padding: 4px 10px max(8px, env(safe-area-inset-bottom));
+  background: transparent;
+  border-top: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  pointer-events: none;
+}
+
+#app[data-screen='mint'] #hud-bottom > * {
+  pointer-events: auto;
 }
 
 .aim-bar {
@@ -1509,49 +1709,36 @@ body[data-phase='workshop'] .bin-label {
 
 .meter-marker {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 3px;
-  margin-left: -1.5px;
-  background: var(--ink);
-  box-shadow: 0 0 10px rgb(255 255 255 / 0.65);
-}
-
-.meter-marker::after {
-  content: '';
-  position: absolute;
   top: 50%;
-  left: 50%;
-  width: 24px;
-  height: 24px;
-  border: 3px solid var(--brass-deep);
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 32%, #5c96ff 0%, var(--cobalt) 72%);
+  left: 0;
+  width: 34px;
+  height: 34px;
   transform: translate(-50%, -50%);
-  box-shadow:
-    0 0 0 1.5px rgb(0 0 0 / 0.6),
-    0 0 14px rgb(61 123 255 / 0.65),
-    0 3px 8px rgb(0 0 0 / 0.55);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  filter: drop-shadow(0 0 11px rgb(78 156 255 / 0.85));
   transition:
-    background 0.12s var(--ease-out),
-    box-shadow 0.12s var(--ease-out);
+    opacity 0.12s var(--ease-out),
+    filter 0.12s var(--ease-out);
 }
 
-.meter[data-zone='crit'] .meter-marker::after {
-  background: radial-gradient(circle at 35% 32%, #ffe38a 0%, var(--gold) 75%);
-  box-shadow:
-    0 0 0 1.5px rgb(0 0 0 / 0.6),
-    0 0 16px rgb(242 176 30 / 0.85),
-    0 3px 8px rgb(0 0 0 / 0.55);
+.meter-marker svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.meter[data-zone='red'] .meter-marker::after {
-  background: radial-gradient(circle at 35% 32%, #ff6b80 0%, #c8102e 75%);
-  box-shadow:
-    0 0 0 1.5px rgb(0 0 0 / 0.6),
-    0 0 16px rgb(224 36 70 / 0.85),
-    0 3px 8px rgb(0 0 0 / 0.55);
+.meter[data-zone='crit'] .meter-marker {
+  filter: drop-shadow(0 0 15px rgb(244 196 78 / 0.95));
+}
+
+.meter[data-zone='red'] .meter-marker {
+  filter: drop-shadow(0 0 14px rgb(255 85 51 / 0.95));
+}
+
+.meter[data-zone='red'] .meter-chip-face {
+  fill: #d9351c;
 }
 
 .meter.is-still .meter-run {
@@ -1703,17 +1890,37 @@ body[data-phase='workshop'] .bin-label {
   color: var(--ink-2);
 }
 
-.ws-pay {
+.ws-level {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--display);
+  font-size: clamp(0.76rem, 2.2vw, 0.96rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #f5f8fd;
+  text-shadow:
+    -2px 0 12px rgb(79 139 255 / 0.58),
+    2px 0 12px rgb(255 98 64 / 0.58),
+    0 4px 12px rgb(0 0 0 / 0.85);
+}
+
+.ws-pay,
+.ws-cash {
   flex: none;
-  padding: 4px 9px;
-  font-family: var(--mono);
-  font-size: 0.76rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: #7ef0bd;
-  background: rgb(14 16 24 / 0.9);
-  border: 1px solid rgb(95 211 160 / 0.45);
-  border-radius: 7px;
+  padding: 4px 12px;
+  font-family: 'Monoton', var(--display);
+  font-size: 1.35rem;
+  font-weight: 400;
+  line-height: 1;
+  color: #5cf2b4;
+  text-shadow: 0 0 14px rgb(54 226 156 / 0.72);
+  background: rgb(12 18 24 / 0.88);
+  border: 1px solid rgb(54 226 156 / 0.45);
+  border-radius: 9px;
 }
 
 .ws-scroll {
@@ -2569,12 +2776,11 @@ body[data-motion='reduced'] .card-back {
 
 .menu-lockup {
   position: relative;
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: clamp(14px, 3.2vw, 28px);
-  max-width: min(100%, 720px);
+  gap: clamp(12px, 2.6vmin, 28px);
+  max-width: 100%;
   padding: 12px 16px;
   animation:
     rise-in 0.55s var(--ease-out) backwards,
@@ -2609,7 +2815,7 @@ body[data-motion='reduced'] .card-back {
   margin: 0;
   padding-top: 0.1em;
   font-family: var(--display);
-  font-size: clamp(2.25rem, 8.6vw, 4.75rem);
+  font-size: min(17vw, 12svh, 10rem);
   font-weight: 600;
   line-height: 1.08;
   letter-spacing: 0.045em;
@@ -2642,13 +2848,11 @@ body[data-motion='reduced'] .card-back {
       rgb(232 67 31 / 0.45),
     0 12px 30px rgb(0 0 0 / 0.78);
   transform-origin: 50% 48%;
-  animation: plonk-flip 2.2s var(--ease-out) 1 backwards;
-  animation-delay: calc(0.2s + var(--i) * 0.08s);
 }
 
 /*
- * Red letters (N, K): mirrored vermilion back face of the Möbius strip with a luminous blue comet
- * orbiting 360° around each glyph.
+ * Red letters (N, K): upright vermilion back face of the Möbius strip with a luminous blue comet
+ * orbiting 360° around each glyph — still at rest, flipping live when the demo disc crosses a rail.
  */
 .logo-letter.is-back {
   color: #ff6b4a;
@@ -2658,9 +2862,7 @@ body[data-motion='reduced'] .card-back {
       rgb(61 123 255 / 0.74),
     calc(cos(calc(var(--phase) - 56deg)) * 2.6px) calc(sin(calc(var(--phase) - 56deg)) * 2.6px) 10px
       rgb(31 90 224 / 0.46),
-    0 -12px 30px rgb(0 0 0 / 0.78);
-  transform: rotateX(180deg);
-  animation-name: plonk-turn;
+    0 12px 30px rgb(0 0 0 / 0.78);
 }
 
 /* Split Ö: red left half gets the orbiting blue comet, blue right half gets the orbiting red comet,
@@ -2678,8 +2880,6 @@ body[data-motion='reduced'] .card-back {
   position: relative;
   display: inline-block;
   transform-origin: 50% 48%;
-  animation: plonk-o-flip 2.2s var(--ease-out) 1 backwards;
-  animation-delay: calc(0.2s + var(--i) * 0.08s);
 }
 
 .logo-o-half {
@@ -2791,48 +2991,99 @@ body[data-motion='reduced'] .card-back {
   }
 }
 
-@keyframes plonk-turn {
-  0%,
-  20% {
-    transform: none;
-    color: var(--cobalt-glow);
-  }
-  46% {
-    transform: rotateX(90deg);
-    color: var(--cobalt-glow);
-  }
-  46.01%,
-  100% {
-    transform: rotateX(180deg);
-    color: var(--vermilion-glow);
-  }
+/* Board-cued polarity sweep: when the demo disc crosses a rail, its new colour sweeps across
+   PLÖNK and two featured letters execute a crisp 360° turn before snapping upright. */
+.logo-letter.is-seam-blue,
+.logo-o-glyph.is-seam-blue {
+  animation: seam-wave-blue 0.56s var(--ease-out) var(--wave-delay, 0ms) 1 both;
 }
 
-@keyframes plonk-flip {
+.logo-letter.is-seam-red,
+.logo-o-glyph.is-seam-red {
+  animation: seam-wave-red 0.56s var(--ease-out) var(--wave-delay, 0ms) 1 both;
+}
+
+.logo-letter.is-seam-blue.is-seam-turn,
+.logo-o-glyph.is-seam-blue.is-seam-turn {
+  animation: seam-turn-blue 0.64s cubic-bezier(0.22, 1, 0.36, 1) var(--wave-delay, 0ms) 1 both;
+}
+
+.logo-letter.is-seam-red.is-seam-turn,
+.logo-o-glyph.is-seam-red.is-seam-turn {
+  animation: seam-turn-red 0.64s cubic-bezier(0.22, 1, 0.36, 1) var(--wave-delay, 0ms) 1 both;
+}
+
+@keyframes seam-wave-blue {
   0%,
-  20% {
-    transform: none;
-    color: var(--cobalt-glow);
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
   }
   42% {
-    transform: rotateX(90deg);
-    color: var(--cobalt-glow);
-  }
-  42.01% {
-    color: var(--vermilion-glow);
-  }
-  60%,
-  74% {
-    transform: rotateX(180deg) scaleY(-1);
-    color: var(--vermilion-glow);
-  }
-  100% {
-    transform: rotateX(360deg);
-    color: var(--cobalt-glow);
+    transform: translateY(-0.04em) scale(1.06);
+    color: #7eb0ff;
+    filter: brightness(1.32);
   }
 }
 
-/* Direction C orbiting Möbius ghost pill sitting directly beside PLÖNK. */
+@keyframes seam-wave-red {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  42% {
+    transform: translateY(-0.04em) scale(1.06);
+    color: #ff8b6b;
+    filter: brightness(1.32);
+  }
+}
+
+@keyframes seam-turn-blue {
+  0% {
+    transform: rotateY(0deg) scale(1);
+  }
+  45% {
+    transform: rotateY(180deg) scale(1.1);
+    color: #7eb0ff;
+    filter: brightness(1.35);
+  }
+  100% {
+    transform: rotateY(360deg) scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes seam-turn-red {
+  0% {
+    transform: rotateY(0deg) scale(1);
+  }
+  45% {
+    transform: rotateY(180deg) scale(1.1);
+    color: #ff8b6b;
+    filter: brightness(1.35);
+  }
+  100% {
+    transform: rotateY(360deg) scale(1);
+    filter: brightness(1);
+  }
+}
+
+body[data-motion='reduced'] .logo-letter,
+body[data-motion='reduced'] .logo-o-glyph,
+body[data-motion='reduced'] .logo-chip {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-letter,
+  .logo-o-glyph,
+  .logo-chip {
+    animation: none !important;
+  }
+}
+
+/* Orbiting Möbius Play pill below the wordmark. */
 .menu-orbit-pill {
   position: relative;
   flex: none;
@@ -2918,10 +3169,6 @@ body[data-motion='reduced'] .card-back {
   .menu-lockup {
     gap: 12px;
     padding: 8px 10px;
-  }
-
-  .logo {
-    font-size: clamp(1.95rem, 9.2vw, 2.45rem);
   }
 
   .menu-enter {
@@ -3032,123 +3279,231 @@ body[data-motion='reduced'] .card-back {
   color: var(--ink);
 }
 
-.pause-summary {
+/* Pause — Twin-Rail Split Console (Concept 3) */
+.modal-scrim.modal-pause {
+  background: radial-gradient(circle at 50% 48%, rgb(8 11 18 / 0.72), rgb(4 5 9 / 0.92));
+  backdrop-filter: blur(8px);
+}
+
+.modal-pause .modal {
+  width: min(100%, 408px);
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.modal-pause .modal::before,
+.modal-pause .modal::after {
+  display: none;
+}
+
+.modal-pause .modal-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+}
+
+.modal-pause .pause {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 26px;
+  overflow: visible;
+}
+
+.modal-pause .pause::before,
+.modal-pause .pause::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.modal-pause .pause::before {
+  left: 0;
+  background: linear-gradient(180deg, transparent, #3b7bff 22%, #3b7bff 78%, transparent);
+  box-shadow: 0 0 18px rgb(59 123 255 / 0.75);
+}
+
+.modal-pause .pause::after {
+  right: 0;
+  background: linear-gradient(180deg, transparent, #ff5533 22%, #ff5533 78%, transparent);
+  box-shadow: 0 0 18px rgb(255 85 51 / 0.75);
+}
+
+.pause-head {
+  text-align: center;
+}
+
+.pause-kicker {
+  margin-bottom: 4px;
+  font-family: var(--display);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #e0b867;
+}
+
+.pause-hero {
   margin: 0;
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  color: var(--ink-2);
+  font-family: 'Monoton', var(--display);
+  font-size: clamp(2.5rem, 8vw, 3.1rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  color: #f4f7ff;
+  text-shadow:
+    -3px 0 18px rgb(59 123 255 / 0.74),
+    3px 0 18px rgb(255 85 51 / 0.74);
+  user-select: none;
 }
 
 .pause-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  text-align: center;
 }
 
 .pause-stat {
   display: grid;
   justify-items: center;
   gap: 2px;
-  padding: 9px 6px;
-  background: rgb(12 14 20 / 0.78);
-  border: 1px solid var(--hair);
-  border-radius: 10px;
+  padding: 2px 6px 8px;
+  border-bottom: 2px solid rgb(255 255 255 / 0.16);
+}
+
+.pause-stat.is-cash {
+  border-bottom-color: rgb(54 226 156 / 0.68);
+}
+
+.pause-stat.is-seals {
+  border-bottom-color: rgb(255 92 66 / 0.68);
 }
 
 .pause-stat-label {
   font-family: var(--mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.06em;
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-3);
+  color: rgb(226 236 255 / 0.62);
 }
 
 .pause-stat-value {
-  font-family: var(--mono);
-  font-size: 0.95rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
+  font-family: 'Monoton', var(--display);
+  font-size: 1.8rem;
+  font-weight: 400;
+  line-height: 1.1;
+  color: #f4f8ff;
 }
 
 .pause-stat.is-cash .pause-stat-value {
-  color: var(--green-deep);
+  color: #5cf2b4;
+  text-shadow: 0 0 16px rgb(54 226 156 / 0.72);
 }
 
 .pause-stat.is-seals .pause-stat-value {
-  color: var(--brass-deep);
-}
-
-.pause-toggles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.pause-toggle {
-  min-height: 40px;
-  padding: 0 12px;
-  font-size: 0.8rem;
-  color: var(--ink-2);
-  background: rgb(255 255 255 / 0.04);
-  border: 1px solid var(--hair-2);
-  border-radius: 10px;
-}
-
-.pause-toggle-val {
-  font-family: var(--mono);
-  color: var(--ink-3);
-}
-
-.pause-toggle.is-on .pause-toggle-val {
-  color: var(--brass-deep);
+  color: #ff8266;
+  text-shadow: 0 0 16px rgb(255 92 66 / 0.72);
 }
 
 .pause-resume {
   min-height: 48px;
   font-family: var(--display);
-  font-size: 0.86rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--ink);
+  color: #fff;
   background: linear-gradient(
-    135deg,
-    rgb(31 90 224 / 0.34) 0%,
-    #1c1f2b 52%,
-    rgb(232 67 31 / 0.3) 100%
+    90deg,
+    rgb(59 123 255 / 0.34) 0%,
+    rgb(255 255 255 / 0.08) 50%,
+    rgb(255 85 51 / 0.34) 100%
   );
-  border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-top-color: rgb(255 255 255 / 0.38);
+  border-radius: 6px;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.45);
 }
 
 .pause-resume:hover:not(:disabled) {
   background: linear-gradient(
-    135deg,
-    rgb(31 90 224 / 0.42) 0%,
-    #232738 52%,
-    rgb(232 67 31 / 0.38) 100%
+    90deg,
+    rgb(59 123 255 / 0.54) 0%,
+    rgb(255 255 255 / 0.14) 50%,
+    rgb(255 85 51 / 0.54) 100%
   );
+  border-color: rgb(255 255 255 / 0.42);
 }
 
+.pause-toggles,
+.pause-row,
 .pause-foot {
   display: flex;
   gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--hair);
 }
 
-.pause-save {
+.pause-chip {
   flex: 1;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.045);
+  border: 1px solid rgb(255 255 255 / 0.13);
+  font-family: var(--display);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.pause-chip:hover:not(:disabled) {
+  color: #fff;
+  background: rgb(255 255 255 / 0.09);
+  border-color: rgb(255 255 255 / 0.32);
+}
+
+.pause-toggle-val {
+  font-family: 'Monoton', var(--display);
+  font-size: 1.05rem;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--ink-3);
+}
+
+.pause-toggle.is-on .pause-toggle-val {
+  color: #82b6ff;
+  text-shadow: 0 0 12px rgb(78 156 255 / 0.7);
 }
 
 .pause-abandon {
-  color: var(--vermilion-ink);
-  background: rgb(232 67 31 / 0.1);
-  border-color: rgb(232 67 31 / 0.34);
+  color: #ff8266;
+  background: rgb(232 67 31 / 0.09);
+  border-color: rgb(255 85 51 / 0.32);
 }
 
 .pause-abandon:hover:not(:disabled) {
-  background: rgb(232 67 31 / 0.2);
+  color: #ffb29f;
+  background: rgb(232 67 31 / 0.22);
+  border-color: rgb(255 85 51 / 0.54);
 }
 
 /* Settings */
@@ -3513,85 +3868,271 @@ body[data-motion='reduced'] .card-back {
 }
 
 /* Banners: a stamped enamel plate over the board. */
+/* Panel-free Concept 3 level announcement: spinning brass number coin + rail beams + ALL-CAPS ping-pong flip. */
 .banner {
   position: fixed;
   left: 0;
   right: 0;
-  top: 42%;
+  top: 44%;
   z-index: 8;
   display: grid;
   place-items: center;
-  padding: 0 16px;
+  padding: 0 14px;
   transform: translateY(-50%);
   cursor: pointer;
-}
-
-.banner-ribbon {
-  --tone: var(--card);
-  --on-tone: var(--ink);
-  width: min(100%, 420px);
-  padding: 14px 20px 16px;
-  text-align: center;
-  color: var(--on-tone);
-  background: var(--tone);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--float);
-  animation: rise-in 0.32s var(--ease-out);
 }
 
 .banner.is-leaving {
   animation: fade-out 0.2s ease-in forwards;
 }
 
-.banner-kicker {
-  font-size: 0.82rem;
-  opacity: 0.8;
+.banner-c3 {
+  position: relative;
+  width: min(100%, 620px);
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  perspective: 960px;
+  animation: rise-in 0.28s var(--ease-out);
 }
 
-.banner-title {
-  margin-top: 4px;
-  font-size: clamp(1.6rem, 7vw, 2.25rem);
-  font-weight: 600;
-  line-height: 1.1;
+.banner-c3::before {
+  content: '';
+  position: absolute;
+  inset: -34px 12px;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse 58% 54% at 50% 50%,
+    rgb(6 8 13 / 0.78) 0%,
+    rgb(6 8 13 / 0.28) 58%,
+    transparent 100%
+  );
+  pointer-events: none;
 }
 
-.banner-detail {
-  margin-top: 8px;
-  font-size: 0.86rem;
-  font-weight: 400;
-  opacity: 0.9;
+.banner-coin-stage {
+  width: 52px;
+  height: 52px;
+  perspective: 500px;
 }
 
-/* The round's hazards: a crimson tag under the brief. */
-.banner-note {
+.banner-coin-stage.has-peek {
+  cursor: pointer;
+}
+
+.banner-coin {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.54s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.banner-coin.is-red {
+  transform: rotateY(180deg);
+}
+
+.banner-coin-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #ffffff;
+  border: 3px solid var(--brass);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.banner-coin-face.is-blue {
+  background: radial-gradient(circle at 34% 28%, #6aa4ff 0%, #1d54d8 72%, #102e7a 100%);
+  box-shadow:
+    0 0 22px rgb(79 139 255 / 0.58),
+    0 8px 18px rgb(0 0 0 / 0.68);
+  transform: translateZ(1.5px);
+}
+
+.banner-coin-face.is-red {
+  background: radial-gradient(circle at 34% 28%, #ff8b6c 0%, #e03c1b 72%, #8c1e09 100%);
+  box-shadow:
+    0 0 22px rgb(255 98 64 / 0.62),
+    0 8px 18px rgb(0 0 0 / 0.68);
+  transform: rotateY(180deg) translateZ(1.5px);
+}
+
+.banner-clear .banner-coin-face.is-blue {
+  border-color: #7ef0bd;
+}
+
+.banner-won .banner-coin-face.is-blue {
+  background: radial-gradient(circle at 34% 28%, #fff1a8 0%, #d49d22 72%, #7a5409 100%);
+  color: #161105;
+}
+
+.banner-lost .banner-coin-face.is-blue {
+  border-color: #ff6b80;
+}
+
+.banner-beam-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+}
+
+.banner-beam {
+  height: 2.5px;
+  border-radius: 999px;
+  transition:
+    filter 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.banner-beam.is-left {
+  background: linear-gradient(90deg, rgb(79 139 255 / 0.08), #6ea4ff);
+  box-shadow: 0 0 12px rgb(79 139 255 / 0.72);
+}
+
+.banner-beam.is-right {
+  background: linear-gradient(90deg, #ff7e5c, rgb(255 98 64 / 0.08));
+  box-shadow: 0 0 12px rgb(255 98 64 / 0.72);
+}
+
+.banner-beam.is-pulse {
+  filter: brightness(1.6);
+}
+
+.banner-word {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.045em;
+  font-family: var(--display);
+  font-size: clamp(1.45rem, 6.2vw, 2.55rem);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  perspective: 900px;
+}
+
+.banner-ltr {
   display: inline-block;
-  margin-top: 8px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: #fff;
-  background: #c8102e;
+  color: #f5f8fd;
+  text-shadow: 0 10px 26px rgb(0 0 0 / 0.9);
+  transform-origin: 50% 50%;
 }
 
-.banner-clear .banner-ribbon {
-  --tone: var(--green);
-  --on-tone: #fff;
+.banner-ltr.is-space {
+  width: 0.36em;
 }
 
-.banner-won .banner-ribbon {
-  --tone: var(--brass);
-  --on-tone: var(--on-metal);
+.banner-ltr.sweep-ltr {
+  animation: banner-flip-ltr var(--dur, 420ms) cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) both;
 }
 
-.banner-lost .banner-ribbon {
-  --tone: var(--vermilion-deep);
-  --on-tone: #fff;
+.banner-ltr.sweep-rtl {
+  animation: banner-flip-rtl var(--dur, 420ms) cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) both;
 }
 
-.banner-info .banner-ribbon {
-  --tone: var(--card);
-  --on-tone: var(--ink);
+@keyframes banner-flip-ltr {
+  0% {
+    transform: rotateY(0deg) scale(1);
+    color: #5c98ff;
+    text-shadow:
+      0 0 22px rgb(79 139 255 / 0.9),
+      0 10px 24px rgb(0 0 0 / 0.9);
+  }
+  46% {
+    transform: rotateY(90deg) scale(1.12);
+    color: #5c98ff;
+  }
+  54% {
+    transform: rotateY(270deg) scale(1.12);
+    color: #ff6947;
+    text-shadow:
+      0 0 24px rgb(255 98 64 / 0.95),
+      0 10px 24px rgb(0 0 0 / 0.9);
+  }
+  100% {
+    transform: rotateY(360deg) scale(1);
+    color: #ff6947;
+    text-shadow:
+      0 0 18px rgb(255 98 64 / 0.55),
+      0 10px 24px rgb(0 0 0 / 0.9);
+  }
+}
+
+@keyframes banner-flip-rtl {
+  0% {
+    transform: rotateY(0deg) scale(1);
+    color: #ff6947;
+    text-shadow:
+      0 0 22px rgb(255 98 64 / 0.9),
+      0 10px 24px rgb(0 0 0 / 0.9);
+  }
+  46% {
+    transform: rotateY(-90deg) scale(1.12);
+    color: #ff6947;
+  }
+  54% {
+    transform: rotateY(-270deg) scale(1.12);
+    color: #5c98ff;
+    text-shadow:
+      0 0 24px rgb(79 139 255 / 0.95),
+      0 10px 24px rgb(0 0 0 / 0.9);
+  }
+  100% {
+    transform: rotateY(-360deg) scale(1);
+    color: #f5f8fd;
+    text-shadow: 0 10px 26px rgb(0 0 0 / 0.9);
+  }
+}
+
+.banner-peek {
+  max-width: min(92vw, 420px);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: center;
+  color: #ffe28c;
+  background: rgb(11 14 22 / 0.9);
+  border: 1px solid rgb(242 196 68 / 0.44);
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.banner-c3.is-peeking .banner-peek {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+body[data-motion='reduced'] .banner-c3,
+body[data-motion='reduced'] .banner-ltr,
+body[data-motion='reduced'] .banner-coin {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner-c3,
+  .banner-ltr,
+  .banner-coin {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .toast {
@@ -3652,21 +4193,21 @@ body[data-motion='reduced'] .card-back {
   display: none !important;
 }
 
-/* Smoked translucent glass HUD framing the 3D Galton board cleanly edge-to-edge. */
+/* Keep the outer Mint HUD slots completely transparent so only the floating Glass Bridge & Rack show. */
 #app[data-screen='mint'] #hud-top {
-  padding: max(6px, env(safe-area-inset-top)) 12px 7px;
-  background: rgb(16 18 25 / 0.76);
-  border-bottom: 1px solid var(--hair);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  padding: max(6px, env(safe-area-inset-top)) 10px 4px;
+  background: transparent;
+  border-bottom: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 #app[data-screen='mint'] #hud-bottom {
-  padding: 7px 10px max(8px, env(safe-area-inset-bottom));
-  background: rgb(16 18 25 / 0.76);
-  border-top: 1px solid var(--hair);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  padding: 4px 10px max(8px, env(safe-area-inset-bottom));
+  background: transparent;
+  border-top: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* Top-mounted Mint 1–6 chute rail + ghost Drop key sitting right above the board's chutes. */
@@ -3748,16 +4289,90 @@ body[data-phase='mint'] .bin-label {
   opacity: 0.7;
 }
 
+/* Mint Option 1: Optical Glass Bridge (matches Contract HUD & board glass slots) */
 .mint-top {
+  position: relative;
+  width: min(100%, 560px);
   display: grid;
-  gap: 6px;
+  gap: 5px;
+  padding: 7px 10px 9px;
+  background: rgb(14 18 28 / 0.85);
+  border: 1px solid rgb(215 236 255 / 0.18);
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  overflow: hidden;
+}
+
+.mint-top::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: var(--level-pct, 0%);
+  background: linear-gradient(90deg, #3b7bff, #ffe299);
+  box-shadow: 0 0 10px rgb(244 196 78 / 0.7);
+  transition: width 0.35s var(--ease-out);
+  pointer-events: none;
+}
+
+.hopper-countdown,
+.hopper-mouth {
+  color: var(--ink);
+  background: rgb(18 20 26 / 0.88);
+  font: 600 clamp(9px, calc(var(--board-px, 480) * 0.022px), 12px) / 1 var(--mono);
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+
+.hopper-countdown {
+  pointer-events: none;
+}
+
+.hopper-mouth {
+  pointer-events: auto;
+  cursor: pointer;
+  color: rgb(232 240 255 / 0.78);
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.1), rgb(16 20 30 / 0.78));
+  border: 1px solid rgb(215 236 255 / 0.28);
+  border-radius: 6px;
+  font-family: var(--display);
+  font-weight: 700;
+  min-width: 24px;
+  min-height: 21px;
+  display: inline-grid;
+  place-items: center;
+  backdrop-filter: blur(6px);
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease,
+    box-shadow 0.14s ease,
+    transform 0.12s ease;
+}
+
+.hopper-mouth:hover {
+  color: #fff6dc;
+  border-color: rgb(255 218 134 / 0.72);
+  background: rgb(224 184 103 / 0.2);
+  transform: translateY(-1px);
+}
+
+.hopper-countdown.is-queued,
+.hopper-mouth.is-selected {
+  color: #fff7de;
+  background: linear-gradient(135deg, rgb(244 196 78 / 0.34), rgb(212 152 40 / 0.24));
+  border-color: #ffe299;
+  box-shadow: 0 0 12px rgb(244 196 78 / 0.65);
 }
 
 .mint-head {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 /* Three staggered minimalist bars: the main menu. */
@@ -3794,11 +4409,11 @@ body[data-phase='mint'] .bin-label {
   flex: none;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 2.5px;
+  width: 30px;
+  height: 30px;
+  padding: 2px;
   border-radius: 50%;
-  background: conic-gradient(var(--brass) var(--level-fill, 0deg), rgb(255 255 255 / 0.09) 0deg);
+  background: conic-gradient(var(--brass) var(--level-fill, 0deg), rgb(255 255 255 / 0.1) 0deg);
 }
 
 .mint-level-num {
@@ -3807,17 +4422,19 @@ body[data-phase='mint'] .bin-label {
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: #13151d;
-  font-family: var(--mono);
-  font-size: 0.82rem;
-  font-weight: 600;
+  background: #0d111a;
+  font-family: var(--display);
+  font-size: 0.56rem;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: var(--brass-deep);
+  color: #ffe299;
 }
 
 .mint-bank {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 8px;
   min-width: 0;
   line-height: 1;
 }
@@ -3831,14 +4448,14 @@ body[data-phase='mint'] .bin-label {
 
 .mint-bank-value {
   overflow: hidden;
-  font-family: var(--display);
-  font-size: 1.42rem;
+  font-family: 'Monoton', var(--display);
+  font-size: 1.32rem;
   font-weight: 400;
   line-height: 1;
-  color: var(--ink);
+  color: #ffe299;
+  text-shadow: 0 0 14px rgb(228 184 94 / 0.65);
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 
 .mint-sub-row {
@@ -3891,16 +4508,6 @@ body[data-phase='mint'] .bin-label {
   white-space: nowrap;
 }
 
-.mint-level-next.is-anchor {
-  font-weight: 600;
-  color: var(--brass-deep);
-}
-
-.mint-level-next.is-expiring {
-  font-weight: 500;
-  color: var(--vermilion-ink);
-}
-
 .mint-level-text {
   flex: none;
   font-family: var(--mono);
@@ -3912,16 +4519,17 @@ body[data-phase='mint'] .bin-label {
 
 .mint-bottom {
   position: relative;
+  width: min(100%, 560px);
   display: grid;
   gap: 7px;
   margin-top: 0;
 }
 
-/* Single-row tactile chip rack: 44px touch wells, scrolls cleanly past 6 slots. */
+/* Single-row optical glass chip rack with machined corner rivets & Monoton multipliers. */
 .rack {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(46px, 1fr);
+  grid-auto-columns: minmax(56px, 1fr);
   gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -3935,12 +4543,17 @@ body[data-phase='mint'] .bin-label {
   position: relative;
   display: grid;
   place-items: center;
-  height: 44px;
+  align-content: center;
+  gap: 1px;
+  height: 60px;
   padding: 0;
-  background: rgb(14 15 20 / 0.85);
-  border: 1px solid var(--rule-2);
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.08), rgb(16 20 30 / 0.72));
+  border: 1px solid rgb(215 236 255 / 0.24);
   border-radius: 9px;
-  box-shadow: inset 0 2px 0 rgb(0 0 0 / 0.25);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 6px 16px rgb(0 0 0 / 0.38);
+  backdrop-filter: blur(8px);
   touch-action: none;
   transition:
     background 0.12s,
@@ -3948,26 +4561,47 @@ body[data-phase='mint'] .bin-label {
     opacity 0.2s;
 }
 
+.slot::before,
+.slot::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #9aa7bd;
+  pointer-events: none;
+}
+
+.slot::before {
+  left: 4px;
+}
+
+.slot::after {
+  right: 4px;
+}
+
 .slot.is-empty {
-  background: transparent;
+  background: rgb(14 18 28 / 0.36);
   border-style: dashed;
+  border-color: rgb(215 236 255 / 0.14);
   box-shadow: none;
 }
 
-.slot:hover:not(.is-empty, .is-airborne) {
-  background: var(--hover);
+.slot.is-empty::before,
+.slot.is-empty::after {
+  opacity: 0.3;
 }
 
-/*
- * A chip seen face-on, printed flat: the bezel metal, the ring, the cobalt face and its dot.
- * The tier is the whole merge game, and it lives in the metal and the ring, so those get the
- * room: a wider bezel and a wider ring band, around a smaller face.
- */
+.slot:hover:not(.is-empty, .is-airborne) {
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.13), rgb(22 28 42 / 0.8));
+  border-color: rgb(215 236 255 / 0.42);
+}
+
 .slot-chip {
   position: relative;
-  width: 24px;
+  width: 26px;
   aspect-ratio: 1;
-  margin-bottom: 8px;
   border-radius: 50%;
   background: var(--metal);
   box-shadow:
@@ -3976,40 +4610,37 @@ body[data-phase='mint'] .bin-label {
   transition: transform 0.2s var(--ease-out);
 }
 
-.slot-chip::before {
-  content: '';
-  position: absolute;
-  inset: 16%;
-  border-radius: 50%;
-  background: var(--ring);
+.slot-portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.slot-name {
+  font: 600 0.69rem/1.15 var(--body);
+  color: var(--ink);
 }
 
-.slot-face {
-  position: absolute;
-  inset: 36%;
-  border-radius: 50%;
-  background: var(--cobalt);
-}
-
-.slot-face::after {
+.slot.is-cooling .slot-chip::after {
   content: '';
   position: absolute;
-  inset: 36%;
+  inset: -4px;
   border-radius: 50%;
-  background: #fff;
+  background: conic-gradient(var(--metal) var(--cooldown-fill), var(--rule-2) 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 2px), black calc(100% - 1px));
+}
+
+.slot.is-queued {
+  border-color: var(--brass);
 }
 
 .slot-value {
-  position: absolute;
-  bottom: 3px;
-  left: 0;
-  right: 0;
-  font-family: var(--mono);
-  font-size: 0.6rem;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
+  font-family: 'Monoton', var(--mono);
+  font-size: 0.72rem;
+  font-weight: 400;
+  line-height: 1.05;
   text-align: center;
-  color: var(--ink-2);
+  color: #eef4ff;
+  text-shadow: 0 0 8px rgb(220 236 255 / 0.35);
 }
 
 .slot.is-airborne {
@@ -4019,7 +4650,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 .slot.is-airborne .slot-chip {
-  transform: translateY(-4px) scale(0.82);
+  transform: scale(0.9);
 }
 
 .slot.is-lifted {
@@ -4075,27 +4706,27 @@ body[data-phase='mint'] .bin-label {
     0 8px 16px rgb(0 0 0 / 0.5);
 }
 
-/* Direction A 4-key instrument dock: quiet Buy · Merge · Upgrades beside sole hero PLÖNK RUN. */
 .mint-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.55fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
 .mint-action {
   position: relative;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   min-width: 0;
-  min-height: 48px;
-  padding: 4px 6px;
+  min-height: 38px;
+  padding: 6px 11px;
   color: var(--ink);
-  background: var(--card);
-  border: 1px solid var(--hair-2);
-  border-radius: 10px;
-  box-shadow: var(--edge);
+  background: rgb(14 18 28 / 0.84);
+  border: 1px solid rgb(215 236 255 / 0.18);
+  border-radius: 9px;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.36);
+  backdrop-filter: blur(10px);
   transition:
     background-color 0.14s var(--ease-out),
     border-color 0.14s var(--ease-out),
@@ -4103,7 +4734,8 @@ body[data-phase='mint'] .bin-label {
 }
 
 .mint-action:hover:not(:disabled) {
-  background: var(--hover);
+  background: rgb(22 28 42 / 0.9);
+  border-color: rgb(215 236 255 / 0.38);
 }
 
 .mint-action:active:not(:disabled) {
@@ -4111,8 +4743,11 @@ body[data-phase='mint'] .bin-label {
 }
 
 .mint-action-label {
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-family: var(--display);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   line-height: 1.15;
   white-space: nowrap;
 }
@@ -4125,8 +4760,8 @@ body[data-phase='mint'] .bin-label {
   max-width: 100%;
   overflow: hidden;
   font-family: var(--mono);
-  font-size: 0.65rem;
-  font-weight: 400;
+  font-size: 0.66rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
   text-overflow: ellipsis;
@@ -4135,8 +4770,8 @@ body[data-phase='mint'] .bin-label {
 
 .mint-action:disabled {
   color: var(--ink-3);
-  background: rgb(14 15 20 / 0.72);
-  border-color: var(--hair);
+  background: rgb(14 15 20 / 0.62);
+  border-color: rgb(255 255 255 / 0.08);
   box-shadow: none;
 }
 
@@ -4144,16 +4779,15 @@ body[data-phase='mint'] .bin-label {
   color: var(--ink-3);
 }
 
-/* Buy chip: restrained brass-trimmed instrument key instead of a solid competing brick. */
 .mint-buy {
-  color: var(--brass-deep);
-  background: var(--card);
-  border-color: rgb(212 169 79 / 0.45);
+  color: #f3f6fc;
+  background: rgb(14 18 28 / 0.84);
+  border-color: rgb(215 236 255 / 0.22);
 }
 
 .mint-buy .mint-action-detail {
-  font-weight: 500;
-  color: var(--ink-2);
+  font-weight: 600;
+  color: #ffe299;
 }
 
 .mint-buy:hover:not(:disabled) {
@@ -4162,12 +4796,13 @@ body[data-phase='mint'] .bin-label {
 }
 
 .mint-merge.is-ready {
-  background: rgb(23 134 90 / 0.16);
-  border-color: rgb(95 211 160 / 0.48);
+  color: #ffe399;
+  background: rgb(244 196 78 / 0.12);
+  border-color: rgb(244 196 78 / 0.48);
 }
 
 .mint-merge.is-ready .mint-action-detail {
-  color: var(--green-deep);
+  color: #ffe399;
 }
 
 .mint-action.is-open {
@@ -4180,9 +4815,10 @@ body[data-phase='mint'] .bin-label {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 2px;
-  min-height: 48px;
-  padding: 4px 18px 4px 8px;
+  gap: 1px;
+  min-height: 32px;
+  padding: 4px 14px;
+  border-radius: 999px;
   text-align: center;
   color: var(--ink);
   background: linear-gradient(
@@ -4226,6 +4862,18 @@ body[data-phase='mint'] .bin-label {
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (max-width: 440px) {
+  .mint-head {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+
+  .mint-head .mint-run {
+    grid-row: 2;
+    grid-column: 2 / -1;
+  }
 }
 
 /* With a saved run waiting, the resume line is the news: it takes the gold. */
@@ -4344,91 +4992,223 @@ body[data-phase='mint'] .bin-label {
   background: #c99b3f;
 }
 
-/* Brass earned is a figure, so it is struck like the bins. */
+.popup-mint-hit .popup-word,
 .popup-brass .popup-word {
-  font-family: var(--display);
-  font-size: 1rem;
-  font-weight: 400;
-  color: var(--on-metal);
-  background: var(--brass);
+  color: color-mix(in srgb, var(--chip-colour) 84%, white);
+  background: var(--paper);
+  font-family: var(--mono);
+  font-size: 0.78rem;
 }
 
-/* A seam drop pays double: the tag is half cobalt, half vermilion, like the chip. */
-.popup-brass.is-seam .popup-word {
-  color: #fff;
-  background: linear-gradient(90deg, var(--cobalt) 50%, var(--vermilion) 50%);
+.popup-brass .popup-word {
+  font-size: 1rem;
+  border-bottom: 2px solid var(--chip-colour);
 }
 
 /* Starting a Contract from the Mint. */
 .contract-actions {
   display: grid;
   gap: 10px;
-  margin-top: 14px;
-}
-
-.contract-continue {
-  display: grid;
-  gap: 2px;
-  min-height: 56px;
-  padding: 8px 16px;
-}
-
-.contract-saved {
-  font-family: var(--body);
-  font-size: 0.74rem;
-  font-weight: 500;
-  color: #55545c;
 }
 
 /* Back from an absence. */
-.away {
-  gap: 12px;
+/* While You Were Away — Twin-Rail Split Console + Optical Glass Vault */
+.modal-scrim.modal-away {
+  background: radial-gradient(circle at 50% 48%, rgb(8 11 18 / 0.72), rgb(4 5 9 / 0.92));
+  backdrop-filter: blur(8px);
 }
 
-.away-time {
+.modal-away .modal {
+  width: min(100%, 420px);
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.modal-away .modal::before,
+.modal-away .modal::after {
+  display: none;
+}
+
+.modal-away .modal-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+}
+
+.away {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 26px;
+  text-align: center;
+  overflow: visible;
+}
+
+.away::before,
+.away::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.away::before {
+  left: 0;
+  background: linear-gradient(180deg, transparent, #3b7bff 22%, #3b7bff 78%, transparent);
+  box-shadow: 0 0 18px rgb(59 123 255 / 0.75);
+}
+
+.away::after {
+  right: 0;
+  background: linear-gradient(180deg, transparent, #ff5533 22%, #ff5533 78%, transparent);
+  box-shadow: 0 0 18px rgb(255 85 51 / 0.75);
+}
+
+.away-head {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+}
+
+.away-kicker {
+  font-family: var(--display);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #e0b867;
+}
+
+.away-hero {
   margin: 0;
-  font-size: 0.86rem;
-  font-weight: 500;
-  color: var(--ink-2);
+  font-family: var(--display);
+  font-size: clamp(1.25rem, 4.8vw, 1.58rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f5f8fd;
+  text-shadow:
+    -2px 0 14px rgb(79 139 255 / 0.65),
+    2px 0 14px rgb(255 98 64 / 0.65),
+    0 6px 16px rgb(0 0 0 / 0.85);
 }
 
 .away-brass {
-  display: flex;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 14px 16px 12px;
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.09), rgb(16 20 30 / 0.74));
+  border: 1px solid rgb(215 236 255 / 0.28);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    0 12px 28px rgb(0 0 0 / 0.48);
+  backdrop-filter: blur(10px);
+}
+
+.away-brass::before,
+.away-brass::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #a5b2c7;
+}
+
+.away-brass::before {
+  left: 8px;
+}
+
+.away-brass::after {
+  right: 8px;
+}
+
+.away-brass-label {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgb(226 236 255 / 0.65);
+}
+
+.away-brass-row {
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
-  margin: 0;
-  padding: 12px 14px;
-  background: var(--brass-tint);
-  border: 1px solid var(--brass);
-  border-radius: var(--radius);
 }
 
 .away-brass .coin {
-  width: 1.8rem;
-  height: 1.8rem;
+  width: 1.45rem;
+  height: 1.45rem;
+  flex: none;
   box-shadow:
-    inset 0 0 0 2px var(--brass-deep),
-    inset 0 0 0 6px var(--brass-tint);
+    0 0 12px rgb(244 196 78 / 0.55),
+    inset 0 0 0 2px var(--brass-deep);
 }
 
-.away-brass b {
-  font-family: var(--display);
-  font-size: 2rem;
-  font-weight: 300;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.away-unit {
-  align-self: flex-end;
-  padding-bottom: 4px;
-  font-size: 0.9rem;
-  font-weight: 500;
-  color: var(--brass-deep);
+.away-brass-val {
+  font-family: 'Monoton', var(--display);
+  font-size: clamp(2rem, 7vw, 2.55rem);
+  font-weight: 400;
+  line-height: 1.05;
+  color: #ffe299;
+  text-shadow: 0 0 18px rgb(244 196 78 / 0.72);
 }
 
 .away-note {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
   color: var(--ink-2);
+}
+
+.away-collect {
+  min-height: 48px;
+  font-family: var(--display);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #fff;
+  background: linear-gradient(
+    90deg,
+    rgb(59 123 255 / 0.36) 0%,
+    rgb(255 255 255 / 0.08) 50%,
+    rgb(255 85 51 / 0.36) 100%
+  );
+  border: 1px solid rgb(255 255 255 / 0.24);
+  border-top-color: rgb(255 255 255 / 0.4);
+  border-radius: 6px;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.45);
+}
+
+.away-collect:hover:not(:disabled) {
+  background: linear-gradient(
+    90deg,
+    rgb(59 123 255 / 0.56) 0%,
+    rgb(255 255 255 / 0.14) 50%,
+    rgb(255 85 51 / 0.56) 100%
+  );
+  border-color: rgb(255 255 255 / 0.44);
 }
 
 /* ---------------------------------------------------------------- wider screens */
@@ -4525,12 +5305,12 @@ body[data-phase='mint'] .bin-label {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 0 12px;
-  color: var(--green-deep);
-  background: rgb(23 134 90 / 0.16);
-  border: 1px solid var(--hair-2);
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  color: #e2d1ff;
+  background: rgb(138 86 255 / 0.16);
+  border: 1px solid rgb(182 138 255 / 0.42);
   border-radius: 999px;
   font-size: 0.82rem;
   white-space: nowrap;
@@ -5497,4 +6277,518 @@ body[data-phase='mint'] .bin-label {
 }
 .tut-hazard span {
   color: var(--ink-2);
+}
+
+/* ---------------------------------------------------------------- workshop counter (2026-12) */
+/*
+ * One fixed card grid and a fixed inspection area: tapping a card fills the area below with its
+ * effect and its Buy/Take button, so neither the grid nor the cabinet moves as the player reads.
+ */
+.workshop {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.ws-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ws-tab {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 12px;
+  font-weight: 600;
+  font-size: 0.82rem;
+  color: var(--ink-2);
+  background: rgb(16 18 26 / 0.85);
+  border: 1px solid var(--hair-2);
+  border-radius: 10px;
+}
+.ws-tab[aria-selected='true'] {
+  color: var(--ink);
+  border-color: rgb(245 194 66 / 0.7);
+  box-shadow: inset 0 -2px 0 var(--gold);
+}
+.ws-tab-note {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 500;
+  color: #7ef0bd;
+}
+.ws-tab.is-done .ws-tab-note {
+  color: var(--ink-3);
+}
+.ws-tools {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.ws-tools .btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+.ws-tools .ws-start {
+  min-height: 44px;
+  padding: 0 12px;
+}
+.card.is-selected .card-front {
+  border-color: #fff4c8;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.36),
+    0 0 0 2px var(--gold),
+    0 6px 0 rgb(0 0 0 / 0.58),
+    0 10px 20px rgb(0 0 0 / 0.5);
+}
+.card.is-selected .card-flipper {
+  transform: translateY(-3px) rotate(0deg);
+}
+.ws-inspect {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  height: 128px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgb(245 194 66 / 0.28);
+  background: rgb(8 11 15 / 0.78);
+}
+.ws-inspect-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.ws-inspect-art {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  background: linear-gradient(165deg, var(--card-top, #1b2230) 0%, var(--card-bot, #10141c) 100%);
+  border: 1px solid var(--card-rim, var(--hair-2));
+}
+.ws-inspect.is-empty .ws-inspect-art {
+  display: none;
+}
+.ws-inspect-art .item-art {
+  width: 32px;
+  height: 32px;
+}
+.ws-inspect-title {
+  display: grid;
+  min-width: 0;
+}
+.ws-inspect-name {
+  overflow: hidden;
+  font-size: 0.92rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-inspect-kind {
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-inspect-action {
+  min-height: 44px;
+  min-width: 96px;
+  padding: 0 14px;
+  --take-bg: var(--gold);
+  --take-ink: #1a1306;
+}
+.ws-inspect-text {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+/* Wide screens show both shelves; the tabs are only the phone's view switch. */
+@media (min-width: 960px) {
+  .ws-tab {
+    display: none;
+  }
+}
+
+/* Phones and tablets: one shelf at a time over a grid of fixed height, and a board that keeps
+   the rest of the screen. The round's name and pay live in the HUD and the brief. */
+@media (max-width: 959px) {
+  .workshop {
+    gap: 6px;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .workshop .ws-head {
+    display: none;
+  }
+  .workshop[data-view='draft'] .ws-shop-bay,
+  .workshop[data-view='shop'] .ws-draft-bay {
+    display: none;
+  }
+  .workshop .ws-bay-label {
+    display: none;
+  }
+  .workshop .ws-tab {
+    padding: 0 10px;
+  }
+  .workshop .ws-tools .ws-reroll,
+  .workshop .ws-tools .ws-undo {
+    padding: 0 8px;
+    font-size: 0.72rem;
+  }
+  .workshop .ws-tools .ws-start {
+    font-size: 0.72rem;
+    letter-spacing: 0.02em;
+  }
+  .workshop .ws-scroll {
+    grid-template-rows: minmax(0, 1fr);
+    align-content: stretch;
+    height: 176px;
+    overflow: hidden;
+    padding: 0;
+  }
+  .workshop .ws-bay {
+    height: 100%;
+    padding: 6px;
+  }
+  .workshop .ws-bay {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .workshop .cards {
+    grid-template-rows: minmax(0, 1fr);
+    padding-top: 8px;
+    height: 100%;
+    min-height: 0;
+  }
+  .workshop .cards.shop-unified {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    row-gap: 12px;
+  }
+  .workshop .card.is-joker,
+  .workshop .card-empty {
+    min-height: 0;
+  }
+  .workshop .card.is-joker .item-stage {
+    min-height: 0;
+  }
+  .workshop .shop-unified .card.is-joker .card-front {
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: 9px 5px 4px;
+    gap: 2px;
+  }
+  .workshop .shop-unified .card.is-joker .card-name {
+    min-height: 0;
+  }
+  .workshop .shop-unified .card.is-joker .item-art {
+    width: min(80%, 40px);
+    height: min(90%, 40px);
+  }
+  .ws-inspect {
+    height: 112px;
+  }
+}
+
+/* Short phones: a lower grid and inspection area, with the text scrolling inside it. */
+@media (max-width: 959px) and (max-height: 640px) {
+  .workshop .ws-scroll {
+    height: 132px;
+  }
+  .ws-inspect {
+    height: 92px;
+  }
+}
+
+/* ---------------------------------------------------------------- compact run HUD (2026-12) */
+/* The quota is one track with its readout on it: light over the empty part, dark over the fill. */
+.hud-quota-text {
+  position: relative;
+  display: inline-grid;
+  min-width: 9.5em;
+  height: 18px;
+  overflow: hidden;
+  vertical-align: middle;
+  background: rgb(255 255 255 / 0.07);
+  border: 1px solid var(--hair-2);
+  border-radius: 9px;
+}
+.hud-quota-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fill, 0%);
+  background: linear-gradient(180deg, #f5c242 0%, #c98c12 100%);
+  transition: width 0.3s var(--ease-out);
+}
+.hud-quota-text.is-full .hud-quota-fill {
+  background: linear-gradient(180deg, #5fd3a0 0%, #22936a 100%);
+}
+.hud-quota-ink {
+  grid-area: 1 / 1;
+  z-index: 1;
+  padding: 0 8px;
+  line-height: 16px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.hud-quota-ink.is-on-fill {
+  color: #1a1306;
+  clip-path: inset(0 calc(100% - var(--fill, 0%)) 0 0);
+}
+.relic-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.relic-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.relic-row .item-art {
+  width: 40px;
+  height: 40px;
+}
+.relic-row-text {
+  display: grid;
+  gap: 2px;
+  font-size: 0.85rem;
+}
+.relic-row-text span {
+  color: var(--ink-2);
+}
+
+/* Phones: the boss rule replaces the round's name (the intro and pause screens name the round),
+   the tally is one line, the live line keeps its height, and relics are art on 44px targets. */
+@media (max-width: 480px) {
+  .hud-title-row:has(.rule-badge:not([hidden])) .hud-round {
+    display: none;
+  }
+  .tally {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
+  }
+  .tally-cell {
+    display: inline-flex;
+    padding: 3px 10px;
+  }
+  .tally-payout {
+    min-width: 4.5em;
+    justify-content: center;
+  }
+  .tally-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .tally-value {
+    font-size: 1.15rem;
+  }
+  .tally-source {
+    height: 24px;
+    min-height: 24px;
+  }
+  .relic-tray {
+    gap: 4px;
+    overflow: hidden;
+  }
+  .relic-chip {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 12px;
+  }
+  .relic-chip .relic-name {
+    display: none;
+  }
+  .relic-chip .item-art {
+    width: 28px;
+    height: 28px;
+  }
+  .relic-more {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+}
+
+/* Touch targets and the Mint's run key at phone width. */
+@media (max-width: 480px) {
+  .speed-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #app[data-screen='mint'] .chute,
+  #app[data-screen='mint'] .drop {
+    min-height: 44px;
+  }
+  /* A long saved-run line wraps to a second line under the run's name instead of vanishing. */
+  .mint-run-detail {
+    display: -webkit-box;
+    white-space: normal;
+    line-height: 1.15;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+}
+
+/* ---------------------------------------------------------------- peg symbols in the DOM */
+/* The symbol a part or hazard wears on its peg, wherever the part is named. */
+.peg-mark {
+  display: block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  user-select: none;
+}
+.item-stage {
+  position: relative;
+}
+.card-mark {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgb(10 12 18 / 0.55);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.18);
+}
+.ws-inspect-art {
+  position: relative;
+}
+.inspect-mark {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgb(10 12 18 / 0.85);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+.source-mark {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--swatch, rgb(10 12 18 / 0.6));
+}
+.peg-insp-dot.has-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+}
+.peg-insp-dot.has-mark .peg-mark {
+  width: 20px;
+  height: 20px;
+}
+
+/* Narrow phones (320–360px): the workshop's tab row and the HUD head must fit without clipping. */
+.ws-tabs,
+.hud-info {
+  min-width: 0;
+}
+.rule-badge {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 360px) {
+  .ws-tabs {
+    gap: 4px;
+  }
+  .workshop .ws-tab {
+    padding: 0 7px;
+    font-size: 0.76rem;
+  }
+  .ws-tools {
+    gap: 4px;
+  }
+  .workshop .ws-tools .ws-reroll,
+  .workshop .ws-tools .ws-undo {
+    padding: 0 6px;
+  }
+  .workshop .ws-tools .ws-start {
+    max-width: 72px;
+    padding: 0 6px;
+    font-size: 0.64rem;
+    line-height: 1.1;
+    white-space: normal;
+  }
+  .ws-inspect-action {
+    min-width: 76px;
+    padding: 0 10px;
+  }
+  .hud-head .pips {
+    gap: 2px;
+  }
+  .hud-head .pip {
+    width: 6px;
+    height: 6px;
+  }
+}
+.ws-inspect .ws-inspect-action {
+  min-height: 44px;
+}
+/* Short screens: the shop is one row that scrolls sideways, so no card is crushed to half height. */
+@media (max-width: 959px) and (max-height: 640px) {
+  .workshop .cards.shop-unified {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 16px) / 3);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .workshop .cards.shop-unified > * {
+    scroll-snap-align: start;
+  }
+  .ws-inspect {
+    padding: 6px 10px;
+  }
+}
+@media (max-width: 360px) {
+  /* Undo becomes its arrow; its accessible name stays "Undo". */
+  .workshop .ws-tools .ws-undo {
+    font-size: 0;
+  }
+  .workshop .ws-tools .ws-undo::before {
+    content: '↶';
+    font-size: 1.1rem;
+  }
+}
+@media (max-width: 360px) {
+  /* Each tab's note (free, taken, the count) sits under its name. */
+  .workshop .ws-tab {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    line-height: 1.1;
+  }
+  .workshop .ws-tools .ws-start {
+    max-width: 64px;
+  }
+}
+
+/* Bin labels scale with the board on screen, so a small cabinet's labels never run together. */
+.bin-label {
+  font-size: clamp(0.62rem, calc(var(--board-px, 390) * 0.052px), 1.98rem);
 }

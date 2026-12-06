@@ -1,27 +1,28 @@
 import { sealShop } from '../ui/sealShop.ts';
 import { specialFinish } from '../render/finishes.ts';
 import {
+  AIM,
   chuteX,
   DISC_IDS,
   displacedBy,
   discsForDrop,
-  edgeSockets,
   formatMilli,
   facingMap,
   facingName,
   hazardMap,
+  hazardDrainMilli,
+  BOSSES,
   HAZARDS,
   meterFor,
   meterPosition,
   meterX,
   MINT,
-  mirrorSocket,
   PARTS,
   placementMap,
-  RESOLUTION,
-  rightSocket,
+  placementPreview,
   roundInfo,
   sealsForRound,
+  settle,
   simulateDrop,
   socketsFor,
   stampMap,
@@ -47,24 +48,28 @@ import type * as THREE from 'three';
 import { createHaptics } from '../audio/haptics.ts';
 import { createSound, type UiCue } from '../audio/sound.ts';
 import {
+  brassBonusMilli,
+  dropBrass,
   doubleActive,
   hopperInterval,
+  nextHopperSlot,
   levelFor,
-  findMerge,
   SEAL_SHOP,
   type MintCommand,
 } from '../meta/mint.ts';
 import { createCabinetView } from '../render/cabinetView.ts';
 import { cabinetFrame } from '../render/coords.ts';
 import { createDirector } from '../render/director.ts';
+import { createMintHopper, HOPPER_HEIGHT } from '../render/mintHopper.ts';
 import { createFlights } from '../render/flights.ts';
-import { chipRadius, createDiscFactory, createDiscsView } from '../render/discsView.ts';
+import { DISC_Z, chipRadius, createDiscFactory, createDiscsView } from '../render/discsView.ts';
 import { createMotes } from '../render/fx/motes.ts';
 import { createParticles } from '../render/fx/particles.ts';
 import { createPopups } from '../render/fx/popups.ts';
 import { createMobiusBand } from '../render/mobiusBand.ts';
 import {
   HAZARD_COLORS,
+  TIER_FINISHES,
   mintFinish,
   NEGA_FINISH,
   PART_COLORS,
@@ -77,7 +82,7 @@ import { createStage } from '../render/stage.ts';
 import { mountAimBar } from '../ui/aimBar.ts';
 import { mountAnnouncer } from '../ui/announce.ts';
 import { money, score } from '../ui/dom.ts';
-import { mountHud } from '../ui/hud.ts';
+import { mountHud, relicListBody } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
 import { awayBody, mountMint, RUN_NAME, type UpgradeId } from '../ui/mint.ts';
 import { confirm, createModalHost, type Modal } from '../ui/modal.ts';
@@ -97,6 +102,7 @@ import '@fontsource-variable/unbounded/wght.css';
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/archivo/wght-italic.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
+import '@fontsource/monoton/400.css';
 import '../ui/styles.css';
 import { mountWorkshop } from '../ui/workshop.ts';
 import { createController } from './controller.ts';
@@ -110,6 +116,7 @@ import {
   awayModel,
   mintModel,
   mintRecordRows,
+  mintPauseRows,
 } from './mintModels.ts';
 import {
   candidateSockets,
@@ -121,11 +128,11 @@ import {
   hazardSwatch,
   recordRows,
   roundTitle,
-  savedSummary,
   socketMarks,
   workshopModel,
 } from './models.ts';
 import { loadSettings, saveSettings, type Settings } from './settings.ts';
+import { placementNote } from './placementNote.ts';
 
 /**
  * Wiring: settings → presentation preferences, the controllers → Mint and run state, playback
@@ -159,13 +166,10 @@ function randomU32(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0]!;
 }
 
-/** The attract-mode board: the starter parts plus a few showy ones. */
+/** Parts installed on the title-screen demo board. */
 const DEMO_PARTS: readonly { row: number; col: number; part: PartId }[] = [
   { row: 2, col: 1, part: 'mint' },
   { row: 2, col: 4, part: 'furnace' },
-  { row: 1, col: 0, part: 'seamMagnet' },
-  { row: 1, col: 6, part: 'seamMagnet' },
-  { row: 3, col: 3, part: 'splitterPrism' },
   { row: 4, col: 2, part: 'chainBell' },
   { row: 5, col: 0, part: 'stitchPair' },
   { row: 5, col: 6, part: 'stitchPair' },
@@ -217,6 +221,12 @@ function main(): void {
   const frame = cabinetFrame(cabinet);
   const makeDisc = createDiscFactory(cabinet, frame);
   const view = createCabinetView(cabinet, frame, { prefs, makeDisc });
+  const hopper = createMintHopper(cabinet, frame, makeDisc, (chute) => {
+    if (mode !== 'mint' || modals.isOpen() || placingItem()) return;
+    sound.unlock();
+    sound.cue('click');
+    selectMintChute(chute);
+  });
   const band = createMobiusBand(cabinet, frame, makeDisc);
   const discs = createDiscsView(frame, makeDisc, chipRadius(cabinet, frame), prefs);
   const particles = createParticles();
@@ -232,7 +242,15 @@ function main(): void {
     fitHeight: frame.worldHeight + 0.4,
     prefs,
   });
-  stage.scene.add(motes.root, band.root, view.root, discs.root, particles.root, popups.root);
+  stage.scene.add(
+    hopper.root,
+    motes.root,
+    band.root,
+    view.root,
+    discs.root,
+    particles.root,
+    popups.root,
+  );
   const screen = mountScreenFlash(document.body, prefs);
   const director = createDirector({
     cabinet,
@@ -285,7 +303,9 @@ function main(): void {
   let nega = false;
 
   // Mint state on screen. Chips in the air by rack slot, with the brass each has banked.
-  const airborne = new Map<number, { lane: number; brass: number; crossed: boolean }>();
+  const airborne = new Map<number, { lane: number; brass: number; deadline: number }>();
+  let manualSlot: number | null = null;
+  let nextMintHitLabel = 0;
   /** Where each lane's chip last landed, for its brass popup. */
   const landingAt = new Map<number, THREE.Vector3>();
   let hopperWait = 0;
@@ -310,40 +330,18 @@ function main(): void {
   const pegInspector = mountPegInspector(() => clearInspect());
   board.append(pegInspector.element);
 
-  const pegTargets = (pegId: number, part: PartId | undefined): number[] => {
-    if (!part) return [];
-    const here = pegs[pegId];
-    if (!here) return [];
-    if (
-      part === 'furnace' ||
-      part === 'chainBell' ||
-      part === 'keystone' ||
-      part === 'quotientPeg'
-    ) {
-      const r2 = RESOLUTION.adjacencyRadius * RESOLUTION.adjacencyRadius;
-      return pegs
-        .filter((p) => {
-          if (p.id === pegId) return false;
-          const dx = p.x - here.x;
-          const dy = p.y - here.y;
-          return dx * dx + dy * dy <= r2;
-        })
-        .map((p) => p.id);
-    }
-    if (part === 'crucible') return here.col > 0 ? [pegId - 1] : [];
-    if (part === 'tracingPeg') return [rightSocket(cabinet, here).id];
-    if (part === 'mirrorPeg' || part === 'wormholePair') {
-      const mate = mirrorSocket(cabinet, here);
-      return mate.id !== pegId ? [mate.id] : [];
-    }
-    if (part === 'stitchPair') {
-      const edges = edgeSockets(cabinet, here.row);
-      if (!edges) return [];
-      return edges.map((p) => p.id).filter((id) => id !== pegId);
-    }
-    return [];
+  /** The board as it stands: the Mint's or the run's placements and Vane facings. */
+  const boardNow = () => {
+    const placed = mode === 'mint' ? mint.state().placements : shown ? shown.placements : [];
+    return { placements: placementMap(placed), facing: facingMap(placed) };
   };
-
+  /** Pegs a part on `sockets` reaches, judged after it replaces what is there (core/rules/links). */
+  const previewOf = (sockets: readonly number[], part: PartId) => {
+    const now = boardNow();
+    return placementPreview(cabinet, now.placements, sockets, part, now.facing);
+  };
+  const pegTargets = (pegId: number, part: PartId | undefined): number[] =>
+    part ? previewOf([pegId], part).links.map((link) => link.pegId) : [];
   function clearInspect(): void {
     if (inspectedPeg === null && !inspectPinned) return;
     inspectedPeg = null;
@@ -391,6 +389,7 @@ function main(): void {
               : 'Common';
       const hex = PART_COLORS[part];
       pegInspector.show({
+        icon: part,
         name: def.name,
         colour: css(hex),
         tag,
@@ -404,11 +403,25 @@ function main(): void {
     } else if (hazard) {
       const def = HAZARDS[hazard];
       const hex = HAZARD_COLORS[hazard];
+      let summary: string = def.summary;
+      if (shown && hazard !== 'rift') {
+        const factor =
+          roundInfo(shown.round, shown.seed).boss === 'leechKing'
+            ? BOSSES.leechKing.params.factor
+            : 1;
+        const percent = (hazardDrainMilli(shown.roundsCleared + 1) * factor) / 10;
+        const rust = hazard === 'rustPeg';
+        const loss = rust
+          ? `${-HAZARDS.rustPeg.params.chips * factor} chips`
+          : `${formatMilli(-HAZARDS.leechPeg.params.multMilli * factor)} mult`;
+        summary = `Lose ${loss}${percent ? ` + ${percent}% of current ${rust ? 'chips' : 'mult'}` : ''}.${rust ? ' Slows the bounce.' : ''}`;
+      }
       pegInspector.show({
+        icon: hazard,
         name: def.name,
         colour: css(hex),
         tag: 'Hazard',
-        summary: def.summary,
+        summary,
         pinned,
       });
       view.setInspect(pegId, [], hex);
@@ -432,6 +445,8 @@ function main(): void {
     onPause: () => openPause(),
     onToggleSpeed: () => changeSettings({ ...settings, speed: settings.speed === 2 ? 1 : 2 }),
     onRelic: (relic) => announcer.toast(`${relic.name}: ${relic.summary}`),
+    onRelics: (relics) =>
+      modals.open({ title: 'Relics', className: 'modal-small', body: relicListBody(relics) }),
   });
   const aim = mountAimBar(
     {
@@ -491,29 +506,14 @@ function main(): void {
   bottom.append(aim.element, workshop.panel, workshop.placeBar);
 
   const mintView = mountMint({
-    onMenu: () => {
-      const modal = modals.open({
-        title: 'Menu',
-        className: 'modal-small',
-        body: mintMenuBody({
-          onTutorial: () => openTutorial(),
-          onHelp: () => openHelp(),
-          onSettings: () => openSettings(),
-          onRecords: () => openRecords(),
-          onTitle: () => {
-            modal.close();
-            showMenu();
-          },
-        }),
-      });
-    },
+    onMenu: openMintPause,
     onBuyChip: () => mintCommand({ type: 'buyChip' }, 'buy'),
-    onMergeBest: () => {
-      const pair = findMerge({ ...mint.state(), lifetime: shownLifetime() }, airborneSlots());
-      if (pair) mergeChips(pair.from, pair.to);
+    onQueue: (slot) => mintCommand({ type: 'queueChip', slot, now: Date.now() }, 'click'),
+    onMerge: mergeChips,
+    onMove: (from, to) => {
+      if (!airborne.has(from) && !airborne.has(to))
+        mintCommand({ type: 'move', from, to }, 'click');
     },
-    onMerge: (from, to) => mergeChips(from, to),
-    onMove: (from, to) => mintCommand({ type: 'move', from, to }, 'click'),
     onUpgrade: (id) => mintCommand({ type: UPGRADE_COMMANDS[id] }, 'buy'),
     onContract: () => openContracts(),
     onSealShop: () => {
@@ -572,6 +572,7 @@ function main(): void {
     mode === 'game' && shown ? stampMap(shown.stamps) : new Map();
 
   let memoryKey = '';
+  let liveJackpots: Record<number, number> = {};
   let liveLit: number[] = [];
   const syncBoard = (): void => {
     const placements =
@@ -610,13 +611,21 @@ function main(): void {
         ? liveLit
         : (memory?.lit ?? [])
       : [];
-    const memorySignature = [key, JSON.stringify(memory?.pegs), target, lit.join(',')].join('|');
+    const pots = playing === 'run' ? liveJackpots : (memory?.jackpots ?? {});
+    const memorySignature = [
+      key,
+      JSON.stringify(memory?.pegs),
+      JSON.stringify(pots),
+      target,
+      lit.join(','),
+    ].join('|');
     if (memoryKey !== memorySignature) {
       if (memoryKey.split('|')[0] !== key || playing !== 'run') {
         // Every part with a badge shows its memory (the view ignores parts without one).
         for (const id of placements.keys()) view.setPegMemory(id, memory?.pegs[id] ?? 0);
       }
       view.setSlabs(target, lit);
+      view.setJackpots(pots);
       memoryKey = memorySignature;
     }
     // Stamps sit on the pegs whatever parts come and go.
@@ -654,13 +663,12 @@ function main(): void {
       view.setIdleZone(null);
       view.setIdleCount(1);
     }
+    hopper.root.visible = mode === 'mint' && !mintPendingPack;
+    stage.setHeadroom(hopper.root.visible ? HOPPER_HEIGHT : 0);
+    view.showMintChute(hopper.root.visible);
     if (mode === 'mint') {
-      const next = nextSlot();
       view.setSelectedChute(mint.state().chute);
-      view.setIdleDiscVisible(next !== null);
-      if (next !== null)
-        view.setIdleFinish(mintFinish(mint.state().rack[next]!, mint.state().skin));
-      view.setIdleCount(doubleActive(mint.state(), Date.now()) ? 2 : 1);
+      view.setIdleDiscVisible(false);
     } else {
       if (!meter) {
         view.setIdleFinish(undefined);
@@ -712,12 +720,11 @@ function main(): void {
   function render(): void {
     syncBoard();
     app.dataset.screen = mode;
-    // In the Mint, the 1–6 + Drop rail sits directly above the board inside `.mint-top`;
-    // in a Contract, the drop meter + Drop button return to the thumb-level bottom bar.
-    const aimHost = mode === 'mint' ? mintView.top : bottom;
-    if (aim.element.parentElement !== aimHost) {
-      if (aimHost === mintView.top) mintView.top.append(aim.element);
-      else bottom.prepend(aim.element);
+    // In a Contract, the sleek drop meter docks directly beneath Chips × Mult = Payout inside
+    // the condensed top Glass Bridge. In the Mint, the 3D hopper's numbered slots on the cabinet
+    // are tapped directly instead of showing a duplicate 1–6 bar.
+    if (aim.element.parentElement !== hud.dropSlot) {
+      hud.dropSlot.append(aim.element);
     }
     if (mode === 'mint') {
       renderMint();
@@ -773,6 +780,11 @@ function main(): void {
 
   // Drops
   const onEvent = (event: LedgerEvent): void => {
+    if (playing === 'run') {
+      if (event.kind === 'contact' && event.jackpot)
+        liveJackpots[event.jackpot.bin] = event.jackpot.total;
+      if (event.kind === 'bin' && event.jackpotCollected) delete liveJackpots[event.bin];
+    }
     if ('after' in event) tally = event.after;
     if (skipping && event.kind === 'fling' && event.spring) view.holdSpring(event.pegId, false);
     if (event.kind === 'contact' && event.pegMemory !== undefined)
@@ -781,7 +793,10 @@ function main(): void {
       const slab = event.bin + (event.row === 'top' ? cabinet.bins.length : 0);
       if (!liveLit.includes(slab)) liveLit.push(slab);
     }
-    if (event.kind === 'cross') audited = true;
+    if (event.kind === 'cross') {
+      audited = true;
+      if (playing === 'demo') menu.onRailCross(event.from, event.face);
+    }
     if (!skipping) {
       director.onEvent(event);
       if (playing === 'run') {
@@ -792,6 +807,7 @@ function main(): void {
         if (line) {
           hud.showSource(
             line.shares.map((s) => ({
+              id: s.source.id,
               label: s.source.label,
               colour: s.source.colour,
               text: opsText(s.ops, s.cash),
@@ -836,6 +852,7 @@ function main(): void {
       ? `${seals} seals pending save`
       : `+${seals} seals`;
     const zone = result.aim?.zone ?? null;
+    liveJackpots = { ...before.boardMemory?.jackpots };
     liveLit = [...(before.boardMemory?.lit ?? [])];
     playing = 'run';
     tally = START_TALLY;
@@ -852,6 +869,7 @@ function main(): void {
       const at = frame.toWorld(meterX(cabinet, result.aim!.at), cabinet.launchY + 46, 0.3);
       popups.word(at, zone === 'crit' ? 'Crit · +1 disc' : 'Negadisc', `popup-${zone}`);
       sound.cue(zone === 'crit' ? 'crit' : 'nega');
+      if (zone === 'crit') hud.playCrit(result.aim!.at / AIM.span);
     }
     const token = generation;
     playback.start(
@@ -894,6 +912,7 @@ function main(): void {
     const receipt = dropReceipt(drop, (id) => dropParts.get(id));
     const wasNega = nega;
     const chipOf = (line: ReceiptLine) => ({
+      id: line.source.id,
       label: line.source.label,
       colour: line.source.colour,
       text: lineText(line),
@@ -923,7 +942,7 @@ function main(): void {
       status += ' New best drop.';
       announcer.toast(`New best drop: ${score(payout)}`);
     }
-    const info = roundInfo(shown?.round ?? after.round);
+    const info = roundInfo(shown?.round ?? after.round, after.seed);
     if (outcome === 'continue') {
       shown = after;
       audited = null;
@@ -934,32 +953,38 @@ function main(): void {
     shown = { ...shown!, roundScore: after.roundScore };
     busy = true;
     render();
+    const roundBadge = info.endless
+      ? `E${info.number - ROUNDS.length}`
+      : String(info.number).padStart(2, '0');
     if (outcome === 'cleared') {
       sound.cue('clear');
       await announcer.banner({
+        number: roundBadge,
         kicker: info.endless ? info.name : `Round ${info.number} of ${ROUNDS.length}`,
-        title: 'Round cleared',
+        title: 'CLEARED',
         detail: `+${money(after.workshop?.pay ?? 0)} workshop · ${rewardLabel}`,
         tone: 'clear',
-        duration: 1700,
+        duration: 2100,
       });
     } else if (outcome === 'won') {
       sound.cue('win');
       await announcer.banner({
+        number: '★',
         kicker: `All ${ROUNDS.length} rounds`,
-        title: 'Run complete',
+        title: 'RUN COMPLETE',
         detail: `${score(after.stats.totalScore)} points · ${rewardLabel}`,
         tone: 'won',
-        duration: 2200,
+        duration: 2300,
       });
     } else {
       sound.cue('lose');
       await announcer.banner({
+        number: roundBadge,
         kicker: info.endless ? info.name : `Round ${info.number} · ${info.name}`,
-        title: 'Out of drops',
+        title: 'OUT OF DROPS',
         detail: `${score(shown.roundScore)} of ${score(info.quota)}`,
         tone: 'lost',
-        duration: 1900,
+        duration: 2100,
       });
     }
     if (token !== generation) return;
@@ -969,7 +994,7 @@ function main(): void {
     playback.clearResting();
     shown = after;
     audited = null;
-    status = outcome === 'cleared' ? 'Round cleared. Spend your pay in the workshop.' : '';
+    status = outcome === 'cleared' ? 'Round cleared' : '';
     render();
     if (outcome === 'won' || outcome === 'lost') openEnd();
   }
@@ -993,15 +1018,35 @@ function main(): void {
     const item = placingItem();
     selectedSocket = item && pegId !== null && socketsOf(item, pegId) ? pegId : null;
     if (item && selectedSocket !== null) {
-      view.setHover(socketsOf(item, selectedSocket) ?? [], item.part ?? null);
+      const sockets = socketsOf(item, selectedSocket) ?? [];
+      view.setHover(sockets, item.part ?? null);
+      let note = '';
       if (item.part) {
+        const preview = previewOf(sockets, item.part);
+        const colour = PART_COLORS[item.part];
         view.setInspect(
           selectedSocket,
-          pegTargets(selectedSocket, item.part),
-          PART_COLORS[item.part],
+          preview.links.map((link) => link.pegId),
+          colour,
         );
+        view.setFieldPreview(
+          preview.field
+            ? {
+                pegId: selectedSocket,
+                colour,
+                field: preview.field,
+                ...(preview.kick ? { kick: preview.kick } : {}),
+              }
+            : null,
+        );
+        const before = boardNow().placements;
+        const replaced = sockets
+          .map((id) => before.get(id))
+          .filter((p): p is PartId => p !== undefined);
+        note = placementNote(item.part, preview, pegs, selectedSocket, replaced);
       } else {
         view.setInspect(null);
+        view.setFieldPreview(null);
       }
       const peg = pegs[selectedSocket]!;
       const oldStamp = item.stamp ? shownStamps().get(selectedSocket) : undefined;
@@ -1013,10 +1058,12 @@ function main(): void {
             ? placementMap(shown.placements).get(selectedSocket)
             : undefined;
       const replaces = existing ? PARTS[existing].name : oldStamp ? STAMPS[oldStamp].name : null;
-      status = `Row ${peg.row + 1}, peg ${peg.col + 1}${replaces ? `: replaces ${replaces}` : ''}`;
+      const where = `Row ${peg.row + 1}, peg ${peg.col + 1}`;
+      status = note ? `${where}: ${note}` : `${where}${replaces ? `: replaces ${replaces}` : ''}`;
     } else {
       view.setHover([], null);
       view.setInspect(null);
+      view.setFieldPreview(null);
       status = '';
     }
     render();
@@ -1230,6 +1277,18 @@ function main(): void {
   // In the Mint a tap on a Vane Magnet turns it; anywhere else drops a chip down that chute.
   board.addEventListener('click', (event) => {
     if (mode !== 'mint' || modals.isOpen() || placingItem()) return;
+    const pocket = hopper.coolingSlotAt(event, stage.camera, stage.renderer.domElement);
+    if (pocket !== null && (mint.state().readyAt[pocket] ?? 0) > Date.now()) {
+      mintCommand({ type: 'queueChip', slot: pocket, now: Date.now() }, 'click');
+      return;
+    }
+    const mouthChute = hopper.mouthAt(event, stage.camera, stage.renderer.domElement);
+    if (mouthChute !== null) {
+      sound.unlock();
+      sound.cue('click');
+      selectMintChute(mouthChute);
+      return;
+    }
     const magnet = magnetAt(event);
     if (magnet !== null) {
       turnMagnet(magnet);
@@ -1310,6 +1369,13 @@ function main(): void {
     if (!placingItem() || modals.isOpen()) return;
     const id = pegAt(event as PointerEvent);
     if (id === null) return;
+    // A mouse previews on hover, so its click places. A tap selects first, showing the preview;
+    // Place (or a second tap on the same socket) confirms.
+    const mouse = (event as PointerEvent).pointerType === 'mouse';
+    if (!mouse && id !== selectedSocket) {
+      hoverSocket(id);
+      return;
+    }
     hoverSocket(id);
     void tryPlace(id);
   });
@@ -1349,13 +1415,12 @@ function main(): void {
 
   /** The next chip the hopper takes: round the rack from the last one, skipping the air. */
   function nextSlot(): number | null {
-    const { rack } = mint.state();
-    if (airborne.size >= MINT.maxAirborne) return null;
-    for (let k = 1; k <= rack.length; k++) {
-      const slot = (lastSlot + k + rack.length) % rack.length;
-      if (rack[slot] !== null && rack[slot] !== undefined && !airborne.has(slot)) return slot;
-    }
-    return null;
+    return nextHopperSlot(
+      mint.state(),
+      lastSlot,
+      { size: airborne.size, has: (slot) => airborne.has(slot) || hopper.isReturning(slot) },
+      Date.now(),
+    );
   }
 
   /** Landed brass per second over the last 20 seconds. */
@@ -1370,7 +1435,7 @@ function main(): void {
     const placing = mintPendingPack !== null;
     app.dataset.phase = placing ? 'placing' : 'mint';
     document.body.dataset.phase = placing ? 'placing' : 'mint';
-    aim.element.hidden = placing;
+    aim.element.hidden = true;
     workshop.panel.hidden = true;
     workshop.placeBar.hidden = !placing;
     if (mintPendingPack) {
@@ -1387,7 +1452,7 @@ function main(): void {
     aim.update({
       chute: state.chute,
       chutes: cabinet.chutes,
-      action: nextSlot() === null ? 'wait' : 'drop',
+      action: manualSlot !== null || nextSlot() === null ? 'wait' : 'drop',
       twin: doubleActive(state, Date.now()),
       chutesEnabled: true,
     });
@@ -1419,7 +1484,8 @@ function main(): void {
     return true;
   }
 
-  function mergeChips(from: number, to: number): void {
+  function mergeChips(from: number, to: number, expectedTier: number): void {
+    if (airborne.has(from) || airborne.has(to)) return;
     // The screen's level is the landed one, which can trail the banked one.
     const tier = mint.state().rack[from];
     const next = tier === null || tier === undefined ? undefined : TIERS[tier + 1];
@@ -1428,7 +1494,13 @@ function main(): void {
       announcer.toast(`Reach level ${next.level} to mint ${next.name}`);
       return;
     }
-    if (mintCommand({ type: 'merge', from, to }, 'place')) mintView.flashSlot(to);
+    const fee = MINT.mergeFees[expectedTier];
+    if (fee !== undefined && shownBrass() < fee) {
+      sound.cue('deny');
+      announcer.toast(`Merge costs ${brassText(fee)} brass`);
+      return;
+    }
+    if (mintCommand({ type: 'merge', from, to, expectedTier }, 'place')) mintView.flashSlot(to);
   }
 
   function selectMintChute(chute: number): void {
@@ -1438,49 +1510,96 @@ function main(): void {
   }
 
   /** Release the next chip now (the hopper, a tap, Space or the Drop key). */
-  function launchMint(): void {
-    if (mode !== 'mint') return;
+  function launchMint(manual = true): void {
+    if (mode !== 'mint' || manualSlot !== null) return;
+    if (manual && (mintPendingPack || modals.isOpen())) return;
     const slot = nextSlot();
     if (slot === null) return;
-    const tier = mint.state().rack[slot]!;
-    const result = mint.dispatch({ type: 'drop', slot, now: Date.now() });
+    const initial = mint.state();
+    const tier = initial.rack[slot]!;
+    const now = Date.now();
+    const bonus = brassBonusMilli(initial.polishLevel, levelFor(initial.lifetime));
+    const stampBrass =
+      initial.stampLevel * SEAL_SHOP.brassPerRank * (doubleActive(initial, now) ? 2 : 1);
+    const result = mint.dispatch({ type: 'drop', slot, now });
     if (result.rejected || !result.drop || result.brass === undefined) return;
+    if (manual) manualSlot = slot;
+    let crossed = false;
     lastSlot = slot;
     hopperWait = hopperInterval(mint.state().hopperLevel) / 1000;
-    const lane = flights.launch(result.drop, mintFinish(tier, result.state.skin), {
-      onEvent: (event, at) => {
-        director.onEvent(event);
-        if (event.kind === 'bin') landingAt.set(at, view.binPosition(event.row, event.bin));
-        if (event.kind === 'contact' || event.kind === 'cross' || event.kind === 'bin')
-          sound.event(event);
+    const finish = mintFinish(tier, result.state.skin);
+    const ring = TIER_FINISHES[finish]!.ring;
+    let landingColour = ring[0]!;
+    const first = result.drop.tracks[0]!;
+    const feedSeconds = hopper.feed(
+      slot,
+      frame.toWorld(first.xs[0]!, first.ys[0]!, DISC_Z),
+      prefs.reducedMotion,
+    );
+    const lane = flights.launch(
+      result.drop,
+      finish,
+      {
+        onEvent: (event, at) => {
+          if (event.kind === 'cross') {
+            crossed = true;
+            sound.event(event);
+            return director.mintCross(event, finish);
+          }
+          director.onEvent(event);
+          if (event.kind === 'bin') {
+            landingColour = ring[event.face] ?? ring[0]!;
+            landingAt.set(at, view.binPosition(event.row, event.bin));
+          }
+          if (event.kind === 'contact' || event.kind === 'bin') sound.event(event);
+          // Space the estimates across all lanes so several simultaneous hits stay legible.
+          if (event.kind === 'contact' && event.ops.length && mintClock >= nextMintHitLabel) {
+            nextMintHitLabel = mintClock + 0.28;
+            const estimate =
+              dropBrass(settle(event.after).payout, crossed, tier, bonus) + stampBrass;
+            popups.word(
+              view.pegPosition(event.pegId),
+              `≈${brassText(estimate)}`,
+              'popup-mint-hit',
+              ring[event.face] ?? ring[0]!,
+            );
+          }
+        },
+        returnsToHopper: true,
+        onLand: (_, at) => land(slot, at, landingColour),
       },
-      onLand: (_, at) => land(slot, at),
-    });
+      feedSeconds,
+    );
     airborne.set(slot, {
+      deadline: result.state.readyAt[slot] ?? 0,
       lane,
       brass: result.brass,
-      crossed: result.drop.stats.physicalCrossings > 0,
     });
     render();
   }
 
-  function land(slot: number, lane: number): void {
+  function land(slot: number, lane: number, colour: string): void {
     const flight = airborne.get(slot);
     if (!flight || flight.lane !== lane) return;
     airborne.delete(slot);
+    mint.dispatch({
+      type: 'landChip',
+      slot,
+      deadline: flight.deadline,
+      now: Date.now(),
+      brass: flight.brass,
+    });
     landed.push({ at: mintClock, brass: flight.brass });
     const at = landingAt.get(lane);
     landingAt.delete(lane);
-    if (at) {
-      popups.word(
-        at,
-        `+${brassText(flight.brass)}${flight.crossed ? ' ×2' : ''}`,
-        flight.crossed ? 'popup-brass is-seam' : 'popup-brass',
-      );
-    }
+    if (slot === manualSlot) manualSlot = null;
     mintView.pulseBank();
     announceLevel();
     render();
+    if (at) {
+      popups.word(at, `+${brassText(flight.brass)}`, 'popup-brass', colour);
+      if (!prefs.reducedMotion) hopper.receive(slot, at);
+    }
   }
 
   /** A banner when the landed lifetime brass reaches a new level. */
@@ -1490,11 +1609,12 @@ function main(): void {
       shownLevel = level;
       sound.cue('clear');
       void announcer.banner({
+        number: String(level).padStart(2, '0'),
         kicker: 'The Mint',
-        title: `Level ${level}`,
+        title: 'MINT LEVEL',
         detail: levelUnlocks(level).join(' · '),
         tone: 'clear',
-        duration: 1800,
+        duration: 2100,
       });
     }
   }
@@ -1518,7 +1638,7 @@ function main(): void {
     sound.cue('round');
     const modal = modals.open({
       title: 'While you were away',
-      className: 'modal-small',
+      className: 'modal-small modal-away',
       body: awayBody(awayModel(report, before), () => modal.close()),
       onClose: () => {
         if (awayModal === modal) awayModal = null;
@@ -1548,7 +1668,10 @@ function main(): void {
     markSeen();
     pendingAway = 0;
     flights.clear();
+    hopper.clear();
     airborne.clear();
+    manualSlot = null;
+    nextMintHitLabel = 0;
     landingAt.clear();
     director.reset();
     director.setCalm(false);
@@ -1585,7 +1708,7 @@ function main(): void {
     const modal = modals.open({
       title: RUN_NAME,
       className: 'modal-small',
-      body: contractBody(saved ? savedSummary(saved) : null, {
+      body: contractBody(Boolean(saved), {
         onContinue: () => {
           modal.close();
           continueContract();
@@ -1601,18 +1724,21 @@ function main(): void {
   // Screens
   function announceRound(): void {
     if (!shown) return;
-    const info = roundInfo(shown.round);
+    const info = roundInfo(shown.round, shown.seed);
     sound.cue('round');
     status = '';
     render();
     const planted = hazardList(shown.hazards);
     void announcer.banner({
-      kicker: info.endless ? 'Endless' : `Round ${info.number} of ${ROUNDS.length}`,
+      number: info.endless
+        ? `E${info.number - ROUNDS.length}`
+        : String(info.number).padStart(2, '0'),
+      kicker: `${info.boss ? 'Boss round · ' : ''}${info.endless ? 'Endless' : `Round ${info.number} of ${ROUNDS.length}`}`,
       title: info.name,
-      detail: info.rule ? info.brief : `Quota ${score(info.quota)}`,
-      ...(planted ? { note: `Hazards: the house planted ${planted}.` } : {}),
+      detail: info.rule || info.boss ? info.brief : `Quota ${score(info.quota)}`,
+      ...(planted ? { note: `Hazards: ${planted}` } : {}),
       tone: 'round',
-      duration: planted ? 3200 : 2400,
+      duration: 2300,
     });
   }
 
@@ -1653,9 +1779,9 @@ function main(): void {
     if (saved && saved.phase !== 'won') {
       const ok = await confirm(
         modals,
-        'Start a new run?',
-        `Your saved run (${savedSummary(saved)}) will be lost.`,
-        'Start new',
+        'New Game?',
+        'This replaces your saved game.',
+        'New Game',
         true,
       );
       if (!ok) return;
@@ -1676,9 +1802,33 @@ function main(): void {
     mode = 'menu';
     shown = null;
     busy = false;
+    director.setCalm(true);
     demoWait = 0.4;
     menu.show();
     render();
+  }
+
+  function openMintPause(): void {
+    if (mode !== 'mint' || modals.isOpen()) return;
+    paused = true;
+    const modal = modals.open({
+      title: 'Mint paused',
+      className: 'modal-small',
+      body: mintMenuBody(mintPauseRows(mint.state()), {
+        onResume: () => modal.close(),
+        onTutorial: () => openTutorial(),
+        onHelp: () => openHelp(),
+        onSettings: () => openSettings(),
+        onRecords: () => openRecords(),
+        onTitle: () => {
+          modal.close();
+          showMenu();
+        },
+      }),
+      onClose: () => {
+        paused = false;
+      },
+    });
   }
 
   function openPause(): void {
@@ -1688,19 +1838,12 @@ function main(): void {
     const cleared = shown.workshop ? shown.round : Math.max(0, shown.round - 1);
     let seals = 0;
     for (let r = 1; r <= cleared; r++) seals += sealsForRound(r);
-    const quotaPct = shown.workshop
-      ? 100
-      : Math.min(
-          999,
-          Math.round((shown.roundScore / Math.max(1, roundInfo(shown.round).quota)) * 100),
-        );
     pauseModal = modals.open({
       title: 'Paused',
       className: 'modal-small modal-pause',
       body: pauseBody(
         {
-          round: roundTitle(activeRound),
-          quotaPct,
+          round: roundTitle(activeRound, shown.seed),
           cash: shown.cash,
           seals,
           seed: shown.seed,
@@ -1737,7 +1880,7 @@ function main(): void {
     const ok = await confirm(
       modals,
       'Abandon this run?',
-      'The run ends now and its save is deleted. Records you set are kept.',
+      'Delete this saved game?',
       'Abandon',
       true,
     );
@@ -1806,29 +1949,30 @@ function main(): void {
     });
   }
 
-  // Attract mode: demo drops behind the menu. Presentation only; nothing is saved.
+  // The demo launches a wave from slots 2, 3 and 4. Chute indices start at zero.
   function demoDrop(): void {
-    const edge = Math.random() < 0.6;
-    const chute = edge
-      ? Math.random() < 0.5
-        ? 0
-        : cabinet.chutes - 1
-      : 1 + Math.floor(Math.random() * 4);
-    view.setSelectedChute(chute);
-    const drop = simulateDrop({
-      cabinet,
-      placements: demoPlacements,
-      relics: ['twistedRibbon'],
-      x: chuteX(cabinet, chute),
-      seed: randomU32(),
-    });
+    const center = 2;
+    const simulateWave = () =>
+      simulateDrop({
+        cabinet,
+        placements: demoPlacements,
+        relics: ['twistedRibbon'],
+        discs: 3,
+        x: chuteX(cabinet, center),
+        launchSpacing: chuteX(cabinet, center + 1) - chuteX(cabinet, center),
+        seed: randomU32(),
+      });
+    let drop = simulateWave();
+    for (let tries = 0; tries < 7 && drop.stats.physicalCrossings === 0; tries++) {
+      drop = simulateWave();
+    }
+    view.setSelectedChute(center);
     playing = 'demo';
     director.startDrop();
     playback.setSpeed(1);
     view.setIdleDiscVisible(false);
-    // Attract drops are not a round, so nothing else sweeps the board between them: clear the
-    // last demo's chips here, or an idle title screen piles up chips (and disc ids) without end.
-    playback.clearResting();
+    // Let attract-mode chips stack up in the slots until 100 have landed, then sweep and restart.
+    if (playback.restingCount() >= 100) playback.clearResting();
     const token = generation;
     playback.start(drop, {
       onEvent,
@@ -1857,9 +2001,12 @@ function main(): void {
     particles.update(dt * Math.max(0.25, scale));
     if (mode === 'mint') {
       mintClock += dt;
+      const now = Date.now();
+      mintView.updateCooldowns(now);
+      hopper.update(mint.state(), lastSlot, airborne, dt, now, prefs.reducedMotion);
       flights.update(dt, MINT.flightSpeed);
       hopperWait -= dt;
-      if (hopperWait <= 0 && !document.hidden && nextSlot() !== null) launchMint();
+      if (hopperWait <= 0 && !document.hidden && nextSlot() !== null) launchMint(false);
       heartbeat += dt;
       if (heartbeat >= MINT_HEARTBEAT_S) markSeen();
     }
@@ -1910,6 +2057,7 @@ function main(): void {
         break;
       case 'Escape':
         mintView.reset();
+        openMintPause();
         break;
     }
   }

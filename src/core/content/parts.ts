@@ -28,113 +28,124 @@ export const PARTS = {
     name: 'Mint Peg',
     price: 4,
     rarity: 'common',
-    summary: '+35 chips. A direct cobalt hit also mints 2 run cash.',
+    summary: 'Hit → +35 chips. Direct blue hit → +$2.',
     params: { chips: 35, cobaltCash: 2 },
   },
   furnace: {
     name: 'Furnace Peg',
     price: 4,
     rarity: 'common',
-    summary: '+0.60 multiplier. Direct vermilion contact pulses adjacent pegs at half strength.',
+    summary: 'Hit → +0.60 mult. Direct red hit → half-strength neighbor pulse.',
     params: { multMilli: 600, vermilionPulseStrengthMilli: 500 },
   },
   seamMagnet: {
     name: 'Seam Magnet',
     price: 5,
     rarity: 'uncommon',
-    summary: '+0.30 multiplier and an outward kick toward the nearer rail on direct contact.',
-    params: { multMilli: 300, kickSpeed: 340, liftSpeed: 40 },
+    summary: 'Disc in cone → pull. Hit → +0.30 mult and kick toward the nearer rail.',
+    params: {
+      multMilli: 300,
+      kickSpeed: 340,
+      liftSpeed: 40,
+      fieldRadius: 125,
+      pullAccel: 1750,
+      coneMinDot: 0.58,
+      innerRadius: 34,
+    },
   },
   parityAmplifier: {
     name: 'Parity Amplifier',
     price: 6,
     rarity: 'rare',
-    summary:
-      'No flip: +10 chips. One face change: multiplier ×1.5. Two or more: ×2. Pulsed: +10 chips.',
+    summary: 'Hit after 1 flip → ×1.5 mult. After 2+ → ×2. No flip or pulse → +10 chips.',
     params: { noFlipChips: 10, oneFlipFactorMilli: 1500, twoFlipFactorMilli: 2000 },
   },
   splitterPrism: {
     name: 'Splitter Prism',
     price: 6,
     rarity: 'uncommon',
-    summary: '+15 chips. First direct contact per prism per drop creates an opposite-face twin.',
+    summary: 'Hit → +15 chips. First direct hit each drop → opposite-face twin.',
     params: { chips: 15 },
   },
   brassBumper: {
     name: 'Brass Bumper',
     price: 4,
     rarity: 'common',
-    summary: '+20 chips and an upward rebound on direct contact.',
+    summary: 'Direct hit → +20 chips and upward rebound.',
     params: { chips: 20, reboundSpeed: 310, jitter: 140 },
   },
   chiralBumper: {
     name: 'Chiral Bumper',
     price: 5,
     rarity: 'uncommon',
-    summary:
-      '+25 chips and a sideways kick on direct contact: cobalt goes left, vermilion goes right.',
+    summary: 'Direct hit → +25 chips. Blue kicks left, red right.',
     params: { chips: 25, kickSpeed: 320, liftSpeed: 40 },
   },
   inverterGate: {
     name: 'Inverter Gate',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Flips the disc in place for +15 chips and +0.25 multiplier. Not a seam crossing.',
+    summary: 'Hit → flip in place, +15 chips and +0.25 mult. No rail crossing.',
     params: { chips: 15, multMilli: 250 },
   },
   oneSidedPeg: {
     name: 'One-Sided Peg',
     price: 5,
     rarity: 'uncommon',
-    summary:
-      'Cobalt discs pass straight through it for +40 chips. Vermilion discs bounce off for +0.60 multiplier.',
-    // openFace: the face that passes through (0 cobalt, 1 vermilion).
+    summary: 'Blue passes through → +40 chips. Red bounces → +0.60 mult.',
+    // openFace: the face that passes through (0 blue, 1 red).
     params: { openFace: 0, passChips: 40, multMilli: 600 },
   },
   chainBell: {
     name: 'Chain Bell',
     price: 5,
     rarity: 'common',
-    summary: '+15 chips and one full-strength pulse to adjacent pegs on a direct strike.',
+    summary: 'Direct hit → +15 chips and full-strength neighbor pulse.',
     params: { chips: 15, pulseStrengthMilli: 1000 },
   },
   ledgerPeg: {
     name: 'Ledger Peg',
     price: 5,
     rarity: 'common',
-    summary: 'Chips equal to 4× your wallet before the hit, then +3 cash on a direct hit.',
+    summary: 'Hit → +4 chips per $ held. Direct hit also pays +$3.',
     params: { chipsPerCash: 4, cash: 3 },
   },
   scalingCore: {
     name: 'Scaling Core',
     price: 6,
     rarity: 'rare',
-    summary: '+40 chips and +0.40 multiplier, plus 15 chips per round cleared this run.',
+    summary: 'Hit → +40 chips, +0.40 mult, and +15 chips per round cleared.',
     params: { chips: 40, multMilli: 400, chipsPerClearedRound: 15 },
   },
   stitchPair: {
     name: 'Stitch Pair',
     price: 6,
     rarity: 'uncommon',
-    summary:
-      'Two linked sockets on opposite edges of one row. Charge on cobalt, cross, strike the partner on vermilion: +80 chips, +0.50 multiplier.',
+    summary: 'Hit blue, cross a rail, hit its partner red → +80 chips and +0.50 mult.',
     params: { chips: 80, multMilli: 500 },
   },
   vaneMagnet: {
     name: 'Vane Magnet',
     price: 5,
     rarity: 'uncommon',
-    summary:
-      '+20 chips. Pushes passing discs the way its arrow points. Tap it between drops to turn it.',
-    // The field pushes along the arrow, strongest at the peg and fading to nothing at its edge.
-    params: { chips: 20, fieldRadius: 62, pushAccel: 1300, kickSpeed: 300 },
+    summary: 'Disc in arrow cone → pull. Hit → +20 chips and kick along arrow. Tap to turn.',
+    // The cone opens ahead of the arrow (cos of its half-angle is coneMinDot); inside innerRadius
+    // the pull acts all round the peg.
+    params: {
+      chips: 20,
+      fieldRadius: 112,
+      pullAccel: 1550,
+      coneMinDot: 0.52,
+      innerRadius: 46,
+      kickSpeed: 300,
+    },
   },
   blackHole: {
     name: 'Black Hole',
     price: 6,
     rarity: 'rare',
     summary:
-      'Pulls passing discs in. A disc that reaches it is whipped round and flung out: +0.75 multiplier.',
+      'Nearby disc → pull. First catch per disc → orbit, fling, +0.75 mult. Later hits → +10 chips.',
     // A disc is slung once per hole per drop: it orbits for `orbitTicks`, turning by an angle
     // whose half-tangent is `orbitHalfTan` each tick (10°, so 54 ticks is one and a half turns),
     // then leaves along its orbit at `flingSpeed`. Later touches give `touchChips`.
@@ -152,29 +163,28 @@ export const PARTS = {
     name: 'Turnstile',
     price: 5,
     rarity: 'common',
-    summary: 'Kicks left, then right on its next hit. Remembers its direction between drops.',
+    summary: 'Hit → kick left or right. Alternates every hit, across drops.',
     params: { speed: 340 },
   },
   springCup: {
     name: 'Spring Cup',
     price: 5,
     rarity: 'uncommon',
-    summary:
-      'Catches a disc briefly, then fires it straight against gravity. Once per disc per cup.',
+    summary: 'First hit per disc → catch, then fire against gravity.',
     params: { holdTicks: 24, speed: 500 },
   },
   escrowPeg: {
     name: 'Escrow Peg',
     price: 5,
     rarity: 'common',
-    summary: 'Banks 15 chips per hit. An opposite-face hit collects the pot, including that hit.',
+    summary: 'Hit → bank 15 chips. Opposite face → collect the pot, including this hit.',
     params: { chips: 15 },
   },
   bankShot: {
     name: 'Bank Shot',
     price: 4,
     rarity: 'common',
-    summary: 'Cross a rail within the next three peg contacts for +50 chips.',
+    summary: 'Cross within 3 peg contacts after hitting this → +50 chips.',
     params: { contacts: 3, chips: 50 },
   },
   // Chips engines -------------------------------------------------------------------------------
@@ -182,36 +192,35 @@ export const PARTS = {
     name: 'Abacus Peg',
     price: 5,
     rarity: 'common',
-    summary: '+3 chips for every scoring contact so far this drop, this one included.',
+    summary: 'Hit → +3 chips per scoring contact this drop, including this one.',
     params: { chipsPerContact: 3 },
   },
   tallyPeg: {
     name: 'Tally Peg',
     price: 5,
     rarity: 'uncommon',
-    summary:
-      '+10 chips, and 5 more for good after every cobalt hit. A vermilion hit wipes what it has grown.',
+    summary: 'Hit → +10 chips plus growth. Blue grows it by 5; red resets it.',
     params: { chips: 10, growth: 5 },
   },
   plumbBob: {
     name: 'Plumb Bob',
     price: 4,
     rarity: 'common',
-    summary: '+60 chips if the disc has not changed face since launch; +10 if it has.',
+    summary: 'Hit → +60 chips if no face change; +10 otherwise.',
     params: { pureChips: 60, chips: 10 },
   },
   keystone: {
     name: 'Keystone',
     price: 5,
     rarity: 'uncommon',
-    summary: '+15 chips for every part installed next to it.',
+    summary: 'Hit → +15 chips per neighboring part.',
     params: { chipsPerNeighbour: 15 },
   },
   ballast: {
     name: 'Ballast',
     price: 4,
     rarity: 'common',
-    summary: '+100 chips, but its gravity pulls the disc 25% harder for the rest of the drop.',
+    summary: 'Hit → +100 chips and 25% stronger gravity for that disc.',
     params: { chips: 100, gravityMilli: 1250 },
   },
 
@@ -220,36 +229,35 @@ export const PARTS = {
     name: 'Ember Peg',
     price: 5,
     rarity: 'uncommon',
-    summary:
-      '+0.20 multiplier, and 0.10 more for good after every drop it is hit. A drop that misses it cools it by 0.30.',
+    summary: 'Hit → +0.20 mult plus heat. Hit this drop → +0.10 heat; miss → −0.30.',
     params: { multMilli: 200, growMilli: 100, coolMilli: 300 },
   },
   climber: {
     name: 'Climber',
     price: 5,
     rarity: 'uncommon',
-    summary: '+0.15 multiplier for every row a rising disc has climbed before it hits.',
+    summary: 'Rising hit → +0.15 mult per row climbed.',
     params: { multPerRowMilli: 150 },
   },
   lantern: {
     name: 'Lantern',
     price: 5,
     rarity: 'uncommon',
-    summary: '+0.10 multiplier for every slab a disc has landed in while it is installed.',
+    summary: 'Hit → +0.10 mult per distinct bin landed in since installation.',
     params: { multPerSlabMilli: 100 },
   },
   evenPeg: {
     name: 'Even Peg',
     price: 4,
     rarity: 'common',
-    summary: '+0.50 multiplier when it is an even-numbered contact of the drop.',
+    summary: 'Even-numbered contact → +0.50 mult.',
     params: { multMilli: 500 },
   },
   oddPeg: {
     name: 'Odd Peg',
     price: 4,
     rarity: 'common',
-    summary: '+30 chips when it is an odd-numbered contact of the drop.',
+    summary: 'Odd-numbered contact → +30 chips.',
     params: { chips: 30 },
   },
 
@@ -258,37 +266,35 @@ export const PARTS = {
     name: 'Möbius Knot',
     price: 7,
     rarity: 'rare',
-    summary:
-      'Multiplier ×1.25 for each rail crossing the disc has made this drop, counting up to 3; +10 chips if none.',
+    summary: 'Hit → ×1.25 mult per prior rail crossing, up to 3. No crossing → +10 chips.',
     params: { factorMilli: 1250, chips: 10, maxCrossings: 3 },
   },
   antipode: {
     name: 'Antipode',
     price: 6,
     rarity: 'rare',
-    summary:
-      'Multiplier ×1.5 when a disc meets it on the other face’s half of the board (cobalt on the vermilion half, or the reverse); +0.20 otherwise.',
+    summary: 'Hit on opposite face’s side → ×1.5 mult. Otherwise → +0.20 mult.',
     params: { factorMilli: 1500, multMilli: 200 },
   },
   glassPeg: {
     name: 'Glass Peg',
     price: 5,
     rarity: 'rare',
-    summary: 'Multiplier ×2. Every hit has a 1 in 6 chance to shatter it.',
+    summary: 'Hit → ×2 mult and a 1-in-6 chance to shatter.',
     params: { factorMilli: 2000, sides: 6 },
   },
   duskLamp: {
     name: 'Dusk Lamp',
     price: 6,
     rarity: 'rare',
-    summary: 'Multiplier ×3 on the last drop of a round; +10 chips on the others.',
+    summary: 'Hit on last drop → ×3 mult. Earlier drops → +10 chips.',
     params: { factorMilli: 3000, chips: 10 },
   },
   fusePeg: {
     name: 'Fuse Peg',
     price: 4,
     rarity: 'uncommon',
-    summary: 'Multiplier ×2 for the next 3 drops, then it burns out.',
+    summary: 'Hit → ×2 mult. Burns out after 3 drops.',
     params: { factorMilli: 2000, drops: 3 },
   },
 
@@ -297,15 +303,14 @@ export const PARTS = {
     name: 'Echo Chamber',
     price: 6,
     rarity: 'rare',
-    summary: '+10 chips. The next part the disc hits scores twice.',
+    summary: 'Hit → +10 chips. The next part hit scores twice.',
     params: { chips: 10 },
   },
   relay: {
     name: 'Relay',
     price: 5,
     rarity: 'uncommon',
-    summary:
-      '+10 chips, and fires the peg just past it, the way the disc is going, at full strength.',
+    summary: 'Hit → +10 chips and trigger the peg ahead at full strength.',
     params: { chips: 10 },
   },
 
@@ -314,16 +319,14 @@ export const PARTS = {
     name: 'Tracing Peg',
     price: 7,
     rarity: 'rare',
-    summary:
-      'Does what the part to its right does on a hit. At the end of a row it reaches through the seam to the row’s first peg.',
+    summary: 'Hit → copy the part to its right, wrapping at the rail. No copy → +5 chips.',
     params: { chips: 5 },
   },
   mirrorPeg: {
     name: 'Mirror Peg',
     price: 6,
     rarity: 'rare',
-    summary:
-      'Does what the part in the mirrored socket across the board does, as if the disc showed its other face.',
+    summary: 'Hit → copy the mirrored part with the opposite face. No copy → +5 chips.',
     params: { chips: 5 },
   },
 
@@ -333,21 +336,21 @@ export const PARTS = {
     price: 6,
     rarity: 'rare',
     summary:
-      'Each time a round is cleared, melts the part to its left and keeps it: +12 chips and +0.10 multiplier for every $ that part cost, for good.',
+      'Round clear → melt the part on its left. Each $ of its price permanently adds +12 chips and +0.10 mult per hit.',
     params: { chips: 10, chipsPerCash: 12, multPerCashMilli: 100 },
   },
   sugarPeg: {
     name: 'Sugar Peg',
     price: 3,
     rarity: 'common',
-    summary: '+120 chips, 15 fewer after every drop. It dissolves when it reaches nothing.',
+    summary: 'Hit → +120 chips at first. Loses 15 per drop and dissolves at zero.',
     params: { chips: 120, meltPerDrop: 15 },
   },
   tollPeg: {
     name: 'Toll Peg',
     price: 3,
     rarity: 'common',
-    summary: '−20 chips and +$2 on every hit.',
+    summary: 'Hit → −20 chips and +$2.',
     params: { chips: -20, cash: 2 },
   },
 
@@ -356,32 +359,36 @@ export const PARTS = {
     name: 'Two-Faced Peg',
     price: 5,
     rarity: 'uncommon',
-    summary:
-      'Pays both faces at once, four times over: a plain cobalt hit’s chips and a plain vermilion hit’s multiplier.',
+    summary: 'Hit → 4× a plain blue hit’s chips and 4× a plain red hit’s mult.',
     params: { times: 4 },
   },
   wormholePair: {
     name: 'Wormhole Pair',
     price: 6,
     rarity: 'rare',
-    summary:
-      'Two linked sockets mirrored across one row. A disc that hits one comes out of the other, once per disc: +20 chips.',
+    summary: 'Hit → +20 chips. First hit per disc → warp to its mirrored partner.',
     params: { chips: 20 },
   },
   quotientPeg: {
     name: 'Quotient Peg',
     price: 5,
     rarity: 'uncommon',
-    summary:
-      '+25 chips. Rust and Leech Pegs next to it pay instead of taking, and a Rift next to it spits out a disc that is not dark.',
+    summary: 'Hit → +25 chips. Adjacent Rust and Leech pay out; adjacent Rifts skip corruption.',
     params: { chips: 25 },
+  },
+  jackpotPeg: {
+    name: 'Jackpot Peg',
+    price: 5,
+    rarity: 'uncommon',
+    summary:
+      'Hit → +10 chips in the nearest blue bottom bin, up to +100. Land there to collect this round.',
+    params: { charge: 10, cap: 100 },
   },
   shadowPeg: {
     name: 'Shadow Peg',
     price: 6,
     rarity: 'rare',
-    summary:
-      '+0.30 multiplier. A dark negadisc gets multiplier ×2 from it instead, untouched by the dark.',
+    summary: 'Hit → +0.30 mult. Dark disc hit → ×2 mult instead.',
     params: { multMilli: 300, darkFactorMilli: 2000 },
   },
 } as const satisfies Record<string, PartDef>;

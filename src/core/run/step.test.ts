@@ -9,7 +9,7 @@ import { PHYSICS } from '../content/physics.ts';
 import { decodeRun, encodeRun } from '../save/save.ts';
 import { meterFor, meterPosition, meterX, zoneAt, type MeterZoneKind } from './aim.ts';
 import { draftOffers, shopOffers, shopPartPrice, shopStock } from './offers.ts';
-import { nextEndlessQuota, roundInfo, startContract, type RunState } from './state.ts';
+import { bossFor, nextEndlessQuota, roundInfo, startContract, type RunState } from './state.ts';
 import { step, type Command } from './step.ts';
 
 const run = (state: RunState, ...commands: Command[]): RunState =>
@@ -139,7 +139,7 @@ describe('launch', () => {
     expect(ROUNDS).toHaveLength(10);
     for (let round = 1; round <= 10; round++) {
       expect(s.round).toBe(round);
-      s = { ...s, roundScore: roundInfo(round).quota - 1 };
+      s = { ...s, roundScore: roundInfo(round, s.seed).quota - 1 };
       const cleared = step(s, plain(s));
       expect(cleared.outcome).toBe(round === 10 ? 'won' : 'cleared');
       expect(cleared.state.roundsCleared).toBe(round);
@@ -153,9 +153,9 @@ describe('launch', () => {
       s = run(s, { type: 'leaveWorkshop' });
     }
     expect(s.round).toBe(11);
-    const endless = step({ ...s, roundScore: roundInfo(11).quota - 1 }, plain(s));
+    const endless = step({ ...s, roundScore: roundInfo(11, s.seed).quota - 1 }, plain(s));
     expect(endless.seals).toBe(sealsForRound(11));
-    expect(roundInfo(11)).toMatchObject({ endless: true, quota: 60200, name: 'Endless 1' });
+    expect(roundInfo(11, s.seed)).toMatchObject({ endless: true, quota: 60200, name: 'Endless 1' });
   });
 
   it('launches two discs on the last drop with the Twin Hopper, three on a crit', () => {
@@ -258,7 +258,9 @@ describe('workshop', () => {
     expect(rerolled.cash).toBe(bought.cash - ECONOMY.rerollCost);
     expect(rerolled.workshop!.shopRelics).not.toContain(relic);
     expect(rerolled.workshop!.draft).toEqual(s.workshop!.draft);
-    expect(step({ ...rerolled, cash: 2 }, { type: 'reroll' }).rejected).toBeDefined();
+    const rerolledAgain = run(rerolled, { type: 'reroll' });
+    expect(rerolledAgain.cash).toBe(rerolled.cash - (ECONOMY.rerollCost + 1));
+    expect(step({ ...rerolled, cash: 3 }, { type: 'reroll' }).rejected).toBeDefined();
   });
 
   it('undoes placements and purchases in order', () => {
@@ -321,8 +323,9 @@ describe('offers', () => {
     }
   });
 
-  it.each([5, 10])('offers physical routing before the audit in round %i', (round) => {
+  it.each([5, 10])('offers physical routing before an Auditor round %i', (round) => {
     for (let seed = 0; seed < 300; seed++) {
+      if (bossFor(seed, round) !== 'auditor') continue;
       const draft = draftOffers(seed, round, []);
       expect(draft.some((p) => (DRAFT.physicalRouting as readonly string[]).includes(p))).toBe(
         true,
@@ -349,6 +352,9 @@ describe('offers', () => {
     for (let seed = 0; seed < 400; seed++) {
       const shelf = shopOffers(seed, 2, 0, ['bookends']);
       expect(shelf).toHaveLength(ECONOMY.shopSlots);
+      const discs = shelf.filter((offer) => offer.kind === 'disc');
+      expect(discs).toHaveLength(ECONOMY.shopDiscSlots);
+      expect(new Set(discs.map((offer) => offer.disc)).size).toBe(discs.length);
       for (const offer of shelf) {
         counts[offer.kind]++;
         if (offer.kind === 'relic') expect(offer.relic).not.toBe('bookends');
@@ -452,7 +458,7 @@ describe('saves', () => {
     const restored = decodeRun(oldSave(won))!;
     expect(restored).toEqual({ ...won, round: 10 });
     const first = run(restored, { type: 'continueEndless' }, { type: 'leaveWorkshop' });
-    expect(roundInfo(first.round).name).toBe('Endless 1');
+    expect(roundInfo(first.round, first.seed).name).toBe('Endless 1');
     const workshop = run(won, { type: 'continueEndless' }, { type: 'pickDraft', index: 0 });
     const placing = decodeRun(oldSave(workshop))!;
     expect(placing.workshop).toEqual({ ...workshop.workshop, nextRound: 11 });

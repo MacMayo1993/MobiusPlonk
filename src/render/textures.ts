@@ -528,6 +528,36 @@ export function chipFaceTexture(
       g.fillRect(-c * 0.1, -c * 0.55, c * 0.2, c * 0.55);
       g.restore();
     }
+  } else if (design === 'seamTwin') {
+    g.strokeStyle = '#fff5dc';
+    g.lineWidth = c * 0.12;
+    g.beginPath();
+    g.moveTo(c, c * 1.52);
+    g.lineTo(c, c);
+    g.lineTo(c * 0.62, c * 0.55);
+    g.moveTo(c, c);
+    g.lineTo(c * 1.38, c * 0.55);
+    g.stroke();
+  } else if (design === 'switchback' || design === 'deadeye' || design === 'honeycomb') {
+    g.strokeStyle = '#fff5dc';
+    g.lineWidth = c * 0.095;
+    g.beginPath();
+    if (design === 'switchback') {
+      g.moveTo(c * 1.35, c * 0.5);
+      g.lineTo(c * 0.66, c);
+      g.lineTo(c * 1.35, c * 1.5);
+    } else if (design === 'deadeye') {
+      g.arc(c, c, c * 0.48, 0, Math.PI * 2);
+      g.moveTo(c * 1.1, c);
+      g.arc(c, c, c * 0.1, 0, Math.PI * 2);
+    } else {
+      for (let i = 0; i < 6; i++) {
+        const angle = (i * Math.PI) / 3;
+        g.lineTo(c + Math.cos(angle) * c * 0.52, c + Math.sin(angle) * c * 0.52);
+      }
+      g.closePath();
+    }
+    g.stroke();
   } else if (design === 'carbonCopy') {
     const part = PART_IDS[mark - 2];
     g.strokeStyle = '#fbecbe';

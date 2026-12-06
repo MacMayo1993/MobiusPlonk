@@ -38,6 +38,7 @@ interface RunFacts {
 
 /** A disc touched this part directly. Full capabilities. */
 export interface ContactContext extends ScoreContext, RunFacts {
+  chargeJackpot(): void;
   readonly cabinet: Cabinet;
   readonly disc: DiscFacts;
   readonly peg: Peg;

@@ -1,4 +1,5 @@
 import {
+  PHYSICS,
   playWidth,
   type Cabinet,
   type DiscTrack,
@@ -8,11 +9,137 @@ import {
 import type { DiscState } from './discsView.ts';
 import { trackFinish } from './finishes.ts';
 
-interface DisplayTrack {
+/** Pocket-bounce duration after a chip crosses a bin entrance, in simulation ticks (120 Hz). */
+export const SETTLE_TICKS = 84;
+/** Entry plunge ticks from the top Drop bar outside the cabinet down into the launch line. */
+const ENTRY_TICKS = 22;
+
+const POCKET_GRAVITY = 1550;
+const FLOOR_RESTITUTION = 0.48;
+const WALL_RESTITUTION = 0.62;
+const FLOOR_FRICTION = 0.72;
+const ROLL_DRAG = 0.96;
+const AIR_DRAG_X = 0.994;
+const STOP_VY = 45;
+
+export interface LandingTrack {
+  readonly tick: number;
+  readonly xs: readonly number[];
+  readonly ys: readonly number[];
+  /** Final settled state at the bottom of a bottom slot, or the top of a top slot. */
+  readonly state: DiscState;
+}
+
+export interface SettlingChip {
+  readonly landing: LandingTrack;
+  /** Simulation ticks elapsed since `landing.tick`. */
+  age: number;
+}
+
+export interface DisplayTrack {
   readonly track: DiscTrack;
   readonly id: number;
   readonly finish: number | undefined;
-  readonly landing: { tick: number; state: DiscState } | undefined;
+  /** Offset added to `y` at t=0 so the chip plunges from the Drop bar outside the top rim. */
+  readonly entryOffsetY: number;
+  readonly landing: LandingTrack | undefined;
+}
+
+const clamp = (value: number, min: number, max: number): number =>
+  Math.max(min, Math.min(max, value));
+
+function simulatePocketSettle(
+  track: DiscTrack,
+  id: number,
+  left: number,
+  width: number,
+  top: number,
+  bottom: number,
+  inset: number,
+  row: 'top' | 'bottom',
+): { xs: number[]; ys: number[] } {
+  const wallPad = inset + 2.5;
+  const minX = left + wallPad;
+  const maxX = left + width - wallPad;
+  const minY = top + inset;
+  const maxY = bottom - inset;
+  const gDir = row === 'top' ? -1 : 1;
+  const floorY = row === 'top' ? minY : maxY;
+
+  const n = track.xs.length;
+  let x = clamp(track.xs[n - 1]!, minX, maxX);
+  let y =
+    row === 'top' ? clamp(track.ys[n - 1]!, minY, bottom) : clamp(track.ys[n - 1]!, top, maxY);
+
+  let vx = 0;
+  let vy = 0;
+  if (n >= 2) {
+    const dx = track.xs[n - 1]! - track.xs[n - 2]!;
+    const dy = track.ys[n - 1]! - track.ys[n - 2]!;
+    if (Math.abs(dx) <= 100) vx = dx * PHYSICS.tickHz;
+    vy = dy * PHYSICS.tickHz;
+  }
+  // Ensure every chip enters the glass pocket with crisp inward momentum and a subtle rattle.
+  if (gDir * vy < 200) vy = gDir * 200;
+  vy = clamp(vy, -620, 620);
+  if (Math.abs(vx) < 40) vx = ((id + (row === 'top' ? 1 : 0)) % 2 === 0 ? 1 : -1) * 65;
+  vx = clamp(vx, -260, 260);
+
+  const dt = 1 / PHYSICS.tickHz;
+  const xs = new Array<number>(SETTLE_TICKS + 1);
+  const ys = new Array<number>(SETTLE_TICKS + 1);
+  xs[0] = x;
+  ys[0] = y;
+
+  for (let step = 1; step <= SETTLE_TICKS; step++) {
+    vy += POCKET_GRAVITY * gDir * dt;
+    x += vx * dt;
+    y += vy * dt;
+    vx *= AIR_DRAG_X;
+
+    if (x < minX) {
+      x = minX;
+      vx = Math.abs(vx) * WALL_RESTITUTION;
+    } else if (x > maxX) {
+      x = maxX;
+      vx = -Math.abs(vx) * WALL_RESTITUTION;
+    }
+
+    if (gDir === 1) {
+      if (y >= maxY) {
+        y = maxY;
+        if (vy > STOP_VY) {
+          vy = -vy * FLOOR_RESTITUTION;
+          vx *= FLOOR_FRICTION;
+        } else {
+          vy = 0;
+          vx *= ROLL_DRAG;
+        }
+      } else if (y < top) {
+        y = top;
+        vy = Math.abs(vy) * 0.3;
+      }
+    } else {
+      if (y <= minY) {
+        y = minY;
+        if (vy < -STOP_VY) {
+          vy = -vy * FLOOR_RESTITUTION;
+          vx *= FLOOR_FRICTION;
+        } else {
+          vy = 0;
+          vx *= ROLL_DRAG;
+        }
+      } else if (y > bottom) {
+        y = bottom;
+        vy = -Math.abs(vy) * 0.3;
+      }
+    }
+
+    xs[step] = x;
+    ys[step] = step === SETTLE_TICKS ? floorY : y;
+  }
+
+  return { xs, ys };
 }
 
 export function prepareTracks(
@@ -26,28 +153,43 @@ export function prepareTracks(
   );
   const width = playWidth(cabinet) / cabinet.bins.length;
   const inset = cabinet.discRadius;
+  const entryY = (cabinet.topBins ? cabinet.topBins.top : 0) - 62;
   return result.tracks.map((track) => {
     const id = base + track.discId;
+    const entryOffsetY =
+      track.startTick === 0 && Math.abs((track.ys[0] ?? 0) - cabinet.launchY) < 4
+        ? entryY - cabinet.launchY
+        : 0;
     const bin = bins.get(track.discId);
-    if (!bin) return { track, id, finish, landing: undefined };
+    if (!bin) return { track, id, finish, entryOffsetY, landing: undefined };
     const left = cabinet.railLeft + bin.bin * width;
     const top = bin.row === 'top' ? cabinet.topBins!.top : cabinet.binTop;
     const bottom = bin.row === 'top' ? cabinet.topBins!.bottom : cabinet.binBottom;
-    // A safety-cap landing can end mid-board. The bin event owns the result; use
-    // the track's final coordinates wherever the disc fits on that slab.
-    const x = Math.max(left + inset, Math.min(left + width - inset, track.xs.at(-1)!));
-    const y = Math.max(top + inset, Math.min(bottom - inset, track.ys.at(-1)!));
+    const { xs, ys } = simulatePocketSettle(track, id, left, width, top, bottom, inset, bin.row);
     const skin = trackFinish(track, bin.tick, finish);
     const state: DiscState = {
       id,
-      x,
-      y,
+      x: xs[xs.length - 1]!,
+      y: ys[ys.length - 1]!,
       face: bin.face,
       resting: true,
       ...(skin !== undefined ? { finish: skin } : {}),
     };
-    return { track, id, finish, landing: { tick: bin.tick, state } };
+    return { track, id, finish, entryOffsetY, landing: { tick: bin.tick, xs, ys, state } };
   });
+}
+
+/** Sample a landed chip along its pocket-bounce trajectory (`age` in ticks since landing). */
+export function sampleLanding(landing: LandingTrack, age: number): DiscState {
+  const last = landing.xs.length - 1;
+  if (age >= last) return landing.state;
+  const clamped = Math.max(0, age);
+  const i = Math.floor(clamped);
+  const j = Math.min(last, i + 1);
+  const f = clamped - i;
+  const x = landing.xs[i]! + (landing.xs[j]! - landing.xs[i]!) * f;
+  const y = landing.ys[i]! + (landing.ys[j]! - landing.ys[i]!) * f;
+  return { ...landing.state, x, y };
 }
 
 /**
@@ -57,7 +199,7 @@ export function prepareTracks(
  */
 export function offsetDiscIds(event: LedgerEvent, base: number): LedgerEvent {
   if (base === 0 || !('discId' in event)) return event;
-  if (event.kind === 'split')
+  if ('twinId' in event && event.twinId !== undefined)
     return { ...event, discId: base + event.discId, twinId: base + event.twinId };
   return { ...event, discId: base + event.discId };
 }
@@ -67,10 +209,12 @@ export function sampleTracks(
   tracks: readonly DisplayTrack[],
   tick: number,
   out: DiscState[],
+  ridingId?: number,
 ): void {
-  for (const { track, id, finish, landing } of tracks) {
+  for (const { track, id, finish, entryOffsetY, landing } of tracks) {
+    if (id === ridingId) continue;
     if (landing && tick >= landing.tick) {
-      out.push(landing.state);
+      out.push(sampleLanding(landing, tick - landing.tick));
       continue;
     }
     const t = tick - track.startTick;
@@ -86,10 +230,12 @@ export function sampleTracks(
     // A seam crossing is a cut, never a sweep through the middle of the board.
     const cut = Math.abs(x1 - x0) > 100;
     const skin = trackFinish(track, tick, finish);
+    const plunge =
+      entryOffsetY !== 0 && t < ENTRY_TICKS ? entryOffsetY * (1 - t / ENTRY_TICKS) ** 2 : 0;
     out.push({
       id,
       x: cut ? (f < 0.5 ? x0 : x1) : x0 + (x1 - x0) * f,
-      y: cut ? (f < 0.5 ? y0 : y1) : y0 + (y1 - y0) * f,
+      y: (cut ? (f < 0.5 ? y0 : y1) : y0 + (y1 - y0) * f) + plunge,
       ...(track.bankChanges?.findLast((change) => change.tick <= tick)?.active
         ? { banked: true }
         : {}),

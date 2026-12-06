@@ -26,25 +26,21 @@ describe('Vane Magnet', () => {
   // A magnet in the middle of row 3, under a middle drop.
   const magnet = pegAt(3, 3);
   const placements = new Map<number, PartId>([[magnet.id, 'vaneMagnet']]);
-  const meanX = (facing: Facing): number => {
-    const results = drops({
-      cabinet,
-      placements,
-      facing: new Map([[magnet.id, facing]]),
-      x: magnet.x,
-    });
-    // Where each first disc is as it leaves the magnet's row.
-    let sum = 0;
-    for (const r of results) {
-      const track = r.tracks[0]!;
-      const i = track.ys.findIndex((y) => y > magnet.y + 70);
-      sum += track.xs[i < 0 ? track.xs.length - 1 : i]!;
-    }
-    return sum / results.length;
-  };
 
-  it('pushes passing discs the way its arrow points', () => {
-    expect(meanX(6)).toBeLessThan(meanX(2) - 30);
+  it('bends discs passing through the cone toward itself', () => {
+    // Same seeds with and without the magnet: until the disc reaches its field the drops match.
+    const near = (input: Omit<DropInput, 'seed'>) =>
+      drops(input, 80).reduce((sum, r) => {
+        const track = r.tracks[0]!;
+        const i = track.ys.findIndex((y) => y > magnet.y - 5);
+        return i < 0 ? sum : sum + Math.abs(track.xs[i]! - magnet.x);
+      }, 0);
+    const x = magnet.x - 60;
+    const facingLeft = { cabinet, placements, facing: new Map([[magnet.id, 6 as Facing]]), x };
+    const facingRight = { cabinet, placements, facing: new Map([[magnet.id, 2 as Facing]]), x };
+    // Discs on its left come closer when the cone opens left than when it opens right.
+    expect(near(facingLeft)).toBeLessThan(near(facingRight));
+    expect(near(facingLeft)).toBeLessThan(near({ cabinet, placements: new Map(), x }));
   });
 
   it('kicks a disc along its arrow on contact', () => {
@@ -54,6 +50,24 @@ describe('Vane Magnet', () => {
     for (const hit of hits) {
       expect(hit.ops).toEqual([{ kind: 'addChips', chips: PARTS.vaneMagnet.params.chips }]);
     }
+  });
+});
+
+describe('Seam Magnet', () => {
+  it('pulls passing discs inside its inward cone toward the magnet even when dropped off-centre', () => {
+    const magnet = pegAt(3, 0); // left outer edge: cone opens inward (+x)
+    const offX = magnet.x + 70; // well inside the inward cone, not aimed directly at the peg
+    const plain = drops({ cabinet, placements: new Map(), x: offX }, 40);
+    const withMagnet = drops(
+      { cabinet, placements: new Map([[magnet.id, 'seamMagnet']]), x: offX },
+      40,
+    );
+    const hitsOn = (list: DropResult[]): number =>
+      list.filter((r) => events(r, 'contact').some((e) => e.pegId === magnet.id)).length;
+    const leftCrossings = (list: DropResult[]): number =>
+      list.filter((r) => events(r, 'cross').some((e) => e.from === 'left')).length;
+    expect(hitsOn(withMagnet)).toBeGreaterThan(hitsOn(plain));
+    expect(leftCrossings(withMagnet)).toBeGreaterThan(leftCrossings(plain));
   });
 });
 
@@ -185,7 +199,7 @@ describe('hazards', () => {
     const twin = r.tracks[1]!;
     const parent = r.tracks[0]!.negadisc!.at(-1)!;
     // The twin is dark from birth until its parent's spell ends.
-    expect(twin.negadisc).toEqual([{ from: twin.startTick, until: parent.until }]);
+    expect(twin.negadisc?.[0]).toEqual({ from: twin.startTick, until: parent.until });
     expect(twin.startTick).toBeGreaterThan(parent.from);
     expect(events(r, 'bin')).toHaveLength(2);
   });
@@ -209,6 +223,42 @@ describe('hazards', () => {
     expect(applyOps(START_TALLY, [{ kind: 'addMult', milli: -1300 }]).multMilli).toBe(0);
   });
 
+  it('scales late Rust and Leech losses against the tally before the hit and caps the rate in Endless', () => {
+    const hazards = new Map(
+      pegs
+        .filter((p) => p.row === 2)
+        .map((p) => [p.id, (p.col % 2 ? 'leechPeg' : 'rustPeg') as HazardId]),
+    );
+    for (const [cleared, rate] of [
+      [4, 0],
+      [5, 0.1],
+      [7, 0.2],
+      [9, 0.3],
+      [20, 0.3],
+    ] as const) {
+      const seen = new Set<string>();
+      for (const result of drops(
+        { cabinet, placements: new Map(), x: cabinet.width / 2, hazards, roundsCleared: cleared },
+        32,
+      )) {
+        let tally = START_TALLY;
+        for (const e of result.ledger) {
+          if (!('ops' in e)) continue;
+          if (e.kind === 'contact' && e.hazard) {
+            const rust = e.hazard === 'rustPeg';
+            seen.add(e.hazard);
+            expect(e.ops).toEqual([
+              rust
+                ? { kind: 'addChips', chips: -20 - Math.round(tally.chips * rate) }
+                : { kind: 'addMult', milli: -300 - Math.round(tally.multMilli * rate) },
+            ]);
+          }
+          tally = e.after;
+        }
+      }
+      expect(seen.size).toBe(2);
+    }
+  });
   it('a hazard is not pulsed and gives way to a part on the same peg', () => {
     const bell = pegAt(2, 2);
     const next = pegAt(2, 3);

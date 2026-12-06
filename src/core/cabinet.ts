@@ -84,7 +84,7 @@ export type Side = 'left' | 'right';
 const BOTTOM_BINS: readonly BinSpec[] = [
   { label: '×1.5', effect: { kind: 'mult', factorMilli: 1500 }, centre: false },
   { label: '+40', effect: { kind: 'chips', chips: 40 }, centre: false },
-  { label: '+$3', effect: { kind: 'cash', cash: 3 }, centre: true },
+  { label: '$3', effect: { kind: 'cash', cash: 3 }, centre: true },
   { label: '×2.0', effect: { kind: 'mult', factorMilli: 2000 }, centre: true },
   { label: '+40', effect: { kind: 'chips', chips: 40 }, centre: false },
   { label: '×1.5', effect: { kind: 'mult', factorMilli: 1500 }, centre: false },
@@ -173,6 +173,21 @@ export function chuteX(cabinet: Cabinet, index: number): number {
 export function binIndexAt(cabinet: Cabinet, x: number): number {
   const i = Math.floor((x - cabinet.railLeft) / (playWidth(cabinet) / cabinet.bins.length));
   return Math.max(0, Math.min(cabinet.bins.length - 1, i));
+}
+
+/** Nearest bottom chips bin by horizontal distance. Ties go left. */
+export function jackpotBin(cabinet: Cabinet, x: number): number | null {
+  const width = playWidth(cabinet) / cabinet.bins.length;
+  let nearest: number | null = null;
+  let distance = Infinity;
+  cabinet.bins.forEach((bin, i) => {
+    const dx = Math.abs(x - (cabinet.railLeft + (i + 0.5) * width));
+    if (bin.effect.kind === 'chips' && dx < distance) {
+      distance = dx;
+      nearest = i;
+    }
+  });
+  return nearest;
 }
 
 /** Where a disc that left through `side` at height `y` comes back in. */

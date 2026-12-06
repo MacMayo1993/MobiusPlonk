@@ -10,6 +10,14 @@ export interface HazardDef {
   readonly params: Readonly<Record<string, number>>;
 }
 
+/** Rust and Leech take this extra share of the current tally in rounds 6–10+, in thousandths. */
+export const HAZARD_DRAIN = { firstRound: 6, rates: [100, 150, 200, 250, 300] } as const;
+
+export function hazardDrainMilli(round: number): number {
+  const { firstRound, rates } = HAZARD_DRAIN;
+  return rates[Math.min(round - firstRound, rates.length - 1)] ?? 0;
+}
+
 export const HAZARDS = {
   rift: {
     name: 'Rift',
@@ -20,13 +28,13 @@ export const HAZARDS = {
   },
   rustPeg: {
     name: 'Rust Peg',
-    summary: '−20 chips on every touch, and a dead bounce that kills the disc’s speed.',
+    summary: 'Lose 20 chips and bounce slower. From round 6, lose another 10–30% of current chips.',
     // What a bounce off it keeps of the disc's speed, in thousandths.
     params: { chips: -20, bounceMilli: 350 },
   },
   leechPeg: {
     name: 'Leech Peg',
-    summary: '−0.30 multiplier on every touch.',
+    summary: 'Lose 0.30 mult. From round 6, lose another 10–30% of current mult.',
     params: { multMilli: -300 },
   },
 } as const satisfies Record<string, HazardDef>;
@@ -38,8 +46,8 @@ export const HAZARD_IDS = Object.keys(HAZARDS) as HazardId[];
 /** How many hazards each round brings, and where they may go. */
 export const HAZARD_PLAN = {
   /** By round; the first round has none, so the seam is learnt on a clean board. */
-  perRound: [0, 1, 1, 2, 2, 2, 2, 3, 3, 3],
-  endless: 3,
+  perRound: [0, 1, 1, 2, 2, 3, 3, 4, 4, 5],
+  endless: 5,
   /** Hazards only go on empty pegs from this row down, never in the first row under the launch. */
   firstRow: 1,
   /** A Rift is the worst of them: at most this many a round. */

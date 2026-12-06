@@ -30,6 +30,8 @@ const isPart = (value: unknown): value is PartId =>
 
 /** Fields added after the first Mint saves, with the value an older save gets. */
 const LATER_FIELDS = {
+  readyAt: [],
+  queuedSlot: null,
   shiftLevel: 0,
   seenAt: 0,
   contractBrass: 0,
@@ -125,7 +127,16 @@ export function decodeMint(text: string): MintState | null {
   )
     return null;
   const stats = mint.stats;
+  if (
+    !Array.isArray(mint.readyAt) ||
+    mint.readyAt.length > rack.length ||
+    !mint.readyAt.every(isCount)
+  )
+    return null;
+  if (mint.queuedSlot !== null && (!isCount(mint.queuedSlot) || rack[mint.queuedSlot] == null))
+    return null;
   const statKeys = ['drops', 'bestDrop', 'merges', 'crossings', 'topTier'];
   if (!isRecord(stats) || !statKeys.every((key) => isCount(stats[key]))) return null;
+  if (stats.lastDrop !== undefined && !isCount(stats.lastDrop)) return null;
   return mint as unknown as MintState;
 }

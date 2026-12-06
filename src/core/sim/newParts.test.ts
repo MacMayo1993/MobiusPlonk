@@ -6,6 +6,7 @@ import type { DropResult, LedgerEvent } from '../events.ts';
 import { deriveSeed } from '../rng.ts';
 import { draftOffers, shopStock } from '../run/offers.ts';
 import { startContract, type RunState } from '../run/state.ts';
+import { decodeRun, encodeRun } from '../save/save.ts';
 import { socketsFor, step } from '../run/step.ts';
 import { simulateDrop, type DropInput } from './simulateDrop.ts';
 
@@ -320,5 +321,36 @@ describe('rarity', () => {
     for (let seed = 0; seed < 600; seed++)
       for (const part of draftOffers(seed, 4, [])) seen.add(part);
     expect([...seen].sort()).toEqual([...PART_IDS].sort());
+  });
+});
+
+describe('Jackpot Peg', () => {
+  const peg = pegAt(0, 1);
+  const placements = new Map<number, PartId>([[peg.id, 'jackpotPeg']]);
+  const input = { cabinet, placements, x: peg.x };
+  it('caps a shared pot, preserves it on save and pays it once on a bottom landing', () => {
+    const charged = simulateDrop({ ...input, seed: 1 });
+    const hits = events(charged, 'contact').filter((event) => event.jackpot);
+    expect(hits[0]?.jackpot).toEqual({ bin: 1, total: 10 });
+    expect(hits.at(-1)?.jackpot?.total).toBe(100);
+    expect(charged.memory.jackpots).toEqual({ 1: 100 });
+    const saved = decodeRun(encodeRun({ ...startContract(1), boardMemory: charged.memory }))!;
+    const collected = simulateDrop({ ...input, seed: 5, memory: saved.boardMemory! });
+    const [bin] = events(collected, 'bin');
+    expect(bin).toMatchObject({ row: 'bottom', bin: 1, jackpotCollected: 100 });
+    expect(bin?.ops.at(-1)).toEqual({ kind: 'addChips', chips: 100 });
+    expect(collected.memory.jackpots).toBeUndefined();
+    expect(saved.boardMemory?.jackpots).toEqual({ 1: 100 });
+  });
+
+  it('clears unclaimed chips before the next round', () => {
+    const state = startContract(3);
+    const memory = simulateDrop({ ...input, seed: 1 }).memory;
+    const clear = step(
+      { ...state, boardMemory: memory, roundScore: 500 },
+      { type: 'launch', at: 500 },
+    );
+    expect(clear.state.phase).toBe('workshop');
+    expect(Object.values(clear.state.boardMemory?.jackpots ?? {})).toEqual([]);
   });
 });

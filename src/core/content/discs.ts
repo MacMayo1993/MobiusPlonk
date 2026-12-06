@@ -30,6 +30,39 @@ export const DISCS = {
     perPip: 10,
     jackpot: 80,
   },
+  seamTwin: {
+    name: 'Split Disc',
+    price: 5,
+    symbol: '⑂',
+    summary: 'Cross from blue to red to split. Both discs rise and score. Once per drop.',
+    riseSpeed: 175,
+    leadSpeed: 185,
+    twinSpeed: 85,
+  },
+  switchback: {
+    name: 'Switchback',
+    price: 4,
+    symbol: '↔',
+    summary: 'First peg kicks toward the nearer rail. Cross and land for +0.75 mult.',
+    kick: 240,
+    multMilli: 750,
+  },
+  honeycomb: {
+    name: 'Honeycomb',
+    price: 3,
+    symbol: '⬡',
+    summary: 'Land for +8 chips per different peg hit, up to +48.',
+    chips: 8,
+    cells: 6,
+  },
+  deadeye: {
+    name: 'Deadeye',
+    price: 3,
+    symbol: '⊙',
+    summary: 'Land in your starting column for +75 chips. Either end counts.',
+    chips: 75,
+  },
 } as const;
+
 export type DiscId = keyof typeof DISCS;
 export const DISC_IDS = Object.keys(DISCS) as DiscId[];

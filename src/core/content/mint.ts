@@ -59,8 +59,10 @@ export const MINT = {
   /** The rack starts with this many slots and one Bronze chip. */
   startingSlots: 6,
   maxSlots: 12,
-  /** Bronze chips, priced by how many have been bought. */
-  chip: { base: 50, growthMilli: 1200 } satisfies PriceCurve,
+  /** Bronze chips grow quadratically because every new tier doubles the number needed. */
+  chip: { base: 50, firstIncrease: 10, increasePerPurchase: 8 },
+  /** One brass fee per pair, indexed by the tier of the two input coins. */
+  mergeFees: [100, 1_000, 12_500, 200_000, 2_500_000, 25_000_000, 200_000_000, 1_000_000_000],
   /** Each slot past the starting ones. */
   slot: { base: 500, growthMilli: 2500 } satisfies PriceCurve,
   /** The hopper drops a chip every `intervalMs`, shortened by `stepMilli` per level. */
@@ -70,12 +72,12 @@ export const MINT = {
     maxLevel: 10,
     unlockLevel: 2,
     intervalMs: 2400,
-    stepMilli: 880,
+    stepMilli: 960,
   } satisfies UpgradeDef & { intervalMs: number; stepMilli: number },
   /** Polish adds `bonusMilli` to the brass of every drop per level. */
   polish: {
     base: 1000,
-    growthMilli: 2600,
+    growthMilli: 1500,
     maxLevel: 20,
     unlockLevel: 4,
     bonusMilli: 200,
@@ -105,12 +107,14 @@ export const MINT = {
   },
   /** Most chips in the air at once. The hopper waits while this many are. */
   maxAirborne: 8,
+  /** Rest after landing, in rack tier order (Bronze through Möbius). */
+  cooldownMs: [3000, 5000, 7000, 10000, 13000, 16000, 20000, 24000, 32000],
   /** Mint drops play back this much faster than a Contract's 1×. */
   flightSpeed: 1.25,
 } as const;
 
 /** Lifetime brass needed to reach each level: index 0 is level 1. */
 export const MINT_LEVELS: readonly number[] = [
-  0, 150, 600, 2_500, 10_000, 40_000, 150_000, 500_000, 1_500_000, 5_000_000, 15_000_000,
-  50_000_000, 150_000_000, 500_000_000, 1_500_000_000,
+  0, 150, 600, 2_500, 10_000, 40_000, 150_000, 500_000, 1_500_000, 5_000_000, 10_000_000,
+  20_000_000, 40_000_000, 80_000_000, 160_000_000,
 ];

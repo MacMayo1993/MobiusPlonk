@@ -5,6 +5,7 @@ import {
   AIM,
   buildPegs,
   chuteX,
+  jackpotBin,
   edgeSockets,
   FACING_VECTORS,
   HAZARDS,
@@ -26,10 +27,13 @@ import {
   type Side,
   type StampId,
 } from '../core/index.ts';
+import type { Arrow, FieldSpec } from '../core/index.ts';
 import type { ChipFinish } from './finishes.ts';
 import { SLAB_Z, type CabinetFrame } from './coords.ts';
 import { CHIP_GROW, DISC_Z } from './discsView.ts';
+import { createBinPulses } from './fx/binPulses.ts';
 import { createPegFlares } from './fx/pegFlares.ts';
+import { createPegIcons } from './fx/pegIcons.ts';
 import { createPegMarks, type PegMark } from './fx/pegMarks.ts';
 import { createSealRings } from './fx/sealRings.ts';
 import { brassMaterial, caseMaterial, gunmetalMaterial, steelMaterial } from './materials.ts';
@@ -63,6 +67,7 @@ export interface CabinetView {
   readonly root: THREE.Group;
   /** Hang the idle disc over a chute (the Mint, the title screen). */
   setSelectedChute(index: number): void;
+  showMintChute(visible: boolean): void;
   /** The drop meter along the launch line (a Contract while aiming); null hides it. */
   setMeter(zones: readonly MeterZone[] | null): void;
   /** Hang the idle disc at a meter position. */
@@ -91,6 +96,10 @@ export interface CabinetView {
    */
   flashPeg(pegId: number, strength?: number, knock?: THREE.Vector3): void;
   flashRail(side: Side, colour: number, strength?: number): void;
+  glintSteel(pegId: number, face: 0 | 1, rim: { x: number; y: number }): void;
+  setJackpots(pots: Readonly<Record<number, number>>): void;
+  pulseJackpot(pegId: number, bin: number): void;
+  clearJackpotPulses(): void;
   flashBin(row: BinRow, index: number): void;
   /** 0 = at rest, 1 = a disc is on the band: the glass and the room behind it light up. */
   setBacklight(amount: number): void;
@@ -106,6 +115,15 @@ export interface CabinetView {
   setHover(pegIds: readonly number[], part: PartId | null): void;
   /** Highlight an inspected or hovered peg and draw sight-lines to the pegs it interacts with. */
   setInspect(pegId: number | null, targets?: readonly number[], colour?: number): void;
+  /** While placing a field part: its reach and (Seam Magnet) kick, drawn at the socket. Null clears. */
+  setFieldPreview(
+    preview: {
+      readonly pegId: number;
+      readonly colour: number;
+      readonly field: { readonly spec: FieldSpec; readonly arrow: Arrow };
+      readonly kick?: Arrow;
+    } | null,
+  ): void;
   update(dt: number): void;
 }
 
@@ -133,7 +151,11 @@ interface Bin {
   lit: boolean;
   target: boolean;
   readonly tile: THREE.MeshStandardMaterial;
+  readonly bevel: THREE.MeshPhysicalMaterial;
+  readonly mist: THREE.MeshBasicMaterial;
   readonly centre: THREE.Vector3;
+  /** World Y of the inner glass lip where directional impact pulses launch. */
+  readonly lipY: number;
   /** The payout colour the glass lights up in when a chip lands. */
   readonly light: number;
   glow: number;
@@ -187,7 +209,9 @@ const GLASS_ROUGH = 0.5;
 /** Deep smoked optical charcoal at rest; lerps to pure clear glass during a traversal reveal. */
 const GLASS_TINT = new THREE.Color(0x181c24);
 const WHITE = new THREE.Color(0xffffff);
-const BIN_REST = 0.28;
+const BIN_REST = 0.14;
+/** Diffused translucent chamber mist behind each etched numeral (Mockup B toned down 33%). */
+const BIN_MIST_REST = 0.16;
 
 const BIN_LIGHT: Record<BinSpec['effect']['kind'], number> = {
   mult: FACE_GLOW[1],
@@ -411,13 +435,13 @@ export function createCabinetView(
     roughness: 0.045,
     roughnessMap: coverRoughMap,
     transparent: true,
-    opacity: 0.055,
+    opacity: 0.032,
     reflectivity: 0.92,
     clearcoat: 1,
     clearcoatRoughness: 0.035,
     ior: 1.54,
     specularIntensity: 1,
-    envMapIntensity: 1.75,
+    envMapIntensity: 1.45,
     depthWrite: false,
   });
   // A pane is read from its edges: seen through its thickness, glass is green-cyan and far
@@ -648,6 +672,8 @@ export function createCabinetView(
   const pegMarks = createPegMarks(pegPositions, capRadius * 1.12, crownZ + 0.02);
   // Animated glowing dashed seal rings round stamped pegs.
   const sealRings = createSealRings(pegPositions, capRadius);
+  // Crisp horological vector cap icons for all 44 parts and 3 hazards (1 draw call).
+  const pegIcons = createPegIcons(pegs.length, capRadius);
   // Persistent luminous threads linking installed Stitch Pair & Wormhole Pair sockets.
   const pairThreads = new THREE.Group();
   pairThreads.renderOrder = 13;
@@ -665,6 +691,7 @@ export function createCabinetView(
     diamondJewels,
     splitJewels,
     gateRings,
+    pegIcons.mesh,
     halos,
     flares.root,
     pegMarks.root,
@@ -708,6 +735,16 @@ export function createCabinetView(
   const markFor = (id: number): PegMark | null => {
     const part = parts[id];
     const hazard = part ? undefined : hazards[id];
+    if (part === 'seamMagnet') {
+      const peg = pegs[id]!;
+      return {
+        kind: 'conePull',
+        colour: PART_COLORS.seamMagnet,
+        radius: len(PARTS.seamMagnet.params.fieldRadius),
+        // Pull cone opens inward from the nearer rail toward the centre of the board.
+        angle: peg.x * 2 < cabinet.width ? 0 : Math.PI,
+      };
+    }
     if (part === 'vaneMagnet') {
       const peg = pegs[id]!;
       const facing = facings[id] ?? (peg.x * 2 < cabinet.width ? 6 : 2);
@@ -897,6 +934,26 @@ export function createCabinetView(
     );
     gateRings.setMatrixAt(id, matrix);
 
+    // Engraved horological cap emblem floating cleanly on top of every upgraded part or hazard.
+    const iconId = part ?? hazard ?? null;
+    if (iconId) {
+      const iconZ =
+        look === 'ring'
+          ? gateTube * 2 + 0.015
+          : (jewelZ + bezelDepth * 0.36) * heightScale + capRadius * 0.56 * pop + 0.01;
+      const iconAt = lift.set(0, 0, iconZ).applyQuaternion(tilt).add(base);
+      let spin = 0;
+      if (part === 'vaneMagnet') {
+        const peg = pegs[id]!;
+        const facing = facings[id] ?? (peg.x * 2 < cabinet.width ? 6 : 2);
+        const arrow = FACING_VECTORS[facing]!;
+        spin = Math.atan2(-arrow.y, arrow.x);
+      }
+      pegIcons.set(id, iconId, iconAt, tilt, pop * (look === 'ring' ? 0.85 : 1), spin);
+    } else {
+      pegIcons.set(id, null, base, tilt, 0);
+    }
+
     // Rest presence on smoked glass: plain steel pins stay quiet, upgraded parts wear a soft
     // horological jewel underglow (brighter on Rare parts), swelling cleanly on impact.
     const restHalo = part
@@ -908,7 +965,7 @@ export function createCabinetView(
       : hazard
         ? 0.34
         : 0;
-    const halo = Math.max(restHalo, 0.86 * Math.sqrt(heat));
+    const halo = part || hazard ? Math.max(restHalo, 0.86 * Math.sqrt(heat)) : 0;
     matrix.compose(toWorld(pegs[id]!.x, pegs[id]!.y, 0.012), quaternion, scale.setScalar(halo));
     halos.setMatrixAt(id, matrix);
     halos.setColorAt(id, colour.setHex(pegGlowHex(id)));
@@ -927,6 +984,7 @@ export function createCabinetView(
     diamondJewels.instanceMatrix.needsUpdate = true;
     splitJewels.instanceMatrix.needsUpdate = true;
     gateRings.instanceMatrix.needsUpdate = true;
+    pegIcons.flush();
     halos.instanceMatrix.needsUpdate = true;
     if (posts.instanceColor) posts.instanceColor.needsUpdate = true;
     if (roundBezels.instanceColor) roundBezels.instanceColor.needsUpdate = true;
@@ -942,73 +1000,90 @@ export function createCabinetView(
   for (const peg of pegs) placePeg(peg.id);
   refreshPegs();
 
-  // Bins: tinted glass cells between brass blades, each with a DOM label. No strip along the
-  // floor: the colour lives in the glass, and a landing lights it from inside.
+  // Bins: transparent optical glass blocks with cut-glass edge refraction, diagonal sheen,
+  // 4 machined steel corner rivets, and a soft diffused chamber mist behind each Monoton numeral.
   const binWidth = len(playWidth(cabinet) / cabinet.bins.length);
   const bins: Record<BinRow, Bin[]> = { top: [], bottom: [] };
-  // Keep painted reflections near zero so the smoked glass bins read from real PBR light.
-  const reflection = wash(0xffffff, 0.04, slabReflectionTexture());
+  const pulseGeometry = new THREE.SphereGeometry(0.065, 12, 8);
+  const pulseMaterial = new THREE.MeshBasicMaterial({
+    color: 0x86c9ff,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const jackpotPulses: { mesh: THREE.Mesh; pegId: number; bin: number; progress: number }[] = [];
+  const reflection = wash(0xeaf6ff, 0.16, slabReflectionTexture());
+  const rivetGeometry = new THREE.SphereGeometry(0.015, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  rivetGeometry.rotateX(Math.PI / 2);
+  const rivetMetal = steelMaterial();
+  rivetMetal.color.setHex(0xcfd8e6);
+  rivetMetal.roughness = 0.2;
+  const rivetCoords: [number, number][] = [];
   const addBinRow = (row: BinRow, specs: readonly BinSpec[], top: number, bottom: number): void => {
     const height = len(bottom - top);
     const centreY = toWorld(0, (top + bottom) / 2).y;
-    const mouthY = toWorld(0, row === 'bottom' ? top : bottom).y;
-    const inward = row === 'bottom' ? 1 : -1;
-    const bladeGeometry = new THREE.BoxGeometry(0.026, height, 0.13);
-    // Cut corners and polished bevels catch the room light even from straight on.
-    const bevel = 0.022;
-    const w = binWidth / 2 - bevel - 0.018;
-    const h = height / 2 - bevel - 0.016;
-    const corner = 0.055;
+    // Bigger, rounded-corner transparent optical glass blocks with subtle air gaps (no brass cage).
+    const bevel = 0.024;
+    const w = binWidth / 2 - bevel - 0.01;
+    const h = height / 2 - bevel - 0.004;
+    const r = 0.048;
     const outline = new THREE.Shape();
-    outline.moveTo(-w + corner, -h);
-    outline.lineTo(w - corner, -h);
-    outline.lineTo(w, -h + corner);
-    outline.lineTo(w, h - corner);
-    outline.lineTo(w - corner, h);
-    outline.lineTo(-w + corner, h);
-    outline.lineTo(-w, h - corner);
-    outline.lineTo(-w, -h + corner);
+    outline.moveTo(-w + r, -h);
+    outline.lineTo(w - r, -h);
+    outline.quadraticCurveTo(w, -h, w, -h + r);
+    outline.lineTo(w, h - r);
+    outline.quadraticCurveTo(w, h, w - r, h);
+    outline.lineTo(-w + r, h);
+    outline.quadraticCurveTo(-w, h, -w, h - r);
+    outline.lineTo(-w, -h + r);
+    outline.quadraticCurveTo(-w, -h, -w + r, -h);
     outline.closePath();
     const tileGeometry = new THREE.ExtrudeGeometry(outline, {
       depth: SLAB_Z - 2 * bevel,
       bevelThickness: bevel,
       bevelSize: bevel,
-      bevelSegments: 1,
+      bevelSegments: 2,
     });
     const edgeGlass = new THREE.MeshPhysicalMaterial({
-      color: 0x2a3440,
-      clearcoat: 0.7,
-      roughness: 0.18,
+      color: 0xaad8e6,
+      clearcoat: 1,
+      clearcoatRoughness: 0.05,
+      roughness: 0.1,
+      ior: 1.54,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.48,
       depthWrite: false,
     });
-    const reflectionGeometry = new THREE.PlaneGeometry(2 * w, 2 * h);
+    const reflectionGeometry = new THREE.PlaneGeometry(2 * w + bevel, 2 * h + bevel);
+    const mistGeometry = new THREE.PlaneGeometry((2 * w + bevel) * 1.04, (2 * h + bevel) * 1.04);
+    const rivetDx = w - 0.022;
+    const rivetDy = h - 0.022;
     specs.forEach((bin, i) => {
       const x = -halfWidth + (i + 0.5) * binWidth;
       const light = BIN_LIGHT[bin.effect.kind];
-      // Restrained smoked glass at rest (~25% payout tint) so the base board stays calm and
-      // architectural; landing in a bin lights the cell up brightly from inside.
-      const tint = new THREE.Color(0x1a1f28).lerp(new THREE.Color(light), 0.25);
+      // Clear colorless optical glass so the Möbius band reads cleanly through; only the etched
+      // numeral and its soft diffused back-mist carry payout colour.
       const tile = new THREE.MeshPhysicalMaterial({
-        color: tint,
+        color: 0xdff2ff,
         metalness: 0,
-        roughness: 0.1,
-        transmission: 0.42,
-        thickness: 0.18,
-        ior: 1.5,
-        attenuationColor: new THREE.Color(light),
-        attenuationDistance: 1.15,
-        specularIntensity: 0.85,
-        clearcoat: 0.85,
-        clearcoatRoughness: 0.06,
+        roughness: 0.06,
+        transmission: 0.76,
+        thickness: 0.22,
+        ior: 1.52,
+        specularIntensity: 1,
+        clearcoat: 1,
+        clearcoatRoughness: 0.04,
         transparent: true,
         opacity: BIN_REST,
         depthWrite: false,
       });
-      const panel = new THREE.Mesh(tileGeometry, [tile, edgeGlass]);
+      const bevelGlass = edgeGlass.clone();
+      const panel = new THREE.Mesh(tileGeometry, [tile, bevelGlass]);
       panel.position.set(x, centreY, bevel);
       panel.renderOrder = 12;
+      const mistMat = wash(0xeaf4ff, BIN_MIST_REST, glow);
+      const mist = new THREE.Mesh(mistGeometry, mistMat);
+      mist.position.set(x, centreY, SLAB_Z * 0.55);
+      mist.renderOrder = 11;
       const glint = new THREE.Mesh(reflectionGeometry, reflection);
       glint.position.set(x, centreY, SLAB_Z + 0.001);
       glint.renderOrder = 13;
@@ -1016,32 +1091,43 @@ export function createCabinetView(
       label.className = `bin-label bin-${bin.effect.kind}`;
       label.textContent = bin.label;
       const tag = new CSS2DObject(label);
-      tag.position.set(0, -inward * height * 0.08, SLAB_Z - bevel + 0.004);
+      tag.position.set(0, 0, SLAB_Z - bevel + 0.006);
       panel.add(tag);
-      root.add(panel, glint);
+      root.add(mist, panel, glint);
+      for (const sx of [-1, 1]) {
+        for (const sy of [-1, 1]) rivetCoords.push([x + sx * rivetDx, centreY + sy * rivetDy]);
+      }
       bins[row].push({
         tile,
+        bevel: bevelGlass,
+        mist: mistMat,
         label,
         lit: false,
         target: false,
         centre: new THREE.Vector3(x, centreY, DISC_Z),
+        lipY: toWorld(0, row === 'bottom' ? top : bottom).y,
         light,
         glow: 0,
       });
-      if (i > 0) {
-        const blade = shadowed(new THREE.Mesh(bladeGeometry, brass));
-        blade.position.set(-halfWidth + i * binWidth, centreY, 0.065);
-        root.add(blade);
-      }
     });
-    const lip = shadowed(new THREE.Mesh(new THREE.BoxGeometry(boardWidth, 0.024, 0.13), brass));
-    lip.position.set(0, mouthY, 0.065);
-    root.add(lip);
   };
   addBinRow('bottom', cabinet.bins, cabinet.binTop, cabinet.binBottom);
   if (cabinet.topBins) {
     addBinRow('top', cabinet.topBins.bins, cabinet.topBins.top, cabinet.topBins.bottom);
   }
+  const binRivets = new THREE.InstancedMesh(rivetGeometry, rivetMetal, rivetCoords.length);
+  const rivetMat = new THREE.Matrix4();
+  rivetCoords.forEach(([rx, ry], i) => {
+    rivetMat.makeTranslation(rx, ry, SLAB_Z - 0.002);
+    binRivets.setMatrixAt(i, rivetMat);
+  });
+  binRivets.instanceMatrix.needsUpdate = true;
+  binRivets.renderOrder = 14;
+  root.add(binRivets);
+
+  const playfieldSpan = len(cabinet.binTop - (cabinet.topBins?.bottom ?? cabinet.launchY));
+  const binPulses = createBinPulses(binWidth, playfieldSpan * 0.48);
+  root.add(binPulses.root);
 
   // The drop meter: a strip printed along the launch line, redrawn for each drop's zones.
   const meterLeft = toWorld(meterX(cabinet, 0), cabinet.launchY, 0);
@@ -1063,18 +1149,21 @@ export function createCabinetView(
   let idleFinish: ChipFinish | undefined;
   let idleDiscs = Array.from({ length: IDLE_MAX }, () => options.makeDisc());
   let idleCount = 1;
+  let meterActive = false;
   const idleSpacing = len(2 * PHYSICS.hopperOffset);
   const placeIdleDiscs = (): void => {
     idleDiscs.forEach((disc, i) => {
-      disc.visible = i < idleCount;
+      disc.visible = !meterActive && i < idleCount;
       disc.position.x = (2 * i - (idleCount - 1)) * (idleSpacing / 2);
     });
+    idleHalo.visible = !meterActive;
   };
   const beamLength = len(cabinet.binTop - cabinet.launchY);
-  const beamMaterial = wash(FACE_GLOW[0], 0.16, beamTexture());
+  const beamTopExtend = len(cabinet.launchY - (cabinet.topBins?.top ?? 0) + 76);
+  const beamMaterial = wash(FACE_GLOW[0], 0.22, beamTexture());
   const beamRest = new THREE.Color(FACE_GLOW[0]);
   const beam = new THREE.Mesh(
-    new THREE.PlaneGeometry(len(cabinet.discRadius * 1.6), beamLength),
+    new THREE.PlaneGeometry(len(cabinet.discRadius * 1.8), beamLength),
     beamMaterial,
   );
   beam.renderOrder = 15;
@@ -1083,10 +1172,26 @@ export function createCabinetView(
   idleHalo.renderOrder = 30;
   const idle = new THREE.Group();
   idle.add(...idleDiscs, beam, idleHalo);
+  const syncBeamGeometry = (): void => {
+    const totalLen = meterActive ? beamLength + beamTopExtend : beamLength;
+    beam.scale.y = totalLen / beamLength;
+    beam.position.set(0, (meterActive ? beamTopExtend : 0) / 2 - beamLength / 2, 0.003 - DISC_Z);
+  };
   placeIdleDiscs();
-  beam.position.set(0, -beamLength / 2, 0.003 - DISC_Z);
+  syncBeamGeometry();
   idleHalo.position.z = 0.004 - DISC_Z;
   root.add(idle);
+  // Two brass guide rails form an open throat directly above the release point.
+  const mintChute = new THREE.Group();
+  const jaw = new THREE.BoxGeometry(len(3), len(16), len(6));
+  for (const side of [-1, 1]) {
+    const guide = new THREE.Mesh(jaw, brass);
+    guide.position.set(side * len(cabinet.discRadius + 5), len(7), 0);
+    guide.rotation.z = -side * 0.32;
+    mintChute.add(guide);
+  }
+  mintChute.visible = false;
+  root.add(mintChute);
   let idleZone: MeterZoneKind | null = null;
 
   // Placement: socket rings, a hover ring with a preview jewel, and the Stitch Pair thread.
@@ -1169,6 +1274,15 @@ export function createCabinetView(
   };
   root.add(inspectRing, inspectLines);
 
+  // Placement preview of a field part: where it pulls (inner disc + cone) and a Seam Magnet's kick.
+  const fieldPreview = new THREE.Group();
+  fieldPreview.renderOrder = 30;
+  root.add(fieldPreview);
+  const clearFieldPreview = (): void => {
+    for (const child of fieldPreview.children as THREE.Mesh[]) child.geometry.dispose();
+    clearGroup(fieldPreview);
+  };
+
   const tint = (mesh: THREE.Mesh, hex: number): void => {
     (mesh.material as THREE.MeshBasicMaterial).color.setHex(hex);
   };
@@ -1183,9 +1297,18 @@ export function createCabinetView(
     root,
     setSelectedChute(index) {
       idle.position.copy(toWorld(chuteX(cabinet, index), cabinet.launchY, DISC_Z));
+      mintChute.position.copy(idle.position);
+    },
+    showMintChute(visible) {
+      mintChute.visible = visible;
     },
     setMeter(zones) {
-      meter.visible = zones !== null;
+      meterActive = zones !== null;
+      // The Contract drop bar now lives directly above the cabinet with the chip riding on it,
+      // so hide the duplicate in-board meter & chip and extend the aim beam up to the top chip.
+      meter.visible = false;
+      placeIdleDiscs();
+      syncBeamGeometry();
       if (!zones) return;
       meterMaterial.map?.dispose();
       meterMaterial.map = meterTexture(zones, AIM.span);
@@ -1265,7 +1388,9 @@ export function createCabinetView(
           glyph.textContent = symbol;
           label.append(glyph);
           const badge = new CSS2DObject(label);
-          badge.position.copy(pegPositions[peg.id]!).setZ(crownZ + 0.09);
+          badge.position
+            .copy(pegPositions[peg.id]!)
+            .add(new THREE.Vector3(0, -capRadius * 1.18, crownZ + 0.1));
           root.add(badge);
           badges.set(peg.id, badge);
         }
@@ -1306,8 +1431,10 @@ export function createCabinetView(
     setFacing(facing) {
       for (const peg of pegs) {
         facings[peg.id] = facing.get(peg.id);
+        placePeg(peg.id);
         pegMarks.set(peg.id, markFor(peg.id));
       }
+      refreshPegs();
     },
     setHazards(next) {
       for (const peg of pegs) {
@@ -1351,7 +1478,8 @@ export function createCabinetView(
       if (!at) return;
       pegHeat[pegId] = Math.max(pegHeat[pegId]!, strength);
       const glowsAs = parts[pegId] || hazards[pegId];
-      flares.flare(pegId, glowsAs ? pegGlowHex(pegId) : PALETTE.flare, strength);
+      if (glowsAs) flares.flare(pegId, pegGlowHex(pegId), strength);
+      else flares.flare(pegId, 0xfff1cb, strength, { x: -1, y: -1 });
       if (!knock || options.prefs.reducedMotion) return;
       const dx = at.x - knock.x;
       const dy = at.y - knock.y;
@@ -1369,6 +1497,40 @@ export function createCabinetView(
       rail.haloMaterial.color.setHex(hex);
       lastExit.setHex(hex);
     },
+    glintSteel(pegId, face, rim) {
+      flares.flare(pegId, FACE_GLOW[face], 1, rim);
+    },
+    setJackpots(pots) {
+      cabinet.bins.forEach((spec, i) => {
+        if (spec.effect.kind !== 'chips') return;
+        const total = pots[i] ?? 0;
+        const label = bins.bottom[i]!.label;
+        label.textContent = total ? `+${spec.effect.chips + total}` : spec.label;
+        label.classList.toggle('jackpot-charged', total > 0);
+      });
+    },
+    pulseJackpot(pegId, bin) {
+      if (options.prefs.reducedMotion) {
+        bins.bottom[bin]!.glow = 0.6;
+        return;
+      }
+      let pulse = jackpotPulses.find((p) => !p.mesh.visible);
+      if (!pulse) {
+        const mesh = new THREE.Mesh(pulseGeometry, pulseMaterial);
+        mesh.renderOrder = 45;
+        root.add(mesh);
+        pulse = { mesh, pegId, bin, progress: 0 };
+        jackpotPulses.push(pulse);
+      }
+      pulse.pegId = pegId;
+      pulse.bin = bin;
+      pulse.progress = 0;
+      pulse.mesh.position.copy(pegPositions[pegId]!).setZ(crownZ + 0.04);
+      pulse.mesh.visible = true;
+    },
+    clearJackpotPulses() {
+      for (const pulse of jackpotPulses) pulse.mesh.visible = false;
+    },
     flashBin(row, index) {
       const bin = bins[row][index];
       if (!bin) return;
@@ -1377,6 +1539,7 @@ export function createCabinetView(
       bin.label.classList.remove('is-hit');
       void bin.label.offsetWidth;
       bin.label.classList.add('is-hit');
+      binPulses.fire(bin.centre.x, bin.lipY, row === 'bottom' ? 1 : -1, bin.light);
     },
     setBacklight(amount) {
       backlight = amount;
@@ -1404,6 +1567,9 @@ export function createCabinetView(
       sealRings.set(next);
     },
     setHover(pegIds, part) {
+      const peg = pegIds[0] === undefined ? undefined : pegs[pegIds[0]];
+      const target = part === 'jackpotPeg' && peg ? jackpotBin(cabinet, peg.x) : null;
+      bins.bottom.forEach((bin, i) => bin.label.classList.toggle('jackpot-target', i === target));
       const look = partLook(part ?? undefined);
       hoverRings.forEach((hover, i) => {
         const id = part ? pegIds[i] : undefined;
@@ -1427,6 +1593,49 @@ export function createCabinetView(
         thread.rotation.z = Math.atan2(to.y - from.y, to.x - from.x);
       }
     },
+    setFieldPreview(preview) {
+      clearFieldPreview();
+      if (!preview || !pegPositions[preview.pegId]) return;
+      const at = pegPositions[preview.pegId]!;
+      const hex = preview.colour;
+      const add = (geometry: THREE.BufferGeometry, opacity: number, z: number): void => {
+        const mesh = new THREE.Mesh(geometry, lit(hex, opacity));
+        mesh.position.copy(at).setZ(z);
+        mesh.renderOrder = 30;
+        fieldPreview.add(mesh);
+      };
+      const { spec, arrow } = preview.field;
+      const radius = len(spec.radius);
+      if (spec.coneMinDot === undefined) {
+        add(new THREE.CircleGeometry(radius, 64), 0.16, 0.03);
+        add(new THREE.RingGeometry(radius - 0.02, radius, 64), 0.7, 0.031);
+      } else {
+        // The board's y grows downward; the world's grows up.
+        const angle = Math.atan2(-arrow.y, arrow.x);
+        const half = Math.acos(Math.max(-1, Math.min(1, spec.coneMinDot)));
+        const inner = len(spec.innerRadius ?? 0);
+        if (inner > 0) add(new THREE.CircleGeometry(inner, 48), 0.16, 0.03);
+        add(new THREE.RingGeometry(inner, radius, 48, 1, angle - half, half * 2), 0.18, 0.03);
+        add(
+          new THREE.RingGeometry(radius - 0.02, radius, 48, 1, angle - half, half * 2),
+          0.75,
+          0.031,
+        );
+      }
+      if (preview.kick) {
+        const kick = preview.kick;
+        const angle = Math.atan2(-kick.y, kick.x);
+        const length = capRadius * 4;
+        const shaft = new THREE.PlaneGeometry(length, 0.035);
+        shaft.translate(length / 2, 0, 0);
+        shaft.rotateZ(angle);
+        add(shaft, 0.95, 0.034);
+        const head = new THREE.CircleGeometry(capRadius * 0.7, 3);
+        head.translate(length, 0, 0);
+        head.rotateZ(angle);
+        add(head, 0.95, 0.034);
+      }
+    },
     setInspect(pegId, targets = [], colourHex = PALETTE.brass) {
       clearGroup(inspectLines);
       if (pegId === null || !pegPositions[pegId]) {
@@ -1442,6 +1651,17 @@ export function createCabinetView(
       }
     },
     update(dt) {
+      for (const pulse of jackpotPulses) {
+        if (!pulse.mesh.visible) continue;
+        pulse.progress = Math.min(1, pulse.progress + dt / 0.32);
+        const target = bins.bottom[pulse.bin]!;
+        pulse.mesh.position.lerpVectors(pegPositions[pulse.pegId]!, target.centre, pulse.progress);
+        pulse.mesh.position.z = crownZ + 0.04;
+        if (pulse.progress === 1) {
+          pulse.mesh.visible = false;
+          target.glow = Math.max(target.glow, 0.65);
+        }
+      }
       clock += dt;
       if (marks.length > 0) {
         const pulse = options.prefs.reducedMotion ? 1 : 0.7 + 0.3 * Math.sin(clock * 4);
@@ -1469,6 +1689,7 @@ export function createCabinetView(
       flares.update(dt, !options.prefs.reducedMotion);
       pegMarks.update(dt, options.prefs.reducedMotion);
       sealRings.update(dt, options.prefs.reducedMotion);
+      binPulses.update(dt, options.prefs.reducedMotion);
 
       for (const rail of Object.values(rails)) {
         rail.glow = Math.max(0, rail.glow - dt * 1.8);
@@ -1479,19 +1700,31 @@ export function createCabinetView(
       for (const row of ['top', 'bottom'] as const) {
         for (const bin of bins[row]) {
           bin.glow = Math.max(0, bin.glow - dt * 1.2);
-          bin.tile.opacity = Math.min(
-            1,
-            BIN_REST + bin.glow * 0.45 + (bin.target ? 0.2 : bin.lit ? 0.1 : 0),
-          );
-          // At rest, a part's mark (gold target, green house claim) or nothing; on a landing,
-          // the payout colour lights the glass from inside and fades back to the mark.
-          const markHex = bin.target ? 0xe6af28 : bin.lit ? 0x48bba0 : 0x000000;
-          const markStrength = bin.target ? 0.65 : bin.lit ? 0.32 : 0;
           const flash = bin.glow * bin.glow;
+          bin.tile.opacity = Math.min(
+            0.52,
+            BIN_REST + flash * 0.28 + (bin.target ? 0.1 : bin.lit ? 0.06 : 0),
+          );
+          bin.mist.color
+            .setHex(0xeaf4ff)
+            .lerp(_binLight.setHex(bin.light), Math.min(1, bin.glow * 1.4));
+          bin.mist.opacity = Math.min(
+            0.54,
+            BIN_MIST_REST + flash * 0.36 + (bin.target ? 0.12 : bin.lit ? 0.06 : 0),
+          );
+          if (bin.glow <= 0.02 && bin.label.classList.contains('is-hit')) {
+            bin.label.classList.remove('is-hit');
+          }
+          // At rest, pure clear optical glass (or target/house highlight); on landing, the payout
+          // colour refracts briefly through the cut glass rim.
+          const markHex = bin.target ? 0xe6af28 : bin.lit ? 0x48bba0 : 0x000000;
+          const markStrength = bin.target ? 0.55 : bin.lit ? 0.28 : 0;
           _binMark.setHex(markHex).multiplyScalar(markStrength);
           _binLight.setHex(bin.light).multiplyScalar(flash * BIN_FLASH);
-          bin.tile.emissive.copy(_binMark).add(_binLight);
+          bin.tile.emissive.copy(_binMark).add(_binLight).multiplyScalar(0.5);
           bin.tile.emissiveIntensity = 1;
+          bin.bevel.emissive.copy(_binMark).add(_binLight).multiplyScalar(0.85);
+          bin.bevel.opacity = 0.48 + 0.38 * flash;
         }
       }
 

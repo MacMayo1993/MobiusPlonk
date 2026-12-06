@@ -1,10 +1,13 @@
 import { el, score } from './dom.ts';
+import { sourceMark } from './pegMark.ts';
 
 /** One source on the live line or the receipt: a swatch, its name and what it added. */
 export interface SourceChip {
   readonly label: string;
   readonly colour: string;
   readonly text: string;
+  /** The source's id (part:mint), for the peg symbol a part or hazard shows. */
+  readonly id?: string;
 }
 
 export interface ReceiptRow extends SourceChip {
@@ -29,9 +32,15 @@ export const signedScore = (n: number): string =>
 
 export function sourceChip(chip: SourceChip, extra?: string): HTMLElement {
   const node = el('span', 'source-chip');
+  // The swatch, or the peg symbol in its place, sits on the source's colour.
+  node.style.setProperty('--swatch', chip.colour);
   const swatch = el('i', 'source-swatch');
-  swatch.style.setProperty('--swatch', chip.colour);
-  node.append(swatch, el('b', 'source-name', chip.label), el('span', 'source-text', chip.text));
+  // A part or hazard shows its peg's symbol, the same one it wears on the cabinet.
+  node.append(
+    sourceMark(chip.id) ?? swatch,
+    el('b', 'source-name', chip.label),
+    el('span', 'source-text', chip.text),
+  );
   if (extra) node.append(el('span', 'source-worth', extra));
   return node;
 }

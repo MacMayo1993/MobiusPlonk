@@ -2,15 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   PHYSICS,
   STARTER_CABINET as cabinet,
+  playWidth,
   simulateDrop,
   type LedgerEvent,
 } from '../core/index.ts';
 import type { DiscState } from './discsView.ts';
+import { SETTLE_TICKS, prepareTracks, sampleLanding } from './dropTracks.ts';
 import { createFlights, LANE_STRIDE } from './flights.ts';
 import { createPlayback } from './playback.ts';
 import { NEGA_FINISH } from './palette.ts';
 
-const drop = simulateDrop({ cabinet, placements: new Map(), x: 90, discs: 2, seed: 0 });
+const drop = simulateDrop({ cabinet, placements: new Map(), x: 90, discs: 2, seed: 1 });
 const bins = drop.ledger.filter((e) => e.kind === 'bin');
 function scene() {
   let shown: readonly DiscState[] = [];
@@ -23,6 +25,51 @@ function scene() {
 }
 
 describe('payout slab landings', () => {
+  it('hands off once at the chute and takes the finished chip back into the Mint hopper', () => {
+    const view = scene();
+    const flights = createFlights(view, cabinet);
+    const events = vi.fn();
+    const land = vi.fn();
+    flights.launch(drop, 0, { onEvent: events, onLand: land, returnsToHopper: true }, 0.42);
+    flights.update(0.3, 1);
+    expect(view.shown()).toEqual([]);
+    expect(events).not.toHaveBeenCalled();
+    flights.update(0.13, 1);
+    expect(view.shown().length).toBeGreaterThan(0);
+    flights.update(drop.ticks / PHYSICS.tickHz + 1, 1);
+    expect(land).toHaveBeenCalledOnce();
+    expect(view.shown()).toEqual([]);
+    expect(flights.count()).toBe(0);
+  });
+
+  it('hides the ribbon rider and defers its landing while another Mint drop finishes', () => {
+    const view = scene();
+    const flights = createFlights(view, cabinet);
+    const crossing = drop.ledger.find((event) => event.kind === 'cross')!;
+    let riding = false;
+    const firstLanded = vi.fn();
+    const secondLanded = vi.fn();
+    flights.launch(drop, 0, {
+      onEvent(event) {
+        if (!riding && event.kind === 'cross') {
+          riding = true;
+          return 0.7;
+        }
+      },
+      onLand: firstLanded,
+    });
+    flights.launch(drop, 0, { onEvent: () => {}, onLand: secondLanded });
+    flights.update(drop.ticks / PHYSICS.tickHz + 1, 1);
+    expect(secondLanded).toHaveBeenCalledOnce();
+    expect(firstLanded).not.toHaveBeenCalled();
+    expect(view.shown().some((disc) => disc.id === crossing.discId)).toBe(false);
+    flights.update(0.5, 1);
+    expect(view.shown().some((disc) => disc.id === crossing.discId)).toBe(false);
+    flights.update(drop.ticks / PHYSICS.tickHz + 1, 1);
+    expect(firstLanded).toHaveBeenCalledOnce();
+    expect(view.shown().some((disc) => disc.id === crossing.discId && disc.resting)).toBe(true);
+  });
+
   it('parks each chip as it lands and keeps the round’s chips until the board is swept', () => {
     const view = scene();
     const playback = createPlayback(view, cabinet);
@@ -32,16 +79,20 @@ describe('payout slab landings', () => {
     const early = view.shown().find((d) => d.resting)!;
     expect(early.id).toBe(bins[0]!.discId);
     expect(view.shown().filter((d) => !d.resting)).toHaveLength(1);
-    playback.update(drop.ticks / PHYSICS.tickHz);
-    expect(view.shown()).toContainEqual(early);
+    playback.update((drop.ticks + SETTLE_TICKS) / PHYSICS.tickHz);
     expect(new Set(bins.map((b) => b.row))).toEqual(new Set(['top', 'bottom']));
+    const binWidth = playWidth(cabinet) / cabinet.bins.length;
     for (const bin of bins) {
       const disc = view.shown().find((d) => d.id === bin.discId)!;
       expect(disc).toMatchObject({ face: bin.face, resting: true, finish: NEGA_FINISH });
-      const track = drop.tracks.find((t) => t.discId === bin.discId)!;
-      expect(Math.abs(disc.x - track.xs.at(-1)!)).toBeLessThanOrEqual(cabinet.discRadius);
-      expect(bin.row === 'top' ? disc.y < cabinet.topBins!.bottom : disc.y > cabinet.binTop).toBe(
-        true,
+      const left = cabinet.railLeft + bin.bin * binWidth;
+      expect(disc.x).toBeGreaterThanOrEqual(left + cabinet.discRadius);
+      expect(disc.x).toBeLessThanOrEqual(left + binWidth - cabinet.discRadius);
+      expect(disc.y).toBeCloseTo(
+        bin.row === 'top'
+          ? cabinet.topBins!.top + cabinet.discRadius
+          : cabinet.binBottom - cabinet.discRadius,
+        4,
       );
     }
     // A later drop in the same round leaves the earlier chips where they landed, under disc ids
@@ -127,5 +178,27 @@ describe('payout slab landings', () => {
     expect(view.shown().map((d) => d.finish)).toEqual([1, 1]);
     flights.clear();
     expect(view.shown()).toEqual([]);
+  });
+
+  it('bounces chips inside the slot before settling at the bottom (or top for red top-row chips)', () => {
+    const tracks = prepareTracks(cabinet, drop);
+    for (const bin of bins) {
+      const landing = tracks.find((t) => t.id === bin.discId)!.landing!;
+      const floorY =
+        bin.row === 'top'
+          ? cabinet.topBins!.top + cabinet.discRadius
+          : cabinet.binBottom - cabinet.discRadius;
+      const ys = Array.from(
+        { length: SETTLE_TICKS + 1 },
+        (_, age) => sampleLanding(landing, age).y,
+      );
+      const firstHit = ys.findIndex((y) => Math.abs(y - floorY) < 0.01);
+      expect(firstHit).toBeGreaterThan(0);
+      expect(firstHit).toBeLessThan(SETTLE_TICKS);
+      // Rebounds away from the floor/ceiling after impact before settling flush on it.
+      const rebound = ys.slice(firstHit + 1, SETTLE_TICKS);
+      expect(Math.max(...rebound.map((y) => Math.abs(y - floorY)))).toBeGreaterThan(5);
+      expect(ys.at(-1)).toBeCloseTo(floorY, 4);
+    }
   });
 });

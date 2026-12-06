@@ -8,6 +8,7 @@ export const PHYSICS = {
   /** Horizontal speed kept per tick: the prototype's 0.996 per 1/60 s. sqrt is exact everywhere. */
   dampingPerTick: Math.sqrt(0.996),
   restitution: 0.62,
+  discRestitution: 0.82,
   /** Extra separation after resolving an overlap. */
   separationSlop: 0.5,
   /** Random sideways speed added on each bounce, so discs never balance on a peg. */

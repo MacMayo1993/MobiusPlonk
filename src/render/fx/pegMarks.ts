@@ -9,7 +9,7 @@ import * as THREE from 'three';
  *
  * Normal blending: the room is lit, so a mark is colour laid on the glass, never added light.
  */
-export type MarkKind = 'push' | 'pull' | 'rift' | 'hazard';
+export type MarkKind = 'push' | 'pull' | 'rift' | 'hazard' | 'conePull';
 
 export interface PegMark {
   readonly kind: MarkKind;
@@ -28,7 +28,13 @@ export interface PegMarks {
   update(dt: number, still: boolean): void;
 }
 
-const KIND_INDEX: Record<MarkKind, number> = { push: 1, pull: 2, rift: 3, hazard: 4 };
+const KIND_INDEX: Record<MarkKind, number> = {
+  push: 1,
+  pull: 2,
+  rift: 3,
+  hazard: 4,
+  conePull: 5,
+};
 /** A Black Hole's accretion ring, as a share of a Rift's: the part is drawn smaller. */
 const HOLE_RING_SCALE = 0.85;
 
@@ -61,19 +67,37 @@ const FRAGMENT = /* glsl */ `
     float alpha = 0.0;
     float rim = (1.0 - smoothstep(0.0, 0.025, abs(d - 0.975))) * 0.35;
     if (kind < 1.5) {
-      // Push: chevrons streaming along the arrow, and the arrow itself.
+      // Vane Magnet pull cone: a fan ahead of the arrow with chevrons drawn in, and the arrow.
       vec2 dir = vInfo.yz;
       float s = dot(vUv, dir);
       float side = dot(vUv, vec2(-dir.y, dir.x));
-      // Chevrons point along the arrow: their tips lead, their arms trail behind.
-      float v = fract((s + abs(side) * 0.55) * 2.4 - t * 1.1);
-      float chevron = smoothstep(0.0, 0.06, v) * (1.0 - smoothstep(0.22, 0.3, v));
-      float field = (1.0 - smoothstep(0.55, 1.0, d)) * smoothstep(0.3, 0.42, d);
-      float shaft = (1.0 - smoothstep(0.06, 0.09, abs(side))) *
-        smoothstep(0.3, 0.33, s) * (1.0 - smoothstep(0.66, 0.69, s));
-      float head = (1.0 - smoothstep(0.0, 0.03, abs(side) - (0.97 - s) * 0.85)) *
-        smoothstep(0.64, 0.67, s) * (1.0 - smoothstep(0.95, 0.98, s));
-      alpha = max(max(chevron * field * 0.5, max(shaft, head) * 0.9), rim);
+      float nd = d > 1e-4 ? s / d : 1.0;
+      float inCone = smoothstep(0.48, 0.56, nd);
+      float coneEdge = (1.0 - smoothstep(0.0, 0.045, abs(nd - 0.52))) * smoothstep(0.22, 0.34, d) * (1.0 - smoothstep(0.88, 1.0, d));
+      float coneArc = (1.0 - smoothstep(0.0, 0.032, abs(d - 0.96))) * inCone * 0.45;
+      // Chevrons point at the peg and stream in toward it: the cone pulls. The arrow is the kick.
+      float v = fract((abs(side) * 0.45 - s) * 3.0 - t * 1.35);
+      float chevron = smoothstep(0.0, 0.07, v) * (1.0 - smoothstep(0.24, 0.34, v));
+      float field = (1.0 - smoothstep(0.62, 1.0, d)) * smoothstep(0.22, 0.32, d) * inCone;
+      float wash = field * 0.14;
+      float shaft = (1.0 - smoothstep(0.045, 0.072, abs(side))) *
+        smoothstep(0.22, 0.25, s) * (1.0 - smoothstep(0.56, 0.59, s));
+      float head = (1.0 - smoothstep(0.0, 0.028, abs(side) - (0.78 - s) * 0.8)) *
+        smoothstep(0.54, 0.57, s) * (1.0 - smoothstep(0.76, 0.79, s));
+      alpha = max(max(max(chevron * field * 0.62, wash), max(shaft, head) * 0.92), max(coneEdge * 0.5, coneArc));
+    } else if (kind > 4.5) {
+      // Seam Magnet pull cone: directional fan pulling inward toward the peg.
+      vec2 dir = vInfo.yz;
+      float s = dot(vUv, dir);
+      float nd = d > 1e-4 ? s / d : 1.0;
+      float inCone = smoothstep(0.54, 0.62, nd);
+      float coneEdge = (1.0 - smoothstep(0.0, 0.045, abs(nd - 0.58))) * smoothstep(0.2, 0.32, d) * (1.0 - smoothstep(0.88, 1.0, d));
+      float coneArc = (1.0 - smoothstep(0.0, 0.03, abs(d - 0.96))) * inCone * 0.48;
+      // Curved magnetic flux arcs sweeping INWARD toward d = 0.
+      float wave = fract(d * 3.6 + t * 1.25);
+      float arc = smoothstep(0.0, 0.09, wave) * (1.0 - smoothstep(0.22, 0.34, wave));
+      float field = (1.0 - smoothstep(0.6, 1.0, d)) * smoothstep(0.18, 0.28, d) * inCone;
+      alpha = max(max(arc * field * 0.62, field * 0.14), max(coneEdge * 0.52, coneArc));
     } else if (kind < 3.5) {
       // Pull: spiral arms winding in toward a dark core. A Rift's turn the other way, ragged.
       float rift = step(2.5, kind);

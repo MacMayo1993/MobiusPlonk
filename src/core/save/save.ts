@@ -107,6 +107,15 @@ export function decodeRun(text: string): RunState | null {
       (mem.lastSlab === null || slabOk(mem.lastSlab)) &&
       typeof mem.grounded === 'boolean' &&
       everyIs(mem.lit, slabOk) &&
+      (mem.jackpots === undefined ||
+        (isRecord(mem.jackpots) &&
+          Object.entries(mem.jackpots).every(
+            ([key, amount]) =>
+              String(Number(key)) === key &&
+              cabinet.bins[Number(key)]?.effect.kind === 'chips' &&
+              isCount(amount) &&
+              amount <= PARTS.jackpotPeg.params.cap,
+          ))) &&
       isRecord(mem.pegs) &&
       Object.entries(mem.pegs).every(
         ([key, n]) =>

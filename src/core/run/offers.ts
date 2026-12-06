@@ -4,7 +4,7 @@
  */
 
 import { DRAFT, ECONOMY } from '../content/contract.ts';
-import { DISCS, DISC_IDS, type DiscId } from '../content/discs.ts';
+import { DISCS, DISC_IDS } from '../content/discs.ts';
 import { PARTS, PART_IDS, RARITY_WEIGHTS, type PartId } from '../content/parts.ts';
 import { RELICS, RELIC_IDS, type RelicId } from '../content/relics.ts';
 import { SHOP_STAMPS, STAMPS, STAMP_IDS, type StampId } from '../content/stamps.ts';
@@ -43,12 +43,10 @@ function weightedOrder(rng: Rng): PartId[] {
 
 /**
  * Unified shop category rarity weights:
- * Stamps ("seals") are rarest (10%), then Relics (20%), Discs (24%), and Parts (46%) with their
- * own internal rarity distribution.
+ * Relative weights for the gear slots. The remaining slots offer distinct discs.
  */
 export const SHOP_CATEGORY_WEIGHTS = {
   part: 46,
-  disc: 24,
   relic: 20,
   stamp: 10,
 } as const;
@@ -113,13 +111,14 @@ export function draftOffers(
   };
   if (nextRound === DRAFT.routingRound) guarantee(DRAFT.routing);
   const hasPhysical = placements.some((p) => isIn(DRAFT.physicalRouting)(p.part));
-  if (roundInfo(nextRound).rule === 'parityAudit' && !hasPhysical) guarantee(DRAFT.physicalRouting);
+  if (roundInfo(nextRound, seed).rule === 'parityAudit' && !hasPhysical)
+    guarantee(DRAFT.physicalRouting);
   return picks;
 }
 
 /**
  * Unified rerollable shop shelf (`ECONOMY.shopSlots` offers): stamps are rarest, then relics,
- * then discs, then parts (weighted by part rarity). Parts have a chance to arrive with a
+ * then parts (weighted by part rarity). Parts have a chance to arrive with a
  * Balatro-style pre-attached stamp edition.
  */
 export function shopOffers(
@@ -131,19 +130,16 @@ export function shopOffers(
   const rng = createRng(deriveSeed(seed, 'shopOffers', nextRound, rerolls));
   const usedParts = new Set<PartId>();
   const usedRelics = new Set<RelicId>(owned);
-  const usedDiscs = new Set<DiscId>();
   const usedStamps = new Set<StampId>();
   const offers: ShopOffer[] = [];
 
-  for (let i = 0; i < ECONOMY.shopSlots; i++) {
+  for (let i = 0; i < ECONOMY.shopSlots - ECONOMY.shopDiscSlots; i++) {
     const availParts = PART_IDS.filter((id) => !usedParts.has(id));
     const availRelics = RELIC_IDS.filter((id) => !usedRelics.has(id));
-    const availDiscs = DISC_IDS.filter((id) => !usedDiscs.has(id));
     const availStamps = STAMP_IDS.filter((id) => !usedStamps.has(id));
 
     const buckets: { kind: ShopOffer['kind']; w: number }[] = [];
     if (availParts.length > 0) buckets.push({ kind: 'part', w: SHOP_CATEGORY_WEIGHTS.part });
-    if (availDiscs.length > 0) buckets.push({ kind: 'disc', w: SHOP_CATEGORY_WEIGHTS.disc });
     if (availRelics.length > 0) buckets.push({ kind: 'relic', w: SHOP_CATEGORY_WEIGHTS.relic });
     if (availStamps.length > 0) buckets.push({ kind: 'stamp', w: SHOP_CATEGORY_WEIGHTS.stamp });
     if (buckets.length === 0) break;
@@ -168,16 +164,14 @@ export function shopOffers(
       const relic = availRelics[Math.floor(rng.next() * availRelics.length)]!;
       usedRelics.add(relic);
       offers.push({ kind: 'relic', relic });
-    } else if (kind === 'disc') {
-      const disc = availDiscs[Math.floor(rng.next() * availDiscs.length)]!;
-      usedDiscs.add(disc);
-      offers.push({ kind: 'disc', disc });
     } else {
       const stamp = pickStamp(rng, availStamps);
       usedStamps.add(stamp);
       offers.push({ kind: 'stamp', stamp });
     }
   }
+  for (const disc of rng.shuffle([...DISC_IDS]).slice(0, ECONOMY.shopDiscSlots))
+    offers.push({ kind: 'disc', disc });
   return offers;
 }
 

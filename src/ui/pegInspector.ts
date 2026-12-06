@@ -1,7 +1,10 @@
 import type { StampId } from '../core/index.ts';
 import { button, el } from './dom.ts';
+import { pegMark } from './pegMark.ts';
 
 export interface PegInspectModel {
+  /** The part or hazard id, for the symbol its peg wears. */
+  readonly icon?: string;
   readonly name: string;
   readonly colour: string;
   readonly tag: string;
@@ -54,6 +57,9 @@ export function mountPegInspector(onClose: () => void): PegInspector {
       root.classList.toggle('is-pinned', model.pinned);
       dot.style.background = model.colour;
       dot.style.boxShadow = `0 0 8px ${model.colour}`;
+      // The peg's own symbol sits on its colour dot.
+      dot.replaceChildren(...(model.icon ? [pegMark(model.icon)].filter((n) => n !== null) : []));
+      dot.classList.toggle('has-mark', dot.childElementCount > 0);
       title.textContent = model.name;
       tag.textContent = model.tag;
       tag.hidden = !model.tag;

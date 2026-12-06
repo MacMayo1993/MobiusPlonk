@@ -1,9 +1,7 @@
 import {
   DISCS,
   DISC_IDS,
-  AIM,
   ECONOMY,
-  formatMilli,
   HAZARD_IDS,
   HAZARD_PLAN,
   HAZARDS,
@@ -16,12 +14,10 @@ import {
   STAMP_IDS,
   STAMPS,
   ROUNDS,
-  SEAM_CROSSING,
   type HazardId,
 } from '../core/index.ts';
 import { itemArt, type WorkshopItem } from './workshopArt.ts';
 import { button, el, money, score } from './dom.ts';
-import { RUN_NAME } from './mint.ts';
 
 /** Bodies for the dialogs: settings, help and codex, records, pause, and the end of a Contract. */
 
@@ -198,34 +194,17 @@ function rulesSection(): HTMLElement {
     block.append(el('h3', '', title), el('p', '', text));
     section.append(block);
   };
+  item('Drop', 'Press Drop, Space, or tap the board. Hit the gold notch for an extra disc.');
+  item('Flip', 'Blue falls. Red rises. Cross a side rail to switch faces.');
   item(
-    'Drop',
-    'A disc sweeps along the top of the board on the drop meter. Press Drop, Space or tap the board to let it fall from where it is. Every peg it strikes adds chips (cobalt face) or multiplier (vermilion face). When it lands in a bin the drop pays chips × multiplier.',
-  );
-  item(
-    'The drop meter',
-    `Each drop’s meter is different. Stop on the gold notch (+1) for a crit: one more disc falls beside the first, and both score into the drop.${
-      AIM.redZones.some((n) => n > 0) || AIM.endlessRedZones > 0
-        ? ' Stop in a red zone and the disc is a negadisc: solid black, it dives straight into the twist, comes back in through the far rail and plays on, and everything it would have paid comes off the round score.'
-        : ''
-    }`,
-  );
-  item(
-    'The half-twist',
-    `The board is a Möbius band. A disc that leaves through a side rail rides the band round the back and comes in through the opposite rail with its other face up: +${SEAM_CROSSING.chips} chips and +${formatMilli(SEAM_CROSSING.multMilli)} multiplier. Cobalt discs fall; vermilion discs rise into the top bins.`,
+    'Score',
+    'Blue peg hits add chips. Red hits add multiplier. The drop pays chips × multiplier.',
   );
   item(
     'Rounds',
-    `A ${RUN_NAME} is ${ROUNDS.length} rounds with rising quotas and ${ECONOMY.dropsPerRound} drops each. Reach the quota to clear the round: you are paid ${money(ECONOMY.clearCash)} plus ${money(ECONOMY.cashPerUnusedDrop)} for every drop you did not need. Run out of drops and the run is lost.`,
+    `You have ${ECONOMY.dropsPerRound} drops to hit the quota. Beat round ${ROUNDS.length} to unlock Endless.`,
   );
-  item(
-    'Workshop',
-    `Between rounds, take one part from the draft for free, buy relics and the shop part, or reroll the shop for ${money(ECONOMY.rerollCost)}. Parts go on pegs; placing on an occupied peg replaces what was there. Undo works until you reroll or start the round.`,
-  );
-  item(
-    'Winning',
-    `Clear round ${ROUNDS.length}, the ${ROUNDS[ROUNDS.length - 1]!.name}, to unlock Endless. Each Endless quota is 2.15× the last.`,
-  );
+  item('Workshop', 'Draft one free part. Buy extras. Tap a peg to install.');
   const keys = el('div', 'help-item');
   keys.append(el('h3', '', 'Keys'));
   const list = el('dl', 'keys');
@@ -306,7 +285,7 @@ function mintSection(): HTMLElement {
   );
   item(
     'Merging',
-    `Drag a chip onto another of the same tier, or tap one and then the other, to mint one of the next tier, worth three times as much. ${TIERS.map((tier) => tier.name).join(' → ')}.`,
+    `Pay brass to merge two matching chips. The Merge button shows the fee for the pair. Drag one onto the other, tap both, or use Merge. The new chip is worth three times as much. ${TIERS.map((tier) => tier.name).join(' → ')}.`,
   );
   item(
     'Levels',
@@ -395,6 +374,7 @@ export function recordsBody(rows: readonly StatRow[]): HTMLElement {
 }
 
 export interface MintMenuHandlers {
+  onResume(): void;
   onTutorial(): void;
   onHelp(): void;
   onSettings(): void;
@@ -403,11 +383,14 @@ export interface MintMenuHandlers {
 }
 
 /** Behind the Mint's menu button: everything the title screen no longer carries. */
-export function mintMenuBody(handlers: MintMenuHandlers): HTMLElement {
+export function mintMenuBody(stats: readonly StatRow[], handlers: MintMenuHandlers): HTMLElement {
   const body = el('div', 'modal-body mint-menu-list');
   const tutorial = button('Tutorial', 'btn btn-wide', () => handlers.onTutorial());
-  tutorial.dataset.autofocus = '';
+  const resume = button('Resume', 'btn btn-primary btn-wide', handlers.onResume);
+  resume.dataset.autofocus = '';
   body.append(
+    statGrid(stats),
+    resume,
     tutorial,
     button('How to play', 'btn btn-wide', () => handlers.onHelp()),
     button('Settings', 'btn btn-wide', () => handlers.onSettings()),
@@ -419,7 +402,6 @@ export function mintMenuBody(handlers: MintMenuHandlers): HTMLElement {
 
 export interface PauseInfo {
   readonly round: string;
-  readonly quotaPct: number;
   readonly cash: number;
   readonly seals: number;
   readonly seed: number;
@@ -429,7 +411,6 @@ export interface PauseInfo {
 
 export interface PauseHandlers {
   onResume(): void;
-  onTutorial(): void;
   onToggleSpeed(): number;
   onToggleSound(): boolean;
   onTutorial(): void;
@@ -442,25 +423,31 @@ export interface PauseHandlers {
 export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement {
   const body = el('div', 'modal-body pause');
 
-  const meta = el('p', 'pause-summary', `${info.round} · seed ${info.seed}`);
+  const head = el('div', 'pause-head');
+  head.append(
+    el('div', 'pause-kicker', `${info.round} · Seed ${info.seed}`),
+    el('h2', 'pause-hero', 'PAUSED'),
+  );
 
-  // 3-stat run telemetry grid: Quota %, Cash, and Seals banked this run.
+  // 2-column run telemetry: Cash (Emerald) and Seals (Vermilion), etched in Monoton.
   const telemetry = el('div', 'pause-stats');
-  const tile = (label: string, value: string, tone = ''): HTMLElement => {
-    const cell = el('div', tone ? `pause-stat ${tone}` : 'pause-stat');
+  const tile = (label: string, value: string, tone: string): HTMLElement => {
+    const cell = el('div', `pause-stat ${tone}`);
     cell.append(el('span', 'pause-stat-label', label), el('strong', 'pause-stat-value', value));
     return cell;
   };
   telemetry.append(
-    tile('Quota', `${info.quotaPct}%`),
     tile('Cash', money(info.cash), 'is-cash'),
     tile('Seals', info.seals > 0 ? `+${info.seals}` : '0', 'is-seals'),
   );
 
+  const resume = button('Resume Run', 'btn pause-resume btn-wide', () => handlers.onResume());
+  resume.dataset.autofocus = '';
+
   // Instant utility toggles directly inside Pause (zero extra modal hops).
   const toggles = el('div', 'pause-toggles');
   const speedVal = el('strong', 'pause-toggle-val', `${info.speed}×`);
-  const speedBtn = button('', 'btn pause-toggle', () => {
+  const speedBtn = button('', 'btn pause-chip pause-toggle', () => {
     const next = handlers.onToggleSpeed();
     speedVal.textContent = `${next}×`;
     speedBtn.classList.toggle('is-on', next > 1);
@@ -468,34 +455,30 @@ export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement
   speedBtn.classList.toggle('is-on', info.speed > 1);
   speedBtn.append(el('span', '', 'Speed'), speedVal);
 
-  const soundVal = el('strong', 'pause-toggle-val', info.sound ? 'On' : 'Off');
-  const soundBtn = button('', 'btn pause-toggle', () => {
+  const soundVal = el('strong', 'pause-toggle-val', info.sound ? 'ON' : 'OFF');
+  const soundBtn = button('', 'btn pause-chip pause-toggle', () => {
     const on = handlers.onToggleSound();
-    soundVal.textContent = on ? 'On' : 'Off';
+    soundVal.textContent = on ? 'ON' : 'OFF';
     soundBtn.classList.toggle('is-on', on);
   });
   soundBtn.classList.toggle('is-on', info.sound);
   soundBtn.append(el('span', '', 'Sound'), soundVal);
   toggles.append(speedBtn, soundBtn);
 
-  const resume = button('Resume Run', 'btn pause-resume twist btn-wide', () => handlers.onResume());
-  resume.dataset.autofocus = '';
-
-  const row = el('div', 'modal-actions');
-  row.append(
-    button('Tutorial', 'btn', () => handlers.onTutorial()),
-    button('Tutorial', 'btn', () => handlers.onTutorial()),
-    button('How to play', 'btn', () => handlers.onHelp()),
-    button('Settings', 'btn', () => handlers.onSettings()),
+  const utils = el('div', 'pause-row');
+  utils.append(
+    button('Tutorial', 'btn pause-chip', () => handlers.onTutorial()),
+    button('How to Play', 'btn pause-chip', () => handlers.onHelp()),
+    button('Settings', 'btn pause-chip', () => handlers.onSettings()),
   );
 
   const foot = el('div', 'pause-foot');
   foot.append(
-    button('Save to Mint', 'btn pause-save', () => handlers.onMenu()),
-    button('Abandon', 'btn pause-abandon', () => handlers.onAbandon()),
+    button('Save to Mint', 'btn pause-chip pause-save', () => handlers.onMenu()),
+    button('Abandon', 'btn pause-chip pause-abandon', () => handlers.onAbandon()),
   );
 
-  body.append(meta, telemetry, toggles, resume, row, foot);
+  body.append(head, telemetry, resume, toggles, utils, foot);
   return body;
 }
 
@@ -525,19 +508,17 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
   }
   const actions = el('div', 'modal-actions end-actions');
   if (model.canEndless) {
-    const endless = button('Continue into Endless', 'btn btn-primary btn-wide', () =>
-      handlers.onEndless(),
-    );
+    const endless = button('Endless', 'btn btn-primary btn-wide', () => handlers.onEndless());
     endless.dataset.autofocus = '';
     actions.append(endless);
   }
-  const fresh = button('New run', model.canEndless ? 'btn' : 'btn btn-primary', () =>
+  const fresh = button('New Game', model.canEndless ? 'btn' : 'btn btn-primary', () =>
     handlers.onNewContract(),
   );
   if (!model.canEndless) fresh.dataset.autofocus = '';
   actions.append(
     fresh,
-    button('Back to the Mint', 'btn', () => handlers.onMenu()),
+    button('Mint', 'btn', () => handlers.onMenu()),
   );
   body.append(actions);
   return body;
@@ -548,29 +529,15 @@ export interface ContractChoiceHandlers {
   onNewContract(): void;
 }
 
-/**
- * Starting a Contract from the Mint. `saved` summarises the Contract that can be continued, or
- * is null. Contracts and the Mint keep separate books: brass never buys Contract power.
- */
-export function contractBody(saved: string | null, handlers: ContractChoiceHandlers): HTMLElement {
-  const body = el('div', 'modal-body contract-choice');
-  body.append(
-    el(
-      'p',
-      'confirm-text',
-      `Clear ${ROUNDS.length} rounds to unlock Endless. Each cleared quota earns seals for the Mint’s seal shop. Round 1 pays 2 seals, rising to 10 per clear.`,
-    ),
-  );
+export function contractBody(saved: boolean, handlers: ContractChoiceHandlers): HTMLElement {
+  const body = el('div', 'modal-body');
   const actions = el('div', 'contract-actions');
   if (saved) {
-    const resume = button('', 'btn btn-primary btn-wide contract-continue', () =>
-      handlers.onContinue(),
-    );
-    resume.append(el('span', '', 'Continue'), el('small', 'contract-saved', saved));
+    const resume = button('Continue', 'btn btn-primary btn-wide', () => handlers.onContinue());
     resume.dataset.autofocus = '';
     actions.append(resume);
   }
-  const fresh = button('New run', saved ? 'btn btn-wide' : 'btn btn-primary btn-wide', () =>
+  const fresh = button('New Game', saved ? 'btn btn-wide' : 'btn btn-primary btn-wide', () =>
     handlers.onNewContract(),
   );
   if (!saved) fresh.dataset.autofocus = '';
