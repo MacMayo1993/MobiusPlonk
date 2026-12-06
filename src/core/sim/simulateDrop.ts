@@ -1,4 +1,10 @@
-import { PART_TABLES, PLONK_RANK, CARD_BONUSES, rankStrength } from '../content/upgrades.ts';
+import {
+  PART_TABLES,
+  PLONK_RANK,
+  CARD_BONUSES,
+  hasRankBonus,
+  rankStrength,
+} from '../content/upgrades.ts';
 /**
  * Runs one drop to completion and returns its ledger, disc paths and settlement.
  * Deterministic: the same input always gives the same result, on every engine.
@@ -9,6 +15,7 @@ import {
   binIndexAt,
   jackpotBin,
   buildPegs,
+  mirrorSocket,
   seamExit,
   type BinSpec,
   type Cabinet,
@@ -434,7 +441,7 @@ export function simulateDrop(input: DropInput): DropResult {
     ledger.push({ kind: 'upgrade', ability: id, discId: disc.id, tick, ...commit(reward, disc) });
   }
   function relicBonus(id: RelicId, disc: Disc) {
-    if (input.relics?.includes(id)) bonus(id, input.relicRanks?.[id], disc);
+    if (input.relics?.includes(id) && hasRankBonus(id)) bonus(id, input.relicRanks?.[id], disc);
   }
   const runRelics = (hooks: readonly RelicHook[], disc: Disc): void => {
     for (const hook of hooks) {
@@ -555,11 +562,62 @@ export function simulateDrop(input: DropInput): DropResult {
       relicBonus(relic, disc);
     }
     runRelics(mods.onLand, disc);
+    if (ownedRelics.has('savantDali')) {
+      const splash = new Collector();
+      for (const adj of [index - 1, index + 1]) {
+        const neighbor = bins[adj];
+        if (!neighbor) continue;
+        if (neighbor.effect.kind === 'mult') splash.mulMult(neighbor.effect.factorMilli);
+        else if (neighbor.effect.kind === 'chips') splash.addChips(neighbor.effect.chips);
+        else splash.addCash(neighbor.effect.cash);
+      }
+      if (!splash.empty) {
+        ledger.push({
+          kind: 'relic',
+          relic: 'savantDali',
+          tick,
+          discId: disc.id,
+          ...commit(splash, disc),
+        });
+      }
+    }
+    if (
+      ownedRelics.has('savantEscher') &&
+      !escherWarpedDiscs.has(disc.id) &&
+      liveCount() < RESOLUTION.maxLiveDiscs
+    ) {
+      escherWarpedDiscs.add(disc.id);
+      const warpX = Math.max(
+        cab.railLeft + cab.discRadius * 2,
+        Math.min(cab.railRight - cab.discRadius * 2, disc.x),
+      );
+      const warped = spawn(warpX, cab.launchY, (rng.next() - 0.5) * 40, PHYSICS.launchSpeed, 0);
+      escherWarpedDiscs.add(warped.id);
+      ledger.push({
+        kind: 'split',
+        tick,
+        discId: disc.id,
+        twinId: warped.id,
+        pegId: 0,
+        twinFace: 0,
+      });
+      ledger.push({
+        kind: 'relic',
+        relic: 'savantEscher',
+        tick,
+        discId: disc.id,
+        ...commit(new Collector(), disc),
+      });
+    }
     disc.alive = false;
     if (row === 'top') landedTop++;
     else landedBottom++;
   };
 
+  const ownedRelics = new Set<RelicId>(input.relics ?? []);
+  const magritteSplitDiscs = new Set<number>();
+  const escherWarpedDiscs = new Set<number>();
+  const miroWeb = new Set<number>();
   let splits = 0;
   const cross = (disc: Disc, from: Side): void => {
     const exit = seamExit(cab, from, disc.y);
@@ -640,6 +698,56 @@ export function simulateDrop(input: DropInput): DropResult {
         tick,
         ...commit(new Collector(), disc),
       });
+    if (
+      ownedRelics.has('savantMagritte') &&
+      !magritteSplitDiscs.has(disc.id) &&
+      liveCount() < RESOLUTION.maxLiveDiscs
+    ) {
+      magritteSplitDiscs.add(disc.id);
+      const inward = exit.side === 'right' ? -1 : 1;
+      const twinFace: Face = disc.face === 0 ? 1 : 0;
+      const twin = spawn(
+        disc.x + inward * (2 * cab.discRadius + PHYSICS.separationSlop),
+        disc.y,
+        inward * Math.max(60, Math.abs(disc.vx) * 0.85),
+        twinFace === 1 ? -Math.max(80, Math.abs(disc.vy)) : Math.max(80, Math.abs(disc.vy)),
+        twinFace,
+      );
+      magritteSplitDiscs.add(twin.id);
+      twin.physicalCrossings = 1;
+      ledger.push({
+        kind: 'split',
+        tick,
+        discId: disc.id,
+        twinId: twin.id,
+        pegId: 0,
+        twinFace,
+      });
+      ledger.push({
+        kind: 'relic',
+        relic: 'savantMagritte',
+        tick,
+        discId: disc.id,
+        ...commit(new Collector(), disc),
+      });
+    }
+    if (ownedRelics.has('savantMobius')) {
+      const { maxChipsAdd, maxMultAddMilli } = RELICS.savantMobius.params;
+      const dbl = new Collector();
+      const addC = Math.min(maxChipsAdd, Math.max(0, tally.chips));
+      const addM = Math.min(maxMultAddMilli, Math.max(0, tally.multMilli));
+      if (addC > 0) dbl.addChips(addC);
+      if (addM > 0) dbl.addMult(addM);
+      if (!dbl.empty) {
+        ledger.push({
+          kind: 'relic',
+          relic: 'savantMobius',
+          tick,
+          discId: disc.id,
+          ...commit(dbl, disc),
+        });
+      }
+    }
   };
 
   const pulse = (
@@ -968,6 +1076,40 @@ export function simulateDrop(input: DropInput): DropResult {
         rankOf(peg.id) === PLONK_RANK ? relayReceivers(cab, peg, gravityDir(disc)) : [relayTo],
       );
     runRelics(mods.afterContact, disc);
+
+    if (!passed && ownedRelics.has('savantChirico')) {
+      const mirror = mirrorSocket(cab, peg);
+      if (mirror.id !== peg.id) {
+        const mirrorReward = new Collector();
+        if (faceAtContact === 0) mirrorReward.addChips(RELICS.savantChirico.params.blueChips);
+        else mirrorReward.addMult(RELICS.savantChirico.params.redMultMilli);
+        ledger.push({
+          kind: 'relic',
+          relic: 'savantChirico',
+          tick,
+          discId: disc.id,
+          ...commit(mirrorReward, disc),
+        });
+      }
+    }
+
+    if (!passed && ownedRelics.has('savantMiro')) {
+      miroWeb.add(peg.id);
+      const { minLinks, maxLinks, chipsPerLink, multPerLinkMilli } = RELICS.savantMiro.params;
+      if (miroWeb.size >= minLinks) {
+        const links = Math.min(miroWeb.size, maxLinks);
+        const webReward = new Collector();
+        webReward.addChips(links * chipsPerLink);
+        webReward.addMult(links * multPerLinkMilli);
+        ledger.push({
+          kind: 'relic',
+          relic: 'savantMiro',
+          tick,
+          discId: disc.id,
+          ...commit(webReward, disc),
+        });
+      }
+    }
 
     if (contacts >= RESOLUTION.maxScoringContactsPerDrop) capped = 'contacts';
   };

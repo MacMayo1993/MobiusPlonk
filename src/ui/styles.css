@@ -237,6 +237,49 @@ body {
   touch-action: manipulation;
 }
 
+#app #board.is-zoomed {
+  pointer-events: auto;
+  touch-action: none;
+}
+#app #board.is-panning {
+  cursor: grabbing;
+}
+.board-zoom {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--hair-2);
+  border-radius: var(--radius);
+  pointer-events: auto;
+}
+.board-zoom button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 6px;
+  font: 500 0.8rem var(--mono);
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+}
+.board-zoom button:disabled {
+  opacity: 0.42;
+}
+.board-zoom button:hover:enabled {
+  background: var(--hover);
+}
+@media (min-width: 1100px) {
+  #app:not([data-phase='workshop']) .board-zoom {
+    right: auto;
+    left: calc(100% + 8px);
+  }
+}
+
 /* On the title screen the demo cabinet takes the whole screen; the nameplate floats over it. */
 #app[data-screen='menu'] #hud-top,
 #app[data-screen='menu'] #hud-bottom {
@@ -428,20 +471,22 @@ select {
   pointer-events: auto;
 }
 
-/* Option 1: Condensed Unified Glass Bridge housing telemetry, Chips × Mult = Payout, and Drop bar */
+/* Condensed Unified Smoked-Crystal Gallery Bridge housing Target, Cash, Blue×Red=Gold, and Drop bar */
 .hud-bridge {
   position: relative;
   width: min(100%, 560px);
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 6px 10px 9px;
-  background: rgb(22 17 10 / 0.5);
-  border: 1px solid rgb(238 231 218 / 0.24);
-  border-radius: 12px;
-  box-shadow: 0 10px 26px rgb(0 0 0 / 0.34);
-  backdrop-filter: blur(12px) saturate(130%);
-  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  padding: 7px 11px 9px;
+  background: linear-gradient(180deg, rgb(16 22 32 / 0.66) 0%, rgb(10 14 22 / 0.58) 100%);
+  border: 1px solid rgb(224 198 142 / 0.34);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 252 244 / 0.22),
+    0 12px 28px rgb(0 0 0 / 0.38);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
   overflow: visible;
 }
 
@@ -792,8 +837,11 @@ select {
 }
 
 .tally-chips {
-  background: rgb(67 123 179 / 0.24);
-  border-color: rgb(88 145 214 / 0.48);
+  background: linear-gradient(155deg, rgb(92 158 224 / 0.44) 0%, rgb(34 72 118 / 0.54) 100%);
+  border: 1px solid rgb(156 206 250 / 0.6);
+  box-shadow:
+    inset 0 1px 0 rgb(226 244 255 / 0.42),
+    0 3px 10px rgb(10 24 44 / 0.38);
 }
 
 .tally-chips .tally-label {
@@ -801,12 +849,23 @@ select {
 }
 
 .tally-chips .tally-value {
-  color: #ffffff;
+  color: #f4f9ff;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 560;
+  font-variation-settings:
+    'SOFT' 0,
+    'WONK' 0,
+    'opsz' 72;
+  text-shadow: 0 1px 4px rgb(8 20 38 / 0.68);
 }
 
 .tally-mult {
-  background: rgb(184 86 55 / 0.24);
-  border-color: rgb(217 129 94 / 0.48);
+  background: linear-gradient(155deg, rgb(216 112 78 / 0.46) 0%, rgb(118 44 26 / 0.56) 100%);
+  border: 1px solid rgb(242 164 134 / 0.6);
+  box-shadow:
+    inset 0 1px 0 rgb(255 232 220 / 0.4),
+    0 3px 10px rgb(44 14 8 / 0.38);
 }
 
 .tally-mult .tally-label {
@@ -814,22 +873,36 @@ select {
 }
 
 .tally-mult .tally-value {
-  color: #ffffff;
+  color: #fff5ef;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 560;
+  font-variation-settings:
+    'SOFT' 0,
+    'WONK' 0,
+    'opsz' 72;
+  text-shadow: 0 1px 4px rgb(42 12 6 / 0.68);
 }
 
 .tally-payout {
-  color: #ffffff;
-  background: linear-gradient(180deg, #dfb459 0%, #c19652 100%);
-  border-color: rgb(236 217 158 / 0.45);
-  box-shadow: inset 0 1px 0 rgb(255 249 239 / 0.45);
-  -webkit-text-stroke: 1px #0e0b06;
-  paint-order: stroke fill;
-  text-shadow:
-    -1px -1px 0 #0e0b06,
-    1px -1px 0 #0e0b06,
-    -1px 1px 0 #0e0b06,
-    1px 1px 0 #0e0b06,
-    0 2px 3px rgb(0 0 0 / 0.55);
+  color: #fffdf6;
+  background: linear-gradient(155deg, rgb(236 194 102 / 0.88) 0%, rgb(172 124 44 / 0.92) 100%);
+  border: 1px solid rgb(255 242 200 / 0.78);
+  box-shadow:
+    inset 0 1px 0 rgb(255 252 240 / 0.56),
+    0 3px 12px rgb(180 132 42 / 0.36);
+  -webkit-text-stroke: 0;
+  text-shadow: 0 1px 4px rgb(28 18 4 / 0.72);
+}
+
+.tally-payout .tally-value {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 640;
+  font-variation-settings:
+    'SOFT' 0,
+    'WONK' 0,
+    'opsz' 72;
 }
 
 .tally-payout .tally-label {
@@ -839,9 +912,11 @@ select {
 /* A negadisc: what it pays comes off the round score. */
 .tally.is-nega .tally-payout {
   color: #ffffff;
-  background: linear-gradient(180deg, #bd5a4d 0%, #903c31 100%);
-  border-color: rgb(233 147 139 / 0.45);
-  box-shadow: none;
+  background: linear-gradient(155deg, rgb(189 90 77 / 0.88) 0%, rgb(132 48 38 / 0.92) 100%);
+  border-color: rgb(242 162 154 / 0.62);
+  box-shadow:
+    inset 0 1px 0 rgb(255 232 228 / 0.35),
+    0 3px 10px rgb(74 16 12 / 0.42);
 }
 
 .tally.is-nega .tally-payout .tally-label {
@@ -850,9 +925,11 @@ select {
 
 .tally-op {
   align-self: center;
-  font-size: 0.92rem;
-  font-weight: 600;
-  color: var(--ink-2);
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 0.96rem;
+  font-weight: 500;
+  color: rgb(232 204 144 / 0.85);
 }
 
 /* A multiplier landing: the Mult cell is struck, a short hard press rather than a turn. */
@@ -1166,24 +1243,23 @@ select {
   min-width: 1.8em;
   padding: 0;
   font-family: var(--display);
-  font-style: normal;
-  font-size: clamp(1.3rem, 4.3vw, 2.05rem);
-  font-weight: 640;
+  font-style: italic;
+  font-size: clamp(1rem, 3.2vw, 1.55rem);
+  font-weight: 420;
   font-variation-settings:
-    'SOFT' 40,
-    'WONK' 0;
+    'SOFT' 0,
+    'WONK' 0,
+    'opsz' 72;
   font-variant-numeric: lining-nums;
   line-height: 1;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.03em;
   white-space: nowrap;
   text-align: center;
-  color: #f2ead9;
+  color: rgb(246 242 232 / 0.88);
   background: transparent;
   border: none;
   border-radius: 0;
-  text-shadow:
-    2px 2px 0 rgb(16 13 10 / 0.82),
-    0 1px 6px rgb(10 8 6 / 0.72);
+  text-shadow: 0 1px 4px rgb(10 14 22 / 0.58);
   transition: color 0.22s var(--ease-out);
 }
 
@@ -6827,9 +6903,9 @@ body[data-phase='mint'] .bin-label {
   }
 }
 
-/* Bin labels scale with the board on screen, so a small cabinet's labels never run together. */
+/* Bin labels scale delicately with the board on screen like fine gallery glass engraving. */
 .bin-label {
-  font-size: clamp(0.62rem, calc(var(--board-px, 390) * 0.052px), 1.98rem);
+  font-size: clamp(0.56rem, calc(var(--board-px, 390) * 0.038px), 1.52rem);
 }
 
 .hud-drop-count,
@@ -7045,6 +7121,496 @@ body[data-phase='mint'] .bin-label {
   width: auto;
   min-width: 32px;
   padding-inline: 4px;
+}
+
+/* =========================================================================
+   LEGENDARY SAVANT CARDS (Workshop Shop — Obsidian & Antique Gilt)
+   ========================================================================= */
+.card-savant {
+  --card-top: #28221b;
+  --card-bot: #100d0a;
+  --card-rim: #ebd089;
+  --card-inner: rgb(235 208 137 / 0.44);
+  --card-rail: rgb(238 210 138 / 0.72);
+  --card-art-bg: radial-gradient(ellipse 88% 76% at 50% 34%, #edd4b9 0%, #cfb08f 58%, #ab8a6a 100%);
+  --card-art-rim: rgb(238 206 132 / 0.72);
+  --card-name-bg: linear-gradient(180deg, #f3e6cc 0%, #dec89c 100%);
+  --card-name-ink: #19130b;
+  --tray: linear-gradient(165deg, #241e16 0%, #0e0c09 100%);
+  --accent: #f6dc95;
+  --edge-ink: rgb(238 206 132 / 0.56);
+  --take-bg: linear-gradient(180deg, #e5c377 0%, #ad853f 100%);
+  --take-ink: #16110a;
+}
+
+.card-savant .card-front {
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: 12px 10px 7px;
+  gap: 5px;
+}
+
+.card-savant .item-price {
+  color: #fff3d1;
+  background: linear-gradient(180deg, #8e2c24 0%, #521410 100%);
+  border-color: #f3d382;
+}
+
+.card-savant .item-stage {
+  min-height: 70px;
+  padding: 2px 3px 0;
+  align-items: start;
+}
+
+.card-savant .item-art {
+  width: min(92%, 78px);
+  height: min(92%, 78px);
+  transform: translateY(-2px);
+}
+
+.card-savant .card-name {
+  min-height: 0;
+  padding: 4px 4px 4px;
+  gap: 1px;
+  font-size: clamp(0.66rem, 2.15vw, 0.78rem);
+  font-weight: 800;
+  border-color: #fff6e0;
+  box-shadow: 0 2px 7px rgb(0 0 0 / 0.48);
+}
+
+.savant-style-row {
+  display: block;
+  line-height: 1;
+}
+
+.savant-style {
+  display: inline-block;
+  margin-top: 1px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgb(26 20 12 / 0.14);
+  border: 1px solid rgb(110 78 24 / 0.42);
+  font-family: var(--mono);
+  font-size: 0.44rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #6b4a14;
+}
+
+.savant-perk {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--body);
+  font-size: 0.54rem;
+  font-weight: 700;
+  line-height: 1.12;
+  color: #2c2112;
+}
+
+/* =========================================================================
+   TOP-OF-BOARD 6-FRAME AVANTE GALLERY VITRINE (Zoom-Mapped 1:1 to --board-px)
+   ========================================================================= */
+.vitrine-frame {
+  position: relative;
+  width: calc(var(--board-px, 360) * 0.138px);
+  height: calc(var(--board-px, 360) * 0.172px);
+  padding: calc(var(--board-px, 360) * 0.007px) calc(var(--board-px, 360) * 0.006px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: calc(var(--board-px, 360) * 0.016px);
+  background: linear-gradient(165deg, #272119 0%, #110e0b 100%);
+  border: max(1.5px, calc(var(--board-px, 360) * 0.004px)) solid #d4ae62;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 244 210 / 0.36),
+    inset 0 3px 7px rgb(0 0 0 / 0.6),
+    0 3px 8px rgb(0 0 0 / 0.45);
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    transform 0.18s var(--ease-out),
+    box-shadow 0.18s var(--ease-out);
+}
+
+.vitrine-frame.is-savant {
+  border-color: #f3d280;
+  background: linear-gradient(165deg, #2c2318 0%, #130e09 100%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 245 216 / 0.55),
+    0 0 10px rgb(228 186 102 / 0.28),
+    0 3px 8px rgb(0 0 0 / 0.52);
+}
+
+.vitrine-frame.is-empty {
+  background: rgb(16 20 26 / 0.34);
+  border: 1.25px dashed rgb(224 208 176 / 0.42);
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.3);
+  pointer-events: none;
+  justify-content: center;
+}
+
+.vitrine-frame.is-empty::before {
+  content: '';
+  width: 60%;
+  height: 62%;
+  border: 1px solid rgb(224 208 176 / 0.24);
+  border-radius: 50% 50% 3px 3px / 14px 14px 3px 3px;
+}
+
+.vitrine-frame:hover:not(.is-empty) {
+  transform: translateY(-3px) scale(1.06);
+  box-shadow: 0 0 14px rgb(245 216 140 / 0.55);
+}
+
+/* Border-only luminous highlight when an Avante or Relic activates during a drop. */
+.vitrine-frame.is-firing {
+  border-color: #fff0b3;
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 244 200 / 0.92),
+    0 0 0 2px rgb(255 232 152 / 0.88),
+    0 0 14px rgb(255 224 128 / 0.72);
+}
+
+.vitrine-art {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border-radius: 50% 50% 3px 3px / 14px 14px 3px 3px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse 88% 76% at 50% 34%, #edd4b9 0%, #cfb08f 58%, #ab8a6a 100%);
+}
+
+.vitrine-frame.is-relic .vitrine-art {
+  background: radial-gradient(circle at 50% 35%, rgb(212 174 98 / 0.24), rgb(10 12 16 / 0.9) 82%);
+}
+
+.vitrine-frame.is-empty .vitrine-art,
+.vitrine-frame.is-empty .vitrine-name {
+  display: none;
+}
+
+.vitrine-art .item-art {
+  width: 92%;
+  height: 92%;
+}
+
+.vitrine-name {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: calc(var(--board-px, 360) * 0.019px);
+  line-height: 1;
+  color: #f4ebd8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  margin-top: calc(var(--board-px, 360) * 0.005px);
+}
+
+.vitrine-callout {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%) scale(0.8);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #17120c;
+  border: 1px solid #f5d88c;
+  color: #f5d88c;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 0.62rem;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.26s var(--ease-out);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.65);
+}
+
+.vitrine-frame.is-firing .vitrine-callout {
+  opacity: 1;
+  top: -24px;
+  transform: translateX(-50%) scale(1);
+}
+
+/* =========================================================================
+   STREAMLINED GALLERY TOP BAR (Hide Redundant Pills & Broken R-Ring)
+   ========================================================================= */
+.relic-tray,
+.rule-badge,
+.hud-ring {
+  display: none !important;
+}
+
+.hud-bridge .hud-quota-text {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgb(14 20 28 / 0.56);
+  border: 1px solid rgb(224 198 142 / 0.34);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.45);
+}
+
+.hud-bridge .hud-quota-fill {
+  background: linear-gradient(90deg, rgb(206 168 92 / 0.42), rgb(236 198 112 / 0.68));
+}
+
+.hud-bridge .hud-quota-ink {
+  font-family: var(--mono);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #f4eee2;
+}
+
+.hud-bridge .hud-cash {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgb(99 143 58 / 0.2);
+  border: 1px solid rgb(156 208 102 / 0.42);
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 650;
+  font-size: 0.84rem;
+  color: #c8eb9e;
+  line-height: 1.1;
+}
+
+.hud-bridge .tally {
+  gap: 6px;
+}
+
+.hud-bridge .tally-cell {
+  border-radius: 8px;
+  padding: 2px 10px 3px;
+  min-width: 44px;
+}
+
+.tally-source:not(.is-blank):not([hidden]) {
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: rgb(14 20 28 / 0.64);
+  border: 1px solid rgb(224 198 142 / 0.26);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.28);
+}
+
+/* Readable Avante / Relic Inspector Modal opened by clicking any top vitrine card */
+.vitrine-inspect {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+
+.vitrine-inspect-art {
+  width: 82px;
+  height: 98px;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  border-radius: 50% 50% 8px 8px / 34px 34px 8px 8px;
+  border: 1.5px solid rgb(224 198 142 / 0.65);
+  background: radial-gradient(circle at 50% 35%, rgb(212 174 98 / 0.26), rgb(14 16 22 / 0.92) 82%);
+  box-shadow: inset 0 3px 10px rgb(0 0 0 / 0.45);
+}
+
+.vitrine-inspect.is-avante .vitrine-inspect-art {
+  background: radial-gradient(ellipse 88% 76% at 50% 34%, #edd4b9 0%, #cfb08f 58%, #ab8a6a 100%);
+}
+
+.vitrine-inspect-art .item-art {
+  width: 68px;
+  height: 68px;
+}
+
+.vitrine-inspect-copy {
+  display: grid;
+  gap: 6px;
+}
+
+.vitrine-inspect-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.vitrine-inspect-style {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(212 174 98 / 0.18);
+  border: 1px solid rgb(212 174 98 / 0.48);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f4d689;
+}
+
+.vitrine-inspect-era {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--ink-3);
+}
+
+.vitrine-inspect-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+/* =========================================================================
+   TRANSLUCENT FROSTED MAGRITTE WINDOWS ON SHOPPE CARDS
+   ========================================================================= */
+.workshop {
+  background: rgb(14 18 24 / 0.42) !important;
+  backdrop-filter: blur(6px) saturate(1.15);
+  -webkit-backdrop-filter: blur(6px) saturate(1.15);
+  border-color: rgb(224 198 142 / 0.28) !important;
+}
+
+.ws-bay {
+  background: rgb(12 16 22 / 0.28) !important;
+  border-color: rgb(224 198 142 / 0.2) !important;
+}
+
+.card.is-joker .item-stage {
+  background: radial-gradient(
+    ellipse 86% 72% at 50% 32%,
+    rgb(255 252 246 / 0.16) 0%,
+    rgb(14 20 28 / 0.26) 84%
+  ) !important;
+  backdrop-filter: blur(10px) saturate(1.28);
+  -webkit-backdrop-filter: blur(10px) saturate(1.28);
+  box-shadow:
+    inset 0 2px 10px rgb(0 0 0 / 0.36),
+    inset 0 1px 0 rgb(255 252 246 / 0.32),
+    0 1px 0 rgb(255 250 238 / 0.2);
+}
+
+.card.is-joker.card-savant .item-stage {
+  background: radial-gradient(
+    ellipse 88% 76% at 50% 34%,
+    rgb(237 212 185 / 0.56) 0%,
+    rgb(207 176 143 / 0.48) 58%,
+    rgb(171 138 106 / 0.44) 100%
+  ) !important;
+}
+
+.card.is-joker .card-front {
+  background:
+    repeating-linear-gradient(90deg, rgb(255 250 240 / 0.024) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse 120% 70% at 50% 0%, rgb(255 248 232 / 0.16), transparent 60%),
+    linear-gradient(
+      165deg,
+      color-mix(in srgb, var(--card-top) 78%, transparent) 0%,
+      color-mix(in srgb, var(--card-bot) 82%, transparent) 100%
+    );
+}
+
+/* Installed Board Part Upgrades Shelf inside Avante Carde Shoppe */
+.ws-upgrade-bay[hidden] {
+  display: none;
+}
+
+.ws-upgrade-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.ws-upg-card {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgb(16 22 30 / 0.42);
+  border: 1px solid rgb(224 198 142 / 0.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.ws-upg-card.is-maxed {
+  border-color: rgb(236 200 118 / 0.56);
+  background: rgb(32 26 16 / 0.46);
+}
+
+.ws-upg-art {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50% 50% 6px 6px / 18px 18px 6px 6px;
+  background: rgb(255 252 246 / 0.12);
+  border: 1px solid rgb(224 198 142 / 0.36);
+}
+
+.ws-upg-art .item-art {
+  width: 30px;
+  height: 30px;
+}
+
+.ws-upg-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ws-upg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ws-upg-name {
+  font-family: var(--display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #f6efe0;
+}
+
+.ws-upg-rank {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgb(212 174 98 / 0.18);
+  border: 1px solid rgb(212 174 98 / 0.42);
+  font-family: var(--mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: #f4d689;
+}
+
+.ws-upg-gain {
+  font-size: 0.68rem;
+  color: rgb(243 236 222 / 0.78);
+  line-height: 1.2;
+}
+
+.ws-upg-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #16110a;
+  background: linear-gradient(180deg, #e5c377 0%, #b58b42 100%);
+  border: 1px solid rgb(255 245 214 / 0.52);
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.ws-upg-btn:disabled {
+  color: rgb(243 236 222 / 0.48);
+  background: rgb(18 20 24 / 0.55);
+  border-color: rgb(255 255 255 / 0.14);
 }
 
 .card-forge {

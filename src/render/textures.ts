@@ -961,40 +961,33 @@ export function escherTessellationTexture(): THREE.CanvasTexture {
 export function travertineTexture(): THREE.CanvasTexture {
   const S = 512;
   const [canvas, g] = surface(S, S);
-  const grad = g.createLinearGradient(0, 0, 0, S);
-  grad.addColorStop(0, '#dfd4c1');
-  grad.addColorStop(0.5, '#d5c7b0');
-  grad.addColorStop(1, '#cfc0a6');
+  const grad = g.createLinearGradient(0, 0, S, S);
+  grad.addColorStop(0, '#e3e0da');
+  grad.addColorStop(0.5, '#d6d2ca');
+  grad.addColorStop(1, '#cbc6bc');
   g.fillStyle = grad;
   g.fillRect(0, 0, S, S);
 
-  // Subtle sedimentary limestone bands & warm ochre mineral veins.
-  for (let i = 0; i < 64; i++) {
-    const y = (i / 64) * S + Math.sin(i * 1.7) * 5;
-    const h = 3 + (i % 5) * 2.4;
-    const alpha = 0.04 + (i % 4) * 0.018;
-    g.fillStyle = i % 3 === 0 ? `rgba(148,132,108,${alpha})` : `rgba(248,242,230,${alpha * 1.25})`;
+  // Subtle diagonal pale Carrara marble mineral veining (zero horizontal wood-like bands).
+  for (let i = 0; i < 28; i++) {
+    const startX = ((i * 37) % S) - S * 0.25;
+    const alpha = 0.04 + (i % 4) * 0.014;
+    g.strokeStyle = i % 3 === 0 ? `rgba(116,120,126,${alpha})` : `rgba(255,254,250,${alpha * 1.4})`;
+    g.lineWidth = 1.5 + (i % 4) * 1.1;
     g.beginPath();
-    g.moveTo(0, y);
-    for (let x = 0; x <= S; x += 32) {
-      g.lineTo(x, y + Math.sin(x * 0.025 + i * 0.9) * 3.5);
+    g.moveTo(startX, 0);
+    for (let y = 0; y <= S; y += 32) {
+      g.lineTo(startX + y * 0.52 + Math.sin(y * 0.025 + i * 1.3) * 11, y);
     }
-    g.lineTo(S, y + h);
-    g.lineTo(0, y + h);
-    g.closePath();
-    g.fill();
+    g.stroke();
   }
 
-  // Tiny travertine pores (deterministic hash, no Math.random).
-  for (let i = 0; i < 380; i++) {
+  // Fine pale limestone mineral flecks.
+  for (let i = 0; i < 240; i++) {
     const hx = (Math.sin(i * 127.1 + 31.7) * 43758.5453) % 1;
     const hy = (Math.sin(i * 269.5 + 18.3) * 43758.5453) % 1;
-    const px = Math.abs(hx) * S;
-    const py = Math.abs(hy) * S;
-    const w = 2 + (i % 5) * 1.6;
-    const h = 0.9 + (i % 3) * 0.5;
-    g.fillStyle = i % 2 === 0 ? 'rgba(116,102,84,0.16)' : 'rgba(255,250,240,0.12)';
-    g.fillRect(px, py, w, h);
+    g.fillStyle = i % 2 === 0 ? 'rgba(112,116,122,0.12)' : 'rgba(255,255,255,0.16)';
+    g.fillRect(Math.abs(hx) * S, Math.abs(hy) * S, 2 + (i % 3), 1.4);
   }
 
   const texture = colourTexture(canvas);

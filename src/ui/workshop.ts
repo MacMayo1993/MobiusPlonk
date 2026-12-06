@@ -1,4 +1,4 @@
-import { type StampId } from '../core/index.ts';
+import { type PartId, type StampId } from '../core/index.ts';
 import { itemArt, type WorkshopItem } from './workshopArt.ts';
 import { button, el, money } from './dom.ts';
 import { pegMark } from './pegMark.ts';
@@ -16,6 +16,10 @@ export interface CardModel {
   /** Pre-attached seal/stamp edition on a shop part (Balatro-style Foil/Holo/Polychrome). */
   readonly edition?: StampId;
   readonly editionName?: string;
+  /** Legendary Savant master metadata (artist portrait Joker card). */
+  readonly tier?: 'savant';
+  readonly style?: string;
+  readonly shortPerk?: string;
 }
 
 export interface SocketOption {
@@ -33,6 +37,18 @@ export interface PlacingModel {
   readonly selected: number | null;
 }
 
+export interface UpgradeCardModel {
+  readonly pegId: number;
+  readonly part: PartId;
+  readonly name: string;
+  readonly rank: number;
+  readonly rankLabel: string;
+  readonly gainText: string;
+  readonly price: number;
+  readonly maxed: boolean;
+  readonly canUpgrade: boolean;
+}
+
 export interface WorkshopModel {
   readonly heading: string;
   readonly brief: string;
@@ -41,6 +57,7 @@ export interface WorkshopModel {
   readonly draft: readonly CardModel[];
   readonly draftTaken: boolean;
   readonly shop: readonly (CardModel | null)[];
+  readonly upgrades: readonly UpgradeCardModel[];
   readonly rerollCost: number;
   readonly picksLeft: number | null;
   readonly canReroll: boolean;
@@ -53,6 +70,8 @@ export interface WorkshopHandlers {
   onDraft(index: number): void;
   /** Index into the unified rerollable shop (parts, discs, relics, and stamps). */
   onShop(index: number): void;
+  /** Upgrade an installed board part to the next rank. */
+  onUpgrade(pegId: number): void;
   /** A player inspected or closed an item (sound only). */
   onFlip(): void;
   onReroll(): void;
@@ -90,10 +109,12 @@ function cardTile(
   onTake: () => void,
 ): HTMLElement {
   if (!model) return el('div', 'card card-empty is-joker', 'Sold');
-  const kind = KIND_LABEL[model.kind];
+  const isSavant = model.tier === 'savant';
+  const kind = isSavant ? 'Avante' : KIND_LABEL[model.kind];
   const finish = model.edition ?? (model.kind === 'stamp' ? model.id : null);
   const editionClass = finish ? ` has-edition edition-${finish}` : '';
-  const card = el('div', `card card-${model.kind} is-joker${editionClass}`);
+  const savantClass = isSavant ? ' card-savant' : '';
+  const card = el('div', `card card-${model.kind} is-joker${savantClass}${editionClass}`);
   card.style.setProperty('--tilt', TILTS[pos % TILTS.length]!);
   card.classList.toggle('is-unavailable', !model.available);
   card.classList.toggle('is-flipped', flipped);
@@ -124,14 +145,35 @@ function cardTile(
   if (model.edition && model.editionName) {
     stage.append(el('span', `edition-tag edition-${model.edition}`, model.editionName));
   }
-  front.append(
-    gloss,
-    el('span', model.price ? 'item-price' : 'item-price is-free', label),
-    rail,
-    railMirror,
-    el('span', 'card-name', model.name),
-    stage,
-  );
+  if (isSavant) {
+    const nameBlock = el('span', 'card-name');
+    nameBlock.append(document.createTextNode(model.name));
+    if (model.style) {
+      const styleRow = el('span', 'savant-style-row');
+      styleRow.append(el('span', 'savant-style', model.style));
+      nameBlock.append(styleRow);
+    }
+    if (model.shortPerk) {
+      nameBlock.append(el('span', 'savant-perk', model.shortPerk));
+    }
+    front.append(
+      gloss,
+      el('span', model.price ? 'item-price' : 'item-price is-free', label),
+      rail,
+      railMirror,
+      stage,
+      nameBlock,
+    );
+  } else {
+    front.append(
+      gloss,
+      el('span', model.price ? 'item-price' : 'item-price is-free', label),
+      rail,
+      railMirror,
+      el('span', 'card-name', model.name),
+      stage,
+    );
+  }
 
   // Back face: title, close ×, effect description, and Buy/Take button
   const back = el('div', 'card-face card-back');
@@ -151,7 +193,7 @@ function cardTile(
   }
   backBody.append(el('p', 'card-back-summary', model.summary));
 
-  const verb = model.price ? 'Buy' : 'Take';
+  const verb = model.price ? 'Acquire' : 'Claim';
   const takeLabel = model.available
     ? model.price
       ? `${verb} ${money(model.price)}`
@@ -207,9 +249,9 @@ function cardTile(
  */
 export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   const panel = el('section', 'workshop');
-  panel.setAttribute('aria-label', 'Workshop');
+  panel.setAttribute('aria-label', 'Avante Carde Shoppe');
 
-  const sign = el('span', 'ws-sign', 'SHOP');
+  const sign = el('span', 'ws-sign', 'AVANTE CARDE SHOPPE');
   const levelHeading = el('h2', 'ws-level');
   const titleLine = el('div', 'ws-title-line');
   titleLine.append(sign, levelHeading);
@@ -222,9 +264,9 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   head.append(heading, cashDisplay);
 
   // Classic Balatro left action column: big Red START ROUND, Green Reroll ($3 -> $4 -> $5...), Undo.
-  const start = button('Start', 'btn ws-start', () => handlers.onStart());
-  const reroll = button('Reroll', 'btn ws-reroll', () => handlers.onReroll());
-  const undo = button('Undo', 'btn ws-undo', () => handlers.onUndo());
+  const start = button('Enter', 'btn ws-start', () => handlers.onStart());
+  const reroll = button('Curate', 'btn ws-reroll', () => handlers.onReroll());
+  const undo = button('Revert', 'btn ws-undo', () => handlers.onUndo());
   const actionCol = el('div', 'ws-action-col');
   actionCol.append(
     start,
@@ -243,14 +285,21 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   topCounter.append(actionCol, draftBay);
 
   const shopTitle = el('h3', 'ws-bay-label');
-  shopTitle.append('Shop');
+  shopTitle.append('Avante Carde Shoppe');
   const shopRow = el('div', 'cards shop-unified');
   const shopBay = el('div', 'ws-bay ws-shop-bay');
   shopBay.id = 'ws-shop';
   shopBay.append(shopTitle, shopRow);
 
+  const upgradeTitle = el('h3', 'ws-bay-label');
+  upgradeTitle.append('Upgrade Installed Parts', el('span', '', 'Ranks'));
+  const upgradeRow = el('div', 'ws-upgrade-grid');
+  const upgradeBay = el('div', 'ws-bay ws-upgrade-bay');
+  upgradeBay.id = 'ws-upgrades';
+  upgradeBay.append(upgradeTitle, upgradeRow);
+
   const shelves = el('div', 'ws-scroll');
-  shelves.append(topCounter, shopBay);
+  shelves.append(topCounter, shopBay, upgradeBay);
 
   panel.append(head, shelves);
 
@@ -364,12 +413,12 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
       targets.textContent = next.brief;
       shopTitle.textContent =
         next.picksLeft === null
-          ? 'Shop'
-          : `Shop · ${next.picksLeft} paid ${next.picksLeft === 1 ? 'pick' : 'picks'} left`;
+          ? 'Avante Carde Shoppe'
+          : `Avante Carde Shoppe · ${next.picksLeft} ${next.picksLeft === 1 ? 'acquisition' : 'acquisitions'} left`;
       cashDisplay.textContent = money(next.cash);
       draftTitle.replaceChildren(
-        'Free draft',
-        el('span', '', next.draftTaken ? 'Claimed' : 'Pick 1'),
+        'Atelier draft',
+        el('span', '', next.draftTaken ? 'Claimed' : 'Claim 1'),
       );
       if (fresh) flippedKey = null;
       if (
@@ -381,8 +430,33 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
         flippedKey = null;
       }
       renderShelves();
+      upgradeBay.hidden = next.upgrades.length === 0;
+      upgradeRow.replaceChildren(
+        ...next.upgrades.map((u) => {
+          const item = el('div', `ws-upg-card${u.maxed ? ' is-maxed' : ''}`);
+          const art = el('span', 'ws-upg-art');
+          art.append(itemArt(u.part));
+          const info = el('div', 'ws-upg-info');
+          const headLine = el('div', 'ws-upg-head');
+          headLine.append(
+            el('strong', 'ws-upg-name', u.name),
+            el('span', 'ws-upg-rank', u.rankLabel),
+          );
+          info.append(headLine, el('span', 'ws-upg-gain', u.gainText));
+          const actionLabel = u.maxed
+            ? 'MAX'
+            : u.rank === 2
+              ? `PLÖNK ${money(u.price)}`
+              : `Upgrade ${money(u.price)}`;
+          const btn = button(actionLabel, 'btn ws-upg-btn', () => handlers.onUpgrade(u.pegId));
+          btn.disabled = !u.canUpgrade;
+          item.append(art, info, btn);
+          return item;
+        }),
+      );
       undo.disabled = !next.canUndo;
-      reroll.textContent = `Reroll ${money(next.rerollCost)}`;
+      reroll.textContent =
+        next.picksLeft === 0 ? 'Limit reached' : `Curate ${money(next.rerollCost)}`;
       reroll.disabled = !next.canReroll;
       start.textContent = next.startLabel;
       if (next.placing) updatePlacing(next.placing);

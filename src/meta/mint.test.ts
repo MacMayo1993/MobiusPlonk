@@ -50,6 +50,22 @@ const rich = (lifetime = 1_000_000_000): MintState => ({
 });
 
 describe('individual Mint peg upgrades', () => {
+  it('spends landed Brass once and applies the upgraded reward on the next Mint drop', () => {
+    const start = rich(25_000);
+    const launch = { type: 'drop', slot: 0, now: 1000 } as const;
+    const first = mintStep(start, launch).drop!.ledger.find((event) => event.kind === 'contact')!;
+    const pegId = first.pegId;
+    const board = { ...start, placements: [{ pegId, part: 'mint' as const }] };
+    const buy = { type: 'upgradeCard', ability: 'mint', pegId, rank: 0 } as const;
+    const poor = { ...board, brass: 24_999 };
+    expect(mintStep(poor, buy).state).toBe(poor);
+    const upgraded = run(board, buy);
+    expect(upgraded.brass).toBe(0);
+    expect(mintStep(upgraded, buy).state).toBe(upgraded);
+    const firstHitChips = (m: MintState) =>
+      mintStep(m, launch).drop!.ledger.find((event) => event.kind === 'contact')!.after.chips;
+    expect(firstHitChips(decodeMint(encodeMint(upgraded))!)).toBe(firstHitChips(board) + 10);
+  });
   it('carries every old peg to an equivalent or stronger rank exactly once', () => {
     const mint = {
       ...rich(),

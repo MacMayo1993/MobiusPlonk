@@ -6,7 +6,7 @@
 import { DRAFT, ECONOMY } from '../content/contract.ts';
 import { DISCS, DISC_IDS } from '../content/discs.ts';
 import { PARTS, PART_IDS, RARITY_WEIGHTS, type PartId } from '../content/parts.ts';
-import { RELICS, RELIC_IDS, type RelicId } from '../content/relics.ts';
+import { RELICS, RELIC_IDS, SAVANT_IDS, type RelicId } from '../content/relics.ts';
 import { SHOP_STAMPS, STAMPS, STAMP_IDS, type StampId } from '../content/stamps.ts';
 import { createRng, deriveSeed, type Rng } from '../rng.ts';
 import { roundInfo, type Placement, type ShopOffer } from './state.ts';
@@ -136,11 +136,13 @@ export function shopOffers(
   for (let i = 0; i < ECONOMY.shopSlots - ECONOMY.shopDiscSlots; i++) {
     const availParts = PART_IDS.filter((id) => !usedParts.has(id));
     const availRelics = RELIC_IDS.filter((id) => !usedRelics.has(id));
+    const availSavants = SAVANT_IDS.filter((id) => !usedRelics.has(id));
     const availStamps = STAMP_IDS.filter((id) => !usedStamps.has(id));
 
     const buckets: { kind: ShopOffer['kind']; w: number }[] = [];
     if (availParts.length > 0) buckets.push({ kind: 'part', w: SHOP_CATEGORY_WEIGHTS.part });
-    if (availRelics.length > 0) buckets.push({ kind: 'relic', w: SHOP_CATEGORY_WEIGHTS.relic });
+    if (availRelics.length > 0 || availSavants.length > 0)
+      buckets.push({ kind: 'relic', w: SHOP_CATEGORY_WEIGHTS.relic });
     if (availStamps.length > 0) buckets.push({ kind: 'stamp', w: SHOP_CATEGORY_WEIGHTS.stamp });
     if (buckets.length === 0) break;
 
@@ -161,7 +163,9 @@ export function shopOffers(
       const stamp = rng.next() < STAMPED_PART_CHANCE ? pickStamp(rng, STAMP_IDS) : undefined;
       offers.push(stamp ? { kind: 'part', part, stamp } : { kind: 'part', part });
     } else if (kind === 'relic') {
-      const relic = availRelics[Math.floor(rng.next() * availRelics.length)]!;
+      const useSavant = availSavants.length > 0 && (availRelics.length === 0 || rng.next() < 0.28);
+      const pool = useSavant ? availSavants : availRelics;
+      const relic = pool[Math.floor(rng.next() * pool.length)]!;
       usedRelics.add(relic);
       offers.push({ kind: 'relic', relic });
     } else {

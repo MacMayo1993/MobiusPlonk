@@ -1,5 +1,5 @@
 import { cardUpgrades, type UpgradeChoice } from '../ui/cardUpgrades.ts';
-import { CASH_COSTS, BRASS_COSTS, PLONK_RANK } from '../core/content/upgrades.ts';
+import { BRASS_COSTS, CASH_COSTS, hasRankBonus, PLONK_RANK } from '../core/content/upgrades.ts';
 import { sealShop } from '../ui/sealShop.ts';
 import { specialFinish } from '../render/finishes.ts';
 import {
@@ -20,6 +20,7 @@ import {
   meterX,
   MINT,
   PARTS,
+  RELICS,
   placementMap,
   placementPreview,
   roundInfo,
@@ -46,6 +47,8 @@ import {
   type Meter,
   type MeterZoneKind,
   type PartId,
+  type RelicDef,
+  type RelicId,
   type RunState,
   type StampId,
   type DropTally,
@@ -65,6 +68,7 @@ import {
 import { createCabinetView } from '../render/cabinetView.ts';
 import { cabinetFrame } from '../render/coords.ts';
 import { createDirector } from '../render/director.ts';
+import { createGalleryVitrine } from '../render/galleryVitrine.ts';
 import { createMintHopper, HOPPER_HEIGHT } from '../render/mintHopper.ts';
 import { createFlights } from '../render/flights.ts';
 import { DISC_Z, chipRadius, createDiscFactory, createDiscsView } from '../render/discsView.ts';
@@ -89,6 +93,8 @@ import { mountAnnouncer } from '../ui/announce.ts';
 import { money, score } from '../ui/dom.ts';
 import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
+import { mountBoardZoom } from '../ui/boardZoom.ts';
+import { readJson, writeText } from '../platform/storage.ts';
 import { awayBody, mountMint, RUN_NAME, type UpgradeId } from '../ui/mint.ts';
 import { confirm, createModalHost, type Modal } from '../ui/modal.ts';
 import { mountPegInspector } from '../ui/pegInspector.ts';
@@ -110,6 +116,7 @@ import '@fontsource-variable/archivo/wght-italic.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
 import '../ui/styles.css';
 import { mountWorkshop } from '../ui/workshop.ts';
+import { itemArt } from '../ui/workshopArt.ts';
 import { createController } from './controller.ts';
 import { describe, dropReceipt, lineText, opsText, type ReceiptLine } from './receipt.ts';
 import { receiptBody } from '../ui/receiptView.ts';
@@ -240,6 +247,44 @@ function main(): void {
     sound.cue('click');
     selectMintChute(chute);
   });
+  const openVitrineCard = (id: RelicId): void => {
+    const def = RELICS[id] as RelicDef;
+    const isAvante = def.tier === 'savant';
+    const body = document.createElement('div');
+    body.className = `vitrine-inspect${isAvante ? ' is-avante' : ''}`;
+    const artBox = document.createElement('div');
+    artBox.className = 'vitrine-inspect-art';
+    artBox.append(itemArt(id));
+    const copy = document.createElement('div');
+    copy.className = 'vitrine-inspect-copy';
+    if (def.style || def.era) {
+      const meta = document.createElement('div');
+      meta.className = 'vitrine-inspect-meta';
+      if (def.style) {
+        const badge = document.createElement('span');
+        badge.className = 'vitrine-inspect-style';
+        badge.textContent = def.style;
+        meta.append(badge);
+      }
+      if (def.era) {
+        const era = document.createElement('span');
+        era.className = 'vitrine-inspect-era';
+        era.textContent = def.era;
+        meta.append(era);
+      }
+      copy.append(meta);
+    }
+    const desc = document.createElement('p');
+    desc.className = 'vitrine-inspect-desc';
+    desc.textContent = def.summary;
+    copy.append(desc);
+    body.append(artBox, copy);
+    modals.open({ title: def.name, className: 'modal-small', body });
+  };
+  const vitrine = createGalleryVitrine(cabinet, frame, (id) => {
+    if (mode !== 'game' || modals.isOpen()) return;
+    openVitrineCard(id);
+  });
   const band = createMobiusBand(cabinet, frame, makeDisc);
   const discs = createDiscsView(frame, makeDisc, chipRadius(cabinet, frame), prefs);
   const particles = createParticles();
@@ -273,6 +318,7 @@ function main(): void {
   });
   stage.scene.add(
     hopper.root,
+    vitrine.root,
     motes.root,
     band.root,
     view.root,
@@ -354,6 +400,15 @@ function main(): void {
   const app = document.getElementById('app')!;
   const overlays = document.getElementById('overlays')!;
   const modals = createModalHost(overlays);
+  const zoomKey = 'boardZoom/v1';
+  const boardZoom = mountBoardZoom(
+    board,
+    readJson(zoomKey, { scale: 1 }).scale,
+    stage.setBoardView,
+    (scale) => {
+      writeText(zoomKey, JSON.stringify({ scale }));
+    },
+  );
   const announcer = mountAnnouncer(overlays);
   let inspectedPeg: number | null = null;
   let inspectPinned = false;
@@ -517,12 +572,13 @@ function main(): void {
       }
     },
     onReroll: () => command({ type: 'reroll' }, 'buy'),
+    onCardUpgrades: () => openRunCardUpgrades(),
+    onUpgrade: (pegId) => command({ type: 'upgradePart', pegId }, 'buy'),
     onFlip: () => {
       sound.unlock();
       sound.cue('flip');
     },
     onUndo: () => command({ type: 'undo' }, 'click'),
-    onCardUpgrades: () => openCardUpgrades(false),
     onStart: () => {
       if (command({ type: 'leaveWorkshop' }, 'click')) {
         tally = START_TALLY;
@@ -544,7 +600,7 @@ function main(): void {
 
   const mintView = mountMint({
     onMenu: openMintPause,
-    onCardUpgrades: () => openCardUpgrades(true),
+    onCardUpgrades: () => openMintPegUpgrades(),
     onBuyChip: () => mintCommand({ type: 'buyChip' }, 'buy'),
     onQueue: (slot) => mintCommand({ type: 'queueChip', slot, now: Date.now() }, 'click'),
     onMerge: mergeChips,
@@ -705,7 +761,10 @@ function main(): void {
       view.setIdleCount(1);
     }
     hopper.root.visible = mode === 'mint' && !mintPendingPack;
-    stage.setHeadroom(hopper.root.visible ? HOPPER_HEIGHT : 0);
+    vitrine.root.visible =
+      mode === 'game' && (shown?.phase === 'aiming' || shown?.phase === 'placing');
+    vitrine.setRelics(shown?.relics ?? []);
+    stage.setHeadroom(hopper.root.visible || vitrine.root.visible ? HOPPER_HEIGHT : 0);
     view.showMintChute(hopper.root.visible);
     if (mode === 'mint') {
       view.setSelectedChute(mint.state().chute);
@@ -762,6 +821,7 @@ function main(): void {
     syncBoard();
     stage.setBackdrop(mode, shown ? (shown.workshop?.nextRound ?? shown.round) : 1);
     app.dataset.screen = mode;
+    boardZoom.show(mode !== 'menu');
     // In a Contract, the sleek drop meter docks directly beneath Chips × Mult = Payout inside
     // the condensed top Glass Bridge. In the Mint, the 3D hopper's numbered slots on the cabinet
     // are tapped directly instead of showing a duplicate 1–6 bar.
@@ -844,6 +904,7 @@ function main(): void {
     if (!skipping) {
       director.onEvent(event);
       if (playing === 'run') {
+        if (event.kind === 'relic') vitrine.pulse(event.relic);
         sound.event(event);
         haptics.event(event);
         // Name what just scored under the tally.
@@ -1372,6 +1433,13 @@ function main(): void {
   board.addEventListener('click', (event) => {
     if (mode !== 'game' || modals.isOpen() || placingItem()) return;
     if ((event.target as HTMLElement).closest('.peg-inspector')) return;
+    const vitrineRelic = vitrine.relicAt(event);
+    if (vitrineRelic !== null) {
+      sound.unlock();
+      sound.cue('click');
+      openVitrineCard(vitrineRelic);
+      return;
+    }
     const magnet = magnetAt(event);
     if (magnet !== null) {
       turnMagnet(magnet);
@@ -1393,11 +1461,12 @@ function main(): void {
   });
   board.addEventListener('pointermove', (event) => {
     if (event.pointerType !== 'mouse') return;
+    const overVitrine = vitrine.relicAt(event) !== null;
     const overMagnet = magnetAt(event) !== null;
     const overSpecial = !placingItem() ? specialPegAt(event) : null;
     board.classList.toggle(
       'is-over-magnet',
-      overMagnet || (shown?.phase === 'workshop' && overSpecial !== null),
+      overVitrine || overMagnet || (shown?.phase === 'workshop' && overSpecial !== null),
     );
     if (!placingItem() && !inspectPinned) {
       if (overSpecial !== inspectedPeg) inspectPeg(overSpecial, false);
@@ -1471,8 +1540,10 @@ function main(): void {
     return landed.reduce((sum, entry) => sum + entry.brass, 0) / span;
   }
 
+  let updateUpgradeFunds: ((funds: number) => void) | undefined;
   function renderMint(): void {
     const state = mint.state();
+    updateUpgradeFunds?.(shownBrass());
     const placing = mintPendingPack !== null;
     app.dataset.phase = placing ? 'placing' : 'mint';
     document.body.dataset.phase = placing ? 'placing' : 'mint';
@@ -1859,63 +1930,71 @@ function main(): void {
     render();
   }
 
-  function openCardUpgrades(home: boolean): void {
-    const location = (id: number) => {
-      const p = buildPegs(cabinet)[id]!;
-      return 'Row ' + (p.row + 1) + ', peg ' + (p.col + 1);
-    };
+  function openRunCardUpgrades(): void {
     const read = () => {
-      const run = home ? null : controller.run();
-      const m = mint.state();
-      const installed = run?.placements ?? m.placements;
+      const run = controller.run()!;
       const choices: UpgradeChoice[] = [];
-      for (const p of installed) {
-        const sockets = socketsFor(cabinet, p.part, p.pegId);
-        if (sockets && p.pegId !== sockets[0]) continue;
-        const pos =
-          sockets?.length === 2
-            ? location(p.pegId) + ' + ' + location(sockets[1]!)
-            : location(p.pegId);
-        const left = home ? m.placements.find((x) => x.pegId === p.pegId)?.runsLeft : undefined;
-        choices.push({
-          ability: p.part,
-          pegId: p.pegId,
-          rank: p.rank ?? 0,
-          location:
-            pos + (home ? (left === undefined ? ' · Permanent' : ' · ' + left + ' runs left') : ''),
-        });
-      }
-      for (const p of run?.stamps ?? [])
+      for (const p of run.stamps ?? []) {
+        const peg = pegs[p.pegId]!;
         choices.push({
           ability: p.stamp,
           pegId: p.pegId,
           rank: p.rank ?? 0,
-          location: location(p.pegId),
+          location: `Row ${peg.row + 1}, peg ${peg.col + 1}`,
         });
-      for (const relic of run?.relics ?? [])
-        choices.push({ ability: relic, rank: run?.relicRanks?.[relic] ?? 0, location: 'Relic' });
-      if (run?.loadedDisc)
+      }
+      for (const relic of run.relics)
+        if (hasRankBonus(relic))
+          choices.push({ ability: relic, rank: run.relicRanks?.[relic] ?? 0, location: 'Relic' });
+      if (run.loadedDisc)
         choices.push({ ability: run.loadedDisc, rank: run.discRank ?? 0, location: 'Next drop' });
-      return { choices, funds: home ? shownBrass() : (run?.cash ?? 0) };
+      return { choices, funds: run.cash };
     };
-    modals.open({
-      title: home ? 'Upgrade Mint pegs' : 'Upgrade run cards',
-      body: cardUpgrades(
-        read,
-        home ? BRASS_COSTS : CASH_COSTS,
-        home,
-        ({ ability, pegId, rank }) => {
-          const cmd = {
-            type: 'upgradeCard' as const,
-            ability,
-            ...(pegId !== undefined ? { pegId } : {}),
-            rank,
-          };
-          return home ? mintCommand(cmd, 'buy') : command(cmd, 'buy');
-        },
+    const { body } = cardUpgrades(read, CASH_COSTS, false, ({ ability, pegId, rank }) =>
+      command(
+        { type: 'upgradeCard', ability, ...(pegId === undefined ? {} : { pegId }), rank },
+        'buy',
       ),
+    );
+    modals.open({ title: 'Upgrade run cards', body });
+  }
+
+  function openMintPegUpgrades(): void {
+    const read = () => {
+      const choices = mint.state().placements.flatMap((p) => {
+        const ids = socketsFor(cabinet, p.part, p.pegId) ?? [p.pegId];
+        if (ids[0] !== p.pegId) return [];
+        const location = ids
+          .map((id) => {
+            const peg = pegs[id]!;
+            return `Row ${peg.row + 1}, peg ${peg.col + 1}`;
+          })
+          .join(' + ');
+        const life =
+          p.runsLeft === undefined
+            ? 'Permanent'
+            : `${p.runsLeft} ${p.runsLeft === 1 ? 'run' : 'runs'} left`;
+        return [
+          { ability: p.part, pegId: p.pegId, rank: p.rank ?? 0, location: location + ' · ' + life },
+        ];
+      });
+      return { choices, funds: shownBrass() };
+    };
+    const forge = cardUpgrades(read, BRASS_COSTS, true, ({ ability, pegId, rank }) => {
+      const price = BRASS_COSTS[rank];
+      if (pegId === undefined || price === undefined || shownBrass() < price) return false;
+      return mintCommand({ type: 'upgradeCard', ability, pegId, rank }, 'buy');
+    });
+    updateUpgradeFunds = forge.updateFunds;
+    modals.open({
+      title: 'Upgrade Mint pegs',
+      body: forge.body,
+      onClose: () => {
+        updateUpgradeFunds = undefined;
+      },
     });
   }
+
   function openMintPause(): void {
     if (mode !== 'mint' || modals.isOpen()) return;
     paused = true;
@@ -2107,6 +2186,7 @@ function main(): void {
     director.update(dt);
     discs.update(dt);
     view.update(dt);
+    vitrine.update(dt);
     // Sparks slow down with the board, but never freeze.
     particles.update(dt * Math.max(0.25, scale));
     if (mode === 'mint') {

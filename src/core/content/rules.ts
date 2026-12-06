@@ -7,15 +7,13 @@
  * Bump whenever a change alters outcomes for the same seed and inputs (physics, scoring, RNG,
  * content numbers). Saves and Night Mint calibrations record the version they were made under.
  */
-export const RULES_VERSION = '0.27.0';
+export const RULES_VERSION = '0.28.0';
 
 /**
- * Ceilings on the drop tally, so chips × multiplier stays below 10^15, inside exact integer
- * arithmetic (`fixed.ts` is exact while value × milli < 2^53). A multiplier of ×1,000,000 or a
- * million chips is far past any quota; the ceiling only stops a runaway combo.
+ * Per-drop ceilings before Looking Glass and round tax. Mult is stored in thousandths.
  */
 export const TALLY_CAP = {
-  chips: 1_000_000,
+  chips: 1_000_000_000,
   multMilli: 1_000_000_000,
 } as const;
 

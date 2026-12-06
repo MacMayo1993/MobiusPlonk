@@ -134,8 +134,8 @@ Rules:
   friends may differ between engines and are banned in `core`. Constants such as per-tick
   damping are precomputed literals. Weekly seeded Contracts, ranked challenges and shareable
   replays (GDD §12) depend on this.
-- Integers are exact below 2^53. The product chips × multiplier-in-thousandths passes that after
-  roughly 25 Endless rounds; switch settlement to `BigInt` or a log scale before then.
+- Large fixed-point products use `BigInt` internally so the rounded per-drop payout stays exact.
+  Tallies and settled payouts are safe integers and serialize as ordinary numbers.
 
 ### 4.4 Drop simulation (`core/sim/simulateDrop.ts`)
 

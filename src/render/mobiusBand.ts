@@ -16,7 +16,7 @@ import {
   interiorMaterial,
   steelMaterial,
 } from './materials.ts';
-import { FACE_COLORS, FACE_GLOW, mintTrailColour, NEGA_FINISH, PALETTE } from './palette.ts';
+import { FACE_GLOW, mintTrailColour, NEGA_FINISH, PALETTE } from './palette.ts';
 import {
   bandGrooveBumpTexture,
   escherTessellationTexture,
@@ -118,8 +118,8 @@ const flashTint = new THREE.Color();
 const EDGE_LIT = new THREE.Color(0xdfeeff);
 /** The virtual lamp behind the band that casts a ghost's silhouette onto the board. */
 const LAMP = new THREE.Vector3(0, 0.5, -LOOP_DEPTH * (9 / 13)); // same share of the loop as before
-/** Subtle Escher etched tessellation lines on the crystal band: crisp at rest, brighter on traversal. */
-const LINES_REST = 0.28;
+/** Subtle Escher/Magritte etched perspective lines on the dream-glass band. */
+const LINES_REST = 0.14;
 const INK = new THREE.Color(PALETTE.ink);
 const CHALK = new THREE.Color(0xfffcf4);
 const scratchTint = new THREE.Color();
@@ -274,19 +274,13 @@ export function createMobiusBand(
   };
   const lines = escherTessellationTexture();
   const grooveBump = bandGrooveBumpTexture();
-  // Escher Dichroic Prism Glass: translucent optical crystal that refracts cerulean on side 0
-  // and terracotta on side 1 at rest, intensifying in clarity and refraction on traversal.
-  const bandLitColors = [
-    new THREE.Color(FACE_COLORS[0]).lerp(new THREE.Color(0x7cc0ff), 0.24),
-    new THREE.Color(FACE_COLORS[1]).lerp(new THREE.Color(0xe6845c), 0.22),
-  ] as const;
-  const bandRestColors = [
-    new THREE.Color(0x2d4e70).lerp(bandLitColors[0], 0.52),
-    new THREE.Color(0x633324).lerp(bandLitColors[1], 0.52),
-  ] as const;
+  // Ethereal Magritte-hued non-orientable optical veil: dreamy cerulean sky mist on side 0 and
+  // soft twilight rose-peach on side 1 so the painted sky breathes cleanly through the twist.
+  const bandLitColors = [new THREE.Color(0x8bc5f4), new THREE.Color(0xe69c84)] as const;
+  const bandRestColors = [new THREE.Color(0x9bc8ee), new THREE.Color(0xdba290)] as const;
   const sides = [
-    dichroicCrystalBandMaterial(FACE_COLORS[0], grooveBump, lines, LINES_REST, THREE.FrontSide),
-    dichroicCrystalBandMaterial(FACE_COLORS[1], grooveBump, lines, LINES_REST, THREE.FrontSide),
+    dichroicCrystalBandMaterial(0x9bc8ee, grooveBump, lines, LINES_REST, THREE.FrontSide),
+    dichroicCrystalBandMaterial(0xdba290, grooveBump, lines, LINES_REST, THREE.FrontSide),
   ];
   sides[0]!.color.copy(bandRestColors[0]);
   sides[1]!.color.copy(bandRestColors[1]);
@@ -299,22 +293,25 @@ export function createMobiusBand(
   vermilionMesh.renderOrder = 2;
   root.add(cobaltMesh, vermilionMesh);
 
-  // Frosted crystal-silver edge rails along both edges of the band so the continuous Möbius edge
-  // gleams cleanly like beveled optical prism glass.
+  // Opalescent cloud-silver edge filaments along both edges of the band so the continuous
+  // Möbius edge shimmers delicately like dream-glass rather than heavy metal piping.
   const edgeMaterial = steelMaterial();
-  edgeMaterial.color.setHex(0xdce6f0);
-  edgeMaterial.metalness = 0.82;
-  edgeMaterial.roughness = 0.16;
+  edgeMaterial.color.setHex(0xedf3f8);
+  edgeMaterial.metalness = 0.45;
+  edgeMaterial.roughness = 0.12;
   edgeMaterial.clearcoat = 1;
-  edgeMaterial.clearcoatRoughness = 0.06;
+  edgeMaterial.clearcoatRoughness = 0.05;
+  edgeMaterial.transparent = true;
+  edgeMaterial.opacity = 0.52;
+  edgeMaterial.depthWrite = false;
   edgeMaterial.emissive.copy(EDGE_LIT);
-  edgeMaterial.emissiveIntensity = 0.06;
+  edgeMaterial.emissiveIntensity = 0.08;
   for (const v of [-1, 1]) {
     const points: THREE.Vector3[] = [];
     for (let k = 0; k <= SAMPLES; k += 2) points.push(pointAt(k / SAMPLES, v, new THREE.Vector3()));
     root.add(
       new THREE.Mesh(
-        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 240, 0.032, 12),
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 240, 0.02, 12),
         edgeMaterial,
       ),
     );
@@ -553,22 +550,22 @@ export function createMobiusBand(
     floorCeilingRibs.renderOrder = 2;
     root.add(floorCeilingRibs);
 
-    // Translucent smoked-glass backplate behind the twist so the painted surrealist sky breathes
-    // softly through the cabinet while preserving crisp contrast for the band and pins.
+    // Whisper-light optical veil behind the twist so the painted Magritte sky and clouds breathe
+    // directly through the entire cabinet.
     const backGlass = new THREE.MeshPhysicalMaterial({
-      color: 0x161c24,
-      metalness: 0.08,
-      roughness: 0.28,
+      color: 0x3b4e63,
+      metalness: 0.04,
+      roughness: 0.22,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.07,
       depthWrite: false,
     });
     const finGlass = new THREE.MeshStandardMaterial({
-      color: 0x262e3a,
-      metalness: 0.65,
-      roughness: 0.38,
+      color: 0x62778c,
+      metalness: 0.35,
+      roughness: 0.32,
       transparent: true,
-      opacity: 0.26,
+      opacity: 0.08,
       depthWrite: false,
     });
     const span = xR - xL;
@@ -856,10 +853,11 @@ export function createMobiusBand(
       lines.offset.x = -flow;
       sides.forEach((material, i) => {
         material.color.copy(bandRestColors[i]!).lerp(bandLitColors[i]!, surge);
-        material.opacity = 0.56 + surge * 0.28;
-        material.emissiveIntensity = LINES_REST + surge * 0.34;
+        material.opacity = 0.19 + surge * 0.35;
+        material.emissiveIntensity = LINES_REST + surge * 0.28;
       });
-      edgeMaterial.emissiveIntensity = 0.06 + surge * 0.16;
+      edgeMaterial.opacity = 0.52 + surge * 0.38;
+      edgeMaterial.emissiveIntensity = 0.08 + surge * 0.18;
       glassUniforms.uSurge.value = surge;
       chamberCobaltLight.intensity = 0.04 + surge * 0.42;
       chamberVermilionLight.intensity = 0.04 + surge * 0.42;

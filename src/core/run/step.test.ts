@@ -93,9 +93,9 @@ describe('workshop card upgrades', () => {
       ],
       workshop: { ...base.workshop!, draft: ['mint'], draftTaken: false },
     };
-    const powered = run(state, { type: 'upgradeCard', ability: 'mint', pegId: 0, rank: 2 });
+    const powered = run(state, { type: 'upgradePart', pegId: 0 });
     expect(powered.placements.map((p) => p.rank ?? 0)).toEqual([3, 0]);
-    expect(powered.cash).toBe(41);
+    expect(powered.cash).toBe(39);
     expect(
       step(powered, { type: 'upgradeCard', ability: 'mint', pegId: 0, rank: 3 }).rejected,
     ).toBeTruthy();

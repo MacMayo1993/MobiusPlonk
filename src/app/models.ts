@@ -9,7 +9,10 @@ import {
   mirrorSocket,
   HAZARDS,
   PARTS,
+  partUpgradeCost,
+  PLONK_RANK,
   RELICS,
+  upgradeText,
   roundInfo,
   stageQuota,
   STAGES,
@@ -25,6 +28,7 @@ import {
   type HazardId,
   type HazardPlacement,
   type PartId,
+  type RelicDef,
   type RelicId,
   type RunState,
   type ShopOffer,
@@ -236,6 +240,7 @@ function stampCard(id: StampId, cash: number, note?: string): CardModel {
 
 function relicCard(id: RelicId, cash: number, note?: string): CardModel {
   const relic = RELICS[id];
+  const relicDef = relic as RelicDef;
   const short = relic.price > cash ? `Need ${money(relic.price - cash)} more` : undefined;
   return {
     kind: 'relic',
@@ -245,6 +250,9 @@ function relicCard(id: RelicId, cash: number, note?: string): CardModel {
     price: relic.price,
     available: note === undefined && short === undefined,
     ...((note ?? short) !== undefined ? { note: (note ?? short)! } : {}),
+    ...(relicDef.tier ? { tier: relicDef.tier } : {}),
+    ...(relicDef.style ? { style: relicDef.style } : {}),
+    ...(relicDef.shortPerk ? { shortPerk: relicDef.shortPerk } : {}),
   };
 }
 
@@ -436,6 +444,33 @@ export function workshopModel(
     };
   }
   const rerollCost = ECONOMY.rerollCost + w.rerolls;
+  const upgrades = run.placements.map((p) => {
+    const rank = p.rank ?? 0;
+    const maxed = rank >= PLONK_RANK;
+    const price = maxed ? 0 : partUpgradeCost(rank);
+    const [statLine, finishLine] = maxed ? ['', ''] : upgradeText(p.part, rank);
+    const gainText = maxed
+      ? 'PLÖNKED · Max rank'
+      : rank === PLONK_RANK - 1
+        ? finishLine
+        : statLine || finishLine;
+    const rankLabel = maxed
+      ? 'PLÖNKED'
+      : rank === PLONK_RANK - 1
+        ? `Lv.${rank + 1} → PLÖNK`
+        : `Lv.${rank + 1} → Lv.${rank + 2}`;
+    return {
+      pegId: p.pegId,
+      part: p.part,
+      name: PARTS[p.part].name,
+      rank,
+      rankLabel,
+      gainText,
+      price,
+      maxed,
+      canUpgrade: shopping && !maxed && run.cash >= price,
+    };
+  });
   return {
     heading: next.endless ? next.name : `Level ${w.nextRound} - ${next.name}`,
     brief: ([1, 2, 3] as const)
@@ -456,7 +491,8 @@ export function workshopModel(
     picksLeft: w.purchases === undefined ? null : ECONOMY.paidPicks - w.purchases,
     canReroll: shopping && run.cash >= rerollCost && w.purchases !== ECONOMY.paidPicks,
     canUndo: shopping && w.undo.length > 0,
-    startLabel: `${run.loadedDisc ? DISCS[run.loadedDisc].name + ' · ' : ''}Start ${next.endless ? next.name : `Round ${w.nextRound}`}`,
+    upgrades,
+    startLabel: `${run.loadedDisc ? DISCS[run.loadedDisc].name + ' · ' : ''}Enter ${next.endless ? next.name : `Round ${w.nextRound}`}`,
     placing,
   };
 }
