@@ -39,12 +39,23 @@ import {
   roundInfo,
   sortPlacements,
   stampMap,
+  type Placement,
   type RunState,
   type Workshop,
   type WorkshopSnapshot,
 } from './state.ts';
 
+export type PegEdit = {
+  readonly type: 'editPeg';
+  readonly pegId: number;
+  readonly part: PartId;
+  readonly rank: number;
+  /** Omitted to uninstall the part. */
+  readonly to?: number;
+};
+
 export type Command =
+  | PegEdit
   | ({ readonly type: 'upgradeCard' } & UpgradeTarget)
   /** Drop at `at` on the drop meter (0 = left, AIM.span = right). */
   | { readonly type: 'launch'; readonly at: number }
@@ -328,6 +339,32 @@ export function displacedBy(
   return [...removed].sort((a, b) => a - b);
 }
 
+export function editInstalledPeg<T extends Placement>(
+  cabinet: Cabinet,
+  placements: readonly T[],
+  edit: PegEdit,
+  blocked: ReadonlySet<number>,
+): { placements: T[]; from: number[]; to: number[] } | null {
+  const map = placementMap(placements);
+  const from = displacedBy(cabinet, map, [edit.pegId]);
+  const source = placements.find((p) => p.pegId === edit.pegId);
+  if (!source || source.part !== edit.part || (source.rank ?? 0) !== edit.rank) return null;
+  const to = edit.to === undefined ? [] : socketsFor(cabinet, source.part, edit.to);
+  if (
+    !to ||
+    (to.length && to.length !== from.length) ||
+    to.some((id) => map.has(id) || blocked.has(id))
+  )
+    return null;
+  const next = placements.flatMap((p) => {
+    const index = from.indexOf(p.pegId);
+    if (index === -1) return [p];
+    const id = to[index];
+    return id === undefined ? [] : [{ ...p, pegId: id }];
+  });
+  return { placements: next.sort((a, b) => a.pegId - b.pegId), from, to };
+}
+
 function place(state: RunState, pegId: number): StepResult {
   const workshop = state.workshop;
   const pending = workshop?.pending;
@@ -486,10 +523,42 @@ function applyCommand(state: RunState, command: Command): StepResult {
         rank: part.rank ?? 0,
       });
     }
+    case 'editPeg': {
+      if (state.phase !== 'workshop' && state.phase !== 'aiming')
+        return reject(state, 'Finish placing first');
+      const result = editInstalledPeg(
+        cabinetOf(state),
+        state.placements,
+        command,
+        new Set(state.hazards.map((h) => h.pegId)),
+      );
+      if (!result) return reject(state, 'That peg or socket has changed');
+      const memory = state.boardMemory ?? EMPTY_BOARD;
+      const pegs = { ...memory.pegs };
+      for (const [i, id] of result.from.entries()) {
+        const dest = result.to[i];
+        delete pegs[id];
+        if (dest !== undefined) {
+          delete pegs[dest];
+          if (memory.pegs[id] !== undefined) pegs[dest] = memory.pegs[id];
+        }
+      }
+      return {
+        state: {
+          ...state,
+          placements: result.placements,
+          boardMemory: { ...memory, pegs },
+          workshop: workshop
+            ? { ...workshop, undo: [...workshop.undo, snapshot(state, workshop)] }
+            : null,
+        },
+      };
+    }
     case 'upgradeCard': {
-      if (state.phase !== 'workshop' || !workshop) return reject(state, 'Upgrade between levels');
       const { ability, pegId, rank } = command;
       const part = state.placements.find((p) => p.pegId === pegId && p.part === ability);
+      if (!(state.phase === 'workshop' && workshop) && !(state.phase === 'aiming' && part))
+        return reject(state, 'Upgrade between levels');
       const stamp = state.stamps?.find((p) => p.pegId === pegId && p.stamp === ability);
       const relic = pegId === undefined ? state.relics.find((r) => r === ability) : undefined;
       const disc = pegId === undefined && state.loadedDisc === ability;
@@ -522,7 +591,9 @@ function applyCommand(state: RunState, command: Command): StepResult {
             : {}),
           ...(relic ? { relicRanks: { ...state.relicRanks, [relic]: rank + 1 } } : {}),
           ...(disc ? { discRank: rank + 1 } : {}),
-          workshop: { ...workshop, undo: [...workshop.undo, snapshot(state, workshop)] },
+          workshop: workshop
+            ? { ...workshop, undo: [...workshop.undo, snapshot(state, workshop)] }
+            : null,
         },
       };
     }

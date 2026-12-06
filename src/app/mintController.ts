@@ -42,6 +42,7 @@ export function createMintController(newSeed: () => number): MintController {
       if (result.rejected) return result;
       if (
         command.type === 'upgradeCard' ||
+        command.type === 'editPeg' ||
         command.type === 'buyStamp' ||
         command.type === 'buyDouble' ||
         command.type === 'buyQuadBrass' ||

@@ -292,7 +292,7 @@ function mintSection(): HTMLElement {
   );
   item(
     'Brass',
-    `A drop pays its score × the chip's value ÷ ${MINT.pointsPerBrass}, doubled if the chip crossed the seam. Brass buys chips, rack slots, a faster hopper, Polish and Night shift. Clearing rounds in a run pays seals. Open the seal shop in the Mint to buy disc stamps, finishes or a two-hour Double Discs or 4× Brass boost.`,
+    `A drop pays its score × the chip's value ÷ ${MINT.pointsPerBrass}, doubled if the chip crossed the seam. Brass buys chips, rack slots, a faster hopper, Polish and Night shift. Clearing rounds in a run pays seals. Open the Avante Carde Shoppe in the Mint to unseal Peg Packs, buy disc stamps, finishes or a two-hour Double Discs or 4× Brass boost.`,
   );
   item(
     'Merging',

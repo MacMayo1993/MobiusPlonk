@@ -1,10 +1,20 @@
 import { cardUpgrades, type UpgradeChoice } from '../ui/cardUpgrades.ts';
-import { BRASS_COSTS, CASH_COSTS, hasRankBonus, PLONK_RANK } from '../core/content/upgrades.ts';
+import {
+  BRASS_COSTS,
+  CASH_COSTS,
+  partUpgradeCost,
+  upgradeText,
+  hasRankBonus,
+  PLONK_RANK,
+} from '../core/content/upgrades.ts';
 import { sealShop } from '../ui/sealShop.ts';
 import { specialFinish } from '../render/finishes.ts';
 import {
   AIM,
   chuteX,
+  editInstalledPeg,
+  PLAIN_PEG,
+  type PegEdit,
   DISC_IDS,
   displacedBy,
   discsForDrop,
@@ -90,13 +100,15 @@ import type { Prefs } from '../render/prefs.ts';
 import { createStage } from '../render/stage.ts';
 import { mountAimBar } from '../ui/aimBar.ts';
 import { mountAnnouncer } from '../ui/announce.ts';
-import { money, score } from '../ui/dom.ts';
+import { button, el, money, score } from '../ui/dom.ts';
 import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
 import { mountBoardZoom } from '../ui/boardZoom.ts';
 import { readJson, writeText } from '../platform/storage.ts';
 import { awayBody, mountMint, RUN_NAME, type UpgradeId } from '../ui/mint.ts';
 import { confirm, createModalHost, type Modal } from '../ui/modal.ts';
+import { pegDetails, pegDestinations, pegStats } from '../ui/pegDetails.ts';
+import { pegMark } from '../ui/pegMark.ts';
 import { mountPegInspector } from '../ui/pegInspector.ts';
 import {
   contractBody,
@@ -572,6 +584,7 @@ function main(): void {
       }
     },
     onReroll: () => command({ type: 'reroll' }, 'buy'),
+    onInspect: openPeg,
     onCardUpgrades: () => openRunCardUpgrades(),
     onUpgrade: (pegId) => command({ type: 'upgradePart', pegId }, 'buy'),
     onFlip: () => {
@@ -626,8 +639,9 @@ function main(): void {
       );
       const timer = window.setInterval(shop.update, 1000);
       modal = modals.open({
-        title: 'Seal shop',
+        title: 'Avante Carde Shoppe',
         body: shop.body,
+        className: 'modal-avant',
         onClose: () => window.clearInterval(timer),
       });
     },
@@ -1322,30 +1336,6 @@ function main(): void {
         view.pegPosition(1),
       ) * 0.55,
     );
-  /** The Vane Magnet under a tap, while magnets can turn (in the Mint, between drops, workshop). */
-  const magnetAt = (event: MouseEvent): number | null => {
-    if (placingItem()) return null;
-    let source: readonly { readonly pegId: number; readonly part: PartId }[];
-    if (mode === 'mint') {
-      source = mint.state().placements;
-    } else {
-      const run = shown;
-      if (mode !== 'game' || !run || playing !== 'none' || busy) return null;
-      if (run.phase !== 'aiming' && run.phase !== 'workshop') return null;
-      source = run.placements;
-    }
-    const magnets = source.filter((p) => p.part === 'vaneMagnet').map((p) => p.pegId);
-    if (magnets.length === 0) return null;
-    return nearestPeg(
-      stage.camera,
-      stage.renderer.domElement,
-      event.clientX,
-      event.clientY,
-      magnets,
-      (id) => view.pegPosition(id),
-      Math.max(22, pickReach()),
-    );
-  };
   function turnMagnet(pegId: number): void {
     if (mode === 'mint') {
       if (!mintCommand({ type: 'turnMagnet', pegId }, 'click')) return;
@@ -1376,7 +1366,35 @@ function main(): void {
     const id = pegAt(event);
     if (id !== selectedSocket) hoverSocket(id);
   });
-  // In the Mint a tap on a Vane Magnet turns it; anywhere else drops a chip down that chute.
+  const pegIds = pegs.map((p) => p.id);
+  function tappedPeg(event: MouseEvent): number | null {
+    // Closest centre wins where touch targets overlap. Leave space between ordinary pins to drop.
+    const hit = nearestPeg(
+      stage.camera,
+      stage.renderer.domElement,
+      event.clientX,
+      event.clientY,
+      pegIds,
+      (id) => view.pegPosition(id),
+      Math.max(22, pickReach()),
+    );
+    if (
+      hit === null ||
+      boardNow().placements.has(hit) ||
+      shownStamps().has(hit) ||
+      (mode === 'game' && shown?.hazards.some((h) => h.pegId === hit))
+    )
+      return hit;
+    return nearestPeg(
+      stage.camera,
+      stage.renderer.domElement,
+      event.clientX,
+      event.clientY,
+      [hit],
+      (id) => view.pegPosition(id),
+      Math.min(15, pickReach() * 0.65),
+    );
+  }
   board.addEventListener('click', (event) => {
     if (mode !== 'mint' || modals.isOpen() || placingItem()) return;
     const pocket = hopper.coolingSlotAt(event, stage.camera, stage.renderer.domElement);
@@ -1391,9 +1409,9 @@ function main(): void {
       selectMintChute(mouthChute);
       return;
     }
-    const magnet = magnetAt(event);
-    if (magnet !== null) {
-      turnMagnet(magnet);
+    const peg = tappedPeg(event);
+    if (peg !== null) {
+      openPeg(peg);
       return;
     }
     const chutes = Array.from({ length: cabinet.chutes }, (_, i) =>
@@ -1428,8 +1446,6 @@ function main(): void {
       pickReach() * 0.72,
     );
   };
-  // In a Contract a tap on a Vane Magnet turns it; in Workshop tapping an installed/stamped/hazard
-  // peg inspects it; while aiming, tapping anywhere else on the board stops the drop meter.
   board.addEventListener('click', (event) => {
     if (mode !== 'game' || modals.isOpen() || placingItem()) return;
     if ((event.target as HTMLElement).closest('.peg-inspector')) return;
@@ -1440,18 +1456,9 @@ function main(): void {
       openVitrineCard(vitrineRelic);
       return;
     }
-    const magnet = magnetAt(event);
-    if (magnet !== null) {
-      turnMagnet(magnet);
-      return;
-    }
-    if (shown?.phase === 'workshop') {
-      const hit = specialPegAt(event);
-      if (hit !== null) {
-        inspectPeg(hit === inspectedPeg && inspectPinned ? null : hit, true);
-      } else {
-        clearInspect();
-      }
+    const peg = tappedPeg(event);
+    if (peg !== null) {
+      openPeg(peg);
       return;
     }
     if (meter) {
@@ -1462,12 +1469,8 @@ function main(): void {
   board.addEventListener('pointermove', (event) => {
     if (event.pointerType !== 'mouse') return;
     const overVitrine = vitrine.relicAt(event) !== null;
-    const overMagnet = magnetAt(event) !== null;
     const overSpecial = !placingItem() ? specialPegAt(event) : null;
-    board.classList.toggle(
-      'is-over-magnet',
-      overVitrine || overMagnet || (shown?.phase === 'workshop' && overSpecial !== null),
-    );
+    board.classList.toggle('is-over-magnet', overVitrine || overSpecial !== null);
     if (!placingItem() && !inspectPinned) {
       if (overSpecial !== inspectedPeg) inspectPeg(overSpecial, false);
     }
@@ -1928,6 +1931,145 @@ function main(): void {
     demoWait = 0.4;
     menu.show();
     render();
+  }
+
+  function openPeg(id: number): void {
+    clearInspect();
+    const home = mode === 'mint';
+    if (!home && (mode !== 'game' || !shown)) return;
+    const run = home ? null : shown;
+    const installed = home ? mint.state().placements : run!.placements;
+    const entry = installed.find((p) => p.pegId === id);
+    const part = entry?.part;
+    const rank = entry?.rank ?? 0;
+    const stamp = run?.stamps?.find((s) => s.pegId === id)?.stamp;
+    const hazard = run?.hazards.find((h) => h.pegId === id)?.hazard;
+    const peg = pegs[id]!;
+    const name = part
+      ? PARTS[part].name
+      : hazard
+        ? HAZARDS[hazard].name
+        : stamp
+          ? STAMPS[stamp].name + ' peg'
+          : 'Steel peg';
+    const art = part ? itemArt(part) : hazard ? pegMark(hazard) : stamp ? itemArt(stamp) : null;
+    const runs = home ? mint.state().placements.find((p) => p.pegId === id)?.runsLeft : undefined;
+    const position = [
+      `Row ${peg.row + 1}, peg ${peg.col + 1}`,
+      part ? (rank === PLONK_RANK ? 'PLONKed' : `Level ${rank}`) : null,
+      runs === undefined
+        ? home && part
+          ? 'Permanent'
+          : null
+        : `${runs} ${runs === 1 ? 'run' : 'runs'} left`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const summary = part
+      ? (rank ? 'Base effect: ' : '') + PARTS[part].summary
+      : hazard
+        ? HAZARDS[hazard].summary
+        : `Blue hit: +${PLAIN_PEG.cobaltChips} chips. Red hit: +${formatMilli(PLAIN_PEG.vermilionMultMilli)} Mult.`;
+    const facts = part ? pegStats(part, rank) : [];
+    if (stamp) facts.push(STAMPS[stamp].name + ' · ' + STAMPS[stamp].summary);
+    const body = pegDetails(art ?? el('i', 'steel-peg-art'), position, summary, facts);
+    const modal = modals.open({
+      title: name,
+      body,
+      className: 'modal-small peg-popup',
+      onClose: () => {
+        view.setInspect(null);
+        if (home) updateUpgradeFunds = undefined;
+      },
+    });
+    view.setInspect(
+      id,
+      pegTargets(id, part),
+      part ? PART_COLORS[part] : hazard ? HAZARD_COLORS[hazard] : 0xbac5ce,
+    );
+    if (!part) return;
+    if (
+      !home &&
+      (playing !== 'none' || busy || (run?.phase !== 'aiming' && run?.phase !== 'workshop'))
+    ) {
+      body.append(el('p', '', 'Edit between drops.'));
+      return;
+    }
+    const [gain, finish] = upgradeText(part, rank);
+    body.append(
+      el('p', 'peg-next', rank === PLONK_RANK ? 'PLONK · ' + finish : 'Next · ' + (gain || finish)),
+    );
+    const actions = el('div', 'peg-detail-actions');
+    const price = home ? BRASS_COSTS[rank] : partUpgradeCost(rank);
+    const funds = () => (home ? shownBrass() : (controller.run()?.cash ?? 0));
+    const upgrade = button(
+      rank === PLONK_RANK
+        ? 'Fully upgraded'
+        : `${rank === PLONK_RANK - 1 ? 'PLONK' : 'Upgrade'} · ${home ? price!.toLocaleString('en-US') + ' Brass' : money(price!)}`,
+      'btn btn-primary',
+      () => {
+        if (price === undefined || funds() < price) return;
+        const ok = home
+          ? mintCommand({ type: 'upgradeCard', ability: part, pegId: id, rank }, 'buy')
+          : command({ type: 'upgradePart', pegId: id }, 'buy');
+        if (ok) {
+          modal.close();
+          openPeg(id);
+        }
+      },
+    );
+    const updatePrice = (balance: number) => {
+      upgrade.disabled = rank === PLONK_RANK || price === undefined || balance < price;
+    };
+    updatePrice(funds());
+    if (home) updateUpgradeFunds = updatePrice;
+    const target: PegEdit = { type: 'editPeg', pegId: id, rank, part };
+    const edit = (cmd: PegEdit) => (home ? mintCommand(cmd, 'place') : command(cmd, 'place'));
+    const blocked = new Set(run?.hazards.map((h) => h.pegId));
+    const targets = new Set(
+      pegIds.filter((to) => editInstalledPeg(cabinet, installed, { ...target, to }, blocked)),
+    );
+    const move = button('Move', 'btn', () => {
+      const source = socketsFor(cabinet, part, id) ?? [id];
+      const picker = modals.open({
+        title: 'Move ' + name,
+        className: 'peg-popup',
+        body: pegDestinations(pegs, source, targets, (to) => {
+          if (edit({ ...target, to })) {
+            picker.close();
+            modal.close();
+            openPeg(to);
+          }
+        }),
+      });
+    });
+    move.disabled = !targets.size;
+    const remove = button('Delete', 'btn peg-remove', async () => {
+      const paired = (socketsFor(cabinet, part, id)?.length ?? 1) > 1;
+      if (
+        await confirm(
+          modals,
+          'Delete ' + name + '?',
+          paired
+            ? 'Remove both ends of this pair and its upgrades?'
+            : 'Remove this part and its upgrades?',
+          'Delete',
+          true,
+        )
+      ) {
+        if (edit(target)) modal.close();
+      }
+    });
+    actions.append(upgrade, move, remove);
+    if (part === 'vaneMagnet')
+      actions.append(
+        button('Rotate', 'btn', () => {
+          turnMagnet(id);
+          modal.close();
+          openPeg(id);
+        }),
+      );
+    body.append(actions);
   }
 
   function openRunCardUpgrades(): void {

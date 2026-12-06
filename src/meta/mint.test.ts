@@ -49,6 +49,23 @@ const rich = (lifetime = 1_000_000_000): MintState => ({
   lifetime,
 });
 
+describe('editing Mint pegs', () => {
+  it('moves a whole temporary pair, keeps its upgrades and expiry, and leaves other copies alone', () => {
+    const src = socketsFor(STARTER_CABINET, 'wormholePair', 0)!;
+    const dest = socketsFor(STARTER_CABINET, 'wormholePair', 1)!;
+    const placed = { part: 'wormholePair' as const, rank: 2, runsLeft: 3 };
+    const board: MintState = { ...rich(), placements: src.map((pegId) => ({ ...placed, pegId })) };
+    const edit = { type: 'editPeg' as const, pegId: src[1]!, part: placed.part, rank: 2 };
+    expect(mintStep(board, { ...edit, to: src[0]! }).state).toBe(board);
+    expect(mintStep(board, { ...edit, rank: 0 }).state).toBe(board);
+    const moved = run(board, { ...edit, to: dest[0]! });
+    expect(decodeMint(encodeMint(moved))?.placements).toEqual(
+      dest.map((pegId) => ({ ...placed, pegId })),
+    );
+    expect(run(moved, { ...edit, pegId: dest[0]! }).placements).toEqual([]);
+    expect(moved.brass).toBe(board.brass);
+  });
+});
 describe('individual Mint peg upgrades', () => {
   it('spends landed Brass once and applies the upgraded reward on the next Mint drop', () => {
     const start = rich(25_000);

@@ -72,6 +72,7 @@ export interface WorkshopHandlers {
   onShop(index: number): void;
   /** Upgrade an installed board part to the next rank. */
   onUpgrade(pegId: number): void;
+  onInspect(pegId: number): void;
   /** A player inspected or closed an item (sound only). */
   onFlip(): void;
   onReroll(): void;
@@ -434,7 +435,8 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
       upgradeRow.replaceChildren(
         ...next.upgrades.map((u) => {
           const item = el('div', `ws-upg-card${u.maxed ? ' is-maxed' : ''}`);
-          const art = el('span', 'ws-upg-art');
+          const art = button('', 'ws-upg-art', () => handlers.onInspect(u.pegId));
+          art.setAttribute('aria-label', 'Inspect ' + u.name);
           art.append(itemArt(u.part));
           const info = el('div', 'ws-upg-info');
           const headLine = el('div', 'ws-upg-head');
