@@ -41,8 +41,8 @@ export function mountPegInspector(onClose: () => void): PegInspector {
   const head = el('div', 'peg-insp-head');
   head.append(dot, title, tag, seal, closeBtn);
 
-  const summary = el('p', 'peg-insp-summary');
-  const sealLine = el('p', 'peg-insp-seal');
+  const summary = el('p', 'peg-insp-summary item-description');
+  const sealLine = el('p', 'peg-insp-seal item-description');
   root.append(head, summary, sealLine);
 
   return {

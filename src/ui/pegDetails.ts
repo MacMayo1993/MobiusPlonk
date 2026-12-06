@@ -43,10 +43,10 @@ export function pegDetails(
   const plate = el('div', 'peg-details-art');
   plate.append(art);
   const text = el('div');
-  text.append(el('small', '', position), el('p', '', summary));
+  text.append(el('small', '', position), el('p', 'item-description', summary));
   head.append(plate, text);
   const facts = el('div', 'peg-details-stats');
-  for (const stat of stats) facts.append(el('span', '', stat));
+  for (const stat of stats) facts.append(el('span', 'item-description', stat));
   body.append(head, facts);
   return body;
 }

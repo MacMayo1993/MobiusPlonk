@@ -166,7 +166,11 @@ export function sealShop(
   packCrest.setAttribute('aria-hidden', 'true');
   packCrest.innerHTML = SHOPPE_ART.folioCrest;
   const packTitle = el('strong', 'booster-title', 'Peg Pack');
-  const packSub = el('span', 'booster-sub', `All ${Object.keys(PARTS).length} parts · 5 runs`);
+  const packSub = el(
+    'span',
+    'booster-sub item-description',
+    `All ${Object.keys(PARTS).length} parts · 5 runs`,
+  );
   const packPrice = el('span', 'booster-price', `${SEAL_SHOP.packPrice} seals`);
   packCard.append(packBadge, packCrest, packTitle, packSub, packPrice);
   packArea.append(packCard);
@@ -207,7 +211,7 @@ export function sealShop(
     pipsEl.setAttribute('aria-hidden', 'true');
     pipsEl.hidden = true;
     titleRow.append(nameEl, pipsEl);
-    text.append(titleRow, el('span', 'mint-upgrade-effect', detail));
+    text.append(titleRow, el('span', 'mint-upgrade-effect item-description', detail));
     const buy = button('', 'btn mint-upgrade-buy avant-buy', () => {
       purchase(command());
       update();
@@ -320,7 +324,7 @@ export function sealShop(
     const meta = el('div', 'avant-finish-meta');
     meta.append(
       el('strong', 'avant-finish-name', spec.name),
-      el('span', 'avant-finish-pigment', spec.pigment),
+      el('span', 'avant-finish-pigment item-description', spec.pigment),
     );
     const buy = button('', 'btn avant-finish-btn', () => {
       purchase({ type: 'selectSkin', skin: spec.id });
@@ -453,7 +457,7 @@ export function sealShop(
         const art = el('span', 'pack-card-art');
         art.append(itemArt(id));
         const title = el('strong', 'pack-card-name', def.name);
-        const summary = el('p', 'pack-card-summary', def.summary);
+        const summary = el('p', 'pack-card-summary item-description', def.summary);
         const pick = button('Place on board', 'btn btn-primary pack-card-pick', () => {
           onPickPackCard?.(index, id);
         });

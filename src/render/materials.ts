@@ -4,6 +4,7 @@ import {
   brushedRoughnessTexture,
   powderCoatTexture,
   travertineBumpTexture,
+  slabReflectionTexture,
   travertineTexture,
   turnedRoughnessTexture,
 } from './textures.ts';
@@ -27,6 +28,30 @@ const brushedMap = (): THREE.Texture => (brushed ??= brushedRoughnessTexture());
 const powderMap = (): THREE.Texture => (powder ??= powderCoatTexture());
 const travertineMap = (): THREE.Texture => (travertineAlbedo ??= travertineTexture());
 const travertineBumpMap = (): THREE.Texture => (travertineBump ??= travertineBumpTexture());
+
+export const CATCHER_GLASS_OPACITY = 0.22;
+
+export function catcherGlassMaterial(): THREE.MeshPhysicalMaterial {
+  return new THREE.MeshPhysicalMaterial({
+    color: 0x131d29,
+    metalness: 0.04,
+    roughness: 0.26,
+    transparent: true,
+    opacity: CATCHER_GLASS_OPACITY,
+    depthWrite: false,
+  });
+}
+
+let slabReflection: THREE.Texture | undefined;
+export function catcherReflectionMaterial(): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({
+    map: (slabReflection ??= slabReflectionTexture()),
+    color: 0xeaf4ff,
+    transparent: true,
+    opacity: 0.07,
+    depthWrite: false,
+  });
+}
 
 /**
  * Brass: brushed flat stock for the bin blades, lips and inlays, and a chip's bezel. Machined,

@@ -1,5 +1,5 @@
-import { type PartId, type StampId } from '../core/index.ts';
-import { itemArt, type WorkshopItem } from './workshopArt.ts';
+import { RELICS, type RelicDef, type RelicId, type PartId, type StampId } from '../core/index.ts';
+import { itemArt, savantBackArt, type WorkshopItem } from './workshopArt.ts';
 import { button, el, money } from './dom.ts';
 import { pegMark } from './pegMark.ts';
 
@@ -101,6 +101,74 @@ const TILTS = ['-1.35deg', '0.7deg', '1.25deg', '-0.9deg', '0.85deg', '-1.15deg'
 const keyOf = (shelf: ShelfId, entry: Entry): string =>
   entry.model ? `${shelf}:${entry.index}:${entry.model.id}:${entry.model.edition ?? ''}` : '';
 
+type FaceModel = Pick<
+  CardModel,
+  'id' | 'kind' | 'name' | 'tier' | 'style' | 'shortPerk' | 'edition' | 'editionName'
+>;
+
+function fillCardFront(
+  front: HTMLElement,
+  model: FaceModel,
+  priceBadge?: HTMLElement,
+  art?: SVGSVGElement | null,
+): void {
+  const isSavant = model.tier === 'savant';
+  const kind = isSavant ? 'Savant' : KIND_LABEL[model.kind];
+  const gloss = el('span', 'card-gloss');
+  gloss.setAttribute('aria-hidden', 'true');
+  const rail = el('span', 'joker-rail', kind.toUpperCase());
+  rail.setAttribute('aria-hidden', 'true');
+  const railMirror = el('span', 'joker-rail is-right', kind.toUpperCase());
+  railMirror.setAttribute('aria-hidden', 'true');
+  const stage = el('span', 'item-stage');
+  stage.append(art ?? itemArt(model.id));
+  const mark = model.kind === 'part' ? pegMark(model.id, 'peg-mark card-mark') : null;
+  if (mark) stage.append(mark);
+  if (model.edition && model.editionName) {
+    stage.append(el('span', `edition-tag edition-${model.edition}`, model.editionName));
+  }
+  if (isSavant) {
+    const nameBlock = el('span', 'card-name');
+    nameBlock.append(document.createTextNode(model.name));
+    if (model.style) {
+      const styleRow = el('span', 'savant-style-row');
+      styleRow.append(el('span', 'savant-style', model.style));
+      nameBlock.append(styleRow);
+    }
+    if (model.shortPerk) {
+      nameBlock.append(el('span', 'savant-perk item-description', model.shortPerk));
+    }
+    front.append(gloss, ...(priceBadge ? [priceBadge] : []), rail, railMirror, stage, nameBlock);
+  } else {
+    front.append(
+      gloss,
+      ...(priceBadge ? [priceBadge] : []),
+      rail,
+      railMirror,
+      el('span', 'card-name', model.name),
+      stage,
+    );
+  }
+}
+
+/** A display copy of the workshop face for the cabinet slots and their inspection dialog. */
+export function relicShopFace(id: RelicId, reverseArt: boolean): HTMLElement {
+  const def: RelicDef = RELICS[id];
+  const card = el(
+    'span',
+    'card card-relic is-joker' + (def.tier === 'savant' ? ' card-savant' : ''),
+  );
+  const front = el('span', 'card-face card-front');
+  fillCardFront(
+    front,
+    { ...def, id, kind: 'relic' },
+    undefined,
+    reverseArt ? savantBackArt(id) : null,
+  );
+  card.append(front);
+  return card;
+}
+
 /** One Balatro-style 3D flip card: click front to flip 180°, read effect and Buy/Take on the back. */
 function cardTile(
   model: CardModel | null,
@@ -111,7 +179,7 @@ function cardTile(
 ): HTMLElement {
   if (!model) return el('div', 'card card-empty is-joker', 'Sold');
   const isSavant = model.tier === 'savant';
-  const kind = isSavant ? 'Avante' : KIND_LABEL[model.kind];
+  const kind = isSavant ? 'Savant' : KIND_LABEL[model.kind];
   const finish = model.edition ?? (model.kind === 'stamp' ? model.id : null);
   const editionClass = finish ? ` has-edition edition-${finish}` : '';
   const savantClass = isSavant ? ' card-savant' : '';
@@ -133,48 +201,7 @@ function cardTile(
   const price = model.price ? money(model.price) : 'Free';
   const label = state && !state.startsWith('Need ') ? state : price;
   front.setAttribute('aria-description', [price, state].filter(Boolean).join(' · '));
-  const gloss = el('span', 'card-gloss');
-  gloss.setAttribute('aria-hidden', 'true');
-  const rail = el('span', 'joker-rail', kind.toUpperCase());
-  rail.setAttribute('aria-hidden', 'true');
-  const railMirror = el('span', 'joker-rail is-right', kind.toUpperCase());
-  railMirror.setAttribute('aria-hidden', 'true');
-  const stage = el('span', 'item-stage');
-  stage.append(itemArt(model.id));
-  const mark = model.kind === 'part' ? pegMark(model.id, 'peg-mark card-mark') : null;
-  if (mark) stage.append(mark);
-  if (model.edition && model.editionName) {
-    stage.append(el('span', `edition-tag edition-${model.edition}`, model.editionName));
-  }
-  if (isSavant) {
-    const nameBlock = el('span', 'card-name');
-    nameBlock.append(document.createTextNode(model.name));
-    if (model.style) {
-      const styleRow = el('span', 'savant-style-row');
-      styleRow.append(el('span', 'savant-style', model.style));
-      nameBlock.append(styleRow);
-    }
-    if (model.shortPerk) {
-      nameBlock.append(el('span', 'savant-perk', model.shortPerk));
-    }
-    front.append(
-      gloss,
-      el('span', model.price ? 'item-price' : 'item-price is-free', label),
-      rail,
-      railMirror,
-      stage,
-      nameBlock,
-    );
-  } else {
-    front.append(
-      gloss,
-      el('span', model.price ? 'item-price' : 'item-price is-free', label),
-      rail,
-      railMirror,
-      el('span', 'card-name', model.name),
-      stage,
-    );
-  }
+  fillCardFront(front, model, el('span', model.price ? 'item-price' : 'item-price is-free', label));
 
   // Back face: title, close ×, effect description, and Buy/Take button
   const back = el('div', 'card-face card-back');
@@ -189,10 +216,12 @@ function cardTile(
   backHead.append(el('span', 'card-back-title', model.name), closeBtn);
 
   const backBody = el('div', 'card-back-body');
+  const emblem = savantBackArt(model.id);
+  if (emblem) backBody.append(emblem);
   if (model.edition && model.editionName) {
     backBody.append(el('span', `edition-tag edition-${model.edition}`, model.editionName));
   }
-  backBody.append(el('p', 'card-back-summary', model.summary));
+  backBody.append(el('p', 'card-back-summary item-description', model.summary));
 
   const verb = model.price ? 'Acquire' : 'Claim';
   const takeLabel = model.available
@@ -211,7 +240,7 @@ function cardTile(
     model.available ? `${verb} ${model.name}, ${price}` : `${model.name}: ${takeLabel}`,
   );
 
-  if (finish) back.append(gloss.cloneNode());
+  if (finish) back.append(front.querySelector('.card-gloss')!.cloneNode());
   back.append(backHead, backBody, takeBtn);
   flipper.append(front, back);
   card.append(flipper);
@@ -444,7 +473,7 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
             el('strong', 'ws-upg-name', u.name),
             el('span', 'ws-upg-rank', u.rankLabel),
           );
-          info.append(headLine, el('span', 'ws-upg-gain', u.gainText));
+          info.append(headLine, el('span', 'ws-upg-gain item-description', u.gainText));
           const actionLabel = u.maxed
             ? 'MAX'
             : u.rank === 2

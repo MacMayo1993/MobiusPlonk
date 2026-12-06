@@ -228,7 +228,7 @@ function catalogItem(id: WorkshopItem, item: { name: string; summary: string; pr
   const text = el('div', 'codex-text');
   const name = el('div', 'codex-name');
   name.append(el('span', '', item.name), el('span', 'codex-price', money(item.price)));
-  text.append(name, el('p', '', item.summary));
+  text.append(name, el('p', 'item-description', item.summary));
   row.append(itemArt(id), text);
   return row;
 }
@@ -249,7 +249,7 @@ function hazardsSection(colours: CodexColours): HTMLElement {
     const gem = el('span', 'codex-gem codex-hazard');
     gem.style.setProperty('--part', colours.hazard(id));
     const text = el('div', 'codex-text');
-    text.append(el('div', 'codex-name', hazard.name), el('p', '', hazard.summary));
+    text.append(el('div', 'codex-name', hazard.name), el('p', 'item-description', hazard.summary));
     row.append(gem, text);
     list.append(row);
   }
