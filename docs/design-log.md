@@ -6,6 +6,54 @@ two disagree.
 
 ## 2026-12-05
 
+### Quiet chrome, struck figures
+
+The interface had every control in an ink rim with a hard bottom edge, the display face at
+800–900 on about thirty-five word labels, saturated fills in the HUD, cream gradients in dialog
+heads and cards, and overshooting motion everywhere. It read as generated. A redline pass (after
+the unslop method by @heydamir, CC BY 4.0) keeps the board as the one bright thing and makes the
+chrome around it quiet. This supersedes the rims, hard edges and punch motion of the entry below;
+its bin cells, gold total and ribbed interior stand.
+
+- **Type.** Big Shoulders is for numbers only (round, bins, tally, quota, brass, stats), at 600.
+  Every word is Archivo at 400–600: dialog titles, the Drop and Mint keys, card and item names,
+  banners, the end headline. Counts and meta (stats, quota, rates, levels) are mono. Labels are
+  0.75rem minimum.
+- **Surfaces.** Keys, chutes, meter, switches and tabs are paper with an ink hairline at 12–22%.
+  One ink key per screen is the action. Dialogs, toasts, banners and the upgrade drawer float on
+  a soft neutral shadow. No gradients on cards, item details, dialog heads or toasts; no tilted
+  stamps.
+- **The tally** is paper cells with chips printed in cobalt and the multiplier in vermilion; only
+  what the drop pays sits on gold.
+- **Bins and popups** are solid colour tags with no rim, edge or text shadow. Words over the board
+  are set in Archivo; figures stay struck.
+- **Motion.** One curve, `cubic-bezier(0.22, 1, 0.36, 1)`. Popups and the total fade and rise; a
+  bin hit or changed figure lifts 3–4px; a press scales to 0.98. The wordmark flip plays once on
+  arrival instead of looping every nine seconds.
+- **Copy.** No exclamations ("Negadisc", "New best drop."), "non-orientable" on a first crossing
+  became "Face flipped", the copy-stamp glyph became "Copied", "Seals · 0" became "0 seals", and
+  the arrow after "Enter the Mint" went. The house-claimed bin marker is a dot, not ◆. Arrows that
+  mean "from → to" in upgrade text stay.
+
+### Scoring is struck, not captioned
+
+A hit was a 0.72rem caption, the bins were a deeper shade of their own pale tint, and a drop
+ended with no verdict on the board at all. Everything that pays now uses one build — white display
+figures on a solid payout colour, an ink rim and a hard bottom edge, the same build as a key.
+
+- **Bins** are solid cobalt, vermilion and green plaques sized to the viewport, over cells carried
+  most of the way to the payout colour (0.56 → 0.82) at a higher rest opacity (0.40 → 0.55), with
+  a thicker strip. A landing strikes the plaque: it jumps and settles.
+- **Popups** are plaques too, 1.15rem (1.75rem for bins and rail arrivals). They punch in
+  oversized and settle before rising, so a hit reads as an impact.
+- **The drop's total** is struck large in gold over the middle of the board when the last chip
+  lands (red for a negadisc), and the camera gives a short shake. Contracts only; the Mint stays
+  calm.
+- **The HUD readout** is built like keys, figures up to 2.5rem, the payout cell in the same gold,
+  and its bump is harder than a counter's elsewhere.
+- **The interior floor and ceiling are ribbed**, the ribs running front to back so perspective fans
+  them into diagonals; laid at 45° they foreshortened into hairlines the frosted glass blurred out.
+
 ### A round's chips stay in the bins
 
 A chip used to vanish the moment the next drop launched, so the board forgot the round as it
