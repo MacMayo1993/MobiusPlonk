@@ -675,6 +675,7 @@ function main(): void {
       if (!item) {
         selectedSocket = null;
         view.setHover([], null);
+        view.setFieldPreview(null);
         if (inspectedPeg === null) view.setInspect(null);
       } else {
         clearInspect();
