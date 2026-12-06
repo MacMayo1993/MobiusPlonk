@@ -69,9 +69,11 @@ describe('Mint models', () => {
   });
 
   it('says where the saved Contract stands', () => {
-    expect(contractHint(null)).toBe('');
-    expect(contractHint(startContract(1))).toBe('Resume R1');
-    expect(contractHint({ ...startContract(1), phase: 'won', won: true })).toBe('Endless');
+    expect(contractHint(null)).toMatch(/^\d+ rounds/);
+    expect(contractHint(startContract(1))).toMatch(/^Resume round 1 of \d+$/);
+    expect(contractHint({ ...startContract(1), phase: 'won', won: true })).toBe(
+      'Run complete · Endless awaits',
+    );
   });
 
   it('writes absences in plain units', () => {
