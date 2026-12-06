@@ -1,3 +1,4 @@
+import { CASH_COSTS, type UpgradeTarget } from '../content/upgrades.ts';
 /**
  * The Contract step function: the only way a run changes (docs/architecture.md §4.7).
  *
@@ -38,6 +39,7 @@ import {
 } from './state.ts';
 
 export type Command =
+  | ({ readonly type: 'upgradeCard' } & UpgradeTarget)
   /** Drop at `at` on the drop meter (0 = left, AIM.span = right). */
   | { readonly type: 'launch'; readonly at: number }
   | { readonly type: 'pickDraft'; readonly index: number }
@@ -116,6 +118,8 @@ function enterWorkshop(state: RunState): RunState {
 
 function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
   return {
+    discRank: state.discRank ?? 0,
+    relicRanks: state.relicRanks ?? {},
     loadedDisc: state.loadedDisc ?? null,
     boardMemory: state.boardMemory ?? EMPTY_BOARD,
     cash: state.cash,
@@ -163,6 +167,11 @@ function launch(state: RunState, stop: number): StepResult {
     wallet: state.cash,
     roundsCleared: state.roundsCleared,
     lastDrop: state.dropsLeft === 1,
+    ranks: state.placements,
+    stampRanks: state.stamps ?? [],
+    relicRanks: state.relicRanks ?? {},
+    discRank: state.discRank ?? 0,
+    crit: zone === 'crit',
     stamps: stampMap(state.stamps),
   });
   const aim: Aim = { at, zone };
@@ -178,6 +187,7 @@ function launch(state: RunState, stop: number): StepResult {
     placements,
     boardMemory: drop.memory,
     loadedDisc: null,
+    discRank: 0,
     roundScore,
     dropsLeft: state.dropsLeft - 1,
     dropIndex: state.dropIndex + 1,
@@ -195,7 +205,12 @@ function launch(state: RunState, stop: number): StepResult {
     if (state.stage === 1 || state.stage === 2) {
       const stage = state.stage === 1 ? 2 : 3;
       return {
-        state: { ...played, stage, roundScore: 0, dropsLeft: dropsForRound(state.relics, stage) },
+        state: {
+          ...played,
+          stage,
+          roundScore: 0,
+          dropsLeft: dropsForRound(state.relics, stage, state.relicRanks?.extraToken),
+        },
         drop,
         aim,
         outcome: 'stage',
@@ -260,7 +275,7 @@ function meltCrucibles(state: RunState): {
   return {
     state: {
       ...state,
-      placements: sortPlacements(map, facing),
+      placements: sortPlacements(map, facing, state.placements),
       boardMemory: { ...memory, pegs: pegMemory },
     },
     melted,
@@ -327,7 +342,13 @@ function place(state: RunState, pegId: number): StepResult {
         cash: state.cash - pending.price,
         stamps: [...stamps]
           .sort((a, b) => a[0] - b[0])
-          .map(([id, stamp]) => ({ pegId: id, stamp })),
+          .map(
+            ([id, stamp]) =>
+              (id !== pegId ? state.stamps?.find((p) => p.pegId === id) : undefined) ?? {
+                pegId: id,
+                stamp,
+              },
+          ),
         workshop: {
           ...workshop,
           ...(nextOffers !== undefined ? { shopOffers: nextOffers } : {}),
@@ -364,7 +385,13 @@ function place(state: RunState, pegId: number): StepResult {
     for (const id of sockets) stamps.set(id, pending.stamp);
     nextStamps = [...stamps]
       .sort((a, b) => a[0] - b[0])
-      .map(([id, stamp]) => ({ pegId: id, stamp }));
+      .map(
+        ([id, stamp]) =>
+          (!sockets.includes(id) ? state.stamps?.find((p) => p.pegId === id) : undefined) ?? {
+            pegId: id,
+            stamp,
+          },
+      );
   }
   const nextOffers =
     pending.source === 'shop' && pending.shopIndex !== undefined && workshop.shopOffers
@@ -376,7 +403,7 @@ function place(state: RunState, pegId: number): StepResult {
       phase: 'workshop',
       cash: state.cash - pending.price,
       boardMemory: { ...memory, pegs: pegMemory },
-      placements: sortPlacements(map, facing),
+      placements: sortPlacements(map, facing, state.placements, sockets),
       ...(nextStamps !== undefined ? { stamps: nextStamps } : {}),
       stats: { ...state.stats, partsInstalled: state.stats.partsInstalled + 1 },
       workshop: {
@@ -441,6 +468,45 @@ function applyCommand(state: RunState, command: Command): StepResult {
   switch (command.type) {
     case 'launch':
       return launch(state, command.at);
+    case 'upgradeCard': {
+      if (state.phase !== 'workshop' || !workshop) return reject(state, 'Upgrade between levels');
+      const { ability, pegId, rank } = command;
+      const part = state.placements.find((p) => p.pegId === pegId && p.part === ability);
+      const stamp = state.stamps?.find((p) => p.pegId === pegId && p.stamp === ability);
+      const relic = pegId === undefined ? state.relics.find((r) => r === ability) : undefined;
+      const disc = pegId === undefined && state.loadedDisc === ability;
+      if (!part && !stamp && !relic && !disc) return reject(state, 'Card is no longer here');
+      const current =
+        part?.rank ??
+        stamp?.rank ??
+        (relic ? state.relicRanks?.[relic] : disc ? state.discRank : 0) ??
+        0;
+      const price = CASH_COSTS[current];
+      if (rank !== current || price === undefined) return reject(state, 'Card level changed');
+      if (state.cash < price) return reject(state, 'Not enough run cash');
+      const ids = part
+        ? displacedBy(cabinetOf(state), placementMap(state.placements), [part.pegId])
+        : [];
+      return {
+        state: {
+          ...state,
+          cash: state.cash - price,
+          ...(part
+            ? {
+                placements: state.placements.map((p) =>
+                  ids.includes(p.pegId) ? { ...p, rank: rank + 1 } : p,
+                ),
+              }
+            : {}),
+          ...(stamp
+            ? { stamps: state.stamps!.map((p) => (p === stamp ? { ...p, rank: rank + 1 } : p)) }
+            : {}),
+          ...(relic ? { relicRanks: { ...state.relicRanks, [relic]: rank + 1 } } : {}),
+          ...(disc ? { discRank: rank + 1 } : {}),
+          workshop: { ...workshop, undo: [...workshop.undo, snapshot(state, workshop)] },
+        },
+      };
+    }
     case 'pickDraft': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
       if (workshop.draftTaken) return reject(state, 'The draft is already taken');
@@ -630,6 +696,8 @@ function applyCommand(state: RunState, command: Command): StepResult {
       return {
         state: {
           ...state,
+          relicRanks: last.relicRanks ?? {},
+          discRank: last.discRank ?? 0,
           loadedDisc: last.loadedDisc ?? null,
           boardMemory: last.boardMemory ?? EMPTY_BOARD,
           cash: last.cash,
@@ -664,7 +732,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
           },
           roundScore: 0,
           stage: 1,
-          dropsLeft: dropsForRound(state.relics, 1),
+          dropsLeft: dropsForRound(state.relics, 1, state.relicRanks?.extraToken),
           dropIndex: 0,
           hazards: plantHazards(
             state.seed,

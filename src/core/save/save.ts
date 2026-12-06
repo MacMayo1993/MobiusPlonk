@@ -1,3 +1,5 @@
+import { validRank } from '../content/upgrades.ts';
+import { migrateLegacyCardRanks } from './cardRanks.ts';
 /**
  * Save files: a run as JSON with a schema number (docs/architecture.md §4.9). Pure: the app
  * decides where the text is stored. Decoding checks the shape and every id against the
@@ -86,12 +88,20 @@ export function decodeRun(text: string): RunState | null {
   if (!isRecord(file) || (file.schema !== 1 && file.schema !== SAVE_SCHEMA) || !isRecord(file.run))
     return null;
   const run = file.run;
+  if (file.rulesVersion === '0.25.0') {
+    migrateLegacyCardRanks(run);
+    if (isRecord(run.workshop) && Array.isArray(run.workshop.undo)) {
+      for (const snapshot of run.workshop.undo) {
+        if (isRecord(snapshot)) migrateLegacyCardRanks(snapshot);
+      }
+    }
+  }
   const cabinet = typeof run.cabinetId === 'string' ? cabinetById(run.cabinetId) : undefined;
   if (!cabinet) return null;
   const pegCount = buildPegs(cabinet).length;
   const slabOk = (s: unknown) => isCount(s) && s < cabinet.bins.length * 2;
   const stampOk = (s: unknown): boolean =>
-    isRecord(s) && isCount(s.pegId) && s.pegId < pegCount && isStamp(s.stamp);
+    isRecord(s) && isCount(s.pegId) && s.pegId < pegCount && isStamp(s.stamp) && validRank(s.rank);
   const newFieldsOk = (value: Record<string, unknown>) => {
     if (
       value.loadedDisc != null &&
@@ -99,6 +109,13 @@ export function decodeRun(text: string): RunState | null {
     )
       return false;
     // Stamps (rules 0.12.0) are optional: older saves have none.
+    if (
+      !validRank(value.discRank) ||
+      (value.relicRanks !== undefined &&
+        (!isRecord(value.relicRanks) ||
+          !Object.entries(value.relicRanks).every(([id, r]) => isRelic(id) && validRank(r))))
+    )
+      return false;
     if (value.stamps !== undefined && !everyIs(value.stamps, stampOk)) return false;
     if (value.shopStamps !== undefined && !everyIs(value.shopStamps, isStamp)) return false;
     const mem = value.boardMemory;
@@ -140,6 +157,7 @@ export function decodeRun(text: string): RunState | null {
   delete run.chute;
   const placementOk = (p: unknown): boolean =>
     isRecord(p) &&
+    validRank(p.rank) &&
     isCount(p.pegId) &&
     p.pegId < pegCount &&
     isPart(p.part) &&

@@ -69,6 +69,7 @@ export interface MintHandlers {
   onQueue(slot: number): void;
   onMenu(): void;
   onSealShop(): void;
+  onCardUpgrades(): void;
   onBuyChip(): void;
   onMerge(from: number, to: number, expectedTier: number): void;
   onMove(from: number, to: number): void;
@@ -222,7 +223,11 @@ export function mountMint(handlers: MintHandlers): MintView {
   close.append(cross);
   drawerHead.append(el('h2', 'mint-drawer-title', 'Upgrades'), close);
   const upgradeList = el('div', 'mint-upgrades');
-  drawer.append(drawerHead, upgradeList);
+  drawer.append(
+    drawerHead,
+    button('Upgrade pegs', 'btn btn-wide', handlers.onCardUpgrades),
+    upgradeList,
+  );
   bottom.append(drawer, rack, actions);
 
   function setDrawer(open: boolean): void {

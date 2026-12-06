@@ -57,6 +57,7 @@ export interface WorkshopHandlers {
   onFlip(): void;
   onReroll(): void;
   onUndo(): void;
+  onCardUpgrades(): void;
   onStart(): void;
   onSelectSocket(pegId: number | null): void;
   onPlaceSelected(): void;
@@ -199,7 +200,12 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   const reroll = button('Reroll', 'btn ws-reroll', () => handlers.onReroll());
   const undo = button('Undo', 'btn ws-undo', () => handlers.onUndo());
   const actionCol = el('div', 'ws-action-col');
-  actionCol.append(start, reroll, undo);
+  actionCol.append(
+    start,
+    button('Upgrade cards', 'btn ws-undo', handlers.onCardUpgrades),
+    reroll,
+    undo,
+  );
 
   const draftTitle = el('h3', 'ws-bay-label');
   const draftRow = el('div', 'cards');

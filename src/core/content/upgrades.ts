@@ -1,0 +1,188 @@
+import { PARTS, type PartId } from './parts.ts';
+import { RELICS, type RelicId } from './relics.ts';
+import { DISCS, type DiscId } from './discs.ts';
+import { STAMPS, type StampId } from './stamps.ts';
+
+export const BRASS_COSTS = [25_000, 2_500_000, 150_000_000] as const;
+export const CASH_COSTS = [2, 4, 9] as const;
+export const PLONK_RANK = CASH_COSTS.length;
+// Both regular purchases together deliver the original five increments. PLONK adds the capstone.
+const RANK_STRENGTH = [0, 2, 5, 5] as const;
+export const rankStrength = (rank: number): number => RANK_STRENGTH[rank] ?? 0;
+export type Ability = PartId | RelicId | DiscId | StampId;
+export const ABILITIES = { ...PARTS, ...RELICS, ...DISCS, ...STAMPS };
+export interface UpgradeTarget {
+  readonly ability: Ability;
+  readonly pegId?: number;
+  readonly rank: number;
+}
+export const validRank = (r: unknown): boolean =>
+  r === undefined || (typeof r === 'number' && Number.isInteger(r) && r >= 0 && r <= PLONK_RANK);
+
+type PartTuning = {
+  [K in PartId]: readonly [
+    keyof (typeof PARTS)[K]['params'],
+    number,
+    keyof (typeof PARTS)[K]['params'],
+    number,
+  ];
+};
+export const PART_TUNING = {
+  mint: ['chips', 5, 'cobaltCash', 2],
+  furnace: ['multMilli', 80, 'vermilionPulseStrengthMilli', 500],
+  seamMagnet: ['pullAccel', 300, 'fieldRadius', 40],
+  parityAmplifier: ['oneFlipFactorMilli', 70, 'twoFlipFactorMilli', 500],
+  splitterPrism: ['chips', 4, 'chips', 35],
+  brassBumper: ['reboundSpeed', 18, 'chips', 45],
+  chiralBumper: ['kickSpeed', 20, 'liftSpeed', 90],
+  inverterGate: ['chips', 4, 'multMilli', 650],
+  oneSidedPeg: ['passChips', 7, 'multMilli', 600],
+  chainBell: ['pulseStrengthMilli', 70, 'pulseStrengthMilli', 450],
+  ledgerPeg: ['chipsPerCash', 1, 'cash', 2],
+  scalingCore: ['chipsPerClearedRound', 2, 'multMilli', 600],
+  stitchPair: ['chips', 15, 'multMilli', 800],
+  vaneMagnet: ['pullAccel', 250, 'fieldRadius', 45],
+  blackHole: ['orbitHalfTan', 0.0043744331762962, 'orbitTicks', 54],
+  turnstile: ['speed', 19, 'speed', 130],
+  springCup: ['speed', 25, 'holdTicks', -16],
+  escrowPeg: ['chips', 3, 'chips', 20],
+  bankShot: ['chips', 8, 'contacts', 4],
+  abacusPeg: ['chipsPerContact', 1, 'chipsPerContact', 5],
+  tallyPeg: ['growth', 2, 'chips', 40],
+  plumbBob: ['pureChips', 10, 'chips', 45],
+  keystone: ['chipsPerNeighbour', 3, 'chipsPerNeighbour', 18],
+  ballast: ['chips', 12, 'gravityMilli', 500],
+  emberPeg: ['growMilli', 15, 'coolMilli', -300],
+  climber: ['multPerRowMilli', 30, 'multPerRowMilli', 120],
+  lantern: ['multPerSlabMilli', 25, 'multPerSlabMilli', 100],
+  evenPeg: ['multMilli', 80, 'multMilli', 500],
+  oddPeg: ['chips', 5, 'chips', 40],
+  mobiusKnot: ['factorMilli', 20, 'maxCrossings', 1],
+  antipode: ['multMilli', 50, 'factorMilli', 400],
+  glassPeg: ['factorMilli', 80, 'sides', 0],
+  duskLamp: ['chips', 5, 'factorMilli', 1000],
+  fusePeg: ['factorMilli', 70, 'drops', 3],
+  echoChamber: ['chips', 5, 'chips', 40],
+  relay: ['chips', 5, 'chips', 40],
+  tracingPeg: ['chips', 5, 'chips', 40],
+  mirrorPeg: ['chips', 5, 'chips', 40],
+  crucible: ['chipsPerCash', 2, 'multPerCashMilli', 150],
+  sugarPeg: ['chips', 15, 'meltPerDrop', -15],
+  tollPeg: ['chips', 3, 'cash', 3],
+  twoFacedPeg: ['times', 1, 'times', 3],
+  wormholePair: ['chips', 5, 'chips', 0],
+  quotientPeg: ['chips', 5, 'chips', 50],
+  jackpotPeg: ['charge', 3, 'charge', 30],
+  shadowPeg: ['multMilli', 60, 'darkFactorMilli', 500],
+} as const satisfies PartTuning;
+
+// Each rank table is immutable after construction. A socket selects its own table.
+export function tuneParts(rank: number): typeof PARTS {
+  if (!rank) return PARTS;
+  return Object.fromEntries(
+    Object.entries(PARTS).map(([id, part]) => {
+      const [key, gain, cap, finish] = PART_TUNING[id as PartId];
+      const params: Record<string, number> = { ...part.params };
+      params[key] = params[key]! + rankStrength(rank) * gain;
+      if (rank === PLONK_RANK) params[cap] = params[cap]! + finish;
+      return [id, { ...part, params }];
+    }),
+  ) as typeof PARTS;
+}
+
+export const PART_TABLES = Array.from({ length: PLONK_RANK + 1 }, (_, rank) => tuneParts(rank));
+
+/** Non-peg cards earn their rank bonus on a specific drop event. */
+export type Bonus = 'chips' | 'mult' | 'cash';
+export const CARD_BONUSES = {
+  carbonCopy: ['chips', 8, 'Copied drop lands'],
+  flywheel: ['chips', 6, 'Flywheel lands'],
+  washer: ['mult', 80, 'Washer lands'],
+  loadedDie: ['chips', 10, 'Die lands'],
+  seamTwin: ['mult', 150, 'Split Disc crosses'],
+  switchback: ['mult', 100, 'Switchback crosses'],
+  honeycomb: ['chips', 7, 'Honeycomb lands'],
+  deadeye: ['chips', 15, 'Hit the starting column'],
+  foil: ['chips', 5, 'Stamped peg hit'],
+  lacquer: ['mult', 60, 'Stamped peg hit'],
+  gilt: ['mult', 100, 'Stamped peg hit'],
+  goldLeaf: ['chips', 8, 'Stamped peg hit'],
+  echoSeal: ['chips', 6, 'Stamped peg hit'],
+  steel: ['mult', 100, 'Steel missed'],
+  twistedRibbon: ['mult', 100, 'Rail crossed'],
+  polarityPolish: ['chips', 4, 'Plain peg hit'],
+  brassResonance: ['mult', 100, 'Resonance fires'],
+  pocketMagnet: ['chips', 12, 'Magnet pays'],
+  twinHopper: ['chips', 12, 'Disc lands on final drop'],
+  extraToken: ['mult', 100, 'Disc lands on final drop'],
+  steadyHand: ['chips', 6, 'Disc lands'],
+  gildedNotch: ['mult', 100, 'Disc lands on a critical drop'],
+  groundingStrap: ['chips', 18, 'Strap cleanses'],
+  lookingGlass: ['mult', 150, 'Mirror target hit'],
+  fullHouse: ['cash', 1, 'Full House pays'],
+  bookends: ['chips', 15, 'Both rows filled'],
+} as const satisfies Record<Exclude<Ability, PartId>, readonly [Bonus, number, string]>;
+
+export const CAPSTONES = {
+  carbonCopy: 'Play the copied reward twice on landing.',
+  flywheel: 'Six charged hits instead of three.',
+  washer: 'Pass through the first three peg contacts.',
+  loadedDie: 'Every landing pays the six-pip jackpot.',
+  seamTwin: 'Can split on its second blue-to-red crossing too.',
+  switchback: 'Each crossing adds another +0.75 mult on landing.',
+  honeycomb: 'Every distinct peg counts, beyond the first six.',
+  deadeye: 'Either neighbouring catcher also pays the bullseye.',
+  foil: 'Add +0.50 mult on a stamped hit.',
+  lacquer: 'Add 40 chips on a stamped hit.',
+  gilt: 'Apply an extra ×1.15 mult on a stamped hit.',
+  goldLeaf: 'Earn another $1 on a stamped hit.',
+  echoSeal: 'Repeat the first scoring operation one more time.',
+  steel: 'An untouched stamp also pays $2.',
+  twistedRibbon: 'Crossings pay another +0.50 mult.',
+  polarityPolish: 'Plain blue hits also earn +0.15 mult; red hits also earn 8 chips.',
+  brassResonance: 'A resonance hit also multiplies mult by 1.15.',
+  pocketMagnet: 'A paying landing collects another $2.',
+  twinHopper: 'Launch three discs on the final drop.',
+  extraToken: 'Gain two extra drops in later stages.',
+  steadyHand: 'Slow the meter to half normal speed.',
+  gildedNotch: 'Triple the normal critical zone width.',
+  groundingStrap: 'Recharge the strap before every drop.',
+  lookingGlass: 'The mirror target doubles the payout.',
+  fullHouse: 'Complete the house with three distinct catchers.',
+  bookends: 'Filling both rows also multiplies mult by 1.5.',
+} as const satisfies Record<keyof typeof CARD_BONUSES, string>;
+const bonusNames = { chips: 'chips', mult: 'mult', cash: 'cash' };
+const pegFinishes: Partial<Record<PartId, string>> = {
+  furnace: 'Both faces pulse adjacent pegs at full strength.',
+  glassPeg: 'Stops shattering.',
+  sugarPeg: 'Stops melting between drops.',
+  echoChamber: 'Pulse the neighbours as well as priming the next echo. +40 chips on hit.',
+  relay: 'Pulse every receiver in the next row. +40 chips on hit.',
+  emberPeg: 'Keeps its heat when missed.',
+  fusePeg: 'Burns for six drops instead of three.',
+  blackHole: 'Spin twice as long. Catch returning discs again.',
+  wormholePair: 'Reopen after each transit.',
+};
+const pretty = (s: string) => s.replace(/([A-Z])/g, ' $1').toLowerCase();
+function stat(key: string, n: number): string {
+  if (key === 'orbitHalfTan')
+    return `+${Math.round((100 * n) / PARTS.blackHole.params.orbitHalfTan)}% orbit speed`;
+  const milli = key.endsWith('Milli');
+  const name = pretty(key.replace(/Milli$/, ''));
+  return `${n >= 0 ? '+' : ''}${milli ? (n / 1000).toFixed(2) : n} ${name}`;
+}
+export function upgradeText(id: Ability, rank: number): [string, string] {
+  const gainUnits = rankStrength(rank + 1) - rankStrength(rank);
+  if (Object.hasOwn(PART_TUNING, id)) {
+    const [k, n, c, v] = PART_TUNING[id as PartId];
+    return [
+      rank < PLONK_RANK - 1 ? stat(k, n * gainUnits) : '',
+      pegFinishes[id as PartId] ?? stat(c, v),
+    ];
+  }
+  const [kind, n, trigger] = CARD_BONUSES[id as keyof typeof CARD_BONUSES];
+  const amount = n * gainUnits;
+  const gain = kind === 'mult' ? (amount / 1000).toFixed(2) : amount;
+  const cap = CAPSTONES[id as keyof typeof CARD_BONUSES];
+  return [rank < PLONK_RANK - 1 ? `${trigger}: +${gain} ${bonusNames[kind]}` : '', cap];
+}

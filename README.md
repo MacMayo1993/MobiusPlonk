@@ -26,6 +26,12 @@ The score starts fresh each stage. Clear Showdown to earn seals for the Mint and
 
 Levels 5 and 10 have bosses. From level 6, Rust and Leech take a growing share of the chips or multiplier you have built on that drop. Inspect a hazard for its current penalty. Clear the tenth level to unlock Endless.
 
+### Upgrade an individual card
+
+In the Mint, open **Upgrades → Upgrade pegs** and spend brass on an installed peg. A permanent peg keeps its levels across runs. A five-run peg keeps them until it expires. Both ends of a Wormhole or Stitch Pair share one level.
+
+In the run workshop, **Upgrade cards** spends run cash on the selected peg, stamp, relic or loaded disc. A fresh copy starts at level zero. Buy two upgrades, then **PLONK** the card on the third purchase. The three prices are $2, $4 and $9 in a run, or 25,000, 2,500,000 and 150,000,000 brass for a Mint peg. A PLONKed Black Hole spins twice as long and can recapture a returning disc.
+
 ## Controls
 
 | Where    | Action                                                           |

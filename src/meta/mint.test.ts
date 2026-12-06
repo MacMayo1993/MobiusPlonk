@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  socketsFor,
+  startContract,
   chuteX,
   deriveSeed,
   MINT,
@@ -47,6 +49,48 @@ const rich = (lifetime = 1_000_000_000): MintState => ({
   lifetime,
 });
 
+describe('individual Mint peg upgrades', () => {
+  it('carries every old peg to an equivalent or stronger rank exactly once', () => {
+    const mint = {
+      ...rich(),
+      placements: Array.from({ length: 7 }, (_, rank) => ({
+        pegId: rank,
+        part: 'mint' as const,
+        rank,
+      })),
+    };
+    const migrated = decodeMint(JSON.stringify({ schema: 1, rulesVersion: '0.25.0', mint }))!;
+    expect(migrated.placements.map((p) => p.rank)).toEqual([0, 1, 1, 2, 2, 2, 3]);
+    expect(decodeMint(encodeMint(migrated))).toEqual(migrated);
+  });
+  it('charges once for both Wormhole sockets, carries the level into a run and expires the pair', () => {
+    const ids = socketsFor(STARTER_CABINET, 'wormholePair', 0)!;
+    const other = socketsFor(STARTER_CABINET, 'wormholePair', 1)!;
+    let state: MintState = {
+      ...rich(),
+      placements: [
+        ...ids.map((pegId) => ({ pegId, part: 'wormholePair' as const, runsLeft: 1 })),
+        ...other.map((pegId) => ({ pegId, part: 'wormholePair' as const })),
+      ],
+    };
+    for (let rank = 0; rank < 3; rank++)
+      state = run(state, { type: 'upgradeCard', ability: 'wormholePair', pegId: ids[0]!, rank });
+    const durable = decodeMint(encodeMint(state))!;
+    expect(durable.brass).toBe(1_000_000_000 - 152_525_000);
+    expect(
+      startContract(3, STARTER_CABINET, durable.placements)
+        .placements.map((p) => p.rank ?? 0)
+        .sort(),
+    ).toEqual([0, 0, 3, 3]);
+    expect(
+      mintStep(state, { type: 'upgradeCard', ability: 'wormholePair', pegId: ids[0]!, rank: 3 })
+        .rejected,
+    ).toBeTruthy();
+    expect(run(durable, { type: 'consumeRunCharges' }).placements).toEqual(
+      other.map((pegId) => ({ pegId, part: 'wormholePair' })),
+    );
+  });
+});
 describe('prices and levels', () => {
   it('grows prices by the curve and rounds half up', () => {
     expect(priceAt({ base: 10, growthMilli: 1150 }, 0)).toBe(10);

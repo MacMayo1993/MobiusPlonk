@@ -55,6 +55,82 @@ describe('startContract', () => {
   });
 });
 
+describe('workshop card upgrades', () => {
+  it('migrates the live cards and undo history from the six-purchase ladder', () => {
+    const before: RunState = {
+      ...clearedRoundOne(),
+      cash: 30,
+      placements: [{ pegId: 0, part: 'mint', rank: 5 }],
+      stamps: [{ pegId: 0, stamp: 'foil', rank: 4 }],
+      relics: ['steadyHand'],
+      relicRanks: { steadyHand: 3 },
+      loadedDisc: 'deadeye',
+      discRank: 1,
+    };
+    const after = run(before, { type: 'upgradeCard', ability: 'deadeye', rank: 1 });
+    const file = JSON.parse(encodeRun(after));
+    file.rulesVersion = '0.25.0';
+    file.run.discRank = 6;
+    const saved = decodeRun(JSON.stringify(file))!;
+    expect(saved.discRank).toBe(3);
+    const undone = run(saved, { type: 'undo' });
+    expect([
+      undone.placements[0]?.rank,
+      undone.stamps?.[0]?.rank,
+      undone.relicRanks?.steadyHand,
+      undone.discRank,
+    ]).toEqual([2, 2, 2, 1]);
+    expect(decodeRun(encodeRun(saved))).toEqual(saved);
+  });
+  it('levels only the chosen copy, survives reload, and resets on same-socket replacement', () => {
+    const base = clearedRoundOne();
+    const state: RunState = {
+      ...base,
+      cash: 50,
+      placements: [
+        { pegId: 0, part: 'mint', rank: 2 },
+        { pegId: 1, part: 'mint' },
+      ],
+      workshop: { ...base.workshop!, draft: ['mint'], draftTaken: false },
+    };
+    const powered = run(state, { type: 'upgradeCard', ability: 'mint', pegId: 0, rank: 2 });
+    expect(powered.placements.map((p) => p.rank ?? 0)).toEqual([3, 0]);
+    expect(powered.cash).toBe(41);
+    expect(
+      step(powered, { type: 'upgradeCard', ability: 'mint', pegId: 0, rank: 3 }).rejected,
+    ).toBeTruthy();
+    const placed = run(
+      decodeRun(encodeRun(powered))!,
+      { type: 'pickDraft', index: 0 },
+      { type: 'place', pegId: 0 },
+    );
+    expect(placed.placements.every((p) => !p.rank)).toBe(true);
+    const undone = run(placed, { type: 'undo' }, { type: 'undo' });
+    expect(undone.cash).toBe(50);
+    expect(undone.placements).toEqual(state.placements);
+  });
+  it('levels a stamp separately from its peg, a relic, and the loaded disc', () => {
+    const base = clearedRoundOne();
+    const bought = run(
+      {
+        ...base,
+        cash: 30,
+        loadedDisc: 'deadeye',
+        stamps: [{ pegId: 0, stamp: 'foil' }],
+        relics: ['steadyHand'],
+      },
+      { type: 'upgradeCard', ability: 'foil', pegId: 0, rank: 0 },
+      { type: 'upgradeCard', ability: 'steadyHand', rank: 0 },
+      { type: 'upgradeCard', ability: 'deadeye', rank: 0 },
+    );
+    const saved = decodeRun(encodeRun(bought))!;
+    expect(saved.cash).toBe(24);
+    expect(saved.stamps![0]!.rank).toBe(1);
+    expect(saved.relicRanks?.steadyHand).toBe(1);
+    expect(saved.discRank).toBe(1);
+    expect(run(saved, { type: 'leaveWorkshop' }, { type: 'launch', at: 500 }).discRank).toBe(0);
+  });
+});
 describe('launch', () => {
   it('is deterministic for the same seed and commands', () => {
     const commands: Command[] = [

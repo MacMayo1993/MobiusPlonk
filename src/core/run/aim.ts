@@ -10,6 +10,7 @@
 
 import { playWidth, type Cabinet } from '../cabinet.ts';
 import { AIM } from '../content/aim.ts';
+import { PLONK_RANK } from '../content/upgrades.ts';
 import { BOSSES } from '../content/bosses.ts';
 import { ROUND_RULES } from '../content/contract.ts';
 import { RELICS } from '../content/relics.ts';
@@ -48,9 +49,18 @@ export function meterFor(state: RunState): Meter {
   let speed = MILLI;
   if (info.rule === 'highTension') speed = mulMilli(speed, ROUND_RULES.highTension.meterSpeedMilli);
   if (info.boss === 'tyrant') speed = mulMilli(speed, BOSSES.tyrant.params.meterSpeedMilli);
-  if (owned('steadyHand')) speed = mulMilli(speed, RELICS.steadyHand.params.meterSpeedMilli);
+  if (owned('steadyHand'))
+    speed = mulMilli(
+      speed,
+      state.relicRanks?.steadyHand === PLONK_RANK ? 500 : RELICS.steadyHand.params.meterSpeedMilli,
+    );
   const critWidth = owned('gildedNotch')
-    ? mulMilli(AIM.critWidth, RELICS.gildedNotch.params.critWidthMilli)
+    ? mulMilli(
+        AIM.critWidth,
+        state.relicRanks?.gildedNotch === PLONK_RANK
+          ? 3000
+          : RELICS.gildedNotch.params.critWidthMilli,
+      )
     : AIM.critWidth;
   const red =
     (info.endless ? AIM.endlessRedZones : (AIM.redZones[state.round - 1] ?? 0)) +

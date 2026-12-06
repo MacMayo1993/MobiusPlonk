@@ -103,6 +103,26 @@ describe('Black Hole', () => {
   const results = drops({ cabinet, placements, x: hole.x }, 60);
   const { multMilli, touchChips, orbitTicks } = PARTS.blackHole.params;
 
+  it('speeds up a ranked orbit and lets a PLONKed hole catch the same returning disc again', () => {
+    const simulate = (rank: number) =>
+      simulateDrop({ cabinet, placements, seed: 8, x: hole.x, ranks: [{ pegId: hole.id, rank }] });
+    const distanceTurned = (result: DropResult) => {
+      const tick = events(result, 'contact').find((e) => e.pegId === hole.id)!.tick;
+      const t = result.tracks[0]!;
+      const dx = t.xs[tick + 1]! - t.xs[tick]!;
+      const dy = t.ys[tick + 1]! - t.ys[tick]!;
+      return Math.sqrt(dx * dx + dy * dy);
+    };
+    expect(distanceTurned(simulate(1)) / distanceTurned(simulate(0))).toBeCloseTo(1.1, 2);
+    const maxed = simulate(3);
+    expect(events(maxed, 'fling').length).toBeGreaterThan(1);
+    expect(
+      events(maxed, 'fling')[0]!.tick -
+        events(maxed, 'contact').find((e) => e.pegId === hole.id)!.tick,
+    ).toBe(2 * orbitTicks);
+    expect(events(simulate(0), 'fling')).toHaveLength(1);
+  });
+
   it('catches a disc that reaches it, whips it round and flings it out once', () => {
     let caught = 0;
     for (const r of results) {

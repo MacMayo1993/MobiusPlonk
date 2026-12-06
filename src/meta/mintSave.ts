@@ -4,6 +4,7 @@
  */
 
 import {
+  validRank,
   buildPegs,
   cabinetById,
   isFacing,
@@ -14,6 +15,7 @@ import {
   type PartId,
 } from '../core/index.ts';
 import { SEAL_SHOP, type MintState } from './mint.ts';
+import { migrateLegacyCardRanks } from '../core/save/cardRanks.ts';
 
 export const MINT_SCHEMA = 1;
 
@@ -56,6 +58,7 @@ export function decodeMint(text: string): MintState | null {
   }
   if (!isRecord(file) || file.schema !== MINT_SCHEMA || !isRecord(file.mint)) return null;
   const mint: Record<string, unknown> = { ...LATER_FIELDS, ...file.mint };
+  if (file.rulesVersion === '0.25.0') migrateLegacyCardRanks(mint);
   const cabinet = typeof mint.cabinetId === 'string' ? cabinetById(mint.cabinetId) : undefined;
   if (!cabinet) return null;
   const counts = [
@@ -112,6 +115,7 @@ export function decodeMint(text: string): MintState | null {
         isCount(p.pegId) &&
         p.pegId < pegCount &&
         isPart(p.part) &&
+        validRank(p.rank) &&
         (p.facing === undefined || isFacing(p.facing)) &&
         (p.runsLeft === undefined ||
           (isCount(p.runsLeft) && p.runsLeft >= 1 && p.runsLeft <= SEAL_SHOP.partRuns)),

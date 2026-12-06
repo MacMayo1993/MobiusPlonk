@@ -1,3 +1,5 @@
+import { cardUpgrades, type UpgradeChoice } from '../ui/cardUpgrades.ts';
+import { CASH_COSTS, BRASS_COSTS, PLONK_RANK } from '../core/content/upgrades.ts';
 import { sealShop } from '../ui/sealShop.ts';
 import { specialFinish } from '../render/finishes.ts';
 import {
@@ -402,6 +404,10 @@ function main(): void {
         : undefined;
     if (part) {
       const def = PARTS[part];
+      const rank =
+        (mode === 'mint' ? mint.state().placements : shown?.placements)?.find(
+          (p) => p.pegId === pegId,
+        )?.rank ?? 0;
       const tag =
         mintRuns !== undefined
           ? `${mintRuns} ${mintRuns === 1 ? 'run' : 'runs'}`
@@ -415,7 +421,7 @@ function main(): void {
         icon: part,
         name: def.name,
         colour: css(hex),
-        tag,
+        tag: rank ? tag + ' · ' + (rank === PLONK_RANK ? 'PLONKed' : 'Lv ' + rank) : tag,
         summary: def.summary,
         ...(stamp
           ? { stamp, stampName: STAMPS[stamp].name, stampSummary: STAMPS[stamp].summary }
@@ -511,6 +517,7 @@ function main(): void {
       sound.cue('flip');
     },
     onUndo: () => command({ type: 'undo' }, 'click'),
+    onCardUpgrades: () => openCardUpgrades(false),
     onStart: () => {
       if (command({ type: 'leaveWorkshop' }, 'click')) {
         tally = START_TALLY;
@@ -532,6 +539,7 @@ function main(): void {
 
   const mintView = mountMint({
     onMenu: openMintPause,
+    onCardUpgrades: () => openCardUpgrades(true),
     onBuyChip: () => mintCommand({ type: 'buyChip' }, 'buy'),
     onQueue: (slot) => mintCommand({ type: 'queueChip', slot, now: Date.now() }, 'click'),
     onMerge: mergeChips,
@@ -606,10 +614,13 @@ function main(): void {
         : mode === 'menu' || !shown
           ? demoPlacements
           : placementMap(shown.placements);
-    const key = [...placements].join(';');
+    const ranked =
+      mode === 'mint' ? mint.state().placements : mode === 'game' ? shown?.placements : undefined;
+    const ranks = new Map(ranked?.filter((p) => p.rank).map((p) => [p.pegId, p.rank!]));
+    const key = [...placements].join(';') + ':' + [...ranks].join(';');
     if (key !== placementsKey) {
       placementsKey = key;
-      view.setPlacements(placements);
+      view.setPlacements(placements, ranks);
     }
     // Vane Magnet facings (Mint and Contract) and this round's hazards (Contract only).
     const run = mode === 'game' ? shown : null;
@@ -781,7 +792,7 @@ function main(): void {
           : run.phase === 'aiming' && !busy && playing === 'none'
             ? 'drop'
             : 'wait',
-      twin: run.phase === 'aiming' && discsForDrop(run) === 2,
+      twin: run.phase === 'aiming' && discsForDrop(run) >= 2,
     });
   }
 
@@ -1845,6 +1856,63 @@ function main(): void {
     render();
   }
 
+  function openCardUpgrades(home: boolean): void {
+    const location = (id: number) => {
+      const p = buildPegs(cabinet)[id]!;
+      return 'Row ' + (p.row + 1) + ', peg ' + (p.col + 1);
+    };
+    const read = () => {
+      const run = home ? null : controller.run();
+      const m = mint.state();
+      const installed = run?.placements ?? m.placements;
+      const choices: UpgradeChoice[] = [];
+      for (const p of installed) {
+        const sockets = socketsFor(cabinet, p.part, p.pegId);
+        if (sockets && p.pegId !== sockets[0]) continue;
+        const pos =
+          sockets?.length === 2
+            ? location(p.pegId) + ' + ' + location(sockets[1]!)
+            : location(p.pegId);
+        const left = home ? m.placements.find((x) => x.pegId === p.pegId)?.runsLeft : undefined;
+        choices.push({
+          ability: p.part,
+          pegId: p.pegId,
+          rank: p.rank ?? 0,
+          location:
+            pos + (home ? (left === undefined ? ' · Permanent' : ' · ' + left + ' runs left') : ''),
+        });
+      }
+      for (const p of run?.stamps ?? [])
+        choices.push({
+          ability: p.stamp,
+          pegId: p.pegId,
+          rank: p.rank ?? 0,
+          location: location(p.pegId),
+        });
+      for (const relic of run?.relics ?? [])
+        choices.push({ ability: relic, rank: run?.relicRanks?.[relic] ?? 0, location: 'Relic' });
+      if (run?.loadedDisc)
+        choices.push({ ability: run.loadedDisc, rank: run.discRank ?? 0, location: 'Next drop' });
+      return { choices, funds: home ? shownBrass() : (run?.cash ?? 0) };
+    };
+    modals.open({
+      title: home ? 'Upgrade Mint pegs' : 'Upgrade run cards',
+      body: cardUpgrades(
+        read,
+        home ? BRASS_COSTS : CASH_COSTS,
+        home,
+        ({ ability, pegId, rank }) => {
+          const cmd = {
+            type: 'upgradeCard' as const,
+            ability,
+            ...(pegId !== undefined ? { pegId } : {}),
+            rank,
+          };
+          return home ? mintCommand(cmd, 'buy') : command(cmd, 'buy');
+        },
+      ),
+    });
+  }
   function openMintPause(): void {
     if (mode !== 'mint' || modals.isOpen()) return;
     paused = true;
