@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPegs, edgeSockets, STARTER_CABINET } from '../cabinet.ts';
-import { DRAFT, ECONOMY, ROUNDS, sealsForRound } from '../content/contract.ts';
+import { DRAFT, ECONOMY, ROUNDS, STAGES, stageQuota, sealsForRound } from '../content/contract.ts';
 import { PARTS } from '../content/parts.ts';
 import { RELICS } from '../content/relics.ts';
 import { STAMPS } from '../content/stamps.ts';
@@ -46,10 +46,10 @@ function clearedRoundOne(): RunState {
 }
 
 describe('startContract', () => {
-  it('starts with the starter parts, five drops and four cash', () => {
+  it('starts with the starter parts, two Opening drops and four cash', () => {
     const s = startContract(9);
     expect(s.phase).toBe('aiming');
-    expect(s.dropsLeft).toBe(ECONOMY.dropsPerRound);
+    expect(s.dropsLeft).toBe(STAGES[1].drops);
     expect(s.cash).toBe(ECONOMY.startingCash);
     expect(s.placements.map((p) => p.part).sort()).toEqual(['furnace', 'mint']);
   });
@@ -64,7 +64,8 @@ describe('launch', () => {
     const a = run(startContract(31), ...commands);
     const b = run(startContract(31), ...commands);
     expect(a).toEqual(b);
-    expect(a.dropsLeft).toBe(ECONOMY.dropsPerRound - 2);
+    expect(a.stage).toBe(3);
+    expect(a.dropsLeft).toBe(STAGES[3].drops);
     expect(a.stats.drops).toBe(2);
   });
 
@@ -139,7 +140,17 @@ describe('launch', () => {
     expect(ROUNDS).toHaveLength(10);
     for (let round = 1; round <= 10; round++) {
       expect(s.round).toBe(round);
-      s = { ...s, roundScore: roundInfo(round, s.seed).quota - 1 };
+      for (const stage of [1, 2] as const) {
+        expect(s.stage).toBe(stage);
+        const target = stageQuota(roundInfo(round, s.seed).quota, round, stage);
+        const advanced = step({ ...s, roundScore: target }, plain(s));
+        expect(advanced.outcome).toBe('stage');
+        expect(advanced.seals).toBeUndefined();
+        s = advanced.state;
+        expect(s.roundScore).toBe(0);
+        expect(decodeRun(encodeRun(s))).toEqual(s);
+      }
+      s = { ...s, roundScore: stageQuota(roundInfo(round, s.seed).quota, round, 3) };
       const cleared = step(s, plain(s));
       expect(cleared.outcome).toBe(round === 10 ? 'won' : 'cleared');
       expect(cleared.state.roundsCleared).toBe(round);
@@ -153,7 +164,10 @@ describe('launch', () => {
       s = run(s, { type: 'leaveWorkshop' });
     }
     expect(s.round).toBe(11);
-    const endless = step({ ...s, roundScore: roundInfo(11, s.seed).quota - 1 }, plain(s));
+    const endless = step(
+      { ...s, stage: 3, roundScore: stageQuota(roundInfo(11, s.seed).quota, 11, 3) },
+      plain(s),
+    );
     expect(endless.seals).toBe(sealsForRound(11));
     expect(roundInfo(11, s.seed)).toMatchObject({ endless: true, quota: 60200, name: 'Endless 1' });
   });
@@ -170,6 +184,54 @@ describe('launch', () => {
   it('is rejected outside aiming', () => {
     const s = clearedRoundOne();
     expect(step(s, { type: 'launch', at: 500 }).rejected).toBeDefined();
+  });
+});
+
+describe('Contract stages', () => {
+  it('locks Mint pressure to the starting sockets and caps it at four times the starter target', () => {
+    const board = buildPegs(STARTER_CABINET)
+      .slice(0, 12)
+      .map((peg) => ({ pegId: peg.id, part: 'mint' as const }));
+    const s = startContract(7, STARTER_CABINET, board);
+    expect(s.extraSockets).toBe(10);
+    expect(stageQuota(500, 1, 3, s.extraSockets)).toBe(1250);
+    expect(stageQuota(500, 1, 3, 54)).toBe(2000);
+    const raised = step({ ...s, roundScore: 10_000 }, plain(s)).state;
+    expect(raised).toMatchObject({
+      stage: 2,
+      extraSockets: 10,
+      roundScore: 0,
+      roundsCleared: 0,
+      dropIndex: 1,
+      workshop: null,
+    });
+    expect(raised.stats.drops).toBe(1);
+  });
+
+  it('finishes an in-progress legacy round on its saved quota before entering staged play', () => {
+    const legacy = JSON.parse(encodeRun(startContract(7)));
+    delete legacy.run.stage;
+    delete legacy.run.extraSockets;
+    legacy.run.roundScore = 500;
+    const saved = decodeRun(JSON.stringify(legacy))!;
+    const cleared = step(saved, plain(saved));
+    expect(cleared.outcome).toBe('cleared');
+    const next = run(cleared.state, { type: 'leaveWorkshop' });
+    expect(next).toMatchObject({ round: 2, stage: 1, roundScore: 0, dropsLeft: 2 });
+  });
+
+  it('carries paid picks across rerolls and reloads and charges for installation only on placement', () => {
+    const base = clearedRoundOne();
+    const rich = { ...base, cash: 1000 };
+    const before = run(rich, { type: 'buyPart' }, { type: 'cancelPlacement' });
+    expect(before.workshop!.purchases).toBe(0);
+    const once = run(before, { type: 'buyPart' }, { type: 'place', pegId: 0 }, { type: 'reroll' });
+    expect(once.workshop!.purchases).toBe(1);
+    const restored = decodeRun(encodeRun(once))!;
+    const spent = run(restored, { type: 'buyRelic', index: 0 });
+    expect(step(spent, { type: 'buyStamp', index: 0 }).rejected).toBeDefined();
+    expect(run(spent, { type: 'pickDraft', index: 0 }).phase).toBe('placing');
+    expect(run(spent, { type: 'undo' }).workshop!.purchases).toBe(1);
   });
 });
 
@@ -310,7 +372,7 @@ describe('workshop', () => {
     const s: RunState = { ...clearedRoundOne(), relics: ['extraToken'] };
     const next = run(s, { type: 'leaveWorkshop' });
     expect(next).toMatchObject({ phase: 'aiming', round: 2, roundScore: 0, dropIndex: 0 });
-    expect(next.dropsLeft).toBe(ECONOMY.dropsPerRound + 1);
+    expect(next.dropsLeft).toBe(STAGES[1].drops + 1);
   });
 });
 
@@ -427,8 +489,10 @@ describe('unified shop purchases', () => {
     expect(withRelicAndDisc.workshop!.shopOffers![2]).toBeNull();
     expect(step(withRelicAndDisc, { type: 'buyShopOffer', index: 5 }).rejected).toBeDefined();
 
+    expect(step(withRelicAndDisc, { type: 'reroll' }).rejected).toBeDefined();
+    expect(step(withRelicAndDisc, { type: 'buyShopOffer', index: 3 }).rejected).toBeDefined();
     const stamped = run(
-      withRelicAndDisc,
+      run(withRelicAndDisc, { type: 'undo' }),
       { type: 'buyShopOffer', index: 3 },
       { type: 'place', pegId: 21 },
     );

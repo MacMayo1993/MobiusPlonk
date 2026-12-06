@@ -1,7 +1,7 @@
 import {
   DISCS,
   DISC_IDS,
-  ECONOMY,
+  stageQuota,
   HAZARD_IDS,
   HAZARD_PLAN,
   HAZARDS,
@@ -202,9 +202,12 @@ function rulesSection(): HTMLElement {
   );
   item(
     'Rounds',
-    `You have ${ECONOMY.dropsPerRound} drops to hit the quota. Beat round ${ROUNDS.length} to unlock Endless.`,
+    `Clear Opening, Raise and Showdown with 2, 3 and 4 drops respectively. Each stage starts at zero. Each starting socket above the starter board adds 15% to all targets, up to 4×. Beat round ${ROUNDS.length} to unlock Endless.`,
   );
-  item('Workshop', 'Draft one free part. Buy extras. Tap a peg to install.');
+  item(
+    'Workshop',
+    'After Showdown, draft one free part and buy up to two items. Rerolls change the shelf and keep your remaining picks.',
+  );
   const keys = el('div', 'help-item');
   keys.append(el('h3', '', 'Keys'));
   const list = el('dl', 'keys');
@@ -258,10 +261,20 @@ function hazardsSection(colours: CodexColours): HTMLElement {
 
 function roundsSection(): HTMLElement {
   const list = el('ol', 'round-list');
-  ROUNDS.forEach((round) => {
+  list.setAttribute('aria-label', 'Base quotas for Opening, Raise and Showdown');
+  ROUNDS.forEach((round, i) => {
     const item = el('li', 'round-item');
     const head = el('div', 'codex-name');
-    head.append(el('span', '', round.name), el('span', 'codex-price', score(round.quota)));
+    head.append(
+      el('span', '', round.name),
+      el(
+        'span',
+        'codex-price',
+        ([1, 2, 3] as const)
+          .map((stage) => score(stageQuota(round.quota, i + 1, stage)))
+          .join(' / '),
+      ),
+    );
     item.append(head, el('p', '', round.brief));
     list.append(item);
   });

@@ -85,6 +85,27 @@ export const ROUND_RULES = {
   parityAudit: { uncrossedPayoutMilli: 500 },
 } as const satisfies Record<RoundRuleId, Readonly<Record<string, number>>>;
 
+export type Stage = 1 | 2 | 3;
+export const STAGES = {
+  1: { name: 'Opening', share: 0.25, drops: 2 },
+  2: { name: 'Raise', share: 0.6, drops: 3 },
+  3: { name: 'Showdown', share: 1, drops: 4 },
+} as const;
+
+/** Each extra socket on the starting board adds 15%, up to four times the base target. */
+export function mintQuotaFactor(extraSockets = 0): number {
+  return 1 + Math.min(3, extraSockets * 0.15);
+}
+
+export function stageQuota(base: number, round: number, stage?: Stage, extraSockets = 0): number {
+  if (!stage) return base; // A round already underway in an older save.
+  const level = 1 + 0.08 * Math.min(round - 1, ROUNDS.length - 1);
+  return Math.max(
+    1,
+    Math.round(base * level * mintQuotaFactor(extraSockets) * STAGES[stage].share),
+  );
+}
+
 export const ECONOMY = {
   dropsPerRound: 5,
   startingCash: 4,
@@ -95,6 +116,7 @@ export const ECONOMY = {
   rerollCost: 3,
   draftChoices: 3,
   shopSlots: 6,
+  paidPicks: 2,
   shopDiscSlots: 2,
   shopRelics: 2,
   shopParts: 1,

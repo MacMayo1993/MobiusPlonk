@@ -130,7 +130,7 @@ describe('Workshop discs', () => {
     'saves, refunds, and consumes %s exactly once, including on a crit',
     (special) => {
       const workshop = step(
-        { ...startContract(7), roundScore: 2000 },
+        { ...startContract(7), stage: 3 as const, roundScore: 2000 },
         { type: 'launch', at: 400 },
       ).state;
       const loaded = step(workshop, { type: 'buyDisc', disc: special }).state;
@@ -255,7 +255,7 @@ describe('landing and Rift relics', () => {
   });
   it('rearms round relics and preserves the previous landing and peg memory', () => {
     const workshop = step(
-      { ...startContract(7), roundScore: 2000 },
+      { ...startContract(7), stage: 3 as const, roundScore: 2000 },
       { type: 'launch', at: 400 },
     ).state;
     const boardMemory = { lastSlab: 2, grounded: true, lit: [3], pegs: { 2: 30 } };

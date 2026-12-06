@@ -7003,3 +7003,9 @@ body[data-phase='mint'] .bin-label {
     font-size: 0.72rem;
   }
 }
+
+#app[data-screen='game'] .hud-ring.is-staged {
+  width: auto;
+  min-width: 32px;
+  padding-inline: 4px;
+}

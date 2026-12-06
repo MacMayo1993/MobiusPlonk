@@ -21,6 +21,10 @@ import {
   placementMap,
   placementPreview,
   roundInfo,
+  STAGES,
+  stageQuota,
+  mintQuotaFactor,
+  type LaunchOutcome,
   sealsForRound,
   settle,
   simulateDrop,
@@ -921,7 +925,7 @@ function main(): void {
   async function finishDrop(
     drop: DropResult,
     after: RunState,
-    outcome: 'continue' | 'cleared' | 'won' | 'lost',
+    outcome: LaunchOutcome,
     newRecords: readonly string[],
     rewardLabel: string,
     losses: readonly string[] = [],
@@ -968,6 +972,17 @@ function main(): void {
       announcer.toast(`New best drop: ${score(payout)}`);
     }
     const info = roundInfo(shown?.round ?? after.round, after.seed);
+    if (outcome === 'stage' && after.stage) {
+      shown = after;
+      audited = null;
+      tally = START_TALLY;
+      const target = stageQuota(info.quota, after.round, after.stage, after.extraSockets);
+      status = `Stage ${after.stage}/3 · ${STAGES[after.stage].name} · ${score(target)} in ${after.dropsLeft} drops`;
+      sound.cue('clear');
+      announcer.toast(status);
+      render();
+      return;
+    }
     if (outcome === 'continue') {
       shown = after;
       audited = null;
@@ -1007,7 +1022,7 @@ function main(): void {
         number: roundBadge,
         kicker: info.endless ? info.name : `Round ${info.number} · ${info.name}`,
         title: 'OUT OF DROPS',
-        detail: `${score(shown.roundScore)} of ${score(info.quota)}`,
+        detail: `${score(shown.roundScore)} of ${score(stageQuota(info.quota, shown.round, shown.stage, shown.extraSockets))}`,
         tone: 'lost',
         duration: 2100,
       });
@@ -1744,8 +1759,20 @@ function main(): void {
         : String(info.number).padStart(2, '0'),
       kicker: `${info.boss ? 'Boss round · ' : ''}${info.endless ? 'Endless' : `Round ${info.number} of ${ROUNDS.length}`}`,
       title: info.name,
-      detail: info.rule || info.boss ? info.brief : `Quota ${score(info.quota)}`,
-      ...(planted ? { note: `Hazards: ${planted}` } : {}),
+      detail: shown.stage
+        ? `Stage ${shown.stage}/3 · ${STAGES[shown.stage].name} · Quota ${score(stageQuota(info.quota, info.number, shown.stage, shown.extraSockets))}`
+        : info.rule || info.boss
+          ? info.brief
+          : `Quota ${score(info.quota)}`,
+      note: [
+        shown.extraSockets && shown.stage
+          ? `Mint load ×${mintQuotaFactor(shown.extraSockets).toFixed(2)}`
+          : '',
+        shown.stage && (info.rule || info.boss) ? info.brief : '',
+        planted ? `Hazards: ${planted}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
       tone: 'round',
       duration: 2300,
     });
@@ -1854,7 +1881,9 @@ function main(): void {
       className: 'modal-small modal-pause',
       body: pauseBody(
         {
-          round: roundTitle(activeRound, shown.seed),
+          round:
+            roundTitle(activeRound, shown.seed) +
+            (shown.stage && !shown.workshop ? ' · ' + STAGES[shown.stage].name : ''),
           rule: ruleBadge(activeRound, shown.seed, audited, shown.dropIndex)?.detail,
           cash: shown.cash,
           seals,

@@ -5,6 +5,7 @@
  */
 
 import { buildPegs, cabinetById } from '../cabinet.ts';
+import { ECONOMY } from '../content/contract.ts';
 import { DISCS } from '../content/discs.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
@@ -127,6 +128,10 @@ export function decodeRun(text: string): RunState | null {
     );
   };
   if (!newFieldsOk(run)) return null;
+  if (run.stage !== undefined && run.stage !== 1 && run.stage !== 2 && run.stage !== 3) return null;
+  if (run.extraSockets !== undefined && (!isCount(run.extraSockets) || run.extraSockets > pegCount))
+    return null;
+  const picksOk = (n: unknown) => n === undefined || (isCount(n) && n <= ECONOMY.paidPicks);
   const counts = ['seed', 'round', 'roundScore', 'dropsLeft', 'dropIndex', 'cash', 'roundsCleared'];
   if (!counts.every((key) => isCount(run[key]))) return null;
   if (!PHASES.includes(run.phase as Phase) || typeof run.won !== 'boolean') return null;
@@ -180,6 +185,7 @@ export function decodeRun(text: string): RunState | null {
   const snapshotOk = (snapshot: unknown): boolean =>
     isRecord(snapshot) &&
     newFieldsOk(snapshot) &&
+    picksOk(snapshot.purchases) &&
     isCount(snapshot.cash) &&
     everyIs(snapshot.placements, placementOk) &&
     everyIs(snapshot.relics, isRelic) &&
@@ -191,6 +197,7 @@ export function decodeRun(text: string): RunState | null {
   const ok =
     isCount(workshop.nextRound) &&
     isCount(workshop.pay) &&
+    picksOk(workshop.purchases) &&
     isCount(workshop.rerolls) &&
     everyIs(workshop.draft, isPart) &&
     typeof workshop.draftTaken === 'boolean' &&

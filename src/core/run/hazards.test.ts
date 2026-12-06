@@ -41,6 +41,7 @@ describe('hazards', () => {
     const state: RunState = {
       ...startContract(1),
       round: 3,
+      stage: 3,
       roundScore: 0,
       hazards: [{ pegId: peg.id, hazard: 'rift' }],
     };
