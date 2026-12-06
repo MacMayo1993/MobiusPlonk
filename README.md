@@ -1,83 +1,59 @@
-# PLONK
+# PLÖNK
 
-A pachinko-style game on a board with a half-twist. Drop a cobalt chip through a bank of pegs,
-send it over the rim, and catch it on the other side with its vermilion face showing. At home in
-the Mint, chips drop on their own and pay brass; merge them from Bronze up to Möbius. Then take
-on a Contract: build the machine between rounds and beat ten rising quotas. Contract clears bank seals for the Mint’s seal shop. Buy permanent disc stamps, equip finishes or run the hopper with double discs for two hours.
+Blue falls. Red rises. Send a disc off either side of the glass and the Möbius band brings it back on the opposite rail, flipped and heading for the other row of catchers.
 
-Built with TypeScript, three.js and Vite. Portrait mobile first; the browser build is the
-playtest surface.
+[Play PLÖNK in your browser](https://macmayo1993.github.io/MobiusPlonk/)
 
-<img src="docs/screenshot.jpg" alt="The Mint on a phone: chips with tier-coloured bezels drop through brass posts on a milky glass board with the cobalt and vermilion band behind it, over a rack of chips, the chute keys and the Buy chip, Merge, Upgrades and Contract keys" width="440">
+![First Contact in PLÖNK RUN. A dark glass-and-steel pegboard hangs against a painted blue sky and banks of clouds, with the two-tone ribbon visible at its edges.](docs/first-contact.jpg)
 
-## Status
+## Behind the glass
 
-Milestones 1 and 2 in progress. Drops are fully simulated and play back in three.js: the seam,
-all parts and relics, both bin rows, and the round rules. Flipped (vermilion) chips fall upward
-and land in the top row. The board is a slab of glass, so the two-toned Möbius band and its
-tunnel are always in view behind it; when a chip goes through a rail in a Contract, a ghost
-rides the band round the back until the chip returns flipped.
+The floating cabinet owes a nod to **René Magritte**. The clouds look ordinary enough that a heavy machine hanging among them feels stranger. **Salvador Dalí** and **Giorgio de Chirico** inspired the low afternoon light that throws the steel pegs’ shadows across the glass. Look at the title lettering, too. The P and L cast their shadows down, while the N and K cast theirs up.
 
-The game opens on a title screen and goes to the Mint, an idle and merge home screen: an
-auto-hopper drops chips of nine tiers on the board, each drop pays brass, two chips of a tier
-merge into the next, and brass buys chips, rack slots and upgrades for the Mint only (Contracts
-start level). The whole Contract is playable from the Mint: ten rounds with a workshop between
-them (free draft pick, relics and parts to buy, reroll, undo, peg placement including the
-two-socket Stitch Pair), a win or a loss, then Endless. Saves, settings, records, pause, help
-with a parts and relics codex, and synthesised sound are in. Brass earned while away, stamping
-a Contract's board into the Mint, and a prestige reset are next. See
-[docs/architecture.md](docs/architecture.md#9-build-order-gdd-12) for the build order and
-[docs/design-log.md](docs/design-log.md) for decisions since the design document.
+## Play
 
-## Getting started
+**The Mint** is your home board. Choose a chute and queue a coin, or watch the hopper release coins as their cooldowns expire. Drops earn brass. Spend it on new coins, rack space, upgrades, or merging two matching tiers. Bronze is the first of nine tiers and Möbius is the last.
 
-### Playtest in a browser
+**PLÖNK RUN** is the ten-level score challenge. Time your drop on the meter. Pegs build chips and multiplier, and the catcher settles the drop. A multiplier catcher is worth aiming for when you already have a pile of chips.
 
-Open [PLONK on GitHub Pages](https://macmayo1993.github.io/MobiusPlonk/).
-Add `?seed=123` to replay the same starting contract on another device.
+| Stage    | Target                  | Drops |
+| -------- | ----------------------- | ----: |
+| Opening  | 25% of the level quota  |     2 |
+| Raise    | 60% of the level quota  |     3 |
+| Showdown | 100% of the level quota |     4 |
 
-For the first deployment, select **GitHub Actions** under **Settings → Pages → Build and deployment → Source**.
-Each push to `main` publishes the game after CI passes. To publish the current version again, go to
-**Actions → CI → Run workflow**, select `main`, and run it. The deployment job links to the live game.
+The score starts fresh each stage. Clear Showdown to earn seals for the Mint and build between levels. In the workshop, draft a part, choose its socket, and spend run cash on gear or a special disc. Try a **Split Disc** near a rail. On its first blue-to-red crossing, two red discs rise out of the band and can knock each other onto different paths.
 
-### Run locally
+Levels 5 and 10 have bosses. From level 6, Rust and Leech take a growing share of the chips or multiplier you have built on that drop. Inspect a hazard for its current penalty. Clear the tenth level to unlock Endless.
 
-Requires Node 22.18+ and npm 11 (Node 24 ships with it; on Node 22 run `npm i -g npm@11`).
+## Controls
+
+| Where    | Action                                                           |
+| -------- | ---------------------------------------------------------------- |
+| Mint     | Tap a chute or use the left and right arrows. Space drops.       |
+| Run      | Press Space or tap Drop to stop the meter. Space skips playback. |
+| Workshop | Tap a socket to install a part, or use arrow keys and Enter.     |
+| Pause    | Press Esc. While placing a part, Esc cancels placement first.    |
+
+## Run locally
+
+Use Node.js 22.18 or later and npm 11.6 or later.
 
 ```sh
 npm ci
-npm run dev          # http://localhost:5173  (add ?seed=123 to fix the next new Contract)
+npm run dev
 ```
 
-Pick a chute with the buttons or arrow keys; Space or the Drop button launches, and skips a
-drop in progress. In the workshop, tap a card to take or buy it, then tap a glowing peg (or
-use the arrow keys and Enter, or the socket list) to install a part. Escape pauses.
+Open the local URL printed by Vite. Add `?seed=123` to start a reproducible new run.
 
-| Script                       | Does                                                                |
-| ---------------------------- | ------------------------------------------------------------------- |
-| `npm run dev`                | Dev server with hot reload                                          |
-| `npm run build`              | Production build in `dist/`                                         |
-| `npm run check`              | Typecheck, lint, format check and tests (what CI runs, minus build) |
-| `npm test`                   | Unit tests (Vitest)                                                 |
-| `npm run format`             | Format with Prettier                                                |
-| `npm run prototype:baseline` | Replay the original prototype and print the GDD §2 table            |
+| Command                                           | Purpose                                 |
+| ------------------------------------------------- | --------------------------------------- |
+| `npm run check`                                   | Type checks, lint, formatting and tests |
+| `npm run build`                                   | Build the browser game into `dist/`     |
+| `npm run preview`                                 | Serve the production build locally      |
+| `npm run balance`                                 | Compare opening drops across seeds      |
+| `node tools/runbot.ts --runs 100 --strategy both` | Compare greedy and random full runs     |
 
-## Layout
+The simulation is deterministic TypeScript. Three.js plays back the recorded drops. GitHub Actions checks pushes to `main` and publishes passing builds to Pages.
 
-```
-src/core/      rules, simulation, content, run state; pure and deterministic
-tools/         Node scripts over core (balance sweeps)
-src/render/    three.js scene, drop playback, effects, placement picking
-src/ui/        DOM HUD, workshop, menus and dialogs
-src/audio/     synthesised sound driven by drop events
-src/platform/  browser storage
-src/app/       entry point, controller, settings, records, wiring
-prototype/     the original single-file prototype and its baseline harness
-docs/          design document and architecture
-```
-
-## Docs
-
-- [Game design document (v0.1)](docs/Mobius_Plonk_Game_Design.pdf)
-- [Design log](docs/design-log.md): decisions since the design document
-- [Architecture](docs/architecture.md)
+[Architecture](docs/architecture.md) · [Design log and art direction](docs/design-log.md) · [Original game design (PDF)](docs/Mobius_Plonk_Game_Design.pdf)
