@@ -13,18 +13,27 @@ export interface Popups {
   score(at: THREE.Vector3, ops: readonly ScoreOp[], cash: number, big?: boolean): void;
   /** A short word over the board (e.g. a seam crossing). */
   word(at: THREE.Vector3, text: string, className: string): void;
+  /** The drop's total, struck large when the last chip lands. A negadisc's takes. */
+  total(at: THREE.Vector3, amount: number, takes: boolean): void;
   clear(): void;
 }
 
 const MAX_LIVE = 28;
 const LIFETIME_MS = 1100;
+/** The drop total stays up longer: it is the drop's verdict. Matches `popup-slam` in CSS. */
+const TOTAL_LIFETIME_MS = 1800;
 
 export function createPopups(prefs: Prefs): Popups {
   const root = new THREE.Group();
   root.name = 'popups';
   const live: CSS2DObject[] = [];
 
-  const add = (at: THREE.Vector3, build: (node: HTMLElement) => void, className: string): void => {
+  const add = (
+    at: THREE.Vector3,
+    build: (node: HTMLElement) => void,
+    className: string,
+    lifetime = LIFETIME_MS,
+  ): void => {
     if (!prefs.popups) return;
     while (live.length >= MAX_LIVE) live.shift()?.removeFromParent();
     const outer = document.createElement('div');
@@ -42,7 +51,7 @@ export function createPopups(prefs: Prefs): Popups {
       object.removeFromParent();
       const index = live.indexOf(object);
       if (index >= 0) live.splice(index, 1);
-    }, LIFETIME_MS);
+    }, lifetime);
   };
 
   const span = (text: string, className: string): HTMLSpanElement => {
@@ -83,6 +92,20 @@ export function createPopups(prefs: Prefs): Popups {
     },
     word(at, text, className) {
       add(at, (node) => node.append(span(text, 'popup-word')), className);
+    },
+    total(at, amount, takes) {
+      const figure = Math.abs(amount).toLocaleString('en-US');
+      add(
+        at,
+        (node) => {
+          node.append(
+            span(takes ? 'Negadisc takes' : 'Drop pays', 'popup-total-label'),
+            span(takes ? `−${figure}` : `+${figure}`, 'popup-total-value'),
+          );
+        },
+        takes ? 'popup-total is-nega' : 'popup-total',
+        TOTAL_LIFETIME_MS,
+      );
     },
     clear() {
       for (const object of live.splice(0)) object.removeFromParent();
