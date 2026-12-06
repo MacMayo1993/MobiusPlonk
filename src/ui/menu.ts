@@ -55,26 +55,19 @@ function spinningChip(): HTMLElement {
 }
 
 /**
- * The title screen: the cabinet keeps playing demo drops across the whole screen behind a
- * machined dark-glass nameplate carrying the 3D flipping PLÖNK wordmark (with a spinning chip
- * inside the Ö) and a tactile Enter switch.
+ * The title screen (Direction C — Cinematic Glass Monolith): the live 3D cabinet runs
+ * unobstructed across the viewport behind a centred horizontal lockup pairing the floating PLÖNK
+ * wordmark (with opposite-polarity orbiting light around each letter and a spinning 3D chip inside
+ * the Ö) beside an orbiting Möbius smoked-glass Play pill.
  */
 export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   const element = el('div', 'menu');
   element.hidden = true;
 
-  const plate = el('div', 'menu-plate');
-  const sheen = el('div', 'menu-plate-sheen');
-  sheen.setAttribute('aria-hidden', 'true');
+  const lockup = el('div', 'menu-lockup');
 
-  // Four tiny recessed corner hardware rivets.
-  const rivets = ['tl', 'tr', 'bl', 'br'].map((pos) => {
-    const rivet = el('span', `menu-rivet menu-rivet-${pos}`);
-    rivet.setAttribute('aria-hidden', 'true');
-    return rivet;
-  });
-
-  // Wordmark: PL (cobalt) · Ö (red left / blue right, centred) · NK (vermilion, mirrored back face).
+  // Floating title lockup: PL (cobalt, red orbit) · Ö (split + spinning chip) · NK (vermilion, blue orbit).
+  const hero = el('div', 'menu-hero');
   const logo = el('h1', 'logo');
   const name = 'PLÖNK';
   logo.setAttribute('aria-label', name);
@@ -90,7 +83,7 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   const left = el('span', 'logo-side logo-left');
   left.append(makeLetter('P', 0), makeLetter('L', 1));
 
-  // Dual-layer Ö clipped cleanly at 50%: left half + left umlaut dot red, right half + right dot blue.
+  // Dual-layer Ö clipped cleanly at 50%: left half + left umlaut red, right half + right dot blue.
   const oSlot = el('span', 'logo-o');
   const oGlyph = el('span', 'logo-o-glyph');
   oGlyph.style.setProperty('--i', '2');
@@ -104,30 +97,23 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
 
   word.append(left, oSlot, right);
   logo.append(word);
+  hero.append(logo);
 
-  // Tactile machined Enter switch.
+  // Direction C orbiting Möbius ghost-pill Play control sitting cleanly beside PLÖNK.
+  const orbitPill = el('div', 'menu-orbit-pill');
   const enter = button('', 'btn menu-enter', () => handlers.onEnter());
-  enter.append(el('span', 'menu-enter-label', 'Enter'), el('kbd', 'menu-enter-key', '↵'));
+  enter.append(el('span', 'menu-enter-label', 'Play'), el('kbd', 'menu-enter-key', '↵'));
+  orbitPill.append(enter);
 
-  plate.append(sheen, ...rivets, logo, enter);
-  element.append(plate);
+  lockup.append(hero, orbitPill);
+  element.append(lockup);
   root.append(element);
-
-  // Subtle brushed-metal pointer highlight on fine pointers (desktop).
-  plate.addEventListener('pointermove', (event) => {
-    if (event.pointerType !== 'mouse') return;
-    const rect = plate.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width) * 100;
-    const y = ((event.clientY - rect.top) / rect.height) * 100;
-    plate.style.setProperty('--mx', `${x.toFixed(1)}%`);
-    plate.style.setProperty('--my', `${y.toFixed(1)}%`);
-  });
 
   let shownBefore = false;
   return {
     show() {
       element.hidden = false;
-      // Keep focus on the menu when returning to it; on first load leave the page unfocused.
+      // Keep focus on Play when returning to the title screen; on first load leave unfocused.
       if (shownBefore) enter.focus();
       shownBefore = true;
     },

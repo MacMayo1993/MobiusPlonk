@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyOps,
+  buildPegs,
+  deriveSeed,
+  simulateDrop,
+  STARTER_CABINET as cabinet,
+  START_TALLY,
+  type DropInput,
+  type PartId,
+  type StampId,
+} from '../core/index.ts';
+import { describe as describeEvent, dropReceipt, opsText, sharesOf } from './receipt.ts';
+
+const pegs = buildPegs(cabinet);
+const at = (row: number, col: number) => pegs.find((p) => p.row === row && p.col === col)!;
+
+/** A busy board: copiers, echoes, multipliers, stamps on parts and plain pegs, a hazard. */
+const placements = new Map<number, PartId>([
+  [at(0, 2).id, 'echoChamber'],
+  [at(1, 2).id, 'scalingCore'],
+  [at(1, 1).id, 'tracingPeg'],
+  [at(2, 3).id, 'chainBell'],
+  [at(3, 2).id, 'mobiusKnot'],
+  [at(4, 4).id, 'relay'],
+  [at(5, 1).id, 'mint'],
+]);
+const stamps = new Map<number, StampId>([
+  [at(1, 2).id, 'gilt'],
+  [at(2, 2).id, 'foil'],
+  [at(3, 3).id, 'echoSeal'],
+  [at(5, 1).id, 'goldLeaf'],
+  [at(6, 0).id, 'steel'],
+  [at(4, 2).id, 'lacquer'],
+]);
+const input = (seed: number): DropInput => ({
+  cabinet,
+  placements,
+  stamps,
+  hazards: new Map([[at(4, 3).id, 'rustPeg']]),
+  relics: ['brassResonance'],
+  x: at(0, 2).x,
+  discs: 2,
+  seed: deriveSeed(seed, 'drop', 3, 0),
+});
+const partAt = (id: number) => placements.get(id);
+
+describe('drop receipt', () => {
+  it('splits every scored event without losing or doubling an op or a dollar', () => {
+    for (let seed = 0; seed < 60; seed++) {
+      const drop = simulateDrop(input(seed));
+      let tally = START_TALLY;
+      let cash = 0;
+      for (const event of drop.ledger) {
+        const shares = sharesOf(event, partAt);
+        if ('ops' in event) {
+          expect(shares.flatMap((s) => s.ops)).toHaveLength(event.ops.length);
+          expect(shares.reduce((sum, s) => sum + s.cash, 0)).toBe(event.cash);
+        }
+        for (const s of shares) {
+          tally = applyOps(tally, s.ops);
+          cash += s.cash;
+        }
+      }
+      expect(tally.chips).toBe(drop.finalTally.chips);
+      expect(tally.multMilli).toBe(drop.finalTally.multMilli);
+      expect(cash).toBe(drop.cashEarned);
+    }
+  });
+
+  it('names stamps and echoes apart from the part they ride on', () => {
+    const ids = new Set<string>();
+    for (let seed = 0; seed < 60; seed++) {
+      for (const line of dropReceipt(simulateDrop(input(seed)), partAt).lines)
+        ids.add(line.source.id);
+    }
+    for (const id of ['stamp:gilt', 'stamp:foil', 'part:scalingCore', 'part:echoChamber', 'plain'])
+      expect(ids).toContain(id);
+  });
+
+  it('ranks by worth: the payout lost without each source', () => {
+    const drop = simulateDrop(input(4));
+    const receipt = dropReceipt(drop, partAt);
+    expect(receipt.payout).toBe(drop.settlement.payout);
+    const worths = receipt.lines.map((l) => Math.abs(l.worth));
+    expect(worths).toEqual([...worths].sort((a, b) => b - a));
+    // On a scoring drop something is worth something.
+    if (receipt.payout > 0) expect(receipt.lines[0]!.worth).toBeGreaterThan(0);
+  });
+
+  it('describes an event in words, and flags multipliers', () => {
+    expect(
+      opsText(
+        [
+          { kind: 'addChips', chips: 35 },
+          { kind: 'addMult', milli: 400 },
+          { kind: 'mulMult', factorMilli: 1250 },
+        ],
+        1,
+      ),
+    ).toBe('+35 chips · +0.40 mult · ×1.25 · +$1');
+    expect(opsText([{ kind: 'addChips', chips: -20 }])).toBe('−20 chips');
+    const drop = simulateDrop(input(1));
+    const gilt = drop.ledger.find((e) => e.kind === 'contact' && e.stamp === 'gilt');
+    if (gilt) expect(describeEvent(gilt, partAt)!.multiplies).toBe(true);
+  });
+});

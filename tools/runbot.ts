@@ -1,0 +1,420 @@
+// Whole-run balance bot: plays PLÖNK RUNs through the real step function and reports how far
+// boards get, and what each part and stamp is worth.
+//
+//   node tools/runbot.ts [--runs 100] [--strategy greedy|random|both] [--seed 1]
+//
+// Aiming previews meter stops on preview seeds (never a real drop's stream), takes the best stop
+// that is not red, and misses it by a little as a person would. Greedy workshops try each part on
+// offer at a handful of sockets and keep the placement whose preview pays best; then buy stamps for
+// the busiest pegs and a relic when cash allows. Random picks and places at random.
+//
+// A part's worth is the receipt's: how much a drop's payout falls without it (src/app/receipt.ts).
+import {
+  AIM,
+  buildPegs,
+  createRng,
+  deriveSeed,
+  meterFor,
+  PART_IDS,
+  PARTS,
+  RELICS,
+  ROUNDS,
+  socketsFor,
+  STAMP_IDS,
+  STAMPS,
+  STARTER_CABINET,
+  startContract,
+  step,
+  zoneAt,
+  type DropResult,
+  type PartId,
+  type Rng,
+  type RunState,
+  type StampId,
+} from '../src/core/index.ts';
+import { dropReceipt } from '../src/app/receipt.ts';
+
+type Strategy = 'greedy' | 'random';
+
+const arg = (name: string): string | undefined => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i >= 0 ? process.argv[i + 1] : undefined;
+};
+const runs = Number(arg('runs') ?? 100);
+const firstSeed = Number(arg('seed') ?? 1);
+const which = arg('strategy') ?? 'both';
+const strategies: Strategy[] = which === 'both' ? ['greedy', 'random'] : [which as Strategy];
+
+const cabinet = STARTER_CABINET;
+const pegs = buildPegs(cabinet);
+/** Meter stops the bot considers. */
+const STOPS = Array.from({ length: 10 }, (_, i) => Math.round(((i + 0.5) * AIM.span) / 10));
+/** How far off its chosen stop the bot's hand lands, either way. */
+const MISS = Math.round(AIM.span * 0.02);
+const PREVIEWS = 3;
+const SOCKET_TRIES = 6;
+
+/** Mean payout of launching at `at` on preview seeds: the drop's own stream is never used. */
+function preview(state: RunState, at: number, seeds = PREVIEWS): number {
+  let sum = 0;
+  for (let i = 0; i < seeds; i++) {
+    const trial = { ...state, seed: deriveSeed(state.seed, 'botPreview', state.round, i) };
+    const result = step({ ...trial, phase: 'aiming' }, { type: 'launch', at });
+    sum += result.drop?.settlement.payout ?? 0;
+  }
+  return sum / seeds;
+}
+
+/** The board's best stops this round, best first, on a state ready to aim. */
+function rankStops(state: RunState): number[] {
+  return STOPS.map((at) => ({ at, value: preview(state, at) }))
+    .sort((a, b) => b.value - a.value)
+    .map((s) => s.at);
+}
+
+/** How good a board is: the best of its top stops, previewed again. */
+function boardValue(state: RunState, stops: readonly number[]): number {
+  return Math.max(...stops.slice(0, 2).map((at) => preview(state, at, 2)));
+}
+
+/** The first ranked stop that the drop's meter does not make red, give or take a hand's miss. */
+function chooseStop(state: RunState, ranked: readonly number[], rng: Rng): number {
+  const meter = meterFor(state);
+  const crit = meter.zones.find((z) => z.kind === 'crit');
+  // A crit notch near a good stop is worth aiming for: it adds a disc.
+  const good = ranked.slice(0, 3);
+  if (crit && good.some((at) => Math.abs(at - (crit.from + crit.to) / 2) < AIM.span * 0.08)) {
+    return Math.round((crit.from + crit.to) / 2);
+  }
+  for (const at of ranked) {
+    const hand = at + rng.int(2 * MISS + 1) - MISS;
+    const stop = Math.max(0, Math.min(AIM.span, hand));
+    if (zoneAt(meter, stop) !== 'red') return stop;
+  }
+  return ranked[0]!;
+}
+
+interface Tracker {
+  /** Contacts per peg over the run, for choosing where stamps go. */
+  readonly contacts: Map<number, number>;
+  stops: number[];
+}
+
+interface PartStats {
+  offered: number;
+  taken: number;
+  drops: number;
+  /** Worth per drop it was on the board for (medians: a few runaway drops swamp a mean). */
+  worths: number[];
+  /** Its share of each paying drop's payout. */
+  shares: number[];
+  cash: number;
+  runsOwned: number;
+  wins: number;
+}
+const blank = (): PartStats => ({
+  offered: 0,
+  taken: 0,
+  drops: 0,
+  worths: [],
+  shares: [],
+  cash: 0,
+  runsOwned: 0,
+  wins: 0,
+});
+
+interface Report {
+  strategy: Strategy;
+  runs: number;
+  won: number;
+  clearedRounds: number[];
+  reached: number[];
+  cleared: number[];
+  dropPayouts: number[][];
+  parts: Map<string, PartStats>;
+  /** Drops past exact integer arithmetic (chips × mult beyond 2^53 / 1000). */
+  runaway: number;
+  biggest: number;
+  /** What the first runaway drop was built on. */
+  runawayCause: string;
+}
+
+const EXACT = Number.MAX_SAFE_INTEGER / 1000;
+
+function record(report: Report, drop: DropResult, before: RunState): void {
+  const payout = drop.settlement.payout;
+  const runaway = Math.abs(payout) > EXACT || drop.finalTally.multMilli > EXACT;
+  if (runaway) report.runaway++;
+  report.biggest = Math.max(report.biggest, payout);
+  const map = new Map(before.placements.map((p) => [p.pegId, p.part]));
+  const receipt = dropReceipt(drop, (id) => map.get(id));
+  if (runaway && !report.runawayCause) {
+    const crossings = drop.stats.physicalCrossings;
+    report.runawayCause =
+      `${crossings} crossings, ${drop.stats.contacts} contacts; ` +
+      receipt.lines
+        .slice(0, 4)
+        .map((l) => `${l.source.label} (${l.hits} hits, ×${(l.factorMilli / 1000).toPrecision(3)})`)
+        .join('; ');
+  }
+  const present = new Set<string>([
+    ...before.placements.map((p) => `part:${p.part}`),
+    ...(before.stamps ?? []).map((s) => `stamp:${s.stamp}`),
+  ]);
+  for (const id of present) {
+    const stats = report.parts.get(id) ?? blank();
+    const line = receipt.lines.find((l) => l.source.id === id);
+    stats.drops++;
+    stats.cash += line?.cash ?? 0;
+    // Worth and share are taken over the drops it scored in; how often that is, is its hit rate.
+    if (!line) continue;
+    stats.worths.push(line.worth);
+    if (payout > 0) stats.shares.push(line.worth / payout);
+    report.parts.set(id, stats);
+  }
+}
+
+const statsFor = (report: Report, id: string): PartStats => {
+  const stats = report.parts.get(id) ?? blank();
+  report.parts.set(id, stats);
+  return stats;
+};
+
+/** Every socket a part can take, as peg ids it would be placed from. */
+const socketsOf = (part: PartId): number[] =>
+  pegs.filter((peg) => socketsFor(cabinet, part, peg.id) !== null).map((peg) => peg.id);
+
+/** Try `part` at a few sockets (from `place`), keep the best by preview; null if none is better. */
+function bestPlacement(
+  state: RunState,
+  part: PartId,
+  rng: Rng,
+  tracker: Tracker,
+  place: (state: RunState) => RunState | null,
+): { state: RunState; value: number } | null {
+  const candidates = rng.shuffle(socketsOf(part)).slice(0, SOCKET_TRIES);
+  let best: { state: RunState; value: number } | null = null;
+  for (const pegId of candidates) {
+    const pending = place(state);
+    if (!pending) return null;
+    const placed = step(pending, { type: 'place', pegId });
+    if (placed.rejected) continue;
+    const value = boardValue(aimingCopy(placed.state), tracker.stops);
+    if (!best || value > best.value) best = { state: placed.state, value };
+  }
+  return best;
+}
+
+/** A workshop state as if the next round had started, for previews. */
+function aimingCopy(state: RunState): RunState {
+  const left = step(state, { type: 'leaveWorkshop' });
+  return left.rejected ? state : left.state;
+}
+
+function workshop(
+  state: RunState,
+  strategy: Strategy,
+  rng: Rng,
+  tracker: Tracker,
+  report: Report,
+): RunState {
+  const w = state.workshop!;
+  for (const part of w.draft) statsFor(report, `part:${part}`).offered++;
+  if (w.shopPart) statsFor(report, `part:${w.shopPart}`).offered++;
+
+  if (strategy === 'random') {
+    const index = rng.int(w.draft.length);
+    const part = w.draft[index]!;
+    const picked = step(state, { type: 'pickDraft', index }).state;
+    const sockets = socketsOf(part);
+    const placed = step(picked, { type: 'place', pegId: sockets[rng.int(sockets.length)]! });
+    state = placed.rejected ? step(picked, { type: 'cancelPlacement' }).state : placed.state;
+    if (!placed.rejected) statsFor(report, `part:${part}`).taken++;
+    const shopPart = state.workshop!.shopPart;
+    if (shopPart && PARTS[shopPart].price <= state.cash && rng.next() < 0.5) {
+      const bought = step(state, { type: 'buyPart' }).state;
+      const socketsB = socketsOf(shopPart);
+      const done = step(bought, { type: 'place', pegId: socketsB[rng.int(socketsB.length)]! });
+      if (!done.rejected) {
+        state = done.state;
+        statsFor(report, `part:${shopPart}`).taken++;
+      } else state = step(bought, { type: 'cancelPlacement' }).state;
+    }
+    for (let i = (state.workshop!.shopStamps ?? []).length - 1; i >= 0; i--) {
+      const stamp = state.workshop!.shopStamps![i]!;
+      if (STAMPS[stamp].price > state.cash || rng.next() < 0.5) continue;
+      const bought = step(state, { type: 'buyStamp', index: i }).state;
+      state = step(bought, { type: 'place', pegId: rng.int(pegs.length) }).state;
+      statsFor(report, `stamp:${stamp}`).taken++;
+    }
+    return state;
+  }
+
+  // Greedy: the draft pick whose best placement previews best (or none, if nothing helps).
+  const now = boardValue(aimingCopy(state), tracker.stops);
+  let pick: { state: RunState; value: number; part: PartId } | null = null;
+  w.draft.forEach((part, index) => {
+    const best = bestPlacement(state, part, rng, tracker, (s) => {
+      const r = step(s, { type: 'pickDraft', index });
+      return r.rejected ? null : r.state;
+    });
+    if (best && (!pick || best.value > pick.value)) pick = { ...best, part };
+  });
+  const chosen = pick as { state: RunState; value: number; part: PartId } | null;
+  if (chosen && chosen.value >= now) {
+    state = chosen.state;
+    statsFor(report, `part:${chosen.part}`).taken++;
+  }
+  // The shop part, if affordable and it helps.
+  const shopPart = state.workshop!.shopPart;
+  if (shopPart && PARTS[shopPart].price <= state.cash) {
+    const base = boardValue(aimingCopy(state), tracker.stops);
+    const best = bestPlacement(state, shopPart, rng, tracker, (s) => {
+      const r = step(s, { type: 'buyPart' });
+      return r.rejected ? null : r.state;
+    });
+    if (best && best.value > base * 1.05) {
+      state = best.state;
+      statsFor(report, `part:${shopPart}`).taken++;
+    }
+  }
+  // Stamps on the busiest pegs that have none.
+  const busiest = [...tracker.contacts].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  for (let i = (state.workshop!.shopStamps ?? []).length - 1; i >= 0; i--) {
+    const stamp: StampId = state.workshop!.shopStamps![i]!;
+    if (STAMPS[stamp].price > state.cash) continue;
+    const stamped = new Set((state.stamps ?? []).map((s) => s.pegId));
+    // Steel pays where discs do not go: the quietest peg; the rest go where discs go.
+    const order = stamp === 'steel' ? [...busiest].reverse() : busiest;
+    const target = order.find((id) => !stamped.has(id)) ?? rng.int(pegs.length);
+    const bought = step(state, { type: 'buyStamp', index: i });
+    if (bought.rejected) continue;
+    state = step(bought.state, { type: 'place', pegId: target }).state;
+    statsFor(report, `stamp:${stamp}`).taken++;
+  }
+  // A relic with what is left, keeping a little back.
+  for (let i = 0; i < state.workshop!.shopRelics.length; i++) {
+    const relic = state.workshop!.shopRelics[i]!;
+    if (RELICS[relic].price + 2 > state.cash) continue;
+    const bought = step(state, { type: 'buyRelic', index: i });
+    if (!bought.rejected) {
+      state = bought.state;
+      break;
+    }
+  }
+  return state;
+}
+
+function playRun(seed: number, strategy: Strategy, report: Report): void {
+  const rng = createRng(deriveSeed(seed, 'bot'));
+  let state = startContract(seed, cabinet);
+  const tracker: Tracker = { contacts: new Map(), stops: [] };
+  let rankedRound = -1;
+  for (let guard = 0; guard < 400; guard++) {
+    if (state.phase === 'aiming') {
+      if (rankedRound !== state.round) {
+        tracker.stops = strategy === 'random' ? rng.shuffle([...STOPS]) : rankStops(state);
+        rankedRound = state.round;
+        report.reached[state.round] = (report.reached[state.round] ?? 0) + 1;
+      }
+      const at = chooseStop(state, tracker.stops, rng);
+      const before = state;
+      const result = step(state, { type: 'launch', at });
+      if (result.rejected || !result.drop) break;
+      record(report, result.drop, before);
+      (report.dropPayouts[before.round] ??= []).push(result.drop.settlement.payout);
+      for (const e of result.drop.ledger)
+        if (e.kind === 'contact')
+          tracker.contacts.set(e.pegId, (tracker.contacts.get(e.pegId) ?? 0) + 1);
+      state = result.state;
+      if (result.outcome === 'cleared' || result.outcome === 'won')
+        report.cleared[before.round] = (report.cleared[before.round] ?? 0) + 1;
+    } else if (state.phase === 'workshop') {
+      state = workshop(state, strategy, rng, tracker, report);
+      const left = step(state, { type: 'leaveWorkshop' });
+      if (left.rejected) break;
+      state = left.state;
+    } else break;
+  }
+  const won = state.phase === 'won';
+  if (won) report.won++;
+  report.clearedRounds.push(state.roundsCleared);
+  const owned = new Set([
+    ...state.placements.map((p) => `part:${p.part}`),
+    ...(state.stamps ?? []).map((s) => `stamp:${s.stamp}`),
+  ]);
+  for (const id of owned) {
+    const stats = statsFor(report, id);
+    stats.runsOwned++;
+    if (won) stats.wins++;
+  }
+}
+
+const median = (values: readonly number[]): number => {
+  if (values.length === 0) return 0;
+  const s = [...values].sort((a, b) => a - b);
+  const m = s.length / 2;
+  return s.length % 2 ? s[Math.floor(m)]! : (s[m - 1]! + s[m]!) / 2;
+};
+const pct = (n: number, d: number): string => (d ? `${((100 * n) / d).toFixed(0)}%` : '-');
+const pad = (s: string | number, n: number): string => String(s).padStart(n);
+
+function print(report: Report): void {
+  const r = report.runs;
+  console.log(`\n=== ${report.strategy}: ${r} runs ===`);
+  console.log(
+    `won ${report.won} (${pct(report.won, r)}), median rounds cleared ${median(report.clearedRounds)}`,
+  );
+  console.log(
+    `runaway drops (past exact arithmetic): ${report.runaway}; biggest payout ${report.biggest.toPrecision(3)}`,
+  );
+  if (report.runawayCause) console.log(`first runaway built on: ${report.runawayCause}`);
+  console.log('round  quota    reached  cleared  median drop');
+  ROUNDS.forEach((round, i) => {
+    const n = i + 1;
+    const reached = report.reached[n] ?? 0;
+    console.log(
+      `${pad(n, 5)}  ${pad(round.quota, 6)}  ${pad(reached, 7)}  ${pad(pct(report.cleared[n] ?? 0, reached), 7)}  ${pad(median(report.dropPayouts[n] ?? []), 11)}`,
+    );
+  });
+  console.log(
+    '\nitem                 rarity    offered  taken  drops   scored  med worth  med share  cash/drop  owned  win%',
+  );
+  const ids = [...PART_IDS.map((p) => `part:${p}`), ...STAMP_IDS.map((s) => `stamp:${s}`)];
+  const rows = ids
+    .map((id) => ({ id, s: report.parts.get(id) ?? blank() }))
+    .sort((a, b) => median(b.s.shares) - median(a.s.shares) || b.s.drops - a.s.drops);
+  for (const { id, s } of rows) {
+    const [kind, key] = id.split(':') as ['part' | 'stamp', string];
+    const name =
+      kind === 'part' ? PARTS[key as PartId].name : `${STAMPS[key as StampId].name} (stamp)`;
+    const rarity = kind === 'part' ? PARTS[key as PartId].rarity : '';
+    const worth = s.worths.length ? Math.round(median(s.worths)) : '-';
+    const scored = pct(s.worths.length, s.drops);
+    const share = s.shares.length ? `${(100 * median(s.shares)).toFixed(0)}%` : '-';
+    const cash = s.drops ? (s.cash / s.drops).toFixed(2) : '-';
+    console.log(
+      `${name.padEnd(20)} ${rarity.padEnd(9)} ${pad(s.offered || '', 7)}  ${pad(s.taken, 5)}  ${pad(s.drops, 5)}  ${pad(scored, 7)}  ${pad(worth, 9)}  ${pad(share, 9)}  ${pad(cash, 9)}  ${pad(s.runsOwned, 5)}  ${pad(pct(s.wins, s.runsOwned), 4)}`,
+    );
+  }
+}
+
+const started = Date.now();
+for (const strategy of strategies) {
+  const report: Report = {
+    strategy,
+    runs,
+    won: 0,
+    clearedRounds: [],
+    reached: [],
+    cleared: [],
+    dropPayouts: [],
+    parts: new Map(),
+    runaway: 0,
+    biggest: 0,
+    runawayCause: '',
+  };
+  for (let i = 0; i < runs; i++) playRun(firstSeed + i, strategy, report);
+  print(report);
+}
+console.log(`\n${((Date.now() - started) / 1000).toFixed(1)}s`);

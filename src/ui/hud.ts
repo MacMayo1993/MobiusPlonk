@@ -1,6 +1,7 @@
 import { formatMilli, settle, type RelicId, type DropTally } from '../core/index.ts';
 import { itemArt } from './workshopArt.ts';
 import { bump, button, el, money, score } from './dom.ts';
+import { signedScore, sourceChip, type SourceChip } from './receiptView.ts';
 
 export interface RuleBadge {
   readonly label: string;
@@ -47,6 +48,13 @@ export interface HudHandlers {
 
 export interface Hud {
   update(model: HudModel): void;
+  /** Name what just scored, under the tally; a multiplier punches the Mult cell. Null clears. */
+  showSource(chips: readonly SourceChip[] | null, multiplies?: boolean): void;
+  /** After a drop: the sources it was built on, best first, and a button for the full receipt. */
+  showReceipt(
+    top: readonly (SourceChip & { readonly worth: number })[],
+    onDetails: () => void,
+  ): void;
 }
 
 /**
@@ -59,37 +67,39 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   pause.setAttribute('aria-label', 'Pause and menu');
   pause.innerHTML = '<span aria-hidden="true"></span><span aria-hidden="true"></span>';
   const plateNo = el('span', 'hud-plate-no');
-  const plateOf = el('span', 'hud-plate-of');
   const plateLabel = el('span', 'sr-only');
   plateNo.setAttribute('aria-hidden', 'true');
-  plateOf.setAttribute('aria-hidden', 'true');
-  const plate = el('div', 'hud-plate');
-  plate.append(plateLabel, plateNo, plateOf);
+  const plateRing = el('div', 'hud-ring');
+  plateRing.append(plateLabel, plateNo);
+
   const title = el('div', 'hud-round');
   const badge = el('span', 'rule-badge');
   badge.hidden = true;
+  const titleRow = el('div', 'hud-title-row');
+  titleRow.append(title, badge);
+
+  const quotaText = el('span', 'hud-quota-text');
+  const cash = el('span', 'hud-stat hud-cash');
+  const metaDot = el('span', 'hud-meta-dot', '·');
+  metaDot.setAttribute('aria-hidden', 'true');
+  const metaRow = el('div', 'hud-meta-row');
+  metaRow.append(quotaText, metaDot, cash);
+
+  const info = el('div', 'hud-info');
+  info.append(titleRow, metaRow);
 
   const drops = el('span', 'hud-stat hud-drops');
   const pips = el('span', 'pips');
   pips.setAttribute('aria-hidden', 'true');
   const dropsText = el('span', 'sr-only');
   drops.append(pips, dropsText);
-  const cash = el('span', 'hud-stat hud-cash');
   const speed = button('1×', 'speed-btn', () => handlers.onToggleSpeed());
   speed.setAttribute('aria-label', 'Playback speed');
   const stats = el('div', 'hud-stats');
-  stats.append(drops, cash, speed);
+  stats.append(drops, speed);
 
   const head = el('div', 'hud-head');
-  head.append(pause, plate, title, stats);
-
-  const quotaText = el('span', 'hud-quota-text');
-  const quotaLabel = el('span', 'hud-label', 'Quota');
-  const quotaRow = el('div', 'hud-quota');
-  quotaRow.append(quotaLabel, badge, quotaText);
-  const quotaFill = el('div', 'hud-quota-fill');
-  const quotaTrack = el('div', 'hud-quota-track');
-  quotaTrack.append(quotaFill);
+  head.append(pause, plateRing, info, stats);
 
   const cell = (className: string, label: string): HTMLElement => {
     const node = el('span', `tally-cell ${className}`);
@@ -99,7 +109,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   };
   const chips = cell('tally-chips', 'Chips');
   const mult = cell('tally-mult', 'Mult');
-  const payout = cell('tally-payout', 'Drop pays');
+  const payout = cell('tally-payout', 'Payout');
   const payoutLabel = payout.previousElementSibling!;
   const strip = el('div', 'tally');
   strip.setAttribute('aria-label', 'Current drop');
@@ -111,6 +121,11 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
     payout.parentElement!,
   );
 
+  // The live line: what just scored, then after the drop the top of its receipt.
+  const source = el('div', 'tally-source');
+  source.hidden = true;
+  const multCell = mult.parentElement!;
+
   const tray = el('div', 'relic-tray');
   tray.setAttribute('aria-label', 'Relics');
 
@@ -118,7 +133,8 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
 
-  top.append(head, quotaRow, quotaTrack, strip, tray, status);
+  top.append(head, strip, source, tray, status);
+  let tallyShown = false;
 
   let lastChips = 0;
   let lastMult = 0;
@@ -127,9 +143,33 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   let pipKey = '';
 
   return {
+    showSource(chips, multiplies = false) {
+      source.classList.remove('is-receipt');
+      source.setAttribute('aria-hidden', 'true');
+      source.replaceChildren(...(chips ?? []).map((chip) => sourceChip(chip)));
+      source.hidden = !tallyShown || !chips || chips.length === 0;
+      if (!chips) return;
+      bump(source);
+      if (multiplies) {
+        multCell.classList.remove('is-punched');
+        void multCell.offsetWidth;
+        multCell.classList.add('is-punched');
+      }
+    },
+    showReceipt(top, onDetails) {
+      source.classList.add('is-receipt');
+      source.removeAttribute('aria-hidden');
+      const more = button('Receipt', 'tally-receipt-btn', onDetails);
+      more.setAttribute('aria-label', 'Open the receipt for this drop');
+      source.replaceChildren(
+        el('span', 'tally-source-kicker', 'Paid by'),
+        ...top.map((chip) => sourceChip(chip, signedScore(chip.worth))),
+        more,
+      );
+      source.hidden = !tallyShown;
+    },
     update(model) {
       plateNo.textContent = model.plate;
-      plateOf.textContent = model.plateOf;
       plateLabel.textContent = model.plateLabel;
       title.textContent = model.title;
       badge.hidden = model.rule === null;
@@ -139,11 +179,12 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
         badge.setAttribute('aria-label', `${model.rule.label}: ${model.rule.detail}`);
         badge.dataset.state = model.rule.state;
       }
-      quotaLabel.textContent = model.quotaLabel;
       quotaText.textContent = `${score(model.roundScore)} / ${score(model.quota)}`;
       const filled = Math.min(1, model.roundScore / Math.max(1, model.quota));
-      quotaFill.style.width = `${filled * 100}%`;
-      quotaTrack.classList.toggle('is-full', model.roundScore >= model.quota);
+      const met = model.roundScore >= model.quota;
+      plateRing.style.setProperty('--quota-fill', `${Math.round(filled * 360)}deg`);
+      plateRing.classList.toggle('is-full', met);
+      quotaText.classList.toggle('is-full', met);
       drops.hidden = model.dropsLeft === null;
       const left = model.dropsLeft ?? 0;
       dropsText.textContent = `${left} of ${model.dropsTotal} drops left`;
@@ -163,6 +204,8 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       speed.setAttribute('aria-pressed', String(model.speed > 1));
 
       strip.hidden = model.tally === null;
+      tallyShown = model.tally !== null;
+      source.hidden = !tallyShown || source.childElementCount === 0;
       const tally = model.tally ?? { chips: 0, multMilli: 0 };
       chips.textContent = score(tally.chips);
       mult.textContent = formatMilli(tally.multMilli);
@@ -176,7 +219,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       const pays = score(Math.abs(net));
       payout.textContent = takes && pays !== '0' ? `−${pays}` : pays;
       strip.classList.toggle('is-nega', takes);
-      payoutLabel.textContent = model.nega ? 'Negadisc takes' : 'Drop pays';
+      payoutLabel.textContent = model.nega ? 'Negadisc' : 'Payout';
 
       const key = model.relics.map((relic) => relic.id).join();
       if (key !== relicKey) {

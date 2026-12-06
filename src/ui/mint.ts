@@ -36,6 +36,10 @@ export interface MintUpgradeModel {
 export interface MintModel {
   readonly brass: string;
   readonly seals: number;
+  readonly packsReady: number;
+  readonly anchorsReady: number;
+  readonly doubleLeft: string | null;
+  readonly expiringPegs: number;
   readonly rate: string;
   readonly level: number;
   /** 0..1 */
@@ -116,44 +120,64 @@ export function awayBody(model: AwayModel, onCollect: () => void): HTMLElement {
 const DRAG_START_PX = 8;
 
 export function mountMint(handlers: MintHandlers): MintView {
-  // Top: menu, level plate, bank, rate; the level bar under them.
+  // Top: Direction A Precision Instrument — smoked-glass header with circular level ring,
+  // unified Brass + rate cluster, machined Seal Shop pill with ready pulse, and milestone strip.
+  // The 1–6 + Drop aim bar is mounted directly underneath inside `.mint-top` above the board.
   const top = el('div', 'mint-top');
   const menu = button('', 'icon-btn mint-menu', () => handlers.onMenu());
   menu.setAttribute('aria-label', 'Menu');
   menu.innerHTML =
     '<span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>';
-  const plateNo = el('span', 'hud-plate-no');
-  const plate = el('div', 'hud-plate mint-plate');
-  plate.append(plateNo, el('span', 'hud-plate-of', 'Level'));
+
+  const plateNo = el('span', 'mint-level-num');
   const plateLabel = el('span', 'sr-only');
-  plate.prepend(plateLabel);
+  const levelRing = el('div', 'mint-level-ring');
+  levelRing.append(plateLabel, plateNo);
+
   const bankValue = el('b', 'mint-bank-value');
+  const bankRow = el('div', 'mint-bank-row');
+  bankRow.append(coin(), bankValue);
+  const rate = el('span', 'mint-rate');
+  const doubleBadge = el('span', 'mint-boost');
+  doubleBadge.hidden = true;
+  const subRow = el('div', 'mint-sub-row');
+  subRow.append(rate, doubleBadge);
   const bank = el('div', 'mint-bank');
-  bank.append(el('span', 'hud-label', 'Brass'), bankValue);
-  const rate = el('div', 'mint-rate');
-  const head = el('div', 'mint-head');
+  bank.append(bankRow, subRow);
+
+  const cluster = el('div', 'mint-cluster');
+  cluster.append(levelRing, bank);
+
   const seals = button('', 'btn seal-bank', () => handlers.onSealShop());
-  head.append(menu, plate, bank, rate, seals);
-  const levelFill = el('div', 'mint-level-fill');
-  const levelTrack = el('div', 'mint-level-track');
-  levelTrack.append(levelFill);
+  const sealGem = el('span', 'seal-gem');
+  sealGem.setAttribute('aria-hidden', 'true');
+  const sealsCount = el('span', 'seal-count');
+  const sealsCue = el('span', 'seal-cue', 'Shop ›');
+  const sealsPulse = el('span', 'seal-pulse');
+  sealsPulse.setAttribute('aria-hidden', 'true');
+  sealsPulse.hidden = true;
+  seals.append(sealGem, sealsCount, sealsCue, sealsPulse);
+
+  const head = el('div', 'mint-head');
+  head.append(menu, cluster, seals);
+
   const levelNext = el('span', 'mint-level-next');
   const levelText = el('span', 'mint-level-text');
   const levelRow = el('div', 'mint-level');
   levelRow.append(levelNext, levelText);
-  top.append(head, levelTrack);
+  top.append(head, levelRow);
 
-  // Bottom: rack, actions, upgrades drawer.
+  // Bottom: upgrades drawer, tactile chip rack, and 4-key console with PLÖNK RUN as hero CTA.
   const bottom = el('div', 'mint-bottom');
   const rack = el('div', 'rack');
   rack.setAttribute('role', 'group');
   rack.setAttribute('aria-label', 'Rack');
 
   const buyChip = button('', 'mint-action mint-buy', () => handlers.onBuyChip());
-  const buyLabel = el('span', 'mint-action-label', 'Buy chip');
+  const buyLabel = el('span', 'mint-action-label', 'Buy');
   const buyPrice = el('span', 'mint-action-detail');
   buyChip.append(buyLabel, buyPrice);
-  const mergeBest = button('', 'mint-action', () => handlers.onMergeBest());
+  const mergeBest = button('', 'mint-action mint-merge', () => handlers.onMergeBest());
   const mergeDetail = el('span', 'mint-action-detail');
   mergeBest.append(el('span', 'mint-action-label', 'Merge'), mergeDetail);
   const upgradesToggle = button('', 'mint-action', () =>
@@ -164,7 +188,6 @@ export function mountMint(handlers: MintHandlers): MintView {
   upgradesDot.setAttribute('aria-hidden', 'true');
   const upgradesDetail = el('span', 'mint-action-detail');
   upgradesToggle.append(el('span', 'mint-action-label', 'Upgrades'), upgradesDetail, upgradesDot);
-  // The roguelike run sits right beside the Mint actions in one tight bottom dock row.
   const contract = button('', 'mint-action mint-run twist', () => handlers.onContract());
   const contractDetail = el('span', 'mint-action-detail mint-run-detail');
   const runName = el('span', 'mint-run-name', RUN_NAME);
@@ -184,7 +207,7 @@ export function mountMint(handlers: MintHandlers): MintView {
   close.append(cross);
   drawerHead.append(el('h2', 'mint-drawer-title', 'Upgrades'), close);
   const upgradeList = el('div', 'mint-upgrades');
-  drawer.append(drawerHead, levelRow, upgradeList);
+  drawer.append(drawerHead, upgradeList);
   bottom.append(drawer, rack, actions);
 
   function setDrawer(open: boolean): void {
@@ -364,13 +387,28 @@ export function mountMint(handlers: MintHandlers): MintView {
       model = next;
       plateNo.textContent = String(next.level);
       plateLabel.textContent = `Mint level ${next.level}`;
+      levelRing.style.setProperty('--level-fill', `${Math.round(next.levelFill * 360)}deg`);
       bankValue.textContent = next.brass;
-      seals.textContent = next.seals === 1 ? '1 seal' : `${next.seals} seals`;
-      seals.setAttribute('aria-label', 'Seal shop · ' + next.seals + ' seals');
-      seals.title = 'Seal shop';
+      sealsCount.textContent = String(next.seals);
+      const hasPull = next.packsReady > 0 || next.anchorsReady > 0;
+      sealsPulse.hidden = !hasPull;
+      seals.classList.toggle('is-ready', hasPull);
+      seals.setAttribute(
+        'aria-label',
+        `Seal shop · ${next.seals} seals${next.packsReady > 0 ? ` · ${next.packsReady} pack ready` : ''}`,
+      );
+      seals.title = hasPull ? 'Seal shop · pack or anchor ready' : 'Seal shop';
       rate.textContent = next.rate;
-      levelFill.style.transform = `scaleX(${next.levelFill})`;
-      levelNext.textContent = next.nextUnlock;
+      doubleBadge.hidden = next.doubleLeft === null;
+      if (next.doubleLeft) doubleBadge.textContent = `2× ${next.doubleLeft}`;
+      levelNext.textContent =
+        next.anchorsReady > 0
+          ? `★ ${next.anchorsReady} permanent anchor ready in Shop`
+          : next.expiringPegs > 0
+            ? `${next.expiringPegs === 1 ? '1 forged peg' : `${next.expiringPegs} forged pegs`} · 1 run left`
+            : next.nextUnlock;
+      levelNext.classList.toggle('is-anchor', next.anchorsReady > 0);
+      levelNext.classList.toggle('is-expiring', next.anchorsReady === 0 && next.expiringPegs > 0);
       levelText.textContent = next.levelText;
 
       if (slotNodes.length !== next.slots.length) buildSlots(next.slots.length);
@@ -398,7 +436,8 @@ export function mountMint(handlers: MintHandlers): MintView {
       );
       offerState(buyChip, next.chip.offer);
       mergeBest.disabled = next.merge === null;
-      mergeDetail.textContent = next.merge ?? '';
+      mergeBest.classList.toggle('is-ready', next.merge !== null);
+      mergeDetail.textContent = next.merge ?? '—';
       contractDetail.textContent = next.contract;
       // A saved run reads "Resume …" or "Run complete …"; a fresh one describes the mode.
       contract.classList.toggle('has-save', /^(Resume|Run complete)/.test(next.contract));
@@ -420,7 +459,7 @@ export function mountMint(handlers: MintHandlers): MintView {
         if (up.offer === 'buy') ready++;
       }
       upgradesDot.hidden = ready === 0;
-      upgradesDetail.textContent = ready > 0 ? `${ready} ready` : '';
+      upgradesDetail.textContent = ready > 0 ? `${ready} ready` : `Lv ${next.level}`;
     },
     reset() {
       setDrawer(false);

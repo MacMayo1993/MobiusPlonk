@@ -395,6 +395,7 @@ export function recordsBody(rows: readonly StatRow[]): HTMLElement {
 }
 
 export interface MintMenuHandlers {
+  onTutorial(): void;
   onHelp(): void;
   onSettings(): void;
   onRecords(): void;
@@ -404,10 +405,11 @@ export interface MintMenuHandlers {
 /** Behind the Mint's menu button: everything the title screen no longer carries. */
 export function mintMenuBody(handlers: MintMenuHandlers): HTMLElement {
   const body = el('div', 'modal-body mint-menu-list');
-  const help = button('How to play', 'btn btn-wide', () => handlers.onHelp());
-  help.dataset.autofocus = '';
+  const tutorial = button('Tutorial', 'btn btn-wide', () => handlers.onTutorial());
+  tutorial.dataset.autofocus = '';
   body.append(
-    help,
+    tutorial,
+    button('How to play', 'btn btn-wide', () => handlers.onHelp()),
     button('Settings', 'btn btn-wide', () => handlers.onSettings()),
     button('Records', 'btn btn-wide', () => handlers.onRecords()),
     button('Title screen', 'btn btn-wide', () => handlers.onTitle()),
@@ -415,30 +417,85 @@ export function mintMenuBody(handlers: MintMenuHandlers): HTMLElement {
   return body;
 }
 
+export interface PauseInfo {
+  readonly round: string;
+  readonly quotaPct: number;
+  readonly cash: number;
+  readonly seals: number;
+  readonly seed: number;
+  readonly speed: number;
+  readonly sound: boolean;
+}
+
 export interface PauseHandlers {
   onResume(): void;
+  onTutorial(): void;
+  onToggleSpeed(): number;
+  onToggleSound(): boolean;
+  onTutorial(): void;
   onHelp(): void;
   onSettings(): void;
   onMenu(): void;
   onAbandon(): void;
 }
 
-export function pauseBody(summary: string, handlers: PauseHandlers): HTMLElement {
+export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement {
   const body = el('div', 'modal-body pause');
-  body.append(el('p', 'pause-summary', summary));
-  const resume = button('Resume', 'btn btn-primary btn-wide', () => handlers.onResume());
+
+  const meta = el('p', 'pause-summary', `${info.round} · seed ${info.seed}`);
+
+  // 3-stat run telemetry grid: Quota %, Cash, and Seals banked this run.
+  const telemetry = el('div', 'pause-stats');
+  const tile = (label: string, value: string, tone = ''): HTMLElement => {
+    const cell = el('div', tone ? `pause-stat ${tone}` : 'pause-stat');
+    cell.append(el('span', 'pause-stat-label', label), el('strong', 'pause-stat-value', value));
+    return cell;
+  };
+  telemetry.append(
+    tile('Quota', `${info.quotaPct}%`),
+    tile('Cash', money(info.cash), 'is-cash'),
+    tile('Seals', info.seals > 0 ? `+${info.seals}` : '0', 'is-seals'),
+  );
+
+  // Instant utility toggles directly inside Pause (zero extra modal hops).
+  const toggles = el('div', 'pause-toggles');
+  const speedVal = el('strong', 'pause-toggle-val', `${info.speed}×`);
+  const speedBtn = button('', 'btn pause-toggle', () => {
+    const next = handlers.onToggleSpeed();
+    speedVal.textContent = `${next}×`;
+    speedBtn.classList.toggle('is-on', next > 1);
+  });
+  speedBtn.classList.toggle('is-on', info.speed > 1);
+  speedBtn.append(el('span', '', 'Speed'), speedVal);
+
+  const soundVal = el('strong', 'pause-toggle-val', info.sound ? 'On' : 'Off');
+  const soundBtn = button('', 'btn pause-toggle', () => {
+    const on = handlers.onToggleSound();
+    soundVal.textContent = on ? 'On' : 'Off';
+    soundBtn.classList.toggle('is-on', on);
+  });
+  soundBtn.classList.toggle('is-on', info.sound);
+  soundBtn.append(el('span', '', 'Sound'), soundVal);
+  toggles.append(speedBtn, soundBtn);
+
+  const resume = button('Resume Run', 'btn pause-resume twist btn-wide', () => handlers.onResume());
   resume.dataset.autofocus = '';
+
   const row = el('div', 'modal-actions');
   row.append(
+    button('Tutorial', 'btn', () => handlers.onTutorial()),
+    button('Tutorial', 'btn', () => handlers.onTutorial()),
     button('How to play', 'btn', () => handlers.onHelp()),
     button('Settings', 'btn', () => handlers.onSettings()),
   );
-  body.append(
-    resume,
-    row,
-    button('Save and go to the Mint', 'btn btn-wide', () => handlers.onMenu()),
-    button('Abandon run', 'btn btn-wide btn-danger-quiet', () => handlers.onAbandon()),
+
+  const foot = el('div', 'pause-foot');
+  foot.append(
+    button('Save to Mint', 'btn pause-save', () => handlers.onMenu()),
+    button('Abandon', 'btn pause-abandon', () => handlers.onAbandon()),
   );
+
+  body.append(meta, telemetry, toggles, resume, row, foot);
   return body;
 }
 

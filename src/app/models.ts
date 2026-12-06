@@ -12,14 +12,17 @@ import {
   roundInfo,
   ROUND_RULES,
   ROUNDS,
+  shopOfferPrice,
   stampMap,
   STAMPS,
   type Cabinet,
+  type DiscId,
   type HazardId,
   type HazardPlacement,
   type PartId,
   type RelicId,
   type RunState,
+  type ShopOffer,
   type StampId,
   type DropTally,
 } from '../core/index.ts';
@@ -173,21 +176,29 @@ export function hudModel({
   };
 }
 
-function partCard(id: PartId, price: number, cash: number, note?: string): CardModel {
+function partCard(
+  id: PartId,
+  price: number,
+  cash: number,
+  note?: string,
+  stamp?: StampId,
+): CardModel {
   const part = PARTS[id];
   const short = price > cash ? `Need ${money(price - cash)} more` : undefined;
+  const ed = stamp ? STAMPS[stamp] : undefined;
   return {
     kind: 'part',
     id,
     name: part.name,
-    summary: part.summary,
+    summary: ed ? `${part.summary} Includes ${ed.name} seal: ${ed.summary}` : part.summary,
     price,
     available: note === undefined && short === undefined,
     ...((note ?? short) !== undefined ? { note: (note ?? short)! } : {}),
+    ...(stamp && ed ? { edition: stamp, editionName: ed.name } : {}),
   };
 }
 
-function stampCard(id: StampId, cash: number): CardModel {
+function stampCard(id: StampId, cash: number, note?: string): CardModel {
   const stamp = STAMPS[id];
   const short = stamp.price > cash ? `Need ${money(stamp.price - cash)} more` : undefined;
   return {
@@ -196,12 +207,12 @@ function stampCard(id: StampId, cash: number): CardModel {
     name: stamp.name,
     summary: stamp.summary,
     price: stamp.price,
-    available: short === undefined,
-    ...(short !== undefined ? { note: short } : {}),
+    available: note === undefined && short === undefined,
+    ...((note ?? short) !== undefined ? { note: (note ?? short)! } : {}),
   };
 }
 
-function relicCard(id: RelicId, cash: number): CardModel {
+function relicCard(id: RelicId, cash: number, note?: string): CardModel {
   const relic = RELICS[id];
   const short = relic.price > cash ? `Need ${money(relic.price - cash)} more` : undefined;
   return {
@@ -210,8 +221,35 @@ function relicCard(id: RelicId, cash: number): CardModel {
     name: relic.name,
     summary: relic.summary,
     price: relic.price,
-    available: short === undefined,
-    ...(short !== undefined ? { note: short } : {}),
+    available: note === undefined && short === undefined,
+    ...((note ?? short) !== undefined ? { note: (note ?? short)! } : {}),
+  };
+}
+
+function discCard(
+  id: DiscId,
+  cash: number,
+  loadedDisc: DiscId | null | undefined,
+  shopping: boolean,
+): CardModel {
+  const d = DISCS[id];
+  const note = loadedDisc
+    ? loadedDisc === id
+      ? 'Loaded'
+      : 'Slot filled'
+    : !shopping
+      ? 'Placing…'
+      : cash < d.price
+        ? `Need ${money(d.price - cash)} more`
+        : undefined;
+  return {
+    kind: 'disc',
+    id,
+    name: d.name,
+    summary: d.summary,
+    price: d.price,
+    available: note === undefined,
+    ...(note !== undefined ? { note } : {}),
   };
 }
 
@@ -297,11 +335,24 @@ export function workshopModel(
   const draft = w.draft.map((id) =>
     partCard(id, 0, run.cash, w.draftTaken ? 'Taken' : shopping ? undefined : 'Placing…'),
   );
-  const shop: (CardModel | null)[] = [
-    ...w.shopRelics.map((id) => relicCard(id, run.cash)),
-    w.shopPart ? partCard(w.shopPart, PARTS[w.shopPart].price, run.cash) : null,
-    ...(w.shopStamps ?? []).map((id) => stampCard(id, run.cash)),
-  ];
+  const busyNote = shopping ? undefined : 'Placing…';
+  const offerCard = (offer: ShopOffer | null): CardModel | null => {
+    if (!offer) return null;
+    if (offer.kind === 'part') {
+      return partCard(offer.part, shopOfferPrice(offer), run.cash, busyNote, offer.stamp);
+    }
+    if (offer.kind === 'relic') return relicCard(offer.relic, run.cash, busyNote);
+    if (offer.kind === 'stamp') return stampCard(offer.stamp, run.cash, busyNote);
+    return discCard(offer.disc, run.cash, run.loadedDisc, shopping);
+  };
+  const shop: (CardModel | null)[] = w.shopOffers
+    ? w.shopOffers.map(offerCard)
+    : [
+        ...w.shopRelics.map((id) => relicCard(id, run.cash, busyNote)),
+        w.shopPart ? partCard(w.shopPart, PARTS[w.shopPart].price, run.cash, busyNote) : null,
+        ...(w.shopStamps ?? []).map((id) => stampCard(id, run.cash, busyNote)),
+        ...DISC_IDS.map((id) => discCard(id, run.cash, run.loadedDisc, shopping)),
+      ];
   let placing: PlacingModel | null = null;
   const pending = run.phase === 'placing' ? w.pending : null;
   if (pending?.source === 'stamp') {
@@ -323,18 +374,22 @@ export function workshopModel(
       selected,
     };
   } else if (pending) {
-    const { part, price } = pending;
+    const { part, price, stamp } = pending;
+    const baseHint =
+      part === 'stitchPair'
+        ? 'Tap an outer peg: the pair takes both ends of that row.'
+        : part === 'wormholePair'
+          ? 'Tap a peg: the pair takes it and its mirror across the row.'
+          : 'Tap a glowing peg. Gold rings replace the part there.';
+    const stampHint = stamp
+      ? ` Also strikes ${STAMPS[stamp].name} onto the ${part === 'stitchPair' || part === 'wormholePair' ? 'pegs' : 'peg'}.`
+      : '';
     placing = {
       id: part,
-      name: PARTS[part].name,
+      name: stamp ? `${PARTS[part].name} · ${STAMPS[stamp].name}` : PARTS[part].name,
       colour: partSwatch(part),
       priceLabel: price > 0 ? `${money(price)}, paid when placed` : 'Free draft pick',
-      hint:
-        part === 'stitchPair'
-          ? 'Tap an outer peg: the pair takes both ends of that row.'
-          : part === 'wormholePair'
-            ? 'Tap a peg: the pair takes it and its mirror across the row.'
-            : 'Tap a glowing peg. Gold rings replace the part there.',
+      hint: baseHint + stampHint,
       sockets: socketOptions(cabinet, part, placements),
       selected,
     };
@@ -345,25 +400,6 @@ export function workshopModel(
     pay: w.pay,
     draft,
     draftTaken: w.draftTaken,
-    discs: DISC_IDS.map((id) => {
-      const d = DISCS[id];
-      const note = run.loadedDisc
-        ? run.loadedDisc === id
-          ? 'Loaded'
-          : 'Slot filled'
-        : run.cash < d.price
-          ? `Need ${money(d.price - run.cash)} more`
-          : undefined;
-      return {
-        kind: 'disc',
-        name: d.name,
-        id,
-        summary: d.summary,
-        price: d.price,
-        available: !note && shopping,
-        ...(note ? { note } : {}),
-      };
-    }),
     shop,
     rerollCost: ECONOMY.rerollCost,
     canReroll: shopping && run.cash >= ECONOMY.rerollCost,

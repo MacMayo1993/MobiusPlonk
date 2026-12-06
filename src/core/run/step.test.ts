@@ -3,11 +3,12 @@ import { buildPegs, edgeSockets, STARTER_CABINET } from '../cabinet.ts';
 import { DRAFT, ECONOMY, ROUNDS, sealsForRound } from '../content/contract.ts';
 import { PARTS } from '../content/parts.ts';
 import { RELICS } from '../content/relics.ts';
+import { STAMPS } from '../content/stamps.ts';
 import { AIM } from '../content/aim.ts';
 import { PHYSICS } from '../content/physics.ts';
 import { decodeRun, encodeRun } from '../save/save.ts';
 import { meterFor, meterPosition, meterX, zoneAt, type MeterZoneKind } from './aim.ts';
-import { draftOffers, shopStock } from './offers.ts';
+import { draftOffers, shopOffers, shopPartPrice, shopStock } from './offers.ts';
 import { nextEndlessQuota, roundInfo, startContract, type RunState } from './state.ts';
 import { step, type Command } from './step.ts';
 
@@ -341,6 +342,92 @@ describe('offers', () => {
     ).flat();
     expect(offers).toContain('groundingStrap');
     expect(offers).not.toContain('bookends');
+  });
+
+  it('unifies parts, discs, relics and stamps with stamps rarest and attaches editions to some parts', () => {
+    const counts = { part: 0, disc: 0, relic: 0, stamp: 0, stampedParts: 0 };
+    for (let seed = 0; seed < 400; seed++) {
+      const shelf = shopOffers(seed, 2, 0, ['bookends']);
+      expect(shelf).toHaveLength(ECONOMY.shopSlots);
+      for (const offer of shelf) {
+        counts[offer.kind]++;
+        if (offer.kind === 'relic') expect(offer.relic).not.toBe('bookends');
+        if (offer.kind === 'part' && offer.stamp) counts.stampedParts++;
+      }
+    }
+    expect(counts.stamp).toBeGreaterThan(0);
+    expect(counts.stamp).toBeLessThan(counts.relic);
+    expect(counts.relic).toBeLessThan(counts.part);
+    expect(counts.disc).toBeGreaterThan(0);
+    expect(counts.stampedParts).toBeGreaterThan(0);
+    expect(counts.stampedParts).toBeLessThan(counts.part);
+  });
+});
+
+describe('unified shop purchases', () => {
+  it('installs a pre-stamped shop part with its attached seal, saves cleanly, and undoes both', () => {
+    const base = clearedRoundOne();
+    const s: RunState = {
+      ...base,
+      cash: 40,
+      workshop: {
+        ...base.workshop!,
+        shopOffers: [
+          { kind: 'part', part: 'mint', stamp: 'echoSeal' },
+          { kind: 'relic', relic: 'extraToken' },
+          { kind: 'disc', disc: 'flywheel' },
+          { kind: 'stamp', stamp: 'foil' },
+          { kind: 'part', part: 'chainBell' },
+          { kind: 'disc', disc: 'washer' },
+        ],
+      },
+    };
+    const expectedPrice = shopPartPrice('mint', 'echoSeal');
+    expect(expectedPrice).toBe(PARTS.mint.price + Math.ceil(STAMPS.echoSeal.price / 2));
+
+    const bought = run(s, { type: 'buyShopOffer', index: 0 });
+    expect(bought.phase).toBe('placing');
+    expect(decodeRun(encodeRun(bought))).toEqual(bought);
+
+    const placed = run(bought, { type: 'place', pegId: 20 });
+    expect(placed.phase).toBe('workshop');
+    expect(placed.cash).toBe(40 - expectedPrice);
+    expect(placed.workshop!.shopOffers![0]).toBeNull();
+    expect(placed.placements.some((p) => p.pegId === 20 && p.part === 'mint')).toBe(true);
+    expect((placed.stamps ?? []).some((st) => st.pegId === 20 && st.stamp === 'echoSeal')).toBe(
+      true,
+    );
+    expect(decodeRun(encodeRun(placed))).toEqual(placed);
+
+    const undone = run(placed, { type: 'undo' });
+    expect(undone.cash).toBe(40);
+    expect(undone.placements).toEqual(s.placements);
+    expect(undone.stamps ?? []).toEqual(s.stamps ?? []);
+    expect(undone.workshop!.shopOffers![0]).toEqual({
+      kind: 'part',
+      part: 'mint',
+      stamp: 'echoSeal',
+    });
+
+    // Buy relic, disc (rejecting second disc), and standalone stamp through buyShopOffer.
+    const withRelicAndDisc = run(
+      undone,
+      { type: 'buyShopOffer', index: 1 },
+      { type: 'buyShopOffer', index: 2 },
+    );
+    expect(withRelicAndDisc.relics).toContain('extraToken');
+    expect(withRelicAndDisc.loadedDisc).toBe('flywheel');
+    expect(withRelicAndDisc.workshop!.shopOffers![1]).toBeNull();
+    expect(withRelicAndDisc.workshop!.shopOffers![2]).toBeNull();
+    expect(step(withRelicAndDisc, { type: 'buyShopOffer', index: 5 }).rejected).toBeDefined();
+
+    const stamped = run(
+      withRelicAndDisc,
+      { type: 'buyShopOffer', index: 3 },
+      { type: 'place', pegId: 21 },
+    );
+    expect((stamped.stamps ?? []).some((st) => st.pegId === 21 && st.stamp === 'foil')).toBe(true);
+    expect(stamped.workshop!.shopOffers![3]).toBeNull();
   });
 });
 

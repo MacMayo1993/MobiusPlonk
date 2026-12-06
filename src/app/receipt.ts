@@ -1,0 +1,270 @@
+/**
+ * Who scored a drop. Every scored ledger event is split into the shares of the things that
+ * scored it (a part, its stamp, an Echo Chamber's echo, the seam, the bins, a relic), so the HUD
+ * can name each gain as it lands and the receipt can rank what a drop was built on.
+ *
+ * A source's worth is honest about multipliers: the drop is replayed without that source's
+ * operations, and the worth is how much the payout falls. Pure; presentation only.
+ */
+
+import {
+  applyOps,
+  DISCS,
+  formatMilli,
+  HAZARDS,
+  MILLI,
+  mulMilli,
+  PARTS,
+  RELICS,
+  settle,
+  STAMPS,
+  START_TALLY,
+  type DropResult,
+  type LedgerEvent,
+  type PartId,
+  type ScoreOp,
+} from '../core/index.ts';
+import { HAZARD_COLORS, PART_COLORS, PIN_STEEL, STAMP_COLORS } from '../render/palette.ts';
+import { css } from './models.ts';
+
+export interface Source {
+  /** Stable key: `part:mint`, `stamp:gilt`, `hazard:rift`, `relic:…`, `disc:…`, plain, seam, bins. */
+  readonly id: string;
+  readonly label: string;
+  /** CSS colour for its swatch. */
+  readonly colour: string;
+}
+
+export interface Share {
+  readonly source: Source;
+  readonly ops: readonly ScoreOp[];
+  readonly cash: number;
+}
+
+export interface ReceiptLine {
+  readonly source: Source;
+  /** Scored events it had a share in. */
+  readonly hits: number;
+  readonly chips: number;
+  readonly multMilli: number;
+  /** Product of its multipliers, in thousandths (1000: none). */
+  readonly factorMilli: number;
+  readonly cash: number;
+  /** How much the payout falls if this source's operations are taken out of the drop. */
+  readonly worth: number;
+}
+
+export interface Receipt {
+  /** Most valuable first. */
+  readonly lines: readonly ReceiptLine[];
+  readonly chips: number;
+  readonly multMilli: number;
+  readonly payout: number;
+  readonly cash: number;
+}
+
+const PLAIN: Source = { id: 'plain', label: 'Plain pegs', colour: css(PIN_STEEL) };
+const SEAM: Source = { id: 'seam', label: 'Seam crossings', colour: '#3d7bff' };
+const BINS: Source = { id: 'bins', label: 'Bins', colour: '#f2b01e' };
+
+const partSource = (part: PartId): Source => ({
+  id: `part:${part}`,
+  label: PARTS[part].name,
+  colour: css(PART_COLORS[part]),
+});
+
+/** One scored event split by source, in the order the simulation built its ops. */
+export function sharesOf(
+  event: LedgerEvent,
+  partAt: (pegId: number) => PartId | undefined,
+): Share[] {
+  if (!('ops' in event)) return [];
+  const { ops, cash } = event;
+  switch (event.kind) {
+    case 'contact': {
+      // A contact's ops are: the peg's own, then an Echo Chamber's repeat, then the stamp's tail
+      // (one op, or for an Echo Seal a repeat of everything before it).
+      let own = ops;
+      let ownCash = cash;
+      const shares: Share[] = [];
+      const stamp = event.stamp;
+      if (stamp) {
+        const source: Source = {
+          id: `stamp:${stamp}`,
+          label: STAMPS[stamp].name,
+          colour: css(STAMP_COLORS[stamp]),
+        };
+        if (stamp === 'echoSeal') {
+          const half = Math.floor(ops.length / 2);
+          own = ops.slice(0, half);
+          ownCash = Math.floor(cash / 2);
+          shares.push({ source, ops: ops.slice(half), cash: cash - ownCash });
+        } else if (stamp === 'goldLeaf') {
+          const leaf = Math.min(cash, STAMPS.goldLeaf.params.cash);
+          ownCash = cash - leaf;
+          shares.push({ source, ops: [], cash: leaf });
+        } else {
+          own = ops.slice(0, -1);
+          shares.push({ source, ops: ops.slice(-1), cash: 0 });
+        }
+      }
+      if (event.echoed) {
+        const half = Math.floor(own.length / 2);
+        const echoCash = Math.floor(ownCash / 2);
+        shares.unshift({
+          source: partSource('echoChamber'),
+          ops: own.slice(half, half * 2),
+          cash: echoCash,
+        });
+        own = [...own.slice(0, half), ...own.slice(half * 2)];
+        ownCash -= echoCash;
+      }
+      const source = event.part
+        ? partSource(event.part)
+        : event.hazard
+          ? {
+              id: `hazard:${event.hazard}`,
+              label: HAZARDS[event.hazard].name,
+              colour: css(HAZARD_COLORS[event.hazard]),
+            }
+          : PLAIN;
+      return [{ source, ops: own, cash: ownCash }, ...shares];
+    }
+    case 'pulse': {
+      // A pulse is the pulsing part's doing.
+      const part = partAt(event.sourcePegId);
+      return [{ source: part ? partSource(part) : PLAIN, ops, cash }];
+    }
+    case 'stamp':
+      return [
+        {
+          source: {
+            id: `stamp:${event.stamp}`,
+            label: STAMPS[event.stamp].name,
+            colour: css(STAMP_COLORS[event.stamp]),
+          },
+          ops,
+          cash,
+        },
+      ];
+    case 'cross': {
+      const source = event.special
+        ? { id: `disc:${event.special}`, label: DISCS[event.special].name, colour: '#9db6ef' }
+        : event.bankShot
+          ? partSource('bankShot')
+          : SEAM;
+      return [{ source, ops, cash }];
+    }
+    case 'relic':
+      return [
+        {
+          source: {
+            id: `relic:${event.relic}`,
+            label: RELICS[event.relic].name,
+            colour: '#e3c27a',
+          },
+          ops,
+          cash,
+        },
+      ];
+    case 'bin': {
+      const source = event.copyStamp
+        ? { id: 'disc:carbonCopy', label: DISCS.carbonCopy.name, colour: '#9db6ef' }
+        : BINS;
+      return [{ source, ops, cash }];
+    }
+  }
+}
+
+/** What some ops add, in words: "+35 chips · +0.40 mult · ×1.25 · +$1". */
+export function opsText(ops: readonly ScoreOp[], cash = 0): string {
+  let chips = 0;
+  let mult = 0;
+  let factor = MILLI;
+  for (const op of ops) {
+    if (op.kind === 'addChips') chips += op.chips;
+    else if (op.kind === 'addMult') mult += op.milli;
+    else factor = mulMilli(factor, op.factorMilli);
+  }
+  return summary(chips, mult, factor, cash);
+}
+
+const signed = (n: number, text: string): string => `${n < 0 ? '−' : '+'}${text}`;
+
+function summary(chips: number, mult: number, factor: number, cash: number): string {
+  const parts: string[] = [];
+  if (chips !== 0) parts.push(signed(chips, `${Math.abs(chips).toLocaleString('en-US')} chips`));
+  if (mult !== 0) parts.push(signed(mult, `${formatMilli(Math.abs(mult))} mult`));
+  if (factor !== MILLI) parts.push(`×${formatMilli(factor)}`);
+  if (cash !== 0) parts.push(signed(cash, `$${Math.abs(cash)}`));
+  return parts.join(' · ');
+}
+
+/** A receipt line's additions in words. */
+export const lineText = (line: ReceiptLine): string =>
+  summary(line.chips, line.multMilli, line.factorMilli, line.cash);
+
+/** The live line for one event: each source that scored and what it added. */
+export function describe(
+  event: LedgerEvent,
+  partAt: (pegId: number) => PartId | undefined,
+): { readonly shares: readonly Share[]; readonly multiplies: boolean } | null {
+  const shares = sharesOf(event, partAt).filter((s) => s.ops.length > 0 || s.cash !== 0);
+  if (shares.length === 0) return null;
+  const multiplies = shares.some((s) =>
+    s.ops.some((op) => op.kind === 'mulMult' && op.factorMilli > MILLI),
+  );
+  return { shares, multiplies };
+}
+
+export function dropReceipt(
+  drop: DropResult,
+  partAt: (pegId: number) => PartId | undefined,
+): Receipt {
+  const sequence: Share[] = drop.ledger.flatMap((event) => sharesOf(event, partAt));
+  const mirror = drop.finalTally.mirrorFactor;
+  const finish = mirror === undefined ? {} : { mirrorFactor: mirror };
+  const payoutOf = (skip: string | null): number => {
+    let tally = START_TALLY;
+    for (const share of sequence) if (share.source.id !== skip) tally = applyOps(tally, share.ops);
+    return settle({ ...tally, ...finish }, drop.settlement.taxMilli).payout;
+  };
+  const whole = payoutOf(null);
+  const lines = new Map<string, ReceiptLine>();
+  for (const share of sequence) {
+    if (share.ops.length === 0 && share.cash === 0) continue;
+    const line = lines.get(share.source.id) ?? {
+      source: share.source,
+      hits: 0,
+      chips: 0,
+      multMilli: 0,
+      factorMilli: MILLI,
+      cash: 0,
+      worth: 0,
+    };
+    let { chips, multMilli, factorMilli } = line;
+    for (const op of share.ops) {
+      if (op.kind === 'addChips') chips += op.chips;
+      else if (op.kind === 'addMult') multMilli += op.milli;
+      else factorMilli = mulMilli(factorMilli, op.factorMilli);
+    }
+    lines.set(share.source.id, {
+      ...line,
+      hits: line.hits + 1,
+      chips,
+      multMilli,
+      factorMilli,
+      cash: line.cash + share.cash,
+    });
+  }
+  const ranked = [...lines.values()]
+    .map((line) => ({ ...line, worth: whole - payoutOf(line.source.id) }))
+    .sort((a, b) => Math.abs(b.worth) - Math.abs(a.worth) || b.hits - a.hits);
+  return {
+    lines: ranked,
+    chips: drop.finalTally.chips,
+    multMilli: drop.finalTally.multMilli,
+    payout: drop.settlement.payout,
+    cash: drop.cashEarned,
+  };
+}
