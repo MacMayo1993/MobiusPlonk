@@ -3,6 +3,8 @@
  * Data only; the rules engine applies them. Multipliers are in thousandths.
  */
 
+import { PHYSICS } from './physics.ts';
+
 export interface RelicDef {
   readonly name: string;
   readonly price: number;
@@ -100,12 +102,12 @@ export const RELICS = {
     price: 10,
     tier: 'savant',
     style: 'Surrealism',
-    shortPerk: 'Flip splits into blue & red twins',
+    shortPerk: 'Any flip makes twins · 10 per 10s',
     callout: 'TWIN!',
     era: '1898–1967',
     summary:
-      'SURREALISM: Every time a chip flips on the band, it splits into both a blue and a red twin.',
-    params: {},
+      'Flip at a rail or gate to make a blue and a red chip. Twins can split again. All chips share 10 copies per 10 seconds of play.',
+    params: { maxCopies: 10, windowTicks: 10 * PHYSICS.tickHz },
   },
   savantDali: {
     name: 'Salvador Dalí',

@@ -370,8 +370,11 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'split': {
-        view.flashPeg(event.pegId, 1.6);
-        sparks(view.pegPosition(event.pegId).clone().setZ(0.2), PART_COLORS.splitterPrism, 28, 2.2);
+        const at = event.at
+          ? frame.toWorld(event.at.x, event.at.y, 0.2)
+          : view.pegPosition(event.pegId).clone().setZ(0.2);
+        if (event.pegId !== undefined) view.flashPeg(event.pegId, 1.6);
+        sparks(at, event.at ? FACE_GLOW[event.twinFace] : PART_COLORS.splitterPrism, 28, 2.2);
         if (!calm) rig.shake(0.15);
         break;
       }

@@ -444,7 +444,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           });
           break;
         case 'split':
-          pluck(event.pegId, 1.2, true);
+          if (event.pegId !== undefined) pluck(event.pegId, 1.2, true);
           tone(note(12), { type: 'triangle', at: 0.05, duration: 0.2, gain: 0.08, wet: 0.3 });
           break;
         case 'stitchCharge':

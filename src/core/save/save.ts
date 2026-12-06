@@ -123,6 +123,12 @@ export function decodeRun(text: string): RunState | null {
     return (
       isRecord(mem) &&
       (mem.lastSlab === null || slabOk(mem.lastSlab)) &&
+      (mem.magritteReadyTicks === undefined ||
+        (Array.isArray(mem.magritteReadyTicks) &&
+          mem.magritteReadyTicks.length <= RELICS.savantMagritte.params.maxCopies &&
+          mem.magritteReadyTicks.every(
+            (n: unknown) => isCount(n) && n > 0 && n <= RELICS.savantMagritte.params.windowTicks,
+          ))) &&
       typeof mem.grounded === 'boolean' &&
       everyIs(mem.lit, slabOk) &&
       (mem.jackpots === undefined ||

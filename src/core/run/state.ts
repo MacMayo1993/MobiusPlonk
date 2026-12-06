@@ -121,6 +121,8 @@ export interface RunStats {
 }
 
 export interface BoardMemory {
+  /** Simulation ticks until each recent Magritte copy frees its slot. */
+  readonly magritteReadyTicks?: readonly number[];
   readonly jackpots?: Readonly<Record<number, number>>;
   /** Turnstile direction (0/1) or Escrow chips, signed by the depositing face. */
   readonly pegs: Readonly<Record<number, number>>;
