@@ -103,7 +103,9 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   const pips = el('span', 'pips');
   pips.setAttribute('aria-hidden', 'true');
   const dropsText = el('span', 'sr-only');
-  drops.append(pips, dropsText);
+  const dropCount = el('span', 'hud-drop-count');
+  dropCount.setAttribute('aria-hidden', 'true');
+  drops.append(pips, dropCount, dropsText);
   const speed = button('1×', 'speed-btn', () => handlers.onToggleSpeed());
   speed.setAttribute('aria-label', 'Playback speed');
   const stats = el('div', 'hud-stats');
@@ -301,6 +303,10 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
     }
   };
 
+  const shortNumber = new Intl.NumberFormat('en', {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  });
   let lastChips = 0;
   let lastMult = 0;
   let lastCash = -1;
@@ -400,6 +406,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       drops.hidden = model.dropsLeft === null;
       const left = model.dropsLeft ?? 0;
       dropsText.textContent = `${left} of ${model.dropsTotal} drops left`;
+      dropCount.textContent = String(left);
       const nextPips = `${left}/${model.dropsTotal}`;
       if (nextPips !== pipKey) {
         pipKey = nextPips;
@@ -436,6 +443,18 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
         'aria-label',
         `Chips ${score(tally.chips)}, multiplier ${formatMilli(tally.multMilli)}, ${model.nega ? 'negadisc' : 'payout'} ${sign}${exact}`,
       );
+      // On a narrow toolbar use shorter figures when the full equation would crowd Skip.
+      const longEquation =
+        chips.textContent.length + mult.textContent.length + payout.textContent.length > 13;
+      strip.classList.toggle('is-long', longEquation);
+      if (longEquation) {
+        chips.dataset.short = shortNumber.format(tally.chips);
+        mult.dataset.short =
+          Math.abs(tally.multMilli) >= 1_000_000
+            ? shortNumber.format(tally.multMilli / 1000)
+            : mult.textContent;
+        payout.dataset.short = shortNumber.format(takes && net !== 0 ? -Math.abs(net) : net);
+      }
       strip.classList.toggle('is-nega', takes);
       payoutLabel.textContent = model.nega ? 'Negadisc' : 'Payout';
 
