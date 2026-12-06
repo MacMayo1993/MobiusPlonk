@@ -78,14 +78,14 @@ export const PART_COLORS: Record<PartId, number> = {
   shadowPeg: 0x3a3a48,
 };
 
-/** Stamps (core/content/stamps.ts): the metal of each one's washer. */
+/** Stamps (core/content/stamps.ts): luminous seal ring & foot-collar colours on dark glass. */
 export const STAMP_COLORS: Record<StampId, number> = {
-  foil: 0xc8d6e8,
-  lacquer: 0xc23a2c,
-  gilt: 0xf0c050,
-  goldLeaf: 0xd8a640,
-  echoSeal: 0x8a6cff,
-  steel: 0x7c8590,
+  foil: 0x7cd4ff,
+  lacquer: 0xff6250,
+  gilt: 0xffd95a,
+  goldLeaf: 0xf2c444,
+  echoSeal: 0xc285ff,
+  steel: 0xb8cde4,
 };
 
 /** Hazards the house plants (core/content/hazards.ts): the colour each flares and glows in. */

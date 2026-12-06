@@ -5,16 +5,21 @@ import {
   DISC_IDS,
   displacedBy,
   discsForDrop,
+  edgeSockets,
   formatMilli,
   facingMap,
   facingName,
   hazardMap,
+  HAZARDS,
   meterFor,
   meterPosition,
   meterX,
   MINT,
+  mirrorSocket,
   PARTS,
   placementMap,
+  RESOLUTION,
+  rightSocket,
   roundInfo,
   sealsForRound,
   simulateDrop,
@@ -29,6 +34,7 @@ import {
   zoneAt,
   type Command,
   type DropResult,
+  type HazardId,
   type LedgerEvent,
   type Meter,
   type MeterZoneKind,
@@ -57,7 +63,13 @@ import { createMotes } from '../render/fx/motes.ts';
 import { createParticles } from '../render/fx/particles.ts';
 import { createPopups } from '../render/fx/popups.ts';
 import { createMobiusBand } from '../render/mobiusBand.ts';
-import { mintFinish, NEGA_FINISH, PART_COLORS, STAMP_COLORS } from '../render/palette.ts';
+import {
+  HAZARD_COLORS,
+  mintFinish,
+  NEGA_FINISH,
+  PART_COLORS,
+  STAMP_COLORS,
+} from '../render/palette.ts';
 import { nearestByX, nearestPeg, screenDistance } from '../render/picking.ts';
 import { createPlayback } from '../render/playback.ts';
 import type { Prefs } from '../render/prefs.ts';
@@ -69,6 +81,7 @@ import { mountHud } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
 import { awayBody, mountMint, RUN_NAME, type UpgradeId } from '../ui/mint.ts';
 import { confirm, createModalHost, type Modal } from '../ui/modal.ts';
+import { mountPegInspector } from '../ui/pegInspector.ts';
 import {
   contractBody,
   endBody,
@@ -100,6 +113,7 @@ import {
 } from './mintModels.ts';
 import {
   candidateSockets,
+  css,
   endModel,
   hudModel,
   hazardList,
@@ -291,6 +305,128 @@ function main(): void {
   const overlays = document.getElementById('overlays')!;
   const modals = createModalHost(overlays);
   const announcer = mountAnnouncer(overlays);
+  let inspectedPeg: number | null = null;
+  let inspectPinned = false;
+  const pegInspector = mountPegInspector(() => clearInspect());
+  board.append(pegInspector.element);
+
+  const pegTargets = (pegId: number, part: PartId | undefined): number[] => {
+    if (!part) return [];
+    const here = pegs[pegId];
+    if (!here) return [];
+    if (
+      part === 'furnace' ||
+      part === 'chainBell' ||
+      part === 'keystone' ||
+      part === 'quotientPeg'
+    ) {
+      const r2 = RESOLUTION.adjacencyRadius * RESOLUTION.adjacencyRadius;
+      return pegs
+        .filter((p) => {
+          if (p.id === pegId) return false;
+          const dx = p.x - here.x;
+          const dy = p.y - here.y;
+          return dx * dx + dy * dy <= r2;
+        })
+        .map((p) => p.id);
+    }
+    if (part === 'crucible') return here.col > 0 ? [pegId - 1] : [];
+    if (part === 'tracingPeg') return [rightSocket(cabinet, here).id];
+    if (part === 'mirrorPeg' || part === 'wormholePair') {
+      const mate = mirrorSocket(cabinet, here);
+      return mate.id !== pegId ? [mate.id] : [];
+    }
+    if (part === 'stitchPair') {
+      const edges = edgeSockets(cabinet, here.row);
+      if (!edges) return [];
+      return edges.map((p) => p.id).filter((id) => id !== pegId);
+    }
+    return [];
+  };
+
+  function clearInspect(): void {
+    if (inspectedPeg === null && !inspectPinned) return;
+    inspectedPeg = null;
+    inspectPinned = false;
+    pegInspector.show(null);
+    if (!placingItem()) view.setInspect(null);
+  }
+
+  function inspectPeg(pegId: number | null, pinned: boolean): void {
+    if (pegId === null) {
+      clearInspect();
+      return;
+    }
+    const placements =
+      mode === 'mint'
+        ? placementMap(mint.state().placements)
+        : shown
+          ? placementMap(shown.placements)
+          : new Map<number, PartId>();
+    const stamps = shownStamps();
+    const hazards =
+      mode === 'game' && shown ? hazardMap(shown.hazards) : new Map<number, HazardId>();
+    const part = placements.get(pegId);
+    const stamp = stamps.get(pegId);
+    const hazard = !part ? hazards.get(pegId) : undefined;
+    if (!part && !stamp && !hazard) {
+      clearInspect();
+      return;
+    }
+    inspectedPeg = pegId;
+    inspectPinned = pinned;
+    const mintRuns =
+      mode === 'mint'
+        ? mint.state().placements.find((p) => p.pegId === pegId)?.runsLeft
+        : undefined;
+    if (part) {
+      const def = PARTS[part];
+      const tag =
+        mintRuns !== undefined
+          ? `${mintRuns} ${mintRuns === 1 ? 'run' : 'runs'}`
+          : def.rarity === 'rare'
+            ? 'Rare'
+            : def.rarity === 'uncommon'
+              ? 'Uncommon'
+              : 'Common';
+      const hex = PART_COLORS[part];
+      pegInspector.show({
+        name: def.name,
+        colour: css(hex),
+        tag,
+        summary: def.summary,
+        ...(stamp
+          ? { stamp, stampName: STAMPS[stamp].name, stampSummary: STAMPS[stamp].summary }
+          : {}),
+        pinned,
+      });
+      view.setInspect(pegId, pegTargets(pegId, part), hex);
+    } else if (hazard) {
+      const def = HAZARDS[hazard];
+      const hex = HAZARD_COLORS[hazard];
+      pegInspector.show({
+        name: def.name,
+        colour: css(hex),
+        tag: 'Hazard',
+        summary: def.summary,
+        pinned,
+      });
+      view.setInspect(pegId, [], hex);
+    } else if (stamp) {
+      const def = STAMPS[stamp];
+      const hex = STAMP_COLORS[stamp];
+      pegInspector.show({
+        name: `${def.name} Peg`,
+        colour: css(hex),
+        tag: 'Seal',
+        summary: def.summary,
+        stamp,
+        stampName: def.name,
+        pinned,
+      });
+      view.setInspect(pegId, [], hex);
+    }
+  }
 
   const hud = mountHud(document.getElementById('hud-top')!, {
     onPause: () => openPause(),
@@ -505,8 +641,12 @@ function main(): void {
       if (!item) {
         selectedSocket = null;
         view.setHover([], null);
+        if (inspectedPeg === null) view.setInspect(null);
+      } else {
+        clearInspect();
       }
     }
+    if (mode === 'menu' || playing !== 'none') clearInspect();
     const aiming =
       mode === 'game' && shown?.phase === 'aiming' && playing === 'none' && !busy ? shown : null;
     syncMeter(aiming);
@@ -854,6 +994,15 @@ function main(): void {
     selectedSocket = item && pegId !== null && socketsOf(item, pegId) ? pegId : null;
     if (item && selectedSocket !== null) {
       view.setHover(socketsOf(item, selectedSocket) ?? [], item.part ?? null);
+      if (item.part) {
+        view.setInspect(
+          selectedSocket,
+          pegTargets(selectedSocket, item.part),
+          PART_COLORS[item.part],
+        );
+      } else {
+        view.setInspect(null);
+      }
       const peg = pegs[selectedSocket]!;
       const oldStamp = item.stamp ? shownStamps().get(selectedSocket) : undefined;
       const existing = item.stamp
@@ -867,6 +1016,7 @@ function main(): void {
       status = `Row ${peg.row + 1}, peg ${peg.col + 1}${replaces ? `: replaces ${replaces}` : ''}`;
     } else {
       view.setHover([], null);
+      view.setInspect(null);
       status = '';
     }
     render();
@@ -1092,20 +1242,69 @@ function main(): void {
     selectMintChute(nearestByX(stage.camera, stage.renderer.domElement, event.clientX, chutes));
     launchMint();
   });
-  // In a Contract a tap on a Vane Magnet turns it; anywhere else on the board it stops the
-  // drop meter, like the Drop key.
+  const specialPegAt = (event: MouseEvent): number | null => {
+    if (placingItem() || modals.isOpen() || playing !== 'none') return null;
+    const ids = new Set<number>();
+    if (mode === 'mint') {
+      for (const p of mint.state().placements) ids.add(p.pegId);
+    } else if (
+      mode === 'game' &&
+      shown &&
+      (shown.phase === 'aiming' || shown.phase === 'workshop')
+    ) {
+      for (const p of shown.placements) ids.add(p.pegId);
+      for (const s of shown.stamps ?? []) ids.add(s.pegId);
+      for (const h of shown.hazards) ids.add(h.pegId);
+    }
+    if (ids.size === 0) return null;
+    return nearestPeg(
+      stage.camera,
+      stage.renderer.domElement,
+      event.clientX,
+      event.clientY,
+      [...ids],
+      (id) => view.pegPosition(id),
+      pickReach() * 0.72,
+    );
+  };
+  // In a Contract a tap on a Vane Magnet turns it; in Workshop tapping an installed/stamped/hazard
+  // peg inspects it; while aiming, tapping anywhere else on the board stops the drop meter.
   board.addEventListener('click', (event) => {
     if (mode !== 'game' || modals.isOpen() || placingItem()) return;
+    if ((event.target as HTMLElement).closest('.peg-inspector')) return;
     const magnet = magnetAt(event);
     if (magnet !== null) {
       turnMagnet(magnet);
       return;
     }
-    if (meter) launch();
+    if (shown?.phase === 'workshop') {
+      const hit = specialPegAt(event);
+      if (hit !== null) {
+        inspectPeg(hit === inspectedPeg && inspectPinned ? null : hit, true);
+      } else {
+        clearInspect();
+      }
+      return;
+    }
+    if (meter) {
+      clearInspect();
+      launch();
+    }
   });
   board.addEventListener('pointermove', (event) => {
     if (event.pointerType !== 'mouse') return;
-    board.classList.toggle('is-over-magnet', magnetAt(event) !== null);
+    const overMagnet = magnetAt(event) !== null;
+    const overSpecial = !placingItem() ? specialPegAt(event) : null;
+    board.classList.toggle(
+      'is-over-magnet',
+      overMagnet || (shown?.phase === 'workshop' && overSpecial !== null),
+    );
+    if (!placingItem() && !inspectPinned) {
+      if (overSpecial !== inspectedPeg) inspectPeg(overSpecial, false);
+    }
+  });
+  board.addEventListener('pointerleave', () => {
+    if (!inspectPinned) clearInspect();
   });
   board.addEventListener('click', (event) => {
     if (!placingItem() || modals.isOpen()) return;
