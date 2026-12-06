@@ -90,6 +90,7 @@ export const ECONOMY = {
   cashPerUnusedDrop: 1,
   rerollCost: 3,
   draftChoices: 3,
+  shopSlots: 6,
   shopRelics: 2,
   shopParts: 1,
 } as const;

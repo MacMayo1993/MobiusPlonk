@@ -33,21 +33,31 @@ export interface StampPlacement {
   readonly stamp: StampId;
 }
 
+/** One offer on the unified rerollable Workshop shop shelf. */
+export type ShopOffer =
+  | { readonly kind: 'part'; readonly part: PartId; readonly stamp?: StampId }
+  | { readonly kind: 'relic'; readonly relic: RelicId }
+  | { readonly kind: 'disc'; readonly disc: DiscId }
+  | { readonly kind: 'stamp'; readonly stamp: StampId };
+
 /**
- * Something waiting for a peg: a part drafted (free) or bought, or a stamp bought from the shop
- * (index on its shelf). Paid when placed.
+ * Something waiting for a peg: a part drafted (free) or bought (optionally carrying a Balatro-style
+ * pre-attached stamp edition), or a standalone stamp bought from the shop. Paid when placed.
  */
 export type Pending =
   | {
       readonly source: 'draft' | 'shop';
       readonly part: PartId;
       readonly price: number;
+      readonly stamp?: StampId;
+      readonly shopIndex?: number;
     }
   | {
       readonly source: 'stamp';
       readonly stamp: StampId;
       readonly index: number;
       readonly price: number;
+      readonly shopIndex?: number;
     };
 
 /** What undo restores: everything a workshop action can change. */
@@ -58,6 +68,7 @@ export interface WorkshopSnapshot {
   readonly placements: readonly Placement[];
   readonly relics: readonly RelicId[];
   readonly draftTaken: boolean;
+  readonly shopOffers?: readonly (ShopOffer | null)[];
   readonly shopRelics: readonly RelicId[];
   readonly shopPart: PartId | null;
   readonly partsInstalled: number;
@@ -73,11 +84,11 @@ export interface Workshop {
   /** Three distinct parts; one may be taken for free. */
   readonly draft: readonly PartId[];
   readonly draftTaken: boolean;
-  /** Relics still for sale (bought ones leave the shelf). */
+  /** Unified rerollable shop shelf mixing parts (some pre-stamped), discs, relics, and stamps. */
+  readonly shopOffers?: readonly (ShopOffer | null)[];
+  /** Legacy split shelves (kept populated for save & command compatibility). */
   readonly shopRelics: readonly RelicId[];
-  /** The shop's part, or null once bought. */
   readonly shopPart: PartId | null;
-  /** Stamps still for sale (absent in saves from before stamps). */
   readonly shopStamps?: readonly StampId[];
   readonly rerolls: number;
   readonly pending: Pending | null;

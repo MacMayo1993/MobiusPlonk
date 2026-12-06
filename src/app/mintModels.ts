@@ -1,6 +1,8 @@
 import { MINT, roundInfo, ROUNDS, TIERS, type RunState } from '../core/index.ts';
 import {
+  anchorsAvailable,
   chipPrice,
+  doubleActive,
   findMerge,
   hopperInterval,
   hopperPrice,
@@ -71,6 +73,8 @@ export interface MintView {
   readonly rate: number;
   /** Resume label when there is a saved Contract. */
   readonly contract: string;
+  /** Current clock ms for live Double Discs countdown. */
+  readonly now?: number;
 }
 
 const offer = (price: number, brass: number): Offer => (brass >= price ? 'buy' : 'poor');
@@ -162,9 +166,21 @@ export function mintModel(state: MintState, view: MintView): MintModel {
   const pair = findMerge({ ...state, lifetime: view.lifetime }, view.airborne);
   const pairTier = pair ? state.rack[pair.to] : null;
   const next = progress.to === null ? [] : levelUnlocks(level + 1);
+  const now = view.now ?? 0;
+  const doubleSec =
+    now > 0 && doubleActive(state, now)
+      ? Math.max(1, Math.ceil((state.doubleUntil - now) / 1000))
+      : 0;
+  const packsReady = Math.floor(state.seals / SEAL_SHOP.packPrice) + (state.pendingPack ? 1 : 0);
+  const anchorsReady = anchorsAvailable({ ...state, lifetime: view.lifetime });
+  const expiringPegs = state.placements.filter((p) => p.runsLeft === 1).length;
   return {
     brass: brassText(view.brass),
     seals: state.seals,
+    packsReady,
+    anchorsReady,
+    doubleLeft: doubleSec > 0 ? durationText(doubleSec) : null,
+    expiringPegs,
     rate: rateText(view.rate),
     level,
     levelFill:
@@ -228,7 +244,7 @@ export function mintSummary(state: MintState): string {
 
 /** The run key's line: what a run is, or where the saved one stands. */
 export function contractHint(saved: RunState | null): string {
-  if (!saved) return `${ROUNDS.length} rounds · build the machine · beat the quota`;
+  if (!saved) return `${ROUNDS.length} rounds · earn seals`;
   if (saved.phase === 'won') return 'Run complete · Endless awaits';
   const round = saved.workshop ? saved.workshop.nextRound : saved.round;
   return roundInfo(round).endless

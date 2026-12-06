@@ -714,20 +714,6 @@ export function simulateDrop(input: DropInput): DropResult {
       collector.addMult(mods.base.plainVermilionMultMilli);
     }
 
-    // The peg's stamp, asleep under a hazard. An Echo Seal repeats everything the peg scored.
-    const stamp = hazard ? undefined : input.stamps?.get(peg.id);
-    if (stamp === 'echoSeal') {
-      collector.ops.push(...collector.ops);
-      collector.cash *= 2;
-    } else if (stamp === 'foil') collector.addChips(STAMPS.foil.params.chips);
-    else if (stamp === 'lacquer') collector.addMult(STAMPS.lacquer.params.multMilli);
-    else if (stamp === 'gilt') collector.mulMult(STAMPS.gilt.params.factorMilli);
-    else if (stamp === 'goldLeaf' && !leafPaid.has(peg.id)) {
-      leafPaid.add(peg.id);
-      collector.addCash(STAMPS.goldLeaf.params.cash);
-    }
-    touched.add(peg.id);
-
     if (wasBanked !== disc.bankContacts > 0) disc.bankChanges.push({ tick, active: !wasBanked });
     const kind = design(disc);
     if (kind === 'carbonCopy' && !disc.copied && collector.ops.length) {
@@ -741,6 +727,22 @@ export function simulateDrop(input: DropInput): DropResult {
       disc.vx += direction * DISCS.flywheel.kick;
       disc.marks.push({ tick, value: DISCS.flywheel.charges - disc.hits });
     }
+
+    // The peg's stamp, asleep under a hazard, goes last, so its share of the contact is the tail of
+    // its ops (the receipt relies on this): one op, or for an Echo Seal a repeat of all of them.
+    const stamp = hazard ? undefined : input.stamps?.get(peg.id);
+    if (stamp === 'echoSeal') {
+      collector.ops.push(...collector.ops);
+      collector.cash *= 2;
+    } else if (stamp === 'foil') collector.addChips(STAMPS.foil.params.chips);
+    else if (stamp === 'lacquer') collector.addMult(STAMPS.lacquer.params.multMilli);
+    else if (stamp === 'gilt') collector.mulMult(STAMPS.gilt.params.factorMilli);
+    else if (stamp === 'goldLeaf' && !leafPaid.has(peg.id)) {
+      leafPaid.add(peg.id);
+      collector.addCash(STAMPS.goldLeaf.params.cash);
+    }
+    touched.add(peg.id);
+
     ledger.push({
       kind: 'contact',
       tick,

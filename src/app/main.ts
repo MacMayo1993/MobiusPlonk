@@ -2,8 +2,10 @@ import { sealShop } from '../ui/sealShop.ts';
 import { specialFinish } from '../render/finishes.ts';
 import {
   chuteX,
+  DISC_IDS,
   displacedBy,
   discsForDrop,
+  formatMilli,
   facingMap,
   facingName,
   hazardMap,
@@ -14,6 +16,7 @@ import {
   PARTS,
   placementMap,
   roundInfo,
+  sealsForRound,
   simulateDrop,
   socketsFor,
   stampMap,
@@ -76,6 +79,7 @@ import {
   settingsBody,
 } from '../ui/screens.ts';
 import { mountScreenFlash } from '../ui/screenFlash.ts';
+import { tutorialBody } from '../ui/tutorial.ts';
 import '@fontsource-variable/unbounded/wght.css';
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/archivo/wght-italic.css';
@@ -83,6 +87,8 @@ import '@fontsource/jetbrains-mono/latin-500.css';
 import '../ui/styles.css';
 import { mountWorkshop } from '../ui/workshop.ts';
 import { createController } from './controller.ts';
+import { describe, dropReceipt, lineText, opsText, type ReceiptLine } from './receipt.ts';
+import { receiptBody } from '../ui/receiptView.ts';
 import { createMintController } from './mintController.ts';
 import {
   brassText,
@@ -237,6 +243,8 @@ function main(): void {
   let generation = 0;
   let shown: RunState | null = null;
   let tally: DropTally | null = null;
+  /** The parts on the board when the playing drop launched, for naming who scored. */
+  let dropParts = new Map<number, PartId>();
   let playing: Playing = 'none';
   let skipping = false;
   let paused = false;
@@ -300,15 +308,26 @@ function main(): void {
   );
   const workshop = mountWorkshop({
     onDraft: (index) => command({ type: 'pickDraft', index }, 'click'),
-    onDisc: (disc) => command({ type: 'buyDisc', disc }, 'buy'),
     onShop: (index) => {
       const w = shown?.workshop;
       if (!w) return;
-      // The shelf runs relics, then the part, then the stamps.
+      if (w.shopOffers) {
+        const offer = w.shopOffers[index];
+        const cue = offer?.kind === 'relic' || offer?.kind === 'disc' ? 'buy' : 'click';
+        command({ type: 'buyShopOffer', index }, cue);
+        return;
+      }
+      // Legacy save fallback: relics, part, stamps, discs.
       const relics = w.shopRelics.length;
+      const stamps = w.shopStamps?.length ?? 0;
       if (index < relics) command({ type: 'buyRelic', index }, 'buy');
       else if (index === relics) command({ type: 'buyPart' }, 'click');
-      else command({ type: 'buyStamp', index: index - relics - 1 }, 'click');
+      else if (index < relics + 1 + stamps)
+        command({ type: 'buyStamp', index: index - relics - 1 }, 'click');
+      else {
+        const disc = DISC_IDS[index - relics - 1 - stamps];
+        if (disc) command({ type: 'buyDisc', disc }, 'buy');
+      }
     },
     onReroll: () => command({ type: 'reroll' }, 'buy'),
     onFlip: () => {
@@ -319,6 +338,7 @@ function main(): void {
     onStart: () => {
       if (command({ type: 'leaveWorkshop' }, 'click')) {
         tally = START_TALLY;
+        hud.showSource(null);
         announceRound();
       }
     },
@@ -340,6 +360,7 @@ function main(): void {
         title: 'Menu',
         className: 'modal-small',
         body: mintMenuBody({
+          onTutorial: () => openTutorial(),
           onHelp: () => openHelp(),
           onSettings: () => openSettings(),
           onRecords: () => openRecords(),
@@ -551,6 +572,13 @@ function main(): void {
   function render(): void {
     syncBoard();
     app.dataset.screen = mode;
+    // In the Mint, the 1–6 + Drop rail sits directly above the board inside `.mint-top`;
+    // in a Contract, the drop meter + Drop button return to the thumb-level bottom bar.
+    const aimHost = mode === 'mint' ? mintView.top : bottom;
+    if (aim.element.parentElement !== aimHost) {
+      if (aimHost === mintView.top) mintView.top.append(aim.element);
+      else bottom.prepend(aim.element);
+    }
     if (mode === 'mint') {
       renderMint();
       return;
@@ -619,6 +647,18 @@ function main(): void {
       if (playing === 'run') {
         sound.event(event);
         haptics.event(event);
+        // Name what just scored under the tally.
+        const line = describe(event, (id) => dropParts.get(id));
+        if (line) {
+          hud.showSource(
+            line.shares.map((s) => ({
+              label: s.source.label,
+              colour: s.source.colour,
+              text: opsText(s.ops, s.cash),
+            })),
+            line.multiplies,
+          );
+        }
       }
     }
     if (playing === 'run') render();
@@ -642,6 +682,8 @@ function main(): void {
     const drop = result.drop;
     // Parts the drop used up, and the ones a Crucible melted on a clear, named for a toast.
     const installed = placementMap(before.placements);
+    dropParts = installed;
+    hud.showSource(null);
     const worn = [...new Set(drop.spent.map((id) => PARTS[installed.get(id)!].name))].map(
       (name) => `${name} is used up`,
     );
@@ -708,10 +750,35 @@ function main(): void {
     tally = drop.finalTally;
     const payout = drop.settlement.payout;
     const taxed = drop.settlement.taxMilli !== 1000 ? ' Halved by the audit: no disc crossed.' : '';
+    // What the drop was built on: the top three sources under the tally, the rest on tap.
+    const receipt = dropReceipt(drop, (id) => dropParts.get(id));
+    const wasNega = nega;
+    const chipOf = (line: ReceiptLine) => ({
+      label: line.source.label,
+      colour: line.source.colour,
+      text: lineText(line),
+      worth: line.worth,
+    });
+    const top = receipt.lines.filter((line) => line.worth !== 0).slice(0, 3);
+    hud.showReceipt(top.map(chipOf), () => {
+      sound.cue('flip');
+      modals.open({
+        title: 'Receipt',
+        body: receiptBody({
+          rows: receipt.lines.map((line) => ({ ...chipOf(line), hits: line.hits })),
+          chips: receipt.chips,
+          mult: formatMilli(receipt.multMilli),
+          payout: receipt.payout,
+          cash: receipt.cash,
+          nega: wasNega,
+        }),
+      });
+    });
+    const best = top[0] ? ` Most from ${top[0].source.label}.` : '';
     status =
       nega || payout < 0
         ? `Negadisc payout −${score(Math.abs(payout))}.${taxed}`
-        : `Drop paid ${score(payout)}.${taxed}`;
+        : `Drop paid ${score(payout)}.${taxed}${best}`;
     if (newRecords.includes('bestDrop')) {
       status += ' New best drop.';
       announcer.toast(`New best drop: ${score(payout)}`);
@@ -910,10 +977,23 @@ function main(): void {
           size: 0.05,
           brightness: 3,
         });
+        if (pending.stamp) {
+          particles.burst({
+            at: view.pegPosition(id).clone().setZ(0.28),
+            colour: STAMP_COLORS[pending.stamp],
+            count: 18,
+            speed: 1.5,
+            life: 0.55,
+            size: 0.045,
+            brightness: 3.2,
+          });
+        }
       }
     }
     stage.rig.shake(0.12);
-    status = `${PARTS[pending.part].name} installed.`;
+    status = pending.stamp
+      ? `${PARTS[pending.part].name} (${STAMPS[pending.stamp].name}) installed.`
+      : `${PARTS[pending.part].name} installed.`;
     render();
   }
 
@@ -1119,6 +1199,7 @@ function main(): void {
         airborne: airborneSlots(),
         rate: mintRate(),
         contract: contractLabel,
+        now: Date.now(),
       }),
     );
   }
@@ -1347,6 +1428,7 @@ function main(): void {
     mode = 'game';
     shown = run;
     tally = run.phase === 'aiming' ? START_TALLY : null;
+    hud.showSource(null);
     audited = null;
     busy = false;
     status = '';
@@ -1380,6 +1462,7 @@ function main(): void {
       if (!ok) return;
     }
     startGame(controller.start(contractSeed()), true);
+    if (!localStorage.getItem('plonk.tutorialSeen')) openTutorial();
   }
 
   function showMenu(): void {
@@ -1402,17 +1485,48 @@ function main(): void {
   function openPause(): void {
     if (mode !== 'game' || pauseModal || !shown) return;
     paused = true;
-    const summary = `${roundTitle(shown.workshop?.nextRound ?? shown.round)} · ${money(shown.cash)} · seed ${shown.seed}`;
+    const activeRound = shown.workshop?.nextRound ?? shown.round;
+    const cleared = shown.workshop ? shown.round : Math.max(0, shown.round - 1);
+    let seals = 0;
+    for (let r = 1; r <= cleared; r++) seals += sealsForRound(r);
+    const quotaPct = shown.workshop
+      ? 100
+      : Math.min(
+          999,
+          Math.round((shown.roundScore / Math.max(1, roundInfo(shown.round).quota)) * 100),
+        );
     pauseModal = modals.open({
       title: 'Paused',
-      className: 'modal-small',
-      body: pauseBody(summary, {
-        onResume: () => pauseModal?.close(),
-        onHelp: () => openHelp(),
-        onSettings: () => openSettings(),
-        onMenu: () => enterMint(),
-        onAbandon: () => void abandon(),
-      }),
+      className: 'modal-small modal-pause',
+      body: pauseBody(
+        {
+          round: roundTitle(activeRound),
+          quotaPct,
+          cash: shown.cash,
+          seals,
+          seed: shown.seed,
+          speed: settings.speed,
+          sound: settings.sound,
+        },
+        {
+          onResume: () => pauseModal?.close(),
+          onToggleSpeed: () => {
+            const next = settings.speed === 2 ? 1 : 2;
+            changeSettings({ ...settings, speed: next });
+            return next;
+          },
+          onToggleSound: () => {
+            const next = !settings.sound;
+            changeSettings({ ...settings, sound: next });
+            return next;
+          },
+          onTutorial: () => openTutorial(),
+          onHelp: () => openHelp(),
+          onSettings: () => openSettings(),
+          onMenu: () => enterMint(),
+          onAbandon: () => void abandon(),
+        },
+      ),
       onClose: () => {
         pauseModal = null;
         paused = false;
@@ -1437,6 +1551,15 @@ function main(): void {
     modals.open({
       title: 'Settings',
       body: settingsBody(settings, (next) => changeSettings(next)),
+    });
+  }
+
+  function openTutorial(): void {
+    localStorage.setItem('plonk.tutorialSeen', '1');
+    const tutModal = modals.open({
+      title: 'Tutorial',
+      className: 'modal-small',
+      body: tutorialBody({ hazard: hazardSwatch }, () => tutModal.close()),
     });
   }
 
@@ -1477,6 +1600,7 @@ function main(): void {
         onNewContract: () => {
           modals.closeAll();
           startGame(controller.start(contractSeed()), true);
+          if (!localStorage.getItem('plonk.tutorialSeen')) openTutorial();
         },
         onMenu: () => enterMint(),
       }),
@@ -1595,6 +1719,13 @@ function main(): void {
   window.addEventListener('pointerdown', () => sound.unlock(), { once: true });
   window.addEventListener('keydown', (event) => {
     sound.unlock();
+    if (mode === 'menu' && !modals.isOpen()) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        enterMint();
+      }
+      return;
+    }
     if (mode === 'mint' && !modals.isOpen()) {
       mintKey(event);
       return;

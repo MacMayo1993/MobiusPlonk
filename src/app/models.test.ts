@@ -124,6 +124,41 @@ describe('workshopModel', () => {
     expect(replacing).toHaveLength(map.size);
     expect(replacing[0]!.label).toContain(PARTS.mint.name);
   });
+
+  it('exposes pre-stamped edition metadata on unified shop part cards and placing bar', () => {
+    const base = inWorkshop();
+    const s: RunState = {
+      ...base,
+      cash: 20,
+      workshop: {
+        ...base.workshop!,
+        shopOffers: [
+          { kind: 'part', part: 'mint', stamp: 'echoSeal' },
+          { kind: 'disc', disc: 'flywheel' },
+          { kind: 'relic', relic: 'extraToken' },
+          { kind: 'stamp', stamp: 'foil' },
+          null,
+          { kind: 'part', part: 'chainBell' },
+        ],
+      },
+    };
+    const model = workshopModel(STARTER_CABINET, s, new Map(), null);
+    expect(model.shop).toHaveLength(6);
+    expect(model.shop[0]).toMatchObject({
+      kind: 'part',
+      id: 'mint',
+      edition: 'echoSeal',
+      editionName: 'Echo Seal',
+      available: true,
+    });
+    expect(model.shop[0]?.summary).toContain('Echo Seal');
+    expect(model.shop[4]).toBeNull();
+
+    const placingRun = step(s, { type: 'buyShopOffer', index: 0 }).state;
+    const placingModel = workshopModel(STARTER_CABINET, placingRun, new Map(), 5);
+    expect(placingModel.placing?.name).toContain('Echo Seal');
+    expect(placingModel.placing?.hint).toContain('Echo Seal');
+  });
 });
 
 describe('end of a Contract', () => {

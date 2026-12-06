@@ -1,0 +1,71 @@
+import { el, score } from './dom.ts';
+
+/** One source on the live line or the receipt: a swatch, its name and what it added. */
+export interface SourceChip {
+  readonly label: string;
+  readonly colour: string;
+  readonly text: string;
+}
+
+export interface ReceiptRow extends SourceChip {
+  readonly hits: number;
+  /** How much less the drop pays without it. */
+  readonly worth: number;
+}
+
+export interface ReceiptModel {
+  readonly rows: readonly ReceiptRow[];
+  readonly chips: number;
+  /** "2.45" */
+  readonly mult: string;
+  readonly payout: number;
+  readonly cash: number;
+  /** A negadisc: what it pays comes off the round score. */
+  readonly nega: boolean;
+}
+
+export const signedScore = (n: number): string =>
+  n === 0 ? '0' : `${n < 0 ? '−' : '+'}${score(Math.abs(n))}`;
+
+export function sourceChip(chip: SourceChip, extra?: string): HTMLElement {
+  const node = el('span', 'source-chip');
+  const swatch = el('i', 'source-swatch');
+  swatch.style.setProperty('--swatch', chip.colour);
+  node.append(swatch, el('b', 'source-name', chip.label), el('span', 'source-text', chip.text));
+  if (extra) node.append(el('span', 'source-worth', extra));
+  return node;
+}
+
+/** The full receipt, for a dialog: every source, ranked by what it was worth. */
+export function receiptBody(model: ReceiptModel): HTMLElement {
+  const body = el('div', 'modal-body receipt');
+  const total = el('p', 'receipt-total');
+  total.append(
+    el('span', 'receipt-chips', score(model.chips)),
+    el('span', 'receipt-op', '×'),
+    el('span', 'receipt-mult', model.mult),
+    el('span', 'receipt-op', '='),
+    el(
+      'b',
+      'receipt-payout',
+      model.nega ? `−${score(Math.abs(model.payout))}` : score(model.payout),
+    ),
+  );
+  if (model.cash > 0) total.append(el('span', 'receipt-cash', `+$${model.cash}`));
+  const list = el('ol', 'receipt-list');
+  for (const row of model.rows) {
+    const item = el('li', 'receipt-row');
+    item.append(
+      sourceChip(row),
+      el('span', 'receipt-hits', row.hits === 1 ? '1 hit' : `${row.hits} hits`),
+      el('span', 'receipt-worth', signedScore(row.worth)),
+    );
+    list.append(item);
+  }
+  body.append(
+    total,
+    list,
+    el('p', 'receipt-note', 'Worth is how much less the drop would pay without that source.'),
+  );
+  return body;
+}

@@ -49,13 +49,22 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
     return node;
   });
 
-  // The meter: zones laid on a track, and a marker riding over them.
-  const meter = el('div', 'meter');
-  meter.setAttribute('aria-hidden', 'true');
-  const zones = el('div', 'meter-zones');
-  const run = el('div', 'meter-run');
+  // The drop meter (Contract): the entire sweeping bar IS the clickable Drop button, with the
+  // Crit (+1) / Red (−) zones and the blue dropper chip reticle overlaid directly on top of it.
+  const meter = button('', 'meter twist', () => handlers.onDropAction());
+  const meterPrompt = el('span', 'meter-prompt');
+  const meterLabel = el('span', 'meter-label', 'Drop');
+  const meterKey = el('kbd', 'key-hint', 'Space');
+  meterKey.setAttribute('aria-hidden', 'true');
+  const meterCount = el('span', 'meter-count');
+  meterCount.setAttribute('aria-hidden', 'true');
+  meterPrompt.append(meterLabel, meterKey, meterCount);
+  const zones = el('span', 'meter-zones');
+  zones.setAttribute('aria-hidden', 'true');
+  const run = el('span', 'meter-run');
+  run.setAttribute('aria-hidden', 'true');
   run.append(el('span', 'meter-marker'));
-  meter.append(zones, run);
+  meter.append(meterPrompt, zones, run);
   meter.hidden = true;
   let zonesKey = '';
 
@@ -63,8 +72,7 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
   const dropLabel = el('span', 'drop-label', 'Drop');
   const key = el('kbd', 'key-hint', 'Space');
   key.setAttribute('aria-hidden', 'true');
-  // Discs in the drop, as a badge on the key's corner: changing the label itself would resize
-  // the key, and with it the meter, while the marker sweeps.
+  // Discs in the drop, as a badge on the key's corner (used by Mint's top chute rail).
   const count = el('span', 'drop-count');
   count.setAttribute('aria-hidden', 'true');
   drop.append(dropLabel, key, count);
@@ -77,21 +85,36 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
     if (!model) return;
     const discs = (model.twin ? 2 : 1) + (usesMeter && zone === 'crit' ? 1 : 0);
     const dropping = model.action === 'drop';
+    const live = usesMeter && dropping ? zone : null;
     dropLabel.textContent = model.action === 'skip' ? 'Skip' : 'Drop';
     count.textContent = `×${discs}`;
     count.hidden = !dropping || discs < 2;
-    const live = usesMeter && dropping ? zone : null;
-    if (live) drop.dataset.zone = live;
-    else delete drop.dataset.zone;
+    meterLabel.textContent =
+      model.action === 'skip'
+        ? 'Skip'
+        : live === 'crit'
+          ? 'Crit Drop'
+          : live === 'red'
+            ? 'Negadisc'
+            : 'Drop';
+    meterCount.textContent = `×${discs}`;
+    meterCount.hidden = !dropping || discs < 2;
+    if (live) {
+      drop.dataset.zone = live;
+      meter.dataset.zone = live;
+    } else {
+      delete drop.dataset.zone;
+      delete meter.dataset.zone;
+    }
     const what = dropping && discs > 1 ? `Drop ${discs} discs` : dropLabel.textContent;
-    drop.setAttribute(
-      'aria-label',
+    const aria =
       live === 'red'
         ? `${what}: red zone, a negadisc`
         : live === 'crit'
           ? `${what}: crit, one more disc`
-          : what,
-    );
+          : what;
+    drop.setAttribute('aria-label', aria);
+    meter.setAttribute('aria-label', aria);
   };
 
   return {
@@ -99,13 +122,17 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
     update(next) {
       model = next;
       usesMeter = next.meter != null;
+      element.classList.toggle('is-meter', usesMeter);
       group.hidden = usesMeter;
+      drop.hidden = usesMeter;
       meter.hidden = !usesMeter;
       chuteButtons.forEach((node, i) => {
         node.setAttribute('aria-pressed', String(i === next.chute));
         node.disabled = !(next.chutesEnabled ?? next.action === 'drop');
       });
       meter.classList.toggle('is-still', next.action !== 'drop');
+      meter.classList.toggle('is-skip', next.action === 'skip');
+      meter.disabled = next.action === 'wait';
       const nextKey = JSON.stringify(next.meter ?? null);
       if (next.meter && nextKey !== zonesKey) {
         zones.replaceChildren(

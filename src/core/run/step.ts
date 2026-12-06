@@ -18,7 +18,7 @@ import { deriveSeed } from '../rng.ts';
 import { simulateDrop } from '../sim/simulateDrop.ts';
 import { meterFor, meterStop, meterX, zoneAt, type Aim } from './aim.ts';
 import { plantHazards } from './hazards.ts';
-import { draftOffers, shopStock } from './offers.ts';
+import { draftOffers, shopOfferPrice, shopOffers, shopStock } from './offers.ts';
 import {
   EMPTY_BOARD,
   discsForDrop,
@@ -42,6 +42,8 @@ export type Command =
   | { readonly type: 'buyPart' }
   /** Take a stamp off the shop shelf to strike on a peg (paid when placed). */
   | { readonly type: 'buyStamp'; readonly index: number }
+  /** Buy one slot from the unified rerollable shop shelf (part, relic, disc, or stamp). */
+  | { readonly type: 'buyShopOffer'; readonly index: number }
   | { readonly type: 'place'; readonly pegId: number }
   /** Turn a Vane Magnet 45° clockwise: free, between drops or in the workshop. */
   | { readonly type: 'turnMagnet'; readonly pegId: number }
@@ -84,6 +86,7 @@ function enterWorkshop(state: RunState): RunState {
   const nextRound = state.round + 1;
   const pay = ECONOMY.clearCash + state.dropsLeft * ECONOMY.cashPerUnusedDrop;
   const stock = shopStock(state.seed, nextRound, 0, state.relics);
+  const offers = shopOffers(state.seed, nextRound, 0, state.relics);
   return {
     ...state,
     phase: 'workshop',
@@ -95,6 +98,7 @@ function enterWorkshop(state: RunState): RunState {
       pay,
       draft: draftOffers(state.seed, nextRound, state.placements),
       draftTaken: false,
+      shopOffers: offers,
       shopRelics: stock.relics,
       shopPart: stock.part,
       shopStamps: stock.stamps,
@@ -113,6 +117,7 @@ function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
     placements: state.placements,
     relics: state.relics,
     draftTaken: workshop.draftTaken,
+    ...(workshop.shopOffers !== undefined ? { shopOffers: workshop.shopOffers } : {}),
     shopRelics: workshop.shopRelics,
     shopPart: workshop.shopPart,
     partsInstalled: state.stats.partsInstalled,
@@ -293,6 +298,10 @@ function place(state: RunState, pegId: number): StepResult {
     // One stamp per peg: a new one replaces the old.
     const stamps = stampMap(state.stamps);
     stamps.set(pegId, pending.stamp);
+    const nextOffers =
+      pending.shopIndex !== undefined && workshop.shopOffers
+        ? workshop.shopOffers.map((o, i) => (i === pending.shopIndex ? null : o))
+        : workshop.shopOffers;
     return {
       state: {
         ...state,
@@ -303,7 +312,10 @@ function place(state: RunState, pegId: number): StepResult {
           .map(([id, stamp]) => ({ pegId: id, stamp })),
         workshop: {
           ...workshop,
-          shopStamps: (workshop.shopStamps ?? []).filter((_, i) => i !== pending.index),
+          ...(nextOffers !== undefined ? { shopOffers: nextOffers } : {}),
+          ...(pending.shopIndex === undefined
+            ? { shopStamps: (workshop.shopStamps ?? []).filter((_, i) => i !== pending.index) }
+            : {}),
           pending: null,
           undo: [...workshop.undo, snapshot(state, workshop)],
         },
@@ -327,6 +339,19 @@ function place(state: RunState, pegId: number): StepResult {
     map.set(id, pending.part);
     if (pending.part === 'vaneMagnet') facing.set(id, defaultFacing(cabinet, pegs[id]!));
   }
+  // If this shop part carries a pre-attached Balatro-style stamp edition, strike it onto the peg(s).
+  let nextStamps = state.stamps;
+  if (pending.stamp) {
+    const stamps = stampMap(state.stamps);
+    for (const id of sockets) stamps.set(id, pending.stamp);
+    nextStamps = [...stamps]
+      .sort((a, b) => a[0] - b[0])
+      .map(([id, stamp]) => ({ pegId: id, stamp }));
+  }
+  const nextOffers =
+    pending.source === 'shop' && pending.shopIndex !== undefined && workshop.shopOffers
+      ? workshop.shopOffers.map((o, i) => (i === pending.shopIndex ? null : o))
+      : workshop.shopOffers;
   return {
     state: {
       ...state,
@@ -334,11 +359,14 @@ function place(state: RunState, pegId: number): StepResult {
       cash: state.cash - pending.price,
       boardMemory: { ...memory, pegs: pegMemory },
       placements: sortPlacements(map, facing),
+      ...(nextStamps !== undefined ? { stamps: nextStamps } : {}),
       stats: { ...state.stats, partsInstalled: state.stats.partsInstalled + 1 },
       workshop: {
         ...workshop,
         draftTaken: workshop.draftTaken || pending.source === 'draft',
-        shopPart: pending.source === 'shop' ? null : workshop.shopPart,
+        ...(nextOffers !== undefined ? { shopOffers: nextOffers } : {}),
+        shopPart:
+          pending.source === 'shop' && pending.shopIndex === undefined ? null : workshop.shopPart,
         pending: null,
         undo: [...workshop.undo, snapshot(state, workshop)],
       },
@@ -434,6 +462,78 @@ export function step(state: RunState, command: Command): StepResult {
         },
       };
     }
+    case 'buyShopOffer': {
+      if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
+      const offer = workshop.shopOffers?.[command.index];
+      if (!offer) return reject(state, 'That item is sold');
+      const price = shopOfferPrice(offer);
+      if (price > state.cash) return reject(state, 'Not enough cash');
+      const clearOffer = workshop.shopOffers!.map((o, i) => (i === command.index ? null : o));
+      if (offer.kind === 'part') {
+        return {
+          state: {
+            ...state,
+            phase: 'placing',
+            workshop: {
+              ...workshop,
+              pending: {
+                source: 'shop',
+                part: offer.part,
+                price,
+                ...(offer.stamp ? { stamp: offer.stamp } : {}),
+                shopIndex: command.index,
+              },
+            },
+          },
+        };
+      }
+      if (offer.kind === 'stamp') {
+        return {
+          state: {
+            ...state,
+            phase: 'placing',
+            workshop: {
+              ...workshop,
+              pending: {
+                source: 'stamp',
+                stamp: offer.stamp,
+                index: command.index,
+                shopIndex: command.index,
+                price,
+              },
+            },
+          },
+        };
+      }
+      if (offer.kind === 'disc') {
+        if (state.loadedDisc) return reject(state, 'A disc is already loaded');
+        return {
+          state: {
+            ...state,
+            loadedDisc: offer.disc,
+            cash: state.cash - price,
+            workshop: {
+              ...workshop,
+              shopOffers: clearOffer,
+              undo: [...workshop.undo, snapshot(state, workshop)],
+            },
+          },
+        };
+      }
+      if (state.relics.includes(offer.relic)) return reject(state, 'Relic already owned');
+      return {
+        state: {
+          ...state,
+          cash: state.cash - price,
+          relics: [...state.relics, offer.relic],
+          workshop: {
+            ...workshop,
+            shopOffers: clearOffer,
+            undo: [...workshop.undo, snapshot(state, workshop)],
+          },
+        },
+      };
+    }
     case 'place':
       return place(state, command.pegId);
     case 'turnMagnet':
@@ -466,6 +566,7 @@ export function step(state: RunState, command: Command): StepResult {
       if (ECONOMY.rerollCost > state.cash) return reject(state, 'Not enough cash');
       const rerolls = workshop.rerolls + 1;
       const stock = shopStock(state.seed, workshop.nextRound, rerolls, state.relics);
+      const offers = shopOffers(state.seed, workshop.nextRound, rerolls, state.relics);
       return {
         state: {
           ...state,
@@ -474,6 +575,7 @@ export function step(state: RunState, command: Command): StepResult {
           workshop: {
             ...workshop,
             rerolls,
+            shopOffers: offers,
             shopRelics: stock.relics,
             shopPart: stock.part,
             shopStamps: stock.stamps,
@@ -499,6 +601,7 @@ export function step(state: RunState, command: Command): StepResult {
           workshop: {
             ...workshop,
             draftTaken: last.draftTaken,
+            ...(last.shopOffers !== undefined ? { shopOffers: last.shopOffers } : {}),
             shopRelics: last.shopRelics,
             shopPart: last.shopPart,
             shopStamps: last.shopStamps ?? workshop.shopStamps ?? [],

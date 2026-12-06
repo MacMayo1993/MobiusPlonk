@@ -1,14 +1,15 @@
 /**
- * Workshop stock: the free draft and the shop. Each comes from its own seeded stream
- * (docs/architecture.md §4.2), so rerolling never changes the draft or the next drop.
+ * Workshop stock: the free draft and the unified rerollable shop. Each comes from its own seeded
+ * stream (docs/architecture.md §4.2), so rerolling never changes the draft or the next drop.
  */
 
 import { DRAFT, ECONOMY } from '../content/contract.ts';
+import { DISCS, DISC_IDS, type DiscId } from '../content/discs.ts';
 import { PARTS, PART_IDS, RARITY_WEIGHTS, type PartId } from '../content/parts.ts';
-import { RELIC_IDS, type RelicId } from '../content/relics.ts';
-import { SHOP_STAMPS, STAMP_IDS, type StampId } from '../content/stamps.ts';
+import { RELICS, RELIC_IDS, type RelicId } from '../content/relics.ts';
+import { SHOP_STAMPS, STAMPS, STAMP_IDS, type StampId } from '../content/stamps.ts';
 import { createRng, deriveSeed, type Rng } from '../rng.ts';
-import { roundInfo, type Placement } from './state.ts';
+import { roundInfo, type Placement, type ShopOffer } from './state.ts';
 
 const isIn =
   (list: readonly PartId[]) =>
@@ -41,6 +42,60 @@ function weightedOrder(rng: Rng): PartId[] {
 }
 
 /**
+ * Unified shop category rarity weights:
+ * Stamps ("seals") are rarest (10%), then Relics (20%), Discs (24%), and Parts (46%) with their
+ * own internal rarity distribution.
+ */
+export const SHOP_CATEGORY_WEIGHTS = {
+  part: 46,
+  disc: 24,
+  relic: 20,
+  stamp: 10,
+} as const;
+
+/** Chance a Part rolled in the shop arrives with a pre-attached Balatro-style stamp edition. */
+export const STAMPED_PART_CHANCE = 0.28;
+
+const STAMP_WEIGHTS: Record<StampId, number> = {
+  foil: 26,
+  lacquer: 24,
+  goldLeaf: 20,
+  steel: 14,
+  echoSeal: 10,
+  gilt: 6,
+};
+
+function pickStamp(rng: Rng, pool: readonly StampId[]): StampId {
+  const total = pool.reduce((sum, id) => sum + STAMP_WEIGHTS[id], 0);
+  let roll = rng.next() * total;
+  for (const id of pool) {
+    roll -= STAMP_WEIGHTS[id];
+    if (roll < 0) return id;
+  }
+  return pool[pool.length - 1]!;
+}
+
+/** Price of a shop Part, including a bundled discount when it comes pre-stamped. */
+export function shopPartPrice(part: PartId, stamp?: StampId): number {
+  const base = PARTS[part].price;
+  return stamp ? base + Math.ceil(STAMPS[stamp].price / 2) : base;
+}
+
+/** Price of any unified ShopOffer. */
+export function shopOfferPrice(offer: ShopOffer): number {
+  switch (offer.kind) {
+    case 'part':
+      return shopPartPrice(offer.part, offer.stamp);
+    case 'relic':
+      return RELICS[offer.relic].price;
+    case 'disc':
+      return DISCS[offer.disc].price;
+    case 'stamp':
+      return STAMPS[offer.stamp].price;
+  }
+}
+
+/**
  * Three distinct parts, by rarity. The first standard workshop always offers a routing part, and the one
  * before the audit round offers physical routing if the board has none (GDD §5).
  */
@@ -62,7 +117,71 @@ export function draftOffers(
   return picks;
 }
 
-/** Two different unowned relics (while any are left), one part by rarity, and two stamps. */
+/**
+ * Unified rerollable shop shelf (`ECONOMY.shopSlots` offers): stamps are rarest, then relics,
+ * then discs, then parts (weighted by part rarity). Parts have a chance to arrive with a
+ * Balatro-style pre-attached stamp edition.
+ */
+export function shopOffers(
+  seed: number,
+  nextRound: number,
+  rerolls: number,
+  owned: readonly RelicId[],
+): ShopOffer[] {
+  const rng = createRng(deriveSeed(seed, 'shopOffers', nextRound, rerolls));
+  const usedParts = new Set<PartId>();
+  const usedRelics = new Set<RelicId>(owned);
+  const usedDiscs = new Set<DiscId>();
+  const usedStamps = new Set<StampId>();
+  const offers: ShopOffer[] = [];
+
+  for (let i = 0; i < ECONOMY.shopSlots; i++) {
+    const availParts = PART_IDS.filter((id) => !usedParts.has(id));
+    const availRelics = RELIC_IDS.filter((id) => !usedRelics.has(id));
+    const availDiscs = DISC_IDS.filter((id) => !usedDiscs.has(id));
+    const availStamps = STAMP_IDS.filter((id) => !usedStamps.has(id));
+
+    const buckets: { kind: ShopOffer['kind']; w: number }[] = [];
+    if (availParts.length > 0) buckets.push({ kind: 'part', w: SHOP_CATEGORY_WEIGHTS.part });
+    if (availDiscs.length > 0) buckets.push({ kind: 'disc', w: SHOP_CATEGORY_WEIGHTS.disc });
+    if (availRelics.length > 0) buckets.push({ kind: 'relic', w: SHOP_CATEGORY_WEIGHTS.relic });
+    if (availStamps.length > 0) buckets.push({ kind: 'stamp', w: SHOP_CATEGORY_WEIGHTS.stamp });
+    if (buckets.length === 0) break;
+
+    const total = buckets.reduce((sum, b) => sum + b.w, 0);
+    let roll = rng.next() * total;
+    let kind = buckets[buckets.length - 1]!.kind;
+    for (const b of buckets) {
+      roll -= b.w;
+      if (roll < 0) {
+        kind = b.kind;
+        break;
+      }
+    }
+
+    if (kind === 'part') {
+      const part = weightedPick(rng, availParts);
+      usedParts.add(part);
+      const stamp = rng.next() < STAMPED_PART_CHANCE ? pickStamp(rng, STAMP_IDS) : undefined;
+      offers.push(stamp ? { kind: 'part', part, stamp } : { kind: 'part', part });
+    } else if (kind === 'relic') {
+      const relic = availRelics[Math.floor(rng.next() * availRelics.length)]!;
+      usedRelics.add(relic);
+      offers.push({ kind: 'relic', relic });
+    } else if (kind === 'disc') {
+      const disc = availDiscs[Math.floor(rng.next() * availDiscs.length)]!;
+      usedDiscs.add(disc);
+      offers.push({ kind: 'disc', disc });
+    } else {
+      const stamp = pickStamp(rng, availStamps);
+      usedStamps.add(stamp);
+      offers.push({ kind: 'stamp', stamp });
+    }
+  }
+  return offers;
+}
+
+/** Legacy split-shelf stock helper (preserved for backwards-compatible commands and tests). */
 export function shopStock(
   seed: number,
   nextRound: number,

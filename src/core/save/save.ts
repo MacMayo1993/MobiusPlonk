@@ -146,14 +146,26 @@ export function decodeRun(text: string): RunState | null {
   run.round = (run.round as number) + roundOffset;
   if (!inWorkshop) return workshop === null ? (run as unknown as RunState) : null;
   if (!isRecord(workshop)) return null;
+  const isDisc = (value: unknown): boolean =>
+    typeof value === 'string' && Object.hasOwn(DISCS, value);
+  const offerOk = (o: unknown): boolean =>
+    o === null ||
+    (isRecord(o) &&
+      ((o.kind === 'part' && isPart(o.part) && (o.stamp === undefined || isStamp(o.stamp))) ||
+        (o.kind === 'relic' && isRelic(o.relic)) ||
+        (o.kind === 'disc' && isDisc(o.disc)) ||
+        (o.kind === 'stamp' && isStamp(o.stamp))));
   const pending = workshop.pending;
   const pendingOk =
     pending === null ||
     (isRecord(pending) &&
       isCount(pending.price) &&
+      (pending.shopIndex === undefined || isCount(pending.shopIndex)) &&
       (pending.source === 'stamp'
         ? isStamp(pending.stamp) && isCount(pending.index)
-        : (pending.source === 'draft' || pending.source === 'shop') && isPart(pending.part)));
+        : (pending.source === 'draft' || pending.source === 'shop') &&
+          isPart(pending.part) &&
+          (pending.stamp === undefined || isStamp(pending.stamp))));
   if ((run.phase === 'placing') !== (pending !== null)) return null;
   // Undo copies a snapshot straight back into the run, so each one must be a valid workshop.
   const snapshotOk = (snapshot: unknown): boolean =>
@@ -163,6 +175,7 @@ export function decodeRun(text: string): RunState | null {
     everyIs(snapshot.placements, placementOk) &&
     everyIs(snapshot.relics, isRelic) &&
     typeof snapshot.draftTaken === 'boolean' &&
+    (snapshot.shopOffers === undefined || everyIs(snapshot.shopOffers, offerOk)) &&
     everyIs(snapshot.shopRelics, isRelic) &&
     (snapshot.shopPart === null || isPart(snapshot.shopPart)) &&
     isCount(snapshot.partsInstalled);
@@ -172,6 +185,7 @@ export function decodeRun(text: string): RunState | null {
     isCount(workshop.rerolls) &&
     everyIs(workshop.draft, isPart) &&
     typeof workshop.draftTaken === 'boolean' &&
+    (workshop.shopOffers === undefined || everyIs(workshop.shopOffers, offerOk)) &&
     everyIs(workshop.shopRelics, isRelic) &&
     (workshop.shopPart === null || isPart(workshop.shopPart)) &&
     (workshop.shopStamps === undefined || everyIs(workshop.shopStamps, isStamp)) &&

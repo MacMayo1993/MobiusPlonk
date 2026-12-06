@@ -73,6 +73,22 @@ describe('Mint models', () => {
     expect(mintModel(top, view(top))).toMatchObject({ levelFill: 1, nextUnlock: 'Top level' });
   });
 
+  it('surfaces pack readiness, Mint-level anchors, expiring pegs, and active 2× boost countdowns', () => {
+    const now = 1_000_000_000;
+    const state: MintState = {
+      ...startMint(1),
+      seals: 24,
+      lifetime: MINT_LEVELS[2]!,
+      doubleUntil: now + 90 * 60_000,
+      placements: [...startMint(1).placements, { pegId: 0, part: 'chainBell', runsLeft: 1 }],
+    };
+    const model = mintModel(state, { ...view(state), now });
+    expect(model.packsReady).toBe(2);
+    expect(model.anchorsReady).toBe(1);
+    expect(model.doubleLeft).toBe('1 h 30 min');
+    expect(model.expiringPegs).toBe(1);
+  });
+
   it('says where the saved Contract stands', () => {
     expect(contractHint(null)).toMatch(/^\d+ rounds/);
     expect(contractHint(startContract(1))).toMatch(/^Resume round 1 of \d+$/);
