@@ -436,12 +436,12 @@ select {
   flex-direction: column;
   gap: 8px;
   padding: 6px 10px 9px;
-  background: rgb(22 17 10 / 0.84);
-  border: 1px solid rgb(238 231 218 / 0.17);
+  background: rgb(22 17 10 / 0.5);
+  border: 1px solid rgb(238 231 218 / 0.24);
   border-radius: 12px;
-  box-shadow: 0 12px 28px rgb(0 0 0 / 0.45);
-  backdrop-filter: blur(14px) saturate(145%);
-  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.34);
+  backdrop-filter: blur(12px) saturate(130%);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
   overflow: visible;
 }
 
@@ -630,7 +630,7 @@ select {
     color 0.14s var(--ease-out);
 }
 
-.speed-btn[aria-pressed='true'] {
+.speed-btn.is-fast {
   color: var(--brass-deep);
   background: var(--brass-tint);
   border-color: rgb(193 159 102 / 0.55);
@@ -1166,22 +1166,24 @@ select {
   min-width: 1.8em;
   padding: 0;
   font-family: var(--display);
-  font-style: italic;
+  font-style: normal;
   font-size: clamp(1.3rem, 4.3vw, 2.05rem);
-  font-weight: 560;
+  font-weight: 640;
   font-variation-settings:
-    'SOFT' 100,
-    'WONK' 1;
+    'SOFT' 40,
+    'WONK' 0;
   font-variant-numeric: lining-nums;
   line-height: 1;
-  letter-spacing: 0;
+  letter-spacing: 0.01em;
   white-space: nowrap;
   text-align: center;
-  color: rgb(246 240 230 / 0.92);
+  color: #f2ead9;
   background: transparent;
   border: none;
   border-radius: 0;
-  text-shadow: 0 1.5px 2px rgb(0 0 0 / 0.75);
+  text-shadow:
+    2px 2px 0 rgb(16 13 10 / 0.82),
+    0 1px 6px rgb(10 8 6 / 0.72);
   transition: color 0.22s var(--ease-out);
 }
 
@@ -2096,83 +2098,98 @@ body[data-phase='workshop'] .bin-label {
 }
 
 /*
- * Balatro-inspired collectible Joker cards: full-panel color identity by item type —
- * Part = rich emerald green, Relic = luminous golden yellow, Stamp = royal amethyst violet,
- * Disc = cobalt blue — complete with card-stock bevels, vertical side lettering, recessed art
- * window, diagonal foil gloss, and cream/dark high-contrast nameplates.
+ * Surrealist Gallery Collectible Cards (Magritte / de Chirico / Escher):
+ * Architectural travertine-and-linen plaques with recessed Roman arch art alcoves,
+ * Fraunces serif title plates, engraved brass price seals, and pointer-reactive dichroic sheen.
  */
 .card-part {
-  --card-top: #4d6e5b;
-  --card-bot: #223a2d;
-  --card-rim: #9fbba6;
-  --card-inner: rgb(159 187 166 / 0.22);
-  --card-rail: rgb(178 198 182 / 0.62);
-  --card-art-bg: rgb(10 20 14 / 0.55);
-  --card-art-rim: rgb(159 187 166 / 0.32);
-  --card-name-bg: rgb(24 19 12 / 0.62);
-  --card-name-ink: #f1efe6;
-  --tray: linear-gradient(160deg, #35513f 0%, #1b2b21 100%);
-  --accent: #b9d09c;
-  --edge-ink: rgb(185 208 156 / 0.45);
-  --take-bg: #86a891;
-  --take-ink: #0e1a12;
+  --card-top: #3a5648;
+  --card-bot: #192921;
+  --card-rim: #cfc6b2;
+  --card-inner: rgb(224 214 192 / 0.28);
+  --card-rail: rgb(228 220 202 / 0.62);
+  --card-art-bg: radial-gradient(
+    ellipse 85% 70% at 50% 34%,
+    rgb(84 134 106 / 0.42),
+    rgb(11 20 15 / 0.88) 76%
+  );
+  --card-art-rim: rgb(212 202 178 / 0.46);
+  --card-name-bg: linear-gradient(180deg, rgb(20 24 20 / 0.72), rgb(12 16 13 / 0.84));
+  --card-name-ink: #f3ede0;
+  --tray: linear-gradient(165deg, #273a30 0%, #121c17 100%);
+  --accent: #c7deae;
+  --edge-ink: rgb(206 218 188 / 0.46);
+  --take-bg: linear-gradient(180deg, #98ba9f 0%, #6d9277 100%);
+  --take-ink: #0e1912;
 }
 
 .card-relic {
-  --card-top: #cdac68;
-  --card-bot: #9c7d48;
-  --card-rim: #e4d3a4;
-  --card-inner: rgb(255 248 214 / 0.42);
-  --card-rail: rgb(56 36 4 / 0.78);
-  --card-art-bg: rgb(26 21 13 / 0.72);
-  --card-art-rim: rgb(235 220 162 / 0.5);
-  --card-name-bg: rgb(255 247 224 / 0.92);
-  --card-name-ink: #18130c;
-  --tray: linear-gradient(160deg, #523e12 0%, #30230a 100%);
-  --accent: #edd18c;
-  --edge-ink: rgb(232 200 124 / 0.6);
-  --take-bg: #cdac68;
-  --take-ink: #18130c;
+  --card-top: #c7a666;
+  --card-bot: #7d6031;
+  --card-rim: #efe0bb;
+  --card-inner: rgb(255 247 222 / 0.48);
+  --card-rail: rgb(42 28 8 / 0.78);
+  --card-art-bg: radial-gradient(
+    ellipse 85% 70% at 50% 34%,
+    rgb(228 186 102 / 0.34),
+    rgb(22 16 8 / 0.9) 76%
+  );
+  --card-art-rim: rgb(242 222 166 / 0.62);
+  --card-name-bg: linear-gradient(180deg, rgb(248 240 222 / 0.94), rgb(232 218 188 / 0.94));
+  --card-name-ink: #1a140b;
+  --tray: linear-gradient(165deg, #433214 0%, #201708 100%);
+  --accent: #f2d896;
+  --edge-ink: rgb(238 206 130 / 0.56);
+  --take-bg: linear-gradient(180deg, #e2c179 0%, #b89149 100%);
+  --take-ink: #181209;
 }
 
 .card-stamp {
-  --card-top: #5f4b66;
-  --card-bot: #33263b;
-  --card-rim: #cbb6d1;
-  --card-inner: rgb(203 182 209 / 0.24);
-  --card-rail: rgb(232 222 236 / 0.66);
-  --card-art-bg: rgb(20 12 24 / 0.55);
-  --card-art-rim: rgb(203 182 209 / 0.32);
-  --card-name-bg: rgb(20 12 24 / 0.62);
-  --card-name-ink: #faf4ea;
-  --tray: linear-gradient(160deg, #45354c 0%, #251b2b 100%);
-  --accent: #d3c2d8;
-  --edge-ink: rgb(211 194 216 / 0.45);
-  --take-bg: #a892b0;
-  --take-ink: #1a1020;
+  --card-top: #5c4563;
+  --card-bot: #271b2e;
+  --card-rim: #d7c7dc;
+  --card-inner: rgb(226 210 232 / 0.3);
+  --card-rail: rgb(236 226 240 / 0.68);
+  --card-art-bg: radial-gradient(
+    ellipse 85% 70% at 50% 34%,
+    rgb(156 112 172 / 0.38),
+    rgb(18 11 22 / 0.88) 76%
+  );
+  --card-art-rim: rgb(216 196 224 / 0.48);
+  --card-name-bg: linear-gradient(180deg, rgb(24 16 28 / 0.74), rgb(14 9 18 / 0.86));
+  --card-name-ink: #f7f1f8;
+  --tray: linear-gradient(165deg, #3c2b44 0%, #1c1321 100%);
+  --accent: #dec9e6;
+  --edge-ink: rgb(218 198 226 / 0.48);
+  --take-bg: linear-gradient(180deg, #bda3c7 0%, #92779e 100%);
+  --take-ink: #170e1c;
 }
 
 .card-disc {
-  --card-top: #3e5d86;
-  --card-bot: #1e3150;
-  --card-rim: #acc1dc;
-  --card-inner: rgb(172 193 220 / 0.24);
-  --card-rail: rgb(243 236 225 / 0.78);
-  --card-art-bg: rgb(8 16 30 / 0.55);
-  --card-art-rim: rgb(172 193 220 / 0.32);
-  --card-name-bg: rgb(8 16 30 / 0.62);
-  --card-name-ink: #fcf6ed;
-  --tray: linear-gradient(160deg, #2d4567 0%, #16243a 100%);
-  --accent: #aec4e0;
-  --edge-ink: rgb(174 196 224 / 0.45);
-  --take-bg: #86a4c9;
-  --take-ink: #0b1626;
+  --card-top: #3b5f8a;
+  --card-bot: #182b47;
+  --card-rim: #c4d6ea;
+  --card-inner: rgb(202 222 244 / 0.3);
+  --card-rail: rgb(236 242 248 / 0.74);
+  --card-art-bg: radial-gradient(
+    ellipse 85% 70% at 50% 34%,
+    rgb(92 152 216 / 0.42),
+    rgb(9 16 28 / 0.88) 76%
+  );
+  --card-art-rim: rgb(188 214 240 / 0.52);
+  --card-name-bg: linear-gradient(180deg, rgb(12 20 34 / 0.76), rgb(8 14 24 / 0.88));
+  --card-name-ink: #f4f7fb;
+  --tray: linear-gradient(165deg, #243a58 0%, #111d30 100%);
+  --accent: #bdd4ef;
+  --edge-ink: rgb(184 210 238 / 0.48);
+  --take-bg: linear-gradient(180deg, #98bae0 0%, #6d92bc 100%);
+  --take-ink: #0a1524;
 }
 
 .card.is-joker {
   position: relative;
   min-width: 0;
-  min-height: 158px;
+  min-height: 162px;
   perspective: 900px;
 }
 
@@ -2182,8 +2199,12 @@ body[data-phase='workshop'] .bin-label {
   height: 100%;
   min-height: inherit;
   transform-style: preserve-3d;
-  transform: rotate(var(--tilt, 0deg));
-  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: rotate(var(--tilt, 0deg)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card.is-tilting .card-flipper {
+  transition: transform 0.08s linear;
 }
 
 .card.is-flipped {
@@ -2191,7 +2212,7 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .card.is-flipped .card-flipper {
-  transform: translateY(-3px) scale(1.03) rotateY(180deg);
+  transform: translateY(-4px) scale(1.04) rotateY(180deg);
 }
 
 .card-face {
@@ -2202,7 +2223,7 @@ body[data-phase='workshop'] .bin-label {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   border: 2px solid var(--card-rim);
-  border-radius: 11px;
+  border-radius: 12px;
 }
 
 .card-front {
@@ -2212,17 +2233,21 @@ body[data-phase='workshop'] .bin-label {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   justify-items: stretch;
-  gap: 5px;
-  padding: 13px 12px 7px;
+  gap: 6px;
+  padding: 14px 12px 8px;
   overflow: visible;
   color: var(--card-name-ink);
   text-align: center;
-  background: linear-gradient(165deg, var(--card-top) 0%, var(--card-bot) 100%);
+  background:
+    repeating-linear-gradient(90deg, rgb(255 250 240 / 0.024) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse 120% 70% at 50% 0%, rgb(255 248 232 / 0.16), transparent 60%),
+    linear-gradient(165deg, var(--card-top) 0%, var(--card-bot) 100%);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.36),
-    inset 0 0 0 2px var(--card-inner),
-    0 4px 0 rgb(0 0 0 / 0.58),
-    0 8px 18px rgb(0 0 0 / 0.42);
+    inset 0 1px 0 rgb(255 252 244 / 0.44),
+    inset 0 0 0 3px rgb(16 13 9 / 0.34),
+    inset 0 0 0 4px var(--card-inner),
+    0 5px 0 rgb(12 10 7 / 0.68),
+    0 10px 22px rgb(0 0 0 / 0.48);
   transition:
     box-shadow 0.18s var(--ease-out),
     border-color 0.16s var(--ease-out),
@@ -2241,17 +2266,20 @@ body[data-phase='workshop'] .bin-label {
   visibility: hidden;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 5px;
-  padding: 8px 8px 7px;
+  gap: 6px;
+  padding: 10px 10px 9px;
   color: var(--ink);
   text-align: left;
-  background: var(--tray);
-  border-color: #ffffff;
+  background:
+    radial-gradient(ellipse 100% 60% at 50% 0%, rgb(255 244 220 / 0.08), transparent 65%),
+    var(--tray);
+  border-color: #e9dec8;
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.25),
-    0 0 0 1px var(--edge-ink),
-    0 6px 0 rgb(0 0 0 / 0.6),
-    0 14px 26px rgb(0 0 0 / 0.55);
+    inset 0 1px 0 rgb(255 250 238 / 0.34),
+    inset 0 0 0 3px rgb(10 8 6 / 0.42),
+    inset 0 0 0 4px var(--edge-ink),
+    0 6px 0 rgb(0 0 0 / 0.64),
+    0 16px 30px rgb(0 0 0 / 0.58);
   cursor: pointer;
   pointer-events: none;
   transition: visibility 0s linear 0.16s;
@@ -2263,32 +2291,40 @@ body[data-phase='workshop'] .bin-label {
   pointer-events: auto;
 }
 
-/* Subtle diagonal foil gloss clipped to the Joker card face. */
+/* Pointer-reactive Escher dichroic prism sheen clipped to the card face. */
 .card-gloss {
   position: absolute;
   inset: 0;
-  border-radius: 9px;
-  background: linear-gradient(
-    125deg,
-    rgb(255 255 255 / 0.24) 0%,
-    rgb(255 255 255 / 0.05) 32%,
-    transparent 52%,
-    rgb(255 255 255 / 0.11) 100%
-  );
+  border-radius: 10px;
+  background:
+    radial-gradient(
+      circle 95px at var(--mx, 30%) var(--my, 20%),
+      rgb(255 252 242 / 0.28) 0%,
+      rgb(166 212 252 / 0.12) 38%,
+      rgb(224 140 104 / 0.08) 62%,
+      transparent 82%
+    ),
+    linear-gradient(
+      128deg,
+      rgb(255 252 244 / 0.2) 0%,
+      rgb(255 255 255 / 0.04) 30%,
+      transparent 52%,
+      rgb(220 236 255 / 0.12) 100%
+    );
   pointer-events: none;
 }
 
-/* Vertical stacked side lettering like Balatro's J-O-K-E-R edge rails. */
+/* Vertical engraved archival catalog rails along the card edges. */
 .joker-rail {
   position: absolute;
-  top: 10px;
-  left: 2.5px;
+  top: 12px;
+  left: 3px;
   z-index: 1;
   font-family: var(--mono);
-  font-size: 0.46rem;
-  font-weight: 800;
+  font-size: 0.44rem;
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.12em;
   writing-mode: vertical-rl;
   text-orientation: upright;
   color: var(--card-rail);
@@ -2297,80 +2333,102 @@ body[data-phase='workshop'] .bin-label {
 
 .joker-rail.is-right {
   top: auto;
-  bottom: 10px;
+  bottom: 12px;
   left: auto;
-  right: 2.5px;
+  right: 3px;
   transform: rotate(180deg);
 }
 
-/* Balatro-style floating dark price tag perched right on the top edge above the card name. */
+/* Engraved brass-and-obsidian gallery price seal perched on the top rim. */
 .card.is-joker .item-price {
   position: absolute;
-  top: -10px;
+  top: -11px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 3;
-  padding: 2px 8px;
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: #dfb459;
-  background: #19150e;
-  border: 1.5px solid #dfb459;
-  border-radius: 6px;
-  box-shadow: 0 3px 7px rgb(0 0 0 / 0.55);
+  padding: 2px 9px;
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.01em;
+  color: #f0cc78;
+  background: linear-gradient(180deg, #272017 0%, #15110c 100%);
+  border: 1.5px solid #d7b262;
+  border-radius: 999px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 244 214 / 0.28),
+    0 3px 8px rgb(0 0 0 / 0.62);
   white-space: nowrap;
 }
 
 .card.is-joker .item-price.is-free {
-  color: #accf81;
-  border-color: #accf81;
+  color: #b7db8a;
+  border-color: #97bd6c;
 }
 
-/* Framed nameplate positioned above the large SVG illustration (cream-on-yellow for Relics). */
+/* Framed museum serif nameplate above the Roman arch illustration alcove. */
 .card.is-joker .card-name {
   position: relative;
   z-index: 2;
-  font: 700 clamp(0.68rem, 2.3vw, 0.77rem)/1.12 var(--body);
-  min-height: 2.2em;
-  padding: 3px 4px;
+  font-family: var(--display);
+  font-weight: 640;
+  font-size: clamp(0.71rem, 2.35vw, 0.82rem);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  min-height: 2.15em;
+  padding: 3px 5px;
   display: grid;
   align-items: center;
   overflow-wrap: anywhere;
   color: var(--card-name-ink);
   background: var(--card-name-bg);
-  border-radius: 6px;
+  border: 1px solid var(--card-inner);
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 rgb(255 252 244 / 0.14);
 }
 
-/* Generous recessed dark illustration window filling the lower body of the card. */
+/* Recessed de Chirico Roman arch illustration alcove echoing the Galton board slots. */
 .card.is-joker .item-stage {
   position: relative;
   z-index: 1;
   display: grid;
   place-items: center;
-  min-height: 86px;
+  min-height: 88px;
   height: 100%;
-  margin: 0 1px;
-  padding: 5px;
+  margin: 0 2px;
+  padding: 8px 5px 5px;
   background: var(--card-art-bg);
-  border: 1px solid var(--card-art-rim);
-  border-radius: 8px;
-  box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.45);
+  border: 1.5px solid var(--card-art-rim);
+  border-radius: 50% 50% 7px 7px / 34px 34px 7px 7px;
+  box-shadow:
+    inset 4px 5px 12px rgb(0 0 0 / 0.62),
+    inset -2px 1px 3px rgb(255 248 232 / 0.18),
+    0 1px 0 rgb(255 250 238 / 0.24);
+  overflow: hidden;
 }
 
-/* A picture of what the item does (ui/workshopArt.ts), scaled generously inside the card. */
+/* A picture of what the item does (ui/workshopArt.ts), lit like a museum artifact inside the arch. */
 .item-art {
   display: block;
   position: relative;
   height: 50px;
   width: 50px;
   overflow: visible;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.55));
+  transition: transform 0.24s var(--ease-out);
 }
 
 .card.is-joker .item-art {
-  width: min(86%, 78px);
-  height: min(88%, 78px);
+  width: min(82%, 74px);
+  height: min(84%, 74px);
+}
+
+@media (hover: hover) {
+  .card:hover:not(.card-empty):not(.is-flipped) .item-art {
+    transform: translateY(-2px) scale(1.06);
+  }
 }
 
 /* Card back typography and flip-back control. */
@@ -2381,10 +2439,15 @@ body[data-phase='workshop'] .bin-label {
   align-items: flex-start;
   justify-content: space-between;
   gap: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--edge-ink);
 }
 
 .card-back-title {
-  font: 700 0.73rem/1.15 var(--body);
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 0.8rem;
+  line-height: 1.15;
   color: var(--accent);
   overflow-wrap: anywhere;
 }
@@ -2690,14 +2753,16 @@ body[data-phase='workshop'] .bin-label {
     z-index: 3;
   }
   .card:hover:not(.card-empty):not(.is-flipped) .card-flipper {
-    transform: translateY(-4px) rotate(0deg) scale(1.03);
+    transform: translateY(-5px) scale(1.04) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   }
   .card:hover:not(.card-empty):not(.is-flipped) .card-front {
-    border-color: #ffffff;
+    border-color: #f7ebd2;
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.45),
-      0 7px 0 rgb(0 0 0 / 0.58),
-      0 14px 24px rgb(0 0 0 / 0.5);
+      inset 0 1px 0 rgb(255 252 244 / 0.58),
+      inset 0 0 0 3px rgb(16 13 9 / 0.34),
+      inset 0 0 0 4px var(--card-inner),
+      0 8px 0 rgb(12 10 7 / 0.65),
+      0 18px 28px rgb(0 0 0 / 0.56);
   }
 }
 
@@ -2739,14 +2804,18 @@ body[data-phase='workshop'] .bin-label {
   z-index: 2;
   width: 100%;
   min-height: 30px;
-  padding: 4px 8px;
-  font-size: 0.72rem;
+  padding: 5px 8px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 0.76rem;
+  letter-spacing: 0.01em;
   color: var(--take-ink);
   background: var(--take-bg);
-  border: 1px solid rgb(255 255 255 / 0.25);
+  border: 1px solid rgb(255 250 238 / 0.42);
   border-radius: 7px;
-  font-weight: 700;
-  box-shadow: 0 3px 0 rgb(0 0 0 / 0.38);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.42),
+    0 2px 0 rgb(0 0 0 / 0.45);
 }
 
 .card-take:disabled {
@@ -4484,12 +4553,12 @@ body[data-phase='mint'] .bin-label {
   display: grid;
   gap: 5px;
   padding: 7px 10px 9px;
-  background: rgb(22 17 10 / 0.85);
-  border: 1px solid rgb(238 231 218 / 0.18);
+  background: rgb(22 17 10 / 0.5);
+  border: 1px solid rgb(238 231 218 / 0.24);
   border-radius: 12px;
-  box-shadow: 0 12px 28px rgb(0 0 0 / 0.45);
-  backdrop-filter: blur(14px) saturate(145%);
-  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.34);
+  backdrop-filter: blur(12px) saturate(130%);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
   overflow: hidden;
 }
 

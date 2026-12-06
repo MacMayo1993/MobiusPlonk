@@ -37,7 +37,13 @@ import { createPegFlares } from './fx/pegFlares.ts';
 import { createPegIcons } from './fx/pegIcons.ts';
 import { createPegMarks, type PegMark } from './fx/pegMarks.ts';
 import { createSealRings } from './fx/sealRings.ts';
-import { brassMaterial, caseMaterial, gunmetalMaterial, steelMaterial } from './materials.ts';
+import {
+  brassMaterial,
+  gunmetalMaterial,
+  obsidianMaterial,
+  steelMaterial,
+  travertineMaterial,
+} from './materials.ts';
 import {
   FACE_GLOW,
   HAZARD_COLORS,
@@ -205,14 +211,14 @@ const ETCH_REST = 0.62;
  * clearcoat) with low transmission so the Möbius band stays genuinely obscured until a rail
  * traversal snaps the glass clear and ignites the chamber behind it.
  */
-const GLASS_MILK = 0.1;
-const GLASS_ROUGH = 0.5;
-/** Deep smoked optical charcoal at rest; lerps to pure clear glass during a traversal reveal. */
-const GLASS_TINT = new THREE.Color(0x20303b);
+const GLASS_MILK = 0.62;
+const GLASS_ROUGH = 0.22;
+/** Luminous translucent smoked optical glass at rest; lerps to crystal-clear on traversal. */
+const GLASS_TINT = new THREE.Color(0x3a4d5c);
 const WHITE = new THREE.Color(0xffffff);
-const BIN_REST = 0.14;
-/** Diffused translucent chamber mist behind each etched numeral (Mockup B toned down 33%). */
-const BIN_MIST_REST = 0.16;
+const BIN_REST = 0.36;
+/** Diffused gallery spotlight inside each recessed travertine arch alcove. */
+const BIN_MIST_REST = 0.14;
 
 const BIN_LIGHT: Record<BinSpec['effect']['kind'], number> = {
   mult: FACE_GLOW[1],
@@ -244,7 +250,9 @@ export function createCabinetView(
 
   const brass = brassMaterial();
   const gunmetal = gunmetalMaterial();
-  const casePlate = caseMaterial();
+  const travertine = travertineMaterial(0xdfd3be);
+  const travertineShadow = travertineMaterial(0xc6b79f);
+  const obsidian = obsidianMaterial();
   const wash = (colour: number, opacity = 1, map: THREE.Texture = glow) =>
     new THREE.MeshBasicMaterial({
       map,
@@ -277,8 +285,8 @@ export function createCabinetView(
     ior: 1.52,
     attenuationColor: new THREE.Color(0x7191ab),
     attenuationDistance: 2.4,
-    clearcoat: 0,
-    clearcoatRoughness: 0.06,
+    clearcoat: 0.32,
+    clearcoatRoughness: 0.08,
     specularIntensity: 0.65,
     emissive: 0x000000,
     depthWrite: false,
@@ -296,7 +304,7 @@ export function createCabinetView(
   // cast crisp live shadows onto the frosted glass (fading back as the glass clears on traversal).
   const shadowCatcherMaterial = new THREE.ShadowMaterial({
     color: 0x020305,
-    opacity: 0.44,
+    opacity: 0.28,
     depthWrite: false,
   });
   const shadowCatcher = new THREE.Mesh(
@@ -330,20 +338,24 @@ export function createCabinetView(
   backGlow.renderOrder = 4;
   root.add(backGlow);
 
-  // Caps along the top and bottom edges: enamel bars with a brass inlay line.
+  // Caps along the top and bottom edges: honed travertine limestone bars with a brushed brass
+  // inlay line and dark obsidian inner reveal to match the de Chirico arch alcoves.
   const capWidth = boardWidth + 2 * RAIL_HOUSING;
   const caseDepth = CASE_FRONT - CASE_BACK;
   const caseZ = (CASE_FRONT + CASE_BACK) / 2;
   // Moulded parts have radiused edges; a box's knife edges are what make a model read as CG.
   const capGeometry = new RoundedBoxGeometry(capWidth, CASE_RIM, caseDepth, 3, 0.025);
-  const inlayGeometry = new THREE.BoxGeometry(capWidth - 0.16, 0.024, 0.012);
+  const inlayGeometry = new THREE.BoxGeometry(capWidth - 0.16, 0.022, 0.012);
+  const revealGeometry = new THREE.BoxGeometry(capWidth - 0.08, 0.018, 0.01);
   for (const sign of [1, -1]) {
-    const cap = shadowed(new THREE.Mesh(capGeometry, casePlate), true);
+    const cap = shadowed(new THREE.Mesh(capGeometry, travertine), true);
     cap.position.set(0, sign * (halfHeight + CASE_RIM / 2), caseZ);
-    // The inlay runs along the front lip of the casing, so the lip has a visible edge.
+    // The inlay runs along the front lip of the travertine casing, paired with a dark slate reveal.
     const inlay = new THREE.Mesh(inlayGeometry, brass);
-    inlay.position.set(0, sign * (halfHeight + 0.08), CASE_FRONT + 0.002);
-    root.add(cap, inlay);
+    inlay.position.set(0, sign * (halfHeight + 0.084), CASE_FRONT + 0.002);
+    const reveal = new THREE.Mesh(revealGeometry, obsidian);
+    reveal.position.set(0, sign * (halfHeight + 0.026), CASE_FRONT + 0.001);
+    root.add(cap, inlay, reveal);
   }
 
   // Recessed machined brass socket-head fasteners anchoring the casing frame.
@@ -387,13 +399,13 @@ export function createCabinetView(
   const linerHeight = len(10);
   const linerGeometry = new THREE.BoxGeometry(boardWidth, linerHeight, caseDepth);
   for (const sign of [1, -1]) {
-    const liner = shadowed(new THREE.Mesh(linerGeometry, casePlate), true);
+    const liner = shadowed(new THREE.Mesh(linerGeometry, obsidian), true);
     liner.position.set(0, sign * (halfHeight - linerHeight / 2), caseZ);
     root.add(liner);
   }
 
-  // Rails: enamel housings with an inked groove down the inner face. The groove is where a disc
-  // leaves the board for the band, and it flares in the face colour when one goes through.
+  // Rails: honed travertine limestone piers with a dark obsidian seam groove down the inner face.
+  // The groove is where a disc leaves the board for the dichroic crystal band.
   const housingGeometry = new RoundedBoxGeometry(
     RAIL_HOUSING,
     boardHeight + 0.32,
@@ -409,7 +421,7 @@ export function createCabinetView(
   const lipGeometry = new THREE.BoxGeometry(0.025, boardHeight, 0.018);
   const makeRail = (side: Side): Rail => {
     const sign = side === 'left' ? -1 : 1;
-    const housing = shadowed(new THREE.Mesh(housingGeometry, casePlate), true);
+    const housing = shadowed(new THREE.Mesh(housingGeometry, travertine), true);
     housing.position.set(sign * (halfWidth + RAIL_HOUSING / 2), 0, caseZ);
     // Machined brass lip lining the inner edge of the seam portal.
     const lip = shadowed(new THREE.Mesh(lipGeometry, brass), true);
@@ -445,14 +457,14 @@ export function createCabinetView(
     envMapIntensity: 1.45,
     depthWrite: false,
   });
-  // A pane is read from its edges: seen through its thickness, glass is green-cyan and far
-  // denser than its face. Without them the cover was a flat film nobody could see.
+  // A pane is read from its edges: cool dichroic crystal cyan-silver rim harmonizing with the
+  // Escher prism glass Möbius band behind the board.
   const paneEdge = new THREE.MeshPhysicalMaterial({
-    color: 0x7eb8ad,
-    metalness: 0,
+    color: 0x9fd0e6,
+    metalness: 0.08,
     roughness: 0.08,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.72,
     clearcoat: 1,
     ior: 1.54,
     specularIntensity: 1,
@@ -1015,8 +1027,8 @@ export function createCabinetView(
   for (const peg of pegs) placePeg(peg.id);
   refreshPegs();
 
-  // Bins: transparent optical glass blocks with cut-glass edge refraction, diagonal sheen,
-  // 4 machined steel corner rivets, and a soft diffused chamber mist behind each numeral.
+  // Bins: recessed de Chirico travertine arch alcoves with real 3D physical pocket depth so chips
+  // visibly drop behind each carved stone archway into a shadowed chamber.
   const binWidth = len(playWidth(cabinet) / cabinet.bins.length);
   const bins: Record<BinRow, Bin[]> = { top: [], bottom: [] };
   const pulseGeometry = new THREE.SphereGeometry(0.065, 12, 8);
@@ -1026,95 +1038,138 @@ export function createCabinetView(
     depthWrite: false,
   });
   const jackpotPulses: { mesh: THREE.Mesh; pegId: number; bin: number; progress: number }[] = [];
-  const reflection = wash(0xeaf6ff, 0.16, slabReflectionTexture());
-  const rivetGeometry = new THREE.SphereGeometry(0.015, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  rivetGeometry.rotateX(Math.PI / 2);
-  const rivetMetal = steelMaterial();
-  rivetMetal.color.setHex(0xcfd8e6);
-  rivetMetal.roughness = 0.2;
-  const rivetCoords: [number, number][] = [];
+  const reflection = wash(0xfff4de, 0.09, slabReflectionTexture());
+  // Pocket Z layout: glass slab at z = 0, chips travel at DISC_Z = 0.036 (±0.03 -> 0.006..0.066),
+  // carved travertine arch fascia stands proud at z = 0.095..0.145 so chips drop inside the alcove.
+  const pocketDepth = SLAB_Z + 0.044;
+  const fasciaZ = SLAB_Z;
+  const fasciaThick = 0.036;
+  const fasciaBevel = 0.009;
+  const pillarW = 0.046;
+  const sillH = 0.044;
+
+  const makeArchFasciaGeometry = (
+    width: number,
+    height: number,
+    inverted: boolean,
+  ): THREE.ExtrudeGeometry => {
+    const hw = width / 2;
+    const hh = height / 2;
+    const outer = new THREE.Shape();
+    outer.moveTo(-hw, -hh);
+    outer.lineTo(hw, -hh);
+    outer.lineTo(hw, hh);
+    outer.lineTo(-hw, hh);
+    outer.closePath();
+
+    // Semicircular Roman archway cutout framing the recessed pocket.
+    const hole = new THREE.Path();
+    const openHw = hw - pillarW * 0.72;
+    const archR = Math.min(openHw, height * 0.34);
+    const segs = 20;
+    if (!inverted) {
+      // Bottom bins: arch curves across the top, solid stone sill along the bottom.
+      const baseY = -hh + sillH;
+      const springY = hh - 0.036 - archR;
+      hole.moveTo(-openHw, baseY);
+      hole.lineTo(openHw, baseY);
+      hole.lineTo(openHw, springY);
+      for (let s = 0; s <= segs; s++) {
+        const a = (s / segs) * Math.PI;
+        hole.lineTo(Math.cos(a) * openHw, springY + Math.sin(a) * archR);
+      }
+      hole.closePath();
+    } else {
+      // Top bins: mirror symmetry — arch curves across the bottom, solid stone lintel along the top.
+      const topY = hh - sillH;
+      const springY = -hh + 0.036 + archR;
+      hole.moveTo(-openHw, topY);
+      hole.lineTo(-openHw, springY);
+      for (let s = 0; s <= segs; s++) {
+        const a = Math.PI + (s / segs) * Math.PI;
+        hole.lineTo(Math.cos(a) * openHw, springY + Math.sin(a) * archR);
+      }
+      hole.lineTo(openHw, topY);
+      hole.closePath();
+    }
+    outer.holes.push(hole);
+    return new THREE.ExtrudeGeometry(outer, {
+      depth: fasciaThick,
+      bevelEnabled: true,
+      bevelThickness: fasciaBevel,
+      bevelSize: fasciaBevel * 0.75,
+      bevelSegments: 2,
+    });
+  };
+
   const addBinRow = (row: BinRow, specs: readonly BinSpec[], top: number, bottom: number): void => {
     const height = len(bottom - top);
     const centreY = toWorld(0, (top + bottom) / 2).y;
-    // Bigger, rounded-corner transparent optical glass blocks with subtle air gaps (no brass cage).
-    const bevel = 0.024;
-    const w = binWidth / 2 - bevel - 0.01;
-    const h = height / 2 - bevel - 0.004;
-    const r = 0.048;
-    const outline = new THREE.Shape();
-    outline.moveTo(-w + r, -h);
-    outline.lineTo(w - r, -h);
-    outline.quadraticCurveTo(w, -h, w, -h + r);
-    outline.lineTo(w, h - r);
-    outline.quadraticCurveTo(w, h, w - r, h);
-    outline.lineTo(-w + r, h);
-    outline.quadraticCurveTo(-w, h, -w, h - r);
-    outline.lineTo(-w, -h + r);
-    outline.quadraticCurveTo(-w, -h, -w + r, -h);
-    outline.closePath();
-    const tileGeometry = new THREE.ExtrudeGeometry(outline, {
-      depth: SLAB_Z - 2 * bevel,
-      bevelThickness: bevel,
-      bevelSize: bevel,
-      bevelSegments: 2,
-    });
-    const edgeGlass = new THREE.MeshPhysicalMaterial({
-      color: 0xb0d5ed,
-      clearcoat: 1,
-      clearcoatRoughness: 0.05,
-      roughness: 0.1,
-      ior: 1.54,
-      transparent: true,
-      opacity: 0.48,
-      depthWrite: false,
-    });
-    const reflectionGeometry = new THREE.PlaneGeometry(2 * w + bevel, 2 * h + bevel);
-    const mistGeometry = new THREE.PlaneGeometry((2 * w + bevel) * 1.04, (2 * h + bevel) * 1.04);
-    const rivetDx = w - 0.022;
-    const rivetDy = h - 0.022;
+    const inverted = row === 'top';
+    const fasciaGeo = makeArchFasciaGeometry(binWidth - 0.004, height, inverted);
+    const backGlassGeo = new THREE.PlaneGeometry(binWidth - pillarW * 1.1, height - sillH * 0.8);
+    const mistGeo = new THREE.PlaneGeometry(binWidth * 0.94, height * 0.94);
+    const glintGeo = new THREE.PlaneGeometry(binWidth - pillarW * 1.2, height - sillH);
+    const pillarGeo = new THREE.BoxGeometry(pillarW, height, pocketDepth);
+    const sillGeo = new THREE.BoxGeometry(binWidth - 0.004, sillH, pocketDepth);
+
+    // Full-depth stone divider pillars flanking every alcove so chips drop into true 3D troughs.
+    for (let p = 0; p <= specs.length; p++) {
+      const px = -halfWidth + p * binWidth;
+      const pillar = shadowed(new THREE.Mesh(pillarGeo, travertineShadow), true);
+      pillar.position.set(px, centreY, pocketDepth / 2 + 0.002);
+      root.add(pillar);
+    }
+
     specs.forEach((bin, i) => {
       const x = -halfWidth + (i + 0.5) * binWidth;
       const light = BIN_LIGHT[bin.effect.kind];
-      // Clear colorless optical glass so the Möbius band reads cleanly through; only the etched
-      // numeral and its soft diffused back-mist carry payout colour.
+
+      // Deep shadowed recessed alcove backing (dark translucent glass letting hints of sky/band through).
       const tile = new THREE.MeshPhysicalMaterial({
-        color: 0xdff2ff,
-        metalness: 0,
-        roughness: 0.06,
-        transmission: 0.76,
-        thickness: 0.22,
-        ior: 1.52,
-        specularIntensity: 1,
-        clearcoat: 1,
-        clearcoatRoughness: 0.04,
+        color: 0x16191f,
+        metalness: 0.08,
+        roughness: 0.34,
         transparent: true,
         opacity: BIN_REST,
         depthWrite: false,
       });
-      const bevelGlass = edgeGlass.clone();
-      const panel = new THREE.Mesh(tileGeometry, [tile, bevelGlass]);
-      panel.position.set(x, centreY, bevel);
-      panel.renderOrder = 12;
-      const mistMat = wash(0xeaf4ff, BIN_MIST_REST, glow);
-      const mist = new THREE.Mesh(mistGeometry, mistMat);
-      mist.position.set(x, centreY, SLAB_Z * 0.55);
+      const backGlass = new THREE.Mesh(backGlassGeo, tile);
+      backGlass.position.set(x, centreY, 0.004);
+      backGlass.renderOrder = 10;
+
+      // Full-depth stone backstop floor/ceiling at the closed end of each alcove.
+      const sill = shadowed(new THREE.Mesh(sillGeo, travertineShadow), true);
+      const sillY = inverted ? centreY + height / 2 - sillH / 2 : centreY - height / 2 + sillH / 2;
+      sill.position.set(x, sillY, pocketDepth / 2 + 0.002);
+
+      // Carved travertine front arch fascia standing proud in front of the chip lane (z = 0.095..0.145).
+      const archStone = travertine.clone();
+      const archBevel = travertineShadow.clone();
+      const fascia = shadowed(new THREE.Mesh(fasciaGeo, [archStone, archBevel]), true);
+      fascia.position.set(x, centreY, fasciaZ);
+
+      // Warm gallery spotlight wash inside the recessed alcove.
+      const mistMat = wash(0xf3e7cf, BIN_MIST_REST, glow);
+      const mist = new THREE.Mesh(mistGeo, mistMat);
+      mist.position.set(x, centreY, 0.008);
       mist.renderOrder = 11;
-      const glint = new THREE.Mesh(reflectionGeometry, reflection);
-      glint.position.set(x, centreY, SLAB_Z + 0.001);
+
+      const glint = new THREE.Mesh(glintGeo, reflection);
+      glint.position.set(x, centreY, fasciaZ + fasciaThick + 0.004);
       glint.renderOrder = 13;
+
       const label = document.createElement('div');
       label.className = `bin-label bin-${bin.effect.kind}`;
       label.textContent = bin.label;
       const tag = new CSS2DObject(label);
-      tag.position.set(0, 0, SLAB_Z - bevel + 0.006);
-      panel.add(tag);
-      root.add(mist, panel, glint);
-      for (const sx of [-1, 1]) {
-        for (const sy of [-1, 1]) rivetCoords.push([x + sx * rivetDx, centreY + sy * rivetDy]);
-      }
+      tag.position.set(0, inverted ? 0.02 : -0.02, fasciaThick + fasciaBevel + 0.012);
+      fascia.add(tag);
+
+      root.add(backGlass, sill, mist, fascia, glint);
       bins[row].push({
         tile,
-        bevel: bevelGlass,
+        bevel: archBevel,
         mist: mistMat,
         label,
         lit: false,
@@ -1130,15 +1185,6 @@ export function createCabinetView(
   if (cabinet.topBins) {
     addBinRow('top', cabinet.topBins.bins, cabinet.topBins.top, cabinet.topBins.bottom);
   }
-  const binRivets = new THREE.InstancedMesh(rivetGeometry, rivetMetal, rivetCoords.length);
-  const rivetMat = new THREE.Matrix4();
-  rivetCoords.forEach(([rx, ry], i) => {
-    rivetMat.makeTranslation(rx, ry, SLAB_Z - 0.002);
-    binRivets.setMatrixAt(i, rivetMat);
-  });
-  binRivets.instanceMatrix.needsUpdate = true;
-  binRivets.renderOrder = 14;
-  root.add(binRivets);
 
   const playfieldSpan = len(cabinet.binTop - (cabinet.topBins?.bottom ?? cabinet.launchY));
   const binPulses = createBinPulses(binWidth, playfieldSpan * 0.48);
@@ -1717,29 +1763,29 @@ export function createCabinetView(
           bin.glow = Math.max(0, bin.glow - dt * 1.2);
           const flash = bin.glow * bin.glow;
           bin.tile.opacity = Math.min(
-            0.52,
-            BIN_REST + flash * 0.28 + (bin.target ? 0.1 : bin.lit ? 0.06 : 0),
+            0.72,
+            BIN_REST + flash * 0.28 + (bin.target ? 0.12 : bin.lit ? 0.08 : 0),
           );
           bin.mist.color
-            .setHex(0xeaf4ff)
+            .setHex(0xf3e7cf)
             .lerp(_binLight.setHex(bin.light), Math.min(1, bin.glow * 1.4));
           bin.mist.opacity = Math.min(
-            0.54,
-            BIN_MIST_REST + flash * 0.36 + (bin.target ? 0.12 : bin.lit ? 0.06 : 0),
+            0.62,
+            BIN_MIST_REST + flash * 0.44 + (bin.target ? 0.14 : bin.lit ? 0.08 : 0),
           );
           if (bin.glow <= 0.02 && bin.label.classList.contains('is-hit')) {
             bin.label.classList.remove('is-hit');
           }
-          // At rest, pure clear optical glass (or target/house highlight); on landing, the payout
-          // colour refracts briefly through the cut glass rim.
+          // Recessed travertine arch interior & chamfered stone bevel catch a warm gallery
+          // spotlight in the payout colour when a chip drops inside.
           const markHex = bin.target ? 0xd8b367 : bin.lit ? 0x67b69e : 0x000000;
-          const markStrength = bin.target ? 0.55 : bin.lit ? 0.28 : 0;
+          const markStrength = bin.target ? 0.42 : bin.lit ? 0.24 : 0;
           _binMark.setHex(markHex).multiplyScalar(markStrength);
           _binLight.setHex(bin.light).multiplyScalar(flash * BIN_FLASH);
-          bin.tile.emissive.copy(_binMark).add(_binLight).multiplyScalar(0.5);
+          bin.tile.emissive.copy(_binMark).add(_binLight).multiplyScalar(0.55);
           bin.tile.emissiveIntensity = 1;
-          bin.bevel.emissive.copy(_binMark).add(_binLight).multiplyScalar(0.85);
-          bin.bevel.opacity = 0.48 + 0.38 * flash;
+          bin.bevel.emissive.copy(_binMark).add(_binLight).multiplyScalar(0.42);
+          bin.bevel.emissiveIntensity = 1;
         }
       }
 
@@ -1747,13 +1793,13 @@ export function createCabinetView(
       // a chip rides the band behind it.
       const reveal = Math.min(1, backlight * 1.15);
       (etch.material as THREE.MeshBasicMaterial).opacity = ETCH_REST * (1 - 0.92 * reveal);
-      shadowCatcherMaterial.opacity = 0.44 * (1 - 0.65 * reveal);
+      shadowCatcherMaterial.opacity = 0.28 * (1 - 0.65 * reveal);
       backGlowMaterial.color.copy(lastExit);
       backGlowMaterial.opacity = reveal * 0.1;
       glassMaterial.emissive.setHex(0x000000);
       glassMaterial.transmission = GLASS_MILK + (0.96 - GLASS_MILK) * reveal;
       glassMaterial.roughness = GLASS_ROUGH * (1 - 0.92 * reveal) + 0.03 * reveal;
-      glassMaterial.clearcoat = reveal * 0.85;
+      glassMaterial.clearcoat = 0.32 + reveal * 0.58;
       glassMaterial.color.copy(GLASS_TINT).lerp(WHITE, reveal);
 
       if (idle.visible) {

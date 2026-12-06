@@ -114,14 +114,21 @@ export function sealShop(
         : ['Rank ' + (s.stampLevel + 1) + ' · ' + cost + ' seals', s.seals >= cost];
     },
   );
+  const boostOffer = (s: MintState, cost: number): [string, boolean] => {
+    const minutes = Math.ceil((s.doubleUntil - Date.now()) / 60000);
+    return minutes > 0 ? [minutes + ' min left', false] : price(s, cost);
+  };
   voucherItem(
     'Double discs',
     'Release two discs per drop for 2 hours. Counts while away.',
     () => ({ type: 'buyDouble', now: Date.now() }),
-    (s) => {
-      const minutes = Math.ceil((s.doubleUntil - Date.now()) / 60000);
-      return minutes > 0 ? [minutes + ' min left', false] : price(s, SEAL_SHOP.doublePrice);
-    },
+    (s) => boostOffer(s, SEAL_SHOP.doublePrice),
+  );
+  voucherItem(
+    '4× Brass',
+    'Earn four times the brass per drop for 2 hours, including while away.',
+    () => ({ type: 'buyQuadBrass', now: Date.now() }),
+    (s) => boostOffer(s, SEAL_SHOP.quadPrice),
   );
   for (const id of Object.keys(SEAL_SHOP.skins) as MintSkin[]) {
     const skin = SEAL_SHOP.skins[id];

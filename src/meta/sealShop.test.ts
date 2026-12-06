@@ -58,6 +58,30 @@ describe('seal shop', () => {
     expect(mintStep(third, { type: 'buyStamp' }).rejected).toBeTruthy();
     expect(mintStep(boosted, { type: 'buyDouble', now: boosted.doubleUntil }).state.seals).toBe(26);
   });
+  it('quadruples brass from the same launch, including stamps, until expiry', () => {
+    const stamped = { ...base, stampLevel: 1 };
+    const buy = { type: 'buyQuadBrass', now } as const;
+    expect(mintStep({ ...stamped, seals: 3 }, buy).rejected).toBeTruthy();
+    const boosted = decodeMint(encodeMint(mintStep(stamped, buy).state))!;
+    expect(boosted.seals).toBe(stamped.seals - 4);
+    expect(mintStep(boosted, { type: 'buyDouble', now }).rejected).toBeTruthy();
+    for (const [at, factor] of [
+      [now - 1, 1],
+      [now, 4],
+      [boosted.doubleUntil - 1, 4],
+      [boosted.doubleUntil, 1],
+    ] as const) {
+      const launch = { type: 'drop', slot: 0, now: at } as const;
+      const result = mintStep(boosted, launch);
+      expect(result.drop!.ledger.filter((e) => e.kind === 'launch')).toHaveLength(1);
+      expect(result.brass).toBe(factor * mintStep(stamped, launch).brass!);
+    }
+    const seenAt = boosted.doubleUntil - 1_800_000;
+    const away = mintStep({ ...boosted, seenAt }, { type: 'collectAway', now: seenAt + 3_600_000 });
+    expect(away.away?.brass).toBe(
+      roundHalfUp((mintRate(stamped) * (4 * 1800 + 1800) * MINT.away.efficiencyMilli) / 1000),
+    );
+  });
   it('splits away earnings at expiration and collects the interval once', () => {
     const boosted = mintStep(base, { type: 'buyDouble', now }).state;
     const s = { ...boosted, stampLevel: 1, seenAt: boosted.doubleUntil - 30 * 60000 };

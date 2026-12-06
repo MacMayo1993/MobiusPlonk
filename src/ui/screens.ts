@@ -16,6 +16,7 @@ import {
   ROUNDS,
   type HazardId,
 } from '../core/index.ts';
+import { DROP_SPEEDS } from '../app/settings.ts';
 import { itemArt, type WorkshopItem } from './workshopArt.ts';
 import { button, el, money, score } from './dom.ts';
 
@@ -98,10 +99,7 @@ export function settingsBody(
     el('h3', 'settings-group', 'Play'),
     segmented(
       'Drop speed',
-      [
-        { value: 1, label: '1×' },
-        { value: 2, label: '2×' },
-      ],
+      DROP_SPEEDS.map((value) => ({ value, label: `${value}×` })),
       current.speed,
       (speed) => set({ speed }),
     ),
@@ -294,7 +292,7 @@ function mintSection(): HTMLElement {
   );
   item(
     'Brass',
-    `A drop pays its score × the chip's value ÷ ${MINT.pointsPerBrass}, doubled if the chip crossed the seam. Brass buys chips, rack slots, a faster hopper, Polish and Night shift. Clearing rounds in a run pays seals. Open the seal shop in the Mint to buy disc stamps, finishes or two hours of double discs.`,
+    `A drop pays its score × the chip's value ÷ ${MINT.pointsPerBrass}, doubled if the chip crossed the seam. Brass buys chips, rack slots, a faster hopper, Polish and Night shift. Clearing rounds in a run pays seals. Open the seal shop in the Mint to buy disc stamps, finishes or a two-hour Double Discs or 4× Brass boost.`,
   );
   item(
     'Merging',

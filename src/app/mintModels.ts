@@ -2,7 +2,7 @@ import { MINT, ROUNDS, TIERS, type RunState } from '../core/index.ts';
 import {
   anchorsAvailable,
   chipPrice,
-  doubleActive,
+  activeMintBoost,
   findMerge,
   hopperInterval,
   hopperPrice,
@@ -187,10 +187,8 @@ export function mintModel(state: MintState, view: MintView): MintModel {
   const pair = findMerge({ ...state, lifetime: view.lifetime }, view.airborne);
   const next = progress.to === null ? [] : levelUnlocks(level + 1);
   const now = view.now ?? 0;
-  const doubleSec =
-    now > 0 && doubleActive(state, now)
-      ? Math.max(1, Math.ceil((state.doubleUntil - now) / 1000))
-      : 0;
+  const boost = activeMintBoost(state, now);
+  const boostSec = now > 0 && boost ? Math.max(1, Math.ceil((state.doubleUntil - now) / 1000)) : 0;
   const packsReady = Math.floor(state.seals / SEAL_SHOP.packPrice) + (state.pendingPack ? 1 : 0);
   const anchorsReady = anchorsAvailable({ ...state, lifetime: view.lifetime });
   const expiringPegs = state.placements.filter((p) => p.runsLeft === 1).length;
@@ -199,7 +197,10 @@ export function mintModel(state: MintState, view: MintView): MintModel {
     seals: state.seals,
     packsReady,
     anchorsReady,
-    doubleLeft: doubleSec > 0 ? durationText(doubleSec) : null,
+    boostLabel:
+      boostSec > 0
+        ? `${boost === 'quadBrass' ? '4× brass' : '2× discs'} · ${durationText(boostSec)}`
+        : null,
     expiringPegs,
     rate: rateText(view.rate),
     level,

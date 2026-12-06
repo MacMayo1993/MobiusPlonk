@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { PALETTE } from './palette.ts';
-import { brushedRoughnessTexture, powderCoatTexture, turnedRoughnessTexture } from './textures.ts';
+import {
+  brushedRoughnessTexture,
+  powderCoatTexture,
+  travertineBumpTexture,
+  travertineTexture,
+  turnedRoughnessTexture,
+} from './textures.ts';
 
 /** Shared surface recipes. */
 
@@ -14,9 +20,13 @@ import { brushedRoughnessTexture, powderCoatTexture, turnedRoughnessTexture } fr
 let turned: THREE.Texture | null = null;
 let brushed: THREE.Texture | null = null;
 let powder: THREE.Texture | null = null;
+let travertineAlbedo: THREE.Texture | null = null;
+let travertineBump: THREE.Texture | null = null;
 const turnedMap = (): THREE.Texture => (turned ??= turnedRoughnessTexture());
 const brushedMap = (): THREE.Texture => (brushed ??= brushedRoughnessTexture());
 const powderMap = (): THREE.Texture => (powder ??= powderCoatTexture());
+const travertineMap = (): THREE.Texture => (travertineAlbedo ??= travertineTexture());
+const travertineBumpMap = (): THREE.Texture => (travertineBump ??= travertineBumpTexture());
 
 /**
  * Brass: brushed flat stock for the bin blades, lips and inlays, and a chip's bezel. Machined,
@@ -139,5 +149,73 @@ export function enamelMaterial(): THREE.MeshPhysicalMaterial {
     roughness: 0.4,
     clearcoat: 0.8,
     clearcoatRoughness: 0.2,
+  });
+}
+
+/**
+ * Honed Roman travertine limestone for the de Chirico arch alcoves and Galton board stone frame:
+ * warm mineral strata with subtle surface pores and matte stone light response.
+ */
+export function travertineMaterial(tint = 0xe4dac9): THREE.MeshPhysicalMaterial {
+  return new THREE.MeshPhysicalMaterial({
+    color: tint,
+    map: travertineMap(),
+    bumpMap: travertineBumpMap(),
+    bumpScale: 0.018,
+    metalness: 0.03,
+    roughness: 0.78,
+    clearcoat: 0.06,
+    clearcoatRoughness: 0.65,
+  });
+}
+
+/**
+ * Dark honed slate / obsidian stone for recessed alcove interiors, inner board liners, and
+ * architectural shadow reveals.
+ */
+export function obsidianMaterial(): THREE.MeshPhysicalMaterial {
+  return new THREE.MeshPhysicalMaterial({
+    color: 0x1a1c20,
+    bumpMap: travertineBumpMap(),
+    bumpScale: 0.012,
+    metalness: 0.14,
+    roughness: 0.64,
+    clearcoat: 0.12,
+    clearcoatRoughness: 0.35,
+  });
+}
+
+/**
+ * Escher Dichroic Prism Glass for the Möbius band: translucent optical crystal that refracts
+ * cobalt on the falling face and terracotta on the rising face, with crisp etched tessellation
+ * lines catching specular highlights across the 180° twist.
+ */
+export function dichroicCrystalBandMaterial(
+  color: number,
+  bumpMap: THREE.Texture,
+  etchMap: THREE.Texture,
+  emissiveIntensity: number,
+  side: THREE.Side,
+): THREE.MeshPhysicalMaterial {
+  const crystal = new THREE.Color(color);
+  return new THREE.MeshPhysicalMaterial({
+    color: crystal,
+    metalness: 0.14,
+    roughness: 0.11,
+    roughnessMap: brushedMap(),
+    bumpMap,
+    bumpScale: 0.01,
+    clearcoat: 1,
+    clearcoatRoughness: 0.05,
+    ior: 1.56,
+    specularIntensity: 1,
+    envMapIntensity: 1.85,
+    transparent: true,
+    opacity: 0.56,
+    depthWrite: false,
+    emissive: new THREE.Color(0xdcebff).lerp(crystal, 0.35),
+    emissiveMap: etchMap,
+    emissiveIntensity,
+    side,
   });
 }

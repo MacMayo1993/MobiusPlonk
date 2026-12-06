@@ -44,6 +44,7 @@ export function createMintController(newSeed: () => number): MintController {
         command.type === 'upgradeCard' ||
         command.type === 'buyStamp' ||
         command.type === 'buyDouble' ||
+        command.type === 'buyQuadBrass' ||
         command.type === 'selectSkin'
       ) {
         const text = encodeMint(result.state);

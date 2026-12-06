@@ -51,6 +51,8 @@ export const SEAL_SHOP = {
   stampPrices: [4, 8, 12],
   brassPerRank: 2,
   doublePrice: 2,
+  quadPrice: 4,
+  quadBrassFactor: 4,
   doubleMs: 2 * 60 * 60 * 1000,
   skins: { aurora: { name: 'Aurora', price: 3 }, porcelain: { name: 'Porcelain', price: 5 } },
 } as const;
@@ -132,12 +134,13 @@ function runsMap(placements: readonly MintPlacement[]): Map<number, number> {
   return map;
 }
 export type MintSkin = keyof typeof SEAL_SHOP.skins;
-export function doubleActive(state: MintState, now: number): boolean {
-  return (
-    now >= state.doubleUntil - SEAL_SHOP.doubleMs &&
+type MintBoost = 'doubleDiscs' | 'quadBrass';
+export function activeMintBoost(state: MintState, now: number): MintBoost | null {
+  return now >= state.doubleUntil - SEAL_SHOP.doubleMs &&
     now < state.doubleUntil &&
     state.doubleUntil > 0
-  );
+    ? (state.boostKind ?? 'doubleDiscs')
+    : null;
 }
 
 export interface MintStats {
@@ -166,7 +169,9 @@ export interface MintState {
   readonly stampLevel: number;
   readonly skins: readonly MintSkin[];
   readonly skin: MintSkin | null;
+  /** Both timed vouchers use this expiry. Earlier saves only had Double Discs. */
   readonly doubleUntil: number;
+  readonly boostKind?: MintBoost;
   /** An opened Peg Pack waiting for the player to pick 1 of 3 (or skip). */
   readonly pendingPack: readonly PartId[] | null;
   /** Total Peg Packs opened (advances the deterministic pack RNG stream). */
@@ -204,7 +209,7 @@ export type MintCommand =
   | { readonly type: 'buyChip' }
   | { readonly type: 'depositContracts'; readonly earned: number; readonly seals?: number }
   | { readonly type: 'buyStamp' }
-  | { readonly type: 'buyDouble'; readonly now: number }
+  | { readonly type: 'buyDouble' | 'buyQuadBrass'; readonly now: number }
   | { readonly type: 'selectSkin'; readonly skin: MintSkin | null }
   /** Spend 10 seals to rip open a 3-card Peg Pack. */
   | { readonly type: 'openPack' }
@@ -393,6 +398,22 @@ export function dropBrass(
   return Math.max(1, roundHalfUp(mulMilli(seam, bonusMilli) / MINT.pointsPerBrass));
 }
 
+/** A launch locks in its voucher for both the live estimate and banked payout. */
+export function launchBrass(
+  state: MintState,
+  payout: number,
+  crossed: boolean,
+  tier: number,
+  boost: MintBoost | null,
+): number {
+  const bonus = brassBonusMilli(state.polishLevel, levelFor(state.lifetime));
+  const stamp = state.stampLevel * SEAL_SHOP.brassPerRank * (boost === 'doubleDiscs' ? 2 : 1);
+  return (
+    (dropBrass(payout, crossed, tier, bonus) + stamp) *
+    (boost === 'quadBrass' ? SEAL_SHOP.quadBrassFactor : 1)
+  );
+}
+
 const reject = (state: MintState, reason: string): MintStepResult => ({ state, rejected: reason });
 
 /** The longest absence that earns, in seconds, at a Night shift level. */
@@ -494,8 +515,10 @@ function collectAway(state: MintState, now: number): MintStepResult {
   const boosted = Math.max(0, end - start) / 1000;
   const normal = counted - boosted;
   const gross =
-    (normal > 0 ? mintRate(state) * normal : 0) +
-    (boosted > 0 ? mintRate(state, calibrate(state, 2), 2) * boosted : 0);
+    state.boostKind === 'quadBrass'
+      ? mintRate(state) * (normal + boosted * SEAL_SHOP.quadBrassFactor)
+      : (normal > 0 ? mintRate(state) * normal : 0) +
+        (boosted > 0 ? mintRate(state, calibrate(state, 2), 2) * boosted : 0);
   const brass = roundHalfUp((gross * MINT.away.efficiencyMilli) / 1000);
   return {
     state: { ...seen, brass: state.brass + brass, lifetime: state.lifetime + brass },
@@ -535,13 +558,14 @@ function drop(state: MintState, slot: number, now: number): MintStepResult {
   if ((state.readyAt[slot] ?? 0) > now) return reject(state, 'Chip is cooling');
   const cabinet = cabinetById(state.cabinetId);
   if (!cabinet) return reject(state, 'Unknown cabinet');
+  const boost = activeMintBoost(state, now);
   const result = simulateDrop({
     cabinet,
     ranks: state.placements,
     placements: placementMap(state.placements),
     facing: facingMap(state.placements),
     x: chuteX(cabinet, state.chute),
-    discs: doubleActive(state, now) ? 2 : 1,
+    discs: boost === 'doubleDiscs' ? 2 : 1,
     seed: deriveSeed(state.seed, 'mint', state.stats.drops),
   });
   const crossings = result.stats.physicalCrossings;
@@ -550,10 +574,7 @@ function drop(state: MintState, slot: number, now: number): MintStepResult {
   if (cooldown)
     readyAt[slot] =
       now + Math.ceil((1000 * result.ticks) / PHYSICS.tickHz / MINT.flightSpeed) + cooldown;
-  const bonus = brassBonusMilli(state.polishLevel, levelFor(state.lifetime));
-  const brass =
-    dropBrass(result.settlement.payout, crossings > 0, tier, bonus) +
-    state.stampLevel * SEAL_SHOP.brassPerRank * (doubleActive(state, now) ? 2 : 1);
+  const brass = launchBrass(state, result.settlement.payout, crossings > 0, tier, boost);
   return {
     state: {
       ...state,
@@ -700,19 +721,23 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
       if (price > state.seals) return reject(state, 'Not enough seals');
       return { state: { ...state, seals: state.seals - price, stampLevel: state.stampLevel + 1 } };
     }
-    case 'buyDouble': {
+    case 'buyDouble':
+    case 'buyQuadBrass': {
       if (
         !Number.isSafeInteger(command.now) ||
         command.now <= 0 ||
         !Number.isSafeInteger(command.now + SEAL_SHOP.doubleMs)
       )
         return reject(state, 'Invalid time');
-      if (command.now < state.doubleUntil) return reject(state, 'Double discs are already active');
-      if (state.seals < SEAL_SHOP.doublePrice) return reject(state, 'Not enough seals');
+      if (command.now < state.doubleUntil) return reject(state, 'A Mint boost is already active');
+      const quad = command.type === 'buyQuadBrass';
+      const price = quad ? SEAL_SHOP.quadPrice : SEAL_SHOP.doublePrice;
+      if (state.seals < price) return reject(state, 'Not enough seals');
       return {
         state: {
           ...state,
-          seals: state.seals - SEAL_SHOP.doublePrice,
+          seals: state.seals - price,
+          boostKind: quad ? 'quadBrass' : 'doubleDiscs',
           doubleUntil: command.now + SEAL_SHOP.doubleMs,
         },
       };

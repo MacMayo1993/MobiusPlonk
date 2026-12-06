@@ -81,13 +81,18 @@ export interface Peg {
 
 export type Side = 'left' | 'right';
 
-const BOTTOM_BINS: readonly BinSpec[] = [
+const PROTOTYPE_BINS: readonly BinSpec[] = [
   { label: '×1.5', effect: { kind: 'mult', factorMilli: 1500 }, centre: false },
   { label: '+40', effect: { kind: 'chips', chips: 40 }, centre: false },
   { label: '$3', effect: { kind: 'cash', cash: 3 }, centre: true },
   { label: '×2.0', effect: { kind: 'mult', factorMilli: 2000 }, centre: true },
   { label: '+40', effect: { kind: 'chips', chips: 40 }, centre: false },
   { label: '×1.5', effect: { kind: 'mult', factorMilli: 1500 }, centre: false },
+];
+
+const BOTTOM_BINS: readonly BinSpec[] = [
+  ...PROTOTYPE_BINS.slice(0, -1),
+  { label: '×4.0', effect: { kind: 'mult', factorMilli: 4000 }, centre: false },
 ];
 
 /** Alternating rows of 6 and 7 pegs, 62 apart, from y = 148. */
@@ -139,6 +144,7 @@ export const STARTER_CABINET: Cabinet = {
 export const PROTOTYPE_CABINET: Cabinet = {
   ...STARTER_CABINET,
   id: 'prototype',
+  bins: PROTOTYPE_BINS,
   height: 680,
   binTop: 588,
   binBottom: 656,

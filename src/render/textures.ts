@@ -888,3 +888,144 @@ export function meterTexture(
   }
   return colourTexture(canvas);
 }
+
+/**
+ * Escher-inspired continuous etched perspective & diamond-facet tessellation lines for the
+ * dichroic crystal Möbius band. Drawn as crisp white/silver frost on black so it drives both
+ * emissive etch lines and subtle glass surface refraction.
+ */
+export function escherTessellationTexture(): THREE.CanvasTexture {
+  const W = 256;
+  const H = 512;
+  const [canvas, g] = surface(W, H);
+  g.fillStyle = '#000000';
+  g.fillRect(0, 0, W, H);
+
+  // Fine continuous longitudinal guide tracks along the ribbon's single edge.
+  g.strokeStyle = 'rgba(255,255,255,0.68)';
+  g.lineWidth = 3;
+  for (const y of [16, H - 16]) {
+    g.beginPath();
+    g.moveTo(0, y);
+    g.lineTo(W, y);
+    g.stroke();
+  }
+  g.strokeStyle = 'rgba(220,238,255,0.28)';
+  g.lineWidth = 1.5;
+  for (const f of [0.16, 0.34, 0.5, 0.66, 0.84]) {
+    const y = f * H;
+    g.beginPath();
+    g.moveTo(0, y);
+    g.lineTo(W, y);
+    g.stroke();
+  }
+
+  // Crisp cross-ribs that make the 180° half-twist immediately legible behind the glass.
+  g.strokeStyle = 'rgba(255,255,255,0.44)';
+  g.lineWidth = 2;
+  for (const x of [0, W / 2]) {
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x, H);
+    g.stroke();
+  }
+
+  // Delicate Escher diamond-prism facet lattice inside the tracks.
+  g.strokeStyle = 'rgba(215,235,255,0.24)';
+  g.lineWidth = 1.5;
+  const stepY = H / 4;
+  for (let row = 0; row < 4; row++) {
+    const y0 = row * stepY;
+    const ym = y0 + stepY / 2;
+    const y1 = y0 + stepY;
+    g.beginPath();
+    g.moveTo(0, ym);
+    g.lineTo(W / 2, y0);
+    g.lineTo(W, ym);
+    g.lineTo(W / 2, y1);
+    g.closePath();
+    g.stroke();
+  }
+
+  const texture = colourTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.generateMipmaps = true;
+  return texture;
+}
+
+/**
+ * Honed Roman travertine limestone albedo texture: warm alabaster/sand strata with fine organic
+ * mineral veining for the de Chirico arch alcoves and Galton board stone frame.
+ */
+export function travertineTexture(): THREE.CanvasTexture {
+  const S = 512;
+  const [canvas, g] = surface(S, S);
+  const grad = g.createLinearGradient(0, 0, 0, S);
+  grad.addColorStop(0, '#dfd4c1');
+  grad.addColorStop(0.5, '#d5c7b0');
+  grad.addColorStop(1, '#cfc0a6');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, S, S);
+
+  // Subtle sedimentary limestone bands & warm ochre mineral veins.
+  for (let i = 0; i < 64; i++) {
+    const y = (i / 64) * S + Math.sin(i * 1.7) * 5;
+    const h = 3 + (i % 5) * 2.4;
+    const alpha = 0.04 + (i % 4) * 0.018;
+    g.fillStyle = i % 3 === 0 ? `rgba(148,132,108,${alpha})` : `rgba(248,242,230,${alpha * 1.25})`;
+    g.beginPath();
+    g.moveTo(0, y);
+    for (let x = 0; x <= S; x += 32) {
+      g.lineTo(x, y + Math.sin(x * 0.025 + i * 0.9) * 3.5);
+    }
+    g.lineTo(S, y + h);
+    g.lineTo(0, y + h);
+    g.closePath();
+    g.fill();
+  }
+
+  // Tiny travertine pores (deterministic hash, no Math.random).
+  for (let i = 0; i < 380; i++) {
+    const hx = (Math.sin(i * 127.1 + 31.7) * 43758.5453) % 1;
+    const hy = (Math.sin(i * 269.5 + 18.3) * 43758.5453) % 1;
+    const px = Math.abs(hx) * S;
+    const py = Math.abs(hy) * S;
+    const w = 2 + (i % 5) * 1.6;
+    const h = 0.9 + (i % 3) * 0.5;
+    g.fillStyle = i % 2 === 0 ? 'rgba(116,102,84,0.16)' : 'rgba(255,250,240,0.12)';
+    g.fillRect(px, py, w, h);
+  }
+
+  const texture = colourTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2, 2);
+  texture.generateMipmaps = true;
+  return texture;
+}
+
+/** Matching micro-bump map for honed travertine stone pores and veining. */
+export function travertineBumpTexture(): THREE.CanvasTexture {
+  const S = 256;
+  const [canvas, g] = surface(S, S);
+  g.fillStyle = '#888888';
+  g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 42; i++) {
+    const y = (i / 42) * S;
+    g.fillStyle = i % 2 === 0 ? 'rgba(90,90,90,0.22)' : 'rgba(165,165,165,0.18)';
+    g.fillRect(0, y, S, 2 + (i % 4));
+  }
+  for (let i = 0; i < 240; i++) {
+    const hx = (Math.sin(i * 93.7 + 12.1) * 43758.5453) % 1;
+    const hy = (Math.sin(i * 211.3 + 47.9) * 43758.5453) % 1;
+    g.fillStyle = 'rgba(40,40,40,0.38)';
+    g.fillRect(Math.abs(hx) * S, Math.abs(hy) * S, 3 + (i % 4), 1.5);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2, 2);
+  texture.needsUpdate = true;
+  return texture;
+}

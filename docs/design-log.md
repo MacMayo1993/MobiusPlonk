@@ -6,6 +6,10 @@ two disagree.
 
 ## 2026-12-06
 
+### Four-times options (rules 0.27.0)
+
+Run playback cycles through 1×, 2× and 4×. The bottom-right catcher and its top-left mirror apply ×4 mult. The Seal Shop sells two hours of 4× drop brass for four seals, including disc stamps and eligible time away. It shares a timer with Double Discs.
+
 ### Upgrade the installed card (rules 0.26.0)
 
 Mint brass pays for two upgrades and a third PLONK purchase on one installed peg. The two upgrades deliver two and three of the original stat increments respectively. Existing cards move up to the first rank that preserves their strength, including PLONK and workshop undo history. An anchored

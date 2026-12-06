@@ -172,6 +172,32 @@ function cardTile(
   back.append(backHead, backBody, takeBtn);
   flipper.append(front, back);
   card.append(flipper);
+
+  // Subtle 3D tactile tilt & Escher dichroic sheen tracking the pointer over unflipped cards.
+  const resetTilt = (): void => {
+    card.classList.remove('is-tilting');
+    card.style.removeProperty('--rx');
+    card.style.removeProperty('--ry');
+    card.style.removeProperty('--mx');
+    card.style.removeProperty('--my');
+  };
+  front.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch' || card.classList.contains('is-flipped')) return;
+    const rect = front.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = (event.clientX - rect.left) / rect.width;
+    const ny = (event.clientY - rect.top) / rect.height;
+    const rx = (0.5 - ny) * 14;
+    const ry = (nx - 0.5) * 16;
+    card.classList.add('is-tilting');
+    card.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
+    card.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
+    card.style.setProperty('--mx', `${(nx * 100).toFixed(1)}%`);
+    card.style.setProperty('--my', `${(ny * 100).toFixed(1)}%`);
+  });
+  front.addEventListener('pointerleave', resetTilt);
+  front.addEventListener('pointercancel', resetTilt);
+
   return card;
 }
 
