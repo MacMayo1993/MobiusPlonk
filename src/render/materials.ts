@@ -72,13 +72,64 @@ export function caseMaterial(): THREE.MeshPhysicalMaterial {
 }
 
 /**
- * The enclosure's inside (floor, ceiling and back wall behind the band): the same matte plate a
- * shade lighter than the case, so it reads as the inner surface of the box rather than as a hole.
+ * Dark brushed gunmetal / anodized steel for recessed pin grommets, precision rail lips, and
+ * structural hardware clamps inside the Möbius chamber.
+ */
+export function gunmetalMaterial(): THREE.MeshPhysicalMaterial {
+  return new THREE.MeshPhysicalMaterial({
+    color: 0x262a34,
+    metalness: 0.92,
+    roughness: 0.34,
+    roughnessMap: brushedMap(),
+    clearcoat: 0.2,
+    clearcoatRoughness: 0.25,
+  });
+}
+
+/**
+ * Brushed anodized metal for the Möbius band faces: real metallic specular highlights bend along
+ * the 180° twist while preserving deep cobalt and vermilion colour saturation.
+ */
+export function anodizedBandMaterial(
+  color: number,
+  bumpMap: THREE.Texture,
+  emissiveMap: THREE.Texture,
+  emissiveIntensity: number,
+  side: THREE.Side,
+): THREE.MeshPhysicalMaterial {
+  // Deepen slightly so under neutral studio light the band reads as real satin-anodized metal
+  // rather than bright painted plastic.
+  const deep = new THREE.Color(color).multiplyScalar(0.76);
+  return new THREE.MeshPhysicalMaterial({
+    color: deep,
+    metalness: 0.56,
+    roughness: 0.34,
+    roughnessMap: brushedMap(),
+    bumpMap,
+    bumpScale: 0.014,
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.22,
+    emissive: deep,
+    emissiveMap,
+    emissiveIntensity,
+    side,
+  });
+}
+
+/**
+ * The enclosure's inside (floor, ceiling, structural baffles and backplate behind the band):
+ * dark anodized slate with subtle metallic sheen so it stays deep at rest and catches grazing
+ * cobalt/vermilion reflections when the chamber lights ignite during a traversal.
  */
 export function interiorMaterial(): THREE.MeshPhysicalMaterial {
-  const material = caseMaterial();
-  material.color.set(0x2a2c31);
-  return material;
+  const map = powderMap();
+  return new THREE.MeshPhysicalMaterial({
+    color: 0x12141b,
+    metalness: 0.38,
+    roughness: 0.56,
+    bumpMap: map,
+    bumpScale: 0.22,
+  });
 }
 
 export function enamelMaterial(): THREE.MeshPhysicalMaterial {

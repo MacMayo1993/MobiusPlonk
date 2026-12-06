@@ -1,11 +1,70 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { Prefs } from './prefs.ts';
 import { backdropTexture } from './textures.ts';
+
+/**
+ * Procedural dark-studio environment for PMREM reflections: deep charcoal walls with crisp HDR
+ * softbox strips so machined steel, brass, smoked glass and the anodized Möbius band catch sharp
+ * photographic highlights against true dark shadows instead of a flat white room.
+ */
+function createStudioEnvironment(): { scene: THREE.Scene; dispose(): void } {
+  const studio = new THREE.Scene();
+  studio.background = new THREE.Color(0x090b0f);
+  const disposables: { dispose(): void }[] = [];
+
+  const track = <T extends { dispose(): void }>(item: T): T => {
+    disposables.push(item);
+    return item;
+  };
+
+  // Dark studio enclosure with soft charcoal walls so metals catch smooth natural gradients.
+  const roomGeo = track(new THREE.BoxGeometry(28, 22, 28));
+  const roomMat = track(new THREE.MeshBasicMaterial({ color: 0x171a22, side: THREE.BackSide }));
+  studio.add(new THREE.Mesh(roomGeo, roomMat));
+
+  const addPanel = (
+    w: number,
+    h: number,
+    pos: readonly [number, number, number],
+    look: readonly [number, number, number],
+    hex: number,
+    intensity: number,
+  ): void => {
+    const geo = track(new THREE.PlaneGeometry(w, h));
+    const color = new THREE.Color(hex).multiplyScalar(intensity);
+    const mat = track(new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.lookAt(look[0], look[1], look[2]);
+    studio.add(mesh);
+  };
+
+  // Overhead primary softbox: broad and diffused so curved metal gets smooth photographic sheen.
+  addPanel(16, 4.2, [0, 9.8, 4.5], [0, 0, 0], 0xfff6ea, 2.5);
+  // Front-left key softbox aligned with the shadow-casting directional key light.
+  addPanel(7.5, 10, [-9.5, 5.2, 8.5], [0, 0, 0], 0xeef3fc, 2.1);
+  // Right warm edge-rim strip: gently separates brass inlays and pin edges.
+  addPanel(5.5, 11, [10.5, 1.8, 5.0], [0, 0, 0], 0xfce9d4, 1.45);
+  // Back overhead rim strip: grazes the curved Möbius band behind the board.
+  addPanel(14, 4.0, [0, 5.5, -10.5], [0, 0, -4], 0xe2eaf6, 1.8);
+  // Soft cool lower fill card so undersides keep subtle metallic readability.
+  addPanel(16, 7, [0, -9.8, 5.5], [0, 0, 0], 0x2a3140, 0.8);
+  // Behind-camera architectural skylight reflections (+Z): keeps chips naturally shaded while
+  // giving the clearcoat cover glass real highlights that glide as the camera sways.
+  addPanel(7.5, 11.5, [-4.2, 2.4, 13.5], [0, 0, 0], 0xeef3fb, 0.78);
+  addPanel(3.2, 10.5, [5.4, -1.2, 13.5], [0, 0, 0], 0xf7efe4, 0.5);
+
+  return {
+    scene: studio,
+    dispose() {
+      for (const item of disposables) item.dispose();
+    },
+  };
+}
 
 /**
  * Renderer, lights, the render pass, camera rig and frame loop. Knows nothing about the game:
@@ -73,16 +132,15 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const backdrop = backdropTexture();
   scene.background = backdrop;
   const pmrem = new THREE.PMREMGenerator(renderer);
-  // A sharper environment (less pre-blur) so metal shows the room's lights as crisp shapes.
-  const environment = pmrem.fromScene(new RoomEnvironment(), 0.015).texture;
+  const studio = createStudioEnvironment();
+  const environment = pmrem.fromScene(studio.scene, 0.025).texture;
+  studio.dispose();
   scene.environment = environment;
-  // A daylit room: the environment carries most of the light, so enamel reads pale and brass
-  // has a room to reflect.
-  scene.environmentIntensity = 0.9;
+  scene.environmentIntensity = 0.92;
   pmrem.dispose();
 
-  // Key: warm, high and to the left, so pegs and discs throw shadows down and to the right.
-  const key = new THREE.DirectionalLight(0xfff4e4, 1.6);
+  // Key: warm, high and to the left, so pegs and discs throw crisp shadows down and to the right.
+  const key = new THREE.DirectionalLight(0xfff3e2, 1.85);
   key.position.set(-3.2, 5.2, 7.5);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(coarse ? 1024 : 2048);
@@ -92,13 +150,12 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   key.shadow.camera.far = 25;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.015;
-  key.shadow.radius = 3;
-  // Fill from behind, so the band behind the glass is not in shade.
-  const rim = new THREE.DirectionalLight(0xfff8ee, 0.9);
-  rim.position.set(4, 3, -7);
-  // Little flat fill: the hemisphere lit every side of every object equally, which is the
-  // flat, shadowless look of a cartoon. Form now comes from the key, the rim and reflections.
-  scene.add(key, key.target, rim, new THREE.HemisphereLight(0xfffaf2, 0x1a1b20, 0.28));
+  key.shadow.radius = 2.5;
+  // Cool rim from behind-right to outline the anodized band twist and machined hardware.
+  const rim = new THREE.DirectionalLight(0xdce8ff, 0.95);
+  rim.position.set(4.5, 3.2, -7);
+  // Minimal hemisphere fill: preserves deep dark-studio contrast and real contact shadows.
+  scene.add(key, key.target, rim, new THREE.HemisphereLight(0xd8e2f5, 0x0b0c10, 0.16));
 
   const camera = new THREE.PerspectiveCamera(FOV_DEGREES, 1, 0.1, 80);
 

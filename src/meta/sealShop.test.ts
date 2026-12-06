@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { calibrate, mintRate, mintStep, startMint, SEAL_SHOP } from './mint.ts';
+import { anchorsAvailable, calibrate, mintRate, mintStep, startMint, SEAL_SHOP } from './mint.ts';
 import { decodeMint, encodeMint } from './mintSave.ts';
-import { MINT, roundHalfUp } from '../core/index.ts';
+import { MINT, MINT_LEVELS, roundHalfUp, sealsForRound, startContract } from '../core/index.ts';
 
 const base = { ...startMint(2), seals: 30, contractSeals: 30 };
 const now = 1_000_000_000;
@@ -12,7 +12,7 @@ describe('seal shop', () => {
     expect(second).toMatchObject({
       brass: 70,
       lifetime: 70,
-      seals: 4,
+      seals: SEAL_SHOP.startingSeals + 4,
       contractBrass: 70,
       contractSeals: 4,
     });
@@ -81,5 +81,71 @@ describe('seal shop', () => {
       stampLevel: 0,
       doubleUntil: 0,
     });
+  });
+  it('opens 3-card Peg Packs for 10 seals, tracks 5-run durability, and permanently anchors parts every 3 Mint levels', () => {
+    expect(
+      mintStep({ ...base, seals: SEAL_SHOP.packPrice - 1 }, { type: 'openPack' }).rejected,
+    ).toBeTruthy();
+
+    const opened = mintStep(base, { type: 'openPack' }).state;
+    expect(opened.seals).toBe(base.seals - SEAL_SHOP.packPrice);
+    expect(opened.pendingPack).toHaveLength(SEAL_SHOP.packChoices);
+    expect(new Set(opened.pendingPack).size).toBe(SEAL_SHOP.packChoices);
+    expect(opened.packsOpened).toBe(1);
+    expect(mintStep(opened, { type: 'openPack' }).rejected).toBeTruthy();
+
+    // Open pack survives save/reload cleanly.
+    const reloaded = decodeMint(encodeMint(opened))!;
+    expect(reloaded.pendingPack).toEqual(opened.pendingPack);
+
+    const pickedPart = reloaded.pendingPack![0]!;
+    const installed = mintStep(reloaded, {
+      type: 'installPackPart',
+      index: 0,
+      pegId: 0,
+    }).state;
+    expect(installed.pendingPack).toBeNull();
+    const forged = installed.placements.find((p) => p.pegId === 0);
+    expect(forged).toMatchObject({ part: pickedPart, runsLeft: SEAL_SHOP.partRuns });
+
+    // Carries into a run and burns 1 charge per run started, retiring after its 5th run.
+    let current = installed;
+    for (let run = 1; run <= SEAL_SHOP.partRuns; run++) {
+      const started = startContract(run, undefined, current.placements);
+      expect(started.placements.some((p) => p.pegId === 0 && p.part === pickedPart)).toBe(true);
+      current = mintStep(current, { type: 'consumeRunCharges' }).state;
+    }
+    expect(current.placements.some((p) => p.pegId === 0)).toBe(false);
+    // Starter parts stay permanent across all runs.
+    expect(current.placements.length).toBeGreaterThanOrEqual(2);
+
+    // Mint level 3 unlocks 1 permanent anchor; anchoring removes runsLeft so charges never wear out.
+    const lv3 = { ...installed, lifetime: MINT_LEVELS[2]! };
+    expect(anchorsAvailable(installed)).toBe(0);
+    expect(mintStep(installed, { type: 'anchorPart', pegId: 0 }).rejected).toBeTruthy();
+    expect(anchorsAvailable(lv3)).toBe(1);
+    const anchored = mintStep(lv3, { type: 'anchorPart', pegId: 0 }).state;
+    expect(anchorsAvailable(anchored)).toBe(0);
+    expect(anchored.placements.find((p) => p.pegId === 0)?.runsLeft).toBeUndefined();
+    const afterFive = Array.from({ length: 5 }).reduce(
+      (s: typeof anchored) => mintStep(s, { type: 'consumeRunCharges' }).state,
+      anchored,
+    );
+    expect(afterFive.placements.find((p) => p.pegId === 0)?.part).toBe(pickedPart);
+
+    // Skip pack clears pendingPack cleanly.
+    const secondPack = mintStep(anchored, { type: 'openPack' }).state;
+    expect(mintStep(secondPack, { type: 'skipPack' }).state.pendingPack).toBeNull();
+  });
+  it('pays 28 seals across a 10-round win (10 by R3) and 3 per Endless clear', () => {
+    let total = 0;
+    for (let r = 1; r <= 10; r++) total += sealsForRound(r);
+    expect(total).toBe(28);
+    expect(sealsForRound(1) + sealsForRound(2) + sealsForRound(3)).toBe(SEAL_SHOP.packPrice);
+    expect(sealsForRound(1)).toBe(4);
+    expect(sealsForRound(3)).toBe(3);
+    expect(sealsForRound(6)).toBe(2);
+    expect(sealsForRound(10)).toBe(6);
+    expect(sealsForRound(11)).toBe(3);
   });
 });

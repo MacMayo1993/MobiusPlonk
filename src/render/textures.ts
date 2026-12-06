@@ -112,6 +112,90 @@ export function powderCoatTexture(): THREE.CanvasTexture {
   return dataTexture(canvas);
 }
 
+/**
+ * Fine acid-etched / sandblasted grain for electrochromic smoked glass: subtle micro-roughness
+ * variation so the resting frosted slab catches studio light like real laboratory glass.
+ */
+export function frostedGlassTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const [canvas, g] = surface(size, size);
+  g.fillStyle = 'rgb(228,228,228)';
+  g.fillRect(0, 0, size, size);
+  const random = grain(0x51a7);
+  for (let i = 0; i < 16000; i++) {
+    const shade = Math.round(196 + random() * 59);
+    g.fillStyle = `rgba(${shade},${shade},${shade},0.45)`;
+    g.fillRect(random() * size, random() * size, 1.5, 1.5);
+  }
+  const texture = dataTexture(canvas);
+  texture.repeat.set(3, 4);
+  return texture;
+}
+
+/**
+ * Ultra-subtle optical polish variation for the front tempered glass cover pane: keeps reflections
+ * razor-clean while breaking up CG uniformity with whisper-faint mineral coating variance.
+ */
+export function opticalGlassRoughnessTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const [canvas, g] = surface(size, size);
+  g.fillStyle = 'rgb(218,218,218)';
+  g.fillRect(0, 0, size, size);
+  const random = grain(0x3e89);
+  for (let i = 0; i < 650; i++) {
+    const shade = Math.round(182 + random() * 73);
+    g.fillStyle = `rgba(${shade},${shade},${shade},0.16)`;
+    const r = 10 + random() * 28;
+    g.beginPath();
+    g.arc(random() * size, random() * size, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  const texture = dataTexture(canvas);
+  texture.repeat.set(2, 3);
+  return texture;
+}
+
+/**
+ * Machined height map for the Möbius band's track channels and cross-milled ribs: dark grooves
+ * with crisp bevelled shoulders so specular light breaks physically across the curved twist.
+ */
+export function bandGrooveBumpTexture(): THREE.CanvasTexture {
+  const [canvas, g] = surface(256, 512);
+  g.fillStyle = 'rgb(150,150,150)';
+  g.fillRect(0, 0, 256, 512);
+  // Subtle directional brushed grain along u (canvas x).
+  const random = grain(0x4c91);
+  for (let i = 0; i < 900; i++) {
+    const y = random() * 512;
+    const shade = Math.round(132 + random() * 38);
+    g.fillStyle = `rgba(${shade},${shade},${shade},0.4)`;
+    g.fillRect(random() * 256 - 48, y, 36 + random() * 160, 1);
+  }
+  // Fine transverse milled ribs across the band (make the 180° twist catch specular highlights).
+  for (let x = 0; x < 256; x += 64) {
+    g.fillStyle = 'rgb(76,76,76)';
+    g.fillRect(x, 0, 4, 512);
+    g.fillStyle = 'rgb(206,206,206)';
+    g.fillRect(x + 4, 0, 3, 512);
+  }
+  // Twin recessed guideway rails running along the band.
+  for (const y of [128, 384]) {
+    g.fillStyle = 'rgb(52,52,52)';
+    g.fillRect(0, y - 8, 256, 16);
+    g.fillStyle = 'rgb(220,220,220)';
+    g.fillRect(0, y - 11, 256, 3);
+    g.fillRect(0, y + 8, 256, 3);
+  }
+  // Raised shoulder rims along both outer edges.
+  g.fillStyle = 'rgb(230,230,230)';
+  g.fillRect(0, 0, 256, 14);
+  g.fillRect(0, 498, 256, 14);
+  g.fillStyle = 'rgb(70,70,70)';
+  g.fillRect(0, 14, 256, 4);
+  g.fillRect(0, 494, 256, 4);
+  return dataTexture(canvas);
+}
+
 /** Surface and glow colours of the two faces, as CSS. */
 const FACE_CSS: Record<Face, { base: string; deep: string; light: string }> = {
   0: { base: '#1f5ae0', deep: '#0b2a7a', light: '#6fa2ff' },

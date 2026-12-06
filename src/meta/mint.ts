@@ -11,17 +11,25 @@ import {
   buildPegs,
   cabinetById,
   chuteX,
+  createRng,
+  defaultFacing,
   deriveSeed,
+  displacedBy,
+  facingMap,
   mulMilli,
   MINT,
   MINT_LEVELS,
+  PART_IDS,
+  PARTS,
   PHYSICS,
   placementMap,
   roundHalfUp,
   simulateDrop,
+  socketsFor,
   sortPlacements,
   STARTER_CABINET,
   TIERS,
+  turnFacing,
   type Cabinet,
   type DropResult,
   type PartId,
@@ -30,12 +38,97 @@ import {
 } from '../core/index.ts';
 
 export const SEAL_SHOP = {
+  /** Starter stipend granted to every new Mint so players can open packs right away. */
+  startingSeals: 30,
+  packPrice: 10,
+  packChoices: 3,
+  /** Pack-forged Mint parts carry into this many PLÖNK RUNs before wearing off. */
+  partRuns: 5,
+  /** Every this many Mint levels grants one permanent peg anchor (Lv 3, 6, 9, 12, 15). */
+  anchorEveryLevels: 3,
   stampPrices: [4, 8, 12],
   brassPerRank: 2,
   doublePrice: 2,
   doubleMs: 2 * 60 * 60 * 1000,
   skins: { aurora: { name: 'Aurora', price: 3 }, porcelain: { name: 'Porcelain', price: 5 } },
 } as const;
+
+export type PartRarity = 'common' | 'uncommon' | 'rare';
+
+/** Pack rarity tier derived from the part's shop value. */
+export function partRarity(part: PartId): PartRarity {
+  const price = PARTS[part].price;
+  if (price <= 4) return 'common';
+  if (price === 5) return 'uncommon';
+  return 'rare';
+}
+
+/** A placement on the Mint board: starter and anchored parts are permanent (`runsLeft` absent). */
+export interface MintPlacement extends Placement {
+  readonly runsLeft?: number;
+}
+
+const RARITY_WEIGHTS: readonly { readonly rarity: PartRarity; readonly weight: number }[] = [
+  { rarity: 'common', weight: 45 },
+  { rarity: 'uncommon', weight: 38 },
+  { rarity: 'rare', weight: 17 },
+];
+
+function drawPack(seed: number, opened: number): PartId[] {
+  const rng = createRng(deriveSeed(seed, 'pack', opened));
+  const byRarity: Record<PartRarity, PartId[]> = { common: [], uncommon: [], rare: [] };
+  for (const id of PART_IDS) byRarity[partRarity(id)].push(id);
+  const picks: PartId[] = [];
+  const chosen = new Set<PartId>();
+  while (picks.length < SEAL_SHOP.packChoices && chosen.size < PART_IDS.length) {
+    const available = RARITY_WEIGHTS.filter((entry) =>
+      byRarity[entry.rarity].some((id) => !chosen.has(id)),
+    );
+    const totalWeight = available.reduce((sum, entry) => sum + entry.weight, 0);
+    let roll = rng.next() * totalWeight;
+    let bucket = available[available.length - 1]!.rarity;
+    for (const entry of available) {
+      roll -= entry.weight;
+      if (roll < 0) {
+        bucket = entry.rarity;
+        break;
+      }
+    }
+    const pool = byRarity[bucket].filter((id) => !chosen.has(id));
+    const pick = pool[Math.floor(rng.next() * pool.length)]!;
+    chosen.add(pick);
+    picks.push(pick);
+  }
+  return picks;
+}
+
+/** Permanent peg anchors unlocked at this lifetime brass (one every 3 Mint levels). */
+export function anchorsTotal(lifetime: number): number {
+  return Math.floor(levelFor(lifetime) / SEAL_SHOP.anchorEveryLevels);
+}
+
+/** Permanent peg anchors currently ready to bolt onto a forged Mint part. */
+export function anchorsAvailable(state: MintState): number {
+  return Math.max(0, anchorsTotal(state.lifetime) - state.anchorsUsed);
+}
+
+function sortMintPlacements(
+  placements: readonly Placement[],
+  runs: ReadonlyMap<number, number>,
+): MintPlacement[] {
+  return placements.map((entry) => {
+    const left = runs.get(entry.pegId);
+    return left === undefined ? entry : { ...entry, runsLeft: left };
+  });
+}
+
+function runsMap(placements: readonly MintPlacement[]): Map<number, number> {
+  const map = new Map<number, number>();
+  for (const entry of placements) {
+    if (entry.runsLeft !== undefined) map.set(entry.pegId, entry.runsLeft);
+  }
+  return map;
+}
 export type MintSkin = keyof typeof SEAL_SHOP.skins;
 export function doubleActive(state: MintState, now: number): boolean {
   return (
@@ -58,8 +151,8 @@ export interface MintStats {
 export interface MintState {
   readonly seed: number;
   readonly cabinetId: string;
-  /** The Mint's board. */
-  readonly placements: readonly Placement[];
+  /** The Mint's board: starter and anchored parts are permanent; pack parts carry `runsLeft`. */
+  readonly placements: readonly MintPlacement[];
   readonly chute: number;
   readonly brass: number;
   /** Lifetime Contract brass already deposited in this Mint. */
@@ -70,6 +163,12 @@ export interface MintState {
   readonly skins: readonly MintSkin[];
   readonly skin: MintSkin | null;
   readonly doubleUntil: number;
+  /** An opened Peg Pack waiting for the player to pick 1 of 3 (or skip). */
+  readonly pendingPack: readonly PartId[] | null;
+  /** Total Peg Packs opened (advances the deterministic pack RNG stream). */
+  readonly packsOpened: number;
+  /** Mint-level permanent peg anchors spent so far. */
+  readonly anchorsUsed: number;
   /** All brass ever earned: sets the Mint level. */
   readonly lifetime: number;
   /** A tier index per slot, or null for an empty slot. */
@@ -91,6 +190,18 @@ export type MintCommand =
   | { readonly type: 'buyStamp' }
   | { readonly type: 'buyDouble'; readonly now: number }
   | { readonly type: 'selectSkin'; readonly skin: MintSkin | null }
+  /** Spend 10 seals to rip open a 3-card Peg Pack. */
+  | { readonly type: 'openPack' }
+  /** Install one of the 3 parts from the open Peg Pack onto a Mint peg (5 run charges). */
+  | { readonly type: 'installPackPart'; readonly index: number; readonly pegId: number }
+  /** Discard the open Peg Pack without installing a part. */
+  | { readonly type: 'skipPack' }
+  /** Spend one Mint-level anchor to make a forged Mint part permanent (∞ runs). */
+  | { readonly type: 'anchorPart'; readonly pegId: number }
+  /** Tick down 1 run charge on every temporary Mint part when launching a new PLÖNK RUN. */
+  | { readonly type: 'consumeRunCharges' }
+  /** Turn a Vane Magnet installed on the Mint board 45° clockwise. */
+  | { readonly type: 'turnMagnet'; readonly pegId: number }
   | { readonly type: 'buySlot' }
   | { readonly type: 'upgradeHopper' }
   | { readonly type: 'upgradePolish' }
@@ -142,12 +253,15 @@ export function startMint(seed: number, cabinet: Cabinet = STARTER_CABINET): Min
     chute: Math.floor((cabinet.chutes - 1) / 2),
     brass: 0,
     contractBrass: 0,
-    seals: 0,
+    seals: SEAL_SHOP.startingSeals,
     contractSeals: 0,
     stampLevel: 0,
     skins: [],
     skin: null,
     doubleUntil: 0,
+    pendingPack: null,
+    packsOpened: 0,
+    anchorsUsed: 0,
     lifetime: 0,
     rack,
     chipsBought: 0,
@@ -248,12 +362,14 @@ export function calibrate(state: MintState, discs = 1): Calibration {
   const cabinet = cabinetById(state.cabinetId);
   if (!cabinet) return { points: 0, flight: 1 };
   const placements = placementMap(state.placements);
+  const facing = facingMap(state.placements);
   let points = 0;
   let ticks = 0;
   for (let trial = 0; trial < MINT.away.calibrationDrops; trial++) {
     const result = simulateDrop({
       cabinet,
       placements,
+      facing,
       x: chuteX(cabinet, state.chute),
       discs,
       seed: deriveSeed(state.seed, 'calibration', state.chute, trial),
@@ -347,6 +463,7 @@ function drop(state: MintState, slot: number, now: number): MintStepResult {
   const result = simulateDrop({
     cabinet,
     placements: placementMap(state.placements),
+    facing: facingMap(state.placements),
     x: chuteX(cabinet, state.chute),
     discs: doubleActive(state, now) ? 2 : 1,
     seed: deriveSeed(state.seed, 'mint', state.stats.drops),
@@ -487,6 +604,108 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
       if (price > state.seals) return reject(state, 'Not enough seals');
       return {
         state: { ...state, seals: state.seals - price, skin, skins: [...state.skins, skin] },
+      };
+    }
+    case 'openPack': {
+      if (state.pendingPack !== null) return reject(state, 'Finish your open pack first');
+      if (state.seals < SEAL_SHOP.packPrice) return reject(state, 'Not enough seals');
+      const pack = drawPack(state.seed, state.packsOpened);
+      return {
+        state: {
+          ...state,
+          seals: state.seals - SEAL_SHOP.packPrice,
+          pendingPack: pack,
+          packsOpened: state.packsOpened + 1,
+        },
+      };
+    }
+    case 'installPackPart': {
+      if (!state.pendingPack) return reject(state, 'No open pack');
+      const part = state.pendingPack[command.index];
+      if (!part || !Object.hasOwn(PARTS, part)) return reject(state, 'No such card in pack');
+      const cabinet = cabinetById(state.cabinetId);
+      if (!cabinet) return reject(state, 'Unknown cabinet');
+      const sockets = socketsFor(cabinet, part, command.pegId);
+      if (!sockets) return reject(state, 'That part does not fit there');
+      const pegs = buildPegs(cabinet);
+      const map = placementMap(state.placements);
+      const facings = facingMap(state.placements);
+      const runs = runsMap(state.placements);
+      for (const id of displacedBy(cabinet, map, sockets)) {
+        map.delete(id);
+        facings.delete(id);
+        runs.delete(id);
+      }
+      for (const id of sockets) {
+        map.set(id, part);
+        runs.set(id, SEAL_SHOP.partRuns);
+        if (part === 'vaneMagnet') facings.set(id, defaultFacing(cabinet, pegs[id]!));
+        else facings.delete(id);
+      }
+      return {
+        state: {
+          ...state,
+          pendingPack: null,
+          placements: sortMintPlacements(sortPlacements(map, facings), runs),
+        },
+      };
+    }
+    case 'skipPack': {
+      if (!state.pendingPack) return reject(state, 'No open pack');
+      return { state: { ...state, pendingPack: null } };
+    }
+    case 'anchorPart': {
+      if (anchorsAvailable(state) <= 0) return reject(state, 'No permanent anchors available');
+      const cabinet = cabinetById(state.cabinetId);
+      if (!cabinet) return reject(state, 'Unknown cabinet');
+      const target = state.placements.find((p) => p.pegId === command.pegId);
+      if (!target) return reject(state, 'No part on that peg');
+      if (target.runsLeft === undefined) return reject(state, 'Already permanent');
+      const sockets = socketsFor(cabinet, target.part, command.pegId) ?? [command.pegId];
+      const map = placementMap(state.placements);
+      const facings = facingMap(state.placements);
+      const runs = runsMap(state.placements);
+      for (const id of sockets) runs.delete(id);
+      return {
+        state: {
+          ...state,
+          anchorsUsed: state.anchorsUsed + 1,
+          placements: sortMintPlacements(sortPlacements(map, facings), runs),
+        },
+      };
+    }
+    case 'consumeRunCharges': {
+      let changed = false;
+      const next: MintPlacement[] = [];
+      for (const entry of state.placements) {
+        if (entry.runsLeft === undefined) {
+          next.push(entry);
+          continue;
+        }
+        changed = true;
+        if (entry.runsLeft > 1) next.push({ ...entry, runsLeft: entry.runsLeft - 1 });
+      }
+      return changed ? { state: { ...state, placements: next } } : { state };
+    }
+    case 'turnMagnet': {
+      const cabinet = cabinetById(state.cabinetId);
+      if (!cabinet) return reject(state, 'Unknown cabinet');
+      const map = placementMap(state.placements);
+      if (map.get(command.pegId) !== 'vaneMagnet') return reject(state, 'No Vane Magnet there');
+      const pegs = buildPegs(cabinet);
+      const peg = pegs[command.pegId];
+      if (!peg) return reject(state, 'No such peg');
+      const facings = facingMap(state.placements);
+      const runs = runsMap(state.placements);
+      facings.set(
+        command.pegId,
+        turnFacing(facings.get(command.pegId) ?? defaultFacing(cabinet, peg)),
+      );
+      return {
+        state: {
+          ...state,
+          placements: sortMintPlacements(sortPlacements(map, facings), runs),
+        },
       };
     }
     case 'buyChip': {

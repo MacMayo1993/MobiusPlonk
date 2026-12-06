@@ -6,6 +6,7 @@
 import {
   buildPegs,
   cabinetById,
+  isFacing,
   MINT,
   PARTS,
   RULES_VERSION,
@@ -38,6 +39,9 @@ const LATER_FIELDS = {
   skins: [],
   skin: null,
   doubleUntil: 0,
+  pendingPack: null,
+  packsOpened: 0,
+  anchorsUsed: 0,
 } as const;
 
 /** The Mint in `text`, or null if it is not a save this version can read. */
@@ -61,6 +65,8 @@ export function decodeMint(text: string): MintState | null {
     'seals',
     'stampLevel',
     'doubleUntil',
+    'packsOpened',
+    'anchorsUsed',
     'lifetime',
     'chipsBought',
     'hopperLevel',
@@ -76,7 +82,7 @@ export function decodeMint(text: string): MintState | null {
   if ((mint.polishLevel as number) > MINT.polish.maxLevel) return null;
   if ((mint.shiftLevel as number) > MINT.shift.maxLevel) return null;
   if (
-    (mint.seals as number) > (mint.contractSeals as number) ||
+    (mint.seals as number) > (mint.contractSeals as number) + SEAL_SHOP.startingSeals ||
     (mint.stampLevel as number) > SEAL_SHOP.stampPrices.length
   )
     return null;
@@ -86,12 +92,27 @@ export function decodeMint(text: string): MintState | null {
     (mint.skin !== null && !mint.skins.includes(mint.skin))
   )
     return null;
+  if (
+    mint.pendingPack !== null &&
+    (!Array.isArray(mint.pendingPack) ||
+      mint.pendingPack.length === 0 ||
+      mint.pendingPack.length > SEAL_SHOP.packChoices ||
+      !mint.pendingPack.every(isPart))
+  )
+    return null;
   const pegCount = buildPegs(cabinet).length;
   const placements = mint.placements;
   if (
     !Array.isArray(placements) ||
     !placements.every(
-      (p) => isRecord(p) && isCount(p.pegId) && p.pegId < pegCount && isPart(p.part),
+      (p) =>
+        isRecord(p) &&
+        isCount(p.pegId) &&
+        p.pegId < pegCount &&
+        isPart(p.part) &&
+        (p.facing === undefined || isFacing(p.facing)) &&
+        (p.runsLeft === undefined ||
+          (isCount(p.runsLeft) && p.runsLeft >= 1 && p.runsLeft <= SEAL_SHOP.partRuns)),
     )
   )
     return null;
