@@ -1,4 +1,4 @@
-export type FlashOrigin = 'left' | 'right' | 'centre';
+export type FlashOrigin = 'left' | 'right' | 'centre' | 'top' | 'bottom';
 
 /** Read on every flash, so a settings change applies at once. */
 export interface FlashPrefs {
@@ -7,7 +7,7 @@ export interface FlashPrefs {
 }
 
 export interface ScreenFlash {
-  /** A brief tint over the whole screen, strongest at `from` (multiplied, like ink). */
+  /** A brief wash of coloured light over the screen, strongest at `from`. */
   flash(colour: number, from: FlashOrigin, strength: number): void;
 }
 
@@ -15,6 +15,8 @@ const GRADIENT: Record<FlashOrigin, string> = {
   left: 'radial-gradient(ellipse 70% 90% at 0% 50%, var(--flash) 0%, transparent 70%)',
   right: 'radial-gradient(ellipse 70% 90% at 100% 50%, var(--flash) 0%, transparent 70%)',
   centre: 'radial-gradient(circle at 50% 50%, var(--flash) 0%, transparent 65%)',
+  top: 'radial-gradient(ellipse 90% 60% at 50% 0%, var(--flash) 0%, transparent 70%)',
+  bottom: 'radial-gradient(ellipse 90% 60% at 50% 100%, var(--flash) 0%, transparent 70%)',
 };
 
 export function mountScreenFlash(parent: HTMLElement, prefs: FlashPrefs): ScreenFlash {
