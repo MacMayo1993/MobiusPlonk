@@ -2427,13 +2427,22 @@ body[data-phase='workshop'] .bin-label {
   color: var(--ink);
 }
 
-/*
- * Balatro-style edition overlays for pre-stamped shop Parts (Foil, Lacquer, Gilt, Gold Leaf,
- * Echo Seal Polychrome, Steel). Each adds a distinctive holographic/metallic shimmer sweep,
- * outer edition aura, and crisp stamped ribbon along the bottom of the artwork frame.
- */
+/* Carry the stamp material through the frame, illustration well and reverse. */
+.card.has-edition {
+  --card-art-bg: rgb(9 12 19 / 0.18);
+  --card-art-rim: var(--edition-inner);
+  --card-name-bg: rgb(10 12 18 / 0.84);
+  --card-name-ink: #fff;
+  --card-rail: var(--edition-ink);
+  --accent: var(--edition-ink);
+  --edge-ink: var(--edition-inner);
+  --take-bg: var(--edition-rim);
+  --take-ink: #11131a;
+}
+
 .card.is-joker.has-edition .card-front {
-  border-color: var(--edition-rim, var(--card-rim));
+  background: var(--edition-surface);
+  border-color: var(--edition-rim);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.5),
     inset 0 0 0 2px var(--edition-inner, var(--card-inner)),
@@ -2443,7 +2452,8 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .card.is-joker.has-edition .card-back {
-  border-color: var(--edition-rim, #ffffff);
+  background: linear-gradient(rgb(8 10 17 / 0.78), rgb(8 10 17 / 0.85)), var(--edition-surface);
+  border-color: var(--edition-rim);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.28),
     0 0 16px var(--edition-glow, transparent),
@@ -2455,12 +2465,26 @@ body[data-phase='workshop'] .bin-label {
   background: var(--edition-sheen);
   background-size: 240% 240%;
   mix-blend-mode: screen;
-  opacity: 0.72;
+  opacity: 0.65;
   animation: edition-shimmer 4.4s ease-in-out infinite;
 }
 
 .card.is-joker.has-edition .card-back .card-gloss {
-  opacity: 0.34;
+  opacity: 0.15;
+}
+
+.card.has-edition .item-price {
+  color: var(--edition-ink);
+  border-color: var(--edition-rim);
+}
+
+.card.has-edition .item-art {
+  filter: drop-shadow(0 1px 2px #131620);
+}
+
+.card-back-body .edition-tag {
+  position: static;
+  transform: none;
 }
 
 @keyframes edition-shimmer {
@@ -2474,6 +2498,14 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .edition-foil {
+  --edition-surface:
+    repeating-conic-gradient(
+      from 15deg at 28% 62%,
+      transparent 0deg 24deg,
+      rgb(225 253 255 / 0.2) 25deg 44deg,
+      transparent 45deg 80deg
+    ),
+    linear-gradient(135deg, #204e77, #68bbcc 32%, #cfb7ef 55%, #418aa2 71%, #233b72);
   --edition-ink: #b8e4ff;
   --edition-rim: #bce6ff;
   --edition-inner: rgb(188 230 255 / 0.45);
@@ -2489,6 +2521,9 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .edition-lacquer {
+  --edition-surface:
+    radial-gradient(ellipse 110% 36% at 26% 0%, #ffc9b6, transparent 65%),
+    linear-gradient(158deg, #86192c, #d54145 34%, #681729 47%, #370f22 69%, #be3141);
   --edition-ink: #ff9c86;
   --edition-rim: #ffb09c;
   --edition-inner: rgb(255 156 134 / 0.44);
@@ -2504,6 +2539,10 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .edition-gilt {
+  --edition-surface:
+    repeating-linear-gradient(45deg, transparent 0 7px, rgb(255 227 141 / 0.25) 7px 8px),
+    repeating-linear-gradient(-45deg, transparent 0 7px, rgb(255 227 141 / 0.25) 7px 8px),
+    linear-gradient(145deg, #713913, #cb8832 35%, #8b501a 55%, #e7b856 78%, #75451d);
   --edition-ink: #ffe57a;
   --edition-rim: #ffea8a;
   --edition-inner: rgb(255 234 138 / 0.5);
@@ -2519,6 +2558,14 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .edition-goldLeaf {
+  --edition-surface:
+    repeating-conic-gradient(
+        from 12deg at 42% 55%,
+        rgb(255 239 155 / 0.18) 0 35deg,
+        transparent 36deg 98deg
+      )
+      0 0 / 21px 17px,
+    linear-gradient(118deg, #956014, #f5d16a 26%, #bc811f 47%, #ffdf82 69%, #97600e);
   --edition-ink: #f7db86;
   --edition-rim: #f8e094;
   --edition-inner: rgb(248 224 148 / 0.45);
@@ -2534,6 +2581,14 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .edition-echoSeal {
+  --edition-surface:
+    repeating-radial-gradient(
+      ellipse at 34% 60%,
+      transparent 0 6px,
+      rgb(218 192 255 / 0.36) 7px,
+      transparent 9px 13px
+    ),
+    linear-gradient(130deg, #503293, #7c438c 35%, #286f83 64%, #4d347d);
   --edition-ink: #e2b8ff;
   --edition-rim: #ebd0ff;
   --edition-inner: rgb(235 208 255 / 0.52);
@@ -2550,6 +2605,14 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .edition-steel {
+  --edition-surface:
+    repeating-linear-gradient(
+      96deg,
+      transparent 0 2px,
+      rgb(224 236 246 / 0.2) 2px 3px,
+      transparent 3px 5px
+    ),
+    linear-gradient(110deg, #364450, #879ba9 24%, #c9d4dc 38%, #586672 61%, #889aa7 82%, #394651);
   --edition-ink: #d4e3f5;
   --edition-rim: #d8e6f6;
   --edition-inner: rgb(216 230 246 / 0.46);
@@ -2598,13 +2661,13 @@ body[data-phase='workshop'] .bin-label {
   border-radius: 999px;
 }
 
-body[data-motion='reduced'] .card.is-joker.has-edition .card-gloss {
+:root[data-motion='reduced'] .card.is-joker.has-edition .card-gloss {
   animation: none;
 }
 
-body[data-motion='reduced'] .card-flipper,
-body[data-motion='reduced'] .card-front,
-body[data-motion='reduced'] .card-back {
+:root[data-motion='reduced'] .card-flipper,
+:root[data-motion='reduced'] .card-front,
+:root[data-motion='reduced'] .card-back {
   transition-duration: 0.01ms;
   transition-delay: 0s;
 }
