@@ -501,8 +501,8 @@ export function endModel(run: RunState): EndModel {
   if (run.phase === 'won') {
     return {
       won: true,
-      headline: 'Run complete',
-      detail: `${run.roundsCleared} rounds cleared in ${run.stats.drops} drops. The board is yours to push further.`,
+      headline: 'Victory',
+      detail: `Contract cleared in ${run.stats.drops} ${run.stats.drops === 1 ? 'drop' : 'drops'}.`,
       stats,
       hint: null,
       canEndless: true,
