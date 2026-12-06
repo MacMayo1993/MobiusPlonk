@@ -401,6 +401,7 @@ export function mintMenuBody(stats: readonly StatRow[], handlers: MintMenuHandle
 }
 
 export interface PauseInfo {
+  readonly rule: string | undefined;
   readonly round: string;
   readonly cash: number;
   readonly seals: number;
@@ -410,6 +411,8 @@ export interface PauseInfo {
 }
 
 export interface PauseHandlers {
+  readonly onReceipt: (() => void) | null;
+  readonly onRelics: (() => void) | null;
   onResume(): void;
   onToggleSpeed(): number;
   onToggleSound(): boolean;
@@ -428,6 +431,8 @@ export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement
     el('div', 'pause-kicker', `${info.round} · Seed ${info.seed}`),
     el('h2', 'pause-hero', 'PAUSED'),
   );
+
+  if (info.rule) head.append(el('span', 'pause-rule', info.rule));
 
   // 2-column run telemetry: Cash (Emerald) and Seals (Vermilion), etched in Monoton.
   const telemetry = el('div', 'pause-stats');
@@ -478,7 +483,11 @@ export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement
     button('Abandon', 'btn pause-chip pause-abandon', () => handlers.onAbandon()),
   );
 
-  body.append(head, telemetry, resume, toggles, utils, foot);
+  const details = el('div', 'pause-run-details');
+  if (handlers.onRelics) details.append(button('Relics', 'btn pause-chip', handlers.onRelics));
+  if (handlers.onReceipt)
+    details.append(button('Last receipt', 'btn pause-chip', handlers.onReceipt));
+  body.append(head, telemetry, resume, toggles, details, utils, foot);
   return body;
 }
 

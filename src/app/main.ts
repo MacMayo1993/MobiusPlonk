@@ -82,7 +82,7 @@ import { createStage } from '../render/stage.ts';
 import { mountAimBar } from '../ui/aimBar.ts';
 import { mountAnnouncer } from '../ui/announce.ts';
 import { money, score } from '../ui/dom.ts';
-import { mountHud, relicListBody } from '../ui/hud.ts';
+import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
 import { awayBody, mountMint, RUN_NAME, type UpgradeId } from '../ui/mint.ts';
 import { confirm, createModalHost, type Modal } from '../ui/modal.ts';
@@ -127,6 +127,8 @@ import {
   mintPlacingModel,
   hazardSwatch,
   recordRows,
+  relicChips,
+  ruleBadge,
   roundTitle,
   socketMarks,
   workshopModel,
@@ -283,6 +285,7 @@ function main(): void {
   let busy = false;
   let audited: boolean | null = null;
   let status = '';
+  let openLastReceipt: (() => void) | null = null;
   let selectedSocket: number | null = null;
   let demoWait = 0.6;
   let placementsKey = '';
@@ -441,12 +444,14 @@ function main(): void {
     }
   }
 
+  const openRelics = (relics: readonly RelicChip[]) =>
+    modals.open({ title: 'Relics', className: 'modal-small', body: relicListBody(relics) });
+
   const hud = mountHud(document.getElementById('hud-top')!, {
     onPause: () => openPause(),
     onToggleSpeed: () => changeSettings({ ...settings, speed: settings.speed === 2 ? 1 : 2 }),
     onRelic: (relic) => announcer.toast(`${relic.name}: ${relic.summary}`),
-    onRelics: (relics) =>
-      modals.open({ title: 'Relics', className: 'modal-small', body: relicListBody(relics) }),
+    onRelics: openRelics,
   });
   const aim = mountAimBar(
     {
@@ -840,6 +845,7 @@ function main(): void {
     const installed = placementMap(before.placements);
     dropParts = installed;
     hud.showSource(null);
+    openLastReceipt = null;
     const worn = [...new Set(drop.spent.map((id) => PARTS[installed.get(id)!].name))].map(
       (name) => `${name} is used up`,
     );
@@ -919,7 +925,7 @@ function main(): void {
       worth: line.worth,
     });
     const top = receipt.lines.filter((line) => line.worth !== 0).slice(0, 3);
-    hud.showReceipt(top.map(chipOf), () => {
+    openLastReceipt = () => {
       sound.cue('flip');
       modals.open({
         title: 'Receipt',
@@ -932,7 +938,8 @@ function main(): void {
           nega: wasNega,
         }),
       });
-    });
+    };
+    hud.showReceipt(top.map(chipOf), openLastReceipt);
     const best = top[0] ? ` Most from ${top[0].source.label}.` : '';
     status =
       nega || payout < 0
@@ -1738,6 +1745,7 @@ function main(): void {
     shown = run;
     tally = run.phase === 'aiming' ? START_TALLY : null;
     hud.showSource(null);
+    openLastReceipt = null;
     audited = null;
     busy = false;
     status = '';
@@ -1822,12 +1830,14 @@ function main(): void {
     const cleared = shown.workshop ? shown.round : Math.max(0, shown.round - 1);
     let seals = 0;
     for (let r = 1; r <= cleared; r++) seals += sealsForRound(r);
+    const relics = relicChips(shown.relics);
     pauseModal = modals.open({
       title: 'Paused',
       className: 'modal-small modal-pause',
       body: pauseBody(
         {
           round: roundTitle(activeRound, shown.seed),
+          rule: ruleBadge(activeRound, shown.seed, audited, shown.dropIndex)?.detail,
           cash: shown.cash,
           seals,
           seed: shown.seed,
@@ -1836,6 +1846,8 @@ function main(): void {
         },
         {
           onResume: () => pauseModal?.close(),
+          onReceipt: openLastReceipt,
+          onRelics: relics.length ? () => openRelics(relics) : null,
           onToggleSpeed: () => {
             const next = settings.speed === 2 ? 1 : 2;
             changeSettings({ ...settings, speed: next });

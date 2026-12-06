@@ -6576,3 +6576,196 @@ body[data-phase='mint'] .bin-label {
 .bin-label {
   font-size: clamp(0.62rem, calc(var(--board-px, 390) * 0.052px), 1.98rem);
 }
+
+.hud-drop-count,
+.pause-run-details:empty {
+  display: none;
+}
+
+.pause-run-details {
+  display: flex;
+  gap: 8px;
+}
+
+.pause-rule {
+  font-size: 0.82rem;
+  color: var(--ink-2);
+}
+
+/* The aiming meter and the live equation share the middle of one mobile run toolbar. */
+@media (max-width: 959px) {
+  #app[data-screen='game'][data-phase='aiming'] {
+    max-width: none;
+
+    #hud-top {
+      padding: max(3px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) 3px
+        max(4px, env(safe-area-inset-left));
+      gap: 0;
+    }
+
+    .hud-bridge {
+      width: min(100%, 820px);
+      flex-direction: row;
+      align-items: center;
+      gap: 4px;
+      padding: 0 4px;
+    }
+
+    .hud-head,
+    .hud-left,
+    .hud-stats {
+      display: contents;
+    }
+
+    .rule-badge,
+    .tally-source,
+    .relic-tray,
+    .hud-bridge:not(:has(.meter.is-skip)) .tally {
+      display: none;
+    }
+
+    /* Keep announcements available to screen readers without resizing the cabinet. */
+    .hud-status {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .hud-ring {
+      width: 24px;
+      height: 24px;
+    }
+
+    .hud-quota-text {
+      min-width: 0;
+    }
+
+    .hud-quota-ink {
+      padding-inline: 4px;
+    }
+
+    .pips {
+      gap: 2px;
+    }
+
+    .pip {
+      width: 5px;
+      height: 5px;
+    }
+
+    .hud-drop-slot {
+      width: auto;
+      flex: 1 1 0;
+      min-width: 0;
+      margin: 0;
+      order: 2;
+    }
+
+    .meter {
+      min-height: 44px;
+      overflow: hidden;
+    }
+
+    .meter-marker {
+      width: 22px;
+      height: 22px;
+    }
+
+    .hud-bridge:has(.meter.is-skip) .hud-drop-slot {
+      flex: 0 0 44px;
+    }
+
+    .meter.is-skip :is(.meter-zones, .meter-run, .key-hint) {
+      display: none;
+    }
+
+    .meter-label {
+      font: 600 0.7rem var(--body);
+      letter-spacing: 0;
+    }
+
+    .hud-head .tally {
+      order: 1;
+      flex: 1 1 0;
+      width: auto;
+      min-width: 0;
+      gap: 2px;
+      white-space: nowrap;
+    }
+
+    .tally-cell {
+      min-width: 0;
+      padding: 3px;
+    }
+
+    .tally-value,
+    .tally-op {
+      font: 700 0.76rem/1.1 var(--mono);
+    }
+
+    .speed-btn {
+      order: 3;
+      min-width: 40px;
+      height: 44px;
+      padding: 0 4px;
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  #app[data-screen='game'][data-phase='aiming'] {
+    .hud-bridge {
+      gap: 3px;
+    }
+
+    .hud-pause {
+      width: 36px;
+    }
+
+    .hud-bridge:has(.meter.is-skip) .hud-cash,
+    .pips {
+      display: none;
+    }
+
+    .hud-drop-count {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font: 600 0.72rem var(--mono);
+    }
+
+    .hud-drop-count::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border: 1px solid var(--brass);
+      border-radius: 50%;
+    }
+
+    .hud-quota-ink {
+      padding-inline: 2px;
+      font-size: 0.68rem;
+      word-spacing: -0.22em;
+    }
+  }
+}
+
+/* At very narrow widths the round ring carries quota progress during playback. */
+@media (max-width: 389px) {
+  #app[data-screen='game'][data-phase='aiming'] .hud-bridge:has(.meter.is-skip) .hud-quota-text {
+    display: none;
+  }
+}
+
+@media (max-width: 959px) {
+  #app[data-screen='game'][data-phase='aiming'] .tally.is-long .tally-value {
+    font-size: 0;
+  }
+
+  #app[data-screen='game'][data-phase='aiming'] .tally.is-long .tally-value::after {
+    content: attr(data-short);
+    font-size: 0.72rem;
+  }
+}
