@@ -61,6 +61,11 @@ export function createHaptics(prefs: HapticsPrefs): Haptics {
           lastStrike = performance.now() + 300;
           vibrate([20, 20, 30, 20, 220]);
           break;
+        case 'shatter':
+          // The glass breaking: a crack and a scatter.
+          lastStrike = performance.now() + 100;
+          vibrate([30, 25, 12, 15, 12]);
+          break;
         case 'split':
         case 'stitchRelease':
           strike(28);
