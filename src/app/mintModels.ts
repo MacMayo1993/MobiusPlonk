@@ -223,12 +223,14 @@ export function mintSummary(state: MintState): string {
   return `Lv ${levelProgress(state.lifetime).level} · ${brassText(state.brass)} brass`;
 }
 
-/** The Contract button's line: where the saved Contract stands. */
+/** The run key's line: what a run is, or where the saved one stands. */
 export function contractHint(saved: RunState | null): string {
-  if (!saved) return '';
-  if (saved.phase === 'won') return 'Endless';
+  if (!saved) return `${ROUNDS.length} rounds · build the machine · beat the quota`;
+  if (saved.phase === 'won') return 'Run complete · Endless awaits';
   const round = saved.workshop ? saved.workshop.nextRound : saved.round;
-  return roundInfo(round).endless ? `Resume E${round - ROUNDS.length}` : `Resume R${round}`;
+  return roundInfo(round).endless
+    ? `Resume Endless ${round - ROUNDS.length}`
+    : `Resume round ${round} of ${ROUNDS.length}`;
 }
 
 /** The Mint's lines on the records screen. */

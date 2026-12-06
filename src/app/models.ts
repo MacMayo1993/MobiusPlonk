@@ -313,7 +313,7 @@ export function hintFor(run: RunState): string {
     return 'Crossings flip a disc and add chips and multiplier. Edge chutes and Seam Magnets send discs through the rails.';
   }
   if (run.relics.length === 0) {
-    return 'Relics act on every drop for the rest of the Contract. A Twisted Ribbon makes each crossing worth far more.';
+    return 'Relics act on every drop for the rest of the run. A Twisted Ribbon makes each crossing worth far more.';
   }
   if (run.placements.length <= 3) {
     return 'Take the free draft part at every workshop: each part adds to every drop that touches it.';
@@ -334,7 +334,7 @@ export function endModel(run: RunState): EndModel {
   if (run.phase === 'won') {
     return {
       won: true,
-      headline: 'Contract complete',
+      headline: 'Run complete',
       detail: `${run.roundsCleared} rounds cleared in ${run.stats.drops} drops. The board is yours to push further.`,
       stats,
       hint: null,
@@ -343,7 +343,7 @@ export function endModel(run: RunState): EndModel {
   }
   return {
     won: false,
-    headline: info.endless ? 'Endless run over' : 'Contract lost',
+    headline: info.endless ? 'Endless run over' : 'Run lost',
     detail: `${roundTitle(run.round)}: ${score(run.roundScore)} of ${score(info.quota)}.`,
     stats,
     hint: hintFor(run),
@@ -359,12 +359,12 @@ export function recordRows(records: Records, fresh: readonly string[] = []): Sta
         ? roundInfo(records.bestRound).name
         : `Round ${records.bestRound}`;
   return [
-    { label: 'Contracts started', value: String(records.contracts) },
-    { label: 'Contracts won', value: String(records.wins) },
+    { label: 'Runs started', value: String(records.contracts) },
+    { label: 'Runs won', value: String(records.wins) },
     { label: 'Best drop', value: score(records.bestDrop), fresh: fresh.includes('bestDrop') },
     { label: 'Furthest round', value: round, fresh: fresh.includes('bestRound') },
     {
-      label: 'Best Contract total',
+      label: 'Best run total',
       value: score(records.bestTotal),
       fresh: fresh.includes('bestTotal'),
     },
@@ -374,7 +374,7 @@ export function recordRows(records: Records, fresh: readonly string[] = []): Sta
 
 /** A one-line summary of a saved run for the Continue button. */
 export function savedSummary(run: RunState): string {
-  if (run.phase === 'won') return 'Contract complete · Endless awaits';
+  if (run.phase === 'won') return 'Run complete · Endless awaits';
   const round = run.workshop ? run.workshop.nextRound : run.round;
   const where = run.workshop ? `Workshop before ${roundTitle(round)}` : roundTitle(round);
   return `${where} · ${money(run.cash)}`;

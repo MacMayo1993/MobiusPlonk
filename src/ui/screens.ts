@@ -19,6 +19,7 @@ import {
 } from '../core/index.ts';
 import { itemArt, type WorkshopItem } from './workshopArt.ts';
 import { button, el, money, score } from './dom.ts';
+import { RUN_NAME } from './mint.ts';
 
 /** Bodies for the dialogs: settings, help and codex, records, pause, and the end of a Contract. */
 
@@ -213,7 +214,7 @@ function rulesSection(): HTMLElement {
   );
   item(
     'Rounds',
-    `A Contract is ${ROUNDS.length} rounds with rising quotas and ${ECONOMY.dropsPerRound} drops each. Reach the quota to clear the round: you are paid ${money(ECONOMY.clearCash)} plus ${money(ECONOMY.cashPerUnusedDrop)} for every drop you did not need. Run out of drops and the Contract is lost.`,
+    `A ${RUN_NAME} is ${ROUNDS.length} rounds with rising quotas and ${ECONOMY.dropsPerRound} drops each. Reach the quota to clear the round: you are paid ${money(ECONOMY.clearCash)} plus ${money(ECONOMY.cashPerUnusedDrop)} for every drop you did not need. Run out of drops and the run is lost.`,
   );
   item(
     'Workshop',
@@ -299,7 +300,7 @@ function mintSection(): HTMLElement {
   );
   item(
     'Brass',
-    `A drop pays its score × the chip's value ÷ ${MINT.pointsPerBrass}, doubled if the chip crossed the seam. Brass buys chips, rack slots, a faster hopper, Polish and Night shift. Contract clears pay seals. Open the seal shop in the Mint to buy disc stamps, finishes or two hours of double discs.`,
+    `A drop pays its score × the chip's value ÷ ${MINT.pointsPerBrass}, doubled if the chip crossed the seam. Brass buys chips, rack slots, a faster hopper, Polish and Night shift. Clearing rounds in a run pays seals. Open the seal shop in the Mint to buy disc stamps, finishes or two hours of double discs.`,
   );
   item(
     'Merging',
@@ -311,7 +312,7 @@ function mintSection(): HTMLElement {
   );
   item(
     'While you are away',
-    `When the Mint is closed, or you are in a Contract, the hopper keeps going at ${MINT.away.efficiencyMilli / 10}% of its pace for up to ${MINT.away.capHours} hours. Night shift adds an hour a level. Collect it when you come back.`,
+    `When the Mint is closed, or you are on a run, the hopper keeps going at ${MINT.away.efficiencyMilli / 10}% of its pace for up to ${MINT.away.capHours} hours. Night shift adds an hour a level. Collect it when you come back.`,
   );
   return section;
 }
@@ -376,6 +377,27 @@ export function recordsBody(rows: readonly StatRow[]): HTMLElement {
   return body;
 }
 
+export interface MintMenuHandlers {
+  onHelp(): void;
+  onSettings(): void;
+  onRecords(): void;
+  onTitle(): void;
+}
+
+/** Behind the Mint's menu button: everything the title screen no longer carries. */
+export function mintMenuBody(handlers: MintMenuHandlers): HTMLElement {
+  const body = el('div', 'modal-body mint-menu-list');
+  const help = button('How to play', 'btn btn-wide', () => handlers.onHelp());
+  help.dataset.autofocus = '';
+  body.append(
+    help,
+    button('Settings', 'btn btn-wide', () => handlers.onSettings()),
+    button('Records', 'btn btn-wide', () => handlers.onRecords()),
+    button('Title screen', 'btn btn-wide', () => handlers.onTitle()),
+  );
+  return body;
+}
+
 export interface PauseHandlers {
   onResume(): void;
   onHelp(): void;
@@ -398,7 +420,7 @@ export function pauseBody(summary: string, handlers: PauseHandlers): HTMLElement
     resume,
     row,
     button('Save and go to the Mint', 'btn btn-wide', () => handlers.onMenu()),
-    button('Abandon Contract', 'btn btn-wide btn-danger-quiet', () => handlers.onAbandon()),
+    button('Abandon run', 'btn btn-wide btn-danger-quiet', () => handlers.onAbandon()),
   );
   return body;
 }
@@ -435,7 +457,7 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
     endless.dataset.autofocus = '';
     actions.append(endless);
   }
-  const fresh = button('New Contract', model.canEndless ? 'btn' : 'btn btn-primary', () =>
+  const fresh = button('New run', model.canEndless ? 'btn' : 'btn btn-primary', () =>
     handlers.onNewContract(),
   );
   if (!model.canEndless) fresh.dataset.autofocus = '';
@@ -474,7 +496,7 @@ export function contractBody(saved: string | null, handlers: ContractChoiceHandl
     resume.dataset.autofocus = '';
     actions.append(resume);
   }
-  const fresh = button('New Contract', saved ? 'btn btn-wide' : 'btn btn-primary btn-wide', () =>
+  const fresh = button('New run', saved ? 'btn btn-wide' : 'btn btn-primary btn-wide', () =>
     handlers.onNewContract(),
   );
   if (!saved) fresh.dataset.autofocus = '';

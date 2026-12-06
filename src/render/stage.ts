@@ -73,11 +73,12 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const backdrop = backdropTexture();
   scene.background = backdrop;
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  // A sharper environment (less pre-blur) so metal shows the room's lights as crisp shapes.
+  const environment = pmrem.fromScene(new RoomEnvironment(), 0.015).texture;
   scene.environment = environment;
   // A daylit room: the environment carries most of the light, so enamel reads pale and brass
   // has a room to reflect.
-  scene.environmentIntensity = 0.85;
+  scene.environmentIntensity = 0.9;
   pmrem.dispose();
 
   // Key: warm, high and to the left, so pegs and discs throw shadows down and to the right.
@@ -95,7 +96,9 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   // Fill from behind, so the band behind the glass is not in shade.
   const rim = new THREE.DirectionalLight(0xfff8ee, 0.9);
   rim.position.set(4, 3, -7);
-  scene.add(key, key.target, rim, new THREE.HemisphereLight(0xfffaf2, 0xcfc4b0, 0.7));
+  // Little flat fill: the hemisphere lit every side of every object equally, which is the
+  // flat, shadowless look of a cartoon. Form now comes from the key, the rim and reflections.
+  scene.add(key, key.target, rim, new THREE.HemisphereLight(0xfffaf2, 0x1a1b20, 0.28));
 
   const camera = new THREE.PerspectiveCamera(FOV_DEGREES, 1, 0.1, 80);
 

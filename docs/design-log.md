@@ -6,6 +6,106 @@ two disagree.
 
 ## 2026-12-05
 
+### Nine rows (rules 0.12.0)
+
+The starter cabinet grows from the prototype's seven rows (45 pegs, 680 tall) to nine (58 pegs,
+804 tall), so the board fills a portrait phone and a rising disc has a longer climb. The two new
+rows go at the bottom, so peg ids 0–44 are unchanged and saved placements keep their sockets; the
+bins move down with them, keeping the same clearance. `PROTOTYPE_CABINET` stays at seven rows for
+harness comparisons.
+
+Balance (`npm run balance --seeds 200`): median opening payouts on the four centre chutes rose
+from 269–317 to 364–524 (about ×1.49), contacts about ×1.35; the two edge chutes are unchanged.
+Round quotas are scaled ×1.4, rounded to the nearest 50 (500, 1200, 2100, 4750, 10500, 12600,
+15400, 18900, 23100, 28000), a little under the measured lift because bins and cash do not grow
+with the board. Endless 1 follows at 60200.
+
+### A Rift is a two-second spell, not a wipeout (rules 0.12.0)
+
+A Rift used to cost three times over: the touch halved the multiplier, the disc was sent on a
+forced dive, and every point it scored for the rest of the drop, bin included, went into a
+separate debit tally that settlement subtracted, often leaving the drop negative. One unlucky
+pull turned the player's own parts against them.
+
+- The touch costs nothing. The dive stays.
+- The negadisc is dark for **240 ticks (2 s)** counted from the crossing back in, so the distance
+  to the rail never eats the timer. While dark, its gains become losses on the one live tally:
+  +chips and +mult are subtracted, a multiplier above 1 divides. Losses stay losses. The tally
+  floors at zero, so a Rift can cost a drop its points but never take it below zero.
+- After the spell it scores normally again, including its bin.
+- Grounding Strap ends the spell at the far rail (0 s). A splitter twin born dark gets the rest
+  of its parent's spell.
+- The separate Rift debit tally and the "After Rift −N" HUD label are gone; the live payout shows
+  the loss directly. Tracks carry `negadisc` spells (`from`, `until`) for playback.
+
+### Objects are lit, not painted
+
+The cabinet's objects read as toys. Metals were half paint (metalness 0.72, roughness 0.55), so
+the pins were evenly lit white beads; chips lit themselves with an emissive copy of their print
+and had a highlight painted into the texture; shadows were tinted; a flat hemisphere fill lit
+every side of everything; and the cover pane laid a 14% white veil over the board.
+
+- **Metals are fully metallic** with tool marks as roughness maps: turned steel pins (concentric
+  rings on a shallow domed head), brushed lacquered brass for blades, lips, inlays and bezels.
+- **Chips** have no emissive and no painted highlight. Satin enamel under a thin lacquer, print
+  embossed through a bump map, a lit ceramic nick.
+- **Bin cells are coloured glass**: transmission with attenuation in the payout colour, so the
+  board shows through and the tint deepens with thickness. The painted diagonal streaks are down
+  to a faint reflection.
+- **The case** is powder-coated (a bump grain, no added sheen) with radiused edges on the caps and
+  rail housings.
+- **Light**: hemisphere fill 0.7 → 0.28 with a dark ground, a sharper environment for crisper
+  reflections, neutral shadows under pins and chips, the cover pane at 0.05 opacity.
+- **The band** is enamel under the same light lacquer as the chips.
+
+### Quiet chrome, struck figures
+
+The interface had every control in an ink rim with a hard bottom edge, the display face at
+800–900 on about thirty-five word labels, saturated fills in the HUD, cream gradients in dialog
+heads and cards, and overshooting motion everywhere. It read as generated. A redline pass (after
+the unslop method by @heydamir, CC BY 4.0) keeps the board as the one bright thing and makes the
+chrome around it quiet. This supersedes the rims, hard edges and punch motion of the entry below;
+its bin cells, gold total and ribbed interior stand.
+
+- **Type.** Big Shoulders is for numbers only (round, bins, tally, quota, brass, stats), at 600.
+  Every word is Archivo at 400–600: dialog titles, the Drop and Mint keys, card and item names,
+  banners, the end headline. Counts and meta (stats, quota, rates, levels) are mono. Labels are
+  0.75rem minimum.
+- **Surfaces.** Keys, chutes, meter, switches and tabs are paper with an ink hairline at 12–22%.
+  One ink key per screen is the action. Dialogs, toasts, banners and the upgrade drawer float on
+  a soft neutral shadow. No gradients on cards, item details, dialog heads or toasts; no tilted
+  stamps.
+- **The tally** is paper cells with chips printed in cobalt and the multiplier in vermilion; only
+  what the drop pays sits on gold.
+- **Bins and popups** are solid colour tags with no rim, edge or text shadow. Words over the board
+  are set in Archivo; figures stay struck.
+- **Motion.** One curve, `cubic-bezier(0.22, 1, 0.36, 1)`. Popups and the total fade and rise; a
+  bin hit or changed figure lifts 3–4px; a press scales to 0.98. The wordmark flip plays once on
+  arrival instead of looping every nine seconds.
+- **Copy.** No exclamations ("Negadisc", "New best drop."), "non-orientable" on a first crossing
+  became "Face flipped", the copy-stamp glyph became "Copied", "Seals · 0" became "0 seals", and
+  the arrow after "Enter the Mint" went. The house-claimed bin marker is a dot, not ◆. Arrows that
+  mean "from → to" in upgrade text stay.
+
+### Scoring is struck, not captioned
+
+A hit was a 0.72rem caption, the bins were a deeper shade of their own pale tint, and a drop
+ended with no verdict on the board at all. Everything that pays now uses one build — white display
+figures on a solid payout colour, an ink rim and a hard bottom edge, the same build as a key.
+
+- **Bins** are solid cobalt, vermilion and green plaques sized to the viewport, over cells carried
+  most of the way to the payout colour (0.56 → 0.82) at a higher rest opacity (0.40 → 0.55), with
+  a thicker strip. A landing strikes the plaque: it jumps and settles.
+- **Popups** are plaques too, 1.15rem (1.75rem for bins and rail arrivals). They punch in
+  oversized and settle before rising, so a hit reads as an impact.
+- **The drop's total** is struck large in gold over the middle of the board when the last chip
+  lands (red for a negadisc), and the camera gives a short shake. Contracts only; the Mint stays
+  calm.
+- **The HUD readout** is built like keys, figures up to 2.5rem, the payout cell in the same gold,
+  and its bump is harder than a counter's elsewhere.
+- **The interior floor and ceiling are ribbed**, the ribs running front to back so perspective fans
+  them into diagonals; laid at 45° they foreshortened into hairlines the frosted glass blurred out.
+
 ### A round's chips stay in the bins
 
 A chip used to vanish the moment the next drop launched, so the board forgot the round as it

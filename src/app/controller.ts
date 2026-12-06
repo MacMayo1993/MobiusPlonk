@@ -109,7 +109,7 @@ export function createController(mint: MintController): Controller {
       if (readText(SAVE_KEY) !== savedText)
         return {
           state: current,
-          rejected: 'Contract changed in another tab. Reopen it from the Mint.',
+          rejected: 'This run changed in another tab. Reopen it from the Mint.',
           newRecords: [],
         };
       const result = step(current, command);

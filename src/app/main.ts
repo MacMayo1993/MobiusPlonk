@@ -60,19 +60,20 @@ import { mountAnnouncer } from '../ui/announce.ts';
 import { money, score } from '../ui/dom.ts';
 import { mountHud } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
-import { awayBody, mountMint, type UpgradeId } from '../ui/mint.ts';
+import { awayBody, mountMint, RUN_NAME, type UpgradeId } from '../ui/mint.ts';
 import { confirm, createModalHost, type Modal } from '../ui/modal.ts';
 import {
   contractBody,
   endBody,
   helpBody,
+  mintMenuBody,
   pauseBody,
   recordsBody,
   settingsBody,
 } from '../ui/screens.ts';
 import { mountScreenFlash } from '../ui/screenFlash.ts';
-import '@fontsource-variable/big-shoulders/wght.css';
-import '@fontsource-variable/archivo/wght.css';
+import '@fontsource-variable/unbounded/wght.css';
+import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/archivo/wght-italic.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
 import '../ui/styles.css';
@@ -86,7 +87,6 @@ import {
   awayModel,
   mintModel,
   mintRecordRows,
-  mintSummary,
 } from './mintModels.ts';
 import {
   candidateSockets,
@@ -323,7 +323,21 @@ function main(): void {
   bottom.append(aim.element, workshop.panel, workshop.placeBar);
 
   const mintView = mountMint({
-    onMenu: () => showMenu(),
+    onMenu: () => {
+      const modal = modals.open({
+        title: 'Menu',
+        className: 'modal-small',
+        body: mintMenuBody({
+          onHelp: () => openHelp(),
+          onSettings: () => openSettings(),
+          onRecords: () => openRecords(),
+          onTitle: () => {
+            modal.close();
+            showMenu();
+          },
+        }),
+      });
+    },
     onBuyChip: () => mintCommand({ type: 'buyChip' }, 'buy'),
     onMergeBest: () => {
       const pair = findMerge({ ...mint.state(), lifetime: shownLifetime() }, airborneSlots());
@@ -349,12 +363,7 @@ function main(): void {
   document.getElementById('hud-top')!.append(mintView.top);
   bottom.append(mintView.bottom);
 
-  const menu = mountMenu(app, {
-    onEnter: () => enterMint(),
-    onHelp: () => openHelp(),
-    onSettings: () => openSettings(),
-    onRecords: () => openRecords(),
-  });
+  const menu = mountMenu(app, { onEnter: () => enterMint() });
 
   // Rendering the DOM from state
   const pendingPart = (): PartId | null =>
@@ -629,7 +638,7 @@ function main(): void {
         ? `Negadisc payout −${score(Math.abs(payout))}.${taxed}`
         : `Drop paid ${score(payout)}.${taxed}`;
     if (newRecords.includes('bestDrop')) {
-      status += ' New best drop!';
+      status += ' New best drop.';
       announcer.toast(`New best drop: ${score(payout)}`);
     }
     const info = roundInfo(shown?.round ?? after.round);
@@ -656,7 +665,7 @@ function main(): void {
       sound.cue('win');
       await announcer.banner({
         kicker: `All ${ROUNDS.length} rounds`,
-        title: 'Contract complete',
+        title: 'Run complete',
         detail: `${score(after.stats.totalScore)} points · ${rewardLabel}`,
         tone: 'won',
         duration: 2200,
@@ -1110,7 +1119,7 @@ function main(): void {
     sound.unlock();
     const saved = controller.savedRun();
     const modal = modals.open({
-      title: 'Contract',
+      title: RUN_NAME,
       className: 'modal-small',
       body: contractBody(saved ? savedSummary(saved) : null, {
         onContinue: () => {
@@ -1179,8 +1188,8 @@ function main(): void {
     if (saved && saved.phase !== 'won') {
       const ok = await confirm(
         modals,
-        'Start a new Contract?',
-        `Your saved Contract (${savedSummary(saved)}) will be lost.`,
+        'Start a new run?',
+        `Your saved run (${savedSummary(saved)}) will be lost.`,
         'Start new',
         true,
       );
@@ -1202,7 +1211,7 @@ function main(): void {
     shown = null;
     busy = false;
     demoWait = 0.4;
-    menu.show({ mint: mintSummary(mint.state()) });
+    menu.show();
     render();
   }
 
@@ -1230,7 +1239,7 @@ function main(): void {
   async function abandon(): Promise<void> {
     const ok = await confirm(
       modals,
-      'Abandon this Contract?',
+      'Abandon this run?',
       'The run ends now and its save is deleted. Records you set are kept.',
       'Abandon',
       true,
@@ -1269,7 +1278,7 @@ function main(): void {
     const model = endModel(run);
     const token = generation;
     modals.open({
-      title: model.won ? 'Victory' : 'Contract over',
+      title: model.won ? 'Victory' : 'Run over',
       className: `modal-end ${model.won ? 'is-won' : 'is-lost'}`,
       dismissable: false,
       body: endBody(model, {

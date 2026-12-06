@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import {
   AIM,
@@ -25,7 +26,7 @@ import { SLAB_Z, type CabinetFrame } from './coords.ts';
 import { CHIP_GROW, DISC_Z } from './discsView.ts';
 import { createPegFlares } from './fx/pegFlares.ts';
 import { createPegMarks, type PegMark } from './fx/pegMarks.ts';
-import { brassMaterial, caseMaterial } from './materials.ts';
+import { brassMaterial, caseMaterial, steelMaterial } from './materials.ts';
 import {
   FACE_GLOW,
   HAZARD_COLORS,
@@ -88,6 +89,8 @@ export interface CabinetView {
   /** The colour a peg glows in: its part's colour, or brass. */
   pegGlow(pegId: number): number;
   binPosition(row: BinRow, index: number): THREE.Vector3;
+  /** The bin's payout colour, for the light its landing throws on the screen. */
+  binLight(row: BinRow, index: number): number;
   /** Workshop placement: a ring on every socket the part can go to; null hides them. */
   setSockets(marks: readonly SocketMark[] | null): void;
   /** Preview a placement on these sockets in the part's colour; [] clears it. */
@@ -121,8 +124,15 @@ interface Bin {
   target: boolean;
   readonly tile: THREE.MeshStandardMaterial;
   readonly centre: THREE.Vector3;
+  /** The payout colour the glass lights up in when a chip lands. */
+  readonly light: number;
   glow: number;
 }
+
+/** A landing lights the bin's glass from inside in its payout colour, then fades. */
+const BIN_FLASH = 1.4;
+const _binLight = new THREE.Color();
+const _binMark = new THREE.Color();
 
 /** Thickness of the frame outside each rail, in world units. */
 export const RAIL_HOUSING = 0.11;
@@ -137,6 +147,22 @@ export const CASE_FRONT = 0.3;
 const COVER_Z = 0.22;
 /** How far the case stands proud of the board top and bottom; the band's casing matches it. */
 export const CASE_RIM = 0.16;
+/**
+ * How far back the band's loop runs, from the case to its far straight. At 13 the far straight
+ * shrank to half the board in perspective, so the loop read as running impossibly far back
+ * behind a shallow case. At 6 the far straight's lower edge sits just under the bottom peg row,
+ * as asked; its upper edge then runs behind the top bins (9.5 put it on the gold bars, but the
+ * lower edge rose above the bottom pegs).
+ */
+export const LOOP_DEPTH = 6;
+/**
+ * Front face of the enclosure's back wall, for a board of this half-height. At the twist the
+ * band's width turns to point along z, so it reaches its half-width (the board's) past the far
+ * straight, and its casing CASE_RIM more; the wall clears both, or the band would cut through it.
+ */
+export function backWallZ(halfHeight: number): number {
+  return (CASE_FRONT + CASE_BACK) / 2 - LOOP_DEPTH - (halfHeight + CASE_RIM) - 0.3;
+}
 /** Thickness of the glass board; its front face is z = 0. */
 export const GLASS = 0.14;
 /** Opacity of the printing on the glass, and of a bin's tint, at rest. */
@@ -144,11 +170,22 @@ const ETCH_REST = 0.85;
 /**
  * The glass at rest: translucent rather than milky-opaque, so the slab reads as ruled glass with
  * the band's colour sitting behind it, and the pins sit on a surface instead of a white plate.
- * A ride still raises transmission to 1, so the crossing shows through as before.
+ * A ride still raises transmission to 1, so the crossing shows through as before. At 0.3 the
+ * enclosure's grey interior read as plain white at rest, and the ride's jump to clear was abrupt;
+ * at 0.55 the interior and band show softly all the time and the ride is a brightening, not a cut.
  */
-const GLASS_MILK = 0.3;
+const GLASS_MILK = 0.55;
 const GLASS_ROUGH = 0.26;
-const BIN_REST = 0.4;
+/**
+ * The glass's colour at rest. White, its frosting is lit by the whole room at about twice full
+ * strength and saturates: the band's colours still added on top, but the dark interior added
+ * nothing and read as plain white, then snapped to black when a ride cleared the glass. Grey
+ * frosting lets the interior show through as grey. three.js scales the transmitted light by the
+ * same colour, so a ride lerps it back to white and the crossing still shows at full colour.
+ */
+const GLASS_TINT = new THREE.Color(0xb4b6ba);
+const WHITE = new THREE.Color(0xffffff);
+const BIN_REST = 0.55;
 
 const BIN_LIGHT: Record<BinSpec['effect']['kind'], number> = {
   mult: FACE_GLOW[1],
@@ -204,7 +241,7 @@ export function createCabinetView(
   // while a chip rides the band, so the ride shows through. Transmission shows what is behind
   // (the band, opaque); the glass writes no depth so washes behind it still draw over it.
   const glassMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
+    color: GLASS_TINT.clone(),
     metalness: 0,
     roughness: GLASS_ROUGH,
     transmission: GLASS_MILK,
@@ -239,19 +276,16 @@ export function createCabinetView(
   sheen.renderOrder = 11;
   root.add(etch, sheen);
 
-  // A wash of colour on the wall behind the band for a crossing, in the colour of the face
-  // that left. It sits behind the band, so the band stands out against it.
+  // A wash of colour on the enclosure's back wall for a crossing, in the colour of the face
+  // that left. It sits behind the band, so the band stands out against it. Sized to the wall,
+  // which closes the box: anything larger would be hidden by the floor and ceiling anyway.
   const backGlowMaterial = wash(FACE_GLOW[0], 0);
   const backGlow = new THREE.Mesh(
-    // Scaled with the distance it moved: it sat at z = -4.2 and now sits behind the band's far
-    // straight, so at the old size it read as a rectangle hanging in the room during a ride
-    // rather than as a wash behind everything.
-    new THREE.PlaneGeometry(boardWidth * 4.6, boardHeight * 3.2),
+    new THREE.PlaneGeometry(boardWidth * 1.4, boardHeight * 1.1),
     backGlowMaterial,
   );
-  // Behind the band's far straight, which now runs well back; in front of it the glow would
-  // wash the loop out instead of sitting behind it.
-  backGlow.position.z = -15;
+  // Just in front of the wall, clear of it rather than on it.
+  backGlow.position.z = backWallZ(halfHeight) + 0.03;
   backGlow.renderOrder = 4;
   root.add(backGlow);
 
@@ -259,7 +293,8 @@ export function createCabinetView(
   const capWidth = boardWidth + 2 * RAIL_HOUSING;
   const caseDepth = CASE_FRONT - CASE_BACK;
   const caseZ = (CASE_FRONT + CASE_BACK) / 2;
-  const capGeometry = new THREE.BoxGeometry(capWidth, CASE_RIM, caseDepth);
+  // Moulded parts have radiused edges; a box's knife edges are what make a model read as CG.
+  const capGeometry = new RoundedBoxGeometry(capWidth, CASE_RIM, caseDepth, 3, 0.025);
   const inlayGeometry = new THREE.BoxGeometry(capWidth, 0.014, 0.012);
   for (const sign of [1, -1]) {
     const cap = shadowed(new THREE.Mesh(capGeometry, casePlate), true);
@@ -284,7 +319,13 @@ export function createCabinetView(
 
   // Rails: enamel housings with an inked groove down the inner face. The groove is where a disc
   // leaves the board for the band, and it flares in the face colour when one goes through.
-  const housingGeometry = new THREE.BoxGeometry(RAIL_HOUSING, boardHeight + 0.32, caseDepth);
+  const housingGeometry = new RoundedBoxGeometry(
+    RAIL_HOUSING,
+    boardHeight + 0.32,
+    caseDepth,
+    3,
+    0.025,
+  );
   const slotGeometry = new THREE.PlaneGeometry(0.03, boardHeight);
   const haloGeometry = new THREE.PlaneGeometry(0.9, boardHeight);
   // Sample only the glow texture's middle row: a horizontal falloff the full height of the rail.
@@ -314,7 +355,9 @@ export function createCabinetView(
     metalness: 0,
     roughness: 0.05,
     transparent: true,
-    opacity: 0.14,
+    // Clear glass is read from its reflections, not from a veil: at 0.14 the pane laid a white
+    // film over the whole board, lifting every black and flattening every highlight.
+    opacity: 0.05,
     clearcoat: 1,
     clearcoatRoughness: 0.03,
     ior: 1.5,
@@ -384,24 +427,27 @@ export function createCabinetView(
     [0.82, crownZ * 0.74],
     [1, crownZ * 0.8],
     [1, crownZ * 0.93],
-    [0.88, crownZ],
-    [0, crownZ],
+    [0.9, crownZ],
+    // A shallow dome on the head, so its highlight moves across it as the camera sways rather
+    // than the whole flat face lighting at once.
+    [0.6, crownZ * 1.03],
+    [0, crownZ * 1.045],
   ];
   const postGeometry = new THREE.LatheGeometry(
     profile.map(([r, h]) => new THREE.Vector2(r! * capRadius, h!)),
-    40,
+    48,
   );
   postGeometry.rotateX(Math.PI / 2);
   // The pins have their own metal: steel, tinted back to brass per instance where a peg carries
   // something. The cap inlay and the bin blades keep the shared brass.
-  const pinMetal = brassMaterial();
+  const pinMetal = steelMaterial();
   pinMetal.color.setHex(PIN_STEEL);
   const posts = shadowed(new THREE.InstancedMesh(postGeometry, pinMetal, pegs.length));
   // The transparent glass doesn't receive shadow maps. Lay the posts' soft shadows
   // down and right, away from the stage key, in one draw call for the whole board.
   const shadows = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(1, 1),
-    wash(0x3a2a18, 0.52, shadowTexture()),
+    wash(0x050506, 0.5, shadowTexture()),
     pegs.length,
   );
   shadows.renderOrder = 12;
@@ -418,11 +464,15 @@ export function createCabinetView(
   const jewels = shadowed(
     new THREE.InstancedMesh(
       jewelGeometry,
+      // Enamel jewels: glossy, with a glassier specular than paint so they catch pin-point
+      // highlights the way a cabochon does.
       new THREE.MeshPhysicalMaterial({
         color: 0xffffff,
-        roughness: 0.15,
+        roughness: 0.18,
+        ior: 1.6,
+        specularIntensity: 1,
         clearcoat: 1,
-        clearcoatRoughness: 0.04,
+        clearcoatRoughness: 0.03,
       }),
       pegs.length,
     ),
@@ -658,16 +708,17 @@ export function createCabinetView(
   for (const peg of pegs) placePeg(peg.id);
   refreshPegs();
 
-  // Bins: tinted glass cells between brass blades, a coloured strip along the far edge of
-  // each, and DOM labels.
+  // Bins: tinted glass cells between brass blades, each with a DOM label. No strip along the
+  // floor: the colour lives in the glass, and a landing lights it from inside.
   const binWidth = len(playWidth(cabinet) / cabinet.bins.length);
   const bins: Record<BinRow, Bin[]> = { top: [], bottom: [] };
-  const reflection = wash(0xffffff, 0.85, slabReflectionTexture());
+  // The painted diagonal streaks are a cartoon's shorthand for glass. Kept only as a faint
+  // window reflection; the glass reads from its real specular and transmission now.
+  const reflection = wash(0xffffff, 0.22, slabReflectionTexture());
   const addBinRow = (row: BinRow, specs: readonly BinSpec[], top: number, bottom: number): void => {
     const height = len(bottom - top);
     const centreY = toWorld(0, (top + bottom) / 2).y;
     const mouthY = toWorld(0, row === 'bottom' ? top : bottom).y;
-    const floorY = toWorld(0, row === 'bottom' ? bottom : top).y;
     const inward = row === 'bottom' ? 1 : -1;
     const bladeGeometry = new THREE.BoxGeometry(0.026, height, 0.13);
     // Cut corners and polished bevels catch the room light even from straight on.
@@ -700,14 +751,27 @@ export function createCabinetView(
       depthWrite: false,
     });
     const reflectionGeometry = new THREE.PlaneGeometry(2 * w, 2 * h);
-    const stripGeometry = new THREE.PlaneGeometry(binWidth - 0.16, 0.042);
     specs.forEach((bin, i) => {
       const x = -halfWidth + (i + 0.5) * binWidth;
       const light = BIN_LIGHT[bin.effect.kind];
+      // Carried most of the way to the payout colour: at 0.56 every cell was the same pale
+      // tint, and the label in a deeper shade of that tint vanished into it.
+      // Coloured glass, not a pastel film: the colour comes from absorption through the cell's
+      // thickness (attenuation), so it is deeper where the glass is thicker and the board shows
+      // through it, with a clear specular on the face.
+      const tint = new THREE.Color(0xc0e8ea).lerp(new THREE.Color(light), 0.82);
       const tile = new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color(0xc0e8ea).lerp(new THREE.Color(light), 0.56),
+        color: tint,
+        metalness: 0,
+        roughness: 0.06,
+        transmission: 0.55,
+        thickness: 0.2,
+        ior: 1.5,
+        attenuationColor: new THREE.Color(light),
+        attenuationDistance: 0.35,
+        specularIntensity: 1,
         clearcoat: 1,
-        roughness: 0.12,
+        clearcoatRoughness: 0.04,
         transparent: true,
         opacity: BIN_REST,
         depthWrite: false,
@@ -718,22 +782,20 @@ export function createCabinetView(
       const glint = new THREE.Mesh(reflectionGeometry, reflection);
       glint.position.set(x, centreY, SLAB_Z + 0.001);
       glint.renderOrder = 13;
-      const strip = new THREE.MeshBasicMaterial({ color: light });
-      const stripMesh = new THREE.Mesh(stripGeometry, strip);
-      stripMesh.position.set(x, floorY + inward * 0.06, SLAB_Z + 0.002);
       const label = document.createElement('div');
       label.className = `bin-label bin-${bin.effect.kind}`;
       label.textContent = bin.label;
       const tag = new CSS2DObject(label);
-      tag.position.set(0, -inward * height * 0.18, SLAB_Z - bevel + 0.004);
+      tag.position.set(0, -inward * height * 0.08, SLAB_Z - bevel + 0.004);
       panel.add(tag);
-      root.add(panel, glint, stripMesh);
+      root.add(panel, glint);
       bins[row].push({
         tile,
         label,
         lit: false,
         target: false,
         centre: new THREE.Vector3(x, centreY, DISC_Z),
+        light,
         glow: 0,
       });
       if (i > 0) {
@@ -909,8 +971,7 @@ export function createCabinetView(
           bin.lit = lit.includes(slab);
           bin.label.classList.toggle('mirror-slab', bin.target);
           bin.label.classList.toggle('house-slab', bin.lit);
-          bin.tile.emissive.setHex(bin.target ? 0xe6af28 : bin.lit ? 0x48bba0 : 0);
-          bin.tile.emissiveIntensity = bin.target ? 0.65 : 0.32;
+          // The emissive itself is set each frame in update, mixed with any landing flash.
         });
       }
     },
@@ -990,7 +1051,12 @@ export function createCabinetView(
     },
     flashBin(row, index) {
       const bin = bins[row][index];
-      if (bin) bin.glow = 1;
+      if (!bin) return;
+      bin.glow = 1;
+      // Restart the label's strike animation (reflow between removing and re-adding the class).
+      bin.label.classList.remove('is-hit');
+      void bin.label.offsetWidth;
+      bin.label.classList.add('is-hit');
     },
     setBacklight(amount) {
       backlight = amount;
@@ -998,6 +1064,7 @@ export function createCabinetView(
     pegPosition: (pegId) => pegPositions[pegId]!,
     pegGlow: pegGlowHex,
     binPosition: (row, index) => bins[row][index]?.centre ?? new THREE.Vector3(),
+    binLight: (row, index) => bins[row][index]?.light ?? 0xffffff,
     setSockets(next) {
       marks = next ?? [];
       sockets.count = marks.length;
@@ -1070,6 +1137,15 @@ export function createCabinetView(
             1,
             BIN_REST + bin.glow * 0.45 + (bin.target ? 0.2 : bin.lit ? 0.1 : 0),
           );
+          // At rest, a part's mark (gold target, green house claim) or nothing; on a landing,
+          // the payout colour lights the glass from inside and fades back to the mark.
+          const markHex = bin.target ? 0xe6af28 : bin.lit ? 0x48bba0 : 0x000000;
+          const markStrength = bin.target ? 0.65 : bin.lit ? 0.32 : 0;
+          const flash = bin.glow * bin.glow;
+          _binMark.setHex(markHex).multiplyScalar(markStrength);
+          _binLight.setHex(bin.light).multiplyScalar(flash * BIN_FLASH);
+          bin.tile.emissive.copy(_binMark).add(_binLight);
+          bin.tile.emissiveIntensity = 1;
         }
       }
 
@@ -1080,6 +1156,7 @@ export function createCabinetView(
       glassMaterial.emissive.copy(lastExit).multiplyScalar(0.03 * backlight);
       glassMaterial.transmission = GLASS_MILK + (1 - GLASS_MILK) * backlight;
       glassMaterial.roughness = GLASS_ROUGH * (1 - 0.7 * backlight);
+      glassMaterial.color.copy(GLASS_TINT).lerp(WHITE, backlight);
 
       if (idle.visible) {
         // Over a meter zone the shadow becomes a glow of the zone's colour, and beats.

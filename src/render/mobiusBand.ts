@@ -1,11 +1,18 @@
 import type { ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
 import type { Cabinet, Face, Side } from '../core/index.ts';
-import { CASE_BACK, CASE_FRONT, CASE_RIM, RAIL_HOUSING } from './cabinetView.ts';
+import {
+  backWallZ,
+  CASE_BACK,
+  CASE_FRONT,
+  CASE_RIM,
+  LOOP_DEPTH,
+  RAIL_HOUSING,
+} from './cabinetView.ts';
 import type { CabinetFrame } from './coords.ts';
-import { caseMaterial } from './materials.ts';
+import { CASE_BLACK, interiorMaterial } from './materials.ts';
 import { FACE_COLORS, FACE_GLOW, NEGA_FINISH, PALETTE } from './palette.ts';
-import { glowTexture, shadowTexture, tunnelTexture } from './textures.ts';
+import { glowTexture, ribbedPlateTexture, shadowTexture, tunnelTexture } from './textures.ts';
 
 /**
  * The rest of the Möbius strip. The board is the front straight of a loop; the band leaves
@@ -87,7 +94,7 @@ const TWIST_SPAN = 0.34;
  * the board's case, so case and band read as one enclosure. A ghost lerps the stretch it passes
  * the whole way to its face colour, which against graphite is the strongest light on the loop.
  */
-const FRAME_REST = new THREE.Color(0x2f343d);
+const FRAME_REST = new THREE.Color(CASE_BLACK);
 /**
  * The flash a ghost drags along the border rails. Not the disc's face colour: lerping graphite,
  * which is already blue-grey, toward cobalt only made lavender. It is a light instead — a
@@ -100,7 +107,7 @@ const EDGE_REST = new THREE.Color(PALETTE.brass);
 /** The brass edges brighten toward this while a ghost rides. */
 const EDGE_LIT = new THREE.Color(0xffe7ad);
 /** The virtual lamp behind the band that casts a ghost's silhouette onto the board. */
-const LAMP = new THREE.Vector3(0, 0.5, -9);
+const LAMP = new THREE.Vector3(0, 0.5, -LOOP_DEPTH * (9 / 13)); // same share of the loop as before
 /** How bright the printed track lines on the band are at rest. */
 const LINES_REST = 0.3;
 const INK = new THREE.Color(PALETTE.ink);
@@ -129,12 +136,10 @@ export function createMobiusBand(
   // the tube's cross-section at the rails fills the case's cross-section exactly and the two
   // meet edge to edge at all four corners.
   const z0 = (CASE_FRONT + CASE_BACK) / 2;
-  // The camera sits about 13 world units from the board at a 30° field of view, so a loop only
-  // 3.4 deep barely receded: the band read as standing beside the board rather than running
-  // away behind it, and the twist looked like it was flipping in front of the player. Taken
-  // back past twice the camera's distance, perspective does the work — the back straight is
-  // half the size of the front, and the twist happens near the vanishing point.
-  const depth = 13;
+  // At 3.4 deep the loop barely receded and read as standing beside the board; at 13 it ran so
+  // far back it read as an impossible object. LOOP_DEPTH puts the far straight's edges level
+  // with the gold bin bars and the bottom peg row.
+  const depth = LOOP_DEPTH;
   const reach = 0.72; // how far each loop bulges out past its rail
   // Exactly the board's height, so the band is flush with the slot it leaves from: board and
   // band are one surface. The casing round it still clears the board's own case, which stands
@@ -241,9 +246,12 @@ export function createMobiusBand(
   const lines = tunnelTexture();
   // Each side is enamel in its face colour, with the track lines printed in white.
   const sideMaterial = (face: Face, side: THREE.Side): THREE.MeshStandardMaterial =>
-    new THREE.MeshStandardMaterial({
+    // Enamel under a light lacquer, like the chips, so the band and the discs are one material.
+    new THREE.MeshPhysicalMaterial({
       color: FACE_COLORS[face],
-      roughness: 0.55,
+      roughness: 0.45,
+      clearcoat: 0.4,
+      clearcoatRoughness: 0.2,
       metalness: 0,
       emissive: 0xffffff,
       emissiveMap: lines,
@@ -405,7 +413,8 @@ export function createMobiusBand(
   const railStride = (SAMPLES + 1) * 4;
   const borders = new THREE.Mesh(
     railGeometry,
-    new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.1, roughness: 0.42 }),
+    // Matte like the case plate, so a rim off the key light does not turn the black rails silver.
+    new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.85 }),
   );
   borders.frustumCulled = false;
   root.add(borders);
@@ -426,23 +435,78 @@ export function createMobiusBand(
   casing.frustumCulled = false;
   root.add(casing);
 
-  // The box's inside: a floor and a ceiling running back from the board to the far end of the
-  // loop, in the same plate as the case. Past the band's own edges you were looking straight
-  // through the glass to the room, which is the white above and below the two lobes; now you
-  // are looking into an enclosure that recedes. No side walls, so the loops still show.
+  // The box's inside: a floor, a ceiling and a back wall, in the same plate as the case. Past
+  // the band's own edges, and through the gap where it turns edge-on at the twist, you were
+  // looking straight through the glass to the room; now you are looking into a closed black
+  // enclosure that recedes. No side walls, so the loops still show.
   {
-    const inner = caseMaterial();
-    // Only as wide as the board and starting behind its case, so the panels are seen through
-    // the glass and never project past the silhouette as wings.
-    const far = z0 - depth - reach;
+    const inner = interiorMaterial();
+    const far = backWallZ(halfWidth);
     const near = CASE_BACK;
-    const liner = new THREE.BoxGeometry(xR - xL, 0.04, near - far);
+    // Floor and ceiling take the loop's own footprint: everything inside the band's centreline,
+    // closed across the far straight. Board-wide panels left wedges of room showing where the
+    // lobes bulge out past the rails; the footprint fills them and still never reaches past the
+    // band, so nothing projects past the silhouette as wings. They stop at the far straight
+    // rather than running on to the wall: in perspective that strip climbed up the twist's gap
+    // above the band's lower edge. Front edge behind the case, so they never meet its plate.
+    const outline: THREE.Vector2[] = [];
+    const keep = (p: THREE.Vector3): void => {
+      if (p.z <= near) outline.push(new THREE.Vector2(p.x, p.z));
+    };
+    raw.slice(0, 201).forEach(keep);
+    raw.slice(raw.length - 201).forEach(keep);
+    const thick = 0.04;
+    // Shape space (x, z) laid flat; the extrusion runs downward from y = 0.
+    const footprint = new THREE.ExtrudeGeometry(new THREE.Shape(outline), {
+      depth: thick,
+      bevelEnabled: false,
+    }).rotateX(Math.PI / 2);
+    // Inside the rim, not on it: the rail's outer face is at caseLip, and a panel on that plane
+    // would fight it. The band's own edge is CASE_RIM further in, well clear.
+    const inset = 0.01;
+    // Ribbed: plain grey read as an empty box. The extruded caps take their UVs straight from
+    // shape space, which is world units here, so the repeat sets the band spacing directly.
+    const ribs = ribbedPlateTexture();
+    // u is world x and v is world z, so the ribs run straight back and fan out on screen.
+    // One rib per world unit across.
+    ribs.repeat.setScalar(1 / 4);
+    const ribbed = inner.clone();
+    ribbed.color.set(0xffffff);
+    ribbed.map = ribs;
     for (const sign of [1, -1]) {
-      const face = new THREE.Mesh(liner, inner);
-      face.position.set(0, sign * caseLip, (near + far) / 2);
+      const face = new THREE.Mesh(footprint, ribbed);
+      face.position.y = sign > 0 ? caseLip - inset : -caseLip + inset + thick;
       face.renderOrder = 2;
       root.add(face);
     }
+    // The back wall closes the gap the band leaves where it turns edge-on at the twist. It runs
+    // past the box: with the floor and ceiling ending at the far straight, the
+    // sightline past their edges reaches the wall beyond their own level, so the ribs run on to
+    // each edge with no room showing. The camera looks down from above, so the sightline over
+    // the floor's edge drops a long way and the one under the ceiling's barely rises: more
+    // below than above. Any more above and the wall stood up past the case in perspective.
+    const span = xR - xL;
+    const below = 1.2;
+    const above = 0.4;
+    // The wall is seen only through the twist's gap, so it reads as part of the band's casing:
+    // the casing's teal glass as it looks over the dark interior (0xa8ccc8 at the casing's 0.34
+    // over the interior grey), glossy so it catches light like the tube does. Opaque, because
+    // the room is behind it. Upright ribs here did not match the floor's and read as a
+    // separate object.
+    const wall = new THREE.MeshPhysicalMaterial({
+      color: 0x556264,
+      metalness: 0,
+      roughness: 0.12,
+      clearcoat: 1,
+      clearcoatRoughness: 0.08,
+    });
+    const back = new THREE.Mesh(
+      new THREE.BoxGeometry(span, 2 * caseLip + below + above, thick),
+      wall,
+    );
+    back.position.set(0, (above - below) / 2, far - thick / 2);
+    back.renderOrder = 2;
+    root.add(back);
   }
 
   // Ghosts.

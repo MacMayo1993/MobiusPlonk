@@ -1,5 +1,8 @@
 import { bump, button, el } from './dom.ts';
 
+/** The roguelike mode's name, as the player sees it. In code it is still a Contract. */
+export const RUN_NAME = 'PLÖNK RUN';
+
 /**
  * The Mint's interface (design-log.md, 2026-12-04): the bank and level bar on top; under the
  * board the chute keys (the aim bar, mounted by the app), the rack of chips and the actions.
@@ -116,7 +119,7 @@ export function mountMint(handlers: MintHandlers): MintView {
   // Top: menu, level plate, bank, rate; the level bar under them.
   const top = el('div', 'mint-top');
   const menu = button('', 'icon-btn mint-menu', () => handlers.onMenu());
-  menu.setAttribute('aria-label', 'Main menu');
+  menu.setAttribute('aria-label', 'Menu');
   menu.innerHTML =
     '<span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>';
   const plateNo = el('span', 'hud-plate-no');
@@ -161,11 +164,13 @@ export function mountMint(handlers: MintHandlers): MintView {
   upgradesDot.setAttribute('aria-hidden', 'true');
   const upgradesDetail = el('span', 'mint-action-detail');
   upgradesToggle.append(el('span', 'mint-action-label', 'Upgrades'), upgradesDetail, upgradesDot);
-  const contract = button('', 'mint-action mint-contract', () => handlers.onContract());
-  const contractDetail = el('span', 'mint-action-detail');
-  contract.append(el('span', 'mint-action-label', 'Contract'), contractDetail);
+  // The roguelike mode is the Mint's one outward action, so it gets a row of its own.
+  const contract = button('', 'mint-run twist', () => handlers.onContract());
+  const contractDetail = el('span', 'mint-run-detail');
+  const runName = el('span', 'mint-run-name', RUN_NAME);
+  contract.append(runName, contractDetail);
   const actions = el('div', 'mint-actions');
-  actions.append(buyChip, mergeBest, upgradesToggle, contract);
+  actions.append(buyChip, mergeBest, upgradesToggle);
 
   const drawer = el('section', 'mint-drawer');
   drawer.id = 'mint-upgrades';
@@ -180,7 +185,7 @@ export function mountMint(handlers: MintHandlers): MintView {
   drawerHead.append(el('h2', 'mint-drawer-title', 'Upgrades'), close);
   const upgradeList = el('div', 'mint-upgrades');
   drawer.append(drawerHead, levelRow, upgradeList);
-  bottom.append(drawer, rack, actions);
+  bottom.append(drawer, rack, actions, contract);
 
   function setDrawer(open: boolean): void {
     drawer.hidden = !open;
@@ -360,7 +365,7 @@ export function mountMint(handlers: MintHandlers): MintView {
       plateNo.textContent = String(next.level);
       plateLabel.textContent = `Mint level ${next.level}`;
       bankValue.textContent = next.brass;
-      seals.textContent = 'Seals · ' + next.seals;
+      seals.textContent = next.seals === 1 ? '1 seal' : `${next.seals} seals`;
       seals.setAttribute('aria-label', 'Seal shop · ' + next.seals + ' seals');
       seals.title = 'Seal shop';
       rate.textContent = next.rate;
@@ -395,6 +400,8 @@ export function mountMint(handlers: MintHandlers): MintView {
       mergeBest.disabled = next.merge === null;
       mergeDetail.textContent = next.merge ?? '';
       contractDetail.textContent = next.contract;
+      // A saved run reads "Resume …" or "Run complete …"; a fresh one describes the mode.
+      contract.classList.toggle('has-save', /^(Resume|Run complete)/.test(next.contract));
 
       if (rows.size === 0) for (const up of next.upgrades) rowFor(up.id, up.name);
       let ready = 0;

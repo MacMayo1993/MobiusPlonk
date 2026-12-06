@@ -58,10 +58,20 @@ buried inside the rail housing (`RAIL_HOUSING * 0.35`) rather than sitting on it
   surfaces blend along one sightline. Two clean fixes, each with a cost — turn depth-writing on
   (crisp, but it occludes the band at some angles), or drop the tube's far wall (one layer in any
   sightline, but the back of the tube goes).
-- **The interior floor and ceiling.** Panels run back from the case to the far end of the loop so
-  that past the band you see an enclosure receding rather than the room. The intent is right, the
-  execution is not there yet — they read weakly at the current band depth. An earlier attempt
-  oversized them and they projected past the board as wings.
+- **The interior.** Floor and ceiling take the loop's footprint (inside the band's centreline,
+  closed across the far straight) with ribs running front to back. A back wall behind the twist,
+  in the casing's teal glass tone (upright ribs read as a separate object), closes the gap where the band goes edge-on; it overhangs the floor's level
+  (more below than above) so the ribs run to the floor's edge. Running the floor on to the wall
+  made it climb the twist's gap in perspective. All three are `interiorMaterial()`, a shade lighter than the black case. Board-wide
+  panels left wedges of room by the corner bins; an earlier oversized pass projected as wings.
+  Glass rests at transmission 0.55 with a grey tint (`GLASS_TINT`) so the interior shows softly.
+  White frosting is lit at about twice full strength and saturates, so a dark interior read as
+  white and then snapped to black on a ride; three.js scales transmitted light by the same colour,
+  so a ride lerps the tint back to white. Judged at desktop size only.
+- **Loop depth** is `LOOP_DEPTH` in `cabinetView.ts` (6), chosen so the far straight's lower edge
+  sits just under the bottom peg row; its upper edge runs behind the top bins. At 13 it read as an
+  impossible object; 9.5 put the lower edge above the bottom pegs.
+  The back wall (`backWallZ`), the crossing wash and the ghost-shadow lamp all follow it.
 - **The band's edge at the twist.** A Möbius strip passes through zero width somewhere, so a
   hairline at board centre cannot be removed. The casing around it is tapered to nothing there,
   which is what killed the thick grey bar; `taper(s)` is the dial if the pinch looks too severe.

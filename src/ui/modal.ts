@@ -75,7 +75,7 @@ export function createModalHost(root: HTMLElement): ModalHost {
   return {
     open(options) {
       const scrim = el('div', `modal-scrim ${options.className ?? ''}`);
-      const dialog = el('section', 'modal');
+      const dialog = el('section', 'modal twist');
       dialog.setAttribute('role', 'dialog');
       dialog.setAttribute('aria-modal', 'true');
       const heading = el('h2', 'modal-title', options.title);
