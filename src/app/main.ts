@@ -54,9 +54,8 @@ import type * as THREE from 'three';
 import { createHaptics } from '../audio/haptics.ts';
 import { createSound, type UiCue } from '../audio/sound.ts';
 import {
-  brassBonusMilli,
-  dropBrass,
-  doubleActive,
+  launchBrass,
+  activeMintBoost,
   hopperInterval,
   nextHopperSlot,
   levelFor,
@@ -139,7 +138,7 @@ import {
   socketMarks,
   workshopModel,
 } from './models.ts';
-import { loadSettings, saveSettings, type Settings } from './settings.ts';
+import { DROP_SPEEDS, loadSettings, saveSettings, type Settings } from './settings.ts';
 import { placementNote } from './placementNote.ts';
 
 /**
@@ -223,6 +222,12 @@ function main(): void {
     saveSettings(settings);
     applySettings();
     render();
+  };
+
+  const cycleSpeed = (): number => {
+    const next = DROP_SPEEDS[(DROP_SPEEDS.indexOf(settings.speed) + 1) % DROP_SPEEDS.length]!;
+    changeSettings({ ...settings, speed: next });
+    return next;
   };
 
   // Scene
@@ -475,7 +480,7 @@ function main(): void {
 
   const hud = mountHud(document.getElementById('hud-top')!, {
     onPause: () => openPause(),
-    onToggleSpeed: () => changeSettings({ ...settings, speed: settings.speed === 2 ? 1 : 2 }),
+    onToggleSpeed: cycleSpeed,
     onRelic: (relic) => announcer.toast(`${relic.name}: ${relic.summary}`),
     onRelics: openRelics,
   });
@@ -755,6 +760,7 @@ function main(): void {
 
   function render(): void {
     syncBoard();
+    stage.setBackdrop(mode, shown ? (shown.workshop?.nextRound ?? shown.round) : 1);
     app.dataset.screen = mode;
     // In a Contract, the sleek drop meter docks directly beneath Chips × Mult = Payout inside
     // the condensed top Glass Bridge. In the Mint, the 3D hopper's numbered slots on the cabinet
@@ -1488,7 +1494,7 @@ function main(): void {
       chute: state.chute,
       chutes: cabinet.chutes,
       action: manualSlot !== null || nextSlot() === null ? 'wait' : 'drop',
-      twin: doubleActive(state, Date.now()),
+      twin: activeMintBoost(state, Date.now()) === 'doubleDiscs',
       chutesEnabled: true,
     });
     mintView.update(
@@ -1553,9 +1559,7 @@ function main(): void {
     const initial = mint.state();
     const tier = initial.rack[slot]!;
     const now = Date.now();
-    const bonus = brassBonusMilli(initial.polishLevel, levelFor(initial.lifetime));
-    const stampBrass =
-      initial.stampLevel * SEAL_SHOP.brassPerRank * (doubleActive(initial, now) ? 2 : 1);
+    const boost = activeMintBoost(initial, now);
     const result = mint.dispatch({ type: 'drop', slot, now });
     if (result.rejected || !result.drop || result.brass === undefined) return;
     if (manual) manualSlot = slot;
@@ -1590,8 +1594,7 @@ function main(): void {
           // Space the estimates across all lanes so several simultaneous hits stay legible.
           if (event.kind === 'contact' && event.ops.length && mintClock >= nextMintHitLabel) {
             nextMintHitLabel = mintClock + 0.28;
-            const estimate =
-              dropBrass(settle(event.after).payout, crossed, tier, bonus) + stampBrass;
+            const estimate = launchBrass(initial, settle(event.after).payout, crossed, tier, boost);
             popups.word(
               view.pegPosition(event.pegId),
               `≈${brassText(estimate)}`,
@@ -1963,11 +1966,7 @@ function main(): void {
           onResume: () => pauseModal?.close(),
           onReceipt: openLastReceipt,
           onRelics: relics.length ? () => openRelics(relics) : null,
-          onToggleSpeed: () => {
-            const next = settings.speed === 2 ? 1 : 2;
-            changeSettings({ ...settings, speed: next });
-            return next;
-          },
+          onToggleSpeed: cycleSpeed,
           onToggleSound: () => {
             const next = !settings.sound;
             changeSettings({ ...settings, sound: next });

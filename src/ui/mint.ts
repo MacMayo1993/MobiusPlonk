@@ -48,7 +48,7 @@ export interface MintModel {
   readonly seals: number;
   readonly packsReady: number;
   readonly anchorsReady: number;
-  readonly doubleLeft: string | null;
+  readonly boostLabel: string | null;
   readonly expiringPegs: number;
   readonly rate: string;
   readonly level: number;
@@ -478,8 +478,8 @@ export function mountMint(handlers: MintHandlers): MintView {
       );
       seals.title = hasPull ? 'Seal shop · pack or anchor ready' : 'Seal shop';
       rate.textContent = next.rate;
-      doubleBadge.hidden = next.doubleLeft === null;
-      if (next.doubleLeft) doubleBadge.textContent = `2× ${next.doubleLeft}`;
+      doubleBadge.hidden = next.boostLabel === null;
+      if (next.boostLabel) doubleBadge.textContent = next.boostLabel;
       levelNext.textContent =
         next.expiringPegs > 0 ? `${next.expiringPegs} expiring · 1 run left` : '';
       levelText.textContent = next.levelText;

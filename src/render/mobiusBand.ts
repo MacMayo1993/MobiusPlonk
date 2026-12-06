@@ -11,14 +11,18 @@ import {
 } from './cabinetView.ts';
 import type { CabinetFrame } from './coords.ts';
 import {
-  anodizedBandMaterial,
-  brassMaterial,
-  CASE_BLACK,
+  dichroicCrystalBandMaterial,
   gunmetalMaterial,
   interiorMaterial,
+  steelMaterial,
 } from './materials.ts';
 import { FACE_COLORS, FACE_GLOW, mintTrailColour, NEGA_FINISH, PALETTE } from './palette.ts';
-import { bandGrooveBumpTexture, glowTexture, shadowTexture, tunnelTexture } from './textures.ts';
+import {
+  bandGrooveBumpTexture,
+  escherTessellationTexture,
+  glowTexture,
+  shadowTexture,
+} from './textures.ts';
 
 /**
  * The rest of the Möbius strip. The board is the front straight of a loop; the band leaves
@@ -102,21 +106,20 @@ const BAND_THICK = 0.044;
  * the board's case, so case and band read as one enclosure. A ghost lerps the stretch it passes
  * the whole way to its face colour, which against graphite is the strongest light on the loop.
  */
-const FRAME_REST = new THREE.Color(CASE_BLACK);
+const FRAME_REST = new THREE.Color(0x524e47);
 /**
- * The flash a ghost drags along the border rails. Not the disc's face colour: lerping graphite,
- * which is already blue-grey, toward cobalt only made lavender. It is a light instead — a
- * white-yellow core falling off through a cooler blue at the edges of the lit stretch.
+ * The flash a ghost drags along the border rails: luminous prism crystal white-gold core
+ * falling off through a cool cerulean refraction fringe.
  */
-const FLASH_CORE = new THREE.Color(0xfff6d2);
-const FLASH_EDGE = new THREE.Color(0xa3c9f7);
+const FLASH_CORE = new THREE.Color(0xfff8df);
+const FLASH_EDGE = new THREE.Color(0x9ed2ff);
 const flashTint = new THREE.Color();
-/** The brass edges warm slightly with internal reflection while a ghost rides. */
-const EDGE_LIT = new THREE.Color(0xeed59b);
+/** The crystal-silver edge rails brighten with internal refraction while a ghost rides. */
+const EDGE_LIT = new THREE.Color(0xdfeeff);
 /** The virtual lamp behind the band that casts a ghost's silhouette onto the board. */
 const LAMP = new THREE.Vector3(0, 0.5, -LOOP_DEPTH * (9 / 13)); // same share of the loop as before
-/** Subtle track markings on the band: nearly invisible at rest, brightening softly on traversal. */
-const LINES_REST = 0.03;
+/** Subtle Escher etched tessellation lines on the crystal band: crisp at rest, brighter on traversal. */
+const LINES_REST = 0.28;
 const INK = new THREE.Color(PALETTE.ink);
 const CHALK = new THREE.Color(0xfffcf4);
 const scratchTint = new THREE.Color();
@@ -269,38 +272,43 @@ export function createMobiusBand(
     geo.computeVertexNormals();
     return geo;
   };
-  const lines = tunnelTexture();
+  const lines = escherTessellationTexture();
   const grooveBump = bandGrooveBumpTexture();
-  // At rest the band's cobalt and vermilion are ~75% obscured into smoked dark anodized slate
-  // (including the curved lobes flanking the frame), waking up to full anodized colour on traversal.
+  // Escher Dichroic Prism Glass: translucent optical crystal that refracts cerulean on side 0
+  // and terracotta on side 1 at rest, intensifying in clarity and refraction on traversal.
   const bandLitColors = [
-    new THREE.Color(FACE_COLORS[0]).multiplyScalar(0.82),
-    new THREE.Color(FACE_COLORS[1]).multiplyScalar(0.82),
+    new THREE.Color(FACE_COLORS[0]).lerp(new THREE.Color(0x7cc0ff), 0.24),
+    new THREE.Color(FACE_COLORS[1]).lerp(new THREE.Color(0xe6845c), 0.22),
   ] as const;
   const bandRestColors = [
-    new THREE.Color(0x161922).lerp(bandLitColors[0], 0.25),
-    new THREE.Color(0x161922).lerp(bandLitColors[1], 0.25),
+    new THREE.Color(0x2d4e70).lerp(bandLitColors[0], 0.52),
+    new THREE.Color(0x633324).lerp(bandLitColors[1], 0.52),
   ] as const;
   const sides = [
-    anodizedBandMaterial(FACE_COLORS[0], grooveBump, lines, LINES_REST, THREE.FrontSide),
-    anodizedBandMaterial(FACE_COLORS[1], grooveBump, lines, LINES_REST, THREE.FrontSide),
+    dichroicCrystalBandMaterial(FACE_COLORS[0], grooveBump, lines, LINES_REST, THREE.FrontSide),
+    dichroicCrystalBandMaterial(FACE_COLORS[1], grooveBump, lines, LINES_REST, THREE.FrontSide),
   ];
   sides[0]!.color.copy(bandRestColors[0]);
   sides[1]!.color.copy(bandRestColors[1]);
   const cobaltMesh = new THREE.Mesh(makeRibbonGeometry(cobaltPositions, cobaltIndices), sides[0]!);
-  cobaltMesh.receiveShadow = true;
+  cobaltMesh.renderOrder = 2;
   const vermilionMesh = new THREE.Mesh(
     makeRibbonGeometry(vermilionPositions, vermilionIndices),
     sides[1]!,
   );
-  vermilionMesh.receiveShadow = true;
+  vermilionMesh.renderOrder = 2;
   root.add(cobaltMesh, vermilionMesh);
 
-  // Machined brushed-brass edge rails along both edges of the band: solid PBR metal that catches
-  // studio highlights and bridges the cobalt and vermilion faces into one physical Möbius track.
-  const edgeMaterial = brassMaterial();
+  // Frosted crystal-silver edge rails along both edges of the band so the continuous Möbius edge
+  // gleams cleanly like beveled optical prism glass.
+  const edgeMaterial = steelMaterial();
+  edgeMaterial.color.setHex(0xdce6f0);
+  edgeMaterial.metalness = 0.82;
+  edgeMaterial.roughness = 0.16;
+  edgeMaterial.clearcoat = 1;
+  edgeMaterial.clearcoatRoughness = 0.06;
   edgeMaterial.emissive.copy(EDGE_LIT);
-  edgeMaterial.emissiveIntensity = 0.025;
+  edgeMaterial.emissiveIntensity = 0.06;
   for (const v of [-1, 1]) {
     const points: THREE.Vector3[] = [];
     for (let k = 0; k <= SAMPLES; k += 2) points.push(pointAt(k / SAMPLES, v, new THREE.Vector3()));
@@ -545,19 +553,36 @@ export function createMobiusBand(
     floorCeilingRibs.renderOrder = 2;
     root.add(floorCeilingRibs);
 
-    // Deep dark anodized backplate behind the twist, reinforced with vertical machined fins.
+    // Translucent smoked-glass backplate behind the twist so the painted surrealist sky breathes
+    // softly through the cabinet while preserving crisp contrast for the band and pins.
+    const backGlass = new THREE.MeshPhysicalMaterial({
+      color: 0x161c24,
+      metalness: 0.08,
+      roughness: 0.28,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+    });
+    const finGlass = new THREE.MeshStandardMaterial({
+      color: 0x262e3a,
+      metalness: 0.65,
+      roughness: 0.38,
+      transparent: true,
+      opacity: 0.26,
+      depthWrite: false,
+    });
     const span = xR - xL;
     const below = 1.2;
     const above = 0.4;
     const wallHeight = 2 * caseLip + below + above;
     const wallY = (above - below) / 2;
-    const back = new THREE.Mesh(new THREE.BoxGeometry(span, wallHeight, thick), inner);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(span, wallHeight, thick), backGlass);
     back.position.set(0, wallY, far - thick / 2);
     back.renderOrder = 2;
     root.add(back);
 
     const backFinGeo = new THREE.BoxGeometry(0.055, wallHeight * 0.94, 0.06);
-    const backFins = new THREE.InstancedMesh(backFinGeo, ribMetal, ribCount);
+    const backFins = new THREE.InstancedMesh(backFinGeo, finGlass, ribCount);
     for (let i = 0; i < ribCount; i++) {
       const rx = -ribSpan / 2 + (ribSpan * i) / (ribCount - 1);
       rMat.makeTranslation(rx, wallY, far + 0.03);
@@ -831,9 +856,10 @@ export function createMobiusBand(
       lines.offset.x = -flow;
       sides.forEach((material, i) => {
         material.color.copy(bandRestColors[i]!).lerp(bandLitColors[i]!, surge);
-        material.emissiveIntensity = LINES_REST + surge * 0.08;
+        material.opacity = 0.56 + surge * 0.28;
+        material.emissiveIntensity = LINES_REST + surge * 0.34;
       });
-      edgeMaterial.emissiveIntensity = 0.025 + surge * 0.095;
+      edgeMaterial.emissiveIntensity = 0.06 + surge * 0.16;
       glassUniforms.uSurge.value = surge;
       chamberCobaltLight.intensity = 0.04 + surge * 0.42;
       chamberVermilionLight.intensity = 0.04 + surge * 0.42;

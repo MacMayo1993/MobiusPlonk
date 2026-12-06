@@ -61,6 +61,12 @@ export function decodeMint(text: string): MintState | null {
   if (file.rulesVersion === '0.25.0') migrateLegacyCardRanks(mint);
   const cabinet = typeof mint.cabinetId === 'string' ? cabinetById(mint.cabinetId) : undefined;
   if (!cabinet) return null;
+  if (
+    mint.boostKind !== undefined &&
+    mint.boostKind !== 'doubleDiscs' &&
+    mint.boostKind !== 'quadBrass'
+  )
+    return null;
   const counts = [
     'seed',
     'chute',

@@ -107,7 +107,6 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   dropCount.setAttribute('aria-hidden', 'true');
   drops.append(pips, dropCount, dropsText);
   const speed = button('1×', 'speed-btn', () => handlers.onToggleSpeed());
-  speed.setAttribute('aria-label', 'Playback speed');
   const stats = el('div', 'hud-stats');
   stats.append(drops, speed);
 
@@ -422,7 +421,8 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       if (lastCash >= 0 && model.cash > lastCash) bump(cash);
       lastCash = model.cash;
       speed.textContent = `${model.speed}×`;
-      speed.setAttribute('aria-pressed', String(model.speed > 1));
+      speed.setAttribute('aria-label', `Playback speed ${model.speed}×. Change speed`);
+      speed.classList.toggle('is-fast', model.speed > 1);
 
       strip.hidden = model.tally === null;
       tallyShown = model.tally !== null;

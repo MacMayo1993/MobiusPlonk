@@ -4,6 +4,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { Prefs } from './prefs.ts';
+import { backdropFor, fitBackdropCover } from './backdrops.ts';
 import { backdropTexture } from './textures.ts';
 
 /**
@@ -81,6 +82,8 @@ export interface Stage {
   /** Called every frame with real elapsed seconds (clamped). */
   onFrame(callback: (dt: number) => void): void;
   setHeadroom(height: number): void;
+  /** Switch the painted surrealist backdrop & paired directional lighting for the active level. */
+  setBackdrop(mode: 'menu' | 'mint' | 'game', round?: number): void;
   dispose(): void;
 }
 
@@ -132,8 +135,13 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   container.append(labels.domElement);
 
   const scene = new THREE.Scene();
-  const backdrop = backdropTexture();
-  scene.background = backdrop;
+  const fallbackBackdrop = backdropTexture();
+  let activeBackdrop: THREE.Texture = fallbackBackdrop;
+  let activeFlip = false;
+  let activeBackdropKey = '';
+  const textureLoader = new THREE.TextureLoader();
+  const backdropCache = new Map<string, THREE.Texture>();
+  scene.background = activeBackdrop;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const studio = createStudioEnvironment();
   const environment = pmrem.fromScene(studio.scene, 0.025).texture;
@@ -160,7 +168,13 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   rim.position.set(4.5, 3.2, -7);
   // A faint fill: sky blue from above, a little warm earth from below. Low, so contact shadows
   // stay real.
-  scene.add(key, key.target, rim, new THREE.HemisphereLight(0xbcd2ea, 0x3c352c, 0.2));
+  const hemi = new THREE.HemisphereLight(0xbcd2ea, 0x3c352c, 0.26);
+  scene.add(key, key.target, rim, hemi);
+  const targetKeyColor = new THREE.Color(0xffe4c0);
+  let targetKeyIntensity = 1.9;
+  const targetRimColor = new THREE.Color(0xd9e9fe);
+  const targetHemiSky = new THREE.Color(0xbcd2ea);
+  const targetHemiGround = new THREE.Color(0x3c352c);
 
   const camera = new THREE.PerspectiveCamera(FOV_DEGREES, 1, 0.1, 80);
 
@@ -186,10 +200,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       Math.sqrt(MAX_PIXELS / (width * height)),
     );
     viewport.set(width, height);
-    // The sky is square: crop it to cover the screen rather than stretch it.
-    const aspect = width / height;
-    backdrop.repeat.set(Math.min(1, aspect), Math.min(1, 1 / aspect));
-    backdrop.offset.set((1 - backdrop.repeat.x) / 2, (1 - backdrop.repeat.y) / 2);
+    // Crop the active surrealist painting to cover the screen without stretching.
+    fitBackdropCover(activeBackdrop, width, height, activeFlip);
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
     composer.setPixelRatio(pixelRatio);
@@ -250,6 +262,11 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const place = (dt: number): void => {
     clock += dt;
     const ease = 1 - Math.exp(-dt * 3.2);
+    key.color.lerp(targetKeyColor, ease);
+    key.intensity += (targetKeyIntensity - key.intensity) * ease;
+    rim.color.lerp(targetRimColor, ease);
+    hemi.color.lerp(targetHemiSky, ease);
+    hemi.groundColor.lerp(targetHemiGround, ease);
     lean.yaw += (leanTarget.yaw - lean.yaw) * ease;
     lean.pitch += (leanTarget.pitch - lean.pitch) * ease;
     lean.dolly += (leanTarget.dolly - lean.dolly) * ease;
@@ -309,6 +326,42 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       headroom = height;
       resize();
     },
+    setBackdrop(mode, round = 1) {
+      const spec = backdropFor(mode, round);
+      if (spec.key === activeBackdropKey) return;
+      activeBackdropKey = spec.key;
+      activeFlip = spec.chiralFlip;
+      targetKeyColor.setHex(spec.keyHex);
+      targetKeyIntensity = spec.keyIntensity;
+      targetRimColor.setHex(spec.rimHex);
+      targetHemiSky.setHex(spec.hemiSky);
+      targetHemiGround.setHex(spec.hemiGround);
+      const cached = backdropCache.get(spec.url);
+      if (cached) {
+        activeBackdrop = cached;
+        fitBackdropCover(activeBackdrop, viewport.x || 1, viewport.y || 1, activeFlip);
+        scene.background = activeBackdrop;
+        return;
+      }
+      const requestedKey = spec.key;
+      textureLoader.load(
+        spec.url,
+        (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.minFilter = THREE.LinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          backdropCache.set(spec.url, tex);
+          if (activeBackdropKey !== requestedKey) return;
+          activeBackdrop = tex;
+          fitBackdropCover(activeBackdrop, viewport.x || 1, viewport.y || 1, activeFlip);
+          scene.background = activeBackdrop;
+        },
+        undefined,
+        () => {
+          // Keep procedural sky fallback if an asset is unavailable.
+        },
+      );
+    },
     rig: {
       shake(amount) {
         trauma = Math.min(1, trauma + amount);
@@ -338,7 +391,9 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       composer.dispose();
       renderTarget.dispose();
       environment.dispose();
-      backdrop.dispose();
+      fallbackBackdrop.dispose();
+      for (const tex of backdropCache.values()) tex.dispose();
+      backdropCache.clear();
       renderer.dispose();
       renderer.domElement.remove();
       labels.domElement.remove();

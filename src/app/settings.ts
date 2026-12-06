@@ -2,8 +2,10 @@ import { readJson, writeText } from '../platform/storage.ts';
 
 export type MotionSetting = 'system' | 'full' | 'reduced';
 
+export const DROP_SPEEDS = [1, 2, 4];
+
 export interface Settings {
-  /** Playback speed for drops (GDD §3 allows 2×). */
+  /** Playback speed for run drops. */
   readonly speed: number;
   readonly motion: MotionSetting;
   readonly flashes: boolean;
@@ -35,7 +37,7 @@ export function loadSettings(): Settings {
   return {
     ...loaded,
     motion,
-    speed: loaded.speed === 2 ? 2 : 1,
+    speed: DROP_SPEEDS.includes(loaded.speed) ? loaded.speed : DEFAULT_SETTINGS.speed,
     volume: Math.min(1, Math.max(0, loaded.volume)),
     haptics: loaded.haptics !== false,
   };

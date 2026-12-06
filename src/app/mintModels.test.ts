@@ -110,7 +110,7 @@ describe('Mint models', () => {
     const model = mintModel(state, { ...view(state), now });
     expect(model.packsReady).toBe(2);
     expect(model.anchorsReady).toBe(1);
-    expect(model.doubleLeft).toBe('1 h 30 min');
+    expect(model.boostLabel).toBe('2× discs · 1 h 30 min');
     expect(model.expiringPegs).toBe(1);
   });
 
