@@ -120,6 +120,8 @@ interface Disc {
   orbit: { peg: Peg; ticksLeft: number; sense: 1 | -1; spec: SlingshotSpec } | null;
   /** Black Holes and Rifts that released this disc. Their fields cannot capture it again. */
   readonly slungBy: Set<number>;
+  /** Magnets that have kicked this disc and will pull it again once it leaves their reach. */
+  readonly releasedByMagnets: Set<number>;
   /** Per peg: first tick a new scoring contact is allowed. */
   readonly cooldownUntil: Int32Array;
   /** Per peg: 1 while the disc is passing through an open peg, so a pass scores once. */
@@ -348,6 +350,7 @@ export function simulateDrop(input: DropInput): DropResult {
       marks: [],
       orbit: null,
       slungBy: new Set(),
+      releasedByMagnets: new Set(),
       cooldownUntil: new Int32Array(pegs.length),
       passing: new Uint8Array(pegs.length),
       stitchCharges: new Map(),
@@ -677,6 +680,10 @@ export function simulateDrop(input: DropInput): DropResult {
         mulMult: (n) => collector.mulMult(n),
         addCash: (n) => collector.addCash(n),
         setVelocity: (vx, vy) => {
+          if (!passed && (part === 'seamMagnet' || part === 'vaneMagnet')) {
+            if (disc.releasedByMagnets.has(peg.id)) return;
+            disc.releasedByMagnets.add(peg.id);
+          }
           disc.vx = vx;
           disc.vy = vy;
         },
@@ -920,6 +927,10 @@ export function simulateDrop(input: DropInput): DropResult {
     for (const field of fields) {
       const dx = disc.x - field.peg.x;
       const dy = disc.y - field.peg.y;
+      if (disc.releasedByMagnets.has(field.peg.id)) {
+        if (dx * dx + dy * dy >= field.radius2) disc.releasedByMagnets.delete(field.peg.id);
+        continue;
+      }
       const strength = fieldStrength(field.spec, field, dx, dy);
       if (strength === 0) continue;
       const d = Math.sqrt(dx * dx + dy * dy);

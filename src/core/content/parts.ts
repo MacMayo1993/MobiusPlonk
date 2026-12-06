@@ -42,13 +42,14 @@ export const PARTS = {
     name: 'Seam Magnet',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Disc in cone → pull. Hit → +0.30 mult and kick toward the nearer rail.',
+    summary:
+      'Pulls hard from the center side. Hit → +0.30 mult. First hit each pass kicks toward the nearer rail.',
     params: {
       multMilli: 300,
       kickSpeed: 340,
       liftSpeed: 40,
       fieldRadius: 125,
-      pullAccel: 1750,
+      pullAccel: 4200,
       coneMinDot: 0.58,
       innerRadius: 34,
     },
@@ -128,13 +129,14 @@ export const PARTS = {
     name: 'Vane Magnet',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Disc in arrow cone → pull. Hit → +20 chips and kick along arrow. Tap to turn.',
+    summary:
+      'Pulls hard from ahead of the arrow. Hit → +20 chips. First hit each pass kicks along the arrow. Tap to turn.',
     // The cone opens ahead of the arrow (cos of its half-angle is coneMinDot); inside innerRadius
     // the pull acts all round the peg.
     params: {
       chips: 20,
       fieldRadius: 112,
-      pullAccel: 1550,
+      pullAccel: 3720,
       coneMinDot: 0.52,
       innerRadius: 46,
       kickSpeed: 300,

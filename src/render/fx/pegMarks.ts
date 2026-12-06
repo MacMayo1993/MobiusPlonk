@@ -2,21 +2,21 @@ import * as THREE from 'three';
 
 /**
  * Marks printed on the glass round pegs whose rule reaches past the peg: a Vane Magnet's arrow
- * and the chevrons streaming the way it pushes, the spiral a Black Hole or a Rift draws in
+ * and the marks streaming toward each magnet, the spiral a Black Hole or a Rift draws in
  * with, and the hatched ring round a hazard. One instanced quad per peg drawn by a small shader,
  * just above the glass and under the discs. A Black Hole and a Rift also get an accretion ring,
  * a tilted torus that turns round the post.
  *
  * Normal blending: the room is lit, so a mark is colour laid on the glass, never added light.
  */
-export type MarkKind = 'push' | 'pull' | 'rift' | 'hazard' | 'conePull';
+export type MarkKind = 'vane' | 'pull' | 'rift' | 'hazard' | 'seam';
 
 export interface PegMark {
   readonly kind: MarkKind;
   readonly colour: number;
   /** How far the mark reaches from the peg's centre, in world units. */
   readonly radius: number;
-  /** For a push: the way it points, as an angle in the board's plane (0 = +x, anticlockwise). */
+  /** For a magnet: the direction its cone opens, as an angle in the board's plane (0 = +x, anticlockwise). */
   readonly angle?: number;
 }
 
@@ -29,11 +29,11 @@ export interface PegMarks {
 }
 
 const KIND_INDEX: Record<MarkKind, number> = {
-  push: 1,
+  vane: 1,
   pull: 2,
   rift: 3,
   hazard: 4,
-  conePull: 5,
+  seam: 5,
 };
 /** A Black Hole's accretion ring, as a share of a Rift's: the part is drawn smaller. */
 const HOLE_RING_SCALE = 0.85;
@@ -52,7 +52,7 @@ const VERTEX = /* glsl */ `
   }
 `;
 
-// vInfo: x kind (1 push, 2 pull, 3 rift, 4 hazard), yz the push direction, w a per-peg phase.
+// vInfo: x kind (1 vane, 2 pull, 3 rift, 4 hazard, 5 seam), yz the cone direction, w a per-peg phase.
 const FRAGMENT = /* glsl */ `
   uniform float time;
   varying vec2 vUv;
@@ -66,38 +66,18 @@ const FRAGMENT = /* glsl */ `
     vec3 colour = vColour;
     float alpha = 0.0;
     float rim = (1.0 - smoothstep(0.0, 0.025, abs(d - 0.975))) * 0.35;
-    if (kind < 1.5) {
-      // Vane Magnet pull cone: a fan ahead of the arrow with chevrons drawn in, and the arrow.
+    if (kind < 1.5 || kind > 4.5) {
+      // Two open strokes draw toward the post. The Vane's cap arrow shows the kick direction.
       vec2 dir = vInfo.yz;
-      float s = dot(vUv, dir);
-      float side = dot(vUv, vec2(-dir.y, dir.x));
-      float nd = d > 1e-4 ? s / d : 1.0;
-      float inCone = smoothstep(0.48, 0.56, nd);
-      float coneEdge = (1.0 - smoothstep(0.0, 0.045, abs(nd - 0.52))) * smoothstep(0.22, 0.34, d) * (1.0 - smoothstep(0.88, 1.0, d));
-      float coneArc = (1.0 - smoothstep(0.0, 0.032, abs(d - 0.96))) * inCone * 0.45;
-      // Chevrons point at the peg and stream in toward it: the cone pulls. The arrow is the kick.
-      float v = fract((abs(side) * 0.45 - s) * 3.0 - t * 1.35);
-      float chevron = smoothstep(0.0, 0.07, v) * (1.0 - smoothstep(0.24, 0.34, v));
-      float field = (1.0 - smoothstep(0.62, 1.0, d)) * smoothstep(0.22, 0.32, d) * inCone;
-      float wash = field * 0.14;
-      float shaft = (1.0 - smoothstep(0.045, 0.072, abs(side))) *
-        smoothstep(0.22, 0.25, s) * (1.0 - smoothstep(0.56, 0.59, s));
-      float head = (1.0 - smoothstep(0.0, 0.028, abs(side) - (0.78 - s) * 0.8)) *
-        smoothstep(0.54, 0.57, s) * (1.0 - smoothstep(0.76, 0.79, s));
-      alpha = max(max(max(chevron * field * 0.62, wash), max(shaft, head) * 0.92), max(coneEdge * 0.5, coneArc));
-    } else if (kind > 4.5) {
-      // Seam Magnet pull cone: directional fan pulling inward toward the peg.
-      vec2 dir = vInfo.yz;
-      float s = dot(vUv, dir);
-      float nd = d > 1e-4 ? s / d : 1.0;
-      float inCone = smoothstep(0.54, 0.62, nd);
-      float coneEdge = (1.0 - smoothstep(0.0, 0.045, abs(nd - 0.58))) * smoothstep(0.2, 0.32, d) * (1.0 - smoothstep(0.88, 1.0, d));
-      float coneArc = (1.0 - smoothstep(0.0, 0.03, abs(d - 0.96))) * inCone * 0.48;
-      // Curved magnetic flux arcs sweeping INWARD toward d = 0.
-      float wave = fract(d * 3.6 + t * 1.25);
-      float arc = smoothstep(0.0, 0.09, wave) * (1.0 - smoothstep(0.22, 0.34, wave));
-      float field = (1.0 - smoothstep(0.6, 1.0, d)) * smoothstep(0.18, 0.28, d) * inCone;
-      alpha = max(max(arc * field * 0.62, field * 0.14), max(coneEdge * 0.52, coneArc));
+      float forward = dot(vUv, dir);
+      float side = abs(dot(vUv, vec2(-dir.y, dir.x)));
+      float vane = 1.0 - step(4.5, kind);
+      float along = mix(d, forward - 0.72 * side, vane);
+      float width = max(fwidth(along), 0.02);
+      float phase = fract(along * 2.8 + t * 1.4);
+      float stroke = 1.0 - smoothstep(0.06, 0.06 + width * 2.8, abs(phase - 0.5));
+      float mouth = smoothstep(0.28, 0.4, forward) * (1.0 - smoothstep(0.27, 0.43, side));
+      alpha = stroke * mouth * (1.0 - smoothstep(0.82, 0.98, d)) * 0.9;
     } else if (kind < 3.5) {
       // Pull: spiral arms winding in toward a dark core. A Rift's turn the other way, ragged.
       float rift = step(2.5, kind);
