@@ -389,16 +389,22 @@ screens the workshop sits beside the board instead of below it.
 
 `sound.ts` synthesises everything with oscillators and filtered noise, driven by ledger events
 as they play: pentatonic plucks pitched by peg and panned to it, a two-note seam phrase that
-travels from the exit rail to the entry rail, a bin clack, coins for cash, and a ticket punch
-on settlement (GDD §8), plus UI cues. It has a voice budget, starts on the first user gesture,
-and reads the sound and volume settings live. Demo drops behind the menu are silent. Music is
-still to do.
+travels from the exit rail to the entry rail, a bin clack, coins for cash, a struck-bar ring for
+a Steel stamp, a down-and-up glide for a Wormhole warp, a crack and scattered shards for a Glass
+Peg, and a ticket punch on settlement (GDD §8), plus UI cues. Every voice plays in one shared
+room: a convolution reverb whose impulse is generated at start-up (stereo noise that decays and
+darkens), so it costs no download and a fixed amount of work however busy the drop. Each voice
+says how much of it goes to the room: the crossing and verdicts the most, the bin clack and
+hazards little, interface clicks none. The event switch is exhaustive, so a new ledger event
+does not compile until it is given a sound or a deliberate silence. It has a voice budget,
+starts on the first user gesture, and reads the sound and volume settings live. Demo drops
+behind the menu are silent. Music is still to do.
 
 `haptics.ts` vibrates the phone during a Contract drop through the Vibration API (Android
 browsers; iOS Safari has none, and there it does nothing): a short tap per peg strike and a
 heavier one for a part, throttled so a busy drop stays a rhythm rather than one long buzz, a
-double pulse for a seam crossing, a thud for a landing, and a pattern for a crit or a negadisc
-at launch. The Vibration setting turns it off. Mint drops and demo drops never vibrate.
+double pulse for a seam crossing, a thud for a landing, a crack for a shattered Glass Peg, and
+a pattern for a crit or a negadisc at launch. The Vibration setting turns it off. Mint drops and demo drops never vibrate.
 
 ## 6. `app/`
 
@@ -520,6 +526,7 @@ analytics and the no-offer control group.
 | Teaching drop (GDD §3)            | Undecided: an edge drop no longer beats the first quota | Tutorial             |
 | Native wrapper                    | None until the mobile vertical slice                    | `platform`           |
 | UI framework                      | None; Preact if the workshop needs it                   | `ui`                 |
+| Audio library                     | None; Tone.js, loaded on demand, if music needs a clock | `audio`              |
 | Interface vocabulary              | GDD terms (chips, multiplier)                           | UI strings           |
 
 Settled: free-to-play, flipped discs rise, pulsed Parity Amplifier gives base points. See

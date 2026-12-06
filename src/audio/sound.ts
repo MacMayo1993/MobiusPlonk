@@ -2,9 +2,10 @@ import { buildPegs, type Cabinet, type LedgerEvent } from '../core/index.ts';
 
 /**
  * Synthesised sound (docs/architecture.md §5.3): no samples, just oscillators and filtered
- * noise. Contacts are pentatonic plucks panned to the peg; a seam crossing is a two-note phrase
- * that travels across the stereo field from the exit rail to the entry rail; settlement is a
- * ticket punch (GDD §8). Driven by ledger events as they play, so it never touches the rules.
+ * noise in a generated room. Contacts are pentatonic plucks panned to the peg; a seam crossing
+ * is a two-note phrase that travels across the stereo field from the exit rail to the entry
+ * rail; settlement is a ticket punch (GDD §8). Driven by ledger events as they play, so it
+ * never touches the rules.
  */
 export interface Sound {
   /** Browsers only start audio after a user gesture; call from one. */
@@ -47,6 +48,14 @@ const note = (degree: number): number => {
 /** Simultaneous voices allowed before contact ticks start dropping out. */
 const VOICE_BUDGET = 14;
 
+/** The room: seconds for the tail to fall 60 dB, and the gap before it starts. */
+const ROOM_DECAY = 1.25;
+const ROOM_PREDELAY = 0.014;
+/** How much of a voice goes to the room unless it says otherwise. UI cues stay dry. */
+const ROOM_SEND = 0.2;
+/** The room's return into the mix (about +3.5 dB). Tune by ear with ROOM_SEND and ROOM_DECAY. */
+const ROOM_RETURN = 1.5;
+
 interface ToneOptions {
   readonly type?: OscillatorType;
   readonly at?: number;
@@ -55,6 +64,8 @@ interface ToneOptions {
   readonly pan?: number;
   readonly attack?: number;
   readonly glideTo?: number;
+  /** Share sent to the room, 0..1. */
+  readonly wet?: number;
 }
 
 interface NoiseOptions {
@@ -66,6 +77,31 @@ interface NoiseOptions {
   readonly frequency: number;
   readonly q?: number;
   readonly sweepTo?: number;
+  /** Share sent to the room, 0..1. */
+  readonly wet?: number;
+}
+
+/**
+ * The room as an impulse response: stereo noise that dies away and loses its top end as it
+ * goes, the way air and soft walls take the highs first. Two independent channels, so a mono
+ * voice comes back wide. Generated, so the room costs no download.
+ */
+function roomImpulse(audio: BaseAudioContext): AudioBuffer {
+  const rate = audio.sampleRate;
+  const predelay = Math.round(rate * ROOM_PREDELAY);
+  const length = predelay + Math.round(rate * ROOM_DECAY);
+  const impulse = audio.createBuffer(2, length, rate);
+  for (let channel = 0; channel < 2; channel++) {
+    const data = impulse.getChannelData(channel);
+    let low = 0;
+    for (let i = predelay; i < length; i++) {
+      const t = (i - predelay) / (length - predelay);
+      // A one-pole lowpass that closes as the tail fades: bright at first, dull at the end.
+      low += (0.9 - 0.8 * t) * (Math.random() * 2 - 1 - low);
+      data[i] = low * Math.exp(-6.9 * t);
+    }
+  }
+  return impulse;
 }
 
 export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
@@ -73,10 +109,17 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
   const rowCount = cabinet.rows.length;
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
+  let room: GainNode | null = null;
   let noiseBuffer: AudioBuffer | null = null;
   const voiceEnds: number[] = [];
 
   const panFor = (x: number): number => Math.max(-0.8, Math.min(0.8, (x / cabinet.width) * 2 - 1));
+  const panAt = (pegId: number): number => panFor(pegs[pegId]?.x ?? cabinet.width / 2);
+  /** Pentatonic degree of a peg: higher toward the top of the board and to the right. */
+  const degreeOf = (pegId: number): number => {
+    const peg = pegs[pegId];
+    return peg ? rowCount - 1 - peg.row + peg.col : 0;
+  };
 
   const ready = (): AudioContext | null => {
     if (!prefs.sound || !ctx || !master || ctx.state !== 'running') return null;
@@ -91,12 +134,23 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
     return true;
   };
 
-  const output = (audio: AudioContext, pan: number): AudioNode => {
-    if (pan === 0) return master!;
-    const panner = audio.createStereoPanner();
-    panner.pan.value = pan;
-    panner.connect(master!);
-    return panner;
+  /**
+   * Sends a voice's last node out: panned to the dry mix, and (before the pan, so the room
+   * stays wide round it) a share of it to the room.
+   */
+  const route = (audio: AudioContext, voice: AudioNode, pan: number, wet: number): void => {
+    if (pan === 0) {
+      voice.connect(master!);
+    } else {
+      const panner = audio.createStereoPanner();
+      panner.pan.value = pan;
+      voice.connect(panner).connect(master!);
+    }
+    if (wet > 0 && room) {
+      const send = audio.createGain();
+      send.gain.value = wet;
+      voice.connect(send).connect(room);
+    }
   };
 
   const tone = (frequency: number, options: ToneOptions = {}, essential = true): void => {
@@ -115,7 +169,8 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
     gain.gain.setValueAtTime(0.0001, start);
     gain.gain.exponentialRampToValueAtTime(peak, start + (options.attack ?? 0.004));
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    osc.connect(gain).connect(output(audio, options.pan ?? 0));
+    osc.connect(gain);
+    route(audio, gain, options.pan ?? 0, options.wet ?? ROOM_SEND);
     osc.start(start);
     osc.stop(start + duration + 0.02);
   };
@@ -141,33 +196,44 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
       start + Math.min(0.02, duration / 4),
     );
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    source
-      .connect(filter)
-      .connect(gain)
-      .connect(output(audio, options.pan ?? 0));
+    source.connect(filter).connect(gain);
+    route(audio, gain, options.pan ?? 0, options.wet ?? ROOM_SEND);
     source.start(start, Math.random() * 0.5);
     source.stop(start + duration + 0.02);
   };
 
   /** A plucked peg: pitch rises toward the top of the board and with the column. */
   const pluck = (pegId: number, loud: number, essential: boolean): void => {
-    const peg = pegs[pegId];
-    if (!peg) return;
-    const degree = rowCount - 1 - peg.row + peg.col;
-    const frequency = note(degree) * (1 + (Math.random() - 0.5) * 0.006);
-    const pan = panFor(peg.x);
+    if (!pegs[pegId]) return;
+    const frequency = note(degreeOf(pegId)) * (1 + (Math.random() - 0.5) * 0.006);
+    const pan = panAt(pegId);
     tone(frequency, { type: 'triangle', duration: 0.22, gain: 0.11 * loud, pan }, essential);
     tone(frequency * 2, { type: 'sine', duration: 0.12, gain: 0.04 * loud, pan }, false);
   };
 
-  const coin = (at = 0, pan = 0): void => {
-    tone(1568, { type: 'square', at, duration: 0.07, gain: 0.04, pan });
-    tone(2093, { type: 'square', at: at + 0.06, duration: 0.18, gain: 0.05, pan });
+  /** A struck steel bar: inharmonic partials (a free bar's 1 : 2.76 : 5.40), highs dying first. */
+  const bell = (frequency: number, pan: number, gain: number): void => {
+    tone(frequency, { type: 'sine', duration: 1.1, gain, pan, wet: 0.45 });
+    tone(
+      frequency * 2.76,
+      { type: 'sine', duration: 0.5, gain: gain * 0.45, pan, wet: 0.45 },
+      false,
+    );
+    tone(
+      frequency * 5.4,
+      { type: 'sine', duration: 0.2, gain: gain * 0.25, pan, wet: 0.45 },
+      false,
+    );
   };
 
-  const arpeggio = (degrees: readonly number[], gap: number, gain: number): void => {
+  const coin = (at = 0, pan = 0, wet = 0.12): void => {
+    tone(1568, { type: 'square', at, duration: 0.07, gain: 0.04, pan, wet });
+    tone(2093, { type: 'square', at: at + 0.06, duration: 0.18, gain: 0.05, pan, wet });
+  };
+
+  const arpeggio = (degrees: readonly number[], gap: number, gain: number, wet = 0.4): void => {
     degrees.forEach((degree, i) =>
-      tone(note(degree), { type: 'triangle', at: i * gap, duration: 0.5, gain }),
+      tone(note(degree), { type: 'triangle', at: i * gap, duration: 0.5, gain, wet }),
     );
   };
 
@@ -185,6 +251,20 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
         compressor.connect(ctx.destination);
         master = ctx.createGain();
         master.connect(compressor);
+        // One shared room behind every voice: a fixed cost however busy the drop gets. Its
+        // return goes through the master, so volume, mute and the compressor all apply.
+        try {
+          const convolver = ctx.createConvolver();
+          convolver.buffer = roomImpulse(ctx);
+          room = ctx.createGain();
+          room.channelCount = 1;
+          room.channelCountMode = 'explicit';
+          const level = ctx.createGain();
+          level.gain.value = ROOM_RETURN;
+          room.connect(convolver).connect(level).connect(master);
+        } catch {
+          room = null; // Dry is fine: the room is only a flourish.
+        }
         noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const data = noiseBuffer.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -198,8 +278,8 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
     event(event) {
       switch (event.kind) {
         case 'launch':
-          noise({ filter: 'lowpass', frequency: 900, duration: 0.08, gain: 0.08 });
-          tone(196, { type: 'sine', duration: 0.12, gain: 0.08 });
+          noise({ filter: 'lowpass', frequency: 900, duration: 0.08, gain: 0.08, wet: 0.1 });
+          tone(196, { type: 'sine', duration: 0.12, gain: 0.08, wet: 0.1 });
           if (event.dive) {
             // Into the twist: a falling rush.
             noise({
@@ -209,6 +289,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
               q: 2,
               duration: 0.4,
               gain: 0.12,
+              wet: 0.4,
             });
           }
           break;
@@ -222,22 +303,23 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
               q: 2,
               duration: 0.12,
               gain: 0.06,
-              pan: panFor(pegs[event.pegId]?.x ?? cabinet.width / 2),
+              pan: panAt(event.pegId),
             });
           } else if (event.hazard) {
-            // A hazard: a dull, sour knock instead of a note.
-            const pan = panFor(pegs[event.pegId]?.x ?? cabinet.width / 2);
-            noise({ filter: 'lowpass', frequency: 500, duration: 0.12, gain: 0.2, pan });
+            // A hazard: a dull, sour knock instead of a note, close and dry.
+            const pan = panAt(event.pegId);
+            noise({ filter: 'lowpass', frequency: 500, duration: 0.12, gain: 0.2, pan, wet: 0.1 });
             tone(event.hazard === 'rift' ? 70 : 123, {
               type: 'sawtooth',
               duration: 0.22,
               gain: 0.06,
               glideTo: event.hazard === 'rift' ? 40 : 98,
               pan,
+              wet: 0.1,
             });
           } else if (event.part === 'blackHole' && event.ops.some((op) => op.kind === 'addMult')) {
             // Caught: a whirl rising round the hole.
-            tone(note(5), { type: 'sine', duration: 0.45, gain: 0.1, glideTo: note(12) });
+            tone(note(5), { type: 'sine', duration: 0.45, gain: 0.1, glideTo: note(12), wet: 0.4 });
             noise({
               filter: 'bandpass',
               frequency: 500,
@@ -245,16 +327,80 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
               q: 4,
               duration: 0.45,
               gain: 0.08,
+              wet: 0.4,
             });
           } else {
             pluck(event.pegId, event.part ? 1.4 : 1, event.part !== null);
           }
-          if (event.cash > 0) coin(0.03, panFor(pegs[event.pegId]?.x ?? cabinet.width / 2));
+          if (event.cash > 0) coin(0.03, panAt(event.pegId));
           break;
         case 'pulse':
           pluck(event.pegId, 0.5, false);
           break;
+        case 'stamp':
+          // A Steel stamp nothing touched pays at the end: the untouched pin rings once.
+          bell(note(degreeOf(event.pegId) + 5), panAt(event.pegId), 0.09);
+          if (event.cash > 0) coin(0.05, panAt(event.pegId));
+          break;
+        case 'warp': {
+          // Down into one socket, up out of the other, with a rush between them.
+          const from = panAt(event.pegId);
+          const to = panAt(event.toPegId);
+          tone(note(12), { type: 'sine', duration: 0.16, gain: 0.1, glideTo: note(7), pan: from });
+          noise({
+            filter: 'bandpass',
+            frequency: 3200,
+            sweepTo: 700,
+            q: 3,
+            duration: 0.16,
+            gain: 0.07,
+            pan: (from + to) / 2,
+            wet: 0.5,
+          });
+          tone(note(7), {
+            type: 'sine',
+            at: 0.1,
+            duration: 0.24,
+            gain: 0.11,
+            glideTo: note(12),
+            pan: to,
+            wet: 0.5,
+          });
+          break;
+        }
+        case 'shatter': {
+          // The glass goes: a bright crack, then shards ringing as they scatter.
+          const pan = panAt(event.pegId);
+          noise({ filter: 'highpass', frequency: 3200, duration: 0.09, gain: 0.22, pan, wet: 0.3 });
+          noise({
+            filter: 'bandpass',
+            frequency: 5200,
+            sweepTo: 2500,
+            q: 1.5,
+            duration: 0.35,
+            gain: 0.06,
+            pan,
+            wet: 0.4,
+          });
+          for (let i = 0; i < 5; i++) {
+            const spread = Math.max(-0.8, Math.min(0.8, pan + (Math.random() - 0.5) * 0.6));
+            tone(
+              2600 + Math.random() * 2600,
+              {
+                type: 'sine',
+                at: 0.02 + i * 0.035 + Math.random() * 0.02,
+                duration: 0.09,
+                gain: 0.03,
+                pan: spread,
+                wet: 0.4,
+              },
+              false,
+            );
+          }
+          break;
+        }
         case 'cross': {
+          // The set piece: the phrase that travels round the band gets the most room.
           const from = event.from === 'left' ? -0.8 : 0.8;
           const rising = event.face === 1;
           const first = rising ? note(7) : note(9);
@@ -267,10 +413,25 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
             duration: 0.35,
             gain: 0.12,
             pan: from,
+            wet: 0.5,
           });
-          tone(first, { type: 'sine', duration: 0.3, gain: 0.16, pan: from });
-          tone(second, { type: 'sine', at: 0.14, duration: 0.45, gain: 0.18, pan: -from });
-          tone(second * 1.5, { type: 'sine', at: 0.14, duration: 0.4, gain: 0.05, pan: -from });
+          tone(first, { type: 'sine', duration: 0.3, gain: 0.16, pan: from, wet: 0.5 });
+          tone(second, {
+            type: 'sine',
+            at: 0.14,
+            duration: 0.45,
+            gain: 0.18,
+            pan: -from,
+            wet: 0.5,
+          });
+          tone(second * 1.5, {
+            type: 'sine',
+            at: 0.14,
+            duration: 0.4,
+            gain: 0.05,
+            pan: -from,
+            wet: 0.5,
+          });
           break;
         }
         case 'gateFlip':
@@ -279,23 +440,25 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
             duration: 0.16,
             gain: 0.12,
             glideTo: event.face === 1 ? 780 : 520,
+            wet: 0.25,
           });
           break;
         case 'split':
           pluck(event.pegId, 1.2, true);
-          tone(note(12), { type: 'triangle', at: 0.05, duration: 0.2, gain: 0.08 });
+          tone(note(12), { type: 'triangle', at: 0.05, duration: 0.2, gain: 0.08, wet: 0.3 });
           break;
         case 'stitchCharge':
-          tone(note(5), { type: 'sine', duration: 0.18, gain: 0.08 });
+          tone(note(5), { type: 'sine', duration: 0.18, gain: 0.08, wet: 0.3 });
           break;
         case 'stitchRelease':
-          arpeggio([10, 12, 14], 0.04, 0.09);
+          arpeggio([10, 12, 14], 0.04, 0.09, 0.35);
           break;
         case 'relic':
-          tone(note(14), { type: 'sine', duration: 0.6, gain: 0.07 });
-          tone(note(16), { type: 'sine', at: 0.03, duration: 0.5, gain: 0.05 });
+          tone(note(14), { type: 'sine', duration: 0.6, gain: 0.07, wet: 0.45 });
+          tone(note(16), { type: 'sine', at: 0.03, duration: 0.5, gain: 0.05, wet: 0.45 });
           break;
         case 'bin': {
+          // A clack close to the glass: mostly dry.
           const bin = event.row === 'bottom' ? cabinet.bins : (cabinet.topBins?.bins ?? []);
           const x = ((event.bin + 0.5) / Math.max(1, bin.length)) * cabinet.width;
           noise({
@@ -305,14 +468,28 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
             duration: 0.07,
             gain: 0.25,
             pan: panFor(x),
+            wet: 0.12,
           });
-          tone(110, { type: 'sine', duration: 0.18, gain: 0.2, pan: panFor(x) });
+          tone(110, { type: 'sine', duration: 0.18, gain: 0.2, pan: panFor(x), wet: 0.12 });
           if (event.cash > 0) coin(0.05, panFor(x));
           break;
         }
         case 'fling':
-          noise({ filter: 'highpass', frequency: 1800, sweepTo: 5000, duration: 0.18, gain: 0.12 });
-          tone(note(12), { type: 'triangle', duration: 0.15, gain: 0.08, glideTo: note(15) });
+          noise({
+            filter: 'highpass',
+            frequency: 1800,
+            sweepTo: 5000,
+            duration: 0.18,
+            gain: 0.12,
+            wet: 0.25,
+          });
+          tone(note(12), {
+            type: 'triangle',
+            duration: 0.15,
+            gain: 0.08,
+            glideTo: note(15),
+            wet: 0.25,
+          });
           break;
         case 'eject':
           // The gulp rebounds as the Rift spits the disc out.
@@ -323,13 +500,20 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           this.cue('punch');
           break;
         case 'cap':
+          // The drop was cut short: the settle that follows is the sound.
           break;
+        default: {
+          // A new ledger event must choose its sound (or its silence) here.
+          const unvoiced: never = event;
+          return unvoiced;
+        }
       }
     },
     cue(cue) {
+      // Interface cues are dry, in the player's hand; verdicts get the room.
       switch (cue) {
         case 'click':
-          tone(1200, { type: 'sine', duration: 0.04, gain: 0.05 });
+          tone(1200, { type: 'sine', duration: 0.04, gain: 0.05, wet: 0 });
           break;
         case 'flip':
           // A card turned over: a short swish of card stock.
@@ -340,48 +524,66 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
             q: 1.5,
             duration: 0.09,
             gain: 0.07,
+            wet: 0,
           });
           break;
         case 'buy':
-          coin();
+          coin(0, 0, 0.08);
           break;
         case 'place':
-          noise({ filter: 'lowpass', frequency: 700, duration: 0.1, gain: 0.15 });
-          tone(note(9), { type: 'triangle', at: 0.04, duration: 0.3, gain: 0.12 });
-          tone(note(11), { type: 'triangle', at: 0.1, duration: 0.35, gain: 0.1 });
+          noise({ filter: 'lowpass', frequency: 700, duration: 0.1, gain: 0.15, wet: 0.1 });
+          tone(note(9), { type: 'triangle', at: 0.04, duration: 0.3, gain: 0.12, wet: 0.25 });
+          tone(note(11), { type: 'triangle', at: 0.1, duration: 0.35, gain: 0.1, wet: 0.25 });
           break;
         case 'deny':
-          tone(140, { type: 'sawtooth', duration: 0.18, gain: 0.05 });
+          tone(140, { type: 'sawtooth', duration: 0.18, gain: 0.05, wet: 0 });
           break;
         case 'punch':
-          noise({ filter: 'highpass', frequency: 2500, duration: 0.05, gain: 0.3 });
-          tone(90, { type: 'square', at: 0.01, duration: 0.09, gain: 0.08 });
+          noise({ filter: 'highpass', frequency: 2500, duration: 0.05, gain: 0.3, wet: 0.08 });
+          tone(90, { type: 'square', at: 0.01, duration: 0.09, gain: 0.08, wet: 0.08 });
           break;
         case 'clear':
           arpeggio([5, 7, 9, 10], 0.09, 0.12);
           break;
         case 'win':
-          arpeggio([5, 7, 9, 10, 12, 14, 15], 0.1, 0.12);
+          arpeggio([5, 7, 9, 10, 12, 14, 15], 0.1, 0.12, 0.5);
           break;
         case 'lose':
           [9, 7, 6, 4].forEach((degree, i) =>
-            tone(note(degree) * 0.94, { type: 'triangle', at: i * 0.16, duration: 0.5, gain: 0.1 }),
+            tone(note(degree) * 0.94, {
+              type: 'triangle',
+              at: i * 0.16,
+              duration: 0.5,
+              gain: 0.1,
+              wet: 0.4,
+            }),
           );
           break;
         case 'round':
-          tone(note(7), { type: 'sine', duration: 0.4, gain: 0.1 });
-          tone(note(10), { type: 'sine', at: 0.12, duration: 0.6, gain: 0.1 });
+          tone(note(7), { type: 'sine', duration: 0.4, gain: 0.1, wet: 0.4 });
+          tone(note(10), { type: 'sine', at: 0.12, duration: 0.6, gain: 0.1, wet: 0.4 });
           break;
         case 'crit':
           // The gold notch: a bright rising chime and a second coin for the extra disc.
-          arpeggio([10, 12, 14, 17], 0.035, 0.1);
+          arpeggio([10, 12, 14, 17], 0.035, 0.1, 0.35);
           coin(0.12);
           break;
         case 'nega':
           // A red zone: a low falling buzz, the drop going the wrong way.
-          tone(220, { type: 'sawtooth', duration: 0.45, gain: 0.06, glideTo: 82 });
-          tone(110, { type: 'square', at: 0.02, duration: 0.3, gain: 0.04, glideTo: 55 });
+          tone(220, { type: 'sawtooth', duration: 0.45, gain: 0.06, glideTo: 82, wet: 0.25 });
+          tone(110, {
+            type: 'square',
+            at: 0.02,
+            duration: 0.3,
+            gain: 0.04,
+            glideTo: 55,
+            wet: 0.25,
+          });
           break;
+        default: {
+          const unvoiced: never = cue;
+          return unvoiced;
+        }
       }
     },
   };
