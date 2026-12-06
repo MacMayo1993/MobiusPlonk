@@ -146,7 +146,7 @@ export function mountMint(handlers: MintHandlers): MintView {
 
   const bankValue = el('b', 'mint-bank-value');
   const bankRow = el('div', 'mint-bank-row');
-  bankRow.append(coin(), bankValue);
+  bankRow.append(coin(), el('span', 'sr-only', 'Brass balance '), bankValue);
   const rate = el('span', 'mint-rate');
   const doubleBadge = el('span', 'mint-boost');
   doubleBadge.hidden = true;
@@ -156,7 +156,7 @@ export function mountMint(handlers: MintHandlers): MintView {
   bank.append(bankRow, subRow);
 
   const cluster = el('div', 'mint-cluster');
-  cluster.append(levelRing, bank);
+  cluster.append(menu, levelRing, bank);
 
   const seals = button('', 'btn seal-bank', () => handlers.onSealShop());
   const sealGem = el('span', 'seal-gem');
@@ -174,7 +174,9 @@ export function mountMint(handlers: MintHandlers): MintView {
   contract.append(runName, contractDetail);
 
   const head = el('div', 'mint-head');
-  head.append(menu, cluster, contract, seals);
+  const links = el('div', 'mint-links');
+  links.append(contract, seals);
+  head.append(cluster, links);
 
   const levelNext = el('span', 'mint-level-next');
   const levelText = el('span', 'mint-level-text');
@@ -405,8 +407,8 @@ export function mountMint(handlers: MintHandlers): MintView {
       rack.append(node);
       return node;
     });
-    // One row up to eight slots; past that, two rows of six.
-    rack.style.setProperty('--cols', String(count <= 8 ? Math.max(6, count) : 6));
+    // Keep every owned slot on screen, with at most six coins per row.
+    rack.style.setProperty('--cols', String(count <= 6 ? count : Math.ceil(count / 2)));
   };
 
   const offerState = (node: HTMLButtonElement, offer: string): void => {

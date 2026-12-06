@@ -195,7 +195,7 @@ export function mintModel(state: MintState, view: MintView): MintModel {
   const anchorsReady = anchorsAvailable({ ...state, lifetime: view.lifetime });
   const expiringPegs = state.placements.filter((p) => p.runsLeft === 1).length;
   return {
-    brass: brassText(view.brass),
+    brass: Math.floor(view.brass).toLocaleString('en-US'),
     seals: state.seals,
     packsReady,
     anchorsReady,

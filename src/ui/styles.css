@@ -4369,10 +4369,22 @@ body[data-phase='mint'] .bin-label {
 }
 
 .mint-head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.mint-links {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mint-links .mint-run {
+  flex: 1;
 }
 
 /* Three staggered minimalist bars: the main menu. */
@@ -4398,7 +4410,10 @@ body[data-phase='mint'] .bin-label {
 }
 
 .mint-cluster {
+  flex: 1 0 auto;
+  max-width: 100%;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   min-width: 0;
@@ -4432,9 +4447,8 @@ body[data-phase='mint'] .bin-label {
 
 .mint-bank {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 3px 8px;
+  flex-direction: column;
+  gap: 3px;
   min-width: 0;
   line-height: 1;
 }
@@ -4447,14 +4461,13 @@ body[data-phase='mint'] .bin-label {
 }
 
 .mint-bank-value {
-  overflow: hidden;
-  font-family: 'Monoton', var(--display);
-  font-size: 1.32rem;
-  font-weight: 400;
+  font-family: var(--mono);
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   color: #ffe299;
   text-shadow: 0 0 14px rgb(228 184 94 / 0.65);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -4525,18 +4538,11 @@ body[data-phase='mint'] .bin-label {
   margin-top: 0;
 }
 
-/* Single-row optical glass chip rack with machined corner rivets & Monoton multipliers. */
+/* All owned slots stay visible for tapping and dragging between rows. */
 .rack {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(56px, 1fr);
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.rack::-webkit-scrollbar {
-  display: none;
+  grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr));
+  gap: 4px;
 }
 
 .slot {
@@ -4864,15 +4870,13 @@ body[data-phase='mint'] .bin-label {
   white-space: nowrap;
 }
 
-@media (max-width: 440px) {
-  .mint-head {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 6px;
+@media (max-width: 380px) {
+  .mint-cluster {
+    gap: 5px;
   }
 
-  .mint-head .mint-run {
-    grid-row: 2;
-    grid-column: 2 / -1;
+  .slot-name {
+    font-size: 0.61rem;
   }
 }
 
