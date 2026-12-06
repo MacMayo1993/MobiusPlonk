@@ -1598,10 +1598,6 @@ body[data-phase='workshop'] .bin-label {
     );
 }
 
-.meter:active:not(:disabled) {
-  transform: scale(0.988);
-}
-
 .meter[data-zone='crit']:not(:disabled) {
   box-shadow:
     inset 0 0 0 1.5px rgb(242 176 30 / 0.75),
@@ -1701,10 +1697,32 @@ body[data-phase='workshop'] .bin-label {
 /* Overlaid Blue Dropper Chip reticle gliding over both the bar and the Crit/Red zones. */
 .meter-run {
   position: absolute;
-  inset: 0;
+  inset: 0 auto 0 0;
+  width: 0;
   z-index: 3;
   pointer-events: none;
   will-change: transform;
+}
+
+/* A single light starts under the moving chip and fades into the projected drop lane. */
+.meter:not(.is-still) .meter-run::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -5px;
+  width: 10px;
+  height: var(--guide-length, 0px);
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--guide-color, #549eff) 47% 53%, transparent);
+  mask-image: linear-gradient(to bottom, black, rgb(0 0 0 / 0.65) 38%, transparent);
+}
+
+.meter[data-zone='crit'] {
+  --guide-color: #ffc651;
+}
+
+.meter[data-zone='red'] {
+  --guide-color: #ff4863;
 }
 
 .meter-marker {
@@ -6596,6 +6614,10 @@ body[data-phase='mint'] .bin-label {
   color: var(--ink-2);
 }
 
+#app[data-screen='game'][data-phase='aiming'] .hud-bridge {
+  width: min(100%, 820px);
+}
+
 /* Mobile Contract: keep stats on one line above a full-width drop track. */
 @media (max-width: 959px) {
   #app[data-screen='game'][data-phase='aiming'] {
@@ -6608,7 +6630,6 @@ body[data-phase='mint'] .bin-label {
     }
 
     .hud-bridge {
-      width: min(100%, 820px);
       gap: 0;
       padding: 0 4px 3px;
     }
@@ -6667,7 +6688,7 @@ body[data-phase='mint'] .bin-label {
 
     .meter {
       min-height: 44px;
-      overflow: hidden;
+      overflow: visible;
     }
 
     .meter-marker {

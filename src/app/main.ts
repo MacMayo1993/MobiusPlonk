@@ -237,7 +237,23 @@ function main(): void {
   const playback = createPlayback(discs, cabinet);
   const flights = createFlights(discs, cabinet);
   const board = document.getElementById('board')!;
+  const launchLeft = frame.toWorld(meterX(cabinet, 0), cabinet.launchY, DISC_Z);
+  const launchRight = frame.toWorld(meterX(cabinet, AIM.span), cabinet.launchY, DISC_Z);
+  const binY = frame.toWorld(0, cabinet.binTop, DISC_Z).y;
+  const projected = launchLeft.clone();
   const stage = createStage(document.getElementById('stage')!, {
+    afterRender(camera, width, height) {
+      if (!meter && playing !== 'run') return;
+      const left = ((1 + projected.copy(launchLeft).project(camera).x) * width) / 2;
+      const right = ((1 + projected.copy(launchRight).project(camera).x) * width) / 2;
+      projected.lerpVectors(launchLeft, launchRight, meterAt / AIM.span).project(camera);
+      const x = ((1 + projected.x) * width) / 2;
+      projected
+        .lerpVectors(launchLeft, launchRight, meterAt / AIM.span)
+        .setY(binY)
+        .project(camera);
+      aim.positionGuide(left, right, x, ((1 - projected.y) * height) / 2);
+    },
     fitTarget: board,
     // The board plus its lacquer caps and rail housings.
     fitWidth: frame.worldWidth,
@@ -719,7 +735,7 @@ function main(): void {
           : undefined,
     );
     view.setIdleCount(discsForDrop(shown) + (meterZone === 'crit' ? 1 : 0));
-    aim.setMeterAt(meterAt, meterZone);
+    aim.setZone(meterZone);
   }
 
   function render(): void {
@@ -874,7 +890,7 @@ function main(): void {
       const at = frame.toWorld(meterX(cabinet, result.aim!.at), cabinet.launchY + 46, 0.3);
       popups.word(at, zone === 'crit' ? 'Crit · +1 disc' : 'Negadisc', `popup-${zone}`);
       sound.cue(zone === 'crit' ? 'crit' : 'nega');
-      if (zone === 'crit') hud.playCrit(result.aim!.at / AIM.span);
+      if (zone === 'crit') hud.playCrit();
     }
     const token = generation;
     playback.start(

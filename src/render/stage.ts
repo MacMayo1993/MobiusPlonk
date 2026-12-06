@@ -96,6 +96,8 @@ export interface CameraRig {
 export interface StageOptions {
   /** The element whose box the board must fill. */
   readonly fitTarget: HTMLElement;
+  /** Position screen-space guides against the camera that just drew the cabinet. */
+  afterRender?(camera: THREE.Camera, width: number, height: number): void;
   /** World-space size the camera must always show in full. */
   readonly fitWidth: number;
   readonly fitHeight: number;
@@ -170,6 +172,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   composer.addPass(new OutputPass());
 
   // Framing: distance that fits the board into fitTarget, and a view offset that centres it there.
+  const viewport = new THREE.Vector2();
   let fitDistance = 10;
   let headroom = 0;
   const resize = (): void => {
@@ -180,6 +183,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       2,
       Math.sqrt(MAX_PIXELS / (width * height)),
     );
+    viewport.set(width, height);
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
     composer.setPixelRatio(pixelRatio);
@@ -287,6 +291,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     place(dt);
     composer.render(dt);
     labels.render(scene, camera);
+    options.afterRender?.(camera, viewport.x, viewport.y);
   });
 
   return {
