@@ -1,3 +1,4 @@
+import { ABILITIES } from '../core/content/upgrades.ts';
 /**
  * Who scored a drop. Every scored ledger event is split into the shares of the things that
  * scored it (a part, its stamp, an Echo Chamber's echo, the seam, the bins, a relic), so the HUD
@@ -144,6 +145,18 @@ export function sharesOf(
       const source = event.bankShot ? partSource('bankShot') : SEAM;
       return [{ source, ops, cash }];
     }
+    case 'upgrade':
+      return [
+        {
+          source: {
+            id: 'upgrade:' + event.ability,
+            label: ABILITIES[event.ability].name + ' upgrade',
+            colour: '#d7b86a',
+          },
+          ops,
+          cash,
+        },
+      ];
     case 'relic':
       return [
         {

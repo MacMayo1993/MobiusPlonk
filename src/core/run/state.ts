@@ -18,12 +18,14 @@ import type { HazardId } from '../content/hazards.ts';
 import type { PartId } from '../content/parts.ts';
 import { RELICS, type RelicId } from '../content/relics.ts';
 import type { StampId } from '../content/stamps.ts';
+import { PLONK_RANK } from '../content/upgrades.ts';
 import type { Facing } from '../facing.ts';
 import { createRng, deriveSeed } from '../rng.ts';
 
 export type Phase = 'aiming' | 'workshop' | 'placing' | 'won' | 'lost';
 
 export interface Placement {
+  readonly rank?: number;
   readonly pegId: number;
   readonly part: PartId;
   /** The way a Vane Magnet's arrow points (core/facing.ts); other parts have none. */
@@ -38,6 +40,7 @@ export interface HazardPlacement {
 
 /** A stamp struck on a peg (content/stamps.ts). It stays when parts come and go. */
 export interface StampPlacement {
+  readonly rank?: number;
   readonly pegId: number;
   readonly stamp: StampId;
 }
@@ -71,6 +74,8 @@ export type Pending =
 
 /** What undo restores: everything a workshop action can change. */
 export interface WorkshopSnapshot {
+  readonly discRank?: number;
+  readonly relicRanks?: Partial<Record<RelicId, number>>;
   readonly purchases?: number;
   readonly loadedDisc?: DiscId | null;
   readonly boardMemory?: BoardMemory;
@@ -126,6 +131,8 @@ export interface BoardMemory {
 export const EMPTY_BOARD: BoardMemory = { pegs: {}, lastSlab: null, lit: [], grounded: false };
 
 export interface RunState {
+  readonly discRank?: number;
+  readonly relicRanks?: Partial<Record<RelicId, number>>;
   /** Absent while finishing a round from a pre-stage save. */
   readonly stage?: Stage;
   /** Opening Mint sockets above the cabinet's starter count, locked in at launch. */
@@ -238,10 +245,12 @@ export function roundInfo(round: number, seed: number): RoundInfo {
 }
 
 /** Drops for this stage, including Extra Token. Unstaged legacy rounds use their original budget. */
-export function dropsForRound(relics: readonly RelicId[], stage?: Stage): number {
+export function dropsForRound(relics: readonly RelicId[], stage?: Stage, extraRank = 0): number {
   return (
     (stage ? STAGES[stage].drops : ECONOMY.dropsPerRound) +
-    (relics.includes('extraToken') ? RELICS.extraToken.params.drops : 0)
+    (relics.includes('extraToken')
+      ? RELICS.extraToken.params.drops + (extraRank === PLONK_RANK ? 1 : 0)
+      : 0)
   );
 }
 
@@ -249,8 +258,12 @@ export function dropsForRound(relics: readonly RelicId[], stage?: Stage): number
  * Discs the next drop launches before the meter: Twin Hopper doubles the last drop of a
  * round. A crit on the meter adds one more.
  */
-export function discsForDrop(state: RunState): 1 | 2 {
-  return state.relics.includes('twinHopper') && state.dropsLeft === 1 ? 2 : 1;
+export function discsForDrop(state: RunState): 1 | 2 | 3 {
+  return state.relics.includes('twinHopper') && state.dropsLeft === 1
+    ? state.relicRanks?.twinHopper === PLONK_RANK
+      ? 3
+      : 2
+    : 1;
 }
 
 export function placementMap(placements: readonly Placement[]): Map<number, PartId> {
@@ -276,12 +289,22 @@ export function hazardMap(hazards: readonly HazardPlacement[]): Map<number, Haza
 export function sortPlacements(
   map: ReadonlyMap<number, PartId>,
   facing: ReadonlyMap<number, Facing> = new Map(),
+  previous: readonly Placement[] = [],
+  fresh: readonly number[] = [],
 ): Placement[] {
   return [...map]
     .sort((a, b) => a[0] - b[0])
     .map(([pegId, part]) => {
       const turned = part === 'vaneMagnet' ? facing.get(pegId) : undefined;
-      return turned === undefined ? { pegId, part } : { pegId, part, facing: turned };
+      const rank = fresh.includes(pegId)
+        ? 0
+        : previous.find((p) => p.pegId === pegId && p.part === part)?.rank;
+      return {
+        pegId,
+        part,
+        ...(turned !== undefined ? { facing: turned } : {}),
+        ...(rank ? { rank } : {}),
+      };
     });
 }
 
@@ -328,7 +351,7 @@ export function startContract(
     dropIndex: 0,
     cash: ECONOMY.startingCash,
     roundsCleared: 0,
-    placements: sortPlacements(map, facings),
+    placements: sortPlacements(map, facings, initialPlacements),
     // Round one is learnt on a clean board (HAZARD_PLAN).
     hazards: [],
     relics: [],

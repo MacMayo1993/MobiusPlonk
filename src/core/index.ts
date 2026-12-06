@@ -1,3 +1,4 @@
+export * from './content/upgrades.ts';
 export * from './fixed.ts';
 export * from './rng.ts';
 export * from './scoring.ts';

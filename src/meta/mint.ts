@@ -8,6 +8,8 @@
  */
 
 import {
+  BRASS_COSTS,
+  type UpgradeTarget,
   buildPegs,
   cabinetById,
   chuteX,
@@ -188,6 +190,7 @@ export interface MintState {
 }
 
 export type MintCommand =
+  | ({ readonly type: 'upgradeCard' } & UpgradeTarget)
   | { readonly type: 'queueChip'; readonly slot: number; readonly now: number }
   | {
       readonly type: 'landChip';
@@ -421,6 +424,7 @@ export function calibrate(state: MintState, discs = 1): Calibration {
     const result = simulateDrop({
       cabinet,
       placements,
+      ranks: state.placements,
       facing,
       x: chuteX(cabinet, state.chute),
       discs,
@@ -533,6 +537,7 @@ function drop(state: MintState, slot: number, now: number): MintStepResult {
   if (!cabinet) return reject(state, 'Unknown cabinet');
   const result = simulateDrop({
     cabinet,
+    ranks: state.placements,
     placements: placementMap(state.placements),
     facing: facingMap(state.placements),
     x: chuteX(cabinet, state.chute),
@@ -762,7 +767,10 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
         state: {
           ...state,
           pendingPack: null,
-          placements: sortMintPlacements(sortPlacements(map, facings), runs),
+          placements: sortMintPlacements(
+            sortPlacements(map, facings, state.placements, sockets),
+            runs,
+          ),
         },
       };
     }
@@ -786,7 +794,7 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
         state: {
           ...state,
           anchorsUsed: state.anchorsUsed + 1,
-          placements: sortMintPlacements(sortPlacements(map, facings), runs),
+          placements: sortMintPlacements(sortPlacements(map, facings, state.placements), runs),
         },
       };
     }
@@ -820,7 +828,28 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
       return {
         state: {
           ...state,
-          placements: sortMintPlacements(sortPlacements(map, facings), runs),
+          placements: sortMintPlacements(sortPlacements(map, facings, state.placements), runs),
+        },
+      };
+    }
+    case 'upgradeCard': {
+      const p = state.placements.find(
+        (p) => p.pegId === command.pegId && p.part === command.ability,
+      );
+      const cabinet = cabinetById(state.cabinetId);
+      if (!p || !cabinet || (p.rank ?? 0) !== command.rank)
+        return reject(state, 'This peg has changed');
+      const price = BRASS_COSTS[command.rank];
+      if (price === undefined) return reject(state, 'Already PLONKed');
+      const paid = spend(state, price);
+      if (!paid) return reject(state, 'Not enough brass');
+      const ids = displacedBy(cabinet, placementMap(state.placements), [p.pegId]);
+      return {
+        state: {
+          ...paid,
+          placements: state.placements.map((entry) =>
+            ids.includes(entry.pegId) ? { ...entry, rank: command.rank + 1 } : entry,
+          ),
         },
       };
     }

@@ -126,6 +126,19 @@ describe('Workshop discs', () => {
     expect(result.stats.physicalCrossings).toBe(0);
     expect(result.tracks).toHaveLength(1);
   });
+  it('pays only owned card upgrades on their triggers', () => {
+    const r = drop({
+      special: 'flywheel',
+      discRank: 3,
+      relics: ['steadyHand'],
+      relicRanks: { steadyHand: 2, twistedRibbon: 3 },
+    });
+    const bonuses = r.ledger.filter((e) => e.kind === 'upgrade');
+    expect(bonuses.map((e) => [e.ability, e.ops])).toEqual([
+      ['flywheel', [chips(30)]],
+      ['steadyHand', [chips(30)]],
+    ]);
+  });
   it.each(DISC_IDS)(
     'saves, refunds, and consumes %s exactly once, including on a crit',
     (special) => {

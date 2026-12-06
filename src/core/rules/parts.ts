@@ -1,3 +1,4 @@
+import { PART_TABLES, PLONK_RANK } from '../content/upgrades.ts';
 /**
  * What each part does on direct contact and when pulsed. Numbers come from content/parts.ts.
  * A pulsed part awards its base points only (GDD §6), scaled by pulse strength.
@@ -65,19 +66,6 @@ const pulsedBellOrFurnace = (ctx: PulseContext): void => {
   ctx.addMult(scaled(RESOLUTION.pulsedBellOrFurnace.multMilli, ctx));
 };
 
-const { mint, furnace, seamMagnet, parityAmplifier, splitterPrism, brassBumper } = PARTS;
-const { chiralBumper, inverterGate, oneSidedPeg, chainBell, ledgerPeg, scalingCore } = PARTS;
-const { stitchPair, vaneMagnet, blackHole } = PARTS;
-const { abacusPeg, tallyPeg, plumbBob, keystone, ballast } = PARTS;
-const { emberPeg, climber, lantern, evenPeg, oddPeg } = PARTS;
-const { mobiusKnot, antipode, glassPeg, duskLamp, fusePeg } = PARTS;
-const { echoChamber, relay, tracingPeg, mirrorPeg, crucible, sugarPeg, tollPeg } = PARTS;
-const { twoFacedPeg, wormholePair, quotientPeg, shadowPeg } = PARTS;
-
-function abacusValue(stored: number, contacts: number): number {
-  return Math.min(TALLY_CAP.chips, stored + abacusPeg.params.chipsPerContact * contacts);
-}
-
 /** Set bits in a slab mask. */
 export function slabCount(mask: number): number {
   let count = 0;
@@ -86,13 +74,15 @@ export function slabCount(mask: number): number {
 }
 
 /** What a Sugar Peg pays after drops drops (0 once it has dissolved). */
-export function sugarChips(drops: number): number {
-  return Math.max(0, sugarPeg.params.chips - sugarPeg.params.meltPerDrop * drops);
+export function sugarChips(drops: number, params = PARTS.sugarPeg.params): number {
+  return Math.max(0, params.chips - params.meltPerDrop * drops);
 }
 
 /** What a Crucible pays for the price of everything it has melted. */
-export function crucibleOps(melted: number): { chips: number; multMilli: number } {
-  const p = crucible.params;
+export function crucibleOps(
+  melted: number,
+  p = PARTS.crucible.params,
+): { chips: number; multMilli: number } {
   return { chips: p.chips + p.chipsPerCash * melted, multMilli: p.multPerCashMilli * melted };
 }
 
@@ -101,506 +91,529 @@ export function onFarHalf(face: Face, x: number, width: number): boolean {
   return face === 0 ? x * 2 > width : x * 2 < width;
 }
 
-const openFace: Face = oneSidedPeg.params.openFace === 0 ? 0 : 1;
+function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, PartBehaviour> {
+  const { mint, furnace, seamMagnet, parityAmplifier, splitterPrism, brassBumper } = parts;
+  const { chiralBumper, inverterGate, oneSidedPeg, chainBell, ledgerPeg, scalingCore } = parts;
+  const { stitchPair, vaneMagnet, blackHole } = parts;
+  const { abacusPeg, tallyPeg, plumbBob, keystone, ballast } = parts;
+  const { emberPeg, climber, lantern, evenPeg, oddPeg } = parts;
+  const { mobiusKnot, antipode, glassPeg, duskLamp, fusePeg } = parts;
+  const { echoChamber, relay, tracingPeg, mirrorPeg, crucible, sugarPeg, tollPeg } = parts;
+  const { twoFacedPeg, wormholePair, quotientPeg, shadowPeg } = parts;
 
-export const PART_BEHAVIOURS: Record<PartId, PartBehaviour> = {
-  mint: {
-    onContact(ctx) {
-      ctx.addChips(mint.params.chips);
-      if (ctx.disc.face === 0) ctx.addCash(mint.params.cobaltCash);
-    },
-    onPulse(ctx) {
-      ctx.addChips(scaled(mint.params.chips, ctx));
-    },
-  },
+  function abacusValue(stored: number, contacts: number): number {
+    return Math.min(TALLY_CAP.chips, stored + abacusPeg.params.chipsPerContact * contacts);
+  }
 
-  furnace: {
-    onContact(ctx) {
-      ctx.addMult(furnace.params.multMilli);
-      if (ctx.disc.face === 1) ctx.pulseNeighbours(furnace.params.vermilionPulseStrengthMilli);
-    },
-    onPulse: pulsedBellOrFurnace,
-  },
+  const openFace: Face = oneSidedPeg.params.openFace === 0 ? 0 : 1;
 
-  seamMagnet: {
-    field: {
-      kind: 'pull',
-      radius: seamMagnet.params.fieldRadius,
-      accel: seamMagnet.params.pullAccel,
-      coneMinDot: seamMagnet.params.coneMinDot,
-      innerRadius: seamMagnet.params.innerRadius,
+  return {
+    mint: {
+      onContact(ctx) {
+        ctx.addChips(mint.params.chips);
+        if (ctx.disc.face === 0) ctx.addCash(mint.params.cobaltCash);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(mint.params.chips, ctx));
+      },
     },
-    onContact(ctx) {
-      ctx.addMult(seamMagnet.params.multMilli);
-      const { cabinet, disc } = ctx;
-      const towardLeft = disc.x - cabinet.railLeft < cabinet.railRight - disc.x;
-      const lift = seamMagnet.params.liftSpeed;
-      // Always leave with at least a little speed against the disc's own gravity.
-      const vy = disc.gravityDir > 0 ? Math.min(disc.vy, -lift) : Math.max(disc.vy, lift);
-      ctx.setVelocity(towardLeft ? -seamMagnet.params.kickSpeed : seamMagnet.params.kickSpeed, vy);
-    },
-    onPulse(ctx) {
-      ctx.addMult(scaled(seamMagnet.params.multMilli, ctx));
-    },
-  },
 
-  parityAmplifier: {
-    onContact(ctx) {
-      const faceChanges = ctx.disc.physicalCrossings + ctx.disc.gateFlips;
-      if (faceChanges >= 2) ctx.mulMult(parityAmplifier.params.twoFlipFactorMilli);
-      else if (faceChanges === 1) ctx.mulMult(parityAmplifier.params.oneFlipFactorMilli);
-      else ctx.addChips(parityAmplifier.params.noFlipChips);
+    furnace: {
+      onContact(ctx) {
+        ctx.addMult(furnace.params.multMilli);
+        if (ctx.disc.face === 1 || rank === PLONK_RANK)
+          ctx.pulseNeighbours(furnace.params.vermilionPulseStrengthMilli);
+      },
+      onPulse: pulsedBellOrFurnace,
     },
-    onPulse(ctx) {
-      // Base points only: never multiplies when pulsed.
-      ctx.addChips(scaled(parityAmplifier.params.noFlipChips, ctx));
-    },
-  },
 
-  splitterPrism: {
-    onContact(ctx) {
-      ctx.addChips(splitterPrism.params.chips);
-      ctx.spawnTwin();
+    seamMagnet: {
+      field: {
+        kind: 'pull',
+        radius: seamMagnet.params.fieldRadius,
+        accel: seamMagnet.params.pullAccel,
+        coneMinDot: seamMagnet.params.coneMinDot,
+        innerRadius: seamMagnet.params.innerRadius,
+      },
+      onContact(ctx) {
+        ctx.addMult(seamMagnet.params.multMilli);
+        const { cabinet, disc } = ctx;
+        const towardLeft = disc.x - cabinet.railLeft < cabinet.railRight - disc.x;
+        const lift = seamMagnet.params.liftSpeed;
+        // Always leave with at least a little speed against the disc's own gravity.
+        const vy = disc.gravityDir > 0 ? Math.min(disc.vy, -lift) : Math.max(disc.vy, lift);
+        ctx.setVelocity(
+          towardLeft ? -seamMagnet.params.kickSpeed : seamMagnet.params.kickSpeed,
+          vy,
+        );
+      },
+      onPulse(ctx) {
+        ctx.addMult(scaled(seamMagnet.params.multMilli, ctx));
+      },
     },
-    onPulse(ctx) {
-      ctx.addChips(scaled(splitterPrism.params.chips, ctx));
-    },
-  },
 
-  brassBumper: {
-    onContact(ctx) {
-      ctx.addChips(brassBumper.params.chips);
-      const { disc } = ctx;
-      const jitter = (ctx.random() - 0.5) * brassBumper.params.jitter;
-      ctx.setVelocity(disc.vx + jitter, -disc.gravityDir * brassBumper.params.reboundSpeed);
+    parityAmplifier: {
+      onContact(ctx) {
+        const faceChanges = ctx.disc.physicalCrossings + ctx.disc.gateFlips;
+        if (faceChanges >= 2) ctx.mulMult(parityAmplifier.params.twoFlipFactorMilli);
+        else if (faceChanges === 1) ctx.mulMult(parityAmplifier.params.oneFlipFactorMilli);
+        else ctx.addChips(parityAmplifier.params.noFlipChips);
+      },
+      onPulse(ctx) {
+        // Base points only: never multiplies when pulsed.
+        ctx.addChips(scaled(parityAmplifier.params.noFlipChips, ctx));
+      },
     },
-    onPulse(ctx) {
-      ctx.addChips(scaled(brassBumper.params.chips, ctx));
-    },
-  },
 
-  chiralBumper: {
-    onContact(ctx) {
-      ctx.addChips(chiralBumper.params.chips);
-      const { disc } = ctx;
-      // Handed: the same bumper sends a disc the other way once it has turned over.
-      const kick = disc.face === 0 ? -chiralBumper.params.kickSpeed : chiralBumper.params.kickSpeed;
-      const lift = chiralBumper.params.liftSpeed;
-      // Always leave with at least a little speed against the disc's own gravity.
-      const vy = disc.gravityDir > 0 ? Math.min(disc.vy, -lift) : Math.max(disc.vy, lift);
-      ctx.setVelocity(kick, vy);
+    splitterPrism: {
+      onContact(ctx) {
+        ctx.addChips(splitterPrism.params.chips);
+        ctx.spawnTwin();
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(splitterPrism.params.chips, ctx));
+      },
     },
-    onPulse(ctx) {
-      ctx.addChips(scaled(chiralBumper.params.chips, ctx));
-    },
-  },
 
-  inverterGate: {
-    onContact(ctx) {
-      ctx.flipFace();
-      ctx.addChips(inverterGate.params.chips);
-      ctx.addMult(inverterGate.params.multMilli);
+    brassBumper: {
+      onContact(ctx) {
+        ctx.addChips(brassBumper.params.chips);
+        const { disc } = ctx;
+        const jitter = (ctx.random() - 0.5) * brassBumper.params.jitter;
+        ctx.setVelocity(disc.vx + jitter, -disc.gravityDir * brassBumper.params.reboundSpeed);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(brassBumper.params.chips, ctx));
+      },
     },
-    onPulse(ctx) {
-      ctx.addChips(scaled(inverterGate.params.chips, ctx));
-      ctx.addMult(scaled(inverterGate.params.multMilli, ctx));
-    },
-  },
 
-  oneSidedPeg: {
-    openTo: openFace,
-    onContact(ctx) {
-      // The open face passes through; the other bounces off.
-      if (ctx.disc.face === openFace) ctx.addChips(oneSidedPeg.params.passChips);
-      else ctx.addMult(oneSidedPeg.params.multMilli);
+    chiralBumper: {
+      onContact(ctx) {
+        ctx.addChips(chiralBumper.params.chips);
+        const { disc } = ctx;
+        // Handed: the same bumper sends a disc the other way once it has turned over.
+        const kick =
+          disc.face === 0 ? -chiralBumper.params.kickSpeed : chiralBumper.params.kickSpeed;
+        const lift = chiralBumper.params.liftSpeed;
+        // Always leave with at least a little speed against the disc's own gravity.
+        const vy = disc.gravityDir > 0 ? Math.min(disc.vy, -lift) : Math.max(disc.vy, lift);
+        ctx.setVelocity(kick, vy);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(chiralBumper.params.chips, ctx));
+      },
     },
-    onPulse(ctx) {
-      ctx.addMult(scaled(oneSidedPeg.params.multMilli, ctx));
-    },
-  },
 
-  chainBell: {
-    onContact(ctx) {
-      ctx.addChips(chainBell.params.chips);
-      ctx.pulseNeighbours(chainBell.params.pulseStrengthMilli);
+    inverterGate: {
+      onContact(ctx) {
+        ctx.flipFace();
+        ctx.addChips(inverterGate.params.chips);
+        ctx.addMult(inverterGate.params.multMilli);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(inverterGate.params.chips, ctx));
+        ctx.addMult(scaled(inverterGate.params.multMilli, ctx));
+      },
     },
-    onPulse: pulsedBellOrFurnace,
-  },
 
-  ledgerPeg: {
-    onContact(ctx) {
-      ctx.addChips(ledgerPeg.params.chipsPerCash * ctx.wallet);
-      ctx.addCash(ledgerPeg.params.cash);
+    oneSidedPeg: {
+      openTo: openFace,
+      onContact(ctx) {
+        // The open face passes through; the other bounces off.
+        if (ctx.disc.face === openFace) ctx.addChips(oneSidedPeg.params.passChips);
+        else ctx.addMult(oneSidedPeg.params.multMilli);
+      },
+      onPulse(ctx) {
+        ctx.addMult(scaled(oneSidedPeg.params.multMilli, ctx));
+      },
     },
-    onPulse(ctx) {
-      ctx.addChips(scaled(ledgerPeg.params.chipsPerCash * ctx.wallet, ctx));
-    },
-  },
 
-  scalingCore: {
-    onContact(ctx) {
-      const p = scalingCore.params;
-      ctx.addChips(p.chips + p.chipsPerClearedRound * ctx.roundsCleared);
-      ctx.addMult(p.multMilli);
+    chainBell: {
+      onContact(ctx) {
+        ctx.addChips(chainBell.params.chips);
+        ctx.pulseNeighbours(chainBell.params.pulseStrengthMilli);
+      },
+      onPulse: pulsedBellOrFurnace,
     },
-    onPulse(ctx) {
-      const p = scalingCore.params;
-      ctx.addChips(scaled(p.chips + p.chipsPerClearedRound * ctx.roundsCleared, ctx));
-      ctx.addMult(scaled(p.multMilli, ctx));
-    },
-  },
 
-  stitchPair: {
-    uncopyable: true,
-    onContact(ctx) {
-      if (ctx.disc.face === 0) {
-        ctx.stitchCharge();
-      } else if (ctx.stitchRelease()) {
-        ctx.addChips(stitchPair.params.chips);
-        ctx.addMult(stitchPair.params.multMilli);
-      }
+    ledgerPeg: {
+      onContact(ctx) {
+        ctx.addChips(ledgerPeg.params.chipsPerCash * ctx.wallet);
+        ctx.addCash(ledgerPeg.params.cash);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(ledgerPeg.params.chipsPerCash * ctx.wallet, ctx));
+      },
     },
-    onPulse() {
-      // A socket has no base points.
-    },
-  },
 
-  vaneMagnet: {
-    // Pulls discs inside the cone ahead of its arrow in toward the peg; a touch kicks them along it.
-    field: {
-      kind: 'pull',
-      radius: vaneMagnet.params.fieldRadius,
-      accel: vaneMagnet.params.pullAccel,
-      coneMinDot: vaneMagnet.params.coneMinDot,
-      innerRadius: vaneMagnet.params.innerRadius,
+    scalingCore: {
+      onContact(ctx) {
+        const p = scalingCore.params;
+        ctx.addChips(p.chips + p.chipsPerClearedRound * ctx.roundsCleared);
+        ctx.addMult(p.multMilli);
+      },
+      onPulse(ctx) {
+        const p = scalingCore.params;
+        ctx.addChips(scaled(p.chips + p.chipsPerClearedRound * ctx.roundsCleared, ctx));
+        ctx.addMult(scaled(p.multMilli, ctx));
+      },
     },
-    onContact(ctx) {
-      ctx.addChips(vaneMagnet.params.chips);
-      const kick = vaneMagnet.params.kickSpeed;
-      ctx.setVelocity(ctx.facing.x * kick, ctx.facing.y * kick);
-    },
-    onPulse(ctx) {
-      ctx.addChips(scaled(vaneMagnet.params.chips, ctx));
-    },
-  },
 
-  turnstile: {
-    onContact(ctx) {
-      const right = ctx.pegMemory === 1;
-      ctx.setVelocity((right ? 1 : -1) * PARTS.turnstile.params.speed, ctx.disc.vy);
-      ctx.setPegMemory(right ? 0 : 1);
+    stitchPair: {
+      uncopyable: true,
+      onContact(ctx) {
+        if (ctx.disc.face === 0) {
+          ctx.stitchCharge();
+        } else if (ctx.stitchRelease()) {
+          ctx.addChips(stitchPair.params.chips);
+          ctx.addMult(stitchPair.params.multMilli);
+        }
+      },
+      onPulse() {
+        // A socket has no base points.
+      },
     },
-    onPulse() {},
-  },
-  springCup: {
-    onContact(ctx) {
-      ctx.holdSpring();
-    },
-    onPulse() {},
-  },
-  escrowPeg: {
-    onContact(ctx) {
-      const sign = ctx.disc.face === 0 ? 1 : -1;
-      const pot = Math.abs(ctx.pegMemory) + PARTS.escrowPeg.params.chips;
-      if (ctx.pegMemory * sign < 0) {
-        ctx.addChips(pot);
-        ctx.setPegMemory(0);
-      } else ctx.setPegMemory(sign * pot);
-    },
-    onPulse() {},
-  },
-  bankShot: {
-    onContact(ctx) {
-      ctx.chargeBankShot();
-    },
-    onPulse() {},
-  },
-  blackHole: {
-    field: {
-      kind: 'pull',
-      radius: blackHole.params.fieldRadius,
-      accel: blackHole.params.pullAccel,
-    },
-    slingshot: {
-      ticks: blackHole.params.orbitTicks,
-      halfTan: blackHole.params.orbitHalfTan,
-      speed: blackHole.params.flingSpeed,
-    },
-    onContact(ctx) {
-      if (ctx.captured) ctx.addMult(blackHole.params.multMilli);
-      else ctx.addChips(blackHole.params.touchChips);
-    },
-    onPulse(ctx) {
-      ctx.addMult(scaled(blackHole.params.multMilli, ctx));
-    },
-  },
-  abacusPeg: {
-    onContact(ctx) {
-      const value = abacusValue(ctx.pegMemory, ctx.contacts);
-      ctx.setPegMemory(value);
-      ctx.addChips(value);
-    },
-    onPulse(ctx) {
-      ctx.addChips(scaled(abacusValue(ctx.pegMemory, ctx.contacts), ctx));
-    },
-  },
-  tallyPeg: {
-    // Memory: the chips it has grown.
-    onContact(ctx) {
-      if (ctx.disc.face === 0) {
-        ctx.addChips(tallyPeg.params.chips + ctx.pegMemory);
-        ctx.setPegMemory(ctx.pegMemory + tallyPeg.params.growth);
-      } else {
-        ctx.addChips(tallyPeg.params.chips);
-        ctx.setPegMemory(0);
-      }
-    },
-    onPulse(ctx) {
-      ctx.addChips(scaled(tallyPeg.params.chips + ctx.pegMemory, ctx));
-    },
-  },
-  plumbBob: {
-    onContact(ctx) {
-      const pure = ctx.disc.physicalCrossings + ctx.disc.gateFlips === 0;
-      ctx.addChips(pure ? plumbBob.params.pureChips : plumbBob.params.chips);
-    },
-    onPulse(ctx) {
-      ctx.addChips(scaled(plumbBob.params.chips, ctx));
-    },
-  },
-  keystone: {
-    onContact(ctx) {
-      ctx.addChips(keystone.params.chipsPerNeighbour * ctx.neighbourParts);
-    },
-    onPulse(ctx) {
-      ctx.addChips(scaled(keystone.params.chipsPerNeighbour * ctx.neighbourParts, ctx));
-    },
-  },
-  ballast: {
-    onContact(ctx) {
-      ctx.addChips(ballast.params.chips);
-      ctx.weigh(ballast.params.gravityMilli);
-    },
-    onPulse(ctx) {
-      ctx.addChips(scaled(ballast.params.chips, ctx));
-    },
-  },
 
-  emberPeg: {
-    // Memory: the multiplier it has grown, in thousandths.
-    onContact(ctx) {
-      ctx.addMult(emberPeg.params.multMilli + ctx.pegMemory);
+    vaneMagnet: {
+      // Pulls discs inside the cone ahead of its arrow in toward the peg; a touch kicks them along it.
+      field: {
+        kind: 'pull',
+        radius: vaneMagnet.params.fieldRadius,
+        accel: vaneMagnet.params.pullAccel,
+        coneMinDot: vaneMagnet.params.coneMinDot,
+        innerRadius: vaneMagnet.params.innerRadius,
+      },
+      onContact(ctx) {
+        ctx.addChips(vaneMagnet.params.chips);
+        const kick = vaneMagnet.params.kickSpeed;
+        ctx.setVelocity(ctx.facing.x * kick, ctx.facing.y * kick);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(vaneMagnet.params.chips, ctx));
+      },
     },
-    onPulse(ctx) {
-      ctx.addMult(scaled(emberPeg.params.multMilli + ctx.pegMemory, ctx));
-    },
-    afterDrop({ memory, hit }) {
-      const p = emberPeg.params;
-      return { memory: hit ? memory + p.growMilli : Math.max(0, memory - p.coolMilli) };
-    },
-  },
-  climber: {
-    onContact(ctx) {
-      ctx.addMult(climber.params.multPerRowMilli * ctx.disc.risen);
-    },
-    onPulse(ctx) {
-      ctx.addMult(scaled(climber.params.multPerRowMilli * ctx.disc.risen, ctx));
-    },
-  },
-  lantern: {
-    // Memory: the slabs landed in while it has been installed, as bits.
-    onContact(ctx) {
-      ctx.addMult(lantern.params.multPerSlabMilli * slabCount(ctx.pegMemory));
-    },
-    onPulse(ctx) {
-      ctx.addMult(scaled(lantern.params.multPerSlabMilli * slabCount(ctx.pegMemory), ctx));
-    },
-    afterDrop({ memory, slabs }) {
-      return { memory: memory | slabs };
-    },
-  },
-  evenPeg: {
-    onContact(ctx) {
-      if (ctx.contacts % 2 === 0) ctx.addMult(evenPeg.params.multMilli);
-    },
-    onPulse(ctx) {
-      if (ctx.contacts % 2 === 0) ctx.addMult(scaled(evenPeg.params.multMilli, ctx));
-    },
-  },
-  oddPeg: {
-    onContact(ctx) {
-      if (ctx.contacts % 2 === 1) ctx.addChips(oddPeg.params.chips);
-    },
-    onPulse(ctx) {
-      if (ctx.contacts % 2 === 1) ctx.addChips(scaled(oddPeg.params.chips, ctx));
-    },
-  },
 
-  // Multiplying parts never multiply when pulsed (like the Parity Amplifier): base points only.
-  mobiusKnot: {
-    onContact(ctx) {
-      // Capped: uncapped, a knot hit compounded once per crossing and ran past exact arithmetic.
-      const crossings = Math.min(ctx.disc.physicalCrossings, mobiusKnot.params.maxCrossings);
-      if (crossings === 0) ctx.addChips(mobiusKnot.params.chips);
-      for (let i = 0; i < crossings; i++) ctx.mulMult(mobiusKnot.params.factorMilli);
+    turnstile: {
+      onContact(ctx) {
+        const right = ctx.pegMemory === 1;
+        ctx.setVelocity((right ? 1 : -1) * parts.turnstile.params.speed, ctx.disc.vy);
+        ctx.setPegMemory(right ? 0 : 1);
+      },
+      onPulse() {},
     },
-    onPulse(ctx) {
-      ctx.addChips(scaled(mobiusKnot.params.chips, ctx));
+    springCup: {
+      onContact(ctx) {
+        ctx.holdSpring();
+      },
+      onPulse() {},
     },
-  },
-  antipode: {
-    onContact(ctx) {
-      if (onFarHalf(ctx.disc.face, ctx.disc.x, ctx.cabinet.width)) {
-        ctx.mulMult(antipode.params.factorMilli);
-      } else ctx.addMult(antipode.params.multMilli);
+    escrowPeg: {
+      onContact(ctx) {
+        const sign = ctx.disc.face === 0 ? 1 : -1;
+        const pot = Math.abs(ctx.pegMemory) + parts.escrowPeg.params.chips;
+        if (ctx.pegMemory * sign < 0) {
+          ctx.addChips(pot);
+          ctx.setPegMemory(0);
+        } else ctx.setPegMemory(sign * pot);
+      },
+      onPulse() {},
     },
-    onPulse(ctx) {
-      ctx.addMult(scaled(antipode.params.multMilli, ctx));
+    bankShot: {
+      onContact(ctx) {
+        ctx.chargeBankShot();
+      },
+      onPulse() {},
     },
-  },
-  glassPeg: {
-    onContact(ctx) {
-      ctx.mulMult(glassPeg.params.factorMilli);
-      if (ctx.random() * glassPeg.params.sides < 1) ctx.shatter();
+    blackHole: {
+      field: {
+        kind: 'pull',
+        radius: blackHole.params.fieldRadius,
+        accel: blackHole.params.pullAccel,
+      },
+      slingshot: {
+        ticks: blackHole.params.orbitTicks,
+        halfTan: blackHole.params.orbitHalfTan,
+        speed: blackHole.params.flingSpeed,
+      },
+      onContact(ctx) {
+        if (ctx.captured) ctx.addMult(blackHole.params.multMilli);
+        else ctx.addChips(blackHole.params.touchChips);
+      },
+      onPulse(ctx) {
+        ctx.addMult(scaled(blackHole.params.multMilli, ctx));
+      },
     },
-    onPulse() {},
-  },
-  duskLamp: {
-    onContact(ctx) {
-      if (ctx.lastDrop) ctx.mulMult(duskLamp.params.factorMilli);
-      else ctx.addChips(duskLamp.params.chips);
+    abacusPeg: {
+      onContact(ctx) {
+        const value = abacusValue(ctx.pegMemory, ctx.contacts);
+        ctx.setPegMemory(value);
+        ctx.addChips(value);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(abacusValue(ctx.pegMemory, ctx.contacts), ctx));
+      },
     },
-    onPulse(ctx) {
-      ctx.addChips(scaled(duskLamp.params.chips, ctx));
+    tallyPeg: {
+      // Memory: the chips it has grown.
+      onContact(ctx) {
+        if (ctx.disc.face === 0) {
+          ctx.addChips(tallyPeg.params.chips + ctx.pegMemory);
+          ctx.setPegMemory(ctx.pegMemory + tallyPeg.params.growth);
+        } else {
+          ctx.addChips(tallyPeg.params.chips);
+          ctx.setPegMemory(0);
+        }
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(tallyPeg.params.chips + ctx.pegMemory, ctx));
+      },
     },
-  },
-  fusePeg: {
-    // Memory: drops played since it was installed.
-    onContact(ctx) {
-      ctx.mulMult(fusePeg.params.factorMilli);
+    plumbBob: {
+      onContact(ctx) {
+        const pure = ctx.disc.physicalCrossings + ctx.disc.gateFlips === 0;
+        ctx.addChips(pure ? plumbBob.params.pureChips : plumbBob.params.chips);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(plumbBob.params.chips, ctx));
+      },
     },
-    onPulse() {},
-    afterDrop({ memory }) {
-      return { memory: memory + 1, spent: memory + 1 >= fusePeg.params.drops };
+    keystone: {
+      onContact(ctx) {
+        ctx.addChips(keystone.params.chipsPerNeighbour * ctx.neighbourParts);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(keystone.params.chipsPerNeighbour * ctx.neighbourParts, ctx));
+      },
     },
-  },
+    ballast: {
+      onContact(ctx) {
+        ctx.addChips(ballast.params.chips);
+        ctx.weigh(ballast.params.gravityMilli);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(ballast.params.chips, ctx));
+      },
+    },
 
-  echoChamber: {
-    onContact(ctx) {
-      ctx.addChips(echoChamber.params.chips);
-      ctx.echoNext();
+    emberPeg: {
+      // Memory: the multiplier it has grown, in thousandths.
+      onContact(ctx) {
+        ctx.addMult(emberPeg.params.multMilli + ctx.pegMemory);
+      },
+      onPulse(ctx) {
+        ctx.addMult(scaled(emberPeg.params.multMilli + ctx.pegMemory, ctx));
+      },
+      afterDrop({ memory, hit }) {
+        const p = emberPeg.params;
+        return { memory: hit ? memory + p.growMilli : Math.max(0, memory - p.coolMilli) };
+      },
     },
-    onPulse(ctx) {
-      ctx.addChips(scaled(echoChamber.params.chips, ctx));
+    climber: {
+      onContact(ctx) {
+        ctx.addMult(climber.params.multPerRowMilli * ctx.disc.risen);
+      },
+      onPulse(ctx) {
+        ctx.addMult(scaled(climber.params.multPerRowMilli * ctx.disc.risen, ctx));
+      },
     },
-  },
-  relay: {
-    onContact(ctx) {
-      ctx.addChips(relay.params.chips);
-      ctx.relay();
+    lantern: {
+      // Memory: the slabs landed in while it has been installed, as bits.
+      onContact(ctx) {
+        ctx.addMult(lantern.params.multPerSlabMilli * slabCount(ctx.pegMemory));
+      },
+      onPulse(ctx) {
+        ctx.addMult(scaled(lantern.params.multPerSlabMilli * slabCount(ctx.pegMemory), ctx));
+      },
+      afterDrop({ memory, slabs }) {
+        return { memory: memory | slabs };
+      },
     },
-    onPulse(ctx) {
-      ctx.addChips(scaled(relay.params.chips, ctx));
+    evenPeg: {
+      onContact(ctx) {
+        if (ctx.contacts % 2 === 0) ctx.addMult(evenPeg.params.multMilli);
+      },
+      onPulse(ctx) {
+        if (ctx.contacts % 2 === 0) ctx.addMult(scaled(evenPeg.params.multMilli, ctx));
+      },
     },
-  },
-  tracingPeg: {
-    // The simulation runs the copied part's contact in its place; this is the fallback.
-    copies: 'right',
-    uncopyable: true,
-    onContact(ctx) {
-      ctx.addChips(tracingPeg.params.chips);
+    oddPeg: {
+      onContact(ctx) {
+        if (ctx.contacts % 2 === 1) ctx.addChips(oddPeg.params.chips);
+      },
+      onPulse(ctx) {
+        if (ctx.contacts % 2 === 1) ctx.addChips(scaled(oddPeg.params.chips, ctx));
+      },
     },
-    onPulse(ctx) {
-      ctx.addChips(scaled(tracingPeg.params.chips, ctx));
-    },
-  },
-  mirrorPeg: {
-    copies: 'mirror',
-    uncopyable: true,
-    onContact(ctx) {
-      ctx.addChips(mirrorPeg.params.chips);
-    },
-    onPulse(ctx) {
-      ctx.addChips(scaled(mirrorPeg.params.chips, ctx));
-    },
-  },
 
-  crucible: {
-    // Memory: the price of everything it has melted (the run melts, in step.ts).
-    onContact(ctx) {
-      const ops = crucibleOps(ctx.pegMemory);
-      ctx.addChips(ops.chips);
-      ctx.addMult(ops.multMilli);
+    // Multiplying parts never multiply when pulsed (like the Parity Amplifier): base points only.
+    mobiusKnot: {
+      onContact(ctx) {
+        // Capped: uncapped, a knot hit compounded once per crossing and ran past exact arithmetic.
+        const crossings = Math.min(ctx.disc.physicalCrossings, mobiusKnot.params.maxCrossings);
+        if (crossings === 0) ctx.addChips(mobiusKnot.params.chips);
+        for (let i = 0; i < crossings; i++) ctx.mulMult(mobiusKnot.params.factorMilli);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(mobiusKnot.params.chips, ctx));
+      },
     },
-    onPulse(ctx) {
-      const ops = crucibleOps(ctx.pegMemory);
-      ctx.addChips(scaled(ops.chips, ctx));
-      ctx.addMult(scaled(ops.multMilli, ctx));
+    antipode: {
+      onContact(ctx) {
+        if (onFarHalf(ctx.disc.face, ctx.disc.x, ctx.cabinet.width)) {
+          ctx.mulMult(antipode.params.factorMilli);
+        } else ctx.addMult(antipode.params.multMilli);
+      },
+      onPulse(ctx) {
+        ctx.addMult(scaled(antipode.params.multMilli, ctx));
+      },
     },
-  },
-  sugarPeg: {
-    // Memory: drops played since it was installed.
-    onContact(ctx) {
-      ctx.addChips(sugarChips(ctx.pegMemory));
+    glassPeg: {
+      onContact(ctx) {
+        ctx.mulMult(glassPeg.params.factorMilli);
+        if (rank !== PLONK_RANK && ctx.random() * glassPeg.params.sides < 1) ctx.shatter();
+      },
+      onPulse() {},
     },
-    onPulse(ctx) {
-      ctx.addChips(scaled(sugarChips(ctx.pegMemory), ctx));
+    duskLamp: {
+      onContact(ctx) {
+        if (ctx.lastDrop) ctx.mulMult(duskLamp.params.factorMilli);
+        else ctx.addChips(duskLamp.params.chips);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(duskLamp.params.chips, ctx));
+      },
     },
-    afterDrop({ memory }) {
-      return { memory: memory + 1, spent: sugarChips(memory + 1) === 0 };
+    fusePeg: {
+      // Memory: drops played since it was installed.
+      onContact(ctx) {
+        ctx.mulMult(fusePeg.params.factorMilli);
+      },
+      onPulse() {},
+      afterDrop({ memory }) {
+        return { memory: memory + 1, spent: memory + 1 >= fusePeg.params.drops };
+      },
     },
-  },
-  tollPeg: {
-    onContact(ctx) {
-      ctx.addChips(tollPeg.params.chips);
-      ctx.addCash(tollPeg.params.cash);
-    },
-    // A pulse pays no cash, and a toll with no cash is just a cost: it gives nothing.
-    onPulse() {},
-  },
 
-  twoFacedPeg: {
-    onContact(ctx) {
-      ctx.addChips(PLAIN_PEG.cobaltChips * twoFacedPeg.params.times);
-      ctx.addMult(PLAIN_PEG.vermilionMultMilli * twoFacedPeg.params.times);
+    echoChamber: {
+      onContact(ctx) {
+        ctx.addChips(echoChamber.params.chips);
+        ctx.echoNext();
+        if (rank === PLONK_RANK) ctx.pulseNeighbours(1000);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(echoChamber.params.chips, ctx));
+      },
     },
-    onPulse(ctx) {
-      ctx.addChips(scaled(PLAIN_PEG.cobaltChips * twoFacedPeg.params.times, ctx));
-      ctx.addMult(scaled(PLAIN_PEG.vermilionMultMilli * twoFacedPeg.params.times, ctx));
+    relay: {
+      onContact(ctx) {
+        ctx.addChips(relay.params.chips);
+        ctx.relay();
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(relay.params.chips, ctx));
+      },
     },
-  },
-  wormholePair: {
-    uncopyable: true,
-    onContact(ctx) {
-      ctx.addChips(wormholePair.params.chips);
-      ctx.warp();
+    tracingPeg: {
+      // The simulation runs the copied part's contact in its place; this is the fallback.
+      copies: 'right',
+      uncopyable: true,
+      onContact(ctx) {
+        ctx.addChips(tracingPeg.params.chips);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(tracingPeg.params.chips, ctx));
+      },
     },
-    onPulse(ctx) {
-      ctx.addChips(scaled(wormholePair.params.chips, ctx));
+    mirrorPeg: {
+      copies: 'mirror',
+      uncopyable: true,
+      onContact(ctx) {
+        ctx.addChips(mirrorPeg.params.chips);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(mirrorPeg.params.chips, ctx));
+      },
     },
-  },
-  quotientPeg: {
-    // Its effect on hazards is in the simulation (simulateDrop's hazard contacts and Rifts).
-    onContact(ctx) {
-      ctx.addChips(quotientPeg.params.chips);
+
+    crucible: {
+      // Memory: the price of everything it has melted (the run melts, in step.ts).
+      onContact(ctx) {
+        const ops = crucibleOps(ctx.pegMemory, crucible.params);
+        ctx.addChips(ops.chips);
+        ctx.addMult(ops.multMilli);
+      },
+      onPulse(ctx) {
+        const ops = crucibleOps(ctx.pegMemory, crucible.params);
+        ctx.addChips(scaled(ops.chips, ctx));
+        ctx.addMult(scaled(ops.multMilli, ctx));
+      },
     },
-    onPulse(ctx) {
-      ctx.addChips(scaled(quotientPeg.params.chips, ctx));
+    sugarPeg: {
+      // Memory: drops played since it was installed.
+      onContact(ctx) {
+        ctx.addChips(sugarChips(ctx.pegMemory, sugarPeg.params));
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(sugarChips(ctx.pegMemory, sugarPeg.params), ctx));
+      },
+      afterDrop({ memory }) {
+        return { memory: memory + 1, spent: sugarChips(memory + 1, sugarPeg.params) === 0 };
+      },
     },
-  },
-  jackpotPeg: {
-    onContact(ctx) {
-      ctx.chargeJackpot();
+    tollPeg: {
+      onContact(ctx) {
+        ctx.addChips(tollPeg.params.chips);
+        ctx.addCash(tollPeg.params.cash);
+      },
+      // A pulse pays no cash, and a toll with no cash is just a cost: it gives nothing.
+      onPulse() {},
     },
-    onPulse() {},
-  },
-  shadowPeg: {
-    // A dark disc's ×2 is in the simulation, which knows the disc is dark.
-    onContact(ctx) {
-      ctx.addMult(shadowPeg.params.multMilli);
+
+    twoFacedPeg: {
+      onContact(ctx) {
+        ctx.addChips(PLAIN_PEG.cobaltChips * twoFacedPeg.params.times);
+        ctx.addMult(PLAIN_PEG.vermilionMultMilli * twoFacedPeg.params.times);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(PLAIN_PEG.cobaltChips * twoFacedPeg.params.times, ctx));
+        ctx.addMult(scaled(PLAIN_PEG.vermilionMultMilli * twoFacedPeg.params.times, ctx));
+      },
     },
-    onPulse(ctx) {
-      ctx.addMult(scaled(shadowPeg.params.multMilli, ctx));
+    wormholePair: {
+      uncopyable: true,
+      onContact(ctx) {
+        ctx.addChips(wormholePair.params.chips);
+        ctx.warp();
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(wormholePair.params.chips, ctx));
+      },
     },
-  },
-};
+    quotientPeg: {
+      // Its effect on hazards is in the simulation (simulateDrop's hazard contacts and Rifts).
+      onContact(ctx) {
+        ctx.addChips(quotientPeg.params.chips);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(quotientPeg.params.chips, ctx));
+      },
+    },
+    jackpotPeg: {
+      onContact(ctx) {
+        ctx.chargeJackpot();
+      },
+      onPulse() {},
+    },
+    shadowPeg: {
+      // A dark disc's ×2 is in the simulation, which knows the disc is dark.
+      onContact(ctx) {
+        ctx.addMult(shadowPeg.params.multMilli);
+      },
+      onPulse(ctx) {
+        ctx.addMult(scaled(shadowPeg.params.multMilli, ctx));
+      },
+    },
+  };
+}
+export const RANKED_BEHAVIOURS = PART_TABLES.map(buildBehaviours);
+export const PART_BEHAVIOURS = RANKED_BEHAVIOURS[0]!;

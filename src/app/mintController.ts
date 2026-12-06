@@ -41,6 +41,7 @@ export function createMintController(newSeed: () => number): MintController {
       const result = mintStep(current, command);
       if (result.rejected) return result;
       if (
+        command.type === 'upgradeCard' ||
         command.type === 'buyStamp' ||
         command.type === 'buyDouble' ||
         command.type === 'selectSkin'
@@ -49,7 +50,7 @@ export function createMintController(newSeed: () => number): MintController {
         if (!writeText(SAVE_KEY, text))
           return {
             state: current,
-            rejected: 'Could not save this purchase. Your seals are still available.',
+            rejected: 'Could not save this purchase. Your balance is unchanged.',
           };
         savedText = text;
         current = result.state;

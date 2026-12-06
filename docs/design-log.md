@@ -6,6 +6,18 @@ two disagree.
 
 ## 2026-12-06
 
+### Upgrade the installed card (rules 0.26.0)
+
+Mint brass pays for two upgrades and a third PLONK purchase on one installed peg. The two upgrades deliver two and three of the original stat increments respectively. Existing cards move up to the first rank that preserves their strength, including PLONK and workshop undo history. An anchored
+peg keeps the investment. A temporary peg carries it for its remaining runs. The starting run
+board copies the installed levels before temporary charges are consumed. New drafts,
+replacements and purchases start unlevelled. The endpoints of one paired part level together.
+
+Run cash pays for workshop upgrades to the selected peg, stamp, owned relic or loaded disc.
+These upgrades can be undone, and expire with that instance. Each upgrade shows its cost,
+rank effect and PLONK ability before purchase. A PLONKed Black Hole holds for twice as long
+and rearms after the disc clears its field; a Wormhole Pair can transport a returning disc.
+
 ### A painted sky, not a neon void
 
 The two faces had stopped meaning anything because they were everywhere: cobalt and vermilion

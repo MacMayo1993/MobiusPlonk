@@ -1,3 +1,4 @@
+import type { CARD_BONUSES } from './content/upgrades.ts';
 /**
  * The drop ledger: what the simulation reports and the presentation plays back.
  *
@@ -32,6 +33,12 @@ export interface Scored {
 }
 
 export type LedgerEvent =
+  | (Scored & {
+      readonly kind: 'upgrade';
+      readonly ability: keyof typeof CARD_BONUSES;
+      readonly discId: number;
+      readonly tick: number;
+    })
   | {
       readonly kind: 'launch';
       readonly tick: number;

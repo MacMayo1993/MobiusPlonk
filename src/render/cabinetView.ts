@@ -15,6 +15,7 @@ import {
   PHYSICS,
   playWidth,
   slabCount,
+  PART_TABLES,
   sugarChips,
   type BinRow,
   type BinSpec,
@@ -79,7 +80,7 @@ export interface CabinetView {
   setIdleDiscVisible(visible: boolean): void;
   /** The idle disc's finish: a Mint tier, a negadisc, or undefined for the Contract chip. */
   setIdleFinish(finish: ChipFinish | undefined): void;
-  setPlacements(placements: ReadonlyMap<number, PartId>): void;
+  setPlacements(placements: ReadonlyMap<number, PartId>, ranks?: ReadonlyMap<number, number>): void;
   /** Which way each Vane Magnet points (missing: its default, the nearer rail). */
   setFacing(facing: ReadonlyMap<number, Facing>): void;
   /** The hazards the house planted this round. */
@@ -707,7 +708,9 @@ export function createCabinetView(
   );
 
   const badges = new Map<number, CSS2DObject>();
-  const badgeSymbol = (part: PartId | undefined, value: number) => {
+  let badgeRanks: ReadonlyMap<number, number> = new Map();
+  const badgeSymbol = (part: PartId | undefined, value: number, id: number) => {
+    const tuned = PART_TABLES[badgeRanks.get(id) ?? 0]!;
     switch (part) {
       case 'turnstile':
         return '➜';
@@ -721,13 +724,13 @@ export function createCabinetView(
       case 'abacusPeg':
         return `+${value}`;
       case 'tallyPeg':
-        return `+${PARTS.tallyPeg.params.chips + value}`;
+        return `+${tuned.tallyPeg.params.chips + value}`;
       case 'emberPeg':
-        return `+${((PARTS.emberPeg.params.multMilli + value) / 1000).toFixed(1)}`;
+        return `+${((tuned.emberPeg.params.multMilli + value) / 1000).toFixed(1)}`;
       case 'sugarPeg':
-        return String(sugarChips(value));
+        return String(sugarChips(value, tuned.sugarPeg.params));
       case 'fusePeg':
-        return `×${PARTS.fusePeg.params.drops - value}`;
+        return `×${tuned.fusePeg.params.drops - value}`;
       case 'crucible':
         return value > 0 ? `$${value}` : '◡';
       case 'lantern':
@@ -1379,17 +1382,18 @@ export function createCabinetView(
       const badge = badges.get(id);
       const glyph = badge?.element.firstElementChild;
       if (!glyph || !badge) return;
-      glyph.textContent = badgeSymbol(parts[id], value);
+      glyph.textContent = badgeSymbol(parts[id], value, id);
       badge.element.classList.toggle('points-left', parts[id] === 'turnstile' && value === 0);
       badge.element.classList.toggle('vermilion-pot', parts[id] === 'escrowPeg' && value < 0);
     },
     holdSpring(id, held) {
       badges.get(id)?.element.classList.toggle('compressed', held);
     },
-    setPlacements(placements) {
+    setPlacements(placements, ranks = new Map()) {
+      badgeRanks = ranks;
       for (const peg of pegs) {
         parts[peg.id] = placements.get(peg.id);
-        const symbol = badgeSymbol(parts[peg.id], 0);
+        const symbol = badgeSymbol(parts[peg.id], 0, peg.id);
         const old = badges.get(peg.id);
         if (old) {
           old.removeFromParent();

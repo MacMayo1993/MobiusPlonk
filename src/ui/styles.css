@@ -6977,3 +6977,26 @@ body[data-phase='mint'] .bin-label {
   min-width: 32px;
   padding-inline: 4px;
 }
+
+.card-forge {
+  display: grid;
+  gap: 0.7rem;
+}
+.card-forge p {
+  margin: 0;
+}
+.card-forge select {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  font: inherit;
+  padding: 0.6rem;
+  width: 100%;
+}
+.forge-wallet {
+  color: var(--ink-2);
+}
+.forge-art .item-art {
+  width: 4rem;
+  height: 4rem;
+}

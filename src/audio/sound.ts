@@ -453,6 +453,8 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
         case 'stitchRelease':
           arpeggio([10, 12, 14], 0.04, 0.09, 0.35);
           break;
+        case 'upgrade':
+          break;
         case 'relic':
           tone(note(14), { type: 'sine', duration: 0.6, gain: 0.07, wet: 0.45 });
           tone(note(16), { type: 'sine', at: 0.03, duration: 0.5, gain: 0.05, wet: 0.45 });
