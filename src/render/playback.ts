@@ -1,10 +1,4 @@
-import {
-  PHYSICS,
-  RESOLUTION,
-  type Cabinet,
-  type DropResult,
-  type LedgerEvent,
-} from '../core/index.ts';
+import { PHYSICS, type Cabinet, type DropResult, type LedgerEvent } from '../core/index.ts';
 import {
   offsetDiscIds,
   prepareTracks,
@@ -13,13 +7,6 @@ import {
   type SettlingChip,
 } from './dropTracks.ts';
 import type { DiscState, DiscsView } from './discsView.ts';
-
-/**
- * Each drop's discs are drawn as `drop × DROP_STRIDE + disc id`, so a round's drops never share
- * a disc id and the chips they land can rest on the board together. The counter restarts with
- * each round, which keeps the pool of chip objects bounded.
- */
-const DROP_STRIDE = RESOLUTION.maxLiveDiscs + 2;
 
 export interface PlaybackHandlers {
   /** A ledger event, with disc ids already moved onto the ids this drop's discs are drawn as. */
@@ -55,8 +42,7 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
   let tracks: ReturnType<typeof prepareTracks> = [];
   /** Chips landed by this round's earlier drops; they stay on the board until it is swept. */
   const resting: SettlingChip[] = [];
-  let drop = 0;
-  /** The current drop's `drop × DROP_STRIDE`: its tracks and its events both use it. */
+  let nextBase = 0;
   let base = 0;
 
   const emitUntil = (tick: number): void => {
@@ -99,9 +85,9 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
     start(next, nextHandlers, nextFinish) {
       result = next;
       handlers = nextHandlers;
-      base = drop * DROP_STRIDE;
+      base = nextBase;
       tracks = prepareTracks(cabinet, next, nextFinish, base);
-      drop++;
+      nextBase += next.tracks.length;
       playhead = 0;
       nextEvent = 0;
       emitUntil(0);
@@ -110,7 +96,7 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
     skip: () => end(true),
     clearResting() {
       resting.length = 0;
-      drop = 0;
+      nextBase = 0;
       discs.sync([]);
     },
     restingCount: () => resting.length,

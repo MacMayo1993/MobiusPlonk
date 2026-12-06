@@ -6,6 +6,12 @@ two disagree.
 
 ## 2026-12-06
 
+### Magritte replication (rules 0.28.2)
+
+Each rail crossing or in-place gate flip can produce an opposite-face copy. Descendants can
+replicate. All Magritte copies in the run share ten slots, each reusable after ten seconds
+of simulated play. Outstanding slots carry between drops and through saves.
+
 ### Avante Carde Shoppe and peg inspection (rules 0.28.1)
 
 The Mint now presents seal purchases in the Avante Carde Shoppe. Tap a peg for its art, rank and stats. Between drops, move an installed part to an open socket, upgrade it, or confirm its removal. Paired parts stay together, and stamps stay on their sockets.

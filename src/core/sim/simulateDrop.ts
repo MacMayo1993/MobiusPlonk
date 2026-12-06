@@ -615,7 +615,47 @@ export function simulateDrop(input: DropInput): DropResult {
   };
 
   const ownedRelics = new Set<RelicId>(input.relics ?? []);
-  const magritteSplitDiscs = new Set<number>();
+  let magritteReadyTicks = [...(memory.magritteReadyTicks ?? [])];
+  function replicateOnFlip(disc: Disc, direction: number, pegId?: number): void {
+    if (!ownedRelics.has('savantMagritte')) return;
+    const { maxCopies, windowTicks } = RELICS.savantMagritte.params;
+    magritteReadyTicks = magritteReadyTicks.filter((ready) => ready > tick);
+    if (magritteReadyTicks.length >= maxCopies) return;
+
+    const spacing = 2 * cab.discRadius + PHYSICS.separationSlop;
+    const candidate = disc.x + direction * spacing;
+    if (candidate <= cab.railLeft || candidate >= cab.railRight) direction = -direction;
+    const twinFace: Face = disc.face === 0 ? 1 : 0;
+    const twin = spawn(
+      disc.x + direction * spacing,
+      disc.y,
+      direction * Math.max(60, Math.abs(disc.vx) * 0.85),
+      (twinFace === 1 ? -1 : 1) * Math.max(80, Math.abs(disc.vy)),
+      twinFace,
+    );
+    if (tick < disc.darkUntil) darkenUntil(twin, disc.darkUntil);
+    if (pegId === undefined) twin.physicalCrossings = 1;
+    else {
+      twin.gateFlips = 1;
+      twin.cooldownUntil[pegId] = tick + PHYSICS.rehitCooldownTicks;
+    }
+    magritteReadyTicks.push(tick + windowTicks);
+    ledger.push({
+      kind: 'split',
+      tick,
+      discId: disc.id,
+      twinId: twin.id,
+      twinFace,
+      ...(pegId === undefined ? { at: { x: disc.x, y: disc.y } } : { pegId }),
+    });
+    ledger.push({
+      kind: 'relic',
+      relic: 'savantMagritte',
+      tick,
+      discId: disc.id,
+      ...commit(new Collector(), disc),
+    });
+  }
   const escherWarpedDiscs = new Set<number>();
   const miroWeb = new Set<number>();
   let splits = 0;
@@ -698,39 +738,7 @@ export function simulateDrop(input: DropInput): DropResult {
         tick,
         ...commit(new Collector(), disc),
       });
-    if (
-      ownedRelics.has('savantMagritte') &&
-      !magritteSplitDiscs.has(disc.id) &&
-      liveCount() < RESOLUTION.maxLiveDiscs
-    ) {
-      magritteSplitDiscs.add(disc.id);
-      const inward = exit.side === 'right' ? -1 : 1;
-      const twinFace: Face = disc.face === 0 ? 1 : 0;
-      const twin = spawn(
-        disc.x + inward * (2 * cab.discRadius + PHYSICS.separationSlop),
-        disc.y,
-        inward * Math.max(60, Math.abs(disc.vx) * 0.85),
-        twinFace === 1 ? -Math.max(80, Math.abs(disc.vy)) : Math.max(80, Math.abs(disc.vy)),
-        twinFace,
-      );
-      magritteSplitDiscs.add(twin.id);
-      twin.physicalCrossings = 1;
-      ledger.push({
-        kind: 'split',
-        tick,
-        discId: disc.id,
-        twinId: twin.id,
-        pegId: 0,
-        twinFace,
-      });
-      ledger.push({
-        kind: 'relic',
-        relic: 'savantMagritte',
-        tick,
-        discId: disc.id,
-        ...commit(new Collector(), disc),
-      });
-    }
+    replicateOnFlip(disc, exit.side === 'right' ? -1 : 1);
     if (ownedRelics.has('savantMobius')) {
       const { maxChipsAdd, maxMultAddMilli } = RELICS.savantMobius.params;
       const dbl = new Collector();
@@ -1067,6 +1075,7 @@ export function simulateDrop(input: DropInput): DropResult {
     }
 
     ledger.push(...markers);
+    if (disc.face !== faceAtContact) replicateOnFlip(disc, disc.vx >= 0 ? -1 : 1, peg.id);
     for (const strength of pulses) pulse(disc, peg, strength);
     if (relayTo)
       pulse(
@@ -1474,11 +1483,13 @@ export function simulateDrop(input: DropInput): DropResult {
     faces: Uint8Array.from(d.faces),
   }));
 
+  const remaining = magritteReadyTicks.filter((ready) => ready > tick).map((ready) => ready - tick);
   return {
     ledger,
     tracks,
     settlement,
     memory: {
+      ...(remaining.length ? { magritteReadyTicks: remaining } : {}),
       ...(Object.keys(jackpots).length ? { jackpots } : {}),
       pegs: pegMemory,
       grounded,

@@ -146,14 +146,16 @@ export type LedgerEvent =
       readonly pegId: number;
       readonly face: Face;
     }
-  | {
+  | ({
       readonly kind: 'split';
       readonly tick: number;
       readonly discId: number;
       readonly twinId: number;
-      readonly pegId: number;
       readonly twinFace: Face;
-    }
+    } & (
+      | { readonly pegId: number; readonly at?: never }
+      | { readonly at: { readonly x: number; readonly y: number }; readonly pegId?: never }
+    ))
   | {
       readonly kind: 'stitchCharge';
       readonly tick: number;
