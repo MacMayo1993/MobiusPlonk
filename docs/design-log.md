@@ -6,6 +6,11 @@ two disagree.
 
 ## 2026-12-06
 
+### Gold Leaf (rules 0.22.0)
+
+Gold Leaf pays $1 on every scoring hit, including repeat hits on the same peg in one drop.
+The same rule applies to parts that come stamped from the shop.
+
 ### Split Disc and late-round hazards (rules 0.18.0)
 
 The $5 Split Disc forks on a blue-to-red rail crossing. Both discs rise, collide and score
