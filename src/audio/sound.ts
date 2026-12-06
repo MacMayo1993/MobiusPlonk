@@ -2,9 +2,10 @@ import { buildPegs, type Cabinet, type LedgerEvent } from '../core/index.ts';
 
 /**
  * Synthesised sound (docs/architecture.md §5.3): no samples, just oscillators and filtered
- * noise. Contacts are pentatonic plucks panned to the peg; a seam crossing is a two-note phrase
- * that travels across the stereo field from the exit rail to the entry rail; settlement is a
- * ticket punch (GDD §8). Driven by ledger events as they play, so it never touches the rules.
+ * noise. Peg contacts are pentatonic chimes pitched strictly by row height (high at the top, low
+ * at the bottom) and panned by column, so falling cobalt discs descend and rising vermilion discs
+ * climb back up; each seam crossing lifts a disc's key by a whole step. Driven by ledger events
+ * as they play, so it never touches the rules.
  */
 export interface Sound {
   /** Browsers only start audio after a user gesture; call from one. */
@@ -46,6 +47,9 @@ const note = (degree: number): number => {
 
 /** Simultaneous voices allowed before contact ticks start dropping out. */
 const VOICE_BUDGET = 14;
+/** Maximum whole-step key lifts a single disc can accumulate from seam crossings. */
+const MAX_KEY_LIFTS = 4;
+const WHOLE_STEP = 2 ** (2 / 12);
 
 interface ToneOptions {
   readonly type?: OscillatorType;
@@ -71,12 +75,22 @@ interface NoiseOptions {
 export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
   const pegs = buildPegs(cabinet);
   const rowCount = cabinet.rows.length;
+  const topRowY = cabinet.rows[0]?.y ?? cabinet.launchY;
+  const bottomRowY = cabinet.rows[rowCount - 1]?.y ?? cabinet.binTop;
+  const rowSpanY = Math.max(1, bottomRowY - topRowY);
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let noiseBuffer: AudioBuffer | null = null;
   const voiceEnds: number[] = [];
+  /** Physical seam crossings per active disc, used to lift that disc's musical key. */
+  const crossingsByDisc = new Map<number, number>();
 
   const panFor = (x: number): number => Math.max(-0.8, Math.min(0.8, (x / cabinet.width) * 2 - 1));
+  const keyFactor = (discId: number): number => WHOLE_STEP ** (crossingsByDisc.get(discId) ?? 0);
+  const rowDegreeAtY = (y: number): number => {
+    const t = Math.max(0, Math.min(1, (y - topRowY) / rowSpanY));
+    return Math.round((1 - t) * (rowCount - 1));
+  };
 
   const ready = (): AudioContext | null => {
     if (!prefs.sound || !ctx || !master || ctx.state !== 'running') return null;
@@ -149,15 +163,37 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
     source.stop(start + duration + 0.02);
   };
 
-  /** A plucked peg: pitch rises toward the top of the board and with the column. */
-  const pluck = (pegId: number, loud: number, essential: boolean): void => {
+  /**
+   * A struck peg: pitch is mapped strictly to row height (high on top, low at bottom) and lifted
+   * by the disc's seam crossings; column only controls stereo pan. Cobalt rings crisper like
+   * struck steel; vermilion and installed parts ring warmer and fuller.
+   */
+  const pluck = (
+    pegId: number,
+    loud: number,
+    essential: boolean,
+    discId: number,
+    warm: boolean,
+  ): void => {
     const peg = pegs[pegId];
     if (!peg) return;
-    const degree = rowCount - 1 - peg.row + peg.col;
-    const frequency = note(degree) * (1 + (Math.random() - 0.5) * 0.006);
+    const degree = rowCount - 1 - peg.row;
+    const frequency = note(degree) * keyFactor(discId) * (1 + (Math.random() - 0.5) * 0.004);
     const pan = panFor(peg.x);
-    tone(frequency, { type: 'triangle', duration: 0.22, gain: 0.11 * loud, pan }, essential);
-    tone(frequency * 2, { type: 'sine', duration: 0.12, gain: 0.04 * loud, pan }, false);
+    const isPart = loud > 1;
+    const duration = isPart ? 0.28 : warm ? 0.24 : 0.2;
+    const overtoneRatio = warm || isPart ? 2 : 2.76;
+    const overtoneGain = warm || isPart ? 0.045 : 0.032;
+    tone(
+      frequency,
+      { type: warm || isPart ? 'triangle' : 'sine', duration, gain: 0.12 * loud, pan },
+      essential,
+    );
+    tone(
+      frequency * overtoneRatio,
+      { type: 'sine', duration: duration * 0.55, gain: overtoneGain * loud, pan },
+      false,
+    );
   };
 
   const coin = (at = 0, pan = 0): void => {
@@ -198,6 +234,8 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
     event(event) {
       switch (event.kind) {
         case 'launch':
+          if (event.discId === 0) crossingsByDisc.clear();
+          crossingsByDisc.delete(event.discId);
           noise({ filter: 'lowpass', frequency: 900, duration: 0.08, gain: 0.08 });
           tone(196, { type: 'sine', duration: 0.12, gain: 0.08 });
           if (event.dive) {
@@ -247,18 +285,29 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
               gain: 0.08,
             });
           } else {
-            pluck(event.pegId, event.part ? 1.4 : 1, event.part !== null);
+            pluck(
+              event.pegId,
+              event.part ? 1.4 : 1,
+              event.part !== null,
+              event.discId,
+              event.face === 1,
+            );
           }
           if (event.cash > 0) coin(0.03, panFor(pegs[event.pegId]?.x ?? cabinet.width / 2));
           break;
         case 'pulse':
-          pluck(event.pegId, 0.5, false);
+          pluck(event.pegId, 0.5, false, event.discId, false);
           break;
         case 'cross': {
+          const prevLifts = crossingsByDisc.get(event.discId) ?? 0;
+          const nextLifts = Math.min(MAX_KEY_LIFTS, prevLifts + 1);
+          if (crossingsByDisc.size > 32) crossingsByDisc.clear();
+          crossingsByDisc.set(event.discId, nextLifts);
           const from = event.from === 'left' ? -0.8 : 0.8;
           const rising = event.face === 1;
-          const first = rising ? note(7) : note(9);
-          const second = rising ? note(9) : note(7);
+          const baseDegree = rowDegreeAtY(event.y);
+          const first = note(baseDegree) * WHOLE_STEP ** prevLifts;
+          const second = note(baseDegree + (rising ? 1 : -1)) * WHOLE_STEP ** nextLifts;
           noise({
             filter: 'bandpass',
             frequency: 600,
@@ -281,10 +330,18 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
             glideTo: event.face === 1 ? 780 : 520,
           });
           break;
-        case 'split':
-          pluck(event.pegId, 1.2, true);
-          tone(note(12), { type: 'triangle', at: 0.05, duration: 0.2, gain: 0.08 });
+        case 'split': {
+          const parentLifts = crossingsByDisc.get(event.discId);
+          if (parentLifts !== undefined) crossingsByDisc.set(event.twinId, parentLifts);
+          pluck(event.pegId, 1.2, true, event.discId, event.twinFace === 1);
+          tone(note(12) * keyFactor(event.discId), {
+            type: 'triangle',
+            at: 0.05,
+            duration: 0.2,
+            gain: 0.08,
+          });
           break;
+        }
         case 'stitchCharge':
           tone(note(5), { type: 'sine', duration: 0.18, gain: 0.08 });
           break;
@@ -296,6 +353,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           tone(note(16), { type: 'sine', at: 0.03, duration: 0.5, gain: 0.05 });
           break;
         case 'bin': {
+          crossingsByDisc.delete(event.discId);
           const bin = event.row === 'bottom' ? cabinet.bins : (cabinet.topBins?.bins ?? []);
           const x = ((event.bin + 0.5) / Math.max(1, bin.length)) * cabinet.width;
           noise({
@@ -320,6 +378,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           noise({ filter: 'lowpass', frequency: 300, duration: 0.4, gain: 0.15 });
           break;
         case 'settle':
+          crossingsByDisc.clear();
           this.cue('punch');
           break;
         case 'cap':
