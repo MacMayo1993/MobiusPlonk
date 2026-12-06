@@ -113,7 +113,7 @@ function shelf(items: readonly { id: PartId | StampId; caption: string }[]): HTM
   for (const item of items) {
     const card = el('div', 'tut-item');
     const name = item.id in PARTS ? PARTS[item.id as PartId].name : STAMPS[item.id as StampId].name;
-    card.append(itemArt(item.id), el('b', '', name), el('span', '', item.caption));
+    card.append(itemArt(item.id), el('b', '', name), el('span', 'item-description', item.caption));
     row.append(card);
   }
   return row;
@@ -254,7 +254,10 @@ function steps(colours: TutorialColours): Step[] {
           const gem = el('span', 'codex-gem codex-hazard');
           gem.style.setProperty('--part', colours.hazard(id));
           const words = el('div', '');
-          words.append(el('b', '', HAZARDS[id].name), el('span', '', HAZARDS[id].summary));
+          words.append(
+            el('b', '', HAZARDS[id].name),
+            el('span', 'item-description', HAZARDS[id].summary),
+          );
           row.append(gem, words);
           list.append(row);
         }

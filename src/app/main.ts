@@ -11,6 +11,10 @@ import { sealShop } from '../ui/sealShop.ts';
 import { specialFinish } from '../render/finishes.ts';
 import {
   AIM,
+  createRng,
+  GALLERY_SLOTS,
+  RELIC_IDS,
+  SAVANT_IDS,
   chuteX,
   editInstalledPeg,
   PLAIN_PEG,
@@ -127,8 +131,9 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/archivo/wght-italic.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
 import '../ui/styles.css';
-import { mountWorkshop } from '../ui/workshop.ts';
+import { relicShopFace, mountWorkshop } from '../ui/workshop.ts';
 import { itemArt } from '../ui/workshopArt.ts';
+import { relicLabel } from '../ui/relicLabel.ts';
 import { createController } from './controller.ts';
 import { describe, dropReceipt, lineText, opsText, type ReceiptLine } from './receipt.ts';
 import { receiptBody } from '../ui/receiptView.ts';
@@ -264,11 +269,13 @@ function main(): void {
     const isAvante = def.tier === 'savant';
     const body = document.createElement('div');
     body.className = `vitrine-inspect${isAvante ? ' is-avante' : ''}`;
-    const artBox = document.createElement('div');
-    artBox.className = 'vitrine-inspect-art';
-    artBox.append(itemArt(id));
+    const face = relicShopFace(id, mode === 'menu');
     const copy = document.createElement('div');
     copy.className = 'vitrine-inspect-copy';
+    const classification = document.createElement('span');
+    classification.className = 'vitrine-inspect-style';
+    classification.textContent = relicLabel(def);
+    copy.append(classification);
     if (def.style || def.era) {
       const meta = document.createElement('div');
       meta.className = 'vitrine-inspect-meta';
@@ -287,14 +294,14 @@ function main(): void {
       copy.append(meta);
     }
     const desc = document.createElement('p');
-    desc.className = 'vitrine-inspect-desc';
+    desc.className = 'vitrine-inspect-desc item-description';
     desc.textContent = def.summary;
     copy.append(desc);
-    body.append(artBox, copy);
+    body.append(face, copy);
     modals.open({ title: def.name, className: 'modal-small', body });
   };
   const vitrine = createGalleryVitrine(cabinet, frame, (id) => {
-    if (mode !== 'game' || modals.isOpen()) return;
+    if (mode === 'mint' || modals.isOpen()) return;
     openVitrineCard(id);
   });
   const band = createMobiusBand(cabinet, frame, makeDisc);
@@ -548,7 +555,8 @@ function main(): void {
   const hud = mountHud(document.getElementById('hud-top')!, {
     onPause: () => openPause(),
     onToggleSpeed: cycleSpeed,
-    onRelic: (relic) => announcer.toast(`${relic.name}: ${relic.summary}`),
+    onRelic: (relic) =>
+      announcer.toast(el('span', 'item-description', `${relic.name}: ${relic.summary}`)),
     onRelics: openRelics,
   });
   const aim = mountAimBar(
@@ -650,6 +658,7 @@ function main(): void {
   bottom.append(mintView.bottom);
 
   const menu = mountMenu(app, { onEnter: () => enterMint() });
+  let titleGallery: RelicId[] = [];
 
   // Rendering the DOM from state
   let mintPendingPack: { readonly index: number; readonly part: PartId } | null = null;
@@ -776,8 +785,9 @@ function main(): void {
     }
     hopper.root.visible = mode === 'mint' && !mintPendingPack;
     vitrine.root.visible =
-      mode === 'game' && (shown?.phase === 'aiming' || shown?.phase === 'placing');
-    vitrine.setRelics(shown?.relics ?? []);
+      mode === 'menu' ||
+      (mode === 'game' && (shown?.phase === 'aiming' || shown?.phase === 'placing'));
+    vitrine.setRelics(mode === 'menu' ? titleGallery : (shown?.relics ?? []), mode === 'menu');
     stage.setHeadroom(hopper.root.visible || vitrine.root.visible ? HOPPER_HEIGHT : 0);
     view.showMintChute(hopper.root.visible);
     if (mode === 'mint') {
@@ -1447,7 +1457,7 @@ function main(): void {
     );
   };
   board.addEventListener('click', (event) => {
-    if (mode !== 'game' || modals.isOpen() || placingItem()) return;
+    if (mode === 'mint' || modals.isOpen() || placingItem()) return;
     if ((event.target as HTMLElement).closest('.peg-inspector')) return;
     const vitrineRelic = vitrine.relicAt(event);
     if (vitrineRelic !== null) {
@@ -1456,6 +1466,7 @@ function main(): void {
       openVitrineCard(vitrineRelic);
       return;
     }
+    if (mode !== 'game') return;
     const peg = tappedPeg(event);
     if (peg !== null) {
       openPeg(peg);
@@ -1929,6 +1940,8 @@ function main(): void {
     busy = false;
     director.setCalm(true);
     demoWait = 0.4;
+    const rng = createRng(randomU32());
+    titleGallery = [rng.pick(SAVANT_IDS), ...rng.shuffle(RELIC_IDS).slice(0, GALLERY_SLOTS - 1)];
     menu.show();
     render();
   }
@@ -1997,7 +2010,11 @@ function main(): void {
     }
     const [gain, finish] = upgradeText(part, rank);
     body.append(
-      el('p', 'peg-next', rank === PLONK_RANK ? 'PLONK · ' + finish : 'Next · ' + (gain || finish)),
+      el(
+        'p',
+        'peg-next item-description',
+        rank === PLONK_RANK ? 'PLONK · ' + finish : 'Next · ' + (gain || finish),
+      ),
     );
     const actions = el('div', 'peg-detail-actions');
     const price = home ? BRASS_COSTS[rank] : partUpgradeCost(rank);
@@ -2399,6 +2416,7 @@ function main(): void {
   window.addEventListener('keydown', (event) => {
     sound.unlock();
     if (mode === 'menu' && !modals.isOpen()) {
+      if (event.target instanceof HTMLButtonElement) return;
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         enterMint();

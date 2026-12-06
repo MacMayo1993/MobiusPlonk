@@ -888,6 +888,43 @@ const ART: Record<WorkshopItem, () => string> = {
     `<circle cx="20" cy="20.5" r="1" fill="#1b1712"/><circle cx="28" cy="20.5" r="1" fill="#1b1712"/>`,
 };
 
+/** The reverse of each master card carries an object rather than the artist's portrait. */
+const SAVANT_BACKS = {
+  savantMagritte: `<path class="savant-art-ground" fill="#7aafcc" d="M0 0h48v48H0z"/><path fill="#b6d3db" d="M0 30q12-5 24-1t24-2v9H0z"/>
+    <path fill="#757c79" d="M0 37h48v11H0z"/><ellipse cx="24" cy="40" rx="10" ry="1.5" fill="#505d62"/>
+    <path d="M24 16q-3-7 1-11" fill="none" stroke="#58452b" stroke-width="2"/>
+    <path fill="#405e34" d="M24 12q1-9 12-8-3 9-12 8z"/>
+    <path fill="#83a941" stroke="#495c30" stroke-width="1" d="M24 16c-10-7-17 0-14 10 2 8 7 13 13 10 7 4 13-2 15-12 2-9-7-14-14-8z"/>
+    <path fill="#b6ce71" d="M14 21q1-5 6-4-4 3-5 8z"/>`,
+  savantDali: `<path class="savant-art-ground" fill="#c79660" d="M0 0h48v48H0z"/><path fill="#7395a1" d="M0 0h48v13H0z"/>
+    <path fill="#483826" d="m0 26 29-6 19 2-20 3-6 23H0z"/>
+    <path fill="#dfc784" stroke="#534531" stroke-width="1.2" d="M10 16c5-6 17-4 20 1 3 7-5 9-1 17 4 9-5 11-9 4-3-5 1-12-4-13-9-1-11-4-6-9z"/>
+    <path fill="none" stroke="#635849" stroke-width="1.3" d="m13 17 2 2m5-5v3m6 0-2 2m-4 1 5 3m-5-3-4 1m8 11 1 5"/><circle cx="20" cy="20" r="1.5" fill="#554835"/>`,
+  savantEscher: `<path class="savant-art-ground" fill="#273849" d="M0 0h48v48H0z"/>
+    <path fill="#e0d9bc" d="m6 36 14-27h9L15 36z"/><path fill="#9aa8a5" d="m20 9 5 8 11 20h9L29 9z"/>
+    <path fill="#69808b" d="m6 36 5 7h30l4-6H18l4-8h-8z"/>
+    <path stroke="#4d5a5d" d="m11 29 7 1m-5-6 7 1m-4-6 7 1m-4-6 7 1" fill="none"/>`,
+  savantChirico: `<path class="savant-art-ground" fill="#849a89" d="M0 0h48v48H0z"/><path fill="#d7a665" d="M0 27h48v21H0z"/>
+    <path fill="#443b31" d="m0 41 31-12 17 2-29 17H0z"/><path fill="#d9bd84" d="M0 8 37 20v11L0 42z"/>
+    <path fill="#493e34" d="M4 40V24q3-10 7-2v16zm12-4V25q2-7 5-2v11zm8-3v-8q2-6 4-2v9zm7-2v-6q1-4 3-1v6z"/>`,
+  savantMiro: `<path class="savant-art-ground" fill="#e4cca3" d="M0 0h48v48H0z"/><path d="M5 35q16-30 30-18t-13 15l8 12M12 9l5 7m-7-2 9-3" stroke="#22252b" stroke-width="1.7" fill="none"/>
+    <ellipse cx="15" cy="30" rx="7" ry="5" fill="#bc3d32" transform="rotate(-32 15 30)"/><circle cx="34" cy="17" r="5.5" fill="#3c6788"/><circle cx="27" cy="7" r="3" fill="#daa632"/><circle cx="32" cy="36" r="2" fill="#24252a"/>`,
+  savantMobius: `<path class="savant-art-ground" fill="#27333c" d="M0 0h48v48H0z"/>
+    <path d="M6 27c0-17 13-17 21-4s15 10 15-1" stroke="#d6b873" stroke-width="6" fill="none"/>
+    <path d="M42 22c0-15-12-13-21 2S6 40 6 27" stroke="#8ebac7" stroke-width="6" fill="none"/>
+    <path d="M7 28c0-13 8-17 16-8m3 7c5 7 12 8 15 0" stroke="#f2dca2" fill="none"/>`,
+} satisfies Record<Extract<WorkshopItem, `savant${string}`>, string>;
+
+export function savantBackArt(id: WorkshopItem): SVGSVGElement | null {
+  if (!Object.hasOwn(SAVANT_BACKS, id)) return null;
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 48 48');
+  svg.setAttribute('class', 'item-art savant-back-art');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = SAVANT_BACKS[id as keyof typeof SAVANT_BACKS];
+  return svg;
+}
+
 /** A pin with a stamp's washer round its foot (STAMP_COLORS in render/palette.ts). */
 function stamped(metal: string): string {
   return (

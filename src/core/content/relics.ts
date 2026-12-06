@@ -3,6 +3,8 @@
  * Data only; the rules engine applies them. Multipliers are in thousandths.
  */
 
+import type { Rarity } from './parts.ts';
+
 export interface RelicDef {
   readonly name: string;
   readonly price: number;
@@ -10,6 +12,7 @@ export interface RelicDef {
   readonly params: Readonly<Record<string, number>>;
   /** Legendary Savant master cards mounted in the top 6-frame Gallery Vitrine. */
   readonly tier?: 'savant';
+  readonly rarity?: Rarity | 'legendary';
   /** Artistic movement / rule-modifier style shown under the Savant's name. */
   readonly style?: string;
   /** Short plain-English perk line shown on the front of portrait Savant cards. */

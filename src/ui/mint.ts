@@ -244,7 +244,7 @@ export function mountMint(handlers: MintHandlers): MintView {
   const rowFor = (id: UpgradeId, name: string): void => {
     const row = el('div', 'mint-upgrade');
     const level = el('span', 'mint-upgrade-level');
-    const effect = el('span', 'mint-upgrade-effect');
+    const effect = el('span', 'mint-upgrade-effect item-description');
     const text = el('div', 'mint-upgrade-text');
     const title = el('div', 'mint-upgrade-name');
     title.append(el('span', '', name), level);

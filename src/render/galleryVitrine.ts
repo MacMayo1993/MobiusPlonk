@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import {
   GALLERY_SLOTS,
@@ -9,13 +10,21 @@ import {
   type RelicId,
 } from '../core/index.ts';
 import type { CabinetFrame } from './coords.ts';
-import { brassMaterial, gunmetalMaterial, obsidianMaterial } from './materials.ts';
-import { itemArt } from '../ui/workshopArt.ts';
+import {
+  brassMaterial,
+  catcherGlassMaterial,
+  catcherReflectionMaterial,
+  gunmetalMaterial,
+  obsidianMaterial,
+  steelMaterial,
+} from './materials.ts';
+import { relicShopFace } from '../ui/workshop.ts';
+import { relicLabel } from '../ui/relicLabel.ts';
 
 export interface GalleryVitrine {
   readonly root: THREE.Group;
   /** Sync the 6 museum picture frames inside the smoked-glass vitrine to owned Relics & Avantes. */
-  setRelics(relics: readonly RelicId[]): void;
+  setRelics(relics: readonly RelicId[], showSavantBacks?: boolean): void;
   /** Hit-test a screen pointer event against the 6 vitrine card frames (works at any board zoom). */
   relicAt(event: MouseEvent): RelicId | null;
   /** Light up only the border of the matching frame when a Relic or Avante fires during a drop. */
@@ -25,11 +34,36 @@ export interface GalleryVitrine {
 
 interface FrameSlot {
   readonly button: HTMLButtonElement;
-  readonly artWrap: HTMLSpanElement;
-  readonly nameEl: HTMLSpanElement;
   readonly tag: CSS2DObject;
   relic: RelicId | null;
   flash: number;
+}
+
+/** Use the rendered Shoppe font. Keep words intact and allow up to two lines at cabinet scale. */
+function fitGalleryName(button: Element): void {
+  const plate = button.querySelector<HTMLElement>('.card-name');
+  const name = plate?.firstChild;
+  if (!plate || !name || !plate.offsetWidth) return;
+  const range = document.createRange();
+  range.selectNodeContents(name);
+  const fits = () => {
+    const lines = Array.from(range.getClientRects());
+    const style = getComputedStyle(plate);
+    const width =
+      plate.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return lines.length <= 2 && lines.every((line) => line.width <= width);
+  };
+  plate.style.removeProperty('--name-fit');
+  if (fits()) return;
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 7; i++) {
+    const scale = (low + high) / 2;
+    plate.style.setProperty('--name-fit', String(scale));
+    if (fits()) low = scale;
+    else high = scale;
+  }
+  plate.style.setProperty('--name-fit', String(low));
 }
 
 /**
@@ -56,19 +90,9 @@ export function createGalleryVitrine(
   const obsidian = obsidianMaterial();
   const brass = brassMaterial();
 
-  const glassBack = new THREE.MeshPhysicalMaterial({
-    color: 0x172332,
-    metalness: 0,
-    roughness: 0.12,
-    transmission: 0.72,
-    thickness: 0.16,
-    ior: 1.5,
-    clearcoat: 1,
-    clearcoatRoughness: 0.06,
-    transparent: true,
-    opacity: 0.32,
-    depthWrite: false,
-  });
+  const glassBack = catcherGlassMaterial();
+  const reflection = catcherReflectionMaterial();
+  const paneGeometry = new THREE.PlaneGeometry(pitch - 0.022, 0.92);
   const glassRim = new THREE.MeshPhysicalMaterial({
     color: 0xd7ecff,
     metalness: 0.1,
@@ -95,26 +119,52 @@ export function createGalleryVitrine(
     return mesh;
   };
 
-  // Sleek smoked optical glass display case (matching the Mint vitrine silhouette, zero wood paneling).
-  const backPane = bar(0, base + 0.49, 0.14, width + 0.06, 0.96, 0.06, glassBack);
-  backPane.renderOrder = 9;
-  bar(0, base + 0.98, 0.22, width + 0.14, 0.036, 0.18, steel);
-  bar(0, base + 0.96, 0.32, width + 0.08, 0.014, 0.03, glassRim);
-  bar(0, base + 0.02, 0.22, width + 0.08, 0.018, 0.08, glassRim);
-  bar(0, base + 0.005, 0.24, width + 0.12, 0.02, 0.14, obsidian);
+  // Rolled rails capture the glass at each end, with a polished lip facing the lights.
+  const railGeometry = new RoundedBoxGeometry(width + 0.19, 0.062, 0.16, 3, 0.026);
+  const silver = steelMaterial();
+  for (const offset of [0, 0.98]) {
+    const rail = new THREE.Mesh(railGeometry, silver);
+    rail.position.set(0, base + offset, 0.25);
+    root.add(rail);
+    bar(0, base + offset, 0.332, width + 0.1, 0.016, 0.008, brass);
+  }
+  bar(0, base + 0.04, 0.22, width + 0.08, 0.012, 0.08, glassRim);
 
-  // Dark brushed gunmetal side pillars with delicate brass hairline trim.
+  const capGeometry = new RoundedBoxGeometry(0.1, 1.04, 0.24, 3, 0.035);
+  const screwGeometry = new THREE.CylinderGeometry(0.032, 0.032, 0.015, 16);
+  screwGeometry.rotateX(Math.PI / 2);
   for (const side of [-1, 1]) {
-    bar(side * (width / 2 + 0.055), base + 0.49, 0.22, 0.085, 1.02, 0.26, steel);
+    const x = side * (width / 2 + 0.055);
+    const cap = new THREE.Mesh(capGeometry, steel);
+    cap.position.set(x, base + 0.49, 0.22);
+    root.add(cap);
     bar(side * (width / 2 + 0.014), base + 0.49, 0.34, 0.014, 0.92, 0.025, brass);
+    for (const offset of [0.07, 0.91]) {
+      const screw = new THREE.Mesh(screwGeometry, brass);
+      screw.position.set(x, base + offset, 0.348);
+      root.add(screw);
+      bar(x, base + offset, 0.357, 0.042, 0.008, 0.003, obsidian).rotation.z = side * 0.55;
+    }
   }
 
   // 6 individual Avante card frames aligned directly above the 6 board columns.
   const slots: FrameSlot[] = [];
+  const sizeObserver = new ResizeObserver((entries) => {
+    for (const entry of entries) fitGalleryName(entry.target);
+  });
+  const fitNames = () => slots.forEach((slot) => fitGalleryName(slot.button));
+  document.fonts.addEventListener('loadingdone', fitNames);
 
   for (let i = 0; i < GALLERY_SLOTS; i++) {
     const x = left + (i + 0.5) * pitch;
     const y = base + 0.49;
+    const pane = new THREE.Mesh(paneGeometry, glassBack);
+    pane.position.set(x, y, 0.17);
+    pane.renderOrder = 10;
+    const glint = new THREE.Mesh(paneGeometry, reflection);
+    glint.position.set(x, y, 0.3);
+    glint.renderOrder = 13;
+    root.add(pane, glint);
 
     // Subtle thin dark-glass divider mullions between the 6 Avante slots.
     if (i > 0) {
@@ -127,16 +177,8 @@ export function createGalleryVitrine(
     btn.setAttribute('aria-label', `Avante frame ${i + 1}: empty`);
     btn.addEventListener('pointerdown', (e) => e.stopPropagation());
 
-    const artWrap = document.createElement('span');
-    artWrap.className = 'vitrine-art';
-    const nameEl = document.createElement('span');
-    nameEl.className = 'vitrine-name';
-    btn.append(artWrap, nameEl);
-
     const slot: FrameSlot = {
       button: btn,
-      artWrap,
-      nameEl,
       tag: new CSS2DObject(btn),
       relic: null,
       flash: 0,
@@ -148,15 +190,16 @@ export function createGalleryVitrine(
     slot.tag.position.set(x, y, 0.32);
     root.add(slot.tag);
     slots.push(slot);
+    sizeObserver.observe(btn);
   }
 
   let lastKey = '';
 
   return {
     root,
-    setRelics(relics) {
+    setRelics(relics, showSavantBacks = false) {
       const visible = relics.slice(0, GALLERY_SLOTS);
-      const key = visible.join(',');
+      const key = `${showSavantBacks}:${visible.join(',')}`;
       if (key === lastKey) return;
       lastKey = key;
 
@@ -164,26 +207,22 @@ export function createGalleryVitrine(
         const slot = slots[i]!;
         const id = visible[i] ?? null;
         slot.relic = id;
-        slot.artWrap.replaceChildren();
+        slot.button.replaceChildren();
 
         if (!id) {
           slot.button.className = 'vitrine-frame is-empty';
           slot.button.setAttribute('aria-label', `Avante frame ${i + 1}: empty`);
-          slot.nameEl.textContent = '';
           continue;
         }
 
         const def = RELICS[id] as RelicDef;
         const avante = isSavant(id);
+        const label = relicLabel(def);
         slot.button.className = avante ? 'vitrine-frame is-savant' : 'vitrine-frame is-relic';
-        slot.button.setAttribute(
-          'aria-label',
-          `${avante ? 'Avante' : 'Relic'}: ${def.name} — ${def.summary}`,
-        );
-        slot.artWrap.append(itemArt(id));
-        const shortName = def.name.includes(' ') ? def.name.split(' ').at(-1)! : def.name;
-        slot.nameEl.textContent = shortName;
+        slot.button.setAttribute('aria-label', `${label}: ${def.name} — ${def.summary}`);
+        slot.button.append(relicShopFace(id, showSavantBacks));
       }
+      requestAnimationFrame(fitNames);
     },
     relicAt(event) {
       if (!root.visible) return null;

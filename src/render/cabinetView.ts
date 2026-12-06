@@ -37,7 +37,15 @@ import { createPegFlares } from './fx/pegFlares.ts';
 import { createPegIcons } from './fx/pegIcons.ts';
 import { createPegMarks, type PegMark } from './fx/pegMarks.ts';
 import { createSealRings } from './fx/sealRings.ts';
-import { brassMaterial, gunmetalMaterial, obsidianMaterial, steelMaterial } from './materials.ts';
+import {
+  brassMaterial,
+  CATCHER_GLASS_OPACITY,
+  catcherGlassMaterial,
+  catcherReflectionMaterial,
+  gunmetalMaterial,
+  obsidianMaterial,
+  steelMaterial,
+} from './materials.ts';
 import {
   FACE_GLOW,
   HAZARD_COLORS,
@@ -59,7 +67,6 @@ import {
   METER_TEXTURE_WIDTH,
   meterTexture,
   opticalGlassRoughnessTexture,
-  slabReflectionTexture,
   shadowTexture,
 } from './textures.ts';
 
@@ -209,7 +216,6 @@ const GLASS_ROUGH = 0.1;
 /** Airy Magritte sky-mist optical crystal at rest; lerps to pure clear on traversal. */
 const GLASS_TINT = new THREE.Color(0xb8cfe0);
 const WHITE = new THREE.Color(0xffffff);
-const BIN_REST = 0.22;
 /** Whisper-soft gallery glow inside each recessed smoked-glass arch chamber. */
 const BIN_MIST_REST = 0.08;
 
@@ -1064,7 +1070,7 @@ export function createCabinetView(
     depthWrite: false,
   });
   const jackpotPulses: { mesh: THREE.Mesh; pegId: number; bin: number; progress: number }[] = [];
-  const reflection = wash(0xeaf4ff, 0.07, slabReflectionTexture());
+  const reflection = catcherReflectionMaterial();
   // Pocket Z layout: glass slab at z = 0, chips travel at DISC_Z = 0.036 (±0.03 -> 0.006..0.066),
   // smoked-glass arch fascia stands proud at z = 0.095..0.132 so chips drop cleanly inside.
   const pocketDepth = SLAB_Z + 0.038;
@@ -1181,14 +1187,7 @@ export function createCabinetView(
       const light = BIN_LIGHT[bin.effect.kind];
 
       // Airy recessed smoked-glass pocket backing letting the Magritte sky breathe softly through.
-      const tile = new THREE.MeshPhysicalMaterial({
-        color: 0x131d29,
-        metalness: 0.04,
-        roughness: 0.26,
-        transparent: true,
-        opacity: BIN_REST,
-        depthWrite: false,
-      });
+      const tile = catcherGlassMaterial();
       const backGlass = new THREE.Mesh(backGlassGeo, tile);
       backGlass.position.set(x, centreY, 0.004);
       backGlass.renderOrder = 10;
@@ -1821,7 +1820,7 @@ export function createCabinetView(
           const flash = bin.glow * bin.glow;
           bin.tile.opacity = Math.min(
             0.72,
-            BIN_REST + flash * 0.28 + (bin.target ? 0.12 : bin.lit ? 0.08 : 0),
+            CATCHER_GLASS_OPACITY + flash * 0.28 + (bin.target ? 0.12 : bin.lit ? 0.08 : 0),
           );
           bin.mist.color
             .setHex(0xf3e7cf)

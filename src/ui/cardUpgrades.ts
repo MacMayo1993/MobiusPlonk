@@ -22,9 +22,9 @@ export function cardUpgrades(
   const wallet = el('p', 'forge-wallet');
   const art = el('div', 'forge-art');
   const grade = el('strong');
-  const base = el('p');
-  const preview = el('p');
-  const cap = el('p');
+  const base = el('p', 'item-description');
+  const preview = el('p', 'item-description');
+  const cap = el('p', 'item-description');
   const status = el('span');
   status.setAttribute('role', 'status');
   const money = (n: number) => (mint ? `${n.toLocaleString('en-US')} brass` : `$${n}`);

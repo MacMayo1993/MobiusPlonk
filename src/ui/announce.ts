@@ -19,7 +19,7 @@ export interface Announcer {
   /** Panel-free ALL-CAPS rail-beam banner with a spinning number coin and red/blue flip sweep. */
   banner(options: BannerOptions): Promise<void>;
   /** A short message near the bottom (relic details, refusals). */
-  toast(text: string): void;
+  toast(text: string | HTMLElement): void;
   /** Remove anything showing (resolving its promise). */
   clear(): void;
   /** A banner is on screen. */
@@ -153,7 +153,8 @@ export function mountAnnouncer(root: HTMLElement): Announcer {
     toast(text) {
       toastNode?.remove();
       window.clearTimeout(toastTimer);
-      const node = el('div', 'toast', text);
+      const node = el('div', 'toast');
+      node.append(text);
       node.setAttribute('role', 'status');
       root.append(node);
       toastNode = node;

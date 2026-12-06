@@ -158,11 +158,28 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   const tray = el('div', 'relic-tray');
   tray.setAttribute('aria-label', 'Relics');
 
+  const relicTip = el('div', 'relic-tooltip item-description');
+  relicTip.hidden = true;
+  relicTip.setAttribute('role', 'tooltip');
+  const hideTip = () => {
+    relicTip.hidden = true;
+  };
+  const showTip = (chip: HTMLElement, text: string) => {
+    relicTip.textContent = text;
+    relicTip.hidden = false;
+    const rect = chip.getBoundingClientRect();
+    relicTip.style.left =
+      Math.max(8, Math.min(rect.left, innerWidth - relicTip.offsetWidth - 8)) + 'px';
+    relicTip.style.top =
+      (rect.bottom + relicTip.offsetHeight + 8 <= innerHeight
+        ? rect.bottom + 4
+        : Math.max(4, rect.top - relicTip.offsetHeight - 4)) + 'px';
+  };
   const status = el('div', 'hud-status');
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
 
-  top.append(bridge, source, tray, status);
+  top.append(bridge, source, tray, relicTip, status);
   let tallyShown = false;
 
   // Combined A + B + D Crit (+1) animation state (only runs rAF while bursts are active).
@@ -462,6 +479,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
 
       const key = model.relics.map((relic) => relic.id).join();
       if (key !== relicKey) {
+        hideTip();
         relicKey = key;
         // Phones show the art alone; past RELICS_SHOWN a last button opens the whole list.
         const all = model.relics;
@@ -469,7 +487,18 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
         const chips = all.slice(0, shown).map((relic) => {
           const chip = button('', 'relic-chip', () => handlers.onRelic(relic));
           chip.append(itemArt(relic.id), el('span', 'relic-name', relic.name));
-          chip.title = relic.summary;
+          chip.addEventListener('pointerenter', (e) => {
+            if (e.pointerType === 'mouse') showTip(chip, relic.summary);
+          });
+          chip.addEventListener('focus', () => {
+            if (chip.matches(':focus-visible')) showTip(chip, relic.summary);
+          });
+          chip.addEventListener('pointerleave', hideTip);
+          chip.addEventListener('blur', hideTip);
+          chip.addEventListener('click', hideTip);
+          chip.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') hideTip();
+          });
           chip.setAttribute('aria-label', `${relic.name}: ${relic.summary}`);
           return chip;
         });
@@ -494,7 +523,7 @@ export function relicListBody(relics: readonly RelicChip[]): HTMLElement {
   for (const relic of relics) {
     const row = el('li', 'relic-row');
     const text = el('div', 'relic-row-text');
-    text.append(el('strong', '', relic.name), el('span', '', relic.summary));
+    text.append(el('strong', '', relic.name), el('span', 'item-description', relic.summary));
     row.append(itemArt(relic.id), text);
     list.append(row);
   }

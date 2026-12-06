@@ -156,6 +156,7 @@ export function createDirector(options: DirectorOptions): Director {
   };
 
   const cross = (event: LedgerEvent & { kind: 'cross' }): void => {
+    band.illuminateFlip(event.face, prefs.reducedMotion);
     const direction = event.from === 'left' ? -1 : 1;
     rig.rock(direction * (calm ? 0.032 : 0.068));
     if (calm) {
@@ -360,6 +361,7 @@ export function createDirector(options: DirectorOptions): Director {
         cross(event);
         break;
       case 'gateFlip': {
+        band.illuminateFlip(event.face, prefs.reducedMotion);
         view.flashPeg(event.pegId, 1.6);
         const at = view
           .pegPosition(event.pegId)
@@ -451,6 +453,7 @@ export function createDirector(options: DirectorOptions): Director {
   return {
     onEvent,
     mintCross(event, finish) {
+      band.illuminateFlip(event.face, prefs.reducedMotion);
       if (prefs.reducedMotion || band.isRiding()) {
         calmCross(event);
         return 0;

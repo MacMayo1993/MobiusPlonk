@@ -45,6 +45,7 @@ export interface MobiusBand {
    * `onDone` runs when the ghost reaches the other rail.
    */
   ride(options: RideOptions): boolean;
+  illuminateFlip(face: Face, reducedMotion: boolean): void;
   /** How strongly the board should be lit from behind right now (0..1). */
   backlight(): number;
   isRiding(): boolean;
@@ -799,12 +800,17 @@ export function createMobiusBand(
 
   let flow = 0;
   let surge = 0;
+  const flipLight: [number, number] = [0, 0];
+  const faceLight = [new THREE.Color(FACE_GLOW[0]), new THREE.Color(FACE_GLOW[1])] as const;
   /** Whether the casing is currently carrying a ghost's colour and still needs settling back. */
   let caseLit = false;
   const frameColour = new THREE.Color();
 
   return {
     root,
+    illuminateFlip(face, reducedMotion) {
+      flipLight[face] = reducedMotion ? 0.32 : 1;
+    },
     ride(options) {
       const ghost = ghosts.find((g) => !g.busy);
       if (!ghost) return false;
@@ -827,7 +833,7 @@ export function createMobiusBand(
       return true;
     },
     backlight() {
-      let amount = 0;
+      let amount = Math.max(...flipLight) * 0.65;
       for (const ride of rides) {
         const t = Math.min(1, ride.elapsed / ride.options.duration);
         // Flash up fast, hold while the ghost is behind the board, fade as it comes back.
@@ -846,15 +852,22 @@ export function createMobiusBand(
     },
     cancel() {
       for (const ride of rides.splice(0)) release(ride);
+      flipLight.fill(0);
+      surge = 0;
     },
     update(dt) {
       surge = Math.max(rides.length > 0 ? 1 : 0, surge - dt * 1.5);
       flow += dt * (surge * 0.45);
       lines.offset.x = -flow;
       sides.forEach((material, i) => {
-        material.color.copy(bandRestColors[i]!).lerp(bandLitColors[i]!, surge);
-        material.opacity = 0.19 + surge * 0.35;
-        material.emissiveIntensity = LINES_REST + surge * 0.28;
+        const light = flipLight[i]!;
+        material.color
+          .copy(bandRestColors[i]!)
+          .lerp(bandLitColors[i]!, surge)
+          .lerp(faceLight[i]!, light);
+        material.opacity = 0.19 + Math.max(surge * 0.35, light * 0.63);
+        material.emissiveIntensity = LINES_REST + surge * 0.28 + light * 1.5;
+        flipLight[i] = Math.max(0, light - dt * 1.45);
       });
       edgeMaterial.opacity = 0.52 + surge * 0.38;
       edgeMaterial.emissiveIntensity = 0.08 + surge * 0.18;
