@@ -82,6 +82,7 @@ export interface Stage {
   /** Called every frame with real elapsed seconds (clamped). */
   onFrame(callback: (dt: number) => void): void;
   setHeadroom(height: number): void;
+  setBoardView(scale: number, panX: number, panY: number): void;
   /** Switch the painted surrealist backdrop & paired directional lighting for the active level. */
   setBackdrop(mode: 'menu' | 'mint' | 'game', round?: number): void;
   dispose(): void;
@@ -191,6 +192,28 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const viewport = new THREE.Vector2();
   let fitDistance = 10;
   let headroom = 0;
+  let scale = 1;
+  let panX = 0;
+  let panY = 0;
+  let boardPx = 1;
+  const slotSize = new THREE.Vector2();
+  const slotCentre = new THREE.Vector2();
+  const projectView = (): void => {
+    const { x: width, y: height } = viewport;
+    const { x: cx, y: cy } = slotCentre;
+    const fullWidth = 2 * Math.max(cx, width - cx);
+    const fullHeight = 2 * Math.max(cy, height - cy);
+    camera.zoom = scale;
+    camera.setViewOffset(
+      fullWidth,
+      fullHeight,
+      fullWidth / 2 - cx - panX * slotSize.x,
+      fullHeight / 2 - cy - panY * slotSize.y,
+      width,
+      height,
+    );
+    container.style.setProperty('--board-px', (boardPx * scale).toFixed(0));
+  };
   const resize = (): void => {
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
@@ -214,16 +237,9 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     const slotHeight = Math.max(1, slot.height);
     const cx = slot.left - box.left + slotWidth / 2;
     const cy = slot.top - box.top + slotHeight / 2;
-    const fullWidth = 2 * Math.max(cx, width - cx);
     const fullHeight = 2 * Math.max(cy, height - cy);
-    camera.setViewOffset(
-      fullWidth,
-      fullHeight,
-      fullWidth / 2 - cx,
-      fullHeight / 2 - cy,
-      width,
-      height,
-    );
+    slotSize.set(slotWidth, slotHeight);
+    slotCentre.set(cx, cy);
     const halfTan = Math.tan(THREE.MathUtils.degToRad(FOV_DEGREES / 2));
     fitDistance =
       (fullHeight / (2 * halfTan)) *
@@ -233,18 +249,18 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
         (options.fitWidth * 1.02) / slotWidth,
       );
     // The board's width on screen, for labels that must fit its bins (styles.css .bin-label).
-    const boardPx =
+    boardPx =
       options.fitWidth /
       Math.max(
         ((options.fitHeight + headroom) * 1.06) / slotHeight,
         (options.fitWidth * 1.02) / slotWidth,
       );
-    container.style.setProperty('--board-px', boardPx.toFixed(0));
+
     // A short slot (the workshop open on a phone) pushes the camera far back: keep the board,
     // and the band behind it inside the clip range.
     camera.near = Math.max(0.1, fitDistance * 0.35);
     camera.far = fitDistance * 1.6 + 30;
-    camera.updateProjectionMatrix();
+    projectView();
   };
   const observer = new ResizeObserver(resize);
   observer.observe(container);
@@ -321,6 +337,12 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     scene,
     camera,
     renderer,
+    setBoardView(nextScale, nextX, nextY) {
+      scale = nextScale;
+      panX = nextX;
+      panY = nextY;
+      projectView();
+    },
     setHeadroom(height) {
       if (height === headroom) return;
       headroom = height;

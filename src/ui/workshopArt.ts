@@ -801,6 +801,91 @@ const ART: Record<WorkshopItem, () => string> = {
     label(24, 44, '×2', INK, 11),
   // Steel pays when nothing touches it: a disc's path passing it by.
   steel: () => stamped('#7c8590') + trail('M6 2L10 36') + label(24, 44, '×1.2', INK, 10),
+
+  // Savant Master Portraits (48×48 stylized surrealist Joker-card portraits).
+  savantMagritte: () =>
+    `<ellipse cx="11" cy="18" rx="9" ry="4" fill="${PAPER}" opacity="0.72"/>` +
+    `<ellipse cx="38" cy="15" rx="8" ry="3.5" fill="${PAPER}" opacity="0.66"/>` +
+    `<path d="M7 48 L11 33 Q24 29 37 33 L41 48 Z" fill="#17181c" stroke="${BRASS}" stroke-width="1"/>` +
+    `<polygon points="19,32 24,44 29,32" fill="${PAPER}"/>` +
+    `<polygon points="22.8,34 25.2,34 26,44 24,47 22,44" fill="#9c2d24"/>` +
+    `<ellipse cx="24" cy="24" rx="8.5" ry="10" fill="#d9b492"/>` +
+    `<path d="M13 17 C13 4, 35 4, 35 17 Z" fill="#141312" stroke="${BRASS}" stroke-width="1"/>` +
+    `<ellipse cx="24" cy="17" rx="16" ry="3.4" fill="#100f0e" stroke="#6a5c44" stroke-width="0.9"/>` +
+    `<circle cx="24" cy="25.5" r="7.5" fill="${GOLD}" stroke="${PAPER}" stroke-width="1.2"/>` +
+    `<circle cx="24" cy="25.5" r="5" fill="${COBALT}" stroke="#f3d68b" stroke-width="0.9"/>` +
+    `<circle cx="24" cy="25.5" r="1.8" fill="${PAPER}"/>`,
+
+  savantDali: () =>
+    `<circle cx="24" cy="18" r="14" fill="${GOLD}" opacity="0.22"/>` +
+    `<path d="M8 48 L12 34 Q24 30 36 34 L40 48 Z" fill="#2a1612" stroke="${BRASS}" stroke-width="1"/>` +
+    `<path d="M21 33 L24 42 L27 33 Z" fill="${GOLD}"/>` +
+    `<path d="M14 18 C13 7, 35 7, 34 18 C34 29, 30 34, 24 34 C18 34, 14 29, 14 18 Z" fill="#e0b68e"/>` +
+    `<path d="M13.5 18 C12.5 5, 35.5 5, 34.5 18 C33 12, 29 10.5, 24 11.5 C19 10.5, 15 12, 13.5 18 Z" fill="#14110f"/>` +
+    `<ellipse cx="19.2" cy="20.5" rx="2.6" ry="2" fill="${PAPER}"/><circle cx="19.2" cy="20.5" r="1.2" fill="#14110f"/>` +
+    `<ellipse cx="28.8" cy="20.5" rx="2.6" ry="2" fill="${PAPER}"/><circle cx="28.8" cy="20.5" r="1.2" fill="#14110f"/>` +
+    `<path d="M24 27 C19 27, 13 26, 8 21 C5.5 18.5, 4 15.5, 3.5 12" fill="none" stroke="#14110f" stroke-width="1.7" stroke-linecap="round"/>` +
+    `<path d="M24 27 C29 27, 35 26, 40 21 C42.5 18.5, 44 15.5, 44.5 12" fill="none" stroke="#14110f" stroke-width="1.7" stroke-linecap="round"/>` +
+    `<circle cx="3.5" cy="12" r="1" fill="${GOLD}"/><circle cx="44.5" cy="12" r="1" fill="${GOLD}"/>`,
+
+  savantEscher: () =>
+    `<polygon points="24,4 38,18 24,32 10,18" fill="none" stroke="#9dc4e4" stroke-width="0.7" opacity="0.4"/>` +
+    `<path d="M8 48 L12 34 Q24 30 36 34 L40 48 Z" fill="#2c333b" stroke="#c8d8e8" stroke-width="1"/>` +
+    `<path d="M15 16 C15 6, 33 6, 33 16 C33 25, 30 31, 24 33 C18 31, 15 25, 15 16 Z" fill="#dce2e8"/>` +
+    `<path d="M16 23 C17 31, 21 35, 24 37 C27 35, 31 31, 32 23 C29 27, 26 28, 24 28 C22 28, 19 27, 16 23 Z" fill="#8d99a6"/>` +
+    `<circle cx="20" cy="19" r="1.2" fill="#182028"/><circle cx="28" cy="19" r="1.2" fill="#182028"/>` +
+    `<path d="M17 16.5 L22.5 17.5 M25.5 17.5 L31 16.5" stroke="#36424e" stroke-width="1.1"/>` +
+    `<circle cx="34" cy="36" r="8.2" fill="${COBALT}" stroke="${PAPER}" stroke-width="1.2"/>` +
+    `<path d="M34 27.8 A8.2 8.2 0 0 1 34 44.2 Z" fill="${VERMILION}" opacity="0.82"/>` +
+    `<path d="M30 34 Q34 30.5 38 34" fill="none" stroke="${PAPER}" stroke-width="1" opacity="0.8"/>`,
+
+  savantChirico: () =>
+    `<path d="M6 40 L6 21 A5.5 5.5 0 0 1 17 21 L17 40" fill="none" stroke="#d5c6ad" stroke-width="1.2" opacity="0.48"/>` +
+    `<path d="M31 40 L31 21 A5.5 5.5 0 0 1 42 21 L42 40" fill="none" stroke="#d5c6ad" stroke-width="1.2" opacity="0.48"/>` +
+    `<path d="M9 48 L14 34 Q24 30 34 34 L39 48 Z" fill="#d9cbb4" stroke="#85755c" stroke-width="1"/>` +
+    `<path d="M24 31 Q30 31.5 34 34 L39 48 L24 48 Z" fill="#2c241e" opacity="0.62"/>` +
+    `<ellipse cx="24" cy="21" rx="8.8" ry="11" fill="#efe3ce"/>` +
+    `<path d="M24 10 A8.8 11 0 0 1 24 32 Z" fill="#3a2f26" opacity="0.58"/>` +
+    `<path d="M14.5 18 C13.5 7, 34.5 7, 33.5 18 C31 12, 27 11, 24 12 C20 11, 16.5 12.5, 14.5 18 Z" fill="#2a221c"/>` +
+    `<circle cx="19.6" cy="21" r="1.1" fill="#1e1712"/><circle cx="28.4" cy="21" r="1.1" fill="#1e1712"/>`,
+
+  // Joan Miró with a black-and-white tuxedo cat featuring geometric triangle patterns + white & yellow eyes!
+  savantMiro: () =>
+    `<circle cx="8" cy="10" r="3" fill="${VERMILION}"/>` +
+    `<circle cx="40" cy="9" r="2.6" fill="${COBALT}"/>` +
+    `<path d="M10 16 Q24 3 38 14" fill="none" stroke="${GOLD}" stroke-width="0.9" opacity="0.72"/>` +
+    `<path d="M6 48 L11 32 Q24 28 37 32 L42 48 Z" fill="#2c3e54" stroke="${GOLD}" stroke-width="1"/>` +
+    `<polygon points="20.5,31 24,40 27.5,31" fill="${VERMILION}"/>` +
+    `<ellipse cx="22" cy="19" rx="8.8" ry="10" fill="#e6be98"/>` +
+    `<path d="M13.6 15 C14 7, 30 7, 30.4 15 C28.4 11.5, 25.2 10.5, 22 10.5 C18.8 10.5, 15.6 11.5, 13.6 15 Z" fill="#d8d4cc"/>` +
+    `<circle cx="18.5" cy="18.5" r="1.2" fill="#171412"/><circle cx="25.5" cy="18.5" r="1.2" fill="#171412"/>` +
+    `<path d="M19.5 23.5 Q22 25.2 24.5 23.5" fill="none" stroke="#7c4c34" stroke-width="1" stroke-linecap="round"/>` +
+    // Tuxedo triangle-patterned cat perched on shoulder with white & yellow eyes
+    `<g transform="translate(24,22)">` +
+    `<ellipse cx="10" cy="16" rx="7.5" ry="6.5" fill="#111112" stroke="${PAPER}" stroke-width="0.9"/>` +
+    `<polygon points="6.5,14 13.5,14 10,22" fill="${PAPER}"/>` +
+    `<polygon points="3.5,16.5 6.5,14 7,19" fill="${PAPER}" opacity="0.9"/>` +
+    `<circle cx="10" cy="9.5" r="5.4" fill="#111112" stroke="${PAPER}" stroke-width="0.9"/>` +
+    `<polygon points="10,6.5 7.4,13 12.6,13" fill="${PAPER}"/>` +
+    `<polygon points="5,7.5 5.4,1.8 9,5.5" fill="#111112" stroke="${PAPER}" stroke-width="0.8"/>` +
+    `<polygon points="6,6.5 6.2,3.6 8,5.5" fill="${PAPER}"/>` +
+    `<polygon points="15,7.5 14.6,1.8 11,5.5" fill="#111112" stroke="${PAPER}" stroke-width="0.8"/>` +
+    `<polygon points="14,6.5 13.8,3.6 12,5.5" fill="${PAPER}"/>` +
+    `<circle cx="7.7" cy="9.5" r="1.5" fill="#ffffff"/><circle cx="7.7" cy="9.5" r="0.6" fill="#111112"/>` +
+    `<circle cx="12.3" cy="9.5" r="1.5" fill="#f7d348"/><circle cx="12.3" cy="9.5" r="0.6" fill="#111112"/>` +
+    `</g>`,
+
+  savantMobius: () =>
+    `<path d="M6 18 C6 10, 18 10, 24 18 C30 26, 42 26, 42 18 C42 10, 30 10, 24 18" fill="none" stroke="#7cbcf2" stroke-width="2" opacity="0.6"/>` +
+    `<path d="M7 48 L12 34 Q24 30 36 34 L41 48 Z" fill="#1e1b18" stroke="${BRASS}" stroke-width="1"/>` +
+    `<polygon points="18.5,32.5 24,43 29.5,32.5" fill="${ENAMEL}"/>` +
+    `<path d="M21.5 35.5 L26.5 35.5 L24 42 Z" fill="${VERMILION}"/>` +
+    `<ellipse cx="24" cy="21" rx="8.4" ry="10.4" fill="#dfd0b8"/>` +
+    `<path d="M14.4 18.5 C13.6 6, 34.4 6, 33.6 18.5 C32 12.5, 28.8 11, 24 12 C19.2 11, 16 12.5, 14.4 18.5 Z" fill="#b4aea4"/>` +
+    `<circle cx="20" cy="20.5" r="2.8" fill="none" stroke="${GOLD}" stroke-width="1"/>` +
+    `<circle cx="28" cy="20.5" r="2.8" fill="none" stroke="${GOLD}" stroke-width="1"/>` +
+    `<line x1="22.8" y1="20.5" x2="25.2" y2="20.5" stroke="${GOLD}" stroke-width="0.9"/>` +
+    `<circle cx="20" cy="20.5" r="1" fill="#1b1712"/><circle cx="28" cy="20.5" r="1" fill="#1b1712"/>`,
 };
 
 /** A pin with a stamp's washer round its foot (STAMP_COLORS in render/palette.ts). */

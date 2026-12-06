@@ -4,6 +4,9 @@ import { DISCS, type DiscId } from './discs.ts';
 import { STAMPS, type StampId } from './stamps.ts';
 
 export const BRASS_COSTS = [25_000, 2_500_000, 150_000_000] as const;
+/** Run-cash prices to upgrade an installed part in the Avante Carde Shoppe (Rank 0->1->2->PLONK). */
+export const SHOP_UPGRADE_COSTS = [4, 7, 11] as const;
+export const partUpgradeCost = (rank: number): number => SHOP_UPGRADE_COSTS[rank] ?? 11;
 export const CASH_COSTS = [2, 4, 9] as const;
 export const PLONK_RANK = CASH_COSTS.length;
 // Both regular purchases together deliver the original five increments. PLONK adds the capstone.
@@ -121,8 +124,14 @@ export const CARD_BONUSES = {
   lookingGlass: ['mult', 150, 'Mirror target hit'],
   fullHouse: ['cash', 1, 'Full House pays'],
   bookends: ['chips', 15, 'Both rows filled'],
-} as const satisfies Record<Exclude<Ability, PartId>, readonly [Bonus, number, string]>;
+} as const satisfies Record<
+  Exclude<Ability, PartId | `savant${string}`>,
+  readonly [Bonus, number, string]
+>;
 
+export function hasRankBonus(id: Ability): id is keyof typeof CARD_BONUSES {
+  return Object.hasOwn(CARD_BONUSES, id);
+}
 export const CAPSTONES = {
   carbonCopy: 'Play the copied reward twice on landing.',
   flywheel: 'Six charged hits instead of three.',

@@ -6,6 +6,10 @@ two disagree.
 
 ## 2026-12-06
 
+### Avante Carde Shoppe and one-billion-chip drops (rules 0.28.0)
+
+Installed run parts cost $4, $7, and $11 to upgrade. Mint peg upgrades cost 25,000, 2,500,000, and 150,000,000 Brass. The per-drop ceilings of one billion chips and ×1 million Mult allow one quadrillion points before Looking Glass and tax. PLONKed Looking Glass can double that payout.
+
 ### Four-times options (rules 0.27.0)
 
 Run playback cycles through 1×, 2× and 4×. The bottom-right catcher and its top-left mirror apply ×4 mult. The Seal Shop sells two hours of 4× drop brass for four seals, including disc stamps and eligible time away. It shares a timer with Double Discs.

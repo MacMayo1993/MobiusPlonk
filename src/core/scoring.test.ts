@@ -70,8 +70,8 @@ describe('tally ceiling', () => {
       kind: 'mulMult',
       factorMilli: 1250,
     }));
-    const tally = applyOps({ chips: 5_000_000, multMilli: 1000 }, [
-      { kind: 'addChips', chips: 1 },
+    const tally = applyOps({ chips: 999_999_999, multMilli: 1000 }, [
+      { kind: 'addChips', chips: 10 },
       ...many,
       { kind: 'addMult', milli: 500 },
     ]);
@@ -79,6 +79,17 @@ describe('tally ceiling', () => {
     expect(tally.multMilli).toBe(TALLY_CAP.multMilli);
     const { payout } = settle(tally);
     expect(Number.isSafeInteger(payout)).toBe(true);
-    expect(payout).toBe(TALLY_CAP.chips * (TALLY_CAP.multMilli / 1000));
+    expect(payout).toBe(1_000_000_000_000_000);
+    expect(settle({ ...tally, mirrorFactor: 1500 }).payout).toBe(1_500_000_000_000_000);
+  });
+
+  it('rounds each stage of a near-cap mirrored and taxed drop to the exact point', () => {
+    expect(settle({ chips: 999_999_997, multMilli: 999_999_210, mirrorFactor: 1500 }, 500)).toEqual(
+      {
+        raw: 1_499_998_810_500_003,
+        taxMilli: 500,
+        payout: 749_999_405_250_002,
+      },
+    );
   });
 });

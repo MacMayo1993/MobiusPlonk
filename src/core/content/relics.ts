@@ -8,7 +8,19 @@ export interface RelicDef {
   readonly price: number;
   readonly summary: string;
   readonly params: Readonly<Record<string, number>>;
+  /** Legendary Savant master cards mounted in the top 6-frame Gallery Vitrine. */
+  readonly tier?: 'savant';
+  /** Artistic movement / rule-modifier style shown under the Savant's name. */
+  readonly style?: string;
+  /** Short plain-English perk line shown on the front of portrait Savant cards. */
+  readonly shortPerk?: string;
+  /** Brief callout popped above the vitrine frame when this Savant fires. */
+  readonly callout?: string;
+  readonly era?: string;
 }
+
+/** Maximum Relic & Savant frames in the top-of-board Gallery Vitrine. */
+export const GALLERY_SLOTS = 6;
 
 export const RELICS = {
   twistedRibbon: {
@@ -83,8 +95,92 @@ export const RELICS = {
     summary: 'Ordinary discs land in both rows in one drop → +1.00 mult.',
     params: { mult: 1000 },
   },
+  savantMagritte: {
+    name: 'René Magritte',
+    price: 10,
+    tier: 'savant',
+    style: 'Surrealism',
+    shortPerk: 'Flip splits into blue & red twins',
+    callout: 'TWIN!',
+    era: '1898–1967',
+    summary:
+      'SURREALISM: Every time a chip flips on the band, it splits into both a blue and a red twin.',
+    params: {},
+  },
+  savantDali: {
+    name: 'Salvador Dalí',
+    price: 10,
+    tier: 'savant',
+    style: 'Oneiric',
+    shortPerk: 'Slot hits splash to side slots',
+    callout: 'SPLASH!',
+    era: '1904–1989',
+    summary:
+      'ONEIRIC: Landing in any slot also triggers the left and right neighbor slots at full value.',
+    params: {},
+  },
+  savantEscher: {
+    name: 'M.C. Escher',
+    price: 10,
+    tier: 'savant',
+    style: 'Tessellation',
+    shortPerk: '1st slot hit warps back to top',
+    callout: 'WARP!',
+    era: '1898–1972',
+    summary:
+      'TESSELLATION: The first time a chip lands in a slot, it warps back to the top for a second full drop.',
+    params: {},
+  },
+  savantChirico: {
+    name: 'G. de Chirico',
+    price: 10,
+    tier: 'savant',
+    style: 'Metaphysical',
+    shortPerk: 'Every peg hit fires its mirror',
+    callout: 'MIRROR!',
+    era: '1888–1978',
+    summary:
+      'METAPHYSICAL: Every peg a chip hits also fires the mirror peg on the opposite side of the board.',
+    params: { blueChips: 24, redMultMilli: 400 },
+  },
+  savantMiro: {
+    name: 'Joan Miró',
+    price: 10,
+    tier: 'savant',
+    style: 'Abstract',
+    shortPerk: '3 struck pegs link & chain-fire',
+    callout: '★ WEB!',
+    era: '1893–1983',
+    summary:
+      'ABSTRACT: Every 3 pegs hit in a drop link together for the round; hitting any one fires them all.',
+    params: { minLinks: 3, maxLinks: 6, chipsPerLink: 25, multPerLinkMilli: 250 },
+  },
+  savantMobius: {
+    name: 'August Möbius',
+    price: 11,
+    tier: 'savant',
+    style: 'Topology',
+    shortPerk: 'Every flip doubles (×2) score',
+    callout: '×2 FLIP!',
+    era: '1790–1868',
+    summary: 'TOPOLOGY: Every time a chip flips on the band, double (×2) its chips and mult.',
+    params: { maxChipsAdd: 100000, maxMultAddMilli: 20000 },
+  },
 } as const satisfies Record<string, RelicDef>;
 
 export type RelicId = keyof typeof RELICS;
 
-export const RELIC_IDS = Object.keys(RELICS) as RelicId[];
+export const ALL_RELIC_IDS = Object.keys(RELICS) as RelicId[];
+
+export const SAVANT_IDS = ALL_RELIC_IDS.filter(
+  (id) => (RELICS[id] as RelicDef).tier === 'savant',
+) as RelicId[];
+
+/** Standard (non-Savant) relic ids; preserved for deterministic golden fixtures and standard pools. */
+export const RELIC_IDS = ALL_RELIC_IDS.filter(
+  (id) => (RELICS[id] as RelicDef).tier !== 'savant',
+) as RelicId[];
+
+export function isSavant(id: RelicId): boolean {
+  return (RELICS[id] as RelicDef).tier === 'savant';
+}

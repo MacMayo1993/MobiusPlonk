@@ -6,6 +6,10 @@ Blue falls. Red rises. Send a disc off either side of the glass and the Möbius 
 
 ![First Contact in PLÖNK RUN. A dark glass-and-steel pegboard hangs against a painted blue sky and banks of clouds, with the two-tone ribbon visible at its edges.](docs/first-contact.jpg)
 
+## Avante Carde Shoppe
+
+Between rounds, spend run cash to upgrade installed parts for $4, $7 and $11. The final purchase PLÖNKs that copy. The Shoppe also offers six Savant relics with effects tied to crossings, landings and peg contacts. In the Mint, permanent and limited-run pegs use Brass instead.
+
 ## Behind the glass
 
 The floating cabinet owes a nod to **René Magritte**. The clouds look ordinary enough that a heavy machine hanging among them feels stranger. **Salvador Dalí** and **Giorgio de Chirico** inspired the low afternoon light that throws the steel pegs’ shadows across the glass. Look at the title lettering, too. The P and L cast their shadows down, while the N and K cast theirs up.
@@ -30,7 +34,7 @@ Levels 5 and 10 have bosses. From level 6, Rust and Leech take a growing share o
 
 In the Mint, open **Upgrades → Upgrade pegs** and spend brass on an installed peg. A permanent peg keeps its levels across runs. A five-run peg keeps them until it expires. Both ends of a Wormhole or Stitch Pair share one level.
 
-In the run workshop, **Upgrade cards** spends run cash on the selected peg, stamp, relic or loaded disc. A fresh copy starts at level zero. Buy two upgrades, then **PLONK** the card on the third purchase. The three prices are $2, $4 and $9 in a run, or 25,000, 2,500,000 and 150,000,000 brass for a Mint peg. A PLONKed Black Hole spins twice as long and can recapture a returning disc.
+In a run, use **Upgrade Installed Parts** for pegs. Use **Upgrade cards** for stamps, standard relics and the loaded disc. Those cards cost $2, $4 and $9. Mint pegs cost 25,000, 2,500,000 and 150,000,000 Brass. A fresh copy starts at level zero. The third purchase unlocks its **PLONK** ability. A PLONKed Black Hole spins twice as long and can recapture a returning disc.
 
 ## Controls
 

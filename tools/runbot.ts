@@ -2,6 +2,8 @@
 // boards get, and what each part and stamp is worth.
 //
 //   node tools/runbot.ts [--runs 100] [--strategy greedy|random|both] [--seed 1]
+//   node tools/runbot.ts --flip-trials 32 --strategy random --seed 1 --runs 64
+//   --trial-offset starts an independent batch of bot decisions for a repeat measurement.
 //
 // Aiming previews meter stops on preview seeds (never a real drop's stream), takes the best stop
 // that is not red, and misses it by a little as a person would. Workshops see only what a player is
@@ -145,18 +147,19 @@ interface Report {
   /** Boss rounds reached and cleared, by boss. */
   bosses: Map<BossId, { reached: number; cleared: number }>;
   parts: Map<string, PartStats>;
-  /** Drops past exact integer arithmetic (chips × mult beyond 2^53 / 1000). */
+  /** Drops with a tally or payout outside the safe integer range. */
   runaway: number;
   biggest: number;
   /** What the first runaway drop was built on. */
   runawayCause: string;
 }
 
-const EXACT = Number.MAX_SAFE_INTEGER / 1000;
-
 function record(report: Report, drop: DropResult, before: RunState): void {
   const payout = drop.settlement.payout;
-  const runaway = Math.abs(payout) > EXACT || drop.finalTally.multMilli > EXACT;
+  const runaway =
+    !Number.isSafeInteger(payout) ||
+    !Number.isSafeInteger(drop.finalTally.chips) ||
+    !Number.isSafeInteger(drop.finalTally.multMilli);
   if (runaway) report.runaway++;
   report.biggest = Math.max(report.biggest, payout);
   const map = new Map(before.placements.map((p) => [p.pegId, p.part]));
@@ -339,8 +342,13 @@ function workshop(
   return state;
 }
 
-function playRun(seed: number, strategy: Strategy, report: Report): void {
-  const rng = createRng(deriveSeed(seed, 'bot'));
+function playRun(
+  seed: number,
+  strategy: Strategy,
+  report: Report,
+  rng = createRng(deriveSeed(seed, 'bot')),
+  onDrop?: (drop: DropResult) => void,
+): void {
   let state = startContract(seed, cabinet);
   const tracker: Tracker = { contacts: new Map(), stops: [] };
   let rankedRound = -1;
@@ -361,7 +369,8 @@ function playRun(seed: number, strategy: Strategy, report: Report): void {
       const before = state;
       const result = step(state, { type: 'launch', at });
       if (result.rejected || !result.drop) break;
-      record(report, result.drop, before);
+      if (onDrop) onDrop(result.drop);
+      else record(report, result.drop, before);
       (report.dropPayouts[before.round] ??= []).push(result.drop.settlement.payout);
       for (const e of result.drop.ledger)
         if (e.kind === 'contact')
@@ -379,6 +388,8 @@ function playRun(seed: number, strategy: Strategy, report: Report): void {
       state = left.state;
     } else break;
   }
+  if (onDrop && state.phase !== 'won' && state.phase !== 'lost')
+    throw new Error('Incomplete trial for seed ' + seed);
   const won = state.phase === 'won';
   if (won) report.won++;
   report.clearedRounds.push(state.roundsCleared);
@@ -449,9 +460,8 @@ function print(report: Report): void {
   }
 }
 
-const started = Date.now();
-for (const strategy of strategies) {
-  const report: Report = {
+function newReport(strategy: Strategy, runs: number): Report {
+  return {
     strategy,
     runs,
     won: 0,
@@ -465,7 +475,88 @@ for (const strategy of strategies) {
     biggest: 0,
     runawayCause: '',
   };
-  for (let i = 0; i < runs; i++) playRun(firstSeed + i, strategy, report);
-  print(report);
+}
+
+function rankFlipSeeds(strategy: Strategy, trials: number, offset: number): void {
+  const rows = [];
+  for (let seed = firstSeed; seed < firstSeed + runs; seed++) {
+    let chips = 0,
+      crossed = 0,
+      flipped = 0,
+      drops = 0,
+      crossingDrops = 0;
+    const report = newReport(strategy, trials);
+    for (let i = 0; i < trials; i++) {
+      // Vary the player's choices, keeping the actual contract seed fixed. Give every
+      // seed the same starting set of decision streams for a fairer comparison.
+      const rng = createRng(deriveSeed(offset + i, 'flipSurvey', strategy));
+      playRun(seed, strategy, report, rng, (drop) => {
+        const seam = new Set<number>(),
+          any = new Set<number>();
+        for (const event of drop.ledger) {
+          if (event.kind === 'cross') seam.add(event.discId);
+          if (event.kind === 'cross' || event.kind === 'gateFlip') any.add(event.discId);
+        }
+        chips += drop.tracks.length;
+        crossed += seam.size;
+        flipped += any.size;
+        drops++;
+        if (seam.size) crossingDrops++;
+      });
+    }
+    rows.push({ seed, chips, crossed, flipped, drops, crossingDrops });
+  }
+  rows.sort((a, b) => b.crossed / b.chips - a.crossed / a.chips || a.seed - b.seed);
+  console.log(
+    `\n${strategy}: ${trials} complete starter-board runs per seed, trial offset ${offset}`,
+  );
+  console.log(
+    'seed,discs,seam_flipped_discs,any_flipped_discs,drops,drops_with_cross,seam_pct,any_flip_pct,cross_drop_pct',
+  );
+  for (const r of rows)
+    console.log(
+      [
+        r.seed,
+        r.chips,
+        r.crossed,
+        r.flipped,
+        r.drops,
+        r.crossingDrops,
+        ((100 * r.crossed) / r.chips).toFixed(2),
+        ((100 * r.flipped) / r.chips).toFixed(2),
+        ((100 * r.crossingDrops) / r.drops).toFixed(2),
+      ].join(','),
+    );
+}
+
+const started = Date.now();
+const survey = process.argv.includes('--flip-trials');
+const trials = Number(arg('flip-trials'));
+const offset = Number(arg('trial-offset') ?? 0);
+if (
+  !Number.isSafeInteger(runs) ||
+  runs < 1 ||
+  !Number.isSafeInteger(firstSeed) ||
+  firstSeed < 0 ||
+  firstSeed + runs > 0x100000000 ||
+  !['greedy', 'random', 'both'].includes(which) ||
+  (survey &&
+    (!Number.isSafeInteger(trials) ||
+      trials < 1 ||
+      !Number.isSafeInteger(offset) ||
+      offset < 0 ||
+      offset + trials > 0x100000000))
+) {
+  throw new Error(
+    'Use a valid seed range, positive run and trial counts, and --strategy greedy, random or both.',
+  );
+}
+for (const strategy of strategies) {
+  if (survey) rankFlipSeeds(strategy, trials, offset);
+  else {
+    const report = newReport(strategy, runs);
+    for (let i = 0; i < runs; i++) playRun(firstSeed + i, strategy, report);
+    print(report);
+  }
 }
 console.log(`\n${((Date.now() - started) / 1000).toFixed(1)}s`);

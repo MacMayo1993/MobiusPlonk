@@ -15,10 +15,10 @@ export function cardUpgrades(
   costs: readonly number[],
   mint: boolean,
   buy: (item: UpgradeChoice) => boolean,
-): HTMLElement {
+): { body: HTMLElement; updateFunds(funds: number): void } {
   const body = el('div', 'modal-body card-forge');
   const select = el('select');
-  select.setAttribute('aria-label', 'Choose an owned card');
+  select.setAttribute('aria-label', mint ? 'Choose an installed Mint peg' : 'Choose a run card');
   const wallet = el('p', 'forge-wallet');
   const art = el('div', 'forge-art');
   const grade = el('strong');
@@ -29,6 +29,11 @@ export function cardUpgrades(
   status.setAttribute('role', 'status');
   const money = (n: number) => (mint ? `${n.toLocaleString('en-US')} brass` : `$${n}`);
   let selected: UpgradeChoice | undefined;
+  const updateFunds = (funds: number) => {
+    wallet.textContent = `${money(funds)} available`;
+    const price = selected && costs[selected.rank];
+    purchase.disabled = price === undefined || funds < price;
+  };
   const purchase = button('Upgrade', 'btn btn-primary', () => {
     if (!selected) return;
     const ok = buy(selected);
@@ -43,16 +48,19 @@ export function cardUpgrades(
     );
     select.selectedIndex = Math.min(index, choices.length - 1);
     selected = choices[select.selectedIndex];
-    wallet.textContent = `${money(funds)} available`;
-    purchase.disabled = true;
+    updateFunds(funds);
     if (!selected) {
-      grade.textContent = 'No cards to upgrade';
+      grade.textContent = mint ? 'Install a peg to upgrade it.' : 'No cards to upgrade.';
+      art.replaceChildren();
+      base.textContent = preview.textContent = cap.textContent = '';
+      purchase.hidden = true;
       return;
     }
+    purchase.hidden = false;
     const { ability, rank } = selected;
     const [step, finish] = upgradeText(ability, rank);
     art.replaceChildren(itemArt(ability));
-    grade.textContent = rank === PLONK_RANK ? 'PLONKed' : `Level ${rank} / ${PLONK_RANK - 1}`;
+    grade.textContent = rank === PLONK_RANK ? 'PLONKed' : rank === 0 ? 'Base peg' : `Level ${rank}`;
     base.textContent = ABILITIES[ability].summary;
     preview.hidden = !step;
     preview.textContent = step ? `Next upgrade · ${step}` : '';
@@ -62,7 +70,6 @@ export function cardUpgrades(
       price === undefined
         ? 'Fully upgraded'
         : `${rank + 1 === PLONK_RANK ? 'PLONK card' : 'Upgrade'} · ${money(price)}`;
-    purchase.disabled = price === undefined || funds < price;
   };
   select.onchange = () => {
     status.textContent = '';
@@ -70,5 +77,5 @@ export function cardUpgrades(
   };
   body.append(wallet, select, art, grade, base, preview, cap, purchase, status);
   draw();
-  return body;
+  return { body, updateFunds };
 }

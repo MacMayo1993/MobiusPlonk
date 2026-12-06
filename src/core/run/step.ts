@@ -1,4 +1,10 @@
-import { CASH_COSTS, type UpgradeTarget } from '../content/upgrades.ts';
+import {
+  CASH_COSTS,
+  partUpgradeCost,
+  hasRankBonus,
+  PLONK_RANK,
+  type UpgradeTarget,
+} from '../content/upgrades.ts';
 /**
  * The Contract step function: the only way a run changes (docs/architecture.md §4.7).
  *
@@ -54,6 +60,8 @@ export type Command =
   | { readonly type: 'turnMagnet'; readonly pegId: number }
   | { readonly type: 'cancelPlacement' }
   | { readonly type: 'buyRelic'; readonly index: number }
+  /** Upgrade an installed board part to the next rank (0 -> 1 -> 2 -> PLÖNKED). */
+  | { readonly type: 'upgradePart'; readonly pegId: number }
   | { readonly type: 'reroll' }
   | { readonly type: 'undo' }
   | { readonly type: 'leaveWorkshop' }
@@ -468,6 +476,16 @@ function applyCommand(state: RunState, command: Command): StepResult {
   switch (command.type) {
     case 'launch':
       return launch(state, command.at);
+    case 'upgradePart': {
+      const part = state.placements.find((p) => p.pegId === command.pegId);
+      if (!part) return reject(state, 'No installed part on that peg');
+      return applyCommand(state, {
+        type: 'upgradeCard',
+        pegId: part.pegId,
+        ability: part.part,
+        rank: part.rank ?? 0,
+      });
+    }
     case 'upgradeCard': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Upgrade between levels');
       const { ability, pegId, rank } = command;
@@ -475,13 +493,14 @@ function applyCommand(state: RunState, command: Command): StepResult {
       const stamp = state.stamps?.find((p) => p.pegId === pegId && p.stamp === ability);
       const relic = pegId === undefined ? state.relics.find((r) => r === ability) : undefined;
       const disc = pegId === undefined && state.loadedDisc === ability;
-      if (!part && !stamp && !relic && !disc) return reject(state, 'Card is no longer here');
+      if ((!part && !stamp && !relic && !disc) || (relic && !hasRankBonus(relic)))
+        return reject(state, 'Card is no longer here');
       const current =
         part?.rank ??
         stamp?.rank ??
         (relic ? state.relicRanks?.[relic] : disc ? state.discRank : 0) ??
         0;
-      const price = CASH_COSTS[current];
+      const price = part && current < PLONK_RANK ? partUpgradeCost(current) : CASH_COSTS[current];
       if (rank !== current || price === undefined) return reject(state, 'Card level changed');
       if (state.cash < price) return reject(state, 'Not enough run cash');
       const ids = part

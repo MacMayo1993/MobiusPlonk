@@ -16,10 +16,20 @@ export function roundHalfUp(value: number): number {
 
 /**
  * Multiply an integer by a milli factor and round half up: `mulMilli(64, 3450)` is 221.
- * Exact while `value * milli` stays below 2^53.
+ * Large integer products use BigInt until rounding is complete.
  */
 export function mulMilli(value: number, milli: number): number {
-  return Math.floor((value * milli + MILLI / 2) / MILLI);
+  const product = value * milli;
+  if (
+    Math.abs(product) > Number.MAX_SAFE_INTEGER / 2 &&
+    Number.isSafeInteger(value) &&
+    Number.isSafeInteger(milli)
+  ) {
+    const numerator = BigInt(value) * BigInt(milli) + 500n;
+    // BigInt division truncates toward zero. Round negative numerators down as well.
+    return Number((numerator < 0n ? numerator - 999n : numerator) / 1000n);
+  }
+  return Math.floor((product + MILLI / 2) / MILLI);
 }
 
 /** Format a milli value for display, e.g. 3450 -> "3.45". */
