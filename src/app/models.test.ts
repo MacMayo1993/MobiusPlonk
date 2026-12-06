@@ -24,6 +24,7 @@ import {
   hudModel,
   ruleBadge,
   savedSummary,
+  socketMarks,
   workshopModel,
 } from './models.ts';
 
@@ -38,6 +39,20 @@ function inWorkshop(): RunState {
 }
 
 describe('candidateSockets', () => {
+  it.each(['stitchPair', 'wormholePair'] as const)(
+    'marks both ends of a %s as replacements when only the partner is occupied',
+    (part) => {
+      const [left, right] = candidateSockets(STARTER_CABINET, 'stitchPair');
+      const installed = new Map([[right!, 'mint' as const]]);
+      const marks = socketMarks(STARTER_CABINET, part, installed);
+      expect(marks.filter((mark) => mark.occupied).map((mark) => mark.pegId)).toEqual([
+        left,
+        right,
+      ]);
+      expect(socketMarks(STARTER_CABINET, 'mint', installed)[left!]!.occupied).toBe(false);
+    },
+  );
+
   it('offers every peg for a part and only the edge pegs for a Stitch Pair', () => {
     const pegs = buildPegs(STARTER_CABINET);
     expect(candidateSockets(STARTER_CABINET, 'mint')).toHaveLength(pegs.length);

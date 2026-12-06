@@ -258,7 +258,7 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
   const step = 15 * scale;
   // Lines thinner than about 4px on this 2048-tall canvas minify away to nothing on screen.
   const rule = (i: number): string =>
-    i % 5 === 0 ? 'rgba(255,255,255,0.52)' : 'rgba(255,255,255,0.28)';
+    i % 5 === 0 ? 'rgba(255,255,255,0.30)' : 'rgba(255,255,255,0.11)';
   g.lineWidth = 4;
   for (let i = 0, x = 0; x <= w + 0.5; i++, x += step) {
     g.strokeStyle = rule(i);

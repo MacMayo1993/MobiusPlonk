@@ -14,6 +14,7 @@ import {
   ROUND_RULES,
   ROUNDS,
   shopOfferPrice,
+  socketsFor,
   stampMap,
   STAMPS,
   type BossId,
@@ -291,6 +292,25 @@ export function candidateSockets(cabinet: Cabinet, part: PartId): number[] {
   return ids;
 }
 
+/** Both ends of a paired installation contribute to its replacement warning. */
+function replacedPartNames(
+  cabinet: Cabinet,
+  part: PartId,
+  pegId: number,
+  placements: ReadonlyMap<number, PartId>,
+): string[] {
+  const targets =
+    part === 'stitchPair' || part === 'wormholePair'
+      ? (socketsFor(cabinet, part, pegId) ?? [])
+      : [pegId];
+  const names = new Set<string>();
+  for (const id of targets) {
+    const existing = placements.get(id);
+    if (existing) names.add(PARTS[existing].name);
+  }
+  return [...names];
+}
+
 export function socketMarks(
   cabinet: Cabinet,
   part: PartId,
@@ -298,7 +318,7 @@ export function socketMarks(
 ): SocketMark[] {
   return candidateSockets(cabinet, part).map((pegId) => ({
     pegId,
-    occupied: placements.has(pegId),
+    occupied: replacedPartNames(cabinet, part, pegId, placements).length > 0,
   }));
 }
 
@@ -317,8 +337,8 @@ function socketOptions(
         : part === 'wormholePair'
           ? `Row ${peg.row + 1}, pegs ${peg.col + 1} and ${last + 1 - peg.col} of ${last + 1}`
           : `Row ${peg.row + 1}, peg ${peg.col + 1} of ${last + 1}`;
-    const existing = placements.get(pegId);
-    return { pegId, label: existing ? `${where}: replaces ${PARTS[existing].name}` : where };
+    const names = replacedPartNames(cabinet, part, pegId, placements);
+    return { pegId, label: names.length ? `${where}: replaces ${names.join(' + ')}` : where };
   });
 }
 
