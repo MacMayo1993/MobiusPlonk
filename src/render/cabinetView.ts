@@ -274,7 +274,7 @@ export function createCabinetView(
     transmission: GLASS_MILK,
     thickness: GLASS,
     ior: 1.52,
-    attenuationColor: new THREE.Color(0x6d93a8),
+    attenuationColor: new THREE.Color(0x7191ab),
     attenuationDistance: 2.4,
     clearcoat: 0,
     clearcoatRoughness: 0.06,
@@ -447,7 +447,7 @@ export function createCabinetView(
   // A pane is read from its edges: seen through its thickness, glass is green-cyan and far
   // denser than its face. Without them the cover was a flat film nobody could see.
   const paneEdge = new THREE.MeshPhysicalMaterial({
-    color: 0x7cb8b4,
+    color: 0x7eb8ad,
     metalness: 0,
     roughness: 0.08,
     transparent: true,
@@ -570,9 +570,9 @@ export function createCabinetView(
   // crown (Hex coin for Chips/Cash, Diamond facet for ×Mult, Fluted round for Pulses/Bumpers,
   // Machined aperture ring for Portals, Jagged dark iron shard for Hazards).
   const bezelMetal = brassMaterial();
-  bezelMetal.color.setHex(0xeac176);
+  bezelMetal.color.setHex(0xe4c388);
   const hazardIron = steelMaterial();
-  hazardIron.color.setHex(0x936954);
+  hazardIron.color.setHex(0x946856);
   hazardIron.roughness = 0.68;
   const bezelDepth = capRadius * 0.34;
   const bezelZ = crownZ * 0.72;
@@ -1013,12 +1013,12 @@ export function createCabinetView(
   refreshPegs();
 
   // Bins: transparent optical glass blocks with cut-glass edge refraction, diagonal sheen,
-  // 4 machined steel corner rivets, and a soft diffused chamber mist behind each Monoton numeral.
+  // 4 machined steel corner rivets, and a soft diffused chamber mist behind each numeral.
   const binWidth = len(playWidth(cabinet) / cabinet.bins.length);
   const bins: Record<BinRow, Bin[]> = { top: [], bottom: [] };
   const pulseGeometry = new THREE.SphereGeometry(0.065, 12, 8);
   const pulseMaterial = new THREE.MeshBasicMaterial({
-    color: 0x86c9ff,
+    color: 0x95c7f5,
     depthTest: false,
     depthWrite: false,
   });
@@ -1056,7 +1056,7 @@ export function createCabinetView(
       bevelSegments: 2,
     });
     const edgeGlass = new THREE.MeshPhysicalMaterial({
-      color: 0xaad8e6,
+      color: 0xb0d5ed,
       clearcoat: 1,
       clearcoatRoughness: 0.05,
       roughness: 0.1,
@@ -1202,7 +1202,7 @@ export function createCabinetView(
 
   // Placement: socket rings, a hover ring with a preview jewel, and the Stitch Pair thread.
   const SOCKET_OPEN = new THREE.Color(PALETTE.mint);
-  const SOCKET_TAKEN = new THREE.Color(0xd9820f);
+  const SOCKET_TAKEN = new THREE.Color(0xc0843c);
   const lit = (hex: number, opacity: number): THREE.MeshBasicMaterial =>
     new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity, depthWrite: false });
   const ringInner = capRadius + 0.06;
@@ -1728,7 +1728,7 @@ export function createCabinetView(
           }
           // At rest, pure clear optical glass (or target/house highlight); on landing, the payout
           // colour refracts briefly through the cut glass rim.
-          const markHex = bin.target ? 0xe6af28 : bin.lit ? 0x48bba0 : 0x000000;
+          const markHex = bin.target ? 0xd8b367 : bin.lit ? 0x67b69e : 0x000000;
           const markStrength = bin.target ? 0.55 : bin.lit ? 0.28 : 0;
           _binMark.setHex(markHex).multiplyScalar(markStrength);
           _binLight.setHex(bin.light).multiplyScalar(flash * BIN_FLASH);

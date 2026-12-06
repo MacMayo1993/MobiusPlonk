@@ -198,8 +198,8 @@ export function bandGrooveBumpTexture(): THREE.CanvasTexture {
 
 /** Surface and glow colours of the two faces, as CSS. */
 const FACE_CSS: Record<Face, { base: string; deep: string; light: string }> = {
-  0: { base: '#1f5ae0', deep: '#0b2a7a', light: '#6fa2ff' },
-  1: { base: '#e8431f', deep: '#7c1606', light: '#ff8a5c' },
+  0: { base: '#437bb3', deep: '#043365', light: '#75a7e3' },
+  1: { base: '#b85637', deep: '#6d2b1a', light: '#e8987b' },
 };
 
 /**
@@ -255,8 +255,8 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
   // Translucent petrol enamel under the engraving. The tint follows the curved shoulders
   // into the two bin banks; the centre stays clear for the chip and the Möbius reveal.
   const enamel = g.createLinearGradient(0, 0, w, h);
-  enamel.addColorStop(0, 'rgba(52, 94, 106, 0.82)');
-  enamel.addColorStop(0.35, 'rgba(25, 49, 62, 0.70)');
+  enamel.addColorStop(0, 'rgba(58, 92, 112, 0.82)');
+  enamel.addColorStop(0.35, 'rgba(28, 48, 63, 0.70)');
   enamel.addColorStop(0.72, 'rgba(16, 31, 42, 0.65)');
   enamel.addColorStop(1, 'rgba(58, 57, 52, 0.68)');
   g.fillStyle = enamel;
@@ -273,7 +273,7 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
       const inward = edge === 0 ? 1 : -1;
       for (let i = 0; i < 8; i++) {
         const t = i / 7;
-        g.strokeStyle = i === 0 ? 'rgba(187,159,99,.46)' : 'rgba(129,174,179,.24)';
+        g.strokeStyle = i === 0 ? 'rgba(185,160,107,.46)' : 'rgba(130,175,171,.24)';
         g.lineWidth = (i === 0 ? 1.7 : 0.85) * scale;
         g.beginPath();
         g.moveTo(edge + inward * w * (0.05 + 0.41 * t), bank);
@@ -298,8 +298,8 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
     const cy = py(peg.y);
     const radius = cabinet.pegRadius * 1.38 * scale;
     const seat = g.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
-    seat.addColorStop(0, '#a1c0c4');
-    seat.addColorStop(0.32, '#536b75');
+    seat.addColorStop(0, '#9fbfbc');
+    seat.addColorStop(0.32, '#566a78');
     seat.addColorStop(0.55, '#16232d');
     seat.addColorStop(1, '#60737a');
     g.beginPath();
@@ -436,7 +436,7 @@ export function ribbedPlateTexture(tiles = 4): THREE.CanvasTexture {
 
 export function tunnelTexture(): THREE.CanvasTexture {
   const [canvas, g] = surface(256, 1024);
-  g.fillStyle = '#000';
+  g.fillStyle = '#000000';
   g.fillRect(0, 0, 256, 1024);
   g.fillStyle = 'rgba(255,255,255,0.07)';
   for (let y = 128; y < 1024; y += 128) g.fillRect(0, y - 1, 256, 2);
@@ -461,7 +461,7 @@ export function tunnelTexture(): THREE.CanvasTexture {
  */
 export function chipFaceTexture(
   face: Face,
-  ring: readonly string[] = ['#f0c46a'],
+  ring: readonly string[] = ['#e7c685'],
   /** Paint the face this colour instead of cobalt or vermilion (the solid black negadisc). */
   solid?: string,
   design?: DiscId,
@@ -495,7 +495,7 @@ export function chipFaceTexture(
     g.restore();
   }
   // Inlaid ring (brass, or a Mint tier's colours, each taking an equal arc) and engraving.
-  g.lineWidth = ring.length > 1 || ring[0] !== '#f0c46a' ? 22 : 7;
+  g.lineWidth = ring.length > 1 || ring[0] !== '#e7c685' ? 22 : 7;
   ring.forEach((colour, i) => {
     g.strokeStyle = colour;
     g.beginPath();
@@ -541,7 +541,7 @@ export function chipFaceTexture(
       g.save();
       g.translate(c, c);
       g.rotate((i * 2 * Math.PI) / 3);
-      g.fillStyle = i < mark ? '#fff0a4' : '#433f45';
+      g.fillStyle = i < mark ? '#eade9f' : '#433f45';
       g.fillRect(-c * 0.1, -c * 0.55, c * 0.2, c * 0.55);
       g.restore();
     }
@@ -577,13 +577,13 @@ export function chipFaceTexture(
     g.stroke();
   } else if (design === 'carbonCopy') {
     const part = PART_IDS[mark - 2];
-    g.strokeStyle = '#fbecbe';
+    g.strokeStyle = '#eadbad';
     g.lineWidth = 8;
     g.strokeRect(c * 0.54, c * 0.56, c * 0.72, c * 0.72);
     g.fillStyle = part
       ? '#' + PART_COLORS[part].toString(16).padStart(6, '0')
       : mark
-        ? '#f3c774'
+        ? '#e9c789'
         : '#524e5a';
     g.fillRect(c * 0.72, c * 0.76, c * 0.72, c * 0.72);
     g.strokeRect(c * 0.72, c * 0.76, c * 0.72, c * 0.72);
@@ -613,7 +613,7 @@ export function chipRimTexture(): THREE.CanvasTexture {
   g.fillRect(0, 0, 512, 32);
   g.fillStyle = FACE_CSS[1].base;
   g.fillRect(0, 32, 512, 32);
-  g.fillStyle = '#f0c46a';
+  g.fillStyle = '#e7c685';
   g.fillRect(0, 30, 512, 4);
   g.fillStyle = '#f6f1e6';
   for (let i = 0; i < 8; i++) g.fillRect(i * 64 + 18, 14, 28, 36);
@@ -647,49 +647,95 @@ export function shadowTexture(): THREE.CanvasTexture {
   return colourTexture(canvas);
 }
 
+/** The sky the cabinet hangs in: its size in pixels, square so it can cover any screen. */
+const BACKDROP_SIZE = 1536;
+
 /**
- * The void behind the cabinet: near-black, ruled with the faint geodesics of a hyperbolic plane
- * (circle arcs that meet the edge of a disc at right angles, as in a Poincaré disc), so the
- * space the board hangs in is quietly curved rather than a flat wall.
+ * A painted day sky: cerulean deepening toward the top, paling to a warm haze lower down, with
+ * crisp-topped cumulus shaded underneath, the way a surrealist paints a sky behind an object
+ * that should not be floating in it. Square, cropped to cover the screen by the stage. The grain
+ * seed is fixed, so the sky is the same on every visit.
  */
 export function backdropTexture(): THREE.CanvasTexture {
-  const size = 1024;
+  const size = BACKDROP_SIZE;
   const [canvas, g] = surface(size, size);
-  const c = size / 2;
-  // Darkest at the edges: a neutral falloff, not a colour wash.
-  const falloff = g.createRadialGradient(c, c, size * 0.1, c, c, size * 0.75);
-  falloff.addColorStop(0, '#15161c');
-  falloff.addColorStop(1, '#08090c');
-  g.fillStyle = falloff;
+  const sky = g.createLinearGradient(0, 0, 0, size);
+  sky.addColorStop(0, '#3d6c9c');
+  sky.addColorStop(0.32, '#6a97c2');
+  sky.addColorStop(0.66, '#a9c3d6');
+  sky.addColorStop(0.9, '#ddd5c3');
+  sky.addColorStop(1, '#e8dcc4');
+  g.fillStyle = sky;
   g.fillRect(0, 0, size, size);
 
-  // Geodesics of the disc of radius R: for a boundary point at angle a and an arc spanning 2b,
-  // the orthogonal circle has its centre at R / cos(b) along the bisector, radius R * tan(b).
-  const R = size * 0.62;
-  g.lineWidth = 1.5;
-  const arc = (bisector: number, half: number, alpha: number): void => {
-    const d = R / Math.cos(half);
-    const r = R * Math.tan(half);
-    const x = c + Math.cos(bisector) * d;
-    const y = c + Math.sin(bisector) * d;
-    g.strokeStyle = `rgba(236,235,228,${alpha})`;
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.stroke();
+  const random = grain(0x5ca1e);
+  /** One cumulus: a flat base, a heaped top, lit from the upper left, blue-grey underneath. */
+  const cloud = (cx: number, cy: number, width: number, height: number): void => {
+    const [puffCanvas, p] = surface(Math.ceil(width * 1.3), Math.ceil(height * 1.6));
+    const ox = width * 0.15;
+    const base = height * 1.25;
+    const puffs: [number, number, number][] = [];
+    const count = 7 + Math.floor(random() * 5);
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.5) / count;
+      // Heaped in the middle, low at the ends.
+      const swell = Math.sin(t * Math.PI);
+      const r = height * (0.22 + 0.42 * swell) * (0.85 + random() * 0.3);
+      const x = ox + t * width + (random() - 0.5) * width * 0.06;
+      const y = base - r * (0.55 + random() * 0.35);
+      puffs.push([x, y, r]);
+    }
+    // Shadowed underside first, then the lit body over it, nudged up and left.
+    p.fillStyle = '#9fb0c2';
+    for (const [x, y, r] of puffs) {
+      p.beginPath();
+      p.arc(x, y, r, 0, Math.PI * 2);
+      p.fill();
+    }
+    for (const [x, y, r] of puffs) {
+      const light = p.createRadialGradient(x - r * 0.35, y - r * 0.45, r * 0.1, x, y, r);
+      light.addColorStop(0, '#fffdf8');
+      light.addColorStop(0.6, '#f1eee8');
+      light.addColorStop(1, 'rgba(214,222,229,0)');
+      p.fillStyle = light;
+      p.beginPath();
+      p.arc(x - r * 0.06, y - r * 0.1, r * 0.94, 0, Math.PI * 2);
+      p.fill();
+    }
+    // A flat base: everything below it fades out.
+    p.globalCompositeOperation = 'destination-out';
+    const cut = p.createLinearGradient(0, base - height * 0.08, 0, base + height * 0.06);
+    cut.addColorStop(0, 'rgba(0,0,0,0)');
+    cut.addColorStop(1, 'rgba(0,0,0,1)');
+    p.fillStyle = cut;
+    p.fillRect(0, base - height * 0.08, puffCanvas.width, puffCanvas.height);
+    g.save();
+    g.filter = 'blur(1.2px)';
+    g.drawImage(puffCanvas, cx - ox - width / 2, cy - base);
+    g.restore();
   };
-  // Two interleaved rings of seven, at two scales: a {7,3}-like lattice, sparse enough to stay
-  // in the background.
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2;
-    arc(a, Math.PI / 7, 0.11);
-    arc(a + Math.PI / 7, Math.PI / 14, 0.08);
-    arc(a + Math.PI / 14, Math.PI / 28, 0.06);
-  }
-  // Fine grain, so the dark reads as a surface and does not band.
-  const random = grain(0xd17);
-  for (let i = 0; i < 40000; i++) {
-    g.fillStyle = `rgba(255,255,255,${random() * 0.012})`;
-    g.fillRect(random() * size, random() * size, 1, 1);
+  // Placed so a phone in portrait sees clouds above and below the board, and a wide screen sees
+  // them on either side; smaller and fainter toward the haze, as distance would have it.
+  const clouds: readonly (readonly [number, number, number])[] = [
+    [0.5, 0.17, 0.3],
+    [0.2, 0.09, 0.26],
+    [0.83, 0.13, 0.22],
+    [0.08, 0.36, 0.18],
+    [0.92, 0.42, 0.2],
+    [0.13, 0.62, 0.15],
+    [0.88, 0.7, 0.14],
+    [0.4, 0.86, 0.17],
+    [0.7, 0.92, 0.12],
+  ];
+  for (const [x, y, w] of clouds) cloud(x * size, y * size, w * size, w * size * 0.36);
+
+  // Fine paint grain, so the flat sky reads as a painted surface and does not band.
+  for (let i = 0; i < 60000; i++) {
+    const light = random() < 0.5;
+    g.fillStyle = light
+      ? `rgba(255,252,244,${random() * 0.035})`
+      : `rgba(40,48,60,${random() * 0.03})`;
+    g.fillRect(random() * size, random() * size, 1.5, 1.5);
   }
   return colourTexture(canvas);
 }
@@ -736,16 +782,16 @@ export function slabReflectionTexture(): THREE.CanvasTexture {
   const [canvas, g] = surface(256, 192);
   const pane = g.createLinearGradient(0, 0, 256, 100);
   for (const [at, colour] of [
-    [0, 'rgba(100,183,198,0.22)'],
-    [0.25, 'rgba(109,185,201,0.07)'],
+    [0, 'rgba(108,184,182,0.22)'],
+    [0.25, 'rgba(113,186,186,0.07)'],
     [0.26, 'rgba(255,255,255,0.62)'],
     [0.39, 'rgba(255,255,255,0.22)'],
-    [0.4, 'rgba(95,167,184,0.12)'],
-    [0.74, 'rgba(106,176,191,0.17)'],
+    [0.4, 'rgba(97,169,169,0.12)'],
+    [0.74, 'rgba(107,178,177,0.17)'],
     [0.75, 'rgba(255,255,255,0.48)'],
     [0.78, 'rgba(255,255,255,0.26)'],
-    [0.79, 'rgba(116,187,199,0.24)'],
-    [1, 'rgba(90,165,181,0.27)'],
+    [0.79, 'rgba(118,189,186,0.24)'],
+    [1, 'rgba(93,167,166,0.27)'],
   ] as const)
     pane.addColorStop(at, colour);
   g.beginPath();
@@ -754,8 +800,8 @@ export function slabReflectionTexture(): THREE.CanvasTexture {
   g.fill();
   const bevel = g.createLinearGradient(0, 0, 60, 192);
   bevel.addColorStop(0, 'rgba(255,255,255,0.96)');
-  bevel.addColorStop(0.4, 'rgba(212,242,246,0.8)');
-  bevel.addColorStop(1, 'rgba(69,140,152,0.68)');
+  bevel.addColorStop(0.4, 'rgba(161,190,188,0.8)');
+  bevel.addColorStop(1, 'rgba(71,142,140,0.68)');
   g.strokeStyle = bevel;
   g.lineWidth = 5;
   g.beginPath();
@@ -804,7 +850,7 @@ export function meterTexture(
     const cx = (x0 + x1) / 2;
     if (zone.kind === 'red') {
       plate(x0, x1, 54);
-      g.fillStyle = '#c8102e';
+      g.fillStyle = '#8b262f';
       g.fill();
       // Warning-tape hatching, clipped to the plate.
       g.save();
@@ -819,18 +865,18 @@ export function meterTexture(
       }
       g.restore();
       plate(x0, x1, 54);
-      g.strokeStyle = '#6e0717';
+      g.strokeStyle = '#622117';
       g.lineWidth = 3;
       g.stroke();
-      g.fillStyle = '#fff';
+      g.fillStyle = '#ffffff';
       g.beginPath();
       g.roundRect(cx - 12, mid - 4, 24, 8, 4);
       g.fill();
     } else {
       plate(x0, x1, 68);
-      g.fillStyle = '#f2b01e';
+      g.fillStyle = '#dfb459';
       g.fill();
-      g.strokeStyle = '#8a5a04';
+      g.strokeStyle = '#835d28';
       g.lineWidth = 3;
       g.stroke();
       g.fillStyle = '#23211c';

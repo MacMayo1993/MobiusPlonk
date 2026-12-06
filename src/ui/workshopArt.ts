@@ -12,61 +12,61 @@ export type WorkshopItem = PartId | RelicId | DiscId | StampId;
 
 const INK = '#23211c';
 const PAPER = '#fffdf8';
-const BRASS = '#d4a94f';
-const COBALT = '#1f5ae0';
-const VERMILION = '#e8431f';
-const MONEY = '#17865a';
-const GOLD = '#f2b01e';
+const BRASS = '#c19f66';
+const COBALT = '#437bb3';
+const VERMILION = '#b85637';
+const MONEY = '#48702f';
+const GOLD = '#dfb459';
 const HOLE = '#14131a';
 const ENAMEL = '#efe7d6';
 
 /** Part jewels, as on the board (render/palette.ts PART_COLORS; app/art.test.ts checks). */
 export const PART_JEWELS: Readonly<Record<PartId, string>> = {
-  mint: '#2fc98a',
-  furnace: '#ff5a24',
-  seamMagnet: '#b44dff',
-  parityAmplifier: '#ffa514',
-  splitterPrism: '#34c6f4',
-  brassBumper: '#c9973a',
-  chiralBumper: '#e0559b',
-  inverterGate: '#13b3a2',
+  mint: '#6bc195',
+  furnace: '#dc7a5e',
+  seamMagnet: '#9a7db6',
+  parityAmplifier: '#e9af68',
+  splitterPrism: '#6ac2e3',
+  brassBumper: '#bf9a5b',
+  chiralBumper: '#c67097',
+  inverterGate: '#50aea0',
   oneSidedPeg: VERMILION,
-  chainBell: '#f5d03b',
-  ledgerPeg: '#7ccf3a',
-  scalingCore: '#e0244f',
-  stitchPair: '#4a6cff',
-  vaneMagnet: '#f032c8',
-  turnstile: '#13a48c',
-  springCup: '#448dc5',
-  escrowPeg: '#ecab43',
-  bankShot: '#e55a8e',
-  blackHole: '#7b4dff',
-  abacusPeg: '#3aa0ff',
-  tallyPeg: '#1e88b8',
+  chainBell: '#e5ce79',
+  ledgerPeg: '#94c774',
+  scalingCore: '#bd5862',
+  stitchPair: '#5e79cb',
+  vaneMagnet: '#b87ea6',
+  turnstile: '#489f8c',
+  springCup: '#568cb8',
+  escrowPeg: '#deb06e',
+  bankShot: '#cb7390',
+  blackHole: '#776bc1',
+  abacusPeg: '#65a1de',
+  tallyPeg: '#4286ab',
   plumbBob: '#6c8aa8',
   keystone: '#a38f6a',
   ballast: '#5b6472',
-  emberPeg: '#ff7a1a',
-  climber: '#ff8fa3',
-  lantern: '#ffc94a',
-  evenPeg: '#ff6f91',
-  oddPeg: '#4fc3f7',
-  mobiusKnot: '#2ee6d6',
-  antipode: '#d94cff',
-  glassPeg: '#b8f1ff',
-  duskLamp: '#c26a2e',
-  fusePeg: '#ff3b3b',
-  echoChamber: '#7fd1c7',
-  relay: '#5ad16b',
-  tracingPeg: '#9cc3ff',
+  emberPeg: '#e28e60',
+  climber: '#ed9ca8',
+  lantern: '#edc97c',
+  evenPeg: '#e38798',
+  oddPeg: '#73c0e6',
+  mobiusKnot: '#76ded2',
+  antipode: '#b087bd',
+  glassPeg: '#abe3f1',
+  duskLamp: '#b3734c',
+  fusePeg: '#d56e65',
+  echoChamber: '#86d0c6',
+  relay: '#82c888',
+  tracingPeg: '#a2c3f6',
   mirrorPeg: '#d8dde6',
-  crucible: '#b3471d',
+  crucible: '#a0573e',
   sugarPeg: '#ffd1e8',
-  tollPeg: '#8e9b3a',
-  twoFacedPeg: '#c04dbf',
-  wormholePair: '#3b358f',
-  quotientPeg: '#26c281',
-  jackpotPeg: '#398df5',
+  tollPeg: '#8f9956',
+  twoFacedPeg: '#a270a0',
+  wormholePair: '#3c3d7a',
+  quotientPeg: '#65ba8d',
+  jackpotPeg: '#5d90d2',
   shadowPeg: '#3a3a48',
 };
 
@@ -109,7 +109,7 @@ const rail = (x: number, top = 5, bottom = 43): string =>
 
 /** A landing slab, its colour strip on the edge a disc comes in by. */
 const slab = (x: number, y: number, w: number, h: number, strip = BRASS, lit = false): string =>
-  `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" rx="1.5" fill="${lit ? '#f8dc8c' : PAPER}" stroke="${INK}" stroke-width="1.4"/>` +
+  `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" rx="1.5" fill="${lit ? '#e9d394' : PAPER}" stroke="${INK}" stroke-width="1.4"/>` +
   `<rect x="${n(x + 1.2)}" y="${n(y + 1.2)}" width="${n(w - 2.4)}" height="2" fill="${strip}"/>`;
 
 /** The drop meter's strip. */
@@ -596,7 +596,7 @@ const ART: Record<WorkshopItem, () => string> = {
 
   quotientPeg: () =>
     part('quotientPeg', 12, 24) +
-    peg(36, 24, 6.4, '#b4561e') +
+    peg(36, 24, 6.4, '#a4613f') +
     `<path d="M20 24H28" stroke="${INK}" stroke-width="1.4" stroke-dasharray="2 2"/>` +
     label(36, 11, '−', VERMILION, 13) +
     straight(36, 31, 36, 37, INK, 1.8) +
@@ -608,7 +608,7 @@ const ART: Record<WorkshopItem, () => string> = {
     label(24, 44, '+10', COBALT, 12),
   shadowPeg: () =>
     disc(12, 12, HOLE, 6) +
-    `<circle cx="12" cy="12" r="6" fill="none" stroke="#d0122f" stroke-width="1.6"/>` +
+    `<circle cx="12" cy="12" r="6" fill="none" stroke="#8b262f" stroke-width="1.6"/>` +
     trail('M16 18L22 24') +
     part('shadowPeg', 26, 29) +
     label(38, 18, '×2', VERMILION, 13),
@@ -682,7 +682,7 @@ const ART: Record<WorkshopItem, () => string> = {
   groundingStrap: () =>
     rail(21) +
     disc(9, 24, HOLE, 6) +
-    `<circle cx="9" cy="24" r="6" fill="none" stroke="#d0122f" stroke-width="1.6"/>` +
+    `<circle cx="9" cy="24" r="6" fill="none" stroke="#8b262f" stroke-width="1.6"/>` +
     straight(4, 36, 18, 36, INK, 2) +
     disc(38, 22, 0, 6) +
     `<path d="M33 31.5L35 30.5L35.6 33ZM39.6 33.4L42 32.4L41.6 35ZM36.6 38L38.8 37.4L38 39.8Z" fill="${HOLE}" stroke="${HOLE}" stroke-width="1" stroke-linejoin="round"/>`,
@@ -791,13 +791,13 @@ const ART: Record<WorkshopItem, () => string> = {
 
   // Stamps: a washer struck round a pin's foot, in its metal, and what it adds.
   foil: () => stamped('#c8d6e8') + label(24, 44, '+30', COBALT, 11),
-  lacquer: () => stamped('#c23a2c') + label(24, 44, '+0.4', VERMILION, 11),
-  gilt: () => stamped('#f0c050') + label(24, 44, '×1.25', INK, 10),
-  goldLeaf: () => stamped('#d8a640') + label(24, 44, '+$1', MONEY, 11),
+  lacquer: () => stamped('#a95448') + label(24, 44, '+0.4', VERMILION, 11),
+  gilt: () => stamped('#e5c37b') + label(24, 44, '×1.25', INK, 10),
+  goldLeaf: () => stamped('#cda966') + label(24, 44, '+$1', MONEY, 11),
   echoSeal: () =>
-    stamped('#8a6cff') +
-    arc(24, 20, 17, 200, 250, '#8a6cff', 1.8) +
-    arc(24, 20, 17, 290, 340, '#8a6cff', 1.8) +
+    stamped('#887cd3') +
+    arc(24, 20, 17, 200, 250, '#887cd3', 1.8) +
+    arc(24, 20, 17, 290, 340, '#887cd3', 1.8) +
     label(24, 44, '×2', INK, 11),
   // Steel pays when nothing touches it: a disc's path passing it by.
   steel: () => stamped('#7c8590') + trail('M6 2L10 36') + label(24, 44, '×1.2', INK, 10),

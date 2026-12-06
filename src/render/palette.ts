@@ -2,11 +2,11 @@ import type { Face, HazardId, PartId, StampId } from '../core/index.ts';
 
 /** Colours from the design document's art direction. Presentation-only. */
 export const PALETTE = {
-  brass: 0xd4a94f,
-  cobalt: 0x1f5ae0,
-  vermilion: 0xe8431f,
+  brass: 0xc19f66,
+  cobalt: 0x437bb3,
+  vermilion: 0xb85637,
   /** Money and "go": the cash bins, open sockets. */
-  mint: 0x179a62,
+  mint: 0x638f3a,
   /** The cabinet's frame: pale enamel (GDD §8). */
   enamel: 0xf2ead9,
   /** The room the cabinet stands in. */
@@ -14,7 +14,7 @@ export const PALETTE = {
   /** Printing ink: the markings on the glass, rail grooves, the tunnel's frames. */
   ink: 0x272a33,
   /** Brass light, for flashes. */
-  spark: 0xf0b445,
+  spark: 0xe2b873,
 } as const;
 
 /** Face colours as surfaces, indexed by `Face`. */
@@ -24,74 +24,74 @@ export const FACE_COLORS: Readonly<Record<Face, number>> = {
 };
 
 /** Face colours for trails, washes and flashes: a little brighter than the enamel. */
-export const FACE_GLOW: Readonly<Record<Face, number>> = { 0: 0x3d7bff, 1: 0xff5a36 };
+export const FACE_GLOW: Readonly<Record<Face, number>> = { 0: 0x6da8d9, 1: 0xd9815e };
 
 /** Enamel colours of the parts: distinct hues that read on the glass and on paper cards. */
 export const PART_COLORS: Record<PartId, number> = {
-  mint: 0x2fc98a,
-  furnace: 0xff5a24,
-  seamMagnet: 0xb44dff,
-  parityAmplifier: 0xffa514,
-  splitterPrism: 0x34c6f4,
-  brassBumper: 0xc9973a,
-  chiralBumper: 0xe0559b,
-  inverterGate: 0x13b3a2,
+  mint: 0x6bc195,
+  furnace: 0xdc7a5e,
+  seamMagnet: 0x9a7db6,
+  parityAmplifier: 0xe9af68,
+  splitterPrism: 0x6ac2e3,
+  brassBumper: 0xbf9a5b,
+  chiralBumper: 0xc67097,
+  inverterGate: 0x50aea0,
   oneSidedPeg: PALETTE.vermilion,
-  chainBell: 0xf5d03b,
-  ledgerPeg: 0x7ccf3a,
-  scalingCore: 0xe0244f,
-  stitchPair: 0x4a6cff,
-  vaneMagnet: 0xf032c8,
+  chainBell: 0xe5ce79,
+  ledgerPeg: 0x94c774,
+  scalingCore: 0xbd5862,
+  stitchPair: 0x5e79cb,
+  vaneMagnet: 0xb87ea6,
   /** The accretion glow; the hole itself is drawn black. */
-  turnstile: 0x13a48c,
-  springCup: 0x448dc5,
-  escrowPeg: 0xecab43,
-  bankShot: 0xe55a8e,
-  blackHole: 0x7b4dff,
-  abacusPeg: 0x3aa0ff,
-  tallyPeg: 0x1e88b8,
+  turnstile: 0x489f8c,
+  springCup: 0x568cb8,
+  escrowPeg: 0xdeb06e,
+  bankShot: 0xcb7390,
+  blackHole: 0x776bc1,
+  abacusPeg: 0x65a1de,
+  tallyPeg: 0x4286ab,
   plumbBob: 0x6c8aa8,
   keystone: 0xa38f6a,
   ballast: 0x5b6472,
-  emberPeg: 0xff7a1a,
-  climber: 0xff8fa3,
-  lantern: 0xffc94a,
-  evenPeg: 0xff6f91,
-  oddPeg: 0x4fc3f7,
-  mobiusKnot: 0x2ee6d6,
-  antipode: 0xd94cff,
-  glassPeg: 0xb8f1ff,
-  duskLamp: 0xc26a2e,
-  fusePeg: 0xff3b3b,
-  echoChamber: 0x7fd1c7,
-  relay: 0x5ad16b,
-  tracingPeg: 0x9cc3ff,
+  emberPeg: 0xe28e60,
+  climber: 0xed9ca8,
+  lantern: 0xedc97c,
+  evenPeg: 0xe38798,
+  oddPeg: 0x73c0e6,
+  mobiusKnot: 0x76ded2,
+  antipode: 0xb087bd,
+  glassPeg: 0xabe3f1,
+  duskLamp: 0xb3734c,
+  fusePeg: 0xd56e65,
+  echoChamber: 0x86d0c6,
+  relay: 0x82c888,
+  tracingPeg: 0xa2c3f6,
   mirrorPeg: 0xd8dde6,
-  crucible: 0xb3471d,
+  crucible: 0xa0573e,
   sugarPeg: 0xffd1e8,
-  tollPeg: 0x8e9b3a,
-  twoFacedPeg: 0xc04dbf,
-  wormholePair: 0x3b358f,
-  quotientPeg: 0x26c281,
-  jackpotPeg: 0x398df5,
+  tollPeg: 0x8f9956,
+  twoFacedPeg: 0xa270a0,
+  wormholePair: 0x3c3d7a,
+  quotientPeg: 0x65ba8d,
+  jackpotPeg: 0x5d90d2,
   shadowPeg: 0x3a3a48,
 };
 
 /** Stamps (core/content/stamps.ts): luminous seal ring & foot-collar colours on dark glass. */
 export const STAMP_COLORS: Record<StampId, number> = {
-  foil: 0x7cd4ff,
-  lacquer: 0xff6250,
-  gilt: 0xffd95a,
-  goldLeaf: 0xf2c444,
-  echoSeal: 0xc285ff,
+  foil: 0x8dd2f5,
+  lacquer: 0xdf7e70,
+  gilt: 0xebd283,
+  goldLeaf: 0xe6c779,
+  echoSeal: 0xb498d4,
   steel: 0xb8cde4,
 };
 
 /** Hazards the house plants (core/content/hazards.ts): the colour each flares and glows in. */
 export const HAZARD_COLORS: Record<HazardId, number> = {
-  rift: 0xd0122f,
-  rustPeg: 0xb4561e,
-  leechPeg: 0x86b51f,
+  rift: 0x8b262f,
+  rustPeg: 0xa4613f,
+  leechPeg: 0x90b05f,
 };
 
 /** A hazard peg's post, as a tint over the brass, and its jewel. */
@@ -99,8 +99,8 @@ export const HAZARD_LOOKS: Record<
   Exclude<HazardId, 'rift'>,
   { readonly post: readonly [number, number, number]; readonly jewel: number }
 > = {
-  rustPeg: { post: [0.62, 0.34, 0.22], jewel: 0x7a3216 },
-  leechPeg: { post: [0.55, 0.66, 0.3], jewel: 0x7fae17 },
+  rustPeg: { post: [0.62, 0.34, 0.22], jewel: 0x723924 },
+  leechPeg: { post: [0.55, 0.66, 0.3], jewel: 0x89a959 },
 };
 
 /**
@@ -136,21 +136,21 @@ export function mintFinish(tier: number, skin: 'aurora' | 'porcelain' | null): n
   return tier + variant * BASE_FINISHES.length;
 }
 const BASE_FINISHES: readonly ChipFinish[] = [
-  { metal: 0xb06a3b, roughness: 0.5, ring: ['#d08a52'], glow: 0 }, // bronze
+  { metal: 0xa76f4c, roughness: 0.5, ring: ['#c68f65'], glow: 0 }, // bronze
   { metal: 0xd9dee6, roughness: 0.32, ring: ['#bbc4d4'], glow: 0 }, // silver
-  { metal: 0xf0bd45, roughness: 0.3, ring: ['#ffd66b'], glow: 0.05 }, // gold
-  { metal: 0x8fa2c8, roughness: 0.25, ring: ['#3f7bff'], glow: 0.35 }, // sapphire
-  { metal: 0xc9a0a0, roughness: 0.25, ring: ['#ff3157'], glow: 0.35 }, // ruby
-  { metal: 0xb7a3d6, roughness: 0.25, ring: ['#b06bff'], glow: 0.4 }, // amethyst
-  { metal: 0x9fc9b0, roughness: 0.25, ring: ['#25d47c'], glow: 0.4 }, // emerald
-  { metal: 0xf4f8ff, roughness: 0.12, ring: ['#8ce8ff'], glow: 0.6 }, // diamond
-  { metal: 0x2a2f3a, roughness: 0.15, ring: ['#49ded3', '#d0fff3'], glow: 0.7 }, // möbius
+  { metal: 0xe3c076, roughness: 0.3, ring: ['#edd088'], glow: 0.05 }, // gold
+  { metal: 0x8fa2c8, roughness: 0.25, ring: ['#5c83d1'], glow: 0.35 }, // sapphire
+  { metal: 0xc9a0a0, roughness: 0.25, ring: ['#d36c72'], glow: 0.35 }, // ruby
+  { metal: 0xb7a3d4, roughness: 0.25, ring: ['#a088c3'], glow: 0.4 }, // amethyst
+  { metal: 0x9fc9b0, roughness: 0.25, ring: ['#72c991'], glow: 0.4 }, // emerald
+  { metal: 0xf4f8ff, roughness: 0.12, ring: ['#93dff2'], glow: 0.6 }, // diamond
+  { metal: 0x2a2f3a, roughness: 0.15, ring: ['#77d8cf', '#d0fff3'], glow: 0.7 }, // möbius
 ];
 
 const trims = [
   null,
-  { metal: 0x355b56, enamel: '#a883ef', roughness: 0.21 },
-  { metal: 0xf3eee4, enamel: '#2345ad', roughness: 0.16 },
+  { metal: 0x355b56, enamel: '#a28fcc', roughness: 0.21 },
+  { metal: 0xf3eee4, enamel: '#334d8e', roughness: 0.16 },
 ] as const;
 export const TIER_FINISHES = trims.flatMap((trim) =>
   BASE_FINISHES.map((base, tier) => ({
@@ -176,7 +176,7 @@ export const NEGA_FINISH = -2;
 export const NEGADISC_FINISH: ChipFinish = {
   metal: 0x101013,
   roughness: 0.35,
-  ring: ['#d0122f'],
+  ring: ['#8b262f'],
   glow: 0.25,
   solid: '#0b0b0e',
 };
@@ -186,6 +186,6 @@ export const NEGADISC_FINISH: ChipFinish = {
  * Gold is the crit notch.
  */
 export const METER_COLORS = {
-  crit: 0xf2b01e,
-  red: 0xc8102e,
+  crit: 0xdfb459,
+  red: 0x8b262f,
 } as const;

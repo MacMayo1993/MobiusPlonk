@@ -102,11 +102,11 @@ import {
 } from '../ui/screens.ts';
 import { mountScreenFlash } from '../ui/screenFlash.ts';
 import { tutorialBody } from '../ui/tutorial.ts';
-import '@fontsource-variable/unbounded/wght.css';
+import '@fontsource-variable/fraunces/full.css';
+import '@fontsource-variable/fraunces/full-italic.css';
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/archivo/wght-italic.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
-import '@fontsource/monoton/400.css';
 import '../ui/styles.css';
 import { mountWorkshop } from '../ui/workshop.ts';
 import { createController } from './controller.ts';

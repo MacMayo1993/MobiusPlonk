@@ -6,6 +6,56 @@ two disagree.
 
 ## 2026-12-06
 
+### A painted sky, not a neon void
+
+The two faces had stopped meaning anything because they were everywhere: cobalt and vermilion
+edged every dialog, split the wordmark, swept the drop meter, glazed the Contract key and
+haloed the pause screen, the bins were set in a neon-tube face with coloured glows, the
+workshop cards were saturated slabs, and the cabinet hung in a black void with stars. It read as
+a generic neon game. The new direction borrows the vocabulary of the surrealists (Magritte's
+painted skies and objects that should not float, Dalí and de Chirico's raking afternoon light)
+without quoting any painting.
+
+- **The cabinet hangs in a painted day sky.** Cerulean deepening toward the top, paling to a
+  warm haze, crisp-topped cumulus shaded blue-grey underneath. Square and cropped to cover the
+  window, so clouds never stretch. The apparatus stays dark graphite and nickel steel, as "The
+  case is dark" requires: a dark object against a light sky.
+- **The faces are pigments.** The sky face is a painted cerulean and falls; the earth face is a
+  terracotta and rises. Still cool against warm, so "blue falls, red rises" and every line of
+  copy hold. They appear only where they mean a face (chips, the band, trails, the tally, the
+  tutorial), never as decoration.
+- **Everything else is gallery.** Warm umber placards, plaster-white ink, gilt hairlines. The
+  half-twist edge on panels is one gilt line that still crosses itself. Focus rings are gilt. The
+  one action on a screen is a plaster key. Apple green is money, gold leaf is what pays, brass is
+  the Mint's, crimson is danger (danger keys were terracotta, a face colour).
+- **No glows.** Every coloured halo, chromatic split and neon outline is gone; only dark
+  legibility shadows remain. Parts, stamps and Mint tiers keep their own hues with the neon
+  taken out, and workshop cards keep their kind's hue as a deep glaze (verdigris, gilt, plum,
+  lapis).
+- **Type.** Fraunces, a soft old-style serif, replaces the wide geometric display face and the
+  neon-tube bin face. Bins are painted italic figures that take their payout pigment on a hit.
+- **The wordmark states the rule without colour.** Ivory letters throw long shadows under an
+  impossible light: P and L (the falling face) cast down, N and K (the rising face) cast up.
+- **Light.** The key is a low afternoon sun, so pins throw long shadows across the glass; the
+  fill is sky from above and a little earth from below.
+
+Still to come, roughly in order of impact:
+
+- **Day and night faces.** Make the band a strip of day sky on one side and night sky on the
+  other, so the half-twist turns day into night: "the sun sets, the moon rises". Chips would
+  carry a cloud on one face and a crescent on the other. This renames the faces in copy, so it
+  is a decision, not a restyle.
+- **Shadows that disagree.** A chip on the rising face casts its shadow upward: the rule, drawn
+  as impossible light, on the board itself.
+- **The sky keeps time.** Morning at round 1, dusk by the boss rounds, night for the last; the
+  Mint idles in a long afternoon.
+- **Soft objects.** Under reduced-motion rules: a bin sags under a big payout, the drop total
+  drips into its bin, the meter's red zones droop like wax.
+- **Placards and catalogue.** The HUD as gallery labels, a Contract's end screen as a catalogue
+  page, the codex as a catalogue raisonné, seals as wax.
+- **Hazards as holes in the picture.** A Rift cut through to the sky behind the board; a Black
+  Hole as an eclipse.
+
 ### Contract stages (rules 0.23.0)
 
 Each level has three separately scored stages. Opening gives two drops to reach 25% of

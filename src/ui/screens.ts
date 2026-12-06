@@ -447,7 +447,7 @@ export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement
 
   if (info.rule) head.append(el('span', 'pause-rule', info.rule));
 
-  // 2-column run telemetry: Cash (Emerald) and Seals (Vermilion), etched in Monoton.
+  // 2-column run telemetry: Cash and Seals, as painted figures.
   const telemetry = el('div', 'pause-stats');
   const tile = (label: string, value: string, tone: string): HTMLElement => {
     const cell = el('div', `pause-stat ${tone}`);

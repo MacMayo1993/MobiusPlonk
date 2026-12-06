@@ -173,7 +173,7 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
   const innerWall = new THREE.CylinderGeometry(r * 0.48, r * 0.48, lip * 2, 48, 1, true);
   innerWall.rotateX(Math.PI / 2);
   const washerMetal = new THREE.MeshPhysicalMaterial({
-    color: 0xe0b867,
+    color: 0xd9ba7c,
     metalness: 1,
     roughness: 0.32,
     side: THREE.DoubleSide,
@@ -342,14 +342,14 @@ export function createDiscsView(
   // rolling chips glint off surrounding steel pins, brass parts and the smoked glass underneath.
   const CHIP_LIGHT_COUNT = 2;
   const chipLights = Array.from({ length: CHIP_LIGHT_COUNT }, () => {
-    const light = new THREE.PointLight(0x8eb8ff, 0, 1.9, 1.6);
+    const light = new THREE.PointLight(0x8fbbef, 0, 1.9, 1.6);
     root.add(light);
-    return { light, targetColor: new THREE.Color(0x8eb8ff), targetIntensity: 0 };
+    return { light, targetColor: new THREE.Color(0x8fbbef), targetIntensity: 0 };
   });
-  const LIGHT_COBALT = new THREE.Color(0x8eb8ff);
-  const LIGHT_VERMILION = new THREE.Color(0xff9673);
-  const LIGHT_NEGA = new THREE.Color(0xc9283a);
-  const LIGHT_BANKED = new THREE.Color(0xffd670);
+  const LIGHT_COBALT = new THREE.Color(0x8fbbef);
+  const LIGHT_VERMILION = new THREE.Color(0xeca187);
+  const LIGHT_NEGA = new THREE.Color(0xac5143);
+  const LIGHT_BANKED = new THREE.Color(0xedd089);
 
   const clearTrail = (entry: Entry): void => {
     entry.trail.points.length = 0;
@@ -500,7 +500,7 @@ export function createDiscsView(
         entry.object.rotation.y = Math.min(target, entry.object.rotation.y + FLIP_SPEED * dt);
         // A real shadow is the absence of light, not a colour: it stays neutral. (A banked chip's
         // gold glow is a signal, not a shadow, and keeps its colour.)
-        if (entry.banked) entry.halo.material.color.setHex(0xffc32d);
+        if (entry.banked) entry.halo.material.color.setHex(0xedc675);
         else entry.halo.material.color.copy(SHADOW);
         entry.halo.material.opacity = entry.banked ? 0.85 : 0.28;
         if (entry.live && !entry.resting && !entry.hidden) active.push(entry);
