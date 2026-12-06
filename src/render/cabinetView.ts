@@ -711,6 +711,8 @@ export function createCabinetView(
       case 'bankShot':
         return '↗';
       // Parts that grow or wear down show where they are.
+      case 'abacusPeg':
+        return `+${value}`;
       case 'tallyPeg':
         return `+${PARTS.tallyPeg.params.chips + value}`;
       case 'emberPeg':
