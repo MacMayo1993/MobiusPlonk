@@ -1,31 +1,24 @@
 import { button, el } from './dom.ts';
 
-export interface MenuModel {
-  /** A one-line summary of the Mint ("Lv 3 · 1,234 brass"). */
-  readonly mint: string;
-}
-
 export interface MenuHandlers {
   onEnter(): void;
-  onHelp(): void;
-  onSettings(): void;
-  onRecords(): void;
 }
 
 export interface Menu {
-  show(model: MenuModel): void;
+  show(): void;
   hide(): void;
   isShown(): boolean;
 }
 
 /**
- * The title screen: the name set large over the cabinet, which keeps playing demo drops, one
- * big key into the Mint (where Contracts start) and a row of smaller keys under it.
+ * The title screen: the cabinet keeps playing demo drops across the whole screen, and a nameplate
+ * in the middle of it carries the name and one key, Enter, which opens the Mint. Settings, How to
+ * play and Records live behind the Mint's menu button.
  */
 export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   const element = el('div', 'menu');
   element.hidden = true;
-  const title = el('header', 'menu-title');
+  const plate = el('div', 'menu-plate twist');
   const logo = el('h1', 'logo');
   const name = 'PLÖNK';
   logo.setAttribute('aria-label', name);
@@ -38,29 +31,15 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
     word.append(node);
   });
   logo.append(word);
-  title.append(logo);
 
-  const enter = button('', 'menu-enter', () => handlers.onEnter());
-  const enterDetail = el('span', 'menu-enter-detail');
-  enter.append(el('span', 'menu-enter-label', 'Enter the Mint'), enterDetail);
-  const more = el('div', 'menu-more');
-  more.append(
-    button('How to play', 'btn menu-key', () => handlers.onHelp()),
-    button('Settings', 'btn menu-key', () => handlers.onSettings()),
-    button('Records', 'btn menu-key', () => handlers.onRecords()),
-  );
-  const nav = el('nav', 'menu-list');
-  nav.setAttribute('aria-label', 'Main menu');
-  nav.append(enter, more);
-  const panel = el('div', 'menu-panel');
-  panel.append(nav);
-  element.append(title, panel);
+  const enter = button('Enter', 'btn btn-primary menu-enter', () => handlers.onEnter());
+  plate.append(logo, enter);
+  element.append(plate);
   root.append(element);
 
   let shownBefore = false;
   return {
-    show(model) {
-      enterDetail.textContent = model.mint;
+    show() {
       element.hidden = false;
       // Keep focus on the menu when returning to it; on first load leave the page unfocused.
       if (shownBefore) enter.focus();
