@@ -420,7 +420,8 @@ export const PART_BEHAVIOURS: Record<PartId, PartBehaviour> = {
   // Multiplying parts never multiply when pulsed (like the Parity Amplifier): base points only.
   mobiusKnot: {
     onContact(ctx) {
-      const crossings = ctx.disc.physicalCrossings;
+      // Capped: uncapped, a knot hit compounded once per crossing and ran past exact arithmetic.
+      const crossings = Math.min(ctx.disc.physicalCrossings, mobiusKnot.params.maxCrossings);
       if (crossings === 0) ctx.addChips(mobiusKnot.params.chips);
       for (let i = 0; i < crossings; i++) ctx.mulMult(mobiusKnot.params.factorMilli);
     },

@@ -259,8 +259,8 @@ export const PARTS = {
     price: 7,
     rarity: 'rare',
     summary:
-      'Multiplier ×1.25 for every rail crossing the disc has made this drop; +10 chips if none.',
-    params: { factorMilli: 1250, chips: 10 },
+      'Multiplier ×1.25 for each rail crossing the disc has made this drop, counting up to 3; +10 chips if none.',
+    params: { factorMilli: 1250, chips: 10, maxCrossings: 3 },
   },
   antipode: {
     name: 'Antipode',

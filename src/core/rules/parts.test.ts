@@ -151,8 +151,9 @@ describe('multiplier engines', () => {
 });
 
 describe('multiplying parts', () => {
-  it('Möbius Knot multiplies once per crossing', () => {
+  it('Möbius Knot multiplies once per crossing, counting up to three', () => {
     expect(hit('mobiusKnot', { physicalCrossings: 3 }).factors).toEqual([1250, 1250, 1250]);
+    expect(hit('mobiusKnot', { physicalCrossings: 64 }).factors).toEqual([1250, 1250, 1250]);
     expect(hit('mobiusKnot').chips).toBe(10);
   });
 

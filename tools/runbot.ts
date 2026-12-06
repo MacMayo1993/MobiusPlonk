@@ -4,9 +4,11 @@
 //   node tools/runbot.ts [--runs 100] [--strategy greedy|random|both] [--seed 1]
 //
 // Aiming previews meter stops on preview seeds (never a real drop's stream), takes the best stop
-// that is not red, and misses it by a little as a person would. Greedy workshops try each part on
-// offer at a handful of sockets and keep the placement whose preview pays best; then buy stamps for
-// the busiest pegs and a relic when cash allows. Random picks and places at random.
+// that is not red, and misses it by a little as a person would. Workshops see only what a player is
+// shown: the draft and the unified shop shelf (shopOffers, bought with uyShopOffer). Greedy tries
+// each part on offer (stamped ones included) at a handful of sockets and keeps the placement whose
+// preview pays best, keeps a disc that clearly helps the next drop, strikes stamps on the busiest
+// pegs, and buys one relic when cash allows. Random buys on a coin flip and places at random.
 //
 // A part's worth is the receipt's: how much a drop's payout falls without it (src/app/receipt.ts).
 import {
@@ -17,8 +19,8 @@ import {
   meterFor,
   PART_IDS,
   PARTS,
-  RELICS,
   ROUNDS,
+  shopOfferPrice,
   socketsFor,
   STAMP_IDS,
   STAMPS,
@@ -30,6 +32,7 @@ import {
   type PartId,
   type Rng,
   type RunState,
+  type ShopOffer,
   type StampId,
 } from '../src/core/index.ts';
 import { dropReceipt } from '../src/app/receipt.ts';
@@ -220,7 +223,22 @@ function workshop(
 ): RunState {
   const w = state.workshop!;
   for (const part of w.draft) statsFor(report, `part:${part}`).offered++;
-  if (w.shopPart) statsFor(report, `part:${w.shopPart}`).offered++;
+  // Only the unified shelf the player is shown: never the legacy split stock.
+  const shelf = w.shopOffers ?? [];
+  for (const offer of shelf) {
+    if (offer?.kind === 'part') statsFor(report, `part:${offer.part}`).offered++;
+    if (offer && (offer.kind === 'stamp' || (offer.kind === 'part' && offer.stamp)))
+      statsFor(report, `stamp:${offer.stamp!}`).offered++;
+  }
+  const took = (offer: ShopOffer): void => {
+    if (offer.kind === 'part') statsFor(report, `part:${offer.part}`).taken++;
+    if (offer.kind === 'stamp' || (offer.kind === 'part' && offer.stamp))
+      statsFor(report, `stamp:${offer.stamp!}`).taken++;
+  };
+  const buy = (s: RunState, index: number): RunState | null => {
+    const r = step(s, { type: 'buyShopOffer', index });
+    return r.rejected ? null : r.state;
+  };
 
   if (strategy === 'random') {
     const index = rng.int(w.draft.length);
@@ -230,22 +248,24 @@ function workshop(
     const placed = step(picked, { type: 'place', pegId: sockets[rng.int(sockets.length)]! });
     state = placed.rejected ? step(picked, { type: 'cancelPlacement' }).state : placed.state;
     if (!placed.rejected) statsFor(report, `part:${part}`).taken++;
-    const shopPart = state.workshop!.shopPart;
-    if (shopPart && PARTS[shopPart].price <= state.cash && rng.next() < 0.5) {
-      const bought = step(state, { type: 'buyPart' }).state;
-      const socketsB = socketsOf(shopPart);
-      const done = step(bought, { type: 'place', pegId: socketsB[rng.int(socketsB.length)]! });
-      if (!done.rejected) {
+    // Each affordable offer on the shelf, bought on a coin flip and placed at random.
+    for (let i = 0; i < shelf.length; i++) {
+      const offer = state.workshop!.shopOffers?.[i];
+      if (!offer || shopOfferPrice(offer) > state.cash || rng.next() < 0.5) continue;
+      const bought = buy(state, i);
+      if (!bought) continue;
+      if (bought.phase !== 'placing') {
+        state = bought;
+        took(offer);
+        continue;
+      }
+      const targets = offer.kind === 'part' ? socketsOf(offer.part) : pegs.map((p) => p.id);
+      const done = step(bought, { type: 'place', pegId: targets[rng.int(targets.length)]! });
+      if (done.rejected) state = step(bought, { type: 'cancelPlacement' }).state;
+      else {
         state = done.state;
-        statsFor(report, `part:${shopPart}`).taken++;
-      } else state = step(bought, { type: 'cancelPlacement' }).state;
-    }
-    for (let i = (state.workshop!.shopStamps ?? []).length - 1; i >= 0; i--) {
-      const stamp = state.workshop!.shopStamps![i]!;
-      if (STAMPS[stamp].price > state.cash || rng.next() < 0.5) continue;
-      const bought = step(state, { type: 'buyStamp', index: i }).state;
-      state = step(bought, { type: 'place', pegId: rng.int(pegs.length) }).state;
-      statsFor(report, `stamp:${stamp}`).taken++;
+        took(offer);
+      }
     }
     return state;
   }
@@ -265,41 +285,45 @@ function workshop(
     state = chosen.state;
     statsFor(report, `part:${chosen.part}`).taken++;
   }
-  // The shop part, if affordable and it helps.
-  const shopPart = state.workshop!.shopPart;
-  if (shopPart && PARTS[shopPart].price <= state.cash) {
-    const base = boardValue(aimingCopy(state), tracker.stops);
-    const best = bestPlacement(state, shopPart, rng, tracker, (s) => {
-      const r = step(s, { type: 'buyPart' });
-      return r.rejected ? null : r.state;
-    });
-    if (best && best.value > base * 1.05) {
-      state = best.state;
-      statsFor(report, `part:${shopPart}`).taken++;
-    }
-  }
-  // Stamps on the busiest pegs that have none.
+  // The shelf, in the order a player reads it: parts (stamped ones included) and discs when the
+  // preview says they help, stamps on the right peg, and one relic with cash to spare.
   const busiest = [...tracker.contacts].sort((a, b) => b[1] - a[1]).map(([id]) => id);
-  for (let i = (state.workshop!.shopStamps ?? []).length - 1; i >= 0; i--) {
-    const stamp: StampId = state.workshop!.shopStamps![i]!;
-    if (STAMPS[stamp].price > state.cash) continue;
-    const stamped = new Set((state.stamps ?? []).map((s) => s.pegId));
-    // Steel pays where discs do not go: the quietest peg; the rest go where discs go.
-    const order = stamp === 'steel' ? [...busiest].reverse() : busiest;
-    const target = order.find((id) => !stamped.has(id)) ?? rng.int(pegs.length);
-    const bought = step(state, { type: 'buyStamp', index: i });
-    if (bought.rejected) continue;
-    state = step(bought.state, { type: 'place', pegId: target }).state;
-    statsFor(report, `stamp:${stamp}`).taken++;
-  }
-  // A relic with what is left, keeping a little back.
-  for (let i = 0; i < state.workshop!.shopRelics.length; i++) {
-    const relic = state.workshop!.shopRelics[i]!;
-    if (RELICS[relic].price + 2 > state.cash) continue;
-    const bought = step(state, { type: 'buyRelic', index: i });
-    if (!bought.rejected) {
-      state = bought.state;
-      break;
+  let relicBought = false;
+  for (let i = 0; i < shelf.length; i++) {
+    const offer = state.workshop!.shopOffers?.[i];
+    if (!offer || shopOfferPrice(offer) > state.cash) continue;
+    if (offer.kind === 'part') {
+      const base = boardValue(aimingCopy(state), tracker.stops);
+      const best = bestPlacement(state, offer.part, rng, tracker, (s) => buy(s, i));
+      if (best && best.value > base * 1.05) {
+        state = best.state;
+        took(offer);
+      }
+    } else if (offer.kind === 'stamp') {
+      const stamped = new Set((state.stamps ?? []).map((s) => s.pegId));
+      // Steel pays where discs do not go: the quietest peg; the rest go where discs go.
+      const order = offer.stamp === 'steel' ? [...busiest].reverse() : busiest;
+      const target = order.find((id) => !stamped.has(id)) ?? rng.int(pegs.length);
+      const bought = buy(state, i);
+      if (!bought) continue;
+      const done = step(bought, { type: 'place', pegId: target });
+      if (done.rejected) state = step(bought, { type: 'cancelPlacement' }).state;
+      else {
+        state = done.state;
+        took(offer);
+      }
+    } else if (offer.kind === 'disc') {
+      // A disc plays the next drop only: keep it if that drop previews clearly better.
+      const bought = buy(state, i);
+      if (!bought) continue;
+      const base = boardValue(aimingCopy(state), tracker.stops);
+      if (boardValue(aimingCopy(bought), tracker.stops) > base * 1.1) state = bought;
+    } else if (!relicBought && shopOfferPrice(offer) + 2 <= state.cash) {
+      const bought = buy(state, i);
+      if (bought) {
+        state = bought;
+        relicBought = true;
+      }
     }
   }
   return state;
