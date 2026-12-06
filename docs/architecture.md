@@ -22,7 +22,7 @@ the rules here updates this file in the same pull request.
 ## 2. The central idea: simulate first, present second
 
 Nothing the player does can change a drop once it is released. So pressing Drop runs the
-whole drop to completion inside `src/core` (at most 2,400 ticks of a handful of circles) and
+whole drop to completion inside `src/core` (at most 7,200 ticks of a handful of circles) and
 returns a `DropResult`: the ledger of events, every disc's path and the settlement. The run
 state takes the payout and cash in the same step and is saved. Only then does the
 presentation play the result back, at any speed and with any effects.
@@ -93,7 +93,7 @@ review for now.
   the GDD ("adjacent means within 88") apply unchanged. The renderer converts (100 units = 1 world
   unit, y flipped).
 - **One tick is 1/120 s.** Speeds are units per second. A drop stops generating triggers after
-  20 s (2,400 ticks) or 256 scoring contacts (GDD §6).
+  60 s (7,200 ticks) or 800 scoring contacts (GDD §6).
 - **core never reads a clock.** Anything time-based (the Night Mint) receives time as an argument.
 
 ### 4.2 Randomness
@@ -181,7 +181,7 @@ straight to the nearer rail, at the height between the two middle rows, touching
 crosses, and carries on from the far rail at the dive's exit speed. 5. **Landing.** A falling disc past `binTop` lands in the bottom row; a rising disc past the top
 row's lower edge lands in the top row. Emit `bin`; the disc leaves the board.
 
-A cap (20 s or 256 scoring contacts) emits `cap` and sweeps the remaining discs into the row
+A cap (60 s or 800 scoring contacts) emits `cap` and sweeps the remaining discs into the row
 their gravity points at. After the last landing, emit `settle`. A drop takes about 0.2 ms.
 
 **Gravity follows the face** on cabinets with `gravityFollowsFace` (the starting cabinet):
