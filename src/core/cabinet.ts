@@ -1,7 +1,7 @@
 /**
  * Cabinet geometry: the board a Contract is played on, as data.
  *
- * Units are the prototype's: the cabinet is 600 wide and 680 tall, x grows right and y grows
+ * Units are the prototype's: its cabinet is 600 wide and 680 tall, x grows right and y grows
  * down. Keeping those units means numbers in the design document ("adjacent means within 88")
  * and in the prototype apply unchanged.
  */
@@ -90,27 +90,38 @@ const BOTTOM_BINS: readonly BinSpec[] = [
   { label: '×1.5', effect: { kind: 'mult', factorMilli: 1500 }, centre: false },
 ];
 
+/** Alternating rows of 6 and 7 pegs, 62 apart, from y = 148. */
+const pegRows = (count: number): PegRowSpec[] =>
+  Array.from({ length: count }, (_, r) =>
+    r % 2 === 0
+      ? { y: 148 + r * 62, count: 6, span: 390 }
+      : { y: 148 + r * 62, count: 7, span: 455 },
+  );
+
+/** Rows added under the prototype's seven; everything below them moves down by this much. */
+const EXTRA_ROWS = 2;
+const EXTRA_HEIGHT = EXTRA_ROWS * 62;
+
 /**
- * The starting cabinet: the prototype's board, with gravity following the face. Rising
- * (vermilion) discs land in a top row of bins, the bottom row mirrored left to right.
+ * The starting cabinet: the prototype's board, two rows taller (nine, 58 pegs) so it fills a
+ * portrait phone and gives a rising disc a longer climb, with gravity following the face.
+ * Rising (vermilion) discs land in a top row of bins, the bottom row mirrored left to right.
+ * The extra rows go at the bottom, so peg ids 0–44 are the prototype's and saved placements
+ * keep their pegs.
  */
 export const STARTER_CABINET: Cabinet = {
   id: 'starter',
   width: 600,
-  height: 680,
+  height: 680 + EXTRA_HEIGHT,
   railLeft: 46,
   railRight: 554,
   launchY: 96,
-  binTop: 588,
-  binBottom: 656,
+  binTop: 588 + EXTRA_HEIGHT,
+  binBottom: 656 + EXTRA_HEIGHT,
   discRadius: 13.5,
   pegRadius: 11.5,
   chutes: 6,
-  rows: Array.from({ length: 7 }, (_, r) =>
-    r % 2 === 0
-      ? { y: 148 + r * 62, count: 6, span: 390 }
-      : { y: 148 + r * 62, count: 7, span: 455 },
-  ),
+  rows: pegRows(7 + EXTRA_ROWS),
   bins: BOTTOM_BINS,
   seam: { kind: 'sameHeight' },
   gravityFollowsFace: true,
@@ -122,12 +133,16 @@ export const STARTER_CABINET: Cabinet = {
 };
 
 /**
- * The prototype exactly: gravity always points down and there are no top bins. Kept for
+ * The prototype exactly: seven rows, 680 tall, gravity always down and no top bins. Kept for
  * comparing the port against prototype/harness.mjs and for balance comparisons.
  */
 export const PROTOTYPE_CABINET: Cabinet = {
   ...STARTER_CABINET,
   id: 'prototype',
+  height: 680,
+  binTop: 588,
+  binBottom: 656,
+  rows: pegRows(7),
   gravityFollowsFace: false,
   topBins: null,
 };

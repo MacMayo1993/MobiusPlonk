@@ -7,7 +7,7 @@
  * Bump whenever a change alters outcomes for the same seed and inputs (physics, scoring, RNG,
  * content numbers). Saves and Night Mint calibrations record the version they were made under.
  */
-export const RULES_VERSION = '0.11.0';
+export const RULES_VERSION = '0.12.0';
 
 /** What a plain (empty) peg does on direct contact, by the disc's visible face. */
 export const PLAIN_PEG = {

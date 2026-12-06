@@ -176,11 +176,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       const pays = score(Math.abs(net));
       payout.textContent = takes && pays !== '0' ? `−${pays}` : pays;
       strip.classList.toggle('is-nega', takes);
-      payoutLabel.textContent = tally.rift
-        ? `After Rift −${score(settle(tally.rift).raw)}`
-        : model.nega
-          ? 'Negadisc takes'
-          : 'Drop pays';
+      payoutLabel.textContent = model.nega ? 'Negadisc takes' : 'Drop pays';
 
       const key = model.relics.map((relic) => relic.id).join();
       if (key !== relicKey) {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildPegs, STARTER_CABINET as cabinet } from '../cabinet.ts';
 import { type PartId } from '../content/parts.ts';
 import { DISCS, DISC_IDS } from '../content/discs.ts';
+import { HAZARDS } from '../content/hazards.ts';
 import { EMPTY_BOARD, startContract } from '../run/state.ts';
 import { step } from '../run/step.ts';
 import { meterFor } from '../run/aim.ts';
@@ -173,14 +174,16 @@ describe('landing and Rift relics', () => {
     };
     const result = drop(options);
     const track = result.tracks[0]!;
-    expect(track.groundedAt).toBeGreaterThan(track.negadiscFrom!);
+    // The coating sheds at the far rail: the spell ends at the crossing back in.
+    expect(track.negadisc).toEqual([{ from: expect.any(Number), until: track.groundedAt }]);
+    expect(track.groundedAt).toBeGreaterThan(track.negadisc![0]!.from);
     expect(
       result.ledger.find((e) => e.kind === 'cross' && e.tick === track.groundedAt),
     ).toMatchObject({ negadisc: true });
-    expect(result.finalTally.rift).toBeUndefined();
     const next = drop({ ...options, memory: result.memory });
     expect(next.tracks[0]!.groundedAt).toBeUndefined();
-    expect(next.finalTally.rift!.chips).toBeGreaterThan(0);
+    const spell = next.tracks[0]!.negadisc![0]!;
+    expect(spell.until - spell.from).toBeGreaterThan(HAZARDS.rift.params.negaTicks);
   });
   it('rearms round relics and preserves the previous landing and peg memory', () => {
     const workshop = step(

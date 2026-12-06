@@ -1,11 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { CENTRE_BIN_CROSSING_BONUS, PLAIN_PEG, SEAM_CROSSING } from './content/rules.ts';
-import { applyOps, settle, START_TALLY, type ScoreOp } from './scoring.ts';
+import { applyOps, darken, settle, START_TALLY, type ScoreOp } from './scoring.ts';
 
 const cobaltPeg: ScoreOp = { kind: 'addChips', chips: PLAIN_PEG.cobaltChips };
 const vermilionPeg: ScoreOp = { kind: 'addMult', milli: PLAIN_PEG.vermilionMultMilli };
 
 describe('scoring', () => {
+  it('darkens gains into losses and leaves losses alone', () => {
+    expect(darken({ kind: 'addChips', chips: 12 })).toEqual({ kind: 'addChips', chips: -12 });
+    expect(darken({ kind: 'addMult', milli: 300 })).toEqual({ kind: 'addMult', milli: -300 });
+    expect(darken({ kind: 'mulMult', factorMilli: 2000 })).toEqual({
+      kind: 'mulMult',
+      factorMilli: 500,
+    });
+    expect(darken({ kind: 'mulMult', factorMilli: 3000 })).toEqual({
+      kind: 'mulMult',
+      factorMilli: 333,
+    });
+    expect(darken({ kind: 'addChips', chips: -20 })).toEqual({ kind: 'addChips', chips: -20 });
+    expect(darken({ kind: 'mulMult', factorMilli: 500 })).toEqual({
+      kind: 'mulMult',
+      factorMilli: 500,
+    });
+    // A dark disc can empty the tally but never take it below zero.
+    expect(
+      applyOps({ chips: 10, multMilli: 1200 }, [darken(cobaltPeg), darken(cobaltPeg)]),
+    ).toEqual({ chips: 0, multMilli: 1200 });
+  });
+
   it('reproduces the worked drop from design document section 4 (payout 221)', () => {
     // Three plain pegs on cobalt, the rail, two plain pegs on vermilion, then the centre ×2 bin.
     const ops: ScoreOp[] = [

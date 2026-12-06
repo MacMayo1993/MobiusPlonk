@@ -20,9 +20,8 @@ export const HAZARD_BEHAVIOURS: Record<HazardId, HazardBehaviour> = {
   rift: {
     field: { kind: 'pull', radius: rift.params.fieldRadius, accel: rift.params.pullAccel },
     ejects: true,
-    onContact(ctx) {
-      ctx.mulMult(rift.params.multFactorMilli);
-    },
+    // The touch itself costs nothing: the price is the dark spell after the dive (simulateDrop).
+    onContact() {},
   },
 
   rustPeg: {

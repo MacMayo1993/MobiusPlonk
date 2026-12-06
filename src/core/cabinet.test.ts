@@ -3,6 +3,7 @@ import {
   binIndexAt,
   buildPegs,
   chuteX,
+  PROTOTYPE_CABINET,
   railGap,
   seamExit,
   STARTER_CABINET as cab,
@@ -11,10 +12,16 @@ import {
 describe('starter cabinet', () => {
   const pegs = buildPegs(cab);
 
-  it('has six chutes, seven rows and 45 pegs, like the prototype', () => {
-    expect(pegs).toHaveLength(45);
-    expect(cab.rows.map((r) => r.count)).toEqual([6, 7, 6, 7, 6, 7, 6]);
+  it('has six chutes and nine rows (58 pegs): the prototype’s seven with two more below', () => {
+    expect(pegs).toHaveLength(58);
+    expect(cab.rows.map((r) => r.count)).toEqual([6, 7, 6, 7, 6, 7, 6, 7, 6]);
     expect(pegs[0]).toMatchObject({ id: 0, row: 0, col: 0, x: 105, y: 148 });
+    // The prototype's pegs keep their ids, so saved placements keep their sockets.
+    expect(buildPegs(PROTOTYPE_CABINET)).toEqual(pegs.slice(0, 45));
+    // Same clearance from the last row to the bins as the prototype.
+    expect(cab.binTop - cab.rows.at(-1)!.y).toBe(
+      PROTOTYPE_CABINET.binTop - PROTOTYPE_CABINET.rows.at(-1)!.y,
+    );
   });
 
   it('places the starter Mint and Furnace where the prototype does', () => {

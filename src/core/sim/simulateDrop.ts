@@ -14,7 +14,7 @@ import {
   type Side,
 } from '../cabinet.ts';
 import type { RoundRuleId } from '../content/contract.ts';
-import type { HazardId } from '../content/hazards.ts';
+import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { DISCS, type DiscId } from '../content/discs.ts';
 import { EMPTY_BOARD, type BoardMemory } from '../run/state.ts';
 import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
@@ -29,7 +29,7 @@ import type { ContactContext, DiscFacts, PulseContext, RelicContext } from '../r
 import { HAZARD_BEHAVIOURS } from '../rules/hazards.ts';
 import { buildModifiers, type RelicHook } from '../rules/modifiers.ts';
 import { PART_BEHAVIOURS, type FieldSpec, type SlingshotSpec } from '../rules/parts.ts';
-import { applyOps, settle, START_TALLY, type ScoreOp, type DropTally } from '../scoring.ts';
+import { applyOps, darken, settle, START_TALLY, type ScoreOp, type DropTally } from '../scoring.ts';
 
 export interface DropInput {
   readonly memory?: BoardMemory;
@@ -70,9 +70,14 @@ interface Disc {
   alive: boolean;
   /** Diving to a rail (a negadisc): straight along its velocity, touching nothing. */
   diving: boolean;
-  negadiscFrom?: number;
+  /**
+   * A Rift's negadisc is dark until this tick: from the eject, through the dive, and for
+   * HAZARDS.rift negaTicks after it comes back in. -1 when it has never been dark.
+   */
+  darkUntil: number;
+  /** Each dark spell, for playback. */
+  readonly negaSpans: { from: number; until: number }[];
   groundedAt?: number;
-  recapturedAt?: number;
   bankChanges: { tick: number; active: boolean }[];
   spring: { peg: Peg; release: number } | null;
   bankContacts: number;
@@ -182,10 +187,13 @@ export function simulateDrop(input: DropInput): DropResult {
   let mirrored = false;
   let ordinaryRows = 0;
   const has = (id: RelicId) => input.relics?.includes(id) === true;
-  const negative = (disc: Disc) =>
-    !!input.dive ||
-    (disc.negadiscFrom !== undefined &&
-      (disc.groundedAt === undefined || disc.recapturedAt !== undefined));
+  const negative = (disc: Disc) => !!input.dive || tick < disc.darkUntil;
+  /** Start or move the end of the disc's dark spell. */
+  const darkenUntil = (disc: Disc, until: number): void => {
+    if (tick >= disc.darkUntil) disc.negaSpans.push({ from: tick, until });
+    else disc.negaSpans.at(-1)!.until = until;
+    disc.darkUntil = until;
+  };
   const design = (disc: Disc) => (disc.id === 0 ? input.special : null);
   const ledger: LedgerEvent[] = [];
   const discs: Disc[] = [];
@@ -244,15 +252,12 @@ export function simulateDrop(input: DropInput): DropResult {
   });
 
   const commit = (collector: Collector, disc: Disc, ordinaryReward = false): Scored => {
-    if (!ordinaryReward && negative(disc) && !input.dive) {
-      tally = { ...tally, rift: applyOps(tally.rift ?? START_TALLY, collector.ops) };
-    } else {
-      const next = applyOps(tally, collector.ops);
-      tally = tally.rift ? { ...next, rift: tally.rift } : next;
-    }
+    const ops =
+      !ordinaryReward && negative(disc) && !input.dive ? collector.ops.map(darken) : collector.ops;
+    tally = applyOps(tally, ops);
     if (mirrored) tally = { ...tally, mirrorFactor: RELICS.lookingGlass.params.factor };
     cashEarned += collector.cash;
-    return { ops: collector.ops, cash: collector.cash, after: tally };
+    return { ops, cash: collector.cash, after: tally };
   };
 
   const record = (disc: Disc): void => {
@@ -274,6 +279,8 @@ export function simulateDrop(input: DropInput): DropResult {
       stallTicks: 0,
       alive: true,
       diving: false,
+      darkUntil: -1,
+      negaSpans: [],
       spring: null,
       bankContacts: 0,
       bankChanges: [],
@@ -392,6 +399,7 @@ export function simulateDrop(input: DropInput): DropResult {
     const cleanse = groundDisc === disc.id;
     if (cleanse) {
       disc.groundedAt = tick;
+      darkenUntil(disc, tick);
       groundDisc = null;
     }
     const banked = disc.bankContacts > 0;
@@ -602,7 +610,7 @@ export function simulateDrop(input: DropInput): DropResult {
         -t.speed * twinGravity,
         face,
       );
-      if (negative(disc) && disc.negadiscFrom !== undefined) twin.negadiscFrom = tick;
+      if (tick < disc.darkUntil) darkenUntil(twin, disc.darkUntil);
       markers.push({
         kind: 'split',
         tick,
@@ -642,6 +650,9 @@ export function simulateDrop(input: DropInput): DropResult {
     const from: Side | null =
       disc.x < cab.railLeft ? 'left' : disc.x > cab.railRight ? 'right' : null;
     if (!from) return;
+    // A Rift's negadisc stays dark for a fixed spell from here, wherever the dive began, so the
+    // distance to the rail never eats into it. The crossing back in is its first dark score.
+    if (tick < disc.darkUntil) darkenUntil(disc, tick + HAZARDS.rift.params.negaTicks);
     cross(disc, from);
     disc.diving = false;
     // Leaving through the left rail brings it in at the right, heading inward (and vice versa).
@@ -780,8 +791,8 @@ export function simulateDrop(input: DropInput): DropResult {
         disc.y = peg.y;
         scoreContact(disc, peg);
         disc.slungBy.add(peg.id);
-        disc.negadiscFrom ??= tick;
-        if (disc.groundedAt !== undefined) disc.recapturedAt ??= tick;
+        // Dark through the dive; the spell's real length is set when it comes back in.
+        darkenUntil(disc, Number.MAX_SAFE_INTEGER);
         if (!grounded && has('groundingStrap') && !input.dive) {
           grounded = true;
           groundDisc = disc.id;
@@ -880,9 +891,8 @@ export function simulateDrop(input: DropInput): DropResult {
     startTick: d.startTick,
     ...(design(d) ? { special: design(d)!, marks: d.marks } : {}),
     ...(d.bankChanges.length ? { bankChanges: d.bankChanges } : {}),
-    ...(d.recapturedAt !== undefined ? { recapturedAt: d.recapturedAt } : {}),
     ...(d.groundedAt !== undefined ? { groundedAt: d.groundedAt } : {}),
-    ...(d.negadiscFrom !== undefined ? { negadiscFrom: d.negadiscFrom } : {}),
+    ...(d.negaSpans.length ? { negadisc: d.negaSpans } : {}),
     xs: Float32Array.from(d.xs),
     ys: Float32Array.from(d.ys),
     faces: Uint8Array.from(d.faces),

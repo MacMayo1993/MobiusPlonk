@@ -14,8 +14,9 @@ export const HAZARDS = {
   rift: {
     name: 'Rift',
     summary:
-      'Pulls discs in, halves the multiplier and spits a black negadisc through the twist. Its next points count against the drop.',
-    params: { fieldRadius: 74, pullAccel: 1500, multFactorMilli: 500 },
+      'Pulls discs in and spits them through the twist as a black negadisc. For two seconds after it comes back, everything it scores comes off the drop.',
+    // negaTicks: how long the disc stays dark after it re-enters from the far rail (2 s at 120 Hz).
+    params: { fieldRadius: 74, pullAccel: 1500, negaTicks: 240 },
   },
   rustPeg: {
     name: 'Rust Peg',
