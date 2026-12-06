@@ -6655,6 +6655,32 @@ body[data-phase='mint'] .bin-label {
   #app[data-screen='mint'] .drop {
     min-height: 44px;
   }
+  .mint-top {
+    padding: 3px 5px;
+  }
+  .mint-head,
+  .mint-cluster,
+  .mint-links {
+    gap: 4px;
+  }
+  .mint-cluster {
+    flex-grow: 0;
+  }
+  .mint-links .mint-run {
+    padding-inline: 6px;
+    min-height: 44px;
+  }
+  .mint-run-name {
+    font-size: 0.72rem;
+  }
+  .mint-links .seal-bank {
+    min-height: 44px;
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .mint-sub-row:has(.mint-rate:empty):has(.mint-boost[hidden]) {
+    display: none;
+  }
   /* A long saved-run line wraps to a second line under the run's name instead of vanishing. */
   .mint-run-detail {
     display: -webkit-box;

@@ -586,7 +586,7 @@ function buildAtlasTexture(): THREE.CanvasTexture {
     const id = ICON_ORDER[i]!;
     const col = i % GRID;
     const row = Math.floor(i / GRID);
-    drawIcon(ctx, id, col * CELL + CELL / 2, row * CELL + CELL / 2, 1);
+    drawIcon(ctx, id, col * CELL + CELL / 2, row * CELL + CELL / 2, 1.18);
   }
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -628,7 +628,7 @@ const FRAGMENT = /* glsl */ `
 export function createPegIcons(count: number, capRadius: number): PegIcons {
   const atlas = buildAtlasTexture();
   const cells = new THREE.InstancedBufferAttribute(new Float32Array(count * 2).fill(-1), 2);
-  const size = capRadius * 1.66;
+  const size = capRadius * 2.85;
   const geometry = new THREE.PlaneGeometry(size, size);
   geometry.setAttribute('iconCell', cells);
 
