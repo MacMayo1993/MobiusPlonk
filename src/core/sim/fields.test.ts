@@ -71,6 +71,32 @@ describe('Seam Magnet', () => {
   });
 });
 
+// Same off-centre entries on the opening side of each field. Count distinct drops that
+// reach the peg so repeated contacts from a trapped disc cannot inflate the result.
+it.each(['seamMagnet', 'vaneMagnet'] as const)(
+  '%s attracts near misses and releases the chip',
+  (part) => {
+    const magnet = pegAt(2, 2);
+    const placements = new Map([[magnet.id, part]]);
+    const facing = new Map([[magnet.id, 2 as Facing]]);
+    let hits = 0;
+    let capped = 0;
+    for (let seed = 0; seed < 240; seed++) {
+      const result = simulateDrop({
+        cabinet,
+        placements,
+        facing,
+        x: magnet.x + 35 + (seed % 51),
+        seed: deriveSeed(seed, 'drop', 1, 0),
+      });
+      if (events(result, 'contact').some((hit) => hit.pegId === magnet.id)) hits++;
+      if (events(result, 'cap').length) capped++;
+    }
+    expect(hits).toBeGreaterThan(160);
+    expect(capped).toBeLessThan(12);
+  },
+);
+
 describe('Black Hole', () => {
   const hole = pegAt(2, 2);
   const placements = new Map<number, PartId>([[hole.id, 'blackHole']]);

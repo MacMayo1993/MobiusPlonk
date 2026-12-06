@@ -732,15 +732,17 @@ export function createCabinetView(
   const hazards: (HazardId | undefined)[] = pegs.map(() => undefined);
   /** A Black Hole's spiral, as a share of the reach of its pull. */
   const HOLE_MARK_SCALE = 0.55;
+  // Both magnets keep their permanent markings within three peg radii.
+  const magnetMarkRadius = len(cabinet.pegRadius * 3);
   const markFor = (id: number): PegMark | null => {
     const part = parts[id];
     const hazard = part ? undefined : hazards[id];
     if (part === 'seamMagnet') {
       const peg = pegs[id]!;
       return {
-        kind: 'conePull',
+        kind: 'seam',
         colour: PART_COLORS.seamMagnet,
-        radius: len(PARTS.seamMagnet.params.fieldRadius),
+        radius: magnetMarkRadius,
         // Pull cone opens inward from the nearer rail toward the centre of the board.
         angle: peg.x * 2 < cabinet.width ? 0 : Math.PI,
       };
@@ -750,9 +752,9 @@ export function createCabinetView(
       const facing = facings[id] ?? (peg.x * 2 < cabinet.width ? 6 : 2);
       const arrow = FACING_VECTORS[facing]!;
       return {
-        kind: 'push',
+        kind: 'vane',
         colour: PART_COLORS.vaneMagnet,
-        radius: len(PARTS.vaneMagnet.params.fieldRadius),
+        radius: magnetMarkRadius,
         // The board's y grows downward; the world's grows up.
         angle: Math.atan2(-arrow.y, arrow.x),
       };
@@ -1614,8 +1616,7 @@ export function createCabinetView(
         const angle = Math.atan2(-arrow.y, arrow.x);
         const half = Math.acos(Math.max(-1, Math.min(1, spec.coneMinDot)));
         const inner = len(spec.innerRadius ?? 0);
-        if (inner > 0) add(new THREE.CircleGeometry(inner, 48), 0.16, 0.03);
-        add(new THREE.RingGeometry(inner, radius, 48, 1, angle - half, half * 2), 0.18, 0.03);
+        if (inner > 0) add(new THREE.RingGeometry(inner - 0.02, inner, 48), 0.35, 0.03);
         add(
           new THREE.RingGeometry(radius - 0.02, radius, 48, 1, angle - half, half * 2),
           0.75,
