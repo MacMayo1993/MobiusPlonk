@@ -22,16 +22,31 @@ export function brassMaterial(): THREE.MeshStandardMaterial {
  * to catch against, so every glass element was invisible. Dark gives the cover something to sit
  * on, and makes the band's cobalt and vermilion carry instead of washing out.
  */
+/**
+ * The case's colour, shared by every black surface: the plate, the band's border rails, and the
+ * enclosure's floor, ceiling and back. Black, not graphite: at 0x2f343d the lit faces came out
+ * mid-grey, so the case read as grey plastic and the box behind the glass as a grey room.
+ */
+export const CASE_BLACK = 0x0a0b0d;
+
 export function caseMaterial(): THREE.MeshPhysicalMaterial {
   return new THREE.MeshPhysicalMaterial({
-    color: 0x2f343d,
-    metalness: 0.06,
-    roughness: 0.66,
-    // Barely any. At 0.9 the case took a bright sheen off the key light that slid about as the
-    // camera swayed, and every black surface read as a different black depending on its angle.
-    clearcoat: 0.1,
-    clearcoatRoughness: 0.55,
+    color: CASE_BLACK,
+    metalness: 0,
+    // Matte, with no clearcoat: any sheen off the key light lifts a black face to grey, and it
+    // slid about as the camera swayed, so every black surface read as a different black.
+    roughness: 0.85,
   });
+}
+
+/**
+ * The enclosure's inside (floor, ceiling and back wall behind the band): the same matte plate a
+ * shade lighter than the case, so it reads as the inner surface of the box rather than as a hole.
+ */
+export function interiorMaterial(): THREE.MeshPhysicalMaterial {
+  const material = caseMaterial();
+  material.color.set(0x2a2c31);
+  return material;
 }
 
 export function enamelMaterial(): THREE.MeshPhysicalMaterial {
