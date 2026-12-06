@@ -5,7 +5,7 @@ import { button, el } from './dom.ts';
 export function sealShop(state: () => MintState, purchase: (command: MintCommand) => boolean) {
   const body = el('div', 'modal-body seal-shop');
   const wallet = el('strong', 'seal-wallet');
-  body.append(wallet, el('p', '', 'Earn seals by clearing Contract rounds.'));
+  body.append(wallet, el('p', '', 'Earn seals by clearing rounds on a run.'));
   const paint: (() => void)[] = [];
   const item = (
     name: string,
