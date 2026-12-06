@@ -5985,205 +5985,94 @@ body[data-phase='mint'] .bin-label {
   border: 1px solid rgb(212 169 79 / 0.24);
 }
 
-/* Let the cabinet yield space to the complete inventory, including an inspected offer. */
+/* The shop occupies the board's grid cell until a part needs placing or the round starts. */
 @media (max-width: 959px) {
   #app[data-phase='workshop'] {
-    display: flex;
-    flex-direction: column;
+    max-width: none;
+    grid-template-rows: auto minmax(0, 1fr);
+    background: #101219;
   }
-  #app[data-phase='workshop'] #board {
-    flex: 1 1 0;
-  }
-  #app[data-phase='workshop'] #hud-top {
-    flex: none;
-  }
+
+  #app[data-phase='workshop'] #board,
   #app[data-phase='workshop'] #hud-bottom {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
+    grid-area: 2 / 1;
   }
+
+  #app[data-phase='workshop'] #hud-bottom {
+    z-index: 1;
+    display: grid;
+    min-height: 0;
+    padding: 8px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+    background: #101219;
+    pointer-events: auto;
+  }
+
   #app[data-phase='workshop'] .relic-tray {
     flex-wrap: nowrap;
     overflow-x: auto;
   }
+
   #app[data-phase='workshop'] .relic-chip {
     flex: none;
   }
-  .workshop {
+
+  #app[data-phase='workshop'] .workshop {
+    width: min(100%, 720px);
+    justify-self: center;
     min-height: 0;
     max-height: none;
-    gap: 6px;
-  }
-  .ws-head {
-    padding-bottom: 5px;
-  }
-  .ws-title {
-    font-size: 0.94rem;
-  }
-  .ws-brief {
-    margin-top: 2px;
-    font-size: 0.72rem;
-    line-height: 1.15;
-  }
-  .ws-scroll {
-    gap: 7px;
-    padding-bottom: 4px;
-  }
-  .ws-top-counter {
-    grid-template-columns: 82px minmax(0, 1fr);
-    gap: 6px;
-  }
-  .ws-start {
-    min-height: 44px;
-    font-size: 0.68rem;
-    padding: 4px 6px;
-  }
-  .ws-reroll {
-    min-height: 38px;
-    font-size: 0.68rem;
-    padding: 4px 6px;
-  }
-  .ws-undo {
-    min-height: 28px;
-    font-size: 0.68rem;
-  }
-  .ws-bay {
-    gap: 6px;
-    padding: 6px 6px 7px;
-  }
-  .cards {
-    gap: 5px;
-    padding-top: 7px;
-  }
-  .cards.shop-unified {
-    row-gap: 13px;
-  }
-  .workshop .card.is-joker {
-    min-height: 126px;
-  }
-  .workshop .card-face {
-    border-radius: 9px;
-  }
-  .workshop .card-front {
-    padding: 11px 8px 5px;
+    grid-template-rows: auto minmax(0, 1fr);
     gap: 4px;
   }
-  .workshop .card-back {
-    padding: 6px;
-    gap: 4px;
-  }
-  .workshop .joker-rail {
-    font-size: 0.38rem;
-    left: 2px;
-  }
-  .workshop .joker-rail.is-right {
-    display: none;
-  }
-  .workshop .card.is-joker .item-price {
-    top: -8px;
-    padding: 1px 6px;
-    font-size: 0.62rem;
-  }
-  .workshop .card.is-joker .card-name {
-    min-height: 1.9em;
-    font-size: 0.62rem;
-    padding: 2px 3px;
-  }
-  .workshop .card.is-joker .item-stage {
-    min-height: 64px;
-    padding: 3px;
-  }
-  .workshop .card.is-joker .item-art {
-    width: min(86%, 58px);
-    height: min(88%, 58px);
-  }
-  .workshop .card-back-title {
-    font-size: 0.64rem;
-  }
-  .workshop .card-back-summary {
-    font-size: 0.62rem;
-    line-height: 1.24;
-  }
-  .workshop .card-take {
-    min-height: 26px;
-    padding: 3px 6px;
-    font-size: 0.65rem;
-  }
-  .workshop .edition-tag {
-    bottom: 3px;
-    padding: 1px 5px;
-    font-size: 0.48rem;
-  }
-  .workshop .card-empty {
-    min-height: 126px;
-  }
-}
 
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 959px) {
-  #app[data-phase='workshop'] {
-    display: grid;
-    max-width: none;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
-    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  .ws-scroll {
+    container-type: size;
+    min-height: 0;
+    padding: 0 4px 10px;
   }
-  #app[data-phase='workshop'] .hud-head {
-    grid-template-columns: auto 1fr auto;
-  }
-  #app[data-phase='workshop'] .hud-round {
-    display: none;
-  }
-  #app[data-phase='workshop'] #hud-top {
-    grid-area: 1 / 1;
-  }
-  #app[data-phase='workshop'] #board {
-    grid-area: 2 / 1;
-  }
-  #app[data-phase='workshop'] #hud-bottom,
-  #app[data-phase='workshop'] .workshop {
+
+  .ws-top-counter {
     display: contents;
   }
-  .ws-head {
-    grid-area: 3 / 1;
-    padding: 5px 7px;
-    background: var(--paper);
+
+  .ws-action-col {
+    position: sticky;
+    top: 0;
+    z-index: 7;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+    grid-template-rows: auto;
+    gap: 8px;
+    padding: 4px 0 8px;
+    background: #101219;
   }
-  .ws-actions {
-    grid-area: 4 / 1;
-    grid-template-columns: auto auto minmax(0, 1fr);
-    padding: 4px 5px max(5px, env(safe-area-inset-bottom));
-    background: var(--paper);
+
+  .ws-action-col .btn {
+    min-height: 44px;
   }
-  .ws-actions .btn {
-    padding-inline: 4px;
+
+  .workshop .card.is-joker,
+  .workshop .card-empty {
+    /* Fit three rows around the controls, shelf labels, price tags and tray padding. */
+    min-height: clamp(120px, calc((100cqh - 210px) / 3), 180px);
   }
-  .ws-actions .ws-start {
-    font-size: 1rem;
+
+  .workshop .card-front {
+    padding-inline: 7px;
   }
-  .ws-scroll {
-    grid-area: 1 / 2 / -1;
-    align-self: center;
+
+  .workshop .card.is-joker .item-stage {
     min-height: 0;
-    max-height: 100%;
-    padding: 4px 6px max(5px, env(safe-area-inset-bottom));
-    background: var(--paper);
-    border: 1px solid var(--rule-2);
-    border-radius: var(--radius);
+  }
+
+  .workshop .card-take {
+    min-height: 36px;
   }
 }
 
-/* On short screens keep cards compact while preserving generous SVG artwork. */
-@media (max-width: 959px) and (max-height: 600px) {
-  .workshop .card.is-joker,
-  .workshop .card-empty {
-    min-height: 108px;
-  }
-  .workshop .card.is-joker .item-stage {
-    min-height: 52px;
-  }
-  .workshop .card.is-joker .item-art {
-    width: min(82%, 48px);
-    height: min(86%, 48px);
+@media (max-width: 360px) {
+  .workshop .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -6412,93 +6301,6 @@ body[data-phase='mint'] .bin-label {
 @media (min-width: 960px) {
   .ws-tab {
     display: none;
-  }
-}
-
-/* Phones and tablets: one shelf at a time over a grid of fixed height, and a board that keeps
-   the rest of the screen. The round's name and pay live in the HUD and the brief. */
-@media (max-width: 959px) {
-  .workshop {
-    gap: 6px;
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  .workshop .ws-head {
-    display: none;
-  }
-  .workshop[data-view='draft'] .ws-shop-bay,
-  .workshop[data-view='shop'] .ws-draft-bay {
-    display: none;
-  }
-  .workshop .ws-bay-label {
-    display: none;
-  }
-  .workshop .ws-tab {
-    padding: 0 10px;
-  }
-  .workshop .ws-tools .ws-reroll,
-  .workshop .ws-tools .ws-undo {
-    padding: 0 8px;
-    font-size: 0.72rem;
-  }
-  .workshop .ws-tools .ws-start {
-    font-size: 0.72rem;
-    letter-spacing: 0.02em;
-  }
-  .workshop .ws-scroll {
-    grid-template-rows: minmax(0, 1fr);
-    align-content: stretch;
-    height: 176px;
-    overflow: hidden;
-    padding: 0;
-  }
-  .workshop .ws-bay {
-    height: 100%;
-    padding: 6px;
-  }
-  .workshop .ws-bay {
-    grid-template-rows: minmax(0, 1fr);
-  }
-  .workshop .cards {
-    grid-template-rows: minmax(0, 1fr);
-    padding-top: 8px;
-    height: 100%;
-    min-height: 0;
-  }
-  .workshop .cards.shop-unified {
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-    row-gap: 12px;
-  }
-  .workshop .card.is-joker,
-  .workshop .card-empty {
-    min-height: 0;
-  }
-  .workshop .card.is-joker .item-stage {
-    min-height: 0;
-  }
-  .workshop .shop-unified .card.is-joker .card-front {
-    grid-template-rows: auto minmax(0, 1fr);
-    padding: 9px 5px 4px;
-    gap: 2px;
-  }
-  .workshop .shop-unified .card.is-joker .card-name {
-    min-height: 0;
-  }
-  .workshop .shop-unified .card.is-joker .item-art {
-    width: min(80%, 40px);
-    height: min(90%, 40px);
-  }
-  .ws-inspect {
-    height: 112px;
-  }
-}
-
-/* Short phones: a lower grid and inspection area, with the text scrolling inside it. */
-@media (max-width: 959px) and (max-height: 640px) {
-  .workshop .ws-scroll {
-    height: 132px;
-  }
-  .ws-inspect {
-    height: 92px;
   }
 }
 
@@ -6745,24 +6547,6 @@ body[data-phase='mint'] .bin-label {
 }
 .ws-inspect .ws-inspect-action {
   min-height: 44px;
-}
-/* Short screens: the shop is one row that scrolls sideways, so no card is crushed to half height. */
-@media (max-width: 959px) and (max-height: 640px) {
-  .workshop .cards.shop-unified {
-    grid-template-rows: minmax(0, 1fr);
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: calc((100% - 16px) / 3);
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-  }
-  .workshop .cards.shop-unified > * {
-    scroll-snap-align: start;
-  }
-  .ws-inspect {
-    padding: 6px 10px;
-  }
 }
 @media (max-width: 360px) {
   /* Undo becomes its arrow; its accessible name stays "Undo". */
