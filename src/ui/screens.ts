@@ -442,7 +442,7 @@ export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement
   const head = el('div', 'pause-head');
   head.append(
     el('div', 'pause-kicker', `${info.round} · Seed ${info.seed}`),
-    el('h2', 'pause-hero', 'PAUSED'),
+    el('h2', 'pause-hero', 'Paused'),
   );
 
   if (info.rule) head.append(el('span', 'pause-rule', info.rule));

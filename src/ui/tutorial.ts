@@ -24,14 +24,20 @@ import { itemArt } from './workshopArt.ts';
  * Every number is read from core content, so the tutorial cannot drift from the rules.
  */
 
-const COBALT = '#6da8d9';
-const VERMILION = '#d9815e';
+// The cabinet's pigments: the sky face and the earth face as the discs and rails wear them, and
+// the lighter shade of each that reads as text on the dark.
+const SKY = '#437bb3';
+const SKY_INK = '#98c8ea';
+const EARTH = '#b85637';
+const EARTH_INK = '#eea887';
 const GOLD = '#dfb459';
-const STEEL = '#b9b3ab';
-const INK = '#efeae2';
-const MUTED = '#716c63';
-const BOARD = '#19150f';
-const MONEY = '#65b893';
+const ON_GOLD = '#17140e';
+const STEEL = '#b5bfc7';
+const INK = '#eee7da';
+const MUTED = '#776f61';
+/** The slab: graphite glass, as on the cabinet. */
+const BOARD = '#1d282e';
+const MONEY = '#accf81';
 
 export interface TutorialColours {
   readonly hazard: (id: HazardId) => string;
@@ -78,8 +84,8 @@ function board(rows = 4): string {
     ).join('');
   return (
     `<rect x="64" y="14" width="112" height="122" rx="4" fill="${BOARD}" stroke="${MUTED}"/>` +
-    `<rect x="58" y="14" width="6" height="122" rx="2" fill="${VERMILION}" opacity="0.8"/>` +
-    `<rect x="176" y="14" width="6" height="122" rx="2" fill="${COBALT}" opacity="0.8"/>` +
+    `<rect x="58" y="14" width="6" height="122" rx="2" fill="${EARTH}" opacity="0.85"/>` +
+    `<rect x="176" y="14" width="6" height="122" rx="2" fill="${SKY}" opacity="0.85"/>` +
     bins(18) +
     bins(122) +
     pegs
@@ -88,7 +94,7 @@ function board(rows = 4): string {
 
 /** A disc: blue (one dot) or red (two bars), as on the board. */
 const disc = (face: 0 | 1, x = 0, y = 0, r = 5.5): string =>
-  `<circle cx="${x}" cy="${y}" r="${r}" fill="${face ? VERMILION : COBALT}" stroke="${INK}" stroke-width="1"/>` +
+  `<circle cx="${x}" cy="${y}" r="${r}" fill="${face ? EARTH : SKY}" stroke="${INK}" stroke-width="1"/>` +
   (face
     ? `<path d="M${x - 2} ${y - 2.4}V${y + 2.4}M${x + 2} ${y - 2.4}V${y + 2.4}" stroke="${INK}" stroke-width="1.2"/>`
     : `<circle cx="${x}" cy="${y}" r="1.4" fill="${INK}"/>`);
@@ -131,10 +137,10 @@ function steps(colours: TutorialColours): Step[] {
           board() +
             `<g>${disc(0)}${motion('M104 10 L100 50 L108 82 L102 126', 3.2)}</g>` +
             `<g>${disc(1)}${motion('M140 140 L144 100 L136 70 L142 24', 3.2)}</g>` +
-            `<path d="M30 50V100" stroke="${COBALT}" stroke-width="2"/><path d="M25 94L30 102L35 94" fill="none" stroke="${COBALT}" stroke-width="2"/>` +
-            text(30, 40, 'blue', COBALT) +
-            `<path d="M210 100V50" stroke="${VERMILION}" stroke-width="2"/><path d="M205 56L210 48L215 56" fill="none" stroke="${VERMILION}" stroke-width="2"/>` +
-            text(210, 112, 'red', VERMILION),
+            `<path d="M30 50V100" stroke="${SKY_INK}" stroke-width="2"/><path d="M25 94L30 102L35 94" fill="none" stroke="${SKY_INK}" stroke-width="2"/>` +
+            text(30, 40, 'blue', SKY_INK) +
+            `<path d="M210 100V50" stroke="${EARTH_INK}" stroke-width="2"/><path d="M205 56L210 48L215 56" fill="none" stroke="${EARTH_INK}" stroke-width="2"/>` +
+            text(210, 112, 'red', EARTH_INK),
           'A blue disc falls to the bottom bins while a red disc rises to the top bins.',
         ),
     },
@@ -159,21 +165,21 @@ function steps(colours: TutorialColours): Step[] {
         figure(
           `<circle cx="50" cy="40" r="6" fill="${STEEL}"/>` +
             `<g>${disc(0, 36, 26)}<animateTransform attributeName="transform" type="translate" values="0 0;8 6;0 0" dur="1.6s" repeatCount="indefinite"/></g>` +
-            text(50, 62, `+${chips} chips`, COBALT) +
+            text(50, 62, `+${chips} chips`, SKY_INK) +
             `<circle cx="190" cy="40" r="6" fill="${STEEL}"/>` +
             `<g>${disc(1, 204, 54)}<animateTransform attributeName="transform" type="translate" values="0 0;-8 -6;0 0" dur="1.6s" repeatCount="indefinite"/></g>` +
-            text(190, 70, `+${mult} mult`, VERMILION) +
+            text(190, 70, `+${mult} mult`, EARTH_INK) +
             `<rect x="14" y="92" width="64" height="40" rx="5" fill="none" stroke="${MUTED}"/>` +
             text(46, 106, 'Chips', MUTED, 8) +
-            text(46, 124, '40', COBALT, 14) +
+            text(46, 124, '40', SKY_INK, 14) +
             text(88, 118, '×', MUTED, 12) +
             `<rect x="98" y="92" width="56" height="40" rx="5" fill="none" stroke="${MUTED}"/>` +
             text(126, 106, 'Mult', MUTED, 8) +
-            text(126, 124, '2.50', VERMILION, 14) +
+            text(126, 124, '2.50', EARTH_INK, 14) +
             text(164, 118, '=', MUTED, 12) +
             `<rect x="174" y="92" width="56" height="40" rx="5" fill="${GOLD}"/>` +
-            text(202, 106, 'Pays', BOARD, 8) +
-            text(202, 124, '100', BOARD, 14),
+            text(202, 106, 'Pays', ON_GOLD, 8) +
+            text(202, 124, '100', ON_GOLD, 14),
           'A blue disc hitting a peg adds chips and a red disc adds multiplier; 40 chips times 2.50 pays 100.',
         ),
     },
@@ -186,10 +192,10 @@ function steps(colours: TutorialColours): Step[] {
             .map((label, i) => {
               const x = 20 + i * 35;
               const colour = label.startsWith('×')
-                ? VERMILION
+                ? EARTH_INK
                 : label.includes('$')
                   ? MONEY
-                  : COBALT;
+                  : SKY_INK;
               return (
                 `<rect x="${x}" y="96" width="32" height="26" rx="3" fill="none" stroke="${colour}" stroke-width="1.5"/>` +
                 text(x + 16, 113, label, colour, 9)

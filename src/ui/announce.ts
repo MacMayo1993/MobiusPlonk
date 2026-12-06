@@ -5,7 +5,7 @@ export type Tone = 'round' | 'clear' | 'won' | 'lost' | 'info';
 export interface BannerOptions {
   readonly kicker: string;
   readonly title: string;
-  /** Short badge shown on both faces of the spinning 3D coin (e.g. "03", "E1", "★"). */
+  /** Short badge shown on both faces of the turning medallion (e.g. "03", "E1", "★"). */
   readonly number?: string;
   readonly detail?: string;
   /** A warning line under the detail (the round's hazards). */
@@ -16,7 +16,11 @@ export interface BannerOptions {
 }
 
 export interface Announcer {
-  /** Panel-free ALL-CAPS rail-beam banner with a spinning number coin and red/blue flip sweep. */
+  /**
+   * The caption over the board: a numbered medallion over the title between two gilt hairlines.
+   * The title turns over letter by letter to its gilt back and round again; the medallion turns
+   * with it.
+   */
   banner(options: BannerOptions): Promise<void>;
   /** A short message near the bottom (relic details, refusals). */
   toast(text: string): void;
@@ -59,12 +63,12 @@ export function mountAnnouncer(root: HTMLElement): Announcer {
         const num = defaultNumber(options);
         const peekText = [options.detail, options.note].filter(Boolean).join(' · ');
 
-        // Double-sided 3D brass-bezelled round-number coin.
+        // A two-sided medallion: its front is the tone's, its back gold leaf.
         const coinStage = el('div', 'banner-coin-stage');
         const coin = el('div', 'banner-coin');
         coin.append(
-          el('span', 'banner-coin-face is-blue', num),
-          el('span', 'banner-coin-face is-red', num),
+          el('span', 'banner-coin-face is-front', num),
+          el('span', 'banner-coin-face is-back', num),
         );
         coinStage.append(coin);
         if (peekText) {
@@ -75,13 +79,13 @@ export function mountAnnouncer(root: HTMLElement): Announcer {
           });
         }
 
-        // Rail beams framing the ALL-CAPS letter-by-letter flipping title.
+        // Gilt hairlines either side of the title, which turns over letter by letter.
         const beamRow = el('div', 'banner-beam-row');
         const beamL = el('span', 'banner-beam is-left');
         const beamR = el('span', 'banner-beam is-right');
         const word = el('div', 'banner-word');
         const letters: HTMLElement[] = [];
-        for (const ch of options.title.toUpperCase()) {
+        for (const ch of options.title) {
           const span = el(
             'span',
             ch === ' ' ? 'banner-ltr is-space' : 'banner-ltr',
@@ -109,22 +113,22 @@ export function mountAnnouncer(root: HTMLElement): Announcer {
         if (!reduced && letters.length > 0) {
           const step = 36;
           const dur = 420;
-          // Pass 1: Left → Right (Cobalt → Vermilion) + coin flips to Vermilion.
+          // Pass 1, left to right: each letter turns to its gilt back, and the medallion turns.
           beamL.classList.add('is-pulse');
           letters.forEach((span, i) => {
             span.style.setProperty('--dur', `${dur}ms`);
             span.style.setProperty('--delay', `${i * step}ms`);
             span.classList.add('sweep-ltr');
           });
-          timers.push(window.setTimeout(() => coin.classList.add('is-red'), 140));
+          timers.push(window.setTimeout(() => coin.classList.add('is-turned'), 140));
           timers.push(window.setTimeout(() => beamL.classList.remove('is-pulse'), 320));
 
-          // Pass 2: Right → Left (Vermilion → Cobalt → Settle) + coin flips back to Cobalt.
+          // Pass 2, right to left: the letters come round to their face and settle.
           const pass1Total = (letters.length - 1) * step + dur + 45;
           timers.push(
             window.setTimeout(() => {
               beamR.classList.add('is-pulse');
-              coin.classList.remove('is-red');
+              coin.classList.remove('is-turned');
               letters.forEach((span, i) => {
                 const rev = letters.length - 1 - i;
                 span.classList.remove('sweep-ltr');

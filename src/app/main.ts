@@ -1001,7 +1001,7 @@ function main(): void {
       await announcer.banner({
         number: roundBadge,
         kicker: info.endless ? info.name : `Round ${info.number} of ${ROUNDS.length}`,
-        title: 'CLEARED',
+        title: 'Cleared',
         detail: `+${money(after.workshop?.pay ?? 0)} workshop · ${rewardLabel}`,
         tone: 'clear',
         duration: 2100,
@@ -1011,7 +1011,7 @@ function main(): void {
       await announcer.banner({
         number: '★',
         kicker: `All ${ROUNDS.length} rounds`,
-        title: 'RUN COMPLETE',
+        title: 'Run complete',
         detail: `${score(after.stats.totalScore)} points · ${rewardLabel}`,
         tone: 'won',
         duration: 2300,
@@ -1021,7 +1021,7 @@ function main(): void {
       await announcer.banner({
         number: roundBadge,
         kicker: info.endless ? info.name : `Round ${info.number} · ${info.name}`,
-        title: 'OUT OF DROPS',
+        title: 'Out of drops',
         detail: `${score(shown.roundScore)} of ${score(stageQuota(info.quota, shown.round, shown.stage, shown.extraSockets))}`,
         tone: 'lost',
         duration: 2100,
@@ -1635,7 +1635,7 @@ function main(): void {
       void announcer.banner({
         number: String(level).padStart(2, '0'),
         kicker: 'The Mint',
-        title: 'MINT LEVEL',
+        title: 'Mint level',
         detail: levelUnlocks(level).join(' · '),
         tone: 'clear',
         duration: 2100,

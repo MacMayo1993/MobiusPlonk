@@ -12,6 +12,11 @@
  * multiplier and the rising face; apple green is money, brass is the Mint's currency and relics,
  * gold leaf is what a drop pays, and crimson is danger. The faces appear where they mean a face,
  * never as decoration.
+ *
+ * Every dialog is a placard hung under a picture light: umber, lit a little from above, framed
+ * by the gilt twist, its title in the serif with a short gilt rule under it. The name of a work
+ * (a round, a tutorial step, the banner over the board) is set in italic, as a title is on a
+ * wall label. A run that ends badly gets the same placard with its gilt turned crimson.
  */
 
 :root {
@@ -47,6 +52,7 @@
   --amber-tint: rgb(192 132 60 / 0.18);
   --gold: #dfb459;
   --crimson: #8b262f;
+  --crimson-ink: #d58f8d;
   /* The faces as the board washes them: trails, flashes and figure turns. */
   --cobalt-glow: #6da8d9;
   --vermilion-glow: #d9815e;
@@ -1012,7 +1018,7 @@ select {
   margin-left: auto;
   font-family: var(--mono);
   font-size: 0.85rem;
-  color: #65b893;
+  color: var(--green-deep);
 }
 
 .receipt-list {
@@ -1918,14 +1924,16 @@ body[data-phase='workshop'] .bin-label {
   min-width: 0;
   overflow: hidden;
   font-family: var(--display);
-  font-size: clamp(0.76rem, 2.2vw, 0.96rem);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: clamp(0.92rem, 2.6vw, 1.1rem);
+  font-style: italic;
+  font-weight: 500;
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 1;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #fcf7f0;
-  text-shadow: 0 4px 12px rgb(0 0 0 / 0.85);
+  color: var(--ink);
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.7);
 }
 
 .ws-pay,
@@ -3290,7 +3298,7 @@ body[data-motion='reduced'] .logo-chip {
   gap: 8px;
 }
 
-/* Dialogs: smoked-glass sheets over a blurred backdrop. */
+/* Dialogs: placards hung in a dimmed room, lit a little from above. */
 .modal-scrim {
   position: fixed;
   inset: 0;
@@ -3310,7 +3318,9 @@ body[data-motion='reduced'] .logo-chip {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   color: var(--ink);
-  background: rgb(28 24 17 / 0.92);
+  background:
+    radial-gradient(ellipse 70% 90px at 50% 0%, rgb(238 214 170 / 0.07), transparent),
+    rgb(30 26 20 / 0.96);
   border: 1px solid var(--hair-2);
   border-radius: 16px;
   box-shadow: var(--float);
@@ -3343,6 +3353,16 @@ body[data-motion='reduced'] .logo-chip {
   color: var(--ink);
 }
 
+/* The placard's short gilt rule under its title. */
+.modal-title::after {
+  content: '';
+  display: block;
+  width: 28px;
+  height: 1px;
+  margin-top: 7px;
+  background: var(--gilt);
+}
+
 .modal-close {
   display: inline-flex;
   align-items: center;
@@ -3367,7 +3387,7 @@ body[data-motion='reduced'] .logo-chip {
   display: grid;
   align-content: start;
   gap: 10px;
-  padding: 4px 16px 18px;
+  padding: 6px 16px 18px;
   overflow-y: auto;
 }
 
@@ -3388,24 +3408,17 @@ body[data-motion='reduced'] .logo-chip {
   color: var(--ink);
 }
 
-/* Pause — Twin-Rail Split Console (Concept 3) */
-.modal-scrim.modal-pause {
-  background: radial-gradient(circle at 50% 48%, rgb(14 10 5 / 0.72), rgb(7 5 2 / 0.92));
+/* Pause: the run's placard. The round is its catalogue line, Paused its title. */
+.modal-scrim.modal-pause,
+.modal-scrim.modal-away,
+.modal-end {
+  background: radial-gradient(ellipse at 50% 46%, rgb(20 15 9 / 0.58), rgb(9 7 4 / 0.86));
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .modal-pause .modal {
   width: min(100%, 408px);
-  padding: 0;
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  overflow: visible;
-}
-
-.modal-pause .modal::before,
-.modal-pause .modal::after {
-  display: none;
 }
 
 .modal-pause .modal-head {
@@ -3420,35 +3433,10 @@ body[data-motion='reduced'] .logo-chip {
 }
 
 .modal-pause .pause {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 20px 26px;
-  overflow: visible;
-}
-
-.modal-pause .pause::before,
-.modal-pause .pause::after {
-  content: '';
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  width: 3px;
-  border-radius: 3px;
-  pointer-events: none;
-}
-
-.modal-pause .pause::before {
-  left: 0;
-  background: linear-gradient(180deg, transparent, #6da8d9 22%, #6da8d9 78%, transparent);
-  box-shadow: none;
-}
-
-.modal-pause .pause::after {
-  right: 0;
-  background: linear-gradient(180deg, transparent, #d9815e 22%, #d9815e 78%, transparent);
-  box-shadow: none;
+  padding: 22px 22px 20px;
 }
 
 .pause-head {
@@ -3456,26 +3444,36 @@ body[data-motion='reduced'] .logo-chip {
 }
 
 .pause-kicker {
-  margin-bottom: 4px;
-  font-family: var(--display);
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.22em;
+  margin-bottom: 6px;
+  font-family: var(--body);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #d9ba7c;
+  color: var(--ink-2);
 }
 
 .pause-hero {
   margin: 0;
   font-family: var(--display);
-  font-variant-numeric: lining-nums tabular-nums;
-  font-size: clamp(2.5rem, 8vw, 3.1rem);
-  font-weight: 400;
+  font-size: clamp(2.6rem, 9vw, 3.2rem);
+  font-style: italic;
+  font-weight: 460;
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 1;
   line-height: 1;
-  letter-spacing: 0.06em;
-  color: #fcf6ee;
-  text-shadow: none;
+  color: var(--ink);
   user-select: none;
+}
+
+.pause-hero::after {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 1px;
+  margin: 12px auto 0;
+  background: var(--gilt);
 }
 
 .pause-stats {
@@ -3490,15 +3488,7 @@ body[data-motion='reduced'] .logo-chip {
   justify-items: center;
   gap: 2px;
   padding: 2px 6px 8px;
-  border-bottom: 2px solid rgb(255 255 255 / 0.16);
-}
-
-.pause-stat.is-cash {
-  border-bottom-color: rgb(172 207 129 / 0.68);
-}
-
-.pause-stat.is-seals {
-  border-bottom-color: rgb(221 124 99 / 0.68);
+  border-bottom: 1px solid var(--gilt-faint);
 }
 
 .pause-stat-label {
@@ -3506,7 +3496,7 @@ body[data-motion='reduced'] .logo-chip {
   font-size: 0.6rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgb(242 235 224 / 0.62);
+  color: var(--ink-2);
 }
 
 .pause-stat-value {
@@ -3515,37 +3505,30 @@ body[data-motion='reduced'] .logo-chip {
   font-size: 1.8rem;
   font-weight: 400;
   line-height: 1.1;
-  color: #fcf7ef;
+  color: var(--ink);
 }
 
 .pause-stat.is-cash .pause-stat-value {
-  color: #accf81;
-  text-shadow: none;
-}
-
-.pause-stat.is-seals .pause-stat-value {
-  color: #eea887;
-  text-shadow: none;
+  color: var(--green-deep);
 }
 
 .pause-resume {
   min-height: 48px;
   font-family: var(--display);
   font-size: 0.82rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--wall);
   background: var(--ink);
-  border: 1px solid rgb(255 255 255 / 0.22);
-  border-top-color: rgb(255 255 255 / 0.38);
+  border: 1px solid var(--ink);
   border-radius: 6px;
-  box-shadow: 0 10px 24px rgb(0 0 0 / 0.45);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.4);
 }
 
 .pause-resume:hover:not(:disabled) {
   background: #fbf4e7;
-  border-color: rgb(255 255 255 / 0.42);
+  border-color: #fbf4e7;
 }
 
 .pause-toggles,
@@ -3560,8 +3543,8 @@ body[data-motion='reduced'] .logo-chip {
   min-height: 38px;
   padding: 6px 10px;
   border-radius: 6px;
-  background: rgb(255 255 255 / 0.045);
-  border: 1px solid rgb(255 255 255 / 0.13);
+  background: rgb(238 231 218 / 0.035);
+  border: 1px solid var(--hair-2);
   font-family: var(--display);
   font-size: 0.62rem;
   font-weight: 600;
@@ -3575,9 +3558,9 @@ body[data-motion='reduced'] .logo-chip {
 }
 
 .pause-chip:hover:not(:disabled) {
-  color: #ffffff;
-  background: rgb(255 255 255 / 0.09);
-  border-color: rgb(255 255 255 / 0.32);
+  color: var(--ink);
+  background: rgb(238 231 218 / 0.08);
+  border-color: var(--gilt);
 }
 
 .pause-toggle-val {
@@ -3590,29 +3573,31 @@ body[data-motion='reduced'] .logo-chip {
 }
 
 .pause-toggle.is-on .pause-toggle-val {
-  color: #89b8ec;
-  text-shadow: none;
+  color: var(--ink);
 }
 
 .pause-abandon {
-  color: #eea887;
-  background: rgb(184 86 55 / 0.09);
-  border-color: rgb(217 129 94 / 0.32);
+  color: var(--crimson-ink);
+  background: rgb(139 38 47 / 0.12);
+  border-color: rgb(139 38 47 / 0.6);
 }
 
 .pause-abandon:hover:not(:disabled) {
-  color: #f7b6a3;
-  background: rgb(184 86 55 / 0.22);
-  border-color: rgb(217 129 94 / 0.54);
+  color: #ecb0ad;
+  background: rgb(139 38 47 / 0.3);
+  border-color: var(--crimson);
 }
 
-/* Settings */
+/* Settings: each group named in the serif's italic, over a gilt hairline. */
 .settings-group {
-  margin: 10px 0 0;
-  padding-bottom: 6px;
-  font-size: 0.78rem;
+  margin: 12px 0 0;
+  padding-bottom: 5px;
+  font-family: var(--display);
+  font-size: 1rem;
+  font-style: italic;
+  font-weight: 460;
   color: var(--ink-2);
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--gilt-faint);
 }
 
 .setting {
@@ -3698,11 +3683,14 @@ body[data-motion='reduced'] .logo-chip {
   transition: transform 0.15s var(--ease-out);
 }
 
+/* On is the plaster fill, as a chosen segment is: a switch is not money. */
 .switch:checked {
-  background: var(--green);
+  background: var(--ink-2);
+  border-color: var(--ink-2);
 }
 
 .switch:checked::after {
+  background: var(--wall);
   transform: translateX(18px);
 }
 
@@ -3725,17 +3713,26 @@ body[data-motion='reduced'] .logo-chip {
   height: 100%;
 }
 
+/* Eight tabs do not fit a phone: they keep their width and the row scrolls sideways. */
 .tab-list {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(max-content, 1fr);
+  overflow-x: auto;
+  scrollbar-width: none;
   border-bottom: 1px solid var(--rule-2);
+}
+
+.tab-list::-webkit-scrollbar {
+  display: none;
 }
 
 .tab {
   min-height: 40px;
+  padding: 0 10px;
   font-size: 0.84rem;
   font-weight: 500;
+  white-space: nowrap;
   color: var(--ink-2);
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
@@ -3748,7 +3745,7 @@ body[data-motion='reduced'] .logo-chip {
 
 .tab[aria-selected='true'] {
   color: var(--ink);
-  border-bottom-color: var(--ink);
+  border-bottom-color: var(--brass);
 }
 
 .tab-panel {
@@ -3764,8 +3761,10 @@ body[data-motion='reduced'] .logo-chip {
 .help-item h3,
 .codex-name {
   margin: 0 0 4px;
-  font-size: 0.95rem;
-  font-weight: 600;
+  font-family: var(--display);
+  font-size: 1.02rem;
+  font-weight: 560;
+  font-variation-settings: 'SOFT' 100;
   line-height: 1.3;
   color: var(--ink);
 }
@@ -3828,7 +3827,7 @@ body[data-motion='reduced'] .logo-chip {
 .codex-hazard {
   box-shadow:
     0 0 0 1.5px var(--ink),
-    0 0 0 3.5px #8b262f;
+    0 0 0 3.5px var(--crimson);
 }
 
 .codex-intro {
@@ -3845,7 +3844,15 @@ body[data-motion='reduced'] .logo-chip {
   font-family: var(--body);
   font-size: 0.8rem;
   font-weight: 500;
-  color: var(--green);
+  color: var(--green-deep);
+}
+
+/* A round's quotas are points, not prices. */
+.round-item .codex-price {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
 }
 
 .round-list {
@@ -3869,10 +3876,11 @@ body[data-motion='reduced'] .logo-chip {
   left: 0;
   top: 8px;
   font-family: var(--display);
-  font-size: 1.15rem;
-  font-weight: 300;
+  font-size: 1.2rem;
+  font-style: italic;
+  font-weight: 400;
   line-height: 1;
-  color: var(--ink-3);
+  color: var(--brass);
 }
 
 /* Records and end of Contract */
@@ -3904,107 +3912,120 @@ body[data-motion='reduced'] .logo-chip {
   color: var(--ink);
 }
 
+/* A new record is framed: a gilt hairline and the word new. */
 .stat.is-fresh {
-  background: var(--green-tint);
-  border-color: var(--green);
-}
-
-.stat.is-fresh dd {
-  color: var(--green-deep);
+  border-color: var(--gilt);
 }
 
 .stat.is-fresh dt::after {
   content: ' · new';
-  color: var(--green);
+  color: var(--brass-deep);
 }
 
 .end-headline {
   margin: 0;
-  font-size: 1.75rem;
-  font-weight: 600;
-  line-height: 1.15;
+  font-family: var(--display);
+  font-size: 1.3rem;
+  font-style: italic;
+  font-weight: 460;
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 1;
+  line-height: 1.2;
+  text-align: center;
 }
 
 .end-lost .end-headline {
-  color: var(--vermilion);
+  color: var(--crimson-ink);
 }
 
 .end-detail {
   margin: 0;
   font-size: 0.88rem;
+  text-align: center;
   color: var(--ink-2);
 }
 
+/* The curator's note: a tip set off by a gilt rule, not a box. */
 .end-hint {
-  margin: 0;
-  padding: 8px 10px;
+  margin: 2px 0;
+  padding: 2px 0 2px 12px;
   font-size: 0.84rem;
-  line-height: 1.45;
-  color: var(--ink);
-  background: var(--brass-tint);
-  border-radius: var(--radius);
+  line-height: 1.5;
+  color: var(--ink-2);
+  border-left: 2px solid var(--gilt);
 }
 
 .end-hint strong {
-  font-weight: 600;
-  color: var(--brass-deep);
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 560;
+  color: var(--ink);
 }
 
 .end-actions .btn-wide {
   flex-basis: 100%;
 }
 
-/* Contract victory uses the same rail lighting and engraved marquee as Pause. */
-.modal-end.is-won {
-  background: radial-gradient(ellipse at center, rgb(19 14 7 / 0.72), rgb(8 6 2 / 0.92));
-}
-
-.modal-end.is-won .modal {
+/*
+ * The end of a run, either way: a placard between two rails, its title centred. A win's rails are
+ * gilt and its score gold leaf; a loss turns the rails crimson.
+ */
+.modal-end .modal {
+  --rail: var(--gilt);
   width: min(100%, 424px);
   background:
-    linear-gradient(transparent, var(--gilt) 25% 75%, transparent) left center / 2px 94% no-repeat,
-    linear-gradient(transparent, var(--gilt) 25% 75%, transparent) right center / 2px 94% no-repeat,
+    linear-gradient(transparent, var(--rail) 25% 75%, transparent) left center / 2px 94% no-repeat,
+    linear-gradient(transparent, var(--rail) 25% 75%, transparent) right center / 2px 94% no-repeat,
     radial-gradient(ellipse at top, #2b261e, #140f09 72%);
   border: 1px solid var(--hair-2);
 }
 
-.modal-end.is-won .twist::before,
-.modal-end.is-won .twist::after {
+.modal-end.is-lost .modal {
+  --rail: rgb(139 38 47 / 0.9);
+}
+
+.modal-end .twist::before,
+.modal-end .twist::after {
   display: none;
 }
 
-.modal-end.is-won .modal-head {
+.modal-end .modal-head {
   justify-content: center;
-  padding: 20px 16px 0;
+  padding: 22px 16px 0;
   border: 0;
-}
-
-.modal-end.is-won .modal-title {
-  font: 540 clamp(2.15rem, 8vw, 3rem) / 1.2 var(--display);
-  font-variation-settings:
-    'SOFT' 100,
-    'WONK' 1;
-  letter-spacing: 0.02em;
-  color: #efe5d1;
-  text-shadow:
-    0 2px 0 rgb(38 30 21 / 0.85),
-    0 6px 14px rgb(0 0 0 / 0.5);
-}
-
-.modal-end .end-won {
-  gap: 12px;
-  padding: 4px clamp(14px, 4vw, 24px) 18px;
-}
-
-.end-won .end-detail {
   text-align: center;
 }
 
-.end-won .stat-grid {
+.modal-end .modal-title {
+  font: 520 clamp(2.15rem, 8vw, 3rem) / 1.15 var(--display);
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 1;
+  letter-spacing: 0.01em;
+  color: #efe5d1;
+  text-shadow: 0 2px 0 rgb(38 30 21 / 0.85);
+}
+
+.modal-end .modal-title::after {
+  width: 40px;
+  margin: 12px auto 0;
+}
+
+.modal-end.is-lost .modal-title::after {
+  background: var(--crimson);
+}
+
+.modal-end .end {
+  gap: 12px;
+  padding: 8px clamp(14px, 4vw, 24px) 20px;
+}
+
+.end .stat-grid {
   gap: 0 16px;
 }
 
-.end-won .stat {
+.end .stat {
   min-width: 0;
   padding: 8px 2px;
   background: transparent;
@@ -4013,18 +4034,19 @@ body[data-motion='reduced'] .logo-chip {
   border-radius: 0;
 }
 
-.end-won .stat dt {
+.end .stat dt {
   font: 500 0.68rem/1.3 var(--mono);
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
-.end-won .stat dd {
+.end .stat dd {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-.end-won .stat:first-child {
+/* The score: the run's figure, in a frame of its own. */
+.end .stat:first-child {
   grid-column: 1 / -1;
   padding: 11px 8px;
   text-align: center;
@@ -4034,13 +4056,21 @@ body[data-motion='reduced'] .logo-chip {
   box-shadow: inset 0 1px rgb(237 218 171 / 0.2);
 }
 
-.end-won .stat:first-child dd {
+.end .stat:first-child dd {
   font: 560 clamp(1.6rem, 6.6vw, 2.4rem) / 1.2 var(--display);
   font-variant-numeric: lining-nums tabular-nums;
+  color: var(--ink);
+}
+
+.end-won .stat:first-child dd {
   color: #edd59a;
 }
 
-.end-won .stat:nth-child(2) {
+.end-lost .stat:first-child {
+  border-color: rgb(139 38 47 / 0.7);
+}
+
+.end .stat:nth-child(2) {
   grid-column: 1 / -1;
   display: flex;
   align-items: baseline;
@@ -4048,29 +4078,26 @@ body[data-motion='reduced'] .logo-chip {
   gap: 8px;
 }
 
-.end-won .stat:nth-child(2) dd {
-  color: #a9cefa;
-}
-
-.end-won .end-actions {
+.end .end-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.end-won .btn-wide {
+.end .btn-wide {
   grid-column: 1 / -1;
 }
 
-.end-won .pause-chip {
+.end .pause-chip {
   min-height: 44px;
 }
 
-.modal-end.is-lost .modal {
-  border-top: 4px solid var(--vermilion);
-}
-
-/* Banners: a stamped enamel plate over the board. */
-/* Panel-free Concept 3 level announcement: spinning brass number coin + rail beams + ALL-CAPS ping-pong flip. */
+/*
+ * Banners: the caption under a painting. A numbered medallion over the title of the work, set in
+ * the serif's italic between two gilt hairlines. The title turns over letter by letter, as the
+ * band does, and shows its gilt back on the way; the medallion turns with it. A round's medallion
+ * is umber with a gilt bezel, a cleared round's is plaster, a won run's is gold leaf and a lost
+ * one's is a crimson wax seal.
+ */
 .banner {
   position: fixed;
   left: 0;
@@ -4082,6 +4109,12 @@ body[data-motion='reduced'] .logo-chip {
   padding: 0 14px;
   transform: translateY(-50%);
   cursor: pointer;
+  /* The colour each letter settles to. */
+  --settle: var(--ink);
+}
+
+.banner-lost {
+  --settle: var(--crimson-ink);
 }
 
 .banner.is-leaving {
@@ -4093,11 +4126,12 @@ body[data-motion='reduced'] .logo-chip {
   width: min(100%, 620px);
   display: grid;
   justify-items: center;
-  gap: 12px;
+  gap: 10px;
   perspective: 960px;
   animation: rise-in 0.28s var(--ease-out);
 }
 
+/* A shadow under the caption, so it reads over the board: umber, not a glow. */
 .banner-c3::before {
   content: '';
   position: absolute;
@@ -4105,8 +4139,8 @@ body[data-motion='reduced'] .logo-chip {
   z-index: -1;
   background: radial-gradient(
     ellipse 58% 54% at 50% 50%,
-    rgb(11 7 4 / 0.78) 0%,
-    rgb(11 7 4 / 0.28) 58%,
+    rgb(16 12 8 / 0.8) 0%,
+    rgb(16 12 8 / 0.3) 58%,
     transparent 100%
   );
   pointer-events: none;
@@ -4130,7 +4164,7 @@ body[data-motion='reduced'] .logo-chip {
   transition: transform 0.54s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.banner-coin.is-red {
+.banner-coin.is-turned {
   transform: rotateY(180deg);
 }
 
@@ -4140,38 +4174,45 @@ body[data-motion='reduced'] .logo-chip {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-family: var(--mono);
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: #ffffff;
-  border: 3px solid var(--brass);
+  font-family: var(--display);
+  font-size: 1.2rem;
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
+  color: var(--ink);
+  border: 2px solid var(--brass);
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.6);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
 
-.banner-coin-face.is-blue {
-  background: radial-gradient(circle at 34% 28%, #75a8e3 0%, #2664aa 72%, #093667 100%);
-  box-shadow: 0 8px 18px rgb(0 0 0 / 0.68);
+.banner-coin-face.is-front {
+  background: radial-gradient(circle at 34% 28%, #463b2e 0%, #241e17 72%, #15110c 100%);
   transform: translateZ(1.5px);
 }
 
-.banner-coin-face.is-red {
-  background: radial-gradient(circle at 34% 28%, #e99980 0%, #bf6147 72%, #7b3521 100%);
-  box-shadow: 0 8px 18px rgb(0 0 0 / 0.68);
+/* The back of every medallion is gold leaf. */
+.banner-coin-face.is-back {
+  color: var(--on-metal);
+  background: radial-gradient(circle at 34% 28%, #f1dea6 0%, #c9a45c 70%, #8a6a35 100%);
+  border-color: #8a6a35;
   transform: rotateY(180deg) translateZ(1.5px);
 }
 
-.banner-clear .banner-coin-face.is-blue {
-  border-color: #accf81;
+.banner-clear .banner-coin-face.is-front {
+  color: var(--on-metal);
+  background: radial-gradient(circle at 34% 28%, #fbf6ec 0%, #ddd3c1 70%, #b1a58f 100%);
+  border-color: var(--brass);
 }
 
-.banner-won .banner-coin-face.is-blue {
-  background: radial-gradient(circle at 34% 28%, #eadea1 0%, #c7a15a 72%, #765621 100%);
-  color: #16110a;
+.banner-won .banner-coin-face.is-front {
+  color: var(--on-metal);
+  background: radial-gradient(circle at 34% 28%, #f1dea6 0%, #c9a45c 70%, #8a6a35 100%);
+  border-color: #8a6a35;
 }
 
-.banner-lost .banner-coin-face.is-blue {
-  border-color: #e3867b;
+.banner-lost .banner-coin-face.is-front {
+  background: radial-gradient(circle at 36% 30%, #b2444c 0%, #8b262f 64%, #5a141b 100%);
+  border-color: #5a141b;
 }
 
 .banner-beam-row {
@@ -4179,54 +4220,52 @@ body[data-motion='reduced'] .logo-chip {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
 }
 
 .banner-beam {
-  height: 2.5px;
-  border-radius: 999px;
-  transition:
-    filter 0.2s ease,
-    box-shadow 0.2s ease;
+  height: 1px;
+  transition: opacity 0.2s ease;
+  opacity: 0.75;
 }
 
 .banner-beam.is-left {
-  background: linear-gradient(90deg, rgb(109 168 217 / 0.08), #76a8e3);
-  box-shadow: none;
+  background: linear-gradient(90deg, transparent, var(--brass));
 }
 
 .banner-beam.is-right {
-  background: linear-gradient(90deg, #e59076, rgb(217 129 94 / 0.08));
-  box-shadow: none;
+  background: linear-gradient(90deg, var(--brass), transparent);
 }
 
 .banner-beam.is-pulse {
-  filter: brightness(1.6);
+  opacity: 1;
 }
 
 .banner-word {
   display: inline-flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.045em;
   font-family: var(--display);
-  font-size: clamp(1.45rem, 6.2vw, 2.55rem);
-  font-weight: 800;
-  line-height: 1.06;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-size: clamp(1.8rem, 7.6vw, 3rem);
+  font-style: italic;
+  font-weight: 480;
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 1;
+  line-height: 1.1;
+  letter-spacing: 0.005em;
   perspective: 900px;
 }
 
 .banner-ltr {
   display: inline-block;
-  color: #fcf7f0;
-  text-shadow: 0 10px 26px rgb(0 0 0 / 0.9);
+  color: var(--settle);
+  text-shadow: 0 6px 20px rgb(0 0 0 / 0.85);
   transform-origin: 50% 50%;
 }
 
 .banner-ltr.is-space {
-  width: 0.36em;
+  width: 0.26em;
 }
 
 .banner-ltr.sweep-ltr {
@@ -4237,63 +4276,57 @@ body[data-motion='reduced'] .logo-chip {
   animation: banner-flip-rtl var(--dur, 420ms) cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) both;
 }
 
+/* Out: each letter turns over to its gilt back. */
 @keyframes banner-flip-ltr {
   0% {
     transform: rotateY(0deg) scale(1);
-    color: #6da8d9;
-    text-shadow: 0 10px 24px rgb(0 0 0 / 0.9);
+    color: var(--settle);
   }
   46% {
-    transform: rotateY(90deg) scale(1.12);
-    color: #6da8d9;
+    transform: rotateY(90deg) scale(1.08);
+    color: var(--settle);
   }
   54% {
-    transform: rotateY(270deg) scale(1.12);
-    color: #d9815e;
-    text-shadow: 0 10px 24px rgb(0 0 0 / 0.9);
+    transform: rotateY(270deg) scale(1.08);
+    color: var(--gold);
   }
   100% {
     transform: rotateY(360deg) scale(1);
-    color: #d9815e;
-    text-shadow: 0 10px 24px rgb(0 0 0 / 0.9);
+    color: var(--gold);
   }
 }
 
+/* And back: the face comes round again and settles. */
 @keyframes banner-flip-rtl {
   0% {
     transform: rotateY(0deg) scale(1);
-    color: #d9815e;
-    text-shadow: 0 10px 24px rgb(0 0 0 / 0.9);
+    color: var(--gold);
   }
   46% {
-    transform: rotateY(-90deg) scale(1.12);
-    color: #d9815e;
+    transform: rotateY(-90deg) scale(1.08);
+    color: var(--gold);
   }
   54% {
-    transform: rotateY(-270deg) scale(1.12);
-    color: #6da8d9;
-    text-shadow: 0 10px 24px rgb(0 0 0 / 0.9);
+    transform: rotateY(-270deg) scale(1.08);
+    color: var(--settle);
   }
   100% {
     transform: rotateY(-360deg) scale(1);
-    color: #fcf7f0;
-    text-shadow: 0 10px 26px rgb(0 0 0 / 0.9);
+    color: var(--settle);
   }
 }
 
 .banner-peek {
   max-width: min(92vw, 420px);
-  padding: 5px 12px;
-  border-radius: 999px;
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  padding: 6px 14px;
+  border-radius: 4px;
+  font-family: var(--display);
+  font-size: 0.9rem;
+  font-style: italic;
   text-align: center;
-  color: #ecd695;
-  background: rgb(18 13 7 / 0.9);
-  border: 1px solid rgb(223 180 89 / 0.44);
+  color: var(--ink);
+  background: rgb(24 20 15 / 0.94);
+  border: 1px solid var(--gilt);
   opacity: 0;
   transform: translateY(-6px);
   pointer-events: none;
@@ -4323,20 +4356,22 @@ body[data-motion='reduced'] .banner-coin {
   }
 }
 
+/* A toast is a wall label: a line of ink on a placard with a gilt rule at its left. */
 .toast {
   position: fixed;
   left: 50%;
   bottom: calc(96px + env(safe-area-inset-bottom));
   z-index: 9;
   max-width: min(92vw, 420px);
-  padding: 10px 14px;
+  padding: 10px 14px 10px 13px;
   font-size: 0.86rem;
   font-weight: 500;
   line-height: 1.4;
   color: var(--ink);
-  background: var(--card);
-  border: 1px solid var(--hair);
-  border-radius: var(--radius);
+  background: rgb(30 26 20 / 0.97);
+  border: 1px solid var(--hair-2);
+  border-left: 2px solid var(--gilt);
+  border-radius: 4px;
   box-shadow: var(--float);
   transform: translateX(-50%);
   animation: toast-in 0.2s var(--ease-out);
@@ -4500,7 +4535,7 @@ body[data-phase='mint'] .bin-label {
   bottom: 0;
   height: 2px;
   width: var(--level-pct, 0%);
-  background: linear-gradient(90deg, #6da8d9, #edd59a);
+  background: linear-gradient(90deg, var(--brass), var(--brass-deep));
   box-shadow: none;
   transition: width 0.35s var(--ease-out);
   pointer-events: none;
@@ -5192,25 +5227,9 @@ body[data-phase='mint'] .bin-label {
   gap: 10px;
 }
 
-/* Back from an absence. */
-/* While You Were Away — Twin-Rail Split Console + Optical Glass Vault */
-.modal-scrim.modal-away {
-  background: radial-gradient(circle at 50% 48%, rgb(14 10 5 / 0.72), rgb(7 5 2 / 0.92));
-  backdrop-filter: blur(8px);
-}
-
+/* Back from an absence: a placard with a brass plaque screwed to it, the Mint's takings. */
 .modal-away .modal {
   width: min(100%, 420px);
-  padding: 0;
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  overflow: visible;
-}
-
-.modal-away .modal::before,
-.modal-away .modal::after {
-  display: none;
 }
 
 .modal-away .modal-head {
@@ -5225,63 +5244,48 @@ body[data-phase='mint'] .bin-label {
 }
 
 .away {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 20px 26px;
+  padding: 22px 22px 20px;
   text-align: center;
-  overflow: visible;
-}
-
-.away::before,
-.away::after {
-  content: '';
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  width: 3px;
-  border-radius: 3px;
-  pointer-events: none;
-}
-
-.away::before {
-  left: 0;
-  background: linear-gradient(180deg, transparent, #6da8d9 22%, #6da8d9 78%, transparent);
-  box-shadow: none;
-}
-
-.away::after {
-  right: 0;
-  background: linear-gradient(180deg, transparent, #d9815e 22%, #d9815e 78%, transparent);
-  box-shadow: none;
 }
 
 .away-head {
   display: grid;
-  gap: 5px;
+  gap: 8px;
   justify-items: center;
 }
 
 .away-kicker {
-  font-family: var(--display);
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.22em;
+  font-family: var(--body);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #d9ba7c;
+  color: var(--ink-2);
 }
 
 .away-hero {
   margin: 0;
   font-family: var(--display);
-  font-size: clamp(1.25rem, 4.8vw, 1.58rem);
-  font-weight: 800;
+  font-size: clamp(1.6rem, 6.4vw, 2rem);
+  font-style: italic;
+  font-weight: 460;
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 1;
   line-height: 1.1;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #fcf7f0;
-  text-shadow: 0 6px 16px rgb(0 0 0 / 0.85);
+  color: var(--ink);
+}
+
+.away-hero::after {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 1px;
+  margin: 12px auto 0;
+  background: var(--gilt);
 }
 
 .away-brass {
@@ -5290,24 +5294,24 @@ body[data-phase='mint'] .bin-label {
   justify-items: center;
   gap: 6px;
   padding: 14px 16px 12px;
-  background: linear-gradient(135deg, rgb(255 255 255 / 0.09), rgb(24 19 12 / 0.74));
-  border: 1px solid rgb(238 231 218 / 0.28);
-  border-radius: 12px;
+  background: linear-gradient(180deg, #2c261d, #1b1712);
+  border: 1px solid var(--gilt);
+  border-radius: 3px;
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.16),
-    0 12px 28px rgb(0 0 0 / 0.48);
-  backdrop-filter: blur(10px);
+    inset 0 1px 0 rgb(238 214 170 / 0.12),
+    0 10px 24px rgb(0 0 0 / 0.4);
 }
 
+/* Two brass screws hold the plaque. */
 .away-brass::before,
 .away-brass::after {
   content: '';
   position: absolute;
   top: 7px;
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: #a3b3c6;
+  background: radial-gradient(circle at 35% 30%, var(--brass-deep), #6d5732);
 }
 
 .away-brass::before {
@@ -5324,7 +5328,7 @@ body[data-phase='mint'] .bin-label {
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: rgb(242 235 224 / 0.65);
+  color: var(--ink-2);
 }
 
 .away-brass-row {
@@ -5347,8 +5351,7 @@ body[data-phase='mint'] .bin-label {
   font-size: clamp(2rem, 7vw, 2.55rem);
   font-weight: 400;
   line-height: 1.05;
-  color: #edd59a;
-  text-shadow: none;
+  color: var(--brass-deep);
 }
 
 .away-note {
@@ -5362,20 +5365,19 @@ body[data-phase='mint'] .bin-label {
   min-height: 48px;
   font-family: var(--display);
   font-size: 0.82rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--wall);
   background: var(--ink);
-  border: 1px solid rgb(255 255 255 / 0.24);
-  border-top-color: rgb(255 255 255 / 0.4);
+  border: 1px solid var(--ink);
   border-radius: 6px;
-  box-shadow: 0 10px 24px rgb(0 0 0 / 0.45);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.4);
 }
 
 .away-collect:hover:not(:disabled) {
   background: #fbf4e7;
-  border-color: rgb(255 255 255 / 0.44);
+  border-color: #fbf4e7;
 }
 
 /* ---------------------------------------------------------------- wider screens */
@@ -6037,8 +6039,9 @@ body[data-phase='mint'] .bin-label {
 }
 
 .peg-insp-name {
-  font: 700 0.82rem/1.15 var(--body);
-  color: #ffffff;
+  font: 560 0.94rem/1.15 var(--display);
+  font-variation-settings: 'SOFT' 100;
+  color: var(--ink);
 }
 
 .peg-insp-tag {
@@ -6070,8 +6073,8 @@ body[data-phase='mint'] .bin-label {
 }
 
 .peg-insp-close:hover {
-  color: #ffffff;
-  border-color: rgb(255 255 255 / 0.45);
+  color: var(--ink);
+  border-color: var(--gilt);
 }
 
 .peg-insp-summary,
@@ -6140,9 +6143,6 @@ body[data-phase='mint'] .bin-label {
 .place-line .item-art {
   width: 28px;
   height: 28px;
-}
-.end-hint {
-  border: 1px solid rgb(193 159 102 / 0.24);
 }
 
 /* The shop occupies the board's grid cell until a part needs placing or the round starts. */
@@ -6236,7 +6236,10 @@ body[data-phase='mint'] .bin-label {
   }
 }
 
-/* Tutorial: one step at a time, a moving figure over a title and a few sentences. */
+/*
+ * Tutorial: one step at a time. The figure hangs in a frame (a gilt hairline, an umber mat) and
+ * the words under it are its wall label: a number, the title in italic, a few sentences.
+ */
 .tutorial {
   gap: 16px;
 }
@@ -6244,6 +6247,13 @@ body[data-phase='mint'] .bin-label {
   display: grid;
   place-items: center;
   min-height: 200px;
+  padding: 12px;
+  background: radial-gradient(ellipse 80% 70% at 50% 0%, #2a241c, var(--paper) 75%);
+  border: 1px solid var(--gilt-faint);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 5px var(--paper),
+    inset 0 0 0 6px rgb(193 159 102 / 0.16);
 }
 /* Room for the longest step, so Back and Next stay put as the text changes. */
 .tut-live {
@@ -6255,14 +6265,22 @@ body[data-phase='mint'] .bin-label {
   height: auto;
 }
 .tut-count {
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-family: var(--mono);
-  font-size: 0.75rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .tut-title {
-  margin: 4px 0 8px;
-  font-size: 1.1rem;
-  font-weight: 500;
+  margin: 6px 0 8px;
+  font-family: var(--display);
+  font-size: 1.35rem;
+  font-style: italic;
+  font-weight: 480;
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 1;
+  line-height: 1.2;
 }
 .tut-text {
   margin: 0;
@@ -6286,7 +6304,7 @@ body[data-phase='mint'] .bin-label {
   background: var(--hair-2);
 }
 .tut-dot.is-on {
-  background: var(--gold);
+  background: var(--ink);
 }
 .tut-shelf {
   display: grid;
@@ -6300,6 +6318,11 @@ body[data-phase='mint'] .bin-label {
   gap: 4px;
   text-align: center;
   font-size: 0.8rem;
+}
+.tut-item b {
+  font-family: var(--display);
+  font-size: 0.9rem;
+  font-weight: 560;
 }
 .tut-item .item-art {
   width: 56px;
@@ -6774,7 +6797,11 @@ body[data-phase='mint'] .bin-label {
 }
 
 .pause-rule {
-  font-size: 0.82rem;
+  display: block;
+  margin-top: 10px;
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 0.92rem;
   color: var(--ink-2);
 }
 

@@ -368,7 +368,7 @@ models are built in `app/models.ts`, so `ui` imports only `core`.
 | `mint.ts`        | The Mint: bank, rate and level bar on top; under the board the rack (drag a chip onto one of its tier, or tap one then the other, to merge), Buy chip, Merge, an upgrades drawer and the Contract button; the return screen's body                                                                                                                 |
 | `modal.ts`       | Dialog stack: focus in and back, Tab kept inside, Escape closes; `confirm()` for replace and abandon                                                                                                                                                                                                                                               |
 | `screens.ts`     | Dialog bodies: settings, help with a codex of parts, relics and rounds, records, pause, and the end of a Contract with stats and a tip                                                                                                                                                                                                             |
-| `announce.ts`    | Round intro banners, settle stamps (Round cleared, Out of drops, Contract complete) and toasts                                                                                                                                                                                                                                                     |
+| `announce.ts`    | Round intro banners, settle stamps (Cleared, Out of drops, Run complete) as captions with a turning medallion, and toasts                                                                                                                                                                                                                          |
 | `screenFlash.ts` | Tints the screen in a face colour from one edge during a crossing (multiplied, like ink)                                                                                                                                                                                                                                                           |
 
 `styles.css` holds the whole look: a dark gallery round a painted sky (design-log.md, "A painted
@@ -383,6 +383,9 @@ the `--cobalt` tokens) for chips and the falling face, the earth (terracotta, th
 tokens) for multiplier and the rising face, apple green for money and go, brass for the Mint's
 currency and relics, gold leaf for what a drop pays, crimson for danger. The faces appear where
 they mean a face, never as decoration.
+Every dialog is a placard (umber, gilt twist, a serif title over a short gilt rule); the name of
+a work (a round, a tutorial step, Paused) is set in the serif's italic, banners included; a lost
+run's placard turns its gilt crimson (design-log.md, "Dialogs as placards, banners as captions").
 
 Controls are at least 44 px and keyboard play works throughout (GDD §8): Space (or a tap on the
 board) stops the drop meter or skips, arrows choose a socket (or the Mint's chute), Enter places,

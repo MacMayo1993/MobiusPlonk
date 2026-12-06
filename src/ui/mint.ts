@@ -115,7 +115,7 @@ export interface AwayModel {
 export function awayBody(model: AwayModel, onCollect: () => void): HTMLElement {
   const body = el('div', 'modal-body away');
   const head = el('div', 'away-head');
-  head.append(el('div', 'away-kicker', model.away), el('h2', 'away-hero', 'WHILE YOU WERE AWAY'));
+  head.append(el('div', 'away-kicker', model.away), el('h2', 'away-hero', 'While you were away'));
   const amount = el('div', 'away-brass');
   const amountVal = el('strong', 'away-brass-val', `+${model.brass}`);
   amount.append(el('span', 'away-brass-label', 'Mint Collected'), el('div', 'away-brass-row'));

@@ -6,6 +6,36 @@ two disagree.
 
 ## 2026-12-06
 
+### Dialogs as placards, banners as captions
+
+The painted sky reached the board and the HUD but not the words around them: pause and the
+return screen still stood between a blue rail and a red one, banners swept every title from
+cobalt to vermilion and back on a blue-and-red coin, a lost run was a vermilion bar, and the
+tutorial drew its board in the old neon shades. Every text surface now follows the gallery.
+
+- **A dialog is a placard.** Umber, lit a little from above as if by a picture light, framed by
+  the gilt twist, its title in Fraunces with a short gilt rule under it. Pause and the return
+  screen are placards too, not panes between face-coloured rails.
+- **The name of a work is italic.** A round's name on its banner, a tutorial step, Paused, While
+  you were away and the settings' group names are set in Fraunces italic, as a title is on a
+  wall label. Banner titles are no longer forced into capitals.
+- **Banners are captions.** A numbered medallion over the title, between two gilt hairlines.
+  The title still turns over letter by letter, like the band, but its back is gilt, not the
+  other face; the medallion turns with it to its gold-leaf back. A round's medallion is umber with
+  a gilt bezel, a cleared round's is plaster, a won run's gold leaf and a lost run's a crimson wax
+  seal.
+- **Both ends of a run share one placard.** A win keeps gilt rails and a gold-leaf score. A loss
+  gets the same layout with crimson rails, a crimson rule under Run over and its cause in crimson
+  italic. The tip is a curator's note set off by a gilt rule, not a box.
+- **The tutorial hangs its figures in frames.** Each figure sits in a gilt-and-umber mat, drawn on
+  graphite glass with steel pins, rails and discs in the cabinet's own pigments, and the words
+  under it are its label.
+- **Colour still means one thing.** A new record is framed in gilt (it was green, which is
+  money); a switch that is on is plaster, as a chosen segment is; quotas in the codex are points
+  in ink, not prices in green; Abandon is crimson, not terracotta; the Mint's level bar is brass.
+- **How to play fits a phone.** Its eight tabs keep their width and the row scrolls sideways,
+  instead of squeezing the names into one another.
+
 ### A painted sky, not a neon void
 
 The two faces had stopped meaning anything because they were everywhere: cobalt and vermilion
@@ -51,8 +81,9 @@ Still to come, roughly in order of impact:
   Mint idles in a long afternoon.
 - **Soft objects.** Under reduced-motion rules: a bin sags under a big payout, the drop total
   drips into its bin, the meter's red zones droop like wax.
-- **Placards and catalogue.** The HUD as gallery labels, a Contract's end screen as a catalogue
-  page, the codex as a catalogue raisonné, seals as wax.
+- **Placards and catalogue.** The HUD as gallery labels, the codex as a catalogue raisonné,
+  seals as wax. (Dialogs, banners and end screens became placards and captions; see "Dialogs as
+  placards, banners as captions".)
 - **Hazards as holes in the picture.** A Rift cut through to the sky behind the board; a Black
   Hole as an eclipse.
 
