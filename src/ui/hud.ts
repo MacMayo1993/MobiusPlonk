@@ -378,6 +378,8 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
     },
     update(model) {
       plateNo.textContent = model.plate;
+      plateRing.classList.toggle('is-staged', model.plate.includes('.'));
+      plateRing.title = model.plateLabel;
       plateLabel.textContent = model.plateLabel;
       title.textContent = model.title;
       badge.hidden = model.rule === null;

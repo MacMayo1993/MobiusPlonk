@@ -1,5 +1,6 @@
 import {
-  ECONOMY,
+  STAGES,
+  stageQuota,
   formatMilli,
   HAZARD_IDS,
   HAZARDS,
@@ -262,21 +263,21 @@ function steps(colours: TutorialColours): Step[] {
     },
     {
       title: 'Clear the quota',
-      text: `Hit the quota in ${ECONOMY.dropsPerRound} drops. Clear all ${ROUNDS.length} rounds to win.`,
+      text: `Beat Opening, Raise and Showdown with 2, 3 and 4 drops. Shop after Showdown. Clear all ${ROUNDS.length} rounds to win.`,
       figure: () =>
         figure(
           text(20, 40, 'Quota', MUTED, 9, 'start') +
-            text(220, 40, first.quota.toLocaleString('en-US'), INK, 9, 'end') +
+            text(220, 40, stageQuota(first.quota, 1, 1).toLocaleString('en-US'), INK, 9, 'end') +
             `<rect x="20" y="48" width="200" height="10" rx="5" fill="none" stroke="${MUTED}"/>` +
             `<rect x="20" y="48" width="0" height="10" rx="5" fill="${GOLD}"><animate attributeName="width" values="0;60;60;120;120;200;200" keyTimes="0;0.15;0.3;0.45;0.6;0.75;1" dur="4s" repeatCount="indefinite"/></rect>` +
             Array.from(
-              { length: ECONOMY.dropsPerRound },
+              { length: STAGES[1].drops },
               (_, i) =>
                 `<rect x="${78 + i * 18}" y="78" width="12" height="18" rx="3" fill="${INK}"><animate attributeName="opacity" values="1;1;0.2;0.2" keyTimes="0;${(0.15 + i * 0.3).toFixed(2)};${(0.16 + i * 0.3).toFixed(2)};1" dur="4s" repeatCount="indefinite"/></rect>`,
             ).join('') +
             text(120, 112, 'drops', MUTED, 8) +
-            text(120, 136, 'quota reached: round cleared', GOLD, 9),
-          'The quota bar fills with each drop until the round is cleared, with drops to spare.',
+            text(120, 136, 'opening cleared → raise', GOLD, 9),
+          'The quota bar fills with each drop until the stage is cleared, with drops to spare.',
         ),
     },
   ];

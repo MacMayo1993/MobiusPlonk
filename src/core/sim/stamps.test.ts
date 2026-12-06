@@ -134,7 +134,10 @@ describe('stamps in a drop', () => {
 
 describe('stamps in a run', () => {
   const workshop = (): RunState => {
-    const won = step({ ...startContract(5), roundScore: 1_000_000 }, { type: 'launch', at: 500 });
+    const won = step(
+      { ...startContract(5), stage: 3 as const, roundScore: 1_000_000 },
+      { type: 'launch', at: 500 },
+    );
     expect(won.state.phase).toBe('workshop');
     return { ...won.state, cash: 40 };
   };

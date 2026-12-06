@@ -211,6 +211,7 @@ describe('parts that wear out', () => {
         { pegId: left.id, part: 'ledgerPeg' },
         { pegId: crucible.id, part: 'crucible' },
       ],
+      stage: 3 as const,
       roundScore: 100_000,
     };
     const result = step(state, { type: 'launch', at: 500 });
@@ -332,6 +333,7 @@ describe('Abacus Peg', () => {
         { pegId: 0, part: 'abacusPeg' },
         { pegId: 1, part: 'abacusPeg' },
       ],
+      stage: 3 as const,
       roundScore: 499,
     };
     const launch = { type: 'launch', at: 40 } as const;
@@ -376,7 +378,7 @@ describe('Jackpot Peg', () => {
     const state = startContract(3);
     const memory = simulateDrop({ ...input, seed: 1 }).memory;
     const clear = step(
-      { ...state, boardMemory: memory, roundScore: 500 },
+      { ...state, boardMemory: memory, stage: 3 as const, roundScore: 500 },
       { type: 'launch', at: 500 },
     );
     expect(clear.state.phase).toBe('workshop');

@@ -20,7 +20,7 @@ export const RELICS = {
   twinHopper: {
     name: 'Twin Hopper',
     price: 8,
-    summary: 'Last drop of each round → launch 2 discs.',
+    summary: 'Last drop of each stage → launch 2 discs.',
     params: { discs: 2 },
   },
   brassResonance: {
@@ -44,7 +44,7 @@ export const RELICS = {
   extraToken: {
     name: 'Extra Token',
     price: 9,
-    summary: 'Each later round → +1 drop.',
+    summary: 'Each later stage → +1 drop.',
     params: { drops: 1 },
   },
   steadyHand: {

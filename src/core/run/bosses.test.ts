@@ -52,8 +52,8 @@ describe('boss rounds', () => {
 
   it('pay a bounty on top of the clear', () => {
     const seed = seedWith('blank');
-    const before = { ...startContract(seed), round: 5, roundScore: 999_999 };
-    const after = { ...startContract(seed), round: 4, roundScore: 999_999 };
+    const before = { ...startContract(seed), round: 5, stage: 3 as const, roundScore: 999_999 };
+    const after = { ...startContract(seed), round: 4, stage: 3 as const, roundScore: 999_999 };
     const meterSafe = (s: RunState) => {
       const zones = meterFor(s).zones;
       for (let at = 0; at <= AIM.span; at++)

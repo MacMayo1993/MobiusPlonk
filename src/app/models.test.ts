@@ -76,12 +76,12 @@ describe('hudModel', () => {
       status: '',
     });
     expect(aiming).toMatchObject({
-      plate: 'R1',
+      plate: 'R1.1',
       plateOf: 'of 10',
-      plateLabel: 'Round 1 of 10',
+      plateLabel: 'Round 1 of 10, stage 1 of 3',
       title: 'First Contact',
-      dropsLeft: 5,
-      dropsTotal: 5,
+      dropsLeft: 2,
+      dropsTotal: 2,
     });
     const workshop = hudModel({
       run: inWorkshop(),
@@ -214,7 +214,7 @@ describe('end of a Contract', () => {
 
   it('summarises a save for the Continue button', () => {
     expect(savedSummary(startContract(1))).toBe(
-      `Round 1 · First Contact · $${ECONOMY.startingCash}`,
+      `Round 1 · First Contact · Opening · $${ECONOMY.startingCash}`,
     );
     expect(savedSummary(inWorkshop())).toMatch(/^Workshop before Round 2/);
   });

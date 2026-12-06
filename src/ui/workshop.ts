@@ -42,6 +42,7 @@ export interface WorkshopModel {
   readonly draftTaken: boolean;
   readonly shop: readonly (CardModel | null)[];
   readonly rerollCost: number;
+  readonly picksLeft: number | null;
   readonly canReroll: boolean;
   readonly canUndo: boolean;
   readonly startLabel: string;
@@ -188,7 +189,10 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   const cashDisplay = el('div', 'ws-cash');
   cashDisplay.setAttribute('aria-label', 'Current cash');
   const head = el('header', 'ws-head');
-  head.append(titleLine, cashDisplay);
+  const heading = el('div', 'ws-head-text');
+  const targets = el('p', 'ws-brief');
+  heading.append(titleLine, targets);
+  head.append(heading, cashDisplay);
 
   // Classic Balatro left action column: big Red START ROUND, Green Reroll ($3 -> $4 -> $5...), Undo.
   const start = button('Start', 'btn ws-start', () => handlers.onStart());
@@ -325,6 +329,11 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
       const fresh = !model || model.heading !== next.heading;
       model = next;
       levelHeading.textContent = next.heading;
+      targets.textContent = next.brief;
+      shopTitle.textContent =
+        next.picksLeft === null
+          ? 'Shop'
+          : `Shop · ${next.picksLeft} paid ${next.picksLeft === 1 ? 'pick' : 'picks'} left`;
       cashDisplay.textContent = money(next.cash);
       draftTitle.replaceChildren(
         'Free draft',
