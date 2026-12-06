@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {
   DISCS,
   RELICS,
+  STAMPS,
   type Cabinet,
   type Face,
   type LedgerEvent,
@@ -253,15 +254,18 @@ export function createDirector(options: DirectorOptions): Director {
           (event.part !== null && event.part !== 'blackHole') || event.hazard !== undefined;
         // A strike knocks the peg away from the disc; a pass through an open peg does not.
         const knock = event.passed ? undefined : (discs.positionOf(event.discId) ?? undefined);
-        if (event.rim) {
+        const goldCash = event.stamp === 'goldLeaf' ? STAMPS.goldLeaf.params.cash : 0;
+        if (goldCash && !calm) popups.goldHit(view.pegPosition(event.pegId), goldCash);
+        if (event.rim && !goldCash) {
           view.glintSteel(event.pegId, event.face, event.rim);
           if (!calm) popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
           break;
         }
         view.flashPeg(
           event.pegId,
-          calm ? (part ? 0.65 : 0.24) : part ? 1.5 : 1,
+          goldCash ? 1.6 : calm ? (part ? 0.65 : 0.24) : part ? 1.5 : 1,
           calm ? undefined : knock,
+          goldCash ? STAMP_COLORS.goldLeaf : undefined,
         );
         if (calm) {
           sparks(contactPoint(event.pegId, event.discId), FACE_GLOW[event.face], part ? 6 : 3, 0.8);
@@ -278,7 +282,7 @@ export function createDirector(options: DirectorOptions): Director {
           const at = contactPoint(event.pegId, event.discId);
           sparks(at, view.pegGlow(event.pegId), part ? 20 : 7, part ? 1.8 : 1.1);
         }
-        popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
+        popups.score(view.pegPosition(event.pegId), event.ops, event.cash - goldCash);
         if (event.echoed) {
           popups.word(view.pegPosition(event.pegId).clone(), 'Echo ×2', 'popup-cross');
           if (!prefs.reducedMotion) {
