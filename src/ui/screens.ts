@@ -508,7 +508,8 @@ export interface EndHandlers {
 
 export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
   const body = el('div', `modal-body end end-${model.won ? 'won' : 'lost'}`);
-  body.append(el('p', 'end-headline', model.headline), el('p', 'end-detail', model.detail));
+  if (!model.won) body.append(el('p', 'end-headline', model.headline));
+  body.append(el('p', 'end-detail', model.detail));
   body.append(statGrid(model.stats));
   if (model.hint) {
     const hint = el('p', 'end-hint');
@@ -517,17 +518,19 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
   }
   const actions = el('div', 'modal-actions end-actions');
   if (model.canEndless) {
-    const endless = button('Endless', 'btn btn-primary btn-wide', () => handlers.onEndless());
+    const endless = button('Continue to Endless', 'btn pause-resume btn-wide', () =>
+      handlers.onEndless(),
+    );
     endless.dataset.autofocus = '';
     actions.append(endless);
   }
-  const fresh = button('New Game', model.canEndless ? 'btn' : 'btn btn-primary', () =>
+  const fresh = button('New Game', model.canEndless ? 'btn pause-chip' : 'btn btn-primary', () =>
     handlers.onNewContract(),
   );
   if (!model.canEndless) fresh.dataset.autofocus = '';
   actions.append(
     fresh,
-    button('Mint', 'btn', () => handlers.onMenu()),
+    button('Mint', model.won ? 'btn pause-chip' : 'btn', () => handlers.onMenu()),
   );
   body.append(actions);
   return body;

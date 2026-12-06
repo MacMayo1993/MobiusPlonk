@@ -1938,7 +1938,7 @@ function main(): void {
     const model = endModel(run);
     const token = generation;
     modals.open({
-      title: model.won ? 'Victory' : 'Run over',
+      title: model.won ? model.headline : 'Run over',
       className: `modal-end ${model.won ? 'is-won' : 'is-lost'}`,
       dismissable: false,
       body: endBody(model, {
