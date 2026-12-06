@@ -1944,28 +1944,95 @@ body[data-phase='workshop'] .bin-label {
 .card.is-joker {
   position: relative;
   min-width: 0;
-  min-height: 130px;
+  min-height: 158px;
+  perspective: 900px;
+}
+
+.card-flipper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: inherit;
+  transform-style: preserve-3d;
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card.is-flipped {
+  z-index: 6;
+}
+
+.card.is-flipped .card-flipper {
+  transform: translateY(-3px) scale(1.03) rotateY(180deg);
+}
+
+.card-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border: 2px solid var(--card-rim);
+  border-radius: 11px;
+}
+
+.card-front {
+  transform: rotateY(0deg) translateZ(1px);
+  z-index: 2;
+  visibility: visible;
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: auto minmax(0, 1fr);
   justify-items: stretch;
   gap: 5px;
-  padding: 15px 13px 7px;
+  padding: 13px 12px 7px;
   overflow: visible;
   color: var(--card-name-ink);
   text-align: center;
   background: linear-gradient(165deg, var(--card-top) 0%, var(--card-bot) 100%);
-  border: 2px solid var(--card-rim);
-  border-radius: 11px;
-  transform: rotate(var(--tilt, 0deg));
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.36),
     inset 0 0 0 2px var(--card-inner),
     0 4px 0 rgb(0 0 0 / 0.58),
     0 8px 18px rgb(0 0 0 / 0.42);
   transition:
-    transform 0.18s var(--ease-out),
     box-shadow 0.18s var(--ease-out),
-    border-color 0.16s var(--ease-out);
+    border-color 0.16s var(--ease-out),
+    visibility 0s linear 0.16s;
+}
+
+.card.is-flipped .card-front {
+  z-index: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.card-back {
+  transform: rotateY(180deg) translateZ(1px);
+  z-index: 1;
+  visibility: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 5px;
+  padding: 8px 8px 7px;
+  color: var(--ink);
+  text-align: left;
+  background: var(--tray);
+  border-color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    0 0 0 1px var(--edge-ink),
+    0 6px 0 rgb(0 0 0 / 0.6),
+    0 14px 26px rgb(0 0 0 / 0.55);
+  cursor: pointer;
+  pointer-events: none;
+  transition: visibility 0s linear 0.16s;
+}
+
+.card.is-flipped .card-back {
+  z-index: 3;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 /* Subtle diagonal foil gloss clipped to the Joker card face. */
@@ -2008,7 +2075,7 @@ body[data-phase='workshop'] .bin-label {
   transform: rotate(180deg);
 }
 
-/* Balatro-style floating dark price tag perched right on the top edge of every Joker card. */
+/* Balatro-style floating dark price tag perched right on the top edge above the card name. */
 .card.is-joker .item-price {
   position: absolute;
   top: -10px;
@@ -2033,36 +2100,12 @@ body[data-phase='workshop'] .bin-label {
   border-color: #7ef0bd;
 }
 
-/* Recessed dark illustration frame inside the colored card so SVG art pops with high contrast. */
-.card.is-joker .item-stage {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  align-self: center;
-  height: 58px;
-  margin: 0 1px;
-  background: var(--card-art-bg);
-  border: 1px solid var(--card-art-rim);
-  border-radius: 8px;
-  box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.45);
-}
-
-/* A picture of what the item does (ui/workshopArt.ts), drawn from the board's own pieces. */
-.item-art {
-  display: block;
-  position: relative;
-  height: 50px;
-  width: 50px;
-  overflow: visible;
-}
-
-/* Framed nameplate at the bottom of the Joker card (cream-on-yellow for Relics). */
+/* Framed nameplate positioned above the large SVG illustration (cream-on-yellow for Relics). */
 .card.is-joker .card-name {
   position: relative;
   z-index: 2;
-  font: 700 clamp(0.68rem, 2.4vw, 0.78rem)/1.12 var(--body);
-  min-height: 2.3em;
+  font: 700 clamp(0.68rem, 2.3vw, 0.77rem)/1.12 var(--body);
+  min-height: 2.2em;
   padding: 3px 4px;
   display: grid;
   align-items: center;
@@ -2072,13 +2115,99 @@ body[data-phase='workshop'] .bin-label {
   border-radius: 6px;
 }
 
+/* Generous recessed dark illustration window filling the lower body of the card. */
+.card.is-joker .item-stage {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-height: 86px;
+  height: 100%;
+  margin: 0 1px;
+  padding: 5px;
+  background: var(--card-art-bg);
+  border: 1px solid var(--card-art-rim);
+  border-radius: 8px;
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.45);
+}
+
+/* A picture of what the item does (ui/workshopArt.ts), scaled generously inside the card. */
+.item-art {
+  display: block;
+  position: relative;
+  height: 50px;
+  width: 50px;
+  overflow: visible;
+}
+
+.card.is-joker .item-art {
+  width: min(86%, 78px);
+  height: min(88%, 78px);
+}
+
+/* Card back typography and flip-back control. */
+.card-back-head {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.card-back-title {
+  font: 700 0.73rem/1.15 var(--body);
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.card-back-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink-2);
+  background: rgb(0 0 0 / 0.34);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 6px;
+}
+
+.card-back-close:hover {
+  color: #ffffff;
+  border-color: rgb(255 255 255 / 0.45);
+}
+
+.card-back-body {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-right: 1px;
+}
+
+.card-back-summary {
+  margin: 0;
+  font-size: 0.69rem;
+  line-height: 1.28;
+  color: var(--ink);
+}
+
 /*
  * Balatro-style edition overlays for pre-stamped shop Parts (Foil, Lacquer, Gilt, Gold Leaf,
  * Echo Seal Polychrome, Steel). Each adds a distinctive holographic/metallic shimmer sweep,
- * outer edition aura, and crisp stamped ribbon above the nameplate.
+ * outer edition aura, and crisp stamped ribbon along the bottom of the artwork frame.
  */
-.card.is-joker.has-edition {
-  grid-template-rows: 1fr auto auto;
+.card.is-joker.has-edition .card-front {
   border-color: var(--edition-rim, var(--card-rim));
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.5),
@@ -2088,12 +2217,25 @@ body[data-phase='workshop'] .bin-label {
     0 8px 18px rgb(0 0 0 / 0.44);
 }
 
+.card.is-joker.has-edition .card-back {
+  border-color: var(--edition-rim, #ffffff);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    0 0 16px var(--edition-glow, transparent),
+    0 6px 0 rgb(0 0 0 / 0.6),
+    0 14px 26px rgb(0 0 0 / 0.55);
+}
+
 .card.is-joker.has-edition .card-gloss {
   background: var(--edition-sheen);
   background-size: 240% 240%;
   mix-blend-mode: screen;
   opacity: 0.72;
   animation: edition-shimmer 4.4s ease-in-out infinite;
+}
+
+.card.is-joker.has-edition .card-back .card-gloss {
+  opacity: 0.34;
 }
 
 @keyframes edition-shimmer {
@@ -2198,13 +2340,14 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .edition-tag {
-  position: relative;
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 3;
-  justify-self: center;
-  margin-top: -11px;
   padding: 1px 6px;
   font-family: var(--mono);
-  font-size: 0.56rem;
+  font-size: 0.54rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2217,17 +2360,10 @@ body[data-phase='workshop'] .bin-label {
   white-space: nowrap;
 }
 
-.item-title-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 .detail-edition {
-  padding: 1px 7px;
+  padding: 1px 6px;
   font-family: var(--mono);
-  font-size: 0.62rem;
+  font-size: 0.56rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2241,52 +2377,60 @@ body[data-motion='reduced'] .card.is-joker.has-edition .card-gloss {
   animation: none;
 }
 
+body[data-motion='reduced'] .card-flipper,
+body[data-motion='reduced'] .card-front,
+body[data-motion='reduced'] .card-back {
+  transition-duration: 0.01ms;
+  transition-delay: 0s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card.is-joker.has-edition .card-gloss {
     animation: none;
   }
-}
-
-.card[aria-expanded='true'] {
-  transform: translateY(-4px) rotate(0deg) scale(1.03);
-  border-color: #ffffff;
-  box-shadow:
-    0 0 0 2px #ffffff,
-    0 6px 0 rgb(0 0 0 / 0.62),
-    0 14px 26px rgb(0 0 0 / 0.55);
-  z-index: 4;
+  .card-flipper,
+  .card-front,
+  .card-back {
+    transition-duration: 0.01ms;
+    transition-delay: 0s;
+  }
 }
 
 @media (hover: hover) {
-  .card:hover:not(.card-empty) {
+  .card:hover:not(.card-empty):not(.is-flipped) {
+    z-index: 3;
+  }
+  .card:hover:not(.card-empty):not(.is-flipped) .card-flipper {
     transform: translateY(-4px) rotate(0deg) scale(1.03);
+  }
+  .card:hover:not(.card-empty):not(.is-flipped) .card-front {
     border-color: #ffffff;
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.45),
       0 7px 0 rgb(0 0 0 / 0.58),
       0 14px 24px rgb(0 0 0 / 0.5);
-    z-index: 3;
   }
 }
 
-.card:active:not(.card-empty) {
+.card:active:not(.card-empty):not(.is-flipped) .card-flipper {
   transform: translateY(1px) scale(0.98);
 }
 
-.card:focus-visible,
+.card-front:focus-visible,
+.card-back-close:focus-visible,
 .card-take:focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: 2px;
 }
 
-.card.is-unavailable {
+.card.is-unavailable .card-front {
   filter: saturate(0.4) brightness(0.7);
 }
 
 .card-empty {
   display: grid;
   place-items: center;
-  min-height: 130px;
+  min-height: 158px;
   padding: 8px;
   border: 1.5px dashed var(--rule-2);
   border-radius: 11px;
@@ -2301,44 +2445,17 @@ body[data-motion='reduced'] .card.is-joker.has-edition .card-gloss {
   display: none;
 }
 
-.item-detail {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  margin: 0;
-  background: var(--tray);
-  border: 1.5px solid var(--edge-ink);
-  border-radius: 10px;
-  box-shadow: 0 10px 24px rgb(0 0 0 / 0.48);
-}
-
-.item-detail[hidden] {
-  display: none;
-}
-
-.item-title {
-  font: 700 0.94rem/1.2 var(--body);
-  color: var(--accent);
-}
-
-.item-summary {
-  margin: 3px 0 0;
-  font-size: 0.84rem;
-  line-height: 1.28;
-  color: var(--ink);
-}
-
 .card-take {
-  min-height: 44px;
-  min-width: 74px;
-  max-width: 7.5em;
-  padding: 6px 12px;
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 0.72rem;
   color: var(--take-ink);
   background: var(--take-bg);
   border: 1px solid rgb(255 255 255 / 0.25);
-  border-radius: 8px;
+  border-radius: 7px;
   font-weight: 700;
   box-shadow: 0 3px 0 rgb(0 0 0 / 0.38);
 }
@@ -4901,10 +5018,16 @@ body[data-phase='mint'] .bin-label {
 .disc-shelf {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* Crisp horological micro-dial readout perched on stateful pegs (Escrow, Tally, Ember, Fuse, etc.). */
 .peg-badge {
-  font: 600 0.7rem/1 var(--body);
-  color: var(--ink);
-  text-shadow: 0 0 2px #000;
+  padding: 1.5px 5px;
+  font: 700 0.64rem/1.1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: #f6f9ff;
+  background: rgb(10 13 20 / 0.86);
+  border: 1px solid rgb(212 169 79 / 0.52);
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.65);
   pointer-events: none;
 }
 .peg-badge > span {
@@ -4916,6 +5039,7 @@ body[data-phase='mint'] .bin-label {
 }
 .peg-badge.vermilion-pot {
   color: var(--vermilion-ink);
+  border-color: rgb(255 90 54 / 0.65);
 }
 :root[data-motion='reduced'] .peg-badge > span {
   transition: none;
@@ -4923,6 +5047,102 @@ body[data-phase='mint'] .bin-label {
 .peg-badge.compressed {
   font-size: 0.46rem;
   color: white;
+}
+
+/* Smoked-glass horological Board Peg Inspector pill (hover on desktop, tap-to-pin in Workshop). */
+.peg-inspector {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  z-index: 6;
+  max-width: 390px;
+  margin-inline: auto;
+  display: grid;
+  gap: 3px;
+  padding: 8px 11px;
+  color: var(--ink);
+  background: rgb(11 14 22 / 0.92);
+  border: 1px solid rgb(212 169 79 / 0.42);
+  border-radius: 11px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 12px 26px rgb(0 0 0 / 0.62);
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+}
+
+.peg-inspector[hidden] {
+  display: none;
+}
+
+.peg-inspector.is-pinned {
+  pointer-events: auto;
+}
+
+.peg-insp-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.peg-insp-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.peg-insp-name {
+  font: 700 0.82rem/1.15 var(--body);
+  color: #ffffff;
+}
+
+.peg-insp-tag {
+  padding: 1px 6px;
+  font-family: var(--mono);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ffd978;
+  background: rgb(212 169 79 / 0.14);
+  border: 1px solid rgb(212 169 79 / 0.36);
+  border-radius: 999px;
+}
+
+.peg-insp-close {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font-size: 0.9rem;
+  line-height: 1;
+  color: var(--ink-2);
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 6px;
+}
+
+.peg-insp-close:hover {
+  color: #ffffff;
+  border-color: rgb(255 255 255 / 0.45);
+}
+
+.peg-insp-summary,
+.peg-insp-seal {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.3;
+  color: var(--ink-2);
+}
+
+.peg-insp-seal {
+  color: #e6d7ff;
+  font-weight: 500;
 }
 /* A bin a part is aiming at: gold, the colour of what a drop pays. */
 .bin-label.mirror-slab {
@@ -5059,10 +5279,18 @@ body[data-phase='mint'] .bin-label {
     row-gap: 13px;
   }
   .workshop .card.is-joker {
-    min-height: 94px;
-    padding: 12px 9px 5px;
-    gap: 3px;
+    min-height: 126px;
+  }
+  .workshop .card-face {
     border-radius: 9px;
+  }
+  .workshop .card-front {
+    padding: 11px 8px 5px;
+    gap: 4px;
+  }
+  .workshop .card-back {
+    padding: 6px;
+    gap: 4px;
   }
   .workshop .joker-rail {
     font-size: 0.38rem;
@@ -5076,29 +5304,38 @@ body[data-phase='mint'] .bin-label {
     padding: 1px 6px;
     font-size: 0.62rem;
   }
-  .workshop .card.is-joker .item-stage {
-    height: 38px;
-  }
-  .workshop .card.is-joker .item-art {
-    width: 34px;
-    height: 34px;
-  }
   .workshop .card.is-joker .card-name {
-    min-height: 2.1em;
-    font-size: 0.66rem;
+    min-height: 1.9em;
+    font-size: 0.62rem;
     padding: 2px 3px;
   }
+  .workshop .card.is-joker .item-stage {
+    min-height: 64px;
+    padding: 3px;
+  }
+  .workshop .card.is-joker .item-art {
+    width: min(86%, 58px);
+    height: min(88%, 58px);
+  }
+  .workshop .card-back-title {
+    font-size: 0.64rem;
+  }
+  .workshop .card-back-summary {
+    font-size: 0.62rem;
+    line-height: 1.24;
+  }
+  .workshop .card-take {
+    min-height: 26px;
+    padding: 3px 6px;
+    font-size: 0.65rem;
+  }
   .workshop .edition-tag {
-    margin-top: -8px;
+    bottom: 3px;
     padding: 1px 5px;
     font-size: 0.48rem;
   }
   .workshop .card-empty {
-    min-height: 94px;
-  }
-  .item-detail {
-    gap: 8px;
-    padding: 7px 9px;
+    min-height: 126px;
   }
 }
 
@@ -5155,23 +5392,18 @@ body[data-phase='mint'] .bin-label {
   }
 }
 
-/* On short screens the selected card already supplies the name above its description. */
+/* On short screens keep cards compact while preserving generous SVG artwork. */
 @media (max-width: 959px) and (max-height: 600px) {
-  .workshop .item-stage {
-    height: 22px;
+  .workshop .card.is-joker,
+  .workshop .card-empty {
+    min-height: 108px;
   }
-  .workshop .item-art {
-    height: 24px;
-    width: 24px;
+  .workshop .card.is-joker .item-stage {
+    min-height: 52px;
   }
-  .workshop .item-meta {
-    flex-direction: row;
-  }
-  .workshop .item-detail .item-title {
-    display: none;
-  }
-  .ws-section {
-    margin: 2px 0;
+  .workshop .card.is-joker .item-art {
+    width: min(82%, 48px);
+    height: min(86%, 48px);
   }
 }
 

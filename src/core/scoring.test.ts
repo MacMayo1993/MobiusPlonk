@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CENTRE_BIN_CROSSING_BONUS, PLAIN_PEG, SEAM_CROSSING } from './content/rules.ts';
+import { CENTRE_BIN_CROSSING_BONUS, PLAIN_PEG, SEAM_CROSSING, TALLY_CAP } from './content/rules.ts';
 import { applyOps, darken, settle, START_TALLY, type ScoreOp } from './scoring.ts';
 
 const cobaltPeg: ScoreOp = { kind: 'addChips', chips: PLAIN_PEG.cobaltChips };
@@ -61,5 +61,24 @@ describe('scoring', () => {
       { kind: 'mulMult', factorMilli: 1500 },
     ]);
     expect(t.multMilli).toBe(2000); // 1.333 × 1.5 = 1.9995 -> 2.000
+  });
+});
+
+describe('tally ceiling', () => {
+  it('stops chips and the multiplier at the cap, so settlement stays exact', () => {
+    const many: ScoreOp[] = Array.from({ length: 400 }, () => ({
+      kind: 'mulMult',
+      factorMilli: 1250,
+    }));
+    const tally = applyOps({ chips: 5_000_000, multMilli: 1000 }, [
+      { kind: 'addChips', chips: 1 },
+      ...many,
+      { kind: 'addMult', milli: 500 },
+    ]);
+    expect(tally.chips).toBe(TALLY_CAP.chips);
+    expect(tally.multMilli).toBe(TALLY_CAP.multMilli);
+    const { payout } = settle(tally);
+    expect(Number.isSafeInteger(payout)).toBe(true);
+    expect(payout).toBe(TALLY_CAP.chips * (TALLY_CAP.multMilli / 1000));
   });
 });

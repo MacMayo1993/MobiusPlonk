@@ -4,6 +4,22 @@ Decisions that change or settle something in the design document
 ([GDD v0.1](Mobius_Plonk_Game_Design.pdf)). Newest first. The code follows this log where the
 two disagree.
 
+## 2026-12-06
+
+### The Möbius Knot counts three crossings, and the tally has a ceiling (rules 0.13.0)
+
+The run bot (`tools/runbot.ts`) found drops paying up to 10^118. A Möbius Knot multiplied ×1.25
+once per crossing the disc had made, on every hit, so in a drop with 60 crossings one hit was
+worth ×10^6, and an Echo Seal under it doubled that. The scores ran far past exact integer
+arithmetic.
+
+- The knot now counts at most 3 crossings per hit (×1.95 at most).
+- The drop tally stops at 1,000,000 chips and a ×1,000,000 multiplier (`TALLY_CAP`), so chips ×
+  multiplier stays below 10^15 and settlement stays exact whatever a future combo does.
+
+Over 200 bot runs, no drop reaches the ceiling and win rates are unchanged (greedy 48%, random
+23%).
+
 ## 2026-12-05
 
 ### An engine of parts: 26 new parts, rarity and stamps (rules 0.12.0)

@@ -7,6 +7,7 @@
  * any round tax, rounded again.
  */
 
+import { TALLY_CAP } from './content/rules.ts';
 import { MILLI, mulMilli, roundHalfUp } from './fixed.ts';
 
 export interface Tally {
@@ -30,14 +31,21 @@ export type ScoreOp =
 const lower = (value: number, delta: number): number =>
   delta < 0 ? Math.max(Math.min(value, 0), value + delta) : value + delta;
 
+/** Gains stop at the tally's ceiling (content/rules.ts TALLY_CAP). */
+const chipsCap = (chips: number): number => Math.min(chips, TALLY_CAP.chips);
+const multCap = (milli: number): number => Math.min(milli, TALLY_CAP.multMilli);
+
 export function applyOp(tally: Tally, op: ScoreOp): Tally {
   switch (op.kind) {
     case 'addChips':
-      return { chips: lower(tally.chips, op.chips), multMilli: tally.multMilli };
+      return { chips: chipsCap(lower(tally.chips, op.chips)), multMilli: tally.multMilli };
     case 'addMult':
-      return { chips: tally.chips, multMilli: lower(tally.multMilli, op.milli) };
+      return { chips: tally.chips, multMilli: multCap(lower(tally.multMilli, op.milli)) };
     case 'mulMult':
-      return { chips: tally.chips, multMilli: mulMilli(tally.multMilli, op.factorMilli) };
+      return {
+        chips: tally.chips,
+        multMilli: multCap(mulMilli(tally.multMilli, op.factorMilli)),
+      };
   }
 }
 

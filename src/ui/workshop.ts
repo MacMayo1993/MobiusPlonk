@@ -67,122 +67,105 @@ export interface WorkshopPanel {
   updatePlacing(placing: PlacingModel): void;
 }
 
-/** Inspection and purchase are separate taps. The open item uses the full shelf width. */
-function shelf(
-  id: string,
-  node: HTMLElement,
-  detailAnchor: HTMLElement,
-  take: (i: number) => void,
-  onInspect: () => void,
-) {
-  const detail = el('div', 'item-detail');
-  detail.id = 'detail-' + id;
-  detail.hidden = true;
-  detailAnchor.after(detail);
+/** Inspection and purchase happen on the card itself: tapping flips the card in 3D to reveal its rules and Buy button. */
+function shelf(node: HTMLElement, take: (i: number) => void, onInspect: () => void) {
   let selectedKey: string | null = null;
   let entries: readonly { readonly model: CardModel | null; readonly index: number }[] = [];
-  let triggers: (HTMLButtonElement | null)[] = [];
+  let cards: (HTMLElement | null)[] = [];
+  let frontButtons: (HTMLButtonElement | null)[] = [];
+  let backActions: (HTMLButtonElement | null)[] = [];
+  let backCloseButtons: (HTMLButtonElement | null)[] = [];
 
   const cardKey = (entry: { readonly model: CardModel | null; readonly index: number }): string =>
     entry.model ? `${entry.index}:${entry.model.id}:${entry.model.edition ?? ''}` : '';
 
-  function close() {
-    selectedKey = null;
-    detail.hidden = true;
-    detail.replaceChildren();
-    for (const trigger of triggers) {
-      trigger?.setAttribute('aria-expanded', 'false');
-      trigger?.removeAttribute('aria-describedby');
-    }
+  function syncFlipped(focusPos: number | null = null) {
+    cards.forEach((card, i) => {
+      if (!card) return;
+      const entry = entries[i];
+      const open = Boolean(entry && selectedKey && cardKey(entry) === selectedKey);
+      card.classList.toggle('is-flipped', open);
+      const front = frontButtons[i];
+      const action = backActions[i];
+      const closeBtn = backCloseButtons[i];
+      if (front) {
+        front.setAttribute('aria-expanded', String(open));
+        front.tabIndex = open ? -1 : 0;
+      }
+      if (action) action.tabIndex = open ? 0 : -1;
+      if (closeBtn) closeBtn.tabIndex = open ? 0 : -1;
+      if (open && focusPos === i) {
+        const target = action && !action.disabled ? action : closeBtn;
+        target?.focus({ preventScroll: true });
+      }
+    });
   }
 
-  function inspect(pos: number, focus: boolean) {
-    const entry = entries[pos];
-    const model = entry?.model;
-    if (!entry || !model) return;
-    selectedKey = cardKey(entry);
-    triggers.forEach((btn, i) => btn?.setAttribute('aria-expanded', String(i === pos)));
-    const copy = el('div', 'item-copy');
-    const summary = el('p', 'item-summary', model.summary);
-    summary.id = detail.id + '-summary';
-    triggers[pos]?.setAttribute('aria-describedby', summary.id);
-    const titleRow = el('div', 'item-title-row');
-    titleRow.append(el('strong', 'item-title', model.name));
-    if (model.edition && model.editionName) {
-      titleRow.append(el('span', `detail-edition edition-${model.edition}`, model.editionName));
-    }
-    copy.append(titleRow, summary);
-    const price = model.price ? money(model.price) : 'free';
-    const verb = model.price ? 'Buy' : 'Take';
-    const action = button(
-      model.available ? verb + ' ' + price : (model.note ?? 'Unavailable'),
-      'card-take',
-      () => {
-        close();
-        take(entry.index);
-        if (node.offsetParent && !node.contains(document.activeElement))
-          (triggers[pos] ?? triggers.find(Boolean))?.focus({ preventScroll: true });
-      },
-    );
-    action.disabled = !model.available;
-    action.setAttribute('aria-describedby', summary.id);
-    action.setAttribute(
-      'aria-label',
-      model.available
-        ? verb + ' ' + model.name + ', ' + price
-        : model.name + ' · ' + action.textContent,
-    );
-    detail.className =
-      'item-detail card-' +
-      model.kind +
-      (model.edition ? ` has-edition edition-${model.edition}` : '');
-    detail.replaceChildren(copy, action);
-    detail.hidden = false;
-    if (focus) {
-      if (!action.disabled) action.focus({ preventScroll: true });
-      detail.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
+  function close() {
+    if (selectedKey === null) return;
+    selectedKey = null;
+    syncFlipped();
   }
+
+  function toggle(pos: number) {
+    const entry = entries[pos];
+    if (!entry?.model) return;
+    const key = cardKey(entry);
+    const opening = selectedKey !== key;
+    onInspect();
+    selectedKey = opening ? key : null;
+    syncFlipped(opening ? pos : null);
+    if (!opening) frontButtons[pos]?.focus({ preventScroll: true });
+  }
+
   const tilts = ['-1.35deg', '0.7deg', '1.25deg', '-0.9deg', '0.85deg', '-1.15deg'];
   return {
     close,
     update(list: readonly { readonly model: CardModel | null; readonly index: number }[]) {
       entries = list;
-      triggers = [];
+      cards = [];
+      frontButtons = [];
+      backActions = [];
+      backCloseButtons = [];
       const tiles = entries.map((entry, pos) => {
         const model = entry.model;
         if (!model) {
-          triggers.push(null);
+          cards.push(null);
+          frontButtons.push(null);
+          backActions.push(null);
+          backCloseButtons.push(null);
           return el('div', 'card card-empty is-joker', 'Sold');
         }
         const kind = { part: 'Part', relic: 'Relic', disc: 'Disc', stamp: 'Stamp' }[model.kind];
         const editionClass = model.edition ? ` has-edition edition-${model.edition}` : '';
-        const btn = button('', `card card-${model.kind} is-joker${editionClass}`, () => {
-          const opening = selectedKey !== cardKey(entry);
-          onInspect();
-          if (opening) inspect(pos, true);
-        });
-        triggers.push(btn);
-        btn.style.setProperty('--tilt', tilts[pos % tilts.length]!);
-        btn.setAttribute('aria-expanded', 'false');
-        btn.setAttribute('aria-controls', detail.id);
-        btn.setAttribute(
+        const card = el('div', `card card-${model.kind} is-joker${editionClass}`);
+        card.style.setProperty('--tilt', tilts[pos % tilts.length]!);
+        card.classList.toggle('is-unavailable', !model.available);
+
+        const flipper = el('div', 'card-flipper');
+
+        // Front face: floating price tag, name ABOVE bigger SVG artwork, vertical side rails.
+        const front = button('', 'card-face card-front', () => toggle(pos));
+        front.setAttribute('aria-expanded', 'false');
+        front.setAttribute(
           'aria-label',
-          `${kind}: ${model.name}${model.editionName ? ` (${model.editionName} edition)` : ''}. Show what it does.`,
+          `${kind}: ${model.name}${model.editionName ? ` (${model.editionName} edition)` : ''}. Flip card for details.`,
         );
         const state = model.available ? '' : (model.note ?? 'Unavailable');
         const price = model.price ? money(model.price) : 'Free';
         const label = state && !state.startsWith('Need ') ? state : price;
-        btn.classList.toggle('is-unavailable', !model.available);
-        btn.setAttribute(
+        front.setAttribute(
           'aria-description',
           [model.editionName, price, state].filter(Boolean).join(' · '),
         );
 
         const priceEl = el('span', model.price ? 'item-price' : 'item-price is-free', label);
+        const plate = el('span', 'card-name', model.name);
         const stage = el('span', 'item-stage');
         stage.append(itemArt(model.id));
-        const plate = el('span', 'card-name', model.name);
+        if (model.edition && model.editionName) {
+          stage.append(el('span', `edition-tag edition-${model.edition}`, model.editionName));
+        }
 
         const gloss = el('span', 'card-gloss');
         gloss.setAttribute('aria-hidden', 'true');
@@ -190,18 +173,65 @@ function shelf(
         rail.setAttribute('aria-hidden', 'true');
         const railMirror = el('span', 'joker-rail is-right', kind.toUpperCase());
         railMirror.setAttribute('aria-hidden', 'true');
+        front.append(gloss, priceEl, rail, railMirror, plate, stage);
+
+        // Back face: title + edition tag, description text, and Buy/Take action button.
+        const back = el('div', 'card-face card-back');
+        back.addEventListener('click', (event) => {
+          if ((event.target as HTMLElement).closest('button')) return;
+          toggle(pos);
+        });
+        const backGloss = el('span', 'card-gloss');
+        backGloss.setAttribute('aria-hidden', 'true');
+        const backHead = el('div', 'card-back-head');
+        const backTitle = el('strong', 'card-back-title', model.name);
+        const flipBack = button('↺', 'card-back-close', (event) => {
+          event.stopPropagation();
+          toggle(pos);
+        });
+        flipBack.setAttribute('aria-label', `Flip ${model.name} back to front`);
+        backHead.append(backTitle, flipBack);
+
+        const backBody = el('div', 'card-back-body');
         if (model.edition && model.editionName) {
-          const editionTag = el('span', `edition-tag edition-${model.edition}`, model.editionName);
-          btn.append(gloss, priceEl, rail, railMirror, stage, editionTag, plate);
-        } else {
-          btn.append(gloss, priceEl, rail, railMirror, stage, plate);
+          backBody.append(el('span', `detail-edition edition-${model.edition}`, model.editionName));
         }
-        return btn;
+        const summary = el('p', 'card-back-summary', model.summary);
+        backBody.append(summary);
+
+        const buyPrice = model.price ? money(model.price) : 'free';
+        const verb = model.price ? 'Buy' : 'Take';
+        const action = button(
+          model.available ? `${verb} ${buyPrice}` : (model.note ?? 'Unavailable'),
+          'card-take',
+          (event) => {
+            event.stopPropagation();
+            selectedKey = null;
+            take(entry.index);
+          },
+        );
+        action.disabled = !model.available;
+        action.setAttribute(
+          'aria-label',
+          model.available
+            ? `${verb} ${model.name}, ${buyPrice}`
+            : `${model.name} · ${action.textContent}`,
+        );
+
+        back.append(backGloss, backHead, backBody, action);
+        flipper.append(front, back);
+        card.append(flipper);
+
+        cards.push(card);
+        frontButtons.push(front);
+        backActions.push(action);
+        backCloseButtons.push(flipBack);
+        return card;
       });
       node.replaceChildren(...tiles);
-      const current = entries.findIndex((e) => e.model && cardKey(e) === selectedKey);
-      if (current >= 0) inspect(current, false);
-      else close();
+      const stillPresent = entries.some((e) => e.model && cardKey(e) === selectedKey);
+      if (!stillPresent) selectedKey = null;
+      syncFlipped();
     },
   };
 }
@@ -286,9 +316,13 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
     for (const display of shelves) display.close();
     handlers.onFlip();
   };
-  const draftShelf = shelf('draft', draftRow, topCounter, handlers.onDraft, onInspect);
-  const shopShelf = shelf('shop', shopRow, shopBay, handlers.onShop, onInspect);
+  const draftShelf = shelf(draftRow, handlers.onDraft, onInspect);
+  const shopShelf = shelf(shopRow, handlers.onShop, onInspect);
   const shelves = [draftShelf, shopShelf];
+  panel.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    for (const display of shelves) display.close();
+  });
 
   const updatePlacing = (placing: PlacingModel): void => {
     swatch.replaceChildren(itemArt(placing.id));

@@ -731,6 +731,8 @@ export function simulateDrop(input: DropInput): DropResult {
     // The peg's stamp, asleep under a hazard, goes last, so its share of the contact is the tail of
     // its ops (the receipt relies on this): one op, or for an Echo Seal a repeat of all of them.
     const stamp = hazard ? undefined : input.stamps?.get(peg.id);
+    // Whether the stamp added to this contact: Gold Leaf only does on its peg's first hit a drop.
+    let stampPaid = stamp !== undefined && stamp !== 'goldLeaf';
     if (stamp === 'echoSeal') {
       collector.ops.push(...collector.ops);
       collector.cash *= 2;
@@ -740,6 +742,7 @@ export function simulateDrop(input: DropInput): DropResult {
     else if (stamp === 'goldLeaf' && !leafPaid.has(peg.id)) {
       leafPaid.add(peg.id);
       collector.addCash(STAMPS.goldLeaf.params.cash);
+      stampPaid = true;
     }
     touched.add(peg.id);
 
@@ -755,7 +758,7 @@ export function simulateDrop(input: DropInput): DropResult {
       face: faceAtContact,
       passed,
       ...(echoed ? { echoed: true as const } : {}),
-      ...(stamp && stamp !== 'steel' ? { stamp } : {}),
+      ...(stamp && stamp !== 'steel' && stampPaid ? { stamp } : {}),
       ...commit(collector, disc, part === 'shadowPeg' && negative(disc)),
     });
 
