@@ -29,7 +29,7 @@ export function mintFaceCanvas(finish: number, face: Face): HTMLCanvasElement {
     g.fill();
   };
   circle(50, def.trim ?? '#353335');
-  circle(47.5, face === 0 ? '#2458da' : '#e53825');
+  circle(47.5, face === 0 ? '#2b67ad' : '#c3624a');
   // A pip or twin bars remain readable on the polarity band as the chip rolls.
   g.fillStyle = '#fff6da';
   for (const y of [6, 94]) {

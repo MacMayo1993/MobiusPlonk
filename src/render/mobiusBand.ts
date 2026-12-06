@@ -109,10 +109,10 @@ const FRAME_REST = new THREE.Color(CASE_BLACK);
  * white-yellow core falling off through a cooler blue at the edges of the lit stretch.
  */
 const FLASH_CORE = new THREE.Color(0xfff6d2);
-const FLASH_EDGE = new THREE.Color(0xa8c6ff);
+const FLASH_EDGE = new THREE.Color(0xa3c9f7);
 const flashTint = new THREE.Color();
 /** The brass edges warm slightly with internal reflection while a ghost rides. */
-const EDGE_LIT = new THREE.Color(0xffe19c);
+const EDGE_LIT = new THREE.Color(0xeed59b);
 /** The virtual lamp behind the band that casts a ghost's silhouette onto the board. */
 const LAMP = new THREE.Vector3(0, 0.5, -LOOP_DEPTH * (9 / 13)); // same share of the loop as before
 /** Subtle track markings on the band: nearly invisible at rest, brightening softly on traversal. */
@@ -497,8 +497,8 @@ export function createMobiusBand(
 
   // The dark machined interior chamber: deep anodized floor, ceiling and backplate fitted with
   // real 3D structural ribs/baffles lit gently by short-range traversal lamps confined to the box.
-  const chamberCobaltLight = new THREE.PointLight(0xdce8ff, 0.04, 6.2, 2);
-  const chamberVermilionLight = new THREE.PointLight(0xffe6d8, 0.04, 6.2, 2);
+  const chamberCobaltLight = new THREE.PointLight(0xd9e9fe, 0.04, 6.2, 2);
+  const chamberVermilionLight = new THREE.PointLight(0xffe6da, 0.04, 6.2, 2);
   const twistAccentLight = new THREE.PointLight(0xfff4e2, 0.03, 5.8, 2);
   {
     const inner = interiorMaterial();

@@ -24,7 +24,7 @@ const powderMap = (): THREE.Texture => (powder ??= powderCoatTexture());
  */
 export function brassMaterial(): THREE.MeshPhysicalMaterial {
   return new THREE.MeshPhysicalMaterial({
-    color: 0xc79a4a,
+    color: 0xbf9c61,
     metalness: 1,
     roughness: 0.36,
     roughnessMap: brushedMap(),

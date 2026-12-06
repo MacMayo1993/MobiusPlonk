@@ -142,9 +142,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   scene.environmentIntensity = 0.92;
   pmrem.dispose();
 
-  // Key: warm, high and to the left, so pegs and discs throw crisp shadows down and to the right.
-  const key = new THREE.DirectionalLight(0xfff3e2, 1.85);
-  key.position.set(-3.2, 5.2, 7.5);
+  // Key: a low afternoon sun from the upper left, so pins and chips throw long shadows down and
+  // to the right across the glass, the raking light of a surrealist plain.
+  const key = new THREE.DirectionalLight(0xffe4c0, 1.9);
+  key.position.set(-4.4, 6.2, 5.4);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(coarse ? 1024 : 2048);
   const reach = Math.max(options.fitWidth, options.fitHeight) * 0.62;
@@ -155,10 +156,11 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   key.shadow.normalBias = 0.015;
   key.shadow.radius = 2.5;
   // Cool rim from behind-right to outline the anodized band twist and machined hardware.
-  const rim = new THREE.DirectionalLight(0xdce8ff, 0.95);
+  const rim = new THREE.DirectionalLight(0xd9e9fe, 0.95);
   rim.position.set(4.5, 3.2, -7);
-  // Minimal hemisphere fill: preserves deep dark-studio contrast and real contact shadows.
-  scene.add(key, key.target, rim, new THREE.HemisphereLight(0xd8e2f5, 0x0b0c10, 0.16));
+  // A faint fill: sky blue from above, a little warm earth from below. Low, so contact shadows
+  // stay real.
+  scene.add(key, key.target, rim, new THREE.HemisphereLight(0xbcd2ea, 0x3c352c, 0.2));
 
   const camera = new THREE.PerspectiveCamera(FOV_DEGREES, 1, 0.1, 80);
 
@@ -184,6 +186,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       Math.sqrt(MAX_PIXELS / (width * height)),
     );
     viewport.set(width, height);
+    // The sky is square: crop it to cover the screen rather than stretch it.
+    const aspect = width / height;
+    backdrop.repeat.set(Math.min(1, aspect), Math.min(1, 1 / aspect));
+    backdrop.offset.set((1 - backdrop.repeat.x) / 2, (1 - backdrop.repeat.y) / 2);
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
     composer.setPixelRatio(pixelRatio);

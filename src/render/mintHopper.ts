@@ -33,7 +33,7 @@ export function createMintHopper(
   chrome.roughness = 0.22;
   const brass = brassMaterial();
   const glassBack = new THREE.MeshPhysicalMaterial({
-    color: 0x1a2232,
+    color: 0x172332,
     metalness: 0,
     roughness: 0.12,
     transmission: 0.72,
@@ -46,7 +46,7 @@ export function createMintHopper(
     depthWrite: false,
   });
   const glassRim = new THREE.MeshPhysicalMaterial({
-    color: 0xd6ecff,
+    color: 0xd7ecff,
     metalness: 0.1,
     roughness: 0.14,
     transparent: true,
@@ -117,7 +117,7 @@ export function createMintHopper(
   // Soft golden underglow spotlight that tracks the currently selected drop mouth.
   const activeGlowMat = new THREE.MeshBasicMaterial({
     map: glowTexture(),
-    color: 0xffd26a,
+    color: 0xedcd87,
     transparent: true,
     opacity: 0.48,
     blending: THREE.AdditiveBlending,

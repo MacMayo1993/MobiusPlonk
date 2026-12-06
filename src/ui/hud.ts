@@ -208,7 +208,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
 
         // A1: Expanding golden shockwave ring
         const r = 8 + ease * 72;
-        ctx.strokeStyle = `rgba(255, 224, 130, ${0.95 * fade})`;
+        ctx.strokeStyle = `rgba(236, 213, 145, ${0.95 * fade})`;
         ctx.lineWidth = 2.8 * (1 - p * 0.65);
         ctx.beginPath();
         ctx.arc(b.cx, b.cy, r, 0, Math.PI * 2);
@@ -217,9 +217,9 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
         // A2: Specular diagonal sheen sweeping across the Glass Bridge
         const sx = -80 + ease * (w + 160);
         const sg = ctx.createLinearGradient(sx - 44, 0, sx + 44, 0);
-        sg.addColorStop(0, 'rgba(255, 232, 160, 0)');
-        sg.addColorStop(0.5, `rgba(255, 232, 160, ${0.42 * fade})`);
-        sg.addColorStop(1, 'rgba(255, 232, 160, 0)');
+        sg.addColorStop(0, 'rgba(236, 217, 157, 0)');
+        sg.addColorStop(0.5, `rgba(236, 217, 157, ${0.42 * fade})`);
+        sg.addColorStop(1, 'rgba(236, 217, 157, 0)');
         ctx.fillStyle = sg;
         ctx.fillRect(0, 0, w, h);
 
@@ -227,7 +227,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
         for (const s of b.sparks) {
           const px = b.cx + s.vx * b.t;
           const py = b.cy + s.vy * b.t + 70 * b.t * b.t;
-          ctx.fillStyle = `rgba(255, 226, 138, ${0.95 * fade})`;
+          ctx.fillStyle = `rgba(236, 214, 148, ${0.95 * fade})`;
           ctx.beginPath();
           ctx.arc(px, py, s.size * fade, 0, Math.PI * 2);
           ctx.fill();
@@ -239,11 +239,11 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
         if (flash > 0) {
           const fg = ctx.createRadialGradient(b.cx, b.cy, 2, b.cx, b.cy, 34);
           fg.addColorStop(0, `rgba(255, 250, 220, ${flash})`);
-          fg.addColorStop(1, 'rgba(244, 196, 78, 0)');
+          fg.addColorStop(1, 'rgba(223, 180, 89, 0)');
           ctx.fillStyle = fg;
           ctx.fillRect(b.cx - 36, b.cy - 36, 72, 72);
         }
-        ctx.strokeStyle = `rgba(255, 222, 128, ${0.9 * fade})`;
+        ctx.strokeStyle = `rgba(236, 212, 144, ${0.9 * fade})`;
         ctx.lineWidth = 3.5 * fade;
         ctx.beginPath();
         ctx.moveTo(b.cx - sep, b.cy);
@@ -251,11 +251,11 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
         ctx.stroke();
         for (const dir of [-1, 1]) {
           const mx = b.cx + dir * sep;
-          ctx.fillStyle = `rgba(255, 238, 175, ${fade})`;
+          ctx.fillStyle = `rgba(235, 220, 164, ${fade})`;
           ctx.beginPath();
           ctx.arc(mx, b.cy, 7.5, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = `rgba(59, 123, 255, ${0.95 * fade})`;
+          ctx.fillStyle = `rgba(109, 168, 217, ${0.95 * fade})`;
           ctx.beginPath();
           ctx.arc(mx, b.cy, 5, 0, Math.PI * 2);
           ctx.fill();
@@ -272,7 +272,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
           const le = 1 - Math.pow(1 - lp, 2.4);
           const lf = Math.pow(1 - lp, 1.3);
           const dist = le * (w * 0.65);
-          ctx.strokeStyle = `rgba(255, 224, 130, ${0.88 * lf})`;
+          ctx.strokeStyle = `rgba(236, 213, 145, ${0.88 * lf})`;
           ctx.lineWidth = 2.2 - k * 0.35;
           for (const dir of [-1, 1]) {
             const rx = b.cx + dir * dist;

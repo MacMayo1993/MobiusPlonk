@@ -64,8 +64,8 @@ export interface Receipt {
 }
 
 const PLAIN: Source = { id: 'plain', label: 'Plain pegs', colour: css(PIN_STEEL) };
-const SEAM: Source = { id: 'seam', label: 'Seam crossings', colour: '#3d7bff' };
-const BINS: Source = { id: 'bins', label: 'Bins', colour: '#f2b01e' };
+const SEAM: Source = { id: 'seam', label: 'Seam crossings', colour: '#6da8d9' };
+const BINS: Source = { id: 'bins', label: 'Bins', colour: '#dfb459' };
 
 const partSource = (part: PartId): Source => ({
   id: `part:${part}`,
@@ -158,7 +158,7 @@ export function sharesOf(
           source: {
             id: `relic:${event.relic}`,
             label: RELICS[event.relic].name,
-            colour: '#e3c27a',
+            colour: '#c19f66',
           },
           ops,
           cash,
@@ -166,7 +166,7 @@ export function sharesOf(
       ];
     case 'bin': {
       const source = event.copyStamp
-        ? { id: 'disc:carbonCopy', label: DISCS.carbonCopy.name, colour: '#9db6ef' }
+        ? { id: 'disc:carbonCopy', label: DISCS.carbonCopy.name, colour: '#96bae8' }
         : BINS;
       const rewards = ops.slice();
       const bonus: Share[] = [];
@@ -177,7 +177,7 @@ export function sharesOf(
           source: {
             id: `disc:${event.discBonus}`,
             label: DISCS[event.discBonus].name,
-            colour: '#9db6ef',
+            colour: '#96bae8',
           },
           ops: rewards.splice(-1),
           cash: 0,

@@ -19,23 +19,23 @@ function chipFaceSvg(face: 'cobalt' | 'vermilion'): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 64 64');
   svg.setAttribute('aria-hidden', 'true');
-  const fill = face === 'cobalt' ? '#1f5ae0' : '#e8431f';
-  const deep = face === 'cobalt' ? '#12368d' : '#96220b';
+  const fill = face === 'cobalt' ? '#437bb3' : '#b85637';
+  const deep = face === 'cobalt' ? '#0f3f74' : '#833a26';
   const inserts = Array.from({ length: 12 }, (_, i) => {
     const a = i * 30;
-    return `<rect x="29.5" y="4.5" width="5" height="6.5" rx="1.2" fill="#f3eee2" transform="rotate(${a} 32 32)" />`;
+    return `<rect x="29.5" y="4.5" width="5" height="6.5" rx="1.2" fill="#f4ede4" transform="rotate(${a} 32 32)" />`;
   }).join('');
   const mark =
     face === 'cobalt'
-      ? '<circle cx="32" cy="32" r="5.5" fill="#f6f2e8" />'
-      : '<rect x="25.5" y="24.5" width="4.4" height="15" rx="1.5" fill="#f6f2e8" /><rect x="34.1" y="24.5" width="4.4" height="15" rx="1.5" fill="#f6f2e8" />';
+      ? '<circle cx="32" cy="32" r="5.5" fill="#f7f1e8" />'
+      : '<rect x="25.5" y="24.5" width="4.4" height="15" rx="1.5" fill="#f7f1e8" /><rect x="34.1" y="24.5" width="4.4" height="15" rx="1.5" fill="#f7f1e8" />';
 
   svg.innerHTML = `
-    <circle cx="32" cy="32" r="31" fill="#c79a4a" />
+    <circle cx="32" cy="32" r="31" fill="#bf9c61" />
     <circle cx="32" cy="32" r="28" fill="${deep}" />
     <circle cx="32" cy="32" r="26.5" fill="${fill}" />
     ${inserts}
-    <circle cx="32" cy="32" r="19" fill="none" stroke="#f0c46a" stroke-width="2.4" />
+    <circle cx="32" cy="32" r="19" fill="none" stroke="#e7c685" stroke-width="2.4" />
     ${mark}
   `;
   return svg;

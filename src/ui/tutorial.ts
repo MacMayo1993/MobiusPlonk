@@ -23,14 +23,14 @@ import { itemArt } from './workshopArt.ts';
  * Every number is read from core content, so the tutorial cannot drift from the rules.
  */
 
-const COBALT = '#3d7bff';
-const VERMILION = '#ff5a36';
-const GOLD = '#f2b01e';
-const STEEL = '#b0b4bc';
-const INK = '#ecebe4';
-const MUTED = '#6c6b75';
-const BOARD = '#14151b';
-const MONEY = '#3fbf86';
+const COBALT = '#6da8d9';
+const VERMILION = '#d9815e';
+const GOLD = '#dfb459';
+const STEEL = '#b9b3ab';
+const INK = '#efeae2';
+const MUTED = '#716c63';
+const BOARD = '#19150f';
+const MONEY = '#65b893';
 
 export interface TutorialColours {
   readonly hazard: (id: HazardId) => string;
