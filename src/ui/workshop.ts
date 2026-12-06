@@ -89,7 +89,8 @@ function cardTile(
 ): HTMLElement {
   if (!model) return el('div', 'card card-empty is-joker', 'Sold');
   const kind = KIND_LABEL[model.kind];
-  const editionClass = model.edition ? ` has-edition edition-${model.edition}` : '';
+  const finish = model.edition ?? (model.kind === 'stamp' ? model.id : null);
+  const editionClass = finish ? ` has-edition edition-${finish}` : '';
   const card = el('div', `card card-${model.kind} is-joker${editionClass}`);
   card.style.setProperty('--tilt', TILTS[pos % TILTS.length]!);
   card.classList.toggle('is-unavailable', !model.available);
@@ -165,6 +166,7 @@ function cardTile(
     model.available ? `${verb} ${model.name}, ${price}` : `${model.name}: ${takeLabel}`,
   );
 
+  if (finish) back.append(gloss.cloneNode());
   back.append(backHead, backBody, takeBtn);
   flipper.append(front, back);
   card.append(flipper);
