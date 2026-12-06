@@ -57,11 +57,17 @@ describe('stamps in a drop', () => {
     plain.forEach((r, i) => expect(foil[i]!.tracks[0]!.xs).toEqual(r.tracks[0]!.xs));
   });
 
-  it('Gold Leaf pays $1 once a drop, however often the peg is hit', () => {
-    for (const r of drops('goldLeaf')) {
-      const hits = events(r, 'contact').filter((e) => e.pegId === target.id);
-      expect(hits.filter((e) => e.cash > 0)).toHaveLength(hits.length > 0 ? 1 : 0);
+  it('Gold Leaf pays $1 for each hit when a disc revisits the same plain peg', () => {
+    const input = { cabinet, placements: new Map<number, PartId>(), x: cabinet.width / 2, seed: 0 };
+    const plain = simulateDrop(input);
+    const gold = simulateDrop({ ...input, stamps: new Map(pegs.map((p) => [p.id, 'goldLeaf'])) });
+    const hits = events(gold, 'contact');
+    expect(hits.length).toBeGreaterThan(new Set(hits.map((e) => e.pegId)).size);
+    for (const hit of hits) {
+      expect(hit.stamp).toBe('goldLeaf');
+      expect(hit.cash).toBe(1);
     }
+    expect(gold.cashEarned - plain.cashEarned).toBe(hits.length);
   });
 
   it('an Echo Seal scores the peg and its part twice', () => {

@@ -35,7 +35,7 @@ export const STAMPS = {
   goldLeaf: {
     name: 'Gold Leaf',
     price: 3,
-    summary: '+$1 the first time the peg is hit in a drop.',
+    summary: '+$1 every time the peg is hit.',
     params: { cash: 1 },
   },
   echoSeal: {
