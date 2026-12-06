@@ -164,13 +164,13 @@ export function mountMint(handlers: MintHandlers): MintView {
   upgradesDot.setAttribute('aria-hidden', 'true');
   const upgradesDetail = el('span', 'mint-action-detail');
   upgradesToggle.append(el('span', 'mint-action-label', 'Upgrades'), upgradesDetail, upgradesDot);
-  // The roguelike mode is the Mint's one outward action, so it gets a row of its own.
-  const contract = button('', 'mint-run twist', () => handlers.onContract());
-  const contractDetail = el('span', 'mint-run-detail');
+  // The roguelike run sits right beside the Mint actions in one tight bottom dock row.
+  const contract = button('', 'mint-action mint-run twist', () => handlers.onContract());
+  const contractDetail = el('span', 'mint-action-detail mint-run-detail');
   const runName = el('span', 'mint-run-name', RUN_NAME);
   contract.append(runName, contractDetail);
   const actions = el('div', 'mint-actions');
-  actions.append(buyChip, mergeBest, upgradesToggle);
+  actions.append(buyChip, mergeBest, upgradesToggle, contract);
 
   const drawer = el('section', 'mint-drawer');
   drawer.id = 'mint-upgrades';
@@ -185,7 +185,7 @@ export function mountMint(handlers: MintHandlers): MintView {
   drawerHead.append(el('h2', 'mint-drawer-title', 'Upgrades'), close);
   const upgradeList = el('div', 'mint-upgrades');
   drawer.append(drawerHead, levelRow, upgradeList);
-  bottom.append(drawer, rack, actions, contract);
+  bottom.append(drawer, rack, actions);
 
   function setDrawer(open: boolean): void {
     drawer.hidden = !open;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPegs, edgeSockets, STARTER_CABINET } from '../cabinet.ts';
-import { DRAFT, ECONOMY, ROUNDS } from '../content/contract.ts';
+import { DRAFT, ECONOMY, ROUNDS, sealsForRound } from '../content/contract.ts';
 import { PARTS } from '../content/parts.ts';
 import { RELICS } from '../content/relics.ts';
 import { AIM } from '../content/aim.ts';
@@ -142,7 +142,7 @@ describe('launch', () => {
       const cleared = step(s, plain(s));
       expect(cleared.outcome).toBe(round === 10 ? 'won' : 'cleared');
       expect(cleared.state.roundsCleared).toBe(round);
-      expect(cleared.seals).toBe(Math.min(round + 1, 10));
+      expect(cleared.seals).toBe(sealsForRound(round));
       if (round === 10) {
         s = run(cleared.state, { type: 'continueEndless' });
       } else {
@@ -153,7 +153,7 @@ describe('launch', () => {
     }
     expect(s.round).toBe(11);
     const endless = step({ ...s, roundScore: roundInfo(11).quota - 1 }, plain(s));
-    expect(endless.seals).toBe(10);
+    expect(endless.seals).toBe(sealsForRound(11));
     expect(roundInfo(11)).toMatchObject({ endless: true, quota: 60200, name: 'Endless 1' });
   });
 

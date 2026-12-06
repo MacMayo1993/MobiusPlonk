@@ -92,7 +92,9 @@ export function createController(mint: MintController): Controller {
       // from the already-paid total, even if that older Contract save is behind.
       earned = Math.max(earned, mint.state().contractSeals);
       legacyBrass = Math.max(legacyBrass, mint.state().contractBrass);
-      current = startContract(seed);
+      const mintBoard = mint.state().placements;
+      current = startContract(seed, undefined, mintBoard);
+      mint.dispatch({ type: 'consumeRunCharges' });
       records = startedContract(records);
       saveRecords(records);
       persist(current);

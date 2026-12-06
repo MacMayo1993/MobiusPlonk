@@ -20,12 +20,20 @@ export interface DiscFacts {
   readonly vy: number;
   /** 1 if this disc falls toward larger y, -1 if it rises. "Upward" for a part means -gravityDir. */
   readonly gravityDir: 1 | -1;
+  /** Whole rows a rising disc has climbed from the lowest point it reached (0 while falling). */
+  readonly risen: number;
 }
 
 interface RunFacts {
   /** Run cash before this hit, including cash earned earlier in this drop. */
   readonly wallet: number;
   readonly roundsCleared: number;
+  /** Scoring contacts so far this drop, including the current one. */
+  readonly contacts: number;
+  /** Installed parts on the pegs adjacent to this one. */
+  readonly neighbourParts: number;
+  /** This is the last drop of the round. */
+  readonly lastDrop: boolean;
 }
 
 /** A disc touched this part directly. Full capabilities. */
@@ -49,6 +57,16 @@ export interface ContactContext extends ScoreContext, RunFacts {
   /** Request an opposite-face twin. The simulation enforces once per prism per drop and the live-disc cap. */
   spawnTwin(): void;
   pulseNeighbours(strengthMilli: number): void;
+  /** Make the disc's gravity this strong (thousandths of normal) for the rest of the drop. */
+  weigh(gravityMilli: number): void;
+  /** The next part this disc hits, on another peg, scores twice. */
+  echoNext(): void;
+  /** Fire the peg just past this one along the disc's gravity, as a full-strength pulse. */
+  relay(): void;
+  /** Send the disc out of this peg's linked socket (a Wormhole Pair), once per disc and pair. */
+  warp(): void;
+  /** This part breaks: it plays as a plain peg for the rest of the drop and is then removed. */
+  shatter(): void;
   /** Charge this Stitch socket for this disc (no effect if already charged). */
   stitchCharge(): void;
   /** True if this contact completes a charged pair: partner socket, physically crossed since, vermilion, first time. */
@@ -63,6 +81,8 @@ export interface PulseContext extends ScoreContext, RunFacts {
   readonly disc: DiscFacts;
   readonly peg: Peg;
   readonly strengthMilli: number;
+  /** The pulsed peg's memory (read-only: a pulse never changes a part). */
+  readonly pegMemory: number;
 }
 
 /** A relic reacting to an event. */

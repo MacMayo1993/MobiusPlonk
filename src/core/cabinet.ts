@@ -205,3 +205,17 @@ export function edgeSockets(cabinet: Cabinet, row: number): [left: Peg, right: P
   const right = pegs[pegs.length - 1];
   return left && right && left !== right ? [left, right] : null;
 }
+
+/** The peg in the same row at the mirrored position across the board (itself at a row's centre). */
+export function mirrorSocket(cabinet: Cabinet, peg: Peg): Peg {
+  const row = cabinet.rows[peg.row]!;
+  const firstId = peg.id - peg.col;
+  return buildPegs(cabinet)[firstId + row.count - 1 - peg.col]!;
+}
+
+/** The next peg to the right in the same row; past the row's end, through the seam to its first. */
+export function rightSocket(cabinet: Cabinet, peg: Peg): Peg {
+  const row = cabinet.rows[peg.row]!;
+  const firstId = peg.id - peg.col;
+  return buildPegs(cabinet)[firstId + ((peg.col + 1) % row.count)]!;
+}

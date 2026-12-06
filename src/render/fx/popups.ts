@@ -10,7 +10,13 @@ import type { Prefs } from '../prefs.ts';
 export interface Popups {
   readonly root: THREE.Object3D;
   /** Show what a scoring event added. Returns without drawing if there is nothing to show. */
-  score(at: THREE.Vector3, ops: readonly ScoreOp[], cash: number, big?: boolean): void;
+  score(
+    at: THREE.Vector3,
+    ops: readonly ScoreOp[],
+    cash: number,
+    big?: boolean,
+    shoot?: 'up' | 'down',
+  ): void;
   /** A short word over the board (e.g. a seam crossing). */
   word(at: THREE.Vector3, text: string, className: string): void;
   /** The drop's total, struck large when the last chip lands. A negadisc's takes. */
@@ -63,7 +69,7 @@ export function createPopups(prefs: Prefs): Popups {
 
   return {
     root,
-    score(at, ops, cash, big = false) {
+    score(at, ops, cash, big = false, shoot: 'up' | 'down' = 'up') {
       let chips = 0;
       let added = 0;
       const factors: number[] = [];
@@ -73,6 +79,11 @@ export function createPopups(prefs: Prefs): Popups {
         else factors.push(op.factorMilli);
       }
       if (chips === 0 && added === 0 && factors.length === 0 && cash === 0) return;
+      const cls = big
+        ? shoot === 'down'
+          ? 'popup-score popup-big popup-shoot-down'
+          : 'popup-score popup-big'
+        : 'popup-score';
       add(
         at,
         (node) => {
@@ -87,7 +98,7 @@ export function createPopups(prefs: Prefs): Popups {
           for (const factor of factors) node.append(span(`×${formatMilli(factor)}`, 'popup-mult'));
           if (cash !== 0) node.append(span(`+$${cash}`, 'popup-cash'));
         },
-        big ? 'popup-score popup-big' : 'popup-score',
+        cls,
       );
     },
     word(at, text, className) {

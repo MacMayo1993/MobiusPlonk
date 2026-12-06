@@ -1,6 +1,6 @@
-import type { DiscId, PartId, RelicId } from '../core/index.ts';
+import type { DiscId, PartId, RelicId, StampId } from '../core/index.ts';
 
-export type WorkshopItem = PartId | RelicId | DiscId;
+export type WorkshopItem = PartId | RelicId | DiscId | StampId;
 
 /**
  * Pictures of what each workshop item does, drawn from the board's own pieces: brass pegs (a
@@ -41,6 +41,32 @@ export const PART_JEWELS: Readonly<Record<PartId, string>> = {
   escrowPeg: '#ecab43',
   bankShot: '#e55a8e',
   blackHole: '#7b4dff',
+  abacusPeg: '#3aa0ff',
+  tallyPeg: '#1e88b8',
+  plumbBob: '#6c8aa8',
+  keystone: '#a38f6a',
+  ballast: '#5b6472',
+  emberPeg: '#ff7a1a',
+  climber: '#ff8fa3',
+  lantern: '#ffc94a',
+  evenPeg: '#ff6f91',
+  oddPeg: '#4fc3f7',
+  mobiusKnot: '#2ee6d6',
+  antipode: '#d94cff',
+  glassPeg: '#b8f1ff',
+  duskLamp: '#c26a2e',
+  fusePeg: '#ff3b3b',
+  echoChamber: '#7fd1c7',
+  relay: '#5ad16b',
+  tracingPeg: '#9cc3ff',
+  mirrorPeg: '#d8dde6',
+  crucible: '#b3471d',
+  sugarPeg: '#ffd1e8',
+  tollPeg: '#8e9b3a',
+  twoFacedPeg: '#c04dbf',
+  wormholePair: '#3b358f',
+  quotientPeg: '#26c281',
+  shadowPeg: '#3a3a48',
 };
 
 type Face = 0 | 1;
@@ -386,6 +412,202 @@ const ART: Record<WorkshopItem, () => string> = {
     disc(38, 21, 0, 5) +
     label(16, 42, '+50', COBALT, 11),
 
+  abacusPeg: () =>
+    [12, 21, 30]
+      .map(
+        (y, row) =>
+          `<path d="M4 ${y}H28" stroke="${INK}" stroke-width="1.4"/>` +
+          Array.from({ length: row + 2 }, (_, i) => disc(8 + i * 6, y, 0, 2.6)).join(''),
+      )
+      .join('') +
+    part('abacusPeg', 37, 33) +
+    label(37, 16, '+3n', COBALT, 10),
+
+  tallyPeg: () =>
+    part('tallyPeg', 12, 32) +
+    [24, 29, 34, 39]
+      .map(
+        (x) =>
+          `<path d="M${x} 9V25" stroke="${COBALT}" stroke-width="2.4" stroke-linecap="round"/>`,
+      )
+      .join('') +
+    `<path d="M21 22L43 12" stroke="${COBALT}" stroke-width="2.4" stroke-linecap="round"/>` +
+    disc(8, 12, 0, 4.6) +
+    trail('M9 18L11 25'),
+
+  plumbBob: () =>
+    `<path d="M14 2V26" stroke="${INK}" stroke-width="1.4"/>` +
+    `<path d="M14 26L9 32L14 42L19 32Z" fill="${PART_JEWELS.plumbBob}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>` +
+    trail('M33 4V24') +
+    disc(33, 28, 0) +
+    label(33, 45, '+60', COBALT, 11),
+
+  keystone: () =>
+    [
+      ['mint', 10, 12],
+      ['furnace', 38, 12],
+      ['chainBell', 10, 36],
+      ['relay', 38, 36],
+    ]
+      .map(([id, x, y]) => part(id as PartId, x as number, y as number, 5))
+      .join('') +
+    `<path d="M16 15L20 20M32 15L28 20M16 33L20 28M32 33L28 28" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>` +
+    part('keystone', 24, 24, 7),
+
+  ballast: () =>
+    disc(16, 11, 0) +
+    straight(16, 19, 16, 40, INK, 3) +
+    `<path d="M28 22H42L45 40H25Z" fill="${PART_JEWELS.ballast}" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>` +
+    `<circle cx="35" cy="19" r="2.6" fill="none" stroke="${INK}" stroke-width="1.5"/>` +
+    label(35, 36, '100', PAPER, 9),
+
+  emberPeg: () =>
+    `<path d="M24 4C30 12 32 16 28 22C27 18 25 17 24 16C23 19 19 20 20 25C16 21 17 13 24 4Z" fill="${PART_JEWELS.emberPeg}" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>` +
+    part('emberPeg', 24, 32) +
+    [
+      [8, 40, 4],
+      [13, 40, 7],
+      [35, 40, 10],
+      [40, 40, 13],
+    ]
+      .map(
+        ([x, base, h]) =>
+          `<rect x="${x}" y="${base! + 4 - h!}" width="4" height="${h}" rx="1" fill="${VERMILION}" stroke="${INK}" stroke-width="1"/>`,
+      )
+      .join(''),
+
+  climber: () =>
+    peg(10, 40) +
+    peg(20, 28) +
+    peg(30, 16) +
+    trail('M8 46L12 36L18 32L24 22L28 18') +
+    part('climber', 38, 8, 5.6) +
+    disc(32, 13, 1, 4.6) +
+    straight(42, 40, 42, 22, VERMILION, 2.4),
+
+  lantern: () =>
+    `<path d="M24 3V8" stroke="${INK}" stroke-width="1.5"/>` +
+    `<rect x="17" y="8" width="14" height="18" rx="3" fill="${PART_JEWELS.lantern}" stroke="${INK}" stroke-width="1.5"/>` +
+    `<path d="M17 13H31M17 21H31" stroke="${INK}" stroke-width="1"/>` +
+    [3, 10, 17, 25, 32, 39].map((x, i) => slab(x, 33, 6.4, 11, BRASS, i % 2 === 0)).join(''),
+
+  evenPeg: () => part('evenPeg', 24, 15) + label(24, 40, '2 · 4 · 6', VERMILION, 11),
+
+  oddPeg: () => part('oddPeg', 24, 15) + label(24, 40, '1 · 3 · 5', COBALT, 11),
+
+  mobiusKnot: () =>
+    `<path d="M8 24C8 12 22 12 24 24C26 36 40 36 40 24C40 12 26 12 24 24C22 36 8 36 8 24Z" fill="none" stroke="${PART_JEWELS.mobiusKnot}" stroke-width="3.2"/>` +
+    `<path d="M8 24C8 12 22 12 24 24C26 36 40 36 40 24C40 12 26 12 24 24C22 36 8 36 8 24Z" fill="none" stroke="${INK}" stroke-width="0.9" stroke-dasharray="2 2"/>` +
+    part('mobiusKnot', 24, 24, 5.2) +
+    label(24, 46, '×1.25ⁿ', VERMILION, 10),
+
+  antipode: () =>
+    `<rect x="3" y="6" width="21" height="30" fill="${COBALT}" opacity="0.25"/>` +
+    `<rect x="24" y="6" width="21" height="30" fill="${VERMILION}" opacity="0.25"/>` +
+    `<rect x="3" y="6" width="42" height="30" rx="2" fill="none" stroke="${INK}" stroke-width="1.4"/>` +
+    trail('M30 8L33 15') +
+    disc(34, 19, 0, 4.6) +
+    part('antipode', 34, 30, 5.2) +
+    label(14, 45, '×1.5', VERMILION, 11),
+
+  glassPeg: () =>
+    part('glassPeg', 18, 26, 8) +
+    `<path d="M13 21L18 26L15 32M18 26L24 24" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>` +
+    `<path d="M33 10L36 13L32 15ZM38 30L42 31L39 34ZM30 38L33 37L33 41Z" fill="${PART_JEWELS.glassPeg}" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/>` +
+    label(37, 24, '×2', VERMILION, 13),
+
+  duskLamp: () =>
+    `<path d="M10 30A14 14 0 0 1 38 30Z" fill="${PART_JEWELS.duskLamp}" stroke="${INK}" stroke-width="1.5"/>` +
+    burst(24, 30, 17, 21, INK, 5, Math.PI) +
+    `<path d="M3 30H45" stroke="${INK}" stroke-width="1.6"/>` +
+    label(24, 45, '×3', VERMILION, 13),
+
+  fusePeg: () =>
+    part('fusePeg', 12, 30) +
+    `<path d="M18 28C24 20 28 30 34 22" fill="none" stroke="${INK}" stroke-width="2" stroke-dasharray="3 1.6"/>` +
+    burst(36, 19, 2, 6, PART_JEWELS.fusePeg, 6) +
+    [26, 32, 38].map((x) => `<circle cx="${x}" cy="40" r="2.2" fill="${INK}"/>`).join('') +
+    label(16, 14, '×2', VERMILION, 12),
+
+  echoChamber: () =>
+    part('echoChamber', 11, 24) +
+    arc(11, 24, 10, -40, 40, PART_JEWELS.echoChamber, 2.2) +
+    arc(11, 24, 15, -35, 35, PART_JEWELS.echoChamber, 1.8) +
+    arc(11, 24, 20, -30, 30, PART_JEWELS.echoChamber, 1.4) +
+    part('furnace', 37, 24, 5.6) +
+    label(37, 42, '×2', INK, 11),
+
+  relay: () =>
+    disc(24, 6, 0, 4.6) +
+    part('relay', 24, 18) +
+    straight(24, 25, 24, 35, PART_JEWELS.relay, 2.6) +
+    burst(24, 41, 5.4, 8, PART_JEWELS.relay, 8) +
+    peg(24, 41, 3.8) +
+    peg(10, 41) +
+    peg(38, 41),
+
+  tracingPeg: () =>
+    part('tracingPeg', 11, 26) +
+    `<circle cx="11" cy="26" r="9.4" fill="none" stroke="${INK}" stroke-width="1.2" stroke-dasharray="2 2"/>` +
+    part('chainBell', 37, 26) +
+    arrow(30, 18, 24, 10, 17, 18, INK, 2) +
+    rail(43, 30, 44),
+
+  mirrorPeg: () =>
+    `<path d="M24 3V45" stroke="${INK}" stroke-width="1.4" stroke-dasharray="3 2.4"/>` +
+    part('mirrorPeg', 11, 26) +
+    part('mint', 37, 26) +
+    disc(11, 9, 1, 4.4) +
+    disc(37, 9, 0, 4.4) +
+    straight(30, 40, 18, 40, INK, 2),
+
+  crucible: () =>
+    part('ledgerPeg', 24, 7, 4.6) +
+    trail('M24 13V19') +
+    `<path d="M9 21H39L35 41Q34 44 31 44H17Q14 44 13 41Z" fill="${PART_JEWELS.crucible}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>` +
+    `<path d="M11 26Q24 31 37 26" fill="none" stroke="${GOLD}" stroke-width="2.2"/>` +
+    label(24, 39, '+12/$', PAPER, 8),
+
+  sugarPeg: () =>
+    `<rect x="9" y="10" width="18" height="18" rx="3" fill="${PART_JEWELS.sugarPeg}" stroke="${INK}" stroke-width="1.5"/>` +
+    `<path d="M13 28V33M19 28V36M24 28V31" stroke="${PART_JEWELS.sugarPeg}" stroke-width="2.4" stroke-linecap="round"/>` +
+    label(36, 18, '120', COBALT, 10) +
+    label(36, 31, '105', COBALT, 9) +
+    label(36, 43, '90', COBALT, 8),
+
+  tollPeg: () =>
+    part('tollPeg', 14, 24) +
+    coin(36, 14, 5.4) +
+    coin(36, 30, 5.4) +
+    label(14, 44, '−20', COBALT, 11),
+
+  twoFacedPeg: () =>
+    halfDisc(17, 18, 9) + part('twoFacedPeg', 33, 32) + label(14, 42, '×4', INK, 10),
+
+  wormholePair: () =>
+    part('wormholePair', 8, 30, 5.6) +
+    part('wormholePair', 40, 30, 5.6) +
+    `<path d="M8 22Q24 0 40 22" fill="none" stroke="${PART_JEWELS.wormholePair}" stroke-width="2.4" stroke-dasharray="3 2"/>` +
+    head(40, 23, 0.4, 1, PART_JEWELS.wormholePair) +
+    `<path d="M24 4V44" stroke="${INK}" stroke-width="1" stroke-dasharray="2 3"/>` +
+    disc(8, 43, 0, 4) +
+    disc(40, 43, 0, 4),
+
+  quotientPeg: () =>
+    part('quotientPeg', 12, 24) +
+    peg(36, 24, 6.4, '#b4561e') +
+    `<path d="M20 24H28" stroke="${INK}" stroke-width="1.4" stroke-dasharray="2 2"/>` +
+    label(36, 11, '−', VERMILION, 13) +
+    straight(36, 31, 36, 37, INK, 1.8) +
+    label(36, 47, '+', MONEY, 13),
+
+  shadowPeg: () =>
+    disc(12, 12, HOLE, 6) +
+    `<circle cx="12" cy="12" r="6" fill="none" stroke="#d0122f" stroke-width="1.6"/>` +
+    trail('M16 18L22 24') +
+    part('shadowPeg', 26, 29) +
+    label(38, 18, '×2', VERMILION, 13),
+
   // Relics: rules that change how drops play.
   twistedRibbon: () =>
     `<path d="M3 13C14 13 18 18 24 24C18 30 14 35 3 35Z" fill="${COBALT}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>` +
@@ -541,7 +763,29 @@ const ART: Record<WorkshopItem, () => string> = {
       .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.4" fill="${PAPER}"/>`)
       .join('') +
     `<rect x="2" y="23" width="9" height="9" rx="2" fill="${COBALT}" stroke="${INK}" stroke-width="1.4"/><circle cx="6.5" cy="27.5" r="1.4" fill="${PAPER}"/>`,
+
+  // Stamps: a washer struck round a pin's foot, in its metal, and what it adds.
+  foil: () => stamped('#c8d6e8') + label(24, 44, '+30', COBALT, 11),
+  lacquer: () => stamped('#c23a2c') + label(24, 44, '+0.4', VERMILION, 11),
+  gilt: () => stamped('#f0c050') + label(24, 44, '×1.25', INK, 10),
+  goldLeaf: () => stamped('#d8a640') + label(24, 44, '+$1', MONEY, 11),
+  echoSeal: () =>
+    stamped('#8a6cff') +
+    arc(24, 20, 17, 200, 250, '#8a6cff', 1.8) +
+    arc(24, 20, 17, 290, 340, '#8a6cff', 1.8) +
+    label(24, 44, '×2', INK, 11),
+  // Steel pays when nothing touches it: a disc's path passing it by.
+  steel: () => stamped('#7c8590') + trail('M6 2L10 36') + label(24, 44, '×1.2', INK, 10),
 };
+
+/** A pin with a stamp's washer round its foot (STAMP_COLORS in render/palette.ts). */
+function stamped(metal: string): string {
+  return (
+    `<circle cx="24" cy="20" r="12" fill="${metal}" stroke="${INK}" stroke-width="1.5"/>` +
+    `<circle cx="24" cy="20" r="7.4" fill="${PAPER}" stroke="${INK}" stroke-width="1.2"/>` +
+    peg(24, 20, 5)
+  );
+}
 
 const SVG = 'http://www.w3.org/2000/svg';
 const cache = new Map<WorkshopItem, SVGSVGElement>();

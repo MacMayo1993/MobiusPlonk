@@ -7,7 +7,7 @@ import { DISC_Z, type DiscsView } from './discsView.ts';
 import type { Particles } from './fx/particles.ts';
 import type { Popups } from './fx/popups.ts';
 import type { MobiusBand } from './mobiusBand.ts';
-import { FACE_GLOW, HAZARD_COLORS, METER_COLORS, PART_COLORS } from './palette.ts';
+import { FACE_GLOW, HAZARD_COLORS, METER_COLORS, PART_COLORS, STAMP_COLORS } from './palette.ts';
 import type { Prefs } from './prefs.ts';
 import type { CameraRig } from './stage.ts';
 
@@ -254,7 +254,59 @@ export function createDirector(options: DirectorOptions): Director {
         }
         if (calm) break;
         popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
+        if (event.echoed) {
+          popups.word(view.pegPosition(event.pegId).clone(), 'Echo ×2', 'popup-cross');
+          if (!prefs.reducedMotion) {
+            const at = view
+              .pegPosition(event.pegId)
+              .clone()
+              .setZ(DISC_Z + 0.05);
+            particles.ring(at, zAxis, PART_COLORS.echoChamber, 0.3);
+          }
+        }
         if (part && !event.passed) rig.shake(0.1);
+        break;
+      }
+      case 'warp': {
+        // Out of one socket and in at the other: a ring at each, and a streak across the board.
+        view.flashPeg(event.pegId, 1.6);
+        view.flashPeg(event.toPegId, 1.6);
+        const from = view
+          .pegPosition(event.pegId)
+          .clone()
+          .setZ(DISC_Z + 0.05);
+        const to = view
+          .pegPosition(event.toPegId)
+          .clone()
+          .setZ(DISC_Z + 0.05);
+        if (!prefs.reducedMotion) {
+          particles.ring(from, zAxis, PART_COLORS.wormholePair, 0.35);
+          particles.ring(to, zAxis, PART_COLORS.wormholePair, 0.35);
+          particles.streak(from, to, PART_COLORS.wormholePair, 24);
+        }
+        if (!calm) popups.word(to, 'Warp', 'popup-cross');
+        break;
+      }
+      case 'stamp': {
+        // A Steel stamp nothing touched pays at the end: the untouched pin rings once.
+        view.flashPeg(event.pegId, 1.2);
+        const at = view
+          .pegPosition(event.pegId)
+          .clone()
+          .setZ(DISC_Z + 0.05);
+        if (!prefs.reducedMotion) particles.ring(at, zAxis, STAMP_COLORS[event.stamp], 0.3);
+        if (!calm) popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
+        break;
+      }
+      case 'shatter': {
+        // The glass goes: a spray of pale shards and a jolt.
+        view.flashPeg(event.pegId, 2);
+        const at = view.pegPosition(event.pegId).clone().setZ(DISC_Z);
+        sparks(at, PART_COLORS.glassPeg, 36, 2.4);
+        if (!calm) {
+          rig.shake(0.25);
+          popups.word(at, 'Shattered', 'popup-nega');
+        }
         break;
       }
       case 'pulse': {
@@ -339,7 +391,7 @@ export function createDirector(options: DirectorOptions): Director {
           });
         }
         if (calm) break;
-        popups.score(at, event.ops, event.cash, true);
+        popups.score(at, event.ops, event.cash, true, event.row === 'top' ? 'down' : 'up');
         rig.shake(0.18);
         break;
       }

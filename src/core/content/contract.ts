@@ -84,7 +84,7 @@ export const ROUND_RULES = {
 export const ECONOMY = {
   dropsPerRound: 5,
   startingCash: 4,
-  maxSealsPerClear: 10,
+  maxSealsPerClear: 6,
   /** Workshop pay on clearing a round: this, plus `cashPerUnusedDrop` for each drop left. */
   clearCash: 4,
   cashPerUnusedDrop: 1,
@@ -93,6 +93,19 @@ export const ECONOMY = {
   shopRelics: 2,
   shopParts: 1,
 } as const;
+
+/**
+ * Seals awarded on clearing a round: front-loaded early so a player earns a full 10-seal Peg Pack
+ * by Round 3 (4, 3, 3), then 2 per round for R4–R9, 6 on winning Round 10 (28 per full win), and
+ * 3 per Endless clear.
+ */
+export function sealsForRound(round: number): number {
+  if (round <= 1) return 4;
+  if (round <= 3) return 3;
+  if (round < ROUNDS.length) return 2;
+  if (round === ROUNDS.length) return 6;
+  return 3;
+}
 
 export const ENDLESS = {
   /** Each Endless quota is the previous one times this, rounded to the nearest `roundTo`. */

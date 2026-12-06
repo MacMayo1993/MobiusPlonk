@@ -316,6 +316,19 @@ export function createDiscsView(
   const haloGeometry = new THREE.PlaneGeometry(1, 1);
   const haloTexture = glowTexture();
 
+  // Short-range physical tracking lights riding just above the active airborne chip(s), so
+  // rolling chips glint off surrounding steel pins, brass parts and the smoked glass underneath.
+  const CHIP_LIGHT_COUNT = 2;
+  const chipLights = Array.from({ length: CHIP_LIGHT_COUNT }, () => {
+    const light = new THREE.PointLight(0x8eb8ff, 0, 1.9, 1.6);
+    root.add(light);
+    return { light, targetColor: new THREE.Color(0x8eb8ff), targetIntensity: 0 };
+  });
+  const LIGHT_COBALT = new THREE.Color(0x8eb8ff);
+  const LIGHT_VERMILION = new THREE.Color(0xff9673);
+  const LIGHT_NEGA = new THREE.Color(0xc9283a);
+  const LIGHT_BANKED = new THREE.Color(0xffd670);
+
   const clearTrail = (entry: Entry): void => {
     entry.trail.points.length = 0;
     drawTrail(entry.trail, 0);
@@ -432,8 +445,13 @@ export function createDiscsView(
         entry.object.rotation.y = entry.turns * Math.PI;
         clearTrail(entry);
       }
+      for (const slot of chipLights) {
+        slot.targetIntensity = 0;
+        slot.light.intensity = 0;
+      }
     },
     update(dt) {
+      const active: Entry[] = [];
       for (const entry of pool.values()) {
         const target = entry.turns * Math.PI;
         entry.object.rotation.y = Math.min(target, entry.object.rotation.y + FLIP_SPEED * dt);
@@ -441,7 +459,8 @@ export function createDiscsView(
         // gold glow is a signal, not a shadow, and keeps its colour.)
         if (entry.banked) entry.halo.material.color.setHex(0xffc32d);
         else entry.halo.material.color.copy(SHADOW);
-        entry.halo.material.opacity = entry.banked ? 0.85 : 0.42;
+        entry.halo.material.opacity = entry.banked ? 0.85 : 0.28;
+        if (entry.live && !entry.resting && !entry.hidden) active.push(entry);
         if (!entry.live || entry.resting || entry.hidden || prefs.reducedMotion) continue;
         const { points } = entry.trail;
         const head = points[0];
@@ -454,6 +473,37 @@ export function createDiscsView(
         }
         entry.trail.colour.setHex(FACE_GLOW[entry.face]);
         drawTrail(entry.trail, radius * 0.55);
+      }
+
+      // Track up to two airborne chips with subtle physical point lights so nearby pins and glass
+      // physically reflect the chip's position and polarity.
+      const ease = 1 - Math.exp(-dt * 14);
+      for (let i = 0; i < chipLights.length; i++) {
+        const slot = chipLights[i]!;
+        const disc = active[i];
+        if (disc) {
+          // Placed just behind the chip's front face (z = 0.028 vs front face at DISC_Z + 0.022)
+          // so `dot(N, L) <= 0` on the chip itself (no self-blowout), while still illuminating
+          // nearby steel pin barrels and casting a crisp reflection onto the smoked glass below.
+          slot.light.position.set(disc.last.x, disc.last.y, 0.028);
+          if (disc.finish === NEGA_FINISH) {
+            slot.targetColor.copy(LIGHT_NEGA);
+            slot.targetIntensity = 0.32;
+          } else if (disc.banked) {
+            slot.targetColor.copy(LIGHT_BANKED);
+            slot.targetIntensity = 0.52;
+          } else if (disc.face === 1) {
+            slot.targetColor.copy(LIGHT_VERMILION);
+            slot.targetIntensity = 0.45;
+          } else {
+            slot.targetColor.copy(LIGHT_COBALT);
+            slot.targetIntensity = 0.4;
+          }
+          slot.light.color.lerp(slot.targetColor, ease);
+        } else {
+          slot.targetIntensity = 0;
+        }
+        slot.light.intensity += (slot.targetIntensity - slot.light.intensity) * ease;
       }
     },
   };

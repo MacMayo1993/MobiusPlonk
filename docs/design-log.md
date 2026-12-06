@@ -6,6 +6,43 @@ two disagree.
 
 ## 2026-12-05
 
+### An engine of parts: 26 new parts, rarity and stamps (rules 0.12.0)
+
+The workshop becomes deck-building, in the way Balatro builds jokers: some parts grow chips, some
+grow the multiplier, a few rare ones multiply it, and the best boards combine them.
+
+- **Rarity.** Every part is common, uncommon or rare, weighted 6 : 3 : 1 in the draft and the
+  shop part. Only rare parts multiply on a hit (Fuse Peg, uncommon, burns out after three drops).
+- **Chips engines:** Abacus Peg, Tally Peg, Plumb Bob, Keystone, Ballast.
+- **Mult engines:** Ember Peg, Climber, Lantern, Even Peg and Odd Peg.
+- **Multipliers:** Möbius Knot (once per crossing), Antipode (on the other face's half: the right
+  half for cobalt, the left for vermilion), Glass Peg (shatters 1 in 6), Dusk Lamp (last drop
+  only), Fuse Peg.
+- **Combo parts:** Echo Chamber makes the next part on another peg score twice. Relay fires one
+  peg in the next row along the disc's gravity at full strength. Tracing Peg copies the part to
+  its right (through the seam at a row's end); Mirror Peg copies the part across the row, read as
+  the disc's other face. Copiers and pairs are never copied, and a copy reads its source's memory
+  without changing it, so a copied Sugar Peg cannot last for ever.
+- **Burn-outs and sacrifices:** Sugar Peg melts 15 chips a drop and is used up at nothing.
+  Crucible melts the part to its left when a round is cleared and keeps its price as chips and
+  mult. Toll Peg costs chips and pays cash.
+- **Rule-benders:** Two-Faced Peg pays both faces. Wormhole Pair takes a peg and its mirror and
+  sends a disc out of the other socket once per disc. Quotient Peg turns a neighbouring hazard's
+  loss into a gain and stops a neighbouring Rift darkening the disc. Shadow Peg gives a dark disc
+  ×2, undarkened.
+- Used-up parts leave the board after the drop (`DropResult.spent`) and the player is told.
+
+**Stamps** upgrade the pegs themselves, plain or not: Foil (+30 chips), Lacquer (+0.40 mult),
+Gilt (×1.25), Gold Leaf (+$1 the first time the peg is hit in a drop), Echo Seal (the peg scores
+twice, part and all) and Steel (×1.2 at the end of a drop that never touches the peg). Two are on
+the shop shelf each visit, after the relics and the part, and reroll with them. One per peg; a new
+one replaces the old. They stay when parts come and go, and sleep under a hazard for its round. A
+dark disc's stamp gains are darkened like any other gain. Saves from before stamps load with none.
+Stamps are drawn last from the shop stream, so a seed's relics and part are unchanged.
+
+Medians rose about ×1.49 with nine rows; quotas are ×1.4 (see below). The new parts were not
+balanced beyond their unit tests and need playtesting.
+
 ### Nine rows (rules 0.12.0)
 
 The starter cabinet grows from the prototype's seven rows (45 pegs, 680 tall) to nine (58 pegs,

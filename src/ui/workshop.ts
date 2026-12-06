@@ -3,7 +3,7 @@ import { itemArt, type WorkshopItem } from './workshopArt.ts';
 import { button, el, money } from './dom.ts';
 
 export interface CardModel {
-  readonly kind: 'part' | 'relic' | 'disc';
+  readonly kind: 'part' | 'relic' | 'disc' | 'stamp';
   readonly name: string;
   readonly id: WorkshopItem;
   readonly summary: string;
@@ -46,7 +46,7 @@ export interface WorkshopModel {
 
 export interface WorkshopHandlers {
   onDraft(index: number): void;
-  /** Index into the shop row: relics first, then the part. */
+  /** Index into the shop row: relics first, then the part, then the stamps. */
   onShop(index: number): void;
   /** A player inspected or closed an item (sound only). */
   onFlip(): void;
@@ -63,6 +63,7 @@ export interface WorkshopPanel {
   readonly panel: HTMLElement;
   readonly placeBar: HTMLElement;
   update(model: WorkshopModel): void;
+  updatePlacing(placing: PlacingModel): void;
 }
 
 /** Inspection and purchase are separate taps. The open item uses the full shelf width. */
@@ -133,7 +134,7 @@ function shelf(id: string, node: HTMLElement, take: (i: number) => void, onInspe
           triggers.push(null);
           return el('div', 'card card-empty', 'Sold');
         }
-        const kind = model.kind === 'part' ? 'Part' : model.kind === 'relic' ? 'Relic' : 'Disc';
+        const kind = { part: 'Part', relic: 'Relic', disc: 'Disc', stamp: 'Stamp' }[model.kind];
         const btn = button('', 'card card-' + model.kind, () => {
           const opening = selected !== model.id;
           onInspect();
@@ -232,9 +233,34 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   const discShelf = shelf('discs', discRow, (i) => handlers.onDisc(DISC_IDS[i]!), onInspect);
   const shelves = [draftShelf, shopShelf, discShelf];
 
+  const updatePlacing = (placing: PlacingModel): void => {
+    swatch.replaceChildren(itemArt(placing.id));
+    swatch.style.background = placing.colour;
+    placeName.textContent = placing.name;
+    placePrice.textContent = placing.priceLabel;
+    placeHint.textContent = placing.hint;
+    const key = placing.sockets.map((s) => `${s.pegId}:${s.label}`).join('|');
+    if (key !== socketKey) {
+      socketKey = key;
+      const blank = el('option', '', 'Choose a socket…');
+      blank.value = '';
+      select.replaceChildren(
+        blank,
+        ...placing.sockets.map((socket) => {
+          const option = el('option', '', socket.label);
+          option.value = String(socket.pegId);
+          return option;
+        }),
+      );
+    }
+    select.value = placing.selected === null ? '' : String(placing.selected);
+    place.disabled = placing.selected === null;
+  };
+
   return {
     panel,
     placeBar,
+    updatePlacing,
     update(model) {
       heading.textContent = model.heading;
       brief.textContent = model.brief;
@@ -251,29 +277,7 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
       reroll.disabled = !model.canReroll;
       start.textContent = model.startLabel;
 
-      const placing = model.placing;
-      if (!placing) return;
-      swatch.replaceChildren(itemArt(placing.id));
-      swatch.style.background = placing.colour;
-      placeName.textContent = placing.name;
-      placePrice.textContent = placing.priceLabel;
-      placeHint.textContent = placing.hint;
-      const key = placing.sockets.map((s) => `${s.pegId}:${s.label}`).join('|');
-      if (key !== socketKey) {
-        socketKey = key;
-        const blank = el('option', '', 'Choose a socket…');
-        blank.value = '';
-        select.replaceChildren(
-          blank,
-          ...placing.sockets.map((socket) => {
-            const option = el('option', '', socket.label);
-            option.value = String(socket.pegId);
-            return option;
-          }),
-        );
-      }
-      select.value = placing.selected === null ? '' : String(placing.selected);
-      place.disabled = placing.selected === null;
+      if (model.placing) updatePlacing(model.placing);
     },
   };
 }

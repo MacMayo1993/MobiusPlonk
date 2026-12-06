@@ -10,9 +10,15 @@ import {
   RAIL_HOUSING,
 } from './cabinetView.ts';
 import type { CabinetFrame } from './coords.ts';
-import { CASE_BLACK, interiorMaterial } from './materials.ts';
+import {
+  anodizedBandMaterial,
+  brassMaterial,
+  CASE_BLACK,
+  gunmetalMaterial,
+  interiorMaterial,
+} from './materials.ts';
 import { FACE_COLORS, FACE_GLOW, NEGA_FINISH, PALETTE } from './palette.ts';
-import { glowTexture, ribbedPlateTexture, shadowTexture, tunnelTexture } from './textures.ts';
+import { bandGrooveBumpTexture, glowTexture, shadowTexture, tunnelTexture } from './textures.ts';
 
 /**
  * The rest of the Möbius strip. The board is the front straight of a loop; the band leaves
@@ -88,7 +94,9 @@ const TRAIL_SAMPLES = 48;
  */
 const FRAME_DEPTH = (CASE_FRONT - CASE_BACK) / 2;
 /** How much of the back straight the half-twist occupies, centred on its far midpoint. */
-const TWIST_SPAN = 0.34;
+const TWIST_SPAN = 0.56;
+/** Physical thickness of the machined Möbius ribbon so its cross-section reads at the twist. */
+const BAND_THICK = 0.044;
 /**
  * Resting colours: the band's edges are brass, and the border rails are the same graphite as
  * the board's case, so case and band read as one enclosure. A ghost lerps the stretch it passes
@@ -103,13 +111,12 @@ const FRAME_REST = new THREE.Color(CASE_BLACK);
 const FLASH_CORE = new THREE.Color(0xfff6d2);
 const FLASH_EDGE = new THREE.Color(0xa8c6ff);
 const flashTint = new THREE.Color();
-const EDGE_REST = new THREE.Color(PALETTE.brass);
-/** The brass edges brighten toward this while a ghost rides. */
-const EDGE_LIT = new THREE.Color(0xffe7ad);
+/** The brass edges warm slightly with internal reflection while a ghost rides. */
+const EDGE_LIT = new THREE.Color(0xffe19c);
 /** The virtual lamp behind the band that casts a ghost's silhouette onto the board. */
 const LAMP = new THREE.Vector3(0, 0.5, -LOOP_DEPTH * (9 / 13)); // same share of the loop as before
-/** How bright the printed track lines on the band are at rest. */
-const LINES_REST = 0.3;
+/** Subtle track markings on the band: nearly invisible at rest, brightening softly on traversal. */
+const LINES_REST = 0.03;
 const INK = new THREE.Color(PALETTE.ink);
 const CHALK = new THREE.Color(0xfffcf4);
 const scratchTint = new THREE.Color();
@@ -217,17 +224,32 @@ export function createMobiusBand(
     return sampleAt(s, centre, out).addScaledVector(w, v * halfWidth);
   };
 
-  // Surface. Front faces are the loop's inner side (they face the camera on the left half of
-  // the back straight); back faces the outer side.
-  const positions: number[] = [];
+  // Solid two-sided ribbon with real physical thickness (`BAND_THICK`). Front (cobalt) and back
+  // (vermilion) faces are offset along the surface normal with outward winding so PBR metallic
+  // highlights, clearcoat and machined groove bump maps shade accurately across the 180° twist.
+  const cobaltPositions: number[] = [];
+  const vermilionPositions: number[] = [];
   const uvs: number[] = [];
-  const indices: number[] = [];
+  const cobaltIndices: number[] = [];
+  const vermilionIndices: number[] = [];
   const tiles = Math.round(total / (halfWidth * 0.5));
+  const halfThick = BAND_THICK / 2;
+  const bandOff = new THREE.Vector3();
   for (let k = 0; k <= SAMPLES; k++) {
+    bandOff.crossVectors(tangent[k]!, across[k]!).normalize();
     for (let j = 0; j <= ACROSS; j++) {
       const v = -1 + (2 * j) / ACROSS;
       const p = centre[k]!.clone().addScaledVector(across[k]!, v * halfWidth);
-      positions.push(p.x, p.y, p.z);
+      cobaltPositions.push(
+        p.x + bandOff.x * halfThick,
+        p.y + bandOff.y * halfThick,
+        p.z + bandOff.z * halfThick,
+      );
+      vermilionPositions.push(
+        p.x - bandOff.x * halfThick,
+        p.y - bandOff.y * halfThick,
+        p.z - bandOff.z * halfThick,
+      );
       uvs.push((k / SAMPLES) * tiles, (v + 1) / 2);
     }
   }
@@ -235,45 +257,56 @@ export function createMobiusBand(
     for (let j = 0; j < ACROSS; j++) {
       const a = k * (ACROSS + 1) + j;
       const b = a + ACROSS + 1;
-      indices.push(a, b, a + 1, b, b + 1, a + 1);
+      cobaltIndices.push(a, b, a + 1, b, b + 1, a + 1);
+      vermilionIndices.push(a, a + 1, b, b, a + 1, b + 1);
     }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
+  const makeRibbonGeometry = (pos: number[], idx: number[]): THREE.BufferGeometry => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  };
   const lines = tunnelTexture();
-  // Each side is enamel in its face colour, with the track lines printed in white.
-  const sideMaterial = (face: Face, side: THREE.Side): THREE.MeshStandardMaterial =>
-    // Enamel under a light lacquer, like the chips, so the band and the discs are one material.
-    new THREE.MeshPhysicalMaterial({
-      color: FACE_COLORS[face],
-      roughness: 0.45,
-      clearcoat: 0.4,
-      clearcoatRoughness: 0.2,
-      metalness: 0,
-      emissive: 0xffffff,
-      emissiveMap: lines,
-      emissiveIntensity: LINES_REST,
-      side,
-    });
-  const sides = [sideMaterial(0, THREE.FrontSide), sideMaterial(1, THREE.BackSide)];
-  for (const material of sides) {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.receiveShadow = true;
-    root.add(mesh);
-  }
+  const grooveBump = bandGrooveBumpTexture();
+  // At rest the band's cobalt and vermilion are ~75% obscured into smoked dark anodized slate
+  // (including the curved lobes flanking the frame), waking up to full anodized colour on traversal.
+  const bandLitColors = [
+    new THREE.Color(FACE_COLORS[0]).multiplyScalar(0.82),
+    new THREE.Color(FACE_COLORS[1]).multiplyScalar(0.82),
+  ] as const;
+  const bandRestColors = [
+    new THREE.Color(0x161922).lerp(bandLitColors[0], 0.25),
+    new THREE.Color(0x161922).lerp(bandLitColors[1], 0.25),
+  ] as const;
+  const sides = [
+    anodizedBandMaterial(FACE_COLORS[0], grooveBump, lines, LINES_REST, THREE.FrontSide),
+    anodizedBandMaterial(FACE_COLORS[1], grooveBump, lines, LINES_REST, THREE.FrontSide),
+  ];
+  sides[0]!.color.copy(bandRestColors[0]);
+  sides[1]!.color.copy(bandRestColors[1]);
+  const cobaltMesh = new THREE.Mesh(makeRibbonGeometry(cobaltPositions, cobaltIndices), sides[0]!);
+  cobaltMesh.receiveShadow = true;
+  const vermilionMesh = new THREE.Mesh(
+    makeRibbonGeometry(vermilionPositions, vermilionIndices),
+    sides[1]!,
+  );
+  vermilionMesh.receiveShadow = true;
+  root.add(cobaltMesh, vermilionMesh);
 
-  // Edges: brass beads along both edges of the band. With the board's caps they close into a
-  // single loop: a Möbius strip has one edge.
-  const edgeMaterial = new THREE.MeshBasicMaterial({ color: EDGE_REST.clone() });
+  // Machined brushed-brass edge rails along both edges of the band: solid PBR metal that catches
+  // studio highlights and bridges the cobalt and vermilion faces into one physical Möbius track.
+  const edgeMaterial = brassMaterial();
+  edgeMaterial.emissive.copy(EDGE_LIT);
+  edgeMaterial.emissiveIntensity = 0;
   for (const v of [-1, 1]) {
     const points: THREE.Vector3[] = [];
     for (let k = 0; k <= SAMPLES; k += 2) points.push(pointAt(k / SAMPLES, v, new THREE.Vector3()));
     root.add(
       new THREE.Mesh(
-        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 240, 0.022, 8),
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 240, 0.032, 12),
         edgeMaterial,
       ),
     );
@@ -413,21 +446,48 @@ export function createMobiusBand(
   const railStride = (SAMPLES + 1) * 4;
   const borders = new THREE.Mesh(
     railGeometry,
-    // Matte like the case plate, so a rim off the key light does not turn the black rails silver.
-    new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.85 }),
+    // Satin dark anodized frame rail with subtle metallic sheen.
+    new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.25, roughness: 0.62 }),
   );
   borders.frustumCulled = false;
   root.add(borders);
-  // Glass, not a solid shell: the channel's walls turn with the twist, so an opaque one would
-  // hide the band wherever its open face points away from the camera. Clear, it reads as a tube
-  // wrapping the whole loop, and the stretch a ghost is passing lights up and travels with it.
+
+  // Fresnel optical glass sleeve: virtually invisible behind the frosted slab at rest (no milky
+  // hourglass wings), revealing razor-sharp cyan-glass edges only when a traversal activates.
+  const glassUniforms = {
+    uSurge: { value: 0 },
+  };
   const casing = new THREE.Mesh(
     caseGeometry,
-    new THREE.MeshBasicMaterial({
-      color: 0xa8ccc8,
+    new THREE.ShaderMaterial({
+      uniforms: glassUniforms,
+      vertexShader: /* glsl */ `
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vNormalView = normalize(normalMatrix * normal);
+          vViewPos = -mv.xyz;
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uSurge;
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+        void main() {
+          vec3 n = normalize(vNormalView);
+          if (!gl_FrontFacing) n = -n;
+          vec3 v = normalize(vViewPos);
+          float ndotv = clamp(abs(dot(n, v)), 0.0, 1.0);
+          float fresnel = pow(1.0 - ndotv, 4.2);
+          vec3 glassTint = mix(vec3(0.42, 0.64, 0.68), vec3(0.84, 0.94, 0.96), fresnel);
+          float alpha = (0.004 + fresnel * 0.07) + uSurge * (0.012 + fresnel * 0.34);
+          gl_FragColor = vec4(glassTint * (0.78 + 0.32 * uSurge), alpha);
+        }
+      `,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.34,
       depthWrite: false,
     }),
   );
@@ -435,20 +495,16 @@ export function createMobiusBand(
   casing.frustumCulled = false;
   root.add(casing);
 
-  // The box's inside: a floor, a ceiling and a back wall, in the same plate as the case. Past
-  // the band's own edges, and through the gap where it turns edge-on at the twist, you were
-  // looking straight through the glass to the room; now you are looking into a closed black
-  // enclosure that recedes. No side walls, so the loops still show.
+  // The dark machined interior chamber: deep anodized floor, ceiling and backplate fitted with
+  // real 3D structural ribs/baffles lit gently by short-range traversal lamps confined to the box.
+  const chamberCobaltLight = new THREE.PointLight(0xdce8ff, 0.04, 6.2, 2);
+  const chamberVermilionLight = new THREE.PointLight(0xffe6d8, 0.04, 6.2, 2);
+  const twistAccentLight = new THREE.PointLight(0xfff4e2, 0.03, 5.8, 2);
   {
     const inner = interiorMaterial();
+    const ribMetal = gunmetalMaterial();
     const far = backWallZ(halfWidth);
     const near = CASE_BACK;
-    // Floor and ceiling take the loop's own footprint: everything inside the band's centreline,
-    // closed across the far straight. Board-wide panels left wedges of room showing where the
-    // lobes bulge out past the rails; the footprint fills them and still never reaches past the
-    // band, so nothing projects past the silhouette as wings. They stop at the far straight
-    // rather than running on to the wall: in perspective that strip climbed up the twist's gap
-    // above the band's lower edge. Front edge behind the case, so they never meet its plate.
     const outline: THREE.Vector2[] = [];
     const keep = (p: THREE.Vector3): void => {
       if (p.z <= near) outline.push(new THREE.Vector2(p.x, p.z));
@@ -456,57 +512,67 @@ export function createMobiusBand(
     raw.slice(0, 201).forEach(keep);
     raw.slice(raw.length - 201).forEach(keep);
     const thick = 0.04;
-    // Shape space (x, z) laid flat; the extrusion runs downward from y = 0.
     const footprint = new THREE.ExtrudeGeometry(new THREE.Shape(outline), {
       depth: thick,
       bevelEnabled: false,
     }).rotateX(Math.PI / 2);
-    // Inside the rim, not on it: the rail's outer face is at caseLip, and a panel on that plane
-    // would fight it. The band's own edge is CASE_RIM further in, well clear.
     const inset = 0.01;
-    // Ribbed: plain grey read as an empty box. The extruded caps take their UVs straight from
-    // shape space, which is world units here, so the repeat sets the band spacing directly.
-    const ribs = ribbedPlateTexture();
-    // u is world x and v is world z, so the ribs run straight back and fan out on screen.
-    // One rib per world unit across.
-    ribs.repeat.setScalar(1 / 4);
-    const ribbed = inner.clone();
-    ribbed.color.set(0xffffff);
-    ribbed.map = ribs;
     for (const sign of [1, -1]) {
-      const face = new THREE.Mesh(footprint, ribbed);
+      const face = new THREE.Mesh(footprint, inner);
       face.position.y = sign > 0 ? caseLip - inset : -caseLip + inset + thick;
       face.renderOrder = 2;
       root.add(face);
     }
-    // The back wall closes the gap the band leaves where it turns edge-on at the twist. It runs
-    // past the box: with the floor and ceiling ending at the far straight, the
-    // sightline past their edges reaches the wall beyond their own level, so the ribs run on to
-    // each edge with no room showing. The camera looks down from above, so the sightline over
-    // the floor's edge drops a long way and the one under the ceiling's barely rises: more
-    // below than above. Any more above and the wall stood up past the case in perspective.
+
+    // Real 3D machined structural ribs running front-to-back along the floor and ceiling.
+    const ribCount = 9;
+    const ribLength = Math.max(1, near - (z0 - depth) - 0.15);
+    const ribZ = (near + (z0 - depth)) / 2;
+    const ribGeo = new THREE.BoxGeometry(0.065, 0.07, ribLength);
+    const ribSpan = (xR - xL) * 0.88;
+    const floorCeilingRibs = new THREE.InstancedMesh(ribGeo, ribMetal, ribCount * 2);
+    const rMat = new THREE.Matrix4();
+    let rIdx = 0;
+    for (const sign of [1, -1]) {
+      const y = sign > 0 ? caseLip - inset - 0.045 : -caseLip + inset + 0.045;
+      for (let i = 0; i < ribCount; i++) {
+        const rx = -ribSpan / 2 + (ribSpan * i) / (ribCount - 1);
+        rMat.makeTranslation(rx, y, ribZ);
+        floorCeilingRibs.setMatrixAt(rIdx++, rMat);
+      }
+    }
+    floorCeilingRibs.instanceMatrix.needsUpdate = true;
+    floorCeilingRibs.renderOrder = 2;
+    root.add(floorCeilingRibs);
+
+    // Deep dark anodized backplate behind the twist, reinforced with vertical machined fins.
     const span = xR - xL;
     const below = 1.2;
     const above = 0.4;
-    // The wall is seen only through the twist's gap, so it reads as part of the band's casing:
-    // the casing's teal glass as it looks over the dark interior (0xa8ccc8 at the casing's 0.34
-    // over the interior grey), glossy so it catches light like the tube does. Opaque, because
-    // the room is behind it. Upright ribs here did not match the floor's and read as a
-    // separate object.
-    const wall = new THREE.MeshPhysicalMaterial({
-      color: 0x556264,
-      metalness: 0,
-      roughness: 0.12,
-      clearcoat: 1,
-      clearcoatRoughness: 0.08,
-    });
-    const back = new THREE.Mesh(
-      new THREE.BoxGeometry(span, 2 * caseLip + below + above, thick),
-      wall,
-    );
-    back.position.set(0, (above - below) / 2, far - thick / 2);
+    const wallHeight = 2 * caseLip + below + above;
+    const wallY = (above - below) / 2;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(span, wallHeight, thick), inner);
+    back.position.set(0, wallY, far - thick / 2);
     back.renderOrder = 2;
     root.add(back);
+
+    const backFinGeo = new THREE.BoxGeometry(0.055, wallHeight * 0.94, 0.06);
+    const backFins = new THREE.InstancedMesh(backFinGeo, ribMetal, ribCount);
+    for (let i = 0; i < ribCount; i++) {
+      const rx = -ribSpan / 2 + (ribSpan * i) / (ribCount - 1);
+      rMat.makeTranslation(rx, wallY, far + 0.03);
+      backFins.setMatrixAt(i, rMat);
+    }
+    backFins.instanceMatrix.needsUpdate = true;
+    backFins.renderOrder = 2;
+    root.add(backFins);
+
+    // Internal traversal lamps: dim while the dark glass obscures the board, igniting brightly
+    // to illuminate the brushed anodized cobalt/vermilion twist and 3D ribs on a crossing.
+    chamberCobaltLight.position.set(xL * 0.52, 0.3, z0 - depth * 0.62);
+    chamberVermilionLight.position.set(xR * 0.52, -0.3, z0 - depth * 0.62);
+    twistAccentLight.position.set(0, 1.4, z0 - depth * 0.45);
+    root.add(chamberCobaltLight, chamberVermilionLight, twistAccentLight);
   }
 
   // Ghosts.
@@ -642,9 +708,9 @@ export function createMobiusBand(
     const fadeIn = Math.min(1, t * 6);
     const fadeOut = Math.min(1, (1 - t) * 6);
     const presence = Math.min(fadeIn, fadeOut);
-    // A pale halo behind the coin keeps it apart from the band, which is in its colours.
-    ghost.auraMaterial.opacity = 0.8 * presence;
-    ghost.light.intensity = 2.5 * presence;
+    // A soft halo behind the coin keeps it apart from the band without blowing it out.
+    ghost.auraMaterial.opacity = 0.45 * presence;
+    ghost.light.intensity = 1.2 * presence;
 
     // Shadow: project the ghost's silhouette from the lamp onto the board face (z = 0).
     const k = -LAMP.z / (position.z - LAMP.z);
@@ -760,10 +826,17 @@ export function createMobiusBand(
     },
     update(dt) {
       surge = Math.max(rides.length > 0 ? 1 : 0, surge - dt * 1.5);
-      flow += dt * (0.05 + surge * 0.9);
+      flow += dt * (surge * 0.45);
       lines.offset.x = -flow;
-      for (const material of sides) material.emissiveIntensity = LINES_REST + surge * 0.35;
-      edgeMaterial.color.copy(EDGE_REST).lerp(EDGE_LIT, surge * 0.7);
+      sides.forEach((material, i) => {
+        material.color.copy(bandRestColors[i]!).lerp(bandLitColors[i]!, surge);
+        material.emissiveIntensity = LINES_REST + surge * 0.08;
+      });
+      edgeMaterial.emissiveIntensity = surge * 0.12;
+      glassUniforms.uSurge.value = surge;
+      chamberCobaltLight.intensity = 0.04 + surge * 0.85;
+      chamberVermilionLight.intensity = 0.04 + surge * 0.85;
+      twistAccentLight.intensity = 0.03 + surge * 0.65;
       // The stretch of casing a ghost is passing takes on its colour. Idle frames skip the whole
       // sweep; the run after the last ride ends still writes, to settle every ring back to rest.
       if (rides.length > 0 || caseLit) {

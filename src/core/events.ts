@@ -15,6 +15,7 @@ import type { Side } from './cabinet.ts';
 import type { HazardId } from './content/hazards.ts';
 import type { PartId } from './content/parts.ts';
 import type { RelicId } from './content/relics.ts';
+import type { StampId } from './content/stamps.ts';
 import type { BoardMemory } from './run/state.ts';
 import type { DiscId } from './content/discs.ts';
 import type { DropTally, ScoreOp, Settlement } from './scoring.ts';
@@ -57,11 +58,39 @@ export type LedgerEvent =
       readonly passed: boolean;
       readonly pegMemory?: number;
       readonly held?: true;
+      /** An Echo Chamber's echo: this part scored twice. */
+      readonly echoed?: true;
+      /** The peg's stamp that added to this contact. */
+      readonly stamp?: StampId;
     })
   /** A Black Hole let go of a disc it had whipped round (its contact event marks the capture). */
   | {
       readonly kind: 'fling';
       readonly spring?: true;
+      readonly tick: number;
+      readonly discId: number;
+      readonly pegId: number;
+    }
+  /** A Steel stamp no disc touched, paying at the end of the drop. */
+  | (Scored & {
+      readonly kind: 'stamp';
+      readonly tick: number;
+      /** The drop's first disc: Steel pays the drop, not a disc. */
+      readonly discId: number;
+      readonly pegId: number;
+      readonly stamp: StampId;
+    })
+  /** A Wormhole Pair sent the disc from one socket out of the other. */
+  | {
+      readonly kind: 'warp';
+      readonly tick: number;
+      readonly discId: number;
+      readonly pegId: number;
+      readonly toPegId: number;
+    }
+  /** A Glass Peg broke: it plays as a plain peg for the rest of the drop and is then removed. */
+  | {
+      readonly kind: 'shatter';
       readonly tick: number;
       readonly discId: number;
       readonly pegId: number;
@@ -187,6 +216,8 @@ export interface DropResult {
   readonly settlement: Settlement;
   readonly finalTally: DropTally;
   readonly cashEarned: number;
+  /** Pegs whose parts were used up this drop (shattered, burnt out, dissolved): the run removes them. */
+  readonly spent: readonly number[];
   readonly ticks: number;
   readonly stats: DropStats;
 }

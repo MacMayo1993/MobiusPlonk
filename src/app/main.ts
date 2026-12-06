@@ -16,6 +16,8 @@ import {
   roundInfo,
   simulateDrop,
   socketsFor,
+  stampMap,
+  STAMPS,
   START_TALLY,
   ROUNDS,
   STARTER_CABINET,
@@ -29,6 +31,7 @@ import {
   type MeterZoneKind,
   type PartId,
   type RunState,
+  type StampId,
   type DropTally,
 } from '../core/index.ts';
 import type * as THREE from 'three';
@@ -39,6 +42,7 @@ import {
   hopperInterval,
   levelFor,
   findMerge,
+  SEAL_SHOP,
   type MintCommand,
 } from '../meta/mint.ts';
 import { createCabinetView } from '../render/cabinetView.ts';
@@ -50,7 +54,7 @@ import { createMotes } from '../render/fx/motes.ts';
 import { createParticles } from '../render/fx/particles.ts';
 import { createPopups } from '../render/fx/popups.ts';
 import { createMobiusBand } from '../render/mobiusBand.ts';
-import { mintFinish, NEGA_FINISH, PART_COLORS } from '../render/palette.ts';
+import { mintFinish, NEGA_FINISH, PART_COLORS, STAMP_COLORS } from '../render/palette.ts';
 import { nearestByX, nearestPeg, screenDistance } from '../render/picking.ts';
 import { createPlayback } from '../render/playback.ts';
 import type { Prefs } from '../render/prefs.ts';
@@ -93,6 +97,7 @@ import {
   endModel,
   hudModel,
   hazardList,
+  mintPlacingModel,
   hazardSwatch,
   recordRows,
   roundTitle,
@@ -243,6 +248,7 @@ function main(): void {
   let placementsKey = '';
   let extrasKey = '';
   let socketsKey = '';
+  let stampsKey = '';
   let pauseModal: Modal | null = null;
 
   // The drop meter while a Contract is aiming. The marker's position is a pure function of how
@@ -298,8 +304,11 @@ function main(): void {
     onShop: (index) => {
       const w = shown?.workshop;
       if (!w) return;
-      if (index < w.shopRelics.length) command({ type: 'buyRelic', index }, 'buy');
-      else command({ type: 'buyPart' }, 'click');
+      // The shelf runs relics, then the part, then the stamps.
+      const relics = w.shopRelics.length;
+      if (index < relics) command({ type: 'buyRelic', index }, 'buy');
+      else if (index === relics) command({ type: 'buyPart' }, 'click');
+      else command({ type: 'buyStamp', index: index - relics - 1 }, 'click');
     },
     onReroll: () => command({ type: 'reroll' }, 'buy'),
     onFlip: () => {
@@ -317,7 +326,10 @@ function main(): void {
     onPlaceSelected: () => {
       if (selectedSocket !== null) void tryPlace(selectedSocket);
     },
-    onCancelPlacement: () => command({ type: 'cancelPlacement' }, 'click'),
+    onCancelPlacement: () => {
+      if (mode === 'mint') cancelMintPlacement();
+      else command({ type: 'cancelPlacement' }, 'click');
+    },
   });
   const bottom = document.getElementById('hud-bottom')!;
   bottom.append(aim.element, workshop.panel, workshop.placeBar);
@@ -348,12 +360,21 @@ function main(): void {
     onUpgrade: (id) => mintCommand({ type: UPGRADE_COMMANDS[id] }, 'buy'),
     onContract: () => openContracts(),
     onSealShop: () => {
+      let modal: Modal | null = null;
       const shop = sealShop(
         () => mint.state(),
-        (cmd) => mintCommand(cmd, 'buy'),
+        (cmd) => mintCommand(cmd, cmd.type === 'openPack' ? 'flip' : 'buy'),
+        (index, part) => {
+          modal?.close();
+          mintPendingPack = { index, part };
+          selectedSocket = null;
+          view.setHover([], null);
+          sound.cue('click');
+          render();
+        },
       );
       const timer = window.setInterval(shop.update, 1000);
-      modals.open({
+      modal = modals.open({
         title: 'Seal shop',
         body: shop.body,
         onClose: () => window.clearInterval(timer),
@@ -366,8 +387,32 @@ function main(): void {
   const menu = mountMenu(app, { onEnter: () => enterMint() });
 
   // Rendering the DOM from state
-  const pendingPart = (): PartId | null =>
-    shown?.phase === 'placing' ? (shown.workshop?.pending?.part ?? null) : null;
+  let mintPendingPack: { readonly index: number; readonly part: PartId } | null = null;
+  const cancelMintPlacement = (): void => {
+    if (!mintPendingPack) return;
+    mintPendingPack = null;
+    selectedSocket = null;
+    view.setHover([], null);
+    sound.cue('click');
+    render();
+  };
+  /** What is waiting for a peg: a part (Mint or workshop) or a stamp (workshop). */
+  type Placing =
+    | { readonly part: PartId; readonly stamp?: undefined }
+    | { readonly part?: undefined; readonly stamp: StampId };
+  const placingItem = (): Placing | null => {
+    if (mode === 'mint') return mintPendingPack ? { part: mintPendingPack.part } : null;
+    const pending = shown?.phase === 'placing' ? shown.workshop?.pending : null;
+    if (!pending) return null;
+    return pending.source === 'stamp' ? { stamp: pending.stamp } : { part: pending.part };
+  };
+  /** Pegs the item would take if placed on `pegId`; a stamp takes any one peg. */
+  const socketsOf = (item: Placing, pegId: number): number[] | null =>
+    item.part ? socketsFor(cabinet, item.part, pegId) : pegs[pegId] ? [pegId] : null;
+  const candidatesOf = (item: Placing): number[] =>
+    item.part ? candidateSockets(cabinet, item.part) : pegs.map((peg) => peg.id);
+  const shownStamps = (): Map<number, StampId> =>
+    mode === 'game' && shown ? stampMap(shown.stamps) : new Map();
 
   let memoryKey = '';
   let liveLit: number[] = [];
@@ -383,9 +428,14 @@ function main(): void {
       placementsKey = key;
       view.setPlacements(placements);
     }
-    // Vane Magnet facings and this round's hazards (a Contract only).
+    // Vane Magnet facings (Mint and Contract) and this round's hazards (Contract only).
     const run = mode === 'game' ? shown : null;
-    const facing = run ? facingMap(run.placements) : new Map();
+    const facing =
+      mode === 'mint'
+        ? facingMap(mint.state().placements)
+        : run
+          ? facingMap(run.placements)
+          : new Map();
     const hazards = run ? hazardMap(run.hazards) : new Map();
     const extras = `${[...facing].join(';')}|${[...hazards].join(';')}`;
     if (extras !== extrasKey) {
@@ -406,19 +456,32 @@ function main(): void {
     const memorySignature = [key, JSON.stringify(memory?.pegs), target, lit.join(',')].join('|');
     if (memoryKey !== memorySignature) {
       if (memoryKey.split('|')[0] !== key || playing !== 'run') {
-        for (const [id, part] of placements)
-          if (part === 'turnstile' || part === 'escrowPeg')
-            view.setPegMemory(id, memory?.pegs[id] ?? 0);
+        // Every part with a badge shows its memory (the view ignores parts without one).
+        for (const id of placements.keys()) view.setPegMemory(id, memory?.pegs[id] ?? 0);
       }
       view.setSlabs(target, lit);
       memoryKey = memorySignature;
     }
-    const part = pendingPart();
-    const nextSockets = part ? `${part}|${key}` : '';
+    // Stamps sit on the pegs whatever parts come and go.
+    const stamps = shownStamps();
+    const stampKey = [...stamps].join(';');
+    if (stampKey !== stampsKey) {
+      stampsKey = stampKey;
+      view.setStamps(stamps);
+    }
+    const item = placingItem();
+    const nextSockets = item ? `${item.part ?? item.stamp}|${key}|${stampKey}` : '';
     if (nextSockets !== socketsKey) {
       socketsKey = nextSockets;
-      view.setSockets(part ? socketMarks(cabinet, part, placements) : null);
-      if (!part) {
+      // Gold rings mark what placing there replaces: a part, or for a stamp the old stamp.
+      view.setSockets(
+        !item
+          ? null
+          : item.part
+            ? socketMarks(cabinet, item.part, placements)
+            : candidatesOf(item).map((pegId) => ({ pegId, occupied: stamps.has(pegId) })),
+      );
+      if (!item) {
         selectedSocket = null;
         view.setHover([], null);
       }
@@ -444,7 +507,7 @@ function main(): void {
       }
       view.setIdleDiscVisible(playing === 'none' && (mode === 'menu' || aiming !== null));
     }
-    board.classList.toggle('is-picking', part !== null);
+    board.classList.toggle('is-picking', item !== null);
     board.classList.toggle('is-tappable', mode === 'mint');
     // A Contract's board takes taps between drops (stop the meter, turn a magnet) and in the
     // workshop (turn a magnet).
@@ -577,6 +640,15 @@ function main(): void {
       return;
     }
     const drop = result.drop;
+    // Parts the drop used up, and the ones a Crucible melted on a clear, named for a toast.
+    const installed = placementMap(before.placements);
+    const worn = [...new Set(drop.spent.map((id) => PARTS[installed.get(id)!].name))].map(
+      (name) => `${name} is used up`,
+    );
+    const melted = (result.melted ?? []).map(
+      ({ part }) => `The Crucible melted the ${PARTS[part].name}`,
+    );
+    const losses = [...worn, ...melted];
     const seals = result.seals ?? 0;
     const rewardLabel = result.rewardPendingSave
       ? `${seals} seals pending save`
@@ -614,6 +686,7 @@ function main(): void {
             result.outcome ?? 'continue',
             result.newRecords,
             rewardLabel,
+            losses,
           );
         },
       },
@@ -627,9 +700,11 @@ function main(): void {
     outcome: 'continue' | 'cleared' | 'won' | 'lost',
     newRecords: readonly string[],
     rewardLabel: string,
+    losses: readonly string[] = [],
   ): Promise<void> {
     const token = generation;
     playing = 'none';
+    if (losses.length > 0) announcer.toast(`${losses.join('. ')}.`);
     tally = drop.finalTally;
     const payout = drop.settlement.payout;
     const taxed = drop.settlement.taxMilli !== 1000 ? ' Halved by the audit: no disc crossed.' : '';
@@ -708,13 +783,21 @@ function main(): void {
 
   // Placement
   function hoverSocket(pegId: number | null): void {
-    const part = pendingPart();
-    selectedSocket = part && pegId !== null && socketsFor(cabinet, part, pegId) ? pegId : null;
-    if (part && selectedSocket !== null) {
-      view.setHover(socketsFor(cabinet, part, selectedSocket) ?? [], part);
+    const item = placingItem();
+    selectedSocket = item && pegId !== null && socketsOf(item, pegId) ? pegId : null;
+    if (item && selectedSocket !== null) {
+      view.setHover(socketsOf(item, selectedSocket) ?? [], item.part ?? null);
       const peg = pegs[selectedSocket]!;
-      const existing = shown ? placementMap(shown.placements).get(selectedSocket) : undefined;
-      status = `Row ${peg.row + 1}, peg ${peg.col + 1}${existing ? `: replaces ${PARTS[existing].name}` : ''}`;
+      const oldStamp = item.stamp ? shownStamps().get(selectedSocket) : undefined;
+      const existing = item.stamp
+        ? undefined
+        : mode === 'mint'
+          ? placementMap(mint.state().placements).get(selectedSocket)
+          : shown
+            ? placementMap(shown.placements).get(selectedSocket)
+            : undefined;
+      const replaces = existing ? PARTS[existing].name : oldStamp ? STAMPS[oldStamp].name : null;
+      status = `Row ${peg.row + 1}, peg ${peg.col + 1}${replaces ? `: replaces ${replaces}` : ''}`;
     } else {
       view.setHover([], null);
       status = '';
@@ -723,13 +806,81 @@ function main(): void {
   }
 
   async function tryPlace(pegId: number): Promise<void> {
+    if (mode === 'mint' && mintPendingPack) {
+      const { index, part } = mintPendingPack;
+      const sockets = socketsFor(cabinet, part, pegId);
+      if (!sockets) {
+        sound.cue('deny');
+        announcer.toast('A Stitch Pair goes on the outer pegs of a row.');
+        return;
+      }
+      const map = placementMap(mint.state().placements);
+      const displaced = displacedBy(cabinet, map, sockets);
+      if (displaced.length > 0) {
+        const names = [...new Set(displaced.map((id) => PARTS[map.get(id)!].name))];
+        const ok = await confirm(
+          modals,
+          'Replace a Mint part?',
+          `Installing the ${PARTS[part].name} here replaces the ${names.join(' and the ')}${
+            displaced.length > 1 && names.length === 1 ? ' (both ends)' : ''
+          } on your Mint board.`,
+          'Replace',
+        );
+        if (!ok || mode !== 'mint' || mintPendingPack?.part !== part) return;
+      }
+      if (!mintCommand({ type: 'installPackPart', index, pegId }, 'place')) return;
+      mintPendingPack = null;
+      selectedSocket = null;
+      view.setHover([], null);
+      for (const id of sockets) {
+        view.flashPeg(id, 2);
+        if (!prefs.reducedMotion) {
+          particles.burst({
+            at: view.pegPosition(id).clone().setZ(0.25),
+            colour: PART_COLORS[part],
+            count: 26,
+            speed: 1.8,
+            life: 0.6,
+            size: 0.05,
+            brightness: 3,
+          });
+        }
+      }
+      stage.rig.shake(0.12);
+      announcer.toast(`${PARTS[part].name} installed (${SEAL_SHOP.partRuns} runs).`);
+      render();
+      return;
+    }
     const run = shown;
     const pending = run?.workshop?.pending;
     if (!run || !pending || run.phase !== 'placing') return;
+    if (pending.source === 'stamp') {
+      // A stamp is cheap and goes on any peg: no confirm, even over an old stamp.
+      if (!command({ type: 'place', pegId }, 'place')) return;
+      view.flashPeg(pegId, 2);
+      if (!prefs.reducedMotion) {
+        particles.burst({
+          at: view.pegPosition(pegId).clone().setZ(0.25),
+          colour: STAMP_COLORS[pending.stamp],
+          count: 20,
+          speed: 1.4,
+          life: 0.5,
+          size: 0.04,
+          brightness: 3,
+        });
+      }
+      status = `${STAMPS[pending.stamp].name} struck on row ${pegs[pegId]!.row + 1}.`;
+      render();
+      return;
+    }
     const sockets = socketsFor(cabinet, pending.part, pegId);
     if (!sockets) {
       sound.cue('deny');
-      announcer.toast('A Stitch Pair goes on the outer pegs of a row.');
+      announcer.toast(
+        pending.part === 'wormholePair'
+          ? 'A Wormhole Pair needs a peg off the centre of its row.'
+          : 'A Stitch Pair goes on the outer pegs of a row.',
+      );
       return;
     }
     const map = placementMap(run.placements);
@@ -792,12 +943,19 @@ function main(): void {
       (pegs[1]!.x - pegs[0]!.x);
     return Math.max(22, unitPx * PARTS.vaneMagnet.params.fieldRadius);
   };
-  /** The Vane Magnet under a tap, while magnets can turn (between drops, in the workshop). */
+  /** The Vane Magnet under a tap, while magnets can turn (in the Mint, between drops, workshop). */
   const magnetAt = (event: MouseEvent): number | null => {
-    const run = shown;
-    if (mode !== 'game' || !run || playing !== 'none' || busy || pendingPart()) return null;
-    if (run.phase !== 'aiming' && run.phase !== 'workshop') return null;
-    const magnets = run.placements.filter((p) => p.part === 'vaneMagnet').map((p) => p.pegId);
+    if (placingItem()) return null;
+    let source: readonly { readonly pegId: number; readonly part: PartId }[];
+    if (mode === 'mint') {
+      source = mint.state().placements;
+    } else {
+      const run = shown;
+      if (mode !== 'game' || !run || playing !== 'none' || busy) return null;
+      if (run.phase !== 'aiming' && run.phase !== 'workshop') return null;
+      source = run.placements;
+    }
+    const magnets = source.filter((p) => p.part === 'vaneMagnet').map((p) => p.pegId);
     if (magnets.length === 0) return null;
     return nearestPeg(
       stage.camera,
@@ -810,32 +968,43 @@ function main(): void {
     );
   };
   function turnMagnet(pegId: number): void {
+    if (mode === 'mint') {
+      if (!mintCommand({ type: 'turnMagnet', pegId }, 'click')) return;
+      view.flashPeg(pegId, 1.2);
+      render();
+      return;
+    }
     if (!command({ type: 'turnMagnet', pegId }, 'click')) return;
     view.flashPeg(pegId, 1.2);
     status = `Vane Magnet turned: it points ${facingName(shown!, pegId)}.`;
     render();
   }
   const pegAt = (event: PointerEvent): number | null => {
-    const part = pendingPart();
-    if (!part) return null;
+    const item = placingItem();
+    if (!item) return null;
     return nearestPeg(
       stage.camera,
       stage.renderer.domElement,
       event.clientX,
       event.clientY,
-      candidateSockets(cabinet, part),
+      candidatesOf(item),
       (id) => view.pegPosition(id),
       pickReach(),
     );
   };
   board.addEventListener('pointermove', (event) => {
-    if (event.pointerType !== 'mouse' || !pendingPart()) return;
+    if (event.pointerType !== 'mouse' || !placingItem()) return;
     const id = pegAt(event);
     if (id !== selectedSocket) hoverSocket(id);
   });
-  // In the Mint a tap on the board drops the next chip down the nearest chute.
+  // In the Mint a tap on a Vane Magnet turns it; anywhere else drops a chip down that chute.
   board.addEventListener('click', (event) => {
-    if (mode !== 'mint' || modals.isOpen()) return;
+    if (mode !== 'mint' || modals.isOpen() || placingItem()) return;
+    const magnet = magnetAt(event);
+    if (magnet !== null) {
+      turnMagnet(magnet);
+      return;
+    }
     const chutes = Array.from({ length: cabinet.chutes }, (_, i) =>
       frame.toWorld(chuteX(cabinet, i), cabinet.launchY, 0),
     );
@@ -846,7 +1015,7 @@ function main(): void {
   // In a Contract a tap on a Vane Magnet turns it; anywhere else on the board it stops the
   // drop meter, like the Drop key.
   board.addEventListener('click', (event) => {
-    if (mode !== 'game' || modals.isOpen() || pendingPart()) return;
+    if (mode !== 'game' || modals.isOpen() || placingItem()) return;
     const magnet = magnetAt(event);
     if (magnet !== null) {
       turnMagnet(magnet);
@@ -859,7 +1028,7 @@ function main(): void {
     board.classList.toggle('is-over-magnet', magnetAt(event) !== null);
   });
   board.addEventListener('click', (event) => {
-    if (!pendingPart() || modals.isOpen()) return;
+    if (!placingItem() || modals.isOpen()) return;
     const id = pegAt(event as PointerEvent);
     if (id === null) return;
     hoverSocket(id);
@@ -868,9 +1037,9 @@ function main(): void {
 
   /** Arrow keys while placing: left/right through the sockets, up/down between rows. */
   function moveSocket(dx: number, dy: number): void {
-    const part = pendingPart();
-    if (!part) return;
-    const ids = candidateSockets(cabinet, part);
+    const item = placingItem();
+    if (!item) return;
+    const ids = candidatesOf(item);
     if (selectedSocket === null) {
       hoverSocket(ids[0] ?? null);
       return;
@@ -919,11 +1088,23 @@ function main(): void {
 
   function renderMint(): void {
     const state = mint.state();
-    app.dataset.phase = 'mint';
-    document.body.dataset.phase = 'mint';
-    aim.element.hidden = false;
+    const placing = mintPendingPack !== null;
+    app.dataset.phase = placing ? 'placing' : 'mint';
+    document.body.dataset.phase = placing ? 'placing' : 'mint';
+    aim.element.hidden = placing;
     workshop.panel.hidden = true;
-    workshop.placeBar.hidden = true;
+    workshop.placeBar.hidden = !placing;
+    if (mintPendingPack) {
+      workshop.updatePlacing(
+        mintPlacingModel(
+          cabinet,
+          mintPendingPack.part,
+          SEAL_SHOP.partRuns,
+          placementMap(state.placements),
+          selectedSocket,
+        ),
+      );
+    }
     aim.update({
       chute: state.chute,
       chutes: cabinet.chutes,
@@ -1081,6 +1262,9 @@ function main(): void {
   /** Stop the Mint's flights when leaving it. Their brass is already in the bank. */
   function leaveMint(): void {
     if (mode !== 'mint') return;
+    mintPendingPack = null;
+    selectedSocket = null;
+    view.setHover([], null);
     markSeen();
     pendingAway = 0;
     flights.clear();
@@ -1365,6 +1549,32 @@ function main(): void {
   function mintKey(event: KeyboardEvent): void {
     if (event.target instanceof HTMLButtonElement && (event.key === ' ' || event.key === 'Enter'))
       return;
+    if (event.target instanceof HTMLSelectElement && event.key !== 'Escape') return;
+    if (mintPendingPack) {
+      switch (event.key) {
+        case 'Escape':
+          event.preventDefault();
+          cancelMintPlacement();
+          break;
+        case 'ArrowLeft':
+        case 'ArrowRight':
+          event.preventDefault();
+          moveSocket(event.key === 'ArrowLeft' ? -1 : 1, 0);
+          break;
+        case 'ArrowUp':
+        case 'ArrowDown':
+          event.preventDefault();
+          moveSocket(0, event.key === 'ArrowUp' ? -1 : 1);
+          break;
+        case 'Enter':
+          if (selectedSocket !== null) {
+            event.preventDefault();
+            void tryPlace(selectedSocket);
+          }
+          break;
+      }
+      return;
+    }
     switch (event.key) {
       case 'ArrowLeft':
       case 'ArrowRight':
@@ -1393,7 +1603,7 @@ function main(): void {
     if (event.target instanceof HTMLButtonElement && (event.key === ' ' || event.key === 'Enter'))
       return;
     if (event.target instanceof HTMLSelectElement && event.key !== 'Escape') return;
-    const placing = pendingPart() !== null;
+    const placing = placingItem() !== null;
     switch (event.key) {
       case 'Escape':
         event.preventDefault();
