@@ -10,6 +10,7 @@ import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
 import { RELICS, type RelicId } from '../content/relics.ts';
 import { RULES_VERSION } from '../content/rules.ts';
+import { STAMPS, type StampId } from '../content/stamps.ts';
 import { isFacing } from '../facing.ts';
 import type { Phase, RunState } from '../run/state.ts';
 
@@ -46,6 +47,8 @@ const isCount = (value: unknown): value is number =>
 // Own keys only: `in` would also accept inherited names such as "constructor".
 const isPart = (value: unknown): value is PartId =>
   typeof value === 'string' && Object.hasOwn(PARTS, value);
+const isStamp = (value: unknown): value is StampId =>
+  typeof value === 'string' && Object.hasOwn(STAMPS, value);
 const isHazard = (value: unknown): value is HazardId =>
   typeof value === 'string' && Object.hasOwn(HAZARDS, value);
 const isRelic = (value: unknown): value is RelicId =>
@@ -86,12 +89,17 @@ export function decodeRun(text: string): RunState | null {
   if (!cabinet) return null;
   const pegCount = buildPegs(cabinet).length;
   const slabOk = (s: unknown) => isCount(s) && s < cabinet.bins.length * 2;
+  const stampOk = (s: unknown): boolean =>
+    isRecord(s) && isCount(s.pegId) && s.pegId < pegCount && isStamp(s.stamp);
   const newFieldsOk = (value: Record<string, unknown>) => {
     if (
       value.loadedDisc != null &&
       (typeof value.loadedDisc !== 'string' || !Object.hasOwn(DISCS, value.loadedDisc))
     )
       return false;
+    // Stamps (rules 0.12.0) are optional: older saves have none.
+    if (value.stamps !== undefined && !everyIs(value.stamps, stampOk)) return false;
+    if (value.shopStamps !== undefined && !everyIs(value.shopStamps, isStamp)) return false;
     const mem = value.boardMemory;
     if (mem === undefined) return true;
     return (
@@ -142,9 +150,10 @@ export function decodeRun(text: string): RunState | null {
   const pendingOk =
     pending === null ||
     (isRecord(pending) &&
-      (pending.source === 'draft' || pending.source === 'shop') &&
-      isPart(pending.part) &&
-      isCount(pending.price));
+      isCount(pending.price) &&
+      (pending.source === 'stamp'
+        ? isStamp(pending.stamp) && isCount(pending.index)
+        : (pending.source === 'draft' || pending.source === 'shop') && isPart(pending.part)));
   if ((run.phase === 'placing') !== (pending !== null)) return null;
   // Undo copies a snapshot straight back into the run, so each one must be a valid workshop.
   const snapshotOk = (snapshot: unknown): boolean =>
@@ -165,6 +174,7 @@ export function decodeRun(text: string): RunState | null {
     typeof workshop.draftTaken === 'boolean' &&
     everyIs(workshop.shopRelics, isRelic) &&
     (workshop.shopPart === null || isPart(workshop.shopPart)) &&
+    (workshop.shopStamps === undefined || everyIs(workshop.shopStamps, isStamp)) &&
     pendingOk &&
     everyIs(workshop.undo, snapshotOk);
   if (!ok) return null;

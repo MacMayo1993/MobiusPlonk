@@ -58,6 +58,23 @@ export function darken(op: ScoreOp): ScoreOp {
   }
 }
 
+/**
+ * A loss turned into the matching gain (a Quotient Peg's neighbouring hazards): −chips and −mult
+ * become +chips and +mult, and a multiplier below 1 divides instead. Gains stay gains.
+ */
+export function brighten(op: ScoreOp): ScoreOp {
+  switch (op.kind) {
+    case 'addChips':
+      return op.chips < 0 ? { kind: 'addChips', chips: -op.chips } : op;
+    case 'addMult':
+      return op.milli < 0 ? { kind: 'addMult', milli: -op.milli } : op;
+    case 'mulMult':
+      return op.factorMilli < MILLI && op.factorMilli > 0
+        ? { kind: 'mulMult', factorMilli: roundHalfUp((MILLI * MILLI) / op.factorMilli) }
+        : op;
+  }
+}
+
 export function applyOps(tally: Tally, ops: readonly ScoreOp[]): Tally {
   return ops.reduce(applyOp, tally);
 }

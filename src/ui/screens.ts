@@ -13,6 +13,8 @@ import {
   PARTS,
   RELIC_IDS,
   RELICS,
+  STAMP_IDS,
+  STAMPS,
   ROUNDS,
   SEAM_CROSSING,
   type HazardId,
@@ -336,6 +338,21 @@ export function helpBody(colours: CodexColours): HTMLElement {
         build: () => {
           const list = el('div', 'codex');
           list.append(...PART_IDS.map((id) => catalogItem(id, PARTS[id])));
+          return list;
+        },
+      },
+      {
+        label: 'Stamps',
+        build: () => {
+          const list = el('div', 'codex');
+          list.append(
+            el(
+              'p',
+              'codex-intro',
+              'Stamps are struck onto pegs in the workshop shop. One per peg; they stay when parts change, and sleep under a hazard.',
+            ),
+            ...STAMP_IDS.map((id) => catalogItem(id, STAMPS[id])),
+          );
           return list;
         },
       },

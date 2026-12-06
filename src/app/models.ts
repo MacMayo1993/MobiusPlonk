@@ -5,18 +5,22 @@ import {
   dropsForRound,
   ECONOMY,
   edgeSockets,
+  mirrorSocket,
   HAZARDS,
   PARTS,
   RELICS,
   roundInfo,
   ROUND_RULES,
   ROUNDS,
+  stampMap,
+  STAMPS,
   type Cabinet,
   type HazardId,
   type HazardPlacement,
   type PartId,
   type RelicId,
   type RunState,
+  type StampId,
   type DropTally,
 } from '../core/index.ts';
 import {
@@ -25,6 +29,7 @@ import {
   HOLE_BLACK,
   PALETTE,
   PART_COLORS,
+  STAMP_COLORS,
 } from '../render/palette.ts';
 import type { SocketMark } from '../render/cabinetView.ts';
 import { money, score } from '../ui/dom.ts';
@@ -182,6 +187,20 @@ function partCard(id: PartId, price: number, cash: number, note?: string): CardM
   };
 }
 
+function stampCard(id: StampId, cash: number): CardModel {
+  const stamp = STAMPS[id];
+  const short = stamp.price > cash ? `Need ${money(stamp.price - cash)} more` : undefined;
+  return {
+    kind: 'stamp',
+    id,
+    name: stamp.name,
+    summary: stamp.summary,
+    price: stamp.price,
+    available: short === undefined,
+    ...(short !== undefined ? { note: short } : {}),
+  };
+}
+
 function relicCard(id: RelicId, cash: number): CardModel {
   const relic = RELICS[id];
   const short = relic.price > cash ? `Need ${money(relic.price - cash)} more` : undefined;
@@ -198,6 +217,12 @@ function relicCard(id: RelicId, cash: number): CardModel {
 
 /** Sockets a pending part can go to, in peg order. */
 export function candidateSockets(cabinet: Cabinet, part: PartId): number[] {
+  if (part === 'wormholePair') {
+    // Any peg with a mirror: not a row's centre.
+    return buildPegs(cabinet)
+      .filter((peg) => mirrorSocket(cabinet, peg).id !== peg.id)
+      .map((peg) => peg.id);
+  }
   if (part !== 'stitchPair') return buildPegs(cabinet).map((peg) => peg.id);
   const ids: number[] = [];
   cabinet.rows.forEach((_, row) => {
@@ -230,10 +255,34 @@ function socketOptions(
     const where =
       part === 'stitchPair'
         ? `Row ${peg.row + 1}, ${peg.col === 0 ? 'left' : 'right'} edge`
-        : `Row ${peg.row + 1}, peg ${peg.col + 1} of ${last + 1}`;
+        : part === 'wormholePair'
+          ? `Row ${peg.row + 1}, pegs ${peg.col + 1} and ${last + 1 - peg.col} of ${last + 1}`
+          : `Row ${peg.row + 1}, peg ${peg.col + 1} of ${last + 1}`;
     const existing = placements.get(pegId);
     return { pegId, label: existing ? `${where}: replaces ${PARTS[existing].name}` : where };
   });
+}
+
+/** Placement bar model when bolting a Peg Pack pull onto the Mint board (lasts 5 runs). */
+export function mintPlacingModel(
+  cabinet: Cabinet,
+  part: PartId,
+  runs: number,
+  placements: ReadonlyMap<number, PartId>,
+  selected: number | null,
+): PlacingModel {
+  return {
+    id: part,
+    name: PARTS[part].name,
+    colour: partSwatch(part),
+    priceLabel: `From Peg Pack · ${runs} runs`,
+    hint:
+      part === 'stitchPair'
+        ? 'Tap an outer peg: the pair takes both ends of that row.'
+        : 'Tap a glowing peg to bolt this onto your Mint board.',
+    sockets: socketOptions(cabinet, part, placements),
+    selected,
+  };
 }
 
 export function workshopModel(
@@ -251,10 +300,30 @@ export function workshopModel(
   const shop: (CardModel | null)[] = [
     ...w.shopRelics.map((id) => relicCard(id, run.cash)),
     w.shopPart ? partCard(w.shopPart, PARTS[w.shopPart].price, run.cash) : null,
+    ...(w.shopStamps ?? []).map((id) => stampCard(id, run.cash)),
   ];
   let placing: PlacingModel | null = null;
-  if (run.phase === 'placing' && w.pending) {
-    const { part, price } = w.pending;
+  const pending = run.phase === 'placing' ? w.pending : null;
+  if (pending?.source === 'stamp') {
+    const { stamp, price } = pending;
+    const stamps = stampMap(run.stamps);
+    const pegs = buildPegs(cabinet);
+    placing = {
+      id: stamp,
+      name: STAMPS[stamp].name,
+      colour: css(STAMP_COLORS[stamp]),
+      priceLabel: `${money(price)}, paid when struck`,
+      hint: 'Tap any peg. Gold rings mark a stamp it replaces.',
+      sockets: pegs.map((peg) => {
+        const last = pegs.filter((p) => p.row === peg.row).length;
+        const where = `Row ${peg.row + 1}, peg ${peg.col + 1} of ${last}`;
+        const old = stamps.get(peg.id);
+        return { pegId: peg.id, label: old ? `${where}: replaces ${STAMPS[old].name}` : where };
+      }),
+      selected,
+    };
+  } else if (pending) {
+    const { part, price } = pending;
     placing = {
       id: part,
       name: PARTS[part].name,
@@ -263,7 +332,9 @@ export function workshopModel(
       hint:
         part === 'stitchPair'
           ? 'Tap an outer peg: the pair takes both ends of that row.'
-          : 'Tap a glowing peg. Gold rings replace the part there.',
+          : part === 'wormholePair'
+            ? 'Tap a peg: the pair takes it and its mirror across the row.'
+            : 'Tap a glowing peg. Gold rings replace the part there.',
       sockets: socketOptions(cabinet, part, placements),
       selected,
     };

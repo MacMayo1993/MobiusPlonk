@@ -1,0 +1,190 @@
+import { describe, expect, it } from 'vitest';
+import { buildPegs, STARTER_CABINET as cabinet, type Peg } from '../cabinet.ts';
+import { PARTS, type PartId } from '../content/parts.ts';
+import { PLAIN_PEG } from '../content/rules.ts';
+import { STAMPS, STAMP_IDS, type StampId } from '../content/stamps.ts';
+import type { DropResult, LedgerEvent } from '../events.ts';
+import { deriveSeed } from '../rng.ts';
+import { shopStock } from '../run/offers.ts';
+import { startContract, type RunState } from '../run/state.ts';
+import { step } from '../run/step.ts';
+import { decodeRun, encodeRun } from '../save/save.ts';
+import { simulateDrop } from './simulateDrop.ts';
+
+const pegs = buildPegs(cabinet);
+const pegAt = (row: number, col: number): Peg => pegs.find((p) => p.row === row && p.col === col)!;
+const events = <K extends LedgerEvent['kind']>(r: DropResult, kind: K) =>
+  r.ledger.filter((e): e is Extract<LedgerEvent, { kind: K }> => e.kind === kind);
+
+const target = pegAt(0, 2);
+const drops = (
+  stamp: StampId | null,
+  placements = new Map<number, PartId>(),
+  n = 120,
+): DropResult[] =>
+  Array.from({ length: n }, (_, s) =>
+    simulateDrop({
+      cabinet,
+      placements,
+      stamps: new Map(stamp ? [[target.id, stamp]] : []),
+      x: target.x,
+      seed: deriveSeed(s, 'drop', 1, 0),
+    }),
+  );
+const hitsOn = (results: DropResult[]) =>
+  results.flatMap((r) => events(r, 'contact').filter((e) => e.pegId === target.id));
+
+describe('stamps in a drop', () => {
+  it('Foil, Lacquer and Gilt add to every hit on the peg', () => {
+    for (const [stamp, op] of [
+      ['foil', { kind: 'addChips', chips: STAMPS.foil.params.chips }],
+      ['lacquer', { kind: 'addMult', milli: STAMPS.lacquer.params.multMilli }],
+      ['gilt', { kind: 'mulMult', factorMilli: STAMPS.gilt.params.factorMilli }],
+    ] as const) {
+      const hits = hitsOn(drops(stamp));
+      expect(hits.length).toBeGreaterThan(10);
+      for (const e of hits) {
+        expect(e.stamp).toBe(stamp);
+        expect(e.ops[e.ops.length - 1]).toEqual(op);
+      }
+    }
+  });
+
+  it('a stamp leaves the drop as it was apart from what it adds', () => {
+    // Same seeds, same path: a stamp only scores, it never moves a disc.
+    const plain = drops(null);
+    const foil = drops('foil');
+    plain.forEach((r, i) => expect(foil[i]!.tracks[0]!.xs).toEqual(r.tracks[0]!.xs));
+  });
+
+  it('Gold Leaf pays $1 once a drop, however often the peg is hit', () => {
+    for (const r of drops('goldLeaf')) {
+      const hits = events(r, 'contact').filter((e) => e.pegId === target.id);
+      expect(hits.filter((e) => e.cash > 0)).toHaveLength(hits.length > 0 ? 1 : 0);
+    }
+  });
+
+  it('an Echo Seal scores the peg and its part twice', () => {
+    const hits = hitsOn(drops('echoSeal', new Map([[target.id, 'mint']])));
+    expect(hits.length).toBeGreaterThan(10);
+    const chips = PARTS.mint.params.chips;
+    for (const e of hits) {
+      expect(e.ops).toEqual([
+        { kind: 'addChips', chips },
+        { kind: 'addChips', chips },
+      ]);
+    }
+    for (const e of hitsOn(drops('echoSeal')).filter((h) => h.face === 0)) {
+      expect(e.ops).toEqual([
+        { kind: 'addChips', chips: PLAIN_PEG.cobaltChips },
+        { kind: 'addChips', chips: PLAIN_PEG.cobaltChips },
+      ]);
+    }
+  });
+
+  it('Steel pays ×1.2 at the end of a drop that never touched it, and nothing otherwise', () => {
+    // On the far edge of a lower row, where only some drops reach.
+    const edge = pegAt(4, 0);
+    let paid = 0;
+    let touchedDrops = 0;
+    for (let s = 0; s < 200; s++) {
+      const r = simulateDrop({
+        cabinet,
+        placements: new Map(),
+        stamps: new Map([[edge.id, 'steel']]),
+        x: target.x,
+        seed: deriveSeed(s, 'drop', 1, 0),
+      });
+      const touched = events(r, 'contact').some((e) => e.pegId === edge.id);
+      if (touched) touchedDrops++;
+      const steel = events(r, 'stamp');
+      if (touched) expect(steel).toEqual([]);
+      else {
+        expect(steel).toHaveLength(1);
+        expect(steel[0]!.ops).toEqual([{ kind: 'mulMult', factorMilli: 1200 }]);
+        paid++;
+      }
+    }
+    expect(paid).toBeGreaterThan(0);
+    expect(touchedDrops).toBeGreaterThan(0);
+  });
+
+  it('a stamp sleeps under a hazard', () => {
+    const results = Array.from({ length: 80 }, (_, s) =>
+      simulateDrop({
+        cabinet,
+        placements: new Map(),
+        hazards: new Map([[target.id, 'rustPeg']]),
+        stamps: new Map([[target.id, 'foil']]),
+        x: target.x,
+        seed: deriveSeed(s, 'drop', 1, 0),
+      }),
+    );
+    const hits = hitsOn(results);
+    expect(hits.length).toBeGreaterThan(10);
+    for (const e of hits) expect(e.stamp).toBeUndefined();
+  });
+});
+
+describe('stamps in a run', () => {
+  const workshop = (): RunState => {
+    const won = step({ ...startContract(5), roundScore: 1_000_000 }, { type: 'launch', at: 500 });
+    expect(won.state.phase).toBe('workshop');
+    return { ...won.state, cash: 40 };
+  };
+
+  it('the shop offers two different stamps, and stocking them changes no relic or part', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const stock = shopStock(seed, 3, 0, []);
+      expect(stock.stamps).toHaveLength(2);
+      expect(new Set(stock.stamps).size).toBe(2);
+      for (const s of stock.stamps) expect(STAMP_IDS).toContain(s);
+    }
+  });
+
+  it('buying a stamp places it on a peg, charges for it, and undo takes it back', () => {
+    const before = workshop();
+    const stamp = before.workshop!.shopStamps![0]!;
+    const bought = step(before, { type: 'buyStamp', index: 0 });
+    expect(bought.state.phase).toBe('placing');
+    const placed = step(bought.state, { type: 'place', pegId: target.id }).state;
+    expect(placed.phase).toBe('workshop');
+    expect(placed.stamps).toEqual([{ pegId: target.id, stamp }]);
+    expect(placed.cash).toBe(before.cash - STAMPS[stamp].price);
+    expect(placed.workshop!.shopStamps).toEqual(before.workshop!.shopStamps!.slice(1));
+    // A part placed over it keeps the stamp.
+    expect(placed.placements).toEqual(before.placements);
+    const undone = step(placed, { type: 'undo' }).state;
+    expect(undone.stamps).toEqual([]);
+    expect(undone.cash).toBe(before.cash);
+    expect(undone.workshop!.shopStamps).toEqual(before.workshop!.shopStamps);
+  });
+
+  it('a new stamp replaces the old one on the same peg', () => {
+    let state = workshop();
+    for (let i = 0; i < 2; i++) {
+      state = step(state, { type: 'buyStamp', index: 0 }).state;
+      state = step(state, { type: 'place', pegId: target.id }).state;
+    }
+    expect(state.stamps).toHaveLength(1);
+  });
+
+  it('rejects a stamp it cannot afford', () => {
+    const poor = { ...workshop(), cash: 0 };
+    expect(step(poor, { type: 'buyStamp', index: 0 }).rejected).toBe('Not enough cash');
+  });
+
+  it('a stamped run survives a save, and saves from before stamps still load', () => {
+    let state = workshop();
+    state = step(state, { type: 'buyStamp', index: 0 }).state;
+    // Mid-placement too: the pending stamp is saved.
+    expect(decodeRun(encodeRun(state))).toEqual(state);
+    state = step(state, { type: 'place', pegId: target.id }).state;
+    expect(decodeRun(encodeRun(state))).toEqual(state);
+    const old = { ...state, workshop: { ...state.workshop! } } as Record<string, unknown>;
+    delete old.stamps;
+    delete (old.workshop as Record<string, unknown>).shopStamps;
+    (old.workshop as Record<string, unknown>).undo = [];
+    expect(decodeRun(encodeRun(old as unknown as RunState))).not.toBeNull();
+  });
+});

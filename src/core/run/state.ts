@@ -9,6 +9,7 @@ import type { DiscId } from '../content/discs.ts';
 import type { HazardId } from '../content/hazards.ts';
 import type { PartId } from '../content/parts.ts';
 import { RELICS, type RelicId } from '../content/relics.ts';
+import type { StampId } from '../content/stamps.ts';
 import type { Facing } from '../facing.ts';
 
 export type Phase = 'aiming' | 'workshop' | 'placing' | 'won' | 'lost';
@@ -26,12 +27,28 @@ export interface HazardPlacement {
   readonly hazard: HazardId;
 }
 
-/** A part waiting for a socket: drafted (free) or bought (paid when placed). */
-export interface Pending {
-  readonly source: 'draft' | 'shop';
-  readonly part: PartId;
-  readonly price: number;
+/** A stamp struck on a peg (content/stamps.ts). It stays when parts come and go. */
+export interface StampPlacement {
+  readonly pegId: number;
+  readonly stamp: StampId;
 }
+
+/**
+ * Something waiting for a peg: a part drafted (free) or bought, or a stamp bought from the shop
+ * (index on its shelf). Paid when placed.
+ */
+export type Pending =
+  | {
+      readonly source: 'draft' | 'shop';
+      readonly part: PartId;
+      readonly price: number;
+    }
+  | {
+      readonly source: 'stamp';
+      readonly stamp: StampId;
+      readonly index: number;
+      readonly price: number;
+    };
 
 /** What undo restores: everything a workshop action can change. */
 export interface WorkshopSnapshot {
@@ -44,6 +61,8 @@ export interface WorkshopSnapshot {
   readonly shopRelics: readonly RelicId[];
   readonly shopPart: PartId | null;
   readonly partsInstalled: number;
+  readonly stamps?: readonly StampPlacement[];
+  readonly shopStamps?: readonly StampId[];
 }
 
 export interface Workshop {
@@ -58,6 +77,8 @@ export interface Workshop {
   readonly shopRelics: readonly RelicId[];
   /** The shop's part, or null once bought. */
   readonly shopPart: PartId | null;
+  /** Stamps still for sale (absent in saves from before stamps). */
+  readonly shopStamps?: readonly StampId[];
   readonly rerolls: number;
   readonly pending: Pending | null;
   readonly undo: readonly WorkshopSnapshot[];
@@ -97,6 +118,8 @@ export interface RunState {
   readonly roundsCleared: number;
   /** Installed parts, ordered by peg id. */
   readonly placements: readonly Placement[];
+  /** Stamped pegs, ordered by peg id (absent in saves from before stamps). */
+  readonly stamps?: readonly StampPlacement[];
   /** This round's hazards, ordered by peg id; none in the workshop. */
   readonly hazards: readonly HazardPlacement[];
   /** Owned relics in purchase order. */
@@ -164,6 +187,10 @@ export function facingMap(placements: readonly Placement[]): Map<number, Facing>
   return map;
 }
 
+export function stampMap(stamps: readonly StampPlacement[] = []): Map<number, StampId> {
+  return new Map(stamps.map((s) => [s.pegId, s.stamp]));
+}
+
 export function hazardMap(hazards: readonly HazardPlacement[]): Map<number, HazardId> {
   return new Map(hazards.map((h) => [h.pegId, h.hazard]));
 }
@@ -190,13 +217,27 @@ export const EMPTY_STATS: RunStats = {
   cashEarned: 0,
 };
 
-/** A fresh Contract: round one, starting cash, the cabinet's starter parts. */
-export function startContract(seed: number, cabinet: Cabinet = STARTER_CABINET): RunState {
+/** A fresh Contract: round one, starting cash, and either the Mint's forged board or starter parts. */
+export function startContract(
+  seed: number,
+  cabinet: Cabinet = STARTER_CABINET,
+  initialPlacements?: readonly Placement[],
+): RunState {
   const pegs = buildPegs(cabinet);
   const map = new Map<number, PartId>();
-  for (const { row, col, part } of cabinet.starterParts) {
-    const peg = pegs.find((p) => p.row === row && p.col === col);
-    if (peg) map.set(peg.id, part);
+  const facings = new Map<number, Facing>();
+  if (initialPlacements) {
+    for (const entry of initialPlacements) {
+      if (entry.pegId < 0 || entry.pegId >= pegs.length) continue;
+      map.set(entry.pegId, entry.part);
+      if (entry.part === 'vaneMagnet' && entry.facing !== undefined)
+        facings.set(entry.pegId, entry.facing);
+    }
+  } else {
+    for (const { row, col, part } of cabinet.starterParts) {
+      const peg = pegs.find((p) => p.row === row && p.col === col);
+      if (peg) map.set(peg.id, part);
+    }
   }
   return {
     seed: seed >>> 0,
@@ -208,7 +249,7 @@ export function startContract(seed: number, cabinet: Cabinet = STARTER_CABINET):
     dropIndex: 0,
     cash: ECONOMY.startingCash,
     roundsCleared: 0,
-    placements: sortPlacements(map),
+    placements: sortPlacements(map, facings),
     // Round one is learnt on a clean board (HAZARD_PLAN).
     hazards: [],
     relics: [],

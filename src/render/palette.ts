@@ -1,4 +1,4 @@
-import type { Face, HazardId, PartId } from '../core/index.ts';
+import type { Face, HazardId, PartId, StampId } from '../core/index.ts';
 
 /** Colours from the design document's art direction. Presentation-only. */
 export const PALETTE = {
@@ -50,6 +50,42 @@ export const PART_COLORS: Record<PartId, number> = {
   escrowPeg: 0xecab43,
   bankShot: 0xe55a8e,
   blackHole: 0x7b4dff,
+  abacusPeg: 0x3aa0ff,
+  tallyPeg: 0x1e88b8,
+  plumbBob: 0x6c8aa8,
+  keystone: 0xa38f6a,
+  ballast: 0x5b6472,
+  emberPeg: 0xff7a1a,
+  climber: 0xff8fa3,
+  lantern: 0xffc94a,
+  evenPeg: 0xff6f91,
+  oddPeg: 0x4fc3f7,
+  mobiusKnot: 0x2ee6d6,
+  antipode: 0xd94cff,
+  glassPeg: 0xb8f1ff,
+  duskLamp: 0xc26a2e,
+  fusePeg: 0xff3b3b,
+  echoChamber: 0x7fd1c7,
+  relay: 0x5ad16b,
+  tracingPeg: 0x9cc3ff,
+  mirrorPeg: 0xd8dde6,
+  crucible: 0xb3471d,
+  sugarPeg: 0xffd1e8,
+  tollPeg: 0x8e9b3a,
+  twoFacedPeg: 0xc04dbf,
+  wormholePair: 0x3b358f,
+  quotientPeg: 0x26c281,
+  shadowPeg: 0x3a3a48,
+};
+
+/** Stamps (core/content/stamps.ts): the metal of each one's washer. */
+export const STAMP_COLORS: Record<StampId, number> = {
+  foil: 0xc8d6e8,
+  lacquer: 0xc23a2c,
+  gilt: 0xf0c050,
+  goldLeaf: 0xd8a640,
+  echoSeal: 0x8a6cff,
+  steel: 0x7c8590,
 };
 
 /** Hazards the house plants (core/content/hazards.ts): the colour each flares and glows in. */

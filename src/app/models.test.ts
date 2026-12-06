@@ -5,12 +5,14 @@ import {
   encodeRun,
   meterFor,
   PARTS,
+  sealsForRound,
   START_TALLY,
   startContract,
   STARTER_CABINET,
   step,
   type RunState,
 } from '../core/index.ts';
+import { SEAL_SHOP } from '../meta/mint.ts';
 import { createMintController } from './mintController.ts';
 import { createController } from './controller.ts';
 import {
@@ -176,18 +178,32 @@ describe('controller', () => {
         }
         throw new Error('Did not clear');
       };
+      const starter = SEAL_SHOP.startingSeals;
+      const r1 = sealsForRound(1);
+      const r2 = sealsForRound(2);
       interruptDeposit = true;
-      expect(clear(first)).toBe(2);
+      expect(clear(first)).toBe(r1);
       interruptDeposit = false;
       const bank = createMintController(() => 2);
       expect(bank.state().brass).toBe(0);
       const next = createController(bank);
-      expect(bank.state()).toMatchObject({ seals: 2, lifetime: 0, contractSeals: 2, brass: 0 });
+      expect(bank.state()).toMatchObject({
+        seals: starter + r1,
+        lifetime: 0,
+        contractSeals: r1,
+        brass: 0,
+      });
       next.resume();
       next.dispatch({ type: 'leaveWorkshop' });
-      expect(clear(next)).toBe(3);
+      expect(clear(next)).toBe(r2);
+      next.abandon();
+      next.start(1);
+      expect(clear(next)).toBe(r1);
+      next.dispatch({ type: 'leaveWorkshop' });
+      expect(clear(next)).toBe(r2);
+      const afterStamp = starter + r1 * 2 + r2 * 2 - SEAL_SHOP.stampPrices[0];
       expect(bank.dispatch({ type: 'buyStamp' }).state).toMatchObject({
-        seals: 1,
+        seals: afterStamp,
         lifetime: 0,
         stampLevel: 1,
       });
@@ -195,10 +211,10 @@ describe('controller', () => {
       const reopened = createMintController(() => 3);
       const fresh = createController(reopened);
       expect(fresh.resume()).toBeNull();
-      expect(reopened.state()).toMatchObject({ seals: 1, lifetime: 0, stampLevel: 1 });
+      expect(reopened.state()).toMatchObject({ seals: afterStamp, lifetime: 0, stampLevel: 1 });
       fresh.start(1);
-      expect(clear(fresh)).toBe(2);
-      expect(reopened.state().seals).toBe(3);
+      expect(clear(fresh)).toBe(r1);
+      expect(reopened.state().seals).toBe(afterStamp + r1);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -238,10 +254,12 @@ describe('controller', () => {
         expect(mint.state().contractSeals).toBe(0);
         expect(JSON.parse(data.get('mobius-plonk/mint/v1')!).mint.brass).toBe(0);
         expect(controller.resume()?.phase).toBe('workshop');
-        expect(mint.state().seals).toBe(0);
+        const starterSeals = SEAL_SHOP.startingSeals;
+        const r1Seals = sealsForRound(1);
+        expect(mint.state().seals).toBe(starterSeals);
         if (recovery === 'legacy bank') {
           // Reproduce a pre-fix profile: the Mint has paid the clear, but the run save is stale.
-          mint.dispatch({ type: 'depositContracts', earned: 0, seals: 2 });
+          mint.dispatch({ type: 'depositContracts', earned: 0, seals: r1Seals });
         }
         blockContract = false;
         if (recovery === 'reload' || recovery === 'legacy bank') {
@@ -249,19 +267,19 @@ describe('controller', () => {
           controller = createController(mint);
         } else if (recovery === 'resume') {
           expect(controller.resume()?.phase).toBe('workshop');
-          expect(mint.state().seals).toBe(2);
+          expect(mint.state().seals).toBe(starterSeals + r1Seals);
         } else if (recovery === 'next command') {
           controller.dispatch({ type: 'leaveWorkshop' });
-          expect(mint.state().seals).toBe(2);
+          expect(mint.state().seals).toBe(starterSeals + r1Seals);
         } else if (recovery === 'abandon') {
           controller.abandon();
-          expect(mint.state().seals).toBe(2);
+          expect(mint.state().seals).toBe(starterSeals + r1Seals);
         }
         controller.start(1);
         clearOpening();
-        const total = recovery === 'reload' ? 2 : 4;
+        const total = recovery === 'reload' ? r1Seals : r1Seals * 2;
         expect(mint.state()).toMatchObject({
-          seals: total,
+          seals: starterSeals + total,
           contractSeals: total,
           lifetime: 0,
           brass: 0,
@@ -275,6 +293,7 @@ describe('controller', () => {
 
   it('recovers unpaid legacy brass and refunds a seal purchase if the Mint write fails', () => {
     const data = new Map([['mobius-plonk/run/v1', encodeRun(null, 70, 5)]]);
+    const expectedSeals = SEAL_SHOP.startingSeals + 5;
     let blocked = false;
     vi.stubGlobal('window', {
       localStorage: {
@@ -288,7 +307,7 @@ describe('controller', () => {
     try {
       const mint = createMintController(() => 1);
       createController(mint);
-      expect(mint.state()).toMatchObject({ brass: 70, lifetime: 70, seals: 5 });
+      expect(mint.state()).toMatchObject({ brass: 70, lifetime: 70, seals: expectedSeals });
       blocked = true;
       for (const command of [
         { type: 'buyStamp' },
@@ -296,13 +315,22 @@ describe('controller', () => {
         { type: 'buyDouble', now: 2000 },
       ] as const) {
         expect(mint.dispatch(command).rejected).toBeTruthy();
-        expect(mint.state()).toMatchObject({ seals: 5, stampLevel: 0, doubleUntil: 0, skin: null });
+        expect(mint.state()).toMatchObject({
+          seals: expectedSeals,
+          stampLevel: 0,
+          doubleUntil: 0,
+          skin: null,
+        });
       }
       blocked = false;
-      expect(mint.dispatch({ type: 'buyStamp' }).state.seals).toBe(1);
+      expect(mint.dispatch({ type: 'buyStamp' }).state.seals).toBe(expectedSeals - 4);
       const reloaded = createMintController(() => 2);
       createController(reloaded);
-      expect(reloaded.state()).toMatchObject({ brass: 70, seals: 1, stampLevel: 1 });
+      expect(reloaded.state()).toMatchObject({
+        brass: 70,
+        seals: expectedSeals - 4,
+        stampLevel: 1,
+      });
     } finally {
       vi.unstubAllGlobals();
     }

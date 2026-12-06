@@ -6,6 +6,7 @@ import {
   hopperPrice,
   levelProgress,
   polishPrice,
+  SEAL_SHOP,
   shiftPrice,
   awayCap,
   slotPrice,
@@ -55,6 +56,8 @@ export function levelUnlocks(level: number): string[] {
   if (MINT.hopper.unlockLevel === level) unlocks.push('Hopper upgrades');
   if (MINT.shift.unlockLevel === level) unlocks.push('Night shift');
   if (MINT.polish.unlockLevel === level) unlocks.push('Polish');
+  if (level > 1 && level % SEAL_SHOP.anchorEveryLevels === 0)
+    unlocks.push('+1 permanent peg anchor');
   if (level > 1) unlocks.push(`+${MINT.levelBonusMilli / 10}% brass`);
   return unlocks;
 }

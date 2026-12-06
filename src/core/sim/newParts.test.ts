@@ -1,0 +1,324 @@
+import { describe, expect, it } from 'vitest';
+import { buildPegs, mirrorSocket, STARTER_CABINET as cabinet, type Peg } from '../cabinet.ts';
+import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
+import { PLAIN_PEG } from '../content/rules.ts';
+import type { DropResult, LedgerEvent } from '../events.ts';
+import { deriveSeed } from '../rng.ts';
+import { draftOffers, shopStock } from '../run/offers.ts';
+import { startContract, type RunState } from '../run/state.ts';
+import { socketsFor, step } from '../run/step.ts';
+import { simulateDrop, type DropInput } from './simulateDrop.ts';
+
+const pegs = buildPegs(cabinet);
+const pegAt = (row: number, col: number): Peg => pegs.find((p) => p.row === row && p.col === col)!;
+const events = <K extends LedgerEvent['kind']>(r: DropResult, kind: K) =>
+  r.ledger.filter((e): e is Extract<LedgerEvent, { kind: K }> => e.kind === kind);
+
+/** Drops straight at `aim` over many seeds. */
+const drops = (input: Partial<DropInput> & { aim: Peg }, n = 120): DropResult[] =>
+  Array.from({ length: n }, (_, s) =>
+    simulateDrop({
+      cabinet,
+      placements: new Map(),
+      ...input,
+      x: input.aim.x,
+      seed: deriveSeed(s, 'drop', 1, 0),
+    }),
+  );
+
+/** Contacts on one peg, across results. */
+const contactsOn = (results: DropResult[], pegId: number) =>
+  results.flatMap((r) => events(r, 'contact').filter((e) => e.pegId === pegId));
+
+describe('copiers', () => {
+  const tracer = pegAt(0, 2);
+  const right = pegAt(0, 3);
+
+  it('a Tracing Peg pays what the part to its right pays', () => {
+    const hits = contactsOn(
+      drops({
+        aim: tracer,
+        placements: new Map<number, PartId>([
+          [tracer.id, 'tracingPeg'],
+          [right.id, 'scalingCore'],
+        ]),
+      }),
+      tracer.id,
+    );
+    expect(hits.length).toBeGreaterThan(10);
+    const p = PARTS.scalingCore.params;
+    for (const e of hits) {
+      expect(e.ops).toEqual([
+        { kind: 'addChips', chips: p.chips },
+        { kind: 'addMult', milli: p.multMilli },
+      ]);
+    }
+  });
+
+  it('at the end of a row it reaches through the seam to the first peg', () => {
+    const last = pegAt(0, 5);
+    const first = pegAt(0, 0);
+    const hits = contactsOn(
+      drops({
+        aim: last,
+        placements: new Map<number, PartId>([
+          [last.id, 'tracingPeg'],
+          [first.id, 'mint'],
+        ]),
+      }),
+      last.id,
+    );
+    expect(hits.length).toBeGreaterThan(10);
+    for (const e of hits)
+      expect(e.ops).toEqual([{ kind: 'addChips', chips: PARTS.mint.params.chips }]);
+  });
+
+  it('a Mirror Peg copies across the board as the other face', () => {
+    const mirror = pegAt(0, 1);
+    const across = mirrorSocket(cabinet, mirror);
+    expect(across.col).toBe(4);
+    const results = drops({
+      aim: mirror,
+      placements: new Map<number, PartId>([
+        [mirror.id, 'mirrorPeg'],
+        [across.id, 'oneSidedPeg'],
+      ]),
+    });
+    // A cobalt disc reads as vermilion, so it gets the One-Sided Peg's vermilion multiplier.
+    const cobaltHits = contactsOn(results, mirror.id).filter((e) => e.face === 0);
+    expect(cobaltHits.length).toBeGreaterThan(10);
+    for (const e of cobaltHits) {
+      expect(e.ops).toEqual([{ kind: 'addMult', milli: PARTS.oneSidedPeg.params.multMilli }]);
+    }
+  });
+});
+
+describe('echoes and relays', () => {
+  it('an Echo Chamber makes the next part on another peg score twice', () => {
+    const chamber = pegAt(0, 2);
+    const results = drops({
+      aim: chamber,
+      placements: new Map<number, PartId>([
+        [chamber.id, 'echoChamber'],
+        ...pegs.filter((p) => p.row === 1 || p.row === 2).map((p) => [p.id, 'mint'] as const),
+      ]),
+    });
+    const echoed = results.flatMap((r) => events(r, 'contact').filter((e) => e.echoed));
+    expect(echoed.length).toBeGreaterThan(10);
+    for (const e of echoed) {
+      expect(e.part).toBe('mint');
+      const chips = PARTS.mint.params.chips;
+      expect(e.ops).toEqual([
+        { kind: 'addChips', chips },
+        { kind: 'addChips', chips },
+      ]);
+    }
+  });
+
+  it('a Relay fires one peg in the next row along the disc’s gravity, at full strength', () => {
+    const relay = pegAt(1, 3);
+    const results = drops({ aim: relay, placements: new Map([[relay.id, 'relay']]) });
+    let relayed = 0;
+    for (const r of results) {
+      for (const contact of events(r, 'contact').filter((e) => e.pegId === relay.id)) {
+        const pulses = events(r, 'pulse').filter(
+          (e) => e.tick === contact.tick && e.sourcePegId === relay.id,
+        );
+        expect(pulses).toHaveLength(1);
+        const target = pegs[pulses[0]!.pegId]!;
+        expect(target.row).toBe(relay.row + (contact.face === 0 ? 1 : -1));
+        expect(pulses[0]!.strengthMilli).toBe(1000);
+        relayed++;
+      }
+    }
+    expect(relayed).toBeGreaterThan(10);
+  });
+});
+
+describe('Wormhole Pair', () => {
+  const left = pegAt(1, 1);
+  const right = mirrorSocket(cabinet, left);
+
+  it('occupies a peg and its mirror, never a row’s centre', () => {
+    expect(socketsFor(cabinet, 'wormholePair', left.id)).toEqual([left.id, right.id]);
+    expect(socketsFor(cabinet, 'wormholePair', pegAt(1, 3).id)).toBeNull();
+  });
+
+  it('sends a disc out of the other socket, once per disc', () => {
+    const results = drops({
+      aim: left,
+      placements: new Map<number, PartId>([
+        [left.id, 'wormholePair'],
+        [right.id, 'wormholePair'],
+      ]),
+    });
+    let warps = 0;
+    for (const r of results) {
+      const warpEvents = events(r, 'warp');
+      expect(warpEvents.length).toBeLessThanOrEqual(r.tracks.length);
+      for (const w of warpEvents) {
+        const track = r.tracks[w.discId]!;
+        const x = track.xs[w.tick - track.startTick]!;
+        const to = pegs[w.toPegId]!;
+        // Out of the other socket, at the same offset it went in at.
+        expect(Math.abs(x - to.x)).toBeLessThan(cabinet.discRadius + cabinet.pegRadius + 1);
+        warps++;
+      }
+    }
+    expect(warps).toBeGreaterThan(10);
+  });
+});
+
+describe('parts that wear out', () => {
+  it('a Glass Peg that shatters plays plain for the rest of the drop and is reported spent', () => {
+    const glass = pegAt(0, 2);
+    const results = drops({ aim: glass, placements: new Map([[glass.id, 'glassPeg']]) }, 300);
+    const broke = results.filter((r) => events(r, 'shatter').length > 0);
+    expect(broke.length).toBeGreaterThan(5);
+    for (const r of broke) {
+      expect(r.spent).toEqual([glass.id]);
+      const at = events(r, 'shatter')[0]!.tick;
+      const later = events(r, 'contact').filter((e) => e.pegId === glass.id && e.tick > at);
+      for (const e of later) expect(e.part).toBeNull();
+    }
+    const whole = results.filter((r) => events(r, 'shatter').length === 0);
+    for (const r of whole) expect(r.spent).toEqual([]);
+  });
+
+  it('a Sugar Peg dissolves after eight drops and the run takes it off the board', () => {
+    const sugar = pegAt(4, 2);
+    let state: RunState = {
+      ...startContract(9),
+      placements: [{ pegId: sugar.id, part: 'sugarPeg' }],
+      // Keep the round going: an unreachable quota is easiest with a run already lost-proof.
+      dropsLeft: 20,
+    };
+    for (let i = 0; i < 8; i++) {
+      expect(state.placements.some((p) => p.part === 'sugarPeg')).toBe(true);
+      state = { ...step(state, { type: 'launch', at: 0 }).state, phase: 'aiming', roundScore: 0 };
+    }
+    expect(state.placements.some((p) => p.part === 'sugarPeg')).toBe(false);
+    expect(state.boardMemory?.pegs[sugar.id]).toBeUndefined();
+  });
+
+  it('a Crucible melts the part to its left when a round is cleared', () => {
+    const crucible = pegAt(2, 3);
+    const left = pegAt(2, 2);
+    const state: RunState = {
+      ...startContract(3),
+      placements: [
+        { pegId: left.id, part: 'ledgerPeg' },
+        { pegId: crucible.id, part: 'crucible' },
+      ],
+      roundScore: 100_000,
+    };
+    const result = step(state, { type: 'launch', at: 500 });
+    expect(result.outcome).toBe('cleared');
+    expect(result.melted).toEqual([{ pegId: left.id, part: 'ledgerPeg' }]);
+    expect(result.state.placements).toEqual([{ pegId: crucible.id, part: 'crucible' }]);
+    expect(result.state.boardMemory!.pegs[crucible.id]).toBe(PARTS.ledgerPeg.price);
+  });
+});
+
+describe('hazard benders', () => {
+  it('a Rust Peg beside a Quotient Peg pays its chips instead of taking them', () => {
+    const rust = pegAt(1, 3);
+    const quotient = pegAt(1, 4);
+    const hits = contactsOn(
+      drops({
+        aim: rust,
+        placements: new Map([[quotient.id, 'quotientPeg']]),
+        hazards: new Map([[rust.id, 'rustPeg']]),
+      }),
+      rust.id,
+    );
+    expect(hits.length).toBeGreaterThan(10);
+    for (const e of hits) expect(e.ops).toEqual([{ kind: 'addChips', chips: 20 }]);
+  });
+
+  it('a Rift beside a Quotient Peg throws the disc without darkening it', () => {
+    const rift = pegAt(2, 2);
+    const results = drops({
+      aim: rift,
+      placements: new Map([[pegAt(2, 3).id, 'quotientPeg']]),
+      hazards: new Map([[rift.id, 'rift']]),
+    });
+    expect(results.some((r) => events(r, 'eject').length > 0)).toBe(true);
+    for (const r of results) expect(r.tracks.every((t) => t.negadisc === undefined)).toBe(true);
+  });
+
+  it('a Shadow Peg gives a dark disc ×2, undarkened', () => {
+    const rift = pegAt(2, 2);
+    const placements = new Map<number, PartId>(
+      pegs.filter((p) => p.row >= 3).map((p) => [p.id, 'shadowPeg']),
+    );
+    const results = drops({ aim: rift, placements, hazards: new Map([[rift.id, 'rift']]) }, 200);
+    let dark = 0;
+    for (const r of results) {
+      const spell = r.tracks[0]!.negadisc?.[0];
+      if (!spell) continue;
+      for (const e of events(r, 'contact')) {
+        if (e.part !== 'shadowPeg' || e.tick < spell.from || e.tick >= spell.until) continue;
+        expect(e.ops).toEqual([{ kind: 'mulMult', factorMilli: 2000 }]);
+        dark++;
+      }
+    }
+    expect(dark).toBeGreaterThan(3);
+  });
+});
+
+describe('the round and the disc', () => {
+  it('a Dusk Lamp triples only the last drop of a round', () => {
+    const lamp = pegAt(0, 2);
+    const input = { aim: lamp, placements: new Map([[lamp.id, 'duskLamp' as PartId]]) };
+    const last = contactsOn(drops({ ...input, lastDrop: true }), lamp.id);
+    const early = contactsOn(drops(input), lamp.id);
+    expect(last.length).toBeGreaterThan(10);
+    for (const e of last) expect(e.ops).toEqual([{ kind: 'mulMult', factorMilli: 3000 }]);
+    for (const e of early) expect(e.ops).toEqual([{ kind: 'addChips', chips: 10 }]);
+  });
+
+  it('a Two-Faced Peg pays both faces', () => {
+    const peg = pegAt(0, 2);
+    const hits = contactsOn(
+      drops({ aim: peg, placements: new Map([[peg.id, 'twoFacedPeg']]) }),
+      peg.id,
+    );
+    expect(hits.length).toBeGreaterThan(10);
+    for (const e of hits) {
+      expect(e.ops).toEqual([
+        { kind: 'addChips', chips: PLAIN_PEG.cobaltChips * 4 },
+        { kind: 'addMult', milli: PLAIN_PEG.vermilionMultMilli * 4 },
+      ]);
+    }
+  });
+
+  it('Ballast makes the disc fall faster after it', () => {
+    const peg = pegAt(0, 2);
+    const time = (part: PartId | null) => {
+      const results = drops({ aim: peg, placements: new Map(part ? [[peg.id, part]] : []) });
+      return results.reduce((sum, r) => sum + r.ticks, 0) / results.length;
+    };
+    expect(time('ballast')).toBeLessThan(time(null));
+  });
+});
+
+describe('rarity', () => {
+  it('weights the draft and the shop toward common parts', () => {
+    const counts = { common: 0, uncommon: 0, rare: 0 };
+    for (let seed = 0; seed < 400; seed++) {
+      for (const part of draftOffers(seed, 3, [])) counts[PARTS[part].rarity]++;
+      counts[PARTS[shopStock(seed, 3, 0, []).part].rarity]++;
+    }
+    expect(counts.common).toBeGreaterThan(counts.uncommon);
+    expect(counts.uncommon).toBeGreaterThan(counts.rare);
+    expect(counts.rare).toBeGreaterThan(0);
+  });
+
+  it('every part can be offered', () => {
+    const seen = new Set<PartId>();
+    for (let seed = 0; seed < 600; seed++)
+      for (const part of draftOffers(seed, 4, [])) seen.add(part);
+    expect([...seen].sort()).toEqual([...PART_IDS].sort());
+  });
+});

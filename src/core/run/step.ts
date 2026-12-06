@@ -6,11 +6,12 @@
  * return the state unchanged with a reason, so the UI can stay simple.
  */
 
-import { buildPegs, cabinetById, edgeSockets, type Cabinet } from '../cabinet.ts';
-import { ECONOMY } from '../content/contract.ts';
+import { buildPegs, cabinetById, edgeSockets, mirrorSocket, type Cabinet } from '../cabinet.ts';
+import { ECONOMY, sealsForRound } from '../content/contract.ts';
 import { DISCS, type DiscId } from '../content/discs.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
 import { RELICS } from '../content/relics.ts';
+import { STAMPS } from '../content/stamps.ts';
 import type { DropResult } from '../events.ts';
 import { defaultFacing, FACING_NAMES, turnFacing } from '../facing.ts';
 import { deriveSeed } from '../rng.ts';
@@ -27,6 +28,7 @@ import {
   placementMap,
   roundInfo,
   sortPlacements,
+  stampMap,
   type RunState,
   type Workshop,
   type WorkshopSnapshot,
@@ -38,6 +40,8 @@ export type Command =
   | { readonly type: 'pickDraft'; readonly index: number }
   | { readonly type: 'buyDisc'; readonly disc: DiscId }
   | { readonly type: 'buyPart' }
+  /** Take a stamp off the shop shelf to strike on a peg (paid when placed). */
+  | { readonly type: 'buyStamp'; readonly index: number }
   | { readonly type: 'place'; readonly pegId: number }
   /** Turn a Vane Magnet 45° clockwise: free, between drops or in the workshop. */
   | { readonly type: 'turnMagnet'; readonly pegId: number }
@@ -57,6 +61,8 @@ export interface StepResult {
   /** Where a launch stopped the meter, and the zone it stopped in. */
   readonly aim?: Aim;
   readonly outcome?: LaunchOutcome;
+  /** Parts a Crucible melted when this launch cleared the round. */
+  readonly melted?: readonly { readonly pegId: number; readonly part: PartId }[];
   /** Permanent Mint reward committed by this clear. */
   readonly seals?: number;
   /** Set when the command was not allowed; the state is unchanged. */
@@ -91,6 +97,7 @@ function enterWorkshop(state: RunState): RunState {
       draftTaken: false,
       shopRelics: stock.relics,
       shopPart: stock.part,
+      shopStamps: stock.stamps,
       rerolls: 0,
       pending: null,
       undo: [],
@@ -109,6 +116,8 @@ function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
     shopRelics: workshop.shopRelics,
     shopPart: workshop.shopPart,
     partsInstalled: state.stats.partsInstalled,
+    stamps: state.stamps ?? [],
+    shopStamps: workshop.shopStamps ?? [],
   };
 }
 
@@ -139,13 +148,20 @@ function launch(state: RunState, stop: number): StepResult {
     seed: deriveSeed(state.seed, 'drop', state.round, state.dropIndex),
     wallet: state.cash,
     roundsCleared: state.roundsCleared,
+    lastDrop: state.dropsLeft === 1,
+    stamps: stampMap(state.stamps),
   });
   const aim: Aim = { at, zone };
   const payout = drop.settlement.payout;
   const nega = zone === 'red';
   const roundScore = Math.max(0, state.roundScore + (nega ? -payout : payout));
+  // Parts used up in the drop (a shattered Glass Peg, a burnt-out Fuse) leave the board.
+  const placements = drop.spent.length
+    ? state.placements.filter((p) => !drop.spent.includes(p.pegId))
+    : state.placements;
   const played: RunState = {
     ...state,
+    placements,
     boardMemory: drop.memory,
     loadedDisc: null,
     roundScore,
@@ -162,8 +178,13 @@ function launch(state: RunState, stop: number): StepResult {
     },
   };
   if (played.roundScore >= info.quota) {
-    const seals = Math.min(state.round + 1, ECONOMY.maxSealsPerClear);
-    const cleared = { ...played, roundsCleared: played.roundsCleared + 1 };
+    const seals = sealsForRound(state.round);
+    const { state: melted, melted: meltedParts } = meltCrucibles({
+      ...played,
+      roundsCleared: played.roundsCleared + 1,
+    });
+    const cleared = melted;
+    const extra = meltedParts.length ? { melted: meltedParts } : {};
     if (!info.endless && roundInfo(state.round + 1).endless && !state.won) {
       return {
         state: { ...cleared, phase: 'won', won: true },
@@ -171,9 +192,10 @@ function launch(state: RunState, stop: number): StepResult {
         aim,
         seals,
         outcome: 'won',
+        ...extra,
       };
     }
-    return { state: enterWorkshop(cleared), drop, aim, seals, outcome: 'cleared' };
+    return { state: enterWorkshop(cleared), drop, aim, seals, outcome: 'cleared', ...extra };
   }
   if (played.dropsLeft <= 0) {
     return { state: { ...played, phase: 'lost' }, drop, aim, outcome: 'lost' };
@@ -181,10 +203,54 @@ function launch(state: RunState, stop: number): StepResult {
   return { state: played, drop, aim, outcome: 'continue' };
 }
 
+/**
+ * Each Crucible, in peg order, melts the part to its left in the same row (a pair goes whole)
+ * and adds that part's price to what it keeps.
+ */
+function meltCrucibles(state: RunState): {
+  state: RunState;
+  melted: { pegId: number; part: PartId }[];
+} {
+  if (!state.placements.some((p) => p.part === 'crucible')) return { state, melted: [] };
+  const cabinet = cabinetOf(state);
+  const pegs = buildPegs(cabinet);
+  const map = placementMap(state.placements);
+  const facing = facingMap(state.placements);
+  const memory = state.boardMemory ?? EMPTY_BOARD;
+  const pegMemory = { ...memory.pegs };
+  const melted: { pegId: number; part: PartId }[] = [];
+  for (const { pegId } of state.placements) {
+    if (map.get(pegId) !== 'crucible') continue;
+    const peg = pegs[pegId]!;
+    if (peg.col === 0) continue;
+    const left = pegId - 1;
+    const part = map.get(left);
+    if (!part) continue;
+    melted.push({ pegId: left, part });
+    pegMemory[pegId] = (pegMemory[pegId] ?? 0) + PARTS[part].price;
+    for (const id of displacedBy(cabinet, map, [left])) {
+      map.delete(id);
+      facing.delete(id);
+      delete pegMemory[id];
+    }
+  }
+  return {
+    state: {
+      ...state,
+      placements: sortPlacements(map, facing),
+      boardMemory: { ...memory, pegs: pegMemory },
+    },
+    melted,
+  };
+}
 /** Sockets a part would occupy if placed on `pegId`, or null if it cannot go there. */
 export function socketsFor(cabinet: Cabinet, part: PartId, pegId: number): number[] | null {
   const peg = buildPegs(cabinet)[pegId];
   if (!peg) return null;
+  if (part === 'wormholePair') {
+    const partner = mirrorSocket(cabinet, peg);
+    return partner.id === peg.id ? null : [peg.id, partner.id].sort((a, b) => a - b);
+  }
   if (part !== 'stitchPair') return [peg.id];
   const edges = edgeSockets(cabinet, peg.row);
   if (!edges || (edges[0].id !== peg.id && edges[1].id !== peg.id)) return null;
@@ -202,6 +268,10 @@ export function displacedBy(
     const existing = placements.get(socket);
     if (!existing) continue;
     removed.add(socket);
+    if (existing === 'wormholePair') {
+      const partner = mirrorSocket(cabinet, buildPegs(cabinet)[socket]!);
+      if (placements.get(partner.id) === 'wormholePair') removed.add(partner.id);
+    }
     if (existing === 'stitchPair') {
       const peg = buildPegs(cabinet)[socket]!;
       for (const edge of edgeSockets(cabinet, peg.row) ?? []) {
@@ -217,6 +287,29 @@ function place(state: RunState, pegId: number): StepResult {
   const pending = workshop?.pending;
   if (state.phase !== 'placing' || !workshop || !pending) return reject(state, 'Nothing to place');
   const cabinet = cabinetOf(state);
+  if (pending.source === 'stamp') {
+    if (!buildPegs(cabinet)[pegId]) return reject(state, 'No peg there');
+    if (pending.price > state.cash) return reject(state, 'Not enough cash');
+    // One stamp per peg: a new one replaces the old.
+    const stamps = stampMap(state.stamps);
+    stamps.set(pegId, pending.stamp);
+    return {
+      state: {
+        ...state,
+        phase: 'workshop',
+        cash: state.cash - pending.price,
+        stamps: [...stamps]
+          .sort((a, b) => a[0] - b[0])
+          .map(([id, stamp]) => ({ pegId: id, stamp })),
+        workshop: {
+          ...workshop,
+          shopStamps: (workshop.shopStamps ?? []).filter((_, i) => i !== pending.index),
+          pending: null,
+          undo: [...workshop.undo, snapshot(state, workshop)],
+        },
+      },
+    };
+  }
   const sockets = socketsFor(cabinet, pending.part, pegId);
   if (!sockets) return reject(state, 'That socket cannot take this part');
   if (pending.price > state.cash) return reject(state, 'Not enough cash');
@@ -324,6 +417,23 @@ export function step(state: RunState, command: Command): StepResult {
         },
       };
     }
+    case 'buyStamp': {
+      if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
+      const stamp = workshop.shopStamps?.[command.index];
+      if (!stamp) return reject(state, 'No such stamp');
+      const price = STAMPS[stamp].price;
+      if (price > state.cash) return reject(state, 'Not enough cash');
+      return {
+        state: {
+          ...state,
+          phase: 'placing',
+          workshop: {
+            ...workshop,
+            pending: { source: 'stamp', stamp, index: command.index, price },
+          },
+        },
+      };
+    }
     case 'place':
       return place(state, command.pegId);
     case 'turnMagnet':
@@ -366,6 +476,7 @@ export function step(state: RunState, command: Command): StepResult {
             rerolls,
             shopRelics: stock.relics,
             shopPart: stock.part,
+            shopStamps: stock.stamps,
             undo: [],
           },
         },
@@ -383,12 +494,14 @@ export function step(state: RunState, command: Command): StepResult {
           cash: last.cash,
           placements: last.placements,
           relics: last.relics,
+          stamps: last.stamps ?? state.stamps ?? [],
           stats: { ...state.stats, partsInstalled: last.partsInstalled },
           workshop: {
             ...workshop,
             draftTaken: last.draftTaken,
             shopRelics: last.shopRelics,
             shopPart: last.shopPart,
+            shopStamps: last.shopStamps ?? workshop.shopStamps ?? [],
             undo: workshop.undo.slice(0, -1),
           },
         },

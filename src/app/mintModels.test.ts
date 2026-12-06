@@ -32,7 +32,12 @@ describe('Mint models', () => {
 
   it('names what each level brings', () => {
     expect(levelUnlocks(2)).toEqual(['Hopper upgrades', '+10% brass']);
-    expect(levelUnlocks(3)).toEqual(['Sapphire chips', 'Night shift', '+10% brass']);
+    expect(levelUnlocks(3)).toEqual([
+      'Sapphire chips',
+      'Night shift',
+      '+1 permanent peg anchor',
+      '+10% brass',
+    ]);
     expect(levelUnlocks(MINT.polish.unlockLevel)).toContain('Polish');
   });
 

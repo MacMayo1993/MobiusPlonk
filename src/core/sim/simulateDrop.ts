@@ -20,16 +20,25 @@ import { EMPTY_BOARD, type BoardMemory } from '../run/state.ts';
 import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
 import { PHYSICS } from '../content/physics.ts';
 import { RELICS, type RelicId } from '../content/relics.ts';
+import { STAMPS, type StampId } from '../content/stamps.ts';
 import { CENTRE_BIN_CROSSING_BONUS, RESOLUTION } from '../content/rules.ts';
 import type { BinRow, DiscTrack, DropResult, Face, LedgerEvent, Scored } from '../events.ts';
 import { defaultFacing, FACING_VECTORS, type Facing } from '../facing.ts';
-import { mulMilli } from '../fixed.ts';
+import { MILLI, mulMilli } from '../fixed.ts';
 import { createRng } from '../rng.ts';
 import type { ContactContext, DiscFacts, PulseContext, RelicContext } from '../rules/contexts.ts';
 import { HAZARD_BEHAVIOURS } from '../rules/hazards.ts';
 import { buildModifiers, type RelicHook } from '../rules/modifiers.ts';
 import { PART_BEHAVIOURS, type FieldSpec, type SlingshotSpec } from '../rules/parts.ts';
-import { applyOps, darken, settle, START_TALLY, type ScoreOp, type DropTally } from '../scoring.ts';
+import {
+  applyOps,
+  brighten,
+  darken,
+  settle,
+  START_TALLY,
+  type ScoreOp,
+  type DropTally,
+} from '../scoring.ts';
 
 export interface DropInput {
   readonly memory?: BoardMemory;
@@ -55,6 +64,10 @@ export interface DropInput {
   /** Run cash before the drop (Ledger Peg reads it). */
   readonly wallet?: number;
   readonly roundsCleared?: number;
+  /** The last drop of the round (Dusk Lamp). */
+  readonly lastDrop?: boolean;
+  /** Peg id -> the stamp struck on it (content/stamps.ts). */
+  readonly stamps?: ReadonlyMap<number, StampId>;
 }
 
 interface Disc {
@@ -77,6 +90,14 @@ interface Disc {
   darkUntil: number;
   /** Each dark spell, for playback. */
   readonly negaSpans: { from: number; until: number }[];
+  /** Gravity on this disc in thousandths of normal (Ballast makes it heavier). */
+  gravityMilli: number;
+  /** The next part this disc hits scores twice (Echo Chamber). */
+  echo: boolean;
+  /** The largest y the disc has reached: where a rising disc started climbing (Climber). */
+  maxY: number;
+  /** Tick of the disc's last warp through a Wormhole Pair, or -1. */
+  warpedAt: number;
   groundedAt?: number;
   bankChanges: { tick: number; active: boolean }[];
   spring: { peg: Peg; release: number } | null;
@@ -187,6 +208,27 @@ export function simulateDrop(input: DropInput): DropResult {
   let mirrored = false;
   let ordinaryRows = 0;
   const has = (id: RelicId) => input.relics?.includes(id) === true;
+  const rowPitch = cab.rows.length > 1 ? cab.rows[1]!.y - cab.rows[0]!.y : cab.height;
+  /** Glass Pegs that broke this drop: plain pegs for the rest of it, then removed. */
+  const shattered = new Set<number>();
+  /** The part on a peg, as it plays now. */
+  const partAt = (pegId: number): PartId | null =>
+    shattered.has(pegId) ? null : (input.placements.get(pegId) ?? null);
+  const neighbourParts = (peg: Peg): number =>
+    neighbours[peg.id]!.reduce((n, p) => n + (partAt(p.id) ? 1 : 0), 0);
+  const quotientBeside = (peg: Peg): boolean =>
+    neighbours[peg.id]!.some((p) => partAt(p.id) === 'quotientPeg');
+  /** Same row, mirrored across the board. */
+  const mirrorOf = (peg: Peg): Peg =>
+    pegs[peg.id - peg.col + cab.rows[peg.row]!.count - 1 - peg.col]!;
+  /** Same row, one to the right; past the end, through the seam to the row's first peg. */
+  const rightOf = (peg: Peg): Peg =>
+    pegs[peg.id - peg.col + ((peg.col + 1) % cab.rows[peg.row]!.count)]!;
+  /** Slabs landed in this drop, as bits (bottom row 0–5, top row 6–11). */
+  let slabsLanded = 0;
+  /** Pegs any disc touched this drop (Steel), and Gold Leaf pegs that have paid this drop. */
+  const touched = new Set<number>();
+  const leafPaid = new Set<number>();
   const negative = (disc: Disc) => !!input.dive || tick < disc.darkUntil;
   /** Start or move the end of the disc's dark spell. */
   const darkenUntil = (disc: Disc, until: number): void => {
@@ -249,6 +291,7 @@ export function simulateDrop(input: DropInput): DropResult {
     vx: disc.vx,
     vy: disc.vy,
     gravityDir: gravityDir(disc),
+    risen: gravityDir(disc) < 0 ? Math.floor((disc.maxY - disc.y) / rowPitch) : 0,
   });
 
   const commit = (collector: Collector, disc: Disc, ordinaryReward = false): Scored => {
@@ -261,6 +304,7 @@ export function simulateDrop(input: DropInput): DropResult {
   };
 
   const record = (disc: Disc): void => {
+    if (disc.y > disc.maxY) disc.maxY = disc.y;
     disc.xs.push(disc.x);
     disc.ys.push(disc.y);
     disc.faces.push(disc.face);
@@ -281,6 +325,10 @@ export function simulateDrop(input: DropInput): DropResult {
       diving: false,
       darkUntil: -1,
       negaSpans: [],
+      gravityMilli: 1000,
+      echo: false,
+      maxY: y,
+      warpedAt: -1,
       spring: null,
       bankContacts: 0,
       bankChanges: [],
@@ -360,6 +408,7 @@ export function simulateDrop(input: DropInput): DropResult {
       ...commit(collector, disc),
     });
     lastSlab = index + (row === 'top' ? cab.bins.length : 0);
+    slabsLanded |= 1 << lastSlab;
     const oldRows = ordinaryRows;
     if (!negative(disc)) ordinaryRows |= row === 'top' ? 2 : 1;
     for (const relic of input.relics ?? []) {
@@ -439,18 +488,27 @@ export function simulateDrop(input: DropInput): DropResult {
       });
   };
 
-  const pulse = (disc: Disc, source: Peg, strengthMilli: number): void => {
-    for (const peg of neighbours[source.id]!) {
+  const pulse = (
+    disc: Disc,
+    source: Peg,
+    strengthMilli: number,
+    targets: readonly Peg[] = neighbours[source.id]!,
+  ): void => {
+    for (const peg of targets) {
       // A hazard has no points to give.
       if (hazardAt[peg.id]) continue;
-      const part = input.placements.get(peg.id) ?? null;
+      const part = partAt(peg.id);
       const collector = new Collector();
       const ctx: PulseContext = {
         disc: facts(disc),
         peg,
         strengthMilli,
+        pegMemory: pegMemory[peg.id] ?? 0,
         wallet: startWallet + cashEarned,
         roundsCleared,
+        contacts,
+        neighbourParts: neighbourParts(peg),
+        lastDrop: !!input.lastDrop,
         addChips: (n) => collector.addChips(n),
         addMult: (n) => collector.addMult(n),
         mulMult: (n) => collector.mulMult(n),
@@ -477,13 +535,16 @@ export function simulateDrop(input: DropInput): DropResult {
 
   const scoreContact = (disc: Disc, peg: Peg, passed = false, captured = false): void => {
     contacts++;
-    const part = input.placements.get(peg.id) ?? null;
+    const part = partAt(peg.id);
     const hazard = hazardAt[peg.id] ?? null;
     const faceAtContact = disc.face;
     const collector = new Collector();
     const markers: LedgerEvent[] = [];
     const pulses: number[] = [];
     let twinRequested = false;
+    let echoAfter = false;
+    let echoed = false;
+    let relayTo: Peg | null = null;
     const wasBanked = disc.bankContacts > 0;
     if (wasBanked) disc.bankContacts--;
     const oldMemory = pegMemory[peg.id];
@@ -514,6 +575,45 @@ export function simulateDrop(input: DropInput): DropResult {
         facing: facingAt[peg.id]!,
         wallet: startWallet + cashEarned,
         roundsCleared,
+        contacts,
+        neighbourParts: neighbourParts(peg),
+        lastDrop: !!input.lastDrop,
+        weigh(gravityMilli) {
+          if (gravityMilli > disc.gravityMilli) disc.gravityMilli = gravityMilli;
+        },
+        echoNext() {
+          echoAfter = true;
+        },
+        relay() {
+          // The peg just past this one along the disc's gravity: the nearer of the two below (or
+          // above), and on a tie the one the disc is heading for.
+          const row = peg.row + gravityDir(disc);
+          let best: Peg | null = null;
+          for (const next of neighbours[peg.id]!) {
+            if (next.row !== row) continue;
+            const d = Math.abs(next.x - peg.x);
+            const bestD = best ? Math.abs(best.x - peg.x) : Infinity;
+            if (d < bestD || (d === bestD && (next.x - peg.x) * disc.vx > 0)) best = next;
+          }
+          relayTo = best;
+        },
+        warp() {
+          const partner = mirrorOf(peg);
+          if (partner.id === peg.id || partAt(partner.id) !== 'wormholePair') return;
+          if (disc.slungBy.has(peg.id)) return;
+          disc.slungBy.add(peg.id);
+          disc.slungBy.add(partner.id);
+          disc.x = partner.x + (disc.x - peg.x);
+          disc.y = partner.y + (disc.y - peg.y);
+          disc.cooldownUntil[partner.id] = tick + PHYSICS.rehitCooldownTicks;
+          disc.warpedAt = tick;
+          markers.push({ kind: 'warp', tick, discId: disc.id, pegId: peg.id, toPegId: partner.id });
+        },
+        shatter() {
+          if (shattered.has(peg.id)) return;
+          shattered.add(peg.id);
+          markers.push({ kind: 'shatter', tick, discId: disc.id, pegId: peg.id });
+        },
         random: () => rng.next(),
         addChips: (n) => collector.addChips(n),
         addMult: (n) => collector.addMult(n),
@@ -563,13 +663,70 @@ export function simulateDrop(input: DropInput): DropResult {
           return true;
         },
       };
-      if (part) PART_BEHAVIOURS[part].onContact(ctx);
-      else if (hazard) HAZARD_BEHAVIOURS[hazard].onContact(ctx);
+      if (part) {
+        const behaviour = PART_BEHAVIOURS[part];
+        // A copier runs the copied part's contact as its own, reading (not changing) that
+        // part's memory; the Mirror Peg reads the disc as its other face.
+        const source =
+          behaviour.copies === 'right' ? rightOf(peg) : behaviour.copies ? mirrorOf(peg) : null;
+        const copied = source && source.id !== peg.id ? partAt(source.id) : null;
+        if (copied && !PART_BEHAVIOURS[copied].uncopyable) {
+          const real = ctx.disc;
+          const disc =
+            behaviour.copies === 'mirror'
+              ? {
+                  ...real,
+                  face: (real.face === 0 ? 1 : 0) as Face,
+                  gravityDir: (cab.gravityFollowsFace ? -real.gravityDir : real.gravityDir) as
+                    1 | -1,
+                }
+              : real;
+          PART_BEHAVIOURS[copied].onContact({
+            ...ctx,
+            disc,
+            pegMemory: pegMemory[source!.id] ?? 0,
+            setPegMemory() {},
+          });
+        } else behaviour.onContact(ctx);
+      } else if (hazard) {
+        HAZARD_BEHAVIOURS[hazard].onContact(ctx);
+        // Beside a Quotient Peg, a hazard pays what it would have taken.
+        if (quotientBeside(peg)) collector.ops.splice(0, Infinity, ...collector.ops.map(brighten));
+      }
+      // The Echo Chamber's echo: the next part on another peg scores twice.
+      if (part && part !== 'echoChamber' && disc.echo && collector.ops.length > 0) {
+        collector.ops.push(...collector.ops);
+        collector.cash *= 2;
+        disc.echo = false;
+        echoed = true;
+      }
+      if (echoAfter) disc.echo = true;
+      // A Shadow Peg answers a dark disc with ×2, untouched by the dark (see commit).
+      if (part === 'shadowPeg' && negative(disc) && !input.dive) {
+        collector.ops.splice(0, Infinity, {
+          kind: 'mulMult',
+          factorMilli: PARTS.shadowPeg.params.darkFactorMilli,
+        });
+      }
     } else if (disc.face === 0) {
       collector.addChips(mods.base.plainCobaltChips);
     } else {
       collector.addMult(mods.base.plainVermilionMultMilli);
     }
+
+    // The peg's stamp, asleep under a hazard. An Echo Seal repeats everything the peg scored.
+    const stamp = hazard ? undefined : input.stamps?.get(peg.id);
+    if (stamp === 'echoSeal') {
+      collector.ops.push(...collector.ops);
+      collector.cash *= 2;
+    } else if (stamp === 'foil') collector.addChips(STAMPS.foil.params.chips);
+    else if (stamp === 'lacquer') collector.addMult(STAMPS.lacquer.params.multMilli);
+    else if (stamp === 'gilt') collector.mulMult(STAMPS.gilt.params.factorMilli);
+    else if (stamp === 'goldLeaf' && !leafPaid.has(peg.id)) {
+      leafPaid.add(peg.id);
+      collector.addCash(STAMPS.goldLeaf.params.cash);
+    }
+    touched.add(peg.id);
 
     if (wasBanked !== disc.bankContacts > 0) disc.bankChanges.push({ tick, active: !wasBanked });
     const kind = design(disc);
@@ -595,7 +752,9 @@ export function simulateDrop(input: DropInput): DropResult {
       ...(oldMemory !== pegMemory[peg.id] ? { pegMemory: pegMemory[peg.id]! } : {}),
       face: faceAtContact,
       passed,
-      ...commit(collector, disc),
+      ...(echoed ? { echoed: true as const } : {}),
+      ...(stamp && stamp !== 'steel' ? { stamp } : {}),
+      ...commit(collector, disc, part === 'shadowPeg' && negative(disc)),
     });
 
     if (twinRequested && !usedPrisms.has(peg.id) && liveCount() < RESOLUTION.maxLiveDiscs) {
@@ -623,6 +782,7 @@ export function simulateDrop(input: DropInput): DropResult {
 
     ledger.push(...markers);
     for (const strength of pulses) pulse(disc, peg, strength);
+    if (relayTo) pulse(disc, peg, MILLI, [relayTo]);
     runRelics(mods.afterContact, disc);
 
     if (contacts >= RESOLUTION.maxScoringContactsPerDrop) capped = 'contacts';
@@ -740,7 +900,9 @@ export function simulateDrop(input: DropInput): DropResult {
     }
     if (fields.length > 0) applyFields(disc);
     const g = gravityDir(disc);
-    disc.vy += PHYSICS.gravity * g * dt;
+    const pull =
+      disc.gravityMilli === MILLI ? PHYSICS.gravity : (PHYSICS.gravity * disc.gravityMilli) / MILLI;
+    disc.vy += pull * g * dt;
     disc.vx *= PHYSICS.dampingPerTick;
     disc.x += disc.vx * dt;
     disc.y += disc.vy * dt;
@@ -791,8 +953,9 @@ export function simulateDrop(input: DropInput): DropResult {
         disc.y = peg.y;
         scoreContact(disc, peg);
         disc.slungBy.add(peg.id);
-        // Dark through the dive; the spell's real length is set when it comes back in.
-        darkenUntil(disc, Number.MAX_SAFE_INTEGER);
+        // Dark through the dive; the spell's real length is set when it comes back in. Beside a
+        // Quotient Peg the Rift still throws the disc, but it comes back clean.
+        if (!quotientBeside(peg)) darkenUntil(disc, Number.MAX_SAFE_INTEGER);
         if (!grounded && has('groundingStrap') && !input.dive) {
           grounded = true;
           groundDisc = disc.id;
@@ -821,7 +984,7 @@ export function simulateDrop(input: DropInput): DropResult {
       if (tick >= disc.cooldownUntil[peg.id]!) {
         disc.cooldownUntil[peg.id] = tick + PHYSICS.rehitCooldownTicks;
         scoreContact(disc, peg);
-        if (capped || disc.spring) return;
+        if (capped || disc.spring || disc.warpedAt === tick) return;
       }
     }
 
@@ -883,6 +1046,37 @@ export function simulateDrop(input: DropInput): DropResult {
     }
   }
 
+  // Steel: every stamped peg no disc touched multiplies the drop.
+  for (const [pegId, stamp] of input.stamps ?? []) {
+    if (stamp !== 'steel' || touched.has(pegId) || hazardAt[pegId] || pegId >= pegs.length)
+      continue;
+    const collector = new Collector();
+    collector.mulMult(STAMPS.steel.params.factorMilli);
+    ledger.push({
+      kind: 'stamp',
+      tick,
+      discId: discs[0]!.id,
+      pegId,
+      stamp,
+      ...commit(collector, discs[0]!, true),
+    });
+  }
+
+  // Parts that change between drops (growing, cooling, burning down), and those used up.
+  const spent = new Set(shattered);
+  for (const [pegId, part] of input.placements) {
+    const afterDrop = PART_BEHAVIOURS[part].afterDrop;
+    if (!afterDrop || spent.has(pegId)) continue;
+    const next = afterDrop({
+      memory: pegMemory[pegId] ?? 0,
+      hit: partPegsHit.has(pegId),
+      slabs: slabsLanded,
+    });
+    pegMemory[pegId] = next.memory;
+    if (next.spent) spent.add(pegId);
+  }
+  for (const pegId of spent) delete pegMemory[pegId];
+
   const settlement = settle(tally, mods.taxMilli(physicalCrossings));
   ledger.push({ kind: 'settle', tick, physicalCrossings, ...settlement });
 
@@ -905,6 +1099,7 @@ export function simulateDrop(input: DropInput): DropResult {
     memory: { pegs: pegMemory, grounded, lastSlab, lit: [...lit] },
     finalTally: tally,
     cashEarned,
+    spent: [...spent].sort((a, b) => a - b),
     ticks: tick,
     stats: {
       discs: discs.length,

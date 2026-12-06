@@ -1,48 +1,83 @@
 import { describe, expect, it } from 'vitest';
 import { buildPegs, STARTER_CABINET } from '../cabinet.ts';
-import { PARTS } from '../content/parts.ts';
+import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
+import { PLAIN_PEG } from '../content/rules.ts';
 import type { Face } from '../events.ts';
-import type { ContactContext } from './contexts.ts';
-import { PART_BEHAVIOURS } from './parts.ts';
+import type { ContactContext, DiscFacts } from './contexts.ts';
+import { crucibleOps, PART_BEHAVIOURS, slabCount, sugarChips } from './parts.ts';
 
-/** A direct contact on a Chiral Bumper; returns what the part did. */
-function chiralHit(face: Face, vx: number, vy: number) {
-  const done = { chips: 0, velocity: [0, 0] };
+interface Done {
+  chips: number;
+  mult: number;
+  factors: number[];
+  cash: number;
+  velocity: number[];
+  memory: number | null;
+  calls: string[];
+}
+
+/** A direct contact on `part`; returns what the part did. */
+function hit(
+  part: PartId,
+  disc: Partial<DiscFacts> = {},
+  more: Partial<ContactContext> = {},
+): Done {
+  const done: Done = {
+    chips: 0,
+    mult: 0,
+    factors: [],
+    cash: 0,
+    velocity: [],
+    memory: null,
+    calls: [],
+  };
+  const face: Face = disc.face ?? 0;
   const ctx: ContactContext = {
     cabinet: STARTER_CABINET,
     disc: {
       id: 0,
       face,
-      physicalCrossings: face,
+      physicalCrossings: 0,
       gateFlips: 0,
       x: 400,
       y: 300,
-      vx,
-      vy,
+      vx: 0,
+      vy: 0,
       gravityDir: face === 0 ? 1 : -1,
+      risen: 0,
+      ...disc,
     },
     peg: buildPegs(STARTER_CABINET)[0]!,
     captured: false,
     pegMemory: 0,
-    setPegMemory: () => {},
+    setPegMemory: (value) => (done.memory = value),
     chargeBankShot: () => {},
     holdSpring: () => {},
     facing: { x: 0, y: 0 },
     wallet: 0,
     roundsCleared: 0,
+    contacts: 1,
+    neighbourParts: 0,
+    lastDrop: false,
+    weigh: (g) => done.calls.push(`weigh ${g}`),
+    echoNext: () => done.calls.push('echo'),
+    relay: () => done.calls.push('relay'),
+    warp: () => done.calls.push('warp'),
+    shatter: () => done.calls.push('shatter'),
     random: () => 0.5,
     addChips: (n) => (done.chips += n),
-    addMult: () => {},
-    mulMult: () => {},
-    addCash: () => {},
+    addMult: (n) => (done.mult += n),
+    mulMult: (n) => done.factors.push(n),
+    addCash: (n) => (done.cash += n),
     setVelocity: (x, y) => (done.velocity = [x, y]),
     flipFace: () => {},
     spawnTwin: () => {},
     pulseNeighbours: () => {},
     stitchCharge: () => {},
     stitchRelease: () => false,
+    ...more,
   };
-  PART_BEHAVIOURS.chiralBumper.onContact(ctx);
+  PART_BEHAVIOURS[part].onContact(ctx);
   return done;
 }
 
@@ -51,16 +86,138 @@ describe('orientation parts', () => {
 
   it('Chiral Bumper kicks cobalt left and vermilion right, whichever way the disc was going', () => {
     // A falling cobalt disc moving right still goes left, lifted a little against its gravity.
-    expect(chiralHit(0, 120, 200)).toEqual({ chips, velocity: [-kickSpeed, -liftSpeed] });
+    const cobalt = hit('chiralBumper', { face: 0, physicalCrossings: 0, vx: 120, vy: 200 });
+    expect([cobalt.chips, cobalt.velocity]).toEqual([chips, [-kickSpeed, -liftSpeed]]);
     // A rising vermilion disc moving left goes right, nudged back down.
-    expect(chiralHit(1, -120, -200)).toEqual({ chips, velocity: [kickSpeed, liftSpeed] });
+    const vermilion = hit('chiralBumper', { face: 1, physicalCrossings: 1, vx: -120, vy: -200 });
+    expect([vermilion.chips, vermilion.velocity]).toEqual([chips, [kickSpeed, liftSpeed]]);
     // A disc already moving against its gravity keeps that speed.
-    expect(chiralHit(0, 0, -300).velocity).toEqual([-kickSpeed, -300]);
+    expect(hit('chiralBumper', { face: 0, vy: -300 }).velocity).toEqual([-kickSpeed, -300]);
   });
 
   it('One-Sided Peg lets cobalt through and no other part does', () => {
     expect(PART_BEHAVIOURS.oneSidedPeg.openTo).toBe(0);
     const open = Object.entries(PART_BEHAVIOURS).filter(([, b]) => b.openTo !== undefined);
     expect(open.map(([id]) => id)).toEqual(['oneSidedPeg']);
+  });
+});
+
+describe('chips engines', () => {
+  it('Abacus Peg pays 3 chips per contact so far', () => {
+    expect(hit('abacusPeg', {}, { contacts: 7 }).chips).toBe(21);
+  });
+
+  it('Tally Peg grows on cobalt and is wiped by vermilion', () => {
+    const cobalt = hit('tallyPeg', { face: 0 }, { pegMemory: 15 });
+    expect([cobalt.chips, cobalt.memory]).toEqual([25, 20]);
+    const vermilion = hit('tallyPeg', { face: 1 }, { pegMemory: 15 });
+    expect([vermilion.chips, vermilion.memory]).toEqual([10, 0]);
+  });
+
+  it('Plumb Bob pays a disc that has never changed face', () => {
+    expect(hit('plumbBob').chips).toBe(60);
+    expect(hit('plumbBob', { gateFlips: 1 }).chips).toBe(10);
+  });
+
+  it('Keystone pays per neighbouring part, and Ballast weighs the disc down', () => {
+    expect(hit('keystone', {}, { neighbourParts: 3 }).chips).toBe(45);
+    expect(hit('ballast').calls).toEqual([`weigh ${PARTS.ballast.params.gravityMilli}`]);
+  });
+});
+
+describe('multiplier engines', () => {
+  it('Ember Peg grows after a drop it was hit in and cools after one it was not', () => {
+    const after = PART_BEHAVIOURS.emberPeg.afterDrop!;
+    expect(after({ memory: 200, hit: true, slabs: 0 })).toEqual({ memory: 300 });
+    expect(after({ memory: 200, hit: false, slabs: 0 })).toEqual({ memory: 0 });
+    expect(hit('emberPeg', {}, { pegMemory: 300 }).mult).toBe(500);
+  });
+
+  it('Climber pays per row climbed; Lantern per slab it has seen lit', () => {
+    expect(hit('climber', { face: 1, risen: 3 }).mult).toBe(450);
+    expect(PART_BEHAVIOURS.lantern.afterDrop!({ memory: 0b101, hit: false, slabs: 0b110 })).toEqual(
+      { memory: 0b111 },
+    );
+    expect(slabCount(0b1011)).toBe(3);
+    expect(hit('lantern', {}, { pegMemory: 0b1011 }).mult).toBe(300);
+  });
+
+  it('Even and Odd Pegs read the contact count', () => {
+    expect(hit('evenPeg', {}, { contacts: 4 }).mult).toBe(500);
+    expect(hit('evenPeg', {}, { contacts: 5 }).mult).toBe(0);
+    expect(hit('oddPeg', {}, { contacts: 5 }).chips).toBe(30);
+    expect(hit('oddPeg', {}, { contacts: 4 }).chips).toBe(0);
+  });
+});
+
+describe('multiplying parts', () => {
+  it('Möbius Knot multiplies once per crossing', () => {
+    expect(hit('mobiusKnot', { physicalCrossings: 3 }).factors).toEqual([1250, 1250, 1250]);
+    expect(hit('mobiusKnot').chips).toBe(10);
+  });
+
+  it('Antipode multiplies a disc on the other face’s half', () => {
+    expect(hit('antipode', { face: 0, x: 450 }).factors).toEqual([1500]);
+    expect(hit('antipode', { face: 0, x: 150 }).mult).toBe(200);
+    expect(hit('antipode', { face: 1, x: 150 }).factors).toEqual([1500]);
+  });
+
+  it('Glass Peg multiplies and shatters on a one-in-six roll', () => {
+    expect(hit('glassPeg', {}, { random: () => 0.5 })).toMatchObject({
+      factors: [2000],
+      calls: [],
+    });
+    expect(hit('glassPeg', {}, { random: () => 0.1 }).calls).toEqual(['shatter']);
+  });
+
+  it('Dusk Lamp triples the last drop; Fuse Peg burns out after three drops', () => {
+    expect(hit('duskLamp', {}, { lastDrop: true }).factors).toEqual([3000]);
+    expect(hit('duskLamp').chips).toBe(10);
+    const after = PART_BEHAVIOURS.fusePeg.afterDrop!;
+    expect(after({ memory: 1, hit: false, slabs: 0 })).toEqual({ memory: 2, spent: false });
+    expect(after({ memory: 2, hit: false, slabs: 0 })).toEqual({ memory: 3, spent: true });
+  });
+});
+
+describe('burn-outs, sacrifices and rule-benders', () => {
+  it('Sugar Peg melts 15 a drop and is spent at nothing', () => {
+    expect(sugarChips(0)).toBe(120);
+    expect(sugarChips(3)).toBe(75);
+    const after = PART_BEHAVIOURS.sugarPeg.afterDrop!;
+    expect(after({ memory: 6, hit: true, slabs: 0 })).toEqual({ memory: 7, spent: false });
+    expect(after({ memory: 7, hit: true, slabs: 0 })).toEqual({ memory: 8, spent: true });
+  });
+
+  it('Crucible pays for the price of what it melted', () => {
+    expect(crucibleOps(9)).toEqual({ chips: 118, multMilli: 900 });
+    expect(hit('crucible', {}, { pegMemory: 9 })).toMatchObject({ chips: 118, mult: 900 });
+  });
+
+  it('Toll Peg costs chips and pays cash; Two-Faced Peg pays both faces four times', () => {
+    expect(hit('tollPeg')).toMatchObject({ chips: -20, cash: 2 });
+    expect(hit('twoFacedPeg')).toMatchObject({
+      chips: PLAIN_PEG.cobaltChips * 4,
+      mult: PLAIN_PEG.vermilionMultMilli * 4,
+    });
+  });
+
+  it('Echo Chamber, Relay and Wormhole Pair ask the simulation to act', () => {
+    expect(hit('echoChamber').calls).toEqual(['echo']);
+    expect(hit('relay').calls).toEqual(['relay']);
+    expect(hit('wormholePair').calls).toEqual(['warp']);
+  });
+
+  it('only copiers copy, and pairs and copiers are never copied', () => {
+    const copiers = PART_IDS.filter((id) => PART_BEHAVIOURS[id].copies);
+    expect(copiers).toEqual(['tracingPeg', 'mirrorPeg']);
+    const uncopyable = PART_IDS.filter((id) => PART_BEHAVIOURS[id].uncopyable);
+    expect(uncopyable.sort()).toEqual(['mirrorPeg', 'stitchPair', 'tracingPeg', 'wormholePair']);
+  });
+
+  it('every part has a rarity, and only rare parts multiply on a hit', () => {
+    for (const id of PART_IDS) {
+      const multiplies = hit(id, { physicalCrossings: 2, x: 450 }, { lastDrop: true }).factors;
+      if (multiplies.length > 0 && id !== 'fusePeg') expect(PARTS[id].rarity).toBe('rare');
+    }
   });
 });
