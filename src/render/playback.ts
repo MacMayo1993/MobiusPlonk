@@ -5,7 +5,13 @@ import {
   type DropResult,
   type LedgerEvent,
 } from '../core/index.ts';
-import { offsetDiscIds, prepareTracks, sampleTracks } from './dropTracks.ts';
+import {
+  offsetDiscIds,
+  prepareTracks,
+  sampleLanding,
+  sampleTracks,
+  type SettlingChip,
+} from './dropTracks.ts';
 import type { DiscState, DiscsView } from './discsView.ts';
 
 /**
@@ -28,6 +34,8 @@ export interface Playback {
   skip(): void;
   /** Sweep the chips this round's earlier drops left resting, and restart the id counter. */
   clearResting(): void;
+  /** Number of landed chips currently resting in the payout slots. */
+  restingCount(): number;
   setSpeed(speed: number): void;
   isPlaying(): boolean;
   update(dt: number): void;
@@ -46,7 +54,7 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
   let speed = 1;
   let tracks: ReturnType<typeof prepareTracks> = [];
   /** Chips landed by this round's earlier drops; they stay on the board until it is swept. */
-  const resting: DiscState[] = [];
+  const resting: SettlingChip[] = [];
   let drop = 0;
   /** The current drop's `drop × DROP_STRIDE`: its tracks and its events both use it. */
   let base = 0;
@@ -58,12 +66,19 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
     }
   };
 
-  const end = (): void => {
+  const end = (snap = false): void => {
     if (!result) return;
     emitUntil(Infinity);
-    // Hand this drop's landed chips to the resting set before the tracks go, so they keep their
-    // place in the bins while the next drop plays.
-    sampleTracks(tracks, Infinity, resting);
+    if (snap) {
+      for (const chip of resting) chip.age = Infinity;
+    }
+    // Hand this drop's landed chips to the resting set before the tracks go, so they finish
+    // their pocket bounce and keep their place in the bins while the next drop plays.
+    for (const { landing } of tracks) {
+      if (landing) {
+        resting.push({ landing, age: snap ? Infinity : Math.max(0, playhead - landing.tick) });
+      }
+    }
     tracks = [];
     draw(Infinity);
     const done = result;
@@ -76,7 +91,8 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
   const draw = (tick = playhead): void => {
     const states: DiscState[] = [];
     sampleTracks(tracks, tick, states);
-    discs.sync(resting.length ? states.concat(resting) : states);
+    for (const chip of resting) states.push(sampleLanding(chip.landing, chip.age));
+    discs.sync(states);
   };
 
   return {
@@ -91,21 +107,33 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
       emitUntil(0);
       draw();
     },
-    skip: end,
+    skip: () => end(true),
     clearResting() {
       resting.length = 0;
       drop = 0;
       discs.sync([]);
     },
+    restingCount: () => resting.length,
     setSpeed(next) {
       speed = next;
     },
     isPlaying: () => result !== null,
     update(dt) {
-      if (!result) return;
-      playhead += dt * PHYSICS.tickHz * speed;
+      const step = dt * PHYSICS.tickHz * speed;
+      let settling = false;
+      for (const chip of resting) {
+        if (chip.age < chip.landing.xs.length - 1) {
+          chip.age += step;
+          settling = true;
+        }
+      }
+      if (!result) {
+        if (settling) draw();
+        return;
+      }
+      playhead += step;
       emitUntil(Math.floor(playhead));
-      if (playhead >= result.ticks) end();
+      if (playhead >= result.ticks) end(false);
       else draw();
     },
   };

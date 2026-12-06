@@ -11,68 +11,72 @@ export interface RoundDef {
   readonly quota: number;
   readonly rule: RoundRuleId | null;
   readonly brief: string;
+  /** A boss round: the run's boss (content/bosses.ts) sets the rule, the name and the brief. */
+  readonly boss?: true;
 }
 
 export const ROUNDS: readonly RoundDef[] = [
   {
-    name: 'Commission',
+    name: 'First Contact',
     quota: 500,
     rule: null,
     brief: 'The first edge drop should make the seam unmistakable.',
   },
   {
-    name: 'Installation',
+    name: 'First Fitting',
     quota: 1200,
     rule: null,
     brief: 'First round with a part you installed.',
   },
   {
-    name: 'High Tension',
+    name: 'Hot Rails',
     quota: 2100,
     rule: 'highTension',
-    brief: 'Rail crossings add double the usual multiplier, and the drop meter runs fast.',
+    brief: 'Fast meter. Crossings add double multiplier.',
   },
   {
-    name: 'Overtime',
+    name: 'Live Circuit',
     quota: 4750,
     rule: null,
     brief: 'Plain rules and your full board.',
   },
   {
-    name: 'Parity Audit',
+    name: 'House Test',
     quota: 10500,
-    rule: 'parityAudit',
-    brief: 'A drop where no disc physically crossed a rail pays half.',
+    rule: null,
+    brief: 'The first boss: read its rule in the workshop and build against it.',
+    boss: true,
   },
   {
-    name: 'Second Shift',
+    name: 'Back Under Load',
     quota: 12600,
     rule: null,
     brief: 'Bring the upgraded board back online.',
   },
   {
-    name: 'Power Surge',
+    name: 'Redline',
     quota: 15400,
     rule: 'highTension',
-    brief: 'The meter runs fast. Cross a rail for double the usual seam multiplier.',
+    brief: 'Fast meter. Crossings add double multiplier.',
   },
   {
-    name: 'Heavy Load',
+    name: 'Triple Fault',
     quota: 18900,
     rule: null,
-    brief: 'The house adds a third hazard.',
+    brief: 'The house adds a fourth hazard.',
   },
   {
-    name: 'Peak Output',
+    name: 'Breaking Point',
     quota: 23100,
     rule: null,
-    brief: 'Three red zones crowd the meter.',
+    brief: 'Four hazards. Rust and Leech now take another 25% on contact.',
   },
   {
-    name: 'Final Audit',
+    name: 'Last Trial',
     quota: 28000,
-    rule: 'parityAudit',
-    brief: 'Cross a rail for full pay. Clear the quota to unlock Endless.',
+    rule: null,
+    brief: 'The last boss. Clear the quota to unlock Endless.',
+    boss: true,
   },
 ];
 
@@ -91,6 +95,7 @@ export const ECONOMY = {
   rerollCost: 3,
   draftChoices: 3,
   shopSlots: 6,
+  shopDiscSlots: 2,
   shopRelics: 2,
   shopParts: 1,
 } as const;

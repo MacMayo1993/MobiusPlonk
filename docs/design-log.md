@@ -6,6 +6,41 @@ two disagree.
 
 ## 2026-12-06
 
+### Split Disc and late-round hazards (rules 0.18.0)
+
+The $5 Split Disc forks on a blue-to-red rail crossing. Both discs rise, collide and score
+on the shared tally. It splits once per drop and respects the six-disc limit.
+
+Starting in round 6, Rust takes a share of the drop's current chips and Leech takes the
+same share of its multiplier, on top of their flat penalties. The share starts at 10%,
+rises five percentage points per round and stays at 30% in Endless. Rounds 6–10 plant
+three, three, four, four and five hazards respectively. Double Drain doubles both losses.
+
+### Boss rounds (rules 0.14.0)
+
+Rounds 5 and 10, then every fifth Endless round, are boss rounds. Each run draws its bosses from
+its own ('boss', round) stream, never the same one twice in a row, so the workshop before a boss
+can name it and the player can build against it. Beating a boss pays $5 on top of the clear.
+
+| Boss           | Rule                                                                           |
+| -------------- | ------------------------------------------------------------------------------ |
+| The Auditor    | A drop with no rail crossing pays half (the old Parity Audit).                 |
+| The Seamstress | Crossings still flip the disc but add no chips or multiplier.                  |
+| The Blank      | Plain pegs score half.                                                         |
+| The Leech King | Every hazard takes twice as much, and he plants two extra Leech Pegs.          |
+| The Tyrant     | The meter sweeps 1.5× as fast with two extra red zones.                        |
+| The Pendulum   | The board leans left, then right on alternate drops (16% of gravity sideways). |
+
+The boss is derived from the seed, so saves need nothing new. Ordinary drops are unchanged (the
+golden tests hold); only boss-round drops play differently.
+
+Run bot, 200 runs each: greedy wins 43% (was 48%) and clears round 5 74% of the time (was 81%).
+By boss, greedy clears the Leech King 69%, the Seamstress 72%, the Blank 84% (it first took plain
+pegs to nothing, and only 62% cleared), the Pendulum 84%, and the Auditor and Tyrant 89%. The
+Tyrant is likely harder for people than for a bot that never mistimes a stop.
+
+The bot's previews now vary the drop index instead of the run seed, since the seed picks the boss.
+
 ### The Möbius Knot counts three crossings, and the tally has a ceiling (rules 0.13.0)
 
 The run bot (`tools/runbot.ts`) found drops paying up to 10^118. A Möbius Knot multiplied ×1.25

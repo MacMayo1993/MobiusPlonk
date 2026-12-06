@@ -1,3 +1,4 @@
+import { mintRackPortrait } from '../render/mintCoinArt.ts';
 import { bump, button, el } from './dom.ts';
 
 /** The roguelike mode's name, as the player sees it. In code it is still a Contract. */
@@ -10,15 +11,24 @@ export const RUN_NAME = 'PLÖNK RUN';
  * other (keyboard: Enter on each). The Merge button merges the lowest pair.
  */
 export interface MintSlotModel {
+  readonly mergeOffer?: {
+    readonly target: string;
+    readonly price: string;
+    readonly affordable: boolean;
+  };
   readonly tier: number | null;
   /** "Silver chip, ×3", or "Empty slot". */
   readonly label: string;
   /** "×3" */
   readonly value: string;
   readonly metal: string;
-  readonly ring: string;
+  readonly finish: number | null;
+  readonly name: string;
   /** The chip is on the board; it comes back when it lands. */
   readonly airborne: boolean;
+  readonly readyAt?: number;
+  readonly cooldownMs?: number;
+  readonly queued?: boolean;
 }
 
 export type UpgradeId = 'slot' | 'hopper' | 'polish' | 'shift';
@@ -50,17 +60,17 @@ export interface MintModel {
   /** Highest tier a merge can make now. */
   readonly mergeCap: number;
   readonly chip: { readonly price: string; readonly offer: Offer | 'full' };
-  readonly merge: string | null;
+  readonly merge: { readonly from: number; readonly to: number } | null;
   readonly upgrades: readonly MintUpgradeModel[];
   readonly contract: string;
 }
 
 export interface MintHandlers {
+  onQueue(slot: number): void;
   onMenu(): void;
   onSealShop(): void;
   onBuyChip(): void;
-  onMergeBest(): void;
-  onMerge(from: number, to: number): void;
+  onMerge(from: number, to: number, expectedTier: number): void;
   onMove(from: number, to: number): void;
   onUpgrade(id: UpgradeId): void;
   onContract(): void;
@@ -70,6 +80,7 @@ export interface MintView {
   readonly top: HTMLElement;
   readonly bottom: HTMLElement;
   update(model: MintModel): void;
+  updateCooldowns(now: number): void;
   /** Close the upgrades drawer and drop any selection. */
   reset(): void;
   /** A little bounce on the bank when brass lands. */
@@ -103,16 +114,15 @@ export interface AwayModel {
 /** The return screen's body: what the Mint made while the player was away. */
 export function awayBody(model: AwayModel, onCollect: () => void): HTMLElement {
   const body = el('div', 'modal-body away');
-  const amount = el('p', 'away-brass');
-  amount.append(coin(), el('b', '', `+${model.brass}`), el('span', 'away-unit', 'brass'));
-  const collect = button('Collect', 'btn btn-primary btn-wide', onCollect);
+  const head = el('div', 'away-head');
+  head.append(el('div', 'away-kicker', model.away), el('h2', 'away-hero', 'WHILE YOU WERE AWAY'));
+  const amount = el('div', 'away-brass');
+  const amountVal = el('strong', 'away-brass-val', `+${model.brass}`);
+  amount.append(el('span', 'away-brass-label', 'Mint Collected'), el('div', 'away-brass-row'));
+  amount.lastElementChild!.append(coin(), amountVal);
+  const collect = button('Collect Brass', 'btn away-collect btn-wide', onCollect);
   collect.dataset.autofocus = '';
-  body.append(
-    el('p', 'away-time', model.away),
-    amount,
-    el('p', 'confirm-text away-note', model.note),
-    collect,
-  );
+  body.append(head, amount, el('p', 'away-note', model.note), collect);
   return body;
 }
 
@@ -125,7 +135,7 @@ export function mountMint(handlers: MintHandlers): MintView {
   // The 1–6 + Drop aim bar is mounted directly underneath inside `.mint-top` above the board.
   const top = el('div', 'mint-top');
   const menu = button('', 'icon-btn mint-menu', () => handlers.onMenu());
-  menu.setAttribute('aria-label', 'Menu');
+  menu.setAttribute('aria-label', 'Pause Mint');
   menu.innerHTML =
     '<span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>';
 
@@ -158,8 +168,13 @@ export function mountMint(handlers: MintHandlers): MintView {
   sealsPulse.hidden = true;
   seals.append(sealGem, sealsCount, sealsCue, sealsPulse);
 
+  const contract = button('', 'mint-action mint-run twist', () => handlers.onContract());
+  const contractDetail = el('span', 'mint-action-detail mint-run-detail');
+  const runName = el('span', 'mint-run-name', RUN_NAME);
+  contract.append(runName, contractDetail);
+
   const head = el('div', 'mint-head');
-  head.append(menu, cluster, seals);
+  head.append(menu, cluster, contract, seals);
 
   const levelNext = el('span', 'mint-level-next');
   const levelText = el('span', 'mint-level-text');
@@ -167,17 +182,19 @@ export function mountMint(handlers: MintHandlers): MintView {
   levelRow.append(levelNext, levelText);
   top.append(head, levelRow);
 
-  // Bottom: upgrades drawer, tactile chip rack, and 4-key console with PLÖNK RUN as hero CTA.
+  // Bottom: upgrades drawer, tactile chip rack, and three action buttons.
   const bottom = el('div', 'mint-bottom');
   const rack = el('div', 'rack');
   rack.setAttribute('role', 'group');
-  rack.setAttribute('aria-label', 'Rack');
-
+  rack.setAttribute('aria-label', 'Chip rack');
   const buyChip = button('', 'mint-action mint-buy', () => handlers.onBuyChip());
   const buyLabel = el('span', 'mint-action-label', 'Buy');
   const buyPrice = el('span', 'mint-action-detail');
   buyChip.append(buyLabel, buyPrice);
-  const mergeBest = button('', 'mint-action mint-merge', () => handlers.onMergeBest());
+  let pricedPair: MintModel['merge'] = null;
+  const mergeBest = button('', 'mint-action mint-merge', () => {
+    if (pricedPair) release(pricedPair.from, pricedPair.to);
+  });
   const mergeDetail = el('span', 'mint-action-detail');
   mergeBest.append(el('span', 'mint-action-label', 'Merge'), mergeDetail);
   const upgradesToggle = button('', 'mint-action', () =>
@@ -188,12 +205,8 @@ export function mountMint(handlers: MintHandlers): MintView {
   upgradesDot.setAttribute('aria-hidden', 'true');
   const upgradesDetail = el('span', 'mint-action-detail');
   upgradesToggle.append(el('span', 'mint-action-label', 'Upgrades'), upgradesDetail, upgradesDot);
-  const contract = button('', 'mint-action mint-run twist', () => handlers.onContract());
-  const contractDetail = el('span', 'mint-action-detail mint-run-detail');
-  const runName = el('span', 'mint-run-name', RUN_NAME);
-  contract.append(runName, contractDetail);
   const actions = el('div', 'mint-actions');
-  actions.append(buyChip, mergeBest, upgradesToggle, contract);
+  actions.append(buyChip, mergeBest, upgradesToggle);
 
   const drawer = el('section', 'mint-drawer');
   drawer.id = 'mint-upgrades';
@@ -245,8 +258,11 @@ export function mountMint(handlers: MintHandlers): MintView {
   const chipNode = (slot: MintSlotModel): HTMLElement => {
     const chip = el('span', `slot-chip tier-${slot.tier}`);
     chip.style.setProperty('--metal', slot.metal);
-    chip.style.setProperty('--ring', slot.ring);
-    chip.append(el('span', 'slot-face'));
+    const portrait = el('img', 'slot-portrait');
+    portrait.src = mintRackPortrait(slot.finish!);
+    portrait.alt = '';
+    portrait.draggable = false;
+    chip.append(portrait);
     return chip;
   };
 
@@ -259,14 +275,28 @@ export function mountMint(handlers: MintHandlers): MintView {
       from !== to &&
       a.tier !== null &&
       a.tier === b.tier &&
+      !a.airborne &&
       !b.airborne &&
       a.tier < model!.mergeCap
     );
   };
 
   const markTargets = (from: number | null): void => {
+    pricedPair = model?.merge ?? null;
+    if (from !== null) {
+      const to = slotNodes.findIndex((_, i) => canMerge(from, i));
+      pricedPair = to < 0 ? null : { from, to };
+    }
+    const quote = pricedPair && model?.slots[pricedPair.from]?.mergeOffer;
+    mergeBest.disabled = !quote?.affordable;
+    mergeBest.classList.toggle('is-ready', !!quote?.affordable);
+    mergeDetail.replaceChildren(quote ? priceTag(quote.price) : '—');
+    mergeBest.title = quote
+      ? `Merge into ${quote.target} for ${quote.price} brass`
+      : 'Merge two matching chips';
+    mergeBest.setAttribute('aria-label', mergeBest.title);
     slotNodes.forEach((node, i) => {
-      node.classList.toggle('is-target', from !== null && canMerge(from, i));
+      node.classList.toggle('is-target', !!quote?.affordable && from !== null && canMerge(from, i));
       node.classList.toggle('is-selected', i === selected);
       node.setAttribute('aria-pressed', String(i === selected));
     });
@@ -275,8 +305,8 @@ export function mountMint(handlers: MintHandlers): MintView {
   const release = (from: number, to: number): void => {
     const a = model?.slots[from];
     const b = model?.slots[to];
-    if (!a || !b || from === to || b.airborne) return;
-    if (a.tier !== null && a.tier === b.tier) handlers.onMerge(from, to);
+    if (!a || !b || from === to || a.airborne || b.airborne) return;
+    if (a.tier !== null && a.tier === b.tier) handlers.onMerge(from, to, a.tier);
     else handlers.onMove(from, to);
   };
 
@@ -287,6 +317,10 @@ export function mountMint(handlers: MintHandlers): MintView {
     }
     const slot = model?.slots[index];
     if (!slot) return;
+    if (selected === null && !slot.airborne && (slot.queued || (slot.readyAt ?? 0) > Date.now())) {
+      handlers.onQueue(index);
+      return;
+    }
     if (selected === null) {
       if (slot.tier !== null && !slot.airborne) selected = index;
     } else if (selected === index) {
@@ -380,14 +414,52 @@ export function mountMint(handlers: MintHandlers): MintView {
     node.dataset.offer = offer;
   };
 
+  let nextCooldownPaint = 0;
+  function updateCooldowns(now: number): void {
+    if (now < nextCooldownPaint || !model) return;
+    nextCooldownPaint = now + 100;
+    model.slots.forEach((slot, i) => {
+      const node = slotNodes[i]!;
+      const remaining = slot.airborne ? 0 : Math.max(0, (slot.readyAt ?? 0) - now);
+      node.classList.toggle('is-cooling', remaining > 0);
+      node.classList.toggle('is-queued', !!slot.queued);
+      if (remaining && slot.cooldownMs) {
+        const filled = Math.max(0, 1 - remaining / slot.cooldownMs);
+        node.style.setProperty('--cooldown-fill', Math.round(filled * 360) + 'deg');
+      }
+      const action = slot.queued ? 'Queued' : remaining ? 'Tap to queue' : '';
+      const status = slot.airborne
+        ? 'In flight'
+        : remaining
+          ? Math.ceil(remaining / 1000) + 's'
+          : '';
+      const label = [slot.label, status, action].filter(Boolean).join(', ');
+      if (node.title !== label) {
+        node.title = label;
+        node.setAttribute('aria-label', label);
+      }
+      const value = node.querySelector('.slot-value');
+      const text = slot.queued
+        ? remaining
+          ? `Next · ${status}`
+          : 'Next'
+        : remaining
+          ? status
+          : slot.value;
+      if (value && value.textContent !== text) value.textContent = text;
+    });
+  }
+
   return {
     top,
     bottom,
+    updateCooldowns,
     update(next) {
       model = next;
-      plateNo.textContent = String(next.level);
+      plateNo.textContent = `L${next.level}`;
       plateLabel.textContent = `Mint level ${next.level}`;
       levelRing.style.setProperty('--level-fill', `${Math.round(next.levelFill * 360)}deg`);
+      top.style.setProperty('--level-pct', `${Math.round(next.levelFill * 100)}%`);
       bankValue.textContent = next.brass;
       sealsCount.textContent = String(next.seals);
       const hasPull = next.packsReady > 0 || next.anchorsReady > 0;
@@ -402,29 +474,29 @@ export function mountMint(handlers: MintHandlers): MintView {
       doubleBadge.hidden = next.doubleLeft === null;
       if (next.doubleLeft) doubleBadge.textContent = `2× ${next.doubleLeft}`;
       levelNext.textContent =
-        next.anchorsReady > 0
-          ? `★ ${next.anchorsReady} permanent anchor ready in Shop`
-          : next.expiringPegs > 0
-            ? `${next.expiringPegs === 1 ? '1 forged peg' : `${next.expiringPegs} forged pegs`} · 1 run left`
-            : next.nextUnlock;
-      levelNext.classList.toggle('is-anchor', next.anchorsReady > 0);
-      levelNext.classList.toggle('is-expiring', next.anchorsReady === 0 && next.expiringPegs > 0);
+        next.expiringPegs > 0 ? `${next.expiringPegs} expiring · 1 run left` : '';
       levelText.textContent = next.levelText;
+      levelRow.hidden = next.expiringPegs === 0;
 
       if (slotNodes.length !== next.slots.length) buildSlots(next.slots.length);
       next.slots.forEach((slot, i) => {
-        const key = `${slot.tier}|${slot.airborne}|${slot.ring}`;
+        const key = `${slot.finish}|${slot.airborne}`;
         const node = slotNodes[i]!;
-        node.setAttribute('aria-label', slot.airborne ? `${slot.label}, in the air` : slot.label);
         node.classList.toggle('is-airborne', slot.airborne);
         node.classList.toggle('is-empty', slot.tier === null);
         if (keys[i] === key) return;
         keys[i] = key;
         node.replaceChildren();
         if (slot.tier === null) return;
-        node.append(chipNode(slot), el('span', 'slot-value', slot.value));
+        node.append(
+          chipNode(slot),
+          el('span', 'slot-name', slot.name),
+          el('span', 'slot-value', slot.value),
+        );
       });
       keys.length = next.slots.length;
+      nextCooldownPaint = 0;
+      updateCooldowns(Date.now());
       if (selected !== null) {
         const slot = next.slots[selected];
         if (!slot || slot.tier === null || slot.airborne) selected = null;
@@ -435,12 +507,9 @@ export function mountMint(handlers: MintHandlers): MintView {
         next.chip.offer === 'full' ? el('span', '', 'Rack full') : priceTag(next.chip.price),
       );
       offerState(buyChip, next.chip.offer);
-      mergeBest.disabled = next.merge === null;
-      mergeBest.classList.toggle('is-ready', next.merge !== null);
-      mergeDetail.textContent = next.merge ?? '—';
       contractDetail.textContent = next.contract;
       // A saved run reads "Resume …" or "Run complete …"; a fresh one describes the mode.
-      contract.classList.toggle('has-save', /^(Resume|Run complete)/.test(next.contract));
+      contract.classList.toggle('has-save', next.contract !== 'New Game');
 
       if (rows.size === 0) for (const up of next.upgrades) rowFor(up.id, up.name);
       let ready = 0;

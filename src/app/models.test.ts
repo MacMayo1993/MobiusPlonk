@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  bossFor,
   buildPegs,
   ECONOMY,
   encodeRun,
@@ -10,6 +11,7 @@ import {
   startContract,
   STARTER_CABINET,
   step,
+  type BossId,
   type RunState,
 } from '../core/index.ts';
 import { SEAL_SHOP } from '../meta/mint.ts';
@@ -62,7 +64,7 @@ describe('hudModel', () => {
       plate: 'R1',
       plateOf: 'of 10',
       plateLabel: 'Round 1 of 10',
-      title: 'Commission',
+      title: 'First Contact',
       dropsLeft: 5,
       dropsTotal: 5,
     });
@@ -74,19 +76,28 @@ describe('hudModel', () => {
       status: '',
     });
     expect(workshop).toMatchObject({
-      title: 'Installation',
+      title: 'First Fitting',
       dropsLeft: null,
       tally: null,
       speed: 2,
     });
   });
 
-  it('turns the Parity Audit badge green once a disc crosses', () => {
-    expect(ruleBadge(5, null)?.state).toBe('neutral');
-    expect(ruleBadge(5, false)?.state).toBe('warn');
-    expect(ruleBadge(5, true)).toMatchObject({ state: 'ok', label: 'Audit passed' });
-    expect(ruleBadge(3, null)?.label).toBe('2× seam Mult');
-    expect(ruleBadge(1, null)).toBeNull();
+  it('turns the Auditor badge green once a disc crosses', () => {
+    const seed = seedWithBoss('auditor');
+    expect(ruleBadge(5, seed, null)?.state).toBe('neutral');
+    expect(ruleBadge(5, seed, false)?.state).toBe('warn');
+    expect(ruleBadge(5, seed, true)).toMatchObject({ state: 'ok', label: 'Audit passed' });
+    expect(ruleBadge(3, seed, null)?.label).toBe('2× seam Mult');
+    expect(ruleBadge(1, seed, null)).toBeNull();
+  });
+
+  it('names the boss on its badge, and which way the Pendulum leans this drop', () => {
+    const seed = seedWithBoss('pendulum');
+    expect(ruleBadge(5, seed, null)).toMatchObject({ label: 'The board leans', state: 'warn' });
+    expect(ruleBadge(5, seed, null, 0)?.label).toBe('← Leans left');
+    expect(ruleBadge(5, seed, null, 1)?.label).toBe('Leans right →');
+    expect(ruleBadge(5, seedWithBoss('seamstress'), null)?.detail).toContain('Dead Seam');
   });
 });
 
@@ -165,9 +176,16 @@ describe('end of a Contract', () => {
   it('offers Endless after a win and a tip after a loss', () => {
     const won = endModel({ ...startContract(1), phase: 'won', won: true });
     expect(won).toMatchObject({ won: true, canEndless: true, hint: null });
-    const lost = endModel({ ...startContract(1), phase: 'lost', round: 5 });
+    const audited = seedWithBoss('auditor');
+    const lost = endModel({ ...startContract(audited), phase: 'lost', round: 5 });
     expect(lost.won).toBe(false);
-    expect(lost.hint).toMatch(/Parity Audit/);
+    expect(lost.hint).toMatch(/^Half Measure halves/);
+    const leech = endModel({
+      ...startContract(seedWithBoss('leechKing')),
+      phase: 'lost',
+      round: 5,
+    });
+    expect(leech.hint).toMatch(/Double Drain/);
   });
 
   it('points a run without crossings at the rails', () => {
@@ -180,7 +198,9 @@ describe('end of a Contract', () => {
   });
 
   it('summarises a save for the Continue button', () => {
-    expect(savedSummary(startContract(1))).toBe(`Round 1 · Commission · $${ECONOMY.startingCash}`);
+    expect(savedSummary(startContract(1))).toBe(
+      `Round 1 · First Contact · $${ECONOMY.startingCash}`,
+    );
     expect(savedSummary(inWorkshop())).toMatch(/^Workshop before Round 2/);
   });
 });
@@ -385,3 +405,8 @@ describe('controller', () => {
     expect(controller.run()).toBeNull();
   });
 });
+
+/** The first seed whose round-5 boss is oss. */
+function seedWithBoss(boss: BossId): number {
+  for (let seed = 1; ; seed++) if (bossFor(seed, 5) === boss) return seed;
+}

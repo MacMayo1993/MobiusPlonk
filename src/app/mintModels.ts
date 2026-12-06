@@ -1,4 +1,4 @@
-import { MINT, roundInfo, ROUNDS, TIERS, type RunState } from '../core/index.ts';
+import { MINT, ROUNDS, TIERS, type RunState } from '../core/index.ts';
 import {
   anchorsAvailable,
   chipPrice,
@@ -16,7 +16,7 @@ import {
   type AwayReport,
   type MintState,
 } from '../meta/mint.ts';
-import { TIER_CSS, mintFinish } from '../render/palette.ts';
+import { TIER_FINISHES, mintFinish } from '../render/palette.ts';
 import type { AwayModel, MintModel, MintSlotModel, MintUpgradeModel, Offer } from '../ui/mint.ts';
 import type { StatRow } from '../ui/screens.ts';
 
@@ -81,19 +81,40 @@ const offer = (price: number, brass: number): Offer => (brass >= price ? 'buy' :
 
 const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 
-export function slotModels(state: MintState, airborne: ReadonlySet<number>): MintSlotModel[] {
+export function slotModels(
+  state: MintState,
+  airborne: ReadonlySet<number>,
+  brass = state.brass,
+): MintSlotModel[] {
   return state.rack.map((tier, slot) => {
     if (tier === null)
-      return { tier, label: 'Empty slot', value: '', metal: '', ring: '', airborne: false };
+      return {
+        tier,
+        name: '',
+        finish: null,
+        label: 'Empty slot',
+        value: '',
+        metal: '',
+        airborne: false,
+      };
     const def = TIERS[tier]!;
-    const css = TIER_CSS[mintFinish(tier, state.skin)]!;
+    const finish = mintFinish(tier, state.skin);
+    const fee = MINT.mergeFees[tier];
+    const target = TIERS[tier + 1];
     return {
+      ...(target && fee !== undefined
+        ? { mergeOffer: { target: target.name, price: brassText(fee), affordable: brass >= fee } }
+        : {}),
       tier,
       label: `${def.name} chip, ×${def.value.toLocaleString('en-US')}`,
       value: `×${brassText(def.value)}`,
-      metal: css.metal,
-      ring: css.ring,
+      finish,
+      name: def.name,
+      metal: TIER_FINISHES[finish]!.ring[0]!,
       airborne: airborne.has(slot),
+      readyAt: state.readyAt[slot] ?? 0,
+      cooldownMs: MINT.cooldownMs[tier]!,
+      queued: state.queuedSlot === slot,
     };
   });
 }
@@ -164,7 +185,6 @@ export function mintModel(state: MintState, view: MintView): MintModel {
   const { level } = progress;
   const full = !state.rack.includes(null);
   const pair = findMerge({ ...state, lifetime: view.lifetime }, view.airborne);
-  const pairTier = pair ? state.rack[pair.to] : null;
   const next = progress.to === null ? [] : levelUnlocks(level + 1);
   const now = view.now ?? 0;
   const doubleSec =
@@ -192,12 +212,12 @@ export function mintModel(state: MintState, view: MintView): MintModel {
         ? `${brassText(view.lifetime)} lifetime`
         : `${brassText(view.lifetime)} / ${brassText(progress.to)}`,
     nextUnlock: progress.to === null ? 'Top level' : `Lv ${level + 1}: ${next.join(', ')}`,
-    slots: slotModels(state, view.airborne),
+    slots: slotModels(state, view.airborne, view.brass),
     mergeCap: tierCap(level),
     chip: full
       ? { price: '', offer: 'full' }
       : { price: brassText(chipPrice(state)), offer: offer(chipPrice(state), view.brass) },
-    merge: pairTier === null || pairTier === undefined ? null : `→ ${TIERS[pairTier + 1]!.name}`,
+    merge: pair,
     upgrades: upgradeModels(state, view.brass, level),
     contract: view.contract,
   };
@@ -244,12 +264,29 @@ export function mintSummary(state: MintState): string {
 
 /** The run key's line: what a run is, or where the saved one stands. */
 export function contractHint(saved: RunState | null): string {
-  if (!saved) return `${ROUNDS.length} rounds · earn seals`;
-  if (saved.phase === 'won') return 'Run complete · Endless awaits';
+  if (!saved) return 'New Game';
+  if (saved.phase === 'won') return 'Endless unlocked';
   const round = saved.workshop ? saved.workshop.nextRound : saved.round;
-  return roundInfo(round).endless
-    ? `Resume Endless ${round - ROUNDS.length}`
-    : `Resume round ${round} of ${ROUNDS.length}`;
+  return round > ROUNDS.length
+    ? `Endless ${round - ROUNDS.length}`
+    : `Round ${round} / ${ROUNDS.length}`;
+}
+
+function mintDropRows(state: MintState): StatRow[] {
+  return [
+    {
+      label: 'Last Mint drop',
+      value: state.stats.lastDrop === undefined ? '—' : brassText(state.stats.lastDrop),
+    },
+    { label: 'Best Mint drop', value: brassText(state.stats.bestDrop) },
+  ];
+}
+
+export function mintPauseRows(state: MintState): StatRow[] {
+  return [
+    { label: 'Anchors available', value: String(anchorsAvailable(state)) },
+    ...mintDropRows(state),
+  ];
 }
 
 /** The Mint's lines on the records screen. */
@@ -257,7 +294,8 @@ export function mintRecordRows(state: MintState): StatRow[] {
   return [
     { label: 'Mint level', value: String(levelProgress(state.lifetime).level) },
     { label: 'Brass minted', value: brassText(state.lifetime) },
-    { label: 'Best Mint drop', value: brassText(state.stats.bestDrop) },
+    ...mintDropRows(state),
+    { label: 'Anchors used', value: String(state.anchorsUsed) },
     { label: 'Chips merged', value: brassText(state.stats.merges) },
     { label: 'Best chip', value: TIERS[state.stats.topTier]?.name ?? '—' },
   ];

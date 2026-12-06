@@ -80,6 +80,7 @@ export interface Stage {
   readonly rig: CameraRig;
   /** Called every frame with real elapsed seconds (clamped). */
   onFrame(callback: (dt: number) => void): void;
+  setHeadroom(height: number): void;
   dispose(): void;
 }
 
@@ -170,6 +171,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
 
   // Framing: distance that fits the board into fitTarget, and a view offset that centres it there.
   let fitDistance = 10;
+  let headroom = 0;
   const resize = (): void => {
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
@@ -204,7 +206,18 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     fitDistance =
       (fullHeight / (2 * halfTan)) *
       // Leave room above the bins for the camera tilt. The side rails need less margin.
-      Math.max((options.fitHeight * 1.06) / slotHeight, (options.fitWidth * 1.02) / slotWidth);
+      Math.max(
+        ((options.fitHeight + headroom) * 1.06) / slotHeight,
+        (options.fitWidth * 1.02) / slotWidth,
+      );
+    // The board's width on screen, for labels that must fit its bins (styles.css .bin-label).
+    const boardPx =
+      options.fitWidth /
+      Math.max(
+        ((options.fitHeight + headroom) * 1.06) / slotHeight,
+        (options.fitWidth * 1.02) / slotWidth,
+      );
+    container.style.setProperty('--board-px', boardPx.toFixed(0));
     // A short slot (the workshop open on a phone) pushes the camera far back: keep the board,
     // and the band behind it inside the clip range.
     camera.near = Math.max(0.1, fitDistance * 0.35);
@@ -240,10 +253,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     const d = fitDistance * lean.dolly;
     camera.position.set(
       Math.sin(yaw) * Math.cos(pitch) * d,
-      Math.sin(pitch) * d,
+      Math.sin(pitch) * d + headroom / 2,
       Math.cos(yaw) * Math.cos(pitch) * d,
     );
-    focus.set(0, 0, 0);
+    focus.set(0, headroom / 2, 0);
     camera.lookAt(focus);
     // Damped oscillation in real time. Adding to the kick preserves the current angle
     // when a second chip crosses before the first swing has settled.
@@ -280,6 +293,11 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     scene,
     camera,
     renderer,
+    setHeadroom(height) {
+      if (height === headroom) return;
+      headroom = height;
+      resize();
+    },
     rig: {
       shake(amount) {
         trauma = Math.min(1, trauma + amount);

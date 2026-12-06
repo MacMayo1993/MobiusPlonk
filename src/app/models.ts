@@ -1,4 +1,5 @@
 import {
+  BOSSES,
   DISC_IDS,
   DISCS,
   buildPegs,
@@ -15,6 +16,7 @@ import {
   shopOfferPrice,
   stampMap,
   STAMPS,
+  type BossId,
   type Cabinet,
   type DiscId,
   type HazardId,
@@ -50,11 +52,11 @@ export const css = (hex: number): string => `#${hex.toString(16).padStart(6, '0'
  * Chiral Bumper's split jewel, the One-Sided Peg's ring, a Black Hole's dark core).
  */
 export function partSwatch(part: PartId): string {
-  const cobalt = css(PALETTE.cobalt);
-  const vermilion = css(PALETTE.vermilion);
-  if (part === 'chiralBumper') return `linear-gradient(90deg, ${cobalt} 50%, ${vermilion} 50%)`;
+  const blue = css(PALETTE.cobalt);
+  const red = css(PALETTE.vermilion);
+  if (part === 'chiralBumper') return `linear-gradient(90deg, ${blue} 50%, ${red} 50%)`;
   if (part === 'oneSidedPeg') {
-    return `radial-gradient(circle closest-side, transparent 50%, ${vermilion} 56%)`;
+    return `radial-gradient(circle closest-side, transparent 50%, ${red} 56%)`;
   }
   if (part === 'blackHole') return holeSwatch(PART_COLORS.blackHole);
   return css(PART_COLORS[part]);
@@ -83,8 +85,8 @@ export function hazardList(hazards: readonly HazardPlacement[]): string {
     : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
-export function roundTitle(round: number): string {
-  const info = roundInfo(round);
+export function roundTitle(round: number, seed: number): string {
+  const info = roundInfo(round, seed);
   return info.endless ? info.name : `Round ${round} · ${info.name}`;
 }
 
@@ -92,9 +94,28 @@ export function relicChips(relics: readonly RelicId[]): RelicChip[] {
   return relics.map((id) => ({ id, name: RELICS[id].name, summary: RELICS[id].summary }));
 }
 
-/** The round rule badge. `audited` is null outside a drop. */
-export function ruleBadge(round: number, audited: boolean | null): RuleBadge | null {
-  const rule = roundInfo(round).rule;
+/**
+ * The round rule badge. `audited` is null outside a drop; `dropIndex` is the drop the badge is
+ * about (the Pendulum leans a different way each drop), absent in the workshop.
+ */
+export function ruleBadge(
+  round: number,
+  seed: number,
+  audited: boolean | null,
+  dropIndex?: number,
+): RuleBadge | null {
+  const { rule, boss } = roundInfo(round, seed);
+  if (boss && boss !== 'auditor') {
+    const def = BOSSES[boss];
+    // The lean's direction leads, so a narrow badge that truncates still says which way.
+    const lean =
+      dropIndex === undefined ? null : dropIndex % 2 === 0 ? '← Leans left' : 'Leans right →';
+    return {
+      label: boss === 'pendulum' && lean ? lean : def.label,
+      detail: `${def.name}: ${def.summary}`,
+      state: 'warn',
+    };
+  }
   if (rule === 'highTension') {
     const factor = ROUND_RULES.highTension.seamMultFactorMilli / 1000;
     return {
@@ -133,7 +154,7 @@ export function hudModel({
 }: HudInputs): HudModel {
   const workshop = run.workshop;
   if (workshop) {
-    const next = roundInfo(workshop.nextRound);
+    const next = roundInfo(workshop.nextRound, run.seed);
     return {
       plate: 'WS',
       plateOf: '',
@@ -147,13 +168,13 @@ export function hudModel({
       cash: run.cash,
       tally: null,
       nega: false,
-      rule: ruleBadge(workshop.nextRound, null),
+      rule: ruleBadge(workshop.nextRound, run.seed, null),
       relics: relicChips(run.relics),
       speed,
       status,
     };
   }
-  const info = roundInfo(run.round);
+  const info = roundInfo(run.round, run.seed);
   return {
     plate: info.endless ? `E${run.round - ROUNDS.length}` : `R${run.round}`,
     plateOf: info.endless ? 'endless' : `of ${ROUNDS.length}`,
@@ -169,7 +190,7 @@ export function hudModel({
     cash: run.cash,
     tally,
     nega,
-    rule: ruleBadge(run.round, audited),
+    rule: ruleBadge(run.round, run.seed, audited, run.dropIndex),
     relics: relicChips(run.relics),
     speed,
     status,
@@ -316,7 +337,7 @@ export function mintPlacingModel(
     priceLabel: `From Peg Pack · ${runs} runs`,
     hint:
       part === 'stitchPair'
-        ? 'Tap an outer peg: the pair takes both ends of that row.'
+        ? 'Tap an end peg to link both ends.'
         : 'Tap a glowing peg to bolt this onto your Mint board.',
     sockets: socketOptions(cabinet, part, placements),
     selected,
@@ -330,7 +351,7 @@ export function workshopModel(
   selected: number | null,
 ): WorkshopModel {
   const w = run.workshop!;
-  const next = roundInfo(w.nextRound);
+  const next = roundInfo(w.nextRound, run.seed);
   const shopping = run.phase === 'workshop';
   const draft = w.draft.map((id) =>
     partCard(id, 0, run.cash, w.draftTaken ? 'Taken' : shopping ? undefined : 'Placing…'),
@@ -364,7 +385,7 @@ export function workshopModel(
       name: STAMPS[stamp].name,
       colour: css(STAMP_COLORS[stamp]),
       priceLabel: `${money(price)}, paid when struck`,
-      hint: 'Tap any peg. Gold rings mark a stamp it replaces.',
+      hint: 'Tap a peg to stamp it.',
       sockets: pegs.map((peg) => {
         const last = pegs.filter((p) => p.row === peg.row).length;
         const where = `Row ${peg.row + 1}, peg ${peg.col + 1} of ${last}`;
@@ -379,8 +400,8 @@ export function workshopModel(
       part === 'stitchPair'
         ? 'Tap an outer peg: the pair takes both ends of that row.'
         : part === 'wormholePair'
-          ? 'Tap a peg: the pair takes it and its mirror across the row.'
-          : 'Tap a glowing peg. Gold rings replace the part there.';
+          ? 'Tap a peg to link it to its mirror.'
+          : 'Tap a peg. Gold replaces a part.';
     const stampHint = stamp
       ? ` Also strikes ${STAMPS[stamp].name} onto the ${part === 'stitchPair' || part === 'wormholePair' ? 'pegs' : 'peg'}.`
       : '';
@@ -394,27 +415,46 @@ export function workshopModel(
       selected,
     };
   }
+  const rerollCost = ECONOMY.rerollCost + w.rerolls;
   return {
-    heading: `Before ${roundTitle(w.nextRound)}`,
-    brief: `Quota ${score(next.quota)}. ${next.brief}`,
+    heading: next.endless ? next.name : `Level ${w.nextRound} - ${next.name}`,
+    brief: next.boss
+      ? `Quota ${score(next.quota)} · ${BOSSES[next.boss].summary}`
+      : next.rule
+        ? `Quota ${score(next.quota)} · ${next.brief}`
+        : `Quota ${score(next.quota)}`,
     pay: w.pay,
+    cash: run.cash,
     draft,
     draftTaken: w.draftTaken,
     shop,
-    rerollCost: ECONOMY.rerollCost,
-    canReroll: shopping && run.cash >= ECONOMY.rerollCost,
+    rerollCost,
+    canReroll: shopping && run.cash >= rerollCost,
     canUndo: shopping && w.undo.length > 0,
     startLabel: `${run.loadedDisc ? DISCS[run.loadedDisc].name + ' · ' : ''}Start ${next.endless ? next.name : `Round ${w.nextRound}`}`,
     placing,
   };
 }
 
+/** What to try against each boss, for the loss screen. */
+const BOSS_HINTS: Record<Exclude<BossId, 'auditor'>, string> = {
+  seamstress:
+    'Dead Seam zeroes crossings: build chips and multiplier on parts and bins before round 5.',
+  blank: 'Dull Steel halves plain pegs: more parts, and stamps on the pegs discs hit most.',
+  leechKing:
+    'Double Drain doubles every hazard. A Quotient Peg turns hazards beside it into gains.',
+  tyrant: 'Red Sweep crowds the meter: a Steady Hand slows it and a Gilded Notch widens the gold.',
+  pendulum:
+    'Off Balance leans the board each drop: aim against the lean, and lean on a Vane Magnet.',
+};
+
 /** One tip for a lost Contract, chosen from how it went. */
 export function hintFor(run: RunState): string {
-  const info = roundInfo(run.round);
+  const info = roundInfo(run.round, run.seed);
+  if (info.boss && info.boss !== 'auditor') return BOSS_HINTS[info.boss];
   const crossingRate = run.stats.drops > 0 ? run.stats.crossings / run.stats.drops : 0;
   if (info.rule === 'parityAudit' && crossingRate < 1) {
-    return `The ${info.name} halves drops without a rail crossing. Aim near an edge or install a Seam Magnet.`;
+    return `${BOSSES.auditor.name} halves drops without a rail crossing. Aim near an edge or install a Seam Magnet.`;
   }
   if (crossingRate < 0.5) {
     return 'Crossings flip a disc and add chips and multiplier. Edge chutes and Seam Magnets send discs through the rails.';
@@ -425,11 +465,11 @@ export function hintFor(run: RunState): string {
   if (run.placements.length <= 3) {
     return 'Take the free draft part at every workshop: each part adds to every drop that touches it.';
   }
-  return 'Multiplier wins late rounds: Furnace Pegs and vermilion hits build it, and Parity Amplifiers multiply it after a face change.';
+  return 'Multiplier wins late rounds: Furnace Pegs and red hits build it, and Parity Amplifiers multiply it after a face change.';
 }
 
 export function endModel(run: RunState): EndModel {
-  const info = roundInfo(run.round);
+  const info = roundInfo(run.round, run.seed);
   const stats: StatRow[] = [
     { label: 'Total score', value: score(run.stats.totalScore) },
     { label: 'Best drop', value: score(run.stats.bestDrop) },
@@ -451,7 +491,7 @@ export function endModel(run: RunState): EndModel {
   return {
     won: false,
     headline: info.endless ? 'Endless run over' : 'Run lost',
-    detail: `${roundTitle(run.round)}: ${score(run.roundScore)} of ${score(info.quota)}.`,
+    detail: `${roundTitle(run.round, run.seed)}:${score(run.roundScore)} of ${score(info.quota)}.`,
     stats,
     hint: hintFor(run),
     canEndless: false,
@@ -462,8 +502,8 @@ export function recordRows(records: Records, fresh: readonly string[] = []): Sta
   const round =
     records.bestRound <= 0
       ? '—'
-      : roundInfo(records.bestRound).endless
-        ? roundInfo(records.bestRound).name
+      : records.bestRound > ROUNDS.length
+        ? `Endless ${records.bestRound - ROUNDS.length}`
         : `Round ${records.bestRound}`;
   return [
     { label: 'Runs started', value: String(records.contracts) },
@@ -483,6 +523,7 @@ export function recordRows(records: Records, fresh: readonly string[] = []): Sta
 export function savedSummary(run: RunState): string {
   if (run.phase === 'won') return 'Run complete · Endless awaits';
   const round = run.workshop ? run.workshop.nextRound : run.round;
-  const where = run.workshop ? `Workshop before ${roundTitle(round)}` : roundTitle(round);
+  const title = roundTitle(round, run.seed);
+  const where = run.workshop ? `Workshop before ${title}` : title;
   return `${where} · ${money(run.cash)}`;
 }

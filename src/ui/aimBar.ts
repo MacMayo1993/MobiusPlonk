@@ -63,7 +63,28 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
   zones.setAttribute('aria-hidden', 'true');
   const run = el('span', 'meter-run');
   run.setAttribute('aria-hidden', 'true');
-  run.append(el('span', 'meter-marker'));
+  const marker = el('span', 'meter-marker');
+  marker.innerHTML = `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
+    <circle cx="32" cy="32" r="30.5" fill="#d4a652"/>
+    <circle class="meter-chip-face" cx="32" cy="32" r="26.5" fill="#1b4fd0"/>
+    <g fill="#f5f1e6">
+      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(0 32 32)"/>
+      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(30 32 32)"/>
+      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(60 32 32)"/>
+      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(90 32 32)"/>
+      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(120 32 32)"/>
+      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(150 32 32)"/>
+      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(180 32 32)"/>
+      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(210 32 32)"/>
+      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(240 32 32)"/>
+      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(270 32 32)"/>
+      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(300 32 32)"/>
+      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(330 32 32)"/>
+    </g>
+    <circle cx="32" cy="32" r="18.5" fill="none" stroke="#f0c46a" stroke-width="2.4"/>
+    <circle cx="32" cy="32" r="5.5" fill="#f6f2e8"/>
+  </svg>`;
+  run.append(marker);
   meter.append(meterPrompt, zones, run);
   meter.hidden = true;
   let zonesKey = '';
@@ -89,16 +110,12 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
     dropLabel.textContent = model.action === 'skip' ? 'Skip' : 'Drop';
     count.textContent = `×${discs}`;
     count.hidden = !dropping || discs < 2;
-    meterLabel.textContent =
-      model.action === 'skip'
-        ? 'Skip'
-        : live === 'crit'
-          ? 'Crit Drop'
-          : live === 'red'
-            ? 'Negadisc'
-            : 'Drop';
-    meterCount.textContent = `×${discs}`;
-    meterCount.hidden = !dropping || discs < 2;
+    // Contract drop track stays clean and text-free while aiming; only show a subtle Skip label
+    // while a drop is in flight.
+    meterPrompt.hidden = model.action !== 'skip';
+    meterLabel.textContent = 'Skip';
+    meterKey.hidden = model.action !== 'skip';
+    meterCount.hidden = true;
     if (live) {
       drop.dataset.zone = live;
       meter.dataset.zone = live;

@@ -15,8 +15,6 @@ export const PALETTE = {
   ink: 0x272a33,
   /** Brass light, for flashes. */
   spark: 0xf0b445,
-  /** A struck brass peg's flare: hotter and deeper than `spark`, so it reads on pale glass. */
-  flare: 0xff8a00,
 } as const;
 
 /** Face colours as surfaces, indexed by `Face`. */
@@ -75,6 +73,7 @@ export const PART_COLORS: Record<PartId, number> = {
   twoFacedPeg: 0xc04dbf,
   wormholePair: 0x3b358f,
   quotientPeg: 0x26c281,
+  jackpotPeg: 0x398df5,
   shadowPeg: 0x3a3a48,
 };
 
@@ -118,8 +117,7 @@ export const HOLE_BLACK = 0x0c0c12;
 
 /**
  * Chip finishes for the Mint's tiers, lowest first (core/content/mint.ts `TIERS`). The faces
- * stay cobalt and vermilion, because the face is the rules; a tier shows in the bezel metal
- * and the ring inlaid in each face. Gem tiers light their ring.
+ * carry a polarity stripe around a die struck in the tier's colour.
  */
 export interface ChipFinish {
   /** Bezel metal. */
@@ -134,25 +132,40 @@ export interface ChipFinish {
 }
 
 export function mintFinish(tier: number, skin: 'aurora' | 'porcelain' | null): number {
-  return skin === 'aurora'
-    ? TIER_FINISHES.length - 2
-    : skin === 'porcelain'
-      ? TIER_FINISHES.length - 1
-      : tier;
+  const variant = skin === 'aurora' ? 1 : skin === 'porcelain' ? 2 : 0;
+  return tier + variant * BASE_FINISHES.length;
 }
-export const TIER_FINISHES: readonly ChipFinish[] = [
+const BASE_FINISHES: readonly ChipFinish[] = [
   { metal: 0xb06a3b, roughness: 0.5, ring: ['#d08a52'], glow: 0 }, // bronze
-  { metal: 0xd9dee6, roughness: 0.32, ring: ['#eef2f7'], glow: 0 }, // silver
+  { metal: 0xd9dee6, roughness: 0.32, ring: ['#bbc4d4'], glow: 0 }, // silver
   { metal: 0xf0bd45, roughness: 0.3, ring: ['#ffd66b'], glow: 0.05 }, // gold
   { metal: 0x8fa2c8, roughness: 0.25, ring: ['#3f7bff'], glow: 0.35 }, // sapphire
   { metal: 0xc9a0a0, roughness: 0.25, ring: ['#ff3157'], glow: 0.35 }, // ruby
   { metal: 0xb7a3d6, roughness: 0.25, ring: ['#b06bff'], glow: 0.4 }, // amethyst
   { metal: 0x9fc9b0, roughness: 0.25, ring: ['#25d47c'], glow: 0.4 }, // emerald
-  { metal: 0xf4f8ff, roughness: 0.12, ring: ['#e9fbff'], glow: 0.6 }, // diamond
-  { metal: 0x2a2f3a, roughness: 0.15, ring: ['#4d8dff', '#ff6a3d'], glow: 0.7 }, // möbius
-  { metal: 0x355b56, roughness: 0.21, ring: ['#41e6b5', '#a883ef'], glow: 0.46 },
-  { metal: 0xf3eee4, roughness: 0.16, ring: ['#fff8ea', '#2345ad'], glow: 0.17 },
+  { metal: 0xf4f8ff, roughness: 0.12, ring: ['#8ce8ff'], glow: 0.6 }, // diamond
+  { metal: 0x2a2f3a, roughness: 0.15, ring: ['#49ded3', '#d0fff3'], glow: 0.7 }, // möbius
 ];
+
+const trims = [
+  null,
+  { metal: 0x355b56, enamel: '#a883ef', roughness: 0.21 },
+  { metal: 0xf3eee4, enamel: '#2345ad', roughness: 0.16 },
+] as const;
+export const TIER_FINISHES = trims.flatMap((trim) =>
+  BASE_FINISHES.map((base, tier) => ({
+    ...base,
+    tier,
+    metal: trim?.metal ?? base.metal,
+    roughness: trim?.roughness ?? base.roughness,
+    trim: trim?.enamel ?? null,
+    colour: Number.parseInt(base.ring[0]!.slice(1), 16),
+  })),
+);
+
+export function mintTrailColour(finish: number | string | undefined): number | undefined {
+  return typeof finish === 'number' ? TIER_FINISHES[finish]?.colour : undefined;
+}
 
 /**
  * A negadisc (a drop stopped in a red zone of the drop meter): solid black, faces, edge and
@@ -176,13 +189,3 @@ export const METER_COLORS = {
   crit: 0xf2b01e,
   red: 0xc8102e,
 } as const;
-
-/** The same finishes as CSS, for the rack. */
-export const TIER_CSS: readonly { readonly metal: string; readonly ring: string }[] =
-  TIER_FINISHES.map((finish) => ({
-    metal: `#${finish.metal.toString(16).padStart(6, '0')}`,
-    ring:
-      finish.ring.length > 1
-        ? `conic-gradient(${finish.ring[0]} 0 50%, ${finish.ring[1]} 50% 100%)`
-        : finish.ring[0]!,
-  }));

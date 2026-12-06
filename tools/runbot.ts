@@ -13,6 +13,9 @@
 // A part's worth is the receipt's: how much a drop's payout falls without it (src/app/receipt.ts).
 import {
   AIM,
+  BOSS_IDS,
+  BOSSES,
+  bossFor,
   buildPegs,
   createRng,
   deriveSeed,
@@ -28,6 +31,7 @@ import {
   startContract,
   step,
   zoneAt,
+  type BossId,
   type DropResult,
   type PartId,
   type Rng,
@@ -55,13 +59,17 @@ const STOPS = Array.from({ length: 10 }, (_, i) => Math.round(((i + 0.5) * AIM.s
 /** How far off its chosen stop the bot's hand lands, either way. */
 const MISS = Math.round(AIM.span * 0.02);
 const PREVIEWS = 3;
+/** Preview drops use drop indexes from here up: far past any real drop in a round. */
+const PREVIEW_INDEX = 10_000;
 const SOCKET_TRIES = 6;
 
 /** Mean payout of launching at `at` on preview seeds: the drop's own stream is never used. */
 function preview(state: RunState, at: number, seeds = PREVIEWS): number {
   let sum = 0;
   for (let i = 0; i < seeds; i++) {
-    const trial = { ...state, seed: deriveSeed(state.seed, 'botPreview', state.round, i) };
+    // A drop index no real drop reaches gives a fresh stream, while the run seed (which picks the
+    // bosses) and the drop's parity (which way the Pendulum leans) stay the drop's own.
+    const trial = { ...state, dropIndex: PREVIEW_INDEX + 2 * i + (state.dropIndex % 2) };
     const result = step({ ...trial, phase: 'aiming' }, { type: 'launch', at });
     sum += result.drop?.settlement.payout ?? 0;
   }
@@ -134,6 +142,8 @@ interface Report {
   reached: number[];
   cleared: number[];
   dropPayouts: number[][];
+  /** Boss rounds reached and cleared, by boss. */
+  bosses: Map<BossId, { reached: number; cleared: number }>;
   parts: Map<string, PartStats>;
   /** Drops past exact integer arithmetic (chips × mult beyond 2^53 / 1000). */
   runaway: number;
@@ -340,6 +350,12 @@ function playRun(seed: number, strategy: Strategy, report: Report): void {
         tracker.stops = strategy === 'random' ? rng.shuffle([...STOPS]) : rankStops(state);
         rankedRound = state.round;
         report.reached[state.round] = (report.reached[state.round] ?? 0) + 1;
+        const boss = bossFor(state.seed, state.round);
+        if (boss) {
+          const b = report.bosses.get(boss) ?? { reached: 0, cleared: 0 };
+          b.reached++;
+          report.bosses.set(boss, b);
+        }
       }
       const at = chooseStop(state, tracker.stops, rng);
       const before = state;
@@ -351,8 +367,11 @@ function playRun(seed: number, strategy: Strategy, report: Report): void {
         if (e.kind === 'contact')
           tracker.contacts.set(e.pegId, (tracker.contacts.get(e.pegId) ?? 0) + 1);
       state = result.state;
-      if (result.outcome === 'cleared' || result.outcome === 'won')
+      if (result.outcome === 'cleared' || result.outcome === 'won') {
         report.cleared[before.round] = (report.cleared[before.round] ?? 0) + 1;
+        const boss = bossFor(before.seed, before.round);
+        if (boss) report.bosses.get(boss)!.cleared++;
+      }
     } else if (state.phase === 'workshop') {
       state = workshop(state, strategy, rng, tracker, report);
       const left = step(state, { type: 'leaveWorkshop' });
@@ -393,6 +412,13 @@ function print(report: Report): void {
     `runaway drops (past exact arithmetic): ${report.runaway}; biggest payout ${report.biggest.toPrecision(3)}`,
   );
   if (report.runawayCause) console.log(`first runaway built on: ${report.runawayCause}`);
+  console.log('boss              reached  cleared');
+  for (const id of BOSS_IDS) {
+    const b = report.bosses.get(id) ?? { reached: 0, cleared: 0 };
+    console.log(
+      `${BOSSES[id].name.padEnd(16)}  ${pad(b.reached, 7)}  ${pad(pct(b.cleared, b.reached), 7)}`,
+    );
+  }
   console.log('round  quota    reached  cleared  median drop');
   ROUNDS.forEach((round, i) => {
     const n = i + 1;
@@ -433,6 +459,7 @@ for (const strategy of strategies) {
     reached: [],
     cleared: [],
     dropPayouts: [],
+    bosses: new Map(),
     parts: new Map(),
     runaway: 0,
     biggest: 0,

@@ -51,6 +51,7 @@ function hit(
     captured: false,
     pegMemory: 0,
     setPegMemory: (value) => (done.memory = value),
+    chargeJackpot: () => done.calls.push('jackpot'),
     chargeBankShot: () => {},
     holdSpring: () => {},
     facing: { x: 0, y: 0 },

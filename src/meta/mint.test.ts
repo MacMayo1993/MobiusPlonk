@@ -4,6 +4,7 @@ import {
   deriveSeed,
   MINT,
   MINT_LEVELS,
+  PHYSICS,
   simulateDrop,
   placementMap,
   STARTER_CABINET,
@@ -20,6 +21,8 @@ import {
   levelFor,
   levelProgress,
   mintRate,
+  nextHopperSlot,
+  hopperLine,
   mintStep,
   priceAt,
   startMint,
@@ -73,12 +76,26 @@ describe('prices and levels', () => {
 
   it('speeds the hopper up by level', () => {
     expect(hopperInterval(0)).toBe(MINT.hopper.intervalMs);
-    expect(hopperInterval(1)).toBe(2112);
-    expect(hopperInterval(MINT.hopper.maxLevel)).toBeLessThan(700);
+    expect(hopperInterval(1)).toBe(2304);
+    expect(hopperInterval(MINT.hopper.maxLevel)).toBe(1596);
   });
 });
 
 describe('brass', () => {
+  it('records the latest Bronze payout when its cooldown starts without banking it twice', () => {
+    const launched = mintStep(startMint(3), { type: 'drop', slot: 0, now: 1000 });
+    const landed = run(launched.state, {
+      type: 'landChip',
+      slot: 0,
+      deadline: launched.state.readyAt[0]!,
+      now: 3000,
+      brass: launched.brass!,
+    });
+    expect(landed.brass).toBe(launched.state.brass);
+    expect(decodeMint(encodeMint(landed))?.stats.lastDrop).toBe(launched.brass);
+    expect(launched.state.stats.lastDrop).toBeUndefined();
+  });
+
   it('pays payout × value, doubled by a seam crossing, with bonuses', () => {
     expect(dropBrass(300, false, 0, 1000)).toBe(3);
     expect(dropBrass(300, true, 0, 1000)).toBe(6);
@@ -117,12 +134,60 @@ describe('brass', () => {
 });
 
 describe('the rack', () => {
+  it('shows all ready coins in release order, wrapping after a ready reservation', () => {
+    const ready = (slot: number) => [0, 2, 4, 5].includes(slot);
+    expect(hopperLine(6, 2, 3, ready)).toEqual([4, 5, 0, 2]);
+    expect(hopperLine(6, 2, 0, ready)).toEqual([0, 2, 4, 5]);
+    expect(hopperLine(12, 7, null, () => true)).toEqual([8, 9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+  it('rests a Diamond for 24 seconds from landing and honors its reservation', () => {
+    const t = 1000;
+    const base = { ...rich(), rack: [7, 0, 0, null, null, null] };
+    const dropped = run(base, { type: 'drop', slot: 0, now: t });
+    const deadline = dropped.readyAt[0]!;
+    const landed = run(dropped, { type: 'landChip', slot: 0, deadline, now: deadline });
+    const queued = run(landed, { type: 'queueChip', slot: 0, now: deadline });
+    expect(decodeMint(encodeMint(queued))).toEqual(queued);
+    const ready = deadline + 24_000;
+    expect(queued.readyAt[0]).toBe(ready);
+    expect(mintStep(queued, { type: 'drop', slot: 0, now: ready - 1 }).rejected).toBeTruthy();
+    expect(nextHopperSlot(queued, 1, new Set(), ready - 1)).toBe(2);
+    expect(nextHopperSlot(queued, 1, new Set(), ready)).toBe(0);
+    expect(nextHopperSlot(queued, 1, new Set([0]), ready)).toBe(2);
+    expect(run(queued, { type: 'drop', slot: 0, now: ready }).queuedSlot).toBeNull();
+    const moved = run(queued, { type: 'move', from: 0, to: 3 });
+    expect(moved.readyAt[3]).toBe(ready);
+    expect(moved.queuedSlot).toBe(3);
+    const merged = run(
+      { ...moved, rack: [7, 0, 0, 7, null, null] },
+      { type: 'merge', from: 3, to: 0 },
+    );
+    expect(merged.readyAt[0]).toBe(ready);
+    expect(merged.queuedSlot).toBe(0);
+  });
+  it('applies each tier’s rest to away income as well as live drops', () => {
+    const cal = { points: 100, flight: 4 };
+    const seconds = [3, 5, 7, 10, 13, 16, 20, 24, 32];
+    seconds.forEach((rest, tier) => {
+      const state = { ...startMint(1), rack: [tier, null, null, null, null, null] };
+      expect(mintRate(state, cal)).toBeCloseTo(TIERS[tier]!.value / (4 + rest));
+      const result = mintStep(state, { type: 'drop', slot: 0, now: 1000 });
+      const flight = Math.ceil((1000 * result.drop!.ticks) / PHYSICS.tickHz / MINT.flightSpeed);
+      expect(result.state.readyAt[0]).toBe(rest ? 1000 + flight + rest * 1000 : 0);
+    });
+  });
   it('buys Bronze chips into the first empty slot at rising prices', () => {
     let state: MintState = { ...startMint(1), brass: 100, lifetime: 100 };
     state = run(state, { type: 'buyChip' });
     expect(state.rack.slice(0, 3)).toEqual([0, 0, null]);
     expect(state.brass).toBe(50);
     expect(chipPrice(state)).toBe(60);
+  });
+
+  it('applies the current Bronze price to existing purchase counts', () => {
+    const state = { ...startMint(1), chipsBought: 74, brass: 40_000, lifetime: 40_000 };
+    expect(chipPrice(state)).toBe(22_398);
+    expect(run(state, { type: 'buyChip' })).toMatchObject({ brass: 17_602, chipsBought: 75 });
   });
 
   it('refuses a chip it cannot afford or has no room for', () => {
@@ -146,6 +211,26 @@ describe('the rack', () => {
       1,
       null,
     ]);
+  });
+
+  it('charges the quoted brass fee once and leaves unaffordable pairs intact', () => {
+    const priced = { ...rich(), rack: [0, 0, null, null, null, null], brass: 99 };
+    const cmd = { type: 'merge', from: 1, to: 0, expectedTier: 0 } as const;
+    const denied = mintStep(priced, cmd);
+    expect(denied.rejected).toBe('Not enough brass');
+    expect(denied.state).toBe(priced);
+    expect(mintStep({ ...priced, rack: [1, 1, null, null, null, null] }, cmd).rejected).toMatch(
+      /Rack changed/,
+    );
+    for (const [tier, fee] of MINT.mergeFees.entries()) {
+      const ready = { ...priced, brass: fee, rack: [tier, tier, null, null, null, null] };
+      const short = { ...ready, brass: fee - 1 };
+      expect(mintStep(short, { ...cmd, expectedTier: tier }).state).toBe(short);
+      const merged = run(ready, { ...cmd, expectedTier: tier });
+      expect(merged.brass).toBe(0);
+      expect(merged.lifetime).toBe(ready.lifetime);
+      expect(merged.rack.slice(0, 2)).toEqual([tier + 1, null]);
+    }
   });
 
   it('refuses mixed tiers, empty slots and locked tiers', () => {
@@ -211,7 +296,8 @@ describe('upgrades', () => {
 
 describe('saves', () => {
   it('round-trips a Mint', () => {
-    let state = run(startMint(7), { type: 'drop', slot: 0 }, { type: 'drop', slot: 0 });
+    let state = run(startMint(7), { type: 'drop', slot: 0 });
+    state = run(state, { type: 'drop', slot: 0, now: state.readyAt[0]! });
     state = { ...state, brass: state.brass + 5000, lifetime: state.lifetime + 5000 };
     state = run(state, { type: 'buyChip' }, { type: 'buySlot' });
     expect(decodeMint(encodeMint(state))).toEqual(state);
@@ -306,9 +392,11 @@ describe('away', () => {
     expect(calibration.points).toBeGreaterThan(0);
     expect(calibration.flight).toBeGreaterThan(0.5);
     const bronze = mintRate(state, calibration);
-    // A Gold chip is worth nine Bronze; more chips fly more often until the hopper is the limit.
+    // Gold pays nine times as much per launch but spends longer cooling between flights.
     const gold: MintState = { ...state, rack: [2, null, null, null, null, null] };
-    expect(mintRate(gold, calibration)).toBeCloseTo(bronze * 9);
+    expect(mintRate(gold, calibration)).toBeCloseTo(
+      (bronze * 9 * (calibration.flight + 3)) / (calibration.flight + 7),
+    );
     const full: MintState = { ...state, rack: [0, 0, 0, 0, 0, 0] };
     expect(mintRate(full, calibration)).toBeGreaterThan(bronze);
     expect(mintRate(full, calibration)).toBeLessThanOrEqual(

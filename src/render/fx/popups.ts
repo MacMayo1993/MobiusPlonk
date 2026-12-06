@@ -18,7 +18,7 @@ export interface Popups {
     shoot?: 'up' | 'down',
   ): void;
   /** A short word over the board (e.g. a seam crossing). */
-  word(at: THREE.Vector3, text: string, className: string): void;
+  word(at: THREE.Vector3, text: string, className: string, colour?: string): void;
   /** The drop's total, struck large when the last chip lands. A negadisc's takes. */
   total(at: THREE.Vector3, amount: number, takes: boolean): void;
   clear(): void;
@@ -101,8 +101,15 @@ export function createPopups(prefs: Prefs): Popups {
         cls,
       );
     },
-    word(at, text, className) {
-      add(at, (node) => node.append(span(text, 'popup-word')), className);
+    word(at, text, className, colour) {
+      add(
+        at,
+        (node) => {
+          if (colour) node.style.setProperty('--chip-colour', colour);
+          node.append(span(text, 'popup-word'));
+        },
+        className,
+      );
     },
     total(at, amount, takes) {
       const figure = Math.abs(amount).toLocaleString('en-US');

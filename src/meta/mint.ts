@@ -142,6 +142,8 @@ export interface MintStats {
   readonly drops: number;
   /** Most brass from one drop. */
   readonly bestDrop: number;
+  /** Most recently landed Mint payout. Older saves have no landing record. */
+  readonly lastDrop?: number;
   readonly merges: number;
   readonly crossings: number;
   /** Highest tier ever held. */
@@ -173,6 +175,9 @@ export interface MintState {
   readonly lifetime: number;
   /** A tier index per slot, or null for an empty slot. */
   readonly rack: readonly (number | null)[];
+  /** Wall-clock deadlines travel with the coins when the rack is rearranged. */
+  readonly readyAt: readonly number[];
+  readonly queuedSlot: number | null;
   readonly chipsBought: number;
   readonly hopperLevel: number;
   readonly polishLevel: number;
@@ -183,6 +188,14 @@ export interface MintState {
 }
 
 export type MintCommand =
+  | { readonly type: 'queueChip'; readonly slot: number; readonly now: number }
+  | {
+      readonly type: 'landChip';
+      readonly brass?: number;
+      readonly slot: number;
+      readonly deadline: number;
+      readonly now: number;
+    }
   | { readonly type: 'drop'; readonly slot: number; readonly now?: number }
   | { readonly type: 'selectChute'; readonly chute: number }
   | { readonly type: 'buyChip' }
@@ -211,7 +224,12 @@ export type MintCommand =
   /** The Mint is back on screen at `now`: pay for the time since it was last seen. */
   | { readonly type: 'collectAway'; readonly now: number }
   /** Two chips of one tier become one of the next, in `to`. */
-  | { readonly type: 'merge'; readonly from: number; readonly to: number }
+  | {
+      readonly type: 'merge';
+      readonly from: number;
+      readonly to: number;
+      readonly expectedTier?: number;
+    }
   /** Swap two slots (either may be empty). */
   | { readonly type: 'move'; readonly from: number; readonly to: number };
 
@@ -264,6 +282,8 @@ export function startMint(seed: number, cabinet: Cabinet = STARTER_CABINET): Min
     anchorsUsed: 0,
     lifetime: 0,
     rack,
+    readyAt: [],
+    queuedSlot: null,
     chipsBought: 0,
     hopperLevel: 0,
     polishLevel: 0,
@@ -307,7 +327,11 @@ export function tierCap(level: number): number {
   return cap;
 }
 
-export const chipPrice = (state: MintState): number => priceAt(MINT.chip, state.chipsBought);
+export function chipPrice(state: MintState): number {
+  const { base, firstIncrease, increasePerPurchase } = MINT.chip;
+  const bought = state.chipsBought;
+  return base + bought * firstIncrease + ((bought * (bought - 1)) / 2) * increasePerPurchase;
+}
 export const slotPrice = (state: MintState): number =>
   priceAt(MINT.slot, state.rack.length - MINT.startingSlots);
 export const hopperPrice = (state: MintState): number => priceAt(MINT.hopper, state.hopperLevel);
@@ -319,6 +343,34 @@ export function hopperInterval(level: number): number {
   let interval = MINT.hopper.intervalMs;
   for (let i = 0; i < level; i++) interval = (interval * MINT.hopper.stepMilli) / 1000;
   return roundHalfUp(interval);
+}
+
+/** A reserved coin gets the next free launch once ready. Other coins can fly in the meantime. */
+export function nextHopperSlot(
+  state: MintState,
+  last: number,
+  airborne: Pick<ReadonlySet<number>, 'size' | 'has'>,
+  now: number,
+): number | null {
+  if (airborne.size >= MINT.maxAirborne) return null;
+  const ready = (slot: number) =>
+    state.rack[slot] != null && !airborne.has(slot) && (state.readyAt[slot] ?? 0) <= now;
+  return hopperLine(state.rack.length, last, state.queuedSlot, ready)[0] ?? null;
+}
+
+export function hopperLine(
+  size: number,
+  last: number,
+  queued: number | null,
+  ready: (slot: number) => boolean,
+): number[] {
+  const start = queued !== null && ready(queued) ? queued : last + 1;
+  const line: number[] = [];
+  for (let k = 0; k < size; k++) {
+    const slot = (start + k) % size;
+    if (ready(slot)) line.push(slot);
+  }
+  return line;
 }
 
 /** Bonus on every drop's brass from Polish and the Mint level, in thousandths. */
@@ -393,18 +445,35 @@ export function mintRate(
 ): number {
   const chips = state.rack.filter((tier): tier is number => tier !== null);
   if (chips.length === 0) return 0;
-  const value = chips.reduce((sum, tier) => sum + TIERS[tier]!.value, 0) / chips.length;
   const flight = Math.max(calibration.flight, 0.001);
-  const dropsPerSecond = Math.min(
-    1000 / hopperInterval(state.hopperLevel),
-    chips.length / flight,
-    MINT.maxAirborne / flight,
-  );
+  // Replay the hopper with the measured mean flight. A mixed rack can release
+  // several Bronze chips while its most valuable coin is still cooling.
+  const available = chips.map(() => 0);
+  const landings: number[] = [];
+  const interval = hopperInterval(state.hopperLevel) / 1000;
+  let time = 0;
+  let last = -1;
+  let totalValue = 0;
+  const launches = 1024;
+  for (let i = 0; i <= launches; i++) {
+    if (landings.length >= MINT.maxAirborne) time = Math.max(time, landings.shift()!);
+    time = Math.max(time, Math.min(...available));
+    while (landings.length && landings[0]! <= time) landings.shift();
+    if (i === launches) break;
+    do {
+      last = (last + 1) % chips.length;
+    } while (available[last]! > time);
+    const tier = chips[last]!;
+    available[last] = time + flight + MINT.cooldownMs[tier]! / 1000;
+    landings.push(time + flight);
+    totalValue += TIERS[tier]!.value;
+    time += interval;
+  }
   const bonus = brassBonusMilli(state.polishLevel, levelFor(state.lifetime));
   return (
-    dropsPerSecond *
-    ((calibration.points * value * bonus) / 1000 / MINT.pointsPerBrass +
-      state.stampLevel * SEAL_SHOP.brassPerRank * discs)
+    ((calibration.points * totalValue * bonus) / 1000 / MINT.pointsPerBrass +
+      launches * state.stampLevel * SEAL_SHOP.brassPerRank * discs) /
+    time
   );
 }
 
@@ -458,6 +527,8 @@ function spend(state: MintState, price: number): MintState | null {
 function drop(state: MintState, slot: number, now: number): MintStepResult {
   const tier = state.rack[slot];
   if (tier === undefined || tier === null) return reject(state, 'That slot is empty');
+  if (!Number.isSafeInteger(now) || now < 0) return reject(state, 'Bad time');
+  if ((state.readyAt[slot] ?? 0) > now) return reject(state, 'Chip is cooling');
   const cabinet = cabinetById(state.cabinetId);
   if (!cabinet) return reject(state, 'Unknown cabinet');
   const result = simulateDrop({
@@ -469,6 +540,11 @@ function drop(state: MintState, slot: number, now: number): MintStepResult {
     seed: deriveSeed(state.seed, 'mint', state.stats.drops),
   });
   const crossings = result.stats.physicalCrossings;
+  const cooldown = MINT.cooldownMs[tier]!;
+  const readyAt = state.rack.map((_, i) => state.readyAt[i] ?? 0);
+  if (cooldown)
+    readyAt[slot] =
+      now + Math.ceil((1000 * result.ticks) / PHYSICS.tickHz / MINT.flightSpeed) + cooldown;
   const bonus = brassBonusMilli(state.polishLevel, levelFor(state.lifetime));
   const brass =
     dropBrass(result.settlement.payout, crossings > 0, tier, bonus) +
@@ -484,30 +560,41 @@ function drop(state: MintState, slot: number, now: number): MintStepResult {
         bestDrop: Math.max(state.stats.bestDrop, brass),
         crossings: state.stats.crossings + crossings,
       },
+      readyAt,
+      queuedSlot: state.queuedSlot === slot ? null : state.queuedSlot,
     },
     drop: result,
     brass,
   };
 }
 
-function merge(state: MintState, from: number, to: number): MintStepResult {
+function merge(state: MintState, from: number, to: number, expectedTier?: number): MintStepResult {
   const a = state.rack[from];
   const b = state.rack[to];
   if (from === to || a === undefined || b === undefined || a === null || b === null)
     return reject(state, 'Pick two chips');
   if (a !== b) return reject(state, 'Only chips of the same tier merge');
+  if (expectedTier !== undefined && a !== expectedTier)
+    return reject(state, 'Rack changed. Choose the pair again.');
   const next = a + 1;
   const tier = TIERS[next];
   if (!tier) return reject(state, `${TIERS[a]!.name} is the top tier`);
   if (levelFor(state.lifetime) < tier.level)
     return reject(state, `Reach level ${tier.level} to mint ${tier.name}`);
+  const paid = spend(state, MINT.mergeFees[a]!);
+  if (!paid) return reject(state, 'Not enough brass');
   const rack = [...state.rack];
   rack[to] = next;
   rack[from] = null;
+  const readyAt = rack.map((_, i) => state.readyAt[i] ?? 0);
+  readyAt[to] = Math.max(readyAt[from]!, readyAt[to]!);
+  readyAt[from] = 0;
   return {
     state: {
-      ...state,
+      ...paid,
       rack,
+      readyAt,
+      queuedSlot: state.queuedSlot === from ? to : state.queuedSlot,
       stats: {
         ...state.stats,
         merges: state.stats.merges + 1,
@@ -524,7 +611,11 @@ function move(state: MintState, from: number, to: number): MintStepResult {
   if (state.rack[from] === null) return reject(state, 'That slot is empty');
   const rack = [...state.rack];
   [rack[from], rack[to]] = [rack[to]!, rack[from]!];
-  return { state: { ...state, rack } };
+  const readyAt = rack.map((_, i) => state.readyAt[i] ?? 0);
+  [readyAt[from], readyAt[to]] = [readyAt[to]!, readyAt[from]!];
+  const queuedSlot =
+    state.queuedSlot === from ? to : state.queuedSlot === to ? from : state.queuedSlot;
+  return { state: { ...state, rack, readyAt, queuedSlot } };
 }
 
 function upgrade(
@@ -543,6 +634,31 @@ function upgrade(
 
 export function mintStep(state: MintState, command: MintCommand): MintStepResult {
   switch (command.type) {
+    case 'queueChip': {
+      const { slot, now } = command;
+      if (state.rack[slot] == null || !Number.isSafeInteger(now) || now < 0)
+        return reject(state, 'Choose a cooling chip');
+      if (state.queuedSlot === slot) return { state: { ...state, queuedSlot: null } };
+      if ((state.readyAt[slot] ?? 0) <= now) return reject(state, 'Chip is ready');
+      return { state: { ...state, queuedSlot: slot } };
+    }
+    case 'landChip': {
+      const { slot, now, deadline } = command;
+      const tier = state.rack[slot];
+      if (
+        tier == null ||
+        !Number.isSafeInteger(now) ||
+        now < 0 ||
+        (state.readyAt[slot] ?? 0) !== deadline ||
+        (command.brass !== undefined && (!Number.isSafeInteger(command.brass) || command.brass < 0))
+      )
+        return { state };
+      const readyAt = [...state.readyAt];
+      if (deadline) readyAt[slot] = Math.max(deadline, now + MINT.cooldownMs[tier]!);
+      const stats =
+        command.brass === undefined ? state.stats : { ...state.stats, lastDrop: command.brass };
+      return { state: { ...state, readyAt, stats } };
+    }
     case 'drop':
       return drop(state, command.slot, command.now ?? state.seenAt);
     case 'selectChute': {
@@ -735,7 +851,7 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
     case 'collectAway':
       return collectAway(state, command.now);
     case 'merge':
-      return merge(state, command.from, command.to);
+      return merge(state, command.from, command.to, command.expectedTier);
     case 'move':
       return move(state, command.from, command.to);
   }

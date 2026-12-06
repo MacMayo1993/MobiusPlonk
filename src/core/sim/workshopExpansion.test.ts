@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPegs, STARTER_CABINET as cabinet } from '../cabinet.ts';
+import { binIndexAt, buildPegs, STARTER_CABINET as cabinet } from '../cabinet.ts';
 import { type PartId } from '../content/parts.ts';
 import { DISCS, DISC_IDS } from '../content/discs.ts';
 import { HAZARDS } from '../content/hazards.ts';
@@ -57,6 +57,74 @@ describe('Workshop discs', () => {
       payouts.add(award);
     }
     expect(payouts.has(80)).toBe(true);
+  });
+  it('pays the new designs on the lead disc only, according to its own path', () => {
+    const successes = new Set<string>();
+    const misses = new Set<string>();
+    for (const special of ['deadeye', 'honeycomb', 'switchback'] as const) {
+      for (let seed = 0; seed < 32; seed++) {
+        const x = pegs[seed % 6]!.x;
+        const result = drop({ special, seed, x, discs: 2 });
+        const land = bins(result).find((b) => b.discId === 0)!;
+        const pegsHit = new Set(
+          contacts(result)
+            .filter((c) => c.discId === 0)
+            .map((c) => c.pegId),
+        );
+        const crossed = result.ledger.some((e) => e.kind === 'cross' && e.discId === 0);
+        const pays =
+          special === 'deadeye'
+            ? land.bin === binIndexAt(cabinet, x)
+            : special === 'honeycomb'
+              ? pegsHit.size > 0
+              : crossed;
+        expect(land.discBonus).toBe(pays ? special : undefined);
+        if (pays) {
+          successes.add(special);
+          expect(land.ops.at(-1)).toEqual(
+            special === 'switchback'
+              ? { kind: 'addMult', milli: 750 }
+              : chips(special === 'deadeye' ? 75 : Math.min(6, pegsHit.size) * 8),
+          );
+        } else misses.add(special);
+        expect(bins(result).find((b) => b.discId === 1)?.discBonus).toBeUndefined();
+      }
+    }
+    expect(successes.size).toBe(3);
+    expect(misses.has('deadeye')).toBe(true);
+    expect(misses.has('switchback')).toBe(true);
+  });
+  it('splits once at a blue-to-red rail exit and the two rising discs exchange speed on contact', () => {
+    // A dive enters a clear stretch of the left rail, away from any peg.
+    const result = drop({ special: 'seamTwin', dive: true, seed: 0, x: 300 });
+    const split = result.ledger.filter((e) => e.kind === 'cross' && e.twinId !== undefined);
+    expect(split).toHaveLength(1);
+    const event = split[0]!;
+    if (event.kind !== 'cross') throw Error('Expected a rail crossing');
+    const lead = result.tracks[event.discId]!;
+    const twin = result.tracks[event.twinId!]!;
+    expect(twin.startTick).toBe(event.tick);
+    expect(bins(result)).toHaveLength(2);
+    for (const disc of [lead, twin]) {
+      const i = event.tick - disc.startTick;
+      expect(disc.faces[i]).toBe(1);
+      expect(disc.ys[i + 1]).toBeLessThan(disc.ys[i]!);
+    }
+    // The outside disc launches faster and catches the inside one. After the impact
+    // the inside disc pulls ahead, before either touches a peg.
+    expect(
+      result.ledger.some(
+        (e) => e.kind === 'contact' && e.tick >= event.tick && e.tick <= event.tick + 3,
+      ),
+    ).toBe(false);
+    const leadTravel = Math.abs(lead.xs[event.tick + 3]! - lead.xs[event.tick + 2]!);
+    const twinTravel = Math.abs(twin.xs[3]! - twin.xs[2]!);
+    expect(twinTravel).toBeGreaterThan(leadTravel);
+  });
+  it('keeps a Split Disc whole on a drop that never crosses', () => {
+    const result = drop({ special: 'seamTwin', x: 300 });
+    expect(result.stats.physicalCrossings).toBe(0);
+    expect(result.tracks).toHaveLength(1);
   });
   it.each(DISC_IDS)(
     'saves, refunds, and consumes %s exactly once, including on a crit',
@@ -157,7 +225,7 @@ describe('landing and Rift relics', () => {
     ).toBe(false);
   });
   it('Bookends triggers once when ordinary discs come to rest on opposite rows', () => {
-    const options: Partial<DropInput> = { relics: ['bookends'], x: 90 };
+    const options: Partial<DropInput> = { relics: ['bookends'], x: 90, seed: 1 };
     const result = drop({ ...options, discs: 2 });
     expect(new Set(bins(result).map((b) => b.row)).size).toBe(2);
     expect(result.ledger.filter((e) => e.kind === 'relic' && e.relic === 'bookends')).toMatchObject(

@@ -17,7 +17,7 @@ import {
   gunmetalMaterial,
   interiorMaterial,
 } from './materials.ts';
-import { FACE_COLORS, FACE_GLOW, NEGA_FINISH, PALETTE } from './palette.ts';
+import { FACE_COLORS, FACE_GLOW, mintTrailColour, NEGA_FINISH, PALETTE } from './palette.ts';
 import { bandGrooveBumpTexture, glowTexture, shadowTexture, tunnelTexture } from './textures.ts';
 
 /**
@@ -300,7 +300,7 @@ export function createMobiusBand(
   // studio highlights and bridges the cobalt and vermilion faces into one physical Möbius track.
   const edgeMaterial = brassMaterial();
   edgeMaterial.emissive.copy(EDGE_LIT);
-  edgeMaterial.emissiveIntensity = 0;
+  edgeMaterial.emissiveIntensity = 0.025;
   for (const v of [-1, 1]) {
     const points: THREE.Vector3[] = [];
     for (let k = 0; k <= SAMPLES; k += 2) points.push(pointAt(k / SAMPLES, v, new THREE.Vector3()));
@@ -604,7 +604,7 @@ export function createMobiusBand(
     });
     const aura = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), auraMaterial);
     aura.renderOrder = 2;
-    const light = new THREE.PointLight(0xffffff, 0, 3.2, 1.6);
+    const light = new THREE.PointLight(0xffffff, 0, 2.7, 1.6);
     group.add(coin, aura, light);
     group.visible = false;
 
@@ -710,7 +710,7 @@ export function createMobiusBand(
     const presence = Math.min(fadeIn, fadeOut);
     // A soft halo behind the coin keeps it apart from the band without blowing it out.
     ghost.auraMaterial.opacity = 0.45 * presence;
-    ghost.light.intensity = 1.2 * presence;
+    ghost.light.intensity = 2.1 * presence;
 
     // Shadow: project the ghost's silhouette from the lamp onto the board face (z = 0).
     const k = -LAMP.z / (position.z - LAMP.z);
@@ -733,12 +733,13 @@ export function createMobiusBand(
     // Trail painted on the band behind the ghost.
     const positionAttr = ghost.trail.geometry.getAttribute('position') as THREE.BufferAttribute;
     const colourAttr = ghost.trail.geometry.getAttribute('color') as THREE.BufferAttribute;
-    // The trail is chalk on the band: white, edged by nothing, readable on either colour.
-    const colour = new THREE.Color(FACE_GLOW[ride.options.faceBefore]).lerp(CHALK, 0.8);
-    const flipped = new THREE.Color(FACE_GLOW[ride.options.faceBefore === 0 ? 1 : 0]).lerp(
-      CHALK,
-      0.8,
-    );
+    const tierColour = ride.options.negadisc ? undefined : mintTrailColour(ride.options.finish);
+    const colour = new THREE.Color(tierColour ?? FACE_GLOW[ride.options.faceBefore]);
+    const flipped = new THREE.Color(tierColour ?? FACE_GLOW[ride.options.faceBefore === 0 ? 1 : 0]);
+    if (tierColour === undefined) {
+      colour.lerp(CHALK, 0.8);
+      flipped.lerp(CHALK, 0.8);
+    }
     const head = t;
     const tail = Math.max(0, t - 0.45);
     for (let i = 0; i < TRAIL_SAMPLES; i++) {
@@ -832,11 +833,11 @@ export function createMobiusBand(
         material.color.copy(bandRestColors[i]!).lerp(bandLitColors[i]!, surge);
         material.emissiveIntensity = LINES_REST + surge * 0.08;
       });
-      edgeMaterial.emissiveIntensity = surge * 0.12;
+      edgeMaterial.emissiveIntensity = 0.025 + surge * 0.095;
       glassUniforms.uSurge.value = surge;
-      chamberCobaltLight.intensity = 0.04 + surge * 0.85;
-      chamberVermilionLight.intensity = 0.04 + surge * 0.85;
-      twistAccentLight.intensity = 0.03 + surge * 0.65;
+      chamberCobaltLight.intensity = 0.04 + surge * 0.42;
+      chamberVermilionLight.intensity = 0.04 + surge * 0.42;
+      twistAccentLight.intensity = 0.03 + surge * 0.32;
       // The stretch of casing a ghost is passing takes on its colour. Idle frames skip the whole
       // sweep; the run after the last ride ends still writes, to settle every ring back to rest.
       if (rides.length > 0 || caseLit) {

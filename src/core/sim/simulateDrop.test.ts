@@ -53,6 +53,26 @@ const busy: Omit<DropInput, 'seed' | 'x'> = {
 };
 
 describe('simulateDrop', () => {
+  it('deflects both approaching discs before they reach the first peg', () => {
+    const diameter = STARTER_CABINET.discRadius * 2;
+    const result = simulateDrop({
+      cabinet: STARTER_CABINET,
+      placements: new Map(),
+      x: 300,
+      discs: 2,
+      launchSpacing: diameter + 0.2,
+      seed: 29,
+    });
+    const [left, right] = result.tracks;
+    const l = left!.xs,
+      r = right!.xs;
+    expect(r[1]! - l[1]!).toBeLessThan(r[0]! - l[0]!);
+    expect(r[4]! - l[4]!).toBeGreaterThan(r[3]! - l[3]!);
+    expect(l[4]! - l[3]!).toBeLessThan(l[1]! - l[0]!);
+    expect(r[4]! - r[3]!).toBeGreaterThan(r[1]! - r[0]!);
+    expect(result.ledger.some((e) => e.kind === 'contact' && e.tick <= 4)).toBe(false);
+  });
+
   it('is deterministic', () => {
     const input: DropInput = { ...busy, x: chuteX(busy.cabinet, 0), seed: 42 };
     const a = simulateDrop(input);

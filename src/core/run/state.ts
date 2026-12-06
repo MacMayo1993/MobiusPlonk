@@ -4,6 +4,7 @@
  */
 
 import { buildPegs, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
+import { BOSS_IDS, BOSS_PLAN, BOSSES, type BossDef, type BossId } from '../content/bosses.ts';
 import { ECONOMY, ENDLESS, ROUNDS, type RoundRuleId } from '../content/contract.ts';
 import type { DiscId } from '../content/discs.ts';
 import type { HazardId } from '../content/hazards.ts';
@@ -11,6 +12,7 @@ import type { PartId } from '../content/parts.ts';
 import { RELICS, type RelicId } from '../content/relics.ts';
 import type { StampId } from '../content/stamps.ts';
 import type { Facing } from '../facing.ts';
+import { createRng, deriveSeed } from '../rng.ts';
 
 export type Phase = 'aiming' | 'workshop' | 'placing' | 'won' | 'lost';
 
@@ -105,6 +107,7 @@ export interface RunStats {
 }
 
 export interface BoardMemory {
+  readonly jackpots?: Readonly<Record<number, number>>;
   /** Turnstile direction (0/1) or Escrow chips, signed by the depositing face. */
   readonly pegs: Readonly<Record<number, number>>;
   readonly lastSlab: number | null;
@@ -148,6 +151,31 @@ export interface RoundInfo {
   readonly rule: RoundRuleId | null;
   readonly brief: string;
   readonly endless: boolean;
+  /** The boss ruling this round, or null on an ordinary round. */
+  readonly boss: BossId | null;
+}
+
+/** Boss rounds: 5 and 10, then every fifth Endless round. */
+export function isBossRound(round: number): boolean {
+  if (round <= ROUNDS.length) return ROUNDS[round - 1]?.boss === true;
+  return (round - ROUNDS.length) % BOSS_PLAN.endlessEvery === 0;
+}
+
+/**
+ * The boss of a boss round, drawn from the run's ('boss', round) stream, never the same as the
+ * boss before it; null on other rounds.
+ */
+export function bossFor(seed: number, round: number): BossId | null {
+  if (!isBossRound(round)) return null;
+  let previous: BossId | null = null;
+  for (let r = round - 1; r >= 1; r--) {
+    if (isBossRound(r)) {
+      previous = bossFor(seed, r);
+      break;
+    }
+  }
+  const pool = BOSS_IDS.filter((id) => id !== previous);
+  return pool[createRng(deriveSeed(seed, 'boss', round)).int(pool.length)]!;
 }
 
 /** The next Endless quota: the last one × 2.15, rounded to the nearest 50 (halves up). */
@@ -156,19 +184,43 @@ export function nextEndlessQuota(quota: number): number {
   return Math.floor((quota * ENDLESS.quotaGrowthMilli + unit / 2) / unit) * ENDLESS.roundTo;
 }
 
-export function roundInfo(round: number): RoundInfo {
+/** A round's name, quota and rule for the run with this seed (the seed picks its bosses). */
+export function roundInfo(round: number, seed: number): RoundInfo {
+  const boss = bossFor(seed, round);
   const standard = ROUNDS[round - 1];
-  if (standard) return { ...standard, number: round, endless: false };
-  const depth = round - ROUNDS.length;
-  let quota = ROUNDS[ROUNDS.length - 1]!.quota;
-  for (let i = 0; i < depth; i++) quota = nextEndlessQuota(quota);
+  let info: RoundInfo;
+  if (standard) {
+    info = {
+      name: standard.name,
+      quota: standard.quota,
+      rule: standard.rule,
+      brief: standard.brief,
+      number: round,
+      endless: false,
+      boss: null,
+    };
+  } else {
+    const depth = round - ROUNDS.length;
+    let quota = ROUNDS[ROUNDS.length - 1]!.quota;
+    for (let i = 0; i < depth; i++) quota = nextEndlessQuota(quota);
+    info = {
+      number: round,
+      name: `Endless ${depth}`,
+      quota,
+      rule: null,
+      brief: 'Each Endless quota is 2.15× the last. How far can the board go?',
+      endless: true,
+      boss: null,
+    };
+  }
+  if (!boss) return info;
+  const def: BossDef = BOSSES[boss];
   return {
-    number: round,
-    name: `Endless ${depth}`,
-    quota,
-    rule: null,
-    brief: 'Each Endless quota is 2.15× the last. How far can the board go?',
-    endless: true,
+    ...info,
+    name: info.endless ? `${info.name} · ${def.name}` : def.name,
+    rule: def.rule ?? null,
+    brief: `Boss round. ${def.summary}`,
+    boss,
   };
 }
 

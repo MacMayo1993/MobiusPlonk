@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MINT, MINT_LEVELS, startContract } from '../core/index.ts';
+import { MINT, MINT_LEVELS, TIERS, startContract } from '../core/index.ts';
 import { startMint, type MintState } from '../meta/mint.ts';
 import {
   awayModel,
@@ -8,6 +8,7 @@ import {
   durationText,
   levelUnlocks,
   mintModel,
+  slotModels,
   rateText,
 } from './mintModels.ts';
 
@@ -19,7 +20,23 @@ const view = (state: MintState, airborne: number[] = []) => ({
   contract: '',
 });
 
+import { mintTrailColour } from '../render/palette.ts';
+
 describe('Mint models', () => {
+  it('keeps all nine tiers and their tail colours distinct in each cosmetic finish', () => {
+    const rack = TIERS.map((_, i) => i);
+    for (const skin of [null, 'porcelain', 'aurora'] as const) {
+      const slots = slotModels({ ...startMint(1), rack, skin }, new Set());
+      expect(slots.map((s) => s.name)).toEqual(TIERS.map((t) => t.name));
+      expect(new Set(slots.map((s) => s.finish)).size).toBe(TIERS.length);
+      expect(new Set(slots.map((s) => mintTrailColour(s.finish!))).size).toBe(TIERS.length);
+      for (const s of slots)
+        expect(mintTrailColour(s.finish!)).toBe(parseInt(s.metal.slice(1), 16));
+    }
+    expect(mintTrailColour(undefined)).toBeUndefined();
+    expect(mintTrailColour('loadedDie/1')).toBeUndefined();
+  });
+
   it('writes big brass compactly', () => {
     expect(brassText(999_999)).toBe('999,999');
     expect(brassText(1_234_567)).toBe('1.23M');
@@ -44,13 +61,21 @@ describe('Mint models', () => {
   it('offers what the landed bank can pay for', () => {
     const state: MintState = {
       ...startMint(1),
-      brass: 60,
-      lifetime: 60,
+      brass: 100,
+      lifetime: 100,
       rack: [0, 0, null, null, null, null],
     };
     const model = mintModel(state, view(state));
     expect(model.chip).toEqual({ price: '50', offer: 'buy' });
-    expect(model.merge).toBe('→ Silver');
+    expect(model.merge).toEqual({ from: 1, to: 0 });
+    expect(model.slots[0]?.mergeOffer).toEqual({
+      target: 'Silver',
+      price: '100',
+      affordable: true,
+    });
+    expect(mintModel(state, { ...view(state), brass: 99 }).slots[0]?.mergeOffer?.affordable).toBe(
+      false,
+    );
     expect(model.level).toBe(1);
     expect(model.nextUnlock).toBe('Lv 2: Hopper upgrades, +10% brass');
     expect(model.upgrades.map((u) => u.offer)).toEqual(['poor', 'locked', 'locked', 'locked']);
@@ -90,11 +115,9 @@ describe('Mint models', () => {
   });
 
   it('says where the saved Contract stands', () => {
-    expect(contractHint(null)).toMatch(/^\d+ rounds/);
-    expect(contractHint(startContract(1))).toMatch(/^Resume round 1 of \d+$/);
-    expect(contractHint({ ...startContract(1), phase: 'won', won: true })).toBe(
-      'Run complete · Endless awaits',
-    );
+    expect(contractHint(null)).toBe('New Game');
+    expect(contractHint(startContract(1))).toBe('Round 1 / 10');
+    expect(contractHint({ ...startContract(1), phase: 'won', won: true })).toBe('Endless unlocked');
   });
 
   it('writes absences in plain units', () => {

@@ -16,7 +16,7 @@ import * as THREE from 'three';
 export interface PegFlares {
   readonly root: THREE.Object3D;
   /** Flare a peg. `power` 1 is a plain direct hit; parts and pulses go higher or lower. */
-  flare(id: number, colour: number, power: number): void;
+  flare(id: number, colour: number, power: number, rim?: { x: number; y: number }): void;
   /** Move a peg's cap with its post while the post rocks from a knock. */
   follow(id: number, x: number, y: number, z: number): void;
   clear(): void;
@@ -30,6 +30,8 @@ const LIFE = 0.5;
 const VERTEX = /* glsl */ `
   attribute vec3 flareColour;
   attribute vec2 flareState;
+  attribute vec2 flareRim;
+  varying vec2 vRim;
   varying vec2 vUv;
   varying vec3 vColour;
   varying vec2 vState;
@@ -37,6 +39,7 @@ const VERTEX = /* glsl */ `
     vUv = uv * 2.0 - 1.0;
     vColour = flareColour;
     vState = flareState;
+    vRim = flareRim;
     gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
   }
 `;
@@ -45,6 +48,7 @@ const VERTEX = /* glsl */ `
 // above 1 on purpose: the output pass's tone mapping rolls them toward white, which is what
 // makes a flare read as light and not as paint (plain white would come out cream).
 const FRAGMENT = /* glsl */ `
+  varying vec2 vRim;
   uniform float cap;
   uniform float ripples;
   varying vec2 vUv;
@@ -58,7 +62,27 @@ const FRAGMENT = /* glsl */ `
     float fade = 1.0 - age;
     vec3 colour;
     float alpha;
-    if (cap > 0.5) {
+    if (dot(vRim, vRim) > 0.1) {
+      if (cap > 0.5) {
+        // Light the whole steel head, with the hottest reflection on the struck edge.
+        float head = 1.0 - smoothstep(0.33, 0.40, d);
+        vec2 normal = normalize(vRim);
+        vec2 p = vUv - normal * 0.31;
+        vec2 q = vec2(dot(p, normal) / 0.14, dot(p, vec2(-normal.y, normal.x)) / 0.26);
+        float glint = 1.0 - smoothstep(0.0, 1.0, length(q));
+        alpha = head * (0.80 + 0.20 * glint) * (1.0 - smoothstep(0.10, 0.78, age));
+        colour = mix(vec3(1.8 + 0.6 * glint), vColour, smoothstep(0.10, 0.32, age));
+      } else {
+        // A soft wave leaves the rim as the head cools, spreading into the glass.
+        if (ripples < 0.5) discard;
+        float travel = smoothstep(0.12, 0.94, age);
+        float radius = mix(0.26, 0.88, travel);
+        float width = mix(0.10, 0.24, travel);
+        float wave = 1.0 - smoothstep(0.0, width, abs(d - radius));
+        alpha = 0.95 * wave * smoothstep(0.10, 0.24, age) * (1.0 - smoothstep(0.50, 1.0, age));
+        colour = vColour;
+      }
+    } else if (cap > 0.5) {
       // Over the post: a white-hot core in a body of the peg's colour, with a corona past the
       // rim. The core shrinks first, so the peg cools from white through its colour.
       float core = 1.0 - smoothstep(mix(0.34, 0.0, age) - 0.08, mix(0.34, 0.0, age), d);
@@ -93,6 +117,7 @@ export function createPegFlares(
 ): PegFlares {
   const count = positions.length;
   const colours = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+  const rims = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2);
   const states = new THREE.InstancedBufferAttribute(new Float32Array(count * 2).fill(1), 2);
   colours.setUsage(THREE.DynamicDrawUsage);
   states.setUsage(THREE.DynamicDrawUsage);
@@ -103,6 +128,7 @@ export function createPegFlares(
     const geometry = new THREE.PlaneGeometry(2 * size, 2 * size);
     geometry.setAttribute('flareColour', colours);
     geometry.setAttribute('flareState', states);
+    geometry.setAttribute('flareRim', rims);
     const material = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
@@ -130,13 +156,15 @@ export function createPegFlares(
 
   return {
     root,
-    flare(id, hex, power) {
+    flare(id, hex, power, rim) {
       if (id < 0 || id >= count) return;
       // A weak flare does not cut short a stronger one still burning.
       const live = (1 - ages[id]!) * states.getY(id);
-      if (power < live) return;
+      if (!rim && power < live) return;
+      rims.setXY(id, rim?.x ?? 0, rim ? -rim.y : 0);
+      rims.needsUpdate = true;
       ages[id] = 0;
-      lives[id] = LIFE * (0.8 + 0.25 * Math.min(2, power));
+      lives[id] = rim ? 0.32 : LIFE * (0.8 + 0.25 * Math.min(2, power));
       colour.setHex(hex);
       colours.setXYZ(id, colour.r, colour.g, colour.b);
       states.setXY(id, 0, power);

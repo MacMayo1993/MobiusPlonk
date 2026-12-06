@@ -49,6 +49,9 @@ export type LedgerEvent =
    */
   | (Scored & {
       readonly kind: 'contact';
+      /** Contact side in cabinet coordinates, for the steel rim highlight. */
+      readonly rim?: { readonly x: number; readonly y: number };
+      readonly jackpot?: { readonly bin: number; readonly total: number };
       readonly tick: number;
       readonly discId: number;
       readonly pegId: number;
@@ -115,6 +118,8 @@ export type LedgerEvent =
   /** A physical seam crossing: the disc left through one rail and entered the other. */
   | (Scored & {
       readonly kind: 'cross';
+      /** Second disc emerging from this crossing, for a Split Disc. */
+      readonly twinId?: number;
       readonly special?: DiscId;
       readonly mark?: number;
       readonly bankShot?: true;
@@ -164,6 +169,8 @@ export type LedgerEvent =
     })
   | (Scored & {
       readonly kind: 'bin';
+      readonly jackpotCollected?: number;
+      readonly discBonus?: DiscId;
       readonly copyStamp?: true;
       readonly tick: number;
       readonly discId: number;

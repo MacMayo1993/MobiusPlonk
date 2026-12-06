@@ -7,7 +7,8 @@
  */
 
 import { buildPegs, cabinetById, edgeSockets, mirrorSocket, type Cabinet } from '../cabinet.ts';
-import { ECONOMY, sealsForRound } from '../content/contract.ts';
+import { BOSS_PLAN } from '../content/bosses.ts';
+import { ECONOMY, ROUNDS, sealsForRound } from '../content/contract.ts';
 import { DISCS, type DiscId } from '../content/discs.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
 import { RELICS } from '../content/relics.ts';
@@ -26,6 +27,8 @@ import {
   facingMap,
   hazardMap,
   placementMap,
+  bossFor,
+  isBossRound,
   roundInfo,
   sortPlacements,
   stampMap,
@@ -84,12 +87,14 @@ function cabinetOf(state: RunState): Cabinet {
 /** Pay for the cleared round and open the workshop for the next one. */
 function enterWorkshop(state: RunState): RunState {
   const nextRound = state.round + 1;
-  const pay = ECONOMY.clearCash + state.dropsLeft * ECONOMY.cashPerUnusedDrop;
+  const bounty = isBossRound(state.round) ? BOSS_PLAN.bounty : 0;
+  const pay = ECONOMY.clearCash + state.dropsLeft * ECONOMY.cashPerUnusedDrop + bounty;
   const stock = shopStock(state.seed, nextRound, 0, state.relics);
   const offers = shopOffers(state.seed, nextRound, 0, state.relics);
   return {
     ...state,
     phase: 'workshop',
+    ...(state.boardMemory?.jackpots ? { boardMemory: { ...state.boardMemory, jackpots: {} } } : {}),
     cash: state.cash + pay,
     // The round's hazards go with it.
     hazards: [],
@@ -135,7 +140,7 @@ function launch(state: RunState, stop: number): StepResult {
   if (state.phase !== 'aiming') return reject(state, 'Not aiming');
   if (!Number.isFinite(stop)) return reject(state, 'No meter position');
   const cabinet = cabinetOf(state);
-  const info = roundInfo(state.round);
+  const info = roundInfo(state.round, state.seed);
   const at = meterStop(stop);
   const zone = zoneAt(meterFor(state), at);
   const drop = simulateDrop({
@@ -145,6 +150,9 @@ function launch(state: RunState, stop: number): StepResult {
     hazards: hazardMap(state.hazards),
     relics: state.relics,
     roundRule: info.rule,
+    boss: info.boss,
+    // The Pendulum leans left on the round's first drop, then swaps each drop.
+    lean: state.dropIndex % 2 === 0 ? -1 : 1,
     x: meterX(cabinet, at),
     discs: discsForDrop(state) + (zone === 'crit' ? 1 : 0),
     memory: state.boardMemory ?? EMPTY_BOARD,
@@ -190,7 +198,7 @@ function launch(state: RunState, stop: number): StepResult {
     });
     const cleared = melted;
     const extra = meltedParts.length ? { melted: meltedParts } : {};
-    if (!info.endless && roundInfo(state.round + 1).endless && !state.won) {
+    if (!info.endless && state.round + 1 > ROUNDS.length && !state.won) {
       return {
         state: { ...cleared, phase: 'won', won: true },
         drop,
@@ -563,14 +571,15 @@ export function step(state: RunState, command: Command): StepResult {
     }
     case 'reroll': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
-      if (ECONOMY.rerollCost > state.cash) return reject(state, 'Not enough cash');
+      const cost = ECONOMY.rerollCost + workshop.rerolls;
+      if (cost > state.cash) return reject(state, 'Not enough cash');
       const rerolls = workshop.rerolls + 1;
       const stock = shopStock(state.seed, workshop.nextRound, rerolls, state.relics);
       const offers = shopOffers(state.seed, workshop.nextRound, rerolls, state.relics);
       return {
         state: {
           ...state,
-          cash: state.cash - ECONOMY.rerollCost,
+          cash: state.cash - cost,
           // A reroll shows new stock, so it locks in everything before it.
           workshop: {
             ...workshop,
@@ -617,11 +626,22 @@ export function step(state: RunState, command: Command): StepResult {
           ...state,
           phase: 'aiming',
           round: workshop.nextRound,
-          boardMemory: { ...(state.boardMemory ?? EMPTY_BOARD), lit: [], grounded: false },
+          boardMemory: {
+            ...(state.boardMemory ?? EMPTY_BOARD),
+            ...(state.boardMemory?.jackpots ? { jackpots: {} } : {}),
+            lit: [],
+            grounded: false,
+          },
           roundScore: 0,
           dropsLeft: dropsForRound(state.relics),
           dropIndex: 0,
-          hazards: plantHazards(state.seed, workshop.nextRound, cabinetOf(state), state.placements),
+          hazards: plantHazards(
+            state.seed,
+            workshop.nextRound,
+            cabinetOf(state),
+            state.placements,
+            bossFor(state.seed, workshop.nextRound),
+          ),
           workshop: null,
         },
       };

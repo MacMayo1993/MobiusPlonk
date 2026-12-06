@@ -1,10 +1,17 @@
 import * as THREE from 'three';
 import { type DiscId, type Cabinet, type Face } from '../core/index.ts';
+import { mintFaceCanvas } from './mintCoinArt.ts';
 import type { ChipFinish } from './finishes.ts';
 import { SLAB_Z, type CabinetFrame } from './coords.ts';
 import { brassMaterial } from './materials.ts';
 import type { Prefs } from './prefs.ts';
-import { FACE_GLOW, NEGA_FINISH, NEGADISC_FINISH, TIER_FINISHES } from './palette.ts';
+import {
+  FACE_GLOW,
+  mintTrailColour,
+  NEGA_FINISH,
+  NEGADISC_FINISH,
+  TIER_FINISHES,
+} from './palette.ts';
 import { chipFaceTexture, chipRimTexture, glowTexture } from './textures.ts';
 
 /** Height of a disc's centre above the board face, in world units. */
@@ -32,7 +39,7 @@ export type DiscFactory = (finish?: ChipFinish) => THREE.Group;
  * two bars on the back) behind brass bezels, on an edge that is cobalt on its front half and
  * vermilion on its back half, so a chip seen edge-on shows both faces. Showing the other face
  * is a real half-turn about the vertical axis. A Mint tier changes the bezel metal and the ring
- * inlaid in each face (palette.ts `TIER_FINISHES`); the faces themselves never change.
+ * inlaid in each face. Mint coins carry the same tier die on both sides.
  */
 export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFactory {
   const r = chipRadius(cabinet, frame);
@@ -74,14 +81,9 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     clearcoat: 0.6,
     clearcoatRoughness: 0.14,
   });
-  const enamel = (
-    face: Face,
-    ring?: readonly string[],
-    solid?: string,
-    design?: DiscId,
-    mark?: number,
-  ): THREE.MeshPhysicalMaterial => {
-    const texture = chipFaceTexture(face, ring, solid, design, mark);
+  const printed = (texture: THREE.CanvasTexture): THREE.MeshPhysicalMaterial => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
     return new THREE.MeshPhysicalMaterial({
       map: texture,
       bumpMap: texture,
@@ -91,6 +93,13 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
       clearcoatRoughness: 0.12,
     });
   };
+  const enamel = (
+    face: Face,
+    ring?: readonly string[],
+    solid?: string,
+    design?: DiscId,
+    mark = 0,
+  ) => printed(chipFaceTexture(face, ring, solid, design, mark));
   interface Skin {
     readonly cobalt: THREE.Material;
     readonly vermilion: THREE.Material;
@@ -116,17 +125,29 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     }
     const def = key === NEGA_FINISH ? NEGADISC_FINISH : (TIER_FINISHES[key] ?? TIER_FINISHES[0]!);
     const glow = new THREE.Color(def.ring[def.ring.length - 1]);
+    const minted = TIER_FINISHES[key] ? key : undefined;
+    const faceMaterial = (face: Face) =>
+      minted === undefined
+        ? enamel(face, def.ring, def.solid)
+        : printed(new THREE.CanvasTexture(mintFaceCanvas(minted, face)));
     const skin: Skin = {
-      cobalt: enamel(0, def.ring, def.solid),
-      vermilion: enamel(1, def.ring, def.solid),
-      rim: def.solid
-        ? new THREE.MeshPhysicalMaterial({
-            color: def.solid,
-            roughness: 0.46,
-            clearcoat: 0.6,
-            clearcoatRoughness: 0.12,
-          })
-        : rim,
+      cobalt: faceMaterial(0),
+      vermilion: faceMaterial(1),
+      rim:
+        minted !== undefined
+          ? new THREE.MeshStandardMaterial({
+              color: def.metal,
+              metalness: 0.76,
+              roughness: def.roughness,
+            })
+          : def.solid
+            ? new THREE.MeshPhysicalMaterial({
+                color: def.solid,
+                roughness: 0.46,
+                clearcoat: 0.6,
+                clearcoatRoughness: 0.12,
+              })
+            : rim,
       bezel: new THREE.MeshPhysicalMaterial({
         color: def.metal,
         metalness: 1,
@@ -306,6 +327,7 @@ export function createDiscsView(
   const root = new THREE.Group();
   root.name = 'discs';
   const pool = new Map<number, Entry>();
+  const hiddenBeforeSpawn = new Set<number>();
   const FLIP_SPEED = Math.PI / 0.2; // radians per second
   const trailMaterial = new THREE.MeshBasicMaterial({
     vertexColors: true,
@@ -338,6 +360,22 @@ export function createDiscsView(
     root,
     sync(discs) {
       const seen = new Set<number>();
+      // Stack overlapping resting chips cleanly in Z (oldest id at the bottom) to avoid z-fighting.
+      const restingZ = new Map<number, number>();
+      const placed: { x: number; y: number; z: number }[] = [];
+      const stackDistSq = radius * 1.95 * (radius * 1.95);
+      const restingDiscs = discs.filter((d) => d.resting === true).sort((a, b) => a.id - b.id);
+      for (const d of restingDiscs) {
+        const p = frame.toWorld(d.x, d.y, 0);
+        let z = SLAB_Z;
+        for (const prev of placed) {
+          const dx = p.x - prev.x;
+          const dy = p.y - prev.y;
+          if (dx * dx + dy * dy < stackDistSq) z = Math.max(z, prev.z + 0.056);
+        }
+        restingZ.set(d.id, z);
+        placed.push({ x: p.x, y: p.y, z });
+      }
       for (const disc of discs) {
         seen.add(disc.id);
         let entry = pool.get(disc.id);
@@ -364,7 +402,7 @@ export function createDiscsView(
             turns: disc.face,
             face: disc.face,
             spin: 0,
-            hidden: false,
+            hidden: hiddenBeforeSpawn.delete(disc.id),
             live: false,
             resting: false,
             banked: false,
@@ -394,11 +432,11 @@ export function createDiscsView(
           // While hidden (riding the band) the flip happens out of sight.
           if (prefs.reducedMotion || entry.hidden) entry.object.rotation.y = entry.turns * Math.PI;
         }
-        const surface = resting ? SLAB_Z : 0;
+        const surface = resting ? (restingZ.get(disc.id) ?? SLAB_Z) : 0;
         const next = frame.toWorld(disc.x, disc.y, surface + DISC_Z);
-        if (!entry.live || resting || entry.resting || next.distanceTo(entry.last) > CUT)
-          clearTrail(entry);
+        if (!entry.live || next.distanceTo(entry.last) > CUT) clearTrail(entry);
         else {
+          if (resting || entry.resting) clearTrail(entry);
           const dx = next.x - entry.last.x;
           entry.spin -= (dx / radius) * Math.sign(Math.cos(entry.object.rotation.y) || 1);
         }
@@ -426,7 +464,11 @@ export function createDiscsView(
     },
     setHidden(id, hidden) {
       const entry = pool.get(id);
-      if (!entry) return;
+      if (!entry) {
+        if (hidden) hiddenBeforeSpawn.add(id);
+        else hiddenBeforeSpawn.delete(id);
+        return;
+      }
       entry.hidden = hidden;
       entry.object.visible = entry.live && !hidden;
       entry.halo.visible = entry.live && !hidden;
@@ -440,6 +482,7 @@ export function createDiscsView(
       return entry?.live ? entry.object.position : null;
     },
     reset() {
+      hiddenBeforeSpawn.clear();
       for (const entry of pool.values()) {
         entry.hidden = false;
         entry.object.rotation.y = entry.turns * Math.PI;
@@ -471,7 +514,7 @@ export function createDiscsView(
           // Standing still: let the tail catch up.
           points.pop();
         }
-        entry.trail.colour.setHex(FACE_GLOW[entry.face]);
+        entry.trail.colour.setHex(mintTrailColour(entry.finish) ?? FACE_GLOW[entry.face]);
         drawTrail(entry.trail, radius * 0.55);
       }
 

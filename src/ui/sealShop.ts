@@ -127,7 +127,7 @@ export function sealShop(
     const skin = SEAL_SHOP.skins[id];
     const row = voucherItem(
       skin.name,
-      id === 'aurora' ? 'Disc finish · jade and violet' : 'Disc finish · ivory and cobalt',
+      id === 'aurora' ? 'Disc finish · jade and violet' : 'Disc finish · ivory and blue',
       () => ({ type: 'selectSkin', skin: id }),
       (s) =>
         s.skin === id

@@ -1,6 +1,13 @@
 import { specialFinish } from './finishes.ts';
 import * as THREE from 'three';
-import { RELICS, type Cabinet, type Face, type LedgerEvent, type Side } from '../core/index.ts';
+import {
+  DISCS,
+  RELICS,
+  type Cabinet,
+  type Face,
+  type LedgerEvent,
+  type Side,
+} from '../core/index.ts';
 import type { CabinetView } from './cabinetView.ts';
 import type { CabinetFrame } from './coords.ts';
 import { DISC_Z, type DiscsView } from './discsView.ts';
@@ -22,6 +29,8 @@ import type { CameraRig } from './stage.ts';
  */
 export interface Director {
   onEvent(event: LedgerEvent): void;
+  /** Real seconds the flight should wait while its disc rides the ribbon. */
+  mintCross(event: LedgerEvent & { kind: 'cross' }, finish: number): number;
   /** Playback speed factor right now (below 1 during a band ride). */
   timeScale(): number;
   /** A new drop is starting. */
@@ -29,8 +38,8 @@ export interface Director {
   /** Cut every effect short (skip, new run). */
   reset(): void;
   /**
-   * Calm staging for the Mint, where several chips fly at once: no slow motion, band rides,
-   * screen washes or score popups. Rail crossings give the cabinet a gentler rock.
+   * Calm staging for the Mint, where several chips fly at once: no slow motion or
+   * score popups or large screen washes. Featured crossings can light the band.
    */
   setCalm(calm: boolean): void;
   update(dt: number): void;
@@ -111,6 +120,7 @@ export function createDirector(options: DirectorOptions): Director {
     event: LedgerEvent & { kind: 'cross' },
   ): void => {
     const at = railPoint(side, y);
+    if (event.twinId !== undefined) popups.word(at.clone(), 'Split', 'popup-cross');
     view.flashRail(side, FACE_GLOW[face], 1.4);
     flash(FACE_GLOW[face], side, 0.4);
     if (!prefs.reducedMotion) {
@@ -193,11 +203,13 @@ export function createDirector(options: DirectorOptions): Director {
         duration,
         onDone: () => {
           discs.setHidden(event.discId, false);
+          if (event.twinId !== undefined) discs.setHidden(event.twinId, false);
           arrive(entry, event.y, event.face, event);
         },
       });
     if (riding) {
       discs.setHidden(event.discId, true);
+      if (event.twinId !== undefined) discs.setHidden(event.twinId, true);
       windows.push({ remaining: duration, length: duration, factor: RIDE_SPEED });
     } else {
       arrive(entry, event.y, event.face, event);
@@ -234,13 +246,27 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'contact': {
+        if (event.jackpot) view.pulseJackpot(event.pegId, event.jackpot.bin);
         if (event.held) view.holdSpring(event.pegId, true);
         // A Black Hole's catch is told by the orbit, so it gets a plain strike's effects.
         const part =
           (event.part !== null && event.part !== 'blackHole') || event.hazard !== undefined;
         // A strike knocks the peg away from the disc; a pass through an open peg does not.
         const knock = event.passed ? undefined : (discs.positionOf(event.discId) ?? undefined);
-        view.flashPeg(event.pegId, part ? 1.5 : 1, knock);
+        if (event.rim) {
+          view.glintSteel(event.pegId, event.face, event.rim);
+          if (!calm) popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
+          break;
+        }
+        view.flashPeg(
+          event.pegId,
+          calm ? (part ? 0.65 : 0.24) : part ? 1.5 : 1,
+          calm ? undefined : knock,
+        );
+        if (calm) {
+          sparks(contactPoint(event.pegId, event.discId), FACE_GLOW[event.face], part ? 6 : 3, 0.8);
+          break;
+        }
         if (event.passed) {
           // Straight through an open peg: a ring in the disc's colour, no impact.
           const at = view
@@ -252,7 +278,6 @@ export function createDirector(options: DirectorOptions): Director {
           const at = contactPoint(event.pegId, event.discId);
           sparks(at, view.pegGlow(event.pegId), part ? 20 : 7, part ? 1.8 : 1.1);
         }
-        if (calm) break;
         popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
         if (event.echoed) {
           popups.word(view.pegPosition(event.pegId).clone(), 'Echo ×2', 'popup-cross');
@@ -375,13 +400,14 @@ export function createDirector(options: DirectorOptions): Director {
         view.flashBin(event.row, event.bin);
         const at = view.binPosition(event.row, event.bin);
         // The bin's colour spills out of the glass and over the screen from its edge.
-        flash(view.binLight(event.row, event.bin), event.row, calm ? 0.2 : 0.55);
+        flash(view.binLight(event.row, event.bin), event.row, calm ? 0.08 : 0.55);
         if (event.copyStamp) popups.word(at.clone(), 'Copied', 'popup-cross');
+        if (event.discBonus) popups.word(at.clone(), DISCS[event.discBonus].name, 'popup-cross');
         if (!prefs.reducedMotion) {
           particles.burst({
             at,
             colour: FACE_GLOW[event.face],
-            count: 34,
+            count: calm ? 8 : 34,
             speed: 2.6,
             life: 0.7,
             size: 0.05,
@@ -414,6 +440,33 @@ export function createDirector(options: DirectorOptions): Director {
 
   return {
     onEvent,
+    mintCross(event, finish) {
+      if (prefs.reducedMotion || band.isRiding()) {
+        calmCross(event);
+        return 0;
+      }
+      const before = flip(event.face);
+      const entry = other(event.from);
+      const duration = 0.7;
+      const riding = band.ride({
+        from: event.from,
+        y: event.y,
+        faceBefore: before,
+        negadisc: event.negadisc === true,
+        finish,
+        duration,
+        onDone: () => {
+          view.flashRail(entry, FACE_GLOW[event.face], 1.2);
+          sparks(railPoint(entry, event.y), FACE_GLOW[event.face], 8, 1.2);
+        },
+      });
+      if (!riding) {
+        calmCross(event);
+        return 0;
+      }
+      view.flashRail(event.from, FACE_GLOW[before], 1.2);
+      return duration;
+    },
     timeScale() {
       let factor = 1;
       for (const window of windows) {
@@ -433,6 +486,7 @@ export function createDirector(options: DirectorOptions): Director {
       windows.length = 0;
       crossed.clear();
       band.cancel();
+      view.clearJackpotPulses();
       discs.reset();
       particles.clear();
       popups.clear();

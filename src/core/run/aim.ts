@@ -10,6 +10,7 @@
 
 import { playWidth, type Cabinet } from '../cabinet.ts';
 import { AIM } from '../content/aim.ts';
+import { BOSSES } from '../content/bosses.ts';
 import { ROUND_RULES } from '../content/contract.ts';
 import { RELICS } from '../content/relics.ts';
 import { MILLI, mulMilli, roundHalfUp } from '../fixed.ts';
@@ -43,14 +44,17 @@ export interface Aim {
 /** The meter for the Contract's next drop. */
 export function meterFor(state: RunState): Meter {
   const owned = (id: keyof typeof RELICS): boolean => state.relics.includes(id);
-  const info = roundInfo(state.round);
+  const info = roundInfo(state.round, state.seed);
   let speed = MILLI;
   if (info.rule === 'highTension') speed = mulMilli(speed, ROUND_RULES.highTension.meterSpeedMilli);
+  if (info.boss === 'tyrant') speed = mulMilli(speed, BOSSES.tyrant.params.meterSpeedMilli);
   if (owned('steadyHand')) speed = mulMilli(speed, RELICS.steadyHand.params.meterSpeedMilli);
   const critWidth = owned('gildedNotch')
     ? mulMilli(AIM.critWidth, RELICS.gildedNotch.params.critWidthMilli)
     : AIM.critWidth;
-  const red = info.endless ? AIM.endlessRedZones : (AIM.redZones[state.round - 1] ?? 0);
+  const red =
+    (info.endless ? AIM.endlessRedZones : (AIM.redZones[state.round - 1] ?? 0)) +
+    (info.boss === 'tyrant' ? BOSSES.tyrant.params.extraRedZones : 0);
   return {
     zones: meterLayout(deriveSeed(state.seed, 'aim', state.round, state.dropIndex), critWidth, red),
     sweepMs: roundHalfUp((AIM.sweepMs * MILLI) / speed),

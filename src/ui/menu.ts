@@ -8,6 +8,8 @@ export interface Menu {
   show(): void;
   hide(): void;
   isShown(): boolean;
+  /** Cue a polarity sweep across PLÖNK when the live demo disc crosses a rail. */
+  onRailCross(from: 'left' | 'right', toFace: 0 | 1): void;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -55,10 +57,8 @@ function spinningChip(): HTMLElement {
 }
 
 /**
- * The title screen (Direction C — Cinematic Glass Monolith): the live 3D cabinet runs
- * unobstructed across the viewport behind a centred horizontal lockup pairing the floating PLÖNK
- * wordmark (with opposite-polarity orbiting light around each letter and a spinning 3D chip inside
- * the Ö) beside an orbiting Möbius smoked-glass Play pill.
+ * The title screen places a floating PLÖNK wordmark over the live 3D cabinet,
+ * with a spinning chip inside the Ö and the Play button centered below.
  */
 export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   const element = el('div', 'menu');
@@ -81,7 +81,9 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   };
 
   const left = el('span', 'logo-side logo-left');
-  left.append(makeLetter('P', 0), makeLetter('L', 1));
+  const p = makeLetter('P', 0);
+  const l = makeLetter('L', 1);
+  left.append(p, l);
 
   // Dual-layer Ö clipped cleanly at 50%: left half + left umlaut red, right half + right dot blue.
   const oSlot = el('span', 'logo-o');
@@ -93,13 +95,28 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   oSlot.append(oGlyph, spinningChip());
 
   const right = el('span', 'logo-side logo-right');
-  right.append(makeLetter('N', 3, 'is-back'), makeLetter('K', 4, 'is-back'));
+  const n = makeLetter('N', 3, 'is-back');
+  const k = makeLetter('K', 4, 'is-back');
+  right.append(n, k);
 
   word.append(left, oSlot, right);
   logo.append(word);
   hero.append(logo);
 
-  // Direction C orbiting Möbius ghost-pill Play control sitting cleanly beside PLÖNK.
+  const letters = [p, l, oGlyph, n, k];
+  const turnPairs: readonly (readonly [number, number])[] = [
+    [0, 3],
+    [1, 4],
+    [1, 2],
+    [0, 4],
+  ];
+  let crossCount = 0;
+  for (const glyph of letters) {
+    glyph.addEventListener('animationend', () => {
+      glyph.classList.remove('is-seam-blue', 'is-seam-red', 'is-seam-turn');
+    });
+  }
+
   const orbitPill = el('div', 'menu-orbit-pill');
   const enter = button('', 'btn menu-enter', () => handlers.onEnter());
   enter.append(el('span', 'menu-enter-label', 'Play'), el('kbd', 'menu-enter-key', '↵'));
@@ -119,7 +136,33 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
     },
     hide() {
       element.hidden = true;
+      for (const glyph of letters) {
+        glyph.classList.remove('is-seam-blue', 'is-seam-red', 'is-seam-turn');
+      }
     },
     isShown: () => !element.hidden,
+    onRailCross(from, toFace) {
+      if (element.hidden) return;
+      if (
+        document.body.dataset.motion === 'reduced' ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) {
+        return;
+      }
+      const order = from === 'left' ? [0, 1, 2, 3, 4] : [4, 3, 2, 1, 0];
+      const turnPair = turnPairs[crossCount % turnPairs.length]!;
+      crossCount++;
+      const tone = toFace === 1 ? 'is-seam-red' : 'is-seam-blue';
+      order.forEach((index, step) => {
+        const glyph = letters[index]!;
+        glyph.classList.remove('is-seam-blue', 'is-seam-red', 'is-seam-turn');
+        void glyph.offsetWidth;
+        glyph.style.setProperty('--wave-delay', `${step * 65}ms`);
+        glyph.classList.add(tone);
+        if (index === turnPair[0] || index === turnPair[1]) {
+          glyph.classList.add('is-seam-turn');
+        }
+      });
+    },
   };
 }

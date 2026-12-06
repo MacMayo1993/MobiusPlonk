@@ -1,6 +1,7 @@
 import { type StampId } from '../core/index.ts';
 import { itemArt, type WorkshopItem } from './workshopArt.ts';
 import { button, el, money } from './dom.ts';
+import { pegMark } from './pegMark.ts';
 
 export interface CardModel {
   readonly kind: 'part' | 'relic' | 'disc' | 'stamp';
@@ -36,6 +37,7 @@ export interface WorkshopModel {
   readonly heading: string;
   readonly brief: string;
   readonly pay: number;
+  readonly cash: number;
   readonly draft: readonly CardModel[];
   readonly draftTaken: boolean;
   readonly shop: readonly (CardModel | null)[];
@@ -67,202 +69,126 @@ export interface WorkshopPanel {
   updatePlacing(placing: PlacingModel): void;
 }
 
-/** Inspection and purchase happen on the card itself: tapping flips the card in 3D to reveal its rules and Buy button. */
-function shelf(node: HTMLElement, take: (i: number) => void, onInspect: () => void) {
-  let selectedKey: string | null = null;
-  let entries: readonly { readonly model: CardModel | null; readonly index: number }[] = [];
-  let cards: (HTMLElement | null)[] = [];
-  let frontButtons: (HTMLButtonElement | null)[] = [];
-  let backActions: (HTMLButtonElement | null)[] = [];
-  let backCloseButtons: (HTMLButtonElement | null)[] = [];
+type Entry = { readonly model: CardModel | null; readonly index: number };
+type ShelfId = 'draft' | 'shop';
 
-  const cardKey = (entry: { readonly model: CardModel | null; readonly index: number }): string =>
-    entry.model ? `${entry.index}:${entry.model.id}:${entry.model.edition ?? ''}` : '';
+const KIND_LABEL = { part: 'Part', relic: 'Relic', disc: 'Disc', stamp: 'Stamp' } as const;
+const TILTS = ['-1.35deg', '0.7deg', '1.25deg', '-0.9deg', '0.85deg', '-1.15deg'];
 
-  function syncFlipped(focusPos: number | null = null) {
-    cards.forEach((card, i) => {
-      if (!card) return;
-      const entry = entries[i];
-      const open = Boolean(entry && selectedKey && cardKey(entry) === selectedKey);
-      card.classList.toggle('is-flipped', open);
-      const front = frontButtons[i];
-      const action = backActions[i];
-      const closeBtn = backCloseButtons[i];
-      if (front) {
-        front.setAttribute('aria-expanded', String(open));
-        front.tabIndex = open ? -1 : 0;
-      }
-      if (action) action.tabIndex = open ? 0 : -1;
-      if (closeBtn) closeBtn.tabIndex = open ? 0 : -1;
-      if (open && focusPos === i) {
-        const target = action && !action.disabled ? action : closeBtn;
-        target?.focus({ preventScroll: true });
-      }
-    });
+/** A card's identity across updates: its slot, its item and any stamp it carries. */
+const keyOf = (shelf: ShelfId, entry: Entry): string =>
+  entry.model ? `${shelf}:${entry.index}:${entry.model.id}:${entry.model.edition ?? ''}` : '';
+
+/** One Balatro-style 3D flip card: click front to flip 180°, read effect and Buy/Take on the back. */
+function cardTile(
+  model: CardModel | null,
+  pos: number,
+  flipped: boolean,
+  onFlip: () => void,
+  onTake: () => void,
+): HTMLElement {
+  if (!model) return el('div', 'card card-empty is-joker', 'Sold');
+  const kind = KIND_LABEL[model.kind];
+  const editionClass = model.edition ? ` has-edition edition-${model.edition}` : '';
+  const card = el('div', `card card-${model.kind} is-joker${editionClass}`);
+  card.style.setProperty('--tilt', TILTS[pos % TILTS.length]!);
+  card.classList.toggle('is-unavailable', !model.available);
+  card.classList.toggle('is-flipped', flipped);
+
+  const flipper = el('div', 'card-flipper');
+
+  // Front face: price tag, rails, name above artwork
+  const front = button('', 'card-face card-front', onFlip);
+  front.setAttribute('aria-expanded', String(flipped));
+  front.setAttribute(
+    'aria-label',
+    `${kind}: ${model.name}${model.editionName ? ` with ${model.editionName}` : ''}`,
+  );
+  const state = model.available ? '' : (model.note ?? 'Unavailable');
+  const price = model.price ? money(model.price) : 'Free';
+  const label = state && !state.startsWith('Need ') ? state : price;
+  front.setAttribute('aria-description', [price, state].filter(Boolean).join(' · '));
+  const gloss = el('span', 'card-gloss');
+  gloss.setAttribute('aria-hidden', 'true');
+  const rail = el('span', 'joker-rail', kind.toUpperCase());
+  rail.setAttribute('aria-hidden', 'true');
+  const railMirror = el('span', 'joker-rail is-right', kind.toUpperCase());
+  railMirror.setAttribute('aria-hidden', 'true');
+  const stage = el('span', 'item-stage');
+  stage.append(itemArt(model.id));
+  const mark = model.kind === 'part' ? pegMark(model.id, 'peg-mark card-mark') : null;
+  if (mark) stage.append(mark);
+  if (model.edition && model.editionName) {
+    stage.append(el('span', `edition-tag edition-${model.edition}`, model.editionName));
   }
+  front.append(
+    gloss,
+    el('span', model.price ? 'item-price' : 'item-price is-free', label),
+    rail,
+    railMirror,
+    el('span', 'card-name', model.name),
+    stage,
+  );
 
-  function close() {
-    if (selectedKey === null) return;
-    selectedKey = null;
-    syncFlipped();
+  // Back face: title, close ×, effect description, and Buy/Take button
+  const back = el('div', 'card-face card-back');
+  back.addEventListener('click', () => onFlip());
+
+  const backHead = el('div', 'card-back-head');
+  const closeBtn = button('×', 'card-back-close', (event) => {
+    event?.stopPropagation();
+    onFlip();
+  });
+  closeBtn.setAttribute('aria-label', `Flip ${model.name} back`);
+  backHead.append(el('span', 'card-back-title', model.name), closeBtn);
+
+  const backBody = el('div', 'card-back-body');
+  if (model.edition && model.editionName) {
+    backBody.append(el('span', `edition-tag edition-${model.edition}`, model.editionName));
   }
+  backBody.append(el('p', 'card-back-summary', model.summary));
 
-  function toggle(pos: number) {
-    const entry = entries[pos];
-    if (!entry?.model) return;
-    const key = cardKey(entry);
-    const opening = selectedKey !== key;
-    onInspect();
-    selectedKey = opening ? key : null;
-    syncFlipped(opening ? pos : null);
-    if (!opening) frontButtons[pos]?.focus({ preventScroll: true });
-  }
+  const verb = model.price ? 'Buy' : 'Take';
+  const takeLabel = model.available
+    ? model.price
+      ? `${verb} ${money(model.price)}`
+      : verb
+    : (model.note ?? 'Unavailable');
+  const takeBtn = button(takeLabel, 'btn card-take', (event) => {
+    event?.stopPropagation();
+    if (!model.available) return;
+    onTake();
+  });
+  takeBtn.disabled = !model.available;
+  takeBtn.setAttribute(
+    'aria-label',
+    model.available ? `${verb} ${model.name}, ${price}` : `${model.name}: ${takeLabel}`,
+  );
 
-  const tilts = ['-1.35deg', '0.7deg', '1.25deg', '-0.9deg', '0.85deg', '-1.15deg'];
-  return {
-    close,
-    update(list: readonly { readonly model: CardModel | null; readonly index: number }[]) {
-      entries = list;
-      cards = [];
-      frontButtons = [];
-      backActions = [];
-      backCloseButtons = [];
-      const tiles = entries.map((entry, pos) => {
-        const model = entry.model;
-        if (!model) {
-          cards.push(null);
-          frontButtons.push(null);
-          backActions.push(null);
-          backCloseButtons.push(null);
-          return el('div', 'card card-empty is-joker', 'Sold');
-        }
-        const kind = { part: 'Part', relic: 'Relic', disc: 'Disc', stamp: 'Stamp' }[model.kind];
-        const editionClass = model.edition ? ` has-edition edition-${model.edition}` : '';
-        const card = el('div', `card card-${model.kind} is-joker${editionClass}`);
-        card.style.setProperty('--tilt', tilts[pos % tilts.length]!);
-        card.classList.toggle('is-unavailable', !model.available);
-
-        const flipper = el('div', 'card-flipper');
-
-        // Front face: floating price tag, name ABOVE bigger SVG artwork, vertical side rails.
-        const front = button('', 'card-face card-front', () => toggle(pos));
-        front.setAttribute('aria-expanded', 'false');
-        front.setAttribute(
-          'aria-label',
-          `${kind}: ${model.name}${model.editionName ? ` (${model.editionName} edition)` : ''}. Flip card for details.`,
-        );
-        const state = model.available ? '' : (model.note ?? 'Unavailable');
-        const price = model.price ? money(model.price) : 'Free';
-        const label = state && !state.startsWith('Need ') ? state : price;
-        front.setAttribute(
-          'aria-description',
-          [model.editionName, price, state].filter(Boolean).join(' · '),
-        );
-
-        const priceEl = el('span', model.price ? 'item-price' : 'item-price is-free', label);
-        const plate = el('span', 'card-name', model.name);
-        const stage = el('span', 'item-stage');
-        stage.append(itemArt(model.id));
-        if (model.edition && model.editionName) {
-          stage.append(el('span', `edition-tag edition-${model.edition}`, model.editionName));
-        }
-
-        const gloss = el('span', 'card-gloss');
-        gloss.setAttribute('aria-hidden', 'true');
-        const rail = el('span', 'joker-rail', kind.toUpperCase());
-        rail.setAttribute('aria-hidden', 'true');
-        const railMirror = el('span', 'joker-rail is-right', kind.toUpperCase());
-        railMirror.setAttribute('aria-hidden', 'true');
-        front.append(gloss, priceEl, rail, railMirror, plate, stage);
-
-        // Back face: title + edition tag, description text, and Buy/Take action button.
-        const back = el('div', 'card-face card-back');
-        back.addEventListener('click', (event) => {
-          if ((event.target as HTMLElement).closest('button')) return;
-          toggle(pos);
-        });
-        const backGloss = el('span', 'card-gloss');
-        backGloss.setAttribute('aria-hidden', 'true');
-        const backHead = el('div', 'card-back-head');
-        const backTitle = el('strong', 'card-back-title', model.name);
-        const flipBack = button('↺', 'card-back-close', (event) => {
-          event.stopPropagation();
-          toggle(pos);
-        });
-        flipBack.setAttribute('aria-label', `Flip ${model.name} back to front`);
-        backHead.append(backTitle, flipBack);
-
-        const backBody = el('div', 'card-back-body');
-        if (model.edition && model.editionName) {
-          backBody.append(el('span', `detail-edition edition-${model.edition}`, model.editionName));
-        }
-        const summary = el('p', 'card-back-summary', model.summary);
-        backBody.append(summary);
-
-        const buyPrice = model.price ? money(model.price) : 'free';
-        const verb = model.price ? 'Buy' : 'Take';
-        const action = button(
-          model.available ? `${verb} ${buyPrice}` : (model.note ?? 'Unavailable'),
-          'card-take',
-          (event) => {
-            event.stopPropagation();
-            selectedKey = null;
-            take(entry.index);
-          },
-        );
-        action.disabled = !model.available;
-        action.setAttribute(
-          'aria-label',
-          model.available
-            ? `${verb} ${model.name}, ${buyPrice}`
-            : `${model.name} · ${action.textContent}`,
-        );
-
-        back.append(backGloss, backHead, backBody, action);
-        flipper.append(front, back);
-        card.append(flipper);
-
-        cards.push(card);
-        frontButtons.push(front);
-        backActions.push(action);
-        backCloseButtons.push(flipBack);
-        return card;
-      });
-      node.replaceChildren(...tiles);
-      const stillPresent = entries.some((e) => e.model && cardKey(e) === selectedKey);
-      if (!stillPresent) selectedKey = null;
-      syncFlipped();
-    },
-  };
+  back.append(backHead, backBody, takeBtn);
+  flipper.append(front, back);
+  card.append(flipper);
+  return card;
 }
 
 /**
- * Balatro-inspired Workshop tabletop counter:
- * - Signboard header with SHOP emblem, round info, and payout pill.
- * - Top counter: vermilion Next Round + emerald Reroll + Undo column beside the 3 Free Green
- *   Draft Joker cards.
- * - Unified Rerollable Shop Joker Shelf: 6 full-color Balatro Joker cards mixing Parts (Green,
- *   occasionally carrying Foil/Lacquer/Gilt/Gold Leaf/Echo Seal/Steel editions), Discs (Cobalt),
- *   Relics (Yellow), and Stamps (Violet).
+ * The Balatro-style workshop counter: clean header with SHOP + current cash,
+ * free draft shelf and 6-card unified rerollable shop with 3D flip cards.
  */
 export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   const panel = el('section', 'workshop');
   panel.setAttribute('aria-label', 'Workshop');
 
   const sign = el('span', 'ws-sign', 'SHOP');
-  const heading = el('h2', 'ws-title');
+  const levelHeading = el('h2', 'ws-level');
   const titleLine = el('div', 'ws-title-line');
-  titleLine.append(sign, heading);
-  const brief = el('p', 'ws-brief');
-  const pay = el('div', 'ws-pay');
-  const headText = el('div', 'ws-head-text');
-  headText.append(titleLine, brief);
+  titleLine.append(sign, levelHeading);
+  const cashDisplay = el('div', 'ws-cash');
+  cashDisplay.setAttribute('aria-label', 'Current cash');
   const head = el('header', 'ws-head');
-  head.append(headText, pay);
+  head.append(titleLine, cashDisplay);
 
-  const scroll = el('div', 'ws-scroll');
-
-  // Top Balatro Counter: Left Action Column (Next Round, Reroll, Undo) beside Free Draft Jokers.
+  // Classic Balatro left action column: big Red START ROUND, Green Reroll ($3 -> $4 -> $5...), Undo.
   const start = button('Start', 'btn ws-start', () => handlers.onStart());
   const reroll = button('Reroll', 'btn ws-reroll', () => handlers.onReroll());
   const undo = button('Undo', 'btn ws-undo', () => handlers.onUndo());
@@ -272,20 +198,23 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   const draftTitle = el('h3', 'ws-bay-label');
   const draftRow = el('div', 'cards');
   const draftBay = el('div', 'ws-bay ws-draft-bay');
+  draftBay.id = 'ws-draft';
   draftBay.append(draftTitle, draftRow);
 
   const topCounter = el('div', 'ws-top-counter');
   topCounter.append(actionCol, draftBay);
 
-  // Unified Rerollable Shop Joker Shelf: Parts, Discs, Relics, and Stamps.
   const shopTitle = el('h3', 'ws-bay-label');
-  shopTitle.append('Shop', el('span', '', 'Parts · Discs · Relics · Seals'));
+  shopTitle.append('Shop');
   const shopRow = el('div', 'cards shop-unified');
   const shopBay = el('div', 'ws-bay ws-shop-bay');
+  shopBay.id = 'ws-shop';
   shopBay.append(shopTitle, shopRow);
 
-  scroll.append(topCounter, shopBay);
-  panel.append(head, scroll);
+  const shelves = el('div', 'ws-scroll');
+  shelves.append(topCounter, shopBay);
+
+  panel.append(head, shelves);
 
   // Placement bar
   const placeBar = el('section', 'place-bar');
@@ -311,19 +240,57 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   controls.append(select, place, cancel);
   placeBar.append(info, controls);
 
-  let socketKey = '';
-  const onInspect = () => {
-    for (const display of shelves) display.close();
-    handlers.onFlip();
-  };
-  const draftShelf = shelf(draftRow, handlers.onDraft, onInspect);
-  const shopShelf = shelf(shopRow, handlers.onShop, onInspect);
-  const shelves = [draftShelf, shopShelf];
+  let model: WorkshopModel | null = null;
+  let flippedKey: string | null = null;
+  const entriesOf = (shelf: ShelfId): Entry[] =>
+    (shelf === 'draft' ? (model?.draft ?? []) : (model?.shop ?? [])).map((m, index) => ({
+      model: m,
+      index,
+    }));
+
+  function syncFlipped(): void {
+    for (const card of panel.querySelectorAll<HTMLElement>('.card.is-joker[data-key]')) {
+      const isFlipped = flippedKey !== null && card.dataset.key === flippedKey;
+      card.classList.toggle('is-flipped', isFlipped);
+      card.querySelector('.card-front')?.setAttribute('aria-expanded', String(isFlipped));
+    }
+  }
+
+  function renderShelf(shelf: ShelfId, node: HTMLElement): void {
+    node.replaceChildren(
+      ...entriesOf(shelf).map((entry, pos) => {
+        const key = keyOf(shelf, entry);
+        const tile = cardTile(
+          entry.model,
+          pos,
+          key !== '' && key === flippedKey,
+          () => {
+            handlers.onFlip();
+            flippedKey = flippedKey === key ? null : key;
+            syncFlipped();
+          },
+          () => {
+            flippedKey = null;
+            (shelf === 'draft' ? handlers.onDraft : handlers.onShop)(entry.index);
+          },
+        );
+        if (key) tile.dataset.key = key;
+        return tile;
+      }),
+    );
+  }
+  function renderShelves(): void {
+    renderShelf('draft', draftRow);
+    renderShelf('shop', shopRow);
+  }
+
   panel.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
-    for (const display of shelves) display.close();
+    if (event.key !== 'Escape' || flippedKey === null) return;
+    flippedKey = null;
+    syncFlipped();
   });
 
+  let socketKey = '';
   const updatePlacing = (placing: PlacingModel): void => {
     swatch.replaceChildren(itemArt(placing.id));
     swatch.style.background = placing.colour;
@@ -352,22 +319,30 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
     panel,
     placeBar,
     updatePlacing,
-    update(model) {
-      heading.textContent = model.heading;
-      brief.textContent = model.brief;
-      pay.textContent = `+${money(model.pay)} pay`;
+    update(next) {
+      const fresh = !model || model.heading !== next.heading;
+      model = next;
+      levelHeading.textContent = next.heading;
+      cashDisplay.textContent = money(next.cash);
       draftTitle.replaceChildren(
         'Free draft',
-        el('span', '', model.draftTaken ? 'Claimed' : 'Pick 1'),
+        el('span', '', next.draftTaken ? 'Claimed' : 'Pick 1'),
       );
-      draftShelf.update(model.draft.map((m, index) => ({ model: m, index })));
-      shopShelf.update(model.shop.map((m, index) => ({ model: m, index })));
-      undo.disabled = !model.canUndo;
-      reroll.textContent = `Reroll ${money(model.rerollCost)}`;
-      reroll.disabled = !model.canReroll;
-      start.textContent = model.startLabel;
-
-      if (model.placing) updatePlacing(model.placing);
+      if (fresh) flippedKey = null;
+      if (
+        flippedKey &&
+        !(['draft', 'shop'] as const).some((s) =>
+          entriesOf(s).some((e) => keyOf(s, e) === flippedKey),
+        )
+      ) {
+        flippedKey = null;
+      }
+      renderShelves();
+      undo.disabled = !next.canUndo;
+      reroll.textContent = `Reroll ${money(next.rerollCost)}`;
+      reroll.disabled = !next.canReroll;
+      start.textContent = next.startLabel;
+      if (next.placing) updatePlacing(next.placing);
     },
   };
 }

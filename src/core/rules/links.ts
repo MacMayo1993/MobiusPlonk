@@ -1,0 +1,161 @@
+/**
+ * What a part placed on a socket would reach: the pegs it copies, pairs with, pulses or relays to,
+ * and its field. The placement preview draws this; the simulation uses the same helpers
+ * (`neighbourSockets`, `rightSocket`, `mirrorSocket`, `fieldStrength`), so the two always agree.
+ */
+
+import {
+  buildPegs,
+  edgeSockets,
+  mirrorSocket,
+  rightSocket,
+  type Cabinet,
+  type Peg,
+} from '../cabinet.ts';
+import { RESOLUTION } from '../content/rules.ts';
+import type { PartId } from '../content/parts.ts';
+import { defaultFacing, FACING_VECTORS, type Facing } from '../facing.ts';
+import { seamMagnetArrow, type Arrow } from './fields.ts';
+import { PART_BEHAVIOURS, type FieldSpec } from './parts.ts';
+
+const neighbourCache = new WeakMap<Cabinet, readonly (readonly Peg[])[]>();
+
+/** Pegs within the adjacency radius of each peg (itself excluded), by peg id. */
+export function neighbourTable(cabinet: Cabinet): readonly (readonly Peg[])[] {
+  let table = neighbourCache.get(cabinet);
+  if (!table) {
+    const pegs = buildPegs(cabinet);
+    const r2 = RESOLUTION.adjacencyRadius * RESOLUTION.adjacencyRadius;
+    table = pegs.map((a) =>
+      pegs.filter((b) => {
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        return b.id !== a.id && dx * dx + dy * dy < r2;
+      }),
+    );
+    neighbourCache.set(cabinet, table);
+  }
+  return table;
+}
+
+/** Pegs a Chain Bell, Furnace, Keystone or Quotient Peg on `pegId` counts as beside it. */
+export function neighbourSockets(cabinet: Cabinet, pegId: number): readonly Peg[] {
+  return neighbourTable(cabinet)[pegId] ?? [];
+}
+
+/**
+ * The peg a Relay on `peg` passes a pulse to for a disc moving along `gravityDir`: the nearer of
+ * the two in the next row; on a tie both are candidates (the disc's heading picks one).
+ */
+export function relayReceivers(cabinet: Cabinet, peg: Peg, gravityDir: 1 | -1): Peg[] {
+  const row = peg.row + gravityDir;
+  let best: Peg[] = [];
+  let bestD = Infinity;
+  for (const next of neighbourSockets(cabinet, peg.id)) {
+    if (next.row !== row) continue;
+    const d = Math.abs(next.x - peg.x);
+    if (d < bestD) {
+      best = [next];
+      bestD = d;
+    } else if (d === bestD) best.push(next);
+  }
+  return best;
+}
+
+export type LinkRole = 'source' | 'pair' | 'receiver' | 'neighbour';
+
+export interface PlacementLink {
+  readonly pegId: number;
+  readonly role: LinkRole;
+}
+
+export interface PlacementPreview {
+  readonly links: readonly PlacementLink[];
+  /** A Tracing or Mirror Peg: the part it would play as, or null when it plays its own fallback. */
+  readonly copies?: PartId | null;
+  /** The socket it copies from, for a copier. */
+  readonly sourceId?: number;
+  /** A Keystone: parts beside it once placed. */
+  readonly neighbourParts?: number;
+  /** A field part: where it pulls (cabinet units, peg-relative) and which way. */
+  readonly field?: { readonly spec: FieldSpec; readonly arrow: Arrow };
+  /** A Seam Magnet: the way a touch throws the disc (toward the nearer rail, upward). */
+  readonly kick?: Arrow;
+}
+
+/**
+ * The preview for `part` going onto `sockets` (the first is the one chosen; a pair names both),
+ * judged on the board as it will be after the placement replaces whatever is there.
+ */
+export function placementPreview(
+  cabinet: Cabinet,
+  placements: ReadonlyMap<number, PartId>,
+  sockets: readonly number[],
+  part: PartId,
+  facing?: ReadonlyMap<number, Facing>,
+): PlacementPreview {
+  const pegs = buildPegs(cabinet);
+  const pegId = sockets[0];
+  const peg = pegId === undefined ? undefined : pegs[pegId];
+  if (!peg) return { links: [] };
+  const after = new Map(placements);
+  for (const id of sockets) after.set(id, part);
+  const near = (role: LinkRole): PlacementLink[] =>
+    neighbourSockets(cabinet, peg.id).map((p) => ({ pegId: p.id, role }));
+  const behaviour = PART_BEHAVIOURS[part];
+
+  if (behaviour.copies) {
+    const source =
+      behaviour.copies === 'right' ? rightSocket(cabinet, peg) : mirrorSocket(cabinet, peg);
+    const copied = source.id === peg.id ? undefined : after.get(source.id);
+    const copies = copied && !PART_BEHAVIOURS[copied].uncopyable ? copied : null;
+    return {
+      links: source.id === peg.id ? [] : [{ pegId: source.id, role: 'source' }],
+      copies,
+      sourceId: source.id,
+    };
+  }
+  if (behaviour.field) {
+    const arrow =
+      part === 'seamMagnet'
+        ? seamMagnetArrow(cabinet, peg)
+        : FACING_VECTORS[facing?.get(peg.id) ?? defaultFacing(cabinet, peg)]!;
+    return {
+      links: [],
+      field: { spec: behaviour.field, arrow },
+      ...(part === 'seamMagnet' ? { kick: { x: -arrow.x, y: -1 } } : {}),
+    };
+  }
+  switch (part) {
+    case 'wormholePair': {
+      const mate = mirrorSocket(cabinet, peg);
+      return { links: mate.id === peg.id ? [] : [{ pegId: mate.id, role: 'pair' }] };
+    }
+    case 'stitchPair': {
+      const edges = edgeSockets(cabinet, peg.row);
+      return {
+        links: (edges ?? [])
+          .filter((p) => p.id !== peg.id)
+          .map((p) => ({ pegId: p.id, role: 'pair' })),
+      };
+    }
+    case 'relay': {
+      const receivers = relayReceivers(cabinet, peg, 1);
+      if (cabinet.gravityFollowsFace) receivers.push(...relayReceivers(cabinet, peg, -1));
+      return { links: receivers.map((p) => ({ pegId: p.id, role: 'receiver' })) };
+    }
+    case 'keystone':
+      return {
+        links: near('neighbour'),
+        neighbourParts: neighbourSockets(cabinet, peg.id).filter((p) => after.has(p.id)).length,
+      };
+    case 'chainBell':
+    case 'furnace':
+    case 'quotientPeg':
+      return { links: near('neighbour') };
+    case 'crucible':
+      return { links: peg.col > 0 ? [{ pegId: peg.id - 1, role: 'source' }] : [] };
+    default:
+      return { links: [] };
+  }
+}

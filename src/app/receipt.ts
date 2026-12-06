@@ -148,11 +148,8 @@ export function sharesOf(
         },
       ];
     case 'cross': {
-      const source = event.special
-        ? { id: `disc:${event.special}`, label: DISCS[event.special].name, colour: '#9db6ef' }
-        : event.bankShot
-          ? partSource('bankShot')
-          : SEAM;
+      // The crossing carries the disc design for playback. Its reward comes from the seam.
+      const source = event.bankShot ? partSource('bankShot') : SEAM;
       return [{ source, ops, cash }];
     }
     case 'relic':
@@ -171,7 +168,21 @@ export function sharesOf(
       const source = event.copyStamp
         ? { id: 'disc:carbonCopy', label: DISCS.carbonCopy.name, colour: '#9db6ef' }
         : BINS;
-      return [{ source, ops, cash }];
+      const rewards = ops.slice();
+      const bonus: Share[] = [];
+      if (event.jackpotCollected)
+        bonus.push({ source: partSource('jackpotPeg'), ops: rewards.splice(-1), cash: 0 });
+      if (event.discBonus)
+        bonus.unshift({
+          source: {
+            id: `disc:${event.discBonus}`,
+            label: DISCS[event.discBonus].name,
+            colour: '#9db6ef',
+          },
+          ops: rewards.splice(-1),
+          cash: 0,
+        });
+      return [{ source, ops: rewards, cash }, ...bonus];
     }
   }
 }
