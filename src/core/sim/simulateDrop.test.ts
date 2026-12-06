@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildPegs, chuteX, PROTOTYPE_CABINET, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
 import { PART_IDS, PARTS, type PartId } from '../content/parts.ts';
+import { PHYSICS } from '../content/physics.ts';
 import { RELIC_IDS } from '../content/relics.ts';
 import type { DropResult, Face } from '../events.ts';
 import { deriveSeed } from '../rng.ts';
@@ -293,12 +294,32 @@ describe('simulateDrop', () => {
     expect(rate(2)).toBeLessThan(0.55);
   });
 
-  it('caps runaway drops and still settles once', () => {
-    for (const result of sample) {
-      expect(result.ticks).toBeLessThanOrEqual(20 * 120 + 1);
-      expect(result.stats.contacts).toBeLessThanOrEqual(256);
-      expect(result.ledger.filter((e) => e.kind === 'settle')).toHaveLength(1);
+  it.each([
+    ['splitterPrism', 'contacts'],
+    ['springCup', 'time'],
+  ] as const)('settles every disc once when %s reaches the %s cap', (part, reason) => {
+    const cabinet = STARTER_CABINET;
+    const result = simulateDrop({
+      cabinet,
+      placements: new Map(buildPegs(cabinet).map((peg) => [peg.id, part])),
+      x: chuteX(cabinet, 0),
+      discs: 6,
+      seed: 0,
+    });
+    expect(result.ledger.filter((e) => e.kind === 'cap')).toEqual([
+      { kind: 'cap', reason, tick: result.ticks },
+    ]);
+    if (reason === 'contacts') {
+      expect(result.stats.contacts).toBe(800);
+      expect(result.ticks).toBeLessThanOrEqual(60 * PHYSICS.tickHz);
+    } else {
+      expect(result.ticks).toBe(60 * PHYSICS.tickHz + 1);
+      expect(result.stats.contacts).toBeLessThan(800);
     }
+    const landed = result.ledger.filter((e) => e.kind === 'bin').map((e) => e.discId);
+    expect(landed.length).toBe(result.tracks.length);
+    expect(new Set(landed)).toEqual(new Set(result.tracks.map((track) => track.discId)));
+    expect(result.ledger.filter((e) => e.kind === 'settle')).toHaveLength(1);
   });
 });
 
