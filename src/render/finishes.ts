@@ -11,14 +11,7 @@ export function specialFinish(
 }
 
 export function trackFinish(track: DiscTrack, tick: number, base?: number): ChipFinish | undefined {
-  if (
-    track.negadiscFrom !== undefined &&
-    tick >= track.negadiscFrom &&
-    (track.groundedAt === undefined ||
-      tick < track.groundedAt ||
-      (track.recapturedAt !== undefined && tick >= track.recapturedAt))
-  )
-    return NEGA_FINISH;
+  if (track.negadisc?.some((spell) => tick >= spell.from && tick < spell.until)) return NEGA_FINISH;
   if (!track.special || base === NEGA_FINISH) return base;
   const mark = track.marks?.findLast((change) => change.tick <= tick)?.value;
   return specialFinish(track.special, mark);

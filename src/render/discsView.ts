@@ -4,7 +4,7 @@ import type { ChipFinish } from './finishes.ts';
 import { SLAB_Z, type CabinetFrame } from './coords.ts';
 import { brassMaterial } from './materials.ts';
 import type { Prefs } from './prefs.ts';
-import { FACE_GLOW, NEGA_FINISH, NEGADISC_FINISH, PALETTE, TIER_FINISHES } from './palette.ts';
+import { FACE_GLOW, NEGA_FINISH, NEGADISC_FINISH, TIER_FINISHES } from './palette.ts';
 import { chipFaceTexture, chipRimTexture, glowTexture } from './textures.ts';
 
 /** Height of a disc's centre above the board face, in world units. */
@@ -61,14 +61,18 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
 
   const rimTexture = chipRimTexture();
   rimTexture.repeat.set(1, 1);
+  // Chips are moulded clay-composite under a thin lacquer: a satin body with a sharper coat over
+  // it. They used to light themselves (an emissive copy of their own print), which flattened
+  // them into stickers that looked the same in light and shade. Now only the scene lights them,
+  // and the print is embossed (its own luminance as a bump map), so inserts and marks stand
+  // proud of the face and catch light at their edges.
   const rim = new THREE.MeshPhysicalMaterial({
     map: rimTexture,
-    roughness: 0.3,
-    clearcoat: 1,
-    clearcoatRoughness: 0.1,
-    emissive: 0xffffff,
-    emissiveMap: rimTexture,
-    emissiveIntensity: 0.06,
+    bumpMap: rimTexture,
+    bumpScale: 0.6,
+    roughness: 0.48,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.14,
   });
   const enamel = (
     face: Face,
@@ -80,12 +84,11 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     const texture = chipFaceTexture(face, ring, solid, design, mark);
     return new THREE.MeshPhysicalMaterial({
       map: texture,
-      roughness: 0.34,
-      clearcoat: 1,
-      clearcoatRoughness: 0.06,
-      emissive: 0xffffff,
-      emissiveMap: texture,
-      emissiveIntensity: solid ? 0.02 : 0.08,
+      bumpMap: texture,
+      bumpScale: 0.8,
+      roughness: 0.46,
+      clearcoat: 0.6,
+      clearcoatRoughness: 0.12,
     });
   };
   interface Skin {
@@ -119,14 +122,14 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
       rim: def.solid
         ? new THREE.MeshPhysicalMaterial({
             color: def.solid,
-            roughness: 0.3,
-            clearcoat: 1,
-            clearcoatRoughness: 0.1,
+            roughness: 0.46,
+            clearcoat: 0.6,
+            clearcoatRoughness: 0.12,
           })
         : rim,
-      bezel: new THREE.MeshStandardMaterial({
+      bezel: new THREE.MeshPhysicalMaterial({
         color: def.metal,
-        metalness: 0.9,
+        metalness: 1,
         roughness: def.roughness,
         emissive: def.glow > 0 ? glow : new THREE.Color(def.metal).multiplyScalar(0.2),
         emissiveIntensity: def.glow > 0 ? def.glow : 0.1,
@@ -137,7 +140,8 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
   };
   // GDD art direction: a bright nick on one rim, so the roll and the turn are visible.
   const nickGeometry = new THREE.BoxGeometry(r * 0.12, r * 0.1, half * 2.05);
-  const nick = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  // A white ceramic inlay, lit like everything else: flat unlit white read as a hole in the chip.
+  const nick = new THREE.MeshPhysicalMaterial({ color: 0xf4f1ea, roughness: 0.35, clearcoat: 0.6 });
 
   const shadowed = (mesh: THREE.Mesh): THREE.Mesh => {
     mesh.castShadow = true;
@@ -147,10 +151,10 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
   const washerFace = new THREE.RingGeometry(r * 0.48, inner, 48);
   const innerWall = new THREE.CylinderGeometry(r * 0.48, r * 0.48, lip * 2, 48, 1, true);
   innerWall.rotateX(Math.PI / 2);
-  const washerMetal = new THREE.MeshStandardMaterial({
-    color: 0xd2a24e,
-    metalness: 0.75,
-    roughness: 0.33,
+  const washerMetal = new THREE.MeshPhysicalMaterial({
+    color: 0xe0b867,
+    metalness: 1,
+    roughness: 0.32,
     side: THREE.DoubleSide,
   });
   return (finish) => {
@@ -203,9 +207,8 @@ export interface DiscsView {
 }
 
 const TRAIL_POINTS = 24;
-/** The soft shadow a chip throws on the glass, tinted a little by the face showing. */
-const SHADOW = new THREE.Color(PALETTE.ink);
-const scratchColour = new THREE.Color();
+/** The soft shadow a chip throws on the glass. */
+const SHADOW = new THREE.Color(0x050506);
 /** A frame-to-frame jump longer than this is a cut (seam crossing), not motion. */
 const CUT = 1;
 
@@ -434,14 +437,11 @@ export function createDiscsView(
       for (const entry of pool.values()) {
         const target = entry.turns * Math.PI;
         entry.object.rotation.y = Math.min(target, entry.object.rotation.y + FLIP_SPEED * dt);
-        // The light follows whichever face is turned towards the player.
-        const facing: Face = Math.cos(entry.object.rotation.y) >= 0 ? 0 : 1;
+        // A real shadow is the absence of light, not a colour: it stays neutral. (A banked chip's
+        // gold glow is a signal, not a shadow, and keeps its colour.)
         if (entry.banked) entry.halo.material.color.setHex(0xffc32d);
-        else
-          entry.halo.material.color
-            .copy(SHADOW)
-            .lerp(scratchColour.setHex(FACE_GLOW[facing]), 0.25);
-        entry.halo.material.opacity = entry.banked ? 0.85 : 0.3;
+        else entry.halo.material.color.copy(SHADOW);
+        entry.halo.material.opacity = entry.banked ? 0.85 : 0.42;
         if (!entry.live || entry.resting || entry.hidden || prefs.reducedMotion) continue;
         const { points } = entry.trail;
         const head = points[0];

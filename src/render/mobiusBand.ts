@@ -246,9 +246,12 @@ export function createMobiusBand(
   const lines = tunnelTexture();
   // Each side is enamel in its face colour, with the track lines printed in white.
   const sideMaterial = (face: Face, side: THREE.Side): THREE.MeshStandardMaterial =>
-    new THREE.MeshStandardMaterial({
+    // Enamel under a light lacquer, like the chips, so the band and the discs are one material.
+    new THREE.MeshPhysicalMaterial({
       color: FACE_COLORS[face],
-      roughness: 0.55,
+      roughness: 0.45,
+      clearcoat: 0.4,
+      clearcoatRoughness: 0.2,
       metalness: 0,
       emissive: 0xffffff,
       emissiveMap: lines,

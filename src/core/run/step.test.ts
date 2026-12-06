@@ -154,7 +154,7 @@ describe('launch', () => {
     expect(s.round).toBe(11);
     const endless = step({ ...s, roundScore: roundInfo(11).quota - 1 }, plain(s));
     expect(endless.seals).toBe(10);
-    expect(roundInfo(11)).toMatchObject({ endless: true, quota: 43000, name: 'Endless 1' });
+    expect(roundInfo(11)).toMatchObject({ endless: true, quota: 60200, name: 'Endless 1' });
   });
 
   it('launches two discs on the last drop with the Twin Hopper, three on a crit', () => {

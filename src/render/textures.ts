@@ -43,6 +43,75 @@ function colourTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   return texture;
 }
 
+/** A greyscale map (roughness, bump): sampled as data, not colour. */
+function dataTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+/**
+ * Turning marks for lathe-made metal: rows of slightly different roughness, one per pass of the
+ * tool. On a LatheGeometry v runs along the profile, so the rows become concentric rings on
+ * flat faces and fine grooves round the barrel, which is how a turned pin catches light.
+ * `base` is the mean roughness the material will scale (the map multiplies `roughness`).
+ */
+export function turnedRoughnessTexture(): THREE.CanvasTexture {
+  const [canvas, g] = surface(64, 1024);
+  const random = grain(0x7a11);
+  for (let y = 0; y < 1024; y++) {
+    // Mostly 0.88–1, with the odd rougher scratch ring: fine enough to read as a finish, not as
+    // contour lines.
+    const v = 0.88 + random() * 0.12 + (random() < 0.02 ? 0.1 : 0);
+    const shade = Math.round(Math.min(1, v) * 255);
+    g.fillStyle = `rgb(${shade},${shade},${shade})`;
+    g.fillRect(0, y, 64, 1);
+  }
+  return dataTexture(canvas);
+}
+
+/**
+ * Brushed metal: fine streaks along one direction with a little cross-scatter, for flat brass
+ * stock (blades, lips, inlays). Multiplies `roughness`.
+ */
+export function brushedRoughnessTexture(): THREE.CanvasTexture {
+  const [canvas, g] = surface(256, 256);
+  g.fillStyle = 'rgb(205,205,205)';
+  g.fillRect(0, 0, 256, 256);
+  const random = grain(0xb125);
+  for (let i = 0; i < 1400; i++) {
+    const y = random() * 256;
+    const shade = Math.round(150 + random() * 105);
+    g.fillStyle = `rgba(${shade},${shade},${shade},0.55)`;
+    g.fillRect(random() * 256 - 64, y, 40 + random() * 200, 1);
+  }
+  return dataTexture(canvas);
+}
+
+/**
+ * A powder-coat or bead-blasted grain: tiny lumps at a scale under a millimetre, used as a bump
+ * map so a matte black surface has a texture to catch light on without any added sheen.
+ */
+export function powderCoatTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const [canvas, g] = surface(size, size);
+  g.fillStyle = 'rgb(128,128,128)';
+  g.fillRect(0, 0, size, size);
+  const random = grain(0x90d3);
+  for (let i = 0; i < 9000; i++) {
+    const shade = Math.round(90 + random() * 80);
+    g.fillStyle = `rgba(${shade},${shade},${shade},0.6)`;
+    const r = 0.6 + random() * 1.4;
+    g.beginPath();
+    g.arc(random() * size, random() * size, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  return dataTexture(canvas);
+}
+
 /** Surface and glow colours of the two faces, as CSS. */
 const FACE_CSS: Record<Face, { base: string; deep: string; light: string }> = {
   0: { base: '#1f5ae0', deep: '#0b2a7a', light: '#6fa2ff' },
@@ -301,9 +370,12 @@ export function chipFaceTexture(
   const c = size / 2;
   const [canvas, g] = surface(size, size);
   const colours = solid ? { light: '#34343c', base: solid, deep: '#000000' } : FACE_CSS[face];
-  const body = g.createRadialGradient(c * 0.8, c * 0.7, 0, c, c, c);
-  body.addColorStop(0, colours.light);
-  body.addColorStop(0.45, colours.base);
+  // Flat enamel. The highlight used to be painted in (light at upper left, dark at the rim), so
+  // every chip carried the same fixed shine whatever the light did: the look of a sticker. The
+  // renderer lights it now; only a thin darkening where the face meets the bezel stays.
+  const body = g.createRadialGradient(c, c, 0, c, c, c);
+  body.addColorStop(0, colours.base);
+  body.addColorStop(0.9, colours.base);
   body.addColorStop(1, colours.deep);
   g.fillStyle = body;
   g.beginPath();

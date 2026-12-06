@@ -109,7 +109,7 @@ describe('hazards', () => {
     };
   };
 
-  it('a Rift halves the multiplier and ejects the same disc through the seam to a bin', () => {
+  it('a Rift costs nothing on touch and ejects the same disc through the seam to a bin', () => {
     const { peg, results } = run('rift', 2, 2);
     let captures = 0;
     for (const r of results) {
@@ -119,23 +119,24 @@ describe('hazards', () => {
       const hit = events(r, 'contact').find((e) => e.pegId === peg.id)!;
       expect(hit.hazard).toBe('rift');
       expect(hit.part).toBeNull();
-      expect(hit.ops).toEqual([
-        { kind: 'mulMult', factorMilli: HAZARDS.rift.params.multFactorMilli },
-      ]);
+      expect(hit.ops).toEqual([]);
       expect(eject).toHaveLength(1);
       const capture = eject[0]!;
       const track = r.tracks[0]!;
-      expect(track.negadiscFrom).toBe(capture.tick);
+      const [spell] = track.negadisc!;
+      expect(spell!.from).toBe(capture.tick);
       expect(track.xs[capture.tick]).toBe(peg.x);
       expect(track.ys[capture.tick]).toBe(peg.y);
-      expect(events(r, 'cross').some((e) => e.tick > capture.tick && e.negadisc)).toBe(true);
+      // The spell runs a fixed time from the crossing back in, wherever the dive began.
+      const back = events(r, 'cross').find((e) => e.tick > capture.tick && e.negadisc)!;
+      expect(spell!.until).toBe(back.tick + HAZARDS.rift.params.negaTicks);
       expect(events(r, 'bin')).toHaveLength(1);
       expect(events(r, 'bin')[0]!.discId).toBe(capture.discId);
     }
     expect(captures).toBeGreaterThan(results.length / 4);
   });
 
-  it('keeps the other disc positive and debits only events after ejection', () => {
+  it('turns only the ejecta’s scores during its spell into losses, on the one tally', () => {
     const peg = pegAt(2, 2);
     const r = simulateDrop({
       cabinet,
@@ -147,24 +148,32 @@ describe('hazards', () => {
     });
     const [capture] = events(r, 'eject');
     expect(capture).toBeDefined();
-    expect(r.tracks.filter((t) => t.negadiscFrom !== undefined)).toHaveLength(1);
-    let earned = START_TALLY;
-    let debit = START_TALLY;
+    const dark = r.tracks.filter((t) => t.negadisc !== undefined);
+    expect(dark).toHaveLength(1);
+    const spell = dark[0]!.negadisc![0]!;
+    let tally = START_TALLY;
+    let darkScores = 0;
     for (const event of r.ledger) {
       if (!('after' in event)) continue;
-      if (event.discId === capture!.discId && event.tick > capture!.tick) {
-        debit = applyOps(debit, event.ops);
-      } else {
-        earned = applyOps(earned, event.ops);
+      tally = applyOps(tally, event.ops);
+      const inSpell =
+        event.discId === capture!.discId && event.tick >= spell.from && event.tick < spell.until;
+      if (!inSpell) continue;
+      darkScores += event.ops.length;
+      for (const op of event.ops) {
+        if (op.kind === 'addChips') expect(op.chips).toBeLessThanOrEqual(0);
+        if (op.kind === 'addMult') expect(op.milli).toBeLessThanOrEqual(0);
+        if (op.kind === 'mulMult') expect(op.factorMilli).toBeLessThanOrEqual(1000);
       }
     }
+    expect(darkScores).toBeGreaterThan(0);
     expect(events(r, 'bin')).toHaveLength(2);
-    expect(r.finalTally).toEqual({ ...earned, rift: debit });
-    expect(r.settlement.payout).toBe(settle(earned).payout - settle(debit).payout);
-    expect(r.settlement.payout).toBe(-43);
+    expect(r.finalTally).toEqual(tally);
+    expect(r.settlement.payout).toBe(settle(tally).payout);
+    // A Rift can cost a drop its points, never take it below zero.
+    expect(r.settlement.payout).toBeGreaterThanOrEqual(0);
   });
-
-  it('gives a splitter twin born from a negadisc the same finish and scoring side', () => {
+  it('gives a splitter twin born from a negadisc the rest of its parent’s spell', () => {
     const peg = pegAt(2, 2);
     const r = simulateDrop({
       cabinet,
@@ -174,12 +183,11 @@ describe('hazards', () => {
       seed: 0,
     });
     const twin = r.tracks[1]!;
-    expect(twin.negadiscFrom).toBe(twin.startTick);
-    expect(twin.startTick).toBeGreaterThan(r.tracks[0]!.negadiscFrom!);
+    const parent = r.tracks[0]!.negadisc!.at(-1)!;
+    // The twin is dark from birth until its parent's spell ends.
+    expect(twin.negadisc).toEqual([{ from: twin.startTick, until: parent.until }]);
+    expect(twin.startTick).toBeGreaterThan(parent.from);
     expect(events(r, 'bin')).toHaveLength(2);
-    expect(r.finalTally.chips).toBe(
-      events(r, 'contact').find((e) => e.hazard === 'rift')!.after.chips,
-    );
   });
 
   it('Rust and Leech Pegs take chips and multiplier, never below zero', () => {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import {
   AIM,
@@ -25,7 +26,7 @@ import { SLAB_Z, type CabinetFrame } from './coords.ts';
 import { CHIP_GROW, DISC_Z } from './discsView.ts';
 import { createPegFlares } from './fx/pegFlares.ts';
 import { createPegMarks, type PegMark } from './fx/pegMarks.ts';
-import { brassMaterial, caseMaterial } from './materials.ts';
+import { brassMaterial, caseMaterial, steelMaterial } from './materials.ts';
 import {
   FACE_GLOW,
   HAZARD_COLORS,
@@ -292,7 +293,8 @@ export function createCabinetView(
   const capWidth = boardWidth + 2 * RAIL_HOUSING;
   const caseDepth = CASE_FRONT - CASE_BACK;
   const caseZ = (CASE_FRONT + CASE_BACK) / 2;
-  const capGeometry = new THREE.BoxGeometry(capWidth, CASE_RIM, caseDepth);
+  // Moulded parts have radiused edges; a box's knife edges are what make a model read as CG.
+  const capGeometry = new RoundedBoxGeometry(capWidth, CASE_RIM, caseDepth, 3, 0.025);
   const inlayGeometry = new THREE.BoxGeometry(capWidth, 0.014, 0.012);
   for (const sign of [1, -1]) {
     const cap = shadowed(new THREE.Mesh(capGeometry, casePlate), true);
@@ -317,7 +319,13 @@ export function createCabinetView(
 
   // Rails: enamel housings with an inked groove down the inner face. The groove is where a disc
   // leaves the board for the band, and it flares in the face colour when one goes through.
-  const housingGeometry = new THREE.BoxGeometry(RAIL_HOUSING, boardHeight + 0.32, caseDepth);
+  const housingGeometry = new RoundedBoxGeometry(
+    RAIL_HOUSING,
+    boardHeight + 0.32,
+    caseDepth,
+    3,
+    0.025,
+  );
   const slotGeometry = new THREE.PlaneGeometry(0.03, boardHeight);
   const haloGeometry = new THREE.PlaneGeometry(0.9, boardHeight);
   // Sample only the glow texture's middle row: a horizontal falloff the full height of the rail.
@@ -347,7 +355,9 @@ export function createCabinetView(
     metalness: 0,
     roughness: 0.05,
     transparent: true,
-    opacity: 0.14,
+    // Clear glass is read from its reflections, not from a veil: at 0.14 the pane laid a white
+    // film over the whole board, lifting every black and flattening every highlight.
+    opacity: 0.05,
     clearcoat: 1,
     clearcoatRoughness: 0.03,
     ior: 1.5,
@@ -417,24 +427,27 @@ export function createCabinetView(
     [0.82, crownZ * 0.74],
     [1, crownZ * 0.8],
     [1, crownZ * 0.93],
-    [0.88, crownZ],
-    [0, crownZ],
+    [0.9, crownZ],
+    // A shallow dome on the head, so its highlight moves across it as the camera sways rather
+    // than the whole flat face lighting at once.
+    [0.6, crownZ * 1.03],
+    [0, crownZ * 1.045],
   ];
   const postGeometry = new THREE.LatheGeometry(
     profile.map(([r, h]) => new THREE.Vector2(r! * capRadius, h!)),
-    40,
+    48,
   );
   postGeometry.rotateX(Math.PI / 2);
   // The pins have their own metal: steel, tinted back to brass per instance where a peg carries
   // something. The cap inlay and the bin blades keep the shared brass.
-  const pinMetal = brassMaterial();
+  const pinMetal = steelMaterial();
   pinMetal.color.setHex(PIN_STEEL);
   const posts = shadowed(new THREE.InstancedMesh(postGeometry, pinMetal, pegs.length));
   // The transparent glass doesn't receive shadow maps. Lay the posts' soft shadows
   // down and right, away from the stage key, in one draw call for the whole board.
   const shadows = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(1, 1),
-    wash(0x3a2a18, 0.52, shadowTexture()),
+    wash(0x050506, 0.5, shadowTexture()),
     pegs.length,
   );
   shadows.renderOrder = 12;
@@ -451,11 +464,15 @@ export function createCabinetView(
   const jewels = shadowed(
     new THREE.InstancedMesh(
       jewelGeometry,
+      // Enamel jewels: glossy, with a glassier specular than paint so they catch pin-point
+      // highlights the way a cabochon does.
       new THREE.MeshPhysicalMaterial({
         color: 0xffffff,
-        roughness: 0.15,
+        roughness: 0.18,
+        ior: 1.6,
+        specularIntensity: 1,
         clearcoat: 1,
-        clearcoatRoughness: 0.04,
+        clearcoatRoughness: 0.03,
       }),
       pegs.length,
     ),
@@ -695,7 +712,9 @@ export function createCabinetView(
   // floor: the colour lives in the glass, and a landing lights it from inside.
   const binWidth = len(playWidth(cabinet) / cabinet.bins.length);
   const bins: Record<BinRow, Bin[]> = { top: [], bottom: [] };
-  const reflection = wash(0xffffff, 0.85, slabReflectionTexture());
+  // The painted diagonal streaks are a cartoon's shorthand for glass. Kept only as a faint
+  // window reflection; the glass reads from its real specular and transmission now.
+  const reflection = wash(0xffffff, 0.22, slabReflectionTexture());
   const addBinRow = (row: BinRow, specs: readonly BinSpec[], top: number, bottom: number): void => {
     const height = len(bottom - top);
     const centreY = toWorld(0, (top + bottom) / 2).y;
@@ -737,10 +756,22 @@ export function createCabinetView(
       const light = BIN_LIGHT[bin.effect.kind];
       // Carried most of the way to the payout colour: at 0.56 every cell was the same pale
       // tint, and the label in a deeper shade of that tint vanished into it.
+      // Coloured glass, not a pastel film: the colour comes from absorption through the cell's
+      // thickness (attenuation), so it is deeper where the glass is thicker and the board shows
+      // through it, with a clear specular on the face.
+      const tint = new THREE.Color(0xc0e8ea).lerp(new THREE.Color(light), 0.82);
       const tile = new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color(0xc0e8ea).lerp(new THREE.Color(light), 0.82),
+        color: tint,
+        metalness: 0,
+        roughness: 0.06,
+        transmission: 0.55,
+        thickness: 0.2,
+        ior: 1.5,
+        attenuationColor: new THREE.Color(light),
+        attenuationDistance: 0.35,
+        specularIntensity: 1,
         clearcoat: 1,
-        roughness: 0.12,
+        clearcoatRoughness: 0.04,
         transparent: true,
         opacity: BIN_REST,
         depthWrite: false,

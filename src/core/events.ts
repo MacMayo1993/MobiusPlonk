@@ -155,13 +155,15 @@ export interface DiscTrack {
   readonly special?: DiscId;
   readonly marks?: readonly { tick: number; value: number }[];
   readonly groundedAt?: number;
-  readonly recapturedAt?: number;
   readonly bankChanges?: readonly { tick: number; active: boolean }[];
   readonly discId: number;
   /** Tick of the first sample; sample i is at tick `startTick + i`. */
   readonly startTick: number;
-  /** Absolute tick when the Rift finish starts, including inherited splitter twins. */
-  readonly negadiscFrom?: number;
+  /**
+   * A Rift's dark spells, absolute ticks, `until` exclusive: from the eject through the dive
+   * and the timed spell after it, including those inherited by splitter twins.
+   */
+  readonly negadisc?: readonly { readonly from: number; readonly until: number }[];
   readonly xs: Float32Array;
   readonly ys: Float32Array;
   readonly faces: Uint8Array;
