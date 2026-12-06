@@ -788,7 +788,6 @@ function main(): void {
     if (playing === 'run') {
       if (event.kind === 'contact' && event.jackpot)
         liveJackpots[event.jackpot.bin] = event.jackpot.total;
-      if (event.kind === 'bin' && event.jackpotCollected) delete liveJackpots[event.bin];
     }
     if ('after' in event) tally = event.after;
     if (skipping && event.kind === 'fling' && event.spring) view.holdSpring(event.pegId, false);

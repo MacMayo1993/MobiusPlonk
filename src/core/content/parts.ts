@@ -5,6 +5,8 @@
  * changes stay in this file. Multipliers are in thousandths.
  */
 
+import { TALLY_CAP } from './rules.ts';
+
 /**
  * How often a part turns up in the draft and the shop (RARITY_WEIGHTS). Multiplying parts are
  * rare: if they were common, every build would converge on them.
@@ -383,8 +385,8 @@ export const PARTS = {
     price: 5,
     rarity: 'uncommon',
     summary:
-      'Hit → +10 chips in the nearest blue bottom bin, up to +100. Land there to collect this round.',
-    params: { charge: 10, cap: 100 },
+      'Each hit raises the nearest blue bottom bin by +10 chips. Every landing there pays its new value for the rest of the run.',
+    params: { charge: 10, cap: TALLY_CAP.chips },
   },
   shadowPeg: {
     name: 'Shadow Peg',

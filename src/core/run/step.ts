@@ -94,7 +94,6 @@ function enterWorkshop(state: RunState): RunState {
   return {
     ...state,
     phase: 'workshop',
-    ...(state.boardMemory?.jackpots ? { boardMemory: { ...state.boardMemory, jackpots: {} } } : {}),
     cash: state.cash + pay,
     // The round's hazards go with it.
     hazards: [],
@@ -628,7 +627,6 @@ export function step(state: RunState, command: Command): StepResult {
           round: workshop.nextRound,
           boardMemory: {
             ...(state.boardMemory ?? EMPTY_BOARD),
-            ...(state.boardMemory?.jackpots ? { jackpots: {} } : {}),
             lit: [],
             grounded: false,
           },
