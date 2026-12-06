@@ -1161,7 +1161,6 @@ export function createCabinetView(
     idleHalo.visible = !meterActive;
   };
   const beamLength = len(cabinet.binTop - cabinet.launchY);
-  const beamTopExtend = len(cabinet.launchY - (cabinet.topBins?.top ?? 0) + 76);
   const beamMaterial = wash(FACE_GLOW[0], 0.22, beamTexture());
   const beamRest = new THREE.Color(FACE_GLOW[0]);
   const beam = new THREE.Mesh(
@@ -1174,13 +1173,8 @@ export function createCabinetView(
   idleHalo.renderOrder = 30;
   const idle = new THREE.Group();
   idle.add(...idleDiscs, beam, idleHalo);
-  const syncBeamGeometry = (): void => {
-    const totalLen = meterActive ? beamLength + beamTopExtend : beamLength;
-    beam.scale.y = totalLen / beamLength;
-    beam.position.set(0, (meterActive ? beamTopExtend : 0) / 2 - beamLength / 2, 0.003 - DISC_Z);
-  };
+  beam.position.set(0, -beamLength / 2, 0.003 - DISC_Z);
   placeIdleDiscs();
-  syncBeamGeometry();
   idleHalo.position.z = 0.004 - DISC_Z;
   root.add(idle);
   // Two brass guide rails form an open throat directly above the release point.
@@ -1306,11 +1300,10 @@ export function createCabinetView(
     },
     setMeter(zones) {
       meterActive = zones !== null;
-      // The Contract drop bar now lives directly above the cabinet with the chip riding on it,
-      // so hide the duplicate in-board meter & chip and extend the aim beam up to the top chip.
+      // The Contract draws one continuous guide from the HUD chip over the cabinet.
       meter.visible = false;
       placeIdleDiscs();
-      syncBeamGeometry();
+      beam.visible = !meterActive;
       if (!zones) return;
       meterMaterial.map?.dispose();
       meterMaterial.map = meterTexture(zones, AIM.span);

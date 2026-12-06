@@ -53,7 +53,7 @@ export interface Hud {
   readonly dropSlot: HTMLElement;
   update(model: HudModel): void;
   /** Play the combined A+B+D Crit (+1) burst across the Glass Bridge and Drop bar. */
-  playCrit(atFrac: number): void;
+  playCrit(): void;
   /** Name what just scored, under the tally; a multiplier punches the Mult cell. Null clears. */
   showSource(chips: readonly SourceChip[] | null, multiplies?: boolean): void;
   /** After a drop: the sources it was built on, best first, and a button for the full receipt. */
@@ -315,7 +315,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
 
   return {
     dropSlot,
-    playCrit(atFrac) {
+    playCrit() {
       // D1: Kinetic bridge punch + sequential golden highlight wave through Chips × Mult = Payout
       bridge.classList.remove('is-crit-punch');
       void bridge.offsetWidth;
@@ -330,8 +330,8 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
 
       const bRect = bridge.getBoundingClientRect();
       const dRect = dropSlot.getBoundingClientRect();
-      const clamped = Math.max(0.04, Math.min(0.96, atFrac));
-      const cx = dRect.left - bRect.left + dRect.width * clamped;
+      const marker = dropSlot.querySelector('.meter-run')!.getBoundingClientRect();
+      const cx = marker.left - bRect.left;
       const cy = dRect.top - bRect.top + dRect.height * 0.5;
       const sparks = Array.from({ length: 16 }, (_, i) => {
         const ang = -Math.PI * 0.12 - ((i + 0.5) / 16) * Math.PI * 0.76;

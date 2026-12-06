@@ -26,8 +26,9 @@ export interface AimHandlers {
 export interface AimBar {
   readonly element: HTMLElement;
   update(model: AimModel): void;
-  /** Move the meter's marker (every frame while it sweeps) and show the zone under it. */
-  setMeterAt(at: number, zone: MeterZoneKind | null): void;
+  setZone(zone: MeterZoneKind | null): void;
+  /** Guide coordinates projected from the cabinet into viewport CSS pixels. */
+  positionGuide(left: number, right: number, x: number, bottom: number): void;
 }
 
 const ZONE_TEXT: Record<MeterZoneKind, string> = { crit: '+1', red: '−' };
@@ -166,8 +167,18 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
       drop.classList.toggle('is-skip', next.action === 'skip');
       label();
     },
-    setMeterAt(at, next) {
-      run.style.transform = `translateX(${(at / AIM.span) * 100}%)`;
+    positionGuide(left, right, x, bottom) {
+      const rect = meter.getBoundingClientRect();
+      const origin = rect.left + meter.clientLeft;
+      zones.style.left = `${left - origin}px`;
+      zones.style.width = `${right - left}px`;
+      run.style.transform = `translateX(${x - origin}px)`;
+      run.style.setProperty(
+        '--guide-length',
+        `${Math.max(0, bottom - rect.top - rect.height / 2)}px`,
+      );
+    },
+    setZone(next) {
       if (next === zone) return;
       zone = next;
       label();
