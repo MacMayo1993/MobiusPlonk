@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {
   DISCS,
   RELICS,
-  STAMPS,
+  splitStampReward,
   type Cabinet,
   type Face,
   type LedgerEvent,
@@ -254,18 +254,23 @@ export function createDirector(options: DirectorOptions): Director {
           (event.part !== null && event.part !== 'blackHole') || event.hazard !== undefined;
         // A strike knocks the peg away from the disc; a pass through an open peg does not.
         const knock = event.passed ? undefined : (discs.positionOf(event.discId) ?? undefined);
-        const goldCash = event.stamp === 'goldLeaf' ? STAMPS.goldLeaf.params.cash : 0;
-        if (goldCash && !calm) popups.goldHit(view.pegPosition(event.pegId), goldCash);
-        if (event.rim && !goldCash) {
+        const split = event.stamp ? splitStampReward(event.stamp, event.ops, event.cash) : null;
+        const stamp =
+          split && (split.reward.ops.length || split.reward.cash) ? event.stamp : undefined;
+        const tint = stamp ? STAMP_COLORS[stamp] : undefined;
+        const at = view.pegPosition(event.pegId);
+        if (stamp && split && !calm)
+          popups.stampHit(at, stamp, split.reward.ops, split.reward.cash);
+        if (event.rim && !stamp) {
           view.glintSteel(event.pegId, event.face, event.rim);
           if (!calm) popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
           break;
         }
         view.flashPeg(
           event.pegId,
-          goldCash ? 1.6 : calm ? (part ? 0.65 : 0.24) : part ? 1.5 : 1,
+          stamp ? 1.6 : calm ? (part ? 0.65 : 0.24) : part ? 1.5 : 1,
           calm ? undefined : knock,
-          goldCash ? STAMP_COLORS.goldLeaf : undefined,
+          tint,
         );
         if (calm) {
           sparks(contactPoint(event.pegId, event.discId), FACE_GLOW[event.face], part ? 6 : 3, 0.8);
@@ -280,9 +285,9 @@ export function createDirector(options: DirectorOptions): Director {
           if (!prefs.reducedMotion) particles.ring(at, zAxis, FACE_GLOW[event.face], 0.22);
         } else {
           const at = contactPoint(event.pegId, event.discId);
-          sparks(at, view.pegGlow(event.pegId), part ? 20 : 7, part ? 1.8 : 1.1);
+          sparks(at, tint ?? view.pegGlow(event.pegId), part ? 20 : 7, part ? 1.8 : 1.1);
         }
-        popups.score(view.pegPosition(event.pegId), event.ops, event.cash - goldCash);
+        popups.score(at, split?.base.ops ?? event.ops, split?.base.cash ?? event.cash);
         if (event.echoed) {
           popups.word(view.pegPosition(event.pegId).clone(), 'Echo ×2', 'popup-cross');
           if (!prefs.reducedMotion) {
@@ -318,13 +323,14 @@ export function createDirector(options: DirectorOptions): Director {
       }
       case 'stamp': {
         // A Steel stamp nothing touched pays at the end: the untouched pin rings once.
-        view.flashPeg(event.pegId, 1.2);
+        view.flashPeg(event.pegId, 1.2, undefined, STAMP_COLORS[event.stamp]);
         const at = view
           .pegPosition(event.pegId)
           .clone()
           .setZ(DISC_Z + 0.05);
         if (!prefs.reducedMotion) particles.ring(at, zAxis, STAMP_COLORS[event.stamp], 0.3);
-        if (!calm) popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
+        if (!calm)
+          popups.stampHit(view.pegPosition(event.pegId), event.stamp, event.ops, event.cash);
         break;
       }
       case 'shatter': {

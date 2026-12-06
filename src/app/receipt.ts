@@ -17,6 +17,7 @@ import {
   PARTS,
   RELICS,
   settle,
+  splitStampReward,
   STAMPS,
   START_TALLY,
   type DropResult,
@@ -94,19 +95,10 @@ export function sharesOf(
           label: STAMPS[stamp].name,
           colour: css(STAMP_COLORS[stamp]),
         };
-        if (stamp === 'echoSeal') {
-          const half = Math.floor(ops.length / 2);
-          own = ops.slice(0, half);
-          ownCash = Math.floor(cash / 2);
-          shares.push({ source, ops: ops.slice(half), cash: cash - ownCash });
-        } else if (stamp === 'goldLeaf') {
-          const leaf = Math.min(cash, STAMPS.goldLeaf.params.cash);
-          ownCash = cash - leaf;
-          shares.push({ source, ops: [], cash: leaf });
-        } else {
-          own = ops.slice(0, -1);
-          shares.push({ source, ops: ops.slice(-1), cash: 0 });
-        }
+        const { base, reward } = splitStampReward(stamp, ops, cash);
+        own = base.ops;
+        ownCash = base.cash;
+        shares.push({ source, ...reward });
       }
       if (event.echoed) {
         const half = Math.floor(own.length / 2);
