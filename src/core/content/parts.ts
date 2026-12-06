@@ -196,7 +196,8 @@ export const PARTS = {
     name: 'Abacus Peg',
     price: 5,
     rarity: 'common',
-    summary: 'Hit → +3 chips per scoring contact this drop, including this one.',
+    summary:
+      'Hit → bank 3 chips per scoring contact so far this drop. Pay this peg’s full bank and keep it for the run.',
     params: { chipsPerContact: 3 },
   },
   tallyPeg: {

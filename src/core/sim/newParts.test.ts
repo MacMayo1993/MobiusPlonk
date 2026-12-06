@@ -324,6 +324,32 @@ describe('rarity', () => {
   });
 });
 
+describe('Abacus Peg', () => {
+  it('tracks separate banks through a round clear, save and next launch', () => {
+    const initial: RunState = {
+      ...startContract(3),
+      placements: [
+        { pegId: 0, part: 'abacusPeg' },
+        { pegId: 1, part: 'abacusPeg' },
+      ],
+      roundScore: 499,
+    };
+    const launch = { type: 'launch', at: 40 } as const;
+    const shop = step(initial, launch).state;
+    expect(shop.phase).toBe('workshop');
+    expect(shop.boardMemory?.pegs).toEqual({ 0: 18, 1: 54 });
+    const resumed = decodeRun(encodeRun(shop))!;
+    const next = step(step(resumed, { type: 'leaveWorkshop' }).state, launch);
+    const hits = events(next.drop!, 'contact').filter((hit) => hit.part === 'abacusPeg');
+    expect(hits[0]).toMatchObject({
+      pegId: 0,
+      pegMemory: 21,
+      ops: [{ kind: 'addChips', chips: 21 }],
+    });
+    expect(next.state.boardMemory?.pegs).toEqual({ 0: 21, 1: 54 });
+  });
+});
+
 describe('Jackpot Peg', () => {
   const peg = pegAt(0, 1);
   const placements = new Map<number, PartId>([[peg.id, 'jackpotPeg']]);

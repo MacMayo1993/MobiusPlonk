@@ -4,7 +4,7 @@
  */
 
 import { PARTS, type PartId } from '../content/parts.ts';
-import { PLAIN_PEG, RESOLUTION } from '../content/rules.ts';
+import { PLAIN_PEG, RESOLUTION, TALLY_CAP } from '../content/rules.ts';
 import type { Face } from '../events.ts';
 import { mulMilli } from '../fixed.ts';
 import type { ContactContext, PulseContext } from './contexts.ts';
@@ -73,6 +73,10 @@ const { emberPeg, climber, lantern, evenPeg, oddPeg } = PARTS;
 const { mobiusKnot, antipode, glassPeg, duskLamp, fusePeg } = PARTS;
 const { echoChamber, relay, tracingPeg, mirrorPeg, crucible, sugarPeg, tollPeg } = PARTS;
 const { twoFacedPeg, wormholePair, quotientPeg, shadowPeg } = PARTS;
+
+function abacusValue(stored: number, contacts: number): number {
+  return Math.min(TALLY_CAP.chips, stored + abacusPeg.params.chipsPerContact * contacts);
+}
 
 /** Set bits in a slab mask. */
 export function slabCount(mask: number): number {
@@ -332,10 +336,12 @@ export const PART_BEHAVIOURS: Record<PartId, PartBehaviour> = {
   },
   abacusPeg: {
     onContact(ctx) {
-      ctx.addChips(abacusPeg.params.chipsPerContact * ctx.contacts);
+      const value = abacusValue(ctx.pegMemory, ctx.contacts);
+      ctx.setPegMemory(value);
+      ctx.addChips(value);
     },
     onPulse(ctx) {
-      ctx.addChips(scaled(abacusPeg.params.chipsPerContact * ctx.contacts, ctx));
+      ctx.addChips(scaled(abacusValue(ctx.pegMemory, ctx.contacts), ctx));
     },
   },
   tallyPeg: {
