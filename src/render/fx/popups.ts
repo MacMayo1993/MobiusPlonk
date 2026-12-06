@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { formatMilli, type ScoreOp } from '../../core/index.ts';
+import { formatMilli, STAMPS, type StampId, type ScoreOp } from '../../core/index.ts';
+import { STAMP_COLORS } from '../palette.ts';
 import type { Prefs } from '../prefs.ts';
 
 /**
@@ -17,8 +18,8 @@ export interface Popups {
     big?: boolean,
     shoot?: 'up' | 'down',
   ): void;
-  /** One cash award below the struck peg, separate from its score above. */
-  goldHit(at: THREE.Vector3, cash: number): void;
+  /** Show the triggered stamp’s own reward below its peg. */
+  stampHit(at: THREE.Vector3, stamp: StampId, ops: readonly ScoreOp[], cash: number): void;
   /** A short word over the board (e.g. a seam crossing). */
   word(at: THREE.Vector3, text: string, className: string, colour?: string): void;
   /** The drop's total, struck large when the last chip lands. A negadisc's takes. */
@@ -30,6 +31,32 @@ const MAX_LIVE = 28;
 const LIFETIME_MS = 1100;
 /** The drop total stays up longer: it is the drop's verdict. Matches `popup-slam` in CSS. */
 const TOTAL_LIFETIME_MS = 1800;
+
+/** Keep operation order and thousandth precision when an Echo Seal repeats a compound reward. */
+export function stampRewardText(ops: readonly ScoreOp[], cash: number): string {
+  const terms: string[] = [];
+  const signed = (n: number) => (n < 0 ? '−' : '+');
+  const milli = (n: number) => formatMilli(n, n % 10 === 0 ? 2 : 3);
+  let last = '';
+  let count = 0;
+  for (const op of ops) {
+    const term =
+      op.kind === 'addChips'
+        ? `${signed(op.chips)}${Math.abs(op.chips)} chips`
+        : op.kind === 'addMult'
+          ? `${signed(op.milli)}${milli(Math.abs(op.milli))} mult`
+          : `×${milli(op.factorMilli)} mult`;
+    if (term === last) {
+      terms[terms.length - 1] = `${term} (${++count}×)`;
+    } else {
+      terms.push(term);
+      last = term;
+      count = 1;
+    }
+  }
+  if (cash) terms.push(`${signed(cash)}$${Math.abs(cash)}`);
+  return terms.join(' · ');
+}
 
 export function createPopups(prefs: Prefs): Popups {
   const root = new THREE.Group();
@@ -103,24 +130,32 @@ export function createPopups(prefs: Prefs): Popups {
         cls,
       );
     },
-    goldHit(at, cash) {
+    stampHit(at, stamp, ops, cash) {
       if (!prefs.popups) return;
       // Give simultaneous rewards at the same peg distinct baselines, including in reduced motion.
       const lanes = new Set(
         live
           .filter((o) => o.position.x === at.x && o.position.y === at.y)
-          .map((o) => o.element.firstElementChild?.getAttribute('data-gold-lane')),
+          .map((o) => o.element.firstElementChild?.getAttribute('data-stamp-lane')),
       );
       let lane = 0;
       while (lanes.has(String(lane))) lane++;
       add(
         at,
         (node) => {
-          node.dataset.goldLane = String(lane);
-          node.style.setProperty('--gold-lane', String(lane));
-          node.append(span(`+$${cash}`, 'popup-gold-cash'));
+          node.dataset.stampLane = String(lane);
+          node.style.setProperty('--stamp-lane', String(lane));
+          node.dataset.stamp = stamp;
+          node.title = STAMPS[stamp].name;
+          node.style.setProperty(
+            '--stamp-colour',
+            `#${STAMP_COLORS[stamp].toString(16).padStart(6, '0')}`,
+          );
+          // Bias the label inboard, so compound rewards remain visible on a phone.
+          node.style.left = at.x < 0 ? '40%' : at.x > 0 ? '-40%' : '0';
+          node.append(span(stampRewardText(ops, cash), 'popup-stamp-reward'));
         },
-        'popup-gold-hit',
+        'popup-stamp-hit',
       );
     },
     word(at, text, className, colour) {

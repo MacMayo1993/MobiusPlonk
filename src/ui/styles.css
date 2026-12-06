@@ -1283,23 +1283,23 @@ body[data-phase='workshop'] .bin-label {
     0 0 14px rgb(23 154 98 / 0.6);
 }
 
-/* Gold Leaf rewards sit below the peg; its normal score still rises above it. */
-.popup-gold-hit {
+/* Stamp rewards sit below the peg; its normal score still rises above it. */
+.popup-stamp-hit {
   position: relative;
-  top: calc(17px + var(--gold-lane, 0) * 16px);
-  animation-name: popup-gold-hit;
+  top: calc(17px + var(--stamp-lane, 0) * 16px);
+  animation-name: popup-stamp-hit;
 }
 
-.popup .popup-gold-cash {
+.popup .popup-stamp-reward {
   padding: 2px 5px;
-  color: #ffe598;
-  background: #30210f;
-  border: 1px solid #b68a39;
+  color: var(--stamp-colour);
+  background: color-mix(in srgb, #0c1017 90%, var(--stamp-colour));
+  border: 1px solid color-mix(in srgb, #0c1017 35%, var(--stamp-colour));
   border-radius: 5px;
   font: 700 0.82rem/1 var(--mono);
 }
 
-@keyframes popup-gold-hit {
+@keyframes popup-stamp-hit {
   from {
     opacity: 1;
     transform: scale(1.12);
