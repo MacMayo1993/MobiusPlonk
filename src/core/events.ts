@@ -15,7 +15,7 @@ import type { Side } from './cabinet.ts';
 import type { HazardId } from './content/hazards.ts';
 import type { PartId } from './content/parts.ts';
 import type { RelicId } from './content/relics.ts';
-import type { StampId } from './content/stamps.ts';
+import { STAMPS, type StampId } from './content/stamps.ts';
 import type { BoardMemory } from './run/state.ts';
 import type { DiscId } from './content/discs.ts';
 import type { DropTally, ScoreOp, Settlement } from './scoring.ts';
@@ -185,6 +185,24 @@ export type LedgerEvent =
       readonly tick: number;
       readonly physicalCrossings: number;
     });
+
+/** The stamp scores last on a contact. Split the recorded ops after any dark-disc reversal. */
+export function splitStampReward(stamp: StampId, ops: readonly ScoreOp[], cash: number) {
+  let cut = ops.length;
+  let stampCash = 0;
+  if (stamp === 'echoSeal') {
+    cut = Math.floor(ops.length / 2);
+    stampCash = cash - Math.floor(cash / 2);
+  } else if (stamp === 'goldLeaf') {
+    stampCash = Math.min(cash, STAMPS.goldLeaf.params.cash);
+  } else {
+    cut = Math.max(0, ops.length - 1);
+  }
+  return {
+    base: { ops: ops.slice(0, cut), cash: cash - stampCash },
+    reward: { ops: ops.slice(cut), cash: stampCash },
+  };
+}
 
 /** Disc state per simulation tick, for playback. Render-only, so Float32 is fine. */
 export interface DiscTrack {

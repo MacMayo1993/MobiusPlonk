@@ -8,7 +8,7 @@
 
 import { buildPegs, cabinetById, edgeSockets, mirrorSocket, type Cabinet } from '../cabinet.ts';
 import { BOSS_PLAN } from '../content/bosses.ts';
-import { ECONOMY, ROUNDS, sealsForRound } from '../content/contract.ts';
+import { ECONOMY, ROUNDS, stageQuota, sealsForRound } from '../content/contract.ts';
 import { DISCS, type DiscId } from '../content/discs.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
 import { RELICS } from '../content/relics.ts';
@@ -58,7 +58,7 @@ export type Command =
   | { readonly type: 'continueEndless' };
 
 /** What a launch did to the Contract, for the presentation to announce. */
-export type LaunchOutcome = 'continue' | 'cleared' | 'won' | 'lost';
+export type LaunchOutcome = 'continue' | 'stage' | 'cleared' | 'won' | 'lost';
 
 export interface StepResult {
   readonly state: RunState;
@@ -99,6 +99,7 @@ function enterWorkshop(state: RunState): RunState {
     hazards: [],
     workshop: {
       nextRound,
+      purchases: 0,
       pay,
       draft: draftOffers(state.seed, nextRound, state.placements),
       draftTaken: false,
@@ -121,6 +122,7 @@ function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
     placements: state.placements,
     relics: state.relics,
     draftTaken: workshop.draftTaken,
+    ...(workshop.purchases === undefined ? {} : { purchases: workshop.purchases }),
     ...(workshop.shopOffers !== undefined ? { shopOffers: workshop.shopOffers } : {}),
     shopRelics: workshop.shopRelics,
     shopPart: workshop.shopPart,
@@ -189,7 +191,16 @@ function launch(state: RunState, stop: number): StepResult {
       cashEarned: state.stats.cashEarned + drop.cashEarned,
     },
   };
-  if (played.roundScore >= info.quota) {
+  if (played.roundScore >= stageQuota(info.quota, state.round, state.stage, state.extraSockets)) {
+    if (state.stage === 1 || state.stage === 2) {
+      const stage = state.stage === 1 ? 2 : 3;
+      return {
+        state: { ...played, stage, roundScore: 0, dropsLeft: dropsForRound(state.relics, stage) },
+        drop,
+        aim,
+        outcome: 'stage',
+      };
+    }
     const seals = sealsForRound(state.round);
     const { state: melted, melted: meltedParts } = meltCrucibles({
       ...played,
@@ -406,6 +417,26 @@ export function facingName(state: RunState, pegId: number): string | null {
 }
 
 export function step(state: RunState, command: Command): StepResult {
+  const w = state.workshop;
+  if (w?.purchases === undefined) return applyCommand(state, command);
+  const paidPlacement = command.type === 'place' && w.pending && w.pending.source !== 'draft';
+  const buying = command.type.startsWith('buy') || paidPlacement;
+  if ((buying || command.type === 'reroll') && w.purchases >= ECONOMY.paidPicks)
+    return reject(state, 'Both shop picks are used');
+  const result = applyCommand(state, command);
+  if (buying && !result.rejected && result.state.phase === 'workshop' && result.state.workshop) {
+    return {
+      ...result,
+      state: {
+        ...result.state,
+        workshop: { ...result.state.workshop, purchases: w.purchases + 1 },
+      },
+    };
+  }
+  return result;
+}
+
+function applyCommand(state: RunState, command: Command): StepResult {
   const workshop = state.workshop;
   switch (command.type) {
     case 'launch':
@@ -609,6 +640,7 @@ export function step(state: RunState, command: Command): StepResult {
           workshop: {
             ...workshop,
             draftTaken: last.draftTaken,
+            ...(last.purchases === undefined ? {} : { purchases: last.purchases }),
             ...(last.shopOffers !== undefined ? { shopOffers: last.shopOffers } : {}),
             shopRelics: last.shopRelics,
             shopPart: last.shopPart,
@@ -631,7 +663,8 @@ export function step(state: RunState, command: Command): StepResult {
             grounded: false,
           },
           roundScore: 0,
-          dropsLeft: dropsForRound(state.relics),
+          stage: 1,
+          dropsLeft: dropsForRound(state.relics, 1),
           dropIndex: 0,
           hazards: plantHazards(
             state.seed,

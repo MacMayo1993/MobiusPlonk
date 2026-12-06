@@ -56,6 +56,27 @@ Still to come, roughly in order of impact:
 - **Hazards as holes in the picture.** A Rift cut through to the sky behind the board; a Black
   Hole as an eclipse.
 
+### Contract stages (rules 0.23.0)
+
+Each level has three separately scored stages. Opening gives two drops to reach 25% of
+the level target, Raise gives three for 60%, and Showdown gives four for 100%.
+Extra Token adds a drop to each stage. Cash, board growth and the run score carry forward.
+Only Showdown pays the level reward, melts Crucible neighbours and opens the workshop.
+
+The level target is its base quota multiplied by 1 + 0.08 per completed standard level
+(up to 1.72×) and by the starting Mint load. Each occupied starting socket beyond the
+cabinet's starter count adds 15% to the load factor, capped at 4×. Buying more parts during
+the Contract keeps the starting load factor. Endless uses all three stages too.
+
+Each workshop offers one free draft and two paid items. Rerolling keeps the remaining
+picks. Canceling placement preserves a pick, and undoing a purchase refunds it.
+An existing save finishes its current round or shop under its previous terms.
+
+### Gold Leaf (rules 0.22.0)
+
+Gold Leaf pays $1 on every scoring hit, including repeat hits on the same peg in one drop.
+The same rule applies to parts that come stamped from the shop.
+
 ### Split Disc and late-round hazards (rules 0.18.0)
 
 The $5 Split Disc forks on a blue-to-red rail crossing. Both discs rise, collide and score

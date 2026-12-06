@@ -11,9 +11,12 @@ import {
   PARTS,
   RELICS,
   roundInfo,
+  stageQuota,
+  STAGES,
   ROUND_RULES,
   ROUNDS,
   shopOfferPrice,
+  socketsFor,
   stampMap,
   STAMPS,
   type BossId,
@@ -37,7 +40,7 @@ import {
   STAMP_COLORS,
 } from '../render/palette.ts';
 import type { SocketMark } from '../render/cabinetView.ts';
-import { money, score } from '../ui/dom.ts';
+import { compactScore, money, score } from '../ui/dom.ts';
 import type { HudModel, RelicChip, RuleBadge } from '../ui/hud.ts';
 import type { EndModel, StatRow } from '../ui/screens.ts';
 import type { CardModel, PlacingModel, SocketOption, WorkshopModel } from '../ui/workshop.ts';
@@ -160,7 +163,7 @@ export function hudModel({
       plateOf: '',
       plateLabel: 'Workshop',
       title: next.name,
-      quota: next.quota,
+      quota: stageQuota(next.quota, next.number, 1, run.extraSockets),
       roundScore: 0,
       quotaLabel: 'Next quota',
       dropsLeft: null,
@@ -176,17 +179,15 @@ export function hudModel({
   }
   const info = roundInfo(run.round, run.seed);
   return {
-    plate: info.endless ? `E${run.round - ROUNDS.length}` : `R${run.round}`,
+    plate: `${info.endless ? 'E' + (run.round - ROUNDS.length) : 'R' + run.round}${run.stage ? '.' + run.stage : ''}`,
     plateOf: info.endless ? 'endless' : `of ${ROUNDS.length}`,
-    plateLabel: info.endless
-      ? `Endless round ${run.round - ROUNDS.length}`
-      : `Round ${run.round} of ${ROUNDS.length}`,
+    plateLabel: `${info.endless ? 'Endless ' + (run.round - ROUNDS.length) : 'Round ' + run.round + ' of ' + ROUNDS.length}${run.stage ? ', stage ' + run.stage + ' of 3' : ''}`,
     title: info.name,
-    quota: info.quota,
+    quota: stageQuota(info.quota, run.round, run.stage, run.extraSockets),
     roundScore: run.roundScore,
     quotaLabel: 'Quota',
     dropsLeft: run.dropsLeft,
-    dropsTotal: dropsForRound(run.relics),
+    dropsTotal: dropsForRound(run.relics, run.stage),
     cash: run.cash,
     tally,
     nega,
@@ -291,6 +292,25 @@ export function candidateSockets(cabinet: Cabinet, part: PartId): number[] {
   return ids;
 }
 
+/** Both ends of a paired installation contribute to its replacement warning. */
+function replacedPartNames(
+  cabinet: Cabinet,
+  part: PartId,
+  pegId: number,
+  placements: ReadonlyMap<number, PartId>,
+): string[] {
+  const targets =
+    part === 'stitchPair' || part === 'wormholePair'
+      ? (socketsFor(cabinet, part, pegId) ?? [])
+      : [pegId];
+  const names = new Set<string>();
+  for (const id of targets) {
+    const existing = placements.get(id);
+    if (existing) names.add(PARTS[existing].name);
+  }
+  return [...names];
+}
+
 export function socketMarks(
   cabinet: Cabinet,
   part: PartId,
@@ -298,7 +318,7 @@ export function socketMarks(
 ): SocketMark[] {
   return candidateSockets(cabinet, part).map((pegId) => ({
     pegId,
-    occupied: placements.has(pegId),
+    occupied: replacedPartNames(cabinet, part, pegId, placements).length > 0,
   }));
 }
 
@@ -317,8 +337,8 @@ function socketOptions(
         : part === 'wormholePair'
           ? `Row ${peg.row + 1}, pegs ${peg.col + 1} and ${last + 1 - peg.col} of ${last + 1}`
           : `Row ${peg.row + 1}, peg ${peg.col + 1} of ${last + 1}`;
-    const existing = placements.get(pegId);
-    return { pegId, label: existing ? `${where}: replaces ${PARTS[existing].name}` : where };
+    const names = replacedPartNames(cabinet, part, pegId, placements);
+    return { pegId, label: names.length ? `${where}: replaces ${names.join(' + ')}` : where };
   });
 }
 
@@ -418,18 +438,23 @@ export function workshopModel(
   const rerollCost = ECONOMY.rerollCost + w.rerolls;
   return {
     heading: next.endless ? next.name : `Level ${w.nextRound} - ${next.name}`,
-    brief: next.boss
-      ? `Quota ${score(next.quota)} · ${BOSSES[next.boss].summary}`
-      : next.rule
-        ? `Quota ${score(next.quota)} · ${next.brief}`
-        : `Quota ${score(next.quota)}`,
+    brief: ([1, 2, 3] as const)
+      .map(
+        (stage) =>
+          `${STAGES[stage].name} ${compactScore(stageQuota(next.quota, next.number, stage, run.extraSockets))}`,
+      )
+      .join(' · '),
     pay: w.pay,
     cash: run.cash,
     draft,
     draftTaken: w.draftTaken,
-    shop,
+    shop:
+      w.purchases === ECONOMY.paidPicks
+        ? shop.map((card) => card && { ...card, available: false, note: 'No picks left' })
+        : shop,
     rerollCost,
-    canReroll: shopping && run.cash >= rerollCost,
+    picksLeft: w.purchases === undefined ? null : ECONOMY.paidPicks - w.purchases,
+    canReroll: shopping && run.cash >= rerollCost && w.purchases !== ECONOMY.paidPicks,
     canUndo: shopping && w.undo.length > 0,
     startLabel: `${run.loadedDisc ? DISCS[run.loadedDisc].name + ' · ' : ''}Start ${next.endless ? next.name : `Round ${w.nextRound}`}`,
     placing,
@@ -481,8 +506,8 @@ export function endModel(run: RunState): EndModel {
   if (run.phase === 'won') {
     return {
       won: true,
-      headline: 'Run complete',
-      detail: `${run.roundsCleared} rounds cleared in ${run.stats.drops} drops. The board is yours to push further.`,
+      headline: 'Victory',
+      detail: `Contract cleared in ${run.stats.drops} ${run.stats.drops === 1 ? 'drop' : 'drops'}.`,
       stats,
       hint: null,
       canEndless: true,
@@ -491,7 +516,7 @@ export function endModel(run: RunState): EndModel {
   return {
     won: false,
     headline: info.endless ? 'Endless run over' : 'Run lost',
-    detail: `${roundTitle(run.round, run.seed)}:${score(run.roundScore)} of ${score(info.quota)}.`,
+    detail: `${roundTitle(run.round, run.seed)}${run.stage ? ' · ' + STAGES[run.stage].name : ''} · ${score(run.roundScore)} of ${score(stageQuota(info.quota, run.round, run.stage, run.extraSockets))}.`,
     stats,
     hint: hintFor(run),
     canEndless: false,
@@ -524,6 +549,8 @@ export function savedSummary(run: RunState): string {
   if (run.phase === 'won') return 'Run complete · Endless awaits';
   const round = run.workshop ? run.workshop.nextRound : run.round;
   const title = roundTitle(round, run.seed);
-  const where = run.workshop ? `Workshop before ${title}` : title;
+  const where = run.workshop
+    ? `Workshop before ${title}`
+    : title + (run.stage ? ` · ${STAGES[run.stage].name}` : '');
   return `${where} · ${money(run.cash)}`;
 }

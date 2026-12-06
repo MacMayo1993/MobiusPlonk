@@ -104,8 +104,11 @@ describe('orientation parts', () => {
 });
 
 describe('chips engines', () => {
-  it('Abacus Peg pays 3 chips per contact so far', () => {
-    expect(hit('abacusPeg', {}, { contacts: 7 }).chips).toBe(21);
+  it('Abacus banks each hit’s contact bonus and pays the new total on either face', () => {
+    const first = hit('abacusPeg', {}, { contacts: 7 });
+    expect(first).toMatchObject({ chips: 21, memory: 21 });
+    const next = hit('abacusPeg', { face: 1 }, { contacts: 2, pegMemory: first.memory! });
+    expect(next).toMatchObject({ chips: 27, memory: 27 });
   });
 
   it('Tally Peg grows on cobalt and is wiped by vermilion', () => {

@@ -1,7 +1,7 @@
 import {
   DISCS,
   DISC_IDS,
-  ECONOMY,
+  stageQuota,
   HAZARD_IDS,
   HAZARD_PLAN,
   HAZARDS,
@@ -202,9 +202,12 @@ function rulesSection(): HTMLElement {
   );
   item(
     'Rounds',
-    `You have ${ECONOMY.dropsPerRound} drops to hit the quota. Beat round ${ROUNDS.length} to unlock Endless.`,
+    `Clear Opening, Raise and Showdown with 2, 3 and 4 drops respectively. Each stage starts at zero. Each starting socket above the starter board adds 15% to all targets, up to 4×. Beat round ${ROUNDS.length} to unlock Endless.`,
   );
-  item('Workshop', 'Draft one free part. Buy extras. Tap a peg to install.');
+  item(
+    'Workshop',
+    'After Showdown, draft one free part and buy up to two items. Rerolls change the shelf and keep your remaining picks.',
+  );
   const keys = el('div', 'help-item');
   keys.append(el('h3', '', 'Keys'));
   const list = el('dl', 'keys');
@@ -258,10 +261,20 @@ function hazardsSection(colours: CodexColours): HTMLElement {
 
 function roundsSection(): HTMLElement {
   const list = el('ol', 'round-list');
-  ROUNDS.forEach((round) => {
+  list.setAttribute('aria-label', 'Base quotas for Opening, Raise and Showdown');
+  ROUNDS.forEach((round, i) => {
     const item = el('li', 'round-item');
     const head = el('div', 'codex-name');
-    head.append(el('span', '', round.name), el('span', 'codex-price', score(round.quota)));
+    head.append(
+      el('span', '', round.name),
+      el(
+        'span',
+        'codex-price',
+        ([1, 2, 3] as const)
+          .map((stage) => score(stageQuota(round.quota, i + 1, stage)))
+          .join(' / '),
+      ),
+    );
     item.append(head, el('p', '', round.brief));
     list.append(item);
   });
@@ -508,7 +521,8 @@ export interface EndHandlers {
 
 export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
   const body = el('div', `modal-body end end-${model.won ? 'won' : 'lost'}`);
-  body.append(el('p', 'end-headline', model.headline), el('p', 'end-detail', model.detail));
+  if (!model.won) body.append(el('p', 'end-headline', model.headline));
+  body.append(el('p', 'end-detail', model.detail));
   body.append(statGrid(model.stats));
   if (model.hint) {
     const hint = el('p', 'end-hint');
@@ -517,17 +531,19 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
   }
   const actions = el('div', 'modal-actions end-actions');
   if (model.canEndless) {
-    const endless = button('Endless', 'btn btn-primary btn-wide', () => handlers.onEndless());
+    const endless = button('Continue to Endless', 'btn pause-resume btn-wide', () =>
+      handlers.onEndless(),
+    );
     endless.dataset.autofocus = '';
     actions.append(endless);
   }
-  const fresh = button('New Game', model.canEndless ? 'btn' : 'btn btn-primary', () =>
+  const fresh = button('New Game', model.canEndless ? 'btn pause-chip' : 'btn btn-primary', () =>
     handlers.onNewContract(),
   );
   if (!model.canEndless) fresh.dataset.autofocus = '';
   actions.append(
     fresh,
-    button('Mint', 'btn', () => handlers.onMenu()),
+    button('Mint', model.won ? 'btn pause-chip' : 'btn', () => handlers.onMenu()),
   );
   body.append(actions);
   return body;

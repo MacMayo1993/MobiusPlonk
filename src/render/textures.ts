@@ -252,48 +252,65 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
   const w = canvas.width;
   const h = canvas.height;
 
-  // Ruled grid. The board is a measured surface, so it carries graph-paper ruling rather than a
-  // dot field: fine lines throughout with a heavier one every fifth, printed on the glass with
-  // the rest of the markings so the slab reads as ruled glass rather than a blank plate.
-  const step = 15 * scale;
-  // Lines thinner than about 4px on this 2048-tall canvas minify away to nothing on screen.
-  const rule = (i: number): string =>
-    i % 5 === 0 ? 'rgba(255,255,255,0.52)' : 'rgba(255,255,255,0.28)';
-  g.lineWidth = 4;
-  for (let i = 0, x = 0; x <= w + 0.5; i++, x += step) {
-    g.strokeStyle = rule(i);
-    g.beginPath();
-    g.moveTo(x, 0);
-    g.lineTo(x, h);
-    g.stroke();
-  }
-  for (let i = 0, y = 0; y <= h + 0.5; i++, y += step) {
-    g.strokeStyle = rule(i);
-    g.beginPath();
-    g.moveTo(0, y);
-    g.lineTo(w, y);
-    g.stroke();
+  // Translucent petrol enamel under the engraving. The tint follows the curved shoulders
+  // into the two bin banks; the centre stays clear for the chip and the Möbius reveal.
+  const enamel = g.createLinearGradient(0, 0, w, h);
+  enamel.addColorStop(0, 'rgba(58, 92, 112, 0.82)');
+  enamel.addColorStop(0.35, 'rgba(28, 48, 63, 0.70)');
+  enamel.addColorStop(0.72, 'rgba(16, 31, 42, 0.65)');
+  enamel.addColorStop(1, 'rgba(58, 57, 52, 0.68)');
+  g.fillStyle = enamel;
+  g.fillRect(0, 0, w, h);
+
+  // Paired engine-turned fans, mirrored at the return bank. Fine brass and blue lines
+  // converge at each pocket bank, leaving open space between the rows of hardware.
+  const topBank = py(cabinet.topBins?.bottom ?? cabinet.launchY);
+  const bottomBank = py(cabinet.binTop);
+  const span = bottomBank - topBank;
+  for (const bank of [topBank, bottomBank]) {
+    const dir = bank === topBank ? 1 : -1;
+    for (const edge of [0, w]) {
+      const inward = edge === 0 ? 1 : -1;
+      for (let i = 0; i < 8; i++) {
+        const t = i / 7;
+        g.strokeStyle = i === 0 ? 'rgba(185,160,107,.46)' : 'rgba(130,175,171,.24)';
+        g.lineWidth = (i === 0 ? 1.7 : 0.85) * scale;
+        g.beginPath();
+        g.moveTo(edge + inward * w * (0.05 + 0.41 * t), bank);
+        g.bezierCurveTo(
+          edge + inward * w * (0.05 + 0.25 * t),
+          bank + dir * span * 0.08,
+          edge + inward * w * (0.016 + 0.045 * t),
+          bank + dir * span * 0.17,
+          edge + inward * 4 * scale,
+          bank + dir * span * (0.2 + 0.2 * t),
+        );
+        g.stroke();
+      }
+    }
   }
 
+  // Socket seats are baked into the dial. A cast shadow beneath the rolled nickel lip
+  // stays in place as the actual steel stem rocks on impact.
   const pegs = buildPegs(cabinet);
-
-  // Peg sockets: a ring and four ticks.
-  g.strokeStyle = 'rgba(255,255,255,0.30)';
-  g.lineWidth = 2;
   for (const peg of pegs) {
     const cx = px(peg.x);
     const cy = py(peg.y);
-    const r = (cabinet.pegRadius + 7) * scale;
+    const radius = cabinet.pegRadius * 1.38 * scale;
+    const seat = g.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+    seat.addColorStop(0, '#9fbfbc');
+    seat.addColorStop(0.32, '#566a78');
+    seat.addColorStop(0.55, '#16232d');
+    seat.addColorStop(1, '#60737a');
     g.beginPath();
-    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.arc(cx, cy + 1.5 * scale, radius + scale, 0, 2 * Math.PI);
+    g.fillStyle = 'rgba(3,7,13,0.9)';
+    g.fill();
+    g.beginPath();
+    g.arc(cx, cy, radius - scale, 0, 2 * Math.PI);
+    g.strokeStyle = seat;
+    g.lineWidth = 2 * scale;
     g.stroke();
-    for (let k = 0; k < 4; k++) {
-      const a = (k * Math.PI) / 2 + Math.PI / 4;
-      g.beginPath();
-      g.moveTo(cx + Math.cos(a) * (r + 4), cy + Math.sin(a) * (r + 4));
-      g.lineTo(cx + Math.cos(a) * (r + 12), cy + Math.sin(a) * (r + 12));
-      g.stroke();
-    }
   }
 
   // Chute ticks under the launch line.
@@ -368,8 +385,8 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
       }
       g.stroke();
     };
-    g.strokeStyle = 'rgba(255,255,255,0.42)';
-    g.lineWidth = 4;
+    g.strokeStyle = 'rgba(172,195,197,0.32)';
+    g.lineWidth = 2.5;
     curve(py(cabinet.binTop) - 6 * scale, -1);
     if (cabinet.topBins) curve(py(cabinet.topBins.bottom) + 6 * scale, 1);
   }

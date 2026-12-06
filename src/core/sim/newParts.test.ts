@@ -211,6 +211,7 @@ describe('parts that wear out', () => {
         { pegId: left.id, part: 'ledgerPeg' },
         { pegId: crucible.id, part: 'crucible' },
       ],
+      stage: 3 as const,
       roundScore: 100_000,
     };
     const result = step(state, { type: 'launch', at: 500 });
@@ -324,6 +325,33 @@ describe('rarity', () => {
   });
 });
 
+describe('Abacus Peg', () => {
+  it('tracks separate banks through a round clear, save and next launch', () => {
+    const initial: RunState = {
+      ...startContract(3),
+      placements: [
+        { pegId: 0, part: 'abacusPeg' },
+        { pegId: 1, part: 'abacusPeg' },
+      ],
+      stage: 3 as const,
+      roundScore: 499,
+    };
+    const launch = { type: 'launch', at: 40 } as const;
+    const shop = step(initial, launch).state;
+    expect(shop.phase).toBe('workshop');
+    expect(shop.boardMemory?.pegs).toEqual({ 0: 18, 1: 54 });
+    const resumed = decodeRun(encodeRun(shop))!;
+    const next = step(step(resumed, { type: 'leaveWorkshop' }).state, launch);
+    const hits = events(next.drop!, 'contact').filter((hit) => hit.part === 'abacusPeg');
+    expect(hits[0]).toMatchObject({
+      pegId: 0,
+      pegMemory: 21,
+      ops: [{ kind: 'addChips', chips: 21 }],
+    });
+    expect(next.state.boardMemory?.pegs).toEqual({ 0: 21, 1: 54 });
+  });
+});
+
 describe('Jackpot Peg', () => {
   const peg = pegAt(0, 1);
   const placements = new Map<number, PartId>([[peg.id, 'jackpotPeg']]);
@@ -350,7 +378,7 @@ describe('Jackpot Peg', () => {
     const state = startContract(3);
     const memory = simulateDrop({ ...input, seed: 1 }).memory;
     const clear = step(
-      { ...state, boardMemory: memory, roundScore: 500 },
+      { ...state, boardMemory: memory, stage: 3 as const, roundScore: 500 },
       { type: 'launch', at: 500 },
     );
     expect(clear.state.phase).toBe('workshop');

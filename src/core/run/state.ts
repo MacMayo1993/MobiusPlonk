@@ -5,7 +5,14 @@
 
 import { buildPegs, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
 import { BOSS_IDS, BOSS_PLAN, BOSSES, type BossDef, type BossId } from '../content/bosses.ts';
-import { ECONOMY, ENDLESS, ROUNDS, type RoundRuleId } from '../content/contract.ts';
+import {
+  ECONOMY,
+  ENDLESS,
+  ROUNDS,
+  STAGES,
+  type Stage,
+  type RoundRuleId,
+} from '../content/contract.ts';
 import type { DiscId } from '../content/discs.ts';
 import type { HazardId } from '../content/hazards.ts';
 import type { PartId } from '../content/parts.ts';
@@ -64,6 +71,7 @@ export type Pending =
 
 /** What undo restores: everything a workshop action can change. */
 export interface WorkshopSnapshot {
+  readonly purchases?: number;
   readonly loadedDisc?: DiscId | null;
   readonly boardMemory?: BoardMemory;
   readonly cash: number;
@@ -79,6 +87,7 @@ export interface WorkshopSnapshot {
 }
 
 export interface Workshop {
+  readonly purchases?: number;
   /** The round this workshop leads into. */
   readonly nextRound: number;
   /** Cash paid for clearing the round (already in the wallet). */
@@ -117,6 +126,10 @@ export interface BoardMemory {
 export const EMPTY_BOARD: BoardMemory = { pegs: {}, lastSlab: null, lit: [], grounded: false };
 
 export interface RunState {
+  /** Absent while finishing a round from a pre-stage save. */
+  readonly stage?: Stage;
+  /** Opening Mint sockets above the cabinet's starter count, locked in at launch. */
+  readonly extraSockets?: number;
   readonly boardMemory?: BoardMemory;
   readonly loadedDisc?: DiscId | null;
   readonly seed: number;
@@ -224,10 +237,11 @@ export function roundInfo(round: number, seed: number): RoundInfo {
   };
 }
 
-/** Drops at the start of a round: the base five, plus the Extra Token's. */
-export function dropsForRound(relics: readonly RelicId[]): number {
+/** Drops for this stage, including Extra Token. Unstaged legacy rounds use their original budget. */
+export function dropsForRound(relics: readonly RelicId[], stage?: Stage): number {
   return (
-    ECONOMY.dropsPerRound + (relics.includes('extraToken') ? RELICS.extraToken.params.drops : 0)
+    (stage ? STAGES[stage].drops : ECONOMY.dropsPerRound) +
+    (relics.includes('extraToken') ? RELICS.extraToken.params.drops : 0)
   );
 }
 
@@ -308,7 +322,9 @@ export function startContract(
     phase: 'aiming',
     round: 1,
     roundScore: 0,
-    dropsLeft: dropsForRound([]),
+    stage: 1,
+    extraSockets: Math.max(0, map.size - cabinet.starterParts.length),
+    dropsLeft: dropsForRound([], 1),
     dropIndex: 0,
     cash: ECONOMY.startingCash,
     roundsCleared: 0,

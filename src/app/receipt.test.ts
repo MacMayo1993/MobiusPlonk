@@ -88,8 +88,7 @@ describe('drop receipt', () => {
     if (receipt.payout > 0) expect(receipt.lines[0]!.worth).toBeGreaterThan(0);
   });
 
-  it('credits Gold Leaf only with the $1 it pays per peg per drop, not a part’s later cash', () => {
-    // Mint Pegs earn cash on blue hits; Gold Leaf on every peg pays once per peg per drop.
+  it('credits Gold Leaf for every hit and Mint for its own blue-hit cash', () => {
     const all = new Map<number, PartId>(pegs.map((p) => [p.id, 'mint']));
     const drop = simulateDrop({
       cabinet,
@@ -100,18 +99,12 @@ describe('drop receipt', () => {
       seed: 0,
     });
     const contacts = drop.ledger.filter((e) => e.kind === 'contact');
-    // The ledger names the stamp only on the hit it paid: once per distinct peg.
-    const leafHits = contacts.filter((e) => e.stamp === 'goldLeaf');
-    const paidPegs = new Set(leafHits.map((e) => e.pegId));
-    expect(leafHits).toHaveLength(paidPegs.size);
-    expect(new Set(contacts.map((e) => e.pegId)).size).toBe(paidPegs.size);
-    // A peg hit again must have been hit before.
-    expect(contacts.length).toBeGreaterThan(paidPegs.size);
+    expect(contacts.length).toBeGreaterThan(new Set(contacts.map((e) => e.pegId)).size);
     const receipt = dropReceipt(drop, (id) => all.get(id));
     const leaf = receipt.lines.find((l) => l.source.id === 'stamp:goldLeaf')!;
     const mint = receipt.lines.find((l) => l.source.id === 'part:mint')!;
-    expect(leaf.cash).toBe(paidPegs.size);
-    // Mint keeps every dollar of contact cash except Gold Leaf's one per peg.
+    expect(leaf.cash).toBe(contacts.length);
+    expect(mint.cash).toBeGreaterThan(0);
     const contactCash = contacts.reduce((sum, e) => sum + e.cash, 0);
     expect(mint.cash).toBe(contactCash - leaf.cash);
   });

@@ -7,7 +7,7 @@
  * Bump whenever a change alters outcomes for the same seed and inputs (physics, scoring, RNG,
  * content numbers). Saves and Night Mint calibrations record the version they were made under.
  */
-export const RULES_VERSION = '0.20.0';
+export const RULES_VERSION = '0.24.0';
 
 /**
  * Ceilings on the drop tally, so chips × multiplier stays below 10^15, inside exact integer
@@ -44,9 +44,9 @@ export const RESOLUTION = {
   /** What a Bell or Furnace gives when it is pulsed, at full strength. */
   pulsedBellOrFurnace: { chips: 12, multMilli: 150 },
   /** Stop generating triggers after this many scoring contacts in one drop. */
-  maxScoringContactsPerDrop: 256,
+  maxScoringContactsPerDrop: 800,
   /** Stop generating triggers after this much simulated time in one drop. */
-  maxDropSeconds: 20,
+  maxDropSeconds: 60,
   /** Most discs alive at once (Splitter Prism, Twin Hopper). */
   maxLiveDiscs: 6,
 } as const;

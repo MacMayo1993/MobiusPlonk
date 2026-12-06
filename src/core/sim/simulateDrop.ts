@@ -237,10 +237,9 @@ export function simulateDrop(input: DropInput): DropResult {
     pegs[peg.id - peg.col + ((peg.col + 1) % cab.rows[peg.row]!.count)]!;
   /** Slabs landed in this drop, as bits (bottom row 0–5, top row 6–11). */
   let slabsLanded = 0;
-  /** Pegs any disc touched this drop (Steel), and Gold Leaf pegs that have paid this drop. */
+  /** Pegs any disc touched this drop, used to settle Steel. */
   const touched = new Set<number>();
   const honeycombPegs = new Set<number>();
-  const leafPaid = new Set<number>();
   const negative = (disc: Disc) => !!input.dive || tick < disc.darkUntil;
   /** Start or move the end of the disc's dark spell. */
   const darkenUntil = (disc: Disc, until: number): void => {
@@ -800,19 +799,13 @@ export function simulateDrop(input: DropInput): DropResult {
     // The peg's stamp, asleep under a hazard, goes last, so its share of the contact is the tail of
     // its ops (the receipt relies on this): one op, or for an Echo Seal a repeat of all of them.
     const stamp = hazard ? undefined : input.stamps?.get(peg.id);
-    // Whether the stamp added to this contact: Gold Leaf only does on its peg's first hit a drop.
-    let stampPaid = stamp !== undefined && stamp !== 'goldLeaf';
     if (stamp === 'echoSeal') {
       collector.ops.push(...collector.ops);
       collector.cash *= 2;
     } else if (stamp === 'foil') collector.addChips(STAMPS.foil.params.chips);
     else if (stamp === 'lacquer') collector.addMult(STAMPS.lacquer.params.multMilli);
     else if (stamp === 'gilt') collector.mulMult(STAMPS.gilt.params.factorMilli);
-    else if (stamp === 'goldLeaf' && !leafPaid.has(peg.id)) {
-      leafPaid.add(peg.id);
-      collector.addCash(STAMPS.goldLeaf.params.cash);
-      stampPaid = true;
-    }
+    else if (stamp === 'goldLeaf') collector.addCash(STAMPS.goldLeaf.params.cash);
     touched.add(peg.id);
 
     ledger.push({
@@ -829,7 +822,7 @@ export function simulateDrop(input: DropInput): DropResult {
       face: faceAtContact,
       passed,
       ...(echoed ? { echoed: true as const } : {}),
-      ...(stamp && stamp !== 'steel' && stampPaid ? { stamp } : {}),
+      ...(stamp && stamp !== 'steel' ? { stamp } : {}),
       ...commit(collector, disc, part === 'shadowPeg' && negative(disc)),
     });
 

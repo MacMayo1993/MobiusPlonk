@@ -94,7 +94,7 @@ export interface CabinetView {
    * is a plain direct hit. `knock` is where a blow came from (the disc): the peg rocks away from
    * it in its socket and buzzes.
    */
-  flashPeg(pegId: number, strength?: number, knock?: THREE.Vector3): void;
+  flashPeg(pegId: number, strength?: number, knock?: THREE.Vector3, colour?: number): void;
   flashRail(side: Side, colour: number, strength?: number): void;
   glintSteel(pegId: number, face: 0 | 1, rim: { x: number; y: number }): void;
   setJackpots(pots: Readonly<Record<number, number>>): void;
@@ -198,7 +198,7 @@ export function backWallZ(halfHeight: number): number {
 /** Thickness of the glass board; its front face is z = 0. */
 export const GLASS = 0.14;
 /** Opacity of the delicate laser-etched markings on the dark smoked glass at rest. */
-const ETCH_REST = 0.17;
+const ETCH_REST = 0.62;
 /**
  * Electrochromic dark smoked glass at rest: dry sandblasted dark mineral glass (no glossy
  * clearcoat) with low transmission so the Möbius band stays genuinely obscured until a rail
@@ -207,7 +207,7 @@ const ETCH_REST = 0.17;
 const GLASS_MILK = 0.1;
 const GLASS_ROUGH = 0.5;
 /** Deep smoked optical charcoal at rest; lerps to pure clear glass during a traversal reveal. */
-const GLASS_TINT = new THREE.Color(0x181c24);
+const GLASS_TINT = new THREE.Color(0x20303b);
 const WHITE = new THREE.Color(0xffffff);
 const BIN_REST = 0.14;
 /** Diffused translucent chamber mist behind each etched numeral (Mockup B toned down 33%). */
@@ -310,7 +310,7 @@ export function createCabinetView(
   // Delicate laser-etched glass markings on the front face (no painted diagonal sheen sticker).
   const etch = new THREE.Mesh(
     new THREE.PlaneGeometry(boardWidth, boardHeight),
-    wash(0xcfd8e6, ETCH_REST, etchTexture(cabinet, frame)),
+    wash(0xffffff, ETCH_REST, etchTexture(cabinet, frame)),
   );
   etch.position.z = 0.0015;
   etch.renderOrder = 11;
@@ -335,13 +335,13 @@ export function createCabinetView(
   const caseZ = (CASE_FRONT + CASE_BACK) / 2;
   // Moulded parts have radiused edges; a box's knife edges are what make a model read as CG.
   const capGeometry = new RoundedBoxGeometry(capWidth, CASE_RIM, caseDepth, 3, 0.025);
-  const inlayGeometry = new THREE.BoxGeometry(capWidth, 0.014, 0.012);
+  const inlayGeometry = new THREE.BoxGeometry(capWidth - 0.16, 0.024, 0.012);
   for (const sign of [1, -1]) {
     const cap = shadowed(new THREE.Mesh(capGeometry, casePlate), true);
     cap.position.set(0, sign * (halfHeight + CASE_RIM / 2), caseZ);
     // The inlay runs along the front lip of the casing, so the lip has a visible edge.
     const inlay = new THREE.Mesh(inlayGeometry, brass);
-    inlay.position.set(0, sign * (halfHeight + 0.08), CASE_FRONT - 0.008);
+    inlay.position.set(0, sign * (halfHeight + 0.08), CASE_FRONT + 0.002);
     root.add(cap, inlay);
   }
 
@@ -369,10 +369,10 @@ export function createCabinetView(
       [-(halfWidth + RAIL_HOUSING * 0.5), 0],
       [halfWidth + RAIL_HOUSING * 0.5, 0],
     ];
-    const bolts = new THREE.InstancedMesh(boltGeometry, gunmetal, boltCoords.length);
+    const bolts = new THREE.InstancedMesh(boltGeometry, brass, boltCoords.length);
     const bMat = new THREE.Matrix4();
     boltCoords.forEach(([bx, by], i) => {
-      bMat.makeTranslation(bx, by, CASE_FRONT - 0.014);
+      bMat.makeTranslation(bx, by, CASE_FRONT - 0.004);
       bolts.setMatrixAt(i, bMat);
     });
     bolts.instanceMatrix.needsUpdate = true;
@@ -405,17 +405,17 @@ export function createCabinetView(
   // Sample only the glow texture's middle row: a horizontal falloff the full height of the rail.
   const haloUv = haloGeometry.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < haloUv.count; i++) haloUv.setY(i, 0.5);
-  const lipGeometry = new THREE.BoxGeometry(0.016, boardHeight, 0.14);
+  const lipGeometry = new THREE.BoxGeometry(0.025, boardHeight, 0.018);
   const makeRail = (side: Side): Rail => {
     const sign = side === 'left' ? -1 : 1;
     const housing = shadowed(new THREE.Mesh(housingGeometry, casePlate), true);
     housing.position.set(sign * (halfWidth + RAIL_HOUSING / 2), 0, caseZ);
-    // Machined gunmetal lip lining the inner edge of the seam portal.
-    const lip = shadowed(new THREE.Mesh(lipGeometry, gunmetal), true);
-    lip.position.set(sign * (halfWidth + 0.008), 0, 0.05);
+    // Machined brass lip lining the inner edge of the seam portal.
+    const lip = shadowed(new THREE.Mesh(lipGeometry, brass), true);
+    lip.position.set(sign * (halfWidth + 0.012), 0, CASE_FRONT);
     const slot = new THREE.MeshBasicMaterial({ color: PALETTE.ink });
     const strip = new THREE.Mesh(slotGeometry, slot);
-    strip.position.set(sign * (halfWidth + 0.02), 0, 0.111);
+    strip.position.set(sign * (halfWidth + RAIL_HOUSING * 0.55), 0, CASE_FRONT + 0.002);
     const haloMaterial = wash(0xffffff, 0);
     const halo = new THREE.Mesh(haloGeometry, haloMaterial);
     halo.position.set(sign * halfWidth, 0, 0.16);
@@ -487,7 +487,7 @@ export function createCabinetView(
   // A glass-mounted foot, a recessed barrel and a flat machined head. The barrel retains the
   // peg's contact radius at chip height; height is purely visual, and a tall domed crown read
   // as a marble rather than as a pin pressed into a board.
-  const crownZ = capRadius * 1.25;
+  const crownZ = capRadius * 1.43;
   const jewelZ = crownZ - capRadius * 0.14;
   const profile = [
     [0, -GLASS + 0.01],
@@ -499,23 +499,29 @@ export function createCabinetView(
     [0.94, crownZ * 0.62],
     [0.82, crownZ * 0.68],
     [0.82, crownZ * 0.74],
-    [1, crownZ * 0.8],
-    [1, crownZ * 0.93],
-    [0.9, crownZ],
-    // A shallow dome on the head, so its highlight moves across it as the camera sways rather
-    // than the whole flat face lighting at once.
-    [0.6, crownZ * 1.03],
-    [0, crownZ * 1.045],
+    [1.17, crownZ * 0.8],
+    [1.17, crownZ * 0.9],
+    [0.97, crownZ],
+    // A turned groove and a flat centre catch separate highlights even at phone scale.
+    [0.8, crownZ],
+    [0.7, crownZ * 0.85],
+    [0.56, crownZ * 0.94],
+    [0.34, crownZ],
+    [0, crownZ * 1.015],
   ];
   const postGeometry = new THREE.LatheGeometry(
     profile.map(([r, h]) => new THREE.Vector2(r! * capRadius, h!)),
-    48,
+    32,
   );
   postGeometry.rotateX(Math.PI / 2);
   // The pins have their own metal: steel, tinted back to brass per instance where a peg carries
   // something. The cap inlay and the bin blades keep the shared brass.
   const pinMetal = steelMaterial();
   pinMetal.color.setHex(PIN_STEEL);
+  // A satin finish keeps the centre readable even when it reflects the dark enclosure.
+  pinMetal.roughness = 0.46;
+  pinMetal.metalness = 0.9;
+  pinMetal.envMapIntensity = 1.45;
   const posts = shadowed(new THREE.InstancedMesh(postGeometry, pinMetal, pegs.length));
   // Tight chamfered mounting collars where each steel pin seats into the glass slab.
   const grommetProfile = [
@@ -535,7 +541,7 @@ export function createCabinetView(
   // `shadowCatcher` above.
   const shadows = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(1, 1),
-    wash(0x050506, 0.24, shadowTexture()),
+    wash(0x030711, 0.66, shadowTexture()),
     pegs.length,
   );
   shadows.renderOrder = 12;
@@ -563,10 +569,11 @@ export function createCabinetView(
   // the contact barrel stays exact at chip height while each part family wears its own watchmaker
   // crown (Hex coin for Chips/Cash, Diamond facet for ×Mult, Fluted round for Pulses/Bumpers,
   // Machined aperture ring for Portals, Jagged dark iron shard for Hazards).
-  const bezelMetal = steelMaterial();
-  bezelMetal.color.setHex(PIN_STEEL);
-  bezelMetal.roughness = 0.22;
-  bezelMetal.metalness = 0.94;
+  const bezelMetal = brassMaterial();
+  bezelMetal.color.setHex(0xe4c388);
+  const hazardIron = steelMaterial();
+  hazardIron.color.setHex(0x946856);
+  hazardIron.roughness = 0.68;
   const bezelDepth = capRadius * 0.34;
   const bezelZ = crownZ * 0.72;
 
@@ -620,9 +627,9 @@ export function createCabinetView(
     new THREE.InstancedMesh(portalBezelGeometry, bezelMetal, pegs.length),
   );
 
-  const shardBezelGeometry = starBezelGeometry(8, capRadius * 1.26, capRadius * 0.94, bezelDepth);
+  const shardBezelGeometry = starBezelGeometry(5, capRadius * 1.43, capRadius * 0.84, bezelDepth);
   const shardBezels = shadowed(
-    new THREE.InstancedMesh(shardBezelGeometry, bezelMetal, pegs.length),
+    new THREE.InstancedMesh(shardBezelGeometry, hazardIron, pegs.length),
   );
 
   const halos = new THREE.InstancedMesh(
@@ -671,7 +678,7 @@ export function createCabinetView(
   // Marks on the glass for pegs whose rule reaches past them: fields, arrows, hazards.
   const pegMarks = createPegMarks(pegPositions, capRadius * 1.12, crownZ + 0.02);
   // Animated glowing dashed seal rings round stamped pegs.
-  const sealRings = createSealRings(pegPositions, capRadius);
+  const sealRings = createSealRings(pegPositions, capRadius * 1.15);
   // Crisp horological vector cap icons for all 44 parts and 3 hazards (1 draw call).
   const pegIcons = createPegIcons(pegs.length, capRadius);
   // Persistent luminous threads linking installed Stitch Pair & Wormhole Pair sockets.
@@ -711,6 +718,8 @@ export function createCabinetView(
       case 'bankShot':
         return '↗';
       // Parts that grow or wear down show where they are.
+      case 'abacusPeg':
+        return `+${value}`;
       case 'tallyPeg':
         return `+${PARTS.tallyPeg.params.chips + value}`;
       case 'emberPeg':
@@ -837,7 +846,7 @@ export function createCabinetView(
       base.y += knockY[id]! * swing * capRadius * 0.3 + buzz * Math.cos(age * 191 + id * 1.7);
       tilt.setFromAxisAngle(tiltAxis.set(-knockY[id]!, knockX[id]!, 0), swing * 0.42);
     }
-    const heightScale = 1 + 0.32 * heat;
+    const heightScale = (look === 'none' ? 0.85 : 1) + 0.32 * heat;
     // Short shadows under the open gates; the full posts stand well clear of the glass.
     const reach = look === 'ring' ? gateTube : crownZ * heightScale;
     const shadowCentre = lift.copy(pegPositions[id]!);
@@ -848,7 +857,7 @@ export function createCabinetView(
     matrix.compose(
       shadowCentre,
       shadowRotation,
-      scale.set((capRadius * 1.95 + reach * 0.83) * shadowScale, capRadius * 1.9 * shadowScale, 1),
+      scale.set((capRadius * 2.6 + reach * 1.08) * shadowScale, capRadius * 2.55 * shadowScale, 1),
     );
     shadows.setMatrixAt(id, matrix);
     matrix.compose(pegPositions[id]!, quaternion, scale.setScalar(post));
@@ -857,7 +866,7 @@ export function createCabinetView(
     posts.setMatrixAt(id, matrix);
     // A bare pin is calmer nickel steel; one carrying a part wears horological brass/gold by
     // rarity, and hazards take corroded iron tints.
-    const [mr, mg, mb] = part || hazard ? bezelTint(part, hazard) : [0.84, 0.87, 0.92];
+    const [mr, mg, mb] = part || hazard ? bezelTint(part, hazard) : [0.8, 0.92, 1.08];
     const [hr, hg, hb] = hazard && hazard !== 'rift' ? HAZARD_LOOKS[hazard].post : [1, 1, 1];
     const postCol = colour.setRGB(
       mr! * hr! * (1 + 1.1 * heat),
@@ -871,10 +880,14 @@ export function createCabinetView(
       .set(0, 0, bezelZ * heightScale)
       .applyQuaternion(tilt)
       .add(base);
+    const bezelScale = (hazard ? 1.14 : 1.34) * pop;
     const setBezel = (mesh: THREE.InstancedMesh, shown: boolean): void => {
-      matrix.compose(bezelPos, tilt, shown ? scale.set(pop, pop, pop) : scale.setScalar(0));
+      matrix.compose(
+        bezelPos,
+        tilt,
+        shown ? scale.set(bezelScale, bezelScale, pop) : scale.setScalar(0),
+      );
       mesh.setMatrixAt(id, matrix);
-      if (shown) mesh.setColorAt(id, postCol);
     };
     setBezel(roundBezels, look === 'round' || look === 'split');
     setBezel(hexBezels, look === 'hex');
@@ -902,7 +915,9 @@ export function createCabinetView(
       matrix.compose(
         at,
         tilt,
-        shown ? scale.set(pop * xyScale, pop * xyScale, pop * zScale) : scale.setScalar(0),
+        shown
+          ? scale.set(pop * xyScale * 1.27, pop * xyScale * 1.27, pop * zScale)
+          : scale.setScalar(0),
       );
       mesh.setMatrixAt(id, matrix);
     };
@@ -925,7 +940,7 @@ export function createCabinetView(
     hexJewels.setColorAt(id, jCol);
     diamondJewels.setColorAt(id, jCol);
 
-    const ring = look === 'ring' ? pop : 0;
+    const ring = look === 'ring' ? pop * 1.18 : 0;
     matrix.compose(
       lift
         .set(0, 0, gateTube + 0.02 * heat)
@@ -989,11 +1004,6 @@ export function createCabinetView(
     pegIcons.flush();
     halos.instanceMatrix.needsUpdate = true;
     if (posts.instanceColor) posts.instanceColor.needsUpdate = true;
-    if (roundBezels.instanceColor) roundBezels.instanceColor.needsUpdate = true;
-    if (hexBezels.instanceColor) hexBezels.instanceColor.needsUpdate = true;
-    if (diamondBezels.instanceColor) diamondBezels.instanceColor.needsUpdate = true;
-    if (portalBezels.instanceColor) portalBezels.instanceColor.needsUpdate = true;
-    if (shardBezels.instanceColor) shardBezels.instanceColor.needsUpdate = true;
     if (jewels.instanceColor) jewels.instanceColor.needsUpdate = true;
     if (hexJewels.instanceColor) hexJewels.instanceColor.needsUpdate = true;
     if (diamondJewels.instanceColor) diamondJewels.instanceColor.needsUpdate = true;
@@ -1196,16 +1206,26 @@ export function createCabinetView(
   const lit = (hex: number, opacity: number): THREE.MeshBasicMaterial =>
     new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity, depthWrite: false });
   const ringInner = capRadius + 0.06;
-  const sockets = new THREE.InstancedMesh(
-    new THREE.RingGeometry(ringInner, ringInner + 0.035, 48),
-    lit(0xffffff, 0.9),
-    pegs.length,
-  );
-  sockets.renderOrder = 31;
-  sockets.count = 0;
-  sockets.frustumCulled = false;
-  root.add(sockets);
-  let marks: readonly SocketMark[] = [];
+  // The brass diamond warns of a replacement even when hue differences are hard to see.
+  const socketRings = (segments: number, radius: number, colour: THREE.Color) => {
+    const mesh = new THREE.InstancedMesh(
+      new THREE.RingGeometry(radius, radius + 0.045, segments),
+      new THREE.MeshBasicMaterial({
+        color: colour,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+      }),
+      pegs.length,
+    );
+    mesh.renderOrder = 31;
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    root.add(mesh);
+    return mesh;
+  };
+  const openSockets = socketRings(32, ringInner, SOCKET_OPEN);
+  const replacementSockets = socketRings(4, ringInner * 1.3, SOCKET_TAKEN);
   const hoverRings = [0, 1].map(() => {
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(ringInner + 0.02, ringInner + 0.075, 48),
@@ -1468,12 +1488,13 @@ export function createCabinetView(
       }
       refreshPegs();
     },
-    flashPeg(pegId, strength = 1, knock) {
+    flashPeg(pegId, strength = 1, knock, colour) {
       const at = pegPositions[pegId];
       if (!at) return;
       pegHeat[pegId] = Math.max(pegHeat[pegId]!, strength);
       const glowsAs = parts[pegId] || hazards[pegId];
-      if (glowsAs) flares.flare(pegId, pegGlowHex(pegId), strength);
+      if (colour !== undefined || glowsAs)
+        flares.flare(pegId, colour ?? pegGlowHex(pegId), strength);
       else flares.flare(pegId, 0xfff1cb, strength, { x: -1, y: -1 });
       if (!knock || options.prefs.reducedMotion) return;
       const dx = at.x - knock.x;
@@ -1544,19 +1565,15 @@ export function createCabinetView(
     binPosition: (row, index) => bins[row][index]?.centre ?? new THREE.Vector3(),
     binLight: (row, index) => bins[row][index]?.light ?? 0xffffff,
     setSockets(next) {
-      marks = next ?? [];
-      sockets.count = marks.length;
-      marks.forEach((mark, i) => {
-        matrix.compose(
-          pegPositions[mark.pegId]!.clone().setZ(0.12),
-          quaternion,
-          scale.setScalar(1),
-        );
-        sockets.setMatrixAt(i, matrix);
-        sockets.setColorAt(i, mark.occupied ? SOCKET_TAKEN : SOCKET_OPEN);
-      });
-      sockets.instanceMatrix.needsUpdate = true;
-      if (sockets.instanceColor) sockets.instanceColor.needsUpdate = true;
+      openSockets.count = replacementSockets.count = 0;
+      for (const mark of next ?? []) {
+        const mesh = mark.occupied ? replacementSockets : openSockets;
+        const centre = pegPositions[mark.pegId]!;
+        matrix.makeTranslation(centre.x, centre.y, 0.12);
+        mesh.setMatrixAt(mesh.count++, matrix);
+      }
+      openSockets.instanceMatrix.needsUpdate = true;
+      replacementSockets.instanceMatrix.needsUpdate = true;
     },
     setStamps(next) {
       sealRings.set(next);
@@ -1657,9 +1674,9 @@ export function createCabinetView(
         }
       }
       clock += dt;
-      if (marks.length > 0) {
+      if (openSockets.count || replacementSockets.count) {
         const pulse = options.prefs.reducedMotion ? 1 : 0.7 + 0.3 * Math.sin(clock * 4);
-        (sockets.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.45 * pulse;
+        openSockets.material.opacity = replacementSockets.material.opacity = 0.5 + 0.45 * pulse;
       }
       for (const hover of hoverRings) {
         if (!hover.group.visible) continue;
@@ -1725,7 +1742,7 @@ export function createCabinetView(
       // Electrochromic reveal: switch dry frosted dark glass to clear glossy optical glass when
       // a chip rides the band behind it.
       const reveal = Math.min(1, backlight * 1.15);
-      (etch.material as THREE.MeshBasicMaterial).opacity = ETCH_REST * (1 - 0.65 * reveal);
+      (etch.material as THREE.MeshBasicMaterial).opacity = ETCH_REST * (1 - 0.92 * reveal);
       shadowCatcherMaterial.opacity = 0.44 * (1 - 0.65 * reveal);
       backGlowMaterial.color.copy(lastExit);
       backGlowMaterial.opacity = reveal * 0.1;
@@ -1834,7 +1851,7 @@ function polygonBezelGeometry(
   });
 }
 
-/** Notched 8-point iron star bezel for Hazards so hostile pegs read immediately against smooth brass. */
+/** Notched iron star bezel for Hazards so hostile pegs read immediately against smooth brass. */
 function starBezelGeometry(
   points: number,
   outerRadius: number,
