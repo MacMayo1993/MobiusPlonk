@@ -328,22 +328,25 @@ describe('Jackpot Peg', () => {
   const peg = pegAt(0, 1);
   const placements = new Map<number, PartId>([[peg.id, 'jackpotPeg']]);
   const input = { cabinet, placements, x: peg.x };
-  it('caps a shared pot, preserves it on save and pays it once on a bottom landing', () => {
+  it('adds ten chips per hit, even after a payout and a save/reload', () => {
     const charged = simulateDrop({ ...input, seed: 1 });
     const hits = events(charged, 'contact').filter((event) => event.jackpot);
     expect(hits[0]?.jackpot).toEqual({ bin: 1, total: 10 });
-    expect(hits.at(-1)?.jackpot?.total).toBe(100);
-    expect(charged.memory.jackpots).toEqual({ 1: 100 });
-    const saved = decodeRun(encodeRun({ ...startContract(1), boardMemory: charged.memory }))!;
-    const collected = simulateDrop({ ...input, seed: 5, memory: saved.boardMemory! });
-    const [bin] = events(collected, 'bin');
-    expect(bin).toMatchObject({ row: 'bottom', bin: 1, jackpotCollected: 100 });
-    expect(bin?.ops.at(-1)).toEqual({ kind: 'addChips', chips: 100 });
-    expect(collected.memory.jackpots).toBeUndefined();
-    expect(saved.boardMemory?.jackpots).toEqual({ 1: 100 });
+    expect(charged.memory.jackpots).toEqual({ 1: 110 });
+    const first = simulateDrop({ ...input, seed: 5, memory: charged.memory });
+    expect(events(first, 'bin')[0]).toMatchObject({
+      row: 'bottom',
+      bin: 1,
+      jackpotCollected: 130,
+    });
+    const resumed = decodeRun(encodeRun({ ...startContract(1), boardMemory: first.memory }))!;
+    expect(resumed.boardMemory?.jackpots).toEqual({ 1: 130 });
+    const next = simulateDrop({ ...input, seed: 5, memory: resumed.boardMemory! });
+    expect(events(next, 'bin')[0]?.ops.at(-1)).toEqual({ kind: 'addChips', chips: 150 });
+    expect(next.memory.jackpots).toEqual({ 1: 150 });
   });
 
-  it('clears unclaimed chips before the next round', () => {
+  it('keeps the bin upgrade through the workshop, the next round and Endless', () => {
     const state = startContract(3);
     const memory = simulateDrop({ ...input, seed: 1 }).memory;
     const clear = step(
@@ -351,6 +354,13 @@ describe('Jackpot Peg', () => {
       { type: 'launch', at: 500 },
     );
     expect(clear.state.phase).toBe('workshop');
-    expect(Object.values(clear.state.boardMemory?.jackpots ?? {})).toEqual([]);
+    const endless = step({ ...clear.state, round: 10, phase: 'won' }, { type: 'continueEndless' });
+    for (const shop of [clear.state, endless.state]) {
+      expect(shop.boardMemory?.jackpots).toEqual({ 1: 110 });
+      const next = step(shop, { type: 'leaveWorkshop' });
+      expect(next.state.round).toBe(shop.round + 1);
+      expect(next.state.boardMemory?.jackpots).toEqual({ 1: 110 });
+    }
+    expect(startContract(3).boardMemory?.jackpots).toBeUndefined();
   });
 });

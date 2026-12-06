@@ -6592,7 +6592,7 @@ body[data-phase='mint'] .bin-label {
   color: var(--ink-2);
 }
 
-/* The aiming meter and the live equation share the middle of one mobile run toolbar. */
+/* Mobile Contract: keep stats on one line above a full-width drop track. */
 @media (max-width: 959px) {
   #app[data-screen='game'][data-phase='aiming'] {
     max-width: none;
@@ -6605,13 +6605,15 @@ body[data-phase='mint'] .bin-label {
 
     .hud-bridge {
       width: min(100%, 820px);
-      flex-direction: row;
-      align-items: center;
-      gap: 4px;
-      padding: 0 4px;
+      gap: 0;
+      padding: 0 4px 3px;
     }
 
-    .hud-head,
+    .hud-head {
+      flex-wrap: nowrap;
+      gap: 4px;
+    }
+
     .hud-left,
     .hud-stats {
       display: contents;
@@ -6656,11 +6658,7 @@ body[data-phase='mint'] .bin-label {
     }
 
     .hud-drop-slot {
-      width: auto;
-      flex: 1 1 0;
-      min-width: 0;
       margin: 0;
-      order: 2;
     }
 
     .meter {
@@ -6673,11 +6671,15 @@ body[data-phase='mint'] .bin-label {
       height: 22px;
     }
 
-    .hud-bridge:has(.meter.is-skip) .hud-drop-slot {
-      flex: 0 0 44px;
+    .meter.is-skip .meter-marker {
+      opacity: 1;
     }
 
-    .meter.is-skip :is(.meter-zones, .meter-run, .key-hint) {
+    .meter.is-skip .meter-run {
+      opacity: 0.7;
+    }
+
+    .meter.is-skip :is(.meter-zones, .key-hint) {
       display: none;
     }
 
@@ -6716,7 +6718,7 @@ body[data-phase='mint'] .bin-label {
 
 @media (max-width: 480px) {
   #app[data-screen='game'][data-phase='aiming'] {
-    .hud-bridge {
+    .hud-head {
       gap: 3px;
     }
 

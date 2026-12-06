@@ -423,10 +423,7 @@ export function simulateDrop(input: DropInput): DropResult {
       discBonus = special;
     }
     const pot = row === 'bottom' ? (jackpots[index] ?? 0) : 0;
-    if (pot) {
-      collector.addChips(pot);
-      delete jackpots[index];
-    }
+    if (pot) collector.addChips(pot);
     ledger.push({
       kind: 'bin',
       ...(pot ? { jackpotCollected: pot } : {}),
