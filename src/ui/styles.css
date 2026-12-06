@@ -1283,6 +1283,36 @@ body[data-phase='workshop'] .bin-label {
     0 0 14px rgb(23 154 98 / 0.6);
 }
 
+/* Gold Leaf rewards sit below the peg; its normal score still rises above it. */
+.popup-gold-hit {
+  position: relative;
+  top: calc(17px + var(--gold-lane, 0) * 16px);
+  animation-name: popup-gold-hit;
+}
+
+.popup .popup-gold-cash {
+  padding: 2px 5px;
+  color: #ffe598;
+  background: #30210f;
+  border: 1px solid #b68a39;
+  border-radius: 5px;
+  font: 700 0.82rem/1 var(--mono);
+}
+
+@keyframes popup-gold-hit {
+  from {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
 /* Bins and rail arrivals: launch briskly out of the bin over the board. */
 .popup-big {
   font-size: 1.42rem;
@@ -6917,7 +6947,18 @@ body[data-phase='mint'] .bin-label {
       width: 36px;
     }
 
-    .hud-bridge:has(.meter.is-skip) .hud-cash,
+    /* Use the left side of the Skip bar to keep the live wallet visible on small phones. */
+    .hud-bridge:has(.meter.is-skip) .hud-cash {
+      position: absolute;
+      z-index: 2;
+      left: 10px;
+      bottom: 8px;
+      pointer-events: none;
+      padding: 2px 5px;
+      background: #111924;
+      border-radius: 4px;
+    }
+
     .pips {
       display: none;
     }

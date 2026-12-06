@@ -17,6 +17,8 @@ export interface Popups {
     big?: boolean,
     shoot?: 'up' | 'down',
   ): void;
+  /** One cash award below the struck peg, separate from its score above. */
+  goldHit(at: THREE.Vector3, cash: number): void;
   /** A short word over the board (e.g. a seam crossing). */
   word(at: THREE.Vector3, text: string, className: string, colour?: string): void;
   /** The drop's total, struck large when the last chip lands. A negadisc's takes. */
@@ -99,6 +101,26 @@ export function createPopups(prefs: Prefs): Popups {
           if (cash !== 0) node.append(span(`+$${cash}`, 'popup-cash'));
         },
         cls,
+      );
+    },
+    goldHit(at, cash) {
+      if (!prefs.popups) return;
+      // Give simultaneous rewards at the same peg distinct baselines, including in reduced motion.
+      const lanes = new Set(
+        live
+          .filter((o) => o.position.x === at.x && o.position.y === at.y)
+          .map((o) => o.element.firstElementChild?.getAttribute('data-gold-lane')),
+      );
+      let lane = 0;
+      while (lanes.has(String(lane))) lane++;
+      add(
+        at,
+        (node) => {
+          node.dataset.goldLane = String(lane);
+          node.style.setProperty('--gold-lane', String(lane));
+          node.append(span(`+$${cash}`, 'popup-gold-cash'));
+        },
+        'popup-gold-hit',
       );
     },
     word(at, text, className, colour) {

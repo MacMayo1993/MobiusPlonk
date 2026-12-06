@@ -802,6 +802,9 @@ function main(): void {
   // Drops
   const onEvent = (event: LedgerEvent): void => {
     if (playing === 'run') {
+      // The controller has settled the drop. Advance only the displayed wallet during playback.
+      if (shown && 'cash' in event && event.cash)
+        shown = { ...shown, cash: shown.cash + event.cash };
       if (event.kind === 'contact' && event.jackpot)
         liveJackpots[event.jackpot.bin] = event.jackpot.total;
     }

@@ -94,7 +94,7 @@ export interface CabinetView {
    * is a plain direct hit. `knock` is where a blow came from (the disc): the peg rocks away from
    * it in its socket and buzzes.
    */
-  flashPeg(pegId: number, strength?: number, knock?: THREE.Vector3): void;
+  flashPeg(pegId: number, strength?: number, knock?: THREE.Vector3, colour?: number): void;
   flashRail(side: Side, colour: number, strength?: number): void;
   glintSteel(pegId: number, face: 0 | 1, rim: { x: number; y: number }): void;
   setJackpots(pots: Readonly<Record<number, number>>): void;
@@ -1482,12 +1482,13 @@ export function createCabinetView(
       }
       refreshPegs();
     },
-    flashPeg(pegId, strength = 1, knock) {
+    flashPeg(pegId, strength = 1, knock, colour) {
       const at = pegPositions[pegId];
       if (!at) return;
       pegHeat[pegId] = Math.max(pegHeat[pegId]!, strength);
       const glowsAs = parts[pegId] || hazards[pegId];
-      if (glowsAs) flares.flare(pegId, pegGlowHex(pegId), strength);
+      if (colour !== undefined || glowsAs)
+        flares.flare(pegId, colour ?? pegGlowHex(pegId), strength);
       else flares.flare(pegId, 0xfff1cb, strength, { x: -1, y: -1 });
       if (!knock || options.prefs.reducedMotion) return;
       const dx = at.x - knock.x;
