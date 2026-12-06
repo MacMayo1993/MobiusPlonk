@@ -163,7 +163,7 @@ export function mountMint(handlers: MintHandlers): MintView {
   const sealGem = el('span', 'seal-gem');
   sealGem.setAttribute('aria-hidden', 'true');
   const sealsCount = el('span', 'seal-count');
-  const sealsCue = el('span', 'seal-cue', 'Shop ›');
+  const sealsCue = el('span', 'seal-cue', 'Shoppe ›');
   const sealsPulse = el('span', 'seal-pulse');
   sealsPulse.setAttribute('aria-hidden', 'true');
   sealsPulse.hidden = true;
@@ -474,9 +474,9 @@ export function mountMint(handlers: MintHandlers): MintView {
       seals.classList.toggle('is-ready', hasPull);
       seals.setAttribute(
         'aria-label',
-        `Seal shop · ${next.seals} seals${next.packsReady > 0 ? ` · ${next.packsReady} pack ready` : ''}`,
+        `Avante Carde Shoppe · ${next.seals} seals${next.packsReady > 0 ? ` · ${next.packsReady} pack ready` : ''}`,
       );
-      seals.title = hasPull ? 'Seal shop · pack or anchor ready' : 'Seal shop';
+      seals.title = hasPull ? 'Avante Carde Shoppe · pack or anchor ready' : 'Avante Carde Shoppe';
       rate.textContent = next.rate;
       doubleBadge.hidden = next.boostLabel === null;
       if (next.boostLabel) doubleBadge.textContent = next.boostLabel;

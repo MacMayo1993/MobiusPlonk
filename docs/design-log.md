@@ -6,6 +6,10 @@ two disagree.
 
 ## 2026-12-06
 
+### Avante Carde Shoppe and peg inspection (rules 0.28.1)
+
+The Mint now presents seal purchases in the Avante Carde Shoppe. Tap a peg for its art, rank and stats. Between drops, move an installed part to an open socket, upgrade it, or confirm its removal. Paired parts stay together, and stamps stay on their sockets.
+
 ### Avante Carde Shoppe and one-billion-chip drops (rules 0.28.0)
 
 Installed run parts cost $4, $7, and $11 to upgrade. Mint peg upgrades cost 25,000, 2,500,000, and 150,000,000 Brass. The per-drop ceilings of one billion chips and ×1 million Mult allow one quadrillion points before Looking Glass and tax. PLONKed Looking Glass can double that payout.

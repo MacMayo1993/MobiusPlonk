@@ -5612,29 +5612,36 @@ body[data-phase='mint'] .bin-label {
   transition: none;
 }
 
-/* Machined Seal Shop pill with emerald gem, clear Shop chevron, and golden ready pulse. */
+/* Machined Avante Carde Shoppe pill with emerald seal gem, antique gilt hairline, and golden ready pulse. */
 .seal-bank {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 32px;
-  padding: 0 10px;
-  color: #dac9f7;
-  background: rgb(130 119 179 / 0.16);
-  border: 1px solid rgb(174 153 214 / 0.42);
+  padding: 0 11px;
+  color: #f3e6cc;
+  background: linear-gradient(180deg, rgb(32 26 18 / 0.9) 0%, rgb(18 14 10 / 0.94) 100%);
+  border: 1px solid rgb(212 174 98 / 0.48);
   border-radius: 999px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 245 218 / 0.16),
+    0 2px 6px rgb(0 0 0 / 0.35);
   font-size: 0.82rem;
   white-space: nowrap;
 }
 
 .seal-bank.is-ready {
-  border-color: rgb(172 207 129 / 0.48);
+  border-color: #ebd089;
+  box-shadow:
+    inset 0 1px 0 rgb(255 245 218 / 0.28),
+    0 0 0 1px rgb(235 208 137 / 0.22),
+    0 2px 8px rgb(0 0 0 / 0.42);
 }
 
 .seal-bank:hover:not(:disabled) {
-  background: rgb(72 112 47 / 0.26);
-  border-color: var(--green-deep);
+  background: linear-gradient(180deg, rgb(44 36 24 / 0.94) 0%, rgb(24 19 13 / 0.96) 100%);
+  border-color: #f3d68d;
 }
 
 .seal-gem {
@@ -5643,7 +5650,8 @@ body[data-phase='mint'] .bin-label {
   flex: none;
   border-radius: 2px;
   transform: rotate(45deg);
-  background: linear-gradient(135deg, #accf81 0%, var(--green) 100%);
+  background: linear-gradient(135deg, #c6e59c 0%, var(--green) 100%);
+  border: 1px solid rgb(235 208 137 / 0.55);
   box-shadow: none;
 }
 
@@ -5651,13 +5659,15 @@ body[data-phase='mint'] .bin-label {
   font-family: var(--mono);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--green-deep);
+  color: #c6e59c;
 }
 
 .seal-cue {
-  font-size: 0.72rem;
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 0.78rem;
   font-weight: 500;
-  color: var(--ink-2);
+  color: #e8cd8b;
 }
 
 .seal-pulse {
@@ -5683,296 +5693,856 @@ body[data-phase='mint'] .bin-label {
     opacity: 0.72;
   }
 }
-.seal-shop {
+
+/* =========================================================================
+   AVANTE CARDE SHOPPE (Surrealist Gallery Salon Modal)
+   ========================================================================= */
+.modal-scrim.modal-avant {
+  background: rgb(8 6 4 / 0.56);
+  backdrop-filter: blur(12px) saturate(1.16);
+  -webkit-backdrop-filter: blur(12px) saturate(1.16);
+}
+
+.modal-avant .modal {
+  width: min(100%, 624px);
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(90deg, rgb(255 248 232 / 0.015) 0 1px, transparent 1px 5px),
+    linear-gradient(168deg, rgb(29 23 16 / 0.94) 0%, rgb(15 12 9 / 0.97) 100%);
+  border: 1px solid rgb(224 198 142 / 0.52);
+  border-radius: 18px;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 244 212 / 0.14),
+    inset 0 1px 0 rgb(255 245 218 / 0.34),
+    0 28px 72px rgb(0 0 0 / 0.68);
+}
+
+.modal-avant .modal::before,
+.modal-avant .modal::after {
+  display: none;
+}
+
+.modal-avant .modal-head {
+  padding: 15px 18px 13px;
+  background: linear-gradient(
+    180deg,
+    rgb(67 123 179 / 0.17) 0%,
+    rgb(193 159 102 / 0.09) 62%,
+    transparent 100%
+  );
+  border-bottom: 1px solid rgb(212 174 98 / 0.3);
+}
+
+.modal-avant .modal-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 9px;
+  font-family: var(--display);
+  font-size: clamp(1.18rem, 3.6vw, 1.48rem);
+  font-weight: 600;
+  font-variation-settings: 'SOFT' 100;
+  letter-spacing: 0.03em;
+  color: #f7ead0;
+}
+
+.modal-avant .modal-title::before {
+  content: '✦';
+  font-size: 0.82em;
+  color: #e5c377;
+}
+
+.modal-avant .modal-title::after {
+  content: 'MINT SALON';
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgb(212 174 98 / 0.14);
+  border: 1px solid rgb(212 174 98 / 0.38);
+  font-family: var(--mono);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #e5c377;
+  transform: translateY(-2px);
+}
+
+.seal-shop.avant-shoppe {
   display: grid;
   gap: 12px;
-  padding: 0.65rem 0.75rem 0.85rem;
+  padding: 12px 16px 18px;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(212 174 98 / 0.36) transparent;
 }
-.seal-shop-head {
+
+/* Treasury & Anchor Plaque */
+.seal-shop-head.avant-treasury {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
+  padding: 9px 12px;
+  background: linear-gradient(180deg, rgb(22 18 13 / 0.88) 0%, rgb(15 12 9 / 0.92) 100%);
+  border: 1px solid rgb(212 174 98 / 0.3);
+  border-radius: 12px;
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.42);
 }
+
+.avant-seal-ledger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.avant-seal-medallion {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.avant-seal-medallion svg {
+  width: 34px;
+  height: 34px;
+}
+
+.avant-seal-copy {
+  display: grid;
+  gap: 1px;
+}
+
 .seal-wallet {
   font-family: var(--display);
-  font-size: 1.05rem;
-  font-weight: 500;
-  color: var(--green-deep);
+  font-style: italic;
+  font-size: 1.24rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  color: #c8e69d;
 }
-.seal-anchor-meta {
-  padding: 3px 8px;
+
+.avant-seal-kicker {
   font-family: var(--mono);
-  font-size: 0.68rem;
-  color: var(--ink-3);
-  background: var(--sunk);
-  border: 1px solid var(--hair);
-  border-radius: 999px;
-}
-.seal-anchor-meta.is-ready {
-  color: var(--brass-deep);
-  background: var(--brass-tint);
-  border-color: rgb(193 159 102 / 0.45);
-}
-.seal-section-label {
-  font-family: var(--mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.08em;
+  font-size: 0.58rem;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink-3);
 }
 
-/* Top Mint board loadout strip: shows installed parts, remaining run charges, and ∞ anchors. */
+.avant-anchor-box {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.avant-level-pill {
+  padding: 3px 8px;
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: #e8cd8b;
+  background: rgb(212 174 98 / 0.12);
+  border: 1px solid rgb(212 174 98 / 0.34);
+  border-radius: 999px;
+}
+
+.seal-anchor-meta {
+  padding: 3px 9px;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  color: var(--ink-2);
+  background: rgb(16 13 9 / 0.82);
+  border: 1px solid var(--hair-2);
+  border-radius: 999px;
+}
+
+.seal-anchor-meta.is-ready {
+  color: #17120b;
+  font-weight: 700;
+  background: linear-gradient(180deg, #ebd089 0%, #c19a4f 100%);
+  border-color: #fff2cc;
+  box-shadow: 0 2px 8px rgb(212 174 98 / 0.35);
+}
+
+/* Gallery Bays */
+.avant-bay {
+  display: grid;
+  gap: 8px;
+  padding: 10px 11px 11px;
+  background: rgb(14 11 8 / 0.56);
+  border: 1px solid rgb(212 174 98 / 0.24);
+  border-radius: 13px;
+  box-shadow: inset 0 2px 10px rgb(0 0 0 / 0.42);
+}
+
+.avant-bay-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgb(212 174 98 / 0.15);
+}
+
+.seal-section-label {
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ebd089;
+}
+
+.avant-bay-note {
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 0.72rem;
+  color: var(--ink-2);
+}
+
+/* Mint Board Exhibition Rail */
 .seal-loadout {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
+
 .loadout-strip {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   overflow-x: auto;
-  padding-bottom: 2px;
+  padding: 2px 1px 4px;
   scrollbar-width: thin;
 }
+
+.loadout-empty {
+  margin: 0;
+  padding: 6px 4px;
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+
 .loadout-chip {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 5px 8px;
-  background: var(--sunk);
-  border: 1px solid var(--hair-2);
-  border-radius: 8px;
+  gap: 8px;
+  padding: 6px 9px 6px 6px;
+  background: linear-gradient(165deg, #272017 0%, #14100b 100%);
+  border: 1px solid rgb(212 174 98 / 0.34);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 245 218 / 0.14),
+    0 3px 8px rgb(0 0 0 / 0.38);
 }
+
+.loadout-chip.is-perm {
+  border-color: rgb(235 208 137 / 0.65);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 244 212 / 0.16),
+    0 3px 10px rgb(0 0 0 / 0.44);
+}
+
+.loadout-chip.is-low {
+  border-color: rgb(184 86 55 / 0.68);
+}
+
 .loadout-art {
-  width: 26px;
-  height: 26px;
+  width: 34px;
+  height: 36px;
   display: grid;
   place-items: center;
+  border-radius: 50% 50% 5px 5px / 14px 14px 5px 5px;
+  background: radial-gradient(
+    ellipse 86% 74% at 50% 34%,
+    rgb(255 248 232 / 0.18) 0%,
+    rgb(14 18 24 / 0.55) 86%
+  );
+  border: 1px solid rgb(212 174 98 / 0.42);
 }
+
 .loadout-art svg {
   width: 24px;
   height: 24px;
 }
+
 .loadout-info {
   display: grid;
-  gap: 1px;
+  gap: 2px;
 }
+
 .loadout-name {
-  font-size: 0.72rem;
+  font-family: var(--display);
+  font-size: 0.78rem;
   font-weight: 600;
-  color: var(--ink);
+  color: #f6efe0;
   white-space: nowrap;
 }
+
 .loadout-charge {
   font-family: var(--mono);
-  font-size: 0.64rem;
+  font-size: 0.62rem;
   color: var(--cobalt-ink);
 }
+
 .loadout-charge.is-perm {
-  color: var(--brass-deep);
+  color: #ebd089;
 }
+
 .loadout-charge.is-low {
   color: var(--vermilion-ink);
 }
+
 .loadout-anchor {
   min-height: 26px;
-  padding: 0 7px;
+  padding: 0 8px;
   font-family: var(--mono);
-  font-size: 0.64rem;
+  font-size: 0.62rem;
+  font-weight: 700;
   color: var(--on-metal);
-  background: var(--brass);
-  border-color: var(--brass-deep);
+  background: linear-gradient(180deg, #ebd089 0%, #b88e42 100%);
+  border: 1px solid #fff0c7;
+  border-radius: 7px;
 }
 
-/* Balatro-style shop counter: tactile foil Peg Pack beside Vouchers & finishes. */
-.seal-counter {
+/* Main Salon Counter */
+.avant-salon {
   display: grid;
-  grid-template-columns: 152px minmax(0, 1fr);
   gap: 12px;
-  align-items: start;
 }
-.seal-counter[hidden] {
+
+.avant-salon[hidden] {
   display: none;
 }
+
+.seal-counter {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
 .pack-stand {
   display: grid;
   place-items: stretch;
+  perspective: 800px;
 }
+
+/* Collector's Peg Pack Folio — Magritte Arched Window + Antique Gilt Monograph */
 .booster-pack {
   position: relative;
   display: grid;
   justify-items: center;
-  align-content: center;
-  gap: 10px;
-  min-height: 214px;
-  padding: 20px 12px;
+  align-content: space-between;
+  gap: 8px;
+  min-height: 246px;
+  padding: 18px 12px 16px;
   overflow: hidden;
-  color: var(--ink);
-  background: var(--card);
-  border: 1px solid rgb(193 159 102 / 0.58);
-  border-radius: 10px;
+  color: #f7efe0;
+  background:
+    radial-gradient(
+      circle 120px at var(--mx, 50%) var(--my, 35%),
+      rgb(255 245 214 / 0.18),
+      transparent 70%
+    ),
+    repeating-linear-gradient(90deg, rgb(255 248 232 / 0.025) 0 1px, transparent 1px 4px),
+    linear-gradient(168deg, #2b2319 0%, #15110c 62%, #0e0b08 100%);
+  border: 1.5px solid #d4ae62;
+  border-radius: 14px;
   box-shadow:
-    inset 0 1px 0 rgb(255 245 220 / 0.25),
-    inset 0 -1px 0 rgb(0 0 0 / 0.55),
-    0 12px 28px rgb(0 0 0 / 0.5);
+    inset 0 0 0 1px rgb(255 245 216 / 0.22),
+    inset 0 1px 0 rgb(255 245 220 / 0.36),
+    inset 0 -1px 0 rgb(0 0 0 / 0.65),
+    0 14px 30px rgb(0 0 0 / 0.54);
+  transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transform-style: preserve-3d;
   transition:
-    transform 0.18s var(--ease-out),
-    border-color 0.18s var(--ease-out),
-    box-shadow 0.18s var(--ease-out);
+    transform 0.22s var(--ease-out),
+    border-color 0.2s var(--ease-out),
+    box-shadow 0.2s var(--ease-out);
 }
-/* Crimped metallic foil edges top and bottom */
+
+.booster-pack.is-tilting {
+  transition:
+    border-color 0.2s var(--ease-out),
+    box-shadow 0.2s var(--ease-out);
+}
+
+/* Embossed brass bookbinding bands top and bottom */
 .booster-pack::before,
 .booster-pack::after {
   content: '';
   position: absolute;
   left: 0;
   right: 0;
-  height: 10px;
+  height: 7px;
   background: repeating-linear-gradient(
     90deg,
-    rgb(255 255 255 / 0.12) 0 3px,
-    rgb(0 0 0 / 0.32) 3px 6px
+    rgb(235 208 137 / 0.24) 0 4px,
+    rgb(18 14 9 / 0.62) 4px 8px
   );
   pointer-events: none;
 }
+
 .booster-pack::before {
   top: 0;
-  border-bottom: 1px solid rgb(193 159 102 / 0.35);
+  border-bottom: 1px solid rgb(235 208 137 / 0.45);
 }
+
 .booster-pack::after {
   bottom: 0;
-  border-top: 1px solid rgb(193 159 102 / 0.35);
+  border-top: 1px solid rgb(235 208 137 / 0.45);
 }
+
 .booster-pack:hover:not(:disabled) {
-  transform: translateY(-3px) rotate(-0.8deg);
-  border-color: var(--brass-deep);
+  border-color: #f6dc95;
   box-shadow:
-    inset 0 1px 0 rgb(255 245 220 / 0.35),
-    0 18px 36px rgb(0 0 0 / 0.62);
+    inset 0 0 0 1px rgb(255 248 224 / 0.38),
+    0 18px 36px rgb(0 0 0 / 0.65),
+    0 0 20px rgb(212 174 98 / 0.2);
 }
+
 .booster-pack:active:not(:disabled) {
   transform: scale(0.98);
 }
+
 .booster-pack.is-poor {
-  opacity: 0.58;
-}
-.booster-badge {
-  padding: 2px 7px;
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--brass-deep);
-  background: rgb(14 11 6 / 0.72);
-  border: 1px solid rgb(193 159 102 / 0.35);
-  border-radius: 4px;
-}
-.booster-crest {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.booster-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 2px solid var(--brass-deep);
-}
-.booster-dot.is-cobalt {
-  background: var(--cobalt-glow);
-  box-shadow: none;
-}
-.booster-dot.is-vermilion {
-  background: var(--vermilion-glow);
-  box-shadow: none;
-}
-.booster-slash {
-  width: 14px;
-  height: 1.5px;
-  background: var(--brass-deep);
-  transform: rotate(-35deg);
-}
-.booster-title {
-  font-family: var(--display);
-  font-size: 1.05rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-}
-.booster-sub {
-  font-family: var(--mono);
-  font-size: 0.65rem;
-  color: var(--ink-2);
-}
-.booster-price {
-  padding: 4px 10px;
-  font-family: var(--display);
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--on-metal);
-  background: var(--green-deep);
-  border-radius: 6px;
-}
-.voucher-shelf {
-  display: grid;
-  gap: 6px;
+  opacity: 0.6;
 }
 
-/* Pack opening reveal: 3 vertical rarity-badged cards fanning in. */
+.booster-badge {
+  padding: 2px 8px;
+  font-family: var(--mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f3d68d;
+  background: rgb(16 12 8 / 0.78);
+  border: 1px solid rgb(212 174 98 / 0.46);
+  border-radius: 999px;
+}
+
+.booster-crest {
+  display: grid;
+  place-items: center;
+  width: 118px;
+  height: 76px;
+}
+
+.booster-crest svg {
+  width: 114px;
+  height: 74px;
+  filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.45));
+}
+
+.booster-title {
+  font-family: var(--display);
+  font-size: 1.16rem;
+  font-weight: 650;
+  font-variation-settings: 'SOFT' 100;
+  letter-spacing: 0.04em;
+  color: #f8eed8;
+}
+
+.booster-sub {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--ink-2);
+}
+
+.booster-price {
+  padding: 5px 13px;
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #14190d;
+  background: linear-gradient(180deg, #cbe6a2 0%, #8eb85e 100%);
+  border: 1px solid rgb(245 255 224 / 0.6);
+  border-radius: 999px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    0 3px 8px rgb(0 0 0 / 0.42);
+}
+
+/* Salon Vouchers & Stamps */
+.voucher-shelf {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.avant-voucher-list {
+  display: grid;
+  gap: 7px;
+}
+
+.avant-voucher {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: linear-gradient(165deg, rgb(34 27 19 / 0.86) 0%, rgb(19 15 10 / 0.92) 100%);
+  border: 1px solid rgb(212 174 98 / 0.26);
+  border-radius: 11px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 245 218 / 0.1),
+    0 3px 8px rgb(0 0 0 / 0.3);
+  transition: border-color 0.16s var(--ease-out);
+}
+
+.avant-voucher:hover {
+  border-color: rgb(235 208 137 / 0.46);
+}
+
+.avant-voucher.is-active {
+  border-color: rgb(172 207 129 / 0.58);
+  background: linear-gradient(165deg, rgb(32 42 24 / 0.86) 0%, rgb(17 20 13 / 0.94) 100%);
+}
+
+.avant-voucher.is-maxed {
+  border-color: rgb(235 208 137 / 0.5);
+}
+
+.avant-voucher-art {
+  width: 40px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50% 50% 6px 6px / 17px 17px 6px 6px;
+  background: radial-gradient(
+    ellipse 86% 74% at 50% 34%,
+    rgb(235 208 137 / 0.18) 0%,
+    rgb(12 14 18 / 0.65) 85%
+  );
+  border: 1px solid rgb(212 174 98 / 0.38);
+}
+
+.avant-voucher-art svg {
+  width: 30px;
+  height: 30px;
+}
+
+.avant-voucher-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.seal-shop .mint-upgrade-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.seal-shop .mint-upgrade-name {
+  font-family: var(--display);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #f6efe0;
+}
+
+.seal-shop .mint-upgrade-effect {
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: var(--ink-2);
+}
+
+.avant-rank-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.avant-rank-pips[hidden] {
+  display: none;
+}
+
+.avant-pip {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  border: 1px solid rgb(212 174 98 / 0.55);
+  background: rgb(16 12 8 / 0.7);
+}
+
+.avant-pip.is-filled {
+  background: linear-gradient(135deg, #f7e2a8 0%, #c19a4f 100%);
+  border-color: #fff4d1;
+}
+
+.avant-buy {
+  min-height: 34px;
+  padding: 4px 11px;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #16110a;
+  background: linear-gradient(180deg, #ebd089 0%, #bc9147 100%);
+  border: 1px solid rgb(255 245 214 / 0.6);
+  border-radius: 8px;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+
+.avant-buy:hover:not(:disabled) {
+  background: linear-gradient(180deg, #f5dd9c 0%, #caa054 100%);
+}
+
+.avant-buy:disabled {
+  color: var(--ink-2);
+  background: rgb(22 18 13 / 0.75);
+  border-color: var(--hair-2);
+  box-shadow: none;
+}
+
+.avant-voucher.is-active .avant-buy:disabled {
+  color: #c8e69d;
+  background: rgb(72 112 47 / 0.24);
+  border-color: rgb(172 207 129 / 0.48);
+}
+
+/* Atelier Disc Finishes Specimen Gallery */
+.avant-finish-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.avant-finish-plaque {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 10px 8px 9px;
+  text-align: center;
+  background: linear-gradient(168deg, rgb(32 26 19 / 0.88) 0%, rgb(17 14 10 / 0.94) 100%);
+  border: 1px solid rgb(212 174 98 / 0.26);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 245 218 / 0.1),
+    0 4px 10px rgb(0 0 0 / 0.34);
+  transition:
+    border-color 0.18s var(--ease-out),
+    transform 0.18s var(--ease-out);
+}
+
+.avant-finish-plaque:hover {
+  border-color: rgb(235 208 137 / 0.52);
+  transform: translateY(-2px);
+}
+
+.avant-finish-plaque.is-equipped {
+  border-color: #ebd089;
+  background: linear-gradient(168deg, rgb(48 39 24 / 0.92) 0%, rgb(20 16 10 / 0.96) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 244 212 / 0.22),
+    0 6px 16px rgb(0 0 0 / 0.44);
+}
+
+.avant-finish-arch {
+  width: 58px;
+  height: 62px;
+  display: grid;
+  place-items: center;
+  border-radius: 50% 50% 8px 8px / 28px 28px 8px 8px;
+  background: radial-gradient(
+    ellipse 86% 74% at 50% 34%,
+    rgb(255 248 232 / 0.16) 0%,
+    rgb(12 14 18 / 0.72) 86%
+  );
+  border: 1px solid rgb(212 174 98 / 0.42);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.45);
+}
+
+.avant-finish-disc {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 2px 4px rgb(255 255 255 / 0.42),
+    inset 0 -3px 5px rgb(0 0 0 / 0.45),
+    0 4px 10px rgb(0 0 0 / 0.5);
+}
+
+.avant-finish-disc::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  border: 1px solid rgb(255 250 236 / 0.42);
+}
+
+.avant-finish-disc.is-aurora {
+  border: 2.5px solid #48786b;
+  background: conic-gradient(from 35deg, #accf81, #5ea092, #9d82cc, #7088c8, #accf81);
+}
+
+.avant-finish-disc.is-porcelain {
+  border: 2.5px solid #c9bfae;
+  background: conic-gradient(from 25deg, #fff8ed, #e7decb, #235796, #437bb3, #fff8ed);
+}
+
+.avant-finish-disc.is-original {
+  border: 2.5px solid #d4ae62;
+  background: conic-gradient(from 40deg, #e5c377, #a87b44, #d9be8c, #7d5b32, #e5c377);
+}
+
+.avant-finish-meta {
+  display: grid;
+  gap: 2px;
+}
+
+.avant-finish-name {
+  font-family: var(--display);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #f6efe0;
+}
+
+.avant-finish-pigment {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  color: var(--ink-2);
+}
+
+.avant-finish-btn {
+  width: 100%;
+  min-height: 30px;
+  padding: 3px 8px;
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #16110a;
+  background: linear-gradient(180deg, #ebd089 0%, #bc9147 100%);
+  border: 1px solid rgb(255 245 214 / 0.55);
+  border-radius: 7px;
+}
+
+.avant-finish-plaque.is-owned .avant-finish-btn {
+  color: #f3e6cc;
+  background: rgb(212 174 98 / 0.16);
+  border-color: rgb(212 174 98 / 0.48);
+}
+
+.avant-finish-plaque.is-equipped .avant-finish-btn {
+  color: #f4d689;
+  background: rgb(212 174 98 / 0.18);
+  border-color: rgb(235 208 137 / 0.56);
+}
+
+.avant-finish-btn:disabled:not(.avant-finish-plaque.is-equipped .avant-finish-btn) {
+  color: var(--ink-3);
+  background: rgb(20 16 12 / 0.72);
+  border-color: var(--hair);
+}
+
+/* Pack opening reveal: 3 arched gallery exhibition cards fanning in */
 .pack-reveal {
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
+
 .pack-reveal[hidden] {
   display: none;
 }
+
 .pack-reveal-head {
   display: grid;
   gap: 2px;
   text-align: center;
 }
+
+.avant-reveal-kicker {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e5c377;
+}
+
 .pack-reveal-title {
   font-family: var(--display);
-  font-size: 1.02rem;
-  font-weight: 500;
+  font-style: italic;
+  font-size: 1.18rem;
+  font-weight: 600;
+  color: #f7ead0;
 }
+
 .pack-reveal-sub {
   font-size: 0.74rem;
   color: var(--ink-2);
 }
+
 .pack-cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  perspective: 900px;
+  gap: 10px;
+  perspective: 960px;
 }
+
 .pack-card {
+  position: relative;
   display: grid;
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   justify-items: center;
-  gap: 6px;
-  padding: 10px 8px 8px;
+  gap: 7px;
+  padding: 12px 9px 10px;
   text-align: center;
-  background: linear-gradient(180deg, #262119 0%, #19150f 100%);
-  border: 1px solid var(--hair-2);
-  border-radius: 10px;
-  box-shadow: 0 10px 24px rgb(0 0 0 / 0.45);
-  animation: pack-card-flip 0.45s var(--ease-out) backwards;
-  animation-delay: calc(var(--i) * 0.08s);
-}
-.pack-card.is-uncommon {
-  border-color: rgb(109 168 217 / 0.5);
-  background: linear-gradient(180deg, rgb(67 123 179 / 0.16) 0%, #19150f 58%);
-}
-.pack-card.is-rare {
-  border-color: rgb(193 159 102 / 0.75);
-  background: linear-gradient(180deg, rgb(193 159 102 / 0.2) 0%, #18150f 58%);
+  background:
+    radial-gradient(
+      circle 110px at var(--mx, 50%) var(--my, 35%),
+      rgb(255 245 214 / 0.14),
+      transparent 72%
+    ),
+    linear-gradient(170deg, #272018 0%, #14110c 100%);
+  border: 1.5px solid rgb(238 231 218 / 0.24);
+  border-radius: 13px;
   box-shadow:
-    inset 0 1px 0 rgb(238 216 163 / 0.3),
-    0 12px 28px rgb(0 0 0 / 0.55);
+    inset 0 1px 0 rgb(255 248 232 / 0.16),
+    0 12px 26px rgb(0 0 0 / 0.48);
+  transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  animation: pack-card-flip 0.46s var(--ease-out) backwards;
+  animation-delay: calc(var(--i) * 0.08s);
+  transition: transform 0.2s var(--ease-out);
 }
+
+.pack-card.is-tilting {
+  transition: none;
+}
+
+.pack-card.is-uncommon {
+  border-color: rgb(118 176 224 / 0.58);
+  background:
+    radial-gradient(
+      circle 110px at var(--mx, 50%) var(--my, 35%),
+      rgb(152 200 234 / 0.18),
+      transparent 72%
+    ),
+    linear-gradient(170deg, rgb(42 66 92 / 0.42) 0%, #15120d 62%);
+}
+
+.pack-card.is-rare {
+  border-color: #ebd089;
+  background:
+    radial-gradient(
+      circle 110px at var(--mx, 50%) var(--my, 35%),
+      rgb(245 216 140 / 0.22),
+      transparent 72%
+    ),
+    linear-gradient(170deg, #322719 0%, #140f09 64%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 244 212 / 0.26),
+    0 14px 30px rgb(0 0 0 / 0.58);
+}
+
 @keyframes pack-card-flip {
   0% {
     opacity: 0;
@@ -5983,73 +6553,164 @@ body[data-phase='mint'] .bin-label {
     transform: none;
   }
 }
+
 .pack-rarity {
-  padding: 2px 7px;
+  padding: 2px 8px;
   font-family: var(--mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.08em;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  border-radius: 4px;
+  border-radius: 999px;
 }
+
 .pack-rarity.is-common {
   color: var(--ink-2);
-  background: rgb(239 234 226 / 0.08);
+  background: rgb(239 234 226 / 0.1);
+  border: 1px solid rgb(239 234 226 / 0.2);
 }
+
 .pack-rarity.is-uncommon {
   color: var(--cobalt-ink);
   background: var(--cobalt-tint);
+  border: 1px solid rgb(152 200 234 / 0.4);
 }
+
 .pack-rarity.is-rare {
   color: var(--on-metal);
-  background: var(--brass);
+  background: linear-gradient(180deg, #ebd089 0%, #c19a4f 100%);
+  border: 1px solid #fff2cc;
 }
+
 .pack-card-art {
-  width: 52px;
-  height: 52px;
+  width: 68px;
+  height: 74px;
   display: grid;
   place-items: center;
+  border-radius: 50% 50% 8px 8px / 32px 32px 8px 8px;
+  background: radial-gradient(
+    ellipse 86% 74% at 50% 34%,
+    rgb(255 250 240 / 0.18) 0%,
+    rgb(14 18 24 / 0.6) 86%
+  );
+  border: 1px solid rgb(212 174 98 / 0.42);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.42);
 }
+
+.pack-card.is-rare .pack-card-art {
+  background: radial-gradient(ellipse 88% 76% at 50% 34%, #edd4b9 0%, #cfb08f 58%, #ab8a6a 100%);
+  border-color: #f3d280;
+}
+
 .pack-card-art svg {
   width: 48px;
   height: 48px;
 }
+
 .pack-card-name {
-  font-size: 0.84rem;
+  font-family: var(--display);
+  font-size: 0.9rem;
+  font-weight: 650;
   line-height: 1.2;
+  color: #f7efe0;
 }
+
 .pack-card-summary {
   margin: 0;
-  font-size: 0.7rem;
-  line-height: 1.3;
+  font-size: 0.72rem;
+  line-height: 1.32;
   color: var(--ink-2);
 }
+
 .pack-card-pick {
   width: 100%;
   min-height: 36px;
-  padding: 0 8px;
-  font-size: 0.74rem;
+  padding: 0 10px;
+  font-family: var(--display);
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: #16110a;
+  background: linear-gradient(180deg, #ebd089 0%, #bc9147 100%);
+  border: 1px solid #fff2cc;
+  border-radius: 8px;
 }
+
 .pack-skip {
   justify-self: center;
   min-height: 36px;
-  padding: 0 16px;
+  padding: 0 18px;
   font-size: 0.78rem;
   color: var(--ink-2);
+  background: rgb(22 18 13 / 0.78);
+  border: 1px solid var(--hair-2);
+  border-radius: 999px;
 }
-@media (max-width: 480px) {
+
+@media (max-width: 520px) {
+  .modal-avant .modal-title::after,
+  .modal-avant .key-hint {
+    display: none;
+  }
   .seal-counter {
     grid-template-columns: 1fr;
   }
+  .avant-voucher {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 5px 10px;
+  }
+  .avant-voucher-art {
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+  .avant-voucher .mint-upgrade-text {
+    display: contents;
+  }
+  .avant-voucher-title-row {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .avant-voucher .mint-upgrade-effect {
+    grid-column: 2 / 4;
+    grid-row: 2;
+  }
+  .avant-buy {
+    grid-column: 3;
+    grid-row: 1;
+  }
   .booster-pack {
-    min-height: 132px;
-    padding: 16px 12px;
+    min-height: 186px;
+    padding: 16px 12px 14px;
     gap: 6px;
+  }
+  .avant-finish-grid {
+    grid-template-columns: 1fr;
+  }
+  .avant-finish-plaque {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    align-items: center;
+    text-align: left;
+    justify-items: start;
+    padding: 8px 10px;
+  }
+  .avant-finish-arch {
+    width: 48px;
+    height: 50px;
+  }
+  .avant-finish-disc {
+    width: 32px;
+    height: 32px;
+  }
+  .avant-finish-btn {
+    width: auto;
+    min-width: 78px;
   }
   .pack-cards {
     grid-template-columns: 1fr;
   }
   .pack-card {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-columns: 56px minmax(0, 1fr) auto;
     grid-template-rows: auto auto auto;
     align-items: center;
     text-align: left;
@@ -6063,8 +6724,12 @@ body[data-phase='mint'] .bin-label {
   .pack-card-art {
     grid-column: 1;
     grid-row: 1 / 4;
-    width: 44px;
-    height: 44px;
+    width: 54px;
+    height: 60px;
+  }
+  .pack-card-art svg {
+    width: 38px;
+    height: 38px;
   }
   .pack-card-name {
     grid-column: 2;
@@ -6081,26 +6746,16 @@ body[data-phase='mint'] .bin-label {
     min-height: 34px;
   }
 }
-.seal-shop .mint-upgrade-text {
-  display: grid;
-  gap: 0.15rem;
-}
-.seal-shop .skin-preview .mint-upgrade-name::before {
-  content: '';
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  margin-right: 0.4em;
-  border: 2px solid #355950;
-  border-radius: 50%;
-  background: conic-gradient(#accf81, #a28fcc, #accf81);
-}
-.seal-shop .porcelain .mint-upgrade-name::before {
-  border-color: #a8a197;
-  background: conic-gradient(#fff8ed, #1f518d, #fff8ed);
-}
-.seal-wallet {
-  color: var(--green-deep);
+
+@media (prefers-reduced-motion: reduce) {
+  .booster-pack,
+  .pack-card {
+    transform: none !important;
+    animation: none !important;
+  }
+  .seal-pulse {
+    animation: none;
+  }
 }
 .disc-shelf {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6254,8 +6909,7 @@ body[data-phase='mint'] .bin-label {
 .modal-body {
   padding-top: 12px;
 }
-.mint-upgrade,
-.seal-shop .mint-upgrade {
+.mint-upgrade {
   padding: 8px 12px;
   border: 1px solid var(--hair);
   border-radius: 8px;
@@ -7634,4 +8288,111 @@ body[data-phase='mint'] .bin-label {
 .forge-art .item-art {
   width: 4rem;
   height: 4rem;
+}
+
+.peg-popup .modal {
+  width: min(100%, 25rem);
+}
+.peg-popup .modal-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+.peg-details,
+.peg-destinations {
+  display: grid;
+  gap: 14px;
+}
+.peg-details p,
+.peg-destinations p {
+  margin: 0;
+}
+.peg-details-head {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 14px;
+}
+.peg-details-head small {
+  color: var(--ink-2);
+  display: block;
+  margin-bottom: 4px;
+}
+.peg-details-art {
+  display: grid;
+  place-items: center;
+  height: 68px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--sunk);
+}
+.peg-details-art .item-art,
+.peg-details-art img {
+  width: 54px;
+  height: 54px;
+}
+.steel-peg-art {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #abb3bb;
+  background: radial-gradient(circle at 30% 25%, #e7ebed, #737b82 35%, #32363c 72%, #85898d);
+}
+.peg-details-stats {
+  display: grid;
+  gap: 4px;
+}
+.peg-details-stats:empty {
+  display: none;
+}
+.peg-detail-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.peg-detail-actions .btn {
+  min-height: 44px;
+}
+.peg-detail-actions .btn-primary {
+  grid-column: 1 / -1;
+}
+.peg-detail-actions .peg-remove {
+  color: var(--vermilion-ink, var(--ink));
+}
+.peg-destinations {
+  gap: 4px;
+}
+.peg-destinations p {
+  margin-bottom: 8px;
+}
+.peg-destination-row {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+.peg-destination {
+  flex: 0 1 44px;
+  min-width: 0;
+  min-height: 44px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.peg-destination:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.peg-destination.is-source {
+  border-color: currentColor;
+  opacity: 0.7;
+}
+.ws-upg-card {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+}
+button.ws-upg-art {
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
 }

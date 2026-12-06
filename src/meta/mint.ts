@@ -17,6 +17,8 @@ import {
   defaultFacing,
   deriveSeed,
   displacedBy,
+  editInstalledPeg,
+  type PegEdit,
   facingMap,
   mulMilli,
   MINT,
@@ -195,6 +197,7 @@ export interface MintState {
 }
 
 export type MintCommand =
+  | PegEdit
   | ({ readonly type: 'upgradeCard' } & UpgradeTarget)
   | { readonly type: 'queueChip'; readonly slot: number; readonly now: number }
   | {
@@ -856,6 +859,13 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
           placements: sortMintPlacements(sortPlacements(map, facings, state.placements), runs),
         },
       };
+    }
+    case 'editPeg': {
+      const cabinet = cabinetById(state.cabinetId);
+      const result = cabinet && editInstalledPeg(cabinet, state.placements, command, new Set());
+      return result
+        ? { state: { ...state, placements: result.placements } }
+        : reject(state, 'That peg or socket has changed');
     }
     case 'upgradeCard': {
       const p = state.placements.find(

@@ -45,6 +45,45 @@ function clearedRoundOne(): RunState {
   throw new Error('No seed cleared round one');
 }
 
+describe('editing installed pegs', () => {
+  it('moves charge and rank with a part, leaves the stamp on the socket, and supports undo', () => {
+    const base = clearedRoundOne();
+    const state: RunState = {
+      ...base,
+      placements: [{ pegId: 0, part: 'tallyPeg', rank: 1 }],
+      stamps: [{ pegId: 0, stamp: 'foil' }],
+      hazards: [{ pegId: 1, hazard: 'rustPeg' }],
+      boardMemory: { ...base.boardMemory!, pegs: { 0: 25 } },
+    };
+    const edit = { type: 'editPeg', pegId: 0, part: 'tallyPeg', rank: 1 } as const;
+    expect(step(state, { ...edit, to: 1 }).state).toBe(state);
+    const moved = run(state, { ...edit, to: 2 });
+    expect(moved.placements).toEqual([{ pegId: 2, part: 'tallyPeg', rank: 1 }]);
+    expect(moved.boardMemory?.pegs).toEqual({ 2: 25 });
+    expect(moved.stamps).toEqual(state.stamps);
+    const removed = run(moved, { ...edit, pegId: 2 });
+    expect(removed.placements).toEqual([]);
+    expect(removed.boardMemory?.pegs).toEqual({});
+    const restored = run(removed, { type: 'undo' }, { type: 'undo' });
+    expect(restored.placements).toEqual(state.placements);
+    expect(restored.boardMemory).toEqual(state.boardMemory);
+  });
+  it('charges one price for a paired upgrade between drops', () => {
+    const state: RunState = {
+      ...startContract(5),
+      cash: 10,
+      placements: [
+        { pegId: 0, part: 'wormholePair' },
+        { pegId: 5, part: 'wormholePair' },
+      ],
+    };
+    const next = run(state, { type: 'upgradePart', pegId: 5 });
+    expect(next.cash).toBe(6);
+    expect(next.placements.map((p) => p.rank)).toEqual([1, 1]);
+    expect(next.dropsLeft).toBe(state.dropsLeft);
+  });
+});
+
 describe('startContract', () => {
   it('starts with the starter parts, two Opening drops and four cash', () => {
     const s = startContract(9);
