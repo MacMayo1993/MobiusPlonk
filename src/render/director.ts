@@ -46,7 +46,11 @@ export interface DirectorOptions {
   readonly popups: Popups;
   readonly rig: CameraRig;
   /** Full-screen colour wash from one edge (or the centre). */
-  readonly flash: (colour: number, from: Side | 'centre', strength: number) => void;
+  readonly flash: (
+    colour: number,
+    from: Side | 'centre' | 'top' | 'bottom',
+    strength: number,
+  ) => void;
   readonly prefs: Prefs;
 }
 
@@ -70,6 +74,8 @@ export function createDirector(options: DirectorOptions): Director {
   const windows: SlowWindow[] = [];
   const crossed = new Set<number>();
   let calm = false;
+  /** This drop launched as a negadisc: its total comes off the round score. */
+  let diving = false;
   const railX: Record<Side, number> = { left: cabinet.railLeft, right: cabinet.railRight };
   const outward: Record<Side, THREE.Vector3> = {
     left: new THREE.Vector3(-1, 0, 0),
@@ -170,7 +176,7 @@ export function createDirector(options: DirectorOptions): Director {
     if (first)
       popups.word(
         exit.clone().addScaledVector(outward[other(event.from)], 0.9),
-        'non-orientable',
+        'Face flipped',
         'popup-cross',
       );
 
@@ -201,6 +207,7 @@ export function createDirector(options: DirectorOptions): Director {
   const onEvent = (event: LedgerEvent): void => {
     switch (event.kind) {
       case 'launch': {
+        diving = event.dive === true;
         const at = frame.toWorld(event.x, cabinet.launchY, DISC_Z);
         sparks(at, event.dive ? METER_COLORS.red : FACE_GLOW[event.face], 16, 1.1);
         break;
@@ -222,7 +229,7 @@ export function createDirector(options: DirectorOptions): Director {
         if (!calm) {
           flash(HAZARD_COLORS.rift, 'centre', 0.2);
           rig.shake(0.22);
-          popups.word(at, 'Negadisc!', 'popup-nega');
+          popups.word(at, 'Negadisc', 'popup-nega');
         }
         break;
       }
@@ -315,7 +322,9 @@ export function createDirector(options: DirectorOptions): Director {
       case 'bin': {
         view.flashBin(event.row, event.bin);
         const at = view.binPosition(event.row, event.bin);
-        if (event.copyStamp) popups.word(at.clone(), '▣', 'popup-cross');
+        // The bin's colour spills out of the glass and over the screen from its edge.
+        flash(view.binLight(event.row, event.bin), event.row, calm ? 0.2 : 0.55);
+        if (event.copyStamp) popups.word(at.clone(), 'Copied', 'popup-cross');
         if (!prefs.reducedMotion) {
           particles.burst({
             at,
@@ -334,8 +343,19 @@ export function createDirector(options: DirectorOptions): Director {
         rig.shake(0.18);
         break;
       }
+      case 'settle': {
+        // The drop's verdict, struck over the middle of the board once the last chip is in.
+        if (calm || event.payout === 0) break;
+        const takes = diving || event.payout < 0;
+        popups.total(
+          frame.toWorld(cabinet.width / 2, cabinet.height / 2, 0.4),
+          event.payout,
+          takes,
+        );
+        rig.shake(0.25);
+        break;
+      }
       case 'cap':
-      case 'settle':
         break;
     }
   };
