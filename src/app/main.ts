@@ -98,7 +98,7 @@ import { DISC_Z, chipRadius, createDiscFactory, createDiscsView } from '../rende
 import { createMotes } from '../render/fx/motes.ts';
 import { createParticles } from '../render/fx/particles.ts';
 import { createPopups } from '../render/fx/popups.ts';
-import { createMobiusBand } from '../render/mobiusBand.ts';
+import { BAND_SIDE_REACH, createMobiusBand } from '../render/mobiusBand.ts';
 import {
   HAZARD_COLORS,
   TIER_FINISHES,
@@ -469,8 +469,8 @@ function main(): void {
       aim.positionGuide(left, right, x, ((1 - projected.y) * height) / 2);
     },
     fitTarget: board,
-    // The board plus its lacquer caps and rail housings.
-    fitWidth: frame.worldWidth,
+    // The board plus its lacquer caps and rail housings, and the band's loops either side.
+    fitWidth: frame.worldWidth + 2 * BAND_SIDE_REACH,
     fitHeight: frame.worldHeight + 0.4,
     prefs,
   });
