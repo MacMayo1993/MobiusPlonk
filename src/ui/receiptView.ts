@@ -1,4 +1,4 @@
-import { el, score } from './dom.ts';
+import { button, el, score } from './dom.ts';
 import { sourceMark } from './pegMark.ts';
 
 /** One source on the live line or the receipt: a swatch, its name and what it added. */
@@ -25,8 +25,8 @@ export interface ReceiptModel {
   readonly mult: string;
   readonly payout: number;
   readonly cash: number;
-  /** A negadisc: what it pays comes off the round score. */
-  readonly nega: boolean;
+  readonly applied: number;
+  readonly downloadTrace: () => void;
 }
 
 export const signedScore = (n: number): string =>
@@ -55,12 +55,8 @@ export function receiptBody(model: ReceiptModel): HTMLElement {
     el('span', 'receipt-chips', score(model.chips)),
     el('span', 'receipt-op', '×'),
     el('span', 'receipt-mult', model.mult),
-    el('span', 'receipt-op', '='),
-    el(
-      'b',
-      'receipt-payout',
-      model.nega ? `−${score(Math.abs(model.payout))}` : score(model.payout),
-    ),
+    el('span', 'receipt-op', '→'),
+    el('b', 'receipt-payout', score(model.payout)),
   );
   if (model.cash > 0) total.append(el('span', 'receipt-cash', `+$${model.cash}`));
   const list = el('ol', 'receipt-list');
@@ -76,11 +72,13 @@ export function receiptBody(model: ReceiptModel): HTMLElement {
   }
   body.append(
     total,
+    el('p', 'receipt-note', `${signedScore(model.applied)} PLONKS applied to the round`),
     list,
+    button('Download scoring trace', 'btn', model.downloadTrace),
     el(
       'p',
       'receipt-note',
-      'Worth is how much less the drop would pay without that source. Gallery cards answer in reading order: Blue → left to right, ← Red right to left.',
+      'Worth is how much the round score would change without that source. Gallery cards answer in reading order: Blue → left to right, ← Red right to left.',
     ),
   );
   return body;

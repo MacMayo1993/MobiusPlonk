@@ -31,6 +31,18 @@ export interface Scored {
   readonly ops: readonly ScoreOp[];
   readonly cash: number;
   readonly after: DropTally;
+  /** Audit-only repeat ranges in the committed operation list. */
+  readonly audit?: {
+    readonly echo?: { readonly start: number; readonly count: number; readonly cash: number };
+    readonly copiedOps?: number;
+    readonly hazardOps?: number;
+    readonly galtonClosing?: true;
+    readonly proof?: readonly {
+      readonly pegId: number;
+      readonly ops: number;
+      readonly cash: number;
+    }[];
+  };
 }
 
 export type LedgerEvent =

@@ -1,3 +1,4 @@
+import type { AppliedDrop } from '../scoreTrace.ts';
 import {
   CASH_COSTS,
   partUpgradeCost,
@@ -99,6 +100,7 @@ export type LaunchOutcome = 'continue' | 'stage' | 'cleared' | 'won' | 'lost';
 export interface StepResult {
   readonly state: RunState;
   readonly drop?: DropResult;
+  readonly applied?: AppliedDrop;
   /** Where a launch stopped the meter, and the zone it stopped in. */
   readonly aim?: Aim;
   readonly outcome?: LaunchOutcome;
@@ -264,6 +266,20 @@ function launch(state: RunState, stop: number): StepResult {
       cashEarned: state.stats.cashEarned + drop.cashEarned,
     },
   };
+  const report = {
+    drop,
+    aim,
+    applied: {
+      before: state.roundScore,
+      requested: nega ? -payout : payout,
+      after: roundScore,
+      delta: roundScore - state.roundScore,
+      cashBefore: state.cash,
+      dropCash: drop.cashEarned,
+      cashAfterDrop: played.cash,
+      quota,
+    },
+  };
   if (played.roundScore >= quota) {
     if (state.stage === 1 || state.stage === 2) {
       const stage = state.stage === 1 ? 2 : 3;
@@ -275,8 +291,7 @@ function launch(state: RunState, stop: number): StepResult {
           roundScore: 0,
           dropsLeft: dropsForRound(state.relics, stage, state.relicRanks?.extraToken),
         },
-        drop,
-        aim,
+        ...report,
         outcome: 'stage',
       };
     }
@@ -290,19 +305,18 @@ function launch(state: RunState, stop: number): StepResult {
     if (!info.endless && state.round + 1 > ROUNDS.length && !state.won) {
       return {
         state: { ...cleared, phase: 'won', won: true },
-        drop,
-        aim,
+        ...report,
         seals,
         outcome: 'won',
         ...extra,
       };
     }
-    return { state: enterWorkshop(cleared), drop, aim, seals, outcome: 'cleared', ...extra };
+    return { state: enterWorkshop(cleared), ...report, seals, outcome: 'cleared', ...extra };
   }
   if (played.dropsLeft <= 0) {
-    return { state: { ...played, phase: 'lost' }, drop, aim, outcome: 'lost' };
+    return { state: { ...played, phase: 'lost' }, ...report, outcome: 'lost' };
   }
-  return { state: played, drop, aim, outcome: 'continue' };
+  return { state: played, ...report, outcome: 'continue' };
 }
 
 /**

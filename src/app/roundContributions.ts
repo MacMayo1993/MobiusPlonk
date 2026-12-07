@@ -2,6 +2,7 @@ import {
   applyOps,
   settle,
   START_TALLY,
+  type AppliedDrop,
   type DropResult,
   type PartId,
   type RunState,
@@ -70,6 +71,7 @@ export function roundContributions(
   drop: DropResult,
   parts: ReadonlyMap<number, PartId>,
   negative: boolean,
+  applied?: AppliedDrop,
 ): RoundContributions {
   const rows = new Map(previous.rows.map((r) => [r.id, { ...r }]));
   const rowFor = (source: Source) => {
@@ -97,7 +99,7 @@ export function roundContributions(
           Math.abs(points - raw) > Math.abs(row.biggestBin.after - row.biggestBin.before))
       )
         row.biggestBin = { row: event.row, slot: event.bin + 1, before: raw, after: points };
-      row.hits++;
+      if (!share.continuation) row.hits++;
       row.chips += next.chips - tally.chips;
       row.multMilli += next.multMilli - tally.multMilli;
       row.cash += share.cash;
@@ -112,11 +114,12 @@ export function roundContributions(
   if (payout !== finalRaw)
     rowFor(adjustment('audit', 'Round audit')).points += sign * (payout - finalRaw);
   const net = run.roundScore + sign * payout;
-  if (net < 0) rowFor(adjustment('floor', 'Zero-score floor')).points -= net;
+  const actual = applied?.after ?? Math.max(0, net);
+  if (net !== actual) rowFor(adjustment('floor', 'Zero-score floor')).points += actual - net;
   return {
     section: previous.section,
     dropIndex: run.dropIndex + 1,
-    score: Math.max(0, net),
+    score: actual,
     rows: [...rows.values()],
   };
 }

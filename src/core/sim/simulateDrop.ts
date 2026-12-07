@@ -530,8 +530,21 @@ export function simulateDrop(input: DropInput): DropResult {
     }
     return paid;
   };
-  const relicEvent = (relic: RelicId, disc: Disc, reward: Collector, ordinary = false): void => {
-    ledger.push({ kind: 'relic', relic, tick, discId: disc.id, ...commit(reward, disc, ordinary) });
+  const relicEvent = (
+    relic: RelicId,
+    disc: Disc,
+    reward: Collector,
+    ordinary = false,
+    audit?: Scored['audit'],
+  ): void => {
+    ledger.push({
+      kind: 'relic',
+      relic,
+      tick,
+      discId: disc.id,
+      ...commit(reward, disc, ordinary),
+      ...(audit && { audit }),
+    });
   };
 
   /**
@@ -686,7 +699,10 @@ export function simulateDrop(input: DropInput): DropResult {
       discId: disc.id,
       row,
       bin: index,
-      ...(disc.copied ? { copyStamp: true as const } : {}),
+      ...(disc.copied && {
+        copyStamp: true as const,
+        audit: { copiedOps: disc.copied.length * (discPlonked ? 2 : 1) },
+      }),
       face: disc.face,
       ...commit(collector, disc),
     });
@@ -1121,6 +1137,7 @@ export function simulateDrop(input: DropInput): DropResult {
             const proofCollector = new Collector();
             const discFacts = facts(disc);
             const scoredProof: number[] = [];
+            const proofPayments: { pegId: number; ops: number; cash: number }[] = [];
             for (const p of proof) {
               if (house.wet(p.id, disc.id)) continue;
               scoredProof.push(p.id);
@@ -1179,6 +1196,7 @@ export function simulateDrop(input: DropInput): DropResult {
               }
               const stamp = hazard ? undefined : input.stamps?.get(p.id);
               scorePegMotif(stamp, stepCol);
+              proofPayments.push({ pegId: p.id, ops: stepCol.ops.length, cash: stepCol.cash });
               proofCollector.ops.push(...stepCol.ops);
               proofCollector.cash += stepCol.cash;
             }
@@ -1188,6 +1206,7 @@ export function simulateDrop(input: DropInput): DropResult {
               tick,
               discId: disc.id,
               proofPegs: scoredProof,
+              audit: { proof: proofPayments },
               proofFace: disc.face,
               ...commit(proofCollector, disc),
             });
@@ -1261,7 +1280,8 @@ export function simulateDrop(input: DropInput): DropResult {
     let jackpot: { bin: number; total: number } | undefined;
     let twinRequested = false;
     let echoAfter = false;
-    let echoed = false;
+    let echo: NonNullable<Scored['audit']>['echo'];
+    let hazardOps: number | undefined;
     let relayTo: Peg | null = null;
     const wasBanked = disc.bankContacts > 0;
     if (wasBanked) disc.bankContacts--;
@@ -1424,6 +1444,7 @@ export function simulateDrop(input: DropInput): DropResult {
       } else if (hazard) {
         HAZARD_BEHAVIOURS[hazard].onContact(ctx, tally);
         const loss = [...collector.ops];
+        if (hazardTimes > 1 && loss.length) hazardOps = loss.length;
         for (let i = 1; i < hazardTimes; i++) collector.ops.push(...loss);
         // Beside a Quotient Peg, a hazard pays what it would have taken.
         if (quotientBeside(peg)) collector.ops.splice(0, Infinity, ...collector.ops.map(brighten));
@@ -1435,14 +1456,16 @@ export function simulateDrop(input: DropInput): DropResult {
       }
       // The Echo Chamber's echo: the next part on another peg scores twice.
       if (!dry && part && part !== 'echoChamber' && disc.echo && collector.ops.length > 0) {
+        const count = collector.ops.length;
+        echo = { start: count, count, cash: collector.cash };
         collector.ops.push(...collector.ops);
         collector.cash *= 2;
         disc.echo = false;
-        echoed = true;
       }
       if (echoAfter) disc.echo = true;
       // A Shadow Peg answers a dark disc with ×2, untouched by the dark (see commit).
       if (part === 'shadowPeg' && negative(disc) && !input.dive) {
+        if (echo) echo = { ...echo, start: 1, count: 0 };
         collector.ops.splice(0, Infinity, {
           kind: 'mulMult',
           factorMilli: paramsAt(peg.id).shadowPeg.params.darkFactorMilli,
@@ -1515,7 +1538,10 @@ export function simulateDrop(input: DropInput): DropResult {
       ...(oldMemory !== pegMemory[peg.id] ? { pegMemory: pegMemory[peg.id]! } : {}),
       face: faceAtContact,
       passed,
-      ...(echoed ? { echoed: true as const } : {}),
+      ...(echo && { echoed: true as const }),
+      ...((echo || (hazardOps && !dry)) && {
+        audit: { ...(echo && { echo }), ...(hazardOps && !dry && { hazardOps }) },
+      }),
       ...(stamp && stamp !== 'minimalist' && stamp !== 'nonEuclidean' ? { stamp } : {}),
       ...commit(collector, disc, part === 'shadowPeg' && negative(disc)),
     });
@@ -2322,9 +2348,9 @@ export function simulateDrop(input: DropInput): DropResult {
   const galtonCloses = (disc: Disc): void => {
     const reward = new Collector();
     reward.mulMult(galtonCenterChips * MILLI);
-    relicEvent('savantGalton', disc, reward, true);
+    relicEvent('savantGalton', disc, reward, true, { galtonClosing: true });
   };
-  /** Galton's closing multiplier goes before his own edition, so an Fractal repeats it. */
+  /** Galton's closing multiplier goes before his own edition, so Fractal repeats it. */
   const readSettlement = (closes: boolean): void =>
     readGallery(
       lastLandFace,
