@@ -220,6 +220,15 @@ body {
   pointer-events: none;
 }
 
+/* The camera fits the board between the HUD bars. Inset that grid in mobile fullscreen
+   so the rails and drop meter clear the screen edges at the default zoom. */
+@media (pointer: coarse) and (display-mode: fullscreen),
+  (pointer: coarse) and (display-mode: standalone) {
+  #app:is([data-screen='game'], [data-screen='mint']):not([data-phase='workshop']) {
+    padding: 3.5dvh 3.5%;
+  }
+}
+
 #app button,
 #app select,
 #app .workshop,
