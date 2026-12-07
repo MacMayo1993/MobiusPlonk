@@ -538,7 +538,7 @@ export function createDirector(options: DirectorOptions): Director {
         );
         break;
       case 'bin': {
-        view.flashBin(event.row, event.bin);
+        view.flashBin(event.row, event.bin, !calm);
         const at = view.binPosition(event.row, event.bin);
         const binColour = calm && coinColour !== undefined ? coinColour : FACE_GLOW[event.face];
         // The bin's colour spills out of the glass and over the screen from its edge.

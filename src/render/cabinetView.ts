@@ -108,7 +108,7 @@ export interface CabinetView {
   setJackpots(pots: Readonly<Record<number, number>>): void;
   pulseJackpot(pegId: number, bin: number): void;
   clearJackpotPulses(): void;
-  flashBin(row: BinRow, index: number): void;
+  flashBin(row: BinRow, index: number, recoil: boolean): void;
   /** 0 = at rest, 1 = a disc is on the band: the glass and the room behind it light up. */
   setBacklight(amount: number): void;
   pegPosition(pegId: number): THREE.Vector3;
@@ -155,6 +155,8 @@ interface Rail {
 }
 
 interface Bin {
+  readonly front: THREE.Group;
+  recoilLeft: number;
   readonly label: HTMLElement;
   lit: boolean;
   target: boolean;
@@ -171,6 +173,7 @@ interface Bin {
 
 /** A landing lights the bin's glass from inside in its payout colour, then fades. */
 const BIN_FLASH = 1.4;
+const BIN_RECOIL_SECONDS = 0.16;
 const SPECIAL_PEG_SCALE = 1.05;
 const _binLight = new THREE.Color();
 const _binMark = new THREE.Color();
@@ -1254,8 +1257,12 @@ export function createCabinetView(
       tag.position.set(0, inverted ? 0.02 : -0.02, fasciaThick + fasciaBevel + 0.012);
       fascia.add(tag);
 
-      root.add(backGlass, sill, mist, fascia, glint);
+      const front = new THREE.Group();
+      front.add(fascia, glint);
+      root.add(backGlass, sill, mist, front);
       bins[row].push({
+        front,
+        recoilLeft: 0,
         tile,
         bevel: archBevel,
         mist: mistMat,
@@ -1691,10 +1698,11 @@ export function createCabinetView(
     clearJackpotPulses() {
       for (const pulse of jackpotPulses) pulse.mesh.visible = false;
     },
-    flashBin(row, index) {
+    flashBin(row, index, recoil) {
       const bin = bins[row][index];
       if (!bin) return;
       bin.glow = 1;
+      if (recoil && !options.prefs.reducedMotion) bin.recoilLeft = BIN_RECOIL_SECONDS;
       // Restart the label's strike animation (reflow between removing and re-adding the class).
       bin.label.classList.remove('is-hit');
       void bin.label.offsetWidth;
@@ -1857,6 +1865,13 @@ export function createCabinetView(
       }
       for (const row of ['top', 'bottom'] as const) {
         for (const bin of bins[row]) {
+          if (bin.recoilLeft > 0) {
+            bin.recoilLeft = options.prefs.reducedMotion ? 0 : Math.max(0, bin.recoilLeft - dt);
+            const remaining = bin.recoilLeft / BIN_RECOIL_SECONDS;
+            // The glass yields toward the closed end and springs back inside its fixed frame.
+            bin.front.position.y =
+              (row === 'top' ? 1 : -1) * 0.14 * remaining * Math.sin(Math.PI * remaining);
+          }
           bin.glow = Math.max(0, bin.glow - dt * 1.2);
           const flash = bin.glow * bin.glow;
           bin.tile.opacity = Math.min(
