@@ -4,6 +4,23 @@ Decisions that change or settle something in the design document
 ([GDD v0.1](Mobius_Plonk_Game_Design.pdf)). Newest first. The code follows this log where the
 two disagree.
 
+## 2026-12-07
+
+### Peg Packs tear open
+
+Buying a Peg Pack in the Avante Carde Shoppe now opens it in front of the player. The pack lifts
+off the counter into the middle of the screen. Drag across the gilt seam to tear the top strip
+away, or tap or press Enter to tear it at once. Light pours out in the colour of the pack's
+best card, and one wisp per card flies to its slot. The wisps bloom one at a time, commons first
+and the rarest last, into the Avante Carde card back, then turn over to the same card face as the
+workshop and the gallery. A rare or epic card trembles before it turns, and each reveal rings
+brighter by rarity. Tap anywhere, or Skip, to show every card at once.
+
+The player then taps a card to read it on the placard below and places it, skips the folio, or
+decides later. A pack left open waits face up in the Shoppe. The pack is drawn and saved when it
+is bought, before any of this plays, so the ceremony cannot change what is inside. With reduced
+motion the strip fades instead of flying, and the cards fade in face up one after another.
+
 ## 2026-12-06
 
 ### Möbius flips and Galton’s center count (rules 0.34.0)

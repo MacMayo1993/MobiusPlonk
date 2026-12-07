@@ -1,4 +1,4 @@
-import { itemRarity, PARTS, RARITY_LABEL, type PartId } from '../core/index.ts';
+import { PARTS, type CardRarity, type PartId } from '../core/index.ts';
 import {
   anchorsAvailable,
   levelFor,
@@ -9,6 +9,8 @@ import {
   type MintState,
 } from '../meta/mint.ts';
 import { button, el } from './dom.ts';
+import type { Modal, ModalHost } from './modal.ts';
+import { folioCrest, packStage, type PackCue, type PackStage } from './packOpening.ts';
 import { itemArt } from './workshopArt.ts';
 
 /** Attach subtle 3D gallery-card tilt and specular glint tracking on pointer hover. */
@@ -45,27 +47,6 @@ const SHOPPE_ART = {
     <polygon points="16,2 26,7 30,16 26,25 16,30 6,25 2,16 6,7" fill="rgba(72,112,47,0.28)" stroke="#d4ae62" stroke-width="1.35"/>
     <polygon points="16,6 23,10 26,16 23,22 16,26 9,22 6,16 9,10" fill="rgba(172,207,129,0.18)" stroke="#accf81" stroke-width="1"/>
     <path d="M10.5 16c0-2.2 1.8-3.5 3.4-2.2l4.2 4.4c1.6 1.3 3.4 0 3.4-2.2s-1.8-3.5-3.4-2.2l-4.2 4.4c-1.6 1.3-3.4 0-3.4-2.2Z" fill="none" stroke="#f5e3b3" stroke-width="1.65" stroke-linecap="round"/>
-  </svg>`,
-  folioCrest: `<svg viewBox="0 0 112 72" aria-hidden="true">
-    <defs>
-      <linearGradient id="ag-sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#3c6ea2" stop-opacity="0.9"/>
-        <stop offset="58%" stop-color="#6fa3cd" stop-opacity="0.58"/>
-        <stop offset="60%" stop-color="#9e4d33" stop-opacity="0.72"/>
-        <stop offset="100%" stop-color="#3b2016" stop-opacity="0.92"/>
-      </linearGradient>
-    </defs>
-    <path d="M12 64 V34 A44 30 0 0 1 100 34 V64 Z" fill="url(#ag-sky)" stroke="#e5c377" stroke-width="1.4"/>
-    <path d="M16 42 Q32 36 46 41 T78 40 T96 42" fill="none" stroke="rgba(255,246,228,0.45)" stroke-width="1"/>
-    <line x1="56" y1="7" x2="56" y2="15" stroke="#ebd089" stroke-width="1" opacity="0.7"/>
-    <line x1="56" y1="57" x2="56" y2="63" stroke="#ebd089" stroke-width="1" opacity="0.55"/>
-    <path d="M29 37 C29 26 42 23 50 31 L62 43 C70 51 83 48 83 37 C83 26 70 23 62 31 L50 43 C42 51 29 48 29 37 Z" fill="none" stroke="#f3d893" stroke-width="2.3" stroke-linecap="round"/>
-    <circle cx="37" cy="37" r="6.2" fill="#437bb3" stroke="#f5e3b3" stroke-width="1.4"/>
-    <circle cx="37" cy="37" r="1.9" fill="#eef6ff"/>
-    <circle cx="75" cy="37" r="6.2" fill="#b85637" stroke="#f5e3b3" stroke-width="1.4"/>
-    <line x1="72.4" y1="35.3" x2="77.6" y2="35.3" stroke="#ffefe4" stroke-width="1.35" stroke-linecap="round"/>
-    <line x1="72.4" y1="38.7" x2="77.6" y2="38.7" stroke="#ffefe4" stroke-width="1.35" stroke-linecap="round"/>
-    <circle cx="56" cy="18" r="1.8" fill="#f5e3b3"/>
   </svg>`,
   discStamp: `<svg viewBox="0 0 36 36" aria-hidden="true">
     <circle cx="18" cy="18" r="14" fill="rgba(193,159,102,0.12)" stroke="#d4ae62" stroke-width="1.3" stroke-dasharray="2.5 2"/>
@@ -108,12 +89,22 @@ function uniquePlacements(placements: readonly MintPlacement[]): MintPlacement[]
  *   (`5/5` or permanent `∞`) and 1-tap permanent Anchors.
  * - Main Salon Counter: 3D-tilting Collector's Peg Pack Folio beside bespoke Voucher plinths and
  *   an Atelier Disc Finishes specimen gallery.
- * - Pack Reveal: 3 fanned gallery exhibition cards; picking one drops straight into 3D placement.
+ * - Pack ceremony (ui/packOpening.ts): the pack lifts off the counter, the player tears it open
+ *   and the three cards bloom one by one in the finished Shoppe card design; picking one drops
+ *   straight into 3D placement. Reopening the Shoppe with a pack still open shows its cards here.
  */
+export interface SealShopOptions {
+  /** Hosts the full-screen pack ceremony; without it the cards appear in the Shoppe. */
+  readonly modals?: ModalHost;
+  readonly reducedMotion?: () => boolean;
+  readonly cue?: (cue: PackCue, rarity: CardRarity) => void;
+}
+
 export function sealShop(
   state: () => MintState,
   purchase: (command: MintCommand) => boolean,
   onPickPackCard?: (index: number, part: PartId) => void,
+  options: SealShopOptions = {},
 ) {
   const body = el('div', 'modal-body seal-shop avant-shoppe');
 
@@ -155,13 +146,17 @@ export function sealShop(
   // Collector's Peg Pack Folio
   const packArea = el('div', 'pack-stand');
   const packCard = button('', 'booster-pack', () => {
-    if (purchase({ type: 'openPack' })) update();
+    const from = packCard.getBoundingClientRect();
+    if (!purchase({ type: 'openPack' })) return;
+    const pack = state().pendingPack;
+    if (pack) openCeremony(pack, from);
+    update();
   });
   attachTilt(packCard, 12);
   const packBadge = el('span', 'booster-badge', 'Curated · 1 of 3');
   const packCrest = el('span', 'booster-crest');
   packCrest.setAttribute('aria-hidden', 'true');
-  packCrest.innerHTML = SHOPPE_ART.folioCrest;
+  packCrest.innerHTML = folioCrest('shop');
   const packTitle = el('strong', 'booster-title', 'Peg Pack');
   const packSub = el(
     'span',
@@ -350,27 +345,53 @@ export function sealShop(
   counter.append(topCounter, finishes);
   body.append(counter);
 
-  // --- Pack Reveal View (shown whenever `state.pendingPack` is non-null) ---
+  // --- Open pack: the full-screen ceremony, and its cards in the Shoppe when it is closed ---
   const packView = el('div', 'pack-reveal');
   packView.hidden = true;
-  const packHead = el('div', 'pack-reveal-head');
-  packHead.append(
-    el('span', 'avant-reveal-kicker', 'Avante Carde Folio'),
-    el('strong', 'pack-reveal-title', 'Choose 1 of 3 Curios'),
-    el(
-      'span',
-      'pack-reveal-sub',
-      `Lasts ${SEAL_SHOP.partRuns} runs · carried into every PLÖNK RUN`,
-    ),
-  );
-  const packGrid = el('div', 'pack-cards');
-  const skipBtn = button('Skip folio', 'btn pack-skip', () => {
-    if (purchase({ type: 'skipPack' })) update();
-  });
-  packView.append(packHead, packGrid, skipBtn);
   body.append(packView);
 
+  let ceremony: { readonly modal: Modal; readonly stage: PackStage } | null = null;
+  let inline: PackStage | null = null;
   let renderedPackKey = '';
+
+  const pick = (index: number, part: PartId): void => {
+    ceremony?.modal.close();
+    onPickPackCard?.(index, part);
+  };
+  const skipPack = (): void => {
+    if (!purchase({ type: 'skipPack' })) return;
+    ceremony?.modal.close();
+    update();
+  };
+
+  function openCeremony(pack: readonly PartId[], from: DOMRect): void {
+    if (!options.modals || ceremony) return;
+    const stage = packStage({
+      pack,
+      runs: SEAL_SHOP.partRuns,
+      mode: 'ceremony',
+      variant: 'page',
+      reducedMotion: options.reducedMotion?.() ?? false,
+      from,
+      onPick: pick,
+      onSkip: skipPack,
+      onLater: () => ceremony?.modal.close(),
+      ...(options.cue ? { onCue: options.cue } : {}),
+    });
+    const modal = options.modals.open({
+      title: 'Peg Pack',
+      body: stage.element,
+      fullPage: true,
+      className: 'modal-pack',
+      onClose: () => {
+        stage.dispose();
+        ceremony = null;
+        update();
+      },
+    });
+    ceremony = { modal, stage };
+    stage.start();
+  }
   let renderedLoadoutKey = '';
 
   function paintLoadout(s: MintState): void {
@@ -435,34 +456,32 @@ export function sealShop(
   function paintPack(pack: readonly PartId[] | null): void {
     const open = pack !== null;
     counter.hidden = open;
-    packView.hidden = !open;
-    if (!pack) {
-      renderedPackKey = '';
+    // While the ceremony plays, the Shoppe behind it keeps the cards out of sight.
+    packView.hidden = !open || ceremony !== null;
+    if (!pack || ceremony) {
+      if (!pack && renderedPackKey) {
+        renderedPackKey = '';
+        inline?.dispose();
+        inline = null;
+        packView.replaceChildren();
+      }
       return;
     }
     const key = pack.join(',');
     if (key === renderedPackKey) return;
     renderedPackKey = key;
-    packGrid.replaceChildren(
-      ...pack.map((id, index) => {
-        const def = PARTS[id];
-        const rarity = itemRarity('part', id);
-        const card = el('div', `pack-card is-${rarity}`);
-        card.dataset.part = id;
-        card.style.setProperty('--i', String(index));
-        attachTilt(card, 11);
-        const badge = el('span', `pack-rarity is-${rarity}`, RARITY_LABEL[rarity]);
-        const art = el('span', 'pack-card-art');
-        art.append(itemArt(id));
-        const title = el('strong', 'pack-card-name', def.name);
-        const summary = el('p', 'pack-card-summary item-description', def.summary);
-        const pick = button('Place on board', 'btn btn-primary pack-card-pick', () => {
-          onPickPackCard?.(index, id);
-        });
-        card.append(badge, art, title, summary, pick);
-        return card;
-      }),
-    );
+    inline?.dispose();
+    inline = packStage({
+      pack,
+      runs: SEAL_SHOP.partRuns,
+      mode: 'settled',
+      variant: 'inline',
+      reducedMotion: options.reducedMotion?.() ?? false,
+      onPick: pick,
+      onSkip: skipPack,
+    });
+    packView.replaceChildren(inline.element);
+    inline.start();
   }
 
   function update() {

@@ -114,12 +114,20 @@ const TILTS = ['-1.35deg', '0.7deg', '1.25deg', '-0.9deg', '0.85deg', '-1.15deg'
 const keyOf = (shelf: ShelfId, entry: Entry): string =>
   entry.model ? `${shelf}:${entry.index}:${entry.model.id}:${entry.model.edition ?? ''}` : '';
 
-type FaceModel = Pick<
+export type FaceModel = Pick<
   CardModel,
   'id' | 'kind' | 'name' | 'tier' | 'style' | 'shortPerk' | 'edition' | 'editionName'
 >;
 
-function fillCardFront(front: HTMLElement, model: FaceModel, priceBadge?: HTMLElement): void {
+/**
+ * The finished Shoppe card face (rails, rarity pill, nameplate, arched art well), shared by the
+ * workshop shelves, the cabinet gallery and the Mint's Peg Pack reveal.
+ */
+export function fillCardFront(
+  front: HTMLElement,
+  model: FaceModel,
+  priceBadge?: HTMLElement,
+): void {
   const isSavant = model.tier === 'savant';
   const kind = isSavant ? 'Savant' : KIND_LABEL[model.kind];
   const gloss = el('span', 'card-gloss');

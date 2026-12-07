@@ -28,7 +28,13 @@ export type UiCue =
   | 'lose'
   | 'round'
   | 'crit'
-  | 'nega';
+  | 'nega'
+  | 'tear'
+  | 'conjure'
+  | 'reveal'
+  | 'revealUncommon'
+  | 'revealRare'
+  | 'revealEpic';
 
 /** Read on every sound, so settings apply at once. */
 export interface SoundPrefs {
@@ -585,6 +591,77 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
             glideTo: 55,
             wet: 0.25,
           });
+          break;
+        case 'tear':
+          // A Peg Pack's foil seam giving way: a bright rip over a few crackles of film.
+          noise({
+            filter: 'bandpass',
+            frequency: 3800,
+            sweepTo: 1100,
+            q: 0.9,
+            duration: 0.34,
+            gain: 0.16,
+            wet: 0.06,
+          });
+          [0, 0.045, 0.1, 0.16, 0.23].forEach((at, i) =>
+            noise({
+              filter: 'highpass',
+              frequency: 4200 - i * 420,
+              at,
+              duration: 0.035,
+              gain: 0.12,
+              pan: i % 2 === 0 ? -0.25 : 0.25,
+              wet: 0,
+            }),
+          );
+          noise({ filter: 'lowpass', frequency: 520, at: 0.08, duration: 0.42, gain: 0.08 });
+          break;
+        case 'conjure':
+          // A wisp gathering into a card: a soft high glissando of glints.
+          [14, 15, 17, 19, 20].forEach((degree, i) =>
+            tone(note(degree), {
+              type: 'sine',
+              at: i * 0.045,
+              duration: 0.32,
+              gain: 0.028,
+              pan: (i - 2) * 0.18,
+              wet: 0.6,
+            }),
+          );
+          noise({
+            filter: 'bandpass',
+            frequency: 7000,
+            sweepTo: 9500,
+            q: 3,
+            duration: 0.34,
+            gain: 0.025,
+            wet: 0.5,
+          });
+          break;
+        case 'reveal':
+          bell(note(12), 0, 0.07);
+          break;
+        case 'revealUncommon':
+          bell(note(12), 0, 0.07);
+          tone(note(14), { type: 'triangle', at: 0.08, duration: 0.5, gain: 0.07, wet: 0.45 });
+          break;
+        case 'revealRare':
+          arpeggio([10, 12, 14, 17], 0.055, 0.075, 0.5);
+          bell(note(17), 0, 0.06);
+          break;
+        case 'revealEpic':
+          // The rarest card: a low swell under a long rising run and a high bell.
+          tone(note(0) / 2, {
+            type: 'sine',
+            duration: 1.2,
+            gain: 0.09,
+            glideTo: note(0),
+            attack: 0.18,
+            wet: 0.5,
+          });
+          arpeggio([7, 10, 12, 14, 17, 19], 0.06, 0.08, 0.55);
+          bell(note(19), 0, 0.07);
+          coin(0.36, 0, 0.3);
           break;
         default: {
           const unvoiced: never = cue;

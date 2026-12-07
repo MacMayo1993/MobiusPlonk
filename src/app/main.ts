@@ -8,6 +8,7 @@ import {
   PLONK_RANK,
 } from '../core/content/upgrades.ts';
 import { sealShop } from '../ui/sealShop.ts';
+import type { PackCue } from '../ui/packOpening.ts';
 import { specialFinish } from '../render/finishes.ts';
 import { BACKDROP_COUNT } from '../render/backdrops.ts';
 import {
@@ -71,6 +72,7 @@ import {
   type RunState,
   type StampId,
   type DropTally,
+  type CardRarity,
 } from '../core/index.ts';
 import type * as THREE from 'three';
 import { createHaptics } from '../audio/haptics.ts';
@@ -736,6 +738,11 @@ function main(): void {
           view.setHover([], null);
           sound.cue('click');
           render();
+        },
+        {
+          modals,
+          reducedMotion: () => prefs.reducedMotion,
+          cue: (cue, rarity) => sound.cue(packCue(cue, rarity)),
         },
       );
       const timer = window.setInterval(shop.update, 1000);
@@ -1779,6 +1786,15 @@ function main(): void {
   }
 
   /** Run a Mint command and show the result. False if it was refused. */
+  /** The Peg Pack ceremony's moments, as sounds: each reveal rings brighter when rarer. */
+  function packCue(cue: PackCue, rarity: CardRarity): UiCue {
+    if (cue !== 'reveal') return cue;
+    if (rarity === 'common') return 'reveal';
+    if (rarity === 'uncommon') return 'revealUncommon';
+    if (rarity === 'rare') return 'revealRare';
+    return 'revealEpic';
+  }
+
   function mintCommand(cmd: MintCommand, cue: UiCue | null): boolean {
     if (mode !== 'mint') return false;
     sound.unlock();
