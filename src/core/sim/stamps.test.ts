@@ -4,8 +4,6 @@ import { PARTS, type PartId } from '../content/parts.ts';
 import { PLAIN_PEG } from '../content/rules.ts';
 import { STAMPS, STAMP_IDS, type StampId } from '../content/stamps.ts';
 import type { DropResult, LedgerEvent } from '../events.ts';
-import { neighbourTable } from '../rules/links.ts';
-import { scaleOp, type ScoreOp } from '../scoring.ts';
 import { deriveSeed } from '../rng.ts';
 import { shopStock } from '../run/offers.ts';
 import { startContract, type RunState } from '../run/state.ts';
@@ -36,83 +34,68 @@ const drops = (
 const hitsOn = (results: DropResult[]) =>
   results.flatMap((r) => events(r, 'contact').filter((e) => e.pegId === target.id));
 
-describe('styles in a drop', () => {
-  /** Every peg styled the same, over a few seeds, with whether each contact's PLONK had crossed. */
-  const everywhere = (stamp: StampId, seeds = 12, placements = new Map<number, PartId>()) =>
-    Array.from({ length: seeds }, (_, s) => {
-      const drop = simulateDrop({
-        cabinet,
-        placements,
-        stamps: new Map(pegs.map((p) => [p.id, stamp])),
-        x: target.x,
-        seed: deriveSeed(s, 'drop', 1, 0),
-      });
-      const crossed = new Set<number>();
-      const hits: { hit: Extract<LedgerEvent, { kind: 'contact' }>; crossed: boolean }[] = [];
-      for (const e of drop.ledger) {
-        if (e.kind === 'cross') crossed.add(e.discId);
-        if (e.kind === 'contact' && e.stamp === stamp)
-          hits.push({ hit: e, crossed: crossed.has(e.discId) });
+describe('stamps in a drop', () => {
+  it('Euclidean, Surreal and Abstract add to every hit on the peg', () => {
+    for (const [stamp, op] of [
+      ['euclidean', { kind: 'addChips', chips: STAMPS.euclidean.params.chips }],
+      ['surreal', { kind: 'addMult', milli: STAMPS.surreal.params.multMilli }],
+      ['abstract', { kind: 'mulMult', factorMilli: STAMPS.abstract.params.factorMilli }],
+    ] as const) {
+      const hits = hitsOn(drops(stamp));
+      expect(hits.length).toBeGreaterThan(10);
+      for (const e of hits) {
+        expect(e.stamp).toBe(stamp);
+        expect(e.ops[e.ops.length - 1]).toEqual(op);
       }
-      return { drop, hits };
+    }
+  });
+
+  it('a stamp leaves the drop as it was apart from what it adds', () => {
+    // Same seeds, same path: a stamp only scores, it never moves a disc.
+    const plain = drops(null);
+    const euclidean = drops('euclidean');
+    plain.forEach((r, i) => expect(euclidean[i]!.tracks[0]!.xs).toEqual(r.tracks[0]!.xs));
+  });
+
+  it('Renaissance pays $1 for each hit when a disc revisits the same plain peg', () => {
+    const input = { cabinet, placements: new Map<number, PartId>(), x: cabinet.width / 2, seed: 0 };
+    const plain = simulateDrop(input);
+    const gold = simulateDrop({
+      ...input,
+      stamps: new Map(pegs.map((p) => [p.id, 'renaissance'])),
     });
-
-  it('Euclidean pays +40 until the PLONK first crosses a rail, and +20 after', () => {
-    const hits = everywhere('euclidean').flatMap((d) => d.hits);
-    const { flatChips, chips } = STAMPS.euclidean.params;
-    expect(hits.some((h) => h.crossed)).toBe(true);
-    expect(hits.some((h) => !h.crossed)).toBe(true);
-    for (const { hit, crossed } of hits)
-      expect(hit.ops.at(-1)).toEqual({ kind: 'addChips', chips: crossed ? chips : flatChips });
+    const hits = events(gold, 'contact');
+    expect(hits.length).toBeGreaterThan(new Set(hits.map((e) => e.pegId)).size);
+    for (const hit of hits) {
+      expect(hit.stamp).toBe('renaissance');
+      expect(hit.cash).toBe(1);
+    }
+    expect(gold.cashEarned - plain.cashEarned).toBe(hits.length);
   });
 
-  it('Surreal reverses a plain hit: mult from a blue PLONK, PLONKS from a red one', () => {
-    const hits = everywhere('surreal').flatMap((d) => d.hits.map((h) => h.hit));
-    expect(new Set(hits.map((h) => h.face))).toEqual(new Set([0, 1]));
-    for (const hit of hits)
-      expect(hit.ops.at(-1)).toEqual(
-        hit.face === 0
-          ? { kind: 'addMult', milli: STAMPS.surreal.params.multMilli }
-          : { kind: 'addChips', chips: STAMPS.surreal.params.chips },
-      );
-  });
-
-  it('Abstract multiplies more on a bare peg than on one with a part', () => {
-    const { plainFactorMilli, factorMilli } = STAMPS.abstract.params;
-    for (const e of hitsOn(drops('abstract')))
-      expect(e.ops.at(-1)).toEqual({ kind: 'mulMult', factorMilli: plainFactorMilli });
-    const withPart = hitsOn(drops('abstract', new Map([[target.id, 'mint']])));
-    expect(withPart.length).toBeGreaterThan(10);
-    for (const e of withPart) expect(e.ops.at(-1)).toEqual({ kind: 'mulMult', factorMilli });
-  });
-
-  it('Renaissance pays $1 a hit, or $2 from a red PLONK', () => {
-    const results = everywhere('renaissance');
-    const hits = results.flatMap((d) => d.hits.map((h) => h.hit));
-    expect(new Set(hits.map((h) => h.face))).toEqual(new Set([0, 1]));
-    const { cash, rebornCash } = STAMPS.renaissance.params;
-    for (const hit of hits) expect(hit.cash).toBe(hit.face === 1 ? rebornCash : cash);
-  });
-
-  it('Fractal scores the peg again at half size, then at quarter size', () => {
-    const { firstMilli, secondMilli } = STAMPS.fractal.params;
-    const thrice = (op: ScoreOp) => [op, scaleOp(op, firstMilli), scaleOp(op, secondMilli)];
+  it('an Fractal scores the peg and its part twice', () => {
     const hits = hitsOn(drops('fractal', new Map([[target.id, 'mint']])));
     expect(hits.length).toBeGreaterThan(10);
-    for (const e of hits)
-      expect(e.ops).toEqual(thrice({ kind: 'addChips', chips: PARTS.mint.params.chips }));
-    for (const e of hitsOn(drops('fractal')).filter((h) => h.face === 0))
-      expect(e.ops).toEqual(thrice({ kind: 'addChips', chips: PLAIN_PEG.cobaltChips }));
-    expect(scaleOp({ kind: 'mulMult', factorMilli: 2000 }, 500)).toEqual({
-      kind: 'mulMult',
-      factorMilli: 1500,
-    });
+    const chips = PARTS.mint.params.chips;
+    for (const e of hits) {
+      expect(e.ops).toEqual([
+        { kind: 'addChips', chips },
+        { kind: 'addChips', chips },
+      ]);
+    }
+    for (const e of hitsOn(drops('fractal')).filter((h) => h.face === 0)) {
+      expect(e.ops).toEqual([
+        { kind: 'addChips', chips: PLAIN_PEG.cobaltChips },
+        { kind: 'addChips', chips: PLAIN_PEG.cobaltChips },
+      ]);
+    }
   });
 
-  it('Minimalist pays at drop end only when PLONKS struck a neighbour but never it', () => {
+  it('Minimalist pays ×1.2 at the end of a drop that never touched it, and nothing otherwise', () => {
+    // On the far edge of a lower row, where only some drops reach.
     const edge = pegAt(4, 0);
-    const around = neighbourTable(cabinet)[edge.id]!.map((p) => p.id);
-    const tally = { paid: 0, touched: 0 };
+    let paid = 0;
+    let touchedDrops = 0;
     for (let s = 0; s < 200; s++) {
       const r = simulateDrop({
         cabinet,
@@ -121,33 +104,21 @@ describe('styles in a drop', () => {
         x: target.x,
         seed: deriveSeed(s, 'drop', 1, 0),
       });
-      const struck = new Set(events(r, 'contact').map((e) => e.pegId));
-      const pays = !struck.has(edge.id) && around.some((id) => struck.has(id));
-      const ends = events(r, 'stamp');
-      if (struck.has(edge.id)) tally.touched++;
-      if (!pays) expect(ends).toEqual([]);
+      const touched = events(r, 'contact').some((e) => e.pegId === edge.id);
+      if (touched) touchedDrops++;
+      const minimalist = events(r, 'stamp');
+      if (touched) expect(minimalist).toEqual([]);
       else {
-        expect(ends).toHaveLength(1);
-        expect(ends[0]!.ops).toEqual([
-          { kind: 'mulMult', factorMilli: STAMPS.minimalist.params.factorMilli },
-        ]);
-        tally.paid++;
+        expect(minimalist).toHaveLength(1);
+        expect(minimalist[0]!.ops).toEqual([{ kind: 'mulMult', factorMilli: 1200 }]);
+        paid++;
       }
     }
-    expect(tally.paid).toBeGreaterThan(0);
-    expect(tally.touched).toBeGreaterThan(0);
+    expect(paid).toBeGreaterThan(0);
+    expect(touchedDrops).toBeGreaterThan(0);
   });
 
-  it('a style leaves the drop as it was apart from what it adds', () => {
-    // Same seeds, same path: a style only scores, it never moves a PLONK.
-    const plain = drops(null);
-    for (const stamp of ['euclidean', 'fractal'] as const) {
-      const styled = drops(stamp);
-      plain.forEach((r, i) => expect(styled[i]!.tracks[0]!.xs).toEqual(r.tracks[0]!.xs));
-    }
-  });
-
-  it('a style sleeps under a hazard', () => {
+  it('a stamp sleeps under a hazard', () => {
     const results = Array.from({ length: 80 }, (_, s) =>
       simulateDrop({
         cabinet,
@@ -164,7 +135,7 @@ describe('styles in a drop', () => {
   });
 });
 
-describe('styles in a run', () => {
+describe('stamps in a run', () => {
   const workshop = (): RunState => {
     const won = step(
       { ...startContract(5), stage: 3 as const, roundScore: 1_000_000 },
@@ -222,8 +193,8 @@ describe('styles in a run', () => {
       },
     };
     expect(buy(shelf, 1).rejected).toBe('Gallery full');
-    const euclid = buy(shelf, 0).state;
-    expect(step(euclid, { type: 'stampCard', relic: 'savantMiro' }).state).toBe(euclid);
+    const euclidean = buy(shelf, 0).state;
+    expect(step(euclidean, { type: 'stampCard', relic: 'savantMiro' }).state).toBe(euclidean);
     const sold = step(shelf, { type: 'sellRelic', relic: 'savantMiro' }).state;
     expect(sold.cardStamps).toEqual({});
     expect(sold.relics).toHaveLength(6);
@@ -234,7 +205,7 @@ describe('styles in a run', () => {
     expect(undone.cash).toBe(state.cash);
     expect(undone.cardStamps).toEqual({});
   });
-  it('settles card styles in the reading order of the last PLONK to land', () => {
+  it('settles card stamps in the reading order of the last chip to land', () => {
     const gallery = [
       'steadyHand',
       'fullHouse',
@@ -275,20 +246,14 @@ describe('styles in a run', () => {
       expect(payouts.map((e) => e.cardStamp)).toEqual(frames.map((i) => editions[i]));
       expect(payouts.every((e) => e.read === step)).toBe(true);
       const paid = (stamp: string) => payouts.find((e) => e.cardStamp === stamp)!;
-      const crossed = events(drop, 'settle')[0]!.physicalCrossings > 0;
-      expect(paid('euclidean').ops).toEqual([{ kind: 'addChips', chips: crossed ? 20 : 40 }]);
-      expect(paid('surreal').ops).toEqual(
-        step === 1 ? [{ kind: 'addMult', milli: 400 }] : [{ kind: 'addChips', chips: 40 }],
-      );
+      expect(paid('euclidean').ops).toEqual([{ kind: 'addChips', chips: 30 }]);
+      expect(paid('surreal').ops).toEqual([{ kind: 'addMult', milli: 400 }]);
       expect(paid('abstract').ops).toEqual([{ kind: 'mulMult', factorMilli: 1250 }]);
-      expect(paid('renaissance').cash).toBe(step === 1 ? 1 : 2);
+      expect(paid('renaissance').cash).toBe(1);
       expect(paid('minimalist').ops).toEqual([{ kind: 'mulMult', factorMilli: 1200 }]);
-      const first = events(drop, 'relic').find((e) => e.relic === 'brassResonance' && !e.cardStamp);
-      if (first)
-        expect(paid('fractal').ops).toEqual([
-          ...first.ops.map((op) => scaleOp(op, 500)),
-          ...first.ops.map((op) => scaleOp(op, 250)),
-        ]);
+      expect(paid('fractal').ops).toEqual(
+        events(drop, 'relic').find((e) => e.relic === 'brassResonance' && !e.cardStamp)?.ops,
+      );
     }
   });
   it('the shop offers two different stamps, and stocking them changes no relic or part', () => {
@@ -332,6 +297,20 @@ describe('styles in a run', () => {
     expect(step(poor, { type: 'buyStamp', index: 0 }).rejected).toBe('Not enough cash');
   });
 
+  it('a stamped run survives a save, and saves from before stamps still load', () => {
+    let state = workshop();
+    state = step(state, { type: 'buyStamp', index: 0 }).state;
+    // Mid-placement too: the pending stamp is saved.
+    expect(decodeRun(encodeRun(state))).toEqual(state);
+    state = step(state, { type: 'place', pegId: target.id }).state;
+    expect(decodeRun(encodeRun(state))).toEqual(state);
+    const old = { ...state, workshop: { ...state.workshop! } } as Record<string, unknown>;
+    delete old.stamps;
+    delete (old.workshop as Record<string, unknown>).shopStamps;
+    (old.workshop as Record<string, unknown>).undo = [];
+    expect(decodeRun(encodeRun(old as unknown as RunState))).not.toBeNull();
+  });
+
   it('a run saved with the old stamps loads with their styles', () => {
     const state = workshop();
     const old = JSON.parse(
@@ -349,19 +328,5 @@ describe('styles in a run', () => {
     expect(loaded.stamps).toEqual([{ pegId: target.id, stamp: 'euclidean' }]);
     expect(loaded.cardStamps).toEqual({ steadyHand: 'nonEuclidean' });
     expect(loaded.workshop!.shopStamps).toEqual(['fractal', 'minimalist']);
-  });
-
-  it('a stamped run survives a save, and saves from before stamps still load', () => {
-    let state = workshop();
-    state = step(state, { type: 'buyStamp', index: 0 }).state;
-    // Mid-placement too: the pending stamp is saved.
-    expect(decodeRun(encodeRun(state))).toEqual(state);
-    state = step(state, { type: 'place', pegId: target.id }).state;
-    expect(decodeRun(encodeRun(state))).toEqual(state);
-    const old = { ...state, workshop: { ...state.workshop! } } as Record<string, unknown>;
-    delete old.stamps;
-    delete (old.workshop as Record<string, unknown>).shopStamps;
-    (old.workshop as Record<string, unknown>).undo = [];
-    expect(decodeRun(encodeRun(old as unknown as RunState))).not.toBeNull();
   });
 });

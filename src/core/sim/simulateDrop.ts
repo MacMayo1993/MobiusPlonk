@@ -50,7 +50,6 @@ import {
   darken,
   settle,
   START_TALLY,
-  scaleOp,
   type ScoreOp,
   type DropTally,
 } from '../scoring.ts';
@@ -446,48 +445,15 @@ export function simulateDrop(input: DropInput): DropResult {
 
   const liveCount = (): number => discs.reduce((n, d) => n + (d.alive ? 1 : 0), 0);
 
-  /**
-   * A peg's style answers its own hit after everything else on the contact, so its share is the
-   * tail of the contact's ops (the receipt splits it off with splitStampReward). `face` is the
-   * face the PLONK struck with, before any flip the part made.
-   */
-  const styleHit = (
-    stamp: StampId | undefined,
-    collector: Collector,
-    disc: Disc,
-    part: PartId | null | undefined,
-    face: Face,
-  ): void => {
-    switch (stamp) {
-      case 'fractal': {
-        const once = [...collector.ops];
-        for (const milli of [STAMPS.fractal.params.firstMilli, STAMPS.fractal.params.secondMilli])
-          collector.ops.push(...once.map((op) => scaleOp(op, milli)));
-        break;
-      }
-      case 'euclidean':
-        collector.addChips(
-          disc.physicalCrossings === 0
-            ? STAMPS.euclidean.params.flatChips
-            : STAMPS.euclidean.params.chips,
-        );
-        break;
-      case 'surreal':
-        if (face === 0) collector.addMult(STAMPS.surreal.params.multMilli);
-        else collector.addChips(STAMPS.surreal.params.chips);
-        break;
-      case 'abstract':
-        collector.mulMult(
-          part ? STAMPS.abstract.params.factorMilli : STAMPS.abstract.params.plainFactorMilli,
-        );
-        break;
-      case 'renaissance':
-        collector.addCash(
-          face === 1 ? STAMPS.renaissance.params.rebornCash : STAMPS.renaissance.params.cash,
-        );
-        break;
-    }
-  };
+  function scorePegMotif(stamp: StampId | undefined, collector: Collector): void {
+    if (stamp === 'fractal') {
+      collector.ops.push(...collector.ops);
+      collector.cash *= 2;
+    } else if (stamp === 'euclidean') collector.addChips(STAMPS.euclidean.params.chips);
+    else if (stamp === 'surreal') collector.addMult(STAMPS.surreal.params.multMilli);
+    else if (stamp === 'abstract') collector.mulMult(STAMPS.abstract.params.factorMilli);
+    else if (stamp === 'renaissance') collector.addCash(STAMPS.renaissance.params.cash);
+  }
 
   function bonus(
     id: keyof typeof CARD_BONUSES,
@@ -1212,7 +1178,7 @@ export function simulateDrop(input: DropInput): DropResult {
                 stepCol.addMult(mods.base.plainVermilionMultMilli);
               }
               const stamp = hazard ? undefined : input.stamps?.get(p.id);
-              styleHit(stamp, stepCol, disc, part, disc.face);
+              scorePegMotif(stamp, stepCol);
               proofCollector.ops.push(...stepCol.ops);
               proofCollector.cash += stepCol.cash;
             }
@@ -1523,10 +1489,10 @@ export function simulateDrop(input: DropInput): DropResult {
       disc.marks.push({ tick, value: flyCharges - disc.hits });
     }
 
-    // The peg's style, asleep under a hazard, goes last, so its share of the contact is the tail
-    // of its ops (the receipt relies on this): one op, or for a Fractal two smaller copies of all.
+    // The peg's stamp, asleep under a hazard, goes last, so its share of the contact is the tail of
+    // its ops (the receipt relies on this): one op, or for Fractal a repeat of all of them.
     const stamp = hazard || dry ? undefined : input.stamps?.get(peg.id);
-    styleHit(stamp, collector, disc, part, faceAtContact);
+    scorePegMotif(stamp, collector);
     touched.add(peg.id);
     if (!passed) disc.routePegs.push(peg);
     const miroLink =
@@ -2285,11 +2251,10 @@ export function simulateDrop(input: DropInput): DropResult {
     }
   }
 
-  // Minimalist: a styled peg the PLONKS went round, striking a neighbour but never it.
+  // Minimalist: every stamped peg no disc touched multiplies the drop.
   for (const [pegId, stamp] of input.stamps ?? []) {
     if (stamp !== 'minimalist' || touched.has(pegId) || hazardAt[pegId] || pegId >= pegs.length)
       continue;
-    if (!neighbours[pegId]!.some((peg) => touched.has(peg.id))) continue;
     const collector = new Collector();
     collector.mulMult(STAMPS.minimalist.params.factorMilli);
     ledger.push({
@@ -2321,8 +2286,8 @@ export function simulateDrop(input: DropInput): DropResult {
 
   const tax = mods.taxMilli(physicalCrossings);
 
-  // Settlement: each card's style, read the way the last PLONK to land reads the gallery.
-  // Fractal and Minimalist read only the card's own scored events.
+  // Settlement: each card's edition, read the way the last chip to land reads the gallery.
+  // Echo and Minimalist read only the card's own scored events.
   const scoreEdition = (relic: RelicId, disc: Disc): void => {
     const stamp = input.cardStamps?.[relic];
     if (!stamp || stamp === 'nonEuclidean') return;
@@ -2336,22 +2301,14 @@ export function simulateDrop(input: DropInput): DropResult {
           (e.ops.length > 0 || e.cash !== 0),
       );
       if (stamp === 'fractal' && first) {
-        for (const milli of [STAMPS.fractal.params.firstMilli, STAMPS.fractal.params.secondMilli])
-          reward.ops.push(...first.ops.map((op) => scaleOp(op, milli)));
+        reward.ops.push(...first.ops);
+        reward.addCash(first.cash);
       } else if (stamp === 'minimalist' && !first)
-        reward.mulMult(STAMPS.minimalist.params.cardFactorMilli);
-    } else if (stamp === 'euclidean')
-      reward.addChips(
-        physicalCrossings === 0 ? STAMPS.euclidean.params.flatChips : STAMPS.euclidean.params.chips,
-      );
-    else if (stamp === 'surreal') {
-      if (lastLandFace === 0) reward.addMult(STAMPS.surreal.params.multMilli);
-      else reward.addChips(STAMPS.surreal.params.chips);
-    } else if (stamp === 'abstract') reward.mulMult(STAMPS.abstract.params.cardFactorMilli);
-    else if (stamp === 'renaissance')
-      reward.addCash(
-        lastLandFace === 1 ? STAMPS.renaissance.params.rebornCash : STAMPS.renaissance.params.cash,
-      );
+        reward.mulMult(STAMPS.minimalist.params.factorMilli);
+    } else if (stamp === 'euclidean') reward.addChips(STAMPS.euclidean.params.chips);
+    else if (stamp === 'surreal') reward.addMult(STAMPS.surreal.params.multMilli);
+    else if (stamp === 'abstract') reward.mulMult(STAMPS.abstract.params.factorMilli);
+    else if (stamp === 'renaissance') reward.addCash(STAMPS.renaissance.params.cash);
     if (!reward.empty)
       ledger.push({
         kind: 'relic',
@@ -2367,7 +2324,7 @@ export function simulateDrop(input: DropInput): DropResult {
     reward.mulMult(galtonCenterChips * MILLI);
     relicEvent('savantGalton', disc, reward, true);
   };
-  /** Galton's closing multiplier goes before his own style, so a Fractal repeats it. */
+  /** Galton's closing multiplier goes before his own edition, so an Fractal repeats it. */
   const readSettlement = (closes: boolean): void =>
     readGallery(
       lastLandFace,
@@ -2393,7 +2350,7 @@ export function simulateDrop(input: DropInput): DropResult {
     closes = !!input.lastDrop;
     if (!closes && !input.dive) {
       // Galton closes a drop that clears the quota without him: read the settlement once
-      // without his multiplier (a dormant Minimalist card included), then put everything back.
+      // without his multiplier (a dormant Minimalist edition included), then put everything back.
       const mark = { tally, cashEarned, length: ledger.length };
       readSettlement(false);
       closes = settle(tally, tax).payout >= input.galtonRound.pointsToClear;
