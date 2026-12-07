@@ -5,6 +5,8 @@ import {
   buildPegs,
   chuteX,
   EMPTY_BOARD,
+  PLONK_RANK,
+  PROTOTYPE_CABINET,
   simulateDrop,
   STARTER_CABINET,
   type DropInput,
@@ -180,7 +182,51 @@ describe('new relics', () => {
     const normal = runDrop({ relics: ['goldNotchMitosis'], crit: false });
     const crit = runDrop({ relics: ['goldNotchMitosis'], crit: true });
     expect(normal.stats.discs).toBe(1);
-    expect(crit.stats.discs).toBe(2);
+    expect(crit.stats.discs).toBe(3);
+  });
+
+  it('lets a red crit partner score and read the gallery before any physical crossing', () => {
+    const { ledger, tracks } = runDrop({
+      crit: true,
+      x: 270,
+      relics: ['brassResonance', 'sympatheticBins', 'dittoMark'],
+    });
+    expect(tracks[1]!.ys[1]).toBeLessThan(tracks[1]!.ys[0]!);
+    const partner = ledger.filter((e) => 'discId' in e && e.discId === 1);
+    expect(partner.some((e) => e.kind === 'cross')).toBe(false);
+    expect(partner).toContainEqual(
+      expect.objectContaining({ kind: 'relic', relic: 'brassResonance', read: -1 }),
+    );
+    expect(partner).toContainEqual(expect.objectContaining({ kind: 'bin', row: 'top', face: 1 }));
+    expect(ledger.at(-1)).toMatchObject({
+      physicalCrossings: ledger.filter((e) => e.kind === 'cross').length,
+    });
+  });
+
+  it('keeps a red primary and its extras on their relic-selected side', () => {
+    for (const relic of ['antipodeLauncher', 'pendulumDrop'] as const) {
+      const { ledger } = runDrop({
+        crit: true,
+        x: 180,
+        discs: 2,
+        relics: [relic, 'goldNotchMitosis', 'solarInversion'],
+        relicRanks: { goldNotchMitosis: PLONK_RANK },
+        memory: { ...EMPTY_BOARD, dropParity: 1 },
+      });
+      const launches = ledger.filter((e) => e.kind === 'launch');
+      expect(launches.map((e) => e.face)).toEqual([1, 0, 1, 1, 1, 0]);
+      expect(launches.filter((e) => e.critPair).map((e) => e.x)).toEqual([180, 180]);
+      expect(launches.at(-1)?.x).toBe(STARTER_CABINET.width - 180);
+      expect(new Set(launches.filter((e) => e.face === 1).map((e) => e.x)).size).toBe(4);
+    }
+  });
+
+  it('keeps the two-chip fan on a cabinet with only bottom catchers', () => {
+    const { ledger } = runDrop({ crit: true, x: 270, cabinet: PROTOTYPE_CABINET });
+    const starts = ledger.filter((e) => e.kind === 'launch');
+    expect(starts.map((e) => e.face)).toEqual([0, 0]);
+    expect(starts[0]!.x).toBeLessThan(starts[1]!.x);
+    expect(starts.every((e) => !e.critPair)).toBe(true);
   });
 
   it('Prism Cascade spawns a copy on the 8th peg contact', () => {

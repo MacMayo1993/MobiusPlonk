@@ -148,16 +148,21 @@ export function prepareTracks(
   finish?: number,
   base = 0,
 ): DisplayTrack[] {
-  const bins = new Map(
-    result.ledger.filter((event) => event.kind === 'bin').map((event) => [event.discId, event]),
-  );
+  const bins = new Map<number, Extract<LedgerEvent, { kind: 'bin' }>>();
+  const critPair = new Set<number>();
+  for (const event of result.ledger) {
+    if (event.kind === 'bin') bins.set(event.discId, event);
+    if (event.kind === 'launch' && event.critPair) critPair.add(event.discId);
+  }
   const width = playWidth(cabinet) / cabinet.bins.length;
   const inset = cabinet.discRadius;
   const entryY = (cabinet.topBins ? cabinet.topBins.top : 0) - 62;
   return result.tracks.map((track) => {
     const id = base + track.discId;
     const entryOffsetY =
-      track.startTick === 0 && Math.abs((track.ys[0] ?? 0) - cabinet.launchY) < 4
+      !critPair.has(track.discId) &&
+      track.startTick === 0 &&
+      Math.abs((track.ys[0] ?? 0) - cabinet.launchY) < 4
         ? entryY - cabinet.launchY
         : 0;
     const bin = bins.get(track.discId);
