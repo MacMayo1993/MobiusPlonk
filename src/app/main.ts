@@ -343,7 +343,7 @@ function main(): void {
           el(
             'p',
             'item-description',
-            `Frame ${frameOf + 1} of ${shown!.relics.length}. Blue chips read the gallery left to right, red chips right to left.`,
+            `Frame ${frameOf + 1} of ${shown!.relics.length}. Blue PLONKS read the gallery left to right, red PLONKS right to left.`,
           ),
         );
         const rearrange = button('Rearrange', 'btn gallery-rearrange', () => {
@@ -654,9 +654,9 @@ function main(): void {
         const percent = (hazardDrainMilli(shown.roundsCleared + 1) * factor) / 10;
         const rust = hazard === 'rustPeg';
         const loss = rust
-          ? `${-HAZARDS.rustPeg.params.chips * factor} chips`
+          ? `${-HAZARDS.rustPeg.params.chips * factor} PLONKS`
           : `${formatMilli(-HAZARDS.leechPeg.params.multMilli * factor)} mult`;
-        summary = `Lose ${loss}${percent ? ` + ${percent}% of current ${rust ? 'chips' : 'mult'}` : ''}.${rust ? ' Slows the bounce.' : ''}`;
+        summary = `Lose ${loss}${percent ? ` + ${percent}% of current ${rust ? 'PLONKS' : 'mult'}` : ''}.${rust ? ' Slows the bounce.' : ''}`;
       }
       pegInspector.show({
         icon: hazard,
@@ -673,7 +673,7 @@ function main(): void {
       pegInspector.show({
         name: `${def.name} Peg`,
         colour: css(hex),
-        tag: 'Seal',
+        tag: 'Motif',
         summary: def.summary,
         stamp,
         stampName: def.name,
@@ -829,13 +829,13 @@ function main(): void {
   const socketsOf = (item: Placing, pegId: number): number[] | null =>
     item.part
       ? socketsFor(cabinet, item.part, pegId)
-      : item.stamp !== 'negative' && pegs[pegId]
+      : item.stamp !== 'nonEuclidean' && pegs[pegId]
         ? [pegId]
         : null;
   const candidatesOf = (item: Placing): number[] =>
     item.part
       ? candidateSockets(cabinet, item.part)
-      : item.stamp === 'negative'
+      : item.stamp === 'nonEuclidean'
         ? []
         : pegs.map((peg) => peg.id);
   const shownStamps = (): Map<number, StampId> =>
@@ -1195,7 +1195,7 @@ function main(): void {
     if (zone) {
       // Name the drop where it starts: a crit or a negadisc.
       const at = frame.toWorld(meterX(cabinet, result.aim!.at), cabinet.launchY + 46, 0.3);
-      popups.word(at, zone === 'crit' ? 'Crit · +1 disc' : 'Negadisc', `popup-${zone}`);
+      popups.word(at, zone === 'crit' ? 'Crit · +1 PLONK' : 'Nega-PLONK', `popup-${zone}`);
       sound.cue(zone === 'crit' ? 'crit' : 'nega');
       if (zone === 'crit') hud.playCrit();
     }
@@ -1289,7 +1289,8 @@ function main(): void {
     if (losses.length > 0) announcer.toast(`${losses.join('. ')}.`);
     tally = drop.finalTally;
     const payout = drop.settlement.payout;
-    const taxed = drop.settlement.taxMilli !== 1000 ? ' Halved by the audit: no disc crossed.' : '';
+    const taxed =
+      drop.settlement.taxMilli !== 1000 ? ' Halved by the audit: no PLONK crossed.' : '';
     // What the drop was built on: the top three sources under the tally, the rest on tap.
     const receipt = dropReceipt(drop, (id) => dropParts.get(id));
     const wasNega = nega;
@@ -1323,7 +1324,7 @@ function main(): void {
     const best = top[0] ? ` Most from ${top[0].source.label}.` : '';
     status =
       nega || payout < 0
-        ? `Negadisc payout −${score(Math.abs(payout))}.${taxed}`
+        ? `Nega-PLONK payout −${score(Math.abs(payout))}.${taxed}`
         : `Drop paid ${score(payout)}.${taxed}${best}`;
     if (newRecords.includes('bestDrop')) {
       status += ' New best drop.';
@@ -1513,7 +1514,7 @@ function main(): void {
           brightness: 3,
         });
       }
-      status = `${STAMPS[pending.stamp].name} struck on row ${pegs[pegId]!.row + 1}.`;
+      status = `${STAMPS[pending.stamp].name} motif applied on row ${pegs[pegId]!.row + 1}.`;
       render();
       return;
     }
@@ -2248,7 +2249,7 @@ function main(): void {
       ? (rank ? 'Base effect: ' : '') + PARTS[part].summary
       : hazard
         ? HAZARDS[hazard].summary
-        : `Blue hit: +${PLAIN_PEG.cobaltChips} chips. Red hit: +${formatMilli(PLAIN_PEG.vermilionMultMilli)} Mult.`;
+        : `Blue hit: +${PLAIN_PEG.cobaltChips} PLONKS. Red hit: +${formatMilli(PLAIN_PEG.vermilionMultMilli)} Mult.`;
     const facts = part ? pegStats(part, rank) : [];
     if (stamp) facts.push(STAMPS[stamp].name + ' · ' + STAMPS[stamp].summary);
     const body = pegDetails(art ?? el('i', 'steel-peg-art'), position, summary, facts);
@@ -2619,15 +2620,15 @@ function main(): void {
       'Welcome to PLÖNK!',
       [
         'Hey there! The goal is simple.\n\n',
-        { text: 'Score as many points as humanly possible.', bold: true },
-        '\n\nDrop a blue chip.',
+        { text: 'Score as many PLONKS as humanly possible.', bold: true },
+        '\n\nDrop a blue PLONK.',
       ],
       'Open book',
       () =>
         page.show(
           'The drop',
-          [bookInk('blue', 'Blue falls'), '. Drop the chip and follow it to the first peg.'],
-          'Drop chip',
+          [bookInk('blue', 'Blue falls'), '. Drop the PLONK and follow it to the first peg.'],
+          'Drop PLONK',
           startExample,
         ),
     );
@@ -2662,7 +2663,7 @@ function main(): void {
                 bookInk('red', 'red goes up'),
                 '.',
               ],
-              'Follow chip',
+              'Follow PLONK',
               advance,
             );
           } else if (event.kind === 'contact' && !event.part && !taughtFaces.has(event.face)) {
@@ -2671,13 +2672,13 @@ function main(): void {
             view.setInspect(event.pegId);
             if (event.face === 0) {
               page.show(
-                bookInk('blue', 'Blue scores chips'),
+                bookInk('blue', 'Blue scores PLONKS'),
                 [
                   'See that bounce? A blue hit on a steel peg adds ',
-                  bookInk('blue', `${PLAIN_PEG.cobaltChips} chips`),
+                  bookInk('blue', `${PLAIN_PEG.cobaltChips} PLONKS`),
                   '. Now watch the left edge.',
                 ],
-                'Follow chip',
+                'Follow PLONK',
                 advance,
               );
             } else {
@@ -2707,7 +2708,7 @@ function main(): void {
                   'Each direct hit pays ',
                   bookInk('cash', money(PARTS.mint.params.cash)),
                   ' and adds ',
-                  bookInk('blue', `${PARTS.mint.params.chips} chips`),
+                  bookInk('blue', `${PARTS.mint.params.chips} PLONKS`),
                   '.',
                 ],
                 'Next peg',
@@ -2721,7 +2722,7 @@ function main(): void {
                   bookInk('red', `${formatMilli(PARTS.furnace.params.multMilli)} mult`),
                   '. See those nearby pegs light up? Red fired them too.',
                 ],
-                'Catch chip',
+                'Catch PLONK',
                 advance,
               );
             }
@@ -2732,9 +2733,9 @@ function main(): void {
           if (skipping || guide !== page) return;
           const result = drop.finalTally;
           page.show(
-            bookInk('points', `${score(drop.settlement.payout)} points`),
+            bookInk('points', `${score(drop.settlement.payout)} PLONKS`),
             [
-              bookInk('blue', `${score(result.chips)} chips`),
+              bookInk('blue', `${score(result.chips)} PLONKS`),
               ' × ',
               bookInk('red', `${formatMilli(result.multMilli, 3)} mult`),
               ', rounded. Mix special pegs, relics, and Savante Avante Cardes to push that score higher.',
@@ -2752,7 +2753,7 @@ function main(): void {
     playback.clearResting();
     director.reset();
     practice = walkthroughPractice();
-    guide.prompt('Your turn', 'Tap the bar to release your chip. Stop on +1 for a second chip.');
+    guide.prompt('Your turn', 'Tap the bar to release your PLONK. Stop on +1 for a second PLONK.');
     guide.rail.hidden = false;
     render();
     aim.element.hidden = false;
@@ -2784,7 +2785,7 @@ function main(): void {
     view.setIdleDiscVisible(false);
     const zone = result.aim?.zone ?? null;
     page.prompt(
-      zone === 'crit' ? 'Two chips!' : 'Chip away',
+      zone === 'crit' ? 'Two PLONKS!' : 'PLONK away',
       'Watch the catch. Then it’s on to the Mint.',
     );
     director.startDrop();
@@ -2805,7 +2806,7 @@ function main(): void {
           practice = null;
           const payout =
             zone === 'red' || zone === 'void' ? -drop.settlement.payout : drop.settlement.payout;
-          page.prompt(bookInk('points', `${score(payout)} points`), 'Next stop: the Mint.');
+          page.prompt(bookInk('points', `${score(payout)} PLONKS`), 'Next stop: the Mint.');
           window.setTimeout(() => {
             if (guide === page) enterMint(payout);
           }, 1000);

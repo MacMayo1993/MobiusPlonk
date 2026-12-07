@@ -244,6 +244,22 @@ const spiral = (x: number, y: number, r0: number, r1: number, start: number, tur
   return `M${points.join('L')}`;
 };
 
+/** Sierpinski's triangle: the corners and sides of the filled triangles, `depth` steps down. */
+const sierpinski = (
+  x: number,
+  y: number,
+  side: number,
+  depth: number,
+): (readonly [number, number, number])[] => {
+  if (depth === 0) return [[x, y, side]];
+  const half = side / 2;
+  return [
+    ...sierpinski(x, y, half, depth - 1),
+    ...sierpinski(x + half, y, half, depth - 1),
+    ...sierpinski(x + half / 2, y - half * 0.866, half, depth - 1),
+  ];
+};
+
 /** Three gallery frames in a row, filled left to right. */
 const frames = (fills: readonly string[]): string =>
   fills
@@ -1058,9 +1074,9 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
       .join('') +
     dia(33, 37, 5, VERMILION),
 
-  // Stamps: Annex is the gallery with a dashed new frame; the peg stamps are Oliver Byrne
-  // circumscribed squares and circles with coloured corner sectors, vertically centred.
-  negative: () =>
+  // Styles: each school of art or mathematics drawn as its own diagram.
+  // Non-Euclidean: a gallery with room for one more frame than it has.
+  nonEuclidean: () =>
     [3, 14, 25]
       .map(
         (x) =>
@@ -1068,55 +1084,81 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
       )
       .join('') +
     `<rect x="36" y="15" width="9" height="13" fill="${BRASS}" fill-opacity="0.35" stroke="${INK}" stroke-width="1.15" stroke-dasharray="2.2 1.6"/>` +
-    `<path d="M3 31.5h42" stroke="${INK}" stroke-width="1.15"/>` +
+    `<path d="M3 31.5Q24 36 45 31.5" fill="none" stroke="${INK}" stroke-width="1.15"/>` +
     label(24, 45.5, '+1', INK, 10),
-  foil: () =>
-    `<rect x="10" y="9" width="28" height="28" fill="none" stroke="${INK}" stroke-width="1.15"/>` +
-    sector(10, 9, 8.5, 0, 90, COBALT) +
-    sector(38, 37, 8.5, 180, 270, COBALT) +
-    compass(24, 23, 11, COBALT) +
-    `<circle cx="24" cy="23" r="4.4" fill="${COBALT}" stroke="${INK}" stroke-width="1.1"/>` +
-    label(24, 45.5, '+30', COBALT, 10),
 
-  lacquer: () =>
-    `<rect x="10" y="9" width="28" height="28" fill="none" stroke="${INK}" stroke-width="1.15"/>` +
-    sector(38, 9, 8.5, 90, 180, VERMILION) +
-    sector(10, 37, 8.5, 270, 360, VERMILION) +
-    `<line x1="10" y1="37" x2="38" y2="9" stroke="${VERMILION}" stroke-width="1.3"/>` +
-    `<circle cx="24" cy="23" r="4.8" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>` +
-    label(24, 45.5, '+0.4', VERMILION, 10),
+  // Euclidean: Elements I.1, the equilateral triangle from two circles on one segment.
+  euclidean: () =>
+    `<circle cx="18" cy="25" r="11" fill="none" stroke="${COBALT}" stroke-width="1.3"/>` +
+    `<circle cx="30" cy="25" r="11" fill="none" stroke="${COBALT}" stroke-width="1.3"/>` +
+    `<polygon points="18,25 30,25 24,14.6" fill="${GOLD}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>` +
+    [
+      [18, 25],
+      [30, 25],
+      [24, 14.6],
+    ]
+      .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="${INK}"/>`)
+      .join('') +
+    label(24, 45.5, '+40', COBALT, 10),
 
-  gilt: () =>
-    `<rect x="10" y="9" width="28" height="28" fill="none" stroke="${INK}" stroke-width="1.15"/>` +
-    sector(10, 9, 8, 0, 90, GOLD) +
-    sector(38, 9, 8, 90, 180, GOLD) +
-    dia(24, 23, 10.5, GOLD) +
-    `<circle cx="24" cy="23" r="2.8" fill="${INK}"/>` +
-    label(24, 45.5, '×1.25', INK, 9.5),
+  // Surreal: a red apple floating in a blue sky over a cloud, the faces swapped.
+  surreal: () =>
+    `<rect x="9" y="6" width="30" height="30" fill="${COBALT}" fill-opacity="0.32" stroke="${INK}" stroke-width="1.15"/>` +
+    `<path d="M13 31q0-4.5 4.5-4.5 1-4.5 6.5-4.5 5.5 0 6.5 4.5 4.5 0 4.5 4.5z" fill="${PAPER}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<circle cx="24" cy="15.5" r="5" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<path d="M24 10.5q0.5-2.5 2.5-3.5" fill="none" stroke="${INK}" stroke-width="1.1"/>` +
+    label(24, 45.5, '⇄', INK, 11),
 
-  goldLeaf: () =>
-    `<rect x="10" y="9" width="28" height="28" fill="none" stroke="${INK}" stroke-width="1.15"/>` +
-    sector(10, 9, 8.5, 0, 90, GOLD) +
-    sector(38, 9, 8.5, 90, 180, VERMILION) +
-    sector(38, 37, 8.5, 180, 270, GOLD) +
-    sector(10, 37, 8.5, 270, 360, VERMILION) +
-    `<rect x="19" y="18" width="10" height="10" fill="${GOLD}" stroke="${INK}" stroke-width="1.1"/>` +
+  // Abstract: point, line and plane, after Kandinsky.
+  abstract: () =>
+    `<circle cx="17" cy="17" r="8" fill="${GOLD}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<polygon points="27,35 41,35 34,21" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>` +
+    `<rect x="9" y="28" width="8" height="8" fill="${COBALT}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<line x1="7" y1="40" x2="41" y2="8" stroke="${INK}" stroke-width="1.4"/>` +
+    `<circle cx="34" cy="12" r="1.8" fill="${INK}"/>` +
+    label(24, 45.5, '×1.35', INK, 9.5),
+
+  // Renaissance: a floor in perspective running to its vanishing point, under a gilded arch.
+  renaissance: () =>
+    `<path d="M8 37V17a16 16 0 0 1 32 0v20z" fill="${GOLD}" fill-opacity="0.3" stroke="${INK}" stroke-width="1.15"/>` +
+    [8, 16, 24, 32, 40]
+      .map((x) => `<line x1="${x}" y1="37" x2="24" y2="21" stroke="${INK}" stroke-width="0.9"/>`)
+      .join('') +
+    `<line x1="12.6" y1="32.4" x2="35.4" y2="32.4" stroke="${INK}" stroke-width="0.9"/>` +
+    `<line x1="16.3" y1="28.7" x2="31.7" y2="28.7" stroke="${INK}" stroke-width="0.9"/>` +
+    `<circle cx="24" cy="21" r="2" fill="${VERMILION}" stroke="${INK}" stroke-width="0.9"/>` +
     label(24, 45.5, '+$1', INK, 10),
 
-  echoSeal: () =>
-    compass(24, 23, 13, COBALT) +
-    compass(24, 23, 8.8, VERMILION) +
-    arc(24, 23, 16, 200, 250, COBALT, 1.8) +
-    arc(24, 23, 16, 290, 340, VERMILION, 1.8) +
-    `<circle cx="24" cy="23" r="4.2" fill="${GOLD}" stroke="${INK}" stroke-width="1.1"/>` +
-    label(24, 45.5, '×2', INK, 10),
+  // Fractal: Sierpinski's triangle, two steps deep.
+  fractal: () =>
+    sierpinski(6, 37, 36, 2)
+      .map(
+        ([x, y, side]) =>
+          `<polygon points="${n(x)},${n(y)} ${n(x + side)},${n(y)} ${n(x + side / 2)},${n(y - side * 0.866)}" fill="${VERMILION}" stroke="${INK}" stroke-width="0.9" stroke-linejoin="round"/>`,
+      )
+      .join('') + label(24, 45.5, '½ ¼', INK, 9.5),
 
-  steel: () =>
-    compass(26, 23, 12, INK) +
-    sector(26, 23, 12, -135, -45, COBALT) +
-    `<line x1="9" y1="7" x2="9" y2="39" stroke="${INK}" stroke-width="1.5" stroke-dasharray="2.4 2"/>` +
-    `<circle cx="26" cy="23" r="3.8" fill="${PAPER}" stroke="${INK}" stroke-width="1.2"/>` +
-    label(24, 45.5, '×1.2', INK, 9.5),
+  // Minimalist: the one peg the PLONKS went round, its neighbours struck.
+  minimalist: () =>
+    [
+      [13, 8],
+      [24, 8],
+      [35, 8],
+      [13, 19],
+      [35, 19],
+      [13, 30],
+      [24, 30],
+      [35, 30],
+    ]
+      .map(
+        ([x, y]) =>
+          `<circle cx="${x}" cy="${y}" r="3" fill="${INK}" fill-opacity="0.25" stroke="${INK}" stroke-width="0.9"/>`,
+      )
+      .join('') +
+    `<circle cx="13" cy="19" r="3" fill="${COBALT}" stroke="${INK}" stroke-width="0.9"/>` +
+    `<circle cx="35" cy="8" r="3" fill="${VERMILION}" stroke="${INK}" stroke-width="0.9"/>` +
+    `<circle cx="24" cy="19" r="4.2" fill="${PAPER}" stroke="${INK}" stroke-width="1.4"/>` +
+    label(24, 45.5, '×1.3', INK, 9.5),
 };
 
 const PORTRAITS: Record<SavantId, () => string> = {

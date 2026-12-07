@@ -138,7 +138,7 @@ export function ruleBadge(
   if (rule === 'parityAudit') {
     return {
       label: audited ? 'Audit passed' : 'Cross for full pay',
-      detail: 'A drop where no disc crossed a rail pays half.',
+      detail: 'A drop where no PLONK crossed a rail pays half.',
       state: audited === null ? 'neutral' : audited ? 'ok' : 'warn',
     };
   }
@@ -220,7 +220,7 @@ function partCard(
     kind: 'part',
     id,
     name: part.name,
-    summary: ed ? `${part.summary} Includes ${ed.name} seal: ${ed.summary}` : part.summary,
+    summary: ed ? `${part.summary} Includes the ${ed.name} motif: ${ed.summary}` : part.summary,
     price,
     available: note === undefined && short === undefined,
     ...((note ?? short) !== undefined ? { note: (note ?? short)! } : {}),
@@ -236,7 +236,7 @@ function stampCard(id: StampId, cash: number, note?: string): CardModel {
     id,
     name: stamp.name,
     summary:
-      id === 'negative'
+      id === 'nonEuclidean'
         ? CARD_STAMP_EFFECT[id]
         : `Peg: ${stamp.summary} Card: ${CARD_STAMP_EFFECT[id]}`,
     price: stamp.price,
@@ -399,7 +399,7 @@ export function workshopModel(
       id,
       run.cash,
       busyNote ??
-        (id === 'negative' &&
+        (id === 'nonEuclidean' &&
         !run.relics.some((relic) => !cardStampBlock(run.relics, run.cardStamps, relic, id))
           ? 'Needs an eligible card'
           : undefined),
@@ -426,14 +426,16 @@ export function workshopModel(
   if (pending?.source === 'stamp') {
     const { stamp, price } = pending;
     const stamps = stampMap(run.stamps);
-    const pegs = stamp === 'negative' ? [] : buildPegs(cabinet);
+    const pegs = stamp === 'nonEuclidean' ? [] : buildPegs(cabinet);
     placing = {
       id: stamp,
       name: STAMPS[stamp].name,
       colour: css(STAMP_COLORS[stamp]),
-      priceLabel: `${money(price)}, paid when struck`,
+      priceLabel: `${money(price)}, paid when applied`,
       hint:
-        stamp === 'negative' ? 'Tap an owned gallery card.' : 'Tap a peg or an owned gallery card.',
+        stamp === 'nonEuclidean'
+          ? 'Tap an owned gallery card.'
+          : 'Tap a peg or an owned gallery card.',
       sockets: pegs.map((peg) => {
         const last = pegs.filter((p) => p.row === peg.row).length;
         const where = `Row ${peg.row + 1}, peg ${peg.col + 1} of ${last}`;
@@ -451,7 +453,7 @@ export function workshopModel(
           ? 'Tap a peg to link it to its mirror.'
           : 'Tap a peg. Gold replaces a part.';
     const stampHint = stamp
-      ? ` Also strikes ${STAMPS[stamp].name} onto the ${part === 'stitchPair' || part === 'wormholePair' ? 'pegs' : 'peg'}.`
+      ? ` Also gives the ${part === 'stitchPair' || part === 'wormholePair' ? 'pegs' : 'peg'} the ${STAMPS[stamp].name} motif.`
       : '';
     placing = {
       id: part,
@@ -523,8 +525,8 @@ export function workshopModel(
 const BOSS_HINTS: Record<Exclude<BossId, 'auditor'>, string> = {
   customsHouse: 'Watch the toll notches. The opposite rail always pays.',
   seamstress:
-    'Dead Seam zeroes crossings: build chips and multiplier on parts and bins before round 5.',
-  blank: 'Dull Steel halves plain pegs: more parts, and stamps on the pegs discs hit most.',
+    'Dead Seam zeroes crossings: build PLONKS and multiplier on parts and bins before round 5.',
+  blank: 'Dull Steel halves plain pegs: more parts, and motifs on the pegs PLONKS hit most.',
   leechKing:
     'Double Drain doubles every hazard. A Quotient Peg turns hazards beside it into gains.',
   tyrant: 'Red Sweep crowds the meter: a Steady Hand slows it and a Gilded Notch widens the gold.',
@@ -541,7 +543,7 @@ export function hintFor(run: RunState): string {
     return `${BOSSES.auditor.name} halves drops without a rail crossing. Aim near an edge or install a Seam Magnet.`;
   }
   if (crossingRate < 0.5) {
-    return 'Crossings flip a disc and add chips and multiplier. Edge chutes and Seam Magnets send discs through the rails.';
+    return 'Crossings flip a PLONK and add PLONKS and multiplier. Edge chutes and Seam Magnets send PLONKS through the rails.';
   }
   if (run.relics.length === 0) {
     return 'Relics act on every drop for the rest of the run. A Twisted Ribbon makes each crossing worth far more.';

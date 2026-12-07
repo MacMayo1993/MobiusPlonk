@@ -338,7 +338,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           pluck(event.pegId, 0.5, false);
           break;
         case 'stamp':
-          // A Steel stamp nothing touched pays at the end: the untouched pin rings once.
+          // A Minimalist peg the PLONKS went round pays at the end: the untouched pin rings once.
           bell(note(degreeOf(event.pegId) + 5), panAt(event.pegId), 0.09);
           if (event.cash > 0) coin(0.05, panAt(event.pegId));
           break;

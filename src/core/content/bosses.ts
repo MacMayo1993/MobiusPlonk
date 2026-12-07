@@ -23,26 +23,26 @@ export const BOSSES = {
     name: 'The Customs House',
     label: 'Watch the loaded rail',
     summary:
-      'A counterweight tips toward the tolled rail. Use the free side or send a spare chip first.',
+      'A counterweight tips toward the tolled rail. Use the free side or send a spare PLONK first.',
     params: {},
   },
   auditor: {
     name: 'Half Measure',
     label: 'Cross for full pay',
-    summary: 'A drop where no disc crosses a rail pays half.',
+    summary: 'A drop where no PLONK crosses a rail pays half.',
     rule: 'parityAudit',
     params: {},
   },
   seamstress: {
     name: 'Dead Seam',
     label: 'Seams pay nothing',
-    summary: 'Rail crossings still flip the disc, but add no chips and no multiplier.',
+    summary: 'Rail crossings still flip the PLONK, but add no PLONKS and no multiplier.',
     params: {},
   },
   blank: {
     name: 'Dull Steel',
     label: 'Plain pegs pay half',
-    summary: 'Plain pegs score half. Your parts, stamps, seams and bins carry the round.',
+    summary: 'Plain pegs score half. Your parts, motifs, seams and bins carry the round.',
     // What a plain peg keeps of its chips and multiplier, in thousandths.
     params: { plainMilli: 500 },
   },
@@ -62,7 +62,7 @@ export const BOSSES = {
   pendulum: {
     name: 'Off Balance',
     label: 'The board leans',
-    summary: 'The board leans left on one drop and right on the next, pulling discs sideways.',
+    summary: 'The board leans left on one drop and right on the next, pulling PLONKS sideways.',
     // Sideways pull as thousandths of gravity; the first drop leans left.
     params: { leanMilli: 160 },
   },

@@ -169,12 +169,12 @@ const mintPages = [
   {
     title: 'Earn brass',
     figure: `<path d="M54 18v16l34 29v13h24V63l34-29V18m-92 5h92"/><g transform="translate(76 15) scale(.8)">${bronze}</g><g transform="translate(107 17) scale(.8)">${bronze}</g><path d="M100 79v10" stroke-dasharray="2 3"/><g transform="translate(100 105) scale(.75)">${bronze}</g>`,
-    text: 'Coins drop automatically, earn brass on landing, then cool down.',
+    text: 'PLONKS drop automatically, earn brass on landing, then cool down.',
   },
   {
     title: 'Buy & merge',
     figure: `<g transform="translate(53 31)">${bronze}</g><g transform="translate(147 31)">${bronze}</g><path d="m54 51 36 23m56-23-36 23" stroke-dasharray="3 3"/><g transform="translate(100 94)"><circle r="22"/><circle r="18"/><path d="M4-12a12 12 0 1 0 8 16A13 13 0 0 1 4-12Z"/></g>`,
-    text: 'Spend brass to buy coins or merge two of the same tier into one coin of the next tier.',
+    text: 'Spend brass to buy PLONKS or merge two of the same tier into one PLONK of the next tier.',
   },
   {
     title: 'Upgrade your board',
@@ -212,7 +212,7 @@ export function mintIntroBody(payout: number, awayBrass: string | null, onDone: 
   const record = el('p', 'mint-book-record');
   printBookText(record, [
     'Practice drop · ',
-    bookInk('points', `${payout.toLocaleString('en-US')} points`),
+    bookInk('points', `${payout.toLocaleString('en-US')} PLONKS`),
     awayBrass ? `\nAway earnings · +${awayBrass} brass` : '',
   ]);
   const margins = mintPages.map(() => bookMargin());

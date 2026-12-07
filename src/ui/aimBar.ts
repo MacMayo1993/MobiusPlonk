@@ -149,14 +149,14 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
       delete drop.dataset.zone;
       delete meter.dataset.zone;
     }
-    const what = dropping && discs > 1 ? `Drop ${discs} discs` : dropLabel.textContent;
+    const what = dropping && discs > 1 ? `Drop ${discs} PLONKS` : dropLabel.textContent;
     const aria =
       live === 'void'
-        ? `${what}: non-orientable zone, a negachip`
+        ? `${what}: non-orientable zone, a nega-PLONK`
         : live === 'red'
-          ? `${what}: red zone, a negadisc`
+          ? `${what}: red zone, a nega-PLONK`
           : live === 'crit'
-            ? `${what}: crit, one more disc`
+            ? `${what}: crit, one more PLONK`
             : what;
     drop.setAttribute('aria-label', aria);
     meter.setAttribute('aria-label', aria);

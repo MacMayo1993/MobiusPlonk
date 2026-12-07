@@ -94,11 +94,11 @@ export type LedgerEvent =
       readonly discId: number;
       readonly pegId: number;
     }
-  /** A Steel stamp no disc touched, paying at the end of the drop. */
+  /** A Minimalist peg the PLONKS went round, paying at the end of the drop. */
   | (Scored & {
       readonly kind: 'stamp';
       readonly tick: number;
-      /** The drop's first disc: Steel pays the drop, not a disc. */
+      /** The drop's first disc: Minimalist pays the drop, not a disc. */
       readonly discId: number;
       readonly pegId: number;
       readonly stamp: StampId;
@@ -224,15 +224,24 @@ export type LedgerEvent =
       readonly read?: 1 | -1;
     });
 
-/** The stamp scores last on a contact. Split the recorded ops after any dark-disc reversal. */
-export function splitStampReward(stamp: StampId, ops: readonly ScoreOp[], cash: number) {
+/**
+ * The style scores last on a contact. Split the recorded ops after any dark-disc reversal: a
+ * Fractal adds two scaled copies of the contact's own ops, Renaissance pays cash by the face the
+ * PLONK struck with, and every other style adds one op.
+ */
+export function splitStampReward(
+  stamp: StampId,
+  ops: readonly ScoreOp[],
+  cash: number,
+  face: Face = 0,
+) {
   let cut = ops.length;
   let stampCash = 0;
-  if (stamp === 'echoSeal') {
-    cut = Math.floor(ops.length / 2);
-    stampCash = cash - Math.floor(cash / 2);
-  } else if (stamp === 'goldLeaf') {
-    stampCash = Math.min(cash, STAMPS.goldLeaf.params.cash);
+  if (stamp === 'fractal') {
+    cut = Math.floor(ops.length / 3);
+  } else if (stamp === 'renaissance') {
+    const paid = face === 1 ? STAMPS.renaissance.params.rebornCash : STAMPS.renaissance.params.cash;
+    stampCash = Math.min(cash, paid);
   } else {
     cut = Math.max(0, ops.length - 1);
   }

@@ -27,7 +27,7 @@ import { createMiroWeb } from './fx/miroWeb.ts';
 
 export interface GalleryVitrine {
   readonly root: THREE.Group;
-  /** Fit the owned cards to the six standard frames, or seven with Annex. */
+  /** Fit the owned cards to the six standard frames, or seven with Non-Euclidean. */
   setRelics(relics: readonly RelicId[], stamps?: CardStamps): void;
   /** Hit-test the visible gallery frames at the current board zoom. */
   relicAt(event: MouseEvent): RelicId | null;
@@ -208,8 +208,8 @@ export function createGalleryVitrine(
     mark.className = `vitrine-chevron ${blue ? 'is-blue' : 'is-red'}`;
     mark.setAttribute('aria-hidden', 'true');
     mark.title = blue
-      ? 'Blue chips read the gallery left to right'
-      : 'Red chips read it right to left';
+      ? 'Blue PLONKS read the gallery left to right'
+      : 'Red PLONKS read it right to left';
     mark.innerHTML =
       '<svg viewBox="0 0 12 12"><path d="' +
       (blue ? 'M3.5 2 L8.5 6 L3.5 10' : 'M8.5 2 L3.5 6 L8.5 10') +

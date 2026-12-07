@@ -189,10 +189,10 @@ describe('workshopModel', () => {
       workshop: {
         ...base.workshop!,
         shopOffers: [
-          { kind: 'part', part: 'mint', stamp: 'echoSeal' },
+          { kind: 'part', part: 'mint', stamp: 'fractal' },
           { kind: 'disc', disc: 'flywheel' },
           { kind: 'relic', relic: 'extraToken' },
-          { kind: 'stamp', stamp: 'foil' },
+          { kind: 'stamp', stamp: 'euclidean' },
           null,
           { kind: 'part', part: 'chainBell' },
         ],
@@ -203,17 +203,17 @@ describe('workshopModel', () => {
     expect(model.shop[0]).toMatchObject({
       kind: 'part',
       id: 'mint',
-      edition: 'echoSeal',
-      editionName: 'Echo Seal',
+      edition: 'fractal',
+      editionName: 'Fractal',
       available: true,
     });
-    expect(model.shop[0]?.summary).toContain('Echo Seal');
+    expect(model.shop[0]?.summary).toContain('Fractal');
     expect(model.shop[4]).toBeNull();
 
     const placingRun = step(s, { type: 'buyShopOffer', index: 0 }).state;
     const placingModel = workshopModel(STARTER_CABINET, placingRun, new Map(), 5);
-    expect(placingModel.placing?.name).toContain('Echo Seal');
-    expect(placingModel.placing?.hint).toContain('Echo Seal');
+    expect(placingModel.placing?.name).toContain('Fractal');
+    expect(placingModel.placing?.hint).toContain('Fractal');
   });
 });
 

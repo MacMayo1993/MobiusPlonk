@@ -50,7 +50,7 @@ describe('Mint models', () => {
   it('names what each level brings', () => {
     expect(levelUnlocks(2)).toEqual(['Hopper upgrades', '+10% brass']);
     expect(levelUnlocks(3)).toEqual([
-      'Sapphire chips',
+      'Sapphire PLONKS',
       'Night shift',
       '+1 permanent peg anchor',
       '+10% brass',
@@ -110,7 +110,7 @@ describe('Mint models', () => {
     const model = mintModel(state, { ...view(state), now });
     expect(model.packsReady).toBe(2);
     expect(model.anchorsReady).toBe(1);
-    expect(model.boostLabel).toBe('2× discs · 1 h 30 min');
+    expect(model.boostLabel).toBe('2× PLONKS · 1 h 30 min');
     expect(model.expiringPegs).toBe(1);
   });
 

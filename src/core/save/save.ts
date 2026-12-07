@@ -13,7 +13,7 @@ import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
 import { galleryCapacity, RELICS, relicSaleValue, type RelicId } from '../content/relics.ts';
 import { RULES_VERSION, TALLY_CAP } from '../content/rules.ts';
-import { STAMPS, type StampId } from '../content/stamps.ts';
+import { RENAMED_STAMPS, STAMPS, type StampId } from '../content/stamps.ts';
 import { isFacing } from '../facing.ts';
 import type { Phase, RunState } from '../run/state.ts';
 
@@ -104,6 +104,30 @@ function fitGallery<T extends Pick<RunState, 'cash' | 'relics' | 'relicRanks' | 
   };
 }
 
+/**
+ * Stamps became styles (rules 0.36.0): rename the old ids wherever a run, or an undo snapshot
+ * inside it, holds one. A stamp id only ever sits under `stamp`, in `cardStamps` or in
+ * `shopStamps`.
+ */
+function migrateStampIds(node: unknown): void {
+  const renamed = (value: unknown) =>
+    typeof value === 'string' && Object.hasOwn(RENAMED_STAMPS, value)
+      ? RENAMED_STAMPS[value]
+      : value;
+  if (Array.isArray(node)) {
+    for (const item of node) migrateStampIds(item);
+    return;
+  }
+  if (!isRecord(node)) return;
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'stamp') node[key] = renamed(value);
+    else if (key === 'shopStamps' && Array.isArray(value)) node[key] = value.map(renamed);
+    else if (key === 'cardStamps' && isRecord(value)) {
+      for (const [relic, stamp] of Object.entries(value)) value[relic] = renamed(stamp);
+    } else migrateStampIds(value);
+  }
+}
+
 /** The run in `text`, or null if it is not a save this version can continue. */
 export function decodeRun(text: string): RunState | null {
   let file: unknown;
@@ -115,6 +139,7 @@ export function decodeRun(text: string): RunState | null {
   if (!isRecord(file) || (file.schema !== 1 && file.schema !== SAVE_SCHEMA) || !isRecord(file.run))
     return null;
   const run = file.run;
+  migrateStampIds(run);
   if (file.rulesVersion === '0.25.0') {
     migrateLegacyCardRanks(run);
     if (isRecord(run.workshop) && Array.isArray(run.workshop.undo)) {
@@ -131,7 +156,7 @@ export function decodeRun(text: string): RunState | null {
     isRecord(s) &&
     isCount(s.pegId) &&
     s.pegId < pegCount &&
-    s.stamp !== 'negative' &&
+    s.stamp !== 'nonEuclidean' &&
     isStamp(s.stamp) &&
     validRank(s.rank);
   const newFieldsOk = (value: Record<string, unknown>) => {
@@ -151,7 +176,7 @@ export function decodeRun(text: string): RunState | null {
     if (
       value.cardStamps !== undefined &&
       (!isRecord(value.cardStamps) ||
-        Object.values(value.cardStamps).filter((s) => s === 'negative').length > 1 ||
+        Object.values(value.cardStamps).filter((s) => s === 'nonEuclidean').length > 1 ||
         !Object.entries(value.cardStamps).every(
           ([id, s]) =>
             isRelic(id) && Array.isArray(value.relics) && value.relics.includes(id) && isStamp(s),
@@ -257,7 +282,7 @@ export function decodeRun(text: string): RunState | null {
     (isRecord(o) &&
       ((o.kind === 'part' &&
         isPart(o.part) &&
-        (o.stamp === undefined || (o.stamp !== 'negative' && isStamp(o.stamp)))) ||
+        (o.stamp === undefined || (o.stamp !== 'nonEuclidean' && isStamp(o.stamp)))) ||
         (o.kind === 'relic' && isRelic(o.relic)) ||
         (o.kind === 'disc' && isDisc(o.disc)) ||
         (o.kind === 'stamp' && isStamp(o.stamp))));
@@ -272,7 +297,7 @@ export function decodeRun(text: string): RunState | null {
         : (pending.source === 'draft' || pending.source === 'shop') &&
           isPart(pending.part) &&
           (pending.stamp === undefined ||
-            (pending.stamp !== 'negative' && isStamp(pending.stamp)))));
+            (pending.stamp !== 'nonEuclidean' && isStamp(pending.stamp)))));
   if ((run.phase === 'placing') !== (pending !== null)) return null;
   // Undo copies a snapshot straight back into the run, so each one must be a valid workshop.
   const snapshotOk = (snapshot: unknown): boolean =>

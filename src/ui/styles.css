@@ -3807,8 +3807,8 @@ body[data-phase='workshop'] .bin-label {
   }
 }
 
-/* Annex: a new wing in patinated bronze, ruled like an architect's plan. */
-.edition-negative {
+/* Non-Euclidean: a new wing in patinated bronze, ruled like an architect's plan. */
+.edition-nonEuclidean {
   --edition-surface:
     repeating-linear-gradient(0deg, transparent 0 9px, rgb(214 236 222 / 0.14) 9px 10px),
     repeating-linear-gradient(90deg, transparent 0 9px, rgb(214 236 222 / 0.14) 9px 10px),
@@ -3824,7 +3824,7 @@ body[data-phase='workshop'] .bin-label {
     transparent 54%
   );
 }
-.card.edition-negative .item-art {
+.card.edition-nonEuclidean .item-art {
   filter: drop-shadow(0 0 2px #bfe3d0);
 }
 .vitrine-frame .card.has-edition .edition-tag {
@@ -3833,67 +3833,67 @@ body[data-phase='workshop'] .bin-label {
 .vitrine-frame .card.has-edition .card-front {
   box-shadow: inset 0 0 0 2px var(--edition-rim);
 }
-.edition-foil {
+/* Euclidean: ruled in compass-and-straightedge triangles on cobalt. */
+.edition-euclidean {
   --edition-surface:
-    repeating-conic-gradient(
-      from 15deg at 28% 62%,
-      transparent 0deg 24deg,
-      rgb(253 246 235 / 0.2) 25deg 44deg,
-      transparent 45deg 80deg
-    ),
-    linear-gradient(135deg, #264e73, #70bcbb 32%, #ceb8ec 55%, #5286a7 71%, #1d3f68);
-  --edition-ink: #b8e4ff;
-  --edition-rim: #bce6ff;
-  --edition-inner: rgb(188 230 255 / 0.45);
-  --edition-glow: rgb(120 205 255 / 0.44);
+    repeating-linear-gradient(0deg, transparent 0 11px, rgb(196 226 255 / 0.2) 11px 12px),
+    repeating-linear-gradient(60deg, transparent 0 11px, rgb(196 226 255 / 0.2) 11px 12px),
+    repeating-linear-gradient(-60deg, transparent 0 11px, rgb(196 226 255 / 0.2) 11px 12px),
+    linear-gradient(140deg, #173a63, #2c6496 45%, #1f4a78 70%, #142f52);
+  --edition-ink: #cfe8ff;
+  --edition-rim: #d9ecff;
+  --edition-inner: rgb(207 232 255 / 0.45);
+  --edition-glow: rgb(110 170 235 / 0.42);
   --edition-sheen: linear-gradient(
     125deg,
-    rgb(165 213 251 / 0.14) 0%,
-    rgb(248 241 230 / 0.58) 28%,
-    rgb(145 191 240 / 0.18) 50%,
-    rgb(245 232 255 / 0.52) 74%,
-    rgb(156 209 250 / 0.16) 100%
+    transparent 20%,
+    rgb(214 236 255 / 0.4) 40%,
+    rgb(160 200 240 / 0.2) 55%,
+    transparent 75%
   );
 }
 
-.edition-lacquer {
+/* Surreal: a daylight sky with clouds, as if the card were a window. */
+.edition-surreal {
   --edition-surface:
-    radial-gradient(ellipse 110% 36% at 26% 0%, #f8c3b0, transparent 65%),
-    linear-gradient(158deg, #773129, #b96050 34%, #602420 47%, #3a0f14 69%, #a55044);
-  --edition-ink: #ff9c86;
-  --edition-rim: #ffb09c;
-  --edition-inner: rgb(255 156 134 / 0.44);
-  --edition-glow: rgb(255 96 68 / 0.42);
-  --edition-sheen: linear-gradient(
-    130deg,
-    rgb(221 125 99 / 0.16) 0%,
-    rgb(255 210 194 / 0.54) 30%,
-    rgb(216 113 104 / 0.24) 55%,
-    rgb(245 237 227 / 0.48) 78%,
-    rgb(221 126 100 / 0.14) 100%
-  );
-}
-
-.edition-gilt {
-  --edition-surface:
-    repeating-linear-gradient(45deg, transparent 0 7px, rgb(236 214 149 / 0.25) 7px 8px),
-    repeating-linear-gradient(-45deg, transparent 0 7px, rgb(236 214 149 / 0.25) 7px 8px),
-    linear-gradient(145deg, #6d3b23, #be8d55 35%, #84542d 55%, #ddbb78 78%, #74452a);
-  --edition-ink: #ffe57a;
-  --edition-rim: #ffea8a;
-  --edition-inner: rgb(255 234 138 / 0.5);
-  --edition-glow: rgb(245 194 66 / 0.52);
+    radial-gradient(ellipse 38% 14% at 30% 26%, rgb(255 255 255 / 0.85), transparent 70%),
+    radial-gradient(ellipse 30% 11% at 72% 52%, rgb(255 255 255 / 0.7), transparent 70%),
+    radial-gradient(ellipse 26% 9% at 36% 78%, rgb(255 255 255 / 0.6), transparent 70%),
+    linear-gradient(180deg, #24598f, #4f8cc4 55%, #8fb9df);
+  --edition-ink: #fdf6e3;
+  --edition-rim: #f3ead2;
+  --edition-inner: rgb(253 246 227 / 0.45);
+  --edition-glow: rgb(150 196 236 / 0.45);
   --edition-sheen: linear-gradient(
     125deg,
-    rgb(236 204 124 / 0.18) 0%,
-    rgb(233 226 171 / 0.62) 26%,
-    rgb(112 201 197 / 0.34) 50%,
-    rgb(236 207 129 / 0.58) 76%,
-    rgb(235 179 109 / 0.18) 100%
+    transparent 20%,
+    rgb(255 255 255 / 0.42) 40%,
+    rgb(214 232 248 / 0.22) 55%,
+    transparent 75%
   );
 }
 
-.edition-goldLeaf {
+/* Abstract: point, line and plane on a night ground. */
+.edition-abstract {
+  --edition-surface:
+    radial-gradient(circle at 30% 28%, #e9b52e 0 13%, rgb(233 181 46 / 0) 13.5%),
+    linear-gradient(115deg, transparent 0 58%, #c8382a 58% 64%, transparent 64%),
+    linear-gradient(90deg, transparent 0 70%, rgb(31 79 154 / 0.9) 70% 86%, transparent 86%),
+    linear-gradient(160deg, #1d2236, #2b3150 55%, #191c2c);
+  --edition-ink: #ffe27a;
+  --edition-rim: #f3d9a0;
+  --edition-inner: rgb(243 217 160 / 0.45);
+  --edition-glow: rgb(233 181 46 / 0.4);
+  --edition-sheen: linear-gradient(
+    125deg,
+    transparent 20%,
+    rgb(255 236 180 / 0.32) 40%,
+    rgb(200 56 42 / 0.16) 55%,
+    transparent 75%
+  );
+}
+
+.edition-renaissance {
   --edition-surface:
     repeating-conic-gradient(
         from 12deg at 42% 55%,
@@ -3916,50 +3916,41 @@ body[data-phase='workshop'] .bin-label {
   );
 }
 
-.edition-echoSeal {
+/* Fractal: the same ruling at three scales. */
+.edition-fractal {
   --edition-surface:
-    repeating-radial-gradient(
-      ellipse at 34% 60%,
-      transparent 0 6px,
-      rgb(215 192 247 / 0.36) 7px,
-      transparent 9px 13px
-    ),
-    linear-gradient(130deg, #4c4076, #744d7f 35%, #396b89 64%, #4b3a70);
-  --edition-ink: #e2b8ff;
-  --edition-rim: #ebd0ff;
-  --edition-inner: rgb(235 208 255 / 0.52);
-  --edition-glow: rgb(196 116 255 / 0.56);
+    repeating-linear-gradient(60deg, transparent 0 3px, rgb(226 200 255 / 0.16) 3px 4px),
+    repeating-linear-gradient(60deg, transparent 0 11px, rgb(226 200 255 / 0.22) 11px 12px),
+    repeating-linear-gradient(-60deg, transparent 0 23px, rgb(226 200 255 / 0.3) 23px 25px),
+    linear-gradient(130deg, #3b2f62, #5b3f74 45%, #34295a);
+  --edition-ink: #e6c9ff;
+  --edition-rim: #ecd6ff;
+  --edition-inner: rgb(236 214 255 / 0.5);
+  --edition-glow: rgb(180 130 240 / 0.5);
   --edition-sheen: linear-gradient(
-    122deg,
-    rgb(229 126 130 / 0.46) 0%,
-    rgb(234 214 133 / 0.46) 22%,
-    rgb(109 206 165 / 0.44) 44%,
-    rgb(137 200 246 / 0.52) 66%,
-    rgb(175 143 201 / 0.56) 86%,
-    rgb(229 126 130 / 0.42) 100%
+    125deg,
+    transparent 20%,
+    rgb(236 214 255 / 0.4) 40%,
+    rgb(180 130 240 / 0.2) 55%,
+    transparent 75%
   );
 }
 
-.edition-steel {
+/* Minimalist: warm grey with a single line. */
+.edition-minimalist {
   --edition-surface:
-    repeating-linear-gradient(
-      96deg,
-      transparent 0 2px,
-      rgb(240 233 223 / 0.2) 2px 3px,
-      transparent 3px 5px
-    ),
-    linear-gradient(110deg, #474139, #889aaa 24%, #d8d1c8 38%, #69635a 61%, #9d968c 82%, #49433b);
-  --edition-ink: #d4e3f5;
-  --edition-rim: #d8e6f6;
-  --edition-inner: rgb(216 230 246 / 0.46);
-  --edition-glow: rgb(164 190 220 / 0.42);
+    linear-gradient(90deg, transparent 0 71%, rgb(20 20 20 / 0.55) 71% 72%, transparent 72%),
+    linear-gradient(160deg, #6f6c66, #8b8780 50%, #66635e);
+  --edition-ink: #f4f1ea;
+  --edition-rim: #ece8de;
+  --edition-inner: rgb(236 232 222 / 0.42);
+  --edition-glow: rgb(220 216 206 / 0.3);
   --edition-sheen: linear-gradient(
-    132deg,
-    rgb(141 164 189 / 0.14) 0%,
-    rgb(246 251 255 / 0.58) 32%,
-    rgb(111 132 156 / 0.22) 54%,
-    rgb(242 235 225 / 0.48) 78%,
-    rgb(141 164 189 / 0.14) 100%
+    125deg,
+    transparent 20%,
+    rgb(255 255 255 / 0.26) 40%,
+    rgb(236 232 222 / 0.12) 55%,
+    transparent 75%
   );
 }
 

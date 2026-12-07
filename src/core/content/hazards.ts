@@ -33,7 +33,7 @@ export const HAZARDS = {
   },
   crowdGate: {
     name: 'Crowd Control',
-    summary: 'Two different chips pass. Hold the third for one second, then release it sideways.',
+    summary: 'Two different PLONKS pass. Hold the third for one second, then release it sideways.',
     params: { visitors: 3, holdSeconds: 1, releaseSpeed: 420 },
   },
   shutter: {
@@ -50,13 +50,14 @@ export const HAZARDS = {
   rift: {
     name: 'Rift',
     summary:
-      'Pulls discs in and spits them through the twist as a black negadisc. For two seconds after it comes back, everything it scores comes off the drop.',
+      'Pulls PLONKS in and spits them through the twist as a black nega-PLONK. For two seconds after it comes back, everything it scores comes off the drop.',
     // negaTicks: how long the disc stays dark after it re-enters from the far rail (2 s at 120 Hz).
     params: { fieldRadius: 74, pullAccel: 1500, negaTicks: 240 },
   },
   rustPeg: {
     name: 'Rust Peg',
-    summary: 'Lose 20 chips and bounce slower. From round 6, lose another 10–30% of current chips.',
+    summary:
+      'Lose 20 PLONKS and bounce slower. From round 6, lose another 10–30% of current PLONKS.',
     // What a bounce off it keeps of the disc's speed, in thousandths.
     params: { chips: -20, bounceMilli: 350 },
   },

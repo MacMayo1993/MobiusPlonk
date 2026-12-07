@@ -313,7 +313,7 @@ export function createDirector(options: DirectorOptions): Director {
         if (!calm) {
           flash(HAZARD_COLORS.rift, 'centre', 0.2);
           rig.shake(0.22);
-          popups.word(at, 'Negadisc', 'popup-nega');
+          popups.word(at, 'Nega-PLONK', 'popup-nega');
         }
         break;
       }
@@ -331,7 +331,9 @@ export function createDirector(options: DirectorOptions): Director {
           (event.part !== null && event.part !== 'blackHole') || event.hazard !== undefined;
         // A strike knocks the peg away from the disc; a pass through an open peg does not.
         const knock = event.passed ? undefined : (discs.positionOf(event.discId) ?? undefined);
-        const split = event.stamp ? splitStampReward(event.stamp, event.ops, event.cash) : null;
+        const split = event.stamp
+          ? splitStampReward(event.stamp, event.ops, event.cash, event.face)
+          : null;
         const stamp =
           split && (split.reward.ops.length || split.reward.cash) ? event.stamp : undefined;
         if (stamp) view.strikeStamp(event.pegId);
@@ -413,7 +415,7 @@ export function createDirector(options: DirectorOptions): Director {
       }
       case 'stamp': {
         view.strikeStamp(event.pegId);
-        // A Steel stamp nothing touched pays at the end: the untouched pin rings once.
+        // A Minimalist peg the PLONKS went round pays at the end: the untouched pin rings once.
         view.flashPeg(event.pegId, 1.2, undefined, STAMP_COLORS[event.stamp]);
         const at = view
           .pegPosition(event.pegId)

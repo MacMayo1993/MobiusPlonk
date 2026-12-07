@@ -1,8 +1,10 @@
 /**
- * Stamps: finishes struck onto a peg, bought in the workshop shop. Parts are the machine's
- * engine; stamps upgrade the pegs themselves, plain or not. One stamp per peg (a new one replaces
- * the old). A stamp on a peg the house plants a hazard on sleeps for that round: the hazard wins.
- * Data only; behaviour is in sim/simulateDrop.ts. Multipliers are in thousandths.
+ * Stamps (Motif cards on screen): a style set on a peg or a gallery card, bought in the workshop
+ * shop. Each is a school of art or mathematics, and pays the way that school sees the board.
+ * Parts are the machine's engine; styles change how the pegs themselves pay, plain or not. One
+ * style per peg (a new one replaces the old). A style on a peg the house plants a hazard on
+ * sleeps for that round: the hazard wins. Data only; behaviour is in sim/simulateDrop.ts.
+ * Multipliers are in thousandths.
  */
 
 export interface StampDef {
@@ -14,47 +16,48 @@ export interface StampDef {
 }
 
 export const STAMPS = {
-  negative: {
-    name: 'Annex',
+  nonEuclidean: {
+    name: 'Non-Euclidean',
     price: 9,
-    summary: 'Card only. Opens a seventh gallery frame while held.',
+    summary: 'Card only. The gallery holds more inside than out: a seventh frame while held.',
     params: {},
   },
-  foil: {
-    name: 'Foil',
+  euclidean: {
+    name: 'Euclidean',
     price: 3,
-    summary: '+30 chips every time the peg is hit.',
-    params: { chips: 30 },
+    summary: 'Hit → +40 PLONKS while the PLONK has never crossed a rail; +20 once it has.',
+    params: { flatChips: 40, chips: 20 },
   },
-  lacquer: {
-    name: 'Lacquer',
+  surreal: {
+    name: 'Surreal',
     price: 3,
-    summary: '+0.40 multiplier every time the peg is hit.',
-    params: { multMilli: 400 },
+    summary:
+      'Hit → the reverse of a plain peg: a blue PLONK adds +0.40 mult, a red one +40 PLONKS.',
+    params: { multMilli: 400, chips: 40 },
   },
-  gilt: {
-    name: 'Gilt',
+  abstract: {
+    name: 'Abstract',
     price: 5,
-    summary: 'Multiplier ×1.25 every time the peg is hit.',
-    params: { factorMilli: 1250 },
+    summary: 'Hit → ×1.35 mult on a bare peg; ×1.15 if a part is on it.',
+    params: { plainFactorMilli: 1350, factorMilli: 1150, cardFactorMilli: 1250 },
   },
-  goldLeaf: {
-    name: 'Gold Leaf',
+  renaissance: {
+    name: 'Renaissance',
     price: 3,
-    summary: '+$1 every time the peg is hit.',
-    params: { cash: 1 },
+    summary: 'Hit → +$1, or +$2 from a red PLONK, reborn through the twist.',
+    params: { cash: 1, rebornCash: 2 },
   },
-  echoSeal: {
-    name: 'Echo Seal',
+  fractal: {
+    name: 'Fractal',
     price: 4,
-    summary: 'The peg scores twice, part and all.',
-    params: {},
+    summary: 'Hit → the peg scores again at half size, then again at quarter size.',
+    params: { firstMilli: 500, secondMilli: 250 },
   },
-  steel: {
-    name: 'Steel',
+  minimalist: {
+    name: 'Minimalist',
     price: 4,
-    summary: 'Multiplier ×1.2 at the end of every drop that does not touch the peg.',
-    params: { factorMilli: 1200 },
+    summary: 'Drop end → ×1.3 mult if PLONKS struck a neighbouring peg but never this one.',
+    params: { factorMilli: 1300, cardFactorMilli: 1200 },
   },
 } as const satisfies Record<string, StampDef>;
 
@@ -62,16 +65,28 @@ export type StampId = keyof typeof STAMPS;
 
 export const STAMP_IDS = Object.keys(STAMPS) as StampId[];
 
-export const PEG_STAMP_IDS = STAMP_IDS.filter((id) => id !== 'negative');
+export const PEG_STAMP_IDS = STAMP_IDS.filter((id) => id !== 'nonEuclidean');
 
+/** What each style does on a gallery card, once per drop at settlement. */
 export const CARD_STAMP_EFFECT: Record<StampId, string> = {
-  foil: '+30 chips per drop.',
-  lacquer: '+0.40 mult per drop.',
-  gilt: '×1.25 mult per drop.',
-  goldLeaf: '+$1 per drop.',
-  echoSeal: 'Repeat this card’s first scored bonus once at settlement.',
-  steel: '×1.20 mult if this card had no scored bonus this drop.',
-  negative: 'Opens a seventh gallery frame while held. One per gallery.',
+  euclidean: '+40 PLONKS per drop if no PLONK crossed a rail; +20 if one did.',
+  surreal: 'Reverses the last PLONK to land: +0.40 mult if it was blue, +40 PLONKS if red.',
+  abstract: '×1.25 mult per drop.',
+  renaissance: '+$1 per drop, or +$2 if the last PLONK to land was red.',
+  fractal: 'Repeats this card’s first bonus at half size, then at quarter size.',
+  minimalist: '×1.20 mult if this card earned nothing of its own this drop.',
+  nonEuclidean: 'Opens a seventh gallery frame while held. One per gallery.',
+};
+
+/** Old saves name the styles' predecessors. */
+export const RENAMED_STAMPS: Readonly<Record<string, StampId>> = {
+  negative: 'nonEuclidean',
+  foil: 'euclidean',
+  lacquer: 'surreal',
+  gilt: 'abstract',
+  goldLeaf: 'renaissance',
+  echoSeal: 'fractal',
+  steel: 'minimalist',
 };
 
 /** Stamps on sale in each workshop. */

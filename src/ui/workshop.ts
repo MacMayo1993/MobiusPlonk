@@ -24,7 +24,7 @@ export interface CardModel {
   readonly available: boolean;
   /** Shown instead of the price when unavailable ("Taken", "Sold", "Need $2"). */
   readonly note?: string;
-  /** Pre-attached seal/stamp edition on a shop part (Foil, Lacquer, Gilt…). */
+  /** Pre-attached seal/stamp edition on a shop part (Euclidean, Surreal, Abstract…). */
   readonly edition?: StampId;
   readonly editionName?: string;
   /** Legendary Savant master metadata (artist portrait card). */
@@ -107,7 +107,7 @@ export interface WorkshopPanel {
 type Entry = { readonly model: CardModel | null; readonly index: number };
 type ShelfId = 'draft' | 'shop';
 
-const KIND_LABEL = { part: 'Part', relic: 'Relic', disc: 'Disc', stamp: 'Stamp' } as const;
+const KIND_LABEL = { part: 'Part', relic: 'Relic', disc: 'PLONK', stamp: 'Motif' } as const;
 const TILTS = ['-1.35deg', '0.7deg', '1.25deg', '-0.9deg', '0.85deg', '-1.15deg'];
 
 /** A card's identity across updates: its slot, its item and any stamp it carries. */

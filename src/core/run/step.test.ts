@@ -154,7 +154,7 @@ describe('editing installed pegs', () => {
     const state: RunState = {
       ...base,
       placements: [{ pegId: 0, part: 'tallyPeg', rank: 1 }],
-      stamps: [{ pegId: 0, stamp: 'foil' }],
+      stamps: [{ pegId: 0, stamp: 'euclidean' }],
       hazards: [{ pegId: 1, hazard: 'rustPeg' }],
       boardMemory: { ...base.boardMemory!, pegs: { 0: 25 } },
     };
@@ -203,7 +203,7 @@ describe('workshop card upgrades', () => {
       ...clearedRoundOne(),
       cash: 30,
       placements: [{ pegId: 0, part: 'mint', rank: 5 }],
-      stamps: [{ pegId: 0, stamp: 'foil', rank: 4 }],
+      stamps: [{ pegId: 0, stamp: 'euclidean', rank: 4 }],
       relics: ['steadyHand'],
       relicRanks: { steadyHand: 3 },
       loadedDisc: 'deadeye',
@@ -258,10 +258,10 @@ describe('workshop card upgrades', () => {
         ...base,
         cash: 30,
         loadedDisc: 'deadeye',
-        stamps: [{ pegId: 0, stamp: 'foil' }],
+        stamps: [{ pegId: 0, stamp: 'euclidean' }],
         relics: ['steadyHand'],
       },
-      { type: 'upgradeCard', ability: 'foil', pegId: 0, rank: 0 },
+      { type: 'upgradeCard', ability: 'euclidean', pegId: 0, rank: 0 },
       { type: 'upgradeCard', ability: 'steadyHand', rank: 0 },
       { type: 'upgradeCard', ability: 'deadeye', rank: 0 },
     );
@@ -659,17 +659,17 @@ describe('unified shop purchases', () => {
       workshop: {
         ...base.workshop!,
         shopOffers: [
-          { kind: 'part', part: 'mint', stamp: 'echoSeal' },
+          { kind: 'part', part: 'mint', stamp: 'fractal' },
           { kind: 'relic', relic: 'extraToken' },
           { kind: 'disc', disc: 'flywheel' },
-          { kind: 'stamp', stamp: 'foil' },
+          { kind: 'stamp', stamp: 'euclidean' },
           { kind: 'part', part: 'chainBell' },
           { kind: 'disc', disc: 'washer' },
         ],
       },
     };
-    const expectedPrice = shopPartPrice('mint', 'echoSeal');
-    expect(expectedPrice).toBe(PARTS.mint.price + Math.ceil(STAMPS.echoSeal.price / 2));
+    const expectedPrice = shopPartPrice('mint', 'fractal');
+    expect(expectedPrice).toBe(PARTS.mint.price + Math.ceil(STAMPS.fractal.price / 2));
 
     const bought = run(s, { type: 'buyShopOffer', index: 0 });
     expect(bought.phase).toBe('placing');
@@ -680,7 +680,7 @@ describe('unified shop purchases', () => {
     expect(placed.cash).toBe(40 - expectedPrice);
     expect(placed.workshop!.shopOffers![0]).toBeNull();
     expect(placed.placements.some((p) => p.pegId === 20 && p.part === 'mint')).toBe(true);
-    expect((placed.stamps ?? []).some((st) => st.pegId === 20 && st.stamp === 'echoSeal')).toBe(
+    expect((placed.stamps ?? []).some((st) => st.pegId === 20 && st.stamp === 'fractal')).toBe(
       true,
     );
     expect(decodeRun(encodeRun(placed))).toEqual(placed);
@@ -692,7 +692,7 @@ describe('unified shop purchases', () => {
     expect(undone.workshop!.shopOffers![0]).toEqual({
       kind: 'part',
       part: 'mint',
-      stamp: 'echoSeal',
+      stamp: 'fractal',
     });
 
     // Buy relic, disc (rejecting second disc), and standalone stamp through buyShopOffer.
@@ -714,7 +714,9 @@ describe('unified shop purchases', () => {
       { type: 'buyShopOffer', index: 3 },
       { type: 'place', pegId: 21 },
     );
-    expect((stamped.stamps ?? []).some((st) => st.pegId === 21 && st.stamp === 'foil')).toBe(true);
+    expect((stamped.stamps ?? []).some((st) => st.pegId === 21 && st.stamp === 'euclidean')).toBe(
+      true,
+    );
     expect(stamped.workshop!.shopOffers![3]).toBeNull();
   });
 });

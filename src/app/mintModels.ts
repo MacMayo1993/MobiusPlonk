@@ -53,7 +53,7 @@ export function rateText(perSecond: number): string {
 /** What reaching `level` brings, for the level bar and the level-up banner. */
 export function levelUnlocks(level: number): string[] {
   const unlocks = TIERS.filter((tier) => tier.level === level && level > 1).map(
-    (tier) => `${tier.name} chips`,
+    (tier) => `${tier.name} PLONKS`,
   );
   if (MINT.hopper.unlockLevel === level) unlocks.push('Hopper upgrades');
   if (MINT.shift.unlockLevel === level) unlocks.push('Night shift');
@@ -106,7 +106,7 @@ export function slotModels(
         ? { mergeOffer: { target: target.name, price: brassText(fee), affordable: brass >= fee } }
         : {}),
       tier,
-      label: `${def.name} chip, ×${def.value.toLocaleString('en-US')}`,
+      label: `${def.name} PLONK, ×${def.value.toLocaleString('en-US')}`,
       value: `×${brassText(def.value)}`,
       finish,
       name: def.name,
@@ -145,7 +145,7 @@ export function upgradeModels(state: MintState, brass: number, level: number): M
       id: 'slot',
       name: 'Rack slot',
       level: `${slots} / ${MINT.maxSlots}`,
-      effect: slotFull ? 'The rack is at its largest' : 'Room for one more chip',
+      effect: slotFull ? 'The rack is at its largest' : 'Room for one more PLONK',
       ...gated(1, slotFull, slotFull ? 0 : slotPrice(state)),
     },
     {
@@ -153,8 +153,8 @@ export function upgradeModels(state: MintState, brass: number, level: number): M
       name: 'Hopper',
       level: `Lv ${state.hopperLevel} / ${hopper.maxLevel}`,
       effect: hopperMax
-        ? `A chip every ${seconds(hopperInterval(state.hopperLevel))}`
-        : `A chip every ${seconds(hopperInterval(state.hopperLevel))} → ${seconds(
+        ? `A PLONK every ${seconds(hopperInterval(state.hopperLevel))}`
+        : `A PLONK every ${seconds(hopperInterval(state.hopperLevel))} → ${seconds(
             hopperInterval(state.hopperLevel + 1),
           )}`,
       ...gated(hopper.unlockLevel, hopperMax, hopperMax ? 0 : hopperPrice(state)),
@@ -199,7 +199,7 @@ export function mintModel(state: MintState, view: MintView): MintModel {
     anchorsReady,
     boostLabel:
       boostSec > 0
-        ? `${boost === 'quadBrass' ? '4× brass' : '2× discs'} · ${durationText(boostSec)}`
+        ? `${boost === 'quadBrass' ? '4× brass' : '2× PLONKS'} · ${durationText(boostSec)}`
         : null,
     expiringPegs,
     rate: rateText(view.rate),
@@ -297,7 +297,7 @@ export function mintRecordRows(state: MintState): StatRow[] {
     { label: 'Brass minted', value: brassText(state.lifetime) },
     ...mintDropRows(state),
     { label: 'Anchors used', value: String(state.anchorsUsed) },
-    { label: 'Chips merged', value: brassText(state.stats.merges) },
-    { label: 'Best chip', value: TIERS[state.stats.topTier]?.name ?? '—' },
+    { label: 'PLONKS merged', value: brassText(state.stats.merges) },
+    { label: 'Best PLONK', value: TIERS[state.stats.topTier]?.name ?? '—' },
   ];
 }

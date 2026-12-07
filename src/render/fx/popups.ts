@@ -60,7 +60,7 @@ export function formatBoardTotal(absAmount: number): string {
   return absAmount >= 10_000 ? formatSci(absAmount, 2) : absAmount.toLocaleString('en-US');
 }
 
-/** Keep operation order and thousandth precision when an Echo Seal repeats a compound reward. */
+/** Keep operation order and thousandth precision when a Fractal repeats a compound reward. */
 export function stampRewardText(ops: readonly ScoreOp[], cash: number): string {
   const terms: string[] = [];
   const signed = (n: number) => (n < 0 ? '−' : '+');
@@ -70,7 +70,7 @@ export function stampRewardText(ops: readonly ScoreOp[], cash: number): string {
   for (const op of ops) {
     const term =
       op.kind === 'addChips'
-        ? `${signed(op.chips)}${formatBoardChips(Math.abs(op.chips))} chips`
+        ? `${signed(op.chips)}${formatBoardChips(Math.abs(op.chips))} PLONKS`
         : op.kind === 'addMult'
           ? `${signed(op.milli)}${milli(Math.abs(op.milli))} mult`
           : `×${milli(op.factorMilli)} mult`;
@@ -206,7 +206,7 @@ export function createPopups(prefs: Prefs): Popups {
         at,
         (node) => {
           node.append(
-            span(takes ? 'Negadisc takes' : 'Drop pays', 'popup-total-label'),
+            span(takes ? 'Nega-PLONK takes' : 'Drop pays', 'popup-total-label'),
             span(takes ? `−${figure}` : `+${figure}`, 'popup-total-value'),
           );
         },

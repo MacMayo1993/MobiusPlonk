@@ -420,7 +420,8 @@ function place(state: RunState, target: number | RelicId): StepResult {
       const blocked = cardStampBlock(state.relics, state.cardStamps, target, pending.stamp);
       if (blocked) return reject(state, blocked);
     } else {
-      if (pending.stamp === 'negative') return reject(state, 'Annex needs a gallery card');
+      if (pending.stamp === 'nonEuclidean')
+        return reject(state, 'Non-Euclidean needs a gallery card');
       if (!buildPegs(cabinet)[target]) return reject(state, 'No peg there');
     }
     if (pending.price > state.cash) return reject(state, 'Not enough cash');
@@ -690,10 +691,10 @@ function applyCommand(state: RunState, command: Command): StepResult {
     }
     case 'buyDisc': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
-      if (state.loadedDisc) return reject(state, 'A disc is already loaded');
-      if (!Object.hasOwn(DISCS, command.disc)) return reject(state, 'Unknown disc');
+      if (state.loadedDisc) return reject(state, 'A PLONK is already loaded');
+      if (!Object.hasOwn(DISCS, command.disc)) return reject(state, 'Unknown PLONK');
       const disc = DISCS[command.disc];
-      if (disc.price > state.cash) return reject(state, 'Cannot buy that disc');
+      if (disc.price > state.cash) return reject(state, 'Cannot buy that PLONK');
       return {
         state: {
           ...state,
@@ -720,9 +721,9 @@ function applyCommand(state: RunState, command: Command): StepResult {
     case 'buyStamp': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
       const stamp = workshop.shopStamps?.[command.index];
-      if (!stamp) return reject(state, 'No such stamp');
+      if (!stamp) return reject(state, 'No such motif');
       if (
-        stamp === 'negative' &&
+        stamp === 'nonEuclidean' &&
         !state.relics.some((id) => !cardStampBlock(state.relics, state.cardStamps, id, stamp))
       )
         return reject(state, 'Needs an eligible card');
@@ -766,9 +767,9 @@ function applyCommand(state: RunState, command: Command): StepResult {
       }
       if (offer.kind === 'stamp') {
         if (
-          offer.stamp === 'negative' &&
+          offer.stamp === 'nonEuclidean' &&
           !state.relics.some(
-            (id) => !cardStampBlock(state.relics, state.cardStamps, id, 'negative'),
+            (id) => !cardStampBlock(state.relics, state.cardStamps, id, 'nonEuclidean'),
           )
         )
           return reject(state, 'Needs an eligible card');
@@ -790,7 +791,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
         };
       }
       if (offer.kind === 'disc') {
-        if (state.loadedDisc) return reject(state, 'A disc is already loaded');
+        if (state.loadedDisc) return reject(state, 'A PLONK is already loaded');
         return {
           state: {
             ...state,

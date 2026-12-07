@@ -75,7 +75,7 @@ export function mountPegInspector(onClose: () => void): PegInspector {
       summary.textContent = model.summary;
       if (model.stampName && model.stampSummary) {
         sealLine.hidden = false;
-        sealLine.textContent = `${model.stampName} seal: ${model.stampSummary}`;
+        sealLine.textContent = `${model.stampName} motif: ${model.stampSummary}`;
       } else {
         sealLine.hidden = true;
       }

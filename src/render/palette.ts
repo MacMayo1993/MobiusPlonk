@@ -82,15 +82,15 @@ export const PART_COLORS: Record<PartId, number> = {
   pendulumWeight: 0xc9a34a,
 };
 
-/** Stamps (core/content/stamps.ts): luminous seal ring & foot-collar colours on dark glass. */
+/** Styles (core/content/stamps.ts): luminous seal ring & foot-collar colours on dark glass. */
 export const STAMP_COLORS: Record<StampId, number> = {
-  negative: 0xbab3fa,
-  foil: 0x8dd2f5,
-  lacquer: 0xdf7e70,
-  gilt: 0xebd283,
-  goldLeaf: 0xe6c779,
-  echoSeal: 0xb498d4,
-  steel: 0xb8cde4,
+  nonEuclidean: 0x8fc9b0,
+  euclidean: 0x8dd2f5,
+  surreal: 0xf08cb4,
+  abstract: 0xff9a5c,
+  renaissance: 0xe6c779,
+  fractal: 0xb498d4,
+  minimalist: 0xe8e4da,
 };
 
 /** Hazards the house plants (core/content/hazards.ts): the colour each flares and glows in. */
