@@ -11,6 +11,7 @@ import { hasSavantProfile, itemArt, type WorkshopItem } from './workshopArt.ts';
 import { savantProfile } from './savantProfile.ts';
 import { button, el, money } from './dom.ts';
 import { pegMark } from './pegMark.ts';
+import { tutorialLettering } from './narration.ts';
 
 export interface CardModel {
   readonly kind: 'part' | 'relic' | 'disc' | 'stamp';
@@ -232,6 +233,12 @@ function cardTile(
   backHead.append(el('span', 'card-back-title', model.name), closeBtn);
 
   const backBody = el('div', 'card-back-body');
+  if (!isSavant) {
+    const plate = el('span', 'ws-reverse-art');
+    plate.setAttribute('aria-hidden', 'true');
+    plate.append(itemArt(model.id));
+    backBody.append(plate);
+  }
   if (model.edition && model.editionName) {
     backBody.append(el('span', `edition-tag edition-${model.edition}`, model.editionName));
   }
@@ -296,11 +303,17 @@ function cardTile(
  * free draft shelf and 6-card unified rerollable shop with 3D flip cards.
  */
 export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
-  const panel = el('section', 'workshop');
+  const panel = el('section', 'workshop ws-book');
+  panel.tabIndex = -1;
   panel.setAttribute('aria-label', 'Avante Carde Shoppe');
 
-  const sign = el('span', 'ws-sign', 'AVANTE CARDE SHOPPE');
-  const levelHeading = el('h2', 'ws-level');
+  const runningHead = el('p', 'ws-running-head');
+  runningHead.append(
+    tutorialLettering('Euclid’s Elements of '),
+    el('i', '', tutorialLettering('PLÖNK Geometry')),
+  );
+  const sign = el('h2', 'ws-sign', 'Avante Carde Shoppe');
+  const levelHeading = el('p', 'ws-level');
   const titleLine = el('div', 'ws-title-line');
   titleLine.append(sign, levelHeading);
   const cashDisplay = el('div', 'ws-cash');
@@ -309,12 +322,13 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   const heading = el('div', 'ws-head-text');
   const targets = el('p', 'ws-brief');
   heading.append(titleLine, targets);
-  head.append(heading, cashDisplay);
+  const imprint = el('div', 'ws-imprint');
+  imprint.append(runningHead, cashDisplay);
+  head.append(heading, imprint);
 
-  // Classic Balatro left action column: big Red START ROUND, Green Reroll ($3 -> $4 -> $5...), Undo.
   const start = button('Enter', 'btn ws-start', () => handlers.onStart());
-  const reroll = button('Curate', 'btn ws-reroll', () => handlers.onReroll());
-  const undo = button('Revert', 'btn ws-undo', () => handlers.onUndo());
+  const reroll = button('Reroll', 'btn ws-reroll', () => handlers.onReroll());
+  const undo = button('Undo', 'btn ws-undo', () => handlers.onUndo());
   const actionCol = el('div', 'ws-action-col');
   actionCol.append(
     start,
@@ -329,27 +343,23 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   draftBay.id = 'ws-draft';
   draftBay.append(draftTitle, draftRow);
 
-  const topCounter = el('div', 'ws-top-counter');
-  topCounter.append(actionCol, draftBay);
-
   const shopTitle = el('h3', 'ws-bay-label');
-  shopTitle.append('Avante Carde Shoppe');
   const shopRow = el('div', 'cards shop-unified');
   const shopBay = el('div', 'ws-bay ws-shop-bay');
   shopBay.id = 'ws-shop';
   shopBay.append(shopTitle, shopRow);
 
   const upgradeTitle = el('h3', 'ws-bay-label');
-  upgradeTitle.append('Upgrade Installed Parts', el('span', '', 'Ranks'));
+  upgradeTitle.textContent = 'Installed parts';
   const upgradeRow = el('div', 'ws-upgrade-grid');
   const upgradeBay = el('div', 'ws-bay ws-upgrade-bay');
   upgradeBay.id = 'ws-upgrades';
   upgradeBay.append(upgradeTitle, upgradeRow);
 
   const shelves = el('div', 'ws-scroll');
-  shelves.append(topCounter, shopBay, upgradeBay);
+  shelves.append(draftBay, shopBay, upgradeBay);
 
-  panel.append(head, shelves);
+  panel.append(head, shelves, actionCol);
 
   // Placement bar
   const placeBar = el('section', 'place-bar');
@@ -459,16 +469,17 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
       model = next;
       levelHeading.textContent = next.heading;
       targets.textContent = next.brief;
-      shopTitle.textContent =
-        next.picksLeft === null
-          ? 'Avante Carde Shoppe'
-          : `Avante Carde Shoppe · ${next.picksLeft} ${next.picksLeft === 1 ? 'acquisition' : 'acquisitions'} left`;
+      shopTitle.replaceChildren('For sale');
+      if (next.picksLeft !== null) shopTitle.append(el('span', '', `${next.picksLeft} left`));
       cashDisplay.textContent = money(next.cash);
       draftTitle.replaceChildren(
         'Atelier draft',
         el('span', '', next.draftTaken ? 'Claimed' : 'Claim 1'),
       );
-      if (fresh) flippedKey = null;
+      if (fresh) {
+        flippedKey = null;
+        shelves.scrollTop = 0;
+      }
       if (
         flippedKey &&
         !(['draft', 'shop'] as const).some((s) =>
@@ -505,7 +516,7 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
       );
       undo.disabled = !next.canUndo;
       reroll.textContent =
-        next.picksLeft === 0 ? 'Limit reached' : `Curate ${money(next.rerollCost)}`;
+        next.picksLeft === 0 ? 'Limit reached' : `Reroll ${money(next.rerollCost)}`;
       reroll.disabled = !next.canReroll;
       start.textContent = next.startLabel;
       if (next.placing) updatePlacing(next.placing);

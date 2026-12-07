@@ -25,6 +25,34 @@ function scene() {
 }
 
 describe('payout slab landings', () => {
+  it('holds a fast replay at the re-entry coordinates until the band ride finishes', () => {
+    const view = scene();
+    const crossing = drop.ledger.find((event) => event.kind === 'cross')!;
+    let riding = false;
+    const playback = createPlayback(view, cabinet, () => riding);
+    const onFinish = vi.fn();
+    playback.start(drop, {
+      onEvent(event) {
+        if (event === crossing) riding = true;
+      },
+      onFinish,
+    });
+    playback.setSpeed(4);
+    playback.update(drop.ticks / PHYSICS.tickHz);
+    const chip = view.shown().find((state) => state.id === crossing.discId);
+    expect(chip?.x).toBeCloseTo(
+      crossing.from === 'left'
+        ? cabinet.railRight - PHYSICS.seamInset
+        : cabinet.railLeft + PHYSICS.seamInset,
+    );
+    expect(chip?.y).toBeCloseTo(crossing.y);
+    playback.update(1);
+    expect(onFinish).not.toHaveBeenCalled();
+    riding = false;
+    playback.update(drop.ticks / PHYSICS.tickHz);
+    expect(onFinish).toHaveBeenCalledOnce();
+  });
+
   it('finishes practice only after both chips reach the ends of their pocket bounces', () => {
     const landings = prepareTracks(cabinet, drop).flatMap(({ landing }) =>
       landing ? [landing] : [],

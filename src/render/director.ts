@@ -166,7 +166,6 @@ export function createDirector(options: DirectorOptions): Director {
     const duration = 0.7;
     if (
       !prefs.reducedMotion &&
-      !band.isRiding() &&
       band.ride({
         from: event.from,
         y: event.y,
@@ -439,7 +438,24 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'relic':
-        if (['lookingGlass', 'fullHouse', 'bookends', 'groundingStrap'].includes(event.relic))
+        if (
+          [
+            'lookingGlass',
+            'fullHouse',
+            'bookends',
+            'groundingStrap',
+            'euclidsChord',
+            'kleinLoop',
+            'apertureShift',
+            'goldNotchMitosis',
+            'prismCascade',
+            'binEcho',
+            'ghostReel',
+            'billiardResonance',
+            'sympatheticBins',
+            'solarInversion',
+          ].includes(event.relic)
+        )
           popups.word(
             discs.positionOf(event.discId)?.clone() ??
               frame.toWorld(cabinet.width / 2, cabinet.launchY),

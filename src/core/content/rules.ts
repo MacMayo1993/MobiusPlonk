@@ -7,7 +7,7 @@
  * Bump whenever a change alters outcomes for the same seed and inputs (physics, scoring, RNG,
  * content numbers). Saves and Night Mint calibrations record the version they were made under.
  */
-export const RULES_VERSION = '0.28.2';
+export const RULES_VERSION = '0.29.0';
 
 /**
  * Per-drop ceilings before Looking Glass and round tax. Mult is stored in thousandths.

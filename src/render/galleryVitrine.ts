@@ -4,6 +4,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import {
   GALLERY_SLOTS,
   isSavant,
+  itemRarity,
   RELICS,
   type Cabinet,
   type RelicDef,
@@ -12,7 +13,6 @@ import {
 import type { CabinetFrame } from './coords.ts';
 import {
   brassMaterial,
-  catcherGlassMaterial,
   catcherReflectionMaterial,
   gunmetalMaterial,
   obsidianMaterial,
@@ -90,7 +90,14 @@ export function createGalleryVitrine(
   const obsidian = obsidianMaterial();
   const brass = brassMaterial();
 
-  const glassBack = catcherGlassMaterial();
+  const glassBack = new THREE.MeshPhysicalMaterial({
+    color: 0xeef5ff,
+    metalness: 0.04,
+    roughness: 0.1,
+    transparent: true,
+    opacity: 0.08,
+    depthWrite: false,
+  });
   const reflection = catcherReflectionMaterial();
   const paneGeometry = new THREE.PlaneGeometry(pitch - 0.022, 0.92);
   const glassRim = new THREE.MeshPhysicalMaterial({
@@ -174,6 +181,7 @@ export function createGalleryVitrine(
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'vitrine-frame is-empty';
+    btn.style.setProperty('--slot-idx', String(i));
     btn.setAttribute('aria-label', `Avante frame ${i + 1}: empty`);
     btn.addEventListener('pointerdown', (e) => e.stopPropagation());
 
@@ -217,8 +225,9 @@ export function createGalleryVitrine(
 
         const def = RELICS[id] as RelicDef;
         const avante = isSavant(id);
+        const rarity = itemRarity('relic', id);
         const label = relicLabel(def);
-        slot.button.className = avante ? 'vitrine-frame is-savant' : 'vitrine-frame is-relic';
+        slot.button.className = `${avante ? 'vitrine-frame is-savant' : 'vitrine-frame is-relic'} rarity-${rarity}`;
         slot.button.setAttribute('aria-label', `${label}: ${def.name} — ${def.summary}`);
         slot.button.append(relicShopFace(id));
       }

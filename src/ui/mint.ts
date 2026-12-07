@@ -1,5 +1,6 @@
 import { mintRackPortrait } from '../render/mintCoinArt.ts';
 import { bump, button, el } from './dom.ts';
+import { attachSpiralOrb } from './menu.ts';
 
 /** The roguelike mode's name, as the player sees it. In code it is still a Contract. */
 export const RUN_NAME = 'PLÖNK RUN';
@@ -169,10 +170,59 @@ export function mountMint(handlers: MintHandlers): MintView {
   sealsPulse.hidden = true;
   seals.append(sealGem, sealsCount, sealsCue, sealsPulse);
 
-  const contract = button('', 'mint-action mint-run twist', () => handlers.onContract());
-  const contractDetail = el('span', 'mint-action-detail mint-run-detail');
-  const runName = el('span', 'mint-run-name', RUN_NAME);
-  contract.append(runName, contractDetail);
+  const contract = button('', 'mint-run', () => {
+    contract.classList.add('is-warping');
+    window.setTimeout(() => contract.classList.remove('is-warping'), 320);
+    handlers.onContract();
+  });
+  const portal = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  portal.setAttribute('viewBox', '0 0 180 56');
+  portal.setAttribute('class', 'mint-run-portal');
+  portal.setAttribute('aria-hidden', 'true');
+  portal.innerHTML =
+    '<g class="portal-layer portal-outer">' +
+    '<path d="M26 28 C26 10, 70 10, 90 28 C110 46, 154 46, 154 28 C154 10, 110 10, 90 28 C70 46, 26 46, 26 28 Z" fill="none" stroke="url(#mint-run-grad)" stroke-width="1.4" opacity="0.72"/>' +
+    '</g>' +
+    '<g class="portal-layer portal-inner">' +
+    '<ellipse cx="90" cy="28" rx="58" ry="18" fill="none" stroke="#b8dcff" stroke-width="1" stroke-dasharray="5 5" opacity="0.55"/>' +
+    '<ellipse cx="90" cy="28" rx="38" ry="12" fill="none" stroke="#ffc8b0" stroke-width="1" stroke-dasharray="4 4" opacity="0.55"/>' +
+    '</g>' +
+    '<defs><linearGradient id="mint-run-grad" x1="0%" y1="0%" x2="100%" y2="0%">' +
+    '<stop offset="0%" stop-color="#6da8d9"/>' +
+    '<stop offset="50%" stop-color="#ffe7a8"/>' +
+    '<stop offset="100%" stop-color="#e87956"/>' +
+    '</linearGradient></defs>';
+  contract.append(portal, el('span', 'mint-run-label', 'PLÖNK'));
+  const resetContractWarp = () => {
+    contract.style.setProperty('--mx', '0');
+    contract.style.setProperty('--my', '0');
+    contract.style.setProperty('--px', '50%');
+    contract.style.setProperty('--py', '50%');
+    contract.classList.remove('is-hovered');
+  };
+  contract.addEventListener('pointermove', (e) => {
+    if (
+      document.body.dataset.motion === 'reduced' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const r = contract.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
+    const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+    const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+    contract.style.setProperty('--mx', nx.toFixed(3));
+    contract.style.setProperty('--my', ny.toFixed(3));
+    contract.style.setProperty('--px', `${(((nx + 1) / 2) * 100).toFixed(1)}%`);
+    contract.style.setProperty('--py', `${(((ny + 1) / 2) * 100).toFixed(1)}%`);
+    contract.classList.add('is-hovered');
+  });
+  contract.addEventListener('pointerleave', resetContractWarp);
+  resetContractWarp();
+  const contractOrb = attachSpiralOrb(
+    contract,
+    () => document.getElementById('app')?.dataset.screen === 'mint',
+  );
 
   const head = el('div', 'mint-head');
   const links = el('div', 'mint-links');
@@ -463,6 +513,7 @@ export function mountMint(handlers: MintHandlers): MintView {
     updateCooldowns,
     update(next) {
       model = next;
+      contractOrb.start();
       plateNo.textContent = `L${next.level}`;
       plateLabel.textContent = `Mint level ${next.level}`;
       levelRing.style.setProperty('--level-fill', `${Math.round(next.levelFill * 360)}deg`);
@@ -514,9 +565,7 @@ export function mountMint(handlers: MintHandlers): MintView {
         next.chip.offer === 'full' ? el('span', '', 'Rack full') : priceTag(next.chip.price),
       );
       offerState(buyChip, next.chip.offer);
-      contractDetail.textContent = next.contract;
-      // A saved run reads "Resume …" or "Run complete …"; a fresh one describes the mode.
-      contract.classList.toggle('has-save', next.contract !== 'New Game');
+      contract.setAttribute('aria-description', next.contract);
 
       if (rows.size === 0) for (const up of next.upgrades) rowFor(up.id, up.name);
       let ready = 0;

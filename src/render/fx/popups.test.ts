@@ -1,6 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { darken, splitStampReward, type ScoreOp } from '../../core/index.ts';
-import { stampRewardText } from './popups.ts';
+import {
+  formatBoardChips,
+  formatBoardMult,
+  formatBoardTotal,
+  formatSci,
+  stampRewardText,
+} from './popups.ts';
+
+describe('board scientific notation formatting', () => {
+  it('formats scientific notation cleanly across powers of ten', () => {
+    expect(formatSci(1000)).toBe('1e3');
+    expect(formatSci(1840)).toBe('1.8e3');
+    expect(formatSci(9999)).toBe('1e4');
+    expect(formatSci(2_450_000)).toBe('2.45e6');
+  });
+
+  it('keeps small board figures exact and compacts high chips, mults, and totals', () => {
+    expect(formatBoardChips(35)).toBe('35');
+    expect(formatBoardChips(18_400)).toBe('1.8e4');
+    expect(formatBoardMult(1500)).toBe('1.50');
+    expect(formatBoardMult(240_000)).toBe('2.4e2');
+    expect(formatBoardMult(2_400_000)).toBe('2.4e3');
+    expect(formatBoardTotal(4250)).toBe('4,250');
+    expect(formatBoardTotal(24_500)).toBe('2.45e4');
+    expect(formatBoardTotal(2_450_000)).toBe('2.45e6');
+  });
+});
 
 describe('stamp reward labels', () => {
   it('shows the copied operations and cash in order, keeping thousandths and repeated factors', () => {

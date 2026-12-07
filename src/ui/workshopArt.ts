@@ -778,6 +778,128 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
     sector(16, 35, 8.5, -54, 0, COBALT) +
     `<circle cx="24" cy="24" r="2.6" fill="${GOLD}" stroke="${INK}" stroke-width="1"/>`,
 
+  // Red-Start: Vermilion disc launching upward from bottom baseline chord toward zenith arc.
+  antipodeLauncher: () =>
+    compass(24, 24, 19, INK, '2 2') +
+    `<line x1="8" y1="39" x2="40" y2="39" stroke="${INK}" stroke-width="1.8"/>` +
+    arc(24, 24, 15, -145, -35, COBALT, 1.8) +
+    `<line x1="24" y1="33" x2="24" y2="11" stroke="${VERMILION}" stroke-width="2.2"/>` +
+    head(24, 10, 0, -1, VERMILION) +
+    `<circle cx="24" cy="35" r="5.5" fill="${VERMILION}" stroke="${INK}" stroke-width="1.15"/>`,
+
+  // Alternating blue-down / red-up launch vectors linked by a golden pendulum arc.
+  pendulumDrop: () =>
+    `<line x1="24" y1="5" x2="24" y2="43" stroke="${INK}" stroke-width="1" stroke-dasharray="2 2"/>` +
+    arc(24, 24, 16, 20, 160, GOLD, 1.8) +
+    `<line x1="14" y1="10" x2="14" y2="31" stroke="${COBALT}" stroke-width="2"/>` +
+    head(14, 32, 0, 1, COBALT) +
+    `<circle cx="14" cy="11" r="4.5" fill="${COBALT}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<line x1="34" y1="38" x2="34" y2="17" stroke="${VERMILION}" stroke-width="2"/>` +
+    head(34, 16, 0, -1, VERMILION) +
+    `<circle cx="34" cy="37" r="4.5" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>`,
+
+  // Mirrored Blue & Red discs launching simultaneously from opposite corners across a gold chord.
+  solarInversion: () =>
+    compass(24, 24, 19, GOLD) +
+    `<line x1="9" y1="39" x2="39" y2="9" stroke="${INK}" stroke-width="1.15" stroke-dasharray="2.4 2"/>` +
+    `<line x1="13" y1="12" x2="13" y2="29" stroke="${COBALT}" stroke-width="2"/>` +
+    head(13, 30, 0, 1, COBALT) +
+    `<circle cx="13" cy="12" r="5" fill="${COBALT}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<line x1="35" y1="36" x2="35" y2="19" stroke="${VERMILION}" stroke-width="2"/>` +
+    head(35, 18, 0, -1, VERMILION) +
+    `<circle cx="35" cy="36" r="5" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>`,
+
+  // Diagonal Euclid chord linking lower-left and upper-right portal rings with parallel vectors.
+  euclidsChord: () =>
+    `<line x1="12" y1="36" x2="36" y2="12" stroke="${GOLD}" stroke-width="2.2" stroke-dasharray="3 2"/>` +
+    `<circle cx="12" cy="36" r="6.5" fill="none" stroke="${VERMILION}" stroke-width="2"/>` +
+    `<circle cx="12" cy="36" r="2.8" fill="${VERMILION}"/>` +
+    `<circle cx="36" cy="12" r="6.5" fill="none" stroke="${COBALT}" stroke-width="2"/>` +
+    `<circle cx="36" cy="12" r="2.8" fill="${COBALT}"/>` +
+    `<line x1="4" y1="28" x2="10" y2="34" stroke="${INK}" stroke-width="1.6"/>` +
+    `<line x1="38" y1="14" x2="44" y2="20" stroke="${INK}" stroke-width="1.6"/>` +
+    head(44, 20, 1, 1, INK),
+
+  // Four-vertex Klein figure-8 linking 1st and 4th struck pegs with a golden warp chord.
+  kleinLoop: () =>
+    `<path d="M12 14 C24 4, 24 44, 36 34 C44 27, 44 21, 36 14 C24 4, 24 44, 12 34 C4 27, 4 21, 12 14 Z" fill="none" stroke="${INK}" stroke-width="1.2"/>` +
+    `<line x1="12" y1="14" x2="36" y2="34" stroke="${GOLD}" stroke-width="2.2"/>` +
+    `<circle cx="12" cy="14" r="4.5" fill="${COBALT}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<circle cx="36" cy="14" r="3.2" fill="${PAPER}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<circle cx="12" cy="34" r="3.2" fill="${PAPER}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<circle cx="36" cy="34" r="4.5" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>`,
+
+  // Rail seam aperture shifting trajectory 2 rows against gravity at the same angle.
+  apertureShift: () =>
+    `<line x1="24" y1="5" x2="24" y2="43" stroke="${INK}" stroke-width="1.8"/>` +
+    `<line x1="6" y1="36" x2="22" y2="28" stroke="${COBALT}" stroke-width="2"/>` +
+    `<line x1="24" y1="28" x2="24" y2="14" stroke="${GOLD}" stroke-width="2.4" stroke-dasharray="2.4 1.6"/>` +
+    `<line x1="26" y1="14" x2="42" y2="22" stroke="${VERMILION}" stroke-width="2"/>` +
+    head(43, 22, 2, 1, VERMILION) +
+    `<circle cx="24" cy="28" r="3" fill="${COBALT}" stroke="${INK}" stroke-width="1"/>` +
+    `<circle cx="24" cy="14" r="3" fill="${VERMILION}" stroke="${INK}" stroke-width="1"/>`,
+
+  // Golden crit diamond splitting into two fanned Cobalt/Gold discs.
+  goldNotchMitosis: () =>
+    `<polygon points="24,5 30,13 24,21 18,13" fill="${GOLD}" stroke="${INK}" stroke-width="1.2"/>` +
+    `<line x1="21" y1="20" x2="12" y2="36" stroke="${COBALT}" stroke-width="1.9"/>` +
+    `<line x1="27" y1="20" x2="36" y2="36" stroke="${VERMILION}" stroke-width="1.9"/>` +
+    `<circle cx="12" cy="37" r="5" fill="${COBALT}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<circle cx="36" cy="37" r="5" fill="${GOLD}" stroke="${INK}" stroke-width="1.1"/>`,
+
+  // Equilateral Euclid prism refracting one beam into three cascaded colored discs.
+  prismCascade: () =>
+    `<polygon points="24,8 37,30 11,30" fill="${GOLD}" fill-opacity="0.28" stroke="${INK}" stroke-width="1.35" stroke-linejoin="round"/>` +
+    `<line x1="24" y1="2" x2="24" y2="16" stroke="${INK}" stroke-width="1.6"/>` +
+    `<circle cx="11" cy="39" r="4.5" fill="${COBALT}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<circle cx="24" cy="40" r="4.5" fill="${GOLD}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<circle cx="37" cy="39" r="4.5" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>`,
+
+  // Bin trapezoid catching a Blue disc and rebounding a Vermilion copy upward.
+  binEcho: () =>
+    `<polygon points="10,41 14,31 34,31 38,41" fill="${GOLD}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>` +
+    `<line x1="18" y1="9" x2="18" y2="29" stroke="${COBALT}" stroke-width="1.9"/>` +
+    head(18, 30, 0, 1, COBALT) +
+    `<line x1="30" y1="31" x2="30" y2="11" stroke="${VERMILION}" stroke-width="2"/>` +
+    head(30, 10, 0, -1, VERMILION) +
+    `<circle cx="30" cy="10" r="3.6" fill="${VERMILION}" stroke="${INK}" stroke-width="1"/>`,
+
+  // Solid launch disc paired with a dashed-outline phantom twin on a parallel track.
+  ghostReel: () =>
+    `<line x1="16" y1="8" x2="16" y2="40" stroke="${COBALT}" stroke-width="1.6" stroke-dasharray="2.4 2"/>` +
+    `<line x1="32" y1="8" x2="32" y2="40" stroke="${INK}" stroke-width="1.8"/>` +
+    `<circle cx="16" cy="24" r="7" fill="none" stroke="${COBALT}" stroke-width="1.8" stroke-dasharray="3 2"/>` +
+    `<circle cx="32" cy="24" r="7" fill="${COBALT}" stroke="${INK}" stroke-width="1.2"/>` +
+    `<circle cx="32" cy="24" r="2.6" fill="${GOLD}"/>`,
+
+  // Two colliding discs kissing at a golden spark diamond with opposing recoil vectors.
+  billiardResonance: () =>
+    `<circle cx="15" cy="24" r="8" fill="${COBALT}" stroke="${INK}" stroke-width="1.2"/>` +
+    `<circle cx="33" cy="24" r="8" fill="${VERMILION}" stroke="${INK}" stroke-width="1.2"/>` +
+    `<polygon points="24,14 28,24 24,34 20,24" fill="${GOLD}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<line x1="11" y1="13" x2="5" y2="7" stroke="${COBALT}" stroke-width="1.8"/>` +
+    head(5, 7, -1, -1, COBALT) +
+    `<line x1="37" y1="35" x2="43" y2="41" stroke="${VERMILION}" stroke-width="1.8"/>` +
+    head(43, 41, 1, 1, VERMILION),
+
+  // Harmonic equilateral triangle of three active discs resonating inside concentric compass rings.
+  chorusEffect: () =>
+    compass(24, 24, 19, GOLD) +
+    compass(24, 24, 12, INK, '2 2') +
+    `<polygon points="24,10 36,32 12,32" fill="none" stroke="${INK}" stroke-width="1.35"/>` +
+    `<circle cx="24" cy="10" r="4.6" fill="${GOLD}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<circle cx="12" cy="32" r="4.6" fill="${COBALT}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<circle cx="36" cy="32" r="4.6" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>`,
+
+  // Two discs landing in the same architectural bin with concentric golden doubling arcs.
+  sympatheticBins: () =>
+    `<path d="M9 28 L9 41 L39 41 L39 28" fill="none" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` +
+    `<rect x="11" y="34" width="26" height="5" fill="${GOLD}" stroke="${INK}" stroke-width="1"/>` +
+    `<circle cx="18" cy="26" r="5.2" fill="${COBALT}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<circle cx="30" cy="26" r="5.2" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>` +
+    arc(24, 28, 15, -155, -25, GOLD, 1.8) +
+    arc(24, 28, 19, -145, -35, VERMILION, 1.3),
+
   // Loaded Discs: Oliver Byrne geometric constructions.
   seamTwin: () =>
     compass(24, 24, 19, INK, '2 2') +

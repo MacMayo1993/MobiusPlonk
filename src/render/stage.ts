@@ -83,6 +83,7 @@ export interface Stage {
   onFrame(callback: (dt: number) => void): void;
   setHeadroom(height: number): void;
   setBoardView(scale: number, panX: number, panY: number): void;
+  focusResultPage(open: boolean): void;
   /** Switch the painted surrealist backdrop & paired directional lighting for the active level. */
   setBackdrop(mode: 'menu' | 'mint' | 'game', round?: number): void;
   dispose(): void;
@@ -196,6 +197,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   let panX = 0;
   let panY = 0;
   let boardPx = 1;
+  let pageFocus = 0;
+  let pageOpenedAt: number | null = null;
   const slotSize = new THREE.Vector2();
   const slotCentre = new THREE.Vector2();
   const projectView = (): void => {
@@ -203,16 +206,18 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     const { x: cx, y: cy } = slotCentre;
     const fullWidth = 2 * Math.max(cx, width - cx);
     const fullHeight = 2 * Math.max(cy, height - cy);
-    camera.zoom = scale;
+    const boardHeightPx = (boardPx * options.fitHeight) / options.fitWidth;
+    const pageZoom = Math.min(width / boardPx, height / boardHeightPx) * 0.96;
+    camera.zoom = THREE.MathUtils.lerp(scale, pageZoom, pageFocus);
     camera.setViewOffset(
       fullWidth,
       fullHeight,
-      fullWidth / 2 - cx - panX * slotSize.x,
-      fullHeight / 2 - cy - panY * slotSize.y,
+      fullWidth / 2 - THREE.MathUtils.lerp(cx + panX * slotSize.x, width / 2, pageFocus),
+      fullHeight / 2 - THREE.MathUtils.lerp(cy + panY * slotSize.y, height / 2, pageFocus),
       width,
       height,
     );
-    container.style.setProperty('--board-px', (boardPx * scale).toFixed(0));
+    container.style.setProperty('--board-px', (boardPx * camera.zoom).toFixed(0));
   };
   const resize = (): void => {
     const width = Math.max(1, container.clientWidth);
@@ -294,12 +299,13 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       pitch += Math.sin(clock * 0.29 + 1.3) * 0.008;
     }
     const d = fitDistance * lean.dolly;
+    const focusHeight = (headroom / 2) * (1 - pageFocus);
     camera.position.set(
       Math.sin(yaw) * Math.cos(pitch) * d,
-      Math.sin(pitch) * d + headroom / 2,
+      Math.sin(pitch) * d + focusHeight,
       Math.cos(yaw) * Math.cos(pitch) * d,
     );
-    focus.set(0, headroom / 2, 0);
+    focus.set(0, focusHeight, 0);
     camera.lookAt(focus);
     // Damped oscillation in real time. Adding to the kick preserves the current angle
     // when a second chip crosses before the first swing has settled.
@@ -327,6 +333,12 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     timer.update(time);
     const dt = Math.min(timer.getDelta(), 0.1);
     for (const callback of callbacks) callback(dt);
+    if (pageOpenedAt !== null && pageFocus < 1) {
+      pageFocus = options.prefs.reducedMotion
+        ? 1
+        : THREE.MathUtils.smoothstep(performance.now() - pageOpenedAt, 0, 1400);
+      projectView();
+    }
     place(dt);
     composer.render(dt);
     labels.render(scene, camera);
@@ -337,6 +349,11 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     scene,
     camera,
     renderer,
+    focusResultPage(open) {
+      pageOpenedAt = open ? performance.now() : null;
+      pageFocus = open && options.prefs.reducedMotion ? 1 : 0;
+      projectView();
+    },
     setBoardView(nextScale, nextX, nextY) {
       scale = nextScale;
       panX = nextX;

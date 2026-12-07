@@ -127,6 +127,10 @@ export interface BoardMemory {
   readonly lastSlab: number | null;
   readonly lit: readonly number[];
   readonly grounded: boolean;
+  /** Alternated each drop for Pendulum Drop (0 = blue, 1 = red). */
+  readonly dropParity?: 0 | 1;
+  /** Previous drop's launch X coordinate for Ghost Reel. */
+  readonly lastLaunchX?: number;
 }
 export const EMPTY_BOARD: BoardMemory = { pegs: {}, lastSlab: null, lit: [], grounded: false };
 

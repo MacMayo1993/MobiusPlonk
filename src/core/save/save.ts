@@ -134,6 +134,9 @@ export function decodeRun(text: string): RunState | null {
               isCount(amount) &&
               amount <= PARTS.jackpotPeg.params.cap,
           ))) &&
+      (mem.dropParity === undefined || mem.dropParity === 0 || mem.dropParity === 1) &&
+      (mem.lastLaunchX === undefined ||
+        (typeof mem.lastLaunchX === 'number' && Number.isFinite(mem.lastLaunchX))) &&
       isRecord(mem.pegs) &&
       Object.entries(mem.pegs).every(
         ([key, n]) =>
