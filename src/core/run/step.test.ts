@@ -5,7 +5,6 @@ import { PARTS } from '../content/parts.ts';
 import { RELICS } from '../content/relics.ts';
 import { STAMPS } from '../content/stamps.ts';
 import { AIM } from '../content/aim.ts';
-import { PHYSICS } from '../content/physics.ts';
 import { decodeRun, encodeRun } from '../save/save.ts';
 import { meterFor, meterPosition, meterX, zoneAt, type MeterZoneKind } from './aim.ts';
 import { draftOffers, shopOffers, shopPartPrice, shopStock } from './offers.ts';
@@ -318,10 +317,12 @@ describe('launch', () => {
     expect(crit.aim!.zone).toBe('crit');
     const launched = crit.drop!.ledger.filter((e) => e.kind === 'launch');
     expect(launched).toHaveLength(2);
-    // Side by side, centred on the stop.
-    const [a, b] = launched.map((e) => (e.kind === 'launch' ? e.x : NaN));
-    expect(b! - a!).toBeCloseTo(2 * PHYSICS.hopperOffset);
-    expect((a! + b!) / 2).toBeCloseTo(meterX(STARTER_CABINET, crit.aim!.at));
+    const x = meterX(STARTER_CABINET, crit.aim!.at);
+    expect(launched).toMatchObject([
+      { tick: 0, x, face: 0, critPair: true },
+      { tick: 0, x, face: 1, critPair: true },
+    ]);
+    expect(launched.every((e) => !e.dive)).toBe(true);
     expect(crit.state.roundScore).toBe(crit.drop!.settlement.payout);
   });
 

@@ -27,6 +27,21 @@ function scene() {
 }
 
 describe('payout slab landings', () => {
+  it('shows both crit chips at their recorded mouths on the first frame', () => {
+    const result = simulateDrop({ cabinet, seed: 17, placements: new Map(), x: 270, crit: true });
+    const view = scene();
+    const playback = createPlayback(view, cabinet);
+    playback.start(result, { onEvent: vi.fn(), onFinish: vi.fn() });
+    expect(view.shown()).toMatchObject([
+      { x: 270, y: cabinet.launchY, face: 0 },
+      { x: 270, y: result.tracks[1]!.ys[0], face: 1 },
+    ]);
+    expect(view.shown()[1]!.y).toBeGreaterThan(cabinet.height / 2);
+    playback.update(1 / PHYSICS.tickHz);
+    expect(view.shown()[0]!.y).toBeGreaterThan(cabinet.launchY);
+    expect(view.shown()[1]!.y).toBeLessThan(result.tracks[1]!.ys[0]!);
+  });
+
   it('holds a fast replay at the re-entry coordinates until the band ride finishes', () => {
     const view = scene();
     const crossing = drop.ledger.find((event) => event.kind === 'cross')!;

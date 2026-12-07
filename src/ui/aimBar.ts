@@ -156,7 +156,7 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
         : live === 'red'
           ? `${what}: red zone, a nega-PLONK`
           : live === 'crit'
-            ? `${what}: crit, one more PLONK`
+            ? `${what}: crit, launch from both ends`
             : what;
     drop.setAttribute('aria-label', aria);
     meter.setAttribute('aria-label', aria);
