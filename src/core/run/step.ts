@@ -691,10 +691,10 @@ function applyCommand(state: RunState, command: Command): StepResult {
     }
     case 'buyDisc': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
-      if (state.loadedDisc) return reject(state, 'A disc is already loaded');
-      if (!Object.hasOwn(DISCS, command.disc)) return reject(state, 'Unknown disc');
+      if (state.loadedDisc) return reject(state, 'A PLONK is already loaded');
+      if (!Object.hasOwn(DISCS, command.disc)) return reject(state, 'Unknown PLONK');
       const disc = DISCS[command.disc];
-      if (disc.price > state.cash) return reject(state, 'Cannot buy that disc');
+      if (disc.price > state.cash) return reject(state, 'Cannot buy that PLONK');
       return {
         state: {
           ...state,
@@ -791,7 +791,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
         };
       }
       if (offer.kind === 'disc') {
-        if (state.loadedDisc) return reject(state, 'A disc is already loaded');
+        if (state.loadedDisc) return reject(state, 'A PLONK is already loaded');
         return {
           state: {
             ...state,

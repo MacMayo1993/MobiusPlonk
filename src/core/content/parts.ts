@@ -30,7 +30,7 @@ export const PARTS = {
     name: 'Mint Peg',
     price: 4,
     rarity: 'common',
-    summary: 'Each direct hit pays $2 and adds 35 chips.',
+    summary: 'Each direct hit pays $2 and adds 35 PLONKS.',
     params: { chips: 35, cash: 2 },
   },
   furnace: {
@@ -60,42 +60,42 @@ export const PARTS = {
     name: 'Parity Amplifier',
     price: 6,
     rarity: 'rare',
-    summary: 'Hit after 1 flip → ×1.5 mult. After 2+ → ×2. No flip or pulse → +10 chips.',
+    summary: 'Hit after 1 flip → ×1.5 mult. After 2+ → ×2. No flip or pulse → +10 PLONKS.',
     params: { noFlipChips: 10, oneFlipFactorMilli: 1500, twoFlipFactorMilli: 2000 },
   },
   splitterPrism: {
     name: 'Splitter Prism',
     price: 6,
     rarity: 'uncommon',
-    summary: 'Hit → +15 chips. First direct hit each drop → opposite-face twin.',
+    summary: 'Hit → +15 PLONKS. First direct hit each drop → opposite-face twin.',
     params: { chips: 15 },
   },
   brassBumper: {
     name: 'Brass Bumper',
     price: 4,
     rarity: 'common',
-    summary: 'Direct hit → +20 chips and upward rebound.',
+    summary: 'Direct hit → +20 PLONKS and upward rebound.',
     params: { chips: 20, reboundSpeed: 310, jitter: 140 },
   },
   chiralBumper: {
     name: 'Chiral Bumper',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Direct hit → +25 chips. Blue kicks left, red right.',
+    summary: 'Direct hit → +25 PLONKS. Blue kicks left, red right.',
     params: { chips: 25, kickSpeed: 320, liftSpeed: 40 },
   },
   inverterGate: {
     name: 'Inverter Gate',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Hit → flip in place, +15 chips and +0.25 mult. No rail crossing.',
+    summary: 'Hit → flip in place, +15 PLONKS and +0.25 mult. No rail crossing.',
     params: { chips: 15, multMilli: 250 },
   },
   oneSidedPeg: {
     name: 'One-Sided Peg',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Blue passes through → +40 chips. Red bounces → +0.60 mult.',
+    summary: 'Blue passes through → +40 PLONKS. Red bounces → +0.60 mult.',
     // openFace: the face that passes through (0 blue, 1 red).
     params: { openFace: 0, passChips: 40, multMilli: 600 },
   },
@@ -103,28 +103,28 @@ export const PARTS = {
     name: 'Chain Bell',
     price: 5,
     rarity: 'common',
-    summary: 'Direct hit → +15 chips and full-strength neighbor pulse.',
+    summary: 'Direct hit → +15 PLONKS and full-strength neighbor pulse.',
     params: { chips: 15, pulseStrengthMilli: 1000 },
   },
   ledgerPeg: {
     name: 'Ledger Peg',
     price: 5,
     rarity: 'common',
-    summary: 'Hit → +4 chips per $ held. Direct hit also pays +$3.',
+    summary: 'Hit → +4 PLONKS per $ held. Direct hit also pays +$3.',
     params: { chipsPerCash: 4, cash: 3 },
   },
   scalingCore: {
     name: 'Scaling Core',
     price: 6,
     rarity: 'rare',
-    summary: 'Hit → +40 chips, +0.40 mult, and +15 chips per round cleared.',
+    summary: 'Hit → +40 PLONKS, +0.40 mult, and +15 PLONKS per round cleared.',
     params: { chips: 40, multMilli: 400, chipsPerClearedRound: 15 },
   },
   stitchPair: {
     name: 'Stitch Pair',
     price: 6,
     rarity: 'uncommon',
-    summary: 'Hit blue, cross a rail, hit its partner red → +80 chips and +0.50 mult.',
+    summary: 'Hit blue, cross a rail, hit its partner red → +80 PLONKS and +0.50 mult.',
     params: { chips: 80, multMilli: 500 },
   },
   vaneMagnet: {
@@ -132,7 +132,7 @@ export const PARTS = {
     price: 5,
     rarity: 'uncommon',
     summary:
-      'Pulls hard from ahead of the arrow. Hit → +20 chips. First hit each pass kicks along the arrow. Tap to turn.',
+      'Pulls hard from ahead of the arrow. Hit → +20 PLONKS. First hit each pass kicks along the arrow. Tap to turn.',
     // The cone opens ahead of the arrow (cos of its half-angle is coneMinDot); inside innerRadius
     // the pull acts all round the peg.
     params: {
@@ -149,7 +149,7 @@ export const PARTS = {
     price: 6,
     rarity: 'rare',
     summary:
-      'Nearby disc → pull. First catch per disc → orbit, fling, +0.75 mult. Later hits → +10 chips.',
+      'Nearby PLONK → pull. First catch per PLONK → orbit, fling, +0.75 mult. Later hits → +10 PLONKS.',
     // A disc is slung once per hole per drop: it orbits for `orbitTicks`, turning by an angle
     // whose half-tangent is `orbitHalfTan` each tick (10°, so 54 ticks is one and a half turns),
     // then leaves along its orbit at `flingSpeed`. Later touches give `touchChips`.
@@ -174,21 +174,21 @@ export const PARTS = {
     name: 'Spring Cup',
     price: 5,
     rarity: 'uncommon',
-    summary: 'First hit per disc → catch, then fire against gravity.',
+    summary: 'First hit per PLONK → catch, then fire against gravity.',
     params: { holdTicks: 24, speed: 500 },
   },
   escrowPeg: {
     name: 'Escrow Peg',
     price: 5,
     rarity: 'common',
-    summary: 'Hit → bank 15 chips. Opposite face → collect the pot, including this hit.',
+    summary: 'Hit → bank 15 PLONKS. Opposite face → collect the pot, including this hit.',
     params: { chips: 15 },
   },
   bankShot: {
     name: 'Bank Shot',
     price: 4,
     rarity: 'common',
-    summary: 'Cross within 3 peg contacts after hitting this → +50 chips.',
+    summary: 'Cross within 3 peg contacts after hitting this → +50 PLONKS.',
     params: { contacts: 3, chips: 50 },
   },
   // Chips engines -------------------------------------------------------------------------------
@@ -197,35 +197,35 @@ export const PARTS = {
     price: 5,
     rarity: 'common',
     summary:
-      'Hit → bank 3 chips per scoring contact so far this drop. Pay this peg’s full bank and keep it for the run.',
+      'Hit → bank 3 PLONKS per scoring contact so far this drop. Pay this peg’s full bank and keep it for the run.',
     params: { chipsPerContact: 3 },
   },
   tallyPeg: {
     name: 'Tally Peg',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Hit → +10 chips plus growth. Blue grows it by 5; red resets it.',
+    summary: 'Hit → +10 PLONKS plus growth. Blue grows it by 5; red resets it.',
     params: { chips: 10, growth: 5 },
   },
   plumbBob: {
     name: 'Plumb Bob',
     price: 4,
     rarity: 'common',
-    summary: 'Hit → +60 chips if no face change; +10 otherwise.',
+    summary: 'Hit → +60 PLONKS if no face change; +10 otherwise.',
     params: { pureChips: 60, chips: 10 },
   },
   keystone: {
     name: 'Keystone',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Hit → +15 chips per neighboring part.',
+    summary: 'Hit → +15 PLONKS per neighboring part.',
     params: { chipsPerNeighbour: 15 },
   },
   ballast: {
     name: 'Ballast',
     price: 4,
     rarity: 'common',
-    summary: 'Hit → +100 chips and 25% stronger gravity for that disc.',
+    summary: 'Hit → +100 PLONKS and 25% stronger gravity for that PLONK.',
     params: { chips: 100, gravityMilli: 1250 },
   },
 
@@ -262,7 +262,7 @@ export const PARTS = {
     name: 'Odd Peg',
     price: 4,
     rarity: 'common',
-    summary: 'Odd-numbered contact → +30 chips.',
+    summary: 'Odd-numbered contact → +30 PLONKS.',
     params: { chips: 30 },
   },
 
@@ -271,7 +271,7 @@ export const PARTS = {
     name: 'Möbius Knot',
     price: 7,
     rarity: 'rare',
-    summary: 'Hit → ×1.25 mult per prior rail crossing, up to 3. No crossing → +10 chips.',
+    summary: 'Hit → ×1.25 mult per prior rail crossing, up to 3. No crossing → +10 PLONKS.',
     params: { factorMilli: 1250, chips: 10, maxCrossings: 3 },
   },
   antipode: {
@@ -292,7 +292,7 @@ export const PARTS = {
     name: 'Curfew Lamp',
     price: 6,
     rarity: 'rare',
-    summary: 'Hit on last drop → ×3 mult. Earlier drops → +10 chips.',
+    summary: 'Hit on last drop → ×3 mult. Earlier drops → +10 PLONKS.',
     params: { factorMilli: 3000, chips: 10 },
   },
   fusePeg: {
@@ -308,14 +308,14 @@ export const PARTS = {
     name: 'Echo Chamber',
     price: 6,
     rarity: 'rare',
-    summary: 'Hit → +10 chips. The next part hit scores twice.',
+    summary: 'Hit → +10 PLONKS. The next part hit scores twice.',
     params: { chips: 10 },
   },
   relay: {
     name: 'Relay',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Hit → +10 chips and trigger the peg ahead at full strength.',
+    summary: 'Hit → +10 PLONKS and trigger the peg ahead at full strength.',
     params: { chips: 10 },
   },
 
@@ -324,14 +324,14 @@ export const PARTS = {
     name: 'Tracing Peg',
     price: 7,
     rarity: 'rare',
-    summary: 'Hit → copy the part to its right, wrapping at the rail. No copy → +5 chips.',
+    summary: 'Hit → copy the part to its right, wrapping at the rail. No copy → +5 PLONKS.',
     params: { chips: 5 },
   },
   mirrorPeg: {
     name: 'Mirror Peg',
     price: 6,
     rarity: 'rare',
-    summary: 'Hit → copy the mirrored part with the opposite face. No copy → +5 chips.',
+    summary: 'Hit → copy the mirrored part with the opposite face. No copy → +5 PLONKS.',
     params: { chips: 5 },
   },
 
@@ -341,21 +341,21 @@ export const PARTS = {
     price: 6,
     rarity: 'rare',
     summary:
-      'Round clear → melt the part on its left. Each $ of its price permanently adds +12 chips and +0.10 mult per hit.',
+      'Round clear → melt the part on its left. Each $ of its price permanently adds +12 PLONKS and +0.10 mult per hit.',
     params: { chips: 10, chipsPerCash: 12, multPerCashMilli: 100 },
   },
   sugarPeg: {
     name: 'Sugar Peg',
     price: 3,
     rarity: 'common',
-    summary: 'Hit → +120 chips at first. Loses 15 per drop and dissolves at zero.',
+    summary: 'Hit → +120 PLONKS at first. Loses 15 per drop and dissolves at zero.',
     params: { chips: 120, meltPerDrop: 15 },
   },
   tollPeg: {
     name: 'Toll Peg',
     price: 3,
     rarity: 'common',
-    summary: 'Hit → −20 chips and +$2.',
+    summary: 'Hit → −20 PLONKS and +$2.',
     params: { chips: -20, cash: 2 },
   },
 
@@ -364,21 +364,21 @@ export const PARTS = {
     name: 'Two-Faced Peg',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Hit → 4× a plain blue hit’s chips and 4× a plain red hit’s mult.',
+    summary: 'Hit → 4× a plain blue hit’s PLONKS and 4× a plain red hit’s mult.',
     params: { times: 4 },
   },
   wormholePair: {
     name: 'Wormhole Pair',
     price: 6,
     rarity: 'rare',
-    summary: 'Hit → +20 chips. First hit per disc → warp to its mirrored partner.',
+    summary: 'Hit → +20 PLONKS. First hit per PLONK → warp to its mirrored partner.',
     params: { chips: 20 },
   },
   quotientPeg: {
     name: 'Quotient Peg',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Hit → +25 chips. Adjacent Rust and Leech pay out; adjacent Rifts skip corruption.',
+    summary: 'Hit → +25 PLONKS. Adjacent Rust and Leech pay out; adjacent Rifts skip corruption.',
     params: { chips: 25 },
   },
   jackpotPeg: {
@@ -386,14 +386,14 @@ export const PARTS = {
     price: 5,
     rarity: 'uncommon',
     summary:
-      'Each hit raises the nearest blue bottom bin by +10 chips. Every landing there pays its new value for the rest of the run.',
+      'Each hit raises the nearest blue bottom bin by +10 PLONKS. Every landing there pays its new value for the rest of the run.',
     params: { charge: 10, cap: TALLY_CAP.chips },
   },
   shadowPeg: {
     name: 'Shadow Peg',
     price: 6,
     rarity: 'rare',
-    summary: 'Hit → +0.30 mult. Dark disc hit → ×2 mult instead.',
+    summary: 'Hit → +0.30 mult. Dark PLONK hit → ×2 mult instead.',
     params: { multMilli: 300, darkFactorMilli: 2000 },
   },
   monolith: {
@@ -416,7 +416,8 @@ export const PARTS = {
     name: 'Bellows',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Hit → +15 chips plus stack. Permanently gains +12 chips whenever two discs collide.',
+    summary:
+      'Hit → +15 PLONKS plus stack. Permanently gains +12 PLONKS whenever two PLONKS collide.',
     params: { baseChips: 15, chipsPerCollision: 12 },
   },
   debtCollector: {
@@ -424,14 +425,15 @@ export const PARTS = {
     price: 5,
     rarity: 'uncommon',
     summary:
-      'Hit → +0.20 mult plus stack. Permanently gains +0.15 mult whenever a negachip or Rust/Leech takes score.',
+      'Hit → +0.20 mult plus stack. Permanently gains +0.15 mult whenever a nega-PLONK or Rust/Leech takes score.',
     params: { baseMultMilli: 200, multPerDebtMilli: 150 },
   },
   pendulumWeight: {
     name: 'Pendulum Weight',
     price: 4,
     rarity: 'common',
-    summary: 'Hit → +15 chips. Every peg struck afterward by this disc permanently gains +4 chips.',
+    summary:
+      'Hit → +15 PLONKS. Every peg struck afterward by this PLONK permanently gains +4 PLONKS.',
     params: { chips: 15, paintChips: 4 },
   },
 } as const satisfies Record<string, PartDef>;

@@ -70,7 +70,7 @@ export function stampRewardText(ops: readonly ScoreOp[], cash: number): string {
   for (const op of ops) {
     const term =
       op.kind === 'addChips'
-        ? `${signed(op.chips)}${formatBoardChips(Math.abs(op.chips))} chips`
+        ? `${signed(op.chips)}${formatBoardChips(Math.abs(op.chips))} PLONKS`
         : op.kind === 'addMult'
           ? `${signed(op.milli)}${milli(Math.abs(op.milli))} mult`
           : `×${milli(op.factorMilli)} mult`;
@@ -206,7 +206,7 @@ export function createPopups(prefs: Prefs): Popups {
         at,
         (node) => {
           node.append(
-            span(takes ? 'Negadisc takes' : 'Drop pays', 'popup-total-label'),
+            span(takes ? 'Nega-PLONK takes' : 'Drop pays', 'popup-total-label'),
             span(takes ? `−${figure}` : `+${figure}`, 'popup-total-value'),
           );
         },

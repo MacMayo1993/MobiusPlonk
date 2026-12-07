@@ -12,7 +12,7 @@ export function placementNote(
   const here = pegs[pegId];
   const parts: string[] = [];
   const name = (id: PartId) => PARTS[id].name;
-  const fallback = (chips: number) => `nothing to copy, so +${chips} chips`;
+  const fallback = (chips: number) => `nothing to copy, so +${chips} PLONKS`;
   switch (part) {
     case 'tracingPeg': {
       const source = preview.sourceId === undefined ? undefined : pegs[preview.sourceId];
@@ -50,7 +50,7 @@ export function placementNote(
     case 'relay':
       parts.push(
         preview.links.length > 1
-          ? 'Triggers the peg ahead (the disc’s heading picks)'
+          ? 'Triggers the peg ahead (the PLONK’s heading picks)'
           : 'Triggers the peg ahead',
       );
       break;
@@ -61,7 +61,7 @@ export function placementNote(
       parts.push('Pairs across the rails');
       break;
     case 'vaneMagnet':
-      parts.push('Pulls discs in from its cone');
+      parts.push('Pulls PLONKS in from its cone');
       break;
     case 'seamMagnet':
       parts.push('Pulls inward, kicks toward the rail');

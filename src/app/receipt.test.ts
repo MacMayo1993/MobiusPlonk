@@ -175,8 +175,8 @@ describe('drop receipt', () => {
         ],
         1,
       ),
-    ).toBe('+35 chips · +0.40 mult · ×1.25 · +$1');
-    expect(opsText([{ kind: 'addChips', chips: -20 }])).toBe('−20 chips');
+    ).toBe('+35 PLONKS · +0.40 mult · ×1.25 · +$1');
+    expect(opsText([{ kind: 'addChips', chips: -20 }])).toBe('−20 PLONKS');
     const drop = simulateDrop(input(1));
     const abstract = drop.ledger.find((e) => e.kind === 'contact' && e.stamp === 'abstract');
     if (abstract) expect(describeEvent(abstract, partAt)!.multiplies).toBe(true);

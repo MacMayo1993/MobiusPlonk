@@ -144,11 +144,11 @@ export function settingsBody(
     ),
     toggle(
       'Screen flashes',
-      'Colour washes when a disc crosses the seam',
+      'Colour washes when a PLONK crosses the seam',
       current.flashes,
       (flashes) => set({ flashes }),
     ),
-    toggle('Score popups', 'Points rising from pegs and bins', current.popups, (popups) =>
+    toggle('Score popups', 'PLONKS rising from pegs and bins', current.popups, (popups) =>
       set({ popups }),
     ),
   );
@@ -201,11 +201,11 @@ function rulesSection(): HTMLElement {
     block.append(el('h3', '', title), el('p', '', text));
     section.append(block);
   };
-  item('Drop', 'Press Drop, Space, or tap the board. Hit the gold notch for an extra disc.');
+  item('Drop', 'Press Drop, Space, or tap the board. Hit the gold notch for an extra PLONK.');
   item('Flip', 'Blue falls. Red rises. Cross a side rail to switch faces.');
   item(
     'Score',
-    'Blue peg hits add chips. Red hits add multiplier. The drop pays chips × multiplier.',
+    'Blue peg hits add PLONKS. Red hits add multiplier. The drop pays PLONKS × multiplier.',
   );
   item(
     'Rounds',
@@ -384,7 +384,7 @@ function allDiscEntries(): IndexEntry[] {
   return DISC_IDS.map((id) => ({
     id,
     kind: 'disc',
-    kindLabel: 'Disc',
+    kindLabel: 'PLONK',
     name: DISCS[id].name,
     summary: DISCS[id].summary,
     price: DISCS[id].price,
@@ -462,15 +462,15 @@ function mintSection(): HTMLElement {
   };
   item(
     'The hopper',
-    'Chips in the rack drop on their own, down the chute you choose. Tap the board, press Space or Drop to release the next one now. A chip comes back to the rack when it lands.',
+    'PLONKS in the rack drop on their own, down the chute you choose. Tap the board, press Space or Drop to release the next one now. A PLONK comes back to the rack when it lands.',
   );
   item(
     'Brass',
-    `A drop pays its score × the chip's value ÷ ${MINT.pointsPerBrass}, doubled if the chip crossed the seam. Brass buys chips, rack slots, a faster hopper, Polish and Night shift. Clearing rounds in a run pays seals. Open the Avante Carde Shoppe in the Mint to unseal Peg Packs, buy disc stamps, finishes or a two-hour Double Discs or 4× Brass boost.`,
+    `A drop pays its score × the PLONK's value ÷ ${MINT.pointsPerBrass}, doubled if the PLONK crossed the seam. Brass buys PLONKS, rack slots, a faster hopper, Polish and Night shift. Clearing rounds in a run pays seals. Open the Avante Carde Shoppe in the Mint to unseal Peg Packs, buy PLONK stamps, finishes or a two-hour Double PLONKS or 4× Brass boost.`,
   );
   item(
     'Merging',
-    `Pay brass to merge two matching chips. The Merge button shows the fee for the pair. Drag one onto the other, tap both, or use Merge. The new chip is worth three times as much. ${TIERS.map((tier) => tier.name).join(' → ')}.`,
+    `Pay brass to merge two matching PLONKS. The Merge button shows the fee for the pair. Drag one onto the other, tap both, or use Merge. The new PLONK is worth three times as much. ${TIERS.map((tier) => tier.name).join(' → ')}.`,
   );
   item(
     'Levels',
@@ -498,7 +498,7 @@ export function helpBody(colours: CodexColours): HTMLElement {
           ),
       },
       {
-        label: 'Discs',
+        label: 'PLONKS',
         build: () => catalogSection(allDiscEntries()),
       },
       {
@@ -554,7 +554,7 @@ export function cardIndexBody(): HTMLElement {
       },
       { label: 'Parts', build: () => catalogSection(allPartEntries()) },
       { label: 'Relics', build: () => catalogSection(allRelicEntries()) },
-      { label: 'Discs', build: () => catalogSection(allDiscEntries()) },
+      { label: 'PLONKS', build: () => catalogSection(allDiscEntries()) },
       {
         label: 'Stamps',
         build: () =>

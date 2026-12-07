@@ -313,7 +313,7 @@ export function createDirector(options: DirectorOptions): Director {
         if (!calm) {
           flash(HAZARD_COLORS.rift, 'centre', 0.2);
           rig.shake(0.22);
-          popups.word(at, 'Negadisc', 'popup-nega');
+          popups.word(at, 'Nega-PLONK', 'popup-nega');
         }
         break;
       }

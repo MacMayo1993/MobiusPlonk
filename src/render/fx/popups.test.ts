@@ -41,7 +41,7 @@ describe('stamp reward labels', () => {
     const { base, reward } = splitStampReward('fractal', [...own, ...half, ...quarter], 4);
     expect(base).toEqual({ ops: own, cash: 4 });
     expect(reward.ops).toEqual([...half, ...quarter]);
-    expect(stampRewardText(half, 0)).toBe('+18 chips · ×1.25 mult (2×) · +0.125 mult');
+    expect(stampRewardText(half, 0)).toBe('+18 PLONKS · ×1.25 mult (2×) · +0.125 mult');
   });
 
   it('gives Renaissance the cash its face earns', () => {
@@ -52,7 +52,7 @@ describe('stamp reward labels', () => {
   it('shows the recorded loss or inverse multiplier on a dark hit', () => {
     const chips: ScoreOp = { kind: 'addChips', chips: 30 };
     const factor: ScoreOp = { kind: 'mulMult', factorMilli: 1250 };
-    expect(stampRewardText([darken(chips)], 0)).toBe('−30 chips');
+    expect(stampRewardText([darken(chips)], 0)).toBe('−30 PLONKS');
     const { reward } = splitStampReward('abstract', [darken(chips), darken(factor)], 0);
     expect(stampRewardText(reward.ops, reward.cash)).toBe('×0.80 mult');
   });

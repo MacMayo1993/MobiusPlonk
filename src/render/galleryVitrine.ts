@@ -208,8 +208,8 @@ export function createGalleryVitrine(
     mark.className = `vitrine-chevron ${blue ? 'is-blue' : 'is-red'}`;
     mark.setAttribute('aria-hidden', 'true');
     mark.title = blue
-      ? 'Blue chips read the gallery left to right'
-      : 'Red chips read it right to left';
+      ? 'Blue PLONKS read the gallery left to right'
+      : 'Red PLONKS read it right to left';
     mark.innerHTML =
       '<svg viewBox="0 0 12 12"><path d="' +
       (blue ? 'M3.5 2 L8.5 6 L3.5 10' : 'M8.5 2 L3.5 6 L8.5 10') +

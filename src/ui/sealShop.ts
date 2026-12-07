@@ -239,8 +239,8 @@ export function sealShop(
   };
 
   patronItem(
-    'Disc stamp',
-    'Permanent · +2 brass per disc released, per rank.',
+    'PLONK stamp',
+    'Permanent · +2 brass per PLONK released, per rank.',
     SHOPPE_ART.discStamp,
     () => ({ type: 'buyStamp' }),
     (s) => {
@@ -263,8 +263,8 @@ export function sealShop(
   };
 
   patronItem(
-    'Double discs',
-    'Release two discs per drop for 2 hours. Counts while away.',
+    'Double PLONKS',
+    'Release two PLONKS per drop for 2 hours. Counts while away.',
     SHOPPE_ART.doubleDiscs,
     () => ({ type: 'buyDouble', now: Date.now() }),
     (s) => boostOffer(s, SEAL_SHOP.doublePrice),
@@ -284,7 +284,7 @@ export function sealShop(
   const finishes = el('section', 'avant-finishes avant-bay');
   const finishHead = el('div', 'avant-bay-head');
   finishHead.append(
-    el('span', 'seal-section-label', 'Atelier Disc Finishes'),
+    el('span', 'seal-section-label', 'Atelier PLONK Finishes'),
     el('span', 'avant-bay-note', 'Surface Glazes'),
   );
   const finishGrid = el('div', 'avant-finish-grid');

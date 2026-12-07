@@ -36,7 +36,7 @@ export const RELICS = {
   twinHopper: {
     name: 'Twin Hopper',
     price: 8,
-    summary: 'Last drop of each stage → launch 2 discs.',
+    summary: 'Last drop of each stage → launch 2 PLONKS.',
     params: { discs: 2 },
   },
   brassResonance: {
@@ -48,13 +48,13 @@ export const RELICS = {
   polarityPolish: {
     name: 'Polarity Polish',
     price: 6,
-    summary: 'Plain peg hit → +15 chips on blue, +0.30 mult on red.',
+    summary: 'Plain peg hit → +15 PLONKS on blue, +0.30 mult on red.',
     params: { cobaltChips: 15, vermilionMultMilli: 300 },
   },
   pocketMagnet: {
     name: 'Pocket Magnet',
     price: 7,
-    summary: 'Red disc lands → +$2.',
+    summary: 'Red PLONK lands → +$2.',
     params: { cash: 2 },
   },
   extraToken: {
@@ -78,7 +78,7 @@ export const RELICS = {
   groundingStrap: {
     name: 'Grounding Strap',
     price: 6,
-    summary: 'First Rift negadisc each round → cleansed on return.',
+    summary: 'First Rift nega-PLONK each round → cleansed on return.',
     params: {},
   },
   lookingGlass: {
@@ -90,19 +90,19 @@ export const RELICS = {
   fullHouse: {
     name: 'Full House',
     price: 7,
-    summary: 'Fourth distinct bin in a round → +$5 and +60 chips.',
+    summary: 'Fourth distinct bin in a round → +$5 and +60 PLONKS.',
     params: { count: 4, cash: 5, chips: 60 },
   },
   bookends: {
     name: 'Bookends',
     price: 7,
-    summary: 'Ordinary discs land in both rows in one drop → +1.00 mult.',
+    summary: 'Ordinary PLONKS land in both rows in one drop → +1.00 mult.',
     params: { mult: 1000 },
   },
   antipodeLauncher: {
     name: 'Antipode Launcher',
     price: 7,
-    summary: 'Launch from the bottom as a rising red disc instead of falling blue.',
+    summary: 'Launch from the bottom as a rising red PLONK instead of falling blue.',
     params: { plonkChips: 30 },
   },
   pendulumDrop: {
@@ -114,7 +114,7 @@ export const RELICS = {
   solarInversion: {
     name: 'Solar Inversion',
     price: 8,
-    summary: 'Every drop also launches a mirrored opposite-face disc from the opposite end.',
+    summary: 'Every drop also launches a mirrored opposite-face PLONK from the opposite end.',
     params: { plonkChips: 40 },
   },
   euclidsChord: {
@@ -128,19 +128,20 @@ export const RELICS = {
     name: 'Klein Loop',
     price: 8,
     summary:
-      'Links the 1st and 4th distinct pegs hit each drop into a velocity-preserving wormhole → +30 chips.',
+      'Links the 1st and 4th distinct pegs hit each drop into a velocity-preserving wormhole → +30 PLONKS.',
     params: { chips: 30, firstIndex: 0, secondIndex: 3, plonkMultMilli: 350 },
   },
   apertureShift: {
     name: 'Aperture Shift',
     price: 6,
-    summary: 'Rail crossings shift the disc 2 rows against gravity at the same angle → +20 chips.',
+    summary:
+      'Rail crossings shift the PLONK 2 rows against gravity at the same angle → +20 PLONKS.',
     params: { rows: 2, chips: 20, plonkMultMilli: 250 },
   },
   goldNotchMitosis: {
     name: 'Gold-Notch Mitosis',
     price: 6,
-    summary: 'Gold-notch critical drops launch 1 extra fanned disc.',
+    summary: 'Gold-notch critical drops launch 1 extra fanned PLONK.',
     params: { extraDiscs: 1 },
   },
   prismCascade: {
@@ -164,19 +165,20 @@ export const RELICS = {
   billiardResonance: {
     name: 'Billiard Resonance',
     price: 6,
-    summary: 'Mid-air disc collisions award +40 chips and +0.35 mult.',
+    summary: 'Mid-air PLONK collisions award +40 PLONKS and +0.35 mult.',
     params: { chips: 40, multMilli: 350, cooldownTicks: 12 },
   },
   chorusEffect: {
     name: 'Chorus Effect',
     price: 7,
-    summary: 'While 2+ discs are active, every peg contact gains +0.20 mult per extra active disc.',
+    summary:
+      'While 2+ PLONKS are active, every peg contact gains +0.20 mult per extra active PLONK.',
     params: { multPerExtraMilli: 200, plonkChipsPerExtra: 25 },
   },
   sympatheticBins: {
     name: 'Sympathetic Bins',
     price: 8,
-    summary: 'When 2+ discs land in the same bin in one drop, that bin pays its effect again.',
+    summary: 'When 2+ PLONKS land in the same bin in one drop, that bin pays its effect again.',
     params: { plonkMultMilli: 750 },
   },
   // Positional cards: they read the gallery itself (rules/gallery.ts). Blue reads left to right,
@@ -215,7 +217,7 @@ export const RELICS = {
     callout: 'TWIN!',
     era: '1898–1967',
     summary:
-      'SURREALISM: Every time a chip flips on the band, it splits into both a blue and a red twin.',
+      'SURREALISM: Every time a PLONK flips on the band, it splits into both a blue and a red twin.',
     params: {},
   },
   savantDali: {
@@ -239,7 +241,7 @@ export const RELICS = {
     callout: 'WARP!',
     era: '1898–1972',
     summary:
-      'TESSELLATION: The first time a chip lands in a slot, it warps back to the top for a second full drop.',
+      'TESSELLATION: The first time a PLONK lands in a slot, it warps back to the top for a second full drop.',
     params: {},
   },
   savantChirico: {
@@ -251,7 +253,7 @@ export const RELICS = {
     callout: 'MIRROR!',
     era: '1888–1978',
     summary:
-      'METAPHYSICAL: Every peg a chip hits also fires the mirror peg on the opposite side of the board.',
+      'METAPHYSICAL: Every peg a PLONK hits also fires the mirror peg on the opposite side of the board.',
     params: { blueChips: 24, redMultMilli: 400 },
   },
   savantMiro: {
@@ -263,7 +265,7 @@ export const RELICS = {
     callout: '★ WEB!',
     era: '1893–1983',
     summary:
-      'Link the first 6 different pegs hit each drop. From the 3rd link, each hit on a linked peg pays +25 chips and +0.25 mult per link.',
+      'Link the first 6 different pegs hit each drop. From the 3rd link, each hit on a linked peg pays +25 PLONKS and +0.25 mult per link.',
     params: { minLinks: 3, maxLinks: 6, chipsPerLink: 25, multPerLinkMilli: 250 },
   },
   savantMobius: {
@@ -298,7 +300,7 @@ export const RELICS = {
     callout: 'CENTER COUNT',
     era: '1822–1911',
     summary:
-      'Chips fork twice. Count landings in slots 3 and 4, top and bottom, across the round. Multiply the closing drop’s mult by that count (minimum ×1).',
+      'PLONKS fork twice. Count landings in slots 3 and 4, top and bottom, across the round. Multiply the closing drop’s mult by that count (minimum ×1).',
     params: { generations: 2, firstSlot: 3, lastSlot: 4 },
   },
 } as const satisfies Record<string, RelicDef>;

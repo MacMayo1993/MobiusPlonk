@@ -14,7 +14,7 @@ export function contributionsBody(round: RoundContributions): HTMLElement {
     const item = el('li');
     const detail = [];
     if (r.hits) detail.push(r.hits === 1 ? '1 trigger' : score(r.hits) + ' triggers');
-    if (r.chips) detail.push(signedScore(r.chips) + ' chips');
+    if (r.chips) detail.push(signedScore(r.chips) + ' PLONKS');
     if (r.multMilli)
       detail.push((r.multMilli < 0 ? '−' : '+') + formatMilli(Math.abs(r.multMilli)) + ' mult');
     if (r.cash) detail.push((r.cash < 0 ? '−' : '+') + '$' + score(Math.abs(r.cash)));
@@ -22,7 +22,7 @@ export function contributionsBody(round: RoundContributions): HTMLElement {
     if (r.biggestBin) {
       const { row, slot, before, after } = r.biggestBin;
       detail.push(
-        `Biggest hit · ${row} slot ${slot} · ${score(before)} → ${score(after)} drop points`,
+        `Biggest hit · ${row} slot ${slot} · ${score(before)} → ${score(after)} drop PLONKS`,
       );
     }
     if (detail.length) item.append(el('small', '', detail.join(' · ')));

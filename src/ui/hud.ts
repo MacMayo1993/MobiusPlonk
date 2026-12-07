@@ -116,7 +116,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
     node.append(el('small', 'tally-label sr-only', label), value);
     return value;
   };
-  const chips = cell('tally-chips', 'Chips');
+  const chips = cell('tally-chips', 'PLONKS');
   const mult = cell('tally-mult', 'Mult');
   const payout = cell('tally-payout', 'Payout');
   const payoutLabel = payout.previousElementSibling!;
@@ -467,7 +467,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       const sign = takes && exact !== '0' ? 'minus ' : '';
       strip.setAttribute(
         'aria-label',
-        `Chips ${score(tally.chips)}, multiplier ${formatMilli(tally.multMilli)}, ${model.nega ? 'negadisc' : 'payout'} ${sign}${exact}`,
+        `PLONKS ${score(tally.chips)}, multiplier ${formatMilli(tally.multMilli)}, ${model.nega ? 'nega-PLONK' : 'payout'} ${sign}${exact}`,
       );
       // On a narrow toolbar use shorter figures when the full equation would crowd Skip.
       const longEquation =
@@ -482,7 +482,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
         payout.dataset.short = shortNumber.format(takes && net !== 0 ? -Math.abs(net) : net);
       }
       strip.classList.toggle('is-nega', takes);
-      payoutLabel.textContent = model.nega ? 'Negadisc' : 'Payout';
+      payoutLabel.textContent = model.nega ? 'Nega-PLONK' : 'Payout';
 
       const key = model.relics.map((relic) => relic.id).join();
       if (key !== relicKey) {

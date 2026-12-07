@@ -140,12 +140,12 @@ function steps(colours: TutorialColours): Step[] {
             text(30, 40, 'blue', COBALT) +
             `<path d="M210 100V50" stroke="${VERMILION}" stroke-width="2"/><path d="M205 56L210 48L215 56" fill="none" stroke="${VERMILION}" stroke-width="2"/>` +
             text(210, 112, 'red', VERMILION),
-          'A blue disc falls to the bottom bins while a red disc rises to the top bins.',
+          'A blue PLONK falls to the bottom bins while a red PLONK rises to the top bins.',
         ),
     },
     {
       title: 'Go off the side to switch',
-      text: `Cross a side rail to flip faces. Earn +${crossChips} chips and +${crossMult} multiplier.`,
+      text: `Cross a side rail to flip faces. Earn +${crossChips} PLONKS and +${crossMult} multiplier.`,
       figure: () =>
         figure(
           board() +
@@ -153,23 +153,23 @@ function steps(colours: TutorialColours): Step[] {
             `<path d="M58 70 C20 70 20 4 120 4 C220 4 220 70 182 70" fill="none" stroke="${MUTED}" stroke-dasharray="3 3"/>` +
             `<g>${disc(0)}${motion('M110 30 L80 60 L58 70 C20 70 20 4 120 4 C220 4 220 70 182 70', 3.6, 'keyPoints="0;1" keyTimes="0;1" calcMode="linear"')}<animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.5;0.5;1" dur="3.6s" repeatCount="indefinite"/></g>` +
             `<g opacity="0">${disc(1)}${motion('M110 30 L80 60 L58 70 C20 70 20 4 120 4 C220 4 220 70 182 70', 3.6)}<animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.5;0.5;1" dur="3.6s" repeatCount="indefinite"/></g>` +
-            text(120, 146, `+${crossChips} chips  +${crossMult} mult`, GOLD),
-          'A blue disc leaves through the left rail, rides round the back and returns through the right rail as a red disc.',
+            text(120, 146, `+${crossChips} PLONKS  +${crossMult} mult`, GOLD),
+          'A blue PLONK leaves through the left rail, rides round the back and returns through the right rail as a red PLONK.',
         ),
     },
     {
-      title: 'Chips × multiplier',
-      text: `Blue hits add ${chips} chips. Red hits add ${mult} multiplier. Score = chips × multiplier.`,
+      title: 'PLONKS × multiplier',
+      text: `Blue hits add ${chips} PLONKS. Red hits add ${mult} multiplier. Score = PLONKS × multiplier.`,
       figure: () =>
         figure(
           `<circle cx="50" cy="40" r="6" fill="${STEEL}"/>` +
             `<g>${disc(0, 36, 26)}<animateTransform attributeName="transform" type="translate" values="0 0;8 6;0 0" dur="1.6s" repeatCount="indefinite"/></g>` +
-            text(50, 62, `+${chips} chips`, COBALT) +
+            text(50, 62, `+${chips} PLONKS`, COBALT) +
             `<circle cx="190" cy="40" r="6" fill="${STEEL}"/>` +
             `<g>${disc(1, 204, 54)}<animateTransform attributeName="transform" type="translate" values="0 0;-8 -6;0 0" dur="1.6s" repeatCount="indefinite"/></g>` +
             text(190, 70, `+${mult} mult`, VERMILION) +
             `<rect x="14" y="92" width="64" height="40" rx="5" fill="none" stroke="${MUTED}"/>` +
-            text(46, 106, 'Chips', MUTED, 8) +
+            text(46, 106, 'PLONKS', MUTED, 8) +
             text(46, 124, '40', COBALT, 14) +
             text(88, 118, '×', MUTED, 12) +
             `<rect x="98" y="92" width="56" height="40" rx="5" fill="none" stroke="${MUTED}"/>` +
@@ -179,12 +179,12 @@ function steps(colours: TutorialColours): Step[] {
             `<rect x="174" y="92" width="56" height="40" rx="5" fill="${GOLD}"/>` +
             text(202, 106, 'Pays', BOARD, 8) +
             text(202, 124, '100', BOARD, 14),
-          'A blue disc hitting a peg adds chips and a red disc adds multiplier; 40 chips times 2.50 pays 100.',
+          'A blue PLONK hitting a peg adds PLONKS and a red PLONK adds multiplier; 40 PLONKS times 2.50 pays 100.',
         ),
     },
     {
       title: 'Where it lands',
-      text: 'Land in a bin to gain chips, multiplier, or cash.',
+      text: 'Land in a bin to gain PLONKS, multiplier, or cash.',
       figure: () =>
         figure(
           bins
@@ -202,26 +202,26 @@ function steps(colours: TutorialColours): Step[] {
             })
             .join('') +
             `<g>${disc(0)}${motion('M90 10 L82 40 L96 70 L88 108', 2.4, 'fill="freeze"')}</g>` +
-            text(120, 142, 'chips × multiplier, then the bin', MUTED, 8),
-          'A disc falls into one of six bins labelled with what each adds.',
+            text(120, 142, 'PLONKS × multiplier, then the bin', MUTED, 8),
+          'A PLONK falls into one of six bins labelled with what each adds.',
         ),
     },
     {
       title: 'Aim with the meter',
-      text: 'Press Drop, Space, or tap the board. Hit the gold notch for an extra disc.',
+      text: 'Press Drop, Space, or tap the board. Hit the gold notch for an extra PLONK.',
       figure: () =>
         figure(
           `<rect x="20" y="60" width="200" height="30" rx="6" fill="none" stroke="${MUTED}"/>` +
             `<rect x="70" y="61" width="14" height="28" fill="${GOLD}"/>` +
-            text(77, 104, '+1 disc', GOLD, 8) +
+            text(77, 104, '+1 PLONK', GOLD, 8) +
             `<g>${disc(0, 0, 75, 8)}${motion('M28 0 L212 0 L28 0', 3)}</g>` +
             text(120, 40, 'stop it where you want it to fall', MUTED, 8),
-          'A disc sweeps back and forth over the gold notch.',
+          'A PLONK sweeps back and forth over the gold notch.',
         ),
     },
     {
       title: 'Parts build your engine',
-      text: 'Install parts between rounds to boost chips or multiplier.',
+      text: 'Install parts between rounds to boost PLONKS or multiplier.',
       figure: () =>
         shelf([
           { id: 'mint', caption: lead(PARTS.mint.summary) },

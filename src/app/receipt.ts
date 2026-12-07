@@ -224,7 +224,7 @@ const signed = (n: number, text: string): string => `${n < 0 ? '−' : '+'}${tex
 
 function summary(chips: number, mult: number, factor: number, cash: number): string {
   const parts: string[] = [];
-  if (chips !== 0) parts.push(signed(chips, `${Math.abs(chips).toLocaleString('en-US')} chips`));
+  if (chips !== 0) parts.push(signed(chips, `${Math.abs(chips).toLocaleString('en-US')} PLONKS`));
   if (mult !== 0) parts.push(signed(mult, `${formatMilli(Math.abs(mult))} mult`));
   if (factor !== MILLI) parts.push(`×${formatMilli(factor)}`);
   if (cash !== 0) parts.push(signed(cash, `$${Math.abs(cash)}`));

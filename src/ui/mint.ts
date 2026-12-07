@@ -239,7 +239,7 @@ export function mountMint(handlers: MintHandlers): MintView {
   const bottom = el('div', 'mint-bottom');
   const rack = el('div', 'rack');
   rack.setAttribute('role', 'group');
-  rack.setAttribute('aria-label', 'Chip rack');
+  rack.setAttribute('aria-label', 'PLONK rack');
   const buyChip = button('', 'mint-action mint-buy', () => handlers.onBuyChip());
   const buyLabel = el('span', 'mint-action-label', 'Buy');
   const buyPrice = el('span', 'mint-action-detail');
@@ -350,7 +350,7 @@ export function mountMint(handlers: MintHandlers): MintView {
     mergeDetail.replaceChildren(quote ? priceTag(quote.price) : '—');
     mergeBest.title = quote
       ? `Merge into ${quote.target} for ${quote.price} brass`
-      : 'Merge two matching chips';
+      : 'Merge two matching PLONKS';
     mergeBest.setAttribute('aria-label', mergeBest.title);
     slotNodes.forEach((node, i) => {
       node.classList.toggle('is-target', !!quote?.affordable && from !== null && canMerge(from, i));

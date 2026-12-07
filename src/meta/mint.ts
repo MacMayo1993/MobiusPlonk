@@ -558,7 +558,7 @@ function drop(state: MintState, slot: number, now: number): MintStepResult {
   const tier = state.rack[slot];
   if (tier === undefined || tier === null) return reject(state, 'That slot is empty');
   if (!Number.isSafeInteger(now) || now < 0) return reject(state, 'Bad time');
-  if ((state.readyAt[slot] ?? 0) > now) return reject(state, 'Chip is cooling');
+  if ((state.readyAt[slot] ?? 0) > now) return reject(state, 'PLONK is cooling');
   const cabinet = cabinetById(state.cabinetId);
   if (!cabinet) return reject(state, 'Unknown cabinet');
   const boost = activeMintBoost(state, now);
@@ -601,8 +601,8 @@ function merge(state: MintState, from: number, to: number, expectedTier?: number
   const a = state.rack[from];
   const b = state.rack[to];
   if (from === to || a === undefined || b === undefined || a === null || b === null)
-    return reject(state, 'Pick two chips');
-  if (a !== b) return reject(state, 'Only chips of the same tier merge');
+    return reject(state, 'Pick two PLONKS');
+  if (a !== b) return reject(state, 'Only PLONKS of the same tier merge');
   if (expectedTier !== undefined && a !== expectedTier)
     return reject(state, 'Rack changed. Choose the pair again.');
   const next = a + 1;
@@ -666,9 +666,9 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
     case 'queueChip': {
       const { slot, now } = command;
       if (state.rack[slot] == null || !Number.isSafeInteger(now) || now < 0)
-        return reject(state, 'Choose a cooling chip');
+        return reject(state, 'Choose a cooling PLONK');
       if (state.queuedSlot === slot) return { state: { ...state, queuedSlot: null } };
-      if ((state.readyAt[slot] ?? 0) <= now) return reject(state, 'Chip is ready');
+      if ((state.readyAt[slot] ?? 0) <= now) return reject(state, 'PLONK is ready');
       return { state: { ...state, queuedSlot: slot } };
     }
     case 'landChip': {
@@ -720,7 +720,7 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
     }
     case 'buyStamp': {
       const price = SEAL_SHOP.stampPrices[state.stampLevel];
-      if (price === undefined) return reject(state, 'Disc stamp is fully upgraded');
+      if (price === undefined) return reject(state, 'PLONK stamp is fully upgraded');
       if (price > state.seals) return reject(state, 'Not enough seals');
       return { state: { ...state, seals: state.seals - price, stampLevel: state.stampLevel + 1 } };
     }
@@ -890,7 +890,7 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
     }
     case 'buyChip': {
       const slot = state.rack.indexOf(null);
-      if (slot < 0) return reject(state, 'The rack is full. Merge chips or buy a slot.');
+      if (slot < 0) return reject(state, 'The rack is full. Merge PLONKS or buy a slot.');
       const paid = spend(state, chipPrice(state));
       if (!paid) return reject(state, 'Not enough brass');
       const rack = [...state.rack];

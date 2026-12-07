@@ -138,7 +138,7 @@ export function ruleBadge(
   if (rule === 'parityAudit') {
     return {
       label: audited ? 'Audit passed' : 'Cross for full pay',
-      detail: 'A drop where no disc crossed a rail pays half.',
+      detail: 'A drop where no PLONK crossed a rail pays half.',
       state: audited === null ? 'neutral' : audited ? 'ok' : 'warn',
     };
   }
@@ -525,8 +525,8 @@ export function workshopModel(
 const BOSS_HINTS: Record<Exclude<BossId, 'auditor'>, string> = {
   customsHouse: 'Watch the toll notches. The opposite rail always pays.',
   seamstress:
-    'Dead Seam zeroes crossings: build chips and multiplier on parts and bins before round 5.',
-  blank: 'Dull Steel halves plain pegs: more parts, and stamps on the pegs discs hit most.',
+    'Dead Seam zeroes crossings: build PLONKS and multiplier on parts and bins before round 5.',
+  blank: 'Dull Steel halves plain pegs: more parts, and stamps on the pegs PLONKS hit most.',
   leechKing:
     'Double Drain doubles every hazard. A Quotient Peg turns hazards beside it into gains.',
   tyrant: 'Red Sweep crowds the meter: a Steady Hand slows it and a Gilded Notch widens the gold.',
@@ -543,7 +543,7 @@ export function hintFor(run: RunState): string {
     return `${BOSSES.auditor.name} halves drops without a rail crossing. Aim near an edge or install a Seam Magnet.`;
   }
   if (crossingRate < 0.5) {
-    return 'Crossings flip a disc and add chips and multiplier. Edge chutes and Seam Magnets send discs through the rails.';
+    return 'Crossings flip a PLONK and add PLONKS and multiplier. Edge chutes and Seam Magnets send PLONKS through the rails.';
   }
   if (run.relics.length === 0) {
     return 'Relics act on every drop for the rest of the run. A Twisted Ribbon makes each crossing worth far more.';
