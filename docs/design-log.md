@@ -4,6 +4,18 @@ Decisions that change or settle something in the design document
 ([GDD v0.1](Mobius_Plonk_Game_Design.pdf)). Newest first. The code follows this log where the
 two disagree.
 
+## 2026-12-07
+
+### The gallery reads both ways (rules 0.35.0)
+
+The gallery is an ordered row of frames. A blue chip reads it left to right and a red chip right to left: when several cards answer the same peg hit, crossing, landing or launch, they pay one after another in that order, using the face the chip has at that moment. Settlement (card stamps and end-of-drop cards) reads in the direction of the last chip to land. This replaces “left to right at settlement” from rules 0.33.0. Because adding mult and multiplying it do not commute, +mult before ×mult pays more than the other way round, so the same two cards can pay differently on blue and red.
+
+Cards can be rearranged freely while aiming, in the workshop and while placing, and lock when a drop launches. Drag a card along the rail, long-press it and tap another to trade places, or use Enter and Shift+arrows. Rearranging costs nothing and takes no undo step; undoing a sale puts the card back in its old frame. Brass end caps show the reading direction (blue › on the left bracket, red ‹ on the right), and during playback the cards answering one event light in reading order. The receipt tags each card’s line with its frame and how often it was read each way.
+
+Four relics use position. Frontispiece (Common, $5) gives +0.40 mult when read first on a landing. Colophon (Epic, $8) gives ×1.25 mult when read last on a landing. Hinge (Uncommon, $6) gives +0.15 mult for each card that paid before it on the same event. Ditto Mark (Rare, $7) repeats what the card read just before it paid: its left neighbour on blue, its right on red. Ditto Mark and Hinge listen to every reading rather than an event of their own.
+
+Galton’s closing check (rules 0.34.0) now runs the settlement once without committing it to see whether the drop clears the quota, so the check sees the same order the drop will pay in.
+
 ## 2026-12-06
 
 ### Möbius flips and Galton’s center count (rules 0.34.0)
