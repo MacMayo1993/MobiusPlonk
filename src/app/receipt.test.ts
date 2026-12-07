@@ -5,6 +5,7 @@ import {
   deriveSeed,
   PARTS,
   simulateDrop,
+  STAMPS,
   STARTER_CABINET as cabinet,
   START_TALLY,
   type DropInput,
@@ -33,12 +34,12 @@ const placements = new Map<number, PartId>([
   [at(5, 1).id, 'mint'],
 ]);
 const stamps = new Map<number, StampId>([
-  [at(1, 2).id, 'gilt'],
-  [at(2, 2).id, 'foil'],
-  [at(3, 3).id, 'echoSeal'],
-  [at(5, 1).id, 'goldLeaf'],
-  [at(6, 0).id, 'steel'],
-  [at(4, 2).id, 'lacquer'],
+  [at(1, 2).id, 'abstract'],
+  [at(2, 2).id, 'euclidean'],
+  [at(3, 3).id, 'fractal'],
+  [at(5, 1).id, 'renaissance'],
+  [at(6, 0).id, 'minimalist'],
+  [at(4, 2).id, 'surreal'],
 ]);
 const input = (seed: number): DropInput => ({
   cabinet,
@@ -81,7 +82,7 @@ describe('drop receipt', () => {
       const drop = simulateDrop({
         ...input(seed),
         relics: ['brassResonance', 'chorusEffect'],
-        cardStamps: { chorusEffect: 'foil' },
+        cardStamps: { chorusEffect: 'euclidean' },
       });
       const reads = drop.ledger.filter((e) => e.kind === 'relic' && e.relic === 'brassResonance');
       const line = dropReceipt(drop, partAt).lines.find(
@@ -107,7 +108,13 @@ describe('drop receipt', () => {
       for (const line of dropReceipt(simulateDrop(input(seed)), partAt).lines)
         ids.add(line.source.id);
     }
-    for (const id of ['stamp:gilt', 'stamp:foil', 'part:scalingCore', 'part:echoChamber', 'plain'])
+    for (const id of [
+      'stamp:abstract',
+      'stamp:euclidean',
+      'part:scalingCore',
+      'part:echoChamber',
+      'plain',
+    ])
       expect(ids).toContain(id);
   });
 
@@ -121,12 +128,12 @@ describe('drop receipt', () => {
     if (receipt.payout > 0) expect(receipt.lines[0]!.worth).toBeGreaterThan(0);
   });
 
-  it('credits Gold Leaf and Mint separately for every hit', () => {
+  it('credits Renaissance and Mint separately for every hit', () => {
     const all = new Map<number, PartId>(pegs.map((p) => [p.id, 'mint']));
     const drop = simulateDrop({
       cabinet,
       placements: all,
-      stamps: new Map(pegs.map((p) => [p.id, 'goldLeaf' as StampId])),
+      stamps: new Map(pegs.map((p) => [p.id, 'renaissance' as StampId])),
       x: cabinet.width / 2,
       discs: 2,
       seed: 0,
@@ -134,9 +141,12 @@ describe('drop receipt', () => {
     const contacts = drop.ledger.filter((e) => e.kind === 'contact');
     expect(contacts.length).toBeGreaterThan(new Set(contacts.map((e) => e.pegId)).size);
     const receipt = dropReceipt(drop, (id) => all.get(id));
-    const leaf = receipt.lines.find((l) => l.source.id === 'stamp:goldLeaf')!;
+    const leaf = receipt.lines.find((l) => l.source.id === 'stamp:renaissance')!;
     const mint = receipt.lines.find((l) => l.source.id === 'part:mint')!;
-    expect(leaf.cash).toBe(contacts.length);
+    const { cash, rebornCash } = STAMPS.renaissance.params;
+    expect(leaf.cash).toBe(
+      contacts.reduce((sum, e) => sum + (e.face === 1 ? rebornCash : cash), 0),
+    );
     expect(mint.cash).toBe(contacts.length * PARTS.mint.params.cash);
     const contactCash = contacts.reduce((sum, e) => sum + e.cash, 0);
     expect(mint.cash).toBe(contactCash - leaf.cash);
@@ -168,7 +178,7 @@ describe('drop receipt', () => {
     ).toBe('+35 chips · +0.40 mult · ×1.25 · +$1');
     expect(opsText([{ kind: 'addChips', chips: -20 }])).toBe('−20 chips');
     const drop = simulateDrop(input(1));
-    const gilt = drop.ledger.find((e) => e.kind === 'contact' && e.stamp === 'gilt');
-    if (gilt) expect(describeEvent(gilt, partAt)!.multiplies).toBe(true);
+    const abstract = drop.ledger.find((e) => e.kind === 'contact' && e.stamp === 'abstract');
+    if (abstract) expect(describeEvent(abstract, partAt)!.multiplies).toBe(true);
   });
 });

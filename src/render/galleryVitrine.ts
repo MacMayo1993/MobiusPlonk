@@ -27,7 +27,7 @@ import { createMiroWeb } from './fx/miroWeb.ts';
 
 export interface GalleryVitrine {
   readonly root: THREE.Group;
-  /** Fit the owned cards to the six standard frames, or seven with Annex. */
+  /** Fit the owned cards to the six standard frames, or seven with Non-Euclidean. */
   setRelics(relics: readonly RelicId[], stamps?: CardStamps): void;
   /** Hit-test the visible gallery frames at the current board zoom. */
   relicAt(event: MouseEvent): RelicId | null;

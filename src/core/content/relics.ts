@@ -311,7 +311,7 @@ export function relicSaleValue(id: RelicId): number {
 
 export type CardStamps = Partial<Record<RelicId, StampId>>;
 export function galleryCapacity(stamps: CardStamps = {}): number {
-  return GALLERY_SLOTS + Number(Object.values(stamps).includes('negative'));
+  return GALLERY_SLOTS + Number(Object.values(stamps).includes('nonEuclidean'));
 }
 export function cardStampBlock(
   owned: readonly RelicId[],
@@ -321,10 +321,10 @@ export function cardStampBlock(
 ): string | undefined {
   if (!owned.includes(id)) return 'Card not owned';
   if (stamps[id] === stamp) return 'Already stamped';
-  if (stamp === 'negative' && galleryCapacity(stamps) > GALLERY_SLOTS)
-    return 'Annex already fitted';
-  if (stamps[id] === 'negative' && owned.length > GALLERY_SLOTS)
-    return 'Sell a card before replacing Annex';
+  if (stamp === 'nonEuclidean' && galleryCapacity(stamps) > GALLERY_SLOTS)
+    return 'Non-Euclidean already fitted';
+  if (stamps[id] === 'nonEuclidean' && owned.length > GALLERY_SLOTS)
+    return 'Sell a card before replacing Non-Euclidean';
   return undefined;
 }
 export function relicPurchaseBlock(

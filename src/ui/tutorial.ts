@@ -241,12 +241,12 @@ function steps(colours: TutorialColours): Step[] {
     },
     {
       title: 'Stamps',
-      text: 'Stamp any peg. The stamp stays when you swap its part.',
+      text: 'Stamp any peg with a style of art or mathematics. It stays when you swap the part.',
       figure: () =>
         shelf([
-          { id: 'foil', caption: lead(STAMPS.foil.summary) },
-          { id: 'gilt', caption: lead(STAMPS.gilt.summary) },
-          { id: 'steel', caption: 'Pays when discs miss it' },
+          { id: 'euclidean', caption: '+40 PLONKS before the twist' },
+          { id: 'abstract', caption: '×1.35 mult on a bare peg' },
+          { id: 'minimalist', caption: 'Pays when PLONKS go round it' },
         ]),
     },
     {

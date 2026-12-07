@@ -5,7 +5,7 @@ import { STAMP_COLORS } from '../palette.ts';
 /**
  * Animated glowing dashed seal rings lying just above the smoked glass around stamped pegs
  * (inspired by arcade bumper rings, tuned to PLÖNK's horological brass-and-glass aesthetic).
- * Drawn in a single instanced shader pass; Echo Seal cycles smoothly through a
+ * Drawn in a single instanced shader pass; Fractal cycles smoothly through a
  * rainbow around the dashes, while the other five stamps glow in their metal hue.
  */
 export interface SealRings {
@@ -49,7 +49,7 @@ const FRAGMENT = /* glsl */ `
     float t = time * 0.55 + vInfo.z;
     float angle = atan(vUv.y, vUv.x);
 
-    // Outer rotating dashed seal ring (12 dashes standard, 8 heavier lugs for Steel).
+    // Outer rotating dashed seal ring (12 dashes standard, 8 heavier lugs for Minimalist).
     float segments = mix(12.0, 8.0, step(1.5, style) * step(style, 2.5));
     float spin = angle - t * mix(1.0, 1.35, step(0.5, style) * step(style, 1.5));
     float cell = fract(spin * segments / 6.2831853);
@@ -61,7 +61,7 @@ const FRAGMENT = /* glsl */ `
     float innerHair = (1.0 - smoothstep(0.0, 0.032, abs(d - 0.58))) * 0.48;
     float aura = (1.0 - smoothstep(0.52, 0.98, d)) * smoothstep(0.42, 0.64, d) * 0.36;
 
-    // Echo Seal gets a subtle outer ghost ring; Gilt gets fine 8-point radial ticks.
+    // Fractal gets a subtle outer ghost ring; Abstract gets fine 8-point radial ticks.
     float echoOuter = step(0.5, style) * step(style, 1.5) *
       (1.0 - smoothstep(0.0, 0.028, abs(d - 0.93))) * 0.55;
     float giltTicks = step(2.5, style) * step(style, 3.5) *
@@ -101,13 +101,13 @@ const FRAGMENT = /* glsl */ `
 `;
 
 const STAMP_STYLE: Record<StampId, number> = {
-  negative: 0, // Card only.
-  foil: 0,
-  lacquer: 4,
-  goldLeaf: 5,
-  echoSeal: 1,
-  steel: 2,
-  gilt: 3,
+  nonEuclidean: 0, // Card only.
+  euclidean: 0,
+  surreal: 4,
+  renaissance: 5,
+  fractal: 1,
+  minimalist: 2,
+  abstract: 3,
 };
 
 export function createSealRings(positions: readonly THREE.Vector3[], capRadius: number): SealRings {

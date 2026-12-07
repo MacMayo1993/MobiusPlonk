@@ -236,7 +236,7 @@ function stampCard(id: StampId, cash: number, note?: string): CardModel {
     id,
     name: stamp.name,
     summary:
-      id === 'negative'
+      id === 'nonEuclidean'
         ? CARD_STAMP_EFFECT[id]
         : `Peg: ${stamp.summary} Card: ${CARD_STAMP_EFFECT[id]}`,
     price: stamp.price,
@@ -399,7 +399,7 @@ export function workshopModel(
       id,
       run.cash,
       busyNote ??
-        (id === 'negative' &&
+        (id === 'nonEuclidean' &&
         !run.relics.some((relic) => !cardStampBlock(run.relics, run.cardStamps, relic, id))
           ? 'Needs an eligible card'
           : undefined),
@@ -426,14 +426,16 @@ export function workshopModel(
   if (pending?.source === 'stamp') {
     const { stamp, price } = pending;
     const stamps = stampMap(run.stamps);
-    const pegs = stamp === 'negative' ? [] : buildPegs(cabinet);
+    const pegs = stamp === 'nonEuclidean' ? [] : buildPegs(cabinet);
     placing = {
       id: stamp,
       name: STAMPS[stamp].name,
       colour: css(STAMP_COLORS[stamp]),
       priceLabel: `${money(price)}, paid when struck`,
       hint:
-        stamp === 'negative' ? 'Tap an owned gallery card.' : 'Tap a peg or an owned gallery card.',
+        stamp === 'nonEuclidean'
+          ? 'Tap an owned gallery card.'
+          : 'Tap a peg or an owned gallery card.',
       sockets: pegs.map((peg) => {
         const last = pegs.filter((p) => p.row === peg.row).length;
         const where = `Row ${peg.row + 1}, peg ${peg.col + 1} of ${last}`;

@@ -399,7 +399,7 @@ function allStampEntries(): IndexEntry[] {
     kindLabel: 'Stamp',
     name: STAMPS[id].name,
     summary:
-      id === 'negative'
+      id === 'nonEuclidean'
         ? CARD_STAMP_EFFECT[id]
         : `Peg: ${STAMPS[id].summary} Card: ${CARD_STAMP_EFFECT[id]}`,
     price: STAMPS[id].price,

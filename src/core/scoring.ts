@@ -50,6 +50,21 @@ export function applyOp(tally: Tally, op: ScoreOp): Tally {
 }
 
 /**
+ * An operation at `milli` thousandths of its size (Fractal): sums scale, and a multiplier scales
+ * its distance from ×1, so ×2 at half size is ×1.5. Rounded half up.
+ */
+export function scaleOp(op: ScoreOp, milli: number): ScoreOp {
+  switch (op.kind) {
+    case 'addChips':
+      return { kind: 'addChips', chips: mulMilli(op.chips, milli) };
+    case 'addMult':
+      return { kind: 'addMult', milli: mulMilli(op.milli, milli) };
+    case 'mulMult':
+      return { kind: 'mulMult', factorMilli: MILLI + mulMilli(op.factorMilli - MILLI, milli) };
+  }
+}
+
+/**
  * A gain turned into the matching loss, for a dark negadisc: +chips and +mult become −chips and
  * −mult, and a multiplier above 1 divides instead. Losses (hazards) stay losses.
  */

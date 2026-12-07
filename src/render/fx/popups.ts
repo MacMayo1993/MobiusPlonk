@@ -60,7 +60,7 @@ export function formatBoardTotal(absAmount: number): string {
   return absAmount >= 10_000 ? formatSci(absAmount, 2) : absAmount.toLocaleString('en-US');
 }
 
-/** Keep operation order and thousandth precision when an Echo Seal repeats a compound reward. */
+/** Keep operation order and thousandth precision when a Fractal repeats a compound reward. */
 export function stampRewardText(ops: readonly ScoreOp[], cash: number): string {
   const terms: string[] = [];
   const signed = (n: number) => (n < 0 ? '−' : '+');

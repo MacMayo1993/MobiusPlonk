@@ -55,13 +55,13 @@ export const SHOP_CATEGORY_WEIGHTS = {
 export const STAMPED_PART_CHANCE = 0.28;
 
 const STAMP_WEIGHTS: Record<StampId, number> = {
-  negative: 4,
-  foil: 26,
-  lacquer: 24,
-  goldLeaf: 20,
-  steel: 14,
-  echoSeal: 10,
-  gilt: 6,
+  nonEuclidean: 4,
+  euclidean: 26,
+  surreal: 24,
+  renaissance: 20,
+  minimalist: 14,
+  fractal: 10,
+  abstract: 6,
 };
 
 function pickStamp(rng: Rng, pool: readonly StampId[]): StampId {

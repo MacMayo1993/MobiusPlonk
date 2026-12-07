@@ -829,13 +829,13 @@ function main(): void {
   const socketsOf = (item: Placing, pegId: number): number[] | null =>
     item.part
       ? socketsFor(cabinet, item.part, pegId)
-      : item.stamp !== 'negative' && pegs[pegId]
+      : item.stamp !== 'nonEuclidean' && pegs[pegId]
         ? [pegId]
         : null;
   const candidatesOf = (item: Placing): number[] =>
     item.part
       ? candidateSockets(cabinet, item.part)
-      : item.stamp === 'negative'
+      : item.stamp === 'nonEuclidean'
         ? []
         : pegs.map((peg) => peg.id);
   const shownStamps = (): Map<number, StampId> =>

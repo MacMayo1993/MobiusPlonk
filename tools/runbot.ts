@@ -314,8 +314,8 @@ function workshop(
       }
     } else if (offer.kind === 'stamp') {
       const stamped = new Set((state.stamps ?? []).map((s) => s.pegId));
-      // Steel pays where discs do not go: the quietest peg; the rest go where discs go.
-      const order = offer.stamp === 'steel' ? [...busiest].reverse() : busiest;
+      // Minimalist pays where PLONKS do not go: the quietest peg; the rest go where they go.
+      const order = offer.stamp === 'minimalist' ? [...busiest].reverse() : busiest;
       const target = order.find((id) => !stamped.has(id)) ?? rng.int(pegs.length);
       const bought = buy(state, i);
       if (!bought) continue;

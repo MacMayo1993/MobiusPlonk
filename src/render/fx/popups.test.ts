@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { darken, splitStampReward, type ScoreOp } from '../../core/index.ts';
+import { darken, scaleOp, splitStampReward, type ScoreOp } from '../../core/index.ts';
 import {
   formatBoardChips,
   formatBoardMult,
@@ -29,25 +29,31 @@ describe('board scientific notation formatting', () => {
 });
 
 describe('stamp reward labels', () => {
-  it('shows the copied operations and cash in order, keeping thousandths and repeated factors', () => {
-    const copied: ScoreOp[] = [
+  it('shows a Fractal’s scaled copies in order, keeping thousandths and repeated factors', () => {
+    const own: ScoreOp[] = [
       { kind: 'addChips', chips: 35 },
       { kind: 'mulMult', factorMilli: 1500 },
       { kind: 'mulMult', factorMilli: 1500 },
-      { kind: 'addMult', milli: 125 },
+      { kind: 'addMult', milli: 250 },
     ];
-    const { base, reward } = splitStampReward('echoSeal', [...copied, ...copied], 4);
-    expect(base).toEqual({ ops: copied, cash: 2 });
-    expect(stampRewardText(reward.ops, reward.cash)).toBe(
-      '+35 chips · ×1.50 mult (2×) · +0.125 mult · +$2',
-    );
+    const half = own.map((op) => scaleOp(op, 500));
+    const quarter = own.map((op) => scaleOp(op, 250));
+    const { base, reward } = splitStampReward('fractal', [...own, ...half, ...quarter], 4);
+    expect(base).toEqual({ ops: own, cash: 4 });
+    expect(reward.ops).toEqual([...half, ...quarter]);
+    expect(stampRewardText(half, 0)).toBe('+18 chips · ×1.25 mult (2×) · +0.125 mult');
+  });
+
+  it('gives Renaissance the cash its face earns', () => {
+    expect(splitStampReward('renaissance', [], 5, 0).reward.cash).toBe(1);
+    expect(splitStampReward('renaissance', [], 5, 1).reward.cash).toBe(2);
   });
 
   it('shows the recorded loss or inverse multiplier on a dark hit', () => {
     const chips: ScoreOp = { kind: 'addChips', chips: 30 };
     const factor: ScoreOp = { kind: 'mulMult', factorMilli: 1250 };
     expect(stampRewardText([darken(chips)], 0)).toBe('−30 chips');
-    const { reward } = splitStampReward('gilt', [darken(chips), darken(factor)], 0);
+    const { reward } = splitStampReward('abstract', [darken(chips), darken(factor)], 0);
     expect(stampRewardText(reward.ops, reward.cash)).toBe('×0.80 mult');
   });
 });
