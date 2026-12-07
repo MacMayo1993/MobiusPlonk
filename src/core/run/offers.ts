@@ -51,7 +51,7 @@ export const SHOP_CATEGORY_WEIGHTS = {
   stamp: 10,
 } as const;
 
-/** Chance a Part rolled in the shop arrives with a pre-attached Balatro-style stamp edition. */
+/** Chance a Part rolled in the shop arrives with a pre-attached stamp. */
 export const STAMPED_PART_CHANCE = 0.28;
 
 const STAMP_WEIGHTS: Record<StampId, number> = {
@@ -120,7 +120,7 @@ export function draftOffers(
 /**
  * Unified rerollable shop shelf (`ECONOMY.shopSlots` offers): stamps are rarest, then relics,
  * then parts (weighted by part rarity). Parts have a chance to arrive with a
- * Balatro-style pre-attached stamp edition.
+ * pre-attached stamp.
  */
 export function shopOffers(
   seed: number,

@@ -53,8 +53,8 @@ export type ShopOffer =
   | { readonly kind: 'stamp'; readonly stamp: StampId };
 
 /**
- * Something waiting for a peg: a part drafted (free) or bought (optionally carrying a Balatro-style
- * pre-attached stamp edition), or a standalone stamp bought from the shop. Paid when placed.
+ * Something waiting for a peg: a part drafted (free) or bought (optionally carrying a
+ * pre-attached stamp), or a standalone stamp bought from the shop. Paid when placed.
  */
 export type Pending =
   | {

@@ -88,7 +88,7 @@ Between rounds, the Workshop lets you **draft 1 free part**, **buy up to 2 items
 
 - **Routing & Physics:** _Seam Magnet_, _Vane Magnet_, _Black Hole_, _Wormhole Pair_, _Stitch Pair_, _Turnstile_, _Spring Cup_, _Inverter Gate_, _Brass Bumper_, _Chiral Bumper_, _Ballast_.
 - **Polarity, Copiers & Multipliers:** _Parity Amplifier_, _Möbius Knot_, _Antipode_, _Glass Peg_ (×2 with 1-in-6 shatter risk), _Two-Faced Peg_, _Echo Chamber_, _Relay_, _Tracing Peg_, _Mirror Peg_, _Quotient Peg_ (inverts adjacent Rust/Leech into payouts and blocks Rift corruption), _Shadow Peg_ (×2 on dark discs).
-- **Balatro-Style Permanent Stackers:**
+- **Permanent Stackers:**
   - **Monolith** _(Epic)_ — Starts at `×1.0` mult; permanently gains `+×0.15` every time you install, stamp, or upgrade any peg in the Workshop.
   - **Ouroboros** _(Epic)_ — Starts at `×1.0` mult; permanently gains `+×0.10` for every 5 physical Möbius rail crossings across the run.
   - **Bellows** _(Uncommon)_ — Permanently gains `+12 chips` whenever two chips collide anywhere on the board.
@@ -136,7 +136,7 @@ Above the cabinet sits a 6-frame glass **Gallery Vitrine** (expandable to 7 with
 
 ## 6. Card Index & Unlock Progression
 
-Open **Pause (`‖` / `Esc`) → Card Index** (or **Records → Card Index**) from either the Mint or a Contract run to browse all **99 cards** in a Balatro-style collection grid:
+Open **Pause (`‖` / `Esc`) → Card Index** (or **Records → Card Index**) from either the Mint or a Contract run to browse all **99 cards** in a collection grid:
 
 - Filter by category (**All Cards**, **Parts**, **Relics**, **Discs**, **Stamps**) and rarity (**All**, **Base**, **Common**, **Uncommon**, **Rare**, **Epic**, **Legendary**).
 - Every card lists its base price, full rule text, and progression unlock rule — from **Base Cards** unlocked on Run 1 up through Contract win conditions and Legendary Savant mastery feats.

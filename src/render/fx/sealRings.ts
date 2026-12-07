@@ -5,8 +5,8 @@ import { STAMP_COLORS } from '../palette.ts';
 /**
  * Animated glowing dashed seal rings lying just above the smoked glass around stamped pegs
  * (inspired by arcade bumper rings, tuned to PLÖNK's horological brass-and-glass aesthetic).
- * Drawn in a single instanced shader pass; Echo Seal cycles smoothly through a Balatro-style
- * polychrome rainbow around the dashes, while the other five stamps glow in their metal hue.
+ * Drawn in a single instanced shader pass; Echo Seal cycles smoothly through a
+ * rainbow around the dashes, while the other five stamps glow in their metal hue.
  */
 export interface SealRings {
   readonly root: THREE.Object3D;

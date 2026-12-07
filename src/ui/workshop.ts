@@ -24,10 +24,10 @@ export interface CardModel {
   readonly available: boolean;
   /** Shown instead of the price when unavailable ("Taken", "Sold", "Need $2"). */
   readonly note?: string;
-  /** Pre-attached seal/stamp edition on a shop part (Balatro-style Foil/Holo/Polychrome). */
+  /** Pre-attached seal/stamp edition on a shop part (Foil, Lacquer, Gilt…). */
   readonly edition?: StampId;
   readonly editionName?: string;
-  /** Legendary Savant master metadata (artist portrait Joker card). */
+  /** Legendary Savant master metadata (artist portrait card). */
   readonly tier?: 'savant';
   readonly style?: string;
   readonly shortPerk?: string;
@@ -124,9 +124,9 @@ function fillCardFront(front: HTMLElement, model: FaceModel, priceBadge?: HTMLEl
   const kind = isSavant ? 'Savant' : KIND_LABEL[model.kind];
   const gloss = el('span', 'card-gloss');
   gloss.setAttribute('aria-hidden', 'true');
-  const rail = el('span', 'joker-rail', kind.toUpperCase());
+  const rail = el('span', 'plate-rail', kind.toUpperCase());
   rail.setAttribute('aria-hidden', 'true');
-  const railMirror = el('span', 'joker-rail is-right', kind.toUpperCase());
+  const railMirror = el('span', 'plate-rail is-right', kind.toUpperCase());
   railMirror.setAttribute('aria-hidden', 'true');
   const stage = el('span', 'item-stage');
   stage.append(itemArt(model.id));
@@ -176,7 +176,7 @@ export function relicShopFace(id: RelicId, stamp?: StampId): HTMLElement {
   const rarity = itemRarity('relic', id);
   const card = el(
     'span',
-    `card card-relic is-joker rarity-${rarity}` +
+    `card card-relic is-plate rarity-${rarity}` +
       (def.tier === 'savant' ? ' card-savant' : '') +
       (stamp ? ` has-edition edition-${stamp}` : ''),
   );
@@ -191,7 +191,7 @@ export function relicShopFace(id: RelicId, stamp?: StampId): HTMLElement {
   return card;
 }
 
-/** One Balatro-style 3D flip card: click front to flip 180°, read effect and Buy/Take on the back. */
+/** One 3D flip card: click front to flip 180°, read effect and Buy/Take on the back. */
 function cardTile(
   model: CardModel | null,
   pos: number,
@@ -199,7 +199,7 @@ function cardTile(
   onFlip: () => void,
   onTake: () => void,
 ): HTMLElement {
-  if (!model) return el('div', 'card card-empty is-joker', 'Sold');
+  if (!model) return el('div', 'card card-empty is-plate', 'Sold');
   const isSavant = model.tier === 'savant';
   const rarity = itemRarity(model.kind, model.id);
   const kind = isSavant ? 'Savant' : KIND_LABEL[model.kind];
@@ -208,7 +208,7 @@ function cardTile(
   const savantClass = isSavant ? ' card-savant' : '';
   const card = el(
     'div',
-    `card card-${model.kind} is-joker rarity-${rarity}${savantClass}${editionClass}`,
+    `card card-${model.kind} is-plate rarity-${rarity}${savantClass}${editionClass}`,
   );
   if (model.kind === 'part') card.dataset.part = model.id;
   card.style.setProperty('--tilt', TILTS[pos % TILTS.length]!);
@@ -309,7 +309,7 @@ function cardTile(
 }
 
 /**
- * The Balatro-style workshop counter: clean header with SHOP + current cash,
+ * The workshop counter: clean header with SHOP + current cash,
  * free draft shelf and 6-card unified rerollable shop with 3D flip cards.
  */
 export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
@@ -404,7 +404,7 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
     }));
 
   function syncFlipped(): void {
-    for (const card of panel.querySelectorAll<HTMLElement>('.card.is-joker[data-key]')) {
+    for (const card of panel.querySelectorAll<HTMLElement>('.card.is-plate[data-key]')) {
       const isFlipped = flippedKey !== null && card.dataset.key === flippedKey;
       card.classList.toggle('is-flipped', isFlipped);
       card.querySelector('.card-front')?.setAttribute('aria-expanded', String(isFlipped));

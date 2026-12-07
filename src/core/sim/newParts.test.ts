@@ -410,7 +410,7 @@ describe('Jackpot Peg', () => {
   });
 });
 
-describe('Balatro-style stacking pegs', () => {
+describe('stacking pegs', () => {
   it('Monolith gains ×0.15 permanently whenever a peg is installed, stamped, or upgraded', () => {
     const start = startContract(2);
     const shop = step(

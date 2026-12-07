@@ -486,7 +486,7 @@ function place(state: RunState, target: number | RelicId): StepResult {
     map.set(id, pending.part);
     if (pending.part === 'vaneMagnet') facing.set(id, defaultFacing(cabinet, pegs[id]!));
   }
-  // If this shop part carries a pre-attached Balatro-style stamp edition, strike it onto the peg(s).
+  // If this shop part carries a pre-attached stamp, strike it onto the peg(s).
   let nextStamps = state.stamps;
   if (pending.stamp) {
     const stamps = stampMap(state.stamps);
