@@ -2,6 +2,7 @@ import { specialFinish, type ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
 import {
   DISCS,
+  launchHeight,
   RELICS,
   splitStampReward,
   type Cabinet,
@@ -276,7 +277,9 @@ export function createDirector(options: DirectorOptions): Director {
     switch (event.kind) {
       case 'launch': {
         diving = event.dive === true;
-        const at = frame.toWorld(event.x, cabinet.launchY, DISC_Z);
+        const at = frame.toWorld(event.x, launchHeight(cabinet, event.face), DISC_Z);
+        if (event.critPair && prefs.flashes && !prefs.reducedMotion)
+          particles.ring(at, zAxis, METER_COLORS.crit, 0.38);
         const overTunnel =
           event.dive === true && (event.x <= cabinet.railLeft || event.x >= cabinet.railRight);
         if (overTunnel) {

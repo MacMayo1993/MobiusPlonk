@@ -220,7 +220,7 @@ function launch(state: RunState, stop: number): StepResult {
     // The Pendulum leans left on the round's first drop, then swaps each drop.
     lean: state.dropIndex % 2 === 0 ? -1 : 1,
     x: meterX(cabinet, at),
-    discs: discsForDrop(state) + (zone === 'crit' ? 1 : 0),
+    discs: discsForDrop(state),
     memory: state.boardMemory ?? EMPTY_BOARD,
     special: state.loadedDisc ?? null,
     dive: zone === 'red' || zone === 'void',

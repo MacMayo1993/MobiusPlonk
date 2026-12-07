@@ -201,7 +201,10 @@ function rulesSection(): HTMLElement {
     block.append(el('h3', '', title), el('p', '', text));
     section.append(block);
   };
-  item('Drop', 'Press Drop, Space, or tap the board. Hit the gold notch for an extra PLONK.');
+  item(
+    'Drop',
+    'Press Drop, Space, or tap the board. Hit the gold notch to launch from both ends at the same spot.',
+  );
   item('Flip', 'Blue falls. Red rises. Cross a side rail to switch faces.');
   item(
     'Score',

@@ -14,6 +14,7 @@ import {
 import {
   binIndexAt,
   jackpotBin,
+  launchHeight,
   buildPegs,
   mirrorSocket,
   seamExit,
@@ -90,7 +91,7 @@ export interface DropInput {
   readonly lean?: -1 | 1;
   /** Launch point on the launch line, in cabinet units (`chuteX`, or the Contract's meter). */
   readonly x: number;
-  /** Discs launched side by side (Twin Hopper, a crit on the drop meter). Default 1. */
+  /** Base launch count including Twin Hopper, before the crit bonus and Mitosis. Default 1. */
   readonly discs?: number;
   /** Distance between launch centers. The demo spaces them one chute apart. */
   readonly launchSpacing?: number;
@@ -917,14 +918,12 @@ export function simulateDrop(input: DropInput): DropResult {
 
   const ownedRelics = new Set<RelicId>(input.relics ?? []);
   const canLaunchRed = cab.gravityFollowsFace && !!cab.topBins;
-  const bottomLaunchY = cab.binTop - cab.discRadius * 1.5;
   const dropParity: 0 | 1 = memory.dropParity ?? 0;
   const nextDropParity: 0 | 1 = dropParity === 0 ? 1 : 0;
   const redFromAntipode = canLaunchRed && ownedRelics.has('antipodeLauncher');
   const flippedByPendulum = canLaunchRed && ownedRelics.has('pendulumDrop') && dropParity === 1;
   const primaryFace: Face = redFromAntipode !== flippedByPendulum ? 1 : 0;
-  const launchYFor = (face: Face): number =>
-    face === 1 && canLaunchRed ? bottomLaunchY : cab.launchY;
+  const launchYFor = (face: Face): number => launchHeight(cab, face);
   const launchVyFor = (face: Face): number =>
     face === 1 && canLaunchRed ? -PHYSICS.launchSpeed : PHYSICS.launchSpeed;
 
@@ -2088,7 +2087,7 @@ export function simulateDrop(input: DropInput): DropResult {
   };
 
   // Launch.
-  // Several discs start side by side, `2 × hopperOffset` apart, centred on the launch point.
+  // The ordinary fan remains centred on the aim. A crit anchors its pair to the exact column.
   const mitosisExtra =
     input.crit && ownedRelics.has('goldNotchMitosis')
       ? input.relicRanks?.goldNotchMitosis === PLONK_RANK
@@ -2097,15 +2096,24 @@ export function simulateDrop(input: DropInput): DropResult {
       : 0;
   const count = Math.max(
     1,
-    Math.min(RESOLUTION.maxLiveDiscs, Math.trunc(input.discs ?? 1) + mitosisExtra),
+    Math.min(
+      RESOLUTION.maxLiveDiscs,
+      Math.trunc(input.discs ?? 1) + Number(!!input.crit) + mitosisExtra,
+    ),
   );
   const startY = launchYFor(primaryFace);
   const startVy = launchVyFor(primaryFace);
+  const paired = input.crit && canLaunchRed && !input.dive;
+  const spacing = input.launchSpacing ?? 2 * PHYSICS.hopperOffset;
+  const towardCentre = input.x <= cab.width / 2 ? 1 : -1;
   for (let i = 0; i < count; i++) {
-    const offset = (2 * i - (count - 1)) * PHYSICS.hopperOffset;
+    // The primary keeps its loaded finish. Extra hopper and Mitosis chips fan inboard on its side.
+    const slot = paired ? Math.max(0, i - 1) * towardCentre : i - (count - 1) / 2;
+    const offset = 2 * slot * PHYSICS.hopperOffset;
     const vx = (rng.next() - 0.5) * PHYSICS.launchJitter + offset * PHYSICS.hopperSpeedPerOffset;
-    const x = input.x + (i - (count - 1) / 2) * (input.launchSpacing ?? 2 * PHYSICS.hopperOffset);
-    const disc = spawn(x, startY, vx, startVy, primaryFace);
+    const face = paired && i === 1 ? (primaryFace === 0 ? 1 : 0) : primaryFace;
+    const x = input.x + slot * spacing;
+    const disc = spawn(x, launchYFor(face), vx, launchVyFor(face), face);
     if (input.dive) startDive(disc, input.x, diveY + offset);
     ledger.push({
       kind: 'launch',
@@ -2113,6 +2121,7 @@ export function simulateDrop(input: DropInput): DropResult {
       discId: disc.id,
       x: disc.x,
       face: disc.face,
+      ...(paired && i < 2 ? { critPair: true as const } : {}),
       ...(input.dive ? { dive: true } : {}),
     });
   }

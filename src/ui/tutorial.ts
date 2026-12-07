@@ -208,7 +208,7 @@ function steps(colours: TutorialColours): Step[] {
     },
     {
       title: 'Aim with the meter',
-      text: 'Press Drop, Space, or tap the board. Hit the gold notch for an extra PLONK.',
+      text: 'Press Drop, Space, or tap the board. Hit the gold notch to launch from both ends at the same spot.',
       figure: () =>
         figure(
           `<rect x="20" y="60" width="200" height="30" rx="6" fill="none" stroke="${MUTED}"/>` +

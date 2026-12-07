@@ -69,6 +69,8 @@ export type LedgerEvent =
       /** Where the disc starts on the launch line, in cabinet units. */
       readonly x: number;
       readonly face: Face;
+      /** One of the two opposite-mouth chips released by a gold notch. */
+      readonly critPair?: true;
       /** A negadisc: it dives to the nearer rail and through the twist before it plays. */
       readonly dive?: boolean;
     }

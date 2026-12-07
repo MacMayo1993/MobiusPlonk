@@ -170,6 +170,13 @@ export function playWidth(cabinet: Cabinet): number {
   return cabinet.railRight - cabinet.railLeft;
 }
 
+/** Mouth of the cabinet where a free chip starts on its current face. */
+export function launchHeight(cabinet: Cabinet, face: 0 | 1): number {
+  return face === 1 && cabinet.gravityFollowsFace && cabinet.topBins
+    ? cabinet.binTop - cabinet.discRadius * 1.5
+    : cabinet.launchY;
+}
+
 /** x of the centre of chute `index` (0 = leftmost). */
 export function chuteX(cabinet: Cabinet, index: number): number {
   return cabinet.railLeft + (index + 0.5) * (playWidth(cabinet) / cabinet.chutes);

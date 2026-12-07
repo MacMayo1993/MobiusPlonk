@@ -1234,7 +1234,7 @@ function main(): void {
     if (zone) {
       // Name the drop where it starts: a crit or a negadisc.
       const at = frame.toWorld(meterX(cabinet, result.aim!.at), cabinet.launchY + 46, 0.3);
-      popups.word(at, zone === 'crit' ? 'Crit · +1 PLONK' : 'Nega-PLONK', `popup-${zone}`);
+      popups.word(at, zone === 'crit' ? 'Crit · Both ends' : 'Nega-PLONK', `popup-${zone}`);
       sound.cue(zone === 'crit' ? 'crit' : 'nega');
       if (zone === 'crit') hud.playCrit();
     }
@@ -2802,7 +2802,10 @@ function main(): void {
     playback.clearResting();
     director.reset();
     practice = walkthroughPractice();
-    guide.prompt('Your turn', 'Tap the bar to release your PLONK. Stop on +1 for a second PLONK.');
+    guide.prompt(
+      'Your turn',
+      'Tap the bar to release your PLONK. Stop on +1 to launch from both ends at the same spot.',
+    );
     guide.rail.hidden = false;
     render();
     aim.element.hidden = false;
