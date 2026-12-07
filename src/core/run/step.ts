@@ -29,6 +29,7 @@ import { STAMPS } from '../content/stamps.ts';
 import type { DropResult } from '../events.ts';
 import { defaultFacing, FACING_NAMES, turnFacing } from '../facing.ts';
 import { deriveSeed } from '../rng.ts';
+import { keepArrangement, reorderGallery } from '../rules/gallery.ts';
 import { simulateDrop } from '../sim/simulateDrop.ts';
 import { meterFor, meterStop, meterX, zoneAt, type Aim } from './aim.ts';
 import { plantHazards } from './hazards.ts';
@@ -79,6 +80,11 @@ export type Command =
   | { readonly type: 'cancelPlacement' }
   | { readonly type: 'stampCard'; readonly relic: RelicId }
   | { readonly type: 'sellRelic'; readonly relic: RelicId }
+  /**
+   * Move the card in frame `from` to frame `to` (0 = leftmost); the cards between slide over.
+   * Free, between drops and in the workshop, and never an undo step.
+   */
+  | { readonly type: 'reorderGallery'; readonly from: number; readonly to: number }
   | { readonly type: 'buyRelic'; readonly index: number }
   /** Upgrade an installed board part to the next rank (0 -> 1 -> 2 -> PLÖNKED). */
   | { readonly type: 'upgradePart'; readonly pegId: number }
@@ -480,7 +486,7 @@ function place(state: RunState, target: number | RelicId): StepResult {
     map.set(id, pending.part);
     if (pending.part === 'vaneMagnet') facing.set(id, defaultFacing(cabinet, pegs[id]!));
   }
-  // If this shop part carries a pre-attached Balatro-style stamp edition, strike it onto the peg(s).
+  // If this shop part carries a pre-attached stamp, strike it onto the peg(s).
   let nextStamps = state.stamps;
   if (pending.stamp) {
     const stamps = stampMap(state.stamps);
@@ -842,6 +848,14 @@ function applyCommand(state: RunState, command: Command): StepResult {
         },
       };
     }
+    case 'reorderGallery': {
+      if (state.phase !== 'workshop' && state.phase !== 'placing' && state.phase !== 'aiming')
+        return reject(state, 'Rearrange the gallery between drops');
+      const relics = reorderGallery(state.relics, command.from, command.to);
+      if (!relics) return reject(state, 'No card in that frame');
+      if (command.from === command.to) return { state };
+      return { state: { ...state, relics } };
+    }
     case 'buyRelic': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
       const relic = workshop.shopRelics[command.index];
@@ -901,7 +915,8 @@ function applyCommand(state: RunState, command: Command): StepResult {
           boardMemory: last.boardMemory ?? EMPTY_BOARD,
           cash: last.cash,
           placements: last.placements,
-          relics: last.relics,
+          // Undo restores what was bought or sold, never how the gallery was arranged since.
+          relics: keepArrangement(last.relics, state.relics),
           stamps: last.stamps ?? state.stamps ?? [],
           stats: { ...state.stats, partsInstalled: last.partsInstalled },
           workshop: {

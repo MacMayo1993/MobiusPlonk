@@ -9,7 +9,8 @@ import type { CARD_BONUSES } from './content/upgrades.ts';
  *
  * Within a tick, discs are processed in id order; for each disc: seam, then contacts in peg-id
  * order, then landing. A scoring contact is followed by its markers (gate flip, split, Stitch),
- * then the pulses it caused (peg-id order), then relic effects (purchase order).
+ * then the pulses it caused (peg-id order), then relic effects (gallery reading order: left to
+ * right for a blue chip, right to left for a red one; rules/gallery.ts).
  */
 
 import type { Side } from './cabinet.ts';
@@ -179,12 +180,19 @@ export type LedgerEvent =
       readonly pegId: number;
       readonly partnerPegId: number;
     }
-  /** A relic's own effect (e.g. Brass Resonance, Pocket Magnet, Euclid Return Proof). */
+  /**
+   * A relic's own effect (e.g. Brass Resonance, Pocket Magnet, Euclid Return Proof). Cards woken
+   * by one event answer in reading order (rules/gallery.ts): `slot` is the card's frame from the
+   * left, and `read` the direction the gallery was read, 1 left to right (blue), −1 right to left
+   * (red).
+   */
   | (Scored & {
       readonly kind: 'relic';
       readonly tick: number;
       readonly discId: number;
       readonly relic: RelicId;
+      readonly slot?: number;
+      readonly read?: 1 | -1;
       readonly cardStamp?: StampId;
       /** The linked peg that triggered Miró's reward. */
       readonly webPeg?: number;
@@ -212,6 +220,8 @@ export type LedgerEvent =
       readonly kind: 'settle';
       readonly tick: number;
       readonly physicalCrossings: number;
+      /** How the gallery read the settlement: the way the last chip to land reads it. */
+      readonly read?: 1 | -1;
     });
 
 /** The stamp scores last on a contact. Split the recorded ops after any dark-disc reversal. */

@@ -1,6 +1,8 @@
 /**
  * Relics and round rules. They adjust base values and react to events; hooks run after the
- * part's own effect, relics in purchase order, then the round rule.
+ * part's own effect, relics in gallery reading order (rules/gallery.ts), then the round rule.
+ * Base values (Twisted Ribbon, Polarity Polish) are part of the event itself, so where those
+ * cards hang does not change them.
  */
 
 import { BOSSES, type BossId } from '../content/bosses.ts';

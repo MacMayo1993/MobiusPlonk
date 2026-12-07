@@ -810,3 +810,55 @@ describe('saves', () => {
     expect(decodeRun(withUndo([first]))).not.toBeNull();
   });
 });
+
+describe('rearranging the gallery', () => {
+  const hung = (state: RunState): RunState => ({
+    ...state,
+    relics: ['pocketMagnet', 'hinge', 'dittoMark', 'colophon'],
+  });
+
+  it('moves a card between drops and in the workshop, for free and without an undo step', () => {
+    const aiming = hung(startContract(5));
+    const moved = step(aiming, { type: 'reorderGallery', from: 3, to: 0 });
+    expect(moved.rejected).toBeUndefined();
+    expect(moved.state.relics).toEqual(['colophon', 'pocketMagnet', 'hinge', 'dittoMark']);
+    expect(moved.state.cash).toBe(aiming.cash);
+
+    const shop = hung(clearedRoundOne());
+    const shuffled = run(shop, { type: 'reorderGallery', from: 0, to: 2 });
+    expect(shuffled.relics).toEqual(['hinge', 'dittoMark', 'pocketMagnet', 'colophon']);
+    expect(shuffled.workshop!.undo).toHaveLength(shop.workshop!.undo.length);
+    expect(shuffled.workshop!.purchases).toBe(shop.workshop!.purchases);
+  });
+
+  it('refuses an empty frame and a finished Contract', () => {
+    const aiming = hung(startContract(5));
+    expect(step(aiming, { type: 'reorderGallery', from: 0, to: 4 }).rejected).toBeDefined();
+    expect(step(aiming, { type: 'reorderGallery', from: 4, to: 0 }).rejected).toBeDefined();
+    const lost: RunState = { ...aiming, phase: 'lost' };
+    expect(step(lost, { type: 'reorderGallery', from: 0, to: 1 }).rejected).toBeDefined();
+  });
+
+  it('undoing a sale keeps the arrangement made after it', () => {
+    const shop = hung(clearedRoundOne());
+    const sold = run(shop, { type: 'sellRelic', relic: 'hinge' });
+    expect(sold.relics).toEqual(['pocketMagnet', 'dittoMark', 'colophon']);
+    const rearranged = run(sold, { type: 'reorderGallery', from: 2, to: 0 });
+    expect(rearranged.relics).toEqual(['colophon', 'pocketMagnet', 'dittoMark']);
+    const undone = run(rearranged, { type: 'undo' });
+    expect(undone.relics).toEqual(['colophon', 'hinge', 'pocketMagnet', 'dittoMark']);
+    expect(undone.cash).toBe(shop.cash);
+  });
+
+  it('a launch reads the gallery in the order it hangs', () => {
+    const base = hung(startContract(5));
+    const at = stopIn(base, null);
+    const flipped = run(base, { type: 'reorderGallery', from: 3, to: 0 });
+    for (const state of [base, flipped]) {
+      const drop = step(state, { type: 'launch', at }).drop!;
+      const tagged = drop.ledger.filter((e) => e.kind === 'relic' && e.slot !== undefined);
+      expect(tagged.length).toBeGreaterThan(0);
+      for (const e of tagged) if (e.kind === 'relic') expect(state.relics[e.slot!]).toBe(e.relic);
+    }
+  });
+});

@@ -142,6 +142,10 @@ export const CARD_BONUSES = {
   billiardResonance: ['chips', 12, 'Discs collide'],
   chorusEffect: ['mult', 80, 'Chorus contact'],
   sympatheticBins: ['mult', 150, 'Sympathetic bin fires'],
+  frontispiece: ['chips', 10, 'Read first on a landing'],
+  hinge: ['mult', 60, 'Hinge pays'],
+  dittoMark: ['chips', 8, 'Ditto repeats a card'],
+  colophon: ['mult', 100, 'Read last on a landing'],
 } as const satisfies Record<
   Exclude<Ability, PartId | `savant${string}` | 'negative'>,
   readonly [Bonus, number, string]
@@ -190,6 +194,10 @@ export const CAPSTONES = {
   billiardResonance: 'Mid-air collisions also multiply mult by 1.15.',
   chorusEffect: 'Also adds +25 chips per extra active disc.',
   sympatheticBins: 'Also adds +0.75 mult whenever a bin repeats.',
+  frontispiece: 'Each opening also adds +30 chips.',
+  hinge: 'Each payment also adds +0.30 mult.',
+  dittoMark: 'Each repeat also adds +0.25 mult.',
+  colophon: 'Each closing also multiplies mult by 1.15.',
 } as const satisfies Record<keyof typeof CARD_BONUSES, string>;
 const bonusNames = { chips: 'chips', mult: 'mult', cash: 'cash' };
 const pegFinishes: Partial<Record<PartId, string>> = {

@@ -150,7 +150,14 @@ import { hasSavantProfile } from '../ui/workshopArt.ts';
 import { itemArt } from '../ui/workshopArt.ts';
 import { relicLabel } from '../ui/relicLabel.ts';
 import { createController } from './controller.ts';
-import { describe, dropReceipt, lineText, opsText, type ReceiptLine } from './receipt.ts';
+import {
+  describe,
+  dropReceipt,
+  galleryTag,
+  lineText,
+  opsText,
+  type ReceiptLine,
+} from './receipt.ts';
 import { receiptBody } from '../ui/receiptView.ts';
 import {
   roundContributions,
@@ -321,6 +328,34 @@ function main(): void {
         strike.disabled = Boolean(reason);
         body.append(strike);
       }
+      const frameOf = shown?.relics.indexOf(id) ?? -1;
+      if (
+        mode === 'game' &&
+        playing === 'none' &&
+        !busy &&
+        frameOf >= 0 &&
+        (shown?.relics.length ?? 0) > 1 &&
+        (shown?.phase === 'aiming' || shown?.phase === 'workshop' || shown?.phase === 'placing')
+      ) {
+        // Where a card hangs decides which chips read it first: blue from the left, red from the
+        // right. Drag it along the rail, or lift it here and tap the card to trade with.
+        body.append(
+          el(
+            'p',
+            'item-description',
+            `Frame ${frameOf + 1} of ${shown!.relics.length}. Blue chips read the gallery left to right, red chips right to left.`,
+          ),
+        );
+        const rearrange = button('Rearrange', 'btn gallery-rearrange', () => {
+          modal.close();
+          vitrine.lift(id);
+        });
+        rearrange.setAttribute(
+          'aria-label',
+          `Rearrange ${def.name}: tap another card to trade places`,
+        );
+        body.append(rearrange);
+      }
       if (
         mode === 'game' &&
         playing === 'none' &&
@@ -375,10 +410,23 @@ function main(): void {
     body.append(face, copy);
     inspect(body);
   };
-  const vitrine = createGalleryVitrine(cabinet, frame, (id) => {
-    if (mode === 'mint' || modals.isOpen()) return;
-    openVitrineCard(id);
-  });
+  const vitrine = createGalleryVitrine(
+    cabinet,
+    frame,
+    (id) => {
+      if (mode === 'mint' || modals.isOpen()) return;
+      openVitrineCard(id);
+    },
+    {
+      surface: document.getElementById('board')!,
+      // Rearranging is free and never an undo step; core refuses it during a drop.
+      move: (from, to) => command({ type: 'reorderGallery', from, to }, 'click'),
+      announce: (text) => {
+        status = text;
+        render();
+      },
+    },
+  );
   const band = createMobiusBand(cabinet, frame, makeDisc);
   const discs = createDiscsView(frame, makeDisc, chipRadius(cabinet, frame), prefs);
   const particles = createParticles();
@@ -902,6 +950,13 @@ function main(): void {
       mode === 'menu' ? titleGallery : (shown?.relics ?? []),
       mode === 'game' ? shown?.cardStamps : undefined,
     );
+    // The gallery can be rearranged between drops and in the workshop; a drop locks it.
+    vitrine.setArrangeable(
+      mode === 'game' &&
+        playing === 'none' &&
+        !busy &&
+        (shown?.phase === 'aiming' || shown?.phase === 'workshop' || shown?.phase === 'placing'),
+    );
     stage.setHeadroom(hopper.root.visible || vitrine.root.visible ? HOPPER_HEIGHT : 0);
     view.showMintChute(hopper.root.visible);
     if (mode === 'mint') {
@@ -1059,7 +1114,7 @@ function main(): void {
     if (!skipping) {
       director.onEvent(event);
       if (playing === 'run') {
-        if (event.kind === 'relic') vitrine.pulse(event.relic);
+        if (event.kind === 'relic') vitrine.pulse(event.relic, event.read);
         sound.event(event);
         haptics.event(event);
         // Name what just scored under the tally.
@@ -1251,7 +1306,11 @@ function main(): void {
       modals.open({
         title: 'Receipt',
         body: receiptBody({
-          rows: receipt.lines.map((line) => ({ ...chipOf(line), hits: line.hits })),
+          rows: receipt.lines.map((line) => ({
+            ...chipOf(line),
+            hits: line.hits,
+            ...(line.gallery && { reads: galleryTag(line.gallery) }),
+          })),
           chips: receipt.chips,
           mult: formatMilli(receipt.multMilli),
           payout: receipt.payout,

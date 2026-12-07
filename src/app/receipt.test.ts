@@ -11,7 +11,13 @@ import {
   type PartId,
   type StampId,
 } from '../core/index.ts';
-import { describe as describeEvent, dropReceipt, opsText, sharesOf } from './receipt.ts';
+import {
+  describe as describeEvent,
+  dropReceipt,
+  galleryTag,
+  opsText,
+  sharesOf,
+} from './receipt.ts';
 
 const pegs = buildPegs(cabinet);
 const at = (row: number, col: number) => pegs.find((p) => p.row === row && p.col === col)!;
@@ -67,6 +73,32 @@ describe('drop receipt', () => {
       expect(tally.multMilli).toBe(drop.finalTally.multMilli);
       expect(cash).toBe(drop.cashEarned);
     }
+  });
+
+  it('tags gallery lines with their frame and the directions they were read', () => {
+    let tagged = 0;
+    for (let seed = 0; seed < 60; seed++) {
+      const drop = simulateDrop({
+        ...input(seed),
+        relics: ['brassResonance', 'chorusEffect'],
+        cardStamps: { chorusEffect: 'foil' },
+      });
+      const reads = drop.ledger.filter((e) => e.kind === 'relic' && e.relic === 'brassResonance');
+      const line = dropReceipt(drop, partAt).lines.find(
+        (l) => l.source.id === 'relic:brassResonance',
+      );
+      if (!line) continue;
+      tagged++;
+      expect(line.gallery).toEqual({
+        slot: 0,
+        blue: reads.filter((e) => e.kind === 'relic' && e.read === 1).length,
+        red: reads.filter((e) => e.kind === 'relic' && e.read === -1).length,
+      });
+      expect(line.gallery!.blue + line.gallery!.red).toBe(line.hits);
+    }
+    expect(tagged).toBeGreaterThan(0);
+    expect(galleryTag({ slot: 1, blue: 3, red: 1 })).toBe('Frame 2 · Blue → 3 · ← Red 1');
+    expect(galleryTag({ slot: 0, blue: 0, red: 2 })).toBe('Frame 1 · ← Red 2');
   });
 
   it('names stamps and echoes apart from the part they ride on', () => {

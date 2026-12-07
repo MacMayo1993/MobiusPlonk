@@ -252,40 +252,40 @@ interface IndexEntry {
 
 function buildIndexCard(entry: IndexEntry, number: number): HTMLElement {
   const unlock = CARD_UNLOCKS[entry.id];
-  const card = el('article', `joker-card rarity-${entry.rarity}`);
+  const card = el('article', `catalog-card rarity-${entry.rarity}`);
   if (entry.kind === 'part') card.dataset.part = entry.id;
   if (unlock.starter) card.classList.add('is-starter');
 
-  const top = el('div', 'joker-card-top');
+  const top = el('div', 'catalog-card-top');
   top.append(
-    el('span', 'joker-num', `#${String(number).padStart(2, '0')}`),
-    el('span', `joker-rarity rarity-${entry.rarity}`, RARITY_LABEL[entry.rarity]),
-    el('span', 'joker-price', money(entry.price)),
+    el('span', 'catalog-num', `#${String(number).padStart(2, '0')}`),
+    el('span', `catalog-rarity rarity-${entry.rarity}`, RARITY_LABEL[entry.rarity]),
+    el('span', 'catalog-price', money(entry.price)),
   );
 
-  const stage = el('div', 'joker-art-stage');
-  stage.append(itemArt(entry.id), el('span', 'joker-kind', entry.kindLabel));
+  const stage = el('div', 'catalog-art-stage');
+  stage.append(itemArt(entry.id), el('span', 'catalog-kind', entry.kindLabel));
 
-  const body = el('div', 'joker-body');
-  body.append(el('h4', 'joker-name', entry.name), el('p', 'joker-desc', entry.summary));
+  const body = el('div', 'catalog-body');
+  body.append(el('h4', 'catalog-name', entry.name), el('p', 'catalog-desc', entry.summary));
 
-  const footer = el('div', 'joker-unlock');
-  const unlockHead = el('div', 'joker-unlock-head');
+  const footer = el('div', 'catalog-unlock');
+  const unlockHead = el('div', 'catalog-unlock-head');
   if (unlock.starter) {
-    unlockHead.append(el('span', 'joker-badge is-base', 'Base Card'));
+    unlockHead.append(el('span', 'catalog-badge is-base', 'Base Card'));
   } else {
     unlockHead.append(
-      el('span', 'joker-badge is-req', 'Unlock'),
-      ...(BETA_ALL_UNLOCKED ? [el('span', 'joker-badge is-beta', 'Beta · Open')] : []),
+      el('span', 'catalog-badge is-req', 'Unlock'),
+      ...(BETA_ALL_UNLOCKED ? [el('span', 'catalog-badge is-beta', 'Beta · Open')] : []),
     );
   }
-  footer.append(unlockHead, el('p', 'joker-req-text', unlock.requirement));
+  footer.append(unlockHead, el('p', 'catalog-req-text', unlock.requirement));
 
   card.append(top, stage, body, footer);
   return card;
 }
 
-function jokerCollectionSection(entries: readonly IndexEntry[], intro?: string): HTMLElement {
+function catalogSection(entries: readonly IndexEntry[], intro?: string): HTMLElement {
   const sorted = [...entries].sort((a, b) => {
     const aBase = CARD_UNLOCKS[a.id].starter ? 0 : 1;
     const bBase = CARD_UNLOCKS[b.id].starter ? 0 : 1;
@@ -295,17 +295,17 @@ function jokerCollectionSection(entries: readonly IndexEntry[], intro?: string):
     return a.name.localeCompare(b.name);
   });
 
-  const wrap = el('div', 'joker-collection');
+  const wrap = el('div', 'catalog-collection');
   const baseCount = sorted.filter((e) => CARD_UNLOCKS[e.id].starter).length;
 
-  const summaryBar = el('div', 'joker-summary-bar');
+  const summaryBar = el('div', 'catalog-summary-bar');
   summaryBar.append(
     el(
       'span',
-      'joker-count',
+      'catalog-count',
       `${sorted.length} / ${sorted.length} Unlocked${BETA_ALL_UNLOCKED ? ' · Beta Mode (All Active)' : ''}`,
     ),
-    el('span', 'joker-base-count', `${baseCount} Base · ${sorted.length - baseCount} Unlockable`),
+    el('span', 'catalog-base-count', `${baseCount} Base · ${sorted.length - baseCount} Unlockable`),
   );
   wrap.append(summaryBar);
   if (intro) wrap.append(el('p', 'codex-intro', intro));
@@ -322,11 +322,11 @@ function jokerCollectionSection(entries: readonly IndexEntry[], intro?: string):
       })),
   ];
 
-  const filterBar = el('div', 'joker-filters');
-  const grid = el('div', 'joker-grid');
+  const filterBar = el('div', 'catalog-filters');
+  const grid = el('div', 'catalog-grid');
 
   const render = (active: 'all' | 'base' | CardRarity): void => {
-    filterBar.querySelectorAll('.joker-filter').forEach((node) => {
+    filterBar.querySelectorAll('.catalog-filter').forEach((node) => {
       node.classList.toggle('is-active', (node as HTMLElement).dataset.filter === active);
     });
     const visible = sorted
@@ -344,7 +344,7 @@ function jokerCollectionSection(entries: readonly IndexEntry[], intro?: string):
   for (const f of filters) {
     const btn = button(
       f.label,
-      `joker-filter${f.key !== 'all' && f.key !== 'base' ? ` rarity-${f.key}` : ''}`,
+      `catalog-filter${f.key !== 'all' && f.key !== 'base' ? ` rarity-${f.key}` : ''}`,
       () => render(f.key),
     );
     btn.dataset.filter = f.key;
@@ -492,30 +492,30 @@ export function helpBody(colours: CodexColours): HTMLElement {
       {
         label: 'Index',
         build: () =>
-          jokerCollectionSection(
+          catalogSection(
             [...allPartEntries(), ...allRelicEntries(), ...allDiscEntries(), ...allStampEntries()],
             'Complete Card Index. Every card is currently unlocked for beta testing; future progression uses the unlock conditions listed on each card.',
           ),
       },
       {
         label: 'Discs',
-        build: () => jokerCollectionSection(allDiscEntries()),
+        build: () => catalogSection(allDiscEntries()),
       },
       {
         label: 'Parts',
-        build: () => jokerCollectionSection(allPartEntries()),
+        build: () => catalogSection(allPartEntries()),
       },
       {
         label: 'Stamps',
         build: () =>
-          jokerCollectionSection(
+          catalogSection(
             allStampEntries(),
             'Stamps are struck onto pegs in the workshop shop. One per peg; they stay when parts change, and sleep under a hazard.',
           ),
       },
       {
         label: 'Relics',
-        build: () => jokerCollectionSection(allRelicEntries()),
+        build: () => catalogSection(allRelicEntries()),
       },
       { label: 'Hazards', build: () => hazardsSection(colours) },
       { label: 'Rounds', build: roundsSection },
@@ -547,18 +547,18 @@ export function cardIndexBody(): HTMLElement {
       {
         label: 'All Cards',
         build: () =>
-          jokerCollectionSection(
+          catalogSection(
             [...allPartEntries(), ...allRelicEntries(), ...allDiscEntries(), ...allStampEntries()],
             'Complete Card Index. Every card is currently unlocked for beta testing; future progression uses the unlock conditions listed on each card.',
           ),
       },
-      { label: 'Parts', build: () => jokerCollectionSection(allPartEntries()) },
-      { label: 'Relics', build: () => jokerCollectionSection(allRelicEntries()) },
-      { label: 'Discs', build: () => jokerCollectionSection(allDiscEntries()) },
+      { label: 'Parts', build: () => catalogSection(allPartEntries()) },
+      { label: 'Relics', build: () => catalogSection(allRelicEntries()) },
+      { label: 'Discs', build: () => catalogSection(allDiscEntries()) },
       {
         label: 'Stamps',
         build: () =>
-          jokerCollectionSection(
+          catalogSection(
             allStampEntries(),
             'Stamps are struck onto pegs in the workshop shop. One per peg; they stay when parts change, and sleep under a hazard.',
           ),

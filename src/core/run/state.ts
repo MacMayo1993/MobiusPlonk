@@ -53,8 +53,8 @@ export type ShopOffer =
   | { readonly kind: 'stamp'; readonly stamp: StampId };
 
 /**
- * Something waiting for a peg: a part drafted (free) or bought (optionally carrying a Balatro-style
- * pre-attached stamp edition), or a standalone stamp bought from the shop. Paid when placed.
+ * Something waiting for a peg: a part drafted (free) or bought (optionally carrying a
+ * pre-attached stamp), or a standalone stamp bought from the shop. Paid when placed.
  */
 export type Pending =
   | {
@@ -167,7 +167,10 @@ export interface RunState {
   readonly stamps?: readonly StampPlacement[];
   /** This round's hazards, ordered by peg id; none in the workshop. */
   readonly hazards: readonly HazardPlacement[];
-  /** Owned relics in purchase order. */
+  /**
+   * The gallery: owned cards in the order they hang, left to right. New cards hang at the right
+   * end; `reorderGallery` rearranges them (rules/gallery.ts).
+   */
   readonly relics: readonly RelicId[];
   readonly workshop: Workshop | null;
   /** True once the Contract is beaten; stays true through Endless. */

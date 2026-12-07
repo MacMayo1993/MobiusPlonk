@@ -244,6 +244,15 @@ const spiral = (x: number, y: number, r0: number, r1: number, start: number, tur
   return `M${points.join('L')}`;
 };
 
+/** Three gallery frames in a row, filled left to right. */
+const frames = (fills: readonly string[]): string =>
+  fills
+    .map(
+      (fill, i) =>
+        `<rect x="${6 + i * 13}" y="17" width="10" height="14" fill="${fill}" stroke="${INK}" stroke-width="1.15"/>`,
+    )
+    .join('');
+
 // Items --------------------------------------------------------------------------------------
 
 const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
@@ -941,6 +950,34 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
     `<circle cx="30" cy="26" r="5.2" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>` +
     arc(24, 28, 15, -155, -25, GOLD, 1.8) +
     arc(24, 28, 19, -145, -35, VERMILION, 1.3),
+
+  // Positional cards: a row of three frames, read by a blue arrow from the left and a red arrow
+  // from the right. Gold marks the frame that pays.
+  frontispiece: () =>
+    frames([GOLD, PAPER, GOLD]) +
+    straight(9, 13, 21, 13, COBALT, 2) +
+    straight(39, 37, 27, 37, VERMILION, 2) +
+    label(24, 14, '+', INK, 11),
+
+  hinge: () =>
+    `<polygon points="7,10 22,14 22,38 7,34" fill="${COBALT}" stroke="${INK}" stroke-width="1.15" stroke-linejoin="round"/>` +
+    `<polygon points="41,10 26,14 26,38 41,34" fill="${VERMILION}" stroke="${INK}" stroke-width="1.15" stroke-linejoin="round"/>` +
+    `<rect x="21.5" y="12" width="5" height="28" rx="2.2" fill="${GOLD}" stroke="${INK}" stroke-width="1.1"/>` +
+    [17, 24, 31].map((y) => `<circle cx="24" cy="${y}" r="1.4" fill="${INK}"/>`).join(''),
+
+  dittoMark: () =>
+    `<rect x="5" y="13" width="15" height="20" fill="${PAPER}" stroke="${INK}" stroke-width="1.15"/>` +
+    `<rect x="28" y="13" width="15" height="20" fill="${GOLD}" stroke="${INK}" stroke-width="1.15"/>` +
+    `<circle cx="12.5" cy="23" r="4.6" fill="${COBALT}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<path d="M32 19.5 L33.6 26 M35.8 19.5 L37.4 26" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>` +
+    straight(15, 9, 33, 9, COBALT, 1.8) +
+    straight(33, 39, 15, 39, VERMILION, 1.8),
+
+  colophon: () =>
+    frames([GOLD, PAPER, GOLD]) +
+    straight(9, 13, 37, 13, COBALT, 2) +
+    straight(39, 37, 11, 37, VERMILION, 2) +
+    label(24, 29, '×', INK, 11),
 
   // Loaded Discs: Oliver Byrne geometric constructions.
   seamTwin: () =>

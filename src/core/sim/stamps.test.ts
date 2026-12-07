@@ -202,46 +202,49 @@ describe('stamps in a run', () => {
     expect(undone.cash).toBe(state.cash);
     expect(undone.cardStamps).toEqual({});
   });
-  it('settles card stamps in gallery order and attributes the score to the stamped card', () => {
-    const drop = simulateDrop({
-      cabinet,
-      placements: new Map(),
-      seed: 2,
-      x: target.x,
-      relics: [
-        'steadyHand',
-        'fullHouse',
-        'savantMiro',
-        'extraToken',
-        'twinHopper',
-        'brassResonance',
-      ],
-      cardStamps: {
-        steadyHand: 'foil',
-        fullHouse: 'lacquer',
-        savantMiro: 'gilt',
-        extraToken: 'goldLeaf',
-        twinHopper: 'steel',
-        brassResonance: 'echoSeal',
-      },
-    });
-    const payouts = events(drop, 'relic').filter((e) => e.cardStamp);
-    expect(payouts.map((e) => e.cardStamp)).toEqual([
-      'foil',
-      'lacquer',
-      'gilt',
-      'goldLeaf',
-      'steel',
-      'echoSeal',
-    ]);
-    expect(payouts[0]?.ops).toEqual([{ kind: 'addChips', chips: 30 }]);
-    expect(payouts[1]?.ops).toEqual([{ kind: 'addMult', milli: 400 }]);
-    expect(payouts[2]?.ops).toEqual([{ kind: 'mulMult', factorMilli: 1250 }]);
-    expect(payouts[3]?.cash).toBe(1);
-    expect(payouts[4]?.ops).toEqual([{ kind: 'mulMult', factorMilli: 1200 }]);
-    expect(payouts[5]?.ops).toEqual(
-      events(drop, 'relic').find((e) => e.relic === 'brassResonance' && !e.cardStamp)?.ops,
-    );
+  it('settles card stamps in the reading order of the last chip to land', () => {
+    const gallery = [
+      'steadyHand',
+      'fullHouse',
+      'savantMiro',
+      'extraToken',
+      'twinHopper',
+      'brassResonance',
+    ] as const;
+    const editions = ['foil', 'lacquer', 'gilt', 'goldLeaf', 'steel', 'echoSeal'] as const;
+    const settleDrop = (seed: number) =>
+      simulateDrop({
+        cabinet,
+        placements: new Map(),
+        seed,
+        x: target.x,
+        relics: gallery,
+        cardStamps: Object.fromEntries(gallery.map((id, i) => [id, editions[i]])),
+      });
+    const lastFace = (drop: DropResult) => events(drop, 'bin').at(-1)!.face;
+    const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
+    const blue = settleDrop(seeds.find((seed) => lastFace(settleDrop(seed)) === 0)!);
+    const red = settleDrop(seeds.find((seed) => lastFace(settleDrop(seed)) === 1)!);
+    for (const [drop, step] of [
+      [blue, 1],
+      [red, -1],
+    ] as const) {
+      expect(events(drop, 'settle')[0]!.read).toBe(step);
+      const payouts = events(drop, 'relic').filter((e) => e.cardStamp);
+      const frames = step === 1 ? [0, 1, 2, 3, 4, 5] : [5, 4, 3, 2, 1, 0];
+      expect(payouts.map((e) => e.slot)).toEqual(frames);
+      expect(payouts.map((e) => e.cardStamp)).toEqual(frames.map((i) => editions[i]));
+      expect(payouts.every((e) => e.read === step)).toBe(true);
+      const paid = (stamp: string) => payouts.find((e) => e.cardStamp === stamp)!;
+      expect(paid('foil').ops).toEqual([{ kind: 'addChips', chips: 30 }]);
+      expect(paid('lacquer').ops).toEqual([{ kind: 'addMult', milli: 400 }]);
+      expect(paid('gilt').ops).toEqual([{ kind: 'mulMult', factorMilli: 1250 }]);
+      expect(paid('goldLeaf').cash).toBe(1);
+      expect(paid('steel').ops).toEqual([{ kind: 'mulMult', factorMilli: 1200 }]);
+      expect(paid('echoSeal').ops).toEqual(
+        events(drop, 'relic').find((e) => e.relic === 'brassResonance' && !e.cardStamp)?.ops,
+      );
+    }
   });
   it('the shop offers two different stamps, and stocking them changes no relic or part', () => {
     for (let seed = 0; seed < 50; seed++) {

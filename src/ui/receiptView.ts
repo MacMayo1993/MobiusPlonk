@@ -12,6 +12,8 @@ export interface SourceChip {
 
 export interface ReceiptRow extends SourceChip {
   readonly hits: number;
+  /** A gallery card's frame and reading directions ("Frame 2 · Blue → 3 · ← Red 1"). */
+  readonly reads?: string;
   /** How much less the drop pays without it. */
   readonly worth: number;
 }
@@ -69,12 +71,17 @@ export function receiptBody(model: ReceiptModel): HTMLElement {
       el('span', 'receipt-hits', row.hits === 1 ? '1 hit' : `${row.hits} hits`),
       el('span', 'receipt-worth', signedScore(row.worth)),
     );
+    if (row.reads) item.append(el('span', 'receipt-reads', row.reads));
     list.append(item);
   }
   body.append(
     total,
     list,
-    el('p', 'receipt-note', 'Worth is how much less the drop would pay without that source.'),
+    el(
+      'p',
+      'receipt-note',
+      'Worth is how much less the drop would pay without that source. Gallery cards answer in reading order: Blue → left to right, ← Red right to left.',
+    ),
   );
   return body;
 }

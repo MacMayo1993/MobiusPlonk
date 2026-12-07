@@ -31,8 +31,18 @@ export interface GalleryVitrine {
   setRelics(relics: readonly RelicId[], stamps?: CardStamps): void;
   /** Hit-test the visible gallery frames at the current board zoom. */
   relicAt(event: MouseEvent): RelicId | null;
-  /** Light up only the border of the matching frame when a Relic or Avante fires during a drop. */
-  pulse(relic: RelicId): void;
+  /**
+   * Light up the frame of a card that answered during a drop. `read` is the way the gallery was
+   * read (1 left to right for blue, −1 right to left for red): frames that answer the same event
+   * light one after another in that direction, in that face's colour.
+   */
+  pulse(relic: RelicId, read?: 1 | -1): void;
+  /** Allow rearranging (between drops and in the workshop), or lock the vitrine for a drop. */
+  setArrangeable(on: boolean): void;
+  /** Lift a card: the next frame tapped trades places with it. */
+  lift(relic: RelicId): void;
+  /** Put down a lifted or grabbed card where it is. True if one was up. */
+  cancelArrange(): boolean;
   linkMiroPeg(id: number, position: THREE.Vector3, reduced: boolean): void;
   fireMiroPeg(id: number, reduced: boolean): void;
   clearMiroWeb(): void;
@@ -45,7 +55,31 @@ interface FrameSlot {
   readonly tag: CSS2DObject;
   relic: RelicId | null;
   flash: number;
+  /** Seconds until a queued pulse lights this frame (the reading sweep). */
+  wait: number;
+  /** The colour the queued pulse lights in. */
+  waitRead: 1 | -1 | 0;
 }
+
+/** Rearranging the gallery: the app turns moves into `reorderGallery` commands. */
+export interface VitrineArrange {
+  /**
+   * The element that takes taps over the cabinet (the board). While the board is live it sits
+   * above the frames, so the vitrine hit-tests presses on it.
+   */
+  readonly surface: HTMLElement;
+  /** Move the card in frame `from` to frame `to`. False if the move was refused. */
+  move(from: number, to: number): boolean;
+  /** Tell the player (and a screen reader) what just happened. */
+  announce(text: string): void;
+}
+
+/** Pixels a pointer must travel before a press on a card becomes a drag. */
+const DRAG_START_PX = 7;
+/** Milliseconds a still press takes to lift a card for tap-to-swap. */
+const LIFT_PRESS_MS = 450;
+/** Seconds between frames lighting in one reading sweep. */
+const SWEEP_STEP = 0.085;
 
 /** Use the rendered Shoppe font. Keep words intact and allow up to two lines at cabinet scale. */
 function fitGalleryName(button: Element): void {
@@ -84,6 +118,7 @@ export function createGalleryVitrine(
   cabinet: Cabinet,
   frame: CabinetFrame,
   onInspect: (relic: RelicId) => void,
+  arrange?: VitrineArrange,
 ): GalleryVitrine {
   const root = new THREE.Group();
   root.name = 'Gallery vitrine';
@@ -164,6 +199,27 @@ export function createGalleryVitrine(
     }
   }
 
+  // End-cap chevrons, inlaid on the brass brackets: blue reads from the left (→), red from the
+  // right (←). They brighten while a card is being moved, to recall both directions.
+  const chevrons: HTMLElement[] = [];
+  for (const side of [-1, 1] as const) {
+    const mark = document.createElement('span');
+    const blue = side < 0;
+    mark.className = `vitrine-chevron ${blue ? 'is-blue' : 'is-red'}`;
+    mark.setAttribute('aria-hidden', 'true');
+    mark.title = blue
+      ? 'Blue chips read the gallery left to right'
+      : 'Red chips read it right to left';
+    mark.innerHTML =
+      '<svg viewBox="0 0 12 12"><path d="' +
+      (blue ? 'M3.5 2 L8.5 6 L3.5 10' : 'M8.5 2 L3.5 6 L8.5 10') +
+      '"/></svg>';
+    const tag = new CSS2DObject(mark);
+    tag.position.set(side * (width / 2 + 0.055), base + 0.49, 0.36);
+    root.add(tag);
+    chevrons.push(mark);
+  }
+
   // 6 individual Avante card frames aligned directly above the 6 board columns.
   const slots: FrameSlot[] = [];
   const sizeObserver = new ResizeObserver((entries) => {
@@ -203,10 +259,27 @@ export function createGalleryVitrine(
       tag: new CSS2DObject(btn),
       relic: null,
       flash: 0,
+      wait: 0,
+      waitRead: 0,
     };
+    const index = i;
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (takeClick(index)) return;
       if (slot.relic) onInspect(slot.relic);
+    });
+    btn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      suppressClick = false;
+      pressStart(index, e, btn);
+    });
+    btn.addEventListener('pointermove', (e) => pressMove(e));
+    btn.addEventListener('pointerup', (e) => pressEnd(e, false));
+    btn.addEventListener('pointercancel', (e) => pressEnd(e, true));
+    btn.addEventListener('keydown', (e) => keyDown(index, e));
+    // A long press lifts the card; keep the phone's own long-press menu out of the way.
+    btn.addEventListener('contextmenu', (e) => {
+      if (arrangeable) e.preventDefault();
     });
     slot.tag.position.set(x, y, 0.32);
     root.add(slot.tag);
@@ -215,6 +288,278 @@ export function createGalleryVitrine(
   }
 
   let lastKey: string | null = null;
+
+  // Rearranging -------------------------------------------------------------------------------
+  let arrangeable = false;
+  /** Cards hung, left to right (the gallery is compact: frames 0 … count − 1). */
+  let count = 0;
+  /** A card lifted for tap-to-swap. */
+  let lifted: number | null = null;
+  /** A card picked up with the keyboard: where it started and where it is now. */
+  let grabbed: { from: number; at: number } | null = null;
+  /** A press on a card that may become a drag or a long-press lift. */
+  let press: {
+    readonly slot: number;
+    readonly pointer: number;
+    readonly x: number;
+    readonly pitch: number;
+    dragging: boolean;
+    target: number;
+    timer: number;
+  } | null = null;
+  let suppressClick = false;
+
+  const nameAt = (slot: number): string => {
+    const id = slots[slot]?.relic;
+    return id ? RELICS[id].name : 'Empty frame';
+  };
+  const showArranging = (): void => {
+    const on = arrangeable && (lifted !== null || grabbed !== null || !!press?.dragging);
+    for (const mark of chevrons) mark.classList.toggle('is-lit', on);
+    slots.forEach((slot, i) => {
+      slot.button.classList.toggle('is-lifted', lifted === i || grabbed?.at === i);
+      slot.button.classList.toggle(
+        'is-drop-target',
+        lifted !== null && lifted !== i && !!slot.relic,
+      );
+    });
+  };
+  const shiftCards = (from: number | null, to: number, dx: number, pitch: number): void => {
+    slots.forEach((slot, i) => {
+      let shift = 0;
+      if (from !== null && i === from) shift = dx;
+      else if (from !== null && from < to && i > from && i <= to) shift = -pitch;
+      else if (from !== null && from > to && i < from && i >= to) shift = pitch;
+      if (shift) slot.button.style.setProperty('--shift', `${shift}px`);
+      else slot.button.style.removeProperty('--shift');
+      slot.button.classList.toggle('is-dragging', from !== null && i === from);
+    });
+  };
+  const focusFrame = (slot: number): void => slots[slot]?.button.focus({ preventScroll: true });
+  const move = (from: number, to: number): boolean =>
+    from !== to && to >= 0 && to < count && !!arrange?.move(from, to);
+  /** Trade two frames' cards: two moves, both free. */
+  const swap = (a: number, b: number): boolean => {
+    const [lo, hi] = a < b ? [a, b] : [b, a];
+    return move(lo, hi) && (hi - lo === 1 || move(hi - 1, lo));
+  };
+  const tapToSwap = (target: number): void => {
+    const from = lifted!;
+    lifted = null;
+    if (target !== from) {
+      const a = nameAt(from);
+      const b = nameAt(target);
+      if (swap(from, target)) arrange?.announce(`${a} and ${b} traded frames.`);
+    }
+    showArranging();
+  };
+  /**
+   * A click on frame `slot` (null: elsewhere) that rearranging uses up: the click that ends a
+   * drag or a long press, a tap that trades places with a lifted card, or a tap away that puts
+   * the lifted card down (so it cannot also launch a drop).
+   */
+  const takeClick = (slot: number | null): boolean => {
+    if (suppressClick) {
+      suppressClick = false;
+      return true;
+    }
+    if (lifted === null) return false;
+    if (slot !== null && slots[slot]?.relic) tapToSwap(slot);
+    else cancelArrange();
+    return true;
+  };
+  /** The occupied frame under a point, by the buttons' boxes at the current zoom. */
+  const frameAt = (x: number, y: number): number | null => {
+    if (!root.visible) return null;
+    for (let i = 0; i < count; i++) {
+      const r = slots[i]!.button.getBoundingClientRect();
+      if (r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return i;
+    }
+    return null;
+  };
+  let captor: Element | null = null;
+  const pressStart = (slot: number, e: PointerEvent, from: Element): boolean => {
+    if (!arrangeable || !slots[slot]!.relic || e.button !== 0 || count < 2) return false;
+    captor = from;
+    const a = slots[0]!.button.getBoundingClientRect();
+    const b = slots[1]!.button.getBoundingClientRect();
+    press = {
+      slot,
+      pointer: e.pointerId,
+      x: e.clientX,
+      pitch: Math.max(1, b.left - a.left),
+      dragging: false,
+      target: slot,
+      timer: window.setTimeout(() => {
+        if (!press || press.dragging) return;
+        // A still, long press lifts the card: tap another frame to trade places, or keep
+        // holding and slide it along the rail.
+        lifted = press.slot;
+        suppressClick = true;
+        arrange?.announce(`${nameAt(lifted)} lifted. Tap another card to trade places.`);
+        showArranging();
+      }, LIFT_PRESS_MS),
+    };
+    return true;
+  };
+  const pressMove = (e: PointerEvent): void => {
+    if (!press || e.pointerId !== press.pointer) return;
+    const dx = e.clientX - press.x;
+    if (!press.dragging) {
+      if (Math.abs(dx) < DRAG_START_PX) return;
+      press.dragging = true;
+      window.clearTimeout(press.timer);
+      lifted = null;
+      captor?.setPointerCapture(e.pointerId);
+    }
+    press.target = Math.max(0, Math.min(count - 1, Math.round(press.slot + dx / press.pitch)));
+    shiftCards(press.slot, press.target, dx, press.pitch);
+    showArranging();
+  };
+  const pressEnd = (e: PointerEvent, cancelled: boolean): void => {
+    if (!press || e.pointerId !== press.pointer) return;
+    const { slot, target, dragging, timer } = press;
+    window.clearTimeout(timer);
+    press = null;
+    if (!dragging) return;
+    suppressClick = true;
+    shiftCards(null, 0, 0, 0);
+    if (!cancelled && target !== slot) {
+      const name = nameAt(slot);
+      if (move(slot, target)) arrange?.announce(`${name} moved to frame ${target + 1}.`);
+    }
+    showArranging();
+  };
+  const keyDown = (slot: number, e: KeyboardEvent): void => {
+    const side = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+    if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      focusFrame(e.key === 'Home' ? 0 : Math.max(0, count - 1));
+      return;
+    }
+    if (side && (grabbed || (e.shiftKey && arrangeable))) {
+      // Carry the card one frame: a grabbed card, or the focused one with Shift.
+      e.preventDefault();
+      const at = grabbed ? grabbed.at : slot;
+      const name = nameAt(at);
+      if (move(at, at + side)) {
+        if (grabbed) grabbed.at = at + side;
+        focusFrame(at + side);
+        arrange?.announce(`${name}, frame ${at + side + 1} of ${count}.`);
+      }
+      showArranging();
+      return;
+    }
+    if (side) {
+      e.preventDefault();
+      focusFrame(Math.max(0, Math.min(count - 1, slot + side)));
+      return;
+    }
+    if (e.key === 'Enter' && arrangeable && slots[slot]!.relic && count > 1) {
+      // Enter picks a card up and sets it down; Space still opens it.
+      e.preventDefault();
+      if (grabbed) {
+        arrange?.announce(`${nameAt(grabbed.at)} set down in frame ${grabbed.at + 1}.`);
+        grabbed = null;
+      } else {
+        grabbed = { from: slot, at: slot };
+        arrange?.announce(
+          `${nameAt(slot)} picked up. Left and right arrows move it, Enter sets it down, Escape puts it back.`,
+        );
+      }
+      showArranging();
+      return;
+    }
+    if (e.key === 'Escape' && (grabbed || lifted !== null)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (grabbed && grabbed.at !== grabbed.from) {
+        const name = nameAt(grabbed.at);
+        if (move(grabbed.at, grabbed.from)) {
+          focusFrame(grabbed.from);
+          arrange?.announce(`${name} back in frame ${grabbed.from + 1}.`);
+        }
+      }
+      grabbed = null;
+      lifted = null;
+      showArranging();
+    }
+  };
+  const cancelArrange = (): boolean => {
+    const up = lifted !== null || grabbed !== null || press !== null;
+    if (press) {
+      window.clearTimeout(press.timer);
+      press = null;
+      shiftCards(null, 0, 0, 0);
+    }
+    lifted = null;
+    grabbed = null;
+    showArranging();
+    return up;
+  };
+  // While the board is live it covers the frames: press, drag and tap through it. Capture, so a
+  // press on a card comes before the board's own pan and launch.
+  const surface = arrange?.surface;
+  if (surface) {
+    surface.addEventListener(
+      'pointerdown',
+      (e) => {
+        // A click that never came (some browsers skip it after a long press) uses nothing up.
+        suppressClick = false;
+        const slot = frameAt(e.clientX, e.clientY);
+        if (slot !== null && pressStart(slot, e, surface)) e.stopImmediatePropagation();
+      },
+      true,
+    );
+    surface.addEventListener(
+      'pointermove',
+      (e) => {
+        if (!press || press.pointer !== e.pointerId) return;
+        pressMove(e);
+        if (press?.dragging) e.stopImmediatePropagation();
+      },
+      true,
+    );
+    surface.addEventListener('pointerup', (e) => pressEnd(e, false), true);
+    surface.addEventListener('pointercancel', (e) => pressEnd(e, true), true);
+    surface.addEventListener(
+      'click',
+      (e) => {
+        if (takeClick(frameAt(e.clientX, e.clientY))) e.stopImmediatePropagation();
+      },
+      true,
+    );
+    surface.addEventListener(
+      'contextmenu',
+      (e) => {
+        if (arrangeable && frameAt(e.clientX, e.clientY) !== null) e.preventDefault();
+      },
+      true,
+    );
+  }
+  // A tap on the HUD, away from the board, puts a lifted card down.
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (lifted === null) return;
+      const target = e.target as Element | null;
+      if (target?.closest?.('.vitrine-frame') || (surface && target && surface.contains(target)))
+        return;
+      cancelArrange();
+    },
+    true,
+  );
+  let sweepAt = -1;
+  let sweepCount = 0;
+
+  const light = (slot: FrameSlot): void => {
+    slot.flash = 1;
+    slot.button.classList.remove('is-read-blue', 'is-read-red');
+    slot.button.classList.add(
+      'is-firing',
+      ...(slot.waitRead === 1 ? ['is-read-blue'] : slot.waitRead === -1 ? ['is-read-red'] : []),
+    );
+  };
 
   return {
     root,
@@ -230,6 +575,9 @@ export function createGalleryVitrine(
       const key = capacity + '|' + visible.map((id) => id + ':' + (stamps[id] ?? '')).join(',');
       if (key === lastKey) return;
       lastKey = key;
+      count = visible.length;
+      if (lifted !== null && lifted >= count) lifted = null;
+      if (grabbed && grabbed.at >= count) grabbed = null;
 
       for (let i = 0; i < slots.length; i++) {
         const slot = slots[i]!;
@@ -243,6 +591,7 @@ export function createGalleryVitrine(
         slot.relic = id;
         slot.button.disabled = !id;
         slot.button.replaceChildren();
+        slot.button.style.removeProperty('--shift');
 
         if (!id) {
           slot.button.className = 'vitrine-frame is-empty';
@@ -257,12 +606,34 @@ export function createGalleryVitrine(
         slot.button.className = `${avante ? 'vitrine-frame is-savant' : 'vitrine-frame is-relic'} rarity-${rarity}`;
         slot.button.setAttribute(
           'aria-label',
-          `${label}: ${def.name}${stamps[id] ? ' · ' + STAMPS[stamps[id]!].name : ''} — ${def.summary}`,
+          `Frame ${i + 1} of ${visible.length}. ${label}: ${def.name}${stamps[id] ? ' · ' + STAMPS[stamps[id]!].name : ''} — ${def.summary}`,
         );
         slot.button.append(relicShopFace(id, stamps[id]));
       }
       requestAnimationFrame(fitNames);
+      showArranging();
     },
+    setArrangeable(on) {
+      if (on === arrangeable) return;
+      arrangeable = on;
+      if (!on) cancelArrange();
+      for (const slot of slots) {
+        slot.button.classList.toggle('is-arrangeable', on);
+        if (on && slot.relic)
+          slot.button.setAttribute('aria-keyshortcuts', 'Enter Shift+ArrowLeft Shift+ArrowRight');
+        else slot.button.removeAttribute('aria-keyshortcuts');
+      }
+      showArranging();
+    },
+    lift(relic) {
+      const at = slots.findIndex((slot) => slot.relic === relic);
+      if (!arrangeable || at < 0 || count < 2) return;
+      grabbed = null;
+      lifted = at;
+      arrange?.announce(`${nameAt(at)} lifted. Tap another card to trade places.`);
+      showArranging();
+    },
+    cancelArrange,
     relicAt(event) {
       if (!root.visible) return null;
       const { clientX, clientY } = event;
@@ -276,18 +647,29 @@ export function createGalleryVitrine(
       }
       return null;
     },
-    pulse(relic) {
+    pulse(relic, read) {
       const slot = slots.find((s) => s.relic === relic);
       if (!slot) return;
-      slot.flash = 1;
-      slot.button.classList.add('is-firing');
+      // Cards answering one event arrive together, already in reading order: light them one
+      // after another so the sweep runs the way the chip read the gallery.
+      const now = performance.now();
+      sweepCount = now - sweepAt < 40 ? Math.min(sweepCount + 1, Math.max(0, count - 1)) : 0;
+      sweepAt = now;
+      slot.wait = sweepCount * SWEEP_STEP;
+      slot.waitRead = read ?? 0;
+      if (slot.wait === 0) light(slot);
     },
     update(dt) {
       web.update(dt);
       for (const slot of slots) {
+        if (slot.wait > 0) {
+          slot.wait = Math.max(0, slot.wait - dt);
+          if (slot.wait === 0) light(slot);
+        }
         if (slot.flash <= 0) continue;
         slot.flash = Math.max(0, slot.flash - dt * 1.9);
-        if (slot.flash === 0) slot.button.classList.remove('is-firing');
+        if (slot.flash === 0)
+          slot.button.classList.remove('is-firing', 'is-read-blue', 'is-read-red');
       }
     },
   };

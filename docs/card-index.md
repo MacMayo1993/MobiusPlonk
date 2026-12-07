@@ -1,8 +1,8 @@
 # PLÖNK card index
 
-Base effects and prices in run cash. A bundled stamp can change an offer’s price. Epic cards are lavender and Legendary cards are orange.
+Base effects and prices in run cash. Relics and Savants hang in a gallery that blue chips read left to right and red chips read right to left; a card’s frame decides when it answers. A bundled stamp can change an offer’s price. Epic cards are lavender and Legendary cards are orange.
 
-[Peg cards (51)](#peg-cards) · [Relics (25)](#relics) · [Savants (8)](#savants) · [Special discs (8)](#special-discs) · [Stamps (7)](#stamps)
+[Peg cards (51)](#peg-cards) · [Relics (29)](#relics) · [Savants (8)](#savants) · [Special discs (8)](#special-discs) · [Stamps (7)](#stamps)
 
 ## Peg cards
 
@@ -71,13 +71,17 @@ Base effects and prices in run cash. A bundled stamp can change an offer’s pri
 | Bookends           | Rare     |    $7 | Ordinary discs land in both rows in one drop → +1.00 mult.                                         |
 | Brass Resonance    | Rare     |    $7 | Every sixth direct hit per drop → +0.80 mult.                                                      |
 | Chorus Effect      | Rare     |    $7 | While 2+ discs are active, every peg contact gains +0.20 mult per extra active disc.               |
+| Colophon           | Epic     |    $8 | Read last on a landing → ×1.25 mult. Rightmost frame for blue, leftmost for red.                   |
+| Ditto Mark         | Rare     |    $7 | Repeats what the card read just before it paid: its left neighbour on blue, its right on red.      |
 | Euclid’s Chord     | Rare     |    $7 | Links lower-left and upper-right pegs as a portal pair preserving angle & speed → +0.40 mult.      |
 | Extra Token        | Epic     |    $9 | Each later stage → +1 drop.                                                                        |
+| Frontispiece       | Common   |    $5 | Read first on a landing → +0.40 mult. Leftmost frame for blue, rightmost for red.                  |
 | Full House         | Rare     |    $7 | Fourth distinct bin in a round → +$5 and +60 chips.                                                |
 | Ghost Reel         | Rare     |    $7 | Each drop also releases a phantom copy at your previous drop’s launch position.                    |
 | Gilded Notch       | Uncommon |    $6 | Gold notch → twice as wide.                                                                        |
 | Gold-Notch Mitosis | Uncommon |    $6 | Gold-notch critical drops launch 1 extra fanned disc.                                              |
 | Grounding Strap    | Uncommon |    $6 | First Rift negadisc each round → cleansed on return.                                               |
+| Hinge              | Uncommon |    $6 | +0.15 mult for each card that paid before it on the same event.                                    |
 | Klein Loop         | Epic     |    $8 | Links the 1st and 4th distinct pegs hit each drop into a velocity-preserving wormhole → +30 chips. |
 | Looking Glass      | Rare     |    $7 | Land in the mirror of the previous drop’s last bin → ×1.5 payout, once per drop.                   |
 | Pendulum Drop      | Uncommon |    $6 | Alternate launch face each drop: odd drops fall blue, even drops rise red.                         |

@@ -2185,6 +2185,15 @@ select {
   color: var(--gold);
 }
 
+/* A gallery card's frame and the ways it was read, under its name. */
+.receipt-reads {
+  grid-column: 1 / -1;
+  margin-top: -4px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--ink-3);
+}
+
 .receipt-note {
   margin: 0;
   font-size: 0.75rem;
@@ -3076,7 +3085,7 @@ body[data-phase='workshop'] .bin-label {
   box-shadow: none;
 }
 
-/* ---------------------------------------------------------------- workshop (Balatro Tabletop) */
+/* ---------------------------------------------------------------- workshop (tabletop) */
 
 .workshop {
   display: grid;
@@ -3176,7 +3185,7 @@ body[data-phase='workshop'] .bin-label {
   scrollbar-width: thin;
 }
 
-/* Top Balatro counter: vermilion Next Round + emerald Reroll + Undo beside Free Draft Jokers. */
+/* Top counter: vermilion Next Round + emerald Reroll + Undo beside the free draft. */
 .ws-top-counter {
   display: grid;
   grid-template-columns: 98px minmax(0, 1fr);
@@ -3258,7 +3267,7 @@ body[data-phase='workshop'] .bin-label {
   border-radius: 8px;
 }
 
-/* Recessed Balatro tabletop trays framing each shelf. */
+/* Recessed tabletop trays framing each shelf. */
 .ws-bay {
   display: grid;
   gap: 8px;
@@ -3406,7 +3415,7 @@ body[data-phase='workshop'] .bin-label {
   --take-ink: #0a1524;
 }
 
-.card.is-joker {
+.card.is-plate {
   position: relative;
   min-width: 0;
   min-height: 162px;
@@ -3535,7 +3544,7 @@ body[data-phase='workshop'] .bin-label {
 }
 
 /* Vertical engraved archival catalog rails along the card edges. */
-.joker-rail {
+.plate-rail {
   position: absolute;
   top: 12px;
   left: 3px;
@@ -3551,7 +3560,7 @@ body[data-phase='workshop'] .bin-label {
   pointer-events: none;
 }
 
-.joker-rail.is-right {
+.plate-rail.is-right {
   top: auto;
   bottom: 12px;
   left: auto;
@@ -3560,7 +3569,7 @@ body[data-phase='workshop'] .bin-label {
 }
 
 /* Engraved brass-and-obsidian gallery price seal perched on the top rim. */
-.card.is-joker .item-price {
+.card.is-plate .item-price {
   position: absolute;
   top: -11px;
   left: 50%;
@@ -3583,13 +3592,13 @@ body[data-phase='workshop'] .bin-label {
   white-space: nowrap;
 }
 
-.card.is-joker .item-price.is-free {
+.card.is-plate .item-price.is-free {
   color: #b7db8a;
   border-color: #97bd6c;
 }
 
 /* Framed museum serif nameplate above the Roman arch illustration alcove. */
-.card.is-joker .card-name {
+.card.is-plate .card-name {
   position: relative;
   z-index: 2;
   font-family: var(--display);
@@ -3610,7 +3619,7 @@ body[data-phase='workshop'] .bin-label {
 }
 
 /* Recessed de Chirico Roman arch illustration alcove echoing the Galton board slots. */
-.card.is-joker .item-stage {
+.card.is-plate .item-stage {
   position: relative;
   z-index: 1;
   display: grid;
@@ -3640,7 +3649,7 @@ body[data-phase='workshop'] .bin-label {
   transition: transform 0.24s var(--ease-out);
 }
 
-.card.is-joker .item-art {
+.card.is-plate .item-art {
   width: min(82%, 74px);
   height: min(84%, 74px);
 }
@@ -3743,7 +3752,7 @@ body[data-phase='workshop'] .bin-label {
   --take-ink: #17130c;
 }
 
-.card.is-joker.has-edition .card-front {
+.card.is-plate.has-edition .card-front {
   background: var(--edition-surface);
   border-color: var(--edition-rim);
   box-shadow:
@@ -3753,7 +3762,7 @@ body[data-phase='workshop'] .bin-label {
     0 8px 18px rgb(0 0 0 / 0.44);
 }
 
-.card.is-joker.has-edition .card-back {
+.card.is-plate.has-edition .card-back {
   background: linear-gradient(rgb(14 10 5 / 0.78), rgb(14 10 5 / 0.85)), var(--edition-surface);
   border-color: var(--edition-rim);
   box-shadow:
@@ -3762,7 +3771,7 @@ body[data-phase='workshop'] .bin-label {
     0 14px 26px rgb(0 0 0 / 0.55);
 }
 
-.card.is-joker.has-edition .card-gloss {
+.card.is-plate.has-edition .card-gloss {
   background: var(--edition-sheen);
   background-size: 240% 240%;
   mix-blend-mode: screen;
@@ -3770,7 +3779,7 @@ body[data-phase='workshop'] .bin-label {
   animation: edition-shimmer 4.4s ease-in-out infinite;
 }
 
-.card.is-joker.has-edition .card-back .card-gloss {
+.card.is-plate.has-edition .card-back .card-gloss {
   opacity: 0.15;
 }
 
@@ -3985,7 +3994,7 @@ body[data-phase='workshop'] .bin-label {
   border-radius: 999px;
 }
 
-:root[data-motion='reduced'] .card.is-joker.has-edition .card-gloss {
+:root[data-motion='reduced'] .card.is-plate.has-edition .card-gloss {
   animation: none;
 }
 
@@ -3997,7 +4006,7 @@ body[data-phase='workshop'] .bin-label {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card.is-joker.has-edition .card-gloss {
+  .card.is-plate.has-edition .card-gloss {
     animation: none;
   }
   .card-flipper,
@@ -5415,14 +5424,14 @@ body[data-motion='reduced'] .logo-chip {
   color: var(--green);
 }
 
-/* Balatro-style Joker Collection Card Index */
-.joker-collection {
+/* Card Index catalog */
+.catalog-collection {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.joker-summary-bar {
+.catalog-summary-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -5435,24 +5444,24 @@ body[data-motion='reduced'] .logo-chip {
   font-size: 0.78rem;
 }
 
-.joker-count {
+.catalog-count {
   font-weight: 600;
   color: var(--ink);
 }
 
-.joker-base-count {
+.catalog-base-count {
   font-family: var(--mono);
   font-size: 0.72rem;
   color: var(--ink-2);
 }
 
-.joker-filters {
+.catalog-filters {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.joker-filter {
+.catalog-filter {
   padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid rgb(246 242 234 / 0.2);
@@ -5468,24 +5477,24 @@ body[data-motion='reduced'] .logo-chip {
     color 0.14s;
 }
 
-.joker-filter:hover {
+.catalog-filter:hover {
   background: rgb(255 255 255 / 0.11);
   color: var(--ink);
 }
 
-.joker-filter.is-active {
+.catalog-filter.is-active {
   background: rgb(246 242 234 / 0.18);
   border-color: rgb(246 242 234 / 0.65);
   color: var(--ink);
 }
 
-.joker-grid {
+.catalog-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 10px;
 }
 
-.joker-card {
+.catalog-card {
   --rc: #a8b2be;
   display: flex;
   flex-direction: column;
@@ -5503,36 +5512,36 @@ body[data-motion='reduced'] .logo-chip {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
 }
 
-.joker-card.rarity-common {
+.catalog-card.rarity-common {
   --rc: #9fa8b4;
 }
-.joker-card.rarity-uncommon {
+.catalog-card.rarity-uncommon {
   --rc: #48c983;
 }
-.joker-card.rarity-rare {
+.catalog-card.rarity-rare {
   --rc: #56b4ff;
 }
-.joker-card.rarity-epic {
+.catalog-card.rarity-epic {
   --rc: #b58cff;
 }
-.joker-card.rarity-legendary {
+.catalog-card.rarity-legendary {
   --rc: #f49b3e;
 }
 
-.joker-card-top {
+.catalog-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
 
-.joker-num {
+.catalog-num {
   font-family: var(--mono);
   font-size: 0.68rem;
   color: var(--ink-2);
 }
 
-.joker-rarity {
+.catalog-rarity {
   font-size: 0.64rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -5544,14 +5553,14 @@ body[data-motion='reduced'] .logo-chip {
   border: 1px solid color-mix(in srgb, var(--rc) 48%, transparent);
 }
 
-.joker-price {
+.catalog-price {
   font-family: var(--mono);
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--green);
 }
 
-.joker-art-stage {
+.catalog-art-stage {
   position: relative;
   display: grid;
   place-items: center;
@@ -5561,12 +5570,12 @@ body[data-motion='reduced'] .logo-chip {
   border: 1px solid rgb(246 242 234 / 0.1);
 }
 
-.joker-art-stage .item-art {
+.catalog-art-stage .item-art {
   width: 56px;
   height: 56px;
 }
 
-.joker-kind {
+.catalog-kind {
   position: absolute;
   right: 6px;
   bottom: 4px;
@@ -5578,14 +5587,14 @@ body[data-motion='reduced'] .logo-chip {
   opacity: 0.8;
 }
 
-.joker-body {
+.catalog-body {
   display: flex;
   flex-direction: column;
   gap: 3px;
   flex: 1 1 auto;
 }
 
-.joker-name {
+.catalog-name {
   margin: 0;
   font-size: 0.86rem;
   font-weight: 600;
@@ -5593,14 +5602,14 @@ body[data-motion='reduced'] .logo-chip {
   line-height: 1.25;
 }
 
-.joker-desc {
+.catalog-desc {
   margin: 0;
   font-size: 0.75rem;
   line-height: 1.4;
   color: var(--ink-2);
 }
 
-.joker-unlock {
+.catalog-unlock {
   margin-top: auto;
   padding-top: 7px;
   border-top: 1px dashed rgb(246 242 234 / 0.16);
@@ -5609,14 +5618,14 @@ body[data-motion='reduced'] .logo-chip {
   gap: 4px;
 }
 
-.joker-unlock-head {
+.catalog-unlock-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
 
-.joker-badge {
+.catalog-badge {
   font-size: 0.6rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -5625,25 +5634,25 @@ body[data-motion='reduced'] .logo-chip {
   border-radius: 4px;
 }
 
-.joker-badge.is-base {
+.catalog-badge.is-base {
   color: #d7f5e3;
   background: rgb(72 201 131 / 0.22);
   border: 1px solid rgb(72 201 131 / 0.5);
 }
 
-.joker-badge.is-req {
+.catalog-badge.is-req {
   color: #f4d68c;
   background: rgb(240 196 106 / 0.16);
   border: 1px solid rgb(240 196 106 / 0.42);
 }
 
-.joker-badge.is-beta {
+.catalog-badge.is-beta {
   color: #bfe6ff;
   background: rgb(86 180 255 / 0.16);
   border: 1px solid rgb(86 180 255 / 0.4);
 }
 
-.joker-req-text {
+.catalog-req-text {
   margin: 0;
   font-size: 0.71rem;
   line-height: 1.35;
@@ -9157,7 +9166,7 @@ body[data-phase='mint'] .bin-label {
     min-height: 44px;
   }
 
-  .workshop .card.is-joker,
+  .workshop .card.is-plate,
   .workshop .card-empty {
     /* Fit three rows around the controls, shelf labels, price tags and tray padding. */
     min-height: clamp(120px, calc((100cqh - 210px) / 3), 180px);
@@ -9167,7 +9176,7 @@ body[data-phase='mint'] .bin-label {
     padding-inline: 7px;
   }
 
-  .workshop .card.is-joker .item-stage {
+  .workshop .card.is-plate .item-stage {
     min-height: 0;
   }
 
@@ -10275,7 +10284,7 @@ body[data-phase='mint'] .bin-label {
 /* Give the cutout window, name, and rarity tag priority at cabinet scale. */
 .vitrine-frame .savant-style-row,
 .vitrine-frame .savant-perk,
-.vitrine-frame .joker-rail {
+.vitrine-frame .plate-rail {
   display: none;
 }
 
@@ -10510,6 +10519,12 @@ body[data-phase='mint'] .bin-label {
   min-height: 44px;
 }
 
+.gallery-rearrange {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 44px;
+}
+
 .vitrine-inspect-desc {
   margin: 0;
   font-size: 0.9rem;
@@ -10631,7 +10646,7 @@ body[data-phase='mint'] .bin-label {
   grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
   gap: 16px 12px;
 }
-.ws-book .card.is-joker,
+.ws-book .card.is-plate,
 .ws-book .card-empty {
   width: 100%;
   max-width: 205px;
@@ -10648,12 +10663,12 @@ body[data-phase='mint'] .bin-label {
   width: min(90%, 116px);
   height: min(90%, 116px);
 }
-.ws-book .card.is-joker .item-price {
+.ws-book .card.is-plate .item-price {
   left: auto;
   right: 4px;
   transform: none;
 }
-.ws-book .card.is-joker .ws-reverse-art .item-art {
+.ws-book .card.is-plate .ws-reverse-art .item-art {
   display: block;
   width: 38px;
   height: 38px;
@@ -10704,7 +10719,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 /* Oliver Byrne 1847 cream-vellum plate inside Shoppe cards so black ink & woodblock pigments pop. */
-:where(:not(.vitrine-frame)) > .card.is-joker .item-stage {
+:where(:not(.vitrine-frame)) > .card.is-plate .item-stage {
   background: radial-gradient(
     ellipse 90% 80% at 50% 34%,
     rgb(248 242 226 / 0.92) 0%,
@@ -10719,7 +10734,7 @@ body[data-phase='mint'] .bin-label {
     0 1px 0 rgb(255 250 238 / 0.34);
 }
 
-:where(:not(.vitrine-frame)) > .card.is-joker.card-savant .item-stage {
+:where(:not(.vitrine-frame)) > .card.is-plate.card-savant .item-stage {
   background: radial-gradient(
     ellipse 88% 76% at 50% 34%,
     rgb(237 212 185 / 0.56) 0%,
@@ -10807,7 +10822,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 /* Shoppe cards: glassy translucent category outside + frosted rarity-tinted inside vellum stage */
-:where(:not(.vitrine-frame)) > .card.is-joker .card-front {
+:where(:not(.vitrine-frame)) > .card.is-plate .card-front {
   background:
     linear-gradient(
       135deg,
@@ -10829,7 +10844,7 @@ body[data-phase='mint'] .bin-label {
     0 8px 22px rgb(0 0 0 / 0.36);
 }
 
-:where(:not(.vitrine-frame)) > .card.is-joker .item-stage {
+:where(:not(.vitrine-frame)) > .card.is-plate .item-stage {
   background: radial-gradient(
     ellipse 90% 80% at 50% 34%,
     var(--rarity-stage-top, rgb(248 242 226 / 0.78)) 0%,
@@ -10845,14 +10860,14 @@ body[data-phase='mint'] .bin-label {
 }
 
 /* Legendary Savants inherit the gold Relic outside frame and use the Legendary orange glass inside */
-:where(:not(.vitrine-frame)) > .card.is-joker.card-savant {
+:where(:not(.vitrine-frame)) > .card.is-plate.card-savant {
   --card-top: #c7a666;
   --card-bot: #7d6031;
   --card-rim: #efe0bb;
   --card-inner: rgb(255 247 222 / 0.48);
 }
 
-:where(:not(.vitrine-frame)) > .card.is-joker.card-savant .item-stage {
+:where(:not(.vitrine-frame)) > .card.is-plate.card-savant .item-stage {
   background: radial-gradient(
     ellipse at 50% 34%,
     var(--rarity-stage-top),
@@ -11209,4 +11224,120 @@ button.ws-upg-art {
   border-radius: var(--radius);
   font-size: 0.8rem;
   pointer-events: none;
+}
+
+/* =========================================================================
+   REARRANGING THE GALLERY (blue reads left to right, red right to left)
+   ========================================================================= */
+.vitrine-frame > .card {
+  translate: var(--shift, 0px) 0;
+  transition:
+    transform 0.18s var(--ease-out),
+    translate 0.18s var(--ease-out);
+}
+
+.vitrine-frame.is-arrangeable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.vitrine-frame.is-dragging {
+  z-index: 50 !important;
+  cursor: grabbing;
+}
+
+.vitrine-frame.is-dragging > .card {
+  transition: transform 0.18s var(--ease-out);
+  transform: scale(1.06);
+}
+
+.vitrine-frame.is-lifted {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.vitrine-frame.is-lifted > .card {
+  transform: translateY(-5%) scale(1.05);
+}
+
+.vitrine-frame.is-drop-target {
+  outline: 1.5px dashed rgb(224 196 128 / 0.8);
+  outline-offset: 2px;
+}
+
+/* A frame answering a drop lights in the colour of the face that read it. */
+.vitrine-frame.is-firing.is-read-blue {
+  outline-color: var(--cobalt-glow);
+}
+
+.vitrine-frame.is-firing.is-read-red {
+  outline-color: var(--vermilion-glow);
+}
+
+.vitrine-frame.is-firing.is-read-blue .card .card-front {
+  box-shadow:
+    inset 0 0 14px rgb(109 168 217 / 0.85),
+    0 2px 6px rgb(12 14 18 / 0.38);
+}
+
+.vitrine-frame.is-firing.is-read-red .card .card-front {
+  box-shadow:
+    inset 0 0 14px rgb(217 129 94 / 0.85),
+    0 2px 6px rgb(12 14 18 / 0.38);
+}
+
+/* Inlaid end-cap markers: blue → on the left bracket, ← red on the right. */
+.vitrine-chevron {
+  display: grid;
+  place-items: center;
+  width: calc(var(--board-px, 360) * 0.042px);
+  height: calc(var(--board-px, 360) * 0.042px);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f3dc9c, #b88d3c 60%, #7c5a22);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.5),
+    inset 0 -1px 2px rgb(0 0 0 / 0.35),
+    0 1px 2px rgb(0 0 0 / 0.45);
+  opacity: 0.82;
+  pointer-events: none;
+  transition:
+    opacity 0.2s var(--ease-out),
+    transform 0.2s var(--ease-out);
+}
+
+.vitrine-chevron svg {
+  width: 72%;
+  height: 72%;
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.vitrine-chevron.is-blue svg {
+  stroke: var(--cobalt-deep);
+}
+
+.vitrine-chevron.is-red svg {
+  stroke: var(--vermilion-deep);
+}
+
+.vitrine-chevron.is-lit {
+  opacity: 1;
+  transform: scale(1.3);
+}
+
+.vitrine-chevron.is-lit.is-blue svg {
+  stroke: var(--cobalt);
+}
+
+.vitrine-chevron.is-lit.is-red svg {
+  stroke: var(--vermilion);
+}
+
+:root[data-motion='reduced'] .vitrine-frame > .card,
+:root[data-motion='reduced'] .vitrine-chevron {
+  transition: none;
 }

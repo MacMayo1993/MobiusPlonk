@@ -41,6 +41,19 @@ export interface Share {
   readonly source: Source;
   readonly ops: readonly ScoreOp[];
   readonly cash: number;
+  /** A gallery card's frame (0 = leftmost) and the way it was read: 1 Blue →, −1 ← Red. */
+  readonly slot?: number;
+  readonly read?: 1 | -1;
+}
+
+/** Where a gallery card hung and which way it was read when it paid. */
+export interface GalleryReads {
+  /** Its frame, counted from the left from 0. */
+  readonly slot: number;
+  /** Payments read left to right (a blue chip, Blue →). */
+  readonly blue: number;
+  /** Payments read right to left (a red chip, ← Red). */
+  readonly red: number;
 }
 
 export interface ReceiptLine {
@@ -54,6 +67,8 @@ export interface ReceiptLine {
   readonly cash: number;
   /** How much the payout falls if this source's operations are taken out of the drop. */
   readonly worth: number;
+  /** For a gallery card: its frame and the directions its payments were read in. */
+  readonly gallery?: GalleryReads;
 }
 
 export interface Receipt {
@@ -171,6 +186,8 @@ export function sharesOf(
           },
           ops,
           cash,
+          ...(event.slot !== undefined && { slot: event.slot }),
+          ...(event.read !== undefined && { read: event.read }),
         },
       ];
     case 'bin': {
@@ -231,6 +248,20 @@ export function describe(
   return { shares, multiplies };
 }
 
+function tallyRead(reads: GalleryReads | undefined, share: Share): GalleryReads {
+  const blue = (reads?.blue ?? 0) + Number(share.read === 1);
+  const red = (reads?.red ?? 0) + Number(share.read === -1);
+  return { slot: share.slot!, blue, red };
+}
+
+/** A gallery line's tag on the receipt: "Frame 2 · Blue → 3 · ← Red 1". */
+export function galleryTag(reads: GalleryReads): string {
+  const parts = [`Frame ${reads.slot + 1}`];
+  if (reads.blue) parts.push(`Blue → ${reads.blue}`);
+  if (reads.red) parts.push(`← Red ${reads.red}`);
+  return parts.join(' · ');
+}
+
 export function dropReceipt(
   drop: DropResult,
   partAt: (pegId: number) => PartId | undefined,
@@ -262,6 +293,7 @@ export function dropReceipt(
       else if (op.kind === 'addMult') multMilli += op.milli;
       else factorMilli = mulMilli(factorMilli, op.factorMilli);
     }
+    const reads = share.slot === undefined ? line.gallery : tallyRead(line.gallery, share);
     lines.set(share.source.id, {
       ...line,
       hits: line.hits + 1,
@@ -269,6 +301,7 @@ export function dropReceipt(
       multMilli,
       factorMilli,
       cash: line.cash + share.cash,
+      ...(reads && { gallery: reads }),
     });
   }
   const ranked = [...lines.values()]
