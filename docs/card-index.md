@@ -124,12 +124,12 @@ Base effects and prices in run cash. Relics and Savants hang in a gallery that b
 
 Each Motif card is a style of art or mathematics and pays the way that school sees the board.
 
-| Motif         | Rarity   | Price | On a peg                                                                                     | On a gallery card                                                              |
-| ------------- | -------- | ----: | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Abstract      | Rare     |    $5 | ×1.35 mult on a hit while the peg is bare; ×1.15 if a part is on it.                         | ×1.25 mult per drop.                                                           |
-| Euclidean     | Common   |    $3 | +40 PLONKS on a hit while the PLONK has never crossed a rail; +20 once it has.               | +40 PLONKS per drop if no PLONK crossed a rail; +20 if one did.                |
-| Fractal       | Uncommon |    $4 | The peg scores again at half size, then again at quarter size, part and all.                 | Repeats this card’s first bonus at half size, then at quarter size.            |
-| Minimalist    | Uncommon |    $4 | ×1.3 mult at the end of a drop in which PLONKS struck a neighbouring peg but never this one. | ×1.20 mult if this card earned nothing of its own this drop.                   |
-| Non-Euclidean | Rare     |    $9 | —                                                                                            | Opens a seventh gallery frame while held. One per gallery.                     |
-| Renaissance   | Common   |    $3 | +$1 on a hit, or +$2 from a red PLONK, reborn through the twist.                             | +$1 per drop, or +$2 if the last PLONK to land was red.                        |
-| Surreal       | Common   |    $3 | The reverse of a plain peg: a blue PLONK adds +0.40 mult, a red one +40 PLONKS.              | Reverses the last PLONK to land: +0.40 mult if it was blue, +40 PLONKS if red. |
+| Motif         | Rarity   | Price | On a peg                                         | On a gallery card                                          |
+| ------------- | -------- | ----: | ------------------------------------------------ | ---------------------------------------------------------- |
+| Abstract      | Rare     |    $5 | ×1.25 mult on every hit.                         | ×1.25 mult per drop.                                       |
+| Euclidean     | Common   |    $3 | +30 PLONKS on every hit.                         | +30 PLONKS per drop.                                       |
+| Fractal       | Uncommon |    $4 | The peg scores twice, part and all.              | Repeats the card’s first scored bonus once.                |
+| Minimalist    | Uncommon |    $4 | ×1.20 mult when the drop never touches this peg. | ×1.20 mult if the card earned no bonus this drop.          |
+| Non-Euclidean | Rare     |    $9 | —                                                | Opens a seventh gallery frame while held. One per gallery. |
+| Renaissance   | Common   |    $3 | +$1 on every hit.                                | +$1 per drop.                                              |
+| Surreal       | Common   |    $3 | +0.40 mult on every hit.                         | +0.40 mult per drop.                                       |

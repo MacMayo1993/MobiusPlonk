@@ -167,7 +167,7 @@ export const CAPSTONES = {
   surreal: 'Add 40 PLONKS on a styled hit.',
   abstract: 'Apply an extra ×1.15 mult on a styled hit.',
   renaissance: 'Earn another $1 on a styled hit.',
-  fractal: 'Also repeat the first scoring operation at full size.',
+  fractal: 'Repeat the first scoring operation once more.',
   minimalist: 'A Minimalist that pays also earns $2.',
   twistedRibbon: 'Crossings pay another +0.50 mult.',
   polarityPolish: 'Plain blue hits also earn +0.15 mult; red hits also earn 8 PLONKS.',

@@ -1084,8 +1084,7 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
       )
       .join('') +
     `<rect x="36" y="15" width="9" height="13" fill="${BRASS}" fill-opacity="0.35" stroke="${INK}" stroke-width="1.15" stroke-dasharray="2.2 1.6"/>` +
-    `<path d="M3 31.5Q24 36 45 31.5" fill="none" stroke="${INK}" stroke-width="1.15"/>` +
-    label(24, 45.5, '+1', INK, 10),
+    `<path d="M3 31.5Q24 36 45 31.5" fill="none" stroke="${INK}" stroke-width="1.15"/>`,
 
   // Euclidean: Elements I.1, the equilateral triangle from two circles on one segment.
   euclidean: () =>
@@ -1098,16 +1097,14 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
       [24, 14.6],
     ]
       .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="${INK}"/>`)
-      .join('') +
-    label(24, 45.5, '+40', COBALT, 10),
+      .join(''),
 
-  // Surreal: a red apple floating in a blue sky over a cloud, the faces swapped.
+  // Surreal: a red apple floating in a blue sky over a cloud.
   surreal: () =>
     `<rect x="9" y="6" width="30" height="30" fill="${COBALT}" fill-opacity="0.32" stroke="${INK}" stroke-width="1.15"/>` +
     `<path d="M13 31q0-4.5 4.5-4.5 1-4.5 6.5-4.5 5.5 0 6.5 4.5 4.5 0 4.5 4.5z" fill="${PAPER}" stroke="${INK}" stroke-width="1.1"/>` +
     `<circle cx="24" cy="15.5" r="5" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>` +
-    `<path d="M24 10.5q0.5-2.5 2.5-3.5" fill="none" stroke="${INK}" stroke-width="1.1"/>` +
-    label(24, 45.5, '⇄', INK, 11),
+    `<path d="M24 10.5q0.5-2.5 2.5-3.5" fill="none" stroke="${INK}" stroke-width="1.1"/>`,
 
   // Abstract: point, line and plane, after Kandinsky.
   abstract: () =>
@@ -1115,8 +1112,7 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
     `<polygon points="27,35 41,35 34,21" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>` +
     `<rect x="9" y="28" width="8" height="8" fill="${COBALT}" stroke="${INK}" stroke-width="1.1"/>` +
     `<line x1="7" y1="40" x2="41" y2="8" stroke="${INK}" stroke-width="1.4"/>` +
-    `<circle cx="34" cy="12" r="1.8" fill="${INK}"/>` +
-    label(24, 45.5, '×1.35', INK, 9.5),
+    `<circle cx="34" cy="12" r="1.8" fill="${INK}"/>`,
 
   // Renaissance: a floor in perspective running to its vanishing point, under a gilded arch.
   renaissance: () =>
@@ -1126,8 +1122,7 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
       .join('') +
     `<line x1="12.6" y1="32.4" x2="35.4" y2="32.4" stroke="${INK}" stroke-width="0.9"/>` +
     `<line x1="16.3" y1="28.7" x2="31.7" y2="28.7" stroke="${INK}" stroke-width="0.9"/>` +
-    `<circle cx="24" cy="21" r="2" fill="${VERMILION}" stroke="${INK}" stroke-width="0.9"/>` +
-    label(24, 45.5, '+$1', INK, 10),
+    `<circle cx="24" cy="21" r="2" fill="${VERMILION}" stroke="${INK}" stroke-width="0.9"/>`,
 
   // Fractal: Sierpinski's triangle, two steps deep.
   fractal: () =>
@@ -1136,9 +1131,9 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
         ([x, y, side]) =>
           `<polygon points="${n(x)},${n(y)} ${n(x + side)},${n(y)} ${n(x + side / 2)},${n(y - side * 0.866)}" fill="${VERMILION}" stroke="${INK}" stroke-width="0.9" stroke-linejoin="round"/>`,
       )
-      .join('') + label(24, 45.5, '½ ¼', INK, 9.5),
+      .join(''),
 
-  // Minimalist: the one peg the PLONKS went round, its neighbours struck.
+  // Minimalist: an open center in a quiet grid.
   minimalist: () =>
     [
       [13, 8],
@@ -1155,10 +1150,7 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
           `<circle cx="${x}" cy="${y}" r="3" fill="${INK}" fill-opacity="0.25" stroke="${INK}" stroke-width="0.9"/>`,
       )
       .join('') +
-    `<circle cx="13" cy="19" r="3" fill="${COBALT}" stroke="${INK}" stroke-width="0.9"/>` +
-    `<circle cx="35" cy="8" r="3" fill="${VERMILION}" stroke="${INK}" stroke-width="0.9"/>` +
-    `<circle cx="24" cy="19" r="4.2" fill="${PAPER}" stroke="${INK}" stroke-width="1.4"/>` +
-    label(24, 45.5, '×1.3', INK, 9.5),
+    `<circle cx="24" cy="19" r="4.2" fill="${PAPER}" stroke="${INK}" stroke-width="1.4"/>`,
 };
 
 const PORTRAITS: Record<SavantId, () => string> = {

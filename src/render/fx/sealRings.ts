@@ -2,12 +2,7 @@ import * as THREE from 'three';
 import type { StampId } from '../../core/index.ts';
 import { STAMP_COLORS } from '../palette.ts';
 
-/**
- * Animated glowing dashed seal rings lying just above the smoked glass around stamped pegs
- * (inspired by arcade bumper rings, tuned to PLÖNK's horological brass-and-glass aesthetic).
- * Drawn in a single instanced shader pass; Fractal cycles smoothly through a
- * rainbow around the dashes, while the other five stamps glow in their metal hue.
- */
+/** Motif artwork around the peg hardware, drawn in a single instanced shader pass. */
 export interface SealRings {
   readonly root: THREE.Object3D;
   set(stamps: ReadonlyMap<number, StampId>): void;
@@ -17,10 +12,10 @@ export interface SealRings {
 
 const VERTEX = /* glsl */ `
   attribute vec3 sealColour;
-  attribute vec4 sealInfo;
+  attribute vec3 sealInfo;
   varying vec2 vUv;
   varying vec3 vColour;
-  varying vec4 vInfo;
+  varying vec3 vInfo;
   void main() {
     vUv = uv * 2.0 - 1.0;
     vColour = sealColour;
@@ -29,72 +24,87 @@ const VERTEX = /* glsl */ `
   }
 `;
 
-// vInfo: x active (>0.5), y style (0 standard 12-dash, 1 echoSeal polychrome, 2 steel 8-lug, 3 gilt star), z phase
+// vInfo: active flag, motif index, last payout time.
 const FRAGMENT = /* glsl */ `
   uniform float time;
   varying vec2 vUv;
   varying vec3 vColour;
-  varying vec4 vInfo;
+  varying vec3 vInfo;
 
-  vec3 polychrome(float t) {
-    return 0.58 + 0.42 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67)));
+  float ink(float distanceToLine) {
+    return 1.0 - smoothstep(0.014, 0.040, abs(distanceToLine));
+  }
+
+  float segment(vec2 p, vec2 a, vec2 b) {
+    vec2 edge = b - a;
+    vec2 offset = p - a;
+    return ink(length(offset - edge * clamp(dot(offset, edge) / dot(edge, edge), 0.0, 1.0)));
+  }
+
+  float triangle(vec2 p, float r) {
+    vec2 a = vec2(0.0, r);
+    vec2 b = vec2(-0.866, -0.5) * r;
+    vec2 c = vec2(0.866, -0.5) * r;
+    return max(segment(p, a, b), max(segment(p, b, c), segment(p, c, a)));
   }
 
   void main() {
     if (vInfo.x < 0.5) discard;
-    float d = length(vUv);
-    if (d > 1.0 || d < 0.42) discard;
-
+    float age = clamp((time - vInfo.z) / 0.44, 0.0, 1.0);
+    vec2 p = vUv / (1.0 + 0.16 * sin(age * 3.14159));
+    float d = length(p);
     float style = vInfo.y;
-    float t = time * 0.55 + vInfo.z;
-    float angle = atan(vUv.y, vUv.x);
-
-    // Outer rotating dashed seal ring (12 dashes standard, 8 heavier lugs for Minimalist).
-    float segments = mix(12.0, 8.0, step(1.5, style) * step(style, 2.5));
-    float spin = angle - t * mix(1.0, 1.35, step(0.5, style) * step(style, 1.5));
-    float cell = fract(spin * segments / 6.2831853);
-    float duty = mix(0.58, 0.66, step(1.5, style) * step(style, 2.5));
-    float dash = smoothstep(0.04, 0.12, cell) * (1.0 - smoothstep(duty, duty + 0.08, cell));
-
-    // Crisp radial band for the dashed ring + delicate inner horological hairline.
-    float ringBand = smoothstep(0.64, 0.69, d) * (1.0 - smoothstep(0.82, 0.87, d));
-    float innerHair = (1.0 - smoothstep(0.0, 0.032, abs(d - 0.58))) * 0.48;
-    float aura = (1.0 - smoothstep(0.52, 0.98, d)) * smoothstep(0.42, 0.64, d) * 0.36;
-
-    // Fractal gets a subtle outer ghost ring; Abstract gets fine 8-point radial ticks.
-    float echoOuter = step(0.5, style) * step(style, 1.5) *
-      (1.0 - smoothstep(0.0, 0.028, abs(d - 0.93))) * 0.55;
-    float giltTicks = step(2.5, style) * step(style, 3.5) *
-      smoothstep(0.82, 0.85, d) * (1.0 - smoothstep(0.92, 0.96, d)) *
-      smoothstep(0.75, 0.94, cos((angle + t * 0.4) * 8.0)) * 0.8;
-
     vec3 col = vColour;
-    if (style > 0.5 && style < 1.5) {
-      col = mix(polychrome(angle / 6.2831853 - t * 0.45), vec3(1.0), 0.15);
+    float shape;
+
+    if (style < 0.5) {
+      // Euclid's intersecting compass circles and construction triangle.
+      shape = max(ink(length(p - vec2(0.25, 0.0)) - 0.62),
+                  ink(length(p + vec2(0.25, 0.0)) - 0.62));
+      shape = max(shape, triangle(p, 0.91) * 0.85);
+    } else if (style < 1.5) {
+      // Three smaller triangles trace the first Sierpinski subdivision.
+      shape = max(triangle(p - vec2(0.0, 0.48), 0.48),
+                  max(triangle(p - vec2(-0.416, -0.24), 0.48),
+                      triangle(p - vec2(0.416, -0.24), 0.48)));
+    } else if (style < 2.5) {
+      // Minimalist: an unbroken pale circle with open space around it.
+      shape = ink(d - 0.71) * 0.85;
+    } else if (style < 3.5) {
+      // Separate primary-color forms around the central peg.
+      vec2 square = abs(p + vec2(0.59, 0.22));
+      float blue = 1.0 - smoothstep(0.16, 0.19, max(square.x, square.y));
+      float gold = 1.0 - smoothstep(0.17, 0.2, length(p - vec2(-0.25, 0.59)));
+      float red = triangle(p - vec2(0.57, -0.21), 0.32);
+      shape = max(blue, max(gold, red));
+      col = mix(col, vec3(0.12, 0.40, 1.0), blue);
+      col = mix(col, vec3(1.0, 0.70, 0.08), gold);
+      col = mix(col, vec3(1.0, 0.10, 0.13), red);
+    } else if (style < 4.5) {
+      // A floating red apple and an offset bank of pale clouds.
+      vec2 apple = p - vec2(0.0, 0.59);
+      float fruit = 1.0 - smoothstep(0.19, 0.23,
+        min(length(apple + vec2(0.075, 0.0)), length(apple - vec2(0.075, 0.0))));
+      fruit = max(fruit, segment(p, vec2(0.0, 0.74), vec2(0.09, 0.87)));
+      float cloud = max(ink(length(p - vec2(-0.32, -0.51)) - 0.27),
+        max(ink(length(p - vec2(0.03, -0.58)) - 0.30),
+            ink(length(p - vec2(0.36, -0.47)) - 0.23)));
+      shape = max(fruit, cloud);
+      col = mix(col, vec3(1.0, 0.12, 0.18), fruit);
+    } else {
+      // Gilded arch over a floor receding to a single vanishing point.
+      float arch = ink(length(vec2(p.x, max(p.y, 0.0))) - 0.72) * step(-0.54, p.y);
+      float floorLines = max(segment(p, vec2(-0.72, -0.63), vec2(0.0, 0.0)),
+                             segment(p, vec2(0.72, -0.63), vec2(0.0, 0.0)));
+      floorLines = max(floorLines, segment(p, vec2(-0.48, -0.46), vec2(0.48, -0.46)));
+      shape = max(arch, floorLines);
     }
 
-    float solid = max(ringBand * dash * 0.96, max(innerHair, max(echoOuter, giltTicks)));
-    if (style < 0.5) {
-      // Planished foil facets catch a moving silver highlight.
-      col = mix(col, vec3(1.0), 0.65 * pow(max(0.0, cos(angle * 5.0 - t)), 3.0));
-    } else if (style > 3.5 && style < 4.5) {
-      // A continuous enamel band with two wet specular streaks.
-      solid = max(innerHair, ringBand * 0.94);
-      col = mix(col, vec3(1.0,0.68,0.54), pow(abs(cos(angle-t)), 14.0));
-    } else if (style > 4.5) {
-      // Four gold leaves, pointed at each end.
-      float blade = max(0.0, 1.0 - abs(d - 0.72) / 0.16 - abs(sin(2.0*(angle-t*0.18))));
-      solid = max(innerHair, smoothstep(0.0,0.22,blade));
-    }
-    // The seal impression expands and fades once when it pays.
-    float age = clamp((time-vInfo.w)/0.42, 0.0, 1.0);
-    float strike = (1.0-age)*(1.0-smoothstep(0.018,0.09,abs(d-mix(0.62,0.96,age))));
-    solid = max(solid,strike);
-    col = mix(col,vec3(1.0),0.38*strike);
-    float alpha = max(solid, aura);
-    // Boost dash brightness slightly so it reads crisply against smoked dark glass.
-    vec3 litCol = mix(col, col * 1.45 + vec3(0.14), clamp(solid, 0.0, 1.0));
-    gl_FragColor = vec4(litCol, clamp(alpha, 0.0, 1.0));
+    float flash = pow(1.0 - age, 2.0);
+    float halo = flash * ink(d - mix(0.57, 0.96, age)) * 0.55;
+    float alpha = max(shape * (0.8 + 0.2 * flash), halo);
+    if (alpha < 0.01) discard;
+    gl_FragColor = vec4(col * (1.0 + 1.4 * flash) + vec3(0.25 * flash), alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -113,7 +123,7 @@ const STAMP_STYLE: Record<StampId, number> = {
 export function createSealRings(positions: readonly THREE.Vector3[], capRadius: number): SealRings {
   const count = positions.length;
   const colours = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
-  const infos = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+  const infos = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
   const time = { value: 0 };
 
   const geometry = new THREE.PlaneGeometry(2, 2);
@@ -133,7 +143,7 @@ export function createSealRings(positions: readonly THREE.Vector3[], capRadius: 
   quads.renderOrder = 13;
   quads.frustumCulled = false;
 
-  // Delicate machined metallic foot collar under the dashed glow so the seal still feels physical.
+  // A metallic foot collar keeps the motif seated on the peg hardware.
   const foot = new THREE.InstancedMesh(
     new THREE.TorusGeometry(capRadius * 1.22, capRadius * 0.09, 10, 36),
     new THREE.MeshStandardMaterial({ metalness: 0.92, roughness: 0.28 }),
@@ -162,16 +172,16 @@ export function createSealRings(positions: readonly THREE.Vector3[], capRadius: 
       for (let i = 0; i < count; i++) {
         const stamp = stamps.get(i);
         const at = positions[i]!;
-        if (!stamp) {
+        if (!stamp || stamp === 'nonEuclidean') {
           quads.setMatrixAt(i, zero);
-          infos.setXYZW(i, 0, 0, 0, -1);
+          infos.setXYZ(i, 0, 0, -1);
           continue;
         }
         matrix.makeScale(radius, radius, 1).setPosition(at.x, at.y, 0.0055);
         quads.setMatrixAt(i, matrix);
         colour.setHex(STAMP_COLORS[stamp]);
         colours.setXYZ(i, colour.r, colour.g, colour.b);
-        infos.setXYZW(i, 1, STAMP_STYLE[stamp], i * 0.41, -1);
+        infos.setXYZ(i, 1, STAMP_STYLE[stamp], -1);
 
         matrix.makeTranslation(at.x, at.y, 0.014);
         foot.setMatrixAt(footCount, matrix);
@@ -187,7 +197,7 @@ export function createSealRings(positions: readonly THREE.Vector3[], capRadius: 
     },
     strike(id) {
       if (infos.getX(id)) {
-        infos.setW(id, time.value);
+        infos.setZ(id, time.value);
         infos.needsUpdate = true;
       }
     },

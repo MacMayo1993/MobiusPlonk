@@ -99,7 +99,7 @@ Between rounds, the Workshop lets you **draft 1 free part**, **buy up to 2 items
 ### Special PLONKS (8) & Motifs (7)
 
 - **Special PLONKS:** Single-drop loaded PLONKS including _Carbon Copy_, _Flywheel_, _Washer_, _Loaded Die_, _Split PLONK (Seam Twin)_, _Switchback_, _Honeycomb_, and _Deadeye_.
-- **Motifs:** Styles of art and mathematics set on pegs or gallery cards, each paying the way its school sees the board — _Euclidean_ (straight paths pay more), _Surreal_ (the reverse of a plain peg), _Abstract_ (bare pegs multiply most), _Renaissance_ (cash, doubled for PLONKS reborn through the twist), _Fractal_ (scores again at half, then quarter size), _Minimalist_ (pays for being left untouched), and the `$9` **Non-Euclidean** stamp, which opens a **7th Relic gallery frame** while held. One motif per peg; it stays when the part changes.
+- **Motifs:** Art and geometry finishes for pegs and gallery cards. Euclidean adds 30 PLONKS, Surreal adds 0.40 mult, Abstract applies ×1.25, Renaissance pays $1, Fractal repeats scoring, and Minimalist multiplies the drop when its peg goes untouched. The $9 **Non-Euclidean** motif opens a seventh gallery frame while held. One motif per peg; it stays when the part changes.
 
 ### Individual Card Upgrades & PLONK Rank
 

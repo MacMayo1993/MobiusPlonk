@@ -107,9 +107,7 @@ describe('positional cards', () => {
   });
 });
 
-describe('card styles are read the way the last PLONK to land reads the gallery', () => {
-  // Surreal adds mult when the last PLONK lands blue and PLONKS when it lands red; Abstract
-  // multiplies either way.
+describe('editions are read the way the last chip to land reads the gallery', () => {
   const stamps: CardStamps = { steadyHand: 'surreal', extraToken: 'abstract' };
   const lastFace = (result: DropResult) => landings(result).at(-1)!.bin.face;
 
@@ -120,17 +118,14 @@ describe('card styles are read the way the last PLONK to land reads the gallery'
     for (const seed of seeds) {
       const a = drop(plusFirst, seed, { cardStamps: stamps, discs: 1 });
       const b = drop(timesFirst, seed, { cardStamps: stamps, discs: 1 });
-      // Neither card changes how the PLONKS fall.
+      // Neither card changes how the chips fall.
       expect(a.ticks).toBe(b.ticks);
       const face = lastFace(a);
       seen.add(face);
-      if (face === 0) {
-        // Blue reads left to right, so the left-hand gallery adds before it multiplies.
-        expect(a.finalTally.multMilli).toBeGreaterThan(b.finalTally.multMilli);
-      } else {
-        // Red: Surreal pays PLONKS instead, and adding PLONKS commutes with multiplying mult.
-        expect(a.finalTally).toEqual(b.finalTally);
-      }
+      // Blue reads left to right, so the left-hand gallery adds before it multiplies.
+      const better = face === 0 ? a : b;
+      const worse = face === 0 ? b : a;
+      expect(better.finalTally.multMilli).toBeGreaterThan(worse.finalTally.multMilli);
     }
     expect(seen).toEqual(new Set([0, 1]));
   });
