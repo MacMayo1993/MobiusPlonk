@@ -5172,6 +5172,15 @@ body[data-motion='reduced'] .logo-chip {
   gap: 1px;
 }
 
+.fullscreen-exit,
+:fullscreen .fullscreen-enter {
+  display: none;
+}
+
+:fullscreen .fullscreen-exit {
+  display: inline;
+}
+
 .setting-name {
   font-size: 0.92rem;
   font-weight: 500;

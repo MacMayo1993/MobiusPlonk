@@ -21,6 +21,7 @@ import { DROP_SPEEDS } from '../app/settings.ts';
 import { itemArt, type WorkshopItem } from './workshopArt.ts';
 import { button, el, money, score } from './dom.ts';
 import { createPlonkWordmark } from './menu.ts';
+import { mobileFullscreenSetting } from './mobileFullscreen.ts';
 
 /** Bodies for the dialogs: settings, help and codex, records, pause, and the end of a Contract. */
 
@@ -99,6 +100,7 @@ export function settingsBody(
 
   body.append(
     el('h3', 'settings-group', 'Play'),
+    ...mobileFullscreenSetting(),
     segmented(
       'Drop speed',
       DROP_SPEEDS.map((value) => ({ value, label: `${value}×` })),
