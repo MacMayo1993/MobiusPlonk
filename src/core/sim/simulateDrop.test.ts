@@ -159,9 +159,14 @@ describe('simulateDrop', () => {
         }
         if (e.kind === 'split') {
           splits++;
-          const contact = result.ledger.slice(0, i).findLast((p) => p.kind === 'contact');
-          expect(contact && contact.kind === 'contact' && contact.pegId).toBe(e.pegId);
-          expect(contact && contact.kind === 'contact' && contact.part).toBe('splitterPrism');
+          const next = result.ledger[i + 1];
+          const fromRelic =
+            next?.kind === 'relic' && (next.relic === 'prismCascade' || next.relic === 'binEcho');
+          if (!fromRelic) {
+            const contact = result.ledger.slice(0, i).findLast((p) => p.kind === 'contact');
+            expect(contact && contact.kind === 'contact' && contact.pegId).toBe(e.pegId);
+            expect(contact && contact.kind === 'contact' && contact.part).toBe('splitterPrism');
+          }
         }
       });
       expect(result.stats.discs).toBeLessThanOrEqual(1 + 6 * 2);
@@ -325,5 +330,5 @@ describe('simulateDrop', () => {
 
 const GOLDEN = {
   plain: [139, 460, 17],
-  crowded: [4170, 644, 26],
+  crowded: [52997582, 1864, 415],
 };

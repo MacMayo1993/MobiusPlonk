@@ -1,6 +1,7 @@
 import type { ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
-import type { Cabinet, Face, Side } from '../core/index.ts';
+import { PHYSICS, type Cabinet, type Face, type Side } from '../core/index.ts';
+import { DISC_Z } from './discsView.ts';
 import {
   backWallZ,
   CASE_BACK,
@@ -69,7 +70,8 @@ export interface RideOptions {
 interface Ride {
   readonly options: RideOptions;
   readonly ghost: Ghost;
-  readonly v0: number;
+  readonly leftHeight: number;
+  readonly rightHeight: number;
   elapsed: number;
 }
 
@@ -700,10 +702,20 @@ export function createMobiusBand(
   const rides: Ride[] = [];
 
   const cabinetToV = (y: number): number => frame.toWorld(0, y).y / halfWidth;
-  /** The ghost keeps its height round the loops and crosses the band's axis mid-twist. */
-  const vAt = (ride: Ride, s: number): number => {
-    const w = sampleAt(s, across, new THREE.Vector3());
-    return ride.v0 * w.y;
+  // Gather each lane onto the centreline before the white twist, then fan back out.
+  const twistShoulder = 0.5 - ((twistEnd - twistStart) * TWIST_SPAN) / 2;
+  const ridePoint = (ride: Ride, s: number, out: THREE.Vector3): void => {
+    const left = s < 0.5;
+    const distanceFromRail = left ? s : 1 - s;
+    const lane = left ? ride.leftHeight : -ride.rightHeight;
+    pointAt(s, lane * (1 - THREE.MathUtils.smoothstep(distanceFromRail, 0, twistShoulder)), out);
+
+    // The ribbon's mouth sits inside the housing. Meet the live chip at the rail plane.
+    const arriving = left !== (ride.options.from === 'left');
+    const inset = arriving ? frame.len(PHYSICS.seamInset) : 0;
+    const mouthBlend = 1 - THREE.MathUtils.smoothstep(distanceFromRail * total, 0, reach);
+    out.x += (left ? 1 : -1) * (mouth - halfBoard + inset) * mouthBlend;
+    out.z += (DISC_Z - z0) * mouthBlend;
   };
   const sAt = (ride: Ride, t: number): number => {
     const eased = 0.35 * t + 0.65 * t * t * (3 - 2 * t);
@@ -720,8 +732,7 @@ export function createMobiusBand(
   const placeGhost = (ride: Ride): void => {
     const t = Math.min(1, ride.elapsed / ride.options.duration);
     const s = sAt(ride, t);
-    const v = vAt(ride, s);
-    pointAt(s, v, position);
+    ridePoint(ride, s, position);
     sampleAt(s, tangent, along).normalize();
     sampleAt(s, across, width).normalize();
     // Show the entering face until the coin turns edge-on at mid-twist, from either rail.
@@ -770,7 +781,7 @@ export function createMobiusBand(
       const born = emission * PUFF_INTERVAL;
       const age = (t - born) / (PUFF_COUNT * PUFF_INTERVAL);
       const ss = sAt(ride, born);
-      pointAt(ss, vAt(ride, ss), p);
+      ridePoint(ride, ss, p);
       const sway = Math.sin(emission * 2.4);
       p.x += sway * chipRadius * age * 0.7;
       p.y += chipRadius * age * 0.9;
@@ -836,7 +847,18 @@ export function createMobiusBand(
       ghost.busy = true;
       ghost.group.visible = true;
       ghost.trail.visible = true;
-      const ride: Ride = { options, ghost, v0: cabinetToV(options.y), elapsed: 0 };
+      // The crossing event records the re-entry height, including any cabinet seam offset.
+      const entryHeight = cabinetToV(options.y);
+      const exitHeight = cabinetToV(
+        options.y - (cabinet.seam.kind === 'offset' ? cabinet.seam.dy : 0),
+      );
+      const ride: Ride = {
+        options,
+        ghost,
+        elapsed: 0,
+        leftHeight: options.from === 'left' ? exitHeight : entryHeight,
+        rightHeight: options.from === 'right' ? exitHeight : entryHeight,
+      };
       rides.push(ride);
       placeGhost(ride);
       return true;

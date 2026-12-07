@@ -48,7 +48,11 @@ export interface Playback {
  * (slowed by the director during a band ride) × speed; this is the only place presentation
  * time meets simulation time.
  */
-export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet): Playback {
+export function createPlayback(
+  discs: Pick<DiscsView, 'sync'>,
+  cabinet: Cabinet,
+  isRiding: () => boolean = () => false,
+): Playback {
   let result: DropResult | null = null;
   let handlers: PlaybackHandlers | null = null;
   let playhead = 0;
@@ -62,11 +66,16 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
   /** The current drop's `drop × DROP_STRIDE`: its tracks and its events both use it. */
   let base = 0;
 
-  const emitUntil = (tick: number): void => {
+  const emitUntil = (tick: number): boolean => {
     while (result && nextEvent < result.ledger.length && result.ledger[nextEvent]!.tick <= tick) {
-      handlers?.onEvent(offsetDiscIds(result.ledger[nextEvent]!, base));
-      nextEvent++;
+      const event = result.ledger[nextEvent++]!;
+      handlers?.onEvent(offsetDiscIds(event, base));
+      if (Number.isFinite(tick) && event.kind === 'cross' && isRiding()) {
+        playhead = event.tick;
+        return true;
+      }
     }
+    return false;
   };
 
   const end = (snap = false): void => {
@@ -140,9 +149,10 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
         if (settling) draw();
         return;
       }
+      if (isRiding()) return;
       playhead += step;
-      emitUntil(Math.floor(playhead));
-      if (playhead >= finishTick) end(false);
+      const riding = emitUntil(Math.floor(playhead));
+      if (!riding && playhead >= finishTick) end(false);
       else draw();
     },
   };

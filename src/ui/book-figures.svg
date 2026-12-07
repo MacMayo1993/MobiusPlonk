@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" fill="none" stroke="#332e26" stroke-width=".95" stroke-linejoin="round">
+  <style>
+    .red { fill: #bf5132 } .blue { fill: #326c90 } .gold { fill: #dfa635 } .ink { fill: #332e26 }
+    .compass { stroke: #8e7760; stroke-width: .65 } .red-line { stroke: #b14e31 } .blue-line { stroke: #326c90 }
+  </style>
+  <!-- Square on the diagonal -->
+  <g transform="translate(8 8)">
+    <path class="gold" d="M0 0h44L0 44Z"/><path class="blue" d="M44 0v22H22Z"/>
+    <path class="red" d="M0 44l22-22v22Z"/><path class="ink" d="M22 22h22v22Z"/>
+    <path d="M0 0h44v44H0zM0 22h44M22 0v44" class="compass"/>
+  </g>
+  <!-- Chords and inscribed angle -->
+  <g transform="translate(60)">
+    <circle cx="30" cy="30" r="23" class="red-line"/><path d="m7 30 34.5-19.9L41.5 49.9Z" class="blue-line"/>
+    <path d="M7 30h46M30 7v46" class="compass"/><path class="gold" d="M7 30l7-4a8 8 0 0 1 0 8Z"/>
+    <circle cx="30" cy="30" r="1.5" class="ink"/>
+  </g>
+  <!-- Similar triangles -->
+  <g transform="translate(120)">
+    <path d="M5 49 33 7l22 42Z"/><path class="gold" d="m5 49 14-21 11 21Z"/>
+    <path class="blue" d="m19 28 14-21 5.5 10.5Z"/><path class="red" d="m44 28 11 21H30Z"/>
+    <path d="M19 28h25M33 7l-3 42" class="compass"/>
+  </g>
+  <!-- Square with a quadrant -->
+  <g transform="translate(188 8)">
+    <path class="red" d="M0 0h44v44H0Z"/><path class="gold" d="M0 44V0a44 44 0 0 1 44 44Z"/>
+    <path class="blue" d="M0 44V22a22 22 0 0 1 22 22Z"/><path d="m0 44 31.1-31.1M0 0l44 44" class="compass"/>
+  </g>
+  <!-- Compass construction of an equilateral triangle -->
+  <g transform="translate(240)">
+    <circle cx="21" cy="31" r="16" class="red-line"/><circle cx="37" cy="31" r="16" class="blue-line"/>
+    <path d="M21 31 29 17.14 37 31Z" class="gold"/><path d="m21 31 8 13.86L37 31M29 9v42M4 31h51" class="compass"/>
+    <circle cx="21" cy="31" r="1.2" class="ink"/><circle cx="37" cy="31" r="1.2" class="ink"/>
+  </g>
+  <!-- Division of a rectangle -->
+  <g transform="translate(308 10)">
+    <path d="M0 0h44v40H0Z"/><path class="blue" d="M0 0h17v40H0Z"/><path class="red" d="M17 0h27v13H17Z"/>
+    <path class="gold" d="M17 13h27l-27 27Z"/><path d="M0 40 44 0" class="compass"/>
+  </g>
+  <!-- The altitude to the hypotenuse -->
+  <g transform="translate(0 60)">
+    <path d="M6 42a24 24 0 0 1 48 0" class="red-line"/><path d="m6 42 36-20.8L54 42Z"/>
+    <path class="blue" d="M42 21.2 54 42H42Z"/><path d="M42 42h-5v-5h5Z" class="gold"/>
+    <path d="M2 42h56M30 16v29" class="compass"/>
+  </g>
+  <!-- Square and its inscribed square -->
+  <g transform="translate(68 68)">
+    <path d="M0 0h44v44H0Z"/><path class="gold" d="M0 0h22L0 22Z"/><path class="red" d="M44 22v22H22Z"/>
+    <path d="m22 0 22 22-22 22L0 22Z" class="blue-line"/><circle cx="22" cy="22" r="15.56" class="compass"/>
+    <path class="blue" d="M22 22h15.56A15.56 15.56 0 0 1 22 37.56Z"/>
+  </g>
+  <!-- Parallel lines cutting a triangle -->
+  <g transform="translate(120 60)">
+    <path d="m4 48 45-38 6 38Z"/><path class="blue" d="m49 10 2 12.67H34Z"/>
+    <path class="gold" d="m34 22.67 17 0 2 12.66Z"/><path class="red" d="m19 35.33 34 0 2 12.67Z"/>
+    <path d="M2 48h56" class="compass"/>
+  </g>
+  <!-- A diameter and concentric arcs -->
+  <g transform="translate(180 60)">
+    <circle cx="30" cy="30" r="22" class="blue-line"/><path class="gold" d="M8 30a22 22 0 0 1 22-22v22Z"/>
+    <path class="red" d="M30 30h13a13 13 0 0 1-13 13Z"/><path d="M8 30h44M30 8v44m-15.56-6.44 31.12-31.12" class="compass"/>
+  </g>
+  <!-- Squares on the sides of a right triangle -->
+  <g transform="translate(240 63)">
+    <path class="gold" d="M17 34h19v19H17Z"/><path class="blue" d="M36 19h15v15H36Z"/>
+    <path class="red" d="m17 34 19-15-15-19L2 15Z"/><path d="M17 34 36 19v15ZM32 34v-4h4"/>
+  </g>
+  <!-- Oblique parallelograms on a common base -->
+  <g transform="translate(300 60)">
+    <path d="M3 47 17 12h39L42 47Z"/><path class="gold" d="M3 47 17 12h13L16 47Z"/>
+    <path class="red" d="m16 47 14-35h13Z"/><path class="blue" d="m29 47 14-35h13L42 47Z"/>
+    <path d="M17 12v35M3 47h51" class="compass"/>
+  </g>
+</svg>

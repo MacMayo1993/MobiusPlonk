@@ -204,17 +204,14 @@ export function backWallZ(halfHeight: number): number {
 }
 /** Thickness of the glass board; its front face is z = 0. */
 export const GLASS = 0.14;
-/** Opacity of the delicate laser-etched markings on the dark smoked glass at rest. */
+/** Etching strength on the unlit glass, before the cabinet backlight is applied. */
 const ETCH_REST = 0.62;
-/**
- * Electrochromic dark smoked glass at rest: dry sandblasted dark mineral glass (no glossy
- * clearcoat) with low transmission so the Möbius band stays genuinely obscured until a rail
- * traversal snaps the glass clear and ignites the chamber behind it.
- */
+/** Keep daylight through the peg field halfway between unlit glass and a full seam reveal. */
+const REST_REVEAL = 0.5;
 const GLASS_MILK = 0.82;
 const GLASS_ROUGH = 0.1;
-/** Airy Magritte sky-mist optical crystal at rest; lerps to pure clear on traversal. */
 const GLASS_TINT = new THREE.Color(0xb8cfe0);
+const DAYLIGHT = new THREE.Color(0xe3edf4);
 const WHITE = new THREE.Color(0xffffff);
 /** Whisper-soft gallery glow inside each recessed smoked-glass arch chamber. */
 const BIN_MIST_REST = 0.08;
@@ -269,8 +266,7 @@ export function createCabinetView(
   const halfWidth = boardWidth / 2;
   const halfHeight = boardHeight / 2;
 
-  // Electrochromic smoked glass slab: frosted dark slate at rest to obscure the Möbius chamber
-  // and give the steel pins and chips crisp contrast; switches crystal clear on a seam traversal.
+  // The slab transmits the painted scene through its frost. A flip clears it the rest of the way.
   const frostMap = frostedGlassTexture();
   const glassMaterial = new THREE.MeshPhysicalMaterial({
     color: GLASS_TINT.clone(),
@@ -478,7 +474,7 @@ export function createCabinetView(
   // The casing's shadow thrown into its own cavity, over the slab and under the pins.
   const cavityShadow = new THREE.Mesh(
     new THREE.PlaneGeometry(boardWidth, boardHeight),
-    wash(PALETTE.ink, 0.42, cavityShadowTexture()),
+    wash(PALETTE.ink, 0.28, cavityShadowTexture()),
   );
   cavityShadow.position.z = 0.004;
   cavityShadow.renderOrder = 10;
@@ -530,10 +526,10 @@ export function createCabinetView(
     clearcoatRoughness: 0.02,
     envMapIntensity: 2.2,
     transparent: true,
-    opacity: 0.16,
+    opacity: 0.23,
     depthWrite: false,
-    emissive: new THREE.Color(0xdca854),
-    emissiveIntensity: 0.05,
+    emissive: new THREE.Color(0xf7e6c5),
+    emissiveIntensity: 0.12,
   });
   const posts = shadowed(new THREE.InstancedMesh(postGeometry, pinGlass, pegs.length));
   posts.renderOrder = 15;
@@ -563,12 +559,18 @@ export function createCabinetView(
     18,
   );
   grommetGeometry.rotateX(Math.PI / 2);
-  const grommets = shadowed(new THREE.InstancedMesh(grommetGeometry, brass, pegs.length), true);
+  const socketBrass = brass.clone();
+  socketBrass.color.setHex(0xcead78);
+  socketBrass.metalness = 0.76;
+  const grommets = shadowed(
+    new THREE.InstancedMesh(grommetGeometry, socketBrass, pegs.length),
+    true,
+  );
   // Soft contact AO directly beneath each pin base; directional cast shadows come live from
   // `shadowCatcher` above.
   const shadows = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(1, 1),
-    wash(0x030711, 0.24, shadowTexture()),
+    wash(0x030711, 0.15, shadowTexture()),
     pegs.length,
   );
   shadows.renderOrder = 12;
@@ -1845,12 +1847,11 @@ export function createCabinetView(
         }
       }
 
-      // Electrochromic reveal: switch dry frosted dark glass to clear glossy optical glass when
-      // a chip rides the band behind it.
-      const reveal = Math.min(1, backlight * 1.15);
+      const flip = Math.min(1, backlight * 1.15);
+      const reveal = REST_REVEAL + (1 - REST_REVEAL) * flip;
       (etch.material as THREE.MeshBasicMaterial).opacity = ETCH_REST * (1 - 0.92 * reveal);
       shadowCatcherMaterial.opacity = 0.18 * (1 - 0.65 * reveal);
-      backGlowMaterial.color.copy(lastExit);
+      backGlowMaterial.color.copy(DAYLIGHT).lerp(lastExit, flip);
       backGlowMaterial.opacity = reveal * 0.1;
       glassMaterial.emissive.setHex(0x000000);
       glassMaterial.transmission = GLASS_MILK + (0.96 - GLASS_MILK) * reveal;

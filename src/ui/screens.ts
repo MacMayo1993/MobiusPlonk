@@ -19,6 +19,7 @@ import {
 import { DROP_SPEEDS } from '../app/settings.ts';
 import { itemArt, type WorkshopItem } from './workshopArt.ts';
 import { button, el, money, score } from './dom.ts';
+import { createPlonkWordmark } from './menu.ts';
 
 /** Bodies for the dialogs: settings, help and codex, records, pause, and the end of a Contract. */
 
@@ -556,18 +557,60 @@ export interface ContractChoiceHandlers {
 }
 
 export function contractBody(saved: boolean, handlers: ContractChoiceHandlers): HTMLElement {
-  const body = el('div', 'modal-body');
+  const body = el('div', 'modal-body contract-body');
+
+  // Centered title-screen PLÖNK wordmark with the spinning 3D chip and exact title shadows.
+  const stage = el('div', 'contract-stage');
+  const { logo } = createPlonkWordmark();
+  stage.append(logo);
+
   const actions = el('div', 'contract-actions');
+  const wirePortal = (btn: HTMLButtonElement) => {
+    const reset = () => {
+      btn.style.setProperty('--mx', '0');
+      btn.style.setProperty('--my', '0');
+      btn.style.setProperty('--px', '50%');
+      btn.style.setProperty('--py', '50%');
+    };
+    btn.addEventListener('pointermove', (e) => {
+      if (
+        document.body.dataset.motion === 'reduced' ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) {
+        return;
+      }
+      const r = btn.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+      const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+      btn.style.setProperty('--mx', nx.toFixed(3));
+      btn.style.setProperty('--my', ny.toFixed(3));
+      btn.style.setProperty('--px', `${(((nx + 1) / 2) * 100).toFixed(1)}%`);
+      btn.style.setProperty('--py', `${(((ny + 1) / 2) * 100).toFixed(1)}%`);
+    });
+    btn.addEventListener('pointerleave', reset);
+    reset();
+  };
+
   if (saved) {
-    const resume = button('Continue', 'btn btn-primary btn-wide', () => handlers.onContinue());
+    const resume = button('Continue', 'btn contract-btn-portal btn-wide', () =>
+      handlers.onContinue(),
+    );
     resume.dataset.autofocus = '';
+    wirePortal(resume);
     actions.append(resume);
   }
-  const fresh = button('New Game', saved ? 'btn btn-wide' : 'btn btn-primary btn-wide', () =>
-    handlers.onNewContract(),
+  const fresh = button(
+    'New Game',
+    saved ? 'btn contract-btn-secondary btn-wide' : 'btn contract-btn-portal btn-wide',
+    () => handlers.onNewContract(),
   );
-  if (!saved) fresh.dataset.autofocus = '';
+  if (!saved) {
+    fresh.dataset.autofocus = '';
+    wirePortal(fresh);
+  }
   actions.append(fresh);
-  body.append(actions);
+
+  body.append(stage, actions);
   return body;
 }

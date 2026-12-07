@@ -32,17 +32,45 @@ const LIFETIME_MS = 1100;
 /** The drop total stays up longer: it is the drop's verdict. Matches `popup-slam` in CSS. */
 const TOTAL_LIFETIME_MS = 1800;
 
+/** Format a non-negative number in compact scientific notation (e.g. `1.8e4`, `2.45e6`). */
+export function formatSci(value: number, decimals?: number): string {
+  const abs = Math.abs(value);
+  if (!Number.isFinite(abs) || abs === 0) return '0';
+  const prec = decimals ?? (abs >= 1e6 ? 2 : 1);
+  const [mantRaw = '0', expRaw] = abs.toExponential(prec).split('e');
+  const mant = mantRaw.replace(/\.0+$/, '').replace(/(\.\d*[1-9])0+$/, '$1');
+  return `${mant}e${Number(expRaw)}`;
+}
+
+/** Format an on-board chip or cash magnitude, switching to scientific notation at 1,000+. */
+export function formatBoardChips(absValue: number): string {
+  return absValue >= 1_000 ? formatSci(absValue) : String(absValue);
+}
+
+/** Format an on-board multiplier (in thousandths), switching to scientific notation at 100+. */
+export function formatBoardMult(absMilli: number, stampPrecision = false): string {
+  if (absMilli >= 100_000) return formatSci(absMilli / 1_000);
+  return stampPrecision
+    ? formatMilli(absMilli, absMilli % 10 === 0 ? 2 : 3)
+    : formatMilli(absMilli);
+}
+
+/** Format the drop verdict total, switching to scientific notation at 10,000+. */
+export function formatBoardTotal(absAmount: number): string {
+  return absAmount >= 10_000 ? formatSci(absAmount, 2) : absAmount.toLocaleString('en-US');
+}
+
 /** Keep operation order and thousandth precision when an Echo Seal repeats a compound reward. */
 export function stampRewardText(ops: readonly ScoreOp[], cash: number): string {
   const terms: string[] = [];
   const signed = (n: number) => (n < 0 ? '−' : '+');
-  const milli = (n: number) => formatMilli(n, n % 10 === 0 ? 2 : 3);
+  const milli = (n: number) => formatBoardMult(n, true);
   let last = '';
   let count = 0;
   for (const op of ops) {
     const term =
       op.kind === 'addChips'
-        ? `${signed(op.chips)}${Math.abs(op.chips)} chips`
+        ? `${signed(op.chips)}${formatBoardChips(Math.abs(op.chips))} chips`
         : op.kind === 'addMult'
           ? `${signed(op.milli)}${milli(Math.abs(op.milli))} mult`
           : `×${milli(op.factorMilli)} mult`;
@@ -54,7 +82,7 @@ export function stampRewardText(ops: readonly ScoreOp[], cash: number): string {
       count = 1;
     }
   }
-  if (cash) terms.push(`${signed(cash)}$${Math.abs(cash)}`);
+  if (cash) terms.push(`${signed(cash)}$${formatBoardChips(Math.abs(cash))}`);
   return terms.join(' · ');
 }
 
@@ -119,13 +147,17 @@ export function createPopups(prefs: Prefs): Popups {
           // A hazard takes: its numbers show as losses.
           const signed = (n: number, text: string): string => (n < 0 ? `−${text}` : `+${text}`);
           if (chips !== 0) {
-            node.append(span(signed(chips, String(Math.abs(chips))), 'popup-chips'));
+            node.append(span(signed(chips, formatBoardChips(Math.abs(chips))), 'popup-chips'));
           }
           if (added !== 0) {
-            node.append(span(signed(added, formatMilli(Math.abs(added))), 'popup-mult'));
+            node.append(span(signed(added, formatBoardMult(Math.abs(added))), 'popup-mult'));
           }
-          for (const factor of factors) node.append(span(`×${formatMilli(factor)}`, 'popup-mult'));
-          if (cash !== 0) node.append(span(`+$${cash}`, 'popup-cash'));
+          for (const factor of factors) {
+            node.append(span(`×${formatBoardMult(factor)}`, 'popup-mult'));
+          }
+          if (cash !== 0) {
+            node.append(span(signed(cash, `$${formatBoardChips(Math.abs(cash))}`), 'popup-cash'));
+          }
         },
         cls,
       );
@@ -169,7 +201,7 @@ export function createPopups(prefs: Prefs): Popups {
       );
     },
     total(at, amount, takes) {
-      const figure = Math.abs(amount).toLocaleString('en-US');
+      const figure = formatBoardTotal(Math.abs(amount));
       add(
         at,
         (node) => {

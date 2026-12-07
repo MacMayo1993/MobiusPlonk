@@ -492,7 +492,7 @@ export function workshopModel(
     canReroll: shopping && run.cash >= rerollCost && w.purchases !== ECONOMY.paidPicks,
     canUndo: shopping && w.undo.length > 0,
     upgrades,
-    startLabel: `${run.loadedDisc ? DISCS[run.loadedDisc].name + ' · ' : ''}Enter ${next.endless ? next.name : `Round ${w.nextRound}`}`,
+    startLabel: `${run.loadedDisc ? DISCS[run.loadedDisc].name + ' · ' : ''}Enter ${next.endless ? next.name : `Level ${w.nextRound}`}`,
     placing,
   };
 }

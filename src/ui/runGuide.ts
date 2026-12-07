@@ -1,6 +1,48 @@
-import { button, el } from './dom.ts';
+import { button, el, score } from './dom.ts';
 import { bookMargin } from './bookMargin.ts';
 import { bookInk, narrate, printBookText, tutorialLettering, type BookText } from './narration.ts';
+
+const bookName = 'Euclid’s Elements of PLÖNK Geometry';
+
+function bookTitle() {
+  const title = el('h1', 'guide-book-title');
+  title.setAttribute('aria-label', bookName);
+  for (const word of ['Euclid’s', 'Elements', 'of', 'PLÖNK Geometry']) {
+    title.append(el('span', '', tutorialLettering(word)));
+  }
+  return title;
+}
+
+export function roundClearPage(
+  level: number,
+  round: number,
+  points: number,
+  nextLabel: string,
+  onNext: () => void,
+  onStats: () => void,
+) {
+  const page = el('section', 'run-guide is-cover round-clear-page');
+  page.tabIndex = -1;
+  page.dataset.autofocus = '';
+  const content = el('div', 'round-clear-content');
+  const heading = bookTitle();
+  const completed = el('h2', '', `Level ${level} · Round ${round} completed`);
+  const result = el('p', 'round-clear-score');
+  const total = score(points);
+  result.style.setProperty('--score-length', String(total.length));
+  result.append(el('span', '', 'Score'), el('strong', '', total));
+  const actions = el('div', 'run-guide-actions');
+  const next = button(nextLabel, 'btn btn-primary', onNext);
+  actions.append(next);
+  const links = el('div', 'round-clear-links');
+  const stats = button('Round stats', 'btn', onStats);
+  const buttons = [next, stats];
+  links.append(stats);
+  actions.append(links);
+  content.append(heading, completed, result, actions);
+  page.append(content);
+  return { page, next, buttons };
+}
 
 /** The live cabinet becomes the illustration on the open page. */
 export function mountRunGuide(root: HTMLElement, board: HTMLElement, onMint: () => void) {
@@ -9,14 +51,9 @@ export function mountRunGuide(root: HTMLElement, board: HTMLElement, onMint: () 
   const rail = el('div', 'practice-rail');
   rail.hidden = true;
   const panel = el('section', 'run-guide is-cover');
-  const bookName = 'Euclid’s Elements of PLÖNK Geometry';
   panel.setAttribute('aria-label', bookName);
   const cover = el('header', 'guide-title-page');
-  const title = el('h1', 'guide-book-title');
-  title.setAttribute('aria-label', bookName);
-  for (const word of ['Euclid’s', 'Elements', 'of', 'PLÖNK Geometry']) {
-    title.append(el('span', '', tutorialLettering(word)));
-  }
+  const title = bookTitle();
   const compass = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   compass.setAttribute('viewBox', '0 0 210 108');
   compass.setAttribute('class', 'guide-compass');
@@ -54,6 +91,8 @@ export function mountRunGuide(root: HTMLElement, board: HTMLElement, onMint: () 
     entry.hidden = false;
     entry.classList.toggle('turn-back', index < current);
     current = index;
+    folio.style.setProperty('--figure-column', (current % 6) * 20 + '%');
+    folio.style.setProperty('--figure-row', current % 12 < 6 ? '0%' : '100%');
     folio.textContent = 'I · ' + (current + 1);
     folio.setAttribute('aria-label', 'Book one, page ' + (current + 1));
     leaves.scrollTop = 0;

@@ -98,6 +98,86 @@ export const RELICS = {
     summary: 'Ordinary discs land in both rows in one drop → +1.00 mult.',
     params: { mult: 1000 },
   },
+  antipodeLauncher: {
+    name: 'Antipode Launcher',
+    price: 7,
+    summary: 'Launch from the bottom as a rising red disc instead of falling blue.',
+    params: { plonkChips: 30 },
+  },
+  pendulumDrop: {
+    name: 'Pendulum Drop',
+    price: 6,
+    summary: 'Alternate launch face each drop: odd drops fall blue, even drops rise red.',
+    params: { plonkMultMilli: 400 },
+  },
+  solarInversion: {
+    name: 'Solar Inversion',
+    price: 8,
+    summary: 'Every drop also launches a mirrored opposite-face disc from the opposite end.',
+    params: { plonkChips: 40 },
+  },
+  euclidsChord: {
+    name: 'Euclid’s Chord',
+    price: 7,
+    summary:
+      'Links lower-left and upper-right pegs as a portal pair preserving angle & speed → +0.40 mult.',
+    params: { multMilli: 400 },
+  },
+  kleinLoop: {
+    name: 'Klein Loop',
+    price: 8,
+    summary:
+      'Links the 1st and 4th distinct pegs hit each drop into a velocity-preserving wormhole → +30 chips.',
+    params: { chips: 30, firstIndex: 0, secondIndex: 3, plonkMultMilli: 350 },
+  },
+  apertureShift: {
+    name: 'Aperture Shift',
+    price: 6,
+    summary: 'Rail crossings shift the disc 2 rows against gravity at the same angle → +20 chips.',
+    params: { rows: 2, chips: 20, plonkMultMilli: 250 },
+  },
+  goldNotchMitosis: {
+    name: 'Gold-Notch Mitosis',
+    price: 6,
+    summary: 'Gold-notch critical drops launch 1 extra fanned disc.',
+    params: { extraDiscs: 1 },
+  },
+  prismCascade: {
+    name: 'Prism Cascade',
+    price: 7,
+    summary: 'Every 8th peg contact spawns a same-face copy at the peg (up to 3 per drop).',
+    params: { every: 8, maxCopies: 3, plonkEvery: 6, plonkMaxCopies: 5 },
+  },
+  binEcho: {
+    name: 'Bin Echo',
+    price: 8,
+    summary: 'First bin landing each drop rebounds an opposite-face copy back across the board.',
+    params: { maxSpawns: 1, plonkMaxSpawns: 2 },
+  },
+  ghostReel: {
+    name: 'Ghost Reel',
+    price: 7,
+    summary: 'Each drop also releases a phantom copy at your previous drop’s launch position.',
+    params: { plonkMultMilli: 500 },
+  },
+  billiardResonance: {
+    name: 'Billiard Resonance',
+    price: 6,
+    summary: 'Mid-air disc collisions award +40 chips and +0.35 mult.',
+    params: { chips: 40, multMilli: 350, cooldownTicks: 12 },
+  },
+  chorusEffect: {
+    name: 'Chorus Effect',
+    price: 7,
+    summary: 'While 2+ discs are active, every peg contact gains +0.20 mult per extra active disc.',
+    params: { multPerExtraMilli: 200, plonkChipsPerExtra: 25 },
+  },
+  sympatheticBins: {
+    name: 'Sympathetic Bins',
+    price: 8,
+    summary: 'When 2+ discs land in the same bin in one drop, that bin pays its effect again.',
+    params: { plonkMultMilli: 750 },
+  },
   savantMagritte: {
     name: 'René Magritte',
     price: 10,

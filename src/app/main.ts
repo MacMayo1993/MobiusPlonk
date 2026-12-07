@@ -81,7 +81,8 @@ import {
   SEAL_SHOP,
   type MintCommand,
 } from '../meta/mint.ts';
-import { createCabinetView } from '../render/cabinetView.ts';
+import { CASE_FRONT, createCabinetView } from '../render/cabinetView.ts';
+import { boardPageProjection } from '../render/boardPage.ts';
 import { cabinetFrame } from '../render/coords.ts';
 import { createDirector } from '../render/director.ts';
 import { createGalleryVitrine } from '../render/galleryVitrine.ts';
@@ -109,12 +110,12 @@ import { mountAnnouncer } from '../ui/announce.ts';
 import { button, el, money, score } from '../ui/dom.ts';
 import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
-import { mintIntroBody, mountRunGuide } from '../ui/runGuide.ts';
+import { mintIntroBody, mountRunGuide, roundClearPage } from '../ui/runGuide.ts';
 import { bookInk, tutorialLettering } from '../ui/narration.ts';
 import { walkthroughDrop, walkthroughPegs, walkthroughPractice } from './walkthroughDrop.ts';
 import { mountBoardZoom } from '../ui/boardZoom.ts';
-import { readJson, writeText } from '../platform/storage.ts';
-import { awayBody, mountMint, RUN_NAME, type UpgradeId } from '../ui/mint.ts';
+import { readJson, readText, writeText } from '../platform/storage.ts';
+import { awayBody, mountMint, type UpgradeId } from '../ui/mint.ts';
 import { confirm, createModalHost, type Modal } from '../ui/modal.ts';
 import { pegDetails, pegDestinations, pegStats } from '../ui/pegDetails.ts';
 import { pegMark } from '../ui/pegMark.ts';
@@ -145,6 +146,12 @@ import { relicLabel } from '../ui/relicLabel.ts';
 import { createController } from './controller.ts';
 import { describe, dropReceipt, lineText, opsText, type ReceiptLine } from './receipt.ts';
 import { receiptBody } from '../ui/receiptView.ts';
+import {
+  roundContributions,
+  resumeContributions,
+  type RoundContributions,
+} from './roundContributions.ts';
+import { contributionsBody } from '../ui/contributions.ts';
 import { createMintController } from './mintController.ts';
 import {
   brassText,
@@ -186,6 +193,7 @@ import { placementNote } from './placementNote.ts';
 
 /** While the Mint is on screen, it saves the time this often, so a closed tab loses little. */
 const MINT_HEARTBEAT_S = 10;
+const OPENING_BOOK_KEY = 'opening-book/v1';
 
 const UPGRADE_COMMANDS = {
   slot: 'buySlot',
@@ -322,15 +330,22 @@ function main(): void {
   const particles = createParticles();
   const popups = createPopups(prefs);
   const motes = createMotes(prefs);
-  const playback = createPlayback(discs, cabinet);
+  const playback = createPlayback(discs, cabinet, band.isRiding);
   const flights = createFlights(discs, cabinet);
   const board = document.getElementById('board')!;
   const launchLeft = frame.toWorld(meterX(cabinet, 0), cabinet.launchY, DISC_Z);
   const launchRight = frame.toWorld(meterX(cabinet, AIM.span), cabinet.launchY, DISC_Z);
   const binY = frame.toWorld(0, cabinet.binTop, DISC_Z).y;
   const projected = launchLeft.clone();
+  let resultPage: HTMLElement | null = null;
+  const projectPage = boardPageProjection(
+    frame.len(cabinet.railRight - cabinet.railLeft),
+    frame.worldHeight,
+    CASE_FRONT,
+  );
   const stage = createStage(document.getElementById('stage')!, {
     afterRender(camera, width, height) {
+      if (resultPage) projectPage(resultPage, camera, width, height);
       if (!meter && playing !== 'run') return;
       const left = ((1 + projected.copy(launchLeft).project(camera).x) * width) / 2;
       const right = ((1 + projected.copy(launchRight).project(camera).x) * width) / 2;
@@ -384,6 +399,7 @@ function main(): void {
   let tally: DropTally | null = null;
   /** The parts on the board when the playing drop launched, for naming who scored. */
   let dropParts = new Map<number, PartId>();
+  let contributions: RoundContributions | null = null;
   let playing: Playing = 'none';
   let skipping = false;
   let paused = false;
@@ -677,7 +693,8 @@ function main(): void {
   document.getElementById('hud-top')!.append(mintView.top);
   bottom.append(mintView.bottom);
 
-  const menu = mountMenu(app, { onEnter: openRunGuide });
+  let playedThisSession = false;
+  const menu = mountMenu(app, { onEnter: playFromTitle });
   let guide: ReturnType<typeof mountRunGuide> | null = null;
   let practice: RunState | null = null;
   let titleGallery: RelicId[] = [];
@@ -1016,6 +1033,17 @@ function main(): void {
       ? `${seals} seals pending save`
       : `+${seals} seals`;
     const zone = result.aim?.zone ?? null;
+    const previous =
+      contributions ??
+      readJson('round-contributions/v1', { section: '', dropIndex: 0, score: 0, rows: [] });
+    contributions = roundContributions(
+      resumeContributions(previous, before),
+      before,
+      drop,
+      installed,
+      zone === 'red',
+    );
+    writeText('round-contributions/v1', JSON.stringify(contributions));
     liveJackpots = { ...before.boardMemory?.jackpots };
     liveLit = [...(before.boardMemory?.lit ?? [])];
     playing = 'run';
@@ -1039,6 +1067,8 @@ function main(): void {
     playback.start(
       drop,
       {
+        waitForLanding:
+          result.outcome === 'stage' || result.outcome === 'cleared' || result.outcome === 'won',
         onEvent,
         onFinish: (done) => {
           // Cut short by leaving the screen: the drop is already committed, just stop playing.
@@ -1056,6 +1086,58 @@ function main(): void {
       },
       nega ? NEGA_FINISH : undefined,
     );
+  }
+
+  function showRoundClear(
+    level: number,
+    round: number,
+    points: number,
+    nextLabel: string,
+  ): Promise<void> {
+    return new Promise((resolve) => {
+      const { page, next, buttons } = roundClearPage(
+        level,
+        round,
+        points,
+        nextLabel,
+        () => modal.close(),
+        () => {
+          if (contributions)
+            modals.open({ title: 'Scoring contributions', body: contributionsBody(contributions) });
+        },
+      );
+      for (const b of buttons) b.disabled = !prefs.reducedMotion;
+      app.classList.add('is-reading-result');
+      const modal = modals.open({
+        title: `Level ${level} · Round ${round} completed`,
+        body: page,
+        fullPage: true,
+        dismissable: false,
+        className: 'modal-round-clear',
+        onClose: () => {
+          window.clearTimeout(buttonTimer);
+          resultPage = null;
+          app.classList.remove('is-reading-result');
+          stage.focusResultPage(false);
+          resolve();
+        },
+      });
+      resultPage = page;
+      projectPage(
+        page,
+        stage.camera,
+        stage.renderer.domElement.clientWidth,
+        stage.renderer.domElement.clientHeight,
+      );
+      stage.focusResultPage(true);
+      const buttonTimer = window.setTimeout(
+        () => {
+          for (const b of buttons) b.disabled = false;
+          if (document.activeElement === page) next.focus({ preventScroll: true });
+        },
+        prefs.reducedMotion ? 0 : 1400,
+      );
+    });
   }
 
   async function finishDrop(
@@ -1108,14 +1190,31 @@ function main(): void {
       announcer.toast(`New best drop: ${score(payout)}`);
     }
     const info = roundInfo(shown?.round ?? after.round, after.seed);
+    if (outcome !== 'continue' && outcome !== 'lost') {
+      // The next stage has already reset its quota counter in the save. Use the section
+      // that just played, including its earlier drops, for the inscription.
+      const cleared = shown!;
+      const points =
+        outcome === 'stage'
+          ? Math.max(0, cleared.roundScore + (wasNega ? -payout : payout))
+          : after.roundScore;
+      busy = true;
+      shown = { ...cleared, roundScore: points };
+      render();
+      sound.cue(outcome === 'won' ? 'win' : 'clear');
+      const nextLabel =
+        outcome === 'cleared' ? 'Enter Shoppe' : outcome === 'won' ? 'Run results' : 'Next round';
+      await showRoundClear(cleared.round, cleared.stage ?? 1, points, nextLabel);
+      if (token !== generation) return;
+      busy = false;
+      playback.clearResting();
+    }
     if (outcome === 'stage' && after.stage) {
       shown = after;
       audited = null;
       tally = START_TALLY;
       const target = stageQuota(info.quota, after.round, after.stage, after.extraSockets);
       status = `Stage ${after.stage}/3 · ${STAGES[after.stage].name} · ${score(target)} in ${after.dropsLeft} drops`;
-      sound.cue('clear');
-      announcer.toast(status);
       render();
       return;
     }
@@ -1125,45 +1224,18 @@ function main(): void {
       render();
       return;
     }
-    // Show the final score against the quota under the stamp, then move on.
-    shown = { ...shown!, roundScore: after.roundScore };
-    busy = true;
-    render();
-    const roundBadge = info.endless
-      ? `E${info.number - ROUNDS.length}`
-      : String(info.number).padStart(2, '0');
     if (outcome === 'cleared') {
-      sound.cue('clear');
-      await announcer.banner({
-        number: roundBadge,
-        kicker: info.endless ? info.name : `Round ${info.number} of ${ROUNDS.length}`,
-        title: 'CLEARED',
-        detail: `+${money(after.workshop?.pay ?? 0)} workshop · ${rewardLabel}`,
-        tone: 'clear',
-        duration: 2100,
-      });
+      announcer.toast(`+${money(after.workshop?.pay ?? 0)} workshop · ${rewardLabel}`);
     } else if (outcome === 'won') {
-      sound.cue('win');
-      await announcer.banner({
-        number: '★',
-        kicker: `All ${ROUNDS.length} rounds`,
-        title: 'RUN COMPLETE',
-        detail: `${score(after.stats.totalScore)} points · ${rewardLabel}`,
-        tone: 'won',
-        duration: 2300,
-      });
+      announcer.toast(rewardLabel);
     } else {
       sound.cue('lose');
     }
-    if (token !== generation) return;
-    busy = false;
-    // The round's chips rest in the bins through the Round cleared banner, then the board is
-    // swept as the workshop opens, so placement starts from a clear slab.
-    if (outcome !== 'lost') playback.clearResting();
     shown = after;
     audited = null;
     status = outcome === 'cleared' ? 'Round cleared' : '';
     render();
+    if (outcome === 'cleared') workshop.panel.focus({ preventScroll: true });
     if (outcome === 'won' || outcome === 'lost') openEnd();
   }
 
@@ -1872,8 +1944,8 @@ function main(): void {
     sound.unlock();
     const saved = controller.savedRun();
     const modal = modals.open({
-      title: RUN_NAME,
-      className: 'modal-small',
+      title: 'PLÖNK',
+      className: 'modal-small modal-contract',
       body: contractBody(Boolean(saved), {
         onContinue: () => {
           modal.close();
@@ -1921,6 +1993,7 @@ function main(): void {
   }
 
   function startGame(run: RunState, intro: boolean): void {
+    contributions = null;
     closeRunGuide();
     leaveMint();
     generation++;
@@ -2356,6 +2429,21 @@ function main(): void {
     director.reset();
   }
 
+  function playFromTitle(): void {
+    if (mode !== 'menu' || guide) return;
+    // Older saves predate the book marker. The initial Mint save exists even before Play.
+    const returning =
+      playedThisSession ||
+      readText(OPENING_BOOK_KEY) === '1' ||
+      mint.state().seenAt > 0 ||
+      controller.records().contracts > 0 ||
+      Boolean(controller.savedRun());
+    playedThisSession = true;
+    writeText(OPENING_BOOK_KEY, '1');
+    if (returning) enterMint();
+    else openRunGuide();
+  }
+
   function openRunGuide(): void {
     if (guide) return;
     generation++;
@@ -2697,7 +2785,7 @@ function main(): void {
       if (event.target instanceof HTMLButtonElement) return;
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
-        openRunGuide();
+        playFromTitle();
       }
       return;
     }

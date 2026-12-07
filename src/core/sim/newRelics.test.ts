@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildPegs,
+  chuteX,
+  EMPTY_BOARD,
+  simulateDrop,
+  STARTER_CABINET,
+  type DropInput,
+  type RelicId,
+} from '../index.ts';
+
+function runDrop(overrides: Partial<DropInput> = {}) {
+  return simulateDrop({
+    cabinet: STARTER_CABINET,
+    placements: new Map(),
+    x: chuteX(STARTER_CABINET, 2),
+    seed: 17,
+    ...overrides,
+  });
+}
+
+describe('new relics', () => {
+  it('Antipode Launcher starts a rising red disc from the bottom', () => {
+    const res = runDrop({ relics: ['antipodeLauncher'] });
+    const launch = res.ledger.find((e) => e.kind === 'launch');
+    expect(launch?.kind === 'launch' && launch.face).toBe(1);
+    expect(res.tracks[0]!.ys[0]!).toBeGreaterThan(STARTER_CABINET.height / 2);
+  });
+
+  it('Pendulum Drop alternates blue and red launches across consecutive drops', () => {
+    const first = runDrop({ relics: ['pendulumDrop'], memory: EMPTY_BOARD });
+    const second = runDrop({ relics: ['pendulumDrop'], memory: first.memory });
+    const l1 = first.ledger.find((e) => e.kind === 'launch');
+    const l2 = second.ledger.find((e) => e.kind === 'launch');
+    expect(l1?.kind === 'launch' && l1.face).toBe(0);
+    expect(l2?.kind === 'launch' && l2.face).toBe(1);
+  });
+
+  it('Solar Inversion launches a mirrored opposite-face disc from the opposite end', () => {
+    const res = runDrop({ relics: ['solarInversion'], x: chuteX(STARTER_CABINET, 1) });
+    const launches = res.ledger.filter((e) => e.kind === 'launch');
+    expect(launches).toHaveLength(2);
+    expect(launches.map((l) => l.face).sort()).toEqual([0, 1]);
+  });
+
+  it('Euclid’s Chord warps a disc hitting the portal peg to its diagonal partner and adds mult', () => {
+    const pegs = buildPegs(STARTER_CABINET);
+    const highRow = 1;
+    const upperRight = pegs.find(
+      (p) => p.row === highRow && p.col === STARTER_CABINET.rows[highRow]!.count - 2,
+    )!;
+    // Aim directly over the upper-right portal peg across several seeds until it strikes it.
+    let warped = false;
+    for (let seed = 1; seed <= 20; seed++) {
+      const res = runDrop({ relics: ['euclidsChord'], x: upperRight.x, seed });
+      if (
+        res.ledger.some((e) => e.kind === 'warp') &&
+        res.ledger.some((e) => e.kind === 'relic' && e.relic === 'euclidsChord')
+      ) {
+        warped = true;
+        break;
+      }
+    }
+    expect(warped).toBe(true);
+  });
+
+  it('Klein Loop links the 1st and 4th distinct pegs hit into a wormhole', () => {
+    // Use multi-disc drop so later discs hit the linked 1st/4th pegs.
+    let warped = false;
+    for (let seed = 1; seed <= 30; seed++) {
+      const res = runDrop({ relics: ['kleinLoop'], discs: 3, seed });
+      if (res.ledger.some((e) => e.kind === 'relic' && e.relic === 'kleinLoop')) {
+        warped = true;
+        break;
+      }
+    }
+    expect(warped).toBe(true);
+  });
+
+  it('Aperture Shift fires on rail crossing and awards +20 chips', () => {
+    // Launch near the left rail so the disc crosses quickly.
+    let shifted = false;
+    for (let seed = 1; seed <= 20; seed++) {
+      const res = runDrop({
+        relics: ['apertureShift'],
+        x: STARTER_CABINET.railLeft + STARTER_CABINET.discRadius * 2,
+        seed,
+      });
+      if (res.ledger.some((e) => e.kind === 'relic' && e.relic === 'apertureShift')) {
+        shifted = true;
+        break;
+      }
+    }
+    expect(shifted).toBe(true);
+  });
+
+  it('Gold-Notch Mitosis adds an extra disc only on critical drops', () => {
+    const normal = runDrop({ relics: ['goldNotchMitosis'], crit: false });
+    const crit = runDrop({ relics: ['goldNotchMitosis'], crit: true });
+    expect(normal.stats.discs).toBe(1);
+    expect(crit.stats.discs).toBe(2);
+  });
+
+  it('Prism Cascade spawns a copy on the 8th peg contact', () => {
+    let cascaded = false;
+    for (let seed = 1; seed <= 20; seed++) {
+      const res = runDrop({ relics: ['prismCascade'], discs: 2, seed });
+      if (res.ledger.some((e) => e.kind === 'relic' && e.relic === 'prismCascade')) {
+        cascaded = true;
+        break;
+      }
+    }
+    expect(cascaded).toBe(true);
+  });
+
+  it('Bin Echo rebounds an opposite-face copy on the first bin landing', () => {
+    const res = runDrop({ relics: ['binEcho'] });
+    expect(res.ledger.some((e) => e.kind === 'relic' && e.relic === 'binEcho')).toBe(true);
+    expect(res.stats.discs).toBeGreaterThanOrEqual(2);
+  });
+
+  it('Ghost Reel launches a phantom copy at the previous drop’s X coordinate', () => {
+    const first = runDrop({ relics: ['ghostReel'], x: chuteX(STARTER_CABINET, 0) });
+    const second = runDrop({
+      relics: ['ghostReel'],
+      x: chuteX(STARTER_CABINET, 4),
+      memory: first.memory,
+    });
+    expect(first.stats.discs).toBe(1);
+    expect(second.stats.discs).toBe(2);
+    expect(second.ledger.some((e) => e.kind === 'relic' && e.relic === 'ghostReel')).toBe(true);
+  });
+
+  it('Billiard Resonance awards chips and mult when two discs collide mid-air', () => {
+    const diameter = STARTER_CABINET.discRadius * 2;
+    const res = runDrop({
+      relics: ['billiardResonance'],
+      x: 300,
+      discs: 2,
+      launchSpacing: diameter + 0.2,
+      seed: 29,
+    });
+    expect(res.ledger.some((e) => e.kind === 'relic' && e.relic === 'billiardResonance')).toBe(
+      true,
+    );
+  });
+
+  it('Chorus Effect adds mult on peg contacts while 2+ discs are active', () => {
+    const res = runDrop({ relics: ['chorusEffect'], discs: 2, seed: 11 });
+    expect(res.ledger.some((e) => e.kind === 'relic' && e.relic === 'chorusEffect')).toBe(true);
+  });
+
+  it('Sympathetic Bins re-triggers a bin when two discs land in the same bin', () => {
+    let fired = false;
+    for (let seed = 1; seed <= 30; seed++) {
+      const res = runDrop({ relics: ['sympatheticBins'], discs: 3, seed });
+      if (res.ledger.some((e) => e.kind === 'relic' && e.relic === 'sympatheticBins')) {
+        fired = true;
+        break;
+      }
+    }
+    expect(fired).toBe(true);
+  });
+
+  it('stays deterministic when all 13 new relics are active together', () => {
+    const allNew: RelicId[] = [
+      'antipodeLauncher',
+      'pendulumDrop',
+      'solarInversion',
+      'euclidsChord',
+      'kleinLoop',
+      'apertureShift',
+      'goldNotchMitosis',
+      'prismCascade',
+      'binEcho',
+      'ghostReel',
+      'billiardResonance',
+      'chorusEffect',
+      'sympatheticBins',
+    ];
+    const a = runDrop({ relics: allNew, crit: true, seed: 99 });
+    const b = runDrop({ relics: allNew, crit: true, seed: 99 });
+    expect(a.settlement).toEqual(b.settlement);
+    expect(a.stats).toEqual(b.stats);
+  });
+});
