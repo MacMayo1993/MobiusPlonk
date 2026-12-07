@@ -60,7 +60,9 @@ import {
   buildPegs,
   zoneAt,
   type Command,
+  type AppliedDrop,
   type DropResult,
+  traceDrop,
   type HazardId,
   type LedgerEvent,
   type Meter,
@@ -1154,6 +1156,7 @@ function main(): void {
       return;
     }
     const drop = result.drop;
+    const applied = result.applied!;
     // Parts the drop used up, and the ones a Crucible melted on a clear, named for a toast.
     const installed = placementMap(before.placements);
     dropParts = installed;
@@ -1180,6 +1183,7 @@ function main(): void {
       drop,
       installed,
       zone === 'red' || zone === 'void',
+      applied,
     );
     writeText('round-contributions/v1', JSON.stringify(contributions));
     houseMarks.reset(before.boardMemory?.hazardStacks);
@@ -1216,6 +1220,7 @@ function main(): void {
           void finishDrop(
             done,
             result.state,
+            applied,
             result.outcome ?? 'continue',
             result.newRecords,
             rewardLabel,
@@ -1282,6 +1287,7 @@ function main(): void {
   async function finishDrop(
     drop: DropResult,
     after: RunState,
+    applied: AppliedDrop,
     outcome: LaunchOutcome,
     newRecords: readonly string[],
     rewardLabel: string,
@@ -1295,8 +1301,7 @@ function main(): void {
     const taxed =
       drop.settlement.taxMilli !== 1000 ? ' Halved by the audit: no PLONK crossed.' : '';
     // What the drop was built on: the top three sources under the tally, the rest on tap.
-    const receipt = dropReceipt(drop, (id) => dropParts.get(id));
-    const wasNega = nega;
+    const receipt = dropReceipt(drop, (id) => dropParts.get(id), applied);
     const chipOf = (line: ReceiptLine) => ({
       id: line.source.id,
       label: line.source.label,
@@ -1319,7 +1324,16 @@ function main(): void {
           mult: formatMilli(receipt.multMilli),
           payout: receipt.payout,
           cash: receipt.cash,
-          nega: wasNega,
+          applied: applied.delta,
+          downloadTrace: () => {
+            const json = JSON.stringify(traceDrop(drop, applied, after.cash), null, 2);
+            const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `plonk-${after.seed}-drop-${after.dropIndex}.json`;
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          },
         }),
       });
     };
@@ -1327,7 +1341,7 @@ function main(): void {
     const best = top[0] ? ` Most from ${top[0].source.label}.` : '';
     status =
       nega || payout < 0
-        ? `Nega-PLONK payout −${score(Math.abs(payout))}.${taxed}`
+        ? `Nega-PLONK · ${score(Math.abs(applied.delta))} deducted.${taxed}`
         : `Drop paid ${score(payout)}.${taxed}${best}`;
     if (newRecords.includes('bestDrop')) {
       status += ' New best drop.';
@@ -1338,10 +1352,7 @@ function main(): void {
       // The next stage has already reset its quota counter in the save. Use the section
       // that just played, including its earlier drops, for the inscription.
       const cleared = shown!;
-      const points =
-        outcome === 'stage'
-          ? Math.max(0, cleared.roundScore + (wasNega ? -payout : payout))
-          : after.roundScore;
+      const points = applied.after;
       busy = true;
       shown = { ...cleared, roundScore: points };
       render();

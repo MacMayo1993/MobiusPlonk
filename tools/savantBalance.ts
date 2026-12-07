@@ -125,8 +125,40 @@ function shop(run: RunState, savants: boolean): RunState {
   return left.state;
 }
 
+// Explore shop commands on immutable states. A paid part or motif counts only after placing it.
+function* legalPurchases(run: RunState): Generator<RunState> {
+  for (const [index, offer] of (run.workshop?.shopOffers ?? []).entries()) {
+    if (!offer || shopOfferPrice(offer) <= 0) continue;
+    const bought = step(run, { type: 'buyShopOffer', index });
+    if (bought.rejected) continue;
+    if (bought.state.phase !== 'placing') {
+      yield bought.state;
+      continue;
+    }
+    for (const peg of pegs) {
+      const placed = step(bought.state, { type: 'place', pegId: peg.id });
+      if (!placed.rejected && placed.state.phase === 'workshop') yield placed.state;
+    }
+    if (offer.kind === 'stamp') {
+      for (const relic of run.relics) {
+        const placed = step(bought.state, { type: 'stampCard', relic });
+        if (!placed.rejected && placed.state.phase === 'workshop') yield placed.state;
+      }
+    }
+  }
+}
+
+function canBuyTwo(run: RunState): boolean {
+  for (const first of legalPurchases(run)) {
+    if (!legalPurchases(first).next().done) return true;
+  }
+  return false;
+}
+
 function trial(seed: number, label: string, relics: RelicId[], purchaseLimit = 0) {
   let run = mode === 'runs' ? startContract(seed) : finalLevel(seed, relics);
+  let shops = 0,
+    twoPicks = 0;
   let drops = 0,
     firstPay = 0,
     firstQuota = 0,
@@ -166,8 +198,11 @@ function trial(seed: number, label: string, relics: RelicId[], purchaseLimit = 0
       ceiling++;
     run = r.state;
     if (mode === 'shots') break;
-    if (run.phase === 'workshop')
+    if (run.phase === 'workshop') {
+      shops++;
+      twoPicks += Number(canBuyTwo(run));
       run = shop(run, run.relics.filter((id) => ids.includes(id)).length < purchaseLimit);
+    }
   }
   if (mode !== 'shots' && run.phase !== 'won' && run.phase !== 'lost')
     throw Error('Incomplete run');
@@ -189,6 +224,8 @@ function trial(seed: number, label: string, relics: RelicId[], purchaseLimit = 0
       Number(run.phase === 'won'),
       entering10,
       run.relics.filter((id) => ids.includes(id)).length,
+      shops,
+      twoPicks,
     ].join(','),
   );
 }
@@ -208,7 +245,7 @@ const squads: RelicId[][] =
         original,
       ];
 console.log(
-  'seed,squad,firstPay,firstQuota,crit,discs,crossings,drops,total,best,capped,ceiling,cleared,won,entering10,savants',
+  'seed,squad,firstPay,firstQuota,crit,discs,crossings,drops,total,best,capped,ceiling,cleared,won,entering10,savants,shops,twoPicks',
 );
 for (let seed = start; seed < start + n; seed++) {
   if (mode === 'runs') {

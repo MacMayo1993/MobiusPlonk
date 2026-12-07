@@ -35,11 +35,10 @@ const hitsOn = (results: DropResult[]) =>
   results.flatMap((r) => events(r, 'contact').filter((e) => e.pegId === target.id));
 
 describe('stamps in a drop', () => {
-  it('Euclidean, Surreal and Abstract add to every hit on the peg', () => {
+  it('Euclidean and Surreal add to every hit on the peg', () => {
     for (const [stamp, op] of [
       ['euclidean', { kind: 'addChips', chips: STAMPS.euclidean.params.chips }],
       ['surreal', { kind: 'addMult', milli: STAMPS.surreal.params.multMilli }],
-      ['abstract', { kind: 'mulMult', factorMilli: STAMPS.abstract.params.factorMilli }],
     ] as const) {
       const hits = hitsOn(drops(stamp));
       expect(hits.length).toBeGreaterThan(10);
@@ -48,6 +47,83 @@ describe('stamps in a drop', () => {
         expect(e.ops[e.ops.length - 1]).toEqual(op);
       }
     }
+  });
+
+  it('Abstract multiplies once per socket and adds mult on a revisit by any chip', () => {
+    const input = {
+      cabinet,
+      placements: new Map<number, PartId>(),
+      x: cabinet.width / 2,
+      seed: 0,
+      discs: 3,
+      stamps: new Map(pegs.map((p) => [p.id, 'abstract' as const])),
+    };
+    const seen = new Set<number>();
+    let repeats = 0;
+    for (const e of events(simulateDrop(input), 'contact')) {
+      const repeat = seen.has(e.pegId);
+      expect(e.ops.at(-1)).toEqual(
+        repeat ? { kind: 'addMult', milli: 250 } : { kind: 'mulMult', factorMilli: 1250 },
+      );
+      repeats += Number(repeat);
+      seen.add(e.pegId);
+    }
+    expect(repeats).toBeGreaterThan(0);
+  });
+
+  it('PLONK Abstract and Brass each multiply their first three upgrades across all chips', () => {
+    const result = simulateDrop({
+      cabinet,
+      placements: new Map(),
+      relics: ['brassResonance'],
+      relicRanks: { brassResonance: 3 },
+      stamps: new Map(pegs.map((p) => [p.id, 'abstract'])),
+      stampRanks: pegs.map((p) => ({ pegId: p.id, rank: 3 })),
+      x: cabinet.width / 2,
+      seed: 0,
+      discs: 6,
+    });
+    for (const ability of ['abstract', 'brassResonance']) {
+      const upgrades = events(result, 'upgrade').filter((e) => e.ability === ability);
+      expect(upgrades.length).toBeGreaterThan(3);
+      upgrades.forEach((e, i) =>
+        expect(e.ops.at(-1)).toEqual(
+          i < 3 ? { kind: 'mulMult', factorMilli: 1150 } : { kind: 'addMult', milli: 150 },
+        ),
+      );
+    }
+  });
+
+  it('counts direct multiplier landings separately for each slab and drop', () => {
+    let repeat = 0;
+    let opposite = 0;
+    for (let seed = 0; seed < 30; seed++) {
+      const seen = new Set<string>();
+      const result = simulateDrop({
+        cabinet,
+        placements: new Map(),
+        relics: ['solarInversion', 'savantGalton', 'savantEscher'],
+        x: cabinet.width / 2,
+        seed,
+        discs: 3,
+      });
+      for (const e of events(result, 'bin')) {
+        const effect = (e.row === 'top' ? cabinet.topBins!.bins : cabinet.bins)[e.bin]!.effect;
+        if (effect.kind !== 'mult') continue;
+        const key = e.row + e.bin;
+        const revisit = seen.has(key);
+        expect(e.ops[0]).toEqual(
+          revisit
+            ? { kind: 'addMult', milli: 500 }
+            : { kind: 'mulMult', factorMilli: effect.factorMilli },
+        );
+        if (revisit) repeat++;
+        else if (seen.has((e.row === 'top' ? 'bottom' : 'top') + e.bin)) opposite++;
+        seen.add(key);
+      }
+    }
+    expect(repeat).toBeGreaterThan(0);
+    expect(opposite).toBeGreaterThan(0);
   });
 
   it('a stamp leaves the drop as it was apart from what it adds', () => {

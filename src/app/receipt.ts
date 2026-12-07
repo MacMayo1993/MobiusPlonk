@@ -21,6 +21,7 @@ import {
   splitStampReward,
   STAMPS,
   START_TALLY,
+  type AppliedDrop,
   type DropResult,
   type LedgerEvent,
   type PartId,
@@ -41,6 +42,7 @@ export interface Share {
   readonly source: Source;
   readonly ops: readonly ScoreOp[];
   readonly cash: number;
+  readonly continuation?: true;
   /** A gallery card's frame (0 = leftmost) and the way it was read: 1 Blue →, −1 ← Red. */
   readonly slot?: number;
   readonly read?: 1 | -1;
@@ -116,17 +118,6 @@ export function sharesOf(
         ownCash = base.cash;
         shares.push({ source, ...reward });
       }
-      if (event.echoed) {
-        const half = Math.floor(own.length / 2);
-        const echoCash = Math.floor(ownCash / 2);
-        shares.unshift({
-          source: partSource('echoChamber'),
-          ops: own.slice(half, half * 2),
-          cash: echoCash,
-        });
-        own = [...own.slice(0, half), ...own.slice(half * 2)];
-        ownCash -= echoCash;
-      }
       const source = event.part
         ? partSource(event.part)
         : event.hazard
@@ -136,6 +127,23 @@ export function sharesOf(
               colour: css(HAZARD_COLORS[event.hazard]),
             }
           : PLAIN;
+      if (event.echoed) {
+        const echo = event.audit?.echo ?? {
+          start: Math.floor(own.length / 2),
+          count: Math.floor(own.length / 2),
+          cash: Math.floor(ownCash / 2),
+        };
+        return [
+          { source, ops: own.slice(0, echo.start), cash: ownCash - echo.cash },
+          {
+            source: partSource('echoChamber'),
+            ops: own.slice(echo.start, echo.start + echo.count),
+            cash: echo.cash,
+          },
+          { source, ops: own.slice(echo.start + echo.count), cash: 0, continuation: true },
+          ...shares,
+        ];
+      }
       return [{ source, ops: own, cash: ownCash }, ...shares];
     }
     case 'pulse': {
@@ -265,16 +273,21 @@ export function galleryTag(reads: GalleryReads): string {
 export function dropReceipt(
   drop: DropResult,
   partAt: (pegId: number) => PartId | undefined,
+  applied?: AppliedDrop,
 ): Receipt {
   const sequence: Share[] = drop.ledger.flatMap((event) => sharesOf(event, partAt));
   const mirror = drop.finalTally.mirrorFactor;
   const finish = mirror === undefined ? {} : { mirrorFactor: mirror };
-  const payoutOf = (skip: string | null): number => {
+  const payoutOf = (skip: string): number => {
     let tally = START_TALLY;
     for (const share of sequence) if (share.source.id !== skip) tally = applyOps(tally, share.ops);
-    return settle({ ...tally, ...finish }, drop.settlement.taxMilli).payout;
+    const payout = settle({ ...tally, ...finish }, drop.settlement.taxMilli).payout;
+    return applied
+      ? Math.max(0, applied.before + (negativeLaunch ? -payout : payout)) - applied.before
+      : payout;
   };
-  const whole = payoutOf(null);
+  const negativeLaunch = drop.ledger.some((event) => event.kind === 'launch' && event.dive);
+  const whole = applied?.delta ?? drop.settlement.payout;
   const lines = new Map<string, ReceiptLine>();
   for (const share of sequence) {
     if (share.ops.length === 0 && share.cash === 0) continue;
@@ -296,7 +309,7 @@ export function dropReceipt(
     const reads = share.slot === undefined ? line.gallery : tallyRead(line.gallery, share);
     lines.set(share.source.id, {
       ...line,
-      hits: line.hits + 1,
+      hits: line.hits + Number(!share.continuation),
       chips,
       multMilli,
       factorMilli,

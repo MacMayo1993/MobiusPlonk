@@ -35,7 +35,8 @@ export const STAMPS = {
   abstract: {
     name: 'Abstract',
     price: 5,
-    summary: 'Multiplier ×1.25 every time the peg is hit.',
+    summary:
+      'First activation of this peg each drop gives ×1.25 mult. Later activations add +0.25 mult.',
     params: { factorMilli: 1250 },
   },
   renaissance: {

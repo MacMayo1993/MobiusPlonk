@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createController } from '../app/controller.ts';
+import { createMintController } from '../app/mintController.ts';
 import {
   PHYSICS,
   STARTER_CABINET as cabinet,
@@ -244,6 +246,43 @@ describe('payout slab landings', () => {
       const rebound = ys.slice(firstHit + 1, SETTLE_TICKS);
       expect(Math.max(...rebound.map((y) => Math.abs(y - floorY)))).toBeGreaterThan(5);
       expect(ys.at(-1)).toBeCloseTo(floorY, 4);
+    }
+  });
+});
+
+describe('Contract settlement survives playback interruptions', () => {
+  it('saves an accepted drop once before playback, across Skip and reload', () => {
+    const saveKey = 'mobius-plonk/run/v1';
+    const saves = new Map<string, string>();
+    const write = vi.fn((key: string, text: string) => saves.set(key, text));
+    vi.stubGlobal('window', {
+      localStorage: { getItem: (key: string) => saves.get(key) ?? null, setItem: write },
+    });
+    try {
+      const controller = createController(createMintController(() => 1));
+      const before = controller.start(5);
+      write.mockClear();
+      const played = controller.dispatch({ type: 'launch', at: 669 });
+      expect(played.state.dropIndex).toBe(before.dropIndex + 1);
+      expect(played.state.cash).toBe(before.cash + played.drop!.cashEarned);
+      const persisted = saves.get(saveKey);
+
+      const playback = createPlayback(scene(), cabinet);
+      const finish = vi.fn();
+      playback.start(played.drop!, { onEvent: vi.fn(), onFinish: finish });
+      playback.update(0.01);
+      // While the presentation is paused a new app instance can read the committed save.
+      const reopened = createController(createMintController(() => 1));
+      expect(reopened.resume()).toEqual(played.state);
+      expect(finish).not.toHaveBeenCalled();
+      playback.update(0.01);
+      playback.skip();
+      playback.skip();
+      expect(finish).toHaveBeenCalledOnce();
+      expect(saves.get(saveKey)).toBe(persisted);
+      expect(write.mock.calls.filter(([key]) => key === saveKey)).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });
