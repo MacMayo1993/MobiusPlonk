@@ -7,6 +7,8 @@ import { button, el } from './dom.ts';
 export interface ModalOptions {
   readonly title: string;
   readonly body: HTMLElement;
+  /** The supplied page provides its own heading and controls and fills the viewport. */
+  readonly fullPage?: boolean;
   readonly className?: string;
   /** Escape and the close button dismiss it (default true). */
   readonly dismissable?: boolean;
@@ -74,30 +76,37 @@ export function createModalHost(root: HTMLElement): ModalHost {
 
   return {
     open(options) {
-      const scrim = el('div', `modal-scrim ${options.className ?? ''}`);
-      const dialog = el('section', 'modal twist');
+      const scrim = el(
+        'div',
+        `${options.fullPage ? 'modal-page' : 'modal-scrim'} ${options.className ?? ''}`,
+      );
+      const dialog = options.fullPage ? options.body : el('section', 'modal twist');
       dialog.setAttribute('role', 'dialog');
       dialog.setAttribute('aria-modal', 'true');
-      const heading = el('h2', 'modal-title', options.title);
-      heading.id = `modal-${Math.random().toString(36).slice(2)}`;
-      dialog.setAttribute('aria-labelledby', heading.id);
-      const head = el('header', 'modal-head');
-      head.append(heading);
       const modal: Modal = { element: scrim, close: () => close(modal) };
-      if (options.dismissable !== false) {
-        const x = button('', 'modal-close', () => close(modal));
-        x.setAttribute('aria-label', 'Close');
-        const hint = el('kbd', 'key-hint', 'Esc');
-        hint.setAttribute('aria-hidden', 'true');
-        const cross = el('span', 'modal-x', '×');
-        cross.setAttribute('aria-hidden', 'true');
-        x.append(hint, cross);
-        head.append(x);
-        scrim.addEventListener('pointerdown', (event) => {
-          if (event.target === scrim) close(modal);
-        });
+      if (options.fullPage) {
+        dialog.setAttribute('aria-label', options.title);
+      } else {
+        const heading = el('h2', 'modal-title', options.title);
+        heading.id = `modal-${Math.random().toString(36).slice(2)}`;
+        dialog.setAttribute('aria-labelledby', heading.id);
+        const head = el('header', 'modal-head');
+        head.append(heading);
+        if (options.dismissable !== false) {
+          const x = button('', 'modal-close', () => close(modal));
+          x.setAttribute('aria-label', 'Close');
+          const hint = el('kbd', 'key-hint', 'Esc');
+          hint.setAttribute('aria-hidden', 'true');
+          const cross = el('span', 'modal-x', '×');
+          cross.setAttribute('aria-hidden', 'true');
+          x.append(hint, cross);
+          head.append(x);
+          scrim.addEventListener('pointerdown', (event) => {
+            if (event.target === scrim) close(modal);
+          });
+        }
+        dialog.append(head, options.body);
       }
-      dialog.append(head, options.body);
       scrim.append(dialog);
       root.append(scrim);
       stack.push({ modal, options, restore: document.activeElement });

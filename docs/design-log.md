@@ -6,6 +6,10 @@ two disagree.
 
 ## 2026-12-06
 
+### Mint Peg pays on either face (rules 0.28.2)
+
+A direct hit pays $2 on blue or red. PLÖNK raises that payout to $4. Neighbor pulses still award chips only.
+
 ### Avante Carde Shoppe and peg inspection (rules 0.28.1)
 
 The Mint now presents seal purchases in the Avante Carde Shoppe. Tap a peg for its art, rank and stats. Between drops, move an installed part to an open socket, upgrade it, or confirm its removal. Paired parts stay together, and stamps stay on their sockets.

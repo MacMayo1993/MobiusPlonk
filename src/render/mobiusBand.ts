@@ -16,8 +16,9 @@ import {
   interiorMaterial,
   steelMaterial,
 } from './materials.ts';
-import { FACE_GLOW, mintTrailColour, NEGA_FINISH, PALETTE } from './palette.ts';
+import { chipTrailColour, FACE_GLOW, NEGA_FINISH, PALETTE } from './palette.ts';
 import {
+  airPuffTexture,
   bandGrooveBumpTexture,
   escherTessellationTexture,
   glowTexture,
@@ -84,15 +85,13 @@ interface Ghost {
   readonly shadow: THREE.Mesh;
   readonly shadowMaterial: THREE.MeshBasicMaterial;
   readonly trail: THREE.Mesh;
-  readonly trailMaterial: THREE.MeshBasicMaterial;
-  /** The face colour the ghost shows now, turning from the old face to the new. */
-  readonly tint: THREE.Color;
   busy: boolean;
 }
 
 const SAMPLES = 360;
 const ACROSS = 16;
-const TRAIL_SAMPLES = 48;
+const PUFF_COUNT = 8;
+const PUFF_INTERVAL = 0.032; // fraction of the ride between emissions
 /**
  * How far the casing stands off the band on each side: half the case's own depth, so where the
  * tube meets the board the two are exactly as deep as each other.
@@ -122,8 +121,9 @@ const LAMP = new THREE.Vector3(0, 0.5, -LOOP_DEPTH * (9 / 13)); // same share of
 /** Subtle Escher/Magritte etched perspective lines on the dream-glass band. */
 const LINES_REST = 0.14;
 const INK = new THREE.Color(PALETTE.ink);
-const CHALK = new THREE.Color(0xfffcf4);
-const scratchTint = new THREE.Color();
+const CHIP_LIGHT = [new THREE.Color(FACE_GLOW[0]), new THREE.Color(FACE_GLOW[1])] as const;
+const rideFace = (incoming: Face, progress: number): Face =>
+  progress < 0.5 ? incoming : incoming === 0 ? 1 : 0;
 /** Ghosts are drawn larger than discs so they read from behind the board. */
 const GHOST_SCALE = 1.7;
 
@@ -601,6 +601,9 @@ export function createMobiusBand(
   // Ghosts.
   const glow = glowTexture();
   const shade = shadowTexture();
+  const puff = airPuffTexture();
+  const puffTint = new THREE.Color();
+  const chipRadius = frame.len(cabinet.discRadius) * GHOST_SCALE;
   const makeGhost = (): Ghost => {
     const group = new THREE.Group();
     const coin = new THREE.Group();
@@ -616,7 +619,8 @@ export function createMobiusBand(
       if (!(material instanceof THREE.MeshStandardMaterial)) return;
       const lit = material.clone();
       if (lit.emissive.getHex() === 0) lit.emissive.copy(lit.color);
-      lit.emissiveIntensity = 0.7;
+      lit.emissiveMap ??= lit.map;
+      lit.emissiveIntensity = 0.4;
       object.material = lit;
     });
     const auraMaterial = new THREE.MeshBasicMaterial({
@@ -646,23 +650,27 @@ export function createMobiusBand(
     const trailGeometry = new THREE.BufferGeometry();
     trailGeometry.setAttribute(
       'position',
-      new THREE.BufferAttribute(new Float32Array(TRAIL_SAMPLES * 2 * 3), 3).setUsage(
+      new THREE.BufferAttribute(new Float32Array(PUFF_COUNT * 4 * 3), 3).setUsage(
         THREE.DynamicDrawUsage,
       ),
     );
     trailGeometry.setAttribute(
       'color',
-      new THREE.BufferAttribute(new Float32Array(TRAIL_SAMPLES * 2 * 4), 4).setUsage(
+      new THREE.BufferAttribute(new Float32Array(PUFF_COUNT * 4 * 4), 4).setUsage(
         THREE.DynamicDrawUsage,
       ),
     );
     const trailIndex: number[] = [];
-    for (let i = 0; i < TRAIL_SAMPLES - 1; i++) {
-      const a = i * 2;
-      trailIndex.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    const puffUV: number[] = [];
+    for (let i = 0; i < PUFF_COUNT; i++) {
+      const a = i * 4;
+      trailIndex.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+      puffUV.push(0, 0, 1, 0, 0, 1, 1, 1);
     }
+    trailGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(puffUV, 2));
     trailGeometry.setIndex(trailIndex);
     const trailMaterial = new THREE.MeshBasicMaterial({
+      map: puff,
       vertexColors: true,
       transparent: true,
       depthWrite: false,
@@ -685,8 +693,6 @@ export function createMobiusBand(
       shadow,
       shadowMaterial,
       trail,
-      trailMaterial,
-      tint: new THREE.Color(),
       busy: false,
     };
   };
@@ -718,10 +724,10 @@ export function createMobiusBand(
     pointAt(s, v, position);
     sampleAt(s, tangent, along).normalize();
     sampleAt(s, across, width).normalize();
-    // The coin's +z (cobalt) side: toward the camera at s = 0 for a cobalt-up disc. Following
-    // the band's own normal through the twist turns it to face away by s = 1.
+    // Show the entering face until the coin turns edge-on at mid-twist, from either rail.
     normal.crossVectors(width, along).normalize();
-    if (ride.options.faceBefore === 1) normal.negate();
+    const face = rideFace(ride.options.faceBefore, t);
+    if (normal.z < 0 !== (face === 1)) normal.negate();
     const y = new THREE.Vector3().crossVectors(normal, along);
     basis.makeBasis(along, y, normal);
     const { ghost } = ride;
@@ -753,41 +759,44 @@ export function createMobiusBand(
       ghost.shadowMaterial.opacity = 0.3 * edge * presence;
     }
 
-    // Trail painted on the band behind the ghost.
+    // Each puff stays where it was shed, then drifts, opens out and disappears.
     const positionAttr = ghost.trail.geometry.getAttribute('position') as THREE.BufferAttribute;
     const colourAttr = ghost.trail.geometry.getAttribute('color') as THREE.BufferAttribute;
-    const tierColour = ride.options.negadisc ? undefined : mintTrailColour(ride.options.finish);
-    const colour = new THREE.Color(tierColour ?? FACE_GLOW[ride.options.faceBefore]);
-    const flipped = new THREE.Color(tierColour ?? FACE_GLOW[ride.options.faceBefore === 0 ? 1 : 0]);
-    if (tierColour === undefined) {
-      colour.lerp(CHALK, 0.8);
-      flipped.lerp(CHALK, 0.8);
-    }
-    const head = t;
-    const tail = Math.max(0, t - 0.45);
-    for (let i = 0; i < TRAIL_SAMPLES; i++) {
-      const f = i / (TRAIL_SAMPLES - 1);
-      const tt = head + (tail - head) * f;
-      const ss = sAt(ride, tt);
-      const vv = vAt(ride, ss);
-      const spread = 0.07 * (1 - f);
-      pointAt(ss, vv + spread, p);
-      positionAttr.setXYZ(i * 2, p.x, p.y, p.z);
-      pointAt(ss, vv - spread, p);
-      positionAttr.setXYZ(i * 2 + 1, p.x, p.y, p.z);
-      const mix = colour.clone().lerp(flipped, tt);
-      const alpha = 0.9 * (1 - f) * (1 - f) * presence;
-      colourAttr.setXYZW(i * 2, mix.r, mix.g, mix.b, alpha);
-      colourAttr.setXYZW(i * 2 + 1, mix.r, mix.g, mix.b, alpha);
+    const newest = Math.floor(t / PUFF_INTERVAL);
+    const count = Math.min(PUFF_COUNT, newest + 1);
+    ghost.trail.geometry.setDrawRange(0, count * 6);
+    for (let i = 0; i < count; i++) {
+      const emission = newest - i;
+      const born = emission * PUFF_INTERVAL;
+      const age = (t - born) / (PUFF_COUNT * PUFF_INTERVAL);
+      const ss = sAt(ride, born);
+      pointAt(ss, vAt(ride, ss), p);
+      const sway = Math.sin(emission * 2.4);
+      p.x += sway * chipRadius * age * 0.7;
+      p.y += chipRadius * age * 0.9;
+      const radius = chipRadius * (0.8 + age * 1.5);
+      const alpha = 0.48 * Math.min(1, age * 12) * (1 - age) ** 1.5 * presence;
+      const emittedFace = rideFace(ride.options.faceBefore, born);
+      puffTint.setHex(
+        chipTrailColour(emittedFace, ride.options.negadisc ? NEGA_FINISH : ride.options.finish),
+      );
+      for (let j = 0; j < 4; j++) {
+        const vertex = i * 4 + j;
+        positionAttr.setXYZ(
+          vertex,
+          p.x + (j % 2 ? radius : -radius),
+          p.y + (j < 2 ? -radius : radius) * (0.85 + sway * 0.12),
+          p.z,
+        );
+        colourAttr.setXYZW(vertex, puffTint.r, puffTint.g, puffTint.b, alpha);
+      }
     }
     positionAttr.needsUpdate = true;
     colourAttr.needsUpdate = true;
-    ghost.tint
-      .setHex(FACE_GLOW[ride.options.faceBefore])
-      .lerp(scratchTint.setHex(FACE_GLOW[ride.options.faceBefore === 0 ? 1 : 0]), t);
-    ghost.auraMaterial.color.copy(CHALK);
-    ghost.shadowMaterial.color.copy(ghost.tint).lerp(INK, 0.7);
-    ghost.light.color.copy(ghost.tint);
+    const tint = CHIP_LIGHT[face];
+    ghost.auraMaterial.color.copy(tint);
+    ghost.shadowMaterial.color.copy(tint).lerp(INK, 0.7);
+    ghost.light.color.copy(tint);
   };
 
   const release = (ride: Ride): void => {

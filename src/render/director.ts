@@ -1,4 +1,4 @@
-import { specialFinish } from './finishes.ts';
+import { specialFinish, type ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
 import {
   DISCS,
@@ -150,17 +150,61 @@ export function createDirector(options: DirectorOptions): Director {
   /** A crossing in the Mint: both rails flash in their face colours and the chip carries on. */
   const calmCross = (event: LedgerEvent & { kind: 'cross' }): void => {
     const before = flip(event.face);
+    if (!band.isRiding()) band.illuminateFlip(event.face, prefs.reducedMotion);
     view.flashRail(event.from, FACE_GLOW[before], 1.2);
     view.flashRail(other(event.from), FACE_GLOW[event.face], 1.2);
     sparks(railPoint(other(event.from), event.y), FACE_GLOW[event.face], 14, 1.6);
   };
 
+  const quietRide = (
+    event: LedgerEvent & { kind: 'cross' },
+    finish?: ChipFinish,
+    onDone?: () => void,
+  ): number => {
+    const before = flip(event.face);
+    const entry = other(event.from);
+    const duration = 0.7;
+    if (
+      !prefs.reducedMotion &&
+      !band.isRiding() &&
+      band.ride({
+        from: event.from,
+        y: event.y,
+        faceBefore: before,
+        negadisc: event.negadisc === true,
+        ...(finish !== undefined ? { finish } : {}),
+        duration,
+        onDone: () => {
+          view.flashRail(entry, FACE_GLOW[event.face], 1.2);
+          sparks(railPoint(entry, event.y), FACE_GLOW[event.face], 8, 1.2);
+          onDone?.();
+        },
+      })
+    ) {
+      view.flashRail(event.from, FACE_GLOW[before], 1.2);
+      return duration;
+    }
+    calmCross(event);
+    return 0;
+  };
+
   const cross = (event: LedgerEvent & { kind: 'cross' }): void => {
-    band.illuminateFlip(event.face, prefs.reducedMotion);
     const direction = event.from === 'left' ? -1 : 1;
     rig.rock(direction * (calm ? 0.032 : 0.068));
     if (calm) {
-      calmCross(event);
+      const duration = quietRide(
+        event,
+        event.special ? specialFinish(event.special, event.mark) : undefined,
+        () => {
+          discs.setHidden(event.discId, false);
+          if (event.twinId !== undefined) discs.setHidden(event.twinId, false);
+        },
+      );
+      if (duration) {
+        discs.setHidden(event.discId, true);
+        if (event.twinId !== undefined) discs.setHidden(event.twinId, true);
+        windows.push({ remaining: duration, length: duration, factor: RIDE_SPEED });
+      }
       return;
     }
     if (event.bankShot) popups.word(railPoint(event.from, event.y), 'Bank Shot', 'popup-cross');
@@ -214,6 +258,7 @@ export function createDirector(options: DirectorOptions): Director {
       if (event.twinId !== undefined) discs.setHidden(event.twinId, true);
       windows.push({ remaining: duration, length: duration, factor: RIDE_SPEED });
     } else {
+      if (!band.isRiding()) band.illuminateFlip(event.face, prefs.reducedMotion);
       arrive(entry, event.y, event.face, event);
     }
   };
@@ -452,34 +497,7 @@ export function createDirector(options: DirectorOptions): Director {
 
   return {
     onEvent,
-    mintCross(event, finish) {
-      band.illuminateFlip(event.face, prefs.reducedMotion);
-      if (prefs.reducedMotion || band.isRiding()) {
-        calmCross(event);
-        return 0;
-      }
-      const before = flip(event.face);
-      const entry = other(event.from);
-      const duration = 0.7;
-      const riding = band.ride({
-        from: event.from,
-        y: event.y,
-        faceBefore: before,
-        negadisc: event.negadisc === true,
-        finish,
-        duration,
-        onDone: () => {
-          view.flashRail(entry, FACE_GLOW[event.face], 1.2);
-          sparks(railPoint(entry, event.y), FACE_GLOW[event.face], 8, 1.2);
-        },
-      });
-      if (!riding) {
-        calmCross(event);
-        return 0;
-      }
-      view.flashRail(event.from, FACE_GLOW[before], 1.2);
-      return duration;
-    },
+    mintCross: quietRide,
     timeScale() {
       let factor = 1;
       for (const window of windows) {
@@ -512,8 +530,8 @@ export function createDirector(options: DirectorOptions): Director {
         windows[i]!.remaining -= dt;
         if (windows[i]!.remaining <= 0) windows.splice(i, 1);
       }
-      view.setBacklight(band.backlight());
       const ride = band.current();
+      view.setBacklight(band.backlight());
       if (ride) {
         const lean = (ride.from === 'left' ? -1 : 1) * 0.16 * Math.cos(Math.PI * ride.t);
         rig.lean(lean, 0.025, 1.07);

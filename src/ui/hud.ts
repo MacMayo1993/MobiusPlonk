@@ -1,5 +1,5 @@
 import { formatMilli, settle, type RelicId, type DropTally } from '../core/index.ts';
-import { itemArt } from './workshopArt.ts';
+import { hasSavantProfile, itemArt, type SavantId } from './workshopArt.ts';
 import { bump, button, compactScore, el, money, score } from './dom.ts';
 import { signedScore, sourceChip, type SourceChip } from './receiptView.ts';
 
@@ -518,12 +518,19 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
 }
 
 /** Every relic owned, with what it does: the tray's overflow opens this. */
-export function relicListBody(relics: readonly RelicChip[]): HTMLElement {
+export function relicListBody(
+  relics: readonly RelicChip[],
+  onSavant: (id: SavantId) => void,
+): HTMLElement {
   const list = el('ul', 'modal-body relic-list');
   for (const relic of relics) {
     const row = el('li', 'relic-row');
     const text = el('div', 'relic-row-text');
-    text.append(el('strong', '', relic.name), el('span', 'item-description', relic.summary));
+    const id = relic.id;
+    const name = hasSavantProfile(id)
+      ? button(relic.name, 'relic-profile-link', () => onSavant(id))
+      : el('strong', '', relic.name);
+    text.append(name, el('span', 'item-description', relic.summary));
     row.append(itemArt(relic.id), text);
     list.append(row);
   }

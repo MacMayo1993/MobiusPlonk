@@ -5,13 +5,7 @@ import type { ChipFinish } from './finishes.ts';
 import { SLAB_Z, type CabinetFrame } from './coords.ts';
 import { brassMaterial } from './materials.ts';
 import type { Prefs } from './prefs.ts';
-import {
-  FACE_GLOW,
-  mintTrailColour,
-  NEGA_FINISH,
-  NEGADISC_FINISH,
-  TIER_FINISHES,
-} from './palette.ts';
+import { chipTrailColour, NEGA_FINISH, NEGADISC_FINISH, TIER_FINISHES } from './palette.ts';
 import { chipFaceTexture, chipRimTexture, glowTexture } from './textures.ts';
 
 /** Height of a disc's centre above the board face, in world units. */
@@ -514,7 +508,7 @@ export function createDiscsView(
           // Standing still: let the tail catch up.
           points.pop();
         }
-        entry.trail.colour.setHex(mintTrailColour(entry.finish) ?? FACE_GLOW[entry.face]);
+        entry.trail.colour.setHex(chipTrailColour(entry.face, entry.finish));
         drawTrail(entry.trail, radius * 0.55);
       }
 

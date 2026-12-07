@@ -3,6 +3,7 @@ import {
   applyOps,
   buildPegs,
   deriveSeed,
+  PARTS,
   simulateDrop,
   STARTER_CABINET as cabinet,
   START_TALLY,
@@ -88,7 +89,7 @@ describe('drop receipt', () => {
     if (receipt.payout > 0) expect(receipt.lines[0]!.worth).toBeGreaterThan(0);
   });
 
-  it('credits Gold Leaf for every hit and Mint for its own blue-hit cash', () => {
+  it('credits Gold Leaf and Mint separately for every hit', () => {
     const all = new Map<number, PartId>(pegs.map((p) => [p.id, 'mint']));
     const drop = simulateDrop({
       cabinet,
@@ -104,7 +105,7 @@ describe('drop receipt', () => {
     const leaf = receipt.lines.find((l) => l.source.id === 'stamp:goldLeaf')!;
     const mint = receipt.lines.find((l) => l.source.id === 'part:mint')!;
     expect(leaf.cash).toBe(contacts.length);
-    expect(mint.cash).toBeGreaterThan(0);
+    expect(mint.cash).toBe(contacts.length * PARTS.mint.params.cash);
     const contactCash = contacts.reduce((sum, e) => sum + e.cash, 0);
     expect(mint.cash).toBe(contactCash - leaf.cash);
   });

@@ -1,24 +1,24 @@
 import type { DiscId, PartId, RelicId, StampId } from '../core/index.ts';
 
 export type WorkshopItem = PartId | RelicId | DiscId | StampId;
+export type SavantId = Extract<RelicId, `savant${string}`>;
 
 /**
- * Pictures of what each workshop item does, drawn from the board's own pieces: brass pegs (a
- * part's peg carries its jewel in the colour it has on the board), cobalt and vermilion discs,
- * the seam rails, the slabs and the drop meter. Dotted lines are a disc's path; solid arrows
- * are a kick, a pull or a payout. Flat colour and ink, no gradients or glows (the interface's
- * style guide), on a 48-unit square, and bold enough to read at 20 px in the relic tray.
+ * Oliver Byrne's Elements of Euclid (1847) diagram language:
+ * Four pure woodblock pigments (vermilion red, cerulean blue, ochre yellow, deep ink black)
+ * on warm vellum, drawn with crisp compass circles, chords, angle sectors, and Book V
+ * proportional magnitude glyphs. Flat colour and hairline ink, no gradients or glows.
  */
 
-const INK = '#23211c';
-const PAPER = '#fffdf8';
-const BRASS = '#c19f66';
-const COBALT = '#437bb3';
-const VERMILION = '#b85637';
-const MONEY = '#48702f';
-const GOLD = '#dfb459';
-const HOLE = '#14131a';
-const ENAMEL = '#efe7d6';
+const INK = '#181715';
+const PAPER = '#f6efe0';
+const BRASS = '#eab426';
+const COBALT = '#2c7bb6';
+const VERMILION = '#d94b2b';
+const MONEY = '#eab426';
+const GOLD = '#eab426';
+const HOLE = '#181715';
+const ENAMEL = '#f6efe0';
 
 /** Part jewels, as on the board (render/palette.ts PART_COLORS; app/art.test.ts checks). */
 export const PART_JEWELS: Readonly<Record<PartId, string>> = {
@@ -30,7 +30,7 @@ export const PART_JEWELS: Readonly<Record<PartId, string>> = {
   brassBumper: '#bf9a5b',
   chiralBumper: '#c67097',
   inverterGate: '#50aea0',
-  oneSidedPeg: VERMILION,
+  oneSidedPeg: '#b85637',
   chainBell: '#e5ce79',
   ledgerPeg: '#94c774',
   scalingCore: '#bd5862',
@@ -76,30 +76,56 @@ const n = (v: number): string => String(Math.round(v * 100) / 100);
 
 // Pieces -------------------------------------------------------------------------------------
 
-/** A plain brass peg. */
+/** A plain Euclidean point-peg: crisp ochre disc with fine ink ring. */
 const peg = (x: number, y: number, r = 3.6, fill = BRASS): string =>
-  `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${fill}" stroke="${INK}" stroke-width="1.5"/>`;
+  `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${fill}" stroke="${INK}" stroke-width="1.2"/>`;
 
-/** A part's peg: a brass cap with its jewel. */
+/** A part's peg: Euclidean compass ring with its board jewel & center construction dot. */
 const part = (id: PartId, x: number, y: number, r = 6.4): string =>
-  peg(x, y, r) +
-  `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r * 0.56)}" fill="${PART_JEWELS[id]}" stroke="${INK}" stroke-width="1.2"/>`;
+  `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${PAPER}" stroke="${INK}" stroke-width="1.15"/>` +
+  `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r * 0.68)}" fill="${PART_JEWELS[id]}" stroke="${INK}" stroke-width="1.1"/>` +
+  `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r * 0.22)}" fill="${INK}"/>`;
 
-/** A disc: a face colour (or any fill) with the chip's printed ring. */
+/** A disc: Byrne primary circle with crisp inscribed construction ring. */
 const disc = (x: number, y: number, face: Face | string, r = 5.6): string =>
-  `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${typeof face === 'string' ? face : FACE[face]}" stroke="${INK}" stroke-width="1.5"/>` +
-  `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r * 0.5)}" fill="none" stroke="${PAPER}" stroke-width="1.3"/>`;
+  `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${typeof face === 'string' ? face : FACE[face]}" stroke="${INK}" stroke-width="1.2"/>` +
+  `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r * 0.48)}" fill="none" stroke="${PAPER}" stroke-width="1.15"/>`;
 
-/** A disc split down the middle, cobalt on the left and vermilion on the right. */
+/** A disc bisected down its vertical diameter: blue on the left, red on the right. */
 const halfDisc = (x: number, y: number, r = 6): string =>
   `<path d="M${n(x)} ${n(y - r)}A${n(r)} ${n(r)} 0 0 0 ${n(x)} ${n(y + r)}Z" fill="${COBALT}"/>` +
   `<path d="M${n(x)} ${n(y - r)}A${n(r)} ${n(r)} 0 0 1 ${n(x)} ${n(y + r)}Z" fill="${VERMILION}"/>` +
-  `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="none" stroke="${INK}" stroke-width="1.5"/>`;
+  `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="none" stroke="${INK}" stroke-width="1.2"/>` +
+  `<line x1="${n(x)}" y1="${n(y - r)}" x2="${n(x)}" y2="${n(y + r)}" stroke="${INK}" stroke-width="1"/>`;
 
-/** A coin of cash. */
+/** A coin of cash: Byrne Book V golden square/circle magnitude medallion. */
 const coin = (x: number, y: number, r = 4.6): string =>
-  `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${MONEY}" stroke="${INK}" stroke-width="1.4"/>` +
-  `<text x="${n(x)}" y="${n(y + r * 0.6)}" font-size="${n(r * 1.7)}" font-weight="900" text-anchor="middle" fill="${PAPER}">$</text>`;
+  `<rect x="${n(x - r)}" y="${n(y - r)}" width="${n(r * 2)}" height="${n(r * 2)}" fill="${GOLD}" stroke="${INK}" stroke-width="1.15"/>` +
+  `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r * 0.45)}" fill="${INK}"/>`;
+
+/** Oliver Byrne filled angle-sector wedge (degrees clockwise from +x). */
+const sector = (
+  cx: number,
+  cy: number,
+  r: number,
+  from: number,
+  to: number,
+  fill: string,
+  stroke = INK,
+): string => {
+  const a = (from * Math.PI) / 180;
+  const b = (to * Math.PI) / 180;
+  const large = Math.abs(to - from) > 180 ? 1 : 0;
+  return `<path d="M${n(cx)} ${n(cy)}L${n(cx + Math.cos(a) * r)} ${n(cy + Math.sin(a) * r)}A${n(r)} ${n(r)} 0 ${large} ${to > from ? 1 : 0} ${n(cx + Math.cos(b) * r)} ${n(cy + Math.sin(b) * r)}Z" fill="${fill}" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>`;
+};
+
+/** Byrne Book V blue diamond magnitude glyph. */
+const dia = (cx: number, cy: number, r: number, fill = COBALT): string =>
+  `<polygon points="${n(cx)},${n(cy - r)} ${n(cx + r * 0.82)},${n(cy)} ${n(cx)},${n(cy + r)} ${n(cx - r * 0.82)},${n(cy)}" fill="${fill}" stroke="${INK}" stroke-width="0.9"/>`;
+
+/** Byrne fine compass circle. */
+const compass = (cx: number, cy: number, r: number, stroke = INK, dash = ''): string =>
+  `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="none" stroke="${stroke}" stroke-width="1.15"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
 
 /** A rail at the board's edge: the seam, cobalt on the board's side and vermilion beyond. */
 const rail = (x: number, top = 5, bottom = 43): string =>
@@ -111,16 +137,6 @@ const rail = (x: number, top = 5, bottom = 43): string =>
 const slab = (x: number, y: number, w: number, h: number, strip = BRASS, lit = false): string =>
   `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" rx="1.5" fill="${lit ? '#e9d394' : PAPER}" stroke="${INK}" stroke-width="1.4"/>` +
   `<rect x="${n(x + 1.2)}" y="${n(y + 1.2)}" width="${n(w - 2.4)}" height="2" fill="${strip}"/>`;
-
-/** The drop meter's strip. */
-const meter = (y: number, h = 9): string =>
-  `<rect x="4" y="${n(y)}" width="40" height="${n(h)}" rx="2" fill="${PAPER}" stroke="${INK}" stroke-width="1.5"/>` +
-  [12, 20, 28, 36]
-    .map(
-      (x) =>
-        `<path d="M${x} ${n(y + h - 2.6)}V${n(y + h - 0.8)}" stroke="${INK}" stroke-width="1"/>`,
-    )
-    .join('');
 
 /** A dotted path: where a disc goes. */
 const trail = (d: string, colour = INK): string =>
@@ -225,24 +241,26 @@ const spiral = (x: number, y: number, r0: number, r1: number, start: number, tur
 
 // Items --------------------------------------------------------------------------------------
 
-const ART: Record<WorkshopItem, () => string> = {
+const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
   // Parts: what the peg does when a disc meets it.
   mint: () =>
-    trail('M8 3L11 9') +
+    straight(8, 3, 11, 9, COBALT, 2) +
     disc(12, 14, 0) +
     part('mint', 19, 28) +
-    arc(19, 28, 11, -60, -20, INK, 1.6) +
+    straight(24, 23, 30, 18, GOLD, 2.1) +
+    straight(25, 28, 34, 27, GOLD, 2.1) +
     coin(35, 14) +
     coin(40, 27),
 
   furnace: () =>
+    straight(24, 17, 24, 21, VERMILION, 2) +
     disc(24, 11, 1) +
     peg(7, 33) +
     peg(41, 33) +
-    arc(24, 28, 10.5, 150, 200, PART_JEWELS.furnace, 2.2) +
-    arc(24, 28, 15, 155, 195, PART_JEWELS.furnace, 1.6) +
-    arc(24, 28, 10.5, -20, 30, PART_JEWELS.furnace, 2.2) +
-    arc(24, 28, 15, -15, 25, PART_JEWELS.furnace, 1.6) +
+    straight(17, 30, 11, 32, VERMILION, 2) +
+    straight(31, 30, 37, 32, VERMILION, 2) +
+    arc(24, 28, 12, 148, 204, PART_JEWELS.furnace, 1.8) +
+    arc(24, 28, 12, -24, 32, PART_JEWELS.furnace, 1.8) +
     part('furnace', 24, 28),
 
   seamMagnet: () =>
@@ -259,11 +277,11 @@ const ART: Record<WorkshopItem, () => string> = {
     label(36, 31, '×2', VERMILION, 15),
 
   splitterPrism: () =>
-    trail('M24 2V8') +
+    straight(24, 2, 24, 10, INK, 2.1) +
     peg(24, 17, 6.6) +
     `<path d="M24 13.4L28 20.2H20Z" fill="${PART_JEWELS.splitterPrism}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>` +
-    trail('M19 23L13 31') +
-    trail('M29 23L35 31') +
+    straight(19, 23, 13, 31, COBALT, 2.2) +
+    straight(29, 23, 35, 31, VERMILION, 2.2) +
     disc(10, 37, 0) +
     disc(38, 37, 1),
 
@@ -282,23 +300,33 @@ const ART: Record<WorkshopItem, () => string> = {
     disc(41, 15, 1),
 
   inverterGate: () =>
-    trail('M14 9L34 39') +
+    straight(14, 11, 19, 17, COBALT, 2.1) +
+    straight(29, 31, 34, 37, VERMILION, 2.1) +
     disc(12, 7, 0, 5) +
     `<circle cx="24" cy="24" r="8.4" fill="none" stroke="${INK}" stroke-width="5"/><circle cx="24" cy="24" r="8.4" fill="none" stroke="${PART_JEWELS.inverterGate}" stroke-width="2.6"/>` +
     turnArrow(24, 24, 13.5, -70, 20) +
     disc(36, 41, 1, 5),
 
   oneSidedPeg: () =>
-    trail('M14 3V35') +
+    straight(14, 3, 14, 35, COBALT, 2.2) +
     `<circle cx="16" cy="22" r="7" fill="none" stroke="${INK}" stroke-width="5.2"/><circle cx="16" cy="22" r="7" fill="none" stroke="${VERMILION}" stroke-width="2.8"/>` +
     disc(14, 41, 0) +
-    trail('M38 3L28 14') +
-    arrow(27, 18, 34, 22, 40, 30, VERMILION) +
+    straight(38, 12, 28, 17, VERMILION, 1.8) +
+    arrow(27, 19, 34, 23, 40, 31, VERMILION, 2.2) +
     disc(38, 7, 1, 4.6),
 
   chainBell: () =>
-    `<circle cx="24" cy="24" r="10.6" fill="none" stroke="${PART_JEWELS.chainBell}" stroke-width="2.6"/>` +
-    `<circle cx="24" cy="24" r="10.6" fill="none" stroke="${INK}" stroke-width="0.8" stroke-dasharray="2 2"/>` +
+    `<circle cx="24" cy="24" r="10.6" fill="none" stroke="${PART_JEWELS.chainBell}" stroke-width="2.2"/>` +
+    [
+      [18, 24, 12, 24],
+      [30, 24, 36, 24],
+      [21, 19, 18, 14],
+      [27, 19, 30, 14],
+      [21, 29, 18, 34],
+      [27, 29, 30, 34],
+    ]
+      .map(([x1, y1, x2, y2]) => straight(x1!, y1!, x2!, y2!, INK, 1.6))
+      .join('') +
     [
       [8, 24],
       [40, 24],
@@ -348,7 +376,7 @@ const ART: Record<WorkshopItem, () => string> = {
     part('stitchPair', 41, 30, 5.8) +
     disc(7, 15, 0, 5.2) +
     disc(41, 15, 1, 5.2) +
-    trail('M13 11Q24 4 35 11'),
+    arrow(13, 11, 24, 2, 35, 11, COBALT, 2.2),
 
   vaneMagnet: () =>
     `<circle cx="17" cy="27" r="14" fill="none" stroke="${PART_JEWELS.vaneMagnet}" stroke-width="1.2" opacity="0.6"/>` +
@@ -393,7 +421,7 @@ const ART: Record<WorkshopItem, () => string> = {
 
   escrowPeg: () =>
     part('escrowPeg', 12, 30) +
-    trail('M19 30H25') +
+    straight(19, 30, 26, 30, COBALT, 2.2) +
     `<path d="M27 21H43V38Q43 43 38 43H32Q27 43 27 38Z" fill="${PAPER}" stroke="${INK}" stroke-width="1.6"/>` +
     [38, 33.5, 29]
       .map(
@@ -407,8 +435,8 @@ const ART: Record<WorkshopItem, () => string> = {
   bankShot: () =>
     part('bankShot', 10, 12) +
     peg(23, 27) +
-    trail('M14 17L20 24') +
-    trail('M27 26L36 22') +
+    straight(14, 17, 20, 24, INK, 2) +
+    straight(27, 26, 36, 22, COBALT, 2.2) +
     rail(40) +
     disc(38, 21, 0, 5) +
     label(16, 42, '+50', COBALT, 11),
@@ -421,8 +449,9 @@ const ART: Record<WorkshopItem, () => string> = {
           Array.from({ length: row + 2 }, (_, i) => disc(8 + i * 6, y, 0, 2.6)).join(''),
       )
       .join('') +
-    part('abacusPeg', 37, 33) +
-    label(37, 16, '+3n', COBALT, 10),
+    part('abacusPeg', 37, 34) +
+    straight(37, 26, 37, 19, COBALT, 2) +
+    label(37, 14, '+3n', COBALT, 10),
 
   tallyPeg: () =>
     part('tallyPeg', 12, 32) +
@@ -434,12 +463,13 @@ const ART: Record<WorkshopItem, () => string> = {
       .join('') +
     `<path d="M21 22L43 12" stroke="${COBALT}" stroke-width="2.4" stroke-linecap="round"/>` +
     disc(8, 12, 0, 4.6) +
-    trail('M9 18L11 25'),
+    straight(9, 17, 11, 25, COBALT, 2) +
+    straight(18, 29, 25, 24, INK, 1.9),
 
   plumbBob: () =>
     `<path d="M14 2V26" stroke="${INK}" stroke-width="1.4"/>` +
     `<path d="M14 26L9 32L14 42L19 32Z" fill="${PART_JEWELS.plumbBob}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>` +
-    trail('M33 4V24') +
+    straight(33, 4, 33, 21, COBALT, 2.4) +
     disc(33, 28, 0) +
     label(33, 45, '+60', COBALT, 11),
 
@@ -452,7 +482,10 @@ const ART: Record<WorkshopItem, () => string> = {
     ]
       .map(([id, x, y]) => part(id as PartId, x as number, y as number, 5))
       .join('') +
-    `<path d="M16 15L20 20M32 15L28 20M16 33L20 28M32 33L28 28" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>` +
+    straight(15, 16, 19, 20, INK, 1.7) +
+    straight(33, 16, 29, 20, INK, 1.7) +
+    straight(15, 32, 19, 28, INK, 1.7) +
+    straight(33, 32, 29, 28, INK, 1.7) +
     part('keystone', 24, 24, 7),
 
   ballast: () =>
@@ -465,6 +498,7 @@ const ART: Record<WorkshopItem, () => string> = {
   emberPeg: () =>
     `<path d="M24 4C30 12 32 16 28 22C27 18 25 17 24 16C23 19 19 20 20 25C16 21 17 13 24 4Z" fill="${PART_JEWELS.emberPeg}" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>` +
     part('emberPeg', 24, 32) +
+    straight(42, 26, 42, 11, VERMILION, 2.2) +
     [
       [8, 40, 4],
       [13, 40, 7],
@@ -481,7 +515,7 @@ const ART: Record<WorkshopItem, () => string> = {
     peg(10, 40) +
     peg(20, 28) +
     peg(30, 16) +
-    trail('M8 46L12 36L18 32L24 22L28 18') +
+    arrow(10, 40, 18, 28, 29, 16, VERMILION, 2.2) +
     part('climber', 38, 8, 5.6) +
     disc(32, 13, 1, 4.6) +
     straight(42, 40, 42, 22, VERMILION, 2.4),
@@ -506,7 +540,7 @@ const ART: Record<WorkshopItem, () => string> = {
     `<rect x="3" y="6" width="21" height="30" fill="${COBALT}" opacity="0.25"/>` +
     `<rect x="24" y="6" width="21" height="30" fill="${VERMILION}" opacity="0.25"/>` +
     `<rect x="3" y="6" width="42" height="30" rx="2" fill="none" stroke="${INK}" stroke-width="1.4"/>` +
-    trail('M30 8L33 15') +
+    straight(10, 20, 27, 20, VERMILION, 2.2) +
     disc(34, 19, 0, 4.6) +
     part('antipode', 34, 30, 5.2) +
     label(14, 45, '×1.5', VERMILION, 11),
@@ -532,9 +566,9 @@ const ART: Record<WorkshopItem, () => string> = {
 
   echoChamber: () =>
     part('echoChamber', 11, 24) +
-    arc(11, 24, 10, -40, 40, PART_JEWELS.echoChamber, 2.2) +
-    arc(11, 24, 15, -35, 35, PART_JEWELS.echoChamber, 1.8) +
-    arc(11, 24, 20, -30, 30, PART_JEWELS.echoChamber, 1.4) +
+    straight(18, 24, 31, 24, PART_JEWELS.echoChamber, 2.3) +
+    arc(11, 24, 11, -38, 38, PART_JEWELS.echoChamber, 2) +
+    arc(11, 24, 16, -32, 32, PART_JEWELS.echoChamber, 1.5) +
     part('furnace', 37, 24, 5.6) +
     label(37, 42, '×2', INK, 11),
 
@@ -564,7 +598,7 @@ const ART: Record<WorkshopItem, () => string> = {
 
   crucible: () =>
     part('ledgerPeg', 24, 7, 4.6) +
-    trail('M24 13V19') +
+    straight(24, 12, 24, 20, GOLD, 2.2) +
     `<path d="M9 21H39L35 41Q34 44 31 44H17Q14 44 13 41Z" fill="${PART_JEWELS.crucible}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>` +
     `<path d="M11 26Q24 31 37 26" fill="none" stroke="${GOLD}" stroke-width="2.2"/>` +
     label(24, 39, '+12/$', PAPER, 8),
@@ -572,18 +606,24 @@ const ART: Record<WorkshopItem, () => string> = {
   sugarPeg: () =>
     `<rect x="9" y="10" width="18" height="18" rx="3" fill="${PART_JEWELS.sugarPeg}" stroke="${INK}" stroke-width="1.5"/>` +
     `<path d="M13 28V33M19 28V36M24 28V31" stroke="${PART_JEWELS.sugarPeg}" stroke-width="2.4" stroke-linecap="round"/>` +
-    label(36, 18, '120', COBALT, 10) +
-    label(36, 31, '105', COBALT, 9) +
-    label(36, 43, '90', COBALT, 8),
+    straight(29, 14, 29, 41, COBALT, 2) +
+    label(39, 18, '120', COBALT, 10) +
+    label(39, 31, '105', COBALT, 9) +
+    label(39, 43, '90', COBALT, 8),
 
   tollPeg: () =>
     part('tollPeg', 14, 24) +
+    straight(20, 21, 30, 15, GOLD, 2) +
+    straight(20, 27, 30, 31, GOLD, 2) +
     coin(36, 14, 5.4) +
     coin(36, 30, 5.4) +
     label(14, 44, '−20', COBALT, 11),
 
   twoFacedPeg: () =>
-    halfDisc(17, 18, 9) + part('twoFacedPeg', 33, 32) + label(14, 42, '×4', INK, 10),
+    halfDisc(17, 18, 9) +
+    turnArrow(17, 18, 13, 210, 330, INK) +
+    part('twoFacedPeg', 33, 32) +
+    label(14, 42, '×4', INK, 10),
 
   wormholePair: () =>
     part('wormholePair', 8, 30, 5.6) +
@@ -609,345 +649,557 @@ const ART: Record<WorkshopItem, () => string> = {
   shadowPeg: () =>
     disc(12, 12, HOLE, 6) +
     `<circle cx="12" cy="12" r="6" fill="none" stroke="#8b262f" stroke-width="1.6"/>` +
-    trail('M16 18L22 24') +
+    straight(16, 17, 22, 23, VERMILION, 2.2) +
     part('shadowPeg', 26, 29) +
     label(38, 18, '×2', VERMILION, 13),
 
-  // Relics: rules that change how drops play.
+  // Relics: Oliver Byrne Elements of Euclid geometric proof diagrams.
+  // Book I Prop. 15 — Vertical Angles: opposing blue & red triangles meeting at the half-twist vertex.
   twistedRibbon: () =>
-    `<path d="M3 13C14 13 18 18 24 24C18 30 14 35 3 35Z" fill="${COBALT}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>` +
-    `<path d="M45 13C34 13 30 18 24 24C30 30 34 35 45 35Z" fill="${VERMILION}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>` +
-    trail('M9 6Q24 0 39 6') +
-    label(24, 46, '+0.6', VERMILION, 11),
+    compass(24, 24, 19, GOLD) +
+    `<polygon points="6,13 24,24 6,35" fill="${COBALT}" stroke="${INK}" stroke-width="1.15" stroke-linejoin="round"/>` +
+    `<polygon points="42,13 24,24 42,35" fill="${VERMILION}" stroke="${INK}" stroke-width="1.15" stroke-linejoin="round"/>` +
+    sector(24, 24, 8.5, -148, -32, GOLD) +
+    sector(24, 24, 8.5, 32, 148, INK) +
+    `<circle cx="24" cy="24" r="2.2" fill="${PAPER}" stroke="${INK}" stroke-width="1"/>`,
 
+  // Twin parallel chords descending from a golden hopper trapezoid into twin blue circles.
   twinHopper: () =>
-    `<path d="M8 3H40L32 11H16Z" fill="${BRASS}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>` +
-    disc(16, 19, 0) +
-    disc(32, 19, 0) +
-    trail('M16 28V44') +
-    trail('M32 28V44'),
+    `<polygon points="7,6 41,6 32,16 16,16" fill="${GOLD}" stroke="${INK}" stroke-width="1.15" stroke-linejoin="round"/>` +
+    `<line x1="16" y1="16" x2="16" y2="42" stroke="${COBALT}" stroke-width="1.4" stroke-dasharray="2.4 2"/>` +
+    `<line x1="32" y1="16" x2="32" y2="42" stroke="${COBALT}" stroke-width="1.4" stroke-dasharray="2.4 2"/>` +
+    `<circle cx="16" cy="29" r="7.5" fill="${COBALT}" stroke="${INK}" stroke-width="1.15"/>` +
+    sector(16, 29, 7.5, -90, 0, GOLD) +
+    `<circle cx="32" cy="29" r="7.5" fill="${COBALT}" stroke="${INK}" stroke-width="1.15"/>` +
+    sector(32, 29, 7.5, 90, 180, VERMILION),
 
+  // Book IV Prop. 15 — Inscribed Hexagon: 5 geometric vertices building to the 6th vermilion resonance sector.
   brassResonance: () =>
-    trail('M8 13L18 13L28 13L36 20L28 28L18 34') +
+    compass(24, 24, 18.5, INK) +
+    `<polygon points="24,5.5 40,14.8 40,33.2 24,42.5 8,33.2 8,14.8" fill="none" stroke="${COBALT}" stroke-width="1.15"/>` +
+    `<polygon points="24,24 40,33.2 24,42.5" fill="${VERMILION}" stroke="${INK}" stroke-width="1.05"/>` +
+    `<polygon points="24,24 8,14.8 24,5.5" fill="${GOLD}" stroke="${INK}" stroke-width="1.05"/>` +
+    `<polygon points="24,24 8,33.2 8,14.8" fill="${COBALT}" stroke="${INK}" stroke-width="1.05"/>` +
     [
-      [8, 13],
-      [18, 13],
-      [28, 13],
-      [36, 21],
-      [28, 28],
+      [24, 5.5, GOLD],
+      [40, 14.8, COBALT],
+      [40, 33.2, VERMILION],
+      [24, 42.5, VERMILION],
+      [8, 33.2, COBALT],
+      [8, 14.8, INK],
     ]
-      .map(([x, y]) => peg(x!, y!, 3.4))
-      .join('') +
-    burst(14, 36, 8.6, 12, VERMILION, 8, Math.PI / 8) +
-    peg(14, 36, 6, VERMILION) +
-    label(14, 39.6, '6', PAPER, 9),
+      .map(
+        ([x, y, c]) =>
+          `<circle cx="${x}" cy="${y}" r="2.6" fill="${c}" stroke="${INK}" stroke-width="1"/>`,
+      )
+      .join(''),
 
+  // Byrne's signature quadrant square (Book II Prop. 4): 4 pure geometric facets in red, blue, yellow, black.
   polarityPolish: () =>
-    peg(24, 30, 7) +
-    `<path d="M33 9L34.6 13.4L39 15L34.6 16.6L33 21L31.4 16.6L27 15L31.4 13.4Z" fill="${GOLD}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>` +
-    disc(8, 19, 0) +
-    disc(40, 31, 1) +
-    `<path d="M13 23.5L16 26M12 26.4L14.6 28.4M15.6 21.2L17.8 23.8" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>` +
-    `<path d="M33 30.5H35.6M33.4 27L35.4 28.4M33.4 34L35.4 32.6" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>`,
+    `<rect x="7" y="7" width="17" height="17" fill="${GOLD}" stroke="${INK}" stroke-width="1.15"/>` +
+    `<rect x="24" y="7" width="17" height="17" fill="${INK}" stroke="${INK}" stroke-width="1.15"/>` +
+    `<rect x="7" y="24" width="17" height="17" fill="${VERMILION}" stroke="${INK}" stroke-width="1.15"/>` +
+    `<rect x="24" y="24" width="17" height="17" fill="${COBALT}" stroke="${INK}" stroke-width="1.15"/>` +
+    `<line x1="7" y1="41" x2="41" y2="7" stroke="${INK}" stroke-width="1.2"/>` +
+    compass(24, 24, 17, PAPER),
 
+  // Rising vermilion vector to top red chord with golden magnitude square.
   pocketMagnet: () =>
-    slab(6, 3, 24, 11, VERMILION) +
-    trail('M18 44V28') +
-    arrow(18, 27, 18, 27, 18, 21, VERMILION, 2.4) +
-    disc(18, 33, 1, 5.4) +
-    coin(39, 22, 5.6),
+    compass(22, 25, 17, INK) +
+    `<rect x="6" y="6" width="32" height="5.5" fill="${VERMILION}" stroke="${INK}" stroke-width="1.15"/>` +
+    sector(22, 11.5, 9, 0, 180, VERMILION) +
+    `<line x1="22" y1="42" x2="22" y2="11.5" stroke="${INK}" stroke-width="1.35"/>` +
+    `<circle cx="22" cy="31" r="4.8" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<rect x="33" y="22" width="10" height="10" fill="${GOLD}" stroke="${INK}" stroke-width="1.15"/>`,
 
+  // Book V Proportional Magnitudes: 4 black bars + 1 golden square & red circle bonus.
   extraToken: () =>
-    [5, 13, 21, 29]
-      .map((x) => `<rect x="${x}" y="17" width="5.4" height="16" rx="1.4" fill="${INK}"/>`)
-      .join('') +
-    `<rect x="37" y="17" width="5.4" height="16" rx="1.4" fill="${MONEY}" stroke="${INK}" stroke-width="1.4"/>` +
-    `<path d="M39.7 6V13M36.2 9.5H43.2" stroke="${MONEY}" stroke-width="2.6" stroke-linecap="round"/>`,
-
-  steadyHand: () =>
-    meter(24) +
-    `<rect x="33" y="25.4" width="6" height="6.2" fill="${GOLD}"/>` +
-    disc(15, 28.5, 0, 5) +
-    `<path d="M6 17Q15 11 24 17" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 5"/>` +
-    head(26, 18.4, 1.4, 1),
-
-  gildedNotch: () =>
-    meter(24) +
-    `<rect x="15" y="25.4" width="18" height="6.2" fill="${GOLD}"/>` +
-    `<path d="M15 25.4V31.6M33 25.4V31.6" stroke="${INK}" stroke-width="1.2"/>` +
-    label(24, 31.8, '+1', INK, 8) +
-    straight(22, 15, 10, 15, INK, 2) +
-    straight(26, 15, 38, 15, INK, 2),
-
-  groundingStrap: () =>
-    rail(21) +
-    disc(9, 24, HOLE, 6) +
-    `<circle cx="9" cy="24" r="6" fill="none" stroke="#8b262f" stroke-width="1.6"/>` +
-    straight(4, 36, 18, 36, INK, 2) +
-    disc(38, 22, 0, 6) +
-    `<path d="M33 31.5L35 30.5L35.6 33ZM39.6 33.4L42 32.4L41.6 35ZM36.6 38L38.8 37.4L38 39.8Z" fill="${HOLE}" stroke="${HOLE}" stroke-width="1" stroke-linejoin="round"/>`,
-
-  lookingGlass: () =>
-    `<path d="M24 3V45" stroke="${INK}" stroke-width="1.4" stroke-dasharray="3 2.4"/>` +
-    [3, 10, 17, 25, 32, 39]
-      .map((x, i) => slab(x, 31, 6.4, 11, i === 4 ? GOLD : BRASS, i === 4))
-      .join('') +
-    `<circle cx="13.2" cy="23" r="4.4" fill="none" stroke="${INK}" stroke-width="1.4" stroke-dasharray="2 1.8"/>` +
-    disc(35.2, 23, 0, 4.4) +
-    arrow(15, 14, 24, 6, 33, 14),
-
-  fullHouse: () =>
-    [3, 10, 17, 25, 32, 39]
-      .map((x, i) => slab(x, 28, 6.4, 12, i === 2 || i === 4 ? BRASS : GOLD, i !== 2 && i !== 4))
-      .join('') +
-    [6.2, 13.2, 35.2, 42.2]
+    [5, 12.5, 20, 27.5]
       .map(
         (x) =>
-          `<path d="M${x - 2} 34.4L${x - 0.4} 36.2L${x + 2.4} 32.6" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+          `<rect x="${x}" y="18" width="5" height="22" fill="${INK}" stroke="${INK}" stroke-width="0.9"/>`,
       )
       .join('') +
-    coin(24, 13, 6.4),
+    `<rect x="35" y="18" width="8" height="22" fill="${GOLD}" stroke="${INK}" stroke-width="1.15"/>` +
+    `<circle cx="39" cy="10" r="4.4" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<line x1="5" y1="43" x2="43" y2="43" stroke="${COBALT}" stroke-width="1.6"/>`,
 
+  // Euclidean compass arc & right-angle golden sector measuring a calm horizontal chord.
+  steadyHand: () =>
+    compass(24, 34, 19, COBALT, '2.5 2') +
+    `<line x1="5" y1="34" x2="43" y2="34" stroke="${INK}" stroke-width="1.4"/>` +
+    sector(24, 34, 14, -150, -90, COBALT) +
+    sector(24, 34, 14, -90, -35, GOLD) +
+    `<line x1="24" y1="34" x2="24" y2="12" stroke="${VERMILION}" stroke-width="1.4"/>` +
+    `<circle cx="24" cy="34" r="3" fill="${INK}"/>`,
+
+  // Symmetrical golden expansion sector straddling a bisected circle.
+  gildedNotch: () =>
+    compass(24, 24, 18, INK) +
+    sector(24, 24, 18, -135, -45, GOLD) +
+    sector(24, 24, 18, 45, 135, GOLD) +
+    `<rect x="16" y="18" width="16" height="12" fill="${VERMILION}" stroke="${INK}" stroke-width="1.15"/>` +
+    `<line x1="6" y1="24" x2="42" y2="24" stroke="${INK}" stroke-width="1.2"/>` +
+    `<circle cx="24" cy="24" r="3.2" fill="${PAPER}" stroke="${INK}" stroke-width="1.1"/>`,
+
+  // Vertical chord bisecting dark shadow-red semicircle into purified cerulean semicircle.
+  groundingStrap: () =>
+    `<path d="M24 6 A18 18 0 0 0 24 42 Z" fill="${INK}" stroke="${INK}" stroke-width="1.15"/>` +
+    `<path d="M24 6 A18 18 0 0 1 24 42 Z" fill="${COBALT}" stroke="${INK}" stroke-width="1.15"/>` +
+    sector(24, 24, 10, 90, 270, VERMILION) +
+    sector(24, 24, 10, -90, 90, GOLD) +
+    `<line x1="24" y1="3" x2="24" y2="45" stroke="${PAPER}" stroke-width="1.6"/>`,
+
+  // Axial symmetry proof: dashed left triangle mirrored into solid blue/gold right triangle across vertical axis.
+  lookingGlass: () =>
+    `<line x1="24" y1="4" x2="24" y2="44" stroke="${INK}" stroke-width="1.3" stroke-dasharray="2.6 2"/>` +
+    `<polygon points="7,36 21,12 21,36" fill="none" stroke="${COBALT}" stroke-width="1.3" stroke-dasharray="2.2 1.8"/>` +
+    `<polygon points="41,36 27,12 27,36" fill="${COBALT}" stroke="${INK}" stroke-width="1.15" stroke-linejoin="round"/>` +
+    sector(27, 36, 7, -90, 0, GOLD) +
+    arc(24, 12, 11, 200, 340, VERMILION, 1.5),
+
+  // Byrne Book V Four-Magnitude Theorem: 4 colored corner sectors framing a golden center square.
+  fullHouse: () =>
+    `<rect x="6" y="6" width="36" height="36" fill="none" stroke="${INK}" stroke-width="1.2"/>` +
+    sector(6, 6, 12, 0, 90, VERMILION) +
+    sector(42, 6, 12, 90, 180, COBALT) +
+    sector(42, 42, 12, 180, 270, GOLD) +
+    sector(6, 42, 12, 270, 360, INK) +
+    `<rect x="17" y="17" width="14" height="14" fill="${GOLD}" stroke="${INK}" stroke-width="1.2"/>` +
+    compass(24, 24, 18, INK, '2 2'),
+
+  // Book I Prop. 29 — Parallel Chords & Transversal with alternate interior Red & Blue angle sectors.
   bookends: () =>
-    [4, 18, 32].map((x) => slab(x, 2, 12, 8, VERMILION)).join('') +
-    [4, 18, 32].map((x) => slab(x, 38, 12, 8, COBALT)).join('') +
-    peg(24, 24) +
-    trail('M20 22L15 19') +
-    trail('M28 26L33 29') +
-    disc(12, 17, 1, 4.8) +
-    disc(36, 31, 0, 4.8),
+    compass(24, 24, 19, INK) +
+    `<line x1="6" y1="13" x2="42" y2="13" stroke="${VERMILION}" stroke-width="2.2"/>` +
+    `<line x1="6" y1="35" x2="42" y2="35" stroke="${COBALT}" stroke-width="2.2"/>` +
+    `<line x1="11" y1="42" x2="37" y2="6" stroke="${INK}" stroke-width="1.35"/>` +
+    sector(32, 13, 8.5, 126, 180, VERMILION) +
+    sector(16, 35, 8.5, -54, 0, COBALT) +
+    `<circle cx="24" cy="24" r="2.6" fill="${GOLD}" stroke="${INK}" stroke-width="1"/>`,
 
-  // Discs: loaded into the next drop.
+  // Loaded Discs: Oliver Byrne geometric constructions.
   seamTwin: () =>
-    trail('M24 35V25L12 12M24 25L36 12') +
-    disc(24, 38, 0, 6) +
-    disc(12, 10, 1, 7) +
-    disc(36, 10, 1, 7),
-  switchback: () => trail('M36 6L10 23L37 40') + disc(11, 23, 0, 7) + disc(37, 40, 1, 5),
-  honeycomb: () =>
-    [
-      [16, 15],
-      [31, 15],
-      [9, 28],
-      [24, 28],
-      [39, 28],
-      [16, 41],
-    ]
-      .map(([x, y]) => peg(x!, y!, 5))
-      .join(''),
-  deadeye: () =>
-    disc(24, 24, 0, 16) +
-    `<circle cx="24" cy="24" r="9" fill="none" stroke="${PAPER}" stroke-width="2"/><circle cx="24" cy="24" r="3" fill="${PAPER}"/>`,
-  carbonCopy: () =>
-    peg(10, 10, 4.4) +
-    `<path d="M16.4 8.6L19 7.4M16 12.6L18.8 13.6M13.4 4.6L14.8 2.4" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>` +
-    trail('M14 15L19 20') +
-    `<circle cx="30" cy="30" r="7" fill="none" stroke="${INK}" stroke-width="1.5" stroke-dasharray="2.4 2"/>` +
-    disc(25, 25, 0, 7) +
-    slab(30, 40, 16, 7, GOLD),
+    compass(24, 24, 19, INK, '2 2') +
+    `<line x1="24" y1="36" x2="13" y2="13" stroke="${INK}" stroke-width="1.3"/>` +
+    `<line x1="24" y1="36" x2="35" y2="13" stroke="${INK}" stroke-width="1.3"/>` +
+    `<circle cx="24" cy="36" r="6" fill="${COBALT}" stroke="${INK}" stroke-width="1.15"/>` +
+    `<circle cx="13" cy="13" r="6.5" fill="${VERMILION}" stroke="${INK}" stroke-width="1.15"/>` +
+    `<circle cx="35" cy="13" r="6.5" fill="${VERMILION}" stroke="${INK}" stroke-width="1.15"/>` +
+    sector(24, 36, 9, -116, -64, GOLD),
 
-  flywheel: () =>
+  switchback: () =>
+    compass(24, 24, 19, GOLD) +
+    `<polyline points="36,9 11,24 37,39" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>` +
+    sector(11, 24, 9, -31, 31, COBALT) +
+    `<circle cx="36" cy="9" r="3.8" fill="${COBALT}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<circle cx="37" cy="39" r="4.5" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>`,
+
+  honeycomb: () =>
+    `<polygon points="24,7 39,15.5 39,32.5 24,41 9,32.5 9,15.5" fill="none" stroke="${INK}" stroke-width="1.15"/>` +
     [
-      [7, 9, 7],
-      [7, 22, 12],
-      [7, 35, 18],
+      [24, 13, GOLD],
+      [14, 20, COBALT],
+      [34, 20, VERMILION],
+      [14, 31, VERMILION],
+      [34, 31, COBALT],
+      [24, 37, GOLD],
     ]
       .map(
-        ([x, y, length]) =>
-          peg(x!, y!, 3.6) + straight(x! + 6, y!, x! + 6 + length!, y!, COBALT, 2.4),
+        ([x, y, c]) =>
+          `<circle cx="${x}" cy="${y}" r="4.6" fill="${c}" stroke="${INK}" stroke-width="1.1"/>`,
       )
       .join('') +
-    `<circle cx="38" cy="36" r="8.4" fill="${COBALT}" stroke="${INK}" stroke-width="1.5"/>` +
-    [30, 150, 270]
-      .map((a) => {
-        const r = (a * Math.PI) / 180;
-        return `<path d="M38 36L${n(38 + Math.cos(r) * 6.4)} ${n(36 + Math.sin(r) * 6.4)}" stroke="${PAPER}" stroke-width="2" stroke-linecap="round"/>`;
-      })
-      .join('') +
-    `<circle cx="38" cy="36" r="1.9" fill="${PAPER}"/>`,
+    `<circle cx="24" cy="24" r="3" fill="${INK}"/>`,
+
+  deadeye: () =>
+    `<circle cx="24" cy="24" r="18" fill="${COBALT}" stroke="${INK}" stroke-width="1.2"/>` +
+    `<circle cx="24" cy="24" r="11.5" fill="${GOLD}" stroke="${INK}" stroke-width="1.15"/>` +
+    `<circle cx="24" cy="24" r="5" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<line x1="4" y1="24" x2="44" y2="24" stroke="${INK}" stroke-width="1"/>` +
+    `<line x1="24" y1="4" x2="24" y2="44" stroke="${INK}" stroke-width="1"/>`,
+
+  // Euclid Book I Prop. 1 — Vesica Piscis (two congruent overlapping circles).
+  carbonCopy: () =>
+    `<circle cx="18" cy="24" r="13.5" fill="${COBALT}" fill-opacity="0.88" stroke="${INK}" stroke-width="1.2"/>` +
+    `<circle cx="30" cy="24" r="13.5" fill="${GOLD}" fill-opacity="0.86" stroke="${INK}" stroke-width="1.2"/>` +
+    `<polygon points="18,24 24,12.5 30,24" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>`,
+
+  // Book V stepped magnitude bars driving a 3-sector wheel.
+  flywheel: () =>
+    `<rect x="5" y="8" width="9" height="5" fill="${COBALT}" stroke="${INK}" stroke-width="1"/>` +
+    `<rect x="5" y="16" width="15" height="5" fill="${GOLD}" stroke="${INK}" stroke-width="1"/>` +
+    `<rect x="5" y="24" width="21" height="5" fill="${VERMILION}" stroke="${INK}" stroke-width="1"/>` +
+    `<circle cx="35" cy="34" r="9.5" fill="${PAPER}" stroke="${INK}" stroke-width="1.2"/>` +
+    sector(35, 34, 9.5, -90, 30, COBALT) +
+    sector(35, 34, 9.5, 30, 150, GOLD) +
+    sector(35, 34, 9.5, 150, 270, VERMILION),
 
   washer: () =>
-    trail('M24 2V12') +
-    trail('M24 36V46') +
-    `<circle cx="24" cy="24" r="10.5" fill="${COBALT}" stroke="${INK}" stroke-width="1.5"/>` +
-    `<circle cx="24" cy="24" r="5.4" fill="${ENAMEL}" stroke="${INK}" stroke-width="1.5"/>` +
-    peg(24, 24, 3.2),
+    `<line x1="24" y1="3" x2="24" y2="45" stroke="${INK}" stroke-width="1.2" stroke-dasharray="2.2 2"/>` +
+    `<circle cx="24" cy="24" r="14.5" fill="${COBALT}" stroke="${INK}" stroke-width="1.2"/>` +
+    `<circle cx="24" cy="24" r="7.5" fill="${PAPER}" stroke="${INK}" stroke-width="1.2"/>` +
+    `<circle cx="24" cy="24" r="3" fill="${GOLD}" stroke="${INK}" stroke-width="1"/>`,
 
   loadedDie: () =>
-    peg(14, 16) +
-    peg(30, 26) +
-    trail('M5 3L11 12M18 17L26 22M33 30L36 34') +
-    `<rect x="30" y="33" width="15" height="13" rx="3" fill="${COBALT}" stroke="${INK}" stroke-width="1.5"/>` +
+    `<line x1="11" y1="34" x2="34" y2="14" stroke="${INK}" stroke-width="1.2" stroke-dasharray="2.4 2"/>` +
+    `<rect x="5" y="28" width="12" height="12" fill="${COBALT}" stroke="${INK}" stroke-width="1.15"/>` +
+    `<circle cx="11" cy="34" r="2.2" fill="${PAPER}"/>` +
+    `<rect x="24" y="8" width="18" height="18" fill="${GOLD}" stroke="${INK}" stroke-width="1.15"/>` +
     [
-      [34, 37],
-      [41, 37],
-      [37.5, 39.5],
-      [34, 42],
-      [41, 42],
+      [29, 13],
+      [37, 13],
+      [33, 17],
+      [29, 21],
+      [37, 21],
     ]
-      .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.4" fill="${PAPER}"/>`)
+      .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.7" fill="${INK}"/>`)
       .join('') +
-    `<rect x="2" y="23" width="9" height="9" rx="2" fill="${COBALT}" stroke="${INK}" stroke-width="1.4"/><circle cx="6.5" cy="27.5" r="1.4" fill="${PAPER}"/>`,
+    dia(33, 37, 5, VERMILION),
 
-  // Stamps: a washer struck round a pin's foot, in its metal, and what it adds.
-  foil: () => stamped('#c8d6e8') + label(24, 44, '+30', COBALT, 11),
-  lacquer: () => stamped('#a95448') + label(24, 44, '+0.4', VERMILION, 11),
-  gilt: () => stamped('#e5c37b') + label(24, 44, '×1.25', INK, 10),
-  goldLeaf: () => stamped('#cda966') + label(24, 44, '+$1', MONEY, 11),
+  // Stamps: Oliver Byrne circumscribed square & circle with colored corner sectors, vertically centered.
+  foil: () =>
+    `<rect x="10" y="9" width="28" height="28" fill="none" stroke="${INK}" stroke-width="1.15"/>` +
+    sector(10, 9, 8.5, 0, 90, COBALT) +
+    sector(38, 37, 8.5, 180, 270, COBALT) +
+    compass(24, 23, 11, COBALT) +
+    `<circle cx="24" cy="23" r="4.4" fill="${COBALT}" stroke="${INK}" stroke-width="1.1"/>` +
+    label(24, 45.5, '+30', COBALT, 10),
+
+  lacquer: () =>
+    `<rect x="10" y="9" width="28" height="28" fill="none" stroke="${INK}" stroke-width="1.15"/>` +
+    sector(38, 9, 8.5, 90, 180, VERMILION) +
+    sector(10, 37, 8.5, 270, 360, VERMILION) +
+    `<line x1="10" y1="37" x2="38" y2="9" stroke="${VERMILION}" stroke-width="1.3"/>` +
+    `<circle cx="24" cy="23" r="4.8" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>` +
+    label(24, 45.5, '+0.4', VERMILION, 10),
+
+  gilt: () =>
+    `<rect x="10" y="9" width="28" height="28" fill="none" stroke="${INK}" stroke-width="1.15"/>` +
+    sector(10, 9, 8, 0, 90, GOLD) +
+    sector(38, 9, 8, 90, 180, GOLD) +
+    dia(24, 23, 10.5, GOLD) +
+    `<circle cx="24" cy="23" r="2.8" fill="${INK}"/>` +
+    label(24, 45.5, '×1.25', INK, 9.5),
+
+  goldLeaf: () =>
+    `<rect x="10" y="9" width="28" height="28" fill="none" stroke="${INK}" stroke-width="1.15"/>` +
+    sector(10, 9, 8.5, 0, 90, GOLD) +
+    sector(38, 9, 8.5, 90, 180, VERMILION) +
+    sector(38, 37, 8.5, 180, 270, GOLD) +
+    sector(10, 37, 8.5, 270, 360, VERMILION) +
+    `<rect x="19" y="18" width="10" height="10" fill="${GOLD}" stroke="${INK}" stroke-width="1.1"/>` +
+    label(24, 45.5, '+$1', INK, 10),
+
   echoSeal: () =>
-    stamped('#887cd3') +
-    arc(24, 20, 17, 200, 250, '#887cd3', 1.8) +
-    arc(24, 20, 17, 290, 340, '#887cd3', 1.8) +
-    label(24, 44, '×2', INK, 11),
-  // Steel pays when nothing touches it: a disc's path passing it by.
-  steel: () => stamped('#7c8590') + trail('M6 2L10 36') + label(24, 44, '×1.2', INK, 10),
+    compass(24, 23, 13, COBALT) +
+    compass(24, 23, 8.8, VERMILION) +
+    arc(24, 23, 16, 200, 250, COBALT, 1.8) +
+    arc(24, 23, 16, 290, 340, VERMILION, 1.8) +
+    `<circle cx="24" cy="23" r="4.2" fill="${GOLD}" stroke="${INK}" stroke-width="1.1"/>` +
+    label(24, 45.5, '×2', INK, 10),
 
-  // Savant Master Portraits (48×48 stylized surrealist Joker-card portraits).
-  savantMagritte: () =>
-    `<ellipse cx="11" cy="18" rx="9" ry="4" fill="${PAPER}" opacity="0.72"/>` +
-    `<ellipse cx="38" cy="15" rx="8" ry="3.5" fill="${PAPER}" opacity="0.66"/>` +
-    `<path d="M7 48 L11 33 Q24 29 37 33 L41 48 Z" fill="#17181c" stroke="${BRASS}" stroke-width="1"/>` +
-    `<polygon points="19,32 24,44 29,32" fill="${PAPER}"/>` +
-    `<polygon points="22.8,34 25.2,34 26,44 24,47 22,44" fill="#9c2d24"/>` +
-    `<ellipse cx="24" cy="24" rx="8.5" ry="10" fill="#d9b492"/>` +
-    `<path d="M13 17 C13 4, 35 4, 35 17 Z" fill="#141312" stroke="${BRASS}" stroke-width="1"/>` +
-    `<ellipse cx="24" cy="17" rx="16" ry="3.4" fill="#100f0e" stroke="#6a5c44" stroke-width="0.9"/>` +
-    `<circle cx="24" cy="25.5" r="7.5" fill="${GOLD}" stroke="${PAPER}" stroke-width="1.2"/>` +
-    `<circle cx="24" cy="25.5" r="5" fill="${COBALT}" stroke="#f3d68b" stroke-width="0.9"/>` +
-    `<circle cx="24" cy="25.5" r="1.8" fill="${PAPER}"/>`,
-
-  savantDali: () =>
-    `<circle cx="24" cy="18" r="14" fill="${GOLD}" opacity="0.22"/>` +
-    `<path d="M8 48 L12 34 Q24 30 36 34 L40 48 Z" fill="#2a1612" stroke="${BRASS}" stroke-width="1"/>` +
-    `<path d="M21 33 L24 42 L27 33 Z" fill="${GOLD}"/>` +
-    `<path d="M14 18 C13 7, 35 7, 34 18 C34 29, 30 34, 24 34 C18 34, 14 29, 14 18 Z" fill="#e0b68e"/>` +
-    `<path d="M13.5 18 C12.5 5, 35.5 5, 34.5 18 C33 12, 29 10.5, 24 11.5 C19 10.5, 15 12, 13.5 18 Z" fill="#14110f"/>` +
-    `<ellipse cx="19.2" cy="20.5" rx="2.6" ry="2" fill="${PAPER}"/><circle cx="19.2" cy="20.5" r="1.2" fill="#14110f"/>` +
-    `<ellipse cx="28.8" cy="20.5" rx="2.6" ry="2" fill="${PAPER}"/><circle cx="28.8" cy="20.5" r="1.2" fill="#14110f"/>` +
-    `<path d="M24 27 C19 27, 13 26, 8 21 C5.5 18.5, 4 15.5, 3.5 12" fill="none" stroke="#14110f" stroke-width="1.7" stroke-linecap="round"/>` +
-    `<path d="M24 27 C29 27, 35 26, 40 21 C42.5 18.5, 44 15.5, 44.5 12" fill="none" stroke="#14110f" stroke-width="1.7" stroke-linecap="round"/>` +
-    `<circle cx="3.5" cy="12" r="1" fill="${GOLD}"/><circle cx="44.5" cy="12" r="1" fill="${GOLD}"/>`,
-
-  savantEscher: () =>
-    `<polygon points="24,4 38,18 24,32 10,18" fill="none" stroke="#9dc4e4" stroke-width="0.7" opacity="0.4"/>` +
-    `<path d="M8 48 L12 34 Q24 30 36 34 L40 48 Z" fill="#2c333b" stroke="#c8d8e8" stroke-width="1"/>` +
-    `<path d="M15 16 C15 6, 33 6, 33 16 C33 25, 30 31, 24 33 C18 31, 15 25, 15 16 Z" fill="#dce2e8"/>` +
-    `<path d="M16 23 C17 31, 21 35, 24 37 C27 35, 31 31, 32 23 C29 27, 26 28, 24 28 C22 28, 19 27, 16 23 Z" fill="#8d99a6"/>` +
-    `<circle cx="20" cy="19" r="1.2" fill="#182028"/><circle cx="28" cy="19" r="1.2" fill="#182028"/>` +
-    `<path d="M17 16.5 L22.5 17.5 M25.5 17.5 L31 16.5" stroke="#36424e" stroke-width="1.1"/>` +
-    `<circle cx="34" cy="36" r="8.2" fill="${COBALT}" stroke="${PAPER}" stroke-width="1.2"/>` +
-    `<path d="M34 27.8 A8.2 8.2 0 0 1 34 44.2 Z" fill="${VERMILION}" opacity="0.82"/>` +
-    `<path d="M30 34 Q34 30.5 38 34" fill="none" stroke="${PAPER}" stroke-width="1" opacity="0.8"/>`,
-
-  savantChirico: () =>
-    `<path d="M6 40 L6 21 A5.5 5.5 0 0 1 17 21 L17 40" fill="none" stroke="#d5c6ad" stroke-width="1.2" opacity="0.48"/>` +
-    `<path d="M31 40 L31 21 A5.5 5.5 0 0 1 42 21 L42 40" fill="none" stroke="#d5c6ad" stroke-width="1.2" opacity="0.48"/>` +
-    `<path d="M9 48 L14 34 Q24 30 34 34 L39 48 Z" fill="#d9cbb4" stroke="#85755c" stroke-width="1"/>` +
-    `<path d="M24 31 Q30 31.5 34 34 L39 48 L24 48 Z" fill="#2c241e" opacity="0.62"/>` +
-    `<ellipse cx="24" cy="21" rx="8.8" ry="11" fill="#efe3ce"/>` +
-    `<path d="M24 10 A8.8 11 0 0 1 24 32 Z" fill="#3a2f26" opacity="0.58"/>` +
-    `<path d="M14.5 18 C13.5 7, 34.5 7, 33.5 18 C31 12, 27 11, 24 12 C20 11, 16.5 12.5, 14.5 18 Z" fill="#2a221c"/>` +
-    `<circle cx="19.6" cy="21" r="1.1" fill="#1e1712"/><circle cx="28.4" cy="21" r="1.1" fill="#1e1712"/>`,
-
-  // Joan Miró with a black-and-white tuxedo cat featuring geometric triangle patterns + white & yellow eyes!
-  savantMiro: () =>
-    `<circle cx="8" cy="10" r="3" fill="${VERMILION}"/>` +
-    `<circle cx="40" cy="9" r="2.6" fill="${COBALT}"/>` +
-    `<path d="M10 16 Q24 3 38 14" fill="none" stroke="${GOLD}" stroke-width="0.9" opacity="0.72"/>` +
-    `<path d="M6 48 L11 32 Q24 28 37 32 L42 48 Z" fill="#2c3e54" stroke="${GOLD}" stroke-width="1"/>` +
-    `<polygon points="20.5,31 24,40 27.5,31" fill="${VERMILION}"/>` +
-    `<ellipse cx="22" cy="19" rx="8.8" ry="10" fill="#e6be98"/>` +
-    `<path d="M13.6 15 C14 7, 30 7, 30.4 15 C28.4 11.5, 25.2 10.5, 22 10.5 C18.8 10.5, 15.6 11.5, 13.6 15 Z" fill="#d8d4cc"/>` +
-    `<circle cx="18.5" cy="18.5" r="1.2" fill="#171412"/><circle cx="25.5" cy="18.5" r="1.2" fill="#171412"/>` +
-    `<path d="M19.5 23.5 Q22 25.2 24.5 23.5" fill="none" stroke="#7c4c34" stroke-width="1" stroke-linecap="round"/>` +
-    // Tuxedo triangle-patterned cat perched on shoulder with white & yellow eyes
-    `<g transform="translate(24,22)">` +
-    `<ellipse cx="10" cy="16" rx="7.5" ry="6.5" fill="#111112" stroke="${PAPER}" stroke-width="0.9"/>` +
-    `<polygon points="6.5,14 13.5,14 10,22" fill="${PAPER}"/>` +
-    `<polygon points="3.5,16.5 6.5,14 7,19" fill="${PAPER}" opacity="0.9"/>` +
-    `<circle cx="10" cy="9.5" r="5.4" fill="#111112" stroke="${PAPER}" stroke-width="0.9"/>` +
-    `<polygon points="10,6.5 7.4,13 12.6,13" fill="${PAPER}"/>` +
-    `<polygon points="5,7.5 5.4,1.8 9,5.5" fill="#111112" stroke="${PAPER}" stroke-width="0.8"/>` +
-    `<polygon points="6,6.5 6.2,3.6 8,5.5" fill="${PAPER}"/>` +
-    `<polygon points="15,7.5 14.6,1.8 11,5.5" fill="#111112" stroke="${PAPER}" stroke-width="0.8"/>` +
-    `<polygon points="14,6.5 13.8,3.6 12,5.5" fill="${PAPER}"/>` +
-    `<circle cx="7.7" cy="9.5" r="1.5" fill="#ffffff"/><circle cx="7.7" cy="9.5" r="0.6" fill="#111112"/>` +
-    `<circle cx="12.3" cy="9.5" r="1.5" fill="#f7d348"/><circle cx="12.3" cy="9.5" r="0.6" fill="#111112"/>` +
-    `</g>`,
-
-  savantMobius: () =>
-    `<path d="M6 18 C6 10, 18 10, 24 18 C30 26, 42 26, 42 18 C42 10, 30 10, 24 18" fill="none" stroke="#7cbcf2" stroke-width="2" opacity="0.6"/>` +
-    `<path d="M7 48 L12 34 Q24 30 36 34 L41 48 Z" fill="#1e1b18" stroke="${BRASS}" stroke-width="1"/>` +
-    `<polygon points="18.5,32.5 24,43 29.5,32.5" fill="${ENAMEL}"/>` +
-    `<path d="M21.5 35.5 L26.5 35.5 L24 42 Z" fill="${VERMILION}"/>` +
-    `<ellipse cx="24" cy="21" rx="8.4" ry="10.4" fill="#dfd0b8"/>` +
-    `<path d="M14.4 18.5 C13.6 6, 34.4 6, 33.6 18.5 C32 12.5, 28.8 11, 24 12 C19.2 11, 16 12.5, 14.4 18.5 Z" fill="#b4aea4"/>` +
-    `<circle cx="20" cy="20.5" r="2.8" fill="none" stroke="${GOLD}" stroke-width="1"/>` +
-    `<circle cx="28" cy="20.5" r="2.8" fill="none" stroke="${GOLD}" stroke-width="1"/>` +
-    `<line x1="22.8" y1="20.5" x2="25.2" y2="20.5" stroke="${GOLD}" stroke-width="0.9"/>` +
-    `<circle cx="20" cy="20.5" r="1" fill="#1b1712"/><circle cx="28" cy="20.5" r="1" fill="#1b1712"/>`,
+  steel: () =>
+    compass(26, 23, 12, INK) +
+    sector(26, 23, 12, -135, -45, COBALT) +
+    `<line x1="9" y1="7" x2="9" y2="39" stroke="${INK}" stroke-width="1.5" stroke-dasharray="2.4 2"/>` +
+    `<circle cx="26" cy="23" r="3.8" fill="${PAPER}" stroke="${INK}" stroke-width="1.2"/>` +
+    label(24, 45.5, '×1.2', INK, 9.5),
 };
 
-/** The reverse of each master card carries an object rather than the artist's portrait. */
-const SAVANT_BACKS = {
-  savantMagritte: `<path class="savant-art-ground" fill="#7aafcc" d="M0 0h48v48H0z"/><path fill="#b6d3db" d="M0 30q12-5 24-1t24-2v9H0z"/>
-    <path fill="#757c79" d="M0 37h48v11H0z"/><ellipse cx="24" cy="40" rx="10" ry="1.5" fill="#505d62"/>
-    <path d="M24 16q-3-7 1-11" fill="none" stroke="#58452b" stroke-width="2"/>
-    <path fill="#405e34" d="M24 12q1-9 12-8-3 9-12 8z"/>
-    <path fill="#83a941" stroke="#495c30" stroke-width="1" d="M24 16c-10-7-17 0-14 10 2 8 7 13 13 10 7 4 13-2 15-12 2-9-7-14-14-8z"/>
-    <path fill="#b6ce71" d="M14 21q1-5 6-4-4 3-5 8z"/>`,
-  savantDali: `<path class="savant-art-ground" fill="#c79660" d="M0 0h48v48H0z"/><path fill="#7395a1" d="M0 0h48v13H0z"/>
-    <path fill="#483826" d="m0 26 29-6 19 2-20 3-6 23H0z"/>
-    <path fill="#dfc784" stroke="#534531" stroke-width="1.2" d="M10 16c5-6 17-4 20 1 3 7-5 9-1 17 4 9-5 11-9 4-3-5 1-12-4-13-9-1-11-4-6-9z"/>
-    <path fill="none" stroke="#635849" stroke-width="1.3" d="m13 17 2 2m5-5v3m6 0-2 2m-4 1 5 3m-5-3-4 1m8 11 1 5"/><circle cx="20" cy="20" r="1.5" fill="#554835"/>`,
-  savantEscher: `<path class="savant-art-ground" fill="#273849" d="M0 0h48v48H0z"/>
-    <path fill="#e0d9bc" d="m6 36 14-27h9L15 36z"/><path fill="#9aa8a5" d="m20 9 5 8 11 20h9L29 9z"/>
-    <path fill="#69808b" d="m6 36 5 7h30l4-6H18l4-8h-8z"/>
-    <path stroke="#4d5a5d" d="m11 29 7 1m-5-6 7 1m-4-6 7 1m-4-6 7 1" fill="none"/>`,
-  savantChirico: `<path class="savant-art-ground" fill="#849a89" d="M0 0h48v48H0z"/><path fill="#d7a665" d="M0 27h48v21H0z"/>
-    <path fill="#443b31" d="m0 41 31-12 17 2-29 17H0z"/><path fill="#d9bd84" d="M0 8 37 20v11L0 42z"/>
-    <path fill="#493e34" d="M4 40V24q3-10 7-2v16zm12-4V25q2-7 5-2v11zm8-3v-8q2-6 4-2v9zm7-2v-6q1-4 3-1v6z"/>`,
-  savantMiro: `<path class="savant-art-ground" fill="#e4cca3" d="M0 0h48v48H0z"/><path d="M5 35q16-30 30-18t-13 15l8 12M12 9l5 7m-7-2 9-3" stroke="#22252b" stroke-width="1.7" fill="none"/>
-    <ellipse cx="15" cy="30" rx="7" ry="5" fill="#bc3d32" transform="rotate(-32 15 30)"/><circle cx="34" cy="17" r="5.5" fill="#3c6788"/><circle cx="27" cy="7" r="3" fill="#daa632"/><circle cx="32" cy="36" r="2" fill="#24252a"/>`,
-  savantMobius: `<path class="savant-art-ground" fill="#27333c" d="M0 0h48v48H0z"/>
-    <path d="M6 27c0-17 13-17 21-4s15 10 15-1" stroke="#d6b873" stroke-width="6" fill="none"/>
-    <path d="M42 22c0-15-12-13-21 2S6 40 6 27" stroke="#8ebac7" stroke-width="6" fill="none"/>
-    <path d="M7 28c0-13 8-17 16-8m3 7c5 7 12 8 15 0" stroke="#f2dca2" fill="none"/>`,
-} satisfies Record<Extract<WorkshopItem, `savant${string}`>, string>;
+const PORTRAITS: Record<SavantId, () => string> = {
+  // René Magritte — bowler hat, tailored coat & crimson tie, face eclipsed by a luminous green apple.
+  savantMagritte: () =>
+    `<path d="M2 20q6-5 13-2 4-4 10-1v5H2z" fill="${PAPER}" opacity="0.72"/>` +
+    `<path d="M28 16q5-4 11-1 3-3 7 0v4H28z" fill="${PAPER}" opacity="0.62"/>` +
+    `<path d="M6 48 L10 33 Q24 28.5 38 33 L42 48 Z" fill="#17191f" stroke="${BRASS}" stroke-width="0.95"/>` +
+    `<path d="M10 33 L18 33 L20.5 48 L12 48 Z" fill="#232730" opacity="0.7"/>` +
+    `<polygon points="18.5,31.8 24,44.5 29.5,31.8" fill="${PAPER}"/>` +
+    `<polygon points="22.6,33.2 25.4,33.2 26.2,44 24,47.2 21.8,44" fill="#a82d24"/>` +
+    `<ellipse cx="24" cy="23.5" rx="8.6" ry="9.8" fill="#dfb995" stroke="#8a684a" stroke-width="0.6"/>` +
+    `<path d="M24 13.7 A8.6 9.8 0 0 1 24 33.3 Z" fill="#b98e6b" opacity="0.34"/>` +
+    `<circle cx="19.6" cy="22" r="1.15" fill="#17161a"/><circle cx="28.4" cy="22" r="1.15" fill="#17161a"/>` +
+    `<path d="M13 17.2 C13 4.5, 35 4.5, 35 17.2 Z" fill="#15161a" stroke="${BRASS}" stroke-width="0.9"/>` +
+    `<path d="M17.5 13.5 C18 8.5, 23 7, 27 8.2" fill="none" stroke="#4c515c" stroke-width="1.3" stroke-linecap="round" opacity="0.65"/>` +
+    `<ellipse cx="24" cy="17.2" rx="16.2" ry="3.2" fill="#101114" stroke="#7d7158" stroke-width="0.85"/>` +
+    `<path d="M24 21.8 q-1.8-4.2 1.2-6" fill="none" stroke="#5b4328" stroke-width="1.5" stroke-linecap="round"/>` +
+    `<path d="M24.4 19.6 q1.8-4.8 7.6-4.2 -1.8 4.8-7.6 4.2 z" fill="#4b7537" stroke="#2c4820" stroke-width="0.6"/>` +
+    `<path d="M24 21.8 c-6.2-3.4-9.8 1-8 7.2 1.3 4.4 4.4 7 8 5.6 3.6 1.4 6.7-1.2 8-5.6 1.8-6.2-1.8-10.6-8-7.2 z" fill="#8cb546" stroke="#3c5425" stroke-width="0.95"/>` +
+    `<ellipse cx="20.2" cy="24.6" rx="1.5" ry="2.4" transform="rotate(-18 20.2 24.6)" fill="#dff1a8" opacity="0.72"/>`,
 
-export function savantBackArt(id: WorkshopItem): SVGSVGElement | null {
-  if (!Object.hasOwn(SAVANT_BACKS, id)) return null;
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 48 48');
-  svg.setAttribute('class', 'item-art savant-back-art');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = SAVANT_BACKS[id as keyof typeof SAVANT_BACKS];
-  return svg;
+  // Salvador Dalí — velvet smoking jacket, theatrical wide eyes, and gravity-defying waxed mustache.
+  savantDali: () =>
+    `<circle cx="24" cy="18" r="15.5" fill="${GOLD}" opacity="0.22"/>` +
+    `<circle cx="24" cy="18" r="11" fill="${GOLD}" opacity="0.16"/>` +
+    `<path d="M7 48 L11 33.5 Q24 29.5 37 33.5 L41 48 Z" fill="#3a1815" stroke="${BRASS}" stroke-width="0.95"/>` +
+    `<path d="M14 33.5 L20.5 46 L17 48 L10.5 36 Z" fill="#59231d"/>` +
+    `<path d="M34 33.5 L27.5 46 L31 48 L37.5 36 Z" fill="#59231d"/>` +
+    `<polygon points="20.2,32.5 24,43 27.8,32.5" fill="${GOLD}" stroke="#7a5a26" stroke-width="0.6"/>` +
+    `<path d="M14.2 18.5 C13.4 7, 34.6 7, 33.8 18.5 C33.5 28.5, 29.6 34.2, 24 34.2 C18.4 34.2, 14.5 28.5, 14.2 18.5 Z" fill="#e2b890" stroke="#966e4c" stroke-width="0.6"/>` +
+    `<path d="M24 10.5 C30 10.5, 33.8 14, 33.8 18.5 C33.5 28.5, 29.6 34.2, 24 34.2 Z" fill="#b8845c" opacity="0.28"/>` +
+    `<path d="M13.4 18.5 C12.4 5.5, 35.6 5.5, 34.6 18.5 C33 12.2, 29 10.4, 24 11.4 C19 10.4, 15 12.2, 13.4 18.5 Z" fill="#141110"/>` +
+    `<path d="M17.5 9.2 Q24 6.8 30.5 9.2" fill="none" stroke="#4b433d" stroke-width="1.1" stroke-linecap="round" opacity="0.65"/>` +
+    `<path d="M16.2 17.5 Q19.2 15.6 22 17.4" fill="none" stroke="#181310" stroke-width="1.2" stroke-linecap="round"/>` +
+    `<path d="M26 17.4 Q28.8 15.6 31.8 17.5" fill="none" stroke="#181310" stroke-width="1.2" stroke-linecap="round"/>` +
+    `<ellipse cx="19.2" cy="20.6" rx="2.7" ry="2.2" fill="#ffffff" stroke="#2c2119" stroke-width="0.6"/><circle cx="19.2" cy="20.6" r="1.35" fill="#171310"/><circle cx="18.6" cy="20" r="0.45" fill="#ffffff"/>` +
+    `<ellipse cx="28.8" cy="20.6" rx="2.7" ry="2.2" fill="#ffffff" stroke="#2c2119" stroke-width="0.6"/><circle cx="28.8" cy="20.6" r="1.35" fill="#171310"/><circle cx="28.2" cy="20" r="0.45" fill="#ffffff"/>` +
+    `<path d="M24 27.2 C18.5 27.2, 12.5 25.8, 7.6 20.6 C5 17.8, 3.6 14.5, 3.2 10.8" fill="none" stroke="#14110f" stroke-width="1.8" stroke-linecap="round"/>` +
+    `<path d="M24 27.2 C29.5 27.2, 35.5 25.8, 40.4 20.6 C43 17.8, 44.4 14.5, 44.8 10.8" fill="none" stroke="#14110f" stroke-width="1.8" stroke-linecap="round"/>` +
+    `<circle cx="3.2" cy="10.8" r="1.1" fill="${GOLD}"/><circle cx="44.8" cy="10.8" r="1.1" fill="${GOLD}"/>` +
+    `<ellipse cx="24" cy="30.6" rx="1.6" ry="0.9" fill="#1b1512"/>`,
+
+  // M. C. Escher — woodcut-inspired self-portrait with pointed silver beard & gleaming reflecting sphere.
+  savantEscher: () =>
+    `<polygon points="24,3 41,20 24,37 7,20" fill="none" stroke="#9dc4e4" stroke-width="0.7" opacity="0.38"/>` +
+    `<polygon points="24,8 36,20 24,32 12,20" fill="none" stroke="#9dc4e4" stroke-width="0.6" opacity="0.24"/>` +
+    `<path d="M6 48 L10.5 33.5 Q24 29 37.5 33.5 L42 48 Z" fill="#232a33" stroke="#b8cadc" stroke-width="0.9"/>` +
+    `<path d="M18.5 31.8 L24 38.5 L29.5 31.8 Z" fill="#3b4754" stroke="#9eb2c4" stroke-width="0.5"/>` +
+    `<path d="M15 17 C15 7.5, 33 7.5, 33 17 C33 25, 29.8 31.2, 24 33.5 C18.2 31.2, 15 25, 15 17 Z" fill="#e6ccb2" stroke="#857463" stroke-width="0.6"/>` +
+    `<path d="M24 9.5 C29.5 9.5, 33 12.8, 33 17 C33 25, 29.8 31.2, 24 33.5 Z" fill="#9c8a7c" opacity="0.3"/>` +
+    `<path d="M14.2 18 C13.8 11, 16.5 8, 20.5 8.8 C18 10.5, 16.2 13.5, 15.6 18 Z" fill="#cfd6dc"/>` +
+    `<path d="M33.8 18 C34.2 11, 31.5 8, 27.5 8.8 C30 10.5, 31.8 13.5, 32.4 18 Z" fill="#b4bec7"/>` +
+    `<path d="M15.4 23.2 C16.6 31.2, 20.6 35.8, 24 37.5 C27.4 35.8, 31.4 31.2, 32.6 23.2 C29.8 27.6, 26.8 28.8, 24 28.8 C21.2 28.8, 18.2 27.6, 15.4 23.2 Z" fill="#c8d0d8" stroke="#5d6a76" stroke-width="0.65"/>` +
+    `<path d="M19.2 26.4 Q24 24.4 28.8 26.4 Q24 27.8 19.2 26.4 Z" fill="#dce2e8" stroke="#6c7884" stroke-width="0.45"/>` +
+    `<path d="M20.5 29.8 L21.2 34.4 M24 29.8 L24 36.2 M27.5 29.8 L26.8 34.4" stroke="#6c7884" stroke-width="0.75" stroke-linecap="round" opacity="0.72"/>` +
+    `<path d="M16.8 16.6 L22.2 17.4 M25.8 17.4 L31.2 16.6" stroke="#36424e" stroke-width="1.2" stroke-linecap="round"/>` +
+    `<ellipse cx="19.8" cy="19.4" rx="1.9" ry="1.35" fill="#ffffff" stroke="#3c4650" stroke-width="0.45"/><circle cx="19.8" cy="19.4" r="0.95" fill="#1e3142"/><circle cx="19.4" cy="19" r="0.32" fill="#ffffff"/>` +
+    `<ellipse cx="28.2" cy="19.4" rx="1.9" ry="1.35" fill="#ffffff" stroke="#3c4650" stroke-width="0.45"/><circle cx="28.2" cy="19.4" r="0.95" fill="#1e3142"/><circle cx="27.8" cy="19" r="0.32" fill="#ffffff"/>` +
+    `<path d="M24 19.5 L23.5 23.6 L25 23.8" fill="none" stroke="#8a7460" stroke-width="0.8" stroke-linecap="round"/>` +
+    `<circle cx="36.2" cy="38.2" r="7.2" fill="#2e5478" stroke="#eef3f7" stroke-width="1.05"/>` +
+    `<path d="M29.4 39.2 Q36.2 35.4 43 39.2 A7.2 7.2 0 0 1 29.4 39.2 Z" fill="${VERMILION}" opacity="0.82"/>` +
+    `<ellipse cx="36.2" cy="38.2" rx="3.4" ry="7" fill="none" stroke="#dbe9f4" stroke-width="0.6" opacity="0.5"/>` +
+    `<path d="M31.6 35.2 Q36.2 31.8 40.4 34.8" fill="none" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/>`,
+
+  // Giorgio de Chirico — metaphysical piazza colonnade & dramatic chiaroscuro half-shadow.
+  savantChirico: () =>
+    `<path d="M4.5 41 L4.5 20 A6 6 0 0 1 16.5 20 L16.5 41" fill="none" stroke="#e2d1b2" stroke-width="1.3" opacity="0.58"/>` +
+    `<path d="M31.5 41 L31.5 20 A6 6 0 0 1 43.5 20 L43.5 41" fill="none" stroke="#e2d1b2" stroke-width="1.3" opacity="0.58"/>` +
+    `<path d="M8 48 L13 33.5 Q24 29.5 35 33.5 L40 48 Z" fill="#e5d6bc" stroke="#857458" stroke-width="0.95"/>` +
+    `<path d="M24 30.8 Q30 31.2 35 33.5 L40 48 L24 48 Z" fill="#2a211b" opacity="0.72"/>` +
+    `<polygon points="20.5,32 24,41 27.5,32" fill="#46382d" opacity="0.75"/>` +
+    `<ellipse cx="24" cy="21" rx="8.8" ry="10.8" fill="#f3e6cf" stroke="#8e7a5c" stroke-width="0.6"/>` +
+    `<path d="M24 10.2 A8.8 10.8 0 0 1 24 31.8 Z" fill="#352a21" opacity="0.66"/>` +
+    `<path d="M14.2 18.2 C13.2 6.8, 34.8 6.8, 33.8 18.2 C31.2 11.8, 27.4 10.8, 24 12 C20.2 10.8, 16.4 12.2, 14.2 18.2 Z" fill="#282019"/>` +
+    `<path d="M16.5 11.5 Q20 9.4 23.5 10.6" fill="none" stroke="#6c5a48" stroke-width="0.9" opacity="0.65"/>` +
+    `<path d="M17.2 18.4 L21.8 18.8 M26.2 18.8 L30.8 18.4" stroke="#2c221b" stroke-width="1" stroke-linecap="round"/>` +
+    `<circle cx="19.6" cy="21" r="1.2" fill="#1e1712"/><circle cx="28.4" cy="21" r="1.2" fill="#120e0a"/>` +
+    `<path d="M24 19.2 L23.5 24.4 L25 24.6" fill="none" stroke="#8b7458" stroke-width="0.85" stroke-linecap="round"/>` +
+    `<path d="M21.2 27.4 Q24 28.2 26.8 27.2" fill="none" stroke="#6c5540" stroke-width="0.9" stroke-linecap="round"/>`,
+
+  // Joan Miró with Miro the black tuxedo cat perched on his shoulder (white triangles & white-and-green eyes).
+  savantMiro: () =>
+    `<circle cx="7.5" cy="9.5" r="3" fill="${VERMILION}"/>` +
+    `<circle cx="40.5" cy="9" r="2.5" fill="${COBALT}"/>` +
+    `<path d="M9.5 16 Q24 2.5 38.5 14" fill="none" stroke="${GOLD}" stroke-width="0.95" opacity="0.78"/>` +
+    `<path d="M5.5 48 L10.5 32 Q24 27.5 37.5 32 L42.5 48 Z" fill="#293d54" stroke="${GOLD}" stroke-width="0.95"/>` +
+    `<polygon points="19.8,31 24,41 28.2,31" fill="${VERMILION}" stroke="#f2d692" stroke-width="0.5"/>` +
+    `<ellipse cx="21.5" cy="19.2" rx="8.6" ry="9.8" fill="#e8c19b" stroke="#9e7452" stroke-width="0.6"/>` +
+    `<path d="M13 15.5 C13.4 7, 29.6 7, 30 15.5 C28 11.8, 24.8 10.6, 21.5 10.6 C18.2 10.6, 15 11.8, 13 15.5 Z" fill="#e2ded6" stroke="#9e998f" stroke-width="0.5"/>` +
+    `<ellipse cx="18.2" cy="18.8" rx="1.6" ry="1.25" fill="#ffffff"/><circle cx="18.2" cy="18.8" r="0.85" fill="#181512"/>` +
+    `<ellipse cx="24.8" cy="18.8" rx="1.6" ry="1.25" fill="#ffffff"/><circle cx="24.8" cy="18.8" r="0.85" fill="#181512"/>` +
+    `<path d="M18.8 23.6 Q21.5 25.8 24.2 23.6" fill="none" stroke="#7c4c34" stroke-width="1.05" stroke-linecap="round"/>` +
+    // Miro the tuxedo cat perched on shoulder with white triangles & white-and-green eyes
+    `<g transform="translate(23.5,21.5)">` +
+    `<ellipse cx="10.5" cy="16.5" rx="7.6" ry="6.6" fill="#131418" stroke="${PAPER}" stroke-width="0.95"/>` +
+    `<polygon points="6.8,14 14.2,14 10.5,22.4" fill="#ffffff"/>` +
+    `<polygon points="3.8,16.8 6.8,14.2 7.2,19.4" fill="#ffffff" opacity="0.92"/>` +
+    `<circle cx="10.5" cy="9.6" r="5.6" fill="#131418" stroke="${PAPER}" stroke-width="0.95"/>` +
+    `<polygon points="10.5,6.6 7.5,13.4 13.5,13.4" fill="#ffffff"/>` +
+    `<polygon points="5.2,7.6 5.6,1.6 9.4,5.6" fill="#131418" stroke="${PAPER}" stroke-width="0.85"/>` +
+    `<polygon points="6.2,6.6 6.4,3.5 8.4,5.6" fill="#ffffff"/>` +
+    `<polygon points="15.8,7.6 15.4,1.6 11.6,5.6" fill="#131418" stroke="${PAPER}" stroke-width="0.85"/>` +
+    `<polygon points="14.8,6.6 14.6,3.5 12.6,5.6" fill="#ffffff"/>` +
+    `<circle cx="8" cy="9.5" r="1.75" fill="#ffffff"/><circle cx="8" cy="9.5" r="1.15" fill="#44b55c"/><ellipse cx="8" cy="9.5" rx="0.4" ry="0.95" fill="#0e0f14"/><circle cx="7.5" cy="9" r="0.38" fill="#ffffff"/>` +
+    `<circle cx="13" cy="9.5" r="1.75" fill="#ffffff"/><circle cx="13" cy="9.5" r="1.15" fill="#44b55c"/><ellipse cx="13" cy="9.5" rx="0.4" ry="0.95" fill="#0e0f14"/><circle cx="12.5" cy="9" r="0.38" fill="#ffffff"/>` +
+    `<polygon points="9.7,11.4 11.3,11.4 10.5,12.4" fill="#d98377"/>` +
+    `</g>`,
+
+  // August Ferdinand Möbius — 19th-century mathematician with celestial rings, silver scholar's hair, and gold spectacles.
+  savantMobius: () =>
+    `<circle cx="24" cy="21" r="17.5" fill="none" stroke="${GOLD}" stroke-width="0.7" stroke-dasharray="2 2.5" opacity="0.48"/>` +
+    `<path d="M3.5 20 C3.5 11, 16.5 11, 24 20 C31.5 29, 44.5 29, 44.5 20" fill="none" stroke="#c8613f" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>` +
+    `<path d="M44.5 20 C44.5 11, 31.5 11, 24 20 C16.5 29, 3.5 29, 3.5 20" fill="none" stroke="#6db3eb" stroke-width="2.2" stroke-linecap="round" opacity="0.8"/>` +
+    `<circle cx="7.5" cy="9" r="1" fill="${GOLD}"/><circle cx="40.5" cy="9.5" r="1.1" fill="${GOLD}"/>` +
+    `<path d="M6 48 L11 33.5 Q24 29 37 33.5 L42 48 Z" fill="#1b1917" stroke="${BRASS}" stroke-width="0.95"/>` +
+    `<path d="M12.5 33.2 L19.5 46 L16.2 48 L9.8 36 Z" fill="#2e2923"/>` +
+    `<path d="M35.5 33.2 L28.5 46 L31.8 48 L38.2 36 Z" fill="#2e2923"/>` +
+    `<polygon points="18.2,32 24,44 29.8,32" fill="${ENAMEL}"/>` +
+    `<polygon points="21.2,35.6 26.8,35.6 24,43.2" fill="${VERMILION}"/>` +
+    `<path d="M14.2 14.5 C11.2 16, 11.4 23.5, 14.8 25.2 Z" fill="#cfc9be" stroke="#8b8478" stroke-width="0.5"/>` +
+    `<path d="M33.8 14.5 C36.8 16, 36.6 23.5, 33.2 25.2 Z" fill="#b8b1a6" stroke="#8b8478" stroke-width="0.5"/>` +
+    `<ellipse cx="24" cy="21" rx="8.6" ry="10.4" fill="#e8d4b8" stroke="#968166" stroke-width="0.6"/>` +
+    `<path d="M24 10.6 A8.6 10.4 0 0 1 24 31.4 Z" fill="#bfa688" opacity="0.25"/>` +
+    `<path d="M14.8 16.5 C15.2 9.5, 19 8.2, 24 8.6 C29 8.2, 32.8 9.5, 33.2 16.5 C30.8 12.2, 27.6 11.2, 24 11.6 C20.4 11.2, 17.2 12.2, 14.8 16.5 Z" fill="#d8d2c7" stroke="#8c867c" stroke-width="0.5"/>` +
+    `<path d="M16.6 17.5 Q19.5 16.2 22.2 17.5 M25.8 17.5 Q28.5 16.2 31.4 17.5" fill="none" stroke="#6f675d" stroke-width="0.95" stroke-linecap="round"/>` +
+    `<circle cx="19.5" cy="20.8" r="3.2" fill="rgba(130,192,238,0.24)" stroke="${GOLD}" stroke-width="1.2"/>` +
+    `<circle cx="28.5" cy="20.8" r="3.2" fill="rgba(130,192,238,0.24)" stroke="${GOLD}" stroke-width="1.2"/>` +
+    `<path d="M22.7 20.6 Q24 19.6 25.3 20.6" fill="none" stroke="${GOLD}" stroke-width="1.1"/>` +
+    `<line x1="15.2" y1="20.2" x2="16.3" y2="20.5" stroke="${GOLD}" stroke-width="0.95"/>` +
+    `<line x1="31.7" y1="20.5" x2="32.8" y2="20.2" stroke="${GOLD}" stroke-width="0.95"/>` +
+    `<circle cx="19.5" cy="20.8" r="1.1" fill="#1b1712"/><circle cx="28.5" cy="20.8" r="1.1" fill="#1b1712"/>` +
+    `<path d="M17.8 19.4 L18.8 18.8 M26.8 19.4 L27.8 18.8" stroke="#ffffff" stroke-width="0.75" stroke-linecap="round" opacity="0.85"/>` +
+    `<path d="M24 21.4 L23.6 24.6 L24.8 24.8" fill="none" stroke="#968066" stroke-width="0.75" stroke-linecap="round"/>` +
+    `<path d="M21 27.2 Q24 28.8 27 27.2" fill="none" stroke="#7d654d" stroke-width="0.95" stroke-linecap="round"/>`,
+};
+
+/** Each Savant's signature fine-art motif is the public face of the card. */
+const SAVANT_ART = {
+  // Magritte: Painted day sky, hovering bowler hat silhouette, and luminous floating green apple.
+  savantMagritte:
+    `<path class="savant-art-ground" fill="#6ca4c8" d="M0 0h48v48H0z"/>` +
+    `<path class="savant-art-ground" fill="#a8cde0" d="M0 24q10-5 22-2t26-2v12H0z"/>` +
+    `<path fill="#dce9ee" opacity="0.88" d="M2 27q6-6 14-3 5-5 13-2 7-4 17 1v5H2z"/>` +
+    `<path class="savant-art-ground" fill="#5e6b70" d="M0 37h48v11H0z"/>` +
+    `<ellipse cx="24" cy="43" rx="11" ry="1.8" fill="#2c353a" opacity="0.55"/>` +
+    `<path d="M14 14.5 C14 5.5, 34 5.5, 34 14.5 Z" fill="#18191e" stroke="#d8c394" stroke-width="0.8"/>` +
+    `<ellipse cx="24" cy="14.5" rx="14.5" ry="2.7" fill="#111216" stroke="#7d725c" stroke-width="0.7"/>` +
+    `<path d="M24 22.5q-2.2-5 1.2-7.5" fill="none" stroke="#5b4328" stroke-width="1.8" stroke-linecap="round"/>` +
+    `<path fill="#4b7537" stroke="#2d4920" stroke-width="0.7" d="M24.5 19.5q2-6.5 10.5-5.5-2.5 6.8-10.5 5.5z"/>` +
+    `<path fill="#8cb546" stroke="#3d5426" stroke-width="1" d="M24 22.5c-8.8-5.2-14.2 1.2-11.6 10.2 1.8 6.4 6.2 10.2 11.6 8.2 5.4 2 9.8-1.8 11.6-8.2 2.6-9-2.8-15.4-11.6-10.2z"/>` +
+    `<path fill="#b8d86e" opacity="0.85" d="M16.2 26.5c.8-3.8 4.4-4.2 5.8-2.4-2.8 1.6-4.2 4.6-4.8 8.2-1.2-1.5-1.5-3.8-1-5.8z"/>` +
+    `<ellipse cx="18.2" cy="25.8" rx="1.6" ry="2.6" transform="rotate(-18 18.2 25.8)" fill="#e8f4be" opacity="0.7"/>`,
+
+  // Dalí: Golden desert plateau, dark plinth shadow, and gleaming melting pocket watch.
+  savantDali:
+    `<path class="savant-art-ground" fill="#c99558" d="M0 0h48v48H0z"/>` +
+    `<path class="savant-art-ground" fill="#6e93a4" d="M0 0h48v14H0z"/>` +
+    `<path class="savant-art-ground" fill="#a87b4b" d="M28 14 L38 10 L48 13 L48 16 L26 16 Z"/>` +
+    `<path fill="#3b2d20" d="M0 24 L31 19 L48 21 L30 25 L23 48 L0 48 Z"/>` +
+    `<path fill="#5a4632" d="M0 24 L31 19 L28 24 L0 29 Z"/>` +
+    `<circle cx="24.5" cy="11.5" r="2.2" fill="none" stroke="#e5c377" stroke-width="1.2"/>` +
+    `<rect x="23.3" y="12.8" width="2.4" height="2.4" rx="0.6" fill="#d4a84f"/>` +
+    `<path fill="#e3c67d" stroke="#534025" stroke-width="1.2" d="M11 18c4-6 17-5 21 1 3 6-4 9-1 17 3 8-6 10-10 3-3-5 1-11-4-12-8-1-10-4-6-9z"/>` +
+    `<path fill="#f5ebd2" stroke="#9e8452" stroke-width="0.9" d="M13.5 19.2c3.2-4.2 13.4-3.6 16.2 1 2.2 4.6-3.2 7.2-.8 13.6 2 5.4-4.2 6.8-7 2.2-2.4-4 .8-9.2-3.4-10.2-6-.8-7.4-3-5-6.6z"/>` +
+    `<path fill="none" stroke="#3c3124" stroke-width="1.3" stroke-linecap="round" d="M21 21.5 L26.2 23.2 M21 21.5 L17.6 23.8 M24.6 32.5 L25.6 37"/>` +
+    `<circle cx="21" cy="21.5" r="1.4" fill="#3c3124"/>` +
+    `<path fill="none" stroke="#7d694c" stroke-width="1" d="M21 17v1.6 M27 20.5l-1.4.8 M15.5 21.5l1.4.5"/>`,
+
+  // Escher: Mathematically crisp three-beam Penrose impossible triangle with engraved endless staircase steps.
+  savantEscher:
+    `<path class="savant-art-ground" fill="#1e2f40" d="M0 0h48v48H0z"/>` +
+    // Subtle isometric blueprint diamond behind the tribar
+    `<polygon points="24,3 44,39 4,39" fill="none" stroke="#8fb8d8" stroke-width="0.6" opacity="0.24"/>` +
+    // Beam 1 (Sunlit warm plaster): rises up left outer edge and folds into top-right inner corner
+    `<path fill="#f5ecd6" stroke="#25323d" stroke-width="1" stroke-linejoin="round" d="M6.5 36.5 L21 8.5 L27 8.5 L15.5 31 L27 31 L24 36.5 Z"/>` +
+    // Beam 2 (Cool cerulean slate): descends down right outer edge and folds into bottom-left inner lip
+    `<path fill="#8eb4ca" stroke="#25323d" stroke-width="1" stroke-linejoin="round" d="M21 8.5 L27 8.5 L41.5 36.5 L35.5 36.5 L24 14.5 L18.2 25.5 L15.2 20 Z"/>` +
+    // Beam 3 (Deep Prussian slate): spans bottom outer edge and folds up the left inner wall
+    `<path fill="#47667d" stroke="#1b2630" stroke-width="1" stroke-linejoin="round" d="M6.5 36.5 L9.5 42 L38.5 42 L41.5 36.5 L15.5 36.5 L21.2 25.5 L24.2 31 L15.5 31 Z"/>` +
+    // Crisp architectural staircase treads carved along the sunlit left beam
+    `<path stroke="#6c6252" stroke-width="1" fill="none" d="M10.5 30.5 L15.2 30.5 M12.8 26 L17.5 26 M15.1 21.5 L19.8 21.5 M17.4 17 L22.1 17 M19.7 12.5 L24.4 12.5"/>` +
+    // Subtle luminous edge catchlights on the impossible bevels
+    `<path stroke="#ffffff" stroke-width="0.7" opacity="0.55" fill="none" d="M7.8 36 L21.5 9.5 M26.5 9.5 L40.2 36"/>`,
+
+  // de Chirico: Metaphysical piazza arcade with raking afternoon shadows & solitary white statue.
+  savantChirico:
+    `<path class="savant-art-ground" fill="#6f8d84" d="M0 0h48v48H0z"/>` +
+    `<path class="savant-art-ground" fill="#d9a65e" d="M0 27h48v21H0z"/>` +
+    `<path fill="#382f26" d="M0 41 L32 28 L48 31 L20 48 L0 48 Z"/>` +
+    `<path fill="#ead4a4" stroke="#6c593c" stroke-width="0.8" d="M0 8 L37 20 L37 31 L0 42 Z"/>` +
+    `<path fill="#c4a672" d="M0 8 L37 20 L37 22.5 L0 11.5 Z"/>` +
+    `<path fill="#3c3228" d="M4 40V23.5q3.5-9.5 7.5-1.5v15.5zm12-4V25q2.5-7 5.5-1.5v10.5zm8.5-3V25.5q2-5.5 4-1.2v8zm7-2.2V26.2q1.2-3.5 2.8-.8v5z"/>` +
+    `<ellipse cx="38" cy="40.5" rx="6.5" ry="1.4" fill="#382f26" opacity="0.65"/>` +
+    `<rect x="36.2" y="34.5" width="3.6" height="5.5" fill="#f3ead8" stroke="#6c593c" stroke-width="0.6"/>` +
+    `<circle cx="38" cy="32.8" r="1.6" fill="#f3ead8" stroke="#6c593c" stroke-width="0.6"/>`,
+
+  // Miró: Abstract Joan Miró biomorphic-geometric black tuxedo cat — offset white triangles, hypnotic white & green eyes, and calligraphic constellation lines.
+  savantMiro:
+    // Warm surrealist parchment canvas ground (fades to transparent on top vitrine cards)
+    `<path class="savant-art-ground" fill="#e8d4af" d="M0 0h48v48H0z"/>` +
+    // Joan Miró celestial constellation geometry (vermilion orb, cobalt disc, gold crescent, ink star & sweeping filament)
+    `<circle cx="8" cy="10.5" r="3.4" fill="#bc3d32"/>` +
+    `<circle cx="40.5" cy="9.5" r="2.7" fill="#3c6788"/>` +
+    `<circle cx="38.5" cy="17" r="1.4" fill="#e3b548"/>` +
+    `<path d="M5 18 Q24 2 43 15" fill="none" stroke="#18191f" stroke-width="0.9" opacity="0.62"/>` +
+    `<path d="M6.5 23 L10.5 27 M10.5 23 L6.5 27 M8.5 22 L8.5 28" stroke="#18191f" stroke-width="0.95" stroke-linecap="round"/>` +
+    // Sweeping calligraphic black tail curling upward with an abstract white triangle flag
+    `<path d="M31 41 C40.5 42, 44.5 34, 41 25.5 C39.6 22.2, 36.2 22.8, 37.5 26" fill="none" stroke="#121318" stroke-width="2.6" stroke-linecap="round"/>` +
+    `<polygon points="36.2,21.8 43.2,24.4 36.8,28.2" fill="#ffffff" stroke="#121318" stroke-width="0.9" stroke-linejoin="round"/>` +
+    // Sculptural asymmetrical black tuxedo torso (Miró biomorphic-cubist silhouette)
+    `<path d="M12 46 L16.2 30.5 Q24 28 32.5 31.2 L35.8 46 Z" fill="#121318" stroke="#f5efe3" stroke-width="0.85" stroke-linejoin="round"/>` +
+    // Bold angular white tuxedo triangles slicing the torso
+    `<polygon points="18.2,31.2 30.4,32.2 22.6,45.2" fill="#ffffff"/>` +
+    `<polygon points="13.2,41.5 18.6,36.2 17.8,44.2" fill="#ffffff"/>` +
+    `<polygon points="30.2,38.4 34.8,35.6 34.4,42.8" fill="#ffffff" opacity="0.95"/>` +
+    // Offset, angular abstract triangular ears with sharp white inner triangles
+    `<polygon points="12.4,21.2 9.8,6.8 21.8,13.6" fill="#121318" stroke="#f5efe3" stroke-width="0.9" stroke-linejoin="round"/>` +
+    `<polygon points="13.6,18.2 12.2,10.6 19,14.4" fill="#ffffff"/>` +
+    `<polygon points="34.8,20.2 36.6,8.2 26.6,14.2" fill="#121318" stroke="#f5efe3" stroke-width="0.9" stroke-linejoin="round"/>` +
+    `<polygon points="33.4,17.8 34.4,11.6 28.8,14.8" fill="#ffffff"/>` +
+    // Asymmetrical biomorphic black cat head tilted playfully
+    `<path d="M12.2 21.8 C11.4 13.8, 22 11.4, 29.8 13.6 C35.8 15.2, 37.2 22.4, 34.2 27.8 C31.2 32.8, 21.4 33.4, 15.6 29.6 C13 27.8, 12.4 25, 12.2 21.8 Z" fill="#121318" stroke="#f5efe3" stroke-width="0.9"/>` +
+    // Diagonal cubist-surrealist white tuxedo face triangle & forehead wedge
+    `<polygon points="24.2,17.2 15.4,30.2 31.4,29.6" fill="#ffffff"/>` +
+    `<polygon points="23.2,13.2 21.2,16.8 25.8,16.2" fill="#ffffff"/>` +
+    // Hypnotic asymmetrical Miró WHITE & GREEN eyes (large left eye + slightly higher geometric right eye)
+    `<circle cx="18.2" cy="21.4" r="3.6" fill="#ffffff" stroke="#121318" stroke-width="0.8"/>` +
+    `<circle cx="18.5" cy="21.5" r="2.3" fill="#3eb858"/>` +
+    `<path d="M16.9 22.3 A1.9 1.9 0 0 0 20.1 22.3 A1.5 1.1 0 0 1 16.9 22.3 Z" fill="#92f29e"/>` +
+    `<ellipse cx="18.5" cy="21.5" rx="0.72" ry="1.9" fill="#0d0e12"/>` +
+    `<circle cx="17.4" cy="20.4" r="0.8" fill="#ffffff"/>` +
+    `<ellipse cx="29.4" cy="20.2" rx="3.3" ry="2.7" transform="rotate(-12 29.4 20.2)" fill="#ffffff" stroke="#121318" stroke-width="0.8"/>` +
+    `<circle cx="29.2" cy="20.3" r="1.95" fill="#3eb858"/>` +
+    `<path d="M27.8 21 A1.6 1.6 0 0 0 30.6 21 A1.3 0.9 0 0 1 27.8 21 Z" fill="#92f29e"/>` +
+    `<ellipse cx="29.2" cy="20.3" rx="0.65" ry="1.65" fill="#0d0e12"/>` +
+    `<circle cx="28.3" cy="19.4" r="0.7" fill="#ffffff"/>` +
+    // Minimalist Miró red-terracotta triangular nose & calligraphic whisker arcs
+    `<polygon points="22.4,25.2 25.8,24.8 24,27.2" fill="#bc3d32"/>` +
+    `<path d="M21 28.4 L27.2 27.8" stroke="#121318" stroke-width="1" stroke-linecap="round"/>` +
+    `<path d="M13.5 25.6 Q8.5 24.4 5.2 26.2 M14.2 28.2 Q9.5 29.5 6.8 32" fill="none" stroke="#121318" stroke-width="0.95" stroke-linecap="round"/>` +
+    `<path d="M34.2 24.4 Q39 22.5 42.6 24.2 M33.6 27.2 Q38.5 28.2 41.2 30.6" fill="none" stroke="#121318" stroke-width="0.95" stroke-linecap="round"/>` +
+    `<circle cx="5.2" cy="26.2" r="0.9" fill="#bc3d32"/><circle cx="42.6" cy="24.2" r="0.9" fill="#3c6788"/>`,
+
+  // Möbius: Sculpted 3D filled two-faced Möbius ribbon (cerulean sky & terracotta earth) with continuous antique-gilt edges & riding PLÖNK chip.
+  savantMobius:
+    `<path class="savant-art-ground" fill="#1d2733" d="M0 0h48v48H0z"/>` +
+    // Subtle brass celestial rings behind the strip
+    `<circle cx="24" cy="24" r="18" fill="none" stroke="#d6b873" stroke-width="0.6" stroke-dasharray="2 3" opacity="0.35"/>` +
+    // Back pass (shaded underside of the loop receding behind the center twist)
+    `<path fill="#274b6e" stroke="#b8944c" stroke-width="1" d="M6 25 C6 13, 17 11, 24 20 L24 27 C17 19, 12 20, 12 26 Z"/>` +
+    `<path fill="#8a3c25" stroke="#b8944c" stroke-width="1" d="M42 23 C42 35, 31 37, 24 28 L24 21 C31 29, 36 28, 36 22 Z"/>` +
+    // Front swept cerulean-sky ribbon curving from left loop up through the half-twist
+    `<path fill="#5291c9" stroke="#f5dfa0" stroke-width="1.15" stroke-linejoin="round" d="M6 25 C6 36, 17 37, 25 26 C31 18, 36 16, 42 23 C42 14, 32 11, 24 20 C17 28, 12 30, 6 25 Z"/>` +
+    // Specular sky highlight along the cerulean ribbon crest
+    `<path d="M9 30 C13 33, 19 31, 25 24" fill="none" stroke="#b5daf7" stroke-width="1.2" stroke-linecap="round" opacity="0.72"/>` +
+    // Front swept terracotta-earth ribbon emerging from the half-twist around the right loop
+    `<path fill="#c85f3c" stroke="#f5dfa0" stroke-width="1.15" stroke-linejoin="round" d="M42 23 C42 14, 31 12, 23 22 C17 29, 12 31, 6 25 C6 34, 16 36, 24 28 C31 20, 36 18, 42 23 Z" opacity="0.92"/>` +
+    // Sculpted twist-crossing highlight so the half-twist reads cleanly in 3D
+    `<path fill="#5291c9" stroke="#f5dfa0" stroke-width="1.1" d="M6 25 C6 35, 16.5 36.5, 24.5 26.5 L21.5 21.5 C15.5 29, 10.5 30, 6 25 Z"/>` +
+    `<path d="M27 22 C32 17.5, 37 17, 39.5 20.5" fill="none" stroke="#f4b393" stroke-width="1.1" stroke-linecap="round" opacity="0.78"/>` +
+    // Tiny gleaming gilt PLÖNK chip riding the top crest of the band
+    `<circle cx="24" cy="14" r="3.4" fill="#437bb3" stroke="#f5dfa0" stroke-width="1.1"/>` +
+    `<circle cx="24" cy="14" r="1.15" fill="#eef6ff"/>`,
+} satisfies Record<SavantId, string>;
+
+export function hasSavantProfile(id: WorkshopItem): id is SavantId {
+  return Object.hasOwn(SAVANT_ART, id);
 }
 
-/** A pin with a stamp's washer round its foot (STAMP_COLORS in render/palette.ts). */
-function stamped(metal: string): string {
-  return (
-    `<circle cx="24" cy="20" r="12" fill="${metal}" stroke="${INK}" stroke-width="1.5"/>` +
-    `<circle cx="24" cy="20" r="7.4" fill="${PAPER}" stroke="${INK}" stroke-width="1.2"/>` +
-    peg(24, 20, 5)
-  );
+export function savantPortrait(id: SavantId): SVGSVGElement {
+  const portrait = picture(PORTRAITS[id]());
+  portrait.classList.add('savant-portrait');
+  return portrait;
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
 const cache = new Map<WorkshopItem, SVGSVGElement>();
 
+function picture(markup: string): SVGSVGElement {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 48 48');
+  svg.setAttribute('class', 'item-art');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.setAttribute('font-family', "'Alegreya Sans', 'Trebuchet MS', sans-serif");
+  svg.innerHTML = markup;
+  return svg;
+}
+
 /** The picture for an item, as an inline SVG sized by CSS (`.item-art`). */
 export function itemArt(id: WorkshopItem): SVGSVGElement {
   let template = cache.get(id);
   if (!template) {
-    template = document.createElementNS(SVG, 'svg');
-    template.setAttribute('viewBox', '0 0 48 48');
-    template.setAttribute('class', 'item-art');
-    template.setAttribute('aria-hidden', 'true');
-    template.setAttribute('focusable', 'false');
-    template.setAttribute('font-family', "'Alegreya Sans', 'Trebuchet MS', sans-serif");
-    template.innerHTML = ART[id]();
+    template = picture(itemArtMarkup(id));
     cache.set(id, template);
   }
   return template.cloneNode(true) as SVGSVGElement;
@@ -955,5 +1207,5 @@ export function itemArt(id: WorkshopItem): SVGSVGElement {
 
 /** Every item's picture as markup, for checks and contact sheets. */
 export function itemArtMarkup(id: WorkshopItem): string {
-  return ART[id]();
+  return hasSavantProfile(id) ? SAVANT_ART[id] : ART[id]();
 }

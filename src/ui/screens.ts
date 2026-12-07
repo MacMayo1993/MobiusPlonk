@@ -225,6 +225,7 @@ function rulesSection(): HTMLElement {
 
 function catalogItem(id: WorkshopItem, item: { name: string; summary: string; price: number }) {
   const row = el('div', 'codex-row');
+  if (id in PARTS) row.dataset.part = id;
   const text = el('div', 'codex-text');
   const name = el('div', 'codex-name');
   name.append(el('span', '', item.name), el('span', 'codex-price', money(item.price)));
@@ -393,21 +394,34 @@ export interface MintMenuHandlers {
   onTitle(): void;
 }
 
+function pauseDetails(label: string): HTMLDetailsElement {
+  const details = el('details', 'pause-details');
+  const summary = el('summary', '', label);
+  summary.tabIndex = 0;
+  details.append(summary);
+  return details;
+}
+
 /** Behind the Mint's menu button: everything the title screen no longer carries. */
 export function mintMenuBody(stats: readonly StatRow[], handlers: MintMenuHandlers): HTMLElement {
-  const body = el('div', 'modal-body mint-menu-list');
-  const tutorial = button('Tutorial', 'btn btn-wide', () => handlers.onTutorial());
+  const body = el('div', 'modal-body pause');
   const resume = button('Resume', 'btn btn-primary btn-wide', handlers.onResume);
   resume.dataset.autofocus = '';
-  body.append(
-    statGrid(stats),
-    resume,
-    tutorial,
-    button('How to play', 'btn btn-wide', () => handlers.onHelp()),
-    button('Settings', 'btn btn-wide', () => handlers.onSettings()),
-    button('Records', 'btn btn-wide', () => handlers.onRecords()),
-    button('Title screen', 'btn btn-wide', () => handlers.onTitle()),
+  const links = el('div', 'pause-links');
+  links.append(
+    button('Settings', 'btn', handlers.onSettings),
+    button('Records', 'btn', handlers.onRecords),
   );
+  const details = pauseDetails('Mint details');
+  details.append(statGrid(stats));
+  const more = el('div', 'pause-links');
+  more.append(
+    button('Tutorial', 'btn', handlers.onTutorial),
+    button('How to play', 'btn', handlers.onHelp),
+    button('Title screen', 'btn', handlers.onTitle),
+  );
+  details.append(more);
+  body.append(resume, links, details);
   return body;
 }
 
@@ -437,31 +451,11 @@ export interface PauseHandlers {
 export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement {
   const body = el('div', 'modal-body pause');
 
-  const head = el('div', 'pause-head');
-  head.append(
-    el('div', 'pause-kicker', `${info.round} · Seed ${info.seed}`),
-    el('h2', 'pause-hero', 'PAUSED'),
-  );
-
-  if (info.rule) head.append(el('span', 'pause-rule', info.rule));
-
-  // 2-column run telemetry: Cash and Seals, as painted figures.
-  const telemetry = el('div', 'pause-stats');
-  const tile = (label: string, value: string, tone: string): HTMLElement => {
-    const cell = el('div', `pause-stat ${tone}`);
-    cell.append(el('span', 'pause-stat-label', label), el('strong', 'pause-stat-value', value));
-    return cell;
-  };
-  telemetry.append(
-    tile('Cash', money(info.cash), 'is-cash'),
-    tile('Seals', info.seals > 0 ? `+${info.seals}` : '0', 'is-seals'),
-  );
-
-  const resume = button('Resume Run', 'btn pause-resume btn-wide', () => handlers.onResume());
+  const resume = button('Resume', 'btn btn-primary btn-wide', handlers.onResume);
   resume.dataset.autofocus = '';
 
   // Instant utility toggles directly inside Pause (zero extra modal hops).
-  const toggles = el('div', 'pause-toggles');
+  const toggles = el('div', 'pause-links');
   const speedVal = el('strong', 'pause-toggle-val', `${info.speed}×`);
   const speedBtn = button('', 'btn pause-chip pause-toggle', () => {
     const next = handlers.onToggleSpeed();
@@ -476,29 +470,36 @@ export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement
     const on = handlers.onToggleSound();
     soundVal.textContent = on ? 'ON' : 'OFF';
     soundBtn.classList.toggle('is-on', on);
+    soundBtn.setAttribute('aria-pressed', String(on));
   });
   soundBtn.classList.toggle('is-on', info.sound);
+  soundBtn.setAttribute('aria-pressed', String(info.sound));
   soundBtn.append(el('span', '', 'Sound'), soundVal);
   toggles.append(speedBtn, soundBtn);
 
-  const utils = el('div', 'pause-row');
-  utils.append(
-    button('Tutorial', 'btn pause-chip', () => handlers.onTutorial()),
-    button('How to Play', 'btn pause-chip', () => handlers.onHelp()),
-    button('Settings', 'btn pause-chip', () => handlers.onSettings()),
+  toggles.append(
+    button('Settings', 'btn', handlers.onSettings),
+    button('Save to Mint', 'btn', handlers.onMenu),
   );
-
-  const foot = el('div', 'pause-foot');
-  foot.append(
-    button('Save to Mint', 'btn pause-chip pause-save', () => handlers.onMenu()),
-    button('Abandon', 'btn pause-chip pause-abandon', () => handlers.onAbandon()),
+  const details = pauseDetails('Run details');
+  details.append(
+    statGrid([
+      { label: 'Cash', value: money(info.cash) },
+      { label: 'Seals', value: String(info.seals) },
+      { label: 'Seed', value: String(info.seed) },
+    ]),
   );
-
-  const details = el('div', 'pause-run-details');
-  if (handlers.onRelics) details.append(button('Relics', 'btn pause-chip', handlers.onRelics));
-  if (handlers.onReceipt)
-    details.append(button('Last receipt', 'btn pause-chip', handlers.onReceipt));
-  body.append(head, telemetry, resume, toggles, details, utils, foot);
+  if (info.rule) details.append(el('p', 'pause-rule', info.rule));
+  const more = el('div', 'pause-links');
+  if (handlers.onRelics) more.append(button('Relics', 'btn', handlers.onRelics));
+  if (handlers.onReceipt) more.append(button('Last receipt', 'btn', handlers.onReceipt));
+  more.append(
+    button('Tutorial', 'btn', handlers.onTutorial),
+    button('How to play', 'btn', handlers.onHelp),
+    button('Abandon run', 'btn pause-abandon', handlers.onAbandon),
+  );
+  details.append(more);
+  body.append(el('p', 'end-detail', info.round), resume, toggles, details);
   return body;
 }
 
@@ -519,14 +520,8 @@ export interface EndHandlers {
 
 export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
   const body = el('div', `modal-body end end-${model.won ? 'won' : 'lost'}`);
-  if (!model.won) body.append(el('p', 'end-headline', model.headline));
   body.append(el('p', 'end-detail', model.detail));
-  body.append(statGrid(model.stats));
-  if (model.hint) {
-    const hint = el('p', 'end-hint');
-    hint.append(el('strong', '', 'Tip '), model.hint);
-    body.append(hint);
-  }
+  body.append(statGrid(model.won ? model.stats : model.stats.slice(0, 1)));
   const actions = el('div', 'modal-actions end-actions');
   if (model.canEndless) {
     const endless = button('Continue to Endless', 'btn pause-resume btn-wide', () =>
@@ -544,6 +539,14 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
     button('Mint', model.won ? 'btn pause-chip' : 'btn', () => handlers.onMenu()),
   );
   body.append(actions);
+  if (!model.won) {
+    const details = el('details', 'end-breakdown');
+    const summary = el('summary', '', 'Run details');
+    summary.tabIndex = 0;
+    details.append(summary, statGrid(model.stats.slice(1)));
+    if (model.hint) details.append(el('p', 'end-detail', model.hint));
+    body.append(details);
+  }
   return body;
 }
 

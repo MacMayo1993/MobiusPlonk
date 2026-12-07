@@ -85,6 +85,12 @@ function hit(
 describe('orientation parts', () => {
   const { chips, kickSpeed, liftSpeed } = PARTS.chiralBumper.params;
 
+  it('pays $2 for each direct Mint Peg hit on either face', () => {
+    for (const face of [0, 1] as const) {
+      expect(hit('mint', { face })).toMatchObject({ cash: 2, chips: 35 });
+    }
+  });
+
   it('Chiral Bumper kicks cobalt left and vermilion right, whichever way the disc was going', () => {
     // A falling cobalt disc moving right still goes left, lifted a little against its gravity.
     const cobalt = hit('chiralBumper', { face: 0, physicalCrossings: 0, vx: 120, vy: 200 });

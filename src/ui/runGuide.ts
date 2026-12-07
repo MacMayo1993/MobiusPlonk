@@ -1,0 +1,216 @@
+import { button, el } from './dom.ts';
+import { bookMargin } from './bookMargin.ts';
+import { bookInk, narrate, printBookText, tutorialLettering, type BookText } from './narration.ts';
+
+/** The live cabinet becomes the illustration on the open page. */
+export function mountRunGuide(root: HTMLElement, board: HTMLElement, onMint: () => void) {
+  const boardHome = document.createComment('cabinet position');
+  board.after(boardHome);
+  const rail = el('div', 'practice-rail');
+  rail.hidden = true;
+  const panel = el('section', 'run-guide is-cover');
+  const bookName = 'Euclid’s Elements of PLÖNK Geometry';
+  panel.setAttribute('aria-label', bookName);
+  const cover = el('header', 'guide-title-page');
+  const title = el('h1', 'guide-book-title');
+  title.setAttribute('aria-label', bookName);
+  for (const word of ['Euclid’s', 'Elements', 'of', 'PLÖNK Geometry']) {
+    title.append(el('span', '', tutorialLettering(word)));
+  }
+  const compass = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  compass.setAttribute('viewBox', '0 0 210 108');
+  compass.setAttribute('class', 'guide-compass');
+  compass.setAttribute('aria-hidden', 'true');
+  compass.innerHTML =
+    '<g fill="none" stroke="currentColor"><circle cx="80" cy="54" r="46"/><circle cx="126" cy="54" r="46"/><path d="M11 54h188M103 4v99" stroke-dasharray="2 4" opacity=".5"/><path d="m80 54 23-39.84L126 54Z" stroke-width="1.7"/></g><g fill="currentColor"><circle cx="80" cy="54" r="2"/><circle cx="126" cy="54" r="2"/><circle cx="103" cy="14.16" r="2"/></g>';
+  const preface = el('p', 'guide-preface');
+  cover.append(title, compass, preface);
+
+  const plate = el('div', 'guide-plate');
+  plate.append(rail);
+  const runningHead = el('header', 'guide-running-head');
+  runningHead.append(
+    el('span', '', tutorialLettering('Euclid’s Elements')),
+    el('span', '', tutorialLettering('PLÖNK Geometry')),
+  );
+  const leaves = el('div', 'guide-leaves');
+  leaves.setAttribute('aria-label', 'Walkthrough notes');
+  leaves.tabIndex = 0;
+  const notes = el('ol', 'guide-notes');
+  const folio = el('span', 'guide-page-number');
+  leaves.append(folio, notes);
+  let opened = false;
+  let current = -1;
+  let label = '';
+  let action: (() => void) | null = null;
+  let practicePage = false;
+  function turn(index: number) {
+    const previous = notes.children[current];
+    if (previous) {
+      previous.querySelector('.narration-script')?.classList.add('is-written');
+      (previous as HTMLElement).hidden = true;
+    }
+    const entry = notes.children[index] as HTMLElement;
+    entry.hidden = false;
+    entry.classList.toggle('turn-back', index < current);
+    current = index;
+    folio.textContent = 'I · ' + (current + 1);
+    folio.setAttribute('aria-label', 'Book one, page ' + (current + 1));
+    leaves.scrollTop = 0;
+    const reviewing = current < notes.children.length - 1;
+    back.disabled = current <= 0;
+    back.hidden = false;
+    next.hidden = !reviewing && practicePage;
+    next.textContent = tutorialLettering(reviewing ? 'Next page' : label);
+    next.setAttribute('aria-label', reviewing ? 'Next page' : label);
+    next.setAttribute('aria-disabled', String(!reviewing && !action));
+  }
+  function inscribe(heading: BookText, text: BookText) {
+    const entry = el('li');
+    const headingNode = el('h2');
+    printBookText(headingNode, heading);
+    const line = el('p');
+    entry.append(headingNode, line, bookMargin());
+    notes.append(entry);
+    narrate(line, text);
+    turn(notes.children.length - 1);
+  }
+  const back = button('Back', 'btn', () => turn(current - 1));
+  back.hidden = true;
+  const next = button('', 'btn btn-primary', () => {
+    if (current < notes.children.length - 1) {
+      turn(current + 1);
+      return;
+    }
+    if (!action) return;
+    const advance = action;
+    action = null;
+    next.setAttribute('aria-disabled', 'true');
+    if (!opened) {
+      opened = true;
+      panel.classList.remove('is-cover');
+      plate.append(board);
+    }
+    advance();
+  });
+  const actions = el('div', 'run-guide-actions');
+  actions.append(back, next, button(tutorialLettering('Mint'), 'btn', onMint));
+  folio.setAttribute('aria-live', 'polite');
+  notes.setAttribute('aria-live', 'polite');
+  panel.append(cover, runningHead, plate, leaves, actions);
+  root.append(panel);
+  return {
+    rail,
+    next,
+    close() {
+      boardHome.replaceWith(board);
+      panel.remove();
+    },
+    show(heading: BookText, text: BookText, nextLabel: string, advance: () => void) {
+      action = advance;
+      label = nextLabel;
+      practicePage = false;
+      if (opened) inscribe(heading, text);
+      else narrate(preface, text);
+      next.textContent = tutorialLettering(label);
+      next.setAttribute('aria-label', label);
+      next.setAttribute('aria-disabled', 'false');
+    },
+    prompt(heading: BookText, text: BookText) {
+      action = null;
+      practicePage = true;
+      inscribe(heading, text);
+    },
+  };
+}
+
+// Copperplate-style figures for the Mint chapter.
+const bronze = '<circle r="15"/><circle r="12"/><circle r="6"/><circle r="2.5"/>';
+const mintPages = [
+  {
+    title: 'Earn brass',
+    figure: `<path d="M54 18v16l34 29v13h24V63l34-29V18m-92 5h92"/><g transform="translate(76 15) scale(.8)">${bronze}</g><g transform="translate(107 17) scale(.8)">${bronze}</g><path d="M100 79v10" stroke-dasharray="2 3"/><g transform="translate(100 105) scale(.75)">${bronze}</g>`,
+    text: 'Coins drop automatically, earn brass on landing, then cool down.',
+  },
+  {
+    title: 'Buy & merge',
+    figure: `<g transform="translate(53 31)">${bronze}</g><g transform="translate(147 31)">${bronze}</g><path d="m54 51 36 23m56-23-36 23" stroke-dasharray="3 3"/><g transform="translate(100 94)"><circle r="22"/><circle r="18"/><path d="M4-12a12 12 0 1 0 8 16A13 13 0 0 1 4-12Z"/></g>`,
+    text: 'Spend brass to buy coins or merge two of the same tier into one coin of the next tier.',
+  },
+  {
+    title: 'Upgrade your board',
+    figure:
+      '<g><circle cx="58" cy="36" r="6"/><circle cx="100" cy="36" r="6"/><circle cx="142" cy="36" r="6"/><circle cx="58" cy="92" r="6"/><circle cx="100" cy="92" r="6"/><circle cx="142" cy="92" r="6"/><circle cx="79" cy="64" r="6"/><circle cx="121" cy="64" r="15"/><circle cx="121" cy="64" r="12"/><path d="m115 68 6-5 6 5m-12-6 6-5 6 5"/></g>',
+    text: 'Open Upgrades to spend brass. Add a rack slot, speed up the hopper, or choose Upgrade pegs to level a peg on your board.',
+  },
+  {
+    title: 'Earn seals',
+    figure:
+      '<g transform="translate(100 48)"><path d="m-19 24-9 39 15-8 8 13 8-40m6-2 8 39 8-13 14 5-13-39"/><circle r="32"/><circle r="27"/><circle r="23" stroke-dasharray="1 4"/><path d="m0-16 5 11 13 2-10 9 2 13L0 12l-10 7 2-13-10-9 13-2Z"/></g>',
+    text: 'Clear rounds in PLÖNK RUN to earn seals. Spend seals on a Peg Pack in the Avante Carde Shoppe, then pick a peg to install.',
+  },
+] as const;
+
+export function mintIntroBody(payout: number, awayBrass: string | null, onDone: () => void) {
+  const book = el('section', 'run-guide mint-intro');
+  const header = el('header', 'guide-running-head');
+  header.append(
+    el('span', '', tutorialLettering('Euclid’s Elements')),
+    el('span', '', tutorialLettering('Book II · The Mint')),
+  );
+  const reader = el('div', 'mint-reader');
+  reader.tabIndex = 0;
+  reader.dataset.autofocus = '';
+  reader.setAttribute('role', 'region');
+  reader.setAttribute('aria-labelledby', 'mint-chapter-heading');
+  const leaf = el('article', 'mint-leaf');
+  const heading = el('h1');
+  heading.id = 'mint-chapter-heading';
+  const figure = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  figure.setAttribute('viewBox', '0 0 200 120');
+  figure.setAttribute('aria-hidden', 'true');
+  const copy = el('p', 'guide-preface');
+  const record = el('p', 'mint-book-record');
+  printBookText(record, [
+    'Practice drop · ',
+    bookInk('points', `${payout.toLocaleString('en-US')} points`),
+    awayBrass ? `\nAway earnings · +${awayBrass} brass` : '',
+  ]);
+  const margins = mintPages.map(() => bookMargin());
+  leaf.append(heading, figure, copy, record);
+  reader.append(leaf);
+  const actions = el('nav', 'run-guide-actions');
+  actions.setAttribute('aria-label', 'Mint chapter navigation');
+  let index = 0;
+  const back = button('Back', 'btn', () => turn(index - 1));
+  const next = button('Next', 'btn btn-primary', () => turn(index + 1));
+  const done = button(tutorialLettering('Explore Mint'), 'btn', onDone);
+  done.setAttribute('aria-label', 'Explore Mint');
+  const folio = el('span', 'mint-folio');
+  actions.append(folio, back, next, done);
+  book.append(header, reader, actions);
+  function turn(page: number) {
+    leaf.classList.toggle('turn-back', page < index);
+    index = page;
+    const chapter = mintPages[index]!;
+    heading.textContent = tutorialLettering(chapter.title);
+    figure.innerHTML = `<g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">${chapter.figure}</g>`;
+    narrate(copy, chapter.text);
+    leaf.querySelector('.book-margin')?.remove();
+    leaf.append(margins[index]!);
+    leaf.getAnimations().forEach((animation) => {
+      if (animation instanceof CSSAnimation && animation.animationName === 'leaf-turn') {
+        animation.currentTime = 0;
+      }
+    });
+    record.hidden = index !== 0;
+    back.hidden = index === 0;
+    next.hidden = index === mintPages.length - 1;
+    done.classList.toggle('btn-primary', next.hidden);
+    folio.textContent = `${index + 1} / ${mintPages.length}`;
+    reader.scrollTop = 0;
+    reader.focus({ preventScroll: true });
+  }
+  turn(0);
+  return book;
+}

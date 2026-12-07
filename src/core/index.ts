@@ -12,6 +12,7 @@ export * from './content/bosses.ts';
 export * from './facing.ts';
 export * from './content/relics.ts';
 export * from './content/stamps.ts';
+export * from './content/rarity.ts';
 export * from './content/contract.ts';
 export * from './content/aim.ts';
 export * from './content/mint.ts';

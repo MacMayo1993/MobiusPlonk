@@ -1,5 +1,14 @@
-import { RELICS, type RelicDef, type RelicId, type PartId, type StampId } from '../core/index.ts';
-import { itemArt, savantBackArt, type WorkshopItem } from './workshopArt.ts';
+import {
+  itemRarity,
+  RARITY_LABEL,
+  RELICS,
+  type RelicDef,
+  type RelicId,
+  type PartId,
+  type StampId,
+} from '../core/index.ts';
+import { hasSavantProfile, itemArt, type WorkshopItem } from './workshopArt.ts';
+import { savantProfile } from './savantProfile.ts';
 import { button, el, money } from './dom.ts';
 import { pegMark } from './pegMark.ts';
 
@@ -106,12 +115,7 @@ type FaceModel = Pick<
   'id' | 'kind' | 'name' | 'tier' | 'style' | 'shortPerk' | 'edition' | 'editionName'
 >;
 
-function fillCardFront(
-  front: HTMLElement,
-  model: FaceModel,
-  priceBadge?: HTMLElement,
-  art?: SVGSVGElement | null,
-): void {
+function fillCardFront(front: HTMLElement, model: FaceModel, priceBadge?: HTMLElement): void {
   const isSavant = model.tier === 'savant';
   const kind = isSavant ? 'Savant' : KIND_LABEL[model.kind];
   const gloss = el('span', 'card-gloss');
@@ -121,12 +125,14 @@ function fillCardFront(
   const railMirror = el('span', 'joker-rail is-right', kind.toUpperCase());
   railMirror.setAttribute('aria-hidden', 'true');
   const stage = el('span', 'item-stage');
-  stage.append(art ?? itemArt(model.id));
+  stage.append(itemArt(model.id));
   const mark = model.kind === 'part' ? pegMark(model.id, 'peg-mark card-mark') : null;
   if (mark) stage.append(mark);
   if (model.edition && model.editionName) {
     stage.append(el('span', `edition-tag edition-${model.edition}`, model.editionName));
   }
+  const rarity = itemRarity(model.kind, model.id);
+  const rarityBadge = el('span', `card-rarity rarity-${rarity}`, RARITY_LABEL[rarity]);
   if (isSavant) {
     const nameBlock = el('span', 'card-name');
     nameBlock.append(document.createTextNode(model.name));
@@ -138,11 +144,20 @@ function fillCardFront(
     if (model.shortPerk) {
       nameBlock.append(el('span', 'savant-perk item-description', model.shortPerk));
     }
-    front.append(gloss, ...(priceBadge ? [priceBadge] : []), rail, railMirror, stage, nameBlock);
+    front.append(
+      gloss,
+      ...(priceBadge ? [priceBadge] : []),
+      rarityBadge,
+      rail,
+      railMirror,
+      stage,
+      nameBlock,
+    );
   } else {
     front.append(
       gloss,
       ...(priceBadge ? [priceBadge] : []),
+      rarityBadge,
       rail,
       railMirror,
       el('span', 'card-name', model.name),
@@ -152,19 +167,15 @@ function fillCardFront(
 }
 
 /** A display copy of the workshop face for the cabinet slots and their inspection dialog. */
-export function relicShopFace(id: RelicId, reverseArt: boolean): HTMLElement {
+export function relicShopFace(id: RelicId): HTMLElement {
   const def: RelicDef = RELICS[id];
+  const rarity = itemRarity('relic', id);
   const card = el(
     'span',
-    'card card-relic is-joker' + (def.tier === 'savant' ? ' card-savant' : ''),
+    `card card-relic is-joker rarity-${rarity}` + (def.tier === 'savant' ? ' card-savant' : ''),
   );
   const front = el('span', 'card-face card-front');
-  fillCardFront(
-    front,
-    { ...def, id, kind: 'relic' },
-    undefined,
-    reverseArt ? savantBackArt(id) : null,
-  );
+  fillCardFront(front, { ...def, id, kind: 'relic' });
   card.append(front);
   return card;
 }
@@ -179,11 +190,16 @@ function cardTile(
 ): HTMLElement {
   if (!model) return el('div', 'card card-empty is-joker', 'Sold');
   const isSavant = model.tier === 'savant';
+  const rarity = itemRarity(model.kind, model.id);
   const kind = isSavant ? 'Savant' : KIND_LABEL[model.kind];
   const finish = model.edition ?? (model.kind === 'stamp' ? model.id : null);
   const editionClass = finish ? ` has-edition edition-${finish}` : '';
   const savantClass = isSavant ? ' card-savant' : '';
-  const card = el('div', `card card-${model.kind} is-joker${savantClass}${editionClass}`);
+  const card = el(
+    'div',
+    `card card-${model.kind} is-joker rarity-${rarity}${savantClass}${editionClass}`,
+  );
+  if (model.kind === 'part') card.dataset.part = model.id;
   card.style.setProperty('--tilt', TILTS[pos % TILTS.length]!);
   card.classList.toggle('is-unavailable', !model.available);
   card.classList.toggle('is-flipped', flipped);
@@ -216,12 +232,14 @@ function cardTile(
   backHead.append(el('span', 'card-back-title', model.name), closeBtn);
 
   const backBody = el('div', 'card-back-body');
-  const emblem = savantBackArt(model.id);
-  if (emblem) backBody.append(emblem);
   if (model.edition && model.editionName) {
     backBody.append(el('span', `edition-tag edition-${model.edition}`, model.editionName));
   }
-  backBody.append(el('p', 'card-back-summary item-description', model.summary));
+  backBody.append(
+    hasSavantProfile(model.id)
+      ? savantProfile(model.id)
+      : el('p', 'card-back-summary item-description', model.summary),
+  );
 
   const verb = model.price ? 'Acquire' : 'Claim';
   const takeLabel = model.available
