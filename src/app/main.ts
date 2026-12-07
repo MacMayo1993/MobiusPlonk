@@ -114,6 +114,7 @@ import { mountAnnouncer } from '../ui/announce.ts';
 import { button, el, money, score } from '../ui/dom.ts';
 import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
+import { fullscreenOnPlay } from '../ui/mobileFullscreen.ts';
 import { mintIntroBody, mountRunGuide, roundClearPage } from '../ui/runGuide.ts';
 import { bookInk, tutorialLettering } from '../ui/narration.ts';
 import { walkthroughDrop, walkthroughPegs, walkthroughPractice } from './walkthroughDrop.ts';
@@ -125,6 +126,7 @@ import { pegDetails, pegDestinations, pegStats } from '../ui/pegDetails.ts';
 import { pegMark } from '../ui/pegMark.ts';
 import { mountPegInspector } from '../ui/pegInspector.ts';
 import {
+  cardIndexBody,
   contractBody,
   endBody,
   helpBody,
@@ -2372,6 +2374,7 @@ function main(): void {
         onHelp: () => openHelp(),
         onSettings: () => openSettings(),
         onRecords: () => openRecords(),
+        onIndex: () => openCardIndex(),
         onTitle: () => {
           modal.close();
           showMenu();
@@ -2419,6 +2422,8 @@ function main(): void {
           onTutorial: () => openTutorial(),
           onHelp: () => openHelp(),
           onSettings: () => openSettings(),
+          onRecords: () => openRecords(),
+          onIndex: () => openCardIndex(),
           onMenu: () => enterMint(),
           onAbandon: () => void abandon(),
         },
@@ -2467,11 +2472,22 @@ function main(): void {
     });
   }
 
+  function openCardIndex(): void {
+    modals.open({
+      title: 'Card Index',
+      className: 'modal-tall',
+      body: cardIndexBody(),
+    });
+  }
+
   function openRecords(): void {
     modals.open({
       title: 'Records',
       className: 'modal-small',
-      body: recordsBody([...mintRecordRows(mint.state()), ...recordRows(controller.records())]),
+      body: recordsBody(
+        [...mintRecordRows(mint.state()), ...recordRows(controller.records())],
+        () => openCardIndex(),
+      ),
     });
   }
 
@@ -2870,6 +2886,7 @@ function main(): void {
       if (event.target instanceof HTMLButtonElement) return;
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
+        fullscreenOnPlay();
         playFromTitle();
       }
       return;

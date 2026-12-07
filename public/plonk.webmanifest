@@ -1,0 +1,15 @@
+{
+  "name": "PLÖNK",
+  "short_name": "PLÖNK",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#0b0c10",
+  "theme_color": "#0b0c10",
+  "icons": [
+    { "src": "plonk-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "plonk-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

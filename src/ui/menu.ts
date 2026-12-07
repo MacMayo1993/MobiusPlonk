@@ -1,4 +1,5 @@
 import { button, el } from './dom.ts';
+import { fullscreenOnPlay } from './mobileFullscreen.ts';
 
 export interface MenuHandlers {
   onEnter(): void;
@@ -290,6 +291,7 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   const orbitPill = el('div', 'menu-orbit-pill');
   const enter = button('', 'btn menu-enter', () => {
     if (collapsing) return;
+    fullscreenOnPlay();
     if (reducedMotion()) {
       handlers.onEnter();
       return;
