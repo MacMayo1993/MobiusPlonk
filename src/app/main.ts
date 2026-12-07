@@ -288,6 +288,12 @@ function main(): void {
   const frame = cabinetFrame(cabinet);
   const makeDisc = createDiscFactory(cabinet, frame);
   const view = createCabinetView(cabinet, frame, { prefs, makeDisc });
+  const phoneBoard = window.matchMedia(
+    '(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px)',
+  );
+  const sizePegFaces = (): void => view.setPhonePegFaces(phoneBoard.matches);
+  sizePegFaces();
+  phoneBoard.addEventListener('change', sizePegFaces);
   const hopper = createMintHopper(cabinet, frame, makeDisc, (chute) => {
     if (mode !== 'mint' || modals.isOpen() || placingItem()) return;
     sound.unlock();
