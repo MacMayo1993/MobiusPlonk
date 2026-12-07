@@ -220,17 +220,22 @@ body {
   pointer-events: none;
 }
 
-/* The camera fits the board between the HUD bars. Inset that grid in mobile fullscreen
-   so the rails and drop meter clear the screen edges at the default zoom. */
+/* The camera fits the board between the HUD bars. In mobile fullscreen, inset it so the rails
+   and drop meter clear the screen edges at the default zoom. A run insets the board alone: the
+   HUD keeps the full width and sits just below the top edge. */
 @media (pointer: coarse) and (display-mode: fullscreen),
   (pointer: coarse) and (display-mode: standalone) {
-  #app:is([data-screen='game'], [data-screen='mint']):not([data-phase='workshop']) {
+  #app[data-screen='mint'] {
     padding: 3.5dvh 3.5%;
   }
 
-  /* The launch track extends past both rails. Leave space for its 18px marker at each end. */
-  #app[data-screen='game'][data-phase='aiming'] {
-    padding-inline: calc(3.5% + 10px);
+  #app[data-screen='game']:not([data-phase='workshop']) #board {
+    margin: 0 3.5% 3.5dvh;
+  }
+
+  /* The launch track extends past both rails. Leave space for its marker at each end. */
+  #app[data-screen='game'][data-phase='aiming'] #board {
+    margin-inline: calc(3.5% + 11px);
   }
 }
 
@@ -9753,25 +9758,35 @@ body[data-phase='mint'] .bin-label {
   width: min(100%, 820px);
 }
 
-/* Mobile Contract: keep stats on one line above a full-width drop track. */
+/* Mobile Contract: the stats on one line above a full-width drop track. While a PLONK falls,
+   PLONKS × Mult = Payout gets a row of its own between them. #hud-top keeps that row's room
+   while aiming, so the board does not move when a drop starts. */
 @media (max-width: 959px) {
   #app[data-screen='game'][data-phase='aiming'] {
+    --hud-tally-row: 38px;
+    --hud-row-gap: 6px;
     max-width: none;
 
     #hud-top {
-      padding: max(3px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) 3px
-        max(4px, env(safe-area-inset-left));
+      padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+        calc(4px + var(--hud-tally-row) + var(--hud-row-gap)) max(6px, env(safe-area-inset-left));
       gap: 0;
+    }
+
+    #hud-top:has(.meter.is-skip):has(.tally:not([hidden])) {
+      padding-bottom: 4px;
     }
 
     .hud-bridge {
-      gap: 0;
-      padding: 0 4px 3px;
+      gap: 4px;
+      padding: 3px 6px 6px;
     }
 
     .hud-head {
-      flex-wrap: nowrap;
-      gap: 4px;
+      flex-wrap: wrap;
+      column-gap: 5px;
+      row-gap: var(--hud-row-gap);
+      min-height: 44px;
     }
 
     .hud-left,
@@ -9801,11 +9816,19 @@ body[data-phase='mint'] .bin-label {
     }
 
     .hud-quota-text {
+      flex: 1 1 auto;
       min-width: 0;
+      min-height: 38px;
     }
 
     .hud-quota-ink {
       padding-inline: 4px;
+      font-size: 0.92rem;
+    }
+
+    .hud-cash {
+      min-height: 38px;
+      font-size: 0.98rem;
     }
 
     .pips {
@@ -9822,14 +9845,14 @@ body[data-phase='mint'] .bin-label {
     }
 
     .meter {
-      height: 13px;
-      min-height: 13px;
+      height: 16px;
+      min-height: 16px;
       overflow: visible;
     }
 
     .meter-marker {
-      width: 18px;
-      height: 18px;
+      width: 21px;
+      height: 21px;
     }
 
     .meter.is-skip .meter-marker {
@@ -9845,34 +9868,38 @@ body[data-phase='mint'] .bin-label {
     }
 
     .meter-label {
-      font: 600 0.7rem var(--body);
-      letter-spacing: 0;
+      font: 700 0.8rem var(--body);
+      letter-spacing: 0.04em;
     }
 
     .hud-head .tally {
-      order: 1;
-      flex: 1 1 0;
-      width: auto;
+      order: 5;
+      flex: 1 0 100%;
+      justify-content: center;
+      height: var(--hud-tally-row);
       min-width: 0;
-      gap: 2px;
+      gap: 6px;
       white-space: nowrap;
     }
 
-    .tally-cell {
-      min-width: 0;
-      padding: 3px;
+    .hud-head .tally-cell {
+      min-width: 58px;
+      min-height: 0;
+      height: 100%;
+      padding: 0 12px;
     }
 
     .tally-value,
     .tally-op {
-      font: 700 0.76rem/1.1 var(--mono);
+      font: 700 1.08rem/1 var(--mono);
     }
 
     .speed-btn {
-      order: 3;
-      min-width: 40px;
+      order: 4;
+      min-width: 44px;
       height: 44px;
       padding: 0 4px;
+      font-size: 0.86rem;
     }
   }
 }
@@ -9880,23 +9907,15 @@ body[data-phase='mint'] .bin-label {
 @media (max-width: 480px) {
   #app[data-screen='game'][data-phase='aiming'] {
     .hud-head {
-      gap: 3px;
+      column-gap: 3px;
     }
 
     .hud-pause {
       width: 36px;
     }
 
-    /* Use the left side of the Skip bar to keep the live wallet visible on small phones. */
-    .hud-bridge:has(.meter.is-skip) .hud-cash {
-      position: absolute;
-      z-index: 2;
-      left: 10px;
-      bottom: 8px;
-      pointer-events: none;
-      padding: 2px 5px;
-      background: #1d1810;
-      border-radius: 4px;
+    .hud-cash {
+      padding-inline: 7px;
     }
 
     .pips {
@@ -9906,30 +9925,23 @@ body[data-phase='mint'] .bin-label {
     .hud-drop-count {
       display: inline-flex;
       align-items: center;
-      gap: 2px;
-      font: 600 0.72rem var(--mono);
+      gap: 3px;
+      font: 600 0.9rem var(--mono);
     }
 
     .hud-drop-count::before {
       content: '';
-      width: 6px;
-      height: 6px;
+      width: 7px;
+      height: 7px;
       border: 1px solid var(--brass);
       border-radius: 50%;
     }
 
     .hud-quota-ink {
       padding-inline: 2px;
-      font-size: 0.68rem;
+      font-size: 0.86rem;
       word-spacing: -0.22em;
     }
-  }
-}
-
-/* At very narrow widths the round ring carries quota progress during playback. */
-@media (max-width: 389px) {
-  #app[data-screen='game'][data-phase='aiming'] .hud-bridge:has(.meter.is-skip) .hud-quota-text {
-    display: none;
   }
 }
 
@@ -9940,7 +9952,17 @@ body[data-phase='mint'] .bin-label {
 
   #app[data-screen='game'][data-phase='aiming'] .tally.is-long .tally-value::after {
     content: attr(data-short);
-    font-size: 0.72rem;
+    font-size: 1.08rem;
+  }
+}
+
+/* Mobile fullscreen has no browser bar above the HUD: keep it clear of the screen's top edge
+   and rounded corners. (After the Mobile Contract block, which sets the same padding.) */
+@media (pointer: coarse) and (display-mode: fullscreen),
+  (pointer: coarse) and (display-mode: standalone) {
+  #app[data-screen='game'][data-phase='aiming'] #hud-top {
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
   }
 }
 
