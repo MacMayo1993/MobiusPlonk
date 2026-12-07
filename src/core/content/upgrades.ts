@@ -165,13 +165,15 @@ export const CAPSTONES = {
   deadeye: 'Either neighbouring catcher also pays the bullseye.',
   euclidean: 'Add +0.50 mult on a styled hit.',
   surreal: 'Add 40 PLONKS on a styled hit.',
-  abstract: 'Apply an extra ×1.15 mult on a styled hit.',
+  abstract:
+    'First 3 max-rank Abstract hits per drop give an extra ×1.15 mult. Later hits add +0.15.',
   renaissance: 'Earn another $1 on a styled hit.',
   fractal: 'Repeat the first scoring operation once more.',
   minimalist: 'A Minimalist that pays also earns $2.',
   twistedRibbon: 'Crossings pay another +0.50 mult.',
   polarityPolish: 'Plain blue hits also earn +0.15 mult; red hits also earn 8 PLONKS.',
-  brassResonance: 'A resonance hit also multiplies mult by 1.15.',
+  brassResonance:
+    'First 3 resonance triggers per drop give an extra ×1.15 mult. Later triggers add +0.15.',
   pocketMagnet: 'A paying landing collects another $2.',
   twinHopper: 'Launch three PLONKS on the final drop.',
   extraToken: 'Gain two extra drops in later stages.',

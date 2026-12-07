@@ -22,14 +22,12 @@ if (variant === 'compare') {
   );
 } else {
   if (variant !== 'candidate' && variant !== 'baseline') throw Error('Unknown variant');
-  if (variant === 'candidate') {
+  // Compare the old ×4 repeats with the current payout while holding the other rules fixed.
+  if (variant === 'baseline') {
     const simulator = new URL('../../src/core/sim/simulateDrop.ts', import.meta.url).href;
-    const original = "if (bin.effect.kind === 'mult') collector.mulMult(bin.effect.factorMilli);";
-    const replacement = `if (bin.effect.kind === 'mult') {
-      const repeated = binLandCounts.has(slabOffset + index);
-      if (repeated && bin.effect.factorMilli === 4000) collector.addMult(500);
-      else collector.mulMult(bin.effect.factorMilli);
-    }`;
+    const original = 'if (repeatLanding) collector.addMult(REPEAT_BIN_MULT_MILLI);';
+    const replacement =
+      'if (repeatLanding && bin.effect.factorMilli !== 4000) collector.addMult(REPEAT_BIN_MULT_MILLI);';
     registerHooks({
       load(url, context, nextLoad) {
         const result = nextLoad(url, context);
@@ -43,7 +41,7 @@ if (variant === 'compare') {
   }
 
   const { auditAim, auditRun, quotaOf, loadouts } = await import('./fixtures.ts');
-  const { step, TALLY_CAP } = await import('../../src/core/index.ts');
+  const { step, TALLY_CAP, STARTER_CABINET } = await import('../../src/core/index.ts');
   const from = Number(first);
   const samples = Number(count);
   if (!Number.isSafeInteger(from) || from < 0 || !Number.isSafeInteger(samples) || samples < 1)
@@ -70,12 +68,9 @@ if (variant === 'compare') {
         const seen = new Set<string>();
         for (const e of drop.ledger) {
           if (e.kind !== 'bin') continue;
-          const op = e.ops[0];
-          const timesFour =
-            op?.kind === 'mulMult' && (op.factorMilli === 4000 || op.factorMilli === 250);
-          const softened =
-            variant === 'candidate' && op?.kind === 'addMult' && Math.abs(op.milli) === 500;
-          if (!timesFour && !softened) continue;
+          const bins = e.row === 'top' ? STARTER_CABINET.topBins!.bins : STARTER_CABINET.bins;
+          const effect = bins[e.bin]!.effect;
+          if (effect.kind !== 'mult' || effect.factorMilli !== 4000) continue;
           const slab = `${e.row}:${e.bin}`;
           if (seen.has(slab)) repeats++;
           seen.add(slab);

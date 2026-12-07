@@ -32,7 +32,12 @@ import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
 import { PHYSICS } from '../content/physics.ts';
 import { RELICS, type CardStamps, type RelicId } from '../content/relics.ts';
 import { STAMPS, type StampId } from '../content/stamps.ts';
-import { CENTRE_BIN_CROSSING_BONUS, RESOLUTION, TALLY_CAP } from '../content/rules.ts';
+import {
+  CENTRE_BIN_CROSSING_BONUS,
+  REPEAT_BIN_MULT_MILLI,
+  RESOLUTION,
+  TALLY_CAP,
+} from '../content/rules.ts';
 import type { BinRow, DiscTrack, DropResult, Face, LedgerEvent, Scored } from '../events.ts';
 import { defaultFacing, FACING_VECTORS, type Facing } from '../facing.ts';
 import { MILLI, mulMilli } from '../fixed.ts';
@@ -445,14 +450,22 @@ export function simulateDrop(input: DropInput): DropResult {
 
   const liveCount = (): number => discs.reduce((n, d) => n + (d.alive ? 1 : 0), 0);
 
-  function scorePegMotif(stamp: StampId | undefined, collector: Collector): void {
+  const abstractPegs = new Set<number>();
+  const splashedMultipliers = new Set<number>();
+  const capstoneUses = { abstract: 0, brassResonance: 0 };
+
+  function scorePegMotif(stamp: StampId | undefined, collector: Collector, pegId: number): void {
     if (stamp === 'fractal') {
       collector.ops.push(...collector.ops);
       collector.cash *= 2;
     } else if (stamp === 'euclidean') collector.addChips(STAMPS.euclidean.params.chips);
     else if (stamp === 'surreal') collector.addMult(STAMPS.surreal.params.multMilli);
-    else if (stamp === 'abstract') collector.mulMult(STAMPS.abstract.params.factorMilli);
-    else if (stamp === 'renaissance') collector.addCash(STAMPS.renaissance.params.cash);
+    else if (stamp === 'abstract') {
+      const factor = STAMPS.abstract.params.factorMilli;
+      if (abstractPegs.has(pegId)) collector.addMult(factor - MILLI);
+      else collector.mulMult(factor);
+      abstractPegs.add(pegId);
+    } else if (stamp === 'renaissance') collector.addCash(STAMPS.renaissance.params.cash);
   }
 
   function bonus(
@@ -479,7 +492,9 @@ export function simulateDrop(input: DropInput): DropResult {
           break;
         case 'abstract':
         case 'brassResonance':
-          reward.mulMult(1150);
+          capstoneUses[id]++;
+          if (capstoneUses[id] <= 3) reward.mulMult(1150);
+          else reward.addMult(150);
           break;
         case 'renaissance':
           reward.addCash(1);
@@ -655,8 +670,11 @@ export function simulateDrop(input: DropInput): DropResult {
     const slabOffset = row === 'top' ? cab.bins.length : 0;
     house.land(slabOffset + index, disc.id);
     const collector = new Collector();
-    if (bin.effect.kind === 'mult') collector.mulMult(bin.effect.factorMilli);
-    else if (bin.effect.kind === 'chips') collector.addChips(bin.effect.chips);
+    const repeatLanding = binLandCounts.has(slabOffset + index);
+    if (bin.effect.kind === 'mult') {
+      if (repeatLanding) collector.addMult(REPEAT_BIN_MULT_MILLI);
+      else collector.mulMult(bin.effect.factorMilli);
+    } else if (bin.effect.kind === 'chips') collector.addChips(bin.effect.chips);
     else collector.addCash(bin.effect.cash);
     if (bin.centre && disc.physicalCrossings >= 1) {
       collector.addChips(CENTRE_BIN_CROSSING_BONUS.chips);
@@ -738,7 +756,7 @@ export function simulateDrop(input: DropInput): DropResult {
           answer: () => {
             if (seenInBin < 2 || !house.extra(landedSlab, disc.id)) return;
             const symp = new Collector();
-            if (bin.effect.kind === 'mult') symp.mulMult(bin.effect.factorMilli);
+            if (bin.effect.kind === 'mult') symp.addMult(REPEAT_BIN_MULT_MILLI);
             else if (bin.effect.kind === 'chips') symp.addChips(bin.effect.chips);
             else symp.addCash(bin.effect.cash);
             if (input.relicRanks?.sympatheticBins === PLONK_RANK) {
@@ -809,8 +827,13 @@ export function simulateDrop(input: DropInput): DropResult {
             for (const adj of [index - 1, index + 1]) {
               const neighbor = bins[adj];
               if (!neighbor || !house.extra(slabOffset + adj, disc.id)) continue;
-              if (neighbor.effect.kind === 'mult') splash.mulMult(neighbor.effect.factorMilli);
-              else if (neighbor.effect.kind === 'chips') splash.addChips(neighbor.effect.chips);
+              if (neighbor.effect.kind === 'mult') {
+                const slab = slabOffset + adj;
+                if (splashedMultipliers.has(slab))
+                  splash.addMult(neighbor.effect.factorMilli - MILLI);
+                else splash.mulMult(neighbor.effect.factorMilli);
+                splashedMultipliers.add(slab);
+              } else if (neighbor.effect.kind === 'chips') splash.addChips(neighbor.effect.chips);
               else splash.addCash(neighbor.effect.cash);
             }
             if (!splash.empty) relicEvent('savantDali', disc, splash);
@@ -1195,7 +1218,7 @@ export function simulateDrop(input: DropInput): DropResult {
                 stepCol.addMult(mods.base.plainVermilionMultMilli);
               }
               const stamp = hazard ? undefined : input.stamps?.get(p.id);
-              scorePegMotif(stamp, stepCol);
+              scorePegMotif(stamp, stepCol, p.id);
               proofPayments.push({ pegId: p.id, ops: stepCol.ops.length, cash: stepCol.cash });
               proofCollector.ops.push(...stepCol.ops);
               proofCollector.cash += stepCol.cash;
@@ -1515,7 +1538,7 @@ export function simulateDrop(input: DropInput): DropResult {
     // The peg's stamp, asleep under a hazard, goes last, so its share of the contact is the tail of
     // its ops (the receipt relies on this): one op, or for Fractal a repeat of all of them.
     const stamp = hazard || dry ? undefined : input.stamps?.get(peg.id);
-    scorePegMotif(stamp, collector);
+    scorePegMotif(stamp, collector, peg.id);
     touched.add(peg.id);
     if (!passed) disc.routePegs.push(peg);
     const miroLink =
@@ -2347,7 +2370,9 @@ export function simulateDrop(input: DropInput): DropResult {
   };
   const galtonCloses = (disc: Disc): void => {
     const reward = new Collector();
-    reward.mulMult(galtonCenterChips * MILLI);
+    reward.mulMult(
+      Math.min(galtonCenterChips, RELICS.savantGalton.params.maxClosingFactor) * MILLI,
+    );
     relicEvent('savantGalton', disc, reward, true, { galtonClosing: true });
   };
   /** Galton's closing multiplier goes before his own edition, so Fractal repeats it. */

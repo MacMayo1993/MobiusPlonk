@@ -7,7 +7,7 @@
  * Bump whenever a change alters outcomes for the same seed and inputs (physics, scoring, RNG,
  * content numbers). Saves and Night Mint calibrations record the version they were made under.
  */
-export const RULES_VERSION = '0.37.0';
+export const RULES_VERSION = '0.38.0';
 
 /**
  * Per-drop ceilings before Looking Glass and round tax. Mult is stored in thousandths.
@@ -28,6 +28,9 @@ export const SEAM_CROSSING = {
   chips: 15,
   multMilli: 250,
 } as const;
+
+/** A multiplier slab that has already received a chip adds this much mult on a repeat. */
+export const REPEAT_BIN_MULT_MILLI = 500;
 
 /** Bonus from either centre bin when the landing disc has physically crossed. */
 export const CENTRE_BIN_CROSSING_BONUS = {

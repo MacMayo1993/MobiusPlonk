@@ -245,7 +245,7 @@ function steps(colours: TutorialColours): Step[] {
       figure: () =>
         shelf([
           { id: 'euclidean', caption: '+30 PLONKS on every hit' },
-          { id: 'abstract', caption: '×1.25 mult on every hit' },
+          { id: 'abstract', caption: '×1.25 first hit, then +0.25 mult' },
           { id: 'minimalist', caption: 'Pays when PLONKS go round it' },
         ]),
     },

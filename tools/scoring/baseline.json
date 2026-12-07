@@ -1,11 +1,11 @@
 {
-  "commit": "372d4e54a5ad963c9b3fb4ec4f334c840628038b",
-  "rules": "0.37.0",
+  "parentCommit": "d6230527c6eebd9e7630c2d323edc7bce203f245",
+  "rules": "0.38.0",
   "fixtures": [
     {
       "loadout": "fresh",
       "seed": 5,
-      "save": "d9eee5dcf217f370229ab6e7e16a856b3af6b484e910f8b81629ac0efcf5afce",
+      "save": "102ad9aab9bfcc1fb7aa49b493e7a308b80c4a12956a6cf93f3c171e6c0a7374",
       "drops": [
         {
           "at": 669,
@@ -40,7 +40,7 @@
     {
       "loadout": "midgame",
       "seed": 21,
-      "save": "08fda8111d44e111e19e93723fb5dc086f250b510ece2db02af8cd40c643add1",
+      "save": "daad65fc2569f345fb1242d9e6931a10d8f41dbb64e94d511309a3e679f219db",
       "drops": [
         {
           "at": 369,
@@ -61,7 +61,7 @@
     {
       "loadout": "mint",
       "seed": 48,
-      "save": "1d1fd2320c020fbbbb8c542fc45fb83061170b9d660813d5e8226ce71e20e3e6",
+      "save": "49f5af5eb877c7c44dd178c2f35644d897cf9624ff1df6b358c08a7445ef1a73",
       "drops": [
         {
           "at": 807,
@@ -73,93 +73,93 @@
         {
           "at": 611,
           "outcome": "stage",
-          "payout": 651390,
+          "payout": 420196,
           "cash": 32,
-          "replay": "db674ca2bfd7616e1d60909a195cf8d9d444e79878af470ab804ae26a2067d88"
+          "replay": "2e35c23e10087d1660b48e5908ee1cc5c4a0339663fd03ec21f0d6573a23fd29"
         },
         {
           "at": 356,
           "outcome": "stage",
-          "payout": 3093111,
+          "payout": 415596,
           "cash": 89,
-          "replay": "75922b7cd5a09aece23c5ea602a367406727b9ce56f23b846b89953bbdab680d"
+          "replay": "84a788cd9be131b15d4deb96ade75d29ef197d250f470ed6eb91f904097f6d94"
         },
         {
           "at": 140,
           "outcome": "continue",
           "payout": 118,
           "cash": 3,
-          "replay": "7425151b0e8d32fa2119efa29b6c4e384ab53e85e2a8d52dd8cee68083bc8d21"
+          "replay": "838f1ec59fc24f8e8cc74d1ea17d7745e227683c655eda592160bd2caf0a418d"
         }
       ]
     },
     {
       "loadout": "stack",
       "seed": 77,
-      "save": "064c25319f9316e46c3dd67c8fc6c7fe503a365b75d47897ea1257cd5e2a03db",
+      "save": "5f3f9fb8f9c1d0a6298da802b9af64470b8d07da9d5200290ffb1c7bb1aec231",
       "drops": [
         {
           "at": 866,
           "outcome": "stage",
-          "payout": 412046,
+          "payout": 36914,
           "cash": 0,
-          "replay": "6deac27c154a8b177a6e8a6e9451717089045a6153e5435cf0f57d9e16f67d2b"
+          "replay": "deb65786abc74c9695e2673278ffedb329f70731ab445f9840c9fcf1408d7a37"
         },
         {
           "at": 103,
           "outcome": "continue",
           "payout": 25313,
           "cash": 2,
-          "replay": "47d5c7b9bc34084940be410f7bb02359925c422ef3b5b64ca1af3b42701e7fed"
+          "replay": "a82e4fb4d1687afea5c8e22d3d613c2aa16da8d8f541b6fc89350bb708bf34e9"
         },
         {
           "at": 788,
           "outcome": "stage",
-          "payout": 2828206,
+          "payout": 364971,
           "cash": 8,
-          "replay": "55fb9e84258e436c4d1ebc3787208db0b9a3fdcd5fc0ea359f0c701036e87c84"
+          "replay": "a455ebc371f7d8f7091b3ecf603227ea28320b19fec2058d9105f5426b1cfb0e"
         },
         {
           "at": 284,
           "outcome": "continue",
           "payout": 16310,
           "cash": 9,
-          "replay": "f2ab44b1aa01de171c75894b8a68f6e33706ffababc7f9e6fa94b05b725386ed"
+          "replay": "28f54731d16d83b6c8faded3694d131c92592a3d78ecfd5ba699fffdc11ab292"
         }
       ]
     },
     {
       "loadout": "stack",
       "seed": 1027,
-      "save": "59b7cf628a22cf30408790601a6a68a1ef00965c3281ab2a28512c3009d8c7e6",
+      "save": "066e0f8d50c11160218d9383f389bdad4368559b5dcefa7e18e5cd6b2fb8283c",
       "drops": [
         {
           "at": 705,
           "outcome": "continue",
-          "payout": 920,
+          "payout": 328,
           "cash": 10,
-          "replay": "2760fe32fec17222220a730e620102589bf46e9b1acd0f915a5f1ca5e834a725"
+          "replay": "964c0c228b9a5a085b3de11775f1cc3e559e0053c72caa3651307a527a840e09"
         },
         {
           "at": 256,
           "outcome": "stage",
-          "payout": 2017868,
+          "payout": 1423396,
           "cash": 9,
-          "replay": "2e4b239c8a60dbc60935e761be7c1f2fd4a9bbc5cec43c7d8ac968121be29d24"
+          "replay": "56565a93fcc4066dd261941a850cbda5de7feb29053a7a7d1a2601863e701995"
         },
         {
           "at": 216,
           "outcome": "continue",
-          "payout": 1220,
+          "payout": 930,
           "cash": 25,
-          "replay": "c4e3d8dac0473679be66d52f11bf95c389dd653419f36871e7c7ad452ed8e2f4"
+          "replay": "eb7aec9e2e85d6aae1e1eef41099bf7f93383e1867ca876901bcdb2abb3aa614"
         },
         {
           "at": 166,
-          "outcome": "stage",
-          "payout": 192473,
+          "outcome": "continue",
+          "payout": 12980,
           "cash": 0,
-          "replay": "f18b234128e1b149fb3e65f523daeded9981da699ca9e8dee662738663c7da08"
+          "replay": "059cfd7744c3efe5d61a5eea53c71cbe36660727a2189bc6c6168ca3ab18adfc"
         }
       ]
     }
