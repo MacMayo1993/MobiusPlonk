@@ -420,7 +420,7 @@ function place(state: RunState, target: number | RelicId): StepResult {
       const blocked = cardStampBlock(state.relics, state.cardStamps, target, pending.stamp);
       if (blocked) return reject(state, blocked);
     } else {
-      if (pending.stamp === 'negative') return reject(state, 'Negative needs a gallery card');
+      if (pending.stamp === 'negative') return reject(state, 'Annex needs a gallery card');
       if (!buildPegs(cabinet)[target]) return reject(state, 'No peg there');
     }
     if (pending.price > state.cash) return reject(state, 'Not enough cash');

@@ -181,7 +181,7 @@ describe('multiplying parts', () => {
     expect(hit('glassPeg', {}, { random: () => 0.1 }).calls).toEqual(['shatter']);
   });
 
-  it('Dusk Lamp triples the last drop; Fuse Peg burns out after three drops', () => {
+  it('Curfew Lamp triples the last drop; Fuse Peg burns out after three drops', () => {
     expect(hit('duskLamp', {}, { lastDrop: true }).factors).toEqual([3000]);
     expect(hit('duskLamp').chips).toBe(10);
     const after = PART_BEHAVIOURS.fusePeg.afterDrop!;

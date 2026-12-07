@@ -79,7 +79,7 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
   mobiusKnot: { requirement: 'Reach 10+ total rail crossings in one Contract.' },
   antipode: { requirement: 'Score 2,500+ on a red-face landing.' },
   glassPeg: { requirement: 'Reach ×8.0 multiplier in a single drop.' },
-  duskLamp: { requirement: 'Clear a Showdown stage on the very last drop.' },
+  duskLamp: { requirement: 'Clear a Closing stage on the very last drop.' },
   fusePeg: { requirement: 'Clear 3 stages in a row with 1 drop to spare.' },
   crucible: { requirement: 'Replace 3 installed parts in a single Contract.' },
   twoFacedPeg: { requirement: 'Score both blue and red hits on the same peg in one drop.' },

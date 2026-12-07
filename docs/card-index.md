@@ -19,8 +19,8 @@ Base effects and prices in run cash. Relics and Savants hang in a gallery that b
 | Chiral Bumper    | Uncommon |    $5 | Direct hit → +25 chips. Blue kicks left, red right.                                                                       |
 | Climber          | Uncommon |    $5 | Rising hit → +0.15 mult per row climbed.                                                                                  |
 | Crucible         | Rare     |    $6 | Round clear → melt the part on its left. Each $ of its price permanently adds +12 chips and +0.10 mult per hit.           |
+| Curfew Lamp      | Rare     |    $6 | Hit on last drop → ×3 mult. Earlier drops → +10 chips.                                                                    |
 | Debt Collector   | Uncommon |    $5 | Hit → +0.20 mult plus stack. Permanently gains +0.15 mult whenever a negachip or Rust/Leech takes score.                  |
-| Dusk Lamp        | Rare     |    $6 | Hit on last drop → ×3 mult. Earlier drops → +10 chips.                                                                    |
 | Echo Chamber     | Rare     |    $6 | Hit → +10 chips. The next part hit scores twice.                                                                          |
 | Ember Peg        | Uncommon |    $5 | Hit → +0.20 mult plus heat. Hit this drop → +0.10 heat; miss → −0.30.                                                     |
 | Escrow Peg       | Uncommon |    $5 | Hit → bank 15 chips. Opposite face → collect the pot, including this hit.                                                 |
@@ -124,10 +124,10 @@ Base effects and prices in run cash. Relics and Savants hang in a gallery that b
 
 | Stamp     | Rarity   | Price | On a peg                                                              | On a gallery card                                          |
 | --------- | -------- | ----: | --------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Annex     | Rare     |    $9 | —                                                                     | Opens a seventh gallery frame while held. One per gallery. |
 | Echo Seal | Uncommon |    $4 | The peg scores twice, part and all.                                   | Repeat this card’s first scored bonus once at settlement.  |
 | Foil      | Common   |    $3 | +30 chips every time the peg is hit.                                  | +30 chips per drop.                                        |
 | Gilt      | Rare     |    $5 | Multiplier ×1.25 every time the peg is hit.                           | ×1.25 mult per drop.                                       |
 | Gold Leaf | Common   |    $3 | +$1 every time the peg is hit.                                        | +$1 per drop.                                              |
 | Lacquer   | Common   |    $3 | +0.40 multiplier every time the peg is hit.                           | +0.40 mult per drop.                                       |
-| Negative  | Rare     |    $9 | —                                                                     | Opens a seventh gallery frame while held. One per gallery. |
 | Steel     | Uncommon |    $4 | Multiplier ×1.2 at the end of every drop that does not touch the peg. | ×1.20 mult if this card had no scored bonus this drop.     |

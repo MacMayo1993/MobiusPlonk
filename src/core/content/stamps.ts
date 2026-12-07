@@ -15,7 +15,7 @@ export interface StampDef {
 
 export const STAMPS = {
   negative: {
-    name: 'Negative',
+    name: 'Annex',
     price: 9,
     summary: 'Card only. Opens a seventh gallery frame while held.',
     params: {},

@@ -171,7 +171,7 @@ export interface MintState {
   readonly stampLevel: number;
   readonly skins: readonly MintSkin[];
   readonly skin: MintSkin | null;
-  /** Both timed vouchers use this expiry. Earlier saves only had Double Discs. */
+  /** Both timed boosts use this expiry. Earlier saves only had Double Discs. */
   readonly doubleUntil: number;
   readonly boostKind?: MintBoost;
   /** An opened Peg Pack waiting for the player to pick 1 of 3 (or skip). */
@@ -401,7 +401,7 @@ export function dropBrass(
   return Math.max(1, roundHalfUp(mulMilli(seam, bonusMilli) / MINT.pointsPerBrass));
 }
 
-/** A launch locks in its voucher for both the live estimate and banked payout. */
+/** A launch locks in its boost for both the live estimate and banked payout. */
 export function launchBrass(
   state: MintState,
   payout: number,

@@ -322,9 +322,9 @@ export function cardStampBlock(
   if (!owned.includes(id)) return 'Card not owned';
   if (stamps[id] === stamp) return 'Already stamped';
   if (stamp === 'negative' && galleryCapacity(stamps) > GALLERY_SLOTS)
-    return 'Negative already fitted';
+    return 'Annex already fitted';
   if (stamps[id] === 'negative' && owned.length > GALLERY_SLOTS)
-    return 'Sell a card before replacing Negative';
+    return 'Sell a card before replacing Annex';
   return undefined;
 }
 export function relicPurchaseBlock(
