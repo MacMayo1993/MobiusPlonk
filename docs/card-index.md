@@ -1,8 +1,8 @@
 # PLÖNK card index
 
-Base effects and prices in run cash. Relics and Savants hang in a gallery that blue PLONKS read left to right and red PLONKS read right to left; a card’s frame decides when it answers. A bundled stamp can change an offer’s price. Epic cards are lavender and Legendary cards are orange.
+Base effects and prices in run cash. Relics and Savants hang in a gallery that blue PLONKS read left to right and red PLONKS read right to left; a card’s frame decides when it answers. A bundled motif can change an offer’s price. Epic cards are lavender and Legendary cards are orange.
 
-[Peg cards (51)](#peg-cards) · [Relics (29)](#relics) · [Savants (8)](#savants) · [Special PLONKS (8)](#special-plonks) · [Stamps (7)](#stamps)
+[Peg cards (51)](#peg-cards) · [Relics (29)](#relics) · [Savants (8)](#savants) · [Special PLONKS (8)](#special-plonks) · [Motifs (7)](#motifs)
 
 ## Peg cards
 
@@ -36,7 +36,7 @@ Base effects and prices in run cash. Relics and Savants hang in a gallery that b
 | Mint Peg         | Common   |    $4 | Each direct hit pays $2 and adds 35 PLONKS.                                                                                |
 | Mirror Peg       | Rare     |    $6 | Hit → copy the mirrored part with the opposite face. No copy → +5 PLONKS.                                                  |
 | Möbius Knot      | Epic     |    $7 | Hit → ×1.25 mult per prior rail crossing, up to 3. No crossing → +10 PLONKS.                                               |
-| Monolith         | Epic     |    $7 | Starts at ×1.0 mult. Permanently gains +×0.15 each time you install, upgrade, or stamp a peg.                              |
+| Monolith         | Epic     |    $7 | Starts at ×1.0 mult. Permanently gains +×0.15 each time you install, upgrade, or add a motif to a peg.                     |
 | Odd Peg          | Common   |    $4 | Odd-numbered contact → +30 PLONKS.                                                                                         |
 | One-Sided Peg    | Uncommon |    $5 | Blue passes through → +40 PLONKS. Red bounces → +0.60 mult.                                                                |
 | Ouroboros        | Epic     |    $7 | Starts at ×1.0 mult. Permanently gains +×0.10 for every 5 physical rail crossings across the run.                          |
@@ -120,11 +120,11 @@ Base effects and prices in run cash. Relics and Savants hang in a gallery that b
 | Switchback  | Uncommon |    $4 | First peg kicks toward the nearer rail. Cross and land for +0.75 mult.               |
 | Washer      | Uncommon |    $4 | Passes straight through the first peg and collects its contact reward.               |
 
-## Stamps
+## Motifs
 
-Each stamp is a style of art or mathematics and pays the way that school sees the board.
+Each Motif card is a style of art or mathematics and pays the way that school sees the board.
 
-| Stamp         | Rarity   | Price | On a peg                                                                                     | On a gallery card                                                              |
+| Motif         | Rarity   | Price | On a peg                                                                                     | On a gallery card                                                              |
 | ------------- | -------- | ----: | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | Abstract      | Rare     |    $5 | ×1.35 mult on a hit while the peg is bare; ×1.15 if a part is on it.                         | ×1.25 mult per drop.                                                           |
 | Euclidean     | Common   |    $3 | +40 PLONKS on a hit while the PLONK has never crossed a rail; +20 once it has.               | +40 PLONKS per drop if no PLONK crossed a rail; +20 if one did.                |

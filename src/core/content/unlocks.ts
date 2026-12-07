@@ -101,12 +101,12 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
   deadeye: { requirement: 'Hit the gold Crit torus 3 times in a single Contract.' },
 
   // --- Stamps ---
-  euclidean: { starter: true, requirement: 'Base stamp — unlocked from the start.' },
-  surreal: { starter: true, requirement: 'Base stamp — unlocked from the start.' },
+  euclidean: { starter: true, requirement: 'Base motif — unlocked from the start.' },
+  surreal: { starter: true, requirement: 'Base motif — unlocked from the start.' },
   minimalist: { requirement: 'Clear Round 3.' },
   renaissance: { requirement: 'Earn $30 total cash in a single Contract.' },
   abstract: { requirement: 'Score 3,000+ in a single drop.' },
-  fractal: { requirement: 'Stamp 3 pegs in a single Contract.' },
+  fractal: { requirement: 'Give 3 pegs a motif in a single Contract.' },
   nonEuclidean: { requirement: 'Win a Contract with a full 6-slot Relic gallery.' },
 
   // --- Relics (Common) ---

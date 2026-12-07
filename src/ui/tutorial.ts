@@ -240,8 +240,8 @@ function steps(colours: TutorialColours): Step[] {
         ]),
     },
     {
-      title: 'Stamps',
-      text: 'Stamp any peg with a style of art or mathematics. It stays when you swap the part.',
+      title: 'Motifs',
+      text: 'Give any peg a motif: a style of art or mathematics. It stays when you swap the part.',
       figure: () =>
         shelf([
           { id: 'euclidean', caption: '+40 PLONKS before the twist' },

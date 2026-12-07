@@ -13,7 +13,7 @@
 1. [Core Physics: The Möbius Band & Polarity](#1-core-physics-the-möbius-band--polarity)
 2. [The Drop Bar: Crit Torus & Non-Orientable Dead Zones](#2-the-drop-bar-crit-torus--non-orientable-dead-zones)
 3. [PLÖNK RUN: 10-Round Contracts, Bosses, Hazards & Receipts](#3-plönk-run-10-round-contracts-bosses-hazards--receipts)
-4. [The Workshop: 51 Peg Parts, Stacking Pegs, PLONKS, Stamps & PLONK Upgrades](#4-the-workshop-51-peg-parts-stacking-pegs-plonks-stamps--plonk-upgrades)
+4. [The Workshop: 51 Peg Parts, Stacking Pegs, PLONKS, Motifs & PLONK Upgrades](#4-the-workshop-51-peg-parts-stacking-pegs-plonks-motifs--plonk-upgrades)
 5. [The Gallery Vitrine: 29 Relics & 8 Legendary Savants](#5-the-gallery-vitrine-29-relics--8-legendary-savants)
 6. [Card Index & Unlock Progression](#6-card-index--unlock-progression)
 7. [The Mint: Idle PLONK-Dropper & Merging](#7-the-mint-idle-plonk-dropper--merging)
@@ -74,36 +74,36 @@ Every round is divided into three stages; your score resets to `0` at the start 
 
 ### Drop Receipt & Contribution Breakdown
 
-After any drop, open the **Receipt** button below the HUD to inspect the exact deterministic ledger broken down by source (`Plain pegs`, installed `Parts`, `Bins`, `Seam crossings`, `Relics`, and `Stamps`), along with your biggest catcher hit before and after.
+After any drop, open the **Receipt** button below the HUD to inspect the exact deterministic ledger broken down by source (`Plain pegs`, installed `Parts`, `Bins`, `Seam crossings`, `Relics`, and `Motifs`), along with your biggest catcher hit before and after.
 
 ![Drop Receipt — deterministic score breakdown showing Plain pegs (+184 PLONKS, 23 hits) and Bins (+40 PLONKS, 1 hit) totaling 224 × 1.00 = 224.](docs/screenshots/08-drop-receipt.png)
 
 ---
 
-## 4. The Workshop: 51 Peg Parts, Stacking Pegs, PLONKS, Stamps & PLONK Upgrades
+## 4. The Workshop: 51 Peg Parts, Stacking Pegs, PLONKS, Motifs & PLONK Upgrades
 
-Between rounds, the Workshop lets you **draft 1 free part**, **buy up to 2 items** from a unified rerollable shelf (Parts, Relics, Special PLONKS, Stamps, and pre-stamped Edition cards), relocate or rotate installed parts (like **Vane Magnets**), and **Undo** purchases before leaving.
+Between rounds, the Workshop lets you **draft 1 free part**, **buy up to 2 items** from a unified rerollable shelf (Parts, Relics, Special PLONKS, Motif cards, and parts that arrive with a motif), relocate or rotate installed parts (like **Vane Magnets**), and **Undo** purchases before leaving.
 
 ### Peg Part Archetypes (51 Parts)
 
 - **Routing & Physics:** _Seam Magnet_, _Vane Magnet_, _Black Hole_, _Wormhole Pair_, _Stitch Pair_, _Turnstile_, _Spring Cup_, _Inverter Gate_, _Brass Bumper_, _Chiral Bumper_, _Ballast_.
 - **Polarity, Copiers & Multipliers:** _Parity Amplifier_, _Möbius Knot_, _Antipode_, _Glass Peg_ (×2 with 1-in-6 shatter risk), _Two-Faced Peg_, _Echo Chamber_, _Relay_, _Tracing Peg_, _Mirror Peg_, _Quotient Peg_ (inverts adjacent Rust/Leech into payouts and blocks Rift corruption), _Shadow Peg_ (×2 on dark PLONKS).
 - **Permanent Stackers:**
-  - **Monolith** _(Epic)_ — Starts at `×1.0` mult; permanently gains `+×0.15` every time you install, stamp, or upgrade any peg in the Workshop.
+  - **Monolith** _(Epic)_ — Starts at `×1.0` mult; permanently gains `+×0.15` every time you install, upgrade, or add a motif to any peg in the Workshop.
   - **Ouroboros** _(Epic)_ — Starts at `×1.0` mult; permanently gains `+×0.10` for every 5 physical Möbius rail crossings across the run.
   - **Bellows** _(Uncommon)_ — Permanently gains `+12 PLONKS` whenever two PLONKS collide anywhere on the board.
   - **Debt Collector** _(Uncommon)_ — Permanently gains `+0.15 mult` whenever a nega-PLONK or a Rust/Leech hazard takes score.
   - **Pendulum Weight** _(Common)_ — Every peg struck afterward by that PLONK permanently gains `+4 PLONKS` stored on that peg.
   - Plus **Abacus Peg** (banks `+3` PLONKS per prior contact), **Tally Peg** (blue grows, red resets), **Ember Peg** (heats on hit, cools on miss), **Lantern** (distinct bins), **Crucible** (melts the part to its left on round clear), **Jackpot Peg** (permanently upgrades the nearest blue bottom bin by `+10`), and **Scaling Core**.
 
-### Special PLONKS (8) & Stamps (7)
+### Special PLONKS (8) & Motifs (7)
 
 - **Special PLONKS:** Single-drop loaded PLONKS including _Carbon Copy_, _Flywheel_, _Washer_, _Loaded Die_, _Split PLONK (Seam Twin)_, _Switchback_, _Honeycomb_, and _Deadeye_.
-- **Stamps:** Styles of art and mathematics struck onto pegs or gallery cards, each paying the way its school sees the board — _Euclidean_ (straight paths pay more), _Surreal_ (the reverse of a plain peg), _Abstract_ (bare pegs multiply most), _Renaissance_ (cash, doubled for PLONKS reborn through the twist), _Fractal_ (scores again at half, then quarter size), _Minimalist_ (pays for being left untouched), and the `$9` **Non-Euclidean** stamp, which opens a **7th Relic gallery frame** while held.
+- **Motifs:** Styles of art and mathematics set on pegs or gallery cards, each paying the way its school sees the board — _Euclidean_ (straight paths pay more), _Surreal_ (the reverse of a plain peg), _Abstract_ (bare pegs multiply most), _Renaissance_ (cash, doubled for PLONKS reborn through the twist), _Fractal_ (scores again at half, then quarter size), _Minimalist_ (pays for being left untouched), and the `$9` **Non-Euclidean** stamp, which opens a **7th Relic gallery frame** while held. One motif per peg; it stays when the part changes.
 
 ### Individual Card Upgrades & PLONK Rank
 
-Every installed peg, stamp, standard relic, and loaded PLONK has a 3-step upgrade ladder:
+Every installed peg, motif, standard relic, and loaded PLONK has a 3-step upgrade ladder:
 
 | Target                  | Upgrade Costs (Ranks 1 → 2 → 3) |
 | ----------------------- | ------------------------------- |
@@ -117,7 +117,7 @@ Reaching **Rank 3** unlocks that card's signature **PLONK** capstone ability (fo
 
 ## 5. The Gallery Vitrine: 29 Relics & 8 Legendary Savants
 
-Above the cabinet sits a 6-frame glass **Gallery Vitrine** (expandable to 7 with a Non-Euclidean stamp) holding passive **Relics** and **Legendary Savants**. A blue PLONK reads the gallery left to right and a red PLONK right to left, so the order you hang cards in matters; rearrange them between drops by dragging, long-pressing to swap, or with Enter and Shift+arrows:
+Above the cabinet sits a 6-frame glass **Gallery Vitrine** (expandable to 7 with a Non-Euclidean motif) holding passive **Relics** and **Legendary Savants**. A blue PLONK reads the gallery left to right and a red PLONK right to left, so the order you hang cards in matters; rearrange them between drops by dragging, long-pressing to swap, or with Enter and Shift+arrows:
 
 - **29 Standard Relics:** Span economy, aim-bar mastery (_Steady Hand_, _Gilded Notch_), red-face launches (_Antipode Launcher_, _Pendulum Drop_, _Solar Inversion_), portal & crossing chains (_Twisted Ribbon_, _Euclid's Chord_, _Klein Loop_, _Aperture Shift_), copy generation (_Twin Hopper_, _Gold-Notch Mitosis_, _Prism Cascade_, _Bin Echo_, _Ghost Reel_), multi-chip payoffs (_Billiard Resonance_, _Chorus Effect_, _Sympathetic Bins_), and position in the reading order (_Frontispiece_, _Colophon_, _Hinge_, _Ditto Mark_).
 - **8 Legendary Savants:**
@@ -138,7 +138,7 @@ Above the cabinet sits a 6-frame glass **Gallery Vitrine** (expandable to 7 with
 
 Open **Pause (`‖` / `Esc`) → Card Index** (or **Records → Card Index**) from either the Mint or a Contract run to browse all **103 cards** in a collection grid:
 
-- Filter by category (**All Cards**, **Parts**, **Relics**, **PLONKS**, **Stamps**) and rarity (**All**, **Base**, **Common**, **Uncommon**, **Rare**, **Epic**, **Legendary**).
+- Filter by category (**All Cards**, **Parts**, **Relics**, **PLONKS**, **Motifs**) and rarity (**All**, **Base**, **Common**, **Uncommon**, **Rare**, **Epic**, **Legendary**).
 - Every card lists its base price, full rule text, and progression unlock rule — from **Base Cards** unlocked on Run 1 up through Contract win conditions and Legendary Savant mastery feats.
 - All 103 cards are currently kept open (`Beta · Open`) for beta testing while preserving the full unlock roadmap.
 
@@ -164,7 +164,7 @@ Spend **Seals** earned from clearing a Contract round’s Closing stage in the *
 
 - **Mint Board Exhibition:** Install permanent or 5-run parts directly onto your Mint board.
 - **Peg Pack:** Draft new peg parts to expand your Mint build.
-- **Patronage & Stamps:** Unlock meta-upgrades and special stamp editions.
+- **Patronage & Stamps:** Unlock meta-upgrades: the PLONK stamp (more brass per drop) and timed boosts.
 - **Atelier PLONK Finishes:** Unlock visual finishes (_Aurora_, _Porcelain_) for your Mint PLONKS.
 
 ![Avante Carde Shoppe — seal shop showing Mint Board Exhibition, Peg Pack, Patronage & Stamps, and Atelier PLONK Finishes.](docs/screenshots/03-avante-carde-shoppe.png)

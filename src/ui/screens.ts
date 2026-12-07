@@ -396,7 +396,7 @@ function allStampEntries(): IndexEntry[] {
   return STAMP_IDS.map((id) => ({
     id,
     kind: 'stamp',
-    kindLabel: 'Stamp',
+    kindLabel: 'Motif',
     name: STAMPS[id].name,
     summary:
       id === 'nonEuclidean'
@@ -506,11 +506,11 @@ export function helpBody(colours: CodexColours): HTMLElement {
         build: () => catalogSection(allPartEntries()),
       },
       {
-        label: 'Stamps',
+        label: 'Motifs',
         build: () =>
           catalogSection(
             allStampEntries(),
-            'Stamps are struck onto pegs in the workshop shop. One per peg; they stay when parts change, and sleep under a hazard.',
+            'Motif cards set a style of art or mathematics on a peg or a gallery card. Buy them in the workshop shop. One per peg; they stay when parts change, and sleep under a hazard.',
           ),
       },
       {
@@ -556,11 +556,11 @@ export function cardIndexBody(): HTMLElement {
       { label: 'Relics', build: () => catalogSection(allRelicEntries()) },
       { label: 'PLONKS', build: () => catalogSection(allDiscEntries()) },
       {
-        label: 'Stamps',
+        label: 'Motifs',
         build: () =>
           catalogSection(
             allStampEntries(),
-            'Stamps are struck onto pegs in the workshop shop. One per peg; they stay when parts change, and sleep under a hazard.',
+            'Motif cards set a style of art or mathematics on a peg or a gallery card. Buy them in the workshop shop. One per peg; they stay when parts change, and sleep under a hazard.',
           ),
       },
     ]),

@@ -721,7 +721,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
     case 'buyStamp': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
       const stamp = workshop.shopStamps?.[command.index];
-      if (!stamp) return reject(state, 'No such stamp');
+      if (!stamp) return reject(state, 'No such motif');
       if (
         stamp === 'nonEuclidean' &&
         !state.relics.some((id) => !cardStampBlock(state.relics, state.cardStamps, id, stamp))

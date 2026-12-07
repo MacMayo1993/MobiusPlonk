@@ -414,7 +414,7 @@ screens the workshop sits beside the board instead of below it.
 `sound.ts` synthesises everything with oscillators and filtered noise, driven by ledger events
 as they play: pentatonic plucks pitched by peg and panned to it, a two-note seam phrase that
 travels from the exit rail to the entry rail, a bin clack, coins for cash, a struck-bar ring for
-a Steel stamp, a down-and-up glide for a Wormhole warp, a crack and scattered shards for a Glass
+a Minimalist motif, a down-and-up glide for a Wormhole warp, a crack and scattered shards for a Glass
 Peg, and a ticket punch on settlement (GDD §8), plus UI cues. Every voice plays in one shared
 room: a convolution reverb whose impulse is generated at start-up (stereo noise that decays and
 darkens), so it costs no download and a fixed amount of work however busy the drop. Each voice

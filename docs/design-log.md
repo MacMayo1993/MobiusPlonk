@@ -6,6 +6,10 @@ two disagree.
 
 ## 2026-12-07
 
+### Stamps are Motif cards
+
+On screen the stamps are now Motif cards, or motifs: “give a peg a motif”, the Motifs tab in the card index, “Includes the Abstract motif”. The word fits styles of art and mathematics better than a rubber stamp or a seal. Code keeps `stamp` (`StampId`, `STAMPS`, `cardStamps`), so saves are untouched. The Mint's PLONK stamp, a die that strikes more brass into each PLONK, keeps its name and its Patronage & Stamps shelf, since it is not a card. No rule changes.
+
 ### Stamps become styles of art and mathematics (rules 0.36.0)
 
 Each stamp is now a school of art or mathematics and pays the way that school sees the board, reading faces, crossings, parts and neighbours instead of paying a flat amount. Prices and rarities are unchanged.

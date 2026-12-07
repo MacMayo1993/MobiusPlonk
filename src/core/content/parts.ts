@@ -401,7 +401,7 @@ export const PARTS = {
     price: 7,
     rarity: 'rare',
     summary:
-      'Starts at ×1.0 mult. Permanently gains +×0.15 each time you install, upgrade, or stamp a peg.',
+      'Starts at ×1.0 mult. Permanently gains +×0.15 each time you install, upgrade, or add a motif to a peg.',
     params: { baseChips: 10, gainMilli: 150 },
   },
   ouroboros: {

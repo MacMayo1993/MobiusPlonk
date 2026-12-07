@@ -322,7 +322,7 @@ export function cardStampBlock(
   stamp: StampId,
 ): string | undefined {
   if (!owned.includes(id)) return 'Card not owned';
-  if (stamps[id] === stamp) return 'Already stamped';
+  if (stamps[id] === stamp) return 'Already has that motif';
   if (stamp === 'nonEuclidean' && galleryCapacity(stamps) > GALLERY_SLOTS)
     return 'Non-Euclidean already fitted';
   if (stamps[id] === 'nonEuclidean' && owned.length > GALLERY_SLOTS)

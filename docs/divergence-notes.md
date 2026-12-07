@@ -21,7 +21,7 @@ design-log entry before the rules change.
 - **PLONKS.** The score and the thing you drop are both PLONKS: "+20 PLONKS", "the last PLONK to
   land". Chips, points, discs and coins are gone from the screen. `addChips`, `disc` and the
   other identifiers keep their names for now.
-- **Stamps are styles of art and mathematics** (rules 0.36.0). Each pays the way its school
+- **Stamps are Motif cards, styles of art and mathematics** (rules 0.36.0). Each pays the way its school
   sees the board: Euclidean pays more on a PLONK that has never crossed a rail, Surreal is a
   plain peg reversed, Abstract multiplies most on a bare peg, Renaissance pays more for a red
   PLONK reborn through the twist, Fractal repeats the peg at half and quarter size, Minimalist
@@ -45,7 +45,7 @@ Options, in order of how far they move:
 A side effect to watch: a part's top rank is also called **PLONK** ("PLONK card", "PLONKed"), so
 the word now names the piece, the score and the rank.
 
-## 2. Stamps (mostly resolved)
+## 2. Motifs, formerly stamps (mostly resolved)
 
 | Style         | Effect                                                   | Balatro it replaced           |
 | ------------- | -------------------------------------------------------- | ----------------------------- |
@@ -59,7 +59,7 @@ the word now names the piece, the score and the rank.
 
 Each style now reads the board (faces, crossings, parts, neighbours) rather than paying a flat
 amount, so none matches its old Balatro counterpart. What is left: Non-Euclidean's effect is
-still one more slot, Abstract is still a per-hit ×mult, and shop parts arriving pre-stamped
+still one more slot, Abstract is still a per-hit ×mult, and shop parts arriving with a motif
 still mirror editioned jokers in the shop.
 
 ## 3. Cards that echo specific jokers
@@ -68,7 +68,7 @@ still mirror editioned jokers in the shop.
 | -------------- | ------------------------------------------ | ----------------------------------------- |
 | Curfew Lamp    | ×3 mult on the last drop                   | Acrobat (×3 on final hand); was Dusk Lamp |
 | Sugar Peg      | +120 PLONKS, loses 15 per drop, dissolves  | Ice Cream (+100 chips, −5 per hand)       |
-| Monolith       | Gains ×0.15 each install, upgrade or stamp | Hologram (gains ×0.25 per card added)     |
+| Monolith       | Gains ×0.15 each install, upgrade or motif | Hologram (gains ×0.25 per card added)     |
 | Ledger Peg     | +4 PLONKS per $ held                       | Bull (+2 chips per $)                     |
 | Glass Peg      | ×2 mult, 1 in 6 to shatter                 | Glass card (×2 mult, 1 in 4 to break)     |
 | Even / Odd Peg | Pays on even / odd contacts                | Even Steven / Odd Todd                    |
@@ -113,6 +113,6 @@ are generic card-game furniture and read less like Balatro than the items above.
 
 1. ~~Rename Negative, Dusk Lamp, the stage names and Salon Vouchers.~~ Done.
 2. Decide the score words (item 1). This touches every card's text, so do it once.
-3. Redesign stamps around faces and crossings (item 2), with a rules bump.
+3. ~~Redesign stamps around faces and crossings (item 2), with a rules bump.~~ Done as Motifs in rules 0.36.0.
 4. Change the triggers of Curfew Lamp, Sugar Peg, Monolith and Ledger Peg (item 3).
 5. Revisit clear pay and rerolls (item 4) with `npm run balance`.

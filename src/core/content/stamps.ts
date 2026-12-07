@@ -1,10 +1,10 @@
 /**
- * Stamps: a style struck onto a peg or a gallery card, bought in the workshop shop. Each is a
- * school of art or mathematics, and pays the way that school sees the board. Parts are the
- * machine's engine; styles change how the pegs themselves pay, plain or not. One style per peg
- * (a new one replaces the old). A style on a peg the house plants a hazard on sleeps for that
- * round: the hazard wins. Data only; behaviour is in sim/simulateDrop.ts. Multipliers are in
- * thousandths.
+ * Stamps (Motif cards on screen): a style set on a peg or a gallery card, bought in the workshop
+ * shop. Each is a school of art or mathematics, and pays the way that school sees the board.
+ * Parts are the machine's engine; styles change how the pegs themselves pay, plain or not. One
+ * style per peg (a new one replaces the old). A style on a peg the house plants a hazard on
+ * sleeps for that round: the hazard wins. Data only; behaviour is in sim/simulateDrop.ts.
+ * Multipliers are in thousandths.
  */
 
 export interface StampDef {

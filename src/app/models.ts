@@ -220,7 +220,7 @@ function partCard(
     kind: 'part',
     id,
     name: part.name,
-    summary: ed ? `${part.summary} Includes ${ed.name} seal: ${ed.summary}` : part.summary,
+    summary: ed ? `${part.summary} Includes the ${ed.name} motif: ${ed.summary}` : part.summary,
     price,
     available: note === undefined && short === undefined,
     ...((note ?? short) !== undefined ? { note: (note ?? short)! } : {}),
@@ -431,7 +431,7 @@ export function workshopModel(
       id: stamp,
       name: STAMPS[stamp].name,
       colour: css(STAMP_COLORS[stamp]),
-      priceLabel: `${money(price)}, paid when struck`,
+      priceLabel: `${money(price)}, paid when applied`,
       hint:
         stamp === 'nonEuclidean'
           ? 'Tap an owned gallery card.'
@@ -453,7 +453,7 @@ export function workshopModel(
           ? 'Tap a peg to link it to its mirror.'
           : 'Tap a peg. Gold replaces a part.';
     const stampHint = stamp
-      ? ` Also strikes ${STAMPS[stamp].name} onto the ${part === 'stitchPair' || part === 'wormholePair' ? 'pegs' : 'peg'}.`
+      ? ` Also gives the ${part === 'stitchPair' || part === 'wormholePair' ? 'pegs' : 'peg'} the ${STAMPS[stamp].name} motif.`
       : '';
     placing = {
       id: part,
@@ -526,7 +526,7 @@ const BOSS_HINTS: Record<Exclude<BossId, 'auditor'>, string> = {
   customsHouse: 'Watch the toll notches. The opposite rail always pays.',
   seamstress:
     'Dead Seam zeroes crossings: build PLONKS and multiplier on parts and bins before round 5.',
-  blank: 'Dull Steel halves plain pegs: more parts, and stamps on the pegs PLONKS hit most.',
+  blank: 'Dull Steel halves plain pegs: more parts, and motifs on the pegs PLONKS hit most.',
   leechKing:
     'Double Drain doubles every hazard. A Quotient Peg turns hazards beside it into gains.',
   tyrant: 'Red Sweep crowds the meter: a Steady Hand slows it and a Gilded Notch widens the gold.',

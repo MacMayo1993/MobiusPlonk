@@ -42,7 +42,7 @@ export const BOSSES = {
   blank: {
     name: 'Dull Steel',
     label: 'Plain pegs pay half',
-    summary: 'Plain pegs score half. Your parts, stamps, seams and bins carry the round.',
+    summary: 'Plain pegs score half. Your parts, motifs, seams and bins carry the round.',
     // What a plain peg keeps of its chips and multiplier, in thousandths.
     params: { plainMilli: 500 },
   },

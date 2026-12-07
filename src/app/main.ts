@@ -673,7 +673,7 @@ function main(): void {
       pegInspector.show({
         name: `${def.name} Peg`,
         colour: css(hex),
-        tag: 'Seal',
+        tag: 'Motif',
         summary: def.summary,
         stamp,
         stampName: def.name,
@@ -1514,7 +1514,7 @@ function main(): void {
           brightness: 3,
         });
       }
-      status = `${STAMPS[pending.stamp].name} struck on row ${pegs[pegId]!.row + 1}.`;
+      status = `${STAMPS[pending.stamp].name} motif applied on row ${pegs[pegId]!.row + 1}.`;
       render();
       return;
     }
