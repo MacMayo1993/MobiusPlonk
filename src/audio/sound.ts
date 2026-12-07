@@ -472,7 +472,16 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
             pan: panFor(x),
             wet: 0.12,
           });
-          tone(110, { type: 'sine', duration: 0.18, gain: 0.2, pan: panFor(x), wet: 0.12 });
+          // A short body note under the glass clack. Multiplier and jackpot slabs ring lower.
+          const heavy = bin[event.bin]?.effect.kind === 'mult' || !!event.jackpotCollected;
+          tone(heavy ? 148 : 190, {
+            type: 'sine',
+            glideTo: heavy ? 74 : 110,
+            duration: heavy ? 0.18 : 0.1,
+            gain: 0.18,
+            pan: panFor(x),
+            wet: 0.12,
+          });
           if (event.cash > 0) coin(0.05, panFor(x));
           break;
         }

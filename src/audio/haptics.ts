@@ -1,95 +1,87 @@
-import type { LedgerEvent, MeterZoneKind } from '../core/index.ts';
+import type { Cabinet, LedgerEvent, MeterZoneKind } from '../core/index.ts';
 
-/**
- * Phone vibration for a Contract drop, driven by ledger events like the sound beside it: a tap
- * for each peg strike, a heavier one for a part, a hard double knock for a hazard, a double
- * for a seam crossing, a long fade when a Rift ejects a disc, a thud for a landing. Uses the Vibration API, which Android
- * browsers have and iOS Safari does not; where it is missing every call does nothing. Browsers
- * only vibrate after the player has touched the page, which a drop always follows.
- *
- * Strikes are throttled: a busy drop would otherwise hold the motor on, and one long buzz reads
- * as nothing.
- */
 export interface Haptics {
   event(event: LedgerEvent): void;
-  /** The drop meter's verdict at launch. */
   launch(zone: MeterZoneKind | null): void;
-  /** Stop any vibration now (a skip, leaving the screen). */
   stop(): void;
 }
 
-export interface HapticsPrefs {
-  readonly haptics: boolean;
-}
+// Browsers replace an in-flight vibration with the next request. A landing can interrupt a
+// peg tap, but a crowd of contacts must leave the landing's second pulse and a quiet gap.
+const PRIORITY = { peg: 0, feature: 1, seam: 2, landing: 3 } as const;
+const QUIET_MS = 55;
 
-/** Shortest gap between two strike taps, in milliseconds. */
-const STRIKE_GAP_MS = 55;
+export function createHaptics(cabinet: Cabinet, prefs: { readonly haptics: boolean }): Haptics {
+  let busyUntil = -Infinity;
+  let priority = -1;
 
-export function createHaptics(prefs: HapticsPrefs): Haptics {
-  const vibrate = (pattern: number | number[]): void => {
-    if (!prefs.haptics || typeof navigator.vibrate !== 'function') return;
-    try {
-      navigator.vibrate(pattern);
-    } catch {
-      // Some browsers throw when vibration is blocked; it is only ever a flourish.
-    }
-  };
-  let lastStrike = -Infinity;
-  const strike = (ms: number): void => {
+  function pulse(pattern: number | number[], nextPriority: number): void {
+    if (!prefs.haptics || document.hidden || typeof navigator.vibrate !== 'function') return;
     const now = performance.now();
-    if (now - lastStrike < STRIKE_GAP_MS) return;
-    lastStrike = now;
-    vibrate(ms);
-  };
+    if (now < busyUntil && nextPriority <= priority) return;
+    try {
+      if (!navigator.vibrate(pattern)) return;
+      const duration = typeof pattern === 'number' ? pattern : pattern.reduce((a, b) => a + b, 0);
+      busyUntil = now + duration + QUIET_MS;
+      priority = nextPriority;
+    } catch {
+      // Embedded pages can expose the API but deny access to the motor.
+    }
+  }
 
   return {
     event(event) {
       switch (event.kind) {
         case 'contact':
-          if (event.hazard) {
-            // A hazard: a hard double knock that cuts through the strikes.
-            lastStrike = performance.now() + 80;
-            vibrate([40, 30, 40]);
-          } else if (!event.passed) {
-            strike(event.part ? 22 : 9);
-          }
+          if (event.passed) break;
+          if (event.hazard) pulse([28, 24, 16], PRIORITY.feature);
+          else if (event.stamp === 'renaissance' && event.cash > 0)
+            pulse([9, 20, 9], PRIORITY.feature);
+          else if (event.echoed || event.stamp === 'fractal') pulse([14, 26, 10], PRIORITY.feature);
+          else pulse(event.part ? 20 : 9, PRIORITY.peg);
           break;
         case 'fling':
-          strike(35);
-          break;
-        case 'eject':
-          lastStrike = performance.now() + 300;
-          vibrate([20, 20, 30, 20, 220]);
-          break;
-        case 'shatter':
-          // The glass breaking: a crack and a scatter.
-          lastStrike = performance.now() + 100;
-          vibrate([30, 25, 12, 15, 12]);
-          break;
         case 'split':
         case 'stitchRelease':
-          strike(28);
+          pulse([10, 18, 22], PRIORITY.feature);
+          break;
+        case 'eject':
+          pulse([14, 18, 25, 20, 55], PRIORITY.seam);
+          break;
+        case 'shatter':
+          pulse([21, 18, 10, 16, 7], PRIORITY.seam);
           break;
         case 'cross':
-          lastStrike = performance.now() + 120;
-          vibrate([35, 50, 45]);
+          pulse([18, 34, 32], PRIORITY.seam);
           break;
-        case 'bin':
-          lastStrike = performance.now();
-          vibrate(30);
+        case 'bin': {
+          const bins = event.row === 'top' ? cabinet.topBins?.bins : cabinet.bins;
+          const effect = bins?.[event.bin]?.effect.kind;
+          if (event.jackpotCollected) pulse([32, 30, 12, 22, 12], PRIORITY.landing);
+          else if (effect === 'mult') pulse([36, 26, 15], PRIORITY.landing);
+          else if (effect === 'cash') pulse([15, 22, 15], PRIORITY.landing);
+          else pulse(32, PRIORITY.landing);
           break;
-        default:
-          break;
+        }
       }
     },
     launch(zone) {
-      lastStrike = performance.now() + 150;
-      if (zone === 'crit') vibrate([20, 40, 20, 40, 60]);
-      else if (zone === 'red' || zone === 'void') vibrate(180);
-      else vibrate(12);
+      // Always acknowledge a new accepted drop, even immediately after the previous catch.
+      busyUntil = -Infinity;
+      if (zone === 'crit') pulse([12, 22, 12, 22, 32], PRIORITY.seam);
+      else if (zone === 'red' || zone === 'void') pulse([43, 24, 12], PRIORITY.seam);
+      else pulse(14, PRIORITY.feature);
     },
     stop() {
-      vibrate(0);
+      if (performance.now() < busyUntil) {
+        try {
+          navigator.vibrate?.(0);
+        } catch {
+          // The browser may have revoked access when the page lost focus.
+        }
+      }
+      busyUntil = -Infinity;
+      priority = -1;
     },
   };
 }

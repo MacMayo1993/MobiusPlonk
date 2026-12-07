@@ -265,6 +265,7 @@ function main(): void {
     prefs.flashes = settings.flashes;
     prefs.sound = settings.sound;
     prefs.volume = settings.volume;
+    if (prefs.haptics && !settings.haptics) haptics.stop();
     prefs.haptics = settings.haptics;
     document.documentElement.dataset.motion = prefs.reducedMotion ? 'reduced' : 'full';
     if (playing === 'run') playback.setSpeed(settings.speed);
@@ -492,7 +493,7 @@ function main(): void {
     prefs,
   });
   const sound = createSound(cabinet, prefs);
-  const haptics = createHaptics(prefs);
+  const haptics = createHaptics(cabinet, prefs);
   const mint = createMintController(randomU32);
   const controller = createController(mint);
 
@@ -1383,11 +1384,11 @@ function main(): void {
   }
 
   function skip(): void {
+    haptics.stop();
     if (playing === 'none') return;
     skipping = true;
     playback.skip();
     skipping = false;
-    haptics.stop();
     director.reset();
   }
 
@@ -2450,6 +2451,7 @@ function main(): void {
 
   function openPause(): void {
     if (mode !== 'game' || pauseModal || !shown) return;
+    haptics.stop();
     paused = true;
     const activeRound = shown.workshop?.nextRound ?? shown.round;
     const cleared = shown.workshop ? shown.round : Math.max(0, shown.round - 1);
@@ -2999,6 +3001,7 @@ function main(): void {
     }
   });
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) haptics.stop();
     if (document.hidden && mode === 'game' && !modals.isOpen()) openPause();
     if (mode === 'mint') {
       if (document.hidden) markSeen();
@@ -3006,6 +3009,7 @@ function main(): void {
     }
   });
   window.addEventListener('pagehide', () => {
+    haptics.stop();
     if (mode === 'mint') markSeen();
   });
   motionQuery.addEventListener('change', applySettings);

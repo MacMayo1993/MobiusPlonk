@@ -122,7 +122,7 @@ export function settingsBody(
     volumeRow,
     toggle(
       'Vibration',
-      'Taps on peg strikes, crossings and landings, on phones that support it',
+      'Feel peg taps, seam crossings and catcher impacts on supported devices',
       current.haptics,
       (haptics) => set({ haptics }),
     ),

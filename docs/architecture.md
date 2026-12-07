@@ -424,11 +424,7 @@ does not compile until it is given a sound or a deliberate silence. It has a voi
 starts on the first user gesture, and reads the sound and volume settings live. Demo drops
 behind the menu are silent. Music is still to do.
 
-`haptics.ts` vibrates the phone during a Contract drop through the Vibration API (Android
-browsers; iOS Safari has none, and there it does nothing): a short tap per peg strike and a
-heavier one for a part, throttled so a busy drop stays a rhythm rather than one long buzz, a
-double pulse for a seam crossing, a thud for a landing, a crack for a shattered Glass Peg, and
-a pattern for a crit or a negadisc at launch. The Vibration setting turns it off. Mint drops and demo drops never vibrate.
+`haptics.ts` uses the browser’s Vibration API for player launches and Contract playback. Gold and echoed hits have double taps. Cash, multiplier, chip and jackpot catches have distinct rhythms. Higher-priority events can interrupt a light tap. Each pattern reserves a quiet gap in real time, including at higher playback speeds. Skip, pause, leaving the page and turning Vibration off cancel an active pattern. The catcher face recoils locally on impact when full motion is enabled. Mint and demo drops leave the motor idle.
 
 ## 6. `app/`
 
