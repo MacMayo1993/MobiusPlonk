@@ -32,9 +32,44 @@ export function plantHazards(
     (peg) => peg.row >= HAZARD_PLAN.firstRow && !taken.has(peg.id),
   );
   const shuffled = rng.shuffle(open);
-  const sockets = shuffled.slice(0, count);
+  const planted: HazardPlacement[] = [];
+  const used = new Set<HazardId>();
+  function plant(kind: HazardId): boolean {
+    // Keep the second pan free of another hazard, although it can carry an installed part.
+    const mirror = (p: (typeof open)[number]) => p.id + cabinet.rows[p.row]!.count - 1 - 2 * p.col;
+    const eligible = shuffled.filter((p) => !taken.has(p.id));
+    let peg = eligible[0];
+    if (kind === 'counterweight') {
+      peg = eligible
+        .filter((p) => mirror(p) !== p.id && !planted.some((h) => h.pegId === mirror(p)))
+        .sort(
+          (a, b) =>
+            Math.abs(a.x - cabinet.width / 2) - Math.abs(b.x - cabinet.width / 2) ||
+            Math.abs(a.row - (cabinet.rows.length - 1) / 2) -
+              Math.abs(b.row - (cabinet.rows.length - 1) / 2),
+        )[0];
+    } else if (kind === 'toll') {
+      peg = eligible.find((p) => p.col === 0 || p.col === cabinet.rows[p.row]!.count - 1);
+    } else if (kind === 'shutter') {
+      peg = eligible.find(
+        (p) =>
+          p.row === cabinet.rows.length - 1 || (cabinet.topBins && p.row === HAZARD_PLAN.firstRow),
+      );
+    }
+    if (!peg) return false;
+    if (kind === 'counterweight') taken.add(mirror(peg));
+    taken.add(peg.id);
+    used.add(kind);
+    planted.push({ pegId: peg.id, hazard: kind });
+    return true;
+  }
+  if (boss === 'customsHouse') {
+    plant('toll');
+    plant('counterweight');
+  }
+
   let rifts = 0;
-  const planted = sockets.map((peg) => {
+  while (planted.length < count) {
     // Weighted draw; once the Rifts are used up, a Rift draw becomes the next kind along.
     const total = HAZARD_IDS.reduce((sum, id) => sum + HAZARD_PLAN.weights[id], 0);
     let roll = rng.int(total);
@@ -47,9 +82,10 @@ export function plantHazards(
       }
     }
     if (hazard === 'rift' && rifts++ >= HAZARD_PLAN.maxRifts) hazard = 'rustPeg';
-    return { pegId: peg.id, hazard };
-  });
-  for (const peg of shuffled.slice(count, count + extra))
-    planted.push({ pegId: peg.id, hazard: 'leechPeg' });
+    if (used.has(hazard) && hazard !== 'rustPeg' && hazard !== 'leechPeg' && hazard !== 'rift')
+      hazard = 'rustPeg';
+    if (!plant(hazard) && !plant('rustPeg')) break;
+  }
+  for (let i = 0; i < extra; i++) plant('leechPeg');
   return planted.sort((a, b) => a.pegId - b.pegId);
 }

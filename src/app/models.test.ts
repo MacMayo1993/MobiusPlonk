@@ -32,7 +32,7 @@ import {
 function inWorkshop(): RunState {
   for (let seed = 1; seed < 200; seed++) {
     let s = startContract(seed);
-    while (s.phase === 'aiming') s = step(s, { type: 'launch', at: 0 }).state;
+    while (s.phase === 'aiming') s = step(s, { type: 'launch', at: 500 }).state;
     if (s.phase === 'workshop') return s;
   }
   throw new Error('No seed cleared round one');

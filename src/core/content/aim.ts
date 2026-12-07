@@ -9,10 +9,13 @@ export const AIM = {
   /** Meter positions run from 0 (left) to `span` (right). */
   span: 1000,
   /**
-   * The launch line stops this far inside each rail, in cabinet units, so the outer disc of
-   * a three-disc drop still clears the rail.
+   * Extends past each brass rail so the drop bar's two ends sit directly over the curved Möbius
+   * side tunnels (the black Non-Orientable Dead Zones), while the safe interior spans rail-to-rail
+   * over the Galton board.
    */
-  inset: 40,
+  inset: -45,
+  /** Width of each rail-edge black Non-Orientable Zone (in thousandths of the launch line). */
+  nonOrientableWidth: 75,
   /** One pass from rail to rail at normal speed, in milliseconds. */
   sweepMs: 1500,
   /** Width of the crit notch. */

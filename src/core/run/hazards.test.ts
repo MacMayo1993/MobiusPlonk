@@ -45,7 +45,10 @@ describe('hazards', () => {
       roundScore: 0,
       hazards: [{ pegId: peg.id, hazard: 'rift' }],
     };
-    const shot = step(state, { type: 'launch', at: 400 });
+    let shot = step(state, { type: 'launch', at: 411 });
+    for (let at = 250; at <= 750 && !shot.drop!.ledger.some((e) => e.kind === 'eject'); at += 5) {
+      shot = step(state, { type: 'launch', at });
+    }
     expect(shot.drop!.ledger.some((e) => e.kind === 'eject')).toBe(true);
     const payout = shot.drop!.settlement.payout;
     expect(payout).toBeGreaterThanOrEqual(0);

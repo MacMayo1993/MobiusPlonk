@@ -85,6 +85,7 @@ import { CASE_FRONT, createCabinetView } from '../render/cabinetView.ts';
 import { boardPageProjection } from '../render/boardPage.ts';
 import { cabinetFrame } from '../render/coords.ts';
 import { createDirector } from '../render/director.ts';
+import { createHouseMarks } from '../render/fx/houseMarks.ts';
 import { createGalleryVitrine } from '../render/galleryVitrine.ts';
 import { createMintHopper, HOPPER_HEIGHT } from '../render/mintHopper.ts';
 import { createFlights } from '../render/flights.ts';
@@ -363,7 +364,9 @@ function main(): void {
     fitHeight: frame.worldHeight + 0.4,
     prefs,
   });
+  const houseMarks = createHouseMarks(cabinet, pegs, frame);
   stage.scene.add(
+    houseMarks.root,
     hopper.root,
     vitrine.root,
     motes.root,
@@ -375,6 +378,7 @@ function main(): void {
   );
   const screen = mountScreenFlash(document.body, prefs);
   const director = createDirector({
+    vitrine,
     cabinet,
     frame,
     view,
@@ -541,7 +545,7 @@ function main(): void {
       const def = HAZARDS[hazard];
       const hex = HAZARD_COLORS[hazard];
       let summary: string = def.summary;
-      if (shown && hazard !== 'rift') {
+      if (shown && (hazard === 'rustPeg' || hazard === 'leechPeg')) {
         const factor =
           roundInfo(shown.round, shown.seed).boss === 'leechKing'
             ? BOSSES.leechKing.params.factor
@@ -762,8 +766,11 @@ function main(): void {
       extrasKey = extras;
       view.setFacing(facing);
       view.setHazards(hazards);
+      houseMarks.set(hazards);
+      houseMarks.reset(run?.boardMemory?.hazardStacks);
     }
     const memory = run?.boardMemory;
+    if (playing !== 'run') houseMarks.reset(memory?.hazardStacks);
     const flags = run?.relics ?? [];
     const last = memory?.lastSlab;
     const target =
@@ -874,7 +881,7 @@ function main(): void {
     view.setMeterPosition(meterAt);
     view.setIdleZone(meterZone);
     view.setIdleFinish(
-      meterZone === 'red'
+      meterZone === 'red' || meterZone === 'void'
         ? NEGA_FINISH
         : aiming.loadedDisc
           ? specialFinish(aiming.loadedDisc)
@@ -964,6 +971,7 @@ function main(): void {
       if (event.kind === 'contact' && event.jackpot)
         liveJackpots[event.jackpot.bin] = event.jackpot.total;
     }
+    if (event.kind === 'house') houseMarks.event(event);
     if ('after' in event) tally = event.after;
     if (skipping && event.kind === 'fling' && event.spring) view.holdSpring(event.pegId, false);
     if (event.kind === 'contact' && event.pegMemory !== undefined)
@@ -1041,14 +1049,15 @@ function main(): void {
       before,
       drop,
       installed,
-      zone === 'red',
+      zone === 'red' || zone === 'void',
     );
     writeText('round-contributions/v1', JSON.stringify(contributions));
+    houseMarks.reset(before.boardMemory?.hazardStacks);
     liveJackpots = { ...before.boardMemory?.jackpots };
     liveLit = [...(before.boardMemory?.lit ?? [])];
     playing = 'run';
     tally = START_TALLY;
-    nega = zone === 'red';
+    nega = zone === 'red' || zone === 'void';
     audited = false;
     status = '';
     shown = { ...before, dropsLeft: before.dropsLeft - 1 };
@@ -2644,14 +2653,15 @@ function main(): void {
           playing = 'none';
           if (skipping || guide !== page) return;
           practice = null;
-          const payout = zone === 'red' ? -drop.settlement.payout : drop.settlement.payout;
+          const payout =
+            zone === 'red' || zone === 'void' ? -drop.settlement.payout : drop.settlement.payout;
           page.prompt(bookInk('points', `${score(payout)} points`), 'Next stop: the Mint.');
           window.setTimeout(() => {
             if (guide === page) enterMint(payout);
           }, 1000);
         },
       },
-      zone === 'red' ? NEGA_FINISH : undefined,
+      zone === 'red' || zone === 'void' ? NEGA_FINISH : undefined,
     );
   }
 

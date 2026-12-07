@@ -12,7 +12,7 @@ import { DISCS } from '../content/discs.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
 import { RELICS, type RelicId } from '../content/relics.ts';
-import { RULES_VERSION } from '../content/rules.ts';
+import { RULES_VERSION, TALLY_CAP } from '../content/rules.ts';
 import { STAMPS, type StampId } from '../content/stamps.ts';
 import { isFacing } from '../facing.ts';
 import type { Phase, RunState } from '../run/state.ts';
@@ -125,6 +125,18 @@ export function decodeRun(text: string): RunState | null {
       (mem.lastSlab === null || slabOk(mem.lastSlab)) &&
       typeof mem.grounded === 'boolean' &&
       everyIs(mem.lit, slabOk) &&
+      (mem.hazardStacks === undefined ||
+        (isRecord(mem.hazardStacks) &&
+          Object.entries(mem.hazardStacks).every(
+            ([id, n]) =>
+              isCount(Number(id)) &&
+              String(Number(id)) === id &&
+              Number(id) < pegCount &&
+              typeof n === 'number' &&
+              Number.isSafeInteger(n) &&
+              n >= -3 &&
+              n <= 4,
+          ))) &&
       (mem.jackpots === undefined ||
         (isRecord(mem.jackpots) &&
           Object.entries(mem.jackpots).every(
@@ -137,6 +149,16 @@ export function decodeRun(text: string): RunState | null {
       (mem.dropParity === undefined || mem.dropParity === 0 || mem.dropParity === 1) &&
       (mem.lastLaunchX === undefined ||
         (typeof mem.lastLaunchX === 'number' && Number.isFinite(mem.lastLaunchX))) &&
+      (mem.painted === undefined ||
+        (isRecord(mem.painted) &&
+          Object.entries(mem.painted).every(
+            ([key, n]) =>
+              isCount(Number(key)) &&
+              String(Number(key)) === key &&
+              Number(key) < pegCount &&
+              isCount(n) &&
+              n <= TALLY_CAP.chips,
+          ))) &&
       isRecord(mem.pegs) &&
       Object.entries(mem.pegs).every(
         ([key, n]) =>

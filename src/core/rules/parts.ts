@@ -38,6 +38,8 @@ export interface DropEnd {
   readonly hit: boolean;
   /** Slabs landed in this drop, as bits (bottom row 0–5, top row 6–11). */
   readonly slabs: number;
+  /** Total physical rail crossings during the drop (for Ouroboros). */
+  readonly crossings?: number;
 }
 
 export interface PartBehaviour {
@@ -100,6 +102,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
   const { mobiusKnot, antipode, glassPeg, duskLamp, fusePeg } = parts;
   const { echoChamber, relay, tracingPeg, mirrorPeg, crucible, sugarPeg, tollPeg } = parts;
   const { twoFacedPeg, wormholePair, quotientPeg, shadowPeg } = parts;
+  const { monolith, ouroboros, bellows, debtCollector, pendulumWeight } = parts;
 
   function abacusValue(stored: number, contacts: number): number {
     return Math.min(TALLY_CAP.chips, stored + abacusPeg.params.chipsPerContact * contacts);
@@ -611,6 +614,82 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
       },
       onPulse(ctx) {
         ctx.addMult(scaled(shadowPeg.params.multMilli, ctx));
+      },
+    },
+    monolith: {
+      onContact(ctx) {
+        const factor = 1000 + ctx.pegMemory * monolith.params.gainMilli;
+        if (factor > 1000) ctx.mulMult(factor);
+        else ctx.addChips(monolith.params.baseChips);
+      },
+      onPulse(ctx) {
+        const factor = 1000 + ctx.pegMemory * monolith.params.gainMilli;
+        if (factor > 1000) ctx.mulMult(1000 + scaled(factor - 1000, ctx));
+        else ctx.addChips(scaled(monolith.params.baseChips, ctx));
+      },
+    },
+    ouroboros: {
+      onContact(ctx) {
+        const stacks = Math.floor(ctx.pegMemory / ouroboros.params.crossingsPerStack);
+        const factor = 1000 + stacks * ouroboros.params.gainMilli;
+        if (factor > 1000) ctx.mulMult(factor);
+        else ctx.addChips(ouroboros.params.baseChips);
+      },
+      onPulse(ctx) {
+        const stacks = Math.floor(ctx.pegMemory / ouroboros.params.crossingsPerStack);
+        const factor = 1000 + stacks * ouroboros.params.gainMilli;
+        if (factor > 1000) ctx.mulMult(1000 + scaled(factor - 1000, ctx));
+        else ctx.addChips(scaled(ouroboros.params.baseChips, ctx));
+      },
+      afterDrop({ memory, crossings = 0 }) {
+        return { memory: memory + crossings };
+      },
+    },
+    bellows: {
+      onContact(ctx) {
+        ctx.addChips(
+          Math.min(
+            TALLY_CAP.chips,
+            bellows.params.baseChips + ctx.pegMemory * bellows.params.chipsPerCollision,
+          ),
+        );
+      },
+      onPulse(ctx) {
+        ctx.addChips(
+          scaled(
+            Math.min(
+              TALLY_CAP.chips,
+              bellows.params.baseChips + ctx.pegMemory * bellows.params.chipsPerCollision,
+            ),
+            ctx,
+          ),
+        );
+      },
+    },
+    debtCollector: {
+      onContact(ctx) {
+        ctx.addMult(
+          debtCollector.params.baseMultMilli +
+            ctx.pegMemory * debtCollector.params.multPerDebtMilli,
+        );
+      },
+      onPulse(ctx) {
+        ctx.addMult(
+          scaled(
+            debtCollector.params.baseMultMilli +
+              ctx.pegMemory * debtCollector.params.multPerDebtMilli,
+            ctx,
+          ),
+        );
+      },
+    },
+    pendulumWeight: {
+      // Painting permanent chips onto subsequent pegs is handled in simulateDrop.ts.
+      onContact(ctx) {
+        ctx.addChips(pendulumWeight.params.chips);
+      },
+      onPulse(ctx) {
+        ctx.addChips(scaled(pendulumWeight.params.chips, ctx));
       },
     },
   };

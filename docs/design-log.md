@@ -6,6 +6,14 @@ two disagree.
 
 ## 2026-12-06
 
+### Stacking hazards and The Customs House (rules 0.31.0)
+
+The Toll tracks crossings on one rail. Wet Ink gives each marked peg two paid activations per drop. Crowd Control holds every third distinct visitor for one second. The Shutter closes a catcher to extra triggers until a chip physically lands there. Counterweight pairs two pans and tips on three net hits. The Customs House pairs a Toll with a Counterweight. Board markings show the live charges, and hazards cast a slightly wider pool of their own light than installed parts.
+
+### Miró links six pegs per drop (rules 0.30.0)
+
+All discs in a drop share the first six distinct pegs they strike. Starting with the third link, hitting a member pays 25 chips and 0.25 mult per linked peg. Gold rings mark the members and hairlines connect them until settlement. The gallery card traces each new link, and the scoring peg pulses on payment.
+
 ### Mint Peg pays on either face (rules 0.28.2)
 
 A direct hit pays $2 on blue or red. PLÖNK raises that payout to $4. Neighbor pulses still award chips only.

@@ -33,6 +33,16 @@ export interface Scored {
 }
 
 export type LedgerEvent =
+  | {
+      readonly kind: 'house';
+      readonly tick: number;
+      readonly discId: number;
+      readonly pegId: number;
+      readonly targetId: number;
+      readonly hazard: HazardId;
+      readonly value: number;
+      readonly action: 'load' | 'block' | 'release' | 'tip' | 'hold';
+    }
   | (Scored & {
       readonly kind: 'upgrade';
       readonly ability: keyof typeof CARD_BONUSES;
@@ -59,6 +69,8 @@ export type LedgerEvent =
       /** Contact side in cabinet coordinates, for the steel rim highlight. */
       readonly rim?: { readonly x: number; readonly y: number };
       readonly jackpot?: { readonly bin: number; readonly total: number };
+      /** This contact added the peg to Miró's constellation for this drop. */
+      readonly miroLink?: true;
       readonly tick: number;
       readonly discId: number;
       readonly pegId: number;
@@ -167,12 +179,18 @@ export type LedgerEvent =
       readonly pegId: number;
       readonly partnerPegId: number;
     }
-  /** A relic's own effect (e.g. Brass Resonance, Pocket Magnet). */
+  /** A relic's own effect (e.g. Brass Resonance, Pocket Magnet, Euclid Return Proof). */
   | (Scored & {
       readonly kind: 'relic';
       readonly tick: number;
       readonly discId: number;
       readonly relic: RelicId;
+      /** The linked peg that triggered Miró's reward. */
+      readonly webPeg?: number;
+      /** Reversed peg sequence retraced by Euclid — The Return Proof. */
+      readonly proofPegs?: readonly number[];
+      /** Face the proof line was drawn in (0 blue, 1 red). */
+      readonly proofFace?: Face;
     })
   | (Scored & {
       readonly kind: 'bin';

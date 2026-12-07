@@ -396,6 +396,44 @@ export const PARTS = {
     summary: 'Hit → +0.30 mult. Dark disc hit → ×2 mult instead.',
     params: { multMilli: 300, darkFactorMilli: 2000 },
   },
+  monolith: {
+    name: 'Monolith',
+    price: 7,
+    rarity: 'rare',
+    summary:
+      'Starts at ×1.0 mult. Permanently gains +×0.15 each time you install, upgrade, or stamp a peg.',
+    params: { baseChips: 10, gainMilli: 150 },
+  },
+  ouroboros: {
+    name: 'Ouroboros',
+    price: 7,
+    rarity: 'rare',
+    summary:
+      'Starts at ×1.0 mult. Permanently gains +×0.10 for every 5 physical rail crossings across the run.',
+    params: { baseChips: 10, gainMilli: 100, crossingsPerStack: 5 },
+  },
+  bellows: {
+    name: 'Bellows',
+    price: 5,
+    rarity: 'uncommon',
+    summary: 'Hit → +15 chips plus stack. Permanently gains +12 chips whenever two discs collide.',
+    params: { baseChips: 15, chipsPerCollision: 12 },
+  },
+  debtCollector: {
+    name: 'Debt Collector',
+    price: 5,
+    rarity: 'uncommon',
+    summary:
+      'Hit → +0.20 mult plus stack. Permanently gains +0.15 mult whenever a negachip or Rust/Leech takes score.',
+    params: { baseMultMilli: 200, multPerDebtMilli: 150 },
+  },
+  pendulumWeight: {
+    name: 'Pendulum Weight',
+    price: 4,
+    rarity: 'common',
+    summary: 'Hit → +15 chips. Every peg struck afterward by this disc permanently gains +4 chips.',
+    params: { chips: 15, paintChips: 4 },
+  },
 } as const satisfies Record<string, PartDef>;
 
 export type PartId = keyof typeof PARTS;

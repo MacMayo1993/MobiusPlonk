@@ -210,7 +210,7 @@ describe('launch', () => {
   });
 
   it('adds a disc on a crit', () => {
-    const s: RunState = { ...startContract(6), round: 5 };
+    const s: RunState = { ...startContract(6), round: 7 };
     const crit = step(s, { type: 'launch', at: stopIn(s, 'crit') });
     expect(crit.aim!.zone).toBe('crit');
     const launched = crit.drop!.ledger.filter((e) => e.kind === 'launch');
@@ -222,12 +222,12 @@ describe('launch', () => {
     expect(crit.state.roundScore).toBe(crit.drop!.settlement.payout);
   });
 
-  it('has only the crit notch on the meter for now, Endless included', () => {
+  it('has the rail-edge Non-Orientable Zones and crit notch on every round, Endless included', () => {
     const s = startContract(6);
     for (let round = 1; round <= ROUNDS.length + 2; round++) {
       for (const dropIndex of [0, 3]) {
         const zones = meterFor({ ...s, round, dropIndex }).zones;
-        expect(zones.map((z) => z.kind)).toEqual(['crit']);
+        expect(zones.map((z) => z.kind)).toEqual(['void', 'crit', 'void']);
       }
     }
   });

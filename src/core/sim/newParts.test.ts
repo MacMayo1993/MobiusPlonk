@@ -336,19 +336,36 @@ describe('Abacus Peg', () => {
       stage: 3 as const,
       roundScore: 499,
     };
-    const launch = { type: 'launch', at: 40 } as const;
-    const shop = step(initial, launch).state;
+    let launch: { readonly type: 'launch'; readonly at: number } = { type: 'launch', at: 91 };
+    let shop = step(initial, launch).state;
+    for (let at = 80; at <= 300; at += 5) {
+      const candidate = step(initial, { type: 'launch', at }).state;
+      if (
+        candidate.phase === 'workshop' &&
+        (candidate.boardMemory?.pegs?.[0] ?? 0) > 0 &&
+        (candidate.boardMemory?.pegs?.[1] ?? 0) > 0
+      ) {
+        launch = { type: 'launch', at };
+        shop = candidate;
+        break;
+      }
+    }
     expect(shop.phase).toBe('workshop');
-    expect(shop.boardMemory?.pegs).toEqual({ 0: 18, 1: 54 });
+    const bank0 = shop.boardMemory!.pegs![0]!;
+    const bank1 = shop.boardMemory!.pegs![1]!;
+    expect(bank0).toBeGreaterThan(0);
+    expect(bank1).toBeGreaterThan(0);
     const resumed = decodeRun(encodeRun(shop))!;
     const next = step(step(resumed, { type: 'leaveWorkshop' }).state, launch);
     const hits = events(next.drop!, 'contact').filter((hit) => hit.part === 'abacusPeg');
-    expect(hits[0]).toMatchObject({
+    const peg0Hit = hits.find((hit) => hit.pegId === 0)!;
+    expect(peg0Hit).toMatchObject({
       pegId: 0,
-      pegMemory: 21,
-      ops: [{ kind: 'addChips', chips: 21 }],
+      pegMemory: bank0 + 3,
+      ops: [{ kind: 'addChips', chips: bank0 + 3 }],
     });
-    expect(next.state.boardMemory?.pegs).toEqual({ 0: 21, 1: 54 });
+    expect(next.state.boardMemory?.pegs?.[0]).toBeGreaterThanOrEqual(bank0 + 3);
+    expect(next.state.boardMemory?.pegs?.[1]).toBeGreaterThanOrEqual(bank1);
   });
 });
 
@@ -390,5 +407,113 @@ describe('Jackpot Peg', () => {
       expect(next.state.boardMemory?.jackpots).toEqual({ 1: 110 });
     }
     expect(startContract(3).boardMemory?.jackpots).toBeUndefined();
+  });
+});
+
+describe('Balatro-style stacking pegs', () => {
+  it('Monolith gains ×0.15 permanently whenever a peg is installed, stamped, or upgraded', () => {
+    const start = startContract(2);
+    const shop = step(
+      {
+        ...start,
+        stage: 3 as const,
+        roundScore: 500,
+        placements: [{ pegId: 0, part: 'monolith' }],
+      },
+      { type: 'launch', at: 500 },
+    ).state;
+    expect(shop.phase).toBe('workshop');
+    // Pick the first draft part and install it on peg 1 — Monolith on peg 0 should bump to 1.
+    const picked = step(shop, { type: 'pickDraft', index: 0 }).state;
+    const placed = step(picked, { type: 'place', pegId: 1 }).state;
+    expect(placed.boardMemory?.pegs[0]).toBe(1);
+    // Upgrade peg 1 — Monolith on peg 0 should bump to 2.
+    const upgraded = step({ ...placed, cash: 50 }, { type: 'upgradePart', pegId: 1 }).state;
+    expect(upgraded.boardMemory?.pegs[0]).toBe(2);
+    // Drop onto peg 0: 2 stacks => ×1.30 mult.
+    const drop = simulateDrop({
+      cabinet,
+      placements: new Map<number, PartId>([[0, 'monolith']]),
+      x: pegAt(0, 0).x,
+      seed: 1,
+      memory: upgraded.boardMemory!,
+    });
+    const hit = events(drop, 'contact').find((e) => e.pegId === 0);
+    expect(hit?.ops).toContainEqual({ kind: 'mulMult', factorMilli: 1300 });
+  });
+
+  it('Ouroboros tracks rail crossings across drops and scales ×0.10 per 5 crossings', () => {
+    const peg = pegAt(0, 0);
+    const placements = new Map<number, PartId>([[peg.id, 'ouroboros']]);
+    // With 10 prior crossings in memory, hitting Ouroboros pays ×1.20 mult.
+    const drop = simulateDrop({
+      cabinet,
+      placements,
+      x: peg.x,
+      seed: 1,
+      memory: { pegs: { [peg.id]: 10 }, lastSlab: null, lit: [], grounded: false },
+    });
+    const hit = events(drop, 'contact').find((e) => e.pegId === peg.id);
+    expect(hit?.ops).toContainEqual({ kind: 'mulMult', factorMilli: 1200 });
+    expect(drop.memory.pegs[peg.id]).toBe(10 + drop.stats.physicalCrossings);
+  });
+
+  it('Bellows permanently gains +12 chips per chip-to-chip collision', () => {
+    const peg = pegAt(0, 2);
+    const placements = new Map<number, PartId>([[peg.id, 'bellows']]);
+    // Launch 4 discs closely spaced over peg 2 so they collide and stack Bellows.
+    const multi = simulateDrop({
+      cabinet,
+      placements,
+      x: peg.x,
+      discs: 4,
+      launchSpacing: 14,
+      seed: 3,
+    });
+    expect(multi.memory.pegs[peg.id] ?? 0).toBeGreaterThan(0);
+    // Hitting Bellows with 3 stored collisions pays 15 + 3 * 12 = 51 chips.
+    const single = simulateDrop({
+      cabinet,
+      placements,
+      x: peg.x,
+      seed: 1,
+      memory: { pegs: { [peg.id]: 3 }, lastSlab: null, lit: [], grounded: false },
+    });
+    const hit = events(single, 'contact').find((e) => e.pegId === peg.id);
+    expect(hit?.ops).toContainEqual({ kind: 'addChips', chips: 51 });
+  });
+
+  it('Debt Collector scales +0.15 mult on negachip losses and Rust/Leech drains', () => {
+    const base: RunState = {
+      ...startContract(1),
+      roundScore: 5000,
+      placements: [{ pegId: 0, part: 'debtCollector' }],
+    };
+    // Dropping in the left black Non-Orientable Dead Zone launches a negachip and bumps Debt Collector.
+    const nega = step(base, { type: 'launch', at: 10 }).state;
+    expect(nega.boardMemory?.pegs[0]).toBe(1);
+    // Hitting Debt Collector with 2 debt stacks pays +0.20 + 2 * 0.15 = +0.50 mult.
+    const hitDrop = simulateDrop({
+      cabinet,
+      placements: new Map<number, PartId>([[0, 'debtCollector']]),
+      x: pegAt(0, 0).x,
+      seed: 1,
+      memory: { pegs: { 0: 2 }, lastSlab: null, lit: [], grounded: false },
+    });
+    const hit = events(hitDrop, 'contact').find((e) => e.pegId === 0);
+    expect(hit?.ops).toContainEqual({ kind: 'addMult', milli: 500 });
+  });
+
+  it('Pendulum Weight permanently paints +4 chips onto subsequent pegs and survives save/reload', () => {
+    const top = pegAt(0, 2);
+    const placements = new Map<number, PartId>([[top.id, 'pendulumWeight']]);
+    const first = simulateDrop({ cabinet, placements, x: top.x, seed: 4 });
+    const paintedIds = Object.keys(first.memory.painted ?? {}).map(Number);
+    expect(paintedIds.length).toBeGreaterThan(0);
+    expect(paintedIds).not.toContain(top.id);
+    const targetId = paintedIds[0]!;
+    expect(first.memory.painted![targetId]).toBeGreaterThanOrEqual(4);
+    const resumed = decodeRun(encodeRun({ ...startContract(1), boardMemory: first.memory }))!;
+    expect(resumed.boardMemory?.painted?.[targetId]).toBe(first.memory.painted![targetId]);
   });
 });

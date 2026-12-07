@@ -39,6 +39,7 @@ import {
   roundInfo,
   sortPlacements,
   stampMap,
+  type BoardMemory,
   type Placement,
   type RunState,
   type Workshop,
@@ -97,6 +98,23 @@ export interface StepResult {
 
 function reject(state: RunState, reason: string): StepResult {
   return { state, rejected: reason };
+}
+
+function bumpPartMemory(
+  placements: readonly Placement[],
+  memory: BoardMemory,
+  part: PartId,
+  exclude?: readonly number[],
+): BoardMemory {
+  let changed = false;
+  const pegs = { ...memory.pegs };
+  for (const p of placements) {
+    if (p.part === part && (!exclude || !exclude.includes(p.pegId))) {
+      pegs[p.pegId] = (pegs[p.pegId] ?? 0) + 1;
+      changed = true;
+    }
+  }
+  return changed ? { ...memory, pegs } : memory;
 }
 
 function cabinetOf(state: RunState): Cabinet {
@@ -181,7 +199,7 @@ function launch(state: RunState, stop: number): StepResult {
     discs: discsForDrop(state) + (zone === 'crit' ? 1 : 0),
     memory: state.boardMemory ?? EMPTY_BOARD,
     special: state.loadedDisc ?? null,
-    dive: zone === 'red',
+    dive: zone === 'red' || zone === 'void',
     seed: deriveSeed(state.seed, 'drop', state.round, state.dropIndex),
     wallet: state.cash,
     roundsCleared: state.roundsCleared,
@@ -195,16 +213,18 @@ function launch(state: RunState, stop: number): StepResult {
   });
   const aim: Aim = { at, zone };
   const payout = drop.settlement.payout;
-  const nega = zone === 'red';
+  const nega = zone === 'red' || zone === 'void';
   const roundScore = Math.max(0, state.roundScore + (nega ? -payout : payout));
   // Parts used up in the drop (a shattered Glass Peg, a burnt-out Fuse) leave the board.
   const placements = drop.spent.length
     ? state.placements.filter((p) => !drop.spent.includes(p.pegId))
     : state.placements;
+  const nextMemory =
+    nega && payout > 0 ? bumpPartMemory(placements, drop.memory, 'debtCollector') : drop.memory;
   const played: RunState = {
     ...state,
     placements,
-    boardMemory: drop.memory,
+    boardMemory: nextMemory,
     loadedDisc: null,
     discRank: 0,
     roundScore,
@@ -380,11 +400,17 @@ function place(state: RunState, pegId: number): StepResult {
       pending.shopIndex !== undefined && workshop.shopOffers
         ? workshop.shopOffers.map((o, i) => (i === pending.shopIndex ? null : o))
         : workshop.shopOffers;
+    const nextMemory = bumpPartMemory(
+      state.placements,
+      state.boardMemory ?? EMPTY_BOARD,
+      'monolith',
+    );
     return {
       state: {
         ...state,
         phase: 'workshop',
         cash: state.cash - pending.price,
+        boardMemory: nextMemory,
         stamps: [...stamps]
           .sort((a, b) => a[0] - b[0])
           .map(
@@ -442,13 +468,20 @@ function place(state: RunState, pegId: number): StepResult {
     pending.source === 'shop' && pending.shopIndex !== undefined && workshop.shopOffers
       ? workshop.shopOffers.map((o, i) => (i === pending.shopIndex ? null : o))
       : workshop.shopOffers;
+  const nextPlacements = sortPlacements(map, facing, state.placements, sockets);
+  const nextMemory = bumpPartMemory(
+    nextPlacements,
+    { ...memory, pegs: pegMemory },
+    'monolith',
+    sockets,
+  );
   return {
     state: {
       ...state,
       phase: 'workshop',
       cash: state.cash - pending.price,
-      boardMemory: { ...memory, pegs: pegMemory },
-      placements: sortPlacements(map, facing, state.placements, sockets),
+      boardMemory: nextMemory,
+      placements: nextPlacements,
       ...(nextStamps !== undefined ? { stamps: nextStamps } : {}),
       stats: { ...state.stats, partsInstalled: state.stats.partsInstalled + 1 },
       workshop: {
@@ -575,10 +608,15 @@ function applyCommand(state: RunState, command: Command): StepResult {
       const ids = part
         ? displacedBy(cabinetOf(state), placementMap(state.placements), [part.pegId])
         : [];
+      const nextMemory =
+        part || stamp
+          ? bumpPartMemory(state.placements, state.boardMemory ?? EMPTY_BOARD, 'monolith')
+          : state.boardMemory;
       return {
         state: {
           ...state,
           cash: state.cash - price,
+          ...(nextMemory !== undefined ? { boardMemory: nextMemory } : {}),
           ...(part
             ? {
                 placements: state.placements.map((p) =>
@@ -817,6 +855,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
           round: workshop.nextRound,
           boardMemory: {
             ...(state.boardMemory ?? EMPTY_BOARD),
+            ...(state.boardMemory?.hazardStacks ? { hazardStacks: {} } : {}),
             lit: [],
             grounded: false,
           },

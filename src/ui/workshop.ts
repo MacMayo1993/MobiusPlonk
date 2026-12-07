@@ -359,7 +359,7 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
   const shelves = el('div', 'ws-scroll');
   shelves.append(draftBay, shopBay, upgradeBay);
 
-  panel.append(head, shelves, actionCol);
+  panel.append(head, actionCol, shelves);
 
   // Placement bar
   const placeBar = el('section', 'place-bar');

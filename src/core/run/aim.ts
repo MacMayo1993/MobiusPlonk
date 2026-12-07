@@ -18,8 +18,8 @@ import { MILLI, mulMilli, roundHalfUp } from '../fixed.ts';
 import { createRng, deriveSeed } from '../rng.ts';
 import { roundInfo, type RunState } from './state.ts';
 
-/** Crit adds a disc to the drop; red makes it a negadisc. */
-export type MeterZoneKind = 'crit' | 'red';
+/** Crit adds a disc to the drop; red and rail-edge void zones make it a negadisc. */
+export type MeterZoneKind = 'crit' | 'red' | 'void';
 
 export interface MeterZone {
   readonly kind: MeterZoneKind;
@@ -72,34 +72,41 @@ export function meterFor(state: RunState): Meter {
 }
 
 /**
- * One crit notch and `redZones` red zones in a random order, with the line's spare room shared
- * out at random between them and `AIM.gap` always clear between two zones. Red zones the line
- * cannot hold are left off.
+ * Rail-edge black Non-Orientable Zones on both ends, plus one crit notch and `redZones` red zones
+ * in a random order inside the safe interior, with `AIM.gap` always clear between two zones.
  */
 export function meterLayout(seed: number, critWidth: number, redZones: number): MeterZone[] {
+  const edge = AIM.nonOrientableWidth;
+  const leftVoid: MeterZone = { kind: 'void', from: 0, to: edge };
+  const rightVoid: MeterZone = { kind: 'void', from: AIM.span - edge, to: AIM.span };
+  const innerStart = edge + AIM.gap;
+  const innerSpan = AIM.span - 2 * innerStart;
   const rng = createRng(seed);
   const wanted: { kind: MeterZoneKind; width: number }[] = [{ kind: 'crit', width: critWidth }];
   for (let i = 0; i < redZones; i++) wanted.push({ kind: 'red', width: AIM.redWidth });
   const need = (): number =>
     wanted.reduce((sum, z) => sum + z.width, 0) + AIM.gap * (wanted.length - 1);
-  while (wanted.length > 1 && need() > AIM.span) wanted.pop();
-  if (need() > AIM.span) return [];
+  while (wanted.length > 1 && need() > innerSpan) wanted.pop();
+  if (need() > innerSpan) return [leftVoid, rightVoid];
   const order = rng.shuffle(wanted);
-  const slack = AIM.span - need();
+  const slack = innerSpan - need();
   const cuts = order.map(() => rng.int(slack + 1)).sort((a, b) => a - b);
-  const zones: MeterZone[] = [];
-  let from = 0;
+  const zones: MeterZone[] = [leftVoid];
+  let from = innerStart;
   order.forEach((zone, i) => {
     from += cuts[i]! - (cuts[i - 1] ?? 0);
     zones.push({ kind: zone.kind, from, to: from + zone.width });
     from += zone.width + AIM.gap;
   });
+  zones.push(rightVoid);
   return zones;
 }
 
 /** The zone under a meter position, if any. */
 export function zoneAt(meter: Meter, at: number): MeterZoneKind | null {
-  for (const zone of meter.zones) if (at >= zone.from && at < zone.to) return zone.kind;
+  for (const zone of meter.zones)
+    if (at >= zone.from && (at < zone.to || (at === AIM.span && zone.to === AIM.span)))
+      return zone.kind;
   return null;
 }
 

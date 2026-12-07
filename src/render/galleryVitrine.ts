@@ -20,6 +20,7 @@ import {
 } from './materials.ts';
 import { relicShopFace } from '../ui/workshop.ts';
 import { relicLabel } from '../ui/relicLabel.ts';
+import { createMiroWeb } from './fx/miroWeb.ts';
 
 export interface GalleryVitrine {
   readonly root: THREE.Group;
@@ -29,6 +30,9 @@ export interface GalleryVitrine {
   relicAt(event: MouseEvent): RelicId | null;
   /** Light up only the border of the matching frame when a Relic or Avante fires during a drop. */
   pulse(relic: RelicId): void;
+  linkMiroPeg(id: number, position: THREE.Vector3, reduced: boolean): void;
+  fireMiroPeg(id: number, reduced: boolean): void;
+  clearMiroWeb(): void;
   update(dt: number): void;
 }
 
@@ -80,6 +84,8 @@ export function createGalleryVitrine(
   const root = new THREE.Group();
   root.name = 'Gallery vitrine';
   root.visible = false;
+  const web = createMiroWeb(frame.len(cabinet.pegRadius));
+  root.add(web.root);
 
   const left = frame.toWorld(cabinet.railLeft, frame.top).x;
   const width = frame.len(cabinet.railRight - cabinet.railLeft);
@@ -205,6 +211,12 @@ export function createGalleryVitrine(
 
   return {
     root,
+    linkMiroPeg(id, position, reduced) {
+      const card = slots.find((slot) => slot.relic === 'savantMiro');
+      web.link(id, position, card?.tag.position, reduced);
+    },
+    fireMiroPeg: web.fire,
+    clearMiroWeb: web.clear,
     setRelics(relics) {
       const visible = relics.slice(0, GALLERY_SLOTS);
       const key = visible.join(',');
@@ -253,6 +265,7 @@ export function createGalleryVitrine(
       slot.button.classList.add('is-firing');
     },
     update(dt) {
+      web.update(dt);
       for (const slot of slots) {
         if (slot.flash <= 0) continue;
         slot.flash = Math.max(0, slot.flash - dt * 1.9);

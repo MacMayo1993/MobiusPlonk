@@ -19,6 +19,13 @@ export interface BossDef {
 }
 
 export const BOSSES = {
+  customsHouse: {
+    name: 'The Customs House',
+    label: 'Watch the loaded rail',
+    summary:
+      'A counterweight tips toward the tolled rail. Use the free side or send a spare chip first.',
+    params: {},
+  },
   auditor: {
     name: 'Half Measure',
     label: 'Cross for full pay',

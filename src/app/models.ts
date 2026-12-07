@@ -499,6 +499,7 @@ export function workshopModel(
 
 /** What to try against each boss, for the loss screen. */
 const BOSS_HINTS: Record<Exclude<BossId, 'auditor'>, string> = {
+  customsHouse: 'Watch the toll notches. The opposite rail always pays.',
   seamstress:
     'Dead Seam zeroes crossings: build chips and multiplier on parts and bins before round 5.',
   blank: 'Dull Steel halves plain pegs: more parts, and stamps on the pegs discs hit most.',
