@@ -603,24 +603,25 @@ function drawIcon(
   ctx.restore();
 }
 
-const urls = new Map<PegIconId, string>();
+const marks = new Map<PegIconId, HTMLCanvasElement>();
 
-/**
- * The peg's symbol as an image URL, drawn exactly as the cabinet draws it, for the workshop
- * cards, the peg inspector and the receipt. Cached per part.
- */
-export function pegIconUrl(id: PegIconId): string {
-  const cached = urls.get(id);
-  if (cached) return cached;
+/** Copy the engraved mark into a DOM canvas without synchronously reading pixels back from the GPU. */
+export function pegIconCanvas(id: PegIconId): HTMLCanvasElement | null {
   const canvas = document.createElement('canvas');
-  canvas.width = CELL / 2;
-  canvas.height = CELL / 2;
+  canvas.width = canvas.height = CELL / 2;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return '';
-  drawIcon(ctx, id, CELL / 4, CELL / 4, 0.5);
-  const url = canvas.toDataURL('image/png');
-  urls.set(id, url);
-  return url;
+  if (!ctx) return null;
+  let master = marks.get(id);
+  if (!master) {
+    master = document.createElement('canvas');
+    master.width = master.height = CELL / 2;
+    const ink = master.getContext('2d');
+    if (!ink) return null;
+    drawIcon(ink, id, CELL / 4, CELL / 4, 0.5);
+    marks.set(id, master);
+  }
+  ctx.drawImage(master, 0, 0);
+  return canvas;
 }
 
 /** Whether a part or hazard id has a symbol (every one does; plain pegs have none). */

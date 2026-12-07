@@ -613,6 +613,7 @@ export function createDirector(options: DirectorOptions): Director {
       return factor;
     },
     startDrop() {
+      popups.clear();
       options.vitrine.clearMiroWeb();
       crossed.clear();
     },

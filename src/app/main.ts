@@ -1101,13 +1101,43 @@ function main(): void {
   }
 
   // Drops
+  let countersDirty = false;
+  let slabsDirty = false;
+  let ruleDirty = false;
+  let latestSource: ReturnType<typeof describe> = null;
+  let multiplierHit = false;
+  const paintDrop = (): void => {
+    if (playing === 'run' && shown) {
+      if (slabsDirty) syncBoard();
+      if (ruleDirty)
+        hud.update(hudModel({ run: shown, tally, nega, audited, speed: settings.speed, status }));
+      else if (countersDirty) hud.updateCounters({ cash: shown.cash, tally, nega });
+      if (latestSource) {
+        hud.showSource(
+          latestSource.shares.map((s) => ({
+            id: s.source.id,
+            label: s.source.label,
+            colour: s.source.colour,
+            text: opsText(s.ops, s.cash),
+          })),
+          multiplierHit,
+        );
+      }
+    }
+    countersDirty = slabsDirty = ruleDirty = false;
+    latestSource = null;
+    multiplierHit = false;
+  };
   const onEvent = (event: LedgerEvent): void => {
     if (playing === 'run') {
       // The controller has settled the drop. Advance only the displayed wallet during playback.
       if (shown && 'cash' in event && event.cash)
         shown = { ...shown, cash: shown.cash + event.cash };
-      if (event.kind === 'contact' && event.jackpot)
+      if (event.kind === 'contact' && event.jackpot) {
         liveJackpots[event.jackpot.bin] = event.jackpot.total;
+        slabsDirty = true;
+      }
+      if ('after' in event || ('cash' in event && event.cash)) countersDirty = true;
     }
     if (event.kind === 'house') houseMarks.event(event);
     if ('after' in event) tally = event.after;
@@ -1116,9 +1146,13 @@ function main(): void {
       view.setPegMemory(event.pegId, event.pegMemory);
     if (event.kind === 'bin' && playing === 'run' && shown?.relics.includes('fullHouse')) {
       const slab = event.bin + (event.row === 'top' ? cabinet.bins.length : 0);
-      if (!liveLit.includes(slab)) liveLit.push(slab);
+      if (!liveLit.includes(slab)) {
+        liveLit.push(slab);
+        slabsDirty = true;
+      }
     }
     if (event.kind === 'cross') {
+      if (playing === 'run' && !audited) ruleDirty = true;
       audited = true;
       if (playing === 'demo') menu.onRailCross(event.from, event.face);
     }
@@ -1131,19 +1165,11 @@ function main(): void {
         // Name what just scored under the tally.
         const line = describe(event, (id) => dropParts.get(id));
         if (line) {
-          hud.showSource(
-            line.shares.map((s) => ({
-              id: s.source.id,
-              label: s.source.label,
-              colour: s.source.colour,
-              text: opsText(s.ops, s.cash),
-            })),
-            line.multiplies,
-          );
+          latestSource = line;
+          multiplierHit ||= line.multiplies;
         }
       }
     }
-    if (playing === 'run') render();
   };
 
   function launch(): void {
@@ -1222,6 +1248,8 @@ function main(): void {
         onFinish: (done) => {
           // Cut short by leaving the screen: the drop is already committed, just stop playing.
           playing = 'none';
+          // Discard the final batch of live cues before the receipt takes over (also on Skip).
+          paintDrop();
           if (token !== generation) return;
           void finishDrop(
             done,
@@ -2882,6 +2910,7 @@ function main(): void {
       tickMeter(dt * 1000);
     const scale = director.timeScale();
     playback.update(dt * scale);
+    paintDrop();
     band.update(dt);
     director.update(dt);
     discs.update(dt);

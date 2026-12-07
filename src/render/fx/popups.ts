@@ -89,16 +89,34 @@ export function stampRewardText(ops: readonly ScoreOp[], cash: number): string {
 export function createPopups(prefs: Prefs): Popups {
   const root = new THREE.Group();
   root.name = 'popups';
-  const live: CSS2DObject[] = [];
+  const live = new Map<CSS2DObject, number>();
+  const stampLabels = new Map<
+    CSS2DObject,
+    { key: string; reward: string; lane: number; hits: number; label: HTMLSpanElement }
+  >();
+  const remove = (object: CSS2DObject): void => {
+    window.clearTimeout(live.get(object));
+    live.delete(object);
+    stampLabels.delete(object);
+    object.removeFromParent();
+  };
+  const keep = (object: CSS2DObject, lifetime: number): void => {
+    window.clearTimeout(live.get(object));
+    live.delete(object);
+    live.set(
+      object,
+      window.setTimeout(() => remove(object), lifetime),
+    );
+  };
 
   const add = (
     at: THREE.Vector3,
     build: (node: HTMLElement) => void,
     className: string,
     lifetime = LIFETIME_MS,
-  ): void => {
+  ): CSS2DObject | undefined => {
     if (!prefs.popups) return;
-    while (live.length >= MAX_LIVE) live.shift()?.removeFromParent();
+    if (live.size >= MAX_LIVE) remove(live.keys().next().value!);
     const outer = document.createElement('div');
     outer.className = 'popup-anchor';
     const inner = document.createElement('div');
@@ -109,12 +127,8 @@ export function createPopups(prefs: Prefs): Popups {
     object.position.copy(at);
     object.position.z += 0.3;
     root.add(object);
-    live.push(object);
-    window.setTimeout(() => {
-      object.removeFromParent();
-      const index = live.indexOf(object);
-      if (index >= 0) live.splice(index, 1);
-    }, lifetime);
+    keep(object, lifetime);
+    return object;
   };
 
   const span = (text: string, className: string): HTMLSpanElement => {
@@ -165,14 +179,26 @@ export function createPopups(prefs: Prefs): Popups {
     stampHit(at, stamp, ops, cash) {
       if (!prefs.popups) return;
       // Give simultaneous rewards at the same peg distinct baselines, including in reduced motion.
-      const lanes = new Set(
-        live
-          .filter((o) => o.position.x === at.x && o.position.y === at.y)
-          .map((o) => o.element.firstElementChild?.getAttribute('data-stamp-lane')),
-      );
+      // Match exact operations even when compact notation rounds two values to the same text.
+      const key = JSON.stringify([stamp, ops, cash]);
+      const lanes = new Set<number>();
+      for (const [object, entry] of stampLabels) {
+        if (object.position.x !== at.x || object.position.y !== at.y) continue;
+        if (entry.key === key) {
+          entry.label.textContent = `${entry.reward} · ${++entry.hits} hits`;
+          // Keep the tag readable through the burst, including its reduced-motion fade.
+          const tag = entry.label.parentElement!;
+          for (const animation of tag.getAnimations()) animation.currentTime = LIFETIME_MS / 4;
+          keep(object, LIFETIME_MS * 0.75);
+          return;
+        }
+        lanes.add(entry.lane);
+      }
       let lane = 0;
-      while (lanes.has(String(lane))) lane++;
-      add(
+      while (lanes.has(lane)) lane++;
+      const reward = stampRewardText(ops, cash);
+      const label = span(reward, 'popup-stamp-reward');
+      const object = add(
         at,
         (node) => {
           node.dataset.stampLane = String(lane);
@@ -185,10 +211,11 @@ export function createPopups(prefs: Prefs): Popups {
           );
           // Bias the label inboard, so compound rewards remain visible on a phone.
           node.style.left = at.x < 0 ? '40%' : at.x > 0 ? '-40%' : '0';
-          node.append(span(stampRewardText(ops, cash), 'popup-stamp-reward'));
+          node.append(label);
         },
         'popup-stamp-hit',
       );
+      if (object) stampLabels.set(object, { key, reward, lane, hits: 1, label });
     },
     word(at, text, className, colour) {
       add(
@@ -215,7 +242,7 @@ export function createPopups(prefs: Prefs): Popups {
       );
     },
     clear() {
-      for (const object of live.splice(0)) object.removeFromParent();
+      for (const object of live.keys()) remove(object);
     },
   };
 }
