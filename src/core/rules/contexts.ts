@@ -91,5 +91,12 @@ export interface RelicContext extends ScoreContext {
   readonly disc: DiscFacts;
   /** Scoring contacts so far this drop, including the current one. */
   readonly contacts: number;
+  /** The card's frame, counted from the left from 0 (rules/gallery.ts). */
+  readonly slot: number;
+  /**
+   * The way the gallery is being read: +1 left to right (a blue chip), −1 right to left (red).
+   * `slot + step` is the card read next; `slot − step` the card read just before.
+   */
+  readonly step: 1 | -1;
   addCash(cash: number): void;
 }

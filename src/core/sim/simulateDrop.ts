@@ -41,6 +41,7 @@ import type { ContactContext, DiscFacts, PulseContext, RelicContext } from '../r
 import { fieldStrength, seamMagnetArrow } from '../rules/fields.ts';
 import { neighbourTable, relayReceivers } from '../rules/links.ts';
 import { HAZARD_BEHAVIOURS } from '../rules/hazards.ts';
+import { readFirst, readLast, readStep, behind, type Reading } from '../rules/gallery.ts';
 import { buildModifiers, type RelicHook } from '../rules/modifiers.ts';
 import { RANKED_BEHAVIOURS, type FieldSpec, type SlingshotSpec } from '../rules/parts.ts';
 import {
@@ -72,7 +73,10 @@ export interface DropInput {
   readonly hazards?: ReadonlyMap<number, HazardId>;
   /** A negadisc: every disc dives through the twist before it plays (PHYSICS.dive). */
   readonly dive?: boolean;
-  /** Owned relics in purchase order. */
+  /**
+   * The gallery: owned cards in the order they hang, left to right (rules/gallery.ts). When an
+   * event wakes several cards, a blue chip reads them left to right and a red chip right to left.
+   */
   readonly relics?: readonly RelicId[];
   readonly roundRule?: RoundRuleId | null;
   /** The boss ruling the round, if any (content/bosses.ts). */
@@ -193,6 +197,20 @@ function cacheFor(cabinet: Cabinet): CabinetCache {
     cabinetCache.set(cabinet, cached);
   }
   return cached;
+}
+
+/** A card's turn when the gallery reads one event (rules/gallery.ts). */
+interface Turn extends Reading {
+  /** What the card in the frame read just before this one paid on this event, as committed. */
+  readonly behindPaid: readonly Scored[];
+  /** Cards that have already paid on this event. */
+  readonly paidBefore: number;
+}
+
+/** A card woken by an event, and what it does when the gallery reads its frame. */
+interface Call {
+  readonly relic: RelicId;
+  readonly answer: (turn: Turn, disc: Disc) => void;
 }
 
 /** Collects one event's score operations and cash. */
@@ -470,6 +488,18 @@ export function simulateDrop(input: DropInput): DropResult {
         case 'bookends':
           reward.mulMult(1500);
           break;
+        case 'frontispiece':
+          reward.addChips(RELICS.frontispiece.params.plonkChips);
+          break;
+        case 'hinge':
+          reward.addMult(RELICS.hinge.params.plonkMultMilli);
+          break;
+        case 'dittoMark':
+          reward.addMult(RELICS.dittoMark.params.plonkMultMilli);
+          break;
+        case 'colophon':
+          reward.mulMult(RELICS.colophon.params.plonkFactorMilli);
+          break;
       }
     }
     ledger.push({ kind: 'upgrade', ability: id, discId: disc.id, tick, ...commit(reward, disc) });
@@ -477,12 +507,100 @@ export function simulateDrop(input: DropInput): DropResult {
   function relicBonus(id: RelicId, disc: Disc) {
     if (input.relics?.includes(id) && hasRankBonus(id)) bonus(id, input.relicRanks?.[id], disc);
   }
-  const runRelics = (hooks: readonly RelicHook[], disc: Disc): void => {
-    for (const hook of hooks) {
+  /** The gallery, left to right, and each card's frame. */
+  const gallery: readonly RelicId[] = input.relics ?? [];
+  const slotOf = new Map(gallery.map((relic, slot) => [relic, slot]));
+  /** What a card has paid on this drop's events, for a card that repeats it (Ditto Mark). */
+  const paidOn = (since: number, relic: RelicId): Scored[] => {
+    const paid: Scored[] = [];
+    for (let i = since; i < ledger.length; i++) {
+      const e = ledger[i]!;
+      if (e.kind === 'relic' && e.relic === relic && (e.ops.length > 0 || e.cash !== 0))
+        paid.push(e);
+    }
+    return paid;
+  };
+  const relicEvent = (relic: RelicId, disc: Disc, reward: Collector, ordinary = false): void => {
+    ledger.push({ kind: 'relic', relic, tick, discId: disc.id, ...commit(reward, disc, ordinary) });
+  };
+
+  /**
+   * Cards that answer every event the gallery reads, because they read the gallery itself: what
+   * the card behind them paid (Ditto Mark), or how many cards paid before them (Hinge).
+   */
+  const listeners: Call[] = [];
+  if (slotOf.has('dittoMark'))
+    listeners.push({
+      relic: 'dittoMark',
+      answer: (turn, disc) => {
+        if (turn.behindPaid.length === 0) return;
+        const repeat = new Collector();
+        for (const paid of turn.behindPaid) {
+          repeat.ops.push(...paid.ops);
+          repeat.addCash(paid.cash);
+        }
+        // Already darkened (or not) when the card behind paid it: repeat it exactly.
+        relicEvent('dittoMark', disc, repeat, true);
+        relicBonus('dittoMark', disc);
+      },
+    });
+  if (slotOf.has('hinge'))
+    listeners.push({
+      relic: 'hinge',
+      answer: (turn, disc) => {
+        if (turn.paidBefore === 0) return;
+        const reward = new Collector();
+        reward.addMult(turn.paidBefore * RELICS.hinge.params.multPerCardMilli);
+        relicEvent('hinge', disc, reward);
+        relicBonus('hinge', disc);
+      },
+    });
+
+  /**
+   * Read the cards an event woke, one at a time, in the order this face reads the vitrine: left
+   * to right for blue, right to left for red (rules/gallery.ts). Each card's answer commits
+   * before the next card reads the tally, so +mult then ×mult differs from ×mult then +mult.
+   * Every relic event a card records is tagged with its frame and the reading direction.
+   */
+  const readGallery = (face: Face, disc: Disc, woken: readonly Call[]): void => {
+    if (woken.length === 0) return;
+    const step = readStep(face);
+    const calls = [...woken, ...listeners.filter((l) => !woken.some((c) => c.relic === l.relic))];
+    calls.sort((a, b) => (slotOf.get(a.relic)! - slotOf.get(b.relic)!) * step);
+    const paid = new Map<number, readonly Scored[]>();
+    for (const call of calls) {
+      const slot = slotOf.get(call.relic)!;
+      const reading: Reading = { slot, step, count: gallery.length };
+      const back = behind(reading);
+      const start = ledger.length;
+      call.answer(
+        {
+          ...reading,
+          behindPaid: back === null ? [] : (paid.get(back) ?? []),
+          paidBefore: paid.size,
+        },
+        disc,
+      );
+      for (let i = start; i < ledger.length; i++) {
+        const e = ledger[i]!;
+        if (e.kind === 'relic' && e.relic === call.relic && e.slot === undefined)
+          ledger[i] = { ...e, slot, read: step };
+      }
+      const payments = paidOn(start, call.relic);
+      if (payments.length > 0) paid.set(slot, payments);
+    }
+  };
+
+  /** A relic hook from rules/modifiers.ts (Brass Resonance, Pocket Magnet), as a gallery call. */
+  const hookCall = (hook: RelicHook): Call => ({
+    relic: hook.relic,
+    answer: (turn, disc) => {
       const collector = new Collector();
       const ctx: RelicContext = {
         disc: facts(disc),
         contacts,
+        slot: turn.slot,
+        step: turn.step,
         addChips: (n) => collector.addChips(n),
         addMult: (n) => collector.addMult(n),
         mulMult: (n) => collector.mulMult(n),
@@ -490,17 +608,21 @@ export function simulateDrop(input: DropInput): DropResult {
       };
       hook.apply(ctx);
       if (!collector.empty) {
-        ledger.push({
-          kind: 'relic',
-          tick,
-          discId: disc.id,
-          relic: hook.relic,
-          ...commit(collector, disc),
-        });
+        relicEvent(hook.relic, disc, collector);
         relicBonus(hook.relic, disc);
       }
-    }
-  };
+    },
+  });
+  /** A card whose only answer to this event is its upgrade bonus. */
+  const bonusCall = (relic: RelicId): Call => ({
+    relic,
+    answer: (_, disc) => relicBonus(relic, disc),
+  });
+  /** Calls for the cards this drop owns, in any order: readGallery sorts them. */
+  const wake = (...calls: readonly (Call | false | null | undefined)[]): Call[] =>
+    calls.filter((c): c is Call => !!c && slotOf.has(c.relic));
+  /** The face of the last chip to land: the settlement is read its way. */
+  let lastLandFace: Face = 0;
 
   const land = (disc: Disc): void => {
     const row: BinRow = gravityDir(disc) > 0 ? 'bottom' : 'top';
@@ -566,151 +688,178 @@ export function simulateDrop(input: DropInput): DropResult {
       (special !== 'carbonCopy' || disc.copied)
     )
       bonus(special, input.discRank, disc);
-    relicBonus('steadyHand', disc);
-    if (input.crit) relicBonus('gildedNotch', disc);
-    if (input.lastDrop) {
-      relicBonus('twinHopper', disc);
-      relicBonus('extraToken', disc);
-    }
     lastSlab = index + (row === 'top' ? cab.bins.length : 0);
     slabsLanded |= 1 << lastSlab;
+    lastLandFace = disc.face;
     const seenInBin = (binLandCounts.get(lastSlab) ?? 0) + 1;
     binLandCounts.set(lastSlab, seenInBin);
-    if (ownedRelics.has('sympatheticBins') && seenInBin >= 2 && house.extra(lastSlab, disc.id)) {
-      const symp = new Collector();
-      if (bin.effect.kind === 'mult') symp.mulMult(bin.effect.factorMilli);
-      else if (bin.effect.kind === 'chips') symp.addChips(bin.effect.chips);
-      else symp.addCash(bin.effect.cash);
-      if (input.relicRanks?.sympatheticBins === PLONK_RANK) {
-        symp.addMult(RELICS.sympatheticBins.params.plonkMultMilli);
-      }
-      ledger.push({
-        kind: 'relic',
-        relic: 'sympatheticBins',
-        tick,
-        discId: disc.id,
-        ...commit(symp, disc),
-      });
-      relicBonus('sympatheticBins', disc);
-    }
-    if (redFromAntipode && disc.id === 0) relicBonus('antipodeLauncher', disc);
-    if (flippedByPendulum && disc.id === 0) relicBonus('pendulumDrop', disc);
     const oldRows = ordinaryRows;
     if (!negative(disc)) ordinaryRows |= row === 'top' ? 2 : 1;
-    for (const relic of input.relics ?? []) {
-      const reward = new Collector();
-      if (relic === 'lookingGlass' && target === lastSlab && !mirrored) mirrored = true;
-      else if (relic === 'fullHouse' && !lit.has(lastSlab)) {
-        lit.add(lastSlab);
-        if (
-          lit.size !==
-          RELICS.fullHouse.params.count - (input.relicRanks?.fullHouse === PLONK_RANK ? 1 : 0)
-        )
-          continue;
-        reward.addChips(RELICS.fullHouse.params.chips);
-        reward.addCash(RELICS.fullHouse.params.cash);
-      } else if (relic === 'bookends' && oldRows !== 3 && ordinaryRows === 3) {
-        reward.addMult(RELICS.bookends.params.mult);
-      } else continue;
-      ledger.push({
-        kind: 'relic',
-        relic,
-        tick,
-        discId: disc.id,
-        ...commit(reward, disc, relic === 'fullHouse'),
-      });
-      relicBonus(relic, disc);
-    }
-    runRelics(mods.onLand, disc);
-    if (ownedRelics.has('savantDali')) {
-      const splash = new Collector();
-      for (const adj of [index - 1, index + 1]) {
-        const neighbor = bins[adj];
-        if (!neighbor || !house.extra(slabOffset + adj, disc.id)) continue;
-        if (neighbor.effect.kind === 'mult') splash.mulMult(neighbor.effect.factorMilli);
-        else if (neighbor.effect.kind === 'chips') splash.addChips(neighbor.effect.chips);
-        else splash.addCash(neighbor.effect.cash);
-      }
-      if (!splash.empty) {
-        ledger.push({
-          kind: 'relic',
+    const landedSlab = lastSlab;
+    let escherWarped = false;
+    readGallery(
+      disc.face,
+      disc,
+      wake(
+        bonusCall('steadyHand'),
+        input.crit && bonusCall('gildedNotch'),
+        input.lastDrop && bonusCall('twinHopper'),
+        input.lastDrop && bonusCall('extraToken'),
+        redFromAntipode && disc.id === 0 && bonusCall('antipodeLauncher'),
+        flippedByPendulum && disc.id === 0 && bonusCall('pendulumDrop'),
+        {
+          relic: 'sympatheticBins',
+          answer: () => {
+            if (seenInBin < 2 || !house.extra(landedSlab, disc.id)) return;
+            const symp = new Collector();
+            if (bin.effect.kind === 'mult') symp.mulMult(bin.effect.factorMilli);
+            else if (bin.effect.kind === 'chips') symp.addChips(bin.effect.chips);
+            else symp.addCash(bin.effect.cash);
+            if (input.relicRanks?.sympatheticBins === PLONK_RANK) {
+              symp.addMult(RELICS.sympatheticBins.params.plonkMultMilli);
+            }
+            relicEvent('sympatheticBins', disc, symp);
+            relicBonus('sympatheticBins', disc);
+          },
+        },
+        {
+          relic: 'lookingGlass',
+          answer: () => {
+            if (target !== landedSlab || mirrored) return;
+            mirrored = true;
+            relicEvent('lookingGlass', disc, new Collector());
+            relicBonus('lookingGlass', disc);
+          },
+        },
+        {
+          relic: 'fullHouse',
+          answer: () => {
+            if (lit.has(landedSlab)) return;
+            lit.add(landedSlab);
+            const plonked = input.relicRanks?.fullHouse === PLONK_RANK;
+            if (lit.size !== RELICS.fullHouse.params.count - (plonked ? 1 : 0)) return;
+            const reward = new Collector();
+            reward.addChips(RELICS.fullHouse.params.chips);
+            reward.addCash(RELICS.fullHouse.params.cash);
+            relicEvent('fullHouse', disc, reward, true);
+            relicBonus('fullHouse', disc);
+          },
+        },
+        {
+          relic: 'bookends',
+          answer: () => {
+            if (oldRows === 3 || ordinaryRows !== 3) return;
+            const reward = new Collector();
+            reward.addMult(RELICS.bookends.params.mult);
+            relicEvent('bookends', disc, reward);
+            relicBonus('bookends', disc);
+          },
+        },
+        ...mods.onLand.map(hookCall),
+        {
+          relic: 'frontispiece',
+          answer: (turn) => {
+            if (!readFirst(turn)) return;
+            const reward = new Collector();
+            reward.addMult(RELICS.frontispiece.params.multMilli);
+            relicEvent('frontispiece', disc, reward);
+            relicBonus('frontispiece', disc);
+          },
+        },
+        {
+          relic: 'colophon',
+          answer: (turn) => {
+            if (!readLast(turn)) return;
+            const reward = new Collector();
+            reward.mulMult(RELICS.colophon.params.factorMilli);
+            relicEvent('colophon', disc, reward);
+            relicBonus('colophon', disc);
+          },
+        },
+        {
           relic: 'savantDali',
-          tick,
-          discId: disc.id,
-          ...commit(splash, disc),
-        });
-      }
-    }
-    if (
-      ownedRelics.has('savantEscher') &&
-      !escherWarpedDiscs.has(disc.id) &&
-      liveCount() < RESOLUTION.maxLiveDiscs
-    ) {
-      escherWarpedDiscs.add(disc.id);
-      const warpX = Math.max(
-        cab.railLeft + cab.discRadius * 2,
-        Math.min(cab.railRight - cab.discRadius * 2, disc.x),
-      );
-      const warped = spawn(warpX, cab.launchY, (rng.next() - 0.5) * 40, PHYSICS.launchSpeed, 0);
-      warped.galtonGens = disc.galtonGens;
-      escherWarpedDiscs.add(warped.id);
-      ledger.push({
-        kind: 'split',
-        tick,
-        discId: disc.id,
-        twinId: warped.id,
-        pegId: 0,
-        twinFace: 0,
-      });
-      ledger.push({
-        kind: 'relic',
-        relic: 'savantEscher',
-        tick,
-        discId: disc.id,
-        ...commit(new Collector(), disc),
-      });
-    } else if (ownedRelics.has('savantGalton')) {
+          answer: () => {
+            const splash = new Collector();
+            for (const adj of [index - 1, index + 1]) {
+              const neighbor = bins[adj];
+              if (!neighbor || !house.extra(slabOffset + adj, disc.id)) continue;
+              if (neighbor.effect.kind === 'mult') splash.mulMult(neighbor.effect.factorMilli);
+              else if (neighbor.effect.kind === 'chips') splash.addChips(neighbor.effect.chips);
+              else splash.addCash(neighbor.effect.cash);
+            }
+            if (!splash.empty) relicEvent('savantDali', disc, splash);
+          },
+        },
+        {
+          relic: 'savantEscher',
+          answer: () => {
+            if (escherWarpedDiscs.has(disc.id) || liveCount() >= RESOLUTION.maxLiveDiscs) return;
+            escherWarpedDiscs.add(disc.id);
+            escherWarped = true;
+            const warpX = Math.max(
+              cab.railLeft + cab.discRadius * 2,
+              Math.min(cab.railRight - cab.discRadius * 2, disc.x),
+            );
+            const warped = spawn(
+              warpX,
+              cab.launchY,
+              (rng.next() - 0.5) * 40,
+              PHYSICS.launchSpeed,
+              0,
+            );
+            warped.galtonGens = disc.galtonGens;
+            escherWarpedDiscs.add(warped.id);
+            ledger.push({
+              kind: 'split',
+              tick,
+              discId: disc.id,
+              twinId: warped.id,
+              pegId: 0,
+              twinFace: 0,
+            });
+            relicEvent('savantEscher', disc, new Collector());
+          },
+        },
+        {
+          relic: 'binEcho',
+          answer: () => {
+            const most =
+              input.relicRanks?.binEcho === PLONK_RANK
+                ? RELICS.binEcho.params.plonkMaxSpawns
+                : RELICS.binEcho.params.maxSpawns;
+            if (!canLaunchRed || binEchoSpawns >= most || liveCount() >= RESOLUTION.maxLiveDiscs)
+              return;
+            binEchoSpawns++;
+            const echoFace: Face = disc.face === 0 ? 1 : 0;
+            const echoX = Math.max(
+              cab.railLeft + cab.discRadius * 2,
+              Math.min(cab.railRight - cab.discRadius * 2, disc.x),
+            );
+            const echo = spawn(
+              echoX,
+              launchYFor(echoFace),
+              (rng.next() - 0.5) * 40,
+              launchVyFor(echoFace),
+              echoFace,
+            );
+            ledger.push({
+              kind: 'split',
+              tick,
+              discId: disc.id,
+              twinId: echo.id,
+              pegId: 0,
+              twinFace: echoFace,
+            });
+            relicEvent('binEcho', disc, new Collector());
+            relicBonus('binEcho', disc);
+          },
+        },
+      ),
+    );
+    // Galton counts a chip that stays in a centre catcher; one Escher warps away does not stay.
+    if (slotOf.has('savantGalton') && !escherWarped) {
       const { firstSlot, lastSlot } = RELICS.savantGalton.params;
       if (index + 1 >= firstSlot && index + 1 <= lastSlot) galtonCenterChips++;
-    }
-    if (
-      ownedRelics.has('binEcho') &&
-      canLaunchRed &&
-      binEchoSpawns <
-        (input.relicRanks?.binEcho === PLONK_RANK
-          ? RELICS.binEcho.params.plonkMaxSpawns
-          : RELICS.binEcho.params.maxSpawns) &&
-      liveCount() < RESOLUTION.maxLiveDiscs
-    ) {
-      binEchoSpawns++;
-      const echoFace: Face = disc.face === 0 ? 1 : 0;
-      const echoX = Math.max(
-        cab.railLeft + cab.discRadius * 2,
-        Math.min(cab.railRight - cab.discRadius * 2, disc.x),
-      );
-      const echo = spawn(
-        echoX,
-        launchYFor(echoFace),
-        (rng.next() - 0.5) * 40,
-        launchVyFor(echoFace),
-        echoFace,
-      );
-      ledger.push({
-        kind: 'split',
-        tick,
-        discId: disc.id,
-        twinId: echo.id,
-        pegId: 0,
-        twinFace: echoFace,
-      });
-      ledger.push({
-        kind: 'relic',
-        relic: 'binEcho',
-        tick,
-        discId: disc.id,
-        ...commit(new Collector(), disc),
-      });
-      relicBonus('binEcho', disc);
     }
     disc.alive = false;
     if (row === 'top') landedTop++;
@@ -890,163 +1039,158 @@ export function simulateDrop(input: DropInput): DropResult {
     const crossingDesign = design(disc);
     if (crossingDesign === 'seamTwin' || crossingDesign === 'switchback')
       bonus(crossingDesign, input.discRank, disc);
-    relicBonus('twistedRibbon', disc);
-    if (cleanse) relicBonus('groundingStrap', disc);
-    if (cleanse)
-      ledger.push({
-        kind: 'relic',
-        relic: 'groundingStrap',
-        discId: disc.id,
-        tick,
-        ...commit(new Collector(), disc),
-      });
-    if (ownedRelics.has('apertureShift')) {
-      const ap = new Collector();
-      ap.addChips(RELICS.apertureShift.params.chips);
-      if (input.relicRanks?.apertureShift === PLONK_RANK) {
-        ap.addMult(RELICS.apertureShift.params.plonkMultMilli);
-      }
-      ledger.push({
-        kind: 'relic',
-        relic: 'apertureShift',
-        discId: disc.id,
-        tick,
-        ...commit(ap, disc),
-      });
-      relicBonus('apertureShift', disc);
-    }
-    if (
-      ownedRelics.has('savantMagritte') &&
-      !magritteSplitDiscs.has(disc.id) &&
-      liveCount() < RESOLUTION.maxLiveDiscs
-    ) {
-      magritteSplitDiscs.add(disc.id);
-      const inward = exit.side === 'right' ? -1 : 1;
-      const twinFace: Face = disc.face === 0 ? 1 : 0;
-      const twin = spawn(
-        disc.x + inward * (2 * cab.discRadius + PHYSICS.separationSlop),
-        disc.y,
-        inward * Math.max(60, Math.abs(disc.vx) * 0.85),
-        twinFace === 1 ? -Math.max(80, Math.abs(disc.vy)) : Math.max(80, Math.abs(disc.vy)),
-        twinFace,
-      );
-      magritteSplitDiscs.add(twin.id);
-      twin.physicalCrossings = 1;
-      ledger.push({
-        kind: 'split',
-        tick,
-        discId: disc.id,
-        twinId: twin.id,
-        pegId: 0,
-        twinFace,
-      });
-      ledger.push({
-        kind: 'relic',
-        relic: 'savantMagritte',
-        tick,
-        discId: disc.id,
-        ...commit(new Collector(), disc),
-      });
-    }
-    if (ownedRelics.has('savantMobius')) {
-      const { growthMilli, maxMultAddMilli } = RELICS.savantMobius.params;
-      const gain = Math.min(maxMultAddMilli, mulMilli(tally.multMilli, growthMilli));
-      if (gain > 0) {
-        const flip = new Collector();
-        flip.addMult(gain);
-        ledger.push({
-          kind: 'relic',
-          relic: 'savantMobius',
-          tick,
-          discId: disc.id,
-          ...commit(flip, disc),
-        });
-      }
-    }
-    // Euclid — The Return Proof: after Möbius scores, replay every peg struck since last crossing
-    // in reverse order on the new face (scoring only; no teleports, splits, or nested proofs).
+    // The gallery reads the crossing on the chip's new face.
     const proof = disc.routePegs.splice(0).reverse();
-    if (ownedRelics.has('savantEuclid') && proof.length > 0) {
-      const proofCollector = new Collector();
-      const discFacts = facts(disc);
-      const scoredProof: number[] = [];
-      for (const p of proof) {
-        if (house.wet(p.id, disc.id)) continue;
-        scoredProof.push(p.id);
-        const stepCol = new Collector();
-        const part = partAt(p.id);
-        const hazard = hazardAt[p.id] ?? null;
-        if (part || hazard) {
-          const noop = () => {};
-          const proofCtx: ContactContext = {
-            cabinet: cab,
-            disc: discFacts,
-            peg: p,
-            captured: false,
-            pegMemory: pegMemory[p.id] ?? 0,
-            setPegMemory: noop,
-            chargeJackpot: noop,
-            chargeBankShot: noop,
-            holdSpring: noop,
-            facing: facingAt[p.id]!,
-            wallet: startWallet + cashEarned,
-            roundsCleared,
-            contacts,
-            neighbourParts: neighbourParts(p),
-            lastDrop: !!input.lastDrop,
-            weigh: noop,
-            echoNext: noop,
-            relay: noop,
-            warp: noop,
-            shatter: noop,
-            random: () => rng.next(),
-            addChips: (n) => stepCol.addChips(n),
-            addMult: (n) => stepCol.addMult(n),
-            mulMult: (n) => stepCol.mulMult(n),
-            addCash: (n) => stepCol.addCash(n),
-            setVelocity: noop,
-            flipFace: noop,
-            spawnTwin: noop,
-            pulseNeighbours: noop,
-            stitchCharge: noop,
-            stitchRelease: () => false,
-          };
-          if (part) {
-            behaviourAt(p.id, part).onContact(proofCtx);
-          } else if (hazard) {
-            HAZARD_BEHAVIOURS[hazard].onContact(proofCtx, tally);
-            const loss = [...stepCol.ops];
-            for (let i = 1; i < hazardTimes; i++) stepCol.ops.push(...loss);
-            if (quotientBeside(p)) {
-              stepCol.ops.splice(0, Infinity, ...stepCol.ops.map(brighten));
+    readGallery(
+      disc.face,
+      disc,
+      wake(
+        bonusCall('twistedRibbon'),
+        cleanse && {
+          relic: 'groundingStrap',
+          answer: () => {
+            relicBonus('groundingStrap', disc);
+            relicEvent('groundingStrap', disc, new Collector());
+          },
+        },
+        {
+          relic: 'apertureShift',
+          answer: () => {
+            const ap = new Collector();
+            ap.addChips(RELICS.apertureShift.params.chips);
+            if (input.relicRanks?.apertureShift === PLONK_RANK) {
+              ap.addMult(RELICS.apertureShift.params.plonkMultMilli);
             }
-          }
-        } else if (disc.face === 0) {
-          stepCol.addChips(mods.base.plainCobaltChips);
-        } else {
-          stepCol.addMult(mods.base.plainVermilionMultMilli);
-        }
-        const stamp = hazard ? undefined : input.stamps?.get(p.id);
-        if (stamp === 'echoSeal') {
-          stepCol.ops.push(...stepCol.ops);
-          stepCol.cash *= 2;
-        } else if (stamp === 'foil') stepCol.addChips(STAMPS.foil.params.chips);
-        else if (stamp === 'lacquer') stepCol.addMult(STAMPS.lacquer.params.multMilli);
-        else if (stamp === 'gilt') stepCol.mulMult(STAMPS.gilt.params.factorMilli);
-        else if (stamp === 'goldLeaf') stepCol.addCash(STAMPS.goldLeaf.params.cash);
-        proofCollector.ops.push(...stepCol.ops);
-        proofCollector.cash += stepCol.cash;
-      }
-      ledger.push({
-        kind: 'relic',
-        relic: 'savantEuclid',
-        tick,
-        discId: disc.id,
-        proofPegs: scoredProof,
-        proofFace: disc.face,
-        ...commit(proofCollector, disc),
-      });
-    }
+            relicEvent('apertureShift', disc, ap);
+            relicBonus('apertureShift', disc);
+          },
+        },
+        {
+          relic: 'savantMagritte',
+          answer: () => {
+            if (magritteSplitDiscs.has(disc.id) || liveCount() >= RESOLUTION.maxLiveDiscs) return;
+            magritteSplitDiscs.add(disc.id);
+            const inward = exit.side === 'right' ? -1 : 1;
+            const twinFace: Face = disc.face === 0 ? 1 : 0;
+            const twin = spawn(
+              disc.x + inward * (2 * cab.discRadius + PHYSICS.separationSlop),
+              disc.y,
+              inward * Math.max(60, Math.abs(disc.vx) * 0.85),
+              twinFace === 1 ? -Math.max(80, Math.abs(disc.vy)) : Math.max(80, Math.abs(disc.vy)),
+              twinFace,
+            );
+            magritteSplitDiscs.add(twin.id);
+            twin.physicalCrossings = 1;
+            ledger.push({
+              kind: 'split',
+              tick,
+              discId: disc.id,
+              twinId: twin.id,
+              pegId: 0,
+              twinFace,
+            });
+            relicEvent('savantMagritte', disc, new Collector());
+          },
+        },
+        {
+          relic: 'savantMobius',
+          answer: () => {
+            // Ten per cent of the mult as it stands when Möbius is read: read him after the
+            // cards that raise it.
+            const { growthMilli, maxMultAddMilli } = RELICS.savantMobius.params;
+            const gain = Math.min(maxMultAddMilli, mulMilli(tally.multMilli, growthMilli));
+            if (gain <= 0) return;
+            const flip = new Collector();
+            flip.addMult(gain);
+            relicEvent('savantMobius', disc, flip);
+          },
+        },
+        proof.length > 0 && {
+          relic: 'savantEuclid',
+          answer: () => {
+            const proofCollector = new Collector();
+            const discFacts = facts(disc);
+            const scoredProof: number[] = [];
+            for (const p of proof) {
+              if (house.wet(p.id, disc.id)) continue;
+              scoredProof.push(p.id);
+              const stepCol = new Collector();
+              const part = partAt(p.id);
+              const hazard = hazardAt[p.id] ?? null;
+              if (part || hazard) {
+                const noop = () => {};
+                const proofCtx: ContactContext = {
+                  cabinet: cab,
+                  disc: discFacts,
+                  peg: p,
+                  captured: false,
+                  pegMemory: pegMemory[p.id] ?? 0,
+                  setPegMemory: noop,
+                  chargeJackpot: noop,
+                  chargeBankShot: noop,
+                  holdSpring: noop,
+                  facing: facingAt[p.id]!,
+                  wallet: startWallet + cashEarned,
+                  roundsCleared,
+                  contacts,
+                  neighbourParts: neighbourParts(p),
+                  lastDrop: !!input.lastDrop,
+                  weigh: noop,
+                  echoNext: noop,
+                  relay: noop,
+                  warp: noop,
+                  shatter: noop,
+                  random: () => rng.next(),
+                  addChips: (n) => stepCol.addChips(n),
+                  addMult: (n) => stepCol.addMult(n),
+                  mulMult: (n) => stepCol.mulMult(n),
+                  addCash: (n) => stepCol.addCash(n),
+                  setVelocity: noop,
+                  flipFace: noop,
+                  spawnTwin: noop,
+                  pulseNeighbours: noop,
+                  stitchCharge: noop,
+                  stitchRelease: () => false,
+                };
+                if (part) {
+                  behaviourAt(p.id, part).onContact(proofCtx);
+                } else if (hazard) {
+                  HAZARD_BEHAVIOURS[hazard].onContact(proofCtx, tally);
+                  const loss = [...stepCol.ops];
+                  for (let i = 1; i < hazardTimes; i++) stepCol.ops.push(...loss);
+                  if (quotientBeside(p)) {
+                    stepCol.ops.splice(0, Infinity, ...stepCol.ops.map(brighten));
+                  }
+                }
+              } else if (disc.face === 0) {
+                stepCol.addChips(mods.base.plainCobaltChips);
+              } else {
+                stepCol.addMult(mods.base.plainVermilionMultMilli);
+              }
+              const stamp = hazard ? undefined : input.stamps?.get(p.id);
+              if (stamp === 'echoSeal') {
+                stepCol.ops.push(...stepCol.ops);
+                stepCol.cash *= 2;
+              } else if (stamp === 'foil') stepCol.addChips(STAMPS.foil.params.chips);
+              else if (stamp === 'lacquer') stepCol.addMult(STAMPS.lacquer.params.multMilli);
+              else if (stamp === 'gilt') stepCol.mulMult(STAMPS.gilt.params.factorMilli);
+              else if (stamp === 'goldLeaf') stepCol.addCash(STAMPS.goldLeaf.params.cash);
+              proofCollector.ops.push(...stepCol.ops);
+              proofCollector.cash += stepCol.cash;
+            }
+            ledger.push({
+              kind: 'relic',
+              relic: 'savantEuclid',
+              tick,
+              discId: disc.id,
+              proofPegs: scoredProof,
+              proofFace: disc.face,
+              ...commit(proofCollector, disc),
+            });
+          },
+        },
+      ),
+    );
   };
 
   const pulse = (
@@ -1380,7 +1524,6 @@ export function simulateDrop(input: DropInput): DropResult {
 
     if (stamp && stamp !== 'steel' && stamp !== 'negative')
       bonus(stamp, stampRanks.get(peg.id), disc, collector.ops[0]);
-    if (!dry && !part && !hazard) relicBonus('polarityPolish', disc);
     if (twinRequested && !usedPrisms.has(peg.id) && liveCount() < RESOLUTION.maxLiveDiscs) {
       usedPrisms.add(peg.id);
       const face: Face = disc.face === 0 ? 1 : 0;
@@ -1413,171 +1556,167 @@ export function simulateDrop(input: DropInput): DropResult {
         MILLI,
         rankOf(peg.id) === PLONK_RANK ? relayReceivers(cab, peg, gravityDir(disc)) : [relayTo],
       );
-    runRelics(mods.afterContact, disc);
-
-    if (ownedRelics.has('chorusEffect')) {
-      const extra = liveCount() - 1;
-      if (extra > 0) {
-        const chorus = new Collector();
-        chorus.addMult(extra * RELICS.chorusEffect.params.multPerExtraMilli);
-        if (input.relicRanks?.chorusEffect === PLONK_RANK) {
-          chorus.addChips(extra * RELICS.chorusEffect.params.plonkChipsPerExtra);
-        }
-        ledger.push({
-          kind: 'relic',
+    // The gallery reads the hit the way the chip's face was when it struck.
+    readGallery(
+      faceAtContact,
+      disc,
+      wake(
+        !dry && !part && !hazard && bonusCall('polarityPolish'),
+        ...mods.afterContact.map(hookCall),
+        {
           relic: 'chorusEffect',
-          tick,
-          discId: disc.id,
-          ...commit(chorus, disc),
-        });
-        relicBonus('chorusEffect', disc);
-      }
-    }
-
-    if (!passed && ownedRelics.has('prismCascade')) {
-      const every =
-        input.relicRanks?.prismCascade === PLONK_RANK
-          ? RELICS.prismCascade.params.plonkEvery
-          : RELICS.prismCascade.params.every;
-      const maxCopies =
-        input.relicRanks?.prismCascade === PLONK_RANK
-          ? RELICS.prismCascade.params.plonkMaxCopies
-          : RELICS.prismCascade.params.maxCopies;
-      if (
-        contacts % every === 0 &&
-        prismCascadeCount < maxCopies &&
-        liveCount() < RESOLUTION.maxLiveDiscs
-      ) {
-        prismCascadeCount++;
-        const dir = gravityDir(disc);
-        const t = PHYSICS.twin;
-        const copy = spawn(
-          peg.x + (disc.vx >= 0 ? -t.offsetX : t.offsetX),
-          peg.y - t.offsetY * dir,
-          -disc.vx * t.reflect + (rng.next() - 0.5) * t.jitter,
-          -t.speed * dir,
-          disc.face,
-        );
-        if (tick < disc.darkUntil) darkenUntil(copy, disc.darkUntil);
-        ledger.push({
-          kind: 'split',
-          tick,
-          discId: disc.id,
-          twinId: copy.id,
-          pegId: peg.id,
-          twinFace: disc.face,
-        });
-        ledger.push({
-          kind: 'relic',
+          answer: () => {
+            const extra = liveCount() - 1;
+            if (extra <= 0) return;
+            const chorus = new Collector();
+            chorus.addMult(extra * RELICS.chorusEffect.params.multPerExtraMilli);
+            if (input.relicRanks?.chorusEffect === PLONK_RANK) {
+              chorus.addChips(extra * RELICS.chorusEffect.params.plonkChipsPerExtra);
+            }
+            relicEvent('chorusEffect', disc, chorus);
+            relicBonus('chorusEffect', disc);
+          },
+        },
+        !passed && {
           relic: 'prismCascade',
-          tick,
-          discId: disc.id,
-          ...commit(new Collector(), disc),
-        });
-        relicBonus('prismCascade', disc);
-      }
-    }
-
-    if (!passed && chordPair && disc.warpedAt !== tick) {
-      const [portalA, portalB] = chordPair;
-      const partner = peg.id === portalA.id ? portalB : peg.id === portalB.id ? portalA : null;
-      const maxWarps = input.relicRanks?.euclidsChord === PLONK_RANK ? 2 : 1;
-      const used = chordWarpsByDisc.get(disc.id) ?? 0;
-      if (partner && used < maxWarps) {
-        chordWarpsByDisc.set(disc.id, used + 1);
-        const reward = new Collector();
-        reward.addMult(RELICS.euclidsChord.params.multMilli);
-        portalWarp(disc, peg, partner, preVx, preVy, 'euclidsChord', reward);
-      }
-    }
-
-    if (!passed && ownedRelics.has('kleinLoop')) {
-      if (kleinPegs.length < 4 && !kleinSeen.has(peg.id)) {
-        kleinSeen.add(peg.id);
-        kleinPegs.push(peg);
-      } else if (kleinPegs.length === 4 && disc.warpedAt !== tick) {
-        const kA = kleinPegs[RELICS.kleinLoop.params.firstIndex]!;
-        const kB = kleinPegs[RELICS.kleinLoop.params.secondIndex]!;
-        const partner = peg.id === kA.id ? kB : peg.id === kB.id ? kA : null;
-        const used = kleinWarpsByDisc.get(disc.id) ?? 0;
-        if (partner && used < 1) {
-          kleinWarpsByDisc.set(disc.id, used + 1);
-          const reward = new Collector();
-          reward.addChips(RELICS.kleinLoop.params.chips);
-          if (input.relicRanks?.kleinLoop === PLONK_RANK) {
-            reward.addMult(RELICS.kleinLoop.params.plonkMultMilli);
-          }
-          portalWarp(disc, peg, partner, preVx, preVy, 'kleinLoop', reward);
-        }
-      }
-    }
-
-    if (!dry && !passed && ownedRelics.has('savantChirico')) {
-      const mirror = mirrorSocket(cab, peg);
-      if (mirror.id !== peg.id && !house.wet(mirror.id, disc.id)) {
-        const mirrorReward = new Collector();
-        if (faceAtContact === 0) mirrorReward.addChips(RELICS.savantChirico.params.blueChips);
-        else mirrorReward.addMult(RELICS.savantChirico.params.redMultMilli);
-        ledger.push({
-          kind: 'relic',
-          relic: 'savantChirico',
-          tick,
-          discId: disc.id,
-          ...commit(mirrorReward, disc),
-        });
-      }
-    }
-
-    if (!dry && !passed && miroWeb.has(peg.id)) {
-      const { minLinks, chipsPerLink, multPerLinkMilli } = RELICS.savantMiro.params;
-      if (miroWeb.size >= minLinks) {
-        const links = miroWeb.size;
-        const webReward = new Collector();
-        webReward.addChips(links * chipsPerLink);
-        webReward.addMult(links * multPerLinkMilli);
-        ledger.push({
-          kind: 'relic',
-          relic: 'savantMiro',
-          webPeg: peg.id,
-          tick,
-          discId: disc.id,
-          ...commit(webReward, disc),
-        });
-      }
-    }
-
-    if (
-      !passed &&
-      ownedRelics.has('savantGalton') &&
-      disc.galtonGens > 0 &&
-      liveCount() < RESOLUTION.maxLiveDiscs
-    ) {
-      disc.galtonGens--;
-      const dir = gravityDir(disc);
-      const speedX = Math.max(85, Math.abs(disc.vx));
-      const side = disc.vx >= 0 ? 1 : -1;
-      disc.vx = side * speedX;
-      const branch = spawn(
-        peg.x - side * (minDist + PHYSICS.separationSlop),
-        peg.y - dir * 2,
-        -side * speedX,
-        disc.vy,
-        disc.face,
-      );
-      branch.galtonGens = disc.galtonGens;
-      if (escherWarpedDiscs.has(disc.id)) escherWarpedDiscs.add(branch.id);
-      branch.routePegs.push(...disc.routePegs);
-      branch.cooldownUntil[peg.id] = tick + PHYSICS.rehitCooldownTicks;
-      if (tick < disc.darkUntil) darkenUntil(branch, disc.darkUntil);
-      ledger.push({
-        kind: 'split',
-        tick,
-        discId: disc.id,
-        twinId: branch.id,
-        pegId: peg.id,
-        twinFace: disc.face,
-      });
-    }
+          answer: () => {
+            const plonked = input.relicRanks?.prismCascade === PLONK_RANK;
+            const { every, maxCopies, plonkEvery, plonkMaxCopies } = RELICS.prismCascade.params;
+            if (
+              contacts % (plonked ? plonkEvery : every) !== 0 ||
+              prismCascadeCount >= (plonked ? plonkMaxCopies : maxCopies) ||
+              liveCount() >= RESOLUTION.maxLiveDiscs
+            )
+              return;
+            prismCascadeCount++;
+            const dir = gravityDir(disc);
+            const t = PHYSICS.twin;
+            const copy = spawn(
+              peg.x + (disc.vx >= 0 ? -t.offsetX : t.offsetX),
+              peg.y - t.offsetY * dir,
+              -disc.vx * t.reflect + (rng.next() - 0.5) * t.jitter,
+              -t.speed * dir,
+              disc.face,
+            );
+            if (tick < disc.darkUntil) darkenUntil(copy, disc.darkUntil);
+            ledger.push({
+              kind: 'split',
+              tick,
+              discId: disc.id,
+              twinId: copy.id,
+              pegId: peg.id,
+              twinFace: disc.face,
+            });
+            relicEvent('prismCascade', disc, new Collector());
+            relicBonus('prismCascade', disc);
+          },
+        },
+        !passed &&
+          chordPair && {
+            relic: 'euclidsChord',
+            answer: () => {
+              if (disc.warpedAt === tick) return;
+              const [portalA, portalB] = chordPair;
+              const partner =
+                peg.id === portalA.id ? portalB : peg.id === portalB.id ? portalA : null;
+              const maxWarps = input.relicRanks?.euclidsChord === PLONK_RANK ? 2 : 1;
+              const used = chordWarpsByDisc.get(disc.id) ?? 0;
+              if (!partner || used >= maxWarps) return;
+              chordWarpsByDisc.set(disc.id, used + 1);
+              const reward = new Collector();
+              reward.addMult(RELICS.euclidsChord.params.multMilli);
+              portalWarp(disc, peg, partner, preVx, preVy, 'euclidsChord', reward);
+            },
+          },
+        !passed && {
+          relic: 'kleinLoop',
+          answer: () => {
+            if (kleinPegs.length < 4 && !kleinSeen.has(peg.id)) {
+              kleinSeen.add(peg.id);
+              kleinPegs.push(peg);
+              return;
+            }
+            if (kleinPegs.length !== 4 || disc.warpedAt === tick) return;
+            const kA = kleinPegs[RELICS.kleinLoop.params.firstIndex]!;
+            const kB = kleinPegs[RELICS.kleinLoop.params.secondIndex]!;
+            const partner = peg.id === kA.id ? kB : peg.id === kB.id ? kA : null;
+            const used = kleinWarpsByDisc.get(disc.id) ?? 0;
+            if (!partner || used >= 1) return;
+            kleinWarpsByDisc.set(disc.id, used + 1);
+            const reward = new Collector();
+            reward.addChips(RELICS.kleinLoop.params.chips);
+            if (input.relicRanks?.kleinLoop === PLONK_RANK) {
+              reward.addMult(RELICS.kleinLoop.params.plonkMultMilli);
+            }
+            portalWarp(disc, peg, partner, preVx, preVy, 'kleinLoop', reward);
+          },
+        },
+        !dry &&
+          !passed && {
+            relic: 'savantChirico',
+            answer: () => {
+              const mirror = mirrorSocket(cab, peg);
+              if (mirror.id === peg.id || house.wet(mirror.id, disc.id)) return;
+              const mirrorReward = new Collector();
+              if (faceAtContact === 0) mirrorReward.addChips(RELICS.savantChirico.params.blueChips);
+              else mirrorReward.addMult(RELICS.savantChirico.params.redMultMilli);
+              relicEvent('savantChirico', disc, mirrorReward);
+            },
+          },
+        !dry &&
+          !passed &&
+          miroWeb.has(peg.id) && {
+            relic: 'savantMiro',
+            answer: () => {
+              const { minLinks, chipsPerLink, multPerLinkMilli } = RELICS.savantMiro.params;
+              if (miroWeb.size < minLinks) return;
+              const links = miroWeb.size;
+              const webReward = new Collector();
+              webReward.addChips(links * chipsPerLink);
+              webReward.addMult(links * multPerLinkMilli);
+              ledger.push({
+                kind: 'relic',
+                relic: 'savantMiro',
+                webPeg: peg.id,
+                tick,
+                discId: disc.id,
+                ...commit(webReward, disc),
+              });
+            },
+          },
+        !passed && {
+          relic: 'savantGalton',
+          answer: () => {
+            if (disc.galtonGens <= 0 || liveCount() >= RESOLUTION.maxLiveDiscs) return;
+            disc.galtonGens--;
+            const dir = gravityDir(disc);
+            const speedX = Math.max(85, Math.abs(disc.vx));
+            const side = disc.vx >= 0 ? 1 : -1;
+            disc.vx = side * speedX;
+            const branch = spawn(
+              peg.x - side * (minDist + PHYSICS.separationSlop),
+              peg.y - dir * 2,
+              -side * speedX,
+              disc.vy,
+              disc.face,
+            );
+            branch.galtonGens = disc.galtonGens;
+            if (escherWarpedDiscs.has(disc.id)) escherWarpedDiscs.add(branch.id);
+            branch.routePegs.push(...disc.routePegs);
+            branch.cooldownUntil[peg.id] = tick + PHYSICS.rehitCooldownTicks;
+            if (tick < disc.darkUntil) darkenUntil(branch, disc.darkUntil);
+            ledger.push({
+              kind: 'split',
+              tick,
+              discId: disc.id,
+              twinId: branch.id,
+              pegId: peg.id,
+              twinFace: disc.face,
+            });
+          },
+        },
+      ),
+    );
 
     if (!passed) {
       const kick = house.pan(peg, cab.width / 2, disc.id);
@@ -1930,111 +2069,103 @@ export function simulateDrop(input: DropInput): DropResult {
       ...(input.dive ? { dive: true } : {}),
     });
   }
-  if (redFromAntipode && input.relicRanks?.antipodeLauncher === PLONK_RANK && discs[0]) {
-    const reward = new Collector();
-    reward.addChips(RELICS.antipodeLauncher.params.plonkChips);
-    ledger.push({
-      kind: 'relic',
-      relic: 'antipodeLauncher',
-      tick,
-      discId: discs[0].id,
-      ...commit(reward, discs[0]),
-    });
-  }
-  if (flippedByPendulum && input.relicRanks?.pendulumDrop === PLONK_RANK && discs[0]) {
-    const reward = new Collector();
-    reward.addMult(RELICS.pendulumDrop.params.plonkMultMilli);
-    ledger.push({
-      kind: 'relic',
-      relic: 'pendulumDrop',
-      tick,
-      discId: discs[0].id,
-      ...commit(reward, discs[0]),
-    });
-  }
-  if (mitosisExtra > 0 && discs[0]) {
-    ledger.push({
-      kind: 'relic',
-      relic: 'goldNotchMitosis',
-      tick,
-      discId: discs[0].id,
-      ...commit(new Collector(), discs[0]),
-    });
-    relicBonus('goldNotchMitosis', discs[0]);
-  }
-  if (ownedRelics.has('solarInversion') && canLaunchRed && liveCount() < RESOLUTION.maxLiveDiscs) {
-    const invFace: Face = primaryFace === 0 ? 1 : 0;
-    const invX = Math.max(
-      cab.railLeft + cab.discRadius * 2,
-      Math.min(cab.railRight - cab.discRadius * 2, cab.width - input.x),
-    );
-    const inv = spawn(
-      invX,
-      launchYFor(invFace),
-      (rng.next() - 0.5) * PHYSICS.launchJitter,
-      launchVyFor(invFace),
-      invFace,
-    );
-    if (input.dive) startDive(inv, invX, diveY);
-    ledger.push({
-      kind: 'launch',
-      tick,
-      discId: inv.id,
-      x: inv.x,
-      face: inv.face,
-      ...(input.dive ? { dive: true } : {}),
-    });
-    const invReward = new Collector();
-    if (input.relicRanks?.solarInversion === PLONK_RANK) {
-      invReward.addChips(RELICS.solarInversion.params.plonkChips);
-    }
-    ledger.push({
-      kind: 'relic',
-      relic: 'solarInversion',
-      tick,
-      discId: inv.id,
-      ...commit(invReward, inv),
-    });
-    relicBonus('solarInversion', inv);
-  }
-  if (
-    ownedRelics.has('ghostReel') &&
-    memory.lastLaunchX !== undefined &&
-    liveCount() < RESOLUTION.maxLiveDiscs
-  ) {
-    const gx = Math.max(
-      cab.railLeft + cab.discRadius * 2,
-      Math.min(cab.railRight - cab.discRadius * 2, memory.lastLaunchX),
-    );
-    const ghost = spawn(
-      gx,
-      startY,
-      (rng.next() - 0.5) * PHYSICS.launchJitter,
-      startVy,
-      primaryFace,
-    );
-    if (input.dive) startDive(ghost, gx, diveY);
-    ledger.push({
-      kind: 'launch',
-      tick,
-      discId: ghost.id,
-      x: ghost.x,
-      face: ghost.face,
-      ...(input.dive ? { dive: true } : {}),
-    });
-    const ghostReward = new Collector();
-    if (input.relicRanks?.ghostReel === PLONK_RANK) {
-      ghostReward.addMult(RELICS.ghostReel.params.plonkMultMilli);
-    }
-    ledger.push({
-      kind: 'relic',
-      relic: 'ghostReel',
-      tick,
-      discId: ghost.id,
-      ...commit(ghostReward, ghost),
-    });
-    relicBonus('ghostReel', ghost);
-  }
+  // The gallery reads the launch on the launching face.
+  readGallery(
+    primaryFace,
+    discs[0]!,
+    wake(
+      redFromAntipode &&
+        input.relicRanks?.antipodeLauncher === PLONK_RANK && {
+          relic: 'antipodeLauncher',
+          answer: (_, disc) => {
+            const reward = new Collector();
+            reward.addChips(RELICS.antipodeLauncher.params.plonkChips);
+            relicEvent('antipodeLauncher', disc, reward);
+          },
+        },
+      flippedByPendulum &&
+        input.relicRanks?.pendulumDrop === PLONK_RANK && {
+          relic: 'pendulumDrop',
+          answer: (_, disc) => {
+            const reward = new Collector();
+            reward.addMult(RELICS.pendulumDrop.params.plonkMultMilli);
+            relicEvent('pendulumDrop', disc, reward);
+          },
+        },
+      mitosisExtra > 0 && {
+        relic: 'goldNotchMitosis',
+        answer: (_, disc) => {
+          relicEvent('goldNotchMitosis', disc, new Collector());
+          relicBonus('goldNotchMitosis', disc);
+        },
+      },
+      canLaunchRed && {
+        relic: 'solarInversion',
+        answer: () => {
+          if (liveCount() >= RESOLUTION.maxLiveDiscs) return;
+          const invFace: Face = primaryFace === 0 ? 1 : 0;
+          const invX = Math.max(
+            cab.railLeft + cab.discRadius * 2,
+            Math.min(cab.railRight - cab.discRadius * 2, cab.width - input.x),
+          );
+          const inv = spawn(
+            invX,
+            launchYFor(invFace),
+            (rng.next() - 0.5) * PHYSICS.launchJitter,
+            launchVyFor(invFace),
+            invFace,
+          );
+          if (input.dive) startDive(inv, invX, diveY);
+          ledger.push({
+            kind: 'launch',
+            tick,
+            discId: inv.id,
+            x: inv.x,
+            face: inv.face,
+            ...(input.dive ? { dive: true } : {}),
+          });
+          const invReward = new Collector();
+          if (input.relicRanks?.solarInversion === PLONK_RANK) {
+            invReward.addChips(RELICS.solarInversion.params.plonkChips);
+          }
+          relicEvent('solarInversion', inv, invReward);
+          relicBonus('solarInversion', inv);
+        },
+      },
+      memory.lastLaunchX !== undefined && {
+        relic: 'ghostReel',
+        answer: () => {
+          if (liveCount() >= RESOLUTION.maxLiveDiscs) return;
+          const gx = Math.max(
+            cab.railLeft + cab.discRadius * 2,
+            Math.min(cab.railRight - cab.discRadius * 2, memory.lastLaunchX!),
+          );
+          const ghost = spawn(
+            gx,
+            startY,
+            (rng.next() - 0.5) * PHYSICS.launchJitter,
+            startVy,
+            primaryFace,
+          );
+          if (input.dive) startDive(ghost, gx, diveY);
+          ledger.push({
+            kind: 'launch',
+            tick,
+            discId: ghost.id,
+            x: ghost.x,
+            face: ghost.face,
+            ...(input.dive ? { dive: true } : {}),
+          });
+          const ghostReward = new Collector();
+          if (input.relicRanks?.ghostReel === PLONK_RANK) {
+            ghostReward.addMult(RELICS.ghostReel.params.plonkMultMilli);
+          }
+          relicEvent('ghostReel', ghost, ghostReward);
+          relicBonus('ghostReel', ghost);
+        },
+      },
+    ),
+  );
 
   // Equal-mass discs exchange the normal component of velocity. Solve in stable id order.
   const free = (d: Disc) => d.alive && !d.spring && !d.orbit && !d.diving;
@@ -2066,24 +2197,25 @@ export function simulateDrop(input: DropInput): DropResult {
         if (p === 'bellows') pegMemory[id] = (pegMemory[id] ?? 0) + 1;
       }
     }
-    if (ownedRelics.has('billiardResonance')) {
-      const key = `${a.id}:${b.id}`;
-      if (tick >= (billiardCooldown.get(key) ?? 0)) {
-        billiardCooldown.set(key, tick + RELICS.billiardResonance.params.cooldownTicks);
-        const reward = new Collector();
-        reward.addChips(RELICS.billiardResonance.params.chips);
-        reward.addMult(RELICS.billiardResonance.params.multMilli);
-        if (input.relicRanks?.billiardResonance === PLONK_RANK) reward.mulMult(1150);
-        ledger.push({
-          kind: 'relic',
-          relic: 'billiardResonance',
-          tick,
-          discId: a.id,
-          ...commit(reward, a),
-        });
-        relicBonus('billiardResonance', a);
-      }
-    }
+    // Two discs meet: the gallery reads it the way the lower-numbered disc's face does.
+    readGallery(
+      a.face,
+      a,
+      wake({
+        relic: 'billiardResonance',
+        answer: () => {
+          const key = `${a.id}:${b.id}`;
+          if (tick < (billiardCooldown.get(key) ?? 0)) return;
+          billiardCooldown.set(key, tick + RELICS.billiardResonance.params.cooldownTicks);
+          const reward = new Collector();
+          reward.addChips(RELICS.billiardResonance.params.chips);
+          reward.addMult(RELICS.billiardResonance.params.multMilli);
+          if (input.relicRanks?.billiardResonance === PLONK_RANK) reward.mulMult(1150);
+          relicEvent('billiardResonance', a, reward);
+          relicBonus('billiardResonance', a);
+        },
+      }),
+    );
   }
 
   // Run.
@@ -2138,8 +2270,27 @@ export function simulateDrop(input: DropInput): DropResult {
     bonus(stamp, stampRanks.get(pegId), discs[0]!);
   }
 
-  // Resolve gallery editions left to right. Echo and Steel read only the card's own scored events.
-  const scoreEdition = (relic: RelicId): void => {
+  // Parts that change between drops (growing, cooling, burning down), and those used up.
+  const spent = new Set(shattered);
+  for (const [pegId, part] of input.placements) {
+    const afterDrop = behaviourAt(pegId, part).afterDrop;
+    if (!afterDrop || spent.has(pegId)) continue;
+    const next = afterDrop({
+      memory: pegMemory[pegId] ?? 0,
+      hit: partPegsHit.has(pegId),
+      slabs: slabsLanded,
+      crossings: physicalCrossings,
+    });
+    pegMemory[pegId] = next.memory;
+    if (next.spent) spent.add(pegId);
+  }
+  for (const pegId of spent) delete pegMemory[pegId];
+
+  const tax = mods.taxMilli(physicalCrossings);
+
+  // Settlement: each card's edition, read the way the last chip to land reads the gallery.
+  // Echo and Steel read only the card's own scored events.
+  const scoreEdition = (relic: RelicId, disc: Disc): void => {
     const stamp = input.cardStamps?.[relic];
     if (!stamp || stamp === 'negative') return;
     const reward = new Collector();
@@ -2165,57 +2316,59 @@ export function simulateDrop(input: DropInput): DropResult {
         cardStamp: stamp,
         relic,
         tick,
-        discId: discs[0]!.id,
-        ...commit(reward, discs[0]!, true),
+        discId: disc.id,
+        ...commit(reward, disc, true),
       });
   };
-  const galtonStamp = input.cardStamps?.savantGalton;
-  const deferEdition =
-    ownedRelics.has('savantGalton') && (galtonStamp === 'echoSeal' || galtonStamp === 'steel');
-  for (const relic of ownedRelics)
-    if (relic !== 'savantGalton' || !deferEdition) scoreEdition(relic);
-
-  // Parts that change between drops (growing, cooling, burning down), and those used up.
-  const spent = new Set(shattered);
-  for (const [pegId, part] of input.placements) {
-    const afterDrop = behaviourAt(pegId, part).afterDrop;
-    if (!afterDrop || spent.has(pegId)) continue;
-    const next = afterDrop({
-      memory: pegMemory[pegId] ?? 0,
-      hit: partPegsHit.has(pegId),
-      slabs: slabsLanded,
-      crossings: physicalCrossings,
-    });
-    pegMemory[pegId] = next.memory;
-    if (next.spent) spent.add(pegId);
-  }
-  for (const pegId of spent) delete pegMemory[pegId];
-
-  const tax = mods.taxMilli(physicalCrossings);
-  if (input.galtonRound && galtonCenterChips > 1 && ownedRelics.has('savantGalton')) {
-    // Test early clearance with the ordinary payout, including a dormant Steel edition.
-    const ordinary =
-      galtonStamp === 'steel'
-        ? applyOps(tally, [{ kind: 'mulMult', factorMilli: STAMPS.steel.params.factorMilli }])
-        : tally;
-    if (
-      input.lastDrop ||
-      (!input.dive && settle(ordinary, tax).payout >= input.galtonRound.pointsToClear)
-    ) {
-      const reward = new Collector();
-      reward.mulMult(galtonCenterChips * MILLI);
-      ledger.push({
-        kind: 'relic',
-        relic: 'savantGalton',
-        tick,
-        discId: discs[0]!.id,
-        ...commit(reward, discs[0]!, true),
-      });
+  const galtonCloses = (disc: Disc): void => {
+    const reward = new Collector();
+    reward.mulMult(galtonCenterChips * MILLI);
+    relicEvent('savantGalton', disc, reward, true);
+  };
+  /** Galton's closing multiplier goes before his own edition, so an Echo Seal repeats it. */
+  const readSettlement = (closes: boolean): void =>
+    readGallery(
+      lastLandFace,
+      discs[0]!,
+      gallery.flatMap((relic): Call[] => {
+        const edition = input.cardStamps?.[relic];
+        const scores = !!edition && edition !== 'negative';
+        if (relic === 'savantGalton' && closes)
+          return [
+            {
+              relic,
+              answer: (_, disc) => {
+                galtonCloses(disc);
+                scoreEdition(relic, disc);
+              },
+            },
+          ];
+        return scores ? [{ relic, answer: (_, disc) => scoreEdition(relic, disc) }] : [];
+      }),
+    );
+  let closes = false;
+  if (input.galtonRound && galtonCenterChips > 1 && slotOf.has('savantGalton')) {
+    closes = !!input.lastDrop;
+    if (!closes && !input.dive) {
+      // Galton closes a drop that clears the quota without him: read the settlement once
+      // without his multiplier (a dormant Steel edition included), then put everything back.
+      const mark = { tally, cashEarned, length: ledger.length };
+      readSettlement(false);
+      closes = settle(tally, tax).payout >= input.galtonRound.pointsToClear;
+      tally = mark.tally;
+      cashEarned = mark.cashEarned;
+      ledger.length = mark.length;
     }
   }
-  if (deferEdition) scoreEdition('savantGalton');
+  readSettlement(closes);
   const settlement = settle(tally, tax);
-  ledger.push({ kind: 'settle', tick, physicalCrossings, ...settlement });
+  ledger.push({
+    kind: 'settle',
+    tick,
+    physicalCrossings,
+    read: readStep(lastLandFace),
+    ...settlement,
+  });
 
   const tracks: DiscTrack[] = discs.map((d) => ({
     discId: d.id,

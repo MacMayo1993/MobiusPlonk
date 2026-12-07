@@ -330,5 +330,5 @@ describe('simulateDrop', () => {
 
 const GOLDEN = {
   plain: [139, 460, 17],
-  crowded: [52997582, 1864, 415],
+  crowded: [183173147, 1864, 672],
 };

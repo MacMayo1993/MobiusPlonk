@@ -150,7 +150,14 @@ import { hasSavantProfile } from '../ui/workshopArt.ts';
 import { itemArt } from '../ui/workshopArt.ts';
 import { relicLabel } from '../ui/relicLabel.ts';
 import { createController } from './controller.ts';
-import { describe, dropReceipt, lineText, opsText, type ReceiptLine } from './receipt.ts';
+import {
+  describe,
+  dropReceipt,
+  galleryTag,
+  lineText,
+  opsText,
+  type ReceiptLine,
+} from './receipt.ts';
 import { receiptBody } from '../ui/receiptView.ts';
 import {
   roundContributions,
@@ -1251,7 +1258,11 @@ function main(): void {
       modals.open({
         title: 'Receipt',
         body: receiptBody({
-          rows: receipt.lines.map((line) => ({ ...chipOf(line), hits: line.hits })),
+          rows: receipt.lines.map((line) => ({
+            ...chipOf(line),
+            hits: line.hits,
+            ...(line.gallery && { reads: galleryTag(line.gallery) }),
+          })),
           chips: receipt.chips,
           mult: formatMilli(receipt.multMilli),
           payout: receipt.payout,

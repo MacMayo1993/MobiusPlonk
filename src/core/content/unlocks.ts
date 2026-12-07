@@ -12,7 +12,7 @@ export const BETA_ALL_UNLOCKED = true;
 export interface UnlockRule {
   /** Base cards available from the very first Contract. */
   readonly starter?: boolean;
-  /** Human-readable unlock condition shown in the Balatro-style Card Index. */
+  /** Human-readable unlock condition shown in the Card Index. */
   readonly requirement: string;
 }
 
@@ -116,6 +116,7 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
   pocketMagnet: { requirement: 'Cross a rail once.' },
   polarityPolish: { requirement: 'Clear Round 2.' },
   pendulumDrop: { requirement: 'Land in a top bin and a bottom bin in the same round.' },
+  frontispiece: { requirement: 'Hang 3 cards in the gallery at once.' },
 
   // --- Relics (Uncommon) ---
   brassResonance: { requirement: 'Hit 8 pegs in a single drop.' },
@@ -126,6 +127,7 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
   apertureShift: { requirement: 'Install a Wormhole Pair or Stitch Pair.' },
   ghostReel: { requirement: 'Drop from the same half of the board 4 times in a row.' },
   billiardResonance: { requirement: 'Cause 2 chips to collide in mid-air.' },
+  hinge: { requirement: 'Hang 4 cards in the gallery at once.' },
 
   // --- Relics (Rare) ---
   twinHopper: { requirement: 'Clear Round 5.' },
@@ -137,10 +139,12 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
   binEcho: { requirement: 'Land 2 chips in the same bin on one drop.' },
   chorusEffect: { requirement: 'Have 4+ chips active on the board at once.' },
   sympatheticBins: { requirement: 'Land in the same bin 3 times in one round.' },
+  dittoMark: { requirement: 'Rearrange the gallery between two drops of one round.' },
 
   // --- Relics (Epic) ---
   kleinLoop: { requirement: 'Win a Contract with 15+ total rail crossings.' },
   prismCascade: { requirement: 'Win a Contract after launching 3+ chips in a single drop.' },
+  colophon: { requirement: 'Win a Contract with a full gallery.' },
 
   // --- Legendary Savants ---
   savantMagritte: { requirement: 'Win a Contract with 20+ physical rail crossings.' },

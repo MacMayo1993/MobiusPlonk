@@ -179,6 +179,33 @@ export const RELICS = {
     summary: 'When 2+ discs land in the same bin in one drop, that bin pays its effect again.',
     params: { plonkMultMilli: 750 },
   },
+  // Positional cards: they read the gallery itself (rules/gallery.ts). Blue reads left to right,
+  // red right to left, so where a card hangs decides which chips it answers.
+  frontispiece: {
+    name: 'Frontispiece',
+    price: 5,
+    summary: 'Read first on a landing → +0.40 mult. Leftmost frame for blue, rightmost for red.',
+    params: { multMilli: 400, plonkChips: 30 },
+  },
+  hinge: {
+    name: 'Hinge',
+    price: 6,
+    summary: '+0.15 mult for each card that paid before it on the same event.',
+    params: { multPerCardMilli: 150, plonkMultMilli: 300 },
+  },
+  dittoMark: {
+    name: 'Ditto Mark',
+    price: 7,
+    summary:
+      'Repeats what the card read just before it paid: its left neighbour on blue, its right on red.',
+    params: { plonkMultMilli: 250 },
+  },
+  colophon: {
+    name: 'Colophon',
+    price: 8,
+    summary: 'Read last on a landing → ×1.25 mult. Rightmost frame for blue, leftmost for red.',
+    params: { factorMilli: 1250, plonkFactorMilli: 1150 },
+  },
   savantMagritte: {
     name: 'René Magritte',
     price: 10,

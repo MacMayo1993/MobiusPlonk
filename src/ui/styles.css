@@ -2171,6 +2171,15 @@ select {
   color: var(--gold);
 }
 
+/* A gallery card's frame and the ways it was read, under its name. */
+.receipt-reads {
+  grid-column: 1 / -1;
+  margin-top: -4px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--ink-3);
+}
+
 .receipt-note {
   margin: 0;
   font-size: 0.75rem;
