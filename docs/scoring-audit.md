@@ -1,5 +1,7 @@
 # Scoring audit and repeated ×4 catcher experiment
 
+This report describes the original trace PR at `d6230527`. Check out that revision to reproduce its tables. The subsequent rules and held-out results are in [Scoring calibration](scoring-calibration.md).
+
 ## Rules and replay baseline
 
 The replay fingerprints were captured before the trace changes at commit `372d4e54a5ad963c9b3fb4ec4f334c840628038b` (rules **0.37.0**). The fixture builder pins loadouts, peg ranks, motifs, gallery order, hazards and starting state. The manifest pins the serialized starting save and each aim, outcome, event stream, physics tracks, payout, cash and next run state. Audit metadata is excluded from the event hashes. The fixed-seed tests run via the existing `npm test` CI job.

@@ -22,6 +22,49 @@ function runDrop(overrides: Partial<DropInput> = {}) {
 }
 
 describe('new relics', () => {
+  it('Dalí splashes and max-rank Sympathetic echoes use their own repeat rewards', () => {
+    let repeatSplashes = 0;
+    let multiplierEchoes = 0;
+    for (let seed = 0; seed < 6; seed++) {
+      const { ledger } = runDrop({
+        seed,
+        discs: 6,
+        relics: ['savantDali', 'savantGalton', 'sympatheticBins'],
+        relicRanks: { sympatheticBins: 3 },
+      });
+      const splashed = new Set<string>();
+      let landing: Extract<(typeof ledger)[number], { kind: 'bin' }> | undefined;
+      for (const e of ledger) {
+        if (e.kind === 'bin') landing = e;
+        if (e.kind !== 'relic' || !landing) continue;
+        const bins = landing.row === 'top' ? STARTER_CABINET.topBins!.bins : STARTER_CABINET.bins;
+        if (e.relic === 'sympatheticBins' && bins[landing.bin]!.effect.kind === 'mult') {
+          expect(e.ops).toEqual([
+            { kind: 'addMult', milli: 500 },
+            { kind: 'addMult', milli: 750 },
+          ]);
+          multiplierEchoes++;
+        }
+        if (e.relic !== 'savantDali') continue;
+        const expected = [];
+        for (const index of [landing.bin - 1, landing.bin + 1]) {
+          const effect = bins[index]?.effect;
+          if (effect?.kind === 'chips') expected.push({ kind: 'addChips', chips: effect.chips });
+          if (effect?.kind !== 'mult') continue;
+          const key = landing.row + index;
+          if (splashed.has(key)) {
+            expected.push({ kind: 'addMult', milli: effect.factorMilli - 1000 });
+            repeatSplashes++;
+          } else expected.push({ kind: 'mulMult', factorMilli: effect.factorMilli });
+          splashed.add(key);
+        }
+        expect(e.ops).toEqual(expected);
+      }
+    }
+    expect(repeatSplashes).toBeGreaterThan(0);
+    expect(multiplierEchoes).toBeGreaterThan(0);
+  });
+
   it('Miró shares six links across the drop and only pays on linked contacts from the third link', () => {
     let revisits = 0;
     let outsiders = 0;
@@ -273,7 +316,9 @@ describe('new relics', () => {
         const awards = final.ledger.flatMap((e) =>
           e.kind === 'relic' && e.relic === 'savantGalton' ? [e.ops] : [],
         );
-        expect(awards).toEqual([[{ kind: 'mulMult', factorMilli: (3 + center.length) * 1000 }]]);
+        expect(awards).toEqual([
+          [{ kind: 'mulMult', factorMilli: Math.min(4, 3 + center.length) * 1000 }],
+        ]);
       }
     }
     expect(rows.size).toBe(2);

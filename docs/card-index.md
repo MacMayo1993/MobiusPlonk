@@ -90,22 +90,22 @@ Base effects and prices in run cash. Relics and Savants hang in a gallery that b
 | Prism Cascade      | Rare     |    $7 | Every 8th peg contact spawns a same-face copy at the peg (up to 3 per drop).                        |
 | Solar Inversion    | Epic     |    $8 | Every drop also launches a mirrored opposite-face PLONK from the opposite end.                      |
 | Steady Hand        | Common   |    $5 | Drop meter → 30% slower.                                                                            |
-| Sympathetic Bins   | Epic     |    $8 | When 2+ PLONKS land in the same bin in one drop, that bin pays its effect again.                    |
+| Sympathetic Bins   | Epic     |    $8 | Repeat a shared bin’s effect on its second and later landings. Multiplier bins add +0.50 mult.      |
 | Twin Hopper        | Epic     |    $8 | Last drop of each stage → launch 2 PLONKS.                                                          |
 | Twisted Ribbon     | Uncommon |    $6 | Rail crossing → +0.60 mult instead of +0.25.                                                        |
 
 ## Savants
 
-| Card           | Rarity    | Price | Effect                                                                                                                                             |
-| -------------- | --------- | ----: | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| August Möbius  | Legendary |   $11 | Each band flip adds 10% of your current mult, up to +20 mult per flip.                                                                             |
-| Euclid         | Legendary |   $10 | Cross the Möbius band. Every peg struck since the last crossing fires again, in reverse order, on your new face.                                   |
-| Francis Galton | Legendary |   $10 | PLONKS fork twice. Count landings in slots 3 and 4, top and bottom, across the round. Multiply the closing drop’s mult by that count (minimum ×1). |
-| G. de Chirico  | Legendary |   $10 | Every peg a PLONK hits also fires the mirror peg on the opposite side of the board.                                                                |
-| Joan Miró      | Legendary |   $10 | Link the first 6 different pegs hit each drop. From the 3rd link, each hit on a linked peg pays +25 PLONKS and +0.25 mult per link.                |
-| M.C. Escher    | Legendary |   $10 | The first time a PLONK lands in a slot, it warps back to the top for a second full drop.                                                           |
-| René Magritte  | Legendary |   $10 | On a band flip, split into blue and red. Each PLONK can split this way once, with room on the board.                                               |
-| Salvador Dalí  | Legendary |   $10 | Landing in any slot also triggers the left and right neighbor slots at full value.                                                                 |
+| Card           | Rarity    | Price | Effect                                                                                                                                           |
+| -------------- | --------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| August Möbius  | Legendary |   $11 | Each band flip adds 10% of your current mult, up to +20 mult per flip.                                                                           |
+| Euclid         | Legendary |   $10 | Cross the Möbius band. Every peg struck since the last crossing fires again, in reverse order, on your new face.                                 |
+| Francis Galton | Legendary |   $10 | PLONKS fork twice. Count landings in slots 3 and 4, top and bottom, across the round. Multiply the closing drop’s mult by that count (up to ×4). |
+| G. de Chirico  | Legendary |   $10 | Every peg a PLONK hits also fires the mirror peg on the opposite side of the board.                                                              |
+| Joan Miró      | Legendary |   $10 | Link the first 6 different pegs hit each drop. From the 3rd link, each hit on a linked peg pays +25 PLONKS and +0.25 mult per link.              |
+| M.C. Escher    | Legendary |   $10 | The first time a PLONK lands in a slot, it warps back to the top for a second full drop.                                                         |
+| René Magritte  | Legendary |   $10 | On a band flip, split into blue and red. Each PLONK can split this way once, with room on the board.                                             |
+| Salvador Dalí  | Legendary |   $10 | Splash both adjacent slots. Multiplier slots pay their factor once per drop, then add the excess over ×1 as mult.                                |
 
 ## Special PLONKS
 
@@ -124,12 +124,12 @@ Base effects and prices in run cash. Relics and Savants hang in a gallery that b
 
 Each Motif card is a style of art or mathematics and pays the way that school sees the board.
 
-| Motif         | Rarity   | Price | On a peg                                         | On a gallery card                                          |
-| ------------- | -------- | ----: | ------------------------------------------------ | ---------------------------------------------------------- |
-| Abstract      | Rare     |    $5 | ×1.25 mult on every hit.                         | ×1.25 mult per drop.                                       |
-| Euclidean     | Common   |    $3 | +30 PLONKS on every hit.                         | +30 PLONKS per drop.                                       |
-| Fractal       | Uncommon |    $4 | The peg scores twice, part and all.              | Repeats the card’s first scored bonus once.                |
-| Minimalist    | Uncommon |    $4 | ×1.20 mult when the drop never touches this peg. | ×1.20 mult if the card earned no bonus this drop.          |
-| Non-Euclidean | Rare     |    $9 | —                                                | Opens a seventh gallery frame while held. One per gallery. |
-| Renaissance   | Common   |    $3 | +$1 on every hit.                                | +$1 per drop.                                              |
-| Surreal       | Common   |    $3 | +0.40 mult on every hit.                         | +0.40 mult per drop.                                       |
+| Motif         | Rarity   | Price | On a peg                                                 | On a gallery card                                          |
+| ------------- | -------- | ----: | -------------------------------------------------------- | ---------------------------------------------------------- |
+| Abstract      | Rare     |    $5 | ×1.25 on first peg activation per drop, then +0.25 mult. | ×1.25 mult per drop.                                       |
+| Euclidean     | Common   |    $3 | +30 PLONKS on every hit.                                 | +30 PLONKS per drop.                                       |
+| Fractal       | Uncommon |    $4 | The peg scores twice, part and all.                      | Repeats the card’s first scored bonus once.                |
+| Minimalist    | Uncommon |    $4 | ×1.20 mult when the drop never touches this peg.         | ×1.20 mult if the card earned no bonus this drop.          |
+| Non-Euclidean | Rare     |    $9 | —                                                        | Opens a seventh gallery frame while held. One per gallery. |
+| Renaissance   | Common   |    $3 | +$1 on every hit.                                        | +$1 per drop.                                              |
+| Surreal       | Common   |    $3 | +0.40 mult on every hit.                                 | +0.40 mult per drop.                                       |

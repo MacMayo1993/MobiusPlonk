@@ -282,8 +282,8 @@ describe('launch', () => {
     const a = run(startContract(31), ...commands);
     const b = run(startContract(31), ...commands);
     expect(a).toEqual(b);
-    expect(a.stage).toBe(3);
-    expect(a.dropsLeft).toBe(STAGES[3].drops);
+    expect(a.stage).toBe(2);
+    expect(a.dropsLeft).toBe(STAGES[2].drops);
     expect(a.stats.drops).toBe(2);
   });
 

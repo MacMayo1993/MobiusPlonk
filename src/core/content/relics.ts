@@ -178,7 +178,8 @@ export const RELICS = {
   sympatheticBins: {
     name: 'Sympathetic Bins',
     price: 8,
-    summary: 'When 2+ PLONKS land in the same bin in one drop, that bin pays its effect again.',
+    summary:
+      'Repeat a shared bin’s effect on its second and later landings. Multiplier bins add +0.50 mult.',
     params: { plonkMultMilli: 750 },
   },
   // Positional cards: they read the gallery itself (rules/gallery.ts). Blue reads left to right,
@@ -229,7 +230,7 @@ export const RELICS = {
     callout: 'SPLASH!',
     era: '1904–1989',
     summary:
-      'ONEIRIC: Landing in any slot also triggers the left and right neighbor slots at full value.',
+      'Trigger adjacent slots. Each multiplier slot splashes at full strength once per drop. Later splashes add its excess over ×1 as mult.',
     params: {},
   },
   savantEscher: {
@@ -300,8 +301,8 @@ export const RELICS = {
     callout: 'CENTER COUNT',
     era: '1822–1911',
     summary:
-      'PLONKS fork twice. Count landings in slots 3 and 4, top and bottom, across the round. Multiply the closing drop’s mult by that count (minimum ×1).',
-    params: { generations: 2, firstSlot: 3, lastSlot: 4 },
+      'PLONKS fork twice. Count landings in slots 3 and 4, top and bottom, across the round. Multiply the closing drop’s mult by that count, up to ×4.',
+    params: { generations: 2, firstSlot: 3, lastSlot: 4, maxClosingFactor: 4 },
   },
 } as const satisfies Record<string, RelicDef>;
 

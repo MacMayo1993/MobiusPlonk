@@ -100,10 +100,8 @@ export function mintQuotaFactor(extraSockets = 0): number {
 export function stageQuota(base: number, round: number, stage?: Stage, extraSockets = 0): number {
   if (!stage) return base; // A round already underway in an older save.
   const level = 1 + 0.08 * Math.min(round - 1, ROUNDS.length - 1);
-  return Math.max(
-    1,
-    Math.round(base * level * mintQuotaFactor(extraSockets) * STAGES[stage].share),
-  );
+  const share = round === 1 && stage === 1 ? 0.5 : STAGES[stage].share;
+  return Math.max(1, Math.round(base * level * mintQuotaFactor(extraSockets) * share));
 }
 
 export const ECONOMY = {
