@@ -24,7 +24,7 @@ import { relicLabel } from '../ui/relicLabel.ts';
 export interface GalleryVitrine {
   readonly root: THREE.Group;
   /** Sync the 6 museum picture frames inside the smoked-glass vitrine to owned Relics & Avantes. */
-  setRelics(relics: readonly RelicId[], showSavantBacks?: boolean): void;
+  setRelics(relics: readonly RelicId[]): void;
   /** Hit-test a screen pointer event against the 6 vitrine card frames (works at any board zoom). */
   relicAt(event: MouseEvent): RelicId | null;
   /** Light up only the border of the matching frame when a Relic or Avante fires during a drop. */
@@ -70,7 +70,7 @@ function fitGalleryName(button: Element): void {
  * Top-of-board 6-Frame Gallery Vitrine for Plönk Run.
  * Reuses the Mint hopper's exact smoked-glass showcase footprint perched above the Galton board,
  * replacing the coin rail and 1–6 dropper arms with 6 recessed gilt-and-travertine picture frames
- * that display active Relics and Legendary Savant portraits.
+ * that display active Relics and Savant artwork.
  */
 export function createGalleryVitrine(
   cabinet: Cabinet,
@@ -197,9 +197,9 @@ export function createGalleryVitrine(
 
   return {
     root,
-    setRelics(relics, showSavantBacks = false) {
+    setRelics(relics) {
       const visible = relics.slice(0, GALLERY_SLOTS);
-      const key = `${showSavantBacks}:${visible.join(',')}`;
+      const key = visible.join(',');
       if (key === lastKey) return;
       lastKey = key;
 
@@ -220,7 +220,7 @@ export function createGalleryVitrine(
         const label = relicLabel(def);
         slot.button.className = avante ? 'vitrine-frame is-savant' : 'vitrine-frame is-relic';
         slot.button.setAttribute('aria-label', `${label}: ${def.name} — ${def.summary}`);
-        slot.button.append(relicShopFace(id, showSavantBacks));
+        slot.button.append(relicShopFace(id));
       }
       requestAnimationFrame(fitNames);
     },

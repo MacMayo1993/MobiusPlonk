@@ -31,7 +31,7 @@ type PartTuning = {
   ];
 };
 export const PART_TUNING = {
-  mint: ['chips', 5, 'cobaltCash', 2],
+  mint: ['chips', 5, 'cash', 2],
   furnace: ['multMilli', 80, 'vermilionPulseStrengthMilli', 500],
   seamMagnet: ['pullAccel', 300, 'fieldRadius', 40],
   parityAmplifier: ['oneFlipFactorMilli', 70, 'twoFlipFactorMilli', 500],

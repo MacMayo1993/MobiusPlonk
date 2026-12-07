@@ -635,6 +635,24 @@ export function glowTexture(): THREE.CanvasTexture {
   return colourTexture(canvas);
 }
 
+/** Three overlapping wisps with feathered edges, tinted by the chip at emission. */
+export function airPuffTexture(): THREE.CanvasTexture {
+  const [canvas, g] = surface(64, 64);
+  for (const [x, y, radius] of [
+    [23, 34, 20],
+    [37, 25, 21],
+    [44, 38, 16],
+  ] as const) {
+    const wisp = g.createRadialGradient(x, y, 0, x, y, radius);
+    wisp.addColorStop(0, 'rgba(255,255,255,0.76)');
+    wisp.addColorStop(0.5, 'rgba(255,255,255,0.42)');
+    wisp.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = wisp;
+    g.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  return colourTexture(canvas);
+}
+
 /** A disc-shaped shadow with a soft edge, for projected silhouettes. */
 export function shadowTexture(): THREE.CanvasTexture {
   const [canvas, g] = surface(128, 128);

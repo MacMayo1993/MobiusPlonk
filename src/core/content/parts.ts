@@ -30,8 +30,8 @@ export const PARTS = {
     name: 'Mint Peg',
     price: 4,
     rarity: 'common',
-    summary: 'Hit → +35 chips. Direct blue hit → +$2.',
-    params: { chips: 35, cobaltCash: 2 },
+    summary: 'Each direct hit pays $2 and adds 35 chips.',
+    params: { chips: 35, cash: 2 },
   },
   furnace: {
     name: 'Furnace Peg',

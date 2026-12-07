@@ -55,6 +55,7 @@ export function mountPegInspector(onClose: () => void): PegInspector {
       }
       root.hidden = false;
       root.classList.toggle('is-pinned', model.pinned);
+      root.dataset.part = model.icon ?? '';
       dot.style.background = model.colour;
       dot.style.boxShadow = `0 0 8px ${model.colour}`;
       // The peg's own symbol sits on its colour dot.

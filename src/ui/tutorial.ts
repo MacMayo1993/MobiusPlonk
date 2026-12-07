@@ -15,6 +15,7 @@ import {
   type StampId,
 } from '../core/index.ts';
 import { button, el } from './dom.ts';
+import { narrate, tutorialLettering } from './narration.ts';
 import { itemArt } from './workshopArt.ts';
 
 /**
@@ -97,7 +98,7 @@ const motion = (path: string, dur: number, extra = ''): string =>
   `<animateMotion dur="${dur}s" repeatCount="indefinite" path="${path}" ${extra}/>`;
 
 const text = (x: number, y: number, s: string, colour = INK, size = 9, anchor = 'middle') =>
-  `<text x="${x}" y="${y}" fill="${colour}" font-size="${size}" text-anchor="${anchor}" font-family="var(--mono)">${s}</text>`;
+  `<text x="${x}" y="${y}" fill="${colour}" font-size="${size}" text-anchor="${anchor}">${tutorialLettering(s)}</text>`;
 
 const chips = PLAIN_PEG.cobaltChips;
 const mult = formatMilli(PLAIN_PEG.vermilionMultMilli);
@@ -113,7 +114,11 @@ function shelf(items: readonly { id: PartId | StampId; caption: string }[]): HTM
   for (const item of items) {
     const card = el('div', 'tut-item');
     const name = item.id in PARTS ? PARTS[item.id as PartId].name : STAMPS[item.id as StampId].name;
-    card.append(itemArt(item.id), el('b', '', name), el('span', 'item-description', item.caption));
+    card.append(
+      itemArt(item.id),
+      el('b', '', tutorialLettering(name)),
+      el('span', 'item-description', tutorialLettering(item.caption)),
+    );
     row.append(card);
   }
   return row;
@@ -255,8 +260,8 @@ function steps(colours: TutorialColours): Step[] {
           gem.style.setProperty('--part', colours.hazard(id));
           const words = el('div', '');
           words.append(
-            el('b', '', HAZARDS[id].name),
-            el('span', 'item-description', HAZARDS[id].summary),
+            el('b', '', tutorialLettering(HAZARDS[id].name)),
+            el('span', 'item-description', tutorialLettering(HAZARDS[id].summary)),
           );
           row.append(gem, words);
           list.append(row);
@@ -296,14 +301,14 @@ export function tutorialBody(colours: TutorialColours, onDone: () => void): HTML
   const count = el('span', 'tut-count');
   const dots = el('div', 'tut-dots');
   dots.setAttribute('aria-hidden', 'true');
-  const back = button('Back', 'btn', () => show(index - 1));
-  const next = button('Next', 'btn btn-primary', () =>
+  const back = button('BACK', 'btn', () => show(index - 1));
+  const next = button('NEXT', 'btn btn-primary', () =>
     index === all.length - 1 ? onDone() : show(index + 1),
   );
   next.dataset.autofocus = '';
   const nav = el('div', 'tut-nav');
   nav.append(back, dots, next);
-  const live = el('div', 'tut-live');
+  const live = el('div', 'tut-live tutorial-glass');
   live.setAttribute('aria-live', 'polite');
   live.append(count, title, copy);
   body.append(stage, live, nav);
@@ -320,12 +325,12 @@ export function tutorialBody(colours: TutorialColours, onDone: () => void): HTML
     index = Math.max(0, Math.min(all.length - 1, i));
     const step = all[index]!;
     stage.replaceChildren(step.figure());
-    title.textContent = step.title;
-    copy.textContent = step.text;
-    count.textContent = `${index + 1} of ${all.length}`;
+    title.textContent = tutorialLettering(step.title);
+    narrate(copy, step.text);
+    count.textContent = tutorialLettering(`${index + 1} of ${all.length}`);
     dots.replaceChildren(...all.map((_, j) => el('i', j === index ? 'tut-dot is-on' : 'tut-dot')));
     back.disabled = index === 0;
-    next.textContent = index === all.length - 1 ? 'Play' : 'Next';
+    next.textContent = index === all.length - 1 ? 'PLAY' : 'NEXT';
   };
   show(0);
   return body;

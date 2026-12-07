@@ -111,7 +111,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     mint: {
       onContact(ctx) {
         ctx.addChips(mint.params.chips);
-        if (ctx.disc.face === 0) ctx.addCash(mint.params.cobaltCash);
+        ctx.addCash(mint.params.cash);
       },
       onPulse(ctx) {
         ctx.addChips(scaled(mint.params.chips, ctx));

@@ -167,6 +167,10 @@ export function mintTrailColour(finish: number | string | undefined): number | u
   return typeof finish === 'number' ? TIER_FINISHES[finish]?.colour : undefined;
 }
 
+export function chipTrailColour(face: Face, finish: number | string | undefined): number {
+  return mintTrailColour(finish) ?? FACE_GLOW[face];
+}
+
 /**
  * A negadisc (a drop stopped in a red zone of the drop meter): solid black, faces, edge and
  * bezel, with only a thin crimson ring, so it reads as a hole in the board's colours. Not a

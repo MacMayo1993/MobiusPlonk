@@ -9,6 +9,7 @@ import {
 } from '../core/content/upgrades.ts';
 import { sealShop } from '../ui/sealShop.ts';
 import { specialFinish } from '../render/finishes.ts';
+import { BACKDROP_COUNT } from '../render/backdrops.ts';
 import {
   AIM,
   createRng,
@@ -45,6 +46,7 @@ import {
   sealsForRound,
   settle,
   simulateDrop,
+  step,
   socketsFor,
   stampMap,
   STAMPS,
@@ -107,6 +109,9 @@ import { mountAnnouncer } from '../ui/announce.ts';
 import { button, el, money, score } from '../ui/dom.ts';
 import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
+import { mintIntroBody, mountRunGuide } from '../ui/runGuide.ts';
+import { bookInk, tutorialLettering } from '../ui/narration.ts';
+import { walkthroughDrop, walkthroughPegs, walkthroughPractice } from './walkthroughDrop.ts';
 import { mountBoardZoom } from '../ui/boardZoom.ts';
 import { readJson, writeText } from '../platform/storage.ts';
 import { awayBody, mountMint, RUN_NAME, type UpgradeId } from '../ui/mint.ts';
@@ -127,11 +132,14 @@ import { mountScreenFlash } from '../ui/screenFlash.ts';
 import { tutorialBody } from '../ui/tutorial.ts';
 import '@fontsource-variable/fraunces/full.css';
 import '@fontsource-variable/fraunces/full-italic.css';
+import '@fontsource/fondamento/latin-400-italic.css';
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/archivo/wght-italic.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
 import '../ui/styles.css';
 import { relicShopFace, mountWorkshop } from '../ui/workshop.ts';
+import { savantProfile } from '../ui/savantProfile.ts';
+import { hasSavantProfile } from '../ui/workshopArt.ts';
 import { itemArt } from '../ui/workshopArt.ts';
 import { relicLabel } from '../ui/relicLabel.ts';
 import { createController } from './controller.ts';
@@ -207,7 +215,7 @@ const DEMO_PARTS: readonly { row: number; col: number; part: PartId }[] = [
   { row: 6, col: 3, part: 'parityAmplifier' },
 ];
 
-type Playing = 'none' | 'run' | 'demo';
+type Playing = 'none' | 'run' | 'demo' | 'guide';
 
 function main(): void {
   const cabinet = STARTER_CABINET;
@@ -266,10 +274,15 @@ function main(): void {
   });
   const openVitrineCard = (id: RelicId): void => {
     const def = RELICS[id] as RelicDef;
-    const isAvante = def.tier === 'savant';
+    if (hasSavantProfile(id)) {
+      const profile = savantProfile(id);
+      profile.classList.add('modal-body');
+      modals.open({ title: def.name, className: 'modal-small', body: profile });
+      return;
+    }
     const body = document.createElement('div');
-    body.className = `vitrine-inspect${isAvante ? ' is-avante' : ''}`;
-    const face = relicShopFace(id, mode === 'menu');
+    body.className = 'vitrine-inspect';
+    const face = relicShopFace(id);
     const copy = document.createElement('div');
     copy.className = 'vitrine-inspect-copy';
     const classification = document.createElement('span');
@@ -550,13 +563,19 @@ function main(): void {
   }
 
   const openRelics = (relics: readonly RelicChip[]) =>
-    modals.open({ title: 'Relics', className: 'modal-small', body: relicListBody(relics) });
+    modals.open({
+      title: 'Relics',
+      className: 'modal-small',
+      body: relicListBody(relics, openVitrineCard),
+    });
 
   const hud = mountHud(document.getElementById('hud-top')!, {
     onPause: () => openPause(),
     onToggleSpeed: cycleSpeed,
     onRelic: (relic) =>
-      announcer.toast(el('span', 'item-description', `${relic.name}: ${relic.summary}`)),
+      hasSavantProfile(relic.id)
+        ? openVitrineCard(relic.id)
+        : announcer.toast(el('span', 'item-description', `${relic.name}: ${relic.summary}`)),
     onRelics: openRelics,
   });
   const aim = mountAimBar(
@@ -564,7 +583,8 @@ function main(): void {
       onSelectChute: (i) => {
         if (mode === 'mint') selectMintChute(i);
       },
-      onDropAction: () => (mode === 'mint' ? launchMint() : dropAction()),
+      onDropAction: () =>
+        practice ? launchPractice() : mode === 'mint' ? launchMint() : dropAction(),
     },
     cabinet.chutes,
   );
@@ -657,8 +677,11 @@ function main(): void {
   document.getElementById('hud-top')!.append(mintView.top);
   bottom.append(mintView.bottom);
 
-  const menu = mountMenu(app, { onEnter: () => enterMint() });
+  const menu = mountMenu(app, { onEnter: openRunGuide });
+  let guide: ReturnType<typeof mountRunGuide> | null = null;
+  let practice: RunState | null = null;
   let titleGallery: RelicId[] = [];
+  let titleBackdrop = 0;
 
   // Rendering the DOM from state
   let mintPendingPack: { readonly index: number; readonly part: PartId } | null = null;
@@ -696,7 +719,9 @@ function main(): void {
       mode === 'mint'
         ? placementMap(mint.state().placements)
         : mode === 'menu' || !shown
-          ? demoPlacements
+          ? guide
+            ? walkthroughPegs
+            : demoPlacements
           : placementMap(shown.placements);
     const ranked =
       mode === 'mint' ? mint.state().placements : mode === 'game' ? shown?.placements : undefined;
@@ -778,16 +803,16 @@ function main(): void {
     if (mode === 'menu' || playing !== 'none') clearInspect();
     const aiming =
       mode === 'game' && shown?.phase === 'aiming' && playing === 'none' && !busy ? shown : null;
-    syncMeter(aiming);
+    syncMeter(practice ?? aiming);
     if (!meter) {
       view.setIdleZone(null);
       view.setIdleCount(1);
     }
     hopper.root.visible = mode === 'mint' && !mintPendingPack;
     vitrine.root.visible =
-      mode === 'menu' ||
+      (mode === 'menu' && !guide) ||
       (mode === 'game' && (shown?.phase === 'aiming' || shown?.phase === 'placing'));
-    vitrine.setRelics(mode === 'menu' ? titleGallery : (shown?.relics ?? []), mode === 'menu');
+    vitrine.setRelics(mode === 'menu' ? titleGallery : (shown?.relics ?? []));
     stage.setHeadroom(hopper.root.visible || vitrine.root.visible ? HOPPER_HEIGHT : 0);
     view.showMintChute(hopper.root.visible);
     if (mode === 'mint') {
@@ -796,7 +821,7 @@ function main(): void {
     } else {
       if (!meter) {
         view.setIdleFinish(undefined);
-        if (mode === 'menu' && playing === 'none') view.setSelectedChute(2);
+        if (mode === 'menu' && playing === 'none') view.setSelectedChute(guide ? 0 : 2);
       }
       view.setIdleDiscVisible(playing === 'none' && (mode === 'menu' || aiming !== null));
     }
@@ -824,7 +849,8 @@ function main(): void {
 
   /** Sweep the marker on by `ms` and show the drop a launch would make there. */
   function tickMeter(ms: number): void {
-    if (!meter || !shown) return;
+    const aiming = practice ?? shown;
+    if (!meter || !aiming) return;
     meterClock += ms;
     meterAt = meterPosition(meterClock, meter.sweepMs);
     meterZone = zoneAt(meter, meterAt);
@@ -833,24 +859,32 @@ function main(): void {
     view.setIdleFinish(
       meterZone === 'red'
         ? NEGA_FINISH
-        : shown.loadedDisc
-          ? specialFinish(shown.loadedDisc)
+        : aiming.loadedDisc
+          ? specialFinish(aiming.loadedDisc)
           : undefined,
     );
-    view.setIdleCount(discsForDrop(shown) + (meterZone === 'crit' ? 1 : 0));
+    view.setIdleCount(discsForDrop(aiming) + (meterZone === 'crit' ? 1 : 0));
     aim.setZone(meterZone);
   }
 
   function render(): void {
     syncBoard();
-    stage.setBackdrop(mode, shown ? (shown.workshop?.nextRound ?? shown.round) : 1);
+    stage.setBackdrop(
+      guide ? 'game' : mode,
+      mode === 'menu'
+        ? Math.max(1, titleBackdrop)
+        : shown
+          ? (shown.workshop?.nextRound ?? shown.round)
+          : 1,
+    );
     app.dataset.screen = mode;
     boardZoom.show(mode !== 'menu');
     // In a Contract, the sleek drop meter docks directly beneath Chips × Mult = Payout inside
     // the condensed top Glass Bridge. In the Mint, the 3D hopper's numbered slots on the cabinet
     // are tapped directly instead of showing a duplicate 1–6 bar.
-    if (aim.element.parentElement !== hud.dropSlot) {
-      hud.dropSlot.append(aim.element);
+    const dock = practice && guide ? guide.rail : hud.dropSlot;
+    if (aim.element.parentElement !== dock) {
+      dock.append(aim.element);
     }
     if (mode === 'mint') {
       renderMint();
@@ -1120,20 +1154,12 @@ function main(): void {
       });
     } else {
       sound.cue('lose');
-      await announcer.banner({
-        number: roundBadge,
-        kicker: info.endless ? info.name : `Round ${info.number} · ${info.name}`,
-        title: 'OUT OF DROPS',
-        detail: `${score(shown.roundScore)} of ${score(stageQuota(info.quota, shown.round, shown.stage, shown.extraSockets))}`,
-        tone: 'lost',
-        duration: 2100,
-      });
     }
     if (token !== generation) return;
     busy = false;
     // The round's chips rest in the bins through the Round cleared banner, then the board is
     // swept as the workshop opens, so placement starts from a clear slab.
-    playback.clearResting();
+    if (outcome !== 'lost') playback.clearResting();
     shown = after;
     audited = null;
     status = outcome === 'cleared' ? 'Round cleared' : '';
@@ -1749,11 +1775,27 @@ function main(): void {
   }
 
   /** Back in the Mint: pay for the time since it was last on screen. */
-  function collectAway(): void {
+  function collectAway(practiceScore?: number): void {
     const before = mint.state();
     const result = mint.dispatch({ type: 'collectAway', now: Date.now() });
     heartbeat = 0;
     const report = result.away;
+    if (practiceScore !== undefined) {
+      const welcome = modals.open({
+        title: 'Book II · The Mint',
+        fullPage: true,
+        body: mintIntroBody(
+          practiceScore,
+          report && report.brass > 0 ? brassText(report.brass) : null,
+          () => welcome.close(),
+        ),
+      });
+      if (report && report.brass > 0) {
+        mintView.pulseBank();
+        render();
+      }
+      return;
+    }
     if (!report || report.brass <= 0) return;
     // A second absence while the first is still on screen: collect the first.
     awayModal?.close();
@@ -1801,7 +1843,8 @@ function main(): void {
     mintView.reset();
   }
 
-  function enterMint(): void {
+  function enterMint(practiceScore?: number): void {
+    closeRunGuide();
     generation++;
     skip();
     playback.clearResting();
@@ -1822,7 +1865,7 @@ function main(): void {
     shownLevel = levelFor(shownLifetime());
     contractLabel = contractHint(controller.savedRun());
     render();
-    collectAway();
+    collectAway(practiceScore);
   }
 
   function openContracts(): void {
@@ -1878,6 +1921,7 @@ function main(): void {
   }
 
   function startGame(run: RunState, intro: boolean): void {
+    closeRunGuide();
     leaveMint();
     generation++;
     skip();
@@ -1942,6 +1986,10 @@ function main(): void {
     demoWait = 0.4;
     const rng = createRng(randomU32());
     titleGallery = [rng.pick(SAVANT_IDS), ...rng.shuffle(RELIC_IDS).slice(0, GALLERY_SLOTS - 1)];
+    const backdropPool = Array.from({ length: BACKDROP_COUNT }, (_, i) => i + 1).filter(
+      (n) => n !== titleBackdrop,
+    );
+    titleBackdrop = rng.pick(backdropPool);
     menu.show();
     render();
   }
@@ -1995,6 +2043,7 @@ function main(): void {
         if (home) updateUpgradeFunds = undefined;
       },
     });
+    if (part) modal.element.dataset.part = part;
     view.setInspect(
       id,
       pegTargets(id, part),
@@ -2159,7 +2208,7 @@ function main(): void {
     paused = true;
     const modal = modals.open({
       title: 'Mint paused',
-      className: 'modal-small',
+      className: 'modal-small modal-pause',
       body: mintMenuBody(mintPauseRows(mint.state()), {
         onResume: () => modal.close(),
         onTutorial: () => openTutorial(),
@@ -2247,8 +2296,8 @@ function main(): void {
   function openTutorial(): void {
     localStorage.setItem('plonk.tutorialSeen', '1');
     const tutModal = modals.open({
-      title: 'Tutorial',
-      className: 'modal-small',
+      title: tutorialLettering('Tutorial'),
+      className: 'modal-small modal-pause modal-tutorial',
       body: tutorialBody({ hazard: hazardSwatch }, () => tutModal.close()),
     });
   }
@@ -2275,7 +2324,7 @@ function main(): void {
     const model = endModel(run);
     const token = generation;
     modals.open({
-      title: model.won ? model.headline : 'Run over',
+      title: model.headline,
       className: `modal-end ${model.won ? 'is-won' : 'is-lost'}`,
       dismissable: false,
       body: endBody(model, {
@@ -2295,6 +2344,227 @@ function main(): void {
         onMenu: () => enterMint(),
       }),
     });
+  }
+
+  function closeRunGuide(): void {
+    if (!guide) return;
+    practice = null;
+    guide.close();
+    guide = null;
+    app.classList.remove('is-walkthrough');
+    view.setInspect(null);
+    director.reset();
+  }
+
+  function openRunGuide(): void {
+    if (guide) return;
+    generation++;
+    skip();
+    playback.clearResting();
+    director.reset();
+    director.setCalm(false);
+    menu.hide();
+    app.classList.add('is-walkthrough');
+    const page = mountRunGuide(app, board, () => enterMint());
+    guide = page;
+    render();
+    page.show(
+      'Welcome to PLÖNK!',
+      [
+        'Hey there! The goal is simple.\n\n',
+        { text: 'Score as many points as humanly possible.', bold: true },
+        '\n\nDrop a blue chip.',
+      ],
+      'Open book',
+      () =>
+        page.show(
+          'The drop',
+          [bookInk('blue', 'Blue falls'), '. Drop the chip and follow it to the first peg.'],
+          'Drop chip',
+          startExample,
+        ),
+    );
+    page.next.focus();
+
+    function startExample(): void {
+      const drop = walkthroughDrop();
+      const taughtFaces = new Set<number>();
+      const advance = () => {
+        view.setInspect(null);
+        playback.setSpeed(0.5);
+      };
+      playing = 'guide';
+      director.startDrop();
+      view.setIdleDiscVisible(false);
+      advance();
+      playback.start(drop, {
+        onEvent(event) {
+          if (skipping || guide !== page) return;
+          director.onEvent(event);
+          sound.event(event);
+          if (event.kind === 'cross') {
+            playback.setSpeed(0);
+            page.show(
+              bookInk('red', 'Red rises'),
+              [
+                'See that flip? Blue went off the left edge and ',
+                bookInk('red', 'came back red'),
+                ' on the right. ',
+                bookInk('blue', 'Blue goes down'),
+                ', ',
+                bookInk('red', 'red goes up'),
+                '.',
+              ],
+              'Follow chip',
+              advance,
+            );
+          } else if (event.kind === 'contact' && !event.part && !taughtFaces.has(event.face)) {
+            taughtFaces.add(event.face);
+            playback.setSpeed(0);
+            view.setInspect(event.pegId);
+            if (event.face === 0) {
+              page.show(
+                bookInk('blue', 'Blue scores chips'),
+                [
+                  'See that bounce? A blue hit on a steel peg adds ',
+                  bookInk('blue', `${PLAIN_PEG.cobaltChips} chips`),
+                  '. Now watch the left edge.',
+                ],
+                'Follow chip',
+                advance,
+              );
+            } else {
+              page.show(
+                bookInk('red', 'Red builds multi'),
+                [
+                  'Same steel, different face. ',
+                  bookInk('red', `Red adds ${formatMilli(PLAIN_PEG.vermilionMultMilli)}`),
+                  ' to your ',
+                  bookInk('red', 'multiplier'),
+                  '. Now watch the special pegs.',
+                ],
+                'Next peg',
+                advance,
+              );
+            }
+          } else if (
+            event.kind === 'contact' &&
+            (event.part === 'mint' || event.part === 'furnace')
+          ) {
+            playback.setSpeed(0);
+            view.setInspect(event.pegId, [], PART_COLORS[event.part]);
+            if (event.part === 'mint') {
+              page.show(
+                bookInk('cash', PARTS.mint.name),
+                [
+                  'Each direct hit pays ',
+                  bookInk('cash', money(PARTS.mint.params.cash)),
+                  ' and adds ',
+                  bookInk('blue', `${PARTS.mint.params.chips} chips`),
+                  '.',
+                ],
+                'Next peg',
+                advance,
+              );
+            } else {
+              page.show(
+                bookInk('red', PARTS.furnace.name),
+                [
+                  'The Furnace adds ',
+                  bookInk('red', `${formatMilli(PARTS.furnace.params.multMilli)} mult`),
+                  '. See those nearby pegs light up? Red fired them too.',
+                ],
+                'Catch chip',
+                advance,
+              );
+            }
+          }
+        },
+        onFinish() {
+          playing = 'none';
+          if (skipping || guide !== page) return;
+          const result = drop.finalTally;
+          page.show(
+            bookInk('points', `${score(drop.settlement.payout)} points`),
+            [
+              bookInk('blue', `${score(result.chips)} chips`),
+              ' × ',
+              bookInk('red', `${formatMilli(result.multMilli, 3)} mult`),
+              ', rounded. Mix special pegs, relics, and Savante Avante Cardes to push that score higher.',
+            ],
+            'Try a drop',
+            beginPractice,
+          );
+        },
+      });
+    }
+  }
+
+  function beginPractice(): void {
+    if (!guide || practice) return;
+    playback.clearResting();
+    director.reset();
+    practice = walkthroughPractice();
+    guide.prompt('Your turn', 'Tap the bar to release your chip. Stop on +1 for a second chip.');
+    guide.rail.hidden = false;
+    render();
+    aim.element.hidden = false;
+    aim.update({
+      chute: 0,
+      chutes: cabinet.chutes,
+      action: 'drop',
+      twin: false,
+      meter: meter!.zones,
+    });
+    aim.element.querySelector<HTMLButtonElement>('.meter')?.focus();
+  }
+
+  function launchPractice(): void {
+    const page = guide;
+    if (!page || !practice || !meter || playing !== 'none') return;
+    // Use the same launch command and timing as a live run, entirely outside the save controller.
+    const result = step(practice, { type: 'launch', at: meterAt });
+    const drop = result.drop;
+    if (!drop) return;
+    playing = 'guide';
+    aim.update({
+      chute: 0,
+      chutes: cabinet.chutes,
+      action: 'wait',
+      twin: false,
+      meter: meter.zones,
+    });
+    view.setIdleDiscVisible(false);
+    const zone = result.aim?.zone ?? null;
+    page.prompt(
+      zone === 'crit' ? 'Two chips!' : 'Chip away',
+      'Watch the catch. Then it’s on to the Mint.',
+    );
+    director.startDrop();
+    haptics.launch(zone);
+    playback.setSpeed(settings.speed);
+    playback.start(
+      drop,
+      {
+        waitForLanding: true,
+        onEvent(event) {
+          if (skipping || guide !== page) return;
+          director.onEvent(event);
+          sound.event(event);
+        },
+        onFinish() {
+          playing = 'none';
+          if (skipping || guide !== page) return;
+          practice = null;
+          const payout = zone === 'red' ? -drop.settlement.payout : drop.settlement.payout;
+          page.prompt(bookInk('points', `${score(payout)} points`), 'Next stop: the Mint.');
+          window.setTimeout(() => {
+            if (guide === page) enterMint(payout);
+          }, 1000);
+        },
+      },
+      zone === 'red' ? NEGA_FINISH : undefined,
+    );
   }
 
   // The demo launches a wave from slots 2, 3 and 4. Chute indices start at zero.
@@ -2338,7 +2608,8 @@ function main(): void {
     motes.update(dt);
     if (paused) return;
     // The meter waits at the left rail while a banner covers the board.
-    if (meter && !modals.isOpen() && !announcer.showing()) tickMeter(dt * 1000);
+    if (meter && !(practice && playing === 'guide') && !modals.isOpen() && !announcer.showing())
+      tickMeter(dt * 1000);
     const scale = director.timeScale();
     playback.update(dt * scale);
     band.update(dt);
@@ -2359,7 +2630,7 @@ function main(): void {
       heartbeat += dt;
       if (heartbeat >= MINT_HEARTBEAT_S) markSeen();
     }
-    if (mode === 'menu' && playing === 'none' && !document.hidden) {
+    if (mode === 'menu' && !guide && playing === 'none' && !document.hidden) {
       demoWait -= dt;
       if (demoWait <= 0) demoDrop();
     }
@@ -2416,10 +2687,17 @@ function main(): void {
   window.addEventListener('keydown', (event) => {
     sound.unlock();
     if (mode === 'menu' && !modals.isOpen()) {
+      if (guide) {
+        if (practice && event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {
+          event.preventDefault();
+          launchPractice();
+        }
+        return;
+      }
       if (event.target instanceof HTMLButtonElement) return;
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
-        enterMint();
+        openRunGuide();
       }
       return;
     }

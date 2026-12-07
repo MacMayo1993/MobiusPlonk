@@ -22,6 +22,8 @@ import type { DiscState, DiscsView } from './discsView.ts';
 const DROP_STRIDE = RESOLUTION.maxLiveDiscs + 2;
 
 export interface PlaybackHandlers {
+  /** Keep the final flight on screen until every chip finishes its catcher bounce. */
+  readonly waitForLanding?: boolean;
   /** A ledger event, with disc ids already moved onto the ids this drop's discs are drawn as. */
   onEvent(event: LedgerEvent): void;
   onFinish(result: DropResult): void;
@@ -51,6 +53,7 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
   let handlers: PlaybackHandlers | null = null;
   let playhead = 0;
   let nextEvent = 0;
+  let finishTick = 0;
   let speed = 1;
   let tracks: ReturnType<typeof prepareTracks> = [];
   /** Chips landed by this round's earlier drops; they stay on the board until it is swept. */
@@ -101,6 +104,12 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
       handlers = nextHandlers;
       base = drop * DROP_STRIDE;
       tracks = prepareTracks(cabinet, next, nextFinish, base);
+      finishTick = next.ticks;
+      if (nextHandlers.waitForLanding) {
+        for (const { landing } of tracks) {
+          if (landing) finishTick = Math.max(finishTick, landing.tick + landing.xs.length - 1);
+        }
+      }
       drop++;
       playhead = 0;
       nextEvent = 0;
@@ -133,7 +142,7 @@ export function createPlayback(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet)
       }
       playhead += step;
       emitUntil(Math.floor(playhead));
-      if (playhead >= result.ticks) end(false);
+      if (playhead >= finishTick) end(false);
       else draw();
     },
   };

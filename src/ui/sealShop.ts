@@ -1,8 +1,7 @@
-import { PARTS, type PartId } from '../core/index.ts';
+import { itemRarity, PARTS, RARITY_LABEL, type PartId } from '../core/index.ts';
 import {
   anchorsAvailable,
   levelFor,
-  partRarity,
   SEAL_SHOP,
   type MintCommand,
   type MintPlacement,
@@ -11,8 +10,6 @@ import {
 } from '../meta/mint.ts';
 import { button, el } from './dom.ts';
 import { itemArt } from './workshopArt.ts';
-
-const RARITY_LABEL = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare' } as const;
 
 /** Attach subtle 3D gallery-card tilt and specular glint tracking on pointer hover. */
 function attachTilt(node: HTMLElement, maxTilt = 10): void {
@@ -449,8 +446,9 @@ export function sealShop(
     packGrid.replaceChildren(
       ...pack.map((id, index) => {
         const def = PARTS[id];
-        const rarity = partRarity(id);
+        const rarity = itemRarity('part', id);
         const card = el('div', `pack-card is-${rarity}`);
+        card.dataset.part = id;
         card.style.setProperty('--i', String(index));
         attachTilt(card, 11);
         const badge = el('span', `pack-rarity is-${rarity}`, RARITY_LABEL[rarity]);

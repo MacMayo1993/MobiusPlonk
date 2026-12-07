@@ -25,6 +25,23 @@ function scene() {
 }
 
 describe('payout slab landings', () => {
+  it('finishes practice only after both chips reach the ends of their pocket bounces', () => {
+    const landings = prepareTracks(cabinet, drop).flatMap(({ landing }) =>
+      landing ? [landing] : [],
+    );
+    expect(landings).toHaveLength(2);
+    const lastTick = Math.max(...landings.map(({ tick, xs }) => tick + xs.length - 1));
+    const view = scene();
+    const playback = createPlayback(view, cabinet);
+    const onFinish = vi.fn();
+    playback.start(drop, { waitForLanding: true, onEvent: vi.fn(), onFinish });
+    playback.update((lastTick - 1) / PHYSICS.tickHz);
+    expect(onFinish).not.toHaveBeenCalled();
+    playback.update(1.01 / PHYSICS.tickHz);
+    expect(onFinish).toHaveBeenCalledOnce();
+    expect(view.shown()).toEqual(landings.map(({ state }) => state));
+  });
+
   it('hands off once at the chute and takes the finished chip back into the Mint hopper', () => {
     const view = scene();
     const flights = createFlights(view, cabinet);

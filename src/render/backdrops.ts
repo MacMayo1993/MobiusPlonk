@@ -117,18 +117,18 @@ const LEVELS: readonly LevelPalette[] = [
   },
 ];
 
+export const BACKDROP_COUNT = LEVELS.length;
+
 export function backdropFor(mode: 'menu' | 'mint' | 'game', round = 1): BackdropSpec {
   const base = import.meta.env.BASE_URL ?? './';
   let index: number;
   let chiralFlip = false;
-  if (mode === 'menu') {
-    index = 0;
-  } else if (mode === 'mint') {
+  if (mode === 'mint') {
     index = 1;
   } else {
     const r = Math.max(1, Math.floor(round));
     index = (r - 1) % LEVELS.length;
-    chiralFlip = Math.floor((r - 1) / LEVELS.length) % 2 === 1;
+    chiralFlip = mode === 'game' && Math.floor((r - 1) / LEVELS.length) % 2 === 1;
   }
   const lv = LEVELS[index]!;
   return {

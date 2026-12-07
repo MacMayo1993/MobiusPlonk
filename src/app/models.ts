@@ -549,10 +549,20 @@ export function endModel(run: RunState): EndModel {
       canEndless: true,
     };
   }
+  const round = info.endless ? `Endless ${run.round - ROUNDS.length}` : `Round ${run.round}`;
+  const quota = stageQuota(info.quota, run.round, run.stage, run.extraSockets);
+  const shortfall = quota - run.roundScore;
+  stats.push({ label: 'Final quota', value: `${score(run.roundScore)} / ${score(quota)}` });
   return {
     won: false,
-    headline: info.endless ? 'Endless run over' : 'Run lost',
-    detail: `${roundTitle(run.round, run.seed)}${run.stage ? ' · ' + STAGES[run.stage].name : ''} · ${score(run.roundScore)} of ${score(stageQuota(info.quota, run.round, run.stage, run.extraSockets))}.`,
+    headline: 'Run over',
+    detail: [
+      round,
+      run.stage && STAGES[run.stage].name,
+      shortfall > 0 && `${score(shortfall)} short of quota`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
     stats,
     hint: hintFor(run),
     canEndless: false,
