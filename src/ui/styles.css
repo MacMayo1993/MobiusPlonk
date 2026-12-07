@@ -3793,22 +3793,25 @@ body[data-phase='workshop'] .bin-label {
   }
 }
 
+/* Annex: a new wing in patinated bronze, ruled like an architect's plan. */
 .edition-negative {
-  --edition-filter: invert(1) hue-rotate(165deg);
-  --edition-surface: linear-gradient(128deg, #17151e, #655c77 45%, #24232e 52%, #15131c);
-  --edition-ink: #eeeaff;
-  --edition-rim: #c8bedf;
-  --edition-inner: rgb(214 200 246 / 45%);
-  --edition-glow: rgb(163 143 200 / 35%);
+  --edition-surface:
+    repeating-linear-gradient(0deg, transparent 0 9px, rgb(214 236 222 / 0.14) 9px 10px),
+    repeating-linear-gradient(90deg, transparent 0 9px, rgb(214 236 222 / 0.14) 9px 10px),
+    linear-gradient(140deg, #1f3a35, #3f6e62 42%, #24443d 56%, #567f6f 80%, #1c322e);
+  --edition-ink: #dff3e6;
+  --edition-rim: #d9c38a;
+  --edition-inner: rgb(217 195 138 / 0.42);
+  --edition-glow: rgb(109 176 150 / 0.4);
   --edition-sheen: linear-gradient(
     115deg,
     transparent 35%,
-    rgb(226 213 255 / 38%) 49%,
+    rgb(226 245 234 / 0.38) 49%,
     transparent 54%
   );
 }
 .card.edition-negative .item-art {
-  filter: var(--edition-filter) drop-shadow(0 0 2px #d6c9ff);
+  filter: drop-shadow(0 0 2px #bfe3d0);
 }
 .vitrine-frame .card.has-edition .edition-tag {
   font-size: 12cqw;
@@ -8182,19 +8185,19 @@ body[data-phase='mint'] .bin-label {
     0 3px 8px rgb(16 18 24 / 0.36);
 }
 
-/* Salon Vouchers & Stamps — Translucent Gilt Vitrine Panels */
-.voucher-shelf {
+/* Patronage & Stamps — Translucent Gilt Vitrine Panels */
+.patron-shelf {
   display: grid;
   align-content: start;
   gap: 8px;
 }
 
-.avant-voucher-list {
+.avant-patron-list {
   display: grid;
   gap: 7px;
 }
 
-.avant-voucher {
+.avant-patron {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
@@ -8215,14 +8218,14 @@ body[data-phase='mint'] .bin-label {
     box-shadow 0.16s var(--ease-out);
 }
 
-.avant-voucher:hover {
+.avant-patron:hover {
   border-color: #fff6dc;
   box-shadow:
     inset 0 0 0 1px rgb(255 247 222 / 0.6),
     0 4px 10px rgb(20 22 25 / 0.34);
 }
 
-.avant-voucher.is-active {
+.avant-patron.is-active {
   border-color: #d6f0b0;
   background: linear-gradient(
     165deg,
@@ -8234,11 +8237,11 @@ body[data-phase='mint'] .bin-label {
     0 2px 8px rgb(20 22 25 / 0.3);
 }
 
-.avant-voucher.is-maxed {
+.avant-patron.is-maxed {
   border-color: #fff0c2;
 }
 
-.avant-voucher-art {
+.avant-patron-art {
   width: 40px;
   height: 42px;
   display: grid;
@@ -8249,13 +8252,13 @@ body[data-phase='mint'] .bin-label {
   box-shadow: inset 0 1px 2px rgb(22 36 48 / 0.28);
 }
 
-.avant-voucher-art svg {
+.avant-patron-art svg {
   width: 30px;
   height: 30px;
   filter: drop-shadow(0 1px 2px rgb(20 22 25 / 0.35));
 }
 
-.avant-voucher-title-row {
+.avant-patron-title-row {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -8336,7 +8339,7 @@ body[data-phase='mint'] .bin-label {
   box-shadow: none;
 }
 
-.avant-voucher.is-active .avant-buy:disabled {
+.avant-patron.is-active .avant-buy:disabled {
   color: #e4f8c4;
   background: rgb(42 74 26 / 0.45);
   border-color: rgb(214 240 176 / 0.6);
@@ -8791,24 +8794,24 @@ body[data-phase='mint'] .bin-label {
   .seal-counter {
     grid-template-columns: 1fr;
   }
-  .avant-voucher {
+  .avant-patron {
     grid-template-columns: 40px minmax(0, 1fr) auto;
     grid-template-rows: auto auto;
     align-items: center;
     gap: 5px 10px;
   }
-  .avant-voucher-art {
+  .avant-patron-art {
     grid-column: 1;
     grid-row: 1 / 3;
   }
-  .avant-voucher .mint-upgrade-text {
+  .avant-patron .mint-upgrade-text {
     display: contents;
   }
-  .avant-voucher-title-row {
+  .avant-patron-title-row {
     grid-column: 2;
     grid-row: 1;
   }
-  .avant-voucher .mint-upgrade-effect {
+  .avant-patron .mint-upgrade-effect {
     grid-column: 2 / 4;
     grid-row: 2;
   }

@@ -289,7 +289,7 @@ export const PARTS = {
     params: { factorMilli: 2000, sides: 6 },
   },
   duskLamp: {
-    name: 'Dusk Lamp',
+    name: 'Curfew Lamp',
     price: 6,
     rarity: 'rare',
     summary: 'Hit on last drop → ×3 mult. Earlier drops → +10 chips.',

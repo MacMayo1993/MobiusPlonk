@@ -106,7 +106,7 @@ function uniquePlacements(placements: readonly MintPlacement[]): MintPlacement[]
  * - Salon Treasury: engraved Seal ledger alongside Mint-level permanent `∞` Anchor plaque.
  * - Mint Board Exhibition: installed parts framed as miniature arched vitrines with run charges
  *   (`5/5` or permanent `∞`) and 1-tap permanent Anchors.
- * - Main Salon Counter: 3D-tilting Collector's Peg Pack Folio beside bespoke Voucher plinths and
+ * - Main Salon Counter: 3D-tilting Collector's Peg Pack Folio beside bespoke patronage plinths and
  *   an Atelier Disc Finishes specimen gallery.
  * - Pack Reveal: 3 fanned gallery exhibition cards; picking one drops straight into 3D placement.
  */
@@ -172,20 +172,20 @@ export function sealShop(
   packCard.append(packBadge, packCrest, packTitle, packSub, packPrice);
   packArea.append(packCard);
 
-  // Salon Vouchers & Stamps column
-  const vouchers = el('section', 'voucher-shelf avant-bay');
-  const voucherHead = el('div', 'avant-bay-head');
-  voucherHead.append(
-    el('span', 'seal-section-label', 'Salon Vouchers & Stamps'),
+  // Patronage & Stamps column
+  const patronage = el('section', 'patron-shelf avant-bay');
+  const patronHead = el('div', 'avant-bay-head');
+  patronHead.append(
+    el('span', 'seal-section-label', 'Patronage & Stamps'),
     el('span', 'avant-bay-note', 'Atelier'),
   );
-  const voucherList = el('div', 'avant-voucher-list');
-  vouchers.append(voucherHead, voucherList);
+  const patronList = el('div', 'avant-patron-list');
+  patronage.append(patronHead, patronList);
 
-  const paintVouchers: (() => void)[] = [];
+  const paintPatronage: (() => void)[] = [];
   const price = (s: MintState, n: number): [string, boolean] => [n + ' seals', s.seals >= n];
 
-  const voucherItem = (
+  const patronItem = (
     name: string,
     detail: string,
     artSvg: string,
@@ -198,11 +198,11 @@ export function sealShop(
       readonly pips?: number;
     },
   ) => {
-    const row = el('div', 'mint-upgrade avant-voucher');
-    const icon = el('span', 'avant-voucher-art');
+    const row = el('div', 'mint-upgrade avant-patron');
+    const icon = el('span', 'avant-patron-art');
     icon.innerHTML = artSvg;
     const text = el('div', 'mint-upgrade-text');
-    const titleRow = el('div', 'avant-voucher-title-row');
+    const titleRow = el('div', 'avant-patron-title-row');
     const nameEl = el('strong', 'mint-upgrade-name', name);
     const pipsEl = el('span', 'avant-rank-pips');
     pipsEl.setAttribute('aria-hidden', 'true');
@@ -214,8 +214,8 @@ export function sealShop(
       update();
     });
     row.append(icon, text, buy);
-    voucherList.append(row);
-    paintVouchers.push(() => {
+    patronList.append(row);
+    paintPatronage.push(() => {
       const res = offer(state());
       buy.textContent = res.label;
       buy.setAttribute('aria-label', name + ' · ' + res.label);
@@ -238,7 +238,7 @@ export function sealShop(
     return row;
   };
 
-  voucherItem(
+  patronItem(
     'Disc stamp',
     'Permanent · +2 brass per disc released, per rank.',
     SHOPPE_ART.discStamp,
@@ -262,7 +262,7 @@ export function sealShop(
     return { label, enabled, active: false };
   };
 
-  voucherItem(
+  patronItem(
     'Double discs',
     'Release two discs per drop for 2 hours. Counts while away.',
     SHOPPE_ART.doubleDiscs,
@@ -270,7 +270,7 @@ export function sealShop(
     (s) => boostOffer(s, SEAL_SHOP.doublePrice),
   );
 
-  voucherItem(
+  patronItem(
     '4× Brass',
     'Earn four times the brass per drop for 2 hours, including while away.',
     SHOPPE_ART.quadBrass,
@@ -278,7 +278,7 @@ export function sealShop(
     (s) => boostOffer(s, SEAL_SHOP.quadPrice),
   );
 
-  topCounter.append(packArea, vouchers);
+  topCounter.append(packArea, patronage);
 
   // Atelier Disc Finishes Specimen Gallery
   const finishes = el('section', 'avant-finishes avant-bay');
@@ -330,7 +330,7 @@ export function sealShop(
     plaque.append(arch, meta, buy);
     finishGrid.append(plaque);
 
-    paintVouchers.push(() => {
+    paintPatronage.push(() => {
       const s = state();
       const equipped = s.skin === spec.id;
       const owned = spec.id === null || s.skins.includes(spec.id);
@@ -472,7 +472,7 @@ export function sealShop(
     packCard.classList.toggle('is-poor', s.seals < SEAL_SHOP.packPrice);
     paintLoadout(s);
     paintPack(s.pendingPack);
-    for (const draw of paintVouchers) draw();
+    for (const draw of paintPatronage) draw();
   }
   update();
   return { body, update };

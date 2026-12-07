@@ -271,7 +271,7 @@ function steps(colours: TutorialColours): Step[] {
     },
     {
       title: 'Clear the quota',
-      text: `Beat Opening, Raise and Showdown with 2, 3 and 4 drops. Shop after Showdown. Clear all ${ROUNDS.length} rounds to win.`,
+      text: `Beat Preview, Gala and Closing with 2, 3 and 4 drops. Shop after Closing. Clear all ${ROUNDS.length} rounds to win.`,
       figure: () =>
         figure(
           text(20, 40, 'Quota', MUTED, 9, 'start') +

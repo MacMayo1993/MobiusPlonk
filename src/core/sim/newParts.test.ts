@@ -270,7 +270,7 @@ describe('hazard benders', () => {
 });
 
 describe('the round and the disc', () => {
-  it('a Dusk Lamp triples only the last drop of a round', () => {
+  it('a Curfew Lamp triples only the last drop of a round', () => {
     const lamp = pegAt(0, 2);
     const input = { aim: lamp, placements: new Map([[lamp.id, 'duskLamp' as PartId]]) };
     const last = contactsOn(drops({ ...input, lastDrop: true }), lamp.id);

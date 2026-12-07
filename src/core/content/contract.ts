@@ -87,9 +87,9 @@ export const ROUND_RULES = {
 
 export type Stage = 1 | 2 | 3;
 export const STAGES = {
-  1: { name: 'Opening', share: 0.25, drops: 2 },
-  2: { name: 'Raise', share: 0.6, drops: 3 },
-  3: { name: 'Showdown', share: 1, drops: 4 },
+  1: { name: 'Preview', share: 0.25, drops: 2 },
+  2: { name: 'Gala', share: 0.6, drops: 3 },
+  3: { name: 'Closing', share: 1, drops: 4 },
 } as const;
 
 /** Each extra socket on the starting board adds 15%, up to four times the base target. */

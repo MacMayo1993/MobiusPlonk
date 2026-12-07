@@ -94,7 +94,7 @@ export interface DropInput {
   /** Run cash before the drop (Ledger Peg reads it). */
   readonly wallet?: number;
   readonly roundsCleared?: number;
-  /** The last drop of the round (Dusk Lamp). */
+  /** The last drop of the round (Curfew Lamp). */
   readonly lastDrop?: boolean;
   /** Peg id -> the stamp struck on it (content/stamps.ts). */
   readonly stamps?: ReadonlyMap<number, StampId>;
