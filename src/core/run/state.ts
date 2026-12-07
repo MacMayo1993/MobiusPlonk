@@ -16,7 +16,7 @@ import {
 import type { DiscId } from '../content/discs.ts';
 import type { HazardId } from '../content/hazards.ts';
 import type { PartId } from '../content/parts.ts';
-import { RELICS, type RelicId } from '../content/relics.ts';
+import { RELICS, type CardStamps, type RelicId } from '../content/relics.ts';
 import type { StampId } from '../content/stamps.ts';
 import { PLONK_RANK } from '../content/upgrades.ts';
 import type { Facing } from '../facing.ts';
@@ -75,6 +75,7 @@ export type Pending =
 /** What undo restores: everything a workshop action can change. */
 export interface WorkshopSnapshot {
   readonly discRank?: number;
+  readonly cardStamps?: CardStamps;
   readonly relicRanks?: Partial<Record<RelicId, number>>;
   readonly purchases?: number;
   readonly loadedDisc?: DiscId | null;
@@ -140,6 +141,7 @@ export const EMPTY_BOARD: BoardMemory = { pegs: {}, lastSlab: null, lit: [], gro
 
 export interface RunState {
   readonly discRank?: number;
+  readonly cardStamps?: CardStamps;
   readonly relicRanks?: Partial<Record<RelicId, number>>;
   /** Absent while finishing a round from a pre-stage save. */
   readonly stage?: Stage;
@@ -153,6 +155,7 @@ export interface RunState {
   /** 1-based. Rounds past the last standard round are Endless. */
   readonly round: number;
   readonly roundScore: number;
+  readonly galtonCenterChips?: number;
   readonly dropsLeft: number;
   /** Drops launched this round; part of each drop's seed path. */
   readonly dropIndex: number;

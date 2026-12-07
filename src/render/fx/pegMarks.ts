@@ -42,10 +42,12 @@ const VERTEX = /* glsl */ `
   attribute vec3 markColour;
   attribute vec4 markInfo;
   varying vec2 vUv;
+  varying float vMarkRadius;
   varying vec3 vColour;
   varying vec4 vInfo;
   void main() {
     vUv = uv * 2.0 - 1.0;
+    vMarkRadius = length(instanceMatrix[0].xyz);
     vColour = markColour;
     vInfo = markInfo;
     gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
@@ -55,7 +57,9 @@ const VERTEX = /* glsl */ `
 // vInfo: x kind (1 vane, 2 pull, 3 rift, 4 hazard, 5 seam), yz the cone direction, w a per-peg phase.
 const FRAGMENT = /* glsl */ `
   uniform float time;
+  uniform float warningRadius;
   varying vec2 vUv;
+  varying float vMarkRadius;
   varying vec3 vColour;
   varying vec4 vInfo;
   void main() {
@@ -98,9 +102,20 @@ const FRAGMENT = /* glsl */ `
       colour = mix(colour, vec3(0.02, 0.02, 0.03), core);
     } else {
       // Hazard: a hatched danger ring round the peg.
-      float band = smoothstep(0.66, 0.7, d) * (1.0 - smoothstep(0.92, 0.96, d));
-      float hatch = step(0.5, fract((vUv.x + vUv.y) * 3.2));
+      float band = smoothstep(0.39, 0.42, d) * (1.0 - smoothstep(0.55, 0.58, d));
+      float hatch = step(0.5, fract((vUv.x + vUv.y) * 5.3));
       alpha = band * mix(0.35, 0.9, hatch);
+    }
+    if (kind > 2.5 && kind < 4.5) {
+      // A coal-red glow under the existing markings. Size it from the peg, even on a wide Rift.
+      float r = d * vMarkRadius / warningRadius;
+      float breath = 0.5 - 0.5 * cos(t * 2.1);
+      float ember = 1.0 - smoothstep(0.0, 0.24, abs(r - mix(0.49, 0.64, breath)));
+      float haze = (1.0 - smoothstep(0.68, 1.0, r)) * smoothstep(0.21, 0.38, r);
+      float glowAlpha = haze * mix(0.58, 0.86, breath) * (1.0 - alpha);
+      vec3 glow = mix(vec3(0.008, 0.002, 0.005), vec3(1.0, 0.015, 0.042), ember * (0.55 + 0.45 * breath));
+      colour = (colour * alpha + glow * glowAlpha) / max(alpha + glowAlpha, 0.0001);
+      alpha += glowAlpha;
     }
     gl_FragColor = vec4(colour, clamp(alpha, 0.0, 1.0));
     #include <tonemapping_fragment>
@@ -129,7 +144,7 @@ export function createPegMarks(
     new THREE.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
-      uniforms: { time },
+      uniforms: { time, warningRadius: { value: capRadius * 2.8 } },
       transparent: true,
       depthWrite: false,
     }),

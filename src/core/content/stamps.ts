@@ -14,6 +14,12 @@ export interface StampDef {
 }
 
 export const STAMPS = {
+  negative: {
+    name: 'Negative',
+    price: 9,
+    summary: 'Card only. Opens a seventh gallery frame while held.',
+    params: {},
+  },
   foil: {
     name: 'Foil',
     price: 3,
@@ -55,6 +61,18 @@ export const STAMPS = {
 export type StampId = keyof typeof STAMPS;
 
 export const STAMP_IDS = Object.keys(STAMPS) as StampId[];
+
+export const PEG_STAMP_IDS = STAMP_IDS.filter((id) => id !== 'negative');
+
+export const CARD_STAMP_EFFECT: Record<StampId, string> = {
+  foil: '+30 chips per drop.',
+  lacquer: '+0.40 mult per drop.',
+  gilt: '×1.25 mult per drop.',
+  goldLeaf: '+$1 per drop.',
+  echoSeal: 'Repeat this card’s first scored bonus once at settlement.',
+  steel: '×1.20 mult if this card had no scored bonus this drop.',
+  negative: 'Opens a seventh gallery frame while held. One per gallery.',
+};
 
 /** Stamps on sale in each workshop. */
 export const SHOP_STAMPS = 2;

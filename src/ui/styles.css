@@ -3784,6 +3784,29 @@ body[data-phase='workshop'] .bin-label {
   }
 }
 
+.edition-negative {
+  --edition-filter: invert(1) hue-rotate(165deg);
+  --edition-surface: linear-gradient(128deg, #17151e, #655c77 45%, #24232e 52%, #15131c);
+  --edition-ink: #eeeaff;
+  --edition-rim: #c8bedf;
+  --edition-inner: rgb(214 200 246 / 45%);
+  --edition-glow: rgb(163 143 200 / 35%);
+  --edition-sheen: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgb(226 213 255 / 38%) 49%,
+    transparent 54%
+  );
+}
+.card.edition-negative .item-art {
+  filter: var(--edition-filter) drop-shadow(0 0 2px #d6c9ff);
+}
+.vitrine-frame .card.has-edition .edition-tag {
+  font-size: 12cqw;
+}
+.vitrine-frame .card.has-edition .card-front {
+  box-shadow: inset 0 0 0 2px var(--edition-rim);
+}
 .edition-foil {
   --edition-surface:
     repeating-conic-gradient(
@@ -8351,7 +8374,7 @@ body[data-phase='mint'] .bin-label {
     0 8px 22px rgb(14 24 38 / 0.4);
 }
 
-.pack-card.is-epic {
+.pack-card.is-legendary {
   border-color: #f8c08a;
   background:
     radial-gradient(
@@ -8369,7 +8392,7 @@ body[data-phase='mint'] .bin-label {
     0 8px 22px rgb(34 18 8 / 0.42);
 }
 
-.pack-card.is-legendary {
+.pack-card.is-epic {
   border-color: #e6d4f4;
   background:
     radial-gradient(
@@ -8429,14 +8452,14 @@ body[data-phase='mint'] .bin-label {
   border: 1px solid #a8d4fb;
 }
 
-.pack-rarity.is-epic {
+.pack-rarity.is-legendary {
   color: #fff2e4;
   text-shadow: 0 1px 1px #42200a;
   background: rgb(198 102 32 / 0.58);
   border: 1px solid #f8c08a;
 }
 
-.pack-rarity.is-legendary {
+.pack-rarity.is-epic {
   color: #f8edff;
   text-shadow: 0 1px 1px #2b1644;
   background: rgb(134 84 192 / 0.58);
@@ -8809,20 +8832,21 @@ body[data-phase='mint'] .bin-label {
   height: 28px;
 }
 
-/* The shop occupies the board's grid cell until a part needs placing or the round starts. */
+/* Keep the cabinet gallery visible above the catalogue on narrow screens. */
 @media (max-width: 959px) {
   #app[data-phase='workshop'] {
     max-width: none;
-    grid-template-rows: auto minmax(0, 1fr);
-    background: #16120b;
+    grid-template-rows: auto clamp(90px, 24dvh, 175px) minmax(0, 1fr);
   }
 
-  #app[data-phase='workshop'] #board,
-  #app[data-phase='workshop'] #hud-bottom {
-    grid-area: 2 / 1;
+  #app[data-phase='workshop'] #board {
+    grid-area: 2 / 1 / 4;
+    align-self: start;
+    height: min(100%, 145vw);
   }
 
   #app[data-phase='workshop'] #hud-bottom {
+    grid-area: 3 / 1;
     z-index: 1;
     display: grid;
     min-height: 0;
@@ -9669,14 +9693,14 @@ body[data-phase='mint'] .bin-label {
    LEGENDARY SAVANT CARDS (Workshop Shop — Obsidian & Antique Gilt)
    ========================================================================= */
 .card-savant {
-  --card-top: #aa91c6;
-  --card-bot: #705d87;
-  --card-rim: #e6d4f4;
-  --card-inner: rgb(238 218 255 / 0.5);
-  --card-rail: #302039;
+  --card-top: #e19652;
+  --card-bot: #8a471f;
+  --card-rim: #ffd6aa;
+  --card-inner: rgb(255 224 187 / 0.5);
+  --card-rail: #422b1a;
   --card-art-bg: radial-gradient(ellipse 88% 76% at 50% 34%, #edd4b9 0%, #cfb08f 58%, #ab8a6a 100%);
   --card-art-rim: rgb(238 206 132 / 0.72);
-  --card-name-bg: linear-gradient(180deg, #ede3f4, #d2c1de);
+  --card-name-bg: linear-gradient(180deg, #fff0dc, #e3c29d);
   --card-name-ink: #19130b;
   --tray: linear-gradient(165deg, #241e16 0%, #0e0c09 100%);
   --accent: #f6dc95;
@@ -9785,13 +9809,13 @@ body[data-phase='mint'] .bin-label {
   --vit-rar-rgb: 86 180 255;
 }
 
-.vitrine-frame.rarity-epic {
+.vitrine-frame.rarity-legendary {
   --vit-rar: #ff9c38;
   --vit-rar-bright: #ffe0ad;
   --vit-rar-rgb: 255 156 56;
 }
 
-.vitrine-frame.rarity-legendary {
+.vitrine-frame.rarity-epic {
   --vit-rar: #c47cff;
   --vit-rar-bright: #ecd4ff;
   --vit-rar-rgb: 196 124 255;
@@ -9945,7 +9969,8 @@ body[data-phase='mint'] .bin-label {
   width: 88%;
   height: 88%;
   transform-origin: 50% 50%;
-  filter: drop-shadow(0 0 2px var(--vit-rar-bright)) drop-shadow(0 0 6px var(--vit-rar));
+  filter: var(--edition-filter, brightness(1)) drop-shadow(0 0 2px var(--vit-rar-bright))
+    drop-shadow(0 0 6px var(--vit-rar));
   animation: vitrine-icon-float calc(4.4s + var(--slot-idx, 0) * 0.35s) ease-in-out
     calc(var(--slot-idx, 0) * -0.85s) infinite;
   will-change: transform;
@@ -9953,8 +9978,8 @@ body[data-phase='mint'] .bin-label {
 }
 
 .vitrine-frame.is-firing .card .item-art {
-  filter: drop-shadow(0 0 2.5px #ffffff) drop-shadow(0 0 7px var(--vit-rar-bright))
-    drop-shadow(0 0 14px var(--vit-rar));
+  filter: var(--edition-filter, brightness(1)) drop-shadow(0 0 2.5px #ffffff)
+    drop-shadow(0 0 7px var(--vit-rar-bright)) drop-shadow(0 0 14px var(--vit-rar));
   animation-duration: 1.4s;
 }
 
@@ -10221,6 +10246,12 @@ body[data-phase='mint'] .bin-label {
   color: var(--ink-3);
 }
 
+.gallery-sell {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 44px;
+}
+
 .vitrine-inspect-desc {
   margin: 0;
   font-size: 0.9rem;
@@ -10443,7 +10474,7 @@ body[data-phase='mint'] .bin-label {
    5-TIER RARITY INNER-HUE SYSTEM (Pure Category Outside × Rarity Inside)
    Outside frame = pure category color (Part = Green, Relic = Gold, Disc = Blue, Stamp = Terracotta).
    Inside stage tint, inner border line, glow & pill = rarity:
-   Common = White/Gray, Uncommon = Green, Rare = Blue, Epic = Orange/Gold, Legendary = Purple.
+   Common = White/Gray, Uncommon = Green, Rare = Blue, Epic = Lavender, Legendary = Orange.
    ========================================================================= */
 .card.rarity-common {
   --rarity-hue: #a8a59e;
@@ -10475,7 +10506,7 @@ body[data-phase='mint'] .bin-label {
   --rarity-pill-ink: #eaf5ff;
 }
 
-.card.rarity-epic {
+.card.rarity-legendary {
   --rarity-hue: #ee8c32;
   --rarity-rim: #e8832c;
   --rarity-stage-top: rgb(255 245 228 / 0.82);
@@ -10485,7 +10516,7 @@ body[data-phase='mint'] .bin-label {
   --rarity-pill-ink: #fff4e8;
 }
 
-.card.rarity-legendary {
+.card.rarity-epic {
   --rarity-hue: #a86ce6;
   --rarity-rim: #9f62de;
   --rarity-stage-top: rgb(246 236 255 / 0.82);
@@ -10555,7 +10586,7 @@ body[data-phase='mint'] .bin-label {
     0 0 8px var(--rarity-glow, transparent);
 }
 
-/* Legendary Savants inherit the gold Relic outside frame while glowing glassy purple inside */
+/* Legendary Savants inherit the gold Relic outside frame and use the Legendary orange glass inside */
 :where(:not(.vitrine-frame)) > .card.is-joker.card-savant {
   --card-top: #c7a666;
   --card-bot: #7d6031;
@@ -10565,15 +10596,15 @@ body[data-phase='mint'] .bin-label {
 
 :where(:not(.vitrine-frame)) > .card.is-joker.card-savant .item-stage {
   background: radial-gradient(
-    ellipse 90% 80% at 50% 34%,
-    rgb(246 236 255 / 0.8) 0%,
-    rgb(214 184 248 / 0.7) 100%
+    ellipse at 50% 34%,
+    var(--rarity-stage-top),
+    var(--rarity-stage-bot)
   ) !important;
-  border: 1.5px solid #a86ce6 !important;
+  border: 1.5px solid var(--rarity-rim) !important;
   box-shadow:
-    inset 0 0 14px rgb(168 108 230 / 0.52),
+    inset 0 0 14px var(--rarity-glow),
     inset 0 1px 0 rgb(255 255 255 / 0.68),
-    0 0 10px rgb(168 108 230 / 0.45);
+    0 0 10px var(--rarity-glow);
 }
 
 /* Installed Board Part Upgrades Shelf inside Avante Carde Shoppe */

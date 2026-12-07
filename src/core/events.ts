@@ -185,6 +185,7 @@ export type LedgerEvent =
       readonly tick: number;
       readonly discId: number;
       readonly relic: RelicId;
+      readonly cardStamp?: StampId;
       /** The linked peg that triggered Miró's reward. */
       readonly webPeg?: number;
       /** Reversed peg sequence retraced by Euclid — The Return Proof. */
@@ -194,6 +195,8 @@ export type LedgerEvent =
     })
   | (Scored & {
       readonly kind: 'bin';
+      /** Catcher ops before disc and jackpot bonuses. */
+      readonly binOps: number;
       readonly jackpotCollected?: number;
       readonly discBonus?: DiscId;
       readonly copyStamp?: true;
@@ -260,6 +263,8 @@ export interface DropStats {
 }
 
 export interface DropResult {
+  /** Galton's running center count, including this drop's landings. */
+  readonly galtonCenterChips?: number;
   readonly memory: BoardMemory;
   readonly ledger: readonly LedgerEvent[];
   readonly tracks: readonly DiscTrack[];

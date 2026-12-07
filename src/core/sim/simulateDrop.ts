@@ -30,7 +30,7 @@ import { DISCS, type DiscId } from '../content/discs.ts';
 import { EMPTY_BOARD, type BoardMemory } from '../run/state.ts';
 import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
 import { PHYSICS } from '../content/physics.ts';
-import { RELICS, type RelicId } from '../content/relics.ts';
+import { RELICS, type CardStamps, type RelicId } from '../content/relics.ts';
 import { STAMPS, type StampId } from '../content/stamps.ts';
 import { CENTRE_BIN_CROSSING_BONUS, RESOLUTION, TALLY_CAP } from '../content/rules.ts';
 import type { BinRow, DiscTrack, DropResult, Face, LedgerEvent, Scored } from '../events.ts';
@@ -54,10 +54,12 @@ import {
 } from '../scoring.ts';
 
 export interface DropInput {
+  readonly galtonRound?: { readonly centerChips: number; readonly pointsToClear: number };
   readonly memory?: BoardMemory;
   readonly special?: DiscId | null;
   readonly ranks?: readonly { readonly pegId: number; readonly rank?: number }[];
   readonly stampRanks?: readonly { readonly pegId: number; readonly rank?: number }[];
+  readonly cardStamps?: CardStamps;
   readonly relicRanks?: Partial<Record<RelicId, number>>;
   readonly discRank?: number;
   readonly crit?: boolean;
@@ -157,7 +159,6 @@ interface Disc {
   readonly stitchReleased: Set<number>;
   readonly startTick: number;
   readonly routePegs: Peg[];
-  stack: number;
   galtonGens: number;
   readonly xs: number[];
   readonly ys: number[];
@@ -414,7 +415,6 @@ export function simulateDrop(input: DropInput): DropResult {
       stitchReleased: new Set(),
       startTick: tick,
       routePegs: [],
-      stack: 1,
       galtonGens: ownedRelics.has('savantGalton') ? RELICS.savantGalton.params.generations : 0,
       xs: [],
       ys: [],
@@ -517,17 +517,19 @@ export function simulateDrop(input: DropInput): DropResult {
       collector.addChips(CENTRE_BIN_CROSSING_BONUS.chips);
       collector.addMult(CENTRE_BIN_CROSSING_BONUS.multMilli);
     }
+    const binOps = collector.ops.length;
     if (disc.copied) {
       collector.ops.push(...disc.copied);
       if (discPlonked) collector.ops.push(...disc.copied);
     }
+    let discBonus: DiscId | undefined;
     if (design(disc) === 'loadedDie') {
+      discBonus = 'loadedDie';
       const die = DISCS.loadedDie;
       const pips = 1 + (disc.hits % die.sides);
       collector.addChips(discPlonked || pips === die.sides ? die.jackpot : pips * die.perPip);
     }
     const special = design(disc);
-    let discBonus: DiscId | undefined;
     if (special === 'honeycomb' && honeycombPegs.size) {
       collector.addChips(honeycombPegs.size * DISCS.honeycomb.chips);
       discBonus = special;
@@ -543,17 +545,9 @@ export function simulateDrop(input: DropInput): DropResult {
     }
     const pot = row === 'bottom' ? (jackpots[index] ?? 0) : 0;
     if (pot) collector.addChips(pot);
-    if (disc.stack > 1 && !collector.empty) {
-      const baseOps = [...collector.ops];
-      const baseCash = collector.cash;
-      for (let s = 1; s < disc.stack; s++) {
-        if (!house.extra(slabOffset + index, disc.id)) continue;
-        collector.ops.push(...baseOps);
-        collector.cash += baseCash;
-      }
-    }
     ledger.push({
       kind: 'bin',
+      binOps,
       ...(pot ? { jackpotCollected: pot } : {}),
       ...(discBonus ? { discBonus } : {}),
       tick,
@@ -630,14 +624,13 @@ export function simulateDrop(input: DropInput): DropResult {
     runRelics(mods.onLand, disc);
     if (ownedRelics.has('savantDali')) {
       const splash = new Collector();
-      for (let copy = 0; copy < disc.stack; copy++)
-        for (const adj of [index - 1, index + 1]) {
-          const neighbor = bins[adj];
-          if (!neighbor || !house.extra(slabOffset + adj, disc.id)) continue;
-          if (neighbor.effect.kind === 'mult') splash.mulMult(neighbor.effect.factorMilli);
-          else if (neighbor.effect.kind === 'chips') splash.addChips(neighbor.effect.chips);
-          else splash.addCash(neighbor.effect.cash);
-        }
+      for (const adj of [index - 1, index + 1]) {
+        const neighbor = bins[adj];
+        if (!neighbor || !house.extra(slabOffset + adj, disc.id)) continue;
+        if (neighbor.effect.kind === 'mult') splash.mulMult(neighbor.effect.factorMilli);
+        else if (neighbor.effect.kind === 'chips') splash.addChips(neighbor.effect.chips);
+        else splash.addCash(neighbor.effect.cash);
+      }
       if (!splash.empty) {
         ledger.push({
           kind: 'relic',
@@ -659,6 +652,7 @@ export function simulateDrop(input: DropInput): DropResult {
         Math.min(cab.railRight - cab.discRadius * 2, disc.x),
       );
       const warped = spawn(warpX, cab.launchY, (rng.next() - 0.5) * 40, PHYSICS.launchSpeed, 0);
+      warped.galtonGens = disc.galtonGens;
       escherWarpedDiscs.add(warped.id);
       ledger.push({
         kind: 'split',
@@ -675,6 +669,9 @@ export function simulateDrop(input: DropInput): DropResult {
         discId: disc.id,
         ...commit(new Collector(), disc),
       });
+    } else if (ownedRelics.has('savantGalton')) {
+      const { firstSlot, lastSlot } = RELICS.savantGalton.params;
+      if (index + 1 >= firstSlot && index + 1 <= lastSlot) galtonCenterChips++;
     }
     if (
       ownedRelics.has('binEcho') &&
@@ -751,6 +748,7 @@ export function simulateDrop(input: DropInput): DropResult {
   const kleinPegs: Peg[] = [];
   const kleinSeen = new Set<number>();
   const kleinWarpsByDisc = new Map<number, number>();
+  let galtonCenterChips = input.galtonRound?.centerChips ?? 0;
   const binLandCounts = new Map<number, number>();
   const billiardCooldown = new Map<string, number>();
   let prismCascadeCount = 0;
@@ -951,23 +949,21 @@ export function simulateDrop(input: DropInput): DropResult {
       });
     }
     if (ownedRelics.has('savantMobius')) {
-      const { maxChipsAdd, maxMultAddMilli } = RELICS.savantMobius.params;
-      const dbl = new Collector();
-      const addC = Math.min(maxChipsAdd, Math.max(0, tally.chips));
-      const addM = Math.min(maxMultAddMilli, Math.max(0, tally.multMilli));
-      if (addC > 0) dbl.addChips(addC);
-      if (addM > 0) dbl.addMult(addM);
-      if (!dbl.empty) {
+      const { growthMilli, maxMultAddMilli } = RELICS.savantMobius.params;
+      const gain = Math.min(maxMultAddMilli, mulMilli(tally.multMilli, growthMilli));
+      if (gain > 0) {
+        const flip = new Collector();
+        flip.addMult(gain);
         ledger.push({
           kind: 'relic',
           relic: 'savantMobius',
           tick,
           discId: disc.id,
-          ...commit(dbl, disc),
+          ...commit(flip, disc),
         });
       }
     }
-    // Euclid — The Return Proof: after Möbius doubles, replay every peg struck since last crossing
+    // Euclid — The Return Proof: after Möbius scores, replay every peg struck since last crossing
     // in reverse order on the new face (scoring only; no teleports, splits, or nested proofs).
     const proof = disc.routePegs.splice(0).reverse();
     if (ownedRelics.has('savantEuclid') && proof.length > 0) {
@@ -1038,10 +1034,8 @@ export function simulateDrop(input: DropInput): DropResult {
         else if (stamp === 'lacquer') stepCol.addMult(STAMPS.lacquer.params.multMilli);
         else if (stamp === 'gilt') stepCol.mulMult(STAMPS.gilt.params.factorMilli);
         else if (stamp === 'goldLeaf') stepCol.addCash(STAMPS.goldLeaf.params.cash);
-        for (let s = 0; s < disc.stack; s++) {
-          proofCollector.ops.push(...stepCol.ops);
-          proofCollector.cash += stepCol.cash;
-        }
+        proofCollector.ops.push(...stepCol.ops);
+        proofCollector.cash += stepCol.cash;
       }
       ledger.push({
         kind: 'relic',
@@ -1359,15 +1353,6 @@ export function simulateDrop(input: DropInput): DropResult {
     else if (stamp === 'goldLeaf') collector.addCash(STAMPS.goldLeaf.params.cash);
     touched.add(peg.id);
     if (!passed) disc.routePegs.push(peg);
-    if (disc.stack > 1 && !collector.empty) {
-      const baseOps = [...collector.ops];
-      const baseCash = collector.cash;
-      for (let s = 1; s < disc.stack; s++) {
-        collector.ops.push(...baseOps);
-        collector.cash += baseCash;
-      }
-    }
-
     const miroLink =
       !passed &&
       ownedRelics.has('savantMiro') &&
@@ -1389,11 +1374,12 @@ export function simulateDrop(input: DropInput): DropResult {
       face: faceAtContact,
       passed,
       ...(echoed ? { echoed: true as const } : {}),
-      ...(stamp && stamp !== 'steel' ? { stamp } : {}),
+      ...(stamp && stamp !== 'steel' && stamp !== 'negative' ? { stamp } : {}),
       ...commit(collector, disc, part === 'shadowPeg' && negative(disc)),
     });
 
-    if (stamp && stamp !== 'steel') bonus(stamp, stampRanks.get(peg.id), disc, collector.ops[0]);
+    if (stamp && stamp !== 'steel' && stamp !== 'negative')
+      bonus(stamp, stampRanks.get(peg.id), disc, collector.ops[0]);
     if (!dry && !part && !hazard) relicBonus('polarityPolish', disc);
     if (twinRequested && !usedPrisms.has(peg.id) && liveCount() < RESOLUTION.maxLiveDiscs) {
       usedPrisms.add(peg.id);
@@ -1579,7 +1565,7 @@ export function simulateDrop(input: DropInput): DropResult {
         disc.face,
       );
       branch.galtonGens = disc.galtonGens;
-      branch.stack = disc.stack;
+      if (escherWarpedDiscs.has(disc.id)) escherWarpedDiscs.add(branch.id);
       branch.routePegs.push(...disc.routePegs);
       branch.cooldownUntil[peg.id] = tick + PHYSICS.rehitCooldownTicks;
       if (tick < disc.darkUntil) darkenUntil(branch, disc.darkUntil);
@@ -2098,24 +2084,6 @@ export function simulateDrop(input: DropInput): DropResult {
         relicBonus('billiardResonance', a);
       }
     }
-    if (
-      ownedRelics.has('savantGalton') &&
-      a.face === b.face &&
-      a.stack + b.stack <= RELICS.savantGalton.params.maxStack
-    ) {
-      a.stack += b.stack;
-      a.routePegs.push(...b.routePegs);
-      a.vx = (a.vx + b.vx) * 0.5;
-      a.vy = (a.vy + b.vy) * 0.5;
-      b.alive = false;
-      ledger.push({
-        kind: 'relic',
-        relic: 'savantGalton',
-        tick,
-        discId: a.id,
-        ...commit(new Collector(), a),
-      });
-    }
   }
 
   // Run.
@@ -2170,6 +2138,43 @@ export function simulateDrop(input: DropInput): DropResult {
     bonus(stamp, stampRanks.get(pegId), discs[0]!);
   }
 
+  // Resolve gallery editions left to right. Echo and Steel read only the card's own scored events.
+  const scoreEdition = (relic: RelicId): void => {
+    const stamp = input.cardStamps?.[relic];
+    if (!stamp || stamp === 'negative') return;
+    const reward = new Collector();
+    if (stamp === 'echoSeal' || stamp === 'steel') {
+      const first = ledger.find(
+        (e): e is Extract<LedgerEvent, { kind: 'relic' }> =>
+          e.kind === 'relic' &&
+          e.relic === relic &&
+          !e.cardStamp &&
+          (e.ops.length > 0 || e.cash !== 0),
+      );
+      if (stamp === 'echoSeal' && first) {
+        reward.ops.push(...first.ops);
+        reward.addCash(first.cash);
+      } else if (stamp === 'steel' && !first) reward.mulMult(STAMPS.steel.params.factorMilli);
+    } else if (stamp === 'foil') reward.addChips(STAMPS.foil.params.chips);
+    else if (stamp === 'lacquer') reward.addMult(STAMPS.lacquer.params.multMilli);
+    else if (stamp === 'gilt') reward.mulMult(STAMPS.gilt.params.factorMilli);
+    else if (stamp === 'goldLeaf') reward.addCash(STAMPS.goldLeaf.params.cash);
+    if (!reward.empty)
+      ledger.push({
+        kind: 'relic',
+        cardStamp: stamp,
+        relic,
+        tick,
+        discId: discs[0]!.id,
+        ...commit(reward, discs[0]!, true),
+      });
+  };
+  const galtonStamp = input.cardStamps?.savantGalton;
+  const deferEdition =
+    ownedRelics.has('savantGalton') && (galtonStamp === 'echoSeal' || galtonStamp === 'steel');
+  for (const relic of ownedRelics)
+    if (relic !== 'savantGalton' || !deferEdition) scoreEdition(relic);
+
   // Parts that change between drops (growing, cooling, burning down), and those used up.
   const spent = new Set(shattered);
   for (const [pegId, part] of input.placements) {
@@ -2186,7 +2191,30 @@ export function simulateDrop(input: DropInput): DropResult {
   }
   for (const pegId of spent) delete pegMemory[pegId];
 
-  const settlement = settle(tally, mods.taxMilli(physicalCrossings));
+  const tax = mods.taxMilli(physicalCrossings);
+  if (input.galtonRound && galtonCenterChips > 1 && ownedRelics.has('savantGalton')) {
+    // Test early clearance with the ordinary payout, including a dormant Steel edition.
+    const ordinary =
+      galtonStamp === 'steel'
+        ? applyOps(tally, [{ kind: 'mulMult', factorMilli: STAMPS.steel.params.factorMilli }])
+        : tally;
+    if (
+      input.lastDrop ||
+      (!input.dive && settle(ordinary, tax).payout >= input.galtonRound.pointsToClear)
+    ) {
+      const reward = new Collector();
+      reward.mulMult(galtonCenterChips * MILLI);
+      ledger.push({
+        kind: 'relic',
+        relic: 'savantGalton',
+        tick,
+        discId: discs[0]!.id,
+        ...commit(reward, discs[0]!, true),
+      });
+    }
+  }
+  if (deferEdition) scoreEdition('savantGalton');
+  const settlement = settle(tally, tax);
   ledger.push({ kind: 'settle', tick, physicalCrossings, ...settlement });
 
   const tracks: DiscTrack[] = discs.map((d) => ({
@@ -2203,6 +2231,7 @@ export function simulateDrop(input: DropInput): DropResult {
 
   return {
     ledger,
+    ...(input.galtonRound && { galtonCenterChips }),
     tracks,
     settlement,
     memory: {

@@ -3,6 +3,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import {
   GALLERY_SLOTS,
+  galleryCapacity,
+  STAMPS,
+  type CardStamps,
   isSavant,
   itemRarity,
   RELICS,
@@ -24,9 +27,9 @@ import { createMiroWeb } from './fx/miroWeb.ts';
 
 export interface GalleryVitrine {
   readonly root: THREE.Group;
-  /** Sync the 6 museum picture frames inside the smoked-glass vitrine to owned Relics & Avantes. */
-  setRelics(relics: readonly RelicId[]): void;
-  /** Hit-test a screen pointer event against the 6 vitrine card frames (works at any board zoom). */
+  /** Fit the owned cards to the six standard frames, or seven with Negative. */
+  setRelics(relics: readonly RelicId[], stamps?: CardStamps): void;
+  /** Hit-test the visible gallery frames at the current board zoom. */
   relicAt(event: MouseEvent): RelicId | null;
   /** Light up only the border of the matching frame when a Relic or Avante fires during a drop. */
   pulse(relic: RelicId): void;
@@ -37,6 +40,7 @@ export interface GalleryVitrine {
 }
 
 interface FrameSlot {
+  readonly housing: THREE.Group;
   readonly button: HTMLButtonElement;
   readonly tag: CSS2DObject;
   relic: RelicId | null;
@@ -168,20 +172,22 @@ export function createGalleryVitrine(
   const fitNames = () => slots.forEach((slot) => fitGalleryName(slot.button));
   document.fonts.addEventListener('loadingdone', fitNames);
 
-  for (let i = 0; i < GALLERY_SLOTS; i++) {
+  for (let i = 0; i < GALLERY_SLOTS + 1; i++) {
+    const housing = new THREE.Group();
+    root.add(housing);
     const x = left + (i + 0.5) * pitch;
     const y = base + 0.49;
     const pane = new THREE.Mesh(paneGeometry, glassBack);
-    pane.position.set(x, y, 0.17);
+    pane.position.set(0, y, 0.17);
     pane.renderOrder = 10;
     const glint = new THREE.Mesh(paneGeometry, reflection);
-    glint.position.set(x, y, 0.3);
+    glint.position.set(0, y, 0.3);
     glint.renderOrder = 13;
-    root.add(pane, glint);
+    housing.add(pane, glint);
 
     // Subtle thin dark-glass divider mullions between the 6 Avante slots.
     if (i > 0) {
-      bar(left + i * pitch, y, 0.2, 0.012, 0.88, 0.04, obsidian);
+      housing.add(bar(-pitch / 2, y, 0.2, 0.012, 0.88, 0.04, obsidian));
     }
 
     const btn = document.createElement('button');
@@ -192,6 +198,7 @@ export function createGalleryVitrine(
     btn.addEventListener('pointerdown', (e) => e.stopPropagation());
 
     const slot: FrameSlot = {
+      housing,
       button: btn,
       tag: new CSS2DObject(btn),
       relic: null,
@@ -207,7 +214,7 @@ export function createGalleryVitrine(
     sizeObserver.observe(btn);
   }
 
-  let lastKey = '';
+  let lastKey: string | null = null;
 
   return {
     root,
@@ -217,16 +224,24 @@ export function createGalleryVitrine(
     },
     fireMiroPeg: web.fire,
     clearMiroWeb: web.clear,
-    setRelics(relics) {
-      const visible = relics.slice(0, GALLERY_SLOTS);
-      const key = visible.join(',');
+    setRelics(relics, stamps = {}) {
+      const capacity = galleryCapacity(stamps);
+      const visible = relics.slice(0, capacity);
+      const key = capacity + '|' + visible.map((id) => id + ':' + (stamps[id] ?? '')).join(',');
       if (key === lastKey) return;
       lastKey = key;
 
-      for (let i = 0; i < GALLERY_SLOTS; i++) {
+      for (let i = 0; i < slots.length; i++) {
         const slot = slots[i]!;
+        const active = i < capacity;
+        slot.housing.visible = slot.tag.visible = active;
+        slot.button.hidden = !active;
+        slot.tag.position.x = slot.housing.position.x = left + ((i + 0.5) * width) / capacity;
+        slot.housing.scale.x = GALLERY_SLOTS / capacity;
+        slot.button.style.width = `calc(var(--board-px, 360) * ${(0.138 * GALLERY_SLOTS) / capacity}px)`;
         const id = visible[i] ?? null;
         slot.relic = id;
+        slot.button.disabled = !id;
         slot.button.replaceChildren();
 
         if (!id) {
@@ -240,8 +255,11 @@ export function createGalleryVitrine(
         const rarity = itemRarity('relic', id);
         const label = relicLabel(def);
         slot.button.className = `${avante ? 'vitrine-frame is-savant' : 'vitrine-frame is-relic'} rarity-${rarity}`;
-        slot.button.setAttribute('aria-label', `${label}: ${def.name} — ${def.summary}`);
-        slot.button.append(relicShopFace(id));
+        slot.button.setAttribute(
+          'aria-label',
+          `${label}: ${def.name}${stamps[id] ? ' · ' + STAMPS[stamps[id]!].name : ''} — ${def.summary}`,
+        );
+        slot.button.append(relicShopFace(id, stamps[id]));
       }
       requestAnimationFrame(fitNames);
     },

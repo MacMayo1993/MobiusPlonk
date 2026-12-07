@@ -84,6 +84,7 @@ export const PART_COLORS: Record<PartId, number> = {
 
 /** Stamps (core/content/stamps.ts): luminous seal ring & foot-collar colours on dark glass. */
 export const STAMP_COLORS: Record<StampId, number> = {
+  negative: 0xbab3fa,
   foil: 0x8dd2f5,
   lacquer: 0xdf7e70,
   gilt: 0xebd283,

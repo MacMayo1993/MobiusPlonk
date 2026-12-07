@@ -161,33 +161,31 @@ export function sharesOf(
       return [
         {
           source: {
-            id: `relic:${event.relic}`,
-            label: RELICS[event.relic].name,
-            colour: '#c19f66',
+            id: event.cardStamp
+              ? `cardStamp:${event.relic}:${event.cardStamp}`
+              : `relic:${event.relic}`,
+            label: event.cardStamp
+              ? `${RELICS[event.relic].name} · ${STAMPS[event.cardStamp].name}`
+              : RELICS[event.relic].name,
+            colour: event.cardStamp ? css(STAMP_COLORS[event.cardStamp]) : '#c19f66',
           },
           ops,
           cash,
         },
       ];
     case 'bin': {
-      const source = event.copyStamp
-        ? { id: 'disc:carbonCopy', label: DISCS.carbonCopy.name, colour: '#96bae8' }
-        : BINS;
-      const rewards = ops.slice();
-      const bonus: Share[] = [];
-      if (event.jackpotCollected)
-        bonus.push({ source: partSource('jackpotPeg'), ops: rewards.splice(-1), cash: 0 });
-      if (event.discBonus)
-        bonus.unshift({
-          source: {
-            id: `disc:${event.discBonus}`,
-            label: DISCS[event.discBonus].name,
-            colour: '#96bae8',
-          },
-          ops: rewards.splice(-1),
+      const shares: Share[] = [{ source: BINS, ops: ops.slice(0, event.binOps), cash }];
+      const disc = event.copyStamp ? 'carbonCopy' : event.discBonus;
+      const bonusEnd = ops.length - Number(!!event.jackpotCollected);
+      if (disc)
+        shares.push({
+          source: { id: `disc:${disc}`, label: DISCS[disc].name, colour: '#96bae8' },
+          ops: ops.slice(event.binOps, bonusEnd),
           cash: 0,
         });
-      return [{ source, ops: rewards, cash }, ...bonus];
+      if (event.jackpotCollected)
+        shares.push({ source: partSource('jackpotPeg'), ops: ops.slice(bonusEnd), cash: 0 });
+      return shares;
     }
   }
 }

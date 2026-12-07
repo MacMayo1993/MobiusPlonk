@@ -137,6 +137,36 @@ describe('workshopModel', () => {
     expect(after.canUndo).toBe(true);
   });
 
+  it('shows six shared slots and enables a waiting card immediately after a sale', () => {
+    const base = inWorkshop();
+    const s: RunState = {
+      ...base,
+      cash: 100,
+      relics: [
+        'savantMiro',
+        'extraToken',
+        'steadyHand',
+        'brassResonance',
+        'savantEuclid',
+        'savantGalton',
+      ],
+      workshop: {
+        ...base.workshop!,
+        shopOffers: [
+          { kind: 'relic', relic: 'savantDali' },
+          { kind: 'disc', disc: 'flywheel' },
+        ],
+      },
+    };
+    const model = (state: RunState) => workshopModel(STARTER_CABINET, state, new Map(), null);
+    expect(model(s).ownedCards).toBe(6);
+    expect(model(s).shop[0]).toMatchObject({ available: false, note: 'Gallery full' });
+    expect(model(s).shop[1]?.available).toBe(true);
+    const next = step(s, { type: 'sellRelic', relic: 'extraToken' }).state;
+    expect(model(next).ownedCards).toBe(5);
+    expect(model(next).shop[0]?.available).toBe(true);
+  });
+
   it('labels sockets that would replace a part', () => {
     const base = inWorkshop();
     const s: RunState = {

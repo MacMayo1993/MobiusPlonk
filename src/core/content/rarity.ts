@@ -18,8 +18,8 @@ export const RARITY_LABEL: Readonly<Record<CardRarity, string>> = {
  * - Common (Gray): foundational workhorses
  * - Uncommon (Green): tactical mid-tier upgrades
  * - Rare (Blue): high-leverage combo pieces
- * - Epic (Orange): capstone build-around pieces
- * - Legendary (Purple): the 6 Savants
+ * - Epic (Lavender): capstone build-around pieces
+ * - Legendary (Orange): Savants
  */
 export function itemRarity(
   kind: 'part' | 'relic' | 'disc' | 'stamp',

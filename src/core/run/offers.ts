@@ -7,7 +7,7 @@ import { DRAFT, ECONOMY } from '../content/contract.ts';
 import { DISCS, DISC_IDS } from '../content/discs.ts';
 import { PARTS, PART_IDS, RARITY_WEIGHTS, type PartId } from '../content/parts.ts';
 import { RELICS, RELIC_IDS, SAVANT_IDS, type RelicId } from '../content/relics.ts';
-import { SHOP_STAMPS, STAMPS, STAMP_IDS, type StampId } from '../content/stamps.ts';
+import { SHOP_STAMPS, PEG_STAMP_IDS, STAMPS, STAMP_IDS, type StampId } from '../content/stamps.ts';
 import { createRng, deriveSeed, type Rng } from '../rng.ts';
 import { roundInfo, type Placement, type ShopOffer } from './state.ts';
 
@@ -55,6 +55,7 @@ export const SHOP_CATEGORY_WEIGHTS = {
 export const STAMPED_PART_CHANCE = 0.28;
 
 const STAMP_WEIGHTS: Record<StampId, number> = {
+  negative: 4,
   foil: 26,
   lacquer: 24,
   goldLeaf: 20,
@@ -160,7 +161,7 @@ export function shopOffers(
     if (kind === 'part') {
       const part = weightedPick(rng, availParts);
       usedParts.add(part);
-      const stamp = rng.next() < STAMPED_PART_CHANCE ? pickStamp(rng, STAMP_IDS) : undefined;
+      const stamp = rng.next() < STAMPED_PART_CHANCE ? pickStamp(rng, PEG_STAMP_IDS) : undefined;
       offers.push(stamp ? { kind: 'part', part, stamp } : { kind: 'part', part });
     } else if (kind === 'relic') {
       const useSavant = availSavants.length > 0 && (availRelics.length === 0 || rng.next() < 0.28);

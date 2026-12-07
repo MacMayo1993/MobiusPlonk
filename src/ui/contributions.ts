@@ -19,6 +19,12 @@ export function contributionsBody(round: RoundContributions): HTMLElement {
       detail.push((r.multMilli < 0 ? '−' : '+') + formatMilli(Math.abs(r.multMilli)) + ' mult');
     if (r.cash) detail.push((r.cash < 0 ? '−' : '+') + '$' + score(Math.abs(r.cash)));
     item.append(sourceChip({ ...r, text: '' }), el('strong', '', signedScore(r.points)));
+    if (r.biggestBin) {
+      const { row, slot, before, after } = r.biggestBin;
+      detail.push(
+        `Biggest hit · ${row} slot ${slot} · ${score(before)} → ${score(after)} drop points`,
+      );
+    }
     if (detail.length) item.append(el('small', '', detail.join(' · ')));
     list.append(item);
   }

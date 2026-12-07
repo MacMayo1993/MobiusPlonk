@@ -16,7 +16,14 @@ import { DISC_Z, type DiscsView } from './discsView.ts';
 import type { Particles } from './fx/particles.ts';
 import type { Popups } from './fx/popups.ts';
 import type { MobiusBand } from './mobiusBand.ts';
-import { FACE_GLOW, HAZARD_COLORS, METER_COLORS, PART_COLORS, STAMP_COLORS } from './palette.ts';
+import {
+  FACE_GLOW,
+  HAZARD_COLORS,
+  METER_COLORS,
+  mintTrailColour,
+  PART_COLORS,
+  STAMP_COLORS,
+} from './palette.ts';
 import type { Prefs } from './prefs.ts';
 import type { CameraRig } from './stage.ts';
 
@@ -30,7 +37,7 @@ import type { CameraRig } from './stage.ts';
  * speed, so it cannot change an outcome.
  */
 export interface Director {
-  onEvent(event: LedgerEvent): void;
+  onEvent(event: LedgerEvent, coinColour?: number): void;
   /** Real seconds the flight should wait while its disc rides the ribbon. */
   mintCross(event: LedgerEvent & { kind: 'cross' }, finish: number): number;
   /** Playback speed factor right now (below 1 during a band ride). */
@@ -149,13 +156,13 @@ export function createDirector(options: DirectorOptions): Director {
     );
   };
 
-  /** A crossing in the Mint: both rails flash in their face colours and the chip carries on. */
-  const calmCross = (event: LedgerEvent & { kind: 'cross' }): void => {
+  /** A crossing in the Mint: both rails flash in the coin's colour (or face fallback) and carry on. */
+  const calmCross = (event: LedgerEvent & { kind: 'cross' }, coinColour?: number): void => {
     const before = flip(event.face);
     if (!band.isRiding()) band.illuminateFlip(event.face, prefs.reducedMotion);
-    view.flashRail(event.from, FACE_GLOW[before], 1.2);
-    view.flashRail(other(event.from), FACE_GLOW[event.face], 1.2);
-    sparks(railPoint(other(event.from), event.y), FACE_GLOW[event.face], 14, 1.6);
+    view.flashRail(event.from, coinColour ?? FACE_GLOW[before], 1.2);
+    view.flashRail(other(event.from), coinColour ?? FACE_GLOW[event.face], 1.2);
+    sparks(railPoint(other(event.from), event.y), coinColour ?? FACE_GLOW[event.face], 14, 1.6);
   };
 
   const quietRide = (
@@ -165,6 +172,7 @@ export function createDirector(options: DirectorOptions): Director {
   ): number => {
     const before = flip(event.face);
     const entry = other(event.from);
+    const coinColour = mintTrailColour(finish);
     const duration = 0.7;
     if (
       !prefs.reducedMotion &&
@@ -176,16 +184,16 @@ export function createDirector(options: DirectorOptions): Director {
         ...(finish !== undefined ? { finish } : {}),
         duration,
         onDone: () => {
-          view.flashRail(entry, FACE_GLOW[event.face], 1.2);
-          sparks(railPoint(entry, event.y), FACE_GLOW[event.face], 8, 1.2);
+          view.flashRail(entry, coinColour ?? FACE_GLOW[event.face], 1.2);
+          sparks(railPoint(entry, event.y), coinColour ?? FACE_GLOW[event.face], 8, 1.2);
           onDone?.();
         },
       })
     ) {
-      view.flashRail(event.from, FACE_GLOW[before], 1.2);
+      view.flashRail(event.from, coinColour ?? FACE_GLOW[before], 1.2);
       return duration;
     }
-    calmCross(event);
+    calmCross(event, coinColour);
     return 0;
   };
 
@@ -264,7 +272,7 @@ export function createDirector(options: DirectorOptions): Director {
     }
   };
 
-  const onEvent = (event: LedgerEvent): void => {
+  const onEvent = (event: LedgerEvent, coinColour?: number): void => {
     switch (event.kind) {
       case 'launch': {
         diving = event.dive === true;
@@ -278,7 +286,11 @@ export function createDirector(options: DirectorOptions): Director {
         }
         sparks(
           at,
-          event.dive ? METER_COLORS.red : FACE_GLOW[event.face],
+          calm && coinColour !== undefined
+            ? coinColour
+            : event.dive
+              ? METER_COLORS.red
+              : FACE_GLOW[event.face],
           overTunnel ? 22 : 16,
           1.1,
         );
@@ -322,45 +334,58 @@ export function createDirector(options: DirectorOptions): Director {
         const split = event.stamp ? splitStampReward(event.stamp, event.ops, event.cash) : null;
         const stamp =
           split && (split.reward.ops.length || split.reward.cash) ? event.stamp : undefined;
+        if (stamp) view.strikeStamp(event.pegId);
         const tint = stamp ? STAMP_COLORS[stamp] : undefined;
+        const hitColour =
+          calm && coinColour !== undefined
+            ? coinColour
+            : (tint ??
+              (event.part
+                ? PART_COLORS[event.part]
+                : event.hazard
+                  ? HAZARD_COLORS[event.hazard]
+                  : FACE_GLOW[event.face]));
         const at = view.pegPosition(event.pegId);
         if (stamp && split && !calm)
           popups.stampHit(at, stamp, split.reward.ops, split.reward.cash);
         if (event.rim && !stamp) {
           view.glintSteel(event.pegId, event.face, event.rim);
+          view.flashPeg(event.pegId, calm ? 0.55 : 0.72, calm ? undefined : knock, hitColour);
+          if (!prefs.reducedMotion) {
+            particles.harmonicRipple(at.clone().setZ(DISC_Z + 0.05), hitColour, calm ? 0.3 : 0.34);
+          }
           if (!calm) popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
           break;
         }
         view.flashPeg(
           event.pegId,
-          stamp ? 1.6 : calm ? (part ? 0.65 : 0.24) : part ? 1.5 : 1,
+          stamp ? 1.6 : calm ? (part ? 0.85 : 0.55) : part ? 1.5 : 1,
           calm ? undefined : knock,
-          tint,
+          hitColour,
         );
         if (calm) {
-          sparks(contactPoint(event.pegId, event.discId), FACE_GLOW[event.face], part ? 6 : 3, 0.8);
+          if (!prefs.reducedMotion) {
+            particles.harmonicRipple(at.clone().setZ(DISC_Z + 0.05), hitColour, part ? 0.38 : 0.3);
+          }
+          sparks(contactPoint(event.pegId, event.discId), hitColour, part ? 6 : 3, 0.8);
           break;
         }
-        if (event.passed) {
-          // Straight through an open peg: a ring in the disc's colour, no impact.
-          const at = view
-            .pegPosition(event.pegId)
-            .clone()
-            .setZ(DISC_Z + 0.05);
-          if (!prefs.reducedMotion) particles.ring(at, zAxis, FACE_GLOW[event.face], 0.22);
-        } else {
-          const at = contactPoint(event.pegId, event.discId);
-          sparks(at, tint ?? view.pegGlow(event.pegId), part ? 20 : 7, part ? 1.8 : 1.1);
+        if (!prefs.reducedMotion) {
+          particles.harmonicRipple(
+            at.clone().setZ(DISC_Z + 0.05),
+            event.passed ? FACE_GLOW[event.face] : hitColour,
+            part ? 0.44 : 0.36,
+          );
+        }
+        if (!event.passed) {
+          const hitAt = contactPoint(event.pegId, event.discId);
+          sparks(hitAt, hitColour, part ? 18 : 7, part ? 1.7 : 1.1);
         }
         popups.score(at, split?.base.ops ?? event.ops, split?.base.cash ?? event.cash);
         if (event.echoed) {
           popups.word(view.pegPosition(event.pegId).clone(), 'Echo ×2', 'popup-cross');
           if (!prefs.reducedMotion) {
-            const at = view
-              .pegPosition(event.pegId)
-              .clone()
-              .setZ(DISC_Z + 0.05);
-            particles.ring(at, zAxis, PART_COLORS.echoChamber, 0.3);
+            particles.harmonicRipple(at.clone().setZ(DISC_Z + 0.05), PART_COLORS.echoChamber, 0.48);
           }
         }
         if (part && !event.passed) rig.shake(0.1);
@@ -387,6 +412,7 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'stamp': {
+        view.strikeStamp(event.pegId);
         // A Steel stamp nothing touched pays at the end: the untouched pin rings once.
         view.flashPeg(event.pegId, 1.2, undefined, STAMP_COLORS[event.stamp]);
         const at = view
@@ -458,6 +484,7 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'relic':
+        if (event.cardStamp) break; // The gallery frame pulses and the live tally names the edition.
         if (event.webPeg !== undefined) {
           options.vitrine.fireMiroPeg(event.webPeg, prefs.reducedMotion);
           popups.score(view.pegPosition(event.webPeg).clone().setZ(0.2), event.ops, event.cash);
@@ -513,14 +540,19 @@ export function createDirector(options: DirectorOptions): Director {
       case 'bin': {
         view.flashBin(event.row, event.bin);
         const at = view.binPosition(event.row, event.bin);
+        const binColour = calm && coinColour !== undefined ? coinColour : FACE_GLOW[event.face];
         // The bin's colour spills out of the glass and over the screen from its edge.
-        flash(view.binLight(event.row, event.bin), event.row, calm ? 0.08 : 0.55);
+        flash(
+          calm && coinColour !== undefined ? coinColour : view.binLight(event.row, event.bin),
+          event.row,
+          calm ? 0.08 : 0.55,
+        );
         if (event.copyStamp) popups.word(at.clone(), 'Copied', 'popup-cross');
         if (event.discBonus) popups.word(at.clone(), DISCS[event.discBonus].name, 'popup-cross');
         if (!prefs.reducedMotion) {
           particles.burst({
             at,
-            colour: FACE_GLOW[event.face],
+            colour: binColour,
             count: calm ? 8 : 34,
             speed: 2.6,
             life: 0.7,

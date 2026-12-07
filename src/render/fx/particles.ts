@@ -12,6 +12,8 @@ export interface Particles {
   streak(from: THREE.Vector3, to: THREE.Vector3, colour: number, count?: number): void;
   /** A ring expanding in the plane perpendicular to `axis` (the seam portal). */
   ring(centre: THREE.Vector3, axis: THREE.Vector3, colour: number, radius?: number): void;
+  /** Stacked harmonic sine-cosine ripples with an orbiting orb along the inner cosine wave. */
+  harmonicRipple(centre: THREE.Vector3, colour: number, radius?: number): void;
   clear(): void;
   update(dt: number): void;
 }
@@ -105,6 +107,146 @@ export function createParticles(capacity = 900): Particles {
   const points = glowPoints(geometry);
   points.renderOrder = 40;
 
+  // Root group holds both spark points and pooled stacked harmonic sine-cosine peg ripples.
+  const root = new THREE.Group();
+  root.add(points);
+
+  const WAVE_POOL = 18;
+  const WAVE_SEGS = 72;
+  const TRAIL_SEGS = 28;
+  const ORB_GEO = new THREE.CircleGeometry(0.036, 12);
+  const ORB_HALO_GEO = new THREE.CircleGeometry(0.075, 14);
+
+  interface HarmonicWave {
+    readonly group: THREE.Group;
+    readonly innerPos: Float32Array;
+    readonly innerGeo: THREE.BufferGeometry;
+    readonly innerMat: THREE.LineBasicMaterial;
+    readonly outerPos: Float32Array;
+    readonly outerGeo: THREE.BufferGeometry;
+    readonly outerMat: THREE.LineBasicMaterial;
+    readonly trailPos: Float32Array;
+    readonly trailCol: Float32Array;
+    readonly trailGeo: THREE.BufferGeometry;
+    readonly trailMat: THREE.LineBasicMaterial;
+    readonly orb: THREE.Mesh;
+    readonly orbMat: THREE.MeshBasicMaterial;
+    readonly orbHalo: THREE.Mesh;
+    readonly orbHaloMat: THREE.MeshBasicMaterial;
+    readonly colour: THREE.Color;
+    readonly bright: THREE.Color;
+    age: number;
+    life: number;
+    radius: number;
+    startAngle: number;
+  }
+
+  const waves: HarmonicWave[] = Array.from({ length: WAVE_POOL }, () => {
+    const group = new THREE.Group();
+    group.visible = false;
+    group.renderOrder = 42;
+
+    const innerPos = new Float32Array(WAVE_SEGS * 3);
+    const innerGeo = new THREE.BufferGeometry();
+    innerGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(innerPos, 3).setUsage(THREE.DynamicDrawUsage),
+    );
+    const innerMat = new THREE.LineBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const innerLine = new THREE.LineLoop(innerGeo, innerMat);
+    innerLine.frustumCulled = false;
+
+    const outerPos = new Float32Array(WAVE_SEGS * 3);
+    const outerGeo = new THREE.BufferGeometry();
+    outerGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(outerPos, 3).setUsage(THREE.DynamicDrawUsage),
+    );
+    const outerMat = new THREE.LineBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const outerLine = new THREE.LineLoop(outerGeo, outerMat);
+    outerLine.frustumCulled = false;
+
+    const trailPos = new Float32Array(TRAIL_SEGS * 3);
+    const trailCol = new Float32Array(TRAIL_SEGS * 3);
+    const trailGeo = new THREE.BufferGeometry();
+    trailGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(trailPos, 3).setUsage(THREE.DynamicDrawUsage),
+    );
+    trailGeo.setAttribute(
+      'color',
+      new THREE.BufferAttribute(trailCol, 3).setUsage(THREE.DynamicDrawUsage),
+    );
+    const trailMat = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const trailLine = new THREE.Line(trailGeo, trailMat);
+    trailLine.frustumCulled = false;
+
+    const orbMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const orb = new THREE.Mesh(ORB_GEO, orbMat);
+    orb.renderOrder = 44;
+
+    const orbHaloMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const orbHalo = new THREE.Mesh(ORB_HALO_GEO, orbHaloMat);
+    orbHalo.renderOrder = 43;
+
+    group.add(outerLine, innerLine, trailLine, orbHalo, orb);
+    root.add(group);
+    return {
+      group,
+      innerPos,
+      innerGeo,
+      innerMat,
+      outerPos,
+      outerGeo,
+      outerMat,
+      trailPos,
+      trailCol,
+      trailGeo,
+      trailMat,
+      orb,
+      orbMat,
+      orbHalo,
+      orbHaloMat,
+      colour: new THREE.Color(),
+      bright: new THREE.Color(),
+      age: 0,
+      life: 0,
+      radius: 0.4,
+      startAngle: 0,
+    };
+  });
+  let nextWave = 0;
+  let liveWaves = 0;
+  const white = new THREE.Color(0xffffff);
+
   const colour = new THREE.Color();
   const spawn = (
     at: THREE.Vector3,
@@ -134,7 +276,7 @@ export function createParticles(capacity = 900): Particles {
   const scratch = new THREE.Vector3();
 
   return {
-    root: points,
+    root,
     burst(options) {
       const {
         at,
@@ -197,14 +339,112 @@ export function createParticles(capacity = 900): Particles {
         spawn(centre, scratch.x * v, scratch.y * v, scratch.z * v, hex, 0.9, 0.45, 0.06, 0);
       }
     },
+    harmonicRipple(centre, hex, radius = 0.38) {
+      const wave = waves[nextWave]!;
+      nextWave = (nextWave + 1) % WAVE_POOL;
+      if (wave.life <= 0) liveWaves++;
+      wave.group.position.copy(centre);
+      wave.group.visible = true;
+      wave.colour.setHex(hex);
+      wave.bright.copy(wave.colour).lerp(white, 0.55);
+      wave.innerMat.color.copy(wave.bright);
+      wave.outerMat.color.copy(wave.colour);
+      wave.orbMat.color.copy(wave.bright);
+      wave.orbHaloMat.color.copy(wave.colour);
+      wave.age = 0;
+      wave.life = 0.72;
+      wave.radius = radius;
+      wave.startAngle = Math.random() * Math.PI * 2;
+    },
     clear() {
       age.fill(0);
       life.fill(0);
       tint.fill(0);
       tintAttr.needsUpdate = true;
       live = 0;
+      for (const wave of waves) {
+        wave.life = 0;
+        wave.group.visible = false;
+      }
+      liveWaves = 0;
     },
     update(dt) {
+      if (liveWaves > 0) {
+        let activeWaves = 0;
+        for (const wave of waves) {
+          if (wave.life <= 0) continue;
+          wave.age += dt;
+          const u = wave.age / wave.life;
+          if (u >= 1) {
+            wave.life = 0;
+            wave.group.visible = false;
+            continue;
+          }
+          activeWaves++;
+          const ease = 1 - Math.pow(1 - u, 2.3);
+          const fade = (1 - u) * (1 - u);
+          // 40% tighter spread diameter, with both strands sharing a common ring radius so they
+          // actively braid over and under each other instead of separating into flower petals.
+          const rBase = 0.06 + ease * wave.radius * 0.56;
+          const braidAmp = rBase * 0.12;
+          const spin = wave.startAngle + ease * 7.5;
+          const twist = 2;
+
+          for (let i = 0; i < WAVE_SEGS; i++) {
+            const theta = (i / WAVE_SEGS) * Math.PI * 2;
+            const phase = twist * theta + spin;
+            const rA = rBase + braidAmp * Math.cos(phase);
+            const zA = 0.008 + 0.008 * Math.sin(phase);
+            wave.innerPos[i * 3] = Math.cos(theta) * rA;
+            wave.innerPos[i * 3 + 1] = Math.sin(theta) * rA;
+            wave.innerPos[i * 3 + 2] = zA;
+
+            const rB = rBase - braidAmp * Math.cos(phase + 0.35);
+            const zB = 0.008 - 0.008 * Math.sin(phase + 0.35);
+            wave.outerPos[i * 3] = Math.cos(theta) * rB;
+            wave.outerPos[i * 3 + 1] = Math.sin(theta) * rB;
+            wave.outerPos[i * 3 + 2] = zB;
+          }
+          (wave.innerGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+          (wave.outerGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+          wave.innerMat.opacity = fade * 0.88;
+          wave.outerMat.opacity = fade * 0.78;
+
+          // Orbiting Play-menu orb + tapered trail riding directly along the braided cosine strand
+          const orbTheta = wave.startAngle + u * Math.PI * 5.2;
+          const trailArc = 2.4;
+          for (let i = 0; i < TRAIL_SEGS; i++) {
+            const s = i / (TRAIL_SEGS - 1); // 0 = tail, 1 = head at orb
+            const a = orbTheta - (1 - s) * trailArc;
+            const phase = twist * a + spin;
+            const r = rBase + braidAmp * Math.cos(phase);
+            wave.trailPos[i * 3] = Math.cos(a) * r;
+            wave.trailPos[i * 3 + 1] = Math.sin(a) * r;
+            wave.trailPos[i * 3 + 2] = 0.014 + 0.008 * Math.sin(phase);
+            const lum = s * s;
+            const c = s > 0.82 ? wave.bright : wave.colour;
+            wave.trailCol[i * 3] = c.r * lum;
+            wave.trailCol[i * 3 + 1] = c.g * lum;
+            wave.trailCol[i * 3 + 2] = c.b * lum;
+          }
+          (wave.trailGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+          (wave.trailGeo.attributes.color as THREE.BufferAttribute).needsUpdate = true;
+          wave.trailMat.opacity = fade * 0.95;
+
+          const headPhase = twist * orbTheta + spin;
+          const headR = rBase + braidAmp * Math.cos(headPhase);
+          const ox = Math.cos(orbTheta) * headR;
+          const oy = Math.sin(orbTheta) * headR;
+          wave.orb.position.set(ox, oy, 0.02);
+          wave.orbHalo.position.set(ox, oy, 0.016);
+          const orbScale = 0.55 + 0.45 * (1 - u);
+          wave.orb.scale.setScalar(orbScale);
+          wave.orbHalo.scale.setScalar(orbScale * 1.15);
+          wave.orbMat.opacity = fade;
+          wave.orbHaloMat.opacity = fade * 0.48;
+        }
+        liveWaves = activeWaves;
+      }
       if (live === 0) return;
       let alive = 0;
       for (let i = 0; i < capacity; i++) {
