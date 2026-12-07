@@ -67,7 +67,7 @@ export type LedgerEvent =
    */
   | (Scored & {
       readonly kind: 'contact';
-      /** Contact side in cabinet coordinates, for the steel rim highlight. */
+      /** Contact side in cabinet coordinates, for the minimalist rim highlight. */
       readonly rim?: { readonly x: number; readonly y: number };
       readonly jackpot?: { readonly bin: number; readonly total: number };
       /** This contact added the peg to Miró's constellation for this drop. */
@@ -94,7 +94,7 @@ export type LedgerEvent =
       readonly discId: number;
       readonly pegId: number;
     }
-  /** A Minimalist peg the PLONKS went round, paying at the end of the drop. */
+  /** A Minimalist stamp no disc touched, paying at the end of the drop. */
   | (Scored & {
       readonly kind: 'stamp';
       readonly tick: number;
@@ -224,24 +224,15 @@ export type LedgerEvent =
       readonly read?: 1 | -1;
     });
 
-/**
- * The style scores last on a contact. Split the recorded ops after any dark-disc reversal: a
- * Fractal adds two scaled copies of the contact's own ops, Renaissance pays cash by the face the
- * PLONK struck with, and every other style adds one op.
- */
-export function splitStampReward(
-  stamp: StampId,
-  ops: readonly ScoreOp[],
-  cash: number,
-  face: Face = 0,
-) {
+/** The stamp scores last on a contact. Split the recorded ops after any dark-disc reversal. */
+export function splitStampReward(stamp: StampId, ops: readonly ScoreOp[], cash: number) {
   let cut = ops.length;
   let stampCash = 0;
   if (stamp === 'fractal') {
-    cut = Math.floor(ops.length / 3);
+    cut = Math.floor(ops.length / 2);
+    stampCash = cash - Math.floor(cash / 2);
   } else if (stamp === 'renaissance') {
-    const paid = face === 1 ? STAMPS.renaissance.params.rebornCash : STAMPS.renaissance.params.cash;
-    stampCash = Math.min(cash, paid);
+    stampCash = Math.min(cash, STAMPS.renaissance.params.cash);
   } else {
     cut = Math.max(0, ops.length - 1);
   }

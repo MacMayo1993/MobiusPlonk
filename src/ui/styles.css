@@ -3788,8 +3788,32 @@ body[data-phase='workshop'] .bin-label {
   border-color: var(--edition-rim);
 }
 
-.card.has-edition .item-art {
-  filter: drop-shadow(0 1px 2px #1b160e);
+.card.is-plate.has-edition .item-stage {
+  background: var(--edition-surface);
+  border-color: var(--edition-rim);
+  box-shadow: inset 0 0 0 1px var(--edition-inner);
+  isolation: isolate;
+}
+
+.card.is-plate.has-edition .item-stage::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--edition-sheen) 0% 20% / 240% 240%;
+  mix-blend-mode: screen;
+  opacity: var(--edition-art-sheen, 0.65);
+  animation: edition-shimmer var(--edition-speed, 4.4s) ease-in-out infinite;
+}
+
+.card.is-plate.has-edition .item-art {
+  filter: var(--edition-filter, brightness(1)) drop-shadow(0 1px 2px #1b160e);
+}
+
+.ws-book .card.is-plate.has-edition .ws-reverse-art .item-art {
+  background: var(--edition-surface);
 }
 
 .card-back-body .edition-tag {
@@ -3809,6 +3833,7 @@ body[data-phase='workshop'] .bin-label {
 
 /* Non-Euclidean: a new wing in patinated bronze, ruled like an architect's plan. */
 .edition-nonEuclidean {
+  --edition-filter: sepia(0.48) hue-rotate(85deg) saturate(1.28);
   --edition-surface:
     repeating-linear-gradient(0deg, transparent 0 9px, rgb(214 236 222 / 0.14) 9px 10px),
     repeating-linear-gradient(90deg, transparent 0 9px, rgb(214 236 222 / 0.14) 9px 10px),
@@ -3824,9 +3849,6 @@ body[data-phase='workshop'] .bin-label {
     transparent 54%
   );
 }
-.card.edition-nonEuclidean .item-art {
-  filter: drop-shadow(0 0 2px #bfe3d0);
-}
 .vitrine-frame .card.has-edition .edition-tag {
   font-size: 12cqw;
 }
@@ -3835,6 +3857,7 @@ body[data-phase='workshop'] .bin-label {
 }
 /* Euclidean: ruled in compass-and-straightedge triangles on cobalt. */
 .edition-euclidean {
+  --edition-filter: sepia(0.5) hue-rotate(168deg) saturate(1.5) contrast(1.1);
   --edition-surface:
     repeating-linear-gradient(0deg, transparent 0 11px, rgb(196 226 255 / 0.2) 11px 12px),
     repeating-linear-gradient(60deg, transparent 0 11px, rgb(196 226 255 / 0.2) 11px 12px),
@@ -3855,6 +3878,8 @@ body[data-phase='workshop'] .bin-label {
 
 /* Surreal: a daylight sky with clouds, as if the card were a window. */
 .edition-surreal {
+  --edition-speed: 6.4s;
+  --edition-filter: brightness(1.15) saturate(1.28);
   --edition-surface:
     radial-gradient(ellipse 38% 14% at 30% 26%, rgb(255 255 255 / 0.85), transparent 70%),
     radial-gradient(ellipse 30% 11% at 72% 52%, rgb(255 255 255 / 0.7), transparent 70%),
@@ -3875,6 +3900,7 @@ body[data-phase='workshop'] .bin-label {
 
 /* Abstract: point, line and plane on a night ground. */
 .edition-abstract {
+  --edition-filter: saturate(1.55) contrast(1.16);
   --edition-surface:
     radial-gradient(circle at 30% 28%, #e9b52e 0 13%, rgb(233 181 46 / 0) 13.5%),
     linear-gradient(115deg, transparent 0 58%, #c8382a 58% 64%, transparent 64%),
@@ -3894,6 +3920,8 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .edition-renaissance {
+  --edition-art-sheen: 0.83;
+  --edition-filter: sepia(0.84) saturate(1.4) contrast(1.12);
   --edition-surface:
     repeating-conic-gradient(
         from 12deg at 42% 55%,
@@ -3918,6 +3946,8 @@ body[data-phase='workshop'] .bin-label {
 
 /* Fractal: the same ruling at three scales. */
 .edition-fractal {
+  --edition-speed: 3.2s;
+  --edition-filter: sepia(0.38) hue-rotate(220deg) saturate(1.42);
   --edition-surface:
     repeating-linear-gradient(60deg, transparent 0 3px, rgb(226 200 255 / 0.16) 3px 4px),
     repeating-linear-gradient(60deg, transparent 0 11px, rgb(226 200 255 / 0.22) 11px 12px),
@@ -3938,6 +3968,8 @@ body[data-phase='workshop'] .bin-label {
 
 /* Minimalist: warm grey with a single line. */
 .edition-minimalist {
+  --edition-art-sheen: 0.25;
+  --edition-filter: grayscale(0.88) contrast(1.08);
   --edition-surface:
     linear-gradient(90deg, transparent 0 71%, rgb(20 20 20 / 0.55) 71% 72%, transparent 72%),
     linear-gradient(160deg, #6f6c66, #8b8780 50%, #66635e);
@@ -3988,7 +4020,8 @@ body[data-phase='workshop'] .bin-label {
   border-radius: 999px;
 }
 
-:root[data-motion='reduced'] .card.is-plate.has-edition .card-gloss {
+:root[data-motion='reduced'] .card.is-plate.has-edition .card-gloss,
+:root[data-motion='reduced'] .card.is-plate.has-edition .item-stage::after {
   animation: none;
 }
 
@@ -4000,7 +4033,8 @@ body[data-phase='workshop'] .bin-label {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card.is-plate.has-edition .card-gloss {
+  .card.is-plate.has-edition .card-gloss,
+  .card.is-plate.has-edition .item-stage::after {
     animation: none;
   }
   .card-flipper,

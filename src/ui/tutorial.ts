@@ -244,8 +244,8 @@ function steps(colours: TutorialColours): Step[] {
       text: 'Give any peg a motif: a style of art or mathematics. It stays when you swap the part.',
       figure: () =>
         shelf([
-          { id: 'euclidean', caption: '+40 PLONKS before the twist' },
-          { id: 'abstract', caption: '×1.35 mult on a bare peg' },
+          { id: 'euclidean', caption: '+30 PLONKS on every hit' },
+          { id: 'abstract', caption: '×1.25 mult on every hit' },
           { id: 'minimalist', caption: 'Pays when PLONKS go round it' },
         ]),
     },

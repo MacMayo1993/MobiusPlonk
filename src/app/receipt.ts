@@ -100,7 +100,7 @@ export function sharesOf(
   switch (event.kind) {
     case 'contact': {
       // A contact's ops are: the peg's own, then an Echo Chamber's repeat, then the style's tail
-      // (one op, or for a Fractal two scaled copies of everything before it).
+      // (one op, or for a Fractal a repeat of everything before it).
       let own = ops;
       let ownCash = cash;
       const shares: Share[] = [];
@@ -111,7 +111,7 @@ export function sharesOf(
           label: STAMPS[stamp].name,
           colour: css(STAMP_COLORS[stamp]),
         };
-        const { base, reward } = splitStampReward(stamp, ops, cash, event.face);
+        const { base, reward } = splitStampReward(stamp, ops, cash);
         own = base.ops;
         ownCash = base.cash;
         shares.push({ source, ...reward });

@@ -5,7 +5,6 @@ import {
   deriveSeed,
   PARTS,
   simulateDrop,
-  STAMPS,
   STARTER_CABINET as cabinet,
   START_TALLY,
   type DropInput,
@@ -143,10 +142,7 @@ describe('drop receipt', () => {
     const receipt = dropReceipt(drop, (id) => all.get(id));
     const leaf = receipt.lines.find((l) => l.source.id === 'stamp:renaissance')!;
     const mint = receipt.lines.find((l) => l.source.id === 'part:mint')!;
-    const { cash, rebornCash } = STAMPS.renaissance.params;
-    expect(leaf.cash).toBe(
-      contacts.reduce((sum, e) => sum + (e.face === 1 ? rebornCash : cash), 0),
-    );
+    expect(leaf.cash).toBe(contacts.length);
     expect(mint.cash).toBe(contacts.length * PARTS.mint.params.cash);
     const contactCash = contacts.reduce((sum, e) => sum + e.cash, 0);
     expect(mint.cash).toBe(contactCash - leaf.cash);
