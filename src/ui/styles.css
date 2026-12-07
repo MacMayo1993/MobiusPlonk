@@ -9134,9 +9134,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 /* Keep the cabinet gallery visible above the catalogue on narrow screens. */
-@media (max-width: 959px),
-  (orientation: portrait) and (display-mode: fullscreen),
-  (orientation: portrait) and (display-mode: standalone) {
+@media (max-width: 959px) {
   #app[data-phase='workshop'] {
     max-width: none;
     grid-template-rows: auto clamp(90px, 24dvh, 175px) minmax(0, 1fr);
