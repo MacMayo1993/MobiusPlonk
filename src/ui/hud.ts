@@ -1,6 +1,6 @@
 import { formatMilli, settle, type RelicId, type DropTally } from '../core/index.ts';
 import { hasSavantProfile, itemArt, type SavantId } from './workshopArt.ts';
-import { bump, button, compactScore, el, money, score } from './dom.ts';
+import { button, compactScore, el, money, score } from './dom.ts';
 import { signedScore, sourceChip, type SourceChip } from './receiptView.ts';
 
 export interface RuleBadge {
@@ -52,6 +52,7 @@ export interface Hud {
   /** Container directly beneath the Chips × Mult = Payout row for the Contract drop bar. */
   readonly dropSlot: HTMLElement;
   update(model: HudModel): void;
+  updateCounters(model: Pick<HudModel, 'cash' | 'tally' | 'nega'>): void;
   /** Play the combined A+B+D Crit (+1) burst across the Glass Bridge and Drop bar. */
   playCrit(): void;
   /** Name what just scored, under the tally; a multiplier punches the Mult cell. Null clears. */
@@ -326,11 +327,70 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   let lastChips = 0;
   let lastMult = 0;
   let lastCash = -1;
+  let lastNega: boolean | undefined;
   let relicKey = '';
   let pipKey = '';
 
+  // Let a hit accent finish. Re-triggering on every event forces layout and keeps fast
+  // scores in the middle of an animation. CSS also handles the reduced-motion setting.
+  const accent = (node: HTMLElement, className: string, ms: number): void => {
+    if (node.classList.contains(className)) return;
+    node.classList.add(className);
+    window.setTimeout(() => node.classList.remove(className), ms);
+  };
+
+  const updateCounters: Hud['updateCounters'] = (model) => {
+    if (model.cash !== lastCash) cash.textContent = money(model.cash);
+    if (lastCash >= 0 && model.cash > lastCash) accent(cash, 'bump', 240);
+    lastCash = model.cash;
+    const tally = model.tally ?? { chips: 0, multMilli: 0 };
+    if (
+      tallyShown === (model.tally !== null) &&
+      lastNega === model.nega &&
+      lastChips === tally.chips &&
+      lastMult === tally.multMilli
+    )
+      return;
+    lastNega = model.nega;
+    strip.hidden = model.tally === null;
+    tallyShown = model.tally !== null;
+    source.hidden = !tallyShown || source.classList.contains('is-blank');
+    chips.textContent = compactScore(tally.chips);
+    mult.textContent = formatMilli(tally.multMilli);
+    if (tally.chips > lastChips) accent(chips, 'bump', 240);
+    if (tally.multMilli > lastMult) accent(mult, 'bump', 240);
+    if (tally.chips > lastChips || tally.multMilli > lastMult) accent(payout, 'bump', 240);
+    lastChips = tally.chips;
+    lastMult = tally.multMilli;
+    const net = settle(tally).raw;
+    const takes = model.nega || net < 0;
+    const pays = compactScore(Math.abs(net));
+    payout.textContent = takes && pays !== '0' ? `−${pays}` : pays;
+    const exact = score(Math.abs(net));
+    const sign = takes && exact !== '0' ? 'minus ' : '';
+    strip.setAttribute(
+      'aria-label',
+      `PLONKS ${score(tally.chips)}, multiplier ${formatMilli(tally.multMilli)}, ${model.nega ? 'nega-PLONK' : 'payout'} ${sign}${exact}`,
+    );
+    // On a narrow toolbar use shorter figures when the full equation would crowd Skip.
+    const longEquation =
+      chips.textContent.length + mult.textContent.length + payout.textContent.length > 13;
+    strip.classList.toggle('is-long', longEquation);
+    if (longEquation) {
+      chips.dataset.short = shortNumber.format(tally.chips);
+      mult.dataset.short =
+        Math.abs(tally.multMilli) >= 1_000_000
+          ? shortNumber.format(tally.multMilli / 1000)
+          : mult.textContent;
+      payout.dataset.short = shortNumber.format(takes && net !== 0 ? -Math.abs(net) : net);
+    }
+    strip.classList.toggle('is-nega', takes);
+    payoutLabel.textContent = model.nega ? 'Nega-PLONK' : 'Payout';
+  };
+
   return {
     dropSlot,
+    updateCounters,
     playCrit() {
       // D1: Kinetic bridge punch + sequential golden highlight wave through Chips × Mult = Payout
       bridge.classList.remove('is-crit-punch');
@@ -380,11 +440,9 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       source.setAttribute('aria-hidden', 'true');
       fillSource((chips ?? []).map((chip) => sourceChip(chip)));
       if (!chips) return;
-      bump(source);
+      accent(source, 'bump', 240);
       if (multiplies) {
-        multCell.classList.remove('is-punched');
-        void multCell.offsetWidth;
-        multCell.classList.add('is-punched');
+        accent(multCell, 'is-punched', 360);
       }
     },
     showReceipt(top, onDetails) {
@@ -441,48 +499,11 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
           ),
         );
       }
-      cash.textContent = money(model.cash);
-      if (lastCash >= 0 && model.cash > lastCash) bump(cash);
-      lastCash = model.cash;
       speed.textContent = `${model.speed}×`;
       speed.setAttribute('aria-label', `Playback speed ${model.speed}×. Change speed`);
       speed.classList.toggle('is-fast', model.speed > 1);
 
-      strip.hidden = model.tally === null;
-      tallyShown = model.tally !== null;
-      source.hidden = !tallyShown || source.classList.contains('is-blank');
-      const tally = model.tally ?? { chips: 0, multMilli: 0 };
-      chips.textContent = compactScore(tally.chips);
-      mult.textContent = formatMilli(tally.multMilli);
-      if (tally.chips > lastChips) bump(chips);
-      if (tally.multMilli > lastMult) bump(mult);
-      if (tally.chips > lastChips || tally.multMilli > lastMult) bump(payout);
-      lastChips = tally.chips;
-      lastMult = tally.multMilli;
-      const net = settle(tally).raw;
-      const takes = model.nega || net < 0;
-      const pays = compactScore(Math.abs(net));
-      payout.textContent = takes && pays !== '0' ? `−${pays}` : pays;
-      const exact = score(Math.abs(net));
-      const sign = takes && exact !== '0' ? 'minus ' : '';
-      strip.setAttribute(
-        'aria-label',
-        `PLONKS ${score(tally.chips)}, multiplier ${formatMilli(tally.multMilli)}, ${model.nega ? 'nega-PLONK' : 'payout'} ${sign}${exact}`,
-      );
-      // On a narrow toolbar use shorter figures when the full equation would crowd Skip.
-      const longEquation =
-        chips.textContent.length + mult.textContent.length + payout.textContent.length > 13;
-      strip.classList.toggle('is-long', longEquation);
-      if (longEquation) {
-        chips.dataset.short = shortNumber.format(tally.chips);
-        mult.dataset.short =
-          Math.abs(tally.multMilli) >= 1_000_000
-            ? shortNumber.format(tally.multMilli / 1000)
-            : mult.textContent;
-        payout.dataset.short = shortNumber.format(takes && net !== 0 ? -Math.abs(net) : net);
-      }
-      strip.classList.toggle('is-nega', takes);
-      payoutLabel.textContent = model.nega ? 'Nega-PLONK' : 'Payout';
+      updateCounters(model);
 
       const key = model.relics.map((relic) => relic.id).join();
       if (key !== relicKey) {

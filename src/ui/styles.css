@@ -196,7 +196,7 @@ body {
   z-index: 0;
 }
 
-#stage canvas,
+#stage > canvas,
 .stage-labels {
   position: absolute;
   inset: 0;
@@ -2211,6 +2211,18 @@ select {
   color: var(--ink-3);
 }
 
+/* Keep moving numbers upright during hit chains. */
+.tally-value.bump,
+.hud-cash.bump {
+  animation: tally-tick 0.24s var(--ease-out);
+}
+
+@keyframes tally-tick {
+  35% {
+    transform: scale(1.06);
+  }
+}
+
 /* Phones: the top two sources fit by name; the rest are a tap away in the receipt. */
 @media (max-width: 480px) {
   .tally-source-kicker,
@@ -2221,6 +2233,8 @@ select {
 
 @media (prefers-reduced-motion: reduce) {
   .tally-mult.is-punched,
+  .tally-value.bump,
+  .hud-cash.bump,
   .tally-source.bump {
     animation: none;
   }
@@ -2465,6 +2479,13 @@ body[data-phase='workshop'] .bin-label {
   to {
     opacity: 0;
     transform: translateY(5px);
+  }
+}
+
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+  .popup-score,
+  .popup .popup-stamp-reward {
+    font-size: max(11px, 0.69rem);
   }
 }
 
@@ -7599,6 +7620,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 :root[data-motion='reduced'] .bump,
+:root[data-motion='reduced'] .tally-mult.is-punched,
 :root[data-motion='reduced'] .bin-label.is-hit,
 :root[data-motion='reduced'] .popup .popup-word,
 :root[data-motion='reduced'] .slot.is-target,

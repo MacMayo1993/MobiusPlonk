@@ -1,5 +1,4 @@
-import { hasPegIcon, pegIconUrl } from '../render/fx/pegIcons.ts';
-import { el } from './dom.ts';
+import { hasPegIcon, pegIconCanvas } from '../render/fx/pegIcons.ts';
 
 /**
  * A part's or hazard's symbol, the same one its peg wears on the cabinet, as a small image. Null
@@ -8,14 +7,11 @@ import { el } from './dom.ts';
  */
 export function pegMark(id: string, className = 'peg-mark'): HTMLElement | null {
   if (!hasPegIcon(id)) return null;
-  const url = pegIconUrl(id);
-  if (!url) return null;
-  const img = el('img', className);
-  img.src = url;
-  img.alt = '';
-  img.setAttribute('aria-hidden', 'true');
-  img.draggable = false;
-  return img;
+  const mark = pegIconCanvas(id);
+  if (!mark) return null;
+  mark.className = className;
+  mark.setAttribute('aria-hidden', 'true');
+  return mark;
 }
 
 /** The symbol for a receipt or live-line source id such as `part:mint` or `hazard:rift`. */
