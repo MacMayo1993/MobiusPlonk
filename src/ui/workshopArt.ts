@@ -1058,9 +1058,18 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
       .join('') +
     dia(33, 37, 5, VERMILION),
 
-  // Stamps: Oliver Byrne circumscribed square & circle with colored corner sectors, vertically centered.
+  // Stamps: Annex is the gallery with a dashed new frame; the peg stamps are Oliver Byrne
+  // circumscribed squares and circles with coloured corner sectors, vertically centred.
   negative: () =>
-    '<rect x="8" y="5" width="32" height="37" rx="2" fill="#221c35" stroke="#d2cbff"/><circle cx="24" cy="23" r="11" fill="#d7d2ff"/><circle cx="27" cy="20" r="10" fill="#221c35"/><path d="M12 37h11" stroke="#aaa1d9"/>',
+    [3, 14, 25]
+      .map(
+        (x) =>
+          `<rect x="${x}" y="15" width="9" height="13" fill="${PAPER}" stroke="${INK}" stroke-width="1.15"/>`,
+      )
+      .join('') +
+    `<rect x="36" y="15" width="9" height="13" fill="${BRASS}" fill-opacity="0.35" stroke="${INK}" stroke-width="1.15" stroke-dasharray="2.2 1.6"/>` +
+    `<path d="M3 31.5h42" stroke="${INK}" stroke-width="1.15"/>` +
+    label(24, 45.5, '+1', INK, 10),
   foil: () =>
     `<rect x="10" y="9" width="28" height="28" fill="none" stroke="${INK}" stroke-width="1.15"/>` +
     sector(10, 9, 8.5, 0, 90, COBALT) +

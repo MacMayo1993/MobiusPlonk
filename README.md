@@ -4,7 +4,7 @@
 
 **Blue falls. Red rises.** Send a disc off either side of the glass and the Möbius band brings it back on the opposite rail, flipped and heading for the other row of catchers.
 
-[Play PLÖNK in your browser](https://macmayo1993.github.io/MobiusPlonk/) · [Browse all 99 cards](docs/card-index.md) · [Architecture](docs/architecture.md) · [Design Log](docs/design-log.md)
+[Play PLÖNK in your browser](https://macmayo1993.github.io/MobiusPlonk/) · [Browse all 103 cards](docs/card-index.md) · [Architecture](docs/architecture.md) · [Design Log](docs/design-log.md)
 
 ---
 
@@ -14,7 +14,7 @@
 2. [The Drop Bar: Crit Torus & Non-Orientable Dead Zones](#2-the-drop-bar-crit-torus--non-orientable-dead-zones)
 3. [PLÖNK RUN: 10-Round Contracts, Bosses, Hazards & Receipts](#3-plönk-run-10-round-contracts-bosses-hazards--receipts)
 4. [The Workshop: 51 Peg Parts, Stacking Pegs, Discs, Stamps & PLONK Upgrades](#4-the-workshop-51-peg-parts-stacking-pegs-discs-stamps--plonk-upgrades)
-5. [The Gallery Vitrine: 25 Relics & 8 Legendary Savants](#5-the-gallery-vitrine-25-relics--8-legendary-savants)
+5. [The Gallery Vitrine: 29 Relics & 8 Legendary Savants](#5-the-gallery-vitrine-29-relics--8-legendary-savants)
 6. [Card Index & Unlock Progression](#6-card-index--unlock-progression)
 7. [The Mint: Idle Coin-Dropper & Merging](#7-the-mint-idle-coin-dropper--merging)
 8. [Avante Carde Shoppe (Meta-Progression)](#8-avante-carde-shoppe-meta-progression)
@@ -58,14 +58,14 @@ Each Contract is a 10-round escalating score challenge, followed by **Endless** 
 
 Every round is divided into three stages; your score resets to `0` at the start of each stage:
 
-| Stage    | Target Quota  | Drops |
-| -------- | ------------- | ----: |
-| Opening  | 25% of round  |     2 |
-| Raise    | 60% of round  |     3 |
-| Showdown | 100% of round |     4 |
+| Stage   | Target Quota  | Drops |
+| ------- | ------------- | ----: |
+| Preview | 25% of round  |     2 |
+| Gala    | 60% of round  |     3 |
+| Closing | 100% of round |     4 |
 
 - **Mint pressure:** Each starting peg socket unlocked above the starter board raises targets by `+15%` (capped at `4×`).
-- **Clear payout:** Clearing Showdown awards **Seals** for the Mint, pays `$4 + $1` per unused drop, and opens the **Workshop**.
+- **Clear payout:** Clearing Closing awards **Seals** for the Mint, pays `$4 + $1` per unused drop, and opens the **Workshop**.
 
 ### Bosses, Round Rules & Hazards
 
@@ -99,7 +99,7 @@ Between rounds, the Workshop lets you **draft 1 free part**, **buy up to 2 items
 ### Special Discs (8) & Stamps (7)
 
 - **Special Discs:** Single-drop loaded discs including _Carbon Copy_, _Flywheel_, _Washer_, _Loaded Die_, _Split Disc (Seam Twin)_, _Switchback_, _Honeycomb_, and _Deadeye_.
-- **Stamps:** Struck onto pegs or gallery cards — _Foil_, _Lacquer_, _Gilt_, _Gold Leaf_, _Echo Seal_, _Steel_, and the `$9` **Negative** stamp, which opens a **7th Relic gallery frame** while held.
+- **Stamps:** Struck onto pegs or gallery cards — _Foil_, _Lacquer_, _Gilt_, _Gold Leaf_, _Echo Seal_, _Steel_, and the `$9` **Annex** stamp, which opens a **7th Relic gallery frame** while held.
 
 ### Individual Card Upgrades & PLONK Rank
 
@@ -115,11 +115,11 @@ Reaching **Rank 3** unlocks that card's signature **PLONK** capstone ability (fo
 
 ---
 
-## 5. The Gallery Vitrine: 25 Relics & 8 Legendary Savants
+## 5. The Gallery Vitrine: 29 Relics & 8 Legendary Savants
 
-Above the cabinet sits a 6-frame glass **Gallery Vitrine** (expandable to 7 with a Negative stamp) holding passive **Relics** and **Legendary Savants**:
+Above the cabinet sits a 6-frame glass **Gallery Vitrine** (expandable to 7 with an Annex stamp) holding passive **Relics** and **Legendary Savants**. A blue chip reads the gallery left to right and a red chip right to left, so the order you hang cards in matters; rearrange them between drops by dragging, long-pressing to swap, or with Enter and Shift+arrows:
 
-- **25 Standard Relics:** Span economy, aim-bar mastery (_Steady Hand_, _Gilded Notch_), red-face launches (_Antipode Launcher_, _Pendulum Drop_, _Solar Inversion_), portal & crossing chains (_Twisted Ribbon_, _Euclid's Chord_, _Klein Loop_, _Aperture Shift_), copy generation (_Twin Hopper_, _Gold-Notch Mitosis_, _Prism Cascade_, _Bin Echo_, _Ghost Reel_), and multi-chip payoffs (_Billiard Resonance_, _Chorus Effect_, _Sympathetic Bins_).
+- **29 Standard Relics:** Span economy, aim-bar mastery (_Steady Hand_, _Gilded Notch_), red-face launches (_Antipode Launcher_, _Pendulum Drop_, _Solar Inversion_), portal & crossing chains (_Twisted Ribbon_, _Euclid's Chord_, _Klein Loop_, _Aperture Shift_), copy generation (_Twin Hopper_, _Gold-Notch Mitosis_, _Prism Cascade_, _Bin Echo_, _Ghost Reel_), multi-chip payoffs (_Billiard Resonance_, _Chorus Effect_, _Sympathetic Bins_), and position in the reading order (_Frontispiece_, _Colophon_, _Hinge_, _Ditto Mark_).
 - **8 Legendary Savants:**
   - **René Magritte** — Turns a rail crossing into a second twin chip.
   - **Salvador Dalí** — Splashes every catcher landing onto its neighboring bins too.
@@ -136,11 +136,11 @@ Above the cabinet sits a 6-frame glass **Gallery Vitrine** (expandable to 7 with
 
 ## 6. Card Index & Unlock Progression
 
-Open **Pause (`‖` / `Esc`) → Card Index** (or **Records → Card Index**) from either the Mint or a Contract run to browse all **99 cards** in a collection grid:
+Open **Pause (`‖` / `Esc`) → Card Index** (or **Records → Card Index**) from either the Mint or a Contract run to browse all **103 cards** in a collection grid:
 
 - Filter by category (**All Cards**, **Parts**, **Relics**, **Discs**, **Stamps**) and rarity (**All**, **Base**, **Common**, **Uncommon**, **Rare**, **Epic**, **Legendary**).
 - Every card lists its base price, full rule text, and progression unlock rule — from **Base Cards** unlocked on Run 1 up through Contract win conditions and Legendary Savant mastery feats.
-- All 99 cards are currently kept open (`Beta · Open`) for beta testing while preserving the full unlock roadmap.
+- All 103 cards are currently kept open (`Beta · Open`) for beta testing while preserving the full unlock roadmap.
 
 ![Card Index — All 99 cards with rarity filter pills, base-card indicators, and progression unlock rules.](docs/screenshots/04-card-index.png)
 
@@ -160,14 +160,14 @@ Open **Pause (`‖` / `Esc`) → Card Index** (or **Records → Card Index**) fr
 
 ## 8. Avante Carde Shoppe (Meta-Progression)
 
-Spend **Seals** earned from clearing Contract Showdowns in the **Avante Carde Shoppe**:
+Spend **Seals** earned from clearing a Contract round’s Closing stage in the **Avante Carde Shoppe**:
 
 - **Mint Board Exhibition:** Install permanent or 5-run parts directly onto your Mint board.
 - **Peg Pack:** Draft new peg parts to expand your Mint build.
-- **Salon Vouchers & Stamps:** Unlock meta-upgrades and special stamp editions.
+- **Patronage & Stamps:** Unlock meta-upgrades and special stamp editions.
 - **Atelier Disc Finishes:** Unlock visual finishes (_Aurora_, _Porcelain_) for your Mint coins.
 
-![Avante Carde Shoppe — seal shop showing Mint Board Exhibition, Peg Pack, Salon Vouchers & Stamps, and Atelier Disc Finishes.](docs/screenshots/03-avante-carde-shoppe.png)
+![Avante Carde Shoppe — seal shop showing Mint Board Exhibition, Peg Pack, Patronage & Stamps, and Atelier Disc Finishes.](docs/screenshots/03-avante-carde-shoppe.png)
 
 ---
 

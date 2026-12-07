@@ -6,6 +6,10 @@ two disagree.
 
 ## 2026-12-07
 
+### Renames: Annex, Curfew Lamp, Preview · Gala · Closing, Patronage
+
+Words that read as borrowed from Balatro are replaced; no rule changes. The Negative stamp is now Annex, and it looks like a new wing in patinated bronze rather than a card in inverted colours. Dusk Lamp is Curfew Lamp. A round’s three stages are Preview, Gala and Closing (were Opening, Raise and Showdown). The Salon’s Vouchers & Stamps shelf is Patronage & Stamps. Saved runs keep working: the ids behind the names (`negative`, `duskLamp`) are unchanged. `docs/divergence-notes.md` lists what still overlaps.
+
 ### The gallery reads both ways (rules 0.35.0)
 
 The gallery is an ordered row of frames. A blue chip reads it left to right and a red chip right to left: when several cards answer the same peg hit, crossing, landing or launch, they pay one after another in that order, using the face the chip has at that moment. Settlement (card stamps and end-of-drop cards) reads in the direction of the last chip to land. This replaces “left to right at settlement” from rules 0.33.0. Because adding mult and multiplying it do not commute, +mult before ×mult pays more than the other way round, so the same two cards can pay differently on blue and red.

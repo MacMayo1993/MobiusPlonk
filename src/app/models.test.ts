@@ -244,7 +244,7 @@ describe('end of a Contract', () => {
 
   it('summarises a save for the Continue button', () => {
     expect(savedSummary(startContract(1))).toBe(
-      `Round 1 · First Contact · Opening · $${ECONOMY.startingCash}`,
+      `Round 1 · First Contact · Preview · $${ECONOMY.startingCash}`,
     );
     expect(savedSummary(inWorkshop())).toMatch(/^Workshop before Round 2/);
   });
@@ -337,7 +337,7 @@ describe('controller', () => {
       try {
         let mint = createMintController(() => 1);
         let controller = createController(mint);
-        const clearOpening = () => {
+        const clearPreview = () => {
           while (controller.run()!.phase === 'aiming') {
             const crit = meterFor(controller.run()!).zones.find((z) => z.kind === 'crit')!;
             const result = controller.dispatch({ type: 'launch', at: crit.from });
@@ -349,7 +349,7 @@ describe('controller', () => {
         controller.start(1);
         const storedRun = data.get('mobius-plonk/run/v1');
         blockContract = true;
-        clearOpening();
+        clearPreview();
         expect(data.get('mobius-plonk/run/v1')).toBe(storedRun);
         expect(mint.state().contractSeals).toBe(0);
         expect(JSON.parse(data.get('mobius-plonk/mint/v1')!).mint.brass).toBe(0);
@@ -376,7 +376,7 @@ describe('controller', () => {
           expect(mint.state().seals).toBe(starterSeals + r1Seals);
         }
         controller.start(1);
-        clearOpening();
+        clearPreview();
         const total = recovery === 'reload' ? r1Seals : r1Seals * 2;
         expect(mint.state()).toMatchObject({
           seals: starterSeals + total,

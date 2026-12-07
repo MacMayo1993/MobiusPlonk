@@ -188,7 +188,7 @@ describe('editing installed pegs', () => {
 });
 
 describe('startContract', () => {
-  it('starts with the starter parts, two Opening drops and four cash', () => {
+  it('starts with the starter parts, two Preview drops and four cash', () => {
     const s = startContract(9);
     expect(s.phase).toBe('aiming');
     expect(s.dropsLeft).toBe(STAGES[1].drops);

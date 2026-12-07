@@ -142,7 +142,7 @@ describe('stamps in a run', () => {
     return { ...won.state, cash: 40 };
   };
 
-  it('fits Negative to a held card, reveals precisely one slot, and restores it on undo', () => {
+  it('fits Annex to a held card, reveals precisely one slot, and restores it on undo', () => {
     const base = workshop();
     const state: RunState = {
       ...base,

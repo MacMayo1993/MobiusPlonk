@@ -209,11 +209,11 @@ function rulesSection(): HTMLElement {
   );
   item(
     'Rounds',
-    `Clear Opening, Raise and Showdown with 2, 3 and 4 drops respectively. Each stage starts at zero. Each starting socket above the starter board adds 15% to all targets, up to 4×. Beat round ${ROUNDS.length} to unlock Endless.`,
+    `Clear Preview, Gala and Closing with 2, 3 and 4 drops respectively. Each stage starts at zero. Each starting socket above the starter board adds 15% to all targets, up to 4×. Beat round ${ROUNDS.length} to unlock Endless.`,
   );
   item(
     'Workshop',
-    'After Showdown, draft one free part and buy up to two items. Rerolls change the shelf and keep your remaining picks.',
+    'After Closing, draft one free part and buy up to two items. Rerolls change the shelf and keep your remaining picks.',
   );
   const keys = el('div', 'help-item');
   keys.append(el('h3', '', 'Keys'));
@@ -433,7 +433,7 @@ function hazardsSection(colours: CodexColours): HTMLElement {
 
 function roundsSection(): HTMLElement {
   const list = el('ol', 'round-list');
-  list.setAttribute('aria-label', 'Base quotas for Opening, Raise and Showdown');
+  list.setAttribute('aria-label', 'Base quotas for Preview, Gala and Closing');
   ROUNDS.forEach((round, i) => {
     const item = el('li', 'round-item');
     const head = el('div', 'codex-name');
