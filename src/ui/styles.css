@@ -233,7 +233,7 @@ body {
     margin: 0 3.5% 3.5dvh;
   }
 
-  /* The launch track extends past both rails. Leave space for its marker at each end. */
+  /* Keep space around the launch marker in landscape. Portrait uses the HUD track below. */
   #app[data-screen='game'][data-phase='aiming'] #board {
     margin-inline: calc(3.5% + 11px);
   }
@@ -2784,7 +2784,8 @@ body[data-phase='workshop'] .bin-label {
   position: relative;
   display: grid;
   place-items: center;
-  width: 100%;
+  width: var(--launch-width, 100%);
+  margin-left: var(--launch-left, 0px);
   min-height: 54px;
   padding: 0 18px;
   color: var(--ink);
@@ -2950,7 +2951,7 @@ body[data-phase='workshop'] .bin-label {
   content: '';
   position: absolute;
   top: 50%;
-  left: -5px;
+  left: calc(var(--guide-offset, 0px) - 5px);
   width: 10px;
   height: var(--guide-length, 0px);
   pointer-events: none;
@@ -9133,7 +9134,9 @@ body[data-phase='mint'] .bin-label {
 }
 
 /* Keep the cabinet gallery visible above the catalogue on narrow screens. */
-@media (max-width: 959px) {
+@media (max-width: 959px),
+  (orientation: portrait) and (display-mode: fullscreen),
+  (orientation: portrait) and (display-mode: standalone) {
   #app[data-phase='workshop'] {
     max-width: none;
     grid-template-rows: auto clamp(90px, 24dvh, 175px) minmax(0, 1fr);
@@ -9795,7 +9798,9 @@ body[data-phase='mint'] .bin-label {
 /* Mobile Contract: the stats on one line above a full-width drop track. While a PLONK falls,
    PLONKS × Mult = Payout gets a row of its own between them. #hud-top keeps that row's room
    while aiming, so the board does not move when a drop starts. */
-@media (max-width: 959px) {
+@media (max-width: 959px),
+  (orientation: portrait) and (display-mode: fullscreen),
+  (orientation: portrait) and (display-mode: standalone) {
   #app[data-screen='game'][data-phase='aiming'] {
     --hud-tally-row: 38px;
     --hud-row-gap: 6px;
@@ -9979,7 +9984,9 @@ body[data-phase='mint'] .bin-label {
   }
 }
 
-@media (max-width: 959px) {
+@media (max-width: 959px),
+  (orientation: portrait) and (display-mode: fullscreen),
+  (orientation: portrait) and (display-mode: standalone) {
   #app[data-screen='game'][data-phase='aiming'] .tally.is-long .tally-value {
     font-size: 0;
   }
@@ -9997,6 +10004,89 @@ body[data-phase='mint'] .bin-label {
   #app[data-screen='game'][data-phase='aiming'] #hud-top {
     padding-top: max(12px, env(safe-area-inset-top));
     padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+  }
+}
+
+/* A fullscreen run has a fixed stats row, a full row for the live equation, and its own
+   drop track. Reserve the equation's height while aiming so the camera slot stays put. */
+@media (orientation: portrait) and (display-mode: fullscreen),
+  (orientation: portrait) and (display-mode: standalone) {
+  #app[data-screen='game'][data-phase='aiming'] {
+    --hud-tally-row: clamp(38px, 5.3dvh, 52px);
+    --hud-row-gap: 5px;
+    max-width: none;
+  }
+
+  #app[data-screen='game'][data-phase='aiming'] #board {
+    margin: 0 max(2%, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+      max(2%, env(safe-area-inset-left));
+  }
+
+  #app[data-screen='game'][data-phase='aiming'] #hud-top {
+    align-self: start;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      calc(4px + var(--hud-tally-row) + var(--hud-row-gap)) max(8px, env(safe-area-inset-left));
+    gap: 0;
+  }
+
+  #app[data-screen='game'][data-phase='aiming']
+    #hud-top:has(.meter.is-skip):has(.tally:not([hidden])) {
+    padding-bottom: 4px;
+  }
+
+  #app[data-screen='game'][data-phase='aiming'] .hud-bridge {
+    width: 100%;
+    padding: 4px 8px 7px;
+    gap: 5px;
+  }
+
+  #app[data-screen='game'][data-phase='aiming'] .hud-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: 'pause quota cash drops speed';
+    align-items: center;
+    gap: var(--hud-row-gap) clamp(2px, 1vw, 6px);
+  }
+
+  #app[data-screen='game'][data-phase='aiming'] .hud-pause {
+    grid-area: pause;
+  }
+  #app[data-screen='game'][data-phase='aiming'] .hud-quota-text {
+    grid-area: quota;
+  }
+  #app[data-screen='game'][data-phase='aiming'] .hud-cash {
+    grid-area: cash;
+  }
+  #app[data-screen='game'][data-phase='aiming'] .hud-drops {
+    grid-area: drops;
+  }
+  #app[data-screen='game'][data-phase='aiming'] .speed-btn {
+    grid-area: speed;
+  }
+
+  #app[data-screen='game'][data-phase='aiming'] :is(.hud-quota-text, .hud-cash) {
+    min-height: var(--hud-tally-row);
+  }
+
+  #app[data-screen='game'][data-phase='aiming'] .hud-head .tally {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+    width: min(100%, 21rem);
+    justify-self: center;
+    height: var(--hud-tally-row);
+  }
+
+  #app[data-screen='game'][data-phase='aiming'] .hud-head .tally-cell {
+    min-width: 0;
+    padding: 0 3px;
+  }
+
+  #app[data-screen='game'][data-phase='aiming'] .hud-drop-slot .meter {
+    width: 100%;
+    margin-left: 0;
+    min-height: clamp(22px, 3.2dvh, 32px);
   }
 }
 
