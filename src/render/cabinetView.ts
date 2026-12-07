@@ -72,6 +72,7 @@ import {
 
 export interface CabinetView {
   readonly root: THREE.Group;
+  setPhonePegFaces(enabled: boolean): void;
   /** Hang the idle disc over a chute (the Mint, the title screen). */
   setSelectedChute(index: number): void;
   showMintChute(visible: boolean): void;
@@ -720,8 +721,7 @@ export function createCabinetView(
   // Persistent luminous threads linking installed Stitch Pair & Wormhole Pair sockets.
   const pairThreads = new THREE.Group();
   pairThreads.renderOrder = 13;
-  root.add(
-    shadows,
+  const pegFaces = [
     grommets,
     filaments,
     posts,
@@ -736,12 +736,8 @@ export function createCabinetView(
     splitJewels,
     gateRings,
     pegIcons.mesh,
-    halos,
-    flares.root,
-    pegMarks.root,
-    sealRings.root,
-    pairThreads,
-  );
+  ];
+  root.add(shadows, ...pegFaces, halos, flares.root, pegMarks.root, sealRings.root, pairThreads);
 
   const badges = new Map<number, CSS2DObject>();
   let badgeRanks: ReadonlyMap<number, number> = new Map();
@@ -1447,6 +1443,33 @@ export function createCabinetView(
     (mesh.material as THREE.MeshBasicMaterial).color.setHex(hex);
   };
 
+  // Widen the local artwork around each socket. Instance translations, post height, field
+  // radii and simulated contacts stay in cabinet coordinates. Preview jewels reuse these meshes'
+  // geometries, so collect each geometry once even when several objects share it.
+  const faceGeometry = new Set<THREE.BufferGeometry>();
+  const faceInstances: THREE.InstancedMesh[] = [];
+  for (const object of [
+    ...pegFaces,
+    shadows,
+    sealRings.root,
+    flares.root,
+    openSockets,
+    replacementSockets,
+    inspectRing,
+    ...hoverRings.map((hover) => hover.ring),
+  ]) {
+    object.traverse((child) => {
+      if (child instanceof THREE.Mesh) faceGeometry.add(child.geometry);
+      if (child instanceof THREE.InstancedMesh) faceInstances.push(child);
+    });
+  }
+  let faceScale = 1;
+  const positionBadge = (badge: CSS2DObject, id: number): void => {
+    badge.position.copy(pegPositions[id]!);
+    badge.position.y -= capRadius * 1.18 * SPECIAL_PEG_SCALE * faceScale;
+    badge.position.z = crownZ * SPECIAL_PEG_SCALE + 0.1;
+  };
+
   let backlight = 0;
   let clock = 0;
   const FLIP_PERIOD = 3.2;
@@ -1455,6 +1478,16 @@ export function createCabinetView(
 
   return {
     root,
+    setPhonePegFaces(enabled) {
+      const next = enabled ? 1.32 : 1;
+      if (next === faceScale) return;
+      const ratio = next / faceScale;
+      faceScale = next;
+      for (const geometry of faceGeometry) geometry.scale(ratio, ratio, 1);
+      for (const mesh of faceInstances) mesh.boundingSphere = null;
+      pinGlass.opacity = enabled ? 0.34 : 0.23;
+      for (const [id, badge] of badges) positionBadge(badge, id);
+    },
     setSelectedChute(index) {
       idle.position.copy(toWorld(chuteX(cabinet, index), cabinet.launchY, DISC_Z));
       mintChute.position.copy(idle.position);
@@ -1548,15 +1581,7 @@ export function createCabinetView(
           glyph.textContent = symbol;
           label.append(glyph);
           const badge = new CSS2DObject(label);
-          badge.position
-            .copy(pegPositions[peg.id]!)
-            .add(
-              new THREE.Vector3(
-                0,
-                -capRadius * 1.18 * SPECIAL_PEG_SCALE,
-                crownZ * SPECIAL_PEG_SCALE + 0.1,
-              ),
-            );
+          positionBadge(badge, peg.id);
           root.add(badge);
           badges.set(peg.id, badge);
         }
