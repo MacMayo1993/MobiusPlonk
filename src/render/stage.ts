@@ -82,6 +82,8 @@ export interface Stage {
   /** Called every frame with real elapsed seconds (clamped). */
   onFrame(callback: (dt: number) => void): void;
   setHeadroom(height: number): void;
+  /** Set the board at the top of `fitTarget` when its width leaves height to spare. */
+  setTopAligned(top: boolean): void;
   setBoardView(scale: number, panX: number, panY: number): void;
   focusResultPage(open: boolean): void;
   /** Switch the painted surrealist backdrop & paired directional lighting for the active level. */
@@ -193,6 +195,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const viewport = new THREE.Vector2();
   let fitDistance = 10;
   let headroom = 0;
+  let topAligned = false;
   let scale = 1;
   let panX = 0;
   let panY = 0;
@@ -240,26 +243,25 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     const slot = options.fitTarget.getBoundingClientRect();
     const slotWidth = Math.max(1, slot.width);
     const slotHeight = Math.max(1, slot.height);
+    // World units per pixel. Leave room above the bins for the camera tilt; the side rails need
+    // less margin.
+    const unitsPerPx = Math.max(
+      ((options.fitHeight + headroom) * 1.06) / slotHeight,
+      (options.fitWidth * 1.02) / slotWidth,
+    );
+    // When the width limits the board, a top-aligned board gives its spare height to the bottom.
+    const spare = topAligned
+      ? Math.max(0, slotHeight - ((options.fitHeight + headroom) * 1.06) / unitsPerPx)
+      : 0;
     const cx = slot.left - box.left + slotWidth / 2;
-    const cy = slot.top - box.top + slotHeight / 2;
+    const cy = slot.top - box.top + slotHeight / 2 - spare / 2;
     const fullHeight = 2 * Math.max(cy, height - cy);
     slotSize.set(slotWidth, slotHeight);
     slotCentre.set(cx, cy);
     const halfTan = Math.tan(THREE.MathUtils.degToRad(FOV_DEGREES / 2));
-    fitDistance =
-      (fullHeight / (2 * halfTan)) *
-      // Leave room above the bins for the camera tilt. The side rails need less margin.
-      Math.max(
-        ((options.fitHeight + headroom) * 1.06) / slotHeight,
-        (options.fitWidth * 1.02) / slotWidth,
-      );
+    fitDistance = (fullHeight / (2 * halfTan)) * unitsPerPx;
     // The board's width on screen, for labels that must fit its bins (styles.css .bin-label).
-    boardPx =
-      options.fitWidth /
-      Math.max(
-        ((options.fitHeight + headroom) * 1.06) / slotHeight,
-        (options.fitWidth * 1.02) / slotWidth,
-      );
+    boardPx = options.fitWidth / unitsPerPx;
 
     // A short slot (the workshop open on a phone) pushes the camera far back: keep the board,
     // and the band behind it inside the clip range.
@@ -363,6 +365,11 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     setHeadroom(height) {
       if (height === headroom) return;
       headroom = height;
+      resize();
+    },
+    setTopAligned(top) {
+      if (top === topAligned) return;
+      topAligned = top;
       resize();
     },
     setBackdrop(mode, round = 1) {

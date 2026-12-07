@@ -958,6 +958,8 @@ function main(): void {
         (shown?.phase === 'aiming' || shown?.phase === 'workshop' || shown?.phase === 'placing'),
     );
     stage.setHeadroom(hopper.root.visible || vitrine.root.visible ? HOPPER_HEIGHT : 0);
+    // On a tall phone the run's board sits under the HUD, with the spare height below it.
+    stage.setTopAligned(mode === 'game');
     view.showMintChute(hopper.root.visible);
     if (mode === 'mint') {
       view.setSelectedChute(mint.state().chute);
