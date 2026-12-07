@@ -207,13 +207,20 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
     positionGuide(left, right, x, bottom) {
       const parentRect = element.getBoundingClientRect();
       const spanPx = Math.max(120, right - left);
-      meter.style.width = `${spanPx}px`;
-      meter.style.marginLeft = `${left - parentRect.left}px`;
-      zones.style.left = '0px';
-      zones.style.width = '100%';
+      meter.style.setProperty('--launch-width', spanPx + 'px');
+      meter.style.setProperty('--launch-left', left - parentRect.left + 'px');
       const rect = meter.getBoundingClientRect();
       const origin = rect.left + meter.clientLeft;
-      run.style.transform = `translateX(${x - origin}px)`;
+      // The fullscreen HUD owns the track width. Keep the zones over their launch lanes when
+      // they fit. At higher zoom, map the full sweep into the track and point the beam at x.
+      const trackWidth = meter.clientWidth;
+      const zoneWidth = Math.min(spanPx, trackWidth);
+      const zoneLeft = Math.max(0, Math.min(left - origin, trackWidth - zoneWidth));
+      zones.style.left = zoneLeft + 'px';
+      zones.style.width = zoneWidth + 'px';
+      const markerX = zoneLeft + ((x - left) / spanPx) * zoneWidth;
+      run.style.transform = `translateX(${markerX}px)`;
+      run.style.setProperty('--guide-offset', x - origin - markerX + 'px');
       run.style.setProperty(
         '--guide-length',
         `${Math.max(0, bottom - rect.top - rect.height / 2)}px`,
