@@ -227,6 +227,11 @@ body {
   #app:is([data-screen='game'], [data-screen='mint']):not([data-phase='workshop']) {
     padding: 3.5dvh 3.5%;
   }
+
+  /* The launch track extends past both rails. Leave space for its 18px marker at each end. */
+  #app[data-screen='game'][data-phase='aiming'] {
+    padding-inline: calc(3.5% + 10px);
+  }
 }
 
 #app button,
