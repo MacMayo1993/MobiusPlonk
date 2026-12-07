@@ -73,7 +73,17 @@ const ICON_ORDER: readonly PegIconId[] = [
   'quotientPeg',
   'jackpotPeg',
   'shadowPeg',
+  'monolith',
+  'ouroboros',
+  'bellows',
+  'debtCollector',
+  'pendulumWeight',
   'rift',
+  'toll',
+  'wetInk',
+  'crowdGate',
+  'shutter',
+  'counterweight',
   'rustPeg',
   'leechPeg',
 ];
@@ -504,6 +514,49 @@ const DRAWERS: Record<PegIconId, DrawFn> = {
     c.beginPath();
     c.arc(0, 0, 14, 0, Math.PI * 2);
     c.stroke();
+  },
+  monolith: (c) => {
+    c.strokeRect(-9, -23, 18, 46);
+    line(c, -17, 24, 17, 24);
+  },
+  ouroboros: (c) => {
+    c.beginPath();
+    c.arc(0, 0, 20, -0.6, 4.9);
+    c.stroke();
+    arrowHead(c, 7, -19, 0.25, 11);
+  },
+  bellows: (c) => {
+    for (const y of [-14, 0, 14]) {
+      line(c, -18, y, 0, y - 7);
+      line(c, 0, y - 7, 18, y);
+    }
+  },
+  debtCollector: (c) => text(c, '−$', 42),
+  pendulumWeight: (c) => {
+    line(c, -8, -22, 9, 14);
+    dot(c, 9, 14, 8);
+  },
+  toll: (c) => {
+    line(c, 0, 22, 0, -6);
+    for (const x of [-16, 0, 16]) line(c, 0, -6, x, x === 0 ? -23 : 4);
+  },
+  wetInk: (c) => {
+    dot(c, 0, 5, 13);
+    dot(c, -17, -14, 5);
+    dot(c, 16, -10, 6);
+  },
+  crowdGate: (c) => {
+    for (const x of [-16, 0, 16]) line(c, x, -19, x, 19);
+    line(c, -20, -8, 20, -8);
+  },
+  shutter: (c) => {
+    for (const y of [-15, 0, 15]) line(c, -18, y + 3, 18, y - 3);
+  },
+  counterweight: (c) => {
+    line(c, -23, -10, 23, -10);
+    line(c, 0, -15, 0, 20);
+    dot(c, -18, 0, 7);
+    dot(c, 18, 0, 7);
   },
   rustPeg: (c) => {
     // Bold danger X.

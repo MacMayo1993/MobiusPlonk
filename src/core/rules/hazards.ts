@@ -23,6 +23,12 @@ function drain(amount: number, cleared: number): number {
 }
 
 export const HAZARD_BEHAVIOURS: Record<HazardId, HazardBehaviour> = {
+  // These mechanisms act on shared board events in the simulator.
+  toll: { onContact() {} },
+  wetInk: { onContact() {} },
+  crowdGate: { onContact() {} },
+  shutter: { onContact() {} },
+  counterweight: { onContact() {} },
   rift: {
     field: { kind: 'pull', radius: rift.params.fieldRadius, accel: rift.params.pullAccel },
     ejects: true,

@@ -20,6 +20,43 @@ function runDrop(overrides: Partial<DropInput> = {}) {
 }
 
 describe('new relics', () => {
+  it('Miró shares six links across the drop and only pays on linked contacts from the third link', () => {
+    let revisits = 0;
+    let outsiders = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const drop = runDrop({ relics: ['savantMiro'], seed, discs: 3 });
+      const linked = new Set<number>();
+      const expected = [];
+      for (const e of drop.ledger) {
+        if (e.kind !== 'contact' || e.passed) continue;
+        const known = linked.has(e.pegId);
+        const added = !known && linked.size < 6;
+        expect(!!e.miroLink).toBe(added);
+        if (added) linked.add(e.pegId);
+        if (!linked.has(e.pegId)) outsiders++;
+        else if (linked.size >= 3) {
+          if (known) revisits++;
+          expected.push([
+            e.tick,
+            e.discId,
+            e.pegId,
+            [
+              { kind: 'addChips', chips: 25 * linked.size },
+              { kind: 'addMult', milli: 250 * linked.size },
+            ],
+          ]);
+        }
+      }
+      const payouts = drop.ledger.flatMap((e) =>
+        e.kind === 'relic' && e.relic === 'savantMiro' ? [[e.tick, e.discId, e.webPeg, e.ops]] : [],
+      );
+      expect(linked.size).toBe(6);
+      expect(payouts).toEqual(expected);
+    }
+    expect(revisits).toBeGreaterThan(0);
+    expect(outsiders).toBeGreaterThan(0);
+  });
+
   it('Antipode Launcher starts a rising red disc from the bottom', () => {
     const res = runDrop({ relics: ['antipodeLauncher'] });
     const launch = res.ledger.find((e) => e.kind === 'launch');
@@ -160,6 +197,52 @@ describe('new relics', () => {
       }
     }
     expect(fired).toBe(true);
+  });
+
+  it('Euclid replays every peg struck since the last crossing in reverse order on the new face', () => {
+    let proved = false;
+    for (let seed = 1; seed <= 25; seed++) {
+      const res = runDrop({
+        relics: ['savantEuclid', 'savantMobius'],
+        x: STARTER_CABINET.railLeft + STARTER_CABINET.discRadius * 2,
+        seed,
+      });
+      const euclid = res.ledger.find((e) => e.kind === 'relic' && e.relic === 'savantEuclid');
+      if (euclid && euclid.kind === 'relic' && euclid.proofPegs && euclid.proofPegs.length > 0) {
+        // Verify Möbius fired before Euclid on the same crossing tick.
+        const mobiusIdx = res.ledger.findIndex(
+          (e) => e.kind === 'relic' && e.relic === 'savantMobius' && e.tick === euclid.tick,
+        );
+        const euclidIdx = res.ledger.indexOf(euclid);
+        expect(mobiusIdx).toBeLessThan(euclidIdx);
+        proved = true;
+        break;
+      }
+    }
+    expect(proved).toBe(true);
+  });
+
+  it('Francis Galton branches into up to 4 chips and fuses colliding same-face chips after Billiard pays', () => {
+    const res = runDrop({ relics: ['savantGalton'], seed: 7 });
+    expect(res.stats.discs).toBeGreaterThanOrEqual(4);
+
+    // Force an immediate same-face collision to verify Billiard pays before Galton fuses.
+    const diameter = STARTER_CABINET.discRadius * 2;
+    const fused = runDrop({
+      relics: ['savantGalton', 'billiardResonance'],
+      x: 300,
+      discs: 2,
+      launchSpacing: diameter + 0.2,
+      seed: 29,
+    });
+    const billiardIdx = fused.ledger.findIndex(
+      (e) => e.kind === 'relic' && e.relic === 'billiardResonance',
+    );
+    const galtonIdx = fused.ledger.findIndex(
+      (e) => e.kind === 'relic' && e.relic === 'savantGalton',
+    );
+    expect(billiardIdx).toBeGreaterThanOrEqual(0);
+    expect(galtonIdx).toBeGreaterThan(billiardIdx);
   });
 
   it('stays deterministic when all 13 new relics are active together', () => {

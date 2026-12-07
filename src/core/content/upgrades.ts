@@ -77,6 +77,11 @@ export const PART_TUNING = {
   quotientPeg: ['chips', 5, 'chips', 50],
   jackpotPeg: ['charge', 3, 'charge', 30],
   shadowPeg: ['multMilli', 60, 'darkFactorMilli', 500],
+  monolith: ['gainMilli', 25, 'gainMilli', 150],
+  ouroboros: ['gainMilli', 15, 'crossingsPerStack', -2],
+  bellows: ['chipsPerCollision', 3, 'chipsPerCollision', 12],
+  debtCollector: ['multPerDebtMilli', 30, 'multPerDebtMilli', 150],
+  pendulumWeight: ['paintChips', 1, 'paintChips', 4],
 } as const satisfies PartTuning;
 
 // Each rank table is immutable after construction. A socket selects its own table.

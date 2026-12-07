@@ -170,6 +170,7 @@ interface Bin {
 
 /** A landing lights the bin's glass from inside in its payout colour, then fades. */
 const BIN_FLASH = 1.4;
+const SPECIAL_PEG_SCALE = 1.05;
 const _binLight = new THREE.Color();
 const _binMark = new THREE.Color();
 
@@ -666,7 +667,9 @@ export function createCabinetView(
     new THREE.MeshBasicMaterial({
       map: glow,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.864,
+      color: new THREE.Color(1.2, 1.2, 1.2),
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
     }),
     pegs.length,
@@ -764,6 +767,25 @@ export function createCabinetView(
         return value > 0 ? `$${value}` : '◡';
       case 'lantern':
         return String(slabCount(value));
+      case 'monolith':
+        return `×${((1000 + value * tuned.monolith.params.gainMilli) / 1000).toFixed(2)}`;
+      case 'ouroboros':
+        return `×${(
+          (1000 +
+            Math.floor(value / tuned.ouroboros.params.crossingsPerStack) *
+              tuned.ouroboros.params.gainMilli) /
+          1000
+        ).toFixed(1)}`;
+      case 'bellows':
+        return `+${tuned.bellows.params.baseChips + value * tuned.bellows.params.chipsPerCollision}`;
+      case 'debtCollector':
+        return `+${(
+          (tuned.debtCollector.params.baseMultMilli +
+            value * tuned.debtCollector.params.multPerDebtMilli) /
+          1000
+        ).toFixed(2)}`;
+      case 'pendulumWeight':
+        return `+${tuned.pendulumWeight.params.paintChips}`;
       default:
         return '';
     }
@@ -815,7 +837,7 @@ export function createCabinetView(
         radius: len(HAZARDS.rift.params.fieldRadius),
       };
     }
-    if (hazard) return { kind: 'hazard', colour: METER_COLORS.red, radius: capRadius * 1.9 };
+    if (hazard) return { kind: 'hazard', colour: HAZARD_COLORS[hazard], radius: capRadius * 1.9 };
     return null;
   };
   const pegHeat = new Float32Array(pegs.length);
@@ -861,10 +883,11 @@ export function createCabinetView(
   };
   const placePeg = (id: number): void => {
     const heat = Math.min(1, pegHeat[id]!);
-    const pop = 1 + 0.28 * heat;
     const part = parts[id];
     const hazard = part ? undefined : hazards[id];
     const look = part ? partLook(part) : hazard ? 'shard' : 'none';
+    const size = part || hazard ? SPECIAL_PEG_SCALE : 1;
+    const pop = size * (1 + 0.28 * heat);
     const post = look === 'ring' ? 0 : 1;
     // The knock: a swing along the push direction that dies away, as an offset and a lean.
     base.copy(pegPositions[id]!);
@@ -878,9 +901,9 @@ export function createCabinetView(
       base.y += knockY[id]! * swing * capRadius * 0.3 + buzz * Math.cos(age * 191 + id * 1.7);
       tilt.setFromAxisAngle(tiltAxis.set(-knockY[id]!, knockX[id]!, 0), swing * 0.42);
     }
-    const heightScale = (look === 'none' ? 0.85 : 1) + 0.32 * heat;
+    const heightScale = size * ((look === 'none' ? 0.85 : 1) + 0.32 * heat);
     // Short shadows under the open gates; the full posts stand well clear of the glass.
-    const reach = look === 'ring' ? gateTube : crownZ * heightScale;
+    const reach = look === 'ring' ? gateTube * size : crownZ * heightScale;
     const shadowCentre = lift.copy(pegPositions[id]!);
     shadowCentre.x += reach * 0.24;
     shadowCentre.y -= reach * 0.39;
@@ -889,10 +912,14 @@ export function createCabinetView(
     matrix.compose(
       shadowCentre,
       shadowRotation,
-      scale.set((capRadius * 2.6 + reach * 1.08) * shadowScale, capRadius * 2.55 * shadowScale, 1),
+      scale.set(
+        (capRadius * size * 2.6 + reach * 1.08) * shadowScale,
+        capRadius * size * 2.55 * shadowScale,
+        1,
+      ),
     );
     shadows.setMatrixAt(id, matrix);
-    matrix.compose(pegPositions[id]!, quaternion, scale.setScalar(post));
+    matrix.compose(pegPositions[id]!, quaternion, scale.setScalar(post * size));
     grommets.setMatrixAt(id, matrix);
     matrix.compose(base, tilt, scale.set(pop * post, pop * post, heightScale * post));
     posts.setMatrixAt(id, matrix);
@@ -948,7 +975,7 @@ export function createCabinetView(
       .add(base);
     const flareHeight =
       look === 'ring'
-        ? 2 * gateTube
+        ? 2 * gateTube * size
         : crownZ * heightScale + (look === 'none' ? 0 : capRadius * 0.72 * pop);
     const tip = flareTip.set(0, 0, flareHeight).applyQuaternion(tilt).add(base);
     flares.follow(id, tip.x, tip.y, tip.z + 0.012);
@@ -990,7 +1017,7 @@ export function createCabinetView(
     const ring = look === 'ring' ? pop * 1.18 : 0;
     matrix.compose(
       lift
-        .set(0, 0, gateTube + 0.02 * heat)
+        .set(0, 0, (gateTube + 0.02 * heat) * size)
         .applyQuaternion(tilt)
         .add(base),
       tilt,
@@ -1003,7 +1030,7 @@ export function createCabinetView(
     if (iconId) {
       const iconZ =
         look === 'ring'
-          ? gateTube * 2 + 0.015
+          ? gateTube * 2 * size + 0.015
           : (jewelZ + bezelDepth * 0.36) * heightScale + capRadius * 0.56 * pop + 0.01;
       const iconAt = lift.set(0, 0, iconZ).applyQuaternion(tilt).add(base);
       let spin = 0;
@@ -1022,15 +1049,19 @@ export function createCabinetView(
     // horological jewel underglow (brighter on Rare parts), swelling cleanly on impact.
     const restHalo = part
       ? PARTS[part].rarity === 'rare'
-        ? 0.46
+        ? 0.76
         : PARTS[part].rarity === 'uncommon'
-          ? 0.36
-          : 0.28
+          ? 0.7
+          : 0.64
       : hazard
-        ? 0.34
+        ? 0.92
         : 0;
-    const halo = part || hazard ? Math.max(restHalo, 0.86 * Math.sqrt(heat)) : 0;
-    matrix.compose(toWorld(pegs[id]!.x, pegs[id]!.y, 0.012), quaternion, scale.setScalar(halo));
+    const halo = part || hazard ? restHalo + 0.2 * Math.sqrt(heat) : 0;
+    matrix.compose(
+      toWorld(pegs[id]!.x, pegs[id]!.y, 0.012),
+      quaternion,
+      scale.setScalar(halo * size),
+    );
     halos.setMatrixAt(id, matrix);
     halos.setColorAt(id, colour.setHex(pegGlowHex(id)));
   };
@@ -1343,8 +1374,8 @@ export function createCabinetView(
     halo.renderOrder = 30;
     const see = (geometry: THREE.BufferGeometry, material: THREE.MeshBasicMaterial) => {
       const mesh = new THREE.Mesh(geometry, material);
-      mesh.scale.set(1, 1, 0.6);
-      mesh.position.z = jewelZ + bezelDepth * 0.36 + 0.012 - 0.12;
+      mesh.scale.set(1, 1, 0.6).multiplyScalar(SPECIAL_PEG_SCALE);
+      mesh.position.z = (jewelZ + bezelDepth * 0.36) * SPECIAL_PEG_SCALE + 0.012 - 0.12;
       return mesh;
     };
     const previews: Record<Exclude<PartLook, 'shard'>, THREE.Mesh> = {
@@ -1356,8 +1387,8 @@ export function createCabinetView(
       ring: see(gateGeometry, lit(PALETTE.vermilion, 0.9)),
     };
     // Above the post it will replace, so the preview is not hidden under the brass cap.
-    previews.ring.scale.setScalar(1.08);
-    previews.ring.position.z = crownZ + gateTube - 0.12;
+    previews.ring.scale.setScalar(1.08 * SPECIAL_PEG_SCALE);
+    previews.ring.position.z = (crownZ + gateTube) * SPECIAL_PEG_SCALE - 0.12;
     const group = new THREE.Group();
     group.add(halo, ring, ...Object.values(previews));
     group.visible = false;
@@ -1513,7 +1544,13 @@ export function createCabinetView(
           const badge = new CSS2DObject(label);
           badge.position
             .copy(pegPositions[peg.id]!)
-            .add(new THREE.Vector3(0, -capRadius * 1.18, crownZ + 0.1));
+            .add(
+              new THREE.Vector3(
+                0,
+                -capRadius * 1.18 * SPECIAL_PEG_SCALE,
+                crownZ * SPECIAL_PEG_SCALE + 0.1,
+              ),
+            );
           root.add(badge);
           badges.set(peg.id, badge);
         }
@@ -1902,6 +1939,9 @@ const HEX_PARTS = new Set<PartId>([
   'oddPeg',
   'quotientPeg',
   'bankShot',
+  'bellows',
+  'debtCollector',
+  'pendulumWeight',
 ]);
 
 const DIAMOND_PARTS = new Set<PartId>([
@@ -1913,6 +1953,8 @@ const DIAMOND_PARTS = new Set<PartId>([
   'duskLamp',
   'fusePeg',
   'scalingCore',
+  'monolith',
+  'ouroboros',
   'twoFacedPeg',
   'shadowPeg',
   'tracingPeg',

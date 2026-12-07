@@ -75,6 +75,11 @@ export const PART_COLORS: Record<PartId, number> = {
   quotientPeg: 0x65ba8d,
   jackpotPeg: 0x5d90d2,
   shadowPeg: 0x3a3a48,
+  monolith: 0x4e5285,
+  ouroboros: 0x3e9e8c,
+  bellows: 0xd48342,
+  debtCollector: 0x9e3e58,
+  pendulumWeight: 0xc9a34a,
 };
 
 /** Stamps (core/content/stamps.ts): luminous seal ring & foot-collar colours on dark glass. */
@@ -90,6 +95,11 @@ export const STAMP_COLORS: Record<StampId, number> = {
 /** Hazards the house plants (core/content/hazards.ts): the colour each flares and glows in. */
 export const HAZARD_COLORS: Record<HazardId, number> = {
   rift: 0x8b262f,
+  toll: 0xc29750,
+  wetInk: 0x8d799f,
+  crowdGate: 0xca7351,
+  shutter: 0x63959e,
+  counterweight: 0xb8956f,
   rustPeg: 0xa4613f,
   leechPeg: 0x90b05f,
 };
@@ -99,6 +109,11 @@ export const HAZARD_LOOKS: Record<
   Exclude<HazardId, 'rift'>,
   { readonly post: readonly [number, number, number]; readonly jewel: number }
 > = {
+  toll: { post: [0.65, 0.59, 0.5], jewel: 0xc29750 },
+  wetInk: { post: [0.65, 0.59, 0.5], jewel: 0x8d799f },
+  crowdGate: { post: [0.65, 0.59, 0.5], jewel: 0xca7351 },
+  shutter: { post: [0.65, 0.59, 0.5], jewel: 0x63959e },
+  counterweight: { post: [0.65, 0.59, 0.5], jewel: 0xb8956f },
   rustPeg: { post: [0.62, 0.34, 0.22], jewel: 0x723924 },
   leechPeg: { post: [0.55, 0.66, 0.3], jewel: 0x89a959 },
 };
@@ -192,4 +207,5 @@ export const NEGADISC_FINISH: ChipFinish = {
 export const METER_COLORS = {
   crit: 0xdfb459,
   red: 0x8b262f,
+  void: 0x0b0b0e,
 } as const;

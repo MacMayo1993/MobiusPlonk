@@ -22,7 +22,7 @@ function stops(state: RunState): { red: number; plain: number } {
 
 describe('red zones, when switched on', () => {
   it('take a negadisc off the round score, never below zero', () => {
-    const s: RunState = { ...startContract(6), round: 5, roundScore: 5000 };
+    const s: RunState = { ...startContract(6), round: 8, roundScore: 5000 };
     const at = stops(s).red;
     const nega = step(s, { type: 'launch', at });
     expect(nega.aim).toEqual({ at, zone: 'red' });
@@ -46,5 +46,21 @@ describe('red zones, when switched on', () => {
     const { red, plain } = stops(s);
     expect(dives(red)).toBe(true);
     expect(dives(plain)).toBeUndefined();
+  });
+
+  it('marks both rail edges as black Non-Orientable Zones on every round and launches a negachip', () => {
+    const s = startContract(1);
+    const meter = meterFor(s);
+    expect(zoneAt(meter, 0)).toBe('void');
+    expect(zoneAt(meter, 1000)).toBe('void');
+    const leftDrop = step({ ...s, roundScore: 5000 }, { type: 'launch', at: 10 });
+    expect(leftDrop.aim).toEqual({ at: 10, zone: 'void' });
+    expect(leftDrop.drop!.ledger[0]!.kind === 'launch' && leftDrop.drop!.ledger[0]!.dive).toBe(
+      true,
+    );
+    const firstCross = leftDrop.drop!.ledger.find((e) => e.kind === 'cross');
+    expect(firstCross).toBeDefined();
+    expect(firstCross!.tick).toBeGreaterThanOrEqual(50);
+    expect(leftDrop.state.roundScore).toBeLessThan(5000);
   });
 });

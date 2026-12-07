@@ -10,6 +10,7 @@ import {
   type Side,
 } from '../core/index.ts';
 import type { CabinetView } from './cabinetView.ts';
+import type { GalleryVitrine } from './galleryVitrine.ts';
 import type { CabinetFrame } from './coords.ts';
 import { DISC_Z, type DiscsView } from './discsView.ts';
 import type { Particles } from './fx/particles.ts';
@@ -50,6 +51,7 @@ export interface DirectorOptions {
   readonly cabinet: Cabinet;
   readonly frame: CabinetFrame;
   readonly view: CabinetView;
+  readonly vitrine: GalleryVitrine;
   readonly discs: DiscsView;
   readonly band: MobiusBand;
   readonly particles: Particles;
@@ -267,7 +269,19 @@ export function createDirector(options: DirectorOptions): Director {
       case 'launch': {
         diving = event.dive === true;
         const at = frame.toWorld(event.x, cabinet.launchY, DISC_Z);
-        sparks(at, event.dive ? METER_COLORS.red : FACE_GLOW[event.face], 16, 1.1);
+        const overTunnel =
+          event.dive === true && (event.x <= cabinet.railLeft || event.x >= cabinet.railRight);
+        if (overTunnel) {
+          const side: Side = event.x <= cabinet.railLeft ? 'left' : 'right';
+          view.flashRail(side, METER_COLORS.red, 1.35);
+          if (!prefs.reducedMotion) particles.ring(at, zAxis, METER_COLORS.red, 0.36);
+        }
+        sparks(
+          at,
+          event.dive ? METER_COLORS.red : FACE_GLOW[event.face],
+          overTunnel ? 22 : 16,
+          1.1,
+        );
         break;
       }
       case 'fling': {
@@ -292,6 +306,12 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'contact': {
+        if (event.miroLink)
+          options.vitrine.linkMiroPeg(
+            event.pegId,
+            view.pegPosition(event.pegId),
+            prefs.reducedMotion,
+          );
         if (event.jackpot) view.pulseJackpot(event.pegId, event.jackpot.bin);
         if (event.held) view.holdSpring(event.pegId, true);
         // A Black Hole's catch is told by the orbit, so it gets a plain strike's effects.
@@ -438,6 +458,25 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'relic':
+        if (event.webPeg !== undefined) {
+          options.vitrine.fireMiroPeg(event.webPeg, prefs.reducedMotion);
+          popups.score(view.pegPosition(event.webPeg).clone().setZ(0.2), event.ops, event.cash);
+          break;
+        }
+        if (event.relic === 'savantEuclid' && event.proofPegs?.length) {
+          const proofColour = event.proofFace === 1 ? FACE_GLOW[1] : FACE_GLOW[0];
+          event.proofPegs.forEach((pegId, idx) => {
+            view.flashPeg(pegId, 1.35);
+            if (!prefs.reducedMotion && idx > 0) {
+              const fromPos = view
+                .pegPosition(event.proofPegs![idx - 1]!)
+                .clone()
+                .setZ(0.24);
+              const toPos = view.pegPosition(pegId).clone().setZ(0.24);
+              particles.streak(fromPos, toPos, proofColour, 20);
+            }
+          });
+        }
         if (
           [
             'lookingGlass',
@@ -454,6 +493,8 @@ export function createDirector(options: DirectorOptions): Director {
             'billiardResonance',
             'sympatheticBins',
             'solarInversion',
+            'savantEuclid',
+            'savantGalton',
           ].includes(event.relic)
         )
           popups.word(
@@ -495,6 +536,7 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'settle': {
+        options.vitrine.clearMiroWeb();
         // The drop's verdict, struck over the middle of the board once the last chip is in.
         if (calm || event.payout === 0) break;
         const takes = diving || event.payout < 0;
@@ -504,6 +546,21 @@ export function createDirector(options: DirectorOptions): Director {
           takes,
         );
         rig.shake(0.25);
+        break;
+      }
+      case 'house': {
+        const label =
+          event.action === 'tip'
+            ? 'Tipped'
+            : event.action === 'block'
+              ? event.hazard === 'toll'
+                ? 'Toll taken'
+                : 'Shut'
+              : event.action === 'hold'
+                ? 'Held'
+                : null;
+        if (label && !calm)
+          popups.word(view.pegPosition(event.pegId).clone().setZ(0.22), label, 'popup-cross');
         break;
       }
       case 'cap':
@@ -524,12 +581,14 @@ export function createDirector(options: DirectorOptions): Director {
       return factor;
     },
     startDrop() {
+      options.vitrine.clearMiroWeb();
       crossed.clear();
     },
     setCalm(next) {
       calm = next;
     },
     reset() {
+      options.vitrine.clearMiroWeb();
       windows.length = 0;
       crossed.clear();
       band.cancel();

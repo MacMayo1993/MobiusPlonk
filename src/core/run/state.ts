@@ -121,9 +121,13 @@ export interface RunStats {
 }
 
 export interface BoardMemory {
+  /** Round-local toll notches, shutter slats and signed pan weights by hazard socket. */
+  readonly hazardStacks?: Readonly<Record<number, number>>;
   readonly jackpots?: Readonly<Record<number, number>>;
   /** Turnstile direction (0/1) or Escrow chips, signed by the depositing face. */
   readonly pegs: Readonly<Record<number, number>>;
+  /** Permanent bonus chips painted onto pegs by Pendulum Weight. */
+  readonly painted?: Readonly<Record<number, number>>;
   readonly lastSlab: number | null;
   readonly lit: readonly number[];
   readonly grounded: boolean;

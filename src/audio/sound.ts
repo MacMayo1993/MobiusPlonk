@@ -476,6 +476,10 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           if (event.cash > 0) coin(0.05, panFor(x));
           break;
         }
+        case 'house':
+          if (event.action === 'tip' || event.action === 'hold' || event.action === 'block')
+            tone(185, { type: 'triangle', duration: 0.07, gain: 0.08, glideTo: 110 });
+          break;
         case 'fling':
           noise({
             filter: 'highpass',

@@ -1,4 +1,4 @@
-import type { LedgerEvent } from '../core/index.ts';
+import type { LedgerEvent, MeterZoneKind } from '../core/index.ts';
 
 /**
  * Phone vibration for a Contract drop, driven by ledger events like the sound beside it: a tap
@@ -13,7 +13,7 @@ import type { LedgerEvent } from '../core/index.ts';
 export interface Haptics {
   event(event: LedgerEvent): void;
   /** The drop meter's verdict at launch. */
-  launch(zone: 'crit' | 'red' | null): void;
+  launch(zone: MeterZoneKind | null): void;
   /** Stop any vibration now (a skip, leaving the screen). */
   stop(): void;
 }
@@ -85,7 +85,7 @@ export function createHaptics(prefs: HapticsPrefs): Haptics {
     launch(zone) {
       lastStrike = performance.now() + 150;
       if (zone === 'crit') vibrate([20, 40, 20, 40, 60]);
-      else if (zone === 'red') vibrate(180);
+      else if (zone === 'red' || zone === 'void') vibrate(180);
       else vibrate(12);
     },
     stop() {

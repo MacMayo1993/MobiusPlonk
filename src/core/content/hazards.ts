@@ -19,6 +19,34 @@ export function hazardDrainMilli(round: number): number {
 }
 
 export const HAZARDS = {
+  toll: {
+    name: 'Turnstile Toll',
+    summary:
+      'First crossing free. Then fill 3 notches on this rail; the next crossing flips without bonuses or card triggers.',
+    params: { notches: 3 },
+  },
+  wetInk: {
+    name: 'Wet Ink',
+    summary:
+      'Three marked pegs pay their first two activations per drop. Further activations dry up.',
+    params: { targets: 3, uses: 2 },
+  },
+  crowdGate: {
+    name: 'Crowd Control',
+    summary: 'Two different chips pass. Hold the third for one second, then release it sideways.',
+    params: { visitors: 3, holdSeconds: 1, releaseSpeed: 420 },
+  },
+  shutter: {
+    name: 'The Shutter',
+    summary: 'Two extra payouts close this catcher to repeats. Land in it to reopen it.',
+    params: { slats: 2 },
+  },
+  counterweight: {
+    name: 'Counterweight',
+    summary:
+      'Hit one pan three times to kick toward the opposite rail. Hits on the other pan cancel one weight.',
+    params: { weights: 3, kickSpeed: 520 },
+  },
   rift: {
     name: 'Rift',
     summary:
@@ -53,7 +81,16 @@ export const HAZARD_PLAN = {
   /** A Rift is the worst of them: at most this many a round. */
   maxRifts: 1,
   /** Relative odds of each kind. */
-  weights: { rift: 1, rustPeg: 2, leechPeg: 2 },
+  weights: {
+    rift: 1,
+    rustPeg: 2,
+    leechPeg: 2,
+    toll: 1,
+    wetInk: 1,
+    crowdGate: 1,
+    shutter: 1,
+    counterweight: 1,
+  },
 } as const satisfies {
   perRound: readonly number[];
   endless: number;

@@ -31,7 +31,7 @@ export interface AimBar {
   positionGuide(left: number, right: number, x: number, bottom: number): void;
 }
 
-const ZONE_TEXT: Record<MeterZoneKind, string> = { crit: '+1', red: '−' };
+const ZONE_TEXT: Record<MeterZoneKind, string> = { crit: '', red: '−', void: '' };
 
 /**
  * The bottom bar while aiming: the chute keys (the Mint) or the drop meter (a Contract), and
@@ -86,7 +86,32 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
     <circle cx="32" cy="32" r="5.5" fill="#f6f2e8"/>
   </svg>`;
   run.append(marker);
-  meter.append(meterPrompt, zones, run);
+
+  // Option 4 Euclid Collider Arc + dual top-sine / bottom-cosine outward waves + torus wrap bolts.
+  const colliderHalo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  colliderHalo.setAttribute('viewBox', '0 0 420 34');
+  colliderHalo.setAttribute('preserveAspectRatio', 'none');
+  colliderHalo.setAttribute('class', 'meter-collider-halo');
+  colliderHalo.setAttribute('aria-hidden', 'true');
+  colliderHalo.innerHTML =
+    '<defs><linearGradient id="meter-halo-g" x1="0%" y1="0%" x2="100%" y2="0%">' +
+    '<stop offset="0%" stop-color="#56b4ff"/>' +
+    '<stop offset="50%" stop-color="#ffe7a0"/>' +
+    '<stop offset="100%" stop-color="#ff6b4a"/>' +
+    '</linearGradient></defs>' +
+    '<rect class="meter-halo-rect" x="2" y="2" width="416" height="30" rx="15" fill="none" stroke="url(#meter-halo-g)" stroke-width="1.8"/>' +
+    // Top sine waves shooting outward left (Blue) and right (Red) from center
+    '<path class="meter-wave-out is-b" d="M210 6 Q192 1 174 6 T138 6 T102 6 T66 6 T30 6 T4 6" fill="none" stroke="#6cc2ff" stroke-width="2" stroke-linecap="round"/>' +
+    '<path class="meter-wave-out is-r" d="M210 6 Q228 1 246 6 T282 6 T318 6 T354 6 T390 6 T416 6" fill="none" stroke="#ff7a5c" stroke-width="2" stroke-linecap="round"/>' +
+    // Bottom cosine waves (phase-shifted) shooting outward left (Blue) and right (Red) from center
+    '<path class="meter-wave-out is-b" d="M210 28 Q192 33 174 28 T138 28 T102 28 T66 28 T30 28 T4 28" fill="none" stroke="#6cc2ff" stroke-width="2" stroke-linecap="round"/>' +
+    '<path class="meter-wave-out is-r" d="M210 28 Q228 33 246 28 T282 28 T318 28 T354 28 T390 28 T416 28" fill="none" stroke="#ff7a5c" stroke-width="2" stroke-linecap="round"/>';
+
+  const colliderClip = el('span', 'meter-collider-clip');
+  colliderClip.setAttribute('aria-hidden', 'true');
+  colliderClip.append(el('span', 'meter-pulse-blue'), el('span', 'meter-pulse-red'));
+
+  meter.append(colliderHalo, colliderClip, meterPrompt, zones, run);
   meter.hidden = true;
   let zonesKey = '';
 
@@ -126,11 +151,13 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
     }
     const what = dropping && discs > 1 ? `Drop ${discs} discs` : dropLabel.textContent;
     const aria =
-      live === 'red'
-        ? `${what}: red zone, a negadisc`
-        : live === 'crit'
-          ? `${what}: crit, one more disc`
-          : what;
+      live === 'void'
+        ? `${what}: non-orientable zone, a negachip`
+        : live === 'red'
+          ? `${what}: red zone, a negadisc`
+          : live === 'crit'
+            ? `${what}: crit, one more disc`
+            : what;
     drop.setAttribute('aria-label', aria);
     meter.setAttribute('aria-label', aria);
   };
@@ -156,6 +183,16 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
         zones.replaceChildren(
           ...next.meter.map((z) => {
             const node = el('span', `meter-zone is-${z.kind}`, ZONE_TEXT[z.kind]);
+            if (z.kind === 'crit') {
+              const torus = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+              torus.setAttribute('viewBox', '0 0 28 28');
+              torus.setAttribute('class', 'meter-torus-ring');
+              torus.setAttribute('aria-hidden', 'true');
+              torus.innerHTML =
+                '<ellipse cx="14" cy="14" rx="5.5" ry="11" fill="none" stroke="#fff6d0" stroke-width="2"/>' +
+                '<ellipse cx="14" cy="14" rx="2.2" ry="7.2" fill="none" stroke="#56b4ff" stroke-width="1" opacity="0.82"/>';
+              node.append(torus);
+            }
             node.style.left = `${(z.from / AIM.span) * 100}%`;
             node.style.width = `${((z.to - z.from) / AIM.span) * 100}%`;
             return node;
@@ -168,10 +205,14 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
       label();
     },
     positionGuide(left, right, x, bottom) {
+      const parentRect = element.getBoundingClientRect();
+      const spanPx = Math.max(120, right - left);
+      meter.style.width = `${spanPx}px`;
+      meter.style.marginLeft = `${left - parentRect.left}px`;
+      zones.style.left = '0px';
+      zones.style.width = '100%';
       const rect = meter.getBoundingClientRect();
       const origin = rect.left + meter.clientLeft;
-      zones.style.left = `${left - origin}px`;
-      zones.style.width = `${right - left}px`;
       run.style.transform = `translateX(${x - origin}px)`;
       run.style.setProperty(
         '--guide-length',

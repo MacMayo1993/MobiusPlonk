@@ -158,7 +158,7 @@ describe('Workshop discs', () => {
       const aiming = step(saved, { type: 'leaveWorkshop' }).state;
       const crit = meterFor(aiming).zones.find((z) => z.kind === 'crit')!;
       const result = step(aiming, { type: 'launch', at: crit.from });
-      expect(result.drop!.tracks.map((t) => t.special)).toEqual([special, undefined]);
+      expect(result.drop!.tracks.slice(0, 2).map((t) => t.special)).toEqual([special, undefined]);
       expect(decodeRun(encodeRun(result.state))!.loadedDisc).toBeNull();
     },
   );

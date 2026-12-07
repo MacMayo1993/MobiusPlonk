@@ -336,6 +336,13 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       bridge.classList.remove('is-crit-punch');
       void bridge.offsetWidth;
       bridge.classList.add('is-crit-punch');
+      const meterEl = dropSlot.querySelector<HTMLElement>('.meter');
+      if (meterEl) {
+        meterEl.classList.remove('is-crit-collider');
+        void meterEl.offsetWidth;
+        meterEl.classList.add('is-crit-collider');
+        window.setTimeout(() => meterEl.classList.remove('is-crit-collider'), 860);
+      }
       eqCells.forEach((cellEl, i) => {
         window.setTimeout(() => {
           cellEl.classList.remove('is-crit-wave');

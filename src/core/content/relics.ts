@@ -231,11 +231,11 @@ export const RELICS = {
     price: 10,
     tier: 'savant',
     style: 'Abstract',
-    shortPerk: '3 struck pegs link & chain-fire',
+    shortPerk: 'First 6 pegs form a scoring web',
     callout: '★ WEB!',
     era: '1893–1983',
     summary:
-      'ABSTRACT: Every 3 pegs hit in a drop link together for the round; hitting any one fires them all.',
+      'Link the first 6 different pegs hit each drop. From the 3rd link, each hit on a linked peg pays +25 chips and +0.25 mult per link.',
     params: { minLinks: 3, maxLinks: 6, chipsPerLink: 25, multPerLinkMilli: 250 },
   },
   savantMobius: {
@@ -248,6 +248,30 @@ export const RELICS = {
     era: '1790–1868',
     summary: 'TOPOLOGY: Every time a chip flips on the band, double (×2) its chips and mult.',
     params: { maxChipsAdd: 100000, maxMultAddMilli: 20000 },
+  },
+  savantEuclid: {
+    name: 'Euclid',
+    price: 10,
+    tier: 'savant',
+    style: 'Geometry',
+    shortPerk: 'Flip replays route in reverse',
+    callout: 'Q.E.D.!',
+    era: 'c. 300 BC',
+    summary:
+      'GEOMETRY: Cross the Möbius band. Every peg struck since the last crossing fires again, in reverse order, on your new face.',
+    params: {},
+  },
+  savantGalton: {
+    name: 'Francis Galton',
+    price: 10,
+    tier: 'savant',
+    style: 'Probability',
+    shortPerk: 'Forks twice; reuniting chips stack',
+    callout: 'BOTH WAYS!',
+    era: '1822–1911',
+    summary:
+      'PROBABILITY: At the first two peg rows, take both bounces. Chips that reunite fuse and score once per chip in the stack.',
+    params: { generations: 2, maxStack: 8 },
   },
 } as const satisfies Record<string, RelicDef>;
 

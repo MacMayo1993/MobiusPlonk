@@ -1549,29 +1549,193 @@ select {
 }
 
 .hud-drop-slot .meter {
-  height: 10px;
-  min-height: 10px;
+  height: 13px;
+  min-height: 13px;
   padding: 0;
   border-radius: 999px;
   background: linear-gradient(
     90deg,
-    rgb(67 123 179 / 0.62) 0%,
-    rgb(67 123 179 / 0.3) 38%,
+    rgb(67 123 179 / 0.66) 0%,
+    rgb(67 123 179 / 0.32) 38%,
     rgb(14 16 20 / 0.46) 50%,
-    rgb(184 86 55 / 0.3) 62%,
-    rgb(184 86 55 / 0.64) 100%
+    rgb(184 86 55 / 0.32) 62%,
+    rgb(184 86 55 / 0.68) 100%
   );
-  border: 1px solid rgb(246 242 234 / 0.48);
+  border: 1px solid rgb(246 242 234 / 0.5);
   box-shadow:
-    inset 12px 0 18px rgb(86 180 255 / 0.38),
-    inset -12px 0 18px rgb(232 107 74 / 0.4),
+    inset 14px 0 20px rgb(86 180 255 / 0.4),
+    inset -14px 0 20px rgb(232 107 74 / 0.42),
     inset 0 1px 2px rgb(0 0 0 / 0.5);
   overflow: visible;
 }
 
 .hud-drop-slot .meter-marker {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
+}
+
+/* Glowing 3D gold torus ring marking the Blue/Red meeting point at Crit */
+.meter-torus-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 4;
+  filter: drop-shadow(0 0 4px #f5c64f);
+}
+
+/* Option 4: Outer Torus Halo + top sine / bottom cosine outward collider waves */
+.meter-collider-halo {
+  position: absolute;
+  inset: -11px -8px;
+  width: calc(100% + 16px);
+  height: calc(100% + 22px);
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+}
+
+.meter.is-crit-collider .meter-collider-halo {
+  animation: torus-halo-flash 0.84s var(--ease-out) forwards;
+}
+
+.meter-collider-halo .meter-halo-rect {
+  filter: drop-shadow(0 0 6px #ffe49c);
+}
+
+.meter-collider-halo .meter-wave-out {
+  stroke-dasharray: 56 260;
+  stroke-dashoffset: 56;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+
+.meter.is-crit-collider .meter-collider-halo .meter-wave-out {
+  animation: collider-wave-shoot 0.78s cubic-bezier(0.2, 0.85, 0.35, 1) forwards;
+}
+
+/* Backward-wrapping Blue & Red particle-collider plasma bolts inside the 13px track */
+.meter-collider-clip {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.meter-pulse-blue,
+.meter-pulse-red {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 26%;
+  border-radius: 999px;
+  opacity: 0;
+}
+
+.meter-pulse-blue {
+  left: 50%;
+  background: linear-gradient(270deg, transparent, #56b4ff 55%, #ffffff 92%, transparent);
+  box-shadow: 0 0 14px #56b4ff;
+}
+
+.meter-pulse-red {
+  left: 50%;
+  background: linear-gradient(90deg, transparent, #ff6b4a 55%, #ffffff 92%, transparent);
+  box-shadow: 0 0 14px #ff6b4a;
+}
+
+.meter.is-crit-collider .meter-pulse-blue {
+  animation: lhc-left-wrap 0.78s cubic-bezier(0.2, 0.85, 0.35, 1) forwards;
+}
+
+.meter.is-crit-collider .meter-pulse-red {
+  animation: lhc-right-wrap 0.78s cubic-bezier(0.2, 0.85, 0.35, 1) forwards;
+}
+
+@keyframes torus-halo-flash {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.78);
+  }
+  20% {
+    opacity: 1;
+    transform: scaleY(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(1.22);
+  }
+}
+
+@keyframes collider-wave-shoot {
+  0% {
+    stroke-dashoffset: 56;
+    opacity: 1;
+  }
+  78% {
+    stroke-dashoffset: -210;
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: -250;
+    opacity: 0;
+  }
+}
+
+@keyframes lhc-left-wrap {
+  0% {
+    left: 46%;
+    opacity: 1;
+  }
+  46% {
+    left: -26%;
+    opacity: 1;
+  }
+  47% {
+    left: 100%;
+    opacity: 0.9;
+  }
+  95% {
+    left: 48%;
+    opacity: 0.9;
+  }
+  100% {
+    left: 44%;
+    opacity: 0;
+  }
+}
+
+@keyframes lhc-right-wrap {
+  0% {
+    left: 30%;
+    opacity: 1;
+  }
+  46% {
+    left: 100%;
+    opacity: 1;
+  }
+  47% {
+    left: -26%;
+    opacity: 0.9;
+  }
+  95% {
+    left: 28%;
+    opacity: 0.9;
+  }
+  100% {
+    left: 34%;
+    opacity: 0;
+  }
+}
+
+:root[data-motion='reduced']
+  .meter.is-crit-collider
+  :is(.meter-collider-halo, .meter-wave-out, .meter-pulse-blue, .meter-pulse-red) {
+  animation: none !important;
 }
 
 .hud-drop-slot .meter-zone {
@@ -1679,7 +1843,7 @@ select {
 
 .hud-drop-slot .meter-zones {
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: 999px;
 }
 
 .hud-drop-slot .meter-run {
@@ -2707,6 +2871,40 @@ body[data-phase='workshop'] .bin-label {
   box-shadow:
     inset 1px 0 0 rgb(240 162 156 / 0.45),
     inset -1px 0 0 rgb(240 162 156 / 0.45);
+}
+
+/* Rail-edge black Non-Orientable Zones: dropping directly onto the Möbius band = automatic negachip */
+.meter-zone.is-void {
+  background:
+    repeating-linear-gradient(-55deg, rgb(255 255 255 / 0.1) 0 3px, transparent 3px 8px),
+    linear-gradient(180deg, #0b0b0e 0%, #030305 100%);
+  box-shadow:
+    inset 1px 0 0 rgb(255 255 255 / 0.28),
+    inset -1px 0 0 rgb(255 255 255 / 0.28),
+    0 0 8px rgb(0 0 0 / 0.85);
+}
+
+.meter-zone.is-void:first-child {
+  border-radius: 999px 0 0 999px;
+}
+
+.meter-zone.is-void:last-child {
+  border-radius: 0 999px 999px 0;
+}
+
+.meter[data-zone='void'] {
+  border-color: rgb(255 255 255 / 0.52);
+  box-shadow:
+    0 0 14px rgb(0 0 0 / 0.9),
+    inset 0 0 10px rgb(0 0 0 / 0.85);
+}
+
+.meter[data-zone='void'] .meter-chip-face {
+  fill: #0b0b0e;
+}
+
+.meter[data-zone='void'] .meter-marker {
+  filter: drop-shadow(0 0 5px rgb(0 0 0 / 0.95)) drop-shadow(0 0 8px rgb(255 255 255 / 0.45));
 }
 
 /* Overlaid Blue Dropper Chip reticle gliding over both the bar and the Crit/Red zones. */
@@ -8424,6 +8622,20 @@ body[data-phase='mint'] .bin-label {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 /* Crisp horological micro-dial readout perched on stateful pegs (Escrow, Tally, Ember, Fuse, etc.). */
+.house-notch {
+  pointer-events: none;
+  padding: 1px 3px;
+  border-radius: 2px;
+  background: #29231e;
+  color: #f4d695;
+  font: 600 clamp(8px, 1.4vw, 11px)/1.15 var(--mono);
+}
+.house-notch[data-kind='wetInk'] {
+  color: #dbc7f1;
+}
+.house-notch[data-kind='shutter'] {
+  color: #b5e3df;
+}
 .peg-badge {
   padding: 1.5px 5px;
   font: 700 0.64rem/1.1 var(--mono);
@@ -9325,14 +9537,14 @@ body[data-phase='mint'] .bin-label {
     }
 
     .meter {
-      height: 10px;
-      min-height: 10px;
+      height: 13px;
+      min-height: 13px;
       overflow: visible;
     }
 
     .meter-marker {
-      width: 16px;
-      height: 16px;
+      width: 18px;
+      height: 18px;
     }
 
     .meter.is-skip .meter-marker {
@@ -10030,7 +10242,7 @@ body[data-phase='mint'] .bin-label {
 #app[data-phase='workshop'] .ws-book {
   --page-ink: #514438;
   --page-rule: rgb(94 73 48 / 0.5);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr);
   gap: 0;
   padding: clamp(10px, 2vw, 22px);
   color: var(--page-ink);
@@ -10163,11 +10375,11 @@ body[data-phase='mint'] .bin-label {
   position: static;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
   gap: 4px;
-  padding: 6px 0 0;
-  border-top: 3px double var(--page-rule);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--page-rule);
   background: transparent;
 }
 .ws-book .ws-action-col .btn {

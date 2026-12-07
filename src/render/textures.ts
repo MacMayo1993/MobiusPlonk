@@ -6,6 +6,7 @@ import {
   buildPegs,
   chuteX,
   type Cabinet,
+  type MeterZone,
   type Face,
 } from '../core/index.ts';
 import type { CabinetFrame } from './coords.ts';
@@ -837,10 +838,7 @@ export const METER_TEXTURE_HEIGHT = 72;
  * notches marked "+1", and red zones hatched like warning tape with a minus sign. `zones` are in
  * meter positions, 0..`span`, and the texture spans the whole line.
  */
-export function meterTexture(
-  zones: readonly { readonly kind: 'crit' | 'red'; readonly from: number; readonly to: number }[],
-  span: number,
-): THREE.CanvasTexture {
+export function meterTexture(zones: readonly MeterZone[], span: number): THREE.CanvasTexture {
   const W = METER_TEXTURE_WIDTH;
   const H = METER_TEXTURE_HEIGHT;
   const [canvas, g] = surface(W, H);
@@ -866,7 +864,26 @@ export function meterTexture(
     const x0 = x(zone.from);
     const x1 = x(zone.to);
     const cx = (x0 + x1) / 2;
-    if (zone.kind === 'red') {
+    if (zone.kind === 'void') {
+      plate(x0, x1, 56);
+      g.fillStyle = '#070709';
+      g.fill();
+      g.save();
+      g.clip();
+      g.strokeStyle = 'rgba(255,255,255,0.12)';
+      g.lineWidth = 6;
+      for (let hx = x0 - H; hx < x1 + H; hx += 18) {
+        g.beginPath();
+        g.moveTo(hx, mid + 30);
+        g.lineTo(hx + 50, mid - 30);
+        g.stroke();
+      }
+      g.restore();
+      plate(x0, x1, 56);
+      g.strokeStyle = 'rgba(255,255,255,0.22)';
+      g.lineWidth = 2;
+      g.stroke();
+    } else if (zone.kind === 'red') {
       plate(x0, x1, 54);
       g.fillStyle = '#8b262f';
       g.fill();

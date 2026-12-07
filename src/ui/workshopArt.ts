@@ -68,6 +68,11 @@ export const PART_JEWELS: Readonly<Record<PartId, string>> = {
   quotientPeg: '#65ba8d',
   jackpotPeg: '#5d90d2',
   shadowPeg: '#3a3a48',
+  monolith: '#4e5285',
+  ouroboros: '#3e9e8c',
+  bellows: '#d48342',
+  debtCollector: '#9e3e58',
+  pendulumWeight: '#c9a34a',
 };
 
 type Face = 0 | 1;
@@ -653,6 +658,43 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
     part('shadowPeg', 26, 29) +
     label(38, 18, '×2', VERMILION, 13),
 
+  monolith: () =>
+    `<rect x="17" y="13" width="14" height="28" rx="2" fill="#4e5285" stroke="${INK}" stroke-width="1.4"/>` +
+    `<path d="M17 22H31M17 31H31" stroke="${GOLD}" stroke-width="1.2" opacity="0.85"/>` +
+    `<polygon points="24,4 28,9 24,14 20,9" fill="${GOLD}" stroke="${INK}" stroke-width="1"/>` +
+    label(39, 13, '×+', GOLD, 11),
+
+  ouroboros: () =>
+    `<path d="M12 24C12 16 20 16 24 24C28 32 36 32 36 24C36 16 28 16 24 24C20 32 12 32 12 24Z" fill="none" stroke="#3e9e8c" stroke-width="3.2" stroke-linecap="round"/>` +
+    `<path d="M12 24C12 16 20 16 24 24" fill="none" stroke="${COBALT}" stroke-width="1.4"/>` +
+    `<path d="M24 24C28 32 36 32 36 24" fill="none" stroke="${VERMILION}" stroke-width="1.4"/>` +
+    part('ouroboros', 24, 24) +
+    label(24, 11, '×+', GOLD, 11),
+
+  bellows: () =>
+    disc(12, 14, 0, 5.5) +
+    disc(36, 14, 1, 5.5) +
+    straight(17, 15, 22, 17, GOLD, 1.8) +
+    straight(31, 15, 26, 17, GOLD, 1.8) +
+    part('bellows', 24, 32) +
+    label(24, 9, '✦', GOLD, 11),
+
+  debtCollector: () =>
+    disc(12, 13, HOLE, 5.8) +
+    `<circle cx="12" cy="13" r="5.8" fill="none" stroke="#8b262f" stroke-width="1.5"/>` +
+    straight(17, 17, 23, 23, '#9e3e58', 2) +
+    part('debtCollector', 28, 29) +
+    label(38, 15, '+×', VERMILION, 11),
+
+  pendulumWeight: () =>
+    `<line x1="24" y1="4" x2="24" y2="15" stroke="${INK}" stroke-width="1.6"/>` +
+    part('pendulumWeight', 24, 17) +
+    straight(21, 24, 13, 35, GOLD, 1.6) +
+    straight(27, 24, 35, 35, GOLD, 1.6) +
+    peg(12, 38, 4.5, GOLD) +
+    peg(36, 38, 4.5, GOLD) +
+    label(24, 44, '+4', COBALT, 11),
+
   // Relics: Oliver Byrne Elements of Euclid geometric proof diagrams.
   // Book I Prop. 15 — Vertical Angles: opposing blue & red triangles meeting at the half-twist vertex.
   twistedRibbon: () =>
@@ -1162,6 +1204,35 @@ const PORTRAITS: Record<SavantId, () => string> = {
     `<path d="M17.8 19.4 L18.8 18.8 M26.8 19.4 L27.8 18.8" stroke="#ffffff" stroke-width="0.75" stroke-linecap="round" opacity="0.85"/>` +
     `<path d="M24 21.4 L23.6 24.6 L24.8 24.8" fill="none" stroke="#968066" stroke-width="0.75" stroke-linecap="round"/>` +
     `<path d="M21 27.2 Q24 28.8 27 27.2" fill="none" stroke="#7d654d" stroke-width="0.95" stroke-linecap="round"/>`,
+
+  // Euclid of Alexandria — Hellenistic geometer with compass halo, gilt fillet, and sculpted beard.
+  savantEuclid: () =>
+    `<circle cx="24" cy="21" r="18" fill="none" stroke="${GOLD}" stroke-width="0.8" stroke-dasharray="2 2.2" opacity="0.58"/>` +
+    `<path d="M7 48 C9 35.5, 16 32.5, 24 32.5 C32 32.5, 39 35.5, 41 48 Z" fill="${COBALT}" stroke="${INK}" stroke-width="1"/>` +
+    `<path d="M16 34 L25 48 M30 34 L21 48" stroke="${PAPER}" stroke-width="0.95" opacity="0.72"/>` +
+    `<rect x="20.5" y="28.5" width="7" height="6" fill="#dfc098" stroke="${INK}" stroke-width="0.7"/>` +
+    `<ellipse cx="24" cy="20.5" rx="8.4" ry="10.2" fill="#e8cba4" stroke="${INK}" stroke-width="0.95"/>` +
+    `<path d="M14.8 17.5 C15 8.8, 33 8.8, 33.2 17.5 C30.8 13.4, 17.2 13.4, 14.8 17.5 Z" fill="#3a332b" stroke="${INK}" stroke-width="0.85"/>` +
+    `<path d="M15.8 15.2 Q24 12.2 32.2 15.2" fill="none" stroke="${GOLD}" stroke-width="1.6"/>` +
+    `<path d="M15.6 22 C15.8 30.2, 20.2 34, 24 34 C27.8 34, 32.2 30.2, 32.4 22 C30 25.8, 27 26.8, 24 26.8 C21 26.8, 18 25.8, 15.6 22 Z" fill="#4a4238" stroke="${INK}" stroke-width="0.95"/>` +
+    `<circle cx="20.5" cy="19.6" r="1.15" fill="${INK}"/><circle cx="27.5" cy="19.6" r="1.15" fill="${INK}"/>` +
+    `<path d="M24 19 L23.3 23 L24.8 23.2" fill="none" stroke="${INK}" stroke-width="0.8" stroke-linecap="round"/>` +
+    `<path d="M36 37 L40.5 27.5 L44 37" fill="none" stroke="${GOLD}" stroke-width="1.4" stroke-linecap="round"/>`,
+
+  // Sir Francis Galton — Victorian polymath with bell-curve halo, spectacles, mutton-chop sideburns, and cravat.
+  savantGalton: () =>
+    `<path d="M3 34 C12 34, 16.5 10, 24 10 C31.5 10, 36 34, 45 34" fill="none" stroke="${GOLD}" stroke-width="0.9" stroke-dasharray="2 2" opacity="0.62"/>` +
+    `<path d="M7.5 48 C9.5 35.5, 16 33, 24 33 C32 33, 38.5 35.5, 40.5 48 Z" fill="#23201d" stroke="${BRASS}" stroke-width="0.95"/>` +
+    `<polygon points="20,33.5 28,33.5 25.6,44 22.4,44" fill="${PAPER}" stroke="${INK}" stroke-width="0.75"/>` +
+    `<circle cx="24" cy="37.2" r="1.6" fill="${VERMILION}"/>` +
+    `<ellipse cx="24" cy="20.5" rx="8" ry="10.4" fill="#e8cba4" stroke="${INK}" stroke-width="0.95"/>` +
+    `<path d="M15.8 17.5 C13.2 21.5, 14 27.5, 18.2 29.2 L18.2 23.5 Z" fill="#5e574e" stroke="${INK}" stroke-width="0.8"/>` +
+    `<path d="M32.2 17.5 C34.8 21.5, 34 27.5, 29.8 29.2 L29.8 23.5 Z" fill="#5e574e" stroke="${INK}" stroke-width="0.8"/>` +
+    `<circle cx="20.5" cy="20.4" r="2.7" fill="rgba(130,192,238,0.2)" stroke="${INK}" stroke-width="1"/>` +
+    `<circle cx="27.5" cy="20.4" r="2.7" fill="rgba(130,192,238,0.2)" stroke="${INK}" stroke-width="1"/>` +
+    `<line x1="23.2" y1="20.4" x2="24.8" y2="20.4" stroke="${INK}" stroke-width="1"/>` +
+    `<circle cx="20.5" cy="20.4" r="0.95" fill="${INK}"/><circle cx="27.5" cy="20.4" r="0.95" fill="${INK}"/>` +
+    `<path d="M21.2 26.4 Q24 27.8 26.8 26.4" fill="none" stroke="${INK}" stroke-width="0.85" stroke-linecap="round"/>`,
 };
 
 /** Each Savant's signature fine-art motif is the public face of the card. */
@@ -1291,6 +1362,36 @@ const SAVANT_ART = {
     // Tiny gleaming gilt PLÖNK chip riding the top crest of the band
     `<circle cx="24" cy="14" r="3.4" fill="#437bb3" stroke="#f5dfa0" stroke-width="1.1"/>` +
     `<circle cx="24" cy="14" r="1.15" fill="#eef6ff"/>`,
+
+  // Euclid: Oliver Byrne isometric Cube (Gold top, Cobalt left, Vermilion right) with compass halo & proof diagonal.
+  savantEuclid:
+    `<path class="savant-art-ground" fill="#e9dfc7" d="M0 0h48v48H0z"/>` +
+    `<circle cx="24" cy="24" r="20" fill="none" stroke="${INK}" stroke-width="0.85" stroke-dasharray="2.2 1.8" opacity="0.62"/>` +
+    `<polygon points="24,6 40,15 24,24 8,15" fill="${GOLD}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>` +
+    `<polygon points="8,15 24,24 24,42 8,33" fill="${COBALT}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>` +
+    `<polygon points="40,15 24,24 24,42 40,33" fill="${VERMILION}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>` +
+    `<line x1="8" y1="15" x2="40" y2="33" stroke="${PAPER}" stroke-width="1" stroke-dasharray="2.2 1.8"/>` +
+    `<circle cx="24" cy="24" r="2.2" fill="${PAPER}" stroke="${INK}" stroke-width="0.95"/>`,
+
+  // Francis Galton: Actual Galton Board (quincunx hopper, staggered brass pegs, bell-curve bead bins & normal curve).
+  savantGalton:
+    `<path class="savant-art-ground" fill="#e9dfc7" d="M0 0h48v48H0z"/>` +
+    `<rect x="6" y="4" width="36" height="40" rx="3" fill="${PAPER}" stroke="${INK}" stroke-width="1.3"/>` +
+    `<path d="M16 4 L21.5 10.5 L26.5 10.5 L32 4" fill="${GOLD}" fill-opacity="0.38" stroke="${INK}" stroke-width="1"/>` +
+    `<circle cx="24" cy="9" r="1.8" fill="${COBALT}"/>` +
+    `<g fill="${INK}">` +
+    `<circle cx="24" cy="14.5" r="1.15"/>` +
+    `<circle cx="19.5" cy="18.5" r="1.15"/><circle cx="28.5" cy="18.5" r="1.15"/>` +
+    `<circle cx="15" cy="22.5" r="1.15"/><circle cx="24" cy="22.5" r="1.15"/><circle cx="33" cy="22.5" r="1.15"/>` +
+    `<circle cx="11.5" cy="26.5" r="1.15"/><circle cx="19.5" cy="26.5" r="1.15"/><circle cx="28.5" cy="26.5" r="1.15"/><circle cx="36.5" cy="26.5" r="1.15"/>` +
+    `</g>` +
+    `<rect x="9" y="39" width="4" height="5" fill="${COBALT}" stroke="${INK}" stroke-width="0.65"/>` +
+    `<rect x="14.2" y="35" width="4" height="9" fill="${COBALT}" stroke="${INK}" stroke-width="0.65"/>` +
+    `<rect x="19.4" y="30" width="4" height="14" fill="${GOLD}" stroke="${INK}" stroke-width="0.65"/>` +
+    `<rect x="24.6" y="30" width="4" height="14" fill="${GOLD}" stroke="${INK}" stroke-width="0.65"/>` +
+    `<rect x="29.8" y="35" width="4" height="9" fill="${VERMILION}" stroke="${INK}" stroke-width="0.65"/>` +
+    `<rect x="35" y="39" width="4" height="5" fill="${VERMILION}" stroke="${INK}" stroke-width="0.65"/>` +
+    `<path d="M8.5 40.5 C14 39.5, 18.5 28.5, 24 28.5 C29.5 28.5, 34 39.5, 39.5 40.5" fill="none" stroke="${VERMILION}" stroke-width="1.35"/>`,
 } satisfies Record<SavantId, string>;
 
 export function hasSavantProfile(id: WorkshopItem): id is SavantId {
