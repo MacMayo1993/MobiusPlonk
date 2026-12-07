@@ -6,6 +6,24 @@ two disagree.
 
 ## 2026-12-07
 
+### Stamps become styles of art and mathematics (rules 0.36.0)
+
+Each stamp is now a school of art or mathematics and pays the way that school sees the board, reading faces, crossings, parts and neighbours instead of paying a flat amount. Prices and rarities are unchanged.
+
+- **Euclidean** (was Foil, $3): a hit pays +40 PLONKS while the PLONK has never physically crossed a rail, +20 once it has. On a gallery card: +40 per drop if no PLONK crossed a rail, +20 if one did.
+- **Surreal** (was Lacquer, $3): a plain peg reversed. A blue PLONK adds +0.40 mult and a red one +40 PLONKS. On a card it reads the last PLONK to land.
+- **Abstract** (was Gilt, $5): ×1.35 mult on a hit while the peg is bare, ×1.15 if a part is on it. On a card: ×1.25 per drop.
+- **Renaissance** (was Gold Leaf, $3): +$1 per hit, +$2 from a red PLONK. On a card it reads the last PLONK to land.
+- **Fractal** (was Echo Seal, $4): the peg's scoring repeats at half size, then at quarter size, part and all, instead of once at full size. Cash is not repeated. A ×mult is scaled by its excess over ×1, so ×1.25 repeats as ×1.125 and ×1.0625. On a card it repeats the card's first bonus the same way. Its PLONK capstone also repeats the first operation at full size.
+- **Minimalist** (was Steel, $4): ×1.3 mult at the end of a drop in which PLONKS struck a neighbouring peg but never this one (was ×1.2 for any drop that missed the peg). Its upgrade bonus reads "Minimalist pays"; the capstone pays $2 when it does. On a card: unchanged, ×1.20 if the card earned nothing of its own.
+- **Non-Euclidean** (was Annex, earlier Negative, $9): card only, a seventh gallery frame while held. The gallery holds more inside than out. Same effect.
+
+Upgrade bonuses for a stamped hit read "Styled peg hit". The ids change with the names (`foil` → `euclidean` and so on; `negative` → `nonEuclidean`); saved runs, undo snapshots, shop stock and card stamps are renamed on load. Each style has new workshop art (Euclid's two circles, an apple before a cloud, point, line and plane, a perspective arch, a Sierpinski triangle, a quiet peg grid, nested frames) and its own colour on the board.
+
+### PLONKS
+
+The score and the thing you drop are both called PLONKS. Card text, HUD, receipt, popups, tutorial, help and the Mint say “+40 PLONKS” for what they said as chips or points, and “a red PLONK” for what they called a disc, chip or coin. A negadisc is a nega-PLONK. Mult keeps its name for now. Only player-facing words change: identifiers (`addChips`, `disc`, the `chips` bin kind), save keys and CSS classes keep their old names. No rule changes.
+
 ### Renames: Annex, Curfew Lamp, Preview · Gala · Closing, Patronage
 
 Words that read as borrowed from Balatro are replaced; no rule changes. The Negative stamp is now Annex, and it looks like a new wing in patinated bronze rather than a card in inverted colours. Dusk Lamp is Curfew Lamp. A round’s three stages are Preview, Gala and Closing (were Opening, Raise and Showdown). The Salon’s Vouchers & Stamps shelf is Patronage & Stamps. Saved runs keep working: the ids behind the names (`negative`, `duskLamp`) are unchanged. `docs/divergence-notes.md` lists what still overlaps.
