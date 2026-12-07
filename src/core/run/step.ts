@@ -18,7 +18,13 @@ import { BOSS_PLAN } from '../content/bosses.ts';
 import { ECONOMY, ROUNDS, stageQuota, sealsForRound } from '../content/contract.ts';
 import { DISCS, type DiscId } from '../content/discs.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
-import { RELICS } from '../content/relics.ts';
+import {
+  RELICS,
+  cardStampBlock,
+  relicSaleValue,
+  relicPurchaseBlock,
+  type RelicId,
+} from '../content/relics.ts';
 import { STAMPS } from '../content/stamps.ts';
 import type { DropResult } from '../events.ts';
 import { defaultFacing, FACING_NAMES, turnFacing } from '../facing.ts';
@@ -71,6 +77,8 @@ export type Command =
   /** Turn a Vane Magnet 45° clockwise: free, between drops or in the workshop. */
   | { readonly type: 'turnMagnet'; readonly pegId: number }
   | { readonly type: 'cancelPlacement' }
+  | { readonly type: 'stampCard'; readonly relic: RelicId }
+  | { readonly type: 'sellRelic'; readonly relic: RelicId }
   | { readonly type: 'buyRelic'; readonly index: number }
   /** Upgrade an installed board part to the next rank (0 -> 1 -> 2 -> PLÖNKED). */
   | { readonly type: 'upgradePart'; readonly pegId: number }
@@ -156,6 +164,7 @@ function enterWorkshop(state: RunState): RunState {
 function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
   return {
     discRank: state.discRank ?? 0,
+    ...(state.cardStamps && { cardStamps: state.cardStamps }),
     relicRanks: state.relicRanks ?? {},
     loadedDisc: state.loadedDisc ?? null,
     boardMemory: state.boardMemory ?? EMPTY_BOARD,
@@ -185,7 +194,14 @@ function launch(state: RunState, stop: number): StepResult {
   const info = roundInfo(state.round, state.seed);
   const at = meterStop(stop);
   const zone = zoneAt(meterFor(state), at);
+  const quota = stageQuota(info.quota, state.round, state.stage, state.extraSockets);
   const drop = simulateDrop({
+    ...(state.relics.includes('savantGalton') && {
+      galtonRound: {
+        centerChips: state.galtonCenterChips ?? 0,
+        pointsToClear: quota - state.roundScore,
+      },
+    }),
     cabinet,
     placements: placementMap(state.placements),
     facing: facingMap(state.placements),
@@ -206,6 +222,7 @@ function launch(state: RunState, stop: number): StepResult {
     lastDrop: state.dropsLeft === 1,
     ranks: state.placements,
     stampRanks: state.stamps ?? [],
+    ...(state.cardStamps && { cardStamps: state.cardStamps }),
     relicRanks: state.relicRanks ?? {},
     discRank: state.discRank ?? 0,
     crit: zone === 'crit',
@@ -228,6 +245,7 @@ function launch(state: RunState, stop: number): StepResult {
     loadedDisc: null,
     discRank: 0,
     roundScore,
+    ...(drop.galtonCenterChips !== undefined && { galtonCenterChips: drop.galtonCenterChips }),
     dropsLeft: state.dropsLeft - 1,
     dropIndex: state.dropIndex + 1,
     cash: state.cash + drop.cashEarned,
@@ -240,13 +258,14 @@ function launch(state: RunState, stop: number): StepResult {
       cashEarned: state.stats.cashEarned + drop.cashEarned,
     },
   };
-  if (played.roundScore >= stageQuota(info.quota, state.round, state.stage, state.extraSockets)) {
+  if (played.roundScore >= quota) {
     if (state.stage === 1 || state.stage === 2) {
       const stage = state.stage === 1 ? 2 : 3;
       return {
         state: {
           ...played,
           stage,
+          galtonCenterChips: 0,
           roundScore: 0,
           dropsLeft: dropsForRound(state.relics, stage, state.relicRanks?.extraToken),
         },
@@ -385,17 +404,23 @@ export function editInstalledPeg<T extends Placement>(
   return { placements: next.sort((a, b) => a.pegId - b.pegId), from, to };
 }
 
-function place(state: RunState, pegId: number): StepResult {
+function place(state: RunState, target: number | RelicId): StepResult {
   const workshop = state.workshop;
   const pending = workshop?.pending;
   if (state.phase !== 'placing' || !workshop || !pending) return reject(state, 'Nothing to place');
   const cabinet = cabinetOf(state);
   if (pending.source === 'stamp') {
-    if (!buildPegs(cabinet)[pegId]) return reject(state, 'No peg there');
+    if (typeof target === 'string') {
+      const blocked = cardStampBlock(state.relics, state.cardStamps, target, pending.stamp);
+      if (blocked) return reject(state, blocked);
+    } else {
+      if (pending.stamp === 'negative') return reject(state, 'Negative needs a gallery card');
+      if (!buildPegs(cabinet)[target]) return reject(state, 'No peg there');
+    }
     if (pending.price > state.cash) return reject(state, 'Not enough cash');
     // One stamp per peg: a new one replaces the old.
     const stamps = stampMap(state.stamps);
-    stamps.set(pegId, pending.stamp);
+    if (typeof target === 'number') stamps.set(target, pending.stamp);
     const nextOffers =
       pending.shopIndex !== undefined && workshop.shopOffers
         ? workshop.shopOffers.map((o, i) => (i === pending.shopIndex ? null : o))
@@ -411,15 +436,19 @@ function place(state: RunState, pegId: number): StepResult {
         phase: 'workshop',
         cash: state.cash - pending.price,
         boardMemory: nextMemory,
-        stamps: [...stamps]
-          .sort((a, b) => a[0] - b[0])
-          .map(
-            ([id, stamp]) =>
-              (id !== pegId ? state.stamps?.find((p) => p.pegId === id) : undefined) ?? {
-                pegId: id,
-                stamp,
-              },
-          ),
+        ...(typeof target === 'string'
+          ? { cardStamps: { ...state.cardStamps, [target]: pending.stamp } }
+          : {
+              stamps: [...stamps]
+                .sort((a, b) => a[0] - b[0])
+                .map(
+                  ([id, stamp]) =>
+                    (id !== target ? state.stamps?.find((p) => p.pegId === id) : undefined) ?? {
+                      pegId: id,
+                      stamp,
+                    },
+                ),
+            }),
         workshop: {
           ...workshop,
           ...(nextOffers !== undefined ? { shopOffers: nextOffers } : {}),
@@ -432,6 +461,8 @@ function place(state: RunState, pegId: number): StepResult {
       },
     };
   }
+  if (typeof target !== 'number') return reject(state, 'Parts need a peg');
+  const pegId = target;
   const sockets = socketsFor(cabinet, pending.part, pegId);
   if (!sockets) return reject(state, 'That socket cannot take this part');
   if (pending.price > state.cash) return reject(state, 'Not enough cash');
@@ -524,7 +555,10 @@ export function facingName(state: RunState, pegId: number): string | null {
 export function step(state: RunState, command: Command): StepResult {
   const w = state.workshop;
   if (w?.purchases === undefined) return applyCommand(state, command);
-  const paidPlacement = command.type === 'place' && w.pending && w.pending.source !== 'draft';
+  const paidPlacement =
+    (command.type === 'place' || command.type === 'stampCard') &&
+    w.pending &&
+    w.pending.source !== 'draft';
   const buying = command.type.startsWith('buy') || paidPlacement;
   if ((buying || command.type === 'reroll') && w.purchases >= ECONOMY.paidPicks)
     return reject(state, 'Both shop picks are used');
@@ -681,6 +715,11 @@ function applyCommand(state: RunState, command: Command): StepResult {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
       const stamp = workshop.shopStamps?.[command.index];
       if (!stamp) return reject(state, 'No such stamp');
+      if (
+        stamp === 'negative' &&
+        !state.relics.some((id) => !cardStampBlock(state.relics, state.cardStamps, id, stamp))
+      )
+        return reject(state, 'Needs an eligible card');
       const price = STAMPS[stamp].price;
       if (price > state.cash) return reject(state, 'Not enough cash');
       return {
@@ -720,6 +759,13 @@ function applyCommand(state: RunState, command: Command): StepResult {
         };
       }
       if (offer.kind === 'stamp') {
+        if (
+          offer.stamp === 'negative' &&
+          !state.relics.some(
+            (id) => !cardStampBlock(state.relics, state.cardStamps, id, 'negative'),
+          )
+        )
+          return reject(state, 'Needs an eligible card');
         return {
           state: {
             ...state,
@@ -752,7 +798,8 @@ function applyCommand(state: RunState, command: Command): StepResult {
           },
         };
       }
-      if (state.relics.includes(offer.relic)) return reject(state, 'Relic already owned');
+      const blocked = relicPurchaseBlock(state.relics, offer.relic, state.cardStamps);
+      if (blocked) return reject(state, blocked);
       return {
         state: {
           ...state,
@@ -774,10 +821,33 @@ function applyCommand(state: RunState, command: Command): StepResult {
       if (state.phase !== 'placing' || !workshop) return reject(state, 'Nothing to cancel');
       return { state: { ...state, phase: 'workshop', workshop: { ...workshop, pending: null } } };
     }
+    case 'stampCard':
+      return place(state, command.relic);
+    case 'sellRelic': {
+      if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
+      const id = command.relic;
+      if (!state.relics.includes(id)) return reject(state, 'Card not owned');
+      const ranks = { ...state.relicRanks };
+      delete ranks[id];
+      const cardStamps = { ...state.cardStamps };
+      delete cardStamps[id];
+      return {
+        state: {
+          ...state,
+          cash: state.cash + relicSaleValue(id),
+          relics: state.relics.filter((owned) => owned !== id),
+          relicRanks: ranks,
+          cardStamps,
+          workshop: { ...workshop, undo: [...workshop.undo, snapshot(state, workshop)] },
+        },
+      };
+    }
     case 'buyRelic': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
       const relic = workshop.shopRelics[command.index];
       if (!relic) return reject(state, 'No such relic');
+      const blocked = relicPurchaseBlock(state.relics, relic, state.cardStamps);
+      if (blocked) return reject(state, blocked);
       const price = RELICS[relic].price;
       if (price > state.cash) return reject(state, 'Not enough cash');
       return {
@@ -825,6 +895,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
         state: {
           ...state,
           relicRanks: last.relicRanks ?? {},
+          cardStamps: last.cardStamps ?? {},
           discRank: last.discRank ?? 0,
           loadedDisc: last.loadedDisc ?? null,
           boardMemory: last.boardMemory ?? EMPTY_BOARD,
@@ -860,6 +931,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
             grounded: false,
           },
           roundScore: 0,
+          galtonCenterChips: 0,
           stage: 1,
           dropsLeft: dropsForRound(state.relics, 1, state.relicRanks?.extraToken),
           dropIndex: 0,

@@ -6,6 +6,18 @@ two disagree.
 
 ## 2026-12-06
 
+### Möbius flips and Galton’s center count (rules 0.34.0)
+
+August Möbius adds 10% of current mult per band flip, up to +20. Francis Galton keeps two generations of splits. Chips bounce independently. Escher returns carry the chip’s remaining splits. Each chip that stays in slot 3 or 4 on either row counts once across the round. On quota clearance or the last available drop, the closing drop’s mult scales by that count, with a floor of ×1. The next quota starts a fresh count.
+
+### Gallery stamps (rules 0.33.0)
+
+Loose stamps can go on a peg or an owned gallery card. Each card holds one edition. Read the card effect before striking it. Gallery editions pay left to right at settlement. Echo Seal repeats the card’s first recorded score or cash bonus, and Steel pays when the card has none. Negative is a card-only shop stamp costing $9. It opens a seventh frame while held. A full seven-card gallery must free a slot before overwriting Negative. Selling the Negative card itself closes the extra frame.
+
+### Six gallery slots (rules 0.32.0)
+
+Relics and Savants share the six frames above the board. The Shoppe pays half a card’s base price in run cash, rounded down. Selling frees its slot immediately and costs no shop pick. Undo restores its rank. Older saves retain their visible cards and receive resale cash for overflow.
+
 ### Stacking hazards and The Customs House (rules 0.31.0)
 
 The Toll tracks crossings on one rail. Wet Ink gives each marked peg two paid activations per drop. Crowd Control holds every third distinct visitor for one second. The Shutter closes a catcher to extra triggers until a chip physically lands there. Counterweight pairs two pans and tips on three net hits. The Customs House pairs a Toll with a Counterweight. Board markings show the live charges, and hazards cast a slightly wider pool of their own light than installed parts.

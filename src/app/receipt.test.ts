@@ -110,6 +110,19 @@ describe('drop receipt', () => {
     expect(mint.cash).toBe(contactCash - leaf.cash);
   });
 
+  it('keeps actual catcher scores apart from disc landing bonuses', () => {
+    for (const special of ['loadedDie', 'carbonCopy'] as const) {
+      const drop = simulateDrop({ ...input(1), special });
+      const landing = drop.ledger.find((e) => e.kind === 'bin' && e.discId === 0)!;
+      if (landing.kind !== 'bin') throw Error('Expected a landing');
+      const [catcher, disc] = sharesOf(landing, partAt);
+      expect(catcher!.source.id).toBe('bins');
+      expect(catcher!.ops).toEqual(landing.ops.slice(0, landing.binOps));
+      expect(disc!.source.id).toBe('disc:' + special);
+      expect(disc!.ops.length).toBeGreaterThan(0);
+    }
+  });
+
   it('describes an event in words, and flags multipliers', () => {
     expect(
       opsText(

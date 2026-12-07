@@ -14,7 +14,10 @@ import {
   AIM,
   createRng,
   GALLERY_SLOTS,
+  cardStampBlock,
+  CARD_STAMP_EFFECT,
   RELIC_IDS,
+  relicSaleValue,
   SAVANT_IDS,
   chuteX,
   editInstalledPeg,
@@ -283,15 +286,63 @@ function main(): void {
   });
   const openVitrineCard = (id: RelicId): void => {
     const def = RELICS[id] as RelicDef;
+    const edition = mode === 'game' ? shown?.cardStamps?.[id] : undefined;
+    const inspect = (body: HTMLElement): void => {
+      if (mode === 'game' && id === 'savantGalton' && shown?.phase === 'aiming')
+        body.append(
+          el(
+            'p',
+            'item-description',
+            `Center landings this round · ${shown.galtonCenterChips ?? 0}`,
+          ),
+        );
+      if (edition)
+        body.append(
+          el('p', 'item-description', STAMPS[edition].name + ' · ' + CARD_STAMP_EFFECT[edition]),
+        );
+      const pending = shown?.workshop?.pending;
+      if (mode === 'game' && shown?.phase === 'placing' && pending?.source === 'stamp') {
+        const stamp = pending.stamp;
+        const reason = cardStampBlock(shown.relics, shown.cardStamps, id, stamp);
+        body.append(el('p', 'item-description', CARD_STAMP_EFFECT[stamp]));
+        const strike = button(
+          reason ??
+            `${edition ? 'Replace with' : 'Apply'} ${STAMPS[stamp].name} · ${money(pending.price)}`,
+          'btn btn-primary',
+          () => {
+            if (command({ type: 'stampCard', relic: id }, 'place')) {
+              modal.close();
+              vitrine.pulse(id);
+            }
+          },
+        );
+        strike.disabled = Boolean(reason);
+        body.append(strike);
+      }
+      if (
+        mode === 'game' &&
+        playing === 'none' &&
+        shown?.phase === 'workshop' &&
+        shown.relics.includes(id)
+      ) {
+        const payout = money(relicSaleValue(id));
+        const sell = button(`Sell · ${payout}`, 'btn btn-danger gallery-sell', () => {
+          if (command({ type: 'sellRelic', relic: id }, 'buy')) modal.close();
+        });
+        sell.setAttribute('aria-label', `Sell ${def.name} for ${payout}`);
+        body.append(sell);
+      }
+      const modal = modals.open({ title: def.name, className: 'modal-small', body });
+    };
     if (hasSavantProfile(id)) {
       const profile = savantProfile(id);
       profile.classList.add('modal-body');
-      modals.open({ title: def.name, className: 'modal-small', body: profile });
+      inspect(profile);
       return;
     }
     const body = document.createElement('div');
     body.className = 'vitrine-inspect';
-    const face = relicShopFace(id);
+    const face = relicShopFace(id, edition);
     const copy = document.createElement('div');
     copy.className = 'vitrine-inspect-copy';
     const classification = document.createElement('span');
@@ -320,7 +371,7 @@ function main(): void {
     desc.textContent = def.summary;
     copy.append(desc);
     body.append(face, copy);
-    modals.open({ title: def.name, className: 'modal-small', body });
+    inspect(body);
   };
   const vitrine = createGalleryVitrine(cabinet, frame, (id) => {
     if (mode === 'mint' || modals.isOpen()) return;
@@ -726,9 +777,17 @@ function main(): void {
   };
   /** Pegs the item would take if placed on `pegId`; a stamp takes any one peg. */
   const socketsOf = (item: Placing, pegId: number): number[] | null =>
-    item.part ? socketsFor(cabinet, item.part, pegId) : pegs[pegId] ? [pegId] : null;
+    item.part
+      ? socketsFor(cabinet, item.part, pegId)
+      : item.stamp !== 'negative' && pegs[pegId]
+        ? [pegId]
+        : null;
   const candidatesOf = (item: Placing): number[] =>
-    item.part ? candidateSockets(cabinet, item.part) : pegs.map((peg) => peg.id);
+    item.part
+      ? candidateSockets(cabinet, item.part)
+      : item.stamp === 'negative'
+        ? []
+        : pegs.map((peg) => peg.id);
   const shownStamps = (): Map<number, StampId> =>
     mode === 'game' && shown ? stampMap(shown.stamps) : new Map();
 
@@ -835,8 +894,12 @@ function main(): void {
     hopper.root.visible = mode === 'mint' && !mintPendingPack;
     vitrine.root.visible =
       (mode === 'menu' && !guide) ||
-      (mode === 'game' && (shown?.phase === 'aiming' || shown?.phase === 'placing'));
-    vitrine.setRelics(mode === 'menu' ? titleGallery : (shown?.relics ?? []));
+      (mode === 'game' &&
+        (shown?.phase === 'aiming' || shown?.phase === 'workshop' || shown?.phase === 'placing'));
+    vitrine.setRelics(
+      mode === 'menu' ? titleGallery : (shown?.relics ?? []),
+      mode === 'game' ? shown?.cardStamps : undefined,
+    );
     stage.setHeadroom(hopper.root.visible || vitrine.root.visible ? HOPPER_HEIGHT : 0);
     view.showMintChute(hopper.root.visible);
     if (mode === 'mint') {
@@ -902,7 +965,14 @@ function main(): void {
           : 1,
     );
     app.dataset.screen = mode;
-    boardZoom.show(mode !== 'menu');
+    boardZoom.show(
+      mode !== 'menu' &&
+        !(
+          mode === 'game' &&
+          (shown?.phase === 'workshop' || shown?.workshop?.pending?.source === 'stamp') &&
+          playing !== 'run'
+        ),
+    );
     // In a Contract, the sleek drop meter docks directly beneath Chips × Mult = Payout inside
     // the condensed top Glass Bridge. In the Mint, the 3D hopper's numbered slots on the cabinet
     // are tapped directly instead of showing a duplicate 1–6 bar.
@@ -1598,6 +1668,11 @@ function main(): void {
   });
   board.addEventListener('click', (event) => {
     if (!placingItem() || modals.isOpen()) return;
+    const card = vitrine.relicAt(event);
+    if (card && placingItem()?.stamp) {
+      openVitrineCard(card);
+      return;
+    }
     const id = pegAt(event as PointerEvent);
     if (id === null) return;
     // A mouse previews on hover, so its click places. A tap selects first, showing the preview;
@@ -1777,7 +1852,7 @@ function main(): void {
             sound.event(event);
             return director.mintCross(event, finish);
           }
-          director.onEvent(event);
+          director.onEvent(event, TIER_FINISHES[finish]!.colour);
           if (event.kind === 'bin') {
             landingColour = ring[event.face] ?? ring[0]!;
             landingAt.set(at, view.binPosition(event.row, event.bin));

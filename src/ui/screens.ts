@@ -12,6 +12,7 @@ import {
   RELIC_IDS,
   RELICS,
   STAMP_IDS,
+  CARD_STAMP_EFFECT,
   STAMPS,
   ROUNDS,
   type HazardId,
@@ -343,7 +344,15 @@ export function helpBody(colours: CodexColours): HTMLElement {
               'codex-intro',
               'Stamps are struck onto pegs in the workshop shop. One per peg; they stay when parts change, and sleep under a hazard.',
             ),
-            ...STAMP_IDS.map((id) => catalogItem(id, STAMPS[id])),
+            ...STAMP_IDS.map((id) =>
+              catalogItem(id, {
+                ...STAMPS[id],
+                summary:
+                  id === 'negative'
+                    ? CARD_STAMP_EFFECT[id]
+                    : `Peg: ${STAMPS[id].summary} Card: ${CARD_STAMP_EFFECT[id]}`,
+              }),
+            ),
           );
           return list;
         },

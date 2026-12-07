@@ -45,6 +45,109 @@ function clearedRoundOne(): RunState {
   throw new Error('No seed cleared round one');
 }
 
+it('saves Galton center landings between launches and resets the count at the next quota', () => {
+  const state: RunState = {
+    ...startContract(13),
+    round: 10,
+    relics: ['savantGalton'],
+    placements: [],
+    galtonCenterChips: 2,
+  };
+  const first = step(state, plain(state));
+  expect(first.outcome).toBe('continue');
+  const count = first.drop!.ledger.filter(
+    (e) => e.kind === 'bin' && (e.bin === 2 || e.bin === 3),
+  ).length;
+  const resumed = decodeRun(encodeRun(first.state))!;
+  expect(resumed.galtonCenterChips).toBe(2 + count);
+  const closing = {
+    ...resumed,
+    roundScore: stageQuota(roundInfo(10, 13).quota, 10, 1, state.extraSockets) - 1,
+  };
+  const second = step(closing, plain(closing));
+  expect(second.outcome).toBe('stage');
+  expect(second.state.galtonCenterChips).toBe(0);
+  expect(
+    second.drop!.ledger.filter((e) => e.kind === 'relic' && e.relic === 'savantGalton'),
+  ).toHaveLength(1);
+});
+
+describe('the six gallery slots', () => {
+  const cards = [
+    'savantMiro',
+    'brassResonance',
+    'extraToken',
+    'savantDali',
+    'steadyHand',
+    'savantEuclid',
+  ] as const;
+  function full(): RunState {
+    const base = clearedRoundOne();
+    return {
+      ...base,
+      cash: 90,
+      relics: cards,
+      relicRanks: { brassResonance: 2 },
+      workshop: {
+        ...base.workshop!,
+        purchases: 0,
+        shopOffers: [{ kind: 'relic', relic: 'savantGalton' }],
+        shopRelics: ['savantGalton'],
+      },
+    };
+  }
+  it.each(['buyShopOffer', 'buyRelic'] as const)(
+    'requires a free slot through %s and undoes sale and replacement separately',
+    (type) => {
+      const state = full();
+      const buy = { type, index: 0 };
+      expect(step(state, buy)).toMatchObject({ state, rejected: 'Gallery full' });
+      const sold = run(state, { type: 'sellRelic', relic: 'brassResonance' });
+      expect(sold.cash).toBe(93);
+      expect(sold.relicRanks?.brassResonance).toBeUndefined();
+      expect(sold.workshop?.purchases).toBe(0);
+      expect(step(sold, { type: 'sellRelic', relic: 'brassResonance' }).state).toBe(sold);
+      const next = run(sold, buy);
+      expect(next.relics).toEqual([
+        ...cards.filter((id) => id !== 'brassResonance'),
+        'savantGalton',
+      ]);
+      const restored = run(decodeRun(encodeRun(next))!, { type: 'undo' }, { type: 'undo' });
+      expect(restored.relics).toEqual(cards);
+      expect(restored.cash).toBe(state.cash);
+      expect(restored.relicRanks).toEqual(state.relicRanks);
+    },
+  );
+  it('credits a Savant sale only in the shop, even after both picks are used', () => {
+    const state = full();
+    const sell = { type: 'sellRelic', relic: 'savantEuclid' } as const;
+    const complete = { ...state, workshop: { ...state.workshop!, purchases: 2 } };
+    const sold = run(complete, sell);
+    expect(sold.cash).toBe(complete.cash + Math.floor(RELICS.savantEuclid.price / 2));
+    expect(sold.workshop?.purchases).toBe(2);
+    const aiming = run(state, { type: 'leaveWorkshop' });
+    expect(step(aiming, sell).state).toBe(aiming);
+  });
+  it('credits previously hidden cards once, including when an older shop action is undone', () => {
+    const state = full();
+    const oversized: RunState = {
+      ...state,
+      relics: [...cards, 'savantGalton'],
+      relicRanks: { ...state.relicRanks, savantGalton: 3 },
+    };
+    const saved = run(oversized, { type: 'sellRelic', relic: 'steadyHand' });
+    const restored = run(decodeRun(encodeRun(saved))!, { type: 'undo' });
+    const refund = Math.floor(RELICS.savantGalton.price / 2);
+    expect(restored.relics).toEqual(cards);
+    expect(restored.cash).toBe(90 + refund);
+    expect(restored.relicRanks).toEqual(state.relicRanks);
+    const aiming: RunState = { ...oversized, phase: 'aiming', workshop: null };
+    const loaded = decodeRun(encodeRun(aiming))!;
+    expect(loaded.relics).toEqual(cards);
+    expect(decodeRun(encodeRun(loaded))?.cash).toBe(90 + refund);
+  });
+});
+
 describe('editing installed pegs', () => {
   it('moves charge and rank with a part, leaves the stamp on the socket, and supports undo', () => {
     const base = clearedRoundOne();

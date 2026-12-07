@@ -11,7 +11,7 @@ import { ECONOMY } from '../content/contract.ts';
 import { DISCS } from '../content/discs.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
-import { RELICS, type RelicId } from '../content/relics.ts';
+import { galleryCapacity, RELICS, relicSaleValue, type RelicId } from '../content/relics.ts';
 import { RULES_VERSION, TALLY_CAP } from '../content/rules.ts';
 import { STAMPS, type StampId } from '../content/stamps.ts';
 import { isFacing } from '../facing.ts';
@@ -77,6 +77,33 @@ export function decodeRewardEarned(
 export const decodeMintBrassEarned = (text: string | null): number =>
   decodeRewardEarned(text, 'mintBrassEarned');
 
+/** Older shops could sell cards beyond the visible frames. Credit their resale value once. */
+function fitGallery<T extends Pick<RunState, 'cash' | 'relics' | 'relicRanks' | 'cardStamps'>>(
+  state: T,
+): T {
+  const kept = new Set<RelicId>();
+  let refund = 0;
+  for (const id of state.relics) {
+    if (kept.size < galleryCapacity(state.cardStamps) && !kept.has(id)) kept.add(id);
+    else refund += relicSaleValue(id);
+  }
+  if (kept.size === state.relics.length) return state;
+  const ranks = { ...state.relicRanks };
+  const stamps = { ...state.cardStamps };
+  for (const id of state.relics)
+    if (!kept.has(id)) {
+      delete ranks[id];
+      delete stamps[id];
+    }
+  return {
+    ...state,
+    relics: [...kept],
+    cash: state.cash + refund,
+    relicRanks: ranks,
+    ...(state.cardStamps && { cardStamps: stamps }),
+  };
+}
+
 /** The run in `text`, or null if it is not a save this version can continue. */
 export function decodeRun(text: string): RunState | null {
   let file: unknown;
@@ -101,7 +128,12 @@ export function decodeRun(text: string): RunState | null {
   const pegCount = buildPegs(cabinet).length;
   const slabOk = (s: unknown) => isCount(s) && s < cabinet.bins.length * 2;
   const stampOk = (s: unknown): boolean =>
-    isRecord(s) && isCount(s.pegId) && s.pegId < pegCount && isStamp(s.stamp) && validRank(s.rank);
+    isRecord(s) &&
+    isCount(s.pegId) &&
+    s.pegId < pegCount &&
+    s.stamp !== 'negative' &&
+    isStamp(s.stamp) &&
+    validRank(s.rank);
   const newFieldsOk = (value: Record<string, unknown>) => {
     if (
       value.loadedDisc != null &&
@@ -114,6 +146,16 @@ export function decodeRun(text: string): RunState | null {
       (value.relicRanks !== undefined &&
         (!isRecord(value.relicRanks) ||
           !Object.entries(value.relicRanks).every(([id, r]) => isRelic(id) && validRank(r))))
+    )
+      return false;
+    if (
+      value.cardStamps !== undefined &&
+      (!isRecord(value.cardStamps) ||
+        Object.values(value.cardStamps).filter((s) => s === 'negative').length > 1 ||
+        !Object.entries(value.cardStamps).every(
+          ([id, s]) =>
+            isRelic(id) && Array.isArray(value.relics) && value.relics.includes(id) && isStamp(s),
+        ))
     )
       return false;
     if (value.stamps !== undefined && !everyIs(value.stamps, stampOk)) return false;
@@ -173,6 +215,11 @@ export function decodeRun(text: string): RunState | null {
   if (run.stage !== undefined && run.stage !== 1 && run.stage !== 2 && run.stage !== 3) return null;
   if (run.extraSockets !== undefined && (!isCount(run.extraSockets) || run.extraSockets > pegCount))
     return null;
+  if (
+    run.galtonCenterChips !== undefined &&
+    (!isCount(run.galtonCenterChips) || !Number.isSafeInteger(run.galtonCenterChips))
+  )
+    return null;
   const picksOk = (n: unknown) => n === undefined || (isCount(n) && n <= ECONOMY.paidPicks);
   const counts = ['seed', 'round', 'roundScore', 'dropsLeft', 'dropIndex', 'cash', 'roundsCleared'];
   if (!counts.every((key) => isCount(run[key]))) return null;
@@ -201,14 +248,16 @@ export function decodeRun(text: string): RunState | null {
   const workshop = run.workshop;
   const roundOffset = file.schema === 1 && run.won ? ADDED_CONTRACT_ROUNDS : 0;
   run.round = (run.round as number) + roundOffset;
-  if (!inWorkshop) return workshop === null ? (run as unknown as RunState) : null;
+  if (!inWorkshop) return workshop === null ? fitGallery(run as unknown as RunState) : null;
   if (!isRecord(workshop)) return null;
   const isDisc = (value: unknown): boolean =>
     typeof value === 'string' && Object.hasOwn(DISCS, value);
   const offerOk = (o: unknown): boolean =>
     o === null ||
     (isRecord(o) &&
-      ((o.kind === 'part' && isPart(o.part) && (o.stamp === undefined || isStamp(o.stamp))) ||
+      ((o.kind === 'part' &&
+        isPart(o.part) &&
+        (o.stamp === undefined || (o.stamp !== 'negative' && isStamp(o.stamp)))) ||
         (o.kind === 'relic' && isRelic(o.relic)) ||
         (o.kind === 'disc' && isDisc(o.disc)) ||
         (o.kind === 'stamp' && isStamp(o.stamp))));
@@ -222,7 +271,8 @@ export function decodeRun(text: string): RunState | null {
         ? isStamp(pending.stamp) && isCount(pending.index)
         : (pending.source === 'draft' || pending.source === 'shop') &&
           isPart(pending.part) &&
-          (pending.stamp === undefined || isStamp(pending.stamp))));
+          (pending.stamp === undefined ||
+            (pending.stamp !== 'negative' && isStamp(pending.stamp)))));
   if ((run.phase === 'placing') !== (pending !== null)) return null;
   // Undo copies a snapshot straight back into the run, so each one must be a valid workshop.
   const snapshotOk = (snapshot: unknown): boolean =>
@@ -252,5 +302,6 @@ export function decodeRun(text: string): RunState | null {
     everyIs(workshop.undo, snapshotOk);
   if (!ok) return null;
   workshop.nextRound = (workshop.nextRound as number) + roundOffset;
-  return run as unknown as RunState;
+  const state = fitGallery(run as unknown as RunState);
+  return { ...state, workshop: { ...state.workshop!, undo: state.workshop!.undo.map(fitGallery) } };
 }

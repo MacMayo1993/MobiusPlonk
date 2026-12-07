@@ -142,6 +142,107 @@ describe('stamps in a run', () => {
     return { ...won.state, cash: 40 };
   };
 
+  it('fits Negative to a held card, reveals precisely one slot, and restores it on undo', () => {
+    const base = workshop();
+    const state: RunState = {
+      ...base,
+      relics: [
+        'savantMiro',
+        'brassResonance',
+        'fullHouse',
+        'extraToken',
+        'twinHopper',
+        'steadyHand',
+      ],
+      workshop: {
+        ...base.workshop!,
+        purchases: 0,
+        shopOffers: [
+          { kind: 'stamp', stamp: 'negative' },
+          { kind: 'relic', relic: 'savantEuclid' },
+          { kind: 'stamp', stamp: 'negative' },
+        ],
+      },
+    };
+    const buy = (s: RunState, index: number) => step(s, { type: 'buyShopOffer', index });
+    expect(buy(state, 1).rejected).toBe('Gallery full');
+    const placing = buy(state, 0).state;
+    expect(step(placing, { type: 'place', pegId: 0 }).state).toBe(placing);
+    expect(step(placing, { type: 'stampCard', relic: 'savantGalton' }).state).toBe(placing);
+    const stamped = step(placing, { type: 'stampCard', relic: 'savantMiro' }).state;
+    expect(stamped.cash).toBe(state.cash - STAMPS.negative.price);
+    expect(stamped.workshop?.purchases).toBe(1);
+    expect(buy(stamped, 2).rejected).toBeTruthy();
+    const seven = buy(stamped, 1).state;
+    expect(seven.relics).toHaveLength(7);
+    const saved = decodeRun(encodeRun(seven))!;
+    expect(saved.cardStamps).toEqual({ savantMiro: 'negative' });
+    expect(saved.relics).toEqual(seven.relics);
+    const shelf: RunState = {
+      ...saved,
+      workshop: {
+        ...saved.workshop!,
+        purchases: 0,
+        shopOffers: [
+          { kind: 'stamp', stamp: 'foil' },
+          { kind: 'relic', relic: 'savantGalton' },
+        ],
+      },
+    };
+    expect(buy(shelf, 1).rejected).toBe('Gallery full');
+    const foil = buy(shelf, 0).state;
+    expect(step(foil, { type: 'stampCard', relic: 'savantMiro' }).state).toBe(foil);
+    const sold = step(shelf, { type: 'sellRelic', relic: 'savantMiro' }).state;
+    expect(sold.cardStamps).toEqual({});
+    expect(sold.relics).toHaveLength(6);
+    expect(buy(sold, 1).rejected).toBe('Gallery full');
+    expect(step(sold, { type: 'undo' }).state.cardStamps).toEqual(stamped.cardStamps);
+    const undone = step(step(saved, { type: 'undo' }).state, { type: 'undo' }).state;
+    expect(undone.relics).toEqual(state.relics);
+    expect(undone.cash).toBe(state.cash);
+    expect(undone.cardStamps).toEqual({});
+  });
+  it('settles card stamps in gallery order and attributes the score to the stamped card', () => {
+    const drop = simulateDrop({
+      cabinet,
+      placements: new Map(),
+      seed: 2,
+      x: target.x,
+      relics: [
+        'steadyHand',
+        'fullHouse',
+        'savantMiro',
+        'extraToken',
+        'twinHopper',
+        'brassResonance',
+      ],
+      cardStamps: {
+        steadyHand: 'foil',
+        fullHouse: 'lacquer',
+        savantMiro: 'gilt',
+        extraToken: 'goldLeaf',
+        twinHopper: 'steel',
+        brassResonance: 'echoSeal',
+      },
+    });
+    const payouts = events(drop, 'relic').filter((e) => e.cardStamp);
+    expect(payouts.map((e) => e.cardStamp)).toEqual([
+      'foil',
+      'lacquer',
+      'gilt',
+      'goldLeaf',
+      'steel',
+      'echoSeal',
+    ]);
+    expect(payouts[0]?.ops).toEqual([{ kind: 'addChips', chips: 30 }]);
+    expect(payouts[1]?.ops).toEqual([{ kind: 'addMult', milli: 400 }]);
+    expect(payouts[2]?.ops).toEqual([{ kind: 'mulMult', factorMilli: 1250 }]);
+    expect(payouts[3]?.cash).toBe(1);
+    expect(payouts[4]?.ops).toEqual([{ kind: 'mulMult', factorMilli: 1200 }]);
+    expect(payouts[5]?.ops).toEqual(
+      events(drop, 'relic').find((e) => e.relic === 'brassResonance' && !e.cardStamp)?.ops,
+    );
+  });
   it('the shop offers two different stamps, and stocking them changes no relic or part', () => {
     for (let seed = 0; seed < 50; seed++) {
       const stock = shopStock(seed, 3, 0, []);

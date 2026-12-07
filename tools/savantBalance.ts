@@ -11,6 +11,8 @@ import {
   roundInfo,
   SAVANT_IDS,
   shopOfferPrice,
+  relicPurchaseBlock,
+  GALLERY_SLOTS,
   socketsFor,
   stageQuota,
   startContract,
@@ -104,7 +106,11 @@ function shop(run: RunState, savants: boolean): RunState {
   // Same budget: at most one affordable offered relic, never reroll. Savant-first falls back to standard.
   const offers = shelf.shopOffers ?? [];
   const affordable = offers.flatMap((o, i) =>
-    o?.kind === 'relic' && shopOfferPrice(o) <= run.cash ? [{ i, id: o.relic }] : [],
+    o?.kind === 'relic' &&
+    !relicPurchaseBlock(run.relics, o.relic, run.cardStamps) &&
+    shopOfferPrice(o) <= run.cash
+      ? [{ i, id: o.relic }]
+      : [],
   );
   const choice =
     (savants ? affordable.find((o) => ids.includes(o.id)) : undefined) ??
@@ -191,7 +197,7 @@ const pairs = ids.flatMap((id, i) => ids.slice(i + 1).map((other) => [id, other]
 const sixes = pairs.map((omitted) => ids.filter((id) => !omitted.includes(id)));
 const squads: RelicId[][] =
   mode === 'shots'
-    ? [[], ...ids.map((id) => [id]), ...pairs, ...sixes, ids]
+    ? [[], ...ids.map((id) => [id]), ...pairs, ...sixes]
     : [
         [],
         ...ids.map((id) => [id]),
@@ -200,7 +206,6 @@ const squads: RelicId[][] =
         ['savantMiro', 'savantGalton'],
         ['savantGalton', 'savantEscher', 'savantMobius'],
         original,
-        ids,
       ];
 console.log(
   'seed,squad,firstPay,firstQuota,crit,discs,crossings,drops,total,best,capped,ceiling,cleared,won,entering10,savants',
@@ -209,7 +214,7 @@ for (let seed = start; seed < start + n; seed++) {
   if (mode === 'runs') {
     trial(seed, 'Standard-only', []);
     for (const limit of [1, 2, 3]) trial(seed, 'Limit-' + limit, [], limit);
-    trial(seed, 'Savant-first', [], ids.length);
+    trial(seed, 'Savant-first', [], GALLERY_SLOTS);
   } else
     for (const squad of squads)
       trial(seed, squad.map((id) => id.replace('savant', '')).join('+') || 'None', squad);

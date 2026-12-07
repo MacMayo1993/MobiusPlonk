@@ -143,7 +143,7 @@ export const CARD_BONUSES = {
   chorusEffect: ['mult', 80, 'Chorus contact'],
   sympatheticBins: ['mult', 150, 'Sympathetic bin fires'],
 } as const satisfies Record<
-  Exclude<Ability, PartId | `savant${string}`>,
+  Exclude<Ability, PartId | `savant${string}` | 'negative'>,
   readonly [Bonus, number, string]
 >;
 

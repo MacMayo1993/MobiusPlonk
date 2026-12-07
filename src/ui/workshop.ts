@@ -1,5 +1,6 @@
 import {
   itemRarity,
+  STAMPS,
   RARITY_LABEL,
   RELICS,
   type RelicDef,
@@ -60,6 +61,8 @@ export interface UpgradeCardModel {
 }
 
 export interface WorkshopModel {
+  readonly ownedCards: number;
+  readonly gallerySlots: number;
   readonly heading: string;
   readonly brief: string;
   readonly pay: number;
@@ -168,15 +171,22 @@ function fillCardFront(front: HTMLElement, model: FaceModel, priceBadge?: HTMLEl
 }
 
 /** A display copy of the workshop face for the cabinet slots and their inspection dialog. */
-export function relicShopFace(id: RelicId): HTMLElement {
+export function relicShopFace(id: RelicId, stamp?: StampId): HTMLElement {
   const def: RelicDef = RELICS[id];
   const rarity = itemRarity('relic', id);
   const card = el(
     'span',
-    `card card-relic is-joker rarity-${rarity}` + (def.tier === 'savant' ? ' card-savant' : ''),
+    `card card-relic is-joker rarity-${rarity}` +
+      (def.tier === 'savant' ? ' card-savant' : '') +
+      (stamp ? ` has-edition edition-${stamp}` : ''),
   );
   const front = el('span', 'card-face card-front');
-  fillCardFront(front, { ...def, id, kind: 'relic' });
+  fillCardFront(front, {
+    ...def,
+    id,
+    kind: 'relic',
+    ...(stamp ? { edition: stamp, editionName: STAMPS[stamp].name } : {}),
+  });
   card.append(front);
   return card;
 }
@@ -457,6 +467,7 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
       );
     }
     select.value = placing.selected === null ? '' : String(placing.selected);
+    select.hidden = place.hidden = placing.sockets.length === 0;
     place.disabled = placing.selected === null;
   };
 
@@ -469,7 +480,10 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
       model = next;
       levelHeading.textContent = next.heading;
       targets.textContent = next.brief;
-      shopTitle.replaceChildren('For sale');
+      shopTitle.replaceChildren(
+        'For sale',
+        el('span', '', `Gallery ${next.ownedCards}/${next.gallerySlots}`),
+      );
       if (next.picksLeft !== null) shopTitle.append(el('span', '', `${next.picksLeft} left`));
       cashDisplay.textContent = money(next.cash);
       draftTitle.replaceChildren(

@@ -96,6 +96,7 @@ export interface CabinetView {
   setHazards(hazards: ReadonlyMap<number, HazardId>): void;
   /** Stamped pegs: a washer in the stamp's metal round each one's foot. */
   setStamps(stamps: ReadonlyMap<number, StampId>): void;
+  strikeStamp(pegId: number): void;
   /**
    * Light a peg up: it glows white-hot in its colour and a ripple runs out from it. Strength 1
    * is a plain direct hit. `knock` is where a blow came from (the disc): the peg rocks away from
@@ -837,7 +838,7 @@ export function createCabinetView(
         radius: len(HAZARDS.rift.params.fieldRadius),
       };
     }
-    if (hazard) return { kind: 'hazard', colour: HAZARD_COLORS[hazard], radius: capRadius * 1.9 };
+    if (hazard) return { kind: 'hazard', colour: HAZARD_COLORS[hazard], radius: capRadius * 3.2 };
     return null;
   };
   const pegHeat = new Float32Array(pegs.length);
@@ -1053,10 +1054,8 @@ export function createCabinetView(
         : PARTS[part].rarity === 'uncommon'
           ? 0.7
           : 0.64
-      : hazard
-        ? 0.92
-        : 0;
-    const halo = part || hazard ? restHalo + 0.2 * Math.sqrt(heat) : 0;
+      : 0;
+    const halo = part ? restHalo + 0.2 * Math.sqrt(heat) : 0;
     matrix.compose(
       toWorld(pegs[id]!.x, pegs[id]!.y, 0.012),
       quaternion,
@@ -1719,6 +1718,9 @@ export function createCabinetView(
       }
       openSockets.instanceMatrix.needsUpdate = true;
       replacementSockets.instanceMatrix.needsUpdate = true;
+    },
+    strikeStamp(id) {
+      if (!options.prefs.reducedMotion) sealRings.strike(id);
     },
     setStamps(next) {
       sealRings.set(next);

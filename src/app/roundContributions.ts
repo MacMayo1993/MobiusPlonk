@@ -14,6 +14,7 @@ export interface Contribution extends Source {
   multMilli: number;
   cash: number;
   points: number;
+  biggestBin?: { row: 'top' | 'bottom'; slot: number; before: number; after: number };
 }
 export interface RoundContributions {
   section: string;
@@ -44,6 +45,12 @@ export function resumeContributions(saved: unknown, run: RunState): RoundContrib
           typeof r.id === 'string' &&
           typeof r.label === 'string' &&
           typeof r.colour === 'string' &&
+          (r.biggestBin === undefined ||
+            (r.biggestBin &&
+              ['top', 'bottom'].includes(r.biggestBin.row) &&
+              [r.biggestBin.slot, r.biggestBin.before, r.biggestBin.after].every(
+                Number.isSafeInteger,
+              ))) &&
           [r.hits, r.chips, r.multMilli, r.cash, r.points].every(Number.isFinite),
       ) &&
       s.rows.reduce((n, r) => n + r.points, 0) === s.score
@@ -82,6 +89,14 @@ export function roundContributions(
       const row = rowFor(share.source);
       const next = applyOps(tally, share.ops);
       const points = settle(next).raw;
+      if (
+        event.kind === 'bin' &&
+        share.source.id === 'bins' &&
+        points !== raw &&
+        (!row.biggestBin ||
+          Math.abs(points - raw) > Math.abs(row.biggestBin.after - row.biggestBin.before))
+      )
+        row.biggestBin = { row: event.row, slot: event.bin + 1, before: raw, after: points };
       row.hits++;
       row.chips += next.chips - tally.chips;
       row.multMilli += next.multMilli - tally.multMilli;

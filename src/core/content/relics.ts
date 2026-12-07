@@ -3,6 +3,7 @@
  * Data only; the rules engine applies them. Multipliers are in thousandths.
  */
 
+import type { StampId } from './stamps.ts';
 import type { Rarity } from './parts.ts';
 
 export interface RelicDef {
@@ -243,11 +244,11 @@ export const RELICS = {
     price: 11,
     tier: 'savant',
     style: 'Topology',
-    shortPerk: 'Every flip doubles (×2) score',
-    callout: '×2 FLIP!',
+    shortPerk: 'Flips raise mult by 10% (max +20)',
+    callout: '+10% MULT',
     era: '1790–1868',
-    summary: 'TOPOLOGY: Every time a chip flips on the band, double (×2) its chips and mult.',
-    params: { maxChipsAdd: 100000, maxMultAddMilli: 20000 },
+    summary: 'Each band flip adds 10% of your current mult, up to +20 mult per flip.',
+    params: { growthMilli: 100, maxMultAddMilli: 20000 },
   },
   savantEuclid: {
     name: 'Euclid',
@@ -266,16 +267,48 @@ export const RELICS = {
     price: 10,
     tier: 'savant',
     style: 'Probability',
-    shortPerk: 'Forks twice; reuniting chips stack',
-    callout: 'BOTH WAYS!',
+    shortPerk: 'Forks twice. Center landings build round-end mult.',
+    callout: 'CENTER COUNT',
     era: '1822–1911',
     summary:
-      'PROBABILITY: At the first two peg rows, take both bounces. Chips that reunite fuse and score once per chip in the stack.',
-    params: { generations: 2, maxStack: 8 },
+      'Chips fork twice. Count landings in slots 3 and 4, top and bottom, across the round. Multiply the closing drop’s mult by that count (minimum ×1).',
+    params: { generations: 2, firstSlot: 3, lastSlot: 4 },
   },
 } as const satisfies Record<string, RelicDef>;
 
 export type RelicId = keyof typeof RELICS;
+
+export function relicSaleValue(id: RelicId): number {
+  return Math.floor(RELICS[id].price / 2);
+}
+
+export type CardStamps = Partial<Record<RelicId, StampId>>;
+export function galleryCapacity(stamps: CardStamps = {}): number {
+  return GALLERY_SLOTS + Number(Object.values(stamps).includes('negative'));
+}
+export function cardStampBlock(
+  owned: readonly RelicId[],
+  stamps: CardStamps = {},
+  id: RelicId,
+  stamp: StampId,
+): string | undefined {
+  if (!owned.includes(id)) return 'Card not owned';
+  if (stamps[id] === stamp) return 'Already stamped';
+  if (stamp === 'negative' && galleryCapacity(stamps) > GALLERY_SLOTS)
+    return 'Negative already fitted';
+  if (stamps[id] === 'negative' && owned.length > GALLERY_SLOTS)
+    return 'Sell a card before replacing Negative';
+  return undefined;
+}
+export function relicPurchaseBlock(
+  owned: readonly RelicId[],
+  id: RelicId,
+  stamps?: CardStamps,
+): string | undefined {
+  if (owned.includes(id)) return 'Already owned';
+  if (owned.length >= galleryCapacity(stamps)) return 'Gallery full';
+  return undefined;
+}
 
 export const ALL_RELIC_IDS = Object.keys(RELICS) as RelicId[];
 

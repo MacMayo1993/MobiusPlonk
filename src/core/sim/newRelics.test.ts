@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  mulMilli,
+  START_TALLY,
   buildPegs,
   chuteX,
   EMPTY_BOARD,
@@ -222,27 +224,80 @@ describe('new relics', () => {
     expect(proved).toBe(true);
   });
 
-  it('Francis Galton branches into up to 4 chips and fuses colliding same-face chips after Billiard pays', () => {
-    const res = runDrop({ relics: ['savantGalton'], seed: 7 });
-    expect(res.stats.discs).toBeGreaterThanOrEqual(4);
+  it('Möbius raises only mult by 10% per crossing, up to +20', () => {
+    let flips = 0;
+    for (const seed of [1, 3, 7]) {
+      const drop = runDrop({
+        relics: ['savantMobius'],
+        dive: true,
+        discs: 2,
+        seed,
+        placements: new Map(buildPegs(STARTER_CABINET).map((p) => [p.id, 'glassPeg'])),
+      });
+      let before = START_TALLY;
+      for (const event of drop.ledger) {
+        if (event.kind === 'relic' && event.relic === 'savantMobius') {
+          expect(event.ops).toEqual([
+            { kind: 'addMult', milli: Math.min(20000, mulMilli(before.multMilli, 100)) },
+          ]);
+          expect(event.after.chips).toBe(before.chips);
+          flips++;
+        }
+        if ('after' in event) before = event.after;
+      }
+    }
+    expect(flips).toBeGreaterThan(0);
+  });
 
-    // Force an immediate same-face collision to verify Billiard pays before Galton fuses.
-    const diameter = STARTER_CABINET.discRadius * 2;
-    const fused = runDrop({
-      relics: ['savantGalton', 'billiardResonance'],
-      x: 300,
-      discs: 2,
-      launchSpacing: diameter + 0.2,
-      seed: 29,
-    });
-    const billiardIdx = fused.ledger.findIndex(
-      (e) => e.kind === 'relic' && e.relic === 'billiardResonance',
-    );
-    const galtonIdx = fused.ledger.findIndex(
-      (e) => e.kind === 'relic' && e.relic === 'savantGalton',
-    );
-    expect(billiardIdx).toBeGreaterThanOrEqual(0);
-    expect(galtonIdx).toBeGreaterThan(billiardIdx);
+  it('Galton forks and counts physical landings on both rows, then pays only on a closing drop', () => {
+    const rows = new Set<string>();
+    for (const seed of [1, 2, 3, 7]) {
+      const input: Partial<DropInput> = {
+        relics: ['savantGalton', 'binEcho'],
+        seed,
+        galtonRound: { centerChips: 3, pointsToClear: Number.MAX_SAFE_INTEGER },
+      };
+      const drop = runDrop(input);
+      const landings = drop.ledger.filter((e) => e.kind === 'bin');
+      expect(landings.length).toBe(drop.stats.discs);
+      expect(landings.length).toBeGreaterThanOrEqual(4);
+      const center = landings.filter((e) => e.bin === 2 || e.bin === 3);
+      for (const e of center) rows.add(e.row);
+      expect(drop.galtonCenterChips).toBe(3 + center.length);
+      expect(drop.ledger.some((e) => e.kind === 'relic' && e.relic === 'savantGalton')).toBe(false);
+      for (const closing of [
+        { lastDrop: true },
+        { galtonRound: { centerChips: 3, pointsToClear: 1 } },
+      ]) {
+        const final = runDrop({ ...input, ...closing });
+        const awards = final.ledger.flatMap((e) =>
+          e.kind === 'relic' && e.relic === 'savantGalton' ? [e.ops] : [],
+        );
+        expect(awards).toEqual([[{ kind: 'mulMult', factorMilli: (3 + center.length) * 1000 }]]);
+      }
+    }
+    expect(rows.size).toBe(2);
+  });
+
+  it('keeps the split allowance across Escher returns and counts only chips that stay in a slot', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const d = runDrop({
+        relics: ['savantGalton', 'savantEscher'],
+        seed,
+        galtonRound: { centerChips: 0, pointsToClear: 1 },
+      });
+      const warped = new Set(
+        d.ledger.flatMap((e) =>
+          e.kind === 'relic' && e.relic === 'savantEscher' ? [e.discId] : [],
+        ),
+      );
+      expect(warped.size).toBeGreaterThan(0);
+      expect(d.stats.discs).toBeLessThanOrEqual(8);
+      const parked = d.ledger.filter(
+        (e) => e.kind === 'bin' && !warped.has(e.discId) && (e.bin === 2 || e.bin === 3),
+      );
+      expect(d.galtonCenterChips).toBe(parked.length);
+    }
   });
 
   it('stays deterministic when all 13 new relics are active together', () => {

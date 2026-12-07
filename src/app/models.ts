@@ -12,6 +12,10 @@ import {
   partUpgradeCost,
   PLONK_RANK,
   RELICS,
+  relicPurchaseBlock,
+  CARD_STAMP_EFFECT,
+  galleryCapacity,
+  cardStampBlock,
   upgradeText,
   roundInfo,
   stageQuota,
@@ -231,7 +235,10 @@ function stampCard(id: StampId, cash: number, note?: string): CardModel {
     kind: 'stamp',
     id,
     name: stamp.name,
-    summary: stamp.summary,
+    summary:
+      id === 'negative'
+        ? CARD_STAMP_EFFECT[id]
+        : `Peg: ${stamp.summary} Card: ${CARD_STAMP_EFFECT[id]}`,
     price: stamp.price,
     available: note === undefined && short === undefined,
     ...((note ?? short) !== undefined ? { note: (note ?? short)! } : {}),
@@ -385,21 +392,33 @@ export function workshopModel(
     partCard(id, 0, run.cash, w.draftTaken ? 'Taken' : shopping ? undefined : 'Placing…'),
   );
   const busyNote = shopping ? undefined : 'Placing…';
+  const offeredRelic = (id: RelicId) =>
+    relicCard(id, run.cash, busyNote ?? relicPurchaseBlock(run.relics, id, run.cardStamps));
+  const offeredStamp = (id: StampId) =>
+    stampCard(
+      id,
+      run.cash,
+      busyNote ??
+        (id === 'negative' &&
+        !run.relics.some((relic) => !cardStampBlock(run.relics, run.cardStamps, relic, id))
+          ? 'Needs an eligible card'
+          : undefined),
+    );
   const offerCard = (offer: ShopOffer | null): CardModel | null => {
     if (!offer) return null;
     if (offer.kind === 'part') {
       return partCard(offer.part, shopOfferPrice(offer), run.cash, busyNote, offer.stamp);
     }
-    if (offer.kind === 'relic') return relicCard(offer.relic, run.cash, busyNote);
-    if (offer.kind === 'stamp') return stampCard(offer.stamp, run.cash, busyNote);
+    if (offer.kind === 'relic') return offeredRelic(offer.relic);
+    if (offer.kind === 'stamp') return offeredStamp(offer.stamp);
     return discCard(offer.disc, run.cash, run.loadedDisc, shopping);
   };
   const shop: (CardModel | null)[] = w.shopOffers
     ? w.shopOffers.map(offerCard)
     : [
-        ...w.shopRelics.map((id) => relicCard(id, run.cash, busyNote)),
+        ...w.shopRelics.map(offeredRelic),
         w.shopPart ? partCard(w.shopPart, PARTS[w.shopPart].price, run.cash, busyNote) : null,
-        ...(w.shopStamps ?? []).map((id) => stampCard(id, run.cash, busyNote)),
+        ...(w.shopStamps ?? []).map(offeredStamp),
         ...DISC_IDS.map((id) => discCard(id, run.cash, run.loadedDisc, shopping)),
       ];
   let placing: PlacingModel | null = null;
@@ -407,13 +426,14 @@ export function workshopModel(
   if (pending?.source === 'stamp') {
     const { stamp, price } = pending;
     const stamps = stampMap(run.stamps);
-    const pegs = buildPegs(cabinet);
+    const pegs = stamp === 'negative' ? [] : buildPegs(cabinet);
     placing = {
       id: stamp,
       name: STAMPS[stamp].name,
       colour: css(STAMP_COLORS[stamp]),
       priceLabel: `${money(price)}, paid when struck`,
-      hint: 'Tap a peg to stamp it.',
+      hint:
+        stamp === 'negative' ? 'Tap an owned gallery card.' : 'Tap a peg or an owned gallery card.',
       sockets: pegs.map((peg) => {
         const last = pegs.filter((p) => p.row === peg.row).length;
         const where = `Row ${peg.row + 1}, peg ${peg.col + 1} of ${last}`;
@@ -472,6 +492,8 @@ export function workshopModel(
     };
   });
   return {
+    ownedCards: run.relics.length,
+    gallerySlots: galleryCapacity(run.cardStamps),
     heading: next.endless ? next.name : `Level ${w.nextRound} - ${next.name}`,
     brief: ([1, 2, 3] as const)
       .map(
