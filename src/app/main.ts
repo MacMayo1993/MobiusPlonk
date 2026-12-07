@@ -1958,9 +1958,10 @@ function main(): void {
       {
         onEvent: (event, at) => {
           if (event.kind === 'cross') {
+            const first = !crossed;
             crossed = true;
             sound.event(event);
-            return director.mintCross(event, finish);
+            return director.mintCross(event, finish, first);
           }
           director.onEvent(event, TIER_FINISHES[finish]!.colour);
           if (event.kind === 'bin') {

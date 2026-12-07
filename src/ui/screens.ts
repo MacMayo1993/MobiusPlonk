@@ -13,6 +13,7 @@ import {
   MINT,
   TIERS,
   PART_IDS,
+  RESOLUTION,
   PARTS,
   RELICS,
   STAMP_IDS,
@@ -213,6 +214,10 @@ function rulesSection(): HTMLElement {
   item(
     'Rounds',
     `Clear Preview, Gala and Closing with 2, 3 and 4 drops respectively. Each stage starts at zero. Each starting socket above the starter board adds 15% to all targets, up to 4×. Beat round ${ROUNDS.length} to unlock Endless.`,
+  );
+  item(
+    'Flip loops',
+    `After ${RESOLUTION.rapidFlipCount} flips in ${RESOLUTION.rapidFlipSeconds} seconds or ${RESOLUTION.maxFlipsPerDisc} total, that PLONK glides to its catcher. Rail crossings and Inverter Gate flips both count. The last flip and the catcher pay normally.`,
   );
   item(
     'Workshop',

@@ -40,7 +40,7 @@ import type { CameraRig } from './stage.ts';
 export interface Director {
   onEvent(event: LedgerEvent, coinColour?: number): void;
   /** Real seconds the flight should wait while its disc rides the ribbon. */
-  mintCross(event: LedgerEvent & { kind: 'cross' }, finish: number): number;
+  mintCross(event: LedgerEvent & { kind: 'cross' }, finish: number, first: boolean): number;
   /** Playback speed factor right now (below 1 during a band ride). */
   timeScale(): number;
   /** A new drop is starting. */
@@ -74,7 +74,7 @@ export interface DirectorOptions {
   readonly prefs: Prefs;
 }
 
-/** Ride length in real seconds: long the first time a disc crosses in a drop, brisk after. */
+/** Contract rides in real seconds. The first two crossings get a ride, later crossings flash the rails. */
 const FIRST_RIDE = 0.95;
 const LATER_RIDE = 0.5;
 /** Playback speed while a ghost rides: the board all but stops. */
@@ -92,7 +92,7 @@ const flip = (face: Face): Face => (face === 0 ? 1 : 0);
 export function createDirector(options: DirectorOptions): Director {
   const { cabinet, frame, view, discs, band, particles, popups, rig, flash, prefs } = options;
   const windows: SlowWindow[] = [];
-  const crossed = new Set<number>();
+  let bandRides = 0;
   let calm = false;
   /** This drop launched as a negadisc: its total comes off the round score. */
   let diving = false;
@@ -199,6 +199,14 @@ export function createDirector(options: DirectorOptions): Director {
   };
 
   const cross = (event: LedgerEvent & { kind: 'cross' }): void => {
+    if (bandRides >= 2 || prefs.reducedMotion) {
+      const entry = other(event.from);
+      view.flashRail(event.from, FACE_GLOW[flip(event.face)], 1);
+      view.flashRail(entry, FACE_GLOW[event.face], 1.2);
+      if (!band.isRiding()) band.illuminateFlip(event.face, prefs.reducedMotion);
+      if (!calm) popups.score(railPoint(entry, event.y), event.ops, event.cash);
+      return;
+    }
     const direction = event.from === 'left' ? -1 : 1;
     rig.rock(direction * (calm ? 0.032 : 0.068));
     if (calm) {
@@ -211,6 +219,7 @@ export function createDirector(options: DirectorOptions): Director {
         },
       );
       if (duration) {
+        bandRides++;
         discs.setHidden(event.discId, true);
         if (event.twinId !== undefined) discs.setHidden(event.twinId, true);
         windows.push({ remaining: duration, length: duration, factor: RIDE_SPEED });
@@ -220,8 +229,7 @@ export function createDirector(options: DirectorOptions): Director {
     if (event.bankShot) popups.word(railPoint(event.from, event.y), 'Bank Shot', 'popup-cross');
     const before = flip(event.face);
     const exit = railPoint(event.from, event.y);
-    const first = !crossed.has(event.discId);
-    crossed.add(event.discId);
+    const first = bandRides === 0;
 
     view.flashRail(event.from, FACE_GLOW[before], 1.6);
     flash(FACE_GLOW[before], event.from, 0.35);
@@ -264,6 +272,7 @@ export function createDirector(options: DirectorOptions): Director {
         },
       });
     if (riding) {
+      bandRides++;
       discs.setHidden(event.discId, true);
       if (event.twinId !== undefined) discs.setHidden(event.twinId, true);
       windows.push({ remaining: duration, length: duration, factor: RIDE_SPEED });
@@ -598,6 +607,10 @@ export function createDirector(options: DirectorOptions): Director {
           popups.word(view.pegPosition(event.pegId).clone().setZ(0.22), label, 'popup-cross');
         break;
       }
+      case 'loopRelease':
+        if (!calm)
+          popups.word(frame.toWorld(event.x, event.y, DISC_Z), 'Loop release', 'popup-cross');
+        break;
       case 'cap':
         break;
     }
@@ -605,7 +618,11 @@ export function createDirector(options: DirectorOptions): Director {
 
   return {
     onEvent,
-    mintCross: quietRide,
+    mintCross(event, finish, first) {
+      if (first) return quietRide(event, finish);
+      calmCross(event, mintTrailColour(finish));
+      return 0;
+    },
     timeScale() {
       let factor = 1;
       for (const window of windows) {
@@ -618,7 +635,7 @@ export function createDirector(options: DirectorOptions): Director {
     startDrop() {
       popups.clear();
       options.vitrine.clearMiroWeb();
-      crossed.clear();
+      bandRides = 0;
     },
     setCalm(next) {
       calm = next;
@@ -626,7 +643,7 @@ export function createDirector(options: DirectorOptions): Director {
     reset() {
       options.vitrine.clearMiroWeb();
       windows.length = 0;
-      crossed.clear();
+      bandRides = 0;
       band.cancel();
       view.clearJackpotPulses();
       discs.reset();
