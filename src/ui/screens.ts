@@ -1,4 +1,5 @@
 import {
+  ALL_RELIC_IDS,
   BETA_ALL_UNLOCKED,
   CARD_UNLOCKS,
   DISCS,
@@ -13,7 +14,6 @@ import {
   TIERS,
   PART_IDS,
   PARTS,
-  RELIC_IDS,
   RELICS,
   STAMP_IDS,
   CARD_STAMP_EFFECT,
@@ -369,7 +369,7 @@ function allPartEntries(): IndexEntry[] {
 }
 
 function allRelicEntries(): IndexEntry[] {
-  return RELIC_IDS.map((id) => ({
+  return ALL_RELIC_IDS.map((id) => ({
     id,
     kind: 'relic',
     kindLabel: itemRarity('relic', id) === 'legendary' ? 'Savant' : 'Relic',
