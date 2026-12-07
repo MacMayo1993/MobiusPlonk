@@ -1,0 +1,154 @@
+import type { DiscId } from './discs.ts';
+import type { PartId } from './parts.ts';
+import type { RelicId } from './relics.ts';
+import type { StampId } from './stamps.ts';
+
+/**
+ * Beta testing flag: keeps every card unlocked in gameplay while still documenting its
+ * progression unlock rule in the Card Index / Collection screen.
+ */
+export const BETA_ALL_UNLOCKED = true;
+
+export interface UnlockRule {
+  /** Base cards available from the very first Contract. */
+  readonly starter?: boolean;
+  /** Human-readable unlock condition shown in the Balatro-style Card Index. */
+  readonly requirement: string;
+}
+
+export type CollectibleId = PartId | RelicId | DiscId | StampId;
+
+/**
+ * Progression unlock table for every Part, Relic, Disc, and Stamp.
+ * Ordered in escalating difficulty by rarity:
+ * - Base / Starter: unlocked from Run 1
+ * - Common: quick early milestones (1–2 runs)
+ * - Uncommon: tactical mid-run feats (Round 3–6)
+ * - Rare: high-leverage combo feats & Contract clears
+ * - Epic: capstone build feats & Contract wins
+ * - Legendary (Savants): signature mastery & win conditions
+ */
+export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
+  // --- Parts (Common / Base & Early Unlocks) ---
+  mint: { starter: true, requirement: 'Base card — unlocked from the start.' },
+  furnace: { starter: true, requirement: 'Base card — unlocked from the start.' },
+  brassBumper: { starter: true, requirement: 'Base card — unlocked from the start.' },
+  chainBell: { starter: true, requirement: 'Base card — unlocked from the start.' },
+  ledgerPeg: { starter: true, requirement: 'Base card — unlocked from the start.' },
+  tallyPeg: { starter: true, requirement: 'Base card — unlocked from the start.' },
+  plumbBob: { starter: true, requirement: 'Base card — unlocked from the start.' },
+  oddPeg: { starter: true, requirement: 'Base card — unlocked from the start.' },
+  evenPeg: { starter: true, requirement: 'Base card — unlocked from the start.' },
+  pendulumWeight: { starter: true, requirement: 'Base card — unlocked from the start.' },
+  seamMagnet: { starter: true, requirement: 'Base card — unlocked from the start.' },
+  chiralBumper: { requirement: 'Cross a Möbius rail 3 times in one Contract.' },
+  inverterGate: { requirement: 'Flip a chip from blue to red and land in a top bin.' },
+  oneSidedPeg: { requirement: 'Score 400+ in a single drop.' },
+  turnstile: { requirement: 'Clear Round 2.' },
+  springCup: { requirement: 'Rebound a chip upward 3 times in a single drop.' },
+  escrowPeg: { requirement: 'Clear Round 3.' },
+  bankShot: { requirement: 'Cross a rail within 3 peg hits of launching.' },
+  keystone: { requirement: 'Install 4 adjacent parts on the board.' },
+  ballast: { requirement: 'Land in a ×4.0 bin.' },
+  sugarPeg: { requirement: 'Spend $15 in the Workshop in a single Contract.' },
+  tollPeg: { requirement: 'Hold $20 or more cash at once.' },
+
+  // --- Parts (Uncommon) ---
+  splitterPrism: { requirement: 'Have 3 chips on the board at the same time.' },
+  vaneMagnet: { requirement: 'Clear Round 4.' },
+  abacusPeg: { requirement: 'Hit 12 pegs in a single drop.' },
+  emberPeg: { requirement: 'Hit the same part peg 3 drops in a row.' },
+  climber: { requirement: 'Have a red chip climb all the way to a top bin.' },
+  lantern: { requirement: 'Land in 4 different bins during a single round.' },
+  echoChamber: { requirement: 'Trigger a neighbor pulse 3 times in one drop.' },
+  relay: { requirement: 'Chain 2 part effects in a single drop.' },
+  tracingPeg: { requirement: 'Install 6 parts in a single Contract.' },
+  mirrorPeg: { requirement: 'Cross both the left and right rails in one drop.' },
+  quotientPeg: { requirement: 'Clear a round with 2+ hazards on the board.' },
+  jackpotPeg: { requirement: 'Earn 1,500+ chips in a single drop.' },
+  bellows: { requirement: 'Trigger 4 mid-air chip collisions in one Contract.' },
+  debtCollector: {
+    requirement: 'Lose score to a Non-Orientable Dead Zone or hazard and still clear the round.',
+  },
+
+  // --- Parts (Rare) ---
+  parityAmplifier: { requirement: 'Cross the Möbius band twice with a single chip.' },
+  scalingCore: { requirement: 'Clear Round 6.' },
+  stitchPair: { requirement: 'Hit both edge sockets of a row in a single drop.' },
+  blackHole: { requirement: 'Clear Round 7.' },
+  mobiusKnot: { requirement: 'Reach 10+ total rail crossings in one Contract.' },
+  antipode: { requirement: 'Score 2,500+ on a red-face landing.' },
+  glassPeg: { requirement: 'Reach ×8.0 multiplier in a single drop.' },
+  duskLamp: { requirement: 'Clear a Showdown stage on the very last drop.' },
+  fusePeg: { requirement: 'Clear 3 stages in a row with 1 drop to spare.' },
+  crucible: { requirement: 'Replace 3 installed parts in a single Contract.' },
+  twoFacedPeg: { requirement: 'Score both blue and red hits on the same peg in one drop.' },
+  wormholePair: { requirement: 'Win a Contract (Clear Round 10).' },
+  shadowPeg: { requirement: 'Survive a Rift or Non-Orientable negachip and win the round.' },
+
+  // --- Parts (Epic — $7+) ---
+  monolith: { requirement: 'Win a Contract with 10+ installed or upgraded pegs.' },
+  ouroboros: { requirement: 'Cross the Möbius band 25 times in a single Contract.' },
+
+  // --- Discs ---
+  carbonCopy: { starter: true, requirement: 'Base disc — unlocked from the start.' },
+  flywheel: { starter: true, requirement: 'Base disc — unlocked from the start.' },
+  washer: { requirement: 'Clear Round 2.' },
+  loadedDie: { requirement: 'Clear Round 3.' },
+  switchback: { requirement: 'Cross a rail on 2 consecutive drops.' },
+  seamTwin: { requirement: 'Have 2 chips cross a rail in the same drop.' },
+  honeycomb: { requirement: 'Hit 10 distinct pegs in a single drop.' },
+  deadeye: { requirement: 'Hit the gold Crit torus 3 times in a single Contract.' },
+
+  // --- Stamps ---
+  foil: { starter: true, requirement: 'Base stamp — unlocked from the start.' },
+  lacquer: { starter: true, requirement: 'Base stamp — unlocked from the start.' },
+  steel: { requirement: 'Clear Round 3.' },
+  goldLeaf: { requirement: 'Earn $30 total cash in a single Contract.' },
+  gilt: { requirement: 'Score 3,000+ in a single drop.' },
+  echoSeal: { requirement: 'Stamp 3 pegs in a single Contract.' },
+  negative: { requirement: 'Win a Contract with a full 6-slot Relic gallery.' },
+
+  // --- Relics (Common) ---
+  twistedRibbon: { starter: true, requirement: 'Base relic — unlocked from the start.' },
+  extraToken: { starter: true, requirement: 'Base relic — unlocked from the start.' },
+  steadyHand: { starter: true, requirement: 'Base relic — unlocked from the start.' },
+  pocketMagnet: { requirement: 'Cross a rail once.' },
+  polarityPolish: { requirement: 'Clear Round 2.' },
+  pendulumDrop: { requirement: 'Land in a top bin and a bottom bin in the same round.' },
+
+  // --- Relics (Uncommon) ---
+  brassResonance: { requirement: 'Hit 8 pegs in a single drop.' },
+  gildedNotch: { requirement: 'Hit the gold Crit torus 2 times in a single round.' },
+  groundingStrap: { requirement: 'Hit a Rift or Non-Orientable Dead Zone once.' },
+  bookends: { requirement: 'Land discs in both top and bottom rows on the same drop.' },
+  antipodeLauncher: { requirement: 'Clear Round 4.' },
+  apertureShift: { requirement: 'Install a Wormhole Pair or Stitch Pair.' },
+  ghostReel: { requirement: 'Drop from the same half of the board 4 times in a row.' },
+  billiardResonance: { requirement: 'Cause 2 chips to collide in mid-air.' },
+
+  // --- Relics (Rare) ---
+  twinHopper: { requirement: 'Clear Round 5.' },
+  lookingGlass: { requirement: 'Score 4,000+ in a single drop.' },
+  fullHouse: { requirement: 'Land in 4 distinct bins in a single round.' },
+  solarInversion: { requirement: 'Have both a blue and a red chip airborne simultaneously.' },
+  euclidsChord: { requirement: 'Clear Round 6.' },
+  goldNotchMitosis: { requirement: 'Hit the gold Crit torus 5 times in a single Contract.' },
+  binEcho: { requirement: 'Land 2 chips in the same bin on one drop.' },
+  chorusEffect: { requirement: 'Have 4+ chips active on the board at once.' },
+  sympatheticBins: { requirement: 'Land in the same bin 3 times in one round.' },
+
+  // --- Relics (Epic) ---
+  kleinLoop: { requirement: 'Win a Contract with 15+ total rail crossings.' },
+  prismCascade: { requirement: 'Win a Contract after launching 3+ chips in a single drop.' },
+
+  // --- Legendary Savants ---
+  savantMagritte: { requirement: 'Win a Contract with 20+ physical rail crossings.' },
+  savantDali: { requirement: 'Land in 8+ distinct bins across a single Contract.' },
+  savantEscher: { requirement: 'Win a Contract with a Wormhole Pair or Mirror Peg installed.' },
+  savantChirico: { requirement: 'Score 15,000+ in a single drop.' },
+  savantMiro: { requirement: 'Strike 10+ distinct pegs in a single drop.' },
+  savantMobius: { requirement: 'Cross the Möbius band 4 times with a single chip.' },
+  savantEuclid: { requirement: 'Win a Contract where every round includes a rail crossing.' },
+  savantGalton: { requirement: 'Have 5+ chips on the board simultaneously in a single drop.' },
+};

@@ -1,6 +1,10 @@
 import {
+  BETA_ALL_UNLOCKED,
+  CARD_UNLOCKS,
   DISCS,
   DISC_IDS,
+  itemRarity,
+  RARITY_LABEL,
   stageQuota,
   HAZARD_IDS,
   HAZARD_PLAN,
@@ -15,6 +19,7 @@ import {
   CARD_STAMP_EFFECT,
   STAMPS,
   ROUNDS,
+  type CardRarity,
   type HazardId,
 } from '../core/index.ts';
 import { DROP_SPEEDS } from '../app/settings.ts';
@@ -227,15 +232,179 @@ function rulesSection(): HTMLElement {
   return section;
 }
 
-function catalogItem(id: WorkshopItem, item: { name: string; summary: string; price: number }) {
-  const row = el('div', 'codex-row');
-  if (id in PARTS) row.dataset.part = id;
-  const text = el('div', 'codex-text');
-  const name = el('div', 'codex-name');
-  name.append(el('span', '', item.name), el('span', 'codex-price', money(item.price)));
-  text.append(name, el('p', 'item-description', item.summary));
-  row.append(itemArt(id), text);
-  return row;
+const RARITY_ORDER: Readonly<Record<CardRarity, number>> = {
+  common: 0,
+  uncommon: 1,
+  rare: 2,
+  epic: 3,
+  legendary: 4,
+};
+
+interface IndexEntry {
+  readonly id: WorkshopItem;
+  readonly kind: 'part' | 'relic' | 'disc' | 'stamp';
+  readonly kindLabel: string;
+  readonly name: string;
+  readonly summary: string;
+  readonly price: number;
+  readonly rarity: CardRarity;
+}
+
+function buildIndexCard(entry: IndexEntry, number: number): HTMLElement {
+  const unlock = CARD_UNLOCKS[entry.id];
+  const card = el('article', `joker-card rarity-${entry.rarity}`);
+  if (entry.kind === 'part') card.dataset.part = entry.id;
+  if (unlock.starter) card.classList.add('is-starter');
+
+  const top = el('div', 'joker-card-top');
+  top.append(
+    el('span', 'joker-num', `#${String(number).padStart(2, '0')}`),
+    el('span', `joker-rarity rarity-${entry.rarity}`, RARITY_LABEL[entry.rarity]),
+    el('span', 'joker-price', money(entry.price)),
+  );
+
+  const stage = el('div', 'joker-art-stage');
+  stage.append(itemArt(entry.id), el('span', 'joker-kind', entry.kindLabel));
+
+  const body = el('div', 'joker-body');
+  body.append(el('h4', 'joker-name', entry.name), el('p', 'joker-desc', entry.summary));
+
+  const footer = el('div', 'joker-unlock');
+  const unlockHead = el('div', 'joker-unlock-head');
+  if (unlock.starter) {
+    unlockHead.append(el('span', 'joker-badge is-base', 'Base Card'));
+  } else {
+    unlockHead.append(
+      el('span', 'joker-badge is-req', 'Unlock'),
+      ...(BETA_ALL_UNLOCKED ? [el('span', 'joker-badge is-beta', 'Beta · Open')] : []),
+    );
+  }
+  footer.append(unlockHead, el('p', 'joker-req-text', unlock.requirement));
+
+  card.append(top, stage, body, footer);
+  return card;
+}
+
+function jokerCollectionSection(entries: readonly IndexEntry[], intro?: string): HTMLElement {
+  const sorted = [...entries].sort((a, b) => {
+    const aBase = CARD_UNLOCKS[a.id].starter ? 0 : 1;
+    const bBase = CARD_UNLOCKS[b.id].starter ? 0 : 1;
+    if (aBase !== bBase) return aBase - bBase;
+    const rDiff = RARITY_ORDER[a.rarity] - RARITY_ORDER[b.rarity];
+    if (rDiff !== 0) return rDiff;
+    return a.name.localeCompare(b.name);
+  });
+
+  const wrap = el('div', 'joker-collection');
+  const baseCount = sorted.filter((e) => CARD_UNLOCKS[e.id].starter).length;
+
+  const summaryBar = el('div', 'joker-summary-bar');
+  summaryBar.append(
+    el(
+      'span',
+      'joker-count',
+      `${sorted.length} / ${sorted.length} Unlocked${BETA_ALL_UNLOCKED ? ' · Beta Mode (All Active)' : ''}`,
+    ),
+    el('span', 'joker-base-count', `${baseCount} Base · ${sorted.length - baseCount} Unlockable`),
+  );
+  wrap.append(summaryBar);
+  if (intro) wrap.append(el('p', 'codex-intro', intro));
+
+  const presentRarities = new Set(sorted.map((e) => e.rarity));
+  const filters: { key: 'all' | 'base' | CardRarity; label: string }[] = [
+    { key: 'all', label: `All (${sorted.length})` },
+    ...(baseCount > 0 ? [{ key: 'base' as const, label: `Base (${baseCount})` }] : []),
+    ...(['common', 'uncommon', 'rare', 'epic', 'legendary'] as const)
+      .filter((r) => presentRarities.has(r))
+      .map((r) => ({
+        key: r,
+        label: `${RARITY_LABEL[r]} (${sorted.filter((e) => e.rarity === r).length})`,
+      })),
+  ];
+
+  const filterBar = el('div', 'joker-filters');
+  const grid = el('div', 'joker-grid');
+
+  const render = (active: 'all' | 'base' | CardRarity): void => {
+    filterBar.querySelectorAll('.joker-filter').forEach((node) => {
+      node.classList.toggle('is-active', (node as HTMLElement).dataset.filter === active);
+    });
+    const visible = sorted
+      .map((entry, idx) => ({ entry, num: idx + 1 }))
+      .filter(({ entry }) =>
+        active === 'all'
+          ? true
+          : active === 'base'
+            ? Boolean(CARD_UNLOCKS[entry.id].starter)
+            : entry.rarity === active,
+      );
+    grid.replaceChildren(...visible.map(({ entry, num }) => buildIndexCard(entry, num)));
+  };
+
+  for (const f of filters) {
+    const btn = button(
+      f.label,
+      `joker-filter${f.key !== 'all' && f.key !== 'base' ? ` rarity-${f.key}` : ''}`,
+      () => render(f.key),
+    );
+    btn.dataset.filter = f.key;
+    filterBar.append(btn);
+  }
+
+  wrap.append(filterBar, grid);
+  render('all');
+  return wrap;
+}
+
+function allPartEntries(): IndexEntry[] {
+  return PART_IDS.map((id) => ({
+    id,
+    kind: 'part',
+    kindLabel: 'Peg',
+    name: PARTS[id].name,
+    summary: PARTS[id].summary,
+    price: PARTS[id].price,
+    rarity: itemRarity('part', id),
+  }));
+}
+
+function allRelicEntries(): IndexEntry[] {
+  return RELIC_IDS.map((id) => ({
+    id,
+    kind: 'relic',
+    kindLabel: itemRarity('relic', id) === 'legendary' ? 'Savant' : 'Relic',
+    name: RELICS[id].name,
+    summary: RELICS[id].summary,
+    price: RELICS[id].price,
+    rarity: itemRarity('relic', id),
+  }));
+}
+
+function allDiscEntries(): IndexEntry[] {
+  return DISC_IDS.map((id) => ({
+    id,
+    kind: 'disc',
+    kindLabel: 'Disc',
+    name: DISCS[id].name,
+    summary: DISCS[id].summary,
+    price: DISCS[id].price,
+    rarity: itemRarity('disc', id),
+  }));
+}
+
+function allStampEntries(): IndexEntry[] {
+  return STAMP_IDS.map((id) => ({
+    id,
+    kind: 'stamp',
+    kindLabel: 'Stamp',
+    name: STAMPS[id].name,
+    summary:
+      id === 'negative'
+        ? CARD_STAMP_EFFECT[id]
+        : `Peg: ${STAMPS[id].summary} Card: ${CARD_STAMP_EFFECT[id]}`,
+    price: STAMPS[id].price,
+    rarity: itemRarity('stamp', id),
+  }));
 }
 
 function hazardsSection(colours: CodexColours): HTMLElement {
@@ -321,51 +490,32 @@ export function helpBody(colours: CodexColours): HTMLElement {
       { label: 'Rules', build: rulesSection },
       { label: 'Mint', build: mintSection },
       {
+        label: 'Index',
+        build: () =>
+          jokerCollectionSection(
+            [...allPartEntries(), ...allRelicEntries(), ...allDiscEntries(), ...allStampEntries()],
+            'Complete Card Index. Every card is currently unlocked for beta testing; future progression uses the unlock conditions listed on each card.',
+          ),
+      },
+      {
         label: 'Discs',
-        build: () => {
-          const list = el('div', 'codex');
-          list.append(...DISC_IDS.map((id) => catalogItem(id, DISCS[id])));
-          return list;
-        },
+        build: () => jokerCollectionSection(allDiscEntries()),
       },
       {
         label: 'Parts',
-        build: () => {
-          const list = el('div', 'codex');
-          list.append(...PART_IDS.map((id) => catalogItem(id, PARTS[id])));
-          return list;
-        },
+        build: () => jokerCollectionSection(allPartEntries()),
       },
       {
         label: 'Stamps',
-        build: () => {
-          const list = el('div', 'codex');
-          list.append(
-            el(
-              'p',
-              'codex-intro',
-              'Stamps are struck onto pegs in the workshop shop. One per peg; they stay when parts change, and sleep under a hazard.',
-            ),
-            ...STAMP_IDS.map((id) =>
-              catalogItem(id, {
-                ...STAMPS[id],
-                summary:
-                  id === 'negative'
-                    ? CARD_STAMP_EFFECT[id]
-                    : `Peg: ${STAMPS[id].summary} Card: ${CARD_STAMP_EFFECT[id]}`,
-              }),
-            ),
-          );
-          return list;
-        },
+        build: () =>
+          jokerCollectionSection(
+            allStampEntries(),
+            'Stamps are struck onto pegs in the workshop shop. One per peg; they stay when parts change, and sleep under a hazard.',
+          ),
       },
       {
         label: 'Relics',
-        build: () => {
-          const list = el('div', 'codex');
-          list.append(...RELIC_IDS.map((id) => catalogItem(id, RELICS[id])));
-          return list;
-        },
+        build: () => jokerCollectionSection(allRelicEntries()),
       },
       { label: 'Hazards', build: () => hazardsSection(colours) },
       { label: 'Rounds', build: roundsSection },
@@ -390,9 +540,38 @@ function statGrid(rows: readonly StatRow[]): HTMLElement {
   return grid;
 }
 
-export function recordsBody(rows: readonly StatRow[]): HTMLElement {
+export function cardIndexBody(): HTMLElement {
+  const body = el('div', 'modal-body help');
+  body.append(
+    tabs([
+      {
+        label: 'All Cards',
+        build: () =>
+          jokerCollectionSection(
+            [...allPartEntries(), ...allRelicEntries(), ...allDiscEntries(), ...allStampEntries()],
+            'Complete Card Index. Every card is currently unlocked for beta testing; future progression uses the unlock conditions listed on each card.',
+          ),
+      },
+      { label: 'Parts', build: () => jokerCollectionSection(allPartEntries()) },
+      { label: 'Relics', build: () => jokerCollectionSection(allRelicEntries()) },
+      { label: 'Discs', build: () => jokerCollectionSection(allDiscEntries()) },
+      {
+        label: 'Stamps',
+        build: () =>
+          jokerCollectionSection(
+            allStampEntries(),
+            'Stamps are struck onto pegs in the workshop shop. One per peg; they stay when parts change, and sleep under a hazard.',
+          ),
+      },
+    ]),
+  );
+  return body;
+}
+
+export function recordsBody(rows: readonly StatRow[], onIndex?: () => void): HTMLElement {
   const body = el('div', 'modal-body');
   body.append(statGrid(rows));
+  if (onIndex) body.append(button('Card Index', 'btn btn-wide', onIndex));
   body.append(el('p', 'setting-note', 'Records are kept on this device.'));
   return body;
 }
@@ -403,6 +582,7 @@ export interface MintMenuHandlers {
   onHelp(): void;
   onSettings(): void;
   onRecords(): void;
+  onIndex(): void;
   onTitle(): void;
 }
 
@@ -424,6 +604,7 @@ export function mintMenuBody(stats: readonly StatRow[], handlers: MintMenuHandle
     button('Settings', 'btn', handlers.onSettings),
     button('Records', 'btn', handlers.onRecords),
   );
+  const indexBtn = button('Card Index', 'btn btn-wide', handlers.onIndex);
   const details = pauseDetails('Mint details');
   details.append(statGrid(stats));
   const more = el('div', 'pause-links');
@@ -433,7 +614,7 @@ export function mintMenuBody(stats: readonly StatRow[], handlers: MintMenuHandle
     button('Title screen', 'btn', handlers.onTitle),
   );
   details.append(more);
-  body.append(resume, links, details);
+  body.append(resume, links, indexBtn, details);
   return body;
 }
 
@@ -456,6 +637,8 @@ export interface PauseHandlers {
   onTutorial(): void;
   onHelp(): void;
   onSettings(): void;
+  onRecords(): void;
+  onIndex(): void;
   onMenu(): void;
   onAbandon(): void;
 }
@@ -491,6 +674,8 @@ export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement
 
   toggles.append(
     button('Settings', 'btn', handlers.onSettings),
+    button('Records', 'btn', handlers.onRecords),
+    button('Card Index', 'btn', handlers.onIndex),
     button('Save to Mint', 'btn', handlers.onMenu),
   );
   const details = pauseDetails('Run details');
