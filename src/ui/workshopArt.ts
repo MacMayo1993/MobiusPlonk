@@ -1141,23 +1141,23 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
   // Minimalist: the one peg the PLONKS went round, its neighbours struck.
   minimalist: () =>
     [
-      [12, 12],
-      [24, 12],
-      [36, 12],
-      [12, 24],
-      [36, 24],
-      [12, 36],
-      [24, 36],
-      [36, 36],
+      [13, 8],
+      [24, 8],
+      [35, 8],
+      [13, 19],
+      [35, 19],
+      [13, 30],
+      [24, 30],
+      [35, 30],
     ]
       .map(
         ([x, y]) =>
           `<circle cx="${x}" cy="${y}" r="3" fill="${INK}" fill-opacity="0.25" stroke="${INK}" stroke-width="0.9"/>`,
       )
       .join('') +
-    `<circle cx="12" cy="24" r="3" fill="${COBALT}" stroke="${INK}" stroke-width="0.9"/>` +
-    `<circle cx="36" cy="12" r="3" fill="${VERMILION}" stroke="${INK}" stroke-width="0.9"/>` +
-    `<circle cx="24" cy="24" r="4.2" fill="${PAPER}" stroke="${INK}" stroke-width="1.4"/>` +
+    `<circle cx="13" cy="19" r="3" fill="${COBALT}" stroke="${INK}" stroke-width="0.9"/>` +
+    `<circle cx="35" cy="8" r="3" fill="${VERMILION}" stroke="${INK}" stroke-width="0.9"/>` +
+    `<circle cx="24" cy="19" r="4.2" fill="${PAPER}" stroke="${INK}" stroke-width="1.4"/>` +
     label(24, 45.5, '×1.3', INK, 9.5),
 };
 
