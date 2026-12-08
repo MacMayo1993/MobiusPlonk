@@ -11754,11 +11754,11 @@ body[data-phase='mint'] .bin-label {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: 6px solid #a4ced0;
-  border-color: #e3f4f1 #83b4bb #6798a1 #bddfdf;
+  border: 2px solid #dba343;
   box-shadow:
-    inset 0 1px 2px #33555b,
-    0 1px 2px #33555b;
+    inset 0 0 0 2px #e1e3e6,
+    inset 0 0 0 4px #dba343,
+    0 1px 2px #49371c;
 }
 .peg-details-stats {
   display: grid;

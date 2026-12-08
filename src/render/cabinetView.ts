@@ -52,7 +52,6 @@ import {
   HAZARD_LOOKS,
   HOLE_BLACK,
   PIN_BRASS,
-  PIN_GLASS,
   METER_COLORS,
   PALETTE,
   PART_COLORS,
@@ -68,6 +67,7 @@ import {
   METER_TEXTURE_WIDTH,
   meterTexture,
   opticalGlassRoughnessTexture,
+  platedTubeTextures,
   shadowTexture,
 } from './textures.ts';
 
@@ -533,16 +533,20 @@ export function createCabinetView(
   const pegs = buildPegs(cabinet);
   const pegPositions = pegs.map((peg) => toWorld(peg.x, peg.y, 0));
   const capRadius = len(cabinet.pegRadius - 2);
-  const tubeGeometry = new THREE.TorusGeometry(capRadius * 0.8, capRadius * 0.3, 12, 32);
+  const tubeGeometry = new THREE.TorusGeometry(capRadius * 0.74, capRadius * 0.36, 12, 32);
   tubeGeometry.translate(0, 0, capRadius * 0.48);
+  const plating = platedTubeTextures();
   const tubes = new THREE.InstancedMesh(
     tubeGeometry,
     new THREE.MeshPhysicalMaterial({
-      color: PIN_GLASS,
+      map: plating.colour,
+      metalness: 0.78,
+      metalnessMap: plating.finish,
+      transmissionMap: plating.finish,
       transmission: 0.84,
-      thickness: capRadius * 0.6,
+      thickness: capRadius * 0.72,
       ior: 1.5,
-      roughness: 0.11,
+      roughness: 0.23,
       envMapIntensity: 1.5,
     }),
     pegs.length,

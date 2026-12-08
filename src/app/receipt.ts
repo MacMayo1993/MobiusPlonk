@@ -27,7 +27,7 @@ import {
   type PartId,
   type ScoreOp,
 } from '../core/index.ts';
-import { HAZARD_COLORS, PART_COLORS, PIN_GLASS, STAMP_COLORS } from '../render/palette.ts';
+import { HAZARD_COLORS, PART_COLORS, PIN_GOLD, STAMP_COLORS } from '../render/palette.ts';
 import { css } from './models.ts';
 
 export interface Source {
@@ -82,7 +82,7 @@ export interface Receipt {
   readonly cash: number;
 }
 
-const PLAIN: Source = { id: 'plain', label: 'Plain pegs', colour: css(PIN_GLASS) };
+const PLAIN: Source = { id: 'plain', label: 'Plain pegs', colour: css(PIN_GOLD) };
 const SEAM: Source = { id: 'seam', label: 'Seam crossings', colour: '#6da8d9' };
 const BINS: Source = { id: 'bins', label: 'Bins', colour: '#dfb459' };
 
