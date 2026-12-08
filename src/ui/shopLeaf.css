@@ -1,0 +1,312 @@
+/* Book IV uses the same projected cabinet opening as the round-clear leaf. */
+#app[data-phase='setup'] {
+  position: relative;
+  max-width: none;
+}
+#app[data-phase='setup'] #board {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+}
+#app[data-phase='setup'] #hud-top {
+  visibility: hidden;
+}
+#app[data-phase='setup'] #hud-bottom {
+  position: fixed;
+  inset: auto 0 max(4px, env(safe-area-inset-bottom));
+  z-index: 2;
+  width: min(100%, 33rem);
+  margin-inline: auto;
+}
+#app[data-phase='setup'] .board-zoom {
+  bottom: 7rem;
+}
+#app .shop-leaf {
+  position: fixed;
+  inset: 0 auto auto 0;
+  transform-origin: top left;
+  box-sizing: border-box;
+  container-type: size;
+  z-index: 3;
+  --folio-margin: 5px;
+  --ink: #48392c;
+  display: flex;
+  flex-direction: column;
+  gap: 1%;
+  padding: clamp(9px, 2.6vmin, 20px);
+  color: var(--ink);
+  background: #e4ccb2 url('./aged-leaf.jpg') center / 100% 100%;
+  font: 500 1rem/1.12 var(--display);
+  text-shadow: none;
+}
+.shop-leaf::before {
+  display: none;
+}
+.shop-leaf::after {
+  border-color: #8a7157;
+}
+.shop-leaf > * {
+  min-width: 0;
+}
+.leaf-head {
+  border-bottom: 3px double #9b8061;
+  padding-bottom: 1cqh;
+}
+.leaf-imprint,
+.leaf-line,
+.leaf-footer,
+.leaf-actions,
+.leaf-installed {
+  display: flex;
+  align-items: center;
+  gap: 1.4cqw;
+}
+.leaf-imprint,
+.leaf-line {
+  justify-content: space-between;
+}
+.leaf-imprint {
+  font-size: clamp(10px, 3cqw, 17px);
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+}
+.leaf-imprint::after {
+  content: '';
+  flex: 1;
+  order: 0;
+  height: 3.7cqw;
+  background: var(--book-figures) center top / auto 200% no-repeat;
+}
+.leaf-imprint > :last-child {
+  order: 1;
+}
+.leaf-head h1 {
+  margin: 0.6cqh 0;
+  font: italic 600 clamp(18px, 7.2cqw, 42px)/1.02 var(--display);
+}
+.leaf-cash {
+  color: #365233;
+  font-size: 6cqw;
+  white-space: nowrap;
+}
+.leaf-round,
+.leaf-brief {
+  margin: 0.2cqh 0 0;
+  font-size: clamp(10px, 3cqw, 17px);
+}
+.leaf-round {
+  font-weight: 650;
+}
+.leaf-brief {
+  color: #604e3b;
+}
+.leaf-shelf {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55cqh;
+}
+.leaf-sale {
+  flex: 1.85;
+}
+.leaf-shelf h2 {
+  margin: 0;
+  font: italic 650 clamp(13px, 4.1cqw, 24px)/1.1 var(--display);
+}
+.leaf-note {
+  font-size: clamp(10px, 2.8cqw, 16px);
+}
+.leaf-offers {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 1cqw;
+}
+.leaf-offer {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 0.6cqh 1.2cqw;
+  border: 1px solid #a88c66;
+  border-radius: 3px;
+  color: var(--ink);
+  background: var(--edition-surface, linear-gradient(155deg, #fff7e5bf, #b3936f29));
+  box-shadow:
+    inset 0 0 0 2px #fff6df61,
+    0 1px 2px #46332130;
+  font-family: var(--display);
+  cursor: pointer;
+}
+.leaf-offer.is-unavailable {
+  filter: saturate(0.55);
+}
+.leaf-offer.is-sold {
+  display: grid;
+  place-content: center;
+  color: #706251;
+  background: transparent;
+  box-shadow: none;
+  border-style: dashed;
+}
+.leaf-offer-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: clamp(9px, 2.65cqw, 15px);
+  line-height: 1;
+}
+.leaf-offer-meta b {
+  color: #385432;
+}
+.leaf-illustration {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.leaf-illustration .item-art {
+  height: 100%;
+  width: 100%;
+  max-width: 16cqw;
+  max-height: 15cqh;
+  filter: drop-shadow(0 1px 1px #382c1740);
+}
+.leaf-offer strong {
+  align-self: end;
+  line-height: 1;
+  font-size: clamp(10px, 3.25cqw, 18px);
+  text-wrap: balance;
+}
+.leaf-installed select,
+.leaf-button {
+  min-width: 0;
+  min-height: max(30px, 5.8cqh);
+  padding: 0.5cqh 1.2cqw;
+  border: 1px solid #917858;
+  border-radius: 2px;
+  background: #f6e8cf9c;
+  color: var(--ink);
+  font: 600 clamp(11px, 3.25cqw, 18px)/1.05 var(--display);
+}
+.leaf-installed select {
+  flex: 1;
+}
+.leaf-button {
+  cursor: pointer;
+}
+.leaf-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.leaf-actions > *,
+.leaf-footer > * {
+  flex: 1;
+}
+.leaf-footer .leaf-enter {
+  flex: 1.5;
+  background: #4b3d30;
+  color: #fff1d9;
+}
+.leaf-detail {
+  font-family: var(--display);
+  text-align: center;
+}
+.leaf-detail > .item-art {
+  display: block;
+  width: 88px;
+  height: 88px;
+  margin: 0 auto;
+}
+.leaf-dialog .modal {
+  color: #48392c;
+  background: #e4ccb2 url('./aged-leaf.jpg') center / cover;
+  border: 3px double #897155;
+}
+.leaf-dialog .modal-title,
+.leaf-detail p {
+  color: #48392c;
+}
+.leaf-part-picker {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font: italic 600 clamp(10px, 2.9cqw, 16px)/1.1 var(--display);
+}
+.leaf-installed {
+  align-items: end;
+}
+#app[data-phase='setup'] .hud-pause {
+  visibility: visible;
+  position: fixed;
+  top: max(4px, env(safe-area-inset-top));
+  left: max(4px, env(safe-area-inset-left));
+  z-index: 4;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  /* Lay the same leaf across the glass when the phone is turned sideways. */
+  #app .shop-leaf {
+    inset: max(5px, env(safe-area-inset-top)) max(36px, env(safe-area-inset-right))
+      max(5px, env(safe-area-inset-bottom)) max(36px, env(safe-area-inset-left));
+    width: auto !important;
+    height: auto !important;
+    transform: none !important;
+    display: grid;
+    grid-template:
+      'header stock' auto 'draft stock' minmax(0, 1fr)
+      'parts stock' auto 'actions footer' auto / minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 1cqh 2vw;
+  }
+  .leaf-head {
+    grid-area: header;
+  }
+  .leaf-head h1 {
+    font-size: clamp(18px, 3.2vw, 28px);
+  }
+  .leaf-shelf {
+    grid-area: draft;
+  }
+  .leaf-sale {
+    grid-area: stock;
+  }
+  .leaf-installed {
+    grid-area: parts;
+  }
+  .leaf-actions {
+    grid-area: actions;
+  }
+  .leaf-footer {
+    grid-area: footer;
+  }
+  .leaf-button,
+  .leaf-installed select,
+  .leaf-offer strong,
+  .leaf-note,
+  .leaf-head p {
+    font-size: clamp(11px, 1.65vw, 15px);
+  }
+  .leaf-imprint,
+  .leaf-offer-meta,
+  .leaf-part-picker {
+    font-size: 11px;
+  }
+  .leaf-cash,
+  .leaf-shelf h2 {
+    font-size: 18px;
+  }
+}
+.leaf-offer.is-plated {
+  border-color: var(--edition-rim);
+}
+.leaf-offer.is-plated :is(.leaf-offer-meta, strong) {
+  border-radius: 1px;
+  padding: 1px 2px;
+  color: #3a2e22;
+  background: #faeddada;
+}
+.leaf-offer.is-plated .leaf-illustration .item-art {
+  filter: var(--edition-filter, none) drop-shadow(0 1px 1px #382c1740);
+}
