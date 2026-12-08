@@ -204,6 +204,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   let pageOpenedAt: number | null = null;
   const slotSize = new THREE.Vector2();
   const slotCentre = new THREE.Vector2();
+  // Include phone browser tabs: browser chrome can remain visible even during play.
+  const roomyBoard = window.matchMedia(
+    '(max-width: 640px), (pointer: coarse) and (max-height: 640px), (display-mode: fullscreen), (display-mode: standalone)',
+  );
   const projectView = (): void => {
     const { x: width, y: height } = viewport;
     const { x: cx, y: cy } = slotCentre;
@@ -211,7 +215,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     const fullHeight = 2 * Math.max(cy, height - cy);
     const boardHeightPx = (boardPx * options.fitHeight) / options.fitWidth;
     const pageZoom = Math.min(width / boardPx, height / boardHeightPx) * 0.96;
-    camera.zoom = THREE.MathUtils.lerp(scale, pageZoom, pageFocus);
+    const fitScale = roomyBoard.matches || document.fullscreenElement ? 0.93 : 1;
+    camera.zoom = THREE.MathUtils.lerp(scale * fitScale, pageZoom, pageFocus);
     camera.setViewOffset(
       fullWidth,
       fullHeight,
@@ -273,6 +278,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     projectView();
   };
   const observer = new ResizeObserver(resize);
+  roomyBoard.addEventListener('change', projectView);
+  document.addEventListener('fullscreenchange', projectView);
   observer.observe(container);
   observer.observe(options.fitTarget);
   resize();
@@ -437,6 +444,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     dispose() {
       renderer.setAnimationLoop(null);
       observer.disconnect();
+      roomyBoard.removeEventListener('change', projectView);
+      document.removeEventListener('fullscreenchange', projectView);
       composer.dispose();
       renderTarget.dispose();
       environment.dispose();
