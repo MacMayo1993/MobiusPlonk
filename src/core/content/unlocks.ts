@@ -115,6 +115,8 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
   steadyHand: { starter: true, requirement: 'Base relic — unlocked from the start.' },
   pocketMagnet: { requirement: 'Cross a rail once.' },
   polarityPolish: { requirement: 'Clear Round 2.' },
+  rowLedger: { starter: true, requirement: 'Base relic - unlocked from the start.' },
+  columnLedger: { starter: true, requirement: 'Base relic - unlocked from the start.' },
   pendulumDrop: { requirement: 'Land in a top bin and a bottom bin in the same round.' },
   frontispiece: { requirement: 'Hang 3 cards in the gallery at once.' },
 

@@ -103,10 +103,18 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
   const { echoChamber, relay, tracingPeg, mirrorPeg, crucible, sugarPeg, tollPeg } = parts;
   const { twoFacedPeg, wormholePair, quotientPeg, shadowPeg } = parts;
   const { monolith, ouroboros, bellows, debtCollector, pendulumWeight } = parts;
-
-  function abacusValue(stored: number, contacts: number): number {
-    return Math.min(TALLY_CAP.chips, stored + abacusPeg.params.chipsPerContact * contacts);
-  }
+  const monolithCap =
+    rank === PLONK_RANK ? monolith.params.plonkCapMilli : monolith.params.capMilli;
+  const ouroborosCap =
+    rank === PLONK_RANK ? ouroboros.params.plonkCapMilli : ouroboros.params.capMilli;
+  const monolithFactor = (actions: number) =>
+    Math.min(monolithCap, 1000 + actions * monolith.params.gainMilli);
+  const ouroborosFactor = (crossings: number) =>
+    Math.min(
+      ouroborosCap,
+      1000 +
+        Math.floor(crossings / ouroboros.params.crossingsPerStack) * ouroboros.params.gainMilli,
+    );
 
   const openFace: Face = oneSidedPeg.params.openFace === 0 ? 0 : 1;
 
@@ -348,12 +356,12 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     },
     abacusPeg: {
       onContact(ctx) {
-        const value = abacusValue(ctx.pegMemory, ctx.contacts);
+        const value = Math.min(abacusPeg.params.bankCap, ctx.pegMemory + abacusPeg.params.growth);
         ctx.setPegMemory(value);
         ctx.addChips(value);
       },
       onPulse(ctx) {
-        ctx.addChips(scaled(abacusValue(ctx.pegMemory, ctx.contacts), ctx));
+        ctx.addChips(scaled(Math.min(abacusPeg.params.bankCap, ctx.pegMemory), ctx));
       },
     },
     tallyPeg: {
@@ -618,26 +626,24 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     },
     monolith: {
       onContact(ctx) {
-        const factor = 1000 + ctx.pegMemory * monolith.params.gainMilli;
+        const factor = monolithFactor(ctx.pegMemory);
         if (factor > 1000) ctx.mulMult(factor);
         else ctx.addChips(monolith.params.baseChips);
       },
       onPulse(ctx) {
-        const factor = 1000 + ctx.pegMemory * monolith.params.gainMilli;
+        const factor = monolithFactor(ctx.pegMemory);
         if (factor > 1000) ctx.mulMult(1000 + scaled(factor - 1000, ctx));
         else ctx.addChips(scaled(monolith.params.baseChips, ctx));
       },
     },
     ouroboros: {
       onContact(ctx) {
-        const stacks = Math.floor(ctx.pegMemory / ouroboros.params.crossingsPerStack);
-        const factor = 1000 + stacks * ouroboros.params.gainMilli;
+        const factor = ouroborosFactor(ctx.pegMemory);
         if (factor > 1000) ctx.mulMult(factor);
         else ctx.addChips(ouroboros.params.baseChips);
       },
       onPulse(ctx) {
-        const stacks = Math.floor(ctx.pegMemory / ouroboros.params.crossingsPerStack);
-        const factor = 1000 + stacks * ouroboros.params.gainMilli;
+        const factor = ouroborosFactor(ctx.pegMemory);
         if (factor > 1000) ctx.mulMult(1000 + scaled(factor - 1000, ctx));
         else ctx.addChips(scaled(ouroboros.params.baseChips, ctx));
       },

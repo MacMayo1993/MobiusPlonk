@@ -1,4 +1,5 @@
 import {
+  launchHeight,
   PHYSICS,
   playWidth,
   type Cabinet,
@@ -11,8 +12,8 @@ import { trackFinish } from './finishes.ts';
 
 /** Pocket-bounce duration after a chip crosses a bin entrance, in simulation ticks (120 Hz). */
 export const SETTLE_TICKS = 84;
-/** Entry plunge ticks from the top Drop bar outside the cabinet down into the launch line. */
-const ENTRY_TICKS = 22;
+/** Entry slide ticks as a chip drops through the top (or rises through the bottom) launch slit. */
+const ENTRY_TICKS = 16;
 
 const POCKET_GRAVITY = 1550;
 const FLOOR_RESTITUTION = 0.48;
@@ -149,21 +150,25 @@ export function prepareTracks(
   base = 0,
 ): DisplayTrack[] {
   const bins = new Map<number, Extract<LedgerEvent, { kind: 'bin' }>>();
-  const critPair = new Set<number>();
   for (const event of result.ledger) {
     if (event.kind === 'bin') bins.set(event.discId, event);
-    if (event.kind === 'launch' && event.critPair) critPair.add(event.discId);
   }
   const width = playWidth(cabinet) / cabinet.bins.length;
   const inset = cabinet.discRadius;
-  const entryY = (cabinet.topBins ? cabinet.topBins.top : 0) - 62;
+  const topLaunch = cabinet.launchY;
+  const bottomLaunch = launchHeight(cabinet, 1);
+  const topEntryY = (cabinet.topBins ? cabinet.topBins.bottom : 0) - 26;
+  const bottomEntryY = cabinet.binTop + 26;
   return result.tracks.map((track) => {
     const id = base + track.discId;
-    const entryOffsetY =
-      !critPair.has(track.discId) &&
-      track.startTick === 0 &&
-      Math.abs((track.ys[0] ?? 0) - cabinet.launchY) < 4
-        ? entryY - cabinet.launchY
+    const startY = track.ys[0] ?? 0;
+    const isTopLaunch = track.startTick === 0 && Math.abs(startY - topLaunch) < 4;
+    const isBottomLaunch =
+      track.startTick === 0 && cabinet.topBins !== null && Math.abs(startY - bottomLaunch) < 4;
+    const entryOffsetY = isTopLaunch
+      ? topEntryY - topLaunch
+      : isBottomLaunch
+        ? bottomEntryY - bottomLaunch
         : 0;
     const bin = bins.get(track.discId);
     if (!bin) return { track, id, finish, entryOffsetY, landing: undefined };

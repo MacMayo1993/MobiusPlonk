@@ -24,6 +24,45 @@ function runDrop(overrides: Partial<DropInput> = {}) {
 }
 
 describe('new relics', () => {
+  it('builds and caps separate row and column bonuses across drops', () => {
+    const pegs = buildPegs(STARTER_CABINET);
+    const rowLedgerHits = Object.fromEntries(pegs.map((peg) => [peg.row, 9]));
+    const columnLedgerHits = Object.fromEntries(pegs.map((peg) => [Math.round(peg.x), 17]));
+    const initial = { ...EMPTY_BOARD, rowLedgerHits, columnLedgerHits };
+    const first = runDrop({ relics: ['rowLedger', 'columnLedger'], memory: initial });
+    const second = runDrop({ relics: ['rowLedger', 'columnLedger'], memory: first.memory });
+    const baseline = runDrop();
+
+    for (const [drop, memory] of [
+      [first, initial],
+      [second, first.memory],
+    ] as const) {
+      const rows: Record<number, number> = { ...memory.rowLedgerHits };
+      const columns: Record<number, number> = { ...memory.columnLedgerHits };
+      const contacts = drop.ledger.filter((event) => event.kind === 'contact');
+      const baseContacts = baseline.ledger.filter((event) => event.kind === 'contact');
+      expect(contacts.length).toBeGreaterThan(0);
+      expect(contacts.map((event) => event.pegId)).toEqual(
+        baseContacts.map((event) => event.pegId),
+      );
+      contacts.forEach((event, i) => {
+        const peg = pegs[event.pegId]!;
+        const column = Math.round(peg.x);
+        rows[peg.row] = Math.min(30, rows[peg.row]! + 1);
+        columns[column] = Math.min(18, columns[column]! + 1);
+        expect(event.ops).toEqual([
+          ...baseContacts[i]!.ops,
+          { kind: 'addChips', chips: 1 + Math.floor(rows[peg.row]! / 10) },
+          { kind: 'addChips', chips: 2 * (1 + Math.floor(columns[column]! / 9)) },
+        ]);
+      });
+      expect(drop.memory.rowLedgerHits).toEqual(rows);
+      expect(drop.memory.columnLedgerHits).toEqual(columns);
+    }
+    expect(Object.values(rowLedgerHits).every((hits) => hits === 9)).toBe(true);
+    expect(Object.values(columnLedgerHits).every((hits) => hits === 17)).toBe(true);
+  });
+
   it('Dalí splashes and max-rank Sympathetic echoes use their own repeat rewards', () => {
     let repeatSplashes = 0;
     let multiplierEchoes = 0;
@@ -188,7 +227,7 @@ describe('new relics', () => {
   it('lets a red crit partner score and read the gallery before any physical crossing', () => {
     const { ledger, tracks } = runDrop({
       crit: true,
-      x: 270,
+      x: 250,
       relics: ['brassResonance', 'sympatheticBins', 'dittoMark'],
     });
     expect(tracks[1]!.ys[1]).toBeLessThan(tracks[1]!.ys[0]!);
@@ -340,7 +379,7 @@ describe('new relics', () => {
 
   it('Galton forks and counts physical landings on both rows, then pays only on a closing drop', () => {
     const rows = new Set<string>();
-    for (const seed of [1, 2, 3, 7]) {
+    for (const seed of [1, 2, 3, 13]) {
       const input: Partial<DropInput> = {
         relics: ['savantGalton', 'binEcho'],
         seed,

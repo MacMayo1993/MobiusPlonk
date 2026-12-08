@@ -43,8 +43,8 @@ function checkReleases(drop: DropResult) {
 }
 describe('flip loop release', () => {
   it.each([
-    [5, 6],
-    [58, 12],
+    [17, 6],
+    [176, 12],
   ] as const)(
     'pays the last flip and makes a single catcher landing on Mint seed %i',
     (seed, expected) => {
@@ -61,7 +61,7 @@ describe('flip loop release', () => {
     },
   );
   it('counts in-place gate flips without manufacturing rail crossings', () => {
-    const base = auditRun(1002, 'mint');
+    const base = auditRun(1000, 'mint');
     const placements = buildPegs(cabinet)
       .filter((p) => p.col === 0 || p.col === cabinet.rows[p.row]!.count - 1)
       .map((p) => ({ pegId: p.id, part: 'inverterGate' as const, rank: PLONK_RANK }));

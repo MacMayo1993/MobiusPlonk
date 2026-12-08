@@ -740,7 +740,15 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
     `<circle cx="32" cy="29" r="7.5" fill="${COBALT}" stroke="${INK}" stroke-width="1.15"/>` +
     sector(32, 29, 7.5, 90, 180, VERMILION),
 
-  // Book IV Prop. 15 — Inscribed Hexagon: 5 geometric vertices building to the 6th vermilion resonance sector.
+  rowLedger: () =>
+    `<path d="M7 12h34M7 24h34M7 36h34" stroke="${INK}" stroke-width="1.2"/>` +
+    `<path d="M7 24h34" stroke="${COBALT}" stroke-width="4" stroke-linecap="round"/>` +
+    `<circle cx="13" cy="24" r="3" fill="${GOLD}"/><circle cx="24" cy="24" r="3" fill="${GOLD}"/><circle cx="35" cy="24" r="3" fill="${GOLD}"/>`,
+  columnLedger: () =>
+    `<path d="M12 7v34M24 7v34M36 7v34" stroke="${INK}" stroke-width="1.2"/>` +
+    `<path d="M24 7v34" stroke="${VERMILION}" stroke-width="4" stroke-linecap="round"/>` +
+    `<circle cx="24" cy="13" r="3" fill="${GOLD}"/><circle cx="24" cy="24" r="3" fill="${GOLD}"/><circle cx="24" cy="35" r="3" fill="${GOLD}"/>`,
+  // Book IV Prop. 15 - Inscribed Hexagon: 5 geometric vertices building to the 6th vermilion resonance sector.
   brassResonance: () =>
     compass(24, 24, 18.5, INK) +
     `<polygon points="24,5.5 40,14.8 40,33.2 24,42.5 8,33.2 8,14.8" fill="none" stroke="${COBALT}" stroke-width="1.15"/>` +

@@ -110,11 +110,15 @@ describe('orientation parts', () => {
 });
 
 describe('chips engines', () => {
-  it('Abacus banks each hit’s contact bonus and pays the new total on either face', () => {
+  it('Abacus grows by a fixed amount on either face and caps old oversized banks', () => {
     const first = hit('abacusPeg', {}, { contacts: 7 });
-    expect(first).toMatchObject({ chips: 21, memory: 21 });
+    expect(first).toMatchObject({ chips: 4, memory: 4 });
     const next = hit('abacusPeg', { face: 1 }, { contacts: 2, pegMemory: first.memory! });
-    expect(next).toMatchObject({ chips: 27, memory: 27 });
+    expect(next).toMatchObject({ chips: 8, memory: 8 });
+    expect(hit('abacusPeg', {}, { pegMemory: 2_000, contacts: 80 })).toMatchObject({
+      chips: 48,
+      memory: 48,
+    });
   });
 
   it('Tally Peg grows on cobalt and is wiped by vermilion', () => {

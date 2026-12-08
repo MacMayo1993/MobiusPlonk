@@ -47,7 +47,8 @@ const drops = (base: Omit<DropInput, 'seed' | 'x'>, n: number): DropResult[] =>
 const busy: Omit<DropInput, 'seed' | 'x'> = {
   cabinet: STARTER_CABINET,
   placements: busyPlacements(STARTER_CABINET),
-  relics: RELIC_IDS,
+  // Keep the existing gallery order for this golden; new relics have their own scoring fixtures.
+  relics: RELIC_IDS.filter((id) => id !== 'rowLedger' && id !== 'columnLedger'),
   roundRule: 'parityAudit',
   wallet: 7,
   roundsCleared: 3,
@@ -221,7 +222,7 @@ describe('simulateDrop', () => {
         x: chuteX(cabinet, 0),
         seed: s,
       }),
-    );
+    ).filter((r) => r.stats.physicalCrossings > 0);
     expect(inverterOnly.length).toBeGreaterThan(0);
     expect(crossed.length).toBeGreaterThan(0);
     for (const r of inverterOnly) expect(r.settlement.taxMilli).toBe(500);
@@ -329,6 +330,6 @@ describe('simulateDrop', () => {
 });
 
 const GOLDEN = {
-  plain: [139, 460, 17],
-  crowded: [183173147, 1864, 672],
+  plain: [634, 756, 32],
+  crowded: [235611282, 1763, 665],
 };

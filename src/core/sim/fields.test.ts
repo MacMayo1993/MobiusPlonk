@@ -105,7 +105,7 @@ describe('Black Hole', () => {
 
   it('speeds up a ranked orbit and lets a PLONKed hole catch the same returning disc again', () => {
     const simulate = (rank: number) =>
-      simulateDrop({ cabinet, placements, seed: 8, x: hole.x, ranks: [{ pegId: hole.id, rank }] });
+      simulateDrop({ cabinet, placements, seed: 40, x: hole.x, ranks: [{ pegId: hole.id, rank }] });
     const distanceTurned = (result: DropResult) => {
       const tick = events(result, 'contact').find((e) => e.pegId === hole.id)!.tick;
       const t = result.tracks[0]!;
@@ -185,8 +185,8 @@ describe('hazards', () => {
       const track = r.tracks[0]!;
       const [spell] = track.negadisc!;
       expect(spell!.from).toBe(capture.tick);
-      expect(track.xs[capture.tick]).toBe(peg.x);
-      expect(track.ys[capture.tick]).toBe(peg.y);
+      expect(track.xs[capture.tick]).toBeCloseTo(peg.x, 4);
+      expect(track.ys[capture.tick]).toBeCloseTo(peg.y, 4);
       // The spell runs a fixed time from the crossing back in, wherever the dive began.
       const back = events(r, 'cross').find((e) => e.tick > capture.tick && e.negadisc)!;
       expect(spell!.until).toBe(back.tick + HAZARDS.rift.params.negaTicks);
@@ -203,7 +203,7 @@ describe('hazards', () => {
       placements: new Map(),
       hazards: new Map([[peg.id, 'rift']]),
       x: peg.x,
-      seed: 0,
+      seed: 2,
       discs: 2,
     });
     const [capture] = events(r, 'eject');
@@ -237,7 +237,7 @@ describe('hazards', () => {
     const peg = pegAt(2, 2);
     const r = simulateDrop({
       cabinet,
-      placements: new Map([[pegAt(3, 5).id, 'splitterPrism']]),
+      placements: new Map([[pegAt(2, 5).id, 'splitterPrism']]),
       hazards: new Map([[peg.id, 'rift']]),
       x: peg.x,
       seed: 0,

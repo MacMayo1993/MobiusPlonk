@@ -5,8 +5,6 @@
  * changes stay in this file. Multipliers are in thousandths.
  */
 
-import { TALLY_CAP } from './rules.ts';
-
 /**
  * How often a part turns up in the draft and the shop (RARITY_WEIGHTS). Multiplying parts are
  * rare: if they were common, every build would converge on them.
@@ -197,8 +195,8 @@ export const PARTS = {
     price: 5,
     rarity: 'common',
     summary:
-      'Hit → bank 3 PLONKS per scoring contact so far this drop. Pay this peg’s full bank and keep it for the run.',
-    params: { chipsPerContact: 3 },
+      'Direct hit → bank +4 PLONKS, up to 48. Pay the bank on either face and carry it through the run. Pulses pay without growing the bank.',
+    params: { growth: 4, bankCap: 48 },
   },
   tallyPeg: {
     name: 'Tally Peg',
@@ -386,8 +384,8 @@ export const PARTS = {
     price: 5,
     rarity: 'uncommon',
     summary:
-      'Each hit raises the nearest blue bottom bin by +10 PLONKS. Every landing there pays its new value for the rest of the run.',
-    params: { charge: 10, cap: TALLY_CAP.chips },
+      'Each hit adds +10 PLONKS to the nearest blue bottom catcher’s shared bank, up to +200 (+350 with a max-rank feeder). Landings pay the bank without draining it.',
+    params: { charge: 10, cap: 200, plonkCap: 350 },
   },
   shadowPeg: {
     name: 'Shadow Peg',
@@ -401,16 +399,22 @@ export const PARTS = {
     price: 7,
     rarity: 'rare',
     summary:
-      'Starts at ×1.0 mult. Permanently gains +×0.15 each time you install, upgrade, or add a motif to a peg.',
-    params: { baseChips: 10, gainMilli: 150 },
+      'Starts at ×1.0 mult. Installing, upgrading, or adding a motif to a peg adds ×0.15, up to ×1.75 per hit (×2.25 at max rank).',
+    params: { baseChips: 10, gainMilli: 150, capMilli: 1750, plonkCapMilli: 2250 },
   },
   ouroboros: {
     name: 'Ouroboros',
     price: 7,
     rarity: 'rare',
     summary:
-      'Starts at ×1.0 mult. Permanently gains +×0.10 for every 5 physical rail crossings across the run.',
-    params: { baseChips: 10, gainMilli: 100, crossingsPerStack: 5 },
+      'Starts at ×1.0 mult. Every 5 physical rail crossings adds ×0.10, up to ×1.75 per hit (×2.25 at max rank).',
+    params: {
+      baseChips: 10,
+      gainMilli: 100,
+      crossingsPerStack: 5,
+      capMilli: 1750,
+      plonkCapMilli: 2250,
+    },
   },
   bellows: {
     name: 'Bellows',

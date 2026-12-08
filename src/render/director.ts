@@ -1,10 +1,13 @@
 import { specialFinish, type ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
 import {
+  buildPegs,
   DISCS,
   launchHeight,
+  mirrorSocket,
   RELICS,
   splitStampReward,
+  type BinRow,
   type Cabinet,
   type Face,
   type LedgerEvent,
@@ -91,6 +94,10 @@ const flip = (face: Face): Face => (face === 0 ? 1 : 0);
 
 export function createDirector(options: DirectorOptions): Director {
   const { cabinet, frame, view, discs, band, particles, popups, rig, flash, prefs } = options;
+  const pegs = buildPegs(cabinet);
+  const lastContactPeg = new Map<number, number>();
+  const lastBinLanding = new Map<number, { readonly row: BinRow; readonly bin: number }>();
+  const lastCrossAt = new Map<number, THREE.Vector3>();
   const windows: SlowWindow[] = [];
   let bandRides = 0;
   let calm = false;
@@ -287,6 +294,11 @@ export function createDirector(options: DirectorOptions): Director {
       case 'launch': {
         diving = event.dive === true;
         const at = frame.toWorld(event.x, launchHeight(cabinet, event.face), DISC_Z);
+        view.flashSlit(
+          event.face === 1 && cabinet.topBins ? 'bottom' : 'top',
+          event.x,
+          event.critPair ? METER_COLORS.crit : FACE_GLOW[event.face],
+        );
         if (event.critPair && prefs.flashes && !prefs.reducedMotion)
           particles.ring(at, zAxis, METER_COLORS.crit, 0.38);
         const overTunnel =
@@ -330,6 +342,7 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'contact': {
+        lastContactPeg.set(event.discId, event.pegId);
         if (event.miroLink)
           options.vitrine.linkMiroPeg(
             event.pegId,
@@ -348,6 +361,15 @@ export function createDirector(options: DirectorOptions): Director {
           split && (split.reward.ops.length || split.reward.cash) ? event.stamp : undefined;
         if (stamp) view.strikeStamp(event.pegId);
         const tint = stamp ? STAMP_COLORS[stamp] : undefined;
+        const plonkCircleColour =
+          calm && coinColour !== undefined ? coinColour : FACE_GLOW[event.face];
+        // Flash the internal filament in the PLONK's circle colour, or glow for +1s/hit in the
+        // Motif's colour whenever a motif interacts with the peg/part, dimming slowly to zero.
+        if (event.stamp) {
+          view.glowFilament(event.pegId, STAMP_COLORS[event.stamp], 1, true);
+        } else {
+          view.glowFilament(event.pegId, plonkCircleColour, 0.65, false);
+        }
         const hitColour =
           calm && coinColour !== undefined
             ? coinColour
@@ -425,7 +447,8 @@ export function createDirector(options: DirectorOptions): Director {
       }
       case 'stamp': {
         view.strikeStamp(event.pegId);
-        // An untouched Minimalist peg pays at the end: the untouched pin rings once.
+        // An untouched Minimalist peg pays at the end: the untouched pin rings and glows for 1s.
+        view.glowFilament(event.pegId, STAMP_COLORS[event.stamp], 1, true);
         view.flashPeg(event.pegId, 1.2, undefined, STAMP_COLORS[event.stamp]);
         const at = view
           .pegPosition(event.pegId)
@@ -460,6 +483,7 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'cross':
+        lastCrossAt.set(event.discId, railPoint(other(event.from), event.y));
         cross(event);
         break;
       case 'gateFlip': {
@@ -504,17 +528,119 @@ export function createDirector(options: DirectorOptions): Director {
         }
         if (event.relic === 'savantEuclid' && event.proofPegs?.length) {
           const proofColour = event.proofFace === 1 ? FACE_GLOW[1] : FACE_GLOW[0];
+          const points = event.proofPegs.map((pegId) => view.pegPosition(pegId).clone());
+          options.vitrine.showEuclidProof(points, proofColour, prefs.reducedMotion);
           event.proofPegs.forEach((pegId, idx) => {
-            view.flashPeg(pegId, 1.35);
+            view.flashPeg(pegId, 1.35, undefined, proofColour);
+            view.glowFilament(pegId, proofColour, 0.9, false);
             if (!prefs.reducedMotion && idx > 0) {
-              const fromPos = view
-                .pegPosition(event.proofPegs![idx - 1]!)
-                .clone()
-                .setZ(0.24);
-              const toPos = view.pegPosition(pegId).clone().setZ(0.24);
-              particles.streak(fromPos, toPos, proofColour, 20);
+              const fromPos = points[idx - 1]!.clone().setZ(0.24);
+              const toPos = points[idx]!.clone().setZ(0.24);
+              particles.streak(fromPos, toPos, proofColour, 14);
             }
           });
+          if (!calm) {
+            popups.word(points[0]!.clone(), RELICS.savantEuclid.callout, 'popup-cross');
+            popups.score(points[0]!.clone().setZ(0.2), event.ops, event.cash, true);
+          }
+          break;
+        }
+        if (event.relic === 'savantChirico') {
+          const hitId = lastContactPeg.get(event.discId);
+          const hitPeg = hitId !== undefined ? pegs[hitId] : undefined;
+          if (hitPeg) {
+            const mirrorId = mirrorSocket(cabinet, hitPeg).id;
+            const fromPos = view.pegPosition(hitPeg.id).clone();
+            const toPos = view.pegPosition(mirrorId).clone();
+            options.vitrine.showChiricoMirror(fromPos, toPos, prefs.reducedMotion);
+            view.flashPeg(mirrorId, 1.25, undefined, 0xe8b468);
+            view.glowFilament(mirrorId, 0xe8b468, 0.75, false);
+            if (!calm) popups.score(toPos.clone().setZ(0.2), event.ops, event.cash);
+            break;
+          }
+        }
+        if (event.relic === 'savantDali') {
+          const landing = lastBinLanding.get(event.discId);
+          if (landing) {
+            const binCount =
+              landing.row === 'top' ? (cabinet.topBins?.bins.length ?? 0) : cabinet.bins.length;
+            const adj = [landing.bin - 1, landing.bin + 1].filter((b) => b >= 0 && b < binCount);
+            const centre = view.binPosition(landing.row, landing.bin).clone();
+            const targets = adj.map((b) => {
+              view.flashBin(landing.row, b, false);
+              return view.binPosition(landing.row, b).clone();
+            });
+            options.vitrine.showDaliSplash(centre, targets, prefs.reducedMotion);
+            if (!calm) {
+              popups.word(centre.clone(), RELICS.savantDali.callout, 'popup-cross');
+              popups.score(
+                centre.clone(),
+                event.ops,
+                event.cash,
+                true,
+                landing.row === 'top' ? 'down' : 'up',
+              );
+            }
+            break;
+          }
+        }
+        if (event.relic === 'savantEscher') {
+          const landing = lastBinLanding.get(event.discId);
+          const fromPos = landing
+            ? view.binPosition(landing.row, landing.bin).clone()
+            : frame.toWorld(cabinet.width / 2, cabinet.height - 40);
+          const toPos = fromPos.clone();
+          toPos.y = frame.toWorld(cabinet.width / 2, cabinet.launchY).y;
+          options.vitrine.showEscherWarp(fromPos, toPos, prefs.reducedMotion);
+          if (!calm) popups.word(toPos.clone(), RELICS.savantEscher.callout, 'popup-cross');
+          break;
+        }
+        if (event.relic === 'savantMagritte') {
+          const at =
+            lastCrossAt.get(event.discId)?.clone() ??
+            discs.positionOf(event.discId)?.clone() ??
+            frame.toWorld(cabinet.width / 2, cabinet.height / 2);
+          options.vitrine.showMagritteTwin(at, prefs.reducedMotion);
+          if (!calm) popups.word(at.clone(), RELICS.savantMagritte.callout, 'popup-cross');
+          break;
+        }
+        if (event.relic === 'savantMobius') {
+          const centre = frame.toWorld(cabinet.width / 2, cabinet.height / 2, 0.04);
+          options.vitrine.showMobiusLoop(centre, frame.worldWidth, prefs.reducedMotion);
+          if (!calm) {
+            popups.word(centre.clone(), RELICS.savantMobius.callout, 'popup-cross');
+            popups.score(centre.clone().setZ(0.2), event.ops, event.cash, true);
+          }
+          break;
+        }
+        if (event.relic === 'savantGalton') {
+          if (event.ops.length > 0) {
+            const centerSlots = [
+              view.binPosition('bottom', 2).clone(),
+              view.binPosition('bottom', 3).clone(),
+              view.binPosition('top', 2).clone(),
+              view.binPosition('top', 3).clone(),
+            ];
+            view.flashBin('bottom', 2, false);
+            view.flashBin('bottom', 3, false);
+            view.flashBin('top', 2, false);
+            view.flashBin('top', 3, false);
+            options.vitrine.showGaltonBell(centerSlots, prefs.reducedMotion);
+            const mid = frame.toWorld(cabinet.width / 2, cabinet.launchY + 40, 0.1);
+            if (!calm) {
+              popups.word(mid.clone(), RELICS.savantGalton.callout, 'popup-cross');
+              popups.score(mid, event.ops, event.cash, true);
+            }
+          } else {
+            const hitId = lastContactPeg.get(event.discId);
+            const at =
+              hitId !== undefined
+                ? view.pegPosition(hitId).clone()
+                : (discs.positionOf(event.discId)?.clone() ??
+                  frame.toWorld(cabinet.width / 2, cabinet.launchY));
+            options.vitrine.showGaltonFork(at, prefs.reducedMotion);
+          }
+          break;
         }
         if (
           [
@@ -532,8 +658,6 @@ export function createDirector(options: DirectorOptions): Director {
             'billiardResonance',
             'sympatheticBins',
             'solarInversion',
-            'savantEuclid',
-            'savantGalton',
           ].includes(event.relic)
         )
           popups.word(
@@ -550,6 +674,7 @@ export function createDirector(options: DirectorOptions): Director {
         );
         break;
       case 'bin': {
+        lastBinLanding.set(event.discId, { row: event.row, bin: event.bin });
         view.flashBin(event.row, event.bin, !calm);
         const at = view.binPosition(event.row, event.bin);
         const binColour = calm && coinColour !== undefined ? coinColour : FACE_GLOW[event.face];
@@ -635,6 +760,9 @@ export function createDirector(options: DirectorOptions): Director {
     startDrop() {
       popups.clear();
       options.vitrine.clearMiroWeb();
+      lastContactPeg.clear();
+      lastBinLanding.clear();
+      lastCrossAt.clear();
       bandRides = 0;
     },
     setCalm(next) {
@@ -642,6 +770,9 @@ export function createDirector(options: DirectorOptions): Director {
     },
     reset() {
       options.vitrine.clearMiroWeb();
+      lastContactPeg.clear();
+      lastBinLanding.clear();
+      lastCrossAt.clear();
       windows.length = 0;
       bandRides = 0;
       band.cancel();

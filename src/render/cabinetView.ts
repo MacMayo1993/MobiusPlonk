@@ -104,7 +104,11 @@ export interface CabinetView {
    * it in its socket and buzzes.
    */
   flashPeg(pegId: number, strength?: number, knock?: THREE.Vector3, colour?: number): void;
+  /** Light a peg's internal filament in `colour`, dimming smoothly to zero over `seconds`. */
+  glowFilament(pegId: number, colour: number, seconds?: number, accumulate?: boolean): void;
   flashRail(side: Side, colour: number, strength?: number): void;
+  /** Light the top or bottom brass launch slit at `cabinetX` as a PLONK slides through. */
+  flashSlit(edge: 'top' | 'bottom', cabinetX: number, colour: number): void;
   glintSteel(pegId: number, face: 0 | 1, rim: { x: number; y: number }): void;
   setJackpots(pots: Readonly<Record<number, number>>): void;
   pulseJackpot(pegId: number, bin: number): void;
@@ -437,6 +441,38 @@ export function createCabinetView(
     return { slot, haloMaterial, colour: new THREE.Color(PALETTE.ink), glow: 0 };
   };
   const rails: Record<Side, Rail> = { left: makeRail('left'), right: makeRail('right') };
+
+  // Machined brass & obsidian launch slits across the top (blue drops) and bottom (red crits &
+  // rising launches) just inside each bin lip, with a local glow pulse at the exact drop point.
+  interface LaunchSlit {
+    readonly glowMesh: THREE.Mesh;
+    readonly glowMat: THREE.MeshBasicMaterial;
+    readonly baseY: number;
+    glow: number;
+  }
+  const slitBodyGeo = new THREE.BoxGeometry(boardWidth - 0.04, 0.046, 0.036);
+  const slitLipGeo = new THREE.BoxGeometry(boardWidth - 0.02, 0.016, 0.044);
+  const slitGlowGeo = new THREE.PlaneGeometry(0.95, 0.22);
+  const makeSlit = (cabinetY: number): LaunchSlit => {
+    const pos = toWorld(cabinet.width / 2, cabinetY, 0.045);
+    const channel = new THREE.Mesh(slitBodyGeo, obsidian);
+    channel.position.set(0, pos.y, 0.045);
+    const upperLip = shadowed(new THREE.Mesh(slitLipGeo, brass), true);
+    upperLip.position.set(0, pos.y + 0.03, 0.052);
+    const lowerLip = shadowed(new THREE.Mesh(slitLipGeo, brass), true);
+    lowerLip.position.set(0, pos.y - 0.03, 0.052);
+    const glowMat = wash(FACE_GLOW[0], 0);
+    const glowMesh = new THREE.Mesh(slitGlowGeo, glowMat);
+    glowMesh.position.set(0, pos.y, 0.24);
+    glowMesh.renderOrder = 32;
+    root.add(channel, upperLip, lowerLip, glowMesh);
+    return { glowMesh, glowMat, baseY: pos.y, glow: 0 };
+  };
+  const topSlitY = cabinet.topBins ? cabinet.topBins.bottom + 3 : cabinet.launchY - 8;
+  const slits: Partial<Record<'top' | 'bottom', LaunchSlit>> = {
+    top: makeSlit(topSlitY),
+    ...(cabinet.topBins ? { bottom: makeSlit(cabinet.binTop - 3) } : {}),
+  };
 
   // The cover: a real tempered optical glass pane set into the casing in front of the pins.
   // Its reflection comes physically from the studio PMREM (with subtle optical coating variance)
@@ -842,6 +878,10 @@ export function createCabinetView(
     return null;
   };
   const pegHeat = new Float32Array(pegs.length);
+  const filamentHex = new Uint32Array(pegs.length);
+  const filamentLeft = new Float32Array(pegs.length);
+  const filamentSpan = new Float32Array(pegs.length);
+  const filamentCol = new THREE.Color();
   // A knocked peg rocks in its socket away from the blow, a damped swing, with a fast buzz on
   // top. Per peg: seconds since the knock, the push direction, and how hard.
   const knockAge = new Float32Array(pegs.length).fill(KNOCK_SETTLE);
@@ -924,23 +964,26 @@ export function createCabinetView(
     grommets.setMatrixAt(id, matrix);
     matrix.compose(base, tilt, scale.set(pop * post, pop * post, heightScale * post));
     posts.setMatrixAt(id, matrix);
-    // Warm incandescent tungsten filament glowing inside bare glass light-bulb pegs.
-    const showFilament = look === 'none';
+    // Internal filament: flashes in the PLONK's circle colour on hit, or glows in a Motif's colour
+    // for 1s per hit on part/motif interactions, then slowly dims down to zero.
+    const filFrac = filamentSpan[id]! > 0 ? Math.min(1, filamentLeft[id]! / filamentSpan[id]!) : 0;
+    const filEnergy = filFrac * (0.3 + 0.7 * filFrac);
+    const showFilament = filEnergy > 0.002 && look !== 'ring';
     const filPos = lift
-      .set(0, 0, crownZ * 0.64 * heightScale)
+      .set(0, 0, (look === 'none' ? crownZ * 0.64 : crownZ * 0.48) * heightScale)
       .applyQuaternion(tilt)
       .add(base);
-    matrix.compose(
-      filPos,
-      tilt,
-      showFilament ? scale.setScalar(pop * (1 + 0.35 * heat)) : scale.setScalar(0),
-    );
+    const filScale = pop * (0.55 + 1.05 * filEnergy);
+    matrix.compose(filPos, tilt, showFilament ? scale.setScalar(filScale) : scale.setScalar(0));
     filaments.setMatrixAt(id, matrix);
-    filaments.setColorAt(
-      id,
-      colour.setRGB(0.98 + 0.02 * heat, 0.79 + 0.21 * heat, 0.44 + 0.52 * heat),
-    );
-    // Bare bulbs glow softly warm champagne-glass; upgraded parts wear gilt/gold and hazards darken.
+    if (showFilament) {
+      filamentCol.setHex(filamentHex[id]!).lerp(white, 0.28 * filEnergy * filEnergy);
+      filamentCol.multiplyScalar(0.18 + 1.15 * filEnergy);
+      filaments.setColorAt(id, filamentCol);
+    } else {
+      filaments.setColorAt(id, colour.setRGB(0, 0, 0));
+    }
+    // Bare bulbs catch the filament's colour from inside; upgraded parts keep gilt/gold with a motif tint.
     const [mr, mg, mb] = part || hazard ? bezelTint(part, hazard) : [1.05, 0.99, 0.9];
     const [hr, hg, hb] = hazard && hazard !== 'rift' ? HAZARD_LOOKS[hazard].post : [1, 1, 1];
     const postCol = colour.setRGB(
@@ -948,6 +991,10 @@ export function createCabinetView(
       mg! * hg! * (1 + 0.95 * heat),
       mb! * hb! * (1 + 0.6 * heat),
     );
+    if (filEnergy > 0.002) {
+      filamentCol.setHex(filamentHex[id]!);
+      postCol.lerp(filamentCol, (look === 'none' ? 0.82 : 0.48) * filEnergy);
+    }
     posts.setColorAt(id, postCol);
 
     // Sculpted horological bezel crown mounted above chip height.
@@ -1047,7 +1094,7 @@ export function createCabinetView(
     }
 
     // Rest presence on smoked glass: plain steel pins stay quiet, upgraded parts wear a soft
-    // horological jewel underglow (brighter on Rare parts), swelling cleanly on impact.
+    // horological jewel underglow, and active filament glows radiate their colour softly outward.
     const restHalo = part
       ? PARTS[part].rarity === 'rare'
         ? 0.76
@@ -1055,14 +1102,18 @@ export function createCabinetView(
           ? 0.7
           : 0.64
       : 0;
-    const halo = part ? restHalo + 0.2 * Math.sqrt(heat) : 0;
+    const halo = Math.max(
+      part ? restHalo + 0.2 * Math.sqrt(heat) : 0,
+      filEnergy > 0.002 ? (part ? restHalo : 0) + 0.72 * filEnergy : 0,
+    );
     matrix.compose(
       toWorld(pegs[id]!.x, pegs[id]!.y, 0.012),
       quaternion,
       scale.setScalar(halo * size),
     );
     halos.setMatrixAt(id, matrix);
-    halos.setColorAt(id, colour.setHex(pegGlowHex(id)));
+    const haloHex = filEnergy > 0.002 ? filamentHex[id]! : pegGlowHex(id);
+    halos.setColorAt(id, colour.setHex(haloHex));
   };
   const refreshPegs = (): void => {
     shadows.instanceMatrix.needsUpdate = true;
@@ -1683,12 +1734,31 @@ export function createCabinetView(
       knockAge[pegId] = 0;
       knockPower[pegId] = Math.min(1.6, strength);
     },
+    glowFilament(pegId, colourHex, seconds = 0.65, accumulate = false) {
+      if (!pegPositions[pegId]) return;
+      filamentHex[pegId] = colourHex;
+      const next = accumulate
+        ? Math.min(4, filamentLeft[pegId]! + seconds)
+        : Math.max(filamentLeft[pegId]!, seconds);
+      filamentLeft[pegId] = next;
+      filamentSpan[pegId] = accumulate ? Math.max(filamentSpan[pegId]!, next) : next;
+      placePeg(pegId);
+      refreshPegs();
+    },
     flashRail(side, hex, strength = 1) {
       const rail = rails[side];
       rail.glow = Math.max(rail.glow, strength);
       rail.colour.setHex(hex);
       rail.haloMaterial.color.setHex(hex);
       lastExit.setHex(hex);
+    },
+    flashSlit(edge, cabinetX, hex) {
+      const slit = slits[edge];
+      if (!slit) return;
+      const world = toWorld(cabinetX, 0, 0);
+      slit.glowMesh.position.set(world.x, slit.baseY, 0.24);
+      slit.glowMat.color.setHex(hex);
+      slit.glow = 1;
     },
     glintSteel(pegId, face, rim) {
       flares.flare(pegId, FACE_GLOW[face], 1, rim);
@@ -1871,9 +1941,14 @@ export function createCabinetView(
       let pegsDirty = false;
       for (let i = 0; i < pegHeat.length; i++) {
         const knocked = knockAge[i]! < KNOCK_SETTLE;
-        if (pegHeat[i]! <= 0 && !knocked) continue;
+        const lit = filamentLeft[i]! > 0;
+        if (pegHeat[i]! <= 0 && !knocked && !lit) continue;
         pegHeat[i] = Math.max(0, pegHeat[i]! - dt * 2.2);
         if (knocked) knockAge[i] = Math.min(KNOCK_SETTLE, knockAge[i]! + dt);
+        if (lit) {
+          filamentLeft[i] = Math.max(0, filamentLeft[i]! - dt);
+          if (filamentLeft[i] === 0) filamentSpan[i] = 0;
+        }
         placePeg(i);
         pegsDirty = true;
       }
@@ -1888,6 +1963,12 @@ export function createCabinetView(
         // At rest an inked groove; flashing, the face colour, with a wash beside it.
         rail.slot.color.copy(railRest).lerp(rail.colour, Math.min(1, rail.glow * 1.5));
         rail.haloMaterial.opacity = Math.min(1, rail.glow) * 0.6;
+      }
+      for (const slit of Object.values(slits)) {
+        if (!slit || slit.glow <= 0) continue;
+        slit.glow = Math.max(0, slit.glow - dt * 2.4);
+        slit.glowMat.opacity = slit.glow * 0.85;
+        slit.glowMesh.scale.set(0.65 + (1 - slit.glow) * 0.7, 0.85 + slit.glow * 0.45, 1);
       }
       for (const row of ['top', 'bottom'] as const) {
         for (const bin of bins[row]) {

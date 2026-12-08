@@ -24,6 +24,7 @@ import {
 import { relicShopFace } from '../ui/workshop.ts';
 import { relicLabel } from '../ui/relicLabel.ts';
 import { createMiroWeb } from './fx/miroWeb.ts';
+import { createSavantFx } from './fx/savantFx.ts';
 
 export interface GalleryVitrine {
   readonly root: THREE.Group;
@@ -45,6 +46,14 @@ export interface GalleryVitrine {
   cancelArrange(): boolean;
   linkMiroPeg(id: number, position: THREE.Vector3, reduced: boolean): void;
   fireMiroPeg(id: number, reduced: boolean): void;
+  showChiricoMirror(from: THREE.Vector3, to: THREE.Vector3, reduced: boolean): void;
+  showEuclidProof(points: readonly THREE.Vector3[], colour: number, reduced: boolean): void;
+  showDaliSplash(centre: THREE.Vector3, targets: readonly THREE.Vector3[], reduced: boolean): void;
+  showEscherWarp(from: THREE.Vector3, to: THREE.Vector3, reduced: boolean): void;
+  showMagritteTwin(at: THREE.Vector3, reduced: boolean): void;
+  showMobiusLoop(centre: THREE.Vector3, span: number, reduced: boolean): void;
+  showGaltonFork(at: THREE.Vector3, reduced: boolean): void;
+  showGaltonBell(bins: readonly THREE.Vector3[], reduced: boolean): void;
   clearMiroWeb(): void;
   update(dt: number): void;
 }
@@ -124,7 +133,8 @@ export function createGalleryVitrine(
   root.name = 'Gallery vitrine';
   root.visible = false;
   const web = createMiroWeb(frame.len(cabinet.pegRadius));
-  root.add(web.root);
+  const savantFx = createSavantFx(frame.len(cabinet.pegRadius));
+  root.add(web.root, savantFx.root);
 
   const left = frame.toWorld(cabinet.railLeft, frame.top).x;
   const width = frame.len(cabinet.railRight - cabinet.railLeft);
@@ -568,7 +578,42 @@ export function createGalleryVitrine(
       web.link(id, position, card?.tag.position, reduced);
     },
     fireMiroPeg: web.fire,
-    clearMiroWeb: web.clear,
+    showChiricoMirror(from, to, reduced) {
+      const card = slots.find((slot) => slot.relic === 'savantChirico');
+      savantFx.chiricoMirror(from, to, card?.tag.position, reduced);
+    },
+    showEuclidProof(points, colour, reduced) {
+      const card = slots.find((slot) => slot.relic === 'savantEuclid');
+      savantFx.euclidProof(points, colour, card?.tag.position, reduced);
+    },
+    showDaliSplash(centre, targets, reduced) {
+      const card = slots.find((slot) => slot.relic === 'savantDali');
+      savantFx.daliSplash(centre, targets, card?.tag.position, reduced);
+    },
+    showEscherWarp(from, to, reduced) {
+      const card = slots.find((slot) => slot.relic === 'savantEscher');
+      savantFx.escherWarp(from, to, card?.tag.position, reduced);
+    },
+    showMagritteTwin(at, reduced) {
+      const card = slots.find((slot) => slot.relic === 'savantMagritte');
+      savantFx.magritteTwin(at, card?.tag.position, reduced);
+    },
+    showMobiusLoop(centre, span, reduced) {
+      const card = slots.find((slot) => slot.relic === 'savantMobius');
+      savantFx.mobiusLoop(centre, span, card?.tag.position, reduced);
+    },
+    showGaltonFork(at, reduced) {
+      const card = slots.find((slot) => slot.relic === 'savantGalton');
+      savantFx.galtonFork(at, card?.tag.position, reduced);
+    },
+    showGaltonBell(bins, reduced) {
+      const card = slots.find((slot) => slot.relic === 'savantGalton');
+      savantFx.galtonBell(bins, card?.tag.position, reduced);
+    },
+    clearMiroWeb() {
+      web.clear();
+      savantFx.clear();
+    },
     setRelics(relics, stamps = {}) {
       const capacity = galleryCapacity(stamps);
       const visible = relics.slice(0, capacity);
@@ -661,6 +706,7 @@ export function createGalleryVitrine(
     },
     update(dt) {
       web.update(dt);
+      savantFx.update(dt);
       for (const slot of slots) {
         if (slot.wait > 0) {
           slot.wait = Math.max(0, slot.wait - dt);
