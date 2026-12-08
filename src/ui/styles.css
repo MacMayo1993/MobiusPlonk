@@ -220,23 +220,27 @@ body {
   pointer-events: none;
 }
 
-/* The camera fits the board between the HUD bars, band loops included. In mobile fullscreen,
-   inset the Mint so its rails clear the screen edges, and a landscape run so the launch marker
-   does. Portrait runs: see "The zoom control's own strip" below. */
+/* The camera fits the board between the HUD bars. On mobile fullscreen/standalone, keep only
+   lean safe-area insets so the cabinet fills the phone screen cleanly. */
 @media (pointer: coarse) and (display-mode: fullscreen),
   (pointer: coarse) and (display-mode: standalone) {
   #app[data-screen='mint'] {
-    padding: 3.5dvh 3.5%;
+    padding: max(4px, env(safe-area-inset-top)) 1.5% max(4px, env(safe-area-inset-bottom));
   }
 
-  @media (orientation: landscape) {
-    #app[data-screen='game']:not([data-phase='workshop']) #board {
-      margin: 0 3.5% 3.5dvh;
-    }
+  #app[data-screen='game']:not([data-phase='workshop']) #board {
+    margin: 0 1.2% max(4px, env(safe-area-inset-bottom));
+  }
 
-    #app[data-screen='game'][data-phase='aiming'] #board {
-      margin-inline: calc(3.5% + 11px);
-    }
+  #app[data-screen='game'][data-phase='aiming'] #board {
+    margin-inline: 1.5%;
+  }
+}
+
+@media (max-width: 640px) {
+  #app[data-screen='mint'],
+  #app[data-screen='menu'] {
+    max-width: none;
   }
 }
 
@@ -607,6 +611,10 @@ body {
 .run-guide-actions .btn:hover:not(:disabled) {
   background: #d6cdb7;
 }
+.run-guide-actions .btn:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
 .run-guide-actions .btn-primary {
   color: var(--folio-paper);
   background: var(--folio-ink);
@@ -835,6 +843,7 @@ body:has(.modal-round-clear) .stage-labels {
   grid-area: leaf;
   display: grid;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -913,6 +922,424 @@ body:has(.modal-round-clear) .stage-labels {
 .mint-folio {
   margin-right: auto;
   font-variant-numeric: tabular-nums;
+}
+
+/* Book III · Field Guide — transparent recessed Magritte window into the live 3D board */
+body:has(.tut-book.is-magritte) .modal-scrim,
+#app.is-tutorial-book :is(#hud-top, #hud-bottom, .board-zoom) {
+  visibility: hidden;
+}
+.run-guide.tut-book {
+  background: transparent;
+  overflow: hidden;
+  grid-template-areas:
+    'head'
+    'chapters'
+    'plate'
+    'notes'
+    'actions';
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(230px, 1.05fr) minmax(0, 0.95fr) auto;
+  gap: clamp(8px, 1.6vmin, 16px);
+}
+.run-guide.tut-book > :is(.guide-running-head, .tut-chapters, .tut-text-leaf, .tut-book-actions) {
+  position: relative;
+  z-index: 2;
+}
+.tut-chapters {
+  grid-area: chapters;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.tut-chapters::-webkit-scrollbar {
+  display: none;
+}
+.tut-chapter-tab {
+  flex: 1 0 auto;
+  min-height: 36px;
+  padding: 5px 11px;
+  color: var(--folio-ink);
+  font: 600 clamp(0.72rem, 1.45vmin, 0.84rem)/1.1 var(--display);
+  letter-spacing: 0.06em;
+  background: rgb(238 228 206 / 0.72);
+  border: 1px solid rgb(101 94 81 / 0.55);
+  border-radius: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease;
+}
+.tut-chapter-tab:hover {
+  background: #d6cdb7;
+}
+.tut-chapter-tab.is-active {
+  color: var(--folio-paper);
+  background: var(--folio-ink);
+  border-color: var(--folio-ink);
+}
+.tut-plate-leaf {
+  grid-area: plate;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  gap: 7px;
+  min-width: 0;
+  min-height: 0;
+}
+.tut-magritte-window {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 200px;
+  z-index: 0;
+}
+/* Punches a crystal-clear transparent aperture straight through the parchment onto the 3D sky. */
+.tut-magritte-aperture {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: grid;
+  padding: 24px 8px 40px;
+  background: transparent;
+  box-shadow: 0 0 0 150vmax var(--folio-paper);
+}
+.tut-magritte-aperture #board {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+/* Surreal sunken Magritte casement window recess: deep inner shadow + gilded umber moulding. */
+.tut-magritte-moulding {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border: 2px solid #4d4030;
+  outline: 1px solid rgb(224 188 118 / 0.78);
+  outline-offset: -7px;
+  box-shadow:
+    inset 0 14px 30px rgb(22 16 9 / 0.62),
+    inset 0 -10px 22px rgb(22 16 9 / 0.34),
+    inset 10px 0 22px rgb(22 16 9 / 0.36),
+    inset -10px 0 22px rgb(22 16 9 / 0.36),
+    0 2px 0 rgb(255 250 236 / 0.8),
+    0 6px 16px rgb(46 37 25 / 0.16);
+}
+.tut-magritte-plaque {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  font: 600 0.68rem/1.1 var(--mono);
+  letter-spacing: 0.1em;
+  color: #31291f;
+  background: rgb(248 240 222 / 0.9);
+  border: 1px solid rgb(96 81 58 / 0.72);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.tut-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b63b2e;
+  box-shadow: 0 0 0 2px rgb(182 59 46 / 0.25);
+  animation: tut-live-pulse 1.8s ease-in-out infinite;
+}
+.tut-magritte-window.is-paused .tut-live-dot {
+  background: #8a7f6d;
+  animation: none;
+}
+@keyframes tut-live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.tut-magritte-sill {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  background: rgb(246 238 220 / 0.9);
+  border: 1px solid rgb(96 81 58 / 0.68);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.24);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.tut-sill-info {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+.tut-sill-title {
+  font: 600 0.76rem/1.1 var(--display);
+  letter-spacing: 0.04em;
+  color: #2b241b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tut-sill-readout {
+  font: 600 0.72rem/1.1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: #7c5600;
+  white-space: nowrap;
+  flex: none;
+}
+.tut-sill-controls {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.tut-sill-btn {
+  min-width: 28px;
+  height: 26px;
+  padding: 0 6px;
+  font: 600 0.82rem/1 var(--body);
+  color: #2b241b;
+  background: rgb(255 251 240 / 0.9);
+  border: 1px solid rgb(96 81 58 / 0.65);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.tut-sill-btn:hover {
+  background: #dfd3b8;
+}
+.tut-plate-caption,
+.tut-chip-strip,
+.tut-picker-row {
+  position: relative;
+  z-index: 2;
+}
+.tut-plate-caption {
+  margin: 0;
+  font:
+    italic 0.82rem/1.3 Georgia,
+    serif;
+  color: #4b4133;
+  text-align: center;
+}
+.tut-chip-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+.tut-chip-strip[hidden] {
+  display: none;
+}
+.tut-chip {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  padding: 5px 4px;
+  background: rgb(251 245 231 / 0.92);
+  border: 1px solid rgb(101 94 81 / 0.5);
+  border-radius: 2px;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 140ms ease;
+}
+.tut-chip:hover {
+  background: #e9dec4;
+  border-color: var(--folio-ink);
+}
+.tut-chip.is-active {
+  background: #f3e4bc;
+  border-color: #7c5600;
+  box-shadow: inset 0 0 0 1px #7c5600;
+}
+.tut-chip .item-art {
+  width: 32px;
+  height: 32px;
+}
+.tut-chip b {
+  font: 600 0.64rem/1.15 var(--display);
+  letter-spacing: 0.03em;
+  color: var(--folio-ink);
+}
+.tut-chip span {
+  font: 500 0.65rem/1.15 var(--body);
+  color: #5b5040;
+}
+.tut-picker-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.tut-picker-row[hidden] {
+  display: none;
+}
+.tut-demo-picker {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 10px;
+  font: 500 0.82rem/1.2 var(--body);
+  color: var(--folio-ink);
+  background: #fbf5e7;
+  border: 1px solid rgb(101 94 81 / 0.65);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.tut-picker-reset {
+  flex: none;
+  min-height: 34px;
+  padding: 4px 10px;
+  font: 600 0.72rem/1 var(--display);
+  letter-spacing: 0.05em;
+  color: var(--folio-ink);
+  background: #e6dac1;
+  border: 1px solid rgb(101 94 81 / 0.65);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.tut-picker-reset:hover {
+  background: #d6c7a7;
+}
+.tut-text-leaf {
+  grid-area: notes;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: clamp(14px, 2.4vw, 32px);
+  background: linear-gradient(90deg, #bfb39b, #e3dac5 2%, #f4ecd9 8%, #f6eedc 93%, #e9dfc9);
+  box-shadow:
+    1px 1px #a59980,
+    3px 2px #e4dbc5,
+    4px 3px #aca188;
+  --turn-angle: -6deg;
+  transform-origin: left center;
+  animation: leaf-turn 260ms ease-out;
+}
+.tut-text-leaf .guide-page-number {
+  margin-bottom: 0;
+}
+.tut-book-heading {
+  margin: 0;
+  font: 600 clamp(1.25rem, 2.9vmin, 1.95rem)/1.08 var(--display);
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+}
+.tut-book-copy {
+  margin: 0;
+  white-space: pre-line;
+  font-size: clamp(0.88rem, 1.8vmin, 1.02rem);
+  line-height: 1.46;
+  cursor: pointer;
+  background: repeating-linear-gradient(transparent 0 calc(1.46em - 1px), #a69a802e 0 1.46em);
+}
+.tut-action-box {
+  margin-top: 2px;
+  padding: 8px 11px;
+  background: rgb(228 214 185 / 0.48);
+  border: 1px solid rgb(94 73 48 / 0.58);
+  border-left: 4px solid var(--folio-ink);
+}
+.tut-action-label {
+  display: inline-block;
+  margin-bottom: 3px;
+  padding: 1px 6px;
+  font: 600 0.68rem/1.2 var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--folio-paper);
+  background: var(--folio-ink);
+}
+.tut-action-copy {
+  margin: 0;
+  white-space: pre-line;
+  font: 500 clamp(0.82rem, 1.6vmin, 0.92rem)/1.4 var(--body);
+  color: var(--folio-ink);
+}
+.tut-hazard-legend[hidden] {
+  display: none;
+}
+.tut-hazard-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tut-hazard-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  font: 500 0.74rem/1.2 var(--body);
+  color: var(--folio-ink);
+  background: rgb(251 245 231 / 0.9);
+  border: 1px solid rgb(101 94 81 / 0.5);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.tut-hazard-pill:hover {
+  background: #e9dec4;
+}
+.tut-hazard-pill.is-active {
+  background: #f3e4bc;
+  border-color: #7c5600;
+}
+.tut-hazard-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid rgb(35 31 25 / 0.45);
+  flex: none;
+}
+.tut-book .tut-book-actions {
+  align-items: center;
+  justify-content: flex-end;
+  border-top: 1px solid currentColor;
+  padding-top: 8px;
+}
+.tut-book .tut-book-actions .btn {
+  text-transform: uppercase;
+}
+@media (min-width: 780px) and (min-aspect-ratio: 1/1) {
+  .run-guide.tut-book {
+    grid-template-areas:
+      'head head'
+      'chapters chapters'
+      'plate notes'
+      'actions actions';
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+}
+@media (max-width: 480px) {
+  .tut-chip-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .tutorial-glass .tut-title {
@@ -1002,13 +1429,16 @@ body:has(.modal-round-clear) .stage-labels {
 }
 .is-written .narration-strokes,
 .run-guide .is-written .narration-word::after,
-:root[data-motion='reduced'] :is(.narration-strokes, .guide-notes li, .mint-leaf),
+:root[data-motion='reduced']
+  :is(.narration-strokes, .guide-notes li, .mint-leaf, .tut-text-leaf, .tut-live-dot),
 :root[data-motion='reduced'] .run-guide .narration-word::after {
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .guide-notes li,
   .mint-leaf,
+  .tut-text-leaf,
+  .tut-live-dot,
   .narration-strokes,
   .run-guide .narration-word::after {
     animation: none;
@@ -9823,19 +10253,24 @@ body[data-phase='mint'] .bin-label {
 }
 
 /* Mobile Contract: the stats on one line above a full-width drop track. While a PLONK falls,
-   PLONKS × Mult = Payout stands in for the quota, which cannot change until the drop lands, so
-   the HUD keeps one height and the board does not move when a drop starts. */
+   PLONKS × Mult = Payout gets a row of its own between them. #hud-top keeps that row's room
+   while aiming, so the board does not move when a drop starts. */
 @media (max-width: 959px),
   (orientation: portrait) and (display-mode: fullscreen),
   (orientation: portrait) and (display-mode: standalone) {
   #app[data-screen='game'][data-phase='aiming'] {
-    --hud-row: 38px;
+    --hud-tally-row: 38px;
+    --hud-row-gap: 6px;
     max-width: none;
 
     #hud-top {
-      padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) 4px
-        max(6px, env(safe-area-inset-left));
+      padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+        calc(4px + var(--hud-tally-row) + var(--hud-row-gap)) max(6px, env(safe-area-inset-left));
       gap: 0;
+    }
+
+    #hud-top:has(.meter.is-skip):has(.tally:not([hidden])) {
+      padding-bottom: 4px;
     }
 
     .hud-bridge {
@@ -9844,30 +10279,10 @@ body[data-phase='mint'] .bin-label {
     }
 
     .hud-head {
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
       column-gap: 5px;
+      row-gap: var(--hud-row-gap);
       min-height: 44px;
-    }
-
-    .hud-pause {
-      order: 0;
-    }
-
-    .hud-quota-text,
-    .hud-head .tally {
-      order: 1;
-    }
-
-    .hud-cash {
-      order: 2;
-    }
-
-    .hud-drops {
-      order: 3;
-    }
-
-    .hud-bridge:has(.meter.is-skip):has(.tally:not([hidden])) .hud-quota-text {
-      display: none;
     }
 
     .hud-left,
@@ -9899,7 +10314,7 @@ body[data-phase='mint'] .bin-label {
     .hud-quota-text {
       flex: 1 1 auto;
       min-width: 0;
-      min-height: var(--hud-row);
+      min-height: 38px;
     }
 
     .hud-quota-ink {
@@ -9908,7 +10323,7 @@ body[data-phase='mint'] .bin-label {
     }
 
     .hud-cash {
-      min-height: var(--hud-row);
+      min-height: 38px;
       font-size: 0.98rem;
     }
 
@@ -9954,25 +10369,25 @@ body[data-phase='mint'] .bin-label {
     }
 
     .hud-head .tally {
-      flex: 1 1 auto;
+      order: 5;
+      flex: 1 0 100%;
       justify-content: center;
-      height: var(--hud-row);
+      height: var(--hud-tally-row);
       min-width: 0;
-      gap: 3px;
+      gap: 6px;
       white-space: nowrap;
     }
 
     .hud-head .tally-cell {
-      flex: 1 1 auto;
-      min-width: 0;
+      min-width: 58px;
       min-height: 0;
       height: 100%;
-      padding: 0 4px;
+      padding: 0 12px;
     }
 
     .tally-value,
     .tally-op {
-      font: 700 clamp(0.86rem, 4.2vw, 1rem) / 1 var(--mono);
+      font: 700 1.08rem/1 var(--mono);
     }
 
     .speed-btn {
@@ -10035,7 +10450,7 @@ body[data-phase='mint'] .bin-label {
 
   #app[data-screen='game'][data-phase='aiming'] .tally.is-long .tally-value::after {
     content: attr(data-short);
-    font-size: 1rem;
+    font-size: 1.08rem;
   }
 }
 
@@ -10049,20 +10464,31 @@ body[data-phase='mint'] .bin-label {
   }
 }
 
-/* A fullscreen run has a taller stats row and its own drop track. While a PLONK falls, the live
-   equation takes the quota's place in that row. */
+/* A fullscreen run has a fixed stats row, a full row for the live equation, and its own
+   drop track. Reserve the equation's height while aiming so the camera slot stays put. */
 @media (orientation: portrait) and (display-mode: fullscreen),
   (orientation: portrait) and (display-mode: standalone) {
   #app[data-screen='game'][data-phase='aiming'] {
-    --hud-row: clamp(38px, 5.3dvh, 52px);
+    --hud-tally-row: clamp(38px, 5.3dvh, 52px);
+    --hud-row-gap: 5px;
     max-width: none;
+  }
+
+  #app[data-screen='game'][data-phase='aiming'] #board {
+    margin: 0 max(2%, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+      max(2%, env(safe-area-inset-left));
   }
 
   #app[data-screen='game'][data-phase='aiming'] #hud-top {
     align-self: start;
-    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 4px
-      max(8px, env(safe-area-inset-left));
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      calc(4px + var(--hud-tally-row) + var(--hud-row-gap)) max(8px, env(safe-area-inset-left));
     gap: 0;
+  }
+
+  #app[data-screen='game'][data-phase='aiming']
+    #hud-top:has(.meter.is-skip):has(.tally:not([hidden])) {
+    padding-bottom: 4px;
   }
 
   #app[data-screen='game'][data-phase='aiming'] .hud-bridge {
@@ -10076,7 +10502,7 @@ body[data-phase='mint'] .bin-label {
     grid-template-columns: auto minmax(0, 1fr) auto auto auto;
     grid-template-areas: 'pause quota cash drops speed';
     align-items: center;
-    gap: clamp(2px, 1vw, 6px);
+    gap: var(--hud-row-gap) clamp(2px, 1vw, 6px);
   }
 
   #app[data-screen='game'][data-phase='aiming'] .hud-pause {
@@ -10096,15 +10522,17 @@ body[data-phase='mint'] .bin-label {
   }
 
   #app[data-screen='game'][data-phase='aiming'] :is(.hud-quota-text, .hud-cash) {
-    min-height: var(--hud-row);
+    min-height: var(--hud-tally-row);
   }
 
   #app[data-screen='game'][data-phase='aiming'] .hud-head .tally {
-    grid-area: quota;
+    grid-row: 2;
+    grid-column: 1 / -1;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
-    width: 100%;
-    height: var(--hud-row);
+    width: min(100%, 21rem);
+    justify-self: center;
+    height: var(--hud-tally-row);
   }
 
   #app[data-screen='game'][data-phase='aiming'] .hud-head .tally-cell {
@@ -10116,25 +10544,6 @@ body[data-phase='mint'] .bin-label {
     width: 100%;
     margin-left: 0;
     min-height: clamp(22px, 3.2dvh, 32px);
-  }
-}
-
-/* The zoom control's own strip. On a portrait phone the board's width sets its size, so the
-   cabinet would otherwise run to the screen's bottom edge, under the zoom control and the
-   gesture bar. Keep a strip below the board for the control, clear of the safe area. */
-@media (orientation: portrait) and (max-width: 959px),
-  (orientation: portrait) and (display-mode: fullscreen),
-  (orientation: portrait) and (display-mode: standalone) {
-  #app[data-screen='game']:not([data-phase='workshop']) {
-    --zoom-room: calc(42px + env(safe-area-inset-bottom));
-
-    #board {
-      margin: 0 env(safe-area-inset-right) var(--zoom-room) env(safe-area-inset-left);
-    }
-
-    .board-zoom {
-      bottom: calc(4px + env(safe-area-inset-bottom) - var(--zoom-room));
-    }
   }
 }
 

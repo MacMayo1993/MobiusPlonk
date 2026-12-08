@@ -243,15 +243,18 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     const slot = options.fitTarget.getBoundingClientRect();
     const slotWidth = Math.max(1, slot.width);
     const slotHeight = Math.max(1, slot.height);
-    // World units per pixel. Leave room above the bins for the camera tilt; the side rails need
-    // less margin.
+    // World units per pixel. On compact phone viewports, tighten the framing margin so the
+    // cabinet fills the available width and height without clipping rails or bins.
+    const compact = width <= 640 || height <= 640;
+    const heightPad = compact ? 1.025 : 1.06;
+    const widthPad = compact ? 1.005 : 1.02;
     const unitsPerPx = Math.max(
-      ((options.fitHeight + headroom) * 1.06) / slotHeight,
-      (options.fitWidth * 1.02) / slotWidth,
+      ((options.fitHeight + headroom) * heightPad) / slotHeight,
+      (options.fitWidth * widthPad) / slotWidth,
     );
     // When the width limits the board, a top-aligned board gives its spare height to the bottom.
     const spare = topAligned
-      ? Math.max(0, slotHeight - ((options.fitHeight + headroom) * 1.06) / unitsPerPx)
+      ? Math.max(0, slotHeight - ((options.fitHeight + headroom) * heightPad) / unitsPerPx)
       : 0;
     const cx = slot.left - box.left + slotWidth / 2;
     const cy = slot.top - box.top + slotHeight / 2 - spare / 2;

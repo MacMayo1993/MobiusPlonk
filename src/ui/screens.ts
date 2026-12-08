@@ -13,6 +13,7 @@ import {
   MINT,
   TIERS,
   PART_IDS,
+  RESOLUTION,
   PARTS,
   RELICS,
   STAMP_IDS,
@@ -213,6 +214,10 @@ function rulesSection(): HTMLElement {
   item(
     'Rounds',
     `Clear Preview, Gala and Closing with 2, 3 and 4 drops respectively. Each stage starts at zero. Each starting socket above the starter board adds 15% to all targets, up to 4×. Beat round ${ROUNDS.length} to unlock Endless.`,
+  );
+  item(
+    'Flip loops',
+    `After ${RESOLUTION.rapidFlipCount} flips in ${RESOLUTION.rapidFlipSeconds} seconds or ${RESOLUTION.maxFlipsPerDisc} total, that PLONK glides to its catcher. Rail crossings and Inverter Gate flips both count. The last flip and the catcher pay normally.`,
   );
   item(
     'Workshop',
@@ -612,7 +617,7 @@ export function mintMenuBody(stats: readonly StatRow[], handlers: MintMenuHandle
   details.append(statGrid(stats));
   const more = el('div', 'pause-links');
   more.append(
-    button('Tutorial', 'btn', handlers.onTutorial),
+    button('Tutorial Book', 'btn', handlers.onTutorial),
     button('How to play', 'btn', handlers.onHelp),
     button('Title screen', 'btn', handlers.onTitle),
   );
@@ -694,7 +699,7 @@ export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement
   if (handlers.onRelics) more.append(button('Relics', 'btn', handlers.onRelics));
   if (handlers.onReceipt) more.append(button('Last receipt', 'btn', handlers.onReceipt));
   more.append(
-    button('Tutorial', 'btn', handlers.onTutorial),
+    button('Tutorial Book', 'btn', handlers.onTutorial),
     button('How to play', 'btn', handlers.onHelp),
     button('Abandon run', 'btn pause-abandon', handlers.onAbandon),
   );

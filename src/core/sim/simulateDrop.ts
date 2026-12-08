@@ -113,6 +113,8 @@ interface Disc {
   vx: number;
   vy: number;
   face: Face;
+  readonly flipTicks: number[];
+  releasing: boolean;
   physicalCrossings: number;
   gateFlips: number;
   stallTicks: number;
@@ -409,6 +411,8 @@ export function simulateDrop(input: DropInput): DropResult {
       vx,
       vy,
       face,
+      flipTicks: [],
+      releasing: false,
       physicalCrossings: 0,
       gateFlips: 0,
       stallTicks: 0,
@@ -991,12 +995,24 @@ export function simulateDrop(input: DropInput): DropResult {
   const escherWarpedDiscs = new Set<number>();
   const miroWeb = new Set<number>();
   let splits = 0;
+  // Count this chip's actual flips. A newborn twin can inherit crossing credit for rules
+  // like Switchback, but that credit did not send the twin through the band.
+  const flipDisc = (disc: Disc): void => {
+    disc.face = disc.face === 0 ? 1 : 0;
+    disc.flipTicks.push(tick);
+    const firstInBurst = disc.flipTicks.at(-RESOLUTION.rapidFlipCount);
+    disc.releasing =
+      disc.flipTicks.length >= RESOLUTION.maxFlipsPerDisc ||
+      (firstInBurst !== undefined &&
+        tick - firstInBurst <= RESOLUTION.rapidFlipSeconds * PHYSICS.tickHz);
+  };
+
   const cross = (disc: Disc, from: Side): void => {
     const exit = seamExit(cab, from, disc.y);
     disc.x =
       exit.side === 'right' ? cab.railRight - PHYSICS.seamInset : cab.railLeft + PHYSICS.seamInset;
     disc.y = exit.y;
-    disc.face = disc.face === 0 ? 1 : 0;
+    flipDisc(disc);
     if (house.cross(from, disc.id)) {
       disc.physicalCrossings++;
       physicalCrossings++;
@@ -1394,7 +1410,8 @@ export function simulateDrop(input: DropInput): DropResult {
           disc.vy = vy;
         },
         flipFace: () => {
-          disc.face = disc.face === 0 ? 1 : 0;
+          if (disc.releasing) return;
+          flipDisc(disc);
           disc.gateFlips++;
           gateFlips++;
           markers.push({ kind: 'gateFlip', tick, discId: disc.id, pegId: peg.id, face: disc.face });
@@ -1914,7 +1931,22 @@ export function simulateDrop(input: DropInput): DropResult {
     scoreContact(disc, peg, false, true);
   };
 
+  const releaseStep =
+    ((cab.binTop - (cab.topBins?.bottom ?? cab.launchY)) * dt) / RESOLUTION.loopReleaseSeconds;
   const step = (disc: Disc): void => {
+    if (disc.releasing) {
+      // Keep the recorded track continuous and use the regular landing/settlement path.
+      const dir = gravityDir(disc);
+      const mouth =
+        dir > 0 ? cab.binTop + PHYSICS.landingDepth : cab.topBins!.bottom - PHYSICS.landingDepth;
+      if (dir * (mouth - disc.y) <= releaseStep) {
+        disc.y = mouth;
+        land(disc);
+      } else {
+        disc.y += dir * releaseStep;
+      }
+      return;
+    }
     if (disc.spring) {
       const { peg, release, sideways } = disc.spring;
       if (tick < release) return;
@@ -1963,6 +1995,7 @@ export function simulateDrop(input: DropInput): DropResult {
 
     if (disc.x < cab.railLeft) cross(disc, 'left');
     else if (disc.x > cab.railRight) cross(disc, 'right');
+    if (disc.releasing) return;
 
     for (const peg of pegs) {
       const dx = disc.x - peg.x;
@@ -2017,7 +2050,7 @@ export function simulateDrop(input: DropInput): DropResult {
           disc.vx = vx;
           disc.vy = vy;
         }
-        if (capped) return;
+        if (capped || disc.releasing) return;
         continue;
       }
       disc.passing[peg.id] = 0;
@@ -2067,7 +2100,7 @@ export function simulateDrop(input: DropInput): DropResult {
       if (tick >= disc.cooldownUntil[peg.id]!) {
         disc.cooldownUntil[peg.id] = tick + PHYSICS.rehitCooldownTicks;
         scoreContact(disc, peg, false, false, preVx, preVy);
-        if (capped || disc.spring || disc.warpedAt === tick) return;
+        if (capped || disc.releasing || disc.spring || disc.warpedAt === tick) return;
       }
     }
 
@@ -2224,7 +2257,7 @@ export function simulateDrop(input: DropInput): DropResult {
   );
 
   // Equal-mass discs exchange the normal component of velocity. Solve in stable id order.
-  const free = (d: Disc) => d.alive && !d.spring && !d.orbit && !d.diving;
+  const free = (d: Disc) => d.alive && !d.releasing && !d.spring && !d.orbit && !d.diving;
   const diameter = 2 * cab.discRadius;
   function collide(a: Disc, b: Disc): void {
     const dx = b.x - a.x;
@@ -2284,7 +2317,18 @@ export function simulateDrop(input: DropInput): DropResult {
     const moving = discs.filter((disc) => disc.alive);
     let stepped = 0;
     for (const disc of moving) {
+      const wasInPlay = !disc.releasing;
       step(disc);
+      if (wasInPlay && disc.releasing && disc.alive) {
+        ledger.push({
+          kind: 'loopRelease',
+          tick,
+          discId: disc.id,
+          x: disc.x,
+          y: disc.y,
+          face: disc.face,
+        });
+      }
       stepped++;
       if (capped) break;
     }

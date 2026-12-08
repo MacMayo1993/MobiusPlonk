@@ -90,14 +90,6 @@ interface Ghost {
   busy: boolean;
 }
 
-/**
- * How far the band's side loops and their casing reach past the cabinet's own width on screen,
- * per side, in world units at the board's plane. The loops bulge 0.72 past the rails but most of
- * that is behind the glass, so perspective draws them nearer: measured from the run camera at
- * phone, tablet and desktop sizes, the casing clears the rail housings by 0.51–0.54.
- */
-export const BAND_SIDE_REACH = 0.56;
-
 const SAMPLES = 360;
 const ACROSS = 16;
 const PUFF_COUNT = 8;

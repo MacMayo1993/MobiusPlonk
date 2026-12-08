@@ -514,6 +514,9 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
         case 'settle':
           this.cue('punch');
           break;
+        case 'loopRelease':
+          // The last flip and the upcoming catcher already have distinct cues.
+          break;
         case 'cap':
           // The drop was cut short: the settle that follows is the sound.
           break;

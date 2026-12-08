@@ -190,7 +190,12 @@ const mintPages = [
   },
 ] as const;
 
-export function mintIntroBody(payout: number, awayBrass: string | null, onDone: () => void) {
+export function mintIntroBody(
+  payout: number,
+  awayBrass: string | null,
+  onDone: () => void,
+  onGuide?: () => void,
+) {
   const book = el('section', 'run-guide mint-intro');
   const header = el('header', 'guide-running-head');
   header.append(
@@ -223,10 +228,12 @@ export function mintIntroBody(payout: number, awayBrass: string | null, onDone: 
   let index = 0;
   const back = button('Back', 'btn', () => turn(index - 1));
   const next = button('Next', 'btn btn-primary', () => turn(index + 1));
+  const guide = onGuide ? button(tutorialLettering('Field Guide'), 'btn', onGuide) : null;
+  if (guide) guide.setAttribute('aria-label', 'Field Guide');
   const done = button(tutorialLettering('Explore Mint'), 'btn', onDone);
   done.setAttribute('aria-label', 'Explore Mint');
   const folio = el('span', 'mint-folio');
-  actions.append(folio, back, next, done);
+  actions.append(folio, back, next, ...(guide ? [guide] : []), done);
   book.append(header, reader, actions);
   function turn(page: number) {
     leaf.classList.toggle('turn-back', page < index);
@@ -245,6 +252,7 @@ export function mintIntroBody(payout: number, awayBrass: string | null, onDone: 
     record.hidden = index !== 0;
     back.hidden = index === 0;
     next.hidden = index === mintPages.length - 1;
+    if (guide) guide.hidden = !next.hidden;
     done.classList.toggle('btn-primary', next.hidden);
     folio.textContent = `${index + 1} / ${mintPages.length}`;
     reader.scrollTop = 0;

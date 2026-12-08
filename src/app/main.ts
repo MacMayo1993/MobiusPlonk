@@ -98,7 +98,7 @@ import { DISC_Z, chipRadius, createDiscFactory, createDiscsView } from '../rende
 import { createMotes } from '../render/fx/motes.ts';
 import { createParticles } from '../render/fx/particles.ts';
 import { createPopups } from '../render/fx/popups.ts';
-import { BAND_SIDE_REACH, createMobiusBand } from '../render/mobiusBand.ts';
+import { createMobiusBand } from '../render/mobiusBand.ts';
 import {
   HAZARD_COLORS,
   TIER_FINISHES,
@@ -118,8 +118,9 @@ import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
 import { fullscreenOnPlay } from '../ui/mobileFullscreen.ts';
 import { mintIntroBody, mountRunGuide, roundClearPage } from '../ui/runGuide.ts';
-import { bookInk, tutorialLettering } from '../ui/narration.ts';
+import { bookInk } from '../ui/narration.ts';
 import { walkthroughDrop, walkthroughPegs, walkthroughPractice } from './walkthroughDrop.ts';
+import { buildItemDemo, buildPageDemo, type LiveDemoScene } from './cardDemos.ts';
 import { mountBoardZoom } from '../ui/boardZoom.ts';
 import { readJson, readText, writeText } from '../platform/storage.ts';
 import { awayBody, mountMint, type UpgradeId } from '../ui/mint.ts';
@@ -138,7 +139,7 @@ import {
   settingsBody,
 } from '../ui/screens.ts';
 import { mountScreenFlash } from '../ui/screenFlash.ts';
-import { tutorialBody } from '../ui/tutorial.ts';
+import { tutorialBody, type TutorialBookHandle } from '../ui/tutorial.ts';
 import '@fontsource-variable/fraunces/full.css';
 import '@fontsource-variable/fraunces/full-italic.css';
 import '@fontsource/fondamento/latin-400-italic.css';
@@ -291,7 +292,7 @@ function main(): void {
   const makeDisc = createDiscFactory(cabinet, frame);
   const view = createCabinetView(cabinet, frame, { prefs, makeDisc });
   const phoneBoard = window.matchMedia(
-    '(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px)',
+    '(max-width: 640px), (pointer: coarse) and (max-height: 640px)',
   );
   const sizePegFaces = (): void => view.setPhonePegFaces(phoneBoard.matches);
   sizePegFaces();
@@ -469,8 +470,8 @@ function main(): void {
       aim.positionGuide(left, right, x, ((1 - projected.y) * height) / 2);
     },
     fitTarget: board,
-    // The board plus its lacquer caps and rail housings, and the band's loops either side.
-    fitWidth: frame.worldWidth + 2 * BAND_SIDE_REACH,
+    // The board plus its lacquer caps and rail housings.
+    fitWidth: frame.worldWidth,
     fitHeight: frame.worldHeight + 0.4,
     prefs,
   });
@@ -810,6 +811,12 @@ function main(): void {
   let playedThisSession = false;
   const menu = mountMenu(app, { onEnter: playFromTitle });
   let guide: ReturnType<typeof mountRunGuide> | null = null;
+  let tutDemo: {
+    scene: LiveDemoScene;
+    paused: boolean;
+    loopWait: number;
+    handle: TutorialBookHandle | null;
+  } | null = null;
   let practice: RunState | null = null;
   let titleGallery: RelicId[] = [];
   let titleBackdrop = 0;
@@ -1958,9 +1965,10 @@ function main(): void {
       {
         onEvent: (event, at) => {
           if (event.kind === 'cross') {
+            const first = !crossed;
             crossed = true;
             sound.event(event);
-            return director.mintCross(event, finish);
+            return director.mintCross(event, finish, first);
           }
           director.onEvent(event, TIER_FINISHES[finish]!.colour);
           if (event.kind === 'bin') {
@@ -2054,6 +2062,10 @@ function main(): void {
           practiceScore,
           report && report.brass > 0 ? brassText(report.brass) : null,
           () => welcome.close(),
+          () => {
+            welcome.close();
+            openTutorial();
+          },
         ),
       });
       if (report && report.brass > 0) {
@@ -2564,12 +2576,123 @@ function main(): void {
     });
   }
 
+  function playTutDemo(scene: LiveDemoScene): void {
+    if (!tutDemo) return;
+    tutDemo.scene = scene;
+    tutDemo.paused = false;
+    tutDemo.loopWait = 0;
+    skip();
+    playback.clearResting();
+    director.reset();
+    director.setCalm(false);
+    placementsKey = '';
+    extrasKey = '';
+    stampsKey = '';
+    memoryKey = '';
+    socketsKey = '';
+    view.setPlacements(scene.placements, new Map());
+    view.setStamps(scene.stamps);
+    view.setFacing(new Map());
+    view.setHazards(scene.hazards);
+    houseMarks.set(scene.hazards);
+    houseMarks.reset();
+    view.setSockets(null);
+    view.setHover([], null);
+    view.setInspect(scene.inspectPeg);
+    view.setSlabs(null, []);
+    view.setJackpots({});
+    view.setIdleDiscVisible(false);
+    view.showMintChute(false);
+    hopper.root.visible = false;
+    vitrine.root.visible = scene.relics.length > 0;
+    vitrine.setRelics(scene.relics, scene.cardStamps);
+    vitrine.setArrangeable(false);
+    stage.setHeadroom(vitrine.root.visible ? HOPPER_HEIGHT : 0);
+    stage.setTopAligned(false);
+    stage.setBackdrop('game', scene.backdrop);
+    tutDemo.handle?.setLiveReadout('0 PLÖNKS');
+    director.startDrop();
+    playback.setSpeed(1);
+    const active = tutDemo;
+    playback.start(scene.drop, {
+      waitForLanding: true,
+      onEvent(event) {
+        if (tutDemo !== active) return;
+        director.onEvent(event);
+        if (event.kind === 'house') houseMarks.event(event);
+        if ('after' in event) {
+          active.handle?.setLiveReadout(
+            `${score(event.after.chips)} × ${formatMilli(event.after.multMilli)}`,
+          );
+        }
+      },
+      onFinish() {
+        if (tutDemo !== active) return;
+        active.handle?.setLiveReadout(`${score(scene.drop.settlement.payout)} PLÖNKS`);
+        active.loopWait = 1.45;
+      },
+    });
+  }
+
   function openTutorial(): void {
+    if (tutDemo) return;
     localStorage.setItem('plonk.tutorialSeen', '1');
-    const tutModal = modals.open({
-      title: tutorialLettering('Tutorial'),
-      className: 'modal-small modal-pause modal-tutorial',
-      body: tutorialBody({ hazard: hazardSwatch }, () => tutModal.close()),
+    const state = {
+      scene: buildPageDemo('01-drop-flip'),
+      paused: false,
+      loopWait: 0,
+      handle: null as TutorialBookHandle | null,
+    };
+    tutDemo = state;
+    app.classList.add('is-tutorial-book');
+    let tutModal: Modal | null = null;
+    const handle = tutorialBody(
+      { hazard: hazardSwatch },
+      {
+        board,
+        onShowPage(pageKey) {
+          const next = buildPageDemo(pageKey);
+          playTutDemo(next);
+          return { title: next.title, subtitle: next.subtitle };
+        },
+        onShowItem(kind, id) {
+          const next = buildItemDemo(kind, id);
+          playTutDemo(next);
+          return { title: next.title, subtitle: next.subtitle };
+        },
+        onReplay() {
+          if (tutDemo) playTutDemo(tutDemo.scene);
+        },
+        onTogglePause() {
+          if (!tutDemo) return false;
+          tutDemo.paused = !tutDemo.paused;
+          return tutDemo.paused;
+        },
+      },
+      () => tutModal?.close(),
+    );
+    state.handle = handle;
+    // Re-sync live readout immediately after handle is attached.
+    playTutDemo(state.scene);
+    tutModal = modals.open({
+      title: 'Book III · Field Guide',
+      fullPage: true,
+      body: handle.body,
+      onClose() {
+        tutDemo = null;
+        skip();
+        playback.clearResting();
+        director.reset();
+        view.setInspect(null);
+        handle.restoreBoard();
+        app.classList.remove('is-tutorial-book');
+        placementsKey = '';
+        extrasKey = '';
+        stampsKey = '';
+        memoryKey = '';
+        socketsKey = '';
+        render();
+      },
     });
   }
 
@@ -2787,7 +2910,7 @@ function main(): void {
               bookInk('blue', `${score(result.chips)} PLONKS`),
               ' × ',
               bookInk('red', `${formatMilli(result.multMilli, 3)} mult`),
-              ', rounded. Mix special pegs, relics, and Savante Avante Cardes to push that score higher.',
+              ', rounded. Mix Peg Parts, Relics, Motifs, and Avante Savants to push that score higher.',
             ],
             'Try a drop',
             beginPractice,
@@ -2907,6 +3030,24 @@ function main(): void {
   // Frame loop
   stage.onFrame((dt) => {
     motes.update(dt);
+    if (tutDemo) {
+      if (!tutDemo.paused && !document.hidden) {
+        if (playback.isPlaying()) {
+          const demoScale = director.timeScale();
+          playback.update(dt * demoScale);
+          band.update(dt);
+          director.update(dt);
+          discs.update(dt);
+          view.update(dt);
+          vitrine.update(dt);
+          particles.update(dt * Math.max(0.25, demoScale));
+        } else if (tutDemo.loopWait > 0) {
+          tutDemo.loopWait -= dt;
+          if (tutDemo.loopWait <= 0) playTutDemo(tutDemo.scene);
+        }
+      }
+      return;
+    }
     if (paused) return;
     // The meter waits at the left rail while a banner covers the board.
     if (meter && !(practice && playing === 'guide') && !modals.isOpen() && !announcer.showing())

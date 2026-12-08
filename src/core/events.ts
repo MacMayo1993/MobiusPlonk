@@ -165,6 +165,15 @@ export type LedgerEvent =
       /** Face after crossing. */
       readonly face: Face;
     })
+  /** A chip used its flip allowance and is gliding to the catcher on its current face. */
+  | {
+      readonly kind: 'loopRelease';
+      readonly tick: number;
+      readonly discId: number;
+      readonly x: number;
+      readonly y: number;
+      readonly face: Face;
+    }
   /** An Inverter Gate flipped the disc in place. Not a physical crossing. */
   | {
       readonly kind: 'gateFlip';
