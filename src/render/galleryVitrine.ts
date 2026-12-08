@@ -648,7 +648,7 @@ export function createGalleryVitrine(
         const avante = isSavant(id);
         const rarity = itemRarity('relic', id);
         const label = relicLabel(def);
-        slot.button.className = `${avante ? 'vitrine-frame is-savant' : 'vitrine-frame is-relic'} rarity-${rarity}`;
+        slot.button.className = `${avante ? 'vitrine-frame gallery-plate is-savant' : 'vitrine-frame gallery-plate is-relic'} rarity-${rarity}`;
         slot.button.setAttribute(
           'aria-label',
           `Frame ${i + 1} of ${visible.length}. ${label}: ${def.name}${stamps[id] ? ' · ' + STAMPS[stamps[id]!].name : ''} — ${def.summary}`,

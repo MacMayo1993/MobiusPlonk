@@ -4313,10 +4313,10 @@ body[data-phase='workshop'] .bin-label {
     transparent 54%
   );
 }
-.vitrine-frame .card.has-edition .edition-tag {
+.gallery-plate .card.has-edition .edition-tag {
   font-size: 12cqw;
 }
-.vitrine-frame .card.has-edition .card-front {
+.gallery-plate .card.has-edition .card-front {
   box-shadow: inset 0 0 0 2px var(--edition-rim);
 }
 /* Euclidean: ruled in compass-and-straightedge triangles on cobalt. */
@@ -10680,31 +10680,31 @@ body[data-phase='mint'] .bin-label {
   container-type: inline-size;
 }
 
-.vitrine-frame.rarity-common {
+.gallery-plate.rarity-common {
   --vit-rar: #d8d4ca;
   --vit-rar-bright: #ffffff;
   --vit-rar-rgb: 216 212 202;
 }
 
-.vitrine-frame.rarity-uncommon {
+.gallery-plate.rarity-uncommon {
   --vit-rar: #5ce07a;
   --vit-rar-bright: #baffca;
   --vit-rar-rgb: 92 224 122;
 }
 
-.vitrine-frame.rarity-rare {
+.gallery-plate.rarity-rare {
   --vit-rar: #56b4ff;
   --vit-rar-bright: #c2e6ff;
   --vit-rar-rgb: 86 180 255;
 }
 
-.vitrine-frame.rarity-legendary {
+.gallery-plate.rarity-legendary {
   --vit-rar: #ff9c38;
   --vit-rar-bright: #ffe0ad;
   --vit-rar-rgb: 255 156 56;
 }
 
-.vitrine-frame.rarity-epic {
+.gallery-plate.rarity-epic {
   --vit-rar: #c47cff;
   --vit-rar-bright: #ecd4ff;
   --vit-rar-rgb: 196 124 255;
@@ -10736,7 +10736,7 @@ body[data-phase='mint'] .bin-label {
   transform: scale(1.06);
 }
 
-.vitrine-frame > .card {
+.gallery-plate > .card {
   display: block;
   width: 100%;
   height: 100%;
@@ -10745,7 +10745,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 /* Outer card frame: transparent so the arched cutout below punches cleanly through to the sky */
-.vitrine-frame .card .card-front {
+.gallery-plate .card .card-front {
   position: relative;
   overflow: hidden;
   background: transparent;
@@ -10769,15 +10769,15 @@ body[data-phase='mint'] .bin-label {
     0 0 32px rgb(var(--vit-rar-rgb) / 0.88);
 }
 
-.vitrine-frame .card .card-front::after {
+.gallery-plate .card .card-front::after {
   display: none;
 }
 
-.vitrine-frame .card-gloss {
+.gallery-plate .card-gloss {
   display: none;
 }
 
-.vitrine-frame .card .card-rarity {
+.gallery-plate .card .card-rarity {
   position: static;
   order: 3;
   z-index: 2;
@@ -10797,7 +10797,7 @@ body[data-phase='mint'] .bin-label {
     0 0 4px rgb(0 0 0 / 0.75);
 }
 
-.vitrine-frame .card .card-name {
+.gallery-plate .card .card-name {
   position: relative;
   z-index: 2;
   order: 1;
@@ -10820,7 +10820,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 /* Truly cut-out arched window: transparent center lets the sky shine through; 999px outer shadow colors only the surrounding outer panel */
-.vitrine-frame .card .item-stage {
+.gallery-plate .card .item-stage {
   position: relative;
   z-index: 1;
   order: 2;
@@ -10854,7 +10854,7 @@ body[data-phase='mint'] .bin-label {
     0 0 0 999px rgb(var(--vit-rar-rgb) / 0.78);
 }
 
-.vitrine-frame .card .item-art {
+.gallery-plate .card .item-art {
   width: 88%;
   height: 88%;
   transform-origin: 50% 50%;
@@ -10895,18 +10895,18 @@ body[data-phase='mint'] .bin-label {
   }
 }
 
-:root[data-motion='reduced'] .vitrine-frame .card .item-art {
+:root[data-motion='reduced'] .gallery-plate .card .item-art {
   animation: none;
 }
 
-.vitrine-frame .savant-art-ground {
+.gallery-plate .savant-art-ground {
   fill-opacity: 0;
 }
 
 /* Give the cutout window, name, and rarity tag priority at cabinet scale. */
-.vitrine-frame .savant-style-row,
-.vitrine-frame .savant-perk,
-.vitrine-frame .plate-rail {
+.gallery-plate .savant-style-row,
+.gallery-plate .savant-perk,
+.gallery-plate .plate-rail {
   display: none;
 }
 
@@ -11341,7 +11341,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 /* Oliver Byrne 1847 cream-vellum plate inside Shoppe cards so black ink & woodblock pigments pop. */
-:where(:not(.vitrine-frame)) > .card.is-plate .item-stage {
+:where(:not(.gallery-plate)) > .card.is-plate .item-stage {
   background: radial-gradient(
     ellipse 90% 80% at 50% 34%,
     rgb(248 242 226 / 0.92) 0%,
@@ -11356,7 +11356,7 @@ body[data-phase='mint'] .bin-label {
     0 1px 0 rgb(255 250 238 / 0.34);
 }
 
-:where(:not(.vitrine-frame)) > .card.is-plate.card-savant .item-stage {
+:where(:not(.gallery-plate)) > .card.is-plate.card-savant .item-stage {
   background: radial-gradient(
     ellipse 88% 76% at 50% 34%,
     rgb(237 212 185 / 0.56) 0%,
@@ -11444,7 +11444,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 /* Shoppe cards: glassy translucent category outside + frosted rarity-tinted inside vellum stage */
-:where(:not(.vitrine-frame)) > .card.is-plate .card-front {
+:where(:not(.gallery-plate)) > .card.is-plate .card-front {
   background:
     linear-gradient(
       135deg,
@@ -11466,7 +11466,7 @@ body[data-phase='mint'] .bin-label {
     0 8px 22px rgb(0 0 0 / 0.36);
 }
 
-:where(:not(.vitrine-frame)) > .card.is-plate .item-stage {
+:where(:not(.gallery-plate)) > .card.is-plate .item-stage {
   background: radial-gradient(
     ellipse 90% 80% at 50% 34%,
     var(--rarity-stage-top, rgb(248 242 226 / 0.78)) 0%,
@@ -11482,14 +11482,14 @@ body[data-phase='mint'] .bin-label {
 }
 
 /* Legendary Savants inherit the gold Relic outside frame and use the Legendary orange glass inside */
-:where(:not(.vitrine-frame)) > .card.is-plate.card-savant {
+:where(:not(.gallery-plate)) > .card.is-plate.card-savant {
   --card-top: #c7a666;
   --card-bot: #7d6031;
   --card-rim: #efe0bb;
   --card-inner: rgb(255 247 222 / 0.48);
 }
 
-:where(:not(.vitrine-frame)) > .card.is-plate.card-savant .item-stage {
+:where(:not(.gallery-plate)) > .card.is-plate.card-savant .item-stage {
   background: radial-gradient(
     ellipse at 50% 34%,
     var(--rarity-stage-top),
@@ -11821,7 +11821,7 @@ button.ws-upg-art {
 }
 
 /* Keep item effects in the cabinet's lettering, with room for longer descriptions to wrap. */
-.vitrine-frame .card .card-name,
+.gallery-plate .card .card-name,
 :root .item-description {
   font-family: var(--display);
   font-weight: 750;
