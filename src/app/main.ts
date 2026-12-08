@@ -147,6 +147,7 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/archivo/wght-italic.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
 import '../ui/styles.css';
+import '../ui/shopLeaf.css';
 import { relicShopFace, mountWorkshop } from '../ui/workshop.ts';
 import { savantProfile } from '../ui/savantProfile.ts';
 import { hasSavantProfile } from '../ui/workshopArt.ts';
@@ -449,6 +450,7 @@ function main(): void {
   const launchRight = frame.toWorld(meterX(cabinet, AIM.span), cabinet.launchY, DISC_Z);
   const binY = frame.toWorld(0, cabinet.binTop, DISC_Z).y;
   const projected = launchLeft.clone();
+  let shopPage: HTMLElement | null = null;
   let resultPage: HTMLElement | null = null;
   const projectPage = boardPageProjection(
     frame.len(cabinet.railRight - cabinet.railLeft),
@@ -458,6 +460,7 @@ function main(): void {
   const stage = createStage(document.getElementById('stage')!, {
     afterRender(camera, width, height) {
       if (resultPage) projectPage(resultPage, camera, width, height);
+      if (shopPage) projectPage(shopPage, camera, width, height);
       if (!meter && playing !== 'run') return;
       const left = ((1 + projected.copy(launchLeft).project(camera).x) * width) / 2;
       const right = ((1 + projected.copy(launchRight).project(camera).x) * width) / 2;
@@ -719,15 +722,15 @@ function main(): void {
     },
     cabinet.chutes,
   );
-  let catalogueOpen = false;
+  let seeingBoard = false;
   const setupDock = el('section', 'setup-dock');
   setupDock.hidden = true;
   setupDock.tabIndex = -1;
   setupDock.setAttribute('aria-label', 'Board setup');
   const setupTitle = el('h2', 'setup-title', 'Board setup');
   const setupHint = el('p', 'setup-hint');
-  const shopButton = button('Open Shoppe', 'btn', () => {
-    catalogueOpen = true;
+  const shopButton = button('Back to Shoppe', 'btn', () => {
+    seeingBoard = false;
     render();
     workshop.panel.focus({ preventScroll: true });
   });
@@ -742,7 +745,7 @@ function main(): void {
   const setupActions = el('div', 'setup-actions');
   setupActions.append(shopButton, setupNext);
   setupDock.append(setupTitle, setupHint, setupActions);
-  const workshop = mountWorkshop({
+  const workshop = mountWorkshop(modals, {
     onDraft: (index) => command({ type: 'pickDraft', index }, 'click'),
     onShop: (index) => {
       const w = shown?.workshop;
@@ -776,7 +779,7 @@ function main(): void {
     onUndo: () => command({ type: 'undo' }, 'click'),
     onStart: nextRound,
     onSetup: () => {
-      catalogueOpen = false;
+      seeingBoard = true;
       render();
       shopButton.focus({ preventScroll: true });
     },
@@ -790,7 +793,8 @@ function main(): void {
     },
   });
   const bottom = document.getElementById('hud-bottom')!;
-  bottom.append(aim.element, setupDock, workshop.panel, workshop.placeBar);
+  bottom.append(aim.element, setupDock, workshop.placeBar);
+  app.append(workshop.panel);
 
   const mintView = mountMint({
     onMenu: openMintPause,
@@ -998,7 +1002,7 @@ function main(): void {
     );
     stage.setHeadroom(hopper.root.visible || vitrine.root.visible ? HOPPER_HEIGHT : 0);
     // On a tall phone the run's board sits under the HUD, with the spare height below it.
-    stage.setTopAligned(mode === 'game');
+    stage.setTopAligned(mode === 'game' && shown?.phase !== 'workshop');
     view.showMintChute(hopper.root.visible);
     if (mode === 'mint') {
       view.setSelectedChute(mint.state().chute);
@@ -1064,15 +1068,18 @@ function main(): void {
     );
     app.dataset.screen = mode;
     const betweenRounds = mode === 'game' && playing !== 'run' && shown?.phase === 'workshop';
-    if (!betweenRounds) catalogueOpen = false;
-    const setup = betweenRounds && !catalogueOpen;
+    if (!betweenRounds) seeingBoard = false;
+    const setup = betweenRounds && seeingBoard;
+    const shopOpen = betweenRounds && !seeingBoard;
+    workshop.panel.hidden = !shopOpen;
+    shopPage = shopOpen ? workshop.panel : null;
     const placingPart =
       mode === 'game' && shown?.phase === 'placing' && shown.workshop?.pending?.source !== 'stamp';
     boardZoom.show(
       mode !== 'menu' &&
-        !catalogueOpen &&
+        !shopOpen &&
         !(mode === 'game' && shown?.phase === 'placing' && !placingPart),
-      setup || placingPart,
+      placingPart,
     );
     setupDock.hidden = !setup;
     const leaders = setup
@@ -1107,13 +1114,12 @@ function main(): void {
       return;
     }
     const phase = playing === 'run' ? 'aiming' : run.phase;
-    app.dataset.phase = setup ? 'setup' : phase;
+    app.dataset.phase = betweenRounds ? 'setup' : phase;
     document.body.dataset.phase = app.dataset.phase;
     hud.update(hudModel({ run, tally, nega, audited, speed: settings.speed, status }));
     aim.element.hidden = phase === 'workshop' || phase === 'placing';
-    workshop.panel.hidden = phase !== 'workshop' || setup;
     workshop.placeBar.hidden = phase !== 'placing';
-    if (run.workshop && (catalogueOpen || phase === 'placing')) {
+    if (run.workshop && (shopOpen || phase === 'placing')) {
       const model = workshopModel(cabinet, run, placementMap(run.placements), selectedSocket);
       if (model.placing) workshop.updatePlacing(model.placing);
       else workshop.update(model);
@@ -1471,7 +1477,7 @@ function main(): void {
     audited = null;
     status = outcome === 'cleared' ? 'Round cleared' : '';
     render();
-    if (outcome === 'cleared') setupDock.focus({ preventScroll: true });
+    if (outcome === 'cleared') workshop.panel.focus({ preventScroll: true });
     if (outcome === 'won' || outcome === 'lost') openEnd();
   }
 
