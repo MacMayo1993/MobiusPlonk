@@ -9,6 +9,8 @@ export function mountBoardZoom(
 ) {
   const levels = [1, 1.25, 1.5, 1.75, 2];
   let index = Math.max(0, levels.indexOf(saved));
+  let personalIndex = index;
+  let setup = false;
   let visible = false;
   let x = 0;
   let y = 0;
@@ -17,7 +19,7 @@ export function mountBoardZoom(
   controls.setAttribute('aria-label', 'Board zoom');
   controls.title = 'Scroll to zoom. Drag to pan when zoomed in.';
   const less = button('−', '', () => zoom(index - 1));
-  const fit = button('100%', '', () => zoom(0));
+  const fit = button('100%', '', () => zoom(setup && index === 0 ? 1 : 0));
   const more = button('+', '', () => zoom(index + 1));
   less.title = 'Zoom out';
   more.title = 'Zoom in';
@@ -40,8 +42,12 @@ export function mountBoardZoom(
     less.disabled = index === 0;
     more.disabled = index === levels.length - 1;
     fit.textContent = Math.round(scale * 100) + '%';
-    fit.title = 'Fit whole board';
-    fit.setAttribute('aria-label', 'Board zoom ' + fit.textContent + '. Fit whole board');
+    if (setup) fit.textContent = index === 0 ? 'Close-up' : 'Full board';
+    fit.title = setup && index === 0 ? 'Zoom in on pegs' : 'Fit whole board';
+    fit.setAttribute(
+      'aria-label',
+      setup ? fit.title : 'Board zoom ' + fit.textContent + '. Fit whole board',
+    );
   }
 
   function zoom(next: number, anchorX = 0, anchorY = 0): void {
@@ -51,7 +57,10 @@ export function mountBoardZoom(
     y = anchorY + (y - anchorY) * ratio;
     index = next;
     draw();
-    remember(levels[index]!);
+    if (!setup) {
+      personalIndex = index;
+      remember(levels[index]!);
+    }
   }
 
   let scroll = 0;
@@ -137,8 +146,10 @@ export function mountBoardZoom(
     true,
   );
   return {
-    show(on: boolean) {
-      if (visible === on) return;
+    show(on: boolean, design = false) {
+      if (visible === on && setup === design) return;
+      if (setup !== design) index = design ? 1 : personalIndex;
+      setup = design;
       visible = on;
       controls.hidden = !on;
       x = y = 0;

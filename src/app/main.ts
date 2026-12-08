@@ -113,7 +113,7 @@ import type { Prefs } from '../render/prefs.ts';
 import { createStage } from '../render/stage.ts';
 import { mountAimBar } from '../ui/aimBar.ts';
 import { mountAnnouncer } from '../ui/announce.ts';
-import { button, el, money, score } from '../ui/dom.ts';
+import { button, compactScore, el, money, score } from '../ui/dom.ts';
 import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
 import { fullscreenOnPlay } from '../ui/mobileFullscreen.ts';
@@ -719,6 +719,29 @@ function main(): void {
     },
     cabinet.chutes,
   );
+  let catalogueOpen = false;
+  const setupDock = el('section', 'setup-dock');
+  setupDock.hidden = true;
+  setupDock.tabIndex = -1;
+  setupDock.setAttribute('aria-label', 'Board setup');
+  const setupTitle = el('h2', 'setup-title', 'Board setup');
+  const setupHint = el('p', 'setup-hint');
+  const shopButton = button('Open Shoppe', 'btn', () => {
+    catalogueOpen = true;
+    render();
+    workshop.panel.focus({ preventScroll: true });
+  });
+  function nextRound(): void {
+    if (command({ type: 'leaveWorkshop' }, 'click')) {
+      tally = START_TALLY;
+      hud.showSource(null);
+      announceRound();
+    }
+  }
+  const setupNext = button('Next Round', 'btn btn-primary', nextRound);
+  const setupActions = el('div', 'setup-actions');
+  setupActions.append(shopButton, setupNext);
+  setupDock.append(setupTitle, setupHint, setupActions);
   const workshop = mountWorkshop({
     onDraft: (index) => command({ type: 'pickDraft', index }, 'click'),
     onShop: (index) => {
@@ -751,12 +774,11 @@ function main(): void {
       sound.cue('flip');
     },
     onUndo: () => command({ type: 'undo' }, 'click'),
-    onStart: () => {
-      if (command({ type: 'leaveWorkshop' }, 'click')) {
-        tally = START_TALLY;
-        hud.showSource(null);
-        announceRound();
-      }
+    onStart: nextRound,
+    onSetup: () => {
+      catalogueOpen = false;
+      render();
+      shopButton.focus({ preventScroll: true });
     },
     onSelectSocket: (pegId) => hoverSocket(pegId),
     onPlaceSelected: () => {
@@ -768,7 +790,7 @@ function main(): void {
     },
   });
   const bottom = document.getElementById('hud-bottom')!;
-  bottom.append(aim.element, workshop.panel, workshop.placeBar);
+  bottom.append(aim.element, setupDock, workshop.panel, workshop.placeBar);
 
   const mintView = mountMint({
     onMenu: openMintPause,
@@ -1041,14 +1063,32 @@ function main(): void {
           : 1,
     );
     app.dataset.screen = mode;
+    const betweenRounds = mode === 'game' && playing !== 'run' && shown?.phase === 'workshop';
+    if (!betweenRounds) catalogueOpen = false;
+    const setup = betweenRounds && !catalogueOpen;
+    const placingPart =
+      mode === 'game' && shown?.phase === 'placing' && shown.workshop?.pending?.source !== 'stamp';
     boardZoom.show(
       mode !== 'menu' &&
-        !(
-          mode === 'game' &&
-          (shown?.phase === 'workshop' || shown?.workshop?.pending?.source === 'stamp') &&
-          playing !== 'run'
-        ),
+        !catalogueOpen &&
+        !(mode === 'game' && shown?.phase === 'placing' && !placingPart),
+      setup || placingPart,
     );
+    setupDock.hidden = !setup;
+    const leaders = setup
+      ? Object.entries(contributions?.pegPoints ?? {})
+          .filter(([id, points]) => pegs[Number(id)] && points > 0)
+          .sort(([a, x], [b, y]) => y - x || Number(a) - Number(b))
+          .slice(0, 3)
+          .map(([id]) => Number(id))
+      : [];
+    view.setTopPegs(leaders);
+    if (setup) {
+      setupTitle.textContent = `Board setup · Round ${shown!.workshop!.nextRound}`;
+      setupHint.textContent = leaders.length
+        ? 'Gold rings mark last round’s top scoring sockets. Tap a peg to edit.'
+        : 'Tap a peg to inspect or upgrade it.';
+    }
     // In a Contract, the sleek drop meter docks directly beneath Chips × Mult = Payout inside
     // the condensed top Glass Bridge. In the Mint, the 3D hopper's numbered slots on the cabinet
     // are tapped directly instead of showing a duplicate 1–6 bar.
@@ -1067,14 +1107,16 @@ function main(): void {
       return;
     }
     const phase = playing === 'run' ? 'aiming' : run.phase;
-    app.dataset.phase = phase;
-    document.body.dataset.phase = phase;
+    app.dataset.phase = setup ? 'setup' : phase;
+    document.body.dataset.phase = app.dataset.phase;
     hud.update(hudModel({ run, tally, nega, audited, speed: settings.speed, status }));
     aim.element.hidden = phase === 'workshop' || phase === 'placing';
-    workshop.panel.hidden = phase !== 'workshop';
+    workshop.panel.hidden = phase !== 'workshop' || setup;
     workshop.placeBar.hidden = phase !== 'placing';
-    if (run.workshop) {
-      workshop.update(workshopModel(cabinet, run, placementMap(run.placements), selectedSocket));
+    if (run.workshop && (catalogueOpen || phase === 'placing')) {
+      const model = workshopModel(cabinet, run, placementMap(run.placements), selectedSocket);
+      if (model.placing) workshop.updatePlacing(model.placing);
+      else workshop.update(model);
     }
     aim.update({
       chute: 0,
@@ -1214,11 +1256,8 @@ function main(): void {
       ? `${seals} seals pending save`
       : `+${seals} seals`;
     const zone = result.aim?.zone ?? null;
-    const previous =
-      contributions ??
-      readJson('round-contributions/v1', { section: '', dropIndex: 0, score: 0, rows: [] });
     contributions = roundContributions(
-      resumeContributions(previous, before),
+      resumeContributions(contributions, before),
       before,
       drop,
       installed,
@@ -1400,7 +1439,7 @@ function main(): void {
       render();
       sound.cue(outcome === 'won' ? 'win' : 'clear');
       const nextLabel =
-        outcome === 'cleared' ? 'Enter Shoppe' : outcome === 'won' ? 'Run results' : 'Next round';
+        outcome === 'cleared' ? 'Board setup' : outcome === 'won' ? 'Run results' : 'Next round';
       await showRoundClear(cleared.round, cleared.stage ?? 1, points, nextLabel);
       if (token !== generation) return;
       busy = false;
@@ -1432,7 +1471,7 @@ function main(): void {
     audited = null;
     status = outcome === 'cleared' ? 'Round cleared' : '';
     render();
-    if (outcome === 'cleared') workshop.panel.focus({ preventScroll: true });
+    if (outcome === 'cleared') setupDock.focus({ preventScroll: true });
     if (outcome === 'won' || outcome === 'lost') openEnd();
   }
 
@@ -2200,7 +2239,16 @@ function main(): void {
   }
 
   function startGame(run: RunState, intro: boolean): void {
-    contributions = null;
+    contributions = resumeContributions(
+      readJson('round-contributions/v1', {
+        section: '',
+        dropIndex: 0,
+        score: 0,
+        rows: [],
+        pegPoints: {},
+      }),
+      run,
+    );
     closeRunGuide();
     leaveMint();
     generation++;
@@ -2313,6 +2361,13 @@ function main(): void {
         : `Blue hit: +${PLAIN_PEG.cobaltChips} PLONKS. Red hit: +${formatMilli(PLAIN_PEG.vermilionMultMilli)} Mult.`;
     const facts = part ? pegStats(part, rank) : [];
     if (stamp) facts.push(STAMPS[stamp].name + ' · ' + STAMPS[stamp].summary);
+    if (run?.phase === 'workshop' && !home) {
+      const points = contributions?.pegPoints?.[id];
+      if (points !== undefined)
+        facts.push(
+          `This socket last round · ${points > 0 ? '+' : ''}${compactScore(points)} points`,
+        );
+    }
     const body = pegDetails(art ?? el('i', 'steel-peg-art'), position, summary, facts);
     const modal = modals.open({
       title: name,

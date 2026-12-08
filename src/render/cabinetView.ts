@@ -123,6 +123,7 @@ export interface CabinetView {
   /** The bin's payout colour, for the light its landing throws on the screen. */
   binLight(row: BinRow, index: number): number;
   /** Workshop placement: a ring on every socket the part can go to; null hides them. */
+  setTopPegs(ids: readonly number[]): void;
   setSockets(marks: readonly SocketMark[] | null): void;
   /** Preview a part on these sockets; [] (or null) clears it. */
   setHover(pegIds: readonly number[], part: PartId | null): void;
@@ -1416,6 +1417,7 @@ export function createCabinetView(
     root.add(mesh);
     return mesh;
   };
+  const topPegs = socketRings(32, ringInner * 1.45, new THREE.Color(0xffda7a));
   const openSockets = socketRings(32, ringInner, SOCKET_OPEN);
   const replacementSockets = socketRings(4, ringInner * 1.3, SOCKET_TAKEN);
   const hoverRings = [0, 1].map(() => {
@@ -1812,6 +1814,16 @@ export function createCabinetView(
     pegGlow: pegGlowHex,
     binPosition: (row, index) => bins[row][index]?.centre ?? new THREE.Vector3(),
     binLight: (row, index) => bins[row][index]?.light ?? 0xffffff,
+    setTopPegs(ids) {
+      topPegs.count = 0;
+      for (const id of ids) {
+        const p = pegPositions[id];
+        if (!p) continue;
+        matrix.makeTranslation(p.x, p.y, 0.24);
+        topPegs.setMatrixAt(topPegs.count++, matrix);
+      }
+      topPegs.instanceMatrix.needsUpdate = true;
+    },
     setSockets(next) {
       openSockets.count = replacementSockets.count = 0;
       for (const mark of next ?? []) {

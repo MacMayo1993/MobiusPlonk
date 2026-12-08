@@ -12448,3 +12448,59 @@ button.ws-upg-art {
     justify-content: flex-start;
   }
 }
+
+/* Between rounds, give the pegboard the space above a thumb-height setup dock. */
+#app[data-phase='setup'] {
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  max-width: min(100%, 800px);
+}
+#app[data-phase='setup'] #hud-bottom {
+  padding: 0 max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+}
+.setup-dock {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  color: #34291c;
+  background: #e4ccb2 url('./aged-leaf.jpg') center / cover;
+  border: 3px double #877052;
+  pointer-events: auto;
+}
+.setup-title {
+  margin: 0;
+  font: 600 1.15rem/1.1 var(--display);
+}
+.setup-hint {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.25;
+}
+.setup-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 3px;
+}
+.setup-actions .btn,
+.ws-back-board {
+  min-height: 44px;
+}
+#app[data-phase='setup'] .board-zoom {
+  left: auto;
+  right: 4px;
+}
+#app:is([data-phase='setup'], [data-phase='placing']) .board-zoom button {
+  min-height: 44px;
+  min-width: 44px;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .setup-dock {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .setup-actions {
+    grid-area: 1 / 2 / 3;
+    align-self: center;
+  }
+}
