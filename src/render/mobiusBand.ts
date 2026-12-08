@@ -10,7 +10,7 @@ import {
   LOOP_DEPTH,
   RAIL_HOUSING,
 } from './cabinetView.ts';
-import type { CabinetFrame } from './coords.ts';
+import { drawnDiscRadius, type CabinetFrame } from './coords.ts';
 import {
   dichroicCrystalBandMaterial,
   gunmetalMaterial,
@@ -605,7 +605,7 @@ export function createMobiusBand(
   const shade = shadowTexture();
   const puff = airPuffTexture();
   const puffTint = new THREE.Color();
-  const chipRadius = frame.len(cabinet.discRadius) * GHOST_SCALE;
+  const chipRadius = frame.len(drawnDiscRadius(cabinet)) * GHOST_SCALE;
   const makeGhost = (): Ghost => {
     const group = new THREE.Group();
     const coin = new THREE.Group();
@@ -761,7 +761,7 @@ export function createMobiusBand(
       position.z < -0.05;
     ghost.shadow.visible = onBoard;
     if (onBoard) {
-      const r = frame.len(cabinet.discRadius) * GHOST_SCALE * k;
+      const r = chipRadius * k;
       const facing = Math.abs(normal.z);
       ghost.shadow.position.set(p.x, p.y, 0.004);
       ghost.shadow.rotation.z = Math.atan2(normal.y, normal.x);

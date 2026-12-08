@@ -168,6 +168,13 @@ export const RELICS = {
     summary: 'Mid-air PLONK collisions award +40 PLONKS and +0.35 mult.',
     params: { chips: 40, multMilli: 350, cooldownTicks: 12 },
   },
+  violetFusion: {
+    name: 'Violet Fusion',
+    price: 8,
+    summary:
+      'When a blue and red PLONK collide, fuse them into a Purple PLONK (+50 PLONKS, +0.50 mult) that scores both faces on every peg hit.',
+    params: { chips: 50, multMilli: 500, plonkLandingFactorMilli: 1500 },
+  },
   chorusEffect: {
     name: 'Chorus Effect',
     price: 7,

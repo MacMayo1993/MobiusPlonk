@@ -30,8 +30,8 @@ import {
 } from '../core/index.ts';
 import type { Arrow, FieldSpec } from '../core/index.ts';
 import type { ChipFinish } from './finishes.ts';
-import { SLAB_Z, type CabinetFrame } from './coords.ts';
-import { CHIP_GROW, DISC_Z } from './discsView.ts';
+import { drawnDiscRadius, SLAB_Z, type CabinetFrame } from './coords.ts';
+import { DISC_Z } from './discsView.ts';
 import { createBinPulses } from './fx/binPulses.ts';
 import { createPegFlares } from './fx/pegFlares.ts';
 import { createPegIcons } from './fx/pegIcons.ts';
@@ -532,7 +532,7 @@ export function createCabinetView(
   // radius and chips a little larger, so contacts still look exact.
   const pegs = buildPegs(cabinet);
   const pegPositions = pegs.map((peg) => toWorld(peg.x, peg.y, 0));
-  const capRadius = len(cabinet.pegRadius) - CHIP_GROW;
+  const capRadius = len(cabinet.pegRadius - 2);
   // A glass-mounted foot, a recessed barrel and a flat machined head. The barrel retains the
   // peg's contact radius at chip height; height is purely visual, and a tall domed crown read
   // as a marble rather than as a pin pressed into a board.
@@ -1384,7 +1384,7 @@ export function createCabinetView(
   const jaw = new THREE.BoxGeometry(len(3), len(16), len(6));
   for (const side of [-1, 1]) {
     const guide = new THREE.Mesh(jaw, brass);
-    guide.position.set(side * len(cabinet.discRadius + 5), len(7), 0);
+    guide.position.set(side * len(drawnDiscRadius(cabinet) + 3), len(7), 0);
     guide.rotation.z = -side * 0.32;
     mintChute.add(guide);
   }

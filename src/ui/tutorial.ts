@@ -98,6 +98,12 @@ const plainMult = formatMilli(PLAIN_PEG.vermilionMultMilli);
 const crossChips = SEAM_CROSSING.chips;
 const crossMult = formatMilli(SEAM_CROSSING.multMilli);
 
+function plainBookText(text: BookText): string {
+  if (typeof text === 'string') return text;
+  if ('text' in text) return text.text;
+  return text.map((part) => (typeof part === 'string' ? part : part.text)).join('');
+}
+
 function labelFor(kind: TutorialItemKind, id: string): string {
   switch (kind) {
     case 'part':
@@ -579,7 +585,7 @@ export function tutorialBody(
   const boardHome = document.createComment('tutorial cabinet position');
   host.board.after(boardHome);
 
-  const book = el('section', 'run-guide tut-book is-magritte');
+  const book = el('section', 'run-guide tut-book is-index');
 
   const header = el('header', 'guide-running-head');
   const headLeft = el('span', '', tutorialLettering('Euclid’s Elements'));
@@ -588,6 +594,11 @@ export function tutorialBody(
 
   const tabs = el('nav', 'tut-chapters');
   tabs.setAttribute('aria-label', 'Field Guide chapters');
+  const indexTab = button(tutorialLettering('Index'), 'tut-chapter-tab is-index-tab', () => {
+    showIndex();
+  });
+  indexTab.setAttribute('aria-label', 'Index');
+  tabs.append(indexTab);
   const chapterButtons = new Map<ChapterId, HTMLButtonElement>();
   for (const chapter of CHAPTERS) {
     const firstIndex = pages.findIndex((p) => p.chapter === chapter.id);
@@ -598,6 +609,57 @@ export function tutorialBody(
     chapterButtons.set(chapter.id, tab);
     tabs.append(tab);
   }
+
+  // Full-screen Euclid's Elements Index / Table of Contents leaf.
+  const indexLeaf = el('div', 'tut-index-leaf');
+  const indexHero = el('header', 'tut-index-hero');
+  const indexTitle = el('h1', 'tut-index-title');
+  indexTitle.append(
+    el('span', 'tut-index-kicker', tutorialLettering('Euclid’s Elements of PLÖNK Geometry')),
+    el('span', 'tut-index-main', tutorialLettering('Index & Field Guide')),
+  );
+  const indexCompass = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  indexCompass.setAttribute('viewBox', '0 0 210 108');
+  indexCompass.setAttribute('class', 'guide-compass tut-index-compass');
+  indexCompass.setAttribute('aria-hidden', 'true');
+  indexCompass.innerHTML =
+    '<g fill="none" stroke="currentColor"><circle cx="80" cy="54" r="46"/><circle cx="126" cy="54" r="46"/><path d="M11 54h188M103 4v99" stroke-dasharray="2 4" opacity=".5"/><path d="m80 54 23-39.84L126 54Z" stroke-width="1.7"/></g><g fill="currentColor"><circle cx="80" cy="54" r="2"/><circle cx="126" cy="54" r="2"/><circle cx="103" cy="14.16" r="2"/></g>';
+  const indexIntro = el(
+    'p',
+    'tut-index-intro',
+    'Select any Book or Plate below to open its living demonstration on the board.',
+  );
+  indexHero.append(indexTitle, indexCompass, indexIntro);
+
+  const indexGrid = el('div', 'tut-index-grid');
+  for (const chapter of CHAPTERS) {
+    const chapterPages = pages
+      .map((page, pageIndex) => ({ page, pageIndex }))
+      .filter(({ page }) => page.chapter === chapter.id);
+    if (chapterPages.length === 0) continue;
+    const section = el('section', 'tut-index-section');
+    const secHead = button('', 'tut-index-chapter', () => turn(chapterPages[0]!.pageIndex));
+    secHead.append(
+      el('span', 'tut-index-chapter-label', tutorialLettering(chapter.label)),
+      el('span', 'tut-index-chapter-sub', chapter.running.replace(/^Ch\.\s*[IVX]+\s*·\s*/, '')),
+    );
+    const list = el('ol', 'tut-index-list');
+    for (const { page, pageIndex } of chapterPages) {
+      const li = el('li');
+      const row = button('', 'tut-index-entry', () => turn(pageIndex));
+      row.append(
+        el('span', 'tut-index-plate', tutorialLettering(page.plate)),
+        el('span', 'tut-index-entry-title', plainBookText(page.heading)),
+        el('span', 'tut-index-dots'),
+        el('span', 'tut-index-folio', `p. ${pageIndex + 1}`),
+      );
+      li.append(row);
+      list.append(li);
+    }
+    section.append(secHead, list);
+    indexGrid.append(section);
+  }
+  indexLeaf.append(indexHero, indexGrid);
 
   // Left leaf: surreal recessed Magritte window opening straight onto the live 3D board!
   const leftLeaf = el('div', 'tut-plate-leaf');
@@ -670,13 +732,19 @@ export function tutorialBody(
   const actions = el('nav', 'run-guide-actions tut-book-actions');
   actions.setAttribute('aria-label', 'Field Guide navigation');
   const folio = el('span', 'mint-folio');
-  const back = button('Back', 'btn', () => turn(index - 1));
-  const next = button('Next', 'btn btn-primary', () => turn(index + 1));
+  const back = button('Back', 'btn', () => {
+    if (index <= 0) showIndex();
+    else turn(index - 1);
+  });
+  const next = button('Next', 'btn btn-primary', () => {
+    if (index < 0) turn(0);
+    else turn(index + 1);
+  });
   const done = button(tutorialLettering('Play'), 'btn', onDone);
   done.setAttribute('aria-label', 'Play');
   actions.append(folio, back, next, done);
 
-  book.append(header, tabs, leftLeaf, rightLeaf, actions);
+  book.append(header, tabs, indexLeaf, leftLeaf, rightLeaf, actions);
 
   book.addEventListener('keydown', (event) => {
     const target = event.target as HTMLElement | null;
@@ -687,13 +755,15 @@ export function tutorialBody(
     )
       return;
     if (event.key === 'ArrowRight' && index < pages.length - 1) turn(index + 1);
-    else if (event.key === 'ArrowLeft' && index > 0) turn(index - 1);
-    else return;
+    else if (event.key === 'ArrowLeft' && index >= 0) {
+      if (index === 0) showIndex();
+      else turn(index - 1);
+    } else return;
     event.preventDefault();
     event.stopPropagation();
   });
 
-  let index = 0;
+  let index = -1;
   let activeDemoKey: string | null = null;
 
   function applyDemoInfo(info: TutorialDemoInfo, isCustom: boolean): void {
@@ -740,14 +810,47 @@ export function tutorialBody(
     if (kind && id) selectItemDemo(kind, id);
   });
 
+  function showIndex(): void {
+    index = -1;
+    book.classList.add('is-index');
+    book.classList.remove('is-magritte');
+    indexLeaf.hidden = false;
+    leftLeaf.hidden = true;
+    rightLeaf.hidden = true;
+    headRight.textContent = tutorialLettering('Book III · Index');
+    indexTab.classList.add('is-active');
+    indexTab.setAttribute('aria-current', 'true');
+    for (const [, tab] of chapterButtons) {
+      tab.classList.remove('is-active');
+      tab.setAttribute('aria-current', 'false');
+    }
+    back.hidden = true;
+    back.disabled = true;
+    next.hidden = false;
+    next.textContent = tutorialLettering('Open Plate I');
+    next.setAttribute('aria-label', 'Open Plate I');
+    done.classList.remove('btn-primary');
+    done.textContent = tutorialLettering('Close');
+    done.setAttribute('aria-label', 'Close');
+    folio.textContent = `Index · ${pages.length} Plates`;
+    indexLeaf.scrollTop = 0;
+  }
+
   function turn(targetIndex: number): void {
     const nextIndex = Math.max(0, Math.min(pages.length - 1, targetIndex));
-    rightLeaf.classList.toggle('turn-back', nextIndex < index);
+    book.classList.remove('is-index');
+    book.classList.add('is-magritte');
+    indexLeaf.hidden = true;
+    leftLeaf.hidden = false;
+    rightLeaf.hidden = false;
+    rightLeaf.classList.toggle('turn-back', index >= 0 && nextIndex < index);
     index = nextIndex;
     const page = pages[index]!;
     const chapter = CHAPTERS.find((c) => c.id === page.chapter)!;
 
     headRight.textContent = tutorialLettering(`Book III · ${chapter.running}`);
+    indexTab.classList.remove('is-active');
+    indexTab.setAttribute('aria-current', 'false');
     for (const [id, tab] of chapterButtons) {
       const active = id === page.chapter;
       tab.classList.toggle('is-active', active);
@@ -844,8 +947,13 @@ export function tutorialBody(
       }
     });
 
-    back.disabled = index === 0;
+    back.hidden = false;
+    back.disabled = false;
+    back.textContent = tutorialLettering(index === 0 ? 'Index' : 'Back');
+    back.setAttribute('aria-label', index === 0 ? 'Index' : 'Back');
     next.hidden = index === pages.length - 1;
+    next.textContent = tutorialLettering('Next');
+    next.setAttribute('aria-label', 'Next');
     done.classList.toggle('btn-primary', next.hidden);
     done.textContent = tutorialLettering(next.hidden ? 'Play' : 'Close');
     done.setAttribute('aria-label', next.hidden ? 'Play' : 'Close');
@@ -855,7 +963,7 @@ export function tutorialBody(
     selectPageDemo();
   }
 
-  turn(0);
+  showIndex();
 
   return {
     body: book,

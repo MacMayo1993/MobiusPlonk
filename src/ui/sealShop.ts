@@ -9,6 +9,7 @@ import {
   type MintState,
 } from '../meta/mint.ts';
 import { button, el } from './dom.ts';
+import { tutorialLettering } from './narration.ts';
 import { itemArt } from './workshopArt.ts';
 
 /** Attach subtle 3D gallery-card tilt and specular glint tracking on pointer hover. */
@@ -114,10 +115,31 @@ export function sealShop(
   state: () => MintState,
   purchase: (command: MintCommand) => boolean,
   onPickPackCard?: (index: number, part: PartId) => void,
+  onClose?: () => void,
 ) {
-  const body = el('div', 'modal-body seal-shop avant-shoppe');
+  const body = el('section', 'run-guide shop-book mint-shop-book seal-shop avant-shoppe');
+  body.setAttribute('aria-label', 'Avante Carde Shoppe');
 
-  // --- Salon Treasury & Anchor Plaque ---
+  const runningHead = el('header', 'guide-running-head');
+  runningHead.append(
+    el('span', '', tutorialLettering('Euclid’s Elements')),
+    el('span', '', tutorialLettering('Book V · Avante Carde Shoppe')),
+  );
+
+  const jumpTo = (target: HTMLElement): void => {
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const folio = el('div', 'shop-book-folio mint-shop-folio');
+
+  // --- Masthead & Salon Treasury ---
+  const masthead = el('header', 'shop-book-masthead mint-shop-masthead');
+  const mastTitle = el('div', 'ws-head-text');
+  mastTitle.append(
+    el('h1', 'ws-sign', tutorialLettering('Avante Carde Shoppe')),
+    el('p', 'ws-brief', 'Mint Atelier · Seal Ledger & Curios'),
+  );
+
   const head = el('div', 'seal-shop-head avant-treasury');
 
   const sealLedger = el('div', 'avant-seal-ledger');
@@ -135,24 +157,31 @@ export function sealShop(
   anchorBox.append(levelPill, anchorMeta);
 
   head.append(sealLedger, anchorBox);
-  body.append(head);
+  masthead.append(mastTitle, head);
+  folio.append(masthead);
 
   // --- Exhibit Rail: current Mint board parts & durability charges ---
-  const loadoutSection = el('section', 'seal-loadout avant-bay');
+  const loadoutSection = el('section', 'seal-loadout avant-bay shop-book-section');
   const loadoutHead = el('div', 'avant-bay-head');
   loadoutHead.append(
-    el('span', 'seal-section-label', 'Mint Board Exhibition'),
+    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('I · Mint Board Exhibition')),
     el('span', 'avant-bay-note', 'Carried into every PLÖNK RUN'),
   );
   const loadoutStrip = el('div', 'loadout-strip');
   loadoutSection.append(loadoutHead, loadoutStrip);
-  body.append(loadoutSection);
+  folio.append(loadoutSection);
 
   // --- Main Salon Counter (hidden while a pack is open) ---
   const counter = el('div', 'avant-salon');
   const topCounter = el('div', 'seal-counter');
 
   // Collector's Peg Pack Folio
+  const packSection = el('section', 'pack-section avant-bay shop-book-section');
+  const packSectionHead = el('div', 'avant-bay-head');
+  packSectionHead.append(
+    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('II · Collector’s Peg Pack')),
+    el('span', 'avant-bay-note', 'Unseal 1 of 3 Curios'),
+  );
   const packArea = el('div', 'pack-stand');
   const packCard = button('', 'booster-pack', () => {
     if (purchase({ type: 'openPack' })) update();
@@ -171,12 +200,13 @@ export function sealShop(
   const packPrice = el('span', 'booster-price', `${SEAL_SHOP.packPrice} seals`);
   packCard.append(packBadge, packCrest, packTitle, packSub, packPrice);
   packArea.append(packCard);
+  packSection.append(packSectionHead, packArea);
 
   // Patronage & Stamps column
-  const patronage = el('section', 'patron-shelf avant-bay');
+  const patronage = el('section', 'patron-shelf avant-bay shop-book-section');
   const patronHead = el('div', 'avant-bay-head');
   patronHead.append(
-    el('span', 'seal-section-label', 'Patronage & Stamps'),
+    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('III · Patronage & Stamps')),
     el('span', 'avant-bay-note', 'Atelier'),
   );
   const patronList = el('div', 'avant-patron-list');
@@ -278,13 +308,13 @@ export function sealShop(
     (s) => boostOffer(s, SEAL_SHOP.quadPrice),
   );
 
-  topCounter.append(packArea, patronage);
+  topCounter.append(packSection, patronage);
 
   // Atelier Disc Finishes Specimen Gallery
-  const finishes = el('section', 'avant-finishes avant-bay');
+  const finishes = el('section', 'avant-finishes avant-bay shop-book-section');
   const finishHead = el('div', 'avant-bay-head');
   finishHead.append(
-    el('span', 'seal-section-label', 'Atelier PLONK Finishes'),
+    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('IV · Atelier PLONK Finishes')),
     el('span', 'avant-bay-note', 'Surface Glazes'),
   );
   const finishGrid = el('div', 'avant-finish-grid');
@@ -348,7 +378,7 @@ export function sealShop(
   }
 
   counter.append(topCounter, finishes);
-  body.append(counter);
+  folio.append(counter);
 
   // --- Pack Reveal View (shown whenever `state.pendingPack` is non-null) ---
   const packView = el('div', 'pack-reveal');
@@ -368,7 +398,26 @@ export function sealShop(
     if (purchase({ type: 'skipPack' })) update();
   });
   packView.append(packHead, packGrid, skipBtn);
-  body.append(packView);
+  folio.append(packView);
+
+  const indexBar = el('nav', 'tut-chapters shop-book-index');
+  indexBar.setAttribute('aria-label', 'Mint Shoppe sections');
+  indexBar.append(
+    button(tutorialLettering('I · Exhibition'), 'tut-chapter-tab', () => jumpTo(loadoutSection)),
+    button(tutorialLettering('II · Peg Pack'), 'tut-chapter-tab', () => jumpTo(packSection)),
+    button(tutorialLettering('III · Patronage'), 'tut-chapter-tab', () => jumpTo(patronage)),
+    button(tutorialLettering('IV · Finishes'), 'tut-chapter-tab', () => jumpTo(finishes)),
+  );
+
+  const footer = el('nav', 'run-guide-actions shop-book-actions');
+  footer.setAttribute('aria-label', 'Mint Shoppe navigation');
+  const closeBtn = button(tutorialLettering('Return to Mint'), 'btn btn-primary', () => {
+    onClose?.();
+  });
+  closeBtn.setAttribute('aria-label', 'Return to Mint');
+  footer.append(closeBtn);
+
+  body.append(runningHead, indexBar, folio, footer);
 
   let renderedPackKey = '';
   let renderedLoadoutKey = '';
@@ -435,6 +484,7 @@ export function sealShop(
   function paintPack(pack: readonly PartId[] | null): void {
     const open = pack !== null;
     counter.hidden = open;
+    indexBar.hidden = open;
     packView.hidden = !open;
     if (!pack) {
       renderedPackKey = '';

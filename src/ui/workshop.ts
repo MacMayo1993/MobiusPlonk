@@ -313,63 +313,83 @@ function cardTile(
  * free draft shelf and 6-card unified rerollable shop with 3D flip cards.
  */
 export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
-  const panel = el('section', 'workshop ws-book');
+  const panel = el('section', 'workshop run-guide shop-book ws-book');
   panel.tabIndex = -1;
   panel.setAttribute('aria-label', 'Avante Carde Shoppe');
 
-  const runningHead = el('p', 'ws-running-head');
+  const runningHead = el('header', 'guide-running-head');
   runningHead.append(
-    tutorialLettering('Euclid’s Elements of '),
-    el('i', '', tutorialLettering('PLÖNK Geometry')),
+    el('span', '', tutorialLettering('Euclid’s Elements')),
+    el('span', '', tutorialLettering('Book IV · Avante Carde Shoppe')),
   );
-  const sign = el('h2', 'ws-sign', 'Avante Carde Shoppe');
+
+  const jumpTo = (target: HTMLElement): void => {
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const draftBay = el('section', 'ws-bay ws-draft-bay shop-book-section');
+  draftBay.id = 'ws-draft';
+  const shopBay = el('section', 'ws-bay ws-shop-bay shop-book-section');
+  shopBay.id = 'ws-shop';
+  const upgradeBay = el('section', 'ws-bay ws-upgrade-bay shop-book-section');
+  upgradeBay.id = 'ws-upgrades';
+
+  const indexBar = el('nav', 'tut-chapters shop-book-index');
+  indexBar.setAttribute('aria-label', 'Shoppe sections');
+  const draftJump = button(tutorialLettering('I · Atelier Draft'), 'tut-chapter-tab', () =>
+    jumpTo(draftBay),
+  );
+  const shopJump = button(tutorialLettering('II · For Sale'), 'tut-chapter-tab', () =>
+    jumpTo(shopBay),
+  );
+  const upgradeJump = button(tutorialLettering('III · Installed Parts'), 'tut-chapter-tab', () =>
+    jumpTo(upgradeBay),
+  );
+  indexBar.append(draftJump, shopJump, upgradeJump);
+
+  const sign = el('h1', 'ws-sign', tutorialLettering('Avante Carde Shoppe'));
   const levelHeading = el('p', 'ws-level');
   const titleLine = el('div', 'ws-title-line');
   titleLine.append(sign, levelHeading);
   const cashDisplay = el('div', 'ws-cash');
   cashDisplay.setAttribute('aria-label', 'Current cash');
-  const head = el('header', 'ws-head');
+  const head = el('header', 'ws-head shop-book-masthead');
   const heading = el('div', 'ws-head-text');
   const targets = el('p', 'ws-brief');
   heading.append(titleLine, targets);
   const imprint = el('div', 'ws-imprint');
-  imprint.append(runningHead, cashDisplay);
+  imprint.append(cashDisplay);
   head.append(heading, imprint);
 
-  const start = button('Enter', 'btn ws-start', () => handlers.onStart());
-  const reroll = button('Reroll', 'btn ws-reroll', () => handlers.onReroll());
-  const undo = button('Undo', 'btn ws-undo', () => handlers.onUndo());
-  const actionCol = el('div', 'ws-action-col');
-  actionCol.append(
-    start,
-    button('Upgrade cards', 'btn ws-undo', handlers.onCardUpgrades),
-    reroll,
-    undo,
-  );
-
-  const draftTitle = el('h3', 'ws-bay-label');
+  const draftTitle = el('h2', 'ws-bay-label');
   const draftRow = el('div', 'cards');
-  const draftBay = el('div', 'ws-bay ws-draft-bay');
-  draftBay.id = 'ws-draft';
   draftBay.append(draftTitle, draftRow);
 
-  const shopTitle = el('h3', 'ws-bay-label');
+  const shopTitle = el('h2', 'ws-bay-label');
   const shopRow = el('div', 'cards shop-unified');
-  const shopBay = el('div', 'ws-bay ws-shop-bay');
-  shopBay.id = 'ws-shop';
   shopBay.append(shopTitle, shopRow);
 
-  const upgradeTitle = el('h3', 'ws-bay-label');
-  upgradeTitle.textContent = 'Installed parts';
+  const upgradeTitle = el('h2', 'ws-bay-label');
+  upgradeTitle.textContent = tutorialLettering('III · Installed Parts');
   const upgradeRow = el('div', 'ws-upgrade-grid');
-  const upgradeBay = el('div', 'ws-bay ws-upgrade-bay');
-  upgradeBay.id = 'ws-upgrades';
   upgradeBay.append(upgradeTitle, upgradeRow);
 
-  const shelves = el('div', 'ws-scroll');
-  shelves.append(draftBay, shopBay, upgradeBay);
+  const shelves = el('div', 'ws-scroll shop-book-folio');
+  shelves.append(head, draftBay, shopBay, upgradeBay);
 
-  panel.append(head, actionCol, shelves);
+  const start = button('Enter', 'btn btn-primary ws-start', () => handlers.onStart());
+  const reroll = button('Reroll', 'btn ws-reroll', () => handlers.onReroll());
+  const undo = button('Undo', 'btn ws-undo', () => handlers.onUndo());
+  const upgradesBtn = button(
+    tutorialLettering('Upgrade cards'),
+    'btn ws-undo',
+    handlers.onCardUpgrades,
+  );
+  const actionCol = el('nav', 'run-guide-actions shop-book-actions ws-action-col');
+  actionCol.setAttribute('aria-label', 'Shoppe actions');
+  actionCol.append(upgradesBtn, reroll, undo, start);
+
+  panel.append(runningHead, indexBar, shelves, actionCol);
 
   // Placement bar
   const placeBar = el('section', 'place-bar');
@@ -481,15 +501,16 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
       levelHeading.textContent = next.heading;
       targets.textContent = next.brief;
       shopTitle.replaceChildren(
-        'For sale',
+        tutorialLettering('II · For Sale'),
         el('span', '', `Gallery ${next.ownedCards}/${next.gallerySlots}`),
       );
       if (next.picksLeft !== null) shopTitle.append(el('span', '', `${next.picksLeft} left`));
       cashDisplay.textContent = money(next.cash);
       draftTitle.replaceChildren(
-        'Atelier draft',
+        tutorialLettering('I · Atelier Draft'),
         el('span', '', next.draftTaken ? 'Claimed' : 'Claim 1'),
       );
+      upgradeJump.hidden = next.upgrades.length === 0;
       if (fresh) {
         flippedKey = null;
         shelves.scrollTop = 0;

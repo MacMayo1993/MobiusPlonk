@@ -312,6 +312,41 @@ describe('new relics', () => {
     );
   });
 
+  it('Violet Fusion fuses colliding blue and red PLONKS into a Purple PLONK that scores both faces', () => {
+    let fused = false;
+    for (let seed = 1; seed <= 40; seed++) {
+      const res = runDrop({
+        relics: ['violetFusion', 'solarInversion'],
+        x: 300,
+        crit: true,
+        discs: 2,
+        seed,
+      });
+      const fusion = res.ledger.find((e) => e.kind === 'relic' && e.relic === 'violetFusion');
+      if (!fusion) continue;
+      const purpleTrack = res.tracks.find((t) => t.purpleAt !== undefined);
+      expect(purpleTrack).toBeDefined();
+      const afterHits = res.ledger.filter(
+        (e): e is Extract<(typeof res.ledger)[number], { kind: 'contact' }> =>
+          e.kind === 'contact' &&
+          e.discId === purpleTrack!.discId &&
+          e.tick > purpleTrack!.purpleAt!,
+      );
+      if (afterHits.length > 0) {
+        expect(
+          afterHits.every(
+            (hit) =>
+              hit.ops.some((op) => op.kind === 'addChips') &&
+              hit.ops.some((op) => op.kind === 'addMult'),
+          ),
+        ).toBe(true);
+        fused = true;
+        break;
+      }
+    }
+    expect(fused).toBe(true);
+  });
+
   it('Chorus Effect adds mult on peg contacts while 2+ discs are active', () => {
     const res = runDrop({ relics: ['chorusEffect'], discs: 2, seed: 11 });
     expect(res.ledger.some((e) => e.kind === 'relic' && e.relic === 'chorusEffect')).toBe(true);
