@@ -32,6 +32,7 @@ import { EMPTY_BOARD, type BoardMemory } from '../run/state.ts';
 import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
 import { PHYSICS } from '../content/physics.ts';
 import { RELICS, type CardStamps, type RelicId } from '../content/relics.ts';
+import { PLAIN_PEG } from '../content/rules.ts';
 import { STAMPS, type StampId } from '../content/stamps.ts';
 import {
   CENTRE_BIN_CROSSING_BONUS,
@@ -146,6 +147,8 @@ interface Disc {
   /** Tick of the disc's last warp through a Wormhole Pair, or -1. */
   warpedAt: number;
   groundedAt?: number;
+  /** Tick when this disc fused with an opposite-face PLONK into a Purple PLONK. */
+  purpleAt?: number;
   bankChanges: { tick: number; active: boolean }[];
   spring: { peg: Peg; release: number; sideways?: number } | null;
   bankContacts: number;
@@ -940,6 +943,15 @@ export function simulateDrop(input: DropInput): DropResult {
             relicBonus('binEcho', disc);
           },
         },
+        disc.purpleAt !== undefined &&
+          input.relicRanks?.violetFusion === PLONK_RANK && {
+            relic: 'violetFusion',
+            answer: () => {
+              const reward = new Collector();
+              reward.mulMult(RELICS.violetFusion.params.plonkLandingFactorMilli);
+              relicEvent('violetFusion', disc, reward);
+            },
+          },
       ),
     );
     // Galton counts a chip that stays in a centre catcher; one Escher warps away does not stay.
@@ -1564,6 +1576,11 @@ export function simulateDrop(input: DropInput): DropResult {
     }
     if (part === 'pendulumWeight') {
       disc.pendulumPaint += paramsAt(peg.id).pendulumWeight.params.paintChips;
+    }
+    // A fused Purple PLONK carries both faces at once, adding the opposite face's plain score too.
+    if (disc.purpleAt !== undefined && !hazard) {
+      if (faceAtContact === 0) collector.addMult(PLAIN_PEG.vermilionMultMilli);
+      else collector.addChips(PLAIN_PEG.cobaltChips);
     }
 
     if (wasBanked !== disc.bankContacts > 0) disc.bankChanges.push({ tick, active: !wasBanked });
@@ -2329,20 +2346,40 @@ export function simulateDrop(input: DropInput): DropResult {
     readGallery(
       a.face,
       a,
-      wake({
-        relic: 'billiardResonance',
-        answer: () => {
-          const key = `${a.id}:${b.id}`;
-          if (tick < (billiardCooldown.get(key) ?? 0)) return;
-          billiardCooldown.set(key, tick + RELICS.billiardResonance.params.cooldownTicks);
-          const reward = new Collector();
-          reward.addChips(RELICS.billiardResonance.params.chips);
-          reward.addMult(RELICS.billiardResonance.params.multMilli);
-          if (input.relicRanks?.billiardResonance === PLONK_RANK) reward.mulMult(1150);
-          relicEvent('billiardResonance', a, reward);
-          relicBonus('billiardResonance', a);
+      wake(
+        {
+          relic: 'billiardResonance',
+          answer: () => {
+            const key = `${a.id}:${b.id}`;
+            if (tick < (billiardCooldown.get(key) ?? 0)) return;
+            billiardCooldown.set(key, tick + RELICS.billiardResonance.params.cooldownTicks);
+            const reward = new Collector();
+            reward.addChips(RELICS.billiardResonance.params.chips);
+            reward.addMult(RELICS.billiardResonance.params.multMilli);
+            if (input.relicRanks?.billiardResonance === PLONK_RANK) reward.mulMult(1150);
+            relicEvent('billiardResonance', a, reward);
+            relicBonus('billiardResonance', a);
+          },
         },
-      }),
+        a.face !== b.face &&
+          a.purpleAt === undefined &&
+          b.purpleAt === undefined && {
+            relic: 'violetFusion',
+            answer: () => {
+              a.x = (a.x + b.x) / 2;
+              a.y = (a.y + b.y) / 2;
+              a.vx = (a.vx + b.vx) * 0.6;
+              a.vy = (a.vy + b.vy) * 0.6;
+              a.purpleAt = tick;
+              b.alive = false;
+              const reward = new Collector();
+              reward.addChips(RELICS.violetFusion.params.chips);
+              reward.addMult(RELICS.violetFusion.params.multMilli);
+              relicEvent('violetFusion', a, reward);
+              relicBonus('violetFusion', a);
+            },
+          },
+      ),
     );
   }
 
@@ -2518,6 +2555,7 @@ export function simulateDrop(input: DropInput): DropResult {
     ...(design(d) ? { special: design(d)!, marks: d.marks } : {}),
     ...(d.bankChanges.length ? { bankChanges: d.bankChanges } : {}),
     ...(d.groundedAt !== undefined ? { groundedAt: d.groundedAt } : {}),
+    ...(d.purpleAt !== undefined ? { purpleAt: d.purpleAt } : {}),
     ...(d.negaSpans.length ? { negadisc: d.negaSpans } : {}),
     xs: Float32Array.from(d.xs),
     ys: Float32Array.from(d.ys),

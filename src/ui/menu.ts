@@ -16,12 +16,12 @@ export interface Menu {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** Miniature SVG face matching the real 3D PLONK chip: brass bezel, 12 inserts, inlaid ring, mark. */
-function chipFaceSvg(face: 'cobalt' | 'vermilion'): SVGSVGElement {
+function chipFaceSvg(face: 'cobalt' | 'vermilion' | 'purple'): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 64 64');
   svg.setAttribute('aria-hidden', 'true');
-  const fill = face === 'cobalt' ? '#437bb3' : '#b85637';
-  const deep = face === 'cobalt' ? '#0f3f74' : '#833a26';
+  const fill = face === 'cobalt' ? '#437bb3' : face === 'vermilion' ? '#b85637' : '#7c48b8';
+  const deep = face === 'cobalt' ? '#0f3f74' : face === 'vermilion' ? '#833a26' : '#4a2078';
   const inserts = Array.from({ length: 12 }, (_, i) => {
     const a = i * 30;
     return `<rect x="29.5" y="4.5" width="5" height="6.5" rx="1.2" fill="#f4ede4" transform="rotate(${a} 32 32)" />`;
@@ -29,7 +29,9 @@ function chipFaceSvg(face: 'cobalt' | 'vermilion'): SVGSVGElement {
   const mark =
     face === 'cobalt'
       ? '<circle cx="32" cy="32" r="5.5" fill="#f7f1e8" />'
-      : '<rect x="25.5" y="24.5" width="4.4" height="15" rx="1.5" fill="#f7f1e8" /><rect x="34.1" y="24.5" width="4.4" height="15" rx="1.5" fill="#f7f1e8" />';
+      : face === 'vermilion'
+        ? '<rect x="25.5" y="24.5" width="4.4" height="15" rx="1.5" fill="#f7f1e8" /><rect x="34.1" y="24.5" width="4.4" height="15" rx="1.5" fill="#f7f1e8" />'
+        : '<circle cx="32" cy="32" r="4.6" fill="#f7f1e8" /><rect x="21.5" y="25.5" width="3.6" height="13" rx="1.4" fill="#f7f1e8" /><rect x="38.9" y="25.5" width="3.6" height="13" rx="1.4" fill="#f7f1e8" />';
 
   svg.innerHTML = `
     <circle cx="32" cy="32" r="31" fill="#bf9c61" />
@@ -42,17 +44,28 @@ function chipFaceSvg(face: 'cobalt' | 'vermilion'): SVGSVGElement {
   return svg;
 }
 
-/** A double-sided 3D PLONK chip that spins continuously inside the Ö. */
+/**
+ * A double-sided 3D PLONK chip that spins continuously inside the Ö:
+ * rotates once showing Cobalt (blue) and Vermilion (red), then transforms into a Purple PLONK
+ * for one full rotation, then returns to Blue/Red and repeats.
+ */
 function spinningChip(): HTMLElement {
   const stage = el('span', 'logo-chip-stage');
   stage.setAttribute('aria-hidden', 'true');
   const chip = el('span', 'logo-chip');
   const front = el('span', 'logo-chip-face is-cobalt');
   front.append(chipFaceSvg('cobalt'));
+  const purpleFront = el('span', 'logo-chip-face is-purple-front');
+  purpleFront.append(chipFaceSvg('purple'));
   const rim = el('span', 'logo-chip-rim');
   const back = el('span', 'logo-chip-face is-vermilion');
   back.append(chipFaceSvg('vermilion'));
-  chip.append(front, rim, back);
+  const purpleBack = el('span', 'logo-chip-face is-purple-back');
+  purpleBack.append(chipFaceSvg('purple'));
+  chip.append(front, purpleFront, rim, back, purpleBack);
+  chip.addEventListener('animationiteration', () => {
+    chip.classList.toggle('is-purple');
+  });
   stage.append(chip);
   return stage;
 }

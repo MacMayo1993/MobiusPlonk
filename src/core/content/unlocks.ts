@@ -144,6 +144,7 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
   dittoMark: { requirement: 'Rearrange the gallery between two drops of one round.' },
 
   // --- Relics (Epic) ---
+  violetFusion: { requirement: 'Collide a blue and red PLONK in mid-air.' },
   kleinLoop: { requirement: 'Win a Contract with 15+ total rail crossings.' },
   prismCascade: { requirement: 'Win a Contract after launching 3+ PLONKS in a single drop.' },
   colophon: { requirement: 'Win a Contract with a full gallery.' },

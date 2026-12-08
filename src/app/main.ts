@@ -795,12 +795,13 @@ function main(): void {
           sound.cue('click');
           render();
         },
+        () => modal?.close(),
       );
       const timer = window.setInterval(shop.update, 1000);
       modal = modals.open({
-        title: 'Avante Carde Shoppe',
+        title: 'Book V · Avante Carde Shoppe',
+        fullPage: true,
         body: shop.body,
-        className: 'modal-avant',
         onClose: () => window.clearInterval(timer),
       });
     },
@@ -2785,7 +2786,16 @@ function main(): void {
     director.setCalm(false);
     menu.hide();
     app.classList.add('is-walkthrough');
-    const page = mountRunGuide(app, board, () => enterMint());
+    const page = mountRunGuide(
+      app,
+      board,
+      () => enterMint(),
+      () => {
+        closeRunGuide();
+        enterMint();
+        openTutorial();
+      },
+    );
     guide = page;
     render();
     page.show(
