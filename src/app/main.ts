@@ -88,13 +88,13 @@ import {
 } from '../meta/mint.ts';
 import { CASE_FRONT, createCabinetView } from '../render/cabinetView.ts';
 import { boardPageProjection } from '../render/boardPage.ts';
-import { cabinetFrame } from '../render/coords.ts';
+import { cabinetFrame, drawnDiscRadius } from '../render/coords.ts';
 import { createDirector } from '../render/director.ts';
 import { createHouseMarks } from '../render/fx/houseMarks.ts';
 import { createGalleryVitrine } from '../render/galleryVitrine.ts';
 import { createMintHopper, HOPPER_HEIGHT } from '../render/mintHopper.ts';
 import { createFlights } from '../render/flights.ts';
-import { DISC_Z, chipRadius, createDiscFactory, createDiscsView } from '../render/discsView.ts';
+import { DISC_Z, createDiscFactory, createDiscsView } from '../render/discsView.ts';
 import { createMotes } from '../render/fx/motes.ts';
 import { createParticles } from '../render/fx/particles.ts';
 import { createPopups } from '../render/fx/popups.ts';
@@ -438,7 +438,7 @@ function main(): void {
     },
   );
   const band = createMobiusBand(cabinet, frame, makeDisc);
-  const discs = createDiscsView(frame, makeDisc, chipRadius(cabinet, frame), prefs);
+  const discs = createDiscsView(frame, makeDisc, frame.len(drawnDiscRadius(cabinet)), prefs);
   const particles = createParticles();
   const popups = createPopups(prefs);
   const motes = createMotes(prefs);

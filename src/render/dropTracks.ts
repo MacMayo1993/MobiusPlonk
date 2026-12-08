@@ -7,6 +7,7 @@ import {
   type DropResult,
   type LedgerEvent,
 } from '../core/index.ts';
+import { drawnDiscRadius } from './coords.ts';
 import type { DiscState } from './discsView.ts';
 import { trackFinish } from './finishes.ts';
 
@@ -154,7 +155,7 @@ export function prepareTracks(
     if (event.kind === 'bin') bins.set(event.discId, event);
   }
   const width = playWidth(cabinet) / cabinet.bins.length;
-  const inset = cabinet.discRadius;
+  const inset = drawnDiscRadius(cabinet);
   const topLaunch = cabinet.launchY;
   const bottomLaunch = launchHeight(cabinet, 1);
   const topEntryY = (cabinet.topBins ? cabinet.topBins.bottom : 0) - 26;

@@ -8,6 +8,7 @@ import {
   simulateDrop,
   type LedgerEvent,
 } from '../core/index.ts';
+import { drawnDiscRadius } from './coords.ts';
 import type { DiscState } from './discsView.ts';
 import { SETTLE_TICKS, prepareTracks, sampleLanding } from './dropTracks.ts';
 import { createFlights, LANE_STRIDE } from './flights.ts';
@@ -150,12 +151,12 @@ describe('payout slab landings', () => {
       const disc = view.shown().find((d) => d.id === bin.discId)!;
       expect(disc).toMatchObject({ face: bin.face, resting: true, finish: NEGA_FINISH });
       const left = cabinet.railLeft + bin.bin * binWidth;
-      expect(disc.x).toBeGreaterThanOrEqual(left + cabinet.discRadius);
-      expect(disc.x).toBeLessThanOrEqual(left + binWidth - cabinet.discRadius);
+      expect(disc.x).toBeGreaterThanOrEqual(left + drawnDiscRadius(cabinet));
+      expect(disc.x).toBeLessThanOrEqual(left + binWidth - drawnDiscRadius(cabinet));
       expect(disc.y).toBeCloseTo(
         bin.row === 'top'
-          ? cabinet.topBins!.top + cabinet.discRadius
-          : cabinet.binBottom - cabinet.discRadius,
+          ? cabinet.topBins!.top + drawnDiscRadius(cabinet)
+          : cabinet.binBottom - drawnDiscRadius(cabinet),
         4,
       );
     }
@@ -250,8 +251,8 @@ describe('payout slab landings', () => {
       const landing = tracks.find((t) => t.id === bin.discId)!.landing!;
       const floorY =
         bin.row === 'top'
-          ? cabinet.topBins!.top + cabinet.discRadius
-          : cabinet.binBottom - cabinet.discRadius;
+          ? cabinet.topBins!.top + drawnDiscRadius(cabinet)
+          : cabinet.binBottom - drawnDiscRadius(cabinet);
       const ys = Array.from(
         { length: SETTLE_TICKS + 1 },
         (_, age) => sampleLanding(landing, age).y,

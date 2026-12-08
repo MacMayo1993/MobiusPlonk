@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { type DiscId, type Cabinet, type Face } from '../core/index.ts';
 import { mintFaceCanvas } from './mintCoinArt.ts';
 import type { ChipFinish } from './finishes.ts';
-import { SLAB_Z, type CabinetFrame } from './coords.ts';
+import { drawnDiscRadius, SLAB_Z, type CabinetFrame } from './coords.ts';
 import { brassMaterial } from './materials.ts';
 import type { Prefs } from './prefs.ts';
 import {
@@ -19,17 +19,6 @@ import { chipFaceTexture, chipRimTexture, glowTexture } from './textures.ts';
 export const DISC_Z = 0.036;
 
 /**
- * Chips are drawn this much larger than their collision radius, and peg caps this much
- * smaller, so a chip resting on a peg still looks like it touches it.
- */
-export const CHIP_GROW = 0.02;
-
-/** Drawn radius of a chip, in world units. */
-export function chipRadius(cabinet: Cabinet, frame: CabinetFrame): number {
-  return frame.len(cabinet.discRadius) + CHIP_GROW;
-}
-
-/**
  * Makes a chip: the Contract's brass-bezelled chip, a Mint tier's finish (an index), or a
  * negadisc (`NEGA_FINISH`).
  */
@@ -43,7 +32,7 @@ export type DiscFactory = (finish?: ChipFinish) => THREE.Group;
  * inlaid in each face. Mint coins carry the same tier die on both sides.
  */
 export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFactory {
-  const r = chipRadius(cabinet, frame);
+  const r = frame.len(drawnDiscRadius(cabinet));
   const half = 0.03;
   const lip = half * 0.72;
   const inner = r * 0.88;
