@@ -304,6 +304,20 @@ export const RELICS = {
       'PLONKS fork twice. Count landings in slots 3 and 4, top and bottom, across the round. Multiply the closing drop’s mult by that count, up to ×4.',
     params: { generations: 2, firstSlot: 3, lastSlot: 4, maxClosingFactor: 4 },
   },
+  rowLedger: {
+    name: 'Row Ledger',
+    price: 7,
+    summary:
+      'Each row starts at +1 base PLONK per peg hit. Every 10 direct hits in that row raises it by +1, up to +4 for the run.',
+    params: { chips: 1, every: 10, maxHits: 30 },
+  },
+  columnLedger: {
+    name: 'Column Ledger',
+    price: 7,
+    summary:
+      'Each vertical column starts at +2 base PLONKS per peg hit. Every 9 direct hits in that column raises it by +2, up to +6 for the run.',
+    params: { chips: 2, every: 9, maxHits: 18 },
+  },
 } as const satisfies Record<string, RelicDef>;
 
 export type RelicId = keyof typeof RELICS;

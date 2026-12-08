@@ -273,7 +273,23 @@ export function simulateDrop(input: DropInput): DropResult {
 
   const memory = input.memory ?? EMPTY_BOARD;
   const jackpots = { ...memory.jackpots };
+  const { cap: defaultJackpotCap, plonkCap: upgradedJackpotCap } = PARTS.jackpotPeg.params;
+  const upgradedJackpots = new Set<number>();
+  for (const [pegId, part] of input.placements) {
+    const peg = pegs[pegId];
+    if (!peg || part !== 'jackpotPeg' || rankOf(pegId) !== PLONK_RANK) continue;
+    const bin = jackpotBin(cab, peg.x);
+    if (bin !== null) upgradedJackpots.add(bin);
+  }
+  const jackpotCap = (bin: number) =>
+    upgradedJackpots.has(bin) ? upgradedJackpotCap : defaultJackpotCap;
+  for (const [key, amount] of Object.entries(jackpots)) {
+    const bin = Number(key);
+    jackpots[bin] = Math.min(amount, jackpotCap(bin));
+  }
   const pegMemory = { ...memory.pegs };
+  const rowLedgerHits = { ...memory.rowLedgerHits };
+  const columnLedgerHits = { ...memory.columnLedgerHits };
   const painted = { ...memory.painted };
   const bellowsCooldown = new Map<string, number>();
   let grounded = input.relicRanks?.groundingStrap === PLONK_RANK ? false : memory.grounded;
@@ -284,6 +300,22 @@ export function simulateDrop(input: DropInput): DropResult {
   let mirrored = false;
   let ordinaryRows = 0;
   const has = (id: RelicId) => input.relics?.includes(id) === true;
+  const rowLedger = has('rowLedger');
+  const columnLedger = has('columnLedger');
+
+  function scoreLedgerHit(
+    collector: Collector,
+    relic: 'rowLedger' | 'columnLedger',
+    counts: Record<number, number>,
+    lane: number,
+  ): void {
+    const { maxHits, every, chips } = RELICS[relic].params;
+    const hits = Math.min(maxHits, (counts[lane] ?? 0) + 1);
+    counts[lane] = hits;
+    const rank = input.relicRanks?.[relic] ?? 0;
+    const rankChips = CARD_BONUSES[relic][1] * rankStrength(rank) + Number(rank === PLONK_RANK);
+    collector.addChips(chips * (1 + Math.floor(hits / every)) + rankChips);
+  }
   const rowPitch = cab.rows.length > 1 ? cab.rows[1]!.y - cab.rows[0]!.y : cab.height;
   /** Glass Pegs that broke this drop: plain pegs for the rest of it, then removed. */
   const shattered = new Set<number>();
@@ -1331,8 +1363,8 @@ export function simulateDrop(input: DropInput): DropResult {
         chargeJackpot() {
           const bin = jackpotBin(cab, peg.x);
           if (dry || bin === null) return;
-          const { cap, charge } = paramsAt(peg.id).jackpotPeg.params;
-          const total = Math.min(cap, (jackpots[bin] ?? 0) + charge);
+          const { charge } = paramsAt(peg.id).jackpotPeg.params;
+          const total = Math.min(jackpotCap(bin), (jackpots[bin] ?? 0) + charge);
           jackpots[bin] = total;
           jackpot = { bin, total };
         },
@@ -1342,6 +1374,7 @@ export function simulateDrop(input: DropInput): DropResult {
         captured,
         pegMemory: oldMemory ?? 0,
         setPegMemory(value) {
+          if (part === 'abacusPeg' && dry) return;
           pegMemory[peg.id] = value;
         },
         chargeBankShot() {
@@ -1514,6 +1547,12 @@ export function simulateDrop(input: DropInput): DropResult {
       collector.addChips(mods.base.plainCobaltChips);
     } else {
       collector.addMult(mods.base.plainVermilionMultMilli);
+    }
+
+    if (!passed && !dry && !hazard) {
+      if (rowLedger) scoreLedgerHit(collector, 'rowLedger', rowLedgerHits, peg.row);
+      if (columnLedger)
+        scoreLedgerHit(collector, 'columnLedger', columnLedgerHits, Math.round(peg.x));
     }
 
     // Pendulum Weight paints permanent bonus chips onto every subsequent peg struck by this disc.
@@ -2500,6 +2539,8 @@ export function simulateDrop(input: DropInput): DropResult {
       lit: [...lit],
       dropParity: nextDropParity,
       lastLaunchX: input.x,
+      ...(Object.keys(rowLedgerHits).length ? { rowLedgerHits } : {}),
+      ...(Object.keys(columnLedgerHits).length ? { columnLedgerHits } : {}),
     },
     finalTally: tally,
     cashEarned,

@@ -216,7 +216,18 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
   let memory = EMPTY_BOARD;
   let backdrop = isSavant(id) ? 9 : 4;
 
-  if (id === 'frontispiece' || id === 'colophon' || id === 'hinge' || id === 'dittoMark') {
+  if (id === 'rowLedger' || id === 'columnLedger') {
+    const hits = Object.fromEntries(
+      pegs.map((peg) => [
+        id === 'rowLedger' ? peg.row : Math.round(peg.x),
+        RELICS[id].params.every - 1,
+      ]),
+    );
+    memory =
+      id === 'rowLedger'
+        ? { ...memory, rowLedgerHits: hits }
+        : { ...memory, columnLedgerHits: hits };
+  } else if (id === 'frontispiece' || id === 'colophon' || id === 'hinge' || id === 'dittoMark') {
     relics = ['frontispiece', 'twistedRibbon', 'brassResonance', 'dittoMark', 'hinge', 'colophon'];
     backdrop = 6;
   } else if (id === 'twistedRibbon' || id === 'apertureShift' || id === 'pocketMagnet') {
@@ -286,6 +297,8 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
     },
     (r) =>
       hasEvent(r, (e) => e.kind === 'relic' && e.relic === id) ||
+      ((id === 'rowLedger' || id === 'columnLedger') &&
+        hasEvent(r, (e) => e.kind === 'contact' && !e.passed && e.ops.length > 1)) ||
       (id === 'savantMagritte' && r.tracks.length >= 2) ||
       (id === 'savantEscher' && hasEvent(r, (e) => e.kind === 'bin')) ||
       (id === 'savantGalton' && r.tracks.length >= 3),

@@ -50,7 +50,7 @@ export const PART_TUNING = {
   springCup: ['speed', 25, 'holdTicks', -16],
   escrowPeg: ['chips', 3, 'chips', 20],
   bankShot: ['chips', 8, 'contacts', 4],
-  abacusPeg: ['chipsPerContact', 1, 'chipsPerContact', 5],
+  abacusPeg: ['growth', 1, 'bankCap', 16],
   tallyPeg: ['growth', 2, 'chips', 40],
   plumbBob: ['pureChips', 10, 'chips', 45],
   keystone: ['chipsPerNeighbour', 3, 'chipsPerNeighbour', 18],
@@ -120,6 +120,8 @@ export const CARD_BONUSES = {
   twistedRibbon: ['mult', 100, 'Rail crossed'],
   polarityPolish: ['chips', 4, 'Plain peg hit'],
   brassResonance: ['mult', 100, 'Resonance fires'],
+  rowLedger: ['chips', 1, 'Direct peg hit'],
+  columnLedger: ['chips', 1, 'Direct peg hit'],
   pocketMagnet: ['chips', 12, 'Magnet pays'],
   twinHopper: ['chips', 12, 'PLONK lands on final drop'],
   extraToken: ['mult', 100, 'PLONK lands on final drop'],
@@ -172,6 +174,8 @@ export const CAPSTONES = {
   minimalist: 'A Minimalist that pays also earns $2.',
   twistedRibbon: 'Crossings pay another +0.50 mult.',
   polarityPolish: 'Plain blue hits also earn +0.15 mult; red hits also earn 8 PLONKS.',
+  rowLedger: 'Add another base PLONK on every qualifying row hit.',
+  columnLedger: 'Add another base PLONK on every qualifying column hit.',
   brassResonance:
     'First 3 resonance triggers per drop give an extra ×1.15 mult. Later triggers add +0.15.',
   pocketMagnet: 'A paying landing collects another $2.',
@@ -203,6 +207,10 @@ export const CAPSTONES = {
 } as const satisfies Record<keyof typeof CARD_BONUSES, string>;
 const bonusNames = { chips: 'chips', mult: 'mult', cash: 'cash' };
 const pegFinishes: Partial<Record<PartId, string>> = {
+  jackpotPeg: '+30 charge per hit. Raises the shared catcher cap to +350 PLONKS.',
+  monolith: '+0.15 multiplier growth per workshop action. Cap rises to ×2.25.',
+  ouroboros: 'Gains a stack every 3 crossings. Cap rises to ×2.25.',
+  abacusPeg: 'Holds up to 64 banked PLONKS.',
   furnace: 'Both faces pulse adjacent pegs at full strength.',
   glassPeg: 'Stops shattering.',
   sugarPeg: 'Stops melting between drops.',

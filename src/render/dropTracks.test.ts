@@ -14,7 +14,7 @@ import { createFlights, LANE_STRIDE } from './flights.ts';
 import { createPlayback } from './playback.ts';
 import { NEGA_FINISH } from './palette.ts';
 
-const drop = simulateDrop({ cabinet, placements: new Map(), x: 90, discs: 2, seed: 1 });
+const drop = simulateDrop({ cabinet, placements: new Map(), x: 90, discs: 2, seed: 3 });
 const bins = drop.ledger.filter((e) => e.kind === 'bin');
 function scene() {
   let shown: readonly DiscState[] = [];
@@ -27,17 +27,19 @@ function scene() {
 }
 
 describe('payout slab landings', () => {
-  it('shows both crit chips at their recorded mouths on the first frame', () => {
+  it('slides both crit chips through their top and bottom launch slits', () => {
     const result = simulateDrop({ cabinet, seed: 17, placements: new Map(), x: 270, crit: true });
     const view = scene();
     const playback = createPlayback(view, cabinet);
     playback.start(result, { onEvent: vi.fn(), onFinish: vi.fn() });
-    expect(view.shown()).toMatchObject([
-      { x: 270, y: cabinet.launchY, face: 0 },
-      { x: 270, y: result.tracks[1]!.ys[0], face: 1 },
-    ]);
-    expect(view.shown()[1]!.y).toBeGreaterThan(cabinet.height / 2);
-    playback.update(1 / PHYSICS.tickHz);
+    const firstFrame = view.shown();
+    expect(firstFrame).toHaveLength(2);
+    expect(firstFrame[0]).toMatchObject({ x: 270, face: 0 });
+    expect(firstFrame[1]).toMatchObject({ x: 270, face: 1 });
+    // Top blue chip starts above launchY (inside the top slit); bottom red crit starts below its mouth.
+    expect(firstFrame[0]!.y).toBeLessThan(cabinet.launchY);
+    expect(firstFrame[1]!.y).toBeGreaterThan(result.tracks[1]!.ys[0]!);
+    playback.update(20 / PHYSICS.tickHz);
     expect(view.shown()[0]!.y).toBeGreaterThan(cabinet.launchY);
     expect(view.shown()[1]!.y).toBeLessThan(result.tracks[1]!.ys[0]!);
   });

@@ -95,7 +95,7 @@ const BOTTOM_BINS: readonly BinSpec[] = [
   { label: '×4.0', effect: { kind: 'mult', factorMilli: 4000 }, centre: false },
 ];
 
-/** Alternating rows of 6 and 7 pegs, 62 apart, from y = 148. */
+/** Alternating rows of 6 and 7 pegs, 62 apart, from y = 148 (prototype layout). */
 const pegRows = (count: number): PegRowSpec[] =>
   Array.from({ length: count }, (_, r) =>
     r % 2 === 0
@@ -103,37 +103,42 @@ const pegRows = (count: number): PegRowSpec[] =>
       : { y: 148 + r * 62, count: 7, span: 455 },
   );
 
-/** Rows added under the prototype's seven; everything below them moves down by this much. */
-const EXTRA_ROWS = 2;
-const EXTRA_HEIGHT = EXTRA_ROWS * 62;
+/**
+ * Eleven staggered rows (7-6-7…-6-7, 72 pegs) spanning y = 120..670 (55 apart), using the
+ * headroom freed by the top and bottom brass launch slits.
+ */
+const starterPegRows = (): PegRowSpec[] =>
+  Array.from({ length: 11 }, (_, r) =>
+    r % 2 === 0
+      ? { y: 120 + r * 55, count: 7, span: 455 }
+      : { y: 120 + r * 55, count: 6, span: 390 },
+  );
 
 /**
- * The starting cabinet: the prototype's board, two rows taller (nine, 58 pegs) so it fills a
- * portrait phone and gives a rising disc a longer climb, with gravity following the face.
- * Rising (vermilion) discs land in a top row of bins, the bottom row mirrored left to right.
- * The extra rows go at the bottom, so peg ids 0–44 are the prototype's and saved placements
- * keep their pegs.
+ * The starting cabinet: eleven staggered rows (72 pegs, 7-6-7…-6-7) with top and bottom launch
+ * slits just inside the bin lips, and gravity following the face. Rising (vermilion) discs land
+ * in a top row of bins, the bottom row mirrored left to right.
  */
 export const STARTER_CABINET: Cabinet = {
   id: 'starter',
   width: 600,
-  height: 680 + EXTRA_HEIGHT,
+  height: 790,
   railLeft: 46,
   railRight: 554,
-  launchY: 96,
-  binTop: 588 + EXTRA_HEIGHT,
-  binBottom: 656 + EXTRA_HEIGHT,
+  launchY: 88,
+  binTop: 714,
+  binBottom: 778,
   discRadius: 13.5,
   pegRadius: 11.5,
   chutes: 6,
-  rows: pegRows(7 + EXTRA_ROWS),
+  rows: starterPegRows(),
   bins: BOTTOM_BINS,
   seam: { kind: 'sameHeight' },
   gravityFollowsFace: true,
-  topBins: { top: 12, bottom: 80, bins: [...BOTTOM_BINS].reverse() },
+  topBins: { top: 12, bottom: 76, bins: [...BOTTOM_BINS].reverse() },
   starterParts: [
-    { row: 2, col: 1, part: 'mint' },
-    { row: 2, col: 4, part: 'furnace' },
+    { row: 3, col: 1, part: 'mint' },
+    { row: 3, col: 4, part: 'furnace' },
   ],
 };
 
@@ -146,11 +151,16 @@ export const PROTOTYPE_CABINET: Cabinet = {
   id: 'prototype',
   bins: PROTOTYPE_BINS,
   height: 680,
+  launchY: 96,
   binTop: 588,
   binBottom: 656,
   rows: pegRows(7),
   gravityFollowsFace: false,
   topBins: null,
+  starterParts: [
+    { row: 2, col: 1, part: 'mint' },
+    { row: 2, col: 4, part: 'furnace' },
+  ],
 };
 
 /** Peg positions, centred horizontally in the cabinet. */
@@ -173,7 +183,7 @@ export function playWidth(cabinet: Cabinet): number {
 /** Mouth of the cabinet where a free chip starts on its current face. */
 export function launchHeight(cabinet: Cabinet, face: 0 | 1): number {
   return face === 1 && cabinet.gravityFollowsFace && cabinet.topBins
-    ? cabinet.binTop - cabinet.discRadius * 1.5
+    ? cabinet.binTop - 12
     : cabinet.launchY;
 }
 

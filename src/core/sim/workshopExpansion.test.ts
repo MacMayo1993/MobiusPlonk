@@ -185,10 +185,11 @@ describe('routing and scoring pegs', () => {
   });
   it('Escrow holds same-face contributions and pays the opposite face', () => {
     const placements = socket('escrowPeg');
-    const first = drop({ placements });
+    const opts = { placements, x: pegs[2]!.x + 4 };
+    const first = drop(opts);
     expect(first.memory.pegs[2]).toBe(15);
-    expect(drop({ placements, memory: first.memory }).memory.pegs[2]).toBe(30);
-    const collected = drop({ placements, memory: { ...EMPTY_BOARD, pegs: { 2: -30 } } });
+    expect(drop({ ...opts, memory: first.memory }).memory.pegs[2]).toBe(30);
+    const collected = drop({ ...opts, memory: { ...EMPTY_BOARD, pegs: { 2: -30 } } });
     expect(collected.memory.pegs[2]).toBe(0);
     expect(contacts(collected)[0]!.ops).toEqual([chips(45)]);
   });
@@ -204,7 +205,7 @@ describe('routing and scoring pegs', () => {
           left = 0;
         }
       }
-      if (seed === 1)
+      if (seed === 3)
         expect(result.ledger.some((e) => e.kind === 'cross' && e.bankShot)).toBe(true);
     }
   });
@@ -238,7 +239,7 @@ describe('landing and Rift relics', () => {
     ).toBe(false);
   });
   it('Bookends triggers once when ordinary discs come to rest on opposite rows', () => {
-    const options: Partial<DropInput> = { relics: ['bookends'], x: 90, seed: 1 };
+    const options: Partial<DropInput> = { relics: ['bookends'], x: 90, seed: 3 };
     const result = drop({ ...options, discs: 2 });
     expect(new Set(bins(result).map((b) => b.row)).size).toBe(2);
     expect(result.ledger.filter((e) => e.kind === 'relic' && e.relic === 'bookends')).toMatchObject(

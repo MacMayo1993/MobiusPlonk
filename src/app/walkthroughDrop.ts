@@ -9,8 +9,8 @@ import {
 // A single ordinary chip on the starter board. The seed crosses the left rail, then
 // climbs through the Mint and Furnace sockets in that order before reaching the top.
 export const walkthroughPegs: ReadonlyMap<number, PartId> = new Map([
-  [11, 'mint'],
-  [4, 'furnace'],
+  [16, 'mint'],
+  [10, 'furnace'],
 ]);
 
 export function walkthroughDrop() {
@@ -18,14 +18,14 @@ export function walkthroughDrop() {
     cabinet: STARTER_CABINET,
     placements: walkthroughPegs,
     x: chuteX(STARTER_CABINET, 0),
-    seed: 159,
+    seed: 221,
   });
 }
 
 /** A disposable run for the player's timed shot, with the same two pegs as the example. */
 export function walkthroughPractice() {
   return startContract(
-    159,
+    221,
     STARTER_CABINET,
     Array.from(walkthroughPegs, ([pegId, part]) => ({ pegId, part })),
   );

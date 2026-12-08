@@ -150,7 +150,23 @@ export function decodeRun(text: string): RunState | null {
   }
   const cabinet = typeof run.cabinetId === 'string' ? cabinetById(run.cabinetId) : undefined;
   if (!cabinet) return null;
-  const pegCount = buildPegs(cabinet).length;
+  const pegs = buildPegs(cabinet);
+  const pegCount = pegs.length;
+  const laneHitsOk = (
+    hits: unknown,
+    relic: 'rowLedger' | 'columnLedger',
+    laneOf: (peg: (typeof pegs)[number]) => number,
+  ) => {
+    if (hits === undefined) return true;
+    const lanes = new Set(pegs.map((peg) => String(laneOf(peg))));
+    return (
+      isRecord(hits) &&
+      Object.entries(hits).every(
+        ([lane, count]) =>
+          lanes.has(lane) && isCount(count) && count <= RELICS[relic].params.maxHits,
+      )
+    );
+  };
   const slabOk = (s: unknown) => isCount(s) && s < cabinet.bins.length * 2;
   const stampOk = (s: unknown): boolean =>
     isRecord(s) &&
@@ -211,11 +227,13 @@ export function decodeRun(text: string): RunState | null {
               String(Number(key)) === key &&
               cabinet.bins[Number(key)]?.effect.kind === 'chips' &&
               isCount(amount) &&
-              amount <= PARTS.jackpotPeg.params.cap,
+              amount <= TALLY_CAP.chips,
           ))) &&
       (mem.dropParity === undefined || mem.dropParity === 0 || mem.dropParity === 1) &&
       (mem.lastLaunchX === undefined ||
         (typeof mem.lastLaunchX === 'number' && Number.isFinite(mem.lastLaunchX))) &&
+      laneHitsOk(mem.rowLedgerHits, 'rowLedger', (peg) => peg.row) &&
+      laneHitsOk(mem.columnLedgerHits, 'columnLedger', (peg) => Math.round(peg.x)) &&
       (mem.painted === undefined ||
         (isRecord(mem.painted) &&
           Object.entries(mem.painted).every(

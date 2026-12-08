@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { buildPegs, mirrorSocket, STARTER_CABINET as cabinet, type Peg } from '../cabinet.ts';
+import {
+  buildPegs,
+  jackpotBin,
+  mirrorSocket,
+  STARTER_CABINET as cabinet,
+  type Peg,
+} from '../cabinet.ts';
 import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
 import { PLAIN_PEG } from '../content/rules.ts';
+import { PLONK_RANK } from '../content/upgrades.ts';
 import type { DropResult, LedgerEvent } from '../events.ts';
 import { deriveSeed } from '../rng.ts';
 import { draftOffers, shopStock } from '../run/offers.ts';
-import { startContract, type RunState } from '../run/state.ts';
+import { EMPTY_BOARD, startContract, type RunState } from '../run/state.ts';
 import { decodeRun, encodeRun } from '../save/save.ts';
 import { socketsFor, step } from '../run/step.ts';
 import { simulateDrop, type DropInput } from './simulateDrop.ts';
@@ -57,7 +64,7 @@ describe('copiers', () => {
   });
 
   it('at the end of a row it reaches through the seam to the first peg', () => {
-    const last = pegAt(0, 5);
+    const last = pegAt(0, 6);
     const first = pegAt(0, 0);
     const hits = contactsOn(
       drops({
@@ -77,7 +84,7 @@ describe('copiers', () => {
   it('a Mirror Peg copies across the board as the other face', () => {
     const mirror = pegAt(0, 1);
     const across = mirrorSocket(cabinet, mirror);
-    expect(across.col).toBe(4);
+    expect(across.col).toBe(5);
     const results = drops({
       aim: mirror,
       placements: new Map<number, PartId>([
@@ -142,7 +149,7 @@ describe('Wormhole Pair', () => {
 
   it('occupies a peg and its mirror, never a row’s centre', () => {
     expect(socketsFor(cabinet, 'wormholePair', left.id)).toEqual([left.id, right.id]);
-    expect(socketsFor(cabinet, 'wormholePair', pegAt(1, 3).id)).toBeNull();
+    expect(socketsFor(cabinet, 'wormholePair', pegAt(0, 3).id)).toBeNull();
   });
 
   it('sends a disc out of the other socket, once per disc', () => {
@@ -361,10 +368,10 @@ describe('Abacus Peg', () => {
     const peg0Hit = hits.find((hit) => hit.pegId === 0)!;
     expect(peg0Hit).toMatchObject({
       pegId: 0,
-      pegMemory: bank0 + 3,
-      ops: [{ kind: 'addChips', chips: bank0 + 3 }],
+      pegMemory: bank0 + 4,
+      ops: [{ kind: 'addChips', chips: bank0 + 4 }],
     });
-    expect(next.state.boardMemory?.pegs?.[0]).toBeGreaterThanOrEqual(bank0 + 3);
+    expect(next.state.boardMemory?.pegs?.[0]).toBeGreaterThanOrEqual(bank0 + 4);
     expect(next.state.boardMemory?.pegs?.[1]).toBeGreaterThanOrEqual(bank1);
   });
 });
@@ -373,22 +380,63 @@ describe('Jackpot Peg', () => {
   const peg = pegAt(0, 1);
   const placements = new Map<number, PartId>([[peg.id, 'jackpotPeg']]);
   const input = { cabinet, placements, x: peg.x };
+  it('shares a single capped bank between feeders and clamps older banks before payout', () => {
+    const bin = jackpotBin(cabinet, peg.x)!;
+    const other = pegs.find(
+      (p) => p.row === 0 && p.id !== peg.id && jackpotBin(cabinet, p.x) === bin,
+    )!;
+    const feeders = new Map<number, PartId>([
+      [peg.id, 'jackpotPeg'],
+      [other.id, 'jackpotPeg'],
+    ]);
+    const bank = (amount: number) => ({
+      ...EMPTY_BOARD,
+      jackpots: { [bin]: amount },
+    });
+    for (const [rank, cap] of [
+      [0, 200],
+      [PLONK_RANK, 350],
+    ] as const) {
+      const ranks = [{ pegId: other.id, rank }];
+      const capped = simulateDrop({
+        ...input,
+        placements: feeders,
+        ranks,
+        seed: 1,
+        memory: bank(cap - 5),
+      });
+      expect(events(capped, 'contact').find((e) => e.pegId === peg.id)?.jackpot?.total).toBe(cap);
+      expect(capped.memory.jackpots?.[bin]).toBe(cap);
+      const saved = decodeRun(encodeRun({ ...startContract(1), boardMemory: bank(100_000) }))!;
+      const loaded = simulateDrop({
+        ...input,
+        placements: feeders,
+        ranks,
+        seed: 0,
+        memory: saved.boardMemory!,
+      });
+      expect(loaded.memory.jackpots?.[bin]).toBe(cap);
+      expect(
+        events(loaded, 'bin').find((event) => event.row === 'bottom' && event.bin === bin),
+      ).toMatchObject({ jackpotCollected: cap });
+    }
+  });
   it('adds ten chips per hit, even after a payout and a save/reload', () => {
     const charged = simulateDrop({ ...input, seed: 1 });
     const hits = events(charged, 'contact').filter((event) => event.jackpot);
     expect(hits[0]?.jackpot).toEqual({ bin: 1, total: 10 });
-    expect(charged.memory.jackpots).toEqual({ 1: 110 });
-    const first = simulateDrop({ ...input, seed: 5, memory: charged.memory });
+    expect(charged.memory.jackpots).toEqual({ 1: 50 });
+    const first = simulateDrop({ ...input, seed: 0, memory: charged.memory });
     expect(events(first, 'bin')[0]).toMatchObject({
       row: 'bottom',
       bin: 1,
-      jackpotCollected: 130,
+      jackpotCollected: 70,
     });
     const resumed = decodeRun(encodeRun({ ...startContract(1), boardMemory: first.memory }))!;
-    expect(resumed.boardMemory?.jackpots).toEqual({ 1: 130 });
-    const next = simulateDrop({ ...input, seed: 5, memory: resumed.boardMemory! });
-    expect(events(next, 'bin')[0]?.ops.at(-1)).toEqual({ kind: 'addChips', chips: 150 });
-    expect(next.memory.jackpots).toEqual({ 1: 150 });
+    expect(resumed.boardMemory?.jackpots).toEqual({ 1: 70 });
+    const next = simulateDrop({ ...input, seed: 0, memory: resumed.boardMemory! });
+    expect(events(next, 'bin')[0]?.ops.at(-1)).toEqual({ kind: 'addChips', chips: 90 });
+    expect(next.memory.jackpots).toEqual({ 1: 90 });
   });
 
   it('keeps the bin upgrade through the workshop, the next round and Endless', () => {
@@ -401,16 +449,40 @@ describe('Jackpot Peg', () => {
     expect(clear.state.phase).toBe('workshop');
     const endless = step({ ...clear.state, round: 10, phase: 'won' }, { type: 'continueEndless' });
     for (const shop of [clear.state, endless.state]) {
-      expect(shop.boardMemory?.jackpots).toEqual({ 1: 110 });
+      expect(shop.boardMemory?.jackpots).toEqual({ 1: 50 });
       const next = step(shop, { type: 'leaveWorkshop' });
       expect(next.state.round).toBe(shop.round + 1);
-      expect(next.state.boardMemory?.jackpots).toEqual({ 1: 110 });
+      expect(next.state.boardMemory?.jackpots).toEqual({ 1: 50 });
     }
     expect(startContract(3).boardMemory?.jackpots).toBeUndefined();
   });
 });
 
 describe('stacking pegs', () => {
+  it.each(['monolith', 'ouroboros'] as const)('%s caps payouts from a mature engine', (part) => {
+    const peg = pegAt(0, 0);
+    for (const [rank, factorMilli] of [
+      [0, 1750],
+      [PLONK_RANK, 2250],
+    ] as const) {
+      const results = drops(
+        {
+          aim: peg,
+          placements: new Map([[peg.id, part]]),
+          ranks: [{ pegId: peg.id, rank }],
+          memory: { ...EMPTY_BOARD, pegs: { [peg.id]: 100 } },
+        },
+        12,
+      );
+      const hits = contactsOn(results, peg.id);
+      expect(hits.length).toBeGreaterThan(0);
+      expect(
+        hits.every((hit) =>
+          hit.ops.some((op) => op.kind === 'mulMult' && op.factorMilli === factorMilli),
+        ),
+      ).toBe(true);
+    }
+  });
   it('Monolith gains ×0.15 permanently whenever a peg is installed, stamped, or upgraded', () => {
     const start = startContract(2);
     const shop = step(

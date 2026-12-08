@@ -176,10 +176,10 @@ describe('editing installed pegs', () => {
       cash: 10,
       placements: [
         { pegId: 0, part: 'wormholePair' },
-        { pegId: 5, part: 'wormholePair' },
+        { pegId: 6, part: 'wormholePair' },
       ],
     };
-    const next = run(state, { type: 'upgradePart', pegId: 5 });
+    const next = run(state, { type: 'upgradePart', pegId: 6 });
     expect(next.cash).toBe(6);
     expect(next.placements.map((p) => p.rank)).toEqual([1, 1]);
     expect(next.dropsLeft).toBe(state.dropsLeft);
@@ -278,8 +278,8 @@ describe('launch', () => {
       { type: 'launch', at: 120 },
       { type: 'launch', at: 870 },
     ];
-    const a = run(startContract(31), ...commands);
-    const b = run(startContract(31), ...commands);
+    const a = run(startContract(9), ...commands);
+    const b = run(startContract(9), ...commands);
     expect(a).toEqual(b);
     expect(a.stage).toBe(2);
     expect(a.dropsLeft).toBe(STAGES[2].drops);

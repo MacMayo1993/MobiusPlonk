@@ -144,7 +144,7 @@ describe('Vane Magnet', () => {
   });
 
   it('changes the drop with its facing', () => {
-    const peg = pegs.find((p) => p.row === 1 && p.col === 3)!;
+    const peg = pegs.find((p) => p.row === 0 && p.col === 3)!;
     const placed = run(
       placingMagnet(8),
       { type: 'place', pegId: peg.id },
