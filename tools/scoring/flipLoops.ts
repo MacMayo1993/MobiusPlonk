@@ -50,7 +50,7 @@ function boards(seed: number): Record<string, RunState> {
   };
 }
 console.log(
-  'board,seed,aim,payout,cash,maxRail,maxFlips,loop,releaseCount,globalCap,railCount,crossingChips,ticks',
+  'board,seed,aim,payout,cash,maxRail,maxFlips,loop,releaseCount,globalCap,railCount,crossingChips,ticks,magritteSplits,mobiusGains,euclidProofs',
 );
 for (let seed = first; seed < first + count; seed++) {
   for (const [name, run] of Object.entries(boards(seed))) {
@@ -58,8 +58,15 @@ for (let seed = first; seed < first + count; seed++) {
     const drop = step(run, { type: 'launch', at: aim }).drop!;
     const rails = new Map<number, number>();
     const flips = new Map<number, number[]>();
+    const savants = { savantMagritte: 0, savantMobius: 0, savantEuclid: 0 };
     let loop = false;
     for (const e of drop.ledger) {
+      if (
+        e.kind === 'relic' &&
+        !e.cardStamp &&
+        (e.relic === 'savantMagritte' || e.relic === 'savantMobius' || e.relic === 'savantEuclid')
+      )
+        savants[e.relic]++;
       if (e.kind !== 'cross' && e.kind !== 'gateFlip') continue;
       if (e.kind === 'cross') rails.set(e.discId, (rails.get(e.discId) ?? 0) + 1);
       const ticks = flips.get(e.discId) ?? [];
@@ -85,6 +92,9 @@ for (let seed = first; seed < first + count; seed++) {
         drop.stats.physicalCrossings,
         rails.size,
         drop.ticks,
+        savants.savantMagritte,
+        savants.savantMobius,
+        savants.savantEuclid,
       ].join(','),
     );
   }

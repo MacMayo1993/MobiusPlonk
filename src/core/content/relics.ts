@@ -26,6 +26,9 @@ export interface RelicDef {
 /** Maximum Relic & Savant frames in the top-of-board Gallery Vitrine. */
 export const GALLERY_SLOTS = 6;
 
+/** Simulation time between successful uses of each rail-flip Savant, shared by all chips. */
+export const FLIP_SAVANT_COOLDOWN_SECONDS = 2;
+
 export const RELICS = {
   twistedRibbon: {
     name: 'Twisted Ribbon',
@@ -221,11 +224,10 @@ export const RELICS = {
     price: 10,
     tier: 'savant',
     style: 'Surrealism',
-    shortPerk: 'Flip splits into blue & red twins',
+    shortPerk: `Flip → twins · ${FLIP_SAVANT_COOLDOWN_SECONDS}s cooldown`,
     callout: 'TWIN!',
     era: '1898–1967',
-    summary:
-      'SURREALISM: Every time a PLONK flips on the band, it splits into both a blue and a red twin.',
+    summary: `Split a PLONK into blue and red on a rail flip. Each PLONK can split this way once. Magritte then needs ${FLIP_SAVANT_COOLDOWN_SECONDS}s to recharge across all chips.`,
     params: {},
   },
   savantDali: {
@@ -281,10 +283,10 @@ export const RELICS = {
     price: 11,
     tier: 'savant',
     style: 'Topology',
-    shortPerk: 'Flips raise mult by 10% (max +20)',
+    shortPerk: `Flip → +10% mult · ${FLIP_SAVANT_COOLDOWN_SECONDS}s cooldown`,
     callout: '+10% MULT',
     era: '1790–1868',
-    summary: 'Each band flip adds 10% of your current mult, up to +20 mult per flip.',
+    summary: `A rail flip adds 10% of your current mult, up to +20 mult. Möbius then needs ${FLIP_SAVANT_COOLDOWN_SECONDS}s to recharge across all chips.`,
     params: { growthMilli: 100, maxMultAddMilli: 20000 },
   },
   savantEuclid: {
@@ -292,11 +294,10 @@ export const RELICS = {
     price: 10,
     tier: 'savant',
     style: 'Geometry',
-    shortPerk: 'Flip replays route in reverse',
+    shortPerk: `Flip → reverse replay · ${FLIP_SAVANT_COOLDOWN_SECONDS}s cooldown`,
     callout: 'Q.E.D.!',
     era: 'c. 300 BC',
-    summary:
-      'GEOMETRY: Cross the Möbius band. Every peg struck since the last crossing fires again, in reverse order, on your new face.',
+    summary: `On a rail flip, replay the pegs struck since that chip’s last crossing in reverse order on its new face. Euclid then needs ${FLIP_SAVANT_COOLDOWN_SECONDS}s to recharge across all chips.`,
     params: {},
   },
   savantGalton: {
