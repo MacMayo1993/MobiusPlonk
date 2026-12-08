@@ -104,13 +104,18 @@ export interface CabinetView {
    * is a plain direct hit. `knock` is where a blow came from (the disc): the peg rocks away from
    * it in its socket and buzzes.
    */
-  flashPeg(pegId: number, strength?: number, knock?: THREE.Vector3, colour?: number): void;
+  flashPeg(
+    pegId: number,
+    strength?: number,
+    knock?: THREE.Vector3,
+    colour?: number,
+    rim?: { x: number; y: number },
+  ): void;
   /** Light a peg's internal filament in `colour`, dimming smoothly to zero over `seconds`. */
   glowFilament(pegId: number, colour: number, seconds?: number, accumulate?: boolean): void;
   flashRail(side: Side, colour: number, strength?: number): void;
   /** Light the top or bottom brass launch slit at `cabinetX` as a PLONK slides through. */
   flashSlit(edge: 'top' | 'bottom', cabinetX: number, colour: number): void;
-  glintSteel(pegId: number, face: 0 | 1, rim: { x: number; y: number }): void;
   setJackpots(pots: Readonly<Record<number, number>>): void;
   pulseJackpot(pegId: number, bin: number): void;
   clearJackpotPulses(): void;
@@ -1743,14 +1748,18 @@ export function createCabinetView(
       }
       refreshPegs();
     },
-    flashPeg(pegId, strength = 1, knock, colour) {
+    flashPeg(pegId, strength = 1, knock, colour, rim) {
       const at = pegPositions[pegId];
       if (!at) return;
       pegHeat[pegId] = Math.max(pegHeat[pegId]!, strength);
       const glowsAs = parts[pegId] || hazards[pegId];
-      if (colour !== undefined || glowsAs)
-        flares.flare(pegId, colour ?? pegGlowHex(pegId), strength);
-      else flares.flare(pegId, 0xfff1cb, strength, { x: -1, y: -1 });
+      flares.flare(
+        pegId,
+        colour ?? (glowsAs ? pegGlowHex(pegId) : 0xfff1cb),
+        strength,
+        rim,
+        !glowsAs,
+      );
       if (!knock || options.prefs.reducedMotion) return;
       const dx = at.x - knock.x;
       const dy = at.y - knock.y;
@@ -1786,9 +1795,6 @@ export function createCabinetView(
       slit.glowMesh.position.set(world.x, slit.baseY, 0.24);
       slit.glowMat.color.setHex(hex);
       slit.glow = 1;
-    },
-    glintSteel(pegId, face, rim) {
-      flares.flare(pegId, FACE_GLOW[face], 1, rim);
     },
     setJackpots(pots) {
       cabinet.bins.forEach((spec, i) => {

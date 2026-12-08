@@ -16,7 +16,13 @@ import * as THREE from 'three';
 export interface PegFlares {
   readonly root: THREE.Object3D;
   /** Flare a peg. `power` 1 is a plain direct hit; parts and pulses go higher or lower. */
-  flare(id: number, colour: number, power: number, rim?: { x: number; y: number }): void;
+  flare(
+    id: number,
+    colour: number,
+    power: number,
+    rim?: { x: number; y: number },
+    openRing?: boolean,
+  ): void;
   /** Move a peg's cap with its post while the post rocks from a knock. */
   follow(id: number, x: number, y: number, z: number): void;
   clear(): void;
@@ -26,12 +32,13 @@ export interface PegFlares {
 
 /** Seconds a flare lasts, at power 1 (stronger flares last a little longer). */
 const LIFE = 0.5;
+const GLINT_LIFE = 0.22;
 
 const VERTEX = /* glsl */ `
   attribute vec3 flareColour;
   attribute vec2 flareState;
-  attribute vec2 flareRim;
-  varying vec2 vRim;
+  attribute vec4 flareRim;
+  varying vec4 vRim;
   varying vec2 vUv;
   varying vec3 vColour;
   varying vec2 vState;
@@ -48,7 +55,7 @@ const VERTEX = /* glsl */ `
 // above 1 on purpose: the output pass's tone mapping rolls them toward white, which is what
 // makes a flare read as light and not as paint (plain white would come out cream).
 const FRAGMENT = /* glsl */ `
-  varying vec2 vRim;
+  varying vec4 vRim;
   uniform float cap;
   uniform float ripples;
   varying vec2 vUv;
@@ -62,16 +69,12 @@ const FRAGMENT = /* glsl */ `
     float fade = 1.0 - age;
     vec3 colour;
     float alpha;
-    if (dot(vRim, vRim) > 0.1) {
+    if (vRim.z > 0.5) {
       if (cap > 0.5) {
-        // Light the whole steel head, with the hottest reflection on the struck edge.
-        float head = 1.0 - smoothstep(0.33, 0.40, d);
-        vec2 normal = normalize(vRim);
-        vec2 p = vUv - normal * 0.31;
-        vec2 q = vec2(dot(p, normal) / 0.14, dot(p, vec2(-normal.y, normal.x)) / 0.26);
-        float glint = 1.0 - smoothstep(0.0, 1.0, length(q));
-        alpha = head * (0.80 + 0.20 * glint) * (1.0 - smoothstep(0.10, 0.78, age));
-        colour = mix(vec3(1.8 + 0.6 * glint), vColour, smoothstep(0.10, 0.32, age));
+        // Colour the plating without filling the opening.
+        float band = 1.0 - smoothstep(0.06, 0.14, abs(d - 0.36));
+        alpha = 0.65 * band * (1.0 - smoothstep(0.08, 0.78, age));
+        colour = vColour;
       } else {
         // A soft wave leaves the rim as the head cools, spreading into the glass.
         if (ripples < 0.5) discard;
@@ -100,6 +103,20 @@ const FRAGMENT = /* glsl */ `
       alpha = max(ring, wash * 0.8) * fade * min(1.0, power);
       colour = vColour;
     }
+    if (cap > 0.5 && vRim.w < 1.0) {
+      // A four-point reflection travels a quarter turn from the contact across the metal.
+      // In reduced motion the contact gets a small stationary highlight.
+      float turn = 1.57 * smoothstep(0.0, 0.95, vRim.w) * ripples;
+      vec2 normal = vRim.xy;
+      vec2 tangent = vec2(-normal.y, normal.x);
+      vec2 p = vUv - mix(0.53, 0.36, vRim.z) * (normal * cos(turn) + tangent * sin(turn));
+      float core = 1.0 - smoothstep(0.025, 0.11, length(p));
+      vec2 rays = abs(p);
+      float star = 1.0 - smoothstep(0.0, 1.0, min(rays.x + 5.0 * rays.y, rays.y + 5.0 * rays.x) / 0.24);
+      float glint = max(core, star * ripples) * (1.0 - smoothstep(0.17, 1.0, vRim.w));
+      colour = mix(colour, vec3(3.8, 3.4, 2.8), glint);
+      alpha = max(alpha, glint);
+    }
     gl_FragColor = vec4(colour, clamp(alpha, 0.0, 1.0));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -117,7 +134,9 @@ export function createPegFlares(
 ): PegFlares {
   const count = positions.length;
   const colours = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
-  const rims = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2);
+  const rims = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+  for (let i = 0; i < count; i++) rims.setW(i, 1);
+  rims.setUsage(THREE.DynamicDrawUsage);
   const states = new THREE.InstancedBufferAttribute(new Float32Array(count * 2).fill(1), 2);
   colours.setUsage(THREE.DynamicDrawUsage);
   states.setUsage(THREE.DynamicDrawUsage);
@@ -156,15 +175,28 @@ export function createPegFlares(
 
   return {
     root,
-    flare(id, hex, power, rim) {
+    flare(id, hex, power, rim, openRing = false) {
       if (id < 0 || id >= count) return;
       // A weak flare does not cut short a stronger one still burning.
       const live = (1 - ages[id]!) * states.getY(id);
       if (!rim && power < live) return;
-      rims.setXY(id, rim?.x ?? 0, rim ? -rim.y : 0);
+      // Pulses can refresh the underlying flare during a strike; only physical contacts
+      // start or redirect the shorter reflection on top of it.
+      if (rim) {
+        const length = Math.hypot(rim.x, rim.y);
+        rims.setXYZW(
+          id,
+          length ? rim.x / length : 0,
+          length ? -rim.y / length : 1,
+          openRing ? 1 : 0,
+          0,
+        );
+      } else {
+        rims.setZ(id, openRing ? 1 : 0);
+      }
       rims.needsUpdate = true;
       ages[id] = 0;
-      lives[id] = rim ? 0.32 : LIFE * (0.8 + 0.25 * Math.min(2, power));
+      lives[id] = openRing ? 0.32 : LIFE * (0.8 + 0.25 * Math.min(2, power));
       colour.setHex(hex);
       colours.setXYZ(id, colour.r, colour.g, colour.b);
       states.setXY(id, 0, power);
@@ -181,19 +213,29 @@ export function createPegFlares(
     },
     clear() {
       ages.fill(1);
-      for (let i = 0; i < count; i++) states.setX(i, 1);
+      for (let i = 0; i < count; i++) {
+        states.setX(i, 1);
+        rims.setW(i, 1);
+      }
+      rims.needsUpdate = true;
       states.needsUpdate = true;
     },
     update(dt, showRipples) {
       ripples.value = showRipples ? 1 : 0;
       let dirty = false;
+      let glintDirty = false;
       for (let i = 0; i < count; i++) {
         if (ages[i]! >= 1) continue;
         ages[i] = Math.min(1, ages[i]! + dt / lives[i]!);
         states.setX(i, ages[i]!);
+        if (rims.getW(i) < 1) {
+          rims.setW(i, Math.min(1, rims.getW(i) + dt / GLINT_LIFE));
+          glintDirty = true;
+        }
         dirty = true;
       }
       if (dirty) states.needsUpdate = true;
+      if (glintDirty) rims.needsUpdate = true;
     },
   };
 }

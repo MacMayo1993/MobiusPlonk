@@ -382,9 +382,13 @@ export function createDirector(options: DirectorOptions): Director {
         const at = view.pegPosition(event.pegId);
         if (stamp && split && !calm)
           popups.stampHit(at, stamp, split.reward.ops, split.reward.cash);
+        // Replay provides a cabinet-space contact normal for bare rings. For installed
+        // parts use the visible disc position, converting world Y back to cabinet Y.
+        const rim = event.passed
+          ? undefined
+          : (event.rim ?? (knock ? { x: knock.x - at.x, y: at.y - knock.y } : { x: -1, y: -1 }));
         if (event.rim && !stamp) {
-          view.glintSteel(event.pegId, event.face, event.rim);
-          view.flashPeg(event.pegId, calm ? 0.55 : 0.72, calm ? undefined : knock, hitColour);
+          view.flashPeg(event.pegId, calm ? 0.55 : 0.72, calm ? undefined : knock, hitColour, rim);
           if (!prefs.reducedMotion) {
             particles.harmonicRipple(at.clone().setZ(DISC_Z + 0.05), hitColour, calm ? 0.3 : 0.34);
           }
@@ -396,6 +400,7 @@ export function createDirector(options: DirectorOptions): Director {
           stamp ? 1.6 : calm ? (part ? 0.85 : 0.55) : part ? 1.5 : 1,
           calm ? undefined : knock,
           hitColour,
+          rim,
         );
         if (calm) {
           if (!prefs.reducedMotion) {
