@@ -32,7 +32,6 @@ import { EMPTY_BOARD, type BoardMemory } from '../run/state.ts';
 import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
 import { PHYSICS } from '../content/physics.ts';
 import { RELICS, type CardStamps, type RelicId } from '../content/relics.ts';
-import { PLAIN_PEG } from '../content/rules.ts';
 import { STAMPS, type StampId } from '../content/stamps.ts';
 import {
   CENTRE_BIN_CROSSING_BONUS,
@@ -1579,8 +1578,8 @@ export function simulateDrop(input: DropInput): DropResult {
     }
     // A fused Purple PLONK carries both faces at once, adding the opposite face's plain score too.
     if (disc.purpleAt !== undefined && !hazard) {
-      if (faceAtContact === 0) collector.addMult(PLAIN_PEG.vermilionMultMilli);
-      else collector.addChips(PLAIN_PEG.cobaltChips);
+      if (faceAtContact === 0) collector.addMult(mods.base.plainVermilionMultMilli);
+      else collector.addChips(mods.base.plainCobaltChips);
     }
 
     if (wasBanked !== disc.bankContacts > 0) disc.bankChanges.push({ tick, active: !wasBanked });

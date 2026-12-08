@@ -312,40 +312,28 @@ describe('new relics', () => {
     );
   });
 
-  it('Violet Fusion fuses colliding blue and red PLONKS into a Purple PLONK that scores both faces', () => {
-    let fused = false;
-    for (let seed = 1; seed <= 40; seed++) {
-      const res = runDrop({
-        relics: ['violetFusion', 'solarInversion'],
-        x: 300,
-        crit: true,
-        discs: 2,
-        seed,
-      });
-      const fusion = res.ledger.find((e) => e.kind === 'relic' && e.relic === 'violetFusion');
-      if (!fusion) continue;
-      const purpleTrack = res.tracks.find((t) => t.purpleAt !== undefined);
-      expect(purpleTrack).toBeDefined();
-      const afterHits = res.ledger.filter(
-        (e): e is Extract<(typeof res.ledger)[number], { kind: 'contact' }> =>
-          e.kind === 'contact' &&
-          e.discId === purpleTrack!.discId &&
-          e.tick > purpleTrack!.purpleAt!,
-      );
-      if (afterHits.length > 0) {
-        expect(
-          afterHits.every(
-            (hit) =>
-              hit.ops.some((op) => op.kind === 'addChips') &&
-              hit.ops.some((op) => op.kind === 'addMult'),
-          ),
-        ).toBe(true);
-        fused = true;
-        break;
-      }
-    }
-    expect(fused).toBe(true);
-  });
+  it.each([
+    { polish: false, boss: null, chips: 8, milli: 150 },
+    { polish: true, boss: null, chips: 15, milli: 300 },
+    { polish: false, boss: 'blank', chips: 4, milli: 75 },
+    { polish: true, boss: 'blank', chips: 8, milli: 150 },
+  ] as const)(
+    'Violet Fusion pays both faces with polish=$polish and boss=$boss',
+    ({ polish, boss, chips, milli }) => {
+      const relics: RelicId[] = ['violetFusion', 'solarInversion'];
+      if (polish) relics.push('polarityPolish');
+      const { ledger, tracks } = runDrop({ x: 300, crit: true, discs: 2, seed: 3, relics, boss });
+      const purple = tracks.find((track) => track.purpleAt !== undefined);
+      expect(purple).toBeDefined();
+      const hits = ledger
+        .filter((event) => event.kind === 'contact')
+        .filter((hit) => hit.discId === purple!.discId && hit.tick > purple!.purpleAt!);
+      expect(new Set(hits.map((hit) => hit.face))).toEqual(new Set([0, 1]));
+      const blue = { kind: 'addChips', chips };
+      const red = { kind: 'addMult', milli };
+      for (const hit of hits) expect(hit.ops).toEqual(hit.face === 0 ? [blue, red] : [red, blue]);
+    },
+  );
 
   it('Chorus Effect adds mult on peg contacts while 2+ discs are active', () => {
     const res = runDrop({ relics: ['chorusEffect'], discs: 2, seed: 11 });
