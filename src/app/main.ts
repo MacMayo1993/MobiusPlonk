@@ -1712,7 +1712,7 @@ function main(): void {
   });
   const pegIds = pegs.map((p) => p.id);
   function tappedSpecialPeg(event: MouseEvent): number | null {
-    // Pick the nearest socket first so a special peg cannot steal taps on a neighbouring brass peg.
+    // Pick the nearest socket first so a special peg cannot steal taps on a neighbouring plain peg.
     const hit = nearestPeg(
       stage.camera,
       stage.renderer.domElement,
@@ -2334,7 +2334,7 @@ function main(): void {
         ? HAZARDS[hazard].name
         : stamp
           ? STAMPS[stamp].name + ' peg'
-          : 'Steel peg';
+          : 'Glass ring';
     const art = part ? itemArt(part) : hazard ? pegMark(hazard) : stamp ? itemArt(stamp) : null;
     const runs = home ? mint.state().placements.find((p) => p.pegId === id)?.runsLeft : undefined;
     const position = [
@@ -2362,7 +2362,7 @@ function main(): void {
           `This socket last round · ${points > 0 ? '+' : ''}${compactScore(points)} points`,
         );
     }
-    const body = pegDetails(art ?? el('i', 'steel-peg-art'), position, summary, facts);
+    const body = pegDetails(art ?? el('i', 'glass-ring-art'), position, summary, facts);
     const modal = modals.open({
       title: name,
       body,

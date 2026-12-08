@@ -291,8 +291,7 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
     }
   }
 
-  // Socket seats are baked into the dial. A cast shadow beneath the rolled nickel lip
-  // stays in place as the actual steel stem rocks on impact.
+  // Etch only the socket lip so the board remains visible through an empty glass ring.
   const pegs = buildPegs(cabinet);
   for (const peg of pegs) {
     const cx = px(peg.x);
@@ -305,8 +304,9 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
     seat.addColorStop(1, '#60737a');
     g.beginPath();
     g.arc(cx, cy + 1.5 * scale, radius + scale, 0, 2 * Math.PI);
-    g.fillStyle = 'rgba(3,7,13,0.9)';
-    g.fill();
+    g.strokeStyle = 'rgba(3,7,13,0.48)';
+    g.lineWidth = 1.5 * scale;
+    g.stroke();
     g.beginPath();
     g.arc(cx, cy, radius - scale, 0, 2 * Math.PI);
     g.strokeStyle = seat;

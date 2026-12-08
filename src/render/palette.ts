@@ -119,13 +119,7 @@ export const HAZARD_LOOKS: Record<
   leechPeg: { post: [0.55, 0.66, 0.3], jewel: 0x89a959 },
 };
 
-/**
- * A plain peg is a nickel steel pin, so the field reads as instrument hardware rather than as a
- * lattice of brass beads. A peg carrying a part (or a hazard, whose corroded tints are mixed
- * against metal) is tinted back to brass per instance, as a multiple of `PIN_STEEL`, so what is
- * installed on the board stands out from what is merely part of it.
- */
-export const PIN_STEEL = 0xb0b4bc;
+export const PIN_GLASS = 0xb2e0e2;
 export const PIN_BRASS: readonly [number, number, number] = [1.13, 0.87, 0.44];
 
 /** The dark heart of a Black Hole or a Rift. */
