@@ -1,4 +1,4 @@
-import { PART_COLORS } from './palette.ts';
+import { PART_COLORS, PIN_GOLD } from './palette.ts';
 import * as THREE from 'three';
 import {
   PART_IDS,
@@ -52,6 +52,26 @@ function dataTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   texture.wrapT = THREE.RepeatWrapping;
   texture.anisotropy = 8;
   return texture;
+}
+
+/** Concentric plating on the tube, with clear glass exposed at the edges and between bands. */
+export function platedTubeTextures() {
+  const height = 128;
+  const [colour, paint] = surface(1, height);
+  const [finish, mask] = surface(1, height);
+  const gold = '#' + PIN_GOLD.toString(16);
+  for (let y = 0; y < height; y++) {
+    // Torus v wraps across the tube. Its cosine gives the radial offset seen from the front.
+    const offset = Math.abs(Math.cos(((y + 0.5) / height) * Math.PI * 2));
+    const silver = offset < 0.32;
+    const plated = silver || (offset > 0.39 && offset < 0.97);
+    paint.fillStyle = plated ? (silver ? '#e1e3e6' : gold) : '#ffffff';
+    paint.fillRect(0, y, 1, 1);
+    // Three samples transmission from red and metalness from blue.
+    mask.fillStyle = plated ? '#0000ff' : '#ff0000';
+    mask.fillRect(0, y, 1, 1);
+  }
+  return { colour: colourTexture(colour), finish: dataTexture(finish) };
 }
 
 /**
@@ -291,8 +311,7 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
     }
   }
 
-  // Socket seats are baked into the dial. A cast shadow beneath the rolled nickel lip
-  // stays in place as the actual steel stem rocks on impact.
+  // Etch only the socket lip so the board remains visible through an empty glass ring.
   const pegs = buildPegs(cabinet);
   for (const peg of pegs) {
     const cx = px(peg.x);
@@ -305,8 +324,9 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
     seat.addColorStop(1, '#60737a');
     g.beginPath();
     g.arc(cx, cy + 1.5 * scale, radius + scale, 0, 2 * Math.PI);
-    g.fillStyle = 'rgba(3,7,13,0.9)';
-    g.fill();
+    g.strokeStyle = 'rgba(3,7,13,0.48)';
+    g.lineWidth = 1.5 * scale;
+    g.stroke();
     g.beginPath();
     g.arc(cx, cy, radius - scale, 0, 2 * Math.PI);
     g.strokeStyle = seat;

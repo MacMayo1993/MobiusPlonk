@@ -67,6 +67,7 @@ import {
   METER_TEXTURE_WIDTH,
   meterTexture,
   opticalGlassRoughnessTexture,
+  platedTubeTextures,
   shadowTexture,
 } from './textures.ts';
 
@@ -528,12 +529,29 @@ export function createCabinetView(
   root.add(cover);
   const railRest = new THREE.Color(PALETTE.ink);
 
-  // Pegs: brass posts set into the glass (one instanced mesh), enamel jewels on the ones that
-  // carry parts, and a wash of colour round a post that is hit. Posts are drawn a little slimmer than their collision
-  // radius and chips a little larger, so contacts still look exact.
+  // Plain sockets carry open glass tubes. Installed parts sit on machined posts.
   const pegs = buildPegs(cabinet);
   const pegPositions = pegs.map((peg) => toWorld(peg.x, peg.y, 0));
   const capRadius = len(cabinet.pegRadius - 2);
+  const tubeGeometry = new THREE.TorusGeometry(capRadius * 0.74, capRadius * 0.36, 12, 32);
+  tubeGeometry.translate(0, 0, capRadius * 0.48);
+  const plating = platedTubeTextures();
+  const tubes = new THREE.InstancedMesh(
+    tubeGeometry,
+    new THREE.MeshPhysicalMaterial({
+      map: plating.colour,
+      metalness: 0.78,
+      metalnessMap: plating.finish,
+      transmissionMap: plating.finish,
+      transmission: 0.84,
+      thickness: capRadius * 0.72,
+      ior: 1.5,
+      roughness: 0.23,
+      envMapIntensity: 1.5,
+    }),
+    pegs.length,
+  );
+  tubes.renderOrder = 15;
   // A glass-mounted foot, a recessed barrel and a flat machined head. The barrel retains the
   // peg's contact radius at chip height; height is purely visual, and a tall domed crown read
   // as a marble rather than as a pin pressed into a board.
@@ -760,6 +778,7 @@ export function createCabinetView(
   const pairThreads = new THREE.Group();
   pairThreads.renderOrder = 13;
   const pegFaces = [
+    tubes,
     grommets,
     filaments,
     posts,
@@ -930,7 +949,8 @@ export function createCabinetView(
     const look = part ? partLook(part) : hazard ? 'shard' : 'none';
     const size = part || hazard ? SPECIAL_PEG_SCALE : BASE_PEG_SCALE;
     const pop = size * (1 + 0.28 * heat);
-    const post = look === 'ring' ? 0 : 1;
+    const plain = look === 'none';
+    const post = plain || look === 'ring' ? 0 : 1;
     // The knock: a swing along the push direction that dies away, as an offset and a lean.
     base.copy(pegPositions[id]!);
     tilt.identity();
@@ -965,13 +985,15 @@ export function createCabinetView(
     grommets.setMatrixAt(id, matrix);
     matrix.compose(base, tilt, scale.set(pop * post, pop * post, heightScale * post));
     posts.setMatrixAt(id, matrix);
+    matrix.compose(base, tilt, plain ? scale.set(pop, pop, heightScale) : scale.setScalar(0));
+    tubes.setMatrixAt(id, matrix);
     // Internal filament: flashes in the PLONK's circle colour on hit, or glows in a Motif's colour
     // for 1s per hit on part/motif interactions, then slowly dims down to zero.
     const filFrac = filamentSpan[id]! > 0 ? Math.min(1, filamentLeft[id]! / filamentSpan[id]!) : 0;
     const filEnergy = filFrac * (0.3 + 0.7 * filFrac);
-    const showFilament = filEnergy > 0.002 && look !== 'ring';
+    const showFilament = filEnergy > 0.002 && post !== 0;
     const filPos = lift
-      .set(0, 0, (look === 'none' ? crownZ * 0.64 : crownZ * 0.48) * heightScale)
+      .set(0, 0, crownZ * 0.48 * heightScale)
       .applyQuaternion(tilt)
       .add(base);
     const filScale = pop * (0.55 + 1.05 * filEnergy);
@@ -984,8 +1006,8 @@ export function createCabinetView(
     } else {
       filaments.setColorAt(id, colour.setRGB(0, 0, 0));
     }
-    // Bare bulbs catch the filament's colour from inside; upgraded parts keep gilt/gold with a motif tint.
-    const [mr, mg, mb] = part || hazard ? bezelTint(part, hazard) : [1.05, 0.99, 0.9];
+    // A struck tube picks up the face or motif colour along its rim.
+    const [mr, mg, mb] = part || hazard ? bezelTint(part, hazard) : [1, 1, 1];
     const [hr, hg, hb] = hazard && hazard !== 'rift' ? HAZARD_LOOKS[hazard].post : [1, 1, 1];
     const postCol = colour.setRGB(
       mr! * hr! * (1 + 1.1 * heat),
@@ -997,6 +1019,7 @@ export function createCabinetView(
       postCol.lerp(filamentCol, (look === 'none' ? 0.82 : 0.48) * filEnergy);
     }
     posts.setColorAt(id, postCol);
+    tubes.setColorAt(id, postCol);
 
     // Sculpted horological bezel crown mounted above chip height.
     bezelPos
@@ -1094,7 +1117,7 @@ export function createCabinetView(
       pegIcons.set(id, null, base, tilt, 0);
     }
 
-    // Rest presence on smoked glass: plain steel pins stay quiet, upgraded parts wear a soft
+    // Rest presence on smoked glass: plain glass tubes stay quiet, upgraded parts wear a soft
     // horological jewel underglow, and active filament glows radiate their colour softly outward.
     const restHalo = part
       ? PARTS[part].rarity === 'rare'
@@ -1121,6 +1144,7 @@ export function createCabinetView(
     grommets.instanceMatrix.needsUpdate = true;
     filaments.instanceMatrix.needsUpdate = true;
     posts.instanceMatrix.needsUpdate = true;
+    tubes.instanceMatrix.needsUpdate = true;
     roundBezels.instanceMatrix.needsUpdate = true;
     hexBezels.instanceMatrix.needsUpdate = true;
     diamondBezels.instanceMatrix.needsUpdate = true;
@@ -1133,6 +1157,7 @@ export function createCabinetView(
     gateRings.instanceMatrix.needsUpdate = true;
     pegIcons.flush();
     halos.instanceMatrix.needsUpdate = true;
+    if (tubes.instanceColor) tubes.instanceColor.needsUpdate = true;
     if (posts.instanceColor) posts.instanceColor.needsUpdate = true;
     if (filaments.instanceColor) filaments.instanceColor.needsUpdate = true;
     if (jewels.instanceColor) jewels.instanceColor.needsUpdate = true;

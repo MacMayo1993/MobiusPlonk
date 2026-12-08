@@ -11750,12 +11750,15 @@ body[data-phase='mint'] .bin-label {
   width: 54px;
   height: 54px;
 }
-.steel-peg-art {
+.glass-ring-art {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: 2px solid #abb3bb;
-  background: radial-gradient(circle at 30% 25%, #e7ebed, #737b82 35%, #32363c 72%, #85898d);
+  border: 2px solid #dba343;
+  box-shadow:
+    inset 0 0 0 2px #e1e3e6,
+    inset 0 0 0 4px #dba343,
+    0 1px 2px #49371c;
 }
 .peg-details-stats {
   display: grid;
