@@ -352,6 +352,48 @@ describe('new relics', () => {
     expect(fired).toBe(true);
   });
 
+  it('shares each flip Savant’s cooldown across chips and reopens at exactly 240 ticks', () => {
+    const edges = buildPegs(STARTER_CABINET).filter(
+      (peg) => peg.col === 0 || peg.col === STARTER_CABINET.rows[peg.row]!.count - 1,
+    );
+    const relics: RelicId[] = ['savantMagritte', 'savantEuclid', 'savantMobius', 'apertureShift'];
+    const drop = runDrop({
+      seed: 14,
+      discs: 3,
+      x: 65,
+      placements: new Map(edges.map((peg) => [peg.id, 'seamMagnet'])),
+      ranks: edges.map((peg) => ({ pegId: peg.id, rank: PLONK_RANK })),
+      relics,
+      relicRanks: Object.fromEntries(relics.map((id) => [id, PLONK_RANK])),
+    });
+    const activations = (id: RelicId) =>
+      drop.ledger.flatMap((e) =>
+        e.kind === 'relic' && e.relic === id ? [[e.tick, e.discId]] : [],
+      );
+    expect(drop.stats.physicalCrossings).toBe(30);
+    expect(activations('savantMagritte')).toEqual([
+      [1, 0],
+      [258, 2],
+    ]);
+    expect(activations('savantMobius')).toEqual([
+      [1, 0],
+      [258, 2],
+    ]);
+    // The empty first route doesn't spend Euclid's charge. Chip 2 uses it exactly 2s later.
+    expect(activations('savantEuclid')).toEqual([
+      [18, 0],
+      [258, 2],
+    ]);
+    const route: number[] = [];
+    for (const e of drop.ledger) {
+      if (!('discId' in e) || e.discId !== 2) continue;
+      if (e.kind === 'contact' && !e.passed) route.push(e.pegId);
+      if (e.kind === 'cross' && e.tick < 258) route.length = 0;
+      if (e.kind === 'relic' && e.relic === 'savantEuclid')
+        expect(e.proofPegs).toEqual([...route].reverse());
+    }
+  });
+
   it('Euclid replays every peg struck since the last crossing in reverse order on the new face', () => {
     let proved = false;
     for (let seed = 1; seed <= 25; seed++) {

@@ -31,7 +31,12 @@ import { DISCS, type DiscId } from '../content/discs.ts';
 import { EMPTY_BOARD, type BoardMemory } from '../run/state.ts';
 import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
 import { PHYSICS } from '../content/physics.ts';
-import { RELICS, type CardStamps, type RelicId } from '../content/relics.ts';
+import {
+  FLIP_SAVANT_COOLDOWN_SECONDS,
+  RELICS,
+  type CardStamps,
+  type RelicId,
+} from '../content/relics.ts';
 import { STAMPS, type StampId } from '../content/stamps.ts';
 import {
   CENTRE_BIN_CROSSING_BONUS,
@@ -1034,6 +1039,8 @@ export function simulateDrop(input: DropInput): DropResult {
     relicBonus(relic, disc);
   };
 
+  const flipCooldownTicks = FLIP_SAVANT_COOLDOWN_SECONDS * PHYSICS.tickHz;
+  const readyAt = { savantMagritte: 0, savantMobius: 0, savantEuclid: 0 };
   const magritteSplitDiscs = new Set<number>();
   const escherWarpedDiscs = new Set<number>();
   const miroWeb = new Set<number>();
@@ -1175,7 +1182,13 @@ export function simulateDrop(input: DropInput): DropResult {
         {
           relic: 'savantMagritte',
           answer: () => {
-            if (magritteSplitDiscs.has(disc.id) || liveCount() >= RESOLUTION.maxLiveDiscs) return;
+            if (
+              tick < readyAt.savantMagritte ||
+              magritteSplitDiscs.has(disc.id) ||
+              liveCount() >= RESOLUTION.maxLiveDiscs
+            )
+              return;
+            readyAt.savantMagritte = tick + flipCooldownTicks;
             magritteSplitDiscs.add(disc.id);
             const inward = exit.side === 'right' ? -1 : 1;
             const twinFace: Face = disc.face === 0 ? 1 : 0;
@@ -1204,9 +1217,11 @@ export function simulateDrop(input: DropInput): DropResult {
           answer: () => {
             // Ten per cent of the mult as it stands when Möbius is read: read him after the
             // cards that raise it.
+            if (tick < readyAt.savantMobius) return;
             const { growthMilli, maxMultAddMilli } = RELICS.savantMobius.params;
             const gain = Math.min(maxMultAddMilli, mulMilli(tally.multMilli, growthMilli));
             if (gain <= 0) return;
+            readyAt.savantMobius = tick + flipCooldownTicks;
             const flip = new Collector();
             flip.addMult(gain);
             relicEvent('savantMobius', disc, flip);
@@ -1215,6 +1230,7 @@ export function simulateDrop(input: DropInput): DropResult {
         proof.length > 0 && {
           relic: 'savantEuclid',
           answer: () => {
+            if (tick < readyAt.savantEuclid) return;
             const proofCollector = new Collector();
             const discFacts = facts(disc);
             const scoredProof: number[] = [];
@@ -1281,6 +1297,8 @@ export function simulateDrop(input: DropInput): DropResult {
               proofCollector.ops.push(...stepCol.ops);
               proofCollector.cash += stepCol.cash;
             }
+            if (scoredProof.length === 0) return;
+            readyAt.savantEuclid = tick + flipCooldownTicks;
             ledger.push({
               kind: 'relic',
               relic: 'savantEuclid',

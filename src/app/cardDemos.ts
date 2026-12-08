@@ -842,7 +842,8 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
       scene = {
         key: `page:${pageKey}`,
         title: 'Magritte · Escher · Galton · Möbius',
-        subtitle: 'Forked drops warping back to the top and splitting on every flip.',
+        subtitle:
+          'Forked drops return to the top. Rail flips can split a chip when Magritte is ready.',
         backdrop: 8,
         placements,
         stamps: new Map(),

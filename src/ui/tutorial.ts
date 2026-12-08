@@ -468,13 +468,13 @@ export function buildTutorialPages(): readonly BookPage[] {
       heading: 'Swarm & Flip Savants',
       text: [
         { text: 'René Magritte: ', bold: true },
-        'band flips split into blue and red twins.\n',
+        'a rail flip splits an eligible chip into blue and red twins. Magritte recharges for 2s.\n',
         { text: 'M.C. Escher: ', bold: true },
         'first bin landing warps back to the top for a second full drop.\n\n',
         { text: 'Francis Galton: ', bold: true },
         'PLONKS fork twice; landings in center slots 3–4 scale your closing drop up to ×4.\n',
         { text: 'August Möbius: ', bold: true },
-        `every band flip adds +${RELICS.savantMobius.params.growthMilli / 10}% of current mult (up to +${RELICS.savantMobius.params.maxMultAddMilli / 1000}).`,
+        `a rail flip adds +${RELICS.savantMobius.params.growthMilli / 10}% of current mult (up to +${RELICS.savantMobius.params.maxMultAddMilli / 1000}). Möbius recharges for 2s.`,
       ],
       actionLabel: 'Pair them',
       action: [
@@ -482,7 +482,7 @@ export function buildTutorialPages(): readonly BookPage[] {
         { text: 'Galton + Escher', bold: true },
         ' (forked waves double-drop into slots 3–4) or ',
         { text: 'Magritte + Möbius', bold: true },
-        ' (every twin triggers compounding flips).',
+        ' (either twin can trigger the next mult gain once Möbius is ready).',
       ],
       chips: [
         { id: 'savantMagritte', kind: 'relic', note: 'Flip → twins' },
@@ -505,7 +505,7 @@ export function buildTutorialPages(): readonly BookPage[] {
         { text: 'G. de Chirico: ', bold: true },
         'every peg hit also fires its mirror across the board.\n\n',
         { text: 'Euclid: ', bold: true },
-        'rail flips replay every peg hit since the last crossing in reverse on your new face.\n',
+        'a rail flip replays the route since that chip’s last crossing in reverse on its new face. Euclid recharges for 2s.\n',
         { text: 'Salvador Dalí: ', bold: true },
         'bin landings splash both adjacent slots.',
       ],

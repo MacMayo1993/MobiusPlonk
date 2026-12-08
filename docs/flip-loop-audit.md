@@ -32,3 +32,11 @@ All 847 held-out drops below both thresholds matched on payout, cash, flip count
 Run `node tools/scoring/flipLoops.ts 1001 256` for the per-drop CSV. To reproduce the baseline, copy the same runner into `tools/scoring/` of a worktree at `8d0d505` and run it there. Seeds 1–256 were used to compare lifetime allowances of six and twelve before validation.
 
 A 390 × 844 Chromium replay of mature-Mint seed 5 played both rides, flashed subsequent crossings, showed one loop release and reached the receipt with one committed drop. Ride durations are authored animation times. No player telemetry or physical-device frame-rate data was used.
+
+## Savant cooldowns in rules 0.46.0
+
+Magritte, Möbius and Euclid each start a drop ready. A successful split, mult gain or route replay starts that card’s two-second timer across all chips. At 120 simulation ticks per second, a card that fires at tick 18 is ready again at tick 258. A crossing during cooldown still ends that chip’s current route.
+
+The same 256 seeds (1001–1256) and aims were replayed against main at `30d3b10` and rules 0.46.0. On the rank-three edge-magnet gallery, Magritte splits fell from 329 to 268, Möbius gains from 3,933 to 309, and Euclid replays from 3,802 to 309. Median payout fell from 392,314 to 169,322. The physical flip-loop threshold was still reached on 255 drops in both runs.
+
+With Fractal on Möbius and Euclid and a rank-three Seam Twin, Magritte splits fell from 804 to 341 and median payout fell from 19,612,492 to 1,925,401.5. The fresh, mature Mint, and Galton + Escher controls matched on payout, cash, crossings, and duration on all 256 seeds each.
