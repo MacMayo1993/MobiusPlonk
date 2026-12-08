@@ -1,337 +1,869 @@
 import {
-  STAGES,
-  stageQuota,
+  DISC_IDS,
+  DISCS,
   formatMilli,
+  GALLERY_SLOTS,
   HAZARD_IDS,
   HAZARDS,
+  PART_IDS,
   PARTS,
   PLAIN_PEG,
+  RELIC_IDS,
+  RELICS,
   ROUNDS,
+  SAVANT_IDS,
   SEAM_CROSSING,
+  STAGES,
+  STAMP_IDS,
   STAMPS,
-  STARTER_CABINET,
   type HazardId,
-  type PartId,
-  type StampId,
+  type RelicId,
 } from '../core/index.ts';
+import { bookMargin } from './bookMargin.ts';
 import { button, el } from './dom.ts';
-import { narrate, tutorialLettering } from './narration.ts';
-import { itemArt } from './workshopArt.ts';
+import { bookInk, narrate, printBookText, tutorialLettering, type BookText } from './narration.ts';
+import { itemArt, type WorkshopItem } from './workshopArt.ts';
 
 /**
- * The tutorial: ten short steps, each a small moving diagram of the board and two or three
- * sentences. Figures are drawn on a 240 × 150 board in the cabinet's own colours; they move with
- * SVG motion, which is stripped (leaving each figure at its telling pose) under reduced motion.
- * Every number is read from core content, so the tutorial cannot drift from the rules.
+ * Euclid's Elements · Book III — Field Guide.
+ * An open two-page book spread whose left leaf cuts a recessed, transparent Magritte window
+ * straight into the live 3D cabinet so every page — and every one of the 103 cards + 8 hazards —
+ * plays as a living, looping Harry Potter-style illustration right inside the parchment folio.
  */
-
-const COBALT = '#6da8d9';
-const VERMILION = '#d9815e';
-const GOLD = '#dfb459';
-const STEEL = '#b9b3ab';
-const INK = '#efeae2';
-const MUTED = '#716c63';
-const BOARD = '#19150f';
-const MONEY = '#65b893';
 
 export interface TutorialColours {
   readonly hazard: (id: HazardId) => string;
 }
 
-interface Step {
+export type TutorialItemKind = 'part' | 'relic' | 'disc' | 'stamp' | 'hazard';
+
+export interface TutorialDemoInfo {
   readonly title: string;
-  readonly text: string;
-  readonly figure: () => SVGSVGElement | HTMLElement;
+  readonly subtitle: string;
 }
 
-const SVG = 'http://www.w3.org/2000/svg';
-
-function figure(markup: string, label: string): SVGSVGElement {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 240 150');
-  svg.setAttribute('class', 'tut-figure');
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', label);
-  svg.innerHTML = markup;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    for (const node of svg.querySelectorAll('animate, animateMotion, animateTransform'))
-      node.remove();
-  }
-  return svg;
+export interface TutorialDemoHost {
+  readonly board: HTMLElement;
+  onShowPage(pageKey: string): TutorialDemoInfo;
+  onShowItem(kind: TutorialItemKind, id: string): TutorialDemoInfo;
+  onReplay(): void;
+  onTogglePause(): boolean;
 }
 
-/** The board: rails (red left, blue right), a peg field and a row of bins top and bottom. */
-function board(rows = 4): string {
-  let pegs = '';
-  for (let r = 0; r < rows; r++) {
-    const y = 42 + r * (66 / Math.max(1, rows - 1));
-    const count = r % 2 ? 7 : 6;
-    for (let c = 0; c < count; c++) {
-      const x = r % 2 ? 72 + c * 16 : 80 + c * 16;
-      pegs += `<circle cx="${x}" cy="${y.toFixed(1)}" r="2.6" fill="${STEEL}"/>`;
-    }
-  }
-  const bins = (y: number) =>
-    Array.from(
-      { length: 6 },
-      (_, i) =>
-        `<rect x="${72 + i * 16.3}" y="${y}" width="15" height="10" rx="1.5" fill="none" stroke="${MUTED}"/>`,
-    ).join('');
-  return (
-    `<rect x="64" y="14" width="112" height="122" rx="4" fill="${BOARD}" stroke="${MUTED}"/>` +
-    `<rect x="58" y="14" width="6" height="122" rx="2" fill="${VERMILION}" opacity="0.8"/>` +
-    `<rect x="176" y="14" width="6" height="122" rx="2" fill="${COBALT}" opacity="0.8"/>` +
-    bins(18) +
-    bins(122) +
-    pegs
-  );
+type ChapterId = 'basics' | 'cards' | 'combos' | 'savants' | 'house';
+
+interface Chapter {
+  readonly id: ChapterId;
+  readonly label: string;
+  readonly running: string;
 }
 
-/** A disc: blue (one dot) or red (two bars), as on the board. */
-const disc = (face: 0 | 1, x = 0, y = 0, r = 5.5): string =>
-  `<circle cx="${x}" cy="${y}" r="${r}" fill="${face ? VERMILION : COBALT}" stroke="${INK}" stroke-width="1"/>` +
-  (face
-    ? `<path d="M${x - 2} ${y - 2.4}V${y + 2.4}M${x + 2} ${y - 2.4}V${y + 2.4}" stroke="${INK}" stroke-width="1.2"/>`
-    : `<circle cx="${x}" cy="${y}" r="1.4" fill="${INK}"/>`);
+interface PlateChip {
+  readonly id: WorkshopItem;
+  readonly kind: Exclude<TutorialItemKind, 'hazard'>;
+  readonly note: string;
+}
 
-const motion = (path: string, dur: number, extra = ''): string =>
-  `<animateMotion dur="${dur}s" repeatCount="indefinite" path="${path}" ${extra}/>`;
+interface PickerGroup {
+  readonly label: string;
+  readonly kind: TutorialItemKind;
+  readonly ids: readonly string[];
+}
 
-const text = (x: number, y: number, s: string, colour = INK, size = 9, anchor = 'middle') =>
-  `<text x="${x}" y="${y}" fill="${colour}" font-size="${size}" text-anchor="${anchor}">${tutorialLettering(s)}</text>`;
+export interface BookPage {
+  readonly key: string;
+  readonly chapter: ChapterId;
+  readonly plate: string;
+  readonly image: string;
+  readonly caption: string;
+  readonly heading: BookText;
+  readonly text: BookText;
+  readonly actionLabel: string;
+  readonly action: BookText;
+  readonly chips?: readonly PlateChip[];
+  readonly picker?: PickerGroup;
+  readonly hazards?: boolean;
+}
 
-const chips = PLAIN_PEG.cobaltChips;
-const mult = formatMilli(PLAIN_PEG.vermilionMultMilli);
+const CHAPTERS: readonly Chapter[] = [
+  { id: 'basics', label: 'I · Basics', running: 'Ch. I · The Drop' },
+  { id: 'cards', label: 'II · Cards', running: 'Ch. II · Types of Cards' },
+  { id: 'combos', label: 'III · Combos', running: 'Ch. III · Combos' },
+  { id: 'savants', label: 'IV · Savants', running: 'Ch. IV · Avante Savants' },
+  { id: 'house', label: 'V · House', running: 'Ch. V · Hazards & Bosses' },
+];
+
+const plainChips = PLAIN_PEG.cobaltChips;
+const plainMult = formatMilli(PLAIN_PEG.vermilionMultMilli);
 const crossChips = SEAM_CROSSING.chips;
 const crossMult = formatMilli(SEAM_CROSSING.multMilli);
 
-/** The first sentence of a summary, for a caption: "+35 chips". */
-const lead = (summary: string): string => summary.split(/\.(\s|$)/)[0]!;
-
-/** A row of item cards (part, stamp) with a caption under each. */
-function shelf(items: readonly { id: PartId | StampId; caption: string }[]): HTMLElement {
-  const row = el('div', 'tut-shelf');
-  for (const item of items) {
-    const card = el('div', 'tut-item');
-    const name = item.id in PARTS ? PARTS[item.id as PartId].name : STAMPS[item.id as StampId].name;
-    card.append(
-      itemArt(item.id),
-      el('b', '', tutorialLettering(name)),
-      el('span', 'item-description', tutorialLettering(item.caption)),
-    );
-    row.append(card);
+function labelFor(kind: TutorialItemKind, id: string): string {
+  switch (kind) {
+    case 'part':
+      return PARTS[id as keyof typeof PARTS].name;
+    case 'relic':
+      return RELICS[id as RelicId].name;
+    case 'disc':
+      return DISCS[id as keyof typeof DISCS].name;
+    case 'stamp':
+      return STAMPS[id as keyof typeof STAMPS].name;
+    case 'hazard':
+      return HAZARDS[id as HazardId].name;
   }
-  return row;
 }
 
-function steps(colours: TutorialColours): Step[] {
-  const bins = STARTER_CABINET.bins.map((b) => b.label);
-  const first = ROUNDS[0]!;
+export function buildTutorialPages(): readonly BookPage[] {
   return [
+    // Chapter I · Basics ------------------------------------------------------------------------
     {
-      title: 'Blue falls, red rises',
-      text: 'Blue falls. Red rises.',
-      figure: () =>
-        figure(
-          board() +
-            `<g>${disc(0)}${motion('M104 10 L100 50 L108 82 L102 126', 3.2)}</g>` +
-            `<g>${disc(1)}${motion('M140 140 L144 100 L136 70 L142 24', 3.2)}</g>` +
-            `<path d="M30 50V100" stroke="${COBALT}" stroke-width="2"/><path d="M25 94L30 102L35 94" fill="none" stroke="${COBALT}" stroke-width="2"/>` +
-            text(30, 40, 'blue', COBALT) +
-            `<path d="M210 100V50" stroke="${VERMILION}" stroke-width="2"/><path d="M205 56L210 48L215 56" fill="none" stroke="${VERMILION}" stroke-width="2"/>` +
-            text(210, 112, 'red', VERMILION),
-          'A blue PLONK falls to the bottom bins while a red PLONK rises to the top bins.',
-        ),
+      key: '01-drop-flip',
+      chapter: 'basics',
+      plate: 'Plate I',
+      image: '01-drop-flip.jpg',
+      caption: 'Live drop: blue falls for PLONKS, crosses the side rail, and rises red for mult.',
+      heading: [bookInk('blue', 'Blue falls'), ', ', bookInk('red', 'red rises')],
+      text: [
+        'Drop from the top bar with Space or a tap. ',
+        bookInk('blue', `Blue hits add +${plainChips} PLONKS`),
+        '.\n\n',
+        'Cross either side rail to flip faces, earn ',
+        bookInk('points', `+${crossChips} PLONKS`),
+        ' and ',
+        bookInk('red', `+${crossMult} mult`),
+        ', and climb back up. ',
+        bookInk('red', `Red hits add +${plainMult} mult`),
+        '.\n\n',
+        'Every drop pays ',
+        { text: 'PLONKS × multiplier', bold: true },
+        ' when it settles in a bin.',
+      ],
+      actionLabel: 'Play it',
+      action: [
+        'Stop the meter on the ',
+        bookInk('points', 'gold +1 notch'),
+        ' to fire twin PLONKS from both ends at the same spot.',
+      ],
     },
     {
-      title: 'Go off the side to switch',
-      text: `Cross a side rail to flip faces. Earn +${crossChips} PLONKS and +${crossMult} multiplier.`,
-      figure: () =>
-        figure(
-          board() +
-            // The band behind: from the left rail round the back to the right rail.
-            `<path d="M58 70 C20 70 20 4 120 4 C220 4 220 70 182 70" fill="none" stroke="${MUTED}" stroke-dasharray="3 3"/>` +
-            `<g>${disc(0)}${motion('M110 30 L80 60 L58 70 C20 70 20 4 120 4 C220 4 220 70 182 70', 3.6, 'keyPoints="0;1" keyTimes="0;1" calcMode="linear"')}<animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.5;0.5;1" dur="3.6s" repeatCount="indefinite"/></g>` +
-            `<g opacity="0">${disc(1)}${motion('M110 30 L80 60 L58 70 C20 70 20 4 120 4 C220 4 220 70 182 70', 3.6)}<animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.5;0.5;1" dur="3.6s" repeatCount="indefinite"/></g>` +
-            text(120, 146, `+${crossChips} PLONKS  +${crossMult} mult`, GOLD),
-          'A blue PLONK leaves through the left rail, rides round the back and returns through the right rail as a red PLONK.',
-        ),
+      key: '02-workshop',
+      chapter: 'basics',
+      plate: 'Plate II',
+      image: '02-workshop.jpg',
+      caption: 'The Workshop opens after Closing: claim one free draft, then buy up to two cards.',
+      heading: 'Stages & the Workshop',
+      text: [
+        `Each round has three stages: ${STAGES[1].name} (${STAGES[1].drops} drops), ${STAGES[2].name} (${STAGES[2].drops} drops), and ${STAGES[3].name} (${STAGES[3].drops} drops).\n\n`,
+        'Unused drops pay bonus ',
+        bookInk('cash', 'cash'),
+        '. Clear Closing to open the Avante Carde Shoppe.\n\n',
+        `Beat all ${ROUNDS.length} rounds to win the Contract and unlock Endless.`,
+      ],
+      actionLabel: 'Play it',
+      action: [
+        'Tap any card to flip it and inspect its full rule. Claim your ',
+        bookInk('cash', 'free draft'),
+        ' first, then spend cash on two picks or peg upgrades.',
+      ],
     },
+
+    // Chapter II · Types of Cards ---------------------------------------------------------------
     {
-      title: 'PLONKS × multiplier',
-      text: `Blue hits add ${chips} PLONKS. Red hits add ${mult} multiplier. Score = PLONKS × multiplier.`,
-      figure: () =>
-        figure(
-          `<circle cx="50" cy="40" r="6" fill="${STEEL}"/>` +
-            `<g>${disc(0, 36, 26)}<animateTransform attributeName="transform" type="translate" values="0 0;8 6;0 0" dur="1.6s" repeatCount="indefinite"/></g>` +
-            text(50, 62, `+${chips} PLONKS`, COBALT) +
-            `<circle cx="190" cy="40" r="6" fill="${STEEL}"/>` +
-            `<g>${disc(1, 204, 54)}<animateTransform attributeName="transform" type="translate" values="0 0;-8 -6;0 0" dur="1.6s" repeatCount="indefinite"/></g>` +
-            text(190, 70, `+${mult} mult`, VERMILION) +
-            `<rect x="14" y="92" width="64" height="40" rx="5" fill="none" stroke="${MUTED}"/>` +
-            text(46, 106, 'PLONKS', MUTED, 8) +
-            text(46, 124, '40', COBALT, 14) +
-            text(88, 118, '×', MUTED, 12) +
-            `<rect x="98" y="92" width="56" height="40" rx="5" fill="none" stroke="${MUTED}"/>` +
-            text(126, 106, 'Mult', MUTED, 8) +
-            text(126, 124, '2.50', VERMILION, 14) +
-            text(164, 118, '=', MUTED, 12) +
-            `<rect x="174" y="92" width="56" height="40" rx="5" fill="${GOLD}"/>` +
-            text(202, 106, 'Pays', BOARD, 8) +
-            text(202, 124, '100', BOARD, 14),
-          'A blue PLONK hitting a peg adds PLONKS and a red PLONK adds multiplier; 40 PLONKS times 2.50 pays 100.',
-        ),
-    },
-    {
-      title: 'Where it lands',
-      text: 'Land in a bin to gain PLONKS, multiplier, or cash.',
-      figure: () =>
-        figure(
-          bins
-            .map((label, i) => {
-              const x = 20 + i * 35;
-              const colour = label.startsWith('×')
-                ? VERMILION
-                : label.includes('$')
-                  ? MONEY
-                  : COBALT;
-              return (
-                `<rect x="${x}" y="96" width="32" height="26" rx="3" fill="none" stroke="${colour}" stroke-width="1.5"/>` +
-                text(x + 16, 113, label, colour, 9)
-              );
-            })
-            .join('') +
-            `<g>${disc(0)}${motion('M90 10 L82 40 L96 70 L88 108', 2.4, 'fill="freeze"')}</g>` +
-            text(120, 142, 'PLONKS × multiplier, then the bin', MUTED, 8),
-          'A PLONK falls into one of six bins labelled with what each adds.',
-        ),
-    },
-    {
-      title: 'Aim with the meter',
-      text: 'Press Drop, Space, or tap the board. Hit the gold notch to launch from both ends at the same spot.',
-      figure: () =>
-        figure(
-          `<rect x="20" y="60" width="200" height="30" rx="6" fill="none" stroke="${MUTED}"/>` +
-            `<rect x="70" y="61" width="14" height="28" fill="${GOLD}"/>` +
-            text(77, 104, '+1 PLONK', GOLD, 8) +
-            `<g>${disc(0, 0, 75, 8)}${motion('M28 0 L212 0 L28 0', 3)}</g>` +
-            text(120, 40, 'stop it where you want it to fall', MUTED, 8),
-          'A PLONK sweeps back and forth over the gold notch.',
-        ),
-    },
-    {
-      title: 'Parts build your engine',
-      text: 'Install parts between rounds to boost PLONKS or multiplier.',
-      figure: () =>
-        shelf([
-          { id: 'mint', caption: lead(PARTS.mint.summary) },
-          { id: 'furnace', caption: lead(PARTS.furnace.summary) },
-          { id: 'glassPeg', caption: lead(PARTS.glassPeg.summary) },
-        ]),
-    },
-    {
-      title: 'Combos',
-      text: 'Chain Bell triggers nearby pegs. Echo Chamber doubles the next part’s score. Tracing Peg copies its right neighbor.',
-      figure: () =>
-        shelf([
-          { id: 'chainBell', caption: 'Fires its neighbours' },
-          { id: 'echoChamber', caption: 'Next part scores twice' },
-          { id: 'tracingPeg', caption: 'Copies the part to its right' },
-        ]),
-    },
-    {
-      title: 'Motifs',
-      text: 'Give any peg a motif: a style of art or mathematics. It stays when you swap the part.',
-      figure: () =>
-        shelf([
-          { id: 'euclidean', caption: '+30 PLONKS on every hit' },
-          { id: 'abstract', caption: '×1.25 first hit, then +0.25 mult' },
-          { id: 'minimalist', caption: 'Pays when PLONKS go round it' },
-        ]),
-    },
-    {
-      title: 'The house fights back',
-      text: 'Avoid red-ringed hazards. Rounds 5 and 10 have boss rules.',
-      figure: () => {
-        const list = el('div', 'tut-hazards');
-        for (const id of HAZARD_IDS) {
-          const row = el('div', 'tut-hazard');
-          const gem = el('span', 'codex-gem codex-hazard');
-          gem.style.setProperty('--part', colours.hazard(id));
-          const words = el('div', '');
-          words.append(
-            el('b', '', tutorialLettering(HAZARDS[id].name)),
-            el('span', 'item-description', tutorialLettering(HAZARDS[id].summary)),
-          );
-          row.append(gem, words);
-          list.append(row);
-        }
-        return list;
+      key: '03-peg-parts',
+      chapter: 'cards',
+      plate: 'Plate III',
+      image: '03-peg-parts.jpg',
+      caption: 'Click any medallion or pick any of the 51 Peg Parts to watch it fire live.',
+      heading: `Peg Parts (${PART_IDS.length})`,
+      text: [
+        'Peg Parts live directly on the board and build your scoring engine.\n\n',
+        'Mix ',
+        bookInk('blue', 'PLONK banks'),
+        ' (Mint, Abacus, Jackpot), ',
+        bookInk('red', 'mult builders'),
+        ' (Furnace, Climber, Glass Peg), ',
+        bookInk('points', 'routers'),
+        ' (Seam Magnet, Black Hole), and ',
+        bookInk('points', 'copiers'),
+        ' (Tracing Peg, Mirror Peg).\n\n',
+        'Upgrade any installed part three times to unlock its ',
+        { text: 'PLÖNK capstone', bold: true },
+        '.',
+      ],
+      actionLabel: 'Play it',
+      action: [
+        'Tap an installed peg between drops to ',
+        { text: 'move it to a better socket', bold: true },
+        ', upgrade it, or remove it.',
+      ],
+      chips: [
+        { id: 'mint', kind: 'part', note: '+$2 · +35' },
+        { id: 'furnace', kind: 'part', note: '+0.60 mult' },
+        { id: 'blackHole', kind: 'part', note: 'Orbit fling' },
+        { id: 'glassPeg', kind: 'part', note: '×2 mult' },
+      ],
+      picker: {
+        label: `Watch any Peg Part (${PART_IDS.length})`,
+        kind: 'part',
+        ids: [...PART_IDS].sort((a, b) => PARTS[a].name.localeCompare(PARTS[b].name)),
       },
     },
     {
-      title: 'Clear the quota',
-      text: `Beat Preview, Gala and Closing with 2, 3 and 4 drops. Shop after Closing. Clear all ${ROUNDS.length} rounds to win.`,
-      figure: () =>
-        figure(
-          text(20, 40, 'Quota', MUTED, 9, 'start') +
-            text(220, 40, stageQuota(first.quota, 1, 1).toLocaleString('en-US'), INK, 9, 'end') +
-            `<rect x="20" y="48" width="200" height="10" rx="5" fill="none" stroke="${MUTED}"/>` +
-            `<rect x="20" y="48" width="0" height="10" rx="5" fill="${GOLD}"><animate attributeName="width" values="0;60;60;120;120;200;200" keyTimes="0;0.15;0.3;0.45;0.6;0.75;1" dur="4s" repeatCount="indefinite"/></rect>` +
-            Array.from(
-              { length: STAGES[1].drops },
-              (_, i) =>
-                `<rect x="${78 + i * 18}" y="78" width="12" height="18" rx="3" fill="${INK}"><animate attributeName="opacity" values="1;1;0.2;0.2" keyTimes="0;${(0.15 + i * 0.3).toFixed(2)};${(0.16 + i * 0.3).toFixed(2)};1" dur="4s" repeatCount="indefinite"/></rect>`,
-            ).join('') +
-            text(120, 112, 'drops', MUTED, 8) +
-            text(120, 136, 'opening cleared → raise', GOLD, 9),
-          'The quota bar fills with each drop until the stage is cleared, with drops to spare.',
-        ),
+      key: '04-relics-gallery',
+      chapter: 'cards',
+      plate: 'Plate IV',
+      image: '04-relics-gallery.jpg',
+      caption:
+        'The 6-frame Gallery Vitrine: blue › reads left to right, red ‹ reads right to left.',
+      heading: `Relics & the Gallery (${RELIC_IDS.length})`,
+      text: [
+        `Relics hang in the ${GALLERY_SLOTS} brass frames above the board and reshape whole drops.\n\n`,
+        'Watch the reading brackets on each end: ',
+        bookInk('blue', 'blue PLONKS read left to right'),
+        ', while ',
+        bookInk('red', 'red PLONKS read right to left'),
+        '.\n\n',
+        'End-of-drop settlement follows the face of the last PLONK to land.',
+      ],
+      actionLabel: 'Order it',
+      action: [
+        { text: 'Drag cards freely between drops', bold: true },
+        ' — it costs nothing. Place ',
+        bookInk('red', '+mult'),
+        ' ahead of ',
+        bookInk('points', '×mult'),
+        ' in the direction your drops finish.',
+      ],
+      chips: [
+        { id: 'twistedRibbon', kind: 'relic', note: '+0.60 flip' },
+        { id: 'prismCascade', kind: 'relic', note: 'Spawns copy' },
+        { id: 'billiardResonance', kind: 'relic', note: 'Mid-air hits' },
+        { id: 'lookingGlass', kind: 'relic', note: '×1.5 mirror' },
+      ],
+      picker: {
+        label: `Watch any Relic (${RELIC_IDS.length})`,
+        kind: 'relic',
+        ids: [...RELIC_IDS].sort((a, b) => RELICS[a].name.localeCompare(RELICS[b].name)),
+      },
+    },
+    {
+      key: '05-special-plonks',
+      chapter: 'cards',
+      plate: 'Plate V',
+      image: '05-special-plonks.jpg',
+      caption: 'Special PLONKS load straight onto the lead PLONK of your next drop.',
+      heading: `Special PLONKS (${DISC_IDS.length})`,
+      text: [
+        'Special PLONKS are single-use workshop tools loaded onto your very next drop.\n\n',
+        'Use ',
+        { text: 'Split PLONK', bold: true },
+        ' to fork into two rising red PLONKS on a rail flip, ',
+        { text: 'Carbon Copy', bold: true },
+        ' to replay your first peg at the bin, or ',
+        { text: 'Switchback', bold: true },
+        ' to kick straight toward the rail.\n\n',
+        'Loaded Die, Washer, Flywheel, Deadeye, and Honeycomb each turn one aimed shot into a spike.',
+      ],
+      actionLabel: 'Play it',
+      action: [
+        'Buy a Special PLONK before a tight ',
+        { text: 'Closing or Boss stage', bold: true },
+        ' — aim your first bounce onto your strongest peg.',
+      ],
+      chips: [
+        { id: 'seamTwin', kind: 'disc', note: 'Flip to split' },
+        { id: 'carbonCopy', kind: 'disc', note: 'Repeats 1st peg' },
+        { id: 'loadedDie', kind: 'disc', note: 'Up to +80' },
+        { id: 'switchback', kind: 'disc', note: 'Kick +0.75' },
+      ],
+      picker: {
+        label: `Watch any Special PLONK (${DISC_IDS.length})`,
+        kind: 'disc',
+        ids: [...DISC_IDS].sort((a, b) => DISCS[a].name.localeCompare(DISCS[b].name)),
+      },
+    },
+    {
+      key: '06-motifs',
+      chapter: 'cards',
+      plate: 'Plate VI',
+      image: '06-motifs.jpg',
+      caption: 'All 7 Motifs live: stamped pegs on the glass and a 7-frame Non-Euclidean gallery.',
+      heading: `Motifs (${STAMP_IDS.length})`,
+      text: [
+        'Motifs stamp a school of art or mathematics onto any peg or owned gallery card.\n\n',
+        'Euclidean (+30 PLONKS), Surreal (+0.40 mult), Abstract (×1.25 mult), Renaissance (+$1), Fractal (scores twice), and Minimalist (×1.20 if untouched).\n\n',
+        'Card-only ',
+        { text: 'Non-Euclidean', bold: true },
+        ' opens a ',
+        bookInk('points', '7th gallery frame'),
+        ' while held.',
+      ],
+      actionLabel: 'Play it',
+      action: [
+        'Stamp high-traffic sockets early — ',
+        { text: 'peg motifs stay forever', bold: true },
+        ' even when you swap out the part on top.',
+      ],
+      chips: [
+        { id: 'euclidean', kind: 'stamp', note: `+${STAMPS.euclidean.params.chips} PLONKS` },
+        { id: 'abstract', kind: 'stamp', note: '×1.25 mult' },
+        { id: 'fractal', kind: 'stamp', note: 'Scores twice' },
+        { id: 'nonEuclidean', kind: 'stamp', note: '+1 frame' },
+      ],
+      picker: {
+        label: `Watch any Motif (${STAMP_IDS.length})`,
+        kind: 'stamp',
+        ids: [...STAMP_IDS],
+      },
+    },
+
+    // Chapter III · Potential Combos ------------------------------------------------------------
+    {
+      key: '07-combo-chains',
+      chapter: 'combos',
+      plate: 'Plate VII',
+      image: '07-combo-chains.jpg',
+      caption:
+        'Cluster combo: Echo Chamber, Chain Bell, Tracing Peg, and Glass Peg multiplying in one zone.',
+      heading: 'Peg Chains & Copiers',
+      text: [
+        'Scattered parts score linearly. Tight clusters multiply.\n\n',
+        'Hit ',
+        { text: 'Echo Chamber', bold: true },
+        ' so your next part scores twice. Park ',
+        { text: 'Chain Bell', bold: true },
+        ' beside high-value pegs to pulse every neighbor at full strength.\n\n',
+        'Place ',
+        { text: 'Tracing Peg', bold: true },
+        ' directly left of your strongest part — it copies its right neighbor, even wrapping through the rail.',
+      ],
+      actionLabel: 'Try this',
+      action: [
+        'Put ',
+        { text: 'Tracing Peg → Glass Peg (Fractal)', bold: true },
+        ' side by side under an ',
+        { text: 'Echo Chamber', bold: true },
+        ', then drop straight through the cluster.',
+      ],
+      chips: [
+        { id: 'echoChamber', kind: 'part', note: 'Next part ×2' },
+        { id: 'chainBell', kind: 'part', note: 'Pulses ring' },
+        { id: 'tracingPeg', kind: 'part', note: 'Copies right' },
+        { id: 'fractal', kind: 'stamp', note: 'Doubles peg' },
+      ],
+    },
+    {
+      key: '08-combo-gallery',
+      chapter: 'combos',
+      plate: 'Plate VIII',
+      image: '08-combo-gallery.jpg',
+      caption:
+        'Positional gallery: Frontispiece leads, Ditto Mark echoes, Hinge stacks, Colophon closes.',
+      heading: 'Gallery Order Combos',
+      text: [
+        'Four positional relics turn frame order into a weapon.\n\n',
+        { text: 'Frontispiece', bold: true },
+        ' pays +0.40 mult when read first. ',
+        { text: 'Ditto Mark', bold: true },
+        ' repeats whatever the card just before it paid. ',
+        { text: 'Hinge', bold: true },
+        ' adds +0.15 mult per earlier trigger. ',
+        { text: 'Colophon', bold: true },
+        ' closes with ×1.25 mult.\n\n',
+        'Remember: ',
+        bookInk('red', 'red drops reverse the entire row'),
+        '!',
+      ],
+      actionLabel: 'Order it',
+      action: [
+        bookInk('blue', 'Blue finish →'),
+        ' Frontispiece · Engine · Ditto Mark · Hinge · Colophon.\n',
+        bookInk('red', 'Red finish ←'),
+        ' reverse the lineup so Colophon lands on the left.',
+      ],
+      chips: [
+        { id: 'frontispiece', kind: 'relic', note: 'Read 1st' },
+        { id: 'dittoMark', kind: 'relic', note: 'Repeats prior' },
+        { id: 'hinge', kind: 'relic', note: 'Scales chain' },
+        { id: 'colophon', kind: 'relic', note: '×1.25 last' },
+      ],
+    },
+    {
+      key: '09-combo-swarm',
+      chapter: 'combos',
+      plate: 'Plate IX',
+      image: '09-combo-swarm.jpg',
+      caption: 'Multi-PLONK swarm: active PLONKS stacking Chorus Effect and Billiard Resonance.',
+      heading: 'Flip & Swarm Engines',
+      text: [
+        'Two build lanes scale cleanly into late rounds and Endless.\n\n',
+        bookInk('red', 'Flip Loop: '),
+        'place Seam Magnet near a rail, add Aperture Shift and Twisted Ribbon, and feed Möbius Knot or Ouroboros.\n\n',
+        bookInk('blue', 'PLONK Swarm: '),
+        'combine Solar Inversion, Splitter Prism, or Prism Cascade with ',
+        { text: 'Billiard Resonance', bold: true },
+        ' and ',
+        { text: 'Chorus Effect', bold: true },
+        ' so every extra airborne PLONK boosts every hit.',
+      ],
+      actionLabel: 'Try this',
+      action: [
+        'Commit to ',
+        { text: 'one core engine by Round 3', bold: true },
+        '. Aim gold notches to launch extra PLONKS and kick-start Chorus immediately.',
+      ],
+      chips: [
+        { id: 'solarInversion', kind: 'relic', note: 'Dual launch' },
+        { id: 'billiardResonance', kind: 'relic', note: 'Collision pay' },
+        { id: 'chorusEffect', kind: 'relic', note: '+mult/PLONK' },
+        { id: 'mobiusKnot', kind: 'part', note: '×1.25/flip' },
+      ],
+    },
+
+    // Chapter IV · Avante Savants ---------------------------------------------------------------
+    {
+      key: '10-savants-cards',
+      chapter: 'savants',
+      plate: 'Plate X',
+      image: '10-savants-cards.jpg',
+      caption: 'Orange-framed Legendary Avante Savants hang in your Gallery and rewrite the board.',
+      heading: [bookInk('points', `Avante Savants (${SAVANT_IDS.length})`)],
+      text: [
+        'Eight Legendary masters of art and mathematics hang in your Gallery Vitrine.\n\n',
+        'Unlike ordinary relics, each ',
+        bookInk('points', 'Avante Savant'),
+        ' rewrites a core law of the board — splitting drops, warping landings, linking webs, or replaying entire routes.\n\n',
+        'Even one Savant anchors a winning run; two or three ignite multi-million-PLONK cascades.',
+      ],
+      actionLabel: 'Play it',
+      action: [
+        'Gallery full when a Savant shows up? ',
+        { text: 'Sell a common relic for half price', bold: true },
+        ' — selling costs zero shop picks and opens the frame immediately.',
+      ],
+      chips: [
+        { id: 'savantMobius', kind: 'relic', note: 'Topology' },
+        { id: 'savantEuclid', kind: 'relic', note: 'Geometry' },
+        { id: 'savantMiro', kind: 'relic', note: 'Abstract' },
+        { id: 'savantDali', kind: 'relic', note: 'Oneiric' },
+      ],
+      picker: {
+        label: `Watch any Avante Savant (${SAVANT_IDS.length})`,
+        kind: 'relic',
+        ids: [...SAVANT_IDS],
+      },
+    },
+    {
+      key: '11-savants-swarm',
+      chapter: 'savants',
+      plate: 'Plate XI',
+      image: '11-savants-swarm.jpg',
+      caption: 'Swarm & Flip Savants live: Magritte, Escher, Galton, and Möbius in the vitrine.',
+      heading: 'Swarm & Flip Savants',
+      text: [
+        { text: 'René Magritte: ', bold: true },
+        'band flips split into blue and red twins.\n',
+        { text: 'M.C. Escher: ', bold: true },
+        'first bin landing warps back to the top for a second full drop.\n\n',
+        { text: 'Francis Galton: ', bold: true },
+        'PLONKS fork twice; landings in center slots 3–4 scale your closing drop up to ×4.\n',
+        { text: 'August Möbius: ', bold: true },
+        `every band flip adds +${RELICS.savantMobius.params.growthMilli / 10}% of current mult (up to +${RELICS.savantMobius.params.maxMultAddMilli / 1000}).`,
+      ],
+      actionLabel: 'Pair them',
+      action: [
+        'Chase ',
+        { text: 'Galton + Escher', bold: true },
+        ' (forked waves double-drop into slots 3–4) or ',
+        { text: 'Magritte + Möbius', bold: true },
+        ' (every twin triggers compounding flips).',
+      ],
+      chips: [
+        { id: 'savantMagritte', kind: 'relic', note: 'Flip → twins' },
+        { id: 'savantEscher', kind: 'relic', note: '1st bin warps' },
+        { id: 'savantGalton', kind: 'relic', note: 'Forks · ×4' },
+        { id: 'savantMobius', kind: 'relic', note: '+10% / flip' },
+      ],
+    },
+    {
+      key: '12-savants-geometry',
+      chapter: 'savants',
+      plate: 'Plate XII',
+      image: '12-savants-geometry.jpg',
+      caption:
+        'Geometry & Splash Savants live: Miró’s glowing 6-peg web with Euclid, de Chirico, and Dalí.',
+      heading: 'Geometry & Splash Savants',
+      text: [
+        { text: 'Joan Miró: ', bold: true },
+        `links the first ${RELICS.savantMiro.params.maxLinks} distinct pegs — from link ${RELICS.savantMiro.params.minLinks}, hits pay +${RELICS.savantMiro.params.chipsPerLink} PLONKS and +${formatMilli(RELICS.savantMiro.params.multPerLinkMilli)} mult per link.\n`,
+        { text: 'G. de Chirico: ', bold: true },
+        'every peg hit also fires its mirror across the board.\n\n',
+        { text: 'Euclid: ', bold: true },
+        'rail flips replay every peg hit since the last crossing in reverse on your new face.\n',
+        { text: 'Salvador Dalí: ', bold: true },
+        'bin landings splash both adjacent slots.',
+      ],
+      actionLabel: 'Pair them',
+      action: [
+        'Stack one strong side for ',
+        { text: 'de Chirico', bold: true },
+        ', feed ',
+        { text: 'Euclid', bold: true },
+        ' long pre-flip routes, and aim near outer ',
+        bookInk('red', '×4.0 bins'),
+        ' for ',
+        { text: 'Dalí + Sympathetic Bins', bold: true },
+        '.',
+      ],
+      chips: [
+        { id: 'savantMiro', kind: 'relic', note: '6-peg web' },
+        { id: 'savantEuclid', kind: 'relic', note: 'Reverse proof' },
+        { id: 'savantChirico', kind: 'relic', note: 'Mirror pegs' },
+        { id: 'savantDali', kind: 'relic', note: 'Bin splash' },
+      ],
+    },
+
+    // Chapter V · House Hazards & Bosses --------------------------------------------------------
+    {
+      key: '13-hazards-boss',
+      chapter: 'house',
+      plate: 'Plate XIII',
+      image: '13-hazards-boss.jpg',
+      caption: 'House hazards live: click any hazard pill to watch how it strikes the cabinet.',
+      heading: [bookInk('red', 'Hazards'), ' & Boss Rounds'],
+      text: [
+        'Round 1 is clear. From Round 2 onward, red-ringed hazards spawn on empty pegs — Rust steals PLONKS, Leech drains mult, Rifts eject dark nega-PLONKS for 2 seconds, and late rounds add tolls, wet ink, shutters, and counterweights.\n\n',
+        'Rounds 5 and 10 (and every 5th Endless round) enforce a ',
+        bookInk('red', 'Boss rule'),
+        ' previewed in the Workshop beforehand.',
+      ],
+      actionLabel: 'Counter it',
+      action: [
+        'Plant ',
+        bookInk('cash', 'Quotient Peg'),
+        ' beside Rust, Leech, or a Rift to turn penalties into payouts. Check the upcoming Boss in the Workshop before leaving.',
+      ],
+      chips: [
+        { id: 'quotientPeg', kind: 'part', note: 'Flips hazards' },
+        { id: 'groundingStrap', kind: 'relic', note: 'Cleanses Rift' },
+        { id: 'shadowPeg', kind: 'part', note: 'Dark → ×2' },
+        { id: 'debtCollector', kind: 'part', note: 'Grows on loss' },
+      ],
+      picker: {
+        label: `Watch any Hazard (${HAZARD_IDS.length})`,
+        kind: 'hazard',
+        ids: [...HAZARD_IDS],
+      },
+      hazards: true,
     },
   ];
 }
 
-/** The tutorial as a dialog body: one step at a time, with Back, Next and dots. */
-export function tutorialBody(colours: TutorialColours, onDone: () => void): HTMLElement {
-  const all = steps(colours);
-  const body = el('div', 'modal-body tutorial');
-  const stage = el('div', 'tut-stage');
-  const title = el('h3', 'tut-title');
-  const copy = el('p', 'tut-text');
-  const count = el('span', 'tut-count');
-  const dots = el('div', 'tut-dots');
-  dots.setAttribute('aria-hidden', 'true');
-  const back = button('BACK', 'btn', () => show(index - 1));
-  const next = button('NEXT', 'btn btn-primary', () =>
-    index === all.length - 1 ? onDone() : show(index + 1),
-  );
-  next.dataset.autofocus = '';
-  const nav = el('div', 'tut-nav');
-  nav.append(back, dots, next);
-  const live = el('div', 'tut-live tutorial-glass');
-  live.setAttribute('aria-live', 'polite');
-  live.append(count, title, copy);
-  body.append(stage, live, nav);
-  body.addEventListener('keydown', (event) => {
-    if (event.key === 'ArrowRight' && index < all.length - 1) show(index + 1);
-    else if (event.key === 'ArrowLeft' && index > 0) show(index - 1);
+export interface TutorialBookHandle {
+  readonly body: HTMLElement;
+  setLiveReadout(text: string): void;
+  restoreBoard(): void;
+}
+
+/**
+ * Full-page Euclid's Elements Field Guide (Book III).
+ * Reparents the live Three.js `#board` into a transparent recessed Magritte window on the left
+ * leaf so every page and every individual card/hazard plays live in 3D, like a moving portrait.
+ */
+export function tutorialBody(
+  colours: TutorialColours,
+  host: TutorialDemoHost,
+  onDone: () => void,
+): TutorialBookHandle {
+  const pages = buildTutorialPages();
+  const boardHome = document.createComment('tutorial cabinet position');
+  host.board.after(boardHome);
+
+  const book = el('section', 'run-guide tut-book is-magritte');
+
+  const header = el('header', 'guide-running-head');
+  const headLeft = el('span', '', tutorialLettering('Euclid’s Elements'));
+  const headRight = el('span', '');
+  header.append(headLeft, headRight);
+
+  const tabs = el('nav', 'tut-chapters');
+  tabs.setAttribute('aria-label', 'Field Guide chapters');
+  const chapterButtons = new Map<ChapterId, HTMLButtonElement>();
+  for (const chapter of CHAPTERS) {
+    const firstIndex = pages.findIndex((p) => p.chapter === chapter.id);
+    const tab = button(tutorialLettering(chapter.label), 'tut-chapter-tab', () => {
+      if (firstIndex >= 0) turn(firstIndex);
+    });
+    tab.setAttribute('aria-label', chapter.label);
+    chapterButtons.set(chapter.id, tab);
+    tabs.append(tab);
+  }
+
+  // Left leaf: surreal recessed Magritte window opening straight onto the live 3D board!
+  const leftLeaf = el('div', 'tut-plate-leaf');
+
+  const windowBox = el('div', 'tut-magritte-window');
+  const aperture = el('div', 'tut-magritte-aperture');
+  aperture.append(host.board);
+
+  const moulding = el('div', 'tut-magritte-moulding');
+  moulding.setAttribute('aria-hidden', 'true');
+  const plaque = el('span', 'tut-magritte-plaque');
+  const liveDot = el('i', 'tut-live-dot');
+  const plaqueText = el('span', '');
+  plaque.append(liveDot, plaqueText);
+
+  const sill = el('div', 'tut-magritte-sill');
+  const sillInfo = el('div', 'tut-sill-info');
+  const sillTitle = el('strong', 'tut-sill-title');
+  const sillReadout = el('span', 'tut-sill-readout');
+  sillInfo.append(sillTitle, sillReadout);
+
+  const sillControls = el('div', 'tut-sill-controls');
+  const replayBtn = button('↻', 'tut-sill-btn', () => host.onReplay());
+  replayBtn.title = 'Replay demonstration';
+  replayBtn.setAttribute('aria-label', 'Replay demonstration');
+  const pauseBtn = button('⏸', 'tut-sill-btn', () => {
+    const paused = host.onTogglePause();
+    pauseBtn.textContent = paused ? '▶' : '⏸';
+    pauseBtn.setAttribute('aria-label', paused ? 'Resume demonstration' : 'Pause demonstration');
+    windowBox.classList.toggle('is-paused', paused);
+  });
+  pauseBtn.title = 'Pause or resume demonstration';
+  pauseBtn.setAttribute('aria-label', 'Pause demonstration');
+  sillControls.append(replayBtn, pauseBtn);
+  sill.append(sillInfo, sillControls);
+
+  windowBox.append(aperture, moulding, plaque, sill);
+
+  const plateCaption = el('p', 'tut-plate-caption');
+
+  // Interactive controls under the Magritte window: featured medallions + 111-item live picker.
+  const chipStrip = el('div', 'tut-chip-strip');
+  const pickerRow = el('div', 'tut-picker-row');
+  const pickerSelect = el('select', 'tut-demo-picker');
+  pickerSelect.setAttribute('aria-label', 'Demonstrate any card live');
+  const resetDemoBtn = button(tutorialLettering('Scene'), 'tut-picker-reset', () => {
+    selectPageDemo();
+  });
+  resetDemoBtn.title = 'Return to this page’s featured scene';
+  resetDemoBtn.hidden = true;
+  pickerRow.append(pickerSelect, resetDemoBtn);
+
+  leftLeaf.append(windowBox, plateCaption, chipStrip, pickerRow);
+
+  // Right leaf: aged parchment book leaf with Byrne ornament, paced fountain-pen copy & margin notes.
+  const rightLeaf = el('div', 'tut-text-leaf');
+  const folioHead = el('span', 'guide-page-number');
+  const heading = el('h1', 'tut-book-heading');
+  heading.id = 'tut-book-heading';
+  const copy = el('p', 'tut-book-copy');
+  copy.title = 'Click to finish writing';
+  const actionBox = el('aside', 'tut-action-box');
+  const actionKicker = el('span', 'tut-action-label');
+  const actionCopy = el('p', 'tut-action-copy');
+  actionBox.append(actionKicker, actionCopy);
+  const hazardLegend = el('div', 'tut-hazard-legend');
+  const margins = pages.map(() => bookMargin());
+  rightLeaf.append(folioHead, heading, copy, actionBox, hazardLegend);
+
+  const actions = el('nav', 'run-guide-actions tut-book-actions');
+  actions.setAttribute('aria-label', 'Field Guide navigation');
+  const folio = el('span', 'mint-folio');
+  const back = button('Back', 'btn', () => turn(index - 1));
+  const next = button('Next', 'btn btn-primary', () => turn(index + 1));
+  const done = button(tutorialLettering('Play'), 'btn', onDone);
+  done.setAttribute('aria-label', 'Play');
+  actions.append(folio, back, next, done);
+
+  book.append(header, tabs, leftLeaf, rightLeaf, actions);
+
+  book.addEventListener('keydown', (event) => {
+    const target = event.target as HTMLElement | null;
+    if (
+      target?.tagName === 'TEXTAREA' ||
+      target?.tagName === 'INPUT' ||
+      target?.tagName === 'SELECT'
+    )
+      return;
+    if (event.key === 'ArrowRight' && index < pages.length - 1) turn(index + 1);
+    else if (event.key === 'ArrowLeft' && index > 0) turn(index - 1);
     else return;
     event.preventDefault();
     event.stopPropagation();
   });
 
   let index = 0;
-  const show = (i: number): void => {
-    index = Math.max(0, Math.min(all.length - 1, i));
-    const step = all[index]!;
-    stage.replaceChildren(step.figure());
-    title.textContent = tutorialLettering(step.title);
-    narrate(copy, step.text);
-    count.textContent = tutorialLettering(`${index + 1} of ${all.length}`);
-    dots.replaceChildren(...all.map((_, j) => el('i', j === index ? 'tut-dot is-on' : 'tut-dot')));
+  let activeDemoKey: string | null = null;
+
+  function applyDemoInfo(info: TutorialDemoInfo, isCustom: boolean): void {
+    sillTitle.textContent = tutorialLettering(info.title);
+    plateCaption.textContent = info.subtitle;
+    resetDemoBtn.hidden = !isCustom;
+    pauseBtn.textContent = '⏸';
+    pauseBtn.setAttribute('aria-label', 'Pause demonstration');
+    windowBox.classList.remove('is-paused');
+  }
+
+  function highlightActiveButtons(): void {
+    chipStrip.querySelectorAll<HTMLButtonElement>('.tut-chip').forEach((node) => {
+      node.classList.toggle('is-active', node.dataset.demoKey === activeDemoKey);
+    });
+    hazardLegend.querySelectorAll<HTMLButtonElement>('.tut-hazard-pill').forEach((node) => {
+      node.classList.toggle('is-active', node.dataset.demoKey === activeDemoKey);
+    });
+  }
+
+  function selectPageDemo(): void {
+    const page = pages[index]!;
+    activeDemoKey = null;
+    pickerSelect.value = '';
+    const info = host.onShowPage(page.key);
+    applyDemoInfo(info, false);
+    highlightActiveButtons();
+  }
+
+  function selectItemDemo(kind: TutorialItemKind, id: string): void {
+    activeDemoKey = `${kind}:${id}`;
+    const info = host.onShowItem(kind, id);
+    applyDemoInfo(info, true);
+    highlightActiveButtons();
+  }
+
+  pickerSelect.addEventListener('change', () => {
+    const val = pickerSelect.value;
+    if (!val) {
+      selectPageDemo();
+      return;
+    }
+    const [kind, id] = val.split(':') as [TutorialItemKind, string];
+    if (kind && id) selectItemDemo(kind, id);
+  });
+
+  function turn(targetIndex: number): void {
+    const nextIndex = Math.max(0, Math.min(pages.length - 1, targetIndex));
+    rightLeaf.classList.toggle('turn-back', nextIndex < index);
+    index = nextIndex;
+    const page = pages[index]!;
+    const chapter = CHAPTERS.find((c) => c.id === page.chapter)!;
+
+    headRight.textContent = tutorialLettering(`Book III · ${chapter.running}`);
+    for (const [id, tab] of chapterButtons) {
+      const active = id === page.chapter;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-current', active ? 'true' : 'false');
+    }
+
+    plaqueText.textContent = tutorialLettering(`${page.plate} · Live`);
+
+    // Featured clickable medallions under the Magritte window.
+    if (page.chips?.length) {
+      chipStrip.hidden = false;
+      chipStrip.replaceChildren(
+        ...page.chips.map((chip) => {
+          const btn = el('button', 'tut-chip');
+          btn.type = 'button';
+          btn.dataset.demoKey = `${chip.kind}:${chip.id}`;
+          btn.title = `Watch ${labelFor(chip.kind, chip.id)} live`;
+          btn.append(
+            itemArt(chip.id),
+            el('b', '', tutorialLettering(labelFor(chip.kind, chip.id))),
+            el('span', '', chip.note),
+          );
+          btn.addEventListener('click', () => {
+            pickerSelect.value = '';
+            selectItemDemo(chip.kind, chip.id);
+          });
+          return btn;
+        }),
+      );
+    } else {
+      chipStrip.hidden = true;
+      chipStrip.replaceChildren();
+    }
+
+    // Inline 111-item live demo dropdown when this page introduces a card category or hazards.
+    if (page.picker) {
+      pickerRow.hidden = false;
+      const placeholder = el('option', '', page.picker.label);
+      placeholder.value = '';
+      pickerSelect.replaceChildren(
+        placeholder,
+        ...page.picker.ids.map((id) => {
+          const opt = el('option', '', labelFor(page.picker!.kind, id));
+          opt.value = `${page.picker!.kind}:${id}`;
+          return opt;
+        }),
+      );
+      pickerSelect.value = '';
+    } else {
+      pickerRow.hidden = true;
+      pickerSelect.replaceChildren();
+    }
+
+    // Update right text leaf with Byrne figure ornament + paced fountain-pen copy.
+    folioHead.style.setProperty('--figure-column', (index % 6) * 20 + '%');
+    folioHead.style.setProperty('--figure-row', index % 12 < 6 ? '0%' : '100%');
+    folioHead.textContent = `III · ${index + 1}`;
+    folioHead.setAttribute('aria-label', `Book three, page ${index + 1}`);
+
+    printBookText(heading, page.heading);
+    narrate(copy, page.text);
+    actionKicker.textContent = tutorialLettering(page.actionLabel);
+    printBookText(actionCopy, page.action);
+
+    if (page.hazards) {
+      hazardLegend.hidden = false;
+      const summaryRow = el('div', 'tut-hazard-pills');
+      for (const id of HAZARD_IDS) {
+        const pill = el('button', 'tut-hazard-pill');
+        pill.type = 'button';
+        pill.dataset.demoKey = `hazard:${id}`;
+        const dot = el('i', 'tut-hazard-dot');
+        dot.style.background = colours.hazard(id);
+        pill.append(dot, document.createTextNode(HAZARDS[id].name));
+        pill.title = `Watch ${HAZARDS[id].name} live — ${HAZARDS[id].summary}`;
+        pill.addEventListener('click', () => {
+          pickerSelect.value = `hazard:${id}`;
+          selectItemDemo('hazard', id);
+        });
+        summaryRow.append(pill);
+      }
+      hazardLegend.replaceChildren(summaryRow);
+    } else {
+      hazardLegend.hidden = true;
+      hazardLegend.replaceChildren();
+    }
+
+    rightLeaf.querySelector('.book-margin')?.remove();
+    rightLeaf.append(margins[index]!);
+
+    rightLeaf.getAnimations().forEach((animation) => {
+      if (animation instanceof CSSAnimation && animation.animationName === 'leaf-turn') {
+        animation.currentTime = 0;
+      }
+    });
+
     back.disabled = index === 0;
-    next.textContent = index === all.length - 1 ? 'PLAY' : 'NEXT';
+    next.hidden = index === pages.length - 1;
+    done.classList.toggle('btn-primary', next.hidden);
+    done.textContent = tutorialLettering(next.hidden ? 'Play' : 'Close');
+    done.setAttribute('aria-label', next.hidden ? 'Play' : 'Close');
+    folio.textContent = `${index + 1} / ${pages.length}`;
+    rightLeaf.scrollTop = 0;
+
+    selectPageDemo();
+  }
+
+  turn(0);
+
+  return {
+    body: book,
+    setLiveReadout(text: string) {
+      sillReadout.textContent = text;
+    },
+    restoreBoard() {
+      if (boardHome.isConnected) boardHome.replaceWith(host.board);
+    },
   };
-  show(0);
-  return body;
 }

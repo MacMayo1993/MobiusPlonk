@@ -175,7 +175,8 @@ interface Bin {
 /** A landing lights the bin's glass from inside in its payout colour, then fades. */
 const BIN_FLASH = 1.4;
 const BIN_RECOIL_SECONDS = 0.16;
-const SPECIAL_PEG_SCALE = 1.05;
+const SPECIAL_PEG_SCALE = 1.2;
+const BASE_PEG_SCALE = 1.14;
 const _binLight = new THREE.Color();
 const _binMark = new THREE.Color();
 
@@ -532,20 +533,20 @@ export function createCabinetView(
     clearcoatRoughness: 0.02,
     envMapIntensity: 2.2,
     transparent: true,
-    opacity: 0.23,
+    opacity: 0.34,
     depthWrite: false,
     emissive: new THREE.Color(0xf7e6c5),
-    emissiveIntensity: 0.12,
+    emissiveIntensity: 0.16,
   });
   const posts = shadowed(new THREE.InstancedMesh(postGeometry, pinGlass, pegs.length));
   posts.renderOrder = 15;
   // Delicate pinpoint incandescent tungsten filament seated inside each clear glass bulb.
-  const filamentGeometry = new THREE.SphereGeometry(capRadius * 0.2, 10, 8);
+  const filamentGeometry = new THREE.SphereGeometry(capRadius * 0.25, 10, 8);
   filamentGeometry.scale(0.85, 0.85, 1.35);
   const filamentMaterial = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
-    opacity: 0.86,
+    opacity: 0.94,
     depthWrite: false,
   });
   const filaments = new THREE.InstancedMesh(filamentGeometry, filamentMaterial, pegs.length);
@@ -715,7 +716,7 @@ export function createCabinetView(
   // Marks on the glass for pegs whose rule reaches past them: fields, arrows, hazards.
   const pegMarks = createPegMarks(pegPositions, capRadius * 1.12, crownZ + 0.02);
   // Animated glowing dashed seal rings round stamped pegs.
-  const sealRings = createSealRings(pegPositions, capRadius * 1.15);
+  const sealRings = createSealRings(pegPositions, capRadius * 1.34);
   // Crisp horological vector cap icons for all 44 parts and 3 hazards (1 draw call).
   const pegIcons = createPegIcons(pegs.length, capRadius);
   // Persistent luminous threads linking installed Stitch Pair & Wormhole Pair sockets.
@@ -886,7 +887,7 @@ export function createCabinetView(
     const part = parts[id];
     const hazard = part ? undefined : hazards[id];
     const look = part ? partLook(part) : hazard ? 'shard' : 'none';
-    const size = part || hazard ? SPECIAL_PEG_SCALE : 1;
+    const size = part || hazard ? SPECIAL_PEG_SCALE : BASE_PEG_SCALE;
     const pop = size * (1 + 0.28 * heat);
     const post = look === 'ring' ? 0 : 1;
     // The knock: a swing along the push direction that dies away, as an offset and a lean.
@@ -954,7 +955,7 @@ export function createCabinetView(
       .set(0, 0, bezelZ * heightScale)
       .applyQuaternion(tilt)
       .add(base);
-    const bezelScale = (hazard ? 1.14 : 1.34) * pop;
+    const bezelScale = (hazard ? 1.24 : 1.44) * pop;
     const setBezel = (mesh: THREE.InstancedMesh, shown: boolean): void => {
       matrix.compose(
         bezelPos,
@@ -990,7 +991,7 @@ export function createCabinetView(
         at,
         tilt,
         shown
-          ? scale.set(pop * xyScale * 1.27, pop * xyScale * 1.27, pop * zScale)
+          ? scale.set(pop * xyScale * 1.38, pop * xyScale * 1.38, pop * zScale)
           : scale.setScalar(0),
       );
       mesh.setMatrixAt(id, matrix);
@@ -1014,7 +1015,7 @@ export function createCabinetView(
     hexJewels.setColorAt(id, jCol);
     diamondJewels.setColorAt(id, jCol);
 
-    const ring = look === 'ring' ? pop * 1.18 : 0;
+    const ring = look === 'ring' ? pop * 1.3 : 0;
     matrix.compose(
       lift
         .set(0, 0, (gateTube + 0.02 * heat) * size)
@@ -1040,7 +1041,7 @@ export function createCabinetView(
         const arrow = FACING_VECTORS[facing]!;
         spin = Math.atan2(-arrow.y, arrow.x);
       }
-      pegIcons.set(id, iconId, iconAt, tilt, pop * (look === 'ring' ? 0.85 : 1), spin);
+      pegIcons.set(id, iconId, iconAt, tilt, pop * (look === 'ring' ? 0.96 : 1.14), spin);
     } else {
       pegIcons.set(id, null, base, tilt, 0);
     }
@@ -1479,13 +1480,13 @@ export function createCabinetView(
   return {
     root,
     setPhonePegFaces(enabled) {
-      const next = enabled ? 1.32 : 1;
+      const next = enabled ? 1.38 : 1;
       if (next === faceScale) return;
       const ratio = next / faceScale;
       faceScale = next;
       for (const geometry of faceGeometry) geometry.scale(ratio, ratio, 1);
       for (const mesh of faceInstances) mesh.boundingSphere = null;
-      pinGlass.opacity = enabled ? 0.34 : 0.23;
+      pinGlass.opacity = enabled ? 0.44 : 0.34;
       for (const [id, badge] of badges) positionBadge(badge, id);
     },
     setSelectedChute(index) {

@@ -617,7 +617,7 @@ export function mintMenuBody(stats: readonly StatRow[], handlers: MintMenuHandle
   details.append(statGrid(stats));
   const more = el('div', 'pause-links');
   more.append(
-    button('Tutorial', 'btn', handlers.onTutorial),
+    button('Tutorial Book', 'btn', handlers.onTutorial),
     button('How to play', 'btn', handlers.onHelp),
     button('Title screen', 'btn', handlers.onTitle),
   );
@@ -699,7 +699,7 @@ export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement
   if (handlers.onRelics) more.append(button('Relics', 'btn', handlers.onRelics));
   if (handlers.onReceipt) more.append(button('Last receipt', 'btn', handlers.onReceipt));
   more.append(
-    button('Tutorial', 'btn', handlers.onTutorial),
+    button('Tutorial Book', 'btn', handlers.onTutorial),
     button('How to play', 'btn', handlers.onHelp),
     button('Abandon run', 'btn pause-abandon', handlers.onAbandon),
   );
