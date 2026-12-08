@@ -6,7 +6,6 @@
 import {
   validRank,
   buildPegs,
-  cabinetById,
   isFacing,
   MINT,
   PARTS,
@@ -15,6 +14,7 @@ import {
   type PartId,
 } from '../core/index.ts';
 import { SEAL_SHOP, type MintState } from './mint.ts';
+import { savedCabinet } from '../core/save/cabinet.ts';
 import { migrateLegacyCardRanks } from '../core/save/cardRanks.ts';
 
 export const MINT_SCHEMA = 1;
@@ -59,8 +59,9 @@ export function decodeMint(text: string): MintState | null {
   if (!isRecord(file) || file.schema !== MINT_SCHEMA || !isRecord(file.mint)) return null;
   const mint: Record<string, unknown> = { ...LATER_FIELDS, ...file.mint };
   if (file.rulesVersion === '0.25.0') migrateLegacyCardRanks(mint);
-  const cabinet = typeof mint.cabinetId === 'string' ? cabinetById(mint.cabinetId) : undefined;
+  const cabinet = savedCabinet(mint.cabinetId, file.rulesVersion);
   if (!cabinet) return null;
+  mint.cabinetId = cabinet.id;
   if (
     mint.boostKind !== undefined &&
     mint.boostKind !== 'doubleDiscs' &&

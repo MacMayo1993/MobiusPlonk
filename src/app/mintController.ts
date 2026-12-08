@@ -7,6 +7,7 @@ import {
   type MintStepResult,
 } from '../meta/mint.ts';
 import { readText, writeText } from '../platform/storage.ts';
+import { MINT_SAVE_KEY as SAVE_KEY } from './saveRecovery.ts';
 
 /**
  * Where Mint commands run, like `controller.ts` for Contracts: command → `mintStep` → save. A
@@ -18,25 +19,37 @@ export interface MintController {
   dispatch(command: MintCommand): MintStepResult;
 }
 
-const SAVE_KEY = 'mint/v1';
-
-export function createMintController(newSeed: () => number): MintController {
+export function createMintController(newSeed: () => number, persistOnOpen = true): MintController {
   let savedText = readText(SAVE_KEY);
-  let current = (savedText ? decodeMint(savedText) : null) ?? startMint(newSeed());
+  const openedText = savedText;
+  const loadedAtOpen = savedText ? decodeMint(savedText) : null;
+  let current = loadedAtOpen ?? startMint(newSeed());
   const persist = (): void => {
     const text = encodeMint(current);
     if (writeText(SAVE_KEY, text)) savedText = text;
   };
-  persist();
+  if (persistOnOpen && !savedText) persist();
 
   return {
     state: () => current,
     dispatch(command) {
       // Another open Mint may have spent brass or received a Contract payout.
       const latest = readText(SAVE_KEY);
-      if (latest && latest !== savedText) {
-        current = decodeMint(latest) ?? current;
-        savedText = latest;
+      if (latest) {
+        if (latest === savedText && !loadedAtOpen && latest === openedText)
+          return {
+            state: current,
+            rejected: 'The saved Mint could not be read. Nothing was changed.',
+          };
+        const loaded = latest === savedText ? null : decodeMint(latest);
+        if ((latest !== savedText && !loaded) || (loaded && loaded.cabinetId !== current.cabinetId))
+          return { state: current, rejected: 'The saved Mint changed. Reload before playing.' };
+        if (loaded) {
+          current = loaded;
+          savedText = latest;
+        }
+      } else if (savedText !== null) {
+        return { state: current, rejected: 'The saved Mint changed. Reload before playing.' };
       }
       const result = mintStep(current, command);
       if (result.rejected) return result;

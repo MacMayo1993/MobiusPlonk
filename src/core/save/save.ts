@@ -6,7 +6,8 @@ import { migrateLegacyCardRanks } from './cardRanks.ts';
  * content tables, so a corrupt or outdated save is dropped instead of crashing the game.
  */
 
-import { buildPegs, cabinetById } from '../cabinet.ts';
+import { buildPegs } from '../cabinet.ts';
+import { savedCabinet } from './cabinet.ts';
 import { ECONOMY } from '../content/contract.ts';
 import { DISCS } from '../content/discs.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
@@ -148,8 +149,9 @@ export function decodeRun(text: string): RunState | null {
       }
     }
   }
-  const cabinet = typeof run.cabinetId === 'string' ? cabinetById(run.cabinetId) : undefined;
+  const cabinet = savedCabinet(run.cabinetId, file.rulesVersion);
   if (!cabinet) return null;
+  run.cabinetId = cabinet.id;
   const pegs = buildPegs(cabinet);
   const pegCount = pegs.length;
   const laneHitsOk = (

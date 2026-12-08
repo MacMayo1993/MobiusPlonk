@@ -49,6 +49,7 @@ import {
   START_TALLY,
   ROUNDS,
   STARTER_CABINET,
+  cabinetById,
   TIERS,
   buildPegs,
   zoneAt,
@@ -164,6 +165,14 @@ import {
 import { contributionsBody } from '../ui/contributions.ts';
 import { createMintController } from './mintController.ts';
 import {
+  readCabinetEntry,
+  recoverCabinet,
+  recoveryOptions,
+  reloadCabinet,
+  snapshotSaves,
+  type CabinetEntry,
+} from './saveRecovery.ts';
+import {
   brassText,
   contractHint,
   levelUnlocks,
@@ -237,7 +246,12 @@ const DEMO_PARTS: readonly { row: number; col: number; part: PartId }[] = [
 type Playing = 'none' | 'run' | 'demo' | 'guide';
 
 function main(): void {
-  const cabinet = STARTER_CABINET;
+  const boot = readCabinetEntry();
+  // Title and recovery must not re-stamp saves or bank outstanding rewards.
+  const mint = createMintController(randomU32, false);
+  const controller = createController(mint, false);
+  const cabinetId = boot === 'contract' ? controller.savedRun()?.cabinetId : mint.state().cabinetId;
+  const cabinet = cabinetById(cabinetId ?? '') ?? STARTER_CABINET;
   const pegs = buildPegs(cabinet);
   const demoPlacements = new Map<number, PartId>();
   for (const { row, col, part } of DEMO_PARTS) {
@@ -440,6 +454,7 @@ function main(): void {
   const playback = createPlayback(discs, cabinet, band.isRiding);
   const flights = createFlights(discs, cabinet);
   const board = document.getElementById('board')!;
+  board.dataset.cabinet = cabinet.id;
   const launchLeft = frame.toWorld(meterX(cabinet, 0), cabinet.launchY, DISC_Z);
   const launchRight = frame.toWorld(meterX(cabinet, AIM.span), cabinet.launchY, DISC_Z);
   const binY = frame.toWorld(0, cabinet.binTop, DISC_Z).y;
@@ -500,8 +515,6 @@ function main(): void {
   });
   const sound = createSound(cabinet, prefs);
   const haptics = createHaptics(cabinet, prefs);
-  const mint = createMintController(randomU32);
-  const controller = createController(mint);
 
   // App state
   let mode: 'menu' | 'mint' | 'game' = 'menu';
@@ -828,7 +841,11 @@ function main(): void {
   bottom.append(mintView.bottom);
 
   let playedThisSession = false;
-  const menu = mountMenu(app, { onEnter: playFromTitle });
+  const stored = snapshotSaves();
+  const menu = mountMenu(app, {
+    onEnter: playFromTitle,
+    ...(stored.mint || stored.run ? { onRecovery: openSaveRecovery } : {}),
+  });
   let guide: ReturnType<typeof mountRunGuide> | null = null;
   let tutDemo: {
     scene: LiveDemoScene;
@@ -2153,7 +2170,60 @@ function main(): void {
     mintView.reset();
   }
 
+  function switchBoard(entry: CabinetEntry, nextCabinet: string): boolean {
+    if (cabinet.id === nextCabinet) return false;
+    if (!reloadCabinet(entry))
+      announcer.toast('Could not switch boards. Enable session storage and try again.');
+    return true;
+  }
+
+  function openSaveRecovery(): void {
+    if (mode !== 'menu' || modals.isOpen()) return;
+    const snapshot = snapshotSaves();
+    const body = el('div');
+    const note = el('p', 'item-description');
+    note.setAttribute('role', 'status');
+    body.append(
+      el(
+        'p',
+        'item-description',
+        'Choose the board this save was built on. If both layouts fit, the game cannot tell them apart. No pegs will be moved, and both original saves will be backed up before applying.',
+      ),
+    );
+    for (const kind of ['mint', 'run'] as const) {
+      const text = snapshot[kind];
+      if (text === null) continue;
+      body.append(el('h3', undefined, kind === 'mint' ? 'Mint' : 'Contract'));
+      const options = recoveryOptions(kind, text);
+      for (const option of options) {
+        const description = option.fits
+          ? option.current
+            ? 'current'
+            : `${option.placements} placements fit`
+          : 'does not fit';
+        const choice = button(`${option.pegs} pegs · ${description}`, 'btn', async () => {
+          const ok = await confirm(
+            modals,
+            `Use the ${option.pegs}-peg board?`,
+            'This changes only the board layout used by this save. An exact backup of both saves will be kept.',
+            'Back up and apply',
+          );
+          if (!ok) return;
+          const error = recoverCabinet(snapshot, kind, option.layout);
+          if (error) note.textContent = error;
+          else window.location.reload();
+        });
+        choice.disabled = option.current || !option.fits;
+        body.append(choice);
+      }
+    }
+    body.append(note);
+    modals.open({ title: 'Recover saved board', body });
+  }
+
   function enterMint(practiceScore?: number): void {
+    if (switchBoard('mint', mint.state().cabinetId)) return;
+    controller.syncRewards();
     closeRunGuide();
     generation++;
     skip();
@@ -2264,6 +2334,8 @@ function main(): void {
 
   function continueContract(): void {
     sound.unlock();
+    const saved = controller.savedRun();
+    if (saved && switchBoard('contract', saved.cabinetId)) return;
     const run = controller.resume();
     if (!run) {
       announcer.toast('That save could not be read.');
@@ -2286,7 +2358,13 @@ function main(): void {
       );
       if (!ok) return;
     }
-    startGame(controller.start(contractSeed()), true);
+    startNewOnMintBoard();
+  }
+
+  function startNewOnMintBoard(): void {
+    const run = controller.start(contractSeed());
+    if (switchBoard('contract', run.cabinetId)) return;
+    startGame(run, true);
     if (!localStorage.getItem('plonk.tutorialSeen')) openTutorial();
   }
 
@@ -2773,8 +2851,7 @@ function main(): void {
         },
         onNewContract: () => {
           modals.closeAll();
-          startGame(controller.start(contractSeed()), true);
-          if (!localStorage.getItem('plonk.tutorialSeen')) openTutorial();
+          startNewOnMintBoard();
         },
         onMenu: () => enterMint(),
       }),
@@ -2793,7 +2870,7 @@ function main(): void {
 
   function playFromTitle(): void {
     if (mode !== 'menu' || guide) return;
-    // Older saves predate the book marker. The initial Mint save exists even before Play.
+    // Older saves predate the book marker.
     const returning =
       playedThisSession ||
       readText(OPENING_BOOK_KEY) === '1' ||
@@ -3245,6 +3322,8 @@ function main(): void {
 
   applySettings();
   showMenu();
+  if (boot === 'mint') enterMint();
+  if (boot === 'contract') continueContract();
 }
 
 main();

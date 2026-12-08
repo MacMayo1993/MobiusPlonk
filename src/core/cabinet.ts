@@ -142,6 +142,30 @@ export const STARTER_CABINET: Cabinet = {
   ],
 };
 
+/** The original socket coordinates and catchers from the last 58-peg release. */
+export const LEGACY_STARTER_CABINET: Cabinet = {
+  ...STARTER_CABINET,
+  id: 'starter-58',
+  height: 804,
+  launchY: 96,
+  binTop: 712,
+  binBottom: 780,
+  rows: pegRows(9),
+  topBins: { top: 12, bottom: 80, bins: [...BOTTOM_BINS].reverse() },
+  starterParts: [
+    { row: 2, col: 1, part: 'mint' },
+    { row: 2, col: 4, part: 'furnace' },
+  ],
+};
+
+/** Earlier 58-peg releases used the same sockets with the original final catcher. */
+export const EARLY_LEGACY_STARTER_CABINET: Cabinet = {
+  ...LEGACY_STARTER_CABINET,
+  id: 'starter-58-classic',
+  bins: PROTOTYPE_BINS,
+  topBins: { top: 12, bottom: 80, bins: [...PROTOTYPE_BINS].reverse() },
+};
+
 /**
  * The prototype exactly: seven rows, 680 tall, gravity always down and no top bins. Kept for
  * comparing the port against prototype/harness.mjs and for balance comparisons.
@@ -183,7 +207,7 @@ export function playWidth(cabinet: Cabinet): number {
 /** Mouth of the cabinet where a free chip starts on its current face. */
 export function launchHeight(cabinet: Cabinet, face: 0 | 1): number {
   return face === 1 && cabinet.gravityFollowsFace && cabinet.topBins
-    ? cabinet.binTop - 12
+    ? cabinet.binTop - (isLegacyStarter(cabinet.id) ? cabinet.discRadius * 1.5 : 12)
     : cabinet.launchY;
 }
 
@@ -227,8 +251,13 @@ export function railGap(cabinet: Cabinet, row: PegRowSpec): number {
 }
 
 /** Cabinets by id, so a saved run can name its board. */
+const isLegacyStarter = (id: string) =>
+  id === LEGACY_STARTER_CABINET.id || id === EARLY_LEGACY_STARTER_CABINET.id;
+
 const CABINETS: Readonly<Record<string, Cabinet>> = {
   [STARTER_CABINET.id]: STARTER_CABINET,
+  [LEGACY_STARTER_CABINET.id]: LEGACY_STARTER_CABINET,
+  [EARLY_LEGACY_STARTER_CABINET.id]: EARLY_LEGACY_STARTER_CABINET,
   [PROTOTYPE_CABINET.id]: PROTOTYPE_CABINET,
 };
 
