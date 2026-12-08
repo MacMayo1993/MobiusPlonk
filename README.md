@@ -103,7 +103,7 @@ Between rounds, the Workshop lets you **draft 1 free part**, **buy up to 2 items
 
 ### Individual Card Upgrades & PLONK Rank
 
-Every installed peg, motif, standard relic, and loaded PLONK has a 3-step upgrade ladder:
+Open **Upgrade cards** in the Shoppe to see your installed peg parts, eligible gallery cards, and currently loaded PLONK. Paired pegs share one purchase. Each listed item has three upgrade ranks. Motifs stay attached as modifiers.
 
 | Target                  | Upgrade Costs (Ranks 1 → 2 → 3) |
 | ----------------------- | ------------------------------- |

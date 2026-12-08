@@ -55,8 +55,7 @@
 .leaf-imprint,
 .leaf-line,
 .leaf-footer,
-.leaf-actions,
-.leaf-installed {
+.leaf-actions {
   display: flex;
   align-items: center;
   gap: 1.4cqw;
@@ -180,7 +179,6 @@
   font-size: clamp(10px, 3.25cqw, 18px);
   text-wrap: balance;
 }
-.leaf-installed select,
 .leaf-button {
   min-width: 0;
   min-height: max(30px, 5.8cqh);
@@ -190,9 +188,6 @@
   background: #f6e8cf9c;
   color: var(--ink);
   font: 600 clamp(11px, 3.25cqw, 18px)/1.05 var(--display);
-}
-.leaf-installed select {
-  flex: 1;
 }
 .leaf-button {
   cursor: pointer;
@@ -229,16 +224,6 @@
 .leaf-detail p {
   color: #48392c;
 }
-.leaf-part-picker {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  font: italic 600 clamp(10px, 2.9cqw, 16px)/1.1 var(--display);
-}
-.leaf-installed {
-  align-items: end;
-}
 #app[data-phase='setup'] .hud-pause {
   visibility: visible;
   position: fixed;
@@ -257,7 +242,7 @@
     display: grid;
     grid-template:
       'header stock' auto 'draft stock' minmax(0, 1fr)
-      'parts stock' auto 'actions footer' auto / minmax(0, 0.9fr) minmax(0, 1.1fr);
+      'actions footer' auto / minmax(0, 0.9fr) minmax(0, 1.1fr);
     gap: 1cqh 2vw;
   }
   .leaf-head {
@@ -272,9 +257,6 @@
   .leaf-sale {
     grid-area: stock;
   }
-  .leaf-installed {
-    grid-area: parts;
-  }
   .leaf-actions {
     grid-area: actions;
   }
@@ -282,15 +264,13 @@
     grid-area: footer;
   }
   .leaf-button,
-  .leaf-installed select,
   .leaf-offer strong,
   .leaf-note,
   .leaf-head p {
     font-size: clamp(11px, 1.65vw, 15px);
   }
   .leaf-imprint,
-  .leaf-offer-meta,
-  .leaf-part-picker {
+  .leaf-offer-meta {
     font-size: 11px;
   }
   .leaf-cash,
@@ -309,4 +289,44 @@
 }
 .leaf-offer.is-plated .leaf-illustration .item-art {
   filter: var(--edition-filter, none) drop-shadow(0 1px 1px #382c1740);
+}
+
+.run-upgrades {
+  color: #48392c;
+  font-family: var(--display);
+}
+.run-upgrades ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.run-upgrades li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid #ad9371;
+}
+.run-upgrades .item-art {
+  width: 36px;
+  height: 36px;
+}
+.run-upgrade-info {
+  display: grid;
+  gap: 2px;
+  font-size: 0.875rem;
+}
+.run-upgrade-info strong {
+  font-size: 1rem;
+}
+.run-upgrades .leaf-button {
+  color: #48392c;
+  min-height: 44px;
+  min-width: 48px;
+  padding: 4px 8px;
+  font-size: 1rem;
+}
+.run-upgrades li.run-upgrade-empty {
+  display: block;
 }

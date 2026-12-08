@@ -6,7 +6,6 @@ import {
   RELICS,
   type RelicDef,
   type RelicId,
-  type PartId,
   type StampId,
 } from '../core/index.ts';
 import { hasSavantProfile, itemArt, type WorkshopItem } from './workshopArt.ts';
@@ -50,18 +49,6 @@ export interface PlacingModel {
   readonly selected: number | null;
 }
 
-export interface UpgradeCardModel {
-  readonly pegId: number;
-  readonly part: PartId;
-  readonly name: string;
-  readonly rank: number;
-  readonly rankLabel: string;
-  readonly gainText: string;
-  readonly price: number;
-  readonly maxed: boolean;
-  readonly canUpgrade: boolean;
-}
-
 export interface WorkshopModel {
   readonly ownedCards: number;
   readonly gallerySlots: number;
@@ -72,7 +59,6 @@ export interface WorkshopModel {
   readonly draft: readonly CardModel[];
   readonly draftTaken: boolean;
   readonly shop: readonly (CardModel | null)[];
-  readonly upgrades: readonly UpgradeCardModel[];
   readonly rerollCost: number;
   readonly picksLeft: number | null;
   readonly canReroll: boolean;
@@ -85,9 +71,6 @@ export interface WorkshopHandlers {
   onDraft(index: number): void;
   /** Index into the unified rerollable shop (parts, discs, relics, and stamps). */
   onShop(index: number): void;
-  /** Upgrade an installed board part to the next rank. */
-  onUpgrade(pegId: number): void;
-  onInspect(pegId: number): void;
   /** A player inspected or closed an item (sound only). */
   onFlip(): void;
   onReroll(): void;
@@ -281,22 +264,6 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     more.textContent = `Shelf ${salePage + 1}/${pages} ›`;
   }
 
-  const installed = el('div', 'leaf-installed');
-  const parts = el('select');
-  parts.setAttribute('aria-label', 'Installed part to inspect or upgrade');
-  const inspect = button('Inspect', 'leaf-button', () => handlers.onInspect(Number(parts.value)));
-  const upgrade = button('', 'leaf-button', () => handlers.onUpgrade(Number(parts.value)));
-  const partActions = () => {
-    const u = model.upgrades.find((u) => u.pegId === Number(parts.value));
-    upgrade.disabled = !u?.canUpgrade;
-    upgrade.textContent = u?.maxed ? 'Max rank' : u ? `Upgrade ${money(u.price)}` : 'Upgrade';
-    upgrade.title = u?.gainText ?? '';
-  };
-  parts.addEventListener('change', partActions);
-  const installedLabel = el('label', 'leaf-part-picker', 'Installed parts');
-  installedLabel.append(parts);
-  installed.append(installedLabel, inspect, upgrade);
-
   const actions = el('nav', 'leaf-actions');
   actions.setAttribute('aria-label', 'Shoppe actions');
   const reroll = button('', 'leaf-button', handlers.onReroll);
@@ -306,7 +273,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   actions.append(button('Upgrade cards', 'leaf-button', handlers.onCardUpgrades), reroll, undo);
   const footer = el('div', 'leaf-footer');
   footer.append(see, nextRound);
-  panel.append(head, draft.section, shop.section, installed, actions, footer);
+  panel.append(head, draft.section, shop.section, actions, footer);
 
   // Placement bar
   const placeBar = el('section', 'place-bar');
@@ -377,17 +344,6 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
         .filter(Boolean)
         .join(' · ');
       renderOffers();
-      const selected = parts.value;
-      parts.replaceChildren(
-        ...next.upgrades.map((u) => {
-          const option = el('option', '', `${u.name} · #${u.pegId + 1} · ${u.rankLabel}`);
-          option.value = String(u.pegId);
-          return option;
-        }),
-      );
-      if (next.upgrades.some((u) => String(u.pegId) === selected)) parts.value = selected;
-      installed.hidden = next.upgrades.length === 0;
-      partActions();
       undo.disabled = !next.canUndo;
       reroll.textContent = `Reroll ${money(next.rerollCost)}`;
       reroll.disabled = !next.canReroll;

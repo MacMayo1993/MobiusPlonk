@@ -9,14 +9,12 @@ import {
   mirrorSocket,
   HAZARDS,
   PARTS,
-  partUpgradeCost,
-  PLONK_RANK,
+  hasRankBonus,
   RELICS,
   relicPurchaseBlock,
   CARD_STAMP_EFFECT,
   galleryCapacity,
   cardStampBlock,
-  upgradeText,
   roundInfo,
   stageQuota,
   STAGES,
@@ -52,9 +50,33 @@ import { compactScore, money, score } from '../ui/dom.ts';
 import type { HudModel, RelicChip, RuleBadge } from '../ui/hud.ts';
 import type { EndModel, StatRow } from '../ui/screens.ts';
 import type { CardModel, PlacingModel, SocketOption, WorkshopModel } from '../ui/workshop.ts';
+import type { UpgradeChoice } from '../ui/cardUpgrades.ts';
 import type { Records } from './records.ts';
 
 /** Pure builders from run state to UI models. */
+
+export function runUpgradeChoices(cabinet: Cabinet, run: RunState): UpgradeChoice[] {
+  const pegs = buildPegs(cabinet);
+  const choices: UpgradeChoice[] = [];
+  for (const part of run.placements) {
+    const sockets = socketsFor(cabinet, part.part, part.pegId);
+    if (!sockets || sockets[0] !== part.pegId) continue;
+    const location = sockets
+      .map((id) => {
+        const peg = pegs[id]!;
+        return `Row ${peg.row + 1}, peg ${peg.col + 1}`;
+      })
+      .join(' + ');
+    choices.push({ ability: part.part, pegId: part.pegId, rank: part.rank ?? 0, location });
+  }
+  for (const relic of run.relics) {
+    if (hasRankBonus(relic))
+      choices.push({ ability: relic, rank: run.relicRanks?.[relic] ?? 0, location: 'Gallery' });
+  }
+  if (run.loadedDisc)
+    choices.push({ ability: run.loadedDisc, rank: run.discRank ?? 0, location: 'Next drop' });
+  return choices;
+}
 
 export const css = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
 
@@ -466,33 +488,6 @@ export function workshopModel(
     };
   }
   const rerollCost = ECONOMY.rerollCost + w.rerolls;
-  const upgrades = run.placements.map((p) => {
-    const rank = p.rank ?? 0;
-    const maxed = rank >= PLONK_RANK;
-    const price = maxed ? 0 : partUpgradeCost(rank);
-    const [statLine, finishLine] = maxed ? ['', ''] : upgradeText(p.part, rank);
-    const gainText = maxed
-      ? 'PLÖNKED · Max rank'
-      : rank === PLONK_RANK - 1
-        ? finishLine
-        : statLine || finishLine;
-    const rankLabel = maxed
-      ? 'PLÖNKED'
-      : rank === PLONK_RANK - 1
-        ? `Lv.${rank + 1} → PLÖNK`
-        : `Lv.${rank + 1} → Lv.${rank + 2}`;
-    return {
-      pegId: p.pegId,
-      part: p.part,
-      name: PARTS[p.part].name,
-      rank,
-      rankLabel,
-      gainText,
-      price,
-      maxed,
-      canUpgrade: shopping && !maxed && run.cash >= price,
-    };
-  });
   return {
     ownedCards: run.relics.length,
     gallerySlots: galleryCapacity(run.cardStamps),
@@ -515,7 +510,6 @@ export function workshopModel(
     picksLeft: w.purchases === undefined ? null : ECONOMY.paidPicks - w.purchases,
     canReroll: shopping && run.cash >= rerollCost && w.purchases !== ECONOMY.paidPicks,
     canUndo: shopping && w.undo.length > 0,
-    upgrades,
     startLabel: `${run.loadedDisc ? DISCS[run.loadedDisc].name + ' · ' : ''}Enter ${next.endless ? next.name : `Level ${w.nextRound}`}`,
     placing,
   };

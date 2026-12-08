@@ -7,6 +7,7 @@ import {
   meterFor,
   PARTS,
   sealsForRound,
+  socketsFor,
   START_TALLY,
   startContract,
   STARTER_CABINET,
@@ -23,6 +24,7 @@ import {
   hintFor,
   hudModel,
   ruleBadge,
+  runUpgradeChoices,
   savedSummary,
   socketMarks,
   workshopModel,
@@ -455,3 +457,37 @@ describe('controller', () => {
 function seedWithBoss(boss: BossId): number {
   for (let seed = 1; ; seed++) if (bossFor(seed, 5) === boss) return seed;
 }
+
+it('lists installed parts by socket, linked pairs once, and only active rankable cards', () => {
+  const cabinet = STARTER_CABINET;
+  const pair = socketsFor(cabinet, 'stitchPair', 0)!;
+  const state: RunState = {
+    ...startContract(3),
+    placements: [
+      ...pair.map((pegId) => ({ part: 'stitchPair' as const, pegId, rank: 2 })),
+      { part: 'mint', pegId: 1 },
+      { part: 'mint', pegId: 2, rank: 3 },
+    ],
+    stamps: [
+      { pegId: 1, stamp: 'euclidean' },
+      { pegId: 3, stamp: 'fractal' },
+    ],
+    relics: ['steadyHand', 'savantMagritte'],
+    relicRanks: { steadyHand: 1 },
+    cardStamps: { steadyHand: 'surreal' },
+    loadedDisc: 'deadeye',
+    discRank: 2,
+  };
+  const choices = runUpgradeChoices(cabinet, state);
+  expect(choices[0]?.location).toContain(' + ');
+  expect(choices.map(({ ability, pegId, rank }) => [ability, pegId, rank])).toEqual([
+    ['stitchPair', pair[0], 2],
+    ['mint', 1, 0],
+    ['mint', 2, 3],
+    ['steadyHand', undefined, 1],
+    ['deadeye', undefined, 2],
+  ]);
+  expect(
+    runUpgradeChoices(cabinet, { ...state, placements: [], relics: [], loadedDisc: null }),
+  ).toEqual([]);
+});

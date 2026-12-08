@@ -1,12 +1,5 @@
-import { cardUpgrades, type UpgradeChoice } from '../ui/cardUpgrades.ts';
-import {
-  BRASS_COSTS,
-  CASH_COSTS,
-  partUpgradeCost,
-  upgradeText,
-  hasRankBonus,
-  PLONK_RANK,
-} from '../core/content/upgrades.ts';
+import { mintPegUpgrades, runUpgradeList } from '../ui/cardUpgrades.ts';
+import { BRASS_COSTS, partUpgradeCost, upgradeText, PLONK_RANK } from '../core/content/upgrades.ts';
 import { sealShop } from '../ui/sealShop.ts';
 import { specialFinish } from '../render/finishes.ts';
 import { BACKDROP_COUNT } from '../render/backdrops.ts';
@@ -193,6 +186,7 @@ import {
   roundTitle,
   socketMarks,
   workshopModel,
+  runUpgradeChoices,
 } from './models.ts';
 import { DROP_SPEEDS, loadSettings, saveSettings, type Settings } from './settings.ts';
 import { placementNote } from './placementNote.ts';
@@ -769,9 +763,7 @@ function main(): void {
       }
     },
     onReroll: () => command({ type: 'reroll' }, 'buy'),
-    onInspect: openPeg,
     onCardUpgrades: () => openRunCardUpgrades(),
-    onUpgrade: (pegId) => command({ type: 'upgradePart', pegId }, 'buy'),
     onFlip: () => {
       sound.unlock();
       sound.cue('flip');
@@ -2476,30 +2468,12 @@ function main(): void {
   function openRunCardUpgrades(): void {
     const read = () => {
       const run = controller.run()!;
-      const choices: UpgradeChoice[] = [];
-      for (const p of run.stamps ?? []) {
-        const peg = pegs[p.pegId]!;
-        choices.push({
-          ability: p.stamp,
-          pegId: p.pegId,
-          rank: p.rank ?? 0,
-          location: `Row ${peg.row + 1}, peg ${peg.col + 1}`,
-        });
-      }
-      for (const relic of run.relics)
-        if (hasRankBonus(relic))
-          choices.push({ ability: relic, rank: run.relicRanks?.[relic] ?? 0, location: 'Relic' });
-      if (run.loadedDisc)
-        choices.push({ ability: run.loadedDisc, rank: run.discRank ?? 0, location: 'Next drop' });
-      return { choices, funds: run.cash };
+      return { choices: runUpgradeChoices(cabinet, run), funds: run.cash };
     };
-    const { body } = cardUpgrades(read, CASH_COSTS, false, ({ ability, pegId, rank }) =>
-      command(
-        { type: 'upgradeCard', ability, ...(pegId === undefined ? {} : { pegId }), rank },
-        'buy',
-      ),
+    const body = runUpgradeList(read, (target) =>
+      command({ type: 'upgradeCard', ...target }, 'buy'),
     );
-    modals.open({ title: 'Upgrade run cards', body });
+    modals.open({ title: 'Upgrade cards', className: 'leaf-dialog', body });
   }
 
   function openMintPegUpgrades(): void {
@@ -2523,7 +2497,7 @@ function main(): void {
       });
       return { choices, funds: shownBrass() };
     };
-    const forge = cardUpgrades(read, BRASS_COSTS, true, ({ ability, pegId, rank }) => {
+    const forge = mintPegUpgrades(read, ({ ability, pegId, rank }) => {
       const price = BRASS_COSTS[rank];
       if (pegId === undefined || price === undefined || shownBrass() < price) return false;
       return mintCommand({ type: 'upgradeCard', ability, pegId, rank }, 'buy');
