@@ -1,4 +1,5 @@
 import {
+  cabinetById,
   decodeRun,
   decodeRewardEarned,
   encodeRun,
@@ -10,6 +11,7 @@ import {
 } from '../core/index.ts';
 import { readText, writeText } from '../platform/storage.ts';
 import type { MintController } from './mintController.ts';
+import { RUN_SAVE_KEY as SAVE_KEY } from './saveRecovery.ts';
 import { afterDrop, loadRecords, saveRecords, startedContract, type Records } from './records.ts';
 
 /**
@@ -31,13 +33,12 @@ export interface Controller {
   /** Give up the current Contract and delete its save. */
   abandon(): void;
   records(): Records;
+  syncRewards(): void;
 }
 
 export type RecordKey = 'bestDrop' | 'bestRound' | 'bestTotal';
 
-const SAVE_KEY = 'run/v1';
-
-export function createController(mint: MintController): Controller {
+export function createController(mint: MintController, reconcileOnOpen = true): Controller {
   let current: RunState | null = null;
   let records = loadRecords();
 
@@ -50,7 +51,7 @@ export function createController(mint: MintController): Controller {
     if (durableTotal > mint.state().contractSeals || brass > mint.state().contractBrass)
       mint.dispatch({ type: 'depositContracts', earned: brass, seals: durableTotal });
   };
-  deposit(earned, legacyBrass);
+  if (reconcileOnOpen) deposit(earned, legacyBrass);
 
   const refresh = (): void => {
     const latest = readText(SAVE_KEY);
@@ -86,14 +87,15 @@ export function createController(mint: MintController): Controller {
   return {
     run: () => current,
     savedRun,
+    syncRewards: refresh,
     start(seed) {
       refresh();
       // Older versions could bank a clear whose Contract write failed. A fresh run earns
       // from the already-paid total, even if that older Contract save is behind.
       earned = Math.max(earned, mint.state().contractSeals);
       legacyBrass = Math.max(legacyBrass, mint.state().contractBrass);
-      const mintBoard = mint.state().placements;
-      current = startContract(seed, undefined, mintBoard);
+      const { cabinetId, placements } = mint.state();
+      current = startContract(seed, cabinetById(cabinetId), placements);
       mint.dispatch({ type: 'consumeRunCharges' });
       records = startedContract(records);
       saveRecords(records);

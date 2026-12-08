@@ -12507,3 +12507,21 @@ button.ws-upg-art {
     align-self: center;
   }
 }
+
+.menu-recovery {
+  position: relative;
+  align-self: center;
+  border: 1px solid currentColor;
+  border-radius: 0.4rem;
+  padding: 0.6rem 0.9rem;
+  background: #181419;
+  color: #edcc98;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.menu-recovery:focus-visible {
+  outline: 2px solid #edcc98;
+  outline-offset: 3px;
+}

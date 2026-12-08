@@ -3,6 +3,7 @@ import { fullscreenOnPlay } from './mobileFullscreen.ts';
 
 export interface MenuHandlers {
   onEnter(): void;
+  onRecovery?: () => void;
 }
 
 export interface Menu {
@@ -373,6 +374,10 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   resetWarp();
 
   lockup.append(hero, orbitPill);
+  if (handlers.onRecovery) {
+    const recover = handlers.onRecovery;
+    lockup.append(button('Recover saved board', 'menu-recovery', recover));
+  }
   element.append(lockup);
   root.append(element);
 
