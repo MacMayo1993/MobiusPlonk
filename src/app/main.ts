@@ -1086,8 +1086,8 @@ function main(): void {
     if (setup) {
       setupTitle.textContent = `Board setup · Round ${shown!.workshop!.nextRound}`;
       setupHint.textContent = leaders.length
-        ? 'Gold rings mark last round’s top scoring sockets. Tap a peg to edit.'
-        : 'Tap a peg to inspect or upgrade it.';
+        ? 'Gold rings mark last round’s top scoring sockets. Tap a special peg to edit.'
+        : 'Tap a special peg to inspect or upgrade it.';
     }
     // In a Contract, the sleek drop meter docks directly beneath Chips × Mult = Payout inside
     // the condensed top Glass Bridge. In the Mint, the 3D hopper's numbered slots on the cabinet
@@ -1711,8 +1711,8 @@ function main(): void {
     if (id !== selectedSocket) hoverSocket(id);
   });
   const pegIds = pegs.map((p) => p.id);
-  function tappedPeg(event: MouseEvent): number | null {
-    // Closest centre wins where touch targets overlap. Leave space between ordinary pins to drop.
+  function tappedSpecialPeg(event: MouseEvent): number | null {
+    // Pick the nearest socket first so a special peg cannot steal taps on a neighbouring brass peg.
     const hit = nearestPeg(
       stage.camera,
       stage.renderer.domElement,
@@ -1722,22 +1722,16 @@ function main(): void {
       (id) => view.pegPosition(id),
       Math.max(22, pickReach()),
     );
+    if (hit === null) return null;
+    const installed = mode === 'mint' ? mint.state().placements : shown?.placements;
+    if (installed?.some((part) => part.pegId === hit)) return hit;
     if (
-      hit === null ||
-      boardNow().placements.has(hit) ||
-      shownStamps().has(hit) ||
-      (mode === 'game' && shown?.hazards.some((h) => h.pegId === hit))
+      mode === 'game' &&
+      (shown?.stamps?.some((stamp) => stamp.pegId === hit) ||
+        shown?.hazards.some((hazard) => hazard.pegId === hit))
     )
       return hit;
-    return nearestPeg(
-      stage.camera,
-      stage.renderer.domElement,
-      event.clientX,
-      event.clientY,
-      [hit],
-      (id) => view.pegPosition(id),
-      Math.min(15, pickReach() * 0.65),
-    );
+    return null;
   }
   board.addEventListener('click', (event) => {
     if (mode !== 'mint' || modals.isOpen() || placingItem()) return;
@@ -1753,7 +1747,7 @@ function main(): void {
       selectMintChute(mouthChute);
       return;
     }
-    const peg = tappedPeg(event);
+    const peg = tappedSpecialPeg(event);
     if (peg !== null) {
       openPeg(peg);
       return;
@@ -1801,7 +1795,7 @@ function main(): void {
       return;
     }
     if (mode !== 'game') return;
-    const peg = tappedPeg(event);
+    const peg = tappedSpecialPeg(event);
     if (peg !== null) {
       openPeg(peg);
       return;
