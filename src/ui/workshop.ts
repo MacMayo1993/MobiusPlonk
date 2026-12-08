@@ -92,6 +92,7 @@ export interface WorkshopHandlers {
   onUndo(): void;
   onCardUpgrades(): void;
   onStart(): void;
+  onSetup(): void;
   onSelectSocket(pegId: number | null): void;
   onPlaceSelected(): void;
   onCancelPlacement(): void;
@@ -319,7 +320,7 @@ export function mountWorkshop(handlers: WorkshopHandlers): WorkshopPanel {
 
   const runningHead = el('header', 'guide-running-head');
   runningHead.append(
-    el('span', '', tutorialLettering('Euclid’s Elements')),
+    button('Board setup', 'btn ws-back-board', handlers.onSetup),
     el('span', '', tutorialLettering('Book IV · Avante Carde Shoppe')),
   );
 

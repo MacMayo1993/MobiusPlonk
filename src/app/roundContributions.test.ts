@@ -41,3 +41,23 @@ it('accounts for every point across drops, including the zero floor, after a sav
   expect(resumeContributions(stats, { ...run, stage: 2, roundScore: 0 }).rows).toEqual([]);
   expect(resumeContributions({}, run).rows[0]?.points).toBe(run.roundScore);
 });
+
+it('keeps individual socket scores across stages and reloads, then clears them for the next round', () => {
+  const run = startContract(7);
+  const parts = new Map<number, PartId>(buildPegs(cabinet).map((p) => [p.id, 'furnace']));
+  const drop = simulateDrop({ cabinet, placements: parts, discs: 2, x: 300, seed: 3 });
+  const first = roundContributions(resumeContributions(null, run), run, drop, parts, false);
+  const sockets = Object.entries(first.pegPoints!);
+  expect(sockets.length).toBeGreaterThan(1);
+  expect(sockets.reduce((n, [, pts]) => n + pts, 0)).toBe(
+    first.rows.find((row) => row.id === 'part:furnace')!.points,
+  );
+  const second = { ...run, stage: 2 as const, dropIndex: 1 };
+  const carry = resumeContributions(JSON.parse(JSON.stringify(first)), second);
+  expect(carry.rows).toEqual([]);
+  expect(carry.pegPoints).toEqual(first.pegPoints);
+  const loss = roundContributions(carry, second, drop, parts, true);
+  expect(Object.values(loss.pegPoints!).every((points) => points === 0)).toBe(true);
+  expect(resumeContributions(first, { ...run, round: 2 }).pegPoints).toBeUndefined();
+  expect(resumeContributions(first, { ...second, seed: 8 }).pegPoints).toBeUndefined();
+});

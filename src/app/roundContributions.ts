@@ -22,6 +22,8 @@ export interface RoundContributions {
   dropIndex: number;
   score: number;
   rows: Contribution[];
+  /** Net live-score movement at each socket across all stages of this round. */
+  pegPoints?: Record<number, number>;
 }
 
 const sectionOf = (run: RunState) => [run.seed, run.round, run.stage ?? 1].join('/');
@@ -32,8 +34,24 @@ function entry(source: Source): Contribution {
 
 export function resumeContributions(saved: unknown, run: RunState): RoundContributions {
   const section = sectionOf(run);
+  let pegPoints: Record<number, number> | undefined;
   if (saved && typeof saved === 'object') {
     const s = saved as Partial<RoundContributions>;
+    const validPegs =
+      s.pegPoints &&
+      typeof s.pegPoints === 'object' &&
+      !Array.isArray(s.pegPoints) &&
+      Object.entries(s.pegPoints).every(
+        ([id, points]) => /^\d+$/.test(id) && Number.isFinite(points),
+      );
+    if (
+      validPegs &&
+      s.dropIndex === run.dropIndex &&
+      run.roundScore === 0 &&
+      s.section === [run.seed, run.round, (run.stage ?? 1) - 1].join('/')
+    ) {
+      pegPoints = s.pegPoints;
+    }
     if (
       run.dropIndex > 0 &&
       s.section === section &&
@@ -56,12 +74,24 @@ export function resumeContributions(saved: unknown, run: RunState): RoundContrib
       ) &&
       s.rows.reduce((n, r) => n + r.points, 0) === s.score
     )
-      return s as RoundContributions;
+      return {
+        section,
+        score: s.score,
+        dropIndex: s.dropIndex,
+        rows: s.rows,
+        ...(validPegs && { pegPoints: s.pegPoints! }),
+      };
   }
   const rows = run.roundScore
     ? [{ ...entry(adjustment('prior', 'Earlier drops')), points: run.roundScore }]
     : [];
-  return { section, score: run.roundScore, dropIndex: run.dropIndex, rows };
+  return {
+    section,
+    score: run.roundScore,
+    dropIndex: run.dropIndex,
+    rows,
+    ...(pegPoints && { pegPoints }),
+  };
 }
 
 /** Credit the source that changed the live score. Each point appears in exactly one row. */
@@ -82,10 +112,12 @@ export function roundContributions(
     }
     return row;
   };
+  const pegPoints = { ...previous.pegPoints };
   let tally = START_TALLY;
   let raw = 0;
   const sign = negative ? -1 : 1;
   for (const event of drop.ledger) {
+    const before = raw;
     for (const share of sharesOf(event, (id) => parts.get(id))) {
       if (!share.ops.length && !share.cash) continue;
       const row = rowFor(share.source);
@@ -107,6 +139,14 @@ export function roundContributions(
       tally = next;
       raw = points;
     }
+    const socket =
+      event.kind === 'pulse'
+        ? event.sourcePegId
+        : event.kind === 'contact' || event.kind === 'stamp'
+          ? event.pegId
+          : undefined;
+    if (socket !== undefined && raw !== before)
+      pegPoints[socket] = (pegPoints[socket] ?? 0) + sign * (raw - before);
   }
   const { raw: finalRaw, payout } = drop.settlement;
   if (finalRaw !== raw)
@@ -121,5 +161,6 @@ export function roundContributions(
     dropIndex: run.dropIndex + 1,
     score: actual,
     rows: [...rows.values()],
+    pegPoints,
   };
 }
