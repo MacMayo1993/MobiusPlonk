@@ -1,11 +1,5 @@
 import type { AppliedDrop } from '../scoreTrace.ts';
-import {
-  CASH_COSTS,
-  partUpgradeCost,
-  hasRankBonus,
-  PLONK_RANK,
-  type UpgradeTarget,
-} from '../content/upgrades.ts';
+import { runUpgradeCost, type UpgradeTarget } from '../content/upgrades.ts';
 /**
  * The Contract step function: the only way a run changes (docs/architecture.md §4.7).
  *
@@ -647,26 +641,20 @@ function applyCommand(state: RunState, command: Command): StepResult {
       const part = state.placements.find((p) => p.pegId === pegId && p.part === ability);
       if (!(state.phase === 'workshop' && workshop) && !(state.phase === 'aiming' && part))
         return reject(state, 'Upgrade between levels');
-      const stamp = state.stamps?.find((p) => p.pegId === pegId && p.stamp === ability);
       const relic = pegId === undefined ? state.relics.find((r) => r === ability) : undefined;
       const disc = pegId === undefined && state.loadedDisc === ability;
-      if ((!part && !stamp && !relic && !disc) || (relic && !hasRankBonus(relic)))
-        return reject(state, 'Card is no longer here');
+      if (!part && !relic && !disc) return reject(state, 'Card is no longer here');
       const current =
-        part?.rank ??
-        stamp?.rank ??
-        (relic ? state.relicRanks?.[relic] : disc ? state.discRank : 0) ??
-        0;
-      const price = part && current < PLONK_RANK ? partUpgradeCost(current) : CASH_COSTS[current];
+        part?.rank ?? (relic ? state.relicRanks?.[relic] : disc ? state.discRank : 0) ?? 0;
+      const price = runUpgradeCost(ability, current);
       if (rank !== current || price === undefined) return reject(state, 'Card level changed');
       if (state.cash < price) return reject(state, 'Not enough run cash');
       const ids = part
         ? displacedBy(cabinetOf(state), placementMap(state.placements), [part.pegId])
         : [];
-      const nextMemory =
-        part || stamp
-          ? bumpPartMemory(state.placements, state.boardMemory ?? EMPTY_BOARD, 'monolith')
-          : state.boardMemory;
+      const nextMemory = part
+        ? bumpPartMemory(state.placements, state.boardMemory ?? EMPTY_BOARD, 'monolith')
+        : state.boardMemory;
       return {
         state: {
           ...state,
@@ -678,9 +666,6 @@ function applyCommand(state: RunState, command: Command): StepResult {
                   ids.includes(p.pegId) ? { ...p, rank: rank + 1 } : p,
                 ),
               }
-            : {}),
-          ...(stamp
-            ? { stamps: state.stamps!.map((p) => (p === stamp ? { ...p, rank: rank + 1 } : p)) }
             : {}),
           ...(relic ? { relicRanks: { ...state.relicRanks, [relic]: rank + 1 } } : {}),
           ...(disc ? { discRank: rank + 1 } : {}),

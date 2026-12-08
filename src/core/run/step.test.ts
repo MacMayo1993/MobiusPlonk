@@ -250,23 +250,36 @@ describe('workshop card upgrades', () => {
     expect(undone.cash).toBe(50);
     expect(undone.placements).toEqual(state.placements);
   });
-  it('levels a stamp separately from its peg, a relic, and the loaded disc', () => {
-    const base = clearedRoundOne();
+  it('upgrades the installed peg, gallery card and loaded disc while preserving their motifs', () => {
+    const base: RunState = {
+      ...clearedRoundOne(),
+      cash: 30,
+      loadedDisc: 'deadeye',
+      placements: [{ part: 'mint', pegId: 0 }],
+      stamps: [{ pegId: 0, stamp: 'euclidean', rank: 1 }],
+      relics: ['steadyHand'],
+      cardStamps: { steadyHand: 'surreal' },
+    };
+    for (const cmd of [
+      { type: 'upgradeCard', ability: 'euclidean', pegId: 0, rank: 1 },
+      { type: 'upgradeCard', ability: 'surreal', rank: 0 },
+      { type: 'upgradeCard', ability: 'flywheel', rank: 0 },
+    ] as const) {
+      const result = step(base, cmd);
+      expect(result.rejected).toBeTruthy();
+      expect(result.state).toBe(base);
+    }
     const bought = run(
-      {
-        ...base,
-        cash: 30,
-        loadedDisc: 'deadeye',
-        stamps: [{ pegId: 0, stamp: 'euclidean' }],
-        relics: ['steadyHand'],
-      },
-      { type: 'upgradeCard', ability: 'euclidean', pegId: 0, rank: 0 },
+      base,
+      { type: 'upgradeCard', ability: 'mint', pegId: 0, rank: 0 },
       { type: 'upgradeCard', ability: 'steadyHand', rank: 0 },
       { type: 'upgradeCard', ability: 'deadeye', rank: 0 },
     );
     const saved = decodeRun(encodeRun(bought))!;
-    expect(saved.cash).toBe(24);
-    expect(saved.stamps![0]!.rank).toBe(1);
+    expect(saved.cash).toBe(22);
+    expect(saved.placements[0]!.rank).toBe(1);
+    expect(saved.stamps).toEqual(base.stamps);
+    expect(saved.cardStamps).toEqual(base.cardStamps);
     expect(saved.relicRanks?.steadyHand).toBe(1);
     expect(saved.discRank).toBe(1);
     expect(run(saved, { type: 'leaveWorkshop' }, { type: 'launch', at: 500 }).discRank).toBe(0);

@@ -1,4 +1,11 @@
-import { ABILITIES, PLONK_RANK, upgradeText, type UpgradeTarget } from '../core/index.ts';
+import {
+  ABILITIES,
+  BRASS_COSTS,
+  runUpgradeCost,
+  PLONK_RANK,
+  upgradeText,
+  type UpgradeTarget,
+} from '../core/index.ts';
 import { button, el } from './dom.ts';
 import { itemArt } from './workshopArt.ts';
 
@@ -10,15 +17,13 @@ export interface ForgeView {
   readonly funds: number;
 }
 
-export function cardUpgrades(
+export function mintPegUpgrades(
   read: () => ForgeView,
-  costs: readonly number[],
-  mint: boolean,
   buy: (item: UpgradeChoice) => boolean,
 ): { body: HTMLElement; updateFunds(funds: number): void } {
   const body = el('div', 'modal-body card-forge');
   const select = el('select');
-  select.setAttribute('aria-label', mint ? 'Choose an installed Mint peg' : 'Choose a run card');
+  select.setAttribute('aria-label', 'Choose an installed Mint peg');
   const wallet = el('p', 'forge-wallet');
   const art = el('div', 'forge-art');
   const grade = el('strong');
@@ -27,11 +32,11 @@ export function cardUpgrades(
   const cap = el('p', 'item-description');
   const status = el('span');
   status.setAttribute('role', 'status');
-  const money = (n: number) => (mint ? `${n.toLocaleString('en-US')} brass` : `$${n}`);
+  const money = (n: number) => `${n.toLocaleString('en-US')} brass`;
   let selected: UpgradeChoice | undefined;
   const updateFunds = (funds: number) => {
     wallet.textContent = `${money(funds)} available`;
-    const price = selected && costs[selected.rank];
+    const price = selected && BRASS_COSTS[selected.rank];
     purchase.disabled = price === undefined || funds < price;
   };
   const purchase = button('Upgrade', 'btn btn-primary', () => {
@@ -50,7 +55,7 @@ export function cardUpgrades(
     selected = choices[select.selectedIndex];
     updateFunds(funds);
     if (!selected) {
-      grade.textContent = mint ? 'Install a peg to upgrade it.' : 'No cards to upgrade.';
+      grade.textContent = 'Install a peg to upgrade it.';
       art.replaceChildren();
       base.textContent = preview.textContent = cap.textContent = '';
       purchase.hidden = true;
@@ -65,7 +70,7 @@ export function cardUpgrades(
     preview.hidden = !step;
     preview.textContent = step ? `Next upgrade · ${step}` : '';
     cap.textContent = 'PLONK · ' + finish;
-    const price = costs[rank];
+    const price = BRASS_COSTS[rank];
     purchase.textContent =
       price === undefined
         ? 'Fully upgraded'
@@ -78,4 +83,65 @@ export function cardUpgrades(
   body.append(wallet, select, art, grade, base, preview, cap, purchase, status);
   draw();
   return { body, updateFunds };
+}
+
+export function runUpgradeList(
+  read: () => ForgeView,
+  buy: (item: UpgradeTarget) => boolean,
+): HTMLElement {
+  const body = el('div', 'modal-body run-upgrades');
+  const wallet = el('strong');
+  const list = el('ul');
+  list.setAttribute('aria-label', 'Installed pegs and active cards');
+  const status = el('div');
+  status.setAttribute('role', 'status');
+  body.append(wallet, list, status);
+
+  function draw(focusIndex?: number): void {
+    const { choices, funds } = read();
+    wallet.textContent = `$${funds} available`;
+    list.replaceChildren(
+      ...choices.map(({ ability, pegId, rank, location }, index) => {
+        const name = ABILITIES[ability].name;
+        const price = runUpgradeCost(ability, rank);
+        const row = el('li');
+        const info = el('div', 'run-upgrade-info');
+        const rankName = (r: number) => (r === PLONK_RANK ? 'PLÖNK' : `Rank ${r}`);
+        const progression =
+          price === undefined ? rankName(rank) : `${rankName(rank)} → ${rankName(rank + 1)}`;
+        info.append(el('strong', '', name), el('small', '', location), el('span', '', progression));
+        if (price !== undefined) {
+          const [gain, finish] = upgradeText(ability, rank);
+          info.append(el('span', '', gain || finish));
+        }
+        const purchase = button(
+          price === undefined ? 'Max rank' : `$${price}`,
+          'leaf-button',
+          () => {
+            const ok = buy({ ability, rank, ...(pegId === undefined ? {} : { pegId }) });
+            draw(index);
+            status.textContent = ok
+              ? `${name} upgraded to ${rankName(rank + 1)}.`
+              : 'Check the current rank and balance.';
+          },
+        );
+        purchase.setAttribute(
+          'aria-label',
+          `${name}, ${location}, ${progression}${price === undefined ? '' : `, upgrade for $${price}`}`,
+        );
+        purchase.disabled = price === undefined || funds < price;
+        row.tabIndex = -1;
+        row.append(itemArt(ability), info, purchase);
+        return row;
+      }),
+    );
+    if (!choices.length)
+      list.append(el('li', 'run-upgrade-empty', 'No installed pegs or active cards to upgrade.'));
+    if (focusIndex !== undefined) {
+      const row = list.children[focusIndex] as HTMLElement | undefined;
+      (row?.querySelector<HTMLElement>('button:enabled') ?? row)?.focus({ preventScroll: true });
+    }
+  }
+  draw();
+  return body;
 }

@@ -19,6 +19,12 @@ export interface UpgradeTarget {
   readonly pegId?: number;
   readonly rank: number;
 }
+export function runUpgradeCost(ability: Ability, rank: number): number | undefined {
+  if (Object.hasOwn(PARTS, ability)) return SHOP_UPGRADE_COSTS[rank];
+  if (Object.hasOwn(STAMPS, ability) || !hasRankBonus(ability)) return undefined;
+  return CASH_COSTS[rank];
+}
+
 export const validRank = (r: unknown): boolean =>
   r === undefined || (typeof r === 'number' && Number.isInteger(r) && r >= 0 && r <= PLONK_RANK);
 
