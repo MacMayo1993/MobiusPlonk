@@ -115,6 +115,8 @@ function fillCardFront(front: HTMLElement, model: FaceModel, priceBadge?: HTMLEl
   }
   const rarity = itemRarity(model.kind, model.id);
   const rarityBadge = el('span', `card-rarity rarity-${rarity}`, RARITY_LABEL[rarity]);
+  const caption = priceBadge ? el('span', 'leaf-caption') : rarityBadge;
+  if (priceBadge) caption.append(rarityBadge, priceBadge);
   if (isSavant) {
     const nameBlock = el('span', 'card-name');
     nameBlock.append(document.createTextNode(model.name));
@@ -126,47 +128,36 @@ function fillCardFront(front: HTMLElement, model: FaceModel, priceBadge?: HTMLEl
     if (model.shortPerk) {
       nameBlock.append(el('span', 'savant-perk item-description', model.shortPerk));
     }
-    front.append(
-      gloss,
-      ...(priceBadge ? [priceBadge] : []),
-      rarityBadge,
-      rail,
-      railMirror,
-      stage,
-      nameBlock,
-    );
+    front.append(gloss, caption, rail, railMirror, stage, nameBlock);
   } else {
-    front.append(
-      gloss,
-      ...(priceBadge ? [priceBadge] : []),
-      rarityBadge,
-      rail,
-      railMirror,
-      el('span', 'card-name', model.name),
-      stage,
-    );
+    front.append(gloss, caption, rail, railMirror, el('span', 'card-name', model.name), stage);
   }
 }
 
-/** A display copy of the workshop face for the cabinet slots and their inspection dialog. */
-export function relicShopFace(id: RelicId, stamp?: StampId): HTMLElement {
-  const def: RelicDef = RELICS[id];
-  const rarity = itemRarity('relic', id);
+/** The gallery and the round Shoppe print the same plate for a given card. */
+function plateFace(model: FaceModel, priceBadge?: HTMLElement): HTMLElement {
+  const rarity = itemRarity(model.kind, model.id);
+  const finish = model.edition ?? (model.kind === 'stamp' ? model.id : undefined);
   const card = el(
     'span',
-    `card card-relic is-plate rarity-${rarity}` +
-      (def.tier === 'savant' ? ' card-savant' : '') +
-      (stamp ? ` has-edition edition-${stamp}` : ''),
+    `card card-${model.kind} is-plate rarity-${rarity}` +
+      (model.tier === 'savant' ? ' card-savant' : '') +
+      (finish ? ` has-edition edition-${finish}` : ''),
   );
   const front = el('span', 'card-face card-front');
-  fillCardFront(front, {
+  fillCardFront(front, model, priceBadge);
+  card.append(front);
+  return card;
+}
+
+export function relicShopFace(id: RelicId, stamp?: StampId): HTMLElement {
+  const def: RelicDef = RELICS[id];
+  return plateFace({
     ...def,
     id,
     kind: 'relic',
     ...(stamp ? { edition: stamp, editionName: STAMPS[stamp].name } : {}),
   });
-  card.append(front);
-  return card;
 }
 
 /** The between-round leaf sits in the cabinet opening, over the live board. */
@@ -208,16 +199,19 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
 
   function offer(card: CardModel | null, take: () => void): HTMLElement {
     if (!card) return el('span', 'leaf-offer is-sold', 'Sold');
-    const { id, edition, editionName, name, price, available } = card;
+    const { id, editionName, name, price, available } = card;
     const rarity = itemRarity(card.kind, id);
     const kind = card.tier === 'savant' ? 'Savant' : KIND_LABEL[card.kind];
-    const finish = edition ?? (card.kind === 'stamp' ? id : undefined);
+    const frame = `gallery-plate leaf-frame rarity-${rarity}`;
     const cost = price ? money(price) : 'Free';
-    const tile = button('', 'leaf-offer', () => {
+    const tile = button('', 'leaf-offer ' + frame, () => {
       handlers.onFlip();
       const body = el('div', 'modal-body leaf-detail');
-      if (hasSavantProfile(id)) body.append(savantProfile(id));
-      else body.append(itemArt(id), el('p', '', card.summary));
+      const preview = el('span', frame + ' leaf-preview');
+      preview.setAttribute('aria-hidden', 'true');
+      preview.append(plateFace(card));
+      if (hasSavantProfile(id)) body.append(savantProfile(id, preview));
+      else body.append(preview, el('p', '', card.summary));
       body.prepend(
         el('small', '', [RARITY_LABEL[rarity], kind, editionName].filter(Boolean).join(' · ')),
       );
@@ -234,19 +228,11 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       const modal = modals.open({ title: name, body, className: 'modal-small leaf-dialog' });
     });
     tile.classList.toggle('is-unavailable', !available);
-    if (finish) tile.classList.add('is-plated', 'edition-' + finish);
     tile.setAttribute(
       'aria-label',
       [name, editionName, kind, cost, card.note].filter(Boolean).join(', '),
     );
-    const meta = el('span', 'leaf-offer-meta');
-    meta.append(
-      el('span', '', editionName ?? kind),
-      el('b', '', card.note === 'Taken' ? 'Taken' : cost),
-    );
-    const art = el('span', 'leaf-illustration');
-    art.append(itemArt(id));
-    tile.append(meta, art, el('strong', '', name));
+    tile.append(plateFace(card, el('b', 'leaf-price', card.note === 'Taken' ? 'Taken' : cost)));
     if (editionName) tile.title = editionName;
     return tile;
   }
