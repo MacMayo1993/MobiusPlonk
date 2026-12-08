@@ -642,7 +642,20 @@ export function createDirector(options: DirectorOptions): Director {
           }
           break;
         }
-        if (
+        if (event.relic === 'violetFusion') {
+          const pos =
+            discs.positionOf(event.discId)?.clone() ??
+            frame.toWorld(cabinet.width / 2, cabinet.launchY);
+          particles.burst({
+            at: pos,
+            colour: 0xb87cff,
+            count: 24,
+            speed: 1.4,
+            life: 0.5,
+            size: 0.05,
+          });
+          popups.word(pos, 'PURPLE PLONK!', 'popup-cross');
+        } else if (
           [
             'lookingGlass',
             'fullHouse',

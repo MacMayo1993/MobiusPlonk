@@ -236,6 +236,10 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
   } else if (id === 'groundingStrap') {
     hazards.set(pegAt(1, 3), 'rift');
     x = pegs[pegAt(1, 3)]!.x;
+  } else if (id === 'violetFusion') {
+    discs = 2;
+    crit = true;
+    relics = [id, 'solarInversion'];
   } else if (id === 'billiardResonance' || id === 'chorusEffect' || id === 'sympatheticBins') {
     discs = 3;
     relics = [id, 'solarInversion'];

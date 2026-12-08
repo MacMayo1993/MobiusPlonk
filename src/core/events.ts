@@ -270,6 +270,7 @@ export interface DiscTrack {
   readonly special?: DiscId;
   readonly marks?: readonly { tick: number; value: number }[];
   readonly groundedAt?: number;
+  readonly purpleAt?: number;
   readonly bankChanges?: readonly { tick: number; active: boolean }[];
   readonly discId: number;
   /** Tick of the first sample; sample i is at tick `startTick + i`. */

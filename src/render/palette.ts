@@ -184,6 +184,7 @@ export function mintTrailColour(finish: number | string | undefined): number | u
 }
 
 export function chipTrailColour(face: Face, finish: number | string | undefined): number {
+  if (finish === PURPLE_FINISH) return 0xb87cff;
   return mintTrailColour(finish) ?? FACE_GLOW[face];
 }
 
@@ -199,6 +200,19 @@ export const NEGADISC_FINISH: ChipFinish = {
   ring: ['#8b262f'],
   glow: 0.25,
   solid: '#0b0b0e',
+};
+
+/**
+ * A fused Purple PLONK (born when a blue and red PLONK collide under Violet Fusion): royal
+ * amethyst enamel on both faces behind an antique gold bezel with a luminous violet rim glow.
+ */
+export const PURPLE_FINISH = -3;
+export const PURPLE_DISC_FINISH: ChipFinish = {
+  metal: 0xd4ae62,
+  roughness: 0.24,
+  ring: ['#d6a6ff', '#a85cf5'],
+  glow: 0.55,
+  solid: '#6f3aa8',
 };
 
 /**

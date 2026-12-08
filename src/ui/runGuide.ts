@@ -45,7 +45,12 @@ export function roundClearPage(
 }
 
 /** The live cabinet becomes the illustration on the open page. */
-export function mountRunGuide(root: HTMLElement, board: HTMLElement, onMint: () => void) {
+export function mountRunGuide(
+  root: HTMLElement,
+  board: HTMLElement,
+  onMint: () => void,
+  onIndex?: () => void,
+) {
   const boardHome = document.createComment('cabinet position');
   board.after(boardHome);
   const rail = el('div', 'practice-rail');
@@ -133,7 +138,12 @@ export function mountRunGuide(root: HTMLElement, board: HTMLElement, onMint: () 
     advance();
   });
   const actions = el('div', 'run-guide-actions');
-  actions.append(back, next, button(tutorialLettering('Mint'), 'btn', onMint));
+  actions.append(
+    back,
+    next,
+    ...(onIndex ? [button(tutorialLettering('Index'), 'btn', onIndex)] : []),
+    button(tutorialLettering('Mint'), 'btn', onMint),
+  );
   folio.setAttribute('aria-live', 'polite');
   notes.setAttribute('aria-live', 'polite');
   panel.append(cover, runningHead, plate, leaves, actions);

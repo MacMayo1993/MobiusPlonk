@@ -214,7 +214,7 @@ describe('stamps in a drop', () => {
 describe('stamps in a run', () => {
   const workshop = (): RunState => {
     const won = step(
-      { ...startContract(5), stage: 3 as const, roundScore: 1_000_000 },
+      { ...startContract(6), stage: 3 as const, roundScore: 1_000_000 },
       { type: 'launch', at: 500 },
     );
     expect(won.state.phase).toBe('workshop');
