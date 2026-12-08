@@ -48,7 +48,9 @@ const busy: Omit<DropInput, 'seed' | 'x'> = {
   cabinet: STARTER_CABINET,
   placements: busyPlacements(STARTER_CABINET),
   // Keep the existing gallery order for this golden; new relics have their own scoring fixtures.
-  relics: RELIC_IDS.filter((id) => id !== 'rowLedger' && id !== 'columnLedger'),
+  relics: RELIC_IDS.filter(
+    (id) => id !== 'rowLedger' && id !== 'columnLedger' && id !== 'violetFusion',
+  ),
   roundRule: 'parityAudit',
   wallet: 7,
   roundsCleared: 3,

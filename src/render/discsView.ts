@@ -5,7 +5,14 @@ import type { ChipFinish } from './finishes.ts';
 import { SLAB_Z, type CabinetFrame } from './coords.ts';
 import { brassMaterial } from './materials.ts';
 import type { Prefs } from './prefs.ts';
-import { chipTrailColour, NEGA_FINISH, NEGADISC_FINISH, TIER_FINISHES } from './palette.ts';
+import {
+  chipTrailColour,
+  NEGA_FINISH,
+  NEGADISC_FINISH,
+  PURPLE_DISC_FINISH,
+  PURPLE_FINISH,
+  TIER_FINISHES,
+} from './palette.ts';
 import { chipFaceTexture, chipRimTexture, glowTexture } from './textures.ts';
 
 /** Height of a disc's centre above the board face, in world units. */
@@ -117,7 +124,12 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
       skins.set(key, skin);
       return skin;
     }
-    const def = key === NEGA_FINISH ? NEGADISC_FINISH : (TIER_FINISHES[key] ?? TIER_FINISHES[0]!);
+    const def =
+      key === NEGA_FINISH
+        ? NEGADISC_FINISH
+        : key === PURPLE_FINISH
+          ? PURPLE_DISC_FINISH
+          : (TIER_FINISHES[key] ?? TIER_FINISHES[0]!);
     const glow = new THREE.Color(def.ring[def.ring.length - 1]);
     const minted = TIER_FINISHES[key] ? key : undefined;
     const faceMaterial = (face: Face) =>

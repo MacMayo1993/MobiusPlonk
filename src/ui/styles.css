@@ -4902,7 +4902,8 @@ body[data-phase='workshop'] .bin-label {
   height: 100%;
 }
 
-.logo-chip-face.is-cobalt {
+.logo-chip-face.is-cobalt,
+.logo-chip-face.is-purple-front {
   transform: translateZ(1.5px);
 }
 
@@ -4911,8 +4912,32 @@ body[data-phase='workshop'] .bin-label {
   transform: translateZ(0);
 }
 
-.logo-chip-face.is-vermilion {
+.logo-chip-face.is-vermilion,
+.logo-chip-face.is-purple-back {
   transform: rotateY(180deg) translateZ(1.5px);
+}
+
+.logo-chip-face.is-cobalt,
+.logo-chip-face.is-vermilion,
+.logo-chip-face.is-purple-front,
+.logo-chip-face.is-purple-back {
+  transition: opacity 280ms ease;
+}
+
+.logo-chip-face.is-purple-front,
+.logo-chip-face.is-purple-back {
+  opacity: 0;
+}
+
+.logo-chip.is-purple .logo-chip-face.is-cobalt,
+.logo-chip.is-purple .logo-chip-face.is-vermilion {
+  opacity: 0;
+}
+
+.logo-chip.is-purple .logo-chip-face.is-purple-front,
+.logo-chip.is-purple .logo-chip-face.is-purple-back {
+  opacity: 1;
+  filter: drop-shadow(0 3px 8px rgb(164 96 245 / 0.6));
 }
 
 @keyframes logo-chip-spin {
@@ -11937,4 +11962,489 @@ button.ws-upg-art {
 :root[data-motion='reduced'] .vitrine-frame > .card,
 :root[data-motion='reduced'] .vitrine-chevron {
   transition: none;
+}
+
+/* ===============================================================================================
+ * Euclid's Elements of PLÖNK Geometry — Book Index & Full-Screen Avante Carde Shoppe Folios
+ * =============================================================================================== */
+
+/* Tutorial Book Index (full-screen aged parchment cover + clickable Table of Contents) */
+.run-guide.tut-book.is-index {
+  background-color: var(--folio-paper);
+  grid-template-areas:
+    'head'
+    'chapters'
+    'index'
+    'actions';
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.run-guide.tut-book.is-index > .tut-index-leaf {
+  position: relative;
+  z-index: 2;
+}
+.tut-index-leaf {
+  grid-area: index;
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(6px, 1.5vh, 14px) clamp(4px, 1vw, 12px) clamp(14px, 2.5vh, 24px);
+  scrollbar-color: rgb(94 73 48 / 0.45) transparent;
+}
+.tut-index-hero {
+  max-width: 56rem;
+  margin: 0 auto clamp(14px, 2.6vh, 24px);
+  padding-bottom: clamp(10px, 1.8vh, 18px);
+  border-bottom: 3px double rgb(65 56 40 / 0.55);
+  text-align: center;
+}
+.tut-index-hero::before {
+  content: '';
+  display: block;
+  width: min(86%, 22rem);
+  aspect-ratio: 6;
+  margin: 0 auto clamp(6px, 1.4vh, 14px);
+  background: var(--book-figures) center top / 100% 200% no-repeat;
+}
+.tut-index-title {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+  line-height: 1.08;
+}
+.tut-index-kicker {
+  font: 550 clamp(0.76rem, 1.5vw, 0.94rem)/1.2 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(65 56 40 / 0.78);
+}
+.tut-index-main {
+  font: italic 600 clamp(1.75rem, 4.4vw, 3rem)/1.06 var(--display);
+  color: var(--folio-ink);
+}
+.tut-index-compass {
+  width: clamp(82px, 14vmin, 144px);
+  margin: clamp(6px, 1.4vh, 14px) auto;
+  opacity: 0.85;
+}
+.tut-index-intro {
+  margin: 0 auto;
+  max-width: 48ch;
+  font-size: clamp(0.84rem, 1.6vw, 0.98rem);
+  color: rgb(40 37 30 / 0.8);
+}
+.tut-index-grid {
+  max-width: 60rem;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(285px, 100%), 1fr));
+  gap: clamp(12px, 2vw, 22px) clamp(18px, 3vw, 34px);
+}
+.tut-index-section {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.tut-index-chapter {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 2px 6px;
+  border: 0;
+  border-bottom: 1.5px solid rgb(65 56 40 / 0.55);
+  background: transparent;
+  color: var(--folio-ink);
+  font-family: var(--display);
+  text-align: left;
+  cursor: pointer;
+}
+.tut-index-chapter:hover {
+  color: #1f4f7f;
+  border-bottom-color: #1f4f7f;
+}
+.tut-index-chapter-label {
+  font: 650 clamp(0.95rem, 1.8vw, 1.12rem)/1.15 var(--display);
+  letter-spacing: 0.04em;
+}
+.tut-index-chapter-sub {
+  font: italic 500 0.82rem/1.1 var(--display);
+  color: rgb(65 56 40 / 0.72);
+}
+.tut-index-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.tut-index-entry {
+  display: grid;
+  grid-template-columns: auto auto minmax(12px, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 6px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--folio-ink);
+  font-family: var(--display);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+.tut-index-entry:hover {
+  background: rgb(94 73 48 / 0.1);
+  border-color: rgb(94 73 48 / 0.28);
+}
+.tut-index-plate {
+  font: 600 0.76rem/1 var(--display);
+  letter-spacing: 0.06em;
+  color: #963b22;
+  white-space: nowrap;
+}
+.tut-index-entry-title {
+  font: 550 0.92rem/1.2 var(--display);
+  color: var(--folio-ink);
+}
+.tut-index-dots {
+  border-bottom: 1px dotted rgb(65 56 40 / 0.4);
+  transform: translateY(-3px);
+}
+.tut-index-folio {
+  font: italic 500 0.78rem/1 var(--display);
+  color: rgb(65 56 40 / 0.72);
+  white-space: nowrap;
+}
+
+/* Full-screen Avante Carde Shoppe Book Folios (Book IV: Workshop · Book V: Mint Shoppe) */
+#app[data-phase='workshop'] .workshop.shop-book,
+.run-guide.shop-book {
+  --page-ink: #28251e;
+  --page-muted: #5b4d3e;
+  --page-rule: rgb(65 56 40 / 0.48);
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  background-color: var(--folio-paper);
+  background-image: none;
+  outline: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  display: grid;
+  grid-template-areas:
+    'head'
+    'chapters'
+    'folio'
+    'actions';
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: clamp(8px, 1.6vmin, 16px);
+  padding: calc(var(--folio-margin) + 14px) max(5vw, calc((100vw - 1140px) / 2));
+  color: var(--page-ink);
+  font-family: var(--display);
+  overflow: hidden;
+}
+#app[data-phase='workshop'] .workshop.shop-book[hidden],
+.run-guide.shop-book[hidden] {
+  display: none;
+}
+.run-guide.shop-book
+  > :is(.guide-running-head, .shop-book-index, .shop-book-folio, .shop-book-actions) {
+  position: relative;
+  z-index: 2;
+}
+.shop-book-index {
+  grid-area: chapters;
+  justify-content: center;
+}
+.shop-book-folio {
+  grid-area: folio;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: grid;
+  align-content: start;
+  gap: clamp(18px, 2.8vh, 28px);
+  padding: 4px clamp(4px, 1vw, 12px) clamp(18px, 3vh, 30px);
+  scrollbar-color: rgb(94 73 48 / 0.45) transparent;
+}
+.shop-book-masthead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px 20px;
+  padding-bottom: clamp(10px, 1.8vh, 16px);
+  border-bottom: 3px double var(--page-rule);
+}
+.shop-book-masthead::before {
+  content: '';
+  grid-column: 1 / -1;
+  display: block;
+  width: min(76%, 20rem);
+  aspect-ratio: 6;
+  margin: 0 auto 2px;
+  background: var(--book-figures) center bottom / 100% 200% no-repeat;
+}
+.shop-book .ws-sign {
+  margin: 0;
+  padding: 0;
+  color: var(--page-ink);
+  font: italic 600 clamp(1.55rem, 3.6vw, 2.45rem)/1.08 var(--display);
+  letter-spacing: -0.02em;
+  background: none;
+  box-shadow: none;
+}
+.shop-book .ws-level {
+  margin: 4px 0 0;
+  font: 600 clamp(0.84rem, 1.5vw, 0.98rem)/1.25 var(--display);
+  color: #963b22;
+  text-shadow: none;
+}
+.shop-book .ws-brief {
+  margin: 4px 0 0;
+  font: 500 clamp(0.82rem, 1.4vw, 0.94rem)/1.35 var(--display);
+  color: var(--page-muted);
+}
+.shop-book .ws-cash {
+  padding: 6px 12px;
+  border: solid var(--page-rule);
+  border-width: 1.5px 0;
+  border-radius: 0;
+  background: transparent;
+  color: #2d5230;
+  font: 700 clamp(1.15rem, 2.4vw, 1.55rem)/1.1 var(--display);
+}
+.shop-book-section {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  scroll-margin-top: 8px;
+}
+.shop-book .ws-bay-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding-bottom: 5px;
+  border-bottom: 1.5px solid var(--page-rule);
+  font: italic 600 clamp(1.05rem, 2vw, 1.32rem)/1.2 var(--display);
+  color: var(--page-ink);
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+.shop-book .ws-bay-label span {
+  font: 500 0.82rem/1.1 var(--display);
+  color: var(--page-muted);
+}
+.shop-book.ws-book .cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(148px, 100%), 1fr));
+  gap: 18px 14px;
+}
+.shop-book .ws-upgrade-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+  gap: 10px 16px;
+}
+.shop-book .ws-upg-card {
+  background: rgb(255 251 242 / 0.52);
+  border: 1px solid rgb(94 73 48 / 0.34);
+  color: var(--page-ink);
+  box-shadow: none;
+}
+.shop-book .ws-upg-name {
+  color: var(--page-ink);
+}
+.shop-book .ws-upg-rank {
+  color: #963b22;
+}
+.shop-book .ws-upg-gain {
+  color: var(--page-muted);
+}
+.shop-book .ws-upg-btn {
+  border-color: rgb(65 56 40 / 0.5);
+  color: var(--page-ink);
+  background: rgb(255 251 242 / 0.6);
+}
+.shop-book .ws-upg-btn:hover:not(:disabled) {
+  background: rgb(94 73 48 / 0.14);
+}
+.shop-book .shop-book-actions {
+  grid-area: actions;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--page-rule);
+  background: transparent;
+}
+.shop-book .shop-book-actions .btn {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid rgb(65 56 40 / 0.55);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--page-ink);
+  font: 600 clamp(0.82rem, 1.6vw, 0.94rem)/1.15 var(--display);
+  box-shadow: none;
+}
+.shop-book .shop-book-actions .btn:hover:not(:disabled) {
+  background: rgb(94 73 48 / 0.12);
+}
+.shop-book .shop-book-actions .btn-primary {
+  background: #28251e;
+  border-color: #28251e;
+  color: #f3ecd9;
+}
+.shop-book .shop-book-actions .btn-primary:hover:not(:disabled) {
+  background: #171511;
+}
+
+/* Book V · Mint Avante Carde Shoppe (parchment inline ledger styling) */
+.mint-shop-book .avant-treasury {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.mint-shop-book .avant-seal-ledger {
+  background: rgb(255 251 242 / 0.55);
+  border: 1px solid var(--page-rule);
+  border-radius: 3px;
+  padding: 6px 12px;
+  color: var(--page-ink);
+}
+.mint-shop-book .seal-wallet {
+  color: #2d5230;
+  font-family: var(--display);
+}
+.mint-shop-book .avant-seal-kicker,
+.mint-shop-book .avant-bay-note,
+.mint-shop-book .loadout-empty,
+.mint-shop-book .mint-upgrade-effect,
+.mint-shop-book .avant-finish-pigment,
+.mint-shop-book .pack-reveal-sub {
+  color: var(--page-muted);
+}
+.mint-shop-book .avant-level-pill {
+  background: rgb(40 37 30 / 0.1);
+  border: 1px solid var(--page-rule);
+  color: var(--page-ink);
+}
+.mint-shop-book .seal-anchor-meta {
+  color: #1f4f7f;
+}
+.mint-shop-book .avant-bay {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.mint-shop-book .avant-bay-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1.5px solid var(--page-rule);
+}
+.mint-shop-book .avant-bay-head .ws-bay-label {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.mint-shop-book .avant-salon {
+  display: grid;
+  gap: clamp(18px, 2.8vh, 28px);
+}
+.mint-shop-book .seal-counter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(18px, 2.8vh, 28px);
+}
+.mint-shop-book .pack-stand {
+  display: flex;
+  justify-content: center;
+  padding: 6px 0;
+}
+.mint-shop-book .loadout-chip {
+  background: rgb(255 251 242 / 0.62);
+  border: 1px solid rgb(94 73 48 / 0.36);
+  color: var(--page-ink);
+  box-shadow: none;
+}
+.mint-shop-book .loadout-name,
+.mint-shop-book .mint-upgrade-name,
+.mint-shop-book .avant-finish-name,
+.mint-shop-book .pack-reveal-title {
+  color: var(--page-ink);
+}
+.mint-shop-book .avant-patron {
+  background: rgb(255 251 242 / 0.56);
+  border: 1px solid rgb(94 73 48 / 0.34);
+  color: var(--page-ink);
+  box-shadow: none;
+}
+.mint-shop-book .avant-buy,
+.mint-shop-book .avant-finish-btn,
+.mint-shop-book .loadout-anchor,
+.mint-shop-book .pack-skip {
+  border: 1px solid rgb(65 56 40 / 0.55);
+  background: rgb(255 251 242 / 0.72);
+  color: var(--page-ink);
+  font-family: var(--display);
+  box-shadow: none;
+}
+.mint-shop-book .avant-buy:hover:not(:disabled),
+.mint-shop-book .avant-finish-btn:hover:not(:disabled),
+.mint-shop-book .loadout-anchor:hover:not(:disabled),
+.mint-shop-book .pack-skip:hover:not(:disabled) {
+  background: rgb(94 73 48 / 0.14);
+}
+.mint-shop-book .avant-finish-plaque {
+  background: rgb(255 251 242 / 0.56);
+  border: 1px solid rgb(94 73 48 / 0.34);
+  color: var(--page-ink);
+  box-shadow: none;
+}
+.mint-shop-book .avant-finish-plaque.is-equipped {
+  border-color: #2d5230;
+  background: rgb(45 82 48 / 0.08);
+}
+.mint-shop-book .pack-reveal {
+  padding: 8px 0 14px;
+}
+.mint-shop-book .avant-reveal-kicker {
+  color: #963b22;
+}
+@media (max-width: 720px) {
+  .shop-book-masthead {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .mint-shop-book .avant-treasury {
+    justify-content: flex-start;
+  }
 }

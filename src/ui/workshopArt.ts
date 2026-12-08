@@ -957,6 +957,16 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
     `<line x1="37" y1="35" x2="43" y2="41" stroke="${VERMILION}" stroke-width="1.8"/>` +
     head(43, 41, 1, 1, VERMILION),
 
+  // Cobalt and vermilion discs fusing into a glowing royal Purple PLONK at the center.
+  violetFusion: () =>
+    `<circle cx="13" cy="24" r="7.5" fill="${COBALT}" stroke="${INK}" stroke-width="1.1" opacity="0.88"/>` +
+    `<circle cx="35" cy="24" r="7.5" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1" opacity="0.88"/>` +
+    `<circle cx="24" cy="24" r="10.5" fill="#7c48b8" stroke="${GOLD}" stroke-width="2"/>` +
+    `<circle cx="24" cy="24" r="6.8" fill="none" stroke="#e4c6ff" stroke-width="1.1" stroke-dasharray="2.2 1.6"/>` +
+    `<circle cx="24" cy="24" r="2.2" fill="#f7f1e8"/>` +
+    `<rect x="19" y="21" width="1.7" height="6" rx="0.8" fill="#f7f1e8"/>` +
+    `<rect x="27.3" y="21" width="1.7" height="6" rx="0.8" fill="#f7f1e8"/>`,
+
   // Harmonic equilateral triangle of three active discs resonating inside concentric compass rings.
   chorusEffect: () =>
     compass(24, 24, 19, GOLD) +
