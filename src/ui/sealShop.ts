@@ -487,6 +487,9 @@ export function sealShop(
     counter.hidden = open;
     indexBar.hidden = open;
     packView.hidden = !open;
+    // The folio shows only the three curios while a pack is open.
+    folio.classList.toggle('is-revealing', open);
+    if (open) folio.scrollTop = 0;
     if (!pack) {
       renderedPackKey = '';
       return;

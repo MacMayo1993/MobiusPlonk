@@ -210,6 +210,8 @@ import { placementNote } from './placementNote.ts';
  * it, and the bank on screen counts it when the chip lands.
  */
 
+/** The title cabinet is shown 7% larger than its Mint-style fit. */
+const TITLE_BOARD_SCALE = 1.07;
 /** While the Mint is on screen, it saves the time this often, so a closed tab loses little. */
 const MINT_HEARTBEAT_S = 10;
 
@@ -1049,6 +1051,7 @@ function main(): void {
       guide ? 'game' : mode === 'menu' ? 'mint' : mode,
       shown ? (shown.workshop?.nextRound ?? shown.round) : 1,
     );
+    stage.setFrameScale(mode === 'menu' && !guide ? TITLE_BOARD_SCALE : 1);
     app.dataset.screen = mode;
     const betweenRounds = mode === 'game' && playing !== 'run' && shown?.phase === 'workshop';
     if (!betweenRounds) seeingBoard = false;

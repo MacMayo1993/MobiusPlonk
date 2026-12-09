@@ -221,7 +221,7 @@ function rulesSection(): HTMLElement {
   );
   item(
     'Workshop',
-    'After Closing, open the free Peg Pack and keep one of its three pegs. Spend up to two paid picks on a Relic Pack, a PLONK Pack or a single card; each pack shows three cards and you keep one. Rerolls restock the shelf and the packs and keep your remaining picks.',
+    'After Closing, open the free Peg Pack and keep one of its three pegs. Buy as many Relic Packs, PLONK Packs and single cards as your cash allows; each pack shows three cards and you keep one. A reroll restocks the shelf, the paid packs and the free Peg Pack.',
   );
   const keys = el('div', 'help-item');
   keys.append(el('h3', '', 'Keys'));

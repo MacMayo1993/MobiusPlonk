@@ -209,14 +209,14 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   const panel = el('section', 'run-guide shop-leaf');
   panel.hidden = true;
   panel.tabIndex = -1;
-  panel.setAttribute('aria-label', 'Avante Carde Shoppe');
+  panel.setAttribute('aria-label', 'Avante Garde Carde Shoppe');
 
   const head = el('header', 'leaf-head');
   const imprint = el('div', 'leaf-imprint');
   imprint.append(el('span', '', tutorialLettering('Euclid’s Elements')), el('span', '', 'Book IV'));
   const titleLine = el('div', 'leaf-line');
   const cash = el('strong', 'leaf-cash');
-  titleLine.append(el('h1', '', tutorialLettering('Avante Carde Shoppe')), cash);
+  titleLine.append(el('h1', '', tutorialLettering('Avante Garde Carde Shoppe')), cash);
   const round = el('p', 'leaf-round');
   const brief = el('p', 'leaf-brief');
   head.append(imprint, titleLine, round, brief);
@@ -465,7 +465,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       brief.textContent = next.brief;
       cash.textContent = money(next.cash);
       cash.setAttribute('aria-label', 'Cash ' + money(next.cash));
-      packs.note.textContent = next.draftTaken ? 'Peg claimed' : 'One Peg Pack free';
+      packs.note.textContent = next.draftTaken ? 'Reroll for a new free Peg Pack' : 'Peg Pack free';
       shop.note.textContent = [
         `Gallery ${next.ownedCards}/${next.gallerySlots}`,
         next.picksLeft === null ? '' : `${next.picksLeft} picks left`,

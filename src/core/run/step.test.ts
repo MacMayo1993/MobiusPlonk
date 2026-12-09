@@ -452,7 +452,7 @@ describe('Contract stages', () => {
     expect(next).toMatchObject({ round: 2, stage: 1, roundScore: 0, dropsLeft: 2 });
   });
 
-  it('carries paid picks across rerolls and reloads and charges for installation only on placement', () => {
+  it('counts purchases across rerolls and reloads, uncapped, and charges for installation only on placement', () => {
     const base = clearedRoundOne();
     const rich = { ...base, cash: 1000 };
     const before = run(rich, { type: 'buyPart' }, { type: 'cancelPlacement' });
@@ -461,7 +461,7 @@ describe('Contract stages', () => {
     expect(once.workshop!.purchases).toBe(1);
     const restored = decodeRun(encodeRun(once))!;
     const spent = run(restored, { type: 'buyRelic', index: 0 });
-    expect(step(spent, { type: 'buyStamp', index: 0 }).rejected).toBeDefined();
+    expect(step(spent, { type: 'buyStamp', index: 0 }).rejected).toBeUndefined();
     expect(run(spent, { type: 'pickDraft', index: 0 }).phase).toBe('placing');
     expect(run(spent, { type: 'undo' }).workshop!.purchases).toBe(1);
   });
@@ -551,7 +551,9 @@ describe('workshop', () => {
     const rerolled = run(bought, { type: 'reroll' });
     expect(rerolled.cash).toBe(bought.cash - ECONOMY.rerollCost);
     expect(rerolled.workshop!.shopRelics).not.toContain(relic);
-    expect(rerolled.workshop!.draft).toEqual(s.workshop!.draft);
+    // The free Peg Pack restocks with every reroll.
+    expect(rerolled.workshop!.draft).not.toEqual(s.workshop!.draft);
+    expect(rerolled.workshop!.draftTaken).toBe(false);
     const rerolledAgain = run(rerolled, { type: 'reroll' });
     expect(rerolledAgain.cash).toBe(rerolled.cash - (ECONOMY.rerollCost + 1));
     expect(step({ ...rerolled, cash: 3 }, { type: 'reroll' }).rejected).toBeDefined();
@@ -721,8 +723,9 @@ describe('unified shop purchases', () => {
     expect(withRelicAndDisc.workshop!.shopOffers![2]).toBeNull();
     expect(step(withRelicAndDisc, { type: 'buyShopOffer', index: 5 }).rejected).toBeDefined();
 
-    expect(step(withRelicAndDisc, { type: 'reroll' }).rejected).toBeDefined();
-    expect(step(withRelicAndDisc, { type: 'buyShopOffer', index: 3 }).rejected).toBeDefined();
+    // Purchases are uncapped: a third pick and a reroll are both allowed.
+    expect(step(withRelicAndDisc, { type: 'reroll' }).rejected).toBeUndefined();
+    expect(step(withRelicAndDisc, { type: 'buyShopOffer', index: 3 }).rejected).toBeUndefined();
     const stamped = run(
       run(withRelicAndDisc, { type: 'undo' }),
       { type: 'buyShopOffer', index: 3 },
