@@ -24,7 +24,7 @@
 
 ## 1. Core Physics: The Möbius Band & Polarity
 
-PLÖNK is a deterministic roguelike pachinko machine built on a non-orientable surface:
+PLÖNK uses a flat peg simulation and gives each disc an orientation. On the starter cabinet an ordinary rail exit preserves height, swaps sides, and flips the disc. With no other flips between crossings, one trip reverses its face and two restore it. The visible Möbius band illustrates this rule. The face determines both gravity and what a plain peg scores.
 
 - **Two faces, two gravities:** Every PLONK has a **blue** face (falls downward toward the bottom catchers) and a **red** face (rises upward toward the top catchers).
 - **Rail crossings:** Exiting through the left or right brass rail sends the PLONK riding around the twisted crystal Möbius band behind the glass. It re-enters on the opposite rail **flipped**, reversing its gravity and firing crossing bonuses.
