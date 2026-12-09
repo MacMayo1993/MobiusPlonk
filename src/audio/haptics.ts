@@ -38,6 +38,9 @@ export function createHaptics(cabinet: Cabinet, prefs: { readonly haptics: boole
           else if (event.stamp === 'renaissance' && event.cash > 0)
             pulse([9, 20, 9], PRIORITY.feature);
           else if (event.echoed || event.stamp === 'fractal') pulse([14, 26, 10], PRIORITY.feature);
+          else if (event.part && event.part !== 'blackHole')
+            // A special peg: a firm knock and a ringing after-buzz, above plain pegs.
+            pulse([24, 30, 12, 20, 8], PRIORITY.feature);
           else pulse(event.part ? 20 : 9, PRIORITY.peg);
           break;
         case 'fling':
