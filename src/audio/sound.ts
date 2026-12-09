@@ -111,6 +111,8 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
   let master: GainNode | null = null;
   let room: GainNode | null = null;
   let noiseBuffer: AudioBuffer | null = null;
+  /** Special-peg strikes so far this drop (reset at each launch). */
+  let specialChain = 0;
   const voiceEnds: number[] = [];
 
   const panFor = (x: number): number => Math.max(-0.8, Math.min(0.8, (x / cabinet.width) * 2 - 1));
@@ -231,6 +233,27 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
     tone(2093, { type: 'square', at: at + 0.06, duration: 0.18, gain: 0.05, pan, wet });
   };
 
+  /**
+   * A special peg's chime: a bright bell over the pluck, with a glassy shimmer above it. Each
+   * further special strike in the drop steps the bell up the scale, so a chain climbs.
+   */
+  const specialChime = (pegId: number, chain: number): void => {
+    const pan = panAt(pegId);
+    const degree = degreeOf(pegId) + 5 + Math.min(chain, 6);
+    bell(note(degree), pan, 0.085);
+    tone(note(degree + 5), { type: 'sine', at: 0.05, duration: 0.5, gain: 0.035, pan, wet: 0.6 });
+    noise({
+      filter: 'bandpass',
+      frequency: 5200,
+      sweepTo: 8200,
+      q: 6,
+      duration: 0.35,
+      gain: 0.05,
+      pan,
+      wet: 0.6,
+    });
+  };
+
   const arpeggio = (degrees: readonly number[], gap: number, gain: number, wet = 0.4): void => {
     degrees.forEach((degree, i) =>
       tone(note(degree), { type: 'triangle', at: i * gap, duration: 0.5, gain, wet }),
@@ -278,6 +301,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
     event(event) {
       switch (event.kind) {
         case 'launch':
+          specialChain = 0;
           noise({ filter: 'lowpass', frequency: 900, duration: 0.08, gain: 0.08, wet: 0.1 });
           tone(196, { type: 'sine', duration: 0.12, gain: 0.08, wet: 0.1 });
           if (event.dive) {
@@ -331,6 +355,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
             });
           } else {
             pluck(event.pegId, event.part ? 1.4 : 1, event.part !== null);
+            if (event.part) specialChime(event.pegId, specialChain++);
           }
           if (event.cash > 0) coin(0.03, panAt(event.pegId));
           break;
