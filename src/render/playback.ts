@@ -10,6 +10,7 @@ import {
   prepareTracks,
   sampleLanding,
   sampleTracks,
+  type LeadIn,
   type SettlingChip,
 } from './dropTracks.ts';
 import type { DiscState, DiscsView } from './discsView.ts';
@@ -31,8 +32,11 @@ export interface PlaybackHandlers {
 
 export interface Playback {
   trackOf(id: number): DropResult['tracks'][number] | undefined;
-  /** Play a drop; `finish` dresses every disc in it (a negadisc). */
-  start(result: DropResult, handlers: PlaybackHandlers, finish?: number): void;
+  /**
+   * Play a drop; `finish` dresses every disc in it (a negadisc). `leadUnits` lets top-launched
+   * PLONKS fall that far (cabinet units) from the drop track before tick 0.
+   */
+  start(result: DropResult, handlers: PlaybackHandlers, finish?: number, leadUnits?: number): void;
   /** Jump to the settled result: the outcome is already decided (GDD §3). */
   skip(): void;
   /** Sweep the chips this round's earlier drops left resting, and restart the id counter. */
@@ -60,6 +64,7 @@ export function createPlayback(
   let nextEvent = 0;
   let finishTick = 0;
   let speed = 1;
+  let lead: LeadIn | undefined;
   let tracks: ReturnType<typeof prepareTracks> = [];
   /** Chips landed by this round's earlier drops; they stay on the board until it is swept. */
   const resting: SettlingChip[] = [];
@@ -103,14 +108,14 @@ export function createPlayback(
 
   const draw = (tick = playhead): void => {
     const states: DiscState[] = [];
-    sampleTracks(tracks, tick, states);
+    sampleTracks(tracks, tick, states, undefined, lead);
     for (const chip of resting) states.push(sampleLanding(chip.landing, chip.age));
     discs.sync(states);
   };
 
   return {
     trackOf: (id) => tracks.find((t) => t.id === id)?.track,
-    start(next, nextHandlers, nextFinish) {
+    start(next, nextHandlers, nextFinish, leadUnits = 0) {
       result = next;
       handlers = nextHandlers;
       base = drop * DROP_STRIDE;
@@ -122,9 +127,15 @@ export function createPlayback(
         }
       }
       drop++;
-      playhead = 0;
       nextEvent = 0;
-      emitUntil(0);
+      // Free-fall time for the distance, a little quickened so the drop never drags.
+      const ticks =
+        leadUnits > 0
+          ? Math.round(0.75 * Math.sqrt((2 * leadUnits) / PHYSICS.gravity) * PHYSICS.tickHz)
+          : 0;
+      lead = ticks > 0 ? { units: leadUnits, ticks } : undefined;
+      playhead = -ticks;
+      if (ticks === 0) emitUntil(0);
       draw();
     },
     skip: () => end(true),

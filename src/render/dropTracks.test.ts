@@ -12,6 +12,7 @@ import { drawnDiscRadius } from './coords.ts';
 import type { DiscState } from './discsView.ts';
 import {
   SETTLE_TICKS,
+  leadInOffset,
   prepareTracks,
   sampleLanding,
   sampleTracks,
@@ -341,4 +342,20 @@ it('offsets both fusion parents and braids only the survivor through its first t
   states.length = 0;
   sampleTracks(tracks, third.tick, states);
   expect(states.some((s) => s.braided)).toBe(false);
+});
+
+describe('lead-in fall', () => {
+  const lead = { units: 230, ticks: 70 };
+  it('starts the full distance above the entry point and arrives on it', () => {
+    expect(leadInOffset(lead, 70, -38)).toBeCloseTo(-230);
+    expect(leadInOffset(lead, 0, -38)).toBeCloseTo(0);
+  });
+  it('only ever moves down', () => {
+    let last = -Infinity;
+    for (let before = 70; before >= 0; before--) {
+      const y = leadInOffset(lead, before, -38);
+      expect(y).toBeGreaterThanOrEqual(last - 1e-9);
+      last = y;
+    }
+  });
 });

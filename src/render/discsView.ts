@@ -208,6 +208,8 @@ export interface DiscState {
   readonly resting?: boolean;
   readonly braided?: boolean;
   readonly banked?: boolean;
+  /** World depth in front of the board face (a PLONK falling in over the gallery glass). */
+  readonly lift?: number;
 }
 
 export interface DiscsView {
@@ -445,7 +447,7 @@ export function createDiscsView(
           if (prefs.reducedMotion || entry.hidden) entry.object.rotation.y = entry.turns * Math.PI;
         }
         const surface = resting ? (restingZ.get(disc.id) ?? SLAB_Z) : 0;
-        const next = frame.toWorld(disc.x, disc.y, surface + DISC_Z);
+        const next = frame.toWorld(disc.x, disc.y, surface + DISC_Z + (disc.lift ?? 0));
         if (!entry.live || next.distanceTo(entry.last) > CUT) clearTrail(entry);
         else {
           if (resting || entry.resting) clearTrail(entry);

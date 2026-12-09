@@ -15,6 +15,10 @@ import { trackFinish } from './finishes.ts';
 export const SETTLE_TICKS = 84;
 /** Entry slide ticks as a chip drops through the top (or rises through the bottom) launch slit. */
 const ENTRY_TICKS = 16;
+/** World depth a lead-in PLONK keeps in front of the gallery glass (past the case front). */
+const LEAD_LIFT = 0.34;
+/** Cabinet units above the case rim over which it sinks back to the board face. */
+const LEAD_SINK = 24;
 
 const POCKET_GRAVITY = 1550;
 const FLOOR_RESTITUTION = 0.48;
@@ -246,14 +250,49 @@ export function offsetDiscIds(event: LedgerEvent, base: number): LedgerEvent {
 }
 
 /** Sample both live paths and the chips already resting in this drop's payout row. */
+/**
+ * A fall before the drop starts: top-launched PLONKS drop `units` from just under the drop track
+ * to the top slit over `ticks` (negative playhead), then hand over to the plunge. Presentation
+ * only: the simulation still starts at its launch point at tick 0.
+ */
+export interface LeadIn {
+  readonly units: number;
+  readonly ticks: number;
+}
+
+/** Where a lead-in fall is `before` ticks ahead of tick 0, relative to the entry point (≤ 0). */
+export function leadInOffset(lead: LeadIn, before: number, entryOffsetY: number): number {
+  const s = Math.max(0, Math.min(1, 1 - before / lead.ticks));
+  // Hermite: at rest at the top, arriving at the plunge's own opening speed.
+  const arrive = ((2 * -entryOffsetY) / ENTRY_TICKS) * lead.ticks;
+  const reach = lead.units * (3 * s * s - 2 * s * s * s) + arrive * (s * s * s - s * s);
+  return -(lead.units - reach);
+}
+
 export function sampleTracks(
   tracks: readonly DisplayTrack[],
   tick: number,
   out: DiscState[],
   ridingId?: number,
+  lead?: LeadIn,
 ): void {
   for (const { track, id, finish, entryOffsetY, landing, braidUntil } of tracks) {
     if (id === ridingId) continue;
+    if (tick < 0) {
+      // Only a top launch falls in from the drop track; the rest appear at tick 0 as before.
+      if (!lead || entryOffsetY >= 0 || track.startTick !== 0) continue;
+      const y = track.ys[0]! + entryOffsetY + leadInOffset(lead, -tick, entryOffsetY);
+      out.push({
+        id,
+        x: track.xs[0]!,
+        y,
+        // Over the gallery it falls in front of the glass, then sinks into the case at its rim.
+        lift: LEAD_LIFT * Math.max(0, Math.min(1, -y / LEAD_SINK)),
+        face: track.faces[0] === 1 ? 1 : 0,
+        ...(finish !== undefined ? { finish } : {}),
+      });
+      continue;
+    }
     if (landing && tick >= landing.tick) {
       out.push(sampleLanding(landing, tick - landing.tick));
       continue;

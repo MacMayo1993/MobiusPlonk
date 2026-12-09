@@ -1151,3 +1151,19 @@ fired (the part's own colour for a special peg, blue for seam words, gold for Cr
 Nega), the name in small capitals on paper, and an ink badge for the count ("Combo ×3", "×2")
 that punches when a chain bumps it. A sheen crosses the ribbon as it lands. Screenshot:
 `docs/screenshots/24-combo-ribbons.png`.
+
+### A PLONK falls in from the drop track
+
+A Contract drop used to appear just under the top bins and plunge a few units to the launch line,
+so a player barely saw it fall. Now a top-launched PLONK starts just under the drop track (or
+under the Skip bar and equation on a phone) and falls past the gallery and the top bins to the
+launch line before the drop's tick 0. The distance is measured on screen at each launch, capped
+at 420 cabinet units; the time is three quarters of free fall over that distance (about half a
+second on a phone), scaled by the speed setting. The curve starts at rest and arrives at the
+plunge's own speed, so there is no jolt at the slit, and the slit flashes as it arrives.
+
+Presentation only: the simulation still starts at its launch point at tick 0, ledger events wait
+for the fall, Skip ends it at once, and reduced motion turns it off. The Mint's chutes, practice
+shots and the Field Guide's demos keep their old entry. Over the gallery the PLONK is drawn in
+front of the 3D glass; the empty card slots are page elements over the board, so it shows through
+them, faintly dimmed. Screenshot: `docs/screenshots/25-drop-from-track.png` (slowed).
