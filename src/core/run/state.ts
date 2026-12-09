@@ -15,6 +15,7 @@ import {
 } from '../content/contract.ts';
 import type { DiscId } from '../content/discs.ts';
 import type { HazardId } from '../content/hazards.ts';
+import type { PaidPackKind } from '../content/packs.ts';
 import type { PartId } from '../content/parts.ts';
 import { RELICS, type CardStamps, type RelicId } from '../content/relics.ts';
 import type { StampId } from '../content/stamps.ts';
@@ -72,6 +73,16 @@ export type Pending =
       readonly shopIndex?: number;
     };
 
+/** A paid pack opened this restock: the cards it revealed, and whether one was kept or skipped. */
+export interface OpenedPack {
+  /** Relic ids for a Relic Pack, PLONK (disc) ids for a PLONK Pack. */
+  readonly cards: readonly string[];
+  readonly done: boolean;
+}
+
+/** Paid packs opened since the last restock; an absent pack is still on the shelf. */
+export type WorkshopPacks = Partial<Record<PaidPackKind, OpenedPack>>;
+
 /** What undo restores: everything a workshop action can change. */
 export interface WorkshopSnapshot {
   readonly discRank?: number;
@@ -90,6 +101,7 @@ export interface WorkshopSnapshot {
   readonly partsInstalled: number;
   readonly stamps?: readonly StampPlacement[];
   readonly shopStamps?: readonly StampId[];
+  readonly packs?: WorkshopPacks;
 }
 
 export interface Workshop {
@@ -107,6 +119,8 @@ export interface Workshop {
   readonly shopRelics: readonly RelicId[];
   readonly shopPart: PartId | null;
   readonly shopStamps?: readonly StampId[];
+  /** Relic and PLONK packs opened since the last restock (absent in older saves: none). */
+  readonly packs?: WorkshopPacks;
   readonly rerolls: number;
   readonly pending: Pending | null;
   readonly undo: readonly WorkshopSnapshot[];

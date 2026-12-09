@@ -221,7 +221,7 @@ function rulesSection(): HTMLElement {
   );
   item(
     'Workshop',
-    'After Closing, draft one free part and buy up to two items. Rerolls change the shelf and keep your remaining picks.',
+    'After Closing, open the free Peg Pack and keep one of its three pegs. Spend up to two paid picks on a Relic Pack, a PLONK Pack or a single card; each pack shows three cards and you keep one. Rerolls restock the shelf and the packs and keep your remaining picks.',
   );
   const keys = el('div', 'help-item');
   keys.append(el('h3', '', 'Keys'));
@@ -260,7 +260,7 @@ interface IndexEntry {
 
 function buildIndexCard(entry: IndexEntry, number: number): HTMLElement {
   const unlock = CARD_UNLOCKS[entry.id];
-  const card = el('article', `catalog-card rarity-${entry.rarity}`);
+  const card = el('article', `catalog-card kind-${entry.kind} rarity-${entry.rarity}`);
   if (entry.kind === 'part') card.dataset.part = entry.id;
   if (unlock.starter) card.classList.add('is-starter');
 

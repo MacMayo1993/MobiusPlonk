@@ -36,6 +36,18 @@ import {
   type ShopOffer,
   type StampId,
   type DropTally,
+  PACKS,
+  PAID_PACKS,
+  RARITY_LABEL,
+  itemRarity,
+  openPack,
+  packKeepBlock,
+  packRarityWeights,
+  RELIC_IDS,
+  SAVANT_IDS,
+  PART_IDS,
+  type CardRarity,
+  type PackKind,
 } from '../core/index.ts';
 import {
   HAZARD_COLORS,
@@ -49,7 +61,14 @@ import type { SocketMark } from '../render/cabinetView.ts';
 import { compactScore, money, score } from '../ui/dom.ts';
 import type { HudModel, RelicChip, RuleBadge } from '../ui/hud.ts';
 import type { EndModel, StatRow } from '../ui/screens.ts';
-import type { CardModel, PlacingModel, SocketOption, WorkshopModel } from '../ui/workshop.ts';
+import type {
+  CardModel,
+  PackModel,
+  PackOdds,
+  PlacingModel,
+  SocketOption,
+  WorkshopModel,
+} from '../ui/workshop.ts';
 import type { UpgradeChoice } from '../ui/cardUpgrades.ts';
 import type { Records } from './records.ts';
 
@@ -401,6 +420,66 @@ export function mintPlacingModel(
   };
 }
 
+/** A pack's printed odds: rarities with no card in its pool share out their weight. */
+function packOdds(kind: PackKind): PackOdds[] {
+  const weights = packRarityWeights(PACKS[kind].legendary);
+  const rarities: CardRarity[] =
+    kind === 'peg'
+      ? PART_IDS.map((id) => itemRarity('part', id))
+      : kind === 'plonk'
+        ? DISC_IDS.map((id) => itemRarity('disc', id))
+        : [...RELIC_IDS, ...SAVANT_IDS].map((id) => itemRarity('relic', id));
+  const present = (Object.keys(weights) as CardRarity[]).filter(
+    (r) => weights[r] > 0 && rarities.includes(r),
+  );
+  const total = present.reduce((sum, r) => sum + weights[r], 0);
+  return present.map((rarity) => ({
+    rarity,
+    label: RARITY_LABEL[rarity],
+    percent: Math.round((weights[rarity] * 100) / total),
+  }));
+}
+
+function packModels(run: RunState, shopping: boolean): PackModel[] {
+  const w = run.workshop!;
+  const noPicks = w.purchases === ECONOMY.paidPicks;
+  const peg: PackModel = {
+    kind: 'peg',
+    name: PACKS.peg.name,
+    price: 0,
+    cards: PACKS.peg.cards,
+    picks: PACKS.peg.picks,
+    available: shopping && !w.draftTaken,
+    opened: w.draftTaken,
+    ...(w.draftTaken ? { note: 'Claimed' } : !shopping ? { note: 'Placing…' } : {}),
+    odds: packOdds('peg'),
+  };
+  const paid = PAID_PACKS.map((kind): PackModel => {
+    const def = PACKS[kind];
+    const opened = w.packs?.[kind] !== undefined;
+    const note = opened
+      ? 'Opened'
+      : !shopping
+        ? 'Placing…'
+        : noPicks
+          ? 'No picks left'
+          : (packKeepBlock(run, kind) ??
+            (def.price > run.cash ? `Need ${money(def.price - run.cash)} more` : undefined));
+    return {
+      kind,
+      name: def.name,
+      price: def.price,
+      cards: def.cards,
+      picks: def.picks,
+      available: note === undefined,
+      opened,
+      ...(note !== undefined ? { note } : {}),
+      odds: packOdds(kind),
+    };
+  });
+  return [peg, ...paid];
+}
+
 export function workshopModel(
   cabinet: Cabinet,
   run: RunState,
@@ -481,14 +560,32 @@ export function workshopModel(
       id: part,
       name: stamp ? `${PARTS[part].name} · ${STAMPS[stamp].name}` : PARTS[part].name,
       colour: partSwatch(part),
-      priceLabel: price > 0 ? `${money(price)}, paid when placed` : 'Free draft pick',
+      priceLabel: price > 0 ? `${money(price)}, paid when placed` : 'Free from the Peg Pack',
       hint: baseHint + stampHint,
       sockets: socketOptions(cabinet, part, placements),
       selected,
     };
   }
   const rerollCost = ECONOMY.rerollCost + w.rerolls;
+  const openKind = openPack(w);
+  const opened = openKind ? w.packs![openKind]! : null;
+  const packCard = (id: string): CardModel => {
+    const card =
+      openKind === 'plonk'
+        ? discCard(id as DiscId, Number.MAX_SAFE_INTEGER, run.loadedDisc, shopping)
+        : relicCard(
+            id as RelicId,
+            Number.MAX_SAFE_INTEGER,
+            relicPurchaseBlock(run.relics, id as RelicId, run.cardStamps),
+          );
+    return { ...card, price: 0 };
+  };
   return {
+    packs: packModels(run, shopping),
+    openPack:
+      openKind && opened
+        ? { kind: openKind, name: PACKS[openKind].name, cards: opened.cards.map(packCard) }
+        : null,
     ownedCards: run.relics.length,
     gallerySlots: galleryCapacity(run.cardStamps),
     heading: next.endless ? next.name : `Level ${w.nextRound} - ${next.name}`,
@@ -508,7 +605,7 @@ export function workshopModel(
         : shop,
     rerollCost,
     picksLeft: w.purchases === undefined ? null : ECONOMY.paidPicks - w.purchases,
-    canReroll: shopping && run.cash >= rerollCost && w.purchases !== ECONOMY.paidPicks,
+    canReroll: shopping && !openKind && run.cash >= rerollCost && w.purchases !== ECONOMY.paidPicks,
     canUndo: shopping && w.undo.length > 0,
     startLabel: `${run.loadedDisc ? DISCS[run.loadedDisc].name + ' · ' : ''}Enter ${next.endless ? next.name : `Level ${w.nextRound}`}`,
     placing,
@@ -543,7 +640,7 @@ export function hintFor(run: RunState): string {
     return 'Relics act on every drop for the rest of the run. A Twisted Ribbon makes each crossing worth far more.';
   }
   if (run.placements.length <= 3) {
-    return 'Take the free draft part at every workshop: each part adds to every drop that touches it.';
+    return 'Open the free Peg Pack at every workshop: each peg adds to every drop that touches it.';
   }
   return 'Multiplier wins late rounds: Furnace Pegs and red hits build it, and Parity Amplifiers multiply it after a face change.';
 }

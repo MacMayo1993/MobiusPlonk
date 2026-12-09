@@ -1,0 +1,615 @@
+/* =========================================================================
+   Every dialog is a page of Oliver Byrne's Elements (design log 2026-12-09):
+   cream leaf, black ink, a woodcut headpiece, a blackletter title with its full stop,
+   small-caps rubrics and Byrne's four inks (red, blue, yellow, black) for meaning only.
+   Full-page books (.run-guide) already print this way; this sheet brings the dialogs
+   (pause, settings, records, card index, how to play, contract, end, confirm) onto the page.
+   ========================================================================= */
+:root {
+  --blackletter: 'UnifrakturMaguntia', 'Fraunces Variable', Georgia, serif;
+  --leaf: #ece3cd;
+  --leaf-2: #e2d6ba;
+  --leaf-ink: #26211b;
+  --leaf-ink-2: #5a4d3d;
+  --leaf-rule: rgb(52 43 32 / 0.62);
+  --leaf-hair: rgb(52 43 32 / 0.22);
+}
+
+.modal-scrim > .modal {
+  /* Dark-theme tokens re-pointed at paper, so everything built on them follows. */
+  --card: #e6dbc2;
+  --paper: var(--leaf);
+  --wall: #d9ccae;
+  --sunk: #ddd0b3;
+  --ink: var(--leaf-ink);
+  --ink-2: var(--leaf-ink-2);
+  --ink-3: #85765f;
+  --rule: var(--leaf-hair);
+  --rule-2: var(--leaf-rule);
+  --hair: var(--leaf-hair);
+  --hair-2: var(--leaf-rule);
+  --hover: #ddd0b2;
+  --gilt: var(--leaf-rule);
+  --gilt-faint: var(--leaf-hair);
+  --cobalt-ink: var(--byrne-blue);
+  --vermilion-ink: var(--byrne-red);
+  --green-deep: #3d6b2c;
+  --brass-deep: #7b5c22;
+  color-scheme: light;
+  position: relative;
+  color: var(--leaf-ink);
+  background:
+    radial-gradient(ellipse at center, transparent 55%, rgb(111 78 34 / 0.16)),
+    var(--leaf) url('./aged-leaf.jpg') center / cover;
+  border: 0;
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 1px #8a7354,
+    0 18px 48px rgb(20 12 4 / 0.5);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  font-family: var(--display);
+  padding-top: 0;
+}
+.modal-scrim > .modal::before,
+.modal-scrim > .modal::after {
+  display: none;
+}
+/* The double rule round the type area, as on every page of the book. */
+.modal-scrim > .modal {
+  outline: 3px double var(--leaf-rule);
+  outline-offset: -9px;
+}
+
+.book-headpiece {
+  flex: 0 0 100%;
+  height: 18px;
+  margin: 0 0 4px;
+  background: url('./headpiece.svg') center / auto 100% repeat-x;
+  border-block: 1px solid var(--leaf-ink);
+  opacity: 0.92;
+}
+
+.modal-scrim > .modal .modal-head {
+  flex-wrap: wrap;
+  row-gap: 6px;
+  border-bottom: 3px double var(--leaf-rule);
+  background: transparent;
+  padding-top: 18px;
+}
+.modal-scrim > .modal .modal-title {
+  flex: 1;
+}
+.modal-scrim > .modal .modal-title {
+  color: var(--leaf-ink);
+  font: 400 clamp(1.7rem, 7vw, 2.25rem) / 1.05 var(--blackletter);
+  letter-spacing: 0.01em;
+  text-shadow: none;
+  text-transform: none;
+}
+.modal-scrim > .modal .modal-title[data-stop]::after {
+  content: '.';
+}
+.modal-scrim > .modal .modal-close {
+  color: var(--leaf-ink);
+  background: transparent;
+  border: 1px solid var(--leaf-rule);
+  box-shadow: none;
+}
+.modal-scrim > .modal .modal-close .key-hint {
+  color: var(--leaf-ink-2);
+  border-color: var(--leaf-rule);
+  background: transparent;
+}
+
+/* Body type: Fraunces in ink, small-caps rubrics for section labels. */
+.modal-scrim > .modal :is(p, li, dd, dt, label, small, span, td, th) {
+  text-shadow: none;
+}
+.modal-scrim > .modal :is(h3, h4, legend, .settings-group-label, .pause-section-label) {
+  color: var(--leaf-ink);
+  font-family: var(--display);
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+  text-shadow: none;
+}
+
+/* Buttons: printed labels on the leaf, ink-filled for the primary action. */
+.modal-scrim > .modal .btn,
+.modal-scrim > .modal button.btn {
+  color: var(--leaf-ink);
+  background: rgb(248 240 222 / 0.7);
+  border: 1px solid var(--leaf-rule);
+  border-radius: 2px;
+  box-shadow: none;
+  text-shadow: none;
+  font-family: var(--display);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.modal-scrim > .modal .btn::before,
+.modal-scrim > .modal .btn::after {
+  display: none;
+}
+.modal-scrim > .modal .btn:hover:not(:disabled) {
+  background: #f3e8cf;
+  border-color: var(--leaf-ink);
+}
+.modal-scrim > .modal :is(.btn-primary, .pause-resume, .contract-btn-portal),
+.modal-scrim > .modal button:is(.btn-primary, .pause-resume, .contract-btn-portal) {
+  color: #f6edd9;
+  background: var(--leaf-ink);
+  border-color: var(--leaf-ink);
+  font-style: italic;
+}
+.modal-scrim > .modal :is(.btn-primary, .pause-resume, .contract-btn-portal):hover:not(:disabled) {
+  color: #fff6e2;
+  background: #3b332a;
+}
+.modal-scrim > .modal .btn-danger,
+.modal-scrim > .modal .pause-abandon {
+  color: var(--byrne-red);
+  background: transparent;
+  border-color: var(--byrne-red);
+}
+.modal-scrim > .modal :is(.pause-toggle.is-on, [aria-pressed='true']) {
+  color: var(--leaf-ink);
+  border-color: var(--leaf-ink);
+  box-shadow: inset 0 -3px 0 var(--byrne-blue);
+}
+.modal-scrim > .modal :is(.btn, button):focus-visible {
+  outline: 2px solid var(--byrne-blue);
+  outline-offset: 2px;
+}
+
+/* Disclosure rows, tabs and segmented controls. */
+.modal-scrim > .modal :is(details, summary, .pause-details, .run-details) {
+  color: var(--leaf-ink);
+  background: transparent;
+  border-color: var(--leaf-rule);
+}
+.modal-scrim > .modal [role='tablist'],
+.modal-scrim > .modal :is(.tabs, .index-tabs, .help-tabs) {
+  border-bottom: 1px solid var(--leaf-rule);
+  background: transparent;
+}
+.modal-scrim > .modal [role='tab'] {
+  color: var(--leaf-ink-2);
+  background: transparent;
+  border: 0;
+  font-family: var(--display);
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  box-shadow: none;
+}
+.modal-scrim > .modal [role='tab'][aria-selected='true'] {
+  color: var(--leaf-ink);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--byrne-red);
+}
+.modal-scrim > .modal :is([role='radiogroup'], .segmented, .seg) {
+  background: transparent;
+  border: 1px solid var(--leaf-rule);
+  border-radius: 2px;
+}
+.modal-scrim
+  > .modal
+  :is([role='radiogroup'], .segmented, .seg)
+  :is(button, label, [role='radio']) {
+  color: var(--leaf-ink-2);
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+.modal-scrim > .modal [role='radio'][aria-checked='true'],
+.modal-scrim > .modal :is(.segmented, .seg) :is(.is-active, [aria-pressed='true']) {
+  color: #f6edd9;
+  background: var(--leaf-ink);
+}
+
+/* Switches: an ink track; on is Byrne blue. */
+.modal-scrim > .modal [role='switch'],
+.modal-scrim > .modal :is(.switch, .toggle) {
+  background: #cdbf9f;
+  border: 1px solid var(--leaf-rule);
+  box-shadow: none;
+}
+.modal-scrim > .modal [role='switch'][aria-checked='true'],
+.modal-scrim > .modal :is(.switch, .toggle).is-on {
+  background: var(--byrne-blue);
+  border-color: var(--leaf-ink);
+}
+.modal-scrim > .modal input[type='range'] {
+  accent-color: var(--byrne-blue);
+}
+
+/* Data cells (records, run details): ruled ledger boxes instead of dark tiles. */
+.modal-scrim > .modal :is(.stat, .stat-cell, .record, .records-grid > *, .pause-info, .run-info) {
+  color: var(--leaf-ink);
+  background: rgb(248 240 222 / 0.5);
+  border: 1px solid var(--leaf-hair);
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+/* Card Index: paper catalogue cards; the art stage carries the card's type colour. */
+.modal-scrim > .modal .catalog-card {
+  color: var(--leaf-ink);
+  background: rgb(250 243 228 / 0.82);
+  border: 1px solid var(--leaf-ink);
+  border-radius: 2px;
+  box-shadow: 0 2px 0 var(--type-deep, #8a7354);
+}
+.modal-scrim > .modal .catalog-card .catalog-art-stage {
+  background:
+    radial-gradient(circle at 50% 50%, var(--byrne-paper) 0 34%, transparent 35%),
+    var(--type-fill, var(--leaf-2));
+  border: 1px solid var(--leaf-ink);
+  border-radius: 2px;
+}
+.modal-scrim > .modal .catalog-card .catalog-kind {
+  color: var(--type-ink, var(--leaf-ink));
+  text-shadow: none;
+  font-family: var(--display);
+  font-variant: small-caps;
+  letter-spacing: 0.1em;
+}
+.modal-scrim
+  > .modal
+  .catalog-card
+  :is(.catalog-name, .catalog-desc, .catalog-req-text, .catalog-num) {
+  color: var(--leaf-ink);
+}
+.modal-scrim > .modal .catalog-card .catalog-price {
+  color: #2f5a2a;
+}
+.modal-scrim > .modal .catalog-card .catalog-rarity {
+  color: var(--leaf-ink);
+  background: transparent;
+  border: 0;
+  font-family: var(--display);
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+}
+.modal-scrim > .modal .catalog-card .catalog-rarity::before {
+  content: '';
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.4em;
+  transform: rotate(45deg);
+  background: var(--gem-common);
+  box-shadow: 0 0 0 1px var(--leaf-ink);
+}
+.modal-scrim > .modal .catalog-rarity.rarity-uncommon::before {
+  background: var(--gem-uncommon);
+}
+.modal-scrim > .modal .catalog-rarity.rarity-rare::before {
+  background: var(--gem-rare);
+}
+.modal-scrim > .modal .catalog-rarity.rarity-epic::before {
+  background: var(--gem-epic);
+}
+.modal-scrim > .modal .catalog-rarity.rarity-legendary::before {
+  background: var(--gem-legendary);
+}
+.modal-scrim > .modal .catalog-card.rarity-rare {
+  outline: 3px double var(--leaf-ink);
+  outline-offset: 2px;
+}
+.modal-scrim > .modal .catalog-card:is(.rarity-epic, .rarity-legendary) {
+  outline: 3px double #8f6312;
+  outline-offset: 2px;
+}
+.modal-scrim > .modal :is(.catalog-badge, .chip, .pill, .filter-chip) {
+  color: var(--leaf-ink);
+  background: transparent;
+  border: 1px solid var(--leaf-rule);
+  box-shadow: none;
+}
+.modal-scrim > .modal :is(.chip, .pill, .filter-chip):is(.is-active, [aria-pressed='true']) {
+  color: #f6edd9;
+  background: var(--leaf-ink);
+}
+
+/* Scrollbars and anything else drawn on the old dark glass. */
+.modal-scrim > .modal * {
+  scrollbar-color: var(--leaf-rule) transparent;
+}
+
+/* =========================================================================
+   Section openers: the start of each index section and each tutorial plate prints like the
+   first page of Book I: headpiece, blackletter title, small-caps book and proposition lines,
+   then the statement in italic beside a woodcut initial.
+   ========================================================================= */
+.book-opener {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin: 0 0 6px;
+  text-align: center;
+  color: var(--folio-ink, var(--leaf-ink));
+}
+.book-opener::before {
+  content: '';
+  justify-self: stretch;
+  height: 16px;
+  margin-bottom: 6px;
+  background: url('./headpiece.svg') center / auto 100% repeat-x;
+  border-block: 1px solid currentColor;
+}
+.book-opener-title {
+  font: 400 clamp(1.6rem, 4.4vmin, 2.4rem) / 1 var(--blackletter);
+}
+.book-opener-book,
+.book-opener-prop {
+  font: 500 clamp(0.72rem, 1.6vmin, 0.88rem) / 1.3 var(--display);
+  letter-spacing: 0.14em;
+}
+.book-opener-prop {
+  letter-spacing: 0.1em;
+}
+
+/* The plate's statement: italic, opened with a woodcut initial in a black block. */
+.tut-book-heading {
+  font-style: italic;
+  font-weight: 500;
+}
+.tut-book-heading::first-letter {
+  float: left;
+  margin: 0.06em 0.14em 0 0;
+  padding: 0.02em 0.12em 0.04em;
+  color: #f4ead3;
+  background: radial-gradient(circle at 20% 20%, transparent 0 1.5px, transparent 1.5px), #2d2721;
+  outline: 1px solid #2d2721;
+  outline-offset: 2px;
+  font: normal 400 2.35em / 1 var(--blackletter);
+}
+
+/* Index sections: each chapter opens on a little headpiece with its title in blackletter. */
+.tut-index-section::before {
+  content: '';
+  height: 12px;
+  background: url('./headpiece.svg') center / auto 100% repeat-x;
+  border-block: 1px solid currentColor;
+  opacity: 0.85;
+}
+.tut-index-chapter {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  border-bottom: 3px double rgb(65 56 40 / 0.55);
+}
+.tut-index-chapter-sub {
+  order: 0;
+  font: 400 clamp(1.3rem, 3.4vmin, 1.7rem) / 1 var(--blackletter);
+  color: var(--folio-ink, var(--leaf-ink));
+}
+.tut-index-chapter-sub::after {
+  content: '.';
+}
+.tut-index-chapter-label {
+  order: 1;
+  font: 500 0.78rem / 1.2 var(--display);
+  letter-spacing: 0.16em;
+}
+
+/* Shoppe and Mint page section heads share the rubric. */
+.shop-leaf .leaf-shelf h2 {
+  font-style: normal;
+  letter-spacing: 0.06em;
+}
+
+/* Switches on the leaf: an ink track that fills Byrne blue when on. */
+.modal-scrim > .modal .switch {
+  background: #d6c8a8;
+  border: 1px solid var(--leaf-ink);
+}
+.modal-scrim > .modal .switch::after {
+  background: #f8f0dc;
+  box-shadow: 0 0 0 1px var(--leaf-ink);
+}
+.modal-scrim > .modal .switch:checked {
+  background: var(--byrne-blue);
+}
+.modal-scrim > .modal .end-detail,
+.modal-scrim > .modal .pause .end-detail {
+  color: var(--leaf-ink);
+  background: transparent;
+  border: 0;
+  border-block: 1px solid var(--leaf-rule);
+  border-radius: 0;
+  font: 500 0.8rem / 1.4 var(--display);
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+.modal-scrim > .modal .pause-toggle-val {
+  color: var(--leaf-ink-2);
+  background: transparent;
+  font-family: var(--mono);
+}
+.modal-scrim > .modal .pause-toggle.is-on .pause-toggle-val {
+  color: var(--byrne-blue);
+  background: transparent;
+}
+.modal-scrim > .modal .pause-details,
+.modal-scrim > .modal .pause-details summary {
+  color: var(--leaf-ink);
+  background: transparent;
+  border-color: var(--leaf-rule);
+  border-radius: 2px;
+  box-shadow: none;
+  font-family: var(--display);
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+}
+.modal-scrim > .modal .pause-details .stat,
+.modal-scrim > .modal .pause-details dd {
+  color: var(--leaf-ink);
+  background: transparent;
+}
+.modal-scrim > .modal [role='tablist'] {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.modal-scrim > .modal [role='tab'] {
+  flex: none;
+  white-space: nowrap;
+}
+.modal-scrim > .modal .tab-list {
+  display: flex;
+  gap: 2px 14px;
+  padding-inline: 2px;
+}
+
+/* Starting a run: the wordmark set in black ink on the leaf instead of ivory in low sun. */
+.modal-scrim > .modal .contract-stage .logo-letter,
+.modal-scrim > .modal .contract-stage .logo-letter.is-back {
+  color: var(--leaf-ink);
+  text-shadow: none;
+}
+
+/* The Mint's Upgrades drawer is a slip of the same leaf. */
+.mint-drawer {
+  color: var(--leaf-ink);
+  text-shadow: none;
+  background:
+    radial-gradient(ellipse at center, transparent 55%, rgb(111 78 34 / 0.16)),
+    var(--leaf) url('./aged-leaf.jpg') center / cover;
+  border: 0;
+  border-radius: 2px;
+  outline: 3px double var(--leaf-rule);
+  outline-offset: -7px;
+  box-shadow:
+    0 0 0 1px #8a7354,
+    0 14px 36px rgb(20 12 4 / 0.45);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.mint-drawer-title {
+  color: var(--leaf-ink);
+  text-shadow: none;
+  font: 400 1.6rem / 1.05 var(--blackletter);
+}
+.mint-drawer-title::after {
+  content: '.';
+}
+.mint-drawer .modal-close {
+  color: var(--leaf-ink);
+  background: transparent;
+  border: 1px solid var(--leaf-rule);
+}
+.mint-drawer > .btn-wide {
+  color: #f6edd9;
+  background: var(--leaf-ink);
+  border: 1px solid var(--leaf-ink);
+  border-radius: 2px;
+  font-family: var(--display);
+  font-style: italic;
+  letter-spacing: 0.08em;
+}
+.mint-upgrade {
+  background: rgb(248 240 222 / 0.55);
+  border: 1px solid var(--leaf-hair);
+  border-radius: 2px;
+  box-shadow: none;
+}
+.mint-upgrade-name {
+  color: var(--leaf-ink);
+  font-family: var(--display);
+}
+.mint-upgrade-level {
+  color: var(--byrne-blue);
+}
+.mint-upgrade-effect {
+  color: var(--leaf-ink-2);
+  font-family: var(--display);
+  font-style: italic;
+}
+.mint-upgrade[data-offer='locked'] .mint-upgrade-name {
+  color: rgb(38 33 27 / 0.5);
+}
+.mint-upgrade-buy[data-offer='max'],
+.mint-upgrade-buy:disabled {
+  color: rgb(38 33 27 / 0.55);
+  background: transparent;
+  border: 1px solid var(--leaf-hair);
+}
+.mint-upgrade-buy[data-offer='buy'] {
+  color: #f6edd9;
+  background: var(--leaf-ink);
+  border: 1px solid var(--leaf-ink);
+  box-shadow: none;
+}
+.mint-upgrade-buy[data-offer='buy']:hover {
+  background: #3b332a;
+  box-shadow: none;
+}
+
+/* The Mint's seal-bought Peg Pack wears the same Byrne wrapper as the run's Peg Pack. */
+.booster-pack.byrne-booster {
+  display: block;
+  width: min(176px, 46vw);
+  min-height: 0;
+  aspect-ratio: 100 / 160;
+  margin: 10px auto 22px;
+  padding: 0;
+  overflow: visible;
+  color: var(--byrne-paper);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 4px 3px rgb(40 26 12 / 0.38));
+}
+.booster-pack.byrne-booster::before,
+.booster-pack.byrne-booster::after {
+  display: none;
+}
+.booster-pack.byrne-booster:hover:not(:disabled) {
+  box-shadow: none;
+  filter: drop-shadow(0 7px 5px rgb(40 26 12 / 0.42));
+}
+.byrne-booster .booster-crest {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+.byrne-booster .booster-crest svg {
+  width: 100%;
+  height: 100%;
+  filter: none;
+}
+.byrne-booster :is(.booster-badge, .booster-title, .booster-sub, .booster-price) {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+  text-shadow: none;
+}
+.byrne-booster .booster-badge {
+  top: -9px;
+  color: var(--byrne-black);
+  background: var(--byrne-paper);
+  border: 1px solid var(--byrne-black);
+  border-radius: 2px;
+}
+.byrne-booster .booster-title {
+  top: 69%;
+  color: var(--byrne-paper);
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+}
+.byrne-booster .booster-sub {
+  top: 81%;
+  color: var(--byrne-paper);
+  font: italic 500 0.68rem / 1 var(--display);
+}
+.byrne-booster .booster-price {
+  top: calc(100% + 4px);
+}

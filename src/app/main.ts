@@ -137,11 +137,13 @@ import { tutorialBody, type TutorialBookHandle } from '../ui/tutorial.ts';
 import '@fontsource-variable/fraunces/full.css';
 import '@fontsource-variable/fraunces/full-italic.css';
 import '@fontsource/fondamento/latin-400-italic.css';
+import '@fontsource/unifrakturmaguntia/latin-400.css';
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/archivo/wght-italic.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
 import '../ui/styles.css';
 import '../ui/shopLeaf.css';
+import '../ui/bookPages.css';
 import { relicShopFace, mountWorkshop } from '../ui/workshop.ts';
 import { savantProfile } from '../ui/savantProfile.ts';
 import { hasSavantProfile } from '../ui/workshopArt.ts';
@@ -754,6 +756,9 @@ function main(): void {
   setupDock.append(setupTitle, setupHint, setupActions);
   const workshop = mountWorkshop(modals, {
     onDraft: (index) => command({ type: 'pickDraft', index }, 'click'),
+    onPack: (pack) => command({ type: 'buyPack', pack }, 'buy'),
+    onPickPack: (pack, index) => command({ type: 'pickPack', pack, index }, 'buy'),
+    onSkipPack: (pack) => command({ type: 'skipPack', pack }, 'click'),
     onShop: (index) => {
       const w = shown?.workshop;
       if (!w) return;

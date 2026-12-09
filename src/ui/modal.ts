@@ -88,10 +88,15 @@ export function createModalHost(root: HTMLElement): ModalHost {
         dialog.setAttribute('aria-label', options.title);
       } else {
         const heading = el('h2', 'modal-title', options.title);
+        // The book closes each title with a full stop unless it already ends in one.
+        if (!/[.?!…]$/.test(options.title)) heading.dataset.stop = '';
         heading.id = `modal-${Math.random().toString(36).slice(2)}`;
         dialog.setAttribute('aria-labelledby', heading.id);
         const head = el('header', 'modal-head');
-        head.append(heading);
+        // Each dialog opens as a page of the Elements: a woodcut headpiece over its title.
+        const headpiece = el('div', 'book-headpiece');
+        headpiece.setAttribute('aria-hidden', 'true');
+        head.append(headpiece, heading);
         if (options.dismissable !== false) {
           const x = button('', 'modal-close', () => close(modal));
           x.setAttribute('aria-label', 'Close');

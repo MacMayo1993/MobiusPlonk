@@ -306,6 +306,12 @@ export function decodeRun(text: string): RunState | null {
         (o.kind === 'relic' && isRelic(o.relic)) ||
         (o.kind === 'disc' && isDisc(o.disc)) ||
         (o.kind === 'stamp' && isStamp(o.stamp))));
+  const openedOk = (pack: unknown, cardOk: (id: unknown) => boolean): boolean =>
+    pack === undefined ||
+    (isRecord(pack) && typeof pack.done === 'boolean' && everyIs(pack.cards, cardOk));
+  const packsOk = (packs: unknown): boolean =>
+    packs === undefined ||
+    (isRecord(packs) && openedOk(packs.relic, isRelic) && openedOk(packs.plonk, isDisc));
   const pending = workshop.pending;
   const pendingOk =
     pending === null ||
@@ -331,7 +337,8 @@ export function decodeRun(text: string): RunState | null {
     (snapshot.shopOffers === undefined || everyIs(snapshot.shopOffers, offerOk)) &&
     everyIs(snapshot.shopRelics, isRelic) &&
     (snapshot.shopPart === null || isPart(snapshot.shopPart)) &&
-    isCount(snapshot.partsInstalled);
+    isCount(snapshot.partsInstalled) &&
+    packsOk(snapshot.packs);
   const ok =
     isCount(workshop.nextRound) &&
     isCount(workshop.pay) &&
@@ -343,6 +350,7 @@ export function decodeRun(text: string): RunState | null {
     everyIs(workshop.shopRelics, isRelic) &&
     (workshop.shopPart === null || isPart(workshop.shopPart)) &&
     (workshop.shopStamps === undefined || everyIs(workshop.shopStamps, isStamp)) &&
+    packsOk(workshop.packs) &&
     pendingOk &&
     everyIs(workshop.undo, snapshotOk);
   if (!ok) return null;

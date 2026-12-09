@@ -10,6 +10,7 @@ import {
 } from '../meta/mint.ts';
 import { button, el } from './dom.ts';
 import { tutorialLettering } from './narration.ts';
+import { packArt } from './packArt.ts';
 import { itemArt } from './workshopArt.ts';
 
 /** Attach subtle 3D gallery-card tilt and specular glint tracking on pointer hover. */
@@ -183,14 +184,14 @@ export function sealShop(
     el('span', 'avant-bay-note', 'Unseal 1 of 3 Curios'),
   );
   const packArea = el('div', 'pack-stand');
-  const packCard = button('', 'booster-pack', () => {
+  const packCard = button('', 'booster-pack byrne-booster', () => {
     if (purchase({ type: 'openPack' })) update();
   });
   attachTilt(packCard, 12);
   const packBadge = el('span', 'booster-badge', 'Curated · 1 of 3');
   const packCrest = el('span', 'booster-crest');
   packCrest.setAttribute('aria-hidden', 'true');
-  packCrest.innerHTML = SHOPPE_ART.folioCrest;
+  packCrest.append(packArt('peg'));
   const packTitle = el('strong', 'booster-title', 'Peg Pack');
   const packSub = el(
     'span',

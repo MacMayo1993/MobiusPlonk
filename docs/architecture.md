@@ -109,6 +109,7 @@ All gameplay randomness comes from streams derived from the Contract seed and a 
 | practice    | `(seed, 'practice', round, shotIndex)`  | Free practice shots and placement previews (GDD §3)   |
 | draft       | `(seed, 'draft', round)`                | The three draft offers                                |
 | shop        | `(seed, 'shop', round, rerollIndex)`    | Shop stock and rerolls                                |
+| pack        | `(seed, 'pack', kind, round, rerolls)`  | The three cards a Relic or PLONK Pack reveals         |
 | calibration | `(blueprintHash, 'calibration', trial)` | Night Mint's 24 trials                                |
 | mint        | `(mintSeed, 'mint', dropNumber)`        | Every Mint drop (its own seed, kept in the Mint save) |
 | calibration | `(mintSeed, 'calibration', chute, n)`   | The Mint's 400 sample drops for brass earned away     |

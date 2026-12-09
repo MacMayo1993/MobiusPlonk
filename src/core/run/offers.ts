@@ -8,6 +8,8 @@ import { DISCS, DISC_IDS } from '../content/discs.ts';
 import { PARTS, PART_IDS, RARITY_WEIGHTS, type PartId } from '../content/parts.ts';
 import { RELICS, RELIC_IDS, SAVANT_IDS, type RelicId } from '../content/relics.ts';
 import { SHOP_STAMPS, PEG_STAMP_IDS, STAMPS, STAMP_IDS, type StampId } from '../content/stamps.ts';
+import { PACKS, PACK_ODDS, type PaidPackKind } from '../content/packs.ts';
+import { itemRarity, type CardRarity } from '../content/rarity.ts';
 import { createRng, deriveSeed, type Rng } from '../rng.ts';
 import { roundInfo, type Placement, type ShopOffer } from './state.ts';
 
@@ -29,16 +31,67 @@ function weightedPick(rng: Rng, parts: readonly PartId[]): PartId {
   return parts[parts.length - 1]!;
 }
 
-/** Every part in a rarity-weighted order: commoner parts tend to come first. */
-function weightedOrder(rng: Rng): PartId[] {
-  const left = [...PART_IDS];
-  const order: PartId[] = [];
-  while (left.length > 0) {
-    const part = weightedPick(rng, left);
-    order.push(part);
-    left.splice(left.indexOf(part), 1);
+/** Percent weight of each rarity in a pack; a Savant share comes out of Common. */
+export function packRarityWeights(legendary: number): Readonly<Record<CardRarity, number>> {
+  return { ...PACK_ODDS, common: PACK_ODDS.common - legendary, legendary };
+}
+
+/**
+ * Cards in pack order: each draw rolls a rarity from the pack odds (rarities with nothing left
+ * share out their weight), then takes a card of that rarity uniformly.
+ */
+function packOrder<T>(
+  rng: Rng,
+  pool: readonly T[],
+  rarityOf: (id: T) => CardRarity,
+  legendary: number,
+  count = pool.length,
+): T[] {
+  const weights = packRarityWeights(legendary);
+  const left = [...pool];
+  const order: T[] = [];
+  while (left.length > 0 && order.length < count) {
+    const present = (Object.keys(weights) as CardRarity[]).filter(
+      (r) => weights[r] > 0 && left.some((id) => rarityOf(id) === r),
+    );
+    if (present.length === 0) break;
+    const total = present.reduce((sum, r) => sum + weights[r], 0);
+    let roll = rng.next() * total;
+    let rarity = present[present.length - 1]!;
+    for (const r of present) {
+      roll -= weights[r];
+      if (roll < 0) {
+        rarity = r;
+        break;
+      }
+    }
+    const bucket = left.filter((id) => rarityOf(id) === rarity);
+    const card = bucket[Math.floor(rng.next() * bucket.length)]!;
+    order.push(card);
+    left.splice(left.indexOf(card), 1);
   }
   return order;
+}
+
+const partRarity = (part: PartId): CardRarity => itemRarity('part', part);
+
+/**
+ * The cards a paid pack reveals: relics not already owned (Savants at the pack's Legendary
+ * share) or PLONKS. Drawn from its own stream, so buying a pack never moves the shop or a drop.
+ */
+export function packCards(
+  seed: number,
+  pack: PaidPackKind,
+  nextRound: number,
+  rerolls: number,
+  owned: readonly RelicId[],
+): string[] {
+  const rng = createRng(deriveSeed(seed, 'pack', pack, nextRound, rerolls));
+  const def = PACKS[pack];
+  if (pack === 'plonk')
+    return packOrder(rng, DISC_IDS, (id) => itemRarity('disc', id), 0, def.cards);
+  const pool = [...RELIC_IDS, ...SAVANT_IDS].filter((id) => !owned.includes(id));
+  return packOrder(rng, pool, (id) => itemRarity('relic', id), def.legendary, def.cards);
 }
 
 /**
@@ -95,7 +148,7 @@ export function shopOfferPrice(offer: ShopOffer): number {
 }
 
 /**
- * Three distinct parts, by rarity. The first standard workshop always offers a routing part, and the one
+ * The free Peg Pack: three distinct parts, by pack odds. The first standard workshop always offers a routing part, and the one
  * before the audit round offers physical routing if the board has none (GDD §5).
  */
 export function draftOffers(
@@ -103,7 +156,12 @@ export function draftOffers(
   nextRound: number,
   placements: readonly Placement[],
 ): PartId[] {
-  const pool = weightedOrder(createRng(deriveSeed(seed, 'draft', nextRound)));
+  const pool = packOrder(
+    createRng(deriveSeed(seed, 'draft', nextRound)),
+    PART_IDS,
+    partRarity,
+    PACKS.peg.legendary,
+  );
   const picks = pool.slice(0, ECONOMY.draftChoices);
   const guarantee = (list: readonly PartId[]): void => {
     if (picks.some(isIn(list))) return;
