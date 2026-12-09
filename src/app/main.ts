@@ -2377,8 +2377,9 @@ function main(): void {
     const run = controller.start(contractSeed());
     if (switchBoard('contract-new', run.cabinetId)) return;
     startGame(run, true);
-    revealParts();
-    if (!localStorage.getItem('plonk.tutorialSeen')) openTutorial();
+    // The Field Guide's demos borrow the board, so a first-time player sees the reveal after it.
+    if (!localStorage.getItem('plonk.tutorialSeen')) openTutorial(revealParts);
+    else revealParts();
   }
 
   /** The board opens plain; then each special peg pops into its socket, top row first. */
@@ -2394,6 +2395,11 @@ function main(): void {
     const next = () => {
       if (generation !== owner || partReveal !== reveal) {
         if (partReveal === reveal) partReveal = null;
+        return;
+      }
+      // The Field Guide owns the board while it is open: wait, without redrawing the run.
+      if (tutDemo) {
+        window.setTimeout(next, PART_REVEAL_STEP_MS);
         return;
       }
       const pegId = order[index++]!;
@@ -2788,7 +2794,8 @@ function main(): void {
     });
   }
 
-  function openTutorial(): void {
+  /** Open the Field Guide; `onClosed` runs once its board has been handed back. */
+  function openTutorial(onClosed?: () => void): void {
     if (tutDemo) return;
     localStorage.setItem('plonk.tutorialSeen', '1');
     const state = {
@@ -2845,6 +2852,8 @@ function main(): void {
         stampsKey = '';
         memoryKey = '';
         socketsKey = '';
+        // Before the redraw, so a reveal starting here never flashes the full board first.
+        onClosed?.();
         render();
       },
     });

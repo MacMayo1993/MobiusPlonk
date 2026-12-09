@@ -8,7 +8,7 @@ two disagree.
 
 ### PLÖNK on the cover starts a new game; special pegs arrive last
 
-Choosing PLÖNK on the opening cover starts a fresh game straight away (asking first if it would replace a saved one), instead of going through the Mint. A new game opens on the plain board; once the round banner clears, each special peg pops into its socket in order with a flash and a placing click (1.6 s, then 0.35 s apart). A board reload carries this through the `contract-new` boot entry. Launching completes the reveal first, so a drop is never simulated against a special peg still drawn as plain. The three cover destinations are large touch tiles (PLÖNK red, Mint blue, Shoppe yellow), each with a Byrne mark and a line on what it is.
+Choosing PLÖNK on the opening cover starts a fresh game straight away (asking first if it would replace a saved one), instead of going through the Mint. A new game opens on the plain board; once the round banner clears, each special peg pops into its socket in order with a flash and a placing click (1.6 s, then 0.35 s apart). A board reload carries this through the `contract-new` boot entry. Launching completes the reveal first, so a drop is never simulated against a special peg still drawn as plain. For a first-time player the Field Guide opens first and the reveal starts when it closes; if the Guide is opened mid-reveal, the reveal waits while it owns the board. The three cover destinations are large touch tiles (PLÖNK red, Mint blue, Shoppe yellow), each with a Byrne mark and a line on what it is.
 
 ### Rarity glow on card plates
 
