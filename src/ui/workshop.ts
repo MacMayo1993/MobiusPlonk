@@ -103,6 +103,7 @@ export interface WorkshopModel {
 
 export interface WorkshopHandlers {
   onDraft(index: number): void;
+  onDelivery(): void;
   /** Open a pack: the Peg Pack shows the draft; a paid pack is bought and revealed. */
   onPack(kind: PaidPackKind): void;
   onPickPack(kind: PaidPackKind, index: number): void;
@@ -124,7 +125,7 @@ export interface WorkshopHandlers {
 export interface WorkshopPanel {
   readonly panel: HTMLElement;
   readonly placeBar: HTMLElement;
-  update(model: WorkshopModel): void;
+  update(model: WorkshopModel, deliveryAvailable: boolean): void;
   updatePlacing(placing: PlacingModel): void;
 }
 
@@ -244,6 +245,8 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     renderOffers();
   });
   shop.note.before(more);
+  const delivery = button('Trade free pack for Mint part', 'leaf-button', handlers.onDelivery);
+  packs.note.before(delivery);
 
   function offer(card: CardModel | null, take: () => void, keepLabel?: string): HTMLElement {
     if (!card) return el('span', 'leaf-offer is-sold', 'Sold');
@@ -459,7 +462,8 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     panel,
     placeBar,
     updatePlacing,
-    update(next) {
+    update(next, deliveryAvailable) {
+      delivery.hidden = !deliveryAvailable;
       if (model?.heading !== next.heading) salePage = 0;
       model = next;
       round.textContent = next.heading;

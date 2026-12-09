@@ -6,7 +6,7 @@ import {
   type MintState,
   type MintStepResult,
 } from '../meta/mint.ts';
-import { readText, writeText, writeChargedStart } from '../platform/storage.ts';
+import { readText, writeText, writeMintAndRun } from '../platform/storage.ts';
 import { MINT_SAVE_KEY as SAVE_KEY } from './saveRecovery.ts';
 
 /**
@@ -17,7 +17,7 @@ export interface MintController {
   /** The committed Mint (ahead of the screen while chips are in the air). */
   state(): MintState;
   refresh(): string | undefined;
-  startCharged(run: string, expectedRun: string | null): boolean;
+  issueInvention(run: string, expectedRun: string | null, pegId: number, opening: boolean): boolean;
   dispatch(command: MintCommand): MintStepResult;
 }
 
@@ -54,10 +54,12 @@ export function createMintController(newSeed: () => number, persistOnOpen = true
   return {
     state: () => current,
     refresh,
-    startCharged(run, expectedRun) {
-      const next = mintStep(current, { type: 'consumeRunCharges' }).state;
+    issueInvention(run, expectedRun, pegId, opening) {
+      const result = mintStep(current, { type: 'issueInvention', pegId, opening });
+      if (result.rejected) return false;
+      const next = result.state;
       const text = encodeMint(next);
-      if (!writeChargedStart(text, run, savedText, expectedRun)) return false;
+      if (!writeMintAndRun(text, run, savedText, expectedRun)) return false;
       savedText = text;
       current = next;
       return true;

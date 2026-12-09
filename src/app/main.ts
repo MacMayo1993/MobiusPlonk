@@ -47,6 +47,7 @@ import {
   STAMPS,
   START_TALLY,
   ROUNDS,
+  startContract,
   STARTER_CABINET,
   cabinetById,
   TIERS,
@@ -148,6 +149,8 @@ import { savantProfile } from '../ui/savantProfile.ts';
 import { hasSavantProfile } from '../ui/workshopArt.ts';
 import { itemArt } from '../ui/workshopArt.ts';
 import { relicLabel } from '../ui/relicLabel.ts';
+import { inventions, canTradeDraft } from '../meta/inventions.ts';
+import { chooseInvention } from '../ui/inventionPicker.ts';
 import { createController } from './controller.ts';
 import {
   describe,
@@ -650,7 +653,7 @@ function main(): void {
         )?.rank ?? 0;
       const tag =
         mintRuns !== undefined
-          ? `${mintRuns} ${mintRuns === 1 ? 'run' : 'runs'}`
+          ? `${mintRuns} ${mintRuns === 1 ? 'use' : 'uses'}`
           : def.rarity === 'rare'
             ? 'Rare'
             : def.rarity === 'uncommon'
@@ -760,6 +763,21 @@ function main(): void {
   setupActions.append(shopButton, setupNext);
   setupDock.append(setupTitle, setupHint, setupActions);
   const workshop = mountWorkshop(modals, {
+    onDelivery: async () => {
+      const run = shown;
+      if (!run || !canTradeDraft(run)) return;
+      try {
+        const error = mint.refresh();
+        if (error) throw Error(error);
+        const pick = await chooseInvention(modals, mint.state(), run, true);
+        if (!pick || shown !== run) return;
+        shown = controller.deliver(pick);
+        sound.cue('place');
+        render();
+      } catch (e) {
+        announcer.toast(e instanceof Error ? e.message : 'Could not collect the delivery.');
+      }
+    },
     onDraft: (index) => command({ type: 'pickDraft', index }, 'click'),
     onPack: (pack) => command({ type: 'buyPack', pack }, 'buy'),
     onPickPack: (pack, index) => command({ type: 'pickPack', pack, index }, 'buy'),
@@ -1122,7 +1140,13 @@ function main(): void {
     if (run.workshop && (shopOpen || phase === 'placing')) {
       const model = workshopModel(cabinet, run, placementMap(run.placements), selectedSocket);
       if (model.placing) workshop.updatePlacing(model.placing);
-      else workshop.update(model);
+      else
+        workshop.update(
+          model,
+          canTradeDraft(run) &&
+            mint.state().cabinetId === run.cabinetId &&
+            inventions(mint.state(), run.mintOpening).length > 0,
+        );
     }
     aim.update({
       chute: 0,
@@ -2416,10 +2440,23 @@ function main(): void {
     startNewOnMintBoard();
   }
 
-  function startNewOnMintBoard(): void {
+  async function startNewOnMintBoard(): Promise<void> {
     let run: RunState;
     try {
-      run = controller.start(contractSeed());
+      const error = mint.refresh();
+      if (error) throw Error(error);
+      const state = mint.state();
+      const seed = contractSeed();
+      const starter = startContract(seed, cabinetById(state.cabinetId));
+      const pick = inventions(state).length
+        ? await chooseInvention(modals, state, starter, false)
+        : null;
+      if (pick === undefined) {
+        if (mode === 'menu') showMenu();
+        else if (shown?.phase === 'lost' || shown?.phase === 'won') openEnd();
+        return;
+      }
+      run = controller.start(seed, pick ?? undefined);
     } catch (error) {
       enterMint();
       announcer.toast(error instanceof Error ? error.message : 'Could not start the Contract.');
@@ -2522,7 +2559,7 @@ function main(): void {
         ? home && part
           ? 'Permanent'
           : null
-        : `${runs} ${runs === 1 ? 'run' : 'runs'} left`,
+        : `${runs} ${runs === 1 ? 'use' : 'uses'} left`,
     ]
       .filter(Boolean)
       .join(' · ');
@@ -2670,7 +2707,7 @@ function main(): void {
         const life =
           p.runsLeft === undefined
             ? 'Permanent'
-            : `${p.runsLeft} ${p.runsLeft === 1 ? 'run' : 'runs'} left`;
+            : `${p.runsLeft} ${p.runsLeft === 1 ? 'use' : 'uses'} left`;
         return [
           { ability: p.part, pegId: p.pegId, rank: p.rank ?? 0, location: location + ' · ' + life },
         ];

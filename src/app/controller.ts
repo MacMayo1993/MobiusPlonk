@@ -1,5 +1,4 @@
 import {
-  cabinetById,
   decodeRun,
   decodeRewardEarned,
   encodeRun,
@@ -9,6 +8,7 @@ import {
   type RunState,
   type StepResult,
 } from '../core/index.ts';
+import { startWithInvention, tradeDraft, type InventionPick } from '../meta/inventions.ts';
 import { readText, writeText } from '../platform/storage.ts';
 import type { MintController } from './mintController.ts';
 import { RUN_SAVE_KEY as SAVE_KEY } from './saveRecovery.ts';
@@ -23,7 +23,8 @@ export interface Controller {
   /** The committed run (ahead of the screen while a drop plays back). */
   run(): RunState | null;
   savedRun(): RunState | null;
-  start(seed: number): RunState;
+  start(seed: number, pick?: InventionPick): RunState;
+  deliver(pick: InventionPick): RunState;
   /** Continue the saved Contract, if there is one this version can read. */
   resume(): RunState | null;
   dispatch(command: Command): StepResult & {
@@ -88,7 +89,7 @@ export function createController(mint: MintController, reconcileOnOpen = true): 
     run: () => current,
     savedRun,
     syncRewards: refresh,
-    start(seed) {
+    start(seed, pick) {
       refresh();
       // Older versions could bank a clear whose Contract write failed. A fresh run earns
       // from the already-paid total, even if that older Contract save is behind.
@@ -96,11 +97,10 @@ export function createController(mint: MintController, reconcileOnOpen = true): 
       legacyBrass = Math.max(legacyBrass, mint.state().contractBrass);
       const error = mint.refresh();
       if (error) throw new Error(error);
-      const { cabinetId, placements } = mint.state();
-      const run = startContract(seed, cabinetById(cabinetId), placements);
-      if (placements.some((peg) => peg.runsLeft !== undefined)) {
+      const run = startWithInvention(seed, mint.state(), pick);
+      if (pick) {
         const text = encodeRun(run, legacyBrass, earned);
-        if (!mint.startCharged(text, savedText))
+        if (!mint.issueInvention(text, savedText, pick.source, true))
           throw new Error('Could not save the new Contract and its peg charges. Please try again.');
         savedText = sessionText = text;
       } else {
@@ -110,6 +110,18 @@ export function createController(mint: MintController, reconcileOnOpen = true): 
       records = startedContract(records);
       saveRecords(records);
       return current;
+    },
+    deliver(pick) {
+      if (!current || readText(SAVE_KEY) !== savedText) throw Error('Reopen the current Contract.');
+      const error = mint.refresh();
+      if (error) throw Error(error);
+      const run = tradeDraft(current, mint.state(), pick);
+      const text = encodeRun(run, legacyBrass, earned);
+      if (!mint.issueInvention(text, savedText, pick.source, false))
+        throw Error('Could not save the delivery. Your free pack and charge are still available.');
+      savedText = sessionText = text;
+      current = run;
+      return run;
     },
     resume() {
       refresh();

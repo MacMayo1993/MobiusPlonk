@@ -4,6 +4,7 @@
  */
 
 import {
+  socketsFor,
   validRank,
   buildPegs,
   isFacing,
@@ -11,13 +12,14 @@ import {
   PARTS,
   RULES_VERSION,
   TIERS,
+  type Cabinet,
   type PartId,
 } from '../core/index.ts';
-import { SEAL_SHOP, type MintState } from './mint.ts';
+import { SEAL_SHOP, type MintPlacement, type MintState } from './mint.ts';
 import { savedCabinet } from '../core/save/cabinet.ts';
 import { migrateLegacyCardRanks } from '../core/save/cardRanks.ts';
 
-export const MINT_SCHEMA = 1;
+export const MINT_SCHEMA = 2;
 
 export function encodeMint(mint: MintState): string {
   return JSON.stringify({ schema: MINT_SCHEMA, rulesVersion: RULES_VERSION, mint });
@@ -56,7 +58,8 @@ export function decodeMint(text: string): MintState | null {
   } catch {
     return null;
   }
-  if (!isRecord(file) || file.schema !== MINT_SCHEMA || !isRecord(file.mint)) return null;
+  if (!isRecord(file) || (file.schema !== 1 && file.schema !== MINT_SCHEMA) || !isRecord(file.mint))
+    return null;
   const mint: Record<string, unknown> = { ...LATER_FIELDS, ...file.mint };
   if (file.rulesVersion === '0.25.0') migrateLegacyCardRanks(mint);
   const cabinet = savedCabinet(mint.cabinetId, file.rulesVersion);
@@ -123,6 +126,8 @@ export function decodeMint(text: string): MintState | null {
         p.pegId < pegCount &&
         isPart(p.part) &&
         validRank(p.rank) &&
+        (p.starter === undefined || (p.starter === true && p.runsLeft === undefined)) &&
+        (p.onLoan === undefined || p.onLoan === true) &&
         (p.facing === undefined || isFacing(p.facing)) &&
         (p.runsLeft === undefined ||
           (isCount(p.runsLeft) && p.runsLeft >= 1 && p.runsLeft <= SEAL_SHOP.partRuns)),
@@ -149,5 +154,23 @@ export function decodeMint(text: string): MintState | null {
   const statKeys = ['drops', 'bestDrop', 'merges', 'crossings', 'topTier'];
   if (!isRecord(stats) || !statKeys.every((key) => isCount(stats[key]))) return null;
   if (stats.lastDrop !== undefined && !isCount(stats.lastDrop)) return null;
-  return mint as unknown as MintState;
+  const state = mint as unknown as MintState;
+  return file.schema === 1
+    ? { ...state, placements: migrateStarterIdentity(state, cabinet) }
+    : state;
+}
+
+/** Old saves lack provenance. If a spent anchor could belong to a stock design, keep it selectable. */
+function migrateStarterIdentity(state: MintState, cabinet: Cabinet): MintPlacement[] {
+  const stockDesigns = new Set(cabinet.starterParts.map((p) => p.part));
+  const accountedAnchors = state.placements.filter(
+    (p) =>
+      p.runsLeft === undefined &&
+      !stockDesigns.has(p.part) &&
+      socketsFor(cabinet, p.part, p.pegId)?.[0] === p.pegId,
+  ).length;
+  if (state.anchorsUsed > accountedAnchors) return [...state.placements];
+  return state.placements.map((p) =>
+    p.runsLeft === undefined && stockDesigns.has(p.part) ? { ...p, starter: true } : p,
+  );
 }

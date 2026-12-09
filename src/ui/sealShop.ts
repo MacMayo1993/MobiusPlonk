@@ -166,7 +166,7 @@ export function sealShop(
   const loadoutHead = el('div', 'avant-bay-head');
   loadoutHead.append(
     el('h2', 'seal-section-label ws-bay-label', tutorialLettering('I · Mint Board Exhibition')),
-    el('span', 'avant-bay-note', 'Carried into every PLÖNK RUN'),
+    el('span', 'avant-bay-note', 'Choose one invention per opening'),
   );
   const loadoutStrip = el('div', 'loadout-strip');
   loadoutSection.append(loadoutHead, loadoutStrip);
@@ -196,7 +196,7 @@ export function sealShop(
   const packSub = el(
     'span',
     'booster-sub item-description',
-    `All ${Object.keys(PARTS).length} parts · 5 runs`,
+    `All ${Object.keys(PARTS).length} parts · 5 uses`,
   );
   const packPrice = el('span', 'booster-price', `${SEAL_SHOP.packPrice} seals`);
   packCard.append(packBadge, packCrest, packTitle, packSub, packPrice);
@@ -388,11 +388,7 @@ export function sealShop(
   packHead.append(
     el('span', 'avant-reveal-kicker', 'Avante Carde Folio'),
     el('strong', 'pack-reveal-title', 'Choose 1 of 3 Curios'),
-    el(
-      'span',
-      'pack-reveal-sub',
-      `Lasts ${SEAL_SHOP.partRuns} runs · carried into every PLÖNK RUN`,
-    ),
+    el('span', 'pack-reveal-sub', `Lasts ${SEAL_SHOP.partRuns} uses · spends one when selected`),
   );
   const packGrid = el('div', 'pack-cards');
   const skipBtn = button('Skip folio', 'btn pack-skip', () => {
@@ -466,7 +462,7 @@ export function sealShop(
         const charge = el(
           'span',
           isPerm ? 'loadout-charge is-perm' : isLow ? 'loadout-charge is-low' : 'loadout-charge',
-          isPerm ? '∞ Permanent' : `${entry.runsLeft}/${SEAL_SHOP.partRuns} runs`,
+          isPerm ? '∞ Permanent' : `${entry.runsLeft}/${SEAL_SHOP.partRuns} uses`,
         );
         info.append(el('span', 'loadout-name', def.name), charge);
         card.append(art, info);

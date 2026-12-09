@@ -255,6 +255,12 @@ export function decodeRun(text: string): RunState | null {
       )
     );
   };
+  if (
+    (run.mintOpening !== undefined && typeof run.mintOpening !== 'boolean') ||
+    (run.mintDelivered !== undefined &&
+      (run.mintDelivered !== true || run.mintOpening === undefined))
+  )
+    return null;
   if (!newFieldsOk(run)) return null;
   if (run.stage !== undefined && run.stage !== 1 && run.stage !== 2 && run.stage !== 3) return null;
   if (run.extraSockets !== undefined && (!isCount(run.extraSockets) || run.extraSockets > pegCount))

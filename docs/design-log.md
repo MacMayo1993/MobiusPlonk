@@ -6,6 +6,12 @@ two disagree.
 
 ## 2026-12-09
 
+### Mint inventions in Contracts (rules 0.51.0)
+
+Keep building the whole idle Mint. At the opening, take the stock Mint Peg and Furnace and choose at most one additional invention. After round 3, the original free pack can be traded for a second unused invention before a reroll. The exchange commits previous shop actions. A linked pair travels as one invention, keeps its rank, and uses one charge from the pair. Anchored parts still occupy a selection. A distinct copy of the opening design is eligible. Existing full-board Contracts finish under their original loadout.
+
+The [first-shop cash experiment](balance/mint-first-shop.md) compares a 500-seal collection under both rules against a starter-only board.
+
 ### Charged Contract starts, shelf prices and shared forks (rules 0.50.0)
 
 Galton has two forks to spend across the entire drop. Returns, crit pairs and other additional chips share them. Magritte can split at a rail or Inverter Gate, subject to the shared two-second cooldown and the one-split limit. A gate twin gains no rail crossing credit.

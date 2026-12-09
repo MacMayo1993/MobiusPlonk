@@ -531,8 +531,7 @@ export function mountMint(handlers: MintHandlers): MintView {
       rate.textContent = next.rate;
       doubleBadge.hidden = next.boostLabel === null;
       if (next.boostLabel) doubleBadge.textContent = next.boostLabel;
-      levelNext.textContent =
-        next.expiringPegs > 0 ? `${next.expiringPegs} expiring · 1 run left` : '';
+      levelNext.textContent = next.expiringPegs > 0 ? `${next.expiringPegs} with 1 use left` : '';
       levelText.textContent = next.levelText;
       levelRow.hidden = next.expiringPegs === 0;
 

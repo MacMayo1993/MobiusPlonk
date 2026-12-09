@@ -50,9 +50,9 @@ export function writeText(key: string, text: string): boolean {
   }
 }
 
-/** A charged start publishes both opening snapshots in one localStorage write.
+/** An invention transfer publishes its Mint and Contract snapshots in one localStorage write.
  * Later Mint and run writes occupy independent slots for that generation. */
-export function writeChargedStart(
+export function writeMintAndRun(
   mint: string,
   run: string,
   expectedMint: string | null,
