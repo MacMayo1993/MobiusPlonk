@@ -3098,8 +3098,20 @@ function main(): void {
       page.ask(
         ['Do you know how to ', bookInk('blue', 'PLÖNK'), '?'],
         [
-          { label: 'Yes', primary: true, onChoose: destinations },
-          { label: 'No', onChoose: lesson },
+          {
+            label: 'Yes',
+            detail: 'Choose where to play',
+            tone: 'blue',
+            mark: 'disc',
+            onChoose: destinations,
+          },
+          {
+            label: 'No',
+            detail: 'Show me how to play',
+            tone: 'red',
+            mark: 'lozenge',
+            onChoose: lesson,
+          },
         ],
         true,
       );

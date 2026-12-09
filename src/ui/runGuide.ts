@@ -47,7 +47,6 @@ export function roundClearPage(
 /** The live cabinet becomes the illustration on the open page. */
 export interface GuideAnswer {
   readonly label: string;
-  readonly primary?: boolean;
   /** A line under the label: the answer is printed as a large tile in its ink. */
   readonly detail?: string;
   readonly tone?: 'blue' | 'gold' | 'red';
@@ -199,16 +198,12 @@ export function mountRunGuide(
       choices.replaceChildren(
         ...answers.map((answer) => {
           if (answer.detail) return answerTile(answer);
-          const node = button(
-            tutorialLettering(answer.label),
-            answer.primary ? 'btn btn-primary' : 'btn',
-            answer.onChoose,
-          );
+          const node = button(tutorialLettering(answer.label), 'btn', answer.onChoose);
           node.setAttribute('aria-label', answer.label);
           return node;
         }),
       );
-      choices.querySelector<HTMLButtonElement>('.guide-tile, .btn-primary')?.focus();
+      choices.querySelector('button')?.focus();
     },
     show(heading: BookText, text: BookText, nextLabel: string, advance: () => void) {
       preface.classList.remove('is-headline');
