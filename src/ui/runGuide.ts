@@ -45,6 +45,12 @@ export function roundClearPage(
 }
 
 /** The live cabinet becomes the illustration on the open page. */
+export interface GuideAnswer {
+  readonly label: string;
+  readonly primary?: boolean;
+  readonly onChoose: () => void;
+}
+
 export function mountRunGuide(
   root: HTMLElement,
   board: HTMLElement,
@@ -146,7 +152,11 @@ export function mountRunGuide(
   );
   folio.setAttribute('aria-live', 'polite');
   notes.setAttribute('aria-live', 'polite');
-  panel.append(cover, runningHead, plate, leaves, actions);
+  // Cover questions: their own row of answers in place of the page controls.
+  const choices = el('nav', 'run-guide-actions guide-choices');
+  choices.setAttribute('aria-label', 'Answers');
+  choices.hidden = true;
+  panel.append(cover, runningHead, plate, leaves, actions, choices);
   root.append(panel);
   return {
     rail,
@@ -155,7 +165,28 @@ export function mountRunGuide(
       boardHome.replaceWith(board);
       panel.remove();
     },
+    /** Ask a question on the cover; each answer is a button under it. */
+    ask(text: BookText, answers: readonly GuideAnswer[]) {
+      action = null;
+      narrate(preface, text);
+      actions.hidden = true;
+      choices.hidden = false;
+      choices.replaceChildren(
+        ...answers.map((answer) => {
+          const node = button(
+            tutorialLettering(answer.label),
+            answer.primary ? 'btn btn-primary' : 'btn',
+            answer.onChoose,
+          );
+          node.setAttribute('aria-label', answer.label);
+          return node;
+        }),
+      );
+      choices.querySelector<HTMLButtonElement>('.btn-primary')?.focus();
+    },
     show(heading: BookText, text: BookText, nextLabel: string, advance: () => void) {
+      actions.hidden = false;
+      choices.hidden = true;
       action = advance;
       label = nextLabel;
       practicePage = false;

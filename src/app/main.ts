@@ -116,7 +116,7 @@ import { bookInk } from '../ui/narration.ts';
 import { walkthroughDrop, walkthroughPegs, walkthroughPractice } from './walkthroughDrop.ts';
 import { buildItemDemo, buildPageDemo, type LiveDemoScene } from './cardDemos.ts';
 import { mountBoardZoom } from '../ui/boardZoom.ts';
-import { readJson, readText, writeText } from '../platform/storage.ts';
+import { readJson, writeText } from '../platform/storage.ts';
 import { awayBody, mountMint, type UpgradeId } from '../ui/mint.ts';
 import { confirm, createModalHost, type Modal } from '../ui/modal.ts';
 import { pegDetails, pegDestinations, pegStats } from '../ui/pegDetails.ts';
@@ -213,7 +213,6 @@ import { placementNote } from './placementNote.ts';
 
 /** While the Mint is on screen, it saves the time this often, so a closed tab loses little. */
 const MINT_HEARTBEAT_S = 10;
-const OPENING_BOOK_KEY = 'opening-book/v1';
 
 const UPGRADE_COMMANDS = {
   slot: 'buySlot',
@@ -816,34 +815,11 @@ function main(): void {
     },
     onUpgrade: (id) => mintCommand({ type: UPGRADE_COMMANDS[id] }, 'buy'),
     onContract: () => openContracts(),
-    onSealShop: () => {
-      let modal: Modal | null = null;
-      const shop = sealShop(
-        () => mint.state(),
-        (cmd) => mintCommand(cmd, cmd.type === 'openPack' ? 'flip' : 'buy'),
-        (index, part) => {
-          modal?.close();
-          mintPendingPack = { index, part };
-          selectedSocket = null;
-          view.setHover([], null);
-          sound.cue('click');
-          render();
-        },
-        () => modal?.close(),
-      );
-      const timer = window.setInterval(shop.update, 1000);
-      modal = modals.open({
-        title: 'Book V · Avante Carde Shoppe',
-        fullPage: true,
-        body: shop.body,
-        onClose: () => window.clearInterval(timer),
-      });
-    },
+    onSealShop: () => openSealShop(),
   });
   document.getElementById('hud-top')!.append(mintView.top);
   bottom.append(mintView.bottom);
 
-  let playedThisSession = false;
   const stored = snapshotSaves();
   const menu = mountMenu(app, {
     onEnter: playFromTitle,
@@ -2251,6 +2227,30 @@ function main(): void {
     collectAway(practiceScore);
   }
 
+  function openSealShop(): void {
+    let modal: Modal | null = null;
+    const shop = sealShop(
+      () => mint.state(),
+      (cmd) => mintCommand(cmd, cmd.type === 'openPack' ? 'flip' : 'buy'),
+      (index, part) => {
+        modal?.close();
+        mintPendingPack = { index, part };
+        selectedSocket = null;
+        view.setHover([], null);
+        sound.cue('click');
+        render();
+      },
+      () => modal?.close(),
+    );
+    const timer = window.setInterval(shop.update, 1000);
+    modal = modals.open({
+      title: 'Book V · Avante Carde Shoppe',
+      fullPage: true,
+      body: shop.body,
+      onClose: () => window.clearInterval(timer),
+    });
+  }
+
   function openContracts(): void {
     sound.unlock();
     const saved = controller.savedRun();
@@ -2871,22 +2871,20 @@ function main(): void {
     director.reset();
   }
 
-  function playFromTitle(): void {
-    if (mode !== 'menu' || guide) return;
-    // Older saves predate the book marker.
-    const returning =
-      playedThisSession ||
-      readText(OPENING_BOOK_KEY) === '1' ||
-      mint.state().seenAt > 0 ||
-      controller.records().contracts > 0 ||
-      Boolean(controller.savedRun());
-    playedThisSession = true;
-    writeText(OPENING_BOOK_KEY, '1');
-    if (returning) enterMint();
-    else openRunGuide();
+  /** Enter the Mint, then open the page the cover answer chose. */
+  function arriveInMint(entry: CabinetEntry): void {
+    enterMint();
+    if (entry === 'mint-run') openContracts();
+    if (entry === 'mint-shoppe') openSealShop();
   }
 
-  function openRunGuide(): void {
+  function playFromTitle(): void {
+    if (mode !== 'menu' || guide) return;
+    openRunGuide(true);
+  }
+
+  /** The Euclid book. `ask` opens on the cover question instead of the lesson. */
+  function openRunGuide(ask = false): void {
     if (guide) return;
     generation++;
     skip();
@@ -2907,23 +2905,59 @@ function main(): void {
     );
     guide = page;
     render();
-    page.show(
-      'Welcome to PLÖNK!',
-      [
-        'Hey there! The goal is simple.\n\n',
-        { text: 'Score as many PLONKS as humanly possible.', bold: true },
-        '\n\nDrop a blue PLONK.',
-      ],
-      'Open book',
-      () =>
-        page.show(
-          'The drop',
-          [bookInk('blue', 'Blue falls'), '. Drop the PLONK and follow it to the first peg.'],
-          'Drop PLONK',
-          startExample,
-        ),
-    );
-    page.next.focus();
+    const lesson = () => {
+      page.show(
+        'Welcome to PLÖNK!',
+        [
+          'Hey there! The goal is simple.\n\n',
+          { text: 'Score as many PLONKS as humanly possible.', bold: true },
+          '\n\nDrop a blue PLONK.',
+        ],
+        'Open book',
+        () =>
+          page.show(
+            'The drop',
+            [bookInk('blue', 'Blue falls'), '. Drop the PLONK and follow it to the first peg.'],
+            'Drop PLONK',
+            startExample,
+          ),
+      );
+      page.next.focus();
+    };
+    const leaveTo = (entry: CabinetEntry) => {
+      closeRunGuide();
+      if (switchBoard(entry, mint.state().cabinetId)) return;
+      arriveInMint(entry);
+    };
+    const destinations = () =>
+      page.ask(
+        [
+          'Then choose your page.\n\n',
+          bookInk('blue', 'PLÖNK'),
+          ' is a run of rounds. ',
+          bookInk('points', 'The Mint'),
+          ' drops PLONKS while you are away. ',
+          bookInk('red', 'The Shoppe'),
+          ' trades seals for Peg Packs.',
+        ],
+        [
+          { label: 'PLÖNK', primary: true, onChoose: () => leaveTo('mint-run') },
+          { label: 'Mint', onChoose: () => leaveTo('mint') },
+          { label: 'Shoppe', onChoose: () => leaveTo('mint-shoppe') },
+          { label: 'Back', onChoose: question },
+        ],
+      );
+    function question(): void {
+      page.ask(
+        [{ text: 'Do you know how to PLÖNK?', bold: true }],
+        [
+          { label: 'Yes', primary: true, onChoose: destinations },
+          { label: 'No', onChoose: lesson },
+        ],
+      );
+    }
+    if (ask) question();
+    else lesson();
 
     function startExample(): void {
       const drop = walkthroughDrop();
@@ -3325,7 +3359,7 @@ function main(): void {
 
   applySettings();
   showMenu();
-  if (boot === 'mint') enterMint();
+  if (boot === 'mint' || boot === 'mint-run' || boot === 'mint-shoppe') arriveInMint(boot);
   if (boot === 'contract') continueContract();
 }
 
