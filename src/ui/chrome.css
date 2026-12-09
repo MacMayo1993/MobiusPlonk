@@ -357,3 +357,33 @@
 #app :is(.hud-quota-ink, .hud-quota-text, .hud-cash) {
   text-shadow: none;
 }
+
+/* Once a PLONK leaves the drop track it is on the board: its chip drops out of the track instead
+   of standing still at the launch point for the whole drop. */
+#app[data-screen='game'][data-phase] .hud-bridge .meter.is-skip .meter-marker {
+  opacity: 0;
+  transform: translate(-50%, 10%) scale(0.55);
+  transition:
+    opacity 0.22s var(--ease-out),
+    transform 0.22s var(--ease-out);
+}
+
+/* Phone: the live equation (PLONKS × Mult = Payout) hangs under the drop track, in the room
+   #hud-top keeps above the board, so the stats row, the track and the equation each read alone. */
+@media (max-width: 959px),
+  (orientation: portrait) and (display-mode: fullscreen),
+  (orientation: portrait) and (display-mode: standalone) {
+  #app[data-screen='game'][data-phase='aiming']
+    #hud-top:has(.meter.is-skip):has(.tally:not([hidden])) {
+    padding-bottom: calc(4px + var(--hud-tally-row) + var(--hud-row-gap));
+  }
+
+  #app[data-screen='game'][data-phase='aiming'] .hud-bridge .hud-head .tally {
+    position: absolute;
+    top: calc(100% + var(--hud-row-gap));
+    left: 50%;
+    z-index: 2;
+    width: min(calc(100% - 16px), 21rem);
+    transform: translateX(-50%);
+  }
+}

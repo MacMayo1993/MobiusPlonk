@@ -1131,3 +1131,11 @@ pass back through the pegs. Consequences to follow up:
 A pulsed Parity Amplifier gives +10 chips, scaled by pulse strength, and never multiplies. This
 settles the gap in GDD §6 ("a pulsed part awards base points only"). A pulsed Stitch socket gives
 nothing.
+
+### The equation hangs under the drop track
+
+On a phone the live equation (PLONKS × Mult = Payout) sat between the stats row and the drop
+track while a PLONK fell, so the top of the screen stacked three busy rows. It now hangs under
+the track, in the room #hud-top already keeps above the board, so the board never moves. Once a
+PLONK leaves the track its chip drops out of the track, instead of standing still at the launch
+point for the whole drop. Screenshot: `docs/screenshots/23-equation-under-track.png`.
