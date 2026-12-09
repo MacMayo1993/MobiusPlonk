@@ -2,7 +2,6 @@ import { mintPegUpgrades, runUpgradeList } from '../ui/cardUpgrades.ts';
 import { BRASS_COSTS, partUpgradeCost, upgradeText, PLONK_RANK } from '../core/content/upgrades.ts';
 import { sealShop } from '../ui/sealShop.ts';
 import { specialFinish } from '../render/finishes.ts';
-import { BACKDROP_COUNT } from '../render/backdrops.ts';
 import {
   AIM,
   createRng,
@@ -834,7 +833,6 @@ function main(): void {
   } | null = null;
   let practice: RunState | null = null;
   let titleGallery: RelicId[] = [];
-  let titleBackdrop = 0;
 
   // Rendering the DOM from state
   let mintPendingPack: { readonly index: number; readonly part: PartId } | null = null;
@@ -1046,13 +1044,10 @@ function main(): void {
 
   function render(): void {
     syncBoard();
+    // The title screen opens on the Mint's bright window, not a round's backdrop.
     stage.setBackdrop(
-      guide ? 'game' : mode,
-      mode === 'menu'
-        ? Math.max(1, titleBackdrop)
-        : shown
-          ? (shown.workshop?.nextRound ?? shown.round)
-          : 1,
+      guide ? 'game' : mode === 'menu' ? 'mint' : mode,
+      shown ? (shown.workshop?.nextRound ?? shown.round) : 1,
     );
     app.dataset.screen = mode;
     const betweenRounds = mode === 'game' && playing !== 'run' && shown?.phase === 'workshop';
@@ -2387,10 +2382,6 @@ function main(): void {
     demoWait = 0.4;
     const rng = createRng(randomU32());
     titleGallery = [rng.pick(SAVANT_IDS), ...rng.shuffle(RELIC_IDS).slice(0, GALLERY_SLOTS - 1)];
-    const backdropPool = Array.from({ length: BACKDROP_COUNT }, (_, i) => i + 1).filter(
-      (n) => n !== titleBackdrop,
-    );
-    titleBackdrop = rng.pick(backdropPool);
     menu.show();
     render();
   }
