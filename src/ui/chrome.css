@@ -368,22 +368,76 @@
     transform 0.22s var(--ease-out);
 }
 
-/* Phone: the live equation (PLONKS × Mult = Payout) hangs under the drop track, in the room
-   #hud-top keeps above the board, so the stats row, the track and the equation each read alone. */
-@media (max-width: 959px),
-  (orientation: portrait) and (display-mode: fullscreen),
-  (orientation: portrait) and (display-mode: standalone) {
-  #app[data-screen='game'][data-phase='aiming']
-    #hud-top:has(.meter.is-skip):has(.tally:not([hidden])) {
-    padding-bottom: calc(4px + var(--hud-tally-row) + var(--hud-row-gap));
+/* The combo lane: named callouts (a special peg's placard, Echo, Warp, Split, a Savant's line)
+   print in a strip between the drop track and the board instead of over the pegs, so a chain
+   with several PLONKS in play leaves the board to the PLONKS. The peg keeps its rings and sparks. */
+#app .combo-lane {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  width: min(calc(100% - 12px), 30rem);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+#app .lane-word {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
+  overflow: hidden;
+  padding: 4px 10px;
+  color: var(--chrome-ink);
+  font: 700 clamp(0.68rem, 3vw, 0.9rem) / 1.1 var(--display);
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--chrome-paper-2);
+  border: 1.5px solid var(--chrome-ink);
+  border-radius: 3px;
+  box-shadow: 0 2px 0 rgb(38 33 27 / 0.4);
+  animation: lane-in 0.32s var(--ease-out) both;
+}
+#app .lane-word.is-part {
+  color: #fffaf0;
+  background: color-mix(in srgb, var(--chip-colour, #e7a62c) 80%, #120e09);
+  box-shadow:
+    0 0 12px color-mix(in srgb, var(--chip-colour, #e7a62c) 70%, transparent),
+    0 2px 0 rgb(0 0 0 / 0.4);
+}
+#app .lane-word.is-crit {
+  background: linear-gradient(180deg, #f3cf7a, #dfa83d);
+}
+#app .lane-word.is-nega {
+  color: var(--chrome-paper-2);
+  background: var(--byrne-red);
+}
+#app .lane-word.is-leaving {
+  position: absolute;
+  animation: lane-out 0.24s ease-in forwards;
+}
+#app .lane-word.is-bumped {
+  animation: lane-bump 0.28s var(--ease-out);
+}
+@keyframes lane-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(1.25);
   }
-
-  #app[data-screen='game'][data-phase='aiming'] .hud-bridge .hud-head .tally {
-    position: absolute;
-    top: calc(100% + var(--hud-row-gap));
-    left: 50%;
-    z-index: 2;
-    width: min(calc(100% - 16px), 21rem);
-    transform: translateX(-50%);
+}
+@keyframes lane-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.9);
   }
+}
+@keyframes lane-bump {
+  40% {
+    transform: scale(1.12);
+  }
+}
+:root[data-motion='reduced'] #app .lane-word {
+  animation: none;
 }

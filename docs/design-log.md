@@ -1132,10 +1132,16 @@ A pulsed Parity Amplifier gives +10 chips, scaled by pulse strength, and never m
 settles the gap in GDD §6 ("a pulsed part awards base points only"). A pulsed Stitch socket gives
 nothing.
 
-### The equation hangs under the drop track
+### Combo callouts print in a lane above the board
 
-On a phone the live equation (PLONKS × Mult = Payout) sat between the stats row and the drop
-track while a PLONK fell, so the top of the screen stacked three busy rows. It now hangs under
-the track, in the room #hud-top already keeps above the board, so the board never moves. Once a
-PLONK leaves the track its chip drops out of the track, instead of standing still at the launch
-point for the whole drop. Screenshot: `docs/screenshots/23-equation-under-track.png`.
+A chain of special pegs, worse with several PLONKS in play, stacked name placards over the pegs
+and buried the board. Named callouts (a special peg's placard and its combo depth, Echo, Warp,
+Split, Bank Shot, Face flip, a Savant's line, the meter's Crit or Nega verdict) now print in a
+strip under the drop track, between it and the board. It holds two tags; a newer one pushes the
+oldest out, and the same callout again (a chain on one part) bumps its own tag instead of adding
+another. Each tag leaves after 1.4 s. The peg still gets its rings, sparks and hit-stop, so the
+board shows where; the lane says what. Score figures and the Mint's brass stay on the board, and
+when the run HUD is not on screen (the Mint) every callout stays on the board as before.
+
+Once a PLONK leaves the drop track its chip drops out of the track, instead of standing still at
+the launch point for the whole drop. Screenshot: `docs/screenshots/23-combo-lane.png`.
