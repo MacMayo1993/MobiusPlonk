@@ -1,0 +1,322 @@
+/* =========================================================================
+   Brass and paper chrome (design log: "Brass and paper chrome").
+   The run HUD, the Mint's top bar and dock and the board zoom are printed labels in brass
+   frames, set in the book's Garamond, so the screens you play on read as the same book as the
+   pages between them. Colours follow the colour table in bookPages.css: blue and red only for
+   the PLONK's faces (PLONKS from blue, mult from red), yellow for score and brass, green for
+   cash, black ink for everything else.
+   ========================================================================= */
+:root {
+  --chrome-brass: #8a6a2c;
+  --chrome-brass-hi: #d9b86a;
+  --chrome-paper: #f4ecd8;
+  --chrome-paper-2: #fbf6ea;
+  --chrome-ink: #26211b;
+  --chrome-ink-2: #5a4d3d;
+  --chrome-frame:
+    0 0 0 1px var(--chrome-ink), inset 0 0 0 1px var(--chrome-brass-hi),
+    inset 0 0 0 2.5px var(--chrome-paper), inset 0 0 0 3.5px rgb(38 33 27 / 0.45),
+    0 3px 0 rgb(38 33 27 / 0.4), 0 8px 18px rgb(0 0 0 / 0.28);
+  --chrome-surface:
+    var(--card-grain-light) 0 0 / 120px 120px, linear-gradient(180deg, #f8f1df, #ece1c6);
+}
+
+/* Frames: the run's bridge, the Mint's top bar and the Mint's dock tiles. */
+#app :is(.hud-bridge, .mint-top) {
+  color: var(--chrome-ink);
+  background: var(--chrome-surface);
+  border: 2px solid var(--chrome-brass);
+  border-radius: 6px;
+  box-shadow: var(--chrome-frame);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  /* Tokens the older dark chrome is built on, pointed at paper. */
+  --ink: var(--chrome-ink);
+  --ink-2: var(--chrome-ink-2);
+  --ink-3: #85765f;
+  --hair: rgb(38 33 27 / 0.22);
+  --hair-2: rgb(38 33 27 / 0.55);
+  --card: var(--chrome-paper-2);
+  --paper: var(--chrome-paper);
+}
+
+/* Numbers in the chrome are book numerals: lining, tabular, Garamond. */
+#app
+  :is(
+    .hud-quota-text,
+    .hud-cash,
+    .speed-btn,
+    .hud-drop-count,
+    .tally-value,
+    .mint-bank-value,
+    .mint-rate,
+    .seal-count,
+    .mint-level-num,
+    .hud-plate-no,
+    .mint-action-label,
+    .mint-action-detail,
+    .board-zoom,
+    .board-zoom button
+  ) {
+  font-family: var(--display);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+/* The quota: a ruled track on the label; the fill is brass, full is green. */
+#app .hud-quota-text {
+  height: 22px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  background: var(--chrome-paper-2);
+  border: 1px solid var(--chrome-ink);
+  border-radius: 2px;
+}
+#app .hud-quota-fill {
+  background: linear-gradient(180deg, #efc56a, #d49a2a);
+}
+#app .hud-quota-ink {
+  line-height: 20px;
+  color: var(--chrome-ink);
+}
+#app .hud-quota-ink.is-on-fill {
+  color: var(--chrome-ink);
+}
+
+/* Cash is the only green. */
+#app .hud-cash {
+  color: var(--ink-cash, #3d7a3a);
+  font-size: 1.05rem;
+  font-weight: 700;
+  background: var(--chrome-paper-2);
+  border: 1px solid var(--ink-cash, #3d7a3a);
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+#app :is(.speed-btn, .board-zoom, .board-zoom button) {
+  color: var(--chrome-ink);
+}
+#app .speed-btn {
+  font-size: 0.95rem;
+  font-weight: 600;
+  background: var(--chrome-paper-2);
+  border: 1px solid var(--chrome-ink);
+  border-radius: 2px;
+}
+#app .speed-btn.is-on {
+  color: var(--chrome-paper-2);
+  background: var(--chrome-ink);
+}
+#app :is(.hud-pause, .mint-menu) {
+  color: var(--chrome-ink);
+}
+#app :is(.hud-pause, .mint-menu) span,
+#app .mint-menu::before,
+#app .mint-menu::after {
+  background: var(--chrome-ink);
+}
+
+/* PLONKS × mult = payout: blue-face and red-face figures printed on paper cells. */
+#app .tally-cell {
+  background: var(--chrome-paper-2);
+  border-radius: 2px;
+  box-shadow: none;
+  text-shadow: none;
+}
+#app .tally-chips {
+  border: 1.5px solid var(--byrne-blue);
+}
+#app .tally-chips .tally-value {
+  color: var(--byrne-blue);
+  font-weight: 700;
+  text-shadow: none;
+}
+#app .tally-mult {
+  border: 1.5px solid var(--byrne-red);
+}
+#app .tally-mult .tally-value {
+  color: var(--byrne-red);
+  font-weight: 700;
+  text-shadow: none;
+}
+#app .tally-payout {
+  color: var(--chrome-ink);
+  background: linear-gradient(180deg, #f3cf7a, #dfa83d);
+  border: 1.5px solid var(--chrome-ink);
+  text-shadow: none;
+}
+#app .tally-payout .tally-value {
+  color: var(--chrome-ink);
+  font-weight: 700;
+  text-shadow: none;
+}
+#app .tally-op {
+  color: var(--chrome-ink-2);
+  font-family: var(--display);
+  text-shadow: none;
+}
+
+/* The Mint's top bar. */
+#app .mint-bank-value {
+  color: var(--chrome-ink);
+  font-weight: 700;
+  text-shadow: none;
+}
+#app .mint-rate {
+  color: #8a5a10;
+  text-shadow: none;
+}
+#app .seal-bank {
+  color: var(--chrome-ink);
+  background: var(--chrome-paper-2);
+  border: 1px solid var(--chrome-ink);
+  border-radius: 2px;
+  box-shadow: 0 2px 0 rgb(38 33 27 / 0.35);
+}
+#app .seal-bank .seal-cue {
+  color: var(--chrome-ink-2);
+  font-family: var(--display);
+}
+#app .mint-run {
+  color: var(--chrome-ink);
+  text-shadow: none;
+}
+#app .mint-run-label {
+  color: var(--chrome-ink);
+  font-family: var(--display);
+  text-shadow: none;
+}
+
+/* The Mint's dock: printed tiles; an empty rack slot is a dotted rule waiting for a PLONK. */
+#app :is(.mint-action, .slot, .rack) {
+  color: var(--chrome-ink);
+  background: var(--chrome-surface);
+  border: 1.5px solid var(--chrome-brass);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px var(--chrome-ink),
+    0 2px 0 rgb(38 33 27 / 0.4);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  text-shadow: none;
+}
+#app .rack {
+  background: rgb(244 236 216 / 0.7);
+}
+#app .slot:not(.has-chip):not(.is-filled) {
+  background: rgb(251 246 234 / 0.55);
+  border: 1.5px dashed rgb(38 33 27 / 0.45);
+  box-shadow: none;
+}
+#app .mint-action-label {
+  color: var(--chrome-ink);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+#app .mint-action-detail {
+  color: var(--chrome-ink-2);
+}
+#app .mint-action:disabled {
+  opacity: 0.6;
+}
+
+/* Zoom: a small brass-framed label. */
+#app .board-zoom {
+  background: var(--chrome-surface);
+  border: 1.5px solid var(--chrome-brass);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px var(--chrome-ink),
+    0 2px 0 rgb(38 33 27 / 0.4);
+}
+
+#app .mint-run {
+  background: var(--chrome-paper-2);
+  box-shadow: 0 0 0 1px var(--chrome-ink);
+}
+#app .mint-run::before {
+  background: rgb(38 33 27 / 0.5);
+}
+#app .mint-run:focus-visible {
+  outline-color: var(--chrome-ink);
+}
+#app .seal-count {
+  color: var(--chrome-ink);
+  font-weight: 700;
+}
+#app .slot-name {
+  color: var(--chrome-ink);
+  font-family: var(--display);
+  text-shadow: none;
+}
+
+/* Figures count in columns wherever the old machine type was used. */
+#app :is(.popup, .bin-label, .pack-odds, .pack-price, .leaf-price, .tally, .hud-bridge, .mint-top) {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Keycaps only where there is a keyboard to press. */
+@media (hover: none), (any-pointer: coarse) and (not (any-pointer: fine)) {
+  .key-hint {
+    display: none !important;
+  }
+}
+
+/* Board words and the drop's verdict: printed labels on paper, not smoked glass. Score figures
+   over the pegs keep their ink colours (blue PLONKS, red mult, green cash). */
+#app .popup .popup-word {
+  color: var(--chrome-ink);
+  background: var(--chrome-paper-2);
+  border: 1px solid var(--chrome-ink);
+  border-radius: 2px;
+  box-shadow: 0 2px 0 rgb(38 33 27 / 0.35);
+  text-shadow: none;
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+#app .popup-crit .popup-word {
+  color: var(--chrome-ink);
+  background: linear-gradient(180deg, #f3cf7a, #dfa83d);
+  border-color: var(--chrome-ink);
+}
+#app .popup-nega .popup-word {
+  color: var(--chrome-paper-2);
+  background: var(--byrne-red);
+  border-color: var(--chrome-ink);
+}
+/* A special peg's placard keeps its part colour (see .popup-part). */
+#app .popup-part .popup-word {
+  color: #fffaf0;
+  background: color-mix(in srgb, var(--chip-colour, #e7a62c) 78%, #120e09);
+  border: 1.5px solid var(--chrome-ink);
+  box-shadow:
+    0 0 12px color-mix(in srgb, var(--chip-colour, #e7a62c) 70%, transparent),
+    0 2px 0 rgb(0 0 0 / 0.4);
+}
+#app .popup-total {
+  background: var(--chrome-surface);
+  border: 2px solid var(--chrome-brass);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px var(--chrome-ink),
+    0 4px 0 rgb(38 33 27 / 0.4);
+}
+#app .popup .popup-total-label {
+  color: var(--chrome-ink-2);
+  text-shadow: none;
+}
+#app .popup .popup-total-value {
+  color: var(--chrome-ink);
+  font-weight: 700;
+  text-shadow: none;
+}
+#app .popup-total.is-nega {
+  background: var(--chrome-paper-2);
+  border-color: var(--byrne-red);
+}
+#app .popup-total.is-nega :is(.popup-total-label, .popup-total-value) {
+  color: var(--byrne-red);
+}

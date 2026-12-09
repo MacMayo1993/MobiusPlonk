@@ -474,7 +474,7 @@ function mintSection(): HTMLElement {
   );
   item(
     'Brass',
-    `A drop pays its score × the PLONK's value ÷ ${MINT.pointsPerBrass}, doubled if the PLONK crossed the seam. Brass buys PLONKS, rack slots, a faster hopper, Polish and Night shift. Clearing rounds in a run pays seals. Open the Avante Carde Shoppe in the Mint to unseal Peg Packs, buy PLONK stamps, finishes or a two-hour Double PLONKS or 4× Brass boost.`,
+    `A drop pays its score × the PLONK's value ÷ ${MINT.pointsPerBrass}, doubled if the PLONK crossed the seam. Brass buys PLONKS, rack slots, a faster hopper, Polish and Night shift. Clearing rounds in a run pays seals. Open the Avante Garde Carde Shoppe in the Mint to unseal Peg Packs, buy PLONK stamps, finishes or a two-hour Double PLONKS or 4× Brass boost.`,
   );
   item(
     'Merging',

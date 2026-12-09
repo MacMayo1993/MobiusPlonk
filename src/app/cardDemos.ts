@@ -543,7 +543,7 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
       scene = {
         key: `page:${pageKey}`,
         title: 'Upgraded Round 4 Cabinet',
-        subtitle: 'Draft parts, buy relics, and level pegs in the Avante Carde Shoppe.',
+        subtitle: 'Draft parts, buy relics, and level pegs in the Avante Garde Carde Shoppe.',
         backdrop: 3,
         placements,
         stamps: new Map(),

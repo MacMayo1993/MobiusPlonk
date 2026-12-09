@@ -55,12 +55,13 @@
   --gilt-faint: rgb(193 159 102 / 0.28);
   /* Text set on gold or brass. */
   --on-metal: #17140e;
-  /* Three voices: display is the painted serif (wordmark, mode name, big figures), body is
-     words, set extended, mono is machine-set data (counters, quotas, rates, keycaps). */
-  --body: 'Archivo Variable', 'Segoe UI', system-ui, sans-serif;
+  /* One voice (design log: "Lettering rules"): the whole game is set in the book's EB Garamond.
+     Words, rubrics and figures alike; figures are lining and tabular wherever they count.
+     --body and --mono remain as names so older rules follow without edits. */
   --display: 'EB Garamond Variable', Georgia, 'Times New Roman', serif;
+  --body: var(--display);
   --wordmark-axes: normal;
-  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
+  --mono: var(--display);
   --wide: 112%;
   --radius: 6px;
   --radius-lg: 12px;

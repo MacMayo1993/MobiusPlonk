@@ -13,6 +13,24 @@
   --leaf-ink-2: #5a4d3d;
   --leaf-rule: rgb(52 43 32 / 0.62);
   --leaf-hair: rgb(52 43 32 / 0.22);
+
+  /* ---------------------------------------------------------------------------------------
+     The colour table (design log: "The colour table"). One meaning per ink:
+       blue    the blue face of a PLONK, and nothing else
+       red     the red face, and anything that takes: Nega-PLONK, hazards, losses, Abandon
+       yellow  brass and score: PLONKS, mult, totals, the brass economy
+       green   cash ($) only
+       black   ink: text, rules, the primary action, focus and "on"
+       rarity  gems only (a small cut stone, the arch glow), never a fill
+       type    a card's type (peg red, relic blue, PLONK yellow) only as the printed band on
+               its card and on its pack; the cover's three destination tiles keep their own
+               red, blue and yellow as the book's chapter colours
+     --------------------------------------------------------------------------------------- */
+  --ink-face-blue: var(--byrne-blue);
+  --ink-face-red: var(--byrne-red);
+  --ink-score: var(--byrne-yellow);
+  --ink-cash: #3d7a3a;
+  --ink-on: var(--leaf-ink);
 }
 
 .modal-scrim > .modal {
@@ -157,10 +175,10 @@
 .modal-scrim > .modal :is(.pause-toggle.is-on, [aria-pressed='true']) {
   color: var(--leaf-ink);
   border-color: var(--leaf-ink);
-  box-shadow: inset 0 -3px 0 var(--byrne-blue);
+  box-shadow: inset 0 -3px 0 var(--leaf-ink);
 }
 .modal-scrim > .modal :is(.btn, button):focus-visible {
-  outline: 2px solid var(--byrne-blue);
+  outline: 2px solid var(--leaf-ink);
   outline-offset: 2px;
 }
 
@@ -209,7 +227,7 @@
   background: var(--leaf-ink);
 }
 
-/* Switches: an ink track; on is Byrne blue. */
+/* Switches: a ruled paper track; on is solid ink (blue is kept for the PLONK's face). */
 .modal-scrim > .modal [role='switch'],
 .modal-scrim > .modal :is(.switch, .toggle) {
   background: #cdbf9f;
@@ -218,11 +236,11 @@
 }
 .modal-scrim > .modal [role='switch'][aria-checked='true'],
 .modal-scrim > .modal :is(.switch, .toggle).is-on {
-  background: var(--byrne-blue);
+  background: var(--leaf-ink);
   border-color: var(--leaf-ink);
 }
 .modal-scrim > .modal input[type='range'] {
-  accent-color: var(--byrne-blue);
+  accent-color: var(--leaf-ink);
 }
 
 /* Data cells (records, run details): ruled ledger boxes instead of dark tiles. */
@@ -413,7 +431,7 @@
   box-shadow: 0 0 0 1px var(--leaf-ink);
 }
 .modal-scrim > .modal .switch:checked {
-  background: var(--byrne-blue);
+  background: var(--leaf-ink);
 }
 .modal-scrim > .modal .end-detail,
 .modal-scrim > .modal .pause .end-detail {
@@ -432,7 +450,8 @@
   font-family: var(--mono);
 }
 .modal-scrim > .modal .pause-toggle.is-on .pause-toggle-val {
-  color: var(--byrne-blue);
+  color: var(--leaf-ink);
+  font-weight: 700;
   background: transparent;
 }
 .modal-scrim > .modal .pause-details,
@@ -523,7 +542,7 @@
   font-family: var(--display);
 }
 .mint-upgrade-level {
-  color: var(--byrne-blue);
+  color: #8a5a10;
 }
 .mint-upgrade-effect {
   color: var(--leaf-ink-2);
@@ -834,9 +853,9 @@
   padding: 4px 0;
 }
 .modal-scrim > .modal .invention-picker .peg-destination[aria-pressed='true'] {
-  color: white;
-  background: var(--byrne-blue);
-  border-color: var(--byrne-blue);
+  color: var(--leaf);
+  background: var(--leaf-ink);
+  border-color: var(--leaf-ink);
 }
 
 .invention-row {
@@ -872,4 +891,152 @@
 .mint-peg-demo .btn {
   justify-self: start;
   min-height: 44px;
+}
+
+/* Byrne switches: a ruled rectangle with a square block of type sliding along it, so the
+   control reads as a printed figure rather than a phone toggle. */
+.modal-scrim > .modal .switch {
+  border-radius: 2px;
+}
+.modal-scrim > .modal .switch::after {
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px var(--leaf-ink);
+}
+.modal-scrim > .modal .switch:checked::after {
+  background: var(--byrne-paper);
+}
+.modal-scrim > .modal input[type='range'] {
+  height: 18px;
+}
+
+/* =========================================================================
+   The Mint Shoppe, rebuilt on the between-rounds Shoppe's page (design log: "One Shoppe").
+   Same running head, same rubric headings (no embossing), the section index wrapped onto the
+   page instead of a strip that runs off both edges, the pack on the first screen, printed
+   cards and ink buttons. Seals and levels are ink, set in Garamond.
+   ========================================================================= */
+.mint-shop-book .shop-book-index {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  overflow: visible;
+  padding: 2px 0 6px;
+}
+.mint-shop-book .shop-book-index .tut-chapter-tab {
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 2px;
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  white-space: normal;
+  line-height: 1.1;
+}
+.mint-shop-book :is(.ws-bay-label, .seal-section-label, .ws-sign) {
+  text-shadow: none !important;
+  filter: none;
+}
+.mint-shop-book .seal-section-label {
+  font: 600 1.02rem / 1.15 var(--display);
+  letter-spacing: 0.06em;
+  color: var(--leaf-ink);
+}
+.mint-shop-book .seal-wallet {
+  color: var(--leaf-ink);
+  font-weight: 700;
+}
+.mint-shop-book :is(.avant-seal-kicker, .avant-level-pill, .seal-anchor-meta) {
+  font-family: var(--display);
+  font-variant: small-caps;
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.06em;
+  text-transform: none;
+}
+.mint-shop-book .avant-level-pill,
+.mint-shop-book .seal-anchor-meta {
+  padding: 2px 8px;
+  color: var(--leaf-ink);
+  background: transparent;
+  border: 1px solid var(--leaf-rule);
+  border-radius: 2px;
+}
+.mint-shop-book .seal-anchor-meta.is-ready {
+  color: var(--leaf);
+  background: var(--leaf-ink);
+}
+/* The pack sits on the first screen. */
+.mint-shop-book .booster-pack.byrne-booster {
+  width: min(132px, 36vw);
+  margin: 14px auto 26px;
+}
+.mint-shop-book .byrne-booster .booster-title {
+  font-size: 1.5rem;
+}
+/* Exhibition: each mounted peg is a small printed card with its type band. */
+.mint-shop-book .loadout-chip {
+  background:
+    var(--card-grain-light) 0 0 / 120px 120px,
+    var(--byrne-paper);
+  border: 1px solid var(--leaf-ink);
+  border-top: 5px solid var(--byrne-red);
+  border-radius: 3px;
+  box-shadow: 0 2px 0 rgb(38 33 27 / 0.3);
+}
+.mint-shop-book .loadout-name {
+  font-family: var(--display);
+  font-weight: 600;
+}
+.mint-shop-book .loadout-charge {
+  color: var(--leaf-ink-2);
+  font-family: var(--display);
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+}
+/* Reveal: printed cards (paper, rarity rule, red type band) and an ink button. */
+.mint-shop-folio .pack-card[class] {
+  background:
+    var(--card-grain-light) 0 0 / 120px 120px,
+    var(--byrne-paper);
+  border-left-width: 1.5px;
+  border-top: 6px solid var(--byrne-red);
+}
+.mint-shop-folio .pack-card-pick.pack-card-pick {
+  color: var(--leaf);
+  background: var(--leaf-ink);
+  border: 1px solid var(--leaf-ink);
+  border-radius: 2px;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.3);
+  font-family: var(--display);
+  letter-spacing: 0.08em;
+}
+.mint-shop-folio .pack-card-pick.pack-card-pick:hover:not(:disabled) {
+  background: #3a3229;
+}
+/* A compact masthead: seals and level on one line under the title. */
+.mint-shop-book .avant-treasury {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.mint-shop-book .avant-seal-ledger {
+  padding: 3px 10px;
+}
+.mint-shop-book .byrne-booster .booster-price {
+  padding: 2px 8px;
+  color: var(--byrne-paper);
+  background: var(--byrne-black);
+  border: 0;
+  border-radius: 2px;
+  box-shadow: none;
+  font: 600 0.9rem / 1.2 var(--display);
+  text-shadow: none;
+}
+.mint-shop-book .byrne-booster .booster-badge {
+  font-family: var(--display);
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+  text-transform: none;
+}
+.mint-shop-book :is(.avant-bay-note, .loadout-name, .mint-upgrade-name, .avant-finish-name) {
+  text-shadow: none !important;
 }
