@@ -1151,3 +1151,14 @@ fired (the part's own colour for a special peg, blue for seam words, gold for Cr
 Nega), the name in small capitals on paper, and an ink badge for the count ("Combo ×3", "×2")
 that punches when a chain bumps it. A sheen crosses the ribbon as it lands. Screenshot:
 `docs/screenshots/24-combo-ribbons.png`.
+
+### Peg hits blow wisps of air, not round flecks
+
+Every burst from the particle system (peg hits, special strikes, launches, rings, streaks) now
+draws curls of moving air instead of solid round flecks. Each wisp is a comma-shaped tendril
+pointed along its heading, with a thinner strand peeling off it, a pale core and a soft darker
+shade so it reads on the lit glass. In motion each one curls (its velocity turns at a random
+rate, either way), drifts upward a little, gathers quickly, then spreads and thins out. The
+harmonic ripple's two closed rings are now two open gusts half a turn apart that unwind outward
+and fade at both ends. The ambient motes keep the old round sprite. Same draw calls as before;
+the update loop allocates nothing. Screenshot: `docs/screenshots/26-wisp-hits.png`.
