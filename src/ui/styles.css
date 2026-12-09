@@ -518,7 +518,7 @@ body {
   outline: 3px solid var(--tone);
   outline-offset: 3px;
 }
-/* The Byrne mark: a disc for PLÖNK, a coin for the Mint, a lozenge for the Shoppe. */
+/* The Byrne mark: a disc for PLÖNK (red), a coin for the Mint (blue), a lozenge for the Shoppe (yellow). */
 .guide-tile-mark {
   width: 44px;
   height: 44px;
@@ -528,12 +528,12 @@ body {
   border-radius: 50%;
   box-shadow: inset 0 0 0 5px rgb(255 255 255 / 0.28);
 }
-.guide-tile.tone-gold .guide-tile-mark {
+.guide-tile.mark-coin .guide-tile-mark {
   box-shadow:
     inset 0 0 0 4px #fbf6e8,
     inset 0 0 0 6px var(--folio-ink);
 }
-.guide-tile.tone-red .guide-tile-mark {
+.guide-tile.mark-lozenge .guide-tile-mark {
   width: 36px;
   height: 36px;
   border-radius: 3px;

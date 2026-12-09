@@ -51,12 +51,18 @@ export interface GuideAnswer {
   /** A line under the label: the answer is printed as a large tile in its ink. */
   readonly detail?: string;
   readonly tone?: 'blue' | 'gold' | 'red';
+  /** The Byrne figure on the tile, independent of its ink. */
+  readonly mark?: 'disc' | 'coin' | 'lozenge';
   readonly onChoose: () => void;
 }
 
 /** A large touch tile: a Byrne mark, the destination in its ink, a line on what it is. */
 function answerTile(answer: GuideAnswer): HTMLButtonElement {
-  const tile = button('', `guide-tile tone-${answer.tone ?? 'blue'}`, answer.onChoose);
+  const tile = button(
+    '',
+    `guide-tile tone-${answer.tone ?? 'blue'} mark-${answer.mark ?? 'disc'}`,
+    answer.onChoose,
+  );
   tile.setAttribute('aria-label', `${answer.label}: ${answer.detail}`);
   const words = el('span', 'guide-tile-words');
   words.append(
