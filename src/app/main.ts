@@ -78,6 +78,8 @@ import {
   levelFor,
   SEAL_SHOP,
   type MintCommand,
+  type MintState,
+  type AwayReport,
 } from '../meta/mint.ts';
 import { CASE_FRONT, createCabinetView } from '../render/cabinetView.ts';
 import { boardPageProjection } from '../render/boardPage.ts';
@@ -113,9 +115,9 @@ import { fullscreenOnPlay } from '../ui/mobileFullscreen.ts';
 import { mintIntroBody, mountRunGuide, roundClearPage } from '../ui/runGuide.ts';
 import { bookInk } from '../ui/narration.ts';
 import { walkthroughDrop, walkthroughPegs, walkthroughPractice } from './walkthroughDrop.ts';
-import { buildItemDemo, buildPageDemo, type LiveDemoScene } from './cardDemos.ts';
+import type { LiveDemoScene } from './cardDemos.ts';
 import { mountBoardZoom } from '../ui/boardZoom.ts';
-import { readJson, writeText } from '../platform/storage.ts';
+import { readJson, writeText, markTutorialSeen, tutorialSeen } from '../platform/storage.ts';
 import { awayBody, mountMint, type UpgradeId } from '../ui/mint.ts';
 import { confirm, createModalHost, type Modal } from '../ui/modal.ts';
 import { pegDetails, pegDestinations, pegStats } from '../ui/pegDetails.ts';
@@ -132,7 +134,7 @@ import {
   settingsBody,
 } from '../ui/screens.ts';
 import { mountScreenFlash } from '../ui/screenFlash.ts';
-import { tutorialBody, type TutorialBookHandle } from '../ui/tutorial.ts';
+import type { TutorialBookHandle } from '../ui/tutorial.ts';
 import '@fontsource-variable/eb-garamond/wght.css';
 import '@fontsource-variable/eb-garamond/wght-italic.css';
 import '@fontsource-variable/archivo/wdth.css';
@@ -162,6 +164,7 @@ import {
   type RoundContributions,
 } from './roundContributions.ts';
 import { contributionsBody } from '../ui/contributions.ts';
+import { measureAway } from './measureAway.ts';
 import { createMintController } from './mintController.ts';
 import {
   readCabinetEntry,
@@ -470,6 +473,7 @@ function main(): void {
     CASE_FRONT,
   );
   const stage = createStage(document.getElementById('stage')!, {
+    isPaused: () => paused && !tutDemo,
     afterRender(camera, width, height) {
       if (resultPage) projectPage(resultPage, camera, width, height);
       if (shopPage) projectPage(shopPage, camera, width, height);
@@ -968,6 +972,7 @@ function main(): void {
       if (!item) {
         selectedSocket = null;
         view.setHover([], null);
+        view.setFieldPreview(null);
         if (inspectedPeg === null) view.setInspect(null);
       } else {
         clearInspect();
@@ -1224,6 +1229,7 @@ function main(): void {
   };
 
   function launch(): void {
+    if (guideLoad === generation) return;
     if (mode !== 'game' || !shown || shown.phase !== 'aiming' || playing !== 'none' || busy) return;
     sound.unlock();
     // The first press over a round's banner only clears it, and the meter starts.
@@ -2079,18 +2085,54 @@ function main(): void {
     }
   }
 
-  /** The Mint is on screen now. Saved, so an absence is counted from here. */
-  function markSeen(): void {
-    heartbeat = 0;
-    mint.dispatch({ type: 'seen', now: Date.now() });
+  // Keep heartbeat and visibility events in chronological order, even during calibration.
+  let pendingReturn: Promise<void> | null = null;
+  function queueMintTime(action: () => void | Promise<void>): void {
+    const job = pendingReturn ? pendingReturn.then(action) : action();
+    if (!job) return;
+    const done = job.finally(() => {
+      if (pendingReturn === done) pendingReturn = null;
+    });
+    pendingReturn = done;
   }
 
-  /** Back in the Mint: pay for the time since it was last on screen. */
-  function collectAway(practiceScore?: number): void {
-    const before = mint.state();
-    const result = mint.dispatch({ type: 'collectAway', now: Date.now() });
+  function markSeen(): void {
     heartbeat = 0;
-    const report = result.away;
+    const now = Date.now();
+    queueMintTime(() => {
+      mint.dispatch({ type: 'seen', now });
+    });
+  }
+
+  function collectAway(practiceScore?: number): void {
+    const now = Date.now();
+    const visit = generation;
+    heartbeat = 0;
+    queueMintTime(() => {
+      if (mint.refresh()) return;
+      const before = mint.state();
+      const show = (report?: AwayReport) => {
+        if (mode === 'mint' && generation === visit) showAway(before, report, practiceScore);
+      };
+      if (!before.seenAt || now - before.seenAt < MINT.away.minSeconds * 1000) {
+        show(mint.dispatch({ type: 'collectAway', now }).away);
+        return;
+      }
+      return measureAway(before, now).then((report) => {
+        if (!report) return;
+        const result = mint.dispatch({
+          type: 'creditAway',
+          from: before.seenAt,
+          seed: before.seed,
+          now,
+          report,
+        });
+        show(result.away);
+      });
+    });
+  }
+
+  function showAway(before: MintState, report?: AwayReport, practiceScore?: number): void {
     if (practiceScore !== undefined) {
       const welcome = modals.open({
         title: 'Book II · The Mint',
@@ -2246,6 +2288,7 @@ function main(): void {
         mintPendingPack = { index, part };
         selectedSocket = null;
         view.setHover([], null);
+        view.setFieldPreview(null);
         sound.cue('click');
         render();
       },
@@ -2374,11 +2417,18 @@ function main(): void {
   }
 
   function startNewOnMintBoard(): void {
-    const run = controller.start(contractSeed());
+    let run: RunState;
+    try {
+      run = controller.start(contractSeed());
+    } catch (error) {
+      enterMint();
+      announcer.toast(error instanceof Error ? error.message : 'Could not start the Contract.');
+      return;
+    }
     if (switchBoard('contract-new', run.cabinetId)) return;
     startGame(run, true);
     // The Field Guide's demos borrow the board, so a first-time player sees the reveal after it.
-    if (!localStorage.getItem('plonk.tutorialSeen')) openTutorial(revealParts);
+    if (!tutorialSeen()) openTutorial(revealParts);
     else revealParts();
   }
 
@@ -2795,9 +2845,26 @@ function main(): void {
   }
 
   /** Open the Field Guide; `onClosed` runs once its board has been handed back. */
-  function openTutorial(onClosed?: () => void): void {
-    if (tutDemo) return;
-    localStorage.setItem('plonk.tutorialSeen', '1');
+  let guideLoad: number | null = null;
+  async function openTutorial(onClosed?: () => void): Promise<void> {
+    if (tutDemo || guideLoad === generation) return;
+    const visit = generation;
+    guideLoad = visit;
+    let modules;
+    try {
+      modules = await Promise.all([import('../ui/tutorial.ts'), import('./cardDemos.ts')]);
+    } catch {
+      if (generation === visit) {
+        announcer.toast('Could not load the Field Guide. Try opening it again.');
+        onClosed?.();
+      }
+      return;
+    } finally {
+      if (guideLoad === visit) guideLoad = null;
+    }
+    if (generation !== visit) return;
+    const [{ tutorialBody }, { buildItemDemo, buildPageDemo }] = modules;
+    markTutorialSeen();
     const state = {
       scene: buildPageDemo('01-drop-flip'),
       paused: false,

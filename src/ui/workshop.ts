@@ -94,6 +94,7 @@ export interface WorkshopModel {
   readonly shop: readonly (CardModel | null)[];
   readonly rerollCost: number;
   readonly picksLeft: number | null;
+  readonly risingPrices: boolean;
   readonly canReroll: boolean;
   readonly canUndo: boolean;
   readonly startLabel: string;
@@ -468,6 +469,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       packs.note.textContent = next.draftTaken ? 'Reroll for a new free Peg Pack' : 'Peg Pack free';
       shop.note.textContent = [
         `Gallery ${next.ownedCards}/${next.gallerySlots}`,
+        next.risingPrices ? `Shelf +${money(ECONOMY.shelfMarkupPerPurchase)} per purchase` : '',
         next.picksLeft === null ? '' : `${next.picksLeft} picks left`,
       ]
         .filter(Boolean)

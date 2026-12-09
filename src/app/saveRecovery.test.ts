@@ -53,10 +53,37 @@ describe('saved cabinet recovery', () => {
           if (blocked) throw new Error('Quota');
           data.set(key, value);
         },
+        removeItem: (key: string) => data.delete(key),
       },
     });
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('publishes a charged Mint and its new Contract together and resumes exactly once', () => {
+    const original = {
+      ...startMint(7),
+      placements: [{ pegId: 2, part: 'mint' as const, runsLeft: 1 }],
+    };
+    data.set(mintKey, encodeMint(original));
+    data.set(runKey, encodeRun(startContract(8)));
+    const mint = createMintController(() => 9);
+    const controller = createController(mint);
+    const before = snapshotSaves();
+    blocked = true;
+    expect(() => controller.start(10)).toThrow(/charges/);
+    expect(snapshotSaves()).toEqual(before);
+    expect(mint.state()).toEqual(original);
+    blocked = false;
+    expect(controller.start(10).placements).toContainEqual({ pegId: 2, part: 'mint' });
+    expect(decodeMint(snapshotSaves().mint!)!.placements).toEqual([]);
+    const reopened = createMintController(() => 0);
+    const resumed = createController(reopened);
+    expect(resumed.resume()?.seed).toBe(10);
+    reopened.dispatch({ type: 'seen', now: 500 });
+    resumed.dispatch({ type: 'launch', at: 500 });
+    expect(decodeMint(snapshotSaves().mint!)?.seenAt).toBe(500);
+    expect(decodeRun(snapshotSaves().run!)?.stats.drops).toBe(1);
+  });
 
   it('keeps the title and preview read-only, saves originals, and pays only the pending reward', () => {
     data.set(mintKey, saveMint());

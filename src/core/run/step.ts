@@ -758,7 +758,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
       const offer = workshop.shopOffers?.[command.index];
       if (!offer) return reject(state, 'That item is sold');
-      const price = shopOfferPrice(offer);
+      const price = shopOfferPrice(offer, workshop.purchases);
       if (price > state.cash) return reject(state, 'Not enough cash');
       const clearOffer = workshop.shopOffers!.map((o, i) => (i === command.index ? null : o));
       if (offer.kind === 'part') {

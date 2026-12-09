@@ -108,7 +108,7 @@ function shop(run: RunState, savants: boolean): RunState {
   const affordable = offers.flatMap((o, i) =>
     o?.kind === 'relic' &&
     !relicPurchaseBlock(run.relics, o.relic, run.cardStamps) &&
-    shopOfferPrice(o) <= run.cash
+    shopOfferPrice(o, run.workshop?.purchases) <= run.cash
       ? [{ i, id: o.relic }]
       : [],
   );
@@ -128,7 +128,7 @@ function shop(run: RunState, savants: boolean): RunState {
 // Explore shop commands on immutable states. A paid part or motif counts only after placing it.
 function* legalPurchases(run: RunState): Generator<RunState> {
   for (const [index, offer] of (run.workshop?.shopOffers ?? []).entries()) {
-    if (!offer || shopOfferPrice(offer) <= 0) continue;
+    if (!offer || shopOfferPrice(offer, run.workshop?.purchases) <= 0) continue;
     const bought = step(run, { type: 'buyShopOffer', index });
     if (bought.rejected) continue;
     if (bought.state.phase !== 'placing') {

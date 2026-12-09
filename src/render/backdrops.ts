@@ -22,12 +22,12 @@ interface LevelPalette {
 
 /**
  * 10-Level Surrealist & Non-Euclidean Time-of-Day Arc (Morning -> Noon -> Golden Hour -> Eclipse).
- * Paintings live in `public/backdrops/level-01.jpg` .. `level-10.jpg`.
+ * Paintings live in `public/backdrops/level-01.webp` .. `level-10.webp`.
  */
 const LEVELS: readonly LevelPalette[] = [
   // L1 Morning — Morning Mirror (Magritte)
   {
-    file: 'level-01.jpg',
+    file: 'level-01.webp',
     keyHex: 0xfff0d6,
     keyIntensity: 1.95,
     rimHex: 0xcbe2fa,
@@ -36,7 +36,7 @@ const LEVELS: readonly LevelPalette[] = [
   },
   // L2 Late Morning — The Floating Window (Magritte)
   {
-    file: 'level-02.jpg',
+    file: 'level-02.webp',
     keyHex: 0xffedd0,
     keyIntensity: 1.9,
     rimHex: 0xd2e5fa,
@@ -45,7 +45,7 @@ const LEVELS: readonly LevelPalette[] = [
   },
   // L3 High Noon — Chiral Colonnade (de Chirico · Escher)
   {
-    file: 'level-03.jpg',
+    file: 'level-03.webp',
     keyHex: 0xfff3db,
     keyIntensity: 2.0,
     rimHex: 0xd0e6f2,
@@ -54,7 +54,7 @@ const LEVELS: readonly LevelPalette[] = [
   },
   // L4 Afternoon — The Inverted Horizon (Magritte)
   {
-    file: 'level-04.jpg',
+    file: 'level-04.webp',
     keyHex: 0xffe4c0,
     keyIntensity: 1.9,
     rimHex: 0xd8d2ec,
@@ -63,7 +63,7 @@ const LEVELS: readonly LevelPalette[] = [
   },
   // L5 Boss — Empire of Light (Magritte)
   {
-    file: 'level-05.jpg',
+    file: 'level-05.webp',
     keyHex: 0xffd59c,
     keyIntensity: 1.85,
     rimHex: 0x9ec0e6,
@@ -72,7 +72,7 @@ const LEVELS: readonly LevelPalette[] = [
   },
   // L6 Late Afternoon — The Clouded Gallery (Magritte)
   {
-    file: 'level-06.jpg',
+    file: 'level-06.webp',
     keyHex: 0xf7e1c2,
     keyIntensity: 1.8,
     rimHex: 0xd4dfee,
@@ -81,7 +81,7 @@ const LEVELS: readonly LevelPalette[] = [
   },
   // L7 Golden Hour — Salt Flat Mirage (Dalí)
   {
-    file: 'level-07.jpg',
+    file: 'level-07.webp',
     keyHex: 0xffc88a,
     keyIntensity: 1.95,
     rimHex: 0xe6c8b5,
@@ -90,7 +90,7 @@ const LEVELS: readonly LevelPalette[] = [
   },
   // L8 Dusk — Weightless Boulder (Magritte)
   {
-    file: 'level-08.jpg',
+    file: 'level-08.webp',
     keyHex: 0xf0cbb0,
     keyIntensity: 1.75,
     rimHex: 0xbecbe0,
@@ -99,7 +99,7 @@ const LEVELS: readonly LevelPalette[] = [
   },
   // L9 Deep Twilight — Curtain of Night (Magritte)
   {
-    file: 'level-09.jpg',
+    file: 'level-09.webp',
     keyHex: 0xd4e0f5,
     keyIntensity: 1.65,
     rimHex: 0x99b3db,
@@ -108,7 +108,7 @@ const LEVELS: readonly LevelPalette[] = [
   },
   // L10 Boss — Eclipse Paradox (Magritte · Dalí)
   {
-    file: 'level-10.jpg',
+    file: 'level-10.webp',
     keyHex: 0xffda94,
     keyIntensity: 1.85,
     rimHex: 0x92b4e0,

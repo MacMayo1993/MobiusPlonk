@@ -234,6 +234,14 @@ export type MintCommand =
   | { readonly type: 'seen'; readonly now: number }
   /** The Mint is back on screen at `now`: pay for the time since it was last seen. */
   | { readonly type: 'collectAway'; readonly now: number }
+  | {
+      readonly type: 'creditAway';
+      readonly from: number;
+      readonly now: number;
+      readonly seed: number;
+      readonly report: AwayReport;
+    }
+
   /** Two chips of one tier become one of the next, in `to`. */
   | {
       readonly type: 'merge';
@@ -452,6 +460,7 @@ export function calibrate(state: MintState, discs = 1): Calibration {
       facing,
       x: chuteX(cabinet, state.chute),
       discs,
+      recordTracks: false,
       seed: deriveSeed(state.seed, 'calibration', state.chute, trial),
     });
     const crossed = result.stats.physicalCrossings > 0;
@@ -505,10 +514,10 @@ export function mintRate(
   );
 }
 
-function collectAway(state: MintState, now: number): MintStepResult {
+export function collectAway(state: MintState, now: number, measure = calibrate): MintStepResult {
   if (!Number.isSafeInteger(now) || now < 0) return reject(state, 'Bad time');
-  const seen = { ...state, seenAt: now };
-  // The first visit, or a clock that went back: start counting from now.
+  const seen = { ...state, seenAt: Math.max(state.seenAt, now) };
+  // A clock correction cannot reopen a previously counted interval.
   if (state.seenAt === 0 || now <= state.seenAt) return { state: seen };
   const seconds = Math.floor((now - state.seenAt) / 1000);
   if (seconds < MINT.away.minSeconds) return { state: seen };
@@ -519,9 +528,9 @@ function collectAway(state: MintState, now: number): MintStepResult {
   const normal = counted - boosted;
   const gross =
     state.boostKind === 'quadBrass'
-      ? mintRate(state) * (normal + boosted * SEAL_SHOP.quadBrassFactor)
-      : (normal > 0 ? mintRate(state) * normal : 0) +
-        (boosted > 0 ? mintRate(state, calibrate(state, 2), 2) * boosted : 0);
+      ? mintRate(state, measure(state, 1)) * (normal + boosted * SEAL_SHOP.quadBrassFactor)
+      : (normal > 0 ? mintRate(state, measure(state, 1)) * normal : 0) +
+        (boosted > 0 ? mintRate(state, measure(state, 2), 2) * boosted : 0);
   const brass = roundHalfUp((gross * MINT.away.efficiencyMilli) / 1000);
   return {
     state: { ...seen, brass: state.brass + brass, lifetime: state.lifetime + brass },
@@ -911,7 +920,27 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
       return upgrade(state, 'shiftLevel', MINT.shift, shiftPrice(state));
     case 'seen':
       if (!Number.isSafeInteger(command.now) || command.now < 0) return reject(state, 'Bad time');
-      return { state: { ...state, seenAt: command.now } };
+      return { state: { ...state, seenAt: Math.max(state.seenAt, command.now) } };
+    case 'creditAway': {
+      // The worker priced the interval at entry. Preserve intervening purchases and drops.
+      if (
+        state.seed !== command.seed ||
+        state.seenAt !== command.from ||
+        command.now <= command.from
+      )
+        return { state };
+      const { brass } = command.report;
+      if (!Number.isSafeInteger(brass) || brass < 0) return reject(state, 'Invalid away earnings');
+      return {
+        state: {
+          ...state,
+          seenAt: command.now,
+          brass: state.brass + brass,
+          lifetime: state.lifetime + brass,
+        },
+        away: command.report,
+      };
+    }
     case 'collectAway':
       return collectAway(state, command.now);
     case 'merge':

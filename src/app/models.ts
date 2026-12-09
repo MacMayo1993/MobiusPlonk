@@ -269,9 +269,14 @@ function partCard(
   };
 }
 
-function stampCard(id: StampId, cash: number, note?: string): CardModel {
+function stampCard(
+  id: StampId,
+  cash: number,
+  note?: string,
+  price: number = STAMPS[id].price,
+): CardModel {
   const stamp = STAMPS[id];
-  const short = stamp.price > cash ? `Need ${money(stamp.price - cash)} more` : undefined;
+  const short = price > cash ? `Need ${money(price - cash)} more` : undefined;
   return {
     kind: 'stamp',
     id,
@@ -280,22 +285,27 @@ function stampCard(id: StampId, cash: number, note?: string): CardModel {
       id === 'nonEuclidean'
         ? CARD_STAMP_EFFECT[id]
         : `Peg: ${stamp.summary} Card: ${CARD_STAMP_EFFECT[id]}`,
-    price: stamp.price,
+    price,
     available: note === undefined && short === undefined,
     ...((note ?? short) !== undefined ? { note: (note ?? short)! } : {}),
   };
 }
 
-function relicCard(id: RelicId, cash: number, note?: string): CardModel {
+function relicCard(
+  id: RelicId,
+  cash: number,
+  note?: string,
+  price: number = RELICS[id].price,
+): CardModel {
   const relic = RELICS[id];
   const relicDef = relic as RelicDef;
-  const short = relic.price > cash ? `Need ${money(relic.price - cash)} more` : undefined;
+  const short = price > cash ? `Need ${money(price - cash)} more` : undefined;
   return {
     kind: 'relic',
     id,
     name: relic.name,
     summary: relic.summary,
-    price: relic.price,
+    price,
     available: note === undefined && short === undefined,
     ...((note ?? short) !== undefined ? { note: (note ?? short)! } : {}),
     ...(relicDef.tier ? { tier: relicDef.tier } : {}),
@@ -309,6 +319,7 @@ function discCard(
   cash: number,
   loadedDisc: DiscId | null | undefined,
   shopping: boolean,
+  price: number = DISCS[id].price,
 ): CardModel {
   const d = DISCS[id];
   const note = loadedDisc
@@ -317,15 +328,15 @@ function discCard(
       : 'Slot filled'
     : !shopping
       ? 'Placing…'
-      : cash < d.price
-        ? `Need ${money(d.price - cash)} more`
+      : cash < price
+        ? `Need ${money(price - cash)} more`
         : undefined;
   return {
     kind: 'disc',
     id,
     name: d.name,
     summary: d.summary,
-    price: d.price,
+    price,
     available: note === undefined,
     ...(note !== undefined ? { note } : {}),
   };
@@ -490,9 +501,9 @@ export function workshopModel(
     partCard(id, 0, run.cash, w.draftTaken ? 'Taken' : shopping ? undefined : 'Placing…'),
   );
   const busyNote = shopping ? undefined : 'Placing…';
-  const offeredRelic = (id: RelicId) =>
-    relicCard(id, run.cash, busyNote ?? relicPurchaseBlock(run.relics, id, run.cardStamps));
-  const offeredStamp = (id: StampId) =>
+  const offeredRelic = (id: RelicId, price: number = RELICS[id].price) =>
+    relicCard(id, run.cash, busyNote ?? relicPurchaseBlock(run.relics, id, run.cardStamps), price);
+  const offeredStamp = (id: StampId, price: number = STAMPS[id].price) =>
     stampCard(
       id,
       run.cash,
@@ -501,22 +512,24 @@ export function workshopModel(
         !run.relics.some((relic) => !cardStampBlock(run.relics, run.cardStamps, relic, id))
           ? 'Needs an eligible card'
           : undefined),
+      price,
     );
   const offerCard = (offer: ShopOffer | null): CardModel | null => {
     if (!offer) return null;
+    const price = shopOfferPrice(offer, w.purchases);
     if (offer.kind === 'part') {
-      return partCard(offer.part, shopOfferPrice(offer), run.cash, busyNote, offer.stamp);
+      return partCard(offer.part, price, run.cash, busyNote, offer.stamp);
     }
-    if (offer.kind === 'relic') return offeredRelic(offer.relic);
-    if (offer.kind === 'stamp') return offeredStamp(offer.stamp);
-    return discCard(offer.disc, run.cash, run.loadedDisc, shopping);
+    if (offer.kind === 'relic') return offeredRelic(offer.relic, price);
+    if (offer.kind === 'stamp') return offeredStamp(offer.stamp, price);
+    return discCard(offer.disc, run.cash, run.loadedDisc, shopping, price);
   };
   const shop: (CardModel | null)[] = w.shopOffers
     ? w.shopOffers.map(offerCard)
     : [
-        ...w.shopRelics.map(offeredRelic),
+        ...w.shopRelics.map((id) => offeredRelic(id)),
         w.shopPart ? partCard(w.shopPart, PARTS[w.shopPart].price, run.cash, busyNote) : null,
-        ...(w.shopStamps ?? []).map(offeredStamp),
+        ...(w.shopStamps ?? []).map((id) => offeredStamp(id)),
         ...DISC_IDS.map((id) => discCard(id, run.cash, run.loadedDisc, shopping)),
       ];
   let placing: PlacingModel | null = null;
@@ -600,6 +613,7 @@ export function workshopModel(
     rerollCost,
     // Purchases are uncapped for now (design log 2026-12-09).
     picksLeft: null,
+    risingPrices: !!w.shopOffers && w.purchases !== undefined,
     canReroll: shopping && !openKind && run.cash >= rerollCost,
     canUndo: shopping && w.undo.length > 0,
     startLabel: `${run.loadedDisc ? DISCS[run.loadedDisc].name + ' · ' : ''}Enter ${next.endless ? next.name : `Level ${w.nextRound}`}`,

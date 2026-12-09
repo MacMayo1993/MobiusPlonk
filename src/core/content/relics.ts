@@ -227,7 +227,7 @@ export const RELICS = {
     shortPerk: `Flip → twins · ${FLIP_SAVANT_COOLDOWN_SECONDS}s cooldown`,
     callout: 'TWIN!',
     era: '1898–1967',
-    summary: `Split a PLONK into blue and red on a rail flip. Each PLONK can split this way once. Magritte then needs ${FLIP_SAVANT_COOLDOWN_SECONDS}s to recharge across all chips.`,
+    summary: `Split a PLONK into blue and red on a rail or Inverter Gate flip. Each PLONK can split this way once. Magritte then needs ${FLIP_SAVANT_COOLDOWN_SECONDS}s to recharge across all chips.`,
     params: {},
   },
   savantDali: {
@@ -305,12 +305,12 @@ export const RELICS = {
     price: 10,
     tier: 'savant',
     style: 'Probability',
-    shortPerk: 'Forks twice. Center landings build round-end mult.',
+    shortPerk: 'Two forks per drop. Center landings build round-end mult.',
     callout: 'CENTER COUNT',
     era: '1822–1911',
     summary:
-      'PLONKS fork twice. Count landings in slots 3 and 4, top and bottom, across the round. Multiply the closing drop’s mult by that count, up to ×4.',
-    params: { generations: 2, firstSlot: 3, lastSlot: 4, maxClosingFactor: 4 },
+      'The first two eligible hits each fork a PLONK, shared across the drop. Count landings in slots 3 and 4, top and bottom, across the round. Multiply the closing drop’s mult by that count, up to ×4.',
+    params: { maxForks: 2, firstSlot: 3, lastSlot: 4, maxClosingFactor: 4 },
   },
   rowLedger: {
     name: 'Row Ledger',

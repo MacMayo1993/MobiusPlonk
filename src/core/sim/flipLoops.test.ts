@@ -80,7 +80,7 @@ describe('flip loop release', () => {
 
   it('keeps sibling chips in play when one releases', () => {
     const run = {
-      ...auditRun(1001, 'stack'),
+      ...auditRun(1002, 'stack'),
       loadedDisc: 'seamTwin' as const,
       discRank: PLONK_RANK,
     };

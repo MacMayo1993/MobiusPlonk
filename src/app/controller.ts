@@ -94,12 +94,21 @@ export function createController(mint: MintController, reconcileOnOpen = true): 
       // from the already-paid total, even if that older Contract save is behind.
       earned = Math.max(earned, mint.state().contractSeals);
       legacyBrass = Math.max(legacyBrass, mint.state().contractBrass);
+      const error = mint.refresh();
+      if (error) throw new Error(error);
       const { cabinetId, placements } = mint.state();
-      current = startContract(seed, cabinetById(cabinetId), placements);
-      mint.dispatch({ type: 'consumeRunCharges' });
+      const run = startContract(seed, cabinetById(cabinetId), placements);
+      if (placements.some((peg) => peg.runsLeft !== undefined)) {
+        const text = encodeRun(run, legacyBrass, earned);
+        if (!mint.startCharged(text, savedText))
+          throw new Error('Could not save the new Contract and its peg charges. Please try again.');
+        savedText = sessionText = text;
+      } else {
+        persist(run);
+      }
+      current = run;
       records = startedContract(records);
       saveRecords(records);
-      persist(current);
       return current;
     },
     resume() {

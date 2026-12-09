@@ -96,16 +96,16 @@ Base effects and prices in run cash. Relics and Savants hang in a gallery that b
 
 ## Savants
 
-| Card           | Rarity    | Price | Effect                                                                                                                                           |
-| -------------- | --------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| August Möbius  | Legendary |   $11 | A rail flip adds 10% of current mult, up to +20. Recharges for 2s across all chips.                                                              |
-| Euclid         | Legendary |   $10 | On a rail flip, replay the pegs struck since that chip’s last crossing in reverse on the new face. Recharges for 2s across all chips.            |
-| Francis Galton | Legendary |   $10 | PLONKS fork twice. Count landings in slots 3 and 4, top and bottom, across the round. Multiply the closing drop’s mult by that count (up to ×4). |
-| G. de Chirico  | Legendary |   $10 | Every peg a PLONK hits also fires the mirror peg on the opposite side of the board.                                                              |
-| Joan Miró      | Legendary |   $10 | Link the first 6 different pegs hit each drop. From the 3rd link, each hit on a linked peg pays +25 PLONKS and +0.25 mult per link.              |
-| M.C. Escher    | Legendary |   $10 | The first time a PLONK lands in a slot, it warps back to the top for a second full drop.                                                         |
-| René Magritte  | Legendary |   $10 | On a band flip, split into blue and red. Each PLONK can split this way once, with room on the board. Recharges for 2s across all chips.          |
-| Salvador Dalí  | Legendary |   $10 | Splash both adjacent slots. Multiplier slots pay their factor once per drop, then add the excess over ×1 as mult.                                |
+| Card           | Rarity    | Price | Effect                                                                                                                                                        |
+| -------------- | --------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| August Möbius  | Legendary |   $11 | A rail flip adds 10% of current mult, up to +20. Recharges for 2s across all chips.                                                                           |
+| Euclid         | Legendary |   $10 | On a rail flip, replay the pegs struck since that chip’s last crossing in reverse on the new face. Recharges for 2s across all chips.                         |
+| Francis Galton | Legendary |   $10 | Up to two PLONKS fork per drop. Count landings in slots 3 and 4, top and bottom, across the round. Multiply the closing drop’s mult by that count (up to ×4). |
+| G. de Chirico  | Legendary |   $10 | Every peg a PLONK hits also fires the mirror peg on the opposite side of the board.                                                                           |
+| Joan Miró      | Legendary |   $10 | Link the first 6 different pegs hit each drop. From the 3rd link, each hit on a linked peg pays +25 PLONKS and +0.25 mult per link.                           |
+| M.C. Escher    | Legendary |   $10 | The first time a PLONK lands in a slot, it warps back to the top for a second full drop.                                                                      |
+| René Magritte  | Legendary |   $10 | On a rail or gate flip, split into blue and red. Each PLONK can split this way once, with room on the board. Recharges for 2s across all chips.               |
+| Salvador Dalí  | Legendary |   $10 | Splash both adjacent slots. Multiplier slots pay their factor once per drop, then add the excess over ×1 as mult.                                             |
 
 ## Special PLONKS
 

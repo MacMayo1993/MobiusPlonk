@@ -488,10 +488,12 @@ The Mint never reads a clock: the app owns the hopper's timer and which chips ar
 (presentation state), and passes the time in with `seen` and `collectAway`. Brass earned away
 is the on-screen rate × the time away (capped) × 50%. The rate comes from `calibrate`: the
 mean of 400 drops down the current chute on the calibration stream (payouts are heavy-tailed,
-and the rare big drops carry much of the mean, so none are left out; about 80 ms, once per
-return) and their mean flight time; the hopper drops one chip per interval unless too few chips
+and the rare big drops carry much of the mean, so none are left out; measured in a worker and cached for the current board and launch count) and their mean flight time; the hopper drops one chip per interval unless too few chips
 are back from their last flight. A save from before away earnings loads with `seenAt` 0, which
 starts the count on the next visit. `meta/mintSave.ts` encodes and validates the save.
+The main thread applies a worker return only if the same Mint and starting timestamp are still current.
+A charged Contract start publishes its Mint and run snapshots with one storage write. Subsequent
+writes for each save use independent slots in the same generation. Older saves remain readable.
 Nothing in `meta` reaches a Contract. Purchases, when they come, grant cosmetics through `meta`,
 recorded against a claim id so an interrupted claim is credited exactly once (GDD §9).
 

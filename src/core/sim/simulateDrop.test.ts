@@ -57,6 +57,14 @@ const busy: Omit<DropInput, 'seed' | 'x'> = {
 };
 
 describe('simulateDrop', () => {
+  it('preserves all scoring, crossings and tick counts without replay samples', () => {
+    for (const discs of [1, 2])
+      for (const seed of [1, 42, 30006]) {
+        const input = { ...busy, x: 300, seed, discs };
+        const full = simulateDrop(input);
+        expect(simulateDrop({ ...input, recordTracks: false })).toEqual({ ...full, tracks: [] });
+      }
+  });
   it('deflects both approaching discs before they reach the first peg', () => {
     const diameter = STARTER_CABINET.discRadius * 2;
     const result = simulateDrop({

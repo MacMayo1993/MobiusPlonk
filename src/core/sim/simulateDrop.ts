@@ -96,6 +96,8 @@ export interface DropInput {
   readonly lean?: -1 | 1;
   /** Launch point on the launch line, in cabinet units (`chuteX`, or the Contract's meter). */
   readonly x: number;
+  /** Offline calibration needs the outcome, without allocating replay samples. */
+  readonly recordTracks?: boolean;
   /** Base launch count including Twin Hopper, before the crit bonus and Mitosis. Default 1. */
   readonly discs?: number;
   /** Distance between launch centers. The demo spaces them one chute apart. */
@@ -178,7 +180,6 @@ interface Disc {
   readonly stitchReleased: Set<number>;
   readonly startTick: number;
   readonly routePegs: Peg[];
-  galtonGens: number;
   readonly xs: number[];
   readonly ys: number[];
   readonly faces: number[];
@@ -360,6 +361,7 @@ export function simulateDrop(input: DropInput): DropResult {
   let contacts = 0;
   let physicalCrossings = 0;
   let gateFlips = 0;
+  let galtonForks = 0;
   let landedTop = 0;
   let landedBottom = 0;
   let capped: 'contacts' | 'time' | null = null;
@@ -437,6 +439,7 @@ export function simulateDrop(input: DropInput): DropResult {
 
   const record = (disc: Disc): void => {
     if (disc.y > disc.maxY) disc.maxY = disc.y;
+    if (input.recordTracks === false) return;
     disc.xs.push(disc.x);
     disc.ys.push(disc.y);
     disc.faces.push(disc.face);
@@ -482,7 +485,6 @@ export function simulateDrop(input: DropInput): DropResult {
       stitchReleased: new Set(),
       startTick: tick,
       routePegs: [],
-      galtonGens: ownedRelics.has('savantGalton') ? RELICS.savantGalton.params.generations : 0,
       xs: [],
       ys: [],
       faces: [],
@@ -900,7 +902,6 @@ export function simulateDrop(input: DropInput): DropResult {
               PHYSICS.launchSpeed,
               0,
             );
-            warped.galtonGens = disc.galtonGens;
             escherWarpedDiscs.add(warped.id);
             ledger.push({
               kind: 'split',
@@ -1057,6 +1058,37 @@ export function simulateDrop(input: DropInput): DropResult {
         tick - firstInBurst <= RESOLUTION.rapidFlipSeconds * PHYSICS.tickHz);
   };
 
+  function magritteTwin(disc: Disc, inward: number, pegId: number, crossed: boolean): void {
+    if (
+      tick < readyAt.savantMagritte ||
+      magritteSplitDiscs.has(disc.id) ||
+      liveCount() >= RESOLUTION.maxLiveDiscs
+    )
+      return;
+    readyAt.savantMagritte = tick + flipCooldownTicks;
+    magritteSplitDiscs.add(disc.id);
+    const twinFace: Face = disc.face === 0 ? 1 : 0;
+    const twin = spawn(
+      disc.x + inward * (2 * cab.discRadius + PHYSICS.separationSlop),
+      disc.y,
+      inward * Math.max(60, Math.abs(disc.vx) * 0.85),
+      twinFace === 1 ? -Math.max(80, Math.abs(disc.vy)) : Math.max(80, Math.abs(disc.vy)),
+      twinFace,
+    );
+    magritteSplitDiscs.add(twin.id);
+    twin.physicalCrossings = crossed ? 1 : 0;
+    if (!crossed) twin.cooldownUntil[pegId] = tick + PHYSICS.rehitCooldownTicks;
+    ledger.push({
+      kind: 'split',
+      tick,
+      discId: disc.id,
+      twinId: twin.id,
+      pegId,
+      twinFace,
+    });
+    relicEvent('savantMagritte', disc, new Collector());
+  }
+
   const cross = (disc: Disc, from: Side): void => {
     const exit = seamExit(cab, from, disc.y);
     disc.x =
@@ -1181,36 +1213,7 @@ export function simulateDrop(input: DropInput): DropResult {
         },
         {
           relic: 'savantMagritte',
-          answer: () => {
-            if (
-              tick < readyAt.savantMagritte ||
-              magritteSplitDiscs.has(disc.id) ||
-              liveCount() >= RESOLUTION.maxLiveDiscs
-            )
-              return;
-            readyAt.savantMagritte = tick + flipCooldownTicks;
-            magritteSplitDiscs.add(disc.id);
-            const inward = exit.side === 'right' ? -1 : 1;
-            const twinFace: Face = disc.face === 0 ? 1 : 0;
-            const twin = spawn(
-              disc.x + inward * (2 * cab.discRadius + PHYSICS.separationSlop),
-              disc.y,
-              inward * Math.max(60, Math.abs(disc.vx) * 0.85),
-              twinFace === 1 ? -Math.max(80, Math.abs(disc.vy)) : Math.max(80, Math.abs(disc.vy)),
-              twinFace,
-            );
-            magritteSplitDiscs.add(twin.id);
-            twin.physicalCrossings = 1;
-            ledger.push({
-              kind: 'split',
-              tick,
-              discId: disc.id,
-              twinId: twin.id,
-              pegId: 0,
-              twinFace,
-            });
-            relicEvent('savantMagritte', disc, new Collector());
-          },
+          answer: () => magritteTwin(disc, exit.side === 'right' ? -1 : 1, 0, true),
         },
         {
           relic: 'savantMobius',
@@ -1697,6 +1700,10 @@ export function simulateDrop(input: DropInput): DropResult {
       faceAtContact,
       disc,
       wake(
+        markers.some((marker) => marker.kind === 'gateFlip') && {
+          relic: 'savantMagritte',
+          answer: () => magritteTwin(disc, peg.x < cab.width / 2 ? 1 : -1, peg.id, false),
+        },
         !dry && !part && !hazard && bonusCall('polarityPolish'),
         ...mods.afterContact.map(hookCall),
         {
@@ -1823,8 +1830,12 @@ export function simulateDrop(input: DropInput): DropResult {
         !passed && {
           relic: 'savantGalton',
           answer: () => {
-            if (disc.galtonGens <= 0 || liveCount() >= RESOLUTION.maxLiveDiscs) return;
-            disc.galtonGens--;
+            if (
+              galtonForks >= RELICS.savantGalton.params.maxForks ||
+              liveCount() >= RESOLUTION.maxLiveDiscs
+            )
+              return;
+            galtonForks++;
             const dir = gravityDir(disc);
             const speedX = Math.max(85, Math.abs(disc.vx));
             const side = disc.vx >= 0 ? 1 : -1;
@@ -1836,7 +1847,6 @@ export function simulateDrop(input: DropInput): DropResult {
               disc.vy,
               disc.face,
             );
-            branch.galtonGens = disc.galtonGens;
             if (escherWarpedDiscs.has(disc.id)) escherWarpedDiscs.add(branch.id);
             branch.routePegs.push(...disc.routePegs);
             branch.cooldownUntil[peg.id] = tick + PHYSICS.rehitCooldownTicks;
@@ -2566,18 +2576,21 @@ export function simulateDrop(input: DropInput): DropResult {
     ...settlement,
   });
 
-  const tracks: DiscTrack[] = discs.map((d) => ({
-    discId: d.id,
-    startTick: d.startTick,
-    ...(design(d) ? { special: design(d)!, marks: d.marks } : {}),
-    ...(d.bankChanges.length ? { bankChanges: d.bankChanges } : {}),
-    ...(d.groundedAt !== undefined ? { groundedAt: d.groundedAt } : {}),
-    ...(d.purpleAt !== undefined ? { purpleAt: d.purpleAt } : {}),
-    ...(d.negaSpans.length ? { negadisc: d.negaSpans } : {}),
-    xs: Float32Array.from(d.xs),
-    ys: Float32Array.from(d.ys),
-    faces: Uint8Array.from(d.faces),
-  }));
+  const tracks: DiscTrack[] =
+    input.recordTracks === false
+      ? []
+      : discs.map((d) => ({
+          discId: d.id,
+          startTick: d.startTick,
+          ...(design(d) ? { special: design(d)!, marks: d.marks } : {}),
+          ...(d.bankChanges.length ? { bankChanges: d.bankChanges } : {}),
+          ...(d.groundedAt !== undefined ? { groundedAt: d.groundedAt } : {}),
+          ...(d.purpleAt !== undefined ? { purpleAt: d.purpleAt } : {}),
+          ...(d.negaSpans.length ? { negadisc: d.negaSpans } : {}),
+          xs: Float32Array.from(d.xs),
+          ys: Float32Array.from(d.ys),
+          faces: Uint8Array.from(d.faces),
+        }));
 
   return {
     ledger,

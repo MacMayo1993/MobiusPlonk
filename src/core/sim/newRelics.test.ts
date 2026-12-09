@@ -442,6 +442,28 @@ describe('new relics', () => {
     expect(flips).toBeGreaterThan(0);
   });
 
+  it('shares two Galton forks across a multi-chip launch', () => {
+    const drop = runDrop({ relics: ['savantGalton'], discs: 3 });
+    expect(drop.ledger.filter((e) => e.kind === 'split')).toHaveLength(2);
+  });
+
+  it('lets Magritte answer an Inverter Gate without crediting a rail crossing', () => {
+    const drop = runDrop({
+      relics: ['savantMagritte'],
+      placements: new Map(buildPegs(STARTER_CABINET).map((p) => [p.id, 'inverterGate'])),
+    });
+    const first = drop.ledger.find((e) => e.kind === 'split');
+    expect(first).toBeDefined();
+    expect(
+      drop.ledger.some(
+        (e) => e.kind === 'gateFlip' && e.tick === first!.tick && e.pegId === first!.pegId,
+      ),
+    ).toBe(true);
+    expect(drop.stats.physicalCrossings).toBe(drop.ledger.filter((e) => e.kind === 'cross').length);
+    const uses = drop.ledger.filter((e) => e.kind === 'relic' && e.relic === 'savantMagritte');
+    expect(uses.every((e, i) => i === 0 || e.tick - uses[i - 1]!.tick >= 240)).toBe(true);
+  });
+
   it('Galton forks and counts physical landings on both rows, then pays only on a closing drop', () => {
     const rows = new Set<string>();
     for (const seed of [1, 2, 3, 13]) {

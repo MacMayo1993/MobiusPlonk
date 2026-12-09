@@ -229,7 +229,7 @@ export function buildTutorialPages(): readonly BookPage[] {
         ', while ',
         bookInk('red', 'red PLONKS read right to left'),
         '.\n\n',
-        'End-of-drop settlement follows the face of the last PLONK to land.',
+        'At 1.00 mult, +0.40 then ×1.25 gives 1.75. Reverse the cards and it gives 1.65.\n\nEnd-of-drop settlement follows the face of the last PLONK to land.',
       ],
       actionLabel: 'Order it',
       action: [
@@ -468,11 +468,11 @@ export function buildTutorialPages(): readonly BookPage[] {
       heading: 'Swarm & Flip Savants',
       text: [
         { text: 'René Magritte: ', bold: true },
-        'a rail flip splits an eligible chip into blue and red twins. Magritte recharges for 2s.\n',
+        'a rail or gate flip splits an eligible chip into blue and red twins. Magritte recharges for 2s.\n',
         { text: 'M.C. Escher: ', bold: true },
         'first bin landing warps back to the top for a second full drop.\n\n',
         { text: 'Francis Galton: ', bold: true },
-        'PLONKS fork twice; landings in center slots 3–4 scale your closing drop up to ×4.\n',
+        'the first two forks are shared across the drop; landings in center slots 3–4 scale your closing drop up to ×4.\n',
         { text: 'August Möbius: ', bold: true },
         `a rail flip adds +${RELICS.savantMobius.params.growthMilli / 10}% of current mult (up to +${RELICS.savantMobius.params.maxMultAddMilli / 1000}). Möbius recharges for 2s.`,
       ],
