@@ -85,7 +85,7 @@ const SHOPPE_ART = {
   quadBrass: `<svg viewBox="0 0 36 36" aria-hidden="true">
     <circle cx="18" cy="18" r="12.5" fill="rgba(223,180,89,0.18)" stroke="#ebd089" stroke-width="1.4"/>
     <path d="M18 4v4M18 28v4M4 18h4M28 18h4" stroke="#d4ae62" stroke-width="1.3" stroke-linecap="round"/>
-    <text x="18" y="21.5" text-anchor="middle" font-family="Fraunces Variable, Georgia, serif" font-style="italic" font-weight="700" font-size="11.5" fill="#f7e2a8">4×</text>
+    <text x="18" y="21.5" text-anchor="middle" font-family="EB Garamond Variable, Georgia, serif" font-weight="700" font-size="11.5" fill="#f7e2a8">4×</text>
   </svg>`,
 } as const;
 

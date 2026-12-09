@@ -5,7 +5,7 @@
  * side (`.twist`): a single gilt line along the top and bottom that crosses over once at the
  * right end.
  *
- * Type: Fraunces, a soft old-style serif, for the wordmark, the mode name and the big figures;
+ * Type: EB Garamond, an open book serif, for the wordmark, the mode name and the big figures;
  * Archivo at its widest for words; JetBrains Mono for counters and meta. No glows, no neon, no
  * bounce. Colour is pigment and carries meaning only: the sky (a painted cerulean, the `cobalt`
  * tokens) is chips and the falling face, the earth (a terracotta, the `vermilion` tokens) is
@@ -58,8 +58,8 @@
   /* Three voices: display is the painted serif (wordmark, mode name, big figures), body is
      words, set extended, mono is machine-set data (counters, quotas, rates, keycaps). */
   --body: 'Archivo Variable', 'Segoe UI', system-ui, sans-serif;
-  --display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
-  --wordmark-axes: 'SOFT' 100, 'WONK' 1;
+  --display: 'EB Garamond Variable', Georgia, 'Times New Roman', serif;
+  --wordmark-axes: normal;
   --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
   --wide: 112%;
   --radius: 6px;
@@ -427,7 +427,7 @@ body {
 .guide-book-title {
   margin: 0;
   line-height: 1.04;
-  font-weight: 600;
+  font-weight: 500;
 }
 .guide-book-title span {
   display: block;
@@ -442,10 +442,10 @@ body {
 }
 .guide-book-title span:nth-child(3) {
   margin: 0.65em 0;
-  font: italic 500 clamp(0.84rem, 2.4vmin, 1.35rem)/1 var(--display);
+  font: 500 clamp(0.84rem, 2.4vmin, 1.35rem)/1 var(--display);
 }
 .guide-book-title span:last-child {
-  font-style: italic;
+  font-style: normal;
   font-size: clamp(1.65rem, 6.6vmin, 4.8rem);
 }
 .guide-compass {
@@ -506,7 +506,7 @@ body {
   display: block;
   margin-bottom: clamp(8px, 3vh, 28px);
   font:
-    italic 1rem Georgia,
+    1rem Georgia,
     serif;
   text-align: right;
 }
@@ -535,7 +535,7 @@ body {
   max-width: 32rem;
   text-align: left;
   font:
-    italic 1rem/1.4 Georgia,
+    1rem/1.4 Georgia,
     serif;
 }
 .book-margin summary,
@@ -568,7 +568,7 @@ body {
   border: none;
   resize: vertical;
   font:
-    italic 1rem/22px Georgia,
+    1rem/22px Georgia,
     serif;
 }
 .book-margin button:disabled {
@@ -732,7 +732,7 @@ body:has(.modal-round-clear) .stage-labels {
 }
 .round-clear-content h2 {
   margin: clamp(20px, 5vmin, 48px) 0 0;
-  font: 550 min(5.4cqi, 1.4rem)/1.25 var(--display);
+  font: 500 min(5.4cqi, 1.4rem)/1.25 var(--display);
   letter-spacing: 0.025em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -748,13 +748,10 @@ body:has(.modal-round-clear) .stage-labels {
   display: block;
 }
 .round-clear-score span {
-  font:
-    italic 1rem/1.5 'Fondamento',
-    Georgia,
-    serif;
+  font: 400 1rem/1.5 var(--display);
 }
 .round-clear-score strong {
-  font: 550 min(4.5rem, 11cqi, calc(150cqi / var(--score-length)))/1.15 var(--display);
+  font: 500 min(4.5rem, 11cqi, calc(150cqi / var(--score-length)))/1.15 var(--display);
   font-variant-numeric: lining-nums tabular-nums;
 }
 .round-clear-content .btn {
@@ -855,7 +852,7 @@ body:has(.modal-round-clear) .stage-labels {
 }
 .mint-leaf h1 {
   margin: 0;
-  font: 600 clamp(1.85rem, 6vmin, 4.4rem)/1.05 var(--display);
+  font: 500 clamp(1.85rem, 6vmin, 4.4rem)/1.05 var(--display);
   text-wrap: balance;
 }
 .mint-leaf > svg {
@@ -963,7 +960,7 @@ body:has(.tut-book.is-magritte) .modal-scrim,
   min-height: 36px;
   padding: 5px 11px;
   color: var(--folio-ink);
-  font: 600 clamp(0.72rem, 1.45vmin, 0.84rem)/1.1 var(--display);
+  font: 500 clamp(0.72rem, 1.45vmin, 0.84rem)/1.1 var(--display);
   letter-spacing: 0.06em;
   background: rgb(238 228 206 / 0.72);
   border: 1px solid rgb(101 94 81 / 0.55);
@@ -1040,7 +1037,7 @@ body:has(.tut-book.is-magritte) .modal-scrim,
   align-items: center;
   gap: 6px;
   padding: 3px 10px;
-  font: 600 0.68rem/1.1 var(--mono);
+  font: 500 0.68rem/1.1 var(--mono);
   letter-spacing: 0.1em;
   color: #31291f;
   background: rgb(248 240 222 / 0.9);
@@ -1095,7 +1092,7 @@ body:has(.tut-book.is-magritte) .modal-scrim,
   overflow: hidden;
 }
 .tut-sill-title {
-  font: 600 0.76rem/1.1 var(--display);
+  font: 500 0.76rem/1.1 var(--display);
   letter-spacing: 0.04em;
   color: #2b241b;
   white-space: nowrap;
@@ -1103,7 +1100,7 @@ body:has(.tut-book.is-magritte) .modal-scrim,
   text-overflow: ellipsis;
 }
 .tut-sill-readout {
-  font: 600 0.72rem/1.1 var(--mono);
+  font: 500 0.72rem/1.1 var(--mono);
   font-variant-numeric: tabular-nums;
   color: #7c5600;
   white-space: nowrap;
@@ -1118,7 +1115,7 @@ body:has(.tut-book.is-magritte) .modal-scrim,
   min-width: 28px;
   height: 26px;
   padding: 0 6px;
-  font: 600 0.82rem/1 var(--body);
+  font: 500 0.82rem/1 var(--body);
   color: #2b241b;
   background: rgb(255 251 240 / 0.9);
   border: 1px solid rgb(96 81 58 / 0.65);
@@ -1137,7 +1134,7 @@ body:has(.tut-book.is-magritte) .modal-scrim,
 .tut-plate-caption {
   margin: 0;
   font:
-    italic 0.82rem/1.3 Georgia,
+    0.82rem/1.3 Georgia,
     serif;
   color: #4b4133;
   text-align: center;
@@ -1181,7 +1178,7 @@ body:has(.tut-book.is-magritte) .modal-scrim,
   height: 32px;
 }
 .tut-chip b {
-  font: 600 0.64rem/1.15 var(--display);
+  font: 500 0.64rem/1.15 var(--display);
   letter-spacing: 0.03em;
   color: var(--folio-ink);
 }
@@ -1213,7 +1210,7 @@ body:has(.tut-book.is-magritte) .modal-scrim,
   flex: none;
   min-height: 34px;
   padding: 4px 10px;
-  font: 600 0.72rem/1 var(--display);
+  font: 500 0.72rem/1 var(--display);
   letter-spacing: 0.05em;
   color: var(--folio-ink);
   background: #e6dac1;
@@ -1248,7 +1245,7 @@ body:has(.tut-book.is-magritte) .modal-scrim,
 }
 .tut-book-heading {
   margin: 0;
-  font: 600 clamp(1.25rem, 2.9vmin, 1.95rem)/1.08 var(--display);
+  font: 500 clamp(1.25rem, 2.9vmin, 1.95rem)/1.08 var(--display);
   letter-spacing: 0.02em;
   text-wrap: balance;
 }
@@ -1271,7 +1268,7 @@ body:has(.tut-book.is-magritte) .modal-scrim,
   display: inline-block;
   margin-bottom: 3px;
   padding: 1px 6px;
-  font: 600 0.68rem/1.2 var(--mono);
+  font: 500 0.68rem/1.2 var(--mono);
   letter-spacing: 0.08em;
   color: var(--folio-paper);
   background: var(--folio-ink);
@@ -1345,7 +1342,7 @@ body:has(.tut-book.is-magritte) .modal-scrim,
 .tutorial-glass .tut-title {
   margin: 0;
   color: #fffaf0;
-  font: 600 clamp(1.18rem, 3.8vw, 1.44rem) / 1.18 var(--display);
+  font: 500 clamp(1.18rem, 3.8vw, 1.44rem) / 1.18 var(--display);
   font-variation-settings: var(--wordmark-axes);
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.92);
 }
@@ -1364,10 +1361,7 @@ body:has(.tut-book.is-magritte) .modal-scrim,
 }
 
 .narration-script {
-  font:
-    italic 400 max(1rem, 1em)/1.5 'Fondamento',
-    Georgia,
-    serif;
+  font: 400 max(1rem, 1em)/1.5 var(--display);
   letter-spacing: normal;
 }
 .run-guide .book-ink-blue {
@@ -1448,7 +1442,7 @@ body:has(.tut-book.is-magritte) .modal-scrim,
 .tutorial .tut-title,
 .modal-tutorial .modal-title {
   font-family: var(--display);
-  font-weight: 600;
+  font-weight: 500;
   font-variation-settings: var(--wordmark-axes);
 }
 
@@ -1580,7 +1574,7 @@ input:focus-visible,
 
 /* The ink fill means "this is the action": one per screen, like Drop and Contract. */
 .btn-primary {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--paper);
   background: var(--ink);
   border-color: var(--ink);
@@ -1776,7 +1770,7 @@ select {
   background: #19150e;
   font-family: var(--mono);
   font-size: 0.76rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
   color: var(--brass-deep);
 }
@@ -1800,7 +1794,7 @@ select {
 
 .hud-round {
   font-size: 0.96rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.15;
   color: var(--ink);
   white-space: nowrap;
@@ -1830,7 +1824,7 @@ select {
 
 .hud-stat {
   font-size: 0.76rem;
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1870,7 +1864,7 @@ select {
   padding: 0 9px;
   font-family: var(--mono);
   font-size: 0.74rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ink-2);
   background: rgb(255 255 255 / 0.06);
   border: 1px solid var(--hair-2);
@@ -1969,7 +1963,7 @@ select {
 .tally-label {
   font-family: var(--mono);
   font-size: 0.62rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-2);
@@ -1979,7 +1973,7 @@ select {
   display: inline-block;
   font-family: var(--display);
   font-size: 0.84rem;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
   transform-origin: center;
@@ -2214,7 +2208,7 @@ select {
   overflow: visible;
   color: #1c1304;
   font-family: var(--mono);
-  font-weight: 800;
+  font-weight: 600;
   background:
     linear-gradient(115deg, transparent 20%, rgb(255 255 255 / 0.78) 48%, transparent 74%),
     linear-gradient(180deg, #fff6cc 0%, #f5c64f 52%, #d49222 100%);
@@ -2347,8 +2341,8 @@ select {
 .tally-chips .tally-value {
   color: #add9ff;
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 560;
+  font-style: normal;
+  font-weight: 500;
   font-variation-settings:
     'SOFT' 0,
     'WONK' 0,
@@ -2372,8 +2366,8 @@ select {
 .tally-mult .tally-value {
   color: #ffb4ac;
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 560;
+  font-style: normal;
+  font-weight: 500;
   font-variation-settings:
     'SOFT' 0,
     'WONK' 0,
@@ -2395,8 +2389,8 @@ select {
 
 .tally-payout .tally-value {
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 640;
+  font-style: normal;
+  font-weight: 500;
   font-variation-settings:
     'SOFT' 0,
     'WONK' 0,
@@ -2425,7 +2419,7 @@ select {
 .tally-op {
   align-self: center;
   font-family: var(--display);
-  font-style: italic;
+  font-style: normal;
   font-size: 0.96rem;
   font-weight: 500;
   color: rgb(232 204 144 / 0.85);
@@ -2768,7 +2762,7 @@ select {
   font-family: var(--mono);
   font-style: normal;
   font-size: clamp(0.52rem, 2.2vw, 0.92rem);
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   letter-spacing: -0.01em;
@@ -2844,7 +2838,7 @@ body[data-phase='workshop'] .bin-label {
   font-family: var(--mono);
   font-style: normal;
   font-size: clamp(0.54rem, calc(var(--board-px, 390) * 0.022px), 0.72rem);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
@@ -2890,7 +2884,7 @@ body[data-phase='workshop'] .bin-label {
   font-family: var(--mono);
   font-style: normal;
   font-size: clamp(0.5rem, calc(var(--board-px, 390) * 0.02px), 0.66rem);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.01em;
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.95);
 }
@@ -2942,7 +2936,7 @@ body[data-phase='workshop'] .bin-label {
   font-family: var(--mono);
   font-style: normal;
   font-size: clamp(0.56rem, calc(var(--board-px, 390) * 0.023px), 0.74rem);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #fff3cf;
@@ -2957,7 +2951,7 @@ body[data-phase='workshop'] .bin-label {
 .popup-crit .popup-word,
 .popup-nega .popup-word {
   font-size: clamp(0.6rem, calc(var(--board-px, 390) * 0.025px), 0.8rem);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .popup-crit .popup-word {
@@ -2992,7 +2986,7 @@ body[data-phase='workshop'] .bin-label {
   font-family: var(--mono);
   font-style: normal;
   font-size: 0.54rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #ebd089;
@@ -3004,7 +2998,7 @@ body[data-phase='workshop'] .bin-label {
   padding: 0;
   font-family: var(--mono);
   font-style: normal;
-  font-weight: 700;
+  font-weight: 600;
   font-size: clamp(0.92rem, calc(var(--board-px, 390) * 0.036px), 1.18rem);
   letter-spacing: 0.03em;
   color: #fff3cf;
@@ -3296,7 +3290,7 @@ body[data-phase='workshop'] .bin-label {
 .meter-label {
   font-family: var(--display);
   font-size: 0.96rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   text-shadow: 0 2px 10px rgb(0 0 0 / 0.85);
@@ -3314,7 +3308,7 @@ body[data-phase='workshop'] .bin-label {
   padding: 2px 7px;
   font-family: var(--display);
   font-size: 0.74rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--on-metal);
   background: var(--gold);
   border-radius: 6px;
@@ -3338,7 +3332,7 @@ body[data-phase='workshop'] .bin-label {
   min-width: 8px;
   font-family: var(--display);
   font-size: 0.82rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
 }
 
@@ -3484,7 +3478,7 @@ body[data-phase='workshop'] .bin-label {
 
 .drop-label {
   font-size: 1.1rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
 }
 
@@ -3583,7 +3577,7 @@ body[data-phase='workshop'] .bin-label {
   padding: 2px 8px;
   font-family: var(--display);
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.08em;
   color: #17120b;
   background: linear-gradient(180deg, #dfb459 0%, #bc914e 100%);
@@ -3597,7 +3591,7 @@ body[data-phase='workshop'] .bin-label {
   text-wrap: balance;
   margin: 0;
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
   color: var(--ink);
 }
@@ -3614,7 +3608,7 @@ body[data-phase='workshop'] .bin-label {
   overflow: hidden;
   font-family: var(--display);
   font-size: clamp(0.76rem, 2.2vw, 0.96rem);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   text-overflow: ellipsis;
@@ -3668,7 +3662,7 @@ body[data-phase='workshop'] .bin-label {
   padding: 6px 8px;
   font-family: var(--display);
   font-size: 0.76rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -3699,7 +3693,7 @@ body[data-phase='workshop'] .bin-label {
   padding: 5px 8px;
   font-family: var(--mono);
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.15;
   color: #f6f2e6;
   background: linear-gradient(180deg, #6c9046 0%, #4d6c30 100%);
@@ -3724,7 +3718,7 @@ body[data-phase='workshop'] .bin-label {
   min-height: 32px;
   padding: 0 8px;
   font-size: 0.74rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ink-2);
   background: rgb(22 18 11 / 0.85);
   border: 1px solid var(--hair-2);
@@ -3759,7 +3753,7 @@ body[data-phase='workshop'] .bin-label {
   margin: 0;
   font-family: var(--mono);
   font-size: 0.64rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-2);
@@ -4015,7 +4009,7 @@ body[data-phase='workshop'] .bin-label {
   z-index: 1;
   font-family: var(--mono);
   font-size: 0.44rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: 0.12em;
   writing-mode: vertical-rl;
@@ -4041,9 +4035,9 @@ body[data-phase='workshop'] .bin-label {
   z-index: 3;
   padding: 2px 9px;
   font-family: var(--display);
-  font-style: italic;
+  font-style: normal;
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: lining-nums;
   letter-spacing: 0.01em;
   color: #f0cc78;
@@ -4066,7 +4060,7 @@ body[data-phase='workshop'] .bin-label {
   position: relative;
   z-index: 2;
   font-family: var(--display);
-  font-weight: 640;
+  font-weight: 500;
   font-size: clamp(0.71rem, 2.35vw, 0.82rem);
   line-height: 1.1;
   letter-spacing: -0.01em;
@@ -4138,7 +4132,7 @@ body[data-phase='workshop'] .bin-label {
 
 .card-back-title {
   font-family: var(--display);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.8rem;
   line-height: 1.15;
   color: var(--accent);
@@ -4170,7 +4164,7 @@ body[data-phase='workshop'] .bin-label {
   height: 20px;
   padding: 0;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
   color: var(--ink-2);
   background: rgb(0 0 0 / 0.34);
@@ -4459,7 +4453,7 @@ body[data-phase='workshop'] .bin-label {
   padding: 1px 6px;
   font-family: var(--mono);
   font-size: 0.54rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   line-height: 1.25;
@@ -4475,7 +4469,7 @@ body[data-phase='workshop'] .bin-label {
   padding: 1px 6px;
   font-family: var(--mono);
   font-size: 0.56rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--edition-ink, #ffffff);
@@ -4567,7 +4561,7 @@ body[data-phase='workshop'] .bin-label {
   min-height: 30px;
   padding: 5px 8px;
   font-family: var(--display);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.76rem;
   letter-spacing: 0.01em;
   color: var(--take-ink);
@@ -4604,7 +4598,7 @@ body[data-phase='workshop'] .bin-label {
 
 .place-line strong {
   font-size: 1.05rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
   color: var(--ink);
 }
@@ -4728,7 +4722,7 @@ body[data-phase='workshop'] .bin-label {
   padding-top: 0.1em;
   font-family: var(--display);
   font-size: min(17vw, 12svh, 10rem);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.08;
   letter-spacing: 0.045em;
   perspective: 900px;
@@ -5183,9 +5177,9 @@ body[data-motion='reduced'] .logo-chip {
   justify-content: center;
   gap: 12px;
   font-family: var(--display);
-  font-style: italic;
+  font-style: normal;
   font-size: clamp(0.96rem, 2.7vw, 1.18rem);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: #fffaf0;
@@ -5335,7 +5329,7 @@ body[data-motion='reduced'] .logo-chip {
   font-family: var(--mono);
   font-style: normal;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0;
   color: #fff4d2;
   background: rgb(12 14 18 / 0.56);
@@ -5438,8 +5432,8 @@ body[data-motion='reduced'] .logo-chip {
   margin: 0;
   font-family: var(--display);
   font-size: 1.38rem;
-  font-weight: 600;
-  font-variation-settings: 'SOFT' 100;
+  font-weight: 500;
+  font-variation-settings: normal;
   line-height: 1.2;
   color: #fffaf0;
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.92);
@@ -5504,7 +5498,7 @@ body[data-motion='reduced'] .logo-chip {
   border: 1px solid rgb(246 242 234 / 0.42);
   font-family: var(--mono);
   font-size: 0.72rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   text-align: center;
@@ -5517,9 +5511,9 @@ body[data-motion='reduced'] .logo-chip {
   min-height: 50px;
   border-radius: 999px;
   font-family: var(--display);
-  font-style: italic;
+  font-style: normal;
   font-size: 0.96rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: #fffaf0;
@@ -5572,7 +5566,7 @@ body[data-motion='reduced'] .logo-chip {
     inset 0 0 6px rgb(216 212 202 / 0.16);
   font-family: var(--mono);
   font-size: 0.74rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #fffaf0;
@@ -5602,7 +5596,7 @@ body[data-motion='reduced'] .logo-chip {
   padding: 10px 0;
   font-family: var(--mono);
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: rgb(244 238 226 / 0.88);
@@ -5634,7 +5628,7 @@ body[data-motion='reduced'] .logo-chip {
   border: 1.25px solid rgb(246 242 234 / 0.44);
   font-family: var(--mono);
   font-size: 0.7rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgb(244 238 226 / 0.88);
@@ -5662,7 +5656,7 @@ body[data-motion='reduced'] .logo-chip {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   font-size: 0.84rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
   color: rgb(224 218 206 / 0.65);
 }
@@ -5858,7 +5852,7 @@ body[data-motion='reduced'] .logo-chip {
 .codex-name {
   margin: 0 0 4px;
   font-size: 0.95rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.3;
   color: var(--ink);
 }
@@ -5962,7 +5956,7 @@ body[data-motion='reduced'] .logo-chip {
 }
 
 .catalog-count {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ink);
 }
 
@@ -5985,7 +5979,7 @@ body[data-motion='reduced'] .logo-chip {
   background: rgb(255 255 255 / 0.05);
   color: var(--ink-2);
   font-size: 0.72rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.02em;
   cursor: pointer;
   transition:
@@ -6060,7 +6054,7 @@ body[data-motion='reduced'] .logo-chip {
 
 .catalog-rarity {
   font-size: 0.64rem;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.07em;
   padding: 2px 7px;
@@ -6073,7 +6067,7 @@ body[data-motion='reduced'] .logo-chip {
 .catalog-price {
   font-family: var(--mono);
   font-size: 0.72rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--green);
 }
 
@@ -6097,7 +6091,7 @@ body[data-motion='reduced'] .logo-chip {
   right: 6px;
   bottom: 4px;
   font-size: 0.6rem;
-  font-weight: 600;
+  font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--ink-2);
@@ -6114,7 +6108,7 @@ body[data-motion='reduced'] .logo-chip {
 .catalog-name {
   margin: 0;
   font-size: 0.86rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ink);
   line-height: 1.25;
 }
@@ -6144,7 +6138,7 @@ body[data-motion='reduced'] .logo-chip {
 
 .catalog-badge {
   font-size: 0.6rem;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.07em;
   padding: 1.5px 6px;
@@ -6322,7 +6316,7 @@ body[data-motion='reduced'] .logo-chip {
 }
 
 .end-won .stat dd {
-  font-weight: 600;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -6337,7 +6331,7 @@ body[data-motion='reduced'] .logo-chip {
 }
 
 .end-won .stat:first-child dd {
-  font: 560 clamp(1.6rem, 6.6vw, 2.4rem) / 1.2 var(--display);
+  font: 500 clamp(1.6rem, 6.6vw, 2.4rem) / 1.2 var(--display);
   font-variant-numeric: lining-nums tabular-nums;
   color: #edd59a;
 }
@@ -6398,7 +6392,7 @@ body[data-motion='reduced'] .logo-chip {
 }
 
 .end-lost > .stat-grid dd {
-  font: 550 clamp(1.4rem, 6vw, 2rem) / 1.15 var(--display);
+  font: 500 clamp(1.4rem, 6vw, 2rem) / 1.15 var(--display);
   font-variant-numeric: lining-nums tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -6499,7 +6493,7 @@ body[data-motion='reduced'] .logo-chip {
   place-items: center;
   font-family: var(--mono);
   font-size: 1.05rem;
-  font-weight: 800;
+  font-weight: 600;
   color: #ffffff;
   border: 3px solid var(--brass);
   backface-visibility: hidden;
@@ -6568,7 +6562,7 @@ body[data-motion='reduced'] .logo-chip {
   gap: 0.045em;
   font-family: var(--display);
   font-size: clamp(1.45rem, 6.2vw, 2.55rem);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.06;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -6644,7 +6638,7 @@ body[data-motion='reduced'] .logo-chip {
   border-radius: 999px;
   font-family: var(--mono);
   font-size: 0.7rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   text-align: center;
@@ -6876,7 +6870,7 @@ body[data-phase='mint'] .bin-label {
 .hopper-mouth {
   color: var(--ink);
   background: rgb(23 20 14 / 0.88);
-  font: 600 clamp(9px, calc(var(--board-px, 480) * 0.022px), 12px) / 1 var(--mono);
+  font: 500 clamp(9px, calc(var(--board-px, 480) * 0.022px), 12px) / 1 var(--mono);
   padding: 2px 5px;
   border-radius: 4px;
 }
@@ -6893,7 +6887,7 @@ body[data-phase='mint'] .bin-label {
   border: 1px solid rgb(238 231 218 / 0.28);
   border-radius: 6px;
   font-family: var(--display);
-  font-weight: 700;
+  font-weight: 600;
   min-width: 24px;
   min-height: 21px;
   display: inline-grid;
@@ -6994,7 +6988,7 @@ body[data-phase='mint'] .bin-label {
   background: #151009;
   font-family: var(--display);
   font-size: 0.56rem;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: #edd59a;
 }
@@ -7017,7 +7011,7 @@ body[data-phase='mint'] .bin-label {
 .mint-bank-value {
   font-family: var(--mono);
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   color: #edd59a;
@@ -7049,7 +7043,7 @@ body[data-phase='mint'] .bin-label {
   padding: 1px 6px;
   font-family: var(--mono);
   font-size: 0.64rem;
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--cobalt-ink);
   background: var(--cobalt-tint);
@@ -7162,7 +7156,7 @@ body[data-phase='mint'] .bin-label {
   height: 100%;
 }
 .slot-name {
-  font: 600 0.68rem/1.15 var(--body);
+  font: 500 0.68rem/1.15 var(--body);
   color: #fffaf0;
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.92);
 }
@@ -7186,7 +7180,7 @@ body[data-phase='mint'] .bin-label {
 .slot-value {
   font-family: var(--mono);
   font-size: 0.7rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.05;
   text-align: center;
   color: #fff4d2;
@@ -7304,7 +7298,7 @@ body[data-phase='mint'] .bin-label {
 .mint-action-label {
   font-family: var(--mono);
   font-size: 0.68rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   line-height: 1.15;
@@ -7320,7 +7314,7 @@ body[data-phase='mint'] .bin-label {
   overflow: hidden;
   font-family: var(--mono);
   font-size: 0.68rem;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: rgb(244 238 226 / 0.88);
   text-overflow: ellipsis;
@@ -7348,7 +7342,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 .mint-buy .mint-action-detail {
-  font-weight: 700;
+  font-weight: 600;
   color: #fff3cf;
 }
 
@@ -7404,8 +7398,8 @@ body[data-phase='mint'] .bin-label {
     inset 0 0 12px rgb(245 218 148 / 0.12),
     0 10px 24px rgb(0 0 0 / 0.36);
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 700;
+  font-style: normal;
+  font-weight: 600;
   font-size: clamp(0.94rem, 2.3vw, 1.12rem);
   font-variation-settings: var(--wordmark-axes);
   letter-spacing: 0.2em;
@@ -7610,7 +7604,7 @@ body[data-phase='mint'] .bin-label {
   margin: 0;
   font-family: var(--display);
   font-size: 1.12rem;
-  font-weight: 600;
+  font-weight: 500;
   color: #fffaf0;
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.92);
 }
@@ -7638,14 +7632,14 @@ body[data-phase='mint'] .bin-label {
   align-items: baseline;
   gap: 7px;
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: 500;
   color: #fffaf0;
 }
 
 .mint-upgrade-level {
   font-family: var(--mono);
   font-size: 0.66rem;
-  font-weight: 600;
+  font-weight: 500;
   color: #b8dcff;
 }
 
@@ -7670,7 +7664,7 @@ body[data-phase='mint'] .bin-label {
   border-radius: 8px;
   font-family: var(--mono);
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -7705,7 +7699,7 @@ body[data-phase='mint'] .bin-label {
     0 0 10px rgb(86 180 255 / 0.28);
   font-family: var(--mono);
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #fffaf0;
@@ -7729,7 +7723,7 @@ body[data-phase='mint'] .bin-label {
   font-family: var(--mono);
   font-style: normal;
   font-size: clamp(0.54rem, calc(var(--board-px, 390) * 0.022px), 0.72rem);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.01em;
   text-transform: none;
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.95);
@@ -7739,7 +7733,7 @@ body[data-phase='mint'] .bin-label {
 .popup-brass .popup-word {
   padding: 2px 8px;
   font-size: clamp(0.62rem, calc(var(--board-px, 390) * 0.025px), 0.82rem);
-  font-weight: 700;
+  font-weight: 600;
   background: rgb(16 14 11 / 0.82);
   border: 1px solid color-mix(in srgb, var(--chip-colour) 54%, transparent);
   border-radius: 5px;
@@ -7792,9 +7786,9 @@ body[data-phase='mint'] .bin-label {
   min-height: 52px;
   border-radius: 999px;
   font-family: var(--display);
-  font-style: italic;
+  font-style: normal;
   font-size: 0.98rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: #fffaf0;
@@ -7849,7 +7843,7 @@ body[data-phase='mint'] .bin-label {
   border-radius: 999px;
   font-family: var(--mono);
   font-size: 0.76rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #fffaf0;
@@ -7904,7 +7898,7 @@ body[data-phase='mint'] .bin-label {
 .away-kicker {
   font-family: var(--mono);
   font-size: 0.68rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: rgb(232 226 214 / 0.85);
@@ -7915,7 +7909,7 @@ body[data-phase='mint'] .bin-label {
   margin: 0;
   font-family: var(--display);
   font-size: clamp(1.25rem, 4.6vw, 1.52rem);
-  font-weight: 600;
+  font-weight: 500;
   font-variation-settings: var(--wordmark-axes);
   line-height: 1.12;
   letter-spacing: 0.03em;
@@ -7942,7 +7936,7 @@ body[data-phase='mint'] .bin-label {
 .away-brass-label {
   font-family: var(--mono);
   font-size: 0.66rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: rgb(232 226 214 / 0.84);
@@ -7968,7 +7962,7 @@ body[data-phase='mint'] .bin-label {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   font-size: clamp(1.75rem, 6.4vw, 2.25rem);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.05;
   color: #fff4d2;
   text-shadow:
@@ -7988,7 +7982,7 @@ body[data-phase='mint'] .bin-label {
   min-height: 46px;
   font-family: var(--mono);
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #14120e;
@@ -8142,14 +8136,14 @@ body[data-phase='mint'] .bin-label {
 
 .seal-count {
   font-family: var(--mono);
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: #c6e59c;
 }
 
 .seal-cue {
   font-family: var(--display);
-  font-style: italic;
+  font-style: normal;
   font-size: 0.78rem;
   font-weight: 500;
   color: #e8cd8b;
@@ -8230,8 +8224,8 @@ body[data-phase='mint'] .bin-label {
   gap: 9px;
   font-family: var(--display);
   font-size: clamp(1.18rem, 3.6vw, 1.48rem);
-  font-weight: 600;
-  font-variation-settings: 'SOFT' 100;
+  font-weight: 500;
+  font-variation-settings: normal;
   letter-spacing: 0.03em;
   color: #fff9ea;
   text-shadow:
@@ -8254,7 +8248,7 @@ body[data-phase='mint'] .bin-label {
   box-shadow: inset 0 0 0 1px rgb(238 218 255 / 0.35);
   font-family: var(--mono);
   font-size: 0.56rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.12em;
   color: #fff9ea;
   text-shadow: 0 1px 1px #302a25;
@@ -8325,9 +8319,9 @@ body[data-phase='mint'] .bin-label {
 
 .seal-wallet {
   font-family: var(--display);
-  font-style: italic;
+  font-style: normal;
   font-size: 1.24rem;
-  font-weight: 650;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1.05;
   color: #dcfaae;
@@ -8356,7 +8350,7 @@ body[data-phase='mint'] .bin-label {
   padding: 3px 8px;
   font-family: var(--mono);
   font-size: 0.64rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #fff9ea;
   text-shadow: 0 1px 1px #302a25;
   background: color-mix(in srgb, #aa91c6 42%, transparent);
@@ -8379,7 +8373,7 @@ body[data-phase='mint'] .bin-label {
 .seal-anchor-meta.is-ready {
   color: #17120b;
   text-shadow: none;
-  font-weight: 700;
+  font-weight: 600;
   background: linear-gradient(180deg, #f3dfa0 0%, #c9a156 100%);
   border-color: #fff6db;
   box-shadow: 0 2px 8px rgb(212 174 98 / 0.35);
@@ -8411,7 +8405,7 @@ body[data-phase='mint'] .bin-label {
 .seal-section-label {
   font-family: var(--mono);
   font-size: 0.64rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #fff3d1;
@@ -8422,7 +8416,7 @@ body[data-phase='mint'] .bin-label {
 
 .avant-bay-note {
   font-family: var(--display);
-  font-style: italic;
+  font-style: normal;
   font-size: 0.72rem;
   color: rgb(255 249 234 / 0.88);
   text-shadow: 0 1px 1px #302a25;
@@ -8446,7 +8440,7 @@ body[data-phase='mint'] .bin-label {
   margin: 0;
   padding: 6px 4px;
   font-family: var(--display);
-  font-style: italic;
+  font-style: normal;
   font-size: 0.8rem;
   color: rgb(255 249 234 / 0.88);
   text-shadow: 0 1px 1px #302a25;
@@ -8511,7 +8505,7 @@ body[data-phase='mint'] .bin-label {
 .loadout-name {
   font-family: var(--display);
   font-size: 0.78rem;
-  font-weight: 650;
+  font-weight: 500;
   color: #fff9ea;
   text-shadow:
     0 1px 1px #302a25,
@@ -8522,7 +8516,7 @@ body[data-phase='mint'] .bin-label {
 .loadout-charge {
   font-family: var(--mono);
   font-size: 0.62rem;
-  font-weight: 600;
+  font-weight: 500;
   color: #cbe7ff;
   text-shadow: 0 1px 1px #302a25;
 }
@@ -8540,7 +8534,7 @@ body[data-phase='mint'] .bin-label {
   padding: 0 8px;
   font-family: var(--mono);
   font-size: 0.62rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--on-metal);
   background: linear-gradient(180deg, #f1d997 0%, #c1964a 100%);
   border: 1px solid #fff6db;
@@ -8657,7 +8651,7 @@ body[data-phase='mint'] .bin-label {
   padding: 2px 8px;
   font-family: var(--mono);
   font-size: 0.58rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #fff9ea;
@@ -8683,8 +8677,8 @@ body[data-phase='mint'] .bin-label {
 .booster-title {
   font-family: var(--display);
   font-size: 1.18rem;
-  font-weight: 650;
-  font-variation-settings: 'SOFT' 100;
+  font-weight: 500;
+  font-variation-settings: normal;
   letter-spacing: 0.04em;
   color: #fff9ea;
   text-shadow:
@@ -8702,9 +8696,9 @@ body[data-phase='mint'] .bin-label {
 .booster-price {
   padding: 5px 13px;
   font-family: var(--display);
-  font-style: italic;
+  font-style: normal;
   font-size: 0.86rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #14190d;
   background: linear-gradient(180deg, #d2eba9 0%, #90bc60 100%);
   border: 1px solid rgb(248 255 232 / 0.72);
@@ -8803,7 +8797,7 @@ body[data-phase='mint'] .bin-label {
 .seal-shop .mint-upgrade-name {
   font-family: var(--display);
   font-size: 0.88rem;
-  font-weight: 650;
+  font-weight: 500;
   color: #fff9ea;
   text-shadow:
     0 1px 1px #302a25,
@@ -8845,7 +8839,7 @@ body[data-phase='mint'] .bin-label {
   padding: 4px 11px;
   font-family: var(--mono);
   font-size: 0.68rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #16110a;
   background: linear-gradient(180deg, #f3dfa0 0%, #c69a4e 100%);
   border: 1px solid #fff6dc;
@@ -8976,7 +8970,7 @@ body[data-phase='mint'] .bin-label {
 .avant-finish-name {
   font-family: var(--display);
   font-size: 0.84rem;
-  font-weight: 650;
+  font-weight: 500;
   color: #fff9ea;
   text-shadow:
     0 1px 1px #302a25,
@@ -8996,7 +8990,7 @@ body[data-phase='mint'] .bin-label {
   padding: 3px 8px;
   font-family: var(--mono);
   font-size: 0.64rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #16110a;
   background: linear-gradient(180deg, #f3dfa0 0%, #c69a4e 100%);
   border: 1px solid #fff6dc;
@@ -9043,7 +9037,7 @@ body[data-phase='mint'] .bin-label {
 .avant-reveal-kicker {
   font-family: var(--mono);
   font-size: 0.62rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #e6d4f4;
@@ -9052,9 +9046,9 @@ body[data-phase='mint'] .bin-label {
 
 .pack-reveal-title {
   font-family: var(--display);
-  font-style: italic;
+  font-style: normal;
   font-size: 1.18rem;
-  font-weight: 600;
+  font-weight: 500;
   color: #fff9ea;
   text-shadow:
     0 1px 1px #302a25,
@@ -9210,7 +9204,7 @@ body[data-phase='mint'] .bin-label {
   padding: 2px 8px;
   font-family: var(--mono);
   font-size: 0.58rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   border-radius: 999px;
@@ -9275,7 +9269,7 @@ body[data-phase='mint'] .bin-label {
 .pack-card-name {
   font-family: var(--display);
   font-size: 0.9rem;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.2;
   color: #fff9ea;
   text-shadow:
@@ -9297,7 +9291,7 @@ body[data-phase='mint'] .bin-label {
   padding: 0 10px;
   font-family: var(--display);
   font-size: 0.78rem;
-  font-weight: 650;
+  font-weight: 500;
   color: #16110a;
   background: linear-gradient(180deg, #f3dfa0 0%, #c69a4e 100%);
   border: 1px solid #fff6dc;
@@ -9436,7 +9430,7 @@ body[data-phase='mint'] .bin-label {
   border-radius: 2px;
   background: #29231e;
   color: #f4d695;
-  font: 600 clamp(8px, 1.4vw, 11px)/1.15 var(--mono);
+  font: 500 clamp(8px, 1.4vw, 11px)/1.15 var(--mono);
 }
 .house-notch[data-kind='wetInk'] {
   color: #dbc7f1;
@@ -9446,7 +9440,7 @@ body[data-phase='mint'] .bin-label {
 }
 .peg-badge {
   padding: 1.5px 5px;
-  font: 700 0.64rem/1.1 var(--mono);
+  font: 600 0.64rem/1.1 var(--mono);
   font-variant-numeric: tabular-nums;
   color: #fdf8f1;
   background: rgb(17 12 7 / 0.86);
@@ -9520,7 +9514,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 .peg-insp-name {
-  font: 700 0.82rem/1.15 var(--body);
+  font: 600 0.82rem/1.15 var(--body);
   color: #ffffff;
 }
 
@@ -9528,7 +9522,7 @@ body[data-phase='mint'] .bin-label {
   padding: 1px 6px;
   font-family: var(--mono);
   font-size: 0.56rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #edd18c;
@@ -9746,14 +9740,14 @@ body[data-phase='mint'] .bin-label {
   color: rgb(232 226 214 / 0.84);
   font-family: var(--mono);
   font-size: 0.72rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .tut-title {
   margin: 4px 0 6px;
   font-size: 1.12rem;
-  font-weight: 600;
+  font-weight: 500;
   color: #fffaf0;
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.92);
 }
@@ -9851,7 +9845,7 @@ body[data-phase='mint'] .bin-label {
   gap: 5px;
   min-height: 44px;
   padding: 0 12px;
-  font-weight: 600;
+  font-weight: 500;
   font-size: 0.82rem;
   color: var(--ink-2);
   background: rgb(22 18 11 / 0.85);
@@ -10036,7 +10030,7 @@ body[data-phase='mint'] .bin-label {
   border: 0;
   padding: 0;
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
 }
@@ -10099,7 +10093,7 @@ body[data-phase='mint'] .bin-label {
   .relic-more {
     font-family: var(--mono);
     font-size: 0.78rem;
-    font-weight: 600;
+    font-weight: 500;
   }
 }
 
@@ -10389,7 +10383,7 @@ body[data-phase='mint'] .bin-label {
     }
 
     .meter-label {
-      font: 700 0.8rem var(--body);
+      font: 600 0.8rem var(--body);
       letter-spacing: 0.04em;
     }
 
@@ -10412,7 +10406,7 @@ body[data-phase='mint'] .bin-label {
 
     .tally-value,
     .tally-op {
-      font: 700 1.08rem/1 var(--mono);
+      font: 600 1.08rem/1 var(--mono);
     }
 
     .speed-btn {
@@ -10447,7 +10441,7 @@ body[data-phase='mint'] .bin-label {
       display: inline-flex;
       align-items: center;
       gap: 3px;
-      font: 600 0.9rem var(--mono);
+      font: 500 0.9rem var(--mono);
     }
 
     .hud-drop-count::before {
@@ -10627,7 +10621,7 @@ body[data-phase='mint'] .bin-label {
   padding: 4px 4px 4px;
   gap: 1px;
   font-size: clamp(0.66rem, 2.15vw, 0.78rem);
-  font-weight: 800;
+  font-weight: 600;
   border-color: #fff6e0;
   box-shadow: 0 2px 7px rgb(0 0 0 / 0.48);
 }
@@ -10646,7 +10640,7 @@ body[data-phase='mint'] .bin-label {
   border: 1px solid rgb(110 78 24 / 0.42);
   font-family: var(--mono);
   font-size: 0.44rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #6b4a14;
@@ -10657,7 +10651,7 @@ body[data-phase='mint'] .bin-label {
   margin-top: 2px;
   font-family: var(--body);
   font-size: 0.54rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.12;
   color: #2c2112;
 }
@@ -10788,7 +10782,7 @@ body[data-phase='mint'] .bin-label {
   box-shadow: none;
   font-family: var(--mono);
   font-size: 9cqw;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.08em;
   line-height: 1;
   color: #fffef8;
@@ -10954,8 +10948,8 @@ body[data-phase='mint'] .bin-label {
   border: 1px solid #f5d88c;
   color: #f5d88c;
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 800;
+  font-style: normal;
+  font-weight: 600;
   font-size: 0.62rem;
   white-space: nowrap;
   opacity: 0;
@@ -11001,7 +10995,7 @@ body[data-phase='mint'] .bin-label {
 .hud-bridge .hud-quota-ink {
   font-family: var(--mono);
   font-size: 0.84rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.01em;
   color: #fffaf0;
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.95);
@@ -11022,7 +11016,7 @@ body[data-phase='mint'] .bin-label {
     0 0 8px rgb(92 224 122 / 0.4);
   font-family: var(--mono);
   font-style: normal;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.84rem;
   color: #c8f09c;
   line-height: 1.1;
@@ -11049,7 +11043,7 @@ body[data-phase='mint'] .bin-label {
 .hud-bridge .tally-value {
   font-family: var(--mono);
   font-size: 1.16rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -11123,7 +11117,7 @@ body[data-phase='mint'] .bin-label {
   border: 1px solid rgb(212 174 98 / 0.48);
   font-family: var(--mono);
   font-size: 0.66rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #f4d689;
@@ -11215,14 +11209,14 @@ body[data-phase='mint'] .bin-label {
   margin: 0;
   padding: 0;
   color: inherit;
-  font: 550 clamp(1.45rem, 3.4vw, 2.35rem)/1.1 var(--display);
+  font: 500 clamp(1.45rem, 3.4vw, 2.35rem)/1.1 var(--display);
   letter-spacing: -0.025em;
   background: none;
   box-shadow: none;
 }
 .ws-book .ws-level {
   margin: 5px 0 0;
-  font-weight: 600;
+  font-weight: 500;
   color: inherit;
   text-shadow: none;
   white-space: normal;
@@ -11256,7 +11250,7 @@ body[data-phase='mint'] .bin-label {
 .ws-book .ws-bay-label {
   padding-bottom: 4px;
   border-bottom: 1px solid var(--page-rule);
-  font: italic 550 1.08rem/1.2 var(--display);
+  font: 500 1.08rem/1.2 var(--display);
   color: var(--page-ink);
   text-transform: none;
   letter-spacing: normal;
@@ -11313,7 +11307,7 @@ body[data-phase='mint'] .bin-label {
   padding: 4px 8px;
   border: 1px solid transparent;
   border-radius: 2px;
-  font: 550 clamp(0.72rem, 1.7vw, 0.86rem)/1.12 var(--display);
+  font: 500 clamp(0.72rem, 1.7vw, 0.86rem)/1.12 var(--display);
   letter-spacing: normal;
   text-transform: none;
   color: var(--page-ink);
@@ -11434,7 +11428,7 @@ body[data-phase='mint'] .bin-label {
   color: var(--rarity-pill-ink, #fff9ea);
   font-family: var(--mono);
   font-size: 0.48rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   line-height: 1.25;
@@ -11561,7 +11555,7 @@ body[data-phase='mint'] .bin-label {
 .ws-upg-name {
   font-family: var(--display);
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #f6efe0;
 }
 
@@ -11572,7 +11566,7 @@ body[data-phase='mint'] .bin-label {
   border: 1px solid rgb(212 174 98 / 0.42);
   font-family: var(--mono);
   font-size: 0.58rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #f4d689;
 }
 
@@ -11587,7 +11581,7 @@ body[data-phase='mint'] .bin-label {
   padding: 4px 10px;
   font-family: var(--mono);
   font-size: 0.68rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #16110a;
   background: linear-gradient(180deg, #e5c377 0%, #b58b42 100%);
   border: 1px solid rgb(255 245 214 / 0.52);
@@ -11623,7 +11617,7 @@ body[data-phase='mint'] .bin-label {
     0 0 8px rgb(216 212 202 / 0.18);
   font-family: var(--mono);
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 .card-forge select option {
   background: #171513;
@@ -11632,7 +11626,7 @@ body[data-phase='mint'] .bin-label {
 .forge-wallet {
   font-family: var(--mono);
   font-size: 0.76rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #fff3cf !important;
@@ -11668,7 +11662,7 @@ body[data-phase='mint'] .bin-label {
   border: 1px solid rgb(246 242 234 / 0.44);
   font-family: var(--mono);
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #fff3cf;
@@ -11677,9 +11671,9 @@ body[data-phase='mint'] .bin-label {
   min-height: 48px;
   border-radius: 999px;
   font-family: var(--display);
-  font-style: italic;
+  font-style: normal;
   font-size: 0.92rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #fffaf0;
@@ -11824,8 +11818,8 @@ button.ws-upg-art {
 .gallery-plate .card .card-name,
 :root .item-description {
   font-family: var(--display);
-  font-weight: 750;
-  font-style: italic;
+  font-weight: 600;
+  font-style: normal;
   text-transform: uppercase;
   letter-spacing: -0.035em;
   word-spacing: -0.035em;
@@ -12012,17 +12006,17 @@ button.ws-upg-art {
   margin: 0;
   display: grid;
   gap: 4px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.08;
 }
 .tut-index-kicker {
-  font: 550 clamp(0.76rem, 1.5vw, 0.94rem)/1.2 var(--display);
+  font: 500 clamp(0.76rem, 1.5vw, 0.94rem)/1.2 var(--display);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: rgb(65 56 40 / 0.78);
 }
 .tut-index-main {
-  font: italic 600 clamp(1.75rem, 4.4vw, 3rem)/1.06 var(--display);
+  font: 500 clamp(1.75rem, 4.4vw, 3rem)/1.06 var(--display);
   color: var(--folio-ink);
 }
 .tut-index-compass {
@@ -12069,11 +12063,11 @@ button.ws-upg-art {
   border-bottom-color: #1f4f7f;
 }
 .tut-index-chapter-label {
-  font: 650 clamp(0.95rem, 1.8vw, 1.12rem)/1.15 var(--display);
+  font: 500 clamp(0.95rem, 1.8vw, 1.12rem)/1.15 var(--display);
   letter-spacing: 0.04em;
 }
 .tut-index-chapter-sub {
-  font: italic 500 0.82rem/1.1 var(--display);
+  font: 500 0.82rem/1.1 var(--display);
   color: rgb(65 56 40 / 0.72);
 }
 .tut-index-list {
@@ -12106,13 +12100,13 @@ button.ws-upg-art {
   border-color: rgb(94 73 48 / 0.28);
 }
 .tut-index-plate {
-  font: 600 0.76rem/1 var(--display);
+  font: 500 0.76rem/1 var(--display);
   letter-spacing: 0.06em;
   color: #963b22;
   white-space: nowrap;
 }
 .tut-index-entry-title {
-  font: 550 0.92rem/1.2 var(--display);
+  font: 500 0.92rem/1.2 var(--display);
   color: var(--folio-ink);
 }
 .tut-index-dots {
@@ -12120,7 +12114,7 @@ button.ws-upg-art {
   transform: translateY(-3px);
 }
 .tut-index-folio {
-  font: italic 500 0.78rem/1 var(--display);
+  font: 500 0.78rem/1 var(--display);
   color: rgb(65 56 40 / 0.72);
   white-space: nowrap;
 }
@@ -12204,14 +12198,14 @@ button.ws-upg-art {
   margin: 0;
   padding: 0;
   color: var(--page-ink);
-  font: italic 600 clamp(1.55rem, 3.6vw, 2.45rem)/1.08 var(--display);
+  font: 500 clamp(1.55rem, 3.6vw, 2.45rem)/1.08 var(--display);
   letter-spacing: -0.02em;
   background: none;
   box-shadow: none;
 }
 .shop-book .ws-level {
   margin: 4px 0 0;
-  font: 600 clamp(0.84rem, 1.5vw, 0.98rem)/1.25 var(--display);
+  font: 500 clamp(0.84rem, 1.5vw, 0.98rem)/1.25 var(--display);
   color: #963b22;
   text-shadow: none;
 }
@@ -12227,7 +12221,7 @@ button.ws-upg-art {
   border-radius: 0;
   background: transparent;
   color: #2d5230;
-  font: 700 clamp(1.15rem, 2.4vw, 1.55rem)/1.1 var(--display);
+  font: 600 clamp(1.15rem, 2.4vw, 1.55rem)/1.1 var(--display);
 }
 .shop-book-section {
   min-width: 0;
@@ -12244,7 +12238,7 @@ button.ws-upg-art {
   margin: 0;
   padding-bottom: 5px;
   border-bottom: 1.5px solid var(--page-rule);
-  font: italic 600 clamp(1.05rem, 2vw, 1.32rem)/1.2 var(--display);
+  font: 500 clamp(1.05rem, 2vw, 1.32rem)/1.2 var(--display);
   color: var(--page-ink);
   text-transform: none;
   letter-spacing: 0.01em;
@@ -12305,7 +12299,7 @@ button.ws-upg-art {
   border-radius: 2px;
   background: transparent;
   color: var(--page-ink);
-  font: 600 clamp(0.82rem, 1.6vw, 0.94rem)/1.15 var(--display);
+  font: 500 clamp(0.82rem, 1.6vw, 0.94rem)/1.15 var(--display);
   box-shadow: none;
 }
 .shop-book .shop-book-actions .btn:hover:not(:disabled) {
@@ -12473,7 +12467,7 @@ button.ws-upg-art {
 }
 .setup-title {
   margin: 0;
-  font: 600 1.15rem/1.1 var(--display);
+  font: 500 1.15rem/1.1 var(--display);
 }
 .setup-hint {
   margin: 0;
