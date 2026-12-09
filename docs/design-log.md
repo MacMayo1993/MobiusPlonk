@@ -10,6 +10,8 @@ two disagree.
 
 Play always opens the Euclid cover with one question: "Do you know how to PLÖNK?" No starts the first-time walkthrough (the guided drop, then Book II · The Mint). Yes offers three pages: PLÖNK (the New Game / Continue page), the Mint, and the Avante Carde Shoppe, plus Back to the question. Returning players are no longer sent straight to the Mint, and the `opening-book/v1` marker is no longer read or written. When the Mint lives on a different board, the board reload carries the chosen page (`mint-run`, `mint-shoppe`) through its boot entry.
 
+Book copy is short: one sentence or point per line. A word that names a colour-coded thing (blue, red, PLÖNK, Mint, Shoppe, brass, cash, mult) is printed bold in its ink, everywhere the book narrates.
+
 ### Legible book type
 
 EB Garamond replaces Fraunces (display), Fondamento (the narration hand) and the blackletter titles throughout. Weights drop a step (bold 700–800 → 600, 600–650 → 500) and display type is set upright, not italic. Tutorial and run-guide running text is set in sentence case; the book's capitals with Ö stay on labels, tabs, buttons and running heads only. Page and dialog titles keep their full stop and the woodcut headpiece.

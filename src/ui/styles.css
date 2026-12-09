@@ -528,6 +528,7 @@ body {
   margin: 0.75em 0 0;
   font-size: clamp(1rem, 2.5vmin, 1.24rem);
   line-height: 1.6;
+  white-space: pre-line;
   background: repeating-linear-gradient(transparent 0 calc(1.6em - 1px), #a69a802e 0 1.6em);
 }
 .book-margin {

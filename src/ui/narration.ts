@@ -30,11 +30,14 @@ function inkPhrases(script: BookText): Phrase[] {
   return result;
 }
 
-/** Running text is set in sentence case: the book's capitals are for labels, not paragraphs. */
+/**
+ * Running text is set in sentence case: the book's capitals are for labels, not paragraphs.
+ * An inked word is always bold, so its colour reads at a glance.
+ */
 function letter({ text, tone, bold }: Phrase): string | HTMLElement {
   const printed = text.normalize('NFC');
-  if (bold) return el('strong', tone ? 'book-ink-' + tone : '', printed);
-  return tone ? el('span', 'book-ink-' + tone, printed) : printed;
+  if (bold || tone) return el('strong', tone ? 'book-ink-' + tone : '', printed);
+  return printed;
 }
 
 export function printBookText(node: HTMLElement, script: BookText): void {
