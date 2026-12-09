@@ -750,3 +750,29 @@
 .mint-shop-folio .pack-rarity.is-legendary {
   background: var(--gem-legendary);
 }
+
+.invention-picker label {
+  display: grid;
+  gap: 4px;
+  margin-block: 12px;
+}
+.invention-picker select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  font: inherit;
+}
+.invention-picker .modal-actions {
+  flex-wrap: wrap;
+}
+
+.invention-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.invention-preview svg {
+  width: 48px;
+  height: 48px;
+  flex: none;
+}

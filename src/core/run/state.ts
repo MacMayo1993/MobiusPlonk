@@ -156,6 +156,9 @@ export interface BoardMemory {
 export const EMPTY_BOARD: BoardMemory = { pegs: {}, lastSlab: null, lit: [], grounded: false };
 
 export interface RunState {
+  /** Absent on legacy full-board Contracts. True if a Mint invention was selected at start. */
+  readonly mintOpening?: boolean;
+  readonly mintDelivered?: true;
   readonly discRank?: number;
   readonly cardStamps?: CardStamps;
   readonly relicRanks?: Partial<Record<RelicId, number>>;

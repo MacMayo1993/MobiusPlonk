@@ -72,6 +72,7 @@ export function partRarity(part: PartId): PartRarity {
 /** A placement on the Mint board: starter and anchored parts are permanent (`runsLeft` absent). */
 export interface MintPlacement extends Placement {
   readonly runsLeft?: number;
+  readonly onLoan?: true;
 }
 
 const RARITY_WEIGHTS: readonly { readonly rarity: PartRarity; readonly weight: number }[] = [
@@ -121,10 +122,18 @@ export function anchorsAvailable(state: MintState): number {
 function sortMintPlacements(
   placements: readonly Placement[],
   runs: ReadonlyMap<number, number>,
+  previous: readonly MintPlacement[],
+  replaced: readonly number[] = [],
 ): MintPlacement[] {
   return placements.map((entry) => {
     const left = runs.get(entry.pegId);
-    return left === undefined ? entry : { ...entry, runsLeft: left };
+    const onLoan =
+      !replaced.includes(entry.pegId) && previous.some((p) => p.pegId === entry.pegId && p.onLoan);
+    return {
+      ...entry,
+      ...(left !== undefined ? { runsLeft: left } : {}),
+      ...(onLoan ? { onLoan: true as const } : {}),
+    };
   });
 }
 
@@ -222,8 +231,8 @@ export type MintCommand =
   | { readonly type: 'skipPack' }
   /** Spend one Mint-level anchor to make a forged Mint part permanent (∞ runs). */
   | { readonly type: 'anchorPart'; readonly pegId: number }
-  /** Tick down 1 run charge on every temporary Mint part when launching a new PLÖNK RUN. */
-  | { readonly type: 'consumeRunCharges' }
+  /** Spend one use of the selected invention, including both halves of a pair. */
+  | { readonly type: 'issueInvention'; readonly pegId: number; readonly opening: boolean }
   /** Turn a Vane Magnet installed on the Mint board 45° clockwise. */
   | { readonly type: 'turnMagnet'; readonly pegId: number }
   | { readonly type: 'buySlot' }
@@ -807,6 +816,8 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
           placements: sortMintPlacements(
             sortPlacements(map, facings, state.placements, sockets),
             runs,
+            state.placements,
+            sockets,
           ),
         },
       };
@@ -831,22 +842,34 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
         state: {
           ...state,
           anchorsUsed: state.anchorsUsed + 1,
-          placements: sortMintPlacements(sortPlacements(map, facings, state.placements), runs),
+          placements: sortMintPlacements(
+            sortPlacements(map, facings, state.placements),
+            runs,
+            state.placements,
+          ),
         },
       };
     }
-    case 'consumeRunCharges': {
-      let changed = false;
-      const next: MintPlacement[] = [];
-      for (const entry of state.placements) {
-        if (entry.runsLeft === undefined) {
-          next.push(entry);
-          continue;
-        }
-        changed = true;
-        if (entry.runsLeft > 1) next.push({ ...entry, runsLeft: entry.runsLeft - 1 });
+    case 'issueInvention': {
+      const source = state.placements.find((p) => p.pegId === command.pegId);
+      const cabinet = cabinetById(state.cabinetId);
+      const ids = source && cabinet && socketsFor(cabinet, source.part, source.pegId);
+      if (
+        !ids ||
+        !ids.every((id) => state.placements.some((p) => p.pegId === id && p.part === source.part))
+      )
+        return reject(state, 'That invention has changed.');
+      const placements: MintPlacement[] = [];
+      for (const p of state.placements) {
+        const selected = ids.includes(p.pegId);
+        if (selected && p.runsLeft === 1) continue;
+        const entry = { ...p };
+        if (command.opening) delete entry.onLoan;
+        if (command.opening && selected) entry.onLoan = true;
+        if (selected && p.runsLeft !== undefined) entry.runsLeft = p.runsLeft - 1;
+        placements.push(entry);
       }
-      return changed ? { state: { ...state, placements: next } } : { state };
+      return { state: { ...state, placements } };
     }
     case 'turnMagnet': {
       const cabinet = cabinetById(state.cabinetId);
@@ -865,7 +888,11 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
       return {
         state: {
           ...state,
-          placements: sortMintPlacements(sortPlacements(map, facings, state.placements), runs),
+          placements: sortMintPlacements(
+            sortPlacements(map, facings, state.placements),
+            runs,
+            state.placements,
+          ),
         },
       };
     }

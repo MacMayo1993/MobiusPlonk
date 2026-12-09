@@ -162,8 +162,8 @@ Open **Pause (`‖` / `Esc`) → Card Index** (or **Records → Card Index**) fr
 
 Spend **Seals** earned from clearing a Contract round’s Closing stage in the **Avante Carde Shoppe**:
 
-- **Mint Board Exhibition:** Install permanent or 5-run parts directly onto your Mint board.
-- **Peg Pack:** Draft new peg parts to expand your Mint build.
+- **Mint Board Exhibition:** Keep your full collection installed in the Mint. A new Contract opens with the stock Mint Peg, Furnace and up to one invention at an empty socket you choose. Paired parts travel together.
+- **Peg Pack:** Spend 10 seals and keep one of three parts. Only taking a part into a Contract uses one of its five charges. Anchored parts have unlimited uses. After clearing round 3, you can exchange the original free Peg Pack for a second, unused Mint part before rerolling.
 - **Patronage & Stamps:** Unlock meta-upgrades: the PLONK stamp (more brass per drop) and timed boosts.
 - **Atelier PLONK Finishes:** Unlock visual finishes (_Aurora_, _Porcelain_) for your Mint PLONKS.
 

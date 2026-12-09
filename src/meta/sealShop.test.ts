@@ -137,7 +137,7 @@ describe('seal shop', () => {
     for (let run = 1; run <= SEAL_SHOP.partRuns; run++) {
       const started = startContract(run, undefined, current.placements);
       expect(started.placements.some((p) => p.pegId === 0 && p.part === pickedPart)).toBe(true);
-      current = mintStep(current, { type: 'consumeRunCharges' }).state;
+      current = mintStep(current, { type: 'issueInvention', pegId: 0, opening: true }).state;
     }
     expect(current.placements.some((p) => p.pegId === 0)).toBe(false);
     // Starter parts stay permanent across all runs.
@@ -152,7 +152,8 @@ describe('seal shop', () => {
     expect(anchorsAvailable(anchored)).toBe(0);
     expect(anchored.placements.find((p) => p.pegId === 0)?.runsLeft).toBeUndefined();
     const afterFive = Array.from({ length: 5 }).reduce(
-      (s: typeof anchored) => mintStep(s, { type: 'consumeRunCharges' }).state,
+      (s: typeof anchored) =>
+        mintStep(s, { type: 'issueInvention', pegId: 0, opening: true }).state,
       anchored,
     );
     expect(afterFive.placements.find((p) => p.pegId === 0)?.part).toBe(pickedPart);

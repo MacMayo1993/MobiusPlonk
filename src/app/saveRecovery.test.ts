@@ -6,8 +6,10 @@ import {
   encodeRun,
   STARTER_CABINET,
   startContract,
+  socketsFor,
   type PartId,
 } from '../core/index.ts';
+import { canTradeDraft, inventions, startWithInvention } from '../meta/inventions.ts';
 import { startMint } from '../meta/mint.ts';
 import { decodeMint, encodeMint } from '../meta/mintSave.ts';
 import { createController } from './controller.ts';
@@ -72,11 +74,14 @@ describe('saved cabinet recovery', () => {
     const controller = createController(mint);
     const before = snapshotSaves();
     blocked = true;
-    expect(() => controller.start(10)).toThrow(/charges/);
+    expect(() => controller.start(10, { source: 2, part: 'mint', target: 2 })).toThrow(/charges/);
     expect(snapshotSaves()).toEqual(before);
     expect(mint.state()).toEqual(original);
     blocked = false;
-    expect(controller.start(10).placements).toContainEqual({ pegId: 2, part: 'mint' });
+    expect(controller.start(10, { source: 2, part: 'mint', target: 2 }).placements).toContainEqual({
+      pegId: 2,
+      part: 'mint',
+    });
     expect(decodeMint(snapshotSaves().mint!)!.placements).toEqual([]);
     const reopened = createMintController(() => 0);
     const resumed = createController(reopened);
@@ -96,16 +101,120 @@ describe('saved cabinet recovery', () => {
       }),
     );
     const controller = createController(createMintController(() => 0));
-    expect(controller.start(11).placements).toContainEqual({ pegId: 2, part: 'mint' });
+    expect(controller.start(11, { source: 2, part: 'mint', target: 2 }).placements).toContainEqual({
+      pegId: 2,
+      part: 'mint',
+    });
     expect(decodeMint(snapshotSaves().mint!)?.placements[0]?.runsLeft).toBe(1);
     const generation = () => JSON.parse(data.get(prefix + 'contract-start/v1')!).id;
     const first = generation();
     const reopened = createController(createMintController(() => 0));
     expect(reopened.resume()?.seed).toBe(11);
-    expect(reopened.start(12).placements).toContainEqual({ pegId: 2, part: 'mint' });
+    expect(reopened.start(12, { source: 2, part: 'mint', target: 2 }).placements).toContainEqual({
+      pegId: 2,
+      part: 'mint',
+    });
     expect(generation()).not.toBe(first);
     expect(decodeMint(snapshotSaves().mint!)?.placements).toEqual([]);
     expect(createController(createMintController(() => 0)).resume()?.seed).toBe(12);
+  });
+
+  it('caps the opening at one invention and independently commits the round-three trade', () => {
+    const base = startMint(8);
+    const ids = socketsFor(STARTER_CABINET, 'wormholePair', 0)!;
+    const state = {
+      ...base,
+      placements: [
+        ...base.placements,
+        ...ids.map((pegId) => ({ pegId, part: 'wormholePair' as const, rank: 2, runsLeft: 2 })),
+        { pegId: 1, part: 'vaneMagnet' as const, facing: 3 as const, runsLeft: 1 },
+        { pegId: 2, part: 'ledgerPeg' as const, runsLeft: 3 },
+      ],
+    };
+    data.set(mintKey, encodeMint(state));
+    const mint = createMintController(() => 8),
+      controller = createController(mint);
+    expect(controller.start(7).placements).toEqual(startContract(7).placements);
+    expect(mint.state()).toEqual(state);
+    expect(() =>
+      controller.start(7, { source: 0, part: 'wormholePair', target: state.placements[0]!.pegId }),
+    ).toThrow();
+    const run = controller.start(7, { source: 0, part: 'wormholePair', target: 0 });
+    expect(run.placements).toHaveLength(base.placements.length + 2);
+    expect(run.placements.filter((p) => p.part === 'wormholePair').map((p) => p.rank)).toEqual([
+      2, 2,
+    ]);
+    expect(
+      mint
+        .state()
+        .placements.filter((p) => p.part === 'wormholePair')
+        .map((p) => p.runsLeft),
+    ).toEqual([1, 1]);
+    expect(inventions(mint.state(), true).map((p) => p.pegId)).toEqual([1, 2]);
+    const pick = { source: 1, part: 'vaneMagnet' as const, target: 3 };
+    expect(() => controller.deliver(pick)).toThrow(/round-three/);
+    // Put a cleared round-three save through the same load path as refreshing in the shop.
+    const cleared = step(
+      { ...run, round: 3, roundsCleared: 2, stage: 3, roundScore: 1_000_000 },
+      { type: 'launch', at: 500 },
+    ).state;
+    expect(canTradeDraft(cleared)).toBe(true);
+    expect(
+      canTradeDraft({ ...cleared, workshop: { ...cleared.workshop!, draftTaken: true } }),
+    ).toBe(false);
+    expect(canTradeDraft({ ...cleared, workshop: { ...cleared.workshop!, rerolls: 1 } })).toBe(
+      false,
+    );
+    const legacy = { ...cleared };
+    delete (legacy as { mintOpening?: boolean }).mintOpening;
+    expect(canTradeDraft(legacy)).toBe(false);
+    const generation = JSON.parse(data.get(prefix + 'contract-start/v1')!).id;
+    data.set(prefix + generation + '/run/v1', encodeRun(cleared));
+    controller.resume();
+    expect(() => controller.deliver({ source: 0, part: 'wormholePair', target: 9 })).toThrow();
+    const before = snapshotSaves();
+    blocked = true;
+    expect(() => controller.deliver(pick)).toThrow(/save/);
+    expect(snapshotSaves()).toEqual(before);
+    blocked = false;
+    const delivered = controller.deliver(pick);
+    expect(delivered.placements).toContainEqual({ pegId: 3, part: 'vaneMagnet', facing: 3 });
+    expect(delivered.cash).toBe(cleared.cash);
+    expect(delivered.workshop).toMatchObject({ draftTaken: true, undo: [] });
+    expect(mint.state().placements.some((p) => p.pegId === 1)).toBe(false);
+    expect(mint.state().placements.find((p) => p.pegId === 2)?.runsLeft).toBe(3);
+    expect(controller.dispatch({ type: 'pickDraft', index: 0 }).rejected).toBeDefined();
+    expect(controller.dispatch({ type: 'undo' }).rejected).toBeDefined();
+    const reload = createController(createMintController(() => 8));
+    expect(reload.resume()).toEqual(delivered);
+    expect(() => reload.deliver(pick)).toThrow();
+    expect(canTradeDraft(reload.dispatch({ type: 'reroll' }).state)).toBe(false);
+  });
+
+  it('preserves anchored charges, blocks reusing a moved opening copy, and allows a separate copy of the same design', () => {
+    const base = startMint(4);
+    data.set(
+      mintKey,
+      encodeMint({
+        ...base,
+        placements: [
+          ...base.placements,
+          { pegId: 0, part: 'ledgerPeg' },
+          { pegId: 1, part: 'ledgerPeg', runsLeft: 2 },
+        ],
+      }),
+    );
+    const mint = createMintController(() => 4),
+      controller = createController(mint);
+    controller.start(1, { source: 0, part: 'ledgerPeg', target: 0 });
+    expect(
+      mint.dispatch({ type: 'editPeg', pegId: 0, part: 'ledgerPeg', rank: 0, to: 3 }).rejected,
+    ).toBeUndefined();
+    expect(inventions(mint.state(), true).map((p) => p.pegId)).toEqual([1]);
+    expect(inventions(mint.state()).find((p) => p.pegId === 3)?.runsLeft).toBeUndefined();
+    expect(
+      startWithInvention(2, mint.state(), { source: 3, part: 'ledgerPeg', target: 0 }).placements,
+    ).toHaveLength(3);
   });
 
   it('keeps the title and preview read-only, saves originals, and pays only the pending reward', () => {
@@ -132,7 +241,10 @@ describe('saved cabinet recovery', () => {
     contract.syncRewards();
     contract.syncRewards();
     expect(mint.state()).toMatchObject({ brass: 1270, contractBrass: 70, contractSeals: 5 });
-    expect(contract.start(3)).toMatchObject({ cabinetId: 'starter-58', placements: pair([0, 5]) });
+    const started = contract.start(3, { source: 0, part: 'wormholePair', target: 0 });
+    expect(started.cabinetId).toBe('starter-58');
+    expect(started.placements).toEqual(expect.arrayContaining(pair([0, 5])));
+    expect(started.placements).toHaveLength(4);
   });
 
   it('rejects conflicting paired placements, another tab, and a failed backup without replacing saves', () => {

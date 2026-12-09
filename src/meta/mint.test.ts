@@ -119,9 +119,9 @@ describe('individual Mint peg upgrades', () => {
       mintStep(state, { type: 'upgradeCard', ability: 'wormholePair', pegId: ids[0]!, rank: 3 })
         .rejected,
     ).toBeTruthy();
-    expect(run(durable, { type: 'consumeRunCharges' }).placements).toEqual(
-      other.map((pegId) => ({ pegId, part: 'wormholePair' })),
-    );
+    expect(
+      run(durable, { type: 'issueInvention', pegId: ids[0]!, opening: true }).placements,
+    ).toEqual(other.map((pegId) => ({ pegId, part: 'wormholePair' })));
   });
 });
 describe('prices and levels', () => {

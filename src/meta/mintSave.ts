@@ -123,6 +123,7 @@ export function decodeMint(text: string): MintState | null {
         p.pegId < pegCount &&
         isPart(p.part) &&
         validRank(p.rank) &&
+        (p.onLoan === undefined || p.onLoan === true) &&
         (p.facing === undefined || isFacing(p.facing)) &&
         (p.runsLeft === undefined ||
           (isCount(p.runsLeft) && p.runsLeft >= 1 && p.runsLeft <= SEAL_SHOP.partRuns)),
