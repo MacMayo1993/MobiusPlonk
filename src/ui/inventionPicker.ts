@@ -59,7 +59,15 @@ export function chooseInvention(
     const cancel = button(delivery ? 'Keep free pack' : 'Start with starter pegs', 'btn', () =>
       finish(delivery ? undefined : null),
     );
+    let previewVisit = 0;
+    let stopPreview: (() => void) | undefined;
+    function closePreview() {
+      previewVisit++;
+      stopPreview?.();
+      stopPreview = undefined;
+    }
     function showCatalog() {
+      closePreview();
       browse.hidden = false;
       place.hidden = true;
       actions.replaceChildren(cancel);
@@ -68,9 +76,44 @@ export function chooseInvention(
     for (const p of options) {
       const card = button('', 'invention-choice', () => chooseSocket(p, card));
       card.append(inventionCard(p, where(p.pegId)));
-      browse.append(card);
+      const row = el('div', 'invention-row');
+      const tryPeg = button('Try peg', 'btn invention-try', async () => {
+        closePreview();
+        const visit = previewVisit;
+        browse.hidden = true;
+        place.hidden = false;
+        place.replaceChildren(
+          inventionCard(p, where(p.pegId)),
+          el('p', '', 'Loading practice drop…'),
+        );
+        place.scrollTop = 0;
+        const back = button('Back to pegs', 'btn', () => {
+          showCatalog();
+          tryPeg.focus();
+        });
+        actions.replaceChildren(
+          back,
+          button('Choose socket', 'btn btn-primary', () => chooseSocket(p, card)),
+        );
+        place.focus({ preventScroll: true });
+        try {
+          const { pegDemo } = await import('./pegDemo.ts');
+          if (visit !== previewVisit) return;
+          const demo = pegDemo(p);
+          stopPreview = demo.stop;
+          place.lastElementChild?.replaceWith(demo.panel);
+        } catch {
+          if (visit === previewVisit)
+            place.lastElementChild!.textContent =
+              'Could not load the practice drop. You can still choose a socket.';
+        }
+      });
+      tryPeg.setAttribute('aria-label', 'Try ' + PARTS[p.part].name);
+      row.append(card, tryPeg);
+      browse.append(row);
     }
     function chooseSocket(p: MintPlacement, card: HTMLButtonElement) {
+      closePreview();
       const fits = new Map<number, number[]>();
       for (const peg of pegs) {
         const sockets = inventionSockets(cabinet, p.part, peg.id, board.placements);
@@ -118,7 +161,10 @@ export function chooseInvention(
     const modal = host.open({
       title: delivery ? 'Mint delivery' : 'Choose an opening invention',
       body,
-      onClose: () => resolve(undefined),
+      onClose: () => {
+        closePreview();
+        resolve(undefined);
+      },
     });
     function finish(value: InventionPick | null | undefined) {
       resolve(value);

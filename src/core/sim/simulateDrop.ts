@@ -2402,7 +2402,14 @@ export function simulateDrop(input: DropInput): DropResult {
               const reward = new Collector();
               reward.addChips(RELICS.violetFusion.params.chips);
               reward.addMult(RELICS.violetFusion.params.multMilli);
-              relicEvent('violetFusion', a, reward);
+              ledger.push({
+                kind: 'relic',
+                relic: 'violetFusion',
+                tick,
+                discId: a.id,
+                fusion: { otherId: b.id, face: a.face, x: a.x, y: a.y },
+                ...commit(reward, a, false),
+              });
               relicBonus('violetFusion', a);
             },
           },

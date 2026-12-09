@@ -17,6 +17,7 @@ import {
   type DiscId,
   type DropInput,
   type DropResult,
+  type Facing,
   type HazardId,
   type LedgerEvent,
   type PartId,
@@ -70,7 +71,7 @@ function pickDrop(
 const hasEvent = (result: DropResult, check: (e: LedgerEvent) => boolean): boolean =>
   result.ledger.some(check);
 
-function buildPartDemo(id: PartId): LiveDemoScene {
+export function buildPartDemo(id: PartId, rank = 0, facing?: Facing): LiveDemoScene {
   const def = PARTS[id];
   const placements = new Map<number, PartId>();
   const stamps = new Map<number, StampId>();
@@ -81,7 +82,12 @@ function buildPartDemo(id: PartId): LiveDemoScene {
   let lastDrop = false;
   let inspectPeg: number | null;
 
-  if (id === 'stitchPair') {
+  if (id === 'escrowPeg') {
+    inspectPeg = pegAt(0, 0);
+    placements.set(inspectPeg, id);
+    placements.set(pegAt(1, 0), 'inverterGate');
+    x = pegs[inspectPeg]!.x;
+  } else if (id === 'stitchPair') {
     const sockets = socketsFor(STARTER_CABINET, 'stitchPair', pegAt(2, 0))!;
     for (const s of sockets) placements.set(s, 'stitchPair');
     placements.set(pegAt(1, 0), 'seamMagnet');
@@ -179,12 +185,24 @@ function buildPartDemo(id: PartId): LiveDemoScene {
       hazards,
       relics,
       x,
+      ranks: [...placements].filter(([, part]) => part === id).map(([pegId]) => ({ pegId, rank })),
+      ...(facing !== undefined ? { facing: new Map([[inspectPeg, facing]]) } : {}),
+      crit: id === 'escrowPeg',
       discs,
       lastDrop,
       wallet: 14,
       roundsCleared: 4,
     },
-    (r) => hasEvent(r, (e) => e.kind === 'contact' && e.part === id),
+    (r) =>
+      hasEvent(
+        r,
+        (e) =>
+          e.kind === 'contact' &&
+          e.part === id &&
+          (id !== 'escrowPeg' || (e.face === 1 && e.pegMemory === 0)),
+      ),
+    36,
+    id === 'escrowPeg' ? 2 : 11,
   );
 
   return {

@@ -10,6 +10,7 @@ export interface Particles {
   burst(options: BurstOptions): void;
   /** Sparks strung along a segment (pulses, Stitch releases). */
   streak(from: THREE.Vector3, to: THREE.Vector3, colour: number, count?: number): void;
+  trace(path: readonly THREE.Vector3[], colour: number, strength: number): void;
   /** A ring expanding in the plane perpendicular to `axis` (the seam portal). */
   ring(centre: THREE.Vector3, axis: THREE.Vector3, colour: number, radius?: number): void;
   /** Stacked harmonic sine-cosine ripples with an orbiting orb along the inner cosine wave. */
@@ -111,6 +112,22 @@ export function createParticles(capacity = 900): Particles {
   const root = new THREE.Group();
   root.add(points);
 
+  // Short, independently fading routes. Dense drops reuse the oldest of eight strips.
+  const routes = Array.from({ length: 8 }, () => {
+    const positions = new THREE.BufferAttribute(new Float32Array(33 * 3), 3).setUsage(
+      THREE.DynamicDrawUsage,
+    );
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', positions);
+    const material = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
+    const line = new THREE.Line(geometry, material);
+    line.frustumCulled = false;
+    line.visible = false;
+    line.renderOrder = 41;
+    root.add(line);
+    return { line, positions, count: 0, age: 0 };
+  });
+  let nextRoute = 0;
   const WAVE_POOL = 18;
   const WAVE_SEGS = 72;
   const TRAIL_SEGS = 28;
@@ -310,6 +327,23 @@ export function createParticles(capacity = 900): Particles {
         );
       }
     },
+    trace(path, hex, strength) {
+      if (path.length < 2) return;
+      const route = routes[nextRoute]!;
+      nextRoute = (nextRoute + 1) % routes.length;
+      route.age = 0;
+      route.count = Math.min(path.length, route.positions.count);
+      for (let i = 0; i < route.count; i++) {
+        const p = path[i]!;
+        route.positions.setXYZ(i, p.x, p.y, p.z);
+      }
+      route.positions.needsUpdate = true;
+      route.line.visible = true;
+      route.line.material.color.setHex(hex);
+      route.line.material.opacity = 1;
+      route.line.geometry.setDrawRange(0, 2);
+      spawn(path[route.count - 1]!, 0, 0, 0, hex, 1, 0.4, strength * 2, 0);
+    },
     streak(from, to, hex, count = 14) {
       for (let n = 0; n < count; n++) {
         scratch.copy(from).lerp(to, n / Math.max(1, count - 1));
@@ -357,6 +391,7 @@ export function createParticles(capacity = 900): Particles {
       wave.startAngle = Math.random() * Math.PI * 2;
     },
     clear() {
+      for (const route of routes) route.line.visible = false;
       age.fill(0);
       life.fill(0);
       tint.fill(0);
@@ -369,6 +404,16 @@ export function createParticles(capacity = 900): Particles {
       liveWaves = 0;
     },
     update(dt) {
+      for (const route of routes) {
+        if (!route.line.visible) continue;
+        route.age += dt;
+        route.line.geometry.setDrawRange(
+          0,
+          Math.min(route.count, 2 + Math.floor((route.count * route.age) / 0.11)),
+        );
+        route.line.material.opacity = Math.min(1, Math.max(0, (0.58 - route.age) / 0.34));
+        route.line.visible = route.age < 0.58;
+      }
       if (liveWaves > 0) {
         let activeWaves = 0;
         for (const wave of waves) {

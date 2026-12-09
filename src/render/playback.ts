@@ -30,6 +30,7 @@ export interface PlaybackHandlers {
 }
 
 export interface Playback {
+  trackOf(id: number): DropResult['tracks'][number] | undefined;
   /** Play a drop; `finish` dresses every disc in it (a negadisc). */
   start(result: DropResult, handlers: PlaybackHandlers, finish?: number): void;
   /** Jump to the settled result: the outcome is already decided (GDD §3). */
@@ -108,6 +109,7 @@ export function createPlayback(
   };
 
   return {
+    trackOf: (id) => tracks.find((t) => t.id === id)?.track,
     start(next, nextHandlers, nextFinish) {
       result = next;
       handlers = nextHandlers;

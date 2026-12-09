@@ -1,3 +1,5 @@
+import { createScoreTrace, sampleTrace, scoreInk } from './scoreTrace.ts';
+import type { DiscTrack } from '../core/index.ts';
 import { specialFinish, type ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
 import {
@@ -43,7 +45,7 @@ import type { CameraRig } from './stage.ts';
  * speed, so it cannot change an outcome.
  */
 export interface Director {
-  onEvent(event: LedgerEvent, coinColour?: number): void;
+  onEvent(event: LedgerEvent, coinColour?: number): number;
   /** Real seconds the flight should wait while its disc rides the ribbon. */
   mintCross(event: LedgerEvent & { kind: 'cross' }, finish: number, first: boolean): number;
   /** Playback speed factor right now (below 1 during a band ride). */
@@ -61,6 +63,7 @@ export interface Director {
 }
 
 export interface DirectorOptions {
+  readonly trackOf: (id: number) => DiscTrack | undefined;
   readonly cabinet: Cabinet;
   readonly frame: CabinetFrame;
   readonly view: CabinetView;
@@ -129,8 +132,14 @@ export function createDirector(options: DirectorOptions): Director {
   const lastCrossAt = new Map<number, THREE.Vector3>();
   const windows: SlowWindow[] = [];
   let bandRides = 0;
-  /** Special-peg strikes so far this drop: each one after the first is a chain. */
-  let specialChain = 0;
+  const trace = createScoreTrace();
+  function drawPath(id: number, from: number, tick: number, colour: number, strength: number) {
+    const track = options.trackOf(id);
+    if (!track || prefs.reducedMotion) return;
+    const path: THREE.Vector3[] = [];
+    sampleTrace(track, from, tick, (x, y) => path.push(frame.toWorld(x, y, DISC_Z + 0.025)));
+    particles.trace(path, colour, strength);
+  }
   let calm = false;
   /** This drop launched as a negadisc: its total comes off the round score. */
   let diving = false;
@@ -323,9 +332,14 @@ export function createDirector(options: DirectorOptions): Director {
   };
 
   /** The set piece for a struck special peg (not in the Mint's calm staging). */
-  const specialStrike = (pegId: number, discId: number, part: PartId, colour: number): void => {
-    specialChain++;
-    const chain = Math.min(specialChain, SPECIAL.chainCap) - 1;
+  const specialStrike = (
+    pegId: number,
+    discId: number,
+    part: PartId,
+    colour: number,
+    depth: number,
+  ): void => {
+    const chain = Math.min(Math.max(1, depth), SPECIAL.chainCap) - 1;
     const at = view
       .pegPosition(pegId)
       .clone()
@@ -375,11 +389,11 @@ export function createDirector(options: DirectorOptions): Director {
     }
     if (prefs.flashes) flash(colour, 'centre', SPECIAL.wash + SPECIAL.washPerChain * chain);
     rig.shake(SPECIAL.shake + SPECIAL.shakePerChain * chain);
-    const label = chain > 0 ? `${PARTS[part].name} ×${chain + 1}` : PARTS[part].name;
+    const label = depth >= 2 ? `${PARTS[part].name} · ${depth}-peg combo` : PARTS[part].name;
     popups.word(at.clone().setY(at.y + 0.12), label, 'popup-part', hex(colour));
   };
 
-  const onEvent = (event: LedgerEvent, coinColour?: number): void => {
+  const onEvent = (event: LedgerEvent, depth: number, coinColour?: number): void => {
     switch (event.kind) {
       case 'launch': {
         diving = event.dive === true;
@@ -518,7 +532,7 @@ export function createDirector(options: DirectorOptions): Director {
           }
         }
         if (event.part && event.part !== 'blackHole' && !event.passed && !event.hazard)
-          specialStrike(event.pegId, event.discId, event.part, PART_COLORS[event.part]);
+          specialStrike(event.pegId, event.discId, event.part, PART_COLORS[event.part], depth);
         else if (part && !event.passed) rig.shake(0.1);
         break;
       }
@@ -573,7 +587,7 @@ export function createDirector(options: DirectorOptions): Director {
           particles.streak(
             view.pegPosition(event.sourcePegId).clone().setZ(0.24),
             view.pegPosition(event.pegId).clone().setZ(0.24),
-            view.pegGlow(event.sourcePegId),
+            calm ? view.pegGlow(event.sourcePegId) : (scoreInk(event) ?? 0xd9dce1),
           );
         }
         if (!calm) popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
@@ -739,19 +753,15 @@ export function createDirector(options: DirectorOptions): Director {
           }
           break;
         }
-        if (event.relic === 'violetFusion') {
-          const pos =
-            discs.positionOf(event.discId)?.clone() ??
-            frame.toWorld(cabinet.width / 2, cabinet.launchY);
-          particles.burst({
-            at: pos,
-            colour: 0xb87cff,
-            count: 24,
-            speed: 1.4,
-            life: 0.5,
-            size: 0.05,
-          });
-          popups.word(pos, 'PURPLE PLONK!', 'popup-cross');
+        if (event.fusion) {
+          const birth = event.fusion;
+          const pos = frame.toWorld(birth.x, birth.y, DISC_Z);
+          if (!prefs.reducedMotion) {
+            drawPath(event.discId, event.tick - 32, event.tick, FACE_GLOW[birth.face], 0.09);
+            drawPath(birth.otherId, event.tick - 32, event.tick, FACE_GLOW[flip(birth.face)], 0.09);
+            particles.ring(pos, zAxis, 0xb87cff, 0.36);
+          }
+          popups.word(pos, 'Purple PLÖNK', 'popup-part', '#b87cff');
         } else if (
           [
             'lookingGlass',
@@ -852,7 +862,16 @@ export function createDirector(options: DirectorOptions): Director {
   };
 
   return {
-    onEvent,
+    onEvent(event, coinColour) {
+      const link = calm ? undefined : trace.read(event);
+      if (link && link.depth > 1 && event.kind === 'contact') {
+        const ink = scoreInk(event);
+        if (ink !== undefined)
+          drawPath(event.discId, link.from, event.tick, ink, link.depth >= 3 ? 0.1 : 0.07);
+      }
+      onEvent(event, link?.depth ?? 0, coinColour);
+      return link?.depth ?? 0;
+    },
     mintCross(event, finish, first) {
       if (first) return quietRide(event, finish);
       calmCross(event, mintTrailColour(finish));
@@ -874,7 +893,7 @@ export function createDirector(options: DirectorOptions): Director {
       lastBinLanding.clear();
       lastCrossAt.clear();
       bandRides = 0;
-      specialChain = 0;
+      trace.clear();
     },
     setCalm(next) {
       calm = next;
@@ -886,7 +905,7 @@ export function createDirector(options: DirectorOptions): Director {
       lastCrossAt.clear();
       windows.length = 0;
       bandRides = 0;
-      specialChain = 0;
+      trace.clear();
       band.cancel();
       view.clearJackpotPulses();
       discs.reset();

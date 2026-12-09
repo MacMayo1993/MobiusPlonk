@@ -838,3 +838,38 @@
   background: var(--byrne-blue);
   border-color: var(--byrne-blue);
 }
+
+.invention-row {
+  margin-bottom: 10px;
+  background: rgb(255 250 235 / 0.65);
+  border: 1px solid var(--leaf-rule);
+  border-left: 3px solid var(--byrne-red);
+}
+.invention-row .invention-choice {
+  margin: 0;
+  border: none;
+  background: transparent;
+}
+.invention-try {
+  margin: 0 10px 8px;
+  min-height: 44px;
+}
+.mint-peg-demo {
+  display: grid;
+  gap: 8px;
+  padding-block: 8px;
+}
+.mint-peg-demo canvas {
+  width: 100%;
+  height: auto;
+  background: #e2d7bd;
+  border: 1px solid var(--leaf-rule);
+}
+.mint-peg-demo p {
+  margin: 0;
+  min-height: 2.5em;
+}
+.mint-peg-demo .btn {
+  justify-self: start;
+  min-height: 44px;
+}
