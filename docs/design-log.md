@@ -6,6 +6,20 @@ two disagree.
 
 ## 2026-12-09
 
+### A special peg's strike is a set piece
+
+- Striking a special peg (any part but the Black Hole, whose orbit tells its own story) stops the
+  board for a beat (0.13 s at 8% speed), runs two shockwaves and a braided ripple out in the
+  part's colour, throws a fountain of sparks with deep-toned flecks and a white-hot core, washes
+  the screen in the colour, shakes the camera, and strikes the part's name over the peg on a
+  placard in its colour.
+- Each further special strike in the same drop is a chain: the placard reads "Mint Peg ×2", the
+  stop holds a little longer and the wash, shake and sparks build, up to the fifth.
+- Sound: a bell and glassy shimmer over the pluck that climb the scale with the chain. Haptics: a
+  firm knock with a ringing after-buzz.
+- Presentation only: the stop is a playback speed, so outcomes for a seed are unchanged. The Mint's
+  calm staging and reduced motion skip the stop and particles.
+
 ### PLÖNK on the cover starts a new game; special pegs arrive last
 
 Choosing PLÖNK on the opening cover starts a fresh game straight away (asking first if it would replace a saved one), instead of going through the Mint. A new game opens on the plain board; once the round banner clears, each special peg pops into its socket in order with a flash and a placing click (1.6 s, then 0.35 s apart). A board reload carries this through the `contract-new` boot entry. Launching completes the reveal first, so a drop is never simulated against a special peg still drawn as plain. For a first-time player the Field Guide opens first and the reveal starts when it closes; if the Guide is opened mid-reveal, the reveal waits while it owns the board. The three cover destinations are large touch tiles (PLÖNK red, Mint blue, Shoppe yellow), each with a Byrne mark and a line on what it is.

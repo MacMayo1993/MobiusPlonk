@@ -3070,6 +3070,47 @@ body[data-phase='workshop'] .bin-label {
   animation: popup-placard-in 1.35s var(--ease-out) forwards;
 }
 
+/* A special peg's name, struck over it: a placard in the part's own colour that slams in,
+   holds, and lifts away. */
+.popup-part .popup-word {
+  padding: 3px 10px;
+  font-size: clamp(0.68rem, calc(var(--board-px, 390) * 0.03px), 0.95rem);
+  font-weight: 700;
+  color: #fffaf0;
+  background: color-mix(in srgb, var(--chip-colour, #e7a62c) 72%, #120e09);
+  border: 1.5px solid color-mix(in srgb, var(--chip-colour, #e7a62c) 55%, #fff6dc);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--chip-colour, #e7a62c) 70%, transparent),
+    0 2px 0 rgb(0 0 0 / 0.45);
+  animation: popup-part-slam 1.1s var(--ease-out) forwards;
+}
+/* The placard carries its own entrance and exit. */
+.popup.popup-part {
+  animation: none;
+}
+@keyframes popup-part-slam {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(1.9);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(0.94);
+  }
+  20% {
+    transform: translateY(0) scale(1.04);
+  }
+  28%,
+  70% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-26px) scale(0.96);
+  }
+}
+
 /* The drop meter's verdict, over the launch point. */
 .popup-crit .popup-word,
 .popup-nega .popup-word {

@@ -5,12 +5,14 @@ import {
   DISCS,
   launchHeight,
   mirrorSocket,
+  PARTS,
   RELICS,
   splitStampReward,
   type BinRow,
   type Cabinet,
   type Face,
   type LedgerEvent,
+  type PartId,
   type Side,
 } from '../core/index.ts';
 import type { CabinetView } from './cabinetView.ts';
@@ -83,6 +85,33 @@ const LATER_RIDE = 0.5;
 /** Playback speed while a ghost rides: the board all but stops. */
 const RIDE_SPEED = 0.03;
 
+/**
+ * A special peg's strike is the drop's set piece. The board catches its breath (a hit-stop),
+ * two shockwaves run out in the part's colour, a fountain of sparks with a white-hot core goes
+ * up, the screen takes a wash of the colour, and the part's name is struck over the peg. Each
+ * further special strike in the same drop is a chain: the stop holds a touch longer and the
+ * wash, shake and sparks build, up to CHAIN_CAP.
+ */
+const SPECIAL = {
+  stopSeconds: 0.13,
+  stopPerChain: 0.025,
+  stopSpeed: 0.08,
+  chainCap: 5,
+  wash: 0.16,
+  washPerChain: 0.04,
+  shake: 0.22,
+  shakePerChain: 0.05,
+  sparks: 44,
+  sparksPerChain: 8,
+} as const;
+const WHITE_HOT = 0xfff6dc;
+const hex = (colour: number): string => `#${colour.toString(16).padStart(6, '0')}`;
+/** The colour at 55% strength: reads on a light board where the plain colour would not. */
+const deepen = (colour: number): number =>
+  (Math.round(((colour >> 16) & 255) * 0.55) << 16) |
+  (Math.round(((colour >> 8) & 255) * 0.55) << 8) |
+  Math.round((colour & 255) * 0.55);
+
 interface SlowWindow {
   remaining: number;
   readonly length: number;
@@ -100,6 +129,8 @@ export function createDirector(options: DirectorOptions): Director {
   const lastCrossAt = new Map<number, THREE.Vector3>();
   const windows: SlowWindow[] = [];
   let bandRides = 0;
+  /** Special-peg strikes so far this drop: each one after the first is a chain. */
+  let specialChain = 0;
   let calm = false;
   /** This drop launched as a negadisc: its total comes off the round score. */
   let diving = false;
@@ -110,6 +141,8 @@ export function createDirector(options: DirectorOptions): Director {
   };
   const xAxis = new THREE.Vector3(1, 0, 0);
   const zAxis = new THREE.Vector3(0, 0, 1);
+  /** Sparks from a special strike fountain up off the glass. */
+  const fountain = new THREE.Vector3(0, 1, 0.4).normalize();
   const scratch = new THREE.Vector3();
 
   const sparks = (at: THREE.Vector3, colour: number, count: number, speed: number): void => {
@@ -289,6 +322,63 @@ export function createDirector(options: DirectorOptions): Director {
     }
   };
 
+  /** The set piece for a struck special peg (not in the Mint's calm staging). */
+  const specialStrike = (pegId: number, discId: number, part: PartId, colour: number): void => {
+    specialChain++;
+    const chain = Math.min(specialChain, SPECIAL.chainCap) - 1;
+    const at = view
+      .pegPosition(pegId)
+      .clone()
+      .setZ(DISC_Z + 0.05);
+    const hitAt = contactPoint(pegId, discId);
+    // One stop at a time, so a crowd of special strikes never stalls the drop.
+    if (!prefs.reducedMotion && windows.length === 0) {
+      const length = SPECIAL.stopSeconds + SPECIAL.stopPerChain * chain;
+      windows.push({ remaining: length, length, factor: SPECIAL.stopSpeed });
+    }
+    view.flashPeg(pegId, 2.4 + 0.2 * chain, undefined, colour);
+    view.glowFilament(pegId, colour, 1, true);
+    if (!prefs.reducedMotion) {
+      particles.ring(at, zAxis, colour, 1.1 + 0.12 * chain);
+      particles.ring(at, zAxis, WHITE_HOT, 0.6);
+      particles.harmonicRipple(at, colour, 1.3 + 0.15 * chain);
+      particles.burst({
+        at: hitAt,
+        colour,
+        count: SPECIAL.sparks + SPECIAL.sparksPerChain * chain,
+        speed: 2.6,
+        life: 0.9,
+        size: 0.17,
+        direction: fountain,
+        bias: 0.35,
+        gravity: 4,
+        brightness: 1,
+      });
+      // Deep-toned flecks: the lit glass washes out pale sparks, so half go in a darker ink.
+      particles.burst({
+        at: hitAt,
+        colour: deepen(colour),
+        count: 20 + 4 * chain,
+        speed: 2.1,
+        life: 0.75,
+        size: 0.13,
+        brightness: 1,
+      });
+      particles.burst({
+        at: hitAt,
+        colour: WHITE_HOT,
+        count: 16,
+        speed: 1.4,
+        life: 0.4,
+        size: 0.22,
+      });
+    }
+    if (prefs.flashes) flash(colour, 'centre', SPECIAL.wash + SPECIAL.washPerChain * chain);
+    rig.shake(SPECIAL.shake + SPECIAL.shakePerChain * chain);
+    const label = chain > 0 ? `${PARTS[part].name} ×${chain + 1}` : PARTS[part].name;
+    popups.word(at.clone().setY(at.y + 0.12), label, 'popup-part', hex(colour));
+  };
+
   const onEvent = (event: LedgerEvent, coinColour?: number): void => {
     switch (event.kind) {
       case 'launch': {
@@ -427,7 +517,9 @@ export function createDirector(options: DirectorOptions): Director {
             particles.harmonicRipple(at.clone().setZ(DISC_Z + 0.05), PART_COLORS.echoChamber, 0.48);
           }
         }
-        if (part && !event.passed) rig.shake(0.1);
+        if (event.part && event.part !== 'blackHole' && !event.passed && !event.hazard)
+          specialStrike(event.pegId, event.discId, event.part, PART_COLORS[event.part]);
+        else if (part && !event.passed) rig.shake(0.1);
         break;
       }
       case 'warp': {
@@ -782,6 +874,7 @@ export function createDirector(options: DirectorOptions): Director {
       lastBinLanding.clear();
       lastCrossAt.clear();
       bandRides = 0;
+      specialChain = 0;
     },
     setCalm(next) {
       calm = next;
@@ -793,6 +886,7 @@ export function createDirector(options: DirectorOptions): Director {
       lastCrossAt.clear();
       windows.length = 0;
       bandRides = 0;
+      specialChain = 0;
       band.cancel();
       view.clearJackpotPulses();
       discs.reset();
