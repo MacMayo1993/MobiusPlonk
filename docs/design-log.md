@@ -1174,7 +1174,8 @@ second on a phone), scaled by the speed setting. The curve starts at rest and ar
 plunge's own speed, so there is no jolt at the slit, and the slit flashes as it arrives.
 
 Presentation only: the simulation still starts at its launch point at tick 0, ledger events wait
-for the fall, Skip ends it at once, and reduced motion turns it off. The Mint's chutes, practice
+for the fall (only when the drop has a top launch: an Antipode Launcher or even Pendulum drop that
+launches only from the bottom starts at once), Skip ends it at once, and reduced motion turns it off. The Mint's chutes, practice
 shots and the Field Guide's demos keep their old entry. Over the gallery the PLONK is drawn in
 front of the 3D glass; the empty card slots are page elements over the board, so it shows through
 them, faintly dimmed. Screenshot: `docs/screenshots/25-drop-from-track.png` (slowed).

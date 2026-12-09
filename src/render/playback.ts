@@ -6,6 +6,7 @@ import {
   type LedgerEvent,
 } from '../core/index.ts';
 import {
+  fallsIn,
   offsetDiscIds,
   prepareTracks,
   sampleLanding,
@@ -129,8 +130,10 @@ export function createPlayback(
       drop++;
       nextEvent = 0;
       // Free-fall time for the distance, a little quickened so the drop never drags.
+      // Only a drop with a top launch has a fall to show: an Antipode or Pendulum drop that
+      // launches only from the bottom starts at once.
       const ticks =
-        leadUnits > 0
+        leadUnits > 0 && tracks.some(fallsIn)
           ? Math.round(0.75 * Math.sqrt((2 * leadUnits) / PHYSICS.gravity) * PHYSICS.tickHz)
           : 0;
       lead = ticks > 0 ? { units: leadUnits, ticks } : undefined;

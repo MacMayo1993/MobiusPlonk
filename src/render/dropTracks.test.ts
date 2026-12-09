@@ -359,3 +359,30 @@ describe('lead-in fall', () => {
     }
   });
 });
+
+describe('lead-in pre-roll', () => {
+  const crit = simulateDrop({ cabinet, seed: 17, placements: new Map(), x: 270, crit: true });
+  it('falls a top launch in from the drop track before its launch event', () => {
+    const view = scene();
+    const onEvent = vi.fn();
+    const playback = createPlayback(view, cabinet);
+    playback.start(crit, { onEvent, onFinish: vi.fn() }, undefined, 230);
+    expect(onEvent).not.toHaveBeenCalled();
+    expect(view.shown()).toHaveLength(1);
+    expect(view.shown()[0]!.y).toBeLessThan(0);
+  });
+  it('starts a drop with only bottom launches at once', () => {
+    const bottom = crit.tracks.find((t) => t.faces[0] === 1)!;
+    const onlyBottom = {
+      ...crit,
+      tracks: [bottom],
+      ledger: crit.ledger.filter((e) => !('discId' in e) || e.discId === bottom.discId),
+    };
+    const view = scene();
+    const onEvent = vi.fn();
+    const playback = createPlayback(view, cabinet);
+    playback.start(onlyBottom, { onEvent, onFinish: vi.fn() }, undefined, 230);
+    expect(onEvent.mock.calls.some(([e]) => e.kind === 'launch')).toBe(true);
+    expect(view.shown()).toHaveLength(1);
+  });
+});

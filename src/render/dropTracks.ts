@@ -269,6 +269,11 @@ export function leadInOffset(lead: LeadIn, before: number, entryOffsetY: number)
   return -(lead.units - reach);
 }
 
+/** A track that falls in from the drop track during a lead-in: a top launch at tick 0. */
+export function fallsIn(display: DisplayTrack): boolean {
+  return display.entryOffsetY < 0 && display.track.startTick === 0;
+}
+
 export function sampleTracks(
   tracks: readonly DisplayTrack[],
   tick: number,
@@ -280,7 +285,7 @@ export function sampleTracks(
     if (id === ridingId) continue;
     if (tick < 0) {
       // Only a top launch falls in from the drop track; the rest appear at tick 0 as before.
-      if (!lead || entryOffsetY >= 0 || track.startTick !== 0) continue;
+      if (!lead || entryOffsetY >= 0 || track.startTick !== 0) continue; // see fallsIn
       const y = track.ys[0]! + entryOffsetY + leadInOffset(lead, -tick, entryOffsetY);
       out.push({
         id,
