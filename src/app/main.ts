@@ -2909,15 +2909,15 @@ function main(): void {
       page.show(
         'Welcome to PLÖNK!',
         [
-          'Hey there! The goal is simple.\n\n',
-          { text: 'Score as many PLONKS as humanly possible.', bold: true },
+          'The goal is simple.\n',
+          { text: 'Score as many PLONKS as you can.', bold: true },
           '\n\nDrop a blue PLONK.',
         ],
         'Open book',
         () =>
           page.show(
             'The drop',
-            [bookInk('blue', 'Blue falls'), '. Drop the PLONK and follow it to the first peg.'],
+            [bookInk('blue', 'Blue falls.'), '\nFollow it to the first peg.'],
             'Drop PLONK',
             startExample,
           ),
@@ -2932,13 +2932,14 @@ function main(): void {
     const destinations = () =>
       page.ask(
         [
-          'Then choose your page.\n\n',
+          { text: 'Choose your page.', bold: true },
+          '\n\n',
           bookInk('blue', 'PLÖNK'),
-          ' is a run of rounds. ',
-          bookInk('points', 'The Mint'),
-          ' drops PLONKS while you are away. ',
-          bookInk('red', 'The Shoppe'),
-          ' trades seals for Peg Packs.',
+          ': a run of rounds.\n',
+          bookInk('points', 'Mint'),
+          ': PLONKS drop while you’re away.\n',
+          bookInk('red', 'Shoppe'),
+          ': seals buy Peg Packs.',
         ],
         [
           { label: 'PLÖNK', primary: true, onChoose: () => leaveTo('mint-run') },
@@ -2949,7 +2950,11 @@ function main(): void {
       );
     function question(): void {
       page.ask(
-        [{ text: 'Do you know how to PLÖNK?', bold: true }],
+        [
+          { text: 'Do you know\nhow to ', bold: true },
+          bookInk('blue', 'PLÖNK'),
+          { text: '?', bold: true },
+        ],
         [
           { label: 'Yes', primary: true, onChoose: destinations },
           { label: 'No', onChoose: lesson },
@@ -2980,13 +2985,10 @@ function main(): void {
             page.show(
               bookInk('red', 'Red rises'),
               [
-                'See that flip? Blue went off the left edge and ',
-                bookInk('red', 'came back red'),
-                ' on the right. ',
-                bookInk('blue', 'Blue goes down'),
-                ', ',
-                bookInk('red', 'red goes up'),
-                '.',
+                'Off the left edge, back on the right.\n',
+                bookInk('blue', 'Blue goes down.'),
+                '\n',
+                bookInk('red', 'Red goes up.'),
               ],
               'Follow PLONK',
               advance,
@@ -2999,9 +3001,9 @@ function main(): void {
               page.show(
                 bookInk('blue', 'Blue scores PLONKS'),
                 [
-                  'See that bounce? A blue hit on a steel peg adds ',
+                  'Blue on steel adds ',
                   bookInk('blue', `${PLAIN_PEG.cobaltChips} PLONKS`),
-                  '. Now watch the left edge.',
+                  '.\nNow watch the left edge.',
                 ],
                 'Follow PLONK',
                 advance,
@@ -3010,11 +3012,9 @@ function main(): void {
               page.show(
                 bookInk('red', 'Red builds multi'),
                 [
-                  'Same steel, different face. ',
-                  bookInk('red', `Red adds ${formatMilli(PLAIN_PEG.vermilionMultMilli)}`),
-                  ' to your ',
-                  bookInk('red', 'multiplier'),
-                  '. Now watch the special pegs.',
+                  'Red on steel adds ',
+                  bookInk('red', `${formatMilli(PLAIN_PEG.vermilionMultMilli)} mult`),
+                  '.\nNow watch the special pegs.',
                 ],
                 'Next peg',
                 advance,
@@ -3030,9 +3030,9 @@ function main(): void {
               page.show(
                 bookInk('cash', PARTS.mint.name),
                 [
-                  'Each direct hit pays ',
+                  'Each hit pays ',
                   bookInk('cash', money(PARTS.mint.params.cash)),
-                  ' and adds ',
+                  '.\nIt also adds ',
                   bookInk('blue', `${PARTS.mint.params.chips} PLONKS`),
                   '.',
                 ],
@@ -3043,9 +3043,9 @@ function main(): void {
               page.show(
                 bookInk('red', PARTS.furnace.name),
                 [
-                  'The Furnace adds ',
+                  'Adds ',
                   bookInk('red', `${formatMilli(PARTS.furnace.params.multMilli)} mult`),
-                  '. See those nearby pegs light up? Red fired them too.',
+                  '.\nThe pegs beside it fire too.',
                 ],
                 'Catch PLONK',
                 advance,
@@ -3063,7 +3063,7 @@ function main(): void {
               bookInk('blue', `${score(result.chips)} PLONKS`),
               ' × ',
               bookInk('red', `${formatMilli(result.multMilli, 3)} mult`),
-              ', rounded. Mix Peg Parts, Relics, Motifs, and Avante Savants to push that score higher.',
+              '\n\nMix pegs, relics and motifs\nto push it higher.',
             ],
             'Try a drop',
             beginPractice,
@@ -3078,10 +3078,7 @@ function main(): void {
     playback.clearResting();
     director.reset();
     practice = walkthroughPractice();
-    guide.prompt(
-      'Your turn',
-      'Tap the bar to release your PLONK. Stop on +1 to launch from both ends at the same spot.',
-    );
+    guide.prompt('Your turn', 'Tap the bar to drop.\nStop on +1 to drop from both ends.');
     guide.rail.hidden = false;
     render();
     aim.element.hidden = false;
@@ -3114,7 +3111,7 @@ function main(): void {
     const zone = result.aim?.zone ?? null;
     page.prompt(
       zone === 'crit' ? 'Two PLONKS!' : 'PLONK away',
-      'Watch the catch. Then it’s on to the Mint.',
+      'Watch the catch.\nNext: the Mint.',
     );
     director.startDrop();
     haptics.launch(zone);
