@@ -2950,15 +2950,12 @@ function main(): void {
       );
     function question(): void {
       page.ask(
-        [
-          { text: 'Do you know\nhow to ', bold: true },
-          bookInk('blue', 'PLÖNK'),
-          { text: '?', bold: true },
-        ],
+        ['Do you know how to ', bookInk('blue', 'PLÖNK'), '?'],
         [
           { label: 'Yes', primary: true, onChoose: destinations },
           { label: 'No', onChoose: lesson },
         ],
+        true,
       );
     }
     if (ask) question();

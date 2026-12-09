@@ -463,6 +463,16 @@ body {
 .guide-title-page .guide-preface {
   white-space: pre-line;
 }
+/* A single question on the cover: set large, at book weight. */
+.guide-title-page .guide-preface.is-headline {
+  padding-top: 18px;
+  font-size: clamp(1.6rem, 4.6vmin, 2.2rem);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.guide-preface.is-headline strong {
+  font-weight: 500;
+}
 .is-cover :is(.guide-running-head, .guide-plate, .guide-leaves),
 .run-guide:not(.is-cover) .guide-title-page {
   display: none;
