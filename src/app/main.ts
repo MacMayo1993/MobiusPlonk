@@ -1232,6 +1232,8 @@ function main(): void {
       return;
     }
     announcer.clear();
+    // The drop is simulated against every installed peg, so they must all be on the board first.
+    finishPartReveal();
     const before = shown;
     const result = controller.dispatch({ type: 'launch', at: meterAt });
     if (result.rejected || !result.drop) {
@@ -2375,8 +2377,9 @@ function main(): void {
     const run = controller.start(contractSeed());
     if (switchBoard('contract-new', run.cabinetId)) return;
     startGame(run, true);
-    revealParts();
-    if (!localStorage.getItem('plonk.tutorialSeen')) openTutorial();
+    // The Field Guide's demos borrow the board, so a first-time player sees the reveal after it.
+    if (!localStorage.getItem('plonk.tutorialSeen')) openTutorial(revealParts);
+    else revealParts();
   }
 
   /** The board opens plain; then each special peg pops into its socket, top row first. */
@@ -2394,6 +2397,11 @@ function main(): void {
         if (partReveal === reveal) partReveal = null;
         return;
       }
+      // The Field Guide owns the board while it is open: wait, without redrawing the run.
+      if (tutDemo) {
+        window.setTimeout(next, PART_REVEAL_STEP_MS);
+        return;
+      }
       const pegId = order[index++]!;
       reveal.shown.add(pegId);
       render();
@@ -2403,6 +2411,17 @@ function main(): void {
       else partReveal = null;
     };
     window.setTimeout(next, PART_REVEAL_DELAY_MS);
+  }
+
+  /** Show every special peg still waiting in the reveal at once; its pending steps then stop. */
+  function finishPartReveal(): void {
+    const reveal = partReveal;
+    if (!reveal || !shown) return;
+    partReveal = null;
+    render();
+    for (const { pegId } of shown.placements) {
+      if (!reveal.shown.has(pegId)) view.flashPeg(pegId, 2);
+    }
   }
 
   function showMenu(): void {
@@ -2775,7 +2794,8 @@ function main(): void {
     });
   }
 
-  function openTutorial(): void {
+  /** Open the Field Guide; `onClosed` runs once its board has been handed back. */
+  function openTutorial(onClosed?: () => void): void {
     if (tutDemo) return;
     localStorage.setItem('plonk.tutorialSeen', '1');
     const state = {
@@ -2832,6 +2852,8 @@ function main(): void {
         stampsKey = '';
         memoryKey = '';
         socketsKey = '';
+        // Before the redraw, so a reveal starting here never flashes the full board first.
+        onClosed?.();
         render();
       },
     });
