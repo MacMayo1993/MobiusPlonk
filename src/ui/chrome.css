@@ -320,3 +320,15 @@
 #app .popup-total.is-nega :is(.popup-total-label, .popup-total-value) {
   color: var(--byrne-red);
 }
+
+/* The drop track keeps its zones; its Skip word is paper type on the dark track. */
+#app .meter-label {
+  color: var(--chrome-paper-2);
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.85);
+}
+#app :is(.hud-quota-ink, .hud-quota-text, .hud-cash) {
+  text-shadow: none;
+}
