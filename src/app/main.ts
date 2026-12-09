@@ -210,6 +210,9 @@ import { placementNote } from './placementNote.ts';
  * it, and the bank on screen counts it when the chip lands.
  */
 
+/** A new game's special pegs: wait for the board, then one every step. */
+const PART_REVEAL_DELAY_MS = 1600;
+const PART_REVEAL_STEP_MS = 350;
 /** The title cabinet is shown 7% larger than its Mint-style fit. */
 const TITLE_BOARD_SCALE = 1.07;
 /** While the Mint is on screen, it saves the time this often, so a closed tab loses little. */
@@ -873,6 +876,8 @@ function main(): void {
     mode === 'game' && shown ? stampMap(shown.stamps) : new Map();
 
   let memoryKey = '';
+  /** A new game's special pegs arriving one by one after the plain board (see revealParts). */
+  let partReveal: { readonly shown: Set<number> } | null = null;
   let liveJackpots: Record<number, number> = {};
   let liveLit: number[] = [];
   const syncBoard = (): void => {
@@ -883,7 +888,11 @@ function main(): void {
           ? guide
             ? walkthroughPegs
             : demoPlacements
-          : placementMap(shown.placements);
+          : placementMap(
+              partReveal
+                ? shown.placements.filter((p) => partReveal!.shown.has(p.pegId))
+                : shown.placements,
+            );
     const ranked =
       mode === 'mint' ? mint.state().placements : mode === 'game' ? shown?.placements : undefined;
     const ranks = new Map(ranked?.filter((p) => p.rank).map((p) => [p.pegId, p.rank!]));
@@ -2364,9 +2373,36 @@ function main(): void {
 
   function startNewOnMintBoard(): void {
     const run = controller.start(contractSeed());
-    if (switchBoard('contract', run.cabinetId)) return;
+    if (switchBoard('contract-new', run.cabinetId)) return;
     startGame(run, true);
+    revealParts();
     if (!localStorage.getItem('plonk.tutorialSeen')) openTutorial();
+  }
+
+  /** The board opens plain; then each special peg pops into its socket, top row first. */
+  function revealParts(): void {
+    if (!shown) return;
+    const order = [...new Set(shown.placements.map((p) => p.pegId))].sort((a, b) => a - b);
+    if (order.length === 0) return;
+    const reveal = { shown: new Set<number>() };
+    partReveal = reveal;
+    render();
+    const owner = generation;
+    let index = 0;
+    const next = () => {
+      if (generation !== owner || partReveal !== reveal) {
+        if (partReveal === reveal) partReveal = null;
+        return;
+      }
+      const pegId = order[index++]!;
+      reveal.shown.add(pegId);
+      render();
+      view.flashPeg(pegId, 2);
+      sound.cue('place');
+      if (index < order.length) window.setTimeout(next, PART_REVEAL_STEP_MS);
+      else partReveal = null;
+    };
+    window.setTimeout(next, PART_REVEAL_DELAY_MS);
   }
 
   function showMenu(): void {
@@ -2918,6 +2954,23 @@ function main(): void {
       );
       page.next.focus();
     };
+    // PLÖNK on the cover starts a fresh game, asking first if it would replace a saved one.
+    const newGameFromCover = async () => {
+      const saved = controller.savedRun();
+      if (saved && saved.phase !== 'won') {
+        const ok = await confirm(
+          modals,
+          'New Game?',
+          'This replaces your saved game.',
+          'New Game',
+          true,
+        );
+        if (!ok || guide !== page) return;
+      }
+      sound.unlock();
+      closeRunGuide();
+      startNewOnMintBoard();
+    };
     const leaveTo = (entry: CabinetEntry) => {
       closeRunGuide();
       if (switchBoard(entry, mint.state().cabinetId)) return;
@@ -2925,22 +2978,32 @@ function main(): void {
     };
     const destinations = () =>
       page.ask(
+        'Choose your page.',
         [
-          { text: 'Choose your page.', bold: true },
-          '\n\n',
-          bookInk('blue', 'PLÖNK'),
-          ': a run of rounds.\n',
-          bookInk('points', 'Mint'),
-          ': PLONKS drop while you’re away.\n',
-          bookInk('red', 'Shoppe'),
-          ': seals buy Peg Packs.',
-        ],
-        [
-          { label: 'PLÖNK', primary: true, onChoose: () => leaveTo('mint-run') },
-          { label: 'Mint', onChoose: () => leaveTo('mint') },
-          { label: 'Shoppe', onChoose: () => leaveTo('mint-shoppe') },
+          {
+            label: 'PLÖNK',
+            detail: 'Start a new run of rounds',
+            tone: 'red',
+            mark: 'disc',
+            onChoose: () => void newGameFromCover(),
+          },
+          {
+            label: 'Mint',
+            detail: 'PLONKS drop while you’re away',
+            tone: 'blue',
+            mark: 'coin',
+            onChoose: () => leaveTo('mint'),
+          },
+          {
+            label: 'Shoppe',
+            detail: 'Seals buy Peg Packs',
+            tone: 'gold',
+            mark: 'lozenge',
+            onChoose: () => leaveTo('mint-shoppe'),
+          },
           { label: 'Back', onChoose: question },
         ],
+        true,
       );
     function question(): void {
       page.ask(
@@ -3349,6 +3412,10 @@ function main(): void {
   showMenu();
   if (boot === 'mint' || boot === 'mint-run' || boot === 'mint-shoppe') arriveInMint(boot);
   if (boot === 'contract') continueContract();
+  if (boot === 'contract-new') {
+    continueContract();
+    revealParts();
+  }
 }
 
 main();
