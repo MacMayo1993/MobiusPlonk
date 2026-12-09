@@ -12,6 +12,7 @@ import { drawnDiscRadius } from './coords.ts';
 import type { DiscState } from './discsView.ts';
 import {
   SETTLE_TICKS,
+  leadInOffset,
   prepareTracks,
   sampleLanding,
   sampleTracks,
@@ -20,6 +21,7 @@ import {
 import { createFlights, LANE_STRIDE } from './flights.ts';
 import { createPlayback } from './playback.ts';
 import { NEGA_FINISH } from './palette.ts';
+import { trackFinish } from './finishes.ts';
 
 const drop = simulateDrop({ cabinet, placements: new Map(), x: 90, discs: 2, seed: 3 });
 const bins = drop.ledger.filter((e) => e.kind === 'bin');
@@ -341,4 +343,63 @@ it('offsets both fusion parents and braids only the survivor through its first t
   states.length = 0;
   sampleTracks(tracks, third.tick, states);
   expect(states.some((s) => s.braided)).toBe(false);
+});
+
+describe('lead-in fall', () => {
+  const lead = { units: 230, ticks: 70 };
+  it('starts the full distance above the entry point and arrives on it', () => {
+    expect(leadInOffset(lead, 70, -38)).toBeCloseTo(-230);
+    expect(leadInOffset(lead, 0, -38)).toBeCloseTo(0);
+  });
+  it('only ever moves down', () => {
+    let last = -Infinity;
+    for (let before = 70; before >= 0; before--) {
+      const y = leadInOffset(lead, before, -38);
+      expect(y).toBeGreaterThanOrEqual(last - 1e-9);
+      last = y;
+    }
+  });
+});
+
+describe('lead-in pre-roll', () => {
+  const crit = simulateDrop({ cabinet, seed: 17, placements: new Map(), x: 270, crit: true });
+  it('falls a top launch in from the drop track before its launch event', () => {
+    const view = scene();
+    const onEvent = vi.fn();
+    const playback = createPlayback(view, cabinet);
+    playback.start(crit, { onEvent, onFinish: vi.fn() }, undefined, 230);
+    expect(onEvent).not.toHaveBeenCalled();
+    expect(view.shown()).toHaveLength(1);
+    expect(view.shown()[0]!.y).toBeLessThan(0);
+  });
+  it('dresses a loaded disc as it launches, and keeps the negadisc override', () => {
+    for (const special of ['washer', 'loadedDie'] as const) {
+      const loaded = simulateDrop({ cabinet, seed: 5, placements: new Map(), x: 200, special });
+      const view = scene();
+      const playback = createPlayback(view, cabinet);
+      playback.start(loaded, { onEvent: vi.fn(), onFinish: vi.fn() }, undefined, 230);
+      const falling = view.shown()[0]!;
+      const track = loaded.tracks.find((t) => t.discId === 0)!;
+      expect(falling.finish).toBeDefined();
+      expect(falling.finish).toEqual(trackFinish(track, track.startTick));
+      const nega = scene();
+      const negaPlayback = createPlayback(nega, cabinet);
+      negaPlayback.start(loaded, { onEvent: vi.fn(), onFinish: vi.fn() }, NEGA_FINISH, 230);
+      expect(nega.shown()[0]!.finish).toBe(NEGA_FINISH);
+    }
+  });
+  it('starts a drop with only bottom launches at once', () => {
+    const bottom = crit.tracks.find((t) => t.faces[0] === 1)!;
+    const onlyBottom = {
+      ...crit,
+      tracks: [bottom],
+      ledger: crit.ledger.filter((e) => !('discId' in e) || e.discId === bottom.discId),
+    };
+    const view = scene();
+    const onEvent = vi.fn();
+    const playback = createPlayback(view, cabinet);
+    playback.start(onlyBottom, { onEvent, onFinish: vi.fn() }, undefined, 230);
+    expect(onEvent.mock.calls.some(([e]) => e.kind === 'launch')).toBe(true);
+    expect(view.shown()).toHaveLength(1);
+  });
 });

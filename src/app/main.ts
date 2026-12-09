@@ -469,6 +469,21 @@ function main(): void {
   const launchRight = frame.toWorld(meterX(cabinet, AIM.span), cabinet.launchY, DISC_Z);
   const binY = frame.toWorld(0, cabinet.binTop, DISC_Z).y;
   const projected = launchLeft.clone();
+  let launchScreenY = 0;
+  let screenPxPerUnit = 0;
+  /**
+   * How far (cabinet units) a launched PLONK falls in from just under the drop track before it
+   * reaches the launch line: presentation only, so it is measured on screen each drop.
+   */
+  const leadInUnits = (): number => {
+    if (prefs.reducedMotion || screenPxPerUnit <= 0) return 0;
+    const track = document.querySelector<HTMLElement>('.hud-drop-slot .meter:not([hidden])');
+    if (!track) return 0;
+    const from = track.getBoundingClientRect().bottom + 6;
+    // The track starts its plunge this far above the launch line (dropTracks' entry point).
+    const entry = cabinet.launchY - ((cabinet.topBins ? cabinet.topBins.bottom : 0) - 26);
+    return Math.max(0, Math.min(420, (launchScreenY - from) / screenPxPerUnit - entry));
+  };
   let shopPage: HTMLElement | null = null;
   let resultPage: HTMLElement | null = null;
   const projectPage = boardPageProjection(
@@ -482,6 +497,13 @@ function main(): void {
       if (resultPage) projectPage(resultPage, camera, width, height);
       if (shopPage) projectPage(shopPage, camera, width, height);
       if (!meter && playing !== 'run') return;
+      // Where the launch line and a point 100 units above it sit on screen, for the lead-in fall.
+      launchScreenY = ((1 - projected.copy(launchLeft).project(camera).y) * height) / 2;
+      projected
+        .copy(launchLeft)
+        .setY(launchLeft.y + frame.len(100))
+        .project(camera);
+      screenPxPerUnit = (launchScreenY - ((1 - projected.y) * height) / 2) / 100;
       const left = ((1 + projected.copy(launchLeft).project(camera).x) * width) / 2;
       const right = ((1 + projected.copy(launchRight).project(camera).x) * width) / 2;
       projected.lerpVectors(launchLeft, launchRight, meterAt / AIM.span).project(camera);
@@ -1313,6 +1335,8 @@ function main(): void {
     director.startDrop();
     playback.setSpeed(settings.speed);
     render();
+    // Measured after render(): on a phone the live equation takes its row and moves the track down.
+    const leadIn = leadInUnits();
     haptics.launch(zone);
     if (zone) {
       // Name the drop where it starts: a crit or a negadisc.
@@ -1346,6 +1370,7 @@ function main(): void {
         },
       },
       nega ? NEGA_FINISH : undefined,
+      leadIn,
     );
   }
 
