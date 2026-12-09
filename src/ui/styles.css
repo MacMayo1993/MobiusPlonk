@@ -466,6 +466,101 @@ body {
 .guide-title-page .guide-preface {
   white-space: pre-line;
 }
+/* Cover destinations: three large tiles, each in its Byrne ink, easy to hit with a thumb. */
+.run-guide-actions.guide-choices.is-tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(10px, 1.8vh, 16px);
+  width: min(100%, 30rem);
+  justify-self: center;
+}
+.guide-tile {
+  --tone: var(--byrne-blue);
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: clamp(76px, 11vh, 96px);
+  padding: 10px 16px 10px 14px;
+  text-align: left;
+  color: var(--folio-ink);
+  background: #fbf6e8;
+  border: 2px solid var(--folio-ink);
+  border-left: 10px solid var(--tone);
+  border-radius: 10px;
+  box-shadow:
+    0 4px 0 color-mix(in srgb, var(--tone) 55%, #2a2016),
+    0 8px 18px rgb(40 30 18 / 0.18);
+  cursor: pointer;
+  transition:
+    transform 0.12s ease-out,
+    box-shadow 0.12s ease-out;
+}
+.guide-tile.tone-gold {
+  --tone: var(--byrne-yellow);
+}
+.guide-tile.tone-red {
+  --tone: var(--byrne-red);
+}
+.guide-tile:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 6px 0 color-mix(in srgb, var(--tone) 55%, #2a2016),
+    0 12px 22px rgb(40 30 18 / 0.22);
+}
+.guide-tile:active {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--tone) 55%, #2a2016),
+    0 3px 8px rgb(40 30 18 / 0.2);
+}
+.guide-tile:focus-visible {
+  outline: 3px solid var(--tone);
+  outline-offset: 3px;
+}
+/* The Byrne mark: a disc for PLÖNK, a coin for the Mint, a lozenge for the Shoppe. */
+.guide-tile-mark {
+  width: 44px;
+  height: 44px;
+  justify-self: center;
+  background: var(--tone);
+  border: 2px solid var(--folio-ink);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 5px rgb(255 255 255 / 0.28);
+}
+.guide-tile.tone-gold .guide-tile-mark {
+  box-shadow:
+    inset 0 0 0 4px #fbf6e8,
+    inset 0 0 0 6px var(--folio-ink);
+}
+.guide-tile.tone-red .guide-tile-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 3px;
+  transform: rotate(45deg);
+}
+.guide-tile-words {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.guide-tile-label {
+  font: 600 clamp(1.5rem, 6vw, 1.9rem) / 1 var(--display);
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--tone) 80%, #1f1b17);
+}
+.guide-tile-detail {
+  font: 400 clamp(0.95rem, 3.8vw, 1.1rem) / 1.25 var(--display);
+}
+.guide-tile-go {
+  font: 400 2.4rem / 1 var(--display);
+  color: var(--tone);
+}
+.guide-choices.is-tiles > .btn {
+  justify-self: center;
+  min-width: 40%;
+}
+
 /* A single question on the cover: the title rises and the question sits centred in the open
    page below it. */
 .guide-title-page:has(.is-headline) {

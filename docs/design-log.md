@@ -6,6 +6,10 @@ two disagree.
 
 ## 2026-12-09
 
+### PLÖNK on the cover starts a new game; special pegs arrive last
+
+Choosing PLÖNK on the opening cover starts a fresh game straight away (asking first if it would replace a saved one), instead of going through the Mint. A new game opens on the plain board; once the round banner clears, each special peg pops into its socket in order with a flash and a placing click (1.6 s, then 0.35 s apart). A board reload carries this through the `contract-new` boot entry. The three cover destinations are large touch tiles (PLÖNK blue, Mint gold, Shoppe red), each with a Byrne mark and a line on what it is.
+
 ### Rarity glow on card plates
 
 Uncommon and rarer plates light up in their gem colour: the drawn icon gets a halo, and the arch's rim line glows outward (the recess stays unlit). The glow grows with rarity (3, 5, 7, 9 px); Epic and Legendary arches pulse slowly unless motion is reduced. Common plates stay plain.
