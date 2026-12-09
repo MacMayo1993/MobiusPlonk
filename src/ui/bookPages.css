@@ -751,28 +751,90 @@
   background: var(--gem-legendary);
 }
 
-.invention-picker label {
-  display: grid;
-  gap: 4px;
-  margin-block: 12px;
+.contract-progress {
+  display: block;
+  margin-top: 2px;
+  font: 500 0.85rem/1.25 var(--display);
+  text-transform: none;
+  letter-spacing: 0.02em;
 }
-.invention-picker select {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  font: inherit;
+.contract-btn-portal:has(.contract-progress) {
+  flex-direction: column;
+  gap: 1px;
 }
-.invention-picker .modal-actions {
-  flex-wrap: wrap;
-}
-
-.invention-preview {
+.invention-picker {
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  padding: 0 16px 14px;
 }
-.invention-preview svg {
-  width: 48px;
-  height: 48px;
+.invention-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 3px;
+}
+.invention-scroll > p {
+  margin: 2px 0 10px;
+}
+.invention-choice {
+  display: block;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 0;
+  font: inherit;
+  text-align: start;
+  color: var(--leaf-ink);
+  background: rgb(255 250 235 / 0.65);
+  border: 1px solid var(--leaf-rule);
+  border-left: 3px solid var(--byrne-red);
+  cursor: pointer;
+}
+.invention-choice:hover {
+  background: #fff8e6;
+}
+.invention-card {
+  display: grid;
+  grid-template-columns: clamp(54px, 15vw, 76px) 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+}
+.invention-card .item-art {
+  width: 100%;
+  height: auto;
+}
+.invention-copy {
+  display: grid;
+  gap: 3px;
+  line-height: 1.25;
+}
+.invention-copy strong {
+  font-size: 1.16rem;
+}
+.invention-copy small,
+.invention-stats {
+  color: var(--leaf-ink-2);
+}
+.invention-actions {
   flex: none;
+  border-top: 1px solid var(--leaf-rule);
+  padding-top: 8px;
+}
+.invention-actions .btn {
+  min-height: 44px;
+}
+.invention-location {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
+}
+.invention-scroll .peg-destinations {
+  overflow: visible;
+  padding: 4px 0;
+}
+.modal-scrim > .modal .invention-picker .peg-destination[aria-pressed='true'] {
+  color: white;
+  background: var(--byrne-blue);
+  border-color: var(--byrne-blue);
 }

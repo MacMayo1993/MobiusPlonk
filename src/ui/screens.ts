@@ -760,7 +760,7 @@ export interface ContractChoiceHandlers {
   onNewContract(): void;
 }
 
-export function contractBody(saved: boolean, handlers: ContractChoiceHandlers): HTMLElement {
+export function contractBody(saved: string | null, handlers: ContractChoiceHandlers): HTMLElement {
   const body = el('div', 'modal-body contract-body');
 
   // Centered title-screen PLÖNK wordmark with the spinning 3D chip and exact title shadows.
@@ -800,6 +800,7 @@ export function contractBody(saved: boolean, handlers: ContractChoiceHandlers): 
     const resume = button('Continue', 'btn contract-btn-portal btn-wide', () =>
       handlers.onContinue(),
     );
+    resume.append(el('small', 'contract-progress', saved));
     resume.dataset.autofocus = '';
     wirePortal(resume);
     actions.append(resume);
