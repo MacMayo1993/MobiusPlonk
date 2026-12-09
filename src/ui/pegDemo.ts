@@ -129,12 +129,9 @@ export function pegDemo(p: MintPlacement) {
   }
   let frame = 0;
   const stop = () => cancelAnimationFrame(frame);
-  const reduced =
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-    document.body.dataset.motion === 'reduced';
   function replay() {
     stop();
-    if (reduced) {
+    if (document.documentElement.dataset.motion === 'reduced') {
       draw(payoff?.tick ?? first);
       return;
     }
