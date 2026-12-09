@@ -114,7 +114,6 @@ export const ECONOMY = {
   rerollCost: 3,
   draftChoices: 3,
   shopSlots: 3,
-  paidPicks: 2,
   shopDiscSlots: 0,
   shopRelics: 2,
   shopParts: 1,

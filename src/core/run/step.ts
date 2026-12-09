@@ -155,7 +155,7 @@ function enterWorkshop(state: RunState): RunState {
       nextRound,
       purchases: 0,
       pay,
-      draft: draftOffers(state.seed, nextRound, state.placements),
+      draft: draftOffers(state.seed, nextRound, state.placements, 0),
       draftTaken: false,
       shopOffers: offers,
       shopRelics: stock.relics,
@@ -592,8 +592,6 @@ export function step(state: RunState, command: Command): StepResult {
     w.pending &&
     w.pending.source !== 'draft';
   const buying = command.type.startsWith('buy') || paidPlacement;
-  if ((buying || command.type === 'reroll') && w.purchases >= ECONOMY.paidPicks)
-    return reject(state, 'Both shop picks are used');
   const result = applyCommand(state, command);
   if (buying && !result.rejected && result.state.phase === 'workshop' && result.state.workshop) {
     return {
@@ -971,6 +969,8 @@ function applyCommand(state: RunState, command: Command): StepResult {
       const rerolls = workshop.rerolls + 1;
       const stock = shopStock(state.seed, workshop.nextRound, rerolls, state.relics);
       const offers = shopOffers(state.seed, workshop.nextRound, rerolls, state.relics);
+      // The free Peg Pack restocks with the shelf: every reroll deals a new draft.
+      const draft = draftOffers(state.seed, workshop.nextRound, state.placements, rerolls);
       return {
         state: {
           ...state,
@@ -979,6 +979,8 @@ function applyCommand(state: RunState, command: Command): StepResult {
           workshop: {
             ...workshop,
             rerolls,
+            draft,
+            draftTaken: false,
             shopOffers: offers,
             shopRelics: stock.relics,
             shopPart: stock.part,

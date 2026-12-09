@@ -442,7 +442,6 @@ function packOdds(kind: PackKind): PackOdds[] {
 
 function packModels(run: RunState, shopping: boolean): PackModel[] {
   const w = run.workshop!;
-  const noPicks = w.purchases === ECONOMY.paidPicks;
   const peg: PackModel = {
     kind: 'peg',
     name: PACKS.peg.name,
@@ -461,10 +460,8 @@ function packModels(run: RunState, shopping: boolean): PackModel[] {
       ? 'Opened'
       : !shopping
         ? 'Placing…'
-        : noPicks
-          ? 'No picks left'
-          : (packKeepBlock(run, kind) ??
-            (def.price > run.cash ? `Need ${money(def.price - run.cash)} more` : undefined));
+        : (packKeepBlock(run, kind) ??
+          (def.price > run.cash ? `Need ${money(def.price - run.cash)} more` : undefined));
     return {
       kind,
       name: def.name,
@@ -599,13 +596,11 @@ export function workshopModel(
     cash: run.cash,
     draft,
     draftTaken: w.draftTaken,
-    shop:
-      w.purchases === ECONOMY.paidPicks
-        ? shop.map((card) => card && { ...card, available: false, note: 'No picks left' })
-        : shop,
+    shop,
     rerollCost,
-    picksLeft: w.purchases === undefined ? null : ECONOMY.paidPicks - w.purchases,
-    canReroll: shopping && !openKind && run.cash >= rerollCost && w.purchases !== ECONOMY.paidPicks,
+    // Purchases are uncapped for now (design log 2026-12-09).
+    picksLeft: null,
+    canReroll: shopping && !openKind && run.cash >= rerollCost,
     canUndo: shopping && w.undo.length > 0,
     startLabel: `${run.loadedDisc ? DISCS[run.loadedDisc].name + ' · ' : ''}Enter ${next.endless ? next.name : `Level ${w.nextRound}`}`,
     placing,

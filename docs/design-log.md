@@ -6,6 +6,10 @@ two disagree.
 
 ## 2026-12-09
 
+### Uncapped Shoppe; rerolls restock the free Peg Pack (rules 0.49.0)
+
+The workshop's two-paid-pick limit is lifted for now: buy as many packs and cards as cash allows, and reroll as often as you can pay for. Every reroll also deals a new free Peg Pack (stream `draft/nextRound/rerolls`; reroll 0 keeps the original `draft/nextRound` stream, so a workshop's first draft is unchanged). Purchases are still counted. Payouts are unchanged; the baseline's save hashes moved with the version.
+
 ### Avante Garde Carde Shoppe; legible Mint pack reveal
 
 The between-rounds shop is titled the Avante Garde Carde Shoppe; the Mint's seal shop keeps its name. The Mint Shoppe's Peg Pack reveal now takes the whole folio (the masthead and exhibition hide while it is open) and prints each curio as a full-width paper card in book ink: art, rarity pill, name, the summary in sentence case, then a full-width Place on board. The workshop's reveal styles are scoped to `.shop-leaf` so they no longer leak into the Mint. The title-screen cabinet is drawn 7% larger than its Mint-style fit (`TITLE_BOARD_SCALE`).

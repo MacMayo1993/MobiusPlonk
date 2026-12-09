@@ -155,13 +155,13 @@ export function draftOffers(
   seed: number,
   nextRound: number,
   placements: readonly Placement[],
+  rerolls = 0,
 ): PartId[] {
-  const pool = packOrder(
-    createRng(deriveSeed(seed, 'draft', nextRound)),
-    PART_IDS,
-    partRarity,
-    PACKS.peg.legendary,
-  );
+  // Reroll 0 keeps the original stream, so a workshop's first draft is unchanged.
+  const stream = rerolls
+    ? deriveSeed(seed, 'draft', nextRound, rerolls)
+    : deriveSeed(seed, 'draft', nextRound);
+  const pool = packOrder(createRng(stream), PART_IDS, partRarity, PACKS.peg.legendary);
   const picks = pool.slice(0, ECONOMY.draftChoices);
   const guarantee = (list: readonly PartId[]): void => {
     if (picks.some(isIn(list))) return;

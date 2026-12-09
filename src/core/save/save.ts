@@ -8,7 +8,6 @@ import { migrateLegacyCardRanks } from './cardRanks.ts';
 
 import { buildPegs } from '../cabinet.ts';
 import { savedCabinet } from './cabinet.ts';
-import { ECONOMY } from '../content/contract.ts';
 import { DISCS } from '../content/discs.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
@@ -265,7 +264,7 @@ export function decodeRun(text: string): RunState | null {
     (!isCount(run.galtonCenterChips) || !Number.isSafeInteger(run.galtonCenterChips))
   )
     return null;
-  const picksOk = (n: unknown) => n === undefined || (isCount(n) && n <= ECONOMY.paidPicks);
+  const picksOk = (n: unknown) => n === undefined || isCount(n);
   const counts = ['seed', 'round', 'roundScore', 'dropsLeft', 'dropIndex', 'cash', 'roundsCleared'];
   if (!counts.every((key) => isCount(run[key]))) return null;
   if (!PHASES.includes(run.phase as Phase) || typeof run.won !== 'boolean') return null;

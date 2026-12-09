@@ -156,8 +156,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       chapter: 'basics',
       plate: 'Plate II',
       image: '02-workshop.jpg',
-      caption:
-        'The Workshop opens after Closing: open the free Peg Pack, then spend two picks on packs or cards.',
+      caption: 'The Workshop opens after Closing: open the free Peg Pack, then buy packs or cards.',
       heading: 'Stages & the Workshop',
       text: [
         `Each round has three stages: ${STAGES[1].name} (${STAGES[1].drops} drops), ${STAGES[2].name} (${STAGES[2].drops} drops), and ${STAGES[3].name} (${STAGES[3].drops} drops).\n\n`,
@@ -170,7 +169,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       action: [
         'Open your ',
         bookInk('cash', 'free Peg Pack'),
-        ' and keep one peg. Then spend two picks on a Relic Pack, a PLONK Pack or a single card.',
+        ' and keep one peg. Buy as many packs and cards as your cash allows.\nA reroll brings a new free Peg Pack.',
       ],
     },
 
