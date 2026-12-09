@@ -87,6 +87,59 @@ export function glowPoints(geometry: THREE.BufferGeometry): THREE.Points {
   return points;
 }
 
+const WISP_VERTEX = /* glsl */ `
+  attribute float size;
+  attribute vec4 tint;
+  attribute float angle;
+  attribute float seed;
+  uniform float viewportHeight;
+  varying vec4 vTint;
+  varying float vAngle;
+  varying float vSeed;
+  void main() {
+    vTint = tint;
+    vSeed = seed;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mv;
+    // Screen-space heading of the wisp (the camera faces the board nearly head-on).
+    vAngle = angle;
+    gl_PointSize = size * viewportHeight * projectionMatrix[1][1] * 0.5 / max(0.001, -mv.z);
+  }
+`;
+
+const WISP_FRAGMENT = /* glsl */ `
+  varying vec4 vTint;
+  varying float vAngle;
+  varying float vSeed;
+  // A curl of moving air: a comma-shaped tendril with its head along the heading, a thinner
+  // second strand peeling off it, a pale core and a soft shadow under it so it reads on lit glass.
+  float strand(float along, float across, float width, float from, float to) {
+    float body = exp(-(across * across) / (width * width));
+    return body * smoothstep(from, from + 0.25, along) * (1.0 - smoothstep(to - 0.18, to, along));
+  }
+  void main() {
+    vec2 p = gl_PointCoord - 0.5;
+    p.y = -p.y;
+    float c = cos(vAngle);
+    float s = sin(vAngle);
+    float along = c * p.x + s * p.y;
+    float across = -s * p.x + c * p.y;
+    float bend = (vSeed - 0.5) * 3.2;
+    float lead = along - 0.18;
+    float tail = smoothstep(-0.5, 0.3, along);
+    float body = strand(along, across - bend * lead * lead, mix(0.03, 0.12, tail), -0.48, 0.42);
+    float curl = across + 0.1 + bend * 0.7 * (along + 0.1) * (along + 0.1);
+    float wisp = strand(along, curl, mix(0.015, 0.05, tail), -0.4, 0.2) * 0.75;
+    float air = max(body, wisp);
+    float shade = strand(along, across - bend * lead * lead, mix(0.06, 0.2, tail), -0.5, 0.46);
+    vec3 pale = mix(vTint.rgb, vec3(1.0), 0.12 + 0.45 * air * air);
+    vec3 deep = vTint.rgb * 0.35;
+    float a = max(min(1.0, air * 1.25), shade * 0.5);
+    vec3 colour = mix(deep, pale, clamp(air / max(a, 0.001), 0.0, 1.0));
+    gl_FragColor = vec4(colour, a * vTint.a);
+  }
+`;
+
 export function createParticles(capacity = 900): Particles {
   const position = new Float32Array(capacity * 3);
   const velocity = new Float32Array(capacity * 3);
@@ -98,8 +151,13 @@ export function createParticles(capacity = 900): Particles {
   const age = new Float32Array(capacity);
   const gravity = new Float32Array(capacity);
   const strength = new Float32Array(capacity);
+  const heading = new Float32Array(capacity);
+  const seedArr = new Float32Array(capacity);
+  /** Signed swirl rate (radians per second the velocity turns): the curl of each wisp. */
+  const swirl = new Float32Array(capacity);
   let next = 0;
   let live = 0;
+  let seedDirty = false;
 
   const geometry = new THREE.BufferGeometry();
   const positionAttr = new THREE.BufferAttribute(position, 3).setUsage(THREE.DynamicDrawUsage);
@@ -108,7 +166,29 @@ export function createParticles(capacity = 900): Particles {
   geometry.setAttribute('position', positionAttr);
   geometry.setAttribute('tint', tintAttr);
   geometry.setAttribute('size', sizeAttr);
-  const points = glowPoints(geometry);
+  const angleAttr = new THREE.BufferAttribute(heading, 1).setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('angle', angleAttr);
+  geometry.setAttribute(
+    'seed',
+    new THREE.BufferAttribute(seedArr, 1).setUsage(THREE.DynamicDrawUsage),
+  );
+  const wispUniforms = { viewportHeight: { value: 800 } };
+  const points = new THREE.Points(
+    geometry,
+    new THREE.ShaderMaterial({
+      uniforms: wispUniforms,
+      vertexShader: WISP_VERTEX,
+      fragmentShader: WISP_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  points.frustumCulled = false;
+  const drawing = new THREE.Vector2();
+  points.onBeforeRender = (renderer) => {
+    renderer.getDrawingBufferSize(drawing);
+    wispUniforms.viewportHeight.value = drawing.y;
+  };
   points.renderOrder = 40;
 
   // Root group holds both spark points and pooled stacked harmonic sine-cosine peg ripples.
@@ -133,6 +213,8 @@ export function createParticles(capacity = 900): Particles {
   let nextRoute = 0;
   const WAVE_POOL = 18;
   const WAVE_SEGS = 72;
+  /** How far round each gust sweeps (radians). */
+  const GUST_ARC = Math.PI * 1.35;
   const TRAIL_SEGS = 28;
   const ORB_GEO = new THREE.CircleGeometry(0.036, 12);
   const ORB_HALO_GEO = new THREE.CircleGeometry(0.075, 14);
@@ -142,9 +224,11 @@ export function createParticles(capacity = 900): Particles {
     readonly innerPos: Float32Array;
     readonly innerGeo: THREE.BufferGeometry;
     readonly innerMat: THREE.LineBasicMaterial;
+    readonly innerCol: Float32Array;
     readonly outerPos: Float32Array;
     readonly outerGeo: THREE.BufferGeometry;
     readonly outerMat: THREE.LineBasicMaterial;
+    readonly outerCol: Float32Array;
     readonly trailPos: Float32Array;
     readonly trailCol: Float32Array;
     readonly trailGeo: THREE.BufferGeometry;
@@ -172,13 +256,19 @@ export function createParticles(capacity = 900): Particles {
       'position',
       new THREE.BufferAttribute(innerPos, 3).setUsage(THREE.DynamicDrawUsage),
     );
+    const innerCol = new Float32Array(WAVE_SEGS * 3);
+    innerGeo.setAttribute(
+      'color',
+      new THREE.BufferAttribute(innerCol, 3).setUsage(THREE.DynamicDrawUsage),
+    );
     const innerMat = new THREE.LineBasicMaterial({
-      color: 0xffffff,
+      vertexColors: true,
       transparent: true,
       opacity: 0,
       depthWrite: false,
     });
-    const innerLine = new THREE.LineLoop(innerGeo, innerMat);
+    // An open gust, not a closed ring: it fades at both ends (vertex colours).
+    const innerLine = new THREE.Line(innerGeo, innerMat);
     innerLine.frustumCulled = false;
 
     const outerPos = new Float32Array(WAVE_SEGS * 3);
@@ -187,13 +277,19 @@ export function createParticles(capacity = 900): Particles {
       'position',
       new THREE.BufferAttribute(outerPos, 3).setUsage(THREE.DynamicDrawUsage),
     );
+    const outerCol = new Float32Array(WAVE_SEGS * 3);
+    outerGeo.setAttribute(
+      'color',
+      new THREE.BufferAttribute(outerCol, 3).setUsage(THREE.DynamicDrawUsage),
+    );
     const outerMat = new THREE.LineBasicMaterial({
-      color: 0xffffff,
+      vertexColors: true,
       transparent: true,
       opacity: 0,
       depthWrite: false,
     });
-    const outerLine = new THREE.LineLoop(outerGeo, outerMat);
+    // An open gust, not a closed ring: it fades at both ends (vertex colours).
+    const outerLine = new THREE.Line(outerGeo, outerMat);
     outerLine.frustumCulled = false;
 
     const trailPos = new Float32Array(TRAIL_SEGS * 3);
@@ -244,9 +340,11 @@ export function createParticles(capacity = 900): Particles {
       innerPos,
       innerGeo,
       innerMat,
+      innerCol,
       outerPos,
       outerGeo,
       outerMat,
+      outerCol,
       trailPos,
       trailCol,
       trailGeo,
@@ -290,7 +388,12 @@ export function createParticles(capacity = 900): Particles {
     age[i] = 0;
     startSize[i] = radius;
     gravity[i] = fall;
+    seedArr[i] = Math.random();
+    // Wisps curl one way or the other, a few hard: air, not shrapnel.
+    swirl[i] = (Math.random() < 0.5 ? -1 : 1) * (1.6 + Math.random() * 3.4);
+    heading[i] = Math.atan2(vy, vx);
     live = Math.min(capacity, live + 1);
+    seedDirty = true;
   };
 
   const scratch = new THREE.Vector3();
@@ -384,8 +487,6 @@ export function createParticles(capacity = 900): Particles {
       wave.group.visible = true;
       wave.colour.setHex(hex);
       wave.bright.copy(wave.colour).lerp(white, 0.55);
-      wave.innerMat.color.copy(wave.bright);
-      wave.outerMat.color.copy(wave.colour);
       wave.orbMat.color.copy(wave.bright);
       wave.orbHaloMat.color.copy(wave.colour);
       wave.age = 0;
@@ -438,21 +539,33 @@ export function createParticles(capacity = 900): Particles {
           const spin = wave.startAngle + ease * 7.5;
           const twist = 2;
 
+          // Two gusts of wind, half a turn apart, each an open spiral that unwinds outward and
+          // thins to nothing at both ends.
           for (let i = 0; i < WAVE_SEGS; i++) {
-            const theta = (i / WAVE_SEGS) * Math.PI * 2;
-            const phase = twist * theta + spin;
-            const rA = rBase + braidAmp * Math.cos(phase);
-            const zA = 0.008 + 0.008 * Math.sin(phase);
+            const t = i / (WAVE_SEGS - 1);
+            const taper = Math.sin(Math.PI * t) ** 0.8 * (0.35 + 0.65 * t);
+            const theta = spin + t * GUST_ARC;
+            const phase = twist * theta;
+            const spread = 0.45 + 0.55 * t;
+            const rA = rBase * spread + braidAmp * Math.cos(phase);
             wave.innerPos[i * 3] = Math.cos(theta) * rA;
             wave.innerPos[i * 3 + 1] = Math.sin(theta) * rA;
-            wave.innerPos[i * 3 + 2] = zA;
+            wave.innerPos[i * 3 + 2] = 0.008 + 0.008 * Math.sin(phase);
+            wave.innerCol[i * 3] = wave.bright.r * taper;
+            wave.innerCol[i * 3 + 1] = wave.bright.g * taper;
+            wave.innerCol[i * 3 + 2] = wave.bright.b * taper;
 
-            const rB = rBase - braidAmp * Math.cos(phase + 0.35);
-            const zB = 0.008 - 0.008 * Math.sin(phase + 0.35);
-            wave.outerPos[i * 3] = Math.cos(theta) * rB;
-            wave.outerPos[i * 3 + 1] = Math.sin(theta) * rB;
-            wave.outerPos[i * 3 + 2] = zB;
+            const thetaB = theta + Math.PI;
+            const rB = rBase * spread * 0.92 - braidAmp * Math.cos(phase + 0.35);
+            wave.outerPos[i * 3] = Math.cos(thetaB) * rB;
+            wave.outerPos[i * 3 + 1] = Math.sin(thetaB) * rB;
+            wave.outerPos[i * 3 + 2] = 0.008 - 0.008 * Math.sin(phase + 0.35);
+            wave.outerCol[i * 3] = wave.colour.r * taper;
+            wave.outerCol[i * 3 + 1] = wave.colour.g * taper;
+            wave.outerCol[i * 3 + 2] = wave.colour.b * taper;
           }
+          (wave.innerGeo.attributes.color as THREE.BufferAttribute).needsUpdate = true;
+          (wave.outerGeo.attributes.color as THREE.BufferAttribute).needsUpdate = true;
           (wave.innerGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
           (wave.outerGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
           wave.innerMat.opacity = fade * 0.88;
@@ -506,22 +619,38 @@ export function createParticles(capacity = 900): Particles {
           continue;
         }
         alive++;
-        const drag = Math.exp(-dt * 2.2);
-        velocity[i * 3] = velocity[i * 3]! * drag;
-        velocity[i * 3 + 1] = velocity[i * 3 + 1]! * drag - gravity[i]! * dt;
+        const drag = Math.exp(-dt * 2.6);
+        // Turn the velocity a little each frame: every wisp curls into a spiral as it slows.
+        const turn = swirl[i]! * dt * (1 - k * 0.5);
+        const cs = Math.cos(turn);
+        const sn = Math.sin(turn);
+        const vx = velocity[i * 3]!;
+        const vy = velocity[i * 3 + 1]!;
+        velocity[i * 3] = (vx * cs - vy * sn) * drag;
+        // Warm air rises: a gentle lift instead of a fall, unless the burst asked for gravity.
+        velocity[i * 3 + 1] = (vx * sn + vy * cs) * drag - gravity[i]! * dt + 0.35 * dt;
         velocity[i * 3 + 2] = velocity[i * 3 + 2]! * drag;
+        const hx = velocity[i * 3]!;
+        const hy = velocity[i * 3 + 1]!;
+        if (hx * hx + hy * hy > 1e-6) heading[i] = Math.atan2(hy, hx);
         position[i * 3] = position[i * 3]! + velocity[i * 3]! * dt;
         position[i * 3 + 1] = position[i * 3 + 1]! + velocity[i * 3 + 1]! * dt;
         position[i * 3 + 2] = position[i * 3 + 2]! + velocity[i * 3 + 2]! * dt;
-        // Hold near full strength, then go: a fleck is either there or gone, like ink.
-        const fade = 1 - k * k * k;
+        // Breathe in fast, thin out slowly: air gathers, then disperses.
+        const fade = Math.min(1, k * 9) * (1 - k) * (1 - k * 0.4);
         tint[i * 4] = base[i * 3]!;
         tint[i * 4 + 1] = base[i * 3 + 1]!;
         tint[i * 4 + 2] = base[i * 3 + 2]!;
         tint[i * 4 + 3] = fade * strength[i]!;
-        size[i] = startSize[i]! * (0.4 + 0.6 * (1 - k));
+        // A wisp spreads as it thins.
+        size[i] = startSize[i]! * (1.9 + 1.4 * k);
       }
       live = alive;
+      angleAttr.needsUpdate = true;
+      if (seedDirty) {
+        (geometry.attributes.seed as THREE.BufferAttribute).needsUpdate = true;
+        seedDirty = false;
+      }
       positionAttr.needsUpdate = true;
       tintAttr.needsUpdate = true;
       sizeAttr.needsUpdate = true;
