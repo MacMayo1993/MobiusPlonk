@@ -32,6 +32,7 @@ import {
   type MintCommand,
   type MintState,
 } from './mint.ts';
+import { inventions, startWithInvention } from './inventions.ts';
 import { decodeMint, encodeMint } from './mintSave.ts';
 
 const run = (state: MintState, ...commands: MintCommand[]): MintState => {
@@ -50,6 +51,51 @@ const rich = (lifetime = 1_000_000_000): MintState => ({
 });
 
 describe('editing Mint pegs', () => {
+  it.each(['mint', 'furnace'] as const)(
+    'keeps a rank-zero pack %s selectable at its stock socket after anchoring',
+    (part) => {
+      const initial = rich();
+      const pegId = initial.placements.find((p) => p.part === part)!.pegId;
+      const edit = { type: 'editPeg', part, pegId, rank: 0, to: 0 } as const;
+      expect(inventions(run(initial, edit))).toEqual([]);
+      const installed = run(
+        { ...initial, pendingPack: [part] },
+        { type: 'installPackPart', index: 0, pegId },
+      );
+      expect(inventions(installed).map((p) => p.pegId)).toEqual([pegId]);
+      const anchored = decodeMint(encodeMint(run(installed, { type: 'anchorPart', pegId })))!;
+      for (const delivery of [false, true]) {
+        expect(inventions(anchored, delivery)).toEqual([{ pegId, part }]);
+        expect(inventions(run(anchored, edit), delivery)).toEqual([{ pegId: 0, part }]);
+      }
+      expect(
+        startWithInvention(1, anchored, { source: pegId, part, target: 0 }).placements,
+      ).toContainEqual({ pegId: 0, part });
+      const issued = run(anchored, { type: 'issueInvention', pegId, opening: true });
+      expect(inventions(issued, true)).toEqual([]);
+    },
+  );
+
+  it('migrates legacy stock, counts an anchored pair once, and preserves ambiguous purchases', () => {
+    const base = rich();
+    const placements = base.placements.map(({ pegId, part }) => ({ pegId, part }));
+    const pair = socketsFor(STARTER_CABINET, 'wormholePair', 0)!.map((pegId) => ({
+      pegId,
+      part: 'wormholePair' as const,
+    }));
+    const legacy = (anchorsUsed: number) =>
+      decodeMint(
+        JSON.stringify({
+          schema: 1,
+          mint: { ...base, placements: [...placements, ...pair], anchorsUsed },
+        }),
+      )!;
+    expect(inventions(legacy(1))).toEqual([pair[0]]);
+    const ambiguous = legacy(2);
+    expect(inventions(ambiguous)).toEqual([...placements, pair[0]]);
+    expect(decodeMint(encodeMint(ambiguous))).toEqual(ambiguous);
+  });
+
   it('moves a whole temporary pair, keeps its upgrades and expiry, and leaves other copies alone', () => {
     const src = socketsFor(STARTER_CABINET, 'wormholePair', 0)!;
     const dest = socketsFor(STARTER_CABINET, 'wormholePair', 1)!;

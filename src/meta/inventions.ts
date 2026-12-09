@@ -20,15 +20,8 @@ export interface InventionPick {
 /** Show each installed invention once, even when it occupies a mirror pair. */
 export function inventions(mint: MintState, excludeOpening = false): MintPlacement[] {
   const cabinet = cabinetById(mint.cabinetId)!;
-  const starters = startContract(0, cabinet).placements;
   return mint.placements.filter((p) => {
-    if (
-      (excludeOpening && p.onLoan) ||
-      (p.runsLeft === undefined &&
-        !p.rank &&
-        starters.some((s) => s.pegId === p.pegId && s.part === p.part))
-    )
-      return false;
+    if ((excludeOpening && p.onLoan) || (p.starter && !p.rank)) return false;
     const ids = socketsFor(cabinet, p.part, p.pegId);
     return (
       ids?.[0] === p.pegId &&

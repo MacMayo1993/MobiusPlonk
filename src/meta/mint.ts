@@ -71,6 +71,8 @@ export function partRarity(part: PartId): PartRarity {
 
 /** A placement on the Mint board: starter and anchored parts are permanent (`runsLeft` absent). */
 export interface MintPlacement extends Placement {
+  /** Follows the original stock copy through edits. Pack replacements never inherit it. */
+  readonly starter?: true;
   readonly runsLeft?: number;
   readonly onLoan?: true;
 }
@@ -127,12 +129,14 @@ function sortMintPlacements(
 ): MintPlacement[] {
   return placements.map((entry) => {
     const left = runs.get(entry.pegId);
-    const onLoan =
-      !replaced.includes(entry.pegId) && previous.some((p) => p.pegId === entry.pegId && p.onLoan);
+    const prior = replaced.includes(entry.pegId)
+      ? undefined
+      : previous.find((p) => p.pegId === entry.pegId && p.part === entry.part);
     return {
       ...entry,
       ...(left !== undefined ? { runsLeft: left } : {}),
-      ...(onLoan ? { onLoan: true as const } : {}),
+      ...(prior?.onLoan ? { onLoan: true as const } : {}),
+      ...(prior?.starter ? { starter: true as const } : {}),
     };
   });
 }
@@ -295,7 +299,7 @@ export function startMint(seed: number, cabinet: Cabinet = STARTER_CABINET): Min
   return {
     seed: seed >>> 0,
     cabinetId: cabinet.id,
-    placements: sortPlacements(map),
+    placements: sortPlacements(map).map((p) => ({ ...p, starter: true })),
     chute: Math.floor((cabinet.chutes - 1) / 2),
     brass: 0,
     contractBrass: 0,
