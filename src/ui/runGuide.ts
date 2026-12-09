@@ -48,7 +48,23 @@ export function roundClearPage(
 export interface GuideAnswer {
   readonly label: string;
   readonly primary?: boolean;
+  /** A line under the label: the answer is printed as a large tile in its ink. */
+  readonly detail?: string;
+  readonly tone?: 'blue' | 'gold' | 'red';
   readonly onChoose: () => void;
+}
+
+/** A large touch tile: a Byrne mark, the destination in its ink, a line on what it is. */
+function answerTile(answer: GuideAnswer): HTMLButtonElement {
+  const tile = button('', `guide-tile tone-${answer.tone ?? 'blue'}`, answer.onChoose);
+  tile.setAttribute('aria-label', `${answer.label}: ${answer.detail}`);
+  const words = el('span', 'guide-tile-words');
+  words.append(
+    el('span', 'guide-tile-label', tutorialLettering(answer.label)),
+    el('span', 'guide-tile-detail', answer.detail ?? ''),
+  );
+  tile.append(el('span', 'guide-tile-mark'), words, el('span', 'guide-tile-go', '›'));
+  return tile;
 }
 
 export function mountRunGuide(
@@ -172,8 +188,11 @@ export function mountRunGuide(
       narrate(preface, text);
       actions.hidden = true;
       choices.hidden = false;
+      const tiles = answers.some((answer) => answer.detail);
+      choices.classList.toggle('is-tiles', tiles);
       choices.replaceChildren(
         ...answers.map((answer) => {
+          if (answer.detail) return answerTile(answer);
           const node = button(
             tutorialLettering(answer.label),
             answer.primary ? 'btn btn-primary' : 'btn',
@@ -183,7 +202,7 @@ export function mountRunGuide(
           return node;
         }),
       );
-      choices.querySelector<HTMLButtonElement>('.btn-primary')?.focus();
+      choices.querySelector<HTMLButtonElement>('.guide-tile, .btn-primary')?.focus();
     },
     show(heading: BookText, text: BookText, nextLabel: string, advance: () => void) {
       preface.classList.remove('is-headline');
