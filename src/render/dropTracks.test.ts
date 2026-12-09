@@ -10,7 +10,13 @@ import {
 } from '../core/index.ts';
 import { drawnDiscRadius } from './coords.ts';
 import type { DiscState } from './discsView.ts';
-import { SETTLE_TICKS, prepareTracks, sampleLanding } from './dropTracks.ts';
+import {
+  SETTLE_TICKS,
+  prepareTracks,
+  sampleLanding,
+  sampleTracks,
+  offsetDiscIds,
+} from './dropTracks.ts';
 import { createFlights, LANE_STRIDE } from './flights.ts';
 import { createPlayback } from './playback.ts';
 import { NEGA_FINISH } from './palette.ts';
@@ -303,4 +309,36 @@ describe('Contract settlement survives playback interruptions', () => {
       vi.unstubAllGlobals();
     }
   });
+});
+
+it('offsets both fusion parents and braids only the survivor through its first three bounces', () => {
+  const result = simulateDrop({
+    cabinet,
+    seed: 3,
+    placements: new Map(),
+    x: 300,
+    crit: true,
+    discs: 2,
+    relics: ['violetFusion', 'solarInversion'],
+    relicRanks: { violetFusion: 3 },
+  });
+  const events = result.ledger.filter((e) => e.kind === 'relic');
+  const birth = events.find((e) => e.fusion)!;
+  expect(birth.fusion).toBeDefined();
+  expect(events.filter((e) => e.relic === 'violetFusion' && e.fusion)).toHaveLength(1);
+  const shifted = offsetDiscIds(birth, 50);
+  expect(shifted).toMatchObject({
+    discId: 50 + birth.discId,
+    fusion: { otherId: 50 + birth.fusion!.otherId },
+  });
+  const tracks = prepareTracks(cabinet, result, undefined, 50);
+  const states: DiscState[] = [];
+  sampleTracks(tracks, birth.tick, states);
+  expect(states.find((s) => s.braided)?.id).toBe(50 + birth.discId);
+  const third = result.ledger.filter(
+    (e) => e.kind === 'contact' && !e.passed && e.discId === birth.discId && e.tick > birth.tick,
+  )[2]!;
+  states.length = 0;
+  sampleTracks(tracks, third.tick, states);
+  expect(states.some((s) => s.braided)).toBe(false);
 });

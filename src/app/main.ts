@@ -511,6 +511,7 @@ function main(): void {
   );
   const screen = mountScreenFlash(document.body, prefs);
   const director = createDirector({
+    trackOf: playback.trackOf,
     vitrine,
     cabinet,
     frame,
@@ -1237,10 +1238,10 @@ function main(): void {
       if (playing === 'demo') menu.onRailCross(event.from, event.face);
     }
     if (!skipping) {
-      director.onEvent(event);
+      const comboDepth = director.onEvent(event);
       if (playing === 'run') {
         if (event.kind === 'relic') vitrine.pulse(event.relic, event.read);
-        sound.event(event);
+        sound.event(event, comboDepth);
         haptics.event(event);
         // Name what just scored under the tally.
         const line = describe(event, (id) => dropParts.get(id));

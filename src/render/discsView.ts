@@ -206,6 +206,7 @@ export interface DiscState {
   /** A Mint tier's finish or `NEGA_FINISH`; absent for a plain Contract chip. */
   readonly finish?: ChipFinish;
   readonly resting?: boolean;
+  readonly braided?: boolean;
   readonly banked?: boolean;
 }
 
@@ -260,7 +261,10 @@ function createTrail(material: THREE.Material): Trail {
   return { mesh, points: [], colour: new THREE.Color() };
 }
 
-function drawTrail(trail: Trail, width: number): void {
+const braidBlue = new THREE.Color(0x4e9eff);
+const braidRed = new THREE.Color(0xf36c50);
+
+function drawTrail(trail: Trail, width: number, braidPhase?: number): void {
   const position = trail.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
   const colour = trail.mesh.geometry.getAttribute('color') as THREE.BufferAttribute;
   const { points } = trail;
@@ -285,9 +289,18 @@ function drawTrail(trail: Trail, width: number): void {
     position.setXYZ(i * 2, p.x + nx, p.y + ny, p.z);
     position.setXYZ(i * 2 + 1, p.x - nx, p.y - ny, p.z);
     const alpha = 0.55 * fade * fade;
-    const { r, g, b } = trail.colour;
-    colour.setXYZW(i * 2, r, g, b, alpha);
-    colour.setXYZW(i * 2 + 1, r, g, b, alpha);
+    if (braidPhase !== undefined) {
+      // Two coloured edges twist across each other as the survivor moves.
+      const twist = Math.cos(braidPhase - i * 0.42);
+      position.setXYZ(i * 2, p.x + nx * twist, p.y + ny * twist, p.z);
+      position.setXYZ(i * 2 + 1, p.x - nx * twist, p.y - ny * twist, p.z);
+      colour.setXYZW(i * 2, braidBlue.r, braidBlue.g, braidBlue.b, fade);
+      colour.setXYZW(i * 2 + 1, braidRed.r, braidRed.g, braidRed.b, fade);
+    } else {
+      const { r, g, b } = trail.colour;
+      colour.setXYZW(i * 2, r, g, b, alpha);
+      colour.setXYZW(i * 2 + 1, r, g, b, alpha);
+    }
   }
   position.needsUpdate = true;
   colour.needsUpdate = true;
@@ -306,6 +319,8 @@ interface Entry {
   live: boolean;
   resting: boolean;
   banked: boolean;
+  braided: boolean;
+  braidPhase: number;
   readonly last: THREE.Vector3;
 }
 
@@ -401,6 +416,8 @@ export function createDiscsView(
             live: false,
             resting: false,
             banked: false,
+            braided: false,
+            braidPhase: 0,
             last: new THREE.Vector3(),
           };
           pool.set(disc.id, entry);
@@ -436,6 +453,11 @@ export function createDiscsView(
           entry.spin -= (dx / radius) * Math.sign(Math.cos(entry.object.rotation.y) || 1);
         }
         entry.resting = resting;
+        if (disc.braided && !entry.braided) {
+          clearTrail(entry);
+          entry.braidPhase = 0;
+        }
+        entry.braided = !!disc.braided;
         entry.banked = !!disc.banked;
         if (resting) {
           entry.turns = disc.face;
@@ -505,12 +527,17 @@ export function createDiscsView(
         if (!head || head.distanceToSquared(entry.last) > 1e-6) {
           const point = points.length >= TRAIL_POINTS ? points.pop()! : new THREE.Vector3();
           points.unshift(point.copy(entry.last).setZ(0.006));
+          if (entry.braided) entry.braidPhase += 0.42;
         } else if (points.length > 1) {
           // Standing still: let the tail catch up.
           points.pop();
         }
         entry.trail.colour.setHex(chipTrailColour(entry.face, entry.finish));
-        drawTrail(entry.trail, radius * 0.55);
+        drawTrail(
+          entry.trail,
+          radius * (entry.braided ? 0.85 : 0.55),
+          entry.braided ? entry.braidPhase : undefined,
+        );
       }
 
       // Track up to two airborne chips with subtle physical point lights so nearby pins and glass

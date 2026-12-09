@@ -219,6 +219,13 @@ export type LedgerEvent =
       readonly cardStamp?: StampId;
       /** The linked peg that triggered Miró's reward. */
       readonly webPeg?: number;
+      /** Present only at a Violet Fusion collision, never on its landing bonus. */
+      readonly fusion?: {
+        readonly otherId: number;
+        readonly face: Face;
+        readonly x: number;
+        readonly y: number;
+      };
       /** Reversed peg sequence retraced by Euclid — The Return Proof. */
       readonly proofPegs?: readonly number[];
       /** Face the proof line was drawn in (0 blue, 1 red). */

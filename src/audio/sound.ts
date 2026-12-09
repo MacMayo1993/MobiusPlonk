@@ -12,7 +12,7 @@ export interface Sound {
   unlock(): void;
   /** Re-read volume and mute. */
   refresh(): void;
-  event(event: LedgerEvent): void;
+  event(event: LedgerEvent, comboDepth?: number): void;
   cue(cue: UiCue): void;
 }
 
@@ -112,7 +112,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
   let room: GainNode | null = null;
   let noiseBuffer: AudioBuffer | null = null;
   /** Special-peg strikes so far this drop (reset at each launch). */
-  let specialChain = 0;
+
   const voiceEnds: number[] = [];
 
   const panFor = (x: number): number => Math.max(-0.8, Math.min(0.8, (x / cabinet.width) * 2 - 1));
@@ -298,10 +298,9 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
     refresh() {
       if (master && ctx) master.gain.setTargetAtTime(prefs.volume * 0.9, ctx.currentTime, 0.02);
     },
-    event(event) {
+    event(event, comboDepth = 0) {
       switch (event.kind) {
         case 'launch':
-          specialChain = 0;
           noise({ filter: 'lowpass', frequency: 900, duration: 0.08, gain: 0.08, wet: 0.1 });
           tone(196, { type: 'sine', duration: 0.12, gain: 0.08, wet: 0.1 });
           if (event.dive) {
@@ -355,7 +354,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
             });
           } else {
             pluck(event.pegId, event.part ? 1.4 : 1, event.part !== null);
-            if (event.part) specialChime(event.pegId, specialChain++);
+            if (event.part) specialChime(event.pegId, Math.max(0, comboDepth - 1));
           }
           if (event.cash > 0) coin(0.03, panAt(event.pegId));
           break;
@@ -481,6 +480,24 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
         case 'upgrade':
           break;
         case 'relic':
+          if (event.fusion) {
+            tone(note(5), {
+              type: 'sine',
+              duration: 0.19,
+              gain: 0.08,
+              pan: -0.55,
+              glideTo: note(10),
+            });
+            tone(note(14), {
+              type: 'sine',
+              duration: 0.19,
+              gain: 0.08,
+              pan: 0.55,
+              glideTo: note(10),
+            });
+            bell(note(10), 0, 0.1);
+            break;
+          }
           tone(note(14), { type: 'sine', duration: 0.6, gain: 0.07, wet: 0.45 });
           tone(note(16), { type: 'sine', at: 0.03, duration: 0.5, gain: 0.05, wet: 0.45 });
           break;

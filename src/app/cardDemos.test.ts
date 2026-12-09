@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_RELIC_IDS, DISC_IDS, HAZARD_IDS, PART_IDS, STAMP_IDS } from '../core/index.ts';
 import { buildTutorialPages } from '../ui/tutorial.ts';
-import { buildItemDemo, buildPageDemo } from './cardDemos.ts';
+import { buildPartDemo, buildItemDemo, buildPageDemo } from './cardDemos.ts';
 
 describe('Field Guide live Magritte demos', () => {
   it('simulates a live drop for every Field Guide page', () => {
@@ -38,4 +38,22 @@ describe('Field Guide live Magritte demos', () => {
       expect(scene.hazards.size, `hazard:${id}`).toBeGreaterThan(0);
     }
   });
+});
+
+it('shows the real Escrow bank and collection at every installed rank', () => {
+  for (const rank of [0, 1, 2, 3]) {
+    const hits = buildPartDemo('escrowPeg', rank).drop.ledger.filter((e) => e.kind === 'contact');
+    const bank = hits.find(
+      (e) => e.part === 'escrowPeg' && e.face === 0 && (e.pegMemory ?? 0) > 0,
+    )!;
+    expect(bank.pegMemory).toBeGreaterThan(0);
+    expect(
+      hits.some(
+        (e) => e.part === 'escrowPeg' && e.face === 1 && e.tick > bank.tick && e.pegMemory === 0,
+      ),
+    ).toBe(true);
+  }
+  expect(buildPartDemo('ledgerPeg', 3).drop.cashEarned).toBeGreaterThan(
+    buildPartDemo('ledgerPeg', 0).drop.cashEarned,
+  );
 });

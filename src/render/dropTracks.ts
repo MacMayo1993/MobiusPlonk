@@ -44,6 +44,7 @@ export interface DisplayTrack {
   readonly finish: number | undefined;
   /** Offset added to `y` at t=0 so the chip plunges from the Drop bar outside the top rim. */
   readonly entryOffsetY: number;
+  readonly braidUntil?: number;
   readonly landing: LandingTrack | undefined;
 }
 
@@ -171,8 +172,24 @@ export function prepareTracks(
       : isBottomLaunch
         ? bottomEntryY - bottomLaunch
         : 0;
+    // Only fused tracks need a braid. End it at their third physical bounce.
+    let bounces = 0;
+    const braid =
+      track.purpleAt === undefined
+        ? {}
+        : {
+            braidUntil:
+              result.ledger.find(
+                (e) =>
+                  e.kind === 'contact' &&
+                  !e.passed &&
+                  e.discId === track.discId &&
+                  e.tick > track.purpleAt! &&
+                  ++bounces === 3,
+              )?.tick ?? result.ticks,
+          };
     const bin = bins.get(track.discId);
-    if (!bin) return { track, id, finish, entryOffsetY, landing: undefined };
+    if (!bin) return { track, id, finish, entryOffsetY, ...braid, landing: undefined };
     const left = cabinet.railLeft + bin.bin * width;
     const top = bin.row === 'top' ? cabinet.topBins!.top : cabinet.binTop;
     const bottom = bin.row === 'top' ? cabinet.topBins!.bottom : cabinet.binBottom;
@@ -186,7 +203,14 @@ export function prepareTracks(
       resting: true,
       ...(skin !== undefined ? { finish: skin } : {}),
     };
-    return { track, id, finish, entryOffsetY, landing: { tick: bin.tick, xs, ys, state } };
+    return {
+      track,
+      id,
+      finish,
+      entryOffsetY,
+      ...braid,
+      landing: { tick: bin.tick, xs, ys, state },
+    };
   });
 }
 
@@ -210,6 +234,12 @@ export function sampleLanding(landing: LandingTrack, age: number): DiscState {
  */
 export function offsetDiscIds(event: LedgerEvent, base: number): LedgerEvent {
   if (base === 0 || !('discId' in event)) return event;
+  if (event.kind === 'relic' && event.fusion)
+    return {
+      ...event,
+      discId: base + event.discId,
+      fusion: { ...event.fusion, otherId: base + event.fusion.otherId },
+    };
   if ('twinId' in event && event.twinId !== undefined)
     return { ...event, discId: base + event.discId, twinId: base + event.twinId };
   return { ...event, discId: base + event.discId };
@@ -222,7 +252,7 @@ export function sampleTracks(
   out: DiscState[],
   ridingId?: number,
 ): void {
-  for (const { track, id, finish, entryOffsetY, landing } of tracks) {
+  for (const { track, id, finish, entryOffsetY, landing, braidUntil } of tracks) {
     if (id === ridingId) continue;
     if (landing && tick >= landing.tick) {
       out.push(sampleLanding(landing, tick - landing.tick));
@@ -247,6 +277,9 @@ export function sampleTracks(
       id,
       x: cut ? (f < 0.5 ? x0 : x1) : x0 + (x1 - x0) * f,
       y: (cut ? (f < 0.5 ? y0 : y1) : y0 + (y1 - y0) * f) + plunge,
+      ...(track.purpleAt !== undefined && tick >= track.purpleAt && tick < braidUntil!
+        ? { braided: true }
+        : {}),
       ...(track.bankChanges?.findLast((change) => change.tick <= tick)?.active
         ? { banked: true }
         : {}),
