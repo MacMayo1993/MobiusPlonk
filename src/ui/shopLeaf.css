@@ -146,8 +146,9 @@
 }
 .leaf-frame .card .card-name {
   align-self: center;
-  font-size: clamp(10px, 12cqw, 18px);
-  overflow-wrap: anywhere;
+  font-size: clamp(8px, 11cqw, 18px);
+  overflow-wrap: normal;
+  hyphens: manual;
 }
 .leaf-frame .card .item-stage {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -382,4 +383,388 @@
 }
 .run-upgrades li.run-upgrade-empty {
   display: block;
+}
+
+/* =========================================================================
+   Byrne type colours and packs (design log 2026-12-09).
+   One Byrne primary per card type: Peg red, Relic blue, PLONK yellow, Motif paper.
+   Rarity is a corner gem and the weight of the rule round the plate, not the fill.
+   ========================================================================= */
+:root {
+  --byrne-red: #c8412b;
+  --byrne-blue: #2c6e9f;
+  --byrne-yellow: #e7a62c;
+  --byrne-black: #1f1b17;
+  --byrne-paper: #f1e7d0;
+  --gem-common: #8d877c;
+  --gem-uncommon: #3d8f57;
+  --gem-rare: #2a5f95;
+  --gem-epic: #7d4fb8;
+  --gem-legendary: #d8a23a;
+}
+.leaf-frame.kind-part,
+.catalog-card.kind-part {
+  --type-fill: var(--byrne-red);
+  --type-deep: #8f2a1b;
+  --type-ink: #fbf1df;
+}
+.leaf-frame.kind-relic,
+.catalog-card.kind-relic {
+  --type-fill: var(--byrne-blue);
+  --type-deep: #1b4a6e;
+  --type-ink: #f4ecda;
+}
+.leaf-frame.kind-disc,
+.catalog-card.kind-disc {
+  --type-fill: var(--byrne-yellow);
+  --type-deep: #a8711a;
+  --type-ink: #1f1b17;
+}
+.leaf-frame.kind-stamp,
+.catalog-card.kind-stamp {
+  --type-fill: var(--byrne-paper);
+  --type-deep: #b8a888;
+  --type-ink: #1f1b17;
+}
+.leaf-frame.rarity-common {
+  --rule: 1px solid var(--byrne-black);
+  --gem: var(--gem-common);
+}
+.leaf-frame.rarity-uncommon {
+  --rule: 2px solid var(--byrne-black);
+  --gem: var(--gem-uncommon);
+}
+.leaf-frame.rarity-rare {
+  --rule: 3px double var(--byrne-black);
+  --gem: var(--gem-rare);
+}
+.leaf-frame.rarity-epic {
+  --rule: 3px double #6a4a1c;
+  --gem: var(--gem-epic);
+}
+.leaf-frame.rarity-legendary {
+  --rule: 4px double #9a6b14;
+  --gem: var(--gem-legendary);
+}
+
+.shop-leaf .leaf-frame {
+  position: relative;
+  background: var(--type-fill);
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 1px var(--byrne-black),
+    0 2px 0 var(--type-deep);
+}
+.shop-leaf .leaf-frame .card .card-front,
+.leaf-dialog .leaf-frame .card .card-front {
+  background: var(--type-fill) !important;
+  border: var(--rule) !important;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 2px var(--type-fill),
+    inset 0 0 0 3px rgb(255 248 230 / 0.35) !important;
+}
+.shop-leaf .leaf-frame .card .card-name,
+.leaf-dialog .leaf-frame .card .card-name {
+  color: var(--type-ink);
+  text-shadow: none;
+  font-family: var(--display);
+  letter-spacing: 0.02em;
+}
+.shop-leaf .leaf-frame .card .item-stage {
+  background: var(--byrne-paper) !important;
+  box-shadow: inset 0 0 0 1px var(--byrne-black) !important;
+  backdrop-filter: none;
+}
+.shop-leaf .leaf-frame .plate-rail {
+  display: none;
+}
+.shop-leaf .leaf-frame .card .card-rarity {
+  display: none;
+}
+.shop-leaf .leaf-caption {
+  justify-content: flex-end;
+}
+.shop-leaf .leaf-price {
+  color: var(--byrne-black);
+  background: var(--byrne-paper);
+  box-shadow: 0 0 0 1px var(--byrne-black);
+}
+
+/* Rarity gem: a cut stone in the plate's corner (and on the pack odds). */
+.leaf-gem {
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  transform: rotate(45deg);
+  background: var(--gem, var(--gem-common));
+  box-shadow:
+    0 0 0 1px var(--byrne-black),
+    inset 1px 1px 0 rgb(255 255 255 / 0.55);
+}
+.leaf-gem.gem-common {
+  --gem: var(--gem-common);
+}
+.leaf-gem.gem-uncommon {
+  --gem: var(--gem-uncommon);
+}
+.leaf-gem.gem-rare {
+  --gem: var(--gem-rare);
+}
+.leaf-gem.gem-epic {
+  --gem: var(--gem-epic);
+}
+.leaf-gem.gem-legendary {
+  --gem: var(--gem-legendary);
+  background: linear-gradient(135deg, #fff2c4, var(--gem-legendary) 55%, #8f6312);
+}
+.leaf-offer > .leaf-gem {
+  position: absolute;
+  z-index: 5;
+  top: 5px;
+  left: 5px;
+  font-size: clamp(9px, 2.6cqw, 14px);
+}
+
+/* Packs: the shelf of three wrappers. */
+.leaf-packs {
+  flex: 1.25;
+}
+.leaf-sale {
+  flex: 1;
+}
+.leaf-pack {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 0.4cqh;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--byrne-black);
+  cursor: pointer;
+  font: inherit;
+}
+.pack-wrapper {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  filter: drop-shadow(0 3px 2px rgb(40 26 12 / 0.38));
+  transition: transform 0.18s ease-out;
+}
+.pack-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pack-title,
+.pack-keeps {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  width: 76%;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--byrne-paper);
+}
+.pack-plonk .pack-title,
+.pack-plonk .pack-keeps {
+  color: var(--byrne-black);
+}
+.pack-title {
+  top: 70.5%;
+  font: 700 min(9.5cqw, 5.5cqh) / 1 var(--display);
+  letter-spacing: 0.06em;
+}
+.pack-keeps {
+  top: 82%;
+  font: italic 500 min(7cqw, 4cqh) / 1 var(--display);
+}
+.pack-odds {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.2em 0.45em;
+  font: 600 clamp(8px, 2.3cqw, 13px) / 1 var(--mono);
+}
+.pack-odd {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+}
+.pack-odd .leaf-gem {
+  font-size: 0.9em;
+}
+.pack-price {
+  justify-self: center;
+  padding: 2px 6px;
+  border-radius: 2px;
+  color: var(--byrne-paper);
+  background: var(--byrne-black);
+  font: 700 clamp(9px, 2.8cqw, 15px) / 1.1 var(--mono);
+  white-space: nowrap;
+}
+.pack-peg .pack-price {
+  background: var(--byrne-red);
+}
+.leaf-pack:not(:disabled):hover .pack-wrapper,
+.leaf-pack:focus-visible .pack-wrapper {
+  transform: translateY(-3px) rotate(-1.5deg);
+}
+.leaf-pack:focus-visible {
+  outline: 2px solid var(--byrne-black);
+  outline-offset: 2px;
+}
+.leaf-pack:disabled {
+  cursor: default;
+}
+.leaf-pack.is-unavailable:not(.is-opened) .pack-wrapper {
+  filter: grayscale(0.55) drop-shadow(0 3px 2px rgb(40 26 12 / 0.25));
+  opacity: 0.8;
+}
+.leaf-pack.is-opened .pack-wrapper {
+  opacity: 0.35;
+  filter: grayscale(0.85);
+}
+.leaf-pack.is-opened .pack-wrapper::after {
+  content: 'OPENED';
+  position: absolute;
+  top: 46%;
+  padding: 2px 6px;
+  border: 1.5px solid var(--byrne-black);
+  color: var(--byrne-black);
+  background: var(--byrne-paper);
+  font: 700 min(9cqw, 6cqh) / 1 var(--display);
+  letter-spacing: 0.12em;
+  rotate: -12deg;
+}
+/* Foil sweep across an unopened wrapper. */
+.pack-wrapper::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 3% 0;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 38%,
+    rgb(255 250 230 / 0.12) 46%,
+    rgb(255 250 230 / 0.46) 50%,
+    transparent 56%
+  );
+  translate: -60% 0;
+  mix-blend-mode: soft-light;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .leaf-pack:not(.is-opened) .pack-wrapper::before {
+    animation: pack-foil 4.6s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced']) .leaf-pack:nth-child(2) .pack-wrapper::before {
+    animation-delay: -1.5s;
+  }
+  :root:not([data-motion='reduced']) .leaf-pack:nth-child(3) .pack-wrapper::before {
+    animation-delay: -3s;
+  }
+}
+@keyframes pack-foil {
+  0%,
+  60% {
+    translate: -70% 0;
+  }
+  100% {
+    translate: 70% 0;
+  }
+}
+
+/* The reveal covers the leaf: plate heading, three cards dealt in a fan, a skip. */
+.shop-leaf.is-revealing > :not(.pack-reveal),
+.shop-leaf.is-revealing > :not(.pack-reveal) * {
+  visibility: hidden !important;
+  animation: none !important;
+}
+.pack-reveal {
+  position: absolute;
+  inset: clamp(9px, 2.6vmin, 20px);
+  z-index: 6;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 2cqh;
+  align-items: center;
+}
+.pack-reveal[hidden] {
+  display: none;
+}
+.pack-reveal-head {
+  display: grid;
+  justify-items: center;
+  gap: 0.6cqh;
+  padding-bottom: 1.2cqh;
+  border-bottom: 3px double #9b8061;
+  text-align: center;
+}
+.pack-reveal-plate {
+  font: 600 clamp(10px, 3cqw, 16px) / 1 var(--display);
+  letter-spacing: 0.18em;
+}
+.pack-reveal[data-pack='peg'] .pack-reveal-plate {
+  color: var(--byrne-red);
+}
+.pack-reveal[data-pack='relic'] .pack-reveal-plate {
+  color: var(--byrne-blue);
+}
+.pack-reveal[data-pack='plonk'] .pack-reveal-plate {
+  color: #9a6510;
+}
+.pack-reveal h2 {
+  margin: 0;
+  font: italic 650 clamp(20px, 8cqw, 44px) / 1 var(--display);
+}
+.pack-reveal-note {
+  margin: 0;
+  font: italic 500 clamp(11px, 3.2cqw, 17px) / 1.2 var(--display);
+}
+.pack-reveal-cards {
+  height: 100%;
+  max-height: 40cqh;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.5cqw;
+  align-items: center;
+}
+.pack-reveal-cards .leaf-offer {
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+  aspect-ratio: 4 / 5.2;
+  align-self: center;
+  transform: rotate(calc(var(--fan, 0) * 4deg))
+    translateY(calc(var(--fan, 0) * var(--fan, 0) * 6px));
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .pack-reveal-cards .leaf-offer {
+    animation: pack-deal 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+    animation-delay: calc(var(--deal, 0) * 110ms);
+  }
+}
+@keyframes pack-deal {
+  from {
+    opacity: 0;
+    transform: translateY(40%) rotate(0deg) scale(0.7);
+  }
+}
+.pack-skip {
+  justify-self: center;
+  min-width: 40%;
+  min-height: 44px;
+}
+
+.pack-reveal-cards .leaf-frame .card .card-name {
+  font-size: clamp(9px, 10cqw, 16px);
+  overflow-wrap: normal;
+  hyphens: auto;
 }

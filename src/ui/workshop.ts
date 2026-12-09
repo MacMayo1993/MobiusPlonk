@@ -6,8 +6,12 @@ import {
   RELICS,
   type RelicDef,
   type RelicId,
+  type CardRarity,
+  type PackKind,
+  type PaidPackKind,
   type StampId,
 } from '../core/index.ts';
+import { packArt } from './packArt.ts';
 import { hasSavantProfile, itemArt, type WorkshopItem } from './workshopArt.ts';
 import type { ModalHost } from './modal.ts';
 import { savantProfile } from './savantProfile.ts';
@@ -49,7 +53,36 @@ export interface PlacingModel {
   readonly selected: number | null;
 }
 
+export interface PackOdds {
+  readonly rarity: CardRarity;
+  readonly label: string;
+  readonly percent: number;
+}
+
+/** A pack on the Shoppe's pack shelf. */
+export interface PackModel {
+  readonly kind: PackKind;
+  readonly name: string;
+  readonly price: number;
+  readonly cards: number;
+  readonly picks: number;
+  readonly available: boolean;
+  readonly opened: boolean;
+  /** Why it cannot be opened ("Opened", "Need $2 more", "Gallery full"). */
+  readonly note?: string;
+  readonly odds: readonly PackOdds[];
+}
+
+/** A paid pack showing its cards, waiting for a keep or a skip. */
+export interface OpenPackModel {
+  readonly kind: PaidPackKind;
+  readonly name: string;
+  readonly cards: readonly CardModel[];
+}
+
 export interface WorkshopModel {
+  readonly packs: readonly PackModel[];
+  readonly openPack: OpenPackModel | null;
   readonly ownedCards: number;
   readonly gallerySlots: number;
   readonly heading: string;
@@ -69,6 +102,10 @@ export interface WorkshopModel {
 
 export interface WorkshopHandlers {
   onDraft(index: number): void;
+  /** Open a pack: the Peg Pack shows the draft; a paid pack is bought and revealed. */
+  onPack(kind: PaidPackKind): void;
+  onPickPack(kind: PaidPackKind, index: number): void;
+  onSkipPack(kind: PaidPackKind): void;
   /** Index into the unified rerollable shop (parts, discs, relics, and stamps). */
   onShop(index: number): void;
   /** A player inspected or closed an item (sound only). */
@@ -90,7 +127,14 @@ export interface WorkshopPanel {
   updatePlacing(placing: PlacingModel): void;
 }
 
-const KIND_LABEL = { part: 'Part', relic: 'Relic', disc: 'PLONK', stamp: 'Motif' } as const;
+const KIND_LABEL = { part: 'Peg', relic: 'Relic', disc: 'PLONK', stamp: 'Motif' } as const;
+
+const PLATE_NUMERAL: Record<PackKind, string> = { peg: 'I', relic: 'II', plonk: 'III' };
+const PACK_KEEPS: Record<PackKind, string> = {
+  peg: 'Free · keep 1 of 3',
+  relic: 'Keep 1 of 3 relics',
+  plonk: 'Keep 1 of 3 PLONKS',
+};
 
 type FaceModel = Pick<
   CardModel,
@@ -172,7 +216,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   imprint.append(el('span', '', tutorialLettering('Euclid’s Elements')), el('span', '', 'Book IV'));
   const titleLine = el('div', 'leaf-line');
   const cash = el('strong', 'leaf-cash');
-  titleLine.append(el('h1', '', 'Avante Carde Shoppe'), cash);
+  titleLine.append(el('h1', '', tutorialLettering('Avante Carde Shoppe')), cash);
   const round = el('p', 'leaf-round');
   const brief = el('p', 'leaf-brief');
   head.append(imprint, titleLine, round, brief);
@@ -181,29 +225,32 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     const section = el('section', 'leaf-shelf');
     const heading = el('div', 'leaf-line');
     const note = el('span', 'leaf-note');
-    heading.append(el('h2', '', title), note);
+    heading.append(el('h2', '', tutorialLettering(title)), note);
     const row = el('div', 'leaf-offers');
     section.append(heading, row);
     return { section, row, note };
   }
-  const draft = shelf('Atelier draft');
-  const shop = shelf('For sale');
+  const packs = shelf('I · Packs');
+  packs.section.classList.add('leaf-packs');
+  const shop = shelf('II · For sale');
   shop.section.classList.add('leaf-sale');
   let model: WorkshopModel;
   let salePage = 0;
+  /** The free Peg Pack opens on the page alone: its cards are the draft. */
+  let pegOpen = false;
   const more = button('', 'leaf-button', () => {
     salePage = (salePage + 1) % Math.ceil(model.shop.length / ECONOMY.shopSlots);
     renderOffers();
   });
   shop.note.before(more);
 
-  function offer(card: CardModel | null, take: () => void): HTMLElement {
+  function offer(card: CardModel | null, take: () => void, keepLabel?: string): HTMLElement {
     if (!card) return el('span', 'leaf-offer is-sold', 'Sold');
     const { id, editionName, name, price, available } = card;
     const rarity = itemRarity(card.kind, id);
     const kind = card.tier === 'savant' ? 'Savant' : KIND_LABEL[card.kind];
-    const frame = `gallery-plate leaf-frame rarity-${rarity}`;
-    const cost = price ? money(price) : 'Free';
+    const frame = `gallery-plate leaf-frame kind-${card.kind} rarity-${rarity}`;
+    const cost = keepLabel ? 'Keep' : price ? money(price) : 'Free';
     const tile = button('', 'leaf-offer ' + frame, () => {
       handlers.onFlip();
       const body = el('div', 'modal-body leaf-detail');
@@ -216,7 +263,9 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
         el('small', '', [RARITY_LABEL[rarity], kind, editionName].filter(Boolean).join(' · ')),
       );
       const buy = button(
-        available ? (price ? 'Acquire ' + cost : 'Claim') : (card.note ?? 'Unavailable'),
+        available
+          ? (keepLabel ?? (price ? 'Acquire ' + cost : 'Claim'))
+          : (card.note ?? 'Unavailable'),
         'btn btn-primary',
         () => {
           modal.close();
@@ -230,14 +279,107 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     tile.classList.toggle('is-unavailable', !available);
     tile.setAttribute(
       'aria-label',
-      [name, editionName, kind, cost, card.note].filter(Boolean).join(', '),
+      [name, editionName, RARITY_LABEL[rarity], kind, cost, card.note].filter(Boolean).join(', '),
     );
-    tile.append(plateFace(card, el('b', 'leaf-price', card.note === 'Taken' ? 'Taken' : cost)));
+    const gem = el('i', `leaf-gem gem-${rarity}`);
+    gem.setAttribute('aria-hidden', 'true');
+    tile.append(
+      plateFace(card, el('b', 'leaf-price', card.note === 'Taken' ? 'Taken' : cost)),
+      gem,
+    );
     if (editionName) tile.title = editionName;
     return tile;
   }
+
+  function packTile(pack: PackModel): HTMLElement {
+    const tile = button('', `leaf-pack pack-${pack.kind}`, () => {
+      if (!pack.available) return;
+      handlers.onFlip();
+      if (pack.kind === 'peg') {
+        pegOpen = true;
+        renderReveal();
+      } else handlers.onPack(pack.kind);
+    });
+    tile.classList.toggle('is-opened', pack.opened);
+    tile.classList.toggle('is-unavailable', !pack.available);
+    tile.disabled = !pack.available;
+    const odds = pack.odds.map((o) => `${o.label} ${o.percent}%`).join(', ');
+    tile.setAttribute(
+      'aria-label',
+      [pack.name, pack.price ? money(pack.price) : 'Free', PACK_KEEPS[pack.kind], pack.note, odds]
+        .filter(Boolean)
+        .join('. '),
+    );
+    const wrapper = el('span', 'pack-wrapper');
+    wrapper.append(packArt(pack.kind));
+    const title = el('span', 'pack-title', tutorialLettering(pack.name));
+    const keeps = el('span', 'pack-keeps', PACK_KEEPS[pack.kind]);
+    wrapper.append(title, keeps);
+    const oddsRow = el('span', 'pack-odds');
+    oddsRow.setAttribute('aria-hidden', 'true');
+    for (const o of pack.odds) {
+      const cell = el('span', `pack-odd gem-${o.rarity}`);
+      cell.append(el('i', `leaf-gem gem-${o.rarity}`), document.createTextNode(`${o.percent}`));
+      cell.title = `${o.label} ${o.percent}%`;
+      oddsRow.append(cell);
+    }
+    const tag = el('b', 'pack-price', pack.note ?? (pack.price ? money(pack.price) : 'Free'));
+    tile.append(wrapper, oddsRow, tag);
+    return tile;
+  }
+
+  // The reveal: a pack's three cards fanned on the leaf, keep one or skip.
+  const reveal = el('section', 'pack-reveal');
+  reveal.hidden = true;
+  reveal.setAttribute('aria-label', 'Open pack');
+  const revealHead = el('header', 'pack-reveal-head');
+  const revealPlate = el('span', 'pack-reveal-plate');
+  const revealTitle = el('h2', '');
+  const revealNote = el('p', 'pack-reveal-note');
+  revealHead.append(revealPlate, revealTitle, revealNote);
+  const revealCards = el('div', 'pack-reveal-cards');
+  const skip = button('Skip', 'leaf-button pack-skip', () => {
+    handlers.onFlip();
+    if (model.openPack) handlers.onSkipPack(model.openPack.kind);
+    else {
+      pegOpen = false;
+      renderReveal();
+    }
+  });
+  reveal.append(revealHead, revealCards, skip);
+
+  function renderReveal(): void {
+    const paid = model.openPack;
+    const showPeg = !paid && pegOpen && !model.draftTaken;
+    if (!showPeg) pegOpen = false;
+    reveal.hidden = !paid && !showPeg;
+    panel.classList.toggle('is-revealing', !reveal.hidden);
+    if (reveal.hidden) return;
+    const kind: PackKind = paid ? paid.kind : 'peg';
+    reveal.dataset.pack = kind;
+    revealPlate.textContent = tutorialLettering(`Plate ${PLATE_NUMERAL[kind]}`);
+    revealTitle.textContent = tutorialLettering(paid ? paid.name : 'Peg Pack');
+    revealNote.textContent = paid
+      ? 'Tap a card to read it, then keep one.'
+      : 'Keep one peg free: you place it next.';
+    skip.textContent = paid ? 'Skip pack' : 'Close';
+    const cards = paid ? paid.cards : model.draft;
+    revealCards.replaceChildren(
+      ...cards.map((card, i) => {
+        const tile = offer(
+          card,
+          () => (paid ? handlers.onPickPack(paid.kind, i) : handlers.onDraft(i)),
+          paid ? 'Keep' : 'Keep and place',
+        );
+        tile.style.setProperty('--deal', String(i));
+        tile.style.setProperty('--fan', String(i - (cards.length - 1) / 2));
+        return tile;
+      }),
+    );
+  }
+
   function renderOffers() {
-    draft.row.replaceChildren(...model.draft.map((c, i) => offer(c, () => handlers.onDraft(i))));
+    packs.row.replaceChildren(...model.packs.map(packTile));
     const pages = Math.ceil(model.shop.length / ECONOMY.shopSlots);
     salePage = Math.min(salePage, Math.max(0, pages - 1));
     const offset = salePage * ECONOMY.shopSlots;
@@ -248,6 +390,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     );
     more.hidden = pages <= 1;
     more.textContent = `Shelf ${salePage + 1}/${pages} ›`;
+    renderReveal();
   }
 
   const actions = el('nav', 'leaf-actions');
@@ -259,7 +402,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   actions.append(button('Upgrade cards', 'leaf-button', handlers.onCardUpgrades), reroll, undo);
   const footer = el('div', 'leaf-footer');
   footer.append(see, nextRound);
-  panel.append(head, draft.section, shop.section, actions, footer);
+  panel.append(head, packs.section, shop.section, actions, footer, reveal);
 
   // Placement bar
   const placeBar = el('section', 'place-bar');
@@ -322,7 +465,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       brief.textContent = next.brief;
       cash.textContent = money(next.cash);
       cash.setAttribute('aria-label', 'Cash ' + money(next.cash));
-      draft.note.textContent = next.draftTaken ? 'Claimed' : 'Choose one free';
+      packs.note.textContent = next.draftTaken ? 'Peg claimed' : 'One Peg Pack free';
       shop.note.textContent = [
         `Gallery ${next.ownedCards}/${next.gallerySlots}`,
         next.picksLeft === null ? '' : `${next.picksLeft} picks left`,

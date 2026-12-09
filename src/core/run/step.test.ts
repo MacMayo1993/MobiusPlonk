@@ -641,7 +641,7 @@ describe('offers', () => {
     expect(offers).not.toContain('bookends');
   });
 
-  it('unifies parts, discs, relics and stamps with stamps rarest and attaches editions to some parts', () => {
+  it('unifies parts, relics and stamps with stamps rarest and attaches editions to some parts', () => {
     const counts = { part: 0, disc: 0, relic: 0, stamp: 0, stampedParts: 0 };
     for (let seed = 0; seed < 400; seed++) {
       const shelf = shopOffers(seed, 2, 0, ['bookends']);
@@ -658,7 +658,7 @@ describe('offers', () => {
     expect(counts.stamp).toBeGreaterThan(0);
     expect(counts.stamp).toBeLessThan(counts.relic);
     expect(counts.relic).toBeLessThan(counts.part);
-    expect(counts.disc).toBeGreaterThan(0);
+    expect(counts.disc).toBe(0); // PLONKS come in PLONK Packs now.
     expect(counts.stampedParts).toBeGreaterThan(0);
     expect(counts.stampedParts).toBeLessThan(counts.part);
   });

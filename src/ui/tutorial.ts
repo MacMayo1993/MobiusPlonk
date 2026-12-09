@@ -156,7 +156,8 @@ export function buildTutorialPages(): readonly BookPage[] {
       chapter: 'basics',
       plate: 'Plate II',
       image: '02-workshop.jpg',
-      caption: 'The Workshop opens after Closing: claim one free draft, then buy up to two cards.',
+      caption:
+        'The Workshop opens after Closing: open the free Peg Pack, then spend two picks on packs or cards.',
       heading: 'Stages & the Workshop',
       text: [
         `Each round has three stages: ${STAGES[1].name} (${STAGES[1].drops} drops), ${STAGES[2].name} (${STAGES[2].drops} drops), and ${STAGES[3].name} (${STAGES[3].drops} drops).\n\n`,
@@ -167,9 +168,9 @@ export function buildTutorialPages(): readonly BookPage[] {
       ],
       actionLabel: 'Play it',
       action: [
-        'Tap any card to flip it and inspect its full rule. Claim your ',
-        bookInk('cash', 'free draft'),
-        ' first, then spend cash on two picks or peg upgrades.',
+        'Open your ',
+        bookInk('cash', 'free Peg Pack'),
+        ' and keep one peg. Then spend two picks on a Relic Pack, a PLONK Pack or a single card.',
       ],
     },
 
@@ -727,7 +728,14 @@ export function tutorialBody(
   actionBox.append(actionKicker, actionCopy);
   const hazardLegend = el('div', 'tut-hazard-legend');
   const margins = pages.map(() => bookMargin());
-  rightLeaf.append(folioHead, heading, copy, actionBox, hazardLegend);
+  // Each plate opens like the first page of Book I: blackletter title, book and plate lines.
+  const opener = el('header', 'book-opener');
+  opener.setAttribute('aria-hidden', 'true');
+  const openerTitle = el('span', 'book-opener-title');
+  const openerBook = el('span', 'book-opener-book');
+  const openerProp = el('span', 'book-opener-prop');
+  opener.append(openerTitle, openerBook, openerProp);
+  rightLeaf.append(folioHead, opener, heading, copy, actionBox, hazardLegend);
 
   const actions = el('nav', 'run-guide-actions tut-book-actions');
   actions.setAttribute('aria-label', 'Field Guide navigation');
@@ -910,6 +918,12 @@ export function tutorialBody(
     folioHead.textContent = `III · ${index + 1}`;
     folioHead.setAttribute('aria-label', `Book three, page ${index + 1}`);
 
+    const chapterNumber = chapter.label.split(' · ')[0]!;
+    openerTitle.textContent = chapter.running.replace(/^Ch\.\s*[IVX]+\s*·\s*/, '') + '.';
+    openerBook.textContent = tutorialLettering(`Book III. Chapter ${chapterNumber}.`);
+    openerProp.textContent = tutorialLettering(
+      `${page.plate}. ${page.chapter === 'house' ? 'Theorem' : 'Problem'}.`,
+    );
     printBookText(heading, page.heading);
     narrate(copy, page.text);
     actionKicker.textContent = tutorialLettering(page.actionLabel);

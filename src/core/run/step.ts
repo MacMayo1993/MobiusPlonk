@@ -16,10 +16,12 @@ import { PARTS, type PartId } from '../content/parts.ts';
 import {
   RELICS,
   cardStampBlock,
+  galleryCapacity,
   relicSaleValue,
   relicPurchaseBlock,
   type RelicId,
 } from '../content/relics.ts';
+import { PACKS, PAID_PACKS, type PaidPackKind } from '../content/packs.ts';
 import { STAMPS } from '../content/stamps.ts';
 import type { DropResult } from '../events.ts';
 import { defaultFacing, FACING_NAMES, turnFacing } from '../facing.ts';
@@ -28,7 +30,7 @@ import { keepArrangement, reorderGallery } from '../rules/gallery.ts';
 import { simulateDrop } from '../sim/simulateDrop.ts';
 import { meterFor, meterStop, meterX, zoneAt, type Aim } from './aim.ts';
 import { plantHazards } from './hazards.ts';
-import { draftOffers, shopOfferPrice, shopOffers, shopStock } from './offers.ts';
+import { draftOffers, packCards, shopOfferPrice, shopOffers, shopStock } from './offers.ts';
 import {
   EMPTY_BOARD,
   discsForDrop,
@@ -83,6 +85,9 @@ export type Command =
   | { readonly type: 'buyRelic'; readonly index: number }
   /** Upgrade an installed board part to the next rank (0 -> 1 -> 2 -> PLÖNKED). */
   | { readonly type: 'upgradePart'; readonly pegId: number }
+  | { readonly type: 'buyPack'; readonly pack: PaidPackKind }
+  | { readonly type: 'pickPack'; readonly pack: PaidPackKind; readonly index: number }
+  | { readonly type: 'skipPack'; readonly pack: PaidPackKind }
   | { readonly type: 'reroll' }
   | { readonly type: 'undo' }
   | { readonly type: 'leaveWorkshop' }
@@ -163,6 +168,17 @@ function enterWorkshop(state: RunState): RunState {
   };
 }
 
+/** The paid pack showing its cards, if one is waiting for a keep or a skip. */
+export function openPack(workshop: Workshop): PaidPackKind | null {
+  return PAID_PACKS.find((kind) => workshop.packs?.[kind]?.done === false) ?? null;
+}
+
+/** Why a pack's card could not be kept right now (so the pack is not sold), if so. */
+export function packKeepBlock(state: RunState, pack: PaidPackKind): string | undefined {
+  if (pack === 'plonk') return state.loadedDisc ? 'A PLONK is already loaded' : undefined;
+  return state.relics.length >= galleryCapacity(state.cardStamps) ? 'Gallery full' : undefined;
+}
+
 function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
   return {
     discRank: state.discRank ?? 0,
@@ -181,6 +197,7 @@ function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
     partsInstalled: state.stats.partsInstalled,
     stamps: state.stamps ?? [],
     shopStamps: workshop.shopStamps ?? [],
+    ...(workshop.packs && { packs: workshop.packs }),
   };
 }
 
@@ -877,8 +894,78 @@ function applyCommand(state: RunState, command: Command): StepResult {
         },
       };
     }
+    case 'buyPack': {
+      if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
+      if (!(PAID_PACKS as readonly string[]).includes(command.pack))
+        return reject(state, 'No such pack');
+      if (workshop.packs?.[command.pack]) return reject(state, 'That pack is opened');
+      const price = PACKS[command.pack].price;
+      if (price > state.cash) return reject(state, 'Not enough cash');
+      const keepBlock = packKeepBlock(state, command.pack);
+      if (keepBlock) return reject(state, keepBlock);
+      const cards = packCards(
+        state.seed,
+        command.pack,
+        workshop.nextRound,
+        workshop.rerolls,
+        state.relics,
+      );
+      if (cards.length === 0) return reject(state, 'That pack is empty');
+      return {
+        state: {
+          ...state,
+          cash: state.cash - price,
+          // An opened pack shows its cards, so like a reroll it locks in everything before it.
+          workshop: {
+            ...workshop,
+            packs: { ...workshop.packs, [command.pack]: { cards, done: false } },
+            undo: [],
+          },
+        },
+      };
+    }
+    case 'pickPack': {
+      if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
+      const opened = workshop.packs?.[command.pack];
+      if (!opened || opened.done) return reject(state, 'No open pack');
+      const card = opened.cards[command.index];
+      if (card === undefined) return reject(state, 'No such card');
+      const packs = { ...workshop.packs, [command.pack]: { ...opened, done: true } };
+      const nextWorkshop = {
+        ...workshop,
+        packs,
+        undo: [...workshop.undo, snapshot(state, workshop)],
+      };
+      if (command.pack === 'plonk') {
+        if (state.loadedDisc) return reject(state, 'A PLONK is already loaded');
+        if (!Object.hasOwn(DISCS, card)) return reject(state, 'Unknown PLONK');
+        return { state: { ...state, loadedDisc: card as DiscId, workshop: nextWorkshop } };
+      }
+      if (!Object.hasOwn(RELICS, card)) return reject(state, 'Unknown card');
+      const blocked = relicPurchaseBlock(state.relics, card as RelicId, state.cardStamps);
+      if (blocked) return reject(state, blocked);
+      return {
+        state: { ...state, relics: [...state.relics, card as RelicId], workshop: nextWorkshop },
+      };
+    }
+    case 'skipPack': {
+      if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
+      const opened = workshop.packs?.[command.pack];
+      if (!opened || opened.done) return reject(state, 'No open pack');
+      return {
+        state: {
+          ...state,
+          workshop: {
+            ...workshop,
+            packs: { ...workshop.packs, [command.pack]: { ...opened, done: true } },
+            undo: [...workshop.undo, snapshot(state, workshop)],
+          },
+        },
+      };
+    }
     case 'reroll': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
+      if (openPack(workshop)) return reject(state, 'Keep or skip a card from the open pack');
       const cost = ECONOMY.rerollCost + workshop.rerolls;
       if (cost > state.cash) return reject(state, 'Not enough cash');
       const rerolls = workshop.rerolls + 1;
@@ -896,6 +983,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
             shopRelics: stock.relics,
             shopPart: stock.part,
             shopStamps: stock.stamps,
+            packs: {},
             undo: [],
           },
         },
@@ -927,6 +1015,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
             shopRelics: last.shopRelics,
             shopPart: last.shopPart,
             shopStamps: last.shopStamps ?? workshop.shopStamps ?? [],
+            packs: last.packs ?? {},
             undo: workshop.undo.slice(0, -1),
           },
         },
@@ -934,6 +1023,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
     }
     case 'leaveWorkshop': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
+      if (openPack(workshop)) return reject(state, 'Keep or skip a card from the open pack');
       return {
         state: {
           ...state,

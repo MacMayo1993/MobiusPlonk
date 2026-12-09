@@ -4,6 +4,27 @@ Decisions that change or settle something in the design document
 ([GDD v0.1](Mobius_Plonk_Game_Design.pdf)). Newest first. The code follows this log where the
 two disagree.
 
+## 2026-12-09
+
+### Packs in the Shoppe (rules 0.48.0)
+
+The between-round Avante Carde Shoppe sells packs. Each reveals three cards and the player keeps one or skips.
+
+- **Peg Pack** (free, one per workshop): the draft, now dealt by pack odds. Its first-workshop routing guarantee and the physical-routing guarantee before an Auditor round still hold. Keeping a peg goes straight to placement, as the draft did.
+- **Relic Pack** ($6) and **PLONK Pack** ($4): bought with one of the workshop's two paid picks. A Relic Pack never shows a relic already owned and can deal a Savant. A PLONK Pack's kept PLONK is loaded for the next drop, so it cannot be opened while one is loaded; a Relic Pack cannot be opened with a full gallery.
+- **Odds** per revealed card: Common 60%, Uncommon 27%, Rare 10%, Epic 3%. A Relic Pack takes a 2% Legendary (Savant) share out of Common. A rarity a pack has no card of shares out its weight (PLONKS have no Epic, so a PLONK Pack prints 62 / 28 / 10). Rarity follows `itemRarity`, the same tier the card shows. Each pack prints its odds.
+- Opening a paid pack locks undo, like a reroll, so its cards cannot be seen and refunded. Keeping or skipping can be undone back to the open pack. The workshop cannot be left or rerolled while a pack is open. A reroll restocks both paid packs.
+- The singles shelf is three slots of pegs, relics and motifs. PLONKS are sold only in PLONK Packs.
+- Packs draw from their own stream, `(seed, 'pack', kind, round, rerolls)`, so buying one never moves the shelf, the draft or a drop. Drop outcomes for a seed are unchanged; workshop stock changed, hence the version bump.
+
+### Byrne type colours
+
+Each card type prints in one of Byrne's inks: pegs red, relics blue, PLONKS yellow, motifs on plain paper. Rarity moved off the fill to a cut gem in the plate's corner (grey, green, blue, violet, gilt) and to the weight of the rule round it (hairline, heavy, double, gilt double). The Shoppe, the pack reveal and the Card Index use the colours; the packs' wrappers carry them too, each with its own Byrne figure (Book I, Prop. I's two circles for pegs, a gallery square for relics, a split PLONK for PLONKS) and a foil crimp.
+
+### Every dialog is a page of the Elements
+
+Pause, settings, records, the card index, how to play, the run chooser, confirmations and the Mint's upgrades print on the same leaf as the tutorial: cream paper, black ink, a woodcut headpiece, a double rule round the type area, and a blackletter title closed with a full stop. Primary actions are ink-filled; switches fill Byrne blue. Each tutorial plate opens like Book I, Prop. I in Byrne: headpiece, blackletter chapter title, small-caps book and plate lines, and the plate's statement in italic beside a woodcut initial. Each index section opens on a headpiece with its chapter title in blackletter. The Mint's seal-bought Peg Pack wears the run's Peg Pack wrapper.
+
 ## 2026-12-07
 
 ### Stamps are Motif cards
