@@ -768,3 +768,51 @@
   overflow-wrap: normal;
   hyphens: auto;
 }
+
+/* =========================================================================
+   Rarity glow (design log 2026-12-09). The drawn icon gets a halo in its rarity's gem colour,
+   and only the arch's outline lights up: the glow is drawn outward from the rim, so the
+   recess itself stays dark. Common cards stay unlit.
+   ========================================================================= */
+.card.is-plate.rarity-uncommon {
+  --glow: var(--gem-uncommon);
+  --glow-r: 3px;
+}
+.card.is-plate.rarity-rare {
+  --glow: #4f93d6;
+  --glow-r: 5px;
+}
+.card.is-plate.rarity-epic {
+  --glow: #a879e6;
+  --glow-r: 7px;
+}
+.card.is-plate.rarity-legendary {
+  --glow: #ffcf5a;
+  --glow-r: 9px;
+}
+.card.is-plate:is(.rarity-uncommon, .rarity-rare, .rarity-epic, .rarity-legendary)
+  .item-stage.item-stage {
+  border-color: var(--glow) !important;
+  box-shadow:
+    0 0 calc(var(--glow-r) * 0.5) var(--glow),
+    0 0 var(--glow-r) var(--glow) !important;
+}
+.card.is-plate:is(.rarity-uncommon, .rarity-rare, .rarity-epic, .rarity-legendary)
+  .item-art.item-art {
+  filter: drop-shadow(0 0 calc(var(--glow-r) * 0.35) var(--glow))
+    drop-shadow(0 0 var(--glow-r) var(--glow)) drop-shadow(0 2px 2px rgb(0 0 0 / 0.35));
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced'])
+    .card.is-plate:is(.rarity-epic, .rarity-legendary)
+    .item-stage.item-stage {
+    animation: arch-glow 2.4s ease-in-out infinite;
+  }
+}
+@keyframes arch-glow {
+  50% {
+    box-shadow:
+      0 0 var(--glow-r) var(--glow),
+      0 0 calc(var(--glow-r) * 1.8) var(--glow);
+  }
+}

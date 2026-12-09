@@ -6,6 +6,10 @@ two disagree.
 
 ## 2026-12-09
 
+### Rarity glow on card plates
+
+Uncommon and rarer plates light up in their gem colour: the drawn icon gets a halo, and the arch's rim line glows outward (the recess stays unlit). The glow grows with rarity (3, 5, 7, 9 px); Epic and Legendary arches pulse slowly unless motion is reduced. Common plates stay plain.
+
 ### Uncapped Shoppe; rerolls restock the free Peg Pack (rules 0.49.0)
 
 The workshop's two-paid-pick limit is lifted for now: buy as many packs and cards as cash allows, and reroll as often as you can pay for. Every reroll also deals a new free Peg Pack (stream `draft/nextRound/rerolls`; reroll 0 keeps the original `draft/nextRound` stream, so a workshop's first draft is unchanged). Purchases are still counted. Payouts are unchanged; the baseline's save hashes moved with the version.
