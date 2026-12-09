@@ -6,6 +6,12 @@ two disagree.
 
 ## 2026-12-09
 
+### Title screen in the Mint's window
+
+The title screen uses the Mint's bright window backdrop and the Mint's framing (sky above and below the cabinet) instead of a random round backdrop filling the screen edge to edge. Rounds keep their own backdrops.
+
+The dark pool behind the wordmark and the screen vignette are lighter (about a third of their old strength), and the Play button's orbiting coil and portal are 15% brighter.
+
 ### The book asks first
 
 Play always opens the Euclid cover with one question: "Do you know how to PLÖNK?" No starts the first-time walkthrough (the guided drop, then Book II · The Mint). Yes offers three pages: PLÖNK (the New Game / Continue page), the Mint, and the Avante Carde Shoppe, plus Back to the question. Returning players are no longer sent straight to the Mint, and the `opening-book/v1` marker is no longer read or written. When the Mint lives on a different board, the board reload carries the chosen page (`mint-run`, `mint-shoppe`) through its boot entry.

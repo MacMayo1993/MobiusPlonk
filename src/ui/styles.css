@@ -311,8 +311,11 @@ body {
   display: none;
 }
 
+/* Framed like the Mint: the cabinet sits in the window with sky above and below. */
 #app[data-screen='menu'] #board {
   grid-row: 1 / -1;
+  margin: max(clamp(40px, 8vh, 96px), env(safe-area-inset-top)) 0
+    max(clamp(64px, 14vh, 160px), env(safe-area-inset-bottom));
 }
 
 .practice-rail {
@@ -4696,7 +4699,7 @@ body[data-phase='workshop'] .bin-label {
   background: radial-gradient(
     ellipse 86% 74% at 50% 50%,
     rgb(10 7 3 / 0) 34%,
-    rgb(8 6 3 / 0.52) 100%
+    rgb(8 6 3 / 0.22) 100%
   );
   pointer-events: none;
 }
@@ -4726,8 +4729,8 @@ body[data-phase='workshop'] .bin-label {
   z-index: -1;
   background: radial-gradient(
     ellipse 64% 58% at 50% 52%,
-    rgb(11 8 4 / 0.66) 0%,
-    rgb(11 8 4 / 0.24) 56%,
+    rgb(11 8 4 / 0.26) 0%,
+    rgb(11 8 4 / 0.08) 56%,
     transparent 100%
   );
   pointer-events: none;
@@ -4786,7 +4789,7 @@ body[data-phase='workshop'] .bin-label {
     0.088em 0.128em 0 rgb(38 30 21 / 0.34),
     0.099em 0.144em 0 rgb(38 30 21 / 0.27),
     0.11em 0.16em 0 rgb(38 30 21 / 0.2),
-    0 0.18em 0.42em rgb(0 0 0 / 0.45);
+    0 0.18em 0.42em rgb(0 0 0 / 0.22);
   transform-origin: 50% 48%;
 }
 
@@ -5087,6 +5090,7 @@ body[data-motion='reduced'] .logo-chip {
 /* 3D toroidal spiral coil hovering cleanly around the Play pill rim without touching it */
 .menu-wave-svg {
   position: absolute;
+  filter: brightness(1.15);
   inset: -18px -22px;
   width: calc(100% + 44px);
   height: calc(100% + 36px);
@@ -5105,11 +5109,12 @@ body[data-motion='reduced'] .logo-chip {
 
 .menu-wave-svg.is-front-coil {
   z-index: 3;
-  filter: drop-shadow(0 0 5px var(--orb-glow, #ffe9a8));
+  filter: brightness(1.15) drop-shadow(0 0 5px var(--orb-glow, #ffe9a8));
 }
 
 .menu-orbit-pill.is-hovered .menu-wave-svg.is-front-coil {
-  filter: drop-shadow(0 0 8px var(--orb-glow, #ffe9a8)) drop-shadow(0 0 14px rgb(255 255 255 / 0.5));
+  filter: brightness(1.15) drop-shadow(0 0 8px var(--orb-glow, #ffe9a8))
+    drop-shadow(0 0 14px rgb(255 255 255 / 0.5));
 }
 
 .menu-wave-svg .wave-spark {
@@ -5289,6 +5294,7 @@ body[data-motion='reduced'] .logo-chip {
 /* Nested non-Euclidean SVG rings moving in INVERSE parallax to the outer glass tilt */
 .menu-portal-svg {
   position: absolute;
+  filter: brightness(1.15);
   inset: 0;
   width: 100%;
   height: 100%;
