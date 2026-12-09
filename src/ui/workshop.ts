@@ -11,7 +11,7 @@ import {
   type PaidPackKind,
   type StampId,
 } from '../core/index.ts';
-import { packArt } from './packArt.ts';
+import { PACK_LABEL, packArt } from './packArt.ts';
 import { hasSavantProfile, itemArt, type WorkshopItem } from './workshopArt.ts';
 import type { ModalHost } from './modal.ts';
 import { savantProfile } from './savantProfile.ts';
@@ -312,7 +312,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     );
     const wrapper = el('span', 'pack-wrapper');
     wrapper.append(packArt(pack.kind));
-    const title = el('span', 'pack-title', tutorialLettering(pack.name));
+    const title = el('span', 'pack-title', tutorialLettering(PACK_LABEL[pack.kind]));
     const keeps = el('span', 'pack-keeps', PACK_KEEPS[pack.kind]);
     wrapper.append(title, keeps);
     const oddsRow = el('span', 'pack-odds');
