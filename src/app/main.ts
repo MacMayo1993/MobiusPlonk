@@ -2333,7 +2333,7 @@ function main(): void {
     const modal = modals.open({
       title: 'PLÖNK',
       className: 'modal-small modal-contract',
-      body: contractBody(Boolean(saved), {
+      body: contractBody(saved ? contractHint(saved) : null, {
         onContinue: () => {
           modal.close();
           continueContract();
@@ -2427,7 +2427,7 @@ function main(): void {
   async function newContract(): Promise<void> {
     sound.unlock();
     const saved = controller.savedRun();
-    if (saved && saved.phase !== 'won') {
+    if (saved) {
       const ok = await confirm(
         modals,
         'New Game?',
@@ -2452,7 +2452,7 @@ function main(): void {
         ? await chooseInvention(modals, state, starter, false)
         : null;
       if (pick === undefined) {
-        if (mode === 'menu') showMenu();
+        if (mode === 'menu' && !guide) showMenu();
         else if (shown?.phase === 'lost' || shown?.phase === 'won') openEnd();
         return;
       }
@@ -3080,23 +3080,6 @@ function main(): void {
       );
       page.next.focus();
     };
-    // PLÖNK on the cover starts a fresh game, asking first if it would replace a saved one.
-    const newGameFromCover = async () => {
-      const saved = controller.savedRun();
-      if (saved && saved.phase !== 'won') {
-        const ok = await confirm(
-          modals,
-          'New Game?',
-          'This replaces your saved game.',
-          'New Game',
-          true,
-        );
-        if (!ok || guide !== page) return;
-      }
-      sound.unlock();
-      closeRunGuide();
-      startNewOnMintBoard();
-    };
     const leaveTo = (entry: CabinetEntry) => {
       closeRunGuide();
       if (switchBoard(entry, mint.state().cabinetId)) return;
@@ -3108,10 +3091,12 @@ function main(): void {
         [
           {
             label: 'PLÖNK',
-            detail: 'Start a new run of rounds',
+            detail: controller.savedRun()
+              ? 'Continue or start a new run'
+              : 'Start a new run of rounds',
             tone: 'red',
             mark: 'disc',
-            onChoose: () => void newGameFromCover(),
+            onChoose: () => (controller.savedRun() ? openContracts() : void newContract()),
           },
           {
             label: 'Mint',

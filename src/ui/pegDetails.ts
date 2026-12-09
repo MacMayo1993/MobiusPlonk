@@ -69,6 +69,7 @@ export function pegDestinations(
     }
     const here = source.includes(p.id);
     const key = button(String(p.col + 1), 'peg-destination', () => move(p.id));
+    key.dataset.pegId = String(p.id);
     key.disabled = !valid.has(p.id);
     key.classList.toggle('is-source', here);
     key.setAttribute(
