@@ -312,7 +312,7 @@ body {
 }
 
 /* Framed like the Mint: the cabinet sits in the window with sky above and below. */
-#app[data-screen='menu'] #board {
+#app[data-screen='menu'] > #board {
   grid-row: 1 / -1;
   margin: max(clamp(40px, 8vh, 96px), env(safe-area-inset-top)) 0
     max(clamp(64px, 14vh, 160px), env(safe-area-inset-bottom));
@@ -749,7 +749,7 @@ body {
   .run-guide:not(.is-cover) {
     grid-template-areas: 'head' 'plate' 'notes' 'actions';
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) minmax(0, 26dvh) auto;
+    grid-template-rows: auto minmax(0, 1fr) clamp(7rem, 19dvh, 10rem) auto;
   }
   .run-guide {
     padding-inline: calc(var(--folio-margin) + 12px);
