@@ -22,6 +22,12 @@ function activePair(key: string): SavePair | null {
   return lastPair;
 }
 
+/** Opaque 128-bit key for save generations and backups, including on LAN HTTP. */
+export function newSaveId(): string {
+  const words = crypto.getRandomValues(new Uint32Array(4));
+  return Array.from(words, (word) => word.toString(16).padStart(8, '0')).join('');
+}
+
 function slot(key: string, pair: SavePair | null): string {
   return pair ? PREFIX + pair.id + '/' + key : PREFIX + key;
 }
@@ -55,7 +61,7 @@ export function writeChargedStart(
   try {
     const previous = activePair('mint/v1');
     if (readText('mint/v1') !== expectedMint || readText('run/v1') !== expectedRun) return false;
-    const pair: SavePair = { id: crypto.randomUUID(), 'mint/v1': mint, 'run/v1': run };
+    const pair: SavePair = { id: newSaveId(), 'mint/v1': mint, 'run/v1': run };
     window.localStorage.setItem(PAIR, JSON.stringify(pair));
     // Once published the old slots are unreachable. Cleanup failure cannot undo the start.
     try {

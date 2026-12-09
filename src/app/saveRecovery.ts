@@ -1,6 +1,6 @@
 import { cabinetById, decodeRun, socketsFor, type PartId } from '../core/index.ts';
 import { decodeMint } from '../meta/mintSave.ts';
-import { readText, writeText } from '../platform/storage.ts';
+import { newSaveId, readText, writeText } from '../platform/storage.ts';
 
 export const MINT_SAVE_KEY = 'mint/v1';
 export const RUN_SAVE_KEY = 'run/v1';
@@ -117,7 +117,7 @@ export function recoverCabinet(
   if (!unchanged()) return 'Your saves changed in another tab. Reopen recovery to try again.';
   const backup = JSON.stringify(source);
   // Store an independent copy for each original pair of saves. Never replace an earlier backup.
-  const backupKey = `cabinet-recovery/v1/${crypto.randomUUID()}`;
+  const backupKey = `cabinet-recovery/v1/${newSaveId()}`;
   if (!writeText(backupKey, backup) || readText(backupKey) !== backup)
     return 'Could not back up the original saves. Nothing was changed.';
   if (!unchanged()) return 'Your saves changed in another tab. Reopen recovery to try again.';
