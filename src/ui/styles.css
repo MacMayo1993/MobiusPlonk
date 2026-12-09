@@ -768,6 +768,12 @@ body {
     margin-bottom: 2px;
   }
 }
+@media (max-width: 380px) {
+  .is-walkthrough .run-guide:not(.is-cover) .run-guide-actions .btn {
+    min-width: 44px;
+    padding-inline: 6px;
+  }
+}
 @media (max-height: 480px) {
   .guide-compass {
     width: 70px;
