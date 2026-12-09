@@ -473,7 +473,9 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       brief.textContent = next.brief;
       cash.textContent = money(next.cash);
       cash.setAttribute('aria-label', 'Cash ' + money(next.cash));
-      packs.note.textContent = next.draftTaken ? 'Reroll for a new free Peg Pack' : 'Peg Pack free';
+      packs.note.textContent = next.draftTaken
+        ? 'Free Peg Pack claimed'
+        : 'One free Peg Pack per visit';
       shop.note.textContent = [
         `Gallery ${next.ownedCards}/${next.gallerySlots}`,
         next.risingPrices ? `Shelf +${money(ECONOMY.shelfMarkupPerPurchase)} per purchase` : '',

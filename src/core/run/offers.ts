@@ -1,6 +1,6 @@
 /**
  * Workshop stock: the free draft and the unified rerollable shop. Each comes from its own seeded
- * stream (docs/architecture.md §4.2), so rerolling never changes the draft or the next drop.
+ * stream (docs/architecture.md §4.2), so rerolling the offers never changes the next drop.
  */
 
 import { DRAFT, ECONOMY } from '../content/contract.ts';

@@ -969,8 +969,9 @@ function applyCommand(state: RunState, command: Command): StepResult {
       const rerolls = workshop.rerolls + 1;
       const stock = shopStock(state.seed, workshop.nextRound, rerolls, state.relics);
       const offers = shopOffers(state.seed, workshop.nextRound, rerolls, state.relics);
-      // The free Peg Pack restocks with the shelf: every reroll deals a new draft.
-      const draft = draftOffers(state.seed, workshop.nextRound, state.placements, rerolls);
+      const draft = workshop.draftTaken
+        ? workshop.draft
+        : draftOffers(state.seed, workshop.nextRound, state.placements, rerolls);
       return {
         state: {
           ...state,
@@ -980,7 +981,6 @@ function applyCommand(state: RunState, command: Command): StepResult {
             ...workshop,
             rerolls,
             draft,
-            draftTaken: false,
             shopOffers: offers,
             shopRelics: stock.relics,
             shopPart: stock.part,
