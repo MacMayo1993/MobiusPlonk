@@ -30,8 +30,9 @@ function inkPhrases(script: BookText): Phrase[] {
   return result;
 }
 
+/** Running text is set in sentence case: the book's capitals are for labels, not paragraphs. */
 function letter({ text, tone, bold }: Phrase): string | HTMLElement {
-  const printed = tutorialLettering(text);
+  const printed = text.normalize('NFC');
   if (bold) return el('strong', tone ? 'book-ink-' + tone : '', printed);
   return tone ? el('span', 'book-ink-' + tone, printed) : printed;
 }

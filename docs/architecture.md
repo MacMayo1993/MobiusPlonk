@@ -395,8 +395,9 @@ models are built in `app/models.ts`, so `ui` imports only `core`.
 `styles.css` holds the whole look: a dark gallery round a painted sky (design-log.md, "A painted
 sky, not a neon void"). Warm umber placards, plaster-white ink, gilt hairlines, and keys with a
 solid bottom edge that goes down when pressed; the one action on a screen is a plaster key. No
-glows and no neon. Three faces, one job each (`--display`, `--body`, `--mono`): Fraunces, a soft
-old-style serif, sets the wordmark, names and big figures (the bins in its italic); Archivo sets
+glows and no neon. Three faces, one job each (`--display`, `--body`, `--mono`): EB Garamond, an
+open book serif in the spirit of Byrne's Caslon, sets the wordmark, names, book pages and big
+figures at regular to semibold weights, upright; Archivo sets
 labels and prose; JetBrains Mono sets counters and keycap hints. Counters carry
 `font-variant-numeric: tabular-nums` so a digit rolling over never shifts the number beside it.
 The font files ship with the game. Colour is pigment and carries meaning only: the sky (cerulean,

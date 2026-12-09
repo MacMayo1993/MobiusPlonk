@@ -134,10 +134,8 @@ import {
 } from '../ui/screens.ts';
 import { mountScreenFlash } from '../ui/screenFlash.ts';
 import { tutorialBody, type TutorialBookHandle } from '../ui/tutorial.ts';
-import '@fontsource-variable/fraunces/full.css';
-import '@fontsource-variable/fraunces/full-italic.css';
-import '@fontsource/fondamento/latin-400-italic.css';
-import '@fontsource/unifrakturmaguntia/latin-400.css';
+import '@fontsource-variable/eb-garamond/wght.css';
+import '@fontsource-variable/eb-garamond/wght-italic.css';
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/archivo/wght-italic.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
