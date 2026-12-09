@@ -1232,6 +1232,8 @@ function main(): void {
       return;
     }
     announcer.clear();
+    // The drop is simulated against every installed peg, so they must all be on the board first.
+    finishPartReveal();
     const before = shown;
     const result = controller.dispatch({ type: 'launch', at: meterAt });
     if (result.rejected || !result.drop) {
@@ -2403,6 +2405,17 @@ function main(): void {
       else partReveal = null;
     };
     window.setTimeout(next, PART_REVEAL_DELAY_MS);
+  }
+
+  /** Show every special peg still waiting in the reveal at once; its pending steps then stop. */
+  function finishPartReveal(): void {
+    const reveal = partReveal;
+    if (!reveal || !shown) return;
+    partReveal = null;
+    render();
+    for (const { pegId } of shown.placements) {
+      if (!reveal.shown.has(pegId)) view.flashPeg(pegId, 2);
+    }
   }
 
   function showMenu(): void {
