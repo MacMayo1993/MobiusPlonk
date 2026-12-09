@@ -463,6 +463,20 @@ body {
 .guide-title-page .guide-preface {
   white-space: pre-line;
 }
+/* A single question on the cover: the title rises and the question sits centred in the open
+   page below it. */
+.guide-title-page:has(.is-headline) {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  padding-top: clamp(16px, 8vh, 96px);
+}
+.guide-title-page .guide-preface.is-headline {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  width: 100%;
+}
 /* A single question on the cover: set large, at book weight. */
 .guide-title-page .guide-preface.is-headline {
   padding-top: 18px;
