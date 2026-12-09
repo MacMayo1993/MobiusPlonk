@@ -94,7 +94,7 @@ export function packArt(kind: PackKind): SVGSVGElement {
     <path d="${crimp(156, 1)}" fill="none" stroke="${BYRNE.black}" stroke-width="0.6"/>
     <rect x="7" y="20" width="86" height="120" fill="none" stroke="${ink}" stroke-width="0.8" opacity="0.8"/>
     <rect x="9.5" y="22.5" width="81" height="115" fill="none" stroke="${ink}" stroke-width="0.4" opacity="0.7"/>
-    <text x="50" y="35" text-anchor="middle" font-family="Fraunces Variable, Georgia, serif"
+    <text x="50" y="35" text-anchor="middle" font-family="EB Garamond Variable, Georgia, serif"
       font-size="8" font-weight="600" letter-spacing="1.6" fill="${ink}">PLATE ${PLATE[kind]}</text>
     <circle cx="50" cy="70" r="31" fill="${BYRNE.paper}" opacity="${kind === 'relic' ? 0.18 : 0.22}"/>
     ${FIGURE[kind]}

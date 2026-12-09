@@ -8,7 +8,9 @@ export const RUN_SAVE_KEY = 'run/v1';
 type SaveKind = 'mint' | 'run';
 export type RecoveryLayout = 'starter-58' | 'starter';
 export type SaveSnapshot = Readonly<Record<SaveKind, string | null>>;
-export type CabinetEntry = 'mint' | 'contract';
+/** Where a board reload lands; the Mint entries can open a page on arrival. */
+export type CabinetEntry = 'mint' | 'mint-run' | 'mint-shoppe' | 'contract';
+const entries: readonly string[] = ['mint', 'mint-run', 'mint-shoppe', 'contract'];
 const layouts = ['starter-58', 'starter'] as const;
 const layoutBootKey = 'mobius-plonk/next-cabinet-entry';
 
@@ -20,7 +22,7 @@ export function readCabinetEntry(): CabinetEntry | null {
   try {
     const entry = sessionStorage.getItem(layoutBootKey);
     sessionStorage.removeItem(layoutBootKey);
-    return entry === 'mint' || entry === 'contract' ? entry : null;
+    return entry !== null && entries.includes(entry) ? (entry as CabinetEntry) : null;
   } catch {
     return null;
   }

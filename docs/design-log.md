@@ -6,6 +6,16 @@ two disagree.
 
 ## 2026-12-09
 
+### The book asks first
+
+Play always opens the Euclid cover with one question: "Do you know how to PLÖNK?" No starts the first-time walkthrough (the guided drop, then Book II · The Mint). Yes offers three pages: PLÖNK (the New Game / Continue page), the Mint, and the Avante Carde Shoppe, plus Back to the question. Returning players are no longer sent straight to the Mint, and the `opening-book/v1` marker is no longer read or written. When the Mint lives on a different board, the board reload carries the chosen page (`mint-run`, `mint-shoppe`) through its boot entry.
+
+Book copy is short: one sentence or point per line. A word that names a colour-coded thing (blue, red, PLÖNK, Mint, Shoppe, brass, cash, mult) is printed bold in its ink, everywhere the book narrates.
+
+### Legible book type
+
+EB Garamond replaces Fraunces (display), Fondamento (the narration hand) and the blackletter titles throughout. Weights drop a step (bold 700–800 → 600, 600–650 → 500) and display type is set upright, not italic. Tutorial and run-guide running text is set in sentence case; the book's capitals with Ö stay on labels, tabs, buttons and running heads only. Page and dialog titles keep their full stop and the woodcut headpiece.
+
 ### Packs in the Shoppe (rules 0.48.0)
 
 The between-round Avante Carde Shoppe sells packs. Each reveals three cards and the player keeps one or skips.
@@ -23,7 +33,7 @@ Each card type prints in one of Byrne's inks: pegs red, relics blue, PLONKS yell
 
 ### Every dialog is a page of the Elements
 
-Pause, settings, records, the card index, how to play, the run chooser, confirmations and the Mint's upgrades print on the same leaf as the tutorial: cream paper, black ink, a woodcut headpiece, a double rule round the type area, and a blackletter title closed with a full stop. Primary actions are ink-filled; switches fill Byrne blue. Each tutorial plate opens like Book I, Prop. I in Byrne: headpiece, blackletter chapter title, small-caps book and plate lines, and the plate's statement in italic beside a woodcut initial. Each index section opens on a headpiece with its chapter title in blackletter. The Mint's seal-bought Peg Pack wears the run's Peg Pack wrapper.
+Pause, settings, records, the card index, how to play, the run chooser, confirmations and the Mint's upgrades print on the same leaf as the tutorial: cream paper, black ink, a woodcut headpiece, a double rule round the type area, and a title closed with a full stop. Primary actions are ink-filled; switches fill Byrne blue. Each tutorial plate opens like Book I, Prop. I in Byrne: headpiece, chapter title, small-caps book and plate lines, and the plate's statement in italic beside a woodcut initial. Each index section opens on a headpiece with its chapter title. The Mint's seal-bought Peg Pack wears the run's Peg Pack wrapper.
 
 ## 2026-12-07
 

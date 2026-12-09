@@ -116,7 +116,7 @@ import { bookInk } from '../ui/narration.ts';
 import { walkthroughDrop, walkthroughPegs, walkthroughPractice } from './walkthroughDrop.ts';
 import { buildItemDemo, buildPageDemo, type LiveDemoScene } from './cardDemos.ts';
 import { mountBoardZoom } from '../ui/boardZoom.ts';
-import { readJson, readText, writeText } from '../platform/storage.ts';
+import { readJson, writeText } from '../platform/storage.ts';
 import { awayBody, mountMint, type UpgradeId } from '../ui/mint.ts';
 import { confirm, createModalHost, type Modal } from '../ui/modal.ts';
 import { pegDetails, pegDestinations, pegStats } from '../ui/pegDetails.ts';
@@ -134,10 +134,8 @@ import {
 } from '../ui/screens.ts';
 import { mountScreenFlash } from '../ui/screenFlash.ts';
 import { tutorialBody, type TutorialBookHandle } from '../ui/tutorial.ts';
-import '@fontsource-variable/fraunces/full.css';
-import '@fontsource-variable/fraunces/full-italic.css';
-import '@fontsource/fondamento/latin-400-italic.css';
-import '@fontsource/unifrakturmaguntia/latin-400.css';
+import '@fontsource-variable/eb-garamond/wght.css';
+import '@fontsource-variable/eb-garamond/wght-italic.css';
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/archivo/wght-italic.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
@@ -215,7 +213,6 @@ import { placementNote } from './placementNote.ts';
 
 /** While the Mint is on screen, it saves the time this often, so a closed tab loses little. */
 const MINT_HEARTBEAT_S = 10;
-const OPENING_BOOK_KEY = 'opening-book/v1';
 
 const UPGRADE_COMMANDS = {
   slot: 'buySlot',
@@ -818,34 +815,11 @@ function main(): void {
     },
     onUpgrade: (id) => mintCommand({ type: UPGRADE_COMMANDS[id] }, 'buy'),
     onContract: () => openContracts(),
-    onSealShop: () => {
-      let modal: Modal | null = null;
-      const shop = sealShop(
-        () => mint.state(),
-        (cmd) => mintCommand(cmd, cmd.type === 'openPack' ? 'flip' : 'buy'),
-        (index, part) => {
-          modal?.close();
-          mintPendingPack = { index, part };
-          selectedSocket = null;
-          view.setHover([], null);
-          sound.cue('click');
-          render();
-        },
-        () => modal?.close(),
-      );
-      const timer = window.setInterval(shop.update, 1000);
-      modal = modals.open({
-        title: 'Book V · Avante Carde Shoppe',
-        fullPage: true,
-        body: shop.body,
-        onClose: () => window.clearInterval(timer),
-      });
-    },
+    onSealShop: () => openSealShop(),
   });
   document.getElementById('hud-top')!.append(mintView.top);
   bottom.append(mintView.bottom);
 
-  let playedThisSession = false;
   const stored = snapshotSaves();
   const menu = mountMenu(app, {
     onEnter: playFromTitle,
@@ -2253,6 +2227,30 @@ function main(): void {
     collectAway(practiceScore);
   }
 
+  function openSealShop(): void {
+    let modal: Modal | null = null;
+    const shop = sealShop(
+      () => mint.state(),
+      (cmd) => mintCommand(cmd, cmd.type === 'openPack' ? 'flip' : 'buy'),
+      (index, part) => {
+        modal?.close();
+        mintPendingPack = { index, part };
+        selectedSocket = null;
+        view.setHover([], null);
+        sound.cue('click');
+        render();
+      },
+      () => modal?.close(),
+    );
+    const timer = window.setInterval(shop.update, 1000);
+    modal = modals.open({
+      title: 'Book V · Avante Carde Shoppe',
+      fullPage: true,
+      body: shop.body,
+      onClose: () => window.clearInterval(timer),
+    });
+  }
+
   function openContracts(): void {
     sound.unlock();
     const saved = controller.savedRun();
@@ -2873,22 +2871,20 @@ function main(): void {
     director.reset();
   }
 
-  function playFromTitle(): void {
-    if (mode !== 'menu' || guide) return;
-    // Older saves predate the book marker.
-    const returning =
-      playedThisSession ||
-      readText(OPENING_BOOK_KEY) === '1' ||
-      mint.state().seenAt > 0 ||
-      controller.records().contracts > 0 ||
-      Boolean(controller.savedRun());
-    playedThisSession = true;
-    writeText(OPENING_BOOK_KEY, '1');
-    if (returning) enterMint();
-    else openRunGuide();
+  /** Enter the Mint, then open the page the cover answer chose. */
+  function arriveInMint(entry: CabinetEntry): void {
+    enterMint();
+    if (entry === 'mint-run') openContracts();
+    if (entry === 'mint-shoppe') openSealShop();
   }
 
-  function openRunGuide(): void {
+  function playFromTitle(): void {
+    if (mode !== 'menu' || guide) return;
+    openRunGuide(true);
+  }
+
+  /** The Euclid book. `ask` opens on the cover question instead of the lesson. */
+  function openRunGuide(ask = false): void {
     if (guide) return;
     generation++;
     skip();
@@ -2909,23 +2905,61 @@ function main(): void {
     );
     guide = page;
     render();
-    page.show(
-      'Welcome to PLÖNK!',
-      [
-        'Hey there! The goal is simple.\n\n',
-        { text: 'Score as many PLONKS as humanly possible.', bold: true },
-        '\n\nDrop a blue PLONK.',
-      ],
-      'Open book',
-      () =>
-        page.show(
-          'The drop',
-          [bookInk('blue', 'Blue falls'), '. Drop the PLONK and follow it to the first peg.'],
-          'Drop PLONK',
-          startExample,
-        ),
-    );
-    page.next.focus();
+    const lesson = () => {
+      page.show(
+        'Welcome to PLÖNK!',
+        [
+          'The goal is simple.\n',
+          { text: 'Score as many PLONKS as you can.', bold: true },
+          '\n\nDrop a blue PLONK.',
+        ],
+        'Open book',
+        () =>
+          page.show(
+            'The drop',
+            [bookInk('blue', 'Blue falls.'), '\nFollow it to the first peg.'],
+            'Drop PLONK',
+            startExample,
+          ),
+      );
+      page.next.focus();
+    };
+    const leaveTo = (entry: CabinetEntry) => {
+      closeRunGuide();
+      if (switchBoard(entry, mint.state().cabinetId)) return;
+      arriveInMint(entry);
+    };
+    const destinations = () =>
+      page.ask(
+        [
+          { text: 'Choose your page.', bold: true },
+          '\n\n',
+          bookInk('blue', 'PLÖNK'),
+          ': a run of rounds.\n',
+          bookInk('points', 'Mint'),
+          ': PLONKS drop while you’re away.\n',
+          bookInk('red', 'Shoppe'),
+          ': seals buy Peg Packs.',
+        ],
+        [
+          { label: 'PLÖNK', primary: true, onChoose: () => leaveTo('mint-run') },
+          { label: 'Mint', onChoose: () => leaveTo('mint') },
+          { label: 'Shoppe', onChoose: () => leaveTo('mint-shoppe') },
+          { label: 'Back', onChoose: question },
+        ],
+      );
+    function question(): void {
+      page.ask(
+        ['Do you know how to ', bookInk('blue', 'PLÖNK'), '?'],
+        [
+          { label: 'Yes', primary: true, onChoose: destinations },
+          { label: 'No', onChoose: lesson },
+        ],
+        true,
+      );
+    }
+    if (ask) question();
+    else lesson();
 
     function startExample(): void {
       const drop = walkthroughDrop();
@@ -2948,13 +2982,10 @@ function main(): void {
             page.show(
               bookInk('red', 'Red rises'),
               [
-                'See that flip? Blue went off the left edge and ',
-                bookInk('red', 'came back red'),
-                ' on the right. ',
-                bookInk('blue', 'Blue goes down'),
-                ', ',
-                bookInk('red', 'red goes up'),
-                '.',
+                'Off the left edge, back on the right.\n',
+                bookInk('blue', 'Blue goes down.'),
+                '\n',
+                bookInk('red', 'Red goes up.'),
               ],
               'Follow PLONK',
               advance,
@@ -2967,9 +2998,9 @@ function main(): void {
               page.show(
                 bookInk('blue', 'Blue scores PLONKS'),
                 [
-                  'See that bounce? A blue hit on a steel peg adds ',
+                  'Blue on steel adds ',
                   bookInk('blue', `${PLAIN_PEG.cobaltChips} PLONKS`),
-                  '. Now watch the left edge.',
+                  '.\nNow watch the left edge.',
                 ],
                 'Follow PLONK',
                 advance,
@@ -2978,11 +3009,9 @@ function main(): void {
               page.show(
                 bookInk('red', 'Red builds multi'),
                 [
-                  'Same steel, different face. ',
-                  bookInk('red', `Red adds ${formatMilli(PLAIN_PEG.vermilionMultMilli)}`),
-                  ' to your ',
-                  bookInk('red', 'multiplier'),
-                  '. Now watch the special pegs.',
+                  'Red on steel adds ',
+                  bookInk('red', `${formatMilli(PLAIN_PEG.vermilionMultMilli)} mult`),
+                  '.\nNow watch the special pegs.',
                 ],
                 'Next peg',
                 advance,
@@ -2998,9 +3027,9 @@ function main(): void {
               page.show(
                 bookInk('cash', PARTS.mint.name),
                 [
-                  'Each direct hit pays ',
+                  'Each hit pays ',
                   bookInk('cash', money(PARTS.mint.params.cash)),
-                  ' and adds ',
+                  '.\nIt also adds ',
                   bookInk('blue', `${PARTS.mint.params.chips} PLONKS`),
                   '.',
                 ],
@@ -3011,9 +3040,9 @@ function main(): void {
               page.show(
                 bookInk('red', PARTS.furnace.name),
                 [
-                  'The Furnace adds ',
+                  'Adds ',
                   bookInk('red', `${formatMilli(PARTS.furnace.params.multMilli)} mult`),
-                  '. See those nearby pegs light up? Red fired them too.',
+                  '.\nThe pegs beside it fire too.',
                 ],
                 'Catch PLONK',
                 advance,
@@ -3031,7 +3060,7 @@ function main(): void {
               bookInk('blue', `${score(result.chips)} PLONKS`),
               ' × ',
               bookInk('red', `${formatMilli(result.multMilli, 3)} mult`),
-              ', rounded. Mix Peg Parts, Relics, Motifs, and Avante Savants to push that score higher.',
+              '\n\nMix pegs, relics and motifs\nto push it higher.',
             ],
             'Try a drop',
             beginPractice,
@@ -3046,10 +3075,7 @@ function main(): void {
     playback.clearResting();
     director.reset();
     practice = walkthroughPractice();
-    guide.prompt(
-      'Your turn',
-      'Tap the bar to release your PLONK. Stop on +1 to launch from both ends at the same spot.',
-    );
+    guide.prompt('Your turn', 'Tap the bar to drop.\nStop on +1 to drop from both ends.');
     guide.rail.hidden = false;
     render();
     aim.element.hidden = false;
@@ -3082,7 +3108,7 @@ function main(): void {
     const zone = result.aim?.zone ?? null;
     page.prompt(
       zone === 'crit' ? 'Two PLONKS!' : 'PLONK away',
-      'Watch the catch. Then it’s on to the Mint.',
+      'Watch the catch.\nNext: the Mint.',
     );
     director.startDrop();
     haptics.launch(zone);
@@ -3327,7 +3353,7 @@ function main(): void {
 
   applySettings();
   showMenu();
-  if (boot === 'mint') enterMint();
+  if (boot === 'mint' || boot === 'mint-run' || boot === 'mint-shoppe') arriveInMint(boot);
   if (boot === 'contract') continueContract();
 }
 
