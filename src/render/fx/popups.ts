@@ -154,15 +154,35 @@ export function createPopups(prefs: Prefs): Popups {
     node.classList.add('is-leaving');
     window.setTimeout(() => node.remove(), 240);
   };
+  /** "Furnace Peg · 3-peg combo" → name and "×3"; "Echo ×2" → "Echo" and "×2". */
+  const splitCallout = (text: string): { name: string; tail: string; combo: boolean } => {
+    const combo = / · (\d+)-peg combo$/.exec(text);
+    if (combo) return { name: text.slice(0, combo.index), tail: `×${combo[1]}`, combo: true };
+    const times = / ×(\S+)$/.exec(text);
+    if (times) return { name: text.slice(0, times.index), tail: `×${times[1]}`, combo: false };
+    return { name: text, tail: '', combo: false };
+  };
+  const fillTag = (node: HTMLElement, text: string): void => {
+    const { name, tail, combo } = splitCallout(text);
+    const parts: HTMLElement[] = [span('', 'lane-mark'), span(name, 'lane-name')];
+    if (tail) {
+      const badge = span('', 'lane-tail');
+      if (combo) badge.append(span('Combo', 'lane-tail-word'));
+      badge.append(span(tail, 'lane-tail-num'));
+      parts.push(badge);
+    }
+    node.replaceChildren(...parts);
+    node.setAttribute('aria-label', text);
+  };
   const laneWord = (strip: HTMLElement, text: string, kind: string, colour?: string): void => {
     if (!prefs.popups) return;
     // The same callout again (a chain on one peg) bumps its tag rather than adding another.
+    const base = splitCallout(text).name;
     const live = [...strip.children].filter(
       (n): n is HTMLElement => n instanceof HTMLElement && !n.classList.contains('is-leaving'),
     );
-    let node = live.find((n) => n.dataset.base === text.split(/ · | ×/)[0]);
+    let node = live.find((n) => n.dataset.base === base);
     if (node) {
-      node.textContent = text;
       node.classList.remove('is-bumped');
       void node.offsetWidth;
       node.classList.add('is-bumped');
@@ -170,10 +190,10 @@ export function createPopups(prefs: Prefs): Popups {
       if (live.length >= LANE_MAX) leave(live[0]!);
       node = document.createElement('span');
       node.className = `lane-word ${kind}`;
-      node.dataset.base = text.split(/ · | ×/)[0];
-      node.textContent = text;
+      node.dataset.base = base;
       strip.append(node);
     }
+    fillTag(node, text);
     if (colour) node.style.setProperty('--chip-colour', colour);
     const tag = node;
     window.clearTimeout(laneTimers.get(tag));

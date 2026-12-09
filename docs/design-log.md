@@ -1145,3 +1145,9 @@ when the run HUD is not on screen (the Mint) every callout stays on the board as
 
 Once a PLONK leaves the drop track its chip drops out of the track, instead of standing still at
 the launch point for the whole drop. Screenshot: `docs/screenshots/23-combo-lane.png`.
+
+Each lane tag is a printed ribbon with notched ends: a lozenge and top and bottom rules in what
+fired (the part's own colour for a special peg, blue for seam words, gold for Crit, red for
+Nega), the name in small capitals on paper, and an ink badge for the count ("Combo ×3", "×2")
+that punches when a chain bumps it. A sheen crosses the ribbon as it lands. Screenshot:
+`docs/screenshots/24-combo-ribbons.png`.
