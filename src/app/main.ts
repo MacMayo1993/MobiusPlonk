@@ -731,6 +731,7 @@ function main(): void {
         : announcer.toast(el('span', 'item-description', `${relic.name}: ${relic.summary}`)),
     onRelics: openRelics,
   });
+  popups.setLane(hud.comboLane);
   const aim = mountAimBar(
     {
       onSelectChute: (i) => {

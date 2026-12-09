@@ -25,7 +25,22 @@ export interface Popups {
   /** The drop's total, struck large when the last chip lands. A negadisc's takes. */
   total(at: THREE.Vector3, amount: number, takes: boolean): void;
   clear(): void;
+  /**
+   * Print named callouts (special pegs, seam words, Savant lines, the meter's verdict) in this
+   * strip instead of over the board, while it is on screen. Null puts them back on the board.
+   */
+  setLane(lane: HTMLElement | null): void;
 }
+
+/** Callouts that name something; numbers and the Mint's brass stay on the board. */
+const LANE_KINDS: Record<string, string> = {
+  'popup-part': 'is-part',
+  'popup-cross': 'is-cross',
+  'popup-nega': 'is-nega',
+  'popup-crit': 'is-crit',
+};
+const LANE_MAX = 2;
+const LANE_MS = 1400;
 
 const MAX_LIVE = 28;
 const LIFETIME_MS = 1100;
@@ -131,6 +146,63 @@ export function createPopups(prefs: Prefs): Popups {
     return object;
   };
 
+  let lane: HTMLElement | null = null;
+  const laneTimers = new Map<HTMLElement, number>();
+  const leave = (node: HTMLElement): void => {
+    window.clearTimeout(laneTimers.get(node));
+    laneTimers.delete(node);
+    node.classList.add('is-leaving');
+    window.setTimeout(() => node.remove(), 240);
+  };
+  /** "Furnace Peg · 3-peg combo" → name and "×3"; "Echo ×2" → "Echo" and "×2". */
+  const splitCallout = (text: string): { name: string; tail: string; combo: boolean } => {
+    const combo = / · (\d+)-peg combo$/.exec(text);
+    if (combo) return { name: text.slice(0, combo.index), tail: `×${combo[1]}`, combo: true };
+    const times = / ×(\S+)$/.exec(text);
+    if (times) return { name: text.slice(0, times.index), tail: `×${times[1]}`, combo: false };
+    return { name: text, tail: '', combo: false };
+  };
+  const fillTag = (node: HTMLElement, text: string): void => {
+    const { name, tail, combo } = splitCallout(text);
+    const parts: HTMLElement[] = [span('', 'lane-mark'), span(name, 'lane-name')];
+    if (tail) {
+      const badge = span('', 'lane-tail');
+      if (combo) badge.append(span('Combo', 'lane-tail-word'));
+      badge.append(span(tail, 'lane-tail-num'));
+      parts.push(badge);
+    }
+    node.replaceChildren(...parts);
+    node.setAttribute('aria-label', text);
+  };
+  const laneWord = (strip: HTMLElement, text: string, kind: string, colour?: string): void => {
+    if (!prefs.popups) return;
+    // The same callout again (a chain on one peg) bumps its tag rather than adding another.
+    const base = splitCallout(text).name;
+    const live = [...strip.children].filter(
+      (n): n is HTMLElement => n instanceof HTMLElement && !n.classList.contains('is-leaving'),
+    );
+    let node = live.find((n) => n.dataset.base === base);
+    if (node) {
+      node.classList.remove('is-bumped');
+      void node.offsetWidth;
+      node.classList.add('is-bumped');
+    } else {
+      if (live.length >= LANE_MAX) leave(live[0]!);
+      node = document.createElement('span');
+      node.className = `lane-word ${kind}`;
+      node.dataset.base = base;
+      strip.append(node);
+    }
+    fillTag(node, text);
+    if (colour) node.style.setProperty('--chip-colour', colour);
+    const tag = node;
+    window.clearTimeout(laneTimers.get(tag));
+    laneTimers.set(
+      tag,
+      window.setTimeout(() => leave(tag), LANE_MS),
+    );
+  };
+
   const span = (text: string, className: string): HTMLSpanElement => {
     const node = document.createElement('span');
     node.className = className;
@@ -218,6 +290,11 @@ export function createPopups(prefs: Prefs): Popups {
       if (object) stampLabels.set(object, { key, reward, lane, hits: 1, label });
     },
     word(at, text, className, colour) {
+      const kind = LANE_KINDS[className];
+      if (kind && lane?.isConnected && lane.offsetParent !== null) {
+        laneWord(lane, text, kind, colour);
+        return;
+      }
       add(
         at,
         (node) => {
@@ -243,6 +320,13 @@ export function createPopups(prefs: Prefs): Popups {
     },
     clear() {
       for (const object of live.keys()) remove(object);
+      for (const timer of laneTimers.values()) window.clearTimeout(timer);
+      laneTimers.clear();
+      lane?.replaceChildren();
+    },
+    setLane(next) {
+      lane?.replaceChildren();
+      lane = next;
     },
   };
 }

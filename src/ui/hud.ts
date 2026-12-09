@@ -51,6 +51,8 @@ export interface HudHandlers {
 export interface Hud {
   /** Container directly beneath the Chips × Mult = Payout row for the Contract drop bar. */
   readonly dropSlot: HTMLElement;
+  /** The strip under the drop track where named board callouts print. */
+  readonly comboLane: HTMLElement;
   update(model: HudModel): void;
   updateCounters(model: Pick<HudModel, 'cash' | 'tally' | 'nega'>): void;
   /** Play the combined A+B+D Crit (+1) burst across the Glass Bridge and Drop bar. */
@@ -140,7 +142,10 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   fxCanvas.setAttribute('aria-hidden', 'true');
 
   const bridge = el('div', 'hud-bridge');
-  bridge.append(head, dropSlot, fxCanvas);
+  // Named callouts from the board print here, under the drop track (see Popups.setLane).
+  const comboLane = el('div', 'combo-lane');
+  comboLane.setAttribute('aria-hidden', 'true');
+  bridge.append(head, dropSlot, fxCanvas, comboLane);
 
   // The live line: what just scored, then after the drop the top of its receipt.
   const source = el('div', 'tally-source');
@@ -390,6 +395,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
 
   return {
     dropSlot,
+    comboLane,
     updateCounters,
     playCrit() {
       // D1: Kinetic bridge punch + sequential golden highlight wave through Chips × Mult = Payout

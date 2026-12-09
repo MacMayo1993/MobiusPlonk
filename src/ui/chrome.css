@@ -357,3 +357,168 @@
 #app :is(.hud-quota-ink, .hud-quota-text, .hud-cash) {
   text-shadow: none;
 }
+
+/* Once a PLONK leaves the drop track it is on the board: its chip drops out of the track instead
+   of standing still at the launch point for the whole drop. */
+#app[data-screen='game'][data-phase] .hud-bridge .meter.is-skip .meter-marker {
+  opacity: 0;
+  transform: translate(-50%, 10%) scale(0.55);
+  transition:
+    opacity 0.22s var(--ease-out),
+    transform 0.22s var(--ease-out);
+}
+
+/* The combo lane: named callouts (a special peg's placard, Echo, Warp, Split, a Savant's line)
+   print in a strip between the drop track and the board instead of over the pegs, so a chain
+   with several PLONKS in play leaves the board to the PLONKS. The peg keeps its rings and sparks. */
+#app .combo-lane {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  width: min(calc(100% - 12px), 30rem);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+/* Each tag is a printed ribbon: notched ends, a coloured lozenge for what fired, the name in
+   small capitals, and an ink badge for the count. A special peg's tag takes its part colour on
+   the rules and the lozenge; the paper stays paper so the name always reads. */
+#app .lane-word {
+  --tag-colour: var(--byrne-blue, #1f4f9e);
+  --notch: 8px;
+  position: relative;
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 62%;
+  height: 30px;
+  padding: 0 calc(var(--notch) + 7px);
+  color: var(--chrome-ink);
+  background:
+    linear-gradient(var(--tag-colour), var(--tag-colour)) top / 100% 3px no-repeat,
+    linear-gradient(var(--tag-colour), var(--tag-colour)) bottom / 100% 3px no-repeat,
+    linear-gradient(180deg, #fffdf6 0%, var(--chrome-paper-2) 55%, #efe4c8 100%);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    calc(100% - var(--notch)) 50%,
+    100% 100%,
+    0 100%,
+    var(--notch) 50%
+  );
+  filter: drop-shadow(0 2px 0 rgb(38 33 27 / 0.55)) drop-shadow(0 4px 8px rgb(38 33 27 / 0.25));
+  animation: lane-in 0.42s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+/* A sheen crosses the ribbon as it lands. */
+#app .lane-word::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    rgb(255 255 255 / 0.75) 50%,
+    transparent 65%
+  );
+  transform: translateX(-120%);
+  animation: lane-sheen 0.7s 0.12s ease-out both;
+  pointer-events: none;
+}
+#app .lane-mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: var(--tag-colour);
+  border: 1.5px solid var(--chrome-ink);
+  transform: rotate(45deg);
+}
+#app .lane-name {
+  min-width: 0;
+  overflow: hidden;
+  font: 700 clamp(0.74rem, 3.3vw, 0.95rem) / 1 var(--display);
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#app .lane-tail {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 3px 7px 4px;
+  color: var(--chrome-paper-2);
+  background: var(--chrome-ink);
+  border-radius: 2px;
+  box-shadow: inset 0 -2px 0 var(--tag-colour);
+}
+#app .lane-tail-word {
+  font: 600 0.58rem / 1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+#app .lane-tail-num {
+  font: 700 0.95rem / 1 var(--display);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+#app .lane-word.is-part {
+  --tag-colour: var(--chip-colour, #e7a62c);
+}
+#app .lane-word.is-cross {
+  --tag-colour: var(--byrne-blue, #1f4f9e);
+}
+#app .lane-word.is-crit {
+  --tag-colour: #dfa83d;
+}
+#app .lane-word.is-nega {
+  --tag-colour: var(--byrne-red, #c8341f);
+}
+#app .lane-word.is-leaving {
+  position: absolute;
+  animation: lane-out 0.24s ease-in forwards;
+}
+#app .lane-word.is-bumped {
+  animation: lane-bump 0.34s var(--ease-out);
+}
+#app .lane-word.is-bumped .lane-tail {
+  animation: lane-count 0.34s var(--ease-out);
+}
+@keyframes lane-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.7);
+  }
+  60% {
+    opacity: 1;
+  }
+}
+@keyframes lane-sheen {
+  to {
+    transform: translateX(120%);
+  }
+}
+@keyframes lane-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.85);
+  }
+}
+@keyframes lane-bump {
+  35% {
+    transform: scale(1.1);
+  }
+}
+@keyframes lane-count {
+  35% {
+    transform: scale(1.35) rotate(-4deg);
+  }
+}
+:root[data-motion='reduced'] #app :is(.lane-word, .lane-word::after, .lane-tail) {
+  animation: none;
+}
