@@ -10,7 +10,7 @@ import {
 } from '../meta/mint.ts';
 import { button, el } from './dom.ts';
 import { tutorialLettering } from './narration.ts';
-import { packArt } from './packArt.ts';
+import { PACK_LABEL, packArt } from './packArt.ts';
 import { itemArt } from './workshopArt.ts';
 
 /** Attach subtle 3D gallery-card tilt and specular glint tracking on pointer hover. */
@@ -192,7 +192,7 @@ export function sealShop(
   const packCrest = el('span', 'booster-crest');
   packCrest.setAttribute('aria-hidden', 'true');
   packCrest.append(packArt('peg'));
-  const packTitle = el('strong', 'booster-title', 'Peg Pack');
+  const packTitle = el('strong', 'booster-title', PACK_LABEL.peg);
   const packSub = el(
     'span',
     'booster-sub item-description',

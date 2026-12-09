@@ -26,6 +26,15 @@ The first shelf price is unchanged. Each completed paid purchase adds $8 to subs
 - Presentation only: the stop is a playback speed, so outcomes for a seed are unchanged. The Mint's
   calm staging and reduced motion skip the stop and particles.
 
+### Packs look like sealed foil; cards print on card stock
+
+- Pack wrappers gain ribbed foil crimps, pillow shading, a diagonal gloss, crease lines and a fine
+  grain, so they read as sealed packets rather than flat plates.
+- A pack is labelled by its kind alone, set large: PEG, RELIC, PLÖNK (Mint: Peg). Screen readers
+  still hear the full pack name.
+- Card faces carry a paper grain, a linen weave and a soft print sheen over the type colour; the
+  arch interior and the Mint reveal cards get a lighter grain on their paper.
+
 ### PLÖNK on the cover starts a new game; special pegs arrive last
 
 Choosing PLÖNK on the opening cover starts a fresh game straight away (asking first if it would replace a saved one), instead of going through the Mint. A new game opens on the plain board; once the round banner clears, each special peg pops into its socket in order with a flash and a placing click (1.6 s, then 0.35 s apart). A board reload carries this through the `contract-new` boot entry. Launching completes the reveal first, so a drop is never simulated against a special peg still drawn as plain. For a first-time player the Field Guide opens first and the reveal starts when it closes; if the Guide is opened mid-reveal, the reveal waits while it owns the board. The three cover destinations are large touch tiles (PLÖNK red, Mint blue, Shoppe yellow), each with a Byrne mark and a line on what it is.
