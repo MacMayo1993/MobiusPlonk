@@ -687,7 +687,7 @@
   visibility: hidden !important;
   animation: none !important;
 }
-.pack-reveal {
+.shop-leaf .pack-reveal {
   position: absolute;
   inset: clamp(9px, 2.6vmin, 20px);
   z-index: 6;
@@ -696,10 +696,10 @@
   gap: 2cqh;
   align-items: center;
 }
-.pack-reveal[hidden] {
+.shop-leaf .pack-reveal[hidden] {
   display: none;
 }
-.pack-reveal-head {
+.shop-leaf .pack-reveal-head {
   display: grid;
   justify-items: center;
   gap: 0.6cqh;
@@ -707,28 +707,28 @@
   border-bottom: 3px double #9b8061;
   text-align: center;
 }
-.pack-reveal-plate {
+.shop-leaf .pack-reveal-plate {
   font: 500 clamp(10px, 3cqw, 16px) / 1 var(--display);
   letter-spacing: 0.18em;
 }
-.pack-reveal[data-pack='peg'] .pack-reveal-plate {
+.shop-leaf .pack-reveal[data-pack='peg'] .pack-reveal-plate {
   color: var(--byrne-red);
 }
-.pack-reveal[data-pack='relic'] .pack-reveal-plate {
+.shop-leaf .pack-reveal[data-pack='relic'] .pack-reveal-plate {
   color: var(--byrne-blue);
 }
-.pack-reveal[data-pack='plonk'] .pack-reveal-plate {
+.shop-leaf .pack-reveal[data-pack='plonk'] .pack-reveal-plate {
   color: #9a6510;
 }
-.pack-reveal h2 {
+.shop-leaf .pack-reveal h2 {
   margin: 0;
   font: 500 clamp(20px, 8cqw, 44px) / 1 var(--display);
 }
-.pack-reveal-note {
+.shop-leaf .pack-reveal-note {
   margin: 0;
   font: 500 clamp(11px, 3.2cqw, 17px) / 1.2 var(--display);
 }
-.pack-reveal-cards {
+.shop-leaf .pack-reveal-cards {
   height: 100%;
   max-height: 40cqh;
   display: grid;
@@ -736,7 +736,7 @@
   gap: 2.5cqw;
   align-items: center;
 }
-.pack-reveal-cards .leaf-offer {
+.shop-leaf .pack-reveal-cards .leaf-offer {
   width: 100%;
   height: auto;
   max-height: 100%;
@@ -746,7 +746,7 @@
     translateY(calc(var(--fan, 0) * var(--fan, 0) * 6px));
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion='reduced']) .pack-reveal-cards .leaf-offer {
+  :root:not([data-motion='reduced']) .shop-leaf .pack-reveal-cards .leaf-offer {
     animation: pack-deal 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
     animation-delay: calc(var(--deal, 0) * 110ms);
   }
@@ -757,13 +757,13 @@
     transform: translateY(40%) rotate(0deg) scale(0.7);
   }
 }
-.pack-skip {
+.shop-leaf .pack-skip {
   justify-self: center;
   min-width: 40%;
   min-height: 44px;
 }
 
-.pack-reveal-cards .leaf-frame .card .card-name {
+.shop-leaf .pack-reveal-cards .leaf-frame .card .card-name {
   font-size: clamp(9px, 10cqw, 16px);
   overflow-wrap: normal;
   hyphens: auto;

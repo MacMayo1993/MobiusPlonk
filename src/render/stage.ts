@@ -88,6 +88,8 @@ export interface Stage {
   focusResultPage(open: boolean): void;
   /** Switch the painted surrealist backdrop & paired directional lighting for the active level. */
   setBackdrop(mode: 'menu' | 'mint' | 'game', round?: number): void;
+  /** Extra camera magnification on top of the fit (1 = fit; the title screen uses more). */
+  setFrameScale(factor: number): void;
   dispose(): void;
 }
 
@@ -197,6 +199,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   let headroom = 0;
   let topAligned = false;
   let scale = 1;
+  let frameScale = 1;
   let panX = 0;
   let panY = 0;
   let boardPx = 1;
@@ -216,7 +219,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     const boardHeightPx = (boardPx * options.fitHeight) / options.fitWidth;
     const pageZoom = Math.min(width / boardPx, height / boardHeightPx) * 0.96;
     const fitScale = roomyBoard.matches || document.fullscreenElement ? 0.93 : 1;
-    camera.zoom = THREE.MathUtils.lerp(scale * fitScale, pageZoom, pageFocus);
+    camera.zoom = THREE.MathUtils.lerp(scale * fitScale * frameScale, pageZoom, pageFocus);
     camera.setViewOffset(
       fullWidth,
       fullHeight,
@@ -364,6 +367,11 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     focusResultPage(open) {
       pageOpenedAt = open ? performance.now() : null;
       pageFocus = open && options.prefs.reducedMotion ? 1 : 0;
+      projectView();
+    },
+    setFrameScale(factor) {
+      if (factor === frameScale) return;
+      frameScale = factor;
       projectView();
     },
     setBoardView(nextScale, nextX, nextY) {

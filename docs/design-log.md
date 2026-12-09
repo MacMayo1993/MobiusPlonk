@@ -6,6 +6,10 @@ two disagree.
 
 ## 2026-12-09
 
+### Avante Garde Carde Shoppe; legible Mint pack reveal
+
+The between-rounds shop is titled the Avante Garde Carde Shoppe; the Mint's seal shop keeps its name. The Mint Shoppe's Peg Pack reveal now takes the whole folio (the masthead and exhibition hide while it is open) and prints each curio as a full-width paper card in book ink: art, rarity pill, name, the summary in sentence case, then a full-width Place on board. The workshop's reveal styles are scoped to `.shop-leaf` so they no longer leak into the Mint. The title-screen cabinet is drawn 7% larger than its Mint-style fit (`TITLE_BOARD_SCALE`).
+
 ### Title screen in the Mint's window
 
 The title screen uses the Mint's bright window backdrop and the Mint's framing (sky above and below the cabinet) instead of a random round backdrop filling the screen edge to edge. Rounds keep their own backdrops.

@@ -163,7 +163,7 @@ export function buildTutorialPages(): readonly BookPage[] {
         `Each round has three stages: ${STAGES[1].name} (${STAGES[1].drops} drops), ${STAGES[2].name} (${STAGES[2].drops} drops), and ${STAGES[3].name} (${STAGES[3].drops} drops).\n\n`,
         'Unused drops pay bonus ',
         bookInk('cash', 'cash'),
-        '. Clear Closing to open the Avante Carde Shoppe.\n\n',
+        '. Clear Closing to open the Avante Garde Carde Shoppe.\n\n',
         `Beat all ${ROUNDS.length} rounds to win the Contract and unlock Endless.`,
       ],
       actionLabel: 'Play it',

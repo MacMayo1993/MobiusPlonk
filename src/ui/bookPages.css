@@ -613,3 +613,134 @@
 .byrne-booster .booster-price {
   top: calc(100% + 4px);
 }
+
+/* Mint Shoppe pack reveal: the folio shows only the three curios, one per row, in book ink. */
+.mint-shop-folio.is-revealing > :not(.pack-reveal) {
+  display: none;
+}
+.mint-shop-folio .pack-reveal {
+  gap: 14px;
+  padding: 4px 2px 12px;
+}
+.mint-shop-folio .pack-reveal-head {
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 3px double #9b8061;
+}
+.mint-shop-folio .avant-reveal-kicker {
+  font: 500 0.8rem/1 var(--display);
+  letter-spacing: 0.18em;
+  color: var(--byrne-red);
+  text-shadow: none;
+}
+.mint-shop-folio .pack-reveal-title {
+  font-size: clamp(1.5rem, 6.4vw, 2rem);
+  color: var(--byrne-black);
+  text-shadow: none;
+}
+.mint-shop-folio .pack-reveal-sub {
+  font-size: 0.95rem;
+  color: #5b4f3f;
+  text-shadow: none;
+}
+.mint-shop-folio .pack-cards {
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+.mint-shop-folio .pack-card {
+  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto;
+  align-items: center;
+  justify-items: start;
+  gap: 6px 14px;
+  padding: 14px 14px 14px 12px;
+  text-align: left;
+  color: var(--byrne-black);
+  background: #f8f1df;
+  border: 1.5px solid var(--byrne-red);
+  border-left-width: 8px;
+  border-radius: 10px;
+  box-shadow: 0 2px 0 rgb(60 44 26 / 0.18);
+}
+.mint-shop-folio .pack-card.is-uncommon {
+  border-color: var(--gem-uncommon);
+}
+.mint-shop-folio .pack-card.is-rare {
+  border-color: var(--gem-rare);
+}
+.mint-shop-folio .pack-card.is-epic {
+  border-color: var(--gem-epic);
+}
+.mint-shop-folio .pack-card.is-legendary {
+  border-color: var(--gem-legendary);
+}
+.mint-shop-folio .pack-card::before,
+.mint-shop-folio .pack-card::after {
+  display: none;
+}
+.mint-shop-folio .pack-rarity {
+  grid-column: 2;
+  grid-row: 1;
+}
+.mint-shop-folio .pack-card-art {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  align-self: start;
+  width: 64px;
+  height: 72px;
+}
+.mint-shop-folio .pack-card-art svg {
+  width: 44px;
+  height: 44px;
+}
+.mint-shop-folio .pack-card-name {
+  grid-column: 2;
+  grid-row: 2;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--byrne-black);
+  text-shadow: none;
+}
+.mint-shop-folio .pack-card-summary {
+  grid-column: 2;
+  grid-row: 3;
+  font: 400 1rem/1.4 var(--display);
+  text-transform: none;
+  letter-spacing: normal;
+  color: #3d342a;
+  text-shadow: none;
+}
+.mint-shop-folio .pack-card-pick {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  justify-self: stretch;
+  min-height: 46px;
+  font-size: 1rem;
+}
+.mint-shop-folio .pack-skip {
+  justify-self: center;
+  min-width: 60%;
+  min-height: 46px;
+}
+/* The thick left rule is the type colour (Peg red); the outline carries the rarity. */
+.mint-shop-folio .pack-card[class] {
+  border-left-color: var(--byrne-red);
+}
+.mint-shop-folio .pack-rarity {
+  color: #fff;
+  background: var(--gem-common);
+  border-color: transparent;
+  text-shadow: none;
+}
+.mint-shop-folio .pack-rarity.is-uncommon {
+  background: var(--gem-uncommon);
+}
+.mint-shop-folio .pack-rarity.is-rare {
+  background: var(--gem-rare);
+}
+.mint-shop-folio .pack-rarity.is-epic {
+  background: var(--gem-epic);
+}
+.mint-shop-folio .pack-rarity.is-legendary {
+  background: var(--gem-legendary);
+}
