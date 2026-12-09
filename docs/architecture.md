@@ -107,7 +107,7 @@ All gameplay randomness comes from streams derived from the Contract seed and a 
 | aim         | `(seed, 'aim', round, dropIndex)`       | The drop meter's crit notch and red zones             |
 | hazards     | `(seed, 'hazards', round)`              | Which hazards the house plants, and where             |
 | practice    | `(seed, 'practice', round, shotIndex)`  | Free practice shots and placement previews (GDD §3)   |
-| draft       | `(seed, 'draft', round[, rerolls])`     | The free Peg Pack's three pegs (rerolls > 0 restock)  |
+| draft       | `(seed, 'draft', round[, rerolls])`     | Three free-pack choices (reroll until claimed)        |
 | shop        | `(seed, 'shop', round, rerollIndex)`    | Shop stock and rerolls                                |
 | pack        | `(seed, 'pack', kind, round, rerolls)`  | The three cards a Relic or PLONK Pack reveals         |
 | calibration | `(blueprintHash, 'calibration', trial)` | Night Mint's 24 trials                                |

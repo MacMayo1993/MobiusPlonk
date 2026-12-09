@@ -188,7 +188,10 @@ describe('saved cabinet recovery', () => {
     const reload = createController(createMintController(() => 8));
     expect(reload.resume()).toEqual(delivered);
     expect(() => reload.deliver(pick)).toThrow();
-    expect(canTradeDraft(reload.dispatch({ type: 'reroll' }).state)).toBe(false);
+    const reroll = reload.dispatch({ type: 'reroll' });
+    expect(reroll.rejected).toBeUndefined();
+    expect(canTradeDraft(reroll.state)).toBe(false);
+    expect(reload.dispatch({ type: 'pickDraft', index: 0 }).rejected).toBeDefined();
   });
 
   it('preserves anchored charges, blocks reusing a moved opening copy, and allows a separate copy of the same design', () => {

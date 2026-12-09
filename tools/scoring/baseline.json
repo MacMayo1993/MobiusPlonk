@@ -1,10 +1,10 @@
 {
-  "rules": "0.51.0",
+  "rules": "0.52.0",
   "fixtures": [
     {
       "loadout": "fresh",
       "seed": 5,
-      "save": "00d15b732909e1896916a582d20e572924dd5bd4993e24cafc61921172969ede",
+      "save": "862ed82bf4842480b453a0853032c62677596ab0b59984a6b36253427ad13290",
       "drops": [
         {
           "at": 669,
@@ -39,7 +39,7 @@
     {
       "loadout": "midgame",
       "seed": 21,
-      "save": "e45bf9a460ab5602775de907b962c126577b7a05d2adef708d4e146907fa7b01",
+      "save": "51245c14c89004f97b174aea2a4aa0c63b450e0fff10e83462868fd2decef0c1",
       "drops": [
         {
           "at": 369,
@@ -74,7 +74,7 @@
     {
       "loadout": "mint",
       "seed": 48,
-      "save": "9965f42596110cbafb28eb8baa0c699600293c129311e268f6fd2f1ef30d8a5a",
+      "save": "cae692b3b183cc4eb303b1f7c40d4eaafc68f735d72e3599e682c896bddb11cd",
       "drops": [
         {
           "at": 807,
@@ -95,7 +95,7 @@
     {
       "loadout": "stack",
       "seed": 77,
-      "save": "dabe634d6e002822c0c3ef514c191fc6e5347ddcc2b519844c5c23f914222af4",
+      "save": "43f26902ab0ab129da5f432760345e38c322a60e0d44855eb51a12845558f912",
       "drops": [
         {
           "at": 866,
@@ -130,7 +130,7 @@
     {
       "loadout": "stack",
       "seed": 1027,
-      "save": "ae35e61397c1971880aaf280bdd082f414166d2b729368e1c1136277d18dd3e8",
+      "save": "8ac71650209c37df6abca485d9b62903d81b6e7394f30f860d77c8a1fab6a415",
       "drops": [
         {
           "at": 705,

@@ -517,8 +517,8 @@ describe('drop meter', () => {
 });
 
 describe('workshop', () => {
-  it('places a drafted part for free and only once', () => {
-    const s = clearedRoundOne();
+  it('keeps a claimed free peg pack spent across rerolls and a reload', () => {
+    const s = { ...clearedRoundOne(), cash: 40 };
     const picked = run(s, { type: 'pickDraft', index: 0 });
     expect(picked.phase).toBe('placing');
     const empty = buildPegs(STARTER_CABINET).find(
@@ -528,7 +528,16 @@ describe('workshop', () => {
     expect(placed.phase).toBe('workshop');
     expect(placed.cash).toBe(s.cash);
     expect(placed.workshop!.draftTaken).toBe(true);
-    expect(step(placed, { type: 'pickDraft', index: 1 }).rejected).toBeDefined();
+    const rerolled = run(placed, { type: 'reroll' }, { type: 'reroll' });
+    const resumed = decodeRun(encodeRun(rerolled))!;
+    expect(resumed.workshop!.draftTaken).toBe(true);
+    expect(step(resumed, { type: 'pickDraft', index: 1 }).rejected).toBeDefined();
+    expect(resumed.placements).toEqual(placed.placements);
+    expect(step(resumed, { type: 'undo' }).rejected).toBeDefined();
+    const nextRound = run(resumed, { type: 'leaveWorkshop' });
+    const nextShop = run({ ...nextRound, stage: 3, roundScore: 1_000_000 }, plain(nextRound));
+    expect(nextShop.phase).toBe('workshop');
+    expect(run(nextShop, { type: 'pickDraft', index: 0 }).phase).toBe('placing');
   });
 
   it('charges for a shop part only when it is placed, and cancelling costs nothing', () => {
@@ -551,9 +560,10 @@ describe('workshop', () => {
     const rerolled = run(bought, { type: 'reroll' });
     expect(rerolled.cash).toBe(bought.cash - ECONOMY.rerollCost);
     expect(rerolled.workshop!.shopRelics).not.toContain(relic);
-    // The free Peg Pack restocks with every reroll.
+    // An unclaimed pack can still be rerolled before picking.
     expect(rerolled.workshop!.draft).not.toEqual(s.workshop!.draft);
     expect(rerolled.workshop!.draftTaken).toBe(false);
+    expect(run(rerolled, { type: 'pickDraft', index: 0 }).phase).toBe('placing');
     const rerolledAgain = run(rerolled, { type: 'reroll' });
     expect(rerolledAgain.cash).toBe(rerolled.cash - (ECONOMY.rerollCost + 1));
     expect(step({ ...rerolled, cash: 3 }, { type: 'reroll' }).rejected).toBeDefined();

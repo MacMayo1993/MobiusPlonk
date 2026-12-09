@@ -169,7 +169,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       action: [
         'Open your ',
         bookInk('cash', 'free Peg Pack'),
-        ' and keep one peg. Buy as many packs and cards as your cash allows.\nA reroll brings a new free Peg Pack.',
+        ' and keep one peg. Buy as many packs and cards as your cash allows.\nYou get one free pick per visit. Reroll before picking to see different pegs.',
       ],
     },
 

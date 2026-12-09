@@ -6,6 +6,10 @@ two disagree.
 
 ## 2026-12-09
 
+### One free Peg Pack per workshop (rules 0.52.0)
+
+Rerolls can change the three offers until the player keeps a peg. Taking a peg or trading the pack for a Mint delivery spends the free pick for that visit. The next workshop grants a fresh pick.
+
 ### The colour table
 
 One meaning per ink, recorded at the top of `src/ui/bookPages.css`:
