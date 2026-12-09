@@ -134,16 +134,17 @@ export function shopPartPrice(part: PartId, stamp?: StampId): number {
 }
 
 /** Price of any unified ShopOffer. */
-export function shopOfferPrice(offer: ShopOffer): number {
+export function shopOfferPrice(offer: ShopOffer, purchases = 0): number {
+  const markup = purchases * ECONOMY.shelfMarkupPerPurchase;
   switch (offer.kind) {
     case 'part':
-      return shopPartPrice(offer.part, offer.stamp);
+      return markup + shopPartPrice(offer.part, offer.stamp);
     case 'relic':
-      return RELICS[offer.relic].price;
+      return markup + RELICS[offer.relic].price;
     case 'disc':
-      return DISCS[offer.disc].price;
+      return markup + DISCS[offer.disc].price;
     case 'stamp':
-      return STAMPS[offer.stamp].price;
+      return markup + STAMPS[offer.stamp].price;
   }
 }
 

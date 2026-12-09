@@ -107,6 +107,7 @@ export function stageQuota(base: number, round: number, stage?: Stage, extraSock
 export const ECONOMY = {
   dropsPerRound: 5,
   startingCash: 4,
+  shelfMarkupPerPurchase: 8,
   maxSealsPerClear: 6,
   /** Workshop pay on clearing a round: this, plus `cashPerUnusedDrop` for each drop left. */
   clearCash: 4,

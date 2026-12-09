@@ -4,7 +4,10 @@ export default defineConfig({
   base: './',
   build: {
     target: 'es2023',
-    // three.js alone is ~550 kB minified (~140 kB gzipped); the game adds about 170 kB.
+    // Keep the rendering library cacheable independently of game updates.
+    rolldownOptions: {
+      output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules\/three\// }] } },
+    },
     chunkSizeWarningLimit: 800,
   },
   server: {

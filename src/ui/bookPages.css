@@ -600,13 +600,17 @@
   border-radius: 2px;
 }
 .byrne-booster .booster-title {
-  top: 69%;
+  top: 66%;
   color: var(--byrne-paper);
-  font-size: 1.05rem;
-  letter-spacing: 0.08em;
+  font-size: 1.9rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-shadow:
+    0 0.6px 0 rgb(255 255 255 / 0.28),
+    0 -0.6px 0 rgb(0 0 0 / 0.25);
 }
 .byrne-booster .booster-sub {
-  top: 81%;
+  top: 82.5%;
   color: var(--byrne-paper);
   font: 500 0.68rem / 1 var(--display);
 }
@@ -656,7 +660,9 @@
   padding: 14px 14px 14px 12px;
   text-align: left;
   color: var(--byrne-black);
-  background: #f8f1df;
+  background:
+    var(--card-grain-light) 0 0 / 120px 120px,
+    #f8f1df;
   border: 1.5px solid var(--byrne-red);
   border-left-width: 8px;
   border-radius: 10px;

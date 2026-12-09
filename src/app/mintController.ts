@@ -6,7 +6,7 @@ import {
   type MintState,
   type MintStepResult,
 } from '../meta/mint.ts';
-import { readText, writeText } from '../platform/storage.ts';
+import { readText, writeText, writeChargedStart } from '../platform/storage.ts';
 import { MINT_SAVE_KEY as SAVE_KEY } from './saveRecovery.ts';
 
 /**
@@ -16,6 +16,8 @@ import { MINT_SAVE_KEY as SAVE_KEY } from './saveRecovery.ts';
 export interface MintController {
   /** The committed Mint (ahead of the screen while chips are in the air). */
   state(): MintState;
+  refresh(): string | undefined;
+  startCharged(run: string, expectedRun: string | null): boolean;
   dispatch(command: MintCommand): MintStepResult;
 }
 
@@ -30,27 +32,39 @@ export function createMintController(newSeed: () => number, persistOnOpen = true
   };
   if (persistOnOpen && !savedText) persist();
 
+  function refresh(): string | undefined {
+    // Another open Mint may have spent brass or received a Contract payout.
+    const latest = readText(SAVE_KEY);
+    if (latest) {
+      if (latest === savedText && !loadedAtOpen && latest === openedText)
+        return 'The saved Mint could not be read. Nothing was changed.';
+      const loaded = latest === savedText ? null : decodeMint(latest);
+      if ((latest !== savedText && !loaded) || (loaded && loaded.cabinetId !== current.cabinetId))
+        return 'The saved Mint changed. Reload before playing.';
+      if (loaded) {
+        current = loaded;
+        savedText = latest;
+      }
+    } else if (savedText !== null) {
+      return 'The saved Mint changed. Reload before playing.';
+    }
+    return undefined;
+  }
+
   return {
     state: () => current,
+    refresh,
+    startCharged(run, expectedRun) {
+      const next = mintStep(current, { type: 'consumeRunCharges' }).state;
+      const text = encodeMint(next);
+      if (!writeChargedStart(text, run, savedText, expectedRun)) return false;
+      savedText = text;
+      current = next;
+      return true;
+    },
     dispatch(command) {
-      // Another open Mint may have spent brass or received a Contract payout.
-      const latest = readText(SAVE_KEY);
-      if (latest) {
-        if (latest === savedText && !loadedAtOpen && latest === openedText)
-          return {
-            state: current,
-            rejected: 'The saved Mint could not be read. Nothing was changed.',
-          };
-        const loaded = latest === savedText ? null : decodeMint(latest);
-        if ((latest !== savedText && !loaded) || (loaded && loaded.cabinetId !== current.cabinetId))
-          return { state: current, rejected: 'The saved Mint changed. Reload before playing.' };
-        if (loaded) {
-          current = loaded;
-          savedText = latest;
-        }
-      } else if (savedText !== null) {
-        return { state: current, rejected: 'The saved Mint changed. Reload before playing.' };
-      }
+      const rejected = refresh();
+      if (rejected) return { state: current, rejected };
       const result = mintStep(current, command);
       if (result.rejected) return result;
       if (

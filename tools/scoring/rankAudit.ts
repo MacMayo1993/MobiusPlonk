@@ -95,6 +95,15 @@ for (const key of Object.keys(boards(first))) {
   }
   ratios.sort((a, b) => a - b);
   const percentile = (p: number) => Number(ratios[Math.ceil(p * count) - 1]!.toFixed(3));
+  if (process.argv.includes('--guard')) {
+    if (first !== 20001 || count !== 256)
+      throw Error('Balance guard requires the fixed 20001–20256 cohort.');
+    const ordinaryFloor = key === 'fresh' ? 240 : key === 'mint' ? [80, 55, 40][stage - 1]! : 0;
+    if (sectionClears < ordinaryFloor)
+      throw Error(`${key} stage ${stage}: only ${sectionClears} clears`);
+    if (key === 'maxStack' && (saturated > 1 || percentile(0.95) > [6000, 2500, 1500][stage - 1]!))
+      throw Error(`Max stack stage ${stage}: P95 ${percentile(0.95)}, ceiling hits ${saturated}`);
+  }
   console.log(
     JSON.stringify({
       key,

@@ -11,7 +11,7 @@ import {
   type PaidPackKind,
   type StampId,
 } from '../core/index.ts';
-import { packArt } from './packArt.ts';
+import { PACK_LABEL, packArt } from './packArt.ts';
 import { hasSavantProfile, itemArt, type WorkshopItem } from './workshopArt.ts';
 import type { ModalHost } from './modal.ts';
 import { savantProfile } from './savantProfile.ts';
@@ -94,6 +94,7 @@ export interface WorkshopModel {
   readonly shop: readonly (CardModel | null)[];
   readonly rerollCost: number;
   readonly picksLeft: number | null;
+  readonly risingPrices: boolean;
   readonly canReroll: boolean;
   readonly canUndo: boolean;
   readonly startLabel: string;
@@ -312,7 +313,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     );
     const wrapper = el('span', 'pack-wrapper');
     wrapper.append(packArt(pack.kind));
-    const title = el('span', 'pack-title', tutorialLettering(pack.name));
+    const title = el('span', 'pack-title', tutorialLettering(PACK_LABEL[pack.kind]));
     const keeps = el('span', 'pack-keeps', PACK_KEEPS[pack.kind]);
     wrapper.append(title, keeps);
     const oddsRow = el('span', 'pack-odds');
@@ -468,6 +469,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       packs.note.textContent = next.draftTaken ? 'Reroll for a new free Peg Pack' : 'Peg Pack free';
       shop.note.textContent = [
         `Gallery ${next.ownedCards}/${next.gallerySlots}`,
+        next.risingPrices ? `Shelf +${money(ECONOMY.shelfMarkupPerPurchase)} per purchase` : '',
         next.picksLeft === null ? '' : `${next.picksLeft} picks left`,
       ]
         .filter(Boolean)

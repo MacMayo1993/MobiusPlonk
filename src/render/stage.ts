@@ -106,6 +106,7 @@ export interface StageOptions {
   /** The element whose box the board must fill. */
   readonly fitTarget: HTMLElement;
   /** Position screen-space guides against the camera that just drew the cabinet. */
+  isPaused?(): boolean;
   afterRender?(camera: THREE.Camera, width: number, height: number): void;
   /** World-space size the camera must always show in full. */
   readonly fitWidth: number;
@@ -144,6 +145,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const fallbackBackdrop = backdropTexture();
   let activeBackdrop: THREE.Texture = fallbackBackdrop;
   let activeFlip = false;
+  let disposed = false;
   let activeBackdropKey = '';
   const textureLoader = new THREE.TextureLoader();
   const backdropCache = new Map<string, THREE.Texture>();
@@ -344,7 +346,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
 
   const callbacks: ((dt: number) => void)[] = [];
   const timer = new THREE.Timer();
+  let lastFrame = -Infinity;
   renderer.setAnimationLoop((time) => {
+    if (document.hidden || (options.isPaused?.() && time - lastFrame < 100)) return;
+    lastFrame = time;
     timer.update(time);
     const dt = Math.min(timer.getDelta(), 0.1);
     for (const callback of callbacks) callback(dt);
@@ -402,6 +407,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       targetHemiGround.setHex(spec.hemiGround);
       const cached = backdropCache.get(spec.url);
       if (cached) {
+        backdropCache.delete(spec.url);
+        backdropCache.set(spec.url, cached);
         activeBackdrop = cached;
         fitBackdropCover(activeBackdrop, viewport.x || 1, viewport.y || 1, activeFlip);
         scene.background = activeBackdrop;
@@ -411,11 +418,21 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       textureLoader.load(
         spec.url,
         (tex) => {
+          if (disposed || activeBackdropKey !== requestedKey) {
+            tex.dispose();
+            return;
+          }
+          tex.generateMipmaps = false;
           tex.colorSpace = THREE.SRGBColorSpace;
           tex.minFilter = THREE.LinearFilter;
           tex.magFilter = THREE.LinearFilter;
+          backdropCache.get(spec.url)?.dispose();
           backdropCache.set(spec.url, tex);
-          if (activeBackdropKey !== requestedKey) return;
+          if (backdropCache.size > 2) {
+            const oldest = backdropCache.entries().next().value!;
+            backdropCache.delete(oldest[0]);
+            oldest[1].dispose();
+          }
           activeBackdrop = tex;
           fitBackdropCover(activeBackdrop, viewport.x || 1, viewport.y || 1, activeFlip);
           scene.background = activeBackdrop;
@@ -450,6 +467,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       callbacks.push(callback);
     },
     dispose() {
+      disposed = true;
       renderer.setAnimationLoop(null);
       observer.disconnect();
       roomyBoard.removeEventListener('change', projectView);

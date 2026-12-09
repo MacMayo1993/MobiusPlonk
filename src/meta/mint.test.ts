@@ -443,6 +443,24 @@ describe('away', () => {
     expect(mintStep(state, { type: 'collectAway', now: Number.NaN }).rejected).toBeTruthy();
   });
 
+  it('keeps the paid-through time across a rollback, heartbeat, restore and repeat worker reply', () => {
+    const original = seen();
+    const end = T0 + HOUR;
+    const normal = mintStep(original, { type: 'collectAway', now: end });
+    const claim = {
+      type: 'creditAway' as const,
+      seed: original.seed,
+      from: original.seenAt,
+      now: end,
+      report: normal.away!,
+    };
+    const paid = mintStep(original, claim);
+    expect(paid).toEqual(normal);
+    const back = run(paid.state, { type: 'seen', now: T0 }, { type: 'collectAway', now: T0 });
+    expect(back.seenAt).toBe(end);
+    expect(run(back, claim, { type: 'collectAway', now: end }).brass).toBe(normal.state.brass);
+    expect(mintStep(back, { type: 'collectAway', now: end + HOUR }).away!.brass).toBeGreaterThan(0);
+  });
   it('stops counting at the cap, which the Night shift raises', () => {
     const state = seen();
     const day = mintStep(state, { type: 'collectAway', now: T0 + 24 * HOUR }).away!;

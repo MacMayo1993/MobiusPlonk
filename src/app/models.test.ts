@@ -212,6 +212,21 @@ describe('workshopModel', () => {
     expect(model.shop[0]?.summary).toContain('Fractal');
     expect(model.shop[4]).toBeNull();
 
+    const afterPurchase = { ...s, cash: 100, workshop: { ...s.workshop!, purchases: 1 } };
+    const marked = workshopModel(STARTER_CABINET, afterPurchase, new Map(), null);
+    for (const i of [0, 1, 2, 3]) {
+      const price = marked.shop[i]!.price;
+      expect(price).toBe(model.shop[i]!.price + ECONOMY.shelfMarkupPerPurchase);
+      const result = step(afterPurchase, { type: 'buyShopOffer', index: i });
+      expect(result.rejected).toBeUndefined();
+      if (result.state.phase === 'placing')
+        expect(result.state.workshop!.pending?.price).toBe(price);
+      else expect(afterPurchase.cash - result.state.cash).toBe(price);
+      expect(
+        step({ ...afterPurchase, cash: price - 1 }, { type: 'buyShopOffer', index: i }).rejected,
+      ).toMatch(/cash/);
+    }
+
     const placingRun = step(s, { type: 'buyShopOffer', index: 0 }).state;
     const placingModel = workshopModel(STARTER_CABINET, placingRun, new Map(), 5);
     expect(placingModel.placing?.name).toContain('Fractal');

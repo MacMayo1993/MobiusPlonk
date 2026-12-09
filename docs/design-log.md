@@ -6,6 +6,12 @@ two disagree.
 
 ## 2026-12-09
 
+### Charged Contract starts, shelf prices and shared forks (rules 0.50.0)
+
+Galton has two forks to spend across the entire drop. Returns, crit pairs and other additional chips share them. Magritte can split at a rail or Inverter Gate, subject to the shared two-second cooldown and the one-split limit. A gate twin gains no rail crossing credit.
+
+The first shelf price is unchanged. Each completed paid purchase adds $8 to subsequent shelf prices until the next workshop. Rerolls keep the purchase count and undo restores it. Free drafts and pack sticker prices are unchanged.
+
 ### A special peg's strike is a set piece
 
 - Striking a special peg (any part but the Black Hole, whose orbit tells its own story) stops the
@@ -19,6 +25,15 @@ two disagree.
   firm knock with a ringing after-buzz.
 - Presentation only: the stop is a playback speed, so outcomes for a seed are unchanged. The Mint's
   calm staging and reduced motion skip the stop and particles.
+
+### Packs look like sealed foil; cards print on card stock
+
+- Pack wrappers gain ribbed foil crimps, pillow shading, a diagonal gloss, crease lines and a fine
+  grain, so they read as sealed packets rather than flat plates.
+- A pack is labelled by its kind alone, set large: PEG, RELIC, PLÖNK (Mint: Peg). Screen readers
+  still hear the full pack name.
+- Card faces carry a paper grain, a linen weave and a soft print sheen over the type colour; the
+  arch interior and the Mint reveal cards get a lighter grain on their paper.
 
 ### PLÖNK on the cover starts a new game; special pegs arrive last
 

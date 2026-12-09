@@ -264,7 +264,12 @@ function workshop(
     // Each affordable offer on the shelf, bought on a coin flip and placed at random.
     for (let i = 0; i < shelf.length; i++) {
       const offer = state.workshop!.shopOffers?.[i];
-      if (!offer || shopOfferPrice(offer) > state.cash || rng.next() < 0.5) continue;
+      if (
+        !offer ||
+        shopOfferPrice(offer, state.workshop?.purchases) > state.cash ||
+        rng.next() < 0.5
+      )
+        continue;
       const bought = buy(state, i);
       if (!bought) continue;
       if (bought.phase !== 'placing') {
@@ -304,7 +309,7 @@ function workshop(
   let relicBought = false;
   for (let i = 0; i < shelf.length; i++) {
     const offer = state.workshop!.shopOffers?.[i];
-    if (!offer || shopOfferPrice(offer) > state.cash) continue;
+    if (!offer || shopOfferPrice(offer, state.workshop?.purchases) > state.cash) continue;
     if (offer.kind === 'part') {
       const base = boardValue(aimingCopy(state), tracker.stops);
       const best = bestPlacement(state, offer.part, rng, tracker, (s) => buy(s, i));
@@ -331,7 +336,7 @@ function workshop(
       if (!bought) continue;
       const base = boardValue(aimingCopy(state), tracker.stops);
       if (boardValue(aimingCopy(bought), tracker.stops) > base * 1.1) state = bought;
-    } else if (!relicBought && shopOfferPrice(offer) + 2 <= state.cash) {
+    } else if (!relicBought && shopOfferPrice(offer, state.workshop?.purchases) + 2 <= state.cash) {
       const bought = buy(state, i);
       if (bought) {
         state = bought;

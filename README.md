@@ -24,7 +24,7 @@
 
 ## 1. Core Physics: The Möbius Band & Polarity
 
-PLÖNK is a deterministic roguelike pachinko machine built on a non-orientable surface:
+PLÖNK uses a flat peg simulation and gives each disc an orientation. On the starter cabinet an ordinary rail exit preserves height, swaps sides, and flips the disc. With no other flips between crossings, one trip reverses its face and two restore it. The visible Möbius band illustrates this rule. The face determines both gravity and what a plain peg scores.
 
 - **Two faces, two gravities:** Every PLONK has a **blue** face (falls downward toward the bottom catchers) and a **red** face (rises upward toward the top catchers).
 - **Rail crossings:** Exiting through the left or right brass rail sends the PLONK riding around the twisted crystal Möbius band behind the glass. It re-enters on the opposite rail **flipped**, reversing its gravity and firing crossing bonuses.
@@ -121,14 +121,14 @@ Above the cabinet sits a 6-frame glass **Gallery Vitrine** (expandable to 7 with
 
 - **29 Standard Relics:** Span economy, aim-bar mastery (_Steady Hand_, _Gilded Notch_), red-face launches (_Antipode Launcher_, _Pendulum Drop_, _Solar Inversion_), portal & crossing chains (_Twisted Ribbon_, _Euclid's Chord_, _Klein Loop_, _Aperture Shift_), copy generation (_Twin Hopper_, _Gold-Notch Mitosis_, _Prism Cascade_, _Bin Echo_, _Ghost Reel_), multi-chip payoffs (_Billiard Resonance_, _Chorus Effect_, _Sympathetic Bins_), and position in the reading order (_Frontispiece_, _Colophon_, _Hinge_, _Ditto Mark_).
 - **8 Legendary Savants:**
-  - **René Magritte** — Turns a rail crossing into a second twin PLONK.
+  - **René Magritte** — Turns a rail or gate flip into a second twin PLONK.
   - **Salvador Dalí** — Splashes every catcher landing onto its neighboring bins too.
   - **M. C. Escher** — On a PLONK’s first landing, send it back to the top for a second drop.
   - **Giorgio de Chirico** — Each peg hit also triggers its mirror peg across the board.
   - **Joan Miró** — Connects struck pegs into a glowing scored constellation web.
   - **August Möbius** — Each band flip adds 10% of current mult, up to +20 mult per flip.
   - **Euclid (_The Return Proof_)** — Cross the Möbius band and every peg struck since your last crossing fires again in reverse order on your new face, tracing an ink proof line back across the glass.
-  - **Francis Galton** — PLONKS fork twice. Count the PLONKS that finish in slots 3 and 4 on either row across the round. Four center finishes give the closing drop ×4 mult. Zero or one gives ×1.
+  - **Francis Galton** — Up to two PLONKS fork per drop. Count the PLONKS that finish in slots 3 and 4 on either row across the round. Four center finishes give the closing drop ×4 mult. Zero or one gives ×1.
 
 ![Card Index — Legendary Savants filtered view showing August Möbius, Euclid, and all 8 Legendary Savants with unlock conditions.](docs/screenshots/05-savants-legendary.png)
 
