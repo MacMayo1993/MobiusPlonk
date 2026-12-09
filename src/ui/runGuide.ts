@@ -166,8 +166,9 @@ export function mountRunGuide(
       panel.remove();
     },
     /** Ask a question on the cover; each answer is a button under it. */
-    ask(text: BookText, answers: readonly GuideAnswer[]) {
+    ask(text: BookText, answers: readonly GuideAnswer[], headline = false) {
       action = null;
+      preface.classList.toggle('is-headline', headline);
       narrate(preface, text);
       actions.hidden = true;
       choices.hidden = false;
@@ -185,6 +186,7 @@ export function mountRunGuide(
       choices.querySelector<HTMLButtonElement>('.btn-primary')?.focus();
     },
     show(heading: BookText, text: BookText, nextLabel: string, advance: () => void) {
+      preface.classList.remove('is-headline');
       actions.hidden = false;
       choices.hidden = true;
       action = advance;
