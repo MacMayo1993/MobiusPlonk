@@ -21,6 +21,7 @@ import {
 import { createFlights, LANE_STRIDE } from './flights.ts';
 import { createPlayback } from './playback.ts';
 import { NEGA_FINISH } from './palette.ts';
+import { trackFinish } from './finishes.ts';
 
 const drop = simulateDrop({ cabinet, placements: new Map(), x: 90, discs: 2, seed: 3 });
 const bins = drop.ledger.filter((e) => e.kind === 'bin');
@@ -370,6 +371,22 @@ describe('lead-in pre-roll', () => {
     expect(onEvent).not.toHaveBeenCalled();
     expect(view.shown()).toHaveLength(1);
     expect(view.shown()[0]!.y).toBeLessThan(0);
+  });
+  it('dresses a loaded disc as it launches, and keeps the negadisc override', () => {
+    for (const special of ['washer', 'loadedDie'] as const) {
+      const loaded = simulateDrop({ cabinet, seed: 5, placements: new Map(), x: 200, special });
+      const view = scene();
+      const playback = createPlayback(view, cabinet);
+      playback.start(loaded, { onEvent: vi.fn(), onFinish: vi.fn() }, undefined, 230);
+      const falling = view.shown()[0]!;
+      const track = loaded.tracks.find((t) => t.discId === 0)!;
+      expect(falling.finish).toBeDefined();
+      expect(falling.finish).toEqual(trackFinish(track, track.startTick));
+      const nega = scene();
+      const negaPlayback = createPlayback(nega, cabinet);
+      negaPlayback.start(loaded, { onEvent: vi.fn(), onFinish: vi.fn() }, NEGA_FINISH, 230);
+      expect(nega.shown()[0]!.finish).toBe(NEGA_FINISH);
+    }
   });
   it('starts a drop with only bottom launches at once', () => {
     const bottom = crit.tracks.find((t) => t.faces[0] === 1)!;

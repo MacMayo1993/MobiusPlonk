@@ -9,7 +9,7 @@ import {
 } from '../core/index.ts';
 import { drawnDiscRadius } from './coords.ts';
 import type { DiscState } from './discsView.ts';
-import { trackFinish } from './finishes.ts';
+import { trackFinish, type ChipFinish } from './finishes.ts';
 
 /** Pocket-bounce duration after a chip crosses a bin entrance, in simulation ticks (120 Hz). */
 export const SETTLE_TICKS = 84;
@@ -274,6 +274,9 @@ export function fallsIn(display: DisplayTrack): boolean {
   return display.entryOffsetY < 0 && display.track.startTick === 0;
 }
 
+const withFinish = (skin: ChipFinish | undefined): { finish?: ChipFinish } =>
+  skin !== undefined ? { finish: skin } : {};
+
 export function sampleTracks(
   tracks: readonly DisplayTrack[],
   tick: number,
@@ -294,7 +297,9 @@ export function sampleTracks(
         // Over the gallery it falls in front of the glass, then sinks into the case at its rim.
         lift: LEAD_LIFT * Math.max(0, Math.min(1, -y / LEAD_SINK)),
         face: track.faces[0] === 1 ? 1 : 0,
-        ...(finish !== undefined ? { finish } : {}),
+        // Dressed as it launches (a loaded Washer or Loaded Die, or the negadisc override), so
+        // nothing changes at the slit.
+        ...withFinish(trackFinish(track, track.startTick, finish)),
       });
       continue;
     }
