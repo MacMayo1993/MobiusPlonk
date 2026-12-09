@@ -53,11 +53,14 @@ const VERTEX = /* glsl */ `
 const FRAGMENT = /* glsl */ `
   varying vec4 vTint;
   void main() {
+    // A printed fleck: a solid round of colour with a soft edge and a darker rim, so it reads
+    // on the lit glass instead of dissolving into it.
     vec2 c = gl_PointCoord - 0.5;
-    float d = dot(c, c) * 4.0;
-    float a = smoothstep(1.0, 0.0, d);
-    a *= a;
-    gl_FragColor = vec4(vTint.rgb, a * vTint.a);
+    float d = sqrt(dot(c, c)) * 2.0;
+    float a = 1.0 - smoothstep(0.72, 1.0, d);
+    float rim = smoothstep(0.45, 0.8, d);
+    vec3 colour = mix(vTint.rgb, vTint.rgb * 0.5, rim);
+    gl_FragColor = vec4(colour, a * vTint.a);
   }
 `;
 
@@ -510,7 +513,8 @@ export function createParticles(capacity = 900): Particles {
         position[i * 3] = position[i * 3]! + velocity[i * 3]! * dt;
         position[i * 3 + 1] = position[i * 3 + 1]! + velocity[i * 3 + 1]! * dt;
         position[i * 3 + 2] = position[i * 3 + 2]! + velocity[i * 3 + 2]! * dt;
-        const fade = (1 - k) * (1 - k);
+        // Hold near full strength, then go: a fleck is either there or gone, like ink.
+        const fade = 1 - k * k * k;
         tint[i * 4] = base[i * 3]!;
         tint[i * 4 + 1] = base[i * 3 + 1]!;
         tint[i * 4 + 2] = base[i * 3 + 2]!;

@@ -215,7 +215,10 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
 
   const head = el('header', 'leaf-head');
   const imprint = el('div', 'leaf-imprint');
-  imprint.append(el('span', '', tutorialLettering('Euclid’s Elements')), el('span', '', 'Book IV'));
+  imprint.append(
+    el('span', '', tutorialLettering('Euclid’s Elements')),
+    el('span', '', tutorialLettering('Book IV')),
+  );
   const titleLine = el('div', 'leaf-line');
   const cash = el('strong', 'leaf-cash');
   titleLine.append(el('h1', '', tutorialLettering('Avante Garde Carde Shoppe')), cash);

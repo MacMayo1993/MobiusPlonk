@@ -525,9 +525,11 @@ export function mountMint(handlers: MintHandlers): MintView {
       seals.classList.toggle('is-ready', hasPull);
       seals.setAttribute(
         'aria-label',
-        `Avante Carde Shoppe · ${next.seals} seals${next.packsReady > 0 ? ` · ${next.packsReady} pack ready` : ''}`,
+        `Avante Garde Carde Shoppe · ${next.seals} seals${next.packsReady > 0 ? ` · ${next.packsReady} pack ready` : ''}`,
       );
-      seals.title = hasPull ? 'Avante Carde Shoppe · pack or anchor ready' : 'Avante Carde Shoppe';
+      seals.title = hasPull
+        ? 'Avante Garde Carde Shoppe · pack or anchor ready'
+        : 'Avante Garde Carde Shoppe';
       rate.textContent = next.rate;
       doubleBadge.hidden = next.boostLabel === null;
       if (next.boostLabel) doubleBadge.textContent = next.boostLabel;

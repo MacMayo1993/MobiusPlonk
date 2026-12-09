@@ -6,6 +6,62 @@ two disagree.
 
 ## 2026-12-09
 
+### The colour table
+
+One meaning per ink, recorded at the top of `src/ui/bookPages.css`:
+
+| Ink    | Means                                                                                   |
+| ------ | --------------------------------------------------------------------------------------- |
+| Blue   | The PLONK's blue face (and PLONKS, which blue scores). Nothing else.                    |
+| Red    | The red face (and mult), and anything that takes: Nega-PLONK, hazards, losses, Abandon. |
+| Yellow | Brass and score: totals, the quota fill, the payout.                                    |
+| Green  | Cash ($) only.                                                                          |
+| Black  | Ink: text, rules, the primary action, focus, and "on".                                  |
+| Rarity | Gems and the arch glow only, never a fill.                                              |
+| Type   | Peg red, relic blue, PLONK yellow, only as the printed band on a card and on its pack.  |
+
+The cover's three destination tiles (PLÖNK red, Mint blue, Shoppe yellow) keep their colours
+as the book's chapter colours. Switches, selected options and "on" toggles moved from blue to
+ink; the Mint's upgrade level moved from blue to brass.
+
+### One card face
+
+Every plate (the Shoppe, pack reveals, the gallery frames above the board and on the title,
+upgrade previews) prints the same card: paper stock with a fine grain, an outer rule whose
+weight is the rarity, a band across the top in the card's type colour carrying its name, the
+figure in a paper arch, and a cut gem for rarity. Type colour no longer fills the whole card.
+The Mint Shoppe's exhibition chips and reveal cards use the same paper, band and rule.
+
+### Brass and paper chrome
+
+The run's top bar, the Mint's top bar and dock and the board zoom are printed labels in brass
+frames (`src/ui/chrome.css`): paper surface, brass and ink rules, book numerals. The PLONKS ×
+mult = payout strip keeps blue and red figures (the faces that score them) on paper cells with
+a brass payout. Empty rack slots are dotted rules. Board placards and the drop's verdict are
+paper labels; a special peg's placard keeps its part colour.
+
+### One Shoppe
+
+The Mint's seal shop is the "Avante Garde Carde Shoppe" too (Book V · The Shoppe), rebuilt on
+the between-rounds page: the section index wraps onto the page, headings lose their embossing,
+the Peg Pack comes first and sits on the first screen, prices are ink tags, and "Place on board"
+is the ink primary button.
+
+### Lettering rules
+
+- One typeface: the whole game is set in EB Garamond. `--body` and `--mono` now point at it;
+  figures are lining and tabular wherever they count.
+- Ö appears only in display capitals (running heads, titles, tabs, buttons set in capitals),
+  never in running text. Every running head goes through the same lettering.
+- Books are numbered in one sequence: II The Mint, III Field Guide, IV the between-rounds
+  Shoppe, V the Mint's Shoppe.
+- Keycap hints (Esc) show only where there is a keyboard: hidden on touch and no-hover devices.
+
+### Sparks print as ink flecks
+
+Particles are solid rounds with a darker rim that hold full strength for most of their life,
+so special-peg strikes and bin bursts read on the lit glass.
+
 ### Mint inventions in Contracts (rules 0.51.0)
 
 Keep building the whole idle Mint. At the opening, take the stock Mint Peg and Furnace and choose at most one additional invention. After round 3, the original free pack can be traded for a second unused invention before a reroll. The exchange commits previous shop actions. A linked pair travels as one invention, keeps its rank, and uses one charge from the pair. Anchored parts still occupy a selection. A distinct copy of the opening design is eligible. Existing full-board Contracts finish under their original loadout.

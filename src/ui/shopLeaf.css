@@ -403,46 +403,55 @@
   --gem-legendary: #d8a23a;
 }
 .leaf-frame.kind-part,
-.catalog-card.kind-part {
+.catalog-card.kind-part,
+.card.is-plate.card-part {
   --type-fill: var(--byrne-red);
   --type-deep: #8f2a1b;
   --type-ink: #fbf1df;
 }
 .leaf-frame.kind-relic,
-.catalog-card.kind-relic {
+.catalog-card.kind-relic,
+.card.is-plate.card-relic {
   --type-fill: var(--byrne-blue);
   --type-deep: #1b4a6e;
   --type-ink: #f4ecda;
 }
 .leaf-frame.kind-disc,
-.catalog-card.kind-disc {
+.catalog-card.kind-disc,
+.card.is-plate.card-disc {
   --type-fill: var(--byrne-yellow);
   --type-deep: #a8711a;
   --type-ink: #1f1b17;
 }
 .leaf-frame.kind-stamp,
-.catalog-card.kind-stamp {
+.catalog-card.kind-stamp,
+.card.is-plate.card-stamp {
   --type-fill: var(--byrne-paper);
   --type-deep: #b8a888;
   --type-ink: #1f1b17;
 }
-.leaf-frame.rarity-common {
+.leaf-frame.rarity-common,
+.card.is-plate.rarity-common {
   --rule: 1px solid var(--byrne-black);
   --gem: var(--gem-common);
 }
-.leaf-frame.rarity-uncommon {
+.leaf-frame.rarity-uncommon,
+.card.is-plate.rarity-uncommon {
   --rule: 2px solid var(--byrne-black);
   --gem: var(--gem-uncommon);
 }
-.leaf-frame.rarity-rare {
+.leaf-frame.rarity-rare,
+.card.is-plate.rarity-rare {
   --rule: 3px double var(--byrne-black);
   --gem: var(--gem-rare);
 }
-.leaf-frame.rarity-epic {
+.leaf-frame.rarity-epic,
+.card.is-plate.rarity-epic {
   --rule: 3px double #6a4a1c;
   --gem: var(--gem-epic);
 }
-.leaf-frame.rarity-legendary {
+.leaf-frame.rarity-legendary,
+.card.is-plate.rarity-legendary {
   --rule: 4px double #9a6b14;
   --gem: var(--gem-legendary);
 }
@@ -471,37 +480,74 @@
     rgb(0 0 0 / 0.16)
   );
 }
-.shop-leaf .leaf-frame .card .card-front,
-.leaf-dialog .leaf-frame .card .card-front {
-  background: var(--card-sheen), var(--card-grain), var(--card-linen), var(--type-fill) !important;
-  background-size:
-    auto,
-    120px 120px,
-    auto,
-    auto !important;
-  border: var(--rule) !important;
-  border-radius: 3px;
-  box-shadow:
-    inset 0 0 0 2px var(--type-fill),
-    inset 0 0 0 3px rgb(255 248 230 / 0.35) !important;
+.shop-leaf .leaf-frame {
+  background: var(--byrne-paper);
 }
-.shop-leaf .leaf-frame .card .card-name,
-.leaf-dialog .leaf-frame .card .card-name {
-  color: var(--type-ink);
-  text-shadow: none;
-  font-family: var(--display);
-  letter-spacing: 0.02em;
-}
-.shop-leaf .leaf-frame .card .item-stage {
+/* ---------------------------------------------------------------------------------------------
+   One card face everywhere (design log: "One card face"). Every plate, in the Shoppe, the pack
+   reveal, the gallery frames and the Mint, is a printed card: paper stock with a fine grain, a
+   rule whose weight is the rarity, a band across the top in the card's type colour carrying its
+   name, and the figure in a paper arch. Type colour lives only in the band and the inner rule,
+   so a red or blue card no longer floods the page with a PLONK face's colour.
+   --------------------------------------------------------------------------------------------- */
+.card.is-plate .card-front.card-front {
   background:
-    radial-gradient(ellipse at 50% 35%, rgb(255 255 255 / 0.35), transparent 70%),
-    var(--card-grain-light), var(--byrne-paper) !important;
-  background-size:
-    auto,
-    120px 120px,
-    auto !important;
+    var(--card-sheen),
+    var(--card-grain-light) 0 0 / 120px 120px,
+    var(--byrne-paper) !important;
+  border: var(--rule, 1px solid var(--byrne-black)) !important;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 2px var(--byrne-paper),
+    inset 0 0 0 3px var(--type-fill, var(--byrne-black)),
+    0 2px 0 rgb(31 27 23 / 0.35) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.card.is-plate .card-name.card-name {
+  justify-self: stretch;
+  padding: 1px 3px;
+  border-radius: 2px;
+  color: var(--type-ink, var(--byrne-black)) !important;
+  background:
+    var(--card-sheen),
+    var(--card-grain) 0 0 / 120px 120px,
+    var(--type-fill, var(--byrne-paper)) !important;
+  box-shadow: inset 0 0 0 1px rgb(31 27 23 / 0.55);
+  text-shadow: none !important;
+  font-family: var(--display) !important;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+.card.is-plate .item-stage.item-stage {
+  background:
+    radial-gradient(ellipse at 50% 35%, rgb(255 255 255 / 0.45), transparent 70%),
+    var(--card-grain-light) 0 0 / 120px 120px,
+    #fbf5e6 !important;
   box-shadow: inset 0 0 0 1px var(--byrne-black) !important;
-  backdrop-filter: none;
+  backdrop-filter: none !important;
+}
+.card.is-plate .plate-rail,
+.card.is-plate .card-gloss {
+  display: none;
+}
+/* Rarity outside the Shoppe: a cut gem in the corner instead of a printed word. */
+.card.is-plate .card-rarity {
+  position: absolute;
+  z-index: 4;
+  top: auto;
+  bottom: 3px;
+  left: 3px;
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  font-size: 0;
+  transform: rotate(45deg);
+  background: var(--gem, var(--gem-common)) !important;
+  box-shadow:
+    0 0 0 1px var(--byrne-black),
+    inset 1px 1px 0 rgb(255 255 255 / 0.55) !important;
 }
 .shop-leaf .leaf-frame .plate-rail {
   display: none;
@@ -846,4 +892,13 @@
       0 0 var(--glow-r) var(--glow),
       0 0 calc(var(--glow-r) * 1.8) var(--glow);
   }
+}
+
+/* A gallery frame firing: the printed plate lights in its rarity colour. */
+.vitrine-frame.is-firing .card.is-plate .card-front.card-front {
+  box-shadow:
+    inset 0 0 0 2px var(--byrne-paper),
+    inset 0 0 0 3px var(--type-fill, var(--byrne-black)),
+    0 0 10px var(--vit-rar-bright),
+    0 0 22px var(--vit-rar) !important;
 }

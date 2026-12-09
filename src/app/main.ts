@@ -144,6 +144,7 @@ import '@fontsource/jetbrains-mono/latin-500.css';
 import '../ui/styles.css';
 import '../ui/shopLeaf.css';
 import '../ui/bookPages.css';
+import '../ui/chrome.css';
 import { relicShopFace, mountWorkshop } from '../ui/workshop.ts';
 import { savantProfile } from '../ui/savantProfile.ts';
 import { hasSavantProfile } from '../ui/workshopArt.ts';
@@ -2321,7 +2322,7 @@ function main(): void {
     );
     const timer = window.setInterval(shop.update, 1000);
     modal = modals.open({
-      title: 'Book V · Avante Carde Shoppe',
+      title: 'Book V · Avante Garde Carde Shoppe',
       fullPage: true,
       body: shop.body,
       onClose: () => window.clearInterval(timer),

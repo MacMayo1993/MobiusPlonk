@@ -41,7 +41,7 @@ function attachTilt(node: HTMLElement, maxTilt = 10): void {
   node.addEventListener('pointercancel', reset);
 }
 
-/** Inline bespoke surrealist-gallery SVG medallions for the Avante Carde Shoppe. */
+/** Inline bespoke surrealist-gallery SVG medallions for the Avante Garde Carde Shoppe. */
 const SHOPPE_ART = {
   sealEmblem: `<svg viewBox="0 0 32 32" aria-hidden="true">
     <polygon points="16,2 26,7 30,16 26,25 16,30 6,25 2,16 6,7" fill="rgba(72,112,47,0.28)" stroke="#d4ae62" stroke-width="1.35"/>
@@ -104,7 +104,7 @@ function uniquePlacements(placements: readonly MintPlacement[]): MintPlacement[]
 }
 
 /**
- * Avante Carde Shoppe: the Mint's surrealist-gallery salon for Seals.
+ * Avante Garde Carde Shoppe: the Mint's surrealist-gallery salon for Seals.
  * - Salon Treasury: engraved Seal ledger alongside Mint-level permanent `∞` Anchor plaque.
  * - Mint Board Exhibition: installed parts framed as miniature arched vitrines with run charges
  *   (`5/5` or permanent `∞`) and 1-tap permanent Anchors.
@@ -119,12 +119,12 @@ export function sealShop(
   onClose?: () => void,
 ) {
   const body = el('section', 'run-guide shop-book mint-shop-book seal-shop avant-shoppe');
-  body.setAttribute('aria-label', 'Avante Carde Shoppe');
+  body.setAttribute('aria-label', 'Avante Garde Carde Shoppe');
 
   const runningHead = el('header', 'guide-running-head');
   runningHead.append(
     el('span', '', tutorialLettering('Euclid’s Elements')),
-    el('span', '', tutorialLettering('Book V · Avante Carde Shoppe')),
+    el('span', '', tutorialLettering('Book V · The Shoppe')),
   );
 
   const jumpTo = (target: HTMLElement): void => {
@@ -137,7 +137,7 @@ export function sealShop(
   const masthead = el('header', 'shop-book-masthead mint-shop-masthead');
   const mastTitle = el('div', 'ws-head-text');
   mastTitle.append(
-    el('h1', 'ws-sign', tutorialLettering('Avante Carde Shoppe')),
+    el('h1', 'ws-sign', tutorialLettering('Avante Garde Carde Shoppe')),
     el('p', 'ws-brief', 'Mint Atelier · Seal Ledger & Curios'),
   );
 
@@ -165,12 +165,11 @@ export function sealShop(
   const loadoutSection = el('section', 'seal-loadout avant-bay shop-book-section');
   const loadoutHead = el('div', 'avant-bay-head');
   loadoutHead.append(
-    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('I · Mint Board Exhibition')),
+    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('II · Mint Board Exhibition')),
     el('span', 'avant-bay-note', 'Choose one invention per opening'),
   );
   const loadoutStrip = el('div', 'loadout-strip');
   loadoutSection.append(loadoutHead, loadoutStrip);
-  folio.append(loadoutSection);
 
   // --- Main Salon Counter (hidden while a pack is open) ---
   const counter = el('div', 'avant-salon');
@@ -180,7 +179,7 @@ export function sealShop(
   const packSection = el('section', 'pack-section avant-bay shop-book-section');
   const packSectionHead = el('div', 'avant-bay-head');
   packSectionHead.append(
-    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('II · Collector’s Peg Pack')),
+    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('I · Collector’s Peg Pack')),
     el('span', 'avant-bay-note', 'Unseal 1 of 3 Curios'),
   );
   const packArea = el('div', 'pack-stand');
@@ -309,7 +308,8 @@ export function sealShop(
     (s) => boostOffer(s, SEAL_SHOP.quadPrice),
   );
 
-  topCounter.append(packSection, patronage);
+  // The pack comes first, so the page opens on what seals buy.
+  topCounter.append(packSection, loadoutSection, patronage);
 
   // Atelier Disc Finishes Specimen Gallery
   const finishes = el('section', 'avant-finishes avant-bay shop-book-section');
@@ -386,7 +386,7 @@ export function sealShop(
   packView.hidden = true;
   const packHead = el('div', 'pack-reveal-head');
   packHead.append(
-    el('span', 'avant-reveal-kicker', 'Avante Carde Folio'),
+    el('span', 'avant-reveal-kicker', tutorialLettering('Peg Pack')),
     el('strong', 'pack-reveal-title', 'Choose 1 of 3 Curios'),
     el('span', 'pack-reveal-sub', `Lasts ${SEAL_SHOP.partRuns} uses · spends one when selected`),
   );
@@ -400,8 +400,8 @@ export function sealShop(
   const indexBar = el('nav', 'tut-chapters shop-book-index');
   indexBar.setAttribute('aria-label', 'Mint Shoppe sections');
   indexBar.append(
-    button(tutorialLettering('I · Exhibition'), 'tut-chapter-tab', () => jumpTo(loadoutSection)),
-    button(tutorialLettering('II · Peg Pack'), 'tut-chapter-tab', () => jumpTo(packSection)),
+    button(tutorialLettering('I · Peg Pack'), 'tut-chapter-tab', () => jumpTo(packSection)),
+    button(tutorialLettering('II · Exhibition'), 'tut-chapter-tab', () => jumpTo(loadoutSection)),
     button(tutorialLettering('III · Patronage'), 'tut-chapter-tab', () => jumpTo(patronage)),
     button(tutorialLettering('IV · Finishes'), 'tut-chapter-tab', () => jumpTo(finishes)),
   );
@@ -506,7 +506,7 @@ export function sealShop(
         art.append(itemArt(id));
         const title = el('strong', 'pack-card-name', def.name);
         const summary = el('p', 'pack-card-summary item-description', def.summary);
-        const pick = button('Place on board', 'btn btn-primary pack-card-pick', () => {
+        const pick = button('Place on board', 'btn pack-card-pick', () => {
           onPickPackCard?.(index, id);
         });
         card.append(badge, art, title, summary, pick);
