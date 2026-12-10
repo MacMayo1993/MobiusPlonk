@@ -583,15 +583,9 @@ function main(): void {
   let meterClock = 0;
   let meterAt = 0;
   let meterZone: MeterZoneKind | null = null;
-  /** When the meter last moved (performance.now()), and whether it is moving at all. */
-  let meterTickedAt = 0;
-  let meterMoving = false;
-  /**
-   * The meter's clock at the moment a finger or button went down. A tap launches on release
-   * (click), up to ~150 ms later on a phone, while the marker keeps sweeping; the drop uses where
-   * the marker was at touch-down instead, so a press on the crit notch is a crit.
-   */
-  let press: { clock: number; key: string } | null = null;
+  // The board also handles inspections and pans. Hold the visible marker until a board tap
+  // is confirmed, and use that exact position even if a frame runs before its click.
+  let boardPress: { pointer: number; at: number; held: boolean } | null = null;
   /** The drop playing (or last played) is a negadisc. */
   let nega = false;
 
@@ -1083,6 +1077,7 @@ function main(): void {
   function syncMeter(run: RunState | null): void {
     const key = run ? `${run.seed}:${run.round}:${run.dropIndex}:${run.relics.join()}` : '';
     if (key !== meterKey) {
+      boardPress = null;
       meterKey = key;
       meter = run ? meterFor(run) : null;
       meterClock = 0;
@@ -1293,7 +1288,7 @@ function main(): void {
     }
   };
 
-  function launch(): void {
+  function launch(at = meterAt): void {
     if (guideLoad === generation) return;
     if (mode !== 'game' || !shown || shown.phase !== 'aiming' || playing !== 'none' || busy) return;
     sound.unlock();
@@ -1305,9 +1300,8 @@ function main(): void {
     announcer.clear();
     // The drop is simulated against every installed peg, so they must all be on the board first.
     finishPartReveal();
-    rewindToPress();
     const before = shown;
-    const result = controller.dispatch({ type: 'launch', at: meterAt });
+    const result = controller.dispatch({ type: 'launch', at });
     if (result.rejected || !result.drop) {
       announcer.toast(result.rejected ?? 'The drop could not start');
       return;
@@ -1352,7 +1346,7 @@ function main(): void {
     director.startDrop();
     playback.setSpeed(settings.speed);
     render();
-    // Measured after render(): on a phone the live equation takes its row and moves the track down.
+    // Measure the fall from the track in its playback layout.
     const leadIn = leadInUnits();
     haptics.launch(zone);
     if (zone) {
@@ -1560,19 +1554,6 @@ function main(): void {
     playback.skip();
     skipping = false;
     director.reset();
-  }
-
-  /**
-   * Put the meter back where it was when the launching press went down, if that press belongs to
-   * this drop. A key press or a cancelled touch clears it, so keyboard launches use the marker as
-   * drawn.
-   */
-  function rewindToPress(): void {
-    const held = press;
-    press = null;
-    if (!held || !meter || held.key !== meterKey || held.clock > meterClock) return;
-    meterClock = held.clock;
-    tickMeter(0);
   }
 
   function dropAction(): void {
@@ -1875,6 +1856,38 @@ function main(): void {
       pickReach() * 0.72,
     );
   };
+  board.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    boardPress = null;
+    if (
+      event.target !== board ||
+      !meter ||
+      mode !== 'game' ||
+      modals.isOpen() ||
+      announcer.showing() ||
+      vitrine.relicAt(event) !== null ||
+      tappedSpecialPeg(event) !== null
+    )
+      return;
+    boardPress = { pointer: event.pointerId, at: meterAt, held: true };
+  });
+  window.addEventListener(
+    'pointerup',
+    (event) => {
+      if (boardPress?.pointer === event.pointerId) boardPress.held = false;
+    },
+    true,
+  );
+  window.addEventListener(
+    'pointercancel',
+    (event) => {
+      if (boardPress?.pointer === event.pointerId) boardPress = null;
+    },
+    true,
+  );
+  window.addEventListener('blur', () => {
+    boardPress = null;
+  });
   board.addEventListener('click', (event) => {
     if (mode === 'mint' || modals.isOpen() || placingItem()) return;
     if ((event.target as HTMLElement).closest('.peg-inspector')) return;
@@ -1893,7 +1906,11 @@ function main(): void {
     }
     if (meter) {
       clearInspect();
-      launch();
+      const press = boardPress;
+      boardPress = null;
+      const matches =
+        event.detail > 0 && press && (!('pointerId' in event) || event.pointerId === press.pointer);
+      launch(matches ? press.at : meterAt);
     }
   });
   board.addEventListener('pointermove', (event) => {
@@ -3330,7 +3347,6 @@ function main(): void {
   function launchPractice(): void {
     const page = guide;
     if (!page || !practice || !meter || playing !== 'none') return;
-    rewindToPress();
     // Use the same launch command and timing as a live run, entirely outside the save controller.
     const result = step(practice, { type: 'launch', at: meterAt });
     const drop = result.drop;
@@ -3436,15 +3452,15 @@ function main(): void {
     }
     if (paused) return;
     // The meter waits at the left rail while a banner covers the board.
-    meterMoving =
-      meter !== null &&
+    if (boardPress && board.classList.contains('is-panning')) boardPress = null;
+    if (
+      meter &&
+      !boardPress?.held &&
       !(practice && playing === 'guide') &&
       !modals.isOpen() &&
-      !announcer.showing();
-    if (meterMoving) {
+      !announcer.showing()
+    )
       tickMeter(dt * 1000);
-      meterTickedAt = performance.now();
-    }
     const scale = director.timeScale();
     playback.update(dt * scale);
     paintDrop();
@@ -3520,25 +3536,6 @@ function main(): void {
 
   // Input
   window.addEventListener('pointerdown', () => sound.unlock(), { once: true });
-  // Note the meter at touch-down (capture phase, before anything can stop the event). The frame
-  // that drew the marker ran up to a frame earlier, so add the time since then.
-  window.addEventListener(
-    'pointerdown',
-    (event) => {
-      if (!event.isPrimary || !meter || !meterMoving) {
-        press = null;
-        return;
-      }
-      const since = Math.min(100, Math.max(0, event.timeStamp - meterTickedAt));
-      press = { clock: meterClock + since, key: meterKey };
-    },
-    { capture: true, passive: true },
-  );
-  const dropPress = (): void => {
-    press = null;
-  };
-  window.addEventListener('pointercancel', dropPress, { capture: true, passive: true });
-  window.addEventListener('keydown', dropPress, { capture: true, passive: true });
   window.addEventListener('keydown', (event) => {
     sound.unlock();
     if (mode === 'menu' && !modals.isOpen()) {
