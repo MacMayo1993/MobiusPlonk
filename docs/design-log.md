@@ -1241,3 +1241,28 @@ drop payouts for the same loadout are unchanged).
   drops and rounds. The first landing of each drop pays +0.05 mult per notch (+0.08 at max
   rank). A drop with no crossing breaks the stick back to zero, so it rewards an unbroken
   streak.
+
+## The drop track holds still
+
+On a phone the live PLONKS × Mult = Payout row sits between the stats and the drop track. It used
+to be removed while aiming, with the space reserved as padding under the HUD so the board stayed
+put. That kept the board still but moved the track: about 49px down when a drop started and back
+up when it ended. A Skip, or a quick next Drop, landed where the bar had been and did nothing.
+
+The row now stays in place while aiming, invisible, so the track never moves; the board keeps
+its position because the padding that used to reserve the row is gone. The track also gets an
+invisible touch pad inside its button, about 11px above and 13px below the drawn bar, so a tap
+just off the thin track still drops (screenshot: `30-drop-track-holds-still.png`).
+
+## A crit is timed from touch-down
+
+A tap on the drop track, or on the board, launches on release (the browser's click), which on a
+phone comes 80–150 ms after the finger lands. The meter kept sweeping in between, and the drop used
+the marker's position at release. At normal speed that is 50–100 thousandths of the line, more
+than the 70-wide crit notch, and High Tension and the Tyrant sweep faster still. So a tap that
+landed on the notch often missed it.
+
+The game now notes the meter's clock when a finger or button goes down (plus the time since the
+last frame drew the marker, at most 100 ms) and launches from there. The record belongs to that
+drop only, and a key press or a cancelled touch clears it, so Space still launches from the
+marker as drawn. Outcomes for a given stop are unchanged; only which stop a tap produces moved.

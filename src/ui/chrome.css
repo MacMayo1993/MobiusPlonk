@@ -522,3 +522,28 @@
 :root[data-motion='reduced'] #app :is(.lane-word, .lane-word::after, .lane-tail) {
   animation: none;
 }
+
+/* The drop track never moves under a thumb. On a phone the live equation wraps onto its own row
+   above the track; it used to appear only for a drop, shoving the track ~50px down as the PLONK
+   left and back up as it landed, so a Skip or the next Drop landed where the bar had been. The
+   row now keeps its height while hidden. */
+@media (max-width: 959px) {
+  #app[data-screen='game'][data-phase='aiming'] .hud-head .tally[hidden] {
+    display: inline-flex !important;
+    visibility: hidden;
+  }
+}
+@media (orientation: portrait) and (display-mode: fullscreen),
+  (orientation: portrait) and (display-mode: standalone) {
+  #app[data-screen='game'][data-phase='aiming'] .hud-head .tally[hidden] {
+    display: grid !important;
+  }
+}
+
+/* The track is drawn thin, but its touch target is not: an invisible pad stretches the button
+   to at least 48px tall without changing how it looks. The combo lane below ignores the pointer. */
+#app .hud-drop-slot .meter-hit {
+  position: absolute;
+  inset: -11px -4px -13px;
+  border-radius: 14px;
+}
