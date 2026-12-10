@@ -1208,3 +1208,14 @@ widened 1.38× in place; the frame's shader divides that scale back out of its l
 the band keeps its twist there instead of clamping to the outer wall.
 Screenshots: `docs/screenshots/28-braided-frames.png` (before and after),
 `docs/screenshots/28-braided-frames-zoom.png`.
+
+### Victory is a page of the book
+
+The Contract victory dialog kept the old dark rail-lit panel from before the book pages, layered
+under the paper tokens, so it showed dark ink on a dark panel: an unreadable title, grey stat
+tiles and dim figures. It now prints like every other dialog: the paper leaf, the headpiece and
+a large centred "Victory." The total score is a black plate with brass numerals inside a double
+rule; best drop is a wide ledger row in brass ink (it is a score); the other figures are ruled
+ledger rows with small-caps labels, cash earned in the cash green. Continue to Endless is the
+black primary button, New Game and Mint are paper buttons ruled in ink. The Run over dialog was
+already on paper and is unchanged. Screenshot: `docs/screenshots/29-victory-page.png`.
