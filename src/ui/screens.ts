@@ -217,7 +217,7 @@ function rulesSection(): HTMLElement {
   );
   item(
     'Flip loops',
-    `After ${RESOLUTION.rapidFlipCount} flips in ${RESOLUTION.rapidFlipSeconds} seconds or ${RESOLUTION.maxFlipsPerDisc} total, that PLONK glides to its catcher. Rail crossings and Inverter Gate flips both count. The last flip and the catcher pay normally.`,
+    `After ${RESOLUTION.rapidFlipCount} flips in ${RESOLUTION.rapidFlipSeconds} seconds or ${RESOLUTION.maxFlipsPerDisc} total, that PLONK bounces off the rail on the same face and keeps playing. Inverter Gates share the limit. Only real crossings pay crossing bonuses.`,
   );
   item(
     'Workshop',

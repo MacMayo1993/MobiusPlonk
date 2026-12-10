@@ -7,7 +7,7 @@
  * Bump whenever a change alters outcomes for the same seed and inputs (physics, scoring, RNG,
  * content numbers). Saves and Night Mint calibrations record the version they were made under.
  */
-export const RULES_VERSION = '0.53.0';
+export const RULES_VERSION = '0.54.0';
 
 /**
  * Per-drop ceilings before Looking Glass and round tax. Mult is stored in thousandths.
@@ -48,13 +48,11 @@ export const RESOLUTION = {
   maxScoringContactsPerDrop: 800,
   /** Stop generating triggers after this much simulated time in one drop. */
   maxDropSeconds: 60,
-  /** After this many actual seam or gate flips, the chip feeds into its current catcher. */
+  /** Lifetime allowance for actual seam and gate flips per chip. */
   maxFlipsPerDisc: 12,
-  /** A close succession of flips releases a looping chip sooner. */
+  /** Maximum actual flips per chip in the rolling window. */
   rapidFlipCount: 6,
   rapidFlipSeconds: 2,
-  /** Most simulated seconds for a released chip to cross the height of the playfield. */
-  loopReleaseSeconds: 0.4,
   /** Most discs alive at once (Splitter Prism, Twin Hopper). */
   maxLiveDiscs: 6,
 } as const;

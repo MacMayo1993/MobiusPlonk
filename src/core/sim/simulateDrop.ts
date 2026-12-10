@@ -124,7 +124,6 @@ interface Disc {
   /** The face it was launched or spawned on (Return Trip checks it came home). */
   readonly launchFace: Face;
   readonly flipTicks: number[];
-  releasing: boolean;
   physicalCrossings: number;
   /**
    * Rail crossings this disc made itself since it spawned. physicalCrossings also carries the
@@ -472,7 +471,6 @@ export function simulateDrop(input: DropInput): DropResult {
       face,
       launchFace: face,
       flipTicks: [],
-      releasing: false,
       physicalCrossings: 0,
       ownCrossings: 0,
       gateFlips: 0,
@@ -1101,14 +1099,17 @@ export function simulateDrop(input: DropInput): DropResult {
   let splits = 0;
   // Count this chip's actual flips. A newborn twin can inherit crossing credit for rules
   // like Switchback, but that credit did not send the twin through the band.
-  const flipDisc = (disc: Disc): void => {
-    disc.face = disc.face === 0 ? 1 : 0;
-    disc.flipTicks.push(tick);
+  const tryFlip = (disc: Disc): boolean => {
     const firstInBurst = disc.flipTicks.at(-RESOLUTION.rapidFlipCount);
-    disc.releasing =
+    if (
       disc.flipTicks.length >= RESOLUTION.maxFlipsPerDisc ||
       (firstInBurst !== undefined &&
-        tick - firstInBurst <= RESOLUTION.rapidFlipSeconds * PHYSICS.tickHz);
+        tick - firstInBurst <= RESOLUTION.rapidFlipSeconds * PHYSICS.tickHz)
+    )
+      return false;
+    disc.face = disc.face === 0 ? 1 : 0;
+    disc.flipTicks.push(tick);
+    return true;
   };
 
   function magritteTwin(disc: Disc, inward: number, pegId: number, crossed: boolean): void {
@@ -1143,11 +1144,26 @@ export function simulateDrop(input: DropInput): DropResult {
   }
 
   const cross = (disc: Disc, from: Side): void => {
+    if (!tryFlip(disc)) {
+      const inward = from === 'left' ? 1 : -1;
+      const rail = from === 'left' ? cab.railLeft : cab.railRight;
+      disc.x = rail + inward * PHYSICS.seamInset;
+      disc.vx = inward * Math.abs(disc.vx) * PHYSICS.restitution;
+      ledger.push({
+        kind: 'railBounce',
+        tick,
+        discId: disc.id,
+        from,
+        x: disc.x,
+        y: disc.y,
+        face: disc.face,
+      });
+      return;
+    }
     const exit = seamExit(cab, from, disc.y);
     disc.x =
       exit.side === 'right' ? cab.railRight - PHYSICS.seamInset : cab.railLeft + PHYSICS.seamInset;
     disc.y = exit.y;
-    flipDisc(disc);
     if (house.cross(from, disc.id)) {
       disc.physicalCrossings++;
       disc.ownCrossings++;
@@ -1531,8 +1547,7 @@ export function simulateDrop(input: DropInput): DropResult {
           disc.vy = vy;
         },
         flipFace: () => {
-          if (disc.releasing) return;
-          flipDisc(disc);
+          if (!tryFlip(disc)) return;
           disc.gateFlips++;
           gateFlips++;
           markers.push({ kind: 'gateFlip', tick, discId: disc.id, pegId: peg.id, face: disc.face });
@@ -2095,22 +2110,7 @@ export function simulateDrop(input: DropInput): DropResult {
     scoreContact(disc, peg, false, true);
   };
 
-  const releaseStep =
-    ((cab.binTop - (cab.topBins?.bottom ?? cab.launchY)) * dt) / RESOLUTION.loopReleaseSeconds;
   const step = (disc: Disc): void => {
-    if (disc.releasing) {
-      // Keep the recorded track continuous and use the regular landing/settlement path.
-      const dir = gravityDir(disc);
-      const mouth =
-        dir > 0 ? cab.binTop + PHYSICS.landingDepth : cab.topBins!.bottom - PHYSICS.landingDepth;
-      if (dir * (mouth - disc.y) <= releaseStep) {
-        disc.y = mouth;
-        land(disc);
-      } else {
-        disc.y += dir * releaseStep;
-      }
-      return;
-    }
     if (disc.spring) {
       const { peg, release, sideways } = disc.spring;
       if (tick < release) return;
@@ -2160,7 +2160,6 @@ export function simulateDrop(input: DropInput): DropResult {
 
     if (disc.x < cab.railLeft) cross(disc, 'left');
     else if (disc.x > cab.railRight) cross(disc, 'right');
-    if (disc.releasing) return;
 
     for (const peg of pegs) {
       const dx = disc.x - peg.x;
@@ -2215,7 +2214,7 @@ export function simulateDrop(input: DropInput): DropResult {
           disc.vx = vx;
           disc.vy = vy;
         }
-        if (capped || disc.releasing) return;
+        if (capped) return;
         continue;
       }
       disc.passing[peg.id] = 0;
@@ -2265,7 +2264,7 @@ export function simulateDrop(input: DropInput): DropResult {
       if (tick >= disc.cooldownUntil[peg.id]!) {
         disc.cooldownUntil[peg.id] = tick + PHYSICS.rehitCooldownTicks;
         scoreContact(disc, peg, false, false, preVx, preVy);
-        if (capped || disc.releasing || disc.spring || disc.warpedAt === tick) return;
+        if (capped || disc.spring || disc.warpedAt === tick) return;
       }
     }
 
@@ -2422,7 +2421,7 @@ export function simulateDrop(input: DropInput): DropResult {
   );
 
   // Equal-mass discs exchange the normal component of velocity. Solve in stable id order.
-  const free = (d: Disc) => d.alive && !d.releasing && !d.spring && !d.orbit && !d.diving;
+  const free = (d: Disc) => d.alive && !d.spring && !d.orbit && !d.diving;
   const diameter = 2 * cab.discRadius;
   function collide(a: Disc, b: Disc): void {
     const dx = b.x - a.x;
@@ -2509,18 +2508,7 @@ export function simulateDrop(input: DropInput): DropResult {
     const moving = discs.filter((disc) => disc.alive);
     let stepped = 0;
     for (const disc of moving) {
-      const wasInPlay = !disc.releasing;
       step(disc);
-      if (wasInPlay && disc.releasing && disc.alive) {
-        ledger.push({
-          kind: 'loopRelease',
-          tick,
-          discId: disc.id,
-          x: disc.x,
-          y: disc.y,
-          face: disc.face,
-        });
-      }
       stepped++;
       if (capped) break;
     }

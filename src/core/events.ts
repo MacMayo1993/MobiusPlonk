@@ -165,9 +165,10 @@ export type LedgerEvent =
       /** Face after crossing. */
       readonly face: Face;
     })
-  /** A chip used its flip allowance and is gliding to the catcher on its current face. */
+  /** A chip at its flip limit reflected off the same rail, keeping its face. */
   | {
-      readonly kind: 'loopRelease';
+      readonly kind: 'railBounce';
+      readonly from: Side;
       readonly tick: number;
       readonly discId: number;
       readonly x: number;
