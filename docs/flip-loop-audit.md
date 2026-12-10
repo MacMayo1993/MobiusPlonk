@@ -2,6 +2,12 @@
 
 On seeds 1001–1256 the magnet board with Aperture Shift, Twisted Ribbon and Möbius reached the global time or contact cutoff on 244 of 256 opening drops. One chip crossed a rail 525 times. Adding Möbius alone to the magnet board left the crossing counts unchanged and raised the payouts. Adding ranked Aperture Shift moved the returning chip back into the peg field and raised the cutoff count from 82 to 244.
 
+## Rail rebounds in rules 0.54.0
+
+A PLONK can flip six times in a rolling two-second window and twelve times over its life. If another rail crossing would exceed either allowance, it reflects off that same rail with its current face and keeps playing. An Inverter Gate still scores contact while its flip is blocked. A rebound earns no crossing bonus. Each PLONK tracks its own allowance.
+
+Across the ten boards below and seeds 1001–1256, 1,717 of 2,560 drops contained a rail rebound. All 2,560 finished within the global time and contact limits. The 794 drops that never triggered the old forced glide matched the previous rules on payout, cash, crossing count and duration.
+
 ## Rules 0.40.0
 
 Each chip can complete six actual flips in a rolling two seconds of simulation time or twelve over its life. When it reaches either limit, its last flip and its triggered effects resolve, then it glides along its current column to the catcher for its face. Other chips continue. A normal bin landing still runs its own hooks and appears in the receipt. The score trace records the release. Physical crossings and in-place gate flips count toward this limit. A twin's inherited crossing credit and its starting face do not spend an actual flip.

@@ -50,7 +50,7 @@ function boards(seed: number): Record<string, RunState> {
   };
 }
 console.log(
-  'board,seed,aim,payout,cash,maxRail,maxFlips,loop,releaseCount,globalCap,railCount,crossingChips,ticks,magritteSplits,mobiusGains,euclidProofs',
+  'board,seed,aim,payout,cash,maxRail,maxFlips,loop,railBounces,globalCap,railCount,crossingChips,ticks,magritteSplits,mobiusGains,euclidProofs',
 );
 for (let seed = first; seed < first + count; seed++) {
   for (const [name, run] of Object.entries(boards(seed))) {
@@ -87,7 +87,7 @@ for (let seed = first; seed < first + count; seed++) {
         Math.max(0, ...rails.values()),
         Math.max(0, ...Array.from(flips.values(), (t) => t.length)),
         Number(loop),
-        drop.ledger.filter((e) => e.kind === 'loopRelease').length,
+        drop.ledger.filter((e) => e.kind === 'railBounce').length,
         Number(drop.ledger.some((e) => e.kind === 'cap')),
         drop.stats.physicalCrossings,
         rails.size,

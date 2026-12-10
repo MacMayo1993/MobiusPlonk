@@ -854,10 +854,7 @@ export function createDirector(options: DirectorOptions): Director {
           popups.word(view.pegPosition(event.pegId).clone().setZ(0.22), label, 'popup-cross');
         break;
       }
-      case 'loopRelease':
-        if (!calm)
-          popups.word(frame.toWorld(event.x, event.y, DISC_Z), 'Loop release', 'popup-cross');
-        break;
+      case 'railBounce': // The track shows the reflection without a band ride.
       case 'cap':
         break;
     }
