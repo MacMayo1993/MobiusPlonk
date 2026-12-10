@@ -44,6 +44,7 @@ import {
   catcherReflectionMaterial,
   gunmetalMaterial,
   braidedBezelMaterial,
+  setBraidScale,
   obsidianMaterial,
   steelMaterial,
 } from './materials.ts';
@@ -1596,7 +1597,11 @@ export function createCabinetView(
       const ratio = next / faceScale;
       faceScale = next;
       for (const geometry of faceGeometry) geometry.scale(ratio, ratio, 1);
-      for (const mesh of faceInstances) mesh.boundingSphere = null;
+      for (const mesh of faceInstances) {
+        mesh.boundingSphere = null;
+        // The braid's band is in the frame's original units: keep it on the widened frame.
+        for (const material of [mesh.material].flat()) setBraidScale(material, faceScale);
+      }
       pinGlass.opacity = enabled ? 0.44 : 0.34;
       for (const [id, badge] of badges) positionBadge(badge, id);
     },

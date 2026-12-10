@@ -1203,6 +1203,8 @@ silver and white strands in turn, with a dark lay line between them and a dark s
 drawn in the frame's shader from its local position, so it adds no geometry and no draw calls;
 it is a little less of a mirror than plain brass and carries a touch of its own colour as light,
 so gold and silver keep their hue on a dim stretch of the board; the white strand glows more,
-so it reads as white rather than pale steel. Hazards keep their iron star.
+so it reads as white rather than pale steel. Hazards keep their iron star. On the phone layout the peg faces are
+widened 1.38× in place; the frame's shader divides that scale back out of its local position, so
+the band keeps its twist there instead of clamping to the outer wall.
 Screenshots: `docs/screenshots/28-braided-frames.png` (before and after),
 `docs/screenshots/28-braided-frames-zoom.png`.

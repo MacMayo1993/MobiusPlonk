@@ -86,6 +86,12 @@ export interface BraidOptions {
  * between strands and a dark outer wall. Drawn in the shader from the frame's local
  * position, so it costs no geometry and every instance shares it.
  */
+/** Tell a braided frame its geometry was scaled by `scale` in XY since it was built. */
+export function setBraidScale(material: THREE.Material, scale: number): void {
+  const uniform = material.userData.braidScale as { value: number } | undefined;
+  if (uniform) uniform.value = scale;
+}
+
 export function braidedBezelMaterial(options: BraidOptions): THREE.MeshPhysicalMaterial {
   const { sides, phase = 0, inner, outer, twists = 12 } = options;
   const material = brassMaterial();
@@ -95,7 +101,12 @@ export function braidedBezelMaterial(options: BraidOptions): THREE.MeshPhysicalM
   material.roughness = 0.34;
   material.roughnessMap = null;
   material.clearcoat = 0.6;
+  // The frame's geometry may be widened in place (the phone layout's larger peg faces); the
+  // band is measured in its original units, so the shader divides the scale back out.
+  const scale = { value: 1 };
+  material.userData.braidScale = scale;
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.braidScale = scale;
     shader.uniforms.braid = {
       value: new THREE.Vector4(sides, phase, inner, outer),
     };
@@ -106,15 +117,16 @@ export function braidedBezelMaterial(options: BraidOptions): THREE.MeshPhysicalM
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vBraidPos;\nuniform vec4 braid;\nuniform float braidTwists;',
+        '#include <common>\nvarying vec3 vBraidPos;\nuniform vec4 braid;\nuniform float braidTwists;\nuniform float braidScale;',
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         vec3 braidLit = vec3(0.0);
         {
-          float r = length(vBraidPos.xy);
-          float th = atan(vBraidPos.y, vBraidPos.x);
+          vec2 bp = vBraidPos.xy / braidScale;
+          float r = length(bp);
+          float th = atan(bp.y, bp.x);
           float rr = r;
           if (braid.x > 0.5) {
             // Distance measured like the polygon: equal along each edge, so the braid follows it.
@@ -143,7 +155,7 @@ export function braidedBezelMaterial(options: BraidOptions): THREE.MeshPhysicalM
           braidColour *= smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.94, 1.0, u)) * 0.85 + 0.15;
           diffuseColor.rgb = braidColour;
           // The white strand glows a little more, so it reads as white and not as pale steel.
-          braidLit = braidColour * (which > 1.5 ? 3.2 : 1.0);
+          braidLit = braidColour * (which > 1.5 ? 1.6 : 1.0);
         }`,
       )
       // A little of the metal's own colour as light, so gold and silver hold their hue on a
