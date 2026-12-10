@@ -1219,3 +1219,25 @@ rule; best drop is a wide ledger row in brass ink (it is a score); the other fig
 ledger rows with small-caps labels, cash earned in the cash green. Continue to Endless is the
 black primary button, New Game and Mint are paper buttons ruled in ink. The Run over dialog was
 already on paper and is unchanged. Screenshot: `docs/screenshots/29-victory-page.png`.
+
+### Four relics that change the board
+
+Most relics were small flat bonuses that never grew and never showed on the board, so beside
+the Savants they felt like rounding errors. Four new relics either change the physics you can
+see or grow over the run. Rules 0.53.0 (the shop's relic pool grows, so shops differ by seed;
+drop payouts for the same loadout are unchanged).
+
+- **Heavy Coin** (uncommon, $6): PLONKS are 20% wider (30% at max rank), in the simulation and
+  on screen. They strike more pegs and slip through fewer gaps. `discRadiusMilli` in
+  `content/upgrades.ts` is the one rule both the simulation and the renderer read.
+- **Lodestone** (rare, $7): every special peg pulls a passing PLONK toward it, 900 units/s² at
+  the peg falling linearly to nothing at 70 units (105 at max rank). Only pegs whose part is
+  still standing pull (a shattered Glass Peg stops).
+- **Return Trip** (rare, $7): a PLONK that lands after exactly two rail crossings and on the
+  face it was launched on gets ×1.5 mult. Two crossings is the shortest closed loop on the
+  band (the flip is an involution), and the face check keeps it honest when an Inverter Gate
+  also flipped it. At max rank any even, non-zero number of crossings pays.
+- **Tally Stick** (epic, $8): every rail crossing carves a notch, kept in board memory between
+  drops and rounds. The first landing of each drop pays +0.05 mult per notch (+0.08 at max
+  rank). A drop with no crossing breaks the stick back to zero, so it rewards an unbroken
+  streak.

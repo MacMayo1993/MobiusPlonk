@@ -778,6 +778,8 @@ export function createDirector(options: DirectorOptions): Director {
             'billiardResonance',
             'sympatheticBins',
             'solarInversion',
+            'returnTrip',
+            'tallyStick',
           ].includes(event.relic)
         )
           popups.word(

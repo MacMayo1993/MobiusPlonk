@@ -231,6 +231,7 @@ export function decodeRun(text: string): RunState | null {
               amount <= TALLY_CAP.chips,
           ))) &&
       (mem.dropParity === undefined || mem.dropParity === 0 || mem.dropParity === 1) &&
+      (mem.tallyNotches === undefined || (isCount(mem.tallyNotches) && mem.tallyNotches > 0)) &&
       (mem.lastLaunchX === undefined ||
         (typeof mem.lastLaunchX === 'number' && Number.isFinite(mem.lastLaunchX))) &&
       laneHitsOk(mem.rowLedgerHits, 'rowLedger', (peg) => peg.row) &&

@@ -150,6 +150,8 @@ export interface BoardMemory {
   readonly dropParity?: 0 | 1;
   /** Previous drop's launch X coordinate for Ghost Reel. */
   readonly lastLaunchX?: number;
+  /** Tally Stick notches carried between drops; gone once a drop crosses no rail. */
+  readonly tallyNotches?: number;
   readonly rowLedgerHits?: Readonly<Record<number, number>>;
   readonly columnLedgerHits?: Readonly<Record<number, number>>;
 }

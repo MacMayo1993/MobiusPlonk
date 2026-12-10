@@ -155,10 +155,25 @@ export const CARD_BONUSES = {
   hinge: ['mult', 60, 'Hinge pays'],
   dittoMark: ['chips', 8, 'Ditto repeats a card'],
   colophon: ['mult', 100, 'Read last on a landing'],
+  heavyCoin: ['chips', 8, 'PLONK lands'],
+  lodestone: ['chips', 8, 'PLONK lands'],
+  returnTrip: ['mult', 150, 'Return Trip pays'],
+  tallyStick: ['mult', 100, 'Tally Stick pays'],
 } as const satisfies Record<
   Exclude<Ability, PartId | `savant${string}` | 'nonEuclidean'>,
   readonly [Bonus, number, string]
 >;
+
+/** A PLONK's radius in thousandths of the cabinet's: Heavy Coin widens it. */
+export function discRadiusMilli(
+  relics: readonly RelicId[] | undefined,
+  ranks: Partial<Record<RelicId, number>> | undefined,
+): number {
+  if (!relics?.includes('heavyCoin')) return 1000;
+  return ranks?.heavyCoin === PLONK_RANK
+    ? RELICS.heavyCoin.params.plonkRadiusMilli
+    : RELICS.heavyCoin.params.radiusMilli;
+}
 
 export function hasRankBonus(id: Ability): id is keyof typeof CARD_BONUSES {
   return Object.hasOwn(CARD_BONUSES, id);
@@ -212,6 +227,10 @@ export const CAPSTONES = {
   hinge: 'Each payment also adds +0.30 mult.',
   dittoMark: 'Each repeat also adds +0.25 mult.',
   colophon: 'Each closing also multiplies mult by 1.15.',
+  heavyCoin: 'PLONKS are 30% wider.',
+  lodestone: 'The pull reaches half as far again.',
+  returnTrip: 'Any even number of crossings pays.',
+  tallyStick: 'Each notch is worth +0.08 mult.',
 } as const satisfies Record<keyof typeof CARD_BONUSES, string>;
 const bonusNames = { chips: 'chips', mult: 'mult', cash: 'cash' };
 const pegFinishes: Partial<Record<PartId, string>> = {

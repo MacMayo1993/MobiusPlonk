@@ -744,6 +744,44 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
     `<path d="M7 12h34M7 24h34M7 36h34" stroke="${INK}" stroke-width="1.2"/>` +
     `<path d="M7 24h34" stroke="${COBALT}" stroke-width="4" stroke-linecap="round"/>` +
     `<circle cx="13" cy="24" r="3" fill="${GOLD}"/><circle cx="24" cy="24" r="3" fill="${GOLD}"/><circle cx="35" cy="24" r="3" fill="${GOLD}"/>`,
+  // A thick coin seen edge-on beside a thin one: the wider PLONK.
+  heavyCoin: () =>
+    `<ellipse cx="17" cy="30" rx="7" ry="2.6" fill="${COBALT}" stroke="${INK}" stroke-width="1"/>` +
+    `<rect x="10" y="27" width="14" height="3" fill="${COBALT}"/>` +
+    `<ellipse cx="17" cy="27" rx="7" ry="2.6" fill="#7fb3dd" stroke="${INK}" stroke-width="1"/>` +
+    `<ellipse cx="31" cy="34" rx="12" ry="4.2" fill="${GOLD}" stroke="${INK}" stroke-width="1.2"/>` +
+    `<rect x="19" y="24" width="24" height="10" fill="${GOLD}"/>` +
+    `<path d="M19 24v10M43 24v10" stroke="${INK}" stroke-width="1.2"/>` +
+    `<ellipse cx="31" cy="24" rx="12" ry="4.2" fill="#f4d77a" stroke="${INK}" stroke-width="1.2"/>` +
+    `<path d="M22 29h18" stroke="${INK}" stroke-width="0.8" stroke-dasharray="1.6 1.4"/>` +
+    `<path d="M8 12h32" stroke="${INK}" stroke-width="1.1"/>` +
+    `<path d="M8 9v6M40 9v6" stroke="${INK}" stroke-width="1.1"/>`,
+  // A horseshoe magnet bending a falling PLONK's path toward a peg.
+  lodestone: () =>
+    `<path d="M14 8v14a10 10 0 0 0 20 0V8" fill="none" stroke="${VERMILION}" stroke-width="6"/>` +
+    `<path d="M14 8v4M34 8v4" stroke="${PAPER}" stroke-width="6"/>` +
+    `<path d="M14 8v4M34 8v4" stroke="${INK}" stroke-width="0.9" fill="none"/>` +
+    `<path d="M14 8v14a10 10 0 0 0 20 0V8" fill="none" stroke="${INK}" stroke-width="0.9"/>` +
+    `<circle cx="24" cy="36" r="4" fill="${GOLD}" stroke="${INK}" stroke-width="1.1"/>` +
+    `<path d="M41 12C41 26 34 34 28.5 36" fill="none" stroke="${COBALT}" stroke-width="1.6" stroke-dasharray="2.4 1.8"/>` +
+    `<circle cx="41" cy="11" r="3.4" fill="${COBALT}" stroke="${INK}" stroke-width="1"/>`,
+  // A loop that crosses the twist twice and comes home on the face it left on.
+  returnTrip: () =>
+    `<path d="M10 24c0-9 7-14 14-14s14 5 14 14-7 14-14 14" fill="none" stroke="${COBALT}" stroke-width="2.4"/>` +
+    `<path d="M24 38c-7 0-14-5-14-14" fill="none" stroke="${VERMILION}" stroke-width="2.4"/>` +
+    `<path d="M6 24h8M34 24h8" stroke="${INK}" stroke-width="1.2"/>` +
+    `<circle cx="10" cy="24" r="2.2" fill="${GOLD}" stroke="${INK}" stroke-width="0.9"/>` +
+    `<circle cx="38" cy="24" r="2.2" fill="${GOLD}" stroke="${INK}" stroke-width="0.9"/>` +
+    head(24, 10, 1, 0, COBALT) +
+    `<circle cx="24" cy="24" r="4.4" fill="${COBALT}" stroke="${INK}" stroke-width="1"/>`,
+  // A wooden tally stick with notches carved in fives and a crack at its end.
+  tallyStick: () =>
+    `<rect x="6" y="19" width="36" height="10" rx="2" fill="#c89a5a" stroke="${INK}" stroke-width="1.2"/>` +
+    `<path d="M11 19v10M15 19v10M19 19v10M23 19v10M10 28l14-8" stroke="${INK}" stroke-width="1.3"/>` +
+    `<path d="M29 19v10M33 19v10" stroke="${INK}" stroke-width="1.3"/>` +
+    `<path d="M39 19l-2 4 2 2-2 4" fill="none" stroke="${VERMILION}" stroke-width="1.3"/>` +
+    `<path d="M10 37h28" stroke="${GOLD}" stroke-width="3" stroke-linecap="round"/>` +
+    `<path d="M10 11h28" stroke="${COBALT}" stroke-width="1.2" stroke-dasharray="3 2"/>`,
   columnLedger: () =>
     `<path d="M12 7v34M24 7v34M36 7v34" stroke="${INK}" stroke-width="1.2"/>` +
     `<path d="M24 7v34" stroke="${VERMILION}" stroke-width="4" stroke-linecap="round"/>` +

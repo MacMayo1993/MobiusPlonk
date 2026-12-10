@@ -248,9 +248,23 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
   } else if (id === 'frontispiece' || id === 'colophon' || id === 'hinge' || id === 'dittoMark') {
     relics = ['frontispiece', 'twistedRibbon', 'brassResonance', 'dittoMark', 'hinge', 'colophon'];
     backdrop = 6;
-  } else if (id === 'twistedRibbon' || id === 'apertureShift' || id === 'pocketMagnet') {
+  } else if (
+    id === 'twistedRibbon' ||
+    id === 'apertureShift' ||
+    id === 'pocketMagnet' ||
+    id === 'returnTrip'
+  ) {
     placements.set(pegAt(1, 0), 'seamMagnet');
     x = chuteX(STARTER_CABINET, 0);
+  } else if (id === 'tallyStick') {
+    placements.set(pegAt(1, 0), 'seamMagnet');
+    x = chuteX(STARTER_CABINET, 0);
+    memory = { ...EMPTY_BOARD, tallyNotches: 12 };
+  } else if (id === 'lodestone') {
+    placements.set(pegAt(1, 1), 'mint');
+    placements.set(pegAt(2, 2), 'furnace');
+    placements.set(pegAt(3, 1), 'chainBell');
+    x = chuteX(STARTER_CABINET, 1);
   } else if (id === 'groundingStrap') {
     hazards.set(pegAt(1, 3), 'rift');
     x = pegs[pegAt(1, 3)]!.x;

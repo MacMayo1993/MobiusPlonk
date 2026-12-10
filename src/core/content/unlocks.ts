@@ -130,6 +130,7 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
   ghostReel: { requirement: 'Drop from the same half of the board 4 times in a row.' },
   billiardResonance: { requirement: 'Cause 2 PLONKS to collide in mid-air.' },
   hinge: { requirement: 'Hang 4 cards in the gallery at once.' },
+  heavyCoin: { requirement: 'Hit 12 pegs in a single drop.' },
 
   // --- Relics (Rare) ---
   twinHopper: { requirement: 'Clear Round 5.' },
@@ -142,12 +143,15 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
   chorusEffect: { requirement: 'Have 4+ PLONKS active on the board at once.' },
   sympatheticBins: { requirement: 'Land in the same bin 3 times in one round.' },
   dittoMark: { requirement: 'Rearrange the gallery between two drops of one round.' },
+  lodestone: { requirement: 'Install 5 special pegs at once.' },
+  returnTrip: { requirement: 'Land a PLONK that crossed a rail twice.' },
 
   // --- Relics (Epic) ---
   violetFusion: { requirement: 'Collide a blue and red PLONK in mid-air.' },
   kleinLoop: { requirement: 'Win a Contract with 15+ total rail crossings.' },
   prismCascade: { requirement: 'Win a Contract after launching 3+ PLONKS in a single drop.' },
   colophon: { requirement: 'Win a Contract with a full gallery.' },
+  tallyStick: { requirement: 'Cross a rail on 10 drops in a row.' },
 
   // --- Legendary Savants ---
   savantMagritte: { requirement: 'Win a Contract with 20+ physical rail crossings.' },

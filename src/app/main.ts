@@ -57,6 +57,7 @@ import {
   type AppliedDrop,
   type DropResult,
   traceDrop,
+  discRadiusMilli,
   type HazardId,
   type LedgerEvent,
   type Meter,
@@ -1103,6 +1104,12 @@ function main(): void {
 
   function render(): void {
     syncBoard();
+    // Heavy Coin draws the run's PLONKS as wide as it simulates them.
+    discs.setScale(
+      mode === 'game' && !guide && shown
+        ? discRadiusMilli(shown.relics, shown.relicRanks) / 1000
+        : 1,
+    );
     // The title screen opens on the Mint's bright window, not a round's backdrop.
     stage.setBackdrop(
       guide ? 'game' : mode === 'menu' ? 'mint' : mode,

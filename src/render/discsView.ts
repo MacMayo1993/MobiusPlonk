@@ -223,6 +223,8 @@ export interface DiscsView {
   /** Unhide everything and clear trails. */
   reset(): void;
   update(dt: number): void;
+  /** Draw every chip this many times its usual size (Heavy Coin widens the PLONKS). */
+  setScale(scale: number): void;
 }
 
 const TRAIL_POINTS = 24;
@@ -340,6 +342,11 @@ export function createDiscsView(
   root.name = 'discs';
   const pool = new Map<number, Entry>();
   const hiddenBeforeSpawn = new Set<number>();
+  let chipScale = 1;
+  const sizeEntry = (entry: Entry): void => {
+    entry.object.scale.setScalar(chipScale);
+    entry.halo.scale.setScalar(radius * 3.4 * chipScale);
+  };
   const FLIP_SPEED = Math.PI / 0.2; // radians per second
   const trailMaterial = new THREE.MeshBasicMaterial({
     vertexColors: true,
@@ -424,6 +431,7 @@ export function createDiscsView(
           };
           pool.set(disc.id, entry);
           root.add(object, entry.trail.mesh, halo);
+          sizeEntry(entry);
         }
         if (disc.finish !== entry.finish) {
           // The id has been handed to a chip of another finish (the Mint reuses lanes).
@@ -431,6 +439,7 @@ export function createDiscsView(
           entry.object = makeDisc(disc.finish);
           entry.finish = disc.finish;
           root.add(entry.object);
+          sizeEntry(entry);
         }
         const resting = disc.resting === true;
         if (resting) entry.hidden = false;
@@ -499,6 +508,11 @@ export function createDiscsView(
     positionOf(id) {
       const entry = pool.get(id);
       return entry?.live ? entry.object.position : null;
+    },
+    setScale(scale) {
+      if (scale === chipScale) return;
+      chipScale = scale;
+      for (const entry of pool.values()) sizeEntry(entry);
     },
     reset() {
       hiddenBeforeSpawn.clear();
