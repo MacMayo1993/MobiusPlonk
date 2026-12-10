@@ -2,6 +2,7 @@ import {
   PART_TABLES,
   PLONK_RANK,
   CARD_BONUSES,
+  discRadiusMilli,
   hasRankBonus,
   rankStrength,
 } from '../content/upgrades.ts';
@@ -120,6 +121,8 @@ interface Disc {
   vx: number;
   vy: number;
   face: Face;
+  /** The face it was launched or spawned on (Return Trip checks it came home). */
+  readonly launchFace: Face;
   readonly flipTicks: number[];
   releasing: boolean;
   physicalCrossings: number;
@@ -251,11 +254,16 @@ class Collector {
 }
 
 export function simulateDrop(input: DropInput): DropResult {
-  const cab = input.cabinet;
+  // Heavy Coin widens every PLONK; pegs and their neighbour tables stay the cabinet's own.
+  const heavy = discRadiusMilli(input.relics, input.relicRanks);
+  const cab =
+    heavy === MILLI
+      ? input.cabinet
+      : { ...input.cabinet, discRadius: (input.cabinet.discRadius * heavy) / MILLI };
   if (cab.gravityFollowsFace && !cab.topBins) {
     throw new Error(`Cabinet ${cab.id}: gravityFollowsFace needs topBins`);
   }
-  const { pegs, neighbours } = cacheFor(cab);
+  const { pegs, neighbours } = cacheFor(input.cabinet);
   const ranks = new Map(input.ranks?.map((p) => [p.pegId, p.rank ?? 0]));
   const stampRanks = new Map(input.stampRanks?.map((p) => [p.pegId, p.rank ?? 0]));
   const rankOf = (id: number) => ranks.get(id) ?? 0;
@@ -280,6 +288,9 @@ export function simulateDrop(input: DropInput): DropResult {
   const roundsCleared = input.roundsCleared ?? 0;
 
   const memory = input.memory ?? EMPTY_BOARD;
+  /** Tally Stick: notches carved by earlier drops, and whether this drop has paid them. */
+  let tallyNotches = memory.tallyNotches ?? 0;
+  let tallyPaid = false;
   const jackpots = { ...memory.jackpots };
   const { cap: defaultJackpotCap, plonkCap: upgradedJackpotCap } = PARTS.jackpotPeg.params;
   const upgradedJackpots = new Set<number>();
@@ -453,6 +464,7 @@ export function simulateDrop(input: DropInput): DropResult {
       vx,
       vy,
       face,
+      launchFace: face,
       flipTicks: [],
       releasing: false,
       physicalCrossings: 0,
@@ -792,7 +804,41 @@ export function simulateDrop(input: DropInput): DropResult {
       disc,
       wake(
         bonusCall('steadyHand'),
+        bonusCall('heavyCoin'),
+        bonusCall('lodestone'),
         input.crit && bonusCall('gildedNotch'),
+        {
+          relic: 'tallyStick',
+          answer: () => {
+            if (tallyPaid) return;
+            tallyPaid = true;
+            if (tallyNotches === 0) return;
+            const notch =
+              input.relicRanks?.tallyStick === PLONK_RANK
+                ? RELICS.tallyStick.params.plonkNotchMilli
+                : RELICS.tallyStick.params.notchMilli;
+            const pay = new Collector();
+            pay.addMult(tallyNotches * notch);
+            relicEvent('tallyStick', disc, pay);
+            relicBonus('tallyStick', disc);
+          },
+        },
+        {
+          relic: 'returnTrip',
+          answer: () => {
+            const n = disc.physicalCrossings;
+            const home =
+              disc.face === disc.launchFace &&
+              (input.relicRanks?.returnTrip === PLONK_RANK
+                ? n > 0 && n % 2 === 0
+                : n === RELICS.returnTrip.params.crossings);
+            if (!home) return;
+            const pay = new Collector();
+            pay.mulMult(RELICS.returnTrip.params.factorMilli);
+            relicEvent('returnTrip', disc, pay);
+            relicBonus('returnTrip', disc);
+          },
+        },
         input.lastDrop && bonusCall('twinHopper'),
         input.lastDrop && bonusCall('extraToken'),
         redFromAntipode && disc.id === 0 && bonusCall('antipodeLauncher'),
@@ -1124,6 +1170,7 @@ export function simulateDrop(input: DropInput): DropResult {
     }
     disc.physicalCrossings++;
     physicalCrossings++;
+    if (ownedRelics.has('tallyStick')) tallyNotches++;
     const collector = new Collector();
     const cleanse = groundDisc === disc.id;
     if (cleanse) {
@@ -1968,6 +2015,31 @@ export function simulateDrop(input: DropInput): DropResult {
     ledger.push({ kind: 'fling', tick, discId: disc.id, pegId: peg.id });
   };
 
+  /** Lodestone: every special peg pulls a passing PLONK, strongest close in, nothing at reach. */
+  const lodeReach =
+    input.relicRanks?.lodestone === PLONK_RANK
+      ? RELICS.lodestone.params.plonkReach
+      : RELICS.lodestone.params.reach;
+  const lodePegs: Peg[] = ownedRelics.has('lodestone')
+    ? [...input.placements.keys()]
+        .sort((a, b) => a - b)
+        .map((id) => pegs[id])
+        .filter((p): p is Peg => p !== undefined)
+    : [];
+  const applyLodestone = (disc: Disc): void => {
+    for (const peg of lodePegs) {
+      if (!partAt(peg.id)) continue;
+      const dx = disc.x - peg.x;
+      const dy = disc.y - peg.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= lodeReach * lodeReach || d2 <= 1e-6) continue;
+      const d = Math.sqrt(d2);
+      const a = RELICS.lodestone.params.pull * (1 - d / lodeReach) * dt;
+      disc.vx -= (dx / d) * a;
+      disc.vy -= (dy / d) * a;
+    }
+  };
+
   /** Fields act before gravity: pushes along their arrow, pulls toward their peg (optionally in a cone). */
   const applyFields = (disc: Disc): void => {
     for (const field of fields) {
@@ -2067,6 +2139,7 @@ export function simulateDrop(input: DropInput): DropResult {
       return;
     }
     if (fields.length > 0) applyFields(disc);
+    if (lodePegs.length > 0) applyLodestone(disc);
     const g = gravityDir(disc);
     const pull =
       disc.gravityMilli === MILLI ? PHYSICS.gravity : (PHYSICS.gravity * disc.gravityMilli) / MILLI;
@@ -2614,6 +2687,9 @@ export function simulateDrop(input: DropInput): DropResult {
       lit: [...lit],
       dropParity: nextDropParity,
       lastLaunchX: input.x,
+      ...(ownedRelics.has('tallyStick') && physicalCrossings > 0 && tallyNotches > 0
+        ? { tallyNotches }
+        : {}),
       ...(Object.keys(rowLedgerHits).length ? { rowLedgerHits } : {}),
       ...(Object.keys(columnLedgerHits).length ? { columnLedgerHits } : {}),
     },

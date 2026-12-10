@@ -326,6 +326,35 @@ export const RELICS = {
       'Each vertical column starts at +2 base PLONKS per peg hit. Every 9 direct hits in that column raises it by +2, up to +6 for the run.',
     params: { chips: 2, every: 9, maxHits: 18 },
   },
+  // Cards that change the board itself (design log: "Four relics that change the board").
+  heavyCoin: {
+    name: 'Heavy Coin',
+    price: 6,
+    summary: 'PLONKS are 20% wider: they strike more pegs and slip through fewer gaps.',
+    /** Disc radius in thousandths of the cabinet's. */
+    params: { radiusMilli: 1200, plonkRadiusMilli: 1300 },
+  },
+  lodestone: {
+    name: 'Lodestone',
+    price: 7,
+    summary: 'Every special peg pulls passing PLONKS toward it.',
+    /** Pull in cabinet units per second², falling to nothing at `reach` units from the peg. */
+    params: { pull: 900, reach: 70, plonkReach: 105 },
+  },
+  returnTrip: {
+    name: 'Return Trip',
+    price: 7,
+    summary:
+      'A PLONK that lands after exactly two rail crossings, back on its first face → ×1.5 mult.',
+    params: { factorMilli: 1500, crossings: 2 },
+  },
+  tallyStick: {
+    name: 'Tally Stick',
+    price: 8,
+    summary:
+      'Each rail crossing carves a notch worth +0.05 mult, kept for the run. The first landing of every drop pays all notches. A drop with no crossing breaks the stick.',
+    params: { notchMilli: 50, plonkNotchMilli: 80 },
+  },
 } as const satisfies Record<string, RelicDef>;
 
 export type RelicId = keyof typeof RELICS;

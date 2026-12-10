@@ -49,7 +49,16 @@ const busy: Omit<DropInput, 'seed' | 'x'> = {
   placements: busyPlacements(STARTER_CABINET),
   // Keep the existing gallery order for this golden; new relics have their own scoring fixtures.
   relics: RELIC_IDS.filter(
-    (id) => id !== 'rowLedger' && id !== 'columnLedger' && id !== 'violetFusion',
+    (id) =>
+      ![
+        'rowLedger',
+        'columnLedger',
+        'violetFusion',
+        'heavyCoin',
+        'lodestone',
+        'returnTrip',
+        'tallyStick',
+      ].includes(id),
   ),
   roundRule: 'parityAudit',
   wallet: 7,
