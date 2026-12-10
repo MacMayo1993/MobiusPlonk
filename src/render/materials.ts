@@ -69,6 +69,107 @@ export function brassMaterial(): THREE.MeshPhysicalMaterial {
   });
 }
 
+export interface BraidOptions {
+  /** Polygon sides of the frame (0 for round). */
+  readonly sides: number;
+  /** Angle of the polygon's first vertex (radians). */
+  readonly phase?: number;
+  /** Where the visible band starts and ends, in the frame's local units (radius or apothem). */
+  readonly inner: number;
+  readonly outer: number;
+  /** Crossings of the two strands round the frame. */
+  readonly twists?: number;
+}
+
+/**
+ * A special peg's frame as a twisted cord of gold, silver and white strands, with a dark lay line
+ * between strands and a dark outer wall. Drawn in the shader from the frame's local
+ * position, so it costs no geometry and every instance shares it.
+ */
+/** Tell a braided frame its geometry was scaled by `scale` in XY since it was built. */
+export function setBraidScale(material: THREE.Material, scale: number): void {
+  const uniform = material.userData.braidScale as { value: number } | undefined;
+  if (uniform) uniform.value = scale;
+}
+
+export function braidedBezelMaterial(options: BraidOptions): THREE.MeshPhysicalMaterial {
+  const { sides, phase = 0, inner, outer, twists = 12 } = options;
+  const material = brassMaterial();
+  material.color.setHex(0xffffff);
+  // Less of a mirror than plain brass, so the two metals keep their colours on the glass.
+  material.metalness = 0.35;
+  material.roughness = 0.34;
+  material.roughnessMap = null;
+  material.clearcoat = 0.6;
+  // The frame's geometry may be widened in place (the phone layout's larger peg faces); the
+  // band is measured in its original units, so the shader divides the scale back out.
+  const scale = { value: 1 };
+  material.userData.braidScale = scale;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.braidScale = scale;
+    shader.uniforms.braid = {
+      value: new THREE.Vector4(sides, phase, inner, outer),
+    };
+    shader.uniforms.braidTwists = { value: twists };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBraidPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBraidPos = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vBraidPos;\nuniform vec4 braid;\nuniform float braidTwists;\nuniform float braidScale;',
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec3 braidLit = vec3(0.0);
+        {
+          vec2 bp = vBraidPos.xy / braidScale;
+          float r = length(bp);
+          float th = atan(bp.y, bp.x);
+          float rr = r;
+          if (braid.x > 0.5) {
+            // Distance measured like the polygon: equal along each edge, so the braid follows it.
+            float seg = 6.2831853 / braid.x;
+            float m = mod(th - braid.y, seg) - seg * 0.5;
+            rr = r * cos(m) / cos(seg * 0.5);
+          }
+          float u = clamp((rr - braid.z) / (braid.w - braid.z), 0.0, 1.0);
+          // A twisted cord: diagonal gold, silver and white strands wound round the frame,
+          // each rounded across its width, with a dark lay line where they meet.
+          float lay = (th * braidTwists + (u - 0.5) * 5.5) / 3.14159265;
+          float strand = fract(lay);
+          // Three strands in turn: gold, silver, white.
+          float which = mod(floor(lay), 3.0);
+          float edge = min(strand, 1.0 - strand);
+          float groove = smoothstep(0.0, 0.16, edge);
+          float roundness = 0.55 + 0.45 * sin(strand * 3.14159265);
+          float body = 0.7 + 0.3 * (1.0 - abs(u - 0.5) * 2.0);
+          vec3 gold = vec3(1.0, 0.78, 0.36);
+          vec3 silver = vec3(0.62, 0.67, 0.75);
+          vec3 white = vec3(1.25, 1.24, 1.2);
+          vec3 strandColour = which < 0.5 ? gold : which < 1.5 ? silver : white;
+          vec3 metal = strandColour * roundness * body;
+          vec3 braidColour = mix(vec3(0.1, 0.08, 0.06), metal, groove);
+          // The frame's outer wall and inner lip stay dark, so the cord sits in a setting.
+          braidColour *= smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.94, 1.0, u)) * 0.85 + 0.15;
+          diffuseColor.rgb = braidColour;
+          // The white strand glows a little more, so it reads as white and not as pale steel.
+          braidLit = braidColour * (which > 1.5 ? 1.6 : 1.0);
+        }`,
+      )
+      // A little of the metal's own colour as light, so gold and silver hold their hue on a
+      // dim stretch of the board instead of both going to bronze.
+      .replace(
+        '#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += braidLit * 0.6;',
+      );
+  };
+  // Distinct programs per frame shape (the uniforms differ, the source does not).
+  material.customProgramCacheKey = () => `braid-${sides}-${inner}-${outer}-${twists}`;
+  return material;
+}
+
 /**
  * Turned steel for the pins: concentric tool marks on the head and fine rings round the barrel.
  * Tinted back towards brass per instance where a peg carries something (`PIN_BRASS`).

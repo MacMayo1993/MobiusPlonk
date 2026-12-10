@@ -43,6 +43,8 @@ import {
   catcherGlassMaterial,
   catcherReflectionMaterial,
   gunmetalMaterial,
+  braidedBezelMaterial,
+  setBraidScale,
   obsidianMaterial,
   steelMaterial,
 } from './materials.ts';
@@ -665,8 +667,7 @@ export function createCabinetView(
   // the contact barrel stays exact at chip height while each part family wears its own watchmaker
   // crown (Hex coin for Chips/Cash, Diamond facet for ×Mult, Fluted round for Pulses/Bumpers,
   // Machined aperture ring for Portals, Jagged dark iron shard for Hazards).
-  const bezelMetal = brassMaterial();
-  bezelMetal.color.setHex(0xe4c388);
+  // Each family's frame is a slim gold-and-silver braid, so plain gold pegs read as plain.
   const hazardIron = steelMaterial();
   hazardIron.color.setHex(0x946856);
   hazardIron.roughness = 0.68;
@@ -676,21 +677,31 @@ export function createCabinetView(
   const roundBezelGeometry = new THREE.LatheGeometry(
     [
       [capRadius * 0.96, 0],
-      [capRadius * 1.24, bezelDepth * 0.25],
-      [capRadius * 1.24, bezelDepth * 0.78],
-      [capRadius * 1.12, bezelDepth],
-      [capRadius * 0.88, bezelDepth],
-      [capRadius * 0.88, bezelDepth * 0.55],
+      [capRadius * 1.19, bezelDepth * 0.25],
+      [capRadius * 1.19, bezelDepth * 0.78],
+      [capRadius * 1.14, bezelDepth],
+      [capRadius * 0.9, bezelDepth],
+      [capRadius * 0.9, bezelDepth * 0.55],
     ].map(([r, h]) => new THREE.Vector2(r!, h!)),
     32,
   );
   roundBezelGeometry.rotateX(Math.PI / 2);
   const roundBezels = shadowed(
-    new THREE.InstancedMesh(roundBezelGeometry, bezelMetal, pegs.length),
+    new THREE.InstancedMesh(
+      roundBezelGeometry,
+      braidedBezelMaterial({ sides: 0, inner: capRadius * 0.93, outer: capRadius * 1.17 }),
+      pegs.length,
+    ),
   );
 
-  const hexBezelGeometry = polygonBezelGeometry(6, capRadius * 1.26, bezelDepth, 0);
-  const hexBezels = shadowed(new THREE.InstancedMesh(hexBezelGeometry, bezelMetal, pegs.length));
+  const hexBezelGeometry = polygonBezelGeometry(6, capRadius * 1.21, bezelDepth, 0);
+  const hexBezels = shadowed(
+    new THREE.InstancedMesh(
+      hexBezelGeometry,
+      braidedBezelMaterial({ sides: 6, inner: capRadius * 0.95, outer: capRadius * 1.21 }),
+      pegs.length,
+    ),
+  );
   const hexJewelGeometry = polygonBezelGeometry(
     6,
     capRadius * 0.96,
@@ -700,9 +711,18 @@ export function createCabinetView(
   );
   const hexJewels = shadowed(new THREE.InstancedMesh(hexJewelGeometry, jewelMaterial, pegs.length));
 
-  const diamondBezelGeometry = polygonBezelGeometry(4, capRadius * 1.32, bezelDepth, 0);
+  const diamondBezelGeometry = polygonBezelGeometry(4, capRadius * 1.27, bezelDepth, 0);
   const diamondBezels = shadowed(
-    new THREE.InstancedMesh(diamondBezelGeometry, bezelMetal, pegs.length),
+    new THREE.InstancedMesh(
+      diamondBezelGeometry,
+      braidedBezelMaterial({
+        sides: 4,
+        inner: capRadius * 0.97,
+        outer: capRadius * 1.27,
+        twists: 13,
+      }),
+      pegs.length,
+    ),
   );
   const diamondJewelGeometry = new THREE.CylinderGeometry(
     capRadius * 0.44,
@@ -716,11 +736,20 @@ export function createCabinetView(
     new THREE.InstancedMesh(diamondJewelGeometry, jewelMaterial, pegs.length),
   );
 
-  const portalBezelGeometry = new THREE.TorusGeometry(capRadius * 1.06, capRadius * 0.19, 12, 40);
+  const portalBezelGeometry = new THREE.TorusGeometry(capRadius * 1.04, capRadius * 0.15, 12, 48);
   portalBezelGeometry.scale(1, 1, 0.85);
   portalBezelGeometry.translate(0, 0, bezelDepth * 0.6);
   const portalBezels = shadowed(
-    new THREE.InstancedMesh(portalBezelGeometry, bezelMetal, pegs.length),
+    new THREE.InstancedMesh(
+      portalBezelGeometry,
+      braidedBezelMaterial({
+        sides: 0,
+        inner: capRadius * 0.89,
+        outer: capRadius * 1.19,
+        twists: 13,
+      }),
+      pegs.length,
+    ),
   );
 
   const shardBezelGeometry = starBezelGeometry(5, capRadius * 1.43, capRadius * 0.84, bezelDepth);
@@ -1568,7 +1597,11 @@ export function createCabinetView(
       const ratio = next / faceScale;
       faceScale = next;
       for (const geometry of faceGeometry) geometry.scale(ratio, ratio, 1);
-      for (const mesh of faceInstances) mesh.boundingSphere = null;
+      for (const mesh of faceInstances) {
+        mesh.boundingSphere = null;
+        // The braid's band is in the frame's original units: keep it on the widened frame.
+        for (const material of [mesh.material].flat()) setBraidScale(material, faceScale);
+      }
       pinGlass.opacity = enabled ? 0.44 : 0.34;
       for (const [id, badge] of badges) positionBadge(badge, id);
     },

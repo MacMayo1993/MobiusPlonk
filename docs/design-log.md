@@ -1192,3 +1192,19 @@ red mult, blue PLONKS, the two face colours where a part cares about the face, t
 and warps, violet for copies and echoes, orange for heat, and red with dark cut-outs for
 hazards. The dark backing under each icon is a little stronger so the accents hold on any
 jewel. Same 8×8 atlas and one draw call. Sheet: `docs/screenshots/27-peg-icons.png`.
+
+### Special pegs wear a braided frame
+
+Plain pegs are gold rings, and every special peg's frame was gold too, so a built board read as
+a field of gold rings and the special pegs blended into the plain ones. The frames keep their
+shapes, which still sort the pegs by family (hexagon: money; diamond: mult and topology; portal:
+warps; round: the rest), but are about a third slimmer and are now a twisted cord of gold,
+silver and white strands in turn, with a dark lay line between them and a dark setting either side. The cord is
+drawn in the frame's shader from its local position, so it adds no geometry and no draw calls;
+it is a little less of a mirror than plain brass and carries a touch of its own colour as light,
+so gold and silver keep their hue on a dim stretch of the board; the white strand glows more,
+so it reads as white rather than pale steel. Hazards keep their iron star. On the phone layout the peg faces are
+widened 1.38× in place; the frame's shader divides that scale back out of its local position, so
+the band keeps its twist there instead of clamping to the outer wall.
+Screenshots: `docs/screenshots/28-braided-frames.png` (before and after),
+`docs/screenshots/28-braided-frames-zoom.png`.
