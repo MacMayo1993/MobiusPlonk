@@ -111,7 +111,10 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
   colliderClip.setAttribute('aria-hidden', 'true');
   colliderClip.append(el('span', 'meter-pulse-blue'), el('span', 'meter-pulse-red'));
 
-  meter.append(colliderHalo, colliderClip, meterPrompt, zones, run);
+  // An invisible pad inside the button: taps a little above or below the thin track still drop.
+  const hit = el('span', 'meter-hit');
+  hit.setAttribute('aria-hidden', 'true');
+  meter.append(hit, colliderHalo, colliderClip, meterPrompt, zones, run);
   meter.hidden = true;
   let zonesKey = '';
 

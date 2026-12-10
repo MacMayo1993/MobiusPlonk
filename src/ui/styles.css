@@ -10480,9 +10480,9 @@ body[data-phase='mint'] .bin-label {
   width: min(100%, 820px);
 }
 
-/* Mobile Contract: the stats on one line above a full-width drop track. While a PLONK falls,
-   PLONKS × Mult = Payout gets a row of its own between them. #hud-top keeps that row's room
-   while aiming, so the board does not move when a drop starts. */
+/* Mobile Contract: the stats on one line above a full-width drop track. PLONKS × Mult = Payout
+   has a row of its own between them, shown while a PLONK falls and held open (invisible) while
+   aiming, so neither the board nor the drop track moves when a drop starts or ends. */
 @media (max-width: 959px),
   (orientation: portrait) and (display-mode: fullscreen),
   (orientation: portrait) and (display-mode: standalone) {
@@ -10492,13 +10492,9 @@ body[data-phase='mint'] .bin-label {
     max-width: none;
 
     #hud-top {
-      padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
-        calc(4px + var(--hud-tally-row) + var(--hud-row-gap)) max(6px, env(safe-area-inset-left));
+      padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) 4px
+        max(6px, env(safe-area-inset-left));
       gap: 0;
-    }
-
-    #hud-top:has(.meter.is-skip):has(.tally:not([hidden])) {
-      padding-bottom: 4px;
     }
 
     .hud-bridge {
@@ -10520,9 +10516,14 @@ body[data-phase='mint'] .bin-label {
 
     .rule-badge,
     .tally-source,
-    .relic-tray,
-    .hud-bridge:not(:has(.meter.is-skip)) .tally {
+    .relic-tray {
       display: none;
+    }
+
+    /* The equation shows only during a drop, but its row stays open above the track so the
+       track never moves under a thumb (chrome.css holds it open while the tally is [hidden]). */
+    .hud-bridge:not(:has(.meter.is-skip)) .tally {
+      visibility: hidden;
     }
 
     /* Keep announcements available to screen readers without resizing the cabinet. */
@@ -10693,7 +10694,8 @@ body[data-phase='mint'] .bin-label {
 }
 
 /* A fullscreen run has a fixed stats row, a full row for the live equation, and its own
-   drop track. Reserve the equation's height while aiming so the camera slot stays put. */
+   drop track. The equation's row is held open while it is hidden (chrome.css), so neither the
+   camera slot nor the drop track moves when a drop starts or ends. */
 @media (orientation: portrait) and (display-mode: fullscreen),
   (orientation: portrait) and (display-mode: standalone) {
   #app[data-screen='game'][data-phase='aiming'] {
@@ -10709,14 +10711,9 @@ body[data-phase='mint'] .bin-label {
 
   #app[data-screen='game'][data-phase='aiming'] #hud-top {
     align-self: start;
-    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
-      calc(4px + var(--hud-tally-row) + var(--hud-row-gap)) max(8px, env(safe-area-inset-left));
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 4px
+      max(8px, env(safe-area-inset-left));
     gap: 0;
-  }
-
-  #app[data-screen='game'][data-phase='aiming']
-    #hud-top:has(.meter.is-skip):has(.tally:not([hidden])) {
-    padding-bottom: 4px;
   }
 
   #app[data-screen='game'][data-phase='aiming'] .hud-bridge {

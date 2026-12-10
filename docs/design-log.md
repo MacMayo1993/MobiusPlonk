@@ -1241,3 +1241,15 @@ drop payouts for the same loadout are unchanged).
   drops and rounds. The first landing of each drop pays +0.05 mult per notch (+0.08 at max
   rank). A drop with no crossing breaks the stick back to zero, so it rewards an unbroken
   streak.
+
+## The drop track holds still
+
+On a phone the live PLONKS × Mult = Payout row sits between the stats and the drop track. It used
+to be removed while aiming, with the space reserved as padding under the HUD so the board stayed
+put. That kept the board still but moved the track: about 49px down when a drop started and back
+up when it ended. A Skip, or a quick next Drop, landed where the bar had been and did nothing.
+
+The row now stays in place while aiming, invisible, so the track never moves; the board keeps
+its position because the padding that used to reserve the row is gone. The track also gets an
+invisible touch pad inside its button, about 11px above and 13px below the drawn bar, so a tap
+just off the thin track still drops (screenshot: `30-drop-track-holds-still.png`).
