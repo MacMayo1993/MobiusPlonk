@@ -583,6 +583,15 @@ function main(): void {
   let meterClock = 0;
   let meterAt = 0;
   let meterZone: MeterZoneKind | null = null;
+  /** When the meter last moved (performance.now()), and whether it is moving at all. */
+  let meterTickedAt = 0;
+  let meterMoving = false;
+  /**
+   * The meter's clock at the moment a finger or button went down. A tap launches on release
+   * (click), up to ~150 ms later on a phone, while the marker keeps sweeping; the drop uses where
+   * the marker was at touch-down instead, so a press on the crit notch is a crit.
+   */
+  let press: { clock: number; key: string } | null = null;
   /** The drop playing (or last played) is a negadisc. */
   let nega = false;
 
@@ -1296,6 +1305,7 @@ function main(): void {
     announcer.clear();
     // The drop is simulated against every installed peg, so they must all be on the board first.
     finishPartReveal();
+    rewindToPress();
     const before = shown;
     const result = controller.dispatch({ type: 'launch', at: meterAt });
     if (result.rejected || !result.drop) {
@@ -1550,6 +1560,19 @@ function main(): void {
     playback.skip();
     skipping = false;
     director.reset();
+  }
+
+  /**
+   * Put the meter back where it was when the launching press went down, if that press belongs to
+   * this drop. A key press or a cancelled touch clears it, so keyboard launches use the marker as
+   * drawn.
+   */
+  function rewindToPress(): void {
+    const held = press;
+    press = null;
+    if (!held || !meter || held.key !== meterKey || held.clock > meterClock) return;
+    meterClock = held.clock;
+    tickMeter(0);
   }
 
   function dropAction(): void {
@@ -3307,6 +3330,7 @@ function main(): void {
   function launchPractice(): void {
     const page = guide;
     if (!page || !practice || !meter || playing !== 'none') return;
+    rewindToPress();
     // Use the same launch command and timing as a live run, entirely outside the save controller.
     const result = step(practice, { type: 'launch', at: meterAt });
     const drop = result.drop;
@@ -3412,8 +3436,15 @@ function main(): void {
     }
     if (paused) return;
     // The meter waits at the left rail while a banner covers the board.
-    if (meter && !(practice && playing === 'guide') && !modals.isOpen() && !announcer.showing())
+    meterMoving =
+      meter !== null &&
+      !(practice && playing === 'guide') &&
+      !modals.isOpen() &&
+      !announcer.showing();
+    if (meterMoving) {
       tickMeter(dt * 1000);
+      meterTickedAt = performance.now();
+    }
     const scale = director.timeScale();
     playback.update(dt * scale);
     paintDrop();
@@ -3489,6 +3520,25 @@ function main(): void {
 
   // Input
   window.addEventListener('pointerdown', () => sound.unlock(), { once: true });
+  // Note the meter at touch-down (capture phase, before anything can stop the event). The frame
+  // that drew the marker ran up to a frame earlier, so add the time since then.
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (!event.isPrimary || !meter || !meterMoving) {
+        press = null;
+        return;
+      }
+      const since = Math.min(100, Math.max(0, event.timeStamp - meterTickedAt));
+      press = { clock: meterClock + since, key: meterKey };
+    },
+    { capture: true, passive: true },
+  );
+  const dropPress = (): void => {
+    press = null;
+  };
+  window.addEventListener('pointercancel', dropPress, { capture: true, passive: true });
+  window.addEventListener('keydown', dropPress, { capture: true, passive: true });
   window.addEventListener('keydown', (event) => {
     sound.unlock();
     if (mode === 'menu' && !modals.isOpen()) {
