@@ -1179,3 +1179,16 @@ launches only from the bottom starts at once), Skip ends it at once, and reduced
 shots and the Field Guide's demos keep their old entry. Over the gallery the PLONK is drawn in
 front of the 3D glass; the empty card slots are page elements over the board, so it shows through
 them, faintly dimmed. Screenshot: `docs/screenshots/25-drop-from-track.png` (slowed).
+
+### Peg icons are pictograms, two-tone
+
+The cap icons were thin white line marks, and whole families looked alike: arrows (Chiral
+Bumper, Turnstile, Climber, Mirror, Tracing, One-Sided, Vane), rings (Wormhole, Shadow,
+Ouroboros, Inverter, Antipode), diamonds (Lantern, Glass) and chevrons (Brass Bumper, Bellows).
+Every part and hazard is now a real object where one fits (a ladder, a hand mirror, a padlock,
+a die, a bomb, a hand bellows, an eclipse, a camera shutter, a balance), so no two share a
+silhouette. Each also carries an accent ink for what it does: green cash, gold banks and brass,
+red mult, blue PLONKS, the two face colours where a part cares about the face, teal for kicks
+and warps, violet for copies and echoes, orange for heat, and red with dark cut-outs for
+hazards. The dark backing under each icon is a little stronger so the accents hold on any
+jewel. Same 8×8 atlas and one draw call. Sheet: `docs/screenshots/27-peg-icons.png`.
