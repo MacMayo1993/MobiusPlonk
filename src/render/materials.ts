@@ -69,6 +69,91 @@ export function brassMaterial(): THREE.MeshPhysicalMaterial {
   });
 }
 
+export interface BraidOptions {
+  /** Polygon sides of the frame (0 for round). */
+  readonly sides: number;
+  /** Angle of the polygon's first vertex (radians). */
+  readonly phase?: number;
+  /** Where the visible band starts and ends, in the frame's local units (radius or apothem). */
+  readonly inner: number;
+  readonly outer: number;
+  /** Crossings of the two strands round the frame. */
+  readonly twists?: number;
+}
+
+/**
+ * A special peg's frame as a twisted cord of gold and silver strands, with a dark lay line
+ * between strands and a dark outer wall. Drawn in the shader from the frame's local
+ * position, so it costs no geometry and every instance shares it.
+ */
+export function braidedBezelMaterial(options: BraidOptions): THREE.MeshPhysicalMaterial {
+  const { sides, phase = 0, inner, outer, twists = 12 } = options;
+  const material = brassMaterial();
+  material.color.setHex(0xffffff);
+  // Less of a mirror than plain brass, so the two metals keep their colours on the glass.
+  material.metalness = 0.35;
+  material.roughness = 0.34;
+  material.roughnessMap = null;
+  material.clearcoat = 0.6;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.braid = {
+      value: new THREE.Vector4(sides, phase, inner, outer),
+    };
+    shader.uniforms.braidTwists = { value: twists };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBraidPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBraidPos = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vBraidPos;\nuniform vec4 braid;\nuniform float braidTwists;',
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec3 braidLit = vec3(0.0);
+        {
+          float r = length(vBraidPos.xy);
+          float th = atan(vBraidPos.y, vBraidPos.x);
+          float rr = r;
+          if (braid.x > 0.5) {
+            // Distance measured like the polygon: equal along each edge, so the braid follows it.
+            float seg = 6.2831853 / braid.x;
+            float m = mod(th - braid.y, seg) - seg * 0.5;
+            rr = r * cos(m) / cos(seg * 0.5);
+          }
+          float u = clamp((rr - braid.z) / (braid.w - braid.z), 0.0, 1.0);
+          // A twisted cord of two metals: diagonal gold and silver strands wound round the frame,
+          // each rounded across its width, with a dark lay line where they meet.
+          float lay = (th * braidTwists + (u - 0.5) * 5.5) / 3.14159265;
+          float strand = fract(lay);
+          float isGold = step(0.5, fract(lay * 0.5));
+          float edge = min(strand, 1.0 - strand);
+          float groove = smoothstep(0.0, 0.16, edge);
+          float roundness = 0.55 + 0.45 * sin(strand * 3.14159265);
+          float body = 0.7 + 0.3 * (1.0 - abs(u - 0.5) * 2.0);
+          vec3 gold = vec3(1.0, 0.78, 0.36);
+          vec3 silver = vec3(1.0, 1.0, 1.0);
+          vec3 metal = mix(silver, gold, isGold) * roundness * body;
+          vec3 braidColour = mix(vec3(0.1, 0.08, 0.06), metal, groove);
+          // The frame's outer wall and inner lip stay dark, so the cord sits in a setting.
+          braidColour *= smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.94, 1.0, u)) * 0.85 + 0.15;
+          diffuseColor.rgb = braidColour;
+          braidLit = braidColour;
+        }`,
+      )
+      // A little of the metal's own colour as light, so gold and silver hold their hue on a
+      // dim stretch of the board instead of both going to bronze.
+      .replace(
+        '#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += braidLit * 0.6;',
+      );
+  };
+  // Distinct programs per frame shape (the uniforms differ, the source does not).
+  material.customProgramCacheKey = () => `braid-${sides}-${inner}-${outer}-${twists}`;
+  return material;
+}
+
 /**
  * Turned steel for the pins: concentric tool marks on the head and fine rings round the barrel.
  * Tinted back towards brass per instance where a peg carries something (`PIN_BRASS`).
