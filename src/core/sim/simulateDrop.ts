@@ -126,6 +126,12 @@ interface Disc {
   readonly flipTicks: number[];
   releasing: boolean;
   physicalCrossings: number;
+  /**
+   * Rail crossings this disc made itself since it spawned. physicalCrossings also carries the
+   * scoring credit a Seam Twin or rail-split Magritte copy inherits at birth; Return Trip counts
+   * only the trip measured from launchFace.
+   */
+  ownCrossings: number;
   gateFlips: number;
   stallTicks: number;
   alive: boolean;
@@ -468,6 +474,7 @@ export function simulateDrop(input: DropInput): DropResult {
       flipTicks: [],
       releasing: false,
       physicalCrossings: 0,
+      ownCrossings: 0,
       gateFlips: 0,
       stallTicks: 0,
       alive: true,
@@ -826,7 +833,7 @@ export function simulateDrop(input: DropInput): DropResult {
         {
           relic: 'returnTrip',
           answer: () => {
-            const n = disc.physicalCrossings;
+            const n = disc.ownCrossings;
             const home =
               disc.face === disc.launchFace &&
               (input.relicRanks?.returnTrip === PLONK_RANK
@@ -1143,6 +1150,7 @@ export function simulateDrop(input: DropInput): DropResult {
     flipDisc(disc);
     if (house.cross(from, disc.id)) {
       disc.physicalCrossings++;
+      disc.ownCrossings++;
       physicalCrossings++;
       disc.routePegs.length = 0;
       if (disc.bankContacts) {
@@ -1169,6 +1177,7 @@ export function simulateDrop(input: DropInput): DropResult {
       disc.y = Math.max(minY, Math.min(maxY, disc.y - gravityDir(disc) * shiftRows * rowPitch));
     }
     disc.physicalCrossings++;
+    disc.ownCrossings++;
     physicalCrossings++;
     if (ownedRelics.has('tallyStick')) tallyNotches++;
     const collector = new Collector();

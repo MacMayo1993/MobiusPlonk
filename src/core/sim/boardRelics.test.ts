@@ -111,6 +111,22 @@ describe('board relics', () => {
     expect(paid).toBeGreaterThan(0);
   });
 
+  it('Return Trip counts a Seam Twin copy from its own spawn, not its inherited crossing', () => {
+    const drop = runDrop({
+      seed: 18,
+      x: chuteX(STARTER_CABINET, 0),
+      special: 'seamTwin',
+      relics: ['returnTrip'],
+    });
+    const twins = drop.ledger.flatMap((e) =>
+      e.kind === 'cross' && e.twinId !== undefined ? [e.twinId] : [],
+    );
+    expect(twins).toContain(1);
+    expect(crossingsBy(drop).get(1)).toBe(2);
+    const pays = relicEvents(drop, 'returnTrip').filter((t) => t.discId === 1);
+    expect(pays.map((t) => t.ops)).toEqual([[{ kind: 'mulMult', factorMilli: 1500 }]]);
+  });
+
   it('Tally Stick keeps a notch per crossing, pays them on the first landing, and breaks on a dry drop', () => {
     let memory = EMPTY_BOARD;
     let carried = 0;
