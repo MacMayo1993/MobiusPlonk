@@ -82,7 +82,7 @@ export interface BraidOptions {
 }
 
 /**
- * A special peg's frame as a twisted cord of gold and silver strands, with a dark lay line
+ * A special peg's frame as a twisted cord of gold, silver and white strands, with a dark lay line
  * between strands and a dark outer wall. Drawn in the shader from the frame's local
  * position, so it costs no geometry and every instance shares it.
  */
@@ -123,23 +123,27 @@ export function braidedBezelMaterial(options: BraidOptions): THREE.MeshPhysicalM
             rr = r * cos(m) / cos(seg * 0.5);
           }
           float u = clamp((rr - braid.z) / (braid.w - braid.z), 0.0, 1.0);
-          // A twisted cord of two metals: diagonal gold and silver strands wound round the frame,
+          // A twisted cord: diagonal gold, silver and white strands wound round the frame,
           // each rounded across its width, with a dark lay line where they meet.
           float lay = (th * braidTwists + (u - 0.5) * 5.5) / 3.14159265;
           float strand = fract(lay);
-          float isGold = step(0.5, fract(lay * 0.5));
+          // Three strands in turn: gold, silver, white.
+          float which = mod(floor(lay), 3.0);
           float edge = min(strand, 1.0 - strand);
           float groove = smoothstep(0.0, 0.16, edge);
           float roundness = 0.55 + 0.45 * sin(strand * 3.14159265);
           float body = 0.7 + 0.3 * (1.0 - abs(u - 0.5) * 2.0);
           vec3 gold = vec3(1.0, 0.78, 0.36);
-          vec3 silver = vec3(1.0, 1.0, 1.0);
-          vec3 metal = mix(silver, gold, isGold) * roundness * body;
+          vec3 silver = vec3(0.62, 0.67, 0.75);
+          vec3 white = vec3(1.25, 1.24, 1.2);
+          vec3 strandColour = which < 0.5 ? gold : which < 1.5 ? silver : white;
+          vec3 metal = strandColour * roundness * body;
           vec3 braidColour = mix(vec3(0.1, 0.08, 0.06), metal, groove);
           // The frame's outer wall and inner lip stay dark, so the cord sits in a setting.
           braidColour *= smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.94, 1.0, u)) * 0.85 + 0.15;
           diffuseColor.rgb = braidColour;
-          braidLit = braidColour;
+          // The white strand glows a little more, so it reads as white and not as pale steel.
+          braidLit = braidColour * (which > 1.5 ? 3.2 : 1.0);
         }`,
       )
       // A little of the metal's own colour as light, so gold and silver hold their hue on a
