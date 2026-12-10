@@ -52,7 +52,22 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
 
   // The drop meter (Contract): the entire sweeping bar IS the clickable Drop button, with the
   // Crit (+1) / Red (−) zones and the blue dropper chip reticle overlaid directly on top of it.
-  const meter = button('', 'meter twist', () => handlers.onDropAction());
+  let pressedAction: DropAction | null = null;
+  const meter = button('', 'meter twist', (event) => {
+    if (event.detail === 0) {
+      handlers.onDropAction(); // Keyboard or assistive activation.
+      return;
+    }
+    // The same button changes between Drop and Skip while a finger is still down.
+    const action = pressedAction;
+    pressedAction = null;
+    if (action === null || (action === 'skip' && model?.action === 'skip')) handlers.onDropAction();
+  });
+  meter.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0 || meter.disabled) return;
+    pressedAction = model?.action ?? null;
+    if (pressedAction === 'drop') handlers.onDropAction();
+  });
   const meterPrompt = el('span', 'meter-prompt');
   const meterLabel = el('span', 'meter-label', 'Drop');
   const meterKey = el('kbd', 'key-hint', 'Space');
