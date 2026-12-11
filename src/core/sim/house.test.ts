@@ -4,6 +4,7 @@ import {
   STARTER_CABINET as cabinet,
   chuteX,
   simulateDrop,
+  hazardCount,
   plantHazards,
   startContract,
   step,
@@ -31,7 +32,8 @@ describe('stacking house hazards', () => {
       expect(layout.pans.size).toBe(2);
       const [a, b] = [...layout.pans.keys()].map((i) => pegs[i]!);
       expect(a!.x + b!.x).toBe(cabinet.width);
-      expect(hazards).toHaveLength(2);
+      // The boss pair, plus the rest of the round's draw.
+      expect(hazards).toHaveLength(hazardCount(5));
     }
   });
   it('allows the first crossing and three loads, then suppresses only the taxed rail', () => {

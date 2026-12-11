@@ -25,6 +25,8 @@ import {
   hazardDrainMilli,
   BOSSES,
   HAZARDS,
+  HAZARD_IDS,
+  HAZARD_PLAN,
   meterFor,
   meterPosition,
   meterX,
@@ -221,6 +223,21 @@ import { placementNote } from './placementNote.ts';
 /** A new game's special pegs: wait for the board, then one every step. */
 const PART_REVEAL_DELAY_MS = 1600;
 const PART_REVEAL_STEP_MS = 350;
+/**
+ * A round's hazards arrive like a slot machine: one light per hazard runs over the open pegs in
+ * random hazard colours, slows, and each locks onto the peg the house already planted (the
+ * round's stream decided it; the spin is presentation and never draws from it).
+ */
+const HAZARD_SPIN = {
+  /** After the round banner appears. */
+  delayMs: 450,
+  /** Tick interval: fast at the start, slowing to `slowestMs` by the last lock. */
+  fastestMs: 55,
+  slowestMs: 190,
+  /** The first light locks this long after the spin starts, then one every `lockStepMs`. */
+  firstLockMs: 1000,
+  lockStepMs: 320,
+} as const;
 /** The title cabinet is shown 7% larger than its Mint-style fit. */
 const TITLE_BOARD_SCALE = 1.07;
 /** While the Mint is on screen, it saves the time this often, so a closed tab loses little. */
@@ -929,6 +946,8 @@ function main(): void {
   let memoryKey = '';
   /** A new game's special pegs arriving one by one after the plain board (see revealParts). */
   let partReveal: { readonly shown: Set<number> } | null = null;
+  /** This round's hazards that have locked in so far while the spin runs (see revealHazards). */
+  let hazardReveal: { readonly shown: Set<number> } | null = null;
   let liveJackpots: Record<number, number> = {};
   let liveLit: number[] = [];
   const syncBoard = (): void => {
@@ -960,7 +979,11 @@ function main(): void {
         : run
           ? facingMap(run.placements)
           : new Map();
-    const hazards = run ? hazardMap(run.hazards) : new Map();
+    const hazards = run
+      ? hazardMap(
+          hazardReveal ? run.hazards.filter((h) => hazardReveal!.shown.has(h.pegId)) : run.hazards,
+        )
+      : new Map();
     const extras = `${[...facing].join(';')}|${[...hazards].join(';')}`;
     if (extras !== extrasKey) {
       extrasKey = extras;
@@ -1298,8 +1321,9 @@ function main(): void {
       return;
     }
     announcer.clear();
-    // The drop is simulated against every installed peg, so they must all be on the board first.
+    // The drop is simulated against every installed peg and hazard, so all must be shown first.
     finishPartReveal();
+    finishHazardReveal();
     const before = shown;
     const result = controller.dispatch({ type: 'launch', at });
     if (result.rejected || !result.drop) {
@@ -2452,6 +2476,88 @@ function main(): void {
       tone: 'round',
       duration: 2300,
     });
+    revealHazards();
+  }
+
+  /**
+   * The house's roll: one light per planted hazard cycles over the pegs a hazard could take, in
+   * random hazard colours, slowing down; the lights lock one by one onto the planted pegs.
+   * Presentation only: where each lands was decided when the round started.
+   */
+  function revealHazards(): void {
+    finishHazardReveal();
+    if (!shown || shown.hazards.length === 0) return;
+    const planted = shown.hazards;
+    const reveal = { shown: new Set<number>() };
+    hazardReveal = reveal;
+    render();
+    const owner = generation;
+    const stillOurs = () => generation === owner && hazardReveal === reveal;
+    if (prefs.reducedMotion) {
+      // No flicker: the hazards appear together after the same pause.
+      window.setTimeout(() => {
+        if (stillOurs()) finishHazardReveal();
+      }, HAZARD_SPIN.delayMs + HAZARD_SPIN.firstLockMs);
+      return;
+    }
+    // Lock order is random too, so the first light to stop gives nothing away.
+    const fx = createRng(randomU32());
+    const order = fx.shuffle(planted);
+    const taken = new Set(shown.placements.map((p) => p.pegId));
+    const open = pegs.filter((p) => p.row >= HAZARD_PLAN.firstRow && !taken.has(p.id));
+    const lastLockMs = HAZARD_SPIN.firstLockMs + (order.length - 1) * HAZARD_SPIN.lockStepMs;
+    let started = 0;
+    let locked = 0;
+    const tick = () => {
+      if (!stillOurs()) return;
+      // The Field Guide owns the board while it is open: hold the spin where it is.
+      if (tutDemo) {
+        window.setTimeout(tick, HAZARD_SPIN.slowestMs);
+        return;
+      }
+      const now = performance.now();
+      if (!started) started = now;
+      const elapsed = now - started;
+      while (
+        locked < order.length &&
+        elapsed >= HAZARD_SPIN.firstLockMs + locked * HAZARD_SPIN.lockStepMs
+      ) {
+        const { pegId, hazard } = order[locked++]!;
+        reveal.shown.add(pegId);
+        render();
+        view.flashPeg(pegId, 2.2, undefined, HAZARD_COLORS[hazard]);
+        sound.cue('punch');
+      }
+      if (locked >= order.length) {
+        hazardReveal = null;
+        render();
+        return;
+      }
+      const spinning = open.filter((p) => !reveal.shown.has(p.id));
+      for (let reel = locked; reel < order.length && spinning.length > 0; reel++) {
+        const peg = fx.pick(spinning);
+        view.flashPeg(peg.id, 0.7, undefined, HAZARD_COLORS[fx.pick(HAZARD_IDS)]);
+      }
+      sound.cue('click');
+      const t = Math.min(1, elapsed / lastLockMs);
+      window.setTimeout(
+        tick,
+        HAZARD_SPIN.fastestMs + (HAZARD_SPIN.slowestMs - HAZARD_SPIN.fastestMs) * t * t,
+      );
+    };
+    window.setTimeout(tick, HAZARD_SPIN.delayMs);
+  }
+
+  /** Lock every hazard still spinning at once; the spin's pending ticks then stop. */
+  function finishHazardReveal(): void {
+    const reveal = hazardReveal;
+    if (!reveal) return;
+    hazardReveal = null;
+    if (!shown) return;
+    render();
+    for (const { pegId, hazard } of shown.hazards) {
+      if (!reveal.shown.has(pegId)) view.flashPeg(pegId, 2.2, undefined, HAZARD_COLORS[hazard]);
+    }
   }
 
   function startGame(run: RunState, intro: boolean): void {
@@ -2468,6 +2574,7 @@ function main(): void {
     closeRunGuide();
     leaveMint();
     generation++;
+    hazardReveal = null;
     skip();
     playback.clearResting();
     modals.closeAll();
