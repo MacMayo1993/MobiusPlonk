@@ -317,7 +317,7 @@ Open the URL printed by Vite. Append `?seed=123` to seed a **new** Contract. Rep
 ### Further reading
 
 - [Architecture](docs/architecture.md) · [Design log and art direction](docs/design-log.md) · [Original game design](docs/Mobius_Plonk_Game_Design.pdf)
-- [Scoring audit](docs/scoring-audit.md) · [Paired crits](docs/paired-crit-audit.md) · [Flip loops](docs/flip-loop-audit.md) · [Gameplay performance](docs/gameplay-performance.md)
+- [Scoring audit](docs/scoring-audit.md) · [Paired crits](docs/paired-crit-audit.md) · [Flip loops](docs/flip-loop-audit.md) · [Gameplay performance](docs/gameplay-performance.md) · [Full-board performance, visibility and card audit](docs/gameplay-performance-audit.md)
 - [Contract targets](src/core/content/contract.ts) · [Current rule constants](src/core/content/rules.ts) · [Card definitions](src/core/content) · [Mint economy](src/meta/mint.ts)
 
 The floating cabinet takes its cue from René Magritte. The afternoon shadows draw on Salvador Dalí and Giorgio de Chirico. Look closely at the title and the shadows already tell you how to play. **P** and **L** cast theirs down. **N** and **K** cast theirs up.
