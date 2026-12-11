@@ -4,8 +4,6 @@ import {
   drawPoint,
   DRAWING,
   HOUSE_RULES,
-  MACHINES,
-  machinePoint,
   PARTS,
   PLANS,
   PLAN_IDS,
@@ -47,24 +45,6 @@ function blueprint(d: Drawing, pegs: readonly Peg[]) {
  <g class="joints">${ring(a, 19)}${ring(b, 15)}</g>${forks}
  <path class="pointer" d="M-8 -8 L6 0 L-8 8" transform="translate(${xy(pivot)}) rotate(${angle})"/></g>`;
 }
-function machineArt(c: Encounter) {
-  switch (c.machine) {
-    case 'pendulum':
-      return '<path class="arm"/><circle r="24" fill="url(#orb-brass)"/><circle r="15" stroke="#633613"/>';
-    case 'guillotine':
-      return '<path d="M-68 -6H68V6H-68Z" fill="#b2eff8" stroke="#b74328"/><path d="M-56 0H56" stroke="#fff"/>';
-    case 'compass':
-      return '<circle r="120" fill="#33768c26"/><circle r="112" stroke-dasharray="2 12"/><path class="needle" d="M-84 0L0 -11 84 0 0 11Z" fill="#fff2c8"/><path class="needle" d="M84 0L0 -11 0 11Z" fill="#bc4524"/>';
-    case 'entropy':
-      return '<circle class="field" fill="#a14c192e" stroke-dasharray="3 5"/><circle r="16" fill="url(#orb-brass)"/><path d="M-8 0H8 M0 -8V8" stroke="#451e0f"/>';
-    case 'eclipse':
-      return '<circle r="86" fill="#16152b78"/><path d="M0 -86 A86 86 0 0 1 0 86" stroke="#fff7c6" stroke-width="4"/>';
-    case 'horizon':
-      return '<circle class="field" fill="url(#orb-well)" stroke-dasharray="22 6"/><circle r="23" fill="#191629"/><ellipse rx="44" ry="12" transform="rotate(-30)" stroke="#f8d7ff"/>';
-    default:
-      return '';
-  }
-}
 export function mountInstruments(
   board: HTMLElement,
   cab: Cabinet,
@@ -80,8 +60,6 @@ export function mountInstruments(
   document.getElementById('app')!.append(overlay);
   let run: RunState | null = null;
   let plan: Encounter | null = null;
-  let apparatus: SVGGElement | null = null;
-  let stopped = false;
   let progress = 0;
   const badge = button('', 'house-badge', () => {
     if (!plan || !run) return;
@@ -118,11 +96,6 @@ export function mountInstruments(
         }
       }
     }
-    if (plan.machine)
-      body.append(
-        el('h3', '', MACHINES[plan.machine].name),
-        el('p', '', MACHINES[plan.machine].text),
-      );
     for (const d of run.drawings ?? [])
       body.append(
         el('h3', '', PLANS[d.kind].name + ' · ' + d.left + ' left'),
@@ -132,24 +105,6 @@ export function mountInstruments(
   });
   badge.hidden = true;
   board.append(badge);
-  function move(tick: number) {
-    if (!apparatus || !plan || stopped) return;
-    const pos = machinePoint(plan, pegs, tick);
-    apparatus.setAttribute('transform', 'translate(' + xy(pos) + ')');
-    apparatus.querySelector('.field')?.setAttribute('r', String(pos.r));
-    if (plan.machine === 'compass')
-      for (const el of apparatus.querySelectorAll('.needle'))
-        el.setAttribute(
-          'transform',
-          'rotate(' + (Math.atan2(pos.dy, pos.dx) * 180) / Math.PI + ')',
-        );
-    if (plan.machine === 'pendulum') {
-      const p = pegs[plan.center]!;
-      apparatus
-        .querySelector('.arm')!
-        .setAttribute('d', `M${cab.width / 2 - pos.x} ${p.y - pos.y - 196}L0 0`);
-    }
-  }
   function route() {
     if (!plan || plan.visitor !== 'cartographer') return;
     const target = plan.route[progress];
@@ -166,13 +121,6 @@ export function mountInstruments(
   }
   return {
     overlay,
-    move,
-    hit(id: number) {
-      if (plan?.machine === 'entropy' && id === plan.center && apparatus) {
-        apparatus.style.display = 'none';
-        stopped = true;
-      }
-    },
     land(bin: number) {
       if (plan?.visitor === 'cartographer' && plan.route[progress] === bin) {
         progress++;
@@ -182,10 +130,8 @@ export function mountInstruments(
     show(state: RunState | null, c: Encounter | null, playing: boolean) {
       run = state;
       plan = c;
-      apparatus = null;
-      stopped = false;
       const drawings = state?.drawings ?? [];
-      overlay.hidden = !state || !c || !(c.machine || c.visitor || drawings.length);
+      overlay.hidden = !state || !c || !(c.visitor || drawings.length);
       badge.hidden = overlay.hidden || !!state?.workshop;
       badge.disabled = playing;
       if (!state || !c || overlay.hidden) return;
@@ -208,14 +154,9 @@ export function mountInstruments(
             ? 'House · −25%'
             : 'Bid from ' + money(c.price),
       };
-      badge.textContent = v
-        ? labels[v]
-        : c.machine
-          ? MACHINES[c.machine].name
-          : 'Constructions · ' + drawings.length;
+      badge.textContent = v ? labels[v] : 'Constructions · ' + drawings.length;
       badge.title = [
         v && VISITORS[v].text,
-        c.machine && MACHINES[c.machine].text,
         ...drawings.map((d) => PLANS[d.kind].name + ' · ' + d.left + ' left'),
       ]
         .filter(Boolean)
@@ -224,14 +165,12 @@ export function mountInstruments(
       const markers = v === 'bookmaker' ? [c.column] : v === 'cartographer' ? c.route : [];
       progress = c.progress;
       overlay.innerHTML = `<svg viewBox="${cab.railLeft} ${top} ${w} ${height}" preserveAspectRatio="none">
- <defs><radialGradient id="orb-brass" cx="30%" cy="22%" r="78%"><stop stop-color="#fff9d2"/><stop offset=".45" stop-color="#d4a451"/><stop offset="1" stop-color="#815522"/></radialGradient><radialGradient id="orb-well"><stop stop-color="#271447bd"/><stop offset="1" stop-color="#7b61ab24"/></radialGradient></defs>
+ <defs><radialGradient id="orb-brass" cx="30%" cy="22%" r="78%"><stop stop-color="#fff9d2"/><stop offset=".45" stop-color="#d4a451"/><stop offset="1" stop-color="#815522"/></radialGradient></defs>
  ${drawings.map((d) => blueprint(d, pegs)).join('')}
  ${c.taken.map((i) => `<g class="sequestered">${ring(pegs[i]!, 32)}<path d="M-16 -16L16 16M-16 16L16 -16" transform="translate(${xy(pegs[i]!)})"/></g>`).join('')}
  ${markers.map((index) => `<g class="wager" data-column="${index}">${[(cab.topBins?.bottom ?? 80) - 12, cab.binTop + 12].map((y) => `<g transform="translate(${cab.railLeft + ((index + 0.5) * w) / cab.bins.length} ${y})"><circle r="13" fill="url(#orb-brass)"/><text y="6">${index + 1}</text></g>`).join('')}</g>`).join('')}
- <g class="apparatus">${machineArt(c)}</g></svg>`;
-      if (c.machine) apparatus = overlay.querySelector('.apparatus');
+ </svg>`;
       route();
-      move(0);
     },
   };
 }

@@ -14,35 +14,42 @@ function bookTitle() {
   return title;
 }
 
+/** The settled stage score and the next decision share a single leaf over the cabinet. */
 export function roundClearPage(
-  level: number,
-  round: number,
+  heading: string,
+  stage: number,
   points: number,
   nextLabel: string,
+  nextGoal: RoundIntro | null,
   onNext: () => void,
   onStats: () => void,
 ) {
-  const page = el('section', 'run-guide is-cover round-clear-page');
-  page.tabIndex = -1;
-  page.dataset.autofocus = '';
-  const content = el('div', 'round-clear-content');
-  const heading = bookTitle();
-  const completed = el('h2', '', `Level ${level} · Round ${round} completed`);
-  const result = el('p', 'round-clear-score');
-  const total = score(points);
-  result.style.setProperty('--score-length', String(total.length));
-  result.append(el('span', '', 'Round score'), el('strong', '', total));
-  const actions = el('div', 'run-guide-actions');
+  const page = el('section', 'stage-summary');
+  const figure = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  figure.setAttribute('viewBox', PROP_ONE_VIEWBOX);
+  figure.setAttribute('aria-hidden', 'true');
+  figure.innerHTML = propOneFigure(stage);
+  const headline = el('div', 'stage-summary-heading');
+  headline.append(figure, el('h2', '', heading));
+  const result = el('p', 'stage-summary-score');
+  result.append(el('strong', '', score(points)), el('span', '', 'points'));
+  page.append(headline, result);
+  if (nextGoal) {
+    page.append(
+      el(
+        'p',
+        'stage-summary-goal',
+        `Next goal · ${score(nextGoal.target)} in ${nextGoal.drops} ${nextGoal.drops === 1 ? 'drop' : 'drops'}`,
+      ),
+    );
+    if (nextGoal.objective) page.append(el('p', 'stage-summary-goal', nextGoal.objective));
+  }
+  const actions = el('div', 'stage-summary-actions');
   const next = button(nextLabel, 'btn btn-primary', onNext);
-  actions.append(next);
-  const links = el('div', 'round-clear-links');
-  const stats = button('Round stats', 'btn', onStats);
-  const buttons = [next, stats];
-  links.append(stats);
-  actions.append(links);
-  content.append(heading, completed, result, actions);
-  page.append(content);
-  return { page, next, buttons };
+  next.dataset.autofocus = '';
+  actions.append(button('Round stats', 'btn', onStats), next);
+  page.append(actions);
+  return page;
 }
 
 export interface RoundIntro {

@@ -35,28 +35,6 @@ export const VISITORS = {
 } as const;
 export type Visitor = keyof typeof VISITORS;
 export const VISITOR_IDS = Object.keys(VISITORS) as Visitor[];
-export const MACHINES = {
-  pendulum: {
-    name: 'Pendulum',
-    text: 'The brass weight sweeps across the board, knocking chips sideways.',
-  },
-  horizon: { name: 'Event Horizon', text: 'The pulsing circle pulls chips toward its center.' },
-  guillotine: { name: 'Guillotine', text: 'The sliding glass blade reflects approaching chips.' },
-  eclipse: {
-    name: 'Eclipse',
-    text: 'Special pegs inside the moving shadow become plain until it passes.',
-  },
-  compass: {
-    name: 'Compass',
-    text: 'Inside the dial, a rotating force pushes chips along the needle.',
-  },
-  entropy: {
-    name: 'Entropy',
-    text: 'The stain spreads, halving direct peg rewards inside it. Strike the brass center to clear it for this drop.',
-  },
-} as const;
-export type Machine = keyof typeof MACHINES;
-export const MACHINE_IDS = Object.keys(MACHINES) as Machine[];
 export const PLANS = {
   incline: {
     name: 'Inclined Plane',
@@ -109,9 +87,9 @@ export const DRAWING = {
   lensReach: 155,
   lensRatio: 0.72,
   lensSeconds: 1,
+  lensPull: 1140,
 };
 export const HOUSE_RULES = {
-  firstRound: 3,
   firstVisitor: 4,
   secondVisitor: 8,
   interval: 5,
@@ -126,17 +104,4 @@ export const HOUSE_RULES = {
   premium: 1250,
   bid: 3,
   premiumExtra: 4,
-};
-export const MOTION = {
-  period: 360,
-  sweep: 160,
-  blade: 68,
-  bob: 24,
-  well: 102,
-  needle: 120,
-  shadow: 86,
-  pressure: 1140,
-  rebound: 360,
-  spreadTicks: 7,
-  spreadMax: 210,
 };

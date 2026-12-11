@@ -1366,10 +1366,7 @@ function main(): void {
       }
       if ('after' in event || ('cash' in event && event.cash)) countersDirty = true;
     }
-    if (playing === 'run') {
-      if (event.kind === 'contact') instruments.hit(event.pegId);
-      if (event.kind === 'bin') instruments.land(event.bin);
-    }
+    if (playing === 'run' && event.kind === 'bin') instruments.land(event.bin);
     if (event.kind === 'house') houseMarks.event(event);
     if ('after' in event) tally = event.after;
     if (skipping && event.kind === 'fling' && event.spring) view.holdSpring(event.pegId, false);
@@ -1552,60 +1549,42 @@ function main(): void {
   }
 
   function showRoundClear(
-    level: number,
-    round: number,
+    cleared: RunState,
+    after: RunState,
     points: number,
-    nextLabel: string,
-    intro: RoundIntro | null = null,
+    outcome: LaunchOutcome,
   ): Promise<void> {
+    const nextGoal = outcome === 'stage' ? roundIntroFor(after) : null;
+    const heading = cleared.stage
+      ? `Round ${cleared.round} · ${STAGES[cleared.stage].name} cleared`
+      : `Round ${cleared.round} cleared`;
+    const nextLabel =
+      nextGoal && after.stage
+        ? `Start ${STAGES[after.stage].name}`
+        : outcome === 'won'
+          ? 'Run results'
+          : 'Open Workshop';
     return new Promise((resolve) => {
-      let introTimer = 0;
-      // The next round's plate replaces this leaf in the same dialog, so the camera stays
-      // on the page instead of easing out and back in between the two.
-      const openIntro = (round: RoundIntro): void => {
-        const opened = roundIntroPage(round, () => modal.close());
-        page.replaceWith(opened.page);
-        projectResult(opened.page);
-        opened.begin.focus({ preventScroll: true });
-        introTimer = window.setTimeout(() => modal.close(), ROUND_INTRO_MS);
-      };
-      const { page, next, buttons } = roundClearPage(
-        level,
-        round,
+      const page = roundClearPage(
+        heading,
+        cleared.stage ?? 1,
         points,
         nextLabel,
-        () => (intro ? openIntro(intro) : modal.close()),
+        nextGoal,
+        () => modal.close(),
         () => {
           if (contributions)
             modals.open({ title: 'Scoring contributions', body: contributionsBody(contributions) });
         },
       );
-      for (const b of buttons) b.disabled = !prefs.reducedMotion;
-      app.classList.add('is-reading-result');
       const modal = modals.open({
-        title: `Level ${level} · Round ${round} completed`,
+        title: heading,
         body: page,
         fullPage: true,
         dismissable: false,
-        className: 'modal-round-clear',
-        onClose: () => {
-          window.clearTimeout(buttonTimer);
-          window.clearTimeout(introTimer);
-          resultPage = null;
-          app.classList.remove('is-reading-result');
-          stage.focusResultPage(false);
-          resolve();
-        },
+        className: 'stage-summary-overlay',
+        onClose: resolve,
       });
-      projectResult(page);
-      stage.focusResultPage(true);
-      const buttonTimer = window.setTimeout(
-        () => {
-          for (const b of buttons) b.disabled = false;
-          if (document.activeElement === page) next.focus({ preventScroll: true });
-        },
-        prefs.reducedMotion ? 0 : 1400,
-      );
     });
   }
 
@@ -1682,14 +1661,12 @@ function main(): void {
       shown = {
         ...cleared,
         roundScore: points,
+        cash: applied.cashAfterDrop,
         ...(after.closingColumns && { closingColumns: after.closingColumns }),
       };
       render();
       sound.cue(outcome === 'won' ? 'win' : 'clear');
-      const nextLabel =
-        outcome === 'cleared' ? 'Board setup' : outcome === 'won' ? 'Run results' : 'Next round';
-      const intro = outcome === 'stage' ? roundIntroFor(after) : null;
-      await showRoundClear(cleared.round, cleared.stage ?? 1, points, nextLabel, intro);
+      await showRoundClear(cleared, after, points, outcome);
       if (token !== generation) return;
       busy = false;
       playback.clearResting();
@@ -3692,7 +3669,6 @@ function main(): void {
       tickMeter(dt * 1000);
     const scale = director.timeScale();
     playback.update(dt * scale);
-    if (playing === 'run') instruments.move(playback.tick());
     paintDrop();
     band.update(dt);
     director.update(dt);

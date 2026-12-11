@@ -286,8 +286,8 @@ export function simulateDrop(input: DropInput): DropResult {
     throw new Error(`Cabinet ${cab.id}: gravityFollowsFace needs topBins`);
   }
   const { pegs, neighbours } = cacheFor(input.cabinet);
-  const geometric = !!input.encounter?.machine || !!input.drawings?.length;
-  const geometry = createGeometry(cab, pegs, input.drawings ?? [], input.encounter);
+  const geometric = !!input.drawings?.length;
+  const geometry = createGeometry(cab, pegs, input.drawings ?? []);
   const ranks = new Map(input.ranks?.map((p) => [p.pegId, p.rank ?? 0]));
   const stampRanks = new Map(input.stampRanks?.map((p) => [p.pegId, p.rank ?? 0]));
   const rankOf = (id: number) => ranks.get(id) ?? 0;
@@ -366,7 +366,7 @@ export function simulateDrop(input: DropInput): DropResult {
   const shattered = new Set<number>();
   /** The part on a peg, as it plays now. */
   const partAt = (pegId: number): PartId | null =>
-    shattered.has(pegId) || geometry.eclipsed(pegId) ? null : (input.placements.get(pegId) ?? null);
+    shattered.has(pegId) ? null : (input.placements.get(pegId) ?? null);
   const neighbourParts = (peg: Peg): number =>
     neighbours[peg.id]!.reduce((n, p) => n + (partAt(p.id) ? 1 : 0), 0);
   const quotientBeside = (peg: Peg): boolean =>
@@ -1694,20 +1694,6 @@ export function simulateDrop(input: DropInput): DropResult {
       else collector.addChips(mods.base.plainCobaltChips);
     }
 
-    if (geometry.corroded(peg.id) && !hazard) {
-      for (let i = 0; i < collector.ops.length; i++) {
-        const op = collector.ops[i]!;
-        if (op.kind === 'addChips' && op.chips > 0)
-          collector.ops[i] = { kind: 'addChips', chips: mulMilli(op.chips, 500) };
-        if (op.kind === 'addMult' && op.milli > 0)
-          collector.ops[i] = { kind: 'addMult', milli: mulMilli(op.milli, 500) };
-        if (op.kind === 'mulMult' && op.factorMilli > 1000)
-          collector.ops[i] = {
-            kind: 'mulMult',
-            factorMilli: 1000 + mulMilli(op.factorMilli - MILLI, 500),
-          };
-      }
-    }
     if (wasBanked !== disc.bankContacts > 0) disc.bankChanges.push({ tick, active: !wasBanked });
     if (dry) {
       collector.ops.length = 0;
@@ -2100,7 +2086,6 @@ export function simulateDrop(input: DropInput): DropResult {
   /** Fields act before gravity: pushes along their arrow, pulls toward their peg (optionally in a cone). */
   const applyFields = (disc: Disc): void => {
     for (const field of fields) {
-      if (geometry.eclipsed(field.peg.id)) continue;
       const dx = disc.x - field.peg.x;
       const dy = disc.y - field.peg.y;
       if (disc.releasedByMagnets.has(field.peg.id)) {
@@ -2246,7 +2231,7 @@ export function simulateDrop(input: DropInput): DropResult {
       if (
         washer ||
         (disc.washerPeg === peg.id && disc.passing[peg.id]) ||
-        (openTo[peg.id] === disc.face && !geometry.eclipsed(peg.id))
+        openTo[peg.id] === disc.face
       ) {
         // An open peg: the disc passes straight through and scores once on the way in.
         if (disc.passing[peg.id]) continue;
@@ -2264,7 +2249,7 @@ export function simulateDrop(input: DropInput): DropResult {
       }
       disc.passing[peg.id] = 0;
       const sling = slingAt[peg.id];
-      if (sling && !geometry.eclipsed(peg.id) && !disc.slungBy.has(peg.id)) {
+      if (sling && !disc.slungBy.has(peg.id)) {
         capture(disc, peg, sling, d2);
         // Held: nothing else touches it this tick.
         return;
@@ -2550,7 +2535,6 @@ export function simulateDrop(input: DropInput): DropResult {
       capped = 'time';
       break;
     }
-    if (geometric) geometry.update(tick);
     const moving = discs.filter((disc) => disc.alive);
     let stepped = 0;
     for (const disc of moving) {

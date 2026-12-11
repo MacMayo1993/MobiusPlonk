@@ -13,7 +13,6 @@
   overflow: visible;
 }
 .instrument,
-.apparatus,
 .sequestered {
   fill: none;
   stroke-linecap: round;
@@ -60,13 +59,6 @@
   stroke: #fff3b3;
   stroke-width: 3;
   fill: #1a657860;
-}
-.apparatus {
-  stroke: #ffd486;
-  stroke-width: 2.5;
-}
-.apparatus .arm {
-  stroke-width: 4;
 }
 .sequestered {
   stroke: #ffe8b9;

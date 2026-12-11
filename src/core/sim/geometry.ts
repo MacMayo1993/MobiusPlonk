@@ -1,7 +1,7 @@
 import { type Cabinet, type Peg } from '../cabinet.ts';
-import { DRAWING, MOTION, type PlanId } from '../content/expansion.ts';
+import { DRAWING, type PlanId } from '../content/expansion.ts';
 import { PHYSICS } from '../content/physics.ts';
-import type { Drawing, Encounter } from '../run/visitors.ts';
+import type { Drawing } from '../run/visitors.ts';
 
 type Point = { x: number; y: number };
 type Body = Point & { id: number; vx: number; vy: number };
@@ -34,25 +34,6 @@ export function drawPoint(kind: PlanId, a: Point, b: Point, t: number): Point {
   }
   return base;
 }
-export function machinePoint(plan: Encounter, pegs: readonly Peg[], tick: number) {
-  const p = pegs[plan.center]!,
-    v = circle((tick + plan.phase) / MOTION.period);
-  const pos = { x: p.x, y: p.y, r: MOTION.well, dx: v.x, dy: v.y };
-  switch (plan.machine) {
-    case 'pendulum':
-      return { ...pos, x: 300 + v.x * MOTION.sweep, y: p.y - 80 * v.x * v.x, r: MOTION.bob };
-    case 'guillotine':
-      return { ...pos, x: 300 + v.x * 181, r: MOTION.blade };
-    case 'eclipse':
-      return { ...pos, x: 300 + v.x * 162, y: p.y + v.y * 96, r: MOTION.shadow };
-    case 'compass':
-      return { ...pos, r: MOTION.needle };
-    case 'entropy':
-      return { ...pos, r: Math.min(MOTION.spreadMax, 36 + tick / MOTION.spreadTicks) };
-    default:
-      return { ...pos, r: MOTION.well + v.y * 56 };
-  }
-}
 type Ride = {
   kind: PlanId;
   a: Peg;
@@ -62,23 +43,14 @@ type Ride = {
   origin: Point;
   side: number;
 };
-export function createGeometry(
-  cab: Cabinet,
-  pegs: readonly Peg[],
-  drawings: readonly Drawing[],
-  plan: Encounter | undefined,
-) {
+export function createGeometry(cab: Cabinet, pegs: readonly Peg[], drawings: readonly Drawing[]) {
   const rides = new Map<number, Ride>();
   const used = drawings.map(() => new Set<number>());
   const exposure = drawings.map(() => new Map<number, number>());
-  const bounced = new Map<number, number>();
-  const device = plan?.machine;
-  let pose = plan && device ? machinePoint(plan, pegs, 0) : null;
-  let cleared = false;
   const force = (d: Body, c: Point, reach: number) => {
     const dist = Math.sqrt(dist2(d, c));
     if (dist < 1 || dist > reach) return;
-    const amount = (MOTION.pressure * (1 - dist / reach)) / dist / PHYSICS.tickHz;
+    const amount = (DRAWING.lensPull * (1 - dist / reach)) / dist / PHYSICS.tickHz;
     d.vx += (c.x - d.x) * amount;
     d.vy += (c.y - d.y) * amount;
   };
@@ -145,48 +117,10 @@ export function createGeometry(
       });
       return true;
     }
-    if (pose && !cleared) {
-      const { x, y, dx, dy, r } = pose;
-      if (device === 'horizon') force(d, pose, r);
-      if (device === 'compass' && dist2(d, pose) < r * r) {
-        d.vx += (dx * MOTION.pressure) / PHYSICS.tickHz;
-        d.vy += (dy * MOTION.pressure) / PHYSICS.tickHz;
-      }
-      if ((bounced.get(d.id) ?? 0) <= tick) {
-        if (device === 'pendulum' && dist2(d, pose) < (r + cab.discRadius) * (r + cab.discRadius)) {
-          d.vx = (d.x < x ? -1 : 1) * MOTION.rebound;
-          d.vy *= 0.5;
-          bounced.set(d.id, tick + 24);
-        }
-        if (
-          device === 'guillotine' &&
-          Math.abs(d.x - x) < r &&
-          Math.abs(d.y - y) < cab.discRadius + 4 &&
-          (d.y - y) * d.vy < 0
-        ) {
-          d.vy *= -0.85;
-          d.vx += dx * 150;
-          bounced.set(d.id, tick + 36);
-        }
-      }
-    }
     return false;
   }
   return {
     advance,
     riding: (id: number) => rides.has(id),
-    update(tick: number) {
-      if (plan && device) pose = machinePoint(plan, pegs, tick);
-    },
-    eclipsed: (id: number) =>
-      device === 'eclipse' && !!pose && dist2(pegs[id]!, pose) <= pose.r * pose.r,
-    corroded(id: number) {
-      if (device !== 'entropy' || !pose || cleared) return false;
-      if (id === plan!.center) {
-        cleared = true;
-        return false;
-      }
-      return dist2(pegs[id]!, pose) <= pose.r * pose.r;
-    },
   };
 }
