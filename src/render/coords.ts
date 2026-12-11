@@ -6,7 +6,7 @@ export const UNITS_PER_WORLD = 100;
 
 /** Radius used to draw a PLONK and settle its rim against the glass, in cabinet units. */
 export function drawnDiscRadius(cabinet: Cabinet): number {
-  return cabinet.discRadius + 6;
+  return (cabinet.discRadius + 6) * 1.25;
 }
 
 /** Height of the polished face of a payout slab above the board, in world units. */

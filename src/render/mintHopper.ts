@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { chuteX, MINT, type Cabinet } from '../core/index.ts';
 import { hopperLine, type MintState } from '../meta/mint.ts';
-import type { CabinetFrame } from './coords.ts';
+import { drawnDiscRadius, type CabinetFrame } from './coords.ts';
 import { brassMaterial, gunmetalMaterial, steelMaterial } from './materials.ts';
 import { FACE_GLOW, mintFinish } from './palette.ts';
 import { glowTexture } from './textures.ts';
@@ -27,6 +27,8 @@ export function createMintHopper(
   const waitingY = base + 0.75;
   const feedY = base + 0.28;
   const pitch = width / MINT.maxSlots;
+  // Keep queued coins inside their wells, growing to board size as they leave the rack.
+  const rackScale = Math.min(1, (pitch - 0.03) / frame.len(2 * drawnDiscRadius(cabinet)));
   const coinZ = 0.37;
   const steel = gunmetalMaterial();
   const chrome = steelMaterial();
@@ -274,6 +276,7 @@ export function createMintHopper(
         if (p.motion === 'feed') {
           p.elapsed += dt;
           const t = reduced ? 1 : Math.min(1, p.elapsed / FEED_SECONDS);
+          p.disc?.scale.setScalar(THREE.MathUtils.lerp(rackScale, 1, t * t));
           // Move to the mouth before falling through it. The launch point is latched per chip.
           mouth.set(p.target.x, feedY, coinZ);
           if (t < 0.35) p.holder.position.lerpVectors(p.start, mouth, t / 0.35);
@@ -305,6 +308,7 @@ export function createMintHopper(
         if (p.motion === 'return' && !reduced) {
           p.elapsed += dt;
           const t = Math.min(1, p.elapsed / RETURN_SECONDS);
+          p.disc?.scale.setScalar(THREE.MathUtils.lerp(1, rackScale, t));
           const side = p.start.x < 0 ? left - 0.08 : left + width + 0.08;
           if (t < 0.18)
             p.holder.position.set(
@@ -327,6 +331,7 @@ export function createMintHopper(
           if (t === 1) p.motion = 'held';
         } else {
           p.motion = 'held';
+          p.disc?.scale.setScalar(rackScale);
           if (!p.holder.visible || reduced) p.holder.position.copy(p.target);
           else p.holder.position.lerp(p.target, 1 - Math.exp(-dt * 18));
         }

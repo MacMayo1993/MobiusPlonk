@@ -102,8 +102,9 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   marker.append(total, factors);
   quotaTrack.append(quotaFill, marker);
   const goal = el('span', 'hud-score-goal');
-  const target = el('b');
-  goal.append(el('small', '', 'Goal'), target);
+  const percent = el('b', 'hud-score-percent');
+  const target = el('small');
+  goal.append(percent, target);
   quotaText.append(quotaTrack, goal);
   const cash = el('span', 'hud-stat hud-cash');
 
@@ -349,11 +350,13 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
     if (value !== lastScore) {
       lastScore = value;
       total.textContent = compactScore(value);
-      const filled = Math.min(1, value / Math.max(1, quota));
-      quotaText.style.setProperty('--fill', `${filled * 100}%`);
+      const progress = (100 * Math.min(value, quota)) / Math.max(1, quota);
+      const label = `${Math.floor(progress)}%`;
+      if (percent.textContent !== label) percent.textContent = label;
+      quotaText.style.setProperty('--fill', `${progress}%`);
       quotaText.classList.toggle('is-full', value >= quota);
       quotaText.setAttribute('aria-valuenow', String(Math.min(value, quota)));
-      quotaText.setAttribute('aria-valuetext', `${score(value)} of ${score(quota)}`);
+      quotaText.setAttribute('aria-valuetext', `${score(value)} of ${score(quota)}, ${label}`);
     }
   };
 
@@ -443,7 +446,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       if (model.quota !== quota) {
         quota = model.quota;
         lastScore = NaN;
-        target.textContent = compactScore(quota);
+        target.textContent = `Goal ${compactScore(quota)}`;
         quotaText.setAttribute('aria-valuemax', String(quota));
       }
       quotaText.setAttribute(
