@@ -100,6 +100,8 @@ export function sharesOf(
   if (!('ops' in event)) return [];
   const { ops, cash } = event;
   switch (event.kind) {
+    case 'verdict':
+      return [{ source: { id: 'verdict', label: event.label, colour: '#bf7130' }, ops, cash }];
     case 'contact': {
       // A contact's ops are: the peg's own, then an Echo Chamber's repeat, then the style's tail
       // (one op, or for a Fractal a repeat of everything before it).

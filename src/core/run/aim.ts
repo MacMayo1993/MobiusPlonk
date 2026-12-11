@@ -8,7 +8,8 @@
  * `meterPosition` is the shared clock-to-position rule so the two always agree.
  */
 
-import { playWidth, type Cabinet } from '../cabinet.ts';
+import { cabinetById, playWidth, type Cabinet } from '../cabinet.ts';
+import { encounter, visitorFor } from './visitors.ts';
 import { AIM } from '../content/aim.ts';
 import { PLONK_RANK } from '../content/upgrades.ts';
 import { BOSSES } from '../content/bosses.ts';
@@ -44,7 +45,12 @@ export interface Aim {
 
 /** The meter for the Contract's next drop. */
 export function meterFor(state: RunState): Meter {
-  const owned = (id: keyof typeof RELICS): boolean => state.relics.includes(id);
+  const covered =
+    visitorFor(state.seed, state.round) === 'curator'
+      ? encounter(state, cabinetById(state.cabinetId)!).covered
+      : [];
+  const owned = (id: keyof typeof RELICS): boolean =>
+    state.relics.includes(id) && !covered.includes(state.relics.indexOf(id));
   const info = roundInfo(state.round, state.seed);
   let speed = MILLI;
   if (info.rule === 'highTension') speed = mulMilli(speed, ROUND_RULES.highTension.meterSpeedMilli);

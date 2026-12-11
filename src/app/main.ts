@@ -1,3 +1,5 @@
+import { mountInstruments, openConstructions } from '../ui/constructions.ts';
+import { encounter, VISITORS, visitorFor } from '../core/index.ts';
 import { settlementTaxMilli } from '../core/rules/modifiers.ts';
 import { mintPegUpgrades, runUpgradeList } from '../ui/cardUpgrades.ts';
 import { BRASS_COSTS, partUpgradeCost, upgradeText, PLONK_RANK } from '../core/content/upgrades.ts';
@@ -523,6 +525,7 @@ function main(): void {
   const stage = createStage(document.getElementById('stage')!, {
     isPaused: () => paused && !tutDemo,
     afterRender(camera, width, height) {
+      if (!instruments.overlay.hidden) projectGlass(instruments.overlay, camera, width, height);
       if (resultPage) projectPage(resultPage, camera, width, height);
       if (shopPage) projectPage(shopPage, camera, width, height);
       if (!meter && playing !== 'run') return;
@@ -608,6 +611,7 @@ function main(): void {
   // The drop meter while a Contract is aiming. The marker's position is a pure function of how
   // long this drop's meter has been sweeping (core `meterPosition`); a launch uses the position
   // on screen, so the drop starts where the player saw the disc.
+  let idleCount = 1;
   let meter: Meter | null = null;
   let meterKey = '';
   let meterClock = 0;
@@ -821,7 +825,24 @@ function main(): void {
   const setupActions = el('div', 'setup-actions');
   setupActions.append(shopButton, setupNext);
   setupDock.append(setupTitle, setupHint, setupActions);
+  const placePlan = (cmd: Command) => command(cmd, 'buy');
+  const instruments = mountInstruments(
+    board,
+    cabinet,
+    frame.top,
+    frame.bottom - frame.top,
+    modals,
+    placePlan,
+  );
+  const projectGlass = boardPageProjection(
+    frame.len(cabinet.railRight - cabinet.railLeft),
+    frame.worldHeight,
+    DISC_Z,
+  );
   const workshop = mountWorkshop(modals, {
+    onConstruct: () => {
+      if (shown?.phase === 'workshop') openConstructions(modals, shown, cabinet, placePlan);
+    },
     onDelivery: async () => {
       const run = shown;
       if (!run || !canTradeDraft(run)) return;
@@ -1014,7 +1035,13 @@ function main(): void {
       : [];
     const columns = run && isHardClosing(run) ? (run.closingColumns ?? []) : null;
     const pots = playing === 'run' ? liveJackpots : (memory?.jackpots ?? {});
+    const swapped =
+      !!run &&
+      !run.workshop &&
+      visitorFor(run.seed, run.round) === 'illusionist' &&
+      encounter(run, cabinet).swapped;
     const memorySignature = [
+      swapped,
       key,
       JSON.stringify(memory?.pegs),
       JSON.stringify(pots),
@@ -1028,7 +1055,7 @@ function main(): void {
         for (const id of placements.keys()) view.setPegMemory(id, memory?.pegs[id] ?? 0);
       }
       view.setSlabs(target, lit, columns);
-      view.setJackpots(pots);
+      view.setJackpots(pots, swapped);
       memoryKey = memorySignature;
     }
     // Stamps sit on the pegs whatever parts come and go.
@@ -1114,6 +1141,14 @@ function main(): void {
       boardPress = null;
       meterKey = key;
       meter = run ? meterFor(run) : null;
+      if (run) {
+        const hidden =
+          visitorFor(run.seed, run.round) === 'curator' ? encounter(run, cabinet).covered : [];
+        idleCount = discsForDrop({
+          ...run,
+          relics: run.relics.filter((_, i) => !hidden.includes(i)),
+        });
+      }
       meterClock = 0;
       view.setMeter(meter?.zones ?? null);
     }
@@ -1136,16 +1171,26 @@ function main(): void {
           ? specialFinish(aiming.loadedDisc)
           : undefined,
     );
-    view.setIdleCount(discsForDrop(aiming) + (meterZone === 'crit' ? 1 : 0));
+    view.setIdleCount(idleCount + (meterZone === 'crit' ? 1 : 0));
     aim.setZone(meterZone);
   }
 
   function render(): void {
     syncBoard();
+    const visit =
+      mode === 'game' &&
+      shown &&
+      !guide &&
+      (shown.phase === 'aiming' || (shown.phase === 'workshop' && seeingBoard))
+        ? encounter(shown, cabinet)
+        : null;
     // Heavy Coin draws the run's PLONKS as wide as it simulates them.
     discs.setScale(
       mode === 'game' && !guide && shown
-        ? discRadiusMilli(shown.relics, shown.relicRanks) / 1000
+        ? discRadiusMilli(
+            shown.relics.filter((_, i) => shown?.workshop || !visit?.covered.includes(i)),
+            shown.relicRanks,
+          ) / 1000
         : 1,
     );
     // The title screen opens on the Mint's bright window, not a round's backdrop.
@@ -1158,6 +1203,10 @@ function main(): void {
     const betweenRounds = mode === 'game' && playing !== 'run' && shown?.phase === 'workshop';
     if (!betweenRounds) seeingBoard = false;
     const setup = betweenRounds && seeingBoard;
+    const active = mode === 'game' && shown && (shown.phase === 'aiming' || setup) ? shown : null;
+    instruments.show(active, visit, playing === 'run');
+    vitrine.setCovered(!setup && visit ? visit.covered : []);
+
     const shopOpen = betweenRounds && !seeingBoard;
     workshop.panel.hidden = !shopOpen;
     shopPage = shopOpen ? workshop.panel : null;
@@ -1228,7 +1277,7 @@ function main(): void {
           : run.phase === 'aiming' && !busy && playing === 'none'
             ? 'drop'
             : 'wait',
-      twin: run.phase === 'aiming' && discsForDrop(run) >= 2,
+      twin: run.phase === 'aiming' && idleCount >= 2,
     });
   }
 
@@ -1308,6 +1357,10 @@ function main(): void {
         slabsDirty = true;
       }
       if ('after' in event || ('cash' in event && event.cash)) countersDirty = true;
+    }
+    if (playing === 'run') {
+      if (event.kind === 'contact') instruments.hit(event.pegId);
+      if (event.kind === 'bin') instruments.land(event.bin);
     }
     if (event.kind === 'house') houseMarks.event(event);
     if ('after' in event) tally = event.after;
@@ -2452,6 +2505,7 @@ function main(): void {
     sound.cue('round');
     status = '';
     render();
+    const visitor = visitorFor(shown.seed, shown.round);
     const planted = hazardList(shown.hazards);
     const brief = activeCatcherRule(shown)?.summary ?? info.brief;
     void announcer.banner({
@@ -2459,7 +2513,7 @@ function main(): void {
         ? `E${info.number - ROUNDS.length}`
         : String(info.number).padStart(2, '0'),
       kicker: `${info.boss ? 'Boss round · ' : ''}${info.endless ? 'Endless' : `Round ${info.number} of ${ROUNDS.length}`}`,
-      title: info.name,
+      title: visitor ? VISITORS[visitor].name : info.name,
       detail: shown.stage
         ? `Stage ${shown.stage}/3 · ${STAGES[shown.stage].name} · Quota ${score(stageQuota(info.quota, info.number, shown.stage, shown.extraSockets))}`
         : info.rule || info.boss
@@ -2470,6 +2524,7 @@ function main(): void {
           ? `Mint load ×${mintQuotaFactor(shown.extraSockets).toFixed(2)}`
           : '',
         shown.stage && (info.rule || info.boss) ? brief : '',
+        visitor ? 'Tap the House badge for the rules.' : '',
         shown.hardClosing && shown.round === ROUNDS.length
           ? `Closing · Light ${HARD_CLOSING_COLUMNS} columns`
           : '',
@@ -3567,6 +3622,7 @@ function main(): void {
       tickMeter(dt * 1000);
     const scale = director.timeScale();
     playback.update(dt * scale);
+    if (playing === 'run') instruments.move(playback.tick());
     paintDrop();
     band.update(dt);
     director.update(dt);

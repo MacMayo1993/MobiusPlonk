@@ -113,7 +113,7 @@ export interface CabinetView {
   flashRail(side: Side, colour: number, strength?: number): void;
   /** Light the top or bottom brass launch slit at `cabinetX` as a PLONK slides through. */
   flashSlit(edge: 'top' | 'bottom', cabinetX: number, colour: number): void;
-  setJackpots(pots: Readonly<Record<number, number>>): void;
+  setJackpots(pots: Readonly<Record<number, number>>, swapped?: boolean): void;
   pulseJackpot(pegId: number, bin: number): void;
   clearJackpotPulses(): void;
   flashBin(row: BinRow, index: number, recoil: boolean): void;
@@ -1873,14 +1873,22 @@ export function createCabinetView(
       slit.glowMat.color.setHex(hex);
       slit.glow = 1;
     },
-    setJackpots(pots) {
-      cabinet.bins.forEach((spec, i) => {
-        if (spec.effect.kind !== 'chips') return;
-        const total = pots[i] ?? 0;
-        const label = bins.bottom[i]!.label;
-        label.textContent = total ? `+${spec.effect.chips + total}` : spec.label;
-        label.classList.toggle('jackpot-charged', total > 0);
-      });
+    setJackpots(pots, swapped = false) {
+      for (const row of ['top', 'bottom'] as const) {
+        const specs = (row === 'top') !== swapped ? cabinet.topBins?.bins : cabinet.bins;
+        if (!specs) continue;
+        bins[row].forEach((bin, i) => {
+          const spec = specs[i]!,
+            total = row === 'bottom' ? (pots[i] ?? 0) : 0;
+          const label = bin.label;
+          label.textContent = total
+            ? spec.effect.kind === 'chips'
+              ? '+' + (spec.effect.chips + total)
+              : spec.label + ' +' + total
+            : spec.label;
+          label.classList.toggle('jackpot-charged', total > 0);
+        });
+      }
     },
     pulseJackpot(pegId, bin) {
       if (options.prefs.reducedMotion) {

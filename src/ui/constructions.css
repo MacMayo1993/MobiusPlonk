@@ -1,0 +1,312 @@
+.house-glass {
+  position: fixed;
+  inset: 0 auto auto 0;
+  transform-origin: top left;
+  z-index: 1;
+  pointer-events: none;
+}
+.house-glass svg,
+.drawing-preview svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.instrument,
+.apparatus,
+.sequestered {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.instrument .bevel {
+  stroke: #f6c778;
+  stroke-width: 18;
+  opacity: 0.78;
+}
+.instrument .channel {
+  stroke: #256682;
+  stroke-width: 14;
+  opacity: 0.85;
+}
+.instrument .engraving {
+  stroke: #e6ffff;
+  stroke-width: 3;
+  stroke-dasharray: 14 6;
+}
+.instrument.parallel .engraving {
+  stroke-width: 8;
+  stroke: #90cacf;
+  stroke-dasharray: none;
+}
+.instrument.strip .channel {
+  stroke: #7746ad;
+}
+.instrument .kick {
+  stroke: #cf5e34;
+  stroke-width: 6;
+}
+.instrument .pointer {
+  stroke: #fff7d7;
+  stroke-width: 4;
+}
+.instrument .lens {
+  fill: #78bfc832;
+  stroke: #147777;
+  stroke-width: 3;
+}
+.instrument .joints {
+  stroke: #fff3b3;
+  stroke-width: 3;
+  fill: #1a657860;
+}
+.apparatus {
+  stroke: #ffd486;
+  stroke-width: 2.5;
+}
+.apparatus .arm {
+  stroke-width: 4;
+}
+.sequestered {
+  stroke: #ffe8b9;
+  stroke-width: 4;
+  fill: #2b1716ac;
+}
+.wager circle {
+  stroke: #553311;
+  stroke-width: 2;
+}
+.wager text {
+  font: 700 19px var(--display);
+  fill: #261804;
+  text-anchor: middle;
+}
+.vitrine-frame[data-covered] {
+  filter: grayscale(1) brightness(0.48);
+}
+.house-badge {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  z-index: 4;
+  max-width: calc(100% - 132px);
+  border-radius: 5px;
+  border: 1px solid #d7b171;
+  box-shadow:
+    inset 0 0 0 2px #312317,
+    0 2px 6px #20140752;
+  background: #272021ec;
+  color: #fff1cb;
+  font: 650 clamp(13px, 3.6vw, 17px)/1.1 var(--display);
+  pointer-events: auto;
+  min-height: 40px;
+  padding: 5px 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.house-badge:enabled::after {
+  content: '  ›';
+  color: #ffce73;
+}
+.house-badge:disabled {
+  pointer-events: none;
+  opacity: 0.86;
+}
+.house-notes {
+  display: grid;
+  gap: 8px;
+}
+.house-notes h3 {
+  color: #903b2d;
+  margin: 6px 0 0;
+}
+.house-notes p {
+  margin: 0;
+}
+.drawing-scrim {
+  display: grid;
+  place-items: center;
+  background: #181c25bc;
+  pointer-events: auto;
+  padding: max(6px, env(safe-area-inset-top)) 6px max(6px, env(safe-area-inset-bottom));
+}
+.drawing-book {
+  width: min(100%, 495px);
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: #342f24;
+  background: #f3e9d4 url('./aged-leaf.jpg') center/cover;
+  text-shadow: none;
+  border: 4px double #5f513b;
+  box-shadow: 0 8px 32px #0008;
+  padding: clamp(9px, 2vmin, 18px);
+  font: 550 17px/1.1 var(--display);
+  text-align: center;
+}
+.drawing-book header,
+.drawing-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.drawing-book header {
+  border-bottom: 1px solid #75634a;
+  padding-bottom: 6px;
+}
+.drawing-book h2,
+.drawing-book h3 {
+  font: 700 clamp(18px, 5vw, 24px)/1 var(--display);
+  margin: 0;
+  font-variant: small-caps;
+}
+.drawing-book h3 {
+  color: #8f3521;
+  margin-top: 9px;
+}
+.drawing-book p {
+  margin: 8px 0;
+}
+.drawing-book .btn {
+  min-height: 44px;
+  padding: 6px 12px;
+}
+.drawing-tools .btn {
+  flex: 1;
+}
+.drawing-caption {
+  color: #24577b;
+  font-weight: 650;
+}
+.drawing-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.plan-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px;
+  text-align: left;
+  border: 1px solid #726047;
+  border-radius: 5px;
+  padding: 6px 8px;
+  background: #fff9ebaa;
+  color: #382c21;
+  box-shadow: 0 2px #a28552;
+  font: 600 clamp(14px, 3.8vw, 18px)/1 var(--display);
+}
+.plan-card:hover:enabled,
+.plan-card:focus-visible {
+  background: #fffbed;
+  outline: 2px solid #24698a;
+}
+.plan-card b,
+.drawing-book header b {
+  color: #2e6848;
+}
+.plan-card span {
+  display: block;
+  grid-column: 1/-1;
+  height: clamp(40px, 9.4dvh, 98px);
+  overflow: hidden;
+  background:
+    linear-gradient(#8a6b3614 1px, transparent 1px),
+    linear-gradient(90deg, #8a6b3614 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+.plan-card svg {
+  width: 100%;
+  height: 100%;
+}
+.drawing-tools .btn-primary:enabled {
+  background: #22596d;
+  color: #fff9e7;
+}
+.drawing-map {
+  position: relative;
+  isolation: isolate;
+  margin: 10px auto;
+  width: min(100%, 44dvh);
+  min-width: min(100%, 282px);
+  aspect-ratio: 508/606;
+  background: #1e4050;
+  box-shadow:
+    0 0 0 3px #997a48,
+    inset 0 0 34px #0c2632;
+  border-radius: 4px;
+}
+.drawing-preview {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.drawing-peg {
+  position: absolute;
+  width: 13%;
+  height: 8.9%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  background: none;
+  color: #fff;
+  font: 700 14px var(--display);
+  padding: 0;
+}
+.drawing-peg::before {
+  content: '';
+  position: absolute;
+  width: 41%;
+  aspect-ratio: 1;
+  border: 2px solid #fff4d8;
+  background: #5993a6;
+  border-radius: 50%;
+  z-index: -1;
+}
+.drawing-peg.has-part::before {
+  background: #e9b24b;
+}
+.drawing-peg[aria-pressed='true']::before {
+  width: 65%;
+  background: #a13928;
+}
+.drawing-peg:disabled {
+  opacity: 0.3;
+}
+.drawing-peg[aria-pressed='true'] {
+  opacity: 1;
+}
+.drawing-active {
+  color: #286048;
+}
+.leaf-footer .leaf-construct {
+  flex: 1.35;
+  color: #1c5064;
+  background: #e7eee4;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .drawing-book {
+    width: min(100%, 740px);
+  }
+  .drawing-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .drawing-sheet:has(.drawing-map) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 4px 16px;
+  }
+  .drawing-map {
+    grid-column: 1;
+    grid-row: 1/5;
+    width: 64dvh;
+    min-width: 0;
+    max-width: 100%;
+  }
+}

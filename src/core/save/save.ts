@@ -1,3 +1,5 @@
+import { DRAWING, PLAN_IDS, type PlanId } from '../content/expansion.ts';
+import { canDraw, visitorFor, type Drawing } from '../run/visitors.ts';
 import { validRank } from '../content/upgrades.ts';
 import { migrateLegacyCardRanks } from './cardRanks.ts';
 /**
@@ -178,6 +180,24 @@ export function decodeRun(text: string): RunState | null {
     isStamp(s.stamp) &&
     validRank(s.rank);
   const newFieldsOk = (value: Record<string, unknown>) => {
+    if (value.drawings !== undefined) {
+      if (!Array.isArray(value.drawings) || value.drawings.length > DRAWING.slots) return false;
+      const seen: Drawing[] = [];
+      for (const d of value.drawings) {
+        if (
+          !isRecord(d) ||
+          !PLAN_IDS.includes(d.kind as PlanId) ||
+          !isCount(d.left) ||
+          !d.left ||
+          d.left > DRAWING.life ||
+          !isCount(d.from) ||
+          !isCount(d.to) ||
+          !canDraw(cabinet, seen, d.kind as PlanId, d.from, d.to)
+        )
+          return false;
+        seen.push({ kind: d.kind as PlanId, from: d.from, to: d.to, left: d.left });
+      }
+    }
     if (
       value.loadedDisc != null &&
       (typeof value.loadedDisc !== 'string' || !Object.hasOwn(DISCS, value.loadedDisc))
@@ -264,6 +284,27 @@ export function decodeRun(text: string): RunState | null {
   )
     return null;
   if (!newFieldsOk(run)) return null;
+  const h = run.house;
+  if (
+    h !== undefined &&
+    (!isRecord(h) ||
+      !isCount(h.progress) ||
+      h.progress > 2 ||
+      !isCount(h.column) ||
+      h.column >= cabinet.bins.length ||
+      !isCount(h.gain) ||
+      (h.peg !== null && (!isCount(h.peg) || h.peg >= pegCount)))
+  )
+    return null;
+  if (
+    run.bid !== undefined &&
+    ((run.bid !== 'pass' && run.bid !== 'premium') ||
+      run.phase !== 'aiming' ||
+      !isCount(run.seed) ||
+      !isCount(run.round) ||
+      visitorFor(run.seed, run.round) !== 'auctioneer')
+  )
+    return null;
   if (run.stage !== undefined && run.stage !== 1 && run.stage !== 2 && run.stage !== 3) return null;
   if (run.hardClosing !== undefined && run.hardClosing !== true) return null;
   if (
