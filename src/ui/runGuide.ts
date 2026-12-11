@@ -47,16 +47,25 @@ export function roundClearPage(
 /** The live cabinet becomes the illustration on the open page. */
 export interface GuideAnswer {
   readonly label: string;
-  /** A line under the label: the answer is printed as a large tile in its ink. */
+  /** Only the introductory question has explanatory text. */
   readonly detail?: string;
   readonly tone?: 'blue' | 'gold' | 'red';
   /** The Byrne figure on the tile, independent of its ink. */
-  readonly mark?: 'disc' | 'coin' | 'lozenge';
+  readonly mark?: 'disc' | 'lozenge';
   readonly onChoose: () => void;
 }
 
-/** A large touch tile: a Byrne mark, the destination in its ink, a line on what it is. */
-function answerTile(answer: GuideAnswer): HTMLButtonElement {
+/** Mode buttons keep the large touch target and show only their title. */
+function coverButton(answer: GuideAnswer): HTMLButtonElement {
+  if (!answer.detail) {
+    const tile = button(
+      tutorialLettering(answer.label),
+      answer.tone ? `guide-tile guide-mode tone-${answer.tone}` : 'btn',
+      answer.onChoose,
+    );
+    tile.setAttribute('aria-label', answer.label);
+    return tile;
+  }
   const tile = button(
     '',
     `guide-tile tone-${answer.tone ?? 'blue'} mark-${answer.mark ?? 'disc'}`,
@@ -66,7 +75,7 @@ function answerTile(answer: GuideAnswer): HTMLButtonElement {
   const words = el('span', 'guide-tile-words');
   words.append(
     el('span', 'guide-tile-label', tutorialLettering(answer.label)),
-    el('span', 'guide-tile-detail', answer.detail ?? ''),
+    el('span', 'guide-tile-detail', answer.detail),
   );
   tile.append(el('span', 'guide-tile-mark'), words, el('span', 'guide-tile-go', '›'));
   return tile;
@@ -175,7 +184,6 @@ export function mountRunGuide(
   notes.setAttribute('aria-live', 'polite');
   // Cover questions: their own row of answers in place of the page controls.
   const choices = el('nav', 'run-guide-actions guide-choices');
-  choices.setAttribute('aria-label', 'Answers');
   choices.hidden = true;
   panel.append(cover, runningHead, plate, leaves, actions, choices);
   root.append(panel);
@@ -186,26 +194,25 @@ export function mountRunGuide(
       boardHome.replaceWith(board);
       panel.remove();
     },
-    /** Ask a question on the cover; each answer is a button under it. */
-    ask(text: BookText, answers: readonly GuideAnswer[], headline = false) {
+    /** A null prompt shows the mode picker without a question or divider. */
+    ask(text: BookText | null, answers: readonly GuideAnswer[], headline = false) {
       action = null;
       preface.classList.toggle('is-headline', headline);
-      narrate(preface, text);
+      preface.hidden = text === null;
+      if (text === null) preface.replaceChildren();
+      else narrate(preface, text);
       actions.hidden = true;
       choices.hidden = false;
-      const tiles = answers.some((answer) => answer.detail);
-      choices.classList.toggle('is-tiles', tiles);
-      choices.replaceChildren(
-        ...answers.map((answer) => {
-          if (answer.detail) return answerTile(answer);
-          const node = button(tutorialLettering(answer.label), 'btn', answer.onChoose);
-          node.setAttribute('aria-label', answer.label);
-          return node;
-        }),
+      choices.setAttribute('aria-label', text === null ? 'Game modes' : 'Answers');
+      choices.classList.toggle(
+        'is-tiles',
+        answers.some((answer) => answer.tone),
       );
+      choices.replaceChildren(...answers.map(coverButton));
       choices.querySelector('button')?.focus();
     },
     show(heading: BookText, text: BookText, nextLabel: string, advance: () => void) {
+      preface.hidden = false;
       preface.classList.remove('is-headline');
       actions.hidden = false;
       choices.hidden = true;

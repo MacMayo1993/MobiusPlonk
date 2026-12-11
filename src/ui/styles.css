@@ -525,7 +525,7 @@ body {
   outline: 3px solid var(--tone);
   outline-offset: 3px;
 }
-/* The Byrne mark: a disc for PLÖNK (red), a coin for the Mint (blue), a lozenge for the Shoppe (yellow). */
+/* The cover question keeps its two geometric marks. */
 .guide-tile-mark {
   width: 44px;
   height: 44px;
@@ -534,11 +534,6 @@ body {
   border: 2px solid var(--folio-ink);
   border-radius: 50%;
   box-shadow: inset 0 0 0 5px rgb(255 255 255 / 0.28);
-}
-.guide-tile.mark-coin .guide-tile-mark {
-  box-shadow:
-    inset 0 0 0 4px #fbf6e8,
-    inset 0 0 0 6px var(--folio-ink);
 }
 .guide-tile.mark-lozenge .guide-tile-mark {
   width: 36px;
@@ -551,10 +546,23 @@ body {
   gap: 2px;
   min-width: 0;
 }
-.guide-tile-label {
+.guide-tile-label,
+.guide-choices .guide-mode {
   font: 600 clamp(1.5rem, 6vw, 1.9rem) / 1 var(--display);
   letter-spacing: 0.06em;
   color: color-mix(in srgb, var(--tone) 80%, #1f1b17);
+}
+.guide-choices .guide-mode {
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: clamp(56px, 10vh, 96px);
+  padding: 10px;
+  border-left: 2px solid var(--folio-ink);
+  text-align: center;
+  font-size: clamp(1.65rem, 7vw, 2.15rem);
+}
+.guide-mode.tone-gold {
+  color: #966311;
 }
 .guide-tile-detail {
   font: 400 clamp(0.95rem, 3.8vw, 1.1rem) / 1.25 var(--display);
@@ -566,6 +574,23 @@ body {
 .guide-choices.is-tiles > .btn {
   justify-self: center;
   min-width: 40%;
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  .guide-choices.is-tiles:has(.guide-mode) {
+    width: min(100%, 52rem);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .guide-choices .guide-mode {
+    font-size: clamp(1.4rem, 4vw, 2.15rem);
+  }
+  .guide-mode + .btn {
+    grid-column: 1 / -1;
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .guide-title-page:has(.guide-preface[hidden]) .guide-compass {
+    display: none;
+  }
 }
 
 /* A single question on the cover: the title rises and the question sits centred in the open
