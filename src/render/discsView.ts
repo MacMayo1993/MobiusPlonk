@@ -7,13 +7,13 @@ import { brassMaterial } from './materials.ts';
 import type { Prefs } from './prefs.ts';
 import {
   chipTrailColour,
+  FUSION_LIGHT,
   NEGA_FINISH,
   NEGADISC_FINISH,
-  PURPLE_DISC_FINISH,
   PURPLE_FINISH,
   TIER_FINISHES,
 } from './palette.ts';
-import { chipFaceTexture, chipRimTexture, glowTexture } from './textures.ts';
+import { chipFaceTexture, chipRimTexture, fusionFaceTexture, glowTexture } from './textures.ts';
 
 const FACE_RISE = 0.027;
 const HALF_DEPTH = 0.042;
@@ -138,12 +138,25 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
       skins.set(key, skin);
       return skin;
     }
-    const def =
-      key === NEGA_FINISH
-        ? NEGADISC_FINISH
-        : key === PURPLE_FINISH
-          ? PURPLE_DISC_FINISH
-          : (TIER_FINISHES[key] ?? TIER_FINISHES[0]!);
+    if (key === PURPLE_FINISH) {
+      // Both faces share one die. The original two-colour edge shows through on a flip.
+      const gem = printed(fusionFaceTexture());
+      gem.color.setScalar(1.35);
+      gem.bumpScale = 0.035;
+      gem.emissive.setHex(0x7017cb);
+      gem.emissiveIntensity = 0.16;
+      const bezel = new THREE.MeshPhysicalMaterial({
+        color: 0xffd589,
+        metalness: 0.85,
+        roughness: 0.22,
+        emissive: 0xf5ae41,
+        emissiveIntensity: 0.24,
+      });
+      const skin = { cobalt: gem, vermilion: gem, rim, bezel };
+      skins.set(key, skin);
+      return skin;
+    }
+    const def = key === NEGA_FINISH ? NEGADISC_FINISH : (TIER_FINISHES[key] ?? TIER_FINISHES[0]!);
     const glow = new THREE.Color(def.ring[def.ring.length - 1]);
     const minted = TIER_FINISHES[key] ? key : undefined;
     const faceMaterial = (face: Face) =>
@@ -438,6 +451,7 @@ export function createDiscsView(
   const LIGHT_COBALT = new THREE.Color(0x8fbbef);
   const LIGHT_VERMILION = new THREE.Color(0xeca187);
   const LIGHT_NEGA = new THREE.Color(0xac5143);
+  const LIGHT_FUSION = new THREE.Color(FUSION_LIGHT);
   const LIGHT_BANKED = new THREE.Color(0xedd089);
 
   const clearTrail = (entry: Entry): void => {
@@ -654,6 +668,9 @@ export function createDiscsView(
           } else if (disc.banked) {
             slot.targetColor.copy(LIGHT_BANKED);
             slot.targetIntensity = 0.52;
+          } else if (disc.finish === PURPLE_FINISH) {
+            slot.targetColor.copy(LIGHT_FUSION);
+            slot.targetIntensity = 0.56;
           } else if (disc.face === 1) {
             slot.targetColor.copy(LIGHT_VERMILION);
             slot.targetIntensity = 0.45;

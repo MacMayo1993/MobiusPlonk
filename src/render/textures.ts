@@ -475,6 +475,87 @@ export function tunnelTexture(): THREE.CanvasTexture {
   return texture;
 }
 
+/** Both sides of Violet Fusion carry the relic's combined dot and bars. The large cuts
+ * and two sweeping inlays stay distinct even when the face is only twenty pixels across. */
+export function fusionFaceTexture(): THREE.CanvasTexture {
+  const [canvas, g] = surface(256, 256);
+  g.translate(128, 128);
+  const turn = Math.PI * 2;
+  const body = g.createRadialGradient(0, 0, 0, 0, 0, 128);
+  body.addColorStop(0, '#6120bc');
+  body.addColorStop(0.47, '#8b39e7');
+  body.addColorStop(0.76, '#531397');
+  body.addColorStop(1, '#210d43');
+  g.fillStyle = body;
+  g.fillRect(-128, -128, 256, 256);
+
+  // A ring of triangular amethyst facets around the darker central table.
+  const cut = turn / 12;
+  const crown = g.createLinearGradient(0, -60, 0, -99);
+  crown.addColorStop(0, '#deaeff');
+  crown.addColorStop(0.55, '#9b49fa');
+  crown.addColorStop(1, '#460883');
+  const pavilion = g.createLinearGradient(0, -60, 0, -99);
+  pavilion.addColorStop(0, '#3a0976');
+  pavilion.addColorStop(0.72, '#8728ef');
+  pavilion.addColorStop(1, '#dfbfff');
+  for (let i = 0; i < 12; i++) {
+    g.save();
+    g.rotate(i * cut);
+    g.fillStyle = i % 2 ? crown : pavilion;
+    g.beginPath();
+    g.moveTo(0, -60);
+    g.lineTo(-26, -99);
+    g.lineTo(26, -99);
+    g.fill();
+    g.fillStyle = i % 2 ? pavilion : crown;
+    g.beginPath();
+    g.moveTo(0, -60);
+    g.lineTo(26, -99);
+    g.lineTo(30, -52);
+    g.fill();
+    g.restore();
+  }
+
+  // Each parent's colour sweeps into violet at the opposite tip of the gold setting.
+  for (const colour of ['#1eacff', '#ff4628']) {
+    const inlay = g.createLinearGradient(0, -112, 0, 112);
+    inlay.addColorStop(0, '#f2caff');
+    inlay.addColorStop(0.18, colour);
+    inlay.addColorStop(0.8, colour);
+    inlay.addColorStop(1, '#8735ef');
+    g.beginPath();
+    g.arc(0, 0, 107, -Math.PI / 2 + 0.045, Math.PI / 2 - 0.045);
+    g.lineWidth = 26;
+    g.strokeStyle = '#f9d186';
+    g.stroke();
+    g.lineWidth = 19;
+    g.strokeStyle = inlay;
+    g.stroke();
+    g.rotate(Math.PI);
+  }
+
+  // Polished ivory in a recessed gold setting. The curved mesh supplies the moving glint.
+  g.beginPath();
+  g.arc(0, 0, 59, 0, turn);
+  g.lineWidth = 4;
+  g.strokeStyle = '#ffdd99';
+  g.stroke();
+  g.fillStyle = '#fff9e4';
+  g.shadowColor = '#240335';
+  g.shadowBlur = 7;
+  g.shadowOffsetY = 3;
+  g.beginPath();
+  g.arc(0, 0, 21, 0, turn);
+  g.fill();
+  for (const x of [-38, 38]) {
+    g.beginPath();
+    g.roundRect(x - 8, -29, 16, 58, 7);
+    g.fill();
+  }
+  return colourTexture(canvas);
+}
+
 /**
  * One face of a chip: enamel in the face colour, twelve white edge inserts, an inlaid brass
  * ring, fine engraving, and the face's mark in white (GDD §8: cobalt one dot, vermilion two
