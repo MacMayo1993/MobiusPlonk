@@ -1,8 +1,7 @@
 /* =========================================================================
    Brass and paper chrome (design log: "Brass and paper chrome").
-   The run HUD, the Mint's top bar and dock and the board zoom are printed labels in brass
-   frames, set in the book's Garamond, so the screens you play on read as the same book as the
-   pages between them. Colours follow the colour table in bookPages.css: blue and red only for
+   The run and Mint top bars use frosted glass in brass frames. The dock and board zoom
+   keep their paper labels. Colours follow the colour table in bookPages.css: blue and red only for
    the PLONK's faces (PLONKS from blue, mult from red), yellow for score and brass, green for
    cash, black ink for everything else.
    ========================================================================= */
@@ -21,16 +20,23 @@
     var(--card-grain-light) 0 0 / 120px 120px, linear-gradient(180deg, #f8f1df, #ece1c6);
 }
 
-/* Frames: the run's bridge, the Mint's top bar and the Mint's dock tiles. */
+/* Tint the glass itself so the type and the brass frame stay opaque. */
 #app :is(.hud-bridge, .mint-top) {
+  --glass-inset: rgb(255 251 238 / 0.42);
   color: var(--chrome-ink);
-  background: var(--chrome-surface);
+  background: linear-gradient(
+    165deg,
+    rgb(255 252 239 / 0.76),
+    rgb(247 239 217 / 0.48) 58%,
+    rgb(236 225 204 / 0.59)
+  );
   border: 2px solid var(--chrome-brass);
   border-radius: 6px;
-  box-shadow: var(--chrome-frame);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  /* Tokens the older dark chrome is built on, pointed at paper. */
+  box-shadow:
+    var(--chrome-frame),
+    inset 0 5px 2px rgb(255 255 255 / 0.38);
+  backdrop-filter: blur(8px) saturate(1.12);
+  -webkit-backdrop-filter: blur(8px) saturate(1.12);
   --ink: var(--chrome-ink);
   --ink-2: var(--chrome-ink-2);
   --ink-3: #85765f;
@@ -77,7 +83,7 @@
   padding: 0;
   overflow: hidden;
   color: var(--chrome-ink);
-  background: var(--chrome-paper-2);
+  background: var(--glass-inset);
   border: 1px solid var(--chrome-ink);
   border-radius: 2px;
   box-shadow: none;
@@ -89,12 +95,12 @@
   overflow: hidden;
 }
 #app .hud-quota-fill {
-  background: linear-gradient(90deg, #ead69d, #e2b85b);
+  background: linear-gradient(90deg, rgb(245 211 128 / 0.52), rgb(235 184 77 / 0.76));
   box-shadow: inset -1px 0 #ae832c;
   transition: width 140ms ease-out;
 }
 #app .is-full .hud-quota-fill {
-  background: #c2d5a5;
+  background: linear-gradient(90deg, rgb(188 218 150 / 0.54), rgb(176 209 142 / 0.75));
   box-shadow: inset -1px 0 #7e985a;
 }
 .hud-score-marker {
@@ -123,10 +129,10 @@
   color: var(--chrome-ink-2);
 }
 .hud-score-chips {
-  color: var(--byrne-blue);
+  color: #164570;
 }
 .hud-score-mult {
-  color: var(--byrne-red);
+  color: #8d291a;
 }
 .hud-score-goal {
   display: grid;
@@ -136,7 +142,7 @@
   justify-items: center;
   padding-inline: 5px;
   border-left: 1px solid var(--chrome-ink);
-  background: var(--chrome-paper-2);
+  background: var(--glass-inset);
   line-height: 1;
 }
 .hud-score-goal small {
@@ -148,7 +154,7 @@
 }
 .is-full .hud-score-goal {
   color: #275128;
-  background: #e3ecd2;
+  background: rgb(227 242 207 / 0.64);
 }
 :root[data-motion='reduced'] #app :is(.hud-score-marker, .hud-quota-fill) {
   transition: none;
@@ -156,10 +162,10 @@
 
 /* Cash is the only green. */
 #app .hud-cash {
-  color: var(--ink-cash, #3d7a3a);
+  color: #225826;
   font-size: 1.05rem;
   font-weight: 700;
-  background: var(--chrome-paper-2);
+  background: var(--glass-inset);
   border: 1px solid var(--ink-cash, #3d7a3a);
   border-radius: 2px;
   box-shadow: none;
@@ -171,7 +177,7 @@
 #app .speed-btn {
   font-size: 0.95rem;
   font-weight: 600;
-  background: var(--chrome-paper-2);
+  background: var(--glass-inset, var(--chrome-paper-2));
   border: 1px solid var(--chrome-ink);
   border-radius: 2px;
 }
@@ -179,7 +185,7 @@
   color: var(--chrome-paper-2);
   background: var(--chrome-ink);
 }
-#app :is(.hud-pause, .mint-menu) {
+#app :is(.hud-pause, .mint-menu, .hud-drop-count) {
   color: var(--chrome-ink);
 }
 #app :is(.hud-pause, .mint-menu) span,
@@ -417,7 +423,15 @@
   color: var(--byrne-red);
 }
 
-/* The drop track keeps its zones; its Skip word is paper type on the dark track. */
+/* Keep the track inside the frame when the projected board extends past it. The guide
+   uses the measured track width to line the marker up with its actual launch point. */
+.hud-drop-slot .meter {
+  max-width: 100%;
+  margin-left: clamp(0px, var(--launch-left, 0px), 100% - var(--launch-width, 100%));
+}
+#app .hud-drop-slot .meter.is-skip {
+  background: linear-gradient(rgb(40 40 45 / 0.61), rgb(26 23 22 / 0.75));
+}
 #app .meter-label {
   color: var(--chrome-paper-2);
   font-family: var(--display);
