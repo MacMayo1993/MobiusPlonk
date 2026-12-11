@@ -3287,36 +3287,24 @@ function main(): void {
       arriveInMint(entry);
     };
     const destinations = () =>
-      page.ask(
-        'Choose your page.',
-        [
-          {
-            label: 'PLÖNK',
-            detail: controller.savedRun()
-              ? 'Continue or start a new run'
-              : 'Start a new run of rounds',
-            tone: 'red',
-            mark: 'disc',
-            onChoose: () => (controller.savedRun() ? openContracts() : void newContract()),
-          },
-          {
-            label: 'Mint',
-            detail: 'PLONKS drop while you’re away',
-            tone: 'blue',
-            mark: 'coin',
-            onChoose: () => leaveTo('mint'),
-          },
-          {
-            label: 'Shoppe',
-            detail: 'Seals buy Peg Packs',
-            tone: 'gold',
-            mark: 'lozenge',
-            onChoose: () => leaveTo('mint-shoppe'),
-          },
-          { label: 'Back', onChoose: question },
-        ],
-        true,
-      );
+      page.ask(null, [
+        {
+          label: 'PLÖNK',
+          tone: 'red',
+          onChoose: () => (controller.savedRun() ? openContracts() : void newContract()),
+        },
+        {
+          label: 'Mint',
+          tone: 'blue',
+          onChoose: () => leaveTo('mint'),
+        },
+        {
+          label: 'Shoppe',
+          tone: 'gold',
+          onChoose: () => leaveTo('mint-shoppe'),
+        },
+        { label: 'Back', onChoose: question },
+      ]);
     function question(): void {
       page.ask(
         ['Do you know how to ', bookInk('blue', 'PLÖNK'), '?'],
