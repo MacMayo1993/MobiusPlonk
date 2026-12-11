@@ -90,12 +90,12 @@
 }
 #app .hud-quota-fill {
   background: linear-gradient(90deg, #ead69d, #e2b85b);
-  border-inline-end: 1px solid #ae832c;
+  box-shadow: inset -1px 0 #ae832c;
   transition: width 140ms ease-out;
 }
 #app .is-full .hud-quota-fill {
   background: #c2d5a5;
-  border-color: #7e985a;
+  box-shadow: inset -1px 0 #7e985a;
 }
 .hud-score-marker {
   position: absolute;
@@ -130,6 +130,8 @@
 }
 .hud-score-goal {
   display: grid;
+  min-width: 3.25rem;
+  white-space: nowrap;
   align-content: center;
   justify-items: center;
   padding-inline: 5px;
@@ -141,7 +143,12 @@
   font: 600 0.62rem/1.2 var(--body);
 }
 .hud-score-goal b {
-  font-size: 0.85rem;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+.is-full .hud-score-goal {
+  color: #275128;
+  background: #e3ecd2;
 }
 :root[data-motion='reduced'] #app :is(.hud-score-marker, .hud-quota-fill) {
   transition: none;

@@ -69,6 +69,20 @@ describe('candidateSockets', () => {
 });
 
 describe('hudModel', () => {
+  it('credits an over-goal drop while the Plonk is still in flight', () => {
+    const run = { ...startContract(1), stage: 3 as const, extraSockets: 1 };
+    const live = hudModel({
+      run,
+      tally: { chips: 338, multMilli: 2750 },
+      audited: false,
+      liveTaxMilli: 1000,
+      speed: 1,
+      status: '',
+    });
+    expect(live).toMatchObject({ roundScore: 930, quota: 575, liveDrop: true });
+    expect(run.roundScore).toBe(0);
+  });
+
   it('shows the round while aiming and the next round in the workshop', () => {
     const aiming = hudModel({
       run: startContract(1),
