@@ -103,3 +103,8 @@ export function settle(tally: DropTally, taxMilli: number = MILLI): Settlement {
   const payout = taxMilli === MILLI ? raw : Math.sign(raw) * mulMilli(Math.abs(raw), taxMilli);
   return { raw, taxMilli, payout };
 }
+
+/** Credit a settled drop to its round. A Nega-PLONK reverses the payout and the bank floors at zero. */
+export function applyRoundPayout(banked: number, payout: number, nega: boolean): number {
+  return Math.max(0, banked + (nega ? -payout : payout));
+}

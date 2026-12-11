@@ -30,7 +30,7 @@ export function roundClearPage(
   const result = el('p', 'round-clear-score');
   const total = score(points);
   result.style.setProperty('--score-length', String(total.length));
-  result.append(el('span', '', 'Score'), el('strong', '', total));
+  result.append(el('span', '', 'Round score'), el('strong', '', total));
   const actions = el('div', 'run-guide-actions');
   const next = button(nextLabel, 'btn btn-primary', onNext);
   actions.append(next);

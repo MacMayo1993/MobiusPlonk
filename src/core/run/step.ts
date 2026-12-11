@@ -25,6 +25,7 @@ import { PACKS, PAID_PACKS, type PaidPackKind } from '../content/packs.ts';
 import { STAMPS } from '../content/stamps.ts';
 import type { DropResult } from '../events.ts';
 import { defaultFacing, FACING_NAMES, turnFacing } from '../facing.ts';
+import { applyRoundPayout } from '../scoring.ts';
 import { deriveSeed } from '../rng.ts';
 import { keepArrangement, reorderGallery } from '../rules/gallery.ts';
 import { simulateDrop } from '../sim/simulateDrop.ts';
@@ -250,7 +251,7 @@ function launch(state: RunState, stop: number): StepResult {
   const aim: Aim = { at, zone };
   const payout = drop.settlement.payout;
   const nega = zone === 'red' || zone === 'void';
-  const roundScore = Math.max(0, state.roundScore + (nega ? -payout : payout));
+  const roundScore = applyRoundPayout(state.roundScore, payout, nega);
   // Parts used up in the drop (a shattered Glass Peg, a burnt-out Fuse) leave the board.
   const placements = drop.spent.length
     ? state.placements.filter((p) => !drop.spent.includes(p.pegId))

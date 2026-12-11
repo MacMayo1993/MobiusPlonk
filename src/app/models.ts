@@ -3,6 +3,8 @@ import {
   DISC_IDS,
   DISCS,
   buildPegs,
+  applyRoundPayout,
+  settle,
   dropsForRound,
   ECONOMY,
   edgeSockets,
@@ -191,15 +193,35 @@ export interface HudInputs {
   readonly tally: DropTally | null;
   /** The drop playing is a negadisc. */
   readonly nega?: boolean;
+  /** Current settlement factor during playback; null once the payout is banked. */
+  readonly liveTaxMilli?: number | null;
   readonly audited: boolean | null;
   readonly speed: number;
   readonly status: string;
+}
+
+export function hudCounters(
+  run: RunState,
+  tally: DropTally | null,
+  nega: boolean,
+  liveTaxMilli: number | null,
+) {
+  const liveDrop = liveTaxMilli !== null && tally !== null;
+  return {
+    cash: run.cash,
+    tally,
+    liveDrop,
+    roundScore: liveDrop
+      ? applyRoundPayout(run.roundScore, settle(tally, liveTaxMilli).payout, nega)
+      : run.roundScore,
+  };
 }
 
 export function hudModel({
   run,
   tally,
   nega = false,
+  liveTaxMilli = null,
   audited,
   speed,
   status,
@@ -219,7 +241,7 @@ export function hudModel({
       dropsTotal: 0,
       cash: run.cash,
       tally: null,
-      nega: false,
+      liveDrop: false,
       rule: ruleBadge(workshop.nextRound, run.seed, null),
       relics: relicChips(run.relics),
       speed,
@@ -233,13 +255,10 @@ export function hudModel({
     plateLabel: `${info.endless ? 'Endless ' + (run.round - ROUNDS.length) : 'Round ' + run.round + ' of ' + ROUNDS.length}${run.stage ? ', stage ' + run.stage + ' of 3' : ''}`,
     title: info.name,
     quota: stageQuota(info.quota, run.round, run.stage, run.extraSockets),
-    roundScore: run.roundScore,
     quotaLabel: 'Quota',
     dropsLeft: run.dropsLeft,
     dropsTotal: dropsForRound(run.relics, run.stage),
-    cash: run.cash,
-    tally,
-    nega,
+    ...hudCounters(run, tally, nega, liveTaxMilli),
     rule: ruleBadge(run.round, run.seed, audited, run.dropIndex),
     relics: relicChips(run.relics),
     speed,

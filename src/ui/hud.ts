@@ -1,4 +1,4 @@
-import { formatMilli, settle, type RelicId, type DropTally } from '../core/index.ts';
+import { formatMilli, type RelicId, type DropTally } from '../core/index.ts';
 import { hasSavantProfile, itemArt, type SavantId } from './workshopArt.ts';
 import { button, compactScore, el, money, score } from './dom.ts';
 import { signedScore, sourceChip, type SourceChip } from './receiptView.ts';
@@ -26,14 +26,13 @@ export interface HudModel {
   readonly title: string;
   readonly quota: number;
   readonly roundScore: number;
+  readonly liveDrop: boolean;
   readonly quotaLabel: string;
   readonly dropsLeft: number | null;
   /** Drops this round started with, for the pips. */
   readonly dropsTotal: number;
   readonly cash: number;
   readonly tally: DropTally | null;
-  /** The drop is a negadisc: what it pays comes off the round score. */
-  readonly nega: boolean;
   readonly rule: RuleBadge | null;
   readonly relics: readonly RelicChip[];
   readonly speed: number;
@@ -49,12 +48,12 @@ export interface HudHandlers {
 }
 
 export interface Hud {
-  /** Container directly beneath the Chips × Mult = Payout row for the Contract drop bar. */
+  /** Container directly beneath the score rail for the Contract drop bar. */
   readonly dropSlot: HTMLElement;
   /** The strip under the drop track where named board callouts print. */
   readonly comboLane: HTMLElement;
   update(model: HudModel): void;
-  updateCounters(model: Pick<HudModel, 'cash' | 'tally' | 'nega'>): void;
+  updateCounters(model: Pick<HudModel, 'cash' | 'tally' | 'roundScore' | 'liveDrop'>): void;
   /** Play the combined A+B+D Crit (+1) burst across the Glass Bridge and Drop bar. */
   playCrit(): void;
   /** Name what just scored, under the tally; a multiplier punches the Mult cell. Null clears. */
@@ -71,7 +70,7 @@ const RELICS_SHOWN = 7;
 
 /**
  * The top of the portrait HUD (GDD §8): the round plate and name, drops as pips, cash and speed;
- * the active rule and segmented quota meter; the chips × multiplier readout; the
+ * the active rule and segmented quota meter; the moving round score and its live drop factors; the
  * relic tray; and a polite live region for announcements.
  */
 export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
@@ -88,17 +87,24 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   const badge = el('span', 'rule-badge');
   badge.hidden = true;
 
-  // The quota as one compact track. Its readout rides the fill's edge: at the left with nothing
-  // scored, sliding right as the round's score grows, flush right at the quota (chrome.css).
+  // The score and live drop factors travel together. The goal stays at the end of the rail.
   const quotaText = el('span', 'hud-quota-text');
   quotaText.setAttribute('role', 'progressbar');
   quotaText.setAttribute('aria-valuemin', '0');
+  const quotaTrack = el('span', 'hud-score-track');
   const quotaFill = el('span', 'hud-quota-fill');
-  const quotaInk = el('span', 'hud-quota-ink');
-  // The moving readout is out of flow; this hidden copy in the same type sizes the track to it.
-  const quotaSizer = el('span', 'hud-quota-ink hud-quota-sizer');
-  quotaSizer.setAttribute('aria-hidden', 'true');
-  quotaText.append(quotaFill, quotaSizer, quotaInk);
+  const marker = el('span', 'hud-score-marker');
+  const total = el('strong', 'hud-score-total');
+  const factors = el('small', 'hud-score-factors');
+  const chips = el('span', 'hud-score-chips');
+  const mult = el('span', 'hud-score-mult');
+  factors.append(chips, ' × ', mult);
+  marker.append(total, factors);
+  quotaTrack.append(quotaFill, marker);
+  const goal = el('span', 'hud-score-goal');
+  const target = el('b');
+  goal.append(el('small', '', 'Goal'), target);
+  quotaText.append(quotaTrack, goal);
   const cash = el('span', 'hud-stat hud-cash');
 
   const left = el('div', 'hud-left');
@@ -115,28 +121,8 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   const stats = el('div', 'hud-stats');
   stats.append(drops, speed);
 
-  const cell = (className: string, label: string): HTMLElement => {
-    const node = el('span', `tally-cell ${className}`);
-    const value = el('b', 'tally-value', '0');
-    node.append(el('small', 'tally-label sr-only', label), value);
-    return value;
-  };
-  const chips = cell('tally-chips', 'PLONKS');
-  const mult = cell('tally-mult', 'Mult');
-  const payout = cell('tally-payout', 'Payout');
-  const payoutLabel = payout.previousElementSibling!;
-  const strip = el('div', 'tally');
-  strip.setAttribute('aria-label', 'Current drop');
-  strip.append(
-    chips.parentElement!,
-    el('span', 'tally-op', '×'),
-    mult.parentElement!,
-    el('span', 'tally-op', '='),
-    payout.parentElement!,
-  );
-
   const head = el('div', 'hud-head');
-  head.append(left, strip, stats);
+  head.append(left, stats);
 
   const dropSlot = el('div', 'hud-drop-slot');
   const fxCanvas = document.createElement('canvas');
@@ -158,10 +144,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
     source.classList.toggle('is-blank', blank);
     source.hidden = !tallyShown || blank;
   };
-  const chipsCell = chips.parentElement!;
-  const multCell = mult.parentElement!;
-  const payoutCell = payout.parentElement!;
-  const eqCells = [chipsCell, multCell, payoutCell];
+  const eqCells = [chips, mult, total];
 
   const tray = el('div', 'relic-tray');
   tray.setAttribute('aria-label', 'Relics');
@@ -331,10 +314,9 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
     notation: 'compact',
     maximumFractionDigits: 1,
   });
-  let lastChips = 0;
-  let lastMult = 0;
+  let quota = 0;
+  let lastScore = NaN;
   let lastCash = -1;
-  let lastNega: boolean | undefined;
   let relicKey = '';
   let pipKey = '';
 
@@ -350,49 +332,29 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
     if (model.cash !== lastCash) cash.textContent = money(model.cash);
     if (lastCash >= 0 && model.cash > lastCash) accent(cash, 'bump', 240);
     lastCash = model.cash;
-    const tally = model.tally ?? { chips: 0, multMilli: 0 };
-    if (
-      tallyShown === (model.tally !== null) &&
-      lastNega === model.nega &&
-      lastChips === tally.chips &&
-      lastMult === tally.multMilli
-    )
-      return;
-    lastNega = model.nega;
-    strip.hidden = model.tally === null;
-    tallyShown = model.tally !== null;
+    const { tally, roundScore: value } = model;
+    tallyShown = tally !== null;
     source.hidden = !tallyShown || source.classList.contains('is-blank');
-    chips.textContent = compactScore(tally.chips);
-    mult.textContent = formatMilli(tally.multMilli);
-    if (tally.chips > lastChips) accent(chips, 'bump', 240);
-    if (tally.multMilli > lastMult) accent(mult, 'bump', 240);
-    if (tally.chips > lastChips || tally.multMilli > lastMult) accent(payout, 'bump', 240);
-    lastChips = tally.chips;
-    lastMult = tally.multMilli;
-    const net = settle(tally).raw;
-    const takes = model.nega || net < 0;
-    const pays = compactScore(Math.abs(net));
-    payout.textContent = takes && pays !== '0' ? `−${pays}` : pays;
-    const exact = score(Math.abs(net));
-    const sign = takes && exact !== '0' ? 'minus ' : '';
-    strip.setAttribute(
-      'aria-label',
-      `PLONKS ${score(tally.chips)}, multiplier ${formatMilli(tally.multMilli)}, ${model.nega ? 'nega-PLONK' : 'payout'} ${sign}${exact}`,
-    );
-    // On a narrow toolbar use shorter figures when the full equation would crowd Skip.
-    const longEquation =
-      chips.textContent.length + mult.textContent.length + payout.textContent.length > 13;
-    strip.classList.toggle('is-long', longEquation);
-    if (longEquation) {
-      chips.dataset.short = shortNumber.format(tally.chips);
-      mult.dataset.short =
+    const live = model.liveDrop && tally !== null;
+    factors.hidden = !live;
+    if (live) {
+      const chipsText = shortNumber.format(tally.chips);
+      const multText =
         Math.abs(tally.multMilli) >= 1_000_000
           ? shortNumber.format(tally.multMilli / 1000)
-          : mult.textContent;
-      payout.dataset.short = shortNumber.format(takes && net !== 0 ? -Math.abs(net) : net);
+          : formatMilli(tally.multMilli, tally.multMilli % 10 ? 3 : 2);
+      if (chips.textContent !== chipsText) chips.textContent = chipsText;
+      if (mult.textContent !== multText) mult.textContent = multText;
     }
-    strip.classList.toggle('is-nega', takes);
-    payoutLabel.textContent = model.nega ? 'Nega-PLONK' : 'Payout';
+    if (value !== lastScore) {
+      lastScore = value;
+      total.textContent = compactScore(value);
+      const filled = Math.min(1, value / Math.max(1, quota));
+      quotaText.style.setProperty('--fill', `${filled * 100}%`);
+      quotaText.classList.toggle('is-full', value >= quota);
+      quotaText.setAttribute('aria-valuenow', String(Math.min(value, quota)));
+      quotaText.setAttribute('aria-valuetext', `${score(value)} of ${score(quota)}`);
+    }
   };
 
   return {
@@ -450,7 +412,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       if (!chips) return;
       accent(source, 'bump', 240);
       if (multiplies) {
-        accent(multCell, 'is-punched', 360);
+        accent(mult, 'bump', 240);
       }
     },
     showReceipt(top, onDetails) {
@@ -478,22 +440,16 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
         badge.setAttribute('aria-label', `${model.rule.label}: ${model.rule.detail}`);
         badge.dataset.state = model.rule.state;
       }
-      const readout = `${compactScore(model.roundScore)} / ${compactScore(model.quota)}`;
-      quotaInk.textContent = readout;
-      quotaSizer.textContent = readout;
-      const filled = Math.min(1, model.roundScore / Math.max(1, model.quota));
-      quotaText.style.setProperty('--fill', `${(filled * 100).toFixed(1)}%`);
-      quotaText.setAttribute('aria-label', model.quotaLabel);
-      quotaText.setAttribute('aria-valuemax', String(model.quota));
-      quotaText.setAttribute('aria-valuenow', String(Math.min(model.roundScore, model.quota)));
+      if (model.quota !== quota) {
+        quota = model.quota;
+        lastScore = NaN;
+        target.textContent = compactScore(quota);
+        quotaText.setAttribute('aria-valuemax', String(quota));
+      }
       quotaText.setAttribute(
-        'aria-valuetext',
-        `${score(model.roundScore)} of ${score(model.quota)}`,
+        'aria-label',
+        model.quotaLabel === 'Next quota' ? 'Next round goal' : 'Round score',
       );
-      const met = model.roundScore >= model.quota;
-      plateRing.style.setProperty('--quota-fill', `${Math.round(filled * 360)}deg`);
-      plateRing.classList.toggle('is-full', met);
-      quotaText.classList.toggle('is-full', met);
       drops.hidden = model.dropsLeft === null;
       const left = model.dropsLeft ?? 0;
       dropsText.textContent = `${left} of ${model.dropsTotal} drops left`;
