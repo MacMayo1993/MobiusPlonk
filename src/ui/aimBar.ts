@@ -81,24 +81,27 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
   run.setAttribute('aria-hidden', 'true');
   const marker = el('span', 'meter-marker');
   marker.innerHTML = `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
-    <circle cx="32" cy="32" r="30.5" fill="#d4a652"/>
-    <circle class="meter-chip-face" cx="32" cy="32" r="26.5" fill="#1b4fd0"/>
-    <g fill="#f5f1e6">
-      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(0 32 32)"/>
-      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(30 32 32)"/>
-      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(60 32 32)"/>
-      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(90 32 32)"/>
-      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(120 32 32)"/>
-      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(150 32 32)"/>
-      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(180 32 32)"/>
-      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(210 32 32)"/>
-      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(240 32 32)"/>
-      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(270 32 32)"/>
-      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(300 32 32)"/>
-      <rect x="29.5" y="5" width="5" height="6" rx="1.2" transform="rotate(330 32 32)"/>
-    </g>
-    <circle cx="32" cy="32" r="18.5" fill="none" stroke="#f0c46a" stroke-width="2.4"/>
+    <defs>
+      <linearGradient id="meter-brass" x2="0.7" y2="1">
+        <stop stop-color="#946524"/>
+        <stop offset=".22" stop-color="#fff3c8"/>
+        <stop offset=".52" stop-color="#bb8937"/>
+        <stop offset=".83" stop-color="#573311"/>
+        <stop offset="1" stop-color="#e0b467"/>
+      </linearGradient>
+      <radialGradient id="meter-enamel" cx=".31" cy=".23" r=".78">
+        <stop stop-color="white" stop-opacity=".85"/>
+        <stop offset=".24" stop-color="white" stop-opacity=".09"/>
+        <stop offset=".45" stop-opacity="0"/>
+        <stop offset="1" stop-color="#090710" stop-opacity=".56"/>
+      </radialGradient>
+    </defs>
+    <circle cx="32" cy="32" r="30.5" fill="url(#meter-brass)" stroke="#211e21" stroke-width="2"/>
+    <circle class="meter-chip-face" cx="32" cy="32" r="26.5" fill="#356fa9"/>
+    <circle cx="32" cy="32" r="23" fill="none" stroke="#ede0bc" stroke-width="4" stroke-dasharray="3 9" pathLength="144"/>
+    <circle cx="32" cy="32" r="18.5" fill="none" stroke="url(#meter-brass)" stroke-width="1.4"/>
     <circle cx="32" cy="32" r="5.5" fill="#f6f2e8"/>
+    <circle cx="32" cy="32" r="26.5" fill="url(#meter-enamel)"/>
   </svg>`;
   run.append(marker);
 

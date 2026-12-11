@@ -15,8 +15,31 @@ import {
 } from './palette.ts';
 import { chipFaceTexture, chipRimTexture, glowTexture } from './textures.ts';
 
-/** Height of a disc's centre above the board face, in world units. */
-export const DISC_Z = 0.036;
+const FACE_RISE = 0.027;
+const HALF_DEPTH = 0.042;
+/** Leave a narrow gap between the lower enamel face and the glass. */
+export const DISC_Z = HALF_DEPTH + 0.006;
+
+/** Keep the printed die's planar UVs while curving the enamel into the bezel.
+ * The analytic normals meet smoothly at the centre and catch the studio lights at the lip. */
+function enamelGeometry(radius: number): THREE.RingGeometry {
+  const face = new THREE.RingGeometry(0, radius, 48, 8);
+  const position = face.getAttribute('position');
+  const normal = face.getAttribute('normal');
+  // Exaggerate the lacquer curve in the normals so the key light catches it even head-on.
+  const opticalRise = 2.25 * FACE_RISE;
+  const n = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const y = position.getY(i);
+    const t = (x * x + y * y) / (radius * radius);
+    position.setZ(i, FACE_RISE * (1 - t) * (1 + 0.5 * t));
+    const slope = (opticalRise * (1 + 2 * t)) / (radius * radius);
+    n.set(slope * x, slope * y, 1).normalize();
+    normal.setXYZ(i, n.x, n.y, n.z);
+  }
+  return face;
+}
 
 /**
  * Makes a chip: the Contract's brass-bezelled chip, a Mint tier's finish (an index), or a
@@ -34,7 +57,7 @@ export type DiscFactory = (finish?: ChipFinish, airborne?: boolean) => THREE.Gro
 export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFactory {
   const r = frame.len(drawnDiscRadius(cabinet));
   const half = 0.03;
-  const lip = half * 0.72;
+  const lip = HALF_DEPTH - FACE_RISE;
   const inner = r * 0.88;
   // Edge profile (radius, height) from the back face round to the front; v runs back to front.
   const rimGeometry = new THREE.LatheGeometry(
@@ -51,8 +74,8 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     64,
   );
   rimGeometry.rotateX(Math.PI / 2);
-  const faceGeometry = new THREE.CircleGeometry(inner * 1.005, 48);
-  const bezelGeometry = new THREE.TorusGeometry(inner, half * 0.22, 8, 48);
+  const faceGeometry = enamelGeometry(inner * 1.005);
+  const bezelGeometry = new THREE.TorusGeometry(inner, half * 0.36, 8, 48);
   // Mint tiers wear a heavier bezel, so the metal reads at a glance.
   const tierBezelGeometry = new THREE.TorusGeometry(inner * 0.985, half * 0.4, 8, 48);
 
@@ -77,10 +100,12 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     return new THREE.MeshPhysicalMaterial({
       map: texture,
       bumpMap: texture,
-      bumpScale: 0.8,
-      roughness: 0.46,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.12,
+      bumpScale: 0.018,
+      envMapIntensity: 1.65,
+      metalness: 0.18,
+      roughness: 0.29,
+      clearcoat: 1,
+      clearcoatRoughness: 0.24,
     });
   };
   const enamel = (
@@ -155,7 +180,7 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     return skin;
   };
   // GDD art direction: a bright nick on one rim, so the roll and the turn are visible.
-  const nickGeometry = new THREE.BoxGeometry(r * 0.12, r * 0.1, half * 2.05);
+  const nickGeometry = new THREE.BoxGeometry(r * 0.085, r * 0.075, half * 2.09);
   // A white ceramic inlay, lit like everything else: flat unlit white read as a hole in the chip.
   const nick = new THREE.MeshPhysicalMaterial({ color: 0xf4f1ea, roughness: 0.35, clearcoat: 0.6 });
 
@@ -173,10 +198,19 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     roughness: 0.32,
     side: THREE.DoubleSide,
   });
-  const ivoryRing = new THREE.RingGeometry(r * 0.97, r * 1.09, 64);
-  const inkRing = new THREE.RingGeometry(r * 1.09, r * 1.22, 64);
-  const ivory = new THREE.MeshBasicMaterial({ color: 0xfff0ce, side: THREE.DoubleSide });
-  const ink = new THREE.MeshBasicMaterial({ color: 0x191523, side: THREE.DoubleSide });
+  // A polished light edge against dark steel stays legible over either colour of peg flare.
+  const trimRing = new THREE.TorusGeometry(r * 1.04, r * 0.062, 8, 48);
+  const steelRing = new THREE.TorusGeometry(r * 1.135, r * 0.05, 8, 48);
+  const trim = new THREE.MeshStandardMaterial({
+    color: 0xffedc1,
+    metalness: 0.38,
+    roughness: 0.26,
+  });
+  const steel = new THREE.MeshStandardMaterial({
+    color: 0x403c42,
+    metalness: 0.55,
+    roughness: 0.3,
+  });
   const flightMaterials = new Map<THREE.Material, THREE.Material>();
   // Draw flying chips after the board effects, preserving depth between faces, rims and
   // overlapping chips. Only clip depth changes, so lighting and world positions stay physical.
@@ -219,7 +253,7 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     coin.add(notch);
     if (airborne) {
       coin.renderOrder = 50;
-      coin.add(new THREE.Mesh(ivoryRing, ivory), new THREE.Mesh(inkRing, ink));
+      coin.add(new THREE.Mesh(trimRing, trim), new THREE.Mesh(steelRing, steel));
       for (const mesh of coin.children) {
         if (mesh instanceof THREE.Mesh) mesh.material = forFlight(mesh.material);
       }
@@ -426,7 +460,7 @@ export function createDiscsView(
         for (const prev of placed) {
           const dx = p.x - prev.x;
           const dy = p.y - prev.y;
-          if (dx * dx + dy * dy < stackDistSq) z = Math.max(z, prev.z + 0.056);
+          if (dx * dx + dy * dy < stackDistSq) z = Math.max(z, prev.z + 2 * HALF_DEPTH);
         }
         restingZ.set(d.id, z);
         placed.push({ x: p.x, y: p.y, z });
@@ -515,7 +549,9 @@ export function createDiscsView(
         entry.object.position.copy(next);
         entry.object.rotation.z = entry.spin;
         entry.object.visible = !entry.hidden;
-        entry.halo.position.set(next.x, next.y, surface + 0.004);
+        // The key light falls from upper left. Only the banked glow stays centred.
+        const offset = entry.banked ? 0 : radius * chipScale * 0.22;
+        entry.halo.position.set(next.x + offset, next.y - offset * 1.4, surface + 0.004);
         entry.halo.visible = !entry.hidden;
       }
       for (const [id, entry] of pool) {
@@ -571,7 +607,7 @@ export function createDiscsView(
         // gold glow is a signal, not a shadow, and keeps its colour.)
         if (entry.banked) entry.halo.material.color.setHex(0xedc675);
         else entry.halo.material.color.copy(SHADOW);
-        entry.halo.material.opacity = entry.banked ? 0.85 : 0.28;
+        entry.halo.material.opacity = entry.banked ? 0.85 : 0.52;
         if (entry.live && !entry.resting && !entry.hidden) active.push(entry);
         entry.trail.mesh.visible =
           entry.live && !entry.resting && !entry.hidden && !prefs.reducedMotion;
@@ -608,7 +644,7 @@ export function createDiscsView(
         const slot = chipLights[i]!;
         const disc = active[i];
         if (disc) {
-          // Placed just behind the chip's front face (z = 0.028 vs front face at DISC_Z + 0.022)
+          // Placed just behind the chip's front face
           // so `dot(N, L) <= 0` on the chip itself (no self-blowout), while still illuminating
           // nearby steel pin barrels and casting a crisp reflection onto the smoked glass below.
           slot.light.position.set(disc.last.x, disc.last.y, 0.028);

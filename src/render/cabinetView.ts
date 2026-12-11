@@ -1249,7 +1249,7 @@ export function createCabinetView(
   });
   const jackpotPulses: { mesh: THREE.Mesh; pegId: number; bin: number; progress: number }[] = [];
   const reflection = catcherReflectionMaterial();
-  // Pocket Z layout: glass slab at z = 0, chips travel at DISC_Z = 0.036 (±0.03 -> 0.006..0.066),
+  // Pocket Z layout: glass slab at z = 0, chips travel at DISC_Z = 0.048 (±0.042 -> 0.006..0.090),
   // smoked-glass arch fascia stands proud at z = 0.095..0.132 so chips drop cleanly inside.
   const pocketDepth = SLAB_Z + 0.038;
   const fasciaZ = SLAB_Z;

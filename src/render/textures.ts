@@ -492,12 +492,10 @@ export function chipFaceTexture(
   const c = size / 2;
   const [canvas, g] = surface(size, size);
   const colours = solid ? { light: '#34343c', base: solid, deep: '#000000' } : FACE_CSS[face];
-  // Flat enamel. The highlight used to be painted in (light at upper left, dark at the rim), so
-  // every chip carried the same fixed shine whatever the light did: the look of a sticker. The
-  // renderer lights it now; only a thin darkening where the face meets the bezel stays.
+  // Deeper enamel at the perimeter. The moving highlight comes from the curved surface.
   const body = g.createRadialGradient(c, c, 0, c, c, c);
   body.addColorStop(0, colours.base);
-  body.addColorStop(0.9, colours.base);
+  body.addColorStop(0.56, colours.base);
   body.addColorStop(1, colours.deep);
   g.fillStyle = body;
   g.beginPath();
@@ -505,18 +503,18 @@ export function chipFaceTexture(
   g.fill();
 
   // Edge inserts.
-  g.fillStyle = solid ? '#2a2a31' : '#f6f1e6';
+  g.fillStyle = solid ? '#2a2a31' : '#e8d7b2';
   for (let i = 0; i < 12; i++) {
     g.save();
     g.translate(c, c);
     g.rotate((i / 12) * Math.PI * 2);
     g.beginPath();
-    g.roundRect(-c * 0.1, -c * 0.99, c * 0.2, c * 0.2, 4);
+    g.roundRect(-c * 0.07, -c * 0.96, c * 0.14, c * 0.16, 2);
     g.fill();
     g.restore();
   }
   // Inlaid ring (brass, or a Mint tier's colours, each taking an equal arc) and engraving.
-  g.lineWidth = ring.length > 1 || ring[0] !== '#e7c685' ? 22 : 7;
+  g.lineWidth = ring.length > 1 || ring[0] !== '#e7c685' ? 22 : 4;
   ring.forEach((colour, i) => {
     g.strokeStyle = colour;
     g.beginPath();
