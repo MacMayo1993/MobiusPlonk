@@ -100,6 +100,18 @@ describe('hudModel', () => {
     });
   });
 
+  it('moves the round total with the live ledger and keeps the banked score at landing', () => {
+    const run = { ...startContract(1), roundScore: 47 };
+    const base = { run, audited: false, speed: 1, status: '' };
+    const tally = { chips: 20, multMilli: 2000, mirrorFactor: 1500 };
+    expect(hudModel({ ...base, tally: START_TALLY, liveTaxMilli: 1000 }).roundScore).toBe(47);
+    expect(hudModel({ ...base, tally, liveTaxMilli: 500 }).roundScore).toBe(77);
+    expect(hudModel({ ...base, tally, audited: true, liveTaxMilli: 1000 }).roundScore).toBe(107);
+    expect(hudModel({ ...base, tally, nega: true, liveTaxMilli: 1000 }).roundScore).toBe(0);
+    const banked = hudModel({ ...base, run: { ...run, roundScore: 107 }, tally });
+    expect(banked).toMatchObject({ roundScore: 107, liveDrop: false });
+  });
+
   it('turns the Auditor badge green once a disc crosses', () => {
     const seed = seedWithBoss('auditor');
     expect(ruleBadge(5, seed, null)?.state).toBe('neutral');

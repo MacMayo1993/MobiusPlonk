@@ -32,6 +32,10 @@ export interface Modifiers {
   taxMilli(physicalCrossings: number): number;
 }
 
+export function settlementTaxMilli(rule: RoundRuleId | null, crossed: boolean): number {
+  return rule === 'parityAudit' && !crossed ? ROUND_RULES.parityAudit.uncrossedPayoutMilli : MILLI;
+}
+
 export function buildModifiers(
   relics: readonly RelicId[],
   roundRule: RoundRuleId | null,
@@ -98,13 +102,11 @@ export function buildModifiers(
       plainVermilionMultMilli: mulMilli(base.plainVermilionMultMilli, keep),
     };
   }
-  const audit = roundRule === 'parityAudit';
 
   return {
     base,
     afterContact,
     onLand,
-    taxMilli: (physicalCrossings) =>
-      audit && physicalCrossings === 0 ? ROUND_RULES.parityAudit.uncrossedPayoutMilli : MILLI,
+    taxMilli: (physicalCrossings) => settlementTaxMilli(roundRule, physicalCrossings > 0),
   };
 }

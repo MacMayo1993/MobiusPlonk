@@ -2078,7 +2078,7 @@ select {
   min-width: 54px;
 }
 
-.tally-cell.is-crit-wave {
+.hud-score-marker .is-crit-wave {
   animation: hud-crit-wave 0.42s ease-out;
 }
 

@@ -1,3 +1,4 @@
+import { settlementTaxMilli } from '../core/rules/modifiers.ts';
 import { mintPegUpgrades, runUpgradeList } from '../ui/cardUpgrades.ts';
 import { BRASS_COSTS, partUpgradeCost, upgradeText, PLONK_RANK } from '../core/content/upgrades.ts';
 import { sealShop } from '../ui/sealShop.ts';
@@ -48,6 +49,7 @@ import {
   stampMap,
   STAMPS,
   START_TALLY,
+  type RoundRuleId,
   ROUNDS,
   startContract,
   STARTER_CABINET,
@@ -195,6 +197,7 @@ import {
   css,
   endModel,
   hudModel,
+  hudCounters,
   hazardList,
   mintPlacingModel,
   hazardSwatch,
@@ -215,8 +218,8 @@ import { placementNote } from './placementNote.ts';
  *
  * Screens: the title screen leads into the Mint, the home screen; Contracts start from the
  * Mint and return to it. In a Contract the screen shows `shown`, which lags the committed run
- * while a drop plays back: a launch is decided and saved at once, and the HUD catches up when
- * the disc lands. The Mint does the same with brass: a drop is banked when the hopper releases
+ * while a drop plays back: a launch is decided and saved at once, and the HUD follows its ledger
+ * as the disc moves. The Mint does the same with brass: a drop is banked when the hopper releases
  * it, and the bank on screen counts it when the chip lands.
  */
 
@@ -582,6 +585,8 @@ function main(): void {
   let paused = false;
   let busy = false;
   let audited: boolean | null = null;
+  let dropRule: RoundRuleId | null = null;
+  const liveTax = () => (playing === 'run' ? settlementTaxMilli(dropRule, audited === true) : null);
   let status = '';
   let openLastReceipt: (() => void) | null = null;
   let selectedSocket: number | null = null;
@@ -1193,7 +1198,7 @@ function main(): void {
     const phase = playing === 'run' ? 'aiming' : run.phase;
     app.dataset.phase = betweenRounds ? 'setup' : phase;
     document.body.dataset.phase = app.dataset.phase;
-    hud.update(hudModel({ run, tally, nega, audited, speed: settings.speed, status }));
+    updateHud(run);
     aim.element.hidden = phase === 'workshop' || phase === 'placing';
     workshop.placeBar.hidden = phase !== 'placing';
     if (run.workshop && (shopOpen || phase === 'placing')) {
@@ -1219,6 +1224,20 @@ function main(): void {
             : 'wait',
       twin: run.phase === 'aiming' && discsForDrop(run) >= 2,
     });
+  }
+
+  function updateHud(run: RunState): void {
+    hud.update(
+      hudModel({
+        run,
+        tally,
+        nega,
+        audited,
+        liveTaxMilli: liveTax(),
+        speed: settings.speed,
+        status,
+      }),
+    );
   }
 
   // Commands
@@ -1248,9 +1267,8 @@ function main(): void {
   const paintDrop = (): void => {
     if (playing === 'run' && shown) {
       if (slabsDirty) syncBoard();
-      if (ruleDirty)
-        hud.update(hudModel({ run: shown, tally, nega, audited, speed: settings.speed, status }));
-      else if (countersDirty) hud.updateCounters({ cash: shown.cash, tally, nega });
+      if (ruleDirty) updateHud(shown);
+      else if (countersDirty) hud.updateCounters(hudCounters(shown, tally, nega, liveTax()));
       if (latestSource) {
         hud.showSource(
           latestSource.shares.map((s) => ({
@@ -1332,6 +1350,7 @@ function main(): void {
     }
     const drop = result.drop;
     const applied = result.applied!;
+    dropRule = roundInfo(before.round, before.seed).rule;
     // Parts the drop used up, and the ones a Crucible melted on a clear, named for a toast.
     const installed = placementMap(before.placements);
     dropParts = installed;
