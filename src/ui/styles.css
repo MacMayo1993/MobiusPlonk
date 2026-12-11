@@ -4856,27 +4856,7 @@ body[data-phase='workshop'] .bin-label {
   pointer-events: auto;
 }
 
-@property --orbit-angle {
-  syntax: '<angle>';
-  inherits: true;
-  initial-value: 0deg;
-}
-
-@keyframes plonk-orbit {
-  from {
-    --orbit-angle: 0deg;
-  }
-  to {
-    --orbit-angle: 360deg;
-  }
-}
-
-/*
- * Title screen (Direction C — Cinematic Glass Monolith): the live 3D Galton cabinet fills the
- * viewport unobstructed behind a centred horizontal lockup pairing PLÖNK beside an orbiting
- * Möbius ghost-pill Play control. Each blue letter carries an orbiting red rim-light and each red
- * letter carries an orbiting blue rim-light, synced with the Play pill's orbiting hairline.
- */
+/* The wordmark floats over the live cabinet. */
 .menu {
   position: fixed;
   inset: 0;
@@ -4898,15 +4878,8 @@ body[data-phase='workshop'] .bin-label {
 
 .menu-lockup {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: clamp(12px, 2.6vmin, 28px);
-  max-width: 100%;
-  padding: 12px 16px;
-  animation:
-    rise-in 0.55s var(--ease-out) backwards,
-    plonk-orbit 3.6s linear infinite;
+  isolation: isolate;
+  animation: rise-in 0.55s var(--ease-out) backwards;
 }
 
 /* Soft feather-edged shadow pool behind the floating lockup — zero card chrome. */
@@ -4922,13 +4895,6 @@ body[data-phase='workshop'] .bin-label {
     transparent 100%
   );
   pointer-events: none;
-}
-
-.menu-hero {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .logo {
@@ -5007,7 +4973,6 @@ body[data-phase='workshop'] .bin-label {
 }
 
 .logo-o-glyph {
-  --phase: calc(var(--orbit-angle) + var(--i, 2) * 52deg);
   position: relative;
   display: inline-block;
   transform-origin: 50% 48%;
@@ -5251,48 +5216,55 @@ body[data-motion='reduced'] .logo-chip {
   }
 }
 
-/* Non-Euclidean Möbius Portal Play Button below the wordmark. */
-.menu-orbit-pill {
-  --mx: 0;
-  --my: 0;
-  --px: 50%;
-  --py: 50%;
+.menu-enter {
   position: relative;
-  flex: none;
-  padding: 2.5px;
-  border-radius: 999px;
-  overflow: visible;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.17em 0.3em;
+  min-height: 48px;
+  letter-spacing: inherit;
   pointer-events: auto;
-  transform: perspective(420px) rotateX(calc(var(--my) * -14deg)) rotateY(calc(var(--mx) * 18deg))
-    skewX(calc(var(--mx) * -4deg));
-  box-shadow:
-    0 0 18px rgb(109 168 217 / 0.3),
-    0 0 32px rgb(217 129 94 / 0.24),
-    0 18px 44px rgb(0 0 0 / 0.44);
-  transition:
-    transform 0.16s var(--ease-out),
-    box-shadow 0.24s var(--ease-out);
-  will-change: transform;
+  overflow: visible;
+  isolation: isolate;
+  border-radius: 0.4em;
+  transition: transform 160ms var(--ease-out);
 }
 
-/* 3D toroidal spiral coil hovering cleanly around the Play pill rim without touching it */
+.menu-enter .logo-plonk {
+  position: relative;
+  z-index: 1;
+}
+
+.menu-enter:focus-visible {
+  outline: 2px solid #fff2c8;
+  outline-offset: 0.06em;
+}
+
+.menu-enter:active {
+  transform: scale(0.96);
+}
+
+/* The SVG perimeter sits inside its viewBox. Scale both axes with the
+   lettering so the orb stays round and clears the P, the K and the umlaut. */
 .menu-wave-svg {
   position: absolute;
-  filter: brightness(1.15);
-  inset: -18px -22px;
-  width: calc(100% + 44px);
-  height: calc(100% + 36px);
   pointer-events: none;
   overflow: visible;
 }
 
-.menu-wave-svg.is-back-coil {
-  z-index: 0;
-  opacity: 0.42;
+.menu-enter .menu-wave-svg {
+  width: calc(100% + 1em);
+  height: auto;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
 }
 
-.menu-wave-svg.is-back-coil .coil-path {
-  stroke-width: 1.5;
+.menu-wave-svg.is-back-coil {
+  z-index: 0;
+  filter: brightness(1.15);
+  opacity: 0.42;
 }
 
 .menu-wave-svg.is-front-coil {
@@ -5300,287 +5272,32 @@ body[data-motion='reduced'] .logo-chip {
   filter: brightness(1.15) drop-shadow(0 0 5px var(--orb-glow, #ffe9a8));
 }
 
-.menu-orbit-pill.is-hovered .menu-wave-svg.is-front-coil {
-  filter: brightness(1.15) drop-shadow(0 0 8px var(--orb-glow, #ffe9a8))
-    drop-shadow(0 0 14px rgb(255 255 255 / 0.5));
+.menu-enter:is(.is-hovered, :focus-visible) .menu-wave-svg.is-front-coil {
+  filter: brightness(1.15) drop-shadow(0 0 8px var(--orb-glow, #ffe9a8));
 }
 
 .menu-wave-svg .wave-spark {
   filter: drop-shadow(0 0 4px #ffffff) drop-shadow(0 0 10px var(--orb-glow, #ffe59c));
 }
 
-.menu-orbit-pill.is-hovered {
-  box-shadow:
-    -10px 0 28px rgb(86 180 255 / 0.56),
-    10px 0 28px rgb(232 107 74 / 0.56),
-    0 0 42px rgb(245 214 134 / 0.48),
-    0 18px 44px rgb(0 0 0 / 0.56);
+.menu-lockup.is-collapsing .menu-enter {
+  animation: title-enter 280ms ease-in forwards;
 }
 
-.menu-orbit-pill.is-seam-blue {
-  animation: portal-pulse-blue 0.7s var(--ease-out);
-}
-
-.menu-orbit-pill.is-seam-red {
-  animation: portal-pulse-red 0.7s var(--ease-out);
-}
-
-.menu-orbit-pill.is-warping {
-  animation: portal-mobius-warp 0.32s var(--ease-out);
-}
-
-@keyframes portal-pulse-blue {
-  0% {
-    box-shadow: 0 0 36px rgb(86 180 255 / 0.9);
+@keyframes title-enter {
+  40% {
+    transform: scale(1.04);
+    filter: brightness(1.24);
   }
   100% {
-    box-shadow:
-      0 0 18px rgb(109 168 217 / 0.36),
-      0 0 32px rgb(217 129 94 / 0.28);
-  }
-}
-
-@keyframes portal-pulse-red {
-  0% {
-    box-shadow: 0 0 36px rgb(232 107 74 / 0.9);
-  }
-  100% {
-    box-shadow:
-      0 0 18px rgb(109 168 217 / 0.36),
-      0 0 32px rgb(217 129 94 / 0.28);
-  }
-}
-
-@keyframes portal-mobius-warp {
-  0% {
-    transform: perspective(420px) scale(1) rotateX(0deg);
-  }
-  45% {
-    transform: perspective(420px) scale(1.12, 0.76) rotateX(82deg) skewX(12deg);
-    filter: brightness(1.65);
-  }
-  100% {
-    transform: perspective(420px) scale(0.92) rotateX(180deg);
-    filter: brightness(1.2);
-  }
-}
-
-/* Subtle neutral frosted hairline rim so the orbiting color-shifting orb & trail carry all the color */
-.menu-orbit-pill::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  padding: 1.5px;
-  border-radius: inherit;
-  background: rgb(246 242 234 / 0.42);
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  pointer-events: none;
-}
-
-.menu-enter {
-  position: relative;
-  z-index: 1;
-  overflow: hidden;
-  min-height: clamp(54px, 7vw, 64px);
-  padding: 0 clamp(30px, 5.2vw, 48px);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  font-family: var(--display);
-  font-style: normal;
-  font-size: clamp(0.96rem, 2.7vw, 1.18rem);
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: #fffaf0;
-  /* Transparent center normally; subtle pointer-tracking chromatic light awakens on hover */
-  background: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border: 0;
-  border-radius: 999px;
-  box-shadow: inset 0 0 12px rgb(245 218 148 / 0.14);
-  transition:
-    transform 0.16s var(--ease-out),
-    letter-spacing 0.24s var(--ease-out),
-    background 0.22s var(--ease-out),
-    box-shadow 0.22s var(--ease-out);
-}
-
-.menu-enter:hover:not(:disabled) {
-  letter-spacing: 0.3em;
-  background: radial-gradient(
-    circle 95px at var(--px) var(--py),
-    rgb(255 244 210 / 0.28),
-    rgb(86 180 255 / 0.12) 48%,
-    transparent 76%
-  );
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.55),
-    inset 0 0 22px rgb(255 232 162 / 0.36);
-}
-
-.menu-enter:active:not(:disabled) {
-  transform: scale(0.96);
-}
-
-/* Click transition: collapse PLÖNK straight down into the Play portal button */
-.menu-lockup.is-collapsing .menu-hero {
-  animation: plonk-collapse-into-play 0.36s cubic-bezier(0.55, 0.05, 0.68, 0.18) forwards;
-}
-
-.menu-lockup.is-collapsing .menu-orbit-pill {
-  animation: play-swallow-plonk 0.36s var(--ease-out) forwards;
-}
-
-@keyframes plonk-collapse-into-play {
-  0% {
-    transform: translateY(0) scale(1);
-    letter-spacing: normal;
-    opacity: 1;
-    filter: brightness(1);
-  }
-  45% {
-    transform: translateY(18px) scale(0.84, 0.72) perspective(360px) rotateX(28deg);
-    opacity: 0.95;
-    filter: brightness(1.45);
-  }
-  100% {
-    transform: translateY(84px) scale(0.14, 0.12) perspective(360px) rotateX(72deg);
+    transform: scale(0.78);
     opacity: 0;
-    filter: brightness(2.2) blur(2px);
   }
 }
 
-@keyframes play-swallow-plonk {
-  0% {
-    transform: perspective(420px) scale(1);
-  }
-  55% {
-    transform: perspective(420px) scale(1.16, 0.84) rotateX(20deg);
-    box-shadow:
-      -14px 0 36px rgb(86 180 255 / 0.85),
-      14px 0 36px rgb(232 107 74 / 0.85),
-      0 0 54px rgb(255 236 168 / 0.92);
-    filter: brightness(1.55);
-  }
-  100% {
-    transform: perspective(420px) scale(0.78) rotateX(75deg);
-    opacity: 0;
-    filter: brightness(1.8);
-  }
-}
-
-/* Nested non-Euclidean SVG rings moving in INVERSE parallax to the outer glass tilt */
-.menu-portal-svg {
-  position: absolute;
-  filter: brightness(1.15);
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.menu-portal-svg .portal-layer {
-  transform-origin: 110px 38px;
-  transition: transform 0.14s var(--ease-out);
-}
-
-.menu-portal-svg .portal-outer {
-  transform: translate(calc(var(--mx) * -6px), calc(var(--my) * -4px));
-  animation: portal-drift 9s linear infinite;
-}
-
-.menu-portal-svg .portal-mid {
-  transform: translate(calc(var(--mx) * -12px), calc(var(--my) * -7px)) scale(1);
-}
-
-.menu-portal-svg .portal-inner {
-  transform: translate(calc(var(--mx) * -18px), calc(var(--my) * -10px)) scale(1);
-}
-
-.menu-orbit-pill.is-hovered .menu-portal-svg .portal-mid {
-  transform: translate(calc(var(--mx) * -14px), calc(var(--my) * -8px)) scale(1.16) rotate(8deg);
-}
-
-.menu-orbit-pill.is-hovered .menu-portal-svg .portal-inner {
-  transform: translate(calc(var(--mx) * -22px), calc(var(--my) * -12px)) scale(1.32) rotate(-14deg);
-}
-
-@keyframes portal-drift {
-  0%,
-  100% {
-    opacity: 0.72;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-/* Chromatic non-Euclidean stereo echo on the PLAY label */
-.menu-enter-label {
-  position: relative;
-  z-index: 2;
-  text-shadow:
-    calc(var(--mx) * -3px) 0 8px rgb(86 180 255 / 0.85),
-    calc(var(--mx) * 3px) 0 8px rgb(232 107 74 / 0.85),
-    0 2px 6px rgb(0 0 0 / 0.95);
-  transform: translate(calc(var(--mx) * 3px), calc(var(--my) * 2px));
-  transition:
-    transform 0.16s var(--ease-out),
-    text-shadow 0.16s var(--ease-out);
-}
-
-.menu-enter-key {
-  position: relative;
-  z-index: 2;
-  display: none;
-  padding: 2px 7px;
-  font-family: var(--mono);
-  font-style: normal;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: #fff4d2;
-  background: rgb(12 14 18 / 0.56);
-  border: 1px solid rgb(246 242 234 / 0.48);
-  border-radius: 6px;
-  box-shadow: 0 0 8px rgb(245 218 148 / 0.25);
-}
-
-:root[data-motion='reduced'] .menu-orbit-pill,
-:root[data-motion='reduced'] .menu-portal-svg .portal-layer,
-:root[data-motion='reduced'] .menu-enter-label {
-  transform: none !important;
-  animation: none !important;
-}
-
-@media (hover: hover) {
-  .menu-enter-key {
-    display: inline-flex;
-    align-items: center;
-  }
-}
-
-@media (max-width: 440px) {
-  .menu-lockup {
-    gap: 12px;
-    padding: 8px 10px;
-  }
-
-  .menu-enter {
-    padding: 0 16px;
-    letter-spacing: 0.16em;
-  }
+:root[data-motion='reduced'] .menu-enter {
+  transform: none;
+  transition: none;
 }
 
 /* Dialogs: unified Common frosted-glass panes with subtle light-shaft bloom and crisp shadowed plaster text. */
@@ -7621,7 +7338,20 @@ body[data-phase='mint'] .bin-label {
     0 0 12px rgb(86 180 255 / 0.36);
 }
 
-/* Non-Euclidean Möbius Portal PLÖNK button in the Mint header (exact twin of the main menu Play portal). */
+/* The Mint header retains its compact portal. */
+@keyframes portal-mobius-warp {
+  0% {
+    transform: perspective(420px) scale(1) rotateX(0deg);
+  }
+  45% {
+    transform: perspective(420px) scale(1.12, 0.76) rotateX(82deg) skewX(12deg);
+    filter: brightness(1.65);
+  }
+  100% {
+    transform: perspective(420px) scale(0.92) rotateX(180deg);
+    filter: brightness(1.2);
+  }
+}
 .mint-run {
   --mx: 0;
   --my: 0;
@@ -12726,24 +12456,6 @@ button.ws-upg-art {
     grid-area: 1 / 2 / 3;
     align-self: center;
   }
-}
-
-.menu-recovery {
-  position: relative;
-  align-self: center;
-  border: 1px solid currentColor;
-  border-radius: 0.4rem;
-  padding: 0.6rem 0.9rem;
-  background: #181419;
-  color: #edcc98;
-  font: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.menu-recovery:focus-visible {
-  outline: 2px solid #edcc98;
-  outline-offset: 3px;
 }
 
 .hud-closing {
