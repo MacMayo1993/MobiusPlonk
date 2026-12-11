@@ -1,18 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildPegs, STARTER_CABINET as cab } from '../cabinet.ts';
-import {
-  MACHINE_IDS,
-  PLAN_IDS,
-  VISITOR_IDS,
-  VISITORS,
-  type Visitor,
-} from '../content/expansion.ts';
+import { PLAN_IDS, VISITOR_IDS, VISITORS, type Visitor } from '../content/expansion.ts';
 import { PHYSICS } from '../content/physics.ts';
 import type { LedgerEvent } from '../events.ts';
 import { encodeRun, decodeRun } from '../save/save.ts';
 import { traceDrop } from '../scoreTrace.ts';
 import { settle } from '../scoring.ts';
-import { createGeometry, machinePoint } from '../sim/geometry.ts';
+import { createGeometry } from '../sim/geometry.ts';
 import { meterFor, zoneAt } from './aim.ts';
 import { startContract, type RunState } from './state.ts';
 import { step } from './step.ts';
@@ -69,7 +63,7 @@ describe('Euclid’s Constructions', () => {
     }
   });
   it.each(PLAN_IDS)('applies %s and cannot trap a chip in a route loop', (kind) => {
-    const g = createGeometry(cab, pegs, [{ kind, from: 2, to: 3, left: 3 }], undefined);
+    const g = createGeometry(cab, pegs, [{ kind, from: 2, to: 3, left: 3 }]);
     const a = pegs[2]!,
       b = pegs[3]!;
     const d = { id: 1, x: a.x, y: a.y, vx: 0, vy: 0 };
@@ -181,19 +175,11 @@ describe('Curator gallery frames', () => {
 });
 
 describe('The House Always Wins', () => {
-  it('schedules each visitor once per cycle and keeps boss rounds and Preview clear of the new overlaps', () => {
+  it('schedules each visitor once per cycle outside the regular boss rounds', () => {
     expect(new Set([4, 8, 13, 18, 23, 28, 33, 38].map((r) => visitorFor(6, r)))).toEqual(
       new Set(VISITOR_IDS),
     );
     for (const round of [1, 2, 3, 5, 10, 15]) expect(visitorFor(6, round)).toBeNull();
-    const run = startContract(6);
-    expect(encounter({ ...run, round: 8 }, cab).machine).toBeNull();
-    expect(encounter({ ...run, round: 2, stage: 3 }, cab).machine).toBeNull();
-    expect(
-      new Set(
-        [3, 4, 5, 6, 7, 8].map((round) => encounter({ ...run, round, stage: 2 }, cab).machine),
-      ),
-    ).toEqual(new Set(MACHINE_IDS));
   });
   it.each(VISITOR_IDS)('replays %s exactly after reload and reconciles the ledger', (id) => {
     const run = guest(id);
@@ -259,32 +245,5 @@ describe('The House Always Wins', () => {
     };
     expect(encounter(collector, cab).taken).toEqual([0, 6]);
     expect(play(collector).state.placements).toEqual(collector.placements);
-  });
-  it.each(MACHINE_IDS)('runs %s at the simulated position', (machine) => {
-    const plan = { ...encounter(guest('curator'), cab), machine, center: 29, phase: 0 };
-    const g = createGeometry(cab, pegs, [], plan);
-    const p = machinePoint(plan, pegs, 0);
-    const d = { id: 0, x: p.x - 10, y: p.y - 10, vx: 0, vy: 10 };
-    g.advance(d, 0, () => {});
-    switch (machine) {
-      case 'horizon':
-      case 'compass':
-        expect(d.vx).toBeGreaterThan(0);
-        break;
-      case 'pendulum':
-        expect(d.vx).toBeLessThan(0);
-        break;
-      case 'guillotine':
-        expect(d.vy).toBeLessThan(0);
-        break;
-      case 'eclipse':
-        expect(pegs.some((peg) => g.eclipsed(peg.id))).toBe(true);
-        break;
-      case 'entropy':
-        g.update(900);
-        expect(g.corroded(28)).toBe(true);
-        expect(g.corroded(29)).toBe(false);
-        expect(g.corroded(28)).toBe(false);
-    }
   });
 });

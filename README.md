@@ -14,9 +14,9 @@
 
 ## What's new
 
-Current rules **0.57.1** · December 11, 2026
+Current rules **0.58.0** · December 11, 2026
 
-- **[The House Always Wins](#the-house-always-wins)** brings eight opponents to Contracts and six moving hazards to the cabinet. Check the lower-left badge before you drop.
+- **[The House Always Wins](#the-house-always-wins)** brings eight opponents to Contracts. Check the lower-left badge before you drop.
 - **[Euclid’s Constructions](#euclids-constructions)** adds eight temporary glass paths and fields. Fit two in the Workshop and preview the geometry before spending cash.
 - **Tap the title.** The spiral circles the whole word, the chip spins inside the Ö, and the separate Play and recovery buttons are gone. The opening book has larger Yes and No buttons and three color-coded destinations.
 - **Follow a drop.** The translucent score bar moves with the live calculation. Chips are 15% smaller than in the previous build, with curved enamel faces and a bright metal rim. Pegs compress on impact and spring back. Violet Fusion keeps its amethyst finish through a trip around the band.
@@ -67,7 +67,7 @@ The starter cabinet has **72 pegs in 11 rows**, with six catchers at each end. E
 
 The number on the moving bar is the **stage score**, including the current drop as it plays. The smaller calculation shows the banked score and the current drop’s contribution. Ribbons under the bar call out combos as they trigger. If you banked 120 and the next drop shows 80 × 3.45, the bar reaches **396**. The percentage stops at 100% while the score can keep climbing.
 
-Open **Last receipt** from Pause to inspect the previous drop. **Round stats** on a clear breaks down triggers, base points, multiplier, cash and the biggest catcher hit by source. **Records** tracks best drop, highest round, best total, wins, rail crossings and Mint progress.
+Open **Last receipt** from Pause to inspect the previous drop. After a stage clears, its final score and the next goal share one summary over the board. Choose **Start Gala**, **Start Closing**, **Open Workshop** or **Run results** to continue. **Round stats** breaks down triggers, base points, multiplier, cash and the biggest catcher hit by source. **Records** tracks best drop, highest round, best total, wins, rail crossings and Mint progress.
 
 ## Contracts
 
@@ -141,17 +141,6 @@ A seeded visitor takes **rounds 4 and 8**, then **13, 18, 23…** in Endless. Th
 | Mimic         | The biggest gain from your last drop reduces the next payout by up to 35%.                                                                                     |
 | Mathematician | Keep your base score between 10 and 100 times your multiplier to avoid a 25% mult penalty.                                                                     |
 | Auctioneer    | Accept a 25% mult penalty or buy protection for one drop. The price starts at $3 and rises by $1 per drop within the stage. Pay $4 more for +25% mult instead. |
-
-From **round 3** onward, one device runs during **Gala and Closing**. Preview stays quiet. The device and its starting position follow the seed and drop number, so changing playback speed or skipping the animation gives the same result.
-
-| Device        | Effect                                                                                                     |
-| ------------- | ---------------------------------------------------------------------------------------------------------- |
-| Pendulum      | A sweeping weight knocks chips sideways.                                                                   |
-| Event Horizon | A pulsing field pulls chips inward.                                                                        |
-| Guillotine    | A sliding blade reflects chips moving toward it.                                                           |
-| Eclipse       | The moving shadow temporarily switches special pegs to plain pegs.                                         |
-| Compass       | The needle pushes nearby chips in its current direction.                                                   |
-| Entropy       | A spreading stain halves positive direct peg score bonuses. Hit the brass center to clear it for the drop. |
 
 ## Workshop
 

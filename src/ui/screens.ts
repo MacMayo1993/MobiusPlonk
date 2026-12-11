@@ -1,7 +1,6 @@
 import {
   ALL_RELIC_IDS,
   VISITORS,
-  MACHINES,
   PLANS,
   DRAWING,
   HARD_CLOSING_COLUMNS,
@@ -456,8 +455,6 @@ function houseSection(): HTMLElement {
     'A visitor joins rounds 4 and 8, then every fifth round starting at 13. Tap the lower left badge before a drop to inspect the rule.',
   );
   for (const v of Object.values(VISITORS)) item(v.name, v.text);
-  item('Moving hazards', 'One device runs during Gala and Closing from round 3 onward.');
-  for (const v of Object.values(MACHINES)) item(v.name, v.text);
   return section;
 }
 

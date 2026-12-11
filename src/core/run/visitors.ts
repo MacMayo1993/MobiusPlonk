@@ -1,12 +1,10 @@
 import { buildPegs, socketsFor, type Cabinet } from '../cabinet.ts';
 import {
   HOUSE_RULES,
-  MACHINE_IDS,
   VISITOR_IDS,
   DRAWING,
   PLANS,
   type Visitor,
-  type Machine,
   type PlanId,
 } from '../content/expansion.ts';
 import { MILLI, roundHalfUp } from '../fixed.ts';
@@ -30,9 +28,6 @@ export interface HouseMemory {
 }
 export interface Encounter {
   visitor: Visitor | null;
-  machine: Machine | null;
-  center: number;
-  phase: number;
   column: number;
   covered: number[];
   taken: number[];
@@ -97,21 +92,8 @@ export function encounter(run: RunState, cab: Cabinet): Encounter {
     visitor === 'collector' && target
       ? [...(socketsFor(cab, target.part, target.pegId) ?? [target.pegId])]
       : [];
-  const fixtures = createRng(deriveSeed(run.seed, 'fixtures')).shuffle(MACHINE_IDS);
-  const field = createRng(deriveSeed(run.seed, 'motion', round, n));
-  const candidates = buildPegs(cab).filter(
-    (p) => p.row >= 2 && p.row < cab.rows.length - 2 && Math.abs(p.x - cab.width / 2) < 115,
-  );
-  const center = candidates.length ? field.pick(candidates).id : 0;
-  const machine =
-    round < HOUSE_RULES.firstRound || run.stage === 1 || !!run.workshop
-      ? null
-      : fixtures[(round - HOUSE_RULES.firstRound) % fixtures.length]!;
   return {
     visitor,
-    machine,
-    center,
-    phase: field.int(360),
     column: memory?.column ?? columns[0]!,
     covered,
     taken,

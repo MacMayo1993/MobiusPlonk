@@ -380,8 +380,6 @@ body {
 }
 /* Two plates of six constructions, printed in the four inks of the title page. */
 .guide-title-page::before,
-.round-clear-content::before,
-.round-clear-content::after,
 .mint-leaf h1::before {
   content: '';
   display: block;
@@ -389,10 +387,6 @@ body {
   aspect-ratio: 6;
   margin: 0 auto clamp(8px, 2vh, 20px);
   background: var(--book-figures) center top / 100% 200% no-repeat;
-}
-.round-clear-content::after {
-  margin: clamp(8px, 2vh, 20px) auto 0;
-  background-position: center bottom;
 }
 .mint-leaf h1::before {
   width: min(70%, 29vh, 14rem);
@@ -405,28 +399,6 @@ body {
   aspect-ratio: 1;
   background: var(--book-figures) var(--figure-column, 0%) var(--figure-row, 0%) / 600% 200%
     no-repeat;
-}
-@media (min-width: 800px) and (min-height: 480px) {
-  .round-clear-content .guide-book-title {
-    position: relative;
-  }
-  .round-clear-content .guide-book-title::before,
-  .round-clear-content .guide-book-title::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    width: 8%;
-    aspect-ratio: 1;
-    transform: translateY(-50%);
-    background: var(--book-figures) 20% 100% / 600% 200% no-repeat;
-  }
-  .round-clear-content .guide-book-title::before {
-    left: 0;
-  }
-  .round-clear-content .guide-book-title::after {
-    right: 0;
-    background-position: 80% 0%;
-  }
 }
 .guide-book-title {
   margin: 0;
@@ -829,7 +801,69 @@ body {
   z-index: 10;
 }
 
-/* The cleared section is a leaf laid over the glass. Keep the settled cabinet visible in the paper. */
+/* Stage results sit at the foot of the settled board. */
+.stage-summary-overlay {
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding: 10px 10px max(10px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent 65%, rgb(20 16 12 / 0.24));
+}
+.stage-summary {
+  box-sizing: border-box;
+  width: min(100%, 26rem);
+  max-height: 100%;
+  overflow: auto;
+  padding: 10px 16px 12px;
+  color: #34291e;
+  background: #eee1c9 url('./aged-leaf.jpg') center / cover;
+  border: 3px double #806a45;
+  border-radius: 6px;
+  box-shadow: 0 3px 16px #1e181b66;
+  text-align: center;
+  font-family: var(--display);
+}
+.stage-summary-heading,
+.stage-summary-score,
+.stage-summary-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.stage-summary-heading svg {
+  width: 40px;
+  height: 28px;
+}
+.stage-summary-heading h2 {
+  margin: 0;
+  font: 600 clamp(17px, 4.5vw, 22px)/1.1 var(--display);
+}
+.stage-summary-score {
+  margin: 3px 0;
+  align-items: baseline;
+  font-size: 16px;
+}
+.stage-summary-score strong {
+  font: 600 clamp(24px, 6vw, 34px)/1.1 var(--display);
+}
+.stage-summary-goal {
+  margin: 2px 0;
+  color: #23556b;
+}
+.stage-summary-actions {
+  margin-top: 9px;
+}
+.stage-summary-actions .btn {
+  min-height: 44px;
+  flex: 1;
+}
+.stage-summary-actions .btn-primary {
+  background: #254f60;
+  color: #fff7df;
+}
+
+/* The first stage opens on a leaf projected onto the cabinet. */
 #app.is-reading-result {
   visibility: hidden;
 }
@@ -864,28 +898,6 @@ body:has(.modal-round-clear) .stage-labels {
     opacity: 1;
   }
 }
-.round-clear-content {
-  position: relative;
-  z-index: 3;
-  width: min(100%, 46rem);
-  margin: auto;
-  text-align: center;
-  container-type: inline-size;
-}
-.round-clear-content .guide-book-title span:first-child {
-  font-size: clamp(2.25rem, 9vmin, 5.5rem);
-}
-.round-clear-content .guide-book-title span:nth-child(2),
-.round-clear-content .guide-book-title span:last-child {
-  font-size: clamp(1.25rem, 4.8vmin, 3rem);
-}
-.round-clear-content h2 {
-  margin: clamp(20px, 5vmin, 48px) 0 0;
-  font: 500 min(5.4cqi, 1.4rem)/1.25 var(--display);
-  letter-spacing: 0.025em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
 .round-clear-score {
   margin: clamp(18px, 4vmin, 38px) 0;
 }
@@ -902,26 +914,6 @@ body:has(.modal-round-clear) .stage-labels {
 .round-clear-score strong {
   font: 500 min(4.5rem, 11cqi, calc(150cqi / var(--score-length)))/1.15 var(--display);
   font-variant-numeric: lining-nums tabular-nums;
-}
-.round-clear-content .btn {
-  transition: opacity 0.32s ease;
-}
-.round-clear-content .run-guide-actions {
-  align-items: center;
-  flex-direction: column;
-  gap: 0;
-}
-.round-clear-links {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-}
-.round-clear-links .btn {
-  border: 0;
-  padding-inline: 4px;
-  font-size: min(0.9rem, 5cqi);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 .contribution-list {
   list-style: none;
@@ -945,33 +937,6 @@ body:has(.modal-round-clear) .stage-labels {
 }
 .contribution-list strong {
   font-variant-numeric: tabular-nums;
-}
-.round-clear-content .btn:disabled {
-  opacity: 0;
-}
-@media (max-height: 480px) {
-  .round-clear-content::after {
-    display: none;
-  }
-  .round-clear-content::before,
-  .round-clear-content::after {
-    width: min(65%, 30vh);
-    margin-block: 4px;
-  }
-  .round-clear-content .guide-book-title span:first-child {
-    font-size: min(15cqi, 2.25rem);
-  }
-  .round-clear-content .guide-book-title span:nth-child(2),
-  .round-clear-content .guide-book-title span:last-child {
-    font-size: min(8cqi, 1.25rem);
-  }
-  .round-clear-content .guide-book-title span:nth-child(3) {
-    margin-block: 0.25em;
-  }
-  .round-clear-content h2,
-  .round-clear-score {
-    margin: 10px 0;
-  }
 }
 :root[data-motion='reduced'] .round-clear-page {
   animation: none;
@@ -1035,9 +1000,6 @@ body:has(.modal-round-clear) .stage-labels {
   animation: none;
   stroke-dashoffset: 0;
   opacity: 1;
-}
-:root[data-motion='reduced'] .round-clear-content .btn {
-  transition: none;
 }
 .run-guide.mint-intro {
   background-color: var(--folio-paper);
