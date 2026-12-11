@@ -75,12 +75,39 @@
 #app .hud-quota-fill {
   background: linear-gradient(180deg, #efc56a, #d49a2a);
 }
-#app .hud-quota-ink {
-  line-height: 20px;
-  color: var(--chrome-ink);
+/* One readout that rides the fill's edge. Its left edge sits at the fill and it is pulled back
+   by the same share of its own width, so it starts flush left, ends flush right at the quota and
+   never leaves the track. */
+#app .hud-quota-text {
+  position: relative;
+  display: block;
+  overflow: hidden;
 }
-#app .hud-quota-ink.is-on-fill {
+#app .hud-quota-ink {
+  position: absolute;
+  top: 50%;
+  left: var(--fill, 0%);
+  padding: 0 6px;
+  line-height: 1;
   color: var(--chrome-ink);
+  white-space: nowrap;
+  transform: translate(calc(-1 * var(--fill, 0%)), -50%);
+  transition:
+    left 0.45s var(--ease-out),
+    transform 0.45s var(--ease-out);
+}
+:root[data-motion='reduced'] #app .hud-quota-ink {
+  transition: none;
+}
+/* The hidden in-flow copy: same type as the readout, so a toolbar with room grows the track to
+   fit it rather than clipping it. */
+#app .hud-quota-ink.hud-quota-sizer {
+  position: static;
+  display: inline-block;
+  vertical-align: middle;
+  visibility: hidden;
+  transform: none;
+  transition: none;
 }
 
 /* Cash is the only green. */
@@ -523,20 +550,48 @@
   animation: none;
 }
 
-/* The drop track never moves under a thumb. On a phone the live equation wraps onto its own row
-   above the track; it used to appear only for a drop, shoving the track ~50px down as the PLONK
-   left and back up as it landed, so a Skip or the next Drop landed where the bar had been. The
-   row now keeps its height while hidden. */
-@media (max-width: 959px) {
-  #app[data-screen='game'][data-phase='aiming'] .hud-head .tally[hidden] {
-    display: inline-flex !important;
-    visibility: hidden;
-  }
-}
-@media (orientation: portrait) and (display-mode: fullscreen),
+/* On a phone the live equation (PLONKS × mult = payout) has no row of its own: while a PLONK
+   falls it takes the quota track's place in the stats row, and between drops the quota is back.
+   The row keeps one height either way, so the drop track never moves under a thumb. (It used to
+   hold a second row open, empty between drops.) */
+@media (max-width: 959px),
+  (orientation: portrait) and (display-mode: fullscreen),
   (orientation: portrait) and (display-mode: standalone) {
-  #app[data-screen='game'][data-phase='aiming'] .hud-head .tally[hidden] {
-    display: grid !important;
+  #app[data-screen='game'][data-phase='aiming'] {
+    .hud-bridge:not(:has(.meter.is-skip)) .hud-head .tally {
+      display: none;
+    }
+    .hud-bridge:has(.meter.is-skip) .hud-quota-text {
+      display: none;
+    }
+    .hud-bridge:has(.meter.is-skip) .hud-head .tally {
+      visibility: visible;
+      order: 0;
+      flex: 1 1 0;
+      grid-area: quota;
+      grid-row: auto;
+      grid-column: auto;
+      display: flex;
+      justify-content: center;
+      width: auto;
+      min-width: 0;
+      height: var(--hud-tally-row);
+      gap: 3px;
+    }
+    .hud-bridge:has(.meter.is-skip) :is(.hud-cash, .hud-drops) {
+      order: 1;
+    }
+    .hud-head .tally-cell {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 0 5px;
+    }
+    .hud-head :is(.tally-value, .tally-op) {
+      font-size: 0.95rem;
+    }
+    .hud-head .tally.is-long .tally-value::after {
+      font-size: 0.95rem;
+    }
   }
 }
 
