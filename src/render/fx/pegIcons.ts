@@ -19,6 +19,7 @@ export interface PegIcons {
     tilt: THREE.Quaternion,
     scale: number,
     spinRad?: number,
+    squash?: THREE.Matrix4,
   ): void;
   flush(): void;
 }
@@ -1299,7 +1300,7 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
 
   return {
     mesh,
-    set(id, icon, position, tilt, scale, spinRad = 0) {
+    set(id, icon, position, tilt, scale, spinRad = 0, squash) {
       if (!icon) {
         mesh.setMatrixAt(id, zero);
         cells.setXY(id, -1, -1);
@@ -1313,6 +1314,7 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
         rotQuat.multiply(spinQuat);
       }
       matrix.compose(position, rotQuat, scaleVec.setScalar(scale));
+      if (squash) matrix.premultiply(squash);
       mesh.setMatrixAt(id, matrix);
     },
     flush() {

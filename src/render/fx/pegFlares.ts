@@ -24,7 +24,7 @@ export interface PegFlares {
     openRing?: boolean,
   ): void;
   /** Move a peg's cap with its post while the post rocks from a knock. */
-  follow(id: number, x: number, y: number, z: number): void;
+  follow(id: number, x: number, y: number, z: number, squash?: THREE.Matrix4): void;
   clear(): void;
   /** `ripples` false (reduced motion) keeps the glow but drops the running ring. */
   update(dt: number, ripples: boolean): void;
@@ -169,6 +169,7 @@ export function createPegFlares(
   const ages = new Float32Array(count).fill(1);
   const lives = new Float32Array(count).fill(LIFE);
   const colour = new THREE.Color();
+  const deformed = new Uint8Array(count);
   const capZ = new Float64Array(count);
   const capX = Float64Array.from(positions, (at) => at.x);
   const capY = Float64Array.from(positions, (at) => at.y);
@@ -203,12 +204,20 @@ export function createPegFlares(
       colours.needsUpdate = true;
       states.needsUpdate = true;
     },
-    follow(id, x, y, z) {
-      if (id < 0 || id >= count || (capX[id] === x && capY[id] === y && capZ[id] === z)) return;
+    follow(id, x, y, z, squash) {
+      if (
+        id < 0 ||
+        id >= count ||
+        (!squash && !deformed[id] && capX[id] === x && capY[id] === y && capZ[id] === z)
+      )
+        return;
       capX[id] = x;
       capY[id] = y;
       capZ[id] = z;
-      caps.setMatrixAt(id, matrix.makeTranslation(x, y, z));
+      matrix.makeTranslation(x, y, z);
+      if (squash) matrix.premultiply(squash);
+      deformed[id] = squash ? 1 : 0;
+      caps.setMatrixAt(id, matrix);
       caps.instanceMatrix.needsUpdate = true;
     },
     clear() {

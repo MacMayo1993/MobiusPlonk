@@ -103,16 +103,9 @@ export interface CabinetView {
   strikeStamp(pegId: number): void;
   /**
    * Light a peg up: it glows white-hot in its colour and a ripple runs out from it. Strength 1
-   * is a plain direct hit. `knock` is where a blow came from (the disc): the peg rocks away from
-   * it in its socket and buzzes.
+   * is a plain direct hit. A physical strike supplies its cabinet-space contact side.
    */
-  flashPeg(
-    pegId: number,
-    strength?: number,
-    knock?: THREE.Vector3,
-    colour?: number,
-    rim?: { x: number; y: number },
-  ): void;
+  flashPeg(pegId: number, strength?: number, colour?: number, rim?: { x: number; y: number }): void;
   /** Light a peg's internal filament in `colour`, dimming smoothly to zero over `seconds`. */
   glowFilament(pegId: number, colour: number, seconds?: number, accumulate?: boolean): void;
   flashRail(side: Side, colour: number, strength?: number): void;
@@ -936,8 +929,7 @@ export function createCabinetView(
   const filamentLeft = new Float32Array(pegs.length);
   const filamentSpan = new Float32Array(pegs.length);
   const filamentCol = new THREE.Color();
-  // A knocked peg rocks in its socket away from the blow, a damped swing, with a fast buzz on
-  // top. Per peg: seconds since the knock, the push direction, and how hard.
+  // Seconds since the last physical strike, its push direction and its strength.
   const knockAge = new Float32Array(pegs.length).fill(KNOCK_SETTLE);
   const knockX = new Float32Array(pegs.length);
   const knockY = new Float32Array(pegs.length);
@@ -951,6 +943,7 @@ export function createCabinetView(
   );
   const tilt = new THREE.Quaternion();
   const tiltAxis = new THREE.Vector3();
+  const squash = new THREE.Matrix4();
   const base = new THREE.Vector3();
   const lift = new THREE.Vector3();
   const flareTip = new THREE.Vector3();
@@ -982,20 +975,48 @@ export function createCabinetView(
     const hazard = part ? undefined : hazards[id];
     const look = part ? partLook(part) : hazard ? 'shard' : 'none';
     const size = part || hazard ? SPECIAL_PEG_SCALE : BASE_PEG_SCALE;
-    const pop = size * (1 + 0.28 * heat);
+    const age = knockAge[id]!;
+    const struck = age < KNOCK_SETTLE && !options.prefs.reducedMotion;
+    const swell = struck ? 0.28 - 0.24 * Math.exp(-age / 0.12) : 0.28;
+    const pop = size * (1 + swell * heat);
     const plain = look === 'none';
     const post = plain || look === 'ring' ? 0 : 1;
     // The knock: a swing along the push direction that dies away, as an offset and a lean.
     base.copy(pegPositions[id]!);
     tilt.identity();
-    const age = knockAge[id]!;
-    if (age < KNOCK_SETTLE) {
+    if (struck) {
       const power = knockPower[id]!;
       const swing = Math.sin(KNOCK_RATE * age) * Math.exp(-age / KNOCK_DECAY) * power;
-      const buzz = Math.exp(-age / BUZZ_DECAY) * power * capRadius * 0.07;
-      base.x += knockX[id]! * swing * capRadius * 0.3 + buzz * Math.sin(age * 173 + id);
-      base.y += knockY[id]! * swing * capRadius * 0.3 + buzz * Math.cos(age * 191 + id * 1.7);
-      tilt.setFromAxisAngle(tiltAxis.set(-knockY[id]!, knockX[id]!, 0), swing * 0.42);
+      const x = knockX[id]!;
+      const y = knockY[id]!;
+      const squeeze = Math.min(0.42, 0.28 * power) * Math.exp(-age / 0.085) * Math.cos(age * 27);
+      base.x += x * capRadius * (squeeze + swing * 0.12);
+      base.y += y * capRadius * (squeeze + swing * 0.12);
+      tilt.setFromAxisAngle(tiltAxis.set(-y, x, 0), swing * 0.2);
+      // Compress along the impact normal and bulge across it, about the moved post centre.
+      const across = 0.45 * squeeze;
+      const delta = -squeeze - across;
+      const xx = 1 + across + delta * x * x;
+      const xy = delta * x * y;
+      const yy = 1 + across + delta * y * y;
+      squash.set(
+        xx,
+        xy,
+        0,
+        (1 - xx) * base.x - xy * base.y,
+        xy,
+        yy,
+        0,
+        (1 - yy) * base.y - xy * base.x,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+      );
     }
     const heightScale = size * ((look === 'none' ? 0.85 : 1) + 0.32 * heat);
     // Short shadows under the open gates; the full posts stand well clear of the glass.
@@ -1018,8 +1039,10 @@ export function createCabinetView(
     matrix.compose(pegPositions[id]!, quaternion, scale.setScalar(post * size));
     grommets.setMatrixAt(id, matrix);
     matrix.compose(base, tilt, scale.set(pop * post, pop * post, heightScale * post));
+    if (struck) matrix.premultiply(squash);
     posts.setMatrixAt(id, matrix);
     matrix.compose(base, tilt, plain ? scale.set(pop, pop, heightScale) : scale.setScalar(0));
+    if (struck) matrix.premultiply(squash);
     tubes.setMatrixAt(id, matrix);
     // Internal filament: flashes in the PLONK's circle colour on hit, or glows in a Motif's colour
     // for 1s per hit on part/motif interactions, then slowly dims down to zero.
@@ -1032,6 +1055,7 @@ export function createCabinetView(
       .add(base);
     const filScale = pop * (0.55 + 1.05 * filEnergy);
     matrix.compose(filPos, tilt, showFilament ? scale.setScalar(filScale) : scale.setScalar(0));
+    if (struck) matrix.premultiply(squash);
     filaments.setMatrixAt(id, matrix);
     if (showFilament) {
       filamentCol.setHex(filamentHex[id]!).lerp(white, 0.28 * filEnergy * filEnergy);
@@ -1067,6 +1091,7 @@ export function createCabinetView(
         tilt,
         shown ? scale.set(bezelScale, bezelScale, pop) : scale.setScalar(0),
       );
+      if (struck) matrix.premultiply(squash);
       mesh.setMatrixAt(id, matrix);
     };
     setBezel(roundBezels, look === 'round' || look === 'split');
@@ -1084,7 +1109,7 @@ export function createCabinetView(
         ? 2 * gateTube * size
         : crownZ * heightScale + (look === 'none' ? 0 : capRadius * 0.72 * pop);
     const tip = flareTip.set(0, 0, flareHeight).applyQuaternion(tilt).add(base);
-    flares.follow(id, tip.x, tip.y, tip.z + 0.012);
+    flares.follow(id, tip.x, tip.y, tip.z + 0.012, struck ? squash : undefined);
 
     const setJewel = (
       mesh: THREE.InstancedMesh,
@@ -1099,6 +1124,7 @@ export function createCabinetView(
           ? scale.set(pop * xyScale * 1.38, pop * xyScale * 1.38, pop * zScale)
           : scale.setScalar(0),
       );
+      if (struck) matrix.premultiply(squash);
       mesh.setMatrixAt(id, matrix);
     };
     const isRoundJewel = look === 'round' || look === 'portal' || look === 'shard';
@@ -1129,6 +1155,7 @@ export function createCabinetView(
       tilt,
       scale.setScalar(ring),
     );
+    if (struck) matrix.premultiply(squash);
     gateRings.setMatrixAt(id, matrix);
 
     // Engraved horological cap emblem floating cleanly on top of every upgraded part or hazard.
@@ -1146,7 +1173,15 @@ export function createCabinetView(
         const arrow = FACING_VECTORS[facing]!;
         spin = Math.atan2(-arrow.y, arrow.x);
       }
-      pegIcons.set(id, iconId, iconAt, tilt, pop * (look === 'ring' ? 0.96 : 1.14), spin);
+      pegIcons.set(
+        id,
+        iconId,
+        iconAt,
+        tilt,
+        pop * (look === 'ring' ? 0.96 : 1.14),
+        spin,
+        struck ? squash : undefined,
+      );
     } else {
       pegIcons.set(id, null, base, tilt, 0);
     }
@@ -1781,7 +1816,7 @@ export function createCabinetView(
       }
       refreshPegs();
     },
-    flashPeg(pegId, strength = 1, knock, colour, rim) {
+    flashPeg(pegId, strength = 1, colour, rim) {
       const at = pegPositions[pegId];
       if (!at) return;
       pegHeat[pegId] = Math.max(pegHeat[pegId]!, strength);
@@ -1793,9 +1828,9 @@ export function createCabinetView(
         rim,
         !glowsAs,
       );
-      if (!knock || options.prefs.reducedMotion) return;
-      const dx = at.x - knock.x;
-      const dy = at.y - knock.y;
+      if (!rim || options.prefs.reducedMotion) return;
+      const dx = -rim.x;
+      const dy = rim.y;
       const length = Math.hypot(dx, dy);
       if (length < 1e-5) return;
       knockX[pegId] = dx / length;
@@ -2020,7 +2055,10 @@ export function createCabinetView(
         const lit = filamentLeft[i]! > 0;
         if (pegHeat[i]! <= 0 && !knocked && !lit) continue;
         pegHeat[i] = Math.max(0, pegHeat[i]! - dt * 2.2);
-        if (knocked) knockAge[i] = Math.min(KNOCK_SETTLE, knockAge[i]! + dt);
+        if (knocked)
+          knockAge[i] = options.prefs.reducedMotion
+            ? KNOCK_SETTLE
+            : Math.min(KNOCK_SETTLE, knockAge[i]! + dt);
         if (lit) {
           filamentLeft[i] = Math.max(0, filamentLeft[i]! - dt);
           if (filamentLeft[i] === 0) filamentSpan[i] = 0;
@@ -2120,8 +2158,6 @@ export function createCabinetView(
 const KNOCK_RATE = 2 * Math.PI * 15;
 const KNOCK_DECAY = 0.11;
 const KNOCK_SETTLE = 0.6;
-/** The buzz on top of the swing dies away faster. */
-const BUZZ_DECAY = 0.07;
 
 type PartLook = 'round' | 'hex' | 'diamond' | 'portal' | 'split' | 'ring' | 'shard';
 

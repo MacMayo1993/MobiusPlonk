@@ -29,6 +29,7 @@ export interface FlightHandlers {
 }
 
 export interface Flights {
+  trackOf(id: number): DropResult['tracks'][number] | undefined;
   /** Start a drop; returns its lane. */
   launch(
     result: DropResult,
@@ -77,6 +78,10 @@ export function createFlights(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet):
   };
 
   return {
+    trackOf(id) {
+      const flight = flights.find((f) => f.lane === Math.floor(id / LANE_STRIDE));
+      return flight?.tracks.find((t) => t.id === id)?.track;
+    },
     launch(result, finish, handlers, feedSeconds = 0) {
       let lane = 0;
       while (flights.some((flight) => flight.lane === lane)) lane++;

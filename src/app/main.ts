@@ -552,7 +552,7 @@ function main(): void {
   );
   const screen = mountScreenFlash(document.body, prefs);
   const director = createDirector({
-    trackOf: playback.trackOf,
+    trackOf: (id) => playback.trackOf(id) ?? flights.trackOf(id),
     vitrine,
     cabinet,
     frame,
@@ -2525,7 +2525,7 @@ function main(): void {
         const { pegId, hazard } = order[locked++]!;
         reveal.shown.add(pegId);
         render();
-        view.flashPeg(pegId, 2.2, undefined, HAZARD_COLORS[hazard]);
+        view.flashPeg(pegId, 2.2, HAZARD_COLORS[hazard]);
         sound.cue('punch');
       }
       if (locked >= order.length) {
@@ -2536,7 +2536,7 @@ function main(): void {
       const spinning = open.filter((p) => !reveal.shown.has(p.id));
       for (let reel = locked; reel < order.length && spinning.length > 0; reel++) {
         const peg = fx.pick(spinning);
-        view.flashPeg(peg.id, 0.7, undefined, HAZARD_COLORS[fx.pick(HAZARD_IDS)]);
+        view.flashPeg(peg.id, 0.7, HAZARD_COLORS[fx.pick(HAZARD_IDS)]);
       }
       sound.cue('click');
       const t = Math.min(1, elapsed / lastLockMs);
@@ -2556,7 +2556,7 @@ function main(): void {
     if (!shown) return;
     render();
     for (const { pegId, hazard } of shown.hazards) {
-      if (!reveal.shown.has(pegId)) view.flashPeg(pegId, 2.2, undefined, HAZARD_COLORS[hazard]);
+      if (!reveal.shown.has(pegId)) view.flashPeg(pegId, 2.2, HAZARD_COLORS[hazard]);
     }
   }
 
