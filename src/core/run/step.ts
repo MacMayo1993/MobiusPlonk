@@ -256,7 +256,7 @@ function launch(state: RunState, stop: number): StepResult {
     placements: placementMap(state.placements.filter((p) => !plan.taken.includes(p.pegId))),
     facing: facingMap(state.placements),
     hazards: hazardMap(state.hazards),
-    relics: active.relics,
+    relics: state.relics,
     roundRule: info.rule,
     boss: info.boss,
     // The Pendulum leans left on the round's first drop, then swaps each drop.

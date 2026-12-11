@@ -14,7 +14,7 @@
 
 ## What's new
 
-Current rules **0.57.0** · December 11, 2026
+Current rules **0.57.1** · December 11, 2026
 
 - **[The House Always Wins](#the-house-always-wins)** brings eight opponents to Contracts and six moving hazards to the cabinet. Check the lower-left badge before you drop.
 - **[Euclid’s Constructions](#euclids-constructions)** adds eight temporary glass paths and fields. Fit two in the Workshop and preview the geometry before spending cash.

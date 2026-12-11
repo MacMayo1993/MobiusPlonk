@@ -109,6 +109,77 @@ describe('Euclid’s Constructions', () => {
     expect(result.drop!.stats.physicalCrossings).toBe(0);
   });
 });
+describe('Curator gallery frames', () => {
+  const run: RunState = {
+    ...startContract(1),
+    round: 4,
+    roundsCleared: 3,
+    relics: ['steadyHand', 'frontispiece', 'dittoMark', 'heavyCoin'],
+  };
+  const launch = { type: 'launch', at: 400 } as const;
+  it('leaves Frontispiece inside the gallery on seed 1 and keeps its physical slot for editions', () => {
+    expect(encounter(run, cab).covered).toEqual([3, 0]);
+    const result = step(run, launch);
+    expect(result.state.relics).toEqual(run.relics);
+    expect(result.drop!.ledger.filter((e) => e.kind === 'relic')).toEqual([]);
+    expect(result.drop!.settlement.payout).toBe(328);
+    const stamped = step(
+      {
+        ...run,
+        cardStamps: { steadyHand: 'renaissance', frontispiece: 'euclidean', heavyCoin: 'abstract' },
+      },
+      launch,
+    );
+    expect(stamped.drop!.ledger.filter((e) => e.kind === 'relic')).toMatchObject([
+      { relic: 'frontispiece', cardStamp: 'euclidean', slot: 1, read: 1 },
+      { relic: 'dittoMark', slot: 2, read: 1 },
+    ]);
+  });
+  it('does not promote Colophon when the last frame is covered', () => {
+    const result = step(
+      { ...run, relics: ['steadyHand', 'dittoMark', 'colophon', 'heavyCoin'] },
+      launch,
+    );
+    expect(result.drop!.ledger.filter((e) => e.kind === 'relic')).toEqual([]);
+  });
+  it.each([
+    { at: 400, read: 1, slot: 0, relics: ['frontispiece', 'heavyCoin', 'steadyHand', 'dittoMark'] },
+    {
+      at: 650,
+      read: -1,
+      slot: 3,
+      relics: ['dittoMark', 'heavyCoin', 'steadyHand', 'frontispiece'],
+    },
+  ] as const)(
+    'stops Ditto at a covered neighbor when reading in direction $read',
+    ({ at, read, slot, relics }) => {
+      const state = { ...run, dropIndex: 2, relics };
+      expect(encounter(state, cab).covered).toEqual([1, 2]);
+      const result = step(state, { type: 'launch', at });
+      expect(result.drop!.ledger.filter((e) => e.kind === 'relic')).toMatchObject([
+        { relic: 'frontispiece', slot, read },
+      ]);
+    },
+  );
+  it('keeps covered passives, upgrades and listeners silent', () => {
+    const state: RunState = {
+      ...run,
+      relics: ['antipodeLauncher', 'frontispiece', 'colophon', 'heavyCoin'],
+      relicRanks: { heavyCoin: 3, antipodeLauncher: 3 },
+    };
+    const plain = step({ ...run, relics: [] }, launch);
+    const result = step(state, launch);
+    expect(result.drop).toEqual(plain.drop);
+    const hiddenDitto = step(
+      { ...run, relics: ['steadyHand', 'savantDali', 'dittoMark', 'heavyCoin'], dropIndex: 3 },
+      launch,
+    );
+    expect(hiddenDitto.drop!.ledger.filter((e) => e.kind === 'relic')).toMatchObject([
+      { relic: 'savantDali', slot: 1, read: 1 },
+    ]);
+  });
+});
+
 describe('The House Always Wins', () => {
   it('schedules each visitor once per cycle and keeps boss rounds and Preview clear of the new overlaps', () => {
     expect(new Set([4, 8, 13, 18, 23, 28, 33, 38].map((r) => visitorFor(6, r)))).toEqual(
