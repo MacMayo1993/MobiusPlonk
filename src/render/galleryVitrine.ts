@@ -27,6 +27,7 @@ import { createMiroWeb } from './fx/miroWeb.ts';
 import { createSavantFx } from './fx/savantFx.ts';
 
 export interface GalleryVitrine {
+  setCovered(indices: readonly number[]): void;
   readonly root: THREE.Group;
   /** Fit the owned cards to the six standard frames, or seven with Non-Euclidean. */
   setRelics(relics: readonly RelicId[], stamps?: CardStamps): void;
@@ -657,6 +658,9 @@ export function createGalleryVitrine(
       }
       requestAnimationFrame(fitNames);
       showArranging();
+    },
+    setCovered(indices) {
+      slots.forEach((slot, i) => slot.button.toggleAttribute('data-covered', indices.includes(i)));
     },
     setArrangeable(on) {
       if (on === arrangeable) return;

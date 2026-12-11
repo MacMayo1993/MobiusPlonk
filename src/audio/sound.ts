@@ -477,6 +477,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
         case 'stitchRelease':
           arpeggio([10, 12, 14], 0.04, 0.09, 0.35);
           break;
+        case 'verdict':
         case 'upgrade':
           break;
         case 'relic':

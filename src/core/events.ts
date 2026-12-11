@@ -46,6 +46,12 @@ export interface Scored {
 }
 
 export type LedgerEvent =
+  | (Scored & {
+      readonly kind: 'verdict';
+      readonly tick: number;
+      readonly discId: number;
+      readonly label: string;
+    })
   | {
       readonly kind: 'house';
       readonly tick: number;

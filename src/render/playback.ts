@@ -32,6 +32,7 @@ export interface PlaybackHandlers {
 }
 
 export interface Playback {
+  tick(): number;
   trackOf(id: number): DropResult['tracks'][number] | undefined;
   /**
    * Play a drop; `finish` dresses every disc in it (a negadisc). `leadUnits` lets top-launched
@@ -115,6 +116,7 @@ export function createPlayback(
   };
 
   return {
+    tick: () => Math.max(0, Math.floor(playhead)),
     trackOf: (id) => tracks.find((t) => t.id === id)?.track,
     start(next, nextHandlers, nextFinish, leadUnits = 0) {
       result = next;

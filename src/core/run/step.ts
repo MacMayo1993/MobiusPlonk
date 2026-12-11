@@ -1,3 +1,5 @@
+import { DRAWING, PLANS, HOUSE_RULES, type PlanId } from '../content/expansion.ts';
+import { canDraw, encounter, rememberDrop, visitorFor, type Bid } from './visitors.ts';
 import type { AppliedDrop } from '../scoreTrace.ts';
 import { runUpgradeCost, type UpgradeTarget } from '../content/upgrades.ts';
 /**
@@ -8,7 +10,14 @@ import { runUpgradeCost, type UpgradeTarget } from '../content/upgrades.ts';
  * return the state unchanged with a reason, so the UI can stay simple.
  */
 
-import { buildPegs, cabinetById, edgeSockets, mirrorSocket, type Cabinet } from '../cabinet.ts';
+import {
+  socketsFor,
+  buildPegs,
+  cabinetById,
+  edgeSockets,
+  mirrorSocket,
+  type Cabinet,
+} from '../cabinet.ts';
 import { BOSS_PLAN } from '../content/bosses.ts';
 import {
   ECONOMY,
@@ -68,6 +77,13 @@ export type PegEdit = {
 };
 
 export type Command =
+  | {
+      readonly type: 'construct';
+      readonly kind: PlanId;
+      readonly from: number;
+      readonly to: number;
+    }
+  | { readonly type: 'bid'; readonly offer: Bid }
   | PegEdit
   | ({ readonly type: 'upgradeCard' } & UpgradeTarget)
   /** Drop at `at` on the drop meter (0 = left, AIM.span = right). */
@@ -189,6 +205,7 @@ export function packKeepBlock(state: RunState, pack: PaidPackKind): string | und
 
 function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
   return {
+    drawings: state.drawings ?? [],
     discRank: state.discRank ?? 0,
     ...(state.cardStamps && { cardStamps: state.cardStamps }),
     relicRanks: state.relicRanks ?? {},
@@ -222,16 +239,21 @@ function launch(state: RunState, stop: number): StepResult {
   const at = meterStop(stop);
   const zone = zoneAt(meterFor(state), at);
   const quota = stageQuota(info.quota, state.round, state.stage, state.extraSockets);
+  const plan = encounter(state, cabinet);
+  const active = { ...state, relics: state.relics.filter((_, i) => !plan.covered.includes(i)) };
   const drop = simulateDrop({
+    encounter: plan,
+    drawings: state.drawings ?? [],
+    ...(state.bid && { bid: state.bid }),
     ...(isHardClosing(state) && { closingColumns: state.closingColumns ?? [] }),
-    ...(state.relics.includes('savantGalton') && {
+    ...(active.relics.includes('savantGalton') && {
       galtonRound: {
         centerChips: state.galtonCenterChips ?? 0,
         pointsToClear: quota - state.roundScore,
       },
     }),
     cabinet,
-    placements: placementMap(state.placements),
+    placements: placementMap(state.placements.filter((p) => !plan.taken.includes(p.pegId))),
     facing: facingMap(state.placements),
     hazards: hazardMap(state.hazards),
     relics: state.relics,
@@ -240,7 +262,7 @@ function launch(state: RunState, stop: number): StepResult {
     // The Pendulum leans left on the round's first drop, then swaps each drop.
     lean: state.dropIndex % 2 === 0 ? -1 : 1,
     x: meterX(cabinet, at),
-    discs: discsForDrop(state),
+    discs: discsForDrop(active),
     memory: state.boardMemory ?? EMPTY_BOARD,
     special: state.loadedDisc ?? null,
     dive: zone === 'red' || zone === 'void',
@@ -267,8 +289,17 @@ function launch(state: RunState, stop: number): StepResult {
   const nextMemory =
     nega && payout > 0 ? bumpPartMemory(placements, drop.memory, 'debtCollector') : drop.memory;
   const columns = drop.closingColumns;
+  const next = { ...state };
+  delete next.bid;
+  if (state.drawings?.length)
+    next.drawings = state.drawings
+      .filter((d) => d.left > 1)
+      .map((d) => ({ ...d, left: d.left - 1 }));
+  if (plan.visitor || visitorFor(state.seed, state.round + 1))
+    next.house = rememberDrop(plan, drop.ledger);
+  else delete next.house;
   const played: RunState = {
-    ...state,
+    ...next,
     ...(columns && { closingColumns: columns }),
     placements,
     boardMemory: nextMemory,
@@ -381,20 +412,7 @@ function meltCrucibles(state: RunState): {
     melted,
   };
 }
-/** Sockets a part would occupy if placed on `pegId`, or null if it cannot go there. */
-export function socketsFor(cabinet: Cabinet, part: PartId, pegId: number): number[] | null {
-  const peg = buildPegs(cabinet)[pegId];
-  if (!peg) return null;
-  if (part === 'wormholePair') {
-    const partner = mirrorSocket(cabinet, peg);
-    return partner.id === peg.id ? null : [peg.id, partner.id].sort((a, b) => a - b);
-  }
-  if (part !== 'stitchPair') return [peg.id];
-  const edges = edgeSockets(cabinet, peg.row);
-  if (!edges || (edges[0].id !== peg.id && edges[1].id !== peg.id)) return null;
-  return [edges[0].id, edges[1].id];
-}
-
+export { socketsFor } from '../cabinet.ts';
 /** Parts that placing here would remove (a Stitch Pair goes as a whole). */
 export function displacedBy(
   cabinet: Cabinet,
@@ -619,6 +637,37 @@ export function step(state: RunState, command: Command): StepResult {
 function applyCommand(state: RunState, command: Command): StepResult {
   const workshop = state.workshop;
   switch (command.type) {
+    case 'construct': {
+      if (state.phase !== 'workshop' || !workshop || openPack(workshop))
+        return reject(state, 'Finish the open pack first.');
+      const { kind, from, to } = command;
+      const drawings = state.drawings ?? [];
+      if (!canDraw(cabinetOf(state), drawings, kind, from, to))
+        return reject(state, 'Choose two available anchors within reach.');
+      const cost = PLANS[kind].price;
+      if (state.cash < cost) return reject(state, 'Not enough cash');
+      return {
+        state: {
+          ...state,
+          cash: state.cash - cost,
+          drawings: [...drawings, { kind, from, to, left: DRAWING.life }],
+          workshop: { ...workshop, undo: [...workshop.undo, snapshot(state, workshop)] },
+        },
+      };
+    }
+    case 'bid': {
+      const plan = encounter(state, cabinetOf(state));
+      if (
+        state.phase !== 'aiming' ||
+        state.bid ||
+        plan.visitor !== 'auctioneer' ||
+        !['pass', 'premium'].includes(command.offer)
+      )
+        return reject(state, 'Bidding is closed.');
+      const cost = plan.price + (command.offer === 'premium' ? HOUSE_RULES.premiumExtra : 0);
+      if (state.cash < cost) return reject(state, 'Not enough cash');
+      return { state: { ...state, cash: state.cash - cost, bid: command.offer } };
+    }
     case 'launch':
       return launch(state, command.at);
     case 'upgradePart': {
@@ -1015,6 +1064,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
           loadedDisc: last.loadedDisc ?? null,
           boardMemory: last.boardMemory ?? EMPTY_BOARD,
           cash: last.cash,
+          drawings: last.drawings ?? [],
           placements: last.placements,
           // Undo restores what was bought or sold, never how the gallery was arranged since.
           relics: keepArrangement(last.relics, state.relics),

@@ -304,3 +304,16 @@ export function rightSocket(cabinet: Cabinet, peg: Peg): Peg {
   const firstId = peg.id - peg.col;
   return buildPegs(cabinet)[firstId + ((peg.col + 1) % row.count)]!;
 }
+
+export function socketsFor(cabinet: Cabinet, part: PartId, pegId: number): number[] | null {
+  const peg = buildPegs(cabinet)[pegId];
+  if (!peg) return null;
+  if (part === 'wormholePair') {
+    const partner = mirrorSocket(cabinet, peg);
+    return partner.id === peg.id ? null : [peg.id, partner.id].sort((a, b) => a - b);
+  }
+  if (part !== 'stitchPair') return [peg.id];
+  const edges = edgeSockets(cabinet, peg.row);
+  if (!edges || (edges[0].id !== peg.id && edges[1].id !== peg.id)) return null;
+  return [edges[0].id, edges[1].id];
+}

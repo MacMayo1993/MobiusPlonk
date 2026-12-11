@@ -1,3 +1,4 @@
+import { visitorFor, VISITORS } from '../core/index.ts';
 import {
   BOSSES,
   CATCHER_RULES,
@@ -544,6 +545,7 @@ export function workshopModel(
 ): WorkshopModel {
   const w = run.workshop!;
   const next = roundInfo(w.nextRound, run.seed);
+  const visitor = visitorFor(run.seed, w.nextRound);
   const shopping = run.phase === 'workshop';
   const draft = w.draft.map((id) =>
     partCard(id, 0, run.cash, w.draftTaken ? 'Taken' : shopping ? undefined : 'Placing…'),
@@ -646,9 +648,11 @@ export function workshopModel(
         : null,
     ownedCards: run.relics.length,
     gallerySlots: galleryCapacity(run.cardStamps),
-    heading: next.endless
-      ? next.name
-      : `Level ${w.nextRound} - ${next.name}${run.hardClosing && w.nextRound === ROUNDS.length ? ' · Hard Closing' : ''}`,
+    heading: visitor
+      ? `Round ${w.nextRound} · ${VISITORS[visitor].name}`
+      : next.endless
+        ? next.name
+        : `Level ${w.nextRound} - ${next.name}${run.hardClosing && w.nextRound === ROUNDS.length ? ' · Hard Closing' : ''}`,
     brief: ([1, 2, 3] as const)
       .map(
         (stage) =>

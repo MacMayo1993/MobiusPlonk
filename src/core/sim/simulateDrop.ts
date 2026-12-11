@@ -67,7 +67,13 @@ import {
   type DropTally,
 } from '../scoring.ts';
 
+import { createGeometry } from './geometry.ts';
+import { verdict, type Encounter, type Bid, type Drawing } from '../run/visitors.ts';
+import { VISITORS } from '../content/expansion.ts';
 export interface DropInput {
+  readonly encounter?: Encounter;
+  readonly drawings?: readonly Drawing[];
+  readonly bid?: Bid;
   readonly closingColumns?: readonly number[];
   readonly galtonRound?: { readonly centerChips: number; readonly pointsToClear: number };
   readonly memory?: BoardMemory;
@@ -262,8 +268,16 @@ class Collector {
 }
 
 export function simulateDrop(input: DropInput): DropResult {
+  // A covered card leaves its frame occupied. Only exposed cards can answer, but
+  // reading direction, edges and adjacency always use the original frame numbers.
+  const gallery = input.relics ?? [];
+  const slotOf = new Map<RelicId, number>();
+  gallery.forEach((relic, slot) => {
+    if (!input.encounter?.covered.includes(slot)) slotOf.set(relic, slot);
+  });
+  const activeRelics = [...slotOf.keys()];
   // Heavy Coin widens every PLONK; pegs and their neighbour tables stay the cabinet's own.
-  const heavy = discRadiusMilli(input.relics, input.relicRanks);
+  const heavy = discRadiusMilli(activeRelics, input.relicRanks);
   const cab =
     heavy === MILLI
       ? input.cabinet
@@ -272,6 +286,8 @@ export function simulateDrop(input: DropInput): DropResult {
     throw new Error(`Cabinet ${cab.id}: gravityFollowsFace needs topBins`);
   }
   const { pegs, neighbours } = cacheFor(input.cabinet);
+  const geometric = !!input.encounter?.machine || !!input.drawings?.length;
+  const geometry = createGeometry(cab, pegs, input.drawings ?? [], input.encounter);
   const ranks = new Map(input.ranks?.map((p) => [p.pegId, p.rank ?? 0]));
   const stampRanks = new Map(input.stampRanks?.map((p) => [p.pegId, p.rank ?? 0]));
   const rankOf = (id: number) => ranks.get(id) ?? 0;
@@ -279,7 +295,7 @@ export function simulateDrop(input: DropInput): DropResult {
   const paramsAt = (id: number) => PART_TABLES[rankOf(id)]!;
   const discPlonked = input.discRank === PLONK_RANK;
   const flyCharges = discPlonked ? DISCS.flywheel.charges * 2 : DISCS.flywheel.charges;
-  const mods = buildModifiers(input.relics ?? [], input.roundRule ?? null, input.boss ?? null);
+  const mods = buildModifiers(activeRelics, input.roundRule ?? null, input.boss ?? null);
   // The Pendulum's sideways pull, per second; the Leech King's hazards take this many times over.
   const lean =
     input.boss === 'pendulum'
@@ -319,16 +335,18 @@ export function simulateDrop(input: DropInput): DropResult {
   const columnLedgerHits = { ...memory.columnLedgerHits };
   const painted = { ...memory.painted };
   const bellowsCooldown = new Map<string, number>();
-  let grounded = input.relicRanks?.groundingStrap === PLONK_RANK ? false : memory.grounded;
+  let grounded =
+    slotOf.has('groundingStrap') && input.relicRanks?.groundingStrap === PLONK_RANK
+      ? false
+      : memory.grounded;
   let groundDisc: number | null = null;
   let lastSlab = memory.lastSlab;
   const lit = new Set(memory.lit);
   const target = lastSlab === null ? null : 2 * cab.bins.length - 1 - lastSlab;
   let mirrored = false;
   let ordinaryRows = 0;
-  const has = (id: RelicId) => input.relics?.includes(id) === true;
-  const rowLedger = has('rowLedger');
-  const columnLedger = has('columnLedger');
+  const rowLedger = slotOf.has('rowLedger');
+  const columnLedger = slotOf.has('columnLedger');
 
   function scoreLedgerHit(
     collector: Collector,
@@ -348,7 +366,7 @@ export function simulateDrop(input: DropInput): DropResult {
   const shattered = new Set<number>();
   /** The part on a peg, as it plays now. */
   const partAt = (pegId: number): PartId | null =>
-    shattered.has(pegId) ? null : (input.placements.get(pegId) ?? null);
+    shattered.has(pegId) || geometry.eclipsed(pegId) ? null : (input.placements.get(pegId) ?? null);
   const neighbourParts = (peg: Peg): number =>
     neighbours[peg.id]!.reduce((n, p) => n + (partAt(p.id) ? 1 : 0), 0);
   const quotientBeside = (peg: Peg): boolean =>
@@ -599,11 +617,8 @@ export function simulateDrop(input: DropInput): DropResult {
     ledger.push({ kind: 'upgrade', ability: id, discId: disc.id, tick, ...commit(reward, disc) });
   }
   function relicBonus(id: RelicId, disc: Disc) {
-    if (input.relics?.includes(id) && hasRankBonus(id)) bonus(id, input.relicRanks?.[id], disc);
+    if (slotOf.has(id) && hasRankBonus(id)) bonus(id, input.relicRanks?.[id], disc);
   }
-  /** The gallery, left to right, and each card's frame. */
-  const gallery: readonly RelicId[] = input.relics ?? [];
-  const slotOf = new Map(gallery.map((relic, slot) => [relic, slot]));
   /** What a card has paid on this drop's events, for a card that repeats it (Ditto Mark). */
   const paidOn = (since: number, relic: RelicId): Scored[] => {
     const paid: Scored[] = [];
@@ -733,7 +748,8 @@ export function simulateDrop(input: DropInput): DropResult {
 
   const land = (disc: Disc): void => {
     const row: BinRow = gravityDir(disc) > 0 ? 'bottom' : 'top';
-    const bins: readonly BinSpec[] = row === 'bottom' ? cab.bins : cab.topBins!.bins;
+    const bins: readonly BinSpec[] =
+      (row === 'bottom') !== !!input.encounter?.swapped ? cab.bins : cab.topBins!.bins;
     const index = binIndexAt(cab, disc.x);
     const bin = bins[index]!;
     const slabOffset = row === 'top' ? cab.bins.length : 0;
@@ -1035,19 +1051,18 @@ export function simulateDrop(input: DropInput): DropResult {
     else landedBottom++;
   };
 
-  const ownedRelics = new Set<RelicId>(input.relics ?? []);
   const canLaunchRed = cab.gravityFollowsFace && !!cab.topBins;
   const dropParity: 0 | 1 = memory.dropParity ?? 0;
   const nextDropParity: 0 | 1 = dropParity === 0 ? 1 : 0;
-  const redFromAntipode = canLaunchRed && ownedRelics.has('antipodeLauncher');
-  const flippedByPendulum = canLaunchRed && ownedRelics.has('pendulumDrop') && dropParity === 1;
+  const redFromAntipode = canLaunchRed && slotOf.has('antipodeLauncher');
+  const flippedByPendulum = canLaunchRed && slotOf.has('pendulumDrop') && dropParity === 1;
   const primaryFace: Face = redFromAntipode !== flippedByPendulum ? 1 : 0;
   const launchYFor = (face: Face): number => launchHeight(cab, face);
   const launchVyFor = (face: Face): number =>
     face === 1 && canLaunchRed ? -PHYSICS.launchSpeed : PHYSICS.launchSpeed;
 
   const chordPair: readonly [Peg, Peg] | null =
-    ownedRelics.has('euclidsChord') && cab.rows.length >= 2
+    slotOf.has('euclidsChord') && cab.rows.length >= 2
       ? (() => {
           const lowRow = Math.max(0, cab.rows.length - 2);
           const highRow = Math.min(1, cab.rows.length - 1);
@@ -1189,7 +1204,7 @@ export function simulateDrop(input: DropInput): DropResult {
       });
       return;
     }
-    if (ownedRelics.has('apertureShift')) {
+    if (slotOf.has('apertureShift')) {
       const shiftRows =
         input.relicRanks?.apertureShift === PLONK_RANK ? 3 : RELICS.apertureShift.params.rows;
       const minY = (cab.topBins ? cab.topBins.bottom : cab.launchY) + cab.discRadius;
@@ -1199,7 +1214,7 @@ export function simulateDrop(input: DropInput): DropResult {
     disc.physicalCrossings++;
     disc.ownCrossings++;
     physicalCrossings++;
-    if (ownedRelics.has('tallyStick')) tallyNotches++;
+    if (slotOf.has('tallyStick')) tallyNotches++;
     const collector = new Collector();
     const cleanse = groundDisc === disc.id;
     if (cleanse) {
@@ -1679,6 +1694,20 @@ export function simulateDrop(input: DropInput): DropResult {
       else collector.addChips(mods.base.plainCobaltChips);
     }
 
+    if (geometry.corroded(peg.id) && !hazard) {
+      for (let i = 0; i < collector.ops.length; i++) {
+        const op = collector.ops[i]!;
+        if (op.kind === 'addChips' && op.chips > 0)
+          collector.ops[i] = { kind: 'addChips', chips: mulMilli(op.chips, 500) };
+        if (op.kind === 'addMult' && op.milli > 0)
+          collector.ops[i] = { kind: 'addMult', milli: mulMilli(op.milli, 500) };
+        if (op.kind === 'mulMult' && op.factorMilli > 1000)
+          collector.ops[i] = {
+            kind: 'mulMult',
+            factorMilli: 1000 + mulMilli(op.factorMilli - MILLI, 500),
+          };
+      }
+    }
     if (wasBanked !== disc.bankContacts > 0) disc.bankChanges.push({ tick, active: !wasBanked });
     if (dry) {
       collector.ops.length = 0;
@@ -1711,7 +1740,7 @@ export function simulateDrop(input: DropInput): DropResult {
     if (!passed) disc.routePegs.push(peg);
     const miroLink =
       !passed &&
-      ownedRelics.has('savantMiro') &&
+      slotOf.has('savantMiro') &&
       miroWeb.size < RELICS.savantMiro.params.maxLinks &&
       !miroWeb.has(peg.id);
     if (miroLink) miroWeb.add(peg.id);
@@ -2048,7 +2077,7 @@ export function simulateDrop(input: DropInput): DropResult {
     input.relicRanks?.lodestone === PLONK_RANK
       ? RELICS.lodestone.params.plonkReach
       : RELICS.lodestone.params.reach;
-  const lodePegs: Peg[] = ownedRelics.has('lodestone')
+  const lodePegs: Peg[] = slotOf.has('lodestone')
     ? [...input.placements.keys()]
         .sort((a, b) => a - b)
         .map((id) => pegs[id])
@@ -2071,6 +2100,7 @@ export function simulateDrop(input: DropInput): DropResult {
   /** Fields act before gravity: pushes along their arrow, pulls toward their peg (optionally in a cone). */
   const applyFields = (disc: Disc): void => {
     for (const field of fields) {
+      if (geometry.eclipsed(field.peg.id)) continue;
       const dx = disc.x - field.peg.x;
       const dy = disc.y - field.peg.y;
       if (disc.releasedByMagnets.has(field.peg.id)) {
@@ -2151,6 +2181,17 @@ export function simulateDrop(input: DropInput): DropResult {
       orbit(disc);
       return;
     }
+    if (
+      geometric &&
+      geometry.advance(disc, tick, (pegId) => {
+        if (disc.flipsLocked) return;
+        flipDisc(disc);
+        disc.gateFlips++;
+        gateFlips++;
+        ledger.push({ kind: 'gateFlip', tick, discId: disc.id, pegId, face: disc.face });
+      })
+    )
+      return;
     if (fields.length > 0) applyFields(disc);
     if (lodePegs.length > 0) applyLodestone(disc);
     const g = gravityDir(disc);
@@ -2205,7 +2246,7 @@ export function simulateDrop(input: DropInput): DropResult {
       if (
         washer ||
         (disc.washerPeg === peg.id && disc.passing[peg.id]) ||
-        openTo[peg.id] === disc.face
+        (openTo[peg.id] === disc.face && !geometry.eclipsed(peg.id))
       ) {
         // An open peg: the disc passes straight through and scores once on the way in.
         if (disc.passing[peg.id]) continue;
@@ -2223,7 +2264,7 @@ export function simulateDrop(input: DropInput): DropResult {
       }
       disc.passing[peg.id] = 0;
       const sling = slingAt[peg.id];
-      if (sling && !disc.slungBy.has(peg.id)) {
+      if (sling && !geometry.eclipsed(peg.id) && !disc.slungBy.has(peg.id)) {
         capture(disc, peg, sling, d2);
         // Held: nothing else touches it this tick.
         return;
@@ -2238,7 +2279,7 @@ export function simulateDrop(input: DropInput): DropResult {
         // Dark through the dive; the spell's real length is set when it comes back in. Beside a
         // Quotient Peg the Rift still throws the disc, but it comes back clean.
         if (!quotientBeside(peg)) darkenUntil(disc, Number.MAX_SAFE_INTEGER);
-        if (!grounded && has('groundingStrap') && !input.dive) {
+        if (!grounded && slotOf.has('groundingStrap') && !input.dive) {
           grounded = true;
           groundDisc = disc.id;
         }
@@ -2290,7 +2331,7 @@ export function simulateDrop(input: DropInput): DropResult {
   // Launch.
   // The ordinary fan remains centred on the aim. A crit anchors its pair to the exact column.
   const mitosisExtra =
-    input.crit && ownedRelics.has('goldNotchMitosis')
+    input.crit && slotOf.has('goldNotchMitosis')
       ? input.relicRanks?.goldNotchMitosis === PLONK_RANK
         ? 2
         : RELICS.goldNotchMitosis.params.extraDiscs
@@ -2425,7 +2466,7 @@ export function simulateDrop(input: DropInput): DropResult {
   );
 
   // Equal-mass discs exchange the normal component of velocity. Solve in stable id order.
-  const free = (d: Disc) => d.alive && !d.spring && !d.orbit && !d.diving;
+  const free = (d: Disc) => d.alive && !d.spring && !d.orbit && !d.diving && !geometry.riding(d.id);
   const diameter = 2 * cab.discRadius;
   function collide(a: Disc, b: Disc): void {
     const dx = b.x - a.x;
@@ -2509,6 +2550,7 @@ export function simulateDrop(input: DropInput): DropResult {
       capped = 'time';
       break;
     }
+    if (geometric) geometry.update(tick);
     const moving = discs.filter((disc) => disc.alive);
     let stepped = 0;
     for (const disc of moving) {
@@ -2630,7 +2672,7 @@ export function simulateDrop(input: DropInput): DropResult {
     readGallery(
       lastLandFace,
       discs[0]!,
-      gallery.flatMap((relic): Call[] => {
+      activeRelics.flatMap((relic): Call[] => {
         const edition = input.cardStamps?.[relic];
         const scores = !!edition && edition !== 'nonEuclidean';
         if (relic === 'savantGalton' && closes)
@@ -2646,6 +2688,22 @@ export function simulateDrop(input: DropInput): DropResult {
         return scores ? [{ relic, answer: (_, disc) => scoreEdition(relic, disc) }] : [];
       }),
     );
+  const resolveVisitor = () => {
+    const plan = input.encounter;
+    if (!plan?.visitor || input.dive) return;
+    const { factor, cash } = verdict(plan, ledger, tally, input.bid);
+    if (factor === MILLI && !cash) return;
+    const reward = new Collector();
+    if (factor !== MILLI) reward.mulMult(factor);
+    reward.addCash(cash);
+    ledger.push({
+      kind: 'verdict',
+      label: VISITORS[plan.visitor].name,
+      tick,
+      discId: discs[0]!.id,
+      ...commit(reward, discs[0]!, true),
+    });
+  };
   let closes = false;
   if (input.galtonRound && galtonCenterChips > 1 && slotOf.has('savantGalton')) {
     closes = !!input.lastDrop;
@@ -2659,6 +2717,7 @@ export function simulateDrop(input: DropInput): DropResult {
       // without his multiplier (a dormant Minimalist edition included), then put everything back.
       const mark = { tally, cashEarned, length: ledger.length };
       readSettlement(false);
+      resolveVisitor();
       closes = settle(tally, tax).payout >= input.galtonRound.pointsToClear;
       tally = mark.tally;
       cashEarned = mark.cashEarned;
@@ -2666,6 +2725,7 @@ export function simulateDrop(input: DropInput): DropResult {
     }
   }
   readSettlement(closes);
+  resolveVisitor();
   const settlement = settle(tally, tax);
   ledger.push({
     kind: 'settle',
@@ -2707,7 +2767,9 @@ export function simulateDrop(input: DropInput): DropResult {
       lit: [...lit],
       dropParity: nextDropParity,
       lastLaunchX: input.x,
-      ...(ownedRelics.has('tallyStick') && physicalCrossings > 0 && tallyNotches > 0
+      ...(gallery.includes('tallyStick') &&
+      (!slotOf.has('tallyStick') || physicalCrossings > 0) &&
+      tallyNotches > 0
         ? { tallyNotches }
         : {}),
       ...(Object.keys(rowLedgerHits).length ? { rowLedgerHits } : {}),

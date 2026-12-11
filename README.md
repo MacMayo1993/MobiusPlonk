@@ -14,8 +14,10 @@
 
 ## What's new
 
-Current rules **0.56.0** · December 11, 2026
+Current rules **0.57.1** · December 11, 2026
 
+- **[The House Always Wins](#the-house-always-wins)** brings eight opponents to Contracts and six moving hazards to the cabinet. Check the lower-left badge before you drop.
+- **[Euclid’s Constructions](#euclids-constructions)** adds eight temporary glass paths and fields. Fit two in the Workshop and preview the geometry before spending cash.
 - **Tap the title.** The spiral circles the whole word, the chip spins inside the Ö, and the separate Play and recovery buttons are gone. The opening book has larger Yes and No buttons and three color-coded destinations.
 - **Follow a drop.** The translucent score bar moves with the live calculation. Chips are 15% smaller than in the previous build, with curved enamel faces and a bright metal rim. Pegs compress on impact and spring back. Violet Fusion keeps its amethyst finish through a trip around the band.
 - **Time a crit.** The drop starts where the marker is when you press the bar. A gold hit launches a pair from opposite ends of the same column. A chip caught in a fast flip loop now rebounds off the rail.
@@ -125,6 +127,32 @@ Hazards appear below the first row on unoccupied pegs. They stay for the round a
 
 Rust and Leech also drain a share of their respective tallies starting in Round 6. The rate climbs from **10% to 30%** in five-point steps, then stays at 30%.
 
+## The House Always Wins
+
+A seeded visitor takes **rounds 4 and 8**, then **13, 18, 23…** in Endless. The Workshop names the next visitor. Tap the **lower-left badge** between drops for the active rule, prices and remaining Construction uses. The original bosses still appear in rounds 5 and 10. The House applies score adjustments once at settlement, before the next stage is decided. A diving Nega-PLONK skips these adjustments.
+
+| Visitor       | How to play                                                                                                                                                    |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bookmaker     | Avoid the brass marker on your previous best-paying column for $2. Landing there costs 30% of mult.                                                            |
+| Curator       | Up to two dimmed gallery cards sit out. The covers shift by one frame after each launch.                                                                       |
+| Cartographer  | Land in the indicated columns in order, from either side. Until you finish the route, a drop with no progress costs 20% of mult.                               |
+| Collector     | Your best-scoring part from the previous drop sits out with its partner. If there was no matching part, the first installed part sits out.                     |
+| Illusionist   | Watch the printed prizes. Top and bottom trade rewards on even-numbered drops.                                                                                 |
+| Mimic         | The biggest gain from your last drop reduces the next payout by up to 35%.                                                                                     |
+| Mathematician | Keep your base score between 10 and 100 times your multiplier to avoid a 25% mult penalty.                                                                     |
+| Auctioneer    | Accept a 25% mult penalty or buy protection for one drop. The price starts at $3 and rises by $1 per drop within the stage. Pay $4 more for +25% mult instead. |
+
+From **round 3** onward, one device runs during **Gala and Closing**. Preview stays quiet. The device and its starting position follow the seed and drop number, so changing playback speed or skipping the animation gives the same result.
+
+| Device        | Effect                                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------------------------- |
+| Pendulum      | A sweeping weight knocks chips sideways.                                                                   |
+| Event Horizon | A pulsing field pulls chips inward.                                                                        |
+| Guillotine    | A sliding blade reflects chips moving toward it.                                                           |
+| Eclipse       | The moving shadow temporarily switches special pegs to plain pegs.                                         |
+| Compass       | The needle pushes nearby chips in its current direction.                                                   |
+| Entropy       | A spreading stain halves positive direct peg score bonuses. Hit the brass center to clear it for the drop. |
+
 ## Workshop
 
 After Closing, check the next round's rule before spending. **See board** lets you inspect placement through the book page. **Back to Shoppe** returns to the offers.
@@ -140,6 +168,23 @@ After Closing, check the next round's rule before spending. **See board** lets y
 A paid pack reveals up to three choices. Keep one or skip. **Undo** can reverse eligible edits and purchases. Opening a paid pack or rerolling locks in earlier decisions. A bundled motif adds half its usual price, rounded up.
 
 Tap an installed special peg between drops to inspect, move, upgrade or delete it. A Vane Magnet's **Rotate** action turns its arrow by 45°. A paired part moves and upgrades as a unit. Deleting it removes both ends and their ranks.
+
+### Euclid’s Constructions
+
+In the Workshop, open **Constructions**, choose a plan and tap two pegs. **A** marks the entrance and **B** the exit. The map lights valid anchors and previews the result before **Build** spends cash. Construction anchors can sit on installed parts. Each peg can anchor only one plan. **Undo** refunds an eligible purchase.
+
+Fit up to **two** plans. Each lasts **three launches**, including drops where the chip misses it. Crit pairs use one launch together. Each chip can ride a given path once per drop. Vesica Piscis pulls each chip for up to one second, counting time in either circle. Construction prices stay fixed and leave the free Peg Pack and shelf prices alone.
+
+| Plan               | Cost | Effect                                                            |
+| ------------------ | ---: | ----------------------------------------------------------------- |
+| Inclined Plane     |   $3 | Slide down a ramp to a lower peg.                                 |
+| Archimedes’ Spiral |   $5 | Wind around the entrance before a fast release.                   |
+| Parallel Lines     |   $4 | Ride the channel from either end.                                 |
+| Parabola           |   $4 | Arc over the pegs between the anchors.                            |
+| Vesica Piscis      |   $4 | Draw chips in two overlapping circles toward their shared center. |
+| Bisector           |   $4 | Kick successive riders left, then right.                          |
+| Tangent            |   $3 | Kick toward the rail nearest the exit.                            |
+| Möbius Strip       |   $6 | Turn the chip over at the exit without earning a seam crossing.   |
 
 ### Upgrade cards
 

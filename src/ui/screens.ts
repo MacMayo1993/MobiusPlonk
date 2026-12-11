@@ -1,5 +1,9 @@
 import {
   ALL_RELIC_IDS,
+  VISITORS,
+  MACHINES,
+  PLANS,
+  DRAWING,
   HARD_CLOSING_COLUMNS,
   BETA_ALL_UNLOCKED,
   CARD_UNLOCKS,
@@ -440,6 +444,39 @@ function hazardsSection(colours: CodexColours): HTMLElement {
   return wrap;
 }
 
+function houseSection(): HTMLElement {
+  const section = el('div', 'help-rules');
+  function item(name: string, text: string) {
+    const block = el('div', 'help-item');
+    block.append(el('h3', '', name), el('p', '', text));
+    section.append(block);
+  }
+  item(
+    'The House Always Wins',
+    'A visitor joins rounds 4 and 8, then every fifth round starting at 13. Tap the lower left badge before a drop to inspect the rule.',
+  );
+  for (const v of Object.values(VISITORS)) item(v.name, v.text);
+  item('Moving hazards', 'One device runs during Gala and Closing from round 3 onward.');
+  for (const v of Object.values(MACHINES)) item(v.name, v.text);
+  return section;
+}
+
+function plansSection(): HTMLElement {
+  const section = el('div', 'help-rules');
+  section.append(
+    el(
+      'p',
+      'codex-intro',
+      `Choose Constructions in the Workshop. Join two pegs and preview the path. Fit up to ${DRAWING.slots} for ${DRAWING.life} drops each. Each chip can ride a path once.`,
+    ),
+  );
+  for (const plan of Object.values(PLANS)) {
+    const block = el('div', 'help-item');
+    block.append(el('h3', '', plan.name + ' · ' + money(plan.price)), el('p', '', plan.text));
+    section.append(block);
+  }
+  return section;
+}
 function roundsSection(): HTMLElement {
   const list = el('ol', 'round-list');
   list.setAttribute('aria-label', 'Base quotas for Preview, Gala and Closing');
@@ -528,6 +565,8 @@ export function helpBody(colours: CodexColours): HTMLElement {
       },
       { label: 'Hazards', build: () => hazardsSection(colours) },
       { label: 'Rounds', build: roundsSection },
+      { label: 'House', build: houseSection },
+      { label: 'Constructions', build: plansSection },
     ]),
   );
   return body;
@@ -563,6 +602,7 @@ export function cardIndexBody(): HTMLElement {
       },
       { label: 'Parts', build: () => catalogSection(allPartEntries()) },
       { label: 'Relics', build: () => catalogSection(allRelicEntries()) },
+      { label: 'Constructions', build: plansSection },
       { label: 'PLONKS', build: () => catalogSection(allDiscEntries()) },
       {
         label: 'Motifs',
