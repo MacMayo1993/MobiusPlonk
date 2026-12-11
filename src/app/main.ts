@@ -1461,6 +1461,55 @@ function main(): void {
     );
   }
 
+  function projectResult(leaf: HTMLElement): void {
+    resultPage = leaf;
+    projectPage(
+      leaf,
+      stage.camera,
+      stage.renderer.domElement.clientWidth,
+      stage.renderer.domElement.clientHeight,
+    );
+  }
+
+  /** What the run's current round must hit, for its opening plate. */
+  function roundIntroFor(run: RunState): RoundIntro | null {
+    if (!run.stage) return null;
+    return {
+      round: run.stage,
+      target: stageQuota(
+        roundInfo(run.round, run.seed).quota,
+        run.round,
+        run.stage,
+        run.extraSockets,
+      ),
+      drops: run.dropsLeft,
+      objective: isHardClosing(run) ? `Light ${HARD_CLOSING_COLUMNS} columns, either end` : null,
+    };
+  }
+
+  /** Round 1's plate, on its own leaf once the level banner clears. */
+  function showRoundIntro(intro: RoundIntro): void {
+    let timer = 0;
+    const opened = roundIntroPage(intro, () => modal.close());
+    app.classList.add('is-reading-result');
+    const modal = modals.open({
+      title: `Round ${intro.round}`,
+      body: opened.page,
+      fullPage: true,
+      className: 'modal-round-clear',
+      onClose: () => {
+        window.clearTimeout(timer);
+        resultPage = null;
+        app.classList.remove('is-reading-result');
+        stage.focusResultPage(false);
+      },
+    });
+    projectResult(opened.page);
+    stage.focusResultPage(true);
+    opened.begin.focus({ preventScroll: true });
+    timer = window.setTimeout(() => modal.close(), ROUND_INTRO_MS);
+  }
+
   function showRoundClear(
     level: number,
     round: number,
@@ -1470,21 +1519,12 @@ function main(): void {
   ): Promise<void> {
     return new Promise((resolve) => {
       let introTimer = 0;
-      const project = (leaf: HTMLElement): void => {
-        resultPage = leaf;
-        projectPage(
-          leaf,
-          stage.camera,
-          stage.renderer.domElement.clientWidth,
-          stage.renderer.domElement.clientHeight,
-        );
-      };
       // The next round's plate replaces this leaf in the same dialog, so the camera stays
       // on the page instead of easing out and back in between the two.
       const openIntro = (round: RoundIntro): void => {
         const opened = roundIntroPage(round, () => modal.close());
         page.replaceWith(opened.page);
-        project(opened.page);
+        projectResult(opened.page);
         opened.begin.focus({ preventScroll: true });
         introTimer = window.setTimeout(() => modal.close(), ROUND_INTRO_MS);
       };
@@ -1516,7 +1556,7 @@ function main(): void {
           resolve();
         },
       });
-      project(page);
+      projectResult(page);
       stage.focusResultPage(true);
       const buttonTimer = window.setTimeout(
         () => {
@@ -1607,17 +1647,7 @@ function main(): void {
       sound.cue(outcome === 'won' ? 'win' : 'clear');
       const nextLabel =
         outcome === 'cleared' ? 'Board setup' : outcome === 'won' ? 'Run results' : 'Next round';
-      const intro: RoundIntro | null =
-        outcome === 'stage' && after.stage
-          ? {
-              round: after.stage,
-              target: stageQuota(info.quota, after.round, after.stage, after.extraSockets),
-              drops: after.dropsLeft,
-              objective: isHardClosing(after)
-                ? `Light ${HARD_CLOSING_COLUMNS} columns, either end`
-                : null,
-            }
-          : null;
+      const intro = outcome === 'stage' ? roundIntroFor(after) : null;
       await showRoundClear(cleared.round, cleared.stage ?? 1, points, nextLabel, intro);
       if (token !== generation) return;
       busy = false;
@@ -2538,34 +2568,45 @@ function main(): void {
     sound.cue('round');
     status = '';
     render();
+    const opening = shown;
+    const owner = generation;
     const planted = hazardList(shown.hazards);
     const brief = activeCatcherRule(shown)?.summary ?? info.brief;
-    void announcer.banner({
-      number: info.endless
-        ? `E${info.number - ROUNDS.length}`
-        : String(info.number).padStart(2, '0'),
-      kicker: `${info.boss ? 'Boss round · ' : ''}${info.endless ? 'Endless' : `Round ${info.number} of ${ROUNDS.length}`}`,
-      title: info.name,
-      detail: shown.stage
-        ? `Stage ${shown.stage}/3 · ${STAGES[shown.stage].name} · Quota ${score(stageQuota(info.quota, info.number, shown.stage, shown.extraSockets))}`
-        : info.rule || info.boss
-          ? brief
-          : `Quota ${score(info.quota)}`,
-      note: [
-        shown.extraSockets && shown.stage
-          ? `Mint load ×${mintQuotaFactor(shown.extraSockets).toFixed(2)}`
-          : '',
-        shown.stage && (info.rule || info.boss) ? brief : '',
-        shown.hardClosing && shown.round === ROUNDS.length
-          ? `Closing · Light ${HARD_CLOSING_COLUMNS} columns`
-          : '',
-        planted ? `Hazards: ${planted}` : '',
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      tone: 'round',
-      duration: 2300,
-    });
+    void announcer
+      .banner({
+        number: info.endless
+          ? `E${info.number - ROUNDS.length}`
+          : String(info.number).padStart(2, '0'),
+        kicker: `${info.boss ? 'Boss round · ' : ''}${info.endless ? 'Endless' : `Round ${info.number} of ${ROUNDS.length}`}`,
+        title: info.name,
+        detail: shown.stage
+          ? `Stage ${shown.stage}/3 · ${STAGES[shown.stage].name} · Quota ${score(stageQuota(info.quota, info.number, shown.stage, shown.extraSockets))}`
+          : info.rule || info.boss
+            ? brief
+            : `Quota ${score(info.quota)}`,
+        note: [
+          shown.extraSockets && shown.stage
+            ? `Mint load ×${mintQuotaFactor(shown.extraSockets).toFixed(2)}`
+            : '',
+          shown.stage && (info.rule || info.boss) ? brief : '',
+          shown.hardClosing && shown.round === ROUNDS.length
+            ? `Closing · Light ${HARD_CLOSING_COLUMNS} columns`
+            : '',
+          planted ? `Hazards: ${planted}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        tone: 'round',
+        duration: 2300,
+      })
+      .then(() => {
+        // Round 1 opens on its plate once the level banner clears, unless something else
+        // (the Field Guide, a menu) has taken the screen or the run has moved on.
+        if (generation !== owner || shown !== opening || mode !== 'game' || modals.isOpen()) return;
+        if (opening.phase !== 'aiming' || opening.stage !== 1 || opening.dropIndex !== 0) return;
+        const intro = roundIntroFor(opening);
+        if (intro) showRoundIntro(intro);
+      });
     revealHazards();
   }
 

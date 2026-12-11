@@ -1334,4 +1334,6 @@ equilateral triangle (yellow). Earlier steps print already inked, and only the n
 The only text is what must be hit: the target and the drops, plus Hard Closing's columns on
 its last round, which replaces the old toast. The leaf is at 0.78 opacity so the board shows
 through. A tap opens the round, or it opens by itself after 2.6 s. Reduced motion prints the
-figure finished. Round 1 still opens with the level banner. Outcomes are unchanged.
+figure finished. Round 1 gets its plate too, on its own leaf once the level banner clears (only
+at the start of a level, and not while the Field Guide or another dialog is open). Outcomes are
+unchanged.
