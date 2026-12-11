@@ -23,7 +23,7 @@ import { createPlayback } from './playback.ts';
 import { chipTrailColour, FUSION_LIGHT, NEGA_FINISH, PURPLE_FINISH } from './palette.ts';
 import { crossingFinish, trackFinish } from './finishes.ts';
 
-const drop = simulateDrop({ cabinet, placements: new Map(), x: 90, discs: 2, seed: 3 });
+const drop = simulateDrop({ cabinet, placements: new Map(), x: 90, discs: 2, seed: 16 });
 const bins = drop.ledger.filter((e) => e.kind === 'bin');
 function scene() {
   let shown: readonly DiscState[] = [];
@@ -316,7 +316,7 @@ describe('Contract settlement survives playback interruptions', () => {
 it('offsets both fusion parents and braids only the survivor through its first three bounces', () => {
   const result = simulateDrop({
     cabinet,
-    seed: 3,
+    seed: 9,
     placements: new Map(),
     x: 300,
     crit: true,

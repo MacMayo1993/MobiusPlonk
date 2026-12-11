@@ -615,3 +615,20 @@
   inset: -11px -4px -13px;
   border-radius: 14px;
 }
+
+.save-warning {
+  position: fixed;
+  z-index: 10000;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  min-height: 44px;
+  padding: 6px 12px;
+  background: #76291e;
+  color: var(--chrome-paper-2);
+  font: 700 1rem var(--display);
+  border: 2px solid var(--chrome-brass-hi);
+  border-radius: 6px;
+  cursor: pointer;
+}

@@ -113,7 +113,7 @@ describe('board relics', () => {
 
   it('Return Trip counts a Seam Twin copy from its own spawn, not its inherited crossing', () => {
     const drop = runDrop({
-      seed: 18,
+      seed: 8,
       x: chuteX(STARTER_CABINET, 0),
       special: 'seamTwin',
       relics: ['returnTrip'],

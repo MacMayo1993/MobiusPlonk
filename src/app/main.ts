@@ -280,7 +280,19 @@ function main(): void {
   const boot = readCabinetEntry();
   // Title and recovery must not re-stamp saves or bank outstanding rewards.
   const mint = createMintController(randomU32, false);
-  const controller = createController(mint, false);
+  const saveWarning = button('Unsaved · Retry', 'save-warning', () => {
+    if (!controller.retrySave()) announcer.toast('Still unsaved. Keep this tab open.');
+  });
+  saveWarning.hidden = true;
+  saveWarning.setAttribute('aria-live', 'polite');
+  saveWarning.setAttribute('aria-label', 'Contract unsaved. Retry saving.');
+  document.body.append(saveWarning);
+  let saveTimer: number | undefined;
+  const controller = createController(mint, false, (pending) => {
+    saveWarning.hidden = !pending;
+    window.clearTimeout(saveTimer);
+    if (pending) saveTimer = window.setTimeout(() => controller.retrySave(), 3000);
+  });
   const cabinetId = boot === 'contract' ? controller.savedRun()?.cabinetId : mint.state().cabinetId;
   const cabinet = cabinetById(cabinetId ?? '') ?? STARTER_CABINET;
   const pegs = buildPegs(cabinet);
@@ -2344,6 +2356,10 @@ function main(): void {
 
   function switchBoard(entry: CabinetEntry, nextCabinet: string): boolean {
     if (cabinet.id === nextCabinet) return false;
+    if (!controller.retrySave()) {
+      announcer.toast('Save your Contract before switching boards.');
+      return true;
+    }
     if (!reloadCabinet(entry))
       announcer.toast('Could not switch boards. Enable session storage and try again.');
     return true;
@@ -3712,6 +3728,7 @@ function main(): void {
     }
   });
   document.addEventListener('visibilitychange', () => {
+    controller.retrySave();
     if (document.hidden) haptics.stop();
     if (document.hidden && mode === 'game' && !modals.isOpen()) openPause();
     if (mode === 'mint') {
@@ -3720,6 +3737,7 @@ function main(): void {
     }
   });
   window.addEventListener('pagehide', () => {
+    controller.retrySave();
     haptics.stop();
     if (mode === 'mint') markSeen();
   });

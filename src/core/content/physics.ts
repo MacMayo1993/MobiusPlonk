@@ -26,6 +26,8 @@ export const PHYSICS = {
   stallKickUp: 80,
   /** How far inside the opposite rail a crossing disc re-enters. */
   seamInset: 3,
+  /** Minimum speed off a rail once a chip has exhausted its flips. */
+  reboundSpeed: 190,
   /** How far past a bin row's edge a disc must travel to land. */
   landingDepth: 12,
   twin: { offsetX: 16, offsetY: 8, reflect: 0.85, jitter: 60, speed: 130 },

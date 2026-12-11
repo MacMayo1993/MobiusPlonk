@@ -3654,7 +3654,7 @@ body[data-phase='workshop'] .bin-label {
   display: block;
   width: 100%;
   height: 100%;
-  transform: scale(1.25);
+  transform: scale(1.0625);
 }
 
 .meter[data-zone='crit'] .meter-marker {

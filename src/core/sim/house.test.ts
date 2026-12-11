@@ -85,7 +85,7 @@ describe('stacking house hazards', () => {
     expect(hits.slice(2).every((e) => 'ops' in e && !e.ops.length)).toBe(true);
   });
   it('holds the third distinct visitor and actually releases that chip one second later', () => {
-    const d = run(new Map([[2, 'crowdGate']]), 4, { x: pegs[2]!.x, discs: 5, launchSpacing: 0 });
+    const d = run(new Map([[2, 'crowdGate']]), 367, { x: pegs[2]!.x, discs: 5, launchSpacing: 0 });
     const events = d.ledger.filter((e) => e.kind === 'house');
     const hold = events.find((e) => e.action === 'hold')!,
       release = events.find((e) => e.action === 'release')!;

@@ -217,7 +217,7 @@ function rulesSection(): HTMLElement {
   );
   item(
     'Flip loops',
-    `After ${RESOLUTION.rapidFlipCount} flips in ${RESOLUTION.rapidFlipSeconds} seconds or ${RESOLUTION.maxFlipsPerDisc} total, that PLONK glides to its catcher. Rail crossings and Inverter Gate flips both count. The last flip and the catcher pay normally.`,
+    `After ${RESOLUTION.rapidFlipCount} flips in ${RESOLUTION.rapidFlipSeconds} seconds or ${RESOLUTION.maxFlipsPerDisc} total, the PLONK keeps its face and bounces off the rails. Gates count toward the limit. Pegs still score.`,
   );
   item(
     'Workshop',

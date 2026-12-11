@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPegs, chuteX, STARTER_CABINET, type Peg } from '../cabinet.ts';
+import { buildPegs, chuteX, pegContactDistance, STARTER_CABINET, type Peg } from '../cabinet.ts';
 import type { HazardId } from '../content/hazards.ts';
 import { HAZARDS } from '../content/hazards.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
@@ -105,7 +105,7 @@ describe('Black Hole', () => {
 
   it('speeds up a ranked orbit and lets a PLONKed hole catch the same returning disc again', () => {
     const simulate = (rank: number) =>
-      simulateDrop({ cabinet, placements, seed: 40, x: hole.x, ranks: [{ pegId: hole.id, rank }] });
+      simulateDrop({ cabinet, placements, seed: 23, x: hole.x, ranks: [{ pegId: hole.id, rank }] });
     const distanceTurned = (result: DropResult) => {
       const tick = events(result, 'contact').find((e) => e.pegId === hole.id)!.tick;
       const t = result.tracks[0]!;
@@ -139,7 +139,7 @@ describe('Black Hole', () => {
       expect(flings[0]!.tick - contacts[0]!.tick).toBe(orbitTicks);
       // On the orbit, the disc keeps its distance from the hole.
       const track = r.tracks[0]!;
-      const radius = cabinet.discRadius + cabinet.pegRadius + PHYSICS.separationSlop;
+      const radius = pegContactDistance(cabinet) + PHYSICS.separationSlop;
       for (let t = contacts[0]!.tick; t < flings[0]!.tick; t++) {
         const i = t - track.startTick;
         const d = Math.sqrt((track.xs[i]! - hole.x) ** 2 + (track.ys[i]! - hole.y) ** 2);
@@ -203,7 +203,7 @@ describe('hazards', () => {
       placements: new Map(),
       hazards: new Map([[peg.id, 'rift']]),
       x: peg.x,
-      seed: 2,
+      seed: 1,
       discs: 2,
     });
     const [capture] = events(r, 'eject');
@@ -240,7 +240,7 @@ describe('hazards', () => {
       placements: new Map([[pegAt(2, 5).id, 'splitterPrism']]),
       hazards: new Map([[peg.id, 'rift']]),
       x: peg.x,
-      seed: 0,
+      seed: 2,
     });
     const twin = r.tracks[1]!;
     const parent = r.tracks[0]!.negadisc!.at(-1)!;

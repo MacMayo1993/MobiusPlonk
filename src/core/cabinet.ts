@@ -128,7 +128,8 @@ export const STARTER_CABINET: Cabinet = {
   launchY: 88,
   binTop: 714,
   binBottom: 778,
-  discRadius: 13.5,
+  // The former visible radius was 24.375. Use the same rim for drawing and collisions.
+  discRadius: 24.375 * 0.85,
   pegRadius: 11.5,
   chutes: 6,
   rows: starterPegRows(),
@@ -173,6 +174,7 @@ export const EARLY_LEGACY_STARTER_CABINET: Cabinet = {
 export const PROTOTYPE_CABINET: Cabinet = {
   ...STARTER_CABINET,
   id: 'prototype',
+  discRadius: 13.5,
   bins: PROTOTYPE_BINS,
   height: 680,
   launchY: 96,
@@ -186,6 +188,22 @@ export const PROTOTYPE_CABINET: Cabinet = {
     { row: 2, col: 4, part: 'furnace' },
   ],
 };
+
+/** The glass lip compresses on impact. The solid contact is the centreline of its torus. */
+export function pegCapRadius(cabinet: Cabinet): number {
+  return cabinet.pegRadius - 2;
+}
+
+export function pegRingRadius(cabinet: Cabinet): number {
+  return pegCapRadius(cabinet) * 0.74;
+}
+
+export function pegContactDistance(cabinet: Cabinet): number {
+  if (cabinet.id === 'prototype') return cabinet.discRadius + cabinet.pegRadius;
+  // At the tightest stagger (32.5 across, 55 down) the half-gap is 31.94.
+  // Let a Heavy Coin compress the ring further so separation slop cannot plug the gap.
+  return Math.min(31, cabinet.discRadius + pegRingRadius(cabinet));
+}
 
 /** Peg positions, centred horizontally in the cabinet. */
 export function buildPegs(cabinet: Cabinet): Peg[] {

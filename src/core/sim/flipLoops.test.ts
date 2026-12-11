@@ -25,26 +25,25 @@ function checkReleases(drop: DropResult) {
         cue.tick - sixth.tick <= PHYSICS.tickHz * RESOLUTION.rapidFlipSeconds,
     ).toBe(true);
     expect(events.filter((e) => e.kind === 'loopRelease')).toHaveLength(1);
-    expect(events.some((e) => e.kind === 'contact' && e.tick > cue.tick)).toBe(false);
     const bins = events.filter((e) => e.kind === 'bin');
     expect(bins).toHaveLength(1);
     expect(bins[0]).toMatchObject({ face: cue.face, row: cue.face === 0 ? 'bottom' : 'top' });
     expect(bins[0]!.tick).toBeGreaterThan(cue.tick);
     const track = drop.tracks.find((t) => t.discId === cue.discId)!;
     const start = cue.tick - track.startTick;
-    expect(track.xs.slice(start).every((x) => x === track.xs[start])).toBe(true);
-    const sign = cue.face === 0 ? 1 : -1;
-    expect(track.ys.slice(start + 1).every((y, i) => sign * (y - track.ys[start + i]!) >= 0)).toBe(
+    const path = track.xs.slice(start);
+    expect(Math.max(...path) - Math.min(...path)).toBeGreaterThan(cabinet.discRadius);
+    expect(events.some((e) => e.kind === 'contact' && e.tick > cue.tick && e.ops.length > 0)).toBe(
       true,
     );
   }
   expect(drop.ledger.filter((e) => e.kind === 'settle')).toHaveLength(1);
   return releases;
 }
-describe('flip loop release', () => {
+describe('flip loop rebound', () => {
   it.each([
-    [17, 6],
-    [176, 12],
+    [3, 6],
+    [49, 12],
   ] as const)(
     'pays the last flip and makes a single catcher landing on Mint seed %i',
     (seed, expected) => {
@@ -61,7 +60,7 @@ describe('flip loop release', () => {
     },
   );
   it('counts in-place gate flips without manufacturing rail crossings', () => {
-    const base = auditRun(1000, 'mint');
+    const base = auditRun(7, 'mint');
     const placements = buildPegs(cabinet)
       .filter((p) => p.col === 0 || p.col === cabinet.rows[p.row]!.count - 1)
       .map((p) => ({ pegId: p.id, part: 'inverterGate' as const, rank: PLONK_RANK }));
@@ -78,7 +77,7 @@ describe('flip loop release', () => {
     expect(drop.stats.physicalCrossings).toBe(drop.ledger.filter((e) => e.kind === 'cross').length);
   });
 
-  it('keeps sibling chips in play when one releases', () => {
+  it('keeps sibling chips in play when one rebounds', () => {
     const run = {
       ...auditRun(1002, 'stack'),
       loadedDisc: 'seamTwin' as const,
