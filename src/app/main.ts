@@ -121,7 +121,13 @@ import { button, compactScore, el, money, score } from '../ui/dom.ts';
 import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
 import { fullscreenOnPlay } from '../ui/mobileFullscreen.ts';
-import { mintIntroBody, mountRunGuide, roundClearPage } from '../ui/runGuide.ts';
+import {
+  mintIntroBody,
+  mountRunGuide,
+  roundClearPage,
+  roundIntroPage,
+  type RoundIntro,
+} from '../ui/runGuide.ts';
 import { bookInk } from '../ui/narration.ts';
 import { walkthroughDrop, walkthroughPegs, walkthroughPractice } from './walkthroughDrop.ts';
 import type { LiveDemoScene } from './cardDemos.ts';
@@ -230,6 +236,8 @@ import { placementNote } from './placementNote.ts';
 /** A new game's special pegs: wait for the board, then one every step. */
 const PART_REVEAL_DELAY_MS = 1600;
 const PART_REVEAL_STEP_MS = 350;
+/** How long the next round's plate stays before the round opens by itself (a tap opens it sooner). */
+const ROUND_INTRO_MS = 2600;
 /**
  * A round's hazards arrive like a slot machine: one light per hazard runs over the open pegs in
  * random hazard colours, slows, and each locks onto the peg the house already planted (the
@@ -1458,14 +1466,34 @@ function main(): void {
     round: number,
     points: number,
     nextLabel: string,
+    intro: RoundIntro | null = null,
   ): Promise<void> {
     return new Promise((resolve) => {
+      let introTimer = 0;
+      const project = (leaf: HTMLElement): void => {
+        resultPage = leaf;
+        projectPage(
+          leaf,
+          stage.camera,
+          stage.renderer.domElement.clientWidth,
+          stage.renderer.domElement.clientHeight,
+        );
+      };
+      // The next round's plate replaces this leaf in the same dialog, so the camera stays
+      // on the page instead of easing out and back in between the two.
+      const openIntro = (round: RoundIntro): void => {
+        const opened = roundIntroPage(round, () => modal.close());
+        page.replaceWith(opened.page);
+        project(opened.page);
+        opened.begin.focus({ preventScroll: true });
+        introTimer = window.setTimeout(() => modal.close(), ROUND_INTRO_MS);
+      };
       const { page, next, buttons } = roundClearPage(
         level,
         round,
         points,
         nextLabel,
-        () => modal.close(),
+        () => (intro ? openIntro(intro) : modal.close()),
         () => {
           if (contributions)
             modals.open({ title: 'Scoring contributions', body: contributionsBody(contributions) });
@@ -1481,19 +1509,14 @@ function main(): void {
         className: 'modal-round-clear',
         onClose: () => {
           window.clearTimeout(buttonTimer);
+          window.clearTimeout(introTimer);
           resultPage = null;
           app.classList.remove('is-reading-result');
           stage.focusResultPage(false);
           resolve();
         },
       });
-      resultPage = page;
-      projectPage(
-        page,
-        stage.camera,
-        stage.renderer.domElement.clientWidth,
-        stage.renderer.domElement.clientHeight,
-      );
+      project(page);
       stage.focusResultPage(true);
       const buttonTimer = window.setTimeout(
         () => {
@@ -1584,7 +1607,18 @@ function main(): void {
       sound.cue(outcome === 'won' ? 'win' : 'clear');
       const nextLabel =
         outcome === 'cleared' ? 'Board setup' : outcome === 'won' ? 'Run results' : 'Next round';
-      await showRoundClear(cleared.round, cleared.stage ?? 1, points, nextLabel);
+      const intro: RoundIntro | null =
+        outcome === 'stage' && after.stage
+          ? {
+              round: after.stage,
+              target: stageQuota(info.quota, after.round, after.stage, after.extraSockets),
+              drops: after.dropsLeft,
+              objective: isHardClosing(after)
+                ? `Light ${HARD_CLOSING_COLUMNS} columns, either end`
+                : null,
+            }
+          : null;
+      await showRoundClear(cleared.round, cleared.stage ?? 1, points, nextLabel, intro);
       if (token !== generation) return;
       busy = false;
       playback.clearResting();
@@ -1594,10 +1628,6 @@ function main(): void {
       audited = null;
       tally = START_TALLY;
       const target = stageQuota(info.quota, after.round, after.stage, after.extraSockets);
-      if (isHardClosing(after))
-        announcer.toast(
-          `Hard Closing · Meet the goal and light ${HARD_CLOSING_COLUMNS} columns. Either end counts.`,
-        );
       status = `Stage ${after.stage}/3 · ${STAGES[after.stage].name} · ${score(target)} in ${after.dropsLeft} drops`;
       render();
       return;

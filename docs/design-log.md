@@ -1323,3 +1323,15 @@ In the same 256 seeds (30001–30256), the legendary-first bot swept Round 10 in
 board with all 72 sockets occupied at base rank, Galton and Escher swept 253 times on Standard
 and four times on Hard Closing. The pair still won 251 Hard Closings. This objective mainly
 changes pacing for very strong builds.
+
+## Each round opens on a Prop. I plate
+
+Rounds 2 and 3 of a level opened with only a status line. Now "Next round" on the
+completed page turns the same projected leaf into the next round's plate, so the camera stays
+on the page. The plate builds Euclid's Book I, Prop. I across the level in Byrne's inks:
+Round 1 is the circle on A (red), Round 2 adds the circle on B (blue), and Round 3 joins the
+equilateral triangle (yellow). Earlier steps print already inked, and only the new step draws.
+The only text is what must be hit: the target and the drops, plus Hard Closing's columns on
+its last round, which replaces the old toast. The leaf is at 0.78 opacity so the board shows
+through. A tap opens the round, or it opens by itself after 2.6 s. Reduced motion prints the
+figure finished. Round 1 still opens with the level banner. Outcomes are unchanged.
