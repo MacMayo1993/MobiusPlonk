@@ -17,7 +17,14 @@ import {
   interiorMaterial,
   steelMaterial,
 } from './materials.ts';
-import { chipTrailColour, FACE_GLOW, NEGA_FINISH, PALETTE } from './palette.ts';
+import {
+  chipTrailColour,
+  FACE_GLOW,
+  FUSION_LIGHT,
+  NEGA_FINISH,
+  PALETTE,
+  PURPLE_FINISH,
+} from './palette.ts';
 import {
   airPuffTexture,
   bandGrooveBumpTexture,
@@ -124,6 +131,7 @@ const LAMP = new THREE.Vector3(0, 0.5, -LOOP_DEPTH * (9 / 13)); // same share of
 const LINES_REST = 0.14;
 const INK = new THREE.Color(PALETTE.ink);
 const CHIP_LIGHT = [new THREE.Color(FACE_GLOW[0]), new THREE.Color(FACE_GLOW[1])] as const;
+const VIOLET_LIGHT = new THREE.Color(FUSION_LIGHT);
 const rideFace = (incoming: Face, progress: number): Face =>
   progress < 0.5 ? incoming : incoming === 0 ? 1 : 0;
 /** Ghosts are drawn larger than discs so they read from behind the board. */
@@ -804,7 +812,10 @@ export function createMobiusBand(
     }
     positionAttr.needsUpdate = true;
     colourAttr.needsUpdate = true;
-    const tint = CHIP_LIGHT[face];
+    const tint =
+      !ride.options.negadisc && ride.options.finish === PURPLE_FINISH
+        ? VIOLET_LIGHT
+        : CHIP_LIGHT[face];
     ghost.auraMaterial.color.copy(tint);
     ghost.shadowMaterial.color.copy(tint).lerp(INK, 0.7);
     ghost.light.color.copy(tint);

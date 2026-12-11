@@ -20,8 +20,8 @@ import {
 } from './dropTracks.ts';
 import { createFlights, LANE_STRIDE } from './flights.ts';
 import { createPlayback } from './playback.ts';
-import { NEGA_FINISH } from './palette.ts';
-import { trackFinish } from './finishes.ts';
+import { chipTrailColour, FUSION_LIGHT, NEGA_FINISH, PURPLE_FINISH } from './palette.ts';
+import { crossingFinish, trackFinish } from './finishes.ts';
 
 const drop = simulateDrop({ cabinet, placements: new Map(), x: 90, discs: 2, seed: 3 });
 const bins = drop.ledger.filter((e) => e.kind === 'bin');
@@ -334,15 +334,26 @@ it('offsets both fusion parents and braids only the survivor through its first t
     fusion: { otherId: 50 + birth.fusion!.otherId },
   });
   const tracks = prepareTracks(cabinet, result, undefined, 50);
+  const survivor = tracks.find((t) => t.id === 50 + birth.discId)!;
+  expect(trackFinish(survivor.track, birth.tick - 1)).not.toBe(PURPLE_FINISH);
+  expect(survivor.landing?.state.finish).toBe(PURPLE_FINISH);
+  const crossing = result.ledger
+    .filter((e) => e.kind === 'cross')
+    .find((e) => e.discId === birth.discId && e.tick > birth.tick)!;
+  expect(crossingFinish(crossing, survivor.track)).toBe(PURPLE_FINISH);
+  expect(crossingFinish({ ...crossing, negadisc: true }, survivor.track)).toBe(NEGA_FINISH);
+  expect(chipTrailColour(0, PURPLE_FINISH)).toBe(FUSION_LIGHT);
+  expect(chipTrailColour(1, PURPLE_FINISH)).toBe(FUSION_LIGHT);
   const states: DiscState[] = [];
   sampleTracks(tracks, birth.tick, states);
-  expect(states.find((s) => s.braided)?.id).toBe(50 + birth.discId);
+  expect(states.find((s) => s.braided)).toMatchObject({ id: survivor.id, finish: PURPLE_FINISH });
   const third = result.ledger.filter(
     (e) => e.kind === 'contact' && !e.passed && e.discId === birth.discId && e.tick > birth.tick,
   )[2]!;
   states.length = 0;
   sampleTracks(tracks, third.tick, states);
   expect(states.some((s) => s.braided)).toBe(false);
+  expect(states.find((s) => s.id === survivor.id)?.finish).toBe(PURPLE_FINISH);
 });
 
 describe('lead-in fall', () => {

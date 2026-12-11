@@ -1,6 +1,6 @@
 import { createScoreTrace, sampleTrace, scoreInk } from './scoreTrace.ts';
 import type { DiscTrack } from '../core/index.ts';
-import { specialFinish, type ChipFinish } from './finishes.ts';
+import { crossingFinish, type ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
 import {
   buildPegs,
@@ -26,6 +26,7 @@ import type { Popups } from './fx/popups.ts';
 import type { MobiusBand } from './mobiusBand.ts';
 import {
   FACE_GLOW,
+  FUSION_LIGHT,
   HAZARD_COLORS,
   METER_COLORS,
   mintTrailColour,
@@ -258,15 +259,12 @@ export function createDirector(options: DirectorOptions): Director {
     }
     const direction = event.from === 'left' ? -1 : 1;
     rig.rock(direction * (calm ? 0.032 : 0.068));
+    const finish = crossingFinish(event, options.trackOf(event.discId));
     if (calm) {
-      const duration = quietRide(
-        event,
-        event.special ? specialFinish(event.special, event.mark) : undefined,
-        () => {
-          discs.setHidden(event.discId, false);
-          if (event.twinId !== undefined) discs.setHidden(event.twinId, false);
-        },
-      );
+      const duration = quietRide(event, finish, () => {
+        discs.setHidden(event.discId, false);
+        if (event.twinId !== undefined) discs.setHidden(event.twinId, false);
+      });
       if (duration) {
         bandRides++;
         discs.setHidden(event.discId, true);
@@ -312,7 +310,7 @@ export function createDirector(options: DirectorOptions): Director {
         y: event.y,
         faceBefore: before,
         negadisc: event.negadisc === true,
-        ...(event.special ? { finish: specialFinish(event.special, event.mark) } : {}),
+        ...(finish !== undefined ? { finish } : {}),
         duration,
         onDone: () => {
           discs.setHidden(event.discId, false);
@@ -779,7 +777,7 @@ export function createDirector(options: DirectorOptions): Director {
           if (!prefs.reducedMotion) {
             drawPath(event.discId, event.tick - 32, event.tick, FACE_GLOW[birth.face], 0.09);
             drawPath(birth.otherId, event.tick - 32, event.tick, FACE_GLOW[flip(birth.face)], 0.09);
-            particles.ring(pos, zAxis, 0xb87cff, 0.36);
+            particles.ring(pos, zAxis, FUSION_LIGHT, 0.36);
           }
           popups.word(pos, 'Purple PLÖNK', 'popup-part', '#b87cff');
         } else if (

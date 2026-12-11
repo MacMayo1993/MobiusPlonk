@@ -178,7 +178,7 @@ export function mintTrailColour(finish: number | string | undefined): number | u
 }
 
 export function chipTrailColour(face: Face, finish: number | string | undefined): number {
-  if (finish === PURPLE_FINISH) return 0xb87cff;
+  if (finish === PURPLE_FINISH) return FUSION_LIGHT;
   return mintTrailColour(finish) ?? FACE_GLOW[face];
 }
 
@@ -196,18 +196,9 @@ export const NEGADISC_FINISH: ChipFinish = {
   solid: '#0b0b0e',
 };
 
-/**
- * A fused Purple PLONK (born when a blue and red PLONK collide under Violet Fusion): royal
- * amethyst enamel on both faces behind an antique gold bezel with a luminous violet rim glow.
- */
+/** The fused chip lights the board and the band in the same violet on either face. */
 export const PURPLE_FINISH = -3;
-export const PURPLE_DISC_FINISH: ChipFinish = {
-  metal: 0xd4ae62,
-  roughness: 0.24,
-  ring: ['#d6a6ff', '#a85cf5'],
-  glow: 0.55,
-  solid: '#6f3aa8',
-};
+export const FUSION_LIGHT = 0xb87cff;
 
 /**
  * The drop meter's zones. Red is a deep crimson, well apart from vermilion, which is a face.
