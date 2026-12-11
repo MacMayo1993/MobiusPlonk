@@ -6,6 +6,16 @@ two disagree.
 
 ## 2026-12-11
 
+### A one-row phone HUD; the score rides the quota fill
+
+On a phone the live equation (PLONKS × mult = payout) no longer has a row of its own. While a
+PLONK falls it takes the quota track's place in the stats row; between drops the quota is back.
+The row keeps one height either way, so the drop track still never moves under a thumb, and
+the top bar is about 44 px shorter. The quota readout rides the fill's edge: flush left with
+nothing scored, sliding right as the round's score grows, flush right at the quota. It is one
+readout now; the second copy drawn over the fill had slipped beside the first on phones and
+showed as a stray figure after the quota.
+
 ### The house's roll: one more hazard a round, revealed like a slot machine (rules 0.54.0)
 
 Every round after the first plants one more hazard than before: 0, 2, 2, 3, 3, 4, 4, 5, 5, 6,

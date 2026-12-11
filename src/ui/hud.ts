@@ -88,15 +88,14 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   const badge = el('span', 'rule-badge');
   badge.hidden = true;
 
-  // The quota as one compact track with its readout on it.
+  // The quota as one compact track. Its readout rides the fill's edge: at the left with nothing
+  // scored, sliding right as the round's score grows, flush right at the quota (chrome.css).
   const quotaText = el('span', 'hud-quota-text');
   quotaText.setAttribute('role', 'progressbar');
   quotaText.setAttribute('aria-valuemin', '0');
   const quotaFill = el('span', 'hud-quota-fill');
   const quotaInk = el('span', 'hud-quota-ink');
-  const quotaInkOn = el('span', 'hud-quota-ink is-on-fill');
-  quotaInkOn.setAttribute('aria-hidden', 'true');
-  quotaText.append(quotaFill, quotaInk, quotaInkOn);
+  quotaText.append(quotaFill, quotaInk);
   const cash = el('span', 'hud-stat hud-cash');
 
   const left = el('div', 'hud-left');
@@ -478,7 +477,6 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       }
       const readout = `${compactScore(model.roundScore)} / ${compactScore(model.quota)}`;
       quotaInk.textContent = readout;
-      quotaInkOn.textContent = readout;
       const filled = Math.min(1, model.roundScore / Math.max(1, model.quota));
       quotaText.style.setProperty('--fill', `${(filled * 100).toFixed(1)}%`);
       quotaText.setAttribute('aria-label', model.quotaLabel);
