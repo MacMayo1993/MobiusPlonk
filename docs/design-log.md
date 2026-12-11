@@ -4,6 +4,28 @@ Decisions that change or settle something in the design document
 ([GDD v0.1](Mobius_Plonk_Game_Design.pdf)). Newest first. The code follows this log where the
 two disagree.
 
+## 2026-12-11
+
+### The house's roll: one more hazard a round, revealed like a slot machine (rules 0.54.0)
+
+Every round after the first plants one more hazard than before: 0, 2, 2, 3, 3, 4, 4, 5, 5, 6,
+and 6 in each Endless round. Round 1 stays clean so the seam is learnt on an empty board. Where
+and what they are still come from the round's own stream, `('hazards', round)`, under the same
+limits: never in the first row or on a part, at most one Rift, Toll on an edge, Shutter on a
+catcher row. On a Customs House round the third hazard is drawn as usual beside the boss pair.
+
+When the round banner comes up, one light per hazard runs over the open pegs in random hazard
+colours, slows down, and the lights lock one by one onto the planted pegs (about 1 s for the
+first, then 0.32 s apart). The spin is presentation: its flicker uses effects randomness, the
+lock order is shuffled so the first stop gives nothing away, and the drop is always simulated
+against every planted hazard (launching locks any still spinning). Reduced motion skips the
+flicker and shows them together after the same pause. The Field Guide pauses the spin while it
+owns the board.
+
+Run bot, greedy, 100 runs, seed 1: wins 19% → 18%, median rounds cleared 4 → 4. Median drops
+fall from round 3 on (round 8: 123,884 → 64,956). The win rate moves within noise at this sample;
+the cost lands in the median drop, not yet in clears.
+
 ## 2026-12-09
 
 ### One free Peg Pack per workshop (rules 0.52.0)

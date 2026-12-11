@@ -74,9 +74,12 @@ export const HAZARD_IDS = Object.keys(HAZARDS) as HazardId[];
 
 /** How many hazards each round brings, and where they may go. */
 export const HAZARD_PLAN = {
-  /** By round; the first round has none, so the seam is learnt on a clean board. */
-  perRound: [0, 1, 1, 2, 2, 3, 3, 4, 4, 5],
-  endless: 5,
+  /**
+   * By round; the first round has none, so the seam is learnt on a clean board. Every later
+   * round carries one more than the old ramp (0, 1, 1, 2, 2, 3, 3, 4, 4, 5): the house's roll.
+   */
+  perRound: [0, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+  endless: 6,
   /** Hazards only go on empty pegs from this row down, never in the first row under the launch. */
   firstRow: 1,
   /** A Rift is the worst of them: at most this many a round. */
