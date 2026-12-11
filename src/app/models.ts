@@ -1,5 +1,10 @@
 import {
   BOSSES,
+  CATCHER_RULES,
+  catcherRule,
+  cabinetById,
+  isHardClosing,
+  HARD_CLOSING_COLUMNS,
   DISC_IDS,
   DISCS,
   buildPegs,
@@ -148,6 +153,19 @@ export function relicChips(relics: readonly RelicId[]): RelicChip[] {
   return relics.map((id) => ({ id, name: RELICS[id].name, summary: RELICS[id].summary }));
 }
 
+export function activeCatcherRule(run: RunState) {
+  if (run.workshop) return null;
+  const boss = roundInfo(run.round, run.seed).boss;
+  if (!boss) return null;
+  const count = cabinetById(run.cabinetId)!.rows.reduce((n, row) => n + row.count, 0);
+  const rule = catcherRule(
+    boss,
+    run.placements.length === count,
+    run.hazards.map((h) => h.hazard),
+  );
+  return rule && CATCHER_RULES[rule];
+}
+
 /**
  * The round rule badge. `audited` is null outside a drop; `dropIndex` is the drop the badge is
  * about (the Pendulum leans a different way each drop), absent in the workshop.
@@ -157,10 +175,18 @@ export function ruleBadge(
   seed: number,
   audited: boolean | null,
   dropIndex?: number,
+  run?: RunState,
 ): RuleBadge | null {
   const { rule, boss } = roundInfo(round, seed);
   if (boss && boss !== 'auditor') {
     const def = BOSSES[boss];
+    const alternate = run && activeCatcherRule(run);
+    if (alternate)
+      return {
+        label: alternate.label,
+        detail: def.name + ' · ' + alternate.summary,
+        state: 'warn',
+      };
     // The lean's direction leads, so a narrow badge that truncates still says which way.
     const lean =
       dropIndex === undefined ? null : dropIndex % 2 === 0 ? '← Leans left' : 'Leans right →';
@@ -259,9 +285,10 @@ export function hudModel({
     quota: stageQuota(info.quota, run.round, run.stage, run.extraSockets),
     quotaLabel: 'Quota',
     dropsLeft: run.dropsLeft,
-    dropsTotal: dropsForRound(run.relics, run.stage),
+    dropsTotal: dropsForRound(run.relics, run.stage, run.relicRanks?.extraToken),
     ...hudCounters(run, tally, nega, liveTaxMilli),
-    rule: ruleBadge(run.round, run.seed, audited, run.dropIndex),
+    rule: ruleBadge(run.round, run.seed, audited, run.dropIndex, run),
+    ...(isHardClosing(run) && { closingColumns: run.closingColumns ?? [] }),
     relics: relicChips(run.relics),
     speed,
     status,
@@ -619,7 +646,9 @@ export function workshopModel(
         : null,
     ownedCards: run.relics.length,
     gallerySlots: galleryCapacity(run.cardStamps),
-    heading: next.endless ? next.name : `Level ${w.nextRound} - ${next.name}`,
+    heading: next.endless
+      ? next.name
+      : `Level ${w.nextRound} - ${next.name}${run.hardClosing && w.nextRound === ROUNDS.length ? ' · Hard Closing' : ''}`,
     brief: ([1, 2, 3] as const)
       .map(
         (stage) =>
@@ -657,7 +686,11 @@ const BOSS_HINTS: Record<Exclude<BossId, 'auditor'>, string> = {
 
 /** One tip for a lost Contract, chosen from how it went. */
 export function hintFor(run: RunState): string {
+  if (isHardClosing(run) && (run.closingColumns?.length ?? 0) < HARD_CLOSING_COLUMNS)
+    return 'Land in different columns from either end. A crit launches extra chips.';
+  const alternate = activeCatcherRule(run);
   const info = roundInfo(run.round, run.seed);
+  if (alternate) return info.name + ' · ' + alternate.summary;
   if (info.boss && info.boss !== 'auditor') return BOSS_HINTS[info.boss];
   const crossingRate = run.stats.drops > 0 ? run.stats.crossings / run.stats.drops : 0;
   if (info.rule === 'parityAudit' && crossingRate < 1) {
@@ -688,7 +721,8 @@ export function endModel(run: RunState): EndModel {
   if (run.phase === 'won') {
     return {
       won: true,
-      headline: 'Victory',
+      hardClosing: !!run.hardClosing,
+      headline: run.hardClosing ? 'Hard Closing cleared' : 'Victory',
       detail: `Contract cleared in ${run.stats.drops} ${run.stats.drops === 1 ? 'drop' : 'drops'}.`,
       stats,
       hint: null,
@@ -701,10 +735,13 @@ export function endModel(run: RunState): EndModel {
   stats.push({ label: 'Final quota', value: `${score(run.roundScore)} / ${score(quota)}` });
   return {
     won: false,
+    hardClosing: !!run.hardClosing,
     headline: 'Run over',
     detail: [
       round,
       run.stage && STAGES[run.stage].name,
+      isHardClosing(run) &&
+        `${Math.min(run.closingColumns?.length ?? 0, HARD_CLOSING_COLUMNS)} of ${HARD_CLOSING_COLUMNS} columns lit`,
       shortfall > 0 && `${score(shortfall)} short of quota`,
     ]
       .filter(Boolean)

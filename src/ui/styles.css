@@ -8086,25 +8086,6 @@ body[data-phase='mint'] .bin-label {
   transform: none !important;
 }
 
-.contract-btn-secondary {
-  min-height: 44px;
-  border-radius: 999px;
-  font-family: var(--mono);
-  font-size: 0.76rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #fffaf0;
-  background: rgb(216 212 202 / 0.16);
-  border: 1px solid rgb(246 242 234 / 0.44);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.85);
-}
-
-.contract-btn-secondary:hover:not(:disabled) {
-  background: rgb(236 232 222 / 0.28);
-  border-color: rgb(255 252 246 / 0.72);
-}
-
 /* Back from an absence. */
 /* While You Were Away — unified Common frosted glass + glowing cutout brass window */
 .modal-scrim.modal-away {
@@ -12763,4 +12744,31 @@ button.ws-upg-art {
 .menu-recovery:focus-visible {
   outline: 2px solid #edcc98;
   outline-offset: 3px;
+}
+
+.hud-closing {
+  text-align: center;
+  color: #292119;
+  font: 650 0.9rem/1.1 var(--display);
+  font-variant: small-caps;
+  letter-spacing: 0.045em;
+}
+.hud-closing.is-lit {
+  color: #17502e;
+}
+.bin-label.closing-column::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + 0.2em);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0.65em;
+  height: 0.65em;
+  border-radius: 50%;
+  border: 1px solid #f6d899;
+  background: #231f19;
+}
+.bin-label.closing-column.column-lit::after {
+  background: #fff5c1;
+  box-shadow: 0 0 4px 2px #e8ac45;
 }

@@ -154,3 +154,33 @@ describe('boss rules', () => {
     expect(firstRail(-1)).toBeGreaterThan(firstRail(1) + 10);
   });
 });
+
+describe('bosses on a board with every socket occupied', () => {
+  const placements = new Map(pegs.map((p) => [p.id, 'mint' as const]));
+  const landing = (boss: BossId | null, seed: number) => {
+    const result = simulateDrop({ cabinet, placements, x: 100, seed, boss });
+    expect(result.spent).toEqual([]);
+    return result.ledger.find((e) => e.kind === 'bin')!;
+  };
+  it('charges outer slots at Customs and drains each landing under Double Drain', () => {
+    const outer = landing(null, 2);
+    const inside = landing(null, 7);
+    expect(outer.bin).toBe(0);
+    expect(inside.bin).toBe(2);
+    expect(landing('customsHouse', 2).ops).toEqual([
+      ...outer.ops,
+      { kind: 'mulMult', factorMilli: 500 },
+    ]);
+    expect(landing('customsHouse', 7).ops).toEqual(inside.ops);
+    expect(landing('leechKing', 7).ops).toEqual([
+      ...inside.ops,
+      { kind: 'mulMult', factorMilli: 800 },
+    ]);
+    expect(placements.size).toBe(pegs.length);
+  });
+  it('halves only the multiplier bonus on direct Dull Steel landings', () => {
+    expect(landing(null, 2).ops[0]).toEqual({ kind: 'mulMult', factorMilli: 1500 });
+    expect(landing('blank', 2).ops[0]).toEqual({ kind: 'mulMult', factorMilli: 1250 });
+    expect(landing('blank', 7).ops).toEqual(landing(null, 7).ops);
+  });
+});

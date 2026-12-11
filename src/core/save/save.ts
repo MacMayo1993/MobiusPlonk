@@ -8,6 +8,7 @@ import { migrateLegacyCardRanks } from './cardRanks.ts';
 
 import { buildPegs } from '../cabinet.ts';
 import { savedCabinet } from './cabinet.ts';
+import { ROUNDS } from '../content/contract.ts';
 import { DISCS } from '../content/discs.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
@@ -264,6 +265,17 @@ export function decodeRun(text: string): RunState | null {
     return null;
   if (!newFieldsOk(run)) return null;
   if (run.stage !== undefined && run.stage !== 1 && run.stage !== 2 && run.stage !== 3) return null;
+  if (run.hardClosing !== undefined && run.hardClosing !== true) return null;
+  if (
+    run.closingColumns !== undefined &&
+    (!run.hardClosing ||
+      run.round !== ROUNDS.length ||
+      run.stage !== 3 ||
+      !Array.isArray(run.closingColumns) ||
+      !run.closingColumns.every((bin: unknown) => isCount(bin) && bin < cabinet.bins.length) ||
+      new Set(run.closingColumns).size !== run.closingColumns.length)
+  )
+    return null;
   if (run.extraSockets !== undefined && (!isCount(run.extraSockets) || run.extraSockets > pegCount))
     return null;
   if (

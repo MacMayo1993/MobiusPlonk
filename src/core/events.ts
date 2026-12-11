@@ -304,6 +304,8 @@ export interface DropStats {
 }
 
 export interface DropResult {
+  /** Hard Closing progress after this drop, including earlier catcher visits. */
+  readonly closingColumns?: readonly number[];
   /** Galton's running center count, including this drop's landings. */
   readonly galtonCenterChips?: number;
   readonly memory: BoardMemory;

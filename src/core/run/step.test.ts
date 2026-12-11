@@ -891,3 +891,66 @@ describe('rearranging the gallery', () => {
     }
   });
 });
+
+describe('Hard Closing', () => {
+  const final: RunState = {
+    ...startContract(13),
+    hardClosing: true,
+    round: 10,
+    roundsCleared: 9,
+    stage: 3,
+    dropsLeft: 3,
+    dropIndex: 2,
+    roundScore: 100000,
+  };
+
+  it('keeps a banked score in play until the fifth column and saves progress between drops', () => {
+    const first = step(final, plain(final));
+    expect(first.outcome).toBe('continue');
+    expect(first.state.closingColumns).toEqual([5]);
+    expect(decodeRun(encodeRun(first.state))).toEqual(first.state);
+    const repeat = { ...final, closingColumns: [5], dropsLeft: 1 };
+    const loss = step(repeat, plain(repeat));
+    expect(loss.state.closingColumns).toEqual([5]);
+    expect(loss.outcome).toBe('lost');
+    expect(loss.seals).toBeUndefined();
+    const last = { ...final, closingColumns: [0, 1, 2, 3], dropsLeft: 1 };
+    const win = step(last, plain(last));
+    expect(win.outcome).toBe('won');
+    expect(win.seals).toBe(sealsForRound(10));
+    expect(win.state.closingColumns).toEqual([0, 1, 2, 3, 5]);
+    const next = run(win.state, { type: 'continueEndless' }, { type: 'leaveWorkshop' });
+    expect(next.round).toBe(11);
+    expect(next.closingColumns).toBeUndefined();
+    expect(decodeRun(encodeRun(next))).toEqual(next);
+  });
+
+  it('requires points too, and leaves Standard, earlier stages and Endless score-only', () => {
+    const short = { ...final, roundScore: 0, closingColumns: [0, 1, 2, 3, 4], dropsLeft: 1 };
+    expect(step(short, plain(short)).outcome).toBe('lost');
+    const standard = { ...final };
+    delete standard.hardClosing;
+    expect(step(standard, plain(standard)).outcome).toBe('won');
+    const gala = { ...final, stage: 2 as const };
+    const next = step(gala, plain(gala)).state;
+    expect(next.stage).toBe(3);
+    expect(next.closingColumns).toBeUndefined();
+    for (const round of [5, 11]) {
+      const other = {
+        ...final,
+        round,
+        roundsCleared: round - 1,
+        won: round > 10,
+        roundScore: 999999,
+      };
+      expect(step(other, plain(other)).outcome).toBe('cleared');
+    }
+  });
+
+  it('rejects duplicate, off-board and out-of-stage columns in saves', () => {
+    for (const closingColumns of [[1, 1], [-1], [6], [0.5]]) {
+      expect(decodeRun(encodeRun({ ...final, closingColumns }))).toBeNull();
+    }
+    expect(decodeRun(encodeRun({ ...final, stage: 2, closingColumns: [1] }))).toBeNull();
+  });
+});

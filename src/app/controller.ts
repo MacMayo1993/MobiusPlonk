@@ -23,7 +23,7 @@ export interface Controller {
   /** The committed run (ahead of the screen while a drop plays back). */
   run(): RunState | null;
   savedRun(): RunState | null;
-  start(seed: number, pick?: InventionPick): RunState;
+  start(seed: number, pick?: InventionPick, hardClosing?: boolean): RunState;
   deliver(pick: InventionPick): RunState;
   /** Continue the saved Contract, if there is one this version can read. */
   resume(): RunState | null;
@@ -112,7 +112,7 @@ export function createController(
       const text = readText(SAVE_KEY);
       deposit(decodeRewardEarned(text, 'sealsEarned'), decodeRewardEarned(text, 'mintBrassEarned'));
     },
-    start(seed, pick) {
+    start(seed, pick, hardClosing = false) {
       refresh();
       // Older versions could bank a clear whose Contract write failed. A fresh run earns
       // from the already-paid total, even if that older Contract save is behind.
@@ -120,7 +120,8 @@ export function createController(
       legacyBrass = Math.max(legacyBrass, mint.state().contractBrass);
       const error = mint.refresh();
       if (error) throw new Error(error);
-      const run = startWithInvention(seed, mint.state(), pick);
+      const base = startWithInvention(seed, mint.state(), pick);
+      const run: RunState = hardClosing ? { ...base, hardClosing: true } : base;
       if (pick) {
         const text = encodeRun(run, legacyBrass, earned);
         if (!mint.issueInvention(text, savedText, pick.source, true))

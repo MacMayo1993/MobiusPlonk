@@ -70,6 +70,42 @@ describe('candidateSockets', () => {
 });
 
 describe('hudModel', () => {
+  it('shows the column goal only during Hard Closing, including a loss above quota', () => {
+    const run: RunState = {
+      ...startContract(13),
+      hardClosing: true,
+      round: 10,
+      stage: 3,
+      closingColumns: [0, 2, 4],
+      roundScore: 60000,
+    };
+    const inputs = { run, tally: null, audited: null, speed: 1, status: '' };
+    expect(hudModel(inputs).closingColumns).toEqual([0, 2, 4]);
+    expect(hudModel({ ...inputs, run: { ...run, stage: 2 } }).closingColumns).toBeUndefined();
+    expect(hudModel({ ...inputs, run: startContract(13) }).closingColumns).toBeUndefined();
+    const lost = endModel({ ...run, phase: 'lost' });
+    expect(lost.detail).toContain('3 of 5 columns lit');
+    expect(lost.detail).not.toContain('short of quota');
+    expect(lost.hint).toContain('either end');
+  });
+
+  it('explains the active boss rule when a full board prevents the normal hazard', () => {
+    const seed = seedWithBoss('customsHouse');
+    const run: RunState = {
+      ...startContract(seed),
+      round: 5,
+      placements: buildPegs(STARTER_CABINET).map((p) => ({ pegId: p.id, part: 'mint' })),
+    };
+    expect(ruleBadge(5, seed, null, 0, run)?.detail).toContain('halves Mult');
+    expect(
+      ruleBadge(5, seed, null, 0, {
+        ...run,
+        placements: [],
+        hazards: [{ pegId: 0, hazard: 'toll' }],
+      })?.detail,
+    ).toContain('tolled rail');
+  });
+
   it('explains the moving total using the bank and the actual credit or debit', () => {
     const run = { ...startContract(1), roundScore: 192 };
     const tally = { chips: 8, multMilli: 1000 };

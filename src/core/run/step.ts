@@ -10,7 +10,13 @@ import { runUpgradeCost, type UpgradeTarget } from '../content/upgrades.ts';
 
 import { buildPegs, cabinetById, edgeSockets, mirrorSocket, type Cabinet } from '../cabinet.ts';
 import { BOSS_PLAN } from '../content/bosses.ts';
-import { ECONOMY, ROUNDS, stageQuota, sealsForRound } from '../content/contract.ts';
+import {
+  ECONOMY,
+  HARD_CLOSING_COLUMNS,
+  ROUNDS,
+  stageQuota,
+  sealsForRound,
+} from '../content/contract.ts';
 import { DISCS, type DiscId } from '../content/discs.ts';
 import { PARTS, type PartId } from '../content/parts.ts';
 import {
@@ -34,6 +40,7 @@ import { plantHazards } from './hazards.ts';
 import { draftOffers, packCards, shopOfferPrice, shopOffers, shopStock } from './offers.ts';
 import {
   EMPTY_BOARD,
+  isHardClosing,
   discsForDrop,
   dropsForRound,
   facingMap,
@@ -216,6 +223,7 @@ function launch(state: RunState, stop: number): StepResult {
   const zone = zoneAt(meterFor(state), at);
   const quota = stageQuota(info.quota, state.round, state.stage, state.extraSockets);
   const drop = simulateDrop({
+    ...(isHardClosing(state) && { closingColumns: state.closingColumns ?? [] }),
     ...(state.relics.includes('savantGalton') && {
       galtonRound: {
         centerChips: state.galtonCenterChips ?? 0,
@@ -258,8 +266,10 @@ function launch(state: RunState, stop: number): StepResult {
     : state.placements;
   const nextMemory =
     nega && payout > 0 ? bumpPartMemory(placements, drop.memory, 'debtCollector') : drop.memory;
+  const columns = drop.closingColumns;
   const played: RunState = {
     ...state,
+    ...(columns && { closingColumns: columns }),
     placements,
     boardMemory: nextMemory,
     loadedDisc: null,
@@ -292,7 +302,7 @@ function launch(state: RunState, stop: number): StepResult {
       quota,
     },
   };
-  if (played.roundScore >= quota) {
+  if (played.roundScore >= quota && (!columns || columns.length >= HARD_CLOSING_COLUMNS)) {
     if (state.stage === 1 || state.stage === 2) {
       const stage = state.stage === 1 ? 2 : 3;
       return {
@@ -1056,7 +1066,9 @@ function applyCommand(state: RunState, command: Command): StepResult {
     }
     case 'continueEndless': {
       if (state.phase !== 'won') return reject(state, 'The Contract is not won');
-      return { state: enterWorkshop(state) };
+      const endless = { ...state };
+      delete endless.closingColumns;
+      return { state: enterWorkshop(endless) };
     }
   }
 }

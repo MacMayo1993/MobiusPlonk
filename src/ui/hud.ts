@@ -1,4 +1,10 @@
-import { formatMilli, mulMilli, type RelicId, type DropTally } from '../core/index.ts';
+import {
+  HARD_CLOSING_COLUMNS,
+  formatMilli,
+  mulMilli,
+  type RelicId,
+  type DropTally,
+} from '../core/index.ts';
 import { hasSavantProfile, itemArt, type SavantId } from './workshopArt.ts';
 import { button, compactScore, el, money, score } from './dom.ts';
 import { signedScore, sourceChip, type SourceChip } from './receiptView.ts';
@@ -29,6 +35,7 @@ export interface HudModel {
   readonly liveDrop: boolean;
   readonly bankedScore: number;
   readonly quotaLabel: string;
+  readonly closingColumns?: readonly number[];
   readonly dropsLeft: number | null;
   /** Drops this round started with, for the pips. */
   readonly dropsTotal: number;
@@ -165,7 +172,10 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   // Named callouts from the board print here, under the drop track (see Popups.setLane).
   const comboLane = el('div', 'combo-lane');
   comboLane.setAttribute('aria-hidden', 'true');
-  bridge.append(head, dropSlot, fxCanvas, comboLane);
+  const closing = el('div', 'hud-closing');
+  closing.hidden = true;
+  closing.setAttribute('role', 'status');
+  bridge.append(head, closing, dropSlot, fxCanvas, comboLane);
 
   // The live line: what just scored, then after the drop the top of its receipt.
   const source = el('div', 'tally-source');
@@ -456,6 +466,13 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       source.hidden = !tallyShown;
     },
     update(model) {
+      const columns = model.closingColumns;
+      closing.hidden = !columns;
+      if (columns) {
+        const text = `Hard Closing · ${Math.min(columns.length, HARD_CLOSING_COLUMNS)} of ${HARD_CLOSING_COLUMNS} columns lit`;
+        if (closing.textContent !== text) closing.textContent = text;
+        closing.classList.toggle('is-lit', columns.length >= HARD_CLOSING_COLUMNS);
+      }
       plateNo.textContent = model.plate;
       plateRing.classList.toggle('is-staged', model.plate.includes('.'));
       plateRing.title = model.plateLabel;

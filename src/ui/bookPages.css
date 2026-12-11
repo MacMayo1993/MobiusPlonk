@@ -1040,3 +1040,21 @@
 .mint-shop-book :is(.avant-bay-note, .loadout-name, .mint-upgrade-name, .avant-finish-name) {
   text-shadow: none !important;
 }
+
+.modal-scrim > .modal .contract-actions button:is(.contract-btn-standard, .contract-btn-hard) {
+  color: #fff8e8;
+  background: #234f72;
+  min-height: 54px;
+  flex-direction: column;
+  gap: 0;
+  font: 600 1.2rem/1.2 var(--display);
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+}
+.modal-scrim > .modal .contract-actions button.contract-btn-hard {
+  background: #993e31;
+}
+.modal-scrim > .modal .contract-actions button:hover:not(:disabled) {
+  color: #fff8e8;
+  background: #342c23;
+}
