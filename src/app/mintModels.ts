@@ -270,7 +270,7 @@ export function contractHint(saved: RunState | null): string {
   const round = saved.workshop ? saved.workshop.nextRound : saved.round;
   return round > ROUNDS.length
     ? `Endless ${round - ROUNDS.length}`
-    : `Round ${round}${saved.workshop || !saved.stage ? '' : '.' + saved.stage} / ${ROUNDS.length}`;
+    : `${saved.hardClosing ? 'Hard Closing · ' : ''}Round ${round}${saved.workshop || !saved.stage ? '' : '.' + saved.stage} / ${ROUNDS.length}`;
 }
 
 function mintDropRows(state: MintState): StatRow[] {

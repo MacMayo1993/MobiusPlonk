@@ -1,5 +1,6 @@
 import {
   ALL_RELIC_IDS,
+  HARD_CLOSING_COLUMNS,
   BETA_ALL_UNLOCKED,
   CARD_UNLOCKS,
   DISCS,
@@ -715,6 +716,7 @@ export interface EndModel {
   readonly stats: readonly StatRow[];
   readonly hint: string | null;
   readonly canEndless: boolean;
+  readonly hardClosing?: boolean;
 }
 
 export interface EndHandlers {
@@ -735,8 +737,10 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
     endless.dataset.autofocus = '';
     actions.append(endless);
   }
-  const fresh = button('New Game', model.canEndless ? 'btn pause-chip' : 'btn btn-primary', () =>
-    handlers.onNewContract(),
+  const fresh = button(
+    model.hardClosing ? 'New Hard Closing' : 'New Game',
+    model.canEndless ? 'btn pause-chip' : 'btn btn-primary',
+    () => handlers.onNewContract(),
   );
   if (!model.canEndless) fresh.dataset.autofocus = '';
   actions.append(
@@ -757,7 +761,7 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
 
 export interface ContractChoiceHandlers {
   onContinue(): void;
-  onNewContract(): void;
+  onNewContract(hardClosing: boolean): void;
 }
 
 export function contractBody(saved: string | null, handlers: ContractChoiceHandlers): HTMLElement {
@@ -805,16 +809,23 @@ export function contractBody(saved: string | null, handlers: ContractChoiceHandl
     wirePortal(resume);
     actions.append(resume);
   }
-  const fresh = button(
-    'New Game',
-    saved ? 'btn contract-btn-secondary btn-wide' : 'btn contract-btn-portal btn-wide',
-    () => handlers.onNewContract(),
+  const fresh = button('Standard', 'btn contract-btn-standard btn-wide', () =>
+    handlers.onNewContract(false),
   );
   if (!saved) {
     fresh.dataset.autofocus = '';
-    wirePortal(fresh);
   }
-  actions.append(fresh);
+  const hard = button('Hard Closing', 'btn contract-btn-hard btn-wide', () =>
+    handlers.onNewContract(true),
+  );
+  hard.append(
+    el(
+      'small',
+      'contract-progress',
+      `Final stage · Meet the goal and light ${HARD_CLOSING_COLUMNS} columns`,
+    ),
+  );
+  actions.append(fresh, hard);
 
   body.append(stage, actions);
   return body;

@@ -5,6 +5,7 @@
  * (rules/modifiers.ts, run/aim.ts, run/hazards.ts, sim/simulateDrop.ts).
  */
 
+import type { HazardId } from './hazards.ts';
 import type { RoundRuleId } from './contract.ts';
 
 export interface BossDef {
@@ -69,6 +70,36 @@ export const BOSSES = {
 } as const satisfies Record<string, BossDef>;
 
 export type BossId = keyof typeof BOSSES;
+
+/** Alternate landing rules when the board leaves a boss no target. */
+export const CATCHER_RULES = {
+  customsHouse: {
+    label: 'Outer slots halve Mult',
+    summary: 'Each landing in the far left or far right column halves Mult.',
+    keepMilli: 500,
+  },
+  blank: {
+    label: 'Half slot bonuses',
+    summary: 'Multiplier slots give half their usual bonus on landing.',
+    keepMilli: 500,
+  },
+  leechKing: {
+    label: '−20% Mult per landing',
+    summary: 'Each landing drains 20% of Mult.',
+    keepMilli: 800,
+  },
+} as const;
+
+export function catcherRule(
+  boss: BossId | null,
+  full: boolean,
+  hazards: readonly (HazardId | undefined)[],
+) {
+  if (boss === 'blank' && full) return boss;
+  if (boss === 'customsHouse' && !hazards.includes('toll')) return boss;
+  if (boss === 'leechKing' && !hazards.some(Boolean)) return boss;
+  return null;
+}
 
 export const BOSS_IDS = Object.keys(BOSSES) as BossId[];
 

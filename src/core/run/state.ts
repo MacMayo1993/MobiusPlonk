@@ -158,6 +158,9 @@ export interface BoardMemory {
 export const EMPTY_BOARD: BoardMemory = { pegs: {}, lastSlab: null, lit: [], grounded: false };
 
 export interface RunState {
+  /** Absent for standard Contracts, including saves from before Hard Closing. */
+  readonly hardClosing?: true;
+  readonly closingColumns?: readonly number[];
   /** Absent on legacy full-board Contracts. True if a Mint invention was selected at start. */
   readonly mintOpening?: boolean;
   readonly mintDelivered?: true;
@@ -197,6 +200,15 @@ export interface RunState {
   /** True once the Contract is beaten; stays true through Endless. */
   readonly won: boolean;
   readonly stats: RunStats;
+}
+
+export function isHardClosing(run: RunState): boolean {
+  return !!run.hardClosing && run.round === ROUNDS.length && run.stage === 3 && !run.workshop;
+}
+
+/** A physical catcher column counts once, from either row, including replay landings. */
+export function lightColumn(columns: readonly number[], bin: number): readonly number[] {
+  return columns.includes(bin) ? columns : [...columns, bin];
 }
 
 export interface RoundInfo {

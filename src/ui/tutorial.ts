@@ -470,7 +470,7 @@ export function buildTutorialPages(): readonly BookPage[] {
         { text: 'René Magritte: ', bold: true },
         'a rail or gate flip splits an eligible chip into blue and red twins. Magritte recharges for 2s.\n',
         { text: 'M.C. Escher: ', bold: true },
-        'first bin landing warps back to the top for a second full drop.\n\n',
+        'one warp per drop, shared by all chips. A return keeps its used twin split.\n\n',
         { text: 'Francis Galton: ', bold: true },
         'the first two forks are shared across the drop; landings in center slots 3–4 scale your closing drop up to ×4.\n',
         { text: 'August Möbius: ', bold: true },
@@ -480,7 +480,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       action: [
         'Chase ',
         { text: 'Galton + Escher', bold: true },
-        ' (forked waves double-drop into slots 3–4) or ',
+        ' (one fork gets another shot at slots 3–4) or ',
         { text: 'Magritte + Möbius', bold: true },
         ' (either twin can trigger the next mult gain once Möbius is ready).',
       ],

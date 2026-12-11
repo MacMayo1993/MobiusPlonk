@@ -247,11 +247,11 @@ export const RELICS = {
     price: 10,
     tier: 'savant',
     style: 'Tessellation',
-    shortPerk: '1st slot hit warps back to top',
+    shortPerk: 'One slot warp per drop',
     callout: 'WARP!',
     era: '1898–1972',
     summary:
-      'TESSELLATION: The first time a PLONK lands in a slot, it warps back to the top for a second full drop.',
+      'The first PLONK to land returns to the top. All chips share one warp per drop. Returning chips keep any spent Magritte split.',
     params: {},
   },
   savantChirico: {

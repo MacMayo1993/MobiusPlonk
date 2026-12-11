@@ -25,12 +25,12 @@ import {
   type Peg,
   type Side,
 } from '../cabinet.ts';
-import { BOSSES, type BossId } from '../content/bosses.ts';
-import type { RoundRuleId } from '../content/contract.ts';
+import { BOSSES, CATCHER_RULES, catcherRule, type BossId } from '../content/bosses.ts';
+import { HARD_CLOSING_COLUMNS, type RoundRuleId } from '../content/contract.ts';
 import { createHouse, houseLayout } from './house.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { DISCS, type DiscId } from '../content/discs.ts';
-import { EMPTY_BOARD, type BoardMemory } from '../run/state.ts';
+import { EMPTY_BOARD, lightColumn, type BoardMemory } from '../run/state.ts';
 import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
 import { PHYSICS } from '../content/physics.ts';
 import {
@@ -68,6 +68,7 @@ import {
 } from '../scoring.ts';
 
 export interface DropInput {
+  readonly closingColumns?: readonly number[];
   readonly galtonRound?: { readonly centerChips: number; readonly pointsToClear: number };
   readonly memory?: BoardMemory;
   readonly special?: DiscId | null;
@@ -360,6 +361,7 @@ export function simulateDrop(input: DropInput): DropResult {
     pegs[peg.id - peg.col + ((peg.col + 1) % cab.rows[peg.row]!.count)]!;
   /** Slabs landed in this drop, as bits (bottom row 0–5, top row 6–11). */
   let slabsLanded = 0;
+  let closingColumns = input.closingColumns;
   /** Pegs any disc touched this drop, used to settle Minimalist. */
   const touched = new Set<number>();
   const honeycombPegs = new Set<number>();
@@ -395,6 +397,7 @@ export function simulateDrop(input: DropInput): DropResult {
   const hazardAt: (HazardId | undefined)[] = pegs.map((peg) =>
     input.placements.has(peg.id) ? undefined : input.hazards?.get(peg.id),
   );
+  const catcher = catcherRule(input.boss ?? null, input.placements.size === pegs.length, hazardAt);
   const layout = houseLayout(
     cab,
     pegs,
@@ -738,13 +741,21 @@ export function simulateDrop(input: DropInput): DropResult {
     const collector = new Collector();
     const repeatLanding = binLandCounts.has(slabOffset + index);
     if (bin.effect.kind === 'mult') {
-      if (repeatLanding) collector.addMult(REPEAT_BIN_MULT_MILLI);
-      else collector.mulMult(bin.effect.factorMilli);
+      const keep = catcher === 'blank' ? CATCHER_RULES.blank.keepMilli : MILLI;
+      if (repeatLanding) collector.addMult(mulMilli(REPEAT_BIN_MULT_MILLI, keep));
+      else collector.mulMult(MILLI + mulMilli(bin.effect.factorMilli - MILLI, keep));
     } else if (bin.effect.kind === 'chips') collector.addChips(bin.effect.chips);
     else collector.addCash(bin.effect.cash);
     if (bin.centre && disc.physicalCrossings >= 1) {
       collector.addChips(CENTRE_BIN_CROSSING_BONUS.chips);
       collector.addMult(CENTRE_BIN_CROSSING_BONUS.multMilli);
+    }
+    // Keep the boss adjustment in the landing ledger so live score and receipts agree.
+    if (
+      catcher === 'leechKing' ||
+      (catcher === 'customsHouse' && (index === 0 || index === bins.length - 1))
+    ) {
+      collector.mulMult(CATCHER_RULES[catcher].keepMilli);
     }
     const binOps = collector.ops.length;
     if (disc.copied) {
@@ -800,6 +811,7 @@ export function simulateDrop(input: DropInput): DropResult {
       bonus(special, input.discRank, disc);
     lastSlab = index + (row === 'top' ? cab.bins.length : 0);
     slabsLanded |= 1 << lastSlab;
+    if (closingColumns) closingColumns = lightColumn(closingColumns, index);
     lastLandFace = disc.face;
     const seenInBin = (binLandCounts.get(lastSlab) ?? 0) + 1;
     binLandCounts.set(lastSlab, seenInBin);
@@ -942,8 +954,8 @@ export function simulateDrop(input: DropInput): DropResult {
         {
           relic: 'savantEscher',
           answer: () => {
-            if (escherWarpedDiscs.has(disc.id) || liveCount() >= RESOLUTION.maxLiveDiscs) return;
-            escherWarpedDiscs.add(disc.id);
+            if (escherUsed || liveCount() >= RESOLUTION.maxLiveDiscs) return;
+            escherUsed = true;
             escherWarped = true;
             const warpX = Math.max(
               cab.railLeft + cab.discRadius * 2,
@@ -956,7 +968,7 @@ export function simulateDrop(input: DropInput): DropResult {
               PHYSICS.launchSpeed,
               0,
             );
-            escherWarpedDiscs.add(warped.id);
+            if (magritteSplitDiscs.has(disc.id)) magritteSplitDiscs.add(warped.id);
             ledger.push({
               kind: 'split',
               tick,
@@ -1097,7 +1109,7 @@ export function simulateDrop(input: DropInput): DropResult {
   const flipCooldownTicks = FLIP_SAVANT_COOLDOWN_SECONDS * PHYSICS.tickHz;
   const readyAt = { savantMagritte: 0, savantMobius: 0, savantEuclid: 0 };
   const magritteSplitDiscs = new Set<number>();
-  const escherWarpedDiscs = new Set<number>();
+  let escherUsed = false;
   const miroWeb = new Set<number>();
   let splits = 0;
   // Count this chip's actual flips. A newborn twin can inherit crossing credit for rules
@@ -1911,7 +1923,6 @@ export function simulateDrop(input: DropInput): DropResult {
               disc.vy,
               disc.face,
             );
-            if (escherWarpedDiscs.has(disc.id)) escherWarpedDiscs.add(branch.id);
             branch.routePegs.push(...disc.routePegs);
             branch.cooldownUntil[peg.id] = tick + PHYSICS.rehitCooldownTicks;
             if (tick < disc.darkUntil) darkenUntil(branch, disc.darkUntil);
@@ -2638,7 +2649,12 @@ export function simulateDrop(input: DropInput): DropResult {
   let closes = false;
   if (input.galtonRound && galtonCenterChips > 1 && slotOf.has('savantGalton')) {
     closes = !!input.lastDrop;
-    if (!closes && !input.dive) {
+    // Banking the score alone may leave a Hard Closing in progress.
+    if (
+      !closes &&
+      !input.dive &&
+      (!closingColumns || closingColumns.length >= HARD_CLOSING_COLUMNS)
+    ) {
       // Galton closes a drop that clears the quota without him: read the settlement once
       // without his multiplier (a dormant Minimalist edition included), then put everything back.
       const mark = { tally, cashEarned, length: ledger.length };
@@ -2678,6 +2694,7 @@ export function simulateDrop(input: DropInput): DropResult {
   return {
     ledger,
     ...(input.galtonRound && { galtonCenterChips }),
+    ...(closingColumns && { closingColumns }),
     tracks,
     settlement,
     memory: {

@@ -97,7 +97,7 @@ export interface CabinetView {
   setFacing(facing: ReadonlyMap<number, Facing>): void;
   /** The hazards the house planted this round. */
   setPegMemory(id: number, value: number): void;
-  setSlabs(target: number | null, lit: readonly number[]): void;
+  setSlabs(target: number | null, lit: readonly number[], columns?: readonly number[] | null): void;
   holdSpring(id: number, held: boolean): void;
   setHazards(hazards: ReadonlyMap<number, HazardId>): void;
   /** Stamped pegs: a washer in the stamp's metal round each one's foot. */
@@ -1699,7 +1699,7 @@ export function createCabinetView(
       idle.add(...next);
       idleDiscs = next;
     },
-    setSlabs(target, lit) {
+    setSlabs(target, lit, columns) {
       for (const row of ['top', 'bottom'] as const) {
         bins[row].forEach((bin, index) => {
           const slab = index + (row === 'top' ? cabinet.bins.length : 0);
@@ -1707,6 +1707,8 @@ export function createCabinetView(
           bin.lit = lit.includes(slab);
           bin.label.classList.toggle('mirror-slab', bin.target);
           bin.label.classList.toggle('house-slab', bin.lit);
+          bin.label.classList.toggle('closing-column', !!columns);
+          bin.label.classList.toggle('column-lit', !!columns?.includes(index));
           // The emissive itself is set each frame in update, mixed with any landing flash.
         });
       }

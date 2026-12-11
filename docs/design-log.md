@@ -1298,3 +1298,28 @@ The game now notes the meter's clock when a finger or button goes down (plus the
 last frame drew the marker, at most 100 ms) and launches from there. The record belongs to that
 drop only, and a key press or a cancelled touch clears it, so Space still launches from the
 marker as drawn. Outcomes for a given stop are unchanged; only which stop a tap produces moved.
+
+## Contract difficulty and Hard Closing (rules 0.56.0)
+
+Rounds 4 and 5 accounted for 78 of the 107 losses in 256 starter runs with a bot prioritising
+Savants. Their base quotas move from 4,750 to 4,200 and from 10,500 to 9,000. All other base
+quotas, stage shares and Mint factors stay the same.
+
+Escher shares one return across the whole drop. A returning chip keeps its spent Magritte split.
+When parts crowd out the house, the boss can act on direct catcher landings. Without a Toll,
+Customs halves Mult in the outside columns. Without any hazards, Double Drain takes 20% of
+Mult per landing. On a fully installed board, Dull Steel halves the bonus above ×1 on multiplier
+slabs and the additive bonus for repeat visits. These effects leave parts installed.
+
+Standard and existing Contracts keep score-only goals. Hard Closing adds one objective in the
+last stage of Round 10. Meet the score quota and land in five different physical columns, from
+either end, across the available drops. Count every actual landing, including a chip that Escher
+returns. Splash and copied rewards do not count. The lights are separate from Full House.
+Galton still pays on the last drop or when the drop would clear both requirements without him.
+The objective ends before Endless.
+
+In the same 256 seeds (30001–30256), the legendary-first bot swept Round 10 in three drops
+113 times before the changes, 110 on Standard and 19 on Hard Closing. On a synthetic mixed
+board with all 72 sockets occupied at base rank, Galton and Escher swept 253 times on Standard
+and four times on Hard Closing. The pair still won 251 Hard Closings. This objective mainly
+changes pacing for very strong builds.

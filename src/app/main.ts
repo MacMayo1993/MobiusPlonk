@@ -7,6 +7,9 @@ import {
   AIM,
   createRng,
   GALLERY_SLOTS,
+  HARD_CLOSING_COLUMNS,
+  isHardClosing,
+  lightColumn,
   cardStampBlock,
   CARD_STAMP_EFFECT,
   RELIC_IDS,
@@ -204,6 +207,7 @@ import {
   recordRows,
   relicChips,
   ruleBadge,
+  activeCatcherRule,
   roundTitle,
   socketMarks,
   workshopModel,
@@ -1020,6 +1024,7 @@ function main(): void {
         ? liveLit
         : (memory?.lit ?? [])
       : [];
+    const columns = run && isHardClosing(run) ? (run.closingColumns ?? []) : null;
     const pots = playing === 'run' ? liveJackpots : (memory?.jackpots ?? {});
     const memorySignature = [
       key,
@@ -1027,13 +1032,14 @@ function main(): void {
       JSON.stringify(pots),
       target,
       lit.join(','),
+      columns ? 'hard:' + columns.join(',') : '',
     ].join('|');
     if (memoryKey !== memorySignature) {
       if (memoryKey.split('|')[0] !== key || playing !== 'run') {
         // Every part with a badge shows its memory (the view ignores parts without one).
         for (const id of placements.keys()) view.setPegMemory(id, memory?.pegs[id] ?? 0);
       }
-      view.setSlabs(target, lit);
+      view.setSlabs(target, lit, columns);
       view.setJackpots(pots);
       memoryKey = memorySignature;
     }
@@ -1302,6 +1308,13 @@ function main(): void {
       // The controller has settled the drop. Advance only the displayed wallet during playback.
       if (shown && 'cash' in event && event.cash)
         shown = { ...shown, cash: shown.cash + event.cash };
+      if (event.kind === 'bin' && shown && isHardClosing(shown)) {
+        const columns = lightColumn(shown.closingColumns ?? [], event.bin);
+        if (columns !== shown.closingColumns) {
+          shown = { ...shown, closingColumns: columns };
+          slabsDirty = ruleDirty = true;
+        }
+      }
       if (event.kind === 'contact' && event.jackpot) {
         liveJackpots[event.jackpot.bin] = event.jackpot.total;
         slabsDirty = true;
@@ -1562,7 +1575,11 @@ function main(): void {
       const cleared = shown!;
       const points = applied.after;
       busy = true;
-      shown = { ...cleared, roundScore: points };
+      shown = {
+        ...cleared,
+        roundScore: points,
+        ...(after.closingColumns && { closingColumns: after.closingColumns }),
+      };
       render();
       sound.cue(outcome === 'won' ? 'win' : 'clear');
       const nextLabel =
@@ -1577,6 +1594,10 @@ function main(): void {
       audited = null;
       tally = START_TALLY;
       const target = stageQuota(info.quota, after.round, after.stage, after.extraSockets);
+      if (isHardClosing(after))
+        announcer.toast(
+          `Hard Closing · Meet the goal and light ${HARD_CLOSING_COLUMNS} columns. Either end counts.`,
+        );
       status = `Stage ${after.stage}/3 · ${STAGES[after.stage].name} · ${score(target)} in ${after.dropsLeft} drops`;
       render();
       return;
@@ -2472,9 +2493,9 @@ function main(): void {
           modal.close();
           continueContract();
         },
-        onNewContract: () => {
+        onNewContract: (hardClosing) => {
           modal.close();
-          void newContract();
+          void newContract(hardClosing);
         },
       }),
     });
@@ -2488,6 +2509,7 @@ function main(): void {
     status = '';
     render();
     const planted = hazardList(shown.hazards);
+    const brief = activeCatcherRule(shown)?.summary ?? info.brief;
     void announcer.banner({
       number: info.endless
         ? `E${info.number - ROUNDS.length}`
@@ -2497,13 +2519,16 @@ function main(): void {
       detail: shown.stage
         ? `Stage ${shown.stage}/3 · ${STAGES[shown.stage].name} · Quota ${score(stageQuota(info.quota, info.number, shown.stage, shown.extraSockets))}`
         : info.rule || info.boss
-          ? info.brief
+          ? brief
           : `Quota ${score(info.quota)}`,
       note: [
         shown.extraSockets && shown.stage
           ? `Mint load ×${mintQuotaFactor(shown.extraSockets).toFixed(2)}`
           : '',
-        shown.stage && (info.rule || info.boss) ? info.brief : '',
+        shown.stage && (info.rule || info.boss) ? brief : '',
+        shown.hardClosing && shown.round === ROUNDS.length
+          ? `Closing · Light ${HARD_CLOSING_COLUMNS} columns`
+          : '',
         planted ? `Hazards: ${planted}` : '',
       ]
         .filter(Boolean)
@@ -2641,7 +2666,7 @@ function main(): void {
     startGame(run, run.phase === 'aiming' && run.dropIndex === 0);
   }
 
-  async function newContract(): Promise<void> {
+  async function newContract(hardClosing: boolean): Promise<void> {
     sound.unlock();
     const saved = controller.savedRun();
     if (saved) {
@@ -2654,10 +2679,10 @@ function main(): void {
       );
       if (!ok) return;
     }
-    startNewOnMintBoard();
+    await startNewOnMintBoard(hardClosing);
   }
 
-  async function startNewOnMintBoard(): Promise<void> {
+  async function startNewOnMintBoard(hardClosing: boolean): Promise<void> {
     let run: RunState;
     try {
       const error = mint.refresh();
@@ -2673,7 +2698,7 @@ function main(): void {
         else if (shown?.phase === 'lost' || shown?.phase === 'won') openEnd();
         return;
       }
-      run = controller.start(seed, pick ?? undefined);
+      run = controller.start(seed, pick ?? undefined, hardClosing);
     } catch (error) {
       enterMint();
       announcer.toast(error instanceof Error ? error.message : 'Could not start the Contract.');
@@ -2987,7 +3012,14 @@ function main(): void {
           round:
             roundTitle(activeRound, shown.seed) +
             (shown.stage && !shown.workshop ? ' · ' + STAGES[shown.stage].name : ''),
-          rule: ruleBadge(activeRound, shown.seed, audited, shown.dropIndex)?.detail,
+          rule: [
+            ruleBadge(activeRound, shown.seed, audited, shown.dropIndex, shown)?.detail,
+            shown.hardClosing &&
+              activeRound <= ROUNDS.length &&
+              `Hard Closing · Meet the final quota and light ${HARD_CLOSING_COLUMNS} different columns from either end.`,
+          ]
+            .filter(Boolean)
+            .join(' '),
           cash: shown.cash,
           seals,
           seed: shown.seed,
@@ -3227,7 +3259,7 @@ function main(): void {
         },
         onNewContract: () => {
           modals.closeAll();
-          startNewOnMintBoard();
+          void startNewOnMintBoard(!!run.hardClosing);
         },
         onMenu: () => enterMint(),
       }),
@@ -3307,7 +3339,7 @@ function main(): void {
         {
           label: 'PLÖNK',
           tone: 'red',
-          onChoose: () => (controller.savedRun() ? openContracts() : void newContract()),
+          onChoose: openContracts,
         },
         {
           label: 'Mint',

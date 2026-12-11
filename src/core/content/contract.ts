@@ -36,13 +36,13 @@ export const ROUNDS: readonly RoundDef[] = [
   },
   {
     name: 'Live Circuit',
-    quota: 4750,
+    quota: 4200,
     rule: null,
     brief: 'Plain rules and your full board.',
   },
   {
     name: 'House Test',
-    quota: 10500,
+    quota: 9000,
     rule: null,
     brief: 'The first boss: read its rule in the workshop and build against it.',
     boss: true,
@@ -84,6 +84,9 @@ export const ROUND_RULES = {
   highTension: { seamMultFactorMilli: 2000, meterSpeedMilli: 1350 },
   parityAudit: { uncrossedPayoutMilli: 500 },
 } as const satisfies Record<RoundRuleId, Readonly<Record<string, number>>>;
+
+/** Optional Contract objective, shared by both catcher rows in the final Closing. */
+export const HARD_CLOSING_COLUMNS = 5;
 
 export type Stage = 1 | 2 | 3;
 export const STAGES = {

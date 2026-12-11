@@ -539,3 +539,41 @@ describe('new relics', () => {
     expect(a.stats).toEqual(b.stats);
   });
 });
+
+describe('shared legendary triggers', () => {
+  it('keeps Magritte spent when Escher returns a twin long after the cooldown', () => {
+    const drop = runDrop({ seed: 7, relics: ['savantMagritte', 'savantEscher'] });
+    const activations = drop.ledger.filter((e) => e.kind === 'relic').map((e) => e.relic);
+    expect(activations).toEqual(['savantMagritte', 'savantEscher']);
+    expect(drop.ledger.some((e) => e.kind === 'cross' && e.discId === 2)).toBe(true);
+  });
+  it('shares one warp among all forks and counts both catcher rows by column', () => {
+    const rows = new Set<string>();
+    for (let seed = 1; seed <= 8; seed++) {
+      const drop = runDrop({
+        seed,
+        discs: 3,
+        relics: ['savantGalton', 'savantEscher'],
+        closingColumns: [2],
+      });
+      const bins = drop.ledger.filter((e) => e.kind === 'bin');
+      for (const e of bins) rows.add(e.row);
+      expect(drop.closingColumns).toEqual([...new Set([2, ...bins.map((e) => e.bin)])]);
+      expect(
+        drop.ledger.filter((e) => e.kind === 'relic' && e.relic === 'savantEscher'),
+      ).toHaveLength(1);
+    }
+    expect(rows.size).toBe(2);
+  });
+  it('keeps Galton from paying the closing bonus on every drop after reaching the score goal', () => {
+    const bonus = (closingColumns: number[]) =>
+      runDrop({
+        seed: 1,
+        closingColumns,
+        relics: ['savantGalton'],
+        galtonRound: { centerChips: 3, pointsToClear: 0 },
+      }).ledger.some((e) => e.kind === 'relic' && e.relic === 'savantGalton');
+    expect(bonus([])).toBe(false);
+    expect(bonus([0, 1, 2, 3, 4])).toBe(true);
+  });
+});
