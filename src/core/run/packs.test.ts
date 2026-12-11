@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { buildPegs, STARTER_CABINET } from '../cabinet.ts';
 import { DISCS } from '../content/discs.ts';
 import { PACKS } from '../content/packs.ts';
 import { itemRarity } from '../content/rarity.ts';
 import { RELICS, isSavant, type RelicId } from '../content/relics.ts';
 import { decodeRun, encodeRun } from '../save/save.ts';
 import { draftOffers, packCards, packRarityWeights } from './offers.ts';
-import { startContract, type RunState, type Workshop } from './state.ts';
+import { EMPTY_BOARD, startContract, type RunState, type Workshop } from './state.ts';
 import { step, type Command } from './step.ts';
 
 const run = (state: RunState, ...commands: Command[]): RunState =>
@@ -159,5 +160,50 @@ describe('buying packs', () => {
     for (let seed = 0; seed < 400; seed++)
       savants += packCards(seed, 'relic', 2, 0, []).filter((id) => isSavant(id as RelicId)).length;
     expect(savants).toBeGreaterThan(0);
+  });
+});
+
+it('offers one Ledger and installs the chosen orientation on shelves and in packs', () => {
+  const start = shop();
+  const w = start.workshop!;
+  for (const axis of ['row', 'column'] as const) {
+    const expected = axis === 'row' ? 'rowLedger' : 'columnLedger';
+    const shelf = {
+      ...start,
+      workshop: { ...w, shopOffers: [{ kind: 'relic', relic: 'rowLedger' }] as const },
+    };
+    const bought = run(shelf, { type: 'buyShopOffer', index: 0, ledgerAxis: axis });
+    expect(bought.relics).toEqual([expected]);
+    expect(bought.cash).toBe(start.cash - RELICS[expected].price);
+    const open = {
+      ...start,
+      workshop: { ...w, packs: { relic: { cards: ['rowLedger'], done: false } } },
+    };
+    expect(
+      run(open, { type: 'pickPack', pack: 'relic', index: 0, ledgerAxis: axis }).relics,
+    ).toEqual([expected]);
+    expect(
+      step({ ...shelf, relics: [expected] }, { type: 'buyShopOffer', index: 0 }).rejected,
+    ).toBe('Already owned');
+    for (let seed = 1; seed <= 20; seed++) {
+      const cards = packCards(seed, 'relic', 2, 0, [expected]);
+      expect(cards).not.toContain('rowLedger');
+      expect(cards).not.toContain('columnLedger');
+    }
+  }
+  const legacy = { ...start, workshop: { ...w, shopRelics: ['columnLedger'] as RelicId[] } };
+  expect(run(legacy, { type: 'buyRelic', index: 0 }).relics).toEqual(['columnLedger']);
+  const both = {
+    ...startContract(11),
+    relics: ['rowLedger', 'columnLedger'] as RelicId[],
+    boardMemory: {
+      ...EMPTY_BOARD,
+      rowLedgerHits: { 0: 3 },
+      columnLedgerHits: { [Math.round(buildPegs(STARTER_CABINET)[0]!.x)]: 7 },
+    },
+  };
+  expect(decodeRun(encodeRun(both))).toMatchObject({
+    relics: both.relics,
+    boardMemory: both.boardMemory,
   });
 });

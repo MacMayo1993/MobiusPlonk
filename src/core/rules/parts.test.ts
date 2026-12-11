@@ -209,7 +209,9 @@ describe('burn-outs, sacrifices and rule-benders', () => {
   });
 
   it('Toll Peg costs chips and pays cash; Two-Faced Peg pays both faces four times', () => {
-    expect(hit('tollPeg')).toMatchObject({ chips: -20, cash: 2 });
+    expect(hit('tollPeg')).toMatchObject({ chips: -20, cash: 3 });
+    expect(hit('tollPeg', { gateFlips: 1 }).cash).toBe(3);
+    expect(hit('tollPeg', { physicalCrossings: 2 }).cash).toBe(4);
     expect(hit('twoFacedPeg')).toMatchObject({
       chips: PLAIN_PEG.cobaltChips * 4,
       mult: PLAIN_PEG.vermilionMultMilli * 4,

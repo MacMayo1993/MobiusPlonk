@@ -1,3 +1,4 @@
+import { PegInstances } from '../pegInstances.ts';
 import * as THREE from 'three';
 import type { HazardId, PartId } from '../../core/index.ts';
 
@@ -1289,25 +1290,20 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
   mesh.frustumCulled = false;
 
   const matrix = new THREE.Matrix4();
-  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const icons = new PegInstances(mesh, [cells]);
   const scaleVec = new THREE.Vector3();
   const rotQuat = new THREE.Quaternion();
   const spinQuat = new THREE.Quaternion();
   const zAxis = new THREE.Vector3(0, 0, 1);
 
-  for (let i = 0; i < count; i++) mesh.setMatrixAt(i, zero);
-  mesh.instanceMatrix.needsUpdate = true;
-
   return {
     mesh,
     set(id, icon, position, tilt, scale, spinRad = 0, squash) {
       if (!icon) {
-        mesh.setMatrixAt(id, zero);
-        cells.setXY(id, -1, -1);
+        icons.set(id, null);
         return;
       }
       const idx = ICON_INDEX[icon];
-      cells.setXY(id, idx % GRID, Math.floor(idx / GRID));
       rotQuat.copy(tilt);
       if (spinRad !== 0) {
         spinQuat.setFromAxisAngle(zAxis, spinRad);
@@ -1315,7 +1311,8 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
       }
       matrix.compose(position, rotQuat, scaleVec.setScalar(scale));
       if (squash) matrix.premultiply(squash);
-      mesh.setMatrixAt(id, matrix);
+      const slot = icons.set(id, matrix);
+      cells.setXY(slot, idx % GRID, Math.floor(idx / GRID));
     },
     flush() {
       mesh.instanceMatrix.needsUpdate = true;

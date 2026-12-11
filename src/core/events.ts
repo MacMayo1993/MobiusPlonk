@@ -70,6 +70,7 @@ export type LedgerEvent =
     })
   | {
       readonly kind: 'launch';
+      readonly sourceRelic?: RelicId;
       readonly tick: number;
       readonly discId: number;
       /** Where the disc starts on the launch line, in cabinet units. */
@@ -87,6 +88,8 @@ export type LedgerEvent =
    */
   | (Scored & {
       readonly kind: 'contact';
+      /** Polarity Polish changed a plain face reward on this contact. */
+      readonly polished?: true;
       /** Contact side in cabinet coordinates, for the minimalist rim highlight. */
       readonly rim?: { readonly x: number; readonly y: number };
       readonly jackpot?: { readonly bin: number; readonly total: number };
@@ -154,6 +157,7 @@ export type LedgerEvent =
       readonly pegId: number;
       readonly part: PartId | null;
       readonly strengthMilli: number;
+      readonly polished?: true;
     })
   /** A physical seam crossing: the disc left through one rail and entered the other. */
   | (Scored & {
@@ -190,6 +194,7 @@ export type LedgerEvent =
     }
   | {
       readonly kind: 'split';
+      readonly sourceRelic?: RelicId;
       readonly tick: number;
       readonly discId: number;
       readonly twinId: number;

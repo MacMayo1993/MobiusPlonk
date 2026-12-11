@@ -632,3 +632,56 @@
   border-radius: 6px;
   cursor: pointer;
 }
+
+/* The score cue shares the Skip track. It never intercepts a launch or skip. */
+#app .hud-drop-slot .tally-source:not([hidden]) {
+  position: absolute;
+  z-index: 3;
+  inset: 0 24% 0 3%;
+  display: flex;
+  align-items: center;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  pointer-events: none;
+  animation: none;
+}
+#app .hud-drop-slot .tally-source :is(.source-name, .source-text, .tally-receipt-btn) {
+  color: #fff5de;
+  text-shadow: 0 1px 2px #211b15;
+}
+#app .hud-drop-slot .tally-source .source-text {
+  display: inline;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#app .hud-drop-slot .meter.is-skip:has(> .tally-source:not([hidden])) .meter-prompt {
+  position: absolute;
+  right: 5%;
+}
+#app .hud-drop-slot > .tally-source.is-receipt:not([hidden]) {
+  inset: calc(100% + 5px) auto auto 50%;
+  width: max-content;
+  max-width: calc(100% - 6px);
+  gap: 7px;
+  padding: 0 4px 0 8px;
+  transform: translateX(-50%);
+  border-radius: 6px;
+  background: rgb(31 30 34 / 0.91);
+  pointer-events: auto;
+}
+#app .tally-receipt-btn {
+  min-height: 26px;
+}
+#app .hud-bridge:has(.tally-source.is-receipt:not([hidden])) .combo-lane {
+  visibility: hidden;
+}
+.plonk-in-flight .peg-value:not(.is-struck) {
+  visibility: hidden;
+}

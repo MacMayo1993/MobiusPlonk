@@ -3,6 +3,11 @@ import {
   applyOps,
   buildPegs,
   deriveSeed,
+  EMPTY_BOARD,
+  placementMap,
+  settle,
+  startContract,
+  step,
   PARTS,
   simulateDrop,
   STARTER_CABINET as cabinet,
@@ -15,6 +20,7 @@ import {
   describe as describeEvent,
   dropReceipt,
   galleryTag,
+  lineText,
   opsText,
   sharesOf,
 } from './receipt.ts';
@@ -177,4 +183,63 @@ describe('drop receipt', () => {
     const abstract = drop.ledger.find((e) => e.kind === 'contact' && e.stamp === 'abstract');
     if (abstract) expect(describeEvent(abstract, partAt)!.multiplies).toBe(true);
   });
+});
+
+it('credits the final mirror with the exact rounded settlement change, including tax and the bank floor', () => {
+  const start = startContract(30001);
+  const result = step(
+    { ...start, relics: ['lookingGlass'], boardMemory: { ...EMPTY_BOARD, lastSlab: 11 } },
+    { type: 'launch', at: 400 },
+  );
+  const drop = result.drop!;
+  const partAt = (id: number) => placementMap(start.placements).get(id);
+  const line = dropReceipt(drop, partAt, result.applied).lines.find(
+    (l) => l.source.id === 'relic:lookingGlass',
+  )!;
+  expect([drop.settlement.payout, line.worth, line.payoutFactor]).toEqual([644, 215, 1500]);
+  expect(lineText(line)).toContain('payout');
+  const taxed = { ...drop, settlement: settle(drop.finalTally, 500) };
+  const untaxedBase = { chips: drop.finalTally.chips, multMilli: drop.finalTally.multMilli };
+  const without = settle(untaxedBase, 500).payout;
+  expect(dropReceipt(taxed, partAt).lines.find((l) => l.source.id === line.source.id)?.worth).toBe(
+    taxed.settlement.payout - without,
+  );
+  const debt = {
+    ...taxed,
+    ledger: taxed.ledger.map((e) => (e.kind === 'launch' ? { ...e, dive: true } : e)),
+  };
+  const before = without + 1;
+  const applied = {
+    ...result.applied!,
+    before,
+    after: 0,
+    requested: -taxed.settlement.payout,
+    delta: -before,
+  };
+  expect(
+    dropReceipt(debt, partAt, applied).lines.find((l) => l.source.id === line.source.id)?.worth,
+  ).toBe(-1);
+});
+
+it('identifies who made or returned extra chips and who raised plain-peg rewards', () => {
+  const start = startContract(30001);
+  const installed = placementMap(start.placements);
+  for (const [id, kind] of [
+    ['prismCascade', 'spawn'],
+    ['savantEscher', 'return'],
+    ['polarityPolish', 'polish'],
+  ] as const) {
+    const { drop, applied } = step({ ...start, relics: [id] }, { type: 'launch', at: 789 });
+    const count = drop!.ledger.filter((e) =>
+      e.kind === 'split' || e.kind === 'launch'
+        ? e.sourceRelic === id
+        : (e.kind === 'pulse' || e.kind === 'contact') && e.polished,
+    ).length;
+    expect(count).toBeGreaterThan(0);
+    const line = dropReceipt(drop!, (peg) => installed.get(peg), applied).lines.find(
+      (l) => l.source.id === 'relic:' + id,
+    );
+    expect(line?.triggered).toEqual({ kind, count });
+    expect(lineText(line!)).toMatch(/Returned|Spawned|Boosted/);
+  }
 });

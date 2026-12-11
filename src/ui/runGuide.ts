@@ -23,6 +23,7 @@ export function roundClearPage(
   nextGoal: RoundIntro | null,
   onNext: () => void,
   onStats: () => void,
+  verdict?: string,
 ) {
   const page = el('section', 'stage-summary');
   const figure = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -34,6 +35,7 @@ export function roundClearPage(
   const result = el('p', 'stage-summary-score');
   result.append(el('strong', '', score(points)), el('span', '', 'points'));
   page.append(headline, result);
+  if (verdict) page.append(el('p', 'stage-summary-goal', verdict));
   if (nextGoal) {
     page.append(
       el(

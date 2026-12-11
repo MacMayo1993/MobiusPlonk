@@ -1,5 +1,11 @@
 # Design log
 
+## 2026-12-11 · Readable drops and catcher balance (rules 0.59.0)
+
+Only occupied peg geometry is drawn. The phone track holds one scoring cause while the chip falls. The settled receipt includes the visitor verdict, Looking Glass adjustment and chip-producing cards. Multiplier catchers pay their printed factor once per slab to a chip from the launch group. Mid-drop copies collect +0.50 mult and Dalí splashes add a neighbor’s excess over ×1. Cash and chip slabs keep their usual payout.
+
+The Toll Peg pays $3 for 20 PLONKS or $4 after a physical crossing. The Workshop offers the two Ledger orientations as one choice. Previously installed Ledgers retain their counters.
+
 Decisions that change or settle something in the design document
 ([GDD v0.1](Mobius_Plonk_Game_Design.pdf)). Newest first. The code follows this log where the
 two disagree.

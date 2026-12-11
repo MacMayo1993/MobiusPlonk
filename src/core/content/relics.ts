@@ -239,7 +239,7 @@ export const RELICS = {
     callout: 'SPLASH!',
     era: '1904–1989',
     summary:
-      'Trigger adjacent slots. Each multiplier slot splashes at full strength once per drop. Later splashes add its excess over ×1 as mult.',
+      'Pay adjacent slots. A launch chip can multiply each neighbor once per drop. Repeat splashes and mid-drop copies add the excess over ×1 as mult.',
     params: {},
   },
   savantEscher: {
@@ -359,6 +359,17 @@ export const RELICS = {
 
 export type RelicId = keyof typeof RELICS;
 
+export type LedgerRelic = 'rowLedger' | 'columnLedger';
+export function isLedger(id: string | undefined): id is LedgerRelic {
+  return id === 'rowLedger' || id === 'columnLedger';
+}
+
+/** Legacy commands and installed cards keep their original orientation. */
+export function orientLedger(id: RelicId, axis?: 'row' | 'column'): RelicId {
+  if (!axis || !isLedger(id)) return id;
+  return axis === 'row' ? 'rowLedger' : 'columnLedger';
+}
+
 export function relicSaleValue(id: RelicId): number {
   return Math.floor(RELICS[id].price / 2);
 }
@@ -386,7 +397,7 @@ export function relicPurchaseBlock(
   id: RelicId,
   stamps?: CardStamps,
 ): string | undefined {
-  if (owned.includes(id)) return 'Already owned';
+  if (owned.includes(id) || (isLedger(id) && owned.some(isLedger))) return 'Already owned';
   if (owned.length >= galleryCapacity(stamps)) return 'Gallery full';
   return undefined;
 }

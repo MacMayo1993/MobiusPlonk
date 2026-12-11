@@ -97,6 +97,8 @@ describe('stamps in a drop', () => {
   it('counts direct multiplier landings separately for each slab and drop', () => {
     let repeat = 0;
     let opposite = 0;
+    let generated = 0;
+    let full = 0;
     for (let seed = 0; seed < 30; seed++) {
       const seen = new Set<string>();
       const result = simulateDrop({
@@ -107,21 +109,33 @@ describe('stamps in a drop', () => {
         seed,
         discs: 3,
       });
+      const originals = new Set(
+        events(result, 'launch')
+          .filter((e) => e.tick === 0)
+          .map((e) => e.discId),
+      );
       for (const e of events(result, 'bin')) {
         const effect = (e.row === 'top' ? cabinet.topBins!.bins : cabinet.bins)[e.bin]!.effect;
         if (effect.kind !== 'mult') continue;
         const key = e.row + e.bin;
         const revisit = seen.has(key);
         expect(e.ops[0]).toEqual(
-          revisit
+          revisit || !originals.has(e.discId)
             ? { kind: 'addMult', milli: 500 }
             : { kind: 'mulMult', factorMilli: effect.factorMilli },
         );
+        if (!originals.has(e.discId)) {
+          generated++;
+          continue;
+        }
+        if (!revisit) full++;
         if (revisit) repeat++;
         else if (seen.has((e.row === 'top' ? 'bottom' : 'top') + e.bin)) opposite++;
         seen.add(key);
       }
     }
+    expect(full).toBeGreaterThan(0);
+    expect(generated).toBeGreaterThan(0);
     expect(repeat).toBeGreaterThan(0);
     expect(opposite).toBeGreaterThan(0);
   });

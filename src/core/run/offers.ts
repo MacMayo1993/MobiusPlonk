@@ -6,12 +6,19 @@
 import { DRAFT, ECONOMY } from '../content/contract.ts';
 import { DISCS, DISC_IDS } from '../content/discs.ts';
 import { PARTS, PART_IDS, RARITY_WEIGHTS, type PartId } from '../content/parts.ts';
-import { RELICS, RELIC_IDS, SAVANT_IDS, type RelicId } from '../content/relics.ts';
+import { RELICS, RELIC_IDS, SAVANT_IDS, isLedger, type RelicId } from '../content/relics.ts';
 import { SHOP_STAMPS, PEG_STAMP_IDS, STAMPS, STAMP_IDS, type StampId } from '../content/stamps.ts';
 import { PACKS, PACK_ODDS, type PaidPackKind } from '../content/packs.ts';
 import { itemRarity, type CardRarity } from '../content/rarity.ts';
 import { createRng, deriveSeed, type Rng } from '../rng.ts';
 import { roundInfo, type Placement, type ShopOffer } from './state.ts';
+
+// A Ledger is offered once. The player chooses its orientation when framing it.
+function relicPool(owned: readonly RelicId[]): RelicId[] {
+  return RELIC_IDS.filter(
+    (id) => id !== 'columnLedger' && !owned.includes(id) && !(isLedger(id) && owned.some(isLedger)),
+  );
+}
 
 const isIn =
   (list: readonly PartId[]) =>
@@ -90,7 +97,7 @@ export function packCards(
   const def = PACKS[pack];
   if (pack === 'plonk')
     return packOrder(rng, DISC_IDS, (id) => itemRarity('disc', id), 0, def.cards);
-  const pool = [...RELIC_IDS, ...SAVANT_IDS].filter((id) => !owned.includes(id));
+  const pool = [...relicPool(owned), ...SAVANT_IDS.filter((id) => !owned.includes(id))];
   return packOrder(rng, pool, (id) => itemRarity('relic', id), def.legendary, def.cards);
 }
 
@@ -189,13 +196,14 @@ export function shopOffers(
 ): ShopOffer[] {
   const rng = createRng(deriveSeed(seed, 'shopOffers', nextRound, rerolls));
   const usedParts = new Set<PartId>();
+  const standardRelics = relicPool(owned);
   const usedRelics = new Set<RelicId>(owned);
   const usedStamps = new Set<StampId>();
   const offers: ShopOffer[] = [];
 
   for (let i = 0; i < ECONOMY.shopSlots - ECONOMY.shopDiscSlots; i++) {
     const availParts = PART_IDS.filter((id) => !usedParts.has(id));
-    const availRelics = RELIC_IDS.filter((id) => !usedRelics.has(id));
+    const availRelics = standardRelics.filter((id) => !usedRelics.has(id));
     const availSavants = SAVANT_IDS.filter((id) => !usedRelics.has(id));
     const availStamps = STAMP_IDS.filter((id) => !usedStamps.has(id));
 
@@ -247,9 +255,7 @@ export function shopStock(
   owned: readonly RelicId[],
 ): { relics: RelicId[]; part: PartId; stamps: StampId[] } {
   const rng = createRng(deriveSeed(seed, 'shop', nextRound, rerolls));
-  const relics = rng
-    .shuffle(RELIC_IDS.filter((relic) => !owned.includes(relic)))
-    .slice(0, ECONOMY.shopRelics);
+  const relics = rng.shuffle(relicPool(owned)).slice(0, ECONOMY.shopRelics);
   const part = weightedPick(rng, PART_IDS);
   // Drawn last, so stamps leave the relics and part a seed gave before them unchanged.
   const stamps = rng.shuffle([...STAMP_IDS]).slice(0, SHOP_STAMPS);

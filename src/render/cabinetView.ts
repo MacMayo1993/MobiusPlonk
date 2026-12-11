@@ -1,3 +1,4 @@
+import { PegInstances } from './pegInstances.ts';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -800,6 +801,23 @@ export function createCabinetView(
       pegs.length,
     ),
   );
+  const batches = {
+    tubes: new PegInstances(tubes),
+    grommets: new PegInstances(grommets),
+    posts: new PegInstances(posts),
+    filaments: new PegInstances(filaments),
+    roundBezels: new PegInstances(roundBezels),
+    hexBezels: new PegInstances(hexBezels),
+    diamondBezels: new PegInstances(diamondBezels),
+    portalBezels: new PegInstances(portalBezels),
+    shardBezels: new PegInstances(shardBezels),
+    jewels: new PegInstances(jewels),
+    hexJewels: new PegInstances(hexJewels),
+    diamondJewels: new PegInstances(diamondJewels),
+    splitJewels: new PegInstances(splitJewels),
+    gateRings: new PegInstances(gateRings),
+    halos: new PegInstances(halos),
+  };
   // Flares: a white-hot core, a halo and a ripple ring over each peg that is struck.
   const flares = createPegFlares(pegPositions, capRadius * 1.15, capRadius * 3.8);
   // Marks on the glass for pegs whose rule reaches past them: fields, arrows, hazards.
@@ -1044,13 +1062,13 @@ export function createCabinetView(
     );
     shadows.setMatrixAt(id, matrix);
     matrix.compose(pegPositions[id]!, quaternion, scale.setScalar(post * size));
-    grommets.setMatrixAt(id, matrix);
+    batches.grommets.set(id, post ? matrix : null);
     matrix.compose(base, tilt, scale.set(pop * post, pop * post, heightScale * post));
     if (struck) matrix.premultiply(squash);
-    posts.setMatrixAt(id, matrix);
+    batches.posts.set(id, post ? matrix : null);
     matrix.compose(base, tilt, plain ? scale.set(pop, pop, heightScale) : scale.setScalar(0));
     if (struck) matrix.premultiply(squash);
-    tubes.setMatrixAt(id, matrix);
+    batches.tubes.set(id, plain ? matrix : null);
     // Internal filament: flashes in the PLONK's circle colour on hit, or glows in a Motif's colour
     // for 1s per hit on part/motif interactions, then slowly dims down to zero.
     const filFrac = filamentSpan[id]! > 0 ? Math.min(1, filamentLeft[id]! / filamentSpan[id]!) : 0;
@@ -1063,13 +1081,11 @@ export function createCabinetView(
     const filScale = pop * (0.55 + 1.05 * filEnergy);
     matrix.compose(filPos, tilt, showFilament ? scale.setScalar(filScale) : scale.setScalar(0));
     if (struck) matrix.premultiply(squash);
-    filaments.setMatrixAt(id, matrix);
+    batches.filaments.set(id, showFilament ? matrix : null);
     if (showFilament) {
       filamentCol.setHex(filamentHex[id]!).lerp(white, 0.28 * filEnergy * filEnergy);
       filamentCol.multiplyScalar(0.18 + 1.15 * filEnergy);
-      filaments.setColorAt(id, filamentCol);
-    } else {
-      filaments.setColorAt(id, colour.setRGB(0, 0, 0));
+      batches.filaments.color(id, filamentCol);
     }
     // A struck tube picks up the face or motif colour along its rim.
     const [mr, mg, mb] = part || hazard ? bezelTint(part, hazard) : [1, 1, 1];
@@ -1083,8 +1099,8 @@ export function createCabinetView(
       filamentCol.setHex(filamentHex[id]!);
       postCol.lerp(filamentCol, (look === 'none' ? 0.82 : 0.48) * filEnergy);
     }
-    posts.setColorAt(id, postCol);
-    tubes.setColorAt(id, postCol);
+    batches.posts.color(id, postCol);
+    batches.tubes.color(id, postCol);
 
     // Sculpted horological bezel crown mounted above chip height.
     bezelPos
@@ -1092,20 +1108,20 @@ export function createCabinetView(
       .applyQuaternion(tilt)
       .add(base);
     const bezelScale = (hazard ? 1.24 : 1.44) * pop;
-    const setBezel = (mesh: THREE.InstancedMesh, shown: boolean): void => {
-      matrix.compose(
-        bezelPos,
-        tilt,
-        shown ? scale.set(bezelScale, bezelScale, pop) : scale.setScalar(0),
-      );
+    const setBezel = (batch: PegInstances, shown: boolean): void => {
+      if (!shown) {
+        batch.set(id, null);
+        return;
+      }
+      matrix.compose(bezelPos, tilt, scale.set(bezelScale, bezelScale, pop));
       if (struck) matrix.premultiply(squash);
-      mesh.setMatrixAt(id, matrix);
+      batch.set(id, matrix);
     };
-    setBezel(roundBezels, look === 'round' || look === 'split');
-    setBezel(hexBezels, look === 'hex');
-    setBezel(diamondBezels, look === 'diamond');
-    setBezel(portalBezels, look === 'portal');
-    setBezel(shardBezels, look === 'shard');
+    setBezel(batches.roundBezels, look === 'round' || look === 'split');
+    setBezel(batches.hexBezels, look === 'hex');
+    setBezel(batches.diamondBezels, look === 'diamond');
+    setBezel(batches.portalBezels, look === 'portal');
+    setBezel(batches.shardBezels, look === 'shard');
 
     const at = lift
       .set(0, 0, (jewelZ + bezelDepth * 0.36) * heightScale)
@@ -1118,27 +1134,25 @@ export function createCabinetView(
     const tip = flareTip.set(0, 0, flareHeight).applyQuaternion(tilt).add(base);
     flares.follow(id, tip.x, tip.y, tip.z + 0.012, struck ? squash : undefined);
 
-    const setJewel = (
-      mesh: THREE.InstancedMesh,
-      shown: boolean,
-      zScale = 0.62,
-      xyScale = 1,
-    ): void => {
-      matrix.compose(
-        at,
-        tilt,
-        shown
-          ? scale.set(pop * xyScale * 1.38, pop * xyScale * 1.38, pop * zScale)
-          : scale.setScalar(0),
-      );
+    const setJewel = (batch: PegInstances, shown: boolean, zScale = 0.62, xyScale = 1): void => {
+      if (!shown) {
+        batch.set(id, null);
+        return;
+      }
+      matrix.compose(at, tilt, scale.set(pop * xyScale * 1.38, pop * xyScale * 1.38, pop * zScale));
       if (struck) matrix.premultiply(squash);
-      mesh.setMatrixAt(id, matrix);
+      batch.set(id, matrix);
     };
     const isRoundJewel = look === 'round' || look === 'portal' || look === 'shard';
-    setJewel(jewels, isRoundJewel, 0.58, look === 'portal' ? 0.88 : look === 'shard' ? 0.82 : 1);
-    setJewel(hexJewels, look === 'hex', 0.85, 1);
-    setJewel(diamondJewels, look === 'diamond', 0.9, 1);
-    setJewel(splitJewels, look === 'split', 0.58, 1);
+    setJewel(
+      batches.jewels,
+      isRoundJewel,
+      0.58,
+      look === 'portal' ? 0.88 : look === 'shard' ? 0.82 : 1,
+    );
+    setJewel(batches.hexJewels, look === 'hex', 0.85, 1);
+    setJewel(batches.diamondJewels, look === 'diamond', 0.9, 1);
+    setJewel(batches.splitJewels, look === 'split', 0.58, 1);
 
     // A Black Hole's and a Rift's jewel is a dark core that lights in its colour when struck.
     const dark = part === 'blackHole' || hazard === 'rift';
@@ -1149,9 +1163,9 @@ export function createCabinetView(
           .setHex(jewelHex)
           .lerp(glowColour.setHex(pegGlowHex(id)), (part === 'blackHole' ? 0.45 : 0.7) * heat)
       : colour.setHex(jewelHex).lerp(white, 0.55 * heat);
-    jewels.setColorAt(id, jCol);
-    hexJewels.setColorAt(id, jCol);
-    diamondJewels.setColorAt(id, jCol);
+    batches.jewels.color(id, jCol);
+    batches.hexJewels.color(id, jCol);
+    batches.diamondJewels.color(id, jCol);
 
     const ring = look === 'ring' ? pop * 1.3 : 0;
     matrix.compose(
@@ -1163,7 +1177,7 @@ export function createCabinetView(
       scale.setScalar(ring),
     );
     if (struck) matrix.premultiply(squash);
-    gateRings.setMatrixAt(id, matrix);
+    batches.gateRings.set(id, ring ? matrix : null);
 
     // Engraved horological cap emblem floating cleanly on top of every upgraded part or hazard.
     const iconId = part ?? hazard ?? null;
@@ -1211,35 +1225,13 @@ export function createCabinetView(
       quaternion,
       scale.setScalar(halo * size),
     );
-    halos.setMatrixAt(id, matrix);
+    batches.halos.set(id, halo ? matrix : null);
     const haloHex = filEnergy > 0.002 ? filamentHex[id]! : pegGlowHex(id);
-    halos.setColorAt(id, colour.setHex(haloHex));
+    batches.halos.color(id, colour.setHex(haloHex));
   };
   const refreshPegs = (): void => {
     shadows.instanceMatrix.needsUpdate = true;
-    grommets.instanceMatrix.needsUpdate = true;
-    filaments.instanceMatrix.needsUpdate = true;
-    posts.instanceMatrix.needsUpdate = true;
-    tubes.instanceMatrix.needsUpdate = true;
-    roundBezels.instanceMatrix.needsUpdate = true;
-    hexBezels.instanceMatrix.needsUpdate = true;
-    diamondBezels.instanceMatrix.needsUpdate = true;
-    portalBezels.instanceMatrix.needsUpdate = true;
-    shardBezels.instanceMatrix.needsUpdate = true;
-    jewels.instanceMatrix.needsUpdate = true;
-    hexJewels.instanceMatrix.needsUpdate = true;
-    diamondJewels.instanceMatrix.needsUpdate = true;
-    splitJewels.instanceMatrix.needsUpdate = true;
-    gateRings.instanceMatrix.needsUpdate = true;
     pegIcons.flush();
-    halos.instanceMatrix.needsUpdate = true;
-    if (tubes.instanceColor) tubes.instanceColor.needsUpdate = true;
-    if (posts.instanceColor) posts.instanceColor.needsUpdate = true;
-    if (filaments.instanceColor) filaments.instanceColor.needsUpdate = true;
-    if (jewels.instanceColor) jewels.instanceColor.needsUpdate = true;
-    if (hexJewels.instanceColor) hexJewels.instanceColor.needsUpdate = true;
-    if (diamondJewels.instanceColor) diamondJewels.instanceColor.needsUpdate = true;
-    if (halos.instanceColor) halos.instanceColor.needsUpdate = true;
   };
   for (const peg of pegs) placePeg(peg.id);
   refreshPegs();
@@ -1737,6 +1729,8 @@ export function createCabinetView(
         if (symbol) {
           const label = document.createElement('span');
           label.className = 'peg-badge';
+          if (/[0-9]/.test(symbol) || parts[peg.id] === 'crucible')
+            label.classList.add('peg-value');
           label.classList.toggle('points-left', parts[peg.id] === 'turnstile');
           const glyph = document.createElement('span');
           glyph.textContent = symbol;
@@ -1828,6 +1822,7 @@ export function createCabinetView(
     flashPeg(pegId, strength = 1, colour, rim) {
       const at = pegPositions[pegId];
       if (!at) return;
+      badges.get(pegId)?.element.classList.add('is-struck');
       pegHeat[pegId] = Math.max(pegHeat[pegId]!, strength);
       const glowsAs = parts[pegId] || hazards[pegId];
       flares.flare(
@@ -2071,7 +2066,10 @@ export function createCabinetView(
         const knocked = knockAge[i]! < KNOCK_SETTLE;
         const lit = filamentLeft[i]! > 0;
         if (pegHeat[i]! <= 0 && !knocked && !lit) continue;
-        pegHeat[i] = Math.max(0, pegHeat[i]! - dt * 2.2);
+        if (pegHeat[i]! > 0) {
+          pegHeat[i] = Math.max(0, pegHeat[i]! - dt * 2.2);
+          if (!pegHeat[i]) badges.get(i)?.element.classList.remove('is-struck');
+        }
         if (knocked)
           knockAge[i] = options.prefs.reducedMotion
             ? KNOCK_SETTLE

@@ -8,31 +8,30 @@ export function placementNote(
   pegId: number,
   /** Parts each candidate socket of the placement would replace (pairs name both). */
   replaced: readonly PartId[],
+  sourceRank = 0,
 ): string {
   const here = pegs[pegId];
   const parts: string[] = [];
   const name = (id: PartId) => PARTS[id].name;
   const fallback = (chips: number) => `nothing to copy, so +${chips} PLONKS`;
   switch (part) {
-    case 'tracingPeg': {
+    case 'tracingPeg':
+    case 'mirrorPeg': {
       const source = preview.sourceId === undefined ? undefined : pegs[preview.sourceId];
-      const wraps = source && here && source.col < here.col ? ', wrapping to the row start' : '';
-      parts.push(
-        preview.copies
-          ? `Copies the ${name(preview.copies)} on its right${wraps}`
-          : `Right${wraps}: ${fallback(PARTS.tracingPeg.params.chips)}`,
-      );
+      const location = source ? `row ${source.row + 1}, peg ${source.col + 1}` : 'empty socket';
+      const wraps = part === 'tracingPeg' && source && here && source.col < here.col;
+      if (preview.copies) {
+        const direction = part === 'mirrorPeg' ? ' · opposite face' : wraps ? ' · wraps right' : '';
+        parts.push(
+          `${name(preview.copies)} at ${location}${direction}. ${sourceRank ? 'Base effect · ' : ''}${PARTS[preview.copies].summary}`,
+        );
+      } else {
+        const target =
+          part === 'mirrorPeg' && preview.sourceId === pegId ? 'Center mirrors itself' : location;
+        parts.push(`${target} · ${fallback(PARTS[part].params.chips)}`);
+      }
       break;
     }
-    case 'mirrorPeg':
-      parts.push(
-        preview.copies
-          ? `Copies the mirrored ${name(preview.copies)}, reading the opposite face`
-          : preview.sourceId === pegId
-            ? `Centre peg mirrors itself: ${fallback(PARTS.mirrorPeg.params.chips)}`
-            : `Mirrored peg: ${fallback(PARTS.mirrorPeg.params.chips)}`,
-      );
-      break;
     case 'keystone': {
       const n = preview.neighbourParts ?? 0;
       parts.push(`${n} part${n === 1 ? '' : 's'} beside it`);

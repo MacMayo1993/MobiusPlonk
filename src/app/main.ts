@@ -73,6 +73,7 @@ import {
   type MeterZoneKind,
   type PartId,
   type RelicDef,
+  isLedger,
   type RelicId,
   type RunState,
   type StampId,
@@ -176,7 +177,7 @@ import {
   opsText,
   type ReceiptLine,
 } from './receipt.ts';
-import { receiptBody } from '../ui/receiptView.ts';
+import { receiptBody, signedScore, type SourceChip } from '../ui/receiptView.ts';
 import {
   roundContributions,
   resumeContributions,
@@ -530,6 +531,8 @@ function main(): void {
     frame.worldHeight,
     CASE_FRONT,
   );
+  let guideWidth = 0;
+  let guideHeight = 0;
   const stage = createStage(document.getElementById('stage')!, {
     isPaused: () => paused && !tutDemo,
     afterRender(camera, width, height) {
@@ -537,6 +540,10 @@ function main(): void {
       if (resultPage) projectPage(resultPage, camera, width, height);
       if (shopPage) projectPage(shopPage, camera, width, height);
       if (!meter && playing !== 'run') return;
+      // The guide is parked during a drop. Re-measure only if the viewport changes.
+      if (playing === 'run' && width === guideWidth && height === guideHeight) return;
+      guideWidth = width;
+      guideHeight = height;
       // Where the launch line and a point 100 units above it sit on screen, for the lead-in fall.
       launchScreenY = ((1 - projected.copy(launchLeft).project(camera).y) * height) / 2;
       projected
@@ -847,6 +854,28 @@ function main(): void {
     frame.worldHeight,
     DISC_Z,
   );
+  function takeWorkshopCard(
+    id: string | undefined,
+    action: Extract<Command, { type: 'buyShopOffer' | 'buyRelic' | 'pickPack' }>,
+  ): void {
+    if (!isLedger(id)) {
+      command(action, 'buy');
+      return;
+    }
+    const run = shown;
+    const body = el('div', 'modal-body');
+    for (const [axis, relic] of [
+      ['row', 'rowLedger'],
+      ['column', 'columnLedger'],
+    ] as const) {
+      const choice = button(RELICS[relic].name, 'btn', () => {
+        modal.close();
+        if (shown === run) command({ ...action, ledgerAxis: axis }, 'buy');
+      });
+      body.append(choice, el('p', 'item-description', RELICS[relic].summary));
+    }
+    const modal = modals.open({ title: 'Choose your Ledger', body, className: 'modal-small' });
+  }
   const workshop = mountWorkshop(modals, {
     onConstruct: () => {
       if (shown?.phase === 'workshop') openConstructions(modals, shown, cabinet, placePlan);
@@ -868,21 +897,30 @@ function main(): void {
     },
     onDraft: (index) => command({ type: 'pickDraft', index }, 'click'),
     onPack: (pack) => command({ type: 'buyPack', pack }, 'buy'),
-    onPickPack: (pack, index) => command({ type: 'pickPack', pack, index }, 'buy'),
+    onPickPack: (pack, index) =>
+      takeWorkshopCard(shown?.workshop?.packs?.[pack]?.cards[index], {
+        type: 'pickPack',
+        pack,
+        index,
+      }),
     onSkipPack: (pack) => command({ type: 'skipPack', pack }, 'click'),
     onShop: (index) => {
       const w = shown?.workshop;
       if (!w) return;
       if (w.shopOffers) {
         const offer = w.shopOffers[index];
-        const cue = offer?.kind === 'relic' || offer?.kind === 'disc' ? 'buy' : 'click';
+        if (offer?.kind === 'relic') {
+          takeWorkshopCard(offer.relic, { type: 'buyShopOffer', index });
+          return;
+        }
+        const cue = offer?.kind === 'disc' ? 'buy' : 'click';
         command({ type: 'buyShopOffer', index }, cue);
         return;
       }
       // Legacy save fallback: relics, part, stamps, discs.
       const relics = w.shopRelics.length;
       const stamps = w.shopStamps?.length ?? 0;
-      if (index < relics) command({ type: 'buyRelic', index }, 'buy');
+      if (index < relics) takeWorkshopCard(w.shopRelics[index], { type: 'buyRelic', index });
       else if (index === relics) command({ type: 'buyPart' }, 'click');
       else if (index < relics + 1 + stamps)
         command({ type: 'buyStamp', index: index - relics - 1 }, 'click');
@@ -1184,6 +1222,7 @@ function main(): void {
   }
 
   function render(): void {
+    document.body.classList.toggle('plonk-in-flight', mode === 'game' && playing === 'run');
     syncBoard();
     const visit =
       mode === 'game' &&
@@ -1325,30 +1364,29 @@ function main(): void {
   let countersDirty = false;
   let slabsDirty = false;
   let ruleDirty = false;
-  let latestSource: ReturnType<typeof describe> = null;
-  let multiplierHit = false;
+  type Cue = { chip: SourceChip; priority: number; impact: number; multiplies: boolean };
+  let pendingCue: Cue | null = null;
+  let shownPriority = 0;
+  let holdUntil = 0;
   const paintDrop = (): void => {
     if (playing === 'run' && shown) {
       if (slabsDirty) syncBoard();
       if (ruleDirty) updateHud(shown);
       else if (countersDirty) hud.updateCounters(hudCounters(shown, tally, nega, liveTax()));
-      if (latestSource) {
-        hud.showSource(
-          latestSource.shares.map((s) => ({
-            id: s.source.id,
-            label: s.source.label,
-            colour: s.source.colour,
-            text: opsText(s.ops, s.cash),
-          })),
-          multiplierHit,
-        );
+      if (pendingCue) {
+        const now = performance.now();
+        if (now >= holdUntil || pendingCue.priority > shownPriority) {
+          hud.showSource([pendingCue.chip], pendingCue.multiplies);
+          shownPriority = pendingCue.priority;
+          holdUntil = now + (shownPriority > 1 ? 700 : 350);
+          pendingCue = null;
+        }
       }
     }
     countersDirty = slabsDirty = ruleDirty = false;
-    latestSource = null;
-    multiplierHit = false;
   };
   const onEvent = (event: LedgerEvent): void => {
+    const before = tally;
     if (playing === 'run') {
       // The controller has settled the drop. Advance only the displayed wallet during playback.
       if (shown && 'cash' in event && event.cash)
@@ -1390,11 +1428,43 @@ function main(): void {
         if (event.kind === 'relic') vitrine.pulse(event.relic, event.read);
         sound.event(event, comboDepth);
         haptics.event(event);
-        // Name what just scored under the tally.
         const line = describe(event, (id) => dropParts.get(id));
-        if (line) {
-          latestSource = line;
-          multiplierHit ||= line.multiplies;
+        if (line && shown) {
+          // Prefer a named source over a plain hit, and hold it long enough to read.
+          const share = line.shares.findLast((item) => !item.continuation) ?? line.shares[0]!;
+          const { source, ops, cash, payoutFactor } = share;
+          const verdict = event.kind === 'verdict';
+          const priority = verdict
+            ? 4
+            : payoutFactor || (event.kind === 'relic' && event.fusion)
+              ? 3
+              : source.id === 'plain'
+                ? 1
+                : 2;
+          const tax = liveTax();
+          const delta =
+            hudCounters(shown, tally, nega, tax).roundScore -
+            hudCounters(shown, before, nega, tax).roundScore;
+          const impact = Math.abs(delta);
+          if (
+            !pendingCue ||
+            priority > pendingCue.priority ||
+            (priority === pendingCue.priority && impact >= pendingCue.impact)
+          ) {
+            const text = verdict
+              ? [delta ? signedScore(delta) : '', cash ? opsText([], cash) : '']
+                  .filter(Boolean)
+                  .join(' · ') || '0'
+              : payoutFactor
+                ? `×${formatMilli(payoutFactor)} payout`
+                : opsText(ops, cash);
+            pendingCue = {
+              chip: { ...source, text },
+              priority,
+              impact,
+              multiplies: line.multiplies,
+            };
+          }
         }
       }
     }
@@ -1425,6 +1495,8 @@ function main(): void {
     // Parts the drop used up, and the ones a Crucible melted on a clear, named for a toast.
     const installed = placementMap(before.placements);
     dropParts = installed;
+    pendingCue = null;
+    shownPriority = holdUntil = 0;
     hud.showSource(null);
     openLastReceipt = null;
     const worn = [...new Set(drop.spent.map((id) => PARTS[installed.get(id)!].name))].map(
@@ -1553,6 +1625,7 @@ function main(): void {
     after: RunState,
     points: number,
     outcome: LaunchOutcome,
+    verdict: string | undefined,
   ): Promise<void> {
     const nextGoal = outcome === 'stage' ? roundIntroFor(after) : null;
     const heading = cleared.stage
@@ -1576,6 +1649,7 @@ function main(): void {
           if (contributions)
             modals.open({ title: 'Scoring contributions', body: contributionsBody(contributions) });
         },
+        verdict,
       );
       const modal = modals.open({
         title: heading,
@@ -1604,7 +1678,7 @@ function main(): void {
     const payout = drop.settlement.payout;
     const taxed =
       drop.settlement.taxMilli !== 1000 ? ' Halved by the audit: no PLONK crossed.' : '';
-    // What the drop was built on: the top three sources under the tally, the rest on tap.
+    // Keep a settlement adjustment visible, with every source in the full receipt.
     const receipt = dropReceipt(drop, (id) => dropParts.get(id), applied);
     const chipOf = (line: ReceiptLine) => ({
       id: line.source.id,
@@ -1613,7 +1687,20 @@ function main(): void {
       text: lineText(line),
       worth: line.worth,
     });
-    const top = receipt.lines.filter((line) => line.worth !== 0).slice(0, 3);
+    const top = receipt.lines.find((line) => line.worth !== 0);
+    const verdict = receipt.lines.find((line) => line.source.id === 'verdict');
+    const mirror = receipt.lines.find((line) => line.payoutFactor);
+    const headline = verdict ?? mirror ?? top ?? receipt.lines.find((line) => line.cash);
+    const headlineText = headline
+      ? [
+          headline.worth ? signedScore(headline.worth) : '',
+          headline.cash ? opsText([], headline.cash) : '',
+        ]
+          .filter(Boolean)
+          .join(' · ') || lineText(headline)
+      : '';
+    const settlementNote =
+      (verdict || mirror) && headline ? headline.source.label + ' ' + headlineText : undefined;
     openLastReceipt = () => {
       sound.cue('flip');
       modals.open({
@@ -1622,10 +1709,13 @@ function main(): void {
           rows: receipt.lines.map((line) => ({
             ...chipOf(line),
             hits: line.hits,
+            structuralOnly: !!line.triggered && line.hits === 0,
             ...(line.gallery && { reads: galleryTag(line.gallery) }),
           })),
           chips: receipt.chips,
-          mult: formatMilli(receipt.multMilli),
+          mult: formatMilli(receipt.multMilli, receipt.multMilli % 10 ? 3 : 2),
+          ...(drop.finalTally.mirrorFactor && { mirror: drop.finalTally.mirrorFactor }),
+          tax: drop.settlement.taxMilli,
           payout: receipt.payout,
           cash: receipt.cash,
           applied: applied.delta,
@@ -1641,8 +1731,8 @@ function main(): void {
         }),
       });
     };
-    hud.showReceipt(top.map(chipOf), openLastReceipt);
-    const best = top[0] ? ` Most from ${top[0].source.label}.` : '';
+    hud.showReceipt(headline ? { ...chipOf(headline), text: headlineText } : null, openLastReceipt);
+    const best = top ? ` Most from ${top.source.label}.` : '';
     status =
       nega || payout < 0
         ? `Nega-PLONK · ${score(Math.abs(applied.delta))} deducted.${taxed}`
@@ -1666,12 +1756,13 @@ function main(): void {
       };
       render();
       sound.cue(outcome === 'won' ? 'win' : 'clear');
-      await showRoundClear(cleared, after, points, outcome);
+      await showRoundClear(cleared, after, points, outcome, settlementNote);
       if (token !== generation) return;
       busy = false;
       playback.clearResting();
     }
     if (outcome === 'stage' && after.stage) {
+      hud.showSource(null);
       shown = after;
       audited = null;
       tally = START_TALLY;
@@ -1745,7 +1836,12 @@ function main(): void {
         const replaced = sockets
           .map((id) => before.get(id))
           .filter((p): p is PartId => p !== undefined);
-        note = placementNote(item.part, preview, pegs, selectedSocket, replaced);
+        const sourceRank = preview.copies
+          ? (mode === 'mint' ? mint.state().placements : shown?.placements)?.find(
+              (p) => p.pegId === preview.sourceId,
+            )?.rank
+          : undefined;
+        note = placementNote(item.part, preview, pegs, selectedSocket, replaced, sourceRank);
       } else {
         view.setInspect(null);
         view.setFieldPreview(null);

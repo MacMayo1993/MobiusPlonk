@@ -7,7 +7,7 @@ import {
 } from '../core/index.ts';
 import { hasSavantProfile, itemArt, type SavantId } from './workshopArt.ts';
 import { button, compactScore, el, money, score } from './dom.ts';
-import { signedScore, sourceChip, type SourceChip } from './receiptView.ts';
+import { sourceChip, type SourceChip } from './receiptView.ts';
 
 export interface RuleBadge {
   readonly label: string;
@@ -68,11 +68,8 @@ export interface Hud {
   playCrit(): void;
   /** Name what just scored, under the tally; a multiplier punches the Mult cell. Null clears. */
   showSource(chips: readonly SourceChip[] | null, multiplies?: boolean): void;
-  /** After a drop: the sources it was built on, best first, and a button for the full receipt. */
-  showReceipt(
-    top: readonly (SourceChip & { readonly worth: number })[],
-    onDetails: () => void,
-  ): void;
+  /** A settled drop keeps its verdict or largest source beside the receipt button. */
+  showReceipt(headline: SourceChip | null, onDetails: () => void): void;
 }
 
 /** Keep the calculation within the narrowest phone rail without rounding operands. */
@@ -177,9 +174,10 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   closing.setAttribute('role', 'status');
   bridge.append(head, closing, dropSlot, fxCanvas, comboLane);
 
-  // The live line: what just scored, then after the drop the top of its receipt.
-  const source = el('div', 'tally-source');
+  // The live cue sits in the track. The settled headline and button sit below it.
+  const source = el('span', 'tally-source');
   source.hidden = true;
+  source.classList.add('is-blank');
   const fillSource = (nodes: readonly Node[]): void => {
     source.replaceChildren(...nodes);
     const blank = nodes.length === 0;
@@ -212,7 +210,8 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
 
-  top.append(bridge, source, tray, relicTip, status);
+  dropSlot.append(source);
+  top.append(bridge, tray, relicTip, status);
   let tallyShown = false;
 
   // Combined A + B + D Crit (+1) animation state (only runs rAF while bursts are active).
@@ -444,6 +443,8 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       }
     },
     showSource(chips, multiplies = false) {
+      const parent = (chips && dropSlot.querySelector('.meter')) || dropSlot;
+      if (source.parentElement !== parent) parent.append(source);
       source.classList.remove('is-receipt');
       source.setAttribute('aria-hidden', 'true');
       fillSource((chips ?? []).map((chip) => sourceChip(chip)));
@@ -453,16 +454,13 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
         accent(mult, 'bump', 240);
       }
     },
-    showReceipt(top, onDetails) {
+    showReceipt(headline, onDetails) {
+      dropSlot.append(source);
       source.classList.add('is-receipt');
       source.removeAttribute('aria-hidden');
       const more = button('Receipt', 'tally-receipt-btn', onDetails);
       more.setAttribute('aria-label', 'Open the receipt for this drop');
-      fillSource([
-        el('span', 'tally-source-kicker', 'Paid by'),
-        ...top.map((chip) => sourceChip(chip, signedScore(chip.worth))),
-        more,
-      ]);
+      fillSource(headline ? [sourceChip(headline), more] : [more]);
       source.hidden = !tallyShown;
     },
     update(model) {
