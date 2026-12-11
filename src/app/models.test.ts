@@ -15,6 +15,7 @@ import {
   type BossId,
   type RunState,
 } from '../core/index.ts';
+import { scoreFactors } from '../ui/hud.ts';
 import { SEAL_SHOP } from '../meta/mint.ts';
 import { createMintController } from './mintController.ts';
 import { createController } from './controller.ts';
@@ -69,6 +70,34 @@ describe('candidateSockets', () => {
 });
 
 describe('hudModel', () => {
+  it('explains the moving total using the bank and the actual credit or debit', () => {
+    const run = { ...startContract(1), roundScore: 192 };
+    const tally = { chips: 8, multMilli: 1000 };
+    const factors = (chips: number, tax = 1000, nega = false, mirrorFactor?: number) => {
+      const live = { ...tally, chips, ...(mirrorFactor ? { mirrorFactor } : {}) };
+      const model = hudModel({
+        run,
+        tally: live,
+        nega,
+        liveTaxMilli: tax,
+        audited: false,
+        speed: 1,
+        status: '',
+      });
+      return [model.roundScore, scoreFactors(model.bankedScore, model.roundScore, live).join('')];
+    };
+    expect(factors(8)).toEqual([200, '192+8×1.00']);
+    expect(factors(8, 500)).toEqual([196, '192+4']);
+    expect(factors(8, 1000, false, 1500)).toEqual([204, '192+12']);
+    expect(factors(8, 1000, true)).toEqual([184, '192−8×1.00']);
+    expect(factors(300, 1000, true)).toEqual([0, '192−192']);
+    expect(scoreFactors(0, 930, { chips: 338, multMilli: 2750 }).join('')).toBe('338×2.75');
+    expect(scoreFactors(0, 1234567000000, { chips: 1e9, multMilli: 1234567 }).join('')).toBe(
+      '≈1.00B×1234.567',
+    );
+    expect(scoreFactors(1e10, 1e10 + 1234567, tally).join('')).toBe('+1.23M');
+  });
+
   it('credits an over-goal drop while the Plonk is still in flight', () => {
     const run = { ...startContract(1), stage: 3 as const, extraSockets: 1 };
     const live = hudModel({
@@ -79,7 +108,7 @@ describe('hudModel', () => {
       speed: 1,
       status: '',
     });
-    expect(live).toMatchObject({ roundScore: 930, quota: 575, liveDrop: true });
+    expect(live).toMatchObject({ roundScore: 930, bankedScore: 0, quota: 575, liveDrop: true });
     expect(run.roundScore).toBe(0);
   });
 
@@ -119,7 +148,10 @@ describe('hudModel', () => {
     const base = { run, audited: false, speed: 1, status: '' };
     const tally = { chips: 20, multMilli: 2000, mirrorFactor: 1500 };
     expect(hudModel({ ...base, tally: START_TALLY, liveTaxMilli: 1000 }).roundScore).toBe(47);
-    expect(hudModel({ ...base, tally, liveTaxMilli: 500 }).roundScore).toBe(77);
+    expect(hudModel({ ...base, tally, liveTaxMilli: 500 })).toMatchObject({
+      roundScore: 77,
+      bankedScore: 47,
+    });
     expect(hudModel({ ...base, tally, audited: true, liveTaxMilli: 1000 }).roundScore).toBe(107);
     expect(hudModel({ ...base, tally, nega: true, liveTaxMilli: 1000 }).roundScore).toBe(0);
     const banked = hudModel({ ...base, run: { ...run, roundScore: 107 }, tally });
@@ -294,6 +326,49 @@ describe('end of a Contract', () => {
 });
 
 describe('controller', () => {
+  it('retries a failed ordinary drop without replay and protects a newer tab', () => {
+    const data = new Map<string, string>();
+    const key = 'mobius-plonk/run/v1';
+    let blocked = false;
+    const pending = vi.fn();
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (k: string) => data.get(k) ?? null,
+        setItem(k: string, value: string) {
+          if (blocked && k === key) throw Error('Full');
+          data.set(k, value);
+        },
+      },
+    });
+    try {
+      const mint = createMintController(() => 1);
+      const controller = createController(mint, true, pending);
+      const original = controller.start(27);
+      blocked = true;
+      const result = controller.dispatch({ type: 'launch', at: 120 });
+      expect(result.state.roundScore).toBeGreaterThan(0);
+      expect(result.rewardPendingSave).toBe(false);
+      expect(pending).toHaveBeenLastCalledWith(true);
+      expect(controller.retrySave()).toBe(false);
+      expect(createController(mint).resume()).toEqual(original);
+      blocked = false;
+      expect(controller.retrySave()).toBe(true);
+      expect(pending).toHaveBeenLastCalledWith(false);
+      expect(controller.retrySave()).toBe(true);
+      expect(createController(mint).resume()).toEqual(result.state);
+      blocked = true;
+      controller.abandon();
+      expect(pending).toHaveBeenLastCalledWith(true);
+      blocked = false;
+      const other = createController(mint).start(99);
+      controller.syncRewards();
+      expect(controller.retrySave()).toBe(false);
+      expect(createController(mint).resume()).toEqual(other);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('banks clear rewards once, recovers interrupted deposits, and spends them on a permanent disc stamp', () => {
     const data = new Map<string, string>();
     let interruptDeposit = false;
@@ -480,7 +555,7 @@ describe('controller', () => {
   });
 
   it('runs commands through step and refuses what step refuses', () => {
-    // No browser storage here: saving fails quietly and play goes on.
+    // The game remains playable even when browser storage is unavailable.
     const controller = createController(createMintController(() => 1));
     expect(controller.dispatch({ type: 'launch', at: 0 }).rejected).toBe('No Contract');
     const run = controller.start(42);

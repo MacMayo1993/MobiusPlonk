@@ -4,6 +4,8 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import {
   AIM,
   buildPegs,
+  pegRingRadius,
+  pegCapRadius,
   chuteX,
   jackpotBin,
   edgeSockets,
@@ -532,8 +534,13 @@ export function createCabinetView(
   // Plain sockets carry open glass tubes. Installed parts sit on machined posts.
   const pegs = buildPegs(cabinet);
   const pegPositions = pegs.map((peg) => toWorld(peg.x, peg.y, 0));
-  const capRadius = len(cabinet.pegRadius - 2);
-  const tubeGeometry = new THREE.TorusGeometry(capRadius * 0.74, capRadius * 0.36, 12, 32);
+  const capRadius = len(pegCapRadius(cabinet));
+  const tubeGeometry = new THREE.TorusGeometry(
+    len(pegRingRadius(cabinet)),
+    capRadius * 0.36,
+    12,
+    32,
+  );
   tubeGeometry.translate(0, 0, capRadius * 0.48);
   const plating = platedTubeTextures();
   const tubes = new THREE.InstancedMesh(

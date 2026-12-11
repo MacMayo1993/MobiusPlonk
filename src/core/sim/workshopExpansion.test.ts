@@ -185,7 +185,7 @@ describe('routing and scoring pegs', () => {
   });
   it('Escrow holds same-face contributions and pays the opposite face', () => {
     const placements = socket('escrowPeg');
-    const opts = { placements, x: pegs[2]!.x + 4 };
+    const opts = { placements, x: pegs[2]!.x + 4, seed: 375 };
     const first = drop(opts);
     expect(first.memory.pegs[2]).toBe(15);
     expect(drop({ ...opts, memory: first.memory }).memory.pegs[2]).toBe(30);

@@ -2,6 +2,12 @@
 
 On seeds 1001–1256 the magnet board with Aperture Shift, Twisted Ribbon and Möbius reached the global time or contact cutoff on 244 of 256 opening drops. One chip crossed a rail 525 times. Adding Möbius alone to the magnet board left the crossing counts unchanged and raised the payouts. Adding ranked Aperture Shift moved the returning chip back into the peg field and raised the cutoff count from 82 to 244.
 
+## Rules 0.55.0
+
+After six flips within two seconds or twelve overall, the chip keeps its current face. The last flip pays, then the chip rebounds into play. Further rail impacts bounce without crossing or triggering another flip reward. Peg contacts, collisions and the final catcher remain active. The ledger retains the `loopRelease` event for replay compatibility.
+
+On fresh seeds 1–500 using `auditAim`, 125 drops triggered a rebound. Every one recorded a subsequent peg contact on the same chip and none reached the global cutoff. The results below describe the earlier glide implementation.
+
 ## Rules 0.40.0
 
 Each chip can complete six actual flips in a rolling two seconds of simulation time or twelve over its life. When it reaches either limit, its last flip and its triggered effects resolve, then it glides along its current column to the catcher for its face. Other chips continue. A normal bin landing still runs its own hooks and appears in the receipt. The score trace records the release. Physical crossings and in-place gate flips count toward this limit. A twin's inherited crossing credit and its starting face do not spend an actual flip.

@@ -1,4 +1,4 @@
-import { formatMilli, type RelicId, type DropTally } from '../core/index.ts';
+import { formatMilli, mulMilli, type RelicId, type DropTally } from '../core/index.ts';
 import { hasSavantProfile, itemArt, type SavantId } from './workshopArt.ts';
 import { button, compactScore, el, money, score } from './dom.ts';
 import { signedScore, sourceChip, type SourceChip } from './receiptView.ts';
@@ -27,6 +27,7 @@ export interface HudModel {
   readonly quota: number;
   readonly roundScore: number;
   readonly liveDrop: boolean;
+  readonly bankedScore: number;
   readonly quotaLabel: string;
   readonly dropsLeft: number | null;
   /** Drops this round started with, for the pips. */
@@ -53,7 +54,9 @@ export interface Hud {
   /** The strip under the drop track where named board callouts print. */
   readonly comboLane: HTMLElement;
   update(model: HudModel): void;
-  updateCounters(model: Pick<HudModel, 'cash' | 'tally' | 'roundScore' | 'liveDrop'>): void;
+  updateCounters(
+    model: Pick<HudModel, 'cash' | 'tally' | 'roundScore' | 'liveDrop' | 'bankedScore'>,
+  ): void;
   /** Play the combined A+B+D Crit (+1) burst across the Glass Bridge and Drop bar. */
   playCrit(): void;
   /** Name what just scored, under the tally; a multiplier punches the Mult cell. Null clears. */
@@ -63,6 +66,33 @@ export interface Hud {
     top: readonly (SourceChip & { readonly worth: number })[],
     onDetails: () => void,
   ): void;
+}
+
+/** Keep the calculation within the narrowest phone rail without rounding operands. */
+export function scoreFactors(
+  prior: number,
+  total: number,
+  tally: DropTally,
+): [string, string, string] {
+  const delta = total - prior;
+  const sign = delta < 0 ? '−' : '+';
+  const bank = prior ? String(prior) + sign : '';
+  const chips = String(tally.chips);
+  const mult = '×' + formatMilli(tally.multMilli, tally.multMilli % 10 ? 3 : 2);
+  const limit = 15;
+  if (Math.abs(delta) === mulMilli(tally.chips, tally.multMilli)) {
+    if (bank.length + chips.length + mult.length <= limit) return [bank, chips, mult];
+    // On the first drop keep the calculator, including when the number needs a suffix.
+    if (!prior) {
+      const short = compactScore(tally.chips);
+      if (short.length + mult.length + 1 <= limit) return ['≈', short, mult];
+    }
+  }
+
+  // A tax, mirror or zero-floor debit may change what was actually credited.
+  const change = String(Math.abs(delta));
+  if (prior && bank.length + change.length <= limit) return [bank, change, ''];
+  return prior ? ['', sign + compactScore(Math.abs(delta)), ''] : ['', '', ''];
 }
 
 /** Relics the tray shows before its last place becomes a button for the whole list. */
@@ -98,7 +128,8 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   const factors = el('small', 'hud-score-factors');
   const chips = el('span', 'hud-score-chips');
   const mult = el('span', 'hud-score-mult');
-  factors.append(chips, ' × ', mult);
+  const bank = el('span');
+  factors.append(bank, chips, mult);
   marker.append(total, factors);
   quotaTrack.append(quotaFill, marker);
   const goal = el('span', 'hud-score-goal');
@@ -311,10 +342,6 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
     }
   };
 
-  const shortNumber = new Intl.NumberFormat('en', {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  });
   let quota = 0;
   let lastScore = NaN;
   let lastCash = -1;
@@ -339,11 +366,9 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
     const live = model.liveDrop && tally !== null;
     factors.hidden = !live;
     if (live) {
-      const chipsText = shortNumber.format(tally.chips);
-      const multText =
-        Math.abs(tally.multMilli) >= 1_000_000
-          ? shortNumber.format(tally.multMilli / 1000)
-          : formatMilli(tally.multMilli, tally.multMilli % 10 ? 3 : 2);
+      const [bankText, chipsText, multText] = scoreFactors(model.bankedScore, value, tally);
+      factors.hidden = !chipsText;
+      if (bank.textContent !== bankText) bank.textContent = bankText;
       if (chips.textContent !== chipsText) chips.textContent = chipsText;
       if (mult.textContent !== multText) mult.textContent = multText;
     }

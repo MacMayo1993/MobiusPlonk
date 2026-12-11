@@ -35,11 +35,17 @@ export interface Controller {
   abandon(): void;
   records(): Records;
   syncRewards(): void;
+  /** Flush the latest in-memory snapshot without replaying its commands. */
+  retrySave(): boolean;
 }
 
 export type RecordKey = 'bestDrop' | 'bestRound' | 'bestTotal';
 
-export function createController(mint: MintController, reconcileOnOpen = true): Controller {
+export function createController(
+  mint: MintController,
+  reconcileOnOpen = true,
+  onPendingSave?: (pending: boolean) => void,
+): Controller {
   let current: RunState | null = null;
   let records = loadRecords();
 
@@ -54,13 +60,17 @@ export function createController(mint: MintController, reconcileOnOpen = true): 
   };
   if (reconcileOnOpen) deposit(earned, legacyBrass);
 
+  const markSaved = (text: string | null): void => {
+    savedText = sessionText = text;
+    onPendingSave?.(false);
+  };
+
   const refresh = (): void => {
     const latest = readText(SAVE_KEY);
     const durableTotal = decodeRewardEarned(latest, 'sealsEarned');
     const brass = decodeRewardEarned(latest, 'mintBrassEarned');
     if (latest !== savedText) {
-      savedText = latest;
-      sessionText = latest;
+      markSaved(latest);
       earned = durableTotal;
       legacyBrass = brass;
     }
@@ -69,14 +79,22 @@ export function createController(mint: MintController, reconcileOnOpen = true): 
 
   const saveSession = (): boolean => {
     if (sessionText === null || !writeText(SAVE_KEY, sessionText)) return false;
-    savedText = sessionText;
+    markSaved(sessionText);
     deposit(earned, legacyBrass);
     return true;
   };
 
   const persist = (run: RunState | null): boolean => {
     sessionText = encodeRun(run?.phase === 'lost' ? null : run, legacyBrass, earned);
-    return saveSession();
+    const saved = saveSession();
+    if (!saved) onPendingSave?.(sessionText !== savedText);
+    return saved;
+  };
+
+  const retrySave = (): boolean => {
+    if (sessionText === savedText) return true;
+    // A timer or a returning tab must never displace a newer Contract.
+    return readText(SAVE_KEY) === savedText && saveSession();
   };
 
   const savedRun = (): RunState | null => {
@@ -88,7 +106,12 @@ export function createController(mint: MintController, reconcileOnOpen = true): 
   return {
     run: () => current,
     savedRun,
-    syncRewards: refresh,
+    retrySave,
+    syncRewards() {
+      // Only start/resume may adopt a different tab's snapshot.
+      const text = readText(SAVE_KEY);
+      deposit(decodeRewardEarned(text, 'sealsEarned'), decodeRewardEarned(text, 'mintBrassEarned'));
+    },
     start(seed, pick) {
       refresh();
       // Older versions could bank a clear whose Contract write failed. A fresh run earns
@@ -102,7 +125,7 @@ export function createController(mint: MintController, reconcileOnOpen = true): 
         const text = encodeRun(run, legacyBrass, earned);
         if (!mint.issueInvention(text, savedText, pick.source, true))
           throw new Error('Could not save the new Contract and its peg charges. Please try again.');
-        savedText = sessionText = text;
+        markSaved(text);
       } else {
         persist(run);
       }
@@ -119,13 +142,13 @@ export function createController(mint: MintController, reconcileOnOpen = true): 
       const text = encodeRun(run, legacyBrass, earned);
       if (!mint.issueInvention(text, savedText, pick.source, false))
         throw Error('Could not save the delivery. Your free pack and charge are still available.');
-      savedText = sessionText = text;
+      markSaved(text);
       current = run;
       return run;
     },
     resume() {
       refresh();
-      if (sessionText !== savedText) saveSession();
+      retrySave();
       current = sessionText ? decodeRun(sessionText) : null;
       return current;
     },

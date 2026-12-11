@@ -211,6 +211,7 @@ export function hudCounters(
     cash: run.cash,
     tally,
     liveDrop,
+    bankedScore: run.roundScore,
     roundScore: liveDrop
       ? applyRoundPayout(run.roundScore, settle(tally, liveTaxMilli).payout, nega)
       : run.roundScore,
@@ -242,6 +243,7 @@ export function hudModel({
       cash: run.cash,
       tally: null,
       liveDrop: false,
+      bankedScore: 0,
       rule: ruleBadge(workshop.nextRound, run.seed, null),
       relics: relicChips(run.relics),
       speed,

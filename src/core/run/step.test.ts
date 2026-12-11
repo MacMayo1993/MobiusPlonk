@@ -291,8 +291,8 @@ describe('launch', () => {
       { type: 'launch', at: 120 },
       { type: 'launch', at: 870 },
     ];
-    const a = run(startContract(9), ...commands);
-    const b = run(startContract(9), ...commands);
+    const a = run(startContract(27), ...commands);
+    const b = run(startContract(27), ...commands);
     expect(a).toEqual(b);
     expect(a.stage).toBe(2);
     expect(a.dropsLeft).toBe(STAGES[2].drops);

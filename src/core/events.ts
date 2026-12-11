@@ -165,7 +165,7 @@ export type LedgerEvent =
       /** Face after crossing. */
       readonly face: Face;
     })
-  /** A chip used its flip allowance and is gliding to the catcher on its current face. */
+  /** A chip used its flip allowance and now rebounds on its current face. */
   | {
       readonly kind: 'loopRelease';
       readonly tick: number;

@@ -322,7 +322,7 @@ describe('new relics', () => {
     ({ polish, boss, chips, milli }) => {
       const relics: RelicId[] = ['violetFusion', 'solarInversion'];
       if (polish) relics.push('polarityPolish');
-      const { ledger, tracks } = runDrop({ x: 300, crit: true, discs: 2, seed: 3, relics, boss });
+      const { ledger, tracks } = runDrop({ x: 300, crit: true, discs: 2, seed: 9, relics, boss });
       const purple = tracks.find((track) => track.purpleAt !== undefined);
       expect(purple).toBeDefined();
       const hits = ledger
@@ -358,7 +358,7 @@ describe('new relics', () => {
     );
     const relics: RelicId[] = ['savantMagritte', 'savantEuclid', 'savantMobius', 'apertureShift'];
     const drop = runDrop({
-      seed: 14,
+      seed: 60,
       discs: 3,
       x: 65,
       placements: new Map(edges.map((peg) => [peg.id, 'seamMagnet'])),
@@ -373,22 +373,22 @@ describe('new relics', () => {
     expect(drop.stats.physicalCrossings).toBe(30);
     expect(activations('savantMagritte')).toEqual([
       [1, 0],
-      [258, 2],
+      [249, 2],
     ]);
     expect(activations('savantMobius')).toEqual([
       [1, 0],
-      [258, 2],
+      [249, 2],
     ]);
     // The empty first route doesn't spend Euclid's charge. Chip 2 uses it exactly 2s later.
     expect(activations('savantEuclid')).toEqual([
-      [18, 0],
-      [258, 2],
+      [10, 0],
+      [250, 2],
     ]);
     const route: number[] = [];
     for (const e of drop.ledger) {
       if (!('discId' in e) || e.discId !== 2) continue;
       if (e.kind === 'contact' && !e.passed) route.push(e.pegId);
-      if (e.kind === 'cross' && e.tick < 258) route.length = 0;
+      if (e.kind === 'cross' && e.tick < 250) route.length = 0;
       if (e.kind === 'relic' && e.relic === 'savantEuclid')
         expect(e.proofPegs).toEqual([...route].reverse());
     }

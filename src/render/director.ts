@@ -873,8 +873,7 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'loopRelease':
-        if (!calm)
-          popups.word(frame.toWorld(event.x, event.y, DISC_Z), 'Loop release', 'popup-cross');
+        if (!calm) popups.word(frame.toWorld(event.x, event.y, DISC_Z), 'Rebound', 'popup-cross');
         break;
       case 'cap':
         break;

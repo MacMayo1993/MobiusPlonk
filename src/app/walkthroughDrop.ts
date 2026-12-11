@@ -18,14 +18,14 @@ export function walkthroughDrop() {
     cabinet: STARTER_CABINET,
     placements: walkthroughPegs,
     x: chuteX(STARTER_CABINET, 0),
-    seed: 221,
+    seed: 177,
   });
 }
 
 /** A disposable run for the player's timed shot, with the same two pegs as the example. */
 export function walkthroughPractice() {
   return startContract(
-    221,
+    177,
     STARTER_CABINET,
     Array.from(walkthroughPegs, ([pegId, part]) => ({ pegId, part })),
   );

@@ -5,6 +5,8 @@ import {
   chuteX,
   PROTOTYPE_CABINET,
   railGap,
+  pegContactDistance,
+  pegRingRadius,
   seamExit,
   STARTER_CABINET as cab,
 } from './cabinet.ts';
@@ -18,6 +20,15 @@ describe('starter cabinet', () => {
     expect(pegs[0]).toMatchObject({ id: 0, row: 0, col: 0, x: 72.5, y: 120 });
     expect(buildPegs(PROTOTYPE_CABINET)).toHaveLength(45);
     expect(cab.rows[0]!.y - cab.topBins!.bottom).toBe(cab.binTop - cab.rows.at(-1)!.y);
+  });
+
+  it('uses the reduced visible rim and leaves an open lane even for a ranked Heavy Coin', () => {
+    expect(cab.discRadius).toBe(24.375 * 0.85);
+    expect(pegContactDistance(cab)).toBe(cab.discRadius + pegRingRadius(cab));
+    const heavy = { ...cab, discRadius: cab.discRadius * 1.3 };
+    const gap = Math.hypot(55, 32.5);
+    expect(pegContactDistance(heavy)).toBeGreaterThan(pegContactDistance(cab));
+    expect((pegContactDistance(heavy) + 0.5) * 2).toBeLessThan(gap);
   });
 
   it('places the starter Mint and Furnace on the upper-mid 6-peg row', () => {

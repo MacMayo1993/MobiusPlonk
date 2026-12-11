@@ -412,7 +412,7 @@ describe('Jackpot Peg', () => {
         ...input,
         placements: feeders,
         ranks,
-        seed: 0,
+        seed: 389,
         memory: saved.boardMemory!,
       });
       expect(loaded.memory.jackpots?.[bin]).toBe(cap);
@@ -426,7 +426,7 @@ describe('Jackpot Peg', () => {
     const hits = events(charged, 'contact').filter((event) => event.jackpot);
     expect(hits[0]?.jackpot).toEqual({ bin: 1, total: 10 });
     expect(charged.memory.jackpots).toEqual({ 1: 50 });
-    const first = simulateDrop({ ...input, seed: 0, memory: charged.memory });
+    const first = simulateDrop({ ...input, seed: 389, memory: charged.memory });
     expect(events(first, 'bin')[0]).toMatchObject({
       row: 'bottom',
       bin: 1,
@@ -434,7 +434,7 @@ describe('Jackpot Peg', () => {
     });
     const resumed = decodeRun(encodeRun({ ...startContract(1), boardMemory: first.memory }))!;
     expect(resumed.boardMemory?.jackpots).toEqual({ 1: 70 });
-    const next = simulateDrop({ ...input, seed: 0, memory: resumed.boardMemory! });
+    const next = simulateDrop({ ...input, seed: 389, memory: resumed.boardMemory! });
     expect(events(next, 'bin')[0]?.ops.at(-1)).toEqual({ kind: 'addChips', chips: 90 });
     expect(next.memory.jackpots).toEqual({ 1: 90 });
   });
