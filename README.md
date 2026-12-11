@@ -1,217 +1,289 @@
-![PLÖNK — Earlier title screen featuring the floating Möbius cabinet, full 6-card relic gallery (Salvador Dalí, Bookends, Ghost Reel, Steady Hand, Klein Loop, Full House), PLÖNK wordmark, and orbiting Play button.](docs/screenshots/01-title-screen.png)
-
 # PLÖNK
 
-**Blue falls. Red rises.** Send a PLONK off either side of the glass and the Möbius band brings it back on the opposite rail, flipped and heading for the other row of catchers.
+**Blue falls. Red rises.** Send a chip through either rail and it comes back on the other side, flipped. Build a board that can score in both directions, beat ten rounds of a Contract, then see how far it can go in Endless.
 
-[Play PLÖNK in your browser](https://macmayo1993.github.io/MobiusPlonk/) · [Browse all 103 cards](docs/card-index.md) · [Architecture](docs/architecture.md) · [Design Log](docs/design-log.md)
+**[Play in your browser](https://macmayo1993.github.io/MobiusPlonk/)** · [All 110 cards](docs/card-index.md) · [Controls](#controls-and-saves) · [Run locally](#development)
 
----
+<p align="center">
+  <img src="docs/screenshots/31-orbit-title.png" width="35%" alt="The spiral circles the playable PLÖNK title over the live cabinet">
+  <img src="docs/screenshots/32-live-score.png" width="28%" alt="The live score and drop calculation above the peg board during a Contract">
+  <img src="docs/screenshots/33-hard-closing.png" width="28%" alt="Hard Closing with the score goal met and two of five required columns lit">
+</p>
 
-## Table of Contents
+[First drop](#your-first-drop) · [Scoring](#how-a-drop-scores) · [Contracts](#contracts) · [Bosses and hazards](#bosses-and-hazards) · [Workshop](#workshop) · [Cards and combos](#cards-and-combos) · [Mint](#mint) · [Shoppe](#shoppe)
 
-1. [Core Physics: The Möbius Band & Polarity](#1-core-physics-the-möbius-band--polarity)
-2. [The Drop Bar: Crit Torus & Non-Orientable Dead Zones](#2-the-drop-bar-crit-torus--non-orientable-dead-zones)
-3. [PLÖNK RUN: 10-Round Contracts, Bosses, Hazards & Receipts](#3-plönk-run-10-round-contracts-bosses-hazards--receipts)
-4. [The Workshop: 51 Peg Parts, Stacking Pegs, PLONKS, Motifs & PLONK Upgrades](#4-the-workshop-51-peg-parts-stacking-pegs-plonks-motifs--plonk-upgrades)
-5. [The Gallery Vitrine: 29 Relics & 8 Legendary Savants](#5-the-gallery-vitrine-29-relics--8-legendary-savants)
-6. [Card Index & Unlock Progression](#6-card-index--unlock-progression)
-7. [The Mint: Idle PLONK-Dropper & Merging](#7-the-mint-idle-plonk-dropper--merging)
-8. [Avante Carde Shoppe (Meta-Progression)](#8-avante-carde-shoppe-meta-progression)
-9. [Controls & Local Development](#9-controls--local-development)
+## What's new
 
----
+Current rules **0.56.0** · December 11, 2026
 
-## 1. Core Physics: The Möbius Band & Polarity
+- **Tap the title.** The spiral circles the whole word, the chip spins inside the Ö, and the separate Play and recovery buttons are gone. The opening book has larger Yes and No buttons and three color-coded destinations.
+- **Follow a drop.** The translucent score bar moves with the live calculation. Chips are 15% smaller than in the previous build, with curved enamel faces and a bright metal rim. Pegs compress on impact and spring back. Violet Fusion keeps its amethyst finish through a trip around the band.
+- **Time a crit.** The drop starts where the marker is when you press the bar. A gold hit launches a pair from opposite ends of the same column. A chip caught in a fast flip loop now rebounds off the rail.
+- **Plan the finish.** Midgame goals have risen, hazard positions spin into view, and three bosses have alternate rules for crowded boards. Escher shares one return across the whole drop. The optional Hard Closing adds a five-column challenge to the last stage.
+- **Keep your run.** If a Contract save fails, **Unsaved · Retry** lets you try again. The usual Continue path still loads saved runs.
 
-PLÖNK uses a flat peg simulation and gives each disc an orientation. On the starter cabinet an ordinary rail exit preserves height, swaps sides, and flips the disc. With no other flips between crossings, one trip reverses its face and two restore it. The visible Möbius band illustrates this rule. The face determines both gravity and what a plain peg scores.
+## Your first drop
 
-- **Two faces, two gravities:** Every PLONK has a **blue** face (falls downward toward the bottom catchers) and a **red** face (rises upward toward the top catchers).
-- **Rail crossings:** Exiting through the left or right brass rail sends the PLONK riding around the twisted crystal Möbius band behind the glass. It re-enters on the opposite rail **flipped**, reversing its gravity and firing crossing bonuses.
-- **Scoring (`PLONKS × Mult = Total`):**
-  - **Blue hits** on plain steel pegs add **PLONKS**.
-  - **Red hits** on plain steel pegs add **Multiplier**.
-  - **Catcher bins** along both the top and bottom rows (`×4.0`, `+40`, `×2.0`, `$3`, `+40`, `×1.5`) settle the drop. Centre bins pay an extra crossing bonus to PLONKS that physically crossed a rail.
-- **Visual feedback:** Every peg strike emits a tight **braided sine-cosine harmonic ripple** with an orbiting spark orb in the continuous color of what was hit (Blue/Red on plain steel, or the part's own jewel color on special pegs). Large tallies automatically switch to crisp Swiss horological scientific notation (`1,000+` PLONKS, `100+` mult, `10,000+` totals).
+Tap **PLÖNK** on the title screen. Answer **No** to watch a worked example and try a practice drop, or **Yes** to open the mode picker.
 
-![Contract Mid-Drop Action — a blue PLONK bouncing through the Galton pegboard, triggering braided harmonic peg ripples, +8 popups, and live top HUD scoring.](docs/screenshots/07-contract-mid-drop.png)
+| Page       | What you do                                                                                        | What you spend              |
+| ---------- | -------------------------------------------------------------------------------------------------- | --------------------------- |
+| **PLÖNK**  | Continue a run or start a Standard or Hard Closing Contract. Build a scoring board between rounds. | Cash earned during this run |
+| **Mint**   | Run an automatic board, merge chips and upgrade your Mint board.                                   | Brass earned in the Mint    |
+| **Shoppe** | Open Peg Packs, choose Mint upgrades and unlock finishes.                                          | Seals from Contract clears  |
 
----
+For a first run, choose **Standard** and start with the stock board. The first goal is **250 points in two drops**. Watch the moving chip on the drop bar, then tap anywhere on the bar when the chip reaches gold. The timing determines the column. Aim for the green Mint Peg when you need cash and the orange Furnace Peg when you need multiplier.
 
-## 2. The Drop Bar: Crit Torus & Non-Orientable Dead Zones
+## How a drop scores
 
-In **PLÖNK RUN**, your aiming reticle sweeps smoothly across a rail-to-rail drop bar aligned directly above the cabinet and its curved glass side tunnels:
+The starter cabinet has **72 pegs in 11 rows**, with six catchers at each end. Each drop starts at **0 PLONKS × 1.00 mult**. PLONKS are the base points. All chips in the same drop contribute to one calculation.
 
-- **Safe interior (`7.5%–92.5%`):** Spans rail-to-rail over the Galton pegboard. Stop anywhere inside to launch a normal PLONK straight down the guide beam.
-- **Gold Crit Torus:** Stopping inside the glowing gold torus notch launches an **extra PLONK** side-by-side (`+1` PLONK) and fires the dual sine-cosine particle-collider pulse across the bar.
-- **Pitch-Black Non-Orientable Dead Zones (`0%–7.5%` and `92.5%–100%`):** Active on **every round**, sitting flush at both ends of the bar directly over the left and right curved Möbius side tunnels. Dropping in a dead zone launches an automatic **Nega-PLONK** — the dark obsidian PLONK drops slowly from the top, gets sucked inward into the side Möbius tunnel, flips through the twist, and **subtracts** its payout from your round score (never below zero). Risky on its own, but intentionally exploitable with nega-PLONK synergies like **Debt Collector** and **Shadow Peg**.
+| Event                                             | Ordinary effect                                                                                  |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Blue hits a plain peg                             | +8 PLONKS                                                                                        |
+| Red hits a plain peg                              | +0.15 mult                                                                                       |
+| Cross a side rail                                 | +15 PLONKS and +0.25 mult. Reappear at the same height on the opposite side and reverse gravity. |
+| Hit an Inverter Gate                              | Flip in place. This does not count as a rail crossing.                                           |
+| Land in column 3 or 4 after a rail crossing       | Collect the catcher reward plus 25 PLONKS and 0.35 mult.                                         |
+| Return to the same multiplier catcher in one drop | Add 0.50 mult on repeat landings. The first landing uses the printed factor.                     |
 
-![Contract Aiming & Drop Bar — rail-to-rail drop meter with glowing gold Crit torus, pitch-black Non-Orientable Dead Zones over the curved side tunnels, and live quota HUD.](docs/screenshots/06-contract-drop-bar.png)
+| Catcher row, left to right |    1 |   2 |   3 |   4 |   5 |    6 |
+| -------------------------- | ---: | --: | --: | --: | --: | ---: |
+| Top · red rises            |   ×4 | +40 |  ×2 |  $3 | +40 | ×1.5 |
+| Bottom · blue falls        | ×1.5 | +40 |  $3 |  ×2 | +40 |   ×4 |
 
----
+**Why cross?** Suppose a blue chip hits five plain pegs, crosses once, hits two plain pegs on red, then lands in the top ×2 center catcher. It earns 40 + 15 + 25 = **80 PLONKS**. The multiplier goes from 1.00 to 1.25 to 1.55, doubles to 3.10, then gains 0.35. The drop pays **80 × 3.45 = 276**. That clears the first Preview on its own.
 
-## 3. PLÖNK RUN: 10-Round Contracts, Bosses, Hazards & Receipts
+### Aim, risk and playback
 
-Each Contract is a 10-round escalating score challenge, followed by **Endless** mode once Round 10 is cleared.
+- The marker normally takes **1.5 seconds** to travel across the bar. The gold notch covers **7%** of it. A crit sends blue down from the top and red up from the bottom. The pair costs just one drop.
+- The black **7.5% at each end** launches a nega-PLONK. It dives through the twist and subtracts its payout from the stage score, down to zero. You keep cash earned on the drop. The Red Sweep boss adds two more danger zones.
+- A chip locks its face after **six flips within two seconds** or **12 total flips**. Further rail contacts bounce it back into play. A drop can have six live chips. Trigger generation stops at 800 scoring contacts or 60 simulated seconds.
+- **Skip** finishes playback with the same result. Speed and reduced motion change how you watch the drop.
 
-### Three-Stage Rounds
+### Read the score
 
-Every round is divided into three stages; your score resets to `0` at the start of each stage:
+The number on the moving bar is the **stage score**, including the current drop as it plays. The smaller calculation shows the banked score and the current drop’s contribution. Ribbons under the bar call out combos as they trigger. If you banked 120 and the next drop shows 80 × 3.45, the bar reaches **396**. The percentage stops at 100% while the score can keep climbing.
 
-| Stage   | Target Quota  | Drops |
-| ------- | ------------- | ----: |
-| Preview | 25% of round  |     2 |
-| Gala    | 60% of round  |     3 |
-| Closing | 100% of round |     4 |
+Open **Last receipt** from Pause to inspect the previous drop. **Round stats** on a clear breaks down triggers, base points, multiplier, cash and the biggest catcher hit by source. **Records** tracks best drop, highest round, best total, wins, rail crossings and Mint progress.
 
-- **Mint pressure:** Each starting peg socket unlocked above the starter board raises targets by `+15%` (capped at `4×`).
-- **Clear payout:** Clearing Closing awards **Seals** for the Mint, pays `$4 + $1` per unused drop, and opens the **Workshop**.
+## Contracts
 
-### Bosses, Round Rules & Hazards
+Each round has three independent goals. **Preview** gives two drops, **Gala** three and **Closing** four. Clear a goal early to advance. The score resets at each stage while the installed board, gallery and wallet carry forward. Missing a goal ends the Contract.
 
-- **Round Rules & Bosses:** Special rules (such as _High Tension_ faster meter sweeps or _Auditor_ requiring a rail crossing) spice up mid-run rounds, with dedicated **Bosses** on Rounds 5 and 10 (e.g., _The Pendulum_ leaning PLONKS left then right, _The Tyrant_ speeding up the meter).
-- **Hazards:** Starting in Round 2, hazards (**Rust**, **Leech**, and **Rift**) appear on empty pegs below the first row and clear when the round ends. From Round 6 onward, Rust and Leech drain a growing share of your drop's PLONKS or multiplier, while a **Rift** corrupts a PLONK into a temporary dark Nega-PLONK that dives through the twist.
+**Standard** requires the score goal at each stage. **Hard Closing** adds a second requirement only in **Round 10, Closing**. Reach the score goal and land in **five different columns** across that stage's drops. Top 3 and bottom 3 light the same column. The lights stay on between drops. If you hit 100% with four lit, use the remaining drops to find one more.
 
-### Drop Receipt & Contribution Breakdown
+### Goals and rewards
 
-After any drop, open the **Receipt** button below the HUD to inspect the exact deterministic ledger broken down by source (`Plain pegs`, installed `Parts`, `Bins`, `Seam crossings`, `Relics`, and `Motifs`), along with your biggest catcher hit before and after.
+These are the actual targets for a stock opening board. The hazard column shows the planned draw before boss effects and space limits. Seals are awarded once per completed round.
 
-![Drop Receipt — deterministic score breakdown showing Plain pegs (+184 PLONKS, 23 hits) and Bins (+40 PLONKS, 1 hit) totaling 224 × 1.00 = 224.](docs/screenshots/08-drop-receipt.png)
+| Round | Cabinet challenge | Preview |   Gala | Closing | Hazards | Seals |
+| ----: | ----------------- | ------: | -----: | ------: | ------: | ----: |
+|     1 | First Contact     |     250 |    300 |     500 |       0 |     4 |
+|     2 | First Fitting     |     324 |    778 |   1,296 |       2 |     3 |
+|     3 | Hot Rails         |     609 |  1,462 |   2,436 |       2 |     3 |
+|     4 | Live Circuit      |   1,302 |  3,125 |   5,208 |       3 |     2 |
+|     5 | Boss              |   2,970 |  7,128 |  11,880 |       3 |     2 |
+|     6 | Back Under Load   |   4,410 | 10,584 |  17,640 |       4 |     2 |
+|     7 | Redline           |   5,698 | 13,675 |  22,792 |       4 |     2 |
+|     8 | Triple Fault      |   7,371 | 17,690 |  29,484 |       5 |     2 |
+|     9 | Breaking Point    |   9,471 | 22,730 |  37,884 |       5 |     2 |
+|    10 | Final boss        |  12,040 | 28,896 |  48,160 |       6 |     6 |
 
----
+- Preview takes **25%** of the adjusted round goal, except Round 1 at **50%**. Gala takes **60%** and Closing takes **100%**. The game rounds each goal to the nearest point. [See the base quotas and calculation](src/core/content/contract.ts).
+- Each extra occupied socket at the **start** of a Contract adds **15%** to all targets, capped at 4×. Bringing one single-peg invention raises the first Closing from 500 to 575. A pair raises it to 650. Pegs installed later leave this factor alone.
+- Rounds **3 and 7** have High Tension. The meter runs 35% faster and the crossing multiplier bonus doubles.
+- You start with **$4**. Entering the Workshop pays **$4 + $1 per unused Closing drop**, plus **$5** after a boss. The first three clears earn **10 Seals**, enough for a Peg Pack. A full ten-round win earns **28 Seals**.
+- After victory, choose **Continue to Endless** to keep the build. Each new base quota grows by 2.15×, rounded to the nearest 50 before stage adjustments. Expect six hazards, another boss every fifth Endless round and three Seals per clear.
 
-## 4. The Workshop: 51 Peg Parts, Stacking Pegs, PLONKS, Motifs & PLONK Upgrades
+## Bosses and hazards
 
-Between rounds, the Workshop lets you **draft 1 free part**, **buy up to 2 items** from a unified rerollable shelf (Parts, Relics, Special PLONKS, Motif cards, and parts that arrive with a motif), relocate or rotate installed parts (like **Vane Magnets**), and **Undo** purchases before leaving.
+The Workshop previews the next boss. The run seed picks a boss for rounds 5 and 10, then every fifth Endless round. Consecutive bosses differ.
 
-### Peg Part Archetypes (51 Parts)
+| Boss              | Rule                                                                                                       | How to prepare                                                               |
+| ----------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Half Measure      | A drop with no rail crossing pays half.                                                                    | Point a Vane Magnet toward a rail. A gate flip alone will not qualify.       |
+| Dead Seam         | Crossings still flip gravity but lose their base points and mult.                                          | Use red hits and landing bonuses.                                            |
+| Dull Steel        | Plain pegs pay half. On a full board, multiplier catchers lose half their bonus instead.                   | Stack part and motif rewards before landing.                                 |
+| Double Drain      | Doubles hazard losses and tries to add two Leech Pegs. If no hazards fit, each landing drains 20% of mult. | Use Quotient Peg to turn nearby losses into gains or build more base points. |
+| Red Sweep         | The meter runs 50% faster with two extra red zones.                                                        | Steady Hand slows the sweep. Gilded Notch broadens gold.                     |
+| Off Balance       | Sideways gravity alternates left and right on successive drops.                                            | Allow for the pull when choosing a column.                                   |
+| The Customs House | A Counterweight pushes toward a tolled rail. If no Toll fits, outer-column landings halve mult.            | Watch the notches or aim toward the middle.                                  |
 
-- **Routing & Physics:** _Seam Magnet_, _Vane Magnet_, _Black Hole_, _Wormhole Pair_, _Stitch Pair_, _Turnstile_, _Spring Cup_, _Inverter Gate_, _Brass Bumper_, _Chiral Bumper_, _Ballast_.
-- **Polarity, Copiers & Multipliers:** _Parity Amplifier_, _Möbius Knot_, _Antipode_, _Glass Peg_ (×2 with 1-in-6 shatter risk), _Two-Faced Peg_, _Echo Chamber_, _Relay_, _Tracing Peg_, _Mirror Peg_, _Quotient Peg_ (inverts adjacent Rust/Leech into payouts and blocks Rift corruption), _Shadow Peg_ (×2 on dark PLONKS).
-- **Permanent Stackers:**
-  - **Monolith** _(Epic)_ — Starts at `×1.0` mult; permanently gains `+×0.15` every time you install, upgrade, or add a motif to any peg in the Workshop.
-  - **Ouroboros** _(Epic)_ — Starts at `×1.0` mult; permanently gains `+×0.10` for every 5 physical Möbius rail crossings across the run.
-  - **Bellows** _(Uncommon)_ — Permanently gains `+12 PLONKS` whenever two PLONKS collide anywhere on the board.
-  - **Debt Collector** _(Uncommon)_ — Permanently gains `+0.15 mult` whenever a nega-PLONK or a Rust/Leech hazard takes score.
-  - **Pendulum Weight** _(Common)_ — Every peg struck afterward by that PLONK permanently gains `+4 PLONKS` stored on that peg.
-  - Plus **Abacus Peg** (banks `+3` PLONKS per prior contact), **Tally Peg** (blue grows, red resets), **Ember Peg** (heats on hit, cools on miss), **Lantern** (distinct bins), **Crucible** (melts the part to its left on round clear), **Jackpot Peg** (permanently upgrades the nearest blue bottom bin by `+10`), and **Scaling Core**.
+Hazards appear below the first row on unoccupied pegs. They stay for the round and clear on the way into the Workshop.
 
-### Special PLONKS (8) & Motifs (7)
+| Hazard         | What to watch                                                                                                                            |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Rust Peg       | Lose 20 PLONKS and rebound more slowly.                                                                                                  |
+| Leech Peg      | Lose 0.30 mult.                                                                                                                          |
+| Rift           | Get pulled through the twist. For two seconds after returning, the dark chip's scoring works against the drop. At most one Rift appears. |
+| Turnstile Toll | First crossing free. Fill three rail notches and the next crossing flips without bonuses or card triggers.                               |
+| Wet Ink        | Three marked pegs pay only their first two activations each drop.                                                                        |
+| Crowd Control  | Two different chips pass. The third waits a second and exits sideways.                                                                   |
+| The Shutter    | Two extra payouts close the catcher to repeats. Land there to reopen it.                                                                 |
+| Counterweight  | Three hits on one pan kick toward the other rail. An opposite hit cancels one weight.                                                    |
+
+Rust and Leech also drain a share of their respective tallies starting in Round 6. The rate climbs from **10% to 30%** in five-point steps, then stays at 30%.
 
-- **Special PLONKS:** Single-drop loaded PLONKS including _Carbon Copy_, _Flywheel_, _Washer_, _Loaded Die_, _Split PLONK (Seam Twin)_, _Switchback_, _Honeycomb_, and _Deadeye_.
-- **Motifs:** Art and geometry finishes for pegs and gallery cards. Euclidean adds 30 PLONKS, Surreal adds 0.40 mult, Abstract applies ×1.25, Renaissance pays $1, Fractal repeats scoring, and Minimalist multiplies the drop when its peg goes untouched. The $9 **Non-Euclidean** motif opens a seventh gallery frame while held. One motif per peg; it stays when the part changes.
+## Workshop
 
-### Individual Card Upgrades & PLONK Rank
+After Closing, check the next round's rule before spending. **See board** lets you inspect placement through the book page. **Back to Shoppe** returns to the offers.
 
-Open **Upgrade cards** in the Shoppe to see your installed peg parts, eligible gallery cards, and currently loaded PLONK. Paired pegs share one purchase. Each listed item has three upgrade ranks. Motifs stay attached as modifiers.
+| Offer              |             Cost | What you get                                                                                                            |
+| ------------------ | ---------------: | ----------------------------------------------------------------------------------------------------------------------- |
+| Peg Pack           |             Free | Keep one of three parts. The first Workshop offers at least one routing part.                                           |
+| PLONK Pack         |               $4 | Choose a special chip for the next drop.                                                                                |
+| Relic Pack         |               $6 | Choose a gallery card. Each reveal has a 2% Legendary roll when eligible.                                               |
+| Three shelf offers |           Varies | Parts, parts with a bundled motif, gallery cards or standalone motifs. Shelf prices rise by $8 per purchase this visit. |
+| Reroll             | $3, then $4, $5… | Refresh the shelf and any untaken free choices. Once you keep a free peg, rerolling cannot grant a second one.          |
 
-| Target                  | Upgrade Costs (Ranks 1 → 2 → 3) |
-| ----------------------- | ------------------------------- |
-| Contract Installed Peg  | `$4` → `$7` → `$11`             |
-| Contract Cards / Relics | `$2` → `$4` → `$9`              |
-| Mint Installed Peg      | `25k` → `2.5M` → `150M` Brass   |
+A paid pack reveals up to three choices. Keep one or skip. **Undo** can reverse eligible edits and purchases. Opening a paid pack or rerolling locks in earlier decisions. A bundled motif adds half its usual price, rounded up.
 
-Reaching **Rank 3** unlocks that card's signature **PLONK** capstone ability (for example, a PLONKed _Black Hole_ spins twice as long and recaptures returning PLONKS; a PLONKed _Glass Peg_ stops shattering; a PLONKed _Ember Peg_ never cools on a miss).
+Tap an installed special peg between drops to inspect, move, upgrade or delete it. A Vane Magnet's **Rotate** action turns its arrow by 45°. A paired part moves and upgrades as a unit. Deleting it removes both ends and their ranks.
 
----
+### Upgrade cards
 
-## 5. The Gallery Vitrine: 29 Relics & 8 Legendary Savants
+Use **Upgrade cards** for installed parts, eligible gallery cards and the currently loaded special PLONK. Rank III is the **PLONK** upgrade. A Glass Peg stops shattering, a Furnace pulses at full strength on both faces and an Ember Peg keeps its heat on a miss.
 
-Above the cabinet sits a 6-frame glass **Gallery Vitrine** (expandable to 7 with a Non-Euclidean motif) holding passive **Relics** and **Legendary Savants**. A blue PLONK reads the gallery left to right and a red PLONK right to left, so the order you hang cards in matters; rearrange them between drops by dragging, long-pressing to swap, or with Enter and Shift+arrows:
+| Target                         |       Rank I |    Rank II |   Rank III |
+| ------------------------------ | -----------: | ---------: | ---------: |
+| Contract peg                   |           $4 |         $7 |        $11 |
+| Eligible relic or loaded PLONK |           $2 |         $4 |         $9 |
+| Mint peg                       | 25,000 Brass | 2.5M Brass | 150M Brass |
 
-- **29 Standard Relics:** Span economy, aim-bar mastery (_Steady Hand_, _Gilded Notch_), red-face launches (_Antipode Launcher_, _Pendulum Drop_, _Solar Inversion_), portal & crossing chains (_Twisted Ribbon_, _Euclid's Chord_, _Klein Loop_, _Aperture Shift_), copy generation (_Twin Hopper_, _Gold-Notch Mitosis_, _Prism Cascade_, _Bin Echo_, _Ghost Reel_), multi-chip payoffs (_Billiard Resonance_, _Chorus Effect_, _Sympathetic Bins_), and position in the reading order (_Frontispiece_, _Colophon_, _Hinge_, _Ditto Mark_).
-- **8 Legendary Savants:**
-  - **René Magritte** — Turns a rail or gate flip into a second twin PLONK.
-  - **Salvador Dalí** — Splashes every catcher landing onto its neighboring bins too.
-  - **M. C. Escher** — On a PLONK’s first landing, send it back to the top for a second drop.
-  - **Giorgio de Chirico** — Each peg hit also triggers its mirror peg across the board.
-  - **Joan Miró** — Connects struck pegs into a glowing scored constellation web.
-  - **August Möbius** — Each band flip adds 10% of current mult, up to +20 mult per flip.
-  - **Euclid (_The Return Proof_)** — Cross the Möbius band and every peg struck since your last crossing fires again in reverse order on your new face, tracing an ink proof line back across the glass.
-  - **Francis Galton** — Up to two PLONKS fork per drop. Count the PLONKS that finish in slots 3 and 4 on either row across the round. Four center finishes give the closing drop ×4 mult. Zero or one gives ×1.
+A loaded chip and its ranks last one drop. Savants and motifs have no separate upgrade ranks.
 
-![Card Index — Legendary Savants filtered view showing August Möbius, Euclid, and all 8 Legendary Savants with unlock conditions.](docs/screenshots/05-savants-legendary.png)
+## Cards and combos
 
----
+All **110 cards** are available during the open beta. **Pause → Card Index** shows the collection, prices, rarity filters and planned unlock requirements. Open **Tutorial Book** to try the Field Guide’s interactive examples. Its five chapters cover the basics, card types, combos, Savants and the house rules. **How to play** is the quick reference.
 
-## 6. Card Index & Unlock Progression
+| Collection                                          | Count | How it works                                                                                                |
+| --------------------------------------------------- | ----: | ----------------------------------------------------------------------------------------------------------- |
+| [Peg parts](docs/card-index.md#peg-cards)           |    51 | Install on sockets to change a bounce, trigger a neighbor, copy a score or build a bank.                    |
+| [Relics](docs/card-index.md#relics)                 |    36 | Change the launch, motion, score or payout from a gallery frame.                                            |
+| [Legendary Savants](docs/card-index.md#savants)     |     8 | Share gallery space with relics and change how the board resolves a drop.                                   |
+| [Special PLONKS](docs/card-index.md#special-plonks) |     8 | Load Carbon Copy, Deadeye, Flywheel, Honeycomb, Loaded Die, Split PLONK, Switchback or Washer for one drop. |
+| [Motifs](docs/card-index.md#motifs)                 |     7 | Apply a finish to a socket or card. The card index compares both effects side by side.                      |
 
-Open **Pause (`‖` / `Esc`) → Card Index** (or **Records → Card Index**) from either the Mint or a Contract run to browse all **103 cards** in a collection grid:
+### Gallery order
 
-- Filter by category (**All Cards**, **Parts**, **Relics**, **PLONKS**, **Motifs**) and rarity (**All**, **Base**, **Common**, **Uncommon**, **Rare**, **Epic**, **Legendary**).
-- Every card lists its base price, full rule text, and progression unlock rule — from **Base Cards** unlocked on Run 1 up through Contract win conditions and Legendary Savant mastery feats.
-- All 103 cards are currently kept open (`Beta · Open`) for beta testing while preserving the full unlock roadmap.
+The six frames above the board read **left to right on blue** and **right to left on red**. Put Frontispiece on the left and Colophon on the right to favor blue landings. Reverse them for red. Ditto Mark repeats what its immediate neighbor just paid, looking left on blue and right on red. Drag cards or long-press one and tap another to rearrange them. Selling a card returns half its base price, rounded down.
 
-![Card Index — All 99 cards with rarity filter pills, base-card indicators, and progression unlock rules.](docs/screenshots/04-card-index.png)
+A socket keeps its motif when the part is replaced. **Euclidean** adds base points, **Surreal** adds mult, **Abstract** multiplies the first activation, **Renaissance** pays cash, **Fractal** repeats scoring and **Minimalist** rewards a miss. The card-only **Non-Euclidean** motif opens a seventh frame while equipped.
 
----
+### Builds to try
 
-## 7. The Mint: Idle PLONK-Dropper & Merging
+- **Violet Fusion + Gilded Notch.** The wider gold zone makes opposite launches easier. When blue and red collide, they fuse for +50 PLONKS and +0.50 mult. The purple chip also collects the other face's plain-peg reward on each eligible hit. At rank III, a purple landing multiplies mult by 1.5.
+- **Row Ledger + Column Ledger.** Route chips through a busy intersection. A row starts at +1 per direct hit and gains another point every 10 hits, up to +4. A column starts at +2 and rises by two every nine hits, up to +6. The ledgers carry through the run.
+- **Lodestone + Heavy Coin.** Special pegs pull passing chips and the chip becomes 20% wider. Leave an exit lane near the catcher you want.
+- **Return Trip + Tally Stick.** Aim for two rail crossings by the same chip. Return Trip pays ×1.5 mult on landing back on the starting face. Each crossing adds a +0.05 notch to the stick. The first landing pays the accumulated notches. A drop with no crossing breaks the stick.
 
-**The Mint** is your home board between Contracts:
+**Growth limits matter on a full board.** Abacus banks +4 per direct hit up to 48, or 64 at rank III. Pulses pay the bank without growing it. Jackpot feeders share one bank per bottom catcher, capped at 200 or 350 with a max-rank feeder. Monolith grows through Workshop changes and Ouroboros through crossings. Both cap at ×1.75 per hit, rising to ×2.25 at rank III.
 
-- **9 PLONK Tiers:** Progress from **Bronze** through **Möbius** by buying PLONKS and merging any two matching tiers (drag, tap both, or click **Merge**) into a PLONK worth **3×** as much.
-- **Auto-Hopper & Manual Drops:** PLONKS drop automatically as cooldowns finish, or queue any PLONK into chutes `1`–`6` manually. Every peg hit, rail crossing, and bin burst in the Mint flashes in the **PLONK's own tier color**.
-- **Levels & Offline Progress:** All minted brass raises your Mint level (`+10%` per level) and unlocks new tiers and upgrades. While you are away (or playing a Contract), the hopper continues earning offline brass up to your cap (extended by _Night Shift_).
+### The eight Legendary Savants
 
-![The Mint — idle PLONK-dropper board with chute selector, PLONK rack, Buy/Merge/Upgrades dock, and live brass counter.](docs/screenshots/02-the-mint.png)
+| Savant             | What changes                                                                                                                             |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| René Magritte      | A rail or gate flip splits a chip into blue and red once per chip. The card takes two seconds to recharge.                               |
+| Salvador Dalí      | A landing also pays adjacent catchers. A multiplier splashes at full strength once per drop. Later splashes add the excess over ×1.      |
+| M.C. Escher        | The first landing returns a chip to the top. All chips share one return per drop, and a spent Magritte split stays spent.                |
+| Giorgio de Chirico | Each peg hit also fires its mirror on the other side of the board.                                                                       |
+| Joan Miró          | Link the first six distinct pegs. From the third link, hitting a linked peg pays +25 PLONKS and +0.25 mult per link.                     |
+| August Möbius      | A rail flip adds 10% of current mult, up to +20. The card takes two seconds to recharge.                                                 |
+| Euclid             | A crossing replays the chip's hits since its previous crossing in reverse order on the new face. The card takes two seconds to recharge. |
+| Francis Galton     | The first two eligible hits fork chips. Center landings in either row build a stage-ending multiplier up to ×4.                          |
 
----
+Each cooldown belongs to its Savant and is shared across all chips. Galton counts columns 3 and 4 during the stage. He pays on the final available drop or a drop that would already clear the stage. In Hard Closing, an early clear also requires all five lights.
 
-## 8. Avante Carde Shoppe (Meta-Progression)
+## Mint
 
-Spend **Seals** earned from clearing a Contract round’s Closing stage in the **Avante Carde Shoppe**:
+<p align="center">
+  <img src="docs/screenshots/34-mint.png" width="30%" alt="A Bronze chip dropping from chute three above the six-slot Mint rack">
+  <img src="docs/screenshots/35-shoppe.png" width="30%" alt="The Seal Shoppe with 30 Seals, a Collector’s Peg Pack and the Mint Board Exhibition">
+  <img src="docs/screenshots/36-peg-pack.png" width="30%" alt="Choosing a Mint invention from a freshly opened Peg Pack">
+</p>
 
-- **Mint Board Exhibition:** Keep your full collection installed in the Mint. A new Contract opens with the stock Mint Peg, Furnace and up to one invention at an empty socket you choose. Paired parts travel together.
-- **Peg Pack:** Spend 10 seals and keep one of three parts. Only taking a part into a Contract uses one of its five charges. Anchored parts have unlimited uses. After clearing round 3, you can exchange the original free Peg Pack for a second, unused Mint part before rerolling.
-- **Patronage & Stamps:** Unlock meta-upgrades: the PLONK stamp (more brass per drop) and timed boosts.
-- **Atelier PLONK Finishes:** Unlock visual finishes (_Aurora_, _Porcelain_) for your Mint PLONKS.
+Your Mint runs its own board. Start with **one Bronze chip and six rack slots**. Buy more chips, expand to **12 slots**, select one of six chutes and drop manually or let the hopper launch ready chips. Up to eight can be airborne. Each chip rests after landing.
 
-![Avante Carde Shoppe — seal shop showing Mint Board Exhibition, Peg Pack, Patronage & Stamps, and Atelier PLONK Finishes.](docs/screenshots/03-avante-carde-shoppe.png)
+Merge two matching chips by dragging one onto the other, selecting both or using **Merge**. Pay the Brass fee to make one chip worth **3×** as much per drop. Higher tiers rest longer. Keep a few lower tiers ready so the hopper has something to launch.
 
----
+| Chip     | Unlock level |  Value | Rest after landing | Brass to merge a pair into the next tier |
+| -------- | -----------: | -----: | -----------------: | ---------------------------------------: |
+| Bronze   |            1 |     1× |                 3s |                                      100 |
+| Silver   |            1 |     3× |                 5s |                                    1,000 |
+| Gold     |            1 |     9× |                 7s |                                   12,500 |
+| Sapphire |            3 |    27× |                10s |                                  200,000 |
+| Ruby     |            5 |    81× |                13s |                                     2.5M |
+| Amethyst |            7 |   243× |                16s |                                      25M |
+| Emerald  |            9 |   729× |                20s |                                     200M |
+| Diamond  |           11 | 2,187× |                24s |                                       1B |
+| Möbius   |           13 | 6,561× |                32s |                                 Top tier |
 
-## 9. Controls & Local Development
+- **Brass** starts at one per 100 points before tier and Mint bonuses, rounded to the nearest whole Brass with a minimum of one. A drop that crosses the seam earns double. Lifetime Brass raises your Mint level up to 15, adding 10% per level after the first.
+- **Hopper** unlocks at level 2 and shortens the launch interval. **Night Shift** unlocks at level 3 and extends away time. **Polish** unlocks at level 4 and adds 20% Brass per rank.
+- **Away earnings** start after a minute away, including time spent in a Contract. The Mint estimates half the hopper's output for up to two hours. Six Night Shift upgrades extend the cap to eight hours.
 
-### Controls
+### Bring a Mint invention into a Contract
 
-| Where    | Action                                                                     |
-| -------- | -------------------------------------------------------------------------- |
-| Mint     | Tap a chute or use `←` / `→` arrows. `Space` drops.                        |
-| Run      | Press `Space` or tap the Drop Bar to stop the reticle. `Space` skips.      |
-| Workshop | Tap a socket to install a part, or use `←` / `→` arrows and `Enter`.       |
-| Magnets  | Tap an installed Vane Magnet to rotate it 45° between drops or in shop.    |
-| Pause    | Press `Esc` (or `‖`). While placing a part, `Esc` cancels placement first. |
+A fresh Contract starts with the Mint Peg and Furnace Peg. You may bring **one invention** from the Mint and choose where to place it. Its rank and orientation travel with it. A mirrored pair uses two sockets and counts as one selection.
 
-### Fullscreen on phones
+After **Round 3**, trade the original free Peg Pack for a different unused Mint invention before rerolling or taking the free pick. This is a way to add a second invention without raising the starting quota factor. A pack part has five Contract uses and wears out after the fifth. Only selecting it for transfer consumes a use. An anchor makes it permanent. You earn one anchor at Mint levels **3, 6, 9, 12 and 15**.
 
-Tap the **PLÖNK** title to start. Supported touch browsers also enter fullscreen. Use **Settings** in the Mint or Pause menu to enter or exit fullscreen. On iPhone, open PLÖNK in Safari, tap **Share → Add to Home Screen**, enable **Open as Web App** if shown, and launch it from the new icon.
+## Shoppe
 
-### Run Locally
+The **Avante Garde Carde Shoppe** spends Seals on the Mint. New Mints start with **30 Seals**. Open the Mint Board Exhibition to check charges and apply anchors.
 
-Requires Node.js 22.18+ and npm 11.6+:
+| Purchase             |      Seals | Effect                                                  |
+| -------------------- | ---------: | ------------------------------------------------------- |
+| Collector's Peg Pack |         10 | Choose one of three parts to install on the Mint board. |
+| PLONK stamp          | 4 / 8 / 12 | Each permanent rank adds two Brass per chip released.   |
+| Double PLONKS        |          2 | Launch two chips per drop for two hours.                |
+| 4× Brass             |          4 | Earn quadruple Brass for two hours.                     |
+| Aurora / Porcelain   |      3 / 5 | Unlock a cosmetic Mint chip finish.                     |
+
+Only one timed boost can run at once. Both count while away.
+
+## Controls and saves
+
+| Action                   | Touch or mouse                       | Keyboard                                   |
+| ------------------------ | ------------------------------------ | ------------------------------------------ |
+| Start                    | Tap the PLÖNK title                  | Enter or Space                             |
+| Launch / finish playback | Press the moving track / tap Skip    | Space                                      |
+| Drop in the Mint         | Select a chute and drop              | Left or right, then Space                  |
+| Place a part             | Tap a valid socket                   | Arrow keys, then Enter. Esc cancels.       |
+| Rearrange the gallery    | Drag, or hold and tap a second frame | Focus a card and use Shift + left or right |
+| Pause a Contract         | Tap the pause icon                   | Esc or P                                   |
+
+- **Board view** supports 100–200% zoom in 25% steps. Use the zoom buttons or scroll wheel, then drag to pan. Tap the percentage to fit the board.
+- **Settings** includes 1×, 2× and 4× playback, volume, sound, vibration, screen flashes, score popups and System, Full or Reduced motion. Reduced motion keeps the camera still and marks a crossing with rail flashes.
+- **Fullscreen** starts on supported touch browsers when you tap the title. Toggle it in Settings. On iPhone, open the game in Safari and use **Share → Add to Home Screen → Open as Web App**.
+- **Saves** live in this browser on this device. The game attempts to save each launch before playback. If **Unsaved · Retry** appears, retry before closing the tab. **Pause → Save to Mint** leaves the Contract available under **PLÖNK → Continue**. Older saves with identifiable 58-peg layouts keep their original cabinet. [Legacy save details](docs/legacy-cabinet-recovery.md)
+
+## Development
+
+Use **Node.js 22.18+** and **npm 11.6+**. The repository pins npm 11.6.2.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Append `?seed=123` to start a reproducible seeded run.
+Open the URL printed by Vite. Append `?seed=123` to seed a **new** Contract. Reproduce a drop with the same rules version, board, seed and input sequence. The TypeScript simulation records a ledger and chip paths. Three.js plays them back. Practice shots, previews and rendering use separate randomness.
 
-| Command                                           | Purpose                                 |
-| ------------------------------------------------- | --------------------------------------- |
-| `npm run check`                                   | Type checks, lint, formatting and tests |
-| `npm run build`                                   | Build the browser game into `dist/`     |
-| `npm run preview`                                 | Serve the production build locally      |
-| `npm run balance`                                 | Compare opening drops across seeds      |
-| `node tools/runbot.ts --runs 100 --strategy both` | Compare greedy and random full runs     |
+| Command                                           | Purpose                                                   |
+| ------------------------------------------------- | --------------------------------------------------------- |
+| `npm run check`                                   | Type-check, lint, check formatting and run the test suite |
+| `npm test`                                        | Run the tests once                                        |
+| `npm run build`                                   | Build into `dist/`                                        |
+| `npm run preview`                                 | Serve the production build locally                        |
+| `npm run balance`                                 | Compare opening drops across seeds                        |
+| `node tools/runbot.ts --runs 100 --strategy both` | Compare greedy and random Contract runs                   |
+| `node tools/savantBalance.ts shots 32`            | Compare Savant combinations on seeded drops               |
 
-The simulation is 100% deterministic TypeScript (`src/core/`); Three.js (`src/render/`) plays back the recorded ledger and PLONK tracks.
+### Further reading
 
----
+- [Architecture](docs/architecture.md) · [Design log and art direction](docs/design-log.md) · [Original game design](docs/Mobius_Plonk_Game_Design.pdf)
+- [Scoring audit](docs/scoring-audit.md) · [Paired crits](docs/paired-crit-audit.md) · [Flip loops](docs/flip-loop-audit.md) · [Gameplay performance](docs/gameplay-performance.md)
+- [Contract targets](src/core/content/contract.ts) · [Current rule constants](src/core/content/rules.ts) · [Card definitions](src/core/content) · [Mint economy](src/meta/mint.ts)
 
-### Behind the Glass
-
-The floating cabinet nods to **René Magritte**, while **Salvador Dalí** and **Giorgio de Chirico** inspired the low afternoon light throwing steel peg shadows across the glass — and the title lettering itself, where `P` and `L` cast shadows down while `N` and `K` cast theirs up.
-
-[Architecture](docs/architecture.md) · [Design log and art direction](docs/design-log.md) · [Original game design (PDF)](docs/Mobius_Plonk_Game_Design.pdf)
+The floating cabinet takes its cue from René Magritte. The afternoon shadows draw on Salvador Dalí and Giorgio de Chirico. Look closely at the title and the shadows already tell you how to play. **P** and **L** cast theirs down. **N** and **K** cast theirs up.

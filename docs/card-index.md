@@ -1,135 +1,148 @@
 # PLÖNK card index
 
-Base effects and prices in run cash. Relics and Savants hang in a gallery that blue PLONKS read left to right and red PLONKS read right to left; a card’s frame decides when it answers. A bundled motif can change an offer’s price. Epic cards are lavender and Legendary cards are orange.
+[Back to the game guide](../README.md) · [Peg cards (51)](#peg-cards) · [Relics (36)](#relics) · [Savants (8)](#savants) · [Special PLONKS (8)](#special-plonks) · [Motifs (7)](#motifs)
 
-[Peg cards (51)](#peg-cards) · [Relics (29)](#relics) · [Savants (8)](#savants) · [Special PLONKS (8)](#special-plonks) · [Motifs (7)](#motifs)
+All **110 cards** are open in the beta. Prices are base values in Contract cash. The shelf adds a markup as you shop, and a bundled motif adds half its price, rounded up. Packs have their own prices.
+
+The last column on upgradeable cards shows what rank III adds on top of ranks I and II. A numerical bonus is an increment unless the text gives a new limit. Savants and motifs have no separate upgrade ranks.
 
 ## Peg cards
 
-| Card             | Rarity   | Price | Effect                                                                                                                     |
-| ---------------- | -------- | ----: | -------------------------------------------------------------------------------------------------------------------------- |
-| Abacus Peg       | Uncommon |    $5 | Hit → bank 3 PLONKS per scoring contact so far this drop. Pay this peg’s full bank and keep it for the run.                |
-| Antipode         | Rare     |    $6 | Hit on opposite face’s side → ×1.5 mult. Otherwise → +0.20 mult.                                                           |
-| Ballast          | Common   |    $4 | Hit → +100 PLONKS and 25% stronger gravity for that PLONK.                                                                 |
-| Bank Shot        | Common   |    $4 | Cross within 3 peg contacts after hitting this → +50 PLONKS.                                                               |
-| Bellows          | Uncommon |    $5 | Hit → +15 PLONKS plus stack. Permanently gains +12 PLONKS whenever two PLONKS collide.                                     |
-| Black Hole       | Rare     |    $6 | Nearby PLONK → pull. First catch per PLONK → orbit, fling, +0.75 mult. Later hits → +10 PLONKS.                            |
-| Brass Bumper     | Common   |    $4 | Direct hit → +20 PLONKS and upward rebound.                                                                                |
-| Chain Bell       | Uncommon |    $5 | Direct hit → +15 PLONKS and full-strength neighbor pulse.                                                                  |
-| Chiral Bumper    | Uncommon |    $5 | Direct hit → +25 PLONKS. Blue kicks left, red right.                                                                       |
-| Climber          | Uncommon |    $5 | Rising hit → +0.15 mult per row climbed.                                                                                   |
-| Crucible         | Rare     |    $6 | Round clear → melt the part on its left. Each $ of its price permanently adds +12 PLONKS and +0.10 mult per hit.           |
-| Curfew Lamp      | Rare     |    $6 | Hit on last drop → ×3 mult. Earlier drops → +10 PLONKS.                                                                    |
-| Debt Collector   | Uncommon |    $5 | Hit → +0.20 mult plus stack. Permanently gains +0.15 mult whenever a nega-PLONK or Rust/Leech takes score.                 |
-| Echo Chamber     | Rare     |    $6 | Hit → +10 PLONKS. The next part hit scores twice.                                                                          |
-| Ember Peg        | Uncommon |    $5 | Hit → +0.20 mult plus heat. Hit this drop → +0.10 heat; miss → −0.30.                                                      |
-| Escrow Peg       | Uncommon |    $5 | Hit → bank 15 PLONKS. Opposite face → collect the pot, including this hit.                                                 |
-| Even Peg         | Common   |    $4 | Even-numbered contact → +0.50 mult.                                                                                        |
-| Furnace Peg      | Common   |    $4 | Hit → +0.60 mult. Direct red hit → half-strength neighbor pulse.                                                           |
-| Fuse Peg         | Common   |    $4 | Hit → ×2 mult. Burns out after 3 drops.                                                                                    |
-| Glass Peg        | Uncommon |    $5 | Hit → ×2 mult and a 1-in-6 chance to shatter.                                                                              |
-| Inverter Gate    | Uncommon |    $5 | Hit → flip in place, +15 PLONKS and +0.25 mult. No rail crossing.                                                          |
-| Jackpot Peg      | Uncommon |    $5 | Each hit raises the nearest blue bottom bin by +10 PLONKS. Every landing there pays its new value for the rest of the run. |
-| Keystone         | Uncommon |    $5 | Hit → +15 PLONKS per neighboring part.                                                                                     |
-| Lantern          | Uncommon |    $5 | Hit → +0.10 mult per distinct bin landed in since installation.                                                            |
-| Ledger Peg       | Uncommon |    $5 | Hit → +4 PLONKS per $ held. Direct hit also pays +$3.                                                                      |
-| Mint Peg         | Common   |    $4 | Each direct hit pays $2 and adds 35 PLONKS.                                                                                |
-| Mirror Peg       | Rare     |    $6 | Hit → copy the mirrored part with the opposite face. No copy → +5 PLONKS.                                                  |
-| Möbius Knot      | Epic     |    $7 | Hit → ×1.25 mult per prior rail crossing, up to 3. No crossing → +10 PLONKS.                                               |
-| Monolith         | Epic     |    $7 | Starts at ×1.0 mult. Permanently gains +×0.15 each time you install, upgrade, or add a motif to a peg.                     |
-| Odd Peg          | Common   |    $4 | Odd-numbered contact → +30 PLONKS.                                                                                         |
-| One-Sided Peg    | Uncommon |    $5 | Blue passes through → +40 PLONKS. Red bounces → +0.60 mult.                                                                |
-| Ouroboros        | Epic     |    $7 | Starts at ×1.0 mult. Permanently gains +×0.10 for every 5 physical rail crossings across the run.                          |
-| Parity Amplifier | Rare     |    $6 | Hit after 1 flip → ×1.5 mult. After 2+ → ×2. No flip or pulse → +10 PLONKS.                                                |
-| Pendulum Weight  | Common   |    $4 | Hit → +15 PLONKS. Every peg struck afterward by this PLONK permanently gains +4 PLONKS.                                    |
-| Plumb Bob        | Common   |    $4 | Hit → +60 PLONKS if no face change; +10 otherwise.                                                                         |
-| Quotient Peg     | Uncommon |    $5 | Hit → +25 PLONKS. Adjacent Rust and Leech pay out; adjacent Rifts skip corruption.                                         |
-| Relay            | Uncommon |    $5 | Hit → +10 PLONKS and trigger the peg ahead at full strength.                                                               |
-| Scaling Core     | Rare     |    $6 | Hit → +40 PLONKS, +0.40 mult, and +15 PLONKS per round cleared.                                                            |
-| Seam Magnet      | Uncommon |    $5 | Pulls hard from the center side. Hit → +0.30 mult. First hit each pass kicks toward the nearer rail.                       |
-| Shadow Peg       | Rare     |    $6 | Hit → +0.30 mult. Dark PLONK hit → ×2 mult instead.                                                                        |
-| Splitter Prism   | Rare     |    $6 | Hit → +15 PLONKS. First direct hit each drop → opposite-face twin.                                                         |
-| Spring Cup       | Uncommon |    $5 | First hit per PLONK → catch, then fire against gravity.                                                                    |
-| Stitch Pair      | Rare     |    $6 | Hit blue, cross a rail, hit its partner red → +80 PLONKS and +0.50 mult.                                                   |
-| Sugar Peg        | Common   |    $3 | Hit → +120 PLONKS at first. Loses 15 per drop and dissolves at zero.                                                       |
-| Tally Peg        | Uncommon |    $5 | Hit → +10 PLONKS plus growth. Blue grows it by 5; red resets it.                                                           |
-| Toll Peg         | Common   |    $3 | Hit → −20 PLONKS and +$2.                                                                                                  |
-| Tracing Peg      | Epic     |    $7 | Hit → copy the part to its right, wrapping at the rail. No copy → +5 PLONKS.                                               |
-| Turnstile        | Uncommon |    $5 | Hit → kick left or right. Alternates every hit, across drops.                                                              |
-| Two-Faced Peg    | Uncommon |    $5 | Hit → 4× a plain blue hit’s PLONKS and 4× a plain red hit’s mult.                                                          |
-| Vane Magnet      | Uncommon |    $5 | Pulls hard from ahead of the arrow. Hit → +20 PLONKS. First hit each pass kicks along the arrow. Tap to turn.              |
-| Wormhole Pair    | Rare     |    $6 | Hit → +20 PLONKS. First hit per PLONK → warp to its mirrored partner.                                                      |
+| Card             | Rarity   | Price | Base effect                                                                                                                                                     | Rank III · PLONK                                                          |
+| ---------------- | -------- | ----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Abacus Peg       | Uncommon |    $5 | Direct hit → bank +4 PLONKS, up to 48. Pay the bank on either face and carry it through the run. Pulses pay without growing the bank.                           | Holds up to 64 banked PLONKS.                                             |
+| Antipode         | Rare     |    $6 | Hit on opposite face’s side → ×1.5 mult. Otherwise → +0.20 mult.                                                                                                | +0.40 factor                                                              |
+| Ballast          | Common   |    $4 | Hit → +100 PLONKS and 25% stronger gravity for that PLONK.                                                                                                      | +0.50 gravity                                                             |
+| Bank Shot        | Common   |    $4 | Cross within 3 peg contacts after hitting this → +50 PLONKS.                                                                                                    | +4 contacts                                                               |
+| Bellows          | Uncommon |    $5 | Hit → +15 PLONKS plus stack. Permanently gains +12 PLONKS whenever two PLONKS collide.                                                                          | +12 PLONKS per collision                                                  |
+| Black Hole       | Rare     |    $6 | Nearby PLONK → pull. First catch per PLONK → orbit, fling, +0.75 mult. Later hits → +10 PLONKS.                                                                 | Spin twice as long. Catch returning PLONKS again.                         |
+| Brass Bumper     | Common   |    $4 | Direct hit → +20 PLONKS and upward rebound.                                                                                                                     | +45 PLONKS                                                                |
+| Chain Bell       | Uncommon |    $5 | Direct hit → +15 PLONKS and full-strength neighbor pulse.                                                                                                       | +0.45 pulse strength                                                      |
+| Chiral Bumper    | Uncommon |    $5 | Direct hit → +25 PLONKS. Blue kicks left, red right.                                                                                                            | +90 lift speed                                                            |
+| Climber          | Uncommon |    $5 | Rising hit → +0.15 mult per row climbed.                                                                                                                        | +0.12 mult per row                                                        |
+| Crucible         | Rare     |    $6 | Round clear → melt the part on its left. Each $ of its price permanently adds +12 PLONKS and +0.10 mult per hit.                                                | +0.15 mult per cash                                                       |
+| Curfew Lamp      | Rare     |    $6 | Hit on last drop → ×3 mult. Earlier drops → +10 PLONKS.                                                                                                         | +1.00 factor                                                              |
+| Debt Collector   | Uncommon |    $5 | Hit → +0.20 mult plus stack. Permanently gains +0.15 mult whenever a nega-PLONK or Rust/Leech takes score.                                                      | +0.15 mult per debt                                                       |
+| Echo Chamber     | Rare     |    $6 | Hit → +10 PLONKS. The next part hit scores twice.                                                                                                               | Pulse the neighbours as well as priming the next echo. +40 PLONKS on hit. |
+| Ember Peg        | Uncommon |    $5 | Hit → +0.20 mult plus heat. Hit this drop → +0.10 heat. Miss → −0.30.                                                                                           | Keeps its heat when missed.                                               |
+| Escrow Peg       | Uncommon |    $5 | Hit → bank 15 PLONKS. Opposite face → collect the pot, including this hit.                                                                                      | +20 PLONKS                                                                |
+| Even Peg         | Common   |    $4 | Even-numbered contact → +0.50 mult.                                                                                                                             | +0.50 mult                                                                |
+| Furnace Peg      | Common   |    $4 | Hit → +0.60 mult. Direct red hit → half-strength neighbor pulse.                                                                                                | Both faces pulse adjacent pegs at full strength.                          |
+| Fuse Peg         | Common   |    $4 | Hit → ×2 mult. Burns out after 3 drops.                                                                                                                         | Burns for six drops instead of three.                                     |
+| Glass Peg        | Uncommon |    $5 | Hit → ×2 mult and a 1-in-6 chance to shatter.                                                                                                                   | Stops shattering.                                                         |
+| Inverter Gate    | Uncommon |    $5 | Hit → flip in place, +15 PLONKS and +0.25 mult. No rail crossing.                                                                                               | +0.65 mult                                                                |
+| Jackpot Peg      | Uncommon |    $5 | Each hit adds +10 PLONKS to the nearest blue bottom catcher’s shared bank, up to +200 (+350 with a max-rank feeder). Landings pay the bank without draining it. | +30 charge per hit. Raises the shared catcher cap to +350 PLONKS.         |
+| Keystone         | Uncommon |    $5 | Hit → +15 PLONKS per neighboring part.                                                                                                                          | +18 PLONKS per neighbour                                                  |
+| Lantern          | Uncommon |    $5 | Hit → +0.10 mult per distinct bin landed in since installation.                                                                                                 | +0.10 mult per slab                                                       |
+| Ledger Peg       | Uncommon |    $5 | Hit → +4 PLONKS per $ held. Direct hit also pays +$3.                                                                                                           | +2 cash                                                                   |
+| Mint Peg         | Common   |    $4 | Each direct hit pays $2 and adds 35 PLONKS.                                                                                                                     | +2 cash                                                                   |
+| Mirror Peg       | Rare     |    $6 | Hit → copy the mirrored part with the opposite face. No copy → +5 PLONKS.                                                                                       | +40 PLONKS                                                                |
+| Möbius Knot      | Epic     |    $7 | Hit → ×1.25 mult per prior rail crossing, up to 3. No crossing → +10 PLONKS.                                                                                    | +1 max crossings                                                          |
+| Monolith         | Epic     |    $7 | Starts at ×1.0 mult. Installing, upgrading, or adding a motif to a peg adds ×0.15, up to ×1.75 per hit (×2.25 at max rank).                                     | +0.15 multiplier growth per workshop action. Cap rises to ×2.25.          |
+| Odd Peg          | Common   |    $4 | Odd-numbered contact → +30 PLONKS.                                                                                                                              | +40 PLONKS                                                                |
+| One-Sided Peg    | Uncommon |    $5 | Blue passes through → +40 PLONKS. Red bounces → +0.60 mult.                                                                                                     | +0.60 mult                                                                |
+| Ouroboros        | Epic     |    $7 | Starts at ×1.0 mult. Every 5 physical rail crossings adds ×0.10, up to ×1.75 per hit (×2.25 at max rank).                                                       | Gains a stack every 3 crossings. Cap rises to ×2.25.                      |
+| Parity Amplifier | Rare     |    $6 | Hit after 1 flip → ×1.5 mult. After 2+ → ×2. No flip or pulse → +10 PLONKS.                                                                                     | +0.50 two flip factor                                                     |
+| Pendulum Weight  | Common   |    $4 | Hit → +15 PLONKS. Every peg struck afterward by this PLONK permanently gains +4 PLONKS.                                                                         | +4 PLONKS per painted peg                                                 |
+| Plumb Bob        | Common   |    $4 | Hit → +60 PLONKS if no face change. +10 otherwise.                                                                                                              | +45 PLONKS                                                                |
+| Quotient Peg     | Uncommon |    $5 | Hit → +25 PLONKS. Adjacent Rust and Leech pay out. Adjacent Rifts skip corruption.                                                                              | +50 PLONKS                                                                |
+| Relay            | Uncommon |    $5 | Hit → +10 PLONKS and trigger the peg ahead at full strength.                                                                                                    | Pulse every receiver in the next row. +40 PLONKS on hit.                  |
+| Scaling Core     | Rare     |    $6 | Hit → +40 PLONKS, +0.40 mult, and +15 PLONKS per round cleared.                                                                                                 | +0.60 mult                                                                |
+| Seam Magnet      | Uncommon |    $5 | Pulls hard from the center side. Hit → +0.30 mult. First hit each pass kicks toward the nearer rail.                                                            | +40 field radius                                                          |
+| Shadow Peg       | Rare     |    $6 | Hit → +0.30 mult. Dark PLONK hit → ×2 mult instead.                                                                                                             | +0.50 dark factor                                                         |
+| Splitter Prism   | Rare     |    $6 | Hit → +15 PLONKS. First direct hit each drop → opposite-face twin.                                                                                              | +35 PLONKS                                                                |
+| Spring Cup       | Uncommon |    $5 | First hit per PLONK → catch, then fire against gravity.                                                                                                         | -16 hold ticks                                                            |
+| Stitch Pair      | Rare     |    $6 | Hit blue, cross a rail, hit its partner red → +80 PLONKS and +0.50 mult.                                                                                        | +0.80 mult                                                                |
+| Sugar Peg        | Common   |    $3 | Hit → +120 PLONKS at first. Loses 15 per drop and dissolves at zero.                                                                                            | Stops melting between drops.                                              |
+| Tally Peg        | Uncommon |    $5 | Hit → +10 PLONKS plus growth. Blue grows it by 5. Red resets it.                                                                                                | +40 PLONKS                                                                |
+| Toll Peg         | Common   |    $3 | Hit → −20 PLONKS and +$2.                                                                                                                                       | +3 cash                                                                   |
+| Tracing Peg      | Epic     |    $7 | Hit → copy the part to its right, wrapping at the rail. No copy → +5 PLONKS.                                                                                    | +40 PLONKS                                                                |
+| Turnstile        | Uncommon |    $5 | Hit → kick left or right. Alternates every hit, across drops.                                                                                                   | +130 speed                                                                |
+| Two-Faced Peg    | Uncommon |    $5 | Hit → 4× a plain blue hit’s PLONKS and 4× a plain red hit’s mult.                                                                                               | +3 times                                                                  |
+| Vane Magnet      | Uncommon |    $5 | Pulls hard from ahead of the arrow. Hit → +20 PLONKS. First hit each pass kicks along the arrow. Tap to turn.                                                   | +45 field radius                                                          |
+| Wormhole Pair    | Rare     |    $6 | Hit → +20 PLONKS. First hit per PLONK → warp to its mirrored partner.                                                                                           | Reopen after each transit.                                                |
 
 ## Relics
 
-| Card               | Rarity   | Price | Effect                                                                                              |
-| ------------------ | -------- | ----: | --------------------------------------------------------------------------------------------------- |
-| Antipode Launcher  | Rare     |    $7 | Launch from the bottom as a rising red PLONK instead of falling blue.                               |
-| Aperture Shift     | Uncommon |    $6 | Rail crossings shift the PLONK 2 rows against gravity at the same angle → +20 PLONKS.               |
-| Billiard Resonance | Uncommon |    $6 | Mid-air PLONK collisions award +40 PLONKS and +0.35 mult.                                           |
-| Bin Echo           | Epic     |    $8 | First bin landing each drop rebounds an opposite-face copy back across the board.                   |
-| Bookends           | Rare     |    $7 | Ordinary PLONKS land in both rows in one drop → +1.00 mult.                                         |
-| Brass Resonance    | Rare     |    $7 | Every sixth direct hit per drop → +0.80 mult.                                                       |
-| Chorus Effect      | Rare     |    $7 | While 2+ PLONKS are active, every peg contact gains +0.20 mult per extra active PLONK.              |
-| Colophon           | Epic     |    $8 | Read last on a landing → ×1.25 mult. Rightmost frame for blue, leftmost for red.                    |
-| Ditto Mark         | Rare     |    $7 | Repeats what the card read just before it paid: its left neighbour on blue, its right on red.       |
-| Euclid’s Chord     | Rare     |    $7 | Links lower-left and upper-right pegs as a portal pair preserving angle & speed → +0.40 mult.       |
-| Extra Token        | Epic     |    $9 | Each later stage → +1 drop.                                                                         |
-| Frontispiece       | Common   |    $5 | Read first on a landing → +0.40 mult. Leftmost frame for blue, rightmost for red.                   |
-| Full House         | Rare     |    $7 | Fourth distinct bin in a round → +$5 and +60 PLONKS.                                                |
-| Ghost Reel         | Rare     |    $7 | Each drop also releases a phantom copy at your previous drop’s launch position.                     |
-| Gilded Notch       | Uncommon |    $6 | Gold notch → twice as wide.                                                                         |
-| Gold-Notch Mitosis | Uncommon |    $6 | Gold-notch critical drops launch 1 extra fanned PLONK.                                              |
-| Grounding Strap    | Uncommon |    $6 | First Rift nega-PLONK each round → cleansed on return.                                              |
-| Hinge              | Uncommon |    $6 | +0.15 mult for each card that paid before it on the same event.                                     |
-| Klein Loop         | Epic     |    $8 | Links the 1st and 4th distinct pegs hit each drop into a velocity-preserving wormhole → +30 PLONKS. |
-| Looking Glass      | Rare     |    $7 | Land in the mirror of the previous drop’s last bin → ×1.5 payout, once per drop.                    |
-| Pendulum Drop      | Uncommon |    $6 | Alternate launch face each drop: odd drops fall blue, even drops rise red.                          |
-| Pocket Magnet      | Rare     |    $7 | Red PLONK lands → +$2.                                                                              |
-| Polarity Polish    | Uncommon |    $6 | Plain peg hit → +15 PLONKS on blue, +0.30 mult on red.                                              |
-| Prism Cascade      | Rare     |    $7 | Every 8th peg contact spawns a same-face copy at the peg (up to 3 per drop).                        |
-| Solar Inversion    | Epic     |    $8 | Every drop also launches a mirrored opposite-face PLONK from the opposite end.                      |
-| Steady Hand        | Common   |    $5 | Drop meter → 30% slower.                                                                            |
-| Sympathetic Bins   | Epic     |    $8 | Repeat a shared bin’s effect on its second and later landings. Multiplier bins add +0.50 mult.      |
-| Twin Hopper        | Epic     |    $8 | Last drop of each stage → launch 2 PLONKS.                                                          |
-| Twisted Ribbon     | Uncommon |    $6 | Rail crossing → +0.60 mult instead of +0.25.                                                        |
+Blue reads the gallery from left to right. Red reads it from right to left. A card can only copy or count earlier payouts in that event’s order.
+
+| Card               | Rarity   | Price | Base effect                                                                                                                                                                | Rank III · PLONK                                                                        |
+| ------------------ | -------- | ----: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Antipode Launcher  | Rare     |    $7 | Launch from the bottom as a rising red PLONK instead of falling blue.                                                                                                      | Starting red PLONKS also gain +30 PLONKS on launch.                                     |
+| Aperture Shift     | Uncommon |    $6 | Rail crossings shift the PLONK 2 rows against gravity at the same angle → +20 PLONKS.                                                                                      | Rail crossings shift 3 rows and add +0.25 mult.                                         |
+| Billiard Resonance | Uncommon |    $6 | Mid-air PLONK collisions award +40 PLONKS and +0.35 mult.                                                                                                                  | Mid-air collisions also multiply mult by 1.15.                                          |
+| Bin Echo           | Epic     |    $8 | First bin landing each drop rebounds an opposite-face copy back across the board.                                                                                          | First two bin landings each drop rebound a copy.                                        |
+| Bookends           | Rare     |    $7 | Ordinary PLONKS land in both rows in one drop → +1.00 mult.                                                                                                                | Filling both rows also multiplies mult by 1.5.                                          |
+| Brass Resonance    | Rare     |    $7 | Every sixth direct hit per drop → +0.80 mult.                                                                                                                              | First 3 resonance triggers per drop give an extra ×1.15 mult. Later triggers add +0.15. |
+| Chorus Effect      | Rare     |    $7 | While 2+ PLONKS are active, every peg contact gains +0.20 mult per extra active PLONK.                                                                                     | Also adds +25 PLONKS per extra active PLONK.                                            |
+| Colophon           | Epic     |    $8 | Read last on a landing → ×1.25 mult. Rightmost frame for blue, leftmost for red.                                                                                           | Each closing also multiplies mult by 1.15.                                              |
+| Column Ledger      | Rare     |    $7 | Each vertical column starts at +2 base PLONKS per peg hit. Every 9 direct hits in that column raises it by +2, up to +6 for the run.                                       | Add another base PLONK on every qualifying column hit.                                  |
+| Ditto Mark         | Rare     |    $7 | Repeat the previous card’s payout in reading order. Blue looks left, red looks right.                                                                                      | Each repeat also adds +0.25 mult.                                                       |
+| Euclid’s Chord     | Rare     |    $7 | Links lower-left and upper-right pegs as a portal pair preserving angle & speed → +0.40 mult.                                                                              | Portals stay open for a second warp per PLONK.                                          |
+| Extra Token        | Epic     |    $9 | Each later stage → +1 drop.                                                                                                                                                | Gain two extra drops in later stages.                                                   |
+| Frontispiece       | Common   |    $5 | Read first on a landing → +0.40 mult. Leftmost frame for blue, rightmost for red.                                                                                          | Each opening also adds +30 PLONKS.                                                      |
+| Full House         | Rare     |    $7 | Fourth distinct bin in a round → +$5 and +60 PLONKS.                                                                                                                       | Complete the house with three distinct catchers.                                        |
+| Ghost Reel         | Rare     |    $7 | Each drop also releases a phantom copy at your previous drop’s launch position.                                                                                            | Phantom copy starts with +0.50 mult.                                                    |
+| Gilded Notch       | Uncommon |    $6 | Gold notch → twice as wide.                                                                                                                                                | Triple the normal critical zone width.                                                  |
+| Gold-Notch Mitosis | Uncommon |    $6 | Gold-notch critical drops launch 1 extra fanned PLONK.                                                                                                                     | Critical drops launch 2 extra fanned PLONKS instead of 1.                               |
+| Grounding Strap    | Uncommon |    $6 | First Rift nega-PLONK each round → cleansed on return.                                                                                                                     | Recharge the strap before every drop.                                                   |
+| Heavy Coin         | Uncommon |    $6 | PLONKS are 20% wider and fit through fewer gaps.                                                                                                                           | PLONKS are 30% wider.                                                                   |
+| Hinge              | Uncommon |    $6 | +0.15 mult for each card that paid before it on the same event.                                                                                                            | Each payment also adds +0.30 mult.                                                      |
+| Klein Loop         | Epic     |    $8 | Links the 1st and 4th distinct pegs hit each drop into a velocity-preserving wormhole → +30 PLONKS.                                                                        | Each Klein Loop warp also adds +0.35 mult.                                              |
+| Lodestone          | Rare     |    $7 | Every special peg pulls passing PLONKS toward it.                                                                                                                          | The pull reaches half as far again.                                                     |
+| Looking Glass      | Rare     |    $7 | Land in the mirror of the previous drop’s last bin → ×1.5 payout, once per drop.                                                                                           | The mirror target doubles the payout.                                                   |
+| Pendulum Drop      | Uncommon |    $6 | Odd drops fall blue. Even drops rise red.                                                                                                                                  | Every alternated launch adds +0.40 mult.                                                |
+| Pocket Magnet      | Rare     |    $7 | Red PLONK lands → +$2.                                                                                                                                                     | A paying landing collects another $2.                                                   |
+| Polarity Polish    | Uncommon |    $6 | Plain peg hit → +15 PLONKS on blue, +0.30 mult on red.                                                                                                                     | Plain blue hits also earn +0.15 mult. Red hits also earn 8 PLONKS.                      |
+| Prism Cascade      | Rare     |    $7 | Every 8th peg contact spawns a same-face copy at the peg (up to 3 per drop).                                                                                               | Triggers every 6th contact (up to 5 copies).                                            |
+| Return Trip        | Rare     |    $7 | A PLONK that lands after exactly two rail crossings, back on its first face → ×1.5 mult.                                                                                   | Any even number of crossings pays.                                                      |
+| Row Ledger         | Rare     |    $7 | Each row starts at +1 base PLONK per peg hit. Every 10 direct hits in that row raises it by +1, up to +4 for the run.                                                      | Add another base PLONK on every qualifying row hit.                                     |
+| Solar Inversion    | Epic     |    $8 | Every drop also launches a mirrored opposite-face PLONK from the opposite end.                                                                                             | The inverted twin also adds +40 PLONKS on launch.                                       |
+| Steady Hand        | Common   |    $5 | Drop meter → 30% slower.                                                                                                                                                   | Slow the meter to half normal speed.                                                    |
+| Sympathetic Bins   | Epic     |    $8 | Repeat a shared bin’s effect on its second and later landings. Multiplier bins add +0.50 mult.                                                                             | Also adds +0.75 mult whenever a bin repeats.                                            |
+| Tally Stick        | Epic     |    $8 | Each rail crossing carves a notch worth +0.05 mult, kept for the run. The first landing of every drop pays all notches. A drop with no crossing breaks the stick.          | Each notch is worth +0.08 mult.                                                         |
+| Twin Hopper        | Epic     |    $8 | Last drop of each stage → launch 2 PLONKS.                                                                                                                                 | Launch three PLONKS on the final drop.                                                  |
+| Twisted Ribbon     | Uncommon |    $6 | Rail crossing → +0.60 mult instead of +0.25.                                                                                                                               | Crossings pay another +0.50 mult.                                                       |
+| Violet Fusion      | Epic     |    $8 | When blue and red collide, merge them into a purple PLONK. Gain +50 PLONKS and +0.50 mult. Each subsequent non-hazard hit also earns the opposite face’s plain-peg reward. | Purple PLONK landings also multiply mult by 1.5.                                        |
 
 ## Savants
 
-| Card           | Rarity    | Price | Effect                                                                                                                                                        |
-| -------------- | --------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| August Möbius  | Legendary |   $11 | A rail flip adds 10% of current mult, up to +20. Recharges for 2s across all chips.                                                                           |
-| Euclid         | Legendary |   $10 | On a rail flip, replay the pegs struck since that chip’s last crossing in reverse on the new face. Recharges for 2s across all chips.                         |
-| Francis Galton | Legendary |   $10 | Up to two PLONKS fork per drop. Count landings in slots 3 and 4, top and bottom, across the round. Multiply the closing drop’s mult by that count (up to ×4). |
-| G. de Chirico  | Legendary |   $10 | Every peg a PLONK hits also fires the mirror peg on the opposite side of the board.                                                                           |
-| Joan Miró      | Legendary |   $10 | Link the first 6 different pegs hit each drop. From the 3rd link, each hit on a linked peg pays +25 PLONKS and +0.25 mult per link.                           |
-| M.C. Escher    | Legendary |   $10 | The first time a PLONK lands in a slot, it warps back to the top for a second full drop.                                                                      |
-| René Magritte  | Legendary |   $10 | On a rail or gate flip, split into blue and red. Each PLONK can split this way once, with room on the board. Recharges for 2s across all chips.               |
-| Salvador Dalí  | Legendary |   $10 | Splash both adjacent slots. Multiplier slots pay their factor once per drop, then add the excess over ×1 as mult.                                             |
+| Card           | Rarity    | Price | Base effect                                                                                                                                                                                                           |
+| -------------- | --------- | ----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| August Möbius  | Legendary |   $11 | A rail flip adds 10% of your current mult, up to +20 mult. Möbius then needs 2s to recharge across all chips.                                                                                                         |
+| Euclid         | Legendary |   $10 | On a rail flip, replay the pegs struck since that chip’s last crossing in reverse order on its new face. Euclid then needs 2s to recharge across all chips.                                                           |
+| Francis Galton | Legendary |   $10 | Fork on the first two eligible hits across the drop. Count landings in columns 3 and 4 on both rows this stage. On the last drop or a drop that already clears the stage, multiply mult by that count, from ×1 to ×4. |
+| G. de Chirico  | Legendary |   $10 | Each struck peg also fires its mirror across the board.                                                                                                                                                               |
+| Joan Miró      | Legendary |   $10 | Link the first 6 different pegs hit each drop. From the 3rd link, each hit on a linked peg pays +25 PLONKS and +0.25 mult per link.                                                                                   |
+| M.C. Escher    | Legendary |   $10 | The first PLONK to land returns to the top. All chips share one warp per drop. Returning chips keep any spent Magritte split.                                                                                         |
+| René Magritte  | Legendary |   $10 | Split a PLONK into blue and red on a rail or Inverter Gate flip. Each PLONK can split this way once. Magritte then needs 2s to recharge across all chips.                                                             |
+| Salvador Dalí  | Legendary |   $10 | Trigger adjacent slots. Each multiplier slot splashes at full strength once per drop. Later splashes add its excess over ×1 as mult.                                                                                  |
 
 ## Special PLONKS
 
-| Card        | Rarity   | Price | Effect                                                                               |
-| ----------- | -------- | ----: | ------------------------------------------------------------------------------------ |
-| Carbon Copy | Common   |    $3 | Copies the first peg’s scoring operations and pays them once more on landing.        |
-| Deadeye     | Common   |    $3 | Land in your starting column for +75 PLONKS. Either end counts.                      |
-| Flywheel    | Common   |    $3 | The first three peg hits add 15 PLONKS each and kick the wheel farther sideways.     |
-| Honeycomb   | Common   |    $3 | Land for +8 PLONKS per different peg hit, up to +48.                                 |
-| Loaded Die  | Uncommon |    $4 | Starts on one. Each bounce advances a pip. Land for 10 PLONKS per pip, or 80 on six. |
-| Split PLONK | Rare     |    $5 | Cross from blue to red to split. Both PLONKS rise and score. Once per drop.          |
-| Switchback  | Uncommon |    $4 | First peg kicks toward the nearer rail. Cross and land for +0.75 mult.               |
-| Washer      | Uncommon |    $4 | Passes straight through the first peg and collects its contact reward.               |
+One loaded PLONK lasts for the next drop. Its ranks expire with it.
+
+| Card        | Rarity   | Price | Base effect                                                                          | Rank III · PLONK                                    |
+| ----------- | -------- | ----: | ------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| Carbon Copy | Common   |    $3 | Copies the first peg’s scoring operations and pays them once more on landing.        | Play the copied reward twice on landing.            |
+| Deadeye     | Common   |    $3 | Land in your starting column for +75 PLONKS. Either end counts.                      | Either neighbouring catcher also pays the bullseye. |
+| Flywheel    | Common   |    $3 | The first three peg hits add 15 PLONKS each and kick the wheel farther sideways.     | Six charged hits instead of three.                  |
+| Honeycomb   | Common   |    $3 | Land for +8 PLONKS per different peg hit, up to +48.                                 | Every distinct peg counts, beyond the first six.    |
+| Loaded Die  | Uncommon |    $4 | Starts on one. Each bounce advances a pip. Land for 10 PLONKS per pip, or 80 on six. | Every landing pays the six-pip jackpot.             |
+| Split PLONK | Rare     |    $5 | Cross from blue to red to split. Both PLONKS rise and score. Once per drop.          | Can split on its second blue-to-red crossing too.   |
+| Switchback  | Uncommon |    $4 | First peg kicks toward the nearer rail. Cross and land for +0.75 mult.               | Each crossing adds another +0.75 mult on landing.   |
+| Washer      | Uncommon |    $4 | Passes straight through the first peg and collects its contact reward.               | Pass through the first three peg contacts.          |
 
 ## Motifs
 
-Each Motif card is a style of art or mathematics and pays the way that school sees the board.
+A motif stays on its socket if the peg part changes. On a card, its effect follows the card.
 
-| Motif         | Rarity   | Price | On a peg                                                 | On a gallery card                                          |
-| ------------- | -------- | ----: | -------------------------------------------------------- | ---------------------------------------------------------- |
-| Abstract      | Rare     |    $5 | ×1.25 on first peg activation per drop, then +0.25 mult. | ×1.25 mult per drop.                                       |
-| Euclidean     | Common   |    $3 | +30 PLONKS on every hit.                                 | +30 PLONKS per drop.                                       |
-| Fractal       | Uncommon |    $4 | The peg scores twice, part and all.                      | Repeats the card’s first scored bonus once.                |
-| Minimalist    | Uncommon |    $4 | ×1.20 mult when the drop never touches this peg.         | ×1.20 mult if the card earned no bonus this drop.          |
-| Non-Euclidean | Rare     |    $9 | —                                                        | Opens a seventh gallery frame while held. One per gallery. |
-| Renaissance   | Common   |    $3 | +$1 on every hit.                                        | +$1 per drop.                                              |
-| Surreal       | Common   |    $3 | +0.40 mult on every hit.                                 | +0.40 mult per drop.                                       |
+| Motif         | Rarity   | Price | On a peg                                                                                   | On a gallery card                                          |
+| ------------- | -------- | ----: | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| Abstract      | Rare     |    $5 | First activation of this peg each drop gives ×1.25 mult. Later activations add +0.25 mult. | ×1.25 mult per drop.                                       |
+| Euclidean     | Common   |    $3 | +30 PLONKS every time the peg is hit.                                                      | +30 PLONKS per drop.                                       |
+| Fractal       | Uncommon |    $4 | The peg scores twice, part and all.                                                        | Repeat this card’s first scored bonus once at settlement.  |
+| Minimalist    | Uncommon |    $4 | Multiplier ×1.2 at the end of every drop that does not touch the peg.                      | ×1.20 mult if this card had no scored bonus this drop.     |
+| Non-Euclidean | Rare     |    $9 | —                                                                                          | Opens a seventh gallery frame while held. One per gallery. |
+| Renaissance   | Common   |    $3 | +$1 every time the peg is hit.                                                             | +$1 per drop.                                              |
+| Surreal       | Common   |    $3 | +0.40 multiplier every time the peg is hit.                                                | +0.40 mult per drop.                                       |
