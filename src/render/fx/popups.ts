@@ -17,9 +17,16 @@ export interface Popups {
     cash: number,
     big?: boolean,
     shoot?: 'up' | 'down',
+    side?: number,
   ): void;
   /** Show the triggered stamp’s own reward below its peg. */
-  stampHit(at: THREE.Vector3, stamp: StampId, ops: readonly ScoreOp[], cash: number): void;
+  stampHit(
+    at: THREE.Vector3,
+    stamp: StampId,
+    ops: readonly ScoreOp[],
+    cash: number,
+    side?: number,
+  ): void;
   /** A short word over the board (e.g. a seam crossing). */
   word(at: THREE.Vector3, text: string, className: string, colour?: string): void;
   /** The drop's total, struck large when the last chip lands. A negadisc's takes. */
@@ -99,6 +106,11 @@ export function stampRewardText(ops: readonly ScoreOp[], cash: number): string {
   }
   if (cash) terms.push(`${signed(cash)}$${formatBoardChips(Math.abs(cash))}`);
   return terms.join(' · ');
+}
+
+function steerLabel(node: HTMLElement, side: number): void {
+  node.classList.add('popup-contact');
+  node.style.setProperty('--hit-side', String(side));
 }
 
 export function createPopups(prefs: Prefs): Popups {
@@ -212,7 +224,7 @@ export function createPopups(prefs: Prefs): Popups {
 
   return {
     root,
-    score(at, ops, cash, big = false, shoot: 'up' | 'down' = 'up') {
+    score(at, ops, cash, big = false, shoot: 'up' | 'down' = 'up', side) {
       let chips = 0;
       let added = 0;
       const factors: number[] = [];
@@ -230,6 +242,7 @@ export function createPopups(prefs: Prefs): Popups {
       add(
         at,
         (node) => {
+          if (side) steerLabel(node, side);
           // A hazard takes: its numbers show as losses.
           const signed = (n: number, text: string): string => (n < 0 ? `−${text}` : `+${text}`);
           if (chips !== 0) {
@@ -248,7 +261,7 @@ export function createPopups(prefs: Prefs): Popups {
         cls,
       );
     },
-    stampHit(at, stamp, ops, cash) {
+    stampHit(at, stamp, ops, cash, side) {
       if (!prefs.popups) return;
       // Give simultaneous rewards at the same peg distinct baselines, including in reduced motion.
       // Match exact operations even when compact notation rounds two values to the same text.
@@ -257,6 +270,7 @@ export function createPopups(prefs: Prefs): Popups {
       for (const [object, entry] of stampLabels) {
         if (object.position.x !== at.x || object.position.y !== at.y) continue;
         if (entry.key === key) {
+          if (side) steerLabel(entry.label.parentElement!, side);
           entry.label.textContent = `${entry.reward} · ${++entry.hits} hits`;
           // Keep the tag readable through the burst, including its reduced-motion fade.
           const tag = entry.label.parentElement!;
@@ -282,7 +296,8 @@ export function createPopups(prefs: Prefs): Popups {
             `#${STAMP_COLORS[stamp].toString(16).padStart(6, '0')}`,
           );
           // Bias the label inboard, so compound rewards remain visible on a phone.
-          node.style.left = at.x < 0 ? '40%' : at.x > 0 ? '-40%' : '0';
+          if (side) steerLabel(node, side);
+          else node.style.left = at.x < 0 ? '40%' : at.x > 0 ? '-40%' : '0';
           node.append(label);
         },
         'popup-stamp-hit',

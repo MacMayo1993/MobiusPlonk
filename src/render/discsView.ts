@@ -22,7 +22,7 @@ export const DISC_Z = 0.036;
  * Makes a chip: the Contract's brass-bezelled chip, a Mint tier's finish (an index), or a
  * negadisc (`NEGA_FINISH`).
  */
-export type DiscFactory = (finish?: ChipFinish) => THREE.Group;
+export type DiscFactory = (finish?: ChipFinish, airborne?: boolean) => THREE.Group;
 
 /**
  * A two-faced chip: printed enamel faces (cobalt with one dot on the front, +z; vermilion with
@@ -173,7 +173,30 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     roughness: 0.32,
     side: THREE.DoubleSide,
   });
-  return (finish) => {
+  const ivoryRing = new THREE.RingGeometry(r * 0.97, r * 1.09, 64);
+  const inkRing = new THREE.RingGeometry(r * 1.09, r * 1.22, 64);
+  const ivory = new THREE.MeshBasicMaterial({ color: 0xfff0ce, side: THREE.DoubleSide });
+  const ink = new THREE.MeshBasicMaterial({ color: 0x191523, side: THREE.DoubleSide });
+  const flightMaterials = new Map<THREE.Material, THREE.Material>();
+  // Draw flying chips after the board effects, preserving depth between faces, rims and
+  // overlapping chips. Only clip depth changes, so lighting and world positions stay physical.
+  const forFlight = (source: THREE.Material): THREE.Material => {
+    let material = flightMaterials.get(source);
+    if (!material) {
+      material = source.clone();
+      material.transparent = true;
+      material.forceSinglePass = true;
+      material.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\ngl_Position.z = 0.25 * (gl_Position.z + gl_Position.w) - gl_Position.w;',
+        );
+      };
+      flightMaterials.set(source, material);
+    }
+    return material;
+  };
+  return (finish, airborne) => {
     const { cobalt, vermilion, bezel, rim: edge } = skinFor(finish);
     const coin = new THREE.Group();
     coin.add(shadowed(new THREE.Mesh(rimGeometry, edge)));
@@ -194,6 +217,13 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     const notch = new THREE.Mesh(nickGeometry, nick);
     notch.position.y = r * 0.985;
     coin.add(notch);
+    if (airborne) {
+      coin.renderOrder = 50;
+      coin.add(new THREE.Mesh(ivoryRing, ivory), new THREE.Mesh(inkRing, ink));
+      for (const mesh of coin.children) {
+        if (mesh instanceof THREE.Mesh) mesh.material = forFlight(mesh.material);
+      }
+    }
     return coin;
   };
 }
@@ -268,31 +298,32 @@ function createTrail(material: THREE.Material): Trail {
 const braidBlue = new THREE.Color(0x4e9eff);
 const braidRed = new THREE.Color(0xf36c50);
 
-function drawTrail(trail: Trail, width: number, braidPhase?: number): void {
+function drawTrail(trail: Trail, width: number, reach = Infinity, braidPhase?: number): void {
   const position = trail.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
   const colour = trail.mesh.geometry.getAttribute('color') as THREE.BufferAttribute;
   const { points } = trail;
   const count = points.length;
-  for (let i = 0; i < TRAIL_POINTS; i++) {
-    const p = points[Math.min(i, count - 1)];
-    if (!p) {
-      position.setXYZ(i * 2, 0, 0, 0);
-      position.setXYZ(i * 2 + 1, 0, 0, 0);
-      colour.setXYZW(i * 2, 0, 0, 0, 0);
-      colour.setXYZW(i * 2 + 1, 0, 0, 0, 0);
-      continue;
-    }
-    const ahead = points[Math.min(count - 1, Math.max(0, i - 1))]!;
+  let travelled = 0;
+  let drawn = count;
+  for (let i = 0; i < count; i++) {
+    const p = points[i]!;
+    const ahead = points[Math.max(0, i - 1)]!;
     const behind = points[Math.min(count - 1, i + 1)]!;
+    if (i > 0) travelled += ahead.distanceTo(p);
     let nx = -(ahead.y - behind.y);
     let ny = ahead.x - behind.x;
-    const length = Math.sqrt(nx * nx + ny * ny) || 1;
-    const fade = i < count ? 1 - i / TRAIL_POINTS : 0;
+    const length = Math.hypot(nx, ny) || 1;
+    const clipped = braidPhase === undefined && travelled >= reach;
+    const overshoot = clipped ? Math.min(1, (travelled - reach) / (ahead.distanceTo(p) || 1)) : 0;
+    const x = p.x + (ahead.x - p.x) * overshoot;
+    const y = p.y + (ahead.y - p.y) * overshoot;
+    const fade =
+      braidPhase === undefined ? Math.max(0, 1 - travelled / reach) : 1 - i / TRAIL_POINTS;
     nx = (nx / length) * width * fade;
     ny = (ny / length) * width * fade;
-    position.setXYZ(i * 2, p.x + nx, p.y + ny, p.z);
-    position.setXYZ(i * 2 + 1, p.x - nx, p.y - ny, p.z);
-    const alpha = 0.55 * fade * fade;
+    position.setXYZ(i * 2, x + nx, y + ny, p.z);
+    position.setXYZ(i * 2 + 1, x - nx, y - ny, p.z);
+    const alpha = 0.82 * fade;
     if (braidPhase !== undefined) {
       // Two coloured edges twist across each other as the survivor moves.
       const twist = Math.cos(braidPhase - i * 0.42);
@@ -305,7 +336,12 @@ function drawTrail(trail: Trail, width: number, braidPhase?: number): void {
       colour.setXYZW(i * 2, r, g, b, alpha);
       colour.setXYZW(i * 2 + 1, r, g, b, alpha);
     }
+    if (clipped) {
+      drawn = i + 1;
+      break;
+    }
   }
+  trail.mesh.geometry.setDrawRange(0, Math.max(0, drawn - 1) * 6);
   position.needsUpdate = true;
   colour.needsUpdate = true;
 }
@@ -334,7 +370,7 @@ interface Entry {
  */
 export function createDiscsView(
   frame: CabinetFrame,
-  makeDisc: (finish?: ChipFinish) => THREE.Object3D,
+  makeDisc: (finish?: ChipFinish, airborne?: boolean) => THREE.Object3D,
   radius: number,
   prefs: Prefs,
 ): DiscsView {
@@ -397,9 +433,10 @@ export function createDiscsView(
       }
       for (const disc of discs) {
         seen.add(disc.id);
+        const resting = disc.resting === true;
         let entry = pool.get(disc.id);
         if (!entry) {
-          const object = makeDisc(disc.finish);
+          const object = makeDisc(disc.finish, !resting);
           object.rotation.y = disc.face * Math.PI;
           const halo = new THREE.Mesh(
             haloGeometry,
@@ -423,7 +460,7 @@ export function createDiscsView(
             spin: 0,
             hidden: hiddenBeforeSpawn.delete(disc.id),
             live: false,
-            resting: false,
+            resting,
             banked: false,
             braided: false,
             braidPhase: 0,
@@ -433,15 +470,14 @@ export function createDiscsView(
           root.add(object, entry.trail.mesh, halo);
           sizeEntry(entry);
         }
-        if (disc.finish !== entry.finish) {
-          // The id has been handed to a chip of another finish (the Mint reuses lanes).
+        if (disc.finish !== entry.finish || resting !== entry.resting) {
+          // Landed chips return to ordinary scene depth inside their payout pocket.
           root.remove(entry.object);
-          entry.object = makeDisc(disc.finish);
+          entry.object = makeDisc(disc.finish, !resting);
           entry.finish = disc.finish;
           root.add(entry.object);
           sizeEntry(entry);
         }
-        const resting = disc.resting === true;
         if (resting) entry.hidden = false;
         if (!entry.live || (entry.resting && !resting)) {
           // A chip coming onto the board shows its face at once, without a turn.
@@ -537,10 +573,18 @@ export function createDiscsView(
         else entry.halo.material.color.copy(SHADOW);
         entry.halo.material.opacity = entry.banked ? 0.85 : 0.28;
         if (entry.live && !entry.resting && !entry.hidden) active.push(entry);
-        if (!entry.live || entry.resting || entry.hidden || prefs.reducedMotion) continue;
+        entry.trail.mesh.visible =
+          entry.live && !entry.resting && !entry.hidden && !prefs.reducedMotion;
+        if (!entry.trail.mesh.visible) {
+          if (entry.trail.points.length) clearTrail(entry);
+          continue;
+        }
         const { points } = entry.trail;
         const head = points[0];
-        if (!head || head.distanceToSquared(entry.last) > 1e-6) {
+        const distance = head ? Math.hypot(head.x - entry.last.x, head.y - entry.last.y) : 0;
+        const r = radius * chipScale;
+        const reach = Math.min(3 * r, (distance * 0.09) / Math.max(dt, 0.001));
+        if (!head || distance > 0.0001) {
           const point = points.length >= TRAIL_POINTS ? points.pop()! : new THREE.Vector3();
           points.unshift(point.copy(entry.last).setZ(0.006));
           if (entry.braided) entry.braidPhase += 0.42;
@@ -551,7 +595,8 @@ export function createDiscsView(
         entry.trail.colour.setHex(chipTrailColour(entry.face, entry.finish));
         drawTrail(
           entry.trail,
-          radius * (entry.braided ? 0.85 : 0.55),
+          r * (entry.braided ? 0.85 : 0.64),
+          Math.max(0.0001, reach),
           entry.braided ? entry.braidPhase : undefined,
         );
       }

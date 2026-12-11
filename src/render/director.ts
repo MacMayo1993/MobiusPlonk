@@ -350,7 +350,7 @@ export function createDirector(options: DirectorOptions): Director {
       const length = SPECIAL.stopSeconds + SPECIAL.stopPerChain * chain;
       windows.push({ remaining: length, length, factor: SPECIAL.stopSpeed });
     }
-    view.flashPeg(pegId, 2.4 + 0.2 * chain, undefined, colour);
+    view.flashPeg(pegId, 2.4 + 0.2 * chain, colour);
     view.glowFilament(pegId, colour, 1, true);
     if (!prefs.reducedMotion) {
       particles.ring(at, zAxis, colour, 1.1 + 0.12 * chain);
@@ -459,7 +459,27 @@ export function createDirector(options: DirectorOptions): Director {
         const part =
           (event.part !== null && event.part !== 'blackHole') || event.hazard !== undefined;
         // A strike knocks the peg away from the disc; a pass through an open peg does not.
-        const knock = event.passed ? undefined : (discs.positionOf(event.discId) ?? undefined);
+        const track = options.trackOf(event.discId);
+        const i = event.tick - (track?.startTick ?? 0);
+        const peg = pegs[event.pegId]!;
+        const at = view.pegPosition(event.pegId);
+        // Sample the incoming side and outgoing path at the contact tick. One display
+        // frame can contain several bounces, especially in a sped-up Mint flight.
+        const beforeX = track?.xs[i - 1] ?? peg.x;
+        const beforeY = track?.ys[i - 1] ?? peg.y - 1;
+        const rim = event.passed
+          ? undefined
+          : (event.rim ?? { x: beforeX - peg.x, y: beforeY - peg.y });
+        const hitX = track?.xs[i] ?? peg.x;
+        const afterX = (track?.xs[i + 1] ?? hitX) - hitX;
+        const inboard = peg.x < cabinet.width / 2 ? 1 : -1;
+        const nearRail = Math.min(peg.x - cabinet.railLeft, cabinet.railRight - peg.x) < 36;
+        const labelSide =
+          nearRail || Math.abs(afterX) > 100 || Math.abs(afterX) < 0.05
+            ? inboard
+            : afterX > 0
+              ? -1
+              : 1;
         const split = event.stamp ? splitStampReward(event.stamp, event.ops, event.cash) : null;
         const stamp =
           split && (split.reward.ops.length || split.reward.cash) ? event.stamp : undefined;
@@ -483,26 +503,19 @@ export function createDirector(options: DirectorOptions): Director {
                 : event.hazard
                   ? HAZARD_COLORS[event.hazard]
                   : FACE_GLOW[event.face]));
-        const at = view.pegPosition(event.pegId);
         if (stamp && split && !calm)
-          popups.stampHit(at, stamp, split.reward.ops, split.reward.cash);
-        // Replay provides a cabinet-space contact normal for bare rings. For installed
-        // parts use the visible disc position, converting world Y back to cabinet Y.
-        const rim = event.passed
-          ? undefined
-          : (event.rim ?? (knock ? { x: knock.x - at.x, y: at.y - knock.y } : { x: -1, y: -1 }));
+          popups.stampHit(at, stamp, split.reward.ops, split.reward.cash, labelSide);
         if (event.rim && !stamp) {
-          view.flashPeg(event.pegId, calm ? 0.55 : 0.72, calm ? undefined : knock, hitColour, rim);
+          view.flashPeg(event.pegId, calm ? 0.55 : 0.72, hitColour, rim);
           if (!prefs.reducedMotion) {
             particles.harmonicRipple(at.clone().setZ(DISC_Z + 0.05), hitColour, calm ? 0.3 : 0.34);
           }
-          if (!calm) popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
+          if (!calm) popups.score(at, event.ops, event.cash, false, 'up', labelSide);
           break;
         }
         view.flashPeg(
           event.pegId,
           stamp ? 1.6 : calm ? (part ? 0.85 : 0.55) : part ? 1.5 : 1,
-          calm ? undefined : knock,
           hitColour,
           rim,
         );
@@ -524,7 +537,14 @@ export function createDirector(options: DirectorOptions): Director {
           const hitAt = contactPoint(event.pegId, event.discId);
           sparks(hitAt, hitColour, part ? 18 : 7, part ? 1.7 : 1.1);
         }
-        popups.score(at, split?.base.ops ?? event.ops, split?.base.cash ?? event.cash);
+        popups.score(
+          at,
+          split?.base.ops ?? event.ops,
+          split?.base.cash ?? event.cash,
+          false,
+          'up',
+          labelSide,
+        );
         if (event.echoed) {
           popups.word(view.pegPosition(event.pegId).clone(), 'Echo ×2', 'popup-cross');
           if (!prefs.reducedMotion) {
@@ -560,7 +580,7 @@ export function createDirector(options: DirectorOptions): Director {
         view.strikeStamp(event.pegId);
         // An untouched Minimalist peg pays at the end: the untouched pin rings and glows for 1s.
         view.glowFilament(event.pegId, STAMP_COLORS[event.stamp], 1, true);
-        view.flashPeg(event.pegId, 1.2, undefined, STAMP_COLORS[event.stamp]);
+        view.flashPeg(event.pegId, 1.2, STAMP_COLORS[event.stamp]);
         const at = view
           .pegPosition(event.pegId)
           .clone()
@@ -642,7 +662,7 @@ export function createDirector(options: DirectorOptions): Director {
           const points = event.proofPegs.map((pegId) => view.pegPosition(pegId).clone());
           options.vitrine.showEuclidProof(points, proofColour, prefs.reducedMotion);
           event.proofPegs.forEach((pegId, idx) => {
-            view.flashPeg(pegId, 1.35, undefined, proofColour);
+            view.flashPeg(pegId, 1.35, proofColour);
             view.glowFilament(pegId, proofColour, 0.9, false);
             if (!prefs.reducedMotion && idx > 0) {
               const fromPos = points[idx - 1]!.clone().setZ(0.24);
@@ -664,7 +684,7 @@ export function createDirector(options: DirectorOptions): Director {
             const fromPos = view.pegPosition(hitPeg.id).clone();
             const toPos = view.pegPosition(mirrorId).clone();
             options.vitrine.showChiricoMirror(fromPos, toPos, prefs.reducedMotion);
-            view.flashPeg(mirrorId, 1.25, undefined, 0xe8b468);
+            view.flashPeg(mirrorId, 1.25, 0xe8b468);
             view.glowFilament(mirrorId, 0xe8b468, 0.75, false);
             if (!calm) popups.score(toPos.clone().setZ(0.2), event.ops, event.cash);
             break;
