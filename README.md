@@ -1,4 +1,4 @@
-![PLÖNK — Opening Main Menu featuring the floating Möbius cabinet, full 6-card relic gallery (Salvador Dalí, Bookends, Ghost Reel, Steady Hand, Klein Loop, Full House), PLÖNK wordmark, and orbiting Play button.](docs/screenshots/01-title-screen.png)
+![PLÖNK — Earlier title screen featuring the floating Möbius cabinet, full 6-card relic gallery (Salvador Dalí, Bookends, Ghost Reel, Steady Hand, Klein Loop, Full House), PLÖNK wordmark, and orbiting Play button.](docs/screenshots/01-title-screen.png)
 
 # PLÖNK
 
@@ -185,7 +185,7 @@ Spend **Seals** earned from clearing a Contract round’s Closing stage in the *
 
 ### Fullscreen on phones
 
-Tap **Play** to enter fullscreen on supported touch browsers. Use **Settings** in the Mint or Pause menu to enter or exit fullscreen. On iPhone, open PLÖNK in Safari, tap **Share → Add to Home Screen**, enable **Open as Web App** if shown, and launch it from the new icon.
+Tap the **PLÖNK** title to start. Supported touch browsers also enter fullscreen. Use **Settings** in the Mint or Pause menu to enter or exit fullscreen. On iPhone, open PLÖNK in Safari, tap **Share → Add to Home Screen**, enable **Open as Web App** if shown, and launch it from the new icon.
 
 ### Run Locally
 
