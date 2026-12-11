@@ -467,7 +467,7 @@ body {
 .guide-title-page .guide-preface {
   white-space: pre-line;
 }
-/* Cover destinations: three large tiles, each in its Byrne ink, easy to hit with a thumb. */
+/* The cover answers and mode titles share a centred, thumb-sized layout. */
 .run-guide-actions.guide-choices.is-tiles {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -475,8 +475,8 @@ body {
   width: min(100%, 30rem);
   justify-self: center;
 }
-@media (min-width: 600px) {
-  .guide-choices.is-tiles:has(> :nth-child(2):last-child) {
+@media (min-width: 600px), (orientation: landscape) {
+  .guide-choices.is-tiles:has(.guide-answer) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: min(100%, 42rem);
   }
@@ -484,16 +484,15 @@ body {
 .guide-choices .guide-tile {
   --tone: var(--byrne-blue);
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  min-height: clamp(76px, 11vh, 96px);
-  padding: 10px 16px 10px 14px;
-  text-align: left;
-  color: var(--folio-ink);
+  place-items: center;
+  min-height: clamp(56px, 10vh, 96px);
+  padding: 10px;
+  text-align: center;
+  font: 600 clamp(1.65rem, 7vw, 2.15rem) / 1 var(--display);
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--tone) 80%, #1f1b17);
   background: #fbf6e8;
   border: 2px solid var(--folio-ink);
-  border-left: 10px solid var(--tone);
   border-radius: 10px;
   box-shadow:
     0 4px 0 color-mix(in srgb, var(--tone) 55%, #2a2016),
@@ -525,51 +524,23 @@ body {
   outline: 3px solid var(--tone);
   outline-offset: 3px;
 }
-/* The cover question keeps its two geometric marks. */
-.guide-tile-mark {
-  width: 44px;
-  height: 44px;
-  justify-self: center;
-  background: var(--tone);
-  border: 2px solid var(--folio-ink);
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 5px rgb(255 255 255 / 0.28);
+.guide-choices .guide-answer {
+  min-height: clamp(88px, 14vh, 136px);
+  font-size: clamp(2.25rem, 10vmin, 3.5rem);
+  color: #fffaf0;
+  background: linear-gradient(transparent, rgb(40 22 10 / 0.15)), var(--tone);
+  position: relative;
 }
-.guide-tile.mark-lozenge .guide-tile-mark {
-  width: 36px;
-  height: 36px;
-  border-radius: 3px;
-  transform: rotate(45deg);
-}
-.guide-tile-words {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.guide-tile-label,
-.guide-choices .guide-mode {
-  font: 600 clamp(1.5rem, 6vw, 1.9rem) / 1 var(--display);
-  letter-spacing: 0.06em;
-  color: color-mix(in srgb, var(--tone) 80%, #1f1b17);
-}
-.guide-choices .guide-mode {
-  grid-template-columns: minmax(0, 1fr);
-  place-items: center;
-  min-height: clamp(56px, 10vh, 96px);
-  padding: 10px;
-  border-left: 2px solid var(--folio-ink);
-  text-align: center;
-  font-size: clamp(1.65rem, 7vw, 2.15rem);
+.guide-answer::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgb(255 250 240 / 0.55);
+  border-radius: 5px;
+  pointer-events: none;
 }
 .guide-mode.tone-gold {
   color: #966311;
-}
-.guide-tile-detail {
-  font: 400 clamp(0.95rem, 3.8vw, 1.1rem) / 1.25 var(--display);
-}
-.guide-tile-go {
-  font: 400 2.4rem / 1 var(--display);
-  color: var(--tone);
 }
 .guide-choices.is-tiles > .btn {
   justify-self: center;
@@ -599,7 +570,7 @@ body {
   align-self: stretch;
   display: flex;
   flex-direction: column;
-  padding-top: clamp(16px, 8vh, 96px);
+  padding-top: clamp(0px, 18vh - 80px, 96px);
 }
 .guide-title-page .guide-preface.is-headline {
   flex: 1;
@@ -613,6 +584,23 @@ body {
   font-size: clamp(1.6rem, 4.6vmin, 2.2rem);
   line-height: 1.25;
   text-wrap: balance;
+}
+@media (max-height: 660px), (orientation: landscape) {
+  .guide-title-page:has(.is-headline) {
+    padding-top: 0;
+  }
+  .guide-title-page:has(.is-headline) .guide-compass {
+    display: none;
+  }
+  .guide-title-page .guide-preface.is-headline {
+    margin-top: 12px;
+    padding-top: 8px;
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .guide-title-page:has(.is-headline) .guide-book-title {
+    display: none;
+  }
 }
 .guide-preface.is-headline strong {
   font-weight: 500;

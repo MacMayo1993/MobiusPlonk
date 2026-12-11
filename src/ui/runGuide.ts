@@ -44,43 +44,26 @@ export function roundClearPage(
   return { page, next, buttons };
 }
 
-/** The live cabinet becomes the illustration on the open page. */
 export interface GuideAnswer {
   readonly label: string;
-  /** Only the introductory question has explanatory text. */
+  /** Optional screen reader explanation for the two cover answers. */
   readonly detail?: string;
   readonly tone?: 'blue' | 'gold' | 'red';
-  /** The Byrne figure on the tile, independent of its ink. */
-  readonly mark?: 'disc' | 'lozenge';
   readonly onChoose: () => void;
 }
 
-/** Mode buttons keep the large touch target and show only their title. */
-function coverButton(answer: GuideAnswer): HTMLButtonElement {
-  if (!answer.detail) {
-    const tile = button(
-      tutorialLettering(answer.label),
-      answer.tone ? `guide-tile guide-mode tone-${answer.tone}` : 'btn',
-      answer.onChoose,
-    );
-    tile.setAttribute('aria-label', answer.label);
-    return tile;
-  }
+function coverButton(answer: GuideAnswer, kind: 'guide-answer' | 'guide-mode'): HTMLButtonElement {
   const tile = button(
-    '',
-    `guide-tile tone-${answer.tone ?? 'blue'} mark-${answer.mark ?? 'disc'}`,
+    tutorialLettering(answer.label),
+    answer.tone ? `guide-tile ${kind} tone-${answer.tone}` : 'btn',
     answer.onChoose,
   );
-  tile.setAttribute('aria-label', `${answer.label}: ${answer.detail}`);
-  const words = el('span', 'guide-tile-words');
-  words.append(
-    el('span', 'guide-tile-label', tutorialLettering(answer.label)),
-    el('span', 'guide-tile-detail', answer.detail),
-  );
-  tile.append(el('span', 'guide-tile-mark'), words, el('span', 'guide-tile-go', '›'));
+  tile.setAttribute('aria-label', answer.label);
+  if (answer.detail) tile.setAttribute('aria-description', answer.detail);
   return tile;
 }
 
+/** The live cabinet becomes the illustration on the open page. */
 export function mountRunGuide(
   root: HTMLElement,
   board: HTMLElement,
@@ -183,7 +166,7 @@ export function mountRunGuide(
   folio.setAttribute('aria-live', 'polite');
   notes.setAttribute('aria-live', 'polite');
   // Cover questions: their own row of answers in place of the page controls.
-  const choices = el('nav', 'run-guide-actions guide-choices');
+  const choices = el('nav', 'run-guide-actions guide-choices is-tiles');
   choices.hidden = true;
   panel.append(cover, runningHead, plate, leaves, actions, choices);
   root.append(panel);
@@ -204,11 +187,8 @@ export function mountRunGuide(
       actions.hidden = true;
       choices.hidden = false;
       choices.setAttribute('aria-label', text === null ? 'Game modes' : 'Answers');
-      choices.classList.toggle(
-        'is-tiles',
-        answers.some((answer) => answer.tone),
-      );
-      choices.replaceChildren(...answers.map(coverButton));
+      const kind = text === null ? 'guide-mode' : 'guide-answer';
+      choices.replaceChildren(...answers.map((answer) => coverButton(answer, kind)));
       choices.querySelector('button')?.focus();
     },
     show(heading: BookText, text: BookText, nextLabel: string, advance: () => void) {
