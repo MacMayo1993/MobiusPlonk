@@ -95,7 +95,10 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   quotaText.setAttribute('aria-valuemin', '0');
   const quotaFill = el('span', 'hud-quota-fill');
   const quotaInk = el('span', 'hud-quota-ink');
-  quotaText.append(quotaFill, quotaInk);
+  // The moving readout is out of flow; this hidden copy in the same type sizes the track to it.
+  const quotaSizer = el('span', 'hud-quota-ink hud-quota-sizer');
+  quotaSizer.setAttribute('aria-hidden', 'true');
+  quotaText.append(quotaFill, quotaSizer, quotaInk);
   const cash = el('span', 'hud-stat hud-cash');
 
   const left = el('div', 'hud-left');
@@ -477,6 +480,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       }
       const readout = `${compactScore(model.roundScore)} / ${compactScore(model.quota)}`;
       quotaInk.textContent = readout;
+      quotaSizer.textContent = readout;
       const filled = Math.min(1, model.roundScore / Math.max(1, model.quota));
       quotaText.style.setProperty('--fill', `${(filled * 100).toFixed(1)}%`);
       quotaText.setAttribute('aria-label', model.quotaLabel);

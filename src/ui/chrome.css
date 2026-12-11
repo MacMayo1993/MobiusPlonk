@@ -99,6 +99,16 @@
 :root[data-motion='reduced'] #app .hud-quota-ink {
   transition: none;
 }
+/* The hidden in-flow copy: same type as the readout, so a toolbar with room grows the track to
+   fit it rather than clipping it. */
+#app .hud-quota-ink.hud-quota-sizer {
+  position: static;
+  display: inline-block;
+  vertical-align: middle;
+  visibility: hidden;
+  transform: none;
+  transition: none;
+}
 
 /* Cash is the only green. */
 #app .hud-cash {
