@@ -120,7 +120,6 @@ import { mountAnnouncer } from '../ui/announce.ts';
 import { button, compactScore, el, money, score } from '../ui/dom.ts';
 import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
-import { fullscreenOnPlay } from '../ui/mobileFullscreen.ts';
 import {
   mintIntroBody,
   mountRunGuide,
@@ -184,14 +183,7 @@ import {
 import { contributionsBody } from '../ui/contributions.ts';
 import { measureAway } from './measureAway.ts';
 import { createMintController } from './mintController.ts';
-import {
-  readCabinetEntry,
-  recoverCabinet,
-  recoveryOptions,
-  reloadCabinet,
-  snapshotSaves,
-  type CabinetEntry,
-} from './saveRecovery.ts';
+import { readCabinetEntry, reloadCabinet, type CabinetEntry } from './saveRecovery.ts';
 import {
   brassText,
   contractHint,
@@ -921,11 +913,7 @@ function main(): void {
   document.getElementById('hud-top')!.append(mintView.top);
   bottom.append(mintView.bottom);
 
-  const stored = snapshotSaves();
-  const menu = mountMenu(app, {
-    onEnter: playFromTitle,
-    ...(stored.mint || stored.run ? { onRecovery: openSaveRecovery } : {}),
-  });
+  const menu = mountMenu(app, { onEnter: playFromTitle });
   let guide: ReturnType<typeof mountRunGuide> | null = null;
   let tutDemo: {
     scene: LiveDemoScene;
@@ -2446,50 +2434,6 @@ function main(): void {
     return true;
   }
 
-  function openSaveRecovery(): void {
-    if (mode !== 'menu' || modals.isOpen()) return;
-    const snapshot = snapshotSaves();
-    const body = el('div');
-    const note = el('p', 'item-description');
-    note.setAttribute('role', 'status');
-    body.append(
-      el(
-        'p',
-        'item-description',
-        'Choose the board this save was built on. If both layouts fit, the game cannot tell them apart. No pegs will be moved, and both original saves will be backed up before applying.',
-      ),
-    );
-    for (const kind of ['mint', 'run'] as const) {
-      const text = snapshot[kind];
-      if (text === null) continue;
-      body.append(el('h3', undefined, kind === 'mint' ? 'Mint' : 'Contract'));
-      const options = recoveryOptions(kind, text);
-      for (const option of options) {
-        const description = option.fits
-          ? option.current
-            ? 'current'
-            : `${option.placements} placements fit`
-          : 'does not fit';
-        const choice = button(`${option.pegs} pegs · ${description}`, 'btn', async () => {
-          const ok = await confirm(
-            modals,
-            `Use the ${option.pegs}-peg board?`,
-            'This changes only the board layout used by this save. An exact backup of both saves will be kept.',
-            'Back up and apply',
-          );
-          if (!ok) return;
-          const error = recoverCabinet(snapshot, kind, option.layout);
-          if (error) note.textContent = error;
-          else window.location.reload();
-        });
-        choice.disabled = option.current || !option.fits;
-        body.append(choice);
-      }
-    }
-    body.append(note);
-    modals.open({ title: 'Recover saved board', body });
-  }
-
   function enterMint(practiceScore?: number): void {
     if (switchBoard('mint', mint.state().cabinetId)) return;
     controller.syncRewards();
@@ -2567,46 +2511,45 @@ function main(): void {
     const info = roundInfo(shown.round, shown.seed);
     sound.cue('round');
     status = '';
-    render();
     const opening = shown;
     const owner = generation;
+    render();
     const planted = hazardList(shown.hazards);
     const brief = activeCatcherRule(shown)?.summary ?? info.brief;
-    void announcer
-      .banner({
-        number: info.endless
-          ? `E${info.number - ROUNDS.length}`
-          : String(info.number).padStart(2, '0'),
-        kicker: `${info.boss ? 'Boss round · ' : ''}${info.endless ? 'Endless' : `Round ${info.number} of ${ROUNDS.length}`}`,
-        title: info.name,
-        detail: shown.stage
-          ? `Stage ${shown.stage}/3 · ${STAGES[shown.stage].name} · Quota ${score(stageQuota(info.quota, info.number, shown.stage, shown.extraSockets))}`
-          : info.rule || info.boss
-            ? brief
-            : `Quota ${score(info.quota)}`,
-        note: [
-          shown.extraSockets && shown.stage
-            ? `Mint load ×${mintQuotaFactor(shown.extraSockets).toFixed(2)}`
-            : '',
-          shown.stage && (info.rule || info.boss) ? brief : '',
-          shown.hardClosing && shown.round === ROUNDS.length
-            ? `Closing · Light ${HARD_CLOSING_COLUMNS} columns`
-            : '',
-          planted ? `Hazards: ${planted}` : '',
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        tone: 'round',
-        duration: 2300,
-      })
-      .then(() => {
-        // Round 1 opens on its plate once the level banner clears, unless something else
-        // (the Field Guide, a menu) has taken the screen or the run has moved on.
-        if (generation !== owner || shown !== opening || mode !== 'game' || modals.isOpen()) return;
-        if (opening.phase !== 'aiming' || opening.stage !== 1 || opening.dropIndex !== 0) return;
-        const intro = roundIntroFor(opening);
-        if (intro) showRoundIntro(intro);
-      });
+    const banner = announcer.banner({
+      number: info.endless
+        ? `E${info.number - ROUNDS.length}`
+        : String(info.number).padStart(2, '0'),
+      kicker: `${info.boss ? 'Boss round · ' : ''}${info.endless ? 'Endless' : `Round ${info.number} of ${ROUNDS.length}`}`,
+      title: info.name,
+      detail: shown.stage
+        ? `Stage ${shown.stage}/3 · ${STAGES[shown.stage].name} · Quota ${score(stageQuota(info.quota, info.number, shown.stage, shown.extraSockets))}`
+        : info.rule || info.boss
+          ? brief
+          : `Quota ${score(info.quota)}`,
+      note: [
+        shown.extraSockets && shown.stage
+          ? `Mint load ×${mintQuotaFactor(shown.extraSockets).toFixed(2)}`
+          : '',
+        shown.stage && (info.rule || info.boss) ? brief : '',
+        shown.hardClosing && shown.round === ROUNDS.length
+          ? `Closing · Light ${HARD_CLOSING_COLUMNS} columns`
+          : '',
+        planted ? `Hazards: ${planted}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      tone: 'round',
+      duration: 2300,
+    });
+    void banner.then(() => {
+      // Round 1 opens on its plate once the level banner clears, unless something else
+      // (the Field Guide, a menu) has taken the screen or the run has moved on.
+      if (generation !== owner || shown !== opening || mode !== 'game' || modals.isOpen()) return;
+      if (opening.phase !== 'aiming' || opening.stage !== 1 || opening.dropIndex !== 0) return;
+      const intro = roundIntroFor(opening);
+      if (intro) showRoundIntro(intro);
+    });
     revealHazards();
   }
 
@@ -3780,8 +3723,7 @@ function main(): void {
       if (event.target instanceof HTMLButtonElement) return;
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
-        fullscreenOnPlay();
-        playFromTitle();
+        menu.enter();
       }
       return;
     }

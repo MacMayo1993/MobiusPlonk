@@ -3,13 +3,13 @@ import { fullscreenOnPlay } from './mobileFullscreen.ts';
 
 export interface MenuHandlers {
   onEnter(): void;
-  onRecovery?: () => void;
 }
 
 export interface Menu {
   show(): void;
   hide(): void;
   isShown(): boolean;
+  enter(): void;
   /** Cue a polarity sweep across PLÖNK when the live demo disc crosses a rail. */
   onRailCross(from: 'left' | 'right', toFace: 0 | 1): void;
 }
@@ -73,6 +73,13 @@ function spinningChip(): HTMLElement {
 
 const TRAIL_SEGS = 28;
 
+function reducedMotion(): boolean {
+  const motion = document.documentElement.dataset.motion;
+  return motion
+    ? motion === 'reduced'
+    : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 // Parametrize a rounded stadium perimeter (center 130,50; straight 128; radius 31) with tangent & normal.
 function stadiumPoint(u: number): readonly [number, number, number, number, number, number] {
   const straight = 128;
@@ -120,7 +127,7 @@ function orbColour(u: number): string {
 }
 
 /**
- * Attach a hovering 3D color-shifting orb + fading spiral trail around a pill host element.
+ * Attach a hovering 3D color-shifting orb + fading spiral trail around the title or Mint control.
  * Automatically pauses when `isVisible()` is false or reduced motion is enabled.
  */
 export function attachSpiralOrb(
@@ -128,13 +135,13 @@ export function attachSpiralOrb(
   isVisible: () => boolean,
 ): { start(): void; stop(): void } {
   const makeOrbSvg = (cls: string) => {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', '0 0 260 100');
     svg.setAttribute('class', `menu-wave-svg ${cls}`);
     svg.setAttribute('aria-hidden', 'true');
     const segs: SVGLineElement[] = [];
     for (let i = 0; i < TRAIL_SEGS; i++) {
-      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      const line = document.createElementNS(SVG_NS, 'line');
       line.setAttribute('stroke-linecap', 'round');
       svg.append(line);
       segs.push(line);
@@ -143,17 +150,13 @@ export function attachSpiralOrb(
   };
   const backOrb = makeOrbSvg('is-back-coil');
   const frontOrb = makeOrbSvg('is-front-coil');
-  const spark = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  const spark = document.createElementNS(SVG_NS, 'circle');
   spark.setAttribute('class', 'wave-spark');
   spark.setAttribute('r', '3.8');
   frontOrb.svg.append(spark);
 
   host.prepend(backOrb.svg);
   host.append(frontOrb.svg);
-
-  const reduced = () =>
-    document.body.dataset.motion === 'reduced' ||
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let raf = 0;
   const draw = (ms: number): void => {
@@ -209,7 +212,7 @@ export function attachSpiralOrb(
   };
 
   const tick = (ms: number): void => {
-    if (!isVisible() || reduced()) {
+    if (!isVisible() || reducedMotion()) {
       raf = 0;
       return;
     }
@@ -219,7 +222,7 @@ export function attachSpiralOrb(
   return {
     start() {
       draw(0);
-      if (!raf && !reduced()) raf = window.requestAnimationFrame(tick);
+      if (!raf && !reducedMotion()) raf = window.requestAnimationFrame(tick);
     },
     stop() {
       if (raf) {
@@ -230,8 +233,8 @@ export function attachSpiralOrb(
   };
 }
 
-/** Build the floating PLÖNK wordmark (PL blue · split Ö + spinning 3D chip · NK red). */
-export function createPlonkWordmark(): {
+/** The main title and the Contract picker share the split Ö and its spinning chip. */
+export function createPlonkWordmark(control?: HTMLButtonElement): {
   readonly logo: HTMLElement;
   readonly letters: readonly HTMLElement[];
 } {
@@ -240,50 +243,63 @@ export function createPlonkWordmark(): {
   const word = el('span', 'logo-plonk');
   word.setAttribute('aria-hidden', 'true');
 
-  const makeLetter = (letter: string, index: number, extra = ''): HTMLElement => {
-    const node = el('span', extra ? `logo-letter ${extra}` : 'logo-letter', letter);
-    node.style.setProperty('--i', String(index));
-    return node;
-  };
-
   const left = el('span', 'logo-side logo-left');
-  const p = makeLetter('P', 0);
-  const l = makeLetter('L', 1);
+  const p = el('span', 'logo-letter', 'P');
+  const l = el('span', 'logo-letter', 'L');
   left.append(p, l);
 
   // Dual-layer Ö clipped cleanly at 50%: left half + left umlaut red, right half + right dot blue.
   const oSlot = el('span', 'logo-o');
   const oGlyph = el('span', 'logo-o-glyph');
-  oGlyph.style.setProperty('--i', '2');
   const oLeft = el('span', 'logo-o-half is-red', 'Ö');
   const oRight = el('span', 'logo-o-half is-blue', 'Ö');
   oGlyph.append(oLeft, oRight);
   oSlot.append(oGlyph, spinningChip());
 
   const right = el('span', 'logo-side logo-right');
-  const n = makeLetter('N', 3, 'is-back');
-  const k = makeLetter('K', 4, 'is-back');
+  const n = el('span', 'logo-letter is-back', 'N');
+  const k = el('span', 'logo-letter is-back', 'K');
   right.append(n, k);
 
   word.append(left, oSlot, right);
-  logo.append(word);
+  // Only the title screen is interactive. The Contract picker reuses the plain heading.
+  if (control) control.append(word);
+  logo.append(control ?? word);
   return { logo, letters: [p, l, oGlyph, n, k] };
 }
 
-/**
- * The title screen places a floating PLÖNK wordmark over the live 3D cabinet,
- * with a spinning chip inside the Ö and the Play button centered below.
- */
+/** The title itself starts the game, with the spiral framing the entire word. */
 export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   const element = el('div', 'menu');
   element.hidden = true;
-
   const lockup = el('div', 'menu-lockup');
+  let collapsing = false;
+  function activate(): void {
+    if (element.hidden || collapsing) return;
+    fullscreenOnPlay();
+    if (reducedMotion()) {
+      handlers.onEnter();
+      return;
+    }
+    collapsing = true;
+    lockup.classList.add('is-collapsing');
+    window.setTimeout(() => {
+      collapsing = false;
+      lockup.classList.remove('is-collapsing');
+      if (!element.hidden) handlers.onEnter();
+    }, 280);
+  }
 
-  // Floating title lockup: PL (cobalt, red orbit) · Ö (split + spinning chip) · NK (vermilion, blue orbit).
-  const hero = el('div', 'menu-hero');
-  const { logo, letters } = createPlonkWordmark();
-  hero.append(logo);
+  const enter = button('', 'menu-enter', activate);
+  enter.setAttribute('aria-label', 'Play PLÖNK');
+  const { logo, letters } = createPlonkWordmark(enter);
+  const orb = attachSpiralOrb(enter, () => !element.hidden);
+  enter.addEventListener('pointerenter', () => enter.classList.add('is-hovered'));
+  enter.addEventListener('pointerleave', () => enter.classList.remove('is-hovered'));
+  lockup.append(logo);
+  element.append(lockup);
+  root.append(element);
+
   const turnPairs: readonly (readonly [number, number])[] = [
     [0, 3],
     [1, 4],
@@ -297,122 +313,31 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
     });
   }
 
-  const reducedMotion = () =>
-    document.body.dataset.motion === 'reduced' ||
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  let collapsing = false;
-  const orbitPill = el('div', 'menu-orbit-pill');
-  const enter = button('', 'btn menu-enter', () => {
-    if (collapsing) return;
-    fullscreenOnPlay();
-    if (reducedMotion()) {
-      handlers.onEnter();
-      return;
-    }
-    collapsing = true;
-    lockup.classList.add('is-collapsing');
-    window.setTimeout(() => {
-      collapsing = false;
-      lockup.classList.remove('is-collapsing');
-      handlers.onEnter();
-    }, 360);
-  });
-
-  // Nested non-Euclidean Poincaré / Möbius portal rings inside the transparent glass button.
-  const portal = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  portal.setAttribute('viewBox', '0 0 220 76');
-  portal.setAttribute('class', 'menu-portal-svg');
-  portal.setAttribute('aria-hidden', 'true');
-  portal.innerHTML =
-    '<g class="portal-layer portal-outer">' +
-    '<ellipse cx="110" cy="38" rx="96" ry="30" fill="none" stroke="url(#portal-grad)" stroke-width="1.2" stroke-dasharray="10 6"/>' +
-    '<path class="portal-mobius" d="M36 38 C36 14, 88 14, 110 38 C132 62, 184 62, 184 38 C184 14, 132 14, 110 38 C88 62, 36 62, 36 38 Z" fill="none" stroke="url(#portal-grad)" stroke-width="1.35" opacity="0.65"/>' +
-    '</g>' +
-    '<g class="portal-layer portal-mid">' +
-    '<ellipse cx="110" cy="38" rx="72" ry="22" fill="none" stroke="#98c8ea" stroke-width="1" opacity="0.55" stroke-dasharray="5 5"/>' +
-    '</g>' +
-    '<g class="portal-layer portal-inner">' +
-    '<ellipse cx="110" cy="38" rx="48" ry="15" fill="none" stroke="#eea887" stroke-width="1" opacity="0.55" stroke-dasharray="4 4"/>' +
-    '</g>' +
-    '<defs><linearGradient id="portal-grad" x1="0%" y1="0%" x2="100%" y2="0%">' +
-    '<stop offset="0%" stop-color="#6da8d9"/>' +
-    '<stop offset="50%" stop-color="#ffe7a8"/>' +
-    '<stop offset="100%" stop-color="#e87956"/>' +
-    '</linearGradient></defs>';
-
-  const label = el('span', 'menu-enter-label', 'Play');
-  label.dataset.text = 'Play';
-  enter.append(portal, label, el('kbd', 'menu-enter-key', '↵'));
-  orbitPill.append(enter);
-
-  const orb = attachSpiralOrb(orbitPill, () => !element.hidden);
-  const startWaves = () => orb.start();
-  const stopWaves = () => orb.stop();
-
-  // Non-Euclidean inverse-parallax & polarity tracking on pointer hover.
-  const resetWarp = () => {
-    orbitPill.style.setProperty('--mx', '0');
-    orbitPill.style.setProperty('--my', '0');
-    orbitPill.style.setProperty('--px', '50%');
-    orbitPill.style.setProperty('--py', '50%');
-    orbitPill.classList.remove('is-hovered');
-  };
-  orbitPill.addEventListener('pointermove', (e) => {
-    if (reducedMotion()) return;
-    const r = orbitPill.getBoundingClientRect();
-    if (r.width <= 0 || r.height <= 0) return;
-    const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
-    const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
-    orbitPill.style.setProperty('--mx', nx.toFixed(3));
-    orbitPill.style.setProperty('--my', ny.toFixed(3));
-    orbitPill.style.setProperty('--px', `${(((nx + 1) / 2) * 100).toFixed(1)}%`);
-    orbitPill.style.setProperty('--py', `${(((ny + 1) / 2) * 100).toFixed(1)}%`);
-    orbitPill.classList.add('is-hovered');
-  });
-  orbitPill.addEventListener('pointerleave', resetWarp);
-  resetWarp();
-
-  lockup.append(hero, orbitPill);
-  if (handlers.onRecovery) {
-    const recover = handlers.onRecovery;
-    lockup.append(button('Recover saved board', 'menu-recovery', recover));
-  }
-  element.append(lockup);
-  root.append(element);
-
   let shownBefore = false;
   return {
     show() {
       element.hidden = false;
-      startWaves();
-      // Keep focus on Play when returning to the title screen; on first load leave unfocused.
+      orb.start();
+      // Keep focus on the title when returning to the title screen; on first load leave unfocused.
       if (shownBefore) enter.focus();
       shownBefore = true;
     },
     hide() {
       element.hidden = true;
-      stopWaves();
+      orb.stop();
+      enter.classList.remove('is-hovered');
       for (const glyph of letters) {
         glyph.classList.remove('is-seam-blue', 'is-seam-red', 'is-seam-turn');
       }
     },
     isShown: () => !element.hidden,
+    enter: activate,
     onRailCross(from, toFace) {
-      if (element.hidden) return;
-      if (
-        document.body.dataset.motion === 'reduced' ||
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      ) {
-        return;
-      }
+      if (element.hidden || reducedMotion()) return;
       const order = from === 'left' ? [0, 1, 2, 3, 4] : [4, 3, 2, 1, 0];
       const turnPair = turnPairs[crossCount % turnPairs.length]!;
       crossCount++;
       const tone = toFace === 1 ? 'is-seam-red' : 'is-seam-blue';
-      orbitPill.classList.remove('is-seam-blue', 'is-seam-red');
-      void orbitPill.offsetWidth;
-      orbitPill.classList.add(tone);
       order.forEach((index, step) => {
         const glyph = letters[index]!;
         glyph.classList.remove('is-seam-blue', 'is-seam-red', 'is-seam-turn');
