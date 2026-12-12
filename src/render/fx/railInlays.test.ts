@@ -1,6 +1,6 @@
 import { Color, Matrix4 } from 'three';
 import { expect, it } from 'vitest';
-import { auditAim, auditRun } from '../../../tools/scoring/fixtures.ts';
+import { auditAim, reboundRun } from '../../../tools/scoring/fixtures.ts';
 import { PHYSICS, STARTER_CABINET, step } from '../../core/index.ts';
 import { createPlayback, railRebounds, type RailTouch } from '../playback.ts';
 import { createRailInlays } from './railInlays.ts';
@@ -37,7 +37,7 @@ it('places a single blue bar and twin red bars at independent rail heights, then
 });
 
 it('lights the actual same-face rebound, not the last flip, and skips unseen rebounds', () => {
-  const run = auditRun(3, 'mint');
+  const run = reboundRun(3);
   const drop = step(run, { type: 'launch', at: auditAim(run) }).drop!;
   const touches = railRebounds(drop, STARTER_CABINET);
   const crossings = drop.ledger.filter((event) => event.kind === 'cross');

@@ -14,14 +14,16 @@
 
 ## What's new
 
-Current rules **0.59.0** · December 11, 2026
+Current rules **0.62.0** · December 12, 2026
+
+- **[Plan around penalties](#bosses-and-hazards).** Open **See board** to scout the next level. The quota screen closes before the new penalty lights up.
 
 - **[The House Always Wins](#the-house-always-wins)** brings eight opponents to Contracts. Check the lower-left badge before you drop.
 - **[Euclid’s Constructions](#euclids-constructions)** adds eight temporary glass paths and fields. Fit two in the Workshop and preview the geometry before spending cash.
 - **Tap the title.** The spiral circles the whole word, the chip spins inside the Ö, and the separate Play and recovery buttons are gone. The opening book has larger Yes and No buttons and three color-coded destinations.
 - **Follow a drop.** The translucent score bar moves with the live calculation. During a drop, the Skip bar names the scoring source and shows what it added. Chips are 15% smaller than in the previous build, with curved enamel faces and a bright metal rim. Pegs compress on impact and spring back. Violet Fusion keeps its amethyst finish through a trip around the band.
 - **Time a crit.** The drop starts where the marker is when you press the bar. A gold hit launches a pair from opposite ends of the same column. A chip caught in a fast flip loop now rebounds off the rail.
-- **Plan the finish.** Midgame goals have risen, hazard positions spin into view, and three bosses have alternate rules for crowded boards. Escher shares one return across the whole drop. The optional Hard Closing adds a five-column challenge to the last stage.
+- **Plan the finish.** Midgame goals have risen, the Workshop previews the next hazard, and three bosses have alternate rules for crowded boards. Escher shares one return across the whole drop. The optional Hard Closing adds a five-column challenge to the last stage.
 - **Keep your run.** If a Contract save fails, **Unsaved · Retry** lets you try again. The usual Continue path still loads saved runs.
 
 ## Your first drop
@@ -77,55 +79,71 @@ Each round has three independent goals. **Preview** gives two drops, **Gala** th
 
 ### Goals and rewards
 
-These are the actual targets for a stock opening board. The hazard column shows the planned draw before boss effects and space limits. Seals are awarded once per completed round.
+These are the actual targets for a stock opening board. The hazard column shows the cumulative count when the board has room. Seals are awarded once per completed round.
 
 | Round | Cabinet challenge | Preview |   Gala | Closing | Hazards | Seals |
 | ----: | ----------------- | ------: | -----: | ------: | ------: | ----: |
 |     1 | First Contact     |     250 |    300 |     500 |       0 |     4 |
-|     2 | First Fitting     |     324 |    778 |   1,296 |       2 |     3 |
+|     2 | First Fitting     |     324 |    778 |   1,296 |       1 |     3 |
 |     3 | Hot Rails         |     609 |  1,462 |   2,436 |       2 |     3 |
 |     4 | Live Circuit      |   1,302 |  3,125 |   5,208 |       3 |     2 |
-|     5 | Boss              |   2,970 |  7,128 |  11,880 |       3 |     2 |
-|     6 | Back Under Load   |   4,410 | 10,584 |  17,640 |       4 |     2 |
-|     7 | Redline           |   5,698 | 13,675 |  22,792 |       4 |     2 |
-|     8 | Triple Fault      |   7,371 | 17,690 |  29,484 |       5 |     2 |
-|     9 | Breaking Point    |   9,471 | 22,730 |  37,884 |       5 |     2 |
-|    10 | Final boss        |  12,040 | 28,896 |  48,160 |       6 |     6 |
+|     5 | Boss              |   2,970 |  7,128 |  11,880 |       4 |     2 |
+|     6 | Back Under Load   |   4,410 | 10,584 |  17,640 |       5 |     2 |
+|     7 | Redline           |   5,698 | 13,675 |  22,792 |       6 |     2 |
+|     8 | Triple Fault      |   7,371 | 17,690 |  29,484 |       7 |     2 |
+|     9 | Breaking Point    |   9,471 | 22,730 |  37,884 |       8 |     2 |
+|    10 | Final boss        |  12,040 | 28,896 |  48,160 |       9 |     6 |
 
 - Preview takes **25%** of the adjusted round goal, except Round 1 at **50%**. Gala takes **60%** and Closing takes **100%**. The game rounds each goal to the nearest point. [See the base quotas and calculation](src/core/content/contract.ts).
 - Each extra occupied socket at the **start** of a Contract adds **15%** to all targets, capped at 4×. Bringing one single-peg invention raises the first Closing from 500 to 575. A pair raises it to 650. Pegs installed later leave this factor alone.
 - Rounds **3 and 7** have High Tension. The meter runs 35% faster and the crossing multiplier bonus doubles.
 - You start with **$4**. Entering the Workshop pays **$4 + $1 per unused Closing drop**, plus **$5** after a boss. The first three clears earn **10 Seals**, enough for a Peg Pack. A full ten-round win earns **28 Seals**.
-- After victory, choose **Continue to Endless** to keep the build. Each new base quota grows by 2.15×, rounded to the nearest 50 before stage adjustments. Expect six hazards, another boss every fifth Endless round and three Seals per clear.
+- After victory, choose **Continue to Endless** to keep the build. Each new base quota grows by 2.15×, rounded to the nearest 50 before stage adjustments. Expect nine hazards, another boss every fifth Endless round and three Seals per clear.
 
 ## Bosses and hazards
 
 The Workshop previews the next boss. The run seed picks a boss for rounds 5 and 10, then every fifth Endless round. Consecutive bosses differ.
 
-| Boss              | Rule                                                                                                       | How to prepare                                                               |
-| ----------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Half Measure      | A drop with no rail crossing pays half.                                                                    | Point a Vane Magnet toward a rail. A gate flip alone will not qualify.       |
-| Dead Seam         | Crossings still flip gravity but lose their base points and mult.                                          | Use red hits and landing bonuses.                                            |
-| Dull Steel        | Plain pegs pay half. On a full board, multiplier catchers lose half their bonus instead.                   | Stack part and motif rewards before landing.                                 |
-| Double Drain      | Doubles hazard losses and tries to add two Leech Pegs. If no hazards fit, each landing drains 20% of mult. | Use Quotient Peg to turn nearby losses into gains or build more base points. |
-| Red Sweep         | The meter runs 50% faster with two extra red zones.                                                        | Steady Hand slows the sweep. Gilded Notch broadens gold.                     |
-| Off Balance       | Sideways gravity alternates left and right on successive drops.                                            | Allow for the pull when choosing a column.                                   |
-| The Customs House | A Counterweight pushes toward a tolled rail. If no Toll fits, outer-column landings halve mult.            | Watch the notches or aim toward the middle.                                  |
+| Boss              | Rule                                                                                            | How to prepare                                                               |
+| ----------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Half Measure      | A drop with no rail crossing pays half.                                                         | Point a Vane Magnet toward a rail. A gate flip alone will not qualify.       |
+| Dead Seam         | Crossings still flip gravity but lose their base points and mult.                               | Use red hits and landing bonuses.                                            |
+| Dull Steel        | Plain pegs pay half. On a full board, multiplier catchers lose half their bonus instead.        | Stack part and motif rewards before landing.                                 |
+| Double Drain      | Doubles Rust and Leech losses. If no hazards fit, each landing drains 20% of mult.              | Use Quotient Peg to turn nearby losses into gains or build more base points. |
+| Red Sweep         | The meter runs 50% faster with two extra red zones.                                             | Steady Hand slows the sweep. Gilded Notch broadens gold.                     |
+| Off Balance       | Sideways gravity alternates left and right on successive drops.                                 | Allow for the pull when choosing a column.                                   |
+| The Customs House | A Counterweight pushes toward a tolled rail. If no Toll fits, outer-column landings halve mult. | Watch the notches or aim toward the middle.                                  |
 
-Hazards appear below the first row on unoccupied pegs. They stay for the round and clear on the way into the Workshop.
+Level 1 is clear. Each new level adds one hazard at a fixed socket. The board keeps earlier hazards in place through Preview, Gala and Closing. Endless keeps the final layout. Use **See board** in the Workshop to check the next layout and tap a hazard for its effect. The quota page opens first. Tap **Begin** or wait to reveal the board and highlight the new hazard.
+
+| Level | New hazard     | Row | Peg from left |
+| ----: | -------------- | --: | ------------: |
+|     2 | Rust Peg       |   4 |             3 |
+|     3 | Leech Peg      |   8 |             5 |
+|     4 | Turnstile Toll |   5 |             1 |
+|     5 | Counterweight  |   6 |             3 |
+|     6 | Wet Ink        |   7 |             2 |
+|     7 | Crowd Control  |   3 |             6 |
+|     8 | The Shutter    |  11 |             5 |
+|     9 | Rift           |   9 |             2 |
+|    10 | Rust Peg       |   2 |             5 |
+
+The table uses the 72-peg cabinet. Count rows from the top. Building on a target moves that hazard to the nearest suitable free socket, keeping later targets clear when possible. Check the placement preview before committing. Only installed parts protect a socket. Motifs on their own sleep under a hazard. The top row stays clear. If a special hazard cannot fit, a Rust Peg takes its place. A full board gets no new hazards.
 
 | Hazard         | What to watch                                                                                                                            |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Rust Peg       | Lose 20 PLONKS and rebound more slowly.                                                                                                  |
-| Leech Peg      | Lose 0.30 mult.                                                                                                                          |
+| Rust Peg       | Lose 20 PLONKS plus 20% of the portion above 500 PLONKS. Rebound more slowly.                                                            |
+| Leech Peg      | Lose 0.30 mult plus 20% of the portion above 10 mult.                                                                                    |
 | Rift           | Get pulled through the twist. For two seconds after returning, the dark chip's scoring works against the drop. At most one Rift appears. |
-| Turnstile Toll | First crossing free. Fill three rail notches and the next crossing flips without bonuses or card triggers.                               |
-| Wet Ink        | Three marked pegs pay only their first two activations each drop.                                                                        |
-| Crowd Control  | Two different chips pass. The third waits a second and exits sideways.                                                                   |
+| Turnstile Toll | First crossing free. Fill two notches on this rail. The next crossing costs 15% of mult and flips without bonuses or card triggers.      |
+| Wet Ink        | Each of the three marked pegs pays once per drop.                                                                                        |
+| Crowd Control  | Every third distinct chip costs 15% of mult, waits one second and exits sideways.                                                        |
 | The Shutter    | Two extra payouts close the catcher to repeats. Land there to reopen it.                                                                 |
 | Counterweight  | Three hits on one pan kick toward the other rail. An opposite hit cancels one weight.                                                    |
 
-Rust and Leech also drain a share of their respective tallies starting in Round 6. The rate climbs from **10% to 30%** in five-point steps, then stays at 30%.
+Rust and Leech also drain a share of their respective tallies starting in Round 6. The rate climbs from **10% to 30%** in five-point steps, then stays at 30%. Both percentage losses use the tally before the hit and round separately.
+
+At level 10, hitting Rust with 1,500 PLONKS costs **670**. That includes the flat 20, 450 from the level rate and 200 from the 1,000 above the threshold. An adjacent Quotient Peg cancels the entire loss and pays up to **80 PLONKS** for Rust or **1 mult** for Leech per hit, even during Double Drain.
 
 ## The House Always Wins
 

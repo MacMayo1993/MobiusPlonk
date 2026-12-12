@@ -59,6 +59,26 @@ const input = (seed: number): DropInput => ({
 const partAt = (id: number) => placements.get(id);
 
 describe('drop receipt', () => {
+  it('attributes a charged rail crossing to Turnstile Toll', () => {
+    const drop = simulateDrop({
+      cabinet,
+      placements: new Map(),
+      seed: 3,
+      x: cabinet.railLeft + 1,
+      dive: true,
+      hazards: new Map([[0, 'toll']]),
+      memory: { ...EMPTY_BOARD, hazardStacks: { 0: 3 } },
+    });
+    const cross = drop.ledger.find((e) => e.kind === 'cross')!;
+    expect(sharesOf(cross, partAt)).toMatchObject([
+      {
+        source: { id: 'hazard:toll', label: 'Turnstile Toll' },
+        ops: [{ kind: 'addMult', milli: -150 }],
+        cash: 0,
+      },
+    ]);
+  });
+
   it('splits every scored event without losing or doubling an op or a dollar', () => {
     for (let seed = 0; seed < 60; seed++) {
       const drop = simulateDrop(input(seed));

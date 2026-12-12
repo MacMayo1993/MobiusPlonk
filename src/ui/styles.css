@@ -900,32 +900,9 @@ body {
   }
 }
 
-/* The first stage opens on a leaf projected onto the cabinet. */
-#app.is-reading-result {
-  visibility: hidden;
-}
-body:has(.modal-round-clear) .stage-labels {
-  visibility: hidden;
-}
-.run-guide.round-clear-page {
-  --folio-ink: #514438;
-  position: absolute;
-  inset: 0 auto auto 0;
-  transform-origin: top left;
-  box-sizing: border-box;
-  display: flex;
-  overflow: auto;
-  padding: clamp(20px, 5vmin, 54px);
-  background: transparent;
-  outline: none;
-  animation: result-dissolve 1.4s cubic-bezier(0.22, 0.62, 0.3, 1) both;
-}
-.run-guide.round-clear-page::before {
-  background: #e4ccb2 url('./aged-leaf.jpg') center / 100% 100% no-repeat;
-  opacity: 0.94;
-}
-.run-guide.round-clear-page::after {
-  border-color: rgb(94 73 48 / 0.58);
+/* Cover the entire viewport even before the paper texture loads. */
+.modal-page.modal-round-clear {
+  background: #e4ccb2;
 }
 @keyframes result-dissolve {
   from {
@@ -934,23 +911,6 @@ body:has(.modal-round-clear) .stage-labels {
   to {
     opacity: 1;
   }
-}
-.round-clear-score {
-  margin: clamp(18px, 4vmin, 38px) 0;
-}
-.round-clear-score span,
-.round-clear-score strong {
-  color: #393129;
-  -webkit-text-stroke: clamp(1.4px, 0.065em, 3.6px) #d5a23b;
-  paint-order: stroke fill;
-  display: block;
-}
-.round-clear-score span {
-  font: 400 1rem/1.5 var(--display);
-}
-.round-clear-score strong {
-  font: 500 min(4.5rem, 11cqi, calc(150cqi / var(--score-length)))/1.15 var(--display);
-  font-variant-numeric: lining-nums tabular-nums;
 }
 .contribution-list {
   list-style: none;
@@ -975,48 +935,113 @@ body:has(.modal-round-clear) .stage-labels {
 .contribution-list strong {
   font-variant-numeric: tabular-nums;
 }
-:root[data-motion='reduced'] .round-clear-page {
-  animation: none;
+/* The printed sheet stays opaque. Only the geometry draws in. */
+.run-guide.round-intro-page {
+  --folio-ink: #3b3025;
+  --folio-margin: clamp(9px, 3.2vmin, 28px);
+  display: flex;
+  padding: max(26px, 6vmin, env(safe-area-inset-top)) max(26px, 6vmin, env(safe-area-inset-right))
+    max(26px, 6vmin, env(safe-area-inset-bottom)) max(26px, 6vmin, env(safe-area-inset-left));
+  background: #e4ccb2 url('./aged-leaf.jpg') center / cover;
+  overflow: auto;
+  text-align: center;
 }
-/* The next round's plate: Prop. I so far, and only what must be hit (design log). */
 .run-guide.round-intro-page::before {
-  opacity: 0.78;
+  content: none;
 }
 .round-intro-begin {
   all: unset;
   position: relative;
   z-index: 3;
   box-sizing: border-box;
-  width: min(100%, 30rem);
+  width: min(100%, 32rem);
   margin: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(8px, 3vmin, 28px);
+  gap: clamp(8px, 2.1dvh, 24px);
   text-align: center;
   cursor: pointer;
   container-type: inline-size;
   -webkit-tap-highlight-color: transparent;
 }
+/* Move the focus ring to the printed button inside the full-page tap target. */
 .round-intro-begin:focus-visible {
+  outline: none;
+}
+.round-intro-begin:focus-visible .round-intro-action {
   outline: 2px solid var(--folio-ink);
-  outline-offset: 10px;
+  outline-offset: 2px;
+}
+.round-intro-level,
+.round-intro-quota,
+.round-intro-action {
+  font: 600 clamp(0.83rem, 4.7cqi, 1.05rem)/1.15 var(--display);
+  font-variant: small-caps;
+  letter-spacing: 0.09em;
+}
+.round-intro-level {
+  color: #753327;
+}
+.round-intro-name {
+  font: 550 clamp(1.5rem, 9cqi, 2.6rem)/1.06 var(--display);
+  text-wrap: balance;
 }
 .round-intro-figure {
-  width: min(100%, 22rem);
+  width: min(68%, 27dvh, 19rem);
   aspect-ratio: 200 / 140;
   overflow: visible;
 }
+.round-intro-figure .prop-one-draw {
+  animation-delay: 0s;
+}
 .round-intro-target {
-  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font: 500 clamp(1rem, 5.9cqi, 1.35rem)/1.15 var(--display);
 }
-.round-intro-target span {
-  margin-top: 0.2em;
+.round-intro-target strong {
+  color: #302820;
+  -webkit-text-stroke: clamp(1.4px, 0.055em, 3.6px) #d5a23b;
+  paint-order: stroke fill;
+  font: 550 min(5.1rem, 20cqi, calc(145cqi / var(--score-length)))/1.15 var(--display);
+  font-variant-numeric: lining-nums tabular-nums;
 }
-.round-intro-objective {
-  margin: 0;
-  font: 500 min(1.15rem, 6cqi) / 1.3 var(--display);
-  color: var(--folio-ink);
+.round-intro-objective,
+.round-intro-detail {
+  max-width: 28em;
+  font: 500 clamp(0.95rem, 5.2cqi, 1.2rem)/1.25 var(--display);
+  text-wrap: balance;
+}
+.round-intro-action {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 1.65em;
+  margin-top: 0.35em;
+  color: #fff4dc;
+  background: #294e65;
+  border: 3px double #f1d8a9;
+  border-radius: 5px;
+}
+@media (max-height: 535px) {
+  .round-intro-begin {
+    gap: 7px;
+  }
+  .round-intro-figure {
+    display: none;
+  }
+  .round-intro-name {
+    font-size: 1.4rem;
+  }
+  .round-intro-target strong {
+    font-size: min(2.6rem, calc(145cqi / var(--score-length)));
+  }
+  .round-intro-detail,
+  .round-intro-objective {
+    font-size: 0.95rem;
+  }
 }
 .prop-one-draw {
   stroke-dasharray: 1;

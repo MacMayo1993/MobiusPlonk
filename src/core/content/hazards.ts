@@ -11,7 +11,12 @@ export interface HazardDef {
 }
 
 /** Rust and Leech take this extra share of the current tally in rounds 6–10+, in thousandths. */
-export const HAZARD_DRAIN = { firstRound: 6, rates: [100, 150, 200, 250, 300] } as const;
+export const HAZARD_DRAIN = {
+  firstRound: 6,
+  rates: [100, 150, 200, 250, 300],
+  /** This additional share applies only to the portion over the threshold. */
+  excessMilli: 200,
+} as const;
 
 export function hazardDrainMilli(round: number): number {
   const { firstRound, rates } = HAZARD_DRAIN;
@@ -22,19 +27,18 @@ export const HAZARDS = {
   toll: {
     name: 'Turnstile Toll',
     summary:
-      'First crossing free. Then fill 3 notches on this rail; the next crossing flips without bonuses or card triggers.',
-    params: { notches: 3 },
+      'First crossing free. Fill two notches on this rail. The next crossing costs 15% of mult and flips without bonuses or card triggers.',
+    params: { notches: 2, drainMilli: 150 },
   },
   wetInk: {
     name: 'Wet Ink',
-    summary:
-      'Three marked pegs pay their first two activations per drop. Further activations dry up.',
-    params: { targets: 3, uses: 2 },
+    summary: 'Each of three marked pegs pays only its first activation per drop.',
+    params: { targets: 3, uses: 1 },
   },
   crowdGate: {
     name: 'Crowd Control',
-    summary: 'Two different PLONKS pass. Hold the third for one second, then release it sideways.',
-    params: { visitors: 3, holdSeconds: 1, releaseSpeed: 420 },
+    summary: 'Every third distinct PLONK costs 15% of mult, waits one second and exits sideways.',
+    params: { visitors: 3, holdSeconds: 1, releaseSpeed: 420, drainMilli: 150 },
   },
   shutter: {
     name: 'The Shutter',
@@ -57,14 +61,15 @@ export const HAZARDS = {
   rustPeg: {
     name: 'Rust Peg',
     summary:
-      'Lose 20 PLONKS and bounce slower. From round 6, lose another 10–30% of current PLONKS.',
+      'Lose 20 PLONKS plus 20% of the amount above 500. Bounce slower. Levels 6–10 add a 10–30% drain on all PLONKS.',
     // What a bounce off it keeps of the disc's speed, in thousandths.
-    params: { chips: -20, bounceMilli: 350 },
+    params: { chips: -20, bounceMilli: 350, threshold: 500 },
   },
   leechPeg: {
     name: 'Leech Peg',
-    summary: 'Lose 0.30 mult. From round 6, lose another 10–30% of current mult.',
-    params: { multMilli: -300 },
+    summary:
+      'Lose 0.30 mult plus 20% of mult above 10. Levels 6–10 add a 10–30% drain on all mult.',
+    params: { multMilli: -300, threshold: 10000 },
   },
 } as const satisfies Record<string, HazardDef>;
 
@@ -72,33 +77,25 @@ export type HazardId = keyof typeof HAZARDS;
 
 export const HAZARD_IDS = Object.keys(HAZARDS) as HazardId[];
 
-/** How many hazards each round brings, and where they may go. */
+/**
+ * One new penalty for each cleared Contract level. Rows and columns are zero-based on
+ * the eleven-row cabinet. The Toll and Counterweight are in place by the first boss.
+ */
+const sequence = [
+  { hazard: 'rustPeg', row: 3, col: 2 },
+  { hazard: 'leechPeg', row: 7, col: 4 },
+  { hazard: 'toll', row: 4, col: 0 },
+  { hazard: 'counterweight', row: 5, col: 2 },
+  { hazard: 'wetInk', row: 6, col: 1 },
+  { hazard: 'crowdGate', row: 2, col: 5 },
+  { hazard: 'shutter', row: 10, col: 4 },
+  { hazard: 'rift', row: 8, col: 1 },
+  { hazard: 'rustPeg', row: 1, col: 4 },
+] as const satisfies readonly { hazard: HazardId; row: number; col: number }[];
+
 export const HAZARD_PLAN = {
-  /**
-   * By round; the first round has none, so the seam is learnt on a clean board. Every later
-   * round carries one more than the old ramp (0, 1, 1, 2, 2, 3, 3, 4, 4, 5): the house's roll.
-   */
-  perRound: [0, 2, 2, 3, 3, 4, 4, 5, 5, 6],
-  endless: 6,
-  /** Hazards only go on empty pegs from this row down, never in the first row under the launch. */
+  sequence,
+  endless: sequence.length,
   firstRow: 1,
-  /** A Rift is the worst of them: at most this many a round. */
-  maxRifts: 1,
-  /** Relative odds of each kind. */
-  weights: {
-    rift: 1,
-    rustPeg: 2,
-    leechPeg: 2,
-    toll: 1,
-    wetInk: 1,
-    crowdGate: 1,
-    shutter: 1,
-    counterweight: 1,
-  },
-} as const satisfies {
-  perRound: readonly number[];
-  endless: number;
-  firstRow: number;
-  maxRifts: number;
-  weights: Record<HazardId, number>;
-};
+  referenceLastRow: 10,
+} as const;

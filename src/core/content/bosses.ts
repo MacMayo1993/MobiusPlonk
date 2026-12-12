@@ -2,7 +2,7 @@
  * Bosses: the house's named rules for the boss rounds (5 and 10, then every fifth Endless round).
  * Each run draws its bosses from its own stream, so the player can read the next one in the
  * workshop before it arrives and build against it. Data only; the rules live where they act
- * (rules/modifiers.ts, run/aim.ts, run/hazards.ts, sim/simulateDrop.ts).
+ * (rules/modifiers.ts, run/aim.ts, sim/simulateDrop.ts).
  */
 
 import type { HazardId } from './hazards.ts';
@@ -50,9 +50,8 @@ export const BOSSES = {
   leechKing: {
     name: 'Double Drain',
     label: 'Hazards ×2',
-    summary: 'Every hazard takes twice as much, and two extra Leech Pegs join the board.',
-    // factor: how many times a hazard's loss is taken; extraLeeches: added to the round's hazards.
-    params: { factor: 2, extraLeeches: 2 },
+    summary: 'Rust and Leech take twice as much on each hit.',
+    params: { factor: 2 },
   },
   tyrant: {
     name: 'Red Sweep',

@@ -5,7 +5,7 @@
 
 import { mulMilli } from '../fixed.ts';
 import type { Tally } from '../scoring.ts';
-import { hazardDrainMilli, HAZARDS, type HazardId } from '../content/hazards.ts';
+import { HAZARD_DRAIN, hazardDrainMilli, HAZARDS, type HazardId } from '../content/hazards.ts';
 import type { ContactContext } from './contexts.ts';
 import type { FieldSpec } from './parts.ts';
 
@@ -18,8 +18,13 @@ export interface HazardBehaviour {
 
 const { rift, rustPeg, leechPeg } = HAZARDS;
 
-function drain(amount: number, cleared: number): number {
-  return mulMilli(Math.max(0, amount), hazardDrainMilli(cleared + 1));
+// Both portions use the same pre-hit tally. Crossing the threshold never taxes the
+// amount below it a second time, and each portion rounds independently.
+export function hazardDrain(amount: number, threshold: number, round: number): number {
+  return (
+    mulMilli(Math.max(0, amount), hazardDrainMilli(round)) +
+    mulMilli(Math.max(0, amount - threshold), HAZARD_DRAIN.excessMilli)
+  );
 }
 
 export const HAZARD_BEHAVIOURS: Record<HazardId, HazardBehaviour> = {
@@ -38,7 +43,10 @@ export const HAZARD_BEHAVIOURS: Record<HazardId, HazardBehaviour> = {
 
   rustPeg: {
     onContact(ctx, tally) {
-      ctx.addChips(rustPeg.params.chips - drain(tally.chips, ctx.roundsCleared));
+      ctx.addChips(
+        rustPeg.params.chips -
+          hazardDrain(tally.chips, rustPeg.params.threshold, ctx.roundsCleared + 1),
+      );
       const keep = rustPeg.params.bounceMilli / 1000;
       ctx.setVelocity(ctx.disc.vx * keep, ctx.disc.vy * keep);
     },
@@ -46,7 +54,10 @@ export const HAZARD_BEHAVIOURS: Record<HazardId, HazardBehaviour> = {
 
   leechPeg: {
     onContact(ctx, tally) {
-      ctx.addMult(leechPeg.params.multMilli - drain(tally.multMilli, ctx.roundsCleared));
+      ctx.addMult(
+        leechPeg.params.multMilli -
+          hazardDrain(tally.multMilli, leechPeg.params.threshold, ctx.roundsCleared + 1),
+      );
     },
   },
 };

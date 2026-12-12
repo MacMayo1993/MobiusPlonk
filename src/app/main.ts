@@ -33,11 +33,12 @@ import {
   type Facing,
   facingName,
   hazardMap,
+  HAZARD_DRAIN,
   hazardDrainMilli,
   BOSSES,
   HAZARDS,
-  HAZARD_IDS,
-  HAZARD_PLAN,
+  planHazards,
+  type HazardPlacement,
   meterFor,
   meterPosition,
   meterX,
@@ -208,7 +209,6 @@ import {
   endModel,
   hudModel,
   hudCounters,
-  hazardList,
   mintPlacingModel,
   hazardSwatch,
   recordRows,
@@ -245,21 +245,6 @@ const PART_REVEAL_DELAY_MS = 1600;
 const PART_REVEAL_STEP_MS = 350;
 /** How long the next round's plate stays before the round opens by itself (a tap opens it sooner). */
 const ROUND_INTRO_MS = 2600;
-/**
- * A round's hazards arrive like a slot machine: one light per hazard runs over the open pegs in
- * random hazard colours, slows, and each locks onto the peg the house already planted (the
- * round's stream decided it; the spin is presentation and never draws from it).
- */
-const HAZARD_SPIN = {
-  /** After the round banner appears. */
-  delayMs: 450,
-  /** Tick interval: fast at the start, slowing to `slowestMs` by the last lock. */
-  fastestMs: 55,
-  slowestMs: 190,
-  /** The first light locks this long after the spin starts, then one every `lockStepMs`. */
-  firstLockMs: 1000,
-  lockStepMs: 320,
-} as const;
 /** The title cabinet is shown 7% larger than its Mint-style fit. */
 const TITLE_BOARD_SCALE = 1.07;
 /** While the Mint is on screen, it saves the time this often, so a closed tab loses little. */
@@ -549,7 +534,6 @@ function main(): void {
     return Math.max(0, Math.min(420, (launchScreenY - from) / screenPxPerUnit - entry));
   };
   let shopPage: HTMLElement | null = null;
-  let resultPage: HTMLElement | null = null;
   const projectPage = boardPageProjection(
     frame.len(cabinet.railRight - cabinet.railLeft),
     frame.worldHeight,
@@ -562,7 +546,6 @@ function main(): void {
     afterRender(camera, width, height) {
       view.protectChips(camera, width, height, discs);
       if (!instruments.overlay.hidden) projectGlass(instruments.overlay, camera, width, height);
-      if (resultPage) projectPage(resultPage, camera, width, height);
       if (shopPage) projectPage(shopPage, camera, width, height);
       if (!meter && playing !== 'run') return;
       // The guide is parked during a drop. Re-measure only if the viewport changes.
@@ -762,6 +745,25 @@ function main(): void {
     if (!placingItem()) view.setInspect(null);
   }
 
+  function hazardSummary(hazard: HazardId, run: RunState | null): string {
+    if (!run || (hazard !== 'rustPeg' && hazard !== 'leechPeg')) return HAZARDS[hazard].summary;
+    const level = run.workshop?.nextRound ?? run.round;
+    const factor =
+      roundInfo(level, run.seed).boss === 'leechKing' ? BOSSES.leechKing.params.factor : 1;
+    const percent = (hazardDrainMilli(level) * factor) / 10;
+    const excess = (HAZARD_DRAIN.excessMilli * factor) / 10;
+    const rust = hazard === 'rustPeg';
+    const unit = rust ? 'PLONKS' : 'mult';
+    const loss = rust
+      ? -HAZARDS.rustPeg.params.chips * factor
+      : formatMilli(-HAZARDS.leechPeg.params.multMilli * factor);
+    const threshold = rust
+      ? HAZARDS.rustPeg.params.threshold
+      : formatMilli(HAZARDS.leechPeg.params.threshold);
+    const levelLoss = percent ? ` + ${percent}% of all ${unit}` : '';
+    return `Lose ${loss} ${unit}${levelLoss} + ${excess}% of ${unit} above ${threshold}.${rust ? ' Slows the bounce.' : ''}`;
+  }
+
   function inspectPeg(pegId: number | null, pinned: boolean): void {
     if (pegId === null) {
       clearInspect();
@@ -775,7 +777,7 @@ function main(): void {
           : new Map<number, PartId>();
     const stamps = shownStamps();
     const hazards =
-      mode === 'game' && shown ? hazardMap(shown.hazards) : new Map<number, HazardId>();
+      mode === 'game' && shown ? hazardMap(boardHazards(shown)) : new Map<number, HazardId>();
     const part = placements.get(pegId);
     const stamp = stamps.get(pegId);
     const hazard = !part ? hazards.get(pegId) : undefined;
@@ -817,24 +819,12 @@ function main(): void {
     } else if (hazard) {
       const def = HAZARDS[hazard];
       const hex = HAZARD_COLORS[hazard];
-      let summary: string = def.summary;
-      if (shown && (hazard === 'rustPeg' || hazard === 'leechPeg')) {
-        const factor =
-          roundInfo(shown.round, shown.seed).boss === 'leechKing'
-            ? BOSSES.leechKing.params.factor
-            : 1;
-        const percent = (hazardDrainMilli(shown.roundsCleared + 1) * factor) / 10;
-        const rust = hazard === 'rustPeg';
-        const loss = rust
-          ? `${-HAZARDS.rustPeg.params.chips * factor} PLONKS`
-          : `${formatMilli(-HAZARDS.leechPeg.params.multMilli * factor)} mult`;
-        summary = `Lose ${loss}${percent ? ` + ${percent}% of current ${rust ? 'PLONKS' : 'mult'}` : ''}.${rust ? ' Slows the bounce.' : ''}`;
-      }
+      const summary = hazardSummary(hazard, shown);
       pegInspector.show({
         icon: hazard,
         name: def.name,
         colour: css(hex),
-        tag: 'Hazard',
+        tag: forecast ? 'Next level' : 'Hazard',
         summary,
         pinned,
       });
@@ -901,7 +891,7 @@ function main(): void {
       announceRound();
     }
   }
-  const setupNext = button('Next Round', 'btn btn-primary', nextRound);
+  const setupNext = button('Enter level', 'btn btn-primary', nextRound);
   const setupActions = el('div', 'setup-actions');
   setupActions.append(shopButton, setupNext);
   setupDock.append(setupTitle, setupHint, setupActions);
@@ -1095,8 +1085,23 @@ function main(): void {
   let memoryKey = '';
   /** A new game's special pegs arriving one by one after the plain board (see revealParts). */
   let partReveal: { readonly shown: Set<number> } | null = null;
-  /** This round's hazards that have locked in so far while the spin runs (see revealHazards). */
-  let hazardReveal: { readonly shown: Set<number> } | null = null;
+  // Only See board and placement mode show a forecast. It never becomes saved run state.
+  let forecast: ReturnType<typeof planHazards> | null = null;
+  let quotaOpen = false;
+  const boardHazards = (run: RunState) => (quotaOpen ? [] : (forecast?.hazards ?? run.hazards));
+  // Test the actual placement command without committing it, including paired sockets.
+  function forecastFor(run: RunState) {
+    if (!run.workshop || (!seeingBoard && run.phase !== 'placing')) return null;
+    const board =
+      run.phase === 'placing' && selectedSocket !== null && placingItem()?.part
+        ? step(run, { type: 'place', pegId: selectedSocket }).state
+        : run;
+    return planHazards(run.workshop.nextRound, cabinet, board.placements);
+  }
+  function penaltyLabel(h: HazardPlacement): string {
+    const peg = pegs[h.pegId]!;
+    return `${HAZARDS[h.hazard].name} · Row ${peg.row + 1}, peg ${peg.col + 1}`;
+  }
   let liveJackpots: Record<number, number> = {};
   let liveLit: number[] = [];
   const syncBoard = (): void => {
@@ -1128,11 +1133,8 @@ function main(): void {
         : run
           ? facingMap(run.placements)
           : new Map();
-    const hazards = run
-      ? hazardMap(
-          hazardReveal ? run.hazards.filter((h) => hazardReveal!.shown.has(h.pegId)) : run.hazards,
-        )
-      : new Map();
+    forecast = run ? forecastFor(run) : null;
+    const hazards = run ? hazardMap(boardHazards(run)) : new Map<number, HazardId>();
     const extras = `${[...facing].join(';')}|${[...hazards].join(';')}`;
     if (extras !== extrasKey) {
       extrasKey = extras;
@@ -1347,10 +1349,15 @@ function main(): void {
       : [];
     view.setTopPegs(leaders);
     if (setup) {
-      setupTitle.textContent = `Board setup · Round ${shown!.workshop!.nextRound}`;
-      setupHint.textContent = leaders.length
-        ? 'Gold rings mark last round’s top scoring sockets. Tap a special peg to edit.'
-        : 'Tap a special peg to inspect or upgrade it.';
+      const next = shown!.workshop!.nextRound;
+      const penalty = forecast?.addition;
+      setupNext.textContent = `Enter level ${next}`;
+      setupTitle.textContent = penalty
+        ? `New · ${penaltyLabel(penalty)}`
+        : `Level ${next} · ${forecast?.hazards.length ?? 0} hazards`;
+      setupHint.textContent =
+        'Tap a hazard to inspect it. Building on its socket moves it.' +
+        (leaders.length ? ' Gold rings mark your best pegs.' : '');
     }
     // In a Contract, the sleek drop meter docks directly beneath Chips × Mult = Payout inside
     // the condensed top Glass Bridge. In the Mint, the 3D hopper's numbered slots on the cabinet
@@ -1444,7 +1451,8 @@ function main(): void {
     shown = result.state;
     if (cue) sound.cue(cue);
     if (shown.phase === 'placing' && selectedSocket === null) status = '';
-    render();
+    // announceRound hides the new penalties before the first board sync.
+    if (cmd.type !== 'leaveWorkshop') render();
     return true;
   }
 
@@ -1566,10 +1574,10 @@ function main(): void {
   };
 
   function launch(at = meterAt): void {
-    if (guideLoad === generation) return;
+    if (guideLoad === generation || quotaOpen) return;
     if (mode !== 'game' || !shown || shown.phase !== 'aiming' || playing !== 'none' || busy) return;
     sound.unlock();
-    // The first press over a round's banner only clears it, and the meter starts.
+    // A press over a banner dismisses it without launching.
     if (announcer.showing()) {
       announcer.clear();
       return;
@@ -1577,7 +1585,6 @@ function main(): void {
     announcer.clear();
     // The drop is simulated against every installed peg and hazard, so all must be shown first.
     finishPartReveal();
-    finishHazardReveal();
     const before = shown;
     const result = controller.dispatch({ type: 'launch', at });
     if (result.rejected || !result.drop) {
@@ -1675,16 +1682,6 @@ function main(): void {
     );
   }
 
-  function projectResult(leaf: HTMLElement): void {
-    resultPage = leaf;
-    projectPage(
-      leaf,
-      stage.camera,
-      stage.renderer.domElement.clientWidth,
-      stage.renderer.domElement.clientHeight,
-    );
-  }
-
   /** What the run's current round must hit, for its opening plate. */
   function roundIntroFor(run: RunState): RoundIntro | null {
     if (!run.stage) return null;
@@ -1699,29 +1696,6 @@ function main(): void {
       drops: run.dropsLeft,
       objective: isHardClosing(run) ? `Light ${HARD_CLOSING_COLUMNS} columns, either end` : null,
     };
-  }
-
-  /** Round 1's plate, on its own leaf once the level banner clears. */
-  function showRoundIntro(intro: RoundIntro): void {
-    let timer = 0;
-    const opened = roundIntroPage(intro, () => modal.close());
-    app.classList.add('is-reading-result');
-    const modal = modals.open({
-      title: `Round ${intro.round}`,
-      body: opened.page,
-      fullPage: true,
-      className: 'modal-round-clear',
-      onClose: () => {
-        window.clearTimeout(timer);
-        resultPage = null;
-        app.classList.remove('is-reading-result');
-        stage.focusResultPage(false);
-      },
-    });
-    projectResult(opened.page);
-    stage.focusResultPage(true);
-    opened.begin.focus({ preventScroll: true });
-    timer = window.setTimeout(() => modal.close(), ROUND_INTRO_MS);
   }
 
   function showRoundClear(
@@ -1977,7 +1951,7 @@ function main(): void {
           before,
           cabinet,
           mode === 'game' ? lastDrop : undefined,
-          shown?.hazards,
+          mode === 'game' && shown ? (forecastFor(shown)?.hazards ?? shown.hazards) : undefined,
         );
       } else {
         view.setInspect(null);
@@ -2199,7 +2173,7 @@ function main(): void {
     if (
       mode === 'game' &&
       (shown?.stamps?.some((stamp) => stamp.pegId === hit) ||
-        shown?.hazards.some((hazard) => hazard.pegId === hit))
+        (shown && boardHazards(shown).some((hazard) => hazard.pegId === hit)))
     )
       return hit;
     return null;
@@ -2242,7 +2216,7 @@ function main(): void {
     ) {
       for (const p of shown.placements) ids.add(p.pegId);
       for (const s of shown.stamps ?? []) ids.add(s.pegId);
-      for (const h of shown.hazards) ids.add(h.pegId);
+      for (const h of boardHazards(shown)) ids.add(h.pegId);
     }
     if (ids.size === 0) return null;
     return nearestPeg(
@@ -2783,137 +2757,85 @@ function main(): void {
   }
 
   // Screens
-  function announceRound(): void {
+  /** The opaque quota page owns the screen until it yields to the playable board. */
+  function announceRound(afterOpen?: () => void): void {
     if (!shown) return;
-    const info = roundInfo(shown.round, shown.seed);
-    sound.cue('round');
-    status = '';
     const opening = shown;
     const owner = generation;
+    const info = roundInfo(opening.round, opening.seed);
+    const visitor = visitorFor(opening.seed, opening.round);
+    const intro = roundIntroFor(opening);
+    const detail = [
+      opening.extraSockets && opening.stage
+        ? `Mint load ×${mintQuotaFactor(opening.extraSockets).toFixed(2)}`
+        : '',
+      info.rule || info.boss
+        ? (activeCatcherRule(opening)?.summary ?? info.brief.replace(/^Boss round\. /, ''))
+        : '',
+      visitor ? 'Tap the House badge for the rules.' : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    sound.cue('round');
+    announcer.clear();
+    status = '';
+    quotaOpen = true;
     render();
-    const visitor = visitorFor(shown.seed, shown.round);
-    const planted = hazardList(shown.hazards);
-    const brief = activeCatcherRule(shown)?.summary ?? info.brief;
-    const banner = announcer.banner({
-      number: info.endless
-        ? `E${info.number - ROUNDS.length}`
-        : String(info.number).padStart(2, '0'),
-      kicker: `${info.boss ? 'Boss round · ' : ''}${info.endless ? 'Endless' : `Round ${info.number} of ${ROUNDS.length}`}`,
-      title: visitor ? VISITORS[visitor].name : info.name,
-      detail: shown.stage
-        ? `Stage ${shown.stage}/3 · ${STAGES[shown.stage].name} · Quota ${score(stageQuota(info.quota, info.number, shown.stage, shown.extraSockets))}`
-        : info.rule || info.boss
-          ? brief
-          : `Quota ${score(info.quota)}`,
-      note: [
-        shown.extraSockets && shown.stage
-          ? `Mint load ×${mintQuotaFactor(shown.extraSockets).toFixed(2)}`
-          : '',
-        shown.stage && (info.rule || info.boss) ? brief : '',
-        visitor ? 'Tap the House badge for the rules.' : '',
-        shown.hardClosing && shown.round === ROUNDS.length
-          ? `Closing · Light ${HARD_CLOSING_COLUMNS} columns`
-          : '',
-        planted ? `Hazards: ${planted}` : '',
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      tone: 'round',
-      duration: 2300,
-    });
-    void banner.then(() => {
-      // Round 1 opens on its plate once the level banner clears, unless something else
-      // (the Field Guide, a menu) has taken the screen or the run has moved on.
-      if (generation !== owner || shown !== opening || mode !== 'game' || modals.isOpen()) return;
-      if (opening.phase !== 'aiming' || opening.stage !== 1 || opening.dropIndex !== 0) return;
-      const intro = roundIntroFor(opening);
-      if (intro) showRoundIntro(intro);
-    });
-    revealHazards();
-  }
-
-  /**
-   * The house's roll: one light per planted hazard cycles over the pegs a hazard could take, in
-   * random hazard colours, slowing down; the lights lock one by one onto the planted pegs.
-   * Presentation only: where each lands was decided when the round started.
-   */
-  function revealHazards(): void {
-    finishHazardReveal();
-    if (!shown || shown.hazards.length === 0) return;
-    const planted = shown.hazards;
-    const reveal = { shown: new Set<number>() };
-    hazardReveal = reveal;
-    render();
-    const owner = generation;
-    const stillOurs = () => generation === owner && hazardReveal === reveal;
-    if (prefs.reducedMotion) {
-      // No flicker: the hazards appear together after the same pause.
-      window.setTimeout(() => {
-        if (stillOurs()) finishHazardReveal();
-      }, HAZARD_SPIN.delayMs + HAZARD_SPIN.firstLockMs);
-      return;
-    }
-    // Lock order is random too, so the first light to stop gives nothing away.
-    const fx = createRng(randomU32());
-    const order = fx.shuffle(planted);
-    const taken = new Set(shown.placements.map((p) => p.pegId));
-    const open = pegs.filter((p) => p.row >= HAZARD_PLAN.firstRow && !taken.has(p.id));
-    const lastLockMs = HAZARD_SPIN.firstLockMs + (order.length - 1) * HAZARD_SPIN.lockStepMs;
-    let started = 0;
-    let locked = 0;
-    const tick = () => {
-      if (!stillOurs()) return;
-      // The Field Guide owns the board while it is open: hold the spin where it is.
-      if (tutDemo) {
-        window.setTimeout(tick, HAZARD_SPIN.slowestMs);
-        return;
-      }
-      const now = performance.now();
-      if (!started) started = now;
-      const elapsed = now - started;
-      while (
-        locked < order.length &&
-        elapsed >= HAZARD_SPIN.firstLockMs + locked * HAZARD_SPIN.lockStepMs
-      ) {
-        const { pegId, hazard } = order[locked++]!;
-        reveal.shown.add(pegId);
+    const label = [
+      info.endless
+        ? `Endless ${info.number - ROUNDS.length}`
+        : `Level ${info.number} of ${ROUNDS.length}`,
+      info.boss ? 'Boss' : '',
+      opening.stage ? STAGES[opening.stage].name : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    let timer = 0;
+    const opened = roundIntroPage(
+      {
+        label,
+        title: visitor ? VISITORS[visitor].name : info.name,
+        detail,
+        round: intro?.round ?? 1,
+        target: intro?.target ?? info.quota,
+        drops: opening.dropsLeft,
+        objective:
+          intro?.objective ??
+          (opening.hardClosing && opening.round === ROUNDS.length
+            ? `Closing · Light ${HARD_CLOSING_COLUMNS} columns`
+            : null),
+      },
+      () => modal.close(),
+    );
+    const modal = modals.open({
+      title: label,
+      body: opened.page,
+      fullPage: true,
+      className: 'modal-round-clear',
+      onClose: () => {
+        window.clearTimeout(timer);
+        if (generation !== owner) return;
+        quotaOpen = false;
+        if (mode !== 'game' || shown !== opening) return;
         render();
-        view.flashPeg(pegId, 2.2, HAZARD_COLORS[hazard]);
-        sound.cue('punch');
-      }
-      if (locked >= order.length) {
-        hazardReveal = null;
-        render();
-        return;
-      }
-      const spinning = open.filter((p) => !reveal.shown.has(p.id));
-      for (let reel = locked; reel < order.length && spinning.length > 0; reel++) {
-        const peg = fx.pick(spinning);
-        view.flashPeg(peg.id, 0.7, HAZARD_COLORS[fx.pick(HAZARD_IDS)]);
-      }
-      sound.cue('click');
-      const t = Math.min(1, elapsed / lastLockMs);
-      window.setTimeout(
-        tick,
-        HAZARD_SPIN.fastestMs + (HAZARD_SPIN.slowestMs - HAZARD_SPIN.fastestMs) * t * t,
-      );
-    };
-    window.setTimeout(tick, HAZARD_SPIN.delayMs);
+        // Saved boards retain their exact layout, including runs from before the fixed plan.
+        const added = planHazards(opening.round, cabinet, opening.placements).addition;
+        if (
+          added &&
+          opening.hazards.some((h) => h.pegId === added.pegId && h.hazard === added.hazard)
+        ) {
+          if (prefs.flashes && !prefs.reducedMotion)
+            view.flashPeg(added.pegId, 2.2, HAZARD_COLORS[added.hazard]);
+          sound.cue('punch');
+          announcer.toast(penaltyLabel(added));
+        }
+        afterOpen?.();
+      },
+    });
+    timer = window.setTimeout(() => modal.close(), detail ? ROUND_INTRO_MS + 2300 : ROUND_INTRO_MS);
   }
 
-  /** Lock every hazard still spinning at once; the spin's pending ticks then stop. */
-  function finishHazardReveal(): void {
-    const reveal = hazardReveal;
-    if (!reveal) return;
-    hazardReveal = null;
-    if (!shown) return;
-    render();
-    for (const { pegId, hazard } of shown.hazards) {
-      if (!reveal.shown.has(pegId)) view.flashPeg(pegId, 2.2, HAZARD_COLORS[hazard]);
-    }
-  }
-
-  function startGame(run: RunState, intro: boolean): void {
+  function startGame(run: RunState, intro: boolean, afterOpen?: () => void): void {
     contributions = resumeContributions(
       readJson('round-contributions/v1', {
         section: '',
@@ -2927,7 +2849,7 @@ function main(): void {
     closeRunGuide();
     leaveMint();
     generation++;
-    hazardReveal = null;
+    quotaOpen = false;
     skip();
     playback.clearResting();
     modals.closeAll();
@@ -2942,12 +2864,15 @@ function main(): void {
     audited = null;
     busy = false;
     status = '';
-    render();
-    if (run.phase === 'won' || run.phase === 'lost') openEnd();
-    else if (intro) announceRound();
+    if (intro && run.phase === 'aiming') {
+      announceRound(afterOpen);
+    } else {
+      render();
+      if (run.phase === 'won' || run.phase === 'lost') openEnd();
+    }
   }
 
-  function continueContract(): void {
+  function continueContract(afterOpen?: () => void): void {
     sound.unlock();
     const saved = controller.savedRun();
     if (saved && switchBoard('contract', saved.cabinetId)) return;
@@ -2957,7 +2882,7 @@ function main(): void {
       enterMint();
       return;
     }
-    startGame(run, run.phase === 'aiming' && run.dropIndex === 0);
+    startGame(run, run.phase === 'aiming' && run.dropIndex === 0, afterOpen);
   }
 
   async function newContract(hardClosing: boolean): Promise<void> {
@@ -2999,9 +2924,11 @@ function main(): void {
       return;
     }
     if (switchBoard('contract-new', run.cabinetId)) return;
-    startGame(run, true);
-    // The Field Guide's demos borrow the board, so a first-time player sees the reveal after it.
-    if (!tutorialSeen()) openTutorial(revealParts);
+    startGame(run, true, introduceBoard);
+  }
+
+  function introduceBoard(): void {
+    if (!tutorialSeen()) void openTutorial(revealParts);
     else revealParts();
   }
 
@@ -3078,7 +3005,7 @@ function main(): void {
     const part = entry?.part;
     const rank = entry?.rank ?? 0;
     const stamp = run?.stamps?.find((s) => s.pegId === id)?.stamp;
-    const hazard = run?.hazards.find((h) => h.pegId === id)?.hazard;
+    const hazard = run ? boardHazards(run).find((h) => h.pegId === id)?.hazard : undefined;
     const peg = pegs[id]!;
     const name = part
       ? PARTS[part].name
@@ -3103,11 +3030,13 @@ function main(): void {
     const summary = part
       ? (rank ? 'Base effect: ' : '') + PARTS[part].summary
       : hazard
-        ? HAZARDS[hazard].summary
+        ? hazardSummary(hazard, run)
         : `Blue hit: +${PLAIN_PEG.cobaltChips} PLONKS. Red hit: +${formatMilli(PLAIN_PEG.vermilionMultMilli)} Mult.`;
     const facts = part ? pegStats(part, rank) : [];
     if (stamp) facts.push(STAMPS[stamp].name + ' · ' + STAMPS[stamp].summary);
     if (run?.phase === 'workshop' && !home) {
+      if (hazard)
+        facts.push('Next level · Install a part here to move this hazard to a nearby open socket.');
       const points = contributions?.pegPoints?.[id];
       if (points !== undefined)
         facts.push(
@@ -4076,10 +4005,7 @@ function main(): void {
   showMenu();
   if (boot === 'mint' || boot === 'mint-run' || boot === 'mint-shoppe') arriveInMint(boot);
   if (boot === 'contract') continueContract();
-  if (boot === 'contract-new') {
-    continueContract();
-    revealParts();
-  }
+  if (boot === 'contract-new') continueContract(introduceBoard);
 }
 
 main();

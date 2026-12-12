@@ -406,6 +406,29 @@ export function simulateDrop(input: DropInput): DropResult {
     neighbours[peg.id]!.reduce((n, p) => n + (partAt(p.id) ? 1 : 0), 0);
   const quotientBeside = (peg: Peg): boolean =>
     neighbours[peg.id]!.some((p) => partAt(p.id) === 'quotientPeg');
+  /** Direct contacts and Euclid use the same pre-hit loss. Quotient protects the full
+   * amount, but a large tally or Double Drain cannot lift its per-hit reward ceiling. */
+  function resolveDrain(collector: Collector, protectedPeg: boolean): number | undefined {
+    const loss = collector.ops[0];
+    if (!loss) return;
+    if (protectedPeg) {
+      const reward = brighten(loss);
+      const cap = PARTS.quotientPeg.params;
+      if (reward.kind === 'addChips')
+        collector.ops[0] = {
+          kind: 'addChips',
+          chips: Math.min(cap.rustCap, reward.chips * hazardTimes),
+        };
+      if (reward.kind === 'addMult')
+        collector.ops[0] = {
+          kind: 'addMult',
+          milli: Math.min(cap.leechCapMilli, reward.milli * hazardTimes),
+        };
+    } else if (hazardTimes > 1) {
+      for (let i = 1; i < hazardTimes; i++) collector.ops.push(loss);
+      return 1;
+    }
+  }
   /** Same row, mirrored across the board. */
   const mirrorOf = (peg: Peg): Peg =>
     pegs[peg.id - peg.col + cab.rows[peg.row]!.count - 1 - peg.col]!;
@@ -1302,14 +1325,17 @@ export function simulateDrop(input: DropInput): DropResult {
         disc.bankChanges.push({ tick, active: false });
       }
       if (groundDisc === disc.id) groundDisc = null;
+      const fee = new Collector();
+      fee.addMult(-mulMilli(Math.max(0, tally.multMilli), HAZARDS.toll.params.drainMilli));
       ledger.push({
         kind: 'cross',
+        tolled: true,
         tick,
         discId: disc.id,
         from,
         y: disc.y,
         face: disc.face,
-        ...commit(new Collector(), disc),
+        ...commit(fee, disc),
       });
       return;
     }
@@ -1498,11 +1524,8 @@ export function simulateDrop(input: DropInput): DropResult {
                   behaviourAt(p.id, part).onContact(proofCtx);
                 } else if (hazard) {
                   HAZARD_BEHAVIOURS[hazard].onContact(proofCtx, tally);
-                  const loss = [...stepCol.ops];
-                  for (let i = 1; i < hazardTimes; i++) stepCol.ops.push(...loss);
-                  if (quotientBeside(p)) {
-                    stepCol.ops.splice(0, Infinity, ...stepCol.ops.map(brighten));
-                  }
+                  if (hazard === 'rustPeg' || hazard === 'leechPeg')
+                    resolveDrain(stepCol, quotientBeside(p));
                 }
               } else if (disc.face === 0) {
                 stepCol.addChips(mods.base.plainCobaltChips);
@@ -1764,14 +1787,18 @@ export function simulateDrop(input: DropInput): DropResult {
         } else behaviour.onContact(ctx);
       } else if (hazard) {
         HAZARD_BEHAVIOURS[hazard].onContact(ctx, tally);
-        const loss = [...collector.ops];
-        if (hazardTimes > 1 && loss.length) hazardOps = loss.length;
-        for (let i = 1; i < hazardTimes; i++) collector.ops.push(...loss);
-        // Beside a Quotient Peg, a hazard pays what it would have taken.
-        if (quotientBeside(peg)) collector.ops.splice(0, Infinity, ...collector.ops.map(brighten));
-        else if (hazard === 'rustPeg' || hazard === 'leechPeg') {
-          for (const [id, p] of input.placements) {
-            if (p === 'debtCollector') pegMemory[id] = (pegMemory[id] ?? 0) + 1;
+        if (hazard === 'crowdGate' && !passed) {
+          // The gate charges only a held visitor. Passing through and replaying cost nothing.
+          collector.addMult(
+            -mulMilli(Math.max(0, tally.multMilli), HAZARDS.crowdGate.params.drainMilli),
+          );
+        } else if (hazard === 'rustPeg' || hazard === 'leechPeg') {
+          const protectedPeg = quotientBeside(peg);
+          hazardOps = resolveDrain(collector, protectedPeg);
+          if (!protectedPeg) {
+            for (const [id, p] of input.placements) {
+              if (p === 'debtCollector') pegMemory[id] = (pegMemory[id] ?? 0) + 1;
+            }
           }
         }
       }

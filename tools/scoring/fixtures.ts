@@ -67,6 +67,32 @@ export function auditRun(seed: number, loadout: Loadout): RunState {
   };
 }
 
+// These saved 0.60.1 Mint boards exercise specific rebound paths. Keep their original
+// hazards so a change to the next-level plan cannot erase the rail regression.
+export function reboundRun(seed: 3 | 49): RunState {
+  return {
+    ...auditRun(seed, 'mint'),
+    hazards:
+      seed === 3
+        ? [
+            { pegId: 24, hazard: 'rustPeg' },
+            { pegId: 33, hazard: 'toll' },
+            { pegId: 36, hazard: 'counterweight' },
+            { pegId: 53, hazard: 'rustPeg' },
+            { pegId: 65, hazard: 'shutter' },
+            { pegId: 68, hazard: 'wetInk' },
+          ]
+        : [
+            { pegId: 9, hazard: 'shutter' },
+            { pegId: 29, hazard: 'rustPeg' },
+            { pegId: 36, hazard: 'rustPeg' },
+            { pegId: 39, hazard: 'toll' },
+            { pegId: 56, hazard: 'rustPeg' },
+            { pegId: 59, hazard: 'rift' },
+          ],
+  };
+}
+
 export const quotaOf = (run: RunState): number =>
   stageQuota(roundInfo(run.round, run.seed).quota, run.round, run.stage, run.extraSockets);
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { auditAim, auditRun } from '../../../tools/scoring/fixtures.ts';
+import { auditAim, auditRun, reboundRun } from '../../../tools/scoring/fixtures.ts';
 import {
   buildPegs,
   PHYSICS,
@@ -47,7 +47,7 @@ describe('flip loop rebound', () => {
   ] as const)(
     'pays the last flip and makes a single catcher landing on Mint seed %i',
     (seed, expected) => {
-      const run = auditRun(seed, 'mint');
+      const run = reboundRun(seed);
       const drop = step(run, { type: 'launch', at: auditAim(run) }).drop!;
       const releases = checkReleases(drop);
       expect(

@@ -24,6 +24,7 @@ import {
   payoutProduct,
   type AppliedDrop,
   type DropResult,
+  type HazardId,
   type LedgerEvent,
   type PartId,
   type ScoreOp,
@@ -90,6 +91,11 @@ const PLAIN: Source = { id: 'plain', label: 'Plain pegs', colour: css(PIN_GOLD) 
 const SEAM: Source = { id: 'seam', label: 'Seam crossings', colour: '#6da8d9' };
 const BINS: Source = { id: 'bins', label: 'Bins', colour: '#dfb459' };
 
+const hazardSource = (id: HazardId): Source => ({
+  id: `hazard:${id}`,
+  label: HAZARDS[id].name,
+  colour: css(HAZARD_COLORS[id]),
+});
 const partSource = (part: PartId): Source => ({
   id: `part:${part}`,
   label: PARTS[part].name,
@@ -173,11 +179,7 @@ function baseShares(
       const source = event.part
         ? partSource(event.part)
         : event.hazard
-          ? {
-              id: `hazard:${event.hazard}`,
-              label: HAZARDS[event.hazard].name,
-              colour: css(HAZARD_COLORS[event.hazard]),
-            }
+          ? hazardSource(event.hazard)
           : PLAIN;
       if (event.echoed) {
         const echo = event.audit?.echo ?? {
@@ -216,6 +218,7 @@ function baseShares(
         },
       ];
     case 'cross': {
+      if (event.tolled) return [{ source: hazardSource('toll'), ops, cash }];
       // The crossing carries the disc design for playback. Its reward comes from the seam.
       if (event.bankShot)
         return [

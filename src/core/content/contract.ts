@@ -63,13 +63,13 @@ export const ROUNDS: readonly RoundDef[] = [
     name: 'Triple Fault',
     quota: 18900,
     rule: null,
-    brief: 'The house adds a fourth hazard.',
+    brief: 'The Shutter closes a catcher to repeat payouts.',
   },
   {
     name: 'Breaking Point',
     quota: 23100,
     rule: null,
-    brief: 'Four hazards. Rust and Leech now take another 25% on contact.',
+    brief: 'A Rift joins the board. Rust and Leech now take another 25% on contact.',
   },
   {
     name: 'Last Trial',

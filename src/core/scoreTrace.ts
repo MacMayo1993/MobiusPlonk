@@ -14,6 +14,8 @@ export interface AppliedDrop {
 
 function operationCause(event: Extract<LedgerEvent, { ops: unknown }>, index: number) {
   switch (event.kind) {
+    case 'cross':
+      return event.tolled ? 'turnstile-toll' : 'cross';
     case 'contact': {
       const motifStart =
         event.stamp === 'fractal'

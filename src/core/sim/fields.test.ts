@@ -6,6 +6,7 @@ import { PARTS, type PartId } from '../content/parts.ts';
 import { PHYSICS } from '../content/physics.ts';
 import type { DropResult, LedgerEvent } from '../events.ts';
 import type { Facing } from '../facing.ts';
+import { hazardDrain } from '../rules/hazards.ts';
 import { deriveSeed } from '../rng.ts';
 import { applyOps, settle, START_TALLY } from '../scoring.ts';
 import { simulateDrop, type DropInput } from './simulateDrop.ts';
@@ -269,6 +270,15 @@ describe('hazards', () => {
     expect(applyOps(START_TALLY, [{ kind: 'addMult', milli: -1300 }]).multMilli).toBe(0);
   });
 
+  it('adds a second drain only on the excess, with each portion rounded separately', () => {
+    expect(hazardDrain(500, 500, 2)).toBe(0);
+    expect(hazardDrain(510, 500, 2)).toBe(2);
+    expect(hazardDrain(1500, 500, 10)).toBe(650);
+    expect(hazardDrain(10000, 10000, 6)).toBe(1000);
+    expect(hazardDrain(25000, 10000, 10)).toBe(10500);
+    expect(hazardDrain(502, 500, 6)).toBe(50);
+  });
+
   it('scales late Rust and Leech losses against the tally before the hit and caps the rate in Endless', () => {
     const hazards = new Map(
       pegs
@@ -295,8 +305,20 @@ describe('hazards', () => {
             seen.add(e.hazard);
             expect(e.ops).toEqual([
               rust
-                ? { kind: 'addChips', chips: -20 - Math.round(tally.chips * rate) }
-                : { kind: 'addMult', milli: -300 - Math.round(tally.multMilli * rate) },
+                ? {
+                    kind: 'addChips',
+                    chips:
+                      -20 -
+                      Math.round(tally.chips * rate) -
+                      Math.round(Math.max(0, tally.chips - 500) * 0.2),
+                  }
+                : {
+                    kind: 'addMult',
+                    milli:
+                      -300 -
+                      Math.round(tally.multMilli * rate) -
+                      Math.round(Math.max(0, tally.multMilli - 10000) * 0.2),
+                  },
             ]);
           }
           tally = e.after;

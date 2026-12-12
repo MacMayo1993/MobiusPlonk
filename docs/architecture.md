@@ -105,7 +105,6 @@ All gameplay randomness comes from streams derived from the Contract seed and a 
 | ----------- | --------------------------------------- | ----------------------------------------------------- |
 | drop        | `(seed, 'drop', round, dropIndex)`      | Launch jitter, collision scatter, stall nudges, twins |
 | aim         | `(seed, 'aim', round, dropIndex)`       | The drop meter's crit notch and red zones             |
-| hazards     | `(seed, 'hazards', round)`              | Which hazards the house plants, and where             |
 | practice    | `(seed, 'practice', round, shotIndex)`  | Free practice shots and placement previews (GDD §3)   |
 | draft       | `(seed, 'draft', round[, rerolls])`     | Three free-pack choices (reroll until claimed)        |
 | shop        | `(seed, 'shop', round, rerollIndex)`    | Shop stock and rerolls                                |
@@ -292,10 +291,11 @@ stateDiagram-v2
 - `turnMagnet` turns a placed Vane Magnet 45° clockwise (`core/facing.ts`), while aiming, in
   the workshop or while placing; a new magnet faces the nearer rail. The facing is part of the
   placement, so it is saved and reproduced like one.
-- Leaving the workshop plants the next round's hazards (`run/hazards.ts`): a count by round
-  from `HAZARD_PLAN`, on empty pegs below the first row, kinds weighted, at most one Rift, all
-  from the `hazards` stream. Entering the workshop clears them. A red-zone launch is always a
-  dive.
+- The Workshop preview and the next level both call `planHazards` in `run/hazards.ts`.
+  `HAZARD_PLAN.sequence` gives one additional fixed hazard per level after the first, up to nine.
+  Installed parts take precedence. The nearest legal fallback keeps later targets free where
+  possible and breaks distance ties in socket order. Saved levels keep their existing layouts.
+  Active hazard stacks reset when leaving the Workshop. A red-zone launch is always a dive.
 - A Stitch Pair occupies both outer sockets of one row; placing anything on either socket
   removes the whole pair (`socketsFor`, `displacedBy`).
 - `reorderGallery { from, to }` moves one card to another frame (the others slide along), while
