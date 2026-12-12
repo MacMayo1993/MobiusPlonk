@@ -79,6 +79,11 @@ export const PART_COLORS: Record<PartId, number> = {
   ouroboros: 0x3e9e8c,
   bellows: 0xd48342,
   debtCollector: 0x9e3e58,
+  inheritancePeg: 0x378e86,
+  equalizerPeg: 0x506eb2,
+  vampirePeg: 0xb13252,
+  conductorPeg: 0xad762c,
+  compoundPeg: 0x8959a8,
   pendulumWeight: 0xc9a34a,
 };
 

@@ -88,6 +88,11 @@ export const PART_TUNING = {
   bellows: ['chipsPerCollision', 3, 'chipsPerCollision', 12],
   debtCollector: ['multPerDebtMilli', 30, 'multPerDebtMilli', 150],
   pendulumWeight: ['paintChips', 1, 'paintChips', 4],
+  inheritancePeg: ['chips', 4, 'limit', 500],
+  equalizerPeg: ['chips', 6, 'chips', 40],
+  vampirePeg: ['chips', 4, 'limit', 200],
+  conductorPeg: ['multMilli', 50, 'rows', 1],
+  compoundPeg: ['chips', 4, 'chips', 36],
 } as const satisfies PartTuning;
 
 // Each rank table is immutable after construction. A socket selects its own table.
@@ -147,6 +152,7 @@ export const CARD_BONUSES = {
   prismCascade: ['chips', 12, 'Cascade spawns a copy'],
   binEcho: ['mult', 120, 'Bin Echo rebounds'],
   ghostReel: ['chips', 12, 'Ghost PLONK launches'],
+  kingmaker: ['chips', 10, 'Highest scoring PLONK'],
   billiardResonance: ['chips', 12, 'PLONKS collide'],
   violetFusion: ['chips', 20, 'PLONKS fuse into Purple'],
   chorusEffect: ['mult', 80, 'Chorus contact'],
@@ -219,6 +225,7 @@ export const CAPSTONES = {
   prismCascade: 'Every 6th launch-chip contact, up to 5 copies.',
   binEcho: 'First two bin landings each drop rebound a copy.',
   ghostReel: 'Phantom copy starts with +0.50 mult.',
+  kingmaker: 'The highest scoring PLONK gets ×2.25 instead.',
   billiardResonance: 'Mid-air collisions also multiply mult by 1.15.',
   violetFusion: 'Purple PLONK landings also multiply mult by 1.5.',
   chorusEffect: 'Also adds +25 PLONKS per extra active PLONK.',

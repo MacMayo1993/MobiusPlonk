@@ -5,7 +5,8 @@ import { PHYSICS } from '../content/physics.ts';
 import { RELIC_IDS } from '../content/relics.ts';
 import type { DropResult, Face } from '../events.ts';
 import { deriveSeed } from '../rng.ts';
-import { applyOps, settle, START_TALLY } from '../scoring.ts';
+import { settle } from '../scoring.ts';
+import { ScoreReplay } from '../scoreTrace.ts';
 import { simulateDrop, type DropInput } from './simulateDrop.ts';
 
 function placementsFor(cabinet: Cabinet, entries: [row: number, col: number, part: PartId][]) {
@@ -58,6 +59,7 @@ const busy: Omit<DropInput, 'seed' | 'x'> = {
         'lodestone',
         'returnTrip',
         'tallyStick',
+        'kingmaker',
       ].includes(id),
   ),
   roundRule: 'parityAudit',
@@ -121,19 +123,20 @@ describe('simulateDrop', () => {
 
   it('keeps the ledger consistent: every tally follows from its operations', () => {
     for (const result of sample) {
-      let tally = START_TALLY;
+      const replay = new ScoreReplay();
       let lastTick = 0;
       for (const event of result.ledger) {
         expect(event.tick).toBeGreaterThanOrEqual(lastTick);
         lastTick = event.tick;
+        replay.begin(event);
         if ('after' in event) {
-          tally = applyOps(tally, event.ops);
+          const tally = replay.apply(event.ops);
           expect(event.after).toEqual(tally);
         }
       }
       const settleEvent = result.ledger.at(-1)!;
       expect(settleEvent.kind).toBe('settle');
-      expect(result.settlement).toEqual(settle(tally, result.settlement.taxMilli));
+      expect(result.settlement).toEqual(settle(replay.total(), result.settlement.taxMilli));
     }
   });
 
@@ -349,6 +352,6 @@ describe('simulateDrop', () => {
 });
 
 const GOLDEN = {
-  plain: [2428, 983, 43],
-  crowded: [4135000000, 2167, 695],
+  plain: [2506, 983, 43],
+  crowded: [16309154, 2167, 695],
 };

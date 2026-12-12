@@ -126,8 +126,8 @@ Rules:
 ### 4.3 Numbers
 
 - Chips and cash are integers. **The multiplier is an integer number of thousandths** (1.55 is
-  1550). Multiplying the multiplier rounds half up to thousandths. Settlement is chips ×
-  multiplier rounded half up, then any round tax, rounded again (GDD §4). All rounding goes
+  1550). Multiplying the multiplier rounds half up to thousandths. Each chip settles
+  base × multiplier rounded half up. The sum receives drop bonuses and any round tax once. All rounding goes
   through `core/fixed.ts`.
 - The simulation uses only `+ − × ÷` and `Math.sqrt`, which IEEE 754 defines exactly, so every
   browser and device computes identical drops. `Math.sin`, `cos`, `pow`, `hypot`, `exp` and
@@ -235,8 +235,11 @@ negative; `scoring.ts` stops a deduction at zero.
 ### 4.6 The ledger (`core/events.ts`, exists)
 
 The contract between `core` and everything that draws, plays or explains a drop. Every
-scoring event carries its score operations, cash and the tally after it, so playback can show
-running totals at any frame and the presentation never computes a score. Events follow
+scoring event carries operations, cash and the triggering chip’s tally in `after`. A distinct
+`dropAfter` holds the combined live score when needed. Spawn events carry that total too.
+`DiscScores` keeps landed chips in the sum, retires the second account on fusion and
+exposes the pre-bonus rankings through `DropResult.discScores`. A `global` event acts on the
+completed tally. `ScoreReplay` reproduces these transitions for receipts and contribution stats. Events follow
 processing order (4.4); a scoring contact is followed by its markers (gate flip, split, Stitch),
 then the pulses it caused, then relic effects in reading order. Each relic event carries the
 frame it hangs in (`slot`) and the direction it was read in (`read`: 1 left to right, −1 right to

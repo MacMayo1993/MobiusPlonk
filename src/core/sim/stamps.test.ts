@@ -94,7 +94,7 @@ describe('stamps in a drop', () => {
     }
   });
 
-  it('counts direct multiplier landings separately for each slab and drop', () => {
+  it('pays each PLONK the full factor even on repeated and generated landings', () => {
     let repeat = 0;
     let opposite = 0;
     let generated = 0;
@@ -119,11 +119,7 @@ describe('stamps in a drop', () => {
         if (effect.kind !== 'mult') continue;
         const key = e.row + e.bin;
         const revisit = seen.has(key);
-        expect(e.ops[0]).toEqual(
-          revisit || !originals.has(e.discId)
-            ? { kind: 'addMult', milli: 500 }
-            : { kind: 'mulMult', factorMilli: effect.factorMilli },
-        );
+        expect(e.ops[0]).toEqual({ kind: 'mulMult', factorMilli: effect.factorMilli });
         if (!originals.has(e.discId)) {
           generated++;
           continue;

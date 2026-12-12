@@ -276,7 +276,17 @@ describe('burn-outs, sacrifices and rule-benders', () => {
     const copiers = PART_IDS.filter((id) => PART_BEHAVIOURS[id].copies);
     expect(copiers).toEqual(['tracingPeg', 'mirrorPeg']);
     const uncopyable = PART_IDS.filter((id) => PART_BEHAVIOURS[id].uncopyable);
-    expect(uncopyable.sort()).toEqual(['mirrorPeg', 'stitchPair', 'tracingPeg', 'wormholePair']);
+    expect(uncopyable.sort()).toEqual([
+      'compoundPeg',
+      'conductorPeg',
+      'equalizerPeg',
+      'inheritancePeg',
+      'mirrorPeg',
+      'stitchPair',
+      'tracingPeg',
+      'vampirePeg',
+      'wormholePair',
+    ]);
   });
 
   it('every part has a rarity, and only rare parts multiply on a hit', () => {

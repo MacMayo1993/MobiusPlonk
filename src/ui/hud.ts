@@ -88,6 +88,11 @@ export function scoreFactors(
   const chips = String(tally.chips);
   const mult = '×' + formatMilli(tally.multMilli, tally.multMilli % 10 ? 3 : 2);
   const limit = 15;
+  if (tally.discCount) {
+    if (!prior) return ['', String(tally.discCount) + ' PLONKS', ''];
+    const points = compactScore(Math.abs(delta));
+    return bank.length + points.length + 1 <= limit ? [bank, points, ''] : ['', sign + points, ''];
+  }
   if (Math.abs(delta) === mulMilli(tally.chips, tally.multMilli)) {
     if (bank.length + chips.length + mult.length <= limit) return [bank, chips, mult];
     // On the first drop keep the calculator, including when the number needs a suffix.

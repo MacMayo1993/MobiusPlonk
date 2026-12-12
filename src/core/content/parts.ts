@@ -449,6 +449,45 @@ export const PARTS = {
       'Hit → +15 PLONKS. Later non-hazard pegs gain +4 permanent PLONKS each hit, up to +32 per peg.',
     params: { chips: 15, paintChips: 4, paintCap: 32 },
   },
+  inheritancePeg: {
+    name: 'Inheritance Peg',
+    price: 6,
+    rarity: 'rare',
+    summary:
+      'Hit → +16 PLONKS. Your next split gives the new chip half your score as bonus base, up to 500. One charge at a time.',
+    params: { chips: 16, shareMilli: 500, limit: 500 },
+  },
+  equalizerPeg: {
+    name: 'Equalizer Peg',
+    price: 6,
+    rarity: 'rare',
+    summary:
+      'Hit → +24 PLONKS, then divide all active chips’ base points evenly. Each keeps its own mult.',
+    params: { chips: 24 },
+  },
+  vampirePeg: {
+    name: 'Vampire Peg',
+    price: 6,
+    rarity: 'rare',
+    summary: 'Hit → +16 PLONKS. Steal 20% of the largest other active base, up to 200 PLONKS.',
+    params: { chips: 16, shareMilli: 200, limit: 200 },
+  },
+  conductorPeg: {
+    name: 'Conductor Peg',
+    price: 6,
+    rarity: 'rare',
+    summary:
+      'Hit → +0.40 mult for this chip and each other active chip within two peg rows of the peg.',
+    params: { multMilli: 400, rows: 2 },
+  },
+  compoundPeg: {
+    name: 'Compound Peg',
+    price: 7,
+    rarity: 'rare',
+    summary:
+      'First hit above ×1 per chip → turn its score into base points and reset mult to ×1. Every hit adds 12 PLONKS.',
+    params: { chips: 12 },
+  },
 } as const satisfies Record<string, PartDef>;
 
 export type PartId = keyof typeof PARTS;

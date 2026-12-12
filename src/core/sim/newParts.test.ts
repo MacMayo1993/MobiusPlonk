@@ -320,7 +320,7 @@ describe('hazard benders', () => {
         relics: ['savantEuclid', 'brassResonance', 'savantMiro'],
       });
     const hits = events(drop(7), 'contact').filter((e) => e.hazard);
-    expect(hits.map((e) => e.ops)).toContainEqual([{ kind: 'addChips', chips: 70 }]);
+    expect(hits.map((e) => e.ops)).toContainEqual([{ kind: 'addChips', chips: 44 }]);
     expect(hits.map((e) => e.ops)).toContainEqual([{ kind: 'addChips', chips: 80 }]);
     expect(hits.map((e) => e.ops)).toContainEqual([{ kind: 'addMult', milli: 1000 }]);
     for (const hit of hits) expect(hit.ops).toHaveLength(1);

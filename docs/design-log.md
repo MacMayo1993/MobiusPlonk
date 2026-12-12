@@ -1,5 +1,15 @@
 # Design log
 
+## 2026-12-12 · Individual PLONK scoring (rules 0.64.0)
+
+Every PLONK begins at 8 × 1, including red launches and splits. It carries its tally across both rails. Direct hits, pulses, painted sockets, active relics, penalties and actual catcher landings use that chip’s account. Each real landing gets its printed factor, including a return to an occupied slab. Cash stays in one wallet. Kingmaker doubles the best chip. Sum the individually rounded points, then apply settlement editions, Galton, House adjustments, Looking Glass and tax once. A whole-drop negative launch still debits the stage. The Mathematician compares total base with total mult before these group effects.
+
+Violet Fusion combines both rounded values into a fresh ×1 base before its existing reward. Inheritance grants at most 500 extra base to the next child. Vampire transfers at most 200 base on each hit. Equalizer divides base with whole-point remainders in launch order. Conductor shares its mult only within range. Compound banks once per chip. Pulses and proofs receive these parts’ normal payments without moving points between chips.
+
+The live bar and receipt read the same ledger. The receipt ranks the surviving accounts before drop bonuses. Source comparisons replay recorded awards and the original route. They do not re-run physics.
+
+Rounds 1 and 2 retain their goals. Rounds 3–10 use base quotas of 1,900, 3,600, 7,500, 10,200, 12,800, 15,800, 20,000 and 25,000. The stage shares and Mint socket rules are unchanged. Compare `node tools/scoring/hazardBalance.ts 192 96201` with 0.63.0. The level 8 multiball median opener fell from 24,413 to 13,508 and the full round cleared 168 times, previously 170. Level 10’s ranked fixtures still cleared 192/192. The Mint fixture fell from 8 clears to 4 out of 192. Check the three stages separately with `node tools/scoring/rankAudit.ts 20001 256 <stage> --guard`.
+
 ## 2026-12-12 · Peg abilities and impact feedback (rules 0.63.0)
 
 Peg rims now show the kind of reward earned. The etched icon stays visible. Red chevrons draw attention to penalties, while green plus signs show a successful Quotient conversion. Local sparks replace the board-wide wash on ordinary part hits. Only a new link in a special combo briefly slows playback.

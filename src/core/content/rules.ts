@@ -7,14 +7,15 @@
  * Bump whenever a change alters outcomes for the same seed and inputs (physics, scoring, RNG,
  * content numbers). Saves and Night Mint calibrations record the version they were made under.
  */
-export const RULES_VERSION = '0.63.0';
+export const RULES_VERSION = '0.64.0';
 
 /**
- * Per-drop ceilings before Looking Glass and round tax. Mult is stored in thousandths.
+ * Per-PLONK ceilings before Looking Glass and round tax. Mult is stored in thousandths.
  */
 export const TALLY_CAP = {
   /** Even at both tally ceilings the final payout stays below Number.MAX_SAFE_INTEGER. */
   payoutFactor: 4000,
+  subtotal: 1_000_000_000_000_000,
   chips: 1_000_000_000,
   multMilli: 1_000_000_000,
 } as const;
@@ -31,7 +32,10 @@ export const SEAM_CROSSING = {
   multMilli: 250,
 } as const;
 
-/** A repeated slab or a chip created during flight adds this much mult on a multiplier landing. */
+/** A red launch can start building mult before it ever reaches a blue peg. */
+export const OPENING_CHIPS = 8;
+
+/** The Sympathetic Bins extra trigger. Actual landings always pay the printed factor. */
 export const REPEAT_BIN_MULT_MILLI = 500;
 
 /** Bonus from either centre bin when the landing disc has physically crossed. */

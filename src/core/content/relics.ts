@@ -87,7 +87,8 @@ export const RELICS = {
   lookingGlass: {
     name: 'Looking Glass',
     price: 7,
-    summary: 'Land in the mirror of the previous drop’s last bin → ×1.5 payout, once per drop.',
+    summary:
+      'Land in the mirror of the previous drop’s last bin → ×1.5 to the whole payout, once per drop.',
     params: { factor: 1500 },
   },
   fullHouse: {
@@ -176,7 +177,7 @@ export const RELICS = {
     name: 'Violet Fusion',
     price: 8,
     summary:
-      'Blue + red collision → Purple, +50 PLONKS and +0.50 mult. Non-hazard hits add the other plain face. Landing also credits the mirrored catcher.',
+      'Blue + red → Purple. Combine both scores at ×1, then add 50 PLONKS and +0.50 mult. Non-hazard hits add the other plain face. Landing also credits the mirrored catcher.',
     params: { chips: 50, multMilli: 500, plonkLandingFactorMilli: 1500 },
   },
   chorusEffect: {
@@ -355,6 +356,13 @@ export const RELICS = {
     summary:
       'Each rail crossing carves a notch worth +0.05 mult, kept for the run. The first landing of every drop pays all notches. Lose one notch after a drop with no crossing. Max 60.',
     params: { limit: 60, notchMilli: 50, plonkNotchMilli: 80 },
+  },
+  kingmaker: {
+    name: 'Kingmaker',
+    price: 8,
+    summary:
+      'After all landings, double the highest-scoring PLONK once. Ties go to the first launched.',
+    params: { factorMilli: 2000, plonkFactorMilli: 2250 },
   },
 } as const satisfies Record<string, RelicDef>;
 

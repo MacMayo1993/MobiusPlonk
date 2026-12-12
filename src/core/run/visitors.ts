@@ -9,7 +9,7 @@ import {
 } from '../content/expansion.ts';
 import { MILLI, roundHalfUp } from '../fixed.ts';
 import { createRng, deriveSeed } from '../rng.ts';
-import { settle, type DropTally } from '../scoring.ts';
+import { settle, type DropTally, type Tally } from '../scoring.ts';
 import type { LedgerEvent } from '../events.ts';
 import { dropsForRound, type RunState } from './state.ts';
 
@@ -120,8 +120,12 @@ export function rememberDrop(plan: Encounter, events: readonly LedgerEvent[]): H
   const slots = new Map<number, number>(),
     pegs = new Map<number, number>();
   for (const e of events) {
-    if (!('after' in e) || e.kind === 'verdict') continue;
-    const points = settle(e.after, 1000).payout;
+    if (!('after' in e)) {
+      if ('dropAfter' in e && e.dropAfter) before = settle(e.dropAfter).payout;
+      continue;
+    }
+    if (e.kind === 'verdict') continue;
+    const points = settle(e.dropAfter ?? e.after, 1000).payout;
     const delta = Math.max(0, points - before);
     before = points;
     gain = Math.max(gain, delta);
@@ -142,6 +146,7 @@ export function verdict(
   events: readonly LedgerEvent[],
   tally: DropTally,
   bid?: Bid,
+  personal?: readonly Tally[],
 ) {
   const h = HOUSE_RULES;
   let factor = 1000,
@@ -155,13 +160,15 @@ export function verdict(
       if (plan.progress < plan.route.length && plan.progress === routeProgress(plan, events))
         factor = h.mapTax;
       break;
-    case 'mathematician':
-      if (
-        tally.chips * 1000 < tally.multMilli * h.lowRatio ||
-        tally.chips * 1000 > tally.multMilli * h.highRatio
-      )
+    case 'mathematician': {
+      // A pooled subtotal is already multiplied. Measure the balance of the
+      // separate bases and multipliers before any end-of-drop effects.
+      const bases = personal?.reduce((n, t) => n + t.chips, 0) ?? tally.chips;
+      const mult = personal?.reduce((n, t) => n + t.multMilli, 0) ?? tally.multMilli;
+      if (bases * MILLI < mult * h.lowRatio || bases * MILLI > mult * h.highRatio)
         factor = h.balanceTax;
       break;
+    }
     case 'mimic': {
       const payout = settle(tally, 1000).payout;
       if (payout > 0) factor -= Math.min(h.mimicLimit, roundHalfUp((plan.gain / payout) * MILLI));

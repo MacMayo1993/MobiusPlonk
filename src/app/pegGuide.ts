@@ -22,6 +22,18 @@ export function pegGuide(
 
   const max = rank === PLONK_RANK;
   switch (id) {
+    case 'inheritancePeg':
+      return 'Place before Splitter Prism. A fresh twin gets the bonus without draining its parent.';
+    case 'compoundPeg':
+      return 'Build mult first, then bank it here before a second run through mult pegs.';
+    case 'vampirePeg':
+      return 'Route a chip with high mult here while another chip has more base points.';
+    case 'equalizerPeg':
+      return 'Use with red launches to put base points under their mult.';
+    case 'conductorPeg':
+      return (
+        'Place where paths meet. Share mult within ' + table.conductorPeg.params.rows + ' rows.'
+      );
     case 'mint':
       return 'Aim for repeat contacts. A neighbor pulse gives points only.';
     case 'ledgerPeg':

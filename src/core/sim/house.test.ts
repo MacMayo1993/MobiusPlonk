@@ -11,7 +11,7 @@ import {
   encodeRun,
   decodeRun,
   EMPTY_BOARD,
-  START_TALLY,
+  DISC_START,
   type HazardId,
   type RelicId,
 } from '../index.ts';
@@ -93,7 +93,7 @@ describe('stacking house hazards', () => {
     const hold = events.find((e) => e.action === 'hold')!,
       release = events.find((e) => e.action === 'release')!;
     expect(hold).toBeDefined();
-    let before = START_TALLY;
+    let before = DISC_START;
     let charges = 0;
     for (const e of d.ledger) {
       if (!('ops' in e)) continue;
@@ -103,7 +103,7 @@ describe('stacking house hazards', () => {
           charges++;
         } else expect(e.ops).toEqual([]);
       }
-      before = e.after;
+      if (e.discId === hold.discId) before = e.after;
     }
     expect(charges).toBe(1);
     expect(release.discId).toBe(hold.discId);

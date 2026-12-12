@@ -8,6 +8,7 @@ import type { DropResult, LedgerEvent } from '../events.ts';
 import type { Facing } from '../facing.ts';
 import { hazardDrain } from '../rules/hazards.ts';
 import { deriveSeed } from '../rng.ts';
+import { ScoreReplay } from '../scoreTrace.ts';
 import { applyOps, settle, START_TALLY } from '../scoring.ts';
 import { simulateDrop, type DropInput } from './simulateDrop.ts';
 
@@ -197,7 +198,7 @@ describe('hazards', () => {
     expect(captures).toBeGreaterThan(results.length / 4);
   });
 
-  it('turns only the ejecta’s scores during its spell into losses, on the one tally', () => {
+  it('turns only the ejecta’s scores during its spell into losses on its own tally', () => {
     const peg = pegAt(2, 2);
     const r = simulateDrop({
       cabinet,
@@ -212,11 +213,12 @@ describe('hazards', () => {
     const dark = r.tracks.filter((t) => t.negadisc !== undefined);
     expect(dark).toHaveLength(1);
     const spell = dark[0]!.negadisc![0]!;
-    let tally = START_TALLY;
+    const replay = new ScoreReplay();
     let darkScores = 0;
     for (const event of r.ledger) {
+      replay.begin(event);
       if (!('after' in event)) continue;
-      tally = applyOps(tally, event.ops);
+      expect(replay.apply(event.ops)).toEqual(event.after);
       const inSpell =
         event.discId === capture!.discId && event.tick >= spell.from && event.tick < spell.until;
       if (!inSpell) continue;
@@ -229,6 +231,7 @@ describe('hazards', () => {
     }
     expect(darkScores).toBeGreaterThan(0);
     expect(events(r, 'bin')).toHaveLength(2);
+    const tally = replay.total();
     expect(r.finalTally).toEqual(tally);
     expect(r.settlement.payout).toBe(settle(tally).payout);
     // A Rift can cost a drop its points, never take it below zero.

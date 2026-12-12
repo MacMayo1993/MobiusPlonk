@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { DISC_START, settle, formatMilli, type LedgerEvent, type Tally } from '../core/index.ts';
+import { formatBoardTotal } from './fx/popups.ts';
 import { type DiscId, type Cabinet, type Face } from '../core/index.ts';
 import { mintFaceCanvas } from './mintCoinArt.ts';
 import type { ChipFinish } from './finishes.ts';
@@ -297,6 +300,8 @@ export interface DiscsView {
   readonly root: THREE.Group;
   /** Show exactly these discs; others are hidden. */
   sync(discs: readonly DiscState[]): void;
+  scoreEvent(event: LedgerEvent): void;
+  clearScores(): void;
   /** Hide a live disc while something else stands in for it (the band ride). */
   setHidden(id: number, hidden: boolean): void;
   /** Visible airborne chips and their outer rim radius in world units. */
@@ -431,6 +436,64 @@ export function createDiscsView(
   root.name = 'discs';
   const pool = new Map<number, Entry>();
   const hiddenBeforeSpawn = new Set<number>();
+  const tags = new Map<
+    number,
+    {
+      object: CSS2DObject;
+      number: HTMLSpanElement;
+      factor: HTMLSpanElement;
+      power: number;
+      mult: number;
+      multTime: number;
+      landed: number;
+    }
+  >();
+  function clearScores(): void {
+    for (const tag of tags.values()) tag.object.removeFromParent();
+    tags.clear();
+  }
+  function scoreTag(id: number, tally: Tally): void {
+    let tag = tags.get(id);
+    if (!tag) {
+      const label = document.createElement('div');
+      label.className = 'disc-score';
+      label.setAttribute('aria-hidden', 'true');
+      const number = document.createElement('span'),
+        factor = document.createElement('span');
+      label.append(number, factor);
+      const object = new CSS2DObject(label);
+      root.add(object);
+      tag = { object, number, factor, power: 0, mult: 1000, multTime: 0, landed: 0 };
+      tags.set(id, tag);
+    }
+    const value = settle(tally).raw;
+    tag.number.textContent = formatBoardTotal(value);
+    tag.power = value >= 10000 ? 1 : value >= 1000 ? 0.72 : value >= 250 ? 0.42 : 0;
+    if (tag.mult !== tally.multMilli) {
+      tag.mult = tally.multMilli;
+      tag.factor.textContent =
+        '×' +
+        (tag.mult > 100000
+          ? formatBoardTotal(tag.mult / 1000)
+          : formatMilli(tag.mult, tag.mult % 10 ? 3 : 2));
+      tag.multTime = 0.52;
+    }
+  }
+  // Only Contract playback creates tags. Mint flights share this view and can
+  // have dozens of independent lane IDs.
+  function scoreEvent(event: LedgerEvent): void {
+    if (event.kind === 'relic' && event.fusion) {
+      tags.get(event.fusion.otherId)?.object.removeFromParent();
+      tags.delete(event.fusion.otherId);
+    }
+    if (event.kind === 'launch') scoreTag(event.discId, DISC_START);
+    if ('twinId' in event && event.twinId !== undefined) scoreTag(event.twinId, DISC_START);
+    if ('after' in event && !event.global) scoreTag(event.discId, event.after);
+    if (event.kind === 'bin') {
+      const tag = tags.get(event.discId);
+      if (tag) tag.landed = 0.7;
+    }
+  }
   let chipScale = 1;
   const sizeEntry = (entry: Entry): void => {
     entry.object.scale.setScalar(chipScale);
@@ -612,7 +675,10 @@ export function createDiscsView(
       chipScale = scale;
       for (const entry of pool.values()) sizeEntry(entry);
     },
+    scoreEvent,
+    clearScores,
     reset() {
+      clearScores();
       hiddenBeforeSpawn.clear();
       for (const entry of pool.values()) {
         entry.hidden = false;
@@ -626,7 +692,30 @@ export function createDiscsView(
     },
     update(dt) {
       const active: Entry[] = [];
-      for (const entry of pool.values()) {
+      for (const [id, entry] of pool) {
+        const tag = tags.get(id);
+        if (tag) {
+          const { object } = tag;
+          tag.multTime = Math.max(0, tag.multTime - dt);
+          tag.landed = Math.max(0, tag.landed - dt);
+          object.visible =
+            prefs.popups && entry.live && !entry.hidden && (!entry.resting || tag.landed > 0);
+          if (object.visible) {
+            const side = id % 2 === 0 ? 1 : -1;
+            object.position.copy(entry.object.position);
+            object.position.y += side * radius * chipScale * 1.95;
+            object.position.z += 0.18;
+            tag.factor.hidden = tag.multTime === 0 || entry.resting;
+            const tint = entry.resting
+              ? 'bank'
+              : entry.finish === PURPLE_FINISH
+                ? 'purple'
+                : entry.face
+                  ? 'red'
+                  : 'blue';
+            if (object.element.dataset.tint !== tint) object.element.dataset.tint = tint;
+          }
+        }
         const target = entry.turns * Math.PI;
         entry.object.rotation.y = Math.min(target, entry.object.rotation.y + FLIP_SPEED * dt);
         // A real shadow is the absence of light, not a colour: it stays neutral. (A banked chip's
@@ -654,10 +743,12 @@ export function createDiscsView(
           // Standing still: let the tail catch up.
           points.pop();
         }
-        entry.trail.colour.setHex(chipTrailColour(entry.face, entry.finish));
+        entry.trail.colour
+          .setHex(chipTrailColour(entry.face, entry.finish))
+          .multiplyScalar(1 + (tag?.power ?? 0));
         drawTrail(
           entry.trail,
-          r * (entry.braided ? 0.85 : 0.64),
+          r * (entry.braided ? 0.85 : 0.64) * (1 + 0.32 * (tag?.power ?? 0)),
           Math.max(0.0001, reach),
           entry.braided ? entry.braidPhase : undefined,
         );

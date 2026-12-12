@@ -238,6 +238,8 @@ export function sampleLanding(landing: LandingTrack, age: number): DiscState {
  */
 export function offsetDiscIds(event: LedgerEvent, base: number): LedgerEvent {
   if (base === 0 || !('discId' in event)) return event;
+  if (event.kind === 'transfer')
+    return { ...event, discId: base + event.discId, fromId: base + event.fromId };
   if (event.kind === 'relic' && event.fusion)
     return {
       ...event,

@@ -29,7 +29,7 @@ describe('Field Guide live Magritte demos', () => {
     }
   });
 
-  it('simulates a live demo for all 103 cards and all 8 hazards', () => {
+  it('simulates a live demo for every card and hazard', () => {
     for (const id of PART_IDS) {
       const scene = buildItemDemo('part', id);
       expect(scene.drop.tracks.length, `part:${id}`).toBeGreaterThan(0);
@@ -72,4 +72,19 @@ it('shows the real Escrow bank and collection at every installed rank', () => {
   expect(buildPartDemo('ledgerPeg', 3).drop.cashEarned).toBeGreaterThan(
     buildPartDemo('ledgerPeg', 0).drop.cashEarned,
   );
+});
+
+it('demonstrates actual transfers, compounding and a single Kingmaker award', () => {
+  for (const id of ['conductorPeg', 'vampirePeg', 'equalizerPeg', 'inheritancePeg'] as const) {
+    expect(
+      buildPartDemo(id).drop.ledger.some((e) => e.kind === 'transfer' && e.part === id),
+      id,
+    ).toBe(true);
+  }
+  expect(
+    buildPartDemo('compoundPeg').drop.ledger.some((e) => e.kind === 'contact' && e.compounded),
+  ).toBe(true);
+  const { drop } = buildItemDemo('relic', 'kingmaker');
+  expect(drop.discScores.length).toBeGreaterThan(1);
+  expect(drop.ledger.filter((e) => e.kind === 'relic' && e.relic === 'kingmaker')).toHaveLength(1);
 });

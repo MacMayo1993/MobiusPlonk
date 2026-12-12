@@ -1504,11 +1504,12 @@ function main(): void {
         liveJackpots[event.jackpot.bin] = event.jackpot.total;
         slabsDirty = true;
       }
-      if ('after' in event || ('cash' in event && event.cash)) countersDirty = true;
+      if ('after' in event || 'dropAfter' in event) countersDirty = true;
     }
     if (playing === 'run' && event.kind === 'bin') instruments.land(event.bin);
     if (event.kind === 'house') houseMarks.event(event);
-    if ('after' in event) tally = event.after;
+    if ('dropAfter' in event && event.dropAfter) tally = event.dropAfter;
+    else if ('after' in event) tally = event.after;
     if (skipping && event.kind === 'fling' && event.spring) view.holdSpring(event.pegId, false);
     if (event.kind === 'contact' && event.pegMemory !== undefined)
       view.setPegMemory(event.pegId, event.pegMemory);
@@ -1525,6 +1526,7 @@ function main(): void {
       if (playing === 'demo') menu.onRailCross(event.from, event.face);
     }
     if (!skipping) {
+      if (playing === 'run') discs.scoreEvent(event);
       const comboDepth = director.onEvent(event);
       if (playing === 'run') {
         liveGallery.event(event, cabinet.bins.length);
@@ -1758,6 +1760,7 @@ function main(): void {
     const token = generation;
     playing = 'none';
     if (losses.length > 0) announcer.toast(`${losses.join('. ')}.`);
+    discs.clearScores();
     tally = drop.finalTally;
     const payout = drop.settlement.payout;
     const taxed =
@@ -1800,6 +1803,7 @@ function main(): void {
             structuralOnly: !!line.triggered && line.hits === 0,
             ...(line.gallery && { reads: galleryTag(line.gallery) }),
           })),
+          discScores: drop.discScores,
           chips: receipt.chips,
           mult: formatMilli(receipt.multMilli, receipt.multMilli % 10 ? 3 : 2),
           ...(drop.finalTally.mirrorFactor && { mirror: drop.finalTally.mirrorFactor }),
@@ -2494,7 +2498,13 @@ function main(): void {
           // Space the estimates across all lanes so several simultaneous hits stay legible.
           if (event.kind === 'contact' && event.ops.length && mintClock >= nextMintHitLabel) {
             nextMintHitLabel = mintClock + 0.28;
-            const estimate = launchBrass(initial, settle(event.after).payout, crossed, tier, boost);
+            const estimate = launchBrass(
+              initial,
+              settle(event.dropAfter ?? event.after).payout,
+              crossed,
+              tier,
+              boost,
+            );
             popups.word(
               view.pegPosition(event.pegId),
               `≈${brassText(estimate)}`,

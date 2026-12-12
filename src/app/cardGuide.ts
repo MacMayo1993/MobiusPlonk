@@ -176,6 +176,8 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
     case 'bookends':
     case 'sympatheticBins':
       return bins;
+    case 'kingmaker':
+      return 'Build one strong route. Your best chip earns the crown before drop-wide bonuses.';
     case 'billiardResonance':
     case 'violetFusion':
       return (

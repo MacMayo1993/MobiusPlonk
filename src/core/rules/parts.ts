@@ -93,6 +93,18 @@ export function onFarHalf(face: Face, x: number, width: number): boolean {
   return face === 0 ? x * 2 > width : x * 2 < width;
 }
 
+function personal(chips: number): PartBehaviour {
+  return {
+    uncopyable: true,
+    onContact(ctx) {
+      ctx.addChips(chips);
+    },
+    onPulse(ctx) {
+      ctx.addChips(scaled(chips, ctx));
+    },
+  };
+}
+
 function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, PartBehaviour> {
   const { mint, furnace, seamMagnet, parityAmplifier, splitterPrism, brassBumper } = parts;
   const { chiralBumper, inverterGate, oneSidedPeg, chainBell, ledgerPeg, scalingCore } = parts;
@@ -698,6 +710,21 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
             ctx,
           ),
         );
+      },
+    },
+    // These effects change real disc accounts on direct hits. Pulses and proofs
+    // only collect the base payment. The extra interaction cannot be copied.
+    inheritancePeg: personal(parts.inheritancePeg.params.chips),
+    equalizerPeg: personal(parts.equalizerPeg.params.chips),
+    vampirePeg: personal(parts.vampirePeg.params.chips),
+    compoundPeg: personal(parts.compoundPeg.params.chips),
+    conductorPeg: {
+      uncopyable: true,
+      onContact(ctx) {
+        ctx.addMult(parts.conductorPeg.params.multMilli);
+      },
+      onPulse(ctx) {
+        ctx.addMult(scaled(parts.conductorPeg.params.multMilli, ctx));
       },
     },
     pendulumWeight: {

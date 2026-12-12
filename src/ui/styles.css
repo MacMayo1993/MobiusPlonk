@@ -12606,3 +12606,54 @@ button.ws-upg-art {
   background: #fff5c1;
   box-shadow: 0 0 4px 2px #e8ac45;
 }
+
+/* A small enamel score tab tracks each airborne PLONK. */
+.disc-score {
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 2px 5px;
+  border-radius: 6px;
+  color: #fff7de;
+  background: #101b29eb;
+  border: 1px solid #a5dcff;
+  box-shadow: 0 1px 4px #101a2d88;
+  font: 700 clamp(10px, 1.45vh, 14px)/1.1 var(--mono, monospace);
+  font-variant-numeric: tabular-nums;
+}
+.disc-score[data-tint='red'] {
+  border-color: #ff957d;
+}
+.disc-score[data-tint='purple'] {
+  border-color: #d8b6ff;
+}
+.disc-score[data-tint='bank'] {
+  color: #ffe29a;
+  border-color: #ffd171;
+}
+.disc-score span + span {
+  color: #ffc880;
+  margin-left: 4px;
+  padding-left: 4px;
+  border-left: 1px solid #a7abb2;
+}
+.receipt-discs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.receipt-discs li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  padding: 5px 2px;
+  border-bottom: 1px solid currentColor;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.receipt-discs li span:nth-child(2) {
+  text-align: center;
+  opacity: 0.8;
+}
+.receipt-discs li b {
+  overflow-wrap: anywhere;
+}

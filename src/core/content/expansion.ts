@@ -26,7 +26,7 @@ export const VISITORS = {
   },
   mathematician: {
     name: 'The Mathematician',
-    text: 'Finish with 10 to 100 PLONKS per unit of mult. Outside that range you lose 25% of mult.',
+    text: 'Aim for 10–100 total base points per unit of combined mult before drop bonuses. Miss and lose 25%.',
   },
   auctioneer: {
     name: 'The Auctioneer',

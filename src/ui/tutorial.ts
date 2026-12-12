@@ -27,7 +27,7 @@ import { itemArt, type WorkshopItem } from './workshopArt.ts';
 /**
  * Euclid's Elements · Book III — Field Guide.
  * An open two-page book spread whose left leaf cuts a recessed, transparent Magritte window
- * straight into the live 3D cabinet so every page — and every one of the 103 cards + 8 hazards —
+ * straight into the live 3D cabinet so every page — and every card and hazard —
  * plays as a living, looping Harry Potter-style illustration right inside the parchment folio.
  */
 
@@ -140,9 +140,9 @@ export function buildTutorialPages(): readonly BookPage[] {
         ', and climb back up. ',
         bookInk('red', `Red hits add +${plainMult} mult`),
         '.\n\n',
-        'Every drop pays ',
-        { text: 'PLONKS × multiplier', bold: true },
-        ' when it settles in a bin.',
+        'Each chip starts with 8 points and keeps its own ',
+        { text: 'base × mult', bold: true },
+        '. Catchers pay each chip separately. Add the scores to get the drop total.',
       ],
       actionLabel: 'Play it',
       action: [
@@ -179,7 +179,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       chapter: 'cards',
       plate: 'Plate III',
       image: '03-peg-parts.jpg',
-      caption: 'Click any medallion or pick any of the 51 Peg Parts to watch it fire live.',
+      caption: 'Pick a medallion or peg card to watch it fire on the board.',
       heading: `Peg Parts (${PART_IDS.length})`,
       text: [
         'Peg Parts live directly on the board and build your scoring engine.\n\n',

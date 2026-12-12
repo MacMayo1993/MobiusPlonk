@@ -40,7 +40,11 @@ export interface Scored {
   }[];
   readonly ops: readonly ScoreOp[];
   readonly cash: number;
+  /** This PLONK's running tally, or the pooled tally for a global effect. */
   readonly after: DropTally;
+  readonly global?: true;
+  /** Live total, including the other PLONKs and any payout factor. */
+  readonly dropAfter?: DropTally;
   /** Audit-only repeat ranges in the committed operation list. */
   readonly audit?: {
     readonly echo?: { readonly start: number; readonly count: number; readonly cash: number };
@@ -56,6 +60,14 @@ export interface Scored {
 }
 
 export type LedgerEvent =
+  | (Scored & {
+      readonly kind: 'transfer';
+      readonly tick: number;
+      readonly part: PartId;
+      readonly pegId: number;
+      readonly discId: number;
+      readonly fromId: number;
+    })
   | (Scored & {
       readonly kind: 'verdict';
       readonly tick: number;
@@ -80,6 +92,7 @@ export type LedgerEvent =
     })
   | {
       readonly kind: 'launch';
+      readonly dropAfter?: DropTally;
       readonly sourceRelic?: RelicId;
       readonly tick: number;
       readonly discId: number;
@@ -98,6 +111,7 @@ export type LedgerEvent =
    */
   | (Scored & {
       readonly kind: 'contact';
+      readonly compounded?: true;
       /** Polarity Polish changed a plain face reward on this contact. */
       readonly polished?: true;
       readonly rowsClimbed?: number;
@@ -208,6 +222,7 @@ export type LedgerEvent =
     }
   | {
       readonly kind: 'split';
+      readonly dropAfter?: DropTally;
       readonly sourceRelic?: RelicId;
       readonly tick: number;
       readonly discId: number;
@@ -341,6 +356,13 @@ export interface DropResult {
   readonly tracks: readonly DiscTrack[];
   readonly settlement: Settlement;
   readonly finalTally: DropTally;
+  /** Scores before global settlement. Consumed fusion partners have no second payout. */
+  readonly discScores: readonly {
+    discId: number;
+    chips: number;
+    multMilli: number;
+    points: number;
+  }[];
   readonly cashEarned: number;
   /** Pegs whose parts were used up this drop (shattered, burnt out, dissolved): the run removes them. */
   readonly spent: readonly number[];

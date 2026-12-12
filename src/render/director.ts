@@ -513,6 +513,20 @@ export function createDirector(options: DirectorOptions): Director {
         }
         break;
       }
+      case 'transfer': {
+        if (calm) break;
+        const target = discs.positionOf(event.discId);
+        if (!target) break;
+        const at = target.clone().setZ(DISC_Z + 0.1);
+        if (!prefs.reducedMotion)
+          particles.streak(
+            view.pegPosition(event.pegId).clone().setZ(0.2),
+            at,
+            PART_COLORS[event.part],
+          );
+        popups.score(at, event.ops, 0);
+        break;
+      }
       case 'pulse': {
         view.flashPeg(
           event.pegId,
@@ -828,6 +842,7 @@ export function createDirector(options: DirectorOptions): Director {
       return factor;
     },
     startDrop() {
+      discs.clearScores();
       view.clearRailMarks();
       view.clearPegEffects();
       popups.clear();
