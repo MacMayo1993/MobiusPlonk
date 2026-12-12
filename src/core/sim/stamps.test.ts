@@ -228,7 +228,12 @@ describe('stamps in a run', () => {
       { type: 'launch', at: 500 },
     );
     expect(won.state.phase).toBe('workshop');
-    return { ...won.state, cash: 40 };
+    // Peg placement needs peg-compatible stamps regardless of the shuffled relic pool.
+    return {
+      ...won.state,
+      cash: 40,
+      workshop: { ...won.state.workshop!, shopStamps: ['euclidean', 'surreal'] },
+    };
   };
 
   it('fits Non-Euclidean to a held card, reveals precisely one slot, and restores it on undo', () => {

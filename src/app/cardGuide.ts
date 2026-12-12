@@ -90,6 +90,12 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
   if (isMotionRelic(id)) {
     const stat = motionText(id, run.relicRanks?.[id]);
     switch (id) {
+      case 'railJet':
+        return stat + '. Aim near a rail or use a Seam Magnet. Fast exits save the charge.';
+      case 'redshift':
+        return stat + '. Try a red launch or flip through a rail. Moon Dust still applies.';
+      case 'skippingStone':
+        return stat + '. Aim at a plain peg. Hard hits and special pegs save the charge.';
       case 'kickStart':
         return stat + '. Aim beside the centre of a peg to reach the rail.';
       case 'moonDust':
@@ -104,6 +110,17 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
     }
   }
   switch (id) {
+    case 'wishbone': {
+      const limit = max ? RELICS.wishbone.params.plonkSplits : RELICS.wishbone.params.splits;
+      return (
+        'Hit row ' +
+        (Math.floor(cab.rows.length / 2) + 1) +
+        ' with a launch PLONK. Up to ' +
+        limit +
+        (limit === 1 ? ' opposite-face twin' : ' opposite-face twins') +
+        ' per drop if there’s room.'
+      );
+    }
     case 'sidecar':
       return riders
         ? face + ' · +' + riders + ' on this stage opener. Aim off-centre to cover adjacent lanes.'

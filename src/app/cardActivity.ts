@@ -125,6 +125,18 @@ export function cardActivity(
       );
     if (isMotionRelic(id)) {
       const stat = motionText(id, before.relicRanks?.[id]);
+      if (id === 'railJet' || id === 'skippingStone') {
+        const count = drop.ledger.filter(
+          (e) => e.kind === 'relic' && e.relic === id && !e.cardStamp,
+        ).length;
+        return label + count + (id === 'railJet' ? ' rail boosts' : ' boosted taps');
+      }
+      if (id === 'redshift') {
+        const red = drop.ledger.some(
+          (e) => ('face' in e && e.face === 1) || (e.kind === 'split' && e.twinFace === 1),
+        );
+        return label + (red ? stat : 'no red PLONK this drop');
+      }
       if (id === 'kickStart')
         return label + (liftoff[0]?.dive ? 'Rift dive sets its own speed' : stat);
       if (id === 'springRim' || id === 'velvetRim') {
@@ -148,6 +160,22 @@ export function cardActivity(
       return label + stat + ' · ' + drop.stats.contacts + ' contacts';
     }
     switch (id) {
+      case 'wishbone': {
+        const middle = Math.floor(cab.rows.length / 2);
+        const hit = drop.ledger.some(
+          (e) =>
+            e.kind === 'contact' &&
+            !e.passed &&
+            e.discId < liftoff.length &&
+            pegs[e.pegId]!.row === middle,
+        );
+        return (
+          label +
+          (hit
+            ? 'all six slots occupied at the middle row'
+            : 'no solid middle-row hit by a launch PLONK')
+        );
+      }
       case 'sidecar': {
         const launched = liftoff.filter((e) => e.sourceRelic === id).length;
         return (

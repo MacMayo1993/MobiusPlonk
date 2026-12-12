@@ -410,6 +410,35 @@ export const RELICS = {
       'First drop of each stage → launch an extra PLONK one lane toward the centre, on the same face.',
     params: { extra: 1, plonkExtra: 2 },
   },
+  railJet: {
+    name: 'Rail Jet',
+    price: 6,
+    summary:
+      'Boost up to 2 slow exits from the side rails per PLONK. Toll crossings skip the boost.',
+    params: { speed: 340 },
+    motion: [2, 3, 4, 5],
+  },
+  redshift: {
+    name: 'Redshift',
+    price: 5,
+    summary: 'Red PLONKS feel 40% stronger gravity. Flip back to blue to turn it off.',
+    params: {},
+    motion: [40, 50, 60, 80],
+  },
+  skippingStone: {
+    name: 'Skipping Stone',
+    price: 6,
+    summary: 'Turn the first 3 light taps on plain pegs into strong rebounds for each PLONK.',
+    params: { speed: 155 },
+    motion: [3, 4, 5, 7],
+  },
+  wishbone: {
+    name: 'Wishbone',
+    price: 8,
+    summary:
+      'Hit a middle-row peg solidly with a launch PLONK to split off an opposite-face twin. Once per drop.',
+    params: { splits: 1, plonkSplits: 2 },
+  },
 } as const satisfies Record<string, RelicDef>;
 
 export type RelicId = keyof typeof RELICS;
@@ -454,6 +483,10 @@ export function fractalBlock(id: RelicId, rank = 0): string | undefined {
     case 'kickStart':
     case 'moonDust':
     case 'springRim':
+    case 'railJet':
+    case 'redshift':
+    case 'skippingStone':
+    case 'wishbone':
     case 'sidecar':
     case 'twinHopper':
     case 'extraToken':

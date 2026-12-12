@@ -59,7 +59,7 @@ it('previews next-level hazards in the Workshop without modifying the run', () =
 it('has a concrete hint for every gallery and peg card with and without history', () => {
   const run = startContract(21);
   const last = play();
-  expect(ALL_RELIC_IDS).toHaveLength(51);
+  expect(ALL_RELIC_IDS).toHaveLength(55);
   expect(PART_IDS).toHaveLength(56);
   for (const history of [undefined, last]) {
     const notes = [
@@ -174,8 +174,8 @@ it('can reconstruct every intermediate score with the named shares, even after e
 });
 
 it('refuses dead Fractal placements without charging, and grows Monolith only from peg work', () => {
-  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal'))).toHaveLength(18);
-  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal', 3))).toHaveLength(16);
+  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal'))).toHaveLength(22);
+  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal', 3))).toHaveLength(20);
   for (const id of ['solarInversion', 'ghostReel'] as const) {
     expect(cardStampBlock([id], {}, id, 'fractal', 2)).toBeTruthy();
     expect(cardStampBlock([id], {}, id, 'fractal', 3)).toBeUndefined();

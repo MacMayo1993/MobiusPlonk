@@ -51,7 +51,7 @@ export function createRelicTrim(radius: number) {
   let stamp = '';
   const setRelics = (relics: readonly RelicId[]) => {
     const next = relics
-      .filter((id) => isMotionRelic(id) || id === 'sidecar')
+      .filter((id) => isMotionRelic(id) || id === 'sidecar' || id === 'wishbone')
       .sort()
       .join();
     if (next === stamp) return;
@@ -83,6 +83,41 @@ export function createRelicTrim(radius: number) {
         ctx.scale(sign, 1);
         jewel('M105 -25 L170 -43 144 -9 155 -9 115 32Z', '#f5ad14', '#fff6b2');
         jewel('M118 -13 L145 -22 122 6Z', '#fff4b6', '#fff9d6');
+        ctx.restore();
+      }
+    }
+    if (relics.includes('redshift')) {
+      jewel('M-37 -112 L0 -161 37 -112 0 -124Z', '#ef2940', '#ffd2ae');
+    }
+    if (relics.includes('railJet')) {
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.scale(side, 1);
+        jewel('M109 36 L166 18 146 50 162 54 122 73Z', '#904bfe', '#f0d2ff');
+        jewel('M116 44 L143 35 128 56Z', '#edbdff', '#fff7ff');
+        ctx.restore();
+      }
+    }
+    if (relics.includes('skippingStone')) {
+      for (const angle of [-0.49, 0, 0.49]) {
+        ctx.save();
+        ctx.rotate(angle);
+        const y = angle === 0 && relics.includes('ironHeart') ? 115 : 142;
+        ctx.translate(0, y);
+        jewel('M-24 0 Q-12 -23 16 -13 Q34 1 12 14 Q-20 20 -24 0Z', '#16bccc', '#c2fffc');
+        ctx.restore();
+      }
+    }
+    if (relics.includes('wishbone')) {
+      for (const sign of [-1, 1]) {
+        ctx.save();
+        ctx.scale(sign, sign);
+        ctx.rotate(-Math.PI / 4);
+        jewel(
+          'M-30 -158 Q-23 -132 -9 -126 L-9 -108 H9 V-126 Q23 -132 30 -158 L14 -160 Q0 -120 -14 -160Z',
+          '#fff2bf',
+          '#ffc361',
+        );
         ctx.restore();
       }
     }

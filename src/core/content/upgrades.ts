@@ -161,6 +161,7 @@ export const CARD_BONUSES = {
   hinge: ['mult', 60, 'Hinge pays'],
   dittoMark: ['chips', 8, 'Ditto repeats a card'],
   colophon: ['mult', 100, 'Read last on a landing'],
+  wishbone: ['chips', 8, 'New Wishbone twin starts'],
   sidecar: ['chips', 10, 'Sidecar PLONK launches'],
   heavyCoin: ['chips', 8, 'PLONK lands'],
   lodestone: ['chips', 8, 'PLONK lands'],
@@ -192,6 +193,12 @@ export function isUpgradeableCard(id: Ability): boolean {
 export function motionText(id: MotionRelic, rank = 0): string {
   const n = motionValue(id, rank);
   switch (id) {
+    case 'railJet':
+      return `Boost up to ${n} slow rail exits per PLONK`;
+    case 'redshift':
+      return `+${n}% gravity on red`;
+    case 'skippingStone':
+      return `Boost ${n} light taps on plain pegs per PLONK`;
     case 'kickStart':
       return `${n}× launch speed`;
     case 'moonDust':
@@ -254,6 +261,7 @@ export const CAPSTONES = {
   hinge: 'Each payment also adds +0.30 mult.',
   dittoMark: 'Each repeat also adds +0.25 mult.',
   colophon: 'Each closing also multiplies mult by 1.15.',
+  wishbone: 'Split on two solid middle-row hits per drop.',
   sidecar: 'Launch two extra PLONKS on the first drop of each stage.',
   heavyCoin: 'PLONKS are 30% wider.',
   lodestone: 'The pull reaches half as far again.',

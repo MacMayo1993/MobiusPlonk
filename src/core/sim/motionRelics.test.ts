@@ -7,6 +7,7 @@ import {
   meterX,
   placementMap,
   playWidth,
+  PHYSICS,
   RELICS,
   RESOLUTION,
   runUpgradeCost,
@@ -21,7 +22,18 @@ import {
   type RunState,
 } from '../index.ts';
 
-const all = ['kickStart', 'moonDust', 'ironHeart', 'springRim', 'velvetRim', 'sidecar'] as const;
+const all = [
+  'kickStart',
+  'moonDust',
+  'ironHeart',
+  'springRim',
+  'velvetRim',
+  'sidecar',
+  'railJet',
+  'skippingStone',
+  'wishbone',
+  'redshift',
+] as const;
 const x = buildPegs(cabinet)[2]!.x + 2;
 const play = (relics: readonly RelicId[], input: Partial<DropInput> = {}) =>
   simulateDrop({ cabinet, placements: new Map(), x, seed: 13, relics, ...input });
@@ -112,6 +124,135 @@ describe('motion relics', () => {
     const maxed = play(['sidecar'], { relicRanks: { sidecar: 3 } });
     expect(maxed.discScores).toHaveLength(3);
     expect(maxed.ledger.filter((e) => e.kind === 'upgrade')).toHaveLength(2);
+  });
+
+  it('changes only red gravity and stacks multiplicatively with Moon Dust', () => {
+    for (const rank of [0, 3]) {
+      const drop = play(['moonDust', 'redshift'], { crit: true, relicRanks: { redshift: rank } });
+      const normal = play(['moonDust'], { crit: true });
+      expect(drop.tracks[0]!.ys.slice(0, 5)).toEqual(normal.tracks[0]!.ys.slice(0, 5));
+      const red = drop.tracks[1]!.ys;
+      const gravity = PHYSICS.gravity * 0.65 * (rank === 0 ? 1.4 : 1.8);
+      expect(red[0]! - red[1]!).toBeCloseTo((30 + gravity / PHYSICS.tickHz) / PHYSICS.tickHz, 4);
+    }
+    const blue = play(['redshift'], { seed: 2 });
+    const flip = blue.ledger.find((e) => e.kind === 'cross')?.tick ?? blue.ticks;
+    expect(blue.tracks[0]!.ys.slice(0, flip)).toEqual(
+      play([], { seed: 2 }).tracks[0]!.ys.slice(0, flip),
+    );
+  });
+
+  it('fires the jet inward on slow rail exits and leaves fast dive returns alone', () => {
+    const result = play(['railJet']);
+    const tick = result.ledger.find((e) => e.kind === 'relic' && e.relic === 'railJet')!.tick;
+    expect(result.ledger.find((e) => e.kind === 'cross')).toMatchObject({ tick, from: 'left' });
+    const { xs } = result.tracks[0]!;
+    expect(xs[tick]! - xs[tick + 1]!).toBeCloseTo(
+      (RELICS.railJet.params.speed * PHYSICS.dampingPerTick) / PHYSICS.tickHz,
+      4,
+    );
+    const dive = play(['railJet'], { dive: true });
+    const first = dive.ledger.find((e) => e.kind === 'cross')!;
+    expect(
+      dive.ledger.some((e) => e.kind === 'relic' && e.relic === 'railJet' && e.tick === first.tick),
+    ).toBe(false);
+    for (const rank of [0, 3]) {
+      let peak = 0;
+      for (let seed = 0; seed < 24; seed++) {
+        const sample = play(['railJet'], {
+          seed,
+          x: cabinet.railLeft + 8,
+          relicRanks: { railJet: rank },
+        });
+        const uses = sample.ledger.filter(
+          (e) => e.kind === 'relic' && e.relic === 'railJet',
+        ).length;
+        peak = Math.max(peak, uses);
+      }
+      expect(peak).toBe(rank === 0 ? 2 : 5);
+    }
+  });
+
+  it('spends skips on light scoring taps, never on a pass, a hard hit or a part', () => {
+    const skip = play(['skippingStone']);
+    const uses = skip.ledger.filter((e) => e.kind === 'relic' && e.relic === 'skippingStone');
+    expect(uses).toHaveLength(3);
+    const tick = uses[0]!.tick;
+    expect(skip.tracks[0]!.ys[tick + 1]!).toBeLessThan(play([]).tracks[0]!.ys[tick + 1]!);
+    for (const result of [
+      play(['skippingStone'], { special: 'washer' }),
+      play(['skippingStone', 'kickStart']),
+      play(['skippingStone'], { placements: new Map([[2, 'mint']]) }),
+    ]) {
+      const first = result.ledger.find((e) => e.kind === 'contact')!;
+      expect(
+        result.ledger.some(
+          (e) => e.kind === 'relic' && e.relic === 'skippingStone' && e.tick === first.tick,
+        ),
+      ).toBe(false);
+    }
+    const pair = play(['skippingStone', 'wishbone']);
+    for (const discId of [0, 1])
+      expect(
+        pair.ledger.filter(
+          (e) => e.kind === 'relic' && e.relic === 'skippingStone' && e.discId === discId,
+        ),
+      ).toHaveLength(3);
+  });
+
+  it('splits launch chips on the middle row and assigns fresh accounts to the opposite face', () => {
+    for (const rank of [0, 3]) {
+      const opts = { relicRanks: { wishbone: rank } };
+      const result = play(['wishbone'], opts);
+      const splits = result.ledger.filter((e) => e.kind === 'split');
+      expect(splits).toHaveLength(rank === 0 ? 1 : 2);
+      for (const split of splits) {
+        expect(split).toMatchObject({ discId: 0, sourceRelic: 'wishbone' });
+        expect(buildPegs(cabinet)[split.pegId]!.row).toBe(5);
+        const hit = result.ledger.find(
+          (e) => e.kind === 'contact' && e.discId === split.discId && e.tick === split.tick,
+        );
+        expect(hit).toMatchObject({ passed: false, face: 1 - split.twinFace });
+        expect(result.tracks[split.twinId]!.faces[0]).toBe(split.twinFace);
+        if (rank === 3)
+          expect(
+            result.ledger.find((e) => e.kind === 'upgrade' && e.discId === split.twinId),
+          ).toMatchObject({
+            ability: 'wishbone',
+            tick: split.tick,
+            after: { chips: 48, multMilli: 1000 },
+          });
+      }
+      expect(traceDrop(result).settlement).toMatchObject(result.settlement);
+      expect(play(['wishbone'], { ...opts, recordTracks: false })).toEqual({
+        ...result,
+        tracks: [],
+      });
+    }
+  });
+
+  it('holds Wishbone while six are active and never lets a twin spend the second charge', () => {
+    const result = play(['wishbone', 'skippingStone', 'redshift', 'railJet'], {
+      discs: 6,
+      relicRanks: { wishbone: 3 },
+    });
+    let live = 0;
+    let blocked = false;
+    const pegs = buildPegs(cabinet);
+    for (const e of result.ledger) {
+      if (e.kind === 'launch') live++;
+      if (e.kind === 'contact' && !e.passed && pegs[e.pegId]!.row === 5 && live === 6)
+        blocked = true;
+      if (e.kind === 'split') {
+        expect(e.discId).toBeLessThan(6);
+        expect(live).toBeLessThan(RESOLUTION.maxLiveDiscs);
+        live++;
+      }
+      if (e.kind === 'bin') live--;
+    }
+    expect(blocked).toBe(true);
+    expect(live).toBe(0);
+    expect(result.ledger.some((e) => e.kind === 'cap')).toBe(false);
   });
 
   it('only permits Fractal to repeat score payments, never the hardware', () => {

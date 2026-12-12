@@ -1,8 +1,8 @@
 # PLÖNK card index
 
-[Back to the game guide](../README.md) · [Peg cards (56)](#peg-cards) · [Relics (43)](#relics) · [Savants (8)](#savants) · [Special PLONKS (8)](#special-plonks) · [Motifs (7)](#motifs)
+[Back to the game guide](../README.md) · [Peg cards (56)](#peg-cards) · [Relics (47)](#relics) · [Savants (8)](#savants) · [Special PLONKS (8)](#special-plonks) · [Motifs (7)](#motifs)
 
-All **122 cards** are open in the beta. Prices are base values in Contract cash. The shelf adds a markup as you shop, and a bundled motif adds half its price, rounded up. Packs have their own prices.
+All **126 cards** are open in the beta. Prices are base values in Contract cash. The shelf adds a markup as you shop, and a bundled motif adds half its price, rounded up. Packs have their own prices.
 
 The last column on upgradeable cards shows what rank III adds on top of ranks I and II. A numerical bonus is an increment unless the text gives a new limit. Savants and motifs have no separate upgrade ranks.
 
@@ -106,9 +106,12 @@ Blue reads the gallery from left to right. Red reads it from right to left. A ca
 | Pocket Magnet      | Rare     |    $7 | Red PLONK lands → +$2.                                                                                                                                                        | A paying landing collects another $2.                                                   |
 | Polarity Polish    | Uncommon |    $6 | Plain peg hit → +15 PLONKS on blue, +0.30 mult on red.                                                                                                                        | Plain blue hits also earn +0.15 mult. Red hits also earn 8 PLONKS.                      |
 | Prism Cascade      | Epic     |    $8 | Every 12th solid hit by a launch chip → same-face copy. Up to 3 per drop.                                                                                                     | Every 6th launch-chip contact, up to 5 copies.                                          |
+| Rail Jet           | Uncommon |    $6 | Boost up to 2 slow exits from the side rails per PLONK. Toll crossings skip the boost.                                                                                        | Boost up to 5 exits per PLONK.                                                          |
+| Redshift           | Common   |    $5 | Red PLONKS feel 40% stronger gravity. Flip back to blue to turn it off.                                                                                                       | +80% gravity on red.                                                                    |
 | Return Trip        | Rare     |    $7 | Second rail crossing → +30 PLONKS. Land on the original face after exactly two crossings → ×1.5 mult.                                                                         | Any even number of crossings pays.                                                      |
 | Row Ledger         | Rare     |    $7 | Each row starts at +1 base PLONK per peg hit. Every 10 direct hits in that row raises it by +1, up to +4 for the run.                                                         | Add another base PLONK on every qualifying row hit.                                     |
 | Sidecar            | Epic     |    $8 | First drop of each stage launches one extra PLONK a lane inward on the same face.                                                                                             | Launch two extras, one and two lanes inward.                                            |
+| Skipping Stone     | Uncommon |    $6 | Turn the first 3 light taps on plain pegs into strong rebounds for each PLONK.                                                                                                | Boost up to 7 taps per PLONK.                                                           |
 | Solar Inversion    | Epic     |    $9 | Every drop also launches a mirrored opposite-face PLONK from the opposite end.                                                                                                | The inverted twin also adds +40 PLONKS on launch.                                       |
 | Spring Rim         | Rare     |    $7 | Keep 80% of head-on speed after a peg hit, up from 62%.                                                                                                                       | 86% rebound.                                                                            |
 | Steady Hand        | Common   |    $5 | Drop meter → 30% slower.                                                                                                                                                      | Slow the meter to half normal speed.                                                    |
@@ -118,6 +121,7 @@ Blue reads the gallery from left to right. Red reads it from right to left. A ca
 | Twisted Ribbon     | Uncommon |    $6 | Rail crossing → +0.60 mult instead of +0.25.                                                                                                                                  | Crossings pay another +0.50 mult.                                                       |
 | Velvet Rim         | Common   |    $5 | On hard hits, keep 38% of head-on speed and gain +8 PLONKS. Light taps bounce normally.                                                                                       | 24% rebound on hard hits.                                                               |
 | Violet Fusion      | Epic     |    $8 | Blue + red → Purple. Combine both scores at ×1, then add 50 PLONKS and +0.50 mult. Non-hazard hits add the other plain face. Landing also credits the mirrored catcher.       | Purple PLONK landings also multiply mult by 1.5.                                        |
+| Wishbone           | Epic     |    $8 | Hit a middle-row peg solidly with a launch PLONK to split off an opposite-face twin. Once per drop.                                                                           | Split on two solid middle-row hits per drop.                                            |
 
 ## Savants
 

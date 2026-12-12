@@ -584,6 +584,12 @@ export function createDirector(options: DirectorOptions): Director {
       }
       case 'relic':
         if (event.cardStamp) break; // The gallery frame pulses and the live tally names the edition.
+        if (event.relic === 'railJet' || event.relic === 'skippingStone') {
+          const pos = discs.positionOf(event.discId);
+          if (pos && !calm && !prefs.reducedMotion)
+            particles.ring(pos, zAxis, event.relic === 'railJet' ? 0xbd83ff : 0x5df9ff, 0.25);
+          break;
+        }
         if (event.webPeg !== undefined) {
           options.vitrine.fireMiroPeg(event.webPeg, prefs.reducedMotion);
           popups.score(view.pegPosition(event.webPeg).clone().setZ(0.2), event.ops, event.cash);
@@ -725,6 +731,7 @@ export function createDirector(options: DirectorOptions): Director {
             'apertureShift',
             'goldNotchMitosis',
             'prismCascade',
+            'wishbone',
             'binEcho',
             'ghostReel',
             'billiardResonance',

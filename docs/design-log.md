@@ -1,5 +1,13 @@
 # Design log
 
+## 2026-12-12 · Mid-drop relics (rules 0.66.0)
+
+Rail Jet’s violet fins boost slow exits to 340 units per second toward the board. Each chip gets 2, 3, 4 or 5 charges. Fast exits, toll blocks and locked-rail rebounds do not spend them. Redshift’s ruby arrow increases gravity on the red face by 40%, 50%, 60% or 80%. It stacks multiplicatively with Moon Dust, Iron Heart and Ballast. A flip back to blue removes only the red bonus.
+
+Skipping Stone adds three turquoise stones to the rim. Each chip gets 3, 4, 5 or 7 skips. A scoring tap on a plain peg below 180 units per second of inward normal speed leaves at 155 units per second along the normal before scatter. Special pegs, pass-throughs, cooldown contacts and locked-rail pockets never spend skips.
+
+Wishbone’s ivory forks mark an opposite-face split on a solid middle-row hit by a launch chip. On the starter board this is row 6 from either end. Only launched chips can trigger it. The drop shares one split or two at max rank. A full board keeps the charge until the next qualifying hit. Each twin starts its own account and receives any upgrade points and Inheritance transfer. The six-chip limit and gallery reading order still apply.
+
 ## 2026-12-12 · Six motion relics (rules 0.65.0)
 
 A fitted chip keeps its printed face and shows its hardware on the meter, in flight and at rest. Gold fins mark Kickstart, a blue crescent marks Moon Dust and a copper weight marks Iron Heart. Spring Rim adds mint pads and Velvet Rim adds rose pads. Sidecar fits two pearl studs. Covered frames lose both the visual and the rule. The artwork shares one texture across chips.

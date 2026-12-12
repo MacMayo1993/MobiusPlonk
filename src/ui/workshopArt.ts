@@ -778,6 +778,29 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
     peg(15, 24, 11, COBALT) +
     peg(36, 24, 7, GOLD) +
     peg(36, 24, 3, COBALT),
+  railJet: () =>
+    straight(7, 6, 7, 42, INK, 2) +
+    straight(41, 6, 41, 42, INK, 2) +
+    `<path d="M7 25h27m-9-9 9 9-9 9" fill="none" stroke="${VERMILION}" stroke-width="3"/>` +
+    peg(15, 25, 7, COBALT) +
+    peg(15, 25, 2, PAPER),
+  redshift: () =>
+    compass(24, 24, 18, INK) +
+    `<path d="M11 21 24 7 37 21M24 10v21" fill="none" stroke="${VERMILION}" stroke-width="4"/>` +
+    peg(24, 32, 8, VERMILION) +
+    straight(20, 30, 28, 30, PAPER, 2) +
+    straight(20, 34, 28, 34, PAPER, 2),
+  skippingStone: () =>
+    `<path d="M3 12 10 35Q19 -9 25 35Q34 3 40 35" fill="none" stroke="${COBALT}" stroke-width="2.4"/>` +
+    peg(10, 37, 4, GOLD) +
+    peg(25, 37, 4, GOLD) +
+    peg(40, 37, 4, GOLD) +
+    peg(18, 13, 6, VERMILION),
+  wishbone: () =>
+    `<path d="M24 4V22L10 38M24 22 38 38" fill="none" stroke="${INK}" stroke-width="2.6"/>` +
+    peg(24, 22, 5, GOLD) +
+    peg(10, 38, 7, COBALT) +
+    peg(38, 38, 7, VERMILION),
   kingmaker: () =>
     `<path d="M7 12 L16 21 L24 6 L32 21 L41 12 L37 32 H11 Z" fill="${GOLD}" stroke="${INK}" stroke-width="1.6"/>` +
     peg(24, 24, 5, VERMILION) +
