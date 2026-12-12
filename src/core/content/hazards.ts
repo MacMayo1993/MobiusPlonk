@@ -72,33 +72,25 @@ export type HazardId = keyof typeof HAZARDS;
 
 export const HAZARD_IDS = Object.keys(HAZARDS) as HazardId[];
 
-/** How many hazards each round brings, and where they may go. */
+/**
+ * One new penalty for each cleared Contract level. Rows and columns are zero-based on
+ * the eleven-row cabinet. The Toll and Counterweight are in place by the first boss.
+ */
+const sequence = [
+  { hazard: 'rustPeg', row: 3, col: 2 },
+  { hazard: 'leechPeg', row: 7, col: 4 },
+  { hazard: 'toll', row: 4, col: 0 },
+  { hazard: 'counterweight', row: 5, col: 2 },
+  { hazard: 'wetInk', row: 6, col: 1 },
+  { hazard: 'crowdGate', row: 2, col: 5 },
+  { hazard: 'shutter', row: 10, col: 4 },
+  { hazard: 'rift', row: 8, col: 1 },
+  { hazard: 'rustPeg', row: 1, col: 4 },
+] as const satisfies readonly { hazard: HazardId; row: number; col: number }[];
+
 export const HAZARD_PLAN = {
-  /**
-   * By round; the first round has none, so the seam is learnt on a clean board. Every later
-   * round carries one more than the old ramp (0, 1, 1, 2, 2, 3, 3, 4, 4, 5): the house's roll.
-   */
-  perRound: [0, 2, 2, 3, 3, 4, 4, 5, 5, 6],
-  endless: 6,
-  /** Hazards only go on empty pegs from this row down, never in the first row under the launch. */
+  sequence,
+  endless: sequence.length,
   firstRow: 1,
-  /** A Rift is the worst of them: at most this many a round. */
-  maxRifts: 1,
-  /** Relative odds of each kind. */
-  weights: {
-    rift: 1,
-    rustPeg: 2,
-    leechPeg: 2,
-    toll: 1,
-    wetInk: 1,
-    crowdGate: 1,
-    shutter: 1,
-    counterweight: 1,
-  },
-} as const satisfies {
-  perRound: readonly number[];
-  endless: number;
-  firstRow: number;
-  maxRifts: number;
-  weights: Record<HazardId, number>;
-};
+  referenceLastRow: 10,
+} as const;

@@ -11,7 +11,6 @@ import {
   itemRarity,
   RARITY_LABEL,
   stageQuota,
-  HAZARD_IDS,
   HAZARD_PLAN,
   HAZARDS,
   MINT,
@@ -425,17 +424,20 @@ function hazardsSection(colours: CodexColours): HTMLElement {
     el(
       'p',
       'codex-intro',
-      `Hazards appear on empty pegs below the first row and clear after each round. Round 1 is safe. Watch for the hatched red rings as the count climbs to ${HAZARD_PLAN.endless} in Endless.`,
+      `Level 1 is clear. Each level adds one hazard in the order below. Endless keeps all ${HAZARD_PLAN.endless}. Check See board before buying. A part in a planned spot moves that hazard to a nearby open peg.`,
     ),
   );
   const list = el('div', 'codex');
-  for (const id of HAZARD_IDS) {
+  for (const [index, { hazard: id }] of HAZARD_PLAN.sequence.entries()) {
     const hazard = HAZARDS[id];
     const row = el('div', 'codex-row');
     const gem = el('span', 'codex-gem codex-hazard');
     gem.style.setProperty('--part', colours.hazard(id));
     const text = el('div', 'codex-text');
-    text.append(el('div', 'codex-name', hazard.name), el('p', 'item-description', hazard.summary));
+    text.append(
+      el('div', 'codex-name', `Level ${index + 2} · ${hazard.name}`),
+      el('p', 'item-description', hazard.summary),
+    );
     row.append(gem, text);
     list.append(row);
   }

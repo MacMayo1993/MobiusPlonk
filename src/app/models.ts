@@ -18,7 +18,6 @@ import {
   ECONOMY,
   edgeSockets,
   mirrorSocket,
-  HAZARDS,
   PARTS,
   hasRankBonus,
   RELICS,
@@ -40,7 +39,6 @@ import {
   type Cabinet,
   type DiscId,
   type HazardId,
-  type HazardPlacement,
   type PartId,
   type RelicDef,
   type RelicId,
@@ -133,20 +131,6 @@ const holeSwatch = (ring: number): string =>
 export function hazardSwatch(hazard: HazardId): string {
   if (hazard === 'rift') return holeSwatch(HAZARD_COLORS.rift);
   return css(HAZARD_LOOKS[hazard].jewel);
-}
-
-/** The hazards on the board, in words: "a Rift and two Rust Pegs". */
-export function hazardList(hazards: readonly HazardPlacement[]): string {
-  const counts = new Map<HazardId, number>();
-  for (const h of hazards) counts.set(h.hazard, (counts.get(h.hazard) ?? 0) + 1);
-  const words = ['', 'a', 'two', 'three', 'four', 'five'];
-  const parts = [...counts].map(([id, n]) => {
-    const name = HAZARDS[id].name;
-    return n === 1 ? `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}` : `${words[n] ?? n} ${name}s`;
-  });
-  return parts.length <= 1
-    ? (parts[0] ?? '')
-    : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
 export function roundTitle(round: number, seed: number): string {
@@ -719,7 +703,7 @@ const BOSS_HINTS: Record<Exclude<BossId, 'auditor'>, string> = {
     'Dead Seam zeroes crossings: build PLONKS and multiplier on parts and bins before round 5.',
   blank: 'Dull Steel halves plain pegs: more parts, and motifs on the pegs PLONKS hit most.',
   leechKing:
-    'Double Drain doubles every hazard. A Quotient Peg turns hazards beside it into gains.',
+    'Double Drain doubles Rust and Leech losses. A Quotient Peg turns hazards beside it into gains.',
   tyrant: 'Red Sweep crowds the meter: a Steady Hand slows it and a Gilded Notch widens the gold.',
   pendulum:
     'Off Balance leans the board each drop: aim against the lean, and lean on a Vane Magnet.',

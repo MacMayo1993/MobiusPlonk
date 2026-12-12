@@ -48,6 +48,15 @@ const shop: RunState = {
   },
 };
 
+it('previews next-level hazards in the Workshop without modifying the run', () => {
+  const before = encodeRun(shop);
+  expect(galleryGuide('groundingStrap', cabinet, shop)).toContain('No Rift next level');
+  const late = { ...shop, workshop: { ...shop.workshop!, nextRound: 9 } };
+  expect(galleryGuide('groundingStrap', cabinet, late)).toContain('Next Rift · R9 · 2');
+  expect(galleryGuide('polarityPolish', cabinet, late)).toContain('63 plain sockets');
+  expect(encodeRun(shop)).toEqual(before);
+});
+
 it('has a concrete hint for every gallery and peg card with and without history', () => {
   const run = startContract(21);
   const last = play();

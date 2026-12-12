@@ -61,7 +61,7 @@ export function roundClearPage(
 }
 
 export interface RoundIntro {
-  /** The round about to open within its level (2 or 3; 1 opens with the level banner). */
+  /** Stage within the current level. */
   readonly round: Stage;
   readonly target: number;
   readonly drops: number;
@@ -69,26 +69,35 @@ export interface RoundIntro {
   readonly objective: string | null;
 }
 
-/** The leaf that opens a round: the level's Prop. I figure and only what must be hit. */
-export function roundIntroPage(intro: RoundIntro, onBegin: () => void) {
-  const page = el('section', 'run-guide is-cover round-clear-page round-intro-page');
+/** One opaque page for the level name, quota and active rules. */
+export function roundIntroPage(
+  intro: RoundIntro & { label: string; title: string; detail: string },
+  onBegin: () => void,
+) {
+  const page = el('section', 'run-guide is-cover round-intro-page');
   const drops = `in ${intro.drops} ${intro.drops === 1 ? 'drop' : 'drops'}`;
   const begin = button('', 'round-intro-begin', onBegin);
-  begin.setAttribute(
-    'aria-label',
-    `Round ${intro.round}: ${score(intro.target)} ${drops}${intro.objective ? `, ${intro.objective}` : ''}. Begin.`,
+  begin.append(
+    el('span', 'round-intro-level', intro.label),
+    el('strong', 'round-intro-name', intro.title),
   );
   const figure = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   figure.setAttribute('class', 'round-intro-figure');
   figure.setAttribute('viewBox', PROP_ONE_VIEWBOX);
   figure.setAttribute('aria-hidden', 'true');
   figure.innerHTML = propOneFigure(intro.round);
-  const target = el('p', 'round-clear-score round-intro-target');
+  const target = el('span', 'round-intro-target');
   const total = score(intro.target);
   target.style.setProperty('--score-length', String(total.length));
-  target.append(el('strong', '', total), el('span', '', drops));
+  target.append(
+    el('span', 'round-intro-quota', 'Quota'),
+    el('strong', '', total),
+    el('span', '', drops),
+  );
   begin.append(figure, target);
-  if (intro.objective) begin.append(el('p', 'round-intro-objective', intro.objective));
+  if (intro.objective) begin.append(el('span', 'round-intro-objective', intro.objective));
+  if (intro.detail) begin.append(el('span', 'round-intro-detail', intro.detail));
+  begin.append(el('span', 'round-intro-action', 'Begin'));
   page.append(begin);
   return { page, begin };
 }

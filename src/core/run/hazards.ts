@@ -1,91 +1,84 @@
-/**
- * Hazards the house plants at the start of a round (content/hazards.ts). Each round's come
- * from their own stream, ('hazards', round), so they never depend on drops, the shop or
- * rerolls. They stand only on pegs without a part, from `HAZARD_PLAN.firstRow` down.
- */
-
-import { buildPegs, type Cabinet } from '../cabinet.ts';
-import { BOSSES, type BossId } from '../content/bosses.ts';
-import { HAZARD_IDS, HAZARD_PLAN, type HazardId } from '../content/hazards.ts';
-import { createRng, deriveSeed } from '../rng.ts';
+import { buildPegs, type Cabinet, type Peg } from '../cabinet.ts';
+import type { BossId } from '../content/bosses.ts';
+import { HAZARD_PLAN, type HazardId } from '../content/hazards.ts';
 import type { HazardPlacement, Placement } from './state.ts';
 
-/** How many hazards round `round` brings (1-based; Endless rounds bring the most). */
 export function hazardCount(round: number): number {
-  return HAZARD_PLAN.perRound[round - 1] ?? HAZARD_PLAN.endless;
+  return Math.max(0, Math.min(round - 1, HAZARD_PLAN.endless));
 }
 
-export function plantHazards(
+/** The Workshop and the next level use the same plan. Never reroll a previous penalty. */
+export function planHazards(round: number, cabinet: Cabinet, placements: readonly Placement[]) {
+  const hazards: HazardPlacement[] = [];
+  let addition: HazardPlacement | null = null;
+  const count = hazardCount(round);
+  if (!count) return { hazards, addition };
+
+  const { firstRow, referenceLastRow, sequence } = HAZARD_PLAN;
+  const lastRow = cabinet.rows.length - 1;
+  const pegs = buildPegs(cabinet).filter((p) => p.row >= firstRow);
+  const taken = new Set(placements.map((p) => p.pegId));
+  const opposite = (p: Peg) => p.id + cabinet.rows[p.row]!.count - 1 - 2 * p.col;
+  const legal = (kind: HazardId, p: Peg) => {
+    if (kind === 'toll') return p.col === 0 || p.col === cabinet.rows[p.row]!.count - 1;
+    if (kind === 'shutter') return p.row === lastRow || (cabinet.topBins && p.row === firstRow);
+    if (kind === 'counterweight') {
+      // The other pan can sit under a part but never another hazard.
+      return opposite(p) !== p.id && !hazards.some((h) => h.pegId === opposite(p));
+    }
+    return true;
+  };
+
+  // Reserve future home sockets too. Blocking a single target should leave the rest in place.
+  const homes = sequence.map(({ row, col }) =>
+    pegs.find((p) => p.row === Math.round((row * lastRow) / referenceLastRow) && p.col === col),
+  );
+  const reserved = new Set<number>();
+  homes.forEach((home, i) => {
+    if (!home) return;
+    reserved.add(home.id);
+    if (sequence[i]!.hazard === 'counterweight') reserved.add(opposite(home));
+  });
+
+  for (let i = 0; i < count; i++) {
+    const home = homes[i];
+    let kind: HazardId = sequence[i]!.hazard;
+    let peg = home;
+    if (!peg || taken.has(peg.id) || !legal(kind, peg)) {
+      // Closest free socket, with row-major ties. Prefer to leave later homes and pans free.
+      const distance = (p: Peg) => {
+        if (!home) return 0;
+        const dx = p.x - home.x;
+        const dy = p.y - home.y;
+        return dx * dx + dy * dy;
+      };
+      const priority = (p: Peg) =>
+        Number(reserved.has(p.id) || (kind === 'counterweight' && reserved.has(opposite(p))));
+      const free = pegs.filter((p) => !taken.has(p.id));
+      if (!free.length) break;
+      const candidates = free.filter((p) => legal(kind, p));
+      // Keep the old crowded-board fallback when a rail, catcher or pair cannot fit.
+      if (!candidates.length) kind = 'rustPeg';
+      peg = (candidates.length ? candidates : free).sort(
+        (a, b) => priority(a) - priority(b) || distance(a) - distance(b) || a.id - b.id,
+      )[0]!;
+    }
+    if (kind === 'counterweight') taken.add(opposite(peg));
+    taken.add(peg.id);
+    const hazard = { pegId: peg.id, hazard: kind };
+    hazards.push(hazard);
+    if (i === round - 2) addition = hazard;
+  }
+  hazards.sort((a, b) => a.pegId - b.pegId);
+  return { hazards, addition };
+}
+
+/** Keep the scoring tools' original API. Seed and boss no longer affect the plan. */
+export const plantHazards: (
   seed: number,
   round: number,
   cabinet: Cabinet,
   placements: readonly Placement[],
-  boss: BossId | null = null,
-): HazardPlacement[] {
-  // The Leech King brings his own Leech Pegs on top of the round's draw.
-  const extra = boss === 'leechKing' ? BOSSES.leechKing.params.extraLeeches : 0;
-  const count = hazardCount(round);
-  if (count + extra <= 0) return [];
-  const rng = createRng(deriveSeed(seed, 'hazards', round));
-  const taken = new Set(placements.map((p) => p.pegId));
-  const open = buildPegs(cabinet).filter(
-    (peg) => peg.row >= HAZARD_PLAN.firstRow && !taken.has(peg.id),
-  );
-  const shuffled = rng.shuffle(open);
-  const planted: HazardPlacement[] = [];
-  const used = new Set<HazardId>();
-  function plant(kind: HazardId): boolean {
-    // Keep the second pan free of another hazard, although it can carry an installed part.
-    const mirror = (p: (typeof open)[number]) => p.id + cabinet.rows[p.row]!.count - 1 - 2 * p.col;
-    const eligible = shuffled.filter((p) => !taken.has(p.id));
-    let peg = eligible[0];
-    if (kind === 'counterweight') {
-      peg = eligible
-        .filter((p) => mirror(p) !== p.id && !planted.some((h) => h.pegId === mirror(p)))
-        .sort(
-          (a, b) =>
-            Math.abs(a.x - cabinet.width / 2) - Math.abs(b.x - cabinet.width / 2) ||
-            Math.abs(a.row - (cabinet.rows.length - 1) / 2) -
-              Math.abs(b.row - (cabinet.rows.length - 1) / 2),
-        )[0];
-    } else if (kind === 'toll') {
-      peg = eligible.find((p) => p.col === 0 || p.col === cabinet.rows[p.row]!.count - 1);
-    } else if (kind === 'shutter') {
-      peg = eligible.find(
-        (p) =>
-          p.row === cabinet.rows.length - 1 || (cabinet.topBins && p.row === HAZARD_PLAN.firstRow),
-      );
-    }
-    if (!peg) return false;
-    if (kind === 'counterweight') taken.add(mirror(peg));
-    taken.add(peg.id);
-    used.add(kind);
-    planted.push({ pegId: peg.id, hazard: kind });
-    return true;
-  }
-  if (boss === 'customsHouse') {
-    plant('toll');
-    plant('counterweight');
-  }
-
-  let rifts = 0;
-  while (planted.length < count) {
-    // Weighted draw; once the Rifts are used up, a Rift draw becomes the next kind along.
-    const total = HAZARD_IDS.reduce((sum, id) => sum + HAZARD_PLAN.weights[id], 0);
-    let roll = rng.int(total);
-    let hazard: HazardId = HAZARD_IDS[0]!;
-    for (const id of HAZARD_IDS) {
-      roll -= HAZARD_PLAN.weights[id];
-      if (roll < 0) {
-        hazard = id;
-        break;
-      }
-    }
-    if (hazard === 'rift' && rifts++ >= HAZARD_PLAN.maxRifts) hazard = 'rustPeg';
-    if (used.has(hazard) && hazard !== 'rustPeg' && hazard !== 'leechPeg' && hazard !== 'rift')
-      hazard = 'rustPeg';
-    if (!plant(hazard) && !plant('rustPeg')) break;
-  }
-  for (let i = 0; i < extra; i++) plant('leechPeg');
-  return planted.sort((a, b) => a.pegId - b.pegId);
-}
+  boss?: BossId | null,
+) => HazardPlacement[] = (_seed, round, cabinet, placements) =>
+  planHazards(round, cabinet, placements).hazards;

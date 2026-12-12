@@ -117,12 +117,11 @@ describe('boss rules', () => {
     if ('ops' in one && 'ops' in two) expect(two.ops).toEqual([...one.ops, ...one.ops]);
   });
 
-  it('the Leech King: plants two extra Leech Pegs', () => {
-    const plain = plantHazards(7, 5, cabinet, []);
-    const king = plantHazards(7, 5, cabinet, [], 'leechKing');
-    expect(king).toHaveLength(plain.length + BOSSES.leechKing.params.extraLeeches);
-    for (const h of plain) expect(king).toContainEqual(h);
-    expect(new Set(king.map((h) => h.pegId)).size).toBe(king.length);
+  it('Double Drain keeps the same sockets and count as every other boss', () => {
+    for (const level of [5, 10, 15]) {
+      const plain = plantHazards(7, level, cabinet, []);
+      for (const boss of BOSS_IDS) expect(plantHazards(9, level, cabinet, [], boss)).toEqual(plain);
+    }
   });
 
   it('the Tyrant: a faster meter with two extra red zones', () => {

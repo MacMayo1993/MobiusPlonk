@@ -46,7 +46,7 @@ import { deriveSeed } from '../rng.ts';
 import { keepArrangement, reorderGallery } from '../rules/gallery.ts';
 import { simulateDrop } from '../sim/simulateDrop.ts';
 import { meterFor, meterStop, meterX, zoneAt, type Aim } from './aim.ts';
-import { plantHazards } from './hazards.ts';
+import { planHazards } from './hazards.ts';
 import { draftOffers, packCards, shopOfferPrice, shopOffers, shopStock } from './offers.ts';
 import {
   EMPTY_BOARD,
@@ -56,7 +56,6 @@ import {
   facingMap,
   hazardMap,
   placementMap,
-  bossFor,
   isBossRound,
   roundInfo,
   sortPlacements,
@@ -1150,13 +1149,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
           stage: 1,
           dropsLeft: dropsForRound(state.relics, 1, state.relicRanks?.extraToken),
           dropIndex: 0,
-          hazards: plantHazards(
-            state.seed,
-            workshop.nextRound,
-            cabinetOf(state),
-            state.placements,
-            bossFor(state.seed, workshop.nextRound),
-          ),
+          hazards: planHazards(workshop.nextRound, cabinetOf(state), state.placements).hazards,
           workshop: null,
         },
       };

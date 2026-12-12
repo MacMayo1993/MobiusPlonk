@@ -1,5 +1,11 @@
 # Design log
 
+## 2026-12-12 · Plan around penalty pegs (rules 0.61.0)
+
+The fixed [level schedule](../README.md#bosses-and-hazards) replaces the house roll. Each level after the first adds one penalty up to nine. Boss selection still varies, but it cannot change the layout. Customs House uses the scheduled Toll and Counterweight. Double Drain doubles losses without adding extra Leech Pegs. Existing saves keep their current level intact.
+
+The Workshop previews the next board, including the effect of a pending placement. An occupied target moves the hazard to the closest eligible opening, with earlier socket IDs winning ties. Future homes and the second pan get priority over a shorter detour. The level opens on a full-screen opaque quota page. When it closes, only the new hazard gets a cue.
+
 ## 2026-12-11 · Readable drops and catcher balance (rules 0.59.0)
 
 Only occupied peg geometry is drawn. The phone track holds one scoring cause while the chip falls. The settled receipt includes the visitor verdict, Looking Glass adjustment and chip-producing cards. Multiplier catchers pay their printed factor once per slab to a chip from the launch group. Mid-drop copies collect +0.50 mult and Dalí splashes add a neighbor’s excess over ×1. Cash and chip slabs keep their usual payout.

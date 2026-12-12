@@ -538,7 +538,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       caption: 'House hazards live: click any hazard pill to watch how it strikes the cabinet.',
       heading: [bookInk('red', 'Hazards'), ' & Boss Rounds'],
       text: [
-        'Round 1 is clear. From Round 2 onward, red-ringed hazards spawn on empty pegs — Rust steals PLONKS, Leech drains mult, Rifts eject dark nega-PLONKS for 2 seconds, and late rounds add tolls, wet ink, shutters, and counterweights.\n\n',
+        'Level 1 is clear. Each level adds one fixed hazard, starting with Rust and Leech. Open See board in the Workshop to scout the next layout. Install a part on a marked socket to push the hazard to a nearby opening.\n\n',
         'Rounds 5 and 10 (and every 5th Endless round) enforce a ',
         bookInk('red', 'Boss rule'),
         ' previewed in the Workshop beforehand.',

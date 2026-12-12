@@ -8,6 +8,7 @@ import {
   meterFor,
   meterX,
   PLONK_RANK,
+  planHazards,
   roundInfo,
   type Cabinet,
   type DropResult,
@@ -69,7 +70,8 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
     ? 'Latest catches · ' + lastStats.landedTop + ' top, ' + lastStats.landedBottom + ' bottom.'
     : 'Aim for a gold release to send chips from both ends.';
   const incoming = run.workshop?.nextRound ?? run.round;
-  const rifts = run.hazards.filter((h) => h.hazard === 'rift').length;
+  const hazards = () =>
+    run.workshop ? planHazards(incoming, cab, run.placements).hazards : run.hazards;
   const left = index === 0,
     right = index === active.relics.length - 1;
   const payer = (i: number, detail = false) => {
@@ -131,7 +133,7 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
         : recent || 'Use a Seam Magnet for rail crossings. Gates alone do not pay.';
     case 'polarityPolish': {
       const count =
-        pegs.length - new Set([...run.placements, ...run.hazards].map((p) => p.pegId)).size;
+        pegs.length - new Set([...run.placements, ...hazards()].map((p) => p.pegId)).size;
       return (
         count +
         ' plain sockets. ' +
@@ -234,10 +236,18 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
             ' units. Inner marks show the original window.'
         : 'No gold zone this drop.';
     }
-    case 'groundingStrap':
-      return run.workshop
-        ? 'Check the next board for Rifts. A negative launch cannot use this charge.'
-        : rifts + ' Rifts · ' + (m?.grounded && !max ? 'charge spent.' : 'one cleanse ready.');
+    case 'groundingStrap': {
+      const rift = hazards().find((h) => h.hazard === 'rift');
+      if (run.workshop)
+        return rift
+          ? 'Next Rift · ' + location(pegs[rift.pegId]!) + '. One cleanse ready.'
+          : 'No Rift next level. A negative launch cannot use this charge.';
+      return (
+        (rift ? '1 Rift' : 'No Rift') +
+        ' · ' +
+        (m?.grounded && !max ? 'charge spent.' : 'one cleanse ready.')
+      );
+    }
     case 'returnTrip':
       return 'One chip must cross twice. ' + (recent || 'A gate does not count.');
     case 'tallyStick':
