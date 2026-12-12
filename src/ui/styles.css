@@ -3752,6 +3752,14 @@ body[data-phase='workshop'] .bin-label {
     filter 0.12s var(--ease-out);
 }
 
+.meter-marker canvas {
+  position: absolute;
+  inset: -28%;
+  width: 156%;
+  height: 156%;
+  pointer-events: none;
+}
+
 .meter-marker svg {
   display: block;
   width: 100%;

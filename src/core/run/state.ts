@@ -309,6 +309,16 @@ export function dropsForRound(relics: readonly RelicId[], stage?: Stage, extraRa
   );
 }
 
+export function stageOpener(state: RunState): boolean {
+  // The stage allowance includes Extra Token even when the Curator covers it mid-stage.
+  return state.dropsLeft === dropsForRound(state.relics, state.stage, state.relicRanks?.extraToken);
+}
+
+export function sidecarCount(rank?: number): number {
+  const { extra, plonkExtra } = RELICS.sidecar.params;
+  return rank === PLONK_RANK ? plonkExtra : extra;
+}
+
 /**
  * Discs the next drop launches before the meter: Twin Hopper doubles the last drop of a
  * round. A crit on the meter adds one more.

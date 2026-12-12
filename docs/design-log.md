@@ -1,5 +1,15 @@
 # Design log
 
+## 2026-12-12 · Six motion relics (rules 0.65.0)
+
+A fitted chip keeps its printed face and shows its hardware on the meter, in flight and at rest. Gold fins mark Kickstart, a blue crescent marks Moon Dust and a copper weight marks Iron Heart. Spring Rim adds mint pads and Velvet Rim adds rose pads. Sidecar fits two pearl studs. Covered frames lose both the visual and the rule. The artwork shares one texture across chips.
+
+Kickstart changes launch speed from 30 to 240 units per second at base rank. Rift dives keep their own entry speed. Moon Dust multiplies gravity by 0.65. Iron Heart multiplies the result by 1 + 0.1 × solid hits, up to 1.5, before Ballast. Each chip earns 20 base on its fifth solid hit. Pass-throughs and pulses add no weight. Each newborn starts at zero stacks.
+
+The rims change the velocity normal to the peg. Spring Rim adds 18 percentage points of restitution. Velvet Rim removes 24 on impacts of at least 180 units per second and adds 8 base when that contact scores. Together they keep 56% on hard hits and 80% on light taps. The locked rail pocket keeps its standard bounce so a chip can escape. Chip collisions and special peg impulses retain their own rules.
+
+Sidecar uses the full stage allowance, including Extra Token. Preview, Gala and Closing each get a fresh opener. The new chips launch one lane apart toward the centre on the selected face. They each start their own account. Read competing launch cards in gallery order and stop at six live PLONKS.
+
 ## 2026-12-12 · Individual PLONK scoring (rules 0.64.0)
 
 Every PLONK begins at 8 × 1, including red launches and splits. It carries its tally across both rails. Direct hits, pulses, painted sockets, active relics, penalties and actual catcher landings use that chip’s account. Each real landing gets its printed factor, including a return to an occupied slab. Cash stays in one wallet. Kingmaker doubles the best chip. Sum the individually rounded points, then apply settlement editions, Galton, House adjustments, Looking Glass and tax once. A whole-drop negative launch still debits the stage. The Mathematician compares total base with total mult before these group effects.

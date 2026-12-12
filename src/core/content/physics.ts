@@ -1,6 +1,8 @@
+import { motionValue, type MotionRelic, type RelicId } from './relics.ts';
+
 /**
  * Physics constants, ported from the prototype and expressed per 1/120 s tick.
- * Lengths are cabinet units; speeds are units per second.
+ * Lengths are cabinet units. Speeds are units per second.
  */
 export const PHYSICS = {
   tickHz: 120,
@@ -38,3 +40,21 @@ export const PHYSICS = {
    */
   dive: { speed: 900, exitSpeed: 400 },
 } as const;
+
+/** Resolve exposed cards once per drop. Both rims shift the same normal rebound
+ * coefficient from its baseline, so their order in the gallery doesn't matter. */
+export function discPhysics(relics: readonly RelicId[], ranks?: Partial<Record<RelicId, number>>) {
+  const value = (id: MotionRelic, fallback = 0) =>
+    relics.includes(id) ? motionValue(id, ranks?.[id]) : fallback;
+  const base = PHYSICS.restitution * 100;
+  return {
+    modifiedBounce: relics.some(
+      (id) => id === 'moonDust' || id === 'ironHeart' || id === 'springRim' || id === 'velvetRim',
+    ),
+    launchSpeed: PHYSICS.launchSpeed * value('kickStart', 1),
+    gravity: (PHYSICS.gravity * (100 - value('moonDust'))) / 100,
+    ironStep: value('ironHeart'),
+    lightRebound: value('springRim', base) / 100,
+    rebound: (value('springRim', base) + value('velvetRim', base) - base) / 100,
+  };
+}

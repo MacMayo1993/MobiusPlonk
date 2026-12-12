@@ -21,6 +21,8 @@ export interface RelicDef {
   /** Brief callout popped above the vitrine frame when this Savant fires. */
   readonly callout?: string;
   readonly era?: string;
+  /** Physical value at base, I, II and PLONK. Upgrading these cards changes the path itself. */
+  readonly motion?: readonly [number, number, number, number];
 }
 
 /** Maximum Relic & Savant frames in the top-of-board Gallery Vitrine. */
@@ -364,9 +366,65 @@ export const RELICS = {
       'After all landings, double the highest-scoring PLONK once. Ties go to the first launched.',
     params: { factorMilli: 2000, plonkFactorMilli: 2250 },
   },
+  kickStart: {
+    name: 'Kickstart',
+    price: 5,
+    summary: 'Launch at 8× speed. Aim just off a peg’s centre for a hard sideways kick.',
+    params: {},
+    motion: [8, 9, 10, 12],
+  },
+  moonDust: {
+    name: 'Moon Dust',
+    price: 6,
+    summary: '35% less gravity on both faces. PLONKS drift farther between hits.',
+    params: {},
+    motion: [35, 40, 45, 50],
+  },
+  ironHeart: {
+    name: 'Iron Heart',
+    price: 5,
+    summary:
+      'Each solid hit adds 10% gravity to that PLONK. The fifth pays +20 PLONKS and stops the growth.',
+    params: { maxHits: 5, chips: 20 },
+    motion: [10, 12, 14, 16],
+  },
+  springRim: {
+    name: 'Spring Rim',
+    price: 7,
+    summary: 'Keep 80% of head-on speed after a peg hit, up from 62%.',
+    params: {},
+    motion: [80, 82, 84, 86],
+  },
+  velvetRim: {
+    name: 'Velvet Rim',
+    price: 5,
+    summary:
+      'Hard peg hits rebound at 38% instead of 62% and pay +8 PLONKS. Light taps bounce normally.',
+    params: { minImpact: 180, chips: 8 },
+    motion: [38, 34, 30, 24],
+  },
+  sidecar: {
+    name: 'Sidecar',
+    price: 8,
+    summary:
+      'First drop of each stage → launch an extra PLONK one lane toward the centre, on the same face.',
+    params: { extra: 1, plonkExtra: 2 },
+  },
 } as const satisfies Record<string, RelicDef>;
 
 export type RelicId = keyof typeof RELICS;
+
+export type MotionRelic = {
+  [Id in RelicId]: (typeof RELICS)[Id] extends { motion: readonly number[] } ? Id : never;
+}[RelicId];
+
+export function isMotionRelic(id: string): id is MotionRelic {
+  return Object.hasOwn(RELICS, id) && 'motion' in RELICS[id as RelicId];
+}
+
+export function motionValue(id: MotionRelic, rank = 0): number {
+  return RELICS[id].motion[rank] ?? RELICS[id].motion[0];
+}
 
 export type LedgerRelic = 'rowLedger' | 'columnLedger';
 export function isLedger(id: string | undefined): id is LedgerRelic {
@@ -393,6 +451,10 @@ export function fractalBlock(id: RelicId, rank = 0): string | undefined {
     case 'solarInversion':
     case 'ghostReel':
       return rank === 3 ? undefined : 'Requires max rank for a repeatable launch bonus';
+    case 'kickStart':
+    case 'moonDust':
+    case 'springRim':
+    case 'sidecar':
     case 'twinHopper':
     case 'extraToken':
     case 'steadyHand':

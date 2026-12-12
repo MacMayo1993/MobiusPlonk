@@ -1,5 +1,10 @@
 import {
   AIM,
+  stageOpener,
+  sidecarCount,
+  isMotionRelic,
+  motionText,
+  discPhysics,
   RELICS,
   buildPegs,
   chordEndpoints,
@@ -34,6 +39,8 @@ export function launchPreview(run: RunState, cab: Cabinet) {
     ghostX === undefined
       ? undefined
       : (ghostX - meterX(cab, 0)) / (meterX(cab, AIM.span) - meterX(cab, 0));
+  const opening = run.workshop || stageOpener(run);
+  const riders = has('sidecar') && opening ? sidecarCount(run.relicRanks?.sidecar) : 0;
   const critExtra =
     1 + (has('goldNotchMitosis') ? (run.relicRanks?.goldNotchMitosis === PLONK_RANK ? 2 : 1) : 0);
   return {
@@ -41,7 +48,8 @@ export function launchPreview(run: RunState, cab: Cabinet) {
     critExtra,
     hidden,
     relics,
-    extra: Number(has('solarInversion')) + Number(ghostX !== undefined),
+    riders,
+    extra: riders + Number(has('solarInversion')) + Number(ghostX !== undefined),
     ...(ghostAt === undefined ? {} : { ghostAt }),
   };
 }
@@ -53,7 +61,7 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
   const owned = run.relics.includes(id);
   const active = owned ? run : { ...run, relics: [...run.relics, id] };
   const index = active.relics.indexOf(id);
-  const { red, hidden, ghostAt } = launchPreview(active, cab);
+  const { red, hidden, ghostAt, riders, relics } = launchPreview(active, cab);
   const max = run.relicRanks?.[id] === PLONK_RANK;
   const face = red ? 'Red ↑ from below' : 'Blue ↓ from above';
   if (hidden.includes(index))
@@ -79,7 +87,27 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
     if (!card || hidden.includes(i) || fractalBlock(card, run.relicRanks?.[card])) return '';
     return RELICS[card].name + (detail ? ' · ' + RELICS[card].summary : '');
   };
+  if (isMotionRelic(id)) {
+    const stat = motionText(id, run.relicRanks?.[id]);
+    switch (id) {
+      case 'kickStart':
+        return stat + '. Aim beside the centre of a peg to reach the rail.';
+      case 'moonDust':
+        return stat + '. Try a Seam Magnet for longer sideways runs.';
+      case 'ironHeart':
+        return stat + '. Each new PLONK starts light, even after a split.';
+      case 'springRim':
+      case 'velvetRim': {
+        const net = Math.round(discPhysics(relics, run.relicRanks).rebound * 100);
+        return stat + '. With all rims fitted, keep ' + net + '% of head-on speed on hard hits.';
+      }
+    }
+  }
   switch (id) {
+    case 'sidecar':
+      return riders
+        ? face + ' · +' + riders + ' on this stage opener. Aim off-centre to cover adjacent lanes.'
+        : 'Ready again on the first drop of the next stage.';
     case 'rowLedger':
     case 'columnLedger': {
       const { every, maxHits } = RELICS[id].params;

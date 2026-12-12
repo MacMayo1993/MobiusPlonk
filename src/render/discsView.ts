@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { DISC_START, settle, formatMilli, type LedgerEvent, type Tally } from '../core/index.ts';
 import { formatBoardTotal } from './fx/popups.ts';
-import { type DiscId, type Cabinet, type Face } from '../core/index.ts';
+import { type DiscId, type RelicId, type Cabinet, type Face } from '../core/index.ts';
+import { createRelicTrim } from './relicTrim.ts';
 import { mintFaceCanvas } from './mintCoinArt.ts';
 import type { ChipFinish } from './finishes.ts';
 import { drawnDiscRadius, SLAB_Z, type CabinetFrame } from './coords.ts';
@@ -59,7 +60,7 @@ export type DiscFactory = (finish?: ChipFinish, airborne?: boolean) => THREE.Gro
  * is a real half-turn about the vertical axis. A Mint tier changes the bezel metal and the ring
  * inlaid in each face. Mint coins carry the same tier die on both sides.
  */
-export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFactory {
+export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame) {
   const r = frame.len(drawnDiscRadius(cabinet));
   const half = 0.03;
   const lip = HALF_DEPTH - FACE_RISE;
@@ -250,7 +251,9 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     }
     return material;
   };
-  return (finish, airborne) => {
+  const trimDie = createRelicTrim(r);
+  const flyingTrim = forFlight(trimDie.material);
+  const makeDisc: DiscFactory = (finish, airborne) => {
     const { cobalt, vermilion, bezel, rim: edge } = skinFor(finish);
     const coin = new THREE.Group();
     coin.add(shadowed(new THREE.Mesh(rimGeometry, edge)));
@@ -278,8 +281,16 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
         if (mesh instanceof THREE.Mesh) mesh.material = forFlight(mesh.material);
       }
     }
+    coin.add(new THREE.Mesh(trimDie.geometry, airborne ? flyingTrim : trimDie.material));
     return coin;
   };
+  return Object.assign(makeDisc, {
+    trimCanvas: trimDie.canvas,
+    setRelics(relics: readonly RelicId[]) {
+      trimDie.setRelics(relics);
+      flyingTrim.visible = trimDie.material.visible;
+    },
+  });
 }
 
 export interface DiscState {

@@ -19,7 +19,7 @@ import {
   edgeSockets,
   mirrorSocket,
   PARTS,
-  hasRankBonus,
+  isUpgradeableCard,
   RELICS,
   relicPurchaseBlock,
   isLedger,
@@ -99,7 +99,7 @@ export function runUpgradeChoices(cabinet: Cabinet, run: RunState): UpgradeChoic
     choices.push({ ability: part.part, pegId: part.pegId, rank: part.rank ?? 0, location });
   }
   for (const relic of run.relics) {
-    if (hasRankBonus(relic))
+    if (isUpgradeableCard(relic))
       choices.push({ ability: relic, rank: run.relicRanks?.[relic] ?? 0, location: 'Gallery' });
   }
   if (run.loadedDisc)

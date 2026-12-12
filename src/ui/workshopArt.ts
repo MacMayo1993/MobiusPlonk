@@ -746,6 +746,38 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
     compass(24, 24, 12, GOLD) +
     part('compoundPeg', 24, 24) +
     label(24, 42, '×1', VERMILION, 11),
+  kickStart: () =>
+    straight(7, 15, 24, 15, GOLD, 2.5) +
+    straight(4, 24, 17, 24, VERMILION, 3.5) +
+    straight(7, 33, 24, 33, GOLD, 2.5) +
+    peg(31, 24, 11, COBALT) +
+    `<path d="m27 17 8 7-8 7" stroke="${PAPER}" stroke-width="3" fill="none"/>`,
+  moonDust: () =>
+    compass(24, 24, 19, INK) +
+    `<path d="M28 8a16 16 0 1 0 10 24A17 17 0 0 1 28 8" fill="${COBALT}"/>` +
+    peg(31, 17, 5, GOLD) +
+    peg(24, 23, 2, VERMILION),
+  ironHeart: () =>
+    `<path d="M7 20 17 9h14l10 11-17 22z" fill="${VERMILION}" stroke="${INK}" stroke-width="1.6"/>` +
+    `<path d="m7 20 17 8 17-8M24 42V28" fill="none" stroke="${INK}" stroke-width="1.6"/>` +
+    peg(24, 18, 5, GOLD),
+  springRim: () =>
+    `<path d="M5 11 19 37 39 8M29 12l10-4-1 11" fill="none" stroke="${COBALT}" stroke-width="2.4"/>` +
+    straight(9, 41, 30, 41, INK, 2) +
+    peg(19, 30, 6, GOLD) +
+    peg(32, 18, 5, VERMILION),
+  velvetRim: () =>
+    `<path d="M5 16q1 23 19 23t19-23" stroke="${VERMILION}" stroke-width="5" fill="none"/>` +
+    `<path d="M24 4v12" stroke="${INK}" stroke-width="2" stroke-dasharray="3 2"/>` +
+    peg(24, 25, 9, COBALT) +
+    straight(13, 44, 35, 44, GOLD, 2),
+  sidecar: () =>
+    straight(15, 7, 15, 41, INK, 1.5) +
+    straight(36, 7, 36, 41, INK, 1.5) +
+    straight(15, 24, 36, 24, GOLD, 5) +
+    peg(15, 24, 11, COBALT) +
+    peg(36, 24, 7, GOLD) +
+    peg(36, 24, 3, COBALT),
   kingmaker: () =>
     `<path d="M7 12 L16 21 L24 6 L32 21 L41 12 L37 32 H11 Z" fill="${GOLD}" stroke="${INK}" stroke-width="1.6"/>` +
     peg(24, 24, 5, VERMILION) +

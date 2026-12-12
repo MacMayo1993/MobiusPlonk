@@ -11,6 +11,7 @@ import {
   EMPTY_BOARD,
   HAZARDS,
   isSavant,
+  isMotionRelic,
   mirrorSocket,
   PARTS,
   RELICS,
@@ -365,6 +366,7 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
       roundsCleared: 4,
     },
     (r) =>
+      isMotionRelic(id) ||
       (id === 'groundingStrap' && r.tracks.some((t) => t.groundedAt !== undefined)) ||
       (id === 'twinHopper' && r.tracks.length === 2) ||
       ['extraToken', 'gildedNotch', 'steadyHand', 'lodestone', 'heavyCoin'].includes(id) ||

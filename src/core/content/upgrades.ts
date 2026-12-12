@@ -1,5 +1,5 @@
 import { PARTS, type PartId } from './parts.ts';
-import { RELICS, type RelicId } from './relics.ts';
+import { RELICS, isMotionRelic, motionValue, type MotionRelic, type RelicId } from './relics.ts';
 import { DISCS, type DiscId } from './discs.ts';
 import { STAMPS, type StampId } from './stamps.ts';
 
@@ -21,7 +21,7 @@ export interface UpgradeTarget {
 }
 export function runUpgradeCost(ability: Ability, rank: number): number | undefined {
   if (Object.hasOwn(PARTS, ability)) return SHOP_UPGRADE_COSTS[rank];
-  if (Object.hasOwn(STAMPS, ability) || !hasRankBonus(ability)) return undefined;
+  if (Object.hasOwn(STAMPS, ability) || !isUpgradeableCard(ability)) return undefined;
   return CASH_COSTS[rank];
 }
 
@@ -161,12 +161,13 @@ export const CARD_BONUSES = {
   hinge: ['mult', 60, 'Hinge pays'],
   dittoMark: ['chips', 8, 'Ditto repeats a card'],
   colophon: ['mult', 100, 'Read last on a landing'],
+  sidecar: ['chips', 10, 'Sidecar PLONK launches'],
   heavyCoin: ['chips', 8, 'PLONK lands'],
   lodestone: ['chips', 8, 'PLONK lands'],
   returnTrip: ['mult', 150, 'Return Trip pays'],
   tallyStick: ['mult', 100, 'Tally Stick pays'],
 } as const satisfies Record<
-  Exclude<Ability, PartId | `savant${string}` | 'nonEuclidean'>,
+  Exclude<Ability, PartId | MotionRelic | `savant${string}` | 'nonEuclidean'>,
   readonly [Bonus, number, string]
 >;
 
@@ -183,6 +184,25 @@ export function discRadiusMilli(
 
 export function hasRankBonus(id: Ability): id is keyof typeof CARD_BONUSES {
   return Object.hasOwn(CARD_BONUSES, id);
+}
+export function isUpgradeableCard(id: Ability): boolean {
+  return isMotionRelic(id) || hasRankBonus(id);
+}
+
+export function motionText(id: MotionRelic, rank = 0): string {
+  const n = motionValue(id, rank);
+  switch (id) {
+    case 'kickStart':
+      return `${n}× launch speed`;
+    case 'moonDust':
+      return `${n}% less gravity`;
+    case 'ironHeart':
+      return `+${n}% gravity per solid hit (max +${n * RELICS.ironHeart.params.maxHits}%)`;
+    case 'springRim':
+      return `${n}% peg rebound`;
+    case 'velvetRim':
+      return `${n}% rebound on hard hits`;
+  }
 }
 export const CAPSTONES = {
   carbonCopy: 'Play the copied reward twice on landing.',
@@ -234,6 +254,7 @@ export const CAPSTONES = {
   hinge: 'Each payment also adds +0.30 mult.',
   dittoMark: 'Each repeat also adds +0.25 mult.',
   colophon: 'Each closing also multiplies mult by 1.15.',
+  sidecar: 'Launch two extra PLONKS on the first drop of each stage.',
   heavyCoin: 'PLONKS are 30% wider.',
   lodestone: 'The pull reaches half as far again.',
   returnTrip: 'Any even number of crossings pays.',
@@ -264,6 +285,10 @@ function stat(key: string, n: number): string {
   return `${n >= 0 ? '+' : ''}${milli ? (n / 1000).toFixed(2) : n} ${name}`;
 }
 export function upgradeText(id: Ability, rank: number): [string, string] {
+  if (isMotionRelic(id)) {
+    const next = rank < PLONK_RANK - 1 ? motionText(id, rank + 1) : '';
+    return [next, motionText(id, PLONK_RANK)];
+  }
   const gainUnits = rankStrength(rank + 1) - rankStrength(rank);
   if (Object.hasOwn(PART_TUNING, id)) {
     const [k, n, c, v] = PART_TUNING[id as PartId];
