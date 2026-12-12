@@ -222,7 +222,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   );
   const titleLine = el('div', 'leaf-line');
   const cash = el('strong', 'leaf-cash');
-  titleLine.append(el('h1', '', tutorialLettering('Avante Garde Carde Shoppe')), cash);
+  titleLine.append(el('h1', '', 'Avante Garde Carde Shöppe'), cash);
   const round = el('p', 'leaf-round');
   const brief = el('p', 'leaf-brief');
   head.append(imprint, titleLine, round, brief);
@@ -250,7 +250,34 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   });
   shop.note.before(more);
   const delivery = button('Trade free pack for Mint part', 'leaf-button', handlers.onDelivery);
+  const oddsButton = button('Odds', 'leaf-odds', () => {
+    const body = el('div', 'modal-body pack-chances');
+    body.append(
+      el(
+        'p',
+        '',
+        'Chances per card, rounded to the nearest percent. If a rarity runs out, its odds go to the remaining rarities.',
+      ),
+    );
+    for (const pack of model.packs) {
+      const section = el('section');
+      section.append(el('h3', '', pack.name + ' · Keep ' + pack.picks + ' of ' + pack.cards));
+      for (const odd of pack.odds) {
+        const row = el('div');
+        row.append(
+          el('i', 'leaf-gem gem-' + odd.rarity),
+          el('span', '', odd.label),
+          el('b', '', odd.percent + '%'),
+        );
+        section.append(row);
+      }
+      body.append(section);
+    }
+    modals.open({ title: 'Pack odds', body, className: 'modal-small' });
+  });
+  oddsButton.setAttribute('aria-label', 'View pack odds');
   packs.note.before(delivery);
+  packs.note.after(oddsButton);
 
   function offer(card: CardModel | null, take: () => void, keepLabel?: string): HTMLElement {
     if (!card) return el('span', 'leaf-offer is-sold', 'Sold');
@@ -321,8 +348,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     const wrapper = el('span', 'pack-wrapper');
     wrapper.append(packArt(pack.kind));
     const title = el('span', 'pack-title', tutorialLettering(PACK_LABEL[pack.kind]));
-    const keeps = el('span', 'pack-keeps', PACK_KEEPS[pack.kind]);
-    wrapper.append(title, keeps);
+    wrapper.append(title);
     const oddsRow = el('span', 'pack-odds');
     oddsRow.setAttribute('aria-hidden', 'true');
     for (const o of pack.odds) {
@@ -475,12 +501,14 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       brief.textContent = next.brief;
       cash.textContent = money(next.cash);
       cash.setAttribute('aria-label', 'Cash ' + money(next.cash));
-      packs.note.textContent = next.draftTaken
-        ? 'Free Peg Pack claimed'
-        : 'One free Peg Pack per visit';
+      packs.note.textContent = deliveryAvailable
+        ? 'Keep 1 of 3'
+        : next.draftTaken
+          ? 'Keep 1 of 3 · Free pack claimed'
+          : 'Keep 1 of 3 · One free Peg Pack';
       shop.note.textContent = [
         `Gallery ${next.ownedCards}/${next.gallerySlots}`,
-        next.risingPrices ? `Shelf +${money(ECONOMY.shelfMarkupPerPurchase)} per purchase` : '',
+        next.risingPrices ? `Prices rise ${money(ECONOMY.shelfMarkupPerPurchase)} per buy` : '',
         next.picksLeft === null ? '' : `${next.picksLeft} picks left`,
       ]
         .filter(Boolean)

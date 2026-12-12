@@ -89,6 +89,8 @@
   box-shadow: none;
 }
 .hud-score-track {
+  container-type: inline-size;
+  background: #f6eedac0;
   position: relative;
   flex: 1;
   min-width: 0;
@@ -106,7 +108,7 @@
 .hud-score-marker {
   position: absolute;
   inset-block: 0;
-  left: var(--fill, 0%);
+  left: 50%;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -115,18 +117,30 @@
   max-width: 100%;
   box-sizing: border-box;
   white-space: nowrap;
-  transform: translateX(calc(-1 * var(--fill, 0%)));
-  transition:
-    left 140ms ease-out,
-    transform 140ms ease-out;
+  transform: translateX(-50%);
 }
 .hud-score-total {
-  font: 700 1.1rem/1 var(--display);
+  font: 700 clamp(13px, 22cqw, 20px)/1 var(--display);
   font-variant-numeric: tabular-nums;
 }
 .hud-score-factors {
-  font: 600 0.63rem/1.2 var(--mono);
+  font: 650 clamp(9px, 11cqw, 13px)/1.05 var(--display);
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--chrome-ink-2);
+}
+.hud-score-change {
+  display: none;
+}
+/* A long equation would be clipped beside a six-digit target. Use the signed
+   change from the same tally on the very narrowest score tracks. */
+@container (width < 82px) {
+  .hud-score-factors {
+    display: none;
+  }
+  .hud-score-change:not([hidden]) {
+    display: block;
+    font: 600 11px/1.1 var(--display);
+  }
 }
 .hud-score-chips {
   color: #164570;
@@ -146,7 +160,7 @@
   line-height: 1;
 }
 .hud-score-goal small {
-  font: 600 0.62rem/1.2 var(--body);
+  font: 600 11.5px/1.2 var(--display);
 }
 .hud-score-goal b {
   font-size: 0.95rem;
@@ -313,15 +327,19 @@
 }
 #app .mint-action-label {
   color: var(--chrome-ink);
-  font-size: 0.95rem;
+  font-size: 14px;
+  line-height: 1;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
 }
 #app .mint-action-detail {
+  font-size: 12px;
+  flex: none;
   color: var(--chrome-ink-2);
 }
 #app .mint-action:disabled {
-  opacity: 0.6;
+  opacity: 0.85;
+  background: #e3dbc9;
 }
 
 /* Zoom: a small brass-framed label. */
@@ -430,7 +448,7 @@
   margin-left: clamp(0px, var(--launch-left, 0px), 100% - var(--launch-width, 100%));
 }
 #app .hud-drop-slot .meter.is-skip {
-  background: linear-gradient(rgb(40 40 45 / 0.61), rgb(26 23 22 / 0.75));
+  background: linear-gradient(#2c3440, #16202c);
 }
 #app .meter-label {
   color: var(--chrome-paper-2);
@@ -608,14 +626,15 @@
   animation: none;
 }
 
-/* The track is drawn thin, but its touch target is not: an invisible pad stretches the button
-   to at least 48px tall without changing how it looks. The combo lane below ignores the pointer. */
+/* Leave the top row alone, and let the 26px track take taps down to the gallery. */
+#app[data-screen='game'] #hud-top {
+  position: relative;
+  z-index: 3;
+}
 #app .hud-drop-slot .meter-hit {
   position: absolute;
-  inset: -11px -4px -13px;
-  border-radius: 14px;
+  inset: -5px -4px -19px;
 }
-
 .save-warning {
   position: fixed;
   z-index: 10000;
@@ -653,10 +672,12 @@
 }
 #app .hud-drop-slot .tally-source :is(.source-name, .source-text, .tally-receipt-btn) {
   color: #fff5de;
+  font: 600 14px/1 var(--display);
   text-shadow: 0 1px 2px #211b15;
 }
 #app .hud-drop-slot .tally-source .source-text {
   display: inline;
+  color: #ffe39e;
   flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -664,9 +685,14 @@
 #app .hud-drop-slot .meter.is-skip:has(> .tally-source:not([hidden])) .meter-prompt {
   position: absolute;
   right: 5%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  border-left: 1px solid #dfcdac70;
+  padding-left: 11px;
 }
 #app .hud-drop-slot > .tally-source.is-receipt:not([hidden]) {
-  inset: calc(100% + 5px) auto auto 50%;
+  inset: calc(100% + 19px) auto auto 50%;
   width: max-content;
   max-width: calc(100% - 6px);
   gap: 7px;
@@ -682,6 +708,147 @@
 #app .hud-bridge:has(.tally-source.is-receipt:not([hidden])) .combo-lane {
   visibility: hidden;
 }
+.peg-badge.behind-chip,
 .plonk-in-flight .peg-value:not(.is-struck) {
   visibility: hidden;
+}
+
+/* On tall phones use the space next to zoom. The compact label takes over if the
+   House needs the same corner, or if that corner would cover the catchers. */
+.stage-plate {
+  display: none;
+}
+#app[data-screen='game'][data-phase='aiming'] .hud-score-percent {
+  display: none;
+}
+#app .hud-score-goal .stage-short {
+  font-size: 12px;
+}
+@media (min-height: 680px) and (max-aspect-ratio: 1/2) {
+  #app[data-screen='game'][data-phase='aiming']:not(:has(.house-badge:not([hidden]))) {
+    .hud-score-percent {
+      display: block;
+    }
+    .stage-short {
+      display: none;
+    }
+    &:not(.is-stage-clear) .stage-plate {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      position: absolute;
+      z-index: 2;
+      left: 4px;
+      bottom: 4px;
+      max-width: calc(100% - 132px);
+      padding: 5px 8px;
+      pointer-events: none;
+      color: #fff6de;
+      background: #13191ce6;
+      border: 1px solid #cda8679c;
+      border-radius: 4px;
+      font: 600 14px/1.1 var(--display);
+      font-variant-numeric: lining-nums;
+    }
+  }
+}
+.stage-plate svg {
+  flex: none;
+  width: 36px;
+  height: 26px;
+  background: var(--chrome-paper);
+  border-radius: 3px;
+}
+.stage-plate svg * {
+  animation: none;
+  opacity: 1;
+  stroke-dashoffset: 0;
+  stroke-width: 5;
+}
+.stage-plate strong {
+  color: #f4ce86;
+  font-size: 13px;
+}
+.stage-rule:not([hidden]) {
+  display: block;
+  margin-top: 2px;
+}
+.stage-rule[data-state='warn'] {
+  color: #ffb59a;
+}
+.stage-rule[data-state='ok'] {
+  color: #b9ecba;
+}
+
+@media (max-width: 365px) {
+  #app[data-screen='game'][data-phase='aiming'] {
+    .hud-cash {
+      font-size: 14px;
+      padding-inline: 3px;
+    }
+    .speed-btn {
+      min-width: 36px;
+      padding-inline: 3px;
+    }
+    .hud-score-goal {
+      padding-inline: 3px;
+      min-width: 52px;
+    }
+    .hud-score-goal .stage-short {
+      font-size: 10.5px;
+      letter-spacing: 0;
+    }
+    .hud-drop-count {
+      font-size: 14px;
+      gap: 2px;
+    }
+    .hud-score-goal .goal-prefix {
+      display: none;
+    }
+    .hud-score-marker {
+      padding-inline: 1px;
+    }
+  }
+}
+
+/* Keep the settled cabinet still. Only live controls give way to the summary actions. */
+#app.is-stage-clear
+  :is(
+    .board-zoom,
+    .house-badge,
+    .stage-plate,
+    .hud-pause,
+    .speed-btn,
+    .hud-drops,
+    .meter,
+    .tally-receipt-btn
+  ) {
+  display: none;
+}
+#app.is-stage-clear .hud-bridge {
+  background: #f4e8d5;
+}
+#app.is-stage-clear .hud-bridge .hud-head {
+  display: flex;
+}
+#app.is-stage-clear .hud-score-total::after {
+  content: ' points';
+  font: 500 16px/1 var(--display);
+}
+#app.is-stage-clear .hud-drop-slot {
+  height: 26px;
+}
+#app.is-stage-clear .hud-drop-slot > .tally-source.is-receipt:not([hidden]) {
+  top: 0;
+  min-height: 0;
+  height: 26px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  pointer-events: none;
+}
+#app.is-stage-clear .hud-drop-slot .tally-source :is(.source-name, .source-text) {
+  color: #27231d;
+  text-shadow: none;
 }

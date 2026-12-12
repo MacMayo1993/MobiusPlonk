@@ -4,6 +4,8 @@ import {
   type Cabinet,
   type DropResult,
   type LedgerEvent,
+  type Side,
+  type Face,
 } from '../core/index.ts';
 import {
   fallsIn,
@@ -23,11 +25,44 @@ import type { DiscState, DiscsView } from './discsView.ts';
  */
 const DROP_STRIDE = RESOLUTION.maxLiveDiscs + 2;
 
+export interface RailTouch {
+  readonly tick: number;
+  readonly side: Side;
+  readonly y: number;
+  readonly face: Face;
+}
+
+/** A loop release can occur at a gate or on a crossing. Only the subsequent
+ * same-face bounces snap the chip to the rail inset and turn it back inwards.
+ * Read those samples once so fast playback cannot jump over a contact. */
+export function railRebounds(drop: DropResult, cabinet: Cabinet): RailTouch[] {
+  const touches: RailTouch[] = [];
+  const left = Math.fround(cabinet.railLeft + PHYSICS.seamInset);
+  const right = Math.fround(cabinet.railRight - PHYSICS.seamInset);
+  for (const event of drop.ledger) {
+    if (event.kind !== 'loopRelease') continue;
+    const track = drop.tracks.find((t) => t.discId === event.discId);
+    if (!track) continue;
+    const { xs, ys, startTick } = track;
+    for (let i = event.tick - startTick + 1; i < xs.length; i++) {
+      const x = xs[i]!;
+      if (x !== left && x !== right) continue;
+      // Ignore a cut to the opposite side, for instance a Wormhole exit.
+      if (Math.abs(xs[i - 1]! - x) > cabinet.discRadius * 2) continue;
+      const side = x === left ? 'left' : 'right';
+      if (i + 1 < xs.length && (side === 'left' ? xs[i + 1]! <= x : xs[i + 1]! >= x)) continue;
+      touches.push({ tick: startTick + i, side, y: ys[i]!, face: event.face });
+    }
+  }
+  return touches.sort((a, b) => a.tick - b.tick);
+}
+
 export interface PlaybackHandlers {
   /** Keep the final flight on screen until every chip finishes its catcher bounce. */
   readonly waitForLanding?: boolean;
   /** A ledger event, with disc ids already moved onto the ids this drop's discs are drawn as. */
   onEvent(event: LedgerEvent): void;
+  onRebound?(touch: RailTouch): void;
   onFinish(result: DropResult): void;
 }
 
@@ -63,6 +98,8 @@ export function createPlayback(
   let handlers: PlaybackHandlers | null = null;
   let playhead = 0;
   let nextEvent = 0;
+  let rebounds: RailTouch[] = [];
+  let nextRebound = 0;
   let finishTick = 0;
   let speed = 1;
   let lead: LeadIn | undefined;
@@ -99,6 +136,7 @@ export function createPlayback(
       }
     }
     tracks = [];
+    rebounds = [];
     draw(Infinity);
     const done = result;
     const h = handlers;
@@ -129,6 +167,8 @@ export function createPlayback(
       }
       drop++;
       nextEvent = 0;
+      nextRebound = 0;
+      rebounds = handlers.onRebound ? railRebounds(next, cabinet) : [];
       // Free-fall time for the distance, a little quickened so the drop never drags.
       // Only a drop with a top launch has a fall to show: an Antipode or Pendulum drop that
       // launches only from the bottom starts at once.
@@ -168,6 +208,11 @@ export function createPlayback(
       if (isRiding()) return;
       playhead += step;
       const riding = emitUntil(Math.floor(playhead));
+      // A ride can stop the playhead mid-frame. Never light a later bounce early or on Skip.
+      while (nextRebound < rebounds.length && rebounds[nextRebound]!.tick <= playhead) {
+        const rebound = rebounds[nextRebound++]!;
+        handlers?.onRebound?.(rebound);
+      }
       if (!riding && playhead >= finishTick) end(false);
       else draw();
     },

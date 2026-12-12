@@ -1,5 +1,7 @@
 import {
   HARD_CLOSING_COLUMNS,
+  STAGES,
+  type Stage,
   formatMilli,
   mulMilli,
   type RelicId,
@@ -7,6 +9,7 @@ import {
 } from '../core/index.ts';
 import { hasSavantProfile, itemArt, type SavantId } from './workshopArt.ts';
 import { button, compactScore, el, money, score } from './dom.ts';
+import { PROP_ONE_VIEWBOX, propOneFigure } from './propOne.ts';
 import { sourceChip, type SourceChip } from './receiptView.ts';
 
 export interface RuleBadge {
@@ -25,6 +28,7 @@ export interface RelicChip {
 export interface HudModel {
   /** The plate at the left: "R3" ("E2" in Endless, "WS" in the workshop) over "of 10". */
   readonly plate: string;
+  readonly stage?: Stage;
   readonly plateOf: string;
   /** The plate in words, for assistive technology: "Round 3 of 10". */
   readonly plateLabel: string;
@@ -107,19 +111,25 @@ const RELICS_SHOWN = 7;
  * the active rule and segmented quota meter; the moving round score and its live drop factors; the
  * relic tray; and a polite live region for announcements.
  */
-export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
+export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHandlers): Hud {
   const pause = button('', 'icon-btn hud-pause', () => handlers.onPause());
   pause.setAttribute('aria-label', 'Pause and menu');
   pause.innerHTML = '<span aria-hidden="true"></span><span aria-hidden="true"></span>';
-  const plateNo = el('span', 'hud-plate-no');
-  const plateLabel = el('span', 'sr-only');
-  plateNo.setAttribute('aria-hidden', 'true');
-  const plateRing = el('div', 'hud-ring');
-  plateRing.append(plateLabel, plateNo);
-
+  // The House owns the bottom corner when it has an action. The small label in
+  // the goal takes over then, and on screens too short for an extra line.
+  const plate = el('div', 'stage-plate');
+  const figure = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  figure.setAttribute('viewBox', PROP_ONE_VIEWBOX);
+  figure.setAttribute('aria-hidden', 'true');
+  const stageName = el('strong');
+  const badge = el('span', 'stage-rule');
+  const details = el('div');
+  details.append(stageName, badge);
+  plate.append(figure, details);
+  board.append(plate);
+  const compactStage = el('b', 'stage-short');
   const title = el('span', 'sr-only');
-  const badge = el('span', 'rule-badge');
-  badge.hidden = true;
+  let stageKey = '';
 
   // The score and live drop factors travel together. The goal stays at the end of the rail.
   const quotaText = el('span', 'hud-quota-text');
@@ -130,21 +140,24 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   const marker = el('span', 'hud-score-marker');
   const total = el('strong', 'hud-score-total');
   const factors = el('small', 'hud-score-factors');
+  const change = el('small', 'hud-score-change');
   const chips = el('span', 'hud-score-chips');
   const mult = el('span', 'hud-score-mult');
-  const bank = el('span');
+  const bank = el('span', 'hud-score-bank');
   factors.append(bank, chips, mult);
-  marker.append(total, factors);
+  marker.append(total, factors, change);
   quotaTrack.append(quotaFill, marker);
   const goal = el('span', 'hud-score-goal');
   const percent = el('b', 'hud-score-percent');
   const target = el('small');
-  goal.append(percent, target);
+  const goalNumber = el('span');
+  target.append(el('span', 'goal-prefix', 'Goal '), goalNumber);
+  goal.append(percent, compactStage, target);
   quotaText.append(quotaTrack, goal);
   const cash = el('span', 'hud-stat hud-cash');
 
   const left = el('div', 'hud-left');
-  left.append(pause, plateRing, title, quotaText, cash, badge);
+  left.append(pause, title, quotaText, cash);
 
   const drops = el('span', 'hud-stat hud-drops');
   const pips = el('span', 'pips');
@@ -366,7 +379,11 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
   };
 
   const updateCounters: Hud['updateCounters'] = (model) => {
-    if (model.cash !== lastCash) cash.textContent = money(model.cash);
+    if (model.cash !== lastCash) {
+      cash.textContent =
+        model.cash >= 10000 ? '$' + (model.cash / 1000).toFixed(1) + 'k' : money(model.cash);
+      cash.title = money(model.cash);
+    }
     if (lastCash >= 0 && model.cash > lastCash) accent(cash, 'bump', 240);
     lastCash = model.cash;
     const { tally, roundScore: value } = model;
@@ -380,6 +397,12 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       if (bank.textContent !== bankText) bank.textContent = bankText;
       if (chips.textContent !== chipsText) chips.textContent = chipsText;
       if (mult.textContent !== multText) mult.textContent = multText;
+    }
+    change.hidden = factors.hidden;
+    if (live) {
+      const delta = value - model.bankedScore;
+      const text = (delta > 0 ? '+' : '') + compactScore(delta);
+      if (change.textContent !== text) change.textContent = text;
     }
     if (value !== lastScore) {
       lastScore = value;
@@ -471,11 +494,18 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
         if (closing.textContent !== text) closing.textContent = text;
         closing.classList.toggle('is-lit', columns.length >= HARD_CLOSING_COLUMNS);
       }
-      plateNo.textContent = model.plate;
-      plateRing.classList.toggle('is-staged', model.plate.includes('.'));
-      plateRing.title = model.plateLabel;
-      plateLabel.textContent = model.plateLabel;
-      title.textContent = model.title;
+      if (stageKey !== model.plate) {
+        stageKey = model.plate;
+        const round = model.plate.split('.')[0]!;
+        const name = model.stage ? STAGES[model.stage].name : '';
+        figure.innerHTML = model.stage ? propOneFigure(model.stage) : '';
+        figure.style.display = model.stage ? '' : 'none';
+        const prefix = round.startsWith('E') ? 'Endless ' : 'Round ';
+        stageName.textContent = prefix + round.slice(1) + (name ? ' · ' + name : '');
+        compactStage.textContent = name ? round + ' · ' + name : round;
+        compactStage.title = model.plateLabel;
+        title.textContent = model.plateLabel + ' · ' + model.title;
+      }
       badge.hidden = model.rule === null;
       if (model.rule) {
         badge.textContent = model.rule.label;
@@ -486,7 +516,7 @@ export function mountHud(top: HTMLElement, handlers: HudHandlers): Hud {
       if (model.quota !== quota) {
         quota = model.quota;
         lastScore = NaN;
-        target.textContent = `Goal ${compactScore(quota)}`;
+        goalNumber.textContent = compactScore(quota);
         quotaText.setAttribute('aria-valuemax', String(quota));
       }
       quotaText.setAttribute(

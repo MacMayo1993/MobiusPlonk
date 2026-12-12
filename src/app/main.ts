@@ -536,6 +536,7 @@ function main(): void {
   const stage = createStage(document.getElementById('stage')!, {
     isPaused: () => paused && !tutDemo,
     afterRender(camera, width, height) {
+      view.protectChips(camera, width, height, discs);
       if (!instruments.overlay.hidden) projectGlass(instruments.overlay, camera, width, height);
       if (resultPage) projectPage(resultPage, camera, width, height);
       if (shopPage) projectPage(shopPage, camera, width, height);
@@ -797,7 +798,7 @@ function main(): void {
       body: relicListBody(relics, openVitrineCard),
     });
 
-  const hud = mountHud(document.getElementById('hud-top')!, {
+  const hud = mountHud(document.getElementById('hud-top')!, board, {
     onPause: () => openPause(),
     onToggleSpeed: cycleSpeed,
     onRelic: (relic) =>
@@ -1549,7 +1550,9 @@ function main(): void {
         waitForLanding:
           result.outcome === 'stage' || result.outcome === 'cleared' || result.outcome === 'won',
         onEvent,
+        onRebound: (touch) => view.markRail(touch.side, touch.y, touch.face),
         onFinish: (done) => {
+          view.clearRailMarks();
           // Cut short by leaving the screen: the drop is already committed, just stop playing.
           playing = 'none';
           // Discard the final batch of live cues before the receipt takes over (also on Skip).
@@ -1625,7 +1628,7 @@ function main(): void {
     after: RunState,
     points: number,
     outcome: LaunchOutcome,
-    verdict: string | undefined,
+    onReceipt: () => void,
   ): Promise<void> {
     const nextGoal = outcome === 'stage' ? roundIntroFor(after) : null;
     const heading = cleared.stage
@@ -1649,15 +1652,19 @@ function main(): void {
           if (contributions)
             modals.open({ title: 'Scoring contributions', body: contributionsBody(contributions) });
         },
-        verdict,
+        onReceipt,
       );
+      app.classList.add('is-stage-clear');
       const modal = modals.open({
-        title: heading,
+        title: heading + ' · ' + score(points) + ' points',
         body: page,
         fullPage: true,
         dismissable: false,
         className: 'stage-summary-overlay',
-        onClose: resolve,
+        onClose: () => {
+          app.classList.remove('is-stage-clear');
+          resolve();
+        },
       });
     });
   }
@@ -1699,8 +1706,6 @@ function main(): void {
           .filter(Boolean)
           .join(' · ') || lineText(headline)
       : '';
-    const settlementNote =
-      (verdict || mirror) && headline ? headline.source.label + ' ' + headlineText : undefined;
     openLastReceipt = () => {
       sound.cue('flip');
       modals.open({
@@ -1756,7 +1761,7 @@ function main(): void {
       };
       render();
       sound.cue(outcome === 'won' ? 'win' : 'clear');
-      await showRoundClear(cleared, after, points, outcome, settlementNote);
+      await showRoundClear(cleared, after, points, outcome, openLastReceipt);
       if (token !== generation) return;
       busy = false;
       playback.clearResting();
