@@ -40,7 +40,7 @@ import {
 import { PACKS, PAID_PACKS, type PaidPackKind } from '../content/packs.ts';
 import { STAMPS } from '../content/stamps.ts';
 import type { DropResult } from '../events.ts';
-import { defaultFacing, FACING_NAMES, turnFacing } from '../facing.ts';
+import { defaultFacing, FACING_NAMES, turnFacing, isFacing, type Facing } from '../facing.ts';
 import { applyRoundPayout } from '../scoring.ts';
 import { deriveSeed } from '../rng.ts';
 import { keepArrangement, reorderGallery } from '../rules/gallery.ts';
@@ -100,12 +100,15 @@ export type Command =
       readonly ledgerAxis?: 'row' | 'column';
       readonly index: number;
     }
-  | { readonly type: 'place'; readonly pegId: number }
+  | { readonly type: 'place'; readonly pegId: number; readonly facing?: Facing }
   /** Turn a Vane Magnet 45° clockwise: free, between drops or in the workshop. */
   | { readonly type: 'turnMagnet'; readonly pegId: number }
   | { readonly type: 'cancelPlacement' }
   | { readonly type: 'stampCard'; readonly relic: RelicId }
   | { readonly type: 'sellRelic'; readonly relic: RelicId }
+  /** Optional choices for owned movement cards between drops. */
+  | { readonly type: 'launchEnd'; readonly top: boolean }
+  | { readonly type: 'setChord'; readonly pair: readonly [number, number] }
   /**
    * Move the card in frame `from` to frame `to` (0 = leftmost); the cards between slide over.
    * Free, between drops and in the workshop, and never an undo step.
@@ -266,6 +269,8 @@ function launch(state: RunState, stop: number): StepResult {
     placements: placementMap(state.placements.filter((p) => !plan.taken.includes(p.pegId))),
     facing: facingMap(state.placements),
     hazards: hazardMap(state.hazards),
+    ...(state.launchTop && { launchTop: true }),
+    ...(state.chord && { chord: state.chord }),
     relics: state.relics,
     roundRule: info.rule,
     boss: info.boss,
@@ -474,14 +479,22 @@ export function editInstalledPeg<T extends Placement>(
   return { placements: next.sort((a, b) => a.pegId - b.pegId), from, to };
 }
 
-function place(state: RunState, target: number | RelicId): StepResult {
+function place(state: RunState, target: number | RelicId, orientation?: Facing): StepResult {
+  if (orientation !== undefined && !isFacing(orientation))
+    return reject(state, 'Choose a valid direction');
   const workshop = state.workshop;
   const pending = workshop?.pending;
   if (state.phase !== 'placing' || !workshop || !pending) return reject(state, 'Nothing to place');
   const cabinet = cabinetOf(state);
   if (pending.source === 'stamp') {
     if (typeof target === 'string') {
-      const blocked = cardStampBlock(state.relics, state.cardStamps, target, pending.stamp);
+      const blocked = cardStampBlock(
+        state.relics,
+        state.cardStamps,
+        target,
+        pending.stamp,
+        state.relicRanks?.[target],
+      );
       if (blocked) return reject(state, blocked);
     } else {
       if (pending.stamp === 'nonEuclidean')
@@ -496,11 +509,9 @@ function place(state: RunState, target: number | RelicId): StepResult {
       pending.shopIndex !== undefined && workshop.shopOffers
         ? workshop.shopOffers.map((o, i) => (i === pending.shopIndex ? null : o))
         : workshop.shopOffers;
-    const nextMemory = bumpPartMemory(
-      state.placements,
-      state.boardMemory ?? EMPTY_BOARD,
-      'monolith',
-    );
+    const memory = state.boardMemory ?? EMPTY_BOARD;
+    const nextMemory =
+      typeof target === 'number' ? bumpPartMemory(state.placements, memory, 'monolith') : memory;
     return {
       state: {
         ...state,
@@ -549,7 +560,8 @@ function place(state: RunState, target: number | RelicId): StepResult {
   const pegs = buildPegs(cabinet);
   for (const id of sockets) {
     map.set(id, pending.part);
-    if (pending.part === 'vaneMagnet') facing.set(id, defaultFacing(cabinet, pegs[id]!));
+    if (pending.part === 'vaneMagnet')
+      facing.set(id, orientation ?? defaultFacing(cabinet, pegs[id]!));
   }
   // If this shop part carries a pre-attached stamp, strike it onto the peg(s).
   let nextStamps = state.stamps;
@@ -808,7 +820,10 @@ function applyCommand(state: RunState, command: Command): StepResult {
       if (!stamp) return reject(state, 'No such motif');
       if (
         stamp === 'nonEuclidean' &&
-        !state.relics.some((id) => !cardStampBlock(state.relics, state.cardStamps, id, stamp))
+        !state.relics.some(
+          (id) =>
+            !cardStampBlock(state.relics, state.cardStamps, id, stamp, state.relicRanks?.[id]),
+        )
       )
         return reject(state, 'Needs an eligible card');
       const price = STAMPS[stamp].price;
@@ -906,7 +921,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
       };
     }
     case 'place':
-      return place(state, command.pegId);
+      return place(state, command.pegId, command.facing);
     case 'turnMagnet':
       return turnMagnet(state, command.pegId);
     case 'cancelPlacement': {
@@ -933,6 +948,25 @@ function applyCommand(state: RunState, command: Command): StepResult {
           workshop: { ...workshop, undo: [...workshop.undo, snapshot(state, workshop)] },
         },
       };
+    }
+    case 'launchEnd':
+    case 'setChord': {
+      if (!['aiming', 'workshop'].includes(state.phase))
+        return reject(state, 'Adjust the frame between drops');
+      if (command.type === 'launchEnd') {
+        if (!state.relics.includes('antipodeLauncher') || typeof command.top !== 'boolean')
+          return reject(state, 'Choose an owned launcher');
+        return { state: { ...state, launchTop: command.top } };
+      }
+      const [a, b] = command.pair,
+        pegs = buildPegs(cabinetOf(state));
+      if (
+        !state.relics.includes('euclidsChord') ||
+        a === b ||
+        ![a, b].every((p) => Number.isInteger(p) && pegs[p])
+      )
+        return reject(state, 'Choose two different portal pegs');
+      return { state: { ...state, chord: [a, b] } };
     }
     case 'reorderGallery': {
       if (state.phase !== 'workshop' && state.phase !== 'placing' && state.phase !== 'aiming')

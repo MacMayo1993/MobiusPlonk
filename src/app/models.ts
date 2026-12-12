@@ -1,4 +1,7 @@
-import { visitorFor, VISITORS } from '../core/index.ts';
+import { diagramFor } from '../ui/cardDiagram.ts';
+import { galleryGuide } from './cardGuide.ts';
+import { pegGuide } from './pegGuide.ts';
+import { visitorFor, VISITORS, type DropResult } from '../core/index.ts';
 import {
   BOSSES,
   CATCHER_RULES,
@@ -546,7 +549,30 @@ export function workshopModel(
   run: RunState,
   placements: ReadonlyMap<number, PartId>,
   selected: number | null,
+  last?: DropResult,
 ): WorkshopModel {
+  const explain = (card: CardModel): CardModel => {
+    if (card.kind === 'part') return { ...card, guide: pegGuide(card.id as PartId, run, last) };
+    if (card.kind === 'relic') {
+      const id = card.id as RelicId;
+      const diagram = diagramFor(id, cabinet, run, last);
+      return { ...card, guide: galleryGuide(id, cabinet, run, last), ...(diagram && { diagram }) };
+    }
+    if (card.id === 'fractal') {
+      const eligible = run.relics
+        .filter(
+          (id) => !cardStampBlock(run.relics, run.cardStamps, id, 'fractal', run.relicRanks?.[id]),
+        )
+        .map((id) => RELICS[id].name);
+      return {
+        ...card,
+        guide: eligible.length
+          ? 'Eligible gallery cards · ' + eligible.join(', ')
+          : 'No eligible gallery card. You can still stamp a peg.',
+      };
+    }
+    return card;
+  };
   const w = run.workshop!;
   const next = roundInfo(w.nextRound, run.seed);
   const visitor = visitorFor(run.seed, w.nextRound);
@@ -563,7 +589,10 @@ export function workshopModel(
       run.cash,
       busyNote ??
         (id === 'nonEuclidean' &&
-        !run.relics.some((relic) => !cardStampBlock(run.relics, run.cardStamps, relic, id))
+        !run.relics.some(
+          (relic) =>
+            !cardStampBlock(run.relics, run.cardStamps, relic, id, run.relicRanks?.[relic]),
+        )
           ? 'Needs an eligible card'
           : undefined),
       price,
@@ -648,7 +677,11 @@ export function workshopModel(
     packs: packModels(run, shopping),
     openPack:
       openKind && opened
-        ? { kind: openKind, name: PACKS[openKind].name, cards: opened.cards.map(packCard) }
+        ? {
+            kind: openKind,
+            name: PACKS[openKind].name,
+            cards: opened.cards.map(packCard).map(explain),
+          }
         : null,
     ownedCards: run.relics.length,
     gallerySlots: galleryCapacity(run.cardStamps),
@@ -665,9 +698,9 @@ export function workshopModel(
       .join(' · '),
     pay: w.pay,
     cash: run.cash,
-    draft,
+    draft: draft.map(explain),
     draftTaken: w.draftTaken,
-    shop,
+    shop: shop.map((card) => (card ? explain(card) : null)),
     rerollCost,
     // Purchases are uncapped for now (design log 2026-12-09).
     picksLeft: null,

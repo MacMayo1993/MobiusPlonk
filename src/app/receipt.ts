@@ -21,6 +21,7 @@ import {
   splitStampReward,
   STAMPS,
   START_TALLY,
+  payoutProduct,
   type AppliedDrop,
   type DropResult,
   type LedgerEvent,
@@ -101,6 +102,52 @@ export function sharesOf(
   partAt: (pegId: number) => PartId | undefined,
 ): Share[] {
   if (!('ops' in event)) return [];
+  const shares = baseShares(event, partAt);
+  if (!event.credits?.length) return shares;
+  // Keep the embedded bonus at the original index. Fractal's second half still belongs to the stamp.
+  const split: Share[] = [];
+  let offset = 0;
+  for (const share of shares) {
+    let start = 0,
+      emitted = false;
+    const append = (ops: readonly ScoreOp[]) => {
+      if (!ops.length && (emitted || !share.cash)) return;
+      split.push({
+        ...share,
+        ops,
+        cash: emitted ? 0 : share.cash,
+        ...(emitted && { continuation: true }),
+      });
+      emitted = true;
+    };
+    for (const c of event.credits) {
+      const i = c.index - offset;
+      if (i < 0 || i >= share.ops.length) continue;
+      const op = share.ops[i]!,
+        own = share.ops.slice(start, i);
+      if (op.kind === 'addChips' && c.op.kind === 'addChips' && op.chips !== c.op.chips)
+        own.push({ kind: 'addChips', chips: op.chips - c.op.chips });
+      if (op.kind === 'addMult' && c.op.kind === 'addMult' && op.milli !== c.op.milli)
+        own.push({ kind: 'addMult', milli: op.milli - c.op.milli });
+      append(own);
+      split.push({
+        source: { id: 'relic:' + c.relic, label: RELICS[c.relic].name, colour: '#c19f66' },
+        ops: [c.op],
+        slot: c.slot,
+        read: c.read,
+        cash: 0,
+      });
+      start = i + 1;
+    }
+    append(share.ops.slice(start));
+    offset += share.ops.length;
+  }
+  return split;
+}
+function baseShares(
+  event: Extract<LedgerEvent, { ops: readonly ScoreOp[] }>,
+  partAt: (pegId: number) => PartId | undefined,
+): Share[] {
   const { ops, cash } = event;
   switch (event.kind) {
     case 'verdict':
@@ -170,8 +217,12 @@ export function sharesOf(
       ];
     case 'cross': {
       // The crossing carries the disc design for playback. Its reward comes from the seam.
-      const source = event.bankShot ? partSource('bankShot') : SEAM;
-      return [{ source, ops, cash }];
+      if (event.bankShot)
+        return [
+          { source: partSource('bankShot'), ops: ops.slice(0, 1), cash: 0 },
+          { source: SEAM, ops: ops.slice(1), cash },
+        ];
+      return [{ source: SEAM, ops, cash }];
     }
     case 'upgrade':
       return [
@@ -199,9 +250,7 @@ export function sharesOf(
           },
           ops,
           cash,
-          ...(event.relic === 'lookingGlass' &&
-            !event.cardStamp &&
-            event.after.mirrorFactor && { payoutFactor: event.after.mirrorFactor }),
+          ...(event.payoutFactor && { payoutFactor: event.payoutFactor }),
           ...(event.slot !== undefined && { slot: event.slot }),
           ...(event.read !== undefined && { read: event.read }),
         },
@@ -297,13 +346,16 @@ export function dropReceipt(
   applied?: AppliedDrop,
 ): Receipt {
   const sequence: Share[] = drop.ledger.flatMap((event) => sharesOf(event, partAt));
-  const mirror = drop.finalTally.mirrorFactor;
 
   const payoutOf = (skip: string): number => {
     let tally = START_TALLY;
-    for (const share of sequence) if (share.source.id !== skip) tally = applyOps(tally, share.ops);
-    const projected =
-      mirror && skip !== 'relic:lookingGlass' ? { ...tally, mirrorFactor: mirror } : tally;
+    let factor = MILLI;
+    for (const share of sequence)
+      if (share.source.id !== skip) {
+        tally = applyOps(tally, share.ops);
+        if (share.payoutFactor) factor = payoutProduct(factor, share.payoutFactor);
+      }
+    const projected = factor !== MILLI ? { ...tally, mirrorFactor: factor } : tally;
     const payout = settle(projected, drop.settlement.taxMilli).payout;
     return applied
       ? Math.max(0, applied.before + (negativeLaunch ? -payout : payout)) - applied.before
@@ -340,7 +392,9 @@ export function dropReceipt(
       factorMilli,
       cash: line.cash + share.cash,
       ...(reads && { gallery: reads }),
-      ...(share.payoutFactor && { payoutFactor: share.payoutFactor }),
+      ...(share.payoutFactor && {
+        payoutFactor: mulMilli(line.payoutFactor ?? MILLI, share.payoutFactor),
+      }),
     });
   }
   for (const event of drop.ledger) {

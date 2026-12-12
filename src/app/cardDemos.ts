@@ -1,5 +1,10 @@
 import {
   buildPegs,
+  discsForDrop,
+  dropsForRound,
+  startContract,
+  meterFor,
+  AIM,
   CARD_STAMP_EFFECT,
   chuteX,
   DISCS,
@@ -234,6 +239,8 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
   let memory = EMPTY_BOARD;
   let backdrop = isSavant(id) ? 9 : 4;
 
+  const stage = { ...startContract(11), relics, dropsLeft: 1 };
+  if (id === 'twinHopper') discs = discsForDrop(stage);
   if (id === 'rowLedger' || id === 'columnLedger') {
     const hits = Object.fromEntries(
       pegs.map((peg) => [
@@ -283,14 +290,17 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
     crit = true;
     discs = 2;
   } else if (id === 'lookingGlass') {
-    memory = { ...EMPTY_BOARD, lastSlab: 2 };
+    // Seed the target from a deterministic rehearsal so the example always lands on it.
+    const landing = simulateDrop({ cabinet: STARTER_CABINET, placements, x, seed: 11 }).memory
+      .lastSlab!;
+    memory = { ...EMPTY_BOARD, lastSlab: 2 * STARTER_CABINET.bins.length - 1 - landing };
   } else if (id === 'fullHouse') {
     memory = { ...EMPTY_BOARD, lit: [0, 1, 2] };
   } else if (id === 'ghostReel') {
     memory = { ...EMPTY_BOARD, lastLaunchX: chuteX(STARTER_CABINET, 1) };
     x = chuteX(STARTER_CABINET, 4);
   } else if (id === 'pendulumDrop') {
-    memory = { ...EMPTY_BOARD, dropParity: 1 };
+    memory = { ...EMPTY_BOARD, dropParity: 1, lastSlab: 1 };
   } else if (id === 'savantMagritte' || id === 'savantMobius' || id === 'savantEuclid') {
     placements.set(pegAt(1, 0), 'seamMagnet');
     placements.set(pegAt(2, 1), 'furnace');
@@ -328,11 +338,20 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
       discs,
       crit,
       memory,
+      lastDrop: id === 'twinHopper',
       ...(id === 'savantGalton' ? { galtonRound: { centerChips: 3, pointsToClear: 500 } } : {}),
       roundsCleared: 4,
     },
     (r) =>
-      hasEvent(r, (e) => e.kind === 'relic' && e.relic === id) ||
+      (id === 'groundingStrap' && r.tracks.some((t) => t.groundedAt !== undefined)) ||
+      (id === 'twinHopper' && r.tracks.length === 2) ||
+      ['extraToken', 'gildedNotch', 'steadyHand', 'lodestone', 'heavyCoin'].includes(id) ||
+      hasEvent(
+        r,
+        (e) =>
+          (e.kind === 'relic' && e.relic === id) ||
+          ('credits' in e && !!e.credits?.some((c) => c.relic === id)),
+      ) ||
       ((id === 'rowLedger' || id === 'columnLedger') &&
         hasEvent(r, (e) => e.kind === 'contact' && !e.passed && e.ops.length > 1)) ||
       (id === 'savantMagritte' && r.tracks.length >= 2) ||
@@ -340,10 +359,20 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
       (id === 'savantGalton' && r.tracks.length >= 3),
   );
 
+  let subtitle: string = def.summary;
+  if (id === 'extraToken')
+    subtitle +=
+      ' Opening stage · ' + dropsForRound([], 1) + ' → ' + dropsForRound(relics, 1) + ' drops.';
+  if (id === 'steadyHand')
+    subtitle += ' Sweep · ' + AIM.sweepMs + ' → ' + meterFor(stage).sweepMs + ' ms.';
+  if (id === 'gildedNotch') {
+    const zone = meterFor(stage).zones.find((z) => z.kind === 'crit')!;
+    subtitle += ' Gold · ' + AIM.critWidth + ' → ' + (zone.to - zone.from) + ' units.';
+  }
   return {
     key: `relic:${id}`,
     title: def.name,
-    subtitle: def.summary,
+    subtitle,
     backdrop,
     placements,
     stamps,
@@ -372,9 +401,13 @@ function buildDiscDemo(id: DiscId): LiveDemoScene {
       roundsCleared: 2,
     },
     (r) =>
-      (id === 'seamTwin' && r.tracks.length >= 2) ||
-      (id === 'switchback' && r.stats.physicalCrossings > 0) ||
-      hasEvent(r, (e) => e.kind === 'contact' && e.ops.length > 0),
+      id === 'deadeye'
+        ? hasEvent(r, (e) => e.kind === 'bin' && e.discBonus === 'deadeye')
+        : id === 'seamTwin'
+          ? r.tracks.length >= 2
+          : id === 'switchback'
+            ? r.stats.physicalCrossings > 0
+            : hasEvent(r, (e) => e.kind === 'contact' && e.ops.length > 0),
   );
 
   return {

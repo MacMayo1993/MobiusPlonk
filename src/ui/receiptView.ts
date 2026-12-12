@@ -21,6 +21,7 @@ export interface ReceiptRow extends SourceChip {
 
 export interface ReceiptModel {
   readonly rows: readonly ReceiptRow[];
+  readonly activity?: readonly string[];
   readonly chips: number;
   /** "2.45" */
   readonly mult: string;
@@ -99,11 +100,14 @@ export function receiptBody(model: ReceiptModel): HTMLElement {
     ),
     heading,
     list,
+    ...(model.activity?.length
+      ? [el('h3', '', 'Card activity'), ...model.activity.map((s) => el('p', 'card-insight', s))]
+      : []),
     button('Download scoring trace', 'btn', model.downloadTrace),
     el(
       'p',
       'receipt-note',
-      'Chip creation and Polish list their triggers. Gallery cards read rightward on blue and leftward on red.',
+      'Chip creation is listed separately from points. Gallery cards read rightward on blue and leftward on red.',
     ),
   );
   return body;

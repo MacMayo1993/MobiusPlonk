@@ -203,6 +203,7 @@ function quantile(values, p) {
   return a[lo] + (a[Math.ceil(i)] - a[lo]) * (i - lo);
 }
 function aggregate(rows) {
+  const ratios = rows.filter((r) => r.baseline > 0).map((r) => r.d / r.baseline);
   const d = rows.map((r) => r.d),
     n = rows.length;
   return {
@@ -211,6 +212,7 @@ function aggregate(rows) {
     down: d.filter((x) => x < 0).length,
     p10: quantile(d, 0.1),
     median: quantile(d, 0.5),
+    ...(ratios.length ? { medianLift: quantile(ratios, 0.5) } : {}),
     p90: quantile(d, 0.9),
     cashMean: rows.reduce((a, r) => a + r.c, 0) / n,
     route: rows.filter((r) => r.route).length,
@@ -220,15 +222,100 @@ function aggregate(rows) {
     loseClear: rows.filter((r) => r.win < 0).length,
   };
 }
+/** A partial board with support for multi-chip effects. */
+function mixedPegs() {
+  return pegs
+    .filter((p) => p.id % 6 === p.row % 6)
+    .map((p, i) => ({ pegId: p.id, part: denseParts[i % denseParts.length] }));
+}
+
+function mixedFixture(seed) {
+  const placements = mixedPegs(),
+    relics = ['solarInversion', host];
+  let run = {
+    ...startContract(seed),
+    placements,
+    relics,
+    round: 6,
+    roundsCleared: 5,
+    stage: 2,
+    cash: 14,
+    hazards: plantHazards(seed, 6, cabinet, placements, bossFor(seed, 6)),
+    dropsLeft: dropsForRound(relics, 2),
+  };
+  const prior = seed % run.dropsLeft;
+  for (let i = 0; i < prior; i++) {
+    const played = launch(run, auditAim(run));
+    run = {
+      ...run,
+      dropIndex: i + 1,
+      dropsLeft: run.dropsLeft - 1,
+      boardMemory: played.drop.memory,
+    };
+  }
+  return run;
+}
+
+/** Paired three-stage runs. Keep the planned stops independent of a card's meter effects. */
+function roundScreen(round, count, first) {
+  const rows = cards
+    .filter((c) => ['gallery', 'peg'].includes(c.type))
+    .map((item) => ({ item, control: 0, clears: 0, saved: 0, lost: 0 }));
+  function clears(run) {
+    while (run.phase === 'aiming') run = launch(run, auditAim({ ...run, relics: [] })).state;
+    return run.phase === 'workshop';
+  }
+  for (let seed = first; seed < first + count; seed++) {
+    const initial = startContract(seed),
+      placements = round === 3 ? initial.placements : mixedPegs();
+    const hazards = plantHazards(seed, round, cabinet, placements);
+    const cache = new Map();
+    for (const row of rows) {
+      const support =
+        round === 3 ? [] : [host, 'solarInversion'].filter((id) => id !== row.item.id);
+      const key = support.join(',');
+      if (!cache.has(key)) {
+        const base = {
+          ...initial,
+          round,
+          stage: 1,
+          roundsCleared: round - 1,
+          placements,
+          hazards,
+          relics: support,
+          cash: 14,
+        };
+        const sample = launch(base, auditAim({ ...base, relics: [] }));
+        cache.set(key, { base, order: anchors(base, sample.drop), control: clears(base) });
+      }
+      const { base, order, control } = cache.get(key);
+      const trial = configure(row.item, base, order, 'starter')(0);
+      const success = clears({ ...trial, dropsLeft: dropsForRound(trial.relics, 1) });
+      row.clears += Number(success);
+      row.control += Number(control);
+      row.saved += Number(success && !control);
+      row.lost += Number(control && !success);
+    }
+  }
+  return {
+    version: RULES_VERSION,
+    round,
+    first,
+    count,
+    rows: rows.map(({ item, ...result }) => ({ id: item.id, ...result })),
+  };
+}
+
 function screen(mode, count, first) {
   const rows = cards.map((item) => ({ item, stock: [], rank: [] }));
   for (let seed = first; seed < first + count; seed++) {
-    const common = fixture(seed, mode),
+    const common = mode === 'mixed' ? mixedFixture(seed) : fixture(seed, mode),
       at = auditAim(common),
       cache = new Map();
     for (const { item, stock, rank } of rows) {
-      // Avoid duplicate ownership in the removal control. Only these three cards use substitutes.
+      // Replace a card already in the comparison build to avoid duplicate ownership.
       const replace = {
+        solarInversion: 'binEcho',
         savantGalton: 'savantDali',
         savantEscher: 'savantMagritte',
         brassResonance: 'rowLedger',
@@ -248,7 +335,7 @@ function screen(mode, count, first) {
       const { base, ref, order } = cache.get(swap);
       const atRank = configure(item, base, order, mode);
       const stockResult = observe(launch(atRank(0), at));
-      stock.push(compare(ref, stockResult));
+      stock.push({ ...compare(ref, stockResult), baseline: ref.score });
       if (item.rankable) rank.push(compare(stockResult, observe(launch(atRank(PLONK_RANK), at))));
     }
   }
@@ -522,13 +609,16 @@ if (mode === 'demo') {
       },
     }),
   );
+} else if (['round3', 'round6'].includes(mode)) {
+  assert.ok(Number.isInteger(+n) && +n > 0 && Number.isInteger(+first));
+  console.log(JSON.stringify(roundScreen(Number(mode.at(-1)), +n, +first)));
 } else if (['hosts', 'closing', 'campaign'].includes(mode)) {
   assert.ok(Number.isInteger(+n) && +n > 0 && Number.isInteger(+first));
   const experiment = { hosts: motifHosts, closing, campaign }[mode];
   console.log(JSON.stringify(experiment(+n, +first)));
 } else {
   assert.ok(
-    ['starter', 'full'].includes(mode) &&
+    ['starter', 'mixed', 'full'].includes(mode) &&
       Number.isInteger(+n) &&
       +n > 0 &&
       Number.isInteger(+first),

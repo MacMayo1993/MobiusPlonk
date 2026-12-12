@@ -20,6 +20,11 @@ export interface DropTally extends Tally {
   readonly mirrorFactor?: number;
 }
 
+/** Combine Looking Glass and any repeat payments using the same settlement ceiling. */
+export function payoutProduct(previous: number, factor: number): number {
+  return Math.min(TALLY_CAP.payoutFactor, mulMilli(previous, factor));
+}
+
 export const START_TALLY: Tally = { chips: 0, multMilli: MILLI };
 
 export type ScoreOp =

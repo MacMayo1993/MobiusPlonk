@@ -28,6 +28,7 @@ import { createSavantFx } from './fx/savantFx.ts';
 
 export interface GalleryVitrine {
   setCovered(indices: readonly number[]): void;
+  readout(id: RelicId, text: string): void;
   readonly root: THREE.Group;
   /** Fit the owned cards to the six standard frames, or seven with Non-Euclidean. */
   setRelics(relics: readonly RelicId[], stamps?: CardStamps): void;
@@ -680,6 +681,7 @@ export function createGalleryVitrine(
         slot.button.style.width = `calc(var(--board-px, 360) * ${(0.138 * GALLERY_SLOTS) / capacity}px)`;
         const id = visible[i] ?? null;
         slot.relic = id;
+        delete slot.button.dataset.progress;
         if (id) slot.button.dataset.relic = id;
         else delete slot.button.dataset.relic;
         slot.button.disabled = !id;
@@ -705,6 +707,12 @@ export function createGalleryVitrine(
       }
       requestAnimationFrame(fitNames);
       showArranging();
+    },
+    readout(id, text) {
+      const button = slots.find((s) => s.relic === id)?.button;
+      if (!button || (button.dataset.progress ?? '') === text) return;
+      if (text) button.dataset.progress = text;
+      else delete button.dataset.progress;
     },
     setCovered(indices) {
       slots.forEach((slot, i) => slot.button.toggleAttribute('data-covered', indices.includes(i)));

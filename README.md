@@ -189,6 +189,10 @@ A loaded chip and its ranks last one drop. Savants and motifs have no separate u
 
 ## Cards and combos
 
+Tap an owned card to see its conditions and progress. Antipode Launcher lets you set the starting end. Euclid’s Chord lets you choose two portals. Select two sockets and tap **Use this pair**. In the Workshop, select a Vane Magnet socket and use **Turn** to preview the direction before placing it.
+
+**Receipt** lists direct rewards and shows what happens if each source is removed from the recorded route. **Card activity** shows copies, returns, shared contacts, and conditions that missed. A chip can change a route without earning a separate score. The [card balance results](docs/card-efficacy.md) cover all 95 pegs, relics and Savants.
+
 All **110 cards** are available during the open beta. **Pause → Card Index** shows the collection, prices, rarity filters and planned unlock requirements. Open **Tutorial Book** to try the Field Guide’s interactive examples. Its five chapters cover the basics, card types, combos, Savants and the house rules. **How to play** is the quick reference.
 
 | Collection                                          | Count | How it works                                                                                                |
@@ -207,12 +211,12 @@ A socket keeps its motif when the part is replaced. **Euclidean** adds base poin
 
 ### Builds to try
 
-- **Violet Fusion + Gilded Notch.** The wider gold zone makes opposite launches easier. When blue and red collide, they fuse for +50 PLONKS and +0.50 mult. The purple chip also collects the other face's plain-peg reward on each eligible hit. At rank III, a purple landing multiplies mult by 1.5.
+- **Violet Fusion + Gilded Notch.** The wider gold zone makes opposite launches easier. When blue and red collide, they fuse for +50 PLONKS and +0.50 mult. The purple chip also collects the other face's plain-peg reward on each eligible hit. A purple landing also pays the opposite mirrored catcher and counts its column in Hard Closing. At rank III, a purple landing multiplies mult by 1.5.
 - **Ledger.** Choose rows or columns when you buy the card or pick it from a pack. A row starts at +1 per direct hit and gains another point every 10 hits, up to +4. A column starts at +2 and rises by two every nine hits, up to +6. The ledgers carry through the run.
 - **Lodestone + Heavy Coin.** Special pegs pull passing chips and the chip becomes 20% wider. Leave an exit lane near the catcher you want.
-- **Return Trip + Tally Stick.** Aim for two rail crossings by the same chip. Return Trip pays ×1.5 mult on landing back on the starting face. Each crossing adds a +0.05 notch to the stick. The first landing pays the accumulated notches. A drop with no crossing breaks the stick.
+- **Return Trip + Tally Stick.** Aim for two rail crossings by the same chip. Return Trip gives +30 PLONKS on the second crossing and pays ×1.5 mult on landing back on the starting face. Each crossing adds a +0.05 notch to the stick. The first landing pays the accumulated notches. Keep up to 60 notches. A drop with no crossing removes one.
 
-**Growth limits matter on a full board.** Abacus banks +4 per direct hit up to 48, or 64 at rank III. Pulses pay the bank without growing it. Jackpot feeders share one bank per bottom catcher, capped at 200 or 350 with a max-rank feeder. Monolith grows through Workshop changes and Ouroboros through crossings. Both cap at ×1.75 per hit, rising to ×2.25 at rank III.
+**Growth limits matter on a full board.** Abacus banks +4 per direct hit up to 48, or 64 at rank III. Pulses pay the bank without growing it. Jackpot feeders share one bank per bottom catcher, capped at 200 or 350 with a max-rank feeder. Pendulum Weight can paint up to +32 per socket. Monolith grows through peg changes and Ouroboros through crossings. Both cap at ×1.75 per hit, rising to ×2.25 at rank III.
 
 ### The eight Legendary Savants
 
@@ -221,9 +225,9 @@ A socket keeps its motif when the part is replaced. **Euclidean** adds base poin
 | René Magritte      | A rail or gate flip splits a chip into blue and red once per chip. The card takes two seconds to recharge.                                                   |
 | Salvador Dalí      | A landing also pays adjacent catchers. Each multiplier splashes at full strength once for a launch chip. Repeats and mid-drop copies add its excess over ×1. |
 | M.C. Escher        | The first landing returns a chip to the top. All chips share one return per drop, and a spent Magritte split stays spent.                                    |
-| Giorgio de Chirico | Each peg hit also fires its mirror on the other side of the board.                                                                                           |
-| Joan Miró          | Link the first six distinct pegs. From the third link, hitting a linked peg pays +25 PLONKS and +0.25 mult per link.                                         |
-| August Möbius      | A rail flip adds 10% of current mult, up to +20. The card takes two seconds to recharge.                                                                     |
+| Giorgio de Chirico | A solid hit with a distinct available mirror pays +24 PLONKS on blue or +0.40 mult on red.                                                                   |
+| Joan Miró          | Link the first six distinct pegs. From the third link, hitting a linked peg pays +25 PLONKS and +0.25 mult per link. Revisits pay half after the sixth link. |
+| August Möbius      | A rail flip adds 10% of current mult, from +0.60 to +20. The card takes two seconds to recharge.                                                             |
 | Euclid             | A crossing replays the chip's hits since its previous crossing in reverse order on the new face. The card takes two seconds to recharge.                     |
 | Francis Galton     | The first two eligible hits fork chips. Center landings in either row build a stage-ending multiplier up to ×4.                                              |
 

@@ -28,6 +28,16 @@ export type Face = 0 | 1;
 export type BinRow = 'top' | 'bottom';
 
 export interface Scored {
+  /** A factor granted by THIS event, never the cumulative factor. */
+  readonly payoutFactor?: number;
+  /** Sub-shares embedded in an existing operation. Preserve peg, echo and motif order. */
+  readonly credits?: readonly {
+    index: number;
+    relic: RelicId;
+    op: ScoreOp;
+    slot: number;
+    read: 1 | -1;
+  }[];
   readonly ops: readonly ScoreOp[];
   readonly cash: number;
   readonly after: DropTally;
@@ -90,6 +100,8 @@ export type LedgerEvent =
       readonly kind: 'contact';
       /** Polarity Polish changed a plain face reward on this contact. */
       readonly polished?: true;
+      readonly rowsClimbed?: number;
+      readonly bankRemaining?: number;
       /** Contact side in cabinet coordinates, for the minimalist rim highlight. */
       readonly rim?: { readonly x: number; readonly y: number };
       readonly jackpot?: { readonly bin: number; readonly total: number };
@@ -230,6 +242,7 @@ export type LedgerEvent =
       readonly cardStamp?: StampId;
       /** The linked peg that triggered Miró's reward. */
       readonly webPeg?: number;
+      readonly splashes?: readonly number[];
       /** Present only at a Violet Fusion collision, never on its landing bonus. */
       readonly fusion?: {
         readonly otherId: number;
@@ -304,6 +317,8 @@ export interface DiscTrack {
 }
 
 export interface DropStats {
+  readonly collisions?: number;
+  readonly sharedContacts?: number;
   readonly discs: number;
   readonly contacts: number;
   readonly physicalCrossings: number;

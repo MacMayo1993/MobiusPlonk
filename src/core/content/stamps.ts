@@ -70,8 +70,9 @@ export const CARD_STAMP_EFFECT: Record<StampId, string> = {
   surreal: '+0.40 mult per drop.',
   abstract: '×1.25 mult per drop.',
   renaissance: '+$1 per drop.',
-  fractal: 'Repeat this card’s first scored bonus once at settlement.',
-  minimalist: '×1.20 mult if this card had no scored bonus this drop.',
+  fractal: 'Repeat this card’s first direct reward, including payout factors, at settlement.',
+  minimalist:
+    '×1.20 mult if this card gave no direct reward this drop. Movement and extra chips alone still qualify.',
   nonEuclidean: 'Opens a seventh gallery frame while held. One per gallery.',
 };
 

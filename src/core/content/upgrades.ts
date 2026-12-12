@@ -216,7 +216,7 @@ export const CAPSTONES = {
   kleinLoop: 'Each Klein Loop warp also adds +0.35 mult.',
   apertureShift: 'Rail crossings shift 3 rows and add +0.25 mult.',
   goldNotchMitosis: 'Critical drops launch 2 extra fanned PLONKS instead of 1.',
-  prismCascade: 'Triggers every 6th contact (up to 5 copies).',
+  prismCascade: 'Every 6th launch-chip contact, up to 5 copies.',
   binEcho: 'First two bin landings each drop rebound a copy.',
   ghostReel: 'Phantom copy starts with +0.50 mult.',
   billiardResonance: 'Mid-air collisions also multiply mult by 1.15.',

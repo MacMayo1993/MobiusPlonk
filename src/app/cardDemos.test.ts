@@ -4,6 +4,22 @@ import { buildTutorialPages } from '../ui/tutorial.ts';
 import { buildPartDemo, buildItemDemo, buildPageDemo } from './cardDemos.ts';
 
 describe('Field Guide live Magritte demos', () => {
+  it('shows the conditions of the mirror, pendulum, twin hopper and both Ledgers', () => {
+    for (const id of ['lookingGlass', 'pendulumDrop', 'rowLedger', 'columnLedger']) {
+      const { drop } = buildItemDemo('relic', id);
+      expect(
+        drop.ledger.some(
+          (e) =>
+            (e.kind === 'relic' && e.relic === id) ||
+            ('credits' in e && e.credits?.some((c) => c.relic === id)),
+        ),
+        id,
+      ).toBe(true);
+    }
+    expect(buildItemDemo('relic', 'twinHopper').drop.tracks).toHaveLength(2);
+    expect(buildItemDemo('relic', 'steadyHand').subtitle).toContain('2143');
+    expect(buildItemDemo('relic', 'gildedNotch').subtitle).toContain('140');
+  });
   it('simulates a live drop for every Field Guide page', () => {
     for (const page of buildTutorialPages()) {
       const scene = buildPageDemo(page.key);

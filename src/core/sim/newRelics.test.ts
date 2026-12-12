@@ -74,14 +74,21 @@ describe('new relics', () => {
         relicRanks: { sympatheticBins: 3 },
       });
       const splashed = new Set<string>();
+      const slabs = new Set<string>();
+      let across = false;
       let landing: Extract<(typeof ledger)[number], { kind: 'bin' }> | undefined;
       for (const e of ledger) {
-        if (e.kind === 'bin') landing = e;
+        if (e.kind === 'bin') {
+          landing = e;
+          const key = e.row + e.bin;
+          across = !slabs.has(key) && slabs.has((e.row === 'top' ? 'bottom' : 'top') + e.bin);
+          slabs.add(key);
+        }
         if (e.kind !== 'relic' || !landing) continue;
         const bins = landing.row === 'top' ? STARTER_CABINET.topBins!.bins : STARTER_CABINET.bins;
         if (e.relic === 'sympatheticBins' && bins[landing.bin]!.effect.kind === 'mult') {
           expect(e.ops).toEqual([
-            { kind: 'addMult', milli: 500 },
+            across ? { kind: 'addChips', chips: 35 } : { kind: 'addMult', milli: 500 },
             { kind: 'addMult', milli: 750 },
           ]);
           multiplierEchoes++;
@@ -124,13 +131,14 @@ describe('new relics', () => {
         if (!linked.has(e.pegId)) outsiders++;
         else if (linked.size >= 3) {
           if (known) revisits++;
+          const weight = known && linked.size === 6 ? 3 : linked.size;
           expected.push([
             e.tick,
             e.discId,
             e.pegId,
             [
-              { kind: 'addChips', chips: 25 * linked.size },
-              { kind: 'addMult', milli: 250 * linked.size },
+              { kind: 'addChips', chips: 25 * weight },
+              { kind: 'addMult', milli: 250 * weight },
             ],
           ]);
         }
@@ -419,7 +427,7 @@ describe('new relics', () => {
     expect(proved).toBe(true);
   });
 
-  it('Möbius raises only mult by 10% per crossing, up to +20', () => {
+  it('Möbius raises mult by 10% on eligible crossings, between +0.60 and +20', () => {
     let flips = 0;
     for (const seed of [1, 3, 7]) {
       const drop = runDrop({
@@ -433,7 +441,10 @@ describe('new relics', () => {
       for (const event of drop.ledger) {
         if (event.kind === 'relic' && event.relic === 'savantMobius') {
           expect(event.ops).toEqual([
-            { kind: 'addMult', milli: Math.min(20000, mulMilli(before.multMilli, 100)) },
+            {
+              kind: 'addMult',
+              milli: Math.min(20000, Math.max(600, mulMilli(before.multMilli, 100))),
+            },
           ]);
           expect(event.after.chips).toBe(before.chips);
           flips++;

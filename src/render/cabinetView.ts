@@ -20,6 +20,7 @@ import {
   playWidth,
   slabCount,
   PART_TABLES,
+  PLONK_RANK,
   sugarChips,
   type BinRow,
   type BinSpec,
@@ -867,6 +868,7 @@ export function createCabinetView(
   let badgeRanks: ReadonlyMap<number, number> = new Map();
   const badgeSymbol = (part: PartId | undefined, value: number, id: number) => {
     const tuned = PART_TABLES[badgeRanks.get(id) ?? 0]!;
+    const cap = badgeRanks.get(id) === PLONK_RANK ? 'plonkCapMilli' : 'capMilli';
     switch (part) {
       case 'turnstile':
         return '➜';
@@ -875,7 +877,9 @@ export function createCabinetView(
       case 'escrowPeg':
         return String(Math.abs(value));
       case 'bankShot':
-        return '↗';
+        return value > 0 ? '↗' + value : '↗';
+      case 'splitterPrism':
+        return value ? '✓' : '◇';
       // Parts that grow or wear down show where they are.
       case 'abacusPeg':
         return `+${value}`;
@@ -892,14 +896,16 @@ export function createCabinetView(
       case 'lantern':
         return String(slabCount(value));
       case 'monolith':
-        return `×${((1000 + value * tuned.monolith.params.gainMilli) / 1000).toFixed(2)}`;
+        return `×${(Math.min(tuned.monolith.params[cap], 1000 + value * tuned.monolith.params.gainMilli) / 1000).toFixed(2)}`;
       case 'ouroboros':
         return `×${(
-          (1000 +
-            Math.floor(value / tuned.ouroboros.params.crossingsPerStack) *
-              tuned.ouroboros.params.gainMilli) /
-          1000
-        ).toFixed(1)}`;
+          Math.min(
+            tuned.ouroboros.params[cap],
+            1000 +
+              Math.floor(value / tuned.ouroboros.params.crossingsPerStack) *
+                tuned.ouroboros.params.gainMilli,
+          ) / 1000
+        ).toFixed(2)}`;
       case 'bellows':
         return `+${tuned.bellows.params.baseChips + value * tuned.bellows.params.chipsPerCollision}`;
       case 'debtCollector':

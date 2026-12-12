@@ -1,0 +1,324 @@
+import {
+  AIM,
+  RELICS,
+  buildPegs,
+  chordEndpoints,
+  encounter,
+  fractalBlock,
+  meterFor,
+  meterX,
+  PLONK_RANK,
+  roundInfo,
+  type Cabinet,
+  type DropResult,
+  type Peg,
+  type RelicId,
+  type RunState,
+} from '../core/index.ts';
+
+const location = (peg: Peg) => 'R' + (peg.row + 1) + ' · ' + (peg.col + 1);
+const slab = (i: number, n: number) => (i >= n ? 'top ' : 'bottom ') + ((i % n) + 1);
+
+export function launchPreview(run: RunState, cab: Cabinet) {
+  const hidden = run.workshop ? [] : encounter(run, cab).covered;
+  const relics = run.relics.filter((_, i) => !hidden.includes(i));
+  const has = (id: RelicId) => relics.includes(id);
+  const red =
+    !!cab.topBins &&
+    cab.gravityFollowsFace &&
+    (has('antipodeLauncher') && !run.launchTop) !==
+      (has('pendulumDrop') && run.boardMemory?.dropParity === 1);
+  const ghostX = has('ghostReel') ? run.boardMemory?.lastLaunchX : undefined;
+  const ghostAt =
+    ghostX === undefined
+      ? undefined
+      : (ghostX - meterX(cab, 0)) / (meterX(cab, AIM.span) - meterX(cab, 0));
+  const critExtra =
+    1 + (has('goldNotchMitosis') ? (run.relicRanks?.goldNotchMitosis === PLONK_RANK ? 2 : 1) : 0);
+  return {
+    red,
+    critExtra,
+    hidden,
+    relics,
+    extra: Number(has('solarInversion')) + Number(ghostX !== undefined),
+    ...(ghostAt === undefined ? {} : { ghostAt }),
+  };
+}
+
+export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: DropResult): string {
+  const m = run.boardMemory;
+  const n = cab.bins.length;
+  const pegs = buildPegs(cab);
+  const owned = run.relics.includes(id);
+  const active = owned ? run : { ...run, relics: [...run.relics, id] };
+  const index = active.relics.indexOf(id);
+  const { red, hidden, ghostAt } = launchPreview(active, cab);
+  const max = run.relicRanks?.[id] === PLONK_RANK;
+  const face = red ? 'Red ↑ from below' : 'Blue ↓ from above';
+  if (hidden.includes(index))
+    return 'Covered by the Curator. This frame cannot answer the next drop.';
+  const lastStats = last?.stats;
+  const recent = lastStats
+    ? 'Last drop · ' +
+      lastStats.contacts +
+      ' contacts, ' +
+      lastStats.physicalCrossings +
+      ' crossings.'
+    : '';
+  const bins = lastStats
+    ? 'Latest catches · ' + lastStats.landedTop + ' top, ' + lastStats.landedBottom + ' bottom.'
+    : 'Aim for a gold release to send chips from both ends.';
+  const incoming = run.workshop?.nextRound ?? run.round;
+  const rifts = run.hazards.filter((h) => h.hazard === 'rift').length;
+  const left = index === 0,
+    right = index === active.relics.length - 1;
+  const payer = (i: number, detail = false) => {
+    const card = active.relics[i];
+    if (!card || hidden.includes(i) || fractalBlock(card, run.relicRanks?.[card])) return '';
+    return RELICS[card].name + (detail ? ' · ' + RELICS[card].summary : '');
+  };
+  switch (id) {
+    case 'rowLedger':
+    case 'columnLedger': {
+      const { every, maxHits } = RELICS[id].params;
+      const row = id === 'rowLedger';
+      const counts = row ? m?.rowLedgerHits : m?.columnLedgerHits;
+      const entries = Object.entries(counts ?? {}).sort((a, b) => b[1] - a[1]);
+      const next = entries.find(([, v]) => v < maxHits);
+      const progress = next
+        ? (row
+            ? 'Row ' + (Number(next[0]) + 1)
+            : 'Column ' +
+              ([...new Set(pegs.map((p) => Math.round(p.x)))]
+                .sort((a, b) => a - b)
+                .indexOf(Number(next[0])) +
+                1)) +
+          ' · ' +
+          (every - (next[1] % every)) +
+          ' hits to grow.'
+        : entries.length
+          ? 'All visited lanes capped.'
+          : 'New lanes grow every ' + every + ' hits.';
+      if (!last) return progress;
+      const rows = new Set<number>(),
+        cols = new Set<number>();
+      for (const e of last.ledger)
+        if (e.kind === 'contact' && !e.passed && !e.hazard) {
+          rows.add(pegs[e.pegId]!.row);
+          cols.add(Math.round(pegs[e.pegId]!.x));
+        }
+      const lanes = { ...counts };
+      let points = 0;
+      for (const e of last.ledger)
+        if (e.kind === 'contact' && !e.passed && !e.hazard) {
+          const peg = pegs[e.pegId]!;
+          const key = row ? peg.row : Math.round(peg.x);
+          lanes[key] = Math.min(maxHits, (lanes[key] ?? 0) + 1);
+          points += RELICS[id].params.chips * (1 + Math.floor(lanes[key]! / every));
+        }
+      return (
+        progress +
+        ' Last path · ' +
+        (row ? rows.size + ' rows' : cols.size + ' columns') +
+        ' · about +' +
+        points +
+        ' base PLONKS before other effects.'
+      );
+    }
+    case 'twistedRibbon':
+      return roundInfo(incoming, run.seed).boss === 'seamstress'
+        ? 'Dead Seam cancels this crossing bonus.'
+        : recent || 'Use a Seam Magnet for rail crossings. Gates alone do not pay.';
+    case 'polarityPolish': {
+      const count =
+        pegs.length - new Set([...run.placements, ...run.hazards].map((p) => p.pegId)).size;
+      return (
+        count +
+        ' plain sockets. ' +
+        (count
+          ? 'Recheck after adding parts.'
+          : 'No plain hits left. Check special face effects before buying.')
+      );
+    }
+    case 'brassResonance':
+      return lastStats
+        ? Math.floor(lastStats.contacts / 6) +
+            ' six-hit sets last drop. The counter resets on release.'
+        : 'Build longer routes or add chips to reach six hits.';
+    case 'pocketMagnet':
+      return (
+        '$' +
+        (m?.magnetCash ?? 0) +
+        ' earned this run · $' +
+        RELICS.pocketMagnet.price +
+        ' base price. Aim for red landings.'
+      );
+    case 'prismCascade':
+      return 'Only launch chips advance the counter. Copies cannot feed the next copy.';
+    case 'solarInversion':
+      return 'Adds an opposite launch immediately. Pairs with Bookends and Chorus Effect.';
+    case 'binEcho':
+      return 'The first landing creates the return. Check its catcher in the receipt.';
+    case 'ghostReel':
+      return ghostAt === undefined
+        ? 'First launch stores a spot. The phantom starts on the next drop.'
+        : 'Phantom ready · ' + Math.round(ghostAt * 100) + '% across the meter.';
+    case 'twinHopper':
+      return run.workshop
+        ? 'Save it for a stage’s final attempt.'
+        : run.dropsLeft === 1
+          ? 'Ready on this launch.'
+          : run.dropsLeft - 1 + ' attempts until the extra launch.';
+    case 'extraToken':
+      return 'Adds a marked attempt at the start of each later stage. Clearing early leaves it unused.';
+    case 'bookends':
+    case 'sympatheticBins':
+      return bins;
+    case 'billiardResonance':
+    case 'violetFusion':
+      return (
+        (lastStats ? (lastStats.collisions ?? 0) + ' qualifying collisions last drop. ' : '') +
+        (id === 'violetFusion'
+          ? 'Opposite colors merge. Purple also claims the mirrored catcher.'
+          : 'Launch two chips together and make their paths intersect.')
+      );
+    case 'chorusEffect':
+      return lastStats
+        ? (lastStats.sharedContacts ?? 0) +
+            ' of ' +
+            lastStats.contacts +
+            ' contacts had another chip in play.'
+        : 'Add Solar Inversion or aim for gold to start with a partner.';
+    case 'goldNotchMitosis':
+      return 'Aim for the gold ring. Gilded Notch makes that window wider.';
+    case 'antipodeLauncher':
+      return face + '. Choose a starting end in this frame. Pendulum reverses it every other drop.';
+    case 'pendulumDrop':
+      return (
+        face +
+        '. ' +
+        (m?.lastSlab == null
+          ? 'First drop sets the target.'
+          : 'Aim for the ' + (m.lastSlab >= n ? 'bottom' : 'top') + ' row first.')
+      );
+    case 'euclidsChord':
+      return (
+        'Portal pair · ' +
+        (chordEndpoints(cab, pegs, run.chord)?.map(location).join(' ↔ ') ?? 'unavailable') +
+        '. A short return keeps more pegs in play.'
+      );
+    case 'kleinLoop':
+      return 'Revisit the first or fourth distinct solid peg after both light. Each chip can use the route once.';
+    case 'heavyCoin':
+      return (recent + ' A wider chip can miss gaps as well as hit more pegs.').trim();
+    case 'lodestone':
+      return (
+        run.placements.length +
+        ' pulling pegs · ' +
+        (max ? 105 : 70) +
+        ' units of reach. Dense groups pull hardest.'
+      );
+    case 'steadyHand':
+      return (
+        'One sweep · ' +
+        meterFor(active).sweepMs +
+        ' ms at this level. More time to tap, same lanes.'
+      );
+    case 'gildedNotch': {
+      const gold = meterFor(active).zones.find((z) => z.kind === 'crit');
+      return gold
+        ? 'Gold spans ' +
+            (gold.to - gold.from) +
+            ' of ' +
+            AIM.span +
+            ' units. Inner marks show the original window.'
+        : 'No gold zone this drop.';
+    }
+    case 'groundingStrap':
+      return run.workshop
+        ? 'Check the next board for Rifts. A negative launch cannot use this charge.'
+        : rifts + ' Rifts · ' + (m?.grounded && !max ? 'charge spent.' : 'one cleanse ready.');
+    case 'returnTrip':
+      return 'One chip must cross twice. ' + (recent || 'A gate does not count.');
+    case 'tallyStick':
+      return (
+        (m?.tallyNotches ?? 0) +
+        '/60 saved · +' +
+        ((m?.tallyNotches ?? 0) * (max ? 0.08 : 0.05)).toFixed(2) +
+        ' mult before new crossings.'
+      );
+    case 'apertureShift':
+      return (
+        'Watch the return rail. Blue shifts up and red shifts down by ' + (max ? 3 : 2) + ' rows.'
+      );
+    case 'lookingGlass':
+      return m?.lastSlab == null
+        ? 'Land once to set the reflected target.'
+        : 'Mirror target · ' + slab(2 * n - 1 - m.lastSlab, n) + '.';
+    case 'fullHouse': {
+      const goal = max ? 3 : 4,
+        count = m?.lit.length ?? 0;
+      return (
+        Math.min(count, goal) +
+        '/' +
+        goal +
+        ' different catchers · ' +
+        (count >= goal ? 'paid. ' : '') +
+        'Resets on a new round.'
+      );
+    }
+    case 'frontispiece':
+    case 'colophon': {
+      const blue = id === 'frontispiece' ? left : right;
+      return left && right
+        ? 'Both colors pay in a single frame.'
+        : left || right
+          ? (blue ? 'Blue' : 'Red') + ' pays here. Move to the other edge to switch colors.'
+          : 'Interior frame · neither color pays. Move to an edge.';
+    }
+    case 'hinge': {
+      const names = active.relics.map((_, i) => payer(i));
+      return (
+        'Earlier payers on blue · ' +
+        (names.slice(0, index).filter(Boolean).join(', ') || 'none') +
+        '. Red · ' +
+        (names
+          .slice(index + 1)
+          .reverse()
+          .filter(Boolean)
+          .join(', ') || 'none') +
+        '.'
+      );
+    }
+    case 'dittoMark':
+      return (
+        'Blue ← ' +
+        (payer(index - 1, true) || 'no adjacent payer') +
+        ' Red → ' +
+        (payer(index + 1, true) || 'no adjacent payer')
+      );
+    case 'savantMagritte':
+    case 'savantMobius':
+    case 'savantEuclid':
+      return (
+        (lastStats
+          ? lastStats.physicalCrossings + lastStats.gateFlips + ' flips last drop. '
+          : '') + 'All chips share this card’s two-second recharge.'
+      );
+    case 'savantEscher':
+      return 'The first catch sends one chip back. Look for its return landing on the receipt.';
+    case 'savantChirico':
+      return 'A self-mirror pays nothing. The partner’s own ability does not fire.';
+    case 'savantDali':
+      return 'Aim inside the edges to claim both neighbors. The receipt lists each paid slot.';
+    case 'savantMiro':
+      return 'Build three links to start scoring. Six linked pegs pay half on revisits.';
+    case 'savantGalton':
+      return (
+        (run.galtonCenterChips ?? 0) +
+        ' center landings this stage · ×' +
+        Math.max(1, Math.min(4, run.galtonCenterChips ?? 0)) +
+        ' on the last attempt or a clear. Cap ×4. Resets each stage.'
+      );
+  }
+}

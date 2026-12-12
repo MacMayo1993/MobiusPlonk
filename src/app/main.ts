@@ -7,6 +7,8 @@ import { sealShop } from '../ui/sealShop.ts';
 import { specialFinish } from '../render/finishes.ts';
 import {
   AIM,
+  itemRarity,
+  RARITY_LABEL,
   createRng,
   GALLERY_SLOTS,
   HARD_CLOSING_COLUMNS,
@@ -26,6 +28,9 @@ import {
   discsForDrop,
   formatMilli,
   facingMap,
+  defaultFacing,
+  turnFacing,
+  type Facing,
   facingName,
   hazardMap,
   hazardDrainMilli,
@@ -158,6 +163,7 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/archivo/wght-italic.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
 import '../ui/styles.css';
+import '../ui/cardFeedback.css';
 import '../ui/shopLeaf.css';
 import '../ui/bookPages.css';
 import '../ui/chrome.css';
@@ -215,6 +221,12 @@ import {
   runUpgradeChoices,
 } from './models.ts';
 import { DROP_SPEEDS, loadSettings, saveSettings, type Settings } from './settings.ts';
+import { liveCards } from './liveCards.ts';
+import { cardActivity } from './cardActivity.ts';
+import { galleryGuide, launchPreview } from './cardGuide.ts';
+import { pegGuide } from './pegGuide.ts';
+import { cardDiagram, diagramFor } from '../ui/cardDiagram.ts';
+import { cardControls } from '../ui/cardControls.ts';
 import { placementNote } from './placementNote.ts';
 
 /**
@@ -366,14 +378,20 @@ function main(): void {
     const def = RELICS[id] as RelicDef;
     const edition = mode === 'game' ? shown?.cardStamps?.[id] : undefined;
     const inspect = (body: HTMLElement): void => {
-      if (mode === 'game' && id === 'savantGalton' && shown?.phase === 'aiming')
+      if (mode === 'game' && shown?.relics.includes(id)) {
+        const run = shown;
+        const diagram = diagramFor(id, cabinet, run, lastDrop);
+        if (diagram && id !== 'euclidsChord') body.append(cardDiagram(id, diagram));
         body.append(
-          el(
-            'p',
-            'item-description',
-            `Center landings this round · ${shown.galtonCenterChips ?? 0}`,
-          ),
+          el('p', 'item-description card-insight', galleryGuide(id, cabinet, run, lastDrop)),
         );
+        if (playing === 'none' && !busy && (run.phase === 'aiming' || run.phase === 'workshop')) {
+          const controls = cardControls(id, cabinet, run, (cmd) => {
+            if (command(cmd, 'click')) modal.close();
+          });
+          if (controls) body.append(controls);
+        }
+      }
       if (edition)
         body.append(
           el('p', 'item-description', STAMPS[edition].name + ' · ' + CARD_STAMP_EFFECT[edition]),
@@ -381,7 +399,13 @@ function main(): void {
       const pending = shown?.workshop?.pending;
       if (mode === 'game' && shown?.phase === 'placing' && pending?.source === 'stamp') {
         const stamp = pending.stamp;
-        const reason = cardStampBlock(shown.relics, shown.cardStamps, id, stamp);
+        const reason = cardStampBlock(
+          shown.relics,
+          shown.cardStamps,
+          id,
+          stamp,
+          shown.relicRanks?.[id],
+        );
         body.append(el('p', 'item-description', CARD_STAMP_EFFECT[stamp]));
         const strike = button(
           reason ??
@@ -605,6 +629,46 @@ function main(): void {
   let shown: RunState | null = null;
   let tally: DropTally | null = null;
   /** The parts on the board when the playing drop launched, for naming who scored. */
+  const liveGallery = liveCards(vitrine.readout, vitrine.pulse);
+  let watchKlein = false;
+  const loopPegs = new Set<number>();
+  const bankSources = new Map<number, number>();
+  const temporaryBadges = new Set<number>();
+  function routeCue(e: LedgerEvent) {
+    if (e.kind === 'contact' && watchKlein && !e.passed && loopPegs.size < 4) {
+      loopPegs.add(e.pegId);
+      if (loopPegs.size === 4) {
+        const first = loopPegs.values().next().value!;
+        view.flashPeg(first, 1.4);
+        view.flashPeg(e.pegId, 1.4);
+        view.setInspect(first, [e.pegId], 0x75bde0);
+      }
+    }
+    if (e.kind === 'split' && !e.sourceRelic && dropParts.get(e.pegId) === 'splitterPrism') {
+      temporaryBadges.add(e.pegId);
+      view.setPegMemory(e.pegId, 1);
+    }
+    if (
+      e.kind === 'contact' ||
+      e.kind === 'bin' ||
+      e.kind === 'cross' ||
+      e.kind === 'loopRelease'
+    ) {
+      const old = bankSources.get(e.discId);
+      const left = e.kind === 'contact' ? (e.bankRemaining ?? 0) : 0;
+      const next = e.kind === 'contact' && e.part === 'bankShot' && left > 0 ? e.pegId : old;
+      if (old !== undefined && (next !== old || !left)) {
+        view.setPegMemory(old, 0);
+        bankSources.delete(e.discId);
+      }
+      if (next !== undefined && left) {
+        bankSources.set(e.discId, next);
+        temporaryBadges.add(next);
+        view.setPegMemory(next, left);
+      }
+    }
+  }
+  let lastDrop: DropResult | undefined;
   let dropParts = new Map<number, PartId>();
   let contributions: RoundContributions | null = null;
   let playing: Playing = 'none';
@@ -617,6 +681,7 @@ function main(): void {
   let status = '';
   let openLastReceipt: (() => void) | null = null;
   let selectedSocket: number | null = null;
+  let orientation: Facing | undefined;
   let demoWait = 0.6;
   let placementsKey = '';
   let extrasKey = '';
@@ -628,6 +693,7 @@ function main(): void {
   // long this drop's meter has been sweeping (core `meterPosition`); a launch uses the position
   // on screen, so the drop starts where the player saw the disc.
   let idleCount = 1;
+  let critExtra = 1;
   let meter: Meter | null = null;
   let meterKey = '';
   let meterClock = 0;
@@ -732,18 +798,16 @@ function main(): void {
       const tag =
         mintRuns !== undefined
           ? `${mintRuns} ${mintRuns === 1 ? 'use' : 'uses'}`
-          : def.rarity === 'rare'
-            ? 'Rare'
-            : def.rarity === 'uncommon'
-              ? 'Uncommon'
-              : 'Common';
+          : RARITY_LABEL[itemRarity('part', part)];
       const hex = PART_COLORS[part];
       pegInspector.show({
         icon: part,
         name: def.name,
         colour: css(hex),
         tag: rank ? tag + ' · ' + (rank === PLONK_RANK ? 'PLONKed' : 'Lv ' + rank) : tag,
-        summary: def.summary,
+        summary:
+          def.summary +
+          (mode === 'game' && shown ? ' ' + pegGuide(part, shown, lastDrop, pegId, rank) : ''),
         ...(stamp
           ? { stamp, stampName: STAMPS[stamp].name, stampSummary: STAMPS[stamp].summary }
           : {}),
@@ -865,6 +929,8 @@ function main(): void {
     }
     const run = shown;
     const body = el('div', 'modal-body');
+    if (run && lastDrop)
+      body.append(cardDiagram('rowLedger', { cab: cabinet, run, last: lastDrop }));
     for (const [axis, relic] of [
       ['row', 'rowLedger'],
       ['column', 'columnLedger'],
@@ -874,6 +940,7 @@ function main(): void {
         if (shown === run) command({ ...action, ledgerAxis: axis }, 'buy');
       });
       body.append(choice, el('p', 'item-description', RELICS[relic].summary));
+      if (run) body.append(el('p', 'card-insight', galleryGuide(relic, cabinet, run, lastDrop)));
     }
     const modal = modals.open({ title: 'Choose your Ledger', body, className: 'modal-small' });
   }
@@ -944,6 +1011,11 @@ function main(): void {
       shopButton.focus({ preventScroll: true });
     },
     onSelectSocket: (pegId) => hoverSocket(pegId),
+    onRotatePreview: () => {
+      if (selectedSocket === null) return;
+      orientation = turnFacing(orientation ?? defaultFacing(cabinet, pegs[selectedSocket]!));
+      hoverSocket(selectedSocket);
+    },
     onPlaceSelected: () => {
       if (selectedSocket !== null) void tryPlace(selectedSocket);
     },
@@ -1126,6 +1198,7 @@ function main(): void {
       );
       if (!item) {
         selectedSocket = null;
+        orientation = undefined;
         view.setHover([], null);
         view.setFieldPreview(null);
         if (inspectedPeg === null) view.setInspect(null);
@@ -1189,12 +1262,9 @@ function main(): void {
       meterKey = key;
       meter = run ? meterFor(run) : null;
       if (run) {
-        const hidden =
-          visitorFor(run.seed, run.round) === 'curator' ? encounter(run, cabinet).covered : [];
-        idleCount = discsForDrop({
-          ...run,
-          relics: run.relics.filter((_, i) => !hidden.includes(i)),
-        });
+        const preview = launchPreview(run, cabinet);
+        idleCount = discsForDrop({ ...run, relics: preview.relics }) + preview.extra;
+        critExtra = preview.critExtra;
       }
       meterClock = 0;
       view.setMeter(meter?.zones ?? null);
@@ -1218,7 +1288,7 @@ function main(): void {
           ? specialFinish(aiming.loadedDisc)
           : undefined,
     );
-    view.setIdleCount(idleCount + (meterZone === 'crit' ? 1 : 0));
+    view.setIdleCount(idleCount + (meterZone === 'crit' ? critExtra : 0));
     aim.setZone(meterZone);
   }
 
@@ -1254,6 +1324,7 @@ function main(): void {
     const active = mode === 'game' && shown && (shown.phase === 'aiming' || setup) ? shown : null;
     instruments.show(active, visit, playing === 'run');
     vitrine.setCovered(!setup && visit ? visit.covered : []);
+    if (playing === 'none' && active) liveGallery.reset(active);
 
     const shopOpen = betweenRounds && !seeingBoard;
     workshop.panel.hidden = !shopOpen;
@@ -1305,8 +1376,19 @@ function main(): void {
     aim.element.hidden = phase === 'workshop' || phase === 'placing';
     workshop.placeBar.hidden = phase !== 'placing';
     if (run.workshop && (shopOpen || phase === 'placing')) {
-      const model = workshopModel(cabinet, run, placementMap(run.placements), selectedSocket);
-      if (model.placing) workshop.updatePlacing(model.placing);
+      const model = workshopModel(
+        cabinet,
+        run,
+        placementMap(run.placements),
+        selectedSocket,
+        lastDrop,
+      );
+      if (model.placing)
+        workshop.updatePlacing({
+          ...model.placing,
+          canRotate: model.placing.id === 'vaneMagnet' && selectedSocket !== null,
+          ...(selectedSocket !== null && status ? { hint: status } : {}),
+        });
       else
         workshop.update(
           model,
@@ -1315,10 +1397,15 @@ function main(): void {
             inventions(mint.state(), run.mintOpening).length > 0,
         );
     }
+    const preview = launchPreview(run, cabinet);
     aim.update({
       chute: 0,
       chutes: cabinet.chutes,
       meter: meterFor(run).zones,
+      launchCount: idleCount,
+      critExtra: preview.critExtra,
+      redLaunch: preview.red,
+      ...(preview.ghostAt === undefined ? {} : { ghostAt: preview.ghostAt }),
       action:
         playing === 'run'
           ? 'skip'
@@ -1392,8 +1479,14 @@ function main(): void {
       // The controller has settled the drop. Advance only the displayed wallet during playback.
       if (shown && 'cash' in event && event.cash)
         shown = { ...shown, cash: shown.cash + event.cash };
-      if (event.kind === 'bin' && shown && isHardClosing(shown)) {
-        const columns = lightColumn(shown.closingColumns ?? [], event.bin);
+      const litBin =
+        event.kind === 'bin'
+          ? event.bin
+          : event.kind === 'relic' && event.relic === 'violetFusion' && event.splashes?.length
+            ? event.splashes[0]! % cabinet.bins.length
+            : undefined;
+      if (litBin !== undefined && shown && isHardClosing(shown)) {
+        const columns = lightColumn(shown.closingColumns ?? [], litBin);
         if (columns !== shown.closingColumns) {
           shown = { ...shown, closingColumns: columns };
           slabsDirty = ruleDirty = true;
@@ -1426,7 +1519,8 @@ function main(): void {
     if (!skipping) {
       const comboDepth = director.onEvent(event);
       if (playing === 'run') {
-        if (event.kind === 'relic') vitrine.pulse(event.relic, event.read);
+        liveGallery.event(event, cabinet.bins.length);
+        routeCue(event);
         sound.event(event, comboDepth);
         haptics.event(event);
         const line = describe(event, (id) => dropParts.get(id));
@@ -1524,6 +1618,11 @@ function main(): void {
     houseMarks.reset(before.boardMemory?.hazardStacks);
     liveJackpots = { ...before.boardMemory?.jackpots };
     liveLit = [...(before.boardMemory?.lit ?? [])];
+    liveGallery.reset(before);
+    watchKlein = launchPreview(before, cabinet).relics.includes('kleinLoop');
+    loopPegs.clear();
+    bankSources.clear();
+    temporaryBadges.clear();
     playing = 'run';
     tally = START_TALLY;
     nega = zone === 'red' || zone === 'void';
@@ -1560,6 +1659,8 @@ function main(): void {
           if (token !== generation) return;
           void finishDrop(
             done,
+            before,
+            at,
             result.state,
             applied,
             result.outcome ?? 'continue',
@@ -1671,6 +1772,8 @@ function main(): void {
 
   async function finishDrop(
     drop: DropResult,
+    before: RunState,
+    at: number,
     after: RunState,
     applied: AppliedDrop,
     outcome: LaunchOutcome,
@@ -1686,7 +1789,12 @@ function main(): void {
     const taxed =
       drop.settlement.taxMilli !== 1000 ? ' Halved by the audit: no PLONK crossed.' : '';
     // Keep a settlement adjustment visible, with every source in the full receipt.
+    liveGallery.clear();
+    if (watchKlein && loopPegs.size === 4) view.setInspect(null);
+    for (const id of temporaryBadges) view.setPegMemory(id, 0);
+    lastDrop = drop;
     const receipt = dropReceipt(drop, (id) => dropParts.get(id), applied);
+    const activity = cardActivity(before, cabinet, at, drop, receipt.lines);
     const chipOf = (line: ReceiptLine) => ({
       id: line.source.id,
       label: line.source.label,
@@ -1711,6 +1819,7 @@ function main(): void {
       modals.open({
         title: 'Receipt',
         body: receiptBody({
+          activity,
           rows: receipt.lines.map((line) => ({
             ...chipOf(line),
             hits: line.hits,
@@ -1814,13 +1923,25 @@ function main(): void {
   // Placement
   function hoverSocket(pegId: number | null): void {
     const item = placingItem();
+    if (pegId !== selectedSocket) orientation = undefined;
     selectedSocket = item && pegId !== null && socketsOf(item, pegId) ? pegId : null;
     if (item && selectedSocket !== null) {
       const sockets = socketsOf(item, selectedSocket) ?? [];
       view.setHover(sockets, item.part ?? null);
       let note = '';
       if (item.part) {
-        const preview = previewOf(sockets, item.part);
+        const preview =
+          item.part === 'vaneMagnet' && mode === 'game'
+            ? placementPreview(
+                cabinet,
+                boardNow().placements,
+                sockets,
+                item.part,
+                new Map([
+                  [selectedSocket, orientation ?? defaultFacing(cabinet, pegs[selectedSocket]!)],
+                ]),
+              )
+            : previewOf(sockets, item.part);
         const colour = PART_COLORS[item.part];
         view.setInspect(
           selectedSocket,
@@ -1846,7 +1967,18 @@ function main(): void {
               (p) => p.pegId === preview.sourceId,
             )?.rank
           : undefined;
-        note = placementNote(item.part, preview, pegs, selectedSocket, replaced, sourceRank);
+        note = placementNote(
+          item.part,
+          preview,
+          pegs,
+          selectedSocket,
+          replaced,
+          sourceRank,
+          before,
+          cabinet,
+          mode === 'game' ? lastDrop : undefined,
+          shown?.hazards,
+        );
       } else {
         view.setInspect(null);
         view.setFieldPreview(null);
@@ -1964,7 +2096,19 @@ function main(): void {
       );
       if (!ok || shown !== run) return;
     }
-    if (!command({ type: 'place', pegId }, 'place')) return;
+    if (
+      !command(
+        {
+          type: 'place',
+          pegId,
+          ...(orientation !== undefined && pending.part === 'vaneMagnet'
+            ? { facing: orientation }
+            : {}),
+        },
+        'place',
+      )
+    )
+      return;
     for (const id of sockets) {
       view.flashPeg(id, 2);
       if (!prefs.reducedMotion) {
@@ -2578,6 +2722,7 @@ function main(): void {
     paused = false;
     pauseModal = null;
     mode = 'mint';
+    lastDrop = undefined;
     shown = null;
     busy = false;
     status = '';
@@ -2601,6 +2746,7 @@ function main(): void {
         modal?.close();
         mintPendingPack = { index, part };
         selectedSocket = null;
+        orientation = undefined;
         view.setHover([], null);
         view.setFieldPreview(null);
         sound.cue('click');
@@ -2788,6 +2934,7 @@ function main(): void {
     announcer.clear();
     menu.hide();
     mode = 'game';
+    lastDrop = undefined;
     shown = run;
     tally = run.phase === 'aiming' ? START_TALLY : null;
     hud.showSource(null);
@@ -2910,6 +3057,7 @@ function main(): void {
     paused = false;
     pauseModal = null;
     mode = 'menu';
+    lastDrop = undefined;
     shown = null;
     busy = false;
     director.setCalm(true);
@@ -3242,7 +3390,7 @@ function main(): void {
     view.setSockets(null);
     view.setHover([], null);
     view.setInspect(scene.inspectPeg);
-    view.setSlabs(null, []);
+    view.setSlabs(scene.key === 'relic:lookingGlass' ? scene.drop.memory.lastSlab : null, []);
     view.setJackpots({});
     view.setIdleDiscVisible(false);
     view.showMintChute(false);
@@ -3262,6 +3410,8 @@ function main(): void {
       onEvent(event) {
         if (tutDemo !== active) return;
         director.onEvent(event);
+        if ('credits' in event)
+          for (const credit of event.credits ?? []) vitrine.pulse(credit.relic);
         if (event.kind === 'house') houseMarks.event(event);
         if ('after' in event) {
           active.handle?.setLiveReadout(
@@ -3770,6 +3920,7 @@ function main(): void {
       tickMeter(dt * 1000);
     const scale = director.timeScale();
     playback.update(dt * scale);
+    if (playing === 'run') liveGallery.tick(playback.tick());
     paintDrop();
     band.update(dt);
     director.update(dt);

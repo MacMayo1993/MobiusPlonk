@@ -74,7 +74,11 @@ function hit(
     flipFace: () => {},
     spawnTwin: () => {},
     pulseNeighbours: () => {},
-    stitchCharge: () => {},
+    plainHit: () => {
+      if (face === 0) done.chips += PLAIN_PEG.cobaltChips;
+      else done.mult += PLAIN_PEG.vermilionMultMilli;
+    },
+    stitchCharge: () => true,
     stitchRelease: () => false,
     ...more,
   };
