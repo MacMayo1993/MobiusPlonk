@@ -20,6 +20,7 @@ import {
   hasRankBonus,
   RELICS,
   relicPurchaseBlock,
+  isLedger,
   CARD_STAMP_EFFECT,
   galleryCapacity,
   cardStampBlock,
@@ -352,8 +353,10 @@ function relicCard(
   return {
     kind: 'relic',
     id,
-    name: relic.name,
-    summary: relic.summary,
+    name: isLedger(id) ? 'Ledger' : relic.name,
+    summary: isLedger(id)
+      ? 'Choose rows or columns. Direct hits grow their base score throughout the run.'
+      : relic.summary,
     price,
     available: note === undefined && short === undefined,
     ...((note ?? short) !== undefined ? { note: (note ?? short)! } : {}),

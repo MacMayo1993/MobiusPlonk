@@ -14,12 +14,12 @@
 
 ## What's new
 
-Current rules **0.58.0** · December 11, 2026
+Current rules **0.59.0** · December 11, 2026
 
 - **[The House Always Wins](#the-house-always-wins)** brings eight opponents to Contracts. Check the lower-left badge before you drop.
 - **[Euclid’s Constructions](#euclids-constructions)** adds eight temporary glass paths and fields. Fit two in the Workshop and preview the geometry before spending cash.
 - **Tap the title.** The spiral circles the whole word, the chip spins inside the Ö, and the separate Play and recovery buttons are gone. The opening book has larger Yes and No buttons and three color-coded destinations.
-- **Follow a drop.** The translucent score bar moves with the live calculation. Chips are 15% smaller than in the previous build, with curved enamel faces and a bright metal rim. Pegs compress on impact and spring back. Violet Fusion keeps its amethyst finish through a trip around the band.
+- **Follow a drop.** The translucent score bar moves with the live calculation. During a drop, the Skip bar names the scoring source and shows what it added. Chips are 15% smaller than in the previous build, with curved enamel faces and a bright metal rim. Pegs compress on impact and spring back. Violet Fusion keeps its amethyst finish through a trip around the band.
 - **Time a crit.** The drop starts where the marker is when you press the bar. A gold hit launches a pair from opposite ends of the same column. A chip caught in a fast flip loop now rebounds off the rail.
 - **Plan the finish.** Midgame goals have risen, hazard positions spin into view, and three bosses have alternate rules for crowded boards. Escher shares one return across the whole drop. The optional Hard Closing adds a five-column challenge to the last stage.
 - **Keep your run.** If a Contract save fails, **Unsaved · Retry** lets you try again. The usual Continue path still loads saved runs.
@@ -40,14 +40,14 @@ For a first run, choose **Standard** and start with the stock board. The first g
 
 The starter cabinet has **72 pegs in 11 rows**, with six catchers at each end. Each drop starts at **0 PLONKS × 1.00 mult**. PLONKS are the base points. All chips in the same drop contribute to one calculation.
 
-| Event                                             | Ordinary effect                                                                                  |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Blue hits a plain peg                             | +8 PLONKS                                                                                        |
-| Red hits a plain peg                              | +0.15 mult                                                                                       |
-| Cross a side rail                                 | +15 PLONKS and +0.25 mult. Reappear at the same height on the opposite side and reverse gravity. |
-| Hit an Inverter Gate                              | Flip in place. This does not count as a rail crossing.                                           |
-| Land in column 3 or 4 after a rail crossing       | Collect the catcher reward plus 25 PLONKS and 0.35 mult.                                         |
-| Return to the same multiplier catcher in one drop | Add 0.50 mult on repeat landings. The first landing uses the printed factor.                     |
+| Event                                             | Ordinary effect                                                                                   |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Blue hits a plain peg                             | +8 PLONKS                                                                                         |
+| Red hits a plain peg                              | +0.15 mult                                                                                        |
+| Cross a side rail                                 | +15 PLONKS and +0.25 mult. Reappear at the same height on the opposite side and reverse gravity.  |
+| Hit an Inverter Gate                              | Flip in place. This does not count as a rail crossing.                                            |
+| Land in column 3 or 4 after a rail crossing       | Collect the catcher reward plus 25 PLONKS and 0.35 mult.                                          |
+| Return to the same multiplier catcher in one drop | The first launch chip uses the printed factor. Repeats and chips created in flight add 0.50 mult. |
 
 | Catcher row, left to right |    1 |   2 |   3 |   4 |   5 |    6 |
 | -------------------------- | ---: | --: | --: | --: | --: | ---: |
@@ -67,7 +67,7 @@ The starter cabinet has **72 pegs in 11 rows**, with six catchers at each end. E
 
 The number on the moving bar is the **stage score**, including the current drop as it plays. The smaller calculation shows the banked score and the current drop’s contribution. Ribbons under the bar call out combos as they trigger. If you banked 120 and the next drop shows 80 × 3.45, the bar reaches **396**. The percentage stops at 100% while the score can keep climbing.
 
-Open **Last receipt** from Pause to inspect the previous drop. After a stage clears, its final score and the next goal share one summary over the board. Choose **Start Gala**, **Start Closing**, **Open Workshop** or **Run results** to continue. **Round stats** breaks down triggers, base points, multiplier, cash and the biggest catcher hit by source. **Records** tracks best drop, highest round, best total, wins, rail crossings and Mint progress.
+Tap **Receipt** under the drop track or **Last receipt** in Pause. A House adjustment stays beside the receipt or appears on the stage-clear summary. The receipt shows Looking Glass’s rounded payout adjustment and counts chips created or returned by relics. After a stage clears, its final score and the next goal share one summary over the board. Choose **Start Gala**, **Start Closing**, **Open Workshop** or **Run results** to continue. **Round stats** breaks down triggers, base points, multiplier, cash and the biggest catcher hit by source. **Records** tracks best drop, highest round, best total, wins, rail crossings and Mint progress.
 
 ## Contracts
 
@@ -208,7 +208,7 @@ A socket keeps its motif when the part is replaced. **Euclidean** adds base poin
 ### Builds to try
 
 - **Violet Fusion + Gilded Notch.** The wider gold zone makes opposite launches easier. When blue and red collide, they fuse for +50 PLONKS and +0.50 mult. The purple chip also collects the other face's plain-peg reward on each eligible hit. At rank III, a purple landing multiplies mult by 1.5.
-- **Row Ledger + Column Ledger.** Route chips through a busy intersection. A row starts at +1 per direct hit and gains another point every 10 hits, up to +4. A column starts at +2 and rises by two every nine hits, up to +6. The ledgers carry through the run.
+- **Ledger.** Choose rows or columns when you buy the card or pick it from a pack. A row starts at +1 per direct hit and gains another point every 10 hits, up to +4. A column starts at +2 and rises by two every nine hits, up to +6. The ledgers carry through the run.
 - **Lodestone + Heavy Coin.** Special pegs pull passing chips and the chip becomes 20% wider. Leave an exit lane near the catcher you want.
 - **Return Trip + Tally Stick.** Aim for two rail crossings by the same chip. Return Trip pays ×1.5 mult on landing back on the starting face. Each crossing adds a +0.05 notch to the stick. The first landing pays the accumulated notches. A drop with no crossing breaks the stick.
 
@@ -216,16 +216,16 @@ A socket keeps its motif when the part is replaced. **Euclidean** adds base poin
 
 ### The eight Legendary Savants
 
-| Savant             | What changes                                                                                                                             |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| René Magritte      | A rail or gate flip splits a chip into blue and red once per chip. The card takes two seconds to recharge.                               |
-| Salvador Dalí      | A landing also pays adjacent catchers. A multiplier splashes at full strength once per drop. Later splashes add the excess over ×1.      |
-| M.C. Escher        | The first landing returns a chip to the top. All chips share one return per drop, and a spent Magritte split stays spent.                |
-| Giorgio de Chirico | Each peg hit also fires its mirror on the other side of the board.                                                                       |
-| Joan Miró          | Link the first six distinct pegs. From the third link, hitting a linked peg pays +25 PLONKS and +0.25 mult per link.                     |
-| August Möbius      | A rail flip adds 10% of current mult, up to +20. The card takes two seconds to recharge.                                                 |
-| Euclid             | A crossing replays the chip's hits since its previous crossing in reverse order on the new face. The card takes two seconds to recharge. |
-| Francis Galton     | The first two eligible hits fork chips. Center landings in either row build a stage-ending multiplier up to ×4.                          |
+| Savant             | What changes                                                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| René Magritte      | A rail or gate flip splits a chip into blue and red once per chip. The card takes two seconds to recharge.                                                   |
+| Salvador Dalí      | A landing also pays adjacent catchers. Each multiplier splashes at full strength once for a launch chip. Repeats and mid-drop copies add its excess over ×1. |
+| M.C. Escher        | The first landing returns a chip to the top. All chips share one return per drop, and a spent Magritte split stays spent.                                    |
+| Giorgio de Chirico | Each peg hit also fires its mirror on the other side of the board.                                                                                           |
+| Joan Miró          | Link the first six distinct pegs. From the third link, hitting a linked peg pays +25 PLONKS and +0.25 mult per link.                                         |
+| August Möbius      | A rail flip adds 10% of current mult, up to +20. The card takes two seconds to recharge.                                                                     |
+| Euclid             | A crossing replays the chip's hits since its previous crossing in reverse order on the new face. The card takes two seconds to recharge.                     |
+| Francis Galton     | The first two eligible hits fork chips. Center landings in either row build a stage-ending multiplier up to ×4.                                              |
 
 Each cooldown belongs to its Savant and is shared across all chips. Galton counts columns 3 and 4 during the stage. He pays on the final available drop or a drop that would already clear the stage. In Hard Closing, an early clear also requires all five lights.
 

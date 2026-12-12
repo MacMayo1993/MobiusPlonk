@@ -755,11 +755,16 @@ export function simulateDrop(input: DropInput): DropResult {
     const slabOffset = row === 'top' ? cab.bins.length : 0;
     house.land(slabOffset + index, disc.id);
     const collector = new Collector();
-    const repeatLanding = binLandCounts.has(slabOffset + index);
+    const spawnedInFlight = disc.id >= launchGroupSize;
     if (bin.effect.kind === 'mult') {
       const keep = catcher === 'blank' ? CATCHER_RULES.blank.keepMilli : MILLI;
-      if (repeatLanding) collector.addMult(mulMilli(REPEAT_BIN_MULT_MILLI, keep));
-      else collector.mulMult(MILLI + mulMilli(bin.effect.factorMilli - MILLI, keep));
+      const slab = slabOffset + index;
+      if (spawnedInFlight || launchMultiplierSlabs.has(slab)) {
+        collector.addMult(mulMilli(REPEAT_BIN_MULT_MILLI, keep));
+      } else {
+        collector.mulMult(MILLI + mulMilli(bin.effect.factorMilli - MILLI, keep));
+        launchMultiplierSlabs.add(slab);
+      }
     } else if (bin.effect.kind === 'chips') collector.addChips(bin.effect.chips);
     else collector.addCash(bin.effect.cash);
     if (bin.centre && disc.physicalCrossings >= 1) {
@@ -957,10 +962,12 @@ export function simulateDrop(input: DropInput): DropResult {
               if (!neighbor || !house.extra(slabOffset + adj, disc.id)) continue;
               if (neighbor.effect.kind === 'mult') {
                 const slab = slabOffset + adj;
-                if (splashedMultipliers.has(slab))
+                if (spawnedInFlight || splashedMultipliers.has(slab)) {
                   splash.addMult(neighbor.effect.factorMilli - MILLI);
-                else splash.mulMult(neighbor.effect.factorMilli);
-                splashedMultipliers.add(slab);
+                } else {
+                  splash.mulMult(neighbor.effect.factorMilli);
+                  splashedMultipliers.add(slab);
+                }
               } else if (neighbor.effect.kind === 'chips') splash.addChips(neighbor.effect.chips);
               else splash.addCash(neighbor.effect.cash);
             }
@@ -987,6 +994,7 @@ export function simulateDrop(input: DropInput): DropResult {
             if (magritteSplitDiscs.has(disc.id)) magritteSplitDiscs.add(warped.id);
             ledger.push({
               kind: 'split',
+              sourceRelic: 'savantEscher',
               tick,
               discId: disc.id,
               twinId: warped.id,
@@ -1020,6 +1028,7 @@ export function simulateDrop(input: DropInput): DropResult {
             );
             ledger.push({
               kind: 'split',
+              sourceRelic: 'binEcho',
               tick,
               discId: disc.id,
               twinId: echo.id,
@@ -1081,6 +1090,7 @@ export function simulateDrop(input: DropInput): DropResult {
   const kleinWarpsByDisc = new Map<number, number>();
   let galtonCenterChips = input.galtonRound?.centerChips ?? 0;
   const binLandCounts = new Map<number, number>();
+  const launchMultiplierSlabs = new Set<number>();
   const billiardCooldown = new Map<string, number>();
   let prismCascadeCount = 0;
   let binEchoSpawns = 0;
@@ -1161,6 +1171,7 @@ export function simulateDrop(input: DropInput): DropResult {
     if (!crossed) twin.cooldownUntil[pegId] = tick + PHYSICS.rehitCooldownTicks;
     ledger.push({
       kind: 'split',
+      sourceRelic: 'savantMagritte',
       tick,
       discId: disc.id,
       twinId: twin.id,
@@ -1449,6 +1460,7 @@ export function simulateDrop(input: DropInput): DropResult {
         pegId: peg.id,
         part,
         strengthMilli,
+        ...(!part && slotOf.has('polarityPolish') && { polished: true as const }),
         ...commit(collector, disc),
       });
     }
@@ -1732,6 +1744,10 @@ export function simulateDrop(input: DropInput): DropResult {
     if (miroLink) miroWeb.add(peg.id);
     ledger.push({
       kind: 'contact',
+      ...(!dry &&
+        !hazard &&
+        (!part || disc.purpleAt !== undefined) &&
+        slotOf.has('polarityPolish') && { polished: true as const }),
       ...(miroLink ? { miroLink: true } : {}),
       ...(!part && !hazard && !passed ? { rim: { x: disc.x - peg.x, y: disc.y - peg.y } } : {}),
       ...(jackpot ? { jackpot } : {}),
@@ -1835,6 +1851,7 @@ export function simulateDrop(input: DropInput): DropResult {
             if (tick < disc.darkUntil) darkenUntil(copy, disc.darkUntil);
             ledger.push({
               kind: 'split',
+              sourceRelic: 'prismCascade',
               tick,
               discId: disc.id,
               twinId: copy.id,
@@ -1943,6 +1960,7 @@ export function simulateDrop(input: DropInput): DropResult {
             if (tick < disc.darkUntil) darkenUntil(branch, disc.darkUntil);
             ledger.push({
               kind: 'split',
+              sourceRelic: 'savantGalton',
               tick,
               discId: disc.id,
               twinId: branch.id,
@@ -2348,6 +2366,9 @@ export function simulateDrop(input: DropInput): DropResult {
       discId: disc.id,
       x: disc.x,
       face: disc.face,
+      ...(mitosisExtra && i >= Math.max(1, Math.trunc(input.discs ?? 1) + 1)
+        ? { sourceRelic: 'goldNotchMitosis' as const }
+        : {}),
       ...(paired && i < 2 ? { critPair: true as const } : {}),
       ...(input.dive ? { dive: true } : {}),
     });
@@ -2401,6 +2422,7 @@ export function simulateDrop(input: DropInput): DropResult {
           if (input.dive) startDive(inv, invX, diveY);
           ledger.push({
             kind: 'launch',
+            sourceRelic: 'solarInversion',
             tick,
             discId: inv.id,
             x: inv.x,
@@ -2433,6 +2455,7 @@ export function simulateDrop(input: DropInput): DropResult {
           if (input.dive) startDive(ghost, gx, diveY);
           ledger.push({
             kind: 'launch',
+            sourceRelic: 'ghostReel',
             tick,
             discId: ghost.id,
             x: ghost.x,
@@ -2449,6 +2472,9 @@ export function simulateDrop(input: DropInput): DropResult {
       },
     ),
   );
+
+  // Crit pairs and gallery releases start at the mouths. Later IDs are forks, copies or returns.
+  const launchGroupSize = discs.length;
 
   // Equal-mass discs exchange the normal component of velocity. Solve in stable id order.
   const free = (d: Disc) => d.alive && !d.spring && !d.orbit && !d.diving && !geometry.riding(d.id);

@@ -155,40 +155,37 @@ export function createSealRings(positions: readonly THREE.Vector3[], capRadius: 
   const root = new THREE.Group();
   root.add(quads, foot);
 
-  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const slotByPeg = new Int32Array(count).fill(-1);
   const matrix = new THREE.Matrix4();
   const colour = new THREE.Color();
   const radius = capRadius * 2.18;
-  for (let i = 0; i < count; i++) quads.setMatrixAt(i, zero);
-  quads.instanceMatrix.needsUpdate = true;
+  quads.count = 0;
 
   let hasAny = false;
 
   return {
     root,
     set(stamps) {
-      hasAny = stamps.size > 0;
+      slotByPeg.fill(-1);
       let footCount = 0;
       for (let i = 0; i < count; i++) {
         const stamp = stamps.get(i);
         const at = positions[i]!;
-        if (!stamp || stamp === 'nonEuclidean') {
-          quads.setMatrixAt(i, zero);
-          infos.setXYZ(i, 0, 0, -1);
-          continue;
-        }
+        if (!stamp || stamp === 'nonEuclidean') continue;
+        slotByPeg[i] = footCount;
         matrix.makeScale(radius, radius, 1).setPosition(at.x, at.y, 0.0055);
-        quads.setMatrixAt(i, matrix);
+        quads.setMatrixAt(footCount, matrix);
         colour.setHex(STAMP_COLORS[stamp]);
-        colours.setXYZ(i, colour.r, colour.g, colour.b);
-        infos.setXYZ(i, 1, STAMP_STYLE[stamp], -1);
+        colours.setXYZ(footCount, colour.r, colour.g, colour.b);
+        infos.setXYZ(footCount, 1, STAMP_STYLE[stamp], -1);
 
         matrix.makeTranslation(at.x, at.y, 0.014);
         foot.setMatrixAt(footCount, matrix);
         foot.setColorAt(footCount, colour);
         footCount++;
       }
-      foot.count = footCount;
+      quads.count = foot.count = footCount;
+      hasAny = footCount > 0;
       quads.instanceMatrix.needsUpdate = true;
       colours.needsUpdate = true;
       infos.needsUpdate = true;
@@ -196,8 +193,9 @@ export function createSealRings(positions: readonly THREE.Vector3[], capRadius: 
       if (foot.instanceColor) foot.instanceColor.needsUpdate = true;
     },
     strike(id) {
-      if (infos.getX(id)) {
-        infos.setZ(id, time.value);
+      const slot = slotByPeg[id] ?? -1;
+      if (slot >= 0) {
+        infos.setZ(slot, time.value);
         infos.needsUpdate = true;
       }
     },

@@ -32,6 +32,7 @@ import {
   RELICS,
   cardStampBlock,
   galleryCapacity,
+  orientLedger,
   relicSaleValue,
   relicPurchaseBlock,
   type RelicId,
@@ -94,7 +95,11 @@ export type Command =
   /** Take a stamp off the shop shelf to strike on a peg (paid when placed). */
   | { readonly type: 'buyStamp'; readonly index: number }
   /** Buy one slot from the unified rerollable shop shelf (part, relic, disc, or stamp). */
-  | { readonly type: 'buyShopOffer'; readonly index: number }
+  | {
+      readonly type: 'buyShopOffer';
+      readonly ledgerAxis?: 'row' | 'column';
+      readonly index: number;
+    }
   | { readonly type: 'place'; readonly pegId: number }
   /** Turn a Vane Magnet 45° clockwise: free, between drops or in the workshop. */
   | { readonly type: 'turnMagnet'; readonly pegId: number }
@@ -106,11 +111,16 @@ export type Command =
    * Free, between drops and in the workshop, and never an undo step.
    */
   | { readonly type: 'reorderGallery'; readonly from: number; readonly to: number }
-  | { readonly type: 'buyRelic'; readonly index: number }
+  | { readonly type: 'buyRelic'; readonly ledgerAxis?: 'row' | 'column'; readonly index: number }
   /** Upgrade an installed board part to the next rank (0 -> 1 -> 2 -> PLÖNKED). */
   | { readonly type: 'upgradePart'; readonly pegId: number }
   | { readonly type: 'buyPack'; readonly pack: PaidPackKind }
-  | { readonly type: 'pickPack'; readonly pack: PaidPackKind; readonly index: number }
+  | {
+      readonly type: 'pickPack';
+      readonly ledgerAxis?: 'row' | 'column';
+      readonly pack: PaidPackKind;
+      readonly index: number;
+    }
   | { readonly type: 'skipPack'; readonly pack: PaidPackKind }
   | { readonly type: 'reroll' }
   | { readonly type: 'undo' }
@@ -879,13 +889,14 @@ function applyCommand(state: RunState, command: Command): StepResult {
           },
         };
       }
-      const blocked = relicPurchaseBlock(state.relics, offer.relic, state.cardStamps);
+      const relic = orientLedger(offer.relic, command.ledgerAxis);
+      const blocked = relicPurchaseBlock(state.relics, relic, state.cardStamps);
       if (blocked) return reject(state, blocked);
       return {
         state: {
           ...state,
           cash: state.cash - price,
-          relics: [...state.relics, offer.relic],
+          relics: [...state.relics, relic],
           workshop: {
             ...workshop,
             shopOffers: clearOffer,
@@ -933,8 +944,9 @@ function applyCommand(state: RunState, command: Command): StepResult {
     }
     case 'buyRelic': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
-      const relic = workshop.shopRelics[command.index];
-      if (!relic) return reject(state, 'No such relic');
+      const offered = workshop.shopRelics[command.index];
+      if (!offered) return reject(state, 'No such relic');
+      const relic = orientLedger(offered, command.ledgerAxis);
       const blocked = relicPurchaseBlock(state.relics, relic, state.cardStamps);
       if (blocked) return reject(state, blocked);
       const price = RELICS[relic].price;
@@ -1000,10 +1012,11 @@ function applyCommand(state: RunState, command: Command): StepResult {
         return { state: { ...state, loadedDisc: card as DiscId, workshop: nextWorkshop } };
       }
       if (!Object.hasOwn(RELICS, card)) return reject(state, 'Unknown card');
-      const blocked = relicPurchaseBlock(state.relics, card as RelicId, state.cardStamps);
+      const relic = orientLedger(card as RelicId, command.ledgerAxis);
+      const blocked = relicPurchaseBlock(state.relics, relic, state.cardStamps);
       if (blocked) return reject(state, blocked);
       return {
-        state: { ...state, relics: [...state.relics, card as RelicId], workshop: nextWorkshop },
+        state: { ...state, relics: [...state.relics, relic], workshop: nextWorkshop },
       };
     }
     case 'skipPack': {

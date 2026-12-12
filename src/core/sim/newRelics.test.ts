@@ -93,11 +93,13 @@ describe('new relics', () => {
           if (effect?.kind === 'chips') expected.push({ kind: 'addChips', chips: effect.chips });
           if (effect?.kind !== 'mult') continue;
           const key = landing.row + index;
-          if (splashed.has(key)) {
+          if (landing.discId >= 6 || splashed.has(key)) {
             expected.push({ kind: 'addMult', milli: effect.factorMilli - 1000 });
             repeatSplashes++;
-          } else expected.push({ kind: 'mulMult', factorMilli: effect.factorMilli });
-          splashed.add(key);
+          } else {
+            expected.push({ kind: 'mulMult', factorMilli: effect.factorMilli });
+            splashed.add(key);
+          }
         }
         expect(e.ops).toEqual(expected);
       }

@@ -353,8 +353,8 @@ export const PARTS = {
     name: 'Toll Peg',
     price: 3,
     rarity: 'common',
-    summary: 'Hit → −20 PLONKS and +$2.',
-    params: { chips: -20, cash: 2 },
+    summary: 'Direct hit → −20 PLONKS and +$3. After this chip crosses a rail, collect $4 instead.',
+    params: { chips: -20, cash: 3, crossingBonus: 1 },
   },
 
   // Rule-benders --------------------------------------------------------------------------------

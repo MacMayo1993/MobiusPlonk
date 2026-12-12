@@ -12,6 +12,7 @@ export interface SourceChip {
 
 export interface ReceiptRow extends SourceChip {
   readonly hits: number;
+  readonly structuralOnly?: boolean;
   /** A gallery card's frame and reading directions ("Frame 2 · Blue → 3 · ← Red 1"). */
   readonly reads?: string;
   /** How much less the drop pays without it. */
@@ -24,6 +25,8 @@ export interface ReceiptModel {
   /** "2.45" */
   readonly mult: string;
   readonly payout: number;
+  readonly mirror?: number;
+  readonly tax: number;
   readonly cash: number;
   readonly applied: number;
   readonly downloadTrace: () => void;
@@ -55,18 +58,20 @@ export function receiptBody(model: ReceiptModel): HTMLElement {
     el('span', 'receipt-chips', score(model.chips)),
     el('span', 'receipt-op', '×'),
     el('span', 'receipt-mult', model.mult),
-    el('span', 'receipt-op', '→'),
-    el('b', 'receipt-payout', score(model.payout)),
   );
+  if (model.mirror) total.append(el('span', 'receipt-op', `× ${model.mirror / 1000} mirror`));
+  if (model.tax !== 1000) total.append(el('span', 'receipt-op', `× ${model.tax / 1000} audit`));
+  total.append(el('span', 'receipt-op', '→'), el('b', 'receipt-payout', score(model.payout)));
   if (model.cash > 0) total.append(el('span', 'receipt-cash', `+$${model.cash}`));
   const list = el('ol', 'receipt-list');
   for (const row of model.rows) {
     const item = el('li', 'receipt-row');
-    item.append(
-      sourceChip(row),
-      el('span', 'receipt-hits', row.hits === 1 ? '1 hit' : `${row.hits} hits`),
-      el('span', 'receipt-worth', signedScore(row.worth)),
-    );
+    item.append(sourceChip(row));
+    if (!row.structuralOnly)
+      item.append(
+        el('span', 'receipt-hits', row.hits === 1 ? '1 hit' : `${row.hits} hits`),
+        el('span', 'receipt-worth', signedScore(row.worth)),
+      );
     if (row.reads) item.append(el('span', 'receipt-reads', row.reads));
     list.append(item);
   }
@@ -78,7 +83,7 @@ export function receiptBody(model: ReceiptModel): HTMLElement {
     el(
       'p',
       'receipt-note',
-      'Worth is how much the round score would change without that source. Gallery cards answer in reading order: Blue → left to right, ← Red right to left.',
+      'Worth measures the change in round score when that source’s recorded scoring is removed. Chip creation and Polish list their triggers. Gallery cards read rightward on blue and leftward on red.',
     ),
   );
   return body;

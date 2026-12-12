@@ -574,7 +574,9 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     tollPeg: {
       onContact(ctx) {
         ctx.addChips(tollPeg.params.chips);
-        ctx.addCash(tollPeg.params.cash);
+        ctx.addCash(
+          tollPeg.params.cash + (ctx.disc.physicalCrossings > 0 ? tollPeg.params.crossingBonus : 0),
+        );
       },
       // A pulse pays no cash, and a toll with no cash is just a cost: it gives nothing.
       onPulse() {},

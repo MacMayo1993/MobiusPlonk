@@ -22,12 +22,12 @@ if (variant === 'compare') {
   );
 } else {
   if (variant !== 'candidate' && variant !== 'baseline') throw Error('Unknown variant');
-  // Compare the old ×4 repeats with the current payout while holding the other rules fixed.
+  // Compare full ×4 repeats for launch chips, holding rewards for in-flight copies fixed.
   if (variant === 'baseline') {
     const simulator = new URL('../../src/core/sim/simulateDrop.ts', import.meta.url).href;
-    const original = 'if (repeatLanding) collector.addMult(REPEAT_BIN_MULT_MILLI);';
+    const original = 'if (spawnedInFlight || launchMultiplierSlabs.has(slab)) {';
     const replacement =
-      'if (repeatLanding && bin.effect.factorMilli !== 4000) collector.addMult(REPEAT_BIN_MULT_MILLI);';
+      'if (spawnedInFlight || (launchMultiplierSlabs.has(slab) && bin.effect.factorMilli !== 4000)) {';
     registerHooks({
       load(url, context, nextLoad) {
         const result = nextLoad(url, context);

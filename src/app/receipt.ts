@@ -43,6 +43,7 @@ export interface Share {
   readonly ops: readonly ScoreOp[];
   readonly cash: number;
   readonly continuation?: true;
+  readonly payoutFactor?: number;
   /** A gallery card's frame (0 = leftmost) and the way it was read: 1 Blue →, −1 ← Red. */
   readonly slot?: number;
   readonly read?: 1 | -1;
@@ -71,6 +72,8 @@ export interface ReceiptLine {
   readonly worth: number;
   /** For a gallery card: its frame and the directions its payments were read in. */
   readonly gallery?: GalleryReads;
+  readonly payoutFactor?: number;
+  readonly triggered?: { kind: 'return' | 'spawn' | 'polish'; count: number };
 }
 
 export interface Receipt {
@@ -196,6 +199,9 @@ export function sharesOf(
           },
           ops,
           cash,
+          ...(event.relic === 'lookingGlass' &&
+            !event.cardStamp &&
+            event.after.mirrorFactor && { payoutFactor: event.after.mirrorFactor }),
           ...(event.slot !== undefined && { slot: event.slot }),
           ...(event.read !== undefined && { read: event.read }),
         },
@@ -242,15 +248,28 @@ function summary(chips: number, mult: number, factor: number, cash: number): str
 }
 
 /** A receipt line's additions in words. */
-export const lineText = (line: ReceiptLine): string =>
-  summary(line.chips, line.multMilli, line.factorMilli, line.cash);
+export function lineText(line: ReceiptLine): string {
+  const terms = [summary(line.chips, line.multMilli, line.factorMilli, line.cash)];
+  if (line.payoutFactor) terms.push('×' + formatMilli(line.payoutFactor) + ' payout');
+  if (line.triggered) {
+    const { kind, count } = line.triggered;
+    if (kind === 'polish') terms.push(`Boosted ${count} peg ${count === 1 ? 'reward' : 'rewards'}`);
+    else
+      terms.push(
+        `${kind === 'return' ? 'Returned' : 'Spawned'} ${count} ${count === 1 ? 'chip' : 'chips'}`,
+      );
+  }
+  return terms.filter(Boolean).join(' · ');
+}
 
 /** The live line for one event: each source that scored and what it added. */
 export function describe(
   event: LedgerEvent,
   partAt: (pegId: number) => PartId | undefined,
 ): { readonly shares: readonly Share[]; readonly multiplies: boolean } | null {
-  const shares = sharesOf(event, partAt).filter((s) => s.ops.length > 0 || s.cash !== 0);
+  const shares = sharesOf(event, partAt).filter(
+    (s) => s.ops.length > 0 || s.cash !== 0 || s.payoutFactor !== undefined,
+  );
   if (shares.length === 0) return null;
   const multiplies = shares.some((s) =>
     s.ops.some((op) => op.kind === 'mulMult' && op.factorMilli > MILLI),
@@ -279,11 +298,13 @@ export function dropReceipt(
 ): Receipt {
   const sequence: Share[] = drop.ledger.flatMap((event) => sharesOf(event, partAt));
   const mirror = drop.finalTally.mirrorFactor;
-  const finish = mirror === undefined ? {} : { mirrorFactor: mirror };
+
   const payoutOf = (skip: string): number => {
     let tally = START_TALLY;
     for (const share of sequence) if (share.source.id !== skip) tally = applyOps(tally, share.ops);
-    const payout = settle({ ...tally, ...finish }, drop.settlement.taxMilli).payout;
+    const projected =
+      mirror && skip !== 'relic:lookingGlass' ? { ...tally, mirrorFactor: mirror } : tally;
+    const payout = settle(projected, drop.settlement.taxMilli).payout;
     return applied
       ? Math.max(0, applied.before + (negativeLaunch ? -payout : payout)) - applied.before
       : payout;
@@ -291,10 +312,9 @@ export function dropReceipt(
   const negativeLaunch = drop.ledger.some((event) => event.kind === 'launch' && event.dive);
   const whole = applied?.delta ?? drop.settlement.payout;
   const lines = new Map<string, ReceiptLine>();
-  for (const share of sequence) {
-    if (share.ops.length === 0 && share.cash === 0) continue;
-    const line = lines.get(share.source.id) ?? {
-      source: share.source,
+  const rowFor = (source: Source): ReceiptLine =>
+    lines.get(source.id) ?? {
+      source,
       hits: 0,
       chips: 0,
       multMilli: 0,
@@ -302,6 +322,9 @@ export function dropReceipt(
       cash: 0,
       worth: 0,
     };
+  for (const share of sequence) {
+    if (!share.ops.length && !share.cash && !share.payoutFactor) continue;
+    const line = rowFor(share.source);
     let { chips, multMilli, factorMilli } = line;
     for (const op of share.ops) {
       if (op.kind === 'addChips') chips += op.chips;
@@ -317,10 +340,25 @@ export function dropReceipt(
       factorMilli,
       cash: line.cash + share.cash,
       ...(reads && { gallery: reads }),
+      ...(share.payoutFactor && { payoutFactor: share.payoutFactor }),
     });
   }
+  for (const event of drop.ledger) {
+    const relic =
+      (event.kind === 'contact' || event.kind === 'pulse') && event.polished
+        ? 'polarityPolish'
+        : event.kind === 'launch' || event.kind === 'split'
+          ? event.sourceRelic
+          : undefined;
+    if (!relic) continue;
+    const source = { id: 'relic:' + relic, label: RELICS[relic].name, colour: '#c19f66' };
+    const line = rowFor(source);
+    const kind =
+      relic === 'polarityPolish' ? 'polish' : relic === 'savantEscher' ? 'return' : 'spawn';
+    lines.set(source.id, { ...line, triggered: { kind, count: (line.triggered?.count ?? 0) + 1 } });
+  }
   const ranked = [...lines.values()]
-    .map((line) => ({ ...line, worth: whole - payoutOf(line.source.id) }))
+    .map((line) => ({ ...line, worth: line.hits ? whole - payoutOf(line.source.id) : 0 }))
     .sort((a, b) => Math.abs(b.worth) - Math.abs(a.worth) || b.hits - a.hits);
   return {
     lines: ranked,

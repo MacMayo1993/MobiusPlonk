@@ -55,7 +55,7 @@ The last column on upgradeable cards shows what rank III adds on top of ranks I 
 | Stitch Pair      | Rare     |    $6 | Hit blue, cross a rail, hit its partner red → +80 PLONKS and +0.50 mult.                                                                                        | +0.80 mult                                                                |
 | Sugar Peg        | Common   |    $3 | Hit → +120 PLONKS at first. Loses 15 per drop and dissolves at zero.                                                                                            | Stops melting between drops.                                              |
 | Tally Peg        | Uncommon |    $5 | Hit → +10 PLONKS plus growth. Blue grows it by 5. Red resets it.                                                                                                | +40 PLONKS                                                                |
-| Toll Peg         | Common   |    $3 | Hit → −20 PLONKS and +$2.                                                                                                                                       | +3 cash                                                                   |
+| Toll Peg         | Common   |    $3 | Direct hit costs 20 PLONKS and pays $3, or $4 after that chip crosses a rail.                                                                                   | +3 cash                                                                   |
 | Tracing Peg      | Epic     |    $7 | Hit → copy the part to its right, wrapping at the rail. No copy → +5 PLONKS.                                                                                    | +40 PLONKS                                                                |
 | Turnstile        | Uncommon |    $5 | Hit → kick left or right. Alternates every hit, across drops.                                                                                                   | +130 speed                                                                |
 | Two-Faced Peg    | Uncommon |    $5 | Hit → 4× a plain blue hit’s PLONKS and 4× a plain red hit’s mult.                                                                                               | +3 times                                                                  |
@@ -63,6 +63,8 @@ The last column on upgradeable cards shows what rank III adds on top of ranks I 
 | Wormhole Pair    | Rare     |    $6 | Hit → +20 PLONKS. First hit per PLONK → warp to its mirrored partner.                                                                                           | Reopen after each transit.                                                |
 
 ## Relics
+
+The Workshop offers one Ledger. Choose Row Ledger or Column Ledger when you take it.
 
 Blue reads the gallery from left to right. Red reads it from right to left. A card can only copy or count earlier payouts in that event’s order.
 
@@ -116,7 +118,7 @@ Blue reads the gallery from left to right. Red reads it from right to left. A ca
 | Joan Miró      | Legendary |   $10 | Link the first 6 different pegs hit each drop. From the 3rd link, each hit on a linked peg pays +25 PLONKS and +0.25 mult per link.                                                                                   |
 | M.C. Escher    | Legendary |   $10 | The first PLONK to land returns to the top. All chips share one warp per drop. Returning chips keep any spent Magritte split.                                                                                         |
 | René Magritte  | Legendary |   $10 | Split a PLONK into blue and red on a rail or Inverter Gate flip. Each PLONK can split this way once. Magritte then needs 2s to recharge across all chips.                                                             |
-| Salvador Dalí  | Legendary |   $10 | Trigger adjacent slots. Each multiplier slot splashes at full strength once per drop. Later splashes add its excess over ×1 as mult.                                                                                  |
+| Salvador Dalí  | Legendary |   $10 | Trigger adjacent slots. A launch chip can multiply each neighbor once per drop. Repeats and mid-drop copies add its excess over ×1.                                                                                   |
 
 ## Special PLONKS
 

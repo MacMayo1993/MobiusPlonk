@@ -1,3 +1,4 @@
+import { PegInstances } from '../pegInstances.ts';
 import * as THREE from 'three';
 
 /**
@@ -169,7 +170,8 @@ export function createPegMarks(
   root.add(quads, rings);
 
   const matrix = new THREE.Matrix4();
-  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const marked = new PegInstances(quads, [colours, infos]);
+  const orbiting = new PegInstances(rings);
   const colour = new THREE.Color();
   const tilt = new THREE.Quaternion();
   const spin = new THREE.Quaternion();
@@ -178,17 +180,12 @@ export function createPegMarks(
   const zAxis = new THREE.Vector3(0, 0, 1);
   const ringAt = new THREE.Vector3();
   const marks: (PegMark | null)[] = positions.map(() => null);
-  for (let i = 0; i < count; i++) {
-    quads.setMatrixAt(i, zero);
-    rings.setMatrixAt(i, zero);
-    rings.setColorAt(i, colour.setHex(0xffffff));
-  }
   let clock = 0;
 
   const placeRing = (i: number): void => {
     const mark = marks[i];
     if (!mark || (mark.kind !== 'pull' && mark.kind !== 'rift')) {
-      rings.setMatrixAt(i, zero);
+      orbiting.set(i, null);
       return;
     }
     // A tilted ring turning about the post; each peg starts at its own angle.
@@ -199,7 +196,7 @@ export function createPegMarks(
     const at = positions[i]!;
     const size = mark.kind === 'rift' ? 1 : HOLE_RING_SCALE;
     matrix.compose(ringAt.set(at.x, at.y, ringZ), spin, ringScale.setScalar(size));
-    rings.setMatrixAt(i, matrix);
+    orbiting.set(i, matrix);
   };
 
   return {
@@ -209,21 +206,17 @@ export function createPegMarks(
       marks[id] = mark;
       const at = positions[id]!;
       if (!mark) {
-        quads.setMatrixAt(id, zero);
-        infos.setXYZW(id, 0, 0, 0, 0);
+        marked.set(id, null);
       } else {
         matrix.makeScale(mark.radius, mark.radius, 1).setPosition(at.x, at.y, 0.003);
-        quads.setMatrixAt(id, matrix);
+        const slot = marked.set(id, matrix);
         colour.setHex(mark.colour);
-        colours.setXYZ(id, colour.r, colour.g, colour.b);
+        colours.setXYZ(slot, colour.r, colour.g, colour.b);
         const angle = mark.angle ?? 0;
-        infos.setXYZW(id, KIND_INDEX[mark.kind], Math.cos(angle), Math.sin(angle), id * 0.37);
-        if (mark.kind === 'pull' || mark.kind === 'rift') rings.setColorAt(id, colour);
+        infos.setXYZW(slot, KIND_INDEX[mark.kind], Math.cos(angle), Math.sin(angle), id * 0.37);
       }
       placeRing(id);
-      quads.instanceMatrix.needsUpdate = true;
-      rings.instanceMatrix.needsUpdate = true;
-      if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
+      if (mark) orbiting.color(id, colour);
       colours.needsUpdate = true;
       infos.needsUpdate = true;
     },
