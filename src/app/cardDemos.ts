@@ -11,6 +11,7 @@ import {
   EMPTY_BOARD,
   HAZARDS,
   isSavant,
+  isMotionRelic,
   mirrorSocket,
   PARTS,
   RELICS,
@@ -276,6 +277,8 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
     backdrop = 6;
   } else if (
     id === 'twistedRibbon' ||
+    id === 'railJet' ||
+    id === 'redshift' ||
     id === 'apertureShift' ||
     id === 'pocketMagnet' ||
     id === 'returnTrip'
@@ -365,6 +368,8 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
       roundsCleared: 4,
     },
     (r) =>
+      (id === 'redshift' && r.stats.physicalCrossings > 0) ||
+      (isMotionRelic(id) && id !== 'railJet' && id !== 'skippingStone' && id !== 'redshift') ||
       (id === 'groundingStrap' && r.tracks.some((t) => t.groundedAt !== undefined)) ||
       (id === 'twinHopper' && r.tracks.length === 2) ||
       ['extraToken', 'gildedNotch', 'steadyHand', 'lodestone', 'heavyCoin'].includes(id) ||

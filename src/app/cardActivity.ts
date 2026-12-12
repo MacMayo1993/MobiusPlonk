@@ -1,5 +1,8 @@
 import {
   AIM,
+  isMotionRelic,
+  motionText,
+  discPhysics,
   PARTS,
   RELICS,
   buildPegs,
@@ -21,7 +24,7 @@ export function cardActivity(
   drop: DropResult,
   lines: readonly ReceiptLine[],
 ): string[] {
-  const { hidden } = launchPreview(before, cab);
+  const { hidden, relics, riders } = launchPreview(before, cab);
   const pegs = buildPegs(cab);
   const peg = (id: number) => 'R' + (pegs[id]!.row + 1) + '·' + (pegs[id]!.col + 1);
   const slot = (id: number) =>
@@ -120,7 +123,68 @@ export function cardActivity(
           ? ' · ' + (line.worth > 0 ? '+' : '') + line.worth + ' net PLONKS'
           : '')
       );
+    if (isMotionRelic(id)) {
+      const stat = motionText(id, before.relicRanks?.[id]);
+      if (id === 'railJet' || id === 'skippingStone') {
+        const count = drop.ledger.filter(
+          (e) => e.kind === 'relic' && e.relic === id && !e.cardStamp,
+        ).length;
+        return label + count + (id === 'railJet' ? ' rail boosts' : ' boosted taps');
+      }
+      if (id === 'redshift') {
+        const red = drop.ledger.some(
+          (e) => ('face' in e && e.face === 1) || (e.kind === 'split' && e.twinFace === 1),
+        );
+        return label + (red ? stat : 'no red PLONK this drop');
+      }
+      if (id === 'kickStart')
+        return label + (liftoff[0]?.dive ? 'Rift dive sets its own speed' : stat);
+      if (id === 'springRim' || id === 'velvetRim') {
+        const pads = id === 'velvetRim' ? (line?.hits ?? 0) + ' hard hits · ' : '';
+        return (
+          label +
+          pads +
+          Math.round(discPhysics(relics, before.relicRanks).rebound * 100) +
+          '% rebound on hard hits'
+        );
+      }
+      if (id === 'ironHeart') {
+        const hits = new Map<number, number>();
+        for (const e of drop.ledger)
+          if (e.kind === 'contact' && !e.passed) hits.set(e.discId, (hits.get(e.discId) ?? 0) + 1);
+        const peak = Math.min(RELICS.ironHeart.params.maxHits, Math.max(0, ...hits.values()));
+        return (
+          label + peak + '/' + RELICS.ironHeart.params.maxHits + ' stacks on the heaviest PLONK'
+        );
+      }
+      return label + stat + ' · ' + drop.stats.contacts + ' contacts';
+    }
     switch (id) {
+      case 'wishbone': {
+        const middle = Math.floor(cab.rows.length / 2);
+        const hit = drop.ledger.some(
+          (e) =>
+            e.kind === 'contact' &&
+            !e.passed &&
+            e.discId < liftoff.length &&
+            pegs[e.pegId]!.row === middle,
+        );
+        return (
+          label +
+          (hit
+            ? 'all six slots occupied at the middle row'
+            : 'no solid middle-row hit by a launch PLONK')
+        );
+      }
+      case 'sidecar': {
+        const launched = liftoff.filter((e) => e.sourceRelic === id).length;
+        return (
+          label +
+          (riders
+            ? launched + ' extra launched' + (launched < riders ? ' · at capacity' : '')
+            : 'waiting for the next stage')
+        );
+      }
       case 'antipodeLauncher':
         return (
           label +

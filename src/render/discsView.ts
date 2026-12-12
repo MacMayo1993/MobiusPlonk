@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { DISC_START, settle, formatMilli, type LedgerEvent, type Tally } from '../core/index.ts';
 import { formatBoardTotal } from './fx/popups.ts';
-import { type DiscId, type Cabinet, type Face } from '../core/index.ts';
+import { type DiscId, type RelicId, type Cabinet, type Face } from '../core/index.ts';
+import { createRelicTrim } from './relicTrim.ts';
 import { mintFaceCanvas } from './mintCoinArt.ts';
 import type { ChipFinish } from './finishes.ts';
 import { drawnDiscRadius, SLAB_Z, type CabinetFrame } from './coords.ts';
@@ -59,7 +60,7 @@ export type DiscFactory = (finish?: ChipFinish, airborne?: boolean) => THREE.Gro
  * is a real half-turn about the vertical axis. A Mint tier changes the bezel metal and the ring
  * inlaid in each face. Mint coins carry the same tier die on both sides.
  */
-export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFactory {
+export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame) {
   const r = frame.len(drawnDiscRadius(cabinet));
   const half = 0.03;
   const lip = HALF_DEPTH - FACE_RISE;
@@ -250,7 +251,9 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
     }
     return material;
   };
-  return (finish, airborne) => {
+  const trimDie = createRelicTrim(r);
+  const flyingTrim = forFlight(trimDie.material);
+  const makeDisc: DiscFactory = (finish, airborne) => {
     const { cobalt, vermilion, bezel, rim: edge } = skinFor(finish);
     const coin = new THREE.Group();
     coin.add(shadowed(new THREE.Mesh(rimGeometry, edge)));
@@ -278,8 +281,16 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
         if (mesh instanceof THREE.Mesh) mesh.material = forFlight(mesh.material);
       }
     }
+    coin.add(new THREE.Mesh(trimDie.geometry, airborne ? flyingTrim : trimDie.material));
     return coin;
   };
+  return Object.assign(makeDisc, {
+    trimCanvas: trimDie.canvas,
+    setRelics(relics: readonly RelicId[]) {
+      trimDie.setRelics(relics);
+      flyingTrim.visible = trimDie.material.visible;
+    },
+  });
 }
 
 export interface DiscState {
@@ -318,6 +329,8 @@ export interface DiscsView {
 const TRAIL_POINTS = 24;
 /** The soft shadow a chip throws on the glass. */
 const SHADOW = new THREE.Color(0x050506);
+const scoreDigits = new Intl.NumberFormat('en-US');
+const scoreFigure = (n: number) => (n < 1_000_000 ? scoreDigits.format(n) : formatBoardTotal(n));
 /** A frame-to-frame jump longer than this is a cut (seam crossing), not motion. */
 const CUT = 1;
 
@@ -441,10 +454,10 @@ export function createDiscsView(
     {
       object: CSS2DObject;
       number: HTMLSpanElement;
+      calculation: HTMLElement;
+      base: HTMLSpanElement;
       factor: HTMLSpanElement;
       power: number;
-      mult: number;
-      multTime: number;
       landed: number;
     }
   >();
@@ -459,24 +472,28 @@ export function createDiscsView(
       label.className = 'disc-score';
       label.setAttribute('aria-hidden', 'true');
       const number = document.createElement('span'),
+        calculation = document.createElement('small'),
+        base = document.createElement('span'),
         factor = document.createElement('span');
-      label.append(number, factor);
+      calculation.append(base, factor);
+      label.append(number, calculation);
       const object = new CSS2DObject(label);
       root.add(object);
-      tag = { object, number, factor, power: 0, mult: 1000, multTime: 0, landed: 0 };
+      tag = { object, number, calculation, base, factor, power: 0, landed: 0 };
       tags.set(id, tag);
     }
     const value = settle(tally).raw;
-    tag.number.textContent = formatBoardTotal(value);
+    tag.number.textContent = scoreFigure(value) + ' pts';
     tag.power = value >= 10000 ? 1 : value >= 1000 ? 0.72 : value >= 250 ? 0.42 : 0;
-    if (tag.mult !== tally.multMilli) {
-      tag.mult = tally.multMilli;
+    // A flip changes what the next hit earns. Both operands belong to the
+    // same PLONK, even when only its base changes for the rest of the drop.
+    const mult = tally.multMilli;
+    tag.calculation.hidden = mult === DISC_START.multMilli;
+    if (!tag.calculation.hidden) {
+      tag.base.textContent = scoreFigure(tally.chips);
       tag.factor.textContent =
         '×' +
-        (tag.mult > 100000
-          ? formatBoardTotal(tag.mult / 1000)
-          : formatMilli(tag.mult, tag.mult % 10 ? 3 : 2));
-      tag.multTime = 0.52;
+        (mult > 100000 ? scoreDigits.format(mult / 1000) : formatMilli(mult, mult % 10 ? 3 : 2));
     }
   }
   // Only Contract playback creates tags. Mint flights share this view and can
@@ -696,16 +713,21 @@ export function createDiscsView(
         const tag = tags.get(id);
         if (tag) {
           const { object } = tag;
-          tag.multTime = Math.max(0, tag.multTime - dt);
           tag.landed = Math.max(0, tag.landed - dt);
           object.visible =
             prefs.popups && entry.live && !entry.hidden && (!entry.resting || tag.landed > 0);
           if (object.visible) {
-            const side = id % 2 === 0 ? 1 : -1;
             object.position.copy(entry.object.position);
-            object.position.y += side * radius * chipScale * 1.95;
+            // Anchor the near edge so the second line grows away from the chip.
+            const above = entry.resting ? object.position.y < 0 : id % 2 === 0;
+            object.center.y = above ? 1 : 0;
+            // Ease the calculation inboard as the chip exits either rail.
+            const x = object.position.x;
+            const edge = frame.worldWidth / 2;
+            const shift = THREE.MathUtils.smoothstep(Math.abs(x), edge - 4 * radius, edge);
+            object.center.x = 0.5 + 0.5 * Math.sign(x) * shift;
+            object.position.y += (above ? 1 : -1) * radius * chipScale * 1.7;
             object.position.z += 0.18;
-            tag.factor.hidden = tag.multTime === 0 || entry.resting;
             const tint = entry.resting
               ? 'bank'
               : entry.finish === PURPLE_FINISH

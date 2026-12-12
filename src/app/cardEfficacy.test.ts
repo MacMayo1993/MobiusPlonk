@@ -59,7 +59,7 @@ it('previews next-level hazards in the Workshop without modifying the run', () =
 it('has a concrete hint for every gallery and peg card with and without history', () => {
   const run = startContract(21);
   const last = play();
-  expect(ALL_RELIC_IDS).toHaveLength(45);
+  expect(ALL_RELIC_IDS).toHaveLength(55);
   expect(PART_IDS).toHaveLength(56);
   for (const history of [undefined, last]) {
     const notes = [
@@ -71,6 +71,28 @@ it('has a concrete hint for every gallery and peg card with and without history'
       expect(text).not.toMatch(/NaN|undefined|Infinity/);
     }
   }
+});
+
+it('previews the next Sidecar launch and reports actual motion effects and capacity', () => {
+  const before: RunState = {
+    ...startContract(939),
+    relics: ['sidecar', 'ironHeart', 'velvetRim', 'moonDust'],
+    relicRanks: { sidecar: 3, moonDust: 3 },
+  };
+  const drop = step(before, { type: 'launch', at: 400 }).drop!;
+  const preview = launchPreview(before, cabinet);
+  expect(preview.extra).toBe(2);
+  expect(preview.riders).toBe(
+    drop.ledger.filter((e) => e.kind === 'launch' && e.sourceRelic === 'sidecar').length,
+  );
+  expect(launchPreview({ ...before, dropsLeft: 1 }, cabinet).extra).toBe(0);
+  const lines = dropReceipt(drop, () => undefined).lines;
+  const notes = cardActivity(before, cabinet, 400, drop, lines).join(' ');
+  expect(notes).toContain('2 extra launched');
+  expect(notes).toContain('5/5 stacks');
+  expect(notes).toContain('hard hits');
+  expect(notes).toContain('50% less gravity');
+  expect(galleryGuide('springRim', cabinet, before)).toContain('56%');
 });
 
 it('records Looking Glass separately and repeats its factor exactly once', () => {
@@ -152,8 +174,8 @@ it('can reconstruct every intermediate score with the named shares, even after e
 });
 
 it('refuses dead Fractal placements without charging, and grows Monolith only from peg work', () => {
-  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal'))).toHaveLength(14);
-  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal', 3))).toHaveLength(12);
+  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal'))).toHaveLength(22);
+  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal', 3))).toHaveLength(20);
   for (const id of ['solarInversion', 'ghostReel'] as const) {
     expect(cardStampBlock([id], {}, id, 'fractal', 2)).toBeTruthy();
     expect(cardStampBlock([id], {}, id, 'fractal', 3)).toBeUndefined();

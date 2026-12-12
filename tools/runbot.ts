@@ -41,7 +41,7 @@ import {
   type ShopOffer,
   type StampId,
 } from '../src/core/index.ts';
-import { dropReceipt } from '../src/app/receipt.ts';
+import { dropReceipt, lineText } from '../src/app/receipt.ts';
 
 type Strategy = 'greedy' | 'random';
 
@@ -170,7 +170,7 @@ function record(report: Report, drop: DropResult, before: RunState): void {
       `${crossings} crossings, ${drop.stats.contacts} contacts; ` +
       receipt.lines
         .slice(0, 4)
-        .map((l) => `${l.source.label} (${l.hits} hits, ×${(l.factorMilli / 1000).toPrecision(3)})`)
+        .map((l) => `${l.source.label} (${l.hits} hits, ${lineText(l)})`)
         .join('; ');
   }
   const present = new Set<string>([

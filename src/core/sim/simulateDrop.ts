@@ -14,6 +14,7 @@ import {
 
 import {
   pegContactDistance,
+  playWidth,
   binIndexAt,
   jackpotBin,
   launchHeight,
@@ -30,9 +31,9 @@ import { HARD_CLOSING_COLUMNS, type RoundRuleId } from '../content/contract.ts';
 import { createHouse, houseLayout } from './house.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { DISCS, type DiscId } from '../content/discs.ts';
-import { EMPTY_BOARD, lightColumn, type BoardMemory } from '../run/state.ts';
+import { EMPTY_BOARD, sidecarCount, lightColumn, type BoardMemory } from '../run/state.ts';
 import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
-import { PHYSICS } from '../content/physics.ts';
+import { PHYSICS, discPhysics } from '../content/physics.ts';
 import {
   FLIP_SAVANT_COOLDOWN_SECONDS,
   RELICS,
@@ -122,6 +123,8 @@ export interface DropInput {
   readonly roundsCleared?: number;
   /** The last drop of the round (Curfew Lamp). */
   readonly lastDrop?: boolean;
+  /** First attempt of this stage. Standalone drops with no previous launch open a stage. */
+  readonly stageOpener?: boolean;
   /** Peg id -> the stamp struck on it (content/stamps.ts). */
   readonly stamps?: ReadonlyMap<number, StampId>;
 }
@@ -167,6 +170,10 @@ interface Disc {
   readonly negaSpans: { from: number; until: number }[];
   /** Gravity on this disc in thousandths of normal (Ballast makes it heavier). */
   gravityMilli: number;
+  /** Personal Iron Heart stacks. Ballast and special-disc charges are independent. */
+  ironHits: number;
+  jetCharges: number;
+  skips: number;
   /** The next part this disc hits scores twice (Echo Chamber). */
   echo: boolean;
   /** The largest y the disc has reached: where a rising disc started climbing (Climber). */
@@ -296,6 +303,7 @@ export function simulateDrop(input: DropInput): DropResult {
     if (!input.encounter?.covered.includes(slot)) slotOf.set(relic, slot);
   });
   const activeRelics = [...slotOf.keys()];
+  const motion = discPhysics(activeRelics, input.relicRanks);
   // Heavy Coin widens every PLONK; pegs and their neighbour tables stay the cabinet's own.
   const heavy = discRadiusMilli(activeRelics, input.relicRanks);
   const cab =
@@ -670,6 +678,9 @@ export function simulateDrop(input: DropInput): DropResult {
       darkUntil: -1,
       negaSpans: [],
       gravityMilli: 1000,
+      ironHits: 0,
+      jetCharges: motion.jetCharges,
+      skips: motion.skips,
       echo: false,
       maxY: y,
       warpedAt: -1,
@@ -1187,7 +1198,7 @@ export function simulateDrop(input: DropInput): DropResult {
               warpX,
               cab.launchY,
               (rng.next() - 0.5) * 40,
-              PHYSICS.launchSpeed,
+              motion.launchSpeed,
               0,
             );
             if (magritteSplitDiscs.has(disc.id)) magritteSplitDiscs.add(warped.id);
@@ -1291,7 +1302,7 @@ export function simulateDrop(input: DropInput): DropResult {
   const primaryFace: Face = redFromAntipode !== flippedByPendulum ? 1 : 0;
   const launchYFor = (face: Face): number => launchHeight(cab, face);
   const launchVyFor = (face: Face): number =>
-    face === 1 && canLaunchRed ? -PHYSICS.launchSpeed : PHYSICS.launchSpeed;
+    face === 1 && canLaunchRed ? -motion.launchSpeed : motion.launchSpeed;
 
   const chordPair = slotOf.has('euclidsChord') ? chordEndpoints(cab, pegs, input.chord) : null;
   const chordWarpsByDisc = new Map<number, number>();
@@ -1302,6 +1313,11 @@ export function simulateDrop(input: DropInput): DropResult {
   const binLandCounts = new Map<number, number>();
   const billiardCooldown = new Map<string, number>();
   let prismCascadeCount = 0;
+  const middleRow = Math.floor(cab.rows.length / 2);
+  let wishbones =
+    input.relicRanks?.wishbone === PLONK_RANK
+      ? RELICS.wishbone.params.plonkSplits
+      : RELICS.wishbone.params.splits;
   let launchContacts = 0;
   let binEchoSpawns = 0;
 
@@ -1399,6 +1415,13 @@ export function simulateDrop(input: DropInput): DropResult {
       disc.x = left ? cab.railLeft + PHYSICS.seamInset : cab.railRight - PHYSICS.seamInset;
       disc.vx =
         (left ? 1 : -1) * Math.max(PHYSICS.reboundSpeed, Math.abs(disc.vx) * PHYSICS.restitution);
+      // Modified gravity can strand a chip in the pocket between two edge pegs
+      // and a locked rail. Kick diagonally back into play, on its current face.
+      if (
+        (motion.modifiedBounce || (motion.redGravity && disc.face === 1)) &&
+        Math.abs(disc.vy) < PHYSICS.reboundSpeed
+      )
+        disc.vy = -gravityDir(disc) * PHYSICS.reboundSpeed;
       return;
     }
     const exit = seamExit(cab, from, disc.y);
@@ -1515,6 +1538,15 @@ export function simulateDrop(input: DropInput): DropResult {
       disc,
       wake(
         bonusCall('twistedRibbon'),
+        disc.jetCharges > 0 &&
+          Math.abs(disc.vx) < RELICS.railJet.params.speed && {
+            relic: 'railJet',
+            answer: () => {
+              disc.jetCharges--;
+              disc.vx = (exit.side === 'right' ? -1 : 1) * RELICS.railJet.params.speed;
+              relicEvent('railJet', disc, new Collector());
+            },
+          },
         disc.ownCrossings === RELICS.returnTrip.params.crossings && {
           relic: 'returnTrip',
           answer: () => {
@@ -1703,10 +1735,15 @@ export function simulateDrop(input: DropInput): DropResult {
     captured = false,
     preVx = disc.vx,
     preVy = disc.vy,
+    softened = false,
+    skipped = false,
   ): void => {
     contacts++;
     if (discs.length > 1 && liveCount() > 1) sharedContacts++;
     if (disc.id < launchGroupSize && !passed) launchContacts++;
+    const canGainWeight = disc.ironHits < RELICS.ironHeart.params.maxHits;
+    const weighted = !passed && motion.ironStep > 0 && canGainWeight;
+    if (weighted) disc.ironHits++;
     const part = partAt(peg.id);
     const hazard = hazardAt[peg.id] ?? null;
     const dry = house.wet(peg.id, disc.id);
@@ -2077,6 +2114,27 @@ export function simulateDrop(input: DropInput): DropResult {
         rowLedger && { relic: 'rowLedger', answer: () => {} },
         columnLedger && { relic: 'columnLedger', answer: () => {} },
         ...mods.afterContact.map(hookCall),
+        weighted &&
+          disc.ironHits === RELICS.ironHeart.params.maxHits && {
+            relic: 'ironHeart',
+            answer: () => {
+              const weight = new Collector();
+              weight.addChips(RELICS.ironHeart.params.chips);
+              relicEvent('ironHeart', disc, weight);
+            },
+          },
+        skipped && {
+          relic: 'skippingStone',
+          answer: () => relicEvent('skippingStone', disc, new Collector()),
+        },
+        softened && {
+          relic: 'velvetRim',
+          answer: () => {
+            const cushion = new Collector();
+            cushion.addChips(RELICS.velvetRim.params.chips);
+            relicEvent('velvetRim', disc, cushion);
+          },
+        },
         {
           relic: 'chorusEffect',
           answer: () => {
@@ -2091,6 +2149,48 @@ export function simulateDrop(input: DropInput): DropResult {
             relicBonus('chorusEffect', disc);
           },
         },
+        !passed &&
+          peg.row === middleRow &&
+          disc.id < launchGroupSize &&
+          wishbones > 0 && {
+            relic: 'wishbone',
+            answer: () => {
+              if (liveCount() >= RESOLUTION.maxLiveDiscs) return;
+              wishbones--;
+              // Leave on the opposite side of the socket. Start clear of the peg
+              // and keep the twin from scoring the same impact a second time.
+              // An Inverter Gate has already flipped the parent at this point.
+              const face = disc.face === 0 ? 1 : 0;
+              const side = disc.x < peg.x ? 1 : -1;
+              const offset = minDist + PHYSICS.separationSlop;
+              const x = Math.max(
+                cab.railLeft + PHYSICS.seamInset,
+                Math.min(cab.railRight - PHYSICS.seamInset, peg.x + side * offset),
+              );
+              const twin = spawn(
+                x,
+                peg.y,
+                side * PHYSICS.twin.speed,
+                (cab.gravityFollowsFace && face === 1 ? -1 : 1) * PHYSICS.twin.speed,
+                face,
+              );
+              twin.cooldownUntil[peg.id] = tick + PHYSICS.rehitCooldownTicks;
+              if (tick < disc.darkUntil) darkenUntil(twin, disc.darkUntil);
+              ledger.push({
+                kind: 'split',
+                dropAfter: liveTotal(),
+                sourceRelic: 'wishbone',
+                tick,
+                discId: disc.id,
+                twinId: twin.id,
+                pegId: peg.id,
+                twinFace: face,
+              });
+              inherit(disc, twin);
+              relicEvent('wishbone', disc, new Collector());
+              relicBonus('wishbone', twin);
+            },
+          },
         !passed && {
           relic: 'prismCascade',
           answer: () => {
@@ -2476,8 +2576,10 @@ export function simulateDrop(input: DropInput): DropResult {
     if (fields.length > 0) applyFields(disc);
     if (lodePegs.length > 0) applyLodestone(disc);
     const g = gravityDir(disc);
-    const pull =
-      disc.gravityMilli === MILLI ? PHYSICS.gravity : (PHYSICS.gravity * disc.gravityMilli) / MILLI;
+    let pull = motion.gravity;
+    if (motion.redGravity && disc.face === 1) pull = (pull * (100 + motion.redGravity)) / 100;
+    if (disc.ironHits) pull = (pull * (100 + disc.ironHits * motion.ironStep)) / 100;
+    if (disc.gravityMilli !== MILLI) pull = (pull * disc.gravityMilli) / MILLI;
     disc.vy += pull * g * dt;
     if (lean !== 0) disc.vx += lean * dt;
     disc.vx *= PHYSICS.dampingPerTick;
@@ -2578,18 +2680,39 @@ export function simulateDrop(input: DropInput): DropResult {
       const preVx = disc.vx;
       const preVy = disc.vy;
       const vn = disc.vx * nx + disc.vy * ny;
+      let softened = false;
+      let skipped = false;
       if (vn < 0) {
         if (design(disc) === 'loadedDie') {
           disc.hits++;
           disc.marks.push({ tick, value: 1 + (disc.hits % DISCS.loadedDie.sides) });
         }
-        disc.vx -= (1 + PHYSICS.restitution) * vn * nx;
-        disc.vy -= (1 + PHYSICS.restitution) * vn * ny;
+        // A locked rail and its outer peg can trap a softened PLONK in the
+        // corner. Keep the stock bounce inside that narrow gap.
+        const nearRail = disc.x < cab.railLeft + minDist || disc.x > cab.railRight - minDist;
+        const pinned = disc.flipsLocked && nearRail;
+        const hard = -vn >= RELICS.velvetRim.params.minImpact;
+        softened = !pinned && hard && motion.rebound < motion.lightRebound;
+        const normal = softened ? motion.rebound : motion.lightRebound;
+        const rebound = pinned ? PHYSICS.restitution : normal;
+        // Only spend charges on fresh, scored bounces. A cooldown overlap,
+        // pass-through, special socket or locked-rail pocket keeps its own response.
+        skipped =
+          disc.skips > 0 &&
+          !hard &&
+          !pinned &&
+          tick >= disc.cooldownUntil[peg.id]! &&
+          !partAt(peg.id) &&
+          !hazard;
+        if (skipped) disc.skips--;
+        const impulse = skipped ? RELICS.skippingStone.params.speed - vn : -(1 + rebound) * vn;
+        disc.vx += impulse * nx;
+        disc.vy += impulse * ny;
         disc.vx += (rng.next() - 0.5) * PHYSICS.scatterSpeed;
       }
       if (tick >= disc.cooldownUntil[peg.id]!) {
         disc.cooldownUntil[peg.id] = tick + PHYSICS.rehitCooldownTicks;
-        scoreContact(disc, peg, false, false, preVx, preVy);
+        scoreContact(disc, peg, false, false, preVx, preVy, softened, skipped);
         if (capped || disc.spring || disc.warpedAt === tick) return;
       }
     }
@@ -2653,6 +2776,8 @@ export function simulateDrop(input: DropInput): DropResult {
     });
   }
   // The gallery reads the launch on the launching face.
+  const noHistory = memory.lastLaunchX === undefined;
+  const opening = input.stageOpener ?? noHistory;
   readGallery(
     primaryFace,
     discs[0]!,
@@ -2684,6 +2809,39 @@ export function simulateDrop(input: DropInput): DropResult {
         answer: (_, disc) => {
           relicEvent('goldNotchMitosis', disc, new Collector());
           relicBonus('goldNotchMitosis', disc);
+        },
+      },
+      opening && {
+        relic: 'sidecar',
+        answer: () => {
+          const extra = sidecarCount(input.relicRanks?.sidecar);
+          const lane = playWidth(cab) / cab.chutes;
+          for (let i = 1; i <= extra && liveCount() < RESOLUTION.maxLiveDiscs; i++) {
+            const x = Math.max(
+              cab.railLeft + cab.discRadius,
+              Math.min(cab.railRight - cab.discRadius, input.x + i * towardCentre * lane),
+            );
+            const rider = spawn(
+              x,
+              startY,
+              (rng.next() - 0.5) * PHYSICS.launchJitter,
+              startVy,
+              primaryFace,
+            );
+            if (input.dive) startDive(rider, x, diveY);
+            ledger.push({
+              kind: 'launch',
+              dropAfter: liveTotal(),
+              sourceRelic: 'sidecar',
+              tick,
+              discId: rider.id,
+              x: rider.x,
+              face: rider.face,
+              ...(input.dive ? { dive: true } : {}),
+            });
+            relicEvent('sidecar', rider, new Collector());
+            relicBonus('sidecar', rider);
+          }
         },
       },
       canLaunchRed && {

@@ -1,4 +1,4 @@
-import { AIM, type MeterZone, type MeterZoneKind } from '../core/index.ts';
+import { AIM, RESOLUTION, type MeterZone, type MeterZoneKind } from '../core/index.ts';
 import { button, el } from './dom.ts';
 
 export type DropAction = 'drop' | 'skip' | 'wait';
@@ -42,7 +42,11 @@ const ZONE_TEXT: Record<MeterZoneKind, string> = { crit: '', red: '−', void: '
  * the Drop / Skip button. The meter is a copy of the one on the board, for reading at thumb
  * height; the Drop button takes the colour of the zone under the marker.
  */
-export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
+export function mountAimBar(
+  handlers: AimHandlers,
+  chutes: number,
+  trim?: HTMLCanvasElement,
+): AimBar {
   const element = el('div', 'aim-bar');
   const group = el('div', 'chutes');
   group.setAttribute('role', 'group');
@@ -107,6 +111,10 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
     <circle cx="32" cy="32" r="5.5" fill="#f6f2e8"/>
     <circle cx="32" cy="32" r="26.5" fill="url(#meter-enamel)"/>
   </svg>`;
+  if (trim) {
+    trim.setAttribute('aria-hidden', 'true');
+    marker.append(trim);
+  }
   run.append(marker);
 
   // Option 4 Euclid Collider Arc + dual top-sine / bottom-cosine outward waves + torus wrap bolts.
@@ -156,7 +164,7 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
   const label = (): void => {
     if (!model) return;
     const discs = Math.min(
-      6,
+      RESOLUTION.maxLiveDiscs,
       (model.launchCount ?? (model.twin ? 2 : 1)) +
         (usesMeter && zone === 'crit' ? (model.critExtra ?? 1) : 0),
     );

@@ -20,6 +20,17 @@ describe('Field Guide live Magritte demos', () => {
     expect(buildItemDemo('relic', 'steadyHand').subtitle).toContain('2143');
     expect(buildItemDemo('relic', 'gildedNotch').subtitle).toContain('140');
   });
+  it('shows each mid-drop fitting in action', () => {
+    for (const id of ['railJet', 'skippingStone', 'wishbone']) {
+      const { drop } = buildItemDemo('relic', id);
+      expect(
+        drop.ledger.some((e) => e.kind === 'relic' && e.relic === id),
+        id,
+      ).toBe(true);
+    }
+    expect(buildItemDemo('relic', 'redshift').drop.stats.physicalCrossings).toBeGreaterThan(0);
+  });
+
   it('simulates a live drop for every Field Guide page', () => {
     for (const page of buildTutorialPages()) {
       const scene = buildPageDemo(page.key);

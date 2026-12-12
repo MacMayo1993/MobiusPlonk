@@ -58,6 +58,31 @@ const input = (seed: number): DropInput => ({
 const partAt = (id: number) => placements.get(id);
 
 describe('drop receipt', () => {
+  it('lists both ×4 landings without inventing a ×16 multiplier', () => {
+    const drop = simulateDrop({ cabinet, seed: 1, x: 106, crit: true, placements: new Map() });
+    const receipt = dropReceipt(drop, () => undefined);
+    const bins = receipt.lines.find((l) => l.source.id === 'bins')!;
+    expect(lineText(bins)).toBe('×4.00 (2 times)');
+    expect(receipt.payout).toBe(4290 + 7504);
+  });
+
+  it('counts independent stamp boosts instead of showing a five-digit product for three PLONKs', () => {
+    const drop = simulateDrop({
+      cabinet,
+      seed: 1,
+      x: 106,
+      crit: true,
+      discs: 2,
+      placements: new Map(),
+      stamps: new Map(pegs.map((p) => [p.id, 'abstract'])),
+    });
+    const receipt = dropReceipt(drop, () => undefined);
+    const stamp = receipt.lines.find((l) => l.source.id === 'stamp:abstract')!;
+    expect(lineText(stamp)).toBe('+20.00 mult · ×1.25 (45 times)');
+    expect(drop.discScores.map((s) => s.multMilli)).toEqual([44_243, 198_798, 314_058]);
+    expect(receipt.payout).toBe(157_224);
+  });
+
   it('attributes a charged rail crossing to Turnstile Toll', () => {
     const drop = simulateDrop({
       cabinet,

@@ -871,6 +871,7 @@ function main(): void {
         practice ? launchPractice() : mode === 'mint' ? launchMint() : dropAction(),
     },
     cabinet.chutes,
+    makeDisc.trimCanvas,
   );
   let seeingBoard = false;
   const setupDock = el('section', 'setup-dock');
@@ -1304,15 +1305,13 @@ function main(): void {
       (shown.phase === 'aiming' || (shown.phase === 'workshop' && seeingBoard))
         ? encounter(shown, cabinet)
         : null;
-    // Heavy Coin draws the run's PLONKS as wide as it simulates them.
-    discs.setScale(
+    // The same exposed cards shape the marker, flying discs and banked chips.
+    const equipped =
       mode === 'game' && !guide && shown
-        ? discRadiusMilli(
-            shown.relics.filter((_, i) => shown?.workshop || !visit?.covered.includes(i)),
-            shown.relicRanks,
-          ) / 1000
-        : 1,
-    );
+        ? shown.relics.filter((_, i) => shown?.workshop || !visit?.covered.includes(i))
+        : [];
+    makeDisc.setRelics(equipped);
+    discs.setScale(discRadiusMilli(equipped, shown?.relicRanks) / 1000);
     // The title screen opens on the Mint's bright window, not a round's backdrop.
     stage.setBackdrop(
       guide ? 'game' : mode === 'menu' ? 'mint' : mode,
@@ -1760,7 +1759,9 @@ function main(): void {
     const token = generation;
     playing = 'none';
     if (losses.length > 0) announcer.toast(`${losses.join('. ')}.`);
-    discs.clearScores();
+    // A continuing drop finishes on the final bin tick. Let the last chip show
+    // its banked calculation for the same brief window as its siblings.
+    if (skipping || outcome !== 'continue') discs.clearScores();
     tally = drop.finalTally;
     const payout = drop.settlement.payout;
     const taxed =
@@ -3336,6 +3337,8 @@ function main(): void {
     hopper.root.visible = false;
     vitrine.root.visible = scene.relics.length > 0;
     vitrine.setRelics(scene.relics, scene.cardStamps);
+    makeDisc.setRelics(scene.relics);
+    discs.setScale(discRadiusMilli(scene.relics, undefined) / 1000);
     vitrine.setArrangeable(false);
     stage.setHeadroom(vitrine.root.visible ? HOPPER_HEIGHT : 0);
     stage.setTopAligned(false);
