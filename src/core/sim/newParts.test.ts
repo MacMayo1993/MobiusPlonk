@@ -12,6 +12,8 @@ import { PLAIN_PEG } from '../content/rules.ts';
 import { PLONK_RANK } from '../content/upgrades.ts';
 import type { DropResult, LedgerEvent } from '../events.ts';
 import { deriveSeed } from '../rng.ts';
+import { traceDrop } from '../scoreTrace.ts';
+import { START_TALLY } from '../scoring.ts';
 import { draftOffers, shopStock } from '../run/offers.ts';
 import { EMPTY_BOARD, startContract, type RunState } from '../run/state.ts';
 import { decodeRun, encodeRun } from '../save/save.ts';
@@ -276,16 +278,57 @@ describe('hazard benders', () => {
   it('a Rust Peg beside a Quotient Peg pays its chips instead of taking them', () => {
     const rust = pegAt(1, 3);
     const quotient = pegAt(1, 4);
-    const hits = contactsOn(
-      drops({
-        aim: rust,
-        placements: new Map([[quotient.id, 'quotientPeg']]),
-        hazards: new Map([[rust.id, 'rustPeg']]),
-      }),
-      rust.id,
-    );
-    expect(hits.length).toBeGreaterThan(10);
-    for (const e of hits) expect(e.ops).toEqual([{ kind: 'addChips', chips: 20 }]);
+    const results = drops({
+      aim: rust,
+      placements: new Map([[quotient.id, 'quotientPeg']]),
+      hazards: new Map([[rust.id, 'rustPeg']]),
+    });
+    let hits = 0;
+    for (const result of results) {
+      let before = START_TALLY;
+      for (const e of result.ledger) {
+        if (!('ops' in e)) continue;
+        if (e.kind === 'contact' && e.pegId === rust.id) {
+          const chips = Math.min(80, 20 + Math.round(Math.max(0, before.chips - 500) * 0.2));
+          expect(e.ops).toEqual([{ kind: 'addChips', chips }]);
+          hits++;
+        }
+        before = e.after;
+      }
+    }
+    expect(hits).toBeGreaterThan(10);
+  });
+
+  it('caps each protected hit after combining both charges of Double Drain', () => {
+    const hazards = new Map([
+      [2, 'rustPeg'],
+      [4, 'leechPeg'],
+    ] as const);
+    const drop = (seed: number) =>
+      simulateDrop({
+        cabinet,
+        hazards,
+        seed,
+        x: pegs[2]!.x,
+        placements: new Map(
+          pegs.filter((p) => p.id !== 2 && p.id !== 4).map((p) => [p.id, 'quotientPeg']),
+        ),
+        roundsCleared: 9,
+        boss: 'leechKing',
+        discs: 4,
+        launchSpacing: 0,
+        relics: ['savantEuclid', 'brassResonance', 'savantMiro'],
+      });
+    const hits = events(drop(7), 'contact').filter((e) => e.hazard);
+    expect(hits.map((e) => e.ops)).toContainEqual([{ kind: 'addChips', chips: 70 }]);
+    expect(hits.map((e) => e.ops)).toContainEqual([{ kind: 'addChips', chips: 80 }]);
+    expect(hits.map((e) => e.ops)).toContainEqual([{ kind: 'addMult', milli: 1000 }]);
+    for (const hit of hits) expect(hit.ops).toHaveLength(1);
+
+    const replay = traceDrop(drop(8))
+      .events.flatMap((e) => e.operations)
+      .filter((o) => o.pegId === 2);
+    expect(replay).toMatchObject([{ cause: 'euclid-replay', op: { kind: 'addChips', chips: 80 } }]);
   });
 
   it('a Rift beside a Quotient Peg throws the disc without darkening it', () => {

@@ -378,8 +378,9 @@ export const PARTS = {
     name: 'Quotient Peg',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Hit → +25 PLONKS. Adjacent Rust and Leech pay out; adjacent Rifts skip corruption.',
-    params: { chips: 25 },
+    summary:
+      'Hit → +25 PLONKS. Adjacent Rust and Leech pay up to +80 PLONKS or +1 mult per hit. Adjacent Rifts skip corruption.',
+    params: { chips: 25, rustCap: 80, leechCapMilli: 1000 },
   },
   jackpotPeg: {
     name: 'Jackpot Peg',

@@ -11,7 +11,12 @@ export interface HazardDef {
 }
 
 /** Rust and Leech take this extra share of the current tally in rounds 6–10+, in thousandths. */
-export const HAZARD_DRAIN = { firstRound: 6, rates: [100, 150, 200, 250, 300] } as const;
+export const HAZARD_DRAIN = {
+  firstRound: 6,
+  rates: [100, 150, 200, 250, 300],
+  /** This additional share applies only to the portion over the threshold. */
+  excessMilli: 200,
+} as const;
 
 export function hazardDrainMilli(round: number): number {
   const { firstRound, rates } = HAZARD_DRAIN;
@@ -22,19 +27,18 @@ export const HAZARDS = {
   toll: {
     name: 'Turnstile Toll',
     summary:
-      'First crossing free. Then fill 3 notches on this rail; the next crossing flips without bonuses or card triggers.',
-    params: { notches: 3 },
+      'First crossing free. Fill two notches on this rail. The next crossing costs 15% of mult and flips without bonuses or card triggers.',
+    params: { notches: 2, drainMilli: 150 },
   },
   wetInk: {
     name: 'Wet Ink',
-    summary:
-      'Three marked pegs pay their first two activations per drop. Further activations dry up.',
-    params: { targets: 3, uses: 2 },
+    summary: 'Each of three marked pegs pays only its first activation per drop.',
+    params: { targets: 3, uses: 1 },
   },
   crowdGate: {
     name: 'Crowd Control',
-    summary: 'Two different PLONKS pass. Hold the third for one second, then release it sideways.',
-    params: { visitors: 3, holdSeconds: 1, releaseSpeed: 420 },
+    summary: 'Every third distinct PLONK costs 15% of mult, waits one second and exits sideways.',
+    params: { visitors: 3, holdSeconds: 1, releaseSpeed: 420, drainMilli: 150 },
   },
   shutter: {
     name: 'The Shutter',
@@ -57,14 +61,15 @@ export const HAZARDS = {
   rustPeg: {
     name: 'Rust Peg',
     summary:
-      'Lose 20 PLONKS and bounce slower. From round 6, lose another 10–30% of current PLONKS.',
+      'Lose 20 PLONKS plus 20% of the amount above 500. Bounce slower. Levels 6–10 add a 10–30% drain on all PLONKS.',
     // What a bounce off it keeps of the disc's speed, in thousandths.
-    params: { chips: -20, bounceMilli: 350 },
+    params: { chips: -20, bounceMilli: 350, threshold: 500 },
   },
   leechPeg: {
     name: 'Leech Peg',
-    summary: 'Lose 0.30 mult. From round 6, lose another 10–30% of current mult.',
-    params: { multMilli: -300 },
+    summary:
+      'Lose 0.30 mult plus 20% of mult above 10. Levels 6–10 add a 10–30% drain on all mult.',
+    params: { multMilli: -300, threshold: 10000 },
   },
 } as const satisfies Record<string, HazardDef>;
 

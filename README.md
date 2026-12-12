@@ -14,7 +14,7 @@
 
 ## What's new
 
-Current rules **0.61.0** · December 12, 2026
+Current rules **0.62.0** · December 12, 2026
 
 - **[Plan around penalties](#bosses-and-hazards).** Open **See board** to scout the next level. The quota screen closes before the new penalty lights up.
 
@@ -132,16 +132,18 @@ The table uses the 72-peg cabinet. Count rows from the top. Building on a target
 
 | Hazard         | What to watch                                                                                                                            |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Rust Peg       | Lose 20 PLONKS and rebound more slowly.                                                                                                  |
-| Leech Peg      | Lose 0.30 mult.                                                                                                                          |
+| Rust Peg       | Lose 20 PLONKS plus 20% of the portion above 500 PLONKS. Rebound more slowly.                                                            |
+| Leech Peg      | Lose 0.30 mult plus 20% of the portion above 10 mult.                                                                                    |
 | Rift           | Get pulled through the twist. For two seconds after returning, the dark chip's scoring works against the drop. At most one Rift appears. |
-| Turnstile Toll | First crossing free. Fill three rail notches and the next crossing flips without bonuses or card triggers.                               |
-| Wet Ink        | Three marked pegs pay only their first two activations each drop.                                                                        |
-| Crowd Control  | Two different chips pass. The third waits a second and exits sideways.                                                                   |
+| Turnstile Toll | First crossing free. Fill two notches on this rail. The next crossing costs 15% of mult and flips without bonuses or card triggers.      |
+| Wet Ink        | Each of the three marked pegs pays once per drop.                                                                                        |
+| Crowd Control  | Every third distinct chip costs 15% of mult, waits one second and exits sideways.                                                        |
 | The Shutter    | Two extra payouts close the catcher to repeats. Land there to reopen it.                                                                 |
 | Counterweight  | Three hits on one pan kick toward the other rail. An opposite hit cancels one weight.                                                    |
 
-Rust and Leech also drain a share of their respective tallies starting in Round 6. The rate climbs from **10% to 30%** in five-point steps, then stays at 30%.
+Rust and Leech also drain a share of their respective tallies starting in Round 6. The rate climbs from **10% to 30%** in five-point steps, then stays at 30%. Both percentage losses use the tally before the hit and round separately.
+
+At level 10, hitting Rust with 1,500 PLONKS costs **670**. That includes the flat 20, 450 from the level rate and 200 from the 1,000 above the threshold. An adjacent Quotient Peg cancels the entire loss and pays up to **80 PLONKS** for Rust or **1 mult** for Leech per hit, even during Double Drain.
 
 ## The House Always Wins
 

@@ -178,6 +178,8 @@ export type LedgerEvent =
       readonly twinId?: number;
       readonly special?: DiscId;
       readonly mark?: number;
+      /** The charged rail took mult instead of paying the seam. */
+      readonly tolled?: true;
       readonly bankShot?: true;
       readonly negadisc?: true;
       readonly tick: number;

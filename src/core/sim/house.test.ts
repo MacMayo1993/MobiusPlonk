@@ -11,6 +11,7 @@ import {
   encodeRun,
   decodeRun,
   EMPTY_BOARD,
+  START_TALLY,
   type HazardId,
   type RelicId,
 } from '../index.ts';
@@ -36,15 +37,10 @@ describe('stacking house hazards', () => {
       expect(hazards).toHaveLength(hazardCount(5));
     }
   });
-  it('allows the first crossing and three loads, then suppresses only the taxed rail', () => {
+  it('allows a free crossing and two loads, then charges only the taxed rail', () => {
     const l = houseLayout(cabinet, pegs, new Map([[0, 'toll']]));
     const h = createHouse(l, undefined, () => {});
-    expect(Array.from({ length: 4 }, () => h.cross('left', 0))).toEqual([
-      false,
-      false,
-      false,
-      false,
-    ]);
+    expect(Array.from({ length: 3 }, () => h.cross('left', 0))).toEqual([false, false, false]);
     expect(h.cross('right', 1)).toBe(false);
     const next = createHouse(l, h.stacks, () => {});
     expect(next.cross('left', 2)).toBe(true);
@@ -56,13 +52,20 @@ describe('stacking house hazards', () => {
       memory: { ...EMPTY_BOARD, hazardStacks: { 0: 4 } },
     });
     const cross = d.ledger.find((e) => e.kind === 'cross')!;
-    expect(cross).toMatchObject({ kind: 'cross', face: 1, from: 'left', ops: [], cash: 0 });
+    expect(cross).toMatchObject({
+      kind: 'cross',
+      face: 1,
+      from: 'left',
+      tolled: true,
+      ops: [{ kind: 'addMult', milli: -150 }],
+      cash: 0,
+    });
     expect(
       d.ledger.some((e) => e.kind === 'house' && e.action === 'block' && e.tick === cross.tick),
     ).toBe(true);
     expect(d.ledger.filter((e) => e.kind === 'relic' && e.tick === cross.tick)).toHaveLength(0);
   });
-  it('dries each marked peg separately after two activations, and refills on the next drop', () => {
+  it('dries each marked peg separately after one activation, and refills on the next drop', () => {
     const hazards = new Map<number, HazardId>([[0, 'wetInk']]);
     const l = houseLayout(cabinet, pegs, hazards);
     const [a, b] = [...l.ink.keys()];
@@ -70,7 +73,7 @@ describe('stacking house hazards', () => {
     const h = createHouse(l, undefined, () => {});
     expect([h.wet(a!, 0), h.wet(a!, 1), h.wet(a!, 2), h.wet(b!, 2)]).toEqual([
       false,
-      false,
+      true,
       true,
       false,
     ]);
@@ -82,7 +85,7 @@ describe('stacking house hazards', () => {
         ),
       ).find((h) => h.length > 2) ?? [];
     expect(hits.length).toBeGreaterThan(2);
-    expect(hits.slice(2).every((e) => 'ops' in e && !e.ops.length)).toBe(true);
+    expect(hits.slice(1).every((e) => 'ops' in e && !e.ops.length)).toBe(true);
   });
   it('holds the third distinct visitor and actually releases that chip one second later', () => {
     const d = run(new Map([[2, 'crowdGate']]), 367, { x: pegs[2]!.x, discs: 5, launchSpacing: 0 });
@@ -90,6 +93,19 @@ describe('stacking house hazards', () => {
     const hold = events.find((e) => e.action === 'hold')!,
       release = events.find((e) => e.action === 'release')!;
     expect(hold).toBeDefined();
+    let before = START_TALLY;
+    let charges = 0;
+    for (const e of d.ledger) {
+      if (!('ops' in e)) continue;
+      if (e.kind === 'contact' && e.hazard === 'crowdGate') {
+        if (e.discId === hold.discId && e.tick === hold.tick) {
+          expect(e.ops).toEqual([{ kind: 'addMult', milli: -Math.round(before.multMilli * 0.15) }]);
+          charges++;
+        } else expect(e.ops).toEqual([]);
+      }
+      before = e.after;
+    }
+    expect(charges).toBe(1);
     expect(release.discId).toBe(hold.discId);
     expect(release.tick - hold.tick).toBe(120);
     const track = d.tracks.find((t) => t.discId === hold.discId)!;

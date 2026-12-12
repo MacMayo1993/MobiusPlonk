@@ -1,5 +1,29 @@
 # Design log
 
+## 2026-12-12 · Stronger penalties for high scores (rules 0.62.0)
+
+Larger flat losses made early boards harder and had little effect on large combos. Rust now takes an extra 20% of PLONKS above 500. Leech does the same for mult above 10. The level rates still use the full tally. Converting the whole loss into a reward made Quotient builds stronger as the penalties increased, so adjacent Quotient Pegs cancel the full loss but pay at most 80 PLONKS or 1 mult per hit, including Double Drain and Euclid replays.
+
+Turnstile Toll now charges 15% of mult after two notches, Crowd Control charges 15% when it holds a new visitor and Wet Ink pays once per marked peg per drop. Closing the Shutter after one repeat disproportionately hurt the Mint board. It still allows two. The fixed placement plan, base peg values, quotas and Rift duration are unchanged.
+
+### Paired simulation
+
+Run `node tools/scoring/hazardBalance.ts 384 92301`. For the comparison, run the same script on 0.61.0. Each setup starts at the indicated level with the same 384 seeds and the scoring audit's aim policy. Payouts are for the opening drop. Clears count all three stages. The results describe these specific boards. Player win rates may differ. Only the Mint fixture pays the extra starting socket quota.
+
+| Board             | Level | Median payout, old → new | 90th percentile, old → new | Clears out of 384, old → new |
+| ----------------- | ----: | -----------------------: | -------------------------: | ---------------------------: |
+| Starter           |     2 |            1,176 → 1,176 |              6,823 → 6,823 |                    375 → 375 |
+| Starter           |     3 |            1,254 → 1,254 |              8,552 → 8,456 |                    303 → 303 |
+| First boss        |     5 |            2,880 → 2,853 |            15,438 → 15,183 |                    150 → 146 |
+| Mixed             |     6 |          20,490 → 18,618 |           101,890 → 87,710 |                    384 → 383 |
+| Multi-chip        |     8 |          27,181 → 23,325 |          201,812 → 150,842 |                    361 → 357 |
+| Plain + Polish    |    10 |            9,223 → 8,630 |            41,526 → 37,212 |                    213 → 166 |
+| Mint              |    10 |          14,320 → 13,420 |          131,965 → 112,676 |                      24 → 20 |
+| Ranked            |    10 |        228,727 → 106,672 |        1,103,565 → 649,824 |                    383 → 382 |
+| Ranked + Quotient |    10 |      1,850,662 → 542,164 |     21,069,155 → 2,083,739 |                    384 → 384 |
+
+The ranked boards still clear almost every trial. The plain board with Polarity Polish lost the most clears, so watch that build in playtests before raising the drains again.
+
 ## 2026-12-12 · Plan around penalty pegs (rules 0.61.0)
 
 The fixed [level schedule](../README.md#bosses-and-hazards) replaces the house roll. Each level after the first adds one penalty up to nine. Boss selection still varies, but it cannot change the layout. Customs House uses the scheduled Toll and Counterweight. Double Drain doubles losses without adding extra Leech Pegs. Existing saves keep their current level intact.

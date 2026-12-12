@@ -33,6 +33,7 @@ import {
   type Facing,
   facingName,
   hazardMap,
+  HAZARD_DRAIN,
   hazardDrainMilli,
   BOSSES,
   HAZARDS,
@@ -744,6 +745,25 @@ function main(): void {
     if (!placingItem()) view.setInspect(null);
   }
 
+  function hazardSummary(hazard: HazardId, run: RunState | null): string {
+    if (!run || (hazard !== 'rustPeg' && hazard !== 'leechPeg')) return HAZARDS[hazard].summary;
+    const level = run.workshop?.nextRound ?? run.round;
+    const factor =
+      roundInfo(level, run.seed).boss === 'leechKing' ? BOSSES.leechKing.params.factor : 1;
+    const percent = (hazardDrainMilli(level) * factor) / 10;
+    const excess = (HAZARD_DRAIN.excessMilli * factor) / 10;
+    const rust = hazard === 'rustPeg';
+    const unit = rust ? 'PLONKS' : 'mult';
+    const loss = rust
+      ? -HAZARDS.rustPeg.params.chips * factor
+      : formatMilli(-HAZARDS.leechPeg.params.multMilli * factor);
+    const threshold = rust
+      ? HAZARDS.rustPeg.params.threshold
+      : formatMilli(HAZARDS.leechPeg.params.threshold);
+    const levelLoss = percent ? ` + ${percent}% of all ${unit}` : '';
+    return `Lose ${loss} ${unit}${levelLoss} + ${excess}% of ${unit} above ${threshold}.${rust ? ' Slows the bounce.' : ''}`;
+  }
+
   function inspectPeg(pegId: number | null, pinned: boolean): void {
     if (pegId === null) {
       clearInspect();
@@ -799,19 +819,7 @@ function main(): void {
     } else if (hazard) {
       const def = HAZARDS[hazard];
       const hex = HAZARD_COLORS[hazard];
-      let summary: string = def.summary;
-      if (shown && (hazard === 'rustPeg' || hazard === 'leechPeg')) {
-        const factor =
-          roundInfo(shown.workshop?.nextRound ?? shown.round, shown.seed).boss === 'leechKing'
-            ? BOSSES.leechKing.params.factor
-            : 1;
-        const percent = (hazardDrainMilli(shown.roundsCleared + 1) * factor) / 10;
-        const rust = hazard === 'rustPeg';
-        const loss = rust
-          ? `${-HAZARDS.rustPeg.params.chips * factor} PLONKS`
-          : `${formatMilli(-HAZARDS.leechPeg.params.multMilli * factor)} mult`;
-        summary = `Lose ${loss}${percent ? ` + ${percent}% of current ${rust ? 'PLONKS' : 'mult'}` : ''}.${rust ? ' Slows the bounce.' : ''}`;
-      }
+      const summary = hazardSummary(hazard, shown);
       pegInspector.show({
         icon: hazard,
         name: def.name,
@@ -3022,7 +3030,7 @@ function main(): void {
     const summary = part
       ? (rank ? 'Base effect: ' : '') + PARTS[part].summary
       : hazard
-        ? HAZARDS[hazard].summary
+        ? hazardSummary(hazard, run)
         : `Blue hit: +${PLAIN_PEG.cobaltChips} PLONKS. Red hit: +${formatMilli(PLAIN_PEG.vermilionMultMilli)} Mult.`;
     const facts = part ? pegStats(part, rank) : [];
     if (stamp) facts.push(STAMPS[stamp].name + ' · ' + STAMPS[stamp].summary);
