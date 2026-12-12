@@ -1491,7 +1491,7 @@ export function simulateDrop(input: DropInput): DropResult {
                   spawnTwin: noop,
                   pulseNeighbours: noop,
                   stitchCharge: () => false,
-                  plainHit: () => plainReward(stepCol, disc.face),
+                  plainHit: (face) => plainReward(stepCol, face),
                   stitchRelease: () => false,
                 };
                 if (part) {
@@ -1702,7 +1702,7 @@ export function simulateDrop(input: DropInput): DropResult {
         pulseNeighbours: (strength) => {
           if (!dry) pulses.push(strength);
         },
-        plainHit: () => plainReward(collector, faceAtContact),
+        plainHit: (face) => plainReward(collector, face),
         stitchCharge: () => {
           if (disc.stitchCharges.has(peg.row) || disc.stitchReleased.has(peg.row)) return false;
           disc.stitchCharges.set(peg.row, { pegId: peg.id, crossings: disc.physicalCrossings });

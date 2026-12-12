@@ -320,7 +320,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     },
     escrowPeg: {
       onContact(ctx) {
-        ctx.plainHit();
+        ctx.plainHit(ctx.disc.face);
         const sign = ctx.disc.face === 0 ? 1 : -1;
         const pot = Math.abs(ctx.pegMemory) + parts.escrowPeg.params.chips;
         if (ctx.pegMemory * sign < 0) {
@@ -434,7 +434,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     lantern: {
       // Memory: the slabs landed in while it has been installed, as bits.
       onContact(ctx) {
-        if (!ctx.pegMemory) ctx.plainHit();
+        if (!ctx.pegMemory) ctx.plainHit(ctx.disc.face);
         ctx.addMult(lantern.params.multPerSlabMilli * slabCount(ctx.pegMemory));
       },
       onPulse(ctx) {
