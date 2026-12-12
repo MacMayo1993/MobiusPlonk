@@ -1759,7 +1759,9 @@ function main(): void {
     const token = generation;
     playing = 'none';
     if (losses.length > 0) announcer.toast(`${losses.join('. ')}.`);
-    discs.clearScores();
+    // A continuing drop finishes on the final bin tick. Let the last chip show
+    // its banked calculation for the same brief window as its siblings.
+    if (skipping || outcome !== 'continue') discs.clearScores();
     tally = drop.finalTally;
     const payout = drop.settlement.payout;
     const taxed =

@@ -12618,6 +12618,8 @@ button.ws-upg-art {
 /* A small enamel score tab tracks each airborne PLONK. */
 .disc-score {
   pointer-events: none;
+  display: grid;
+  justify-items: center;
   white-space: nowrap;
   padding: 2px 5px;
   border-radius: 6px;
@@ -12638,11 +12640,13 @@ button.ws-upg-art {
   color: #ffe29a;
   border-color: #ffd171;
 }
-.disc-score span + span {
-  color: #ffc880;
-  margin-left: 4px;
-  padding-left: 4px;
-  border-left: 1px solid #a7abb2;
+.disc-score small {
+  color: #a5dcff;
+  font-size: max(10px, 0.9em);
+}
+.disc-score small span + span {
+  color: #ff9d8a;
+  margin-left: 2px;
 }
 .receipt-discs {
   margin: 0;

@@ -31,6 +31,24 @@ const play = (options: Partial<DropInput> = {}) =>
 const topRow = (part: PartId) => new Map(pegs.filter((p) => !p.row).map((p) => [p.id, part]));
 
 describe('personal scoring', () => {
+  it('carries red mult into every later blue hit and the final bin on the same PLONK', () => {
+    const drop = simulateDrop({ cabinet, seed: 1, x: 405, placements: new Map() });
+    const crosses = drop.ledger.filter((e) => e.kind === 'cross');
+    expect(crosses).toMatchObject([
+      { face: 1, after: { chips: 127, multMilli: 1250 } },
+      { face: 0, after: { chips: 142, multMilli: 1950 } },
+    ]);
+    // Three red hits earn +0.45, then the return rail adds +0.25.
+    const contacts = drop.ledger.filter((e) => e.kind === 'contact');
+    expect(contacts.findLast((e) => e.face === 1)?.after).toEqual({ chips: 127, multMilli: 1700 });
+    const blue = contacts.filter((e) => e.tick > crosses[1]!.tick);
+    expect(blue).toHaveLength(11);
+    for (const hit of blue) expect(hit).toMatchObject({ face: 0, after: { multMilli: 1950 } });
+    // 230 base × 1.95 carried mult × 4 catcher.
+    expect(drop.discScores).toEqual([{ discId: 0, chips: 230, multMilli: 7800, points: 1794 }]);
+    expect(drop.settlement.payout).toBe(1794);
+  });
+
   it('only doubles the PLONK that hit a multiplier, including after a sibling has landed', () => {
     const book = new DiscScores();
     book.accounts.set(0, { chips: 200, multMilli: 2000 });
