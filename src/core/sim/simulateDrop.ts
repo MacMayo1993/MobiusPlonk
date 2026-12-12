@@ -2159,7 +2159,8 @@ export function simulateDrop(input: DropInput): DropResult {
               wishbones--;
               // Leave on the opposite side of the socket. Start clear of the peg
               // and keep the twin from scoring the same impact a second time.
-              const face = faceAtContact === 0 ? 1 : 0;
+              // An Inverter Gate has already flipped the parent at this point.
+              const face = disc.face === 0 ? 1 : 0;
               const side = disc.x < peg.x ? 1 : -1;
               const offset = minDist + PHYSICS.separationSlop;
               const x = Math.max(

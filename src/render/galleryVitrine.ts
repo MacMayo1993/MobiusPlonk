@@ -139,7 +139,7 @@ const shortNames: Partial<Record<RelicId, string>> = {
   velvetRim: 'Velvet',
   sidecar: 'Sidecar',
   railJet: 'Jet',
-  redshift: 'Redshift',
+  redshift: 'Red ↑',
   skippingStone: 'Skip',
   wishbone: 'Wish',
   heavyCoin: 'Heavy',

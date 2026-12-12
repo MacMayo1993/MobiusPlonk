@@ -231,6 +231,17 @@ describe('motion relics', () => {
     }
   });
 
+  it('sends the Wishbone twin against the new face after a middle-row Inverter Gate', () => {
+    const result = play(['wishbone'], { placements: new Map([[33, 'inverterGate']]) });
+    const gate = result.ledger.find((e) => e.kind === 'gateFlip')!;
+    expect(gate).toMatchObject({ pegId: 33, face: 1 });
+    expect(result.ledger.find((e) => e.kind === 'split')).toMatchObject({
+      tick: gate.tick,
+      sourceRelic: 'wishbone',
+      twinFace: 0,
+    });
+  });
+
   it('holds Wishbone while six are active and never lets a twin spend the second charge', () => {
     const result = play(['wishbone', 'skippingStone', 'redshift', 'railJet'], {
       discs: 6,
