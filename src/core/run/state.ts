@@ -138,6 +138,7 @@ export interface RunStats {
 }
 
 export interface BoardMemory {
+  readonly magnetCash?: number;
   /** Round-local toll notches, shutter slats and signed pan weights by hazard socket. */
   readonly hazardStacks?: Readonly<Record<number, number>>;
   readonly jackpots?: Readonly<Record<number, number>>;
@@ -152,7 +153,7 @@ export interface BoardMemory {
   readonly dropParity?: 0 | 1;
   /** Previous drop's launch X coordinate for Ghost Reel. */
   readonly lastLaunchX?: number;
-  /** Tally Stick notches carried between drops; gone once a drop crosses no rail. */
+  /** Tally Stick notches carried between drops; lose one on a crossing-free drop. */
   readonly tallyNotches?: number;
   readonly rowLedgerHits?: Readonly<Record<number, number>>;
   readonly columnLedgerHits?: Readonly<Record<number, number>>;
@@ -160,6 +161,8 @@ export interface BoardMemory {
 export const EMPTY_BOARD: BoardMemory = { pegs: {}, lastSlab: null, lit: [], grounded: false };
 
 export interface RunState {
+  readonly launchTop?: boolean;
+  readonly chord?: readonly [number, number];
   readonly house?: HouseMemory;
   readonly bid?: Bid;
   readonly drawings?: readonly Drawing[];

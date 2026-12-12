@@ -11,6 +11,7 @@ import {
   type PaidPackKind,
   type StampId,
 } from '../core/index.ts';
+import { cardDiagram, type CardDiagram } from './cardDiagram.ts';
 import { PACK_LABEL, packArt } from './packArt.ts';
 import { hasSavantProfile, itemArt, type WorkshopItem } from './workshopArt.ts';
 import type { ModalHost } from './modal.ts';
@@ -20,6 +21,8 @@ import { pegMark } from './pegMark.ts';
 import { tutorialLettering } from './narration.ts';
 
 export interface CardModel {
+  readonly guide?: string;
+  readonly diagram?: CardDiagram;
   readonly kind: 'part' | 'relic' | 'disc' | 'stamp';
   readonly name: string;
   readonly id: WorkshopItem;
@@ -49,6 +52,7 @@ export interface PlacingModel {
   readonly colour: string;
   readonly priceLabel: string;
   readonly hint: string;
+  readonly canRotate?: boolean;
   readonly sockets: readonly SocketOption[];
   readonly selected: number | null;
 }
@@ -120,6 +124,7 @@ export interface WorkshopHandlers {
   onSetup(): void;
   onSelectSocket(pegId: number | null): void;
   onPlaceSelected(): void;
+  onRotatePreview(): void;
   onCancelPlacement(): void;
 }
 
@@ -294,6 +299,8 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       preview.append(plateFace(card));
       if (hasSavantProfile(id)) body.append(savantProfile(id, preview));
       else body.append(preview, el('p', '', card.summary));
+      if (card.diagram) body.append(cardDiagram(id as RelicId, card.diagram));
+      if (card.guide) body.append(el('p', 'card-insight', card.guide));
       body.prepend(
         el('small', '', [RARITY_LABEL[rarity], kind, editionName].filter(Boolean).join(' · ')),
       );
@@ -449,7 +456,9 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   const placeHint = el('span', 'place-hint');
   const info = el('div', 'place-info');
   const line = el('div', 'place-line');
-  line.append(swatch, placeName, placePrice);
+  const turn = button('Turn ↻', 'btn turn-preview', handlers.onRotatePreview);
+  turn.hidden = true;
+  line.append(swatch, placeName, placePrice, turn);
   info.append(line, placeHint);
   const select = el('select', 'socket-select');
   select.setAttribute('aria-label', 'Socket');
@@ -470,6 +479,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     placeName.textContent = placing.name;
     placePrice.textContent = placing.priceLabel;
     placeHint.textContent = placing.hint;
+    turn.hidden = !placing.canRotate;
     const key = placing.sockets.map((s) => `${s.pegId}:${s.label}`).join('|');
     if (key !== socketKey) {
       socketKey = key;

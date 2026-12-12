@@ -45,7 +45,7 @@ export const RELICS = {
   brassResonance: {
     name: 'Brass Resonance',
     price: 7,
-    summary: 'Every sixth direct hit per drop → +0.80 mult.',
+    summary: 'Every sixth direct hit in a drop → +0.80 mult.',
     params: { every: 6, multMilli: 800 },
   },
   polarityPolish: {
@@ -99,24 +99,25 @@ export const RELICS = {
   bookends: {
     name: 'Bookends',
     price: 7,
-    summary: 'Ordinary PLONKS land in both rows in one drop → +1.00 mult.',
-    params: { mult: 1000 },
+    summary: 'Ordinary landings in both rows in one drop → +1 mult, then ×1.15 once.',
+    params: { mult: 1000, factor: 1150 },
   },
   antipodeLauncher: {
     name: 'Antipode Launcher',
     price: 7,
-    summary: 'Launch from the bottom as a rising red PLONK instead of falling blue.',
-    params: { plonkChips: 30 },
+    summary: 'Choose your launch end in the frame. Starting red grants +45 PLONKS.',
+    params: { startChips: 45, plonkChips: 30 },
   },
   pendulumDrop: {
     name: 'Pendulum Drop',
     price: 6,
-    summary: 'Alternate launch face each drop: odd drops fall blue, even drops rise red.',
-    params: { plonkMultMilli: 400 },
+    summary:
+      'Alternate launch face each drop. First landing in the other row from the last drop → +55 PLONKS and +0.55 mult.',
+    params: { chips: 55, multMilli: 550, plonkMultMilli: 400 },
   },
   solarInversion: {
     name: 'Solar Inversion',
-    price: 8,
+    price: 9,
     summary: 'Every drop also launches a mirrored opposite-face PLONK from the opposite end.',
     params: { plonkChips: 40 },
   },
@@ -124,8 +125,8 @@ export const RELICS = {
     name: 'Euclid’s Chord',
     price: 7,
     summary:
-      'Links lower-left and upper-right pegs as a portal pair preserving angle & speed → +0.40 mult.',
-    params: { multMilli: 400 },
+      'Choose two portals in this frame. Warp once per chip for +0.40 mult and +10 PLONKS per row traveled with gravity.',
+    params: { multMilli: 400, chipsPerRow: 10 },
   },
   kleinLoop: {
     name: 'Klein Loop',
@@ -149,9 +150,9 @@ export const RELICS = {
   },
   prismCascade: {
     name: 'Prism Cascade',
-    price: 7,
-    summary: 'Every 8th peg contact spawns a same-face copy at the peg (up to 3 per drop).',
-    params: { every: 8, maxCopies: 3, plonkEvery: 6, plonkMaxCopies: 5 },
+    price: 8,
+    summary: 'Every 12th solid hit by a launch chip → same-face copy. Up to 3 per drop.',
+    params: { every: 12, maxCopies: 3, plonkEvery: 6, plonkMaxCopies: 5 },
   },
   binEcho: {
     name: 'Bin Echo',
@@ -175,7 +176,7 @@ export const RELICS = {
     name: 'Violet Fusion',
     price: 8,
     summary:
-      'When a blue and red PLONK collide, fuse them into a Purple PLONK (+50 PLONKS, +0.50 mult) that scores both faces on every peg hit.',
+      'Blue + red collision → Purple, +50 PLONKS and +0.50 mult. Non-hazard hits add the other plain face. Landing also credits the mirrored catcher.',
     params: { chips: 50, multMilli: 500, plonkLandingFactorMilli: 1500 },
   },
   chorusEffect: {
@@ -189,8 +190,8 @@ export const RELICS = {
     name: 'Sympathetic Bins',
     price: 8,
     summary:
-      'Repeat a shared bin’s effect on its second and later landings. Multiplier bins add +0.50 mult.',
-    params: { plonkMultMilli: 750 },
+      'Land in both rows of a column in one drop → +35 PLONKS. Repeat the same bin → repeat its reward (+0.50 for mult bins).',
+    params: { sharedChips: 35, plonkMultMilli: 750 },
   },
   // Positional cards: they read the gallery itself (rules/gallery.ts). Blue reads left to right,
   // red right to left, so where a card hangs decides which chips it answers.
@@ -259,11 +260,11 @@ export const RELICS = {
     price: 10,
     tier: 'savant',
     style: 'Metaphysical',
-    shortPerk: 'Every peg hit fires its mirror',
+    shortPerk: 'Mirror → +24 blue or +0.40 red',
     callout: 'MIRROR!',
     era: '1888–1978',
     summary:
-      'METAPHYSICAL: Every peg a PLONK hits also fires the mirror peg on the opposite side of the board.',
+      'Hit a peg with a distinct available mirror → +24 PLONKS on blue or +0.40 mult on red.',
     params: { blueChips: 24, redMultMilli: 400 },
   },
   savantMiro: {
@@ -275,8 +276,8 @@ export const RELICS = {
     callout: '★ WEB!',
     era: '1893–1983',
     summary:
-      'Link the first 6 different pegs hit each drop. From the 3rd link, each hit on a linked peg pays +25 PLONKS and +0.25 mult per link.',
-    params: { minLinks: 3, maxLinks: 6, chipsPerLink: 25, multPerLinkMilli: 250 },
+      'Link the first 6 different pegs hit each drop. From the 3rd link, each hit on a linked peg pays +25 PLONKS and +0.25 mult per link. Repeat hits pay half once all six link.',
+    params: { minLinks: 3, maxLinks: 6, repeatMilli: 500, chipsPerLink: 25, multPerLinkMilli: 250 },
   },
   savantMobius: {
     name: 'August Möbius',
@@ -286,8 +287,8 @@ export const RELICS = {
     shortPerk: `Flip → +10% mult · ${FLIP_SAVANT_COOLDOWN_SECONDS}s cooldown`,
     callout: '+10% MULT',
     era: '1790–1868',
-    summary: `A rail flip adds 10% of your current mult, up to +20 mult. Möbius then needs ${FLIP_SAVANT_COOLDOWN_SECONDS}s to recharge across all chips.`,
-    params: { growthMilli: 100, maxMultAddMilli: 20000 },
+    summary: `A rail flip adds 10% of your current mult, at least +0.60 and at most +20 mult. Möbius then needs ${FLIP_SAVANT_COOLDOWN_SECONDS}s to recharge across all chips.`,
+    params: { growthMilli: 100, minimum: 600, maxMultAddMilli: 20000 },
   },
   savantEuclid: {
     name: 'Euclid',
@@ -305,11 +306,11 @@ export const RELICS = {
     price: 10,
     tier: 'savant',
     style: 'Probability',
-    shortPerk: 'Two forks per drop. Center landings build round-end mult.',
+    shortPerk: 'Two forks per drop. Center landings build stage-end mult.',
     callout: 'CENTER COUNT',
     era: '1822–1911',
     summary:
-      'The first two eligible hits each fork a PLONK, shared across the drop. Count landings in slots 3 and 4, top and bottom, across the round. Multiply the closing drop’s mult by that count, up to ×4.',
+      'The first two eligible hits each fork a PLONK, shared across the drop. Count landings in slots 3 and 4, top and bottom, across this stage. The last attempt or a drop that clears without this bonus multiplies mult by that count, up to ×4.',
     params: { maxForks: 2, firstSlot: 3, lastSlot: 4, maxClosingFactor: 4 },
   },
   rowLedger: {
@@ -345,15 +346,15 @@ export const RELICS = {
     name: 'Return Trip',
     price: 7,
     summary:
-      'A PLONK that lands after exactly two rail crossings, back on its first face → ×1.5 mult.',
-    params: { factorMilli: 1500, crossings: 2 },
+      'Second rail crossing → +30 PLONKS. Land on the original face after exactly two crossings → ×1.5 mult.',
+    params: { factorMilli: 1500, crossingChips: 30, crossings: 2 },
   },
   tallyStick: {
     name: 'Tally Stick',
     price: 8,
     summary:
-      'Each rail crossing carves a notch worth +0.05 mult, kept for the run. The first landing of every drop pays all notches. A drop with no crossing breaks the stick.',
-    params: { notchMilli: 50, plonkNotchMilli: 80 },
+      'Each rail crossing carves a notch worth +0.05 mult, kept for the run. The first landing of every drop pays all notches. Lose one notch after a drop with no crossing. Max 60.',
+    params: { limit: 60, notchMilli: 50, plonkNotchMilli: 80 },
   },
 } as const satisfies Record<string, RelicDef>;
 
@@ -378,13 +379,39 @@ export type CardStamps = Partial<Record<RelicId, StampId>>;
 export function galleryCapacity(stamps: CardStamps = {}): number {
   return GALLERY_SLOTS + Number(Object.values(stamps).includes('nonEuclidean'));
 }
+/** An upgrade paid separately from a card is not a repeatable gallery payment. */
+export function fractalBlock(id: RelicId, rank = 0): string | undefined {
+  switch (id) {
+    case 'solarInversion':
+    case 'ghostReel':
+      return rank === 3 ? undefined : 'Requires max rank for a repeatable launch bonus';
+    case 'twinHopper':
+    case 'extraToken':
+    case 'steadyHand':
+    case 'gildedNotch':
+    case 'groundingStrap':
+    case 'goldNotchMitosis':
+    case 'prismCascade':
+    case 'binEcho':
+    case 'savantMagritte':
+    case 'savantEscher':
+    case 'heavyCoin':
+    case 'lodestone':
+      return 'No direct bonus to repeat';
+  }
+}
 export function cardStampBlock(
   owned: readonly RelicId[],
   stamps: CardStamps = {},
   id: RelicId,
   stamp: StampId,
+  rank = 0,
 ): string | undefined {
   if (!owned.includes(id)) return 'Card not owned';
+  if (stamp === 'fractal') {
+    const blocked = fractalBlock(id, rank);
+    if (blocked) return blocked;
+  }
   if (stamps[id] === stamp) return 'Already has that motif';
   if (stamp === 'nonEuclidean' && galleryCapacity(stamps) > GALLERY_SLOTS)
     return 'Non-Euclidean already fitted';

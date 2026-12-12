@@ -188,10 +188,11 @@ describe('routing and scoring pegs', () => {
     const opts = { placements, x: pegs[2]!.x + 4, seed: 375 };
     const first = drop(opts);
     expect(first.memory.pegs[2]).toBe(15);
+    expect(contacts(first)[0]!.ops).toEqual([chips(8)]);
     expect(drop({ ...opts, memory: first.memory }).memory.pegs[2]).toBe(30);
     const collected = drop({ ...opts, memory: { ...EMPTY_BOARD, pegs: { 2: -30 } } });
     expect(collected.memory.pegs[2]).toBe(0);
-    expect(contacts(collected)[0]!.ops).toEqual([chips(45)]);
+    expect(contacts(collected)[0]!.ops).toEqual([chips(8), chips(45)]);
   });
   it('Bank Shot pays on a timely crossing and expires after three more contacts', () => {
     for (const seed of [0, 1, 2, 3, 4, 5, 6, 7]) {
@@ -243,7 +244,14 @@ describe('landing and Rift relics', () => {
     const result = drop({ ...options, discs: 2 });
     expect(new Set(bins(result).map((b) => b.row)).size).toBe(2);
     expect(result.ledger.filter((e) => e.kind === 'relic' && e.relic === 'bookends')).toMatchObject(
-      [{ ops: [{ kind: 'addMult', milli: 1000 }] }],
+      [
+        {
+          ops: [
+            { kind: 'addMult', milli: 1000 },
+            { kind: 'mulMult', factorMilli: 1150 },
+          ],
+        },
+      ],
     );
     expect(drop(options).ledger.some((e) => e.kind === 'relic' && e.relic === 'bookends')).toBe(
       false,

@@ -274,7 +274,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
       uncopyable: true,
       onContact(ctx) {
         if (ctx.disc.face === 0) {
-          ctx.stitchCharge();
+          if (ctx.stitchCharge()) ctx.addChips(stitchPair.params.charge);
         } else if (ctx.stitchRelease()) {
           ctx.addChips(stitchPair.params.chips);
           ctx.addMult(stitchPair.params.multMilli);
@@ -320,6 +320,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     },
     escrowPeg: {
       onContact(ctx) {
+        ctx.plainHit(ctx.disc.face);
         const sign = ctx.disc.face === 0 ? 1 : -1;
         const pot = Math.abs(ctx.pegMemory) + parts.escrowPeg.params.chips;
         if (ctx.pegMemory * sign < 0) {
@@ -331,6 +332,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     },
     bankShot: {
       onContact(ctx) {
+        ctx.addChips(parts.bankShot.params.arm);
         ctx.chargeBankShot();
       },
       onPulse() {},
@@ -421,15 +423,18 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     },
     climber: {
       onContact(ctx) {
+        ctx.addChips(climber.params.base);
         ctx.addMult(climber.params.multPerRowMilli * ctx.disc.risen);
       },
       onPulse(ctx) {
+        ctx.addChips(scaled(climber.params.base, ctx));
         ctx.addMult(scaled(climber.params.multPerRowMilli * ctx.disc.risen, ctx));
       },
     },
     lantern: {
       // Memory: the slabs landed in while it has been installed, as bits.
       onContact(ctx) {
+        if (!ctx.pegMemory) ctx.plainHit(ctx.disc.face);
         ctx.addMult(lantern.params.multPerSlabMilli * slabCount(ctx.pegMemory));
       },
       onPulse(ctx) {

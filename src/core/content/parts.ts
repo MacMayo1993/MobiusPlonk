@@ -106,7 +106,7 @@ export const PARTS = {
   },
   ledgerPeg: {
     name: 'Ledger Peg',
-    price: 5,
+    price: 6,
     rarity: 'common',
     summary: 'Hit → +4 PLONKS per $ held. Direct hit also pays +$3.',
     params: { chipsPerCash: 4, cash: 3 },
@@ -122,8 +122,9 @@ export const PARTS = {
     name: 'Stitch Pair',
     price: 6,
     rarity: 'uncommon',
-    summary: 'Hit blue, cross a rail, hit its partner red → +80 PLONKS and +0.50 mult.',
-    params: { chips: 80, multMilli: 500 },
+    summary:
+      'Charge blue for +12 PLONKS. Cross a rail and hit the partner red → +80 PLONKS and +0.50 mult.',
+    params: { charge: 12, chips: 80, multMilli: 500 },
   },
   vaneMagnet: {
     name: 'Vane Magnet',
@@ -179,15 +180,15 @@ export const PARTS = {
     name: 'Escrow Peg',
     price: 5,
     rarity: 'common',
-    summary: 'Hit → bank 15 PLONKS. Opposite face → collect the pot, including this hit.',
+    summary: 'Keep the plain hit and bank 15 PLONKS. Opposite face → collect the whole pot.',
     params: { chips: 15 },
   },
   bankShot: {
     name: 'Bank Shot',
     price: 4,
     rarity: 'common',
-    summary: 'Cross within 3 peg contacts after hitting this → +50 PLONKS.',
-    params: { contacts: 3, chips: 50 },
+    summary: 'Hit → +12 PLONKS. Cross a rail before 3 more contacts → +50.',
+    params: { arm: 12, contacts: 3, chips: 50 },
   },
   // Chips engines -------------------------------------------------------------------------------
   abacusPeg: {
@@ -221,7 +222,7 @@ export const PARTS = {
   },
   ballast: {
     name: 'Ballast',
-    price: 4,
+    price: 5,
     rarity: 'common',
     summary: 'Hit → +100 PLONKS and 25% stronger gravity for that PLONK.',
     params: { chips: 100, gravityMilli: 1250 },
@@ -239,14 +240,15 @@ export const PARTS = {
     name: 'Climber',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Rising hit → +0.15 mult per row climbed.',
-    params: { multPerRowMilli: 150 },
+    summary: 'Hit → +10 PLONKS and +0.15 mult per row climbed while rising.',
+    params: { base: 10, multPerRowMilli: 150 },
   },
   lantern: {
     name: 'Lantern',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Hit → +0.10 mult per distinct bin landed in since installation.',
+    summary:
+      'Keep the plain hit until the first landing. Then +0.10 mult per distinct bin since installation.',
     params: { multPerSlabMilli: 100 },
   },
   evenPeg: {
@@ -362,7 +364,7 @@ export const PARTS = {
     name: 'Two-Faced Peg',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Hit → 4× a plain blue hit’s PLONKS and 4× a plain red hit’s mult.',
+    summary: 'Hit on either face → +32 PLONKS and +0.60 mult.',
     params: { times: 4 },
   },
   wormholePair: {
@@ -391,7 +393,7 @@ export const PARTS = {
     name: 'Shadow Peg',
     price: 6,
     rarity: 'rare',
-    summary: 'Hit → +0.30 mult. Dark PLONK hit → ×2 mult instead.',
+    summary: 'Hit → +0.30 mult. Rift-darkened hit → ×2 mult instead.',
     params: { multMilli: 300, darkFactorMilli: 2000 },
   },
   monolith: {
@@ -399,7 +401,7 @@ export const PARTS = {
     price: 7,
     rarity: 'rare',
     summary:
-      'Starts at ×1.0 mult. Installing, upgrading, or adding a motif to a peg adds ×0.15, up to ×1.75 per hit (×2.25 at max rank).',
+      'Starts at +10 PLONKS. After peg work, earn ×1.15 mult instead. Each further install, upgrade or peg motif adds 0.15 to the factor, up to ×1.75 (×2.25 at max rank).',
     params: { baseChips: 10, gainMilli: 150, capMilli: 1750, plonkCapMilli: 2250 },
   },
   ouroboros: {
@@ -407,7 +409,7 @@ export const PARTS = {
     price: 7,
     rarity: 'rare',
     summary:
-      'Starts at ×1.0 mult. Every 5 physical rail crossings adds ×0.10, up to ×1.75 per hit (×2.25 at max rank).',
+      'Starts at +10 PLONKS. After 5 rail crossings, earn ×1.10 mult instead. Every 5 more adds 0.10 to the factor, up to ×1.75 (×2.25 at max rank).',
     params: {
       baseChips: 10,
       gainMilli: 100,
@@ -437,8 +439,8 @@ export const PARTS = {
     price: 4,
     rarity: 'common',
     summary:
-      'Hit → +15 PLONKS. Every peg struck afterward by this PLONK permanently gains +4 PLONKS.',
-    params: { chips: 15, paintChips: 4 },
+      'Hit → +15 PLONKS. Later non-hazard pegs gain +4 permanent PLONKS each hit, up to +32 per peg.',
+    params: { chips: 15, paintChips: 4, paintCap: 32 },
   },
 } as const satisfies Record<string, PartDef>;
 

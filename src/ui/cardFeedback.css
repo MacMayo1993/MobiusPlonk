@@ -1,0 +1,174 @@
+.card-diagram {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  margin: 6px auto;
+  max-width: 310px;
+  font-size: 0.93rem;
+  line-height: 1.22;
+}
+.card-diagram svg {
+  flex: none;
+  height: 138px;
+  width: auto;
+  max-width: 55%;
+  border-radius: 7px;
+  background: #f9f3e988;
+  box-shadow: inset 0 0 0 1px #95663861;
+}
+.card-diagram .coin-comparison {
+  height: 62px;
+}
+.modal-small .vitrine-inspect {
+  padding: 10px 14px 16px;
+  gap: 9px;
+  grid-template-columns: 31% minmax(0, 1fr);
+}
+.vitrine-inspect .vitrine-inspect-style {
+  color: #6f4618;
+  border-color: #aa8847;
+}
+.vitrine-inspect .item-description,
+.modal-body .card-insight {
+  text-transform: none;
+  letter-spacing: normal;
+  font-family: var(--display);
+  font-size: 1rem;
+  line-height: 1.23;
+  margin: 4px 0;
+}
+.vitrine-inspect .card {
+  max-width: 100%;
+}
+.portal-grid .portal-socket[aria-pressed='true'] {
+  color: #fffaf0;
+}
+/* Small, stationary readouts keep the board clear of floating ability text. */
+.vitrine-frame[data-progress]:not([data-covered])::after {
+  content: attr(data-progress);
+  position: absolute;
+  z-index: 8;
+  bottom: -3px;
+  right: 0;
+  background: #182330;
+  border: 1px solid #d3b875;
+  padding: 1px 3px;
+  color: #ffecb7;
+  border-radius: 4px;
+  font:
+    600 clamp(9px, 18cqi, 12px)/1.1 'JetBrains Mono',
+    monospace;
+  pointer-events: none;
+}
+.vitrine-inspect > :nth-child(n + 3),
+.portal-panel,
+.card-insight {
+  grid-column: 1/-1;
+}
+.card-insight {
+  font-size: 0.92rem;
+  line-height: 1.32;
+  border-inline-start: 2px solid #b18a42;
+  padding-inline-start: 0.7rem;
+  margin: 0.45rem 0;
+  text-wrap: pretty;
+}
+.portal-panel,
+.portal-grid {
+  display: grid;
+  gap: 3px;
+}
+.portal-panel {
+  gap: 10px;
+}
+.portal-row {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+.portal-socket {
+  width: min(11vw, 34px);
+  height: clamp(24px, 3.6dvh, 34px);
+  border-radius: 7px;
+  background: rgba(111, 117, 122, 0.12);
+  border: 1px solid #9e906f88;
+  color: inherit;
+  font-weight: 700;
+  font-size: 16px;
+  padding: 0;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.portal-socket.has-part {
+  border-color: #bb923f;
+}
+.portal-socket[aria-pressed='true'] {
+  background: #28588c;
+  color: white;
+  border-color: #f1da9a;
+}
+.portal-socket:hover {
+  box-shadow: inset 0 0 0 2px #b99243;
+}
+.hud-drop-slot .meter.red-launch:not([data-zone]) .meter-chip-face {
+  fill: #d44734;
+}
+.meter.red-launch:not(.is-still) .meter-marker::after {
+  content: '↑';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: white;
+  font-weight: bold;
+}
+.ghost-stop,
+.gold-core,
+.gold-extra {
+  position: absolute;
+  pointer-events: none;
+}
+.ghost-stop {
+  z-index: 3;
+  top: 12%;
+  bottom: 12%;
+  border-left: 2px dashed #f5faff;
+  filter: drop-shadow(0 1px 1px #172a43);
+}
+.gold-core {
+  height: 85%;
+  top: 7.5%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-inline: 1px solid #fff7d7;
+}
+.gold-extra {
+  right: -13px;
+  top: -2px;
+  font: bold 10px/1.25 monospace;
+  color: #fff0ad;
+  background: #503915;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+.hud-drops.has-extra .pip:last-child {
+  outline: 1px solid #c28833;
+  outline-offset: 1px;
+}
+.place-line .turn-preview {
+  white-space: nowrap;
+  padding: 0.25rem 0.55rem;
+  min-height: 30px;
+  font-size: 0.9rem;
+}
+@media (max-width: 440px) {
+  .vitrine-inspect {
+    grid-template-columns: minmax(0, 32%) minmax(0, 1fr);
+    gap: 9px;
+  }
+  .vitrine-inspect > .card {
+    height: auto;
+    aspect-ratio: 0.68;
+  }
+}

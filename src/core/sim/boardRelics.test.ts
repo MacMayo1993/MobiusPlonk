@@ -82,7 +82,12 @@ describe('board relics', () => {
       for (const e of drop.ledger) {
         if (e.kind !== 'bin') continue;
         checked++;
-        const pays = trips.filter((t) => t.discId === e.discId);
+        const own = trips.filter((t) => t.discId === e.discId);
+        const second = own.filter((t) => t.ops[0]?.kind === 'addChips');
+        expect(second.map((t) => t.ops)).toEqual(
+          (crossed.get(e.discId) ?? 0) >= 2 ? [[{ kind: 'addChips', chips: 30 }]] : [],
+        );
+        const pays = own.filter((t) => t.ops[0]?.kind === 'mulMult');
         if ((crossed.get(e.discId) ?? 0) === 2) {
           expect(pays.map((t) => t.ops)).toEqual([[{ kind: 'mulMult', factorMilli: 1500 }]]);
           paid++;
@@ -104,6 +109,10 @@ describe('board relics', () => {
       const crossed = crossingsBy(drop);
       for (const t of relicEvents(drop, 'returnTrip')) {
         const n = crossed.get(t.discId) ?? 0;
+        if (t.ops[0]?.kind === 'addChips') {
+          expect(n).toBeGreaterThanOrEqual(2);
+          continue;
+        }
         expect(n > 0 && n % 2 === 0).toBe(true);
         paid++;
       }
@@ -124,10 +133,13 @@ describe('board relics', () => {
     expect(twins).toContain(1);
     expect(crossingsBy(drop).get(1)).toBe(2);
     const pays = relicEvents(drop, 'returnTrip').filter((t) => t.discId === 1);
-    expect(pays.map((t) => t.ops)).toEqual([[{ kind: 'mulMult', factorMilli: 1500 }]]);
+    expect(pays.map((t) => t.ops)).toEqual([
+      [{ kind: 'addChips', chips: 30 }],
+      [{ kind: 'mulMult', factorMilli: 1500 }],
+    ]);
   });
 
-  it('Tally Stick keeps a notch per crossing, pays them on the first landing, and breaks on a dry drop', () => {
+  it('Tally Stick keeps a notch per crossing, pays them on the first landing, and loses one on a dry drop', () => {
     let memory = EMPTY_BOARD;
     let carried = 0;
     let sawBreak = false;
@@ -147,11 +159,11 @@ describe('board relics', () => {
         expect(milli).toBeLessThanOrEqual((carried + crossings) * 50);
       }
       if (crossings === 0) {
-        expect(drop.memory.tallyNotches).toBeUndefined();
         sawBreak = sawBreak || carried > 0;
-        carried = 0;
+        carried = Math.max(0, carried - 1);
+        expect(drop.memory.tallyNotches ?? 0).toBe(carried);
       } else {
-        carried += crossings;
+        carried = Math.min(60, carried + crossings);
         expect(drop.memory.tallyNotches).toBe(carried);
       }
       memory = drop.memory;

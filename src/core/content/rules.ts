@@ -7,12 +7,14 @@
  * Bump whenever a change alters outcomes for the same seed and inputs (physics, scoring, RNG,
  * content numbers). Saves and Night Mint calibrations record the version they were made under.
  */
-export const RULES_VERSION = '0.59.0';
+export const RULES_VERSION = '0.60.1';
 
 /**
  * Per-drop ceilings before Looking Glass and round tax. Mult is stored in thousandths.
  */
 export const TALLY_CAP = {
+  /** Even at both tally ceilings the final payout stays below Number.MAX_SAFE_INTEGER. */
+  payoutFactor: 4000,
   chips: 1_000_000_000,
   multMilli: 1_000_000_000,
 } as const;

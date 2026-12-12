@@ -18,6 +18,23 @@ import { defaultFacing, FACING_VECTORS, type Facing } from '../facing.ts';
 import { seamMagnetArrow, type Arrow } from './fields.ts';
 import { PART_BEHAVIOURS, type FieldSpec } from './parts.ts';
 
+/** Use the same portal sockets for preview and simulation. */
+export function chordEndpoints(
+  cab: Cabinet,
+  pegs: readonly Peg[],
+  pair?: readonly [number, number],
+): readonly [Peg, Peg] | null {
+  if (cab.rows.length < 2) return null;
+  if (pair && pair[0] !== pair[1] && pegs[pair[0]] && pegs[pair[1]])
+    return [pegs[pair[0]]!, pegs[pair[1]]!];
+  const low = Math.max(1, cab.rows.length - 3);
+  const a = pegs.find((p) => p.row === low && p.col === Math.min(2, cab.rows[low]!.count - 1));
+  const b = pegs.find(
+    (p) => p.row === low - 1 && p.col === Math.floor(cab.rows[low - 1]!.count / 2),
+  );
+  return a && b && a.id !== b.id ? [a, b] : null;
+}
+
 const neighbourCache = new WeakMap<Cabinet, readonly (readonly Peg[])[]>();
 
 /** Pegs within the adjacency radius of each peg (itself excluded), by peg id. */
@@ -144,6 +161,19 @@ export function placementPreview(
       if (cabinet.gravityFollowsFace) receivers.push(...relayReceivers(cabinet, peg, -1));
       return { links: receivers.map((p) => ({ pegId: p.id, role: 'receiver' })) };
     }
+    case 'brassBumper':
+    case 'springCup':
+    case 'chiralBumper':
+      return {
+        links: near('receiver').filter(({ pegId }) => {
+          const target = pegs[pegId]!;
+          return part === 'brassBumper'
+            ? target.row < peg.row
+            : part === 'springCup'
+              ? target.row !== peg.row
+              : target.col !== peg.col && target.row === peg.row;
+        }),
+      };
     case 'keystone':
       return {
         links: near('neighbour'),

@@ -1,5 +1,7 @@
 # PLÖNK card audit
 
+This audit records the earlier behavior. See [the follow-up measurements and changes](card-efficacy.md) for rules 0.60.0.
+
 **Rules 0.59.0 · main `ae3fe155` · 118 named designs · 124 applications**
 
 Fix the gallery payment record first. A successful Looking Glass can simultaneously count as inactive for Minimalist and ineligible for Fractal. The next balance trial should pit Violet Fusion against keeping two chips alive and measure catchers as well as score.

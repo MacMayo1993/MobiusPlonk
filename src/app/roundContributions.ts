@@ -1,5 +1,7 @@
 import {
   applyOps,
+  MILLI,
+  payoutProduct,
   settle,
   START_TALLY,
   type AppliedDrop,
@@ -113,12 +115,15 @@ export function roundContributions(
     return row;
   };
   const pegPoints = { ...previous.pegPoints };
+  const payoutBonuses: { source: Source; factor: number }[] = [];
   let tally = START_TALLY;
   let raw = 0;
   const sign = negative ? -1 : 1;
   for (const event of drop.ledger) {
     const before = raw;
     for (const share of sharesOf(event, (id) => parts.get(id))) {
+      if (share.payoutFactor)
+        payoutBonuses.push({ source: share.source, factor: share.payoutFactor });
       if (!share.ops.length && !share.cash) continue;
       const row = rowFor(share.source);
       const next = applyOps(tally, share.ops);
@@ -149,8 +154,17 @@ export function roundContributions(
       pegPoints[socket] = (pegPoints[socket] ?? 0) + sign * (raw - before);
   }
   const { raw: finalRaw, payout } = drop.settlement;
-  if (finalRaw !== raw)
-    rowFor(adjustment('relic:lookingGlass', 'Looking Glass')).points += sign * (finalRaw - raw);
+  // Payout factors apply to the completed tally. Preserve their grant order so a
+  // repeat only gets credit for the extra change it made after the original.
+  let multiplier = MILLI;
+  for (const { source, factor } of payoutBonuses) {
+    const row = rowFor(source);
+    multiplier = payoutProduct(multiplier, factor);
+    const total = settle({ ...tally, mirrorFactor: multiplier }).raw;
+    row.points += sign * (total - raw);
+    row.hits++;
+    raw = total;
+  }
   if (payout !== finalRaw)
     rowFor(adjustment('audit', 'Round audit')).points += sign * (payout - finalRaw);
   const net = run.roundScore + sign * payout;

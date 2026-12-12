@@ -7,6 +7,7 @@ import {
   type Peg,
 } from '../cabinet.ts';
 import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
+import { RELICS } from '../content/relics.ts';
 import { PLAIN_PEG } from '../content/rules.ts';
 import { PLONK_RANK } from '../content/upgrades.ts';
 import type { DropResult, LedgerEvent } from '../events.ts';
@@ -98,6 +99,48 @@ describe('copiers', () => {
     for (const e of cobaltHits) {
       expect(e.ops).toEqual([{ kind: 'addMult', milli: PARTS.oneSidedPeg.params.multMilli }]);
     }
+  });
+
+  describe.each(['escrowPeg', 'lantern'] as const)('Mirror Peg copying an empty %s', (part) => {
+    const input = {
+      cabinet,
+      x: pegs[2]!.x + 4,
+      placements: new Map<number, PartId>([
+        [2, 'mirrorPeg'],
+        [4, part],
+      ]),
+    };
+    const hit = (seed: number, relics: NonNullable<DropInput['relics']>) =>
+      contactsOn([simulateDrop({ ...input, seed, relics })], 2)[0]!;
+    const polish = RELICS.polarityPolish.params;
+
+    it('keeps the blue contact but pays the red plain multiplier', () => {
+      const blue = hit(375, []);
+      expect(blue.face).toBe(0);
+      expect(blue.ops).toEqual([{ kind: 'addMult', milli: PLAIN_PEG.vermilionMultMilli }]);
+      const polished = hit(375, ['polarityPolish']);
+      expect(polished.ops).toEqual([{ kind: 'addMult', milli: polish.vermilionMultMilli }]);
+      expect(polished.credits).toMatchObject([
+        {
+          relic: 'polarityPolish',
+          op: { kind: 'addMult', milli: polish.vermilionMultMilli - PLAIN_PEG.vermilionMultMilli },
+        },
+      ]);
+    });
+
+    it('keeps the red contact but pays the blue plain chips', () => {
+      const red = hit(3, ['antipodeLauncher']);
+      expect(red.face).toBe(1);
+      expect(red.ops).toEqual([{ kind: 'addChips', chips: PLAIN_PEG.cobaltChips }]);
+      const polished = hit(3, ['antipodeLauncher', 'polarityPolish']);
+      expect(polished.ops).toEqual([{ kind: 'addChips', chips: polish.cobaltChips }]);
+      expect(polished.credits).toMatchObject([
+        {
+          relic: 'polarityPolish',
+          op: { kind: 'addChips', chips: polish.cobaltChips - PLAIN_PEG.cobaltChips },
+        },
+      ]);
+    });
   });
 });
 

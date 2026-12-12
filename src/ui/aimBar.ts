@@ -9,6 +9,10 @@ export interface AimModel {
   readonly action: DropAction;
   /** The Twin Hopper's last drop launches two discs. */
   readonly twin: boolean;
+  readonly launchCount?: number;
+  readonly critExtra?: number;
+  readonly ghostAt?: number;
+  readonly redLaunch?: boolean;
   /** Chutes can be changed (default: only when a drop can start). */
   readonly chutesEnabled?: boolean;
   /**
@@ -151,7 +155,11 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
 
   const label = (): void => {
     if (!model) return;
-    const discs = (model.twin ? 2 : 1) + (usesMeter && zone === 'crit' ? 1 : 0);
+    const discs = Math.min(
+      6,
+      (model.launchCount ?? (model.twin ? 2 : 1)) +
+        (usesMeter && zone === 'crit' ? (model.critExtra ?? 1) : 0),
+    );
     const dropping = model.action === 'drop';
     const live = usesMeter && dropping ? zone : null;
     dropLabel.textContent = model.action === 'skip' ? 'Skip' : 'Drop';
@@ -199,7 +207,8 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
       meter.classList.toggle('is-still', next.action !== 'drop');
       meter.classList.toggle('is-skip', next.action === 'skip');
       meter.disabled = next.action === 'wait';
-      const nextKey = JSON.stringify(next.meter ?? null);
+      meter.classList.toggle('red-launch', !!next.redLaunch);
+      const nextKey = JSON.stringify([next.meter, next.ghostAt, next.critExtra]);
       if (next.meter && nextKey !== zonesKey) {
         zones.replaceChildren(
           ...next.meter.map((z) => {
@@ -213,12 +222,24 @@ export function mountAimBar(handlers: AimHandlers, chutes: number): AimBar {
                 '<ellipse cx="14" cy="14" rx="5.5" ry="11" fill="none" stroke="#fff6d0" stroke-width="2"/>' +
                 '<ellipse cx="14" cy="14" rx="2.2" ry="7.2" fill="none" stroke="#56b4ff" stroke-width="1" opacity="0.82"/>';
               node.append(torus);
+              if (z.to - z.from > AIM.critWidth) {
+                const inner = el('i', 'gold-core');
+                inner.style.width = (100 * AIM.critWidth) / (z.to - z.from) + '%';
+                node.append(inner);
+              }
+              if ((next.critExtra ?? 1) > 1)
+                node.append(el('b', 'gold-extra', '+' + next.critExtra));
             }
             node.style.left = `${(z.from / AIM.span) * 100}%`;
             node.style.width = `${((z.to - z.from) / AIM.span) * 100}%`;
             return node;
           }),
         );
+        if (next.ghostAt !== undefined) {
+          const ghost = el('i', 'ghost-stop');
+          ghost.style.left = 100 * next.ghostAt + '%';
+          zones.append(ghost);
+        }
       }
       zonesKey = nextKey;
       drop.disabled = next.action === 'wait';

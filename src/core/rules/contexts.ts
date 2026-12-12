@@ -68,8 +68,10 @@ export interface ContactContext extends ScoreContext, RunFacts {
   warp(): void;
   /** This part breaks: it plays as a plain peg for the rest of the drop and is then removed. */
   shatter(): void;
+  /** Score a plain hit using the face read by this behaviour (opposite for a Mirror Peg). */
+  plainHit(face: Face): void;
   /** Charge this Stitch socket for this disc (no effect if already charged). */
-  stitchCharge(): void;
+  stitchCharge(): boolean;
   /** True if this contact completes a charged pair: partner socket, physically crossed since, vermilion, first time. */
   stitchRelease(): boolean;
 }

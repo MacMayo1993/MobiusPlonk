@@ -156,6 +156,15 @@ export function decodeRun(text: string): RunState | null {
   run.cabinetId = cabinet.id;
   const pegs = buildPegs(cabinet);
   const pegCount = pegs.length;
+  if (run.launchTop !== undefined && typeof run.launchTop !== 'boolean') return null;
+  if (
+    run.chord !== undefined &&
+    (!Array.isArray(run.chord) ||
+      run.chord.length !== 2 ||
+      run.chord[0] === run.chord[1] ||
+      !run.chord.every((p) => Number.isInteger(p) && pegs[p]))
+  )
+    return null;
   const laneHitsOk = (
     hits: unknown,
     relic: 'rowLedger' | 'columnLedger',
@@ -252,6 +261,7 @@ export function decodeRun(text: string): RunState | null {
               amount <= TALLY_CAP.chips,
           ))) &&
       (mem.dropParity === undefined || mem.dropParity === 0 || mem.dropParity === 1) &&
+      (mem.magnetCash === undefined || isCount(mem.magnetCash)) &&
       (mem.tallyNotches === undefined || (isCount(mem.tallyNotches) && mem.tallyNotches > 0)) &&
       (mem.lastLaunchX === undefined ||
         (typeof mem.lastLaunchX === 'number' && Number.isFinite(mem.lastLaunchX))) &&

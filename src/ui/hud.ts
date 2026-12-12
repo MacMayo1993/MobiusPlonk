@@ -526,7 +526,10 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
       drops.hidden = model.dropsLeft === null;
       const left = model.dropsLeft ?? 0;
       dropsText.textContent = `${left} of ${model.dropsTotal} drops left`;
-      dropCount.textContent = String(left);
+      const bonus = model.relics.some((r) => r.id === 'extraToken');
+      const twins = left === 1 && model.relics.some((r) => r.id === 'twinHopper');
+      dropCount.textContent = String(left) + (twins ? ' ◉' : '');
+      drops.classList.toggle('has-extra', bonus);
       const nextPips = `${left}/${model.dropsTotal}`;
       if (nextPips !== pipKey) {
         pipKey = nextPips;
