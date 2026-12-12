@@ -1,0 +1,117 @@
+kind,id,name,paired_seeds,payout_changed,median_payout_difference,cash_changed,median_cash_difference,landing_sequence_changed
+peg,mint,Mint Peg,64,64,750,64,4,0
+peg,furnace,Furnace Peg,64,64,297,0,0,0
+peg,seamMagnet,Seam Magnet,64,64,-1850,39,0,60
+peg,parityAmplifier,Parity Amplifier,64,64,58,0,0,0
+peg,splitterPrism,Splitter Prism,64,64,2098,43,0,64
+peg,brassBumper,Brass Bumper,64,64,-209,38,0,55
+peg,chiralBumper,Chiral Bumper,64,64,-112,45,0,57
+peg,inverterGate,Inverter Gate,64,64,-2709,38,0,63
+peg,oneSidedPeg,One-Sided Peg,64,64,1064,37,0,54
+peg,chainBell,Chain Bell,64,64,1160,0,0,0
+peg,ledgerPeg,Ledger Peg,64,64,1404,64,6,0
+peg,scalingCore,Scaling Core,64,64,3492,0,0,0
+peg,stitchPair,Stitch Pair,64,54,-77,0,0,0
+peg,vaneMagnet,Vane Magnet,64,64,-53,33,0,58
+peg,blackHole,Black Hole,64,64,208,36,0,56
+peg,turnstile,Turnstile,64,64,-96,41,0,57
+peg,springCup,Spring Cup,64,64,-590,41,0,55
+peg,escrowPeg,Escrow Peg,64,64,-179,0,0,0
+peg,bankShot,Bank Shot,64,64,-186,0,0,0
+peg,abacusPeg,Abacus Peg,64,57,-17,0,0,0
+peg,tallyPeg,Tally Peg,64,64,101,0,0,0
+peg,plumbBob,Plumb Bob,64,64,1352,0,0,0
+peg,keystone,Keystone,64,64,-222,0,0,0
+peg,ballast,Ballast,64,64,3370,43,0,57
+peg,emberPeg,Ember Peg,64,62,-13,0,0,0
+peg,climber,Climber,64,63,-179,0,0,0
+peg,lantern,Lantern,64,64,-222,0,0,0
+peg,evenPeg,Even Peg,64,64,-100,0,0,0
+peg,oddPeg,Odd Peg,64,64,393,0,0,0
+peg,mobiusKnot,Möbius Knot,64,64,58,0,0,0
+peg,antipode,Antipode,64,63,85,0,0,0
+peg,glassPeg,Glass Peg,64,64,1787,37,0,56
+peg,duskLamp,Curfew Lamp,64,64,167,0,0,0
+peg,fusePeg,Fuse Peg,64,64,1117,0,0,0
+peg,echoChamber,Echo Chamber,64,64,293,18,0,0
+peg,relay,Relay,64,64,278,0,0,0
+peg,tracingPeg,Tracing Peg,64,64,-78,0,0,0
+peg,mirrorPeg,Mirror Peg,64,64,-78,0,0,0
+peg,crucible,Crucible,64,64,58,0,0,0
+peg,sugarPeg,Sugar Peg,64,64,3108,0,0,0
+peg,tollPeg,Toll Peg,64,64,-253,64,4,0
+peg,twoFacedPeg,Two-Faced Peg,64,64,1210,0,0,0
+peg,wormholePair,Wormhole Pair,64,64,1125,44,0,60
+peg,quotientPeg,Quotient Peg,64,64,472,0,0,0
+peg,jackpotPeg,Jackpot Peg,64,64,-142,0,0,0
+peg,shadowPeg,Shadow Peg,64,64,53,0,0,0
+peg,monolith,Monolith,64,64,58,0,0,0
+peg,ouroboros,Ouroboros,64,64,58,0,0,0
+peg,bellows,Bellows,64,64,195,0,0,0
+peg,debtCollector,Debt Collector,64,62,-13,0,0,0
+peg,pendulumWeight,Pendulum Weight,64,64,6140,0,0,0
+gallery,twistedRibbon,Twisted Ribbon,64,30,0,0,0,0
+gallery,twinHopper,Twin Hopper,64,21,0,14,0,21
+gallery,brassResonance,Brass Resonance,64,64,2175,0,0,0
+gallery,polarityPolish,Polarity Polish,64,64,3766,0,0,0
+gallery,pocketMagnet,Pocket Magnet,64,0,0,30,0,0
+gallery,extraToken,Extra Token,64,0,0,0,0,0
+gallery,steadyHand,Steady Hand,64,0,0,0,0,0
+gallery,gildedNotch,Gilded Notch,64,3,0,1,0,3
+gallery,groundingStrap,Grounding Strap,64,0,0,0,0,0
+gallery,lookingGlass,Looking Glass,64,3,0,0,0,0
+gallery,fullHouse,Full House,64,0,0,0,0,0
+gallery,bookends,Bookends,64,20,0,0,0,0
+gallery,antipodeLauncher,Antipode Launcher,64,64,-936,42,0,64
+gallery,pendulumDrop,Pendulum Drop,64,22,0,16,0,22
+gallery,solarInversion,Solar Inversion,64,64,12047,52,2,64
+gallery,euclidsChord,Euclid’s Chord,64,43,0,16,0,42
+gallery,kleinLoop,Klein Loop,64,29,0,18,0,27
+gallery,apertureShift,Aperture Shift,64,30,0,10,0,16
+gallery,goldNotchMitosis,Gold-Notch Mitosis,64,21,0,19,0,21
+gallery,prismCascade,Prism Cascade,64,62,59886,54,3,62
+gallery,binEcho,Bin Echo,64,64,11296,37,2,64
+gallery,ghostReel,Ghost Reel,64,43,5997,34,0,43
+gallery,billiardResonance,Billiard Resonance,64,4,0,0,0,0
+gallery,violetFusion,Violet Fusion,64,4,0,3,0,4
+gallery,chorusEffect,Chorus Effect,64,21,0,0,0,0
+gallery,sympatheticBins,Sympathetic Bins,64,0,0,0,0,0
+gallery,frontispiece,Frontispiece,64,54,121,0,0,0
+gallery,hinge,Hinge,64,62,336,0,0,0
+gallery,dittoMark,Ditto Mark,64,62,1792,0,0,0
+gallery,colophon,Colophon,64,54,650,0,0,0
+gallery,savantMagritte,René Magritte,64,30,0,20,0,30
+gallery,savantDali,Salvador Dalí,64,64,2556,19,0,0
+gallery,savantEscher,M.C. Escher,64,64,12412,37,2,64
+gallery,savantChirico,G. de Chirico,64,64,12280,0,0,0
+gallery,savantMiro,Joan Miró,64,62,29808,0,0,0
+gallery,savantMobius,August Möbius,64,30,0,0,0,0
+gallery,savantEuclid,Euclid,64,30,0,8,0,0
+gallery,savantGalton,Francis Galton,64,64,26543,51,2,64
+gallery,rowLedger,Row Ledger,64,64,605,0,0,0
+gallery,columnLedger,Column Ledger,64,64,1320,0,0,0
+gallery,heavyCoin,Heavy Coin,64,64,3188,36,0,50
+gallery,lodestone,Lodestone,64,52,0,32,0,45
+gallery,returnTrip,Return Trip,64,5,0,0,0,0
+gallery,tallyStick,Tally Stick,64,30,0,0,0,0
+disc,carbonCopy,Carbon Copy,64,64,107,0,0,0
+disc,flywheel,Flywheel,64,64,754,39,0,57
+disc,washer,Washer,64,64,660,38,0,57
+disc,loadedDie,Loaded Die,64,64,336,0,0,0
+disc,seamTwin,Split PLONK,64,26,0,13,0,26
+disc,switchback,Switchback,64,64,-670,34,0,49
+disc,honeycomb,Honeycomb,64,64,624,0,0,0
+disc,deadeye,Deadeye,64,12,0,0,0,0
+cardMotif,nonEuclidean,Non-Euclidean,64,0,0,0,0,0
+cardMotif,euclidean,Euclidean,64,64,402,0,0,0
+pegMotif,euclidean,Euclidean,64,64,833,0,0,0
+cardMotif,surreal,Surreal,64,64,120,0,0,0
+pegMotif,surreal,Surreal,64,64,398,0,0,0
+cardMotif,abstract,Abstract,64,64,1040,0,0,0
+pegMotif,abstract,Abstract,64,64,249,0,0,0
+cardMotif,renaissance,Renaissance,64,0,0,64,1,0
+pegMotif,renaissance,Renaissance,64,0,0,64,2,0
+cardMotif,fractal,Fractal,64,64,239,0,0,0
+pegMotif,fractal,Fractal,64,64,218,0,0,0
+cardMotif,minimalist,Minimalist,64,0,0,0,0,0
+pegMotif,minimalist,Minimalist,64,0,0,0,0,0
