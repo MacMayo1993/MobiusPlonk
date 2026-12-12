@@ -1,5 +1,14 @@
 # Design log
 
+## 2026-12-12 · Peg abilities and impact feedback (rules 0.63.0)
+
+Peg rims now show the kind of reward earned. The etched icon stays visible. Red chevrons draw attention to penalties, while green plus signs show a successful Quotient conversion. Local sparks replace the board-wide wash on ordinary part hits. Only a new link in a special combo briefly slows playback.
+
+- Spring Cup sends a half-strength pulse on a new catch. Turnstile pays PLONKS on a left kick and mult on a right kick. Seam Magnet pays extra before a chip crosses a rail. Inverter Gate rewards opening the drop with a flip, which can still shorten the route.
+- Keystone counts its own socket. Tally pays its stored growth before red resets it. Lantern and Jackpot keep the plain reward while building their long-term bonuses.
+- Odd Peg, Even Peg and Stitch Pair pay as plain on an unmatched direct hit. Mirror and Tracing keep the plain hit plus their fallback when no part can be copied. A successful Mirror still uses the copied face.
+- The penalty schedule and drains are unchanged. Paired runs of `node tools/scoring/hazardBalance.ts 192 96201` on 0.62.0 and 0.63.0 kept starter clear counts at 187/192 on level 2 and 148/192 on level 3. Level 10 opening medians rose from 141,397 to 146,267 on the ranked board and from 674,469 to 701,427 on the ranked board with Quotient. These two builds still cleared almost every trial.
+
 ## 2026-12-12 · Stronger penalties for high scores (rules 0.62.0)
 
 Larger flat losses made early boards harder and had little effect on large combos. Rust now takes an extra 20% of PLONKS above 500. Leech does the same for mult above 10. The level rates still use the full tally. Converting the whole loss into a reward made Quotient builds stronger as the penalties increased, so adjacent Quotient Pegs cancel the full loss but pay at most 80 PLONKS or 1 mult per hit, including Double Drain and Euclid replays.

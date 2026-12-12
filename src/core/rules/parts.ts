@@ -149,6 +149,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
       onContact(ctx) {
         ctx.addMult(seamMagnet.params.multMilli);
         const { cabinet, disc } = ctx;
+        if (disc.physicalCrossings === 0) ctx.addChips(seamMagnet.params.beforeRailChips);
         const towardLeft = disc.x - cabinet.railLeft < cabinet.railRight - disc.x;
         const lift = seamMagnet.params.liftSpeed;
         // Always leave with at least a little speed against the disc's own gravity.
@@ -217,9 +218,10 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
 
     inverterGate: {
       onContact(ctx) {
-        ctx.flipFace();
-        ctx.addChips(inverterGate.params.chips);
-        ctx.addMult(inverterGate.params.multMilli);
+        const opening = ctx.flipFace() && ctx.contacts === 1;
+        const p = inverterGate.params;
+        ctx.addChips(p.chips + (opening ? p.openingChips : 0));
+        ctx.addMult(p.multMilli + (opening ? p.openingMultMilli : 0));
       },
       onPulse(ctx) {
         ctx.addChips(scaled(inverterGate.params.chips, ctx));
@@ -273,12 +275,11 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     stitchPair: {
       uncopyable: true,
       onContact(ctx) {
-        if (ctx.disc.face === 0) {
-          if (ctx.stitchCharge()) ctx.addChips(stitchPair.params.charge);
-        } else if (ctx.stitchRelease()) {
+        if (ctx.disc.face === 0 && ctx.stitchCharge()) ctx.addChips(stitchPair.params.charge);
+        else if (ctx.disc.face === 1 && ctx.stitchRelease()) {
           ctx.addChips(stitchPair.params.chips);
           ctx.addMult(stitchPair.params.multMilli);
-        }
+        } else ctx.plainHit(ctx.disc.face);
       },
       onPulse() {
         // A socket has no base points.
@@ -307,6 +308,8 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     turnstile: {
       onContact(ctx) {
         const right = ctx.pegMemory === 1;
+        if (right) ctx.addMult(parts.turnstile.params.rightMultMilli);
+        else ctx.addChips(parts.turnstile.params.leftChips);
         ctx.setVelocity((right ? 1 : -1) * parts.turnstile.params.speed, ctx.disc.vy);
         ctx.setPegMemory(right ? 0 : 1);
       },
@@ -314,7 +317,8 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     },
     springCup: {
       onContact(ctx) {
-        ctx.holdSpring();
+        ctx.plainHit(ctx.disc.face);
+        if (ctx.holdSpring()) ctx.pulseNeighbours(parts.springCup.params.pulseStrengthMilli);
       },
       onPulse() {},
     },
@@ -369,13 +373,8 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     tallyPeg: {
       // Memory: the chips it has grown.
       onContact(ctx) {
-        if (ctx.disc.face === 0) {
-          ctx.addChips(tallyPeg.params.chips + ctx.pegMemory);
-          ctx.setPegMemory(ctx.pegMemory + tallyPeg.params.growth);
-        } else {
-          ctx.addChips(tallyPeg.params.chips);
-          ctx.setPegMemory(0);
-        }
+        ctx.addChips(tallyPeg.params.chips + ctx.pegMemory);
+        ctx.setPegMemory(ctx.disc.face === 0 ? ctx.pegMemory + tallyPeg.params.growth : 0);
       },
       onPulse(ctx) {
         ctx.addChips(scaled(tallyPeg.params.chips + ctx.pegMemory, ctx));
@@ -392,10 +391,10 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     },
     keystone: {
       onContact(ctx) {
-        ctx.addChips(keystone.params.chipsPerNeighbour * ctx.neighbourParts);
+        ctx.addChips(keystone.params.chipsPerNeighbour * (1 + ctx.neighbourParts));
       },
       onPulse(ctx) {
-        ctx.addChips(scaled(keystone.params.chipsPerNeighbour * ctx.neighbourParts, ctx));
+        ctx.addChips(scaled(keystone.params.chipsPerNeighbour * (1 + ctx.neighbourParts), ctx));
       },
     },
     ballast: {
@@ -434,7 +433,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     lantern: {
       // Memory: the slabs landed in while it has been installed, as bits.
       onContact(ctx) {
-        if (!ctx.pegMemory) ctx.plainHit(ctx.disc.face);
+        ctx.plainHit(ctx.disc.face);
         ctx.addMult(lantern.params.multPerSlabMilli * slabCount(ctx.pegMemory));
       },
       onPulse(ctx) {
@@ -447,6 +446,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     evenPeg: {
       onContact(ctx) {
         if (ctx.contacts % 2 === 0) ctx.addMult(evenPeg.params.multMilli);
+        else ctx.plainHit(ctx.disc.face);
       },
       onPulse(ctx) {
         if (ctx.contacts % 2 === 0) ctx.addMult(scaled(evenPeg.params.multMilli, ctx));
@@ -455,6 +455,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     oddPeg: {
       onContact(ctx) {
         if (ctx.contacts % 2 === 1) ctx.addChips(oddPeg.params.chips);
+        else ctx.plainHit(ctx.disc.face);
       },
       onPulse(ctx) {
         if (ctx.contacts % 2 === 1) ctx.addChips(scaled(oddPeg.params.chips, ctx));
@@ -534,6 +535,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
       copies: 'right',
       uncopyable: true,
       onContact(ctx) {
+        ctx.plainHit(ctx.disc.face);
         ctx.addChips(tracingPeg.params.chips);
       },
       onPulse(ctx) {
@@ -544,6 +546,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
       copies: 'mirror',
       uncopyable: true,
       onContact(ctx) {
+        ctx.plainHit(ctx.disc.face);
         ctx.addChips(mirrorPeg.params.chips);
       },
       onPulse(ctx) {
@@ -618,6 +621,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     },
     jackpotPeg: {
       onContact(ctx) {
+        ctx.plainHit(ctx.disc.face);
         ctx.chargeJackpot();
       },
       onPulse() {},

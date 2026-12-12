@@ -43,9 +43,10 @@ export const PARTS = {
     price: 5,
     rarity: 'uncommon',
     summary:
-      'Pulls hard from the center side. Hit → +0.30 mult. First hit each pass kicks toward the nearer rail.',
+      'Pulls from the center and kicks toward the nearer rail. Hit → +0.30 mult. Add 35 PLONKS before this chip’s first rail crossing.',
     params: {
       multMilli: 300,
+      beforeRailChips: 35,
       kickSpeed: 340,
       liftSpeed: 40,
       fieldRadius: 125,
@@ -86,8 +87,9 @@ export const PARTS = {
     name: 'Inverter Gate',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Hit → flip in place, +15 PLONKS and +0.25 mult. No rail crossing.',
-    params: { chips: 15, multMilli: 250 },
+    summary:
+      'Flip in place for +15 PLONKS and +0.25 mult. Flip on the first contact of the drop for an extra +100 PLONKS and +1 mult.',
+    params: { chips: 15, multMilli: 250, openingChips: 100, openingMultMilli: 1000 },
   },
   oneSidedPeg: {
     name: 'One-Sided Peg',
@@ -123,7 +125,7 @@ export const PARTS = {
     price: 6,
     rarity: 'uncommon',
     summary:
-      'Charge blue for +12 PLONKS. Cross a rail and hit the partner red → +80 PLONKS and +0.50 mult.',
+      'Blue charges +12 PLONKS. Cross a rail, then hit the partner on red for +80 PLONKS and +0.50 mult. Other hits pay as plain.',
     params: { charge: 12, chips: 80, multMilli: 500 },
   },
   vaneMagnet: {
@@ -166,15 +168,16 @@ export const PARTS = {
     name: 'Turnstile',
     price: 5,
     rarity: 'common',
-    summary: 'Hit → kick left or right. Alternates every hit, across drops.',
-    params: { speed: 340 },
+    summary: 'Left kick → +24 PLONKS. Right kick → +0.40 mult. Alternates across hits and drops.',
+    params: { speed: 340, leftChips: 24, rightMultMilli: 400 },
   },
   springCup: {
     name: 'Spring Cup',
     price: 5,
     rarity: 'uncommon',
-    summary: 'First hit per PLONK → catch, then fire against gravity.',
-    params: { holdTicks: 24, speed: 500 },
+    summary:
+      'Keep the plain hit. First catch per PLONK → pulse neighbors at half strength, then fire against gravity.',
+    params: { holdTicks: 24, speed: 500, pulseStrengthMilli: 500 },
   },
   escrowPeg: {
     name: 'Escrow Peg',
@@ -203,7 +206,8 @@ export const PARTS = {
     name: 'Tally Peg',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Hit → +10 PLONKS plus growth. Blue grows it by 5; red resets it.',
+    summary:
+      'Hit → +10 PLONKS plus stored growth. Blue adds 5 to the next hit. Red collects the growth before resetting it.',
     params: { chips: 10, growth: 5 },
   },
   plumbBob: {
@@ -217,7 +221,7 @@ export const PARTS = {
     name: 'Keystone',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Hit → +15 PLONKS per neighboring part.',
+    summary: 'Hit → +15 PLONKS for itself and +15 for each neighboring part.',
     params: { chipsPerNeighbour: 15 },
   },
   ballast: {
@@ -248,21 +252,21 @@ export const PARTS = {
     price: 5,
     rarity: 'uncommon',
     summary:
-      'Keep the plain hit until the first landing. Then +0.10 mult per distinct bin since installation.',
+      'Keep the plain hit and add +0.10 mult per distinct catcher reached since installation.',
     params: { multPerSlabMilli: 100 },
   },
   evenPeg: {
     name: 'Even Peg',
     price: 4,
     rarity: 'common',
-    summary: 'Even-numbered contact → +0.50 mult.',
+    summary: 'Even-numbered contact → +0.50 mult. Odd hits pay as plain.',
     params: { multMilli: 500 },
   },
   oddPeg: {
     name: 'Odd Peg',
     price: 4,
     rarity: 'common',
-    summary: 'Odd-numbered contact → +30 PLONKS.',
+    summary: 'Odd-numbered contact → +30 PLONKS. Even hits pay as plain.',
     params: { chips: 30 },
   },
 
@@ -324,14 +328,16 @@ export const PARTS = {
     name: 'Tracing Peg',
     price: 7,
     rarity: 'rare',
-    summary: 'Hit → copy the part to its right, wrapping at the rail. No copy → +5 PLONKS.',
+    summary:
+      'Hit → copy the part to its right, wrapping at the rail. No copy → plain hit plus 5 PLONKS.',
     params: { chips: 5 },
   },
   mirrorPeg: {
     name: 'Mirror Peg',
     price: 6,
     rarity: 'rare',
-    summary: 'Hit → copy the mirrored part with the opposite face. No copy → +5 PLONKS.',
+    summary:
+      'Hit → copy the mirrored part with the opposite face. No copy → plain hit plus 5 PLONKS.',
     params: { chips: 5 },
   },
 
@@ -387,7 +393,7 @@ export const PARTS = {
     price: 5,
     rarity: 'uncommon',
     summary:
-      'Each hit adds +10 PLONKS to the nearest blue bottom catcher’s shared bank, up to +200 (+350 with a max-rank feeder). Landings pay the bank without draining it.',
+      'Keep the plain hit and bank 10 PLONKS in the nearest bottom catcher. Each landing pays the bank without draining it. Cap 200, or 350 with a max-rank feeder.',
     params: { charge: 10, cap: 200, plonkCap: 350 },
   },
   shadowPeg: {

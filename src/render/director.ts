@@ -21,6 +21,7 @@ import type { CabinetView } from './cabinetView.ts';
 import type { GalleryVitrine } from './galleryVitrine.ts';
 import type { CabinetFrame } from './coords.ts';
 import { DISC_Z, type DiscsView } from './discsView.ts';
+import { pegSignal } from './fx/pegFlares.ts';
 import type { Particles } from './fx/particles.ts';
 import type { Popups } from './fx/popups.ts';
 import type { MobiusBand } from './mobiusBand.ts';
@@ -89,33 +90,9 @@ const LATER_RIDE = 0.5;
 /** Playback speed while a ghost rides: the board all but stops. */
 const RIDE_SPEED = 0.03;
 
-/**
- * A special peg's strike is the drop's set piece. The board catches its breath (a hit-stop),
- * two shockwaves run out in the part's colour, a fountain of sparks with a white-hot core goes
- * up, the screen takes a wash of the colour, and the part's name is struck over the peg. Each
- * further special strike in the same drop is a chain: the stop holds a touch longer and the
- * wash, shake and sparks build, up to CHAIN_CAP.
- */
-const SPECIAL = {
-  stopSeconds: 0.13,
-  stopPerChain: 0.025,
-  stopSpeed: 0.08,
-  chainCap: 5,
-  wash: 0.16,
-  washPerChain: 0.04,
-  shake: 0.22,
-  shakePerChain: 0.05,
-  sparks: 44,
-  sparksPerChain: 8,
-} as const;
-const WHITE_HOT = 0xfff6dc;
+// Let the peg carry the impact. Only a new link in a chain eases playback.
+const SPECIAL = { chainCap: 5, stopSeconds: 0.075, stopSpeed: 0.35 } as const;
 const hex = (colour: number): string => `#${colour.toString(16).padStart(6, '0')}`;
-/** The colour at 55% strength: reads on a light board where the plain colour would not. */
-const deepen = (colour: number): number =>
-  (Math.round(((colour >> 16) & 255) * 0.55) << 16) |
-  (Math.round(((colour >> 8) & 255) * 0.55) << 8) |
-  Math.round((colour & 255) * 0.55);
-
 interface SlowWindow {
   remaining: number;
   readonly length: number;
@@ -151,8 +128,6 @@ export function createDirector(options: DirectorOptions): Director {
   };
   const xAxis = new THREE.Vector3(1, 0, 0);
   const zAxis = new THREE.Vector3(0, 0, 1);
-  /** Sparks from a special strike fountain up off the glass. */
-  const fountain = new THREE.Vector3(0, 1, 0.4).normalize();
   const scratch = new THREE.Vector3();
 
   const sparks = (at: THREE.Vector3, colour: number, count: number, speed: number): void => {
@@ -331,7 +306,8 @@ export function createDirector(options: DirectorOptions): Director {
     }
   };
 
-  /** The set piece for a struck special peg (not in the Mint's calm staging). */
+  // One compact spray from the contact point. A repeat still lights the peg
+  // but cannot start another slow window or hide the board behind a full-screen wash.
   const specialStrike = (
     pegId: number,
     discId: number,
@@ -340,57 +316,26 @@ export function createDirector(options: DirectorOptions): Director {
     depth: number,
   ): void => {
     const chain = Math.min(Math.max(1, depth), SPECIAL.chainCap) - 1;
-    const at = view
-      .pegPosition(pegId)
-      .clone()
-      .setZ(DISC_Z + 0.05);
-    const hitAt = contactPoint(pegId, discId);
-    // One stop at a time, so a crowd of special strikes never stalls the drop.
-    if (!prefs.reducedMotion && windows.length === 0) {
-      const length = SPECIAL.stopSeconds + SPECIAL.stopPerChain * chain;
-      windows.push({ remaining: length, length, factor: SPECIAL.stopSpeed });
-    }
-    view.flashPeg(pegId, 2.4 + 0.2 * chain, colour);
-    view.glowFilament(pegId, colour, 1, true);
     if (!prefs.reducedMotion) {
-      particles.ring(at, zAxis, colour, 1.1 + 0.12 * chain);
-      particles.ring(at, zAxis, WHITE_HOT, 0.6);
-      particles.harmonicRipple(at, colour, 1.3 + 0.15 * chain);
+      if (depth > 1 && windows.length === 0) {
+        const length = SPECIAL.stopSeconds;
+        windows.push({ remaining: length, length, factor: SPECIAL.stopSpeed });
+      }
+      const at = contactPoint(pegId, discId);
       particles.burst({
-        at: hitAt,
+        at,
         colour,
-        count: SPECIAL.sparks + SPECIAL.sparksPerChain * chain,
-        speed: 2.6,
-        life: 0.9,
-        size: 0.17,
-        direction: fountain,
-        bias: 0.35,
-        gravity: 4,
+        count: 8 + chain * 2,
+        speed: 1.35,
+        life: 0.35,
+        size: 0.085,
+        gravity: 2,
         brightness: 1,
       });
-      // Deep-toned flecks: the lit glass washes out pale sparks, so half go in a darker ink.
-      particles.burst({
-        at: hitAt,
-        colour: deepen(colour),
-        count: 20 + 4 * chain,
-        speed: 2.1,
-        life: 0.75,
-        size: 0.13,
-        brightness: 1,
-      });
-      particles.burst({
-        at: hitAt,
-        colour: WHITE_HOT,
-        count: 16,
-        speed: 1.4,
-        life: 0.4,
-        size: 0.22,
-      });
+      particles.burst({ at, colour: 0xfff3ca, count: 4, speed: 0.92, life: 0.24, size: 0.07 });
     }
-    if (prefs.flashes) flash(colour, 'centre', SPECIAL.wash + SPECIAL.washPerChain * chain);
-    rig.shake(SPECIAL.shake + SPECIAL.shakePerChain * chain);
     const label = depth >= 2 ? `${PARTS[part].name} · ${depth}-peg combo` : PARTS[part].name;
-    popups.word(at.clone().setY(at.y + 0.12), label, 'popup-part', hex(colour));
+    popups.word(view.pegPosition(pegId).clone(), label, 'popup-part', hex(colour));
   };
 
   const onEvent = (event: LedgerEvent, depth: number, coinColour?: number): void => {
@@ -484,59 +429,25 @@ export function createDirector(options: DirectorOptions): Director {
         const stamp =
           split && (split.reward.ops.length || split.reward.cash) ? event.stamp : undefined;
         if (stamp) view.strikeStamp(event.pegId);
-        const tint = stamp ? STAMP_COLORS[stamp] : undefined;
-        const plonkCircleColour =
-          calm && coinColour !== undefined ? coinColour : FACE_GLOW[event.face];
-        // Flash the internal filament in the PLONK's circle colour, or glow for +1s/hit in the
-        // Motif's colour whenever a motif interacts with the peg/part, dimming slowly to zero.
-        if (event.stamp) {
-          view.glowFilament(event.pegId, STAMP_COLORS[event.stamp], 1, true);
-        } else {
-          view.glowFilament(event.pegId, plonkCircleColour, 0.65, false);
-        }
-        const hitColour =
-          calm && coinColour !== undefined
-            ? coinColour
-            : (tint ??
-              (event.part
-                ? PART_COLORS[event.part]
-                : event.hazard
-                  ? HAZARD_COLORS[event.hazard]
-                  : FACE_GLOW[event.face]));
-        if (stamp && split && !calm)
+        const signal = pegSignal(event);
+        const special = event.part !== 'blackHole' && !event.passed ? event.part : null;
+        let hitColour = FACE_GLOW[event.face];
+        if (event.hazard) hitColour = HAZARD_COLORS[event.hazard];
+        if (event.part) hitColour = PART_COLORS[event.part];
+        if (stamp) hitColour = STAMP_COLORS[stamp];
+        if (signal === 'drain') hitColour = 0xe54840;
+        if (signal === 'refund') hitColour = 0x55dec3;
+        if (calm && coinColour !== undefined) hitColour = coinColour;
+        const bright = !!stamp || (!!special && !calm && signal !== 'tap');
+        view.glowFilament(event.pegId, hitColour, bright ? 1 : 0.55, bright);
+        let strength = part ? 1.35 : 0.8;
+        if (special && signal !== 'tap') strength = 1.65 + 0.12 * Math.min(depth, SPECIAL.chainCap);
+        if (stamp) strength = 1.6;
+        if (calm) strength = part ? 0.85 : 0.55;
+        view.flashPeg(event.pegId, strength, hitColour, rim, signal);
+        if (calm) break;
+        if (stamp && split)
           popups.stampHit(at, stamp, split.reward.ops, split.reward.cash, labelSide);
-        if (event.rim && !stamp) {
-          view.flashPeg(event.pegId, calm ? 0.55 : 0.72, hitColour, rim);
-          if (!prefs.reducedMotion) {
-            particles.harmonicRipple(at.clone().setZ(DISC_Z + 0.05), hitColour, calm ? 0.3 : 0.34);
-          }
-          if (!calm) popups.score(at, event.ops, event.cash, false, 'up', labelSide);
-          break;
-        }
-        view.flashPeg(
-          event.pegId,
-          stamp ? 1.6 : calm ? (part ? 0.85 : 0.55) : part ? 1.5 : 1,
-          hitColour,
-          rim,
-        );
-        if (calm) {
-          if (!prefs.reducedMotion) {
-            particles.harmonicRipple(at.clone().setZ(DISC_Z + 0.05), hitColour, part ? 0.38 : 0.3);
-          }
-          sparks(contactPoint(event.pegId, event.discId), hitColour, part ? 6 : 3, 0.8);
-          break;
-        }
-        if (!prefs.reducedMotion) {
-          particles.harmonicRipple(
-            at.clone().setZ(DISC_Z + 0.05),
-            event.passed ? FACE_GLOW[event.face] : hitColour,
-            part ? 0.44 : 0.36,
-          );
-        }
-        if (!event.passed) {
-          const hitAt = contactPoint(event.pegId, event.discId);
-          sparks(hitAt, hitColour, part ? 18 : 7, part ? 1.7 : 1.1);
-        }
         popups.score(
           at,
           split?.base.ops ?? event.ops,
@@ -546,14 +457,15 @@ export function createDirector(options: DirectorOptions): Director {
           labelSide,
         );
         if (event.echoed) {
-          popups.word(view.pegPosition(event.pegId).clone(), 'Echo ×2', 'popup-cross');
+          popups.word(at.clone(), 'Echo ×2', 'popup-cross');
           if (!prefs.reducedMotion) {
             particles.harmonicRipple(at.clone().setZ(DISC_Z + 0.05), PART_COLORS.echoChamber, 0.48);
           }
         }
-        if (event.part && event.part !== 'blackHole' && !event.passed && !event.hazard)
-          specialStrike(event.pegId, event.discId, event.part, PART_COLORS[event.part], depth);
-        else if (part && !event.passed) rig.shake(0.1);
+        if (special && signal !== 'tap')
+          specialStrike(event.pegId, event.discId, special, hitColour, depth);
+        else if (stamp && !event.passed)
+          sparks(contactPoint(event.pegId, event.discId), hitColour, 6, 1.0);
         break;
       }
       case 'warp': {
@@ -580,7 +492,7 @@ export function createDirector(options: DirectorOptions): Director {
         view.strikeStamp(event.pegId);
         // An untouched Minimalist peg pays at the end: the untouched pin rings and glows for 1s.
         view.glowFilament(event.pegId, STAMP_COLORS[event.stamp], 1, true);
-        view.flashPeg(event.pegId, 1.2, STAMP_COLORS[event.stamp]);
+        view.flashPeg(event.pegId, 1.2, STAMP_COLORS[event.stamp], undefined, pegSignal(event));
         const at = view
           .pegPosition(event.pegId)
           .clone()
@@ -602,7 +514,13 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'pulse': {
-        view.flashPeg(event.pegId, 0.6 + event.strengthMilli / 1000);
+        view.flashPeg(
+          event.pegId,
+          0.6 + event.strengthMilli / 1000,
+          scoreInk(event),
+          undefined,
+          pegSignal(event),
+        );
         if (!prefs.reducedMotion) {
           particles.streak(
             view.pegPosition(event.sourcePegId).clone().setZ(0.24),
@@ -860,6 +778,8 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'house': {
+        if (event.action === 'block' || event.action === 'tip')
+          view.flashPeg(event.pegId, 1.6, HAZARD_COLORS[event.hazard], undefined, 'drain');
         const label =
           event.action === 'tip'
             ? 'Tipped'
@@ -909,6 +829,7 @@ export function createDirector(options: DirectorOptions): Director {
     },
     startDrop() {
       view.clearRailMarks();
+      view.clearPegEffects();
       popups.clear();
       options.vitrine.clearMiroWeb();
       lastContactPeg.clear();
@@ -931,6 +852,7 @@ export function createDirector(options: DirectorOptions): Director {
       band.cancel();
       view.clearJackpotPulses();
       view.clearRailMarks();
+      view.clearPegEffects();
       discs.reset();
       particles.clear();
       popups.clear();

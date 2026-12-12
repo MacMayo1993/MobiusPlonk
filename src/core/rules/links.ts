@@ -162,16 +162,13 @@ export function placementPreview(
       return { links: receivers.map((p) => ({ pegId: p.id, role: 'receiver' })) };
     }
     case 'brassBumper':
-    case 'springCup':
     case 'chiralBumper':
       return {
         links: near('receiver').filter(({ pegId }) => {
           const target = pegs[pegId]!;
           return part === 'brassBumper'
             ? target.row < peg.row
-            : part === 'springCup'
-              ? target.row !== peg.row
-              : target.col !== peg.col && target.row === peg.row;
+            : target.col !== peg.col && target.row === peg.row;
         }),
       };
     case 'keystone':
@@ -179,6 +176,7 @@ export function placementPreview(
         links: near('neighbour'),
         neighbourParts: neighbourSockets(cabinet, peg.id).filter((p) => after.has(p.id)).length,
       };
+    case 'springCup':
     case 'chainBell':
     case 'furnace':
     case 'quotientPeg':

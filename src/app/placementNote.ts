@@ -27,7 +27,7 @@ export function placementNote(
   const here = pegs[pegId];
   const parts: string[] = [];
   const name = (id: PartId) => PARTS[id].name;
-  const fallback = (chips: number) => `nothing to copy, so +${chips} PLONKS`;
+  const fallback = (chips: number) => `plain hit +${chips} PLONKS without a copy`;
   const sockets = preview.links.map((l) => pegs[l.pegId]!);
   const destinations = sockets.map((p) => 'R' + (p.row + 1) + '·' + (p.col + 1)).join(', ');
   switch (part) {
@@ -71,7 +71,9 @@ export function placementNote(
           ? 'No recent hit here'
           : 'Last route · first hit #' +
               (at + 1) +
-              ((at % 2 === 0) === (part === 'oddPeg') ? ' would pay' : ' would miss'),
+              ((at % 2 === 0) === (part === 'oddPeg')
+                ? ' would pay the bonus'
+                : ' would pay as plain'),
       );
       break;
     }
@@ -84,10 +86,12 @@ export function placementNote(
         );
       break;
     case 'inverterGate':
-      parts.push('Flips in place. Near either end, the chip can land immediately.');
+      parts.push(
+        'Open the drop here for +100 PLONKS and +1 mult extra. A quick flip can end the route.',
+      );
       break;
     case 'springCup':
-      parts.push('Blue ↑ · red ↓ · once per chip');
+      parts.push(`First catch · half pulse to ${preview.links.length} neighbors · blue ↑, red ↓`);
       break;
     case 'chiralBumper':
       parts.push('Blue ← · red → · neighbors ' + (destinations || 'none'));
@@ -114,7 +118,7 @@ export function placementNote(
       parts.push('One flip ×1.5 · two or more ×2');
       break;
     case 'turnstile':
-      parts.push('Starts ← left, then alternates');
+      parts.push('Left +24 PLONKS · right +0.40 mult · starts left');
       break;
     case 'tracingPeg':
     case 'mirrorPeg': {
@@ -136,9 +140,7 @@ export function placementNote(
     case 'keystone': {
       const n = preview.neighbourParts ?? 0;
       parts.push(
-        n
-          ? n + ' neighbors · +' + n * PARTS.keystone.params.chipsPerNeighbour + ' PLONKS'
-          : 'No neighbors · earns zero',
+        `Self + ${n} neighbors · +${(1 + n) * PARTS.keystone.params.chipsPerNeighbour} PLONKS`,
       );
       break;
     }

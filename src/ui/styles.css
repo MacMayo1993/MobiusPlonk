@@ -3108,6 +3108,17 @@ body[data-phase='workshop'] .bin-label {
   color: #c8f09c;
 }
 
+/* A loss stays legible over both the chip and the brightest part of its rim. */
+.popup .popup-loss {
+  padding: 2px 4px;
+  color: #ffede2;
+  background: rgb(70 9 20 / 0.93);
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #ff806c;
+  font-weight: 700;
+  text-shadow: none;
+}
+
 /* Stamp rewards sit below the peg as compact horological index tags. */
 .popup-stamp-hit {
   position: relative;

@@ -51,19 +51,19 @@ export function pegGuide(
     case 'plumbBob':
       return 'Place near the launch, before the first gate or rail flip.';
     case 'inverterGate':
-      return 'Place late to send a chip back through scoring rows. An early flip can end the route.';
+      return 'Open on it for bonus points or place late to send a chip back through scoring rows.';
     case 'seamMagnet':
-      return 'Aim for a late crossing. Near the start, a quick flip can cut the route short.';
+      return 'Use it near a rail before your first crossing. A quick flip near the start can cut the route short.';
     case 'vaneMagnet':
       return 'Tap the installed arrow to turn the field and the exit together.';
     case 'chiralBumper':
       return 'Blue ←  ·  Red →. Put a paying peg on each side.';
     case 'turnstile':
-      return memory ? 'Next kick → right.' : 'Next kick ← left.';
+      return memory ? 'Next kick → right for +0.40 mult.' : 'Next kick ← left for +24 PLONKS.';
     case 'brassBumper':
       return 'Put this just below a group of paying pegs for a second pass.';
     case 'springCup':
-      return 'Blue ↑  ·  Red ↓. Catch after a scoring cluster for another pass.';
+      return 'Blue ↑  ·  Red ↓. Catch beside scoring pegs to pulse them before the return trip.';
     case 'blackHole':
       return 'Place late. A second touch by the same chip pays points without another orbit.';
     case 'oneSidedPeg':
@@ -83,9 +83,9 @@ export function pegGuide(
     case 'relay':
       return 'Blue looks down, red looks up. Check the highlighted receivers before placing.';
     case 'tracingPeg':
-      return 'Copy right, including across the rail. A blank costs 3 points against a plain blue hit.';
+      return 'Copy right, wrapping at the rail. Without a source, keep the plain hit plus the fallback.';
     case 'mirrorPeg':
-      return 'Check the reflected partner. A self-mirror or missing source pays just +5.';
+      return 'Check the reflected partner. A blank or self-mirror keeps the plain hit plus the fallback.';
     case 'stitchPair':
       return 'Blue → rail → red partner. One chip must complete the route.';
     case 'escrowPeg':
@@ -169,7 +169,7 @@ export function pegGuide(
         (memory >= table.abacusPeg.params.bankCap ? ' · full.' : ' · direct hits grow it.')
       );
     case 'tallyPeg':
-      return 'Stored · +' + memory + ' PLONKS. Red resets the bonus.';
+      return 'Stored · +' + memory + ' PLONKS. Red pays the bank and resets it.';
     case 'emberPeg':
       return (
         'Next hit · +' +
@@ -181,7 +181,7 @@ export function pegGuide(
       );
     case 'lantern':
       return memory
-        ? slabCount(memory) + ' distinct catchers lit.'
+        ? slabCount(memory) + ' distinct catchers lit. Their mult stacks on the plain hit.'
         : 'No catchers yet. Keep a plain hit while waiting.';
     case 'crucible': {
       const hit = crucibleOps(memory, table.crucible.params);

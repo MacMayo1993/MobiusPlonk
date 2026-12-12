@@ -14,7 +14,7 @@
 
 ## What's new
 
-Current rules **0.62.0** · December 12, 2026
+Current rules **0.63.0** · December 12, 2026
 
 - **[Plan around penalties](#bosses-and-hazards).** Open **See board** to scout the next level. The quota screen closes before the new penalty lights up.
 
@@ -57,6 +57,10 @@ The starter cabinet has **72 pegs in 11 rows**, with six catchers at each end. E
 | Bottom · blue falls        | ×1.5 | +40 |  $3 |  ×2 | +40 |   ×4 |
 
 **Why cross?** Suppose a blue chip hits five plain pegs, crosses once, hits two plain pegs on red, then lands in the top ×2 center catcher. It earns 40 + 15 + 25 = **80 PLONKS**. The multiplier goes from 1.00 to 1.25 to 1.55, doubles to 3.10, then gains 0.35. The drop pays **80 × 3.45 = 276**. That clears the first Preview on its own.
+
+### Read a peg hit
+
+The peg stays visible while its rim lights up. Four diamonds mean PLONKS, diagonal cuts mean mult and a ridged edge means cash. Inward red arrows flag penalties. Mint-green plus signs mark a Rust or Leech payout reversed by a Quotient Peg. Reduced motion keeps the shapes in place as they fade.
 
 ### Aim, risk and playback
 

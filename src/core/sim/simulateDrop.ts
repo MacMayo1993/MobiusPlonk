@@ -1495,7 +1495,7 @@ export function simulateDrop(input: DropInput): DropResult {
                   setPegMemory: noop,
                   chargeJackpot: noop,
                   chargeBankShot: noop,
-                  holdSpring: noop,
+                  holdSpring: () => false,
                   facing: facingAt[p.id]!,
                   wallet: startWallet + cashEarned,
                   roundsCleared,
@@ -1513,7 +1513,7 @@ export function simulateDrop(input: DropInput): DropResult {
                   mulMult: (n) => stepCol.mulMult(n),
                   addCash: (n) => stepCol.addCash(n),
                   setVelocity: noop,
-                  flipFace: noop,
+                  flipFace: () => false,
                   spawnTwin: noop,
                   pulseNeighbours: noop,
                   stitchCharge: () => false,
@@ -1653,13 +1653,14 @@ export function simulateDrop(input: DropInput): DropResult {
           disc.bankChips = paramsAt(peg.id).bankShot.params.chips;
         },
         holdSpring() {
-          if (passed || disc.slungBy.has(peg.id)) return;
+          if (passed || disc.slungBy.has(peg.id)) return false;
           disc.slungBy.add(peg.id);
           disc.spring = { peg, release: tick + paramsAt(peg.id).springCup.params.holdTicks };
           disc.x = peg.x;
           disc.y = peg.y;
           disc.vx = 0;
           disc.vy = 0;
+          return true;
         },
         facing: facingAt[peg.id]!,
         wallet: startWallet + cashEarned,
@@ -1713,11 +1714,12 @@ export function simulateDrop(input: DropInput): DropResult {
           disc.vy = vy;
         },
         flipFace: () => {
-          if (disc.flipsLocked) return;
+          if (disc.flipsLocked) return false;
           flipDisc(disc);
           disc.gateFlips++;
           gateFlips++;
           markers.push({ kind: 'gateFlip', tick, discId: disc.id, pegId: peg.id, face: disc.face });
+          return true;
         },
         spawnTwin: () => {
           twinRequested = true;
