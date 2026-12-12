@@ -14,7 +14,6 @@ import {
   formatMilli,
   HAZARDS,
   MILLI,
-  mulMilli,
   PARTS,
   RELICS,
   settle,
@@ -66,8 +65,8 @@ export interface ReceiptLine {
   readonly hits: number;
   readonly chips: number;
   readonly multMilli: number;
-  /** Product of its multipliers, in thousandths (1000: none). */
-  readonly factorMilli: number;
+  /** Factor in thousandths → applications. A source can pay several different PLONKs. */
+  readonly factors: ReadonlyMap<number, number>;
   readonly cash: number;
   /** How much the payout falls if this source's operations are taken out of the drop. */
   readonly worth: number;
@@ -278,32 +277,47 @@ function baseShares(
 
 /** What some ops add, in words: "+35 chips · +0.40 mult · ×1.25 · +$1". */
 export function opsText(ops: readonly ScoreOp[], cash = 0): string {
+  const factors = new Map<number, number>();
+  const { chips, mult } = countOps(ops, factors);
+  return summary(chips, mult, factors, cash);
+}
+
+// Multiplying a source's factors together invents a multiplier when they hit
+// different PLONKs or when additive rewards sit between two boosts.
+function countOps(ops: readonly ScoreOp[], factors: Map<number, number>) {
   let chips = 0;
   let mult = 0;
-  let factor = MILLI;
   for (const op of ops) {
     if (op.kind === 'addChips') chips += op.chips;
     else if (op.kind === 'addMult') mult += op.milli;
-    else factor = mulMilli(factor, op.factorMilli);
+    else if (op.factorMilli !== MILLI)
+      factors.set(op.factorMilli, (factors.get(op.factorMilli) ?? 0) + 1);
   }
-  return summary(chips, mult, factor, cash);
+  return { chips, mult };
 }
 
 const signed = (n: number, text: string): string => `${n < 0 ? '−' : '+'}${text}`;
+const preciseMult = (n: number) => formatMilli(n, n % 10 ? 3 : 2);
 
-function summary(chips: number, mult: number, factor: number, cash: number): string {
+function summary(
+  chips: number,
+  mult: number,
+  factors: ReadonlyMap<number, number>,
+  cash: number,
+): string {
   const parts: string[] = [];
   if (chips !== 0) parts.push(signed(chips, `${Math.abs(chips).toLocaleString('en-US')} PLONKS`));
-  if (mult !== 0) parts.push(signed(mult, `${formatMilli(Math.abs(mult))} mult`));
-  if (factor !== MILLI) parts.push(`×${formatMilli(factor)}`);
+  if (mult !== 0) parts.push(signed(mult, `${preciseMult(Math.abs(mult))} mult`));
+  for (const [factor, count] of factors)
+    parts.push(`×${preciseMult(factor)}` + (count === 1 ? '' : ` (${count} times)`));
   if (cash !== 0) parts.push(signed(cash, `$${Math.abs(cash)}`));
   return parts.join(' · ');
 }
 
 /** A receipt line's additions in words. */
 export function lineText(line: ReceiptLine): string {
-  const terms = [summary(line.chips, line.multMilli, line.factorMilli, line.cash)];
-  if (line.payoutFactor) terms.push('×' + formatMilli(line.payoutFactor) + ' payout');
+  const terms = [summary(line.chips, line.multMilli, line.factors, line.cash)];
+  if (line.payoutFactor) terms.push('×' + preciseMult(line.payoutFactor) + ' payout');
   if (line.triggered) {
     const { kind, count } = line.triggered;
     if (kind === 'polish') terms.push(`Boosted ${count} peg ${count === 1 ? 'reward' : 'rewards'}`);
@@ -372,37 +386,32 @@ export function dropReceipt(
   };
   const negativeLaunch = drop.ledger.some((event) => event.kind === 'launch' && event.dive);
   const whole = applied?.delta ?? drop.settlement.payout;
-  const lines = new Map<string, ReceiptLine>();
-  const rowFor = (source: Source): ReceiptLine =>
+  type WorkingLine = ReceiptLine & { factors: Map<number, number> };
+  const lines = new Map<string, WorkingLine>();
+  const rowFor = (source: Source): WorkingLine =>
     lines.get(source.id) ?? {
       source,
       hits: 0,
       chips: 0,
       multMilli: 0,
-      factorMilli: MILLI,
+      factors: new Map(),
       cash: 0,
       worth: 0,
     };
   for (const share of sequence) {
     if (!share.ops.length && !share.cash && !share.payoutFactor) continue;
     const line = rowFor(share.source);
-    let { chips, multMilli, factorMilli } = line;
-    for (const op of share.ops) {
-      if (op.kind === 'addChips') chips += op.chips;
-      else if (op.kind === 'addMult') multMilli += op.milli;
-      else factorMilli = mulMilli(factorMilli, op.factorMilli);
-    }
+    const added = countOps(share.ops, line.factors);
     const reads = share.slot === undefined ? line.gallery : tallyRead(line.gallery, share);
     lines.set(share.source.id, {
       ...line,
       hits: line.hits + Number(!share.continuation),
-      chips,
-      multMilli,
-      factorMilli,
+      chips: line.chips + added.chips,
+      multMilli: line.multMilli + added.mult,
       cash: line.cash + share.cash,
       ...(reads && { gallery: reads }),
       ...(share.payoutFactor && {
-        payoutFactor: mulMilli(line.payoutFactor ?? MILLI, share.payoutFactor),
+        payoutFactor: payoutProduct(line.payoutFactor ?? MILLI, share.payoutFactor),
       }),
     });
   }

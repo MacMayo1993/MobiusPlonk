@@ -329,6 +329,8 @@ export interface DiscsView {
 const TRAIL_POINTS = 24;
 /** The soft shadow a chip throws on the glass. */
 const SHADOW = new THREE.Color(0x050506);
+const scoreDigits = new Intl.NumberFormat('en-US');
+const scoreFigure = (n: number) => (n < 1_000_000 ? scoreDigits.format(n) : formatBoardTotal(n));
 /** A frame-to-frame jump longer than this is a cut (seam crossing), not motion. */
 const CUT = 1;
 
@@ -481,17 +483,17 @@ export function createDiscsView(
       tags.set(id, tag);
     }
     const value = settle(tally).raw;
-    tag.number.textContent = formatBoardTotal(value);
+    tag.number.textContent = scoreFigure(value) + ' pts';
     tag.power = value >= 10000 ? 1 : value >= 1000 ? 0.72 : value >= 250 ? 0.42 : 0;
     // A flip changes what the next hit earns. Both operands belong to the
     // same PLONK, even when only its base changes for the rest of the drop.
     const mult = tally.multMilli;
     tag.calculation.hidden = mult === DISC_START.multMilli;
     if (!tag.calculation.hidden) {
-      tag.base.textContent = formatBoardTotal(tally.chips);
+      tag.base.textContent = scoreFigure(tally.chips);
       tag.factor.textContent =
         '×' +
-        (mult > 100000 ? formatBoardTotal(mult / 1000) : formatMilli(mult, mult % 10 ? 3 : 2));
+        (mult > 100000 ? scoreDigits.format(mult / 1000) : formatMilli(mult, mult % 10 ? 3 : 2));
     }
   }
   // Only Contract playback creates tags. Mint flights share this view and can
