@@ -284,6 +284,7 @@ export function hudModel({
     plateOf: info.endless ? 'endless' : `of ${ROUNDS.length}`,
     plateLabel: `${info.endless ? 'Endless ' + (run.round - ROUNDS.length) : 'Round ' + run.round + ' of ' + ROUNDS.length}${run.stage ? ', stage ' + run.stage + ' of 3' : ''}`,
     title: info.name,
+    ...(run.stage && { stage: run.stage }),
     quota: stageQuota(info.quota, run.round, run.stage, run.extraSockets),
     quotaLabel: 'Quota',
     dropsLeft: run.dropsLeft,

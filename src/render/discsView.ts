@@ -15,6 +15,8 @@ import {
 } from './palette.ts';
 import { chipFaceTexture, chipRimTexture, fusionFaceTexture, glowTexture } from './textures.ts';
 
+const STEEL_RADIUS = 1.135;
+const STEEL_TUBE = 0.05;
 const FACE_RISE = 0.027;
 const HALF_DEPTH = 0.042;
 /** Leave a narrow gap between the lower enamel face and the glass. */
@@ -213,9 +215,11 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame): DiscFa
   });
   // A polished light edge against dark steel stays legible over either colour of peg flare.
   const trimRing = new THREE.TorusGeometry(r * 1.04, r * 0.062, 8, 48);
-  const steelRing = new THREE.TorusGeometry(r * 1.135, r * 0.05, 8, 48);
+  const steelRing = new THREE.TorusGeometry(r * STEEL_RADIUS, r * STEEL_TUBE, 8, 48);
   const trim = new THREE.MeshStandardMaterial({
-    color: 0xffedc1,
+    color: 0xfff4cf,
+    emissive: 0xffeacd,
+    emissiveIntensity: 1.5,
     metalness: 0.38,
     roughness: 0.26,
   });
@@ -295,6 +299,8 @@ export interface DiscsView {
   sync(discs: readonly DiscState[]): void;
   /** Hide a live disc while something else stands in for it (the band ride). */
   setHidden(id: number, hidden: boolean): void;
+  /** Visible airborne chips and their outer rim radius in world units. */
+  forEachFlying(visit: (chip: THREE.Object3D, radius: number) => void): void;
   /** World position of a live disc, if it is on the board. */
   positionOf(id: number): THREE.Vector3 | null;
   /** Unhide everything and clear trails. */
@@ -589,6 +595,12 @@ export function createDiscsView(
       if (hidden) {
         clearTrail(entry);
         entry.object.rotation.y = entry.turns * Math.PI;
+      }
+    },
+    forEachFlying(visit) {
+      const outerRadius = radius * chipScale * (STEEL_RADIUS + STEEL_TUBE);
+      for (const entry of pool.values()) {
+        if (entry.live && !entry.resting && entry.object.visible) visit(entry.object, outerRadius);
       }
     },
     positionOf(id) {

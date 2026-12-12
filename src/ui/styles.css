@@ -806,15 +806,15 @@ body {
   display: grid;
   align-items: end;
   justify-items: center;
-  padding: 10px 10px max(10px, env(safe-area-inset-bottom));
-  background: linear-gradient(transparent 65%, rgb(20 16 12 / 0.24));
+  padding: 0 max(6px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom))
+    max(6px, env(safe-area-inset-left));
 }
 .stage-summary {
   box-sizing: border-box;
   width: min(100%, 26rem);
   max-height: 100%;
   overflow: auto;
-  padding: 10px 16px 12px;
+  padding: 6px 8px 7px;
   color: #34291e;
   background: #eee1c9 url('./aged-leaf.jpg') center / cover;
   border: 3px double #806a45;
@@ -824,7 +824,6 @@ body {
   font-family: var(--display);
 }
 .stage-summary-heading,
-.stage-summary-score,
 .stage-summary-actions {
   display: flex;
   align-items: center;
@@ -832,35 +831,73 @@ body {
   gap: 8px;
 }
 .stage-summary-heading svg {
-  width: 40px;
-  height: 28px;
+  width: 32px;
+  height: 21px;
 }
 .stage-summary-heading h2 {
   margin: 0;
-  font: 600 clamp(17px, 4.5vw, 22px)/1.1 var(--display);
-}
-.stage-summary-score {
-  margin: 3px 0;
-  align-items: baseline;
-  font-size: 16px;
-}
-.stage-summary-score strong {
-  font: 600 clamp(24px, 6vw, 34px)/1.1 var(--display);
+  font: 650 clamp(17px, 5vw, 21px)/1.1 var(--display);
 }
 .stage-summary-goal {
-  margin: 2px 0;
+  margin: 2px 0 0;
   color: #23556b;
+  font: 600 16px/1.1 var(--display);
 }
 .stage-summary-actions {
-  margin-top: 9px;
+  margin-top: 6px;
+  gap: 6px;
 }
 .stage-summary-actions .btn {
   min-height: 44px;
   flex: 1;
+  padding: 6px 2px;
+  font: 600 clamp(14px, 4vw, 16px)/1.05 var(--display);
+  border: 1px solid #917858;
+  color: #48392c;
+  background: #f6e8cf9c;
 }
 .stage-summary-actions .btn-primary {
-  background: #254f60;
-  color: #fff7df;
+  flex: 1.35;
+  background: #214e6c;
+  color: #fff9eb;
+  box-shadow:
+    inset 0 0 0 2px #214e6c,
+    inset 0 0 0 3px #b89558;
+}
+
+.stage-earned {
+  font: 700 17px/1 var(--display);
+  white-space: nowrap;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.stage-earned:not(.is-exact) {
+  display: none;
+}
+.stage-summary-heading {
+  flex-wrap: wrap;
+}
+/* On short screens the sheet replaces the top controls so landed chips remain visible. */
+@media (max-height: 679px), (min-aspect-ratio: 1/2) {
+  #app.is-stage-clear #hud-top {
+    visibility: hidden;
+  }
+  .stage-summary-overlay {
+    align-items: start;
+    padding-top: max(4px, env(safe-area-inset-top));
+  }
+  .stage-summary-heading {
+    gap: 4px 8px;
+  }
+  .stage-summary-heading svg {
+    display: none;
+  }
+  .stage-summary-heading h2,
+  .stage-summary-goal {
+    font-size: 15px;
+  }
+  .stage-summary-heading .stage-earned {
+    display: inline;
+  }
 }
 
 /* The first stage opens on a leaf projected onto the cabinet. */
@@ -2164,8 +2201,8 @@ select {
 }
 
 .hud-drop-slot .meter {
-  height: 13px;
-  min-height: 13px;
+  height: 26px;
+  min-height: 26px;
   padding: 0;
   border-radius: 999px;
   background: linear-gradient(
@@ -2717,46 +2754,48 @@ select {
 /* The full receipt dialog. */
 .receipt {
   display: grid;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 
 .receipt-total {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  justify-content: center;
   gap: 8px;
   margin: 0;
-  font-family: var(--display);
-  font-weight: 300;
-  font-size: 1.3rem;
-  font-variant-numeric: tabular-nums;
+  font: 600 23px/1.2 var(--display);
+  font-variant-numeric: tabular-nums lining-nums;
+  overflow-wrap: anywhere;
 }
-
 .receipt-chips {
-  color: var(--cobalt-ink);
+  color: #154c7c;
 }
-
 .receipt-mult {
-  color: var(--vermilion-ink);
+  color: #9c3325;
 }
-
 .receipt-op {
-  color: var(--ink-3);
+  color: #644d3b;
   font-size: 1rem;
 }
-
 .receipt-payout {
-  font-weight: 400;
-  color: var(--gold);
+  font-size: 26px;
+  color: #27211a;
 }
-
 .receipt-cash {
-  margin-left: auto;
-  font-family: var(--mono);
-  font-size: 0.85rem;
-  color: #65b893;
+  font-size: 17px;
+  color: #275128;
 }
-
+.receipt-headrow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font: 700 14px/1.2 var(--display);
+  color: #264e64;
+  padding: 5px 0 2px;
+  border-top: 3px double #907354;
+}
 .receipt-list {
   display: grid;
   gap: 0;
@@ -2767,32 +2806,36 @@ select {
 
 .receipt-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 72px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(52px, max-content);
   align-items: center;
-  gap: 12px;
-  padding: 8px 0;
+  gap: 7px;
+  padding: 7px 0;
   border-top: 1px solid var(--hair);
-  font-size: 0.85rem;
+  font: 500 15px/1.15 var(--display);
 }
-
 .receipt-row .source-chip {
   flex-wrap: wrap;
   row-gap: 2px;
+  overflow-wrap: anywhere;
 }
-
+.receipt-row .source-text {
+  flex: 1 1 100%;
+  font: 500 13px/1.2 var(--display);
+  color: #513e31;
+}
+.receipt-row.is-trigger .source-chip {
+  grid-column: 1/-1;
+}
 .receipt-hits {
-  color: var(--ink-3);
-  font-family: var(--mono);
-  font-size: 0.75rem;
+  color: #563e2e;
+  font-size: 13px;
 }
-
 .receipt-worth {
   text-align: right;
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--gold);
+  font: 650 17px/1 var(--display);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: #382e22;
 }
-
 /* A gallery card's frame and the ways it was read, under its name. */
 .receipt-reads {
   grid-column: 1 / -1;
@@ -2804,8 +2847,8 @@ select {
 
 .receipt-note {
   margin: 0;
-  font-size: 0.75rem;
-  color: var(--ink-3);
+  font: 500 14px/1.2 var(--display);
+  color: #4d3929;
 }
 
 /* Keep moving numbers upright during hit chains. */
@@ -7247,12 +7290,13 @@ body[data-phase='mint'] .bin-label {
 .mint-action {
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  justify-content: center;
+  gap: 1px;
   min-width: 0;
-  min-height: 40px;
-  padding: 6px 11px;
+  min-height: 44px;
+  padding: 3px;
   color: #fffaf0;
   background:
     radial-gradient(ellipse 90% 55% at 50% 100%, rgb(236 230 216 / 0.16), transparent 72%),
@@ -10238,9 +10282,27 @@ body[data-phase='mint'] .bin-label {
   }
 }
 
-/* Bin labels scale delicately with the board in compact horological mono. */
+/* Keep catcher payouts legible against both clear sky and dark paint. */
 .bin-label {
-  font-size: clamp(0.52rem, calc(var(--board-px, 390) * 0.028px), 0.92rem);
+  font: 650 clamp(11px, calc(var(--board-px, 390) * 0.036px), 17px)/1 var(--display);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.01em;
+  color: #fff9e8;
+  text-shadow:
+    0 1px 2px #05080c,
+    0 0 4px #000;
+  padding: 3px 4px;
+  border-radius: 3px;
+  background: #0c171e9a;
+}
+.bin-label.bin-cash {
+  color: #bef3bf;
+}
+.bin-label.bin-mult {
+  color: #ffe0c7;
+}
+.bin-label.bin-chips {
+  color: #c0e8ff;
 }
 
 .hud-drop-count,
@@ -10342,12 +10404,6 @@ body[data-phase='mint'] .bin-label {
       margin: 0;
     }
 
-    .meter {
-      height: 16px;
-      min-height: 16px;
-      overflow: visible;
-    }
-
     .meter-marker {
       width: 21px;
       height: 21px;
@@ -10424,14 +10480,16 @@ body[data-phase='mint'] .bin-label {
       display: inline-flex;
       align-items: center;
       gap: 3px;
-      font: 500 0.9rem var(--mono);
+      font: 650 17px var(--display);
     }
 
     .hud-drop-count::before {
       content: '';
-      width: 7px;
-      height: 7px;
-      border: 1px solid var(--brass);
+      width: 11px;
+      height: 11px;
+      border: 1px solid #61471f;
+      background: #235686;
+      box-shadow: inset 0 0 0 1px #fff2ce;
       border-radius: 50%;
     }
 
@@ -10541,7 +10599,7 @@ body[data-phase='mint'] .bin-label {
   #app[data-screen='game'][data-phase='aiming'] .hud-drop-slot .meter {
     width: 100%;
     margin-left: 0;
-    min-height: clamp(22px, 3.2dvh, 32px);
+    min-height: 26px;
   }
 }
 
@@ -10684,6 +10742,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 .vitrine-frame.is-empty {
+  opacity: 0.42;
   background: rgb(16 20 26 / 0.34);
   border: 1.25px dashed rgb(224 208 176 / 0.42);
   box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.3);
@@ -10771,6 +10830,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 .gallery-plate .card .card-name {
+  font-family: var(--display);
   position: relative;
   z-index: 2;
   order: 1;
@@ -10788,8 +10848,12 @@ body[data-phase='mint'] .bin-label {
     0 0 3px rgb(0 0 0 / 0.85);
   min-height: 0;
   padding: 0 1cqw;
-  font-size: calc(14cqw * var(--name-fit, 1));
-  line-height: 1.05;
+  font-size: clamp(10px, 20cqw, 14px);
+  line-height: 1;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
 }
 
 /* Truly cut-out arched window: transparent center lets the sky shine through; 999px outer shadow colors only the surrounding outer panel */
@@ -11794,7 +11858,6 @@ button.ws-upg-art {
 }
 
 /* Keep item effects in the cabinet's lettering, with room for longer descriptions to wrap. */
-.gallery-plate .card .card-name,
 :root .item-description {
   font-family: var(--display);
   font-weight: 600;

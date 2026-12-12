@@ -50,6 +50,16 @@ export function sourceChip(chip: SourceChip, extra?: string): HTMLElement {
   return node;
 }
 
+/** Each source is removed independently. Worth is its effect on the applied round delta. */
+export function pointsWithout(
+  applied: number,
+  row: Pick<ReceiptRow, 'worth' | 'structuralOnly'>,
+): string | null {
+  if (row.structuralOnly) return null;
+  const change = applied - row.worth;
+  return change < 0 ? signedScore(change) : score(change);
+}
+
 /** The full receipt, for a dialog: every source, ranked by what it was worth. */
 export function receiptBody(model: ReceiptModel): HTMLElement {
   const body = el('div', 'modal-body receipt');
@@ -63,14 +73,18 @@ export function receiptBody(model: ReceiptModel): HTMLElement {
   if (model.tax !== 1000) total.append(el('span', 'receipt-op', `× ${model.tax / 1000} audit`));
   total.append(el('span', 'receipt-op', '→'), el('b', 'receipt-payout', score(model.payout)));
   if (model.cash > 0) total.append(el('span', 'receipt-cash', `+$${model.cash}`));
+  const heading = el('div', 'receipt-headrow');
+  heading.append(el('span', '', 'Scoring source'), el('span', '', 'Points without it'));
   const list = el('ol', 'receipt-list');
   for (const row of model.rows) {
     const item = el('li', 'receipt-row');
     item.append(sourceChip(row));
-    if (!row.structuralOnly)
+    const without = pointsWithout(model.applied, row);
+    if (without === null) item.classList.add('is-trigger');
+    else
       item.append(
         el('span', 'receipt-hits', row.hits === 1 ? '1 hit' : `${row.hits} hits`),
-        el('span', 'receipt-worth', signedScore(row.worth)),
+        el('span', 'receipt-worth', without),
       );
     if (row.reads) item.append(el('span', 'receipt-reads', row.reads));
     list.append(item);
@@ -78,12 +92,18 @@ export function receiptBody(model: ReceiptModel): HTMLElement {
   body.append(
     total,
     el('p', 'receipt-note', `${signedScore(model.applied)} PLONKS applied to the round`),
+    el(
+      'p',
+      'receipt-note',
+      'Each row shows what this drop would pay without that source’s scoring. The rows overlap, so don’t add them together.',
+    ),
+    heading,
     list,
     button('Download scoring trace', 'btn', model.downloadTrace),
     el(
       'p',
       'receipt-note',
-      'Worth measures the change in round score when that source’s recorded scoring is removed. Chip creation and Polish list their triggers. Gallery cards read rightward on blue and leftward on red.',
+      'Chip creation and Polish list their triggers. Gallery cards read rightward on blue and leftward on red.',
     ),
   );
   return body;

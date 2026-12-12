@@ -251,9 +251,11 @@ export function createDirector(options: DirectorOptions): Director {
   const cross = (event: LedgerEvent & { kind: 'cross' }): void => {
     if (bandRides >= 2 || prefs.reducedMotion) {
       const entry = other(event.from);
-      view.flashRail(event.from, FACE_GLOW[flip(event.face)], 1);
-      view.flashRail(entry, FACE_GLOW[event.face], 1.2);
-      if (!band.isRiding()) band.illuminateFlip(event.face, prefs.reducedMotion);
+      // Aperture Shift can change the arrival height. Mark the physical exit separately.
+      const track = options.trackOf(event.discId);
+      const exitY = track?.ys[event.tick - track.startTick - 1] ?? event.y;
+      view.markRail(event.from, exitY, flip(event.face));
+      view.markRail(entry, event.y, event.face);
       if (!calm) popups.score(railPoint(entry, event.y), event.ops, event.cash);
       return;
     }
@@ -906,6 +908,7 @@ export function createDirector(options: DirectorOptions): Director {
       return factor;
     },
     startDrop() {
+      view.clearRailMarks();
       popups.clear();
       options.vitrine.clearMiroWeb();
       lastContactPeg.clear();
@@ -927,6 +930,7 @@ export function createDirector(options: DirectorOptions): Director {
       trace.clear();
       band.cancel();
       view.clearJackpotPulses();
+      view.clearRailMarks();
       discs.reset();
       particles.clear();
       popups.clear();

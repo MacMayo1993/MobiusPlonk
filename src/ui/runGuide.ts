@@ -1,3 +1,4 @@
+import { STAGES, type Stage } from '../core/index.ts';
 import { button, el, score } from './dom.ts';
 import { bookMargin } from './bookMargin.ts';
 import { PROP_ONE_VIEWBOX, propOneFigure } from './propOne.ts';
@@ -23,7 +24,7 @@ export function roundClearPage(
   nextGoal: RoundIntro | null,
   onNext: () => void,
   onStats: () => void,
-  verdict?: string,
+  onReceipt: () => void,
 ) {
   const page = el('section', 'stage-summary');
   const figure = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -32,16 +33,17 @@ export function roundClearPage(
   figure.innerHTML = propOneFigure(stage);
   const headline = el('div', 'stage-summary-heading');
   headline.append(figure, el('h2', '', heading));
-  const result = el('p', 'stage-summary-score');
-  result.append(el('strong', '', score(points)), el('span', '', 'points'));
-  page.append(headline, result);
-  if (verdict) page.append(el('p', 'stage-summary-goal', verdict));
+  page.append(headline);
+  // Use the exact score here when the HUD is hidden or abbreviates a large total.
+  const result = el('span', 'stage-earned', score(points) + ' pts');
+  if (points >= 1e6) result.classList.add('is-exact');
+  headline.append(result);
   if (nextGoal) {
     page.append(
       el(
         'p',
         'stage-summary-goal',
-        `Next goal · ${score(nextGoal.target)} in ${nextGoal.drops} ${nextGoal.drops === 1 ? 'drop' : 'drops'}`,
+        `${STAGES[nextGoal.round].name} · ${score(nextGoal.target)} points in ${nextGoal.drops} ${nextGoal.drops === 1 ? 'drop' : 'drops'}`,
       ),
     );
     if (nextGoal.objective) page.append(el('p', 'stage-summary-goal', nextGoal.objective));
@@ -49,14 +51,18 @@ export function roundClearPage(
   const actions = el('div', 'stage-summary-actions');
   const next = button(nextLabel, 'btn btn-primary', onNext);
   next.dataset.autofocus = '';
-  actions.append(button('Round stats', 'btn', onStats), next);
+  actions.append(
+    button('Receipt', 'btn receipt-open', onReceipt),
+    button('Round stats', 'btn', onStats),
+    next,
+  );
   page.append(actions);
   return page;
 }
 
 export interface RoundIntro {
   /** The round about to open within its level (2 or 3; 1 opens with the level banner). */
-  readonly round: number;
+  readonly round: Stage;
   readonly target: number;
   readonly drops: number;
   /** A second requirement beside the score (Hard Closing's columns), or null. */

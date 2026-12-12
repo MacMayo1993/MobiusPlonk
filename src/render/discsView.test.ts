@@ -44,3 +44,24 @@ it('caps the airborne brushstroke and resets it across wraps, reduced motion and
   expect(factory).toHaveBeenLastCalledWith(undefined, false);
   expect(trail.visible).toBe(false);
 });
+
+it('only protects visible flying chips and follows the rendered rim at Heavy Coin scale', () => {
+  const frame = cabinetFrame(STARTER_CABINET);
+  const view = createDiscsView(frame, () => new THREE.Group(), 0.1, {
+    reducedMotion: true,
+    popups: false,
+    flashes: false,
+  });
+  view.sync(
+    [0, 1, 2, 3].map((id) => ({ id, x: 85 + id * 20, y: 100, face: 0, resting: id === 3 })),
+  );
+  view.setHidden(1, true);
+  view.setScale(1.5);
+  const visit = vi.fn();
+  view.forEachFlying(visit);
+  expect(visit).toHaveBeenCalledTimes(2);
+  expect(visit.mock.calls[0]![1]).toBeCloseTo(0.1 * 1.5 * 1.185);
+  view.sync([]);
+  view.forEachFlying(visit);
+  expect(visit).toHaveBeenCalledTimes(2);
+});

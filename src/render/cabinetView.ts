@@ -1,3 +1,4 @@
+import { createBadgeClearance } from './badgeClearance.ts';
 import { PegInstances } from './pegInstances.ts';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -24,6 +25,7 @@ import {
   type BinSpec,
   type Cabinet,
   type Facing,
+  type Face,
   type HazardId,
   type MeterZone,
   type MeterZoneKind,
@@ -38,6 +40,7 @@ import { DISC_Z } from './discsView.ts';
 import { createBinPulses } from './fx/binPulses.ts';
 import { createPegFlares } from './fx/pegFlares.ts';
 import { createPegIcons } from './fx/pegIcons.ts';
+import { createRailInlays } from './fx/railInlays.ts';
 import { createPegMarks, type PegMark } from './fx/pegMarks.ts';
 import { createSealRings } from './fx/sealRings.ts';
 import {
@@ -111,6 +114,9 @@ export interface CabinetView {
   flashPeg(pegId: number, strength?: number, colour?: number, rim?: { x: number; y: number }): void;
   /** Light a peg's internal filament in `colour`, dimming smoothly to zero over `seconds`. */
   glowFilament(pegId: number, colour: number, seconds?: number, accumulate?: boolean): void;
+  protectChips: ReturnType<typeof createBadgeClearance>['update'];
+  markRail(side: Side, y: number, face: Face): void;
+  clearRailMarks(): void;
   flashRail(side: Side, colour: number, strength?: number): void;
   /** Light the top or bottom brass launch slit at `cabinetX` as a PLONK slides through. */
   flashSlit(edge: 'top' | 'bottom', cabinetX: number, colour: number): void;
@@ -447,6 +453,13 @@ export function createCabinetView(
   };
   const rails: Record<Side, Rail> = { left: makeRail('left'), right: makeRail('right') };
 
+  const railInlays = createRailInlays(
+    halfWidth + RAIL_HOUSING * 0.55,
+    CASE_FRONT + 0.012,
+    options.prefs,
+  );
+  root.add(railInlays.mesh);
+
   // Machined brass & obsidian launch slits across the top (blue drops) and bottom (red crits &
   // rising launches) just inside each bin lip, with a local glow pulse at the exact drop point.
   interface LaunchSlit {
@@ -547,6 +560,7 @@ export function createCabinetView(
   const tubes = new THREE.InstancedMesh(
     tubeGeometry,
     new THREE.MeshPhysicalMaterial({
+      color: 0xb6c0cc,
       map: plating.colour,
       metalness: 0.78,
       metalnessMap: plating.finish,
@@ -554,8 +568,8 @@ export function createCabinetView(
       transmission: 0.84,
       thickness: capRadius * 0.72,
       ior: 1.5,
-      roughness: 0.23,
-      envMapIntensity: 1.5,
+      roughness: 0.35,
+      envMapIntensity: 0.86,
     }),
     pegs.length,
   );
@@ -849,6 +863,7 @@ export function createCabinetView(
   root.add(shadows, ...pegFaces, halos, flares.root, pegMarks.root, sealRings.root, pairThreads);
 
   const badges = new Map<number, CSS2DObject>();
+  const clearance = createBadgeClearance(badges);
   let badgeRanks: ReadonlyMap<number, number> = new Map();
   const badgeSymbol = (part: PartId | undefined, value: number, id: number) => {
     const tuned = PART_TABLES[badgeRanks.get(id) ?? 0]!;
@@ -1723,6 +1738,7 @@ export function createCabinetView(
         const symbol = badgeSymbol(parts[peg.id], 0, peg.id);
         const old = badges.get(peg.id);
         if (old) {
+          clearance.unobserve(old.element);
           old.removeFromParent();
           badges.delete(peg.id);
         }
@@ -1739,6 +1755,7 @@ export function createCabinetView(
           positionBadge(badge, peg.id);
           root.add(badge);
           badges.set(peg.id, badge);
+          clearance.observe(label);
         }
         placePeg(peg.id);
         pegMarks.set(peg.id, markFor(peg.id));
@@ -1853,6 +1870,11 @@ export function createCabinetView(
       placePeg(pegId);
       refreshPegs();
     },
+    protectChips: clearance.update,
+    markRail(side, y, face) {
+      railInlays.mark(side, toWorld(0, y, 0).y, face);
+    },
+    clearRailMarks: railInlays.clear,
     flashRail(side, hex, strength = 1) {
       const rail = rails[side];
       rail.glow = Math.max(rail.glow, strength);
@@ -2086,6 +2108,7 @@ export function createCabinetView(
       pegMarks.update(dt, options.prefs.reducedMotion);
       sealRings.update(dt, options.prefs.reducedMotion);
       binPulses.update(dt, options.prefs.reducedMotion);
+      railInlays.update(dt);
 
       for (const rail of Object.values(rails)) {
         rail.glow = Math.max(0, rail.glow - dt * 1.8);

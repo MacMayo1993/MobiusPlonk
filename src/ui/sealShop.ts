@@ -137,7 +137,7 @@ export function sealShop(
   const masthead = el('header', 'shop-book-masthead mint-shop-masthead');
   const mastTitle = el('div', 'ws-head-text');
   mastTitle.append(
-    el('h1', 'ws-sign', tutorialLettering('Avante Garde Carde Shoppe')),
+    el('h1', 'ws-sign', 'Avante Garde Carde Shöppe'),
     el('p', 'ws-brief', 'Mint Atelier · Seal Ledger & Curios'),
   );
 
@@ -180,14 +180,13 @@ export function sealShop(
   const packSectionHead = el('div', 'avant-bay-head');
   packSectionHead.append(
     el('h2', 'seal-section-label ws-bay-label', tutorialLettering('I · Collector’s Peg Pack')),
-    el('span', 'avant-bay-note', 'Unseal 1 of 3 Curios'),
+    el('span', 'avant-bay-note', 'Pick 1 of 3'),
   );
   const packArea = el('div', 'pack-stand');
   const packCard = button('', 'booster-pack byrne-booster', () => {
     if (purchase({ type: 'openPack' })) update();
   });
   attachTilt(packCard, 12);
-  const packBadge = el('span', 'booster-badge', 'Curated · 1 of 3');
   const packCrest = el('span', 'booster-crest');
   packCrest.setAttribute('aria-hidden', 'true');
   packCrest.append(packArt('peg'));
@@ -195,10 +194,10 @@ export function sealShop(
   const packSub = el(
     'span',
     'booster-sub item-description',
-    `All ${Object.keys(PARTS).length} parts · 5 uses`,
+    `${Object.keys(PARTS).length} possible pegs · ${SEAL_SHOP.partRuns} uses each`,
   );
-  const packPrice = el('span', 'booster-price', `${SEAL_SHOP.packPrice} seals`);
-  packCard.append(packBadge, packCrest, packTitle, packSub, packPrice);
+  const packPrice = el('span', 'booster-price', `Open pack · ${SEAL_SHOP.packPrice} seals`);
+  packCard.append(packCrest, packTitle, packSub, packPrice);
   packArea.append(packCard);
   packSection.append(packSectionHead, packArea);
 

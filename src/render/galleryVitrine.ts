@@ -91,31 +91,76 @@ const LIFT_PRESS_MS = 450;
 /** Seconds between frames lighting in one reading sweep. */
 const SWEEP_STEP = 0.085;
 
-/** Use the rendered Shoppe font. Keep words intact and allow up to two lines at cabinet scale. */
+/** Keep a card recognisable in six or seven frames. Full names remain in the inspector,
+ * accessible label and scoring line. A tiny frame can show just its artwork. */
+const shortNames: Partial<Record<RelicId, string>> = {
+  twistedRibbon: 'Ribbon',
+  twinHopper: 'Twin',
+  brassResonance: 'Brass',
+  polarityPolish: 'Polish',
+  pocketMagnet: 'Magnet',
+  extraToken: 'Token',
+  steadyHand: 'Steady',
+  gildedNotch: 'Gilded',
+  groundingStrap: 'Strap',
+  lookingGlass: 'Glass',
+  fullHouse: 'House',
+  antipodeLauncher: 'Launch',
+  pendulumDrop: 'Swing',
+  solarInversion: 'Solar',
+  euclidsChord: 'Chord',
+  kleinLoop: 'Klein',
+  apertureShift: 'Shift',
+  goldNotchMitosis: 'Mitosis',
+  prismCascade: 'Prism',
+  ghostReel: 'Reel',
+  billiardResonance: 'Billiard',
+  violetFusion: 'Violet',
+  chorusEffect: 'Chorus',
+  sympatheticBins: 'Bins',
+  frontispiece: 'Front',
+  dittoMark: 'Ditto',
+  colophon: 'End',
+  savantMagritte: 'Magritte',
+  savantDali: 'Dalí',
+  savantEscher: 'Escher',
+  savantChirico: 'Chirico',
+  savantMiro: 'Miró',
+  savantMobius: 'Möbius',
+  savantGalton: 'Galton',
+  rowLedger: 'Row',
+  columnLedger: 'Column',
+  heavyCoin: 'Heavy',
+  lodestone: 'Lode',
+  returnTrip: 'Return',
+  tallyStick: 'Tally',
+};
+
 function fitGalleryName(button: Element): void {
   const plate = button.querySelector<HTMLElement>('.card-name');
   const name = plate?.firstChild;
-  if (!plate || !name || !plate.offsetWidth) return;
+  if (!plate || !name || !button.clientWidth) return;
+  const id = button.getAttribute('data-relic') as RelicId;
+  const full = RELICS[id].name;
   const range = document.createRange();
-  range.selectNodeContents(name);
+  plate.hidden = false;
+  name.textContent = full;
+  const style = getComputedStyle(plate);
+  const width = plate.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   const fits = () => {
+    range.selectNodeContents(name);
     const lines = Array.from(range.getClientRects());
-    const style = getComputedStyle(plate);
-    const width =
-      plate.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    return lines.length <= 2 && lines.every((line) => line.width <= width);
+    return (
+      lines.length > 0 &&
+      lines.length <= 2 &&
+      lines.every((line) => line.width <= width + 0.5) &&
+      lines.length * parseFloat(style.lineHeight) <= button.clientHeight * 0.44
+    );
   };
-  plate.style.removeProperty('--name-fit');
   if (fits()) return;
-  let low = 0;
-  let high = 1;
-  for (let i = 0; i < 7; i++) {
-    const scale = (low + high) / 2;
-    plate.style.setProperty('--name-fit', String(scale));
-    if (fits()) low = scale;
-    else high = scale;
-  }
-  plate.style.setProperty('--name-fit', String(low));
+  const short = shortNames[id];
+  if (short) name.textContent = short;
+  plate.hidden = !short || !fits();
 }
 
 /**
@@ -635,6 +680,8 @@ export function createGalleryVitrine(
         slot.button.style.width = `calc(var(--board-px, 360) * ${(0.138 * GALLERY_SLOTS) / capacity}px)`;
         const id = visible[i] ?? null;
         slot.relic = id;
+        if (id) slot.button.dataset.relic = id;
+        else delete slot.button.dataset.relic;
         slot.button.disabled = !id;
         slot.button.replaceChildren();
         slot.button.style.removeProperty('--shift');

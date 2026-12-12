@@ -278,8 +278,8 @@
 }
 .leaf-footer .leaf-construct {
   flex: 1.35;
-  color: #1c5064;
-  background: #e7eee4;
+  color: #48392c;
+  background: #f6e8cf9c;
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .drawing-book {
