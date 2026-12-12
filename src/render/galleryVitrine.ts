@@ -115,6 +115,7 @@ const shortNames: Partial<Record<RelicId, string>> = {
   goldNotchMitosis: 'Mitosis',
   prismCascade: 'Prism',
   ghostReel: 'Reel',
+  kingmaker: 'Kingmaker',
   billiardResonance: 'Billiard',
   violetFusion: 'Violet',
   chorusEffect: 'Chorus',

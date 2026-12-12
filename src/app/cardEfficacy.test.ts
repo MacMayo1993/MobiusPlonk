@@ -11,8 +11,7 @@ import {
   encodeRun,
   EMPTY_BOARD,
   STARTER_CABINET as cabinet,
-  START_TALLY,
-  applyOps,
+  ScoreReplay,
   type DropInput,
   type PartId,
   type RunState,
@@ -60,8 +59,8 @@ it('previews next-level hazards in the Workshop without modifying the run', () =
 it('has a concrete hint for every gallery and peg card with and without history', () => {
   const run = startContract(21);
   const last = play();
-  expect(ALL_RELIC_IDS).toHaveLength(44);
-  expect(PART_IDS).toHaveLength(51);
+  expect(ALL_RELIC_IDS).toHaveLength(45);
+  expect(PART_IDS).toHaveLength(56);
   for (const history of [undefined, last]) {
     const notes = [
       ...ALL_RELIC_IDS.map((id) => galleryGuide(id, cabinet, run, history)),
@@ -128,13 +127,14 @@ it('can reconstruct every intermediate score with the named shares, even after e
       cardStamps: { rowLedger: 'fractal' },
       boss: seed % 2 ? 'blank' : null,
     });
-    let tally = START_TALLY;
+    const replay = new ScoreReplay();
     for (const e of drop.ledger) {
+      let tally = replay.begin(e);
       if (!('ops' in e)) continue;
       const shares = sharesOf(e, (id) => placements.get(id));
       expect(shares.reduce((v, s) => v + s.cash, 0)).toBe(e.cash);
       for (const s of shares) {
-        tally = applyOps(tally, s.ops);
+        tally = replay.apply(s.ops);
         seen.add(s.source.id);
       }
       expect(tally.chips).toBe(e.after.chips);

@@ -2,7 +2,7 @@
 
 **Blue falls. Red rises.** Send a chip through either rail and it comes back on the other side, flipped. Build a board that can score in both directions, beat ten rounds of a Contract, then see how far it can go in Endless.
 
-**[Play in your browser](https://macmayo1993.github.io/MobiusPlonk/)** · [All 110 cards](docs/card-index.md) · [Controls](#controls-and-saves) · [Run locally](#development)
+**[Play in your browser](https://macmayo1993.github.io/MobiusPlonk/)** · [All 116 cards](docs/card-index.md) · [Controls](#controls-and-saves) · [Run locally](#development)
 
 <p align="center">
   <img src="docs/screenshots/31-orbit-title.png" width="35%" alt="The spiral circles the playable PLÖNK title over the live cabinet">
@@ -14,8 +14,9 @@
 
 ## What's new
 
-Current rules **0.62.0** · December 12, 2026
+Current rules **0.64.0** · December 12, 2026
 
+- **[Individual scoring](#how-a-drop-scores).** Each PLONK carries its own score and mult. Open Receipt to see the chips ranked by payout. Five new pegs and Kingmaker let chips interact.
 - **[Plan around penalties](#bosses-and-hazards).** Open **See board** to scout the next level. The quota screen closes before the new penalty lights up.
 
 - **[The House Always Wins](#the-house-always-wins)** brings eight opponents to Contracts. Check the lower-left badge before you drop.
@@ -40,23 +41,33 @@ For a first run, choose **Standard** and start with the stock board. The first g
 
 ## How a drop scores
 
-The starter cabinet has **72 pegs in 11 rows**, with six catchers at each end. Each drop starts at **0 PLONKS × 1.00 mult**. PLONKS are the base points. All chips in the same drop contribute to one calculation.
+The starter cabinet has **72 pegs in 11 rows**, with six catchers at each end. Each chip starts with **8 base points × 1.00 mult**. A hit, pulse or penalty adjusts only the chip that triggered it. A rail flip keeps its score. A split adds a fresh chip and leaves the parent’s score intact. Cash stays shared.
 
-| Event                                             | Ordinary effect                                                                                   |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Blue hits a plain peg                             | +8 PLONKS                                                                                         |
-| Red hits a plain peg                              | +0.15 mult                                                                                        |
-| Cross a side rail                                 | +15 PLONKS and +0.25 mult. Reappear at the same height on the opposite side and reverse gravity.  |
-| Hit an Inverter Gate                              | Flip in place. This does not count as a rail crossing.                                            |
-| Land in column 3 or 4 after a rail crossing       | Collect the catcher reward plus 25 PLONKS and 0.35 mult.                                          |
-| Return to the same multiplier catcher in one drop | The first launch chip uses the printed factor. Repeats and chips created in flight add 0.50 mult. |
+Round each chip’s base × mult to the nearest point, add those scores, then apply drop bonuses and tax once. For example, three chips at 200 × 2, 100 × 5 and 300 × 3 pay **1,800**. Doubling the first chip adds 400 for a total of **2,200**.
+
+- **Inheritance Peg** charges a future split. **Conductor Peg** shares its mult with nearby chips.
+- **Equalizer Peg** divides base points among active chips. **Vampire Peg** takes base points from the richest other active chip. **Compound Peg** banks a chip’s score as its new base and resets mult to ×1.
+- **Violet Fusion** combines both rounded scores at ×1 before its own reward. **Kingmaker** doubles the best chip after all landings. Looking Glass and Galton’s closing multiplier affect the whole drop.
+
+| Event                                             | Ordinary effect                                                                                  |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Blue hits a plain peg                             | +8 PLONKS                                                                                        |
+| Red hits a plain peg                              | +0.15 mult                                                                                       |
+| Cross a side rail                                 | +15 PLONKS and +0.25 mult. Reappear at the same height on the opposite side and reverse gravity. |
+| Hit an Inverter Gate                              | Flip in place. This does not count as a rail crossing.                                           |
+| Land in column 3 or 4 after a rail crossing       | Collect the catcher reward plus 25 PLONKS and 0.35 mult.                                         |
+| Return to the same multiplier catcher in one drop | Every landing earns the printed factor on that chip, including repeats and split chips.          |
 
 | Catcher row, left to right |    1 |   2 |   3 |   4 |   5 |    6 |
 | -------------------------- | ---: | --: | --: | --: | --: | ---: |
 | Top · red rises            |   ×4 | +40 |  ×2 |  $3 | +40 | ×1.5 |
 | Bottom · blue falls        | ×1.5 | +40 |  $3 |  ×2 | +40 |   ×4 |
 
-**Why cross?** Suppose a blue chip hits five plain pegs, crosses once, hits two plain pegs on red, then lands in the top ×2 center catcher. It earns 40 + 15 + 25 = **80 PLONKS**. The multiplier goes from 1.00 to 1.25 to 1.55, doubles to 3.10, then gains 0.35. The drop pays **80 × 3.45 = 276**. That clears the first Preview on its own.
+**Why cross?** Suppose a blue chip hits five plain pegs, crosses once, hits two plain pegs on red, then lands in the top ×2 center catcher. It has 8 + 40 + 15 + 25 = **88 PLONKS**. The multiplier goes from 1.00 to 1.25 to 1.55, doubles to 3.10, then gains 0.35. The drop pays **88 × 3.45 = 303.6, rounded to 304**. That clears the first Preview on its own.
+
+### Read a peg hit
+
+The peg stays visible while its rim lights up. Four diamonds mean PLONKS, diagonal cuts mean mult and a ridged edge means cash. Inward red arrows flag penalties. Mint-green plus signs mark a Rust or Leech payout reversed by a Quotient Peg. Reduced motion keeps the shapes in place as they fade.
 
 ### Aim, risk and playback
 
@@ -67,7 +78,7 @@ The starter cabinet has **72 pegs in 11 rows**, with six catchers at each end. E
 
 ### Read the score
 
-The number on the moving bar is the **stage score**, including the current drop as it plays. The smaller calculation shows the banked score and the current drop’s contribution. Ribbons under the bar call out combos as they trigger. If you banked 120 and the next drop shows 80 × 3.45, the bar reaches **396**. The percentage stops at 100% while the score can keep climbing.
+The number on the moving bar is the **stage score**, including the current drop as it plays. A floating tag follows each active chip. The main display counts the live drop once, even when several chips are in motion. Ribbons under the bar call out combos as they trigger. If you banked 120 and the next drop shows 88 × 3.45, the bar reaches **424**. The percentage stops at 100% while the score can keep climbing.
 
 Tap **Receipt** under the drop track or **Last receipt** in Pause. A House adjustment stays beside the receipt or appears on the stage-clear summary. The receipt shows Looking Glass’s rounded payout adjustment and counts chips created or returned by relics. After a stage clears, its final score and the next goal share one summary over the board. Choose **Start Gala**, **Start Closing**, **Open Workshop** or **Run results** to continue. **Round stats** breaks down triggers, base points, multiplier, cash and the biggest catcher hit by source. **Records** tracks best drop, highest round, best total, wins, rail crossings and Mint progress.
 
@@ -85,14 +96,14 @@ These are the actual targets for a stock opening board. The hazard column shows 
 | ----: | ----------------- | ------: | -----: | ------: | ------: | ----: |
 |     1 | First Contact     |     250 |    300 |     500 |       0 |     4 |
 |     2 | First Fitting     |     324 |    778 |   1,296 |       1 |     3 |
-|     3 | Hot Rails         |     609 |  1,462 |   2,436 |       2 |     3 |
-|     4 | Live Circuit      |   1,302 |  3,125 |   5,208 |       3 |     2 |
-|     5 | Boss              |   2,970 |  7,128 |  11,880 |       4 |     2 |
-|     6 | Back Under Load   |   4,410 | 10,584 |  17,640 |       5 |     2 |
-|     7 | Redline           |   5,698 | 13,675 |  22,792 |       6 |     2 |
-|     8 | Triple Fault      |   7,371 | 17,690 |  29,484 |       7 |     2 |
-|     9 | Breaking Point    |   9,471 | 22,730 |  37,884 |       8 |     2 |
-|    10 | Final boss        |  12,040 | 28,896 |  48,160 |       9 |     6 |
+|     3 | Hot Rails         |     551 |  1,322 |   2,204 |       2 |     3 |
+|     4 | Live Circuit      |   1,116 |  2,678 |   4,464 |       3 |     2 |
+|     5 | Boss              |   2,475 |  5,940 |   9,900 |       4 |     2 |
+|     6 | Back Under Load   |   3,570 |  8,568 |  14,280 |       5 |     2 |
+|     7 | Redline           |   4,736 | 11,366 |  18,944 |       6 |     2 |
+|     8 | Triple Fault      |   6,162 | 14,789 |  24,648 |       7 |     2 |
+|     9 | Breaking Point    |   8,200 | 19,680 |  32,800 |       8 |     2 |
+|    10 | Final boss        |  10,750 | 25,800 |  43,000 |       9 |     6 |
 
 - Preview takes **25%** of the adjusted round goal, except Round 1 at **50%**. Gala takes **60%** and Closing takes **100%**. The game rounds each goal to the nearest point. [See the base quotas and calculation](src/core/content/contract.ts).
 - Each extra occupied socket at the **start** of a Contract adds **15%** to all targets, capped at 4×. Bringing one single-peg invention raises the first Closing from 500 to 575. A pair raises it to 650. Pegs installed later leave this factor alone.
@@ -157,7 +168,7 @@ A seeded visitor takes **rounds 4 and 8**, then **13, 18, 23…** in Endless. Th
 | Collector     | Your best-scoring part from the previous drop sits out with its partner. If there was no matching part, the first installed part sits out.                     |
 | Illusionist   | Watch the printed prizes. Top and bottom trade rewards on even-numbered drops.                                                                                 |
 | Mimic         | The biggest gain from your last drop reduces the next payout by up to 35%.                                                                                     |
-| Mathematician | Keep your base score between 10 and 100 times your multiplier to avoid a 25% mult penalty.                                                                     |
+| Mathematician | Before drop bonuses, keep total base points between 10 and 100 times the sum of the chips’ multipliers to avoid a 25% penalty.                                 |
 | Auctioneer    | Accept a 25% mult penalty or buy protection for one drop. The price starts at $3 and rises by $1 per drop within the stage. Pay $4 more for +25% mult instead. |
 
 ## Workshop
@@ -211,12 +222,12 @@ Tap an owned card to see its conditions and progress. Antipode Launcher lets you
 
 **Receipt** lists direct rewards and shows what happens if each source is removed from the recorded route. **Card activity** shows copies, returns, shared contacts, and conditions that missed. A chip can change a route without earning a separate score. The [card balance results](docs/card-efficacy.md) cover all 95 pegs, relics and Savants.
 
-All **110 cards** are available during the open beta. **Pause → Card Index** shows the collection, prices, rarity filters and planned unlock requirements. Open **Tutorial Book** to try the Field Guide’s interactive examples. Its five chapters cover the basics, card types, combos, Savants and the house rules. **How to play** is the quick reference.
+All **116 cards** are available during the open beta. **Pause → Card Index** shows the collection, prices, rarity filters and planned unlock requirements. Open **Tutorial Book** to try the Field Guide’s interactive examples. Its five chapters cover the basics, card types, combos, Savants and the house rules. **How to play** is the quick reference.
 
 | Collection                                          | Count | How it works                                                                                                |
 | --------------------------------------------------- | ----: | ----------------------------------------------------------------------------------------------------------- |
-| [Peg parts](docs/card-index.md#peg-cards)           |    51 | Install on sockets to change a bounce, trigger a neighbor, copy a score or build a bank.                    |
-| [Relics](docs/card-index.md#relics)                 |    36 | Change the launch, motion, score or payout from a gallery frame.                                            |
+| [Peg parts](docs/card-index.md#peg-cards)           |    56 | Install on sockets to change a bounce, trigger a neighbor, copy a score or build a bank.                    |
+| [Relics](docs/card-index.md#relics)                 |    37 | Change the launch, motion, score or payout from a gallery frame.                                            |
 | [Legendary Savants](docs/card-index.md#savants)     |     8 | Share gallery space with relics and change how the board resolves a drop.                                   |
 | [Special PLONKS](docs/card-index.md#special-plonks) |     8 | Load Carbon Copy, Deadeye, Flywheel, Honeycomb, Loaded Die, Split PLONK, Switchback or Washer for one drop. |
 | [Motifs](docs/card-index.md#motifs)                 |     7 | Apply a finish to a socket or card. The card index compares both effects side by side.                      |

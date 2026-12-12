@@ -72,6 +72,11 @@ export const PART_JEWELS: Readonly<Record<PartId, string>> = {
   ouroboros: '#3e9e8c',
   bellows: '#d48342',
   debtCollector: '#9e3e58',
+  inheritancePeg: '#378e86',
+  equalizerPeg: '#506eb2',
+  vampirePeg: '#b13252',
+  conductorPeg: '#ad762c',
+  compoundPeg: '#8959a8',
   pendulumWeight: '#c9a34a',
 };
 
@@ -711,6 +716,40 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
     part('debtCollector', 28, 29) +
     label(38, 15, '+×', VERMILION, 11),
 
+  inheritancePeg: () =>
+    part('inheritancePeg', 24, 10) +
+    straight(24, 17, 10, 35, INK, 2) +
+    straight(24, 17, 38, 35, INK, 2) +
+    peg(10, 35, 6, COBALT) +
+    peg(38, 35, 6, VERMILION) +
+    label(24, 41, '½', GOLD, 12),
+  equalizerPeg: () =>
+    straight(6, 23, 42, 23, INK, 2) +
+    peg(8, 23, 6, COBALT) +
+    peg(40, 23, 6, VERMILION) +
+    part('equalizerPeg', 24, 23) +
+    label(24, 39, '=', INK, 14),
+  vampirePeg: () =>
+    peg(12, 29, 9, COBALT) +
+    straight(16, 24, 36, 10, VERMILION, 2) +
+    head(36, 10, 1, -1, VERMILION) +
+    part('vampirePeg', 34, 15) +
+    label(32, 38, '⅕', INK, 12),
+  conductorPeg: () =>
+    compass(24, 24, 17, GOLD) +
+    peg(7, 24, 5, VERMILION) +
+    peg(41, 24, 5, COBALT) +
+    part('conductorPeg', 24, 24) +
+    label(24, 9, '+', INK, 12),
+  compoundPeg: () =>
+    compass(24, 24, 18, INK) +
+    compass(24, 24, 12, GOLD) +
+    part('compoundPeg', 24, 24) +
+    label(24, 42, '×1', VERMILION, 11),
+  kingmaker: () =>
+    `<path d="M7 12 L16 21 L24 6 L32 21 L41 12 L37 32 H11 Z" fill="${GOLD}" stroke="${INK}" stroke-width="1.6"/>` +
+    peg(24, 24, 5, VERMILION) +
+    label(24, 41, '×2', INK, 12),
   pendulumWeight: () =>
     `<line x1="24" y1="4" x2="24" y2="15" stroke="${INK}" stroke-width="1.6"/>` +
     part('pendulumWeight', 24, 17) +

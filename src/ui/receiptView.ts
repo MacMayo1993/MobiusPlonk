@@ -1,3 +1,4 @@
+import { formatMilli, type DropResult } from '../core/index.ts';
 import { button, el, score } from './dom.ts';
 import { sourceMark } from './pegMark.ts';
 
@@ -21,6 +22,7 @@ export interface ReceiptRow extends SourceChip {
 
 export interface ReceiptModel {
   readonly rows: readonly ReceiptRow[];
+  readonly discScores?: DropResult['discScores'];
   readonly activity?: readonly string[];
   readonly chips: number;
   /** "2.45" */
@@ -65,11 +67,19 @@ export function pointsWithout(
 export function receiptBody(model: ReceiptModel): HTMLElement {
   const body = el('div', 'modal-body receipt');
   const total = el('p', 'receipt-total');
-  total.append(
-    el('span', 'receipt-chips', score(model.chips)),
-    el('span', 'receipt-op', '×'),
-    el('span', 'receipt-mult', model.mult),
-  );
+  const showSum =
+    (model.discScores?.length ?? 0) > 1 &&
+    model.mult === '1.00' &&
+    !model.mirror &&
+    model.tax === 1000 &&
+    model.discScores?.reduce((n, chip) => n + chip.points, 0) === model.payout;
+  if (showSum) total.append(el('span', 'receipt-op', 'Combined score'));
+  else
+    total.append(
+      el('span', 'receipt-chips', score(model.chips)),
+      el('span', 'receipt-op', '×'),
+      el('span', 'receipt-mult', model.mult),
+    );
   if (model.mirror) total.append(el('span', 'receipt-op', `× ${model.mirror / 1000} mirror`));
   if (model.tax !== 1000) total.append(el('span', 'receipt-op', `× ${model.tax / 1000} audit`));
   total.append(el('span', 'receipt-op', '→'), el('b', 'receipt-payout', score(model.payout)));
@@ -89,6 +99,25 @@ export function receiptBody(model: ReceiptModel): HTMLElement {
       );
     if (row.reads) item.append(el('span', 'receipt-reads', row.reads));
     list.append(item);
+  }
+  if (model.discScores?.length) {
+    const ranked = el('ol', 'receipt-discs');
+    for (const chip of [...model.discScores].sort(
+      (a, b) => b.points - a.points || a.discId - b.discId,
+    )) {
+      const row = el('li', '');
+      row.append(
+        el('span', '', 'PLONK ' + (chip.discId + 1)),
+        el(
+          'span',
+          '',
+          score(chip.chips) + ' × ' + formatMilli(chip.multMilli, chip.multMilli % 10 ? 3 : 2),
+        ),
+        el('b', '', score(chip.points)),
+      );
+      ranked.append(row);
+    }
+    body.append(el('h3', '', 'Individual scores'), ranked);
   }
   body.append(
     total,

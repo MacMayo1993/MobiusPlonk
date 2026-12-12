@@ -169,6 +169,8 @@ describe('routing and scoring pegs', () => {
     const placements = socket('turnstile');
     const first = drop({ placements });
     const second = drop({ placements, memory: first.memory });
+    expect(contacts(first)[0]!.ops).toEqual([chips(24)]);
+    expect(contacts(second)[0]!.ops).toEqual([{ kind: 'addMult', milli: 400 }]);
     expect(first.memory.pegs[2]).toBe(1);
     expect(second.memory.pegs[2]).toBe(0);
     expect(first.tracks[0]!.xs[35]).toBeLessThan(second.tracks[0]!.xs[35]!);
@@ -177,6 +179,10 @@ describe('routing and scoring pegs', () => {
     const result = drop({ placements: socket('springCup') });
     const held = contacts(result).filter((c) => c.held);
     expect(held).toHaveLength(1);
+    const pulses = result.ledger.filter((e) => e.kind === 'pulse' && e.sourcePegId === 2);
+    expect(pulses.length).toBeGreaterThan(0);
+    for (const pulse of pulses)
+      expect(pulse).toMatchObject({ tick: held[0]!.tick, strengthMilli: 500 });
     const released = result.ledger.find((e) => e.kind === 'fling' && e.spring)!;
     expect(released.tick - held[0]!.tick).toBe(24);
     const track = result.tracks[0]!;

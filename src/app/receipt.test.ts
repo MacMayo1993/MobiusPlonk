@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyOps,
   buildPegs,
   deriveSeed,
   EMPTY_BOARD,
@@ -11,7 +10,7 @@ import {
   PARTS,
   simulateDrop,
   STARTER_CABINET as cabinet,
-  START_TALLY,
+  ScoreReplay,
   type DropInput,
   type PartId,
   type StampId,
@@ -82,19 +81,21 @@ describe('drop receipt', () => {
   it('splits every scored event without losing or doubling an op or a dollar', () => {
     for (let seed = 0; seed < 60; seed++) {
       const drop = simulateDrop(input(seed));
-      let tally = START_TALLY;
+      const replay = new ScoreReplay();
       let cash = 0;
       for (const event of drop.ledger) {
+        replay.begin(event);
         const shares = sharesOf(event, partAt);
         if ('ops' in event) {
           expect(shares.flatMap((s) => s.ops)).toHaveLength(event.ops.length);
           expect(shares.reduce((sum, s) => sum + s.cash, 0)).toBe(event.cash);
         }
         for (const s of shares) {
-          tally = applyOps(tally, s.ops);
+          replay.apply(s.ops);
           cash += s.cash;
         }
       }
+      const tally = replay.total();
       expect(tally.chips).toBe(drop.finalTally.chips);
       expect(tally.multMilli).toBe(drop.finalTally.multMilli);
       expect(cash).toBe(drop.cashEarned);
@@ -216,7 +217,7 @@ it('credits the final mirror with the exact rounded settlement change, including
   const line = dropReceipt(drop, partAt, result.applied).lines.find(
     (l) => l.source.id === 'relic:lookingGlass',
   )!;
-  expect([drop.settlement.payout, line.worth, line.payoutFactor]).toEqual([644, 215, 1500]);
+  expect([drop.settlement.payout, line.worth, line.payoutFactor]).toEqual([662, 221, 1500]);
   expect(lineText(line)).toContain('payout');
   const taxed = { ...drop, settlement: settle(drop.finalTally, 500) };
   const untaxedBase = { chips: drop.finalTally.chips, multMilli: drop.finalTally.multMilli };

@@ -1,5 +1,24 @@
 # Design log
 
+## 2026-12-12 · Individual PLONK scoring (rules 0.64.0)
+
+Every PLONK begins at 8 × 1, including red launches and splits. It carries its tally across both rails. Direct hits, pulses, painted sockets, active relics, penalties and actual catcher landings use that chip’s account. Each real landing gets its printed factor, including a return to an occupied slab. Cash stays in one wallet. Kingmaker doubles the best chip. Sum the individually rounded points, then apply settlement editions, Galton, House adjustments, Looking Glass and tax once. A whole-drop negative launch still debits the stage. The Mathematician compares total base with total mult before these group effects.
+
+Violet Fusion combines both rounded values into a fresh ×1 base before its existing reward. Inheritance grants at most 500 extra base to the next child. Vampire transfers at most 200 base on each hit. Equalizer divides base with whole-point remainders in launch order. Conductor shares its mult only within range. Compound banks once per chip. Pulses and proofs receive these parts’ normal payments without moving points between chips.
+
+The live bar and receipt read the same ledger. The receipt ranks the surviving accounts before drop bonuses. Source comparisons replay recorded awards and the original route. They do not re-run physics.
+
+Rounds 1 and 2 retain their goals. Rounds 3–10 use base quotas of 1,900, 3,600, 7,500, 10,200, 12,800, 15,800, 20,000 and 25,000. The stage shares and Mint socket rules are unchanged. Compare `node tools/scoring/hazardBalance.ts 192 96201` with 0.63.0. The level 8 multiball median opener fell from 24,413 to 13,508 and the full round cleared 168 times, previously 170. Level 10’s ranked fixtures still cleared 192/192. The Mint fixture fell from 8 clears to 4 out of 192. Check the three stages separately with `node tools/scoring/rankAudit.ts 20001 256 <stage> --guard`.
+
+## 2026-12-12 · Peg abilities and impact feedback (rules 0.63.0)
+
+Peg rims now show the kind of reward earned. The etched icon stays visible. Red chevrons draw attention to penalties, while green plus signs show a successful Quotient conversion. Local sparks replace the board-wide wash on ordinary part hits. Only a new link in a special combo briefly slows playback.
+
+- Spring Cup sends a half-strength pulse on a new catch. Turnstile pays PLONKS on a left kick and mult on a right kick. Seam Magnet pays extra before a chip crosses a rail. Inverter Gate rewards opening the drop with a flip, which can still shorten the route.
+- Keystone counts its own socket. Tally pays its stored growth before red resets it. Lantern and Jackpot keep the plain reward while building their long-term bonuses.
+- Odd Peg, Even Peg and Stitch Pair pay as plain on an unmatched direct hit. Mirror and Tracing keep the plain hit plus their fallback when no part can be copied. A successful Mirror still uses the copied face.
+- The penalty schedule and drains are unchanged. Paired runs of `node tools/scoring/hazardBalance.ts 192 96201` on 0.62.0 and 0.63.0 kept starter clear counts at 187/192 on level 2 and 148/192 on level 3. Level 10 opening medians rose from 141,397 to 146,267 on the ranked board and from 674,469 to 701,427 on the ranked board with Quotient. These two builds still cleared almost every trial.
+
 ## 2026-12-12 · Stronger penalties for high scores (rules 0.62.0)
 
 Larger flat losses made early boards harder and had little effect on large combos. Rust now takes an extra 20% of PLONKS above 500. Leech does the same for mult above 10. The level rates still use the full tally. Converting the whole loss into a reward made Quotient builds stronger as the penalties increased, so adjacent Quotient Pegs cancel the full loss but pay at most 80 PLONKS or 1 mult per hit, including Double Drain and Euclid replays.

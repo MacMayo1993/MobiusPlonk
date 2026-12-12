@@ -245,18 +245,21 @@ export function createPopups(prefs: Prefs): Popups {
           if (side) steerLabel(node, side);
           // A hazard takes: its numbers show as losses.
           const signed = (n: number, text: string): string => (n < 0 ? `−${text}` : `+${text}`);
-          if (chips !== 0) {
-            node.append(span(signed(chips, formatBoardChips(Math.abs(chips))), 'popup-chips'));
-          }
-          if (added !== 0) {
-            node.append(span(signed(added, formatBoardMult(Math.abs(added))), 'popup-mult'));
-          }
-          for (const factor of factors) {
-            node.append(span(`×${formatBoardMult(factor)}`, 'popup-mult'));
-          }
-          if (cash !== 0) {
-            node.append(span(signed(cash, `$${formatBoardChips(Math.abs(cash))}`), 'popup-cash'));
-          }
+          const amount = (text: string, kind: string, loss: boolean) =>
+            node.append(span(text, loss ? kind + ' popup-loss' : kind));
+          if (chips !== 0)
+            amount(signed(chips, formatBoardChips(Math.abs(chips))), 'popup-chips', chips < 0);
+          if (added !== 0)
+            amount(
+              signed(added, formatBoardMult(Math.abs(added), added < 0)) +
+                (added < 0 ? ' mult' : ''),
+              'popup-mult',
+              added < 0,
+            );
+          for (const factor of factors)
+            amount(`×${formatBoardMult(factor, factor < 1000)}`, 'popup-mult', factor < 1000);
+          if (cash !== 0)
+            amount(signed(cash, `$${formatBoardChips(Math.abs(cash))}`), 'popup-cash', cash < 0);
         },
         cls,
       );

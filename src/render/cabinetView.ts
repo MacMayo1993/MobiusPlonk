@@ -39,7 +39,7 @@ import type { ChipFinish } from './finishes.ts';
 import { drawnDiscRadius, SLAB_Z, type CabinetFrame } from './coords.ts';
 import { DISC_Z } from './discsView.ts';
 import { createBinPulses } from './fx/binPulses.ts';
-import { createPegFlares } from './fx/pegFlares.ts';
+import { createPegFlares, type PegSignal } from './fx/pegFlares.ts';
 import { createPegIcons } from './fx/pegIcons.ts';
 import { createRailInlays } from './fx/railInlays.ts';
 import { createPegMarks, type PegMark } from './fx/pegMarks.ts';
@@ -109,10 +109,17 @@ export interface CabinetView {
   setStamps(stamps: ReadonlyMap<number, StampId>): void;
   strikeStamp(pegId: number): void;
   /**
-   * Light a peg up: it glows white-hot in its colour and a ripple runs out from it. Strength 1
+   * Trace the rim and show a scoring pattern on the glass. Strength 1
    * is a plain direct hit. A physical strike supplies its cabinet-space contact side.
    */
-  flashPeg(pegId: number, strength?: number, colour?: number, rim?: { x: number; y: number }): void;
+  flashPeg(
+    pegId: number,
+    strength?: number,
+    colour?: number,
+    rim?: { x: number; y: number },
+    signal?: PegSignal,
+  ): void;
+  clearPegEffects(): void;
   /** Light a peg's internal filament in `colour`, dimming smoothly to zero over `seconds`. */
   glowFilament(pegId: number, colour: number, seconds?: number, accumulate?: boolean): void;
   protectChips: ReturnType<typeof createBadgeClearance>['update'];
@@ -834,7 +841,7 @@ export function createCabinetView(
     halos: new PegInstances(halos),
   };
   // Flares: a white-hot core, a halo and a ripple ring over each peg that is struck.
-  const flares = createPegFlares(pegPositions, capRadius * 1.15, capRadius * 3.8);
+  const flares = createPegFlares(pegPositions, capRadius * 1.15, capRadius * 4.2);
   // Marks on the glass for pegs whose rule reaches past them: fields, arrows, hazards.
   const pegMarks = createPegMarks(pegPositions, capRadius * 1.12, crownZ + 0.02);
   // Animated glowing dashed seal rings round stamped pegs.
@@ -1023,7 +1030,11 @@ export function createCabinetView(
     const size = part || hazard ? SPECIAL_PEG_SCALE : BASE_PEG_SCALE;
     const age = knockAge[id]!;
     const struck = age < KNOCK_SETTLE && !options.prefs.reducedMotion;
-    const swell = struck ? 0.28 - 0.24 * Math.exp(-age / 0.12) : 0.28;
+    const swell = options.prefs.reducedMotion
+      ? 0
+      : struck
+        ? 0.28 - 0.24 * Math.exp(-age / 0.12)
+        : 0.28;
     const pop = size * (1 + swell * heat);
     const plain = look === 'none';
     const post = plain || look === 'ring' ? 0 : 1;
@@ -1842,7 +1853,19 @@ export function createCabinetView(
       }
       refreshPegs();
     },
-    flashPeg(pegId, strength = 1, colour, rim) {
+    clearPegEffects() {
+      flares.clear();
+      for (let id = 0; id < pegHeat.length; id++) {
+        if (!pegHeat[id] && !filamentLeft[id] && knockAge[id]! >= KNOCK_SETTLE) continue;
+        pegHeat[id] = 0;
+        filamentLeft[id] = filamentSpan[id] = 0;
+        knockAge[id] = KNOCK_SETTLE;
+        badges.get(id)?.element.classList.remove('is-struck');
+        placePeg(id);
+      }
+      refreshPegs();
+    },
+    flashPeg(pegId, strength = 1, colour, rim, signal) {
       const at = pegPositions[pegId];
       if (!at) return;
       badges.get(pegId)?.element.classList.add('is-struck');
@@ -1854,6 +1877,7 @@ export function createCabinetView(
         strength,
         rim,
         !glowsAs,
+        signal,
       );
       if (!rim || options.prefs.reducedMotion) return;
       const dx = -rim.x;

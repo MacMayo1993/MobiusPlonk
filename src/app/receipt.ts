@@ -9,7 +9,7 @@ import { ABILITIES } from '../core/content/upgrades.ts';
  */
 
 import {
-  applyOps,
+  ScoreReplay,
   DISCS,
   formatMilli,
   HAZARDS,
@@ -20,7 +20,6 @@ import {
   settle,
   splitStampReward,
   STAMPS,
-  START_TALLY,
   payoutProduct,
   type AppliedDrop,
   type DropResult,
@@ -156,6 +155,8 @@ function baseShares(
 ): Share[] {
   const { ops, cash } = event;
   switch (event.kind) {
+    case 'transfer':
+      return [{ source: partSource(event.part), ops, cash, continuation: true }];
     case 'verdict':
       return [{ source: { id: 'verdict', label: event.label, colour: '#bf7130' }, ops, cash }];
     case 'contact': {
@@ -348,16 +349,21 @@ export function dropReceipt(
   partAt: (pegId: number) => PartId | undefined,
   applied?: AppliedDrop,
 ): Receipt {
-  const sequence: Share[] = drop.ledger.flatMap((event) => sharesOf(event, partAt));
+  const frames = drop.ledger.map((event) => ({ event, shares: sharesOf(event, partAt) }));
+  const sequence = frames.flatMap((frame) => frame.shares);
 
   const payoutOf = (skip: string): number => {
-    let tally = START_TALLY;
+    const replay = new ScoreReplay();
     let factor = MILLI;
-    for (const share of sequence)
-      if (share.source.id !== skip) {
-        tally = applyOps(tally, share.ops);
-        if (share.payoutFactor) factor = payoutProduct(factor, share.payoutFactor);
-      }
+    for (const { event, shares } of frames) {
+      replay.begin(event, skip === 'part:compoundPeg');
+      for (const share of shares)
+        if (share.source.id !== skip) {
+          replay.apply(share.ops);
+          if (share.payoutFactor) factor = payoutProduct(factor, share.payoutFactor);
+        }
+    }
+    const tally = replay.total();
     const projected = factor !== MILLI ? { ...tally, mirrorFactor: factor } : tally;
     const payout = settle(projected, drop.settlement.taxMilli).payout;
     return applied

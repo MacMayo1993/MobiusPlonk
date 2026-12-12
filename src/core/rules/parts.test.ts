@@ -53,7 +53,7 @@ function hit(
     setPegMemory: (value) => (done.memory = value),
     chargeJackpot: () => done.calls.push('jackpot'),
     chargeBankShot: () => {},
-    holdSpring: () => {},
+    holdSpring: () => true,
     facing: { x: 0, y: 0 },
     wallet: 0,
     roundsCleared: 0,
@@ -71,7 +71,7 @@ function hit(
     mulMult: (n) => done.factors.push(n),
     addCash: (n) => (done.cash += n),
     setVelocity: (x, y) => (done.velocity = [x, y]),
-    flipFace: () => {},
+    flipFace: () => true,
     spawnTwin: () => {},
     pulseNeighbours: () => {},
     plainHit: (effectiveFace) => {
@@ -85,6 +85,46 @@ function hit(
   PART_BEHAVIOURS[part].onContact(ctx);
   return done;
 }
+
+describe('earned hits', () => {
+  it('pays the opening bonus only for a real flip on the very first contact', () => {
+    expect(hit('inverterGate')).toMatchObject({ chips: 115, mult: 1250 });
+    expect(hit('inverterGate', {}, { contacts: 2 })).toMatchObject({ chips: 15, mult: 250 });
+    expect(hit('inverterGate', {}, { flipFace: () => false })).toMatchObject({
+      chips: 15,
+      mult: 250,
+    });
+    expect(hit('seamMagnet', { gateFlips: 1 })).toMatchObject({ chips: 35, mult: 300 });
+    expect(hit('seamMagnet', { physicalCrossings: 1 })).toMatchObject({ chips: 0, mult: 300 });
+  });
+  it('keeps the face payout on missing copies, unpaired stitch hits and bank deposits', () => {
+    for (const id of ['tracingPeg', 'mirrorPeg'] as const) {
+      expect(hit(id)).toMatchObject({ chips: 13, mult: 0 });
+      expect(hit(id, { face: 1 })).toMatchObject({ chips: 5, mult: 150 });
+    }
+    expect(hit('stitchPair', {}, { stitchCharge: () => false })).toMatchObject({
+      chips: 8,
+      mult: 0,
+    });
+    expect(hit('stitchPair', { face: 1 })).toMatchObject({ chips: 0, mult: 150 });
+    expect(hit('stitchPair', { face: 1 }, { stitchRelease: () => true })).toMatchObject({
+      chips: 80,
+      mult: 500,
+    });
+    expect(hit('jackpotPeg')).toMatchObject({ chips: 8, calls: ['jackpot'] });
+    expect(hit('lantern', { face: 1 }, { pegMemory: 0b101 })).toMatchObject({
+      chips: 0,
+      mult: 350,
+    });
+  });
+  it('pulses a Spring Cup only on the first catch, keeping every direct face payout', () => {
+    const pulses: number[] = [];
+    const options = { pulseNeighbours: (power: number) => pulses.push(power) };
+    expect(hit('springCup', {}, options).chips).toBe(8);
+    expect(hit('springCup', { face: 1 }, { ...options, holdSpring: () => false }).mult).toBe(150);
+    expect(pulses).toEqual([500]);
+  });
+});
 
 describe('orientation parts', () => {
   const { chips, kickSpeed, liftSpeed } = PARTS.chiralBumper.params;
@@ -125,11 +165,11 @@ describe('chips engines', () => {
     });
   });
 
-  it('Tally Peg grows on cobalt and is wiped by vermilion', () => {
+  it('Tally Peg grows on cobalt and pays its bank before vermilion resets it', () => {
     const cobalt = hit('tallyPeg', { face: 0 }, { pegMemory: 15 });
     expect([cobalt.chips, cobalt.memory]).toEqual([25, 20]);
     const vermilion = hit('tallyPeg', { face: 1 }, { pegMemory: 15 });
-    expect([vermilion.chips, vermilion.memory]).toEqual([10, 0]);
+    expect([vermilion.chips, vermilion.memory]).toEqual([25, 0]);
   });
 
   it('Plumb Bob pays a disc that has never changed face', () => {
@@ -138,7 +178,8 @@ describe('chips engines', () => {
   });
 
   it('Keystone pays per neighbouring part, and Ballast weighs the disc down', () => {
-    expect(hit('keystone', {}, { neighbourParts: 3 }).chips).toBe(45);
+    expect(hit('keystone').chips).toBe(15);
+    expect(hit('keystone', {}, { neighbourParts: 3 }).chips).toBe(60);
     expect(hit('ballast').calls).toEqual([`weigh ${PARTS.ballast.params.gravityMilli}`]);
   });
 });
@@ -164,7 +205,10 @@ describe('multiplier engines', () => {
     expect(hit('evenPeg', {}, { contacts: 4 }).mult).toBe(500);
     expect(hit('evenPeg', {}, { contacts: 5 }).mult).toBe(0);
     expect(hit('oddPeg', {}, { contacts: 5 }).chips).toBe(30);
-    expect(hit('oddPeg', {}, { contacts: 4 }).chips).toBe(0);
+    expect(hit('oddPeg', {}, { contacts: 4 }).chips).toBe(8);
+    expect(hit('evenPeg', {}, { contacts: 5 }).chips).toBe(8);
+    expect(hit('evenPeg', { face: 1 }, { contacts: 5 }).mult).toBe(150);
+    expect(hit('oddPeg', { face: 1 }, { contacts: 4 }).mult).toBe(150);
   });
 });
 
@@ -232,7 +276,17 @@ describe('burn-outs, sacrifices and rule-benders', () => {
     const copiers = PART_IDS.filter((id) => PART_BEHAVIOURS[id].copies);
     expect(copiers).toEqual(['tracingPeg', 'mirrorPeg']);
     const uncopyable = PART_IDS.filter((id) => PART_BEHAVIOURS[id].uncopyable);
-    expect(uncopyable.sort()).toEqual(['mirrorPeg', 'stitchPair', 'tracingPeg', 'wormholePair']);
+    expect(uncopyable.sort()).toEqual([
+      'compoundPeg',
+      'conductorPeg',
+      'equalizerPeg',
+      'inheritancePeg',
+      'mirrorPeg',
+      'stitchPair',
+      'tracingPeg',
+      'vampirePeg',
+      'wormholePair',
+    ]);
   });
 
   it('every part has a rarity, and only rare parts multiply on a hit', () => {

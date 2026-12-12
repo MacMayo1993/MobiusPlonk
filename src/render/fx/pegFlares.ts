@@ -1,18 +1,30 @@
 import * as THREE from 'three';
+import type { HazardId, Scored } from '../../core/index.ts';
 
-/**
- * Peg flares: what a peg gives off when it is struck. A white-hot cap sits over the post, and a
- * halo of the peg's colour with a ripple ring running out from it lies on the glass. Two
- * instanced quads per peg sharing one set of attributes, drawn by a small shader, so a busy
- * drop costs two draw calls.
- *
- * The cap is drawn above the post (a struck post swells toward the viewer, and would hide
- * anything at the post's height). The halo and ring lie just above the glass, under the discs,
- * so a flare never hides the disc that caused it.
- *
- * The room is lit, so a flare is solid colour laid over the glass (normal blending) that turns
- * transparent as it fades, never a darker colour.
- */
+// Store the pattern in the existing per-instance state. A burst of hits still uses
+// only two draws, one on the glass and one on the crown of each struck peg.
+const SIGNALS = { tap: 0, chips: 1, mult: 2, cash: 3, drain: 4, refund: 5 } as const;
+export type PegSignal = keyof typeof SIGNALS;
+
+/** Read actual operations. A copied reward can differ from the face or the part's colour. */
+export function pegSignal(event: Pick<Scored, 'ops' | 'cash'> & { hazard?: HazardId }): PegSignal {
+  let chips = 0;
+  let mult = 0;
+  let factor = 1;
+  for (const op of event.ops) {
+    if (op.kind === 'addChips') chips += op.chips;
+    else if (op.kind === 'addMult') mult += op.milli;
+    else factor *= op.factorMilli / 1000;
+  }
+  if ((event.hazard === 'rustPeg' || event.hazard === 'leechPeg') && (chips > 0 || mult > 0))
+    return 'refund';
+  // Part trades can pay cash while spending chips. Show the sale and label the cost separately.
+  if (event.cash > 0) return 'cash';
+  if (chips < 0 || mult < 0 || factor < 1 || event.cash < 0) return 'drain';
+  if (mult > 0 || factor > 1) return 'mult';
+  return chips > 0 ? 'chips' : 'tap';
+}
+
 export interface PegFlares {
   readonly root: THREE.Object3D;
   /** Flare a peg. `power` 1 is a plain direct hit; parts and pulses go higher or lower. */
@@ -22,27 +34,33 @@ export interface PegFlares {
     power: number,
     rim?: { x: number; y: number },
     openRing?: boolean,
+    signal?: PegSignal,
   ): void;
   /** Move a peg's cap with its post while the post rocks from a knock. */
   follow(id: number, x: number, y: number, z: number, squash?: THREE.Matrix4): void;
   clear(): void;
-  /** `ripples` false (reduced motion) keeps the glow but drops the running ring. */
+  /** `ripples` false (reduced motion) holds the highlight and outline still. */
   update(dt: number, ripples: boolean): void;
 }
 
 /** Seconds a flare lasts, at power 1 (stronger flares last a little longer). */
 const LIFE = 0.5;
-const GLINT_LIFE = 0.22;
+const GLINT_LIFE = 0.26;
 
 const VERTEX = /* glsl */ `
   attribute vec3 flareColour;
-  attribute vec2 flareState;
+  attribute vec3 flareState;
   attribute vec4 flareRim;
   varying vec4 vRim;
   varying vec2 vUv;
   varying vec3 vColour;
-  varying vec2 vState;
+  varying vec3 vState;
   void main() {
+    // Idle pegs have no fragments, even on the larger halo quads.
+    if (flareState.x >= 1.0) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
     vUv = uv * 2.0 - 1.0;
     vColour = flareColour;
     vState = flareState;
@@ -60,62 +78,85 @@ const FRAGMENT = /* glsl */ `
   uniform float ripples;
   varying vec2 vUv;
   varying vec3 vColour;
-  varying vec2 vState;
+  varying vec3 vState;
   void main() {
     float age = vState.x;
     if (age > 0.995) discard;
     float power = min(1.4, vState.y);
     float d = length(vUv);
-    float fade = 1.0 - age;
+    if (d > 1.0) discard;
+    bool open = vRim.z > 0.5;
+    float signal = floor(vState.z + 0.5);
+    bool drain = signal == ${SIGNALS.drain}.0;
+    bool refund = signal == ${SIGNALS.refund}.0;
+    bool cash = signal == ${SIGNALS.cash}.0;
+    bool mult = signal == ${SIGNALS.mult}.0;
+    bool tap = signal == ${SIGNALS.tap}.0;
+    float fade = 1.0 - smoothstep(0.25, 1.0, age);
+    // Strike direction in board space, with a fixed orientation for pulses.
+    vec2 n = dot(vRim.xy,vRim.xy) < 0.01 ? vec2(0.,1.) : vRim.xy;
+    vec2 t = vec2(-n.y, n.x);
+    vec2 local = vec2(dot(vUv,n),dot(vUv,t));
+    vec3 hot = vec3(3.2, 2.7, 1.8);
+    vec3 ink = drain ? vec3(0.92,0.025,0.042) : refund ? vec3(0.06,0.98,0.72) : vColour;
     vec3 colour;
     float alpha;
-    if (vRim.z > 0.5) {
-      if (cap > 0.5) {
-        // Colour the plating without filling the opening.
-        float band = 1.0 - smoothstep(0.06, 0.14, abs(d - 0.36));
-        alpha = 0.65 * band * (1.0 - smoothstep(0.08, 0.78, age));
-        colour = vColour;
-      } else {
-        // A soft wave leaves the rim as the head cools, spreading into the glass.
-        if (ripples < 0.5) discard;
-        float travel = smoothstep(0.12, 0.94, age);
-        float radius = mix(0.26, 0.88, travel);
-        float width = mix(0.10, 0.24, travel);
-        float wave = 1.0 - smoothstep(0.0, width, abs(d - radius));
-        alpha = 0.95 * wave * smoothstep(0.10, 0.24, age) * (1.0 - smoothstep(0.50, 1.0, age));
-        colour = vColour;
-      }
-    } else if (cap > 0.5) {
-      // Over the post: a white-hot core in a body of the peg's colour, with a corona past the
-      // rim. The core shrinks first, so the peg cools from white through its colour.
-      float core = 1.0 - smoothstep(mix(0.34, 0.0, age) - 0.08, mix(0.34, 0.0, age), d);
-      float body = 1.0 - smoothstep(0.5, 0.58, d);
-      float corona = 1.0 - smoothstep(0.45, 1.0, d);
-      alpha = max(body, corona * corona) * min(1.0, 1.5 * fade) * min(1.0, power);
-      vec3 hot = vec3(1.0) * (2.0 + 2.0 * power);
-      colour = mix(vColour * (1.0 + 0.5 * fade), hot, core);
-    } else {
-      // A ring running out from the rim, thinning as it goes, round a wash that shrinks.
-      float radius = mix(0.28, 1.0, 1.0 - fade * fade);
-      float width = mix(0.18, 0.05, age);
-      float ring = (1.0 - smoothstep(0.0, width, abs(d - radius))) * ripples;
-      float wash = 1.0 - smoothstep(0.1, 0.6 * (1.0 - 0.45 * age), d);
-      alpha = max(ring, wash * 0.8) * fade * min(1.0, power);
-      colour = vColour;
-    }
-    if (cap > 0.5 && vRim.w < 1.0) {
-      // A four-point reflection travels a quarter turn from the contact across the metal.
-      // In reduced motion the contact gets a small stationary highlight.
-      float turn = 1.57 * smoothstep(0.0, 0.95, vRim.w) * ripples;
-      vec2 normal = vRim.xy;
-      vec2 tangent = vec2(-normal.y, normal.x);
-      vec2 p = vUv - mix(0.53, 0.36, vRim.z) * (normal * cos(turn) + tangent * sin(turn));
-      float core = 1.0 - smoothstep(0.025, 0.11, length(p));
+    if (cap > 0.5) {
+      // Trace the bevel, leaving the hole in a glass ring and the engraved icon exposed.
+      float r = open ? 0.41 : 0.84;
+      float band = 1.0 - smoothstep(0.015, open ? 0.155 : 0.16, abs(d - r));
+      float edge = 1.0 - smoothstep(0.0, 0.048, abs(d - r));
+      float turn = 1.85 * smoothstep(0.0, 1.0, vRim.w) * ripples;
+      vec2 p = local - r * vec2(cos(turn),sin(turn));
+      float spark = 1.0 - smoothstep(0.01, 0.125, length(p));
       vec2 rays = abs(p);
-      float star = 1.0 - smoothstep(0.0, 1.0, min(rays.x + 5.0 * rays.y, rays.y + 5.0 * rays.x) / 0.24);
-      float glint = max(core, star * ripples) * (1.0 - smoothstep(0.17, 1.0, vRim.w));
-      colour = mix(colour, vec3(3.8, 3.4, 2.8), glint);
-      alpha = max(alpha, glint);
+      float star = 1.0 - smoothstep(0.0,0.39,min(rays.x+5.*rays.y,rays.y+5.*rays.x));
+      float shine = max(spark,star*ripples) * (1.0 - smoothstep(0.28,1.0,vRim.w));
+      float sweep = (1.0 - smoothstep(0.0,0.66,length(p))) * (1.0-vRim.w);
+      colour = mix(ink * 1.55,hot,clamp(shine + sweep*0.8 + edge*0.24,0.,1.));
+      alpha = max(shine,band*(0.58 + 0.34*sweep) + edge*0.2) * fade;
+    } else {
+      // A bright leading edge with a dark hairline reads against glass and shadow.
+      // Only drains travel inward. Reduced motion holds the pattern at a fixed radius.
+      float progress = mix(0.62, 1.0 - (1.0 - age) * (1.0 - age), ripples);
+      float start = open ? 0.39 : 0.68;
+      float radius = mix(start, open ? 0.685 : 0.89, drain ? 1.0-progress : progress);
+      float delta = d - radius;
+      float edge = 1.0 - smoothstep(0.006,0.035,abs(delta));
+      float outline = 1.0 - smoothstep(0.025,0.066,abs(delta));
+      float glow = 1.0 - smoothstep(0.0,0.21,abs(delta));
+      // Fold the plane into octants. Four bright points for chips, diagonal
+      // cuts for mult, a reeded double rim for brass, inward teeth for a drain.
+      vec2 p = abs(vUv);
+      vec2 q = vec2(max(p.x,p.y), min(p.x,p.y));
+      float diag = (q.x-q.y)*0.7071;
+      float tip = 0.0;
+      float arc = 1.0;
+      if (drain) {
+        float tooth = abs(q.x-radius+0.04-0.8*q.y);
+        tip = (1.0-smoothstep(0.016,0.049,tooth))*(1.0-smoothstep(0.095,0.15,q.y));
+        arc = smoothstep(0.12,0.20,q.y);
+      } else if (refund) {
+        tip = 1.0-smoothstep(0.01,0.04, min(abs(delta),q.y) + max(0.,max(abs(delta),q.y)-0.095));
+        arc = 1.0-smoothstep(0.24,0.32,q.y);
+      } else if (cash) {
+        tip = 1.0-smoothstep(0.002,0.032,abs(delta+0.102));
+        float tick = min(min(q.y,diag), abs(0.92388*q.y-0.38268*q.x));
+        tip = max(tip, (1.-smoothstep(0.008,0.032,tick))*(1.-smoothstep(0.035,0.063,abs(delta+0.05))));
+      } else if (mult) {
+        tip = (1.0-smoothstep(0.012,0.044,diag))*(1.0-smoothstep(0.07,0.17,abs(delta)));
+        arc = smoothstep(0.05,0.23,q.y);
+      } else if (!tap) {
+        tip = 1.0-smoothstep(0.066,0.122,abs(delta)+1.7*q.y);
+        arc = smoothstep(0.02,0.11,diag);
+      }
+      float line = edge*arc;
+      vec3 shade = drain ? vec3(0.09,0.003,0.019) : ink*0.15;
+      colour = mix(ink,shade,outline);
+      colour = mix(colour,ink*1.8,line);
+      colour = mix(colour,drain ? vec3(3.2,0.30,0.16) : hot,tip);
+      alpha = max(max(line,tip),max(outline*arc*0.78,glow*0.36)) * fade;
+      alpha *= (tap ? 0.48 : 1.) * min(1.0,power*1.3) * mix(0.72,1.0,ripples);
     }
     gl_FragColor = vec4(colour, clamp(alpha, 0.0, 1.0));
     #include <tonemapping_fragment>
@@ -137,7 +178,7 @@ export function createPegFlares(
   const rims = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
   for (let i = 0; i < count; i++) rims.setW(i, 1);
   rims.setUsage(THREE.DynamicDrawUsage);
-  const states = new THREE.InstancedBufferAttribute(new Float32Array(count * 2).fill(1), 2);
+  const states = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(1), 3);
   colours.setUsage(THREE.DynamicDrawUsage);
   states.setUsage(THREE.DynamicDrawUsage);
   const ripples = { value: 1 };
@@ -176,11 +217,13 @@ export function createPegFlares(
 
   return {
     root,
-    flare(id, hex, power, rim, openRing = false) {
+    flare(id, hex, power, rim, openRing = false, signal = 'tap') {
       if (id < 0 || id >= count) return;
       // A weak flare does not cut short a stronger one still burning.
       const live = (1 - ages[id]!) * states.getY(id);
       if (!rim && power < live) return;
+      // An immediate split, warp or gate flash must not erase the contact's payout.
+      if (signal === 'tap' && !rim && rims.getW(id) < 1 && states.getZ(id) !== SIGNALS.tap) return;
       // Pulses can refresh the underlying flare during a strike; only physical contacts
       // start or redirect the shorter reflection on top of it.
       if (rim) {
@@ -197,10 +240,10 @@ export function createPegFlares(
       }
       rims.needsUpdate = true;
       ages[id] = 0;
-      lives[id] = openRing ? 0.32 : LIFE * (0.8 + 0.25 * Math.min(2, power));
+      lives[id] = openRing ? 0.39 : LIFE * (0.8 + 0.25 * Math.min(2, power));
       colour.setHex(hex);
       colours.setXYZ(id, colour.r, colour.g, colour.b);
-      states.setXY(id, 0, power);
+      states.setXYZ(id, 0, power, SIGNALS[signal]);
       colours.needsUpdate = true;
       states.needsUpdate = true;
     },
@@ -223,7 +266,7 @@ export function createPegFlares(
     clear() {
       ages.fill(1);
       for (let i = 0; i < count; i++) {
-        states.setX(i, 1);
+        states.setXYZ(i, 1, 0, SIGNALS.tap);
         rims.setW(i, 1);
       }
       rims.needsUpdate = true;

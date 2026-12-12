@@ -32,7 +32,7 @@ import {
 
 /**
  * Deterministic live demonstrations for Euclid's Elements · Book III (Field Guide).
- * Every page showcase and every individual card/hazard (103 cards + 8 hazards) simulates a real
+ * Every page showcase and every individual card/hazard simulates a real
  * drop on STARTER_CABINET so the live 3D board can play it inside the recessed Magritte window.
  */
 
@@ -151,6 +151,22 @@ export function buildPartDemo(id: PartId, rank = 0, facing?: Facing): LiveDemoSc
     lastDrop = true;
     x = pegs[p]!.x;
     inspectPeg = p;
+  } else if (id === 'inheritancePeg') {
+    inspectPeg = pegAt(0, 3);
+    placements.set(inspectPeg, id);
+    placements.set(pegAt(1, 2), 'splitterPrism');
+    placements.set(pegAt(1, 3), 'splitterPrism');
+    x = pegs[inspectPeg]!.x + 4;
+  } else if (id === 'compoundPeg') {
+    inspectPeg = pegAt(1, 3);
+    placements.set(pegAt(0, 3), 'furnace');
+    placements.set(inspectPeg, id);
+    x = pegs[pegAt(0, 3)]!.x + 4;
+  } else if (id === 'equalizerPeg' || id === 'vampirePeg' || id === 'conductorPeg') {
+    inspectPeg = pegAt(0, 3);
+    placements.set(inspectPeg, id);
+    discs = 3;
+    x = pegs[inspectPeg]!.x;
   } else if (id === 'bellows') {
     const p = pegAt(2, 3);
     placements.set(p, 'bellows');
@@ -199,13 +215,16 @@ export function buildPartDemo(id: PartId, rank = 0, facing?: Facing): LiveDemoSc
       roundsCleared: 4,
     },
     (r) =>
-      hasEvent(
-        r,
-        (e) =>
-          e.kind === 'contact' &&
-          e.part === id &&
-          (id !== 'escrowPeg' || (e.face === 1 && e.pegMemory === 0)),
-      ),
+      ['equalizerPeg', 'vampirePeg', 'conductorPeg', 'inheritancePeg'].includes(id)
+        ? hasEvent(r, (e) => e.kind === 'transfer' && e.part === id)
+        : hasEvent(
+            r,
+            (e) =>
+              e.kind === 'contact' &&
+              (id !== 'compoundPeg' || !!e.compounded) &&
+              e.part === id &&
+              (id !== 'escrowPeg' || (e.face === 1 && e.pegMemory === 0)),
+          ),
     36,
     id === 'escrowPeg' ? 2 : 11,
   );
@@ -279,6 +298,9 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
     discs = 2;
     crit = true;
     relics = [id, 'solarInversion'];
+  } else if (id === 'kingmaker') {
+    discs = 2;
+    crit = true;
   } else if (id === 'billiardResonance' || id === 'chorusEffect' || id === 'sympatheticBins') {
     discs = 3;
     relics = [id, 'solarInversion'];
@@ -623,7 +645,7 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
       scene = {
         key: `page:${pageKey}`,
         title: 'Peg Parts Showcase',
-        subtitle: 'Pick any of the 51 Peg Parts below to watch it fire live.',
+        subtitle: 'Pick any of the Peg Parts below to watch it fire live.',
         backdrop: 3,
         placements,
         stamps: new Map(),

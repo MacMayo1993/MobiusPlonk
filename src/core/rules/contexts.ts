@@ -47,14 +47,16 @@ export interface ContactContext extends ScoreContext, RunFacts {
   readonly pegMemory: number;
   setPegMemory(value: number): void;
   chargeBankShot(): void;
-  holdSpring(): void;
+  /** True only on a new physical catch by this cup. */
+  holdSpring(): boolean;
   /** The way the peg's arrow points, as a unit vector (a Vane Magnet); (0, 0) for other pegs. */
   readonly facing: { readonly x: number; readonly y: number };
   /** Draw from the drop's gameplay stream. */
   random(): number;
   addCash(cash: number): void;
   setVelocity(vx: number, vy: number): void;
-  flipFace(): void;
+  /** True only for an actual gate flip, never a replay or a locked chip. */
+  flipFace(): boolean;
   /** Request an opposite-face twin. The simulation enforces once per prism per drop and the live-disc cap. */
   spawnTwin(): void;
   pulseNeighbours(strengthMilli: number): void;

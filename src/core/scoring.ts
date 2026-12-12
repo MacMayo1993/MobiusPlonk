@@ -1,13 +1,12 @@
 /**
  * The drop tally and settlement (design document section 4).
  *
- * Every disc shares one tally. A dark negadisc (a Rift ejecta, for its spell after the dive)
+ * Every disc owns its base points and multiplier. A dark negadisc (a Rift ejecta, for its spell after the dive)
  * scores in reverse: what would have raised the tally lowers it instead, never below zero.
- * Settlement happens once, after the last disc lands: chips × multiplier, rounded half up, then
- * any round tax, rounded again.
+ * Round each disc, sum once, then apply drop-wide effects and round tax.
  */
 
-import { TALLY_CAP } from './content/rules.ts';
+import { OPENING_CHIPS, TALLY_CAP } from './content/rules.ts';
 import { MILLI, mulMilli, roundHalfUp } from './fixed.ts';
 
 export interface Tally {
@@ -17,6 +16,8 @@ export interface Tally {
 }
 
 export interface DropTally extends Tally {
+  /** Present only on the sum of multiple independently rounded scores. */
+  readonly discCount?: number;
   readonly mirrorFactor?: number;
 }
 
@@ -25,6 +26,7 @@ export function payoutProduct(previous: number, factor: number): number {
   return Math.min(TALLY_CAP.payoutFactor, mulMilli(previous, factor));
 }
 
+export const DISC_START: Tally = { chips: OPENING_CHIPS, multMilli: MILLI };
 export const START_TALLY: Tally = { chips: 0, multMilli: MILLI };
 
 export type ScoreOp =
@@ -101,7 +103,7 @@ export interface Settlement {
 }
 
 export function settle(tally: DropTally, taxMilli: number = MILLI): Settlement {
-  const net = mulMilli(tally.chips, tally.multMilli);
+  const net = Math.min(TALLY_CAP.subtotal, mulMilli(tally.chips, tally.multMilli));
   const raw = tally.mirrorFactor
     ? Math.sign(net) * mulMilli(Math.abs(net), tally.mirrorFactor)
     : net;
@@ -112,4 +114,51 @@ export function settle(tally: DropTally, taxMilli: number = MILLI): Settlement {
 /** Credit a settled drop to its round. A Nega-PLONK reverses the payout and the bank floors at zero. */
 export function applyRoundPayout(banked: number, payout: number, nega: boolean): number {
   return Math.max(0, banked + (nega ? -payout : payout));
+}
+
+/** Personal scores survive landing. Fusion consumes the second account permanently.
+ * Global bonuses are evaluated only once, after the last landing. */
+export class DiscScores {
+  readonly accounts = new Map<number, Tally>();
+
+  open(id: number): void {
+    this.accounts.set(id, DISC_START);
+  }
+
+  get(id: number): Tally {
+    return this.accounts.get(id) ?? DISC_START;
+  }
+
+  compound(id: number): void {
+    this.accounts.set(id, { chips: chipsCap(settle(this.get(id)).raw), multMilli: MILLI });
+  }
+
+  fuse(id: number, other: number): void {
+    this.accounts.set(id, {
+      chips: chipsCap(settle(this.get(id)).raw + settle(this.get(other)).raw),
+      multMilli: MILLI,
+    });
+    this.accounts.delete(other);
+  }
+
+  total(): DropTally {
+    if (this.accounts.size === 0) return START_TALLY;
+    if (this.accounts.size === 1) return this.accounts.values().next().value!;
+    let chips = 0;
+    for (const account of this.accounts.values()) {
+      chips = Math.min(TALLY_CAP.subtotal, chips + settle(account).raw);
+    }
+    return { chips, multMilli: MILLI, discCount: this.accounts.size };
+  }
+}
+
+/** A pooled subtotal can already exceed the base cap of a single PLONK. */
+export function applyScore(tally: DropTally, ops: readonly ScoreOp[]): DropTally {
+  if (!tally.discCount) return applyOps(tally, ops);
+  let { chips, multMilli } = tally;
+  for (const op of ops) {
+    if (op.kind === 'addChips') chips = Math.min(TALLY_CAP.subtotal, lower(chips, op.chips));
+    else multMilli = applyOp({ chips, multMilli }, op).multMilli;
+  }
+  return { chips, multMilli, discCount: tally.discCount };
 }

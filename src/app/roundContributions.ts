@@ -1,9 +1,8 @@
 import {
-  applyOps,
+  ScoreReplay,
   MILLI,
   payoutProduct,
   settle,
-  START_TALLY,
   type AppliedDrop,
   type DropResult,
   type PartId,
@@ -116,18 +115,27 @@ export function roundContributions(
   };
   const pegPoints = { ...previous.pegPoints };
   const payoutBonuses: { source: Source; factor: number }[] = [];
-  let tally = START_TALLY;
+  const replay = new ScoreReplay();
   let raw = 0;
   const sign = negative ? -1 : 1;
   for (const event of drop.ledger) {
+    let tally = replay.begin(event);
+    const starting = settle(replay.total()).raw;
+    if (starting !== raw) {
+      const source = event.kind === 'relic' && event.fusion ? 'Fusion' : 'Starting PLONKS';
+      const row = rowFor(adjustment(source === 'Fusion' ? 'fusion' : 'opening', source));
+      row.points += sign * (starting - raw);
+      row.hits++;
+      raw = starting;
+    }
     const before = raw;
     for (const share of sharesOf(event, (id) => parts.get(id))) {
       if (share.payoutFactor)
         payoutBonuses.push({ source: share.source, factor: share.payoutFactor });
       if (!share.ops.length && !share.cash) continue;
       const row = rowFor(share.source);
-      const next = applyOps(tally, share.ops);
-      const points = settle(next).raw;
+      const next = replay.apply(share.ops);
+      const points = settle(replay.total()).raw;
       if (
         event.kind === 'bin' &&
         share.source.id === 'bins' &&
@@ -147,7 +155,7 @@ export function roundContributions(
     const socket =
       event.kind === 'pulse'
         ? event.sourcePegId
-        : event.kind === 'contact' || event.kind === 'stamp'
+        : event.kind === 'contact' || event.kind === 'stamp' || event.kind === 'transfer'
           ? event.pegId
           : undefined;
     if (socket !== undefined && raw !== before)
@@ -160,7 +168,7 @@ export function roundContributions(
   for (const { source, factor } of payoutBonuses) {
     const row = rowFor(source);
     multiplier = payoutProduct(multiplier, factor);
-    const total = settle({ ...tally, mirrorFactor: multiplier }).raw;
+    const total = settle({ ...replay.total(), mirrorFactor: multiplier }).raw;
     row.points += sign * (total - raw);
     row.hits++;
     raw = total;

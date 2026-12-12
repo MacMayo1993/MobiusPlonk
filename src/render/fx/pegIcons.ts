@@ -80,6 +80,12 @@ const ICON_ORDER: readonly PegIconId[] = [
   'bellows',
   'debtCollector',
   'pendulumWeight',
+  'inheritancePeg',
+  'equalizerPeg',
+  'vampirePeg',
+  'conductorPeg',
+  'compoundPeg',
+
   'rift',
   'toll',
   'wetInk',
@@ -1025,6 +1031,43 @@ const DRAWERS: Record<PegIconId, DrawFn> = {
     c.quadraticCurveTo(30, 6, 16, 6);
     c.stroke();
     arrowHead(c, 10, 6, Math.PI, 9);
+  },
+  inheritancePeg: (c) => {
+    line(c, 0, -24, 0, 0);
+    dot(c, 0, -24, 9);
+    for (const x of [-22, 22]) {
+      line(c, 0, 0, x, 20);
+      dot(c, x, 20, 7);
+    }
+  },
+  equalizerPeg: (c) => {
+    for (const y of [-12, 12]) c.fillRect(-28, y - 5, 56, 10);
+  },
+  vampirePeg: (c) => {
+    for (const x of [-19, 19]) {
+      c.beginPath();
+      c.moveTo(x - 12, -22);
+      c.lineTo(x + 12, -22);
+      c.lineTo(x, 30);
+      c.fill();
+    }
+  },
+  conductorPeg: (c) => {
+    dot(c, 0, 0, 7);
+    for (const a of [0, Math.PI])
+      for (const r of [17, 30]) {
+        c.beginPath();
+        c.arc(0, 0, r, a - 0.9, a + 0.9);
+        c.stroke();
+      }
+  },
+  compoundPeg: (c) => {
+    c.beginPath();
+    c.arc(0, 0, 26, 0.35, 5.9);
+    c.stroke();
+    arrowHead(c, 24, -10, 1.3, 12);
+    line(c, -10, 0, 10, 0);
+    line(c, 0, -10, 0, 10);
   },
   pendulumWeight: (c) => {
     // A pendulum on its pivot, with teal ticks for its swing.

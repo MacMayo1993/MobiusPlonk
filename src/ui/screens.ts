@@ -212,7 +212,7 @@ function rulesSection(): HTMLElement {
   item('Flip', 'Blue falls. Red rises. Cross a side rail to switch faces.');
   item(
     'Score',
-    'Blue peg hits add PLONKS. Red hits add multiplier. The drop pays PLONKS × multiplier. Each multiplier slab pays its printed factor on the first landing per drop, then +0.50 mult on each repeat.',
+    'Each PLONK starts at 8 × 1. Blue hits add base points. Red hits add mult. Each catcher multiplies only the chip that lands there. Add the scores, then apply drop bonuses.',
   );
   item(
     'Rounds',

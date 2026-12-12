@@ -116,7 +116,7 @@ describe('Curator gallery frames', () => {
     const result = step(run, launch);
     expect(result.state.relics).toEqual(run.relics);
     expect(result.drop!.ledger.filter((e) => e.kind === 'relic')).toEqual([]);
-    expect(result.drop!.settlement.payout).toBe(328);
+    expect(result.drop!.settlement.payout).toBe(336);
     const stamped = step(
       {
         ...run,
@@ -227,6 +227,14 @@ describe('The House Always Wins', () => {
     expect(verdict({ ...plan, visitor: 'bookmaker' }, [bin(2)], tally).cash).toBe(2);
     expect(verdict({ ...plan, visitor: 'mimic', gain: 900 }, [], tally).factor).toBe(650);
     expect(verdict({ ...plan, visitor: 'mathematician' }, [], tally).factor).toBe(1000);
+    const pooled = { chips: 1000, multMilli: 1000, discCount: 2 };
+    const accounts = [
+      { chips: 150, multMilli: 5000 },
+      { chips: 50, multMilli: 5000 },
+    ];
+    expect(
+      verdict({ ...plan, visitor: 'mathematician' }, [], pooled, undefined, accounts).factor,
+    ).toBe(1000);
   });
   it('rotates covers, swaps prizes and returns both sockets after a loan', () => {
     const curator: RunState = {

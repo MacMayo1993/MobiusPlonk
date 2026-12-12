@@ -1,5 +1,12 @@
 import { splitStampReward, type DropResult, type LedgerEvent } from './events.ts';
-import { applyOp, settle, START_TALLY, type DropTally } from './scoring.ts';
+import {
+  applyScore,
+  DiscScores,
+  settle,
+  START_TALLY,
+  type DropTally,
+  type ScoreOp,
+} from './scoring.ts';
 
 export interface AppliedDrop {
   readonly before: number;
@@ -71,12 +78,49 @@ function cashSources(event: LedgerEvent) {
   ];
 }
 
+/** Reconstruct personal accounts from the ledger without simulating any physics.
+ * Receipts can replay just the selected operations. Spawn, fusion and landing order
+ * stay fixed. Looking Glass and tax always act on the completed drop. */
+export class ScoreReplay {
+  readonly scores = new DiscScores();
+  private id = 0;
+  private pooled: DropTally | undefined;
+
+  begin(event: LedgerEvent, omitCompound = false): DropTally {
+    if (event.kind === 'launch') this.scores.open(event.discId);
+    if ((event.kind === 'split' || event.kind === 'cross') && event.twinId !== undefined)
+      this.scores.open(event.twinId);
+    if (event.kind === 'relic' && event.fusion)
+      this.scores.fuse(event.discId, event.fusion.otherId);
+    if (!omitCompound && event.kind === 'contact' && event.compounded)
+      this.scores.compound(event.discId);
+    if (!('ops' in event)) return this.total();
+    if (event.global) this.pooled ??= this.scores.total();
+    this.id = event.discId;
+    return this.pooled ?? this.scores.get(this.id);
+  }
+  apply(ops: readonly ScoreOp[]): DropTally {
+    if (this.pooled) {
+      this.pooled = applyScore(this.pooled, ops);
+      return this.pooled;
+    }
+    const next = applyScore(this.scores.get(this.id), ops);
+    this.scores.accounts.set(this.id, next);
+    return next;
+  }
+  total(): DropTally {
+    return this.pooled ?? this.scores.total();
+  }
+}
+
 /** Expand the authoritative ledger on demand, with the same clamping and rounding as gameplay. */
 export function traceDrop(drop: DropResult, applied?: AppliedDrop, finalWallet?: number) {
+  const replay = new ScoreReplay();
   let tally: DropTally = START_TALLY;
   let cash = 0;
   const events = drop.ledger.map((event, sequence) => {
-    const before = tally;
+    const before = replay.begin(event);
+    let local = before;
     const cashBefore = cash;
     const proofPegs =
       'ops' in event
@@ -85,27 +129,27 @@ export function traceDrop(drop: DropResult, applied?: AppliedDrop, finalWallet?:
     const operations =
       'ops' in event
         ? event.ops.map((op, index) => {
-            const before = tally;
-            tally = { ...tally, ...applyOp(tally, op) };
+            const before = local;
+            local = replay.apply([op]);
             return {
               cause: operationCause(event, index),
               op,
               before,
-              after: tally,
+              after: local,
               ...(proofPegs?.[index] !== undefined && { pegId: proofPegs[index] }),
             };
           })
         : [];
-    if ('after' in event) {
-      tally = event.after;
-      cash += event.cash;
-    }
+    if ('dropAfter' in event && event.dropAfter) tally = event.dropAfter;
+    else if ('after' in event) tally = event.after;
+    if ('cash' in event) cash += event.cash;
     return {
       sequence,
       event,
       before,
       operations,
-      after: tally,
+      after: local,
+      dropAfter: tally,
       cashBefore,
       cashAfter: cash,
       cashSources: cashSources(event),
