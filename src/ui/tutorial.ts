@@ -3,6 +3,7 @@ import {
   DISCS,
   formatMilli,
   GALLERY_SLOTS,
+  HARD_CLOSING_COLUMNS,
   HAZARD_IDS,
   HAZARDS,
   PART_IDS,
@@ -22,7 +23,7 @@ import {
 import { bookMargin } from './bookMargin.ts';
 import { guideCompass } from './propOne.ts';
 import { button, el } from './dom.ts';
-import { bookInk, narrate, printBookText, tutorialLettering, type BookText } from './narration.ts';
+import { bookInk, printBookText, tutorialLettering, type BookText } from './narration.ts';
 import { itemArt, type WorkshopItem } from './workshopArt.ts';
 
 /**
@@ -45,6 +46,7 @@ export interface TutorialDemoInfo {
 
 export interface TutorialDemoHost {
   readonly board: HTMLElement;
+  onIndex(): void;
   onShowPage(pageKey: string): TutorialDemoInfo;
   onShowItem(kind: TutorialItemKind, id: string): TutorialDemoInfo;
   onReplay(): void;
@@ -131,26 +133,16 @@ export function buildTutorialPages(): readonly BookPage[] {
       caption: 'Live drop: blue falls for PLONKS, crosses the side rail, and rises red for mult.',
       heading: [bookInk('blue', 'Blue falls'), ', ', bookInk('red', 'red rises')],
       text: [
-        'Drop from the top bar with Space or a tap. ',
-        bookInk('blue', `Blue hits add +${plainChips} PLONKS`),
-        '.\n\n',
-        'Cross either side rail to flip faces, earn ',
-        bookInk('points', `+${crossChips} PLONKS`),
+        'Tap the board or press Space. Each PLONK starts at 8 × 1. On plain pegs, ',
+        bookInk('blue', `blue adds ${plainChips} points`),
         ' and ',
-        bookInk('red', `+${crossMult} mult`),
-        ', and climb back up. ',
-        bookInk('red', `Red hits add +${plainMult} mult`),
+        bookInk('red', `red adds ${plainMult} mult`),
         '.\n\n',
-        'Each chip starts with 8 points and keeps its own ',
-        { text: 'base × mult', bold: true },
-        '. Catchers pay each chip separately. Add the scores to get the drop total.',
+        `A rail flip adds ${crossChips} points and ${crossMult} mult. Both carry over when you flip back. Each catcher pays that PLONK’s own base × mult.`,
       ],
-      actionLabel: 'Play it',
-      action: [
-        'Stop the meter on the ',
-        bookInk('points', 'gold +1 notch'),
-        ' to fire twin PLONKS from both ends at the same spot.',
-      ],
+      actionLabel: 'Aim for gold',
+      action:
+        'Stop on the gold notch to launch from both ends. Tap a landed PLONK to review its hits.',
     },
     {
       key: '02-workshop',
@@ -160,18 +152,14 @@ export function buildTutorialPages(): readonly BookPage[] {
       caption: 'The Workshop opens after Closing: open the free Peg Pack, then buy packs or cards.',
       heading: 'Stages & the Workshop',
       text: [
-        `Each round has three stages: ${STAGES[1].name} (${STAGES[1].drops} drops), ${STAGES[2].name} (${STAGES[2].drops} drops), and ${STAGES[3].name} (${STAGES[3].drops} drops).\n\n`,
-        'Unused drops pay bonus ',
-        bookInk('cash', 'cash'),
-        '. Clear Closing to open the Avante Garde Carde Shoppe.\n\n',
-        `Beat all ${ROUNDS.length} rounds to win the Contract and unlock Endless.`,
+        `Each level gives you ${STAGES[1].drops} drops in ${STAGES[1].name}, ${STAGES[2].drops} in ${STAGES[2].name} and ${STAGES[3].drops} in ${STAGES[3].name}. The score resets each stage.\n\n`,
+        'Check the final paths and Round stats after a clear. Finish Closing to visit the Workshop. Clear level ',
+        String(ROUNDS.length),
+        ' to unlock Endless.',
       ],
-      actionLabel: 'Play it',
-      action: [
-        'Open your ',
-        bookInk('cash', 'free Peg Pack'),
-        ' and keep one peg. Buy as many packs and cards as your cash allows.\nYou get one free pick per visit. Reroll before picking to see different pegs.',
-      ],
+      actionLabel: 'Free Peg Pack',
+      action:
+        'Keep one free peg per visit. Reroll before picking to change your options. After level 3, you can trade the unopened pack for a Mint peg before rerolling.',
     },
 
     // Chapter II · Types of Cards ---------------------------------------------------------------
@@ -182,32 +170,15 @@ export function buildTutorialPages(): readonly BookPage[] {
       image: '03-peg-parts.jpg',
       caption: 'Pick a medallion or peg card to watch it fire on the board.',
       heading: `Peg Parts (${PART_IDS.length})`,
-      text: [
-        'Peg Parts live directly on the board and build your scoring engine.\n\n',
-        'Mix ',
-        bookInk('blue', 'PLONK banks'),
-        ' (Mint, Abacus, Jackpot), ',
-        bookInk('red', 'mult builders'),
-        ' (Furnace, Climber, Glass Peg), ',
-        bookInk('points', 'routers'),
-        ' (Seam Magnet, Black Hole), and ',
-        bookInk('points', 'copiers'),
-        ' (Tracing Peg, Mirror Peg).\n\n',
-        'Upgrade any installed part three times to unlock its ',
-        { text: 'PLÖNK capstone', bold: true },
-        '.',
-      ],
-      actionLabel: 'Play it',
-      action: [
-        'Tap an installed peg between drops to ',
-        { text: 'move it to a better socket', bold: true },
-        ', upgrade it, or remove it.',
-      ],
+      text: 'Install parts where your PLONKS bounce often. Mint pays cash and points. Furnace builds mult and a direct red hit also triggers nearby pegs at half strength.',
+      actionLabel: 'Try a transfer',
+      action:
+        'Hit Escrow on one face and collect on the other. Compound turns a PLONK’s score into base points and resets its mult to ×1.',
       chips: [
         { id: 'mint', kind: 'part', note: '+$2 · +35' },
         { id: 'furnace', kind: 'part', note: '+0.60 mult' },
-        { id: 'blackHole', kind: 'part', note: 'Orbit fling' },
-        { id: 'glassPeg', kind: 'part', note: '×2 mult' },
+        { id: 'escrowPeg', kind: 'part', note: 'Bank & collect' },
+        { id: 'compoundPeg', kind: 'part', note: 'Reset mult' },
       ],
       picker: {
         label: `Watch any Peg Part (${PART_IDS.length})`,
@@ -224,28 +195,21 @@ export function buildTutorialPages(): readonly BookPage[] {
         'The 6-frame Gallery Vitrine: blue › reads left to right, red ‹ reads right to left.',
       heading: `Relics & the Gallery (${RELIC_IDS.length})`,
       text: [
-        `Relics hang in the ${GALLERY_SLOTS} brass frames above the board and reshape whole drops.\n\n`,
-        'Watch the reading brackets on each end: ',
-        bookInk('blue', 'blue PLONKS read left to right'),
-        ', while ',
-        bookInk('red', 'red PLONKS read right to left'),
-        '.\n\n',
-        'At 1.00 mult, +0.40 then ×1.25 gives 1.75. Reverse the cards and it gives 1.65.\n\nEnd-of-drop settlement follows the face of the last PLONK to land.',
+        `The gallery starts with ${GALLERY_SLOTS} frames. `,
+        bookInk('blue', 'Blue reads left to right.'),
+        ' ',
+        bookInk('red', 'Red reads right to left.'),
+        ' Drag cards between drops to change the order.\n\n',
+        'Some relics change the flight itself. Compare Moon Dust’s slower fall with Redshift’s faster red climb.',
       ],
-      actionLabel: 'Order it',
-      action: [
-        { text: 'Drag cards freely between drops', bold: true },
-        ' — it costs nothing. Place ',
-        bookInk('red', '+mult'),
-        ' ahead of ',
-        bookInk('points', '×mult'),
-        ' in the direction your drops finish.',
-      ],
+      actionLabel: 'Watch the rim',
+      action:
+        'Spring Rim keeps more speed after a bounce. Rail Jet boosts slow exits from the side rails.',
       chips: [
-        { id: 'twistedRibbon', kind: 'relic', note: '+0.60 flip' },
-        { id: 'prismCascade', kind: 'relic', note: 'Spawns copy' },
-        { id: 'billiardResonance', kind: 'relic', note: 'Mid-air hits' },
-        { id: 'lookingGlass', kind: 'relic', note: '×1.5 mirror' },
+        { id: 'moonDust', kind: 'relic', note: 'Less gravity' },
+        { id: 'redshift', kind: 'relic', note: 'Faster rise' },
+        { id: 'springRim', kind: 'relic', note: 'More bounce' },
+        { id: 'railJet', kind: 'relic', note: 'Rail boost' },
       ],
       picker: {
         label: `Watch any Relic (${RELIC_IDS.length})`,
@@ -260,23 +224,9 @@ export function buildTutorialPages(): readonly BookPage[] {
       image: '05-special-plonks.jpg',
       caption: 'Special PLONKS load straight onto the lead PLONK of your next drop.',
       heading: `Special PLONKS (${DISC_IDS.length})`,
-      text: [
-        'Special PLONKS are single-use workshop tools loaded onto your very next drop.\n\n',
-        'Use ',
-        { text: 'Split PLONK', bold: true },
-        ' to fork into two rising red PLONKS on a rail flip, ',
-        { text: 'Carbon Copy', bold: true },
-        ' to replay your first peg at the bin, or ',
-        { text: 'Switchback', bold: true },
-        ' to kick straight toward the rail.\n\n',
-        'Loaded Die, Washer, Flywheel, Deadeye, and Honeycomb each turn one aimed shot into a spike.',
-      ],
-      actionLabel: 'Play it',
-      action: [
-        'Buy a Special PLONK before a tight ',
-        { text: 'Closing or Boss stage', bold: true },
-        ' — aim your first bounce onto your strongest peg.',
-      ],
+      text: 'A Special PLONK loads onto the lead chip for one drop. Split PLONK forks at the rail. Carbon Copy repeats your first peg when you land.',
+      actionLabel: 'Aim the first hit',
+      action: 'With Carbon Copy loaded, aim at the part you want to score twice.',
       chips: [
         { id: 'seamTwin', kind: 'disc', note: 'Flip to split' },
         { id: 'carbonCopy', kind: 'disc', note: 'Repeats 1st peg' },
@@ -296,24 +246,12 @@ export function buildTutorialPages(): readonly BookPage[] {
       image: '06-motifs.jpg',
       caption: 'All 7 Motifs live: stamped pegs on the glass and a 7-frame Non-Euclidean gallery.',
       heading: `Motifs (${STAMP_IDS.length})`,
-      text: [
-        'Motifs stamp a school of art or mathematics onto any peg or owned gallery card.\n\n',
-        'Euclidean (+30 PLONKS), Surreal (+0.40 mult), Abstract (×1.25 mult), Renaissance (+$1), Fractal (scores twice), and Minimalist (×1.20 if untouched).\n\n',
-        'Card-only ',
-        { text: 'Non-Euclidean', bold: true },
-        ' opens a ',
-        bookInk('points', '7th gallery frame'),
-        ' while held.',
-      ],
-      actionLabel: 'Play it',
-      action: [
-        'Stamp high-traffic sockets early — ',
-        { text: 'peg motifs stay forever', bold: true },
-        ' even when you swap out the part on top.',
-      ],
+      text: 'Stamp a peg or a gallery card. A peg keeps its stamp when you swap its part. Abstract gives ×1.25 mult on the first activation each drop, then +0.25. Fractal scores the peg twice.',
+      actionLabel: 'Seventh frame',
+      action: 'Non-Euclidean goes on a card. Keep that card to hold the extra gallery frame.',
       chips: [
         { id: 'euclidean', kind: 'stamp', note: `+${STAMPS.euclidean.params.chips} PLONKS` },
-        { id: 'abstract', kind: 'stamp', note: '×1.25 mult' },
+        { id: 'abstract', kind: 'stamp', note: '×1.25 first' },
         { id: 'fractal', kind: 'stamp', note: 'Scores twice' },
         { id: 'nonEuclidean', kind: 'stamp', note: '+1 frame' },
       ],
@@ -333,25 +271,10 @@ export function buildTutorialPages(): readonly BookPage[] {
       caption:
         'Cluster combo: Echo Chamber, Chain Bell, Tracing Peg, and Glass Peg multiplying in one zone.',
       heading: 'Peg Chains & Copiers',
-      text: [
-        'Scattered parts score linearly. Tight clusters multiply.\n\n',
-        'Hit ',
-        { text: 'Echo Chamber', bold: true },
-        ' so your next part scores twice. Park ',
-        { text: 'Chain Bell', bold: true },
-        ' beside high-value pegs to pulse every neighbor at full strength.\n\n',
-        'Place ',
-        { text: 'Tracing Peg', bold: true },
-        ' directly left of your strongest part — it copies its right neighbor, even wrapping through the rail.',
-      ],
+      text: 'Echo Chamber doubles the next part. A direct hit on Chain Bell triggers its neighbors at full strength.',
       actionLabel: 'Try this',
-      action: [
-        'Put ',
-        { text: 'Tracing Peg → Glass Peg (Fractal)', bold: true },
-        ' side by side under an ',
-        { text: 'Echo Chamber', bold: true },
-        ', then drop straight through the cluster.',
-      ],
+      action:
+        'Put Tracing Peg just left of your best part. It copies the part on its right, even across the rail.',
       chips: [
         { id: 'echoChamber', kind: 'part', note: 'Next part ×2' },
         { id: 'chainBell', kind: 'part', note: 'Pulses ring' },
@@ -367,27 +290,10 @@ export function buildTutorialPages(): readonly BookPage[] {
       caption:
         'Positional gallery: Frontispiece leads, Ditto Mark echoes, Hinge stacks, Colophon closes.',
       heading: 'Gallery Order Combos',
-      text: [
-        'Four positional relics turn frame order into a weapon.\n\n',
-        { text: 'Frontispiece', bold: true },
-        ' pays +0.40 mult when read first. ',
-        { text: 'Ditto Mark', bold: true },
-        ' repeats whatever the card just before it paid. ',
-        { text: 'Hinge', bold: true },
-        ' adds +0.15 mult per earlier trigger. ',
-        { text: 'Colophon', bold: true },
-        ' closes with ×1.25 mult.\n\n',
-        'Remember: ',
-        bookInk('red', 'red drops reverse the entire row'),
-        '!',
-      ],
-      actionLabel: 'Order it',
-      action: [
-        bookInk('blue', 'Blue finish →'),
-        ' Frontispiece · Engine · Ditto Mark · Hinge · Colophon.\n',
-        bookInk('red', 'Red finish ←'),
-        ' reverse the lineup so Colophon lands on the left.',
-      ],
+      text: 'Frontispiece pays +0.40 mult when read first. Colophon gives ×1.25 when read last. Ditto Mark repeats the previous card’s reward. Hinge adds +0.15 per earlier trigger.',
+      actionLabel: 'Order matters',
+      action:
+        'From ×1, adding 0.40 before multiplying by 1.25 gives ×1.75. Reverse those operations for ×1.65.',
       chips: [
         { id: 'frontispiece', kind: 'relic', note: 'Read 1st' },
         { id: 'dittoMark', kind: 'relic', note: 'Repeats prior' },
@@ -400,30 +306,17 @@ export function buildTutorialPages(): readonly BookPage[] {
       chapter: 'combos',
       plate: 'Plate IX',
       image: '09-combo-swarm.jpg',
-      caption: 'Multi-PLONK swarm: active PLONKS stacking Chorus Effect and Billiard Resonance.',
-      heading: 'Flip & Swarm Engines',
-      text: [
-        'Two build lanes scale cleanly into late rounds and Endless.\n\n',
-        bookInk('red', 'Flip Loop: '),
-        'place Seam Magnet near a rail, add Aperture Shift and Twisted Ribbon, and feed Möbius Knot or Ouroboros.\n\n',
-        bookInk('blue', 'PLONK Swarm: '),
-        'combine Solar Inversion, Splitter Prism, or Prism Cascade with ',
-        { text: 'Billiard Resonance', bold: true },
-        ' and ',
-        { text: 'Chorus Effect', bold: true },
-        ' so every extra airborne PLONK boosts every hit.',
-      ],
-      actionLabel: 'Try this',
-      action: [
-        'Commit to ',
-        { text: 'one core engine by Round 3', bold: true },
-        '. Aim gold notches to launch extra PLONKS and kick-start Chorus immediately.',
-      ],
+      caption: 'Watch blue and red collide to make purple.',
+      heading: 'Multiball & Violet Fusion',
+      text: 'Sidecar adds a PLONK on the first drop of a stage. Wishbone splits an opposite-face twin on a solid middle-row hit. Each PLONK builds its own score.',
+      actionLabel: 'Watch the collision',
+      action:
+        'With Violet Fusion, blue and red merge into purple. Their scores combine at ×1, then gain 50 points and +0.50 mult. Kingmaker doubles the best PLONK after all landings.',
       chips: [
-        { id: 'solarInversion', kind: 'relic', note: 'Dual launch' },
-        { id: 'billiardResonance', kind: 'relic', note: 'Collision pay' },
-        { id: 'chorusEffect', kind: 'relic', note: '+mult/PLONK' },
-        { id: 'mobiusKnot', kind: 'part', note: '×1.25/flip' },
+        { id: 'sidecar', kind: 'relic', note: 'Extra launch' },
+        { id: 'wishbone', kind: 'relic', note: 'Split' },
+        { id: 'violetFusion', kind: 'relic', note: 'Merge' },
+        { id: 'kingmaker', kind: 'relic', note: 'Best ×2' },
       ],
     },
 
@@ -435,19 +328,9 @@ export function buildTutorialPages(): readonly BookPage[] {
       image: '10-savants-cards.jpg',
       caption: 'Orange-framed Legendary Avante Savants hang in your Gallery and rewrite the board.',
       heading: [bookInk('points', `Avante Savants (${SAVANT_IDS.length})`)],
-      text: [
-        'Eight Legendary masters of art and mathematics hang in your Gallery Vitrine.\n\n',
-        'Unlike ordinary relics, each ',
-        bookInk('points', 'Avante Savant'),
-        ' rewrites a core law of the board — splitting drops, warping landings, linking webs, or replaying entire routes.\n\n',
-        'Even one Savant anchors a winning run; two or three ignite multi-million-PLONK cascades.',
-      ],
-      actionLabel: 'Play it',
-      action: [
-        'Gallery full when a Savant shows up? ',
-        { text: 'Sell a common relic for half price', bold: true },
-        ' — selling costs zero shop picks and opens the frame immediately.',
-      ],
+      text: 'Savants are legendary gallery cards. Select one to see how it changes a drop. Try Möbius for rail flips, Miró for linked hits or Dalí for extra catcher payouts.',
+      actionLabel: 'Make room',
+      action: 'Sell a relic in the Workshop to free a frame before buying a Savant.',
       chips: [
         { id: 'savantMobius', kind: 'relic', note: 'Topology' },
         { id: 'savantEuclid', kind: 'relic', note: 'Geometry' },
@@ -468,23 +351,12 @@ export function buildTutorialPages(): readonly BookPage[] {
       caption: 'Swarm & Flip Savants live: Magritte, Escher, Galton, and Möbius in the vitrine.',
       heading: 'Swarm & Flip Savants',
       text: [
-        { text: 'René Magritte: ', bold: true },
-        'a rail or gate flip splits an eligible chip into blue and red twins. Magritte recharges for 2s.\n',
-        { text: 'M.C. Escher: ', bold: true },
-        'one warp per drop, shared by all chips. A return keeps its used twin split.\n\n',
-        { text: 'Francis Galton: ', bold: true },
-        'the first two forks are shared across the drop. Each stage starts a fresh count of slots 3–4 for the closing bonus, up to ×4.\n',
-        { text: 'August Möbius: ', bold: true },
-        `a rail flip adds +${RELICS.savantMobius.params.growthMilli / 10}% of current mult (at least +0.60, up to +${RELICS.savantMobius.params.maxMultAddMilli / 1000}). Möbius recharges for 2s.`,
+        'Magritte can split a PLONK on a flip. Möbius adds ',
+        `${RELICS.savantMobius.params.growthMilli / 10}% of current mult on a rail flip. Each needs 2 seconds to recharge.\n\n`,
+        'Escher gives the whole drop one return. Galton shares two forks across the drop and tracks landings in slots 3 and 4.',
       ],
       actionLabel: 'Pair them',
-      action: [
-        'Chase ',
-        { text: 'Galton + Escher', bold: true },
-        ' (one fork gets another shot at slots 3–4) or ',
-        { text: 'Magritte + Möbius', bold: true },
-        ' (either twin can trigger the next mult gain once Möbius is ready).',
-      ],
+      action: 'Use Escher to give a Galton fork another shot at the middle slots.',
       chips: [
         { id: 'savantMagritte', kind: 'relic', note: 'Flip → twins' },
         { id: 'savantEscher', kind: 'relic', note: '1st bin warps' },
@@ -501,27 +373,11 @@ export function buildTutorialPages(): readonly BookPage[] {
         'Geometry & Splash Savants live: Miró’s glowing 6-peg web with Euclid, de Chirico, and Dalí.',
       heading: 'Geometry & Splash Savants',
       text: [
-        { text: 'Joan Miró: ', bold: true },
-        `links the first ${RELICS.savantMiro.params.maxLinks} distinct pegs — from link ${RELICS.savantMiro.params.minLinks}, hits pay +${RELICS.savantMiro.params.chipsPerLink} PLONKS and +${formatMilli(RELICS.savantMiro.params.multPerLinkMilli)} mult per link. Revisits pay half at six links.\n`,
-        { text: 'G. de Chirico: ', bold: true },
-        'a solid hit with an available mirror adds +24 PLONKS on blue or +0.40 mult on red.\n\n',
-        { text: 'Euclid: ', bold: true },
-        'a rail flip replays the route since that chip’s last crossing in reverse on its new face. Euclid recharges for 2s.\n',
-        { text: 'Salvador Dalí: ', bold: true },
-        'landings pay adjacent slots. Repeat multipliers and splashes by mid-drop copies add mult.',
+        `Miró links up to ${RELICS.savantMiro.params.maxLinks} pegs. From link ${RELICS.savantMiro.params.minLinks}, hits pay per link. De Chirico rewards hits with an available mirror.\n\n`,
+        'Euclid replays the last stretch in reverse on a rail flip, then recharges for 2 seconds. Dalí also pays the catchers beside your landing.',
       ],
-      actionLabel: 'Pair them',
-      action: [
-        'Aim away from self-mirrored center pegs with ',
-        { text: 'de Chirico', bold: true },
-        ', feed ',
-        { text: 'Euclid', bold: true },
-        ' long pre-flip routes, and aim near outer ',
-        bookInk('red', '×4.0 bins'),
-        ' for ',
-        { text: 'Dalí + Sympathetic Bins', bold: true },
-        '.',
-      ],
+      actionLabel: 'Try this',
+      action: 'Aim beside a high multiplier to catch it with Dalí’s splash.',
       chips: [
         { id: 'savantMiro', kind: 'relic', note: '6-peg web' },
         { id: 'savantEuclid', kind: 'relic', note: 'Reverse proof' },
@@ -538,18 +394,9 @@ export function buildTutorialPages(): readonly BookPage[] {
       image: '13-hazards-boss.jpg',
       caption: 'House hazards live: click any hazard pill to watch how it strikes the cabinet.',
       heading: [bookInk('red', 'Hazards'), ' & Boss Rounds'],
-      text: [
-        'Level 1 is clear. Each level adds one fixed hazard, starting with Rust and Leech. Open See board in the Workshop to scout the next layout. Install a part on a marked socket to push the hazard to a nearby opening.\n\n',
-        'Rounds 5 and 10 (and every 5th Endless round) enforce a ',
-        bookInk('red', 'Boss rule'),
-        ' previewed in the Workshop beforehand.',
-      ],
-      actionLabel: 'Counter it',
-      action: [
-        'Plant ',
-        bookInk('cash', 'Quotient Peg'),
-        ' beside Rust, Leech, or a Rift to turn penalties into payouts. Check the upcoming Boss in the Workshop before leaving.',
-      ],
+      text: 'Scout marked sockets with See board in the Workshop. Installing a part on a marked socket moves the hazard to a nearby opening. Check the boss rule before levels 5 and 10.',
+      actionLabel: 'Hard Closing',
+      action: `In Hard Closing mode, meet the final quota and light ${HARD_CLOSING_COLUMNS} different columns. Top and bottom landings in the same column count once.`,
       chips: [
         { id: 'quotientPeg', kind: 'part', note: 'Flips hazards' },
         { id: 'groundingStrap', kind: 'relic', note: 'Cleanses Rift' },
@@ -668,15 +515,19 @@ export function tutorialBody(
   sillInfo.append(sillTitle, sillReadout);
 
   const sillControls = el('div', 'tut-sill-controls');
-  const replayBtn = button('↻', 'tut-sill-btn', () => host.onReplay());
+  const replayBtn = button('↻', 'tut-sill-btn', () => {
+    host.onReplay();
+    showPaused(false);
+  });
   replayBtn.title = 'Replay demonstration';
   replayBtn.setAttribute('aria-label', 'Replay demonstration');
-  const pauseBtn = button('⏸', 'tut-sill-btn', () => {
-    const paused = host.onTogglePause();
-    pauseBtn.textContent = paused ? '▶' : '⏸';
+  const pauseBtn = button('', 'tut-sill-btn tut-sill-pause', () =>
+    showPaused(host.onTogglePause()),
+  );
+  function showPaused(paused: boolean) {
     pauseBtn.setAttribute('aria-label', paused ? 'Resume demonstration' : 'Pause demonstration');
     windowBox.classList.toggle('is-paused', paused);
-  });
+  }
   pauseBtn.title = 'Pause or resume demonstration';
   pauseBtn.setAttribute('aria-label', 'Pause demonstration');
   sillControls.append(replayBtn, pauseBtn);
@@ -686,36 +537,45 @@ export function tutorialBody(
 
   const plateCaption = el('p', 'tut-plate-caption');
 
-  // Interactive controls under the Magritte window: featured medallions + 111-item live picker.
+  // Interactive controls for the featured medallions and live picker.
   const chipStrip = el('div', 'tut-chip-strip');
   const pickerRow = el('div', 'tut-picker-row');
   const pickerSelect = el('select', 'tut-demo-picker');
   pickerSelect.setAttribute('aria-label', 'Demonstrate any card live');
   const resetDemoBtn = button(tutorialLettering('Scene'), 'tut-picker-reset', () => {
     selectPageDemo();
-    pickerSelect.focus();
+    if (pickerSelect.hidden) chipStrip.querySelector<HTMLButtonElement>('button')?.focus();
+    else pickerSelect.focus();
   });
   resetDemoBtn.title = 'Return to this page’s featured scene';
   resetDemoBtn.hidden = true;
   pickerRow.append(pickerSelect, resetDemoBtn);
 
-  leftLeaf.append(windowBox, plateCaption, chipStrip, pickerRow);
+  leftLeaf.append(windowBox);
 
-  // Right leaf: aged parchment book leaf with Byrne ornament, paced fountain-pen copy & margin notes.
+  // Keep all the controls and notes together so long descriptions can scroll without shrinking the cabinet.
   const rightLeaf = el('div', 'tut-text-leaf');
   const folioHead = el('span', 'guide-page-number');
   const heading = el('h1', 'tut-book-heading');
   heading.id = 'tut-book-heading';
   const copy = el('p', 'tut-book-copy');
-  copy.title = 'Click to finish writing';
   const actionBox = el('aside', 'tut-action-box');
   const actionKicker = el('span', 'tut-action-label');
   const actionCopy = el('p', 'tut-action-copy');
   actionBox.append(actionKicker, actionCopy);
   const hazardLegend = el('div', 'tut-hazard-legend');
-  const margins = pages.map(() => bookMargin());
+  const margins: HTMLDetailsElement[] = [];
   // Each plate opens like the first page of Book I: blackletter title, book and plate lines.
-  rightLeaf.append(folioHead, heading, copy, actionBox, hazardLegend);
+  rightLeaf.append(
+    plateCaption,
+    chipStrip,
+    pickerRow,
+    folioHead,
+    heading,
+    copy,
+    actionBox,
+    hazardLegend,
+  );
 
   const actions = el('nav', 'run-guide-actions tut-book-actions');
   actions.setAttribute('aria-label', 'Field Guide navigation');
@@ -757,18 +617,18 @@ export function tutorialBody(
   function applyDemoInfo(info: TutorialDemoInfo, isCustom: boolean): void {
     sillTitle.textContent = tutorialLettering(info.title);
     plateCaption.textContent = info.subtitle;
+    pickerSelect.hidden = !pages[index]?.picker;
+    pickerRow.hidden = pickerSelect.hidden && !isCustom;
     resetDemoBtn.hidden = !isCustom;
-    pauseBtn.textContent = '⏸';
-    pauseBtn.setAttribute('aria-label', 'Pause demonstration');
-    windowBox.classList.remove('is-paused');
+    showPaused(false);
+    rightLeaf.scrollTop = 0;
   }
 
   function highlightActiveButtons(): void {
-    chipStrip.querySelectorAll<HTMLButtonElement>('.tut-chip').forEach((node) => {
-      node.classList.toggle('is-active', node.dataset.demoKey === activeDemoKey);
-    });
-    hazardLegend.querySelectorAll<HTMLButtonElement>('.tut-hazard-pill').forEach((node) => {
-      node.classList.toggle('is-active', node.dataset.demoKey === activeDemoKey);
+    rightLeaf.querySelectorAll<HTMLButtonElement>('[data-demo-key]').forEach((node) => {
+      const active = node.dataset.demoKey === activeDemoKey;
+      node.classList.toggle('is-active', active);
+      node.setAttribute('aria-pressed', String(active));
     });
   }
 
@@ -783,6 +643,7 @@ export function tutorialBody(
 
   function selectItemDemo(kind: TutorialItemKind, id: string): void {
     activeDemoKey = `${kind}:${id}`;
+    pickerSelect.value = pages[index]?.picker?.kind === kind ? activeDemoKey : '';
     const info = host.onShowItem(kind, id);
     applyDemoInfo(info, true);
     highlightActiveButtons();
@@ -799,6 +660,7 @@ export function tutorialBody(
   });
 
   function showIndex(): void {
+    host.onIndex();
     const returnToIndex =
       book.contains(document.activeElement) && !tabs.contains(document.activeElement);
     index = -1;
@@ -864,11 +726,10 @@ export function tutorialBody(
           btn.title = `Watch ${labelFor(chip.kind, chip.id)} live`;
           btn.append(
             itemArt(chip.id),
-            el('b', '', tutorialLettering(labelFor(chip.kind, chip.id))),
+            el('b', '', labelFor(chip.kind, chip.id)),
             el('span', '', chip.note),
           );
           btn.addEventListener('click', () => {
-            pickerSelect.value = '';
             selectItemDemo(chip.kind, chip.id);
           });
           return btn;
@@ -879,7 +740,7 @@ export function tutorialBody(
       chipStrip.replaceChildren();
     }
 
-    // Inline 111-item live demo dropdown when this page introduces a card category or hazards.
+    // Inline live demo dropdown when this page introduces a card category or hazards.
     if (page.picker) {
       pickerRow.hidden = false;
       const placeholder = el('option', '', page.picker.label);
@@ -898,14 +759,14 @@ export function tutorialBody(
       pickerSelect.replaceChildren();
     }
 
-    // Update right text leaf with Byrne figure ornament + paced fountain-pen copy.
+    // Update right text leaf with Byrne figure ornament + copy.
     folioHead.style.setProperty('--figure-column', (index % 6) * 20 + '%');
     folioHead.style.setProperty('--figure-row', index % 12 < 6 ? '0%' : '100%');
     folioHead.textContent = `III · ${index + 1}`;
     folioHead.setAttribute('aria-label', `Book three, page ${index + 1}`);
 
     printBookText(heading, page.heading);
-    narrate(copy, page.text);
+    printBookText(copy, page.text);
     actionKicker.textContent = tutorialLettering(page.actionLabel);
     printBookText(actionCopy, page.action);
 
@@ -921,7 +782,6 @@ export function tutorialBody(
         pill.append(dot, document.createTextNode(HAZARDS[id].name));
         pill.title = `Watch ${HAZARDS[id].name} live — ${HAZARDS[id].summary}`;
         pill.addEventListener('click', () => {
-          pickerSelect.value = `hazard:${id}`;
           selectItemDemo('hazard', id);
         });
         summaryRow.append(pill);
@@ -933,7 +793,7 @@ export function tutorialBody(
     }
 
     rightLeaf.querySelector('.book-margin')?.remove();
-    rightLeaf.append(margins[index]!);
+    rightLeaf.append((margins[index] ??= bookMargin()));
 
     rightLeaf.getAnimations().forEach((animation) => {
       if (animation instanceof CSSAnimation && animation.animationName === 'leaf-turn') {
@@ -952,8 +812,6 @@ export function tutorialBody(
     done.textContent = tutorialLettering(next.hidden ? 'Play' : 'Close');
     done.setAttribute('aria-label', next.hidden ? 'Play' : 'Close');
     folio.textContent = `${index + 1} / ${pages.length}`;
-    rightLeaf.scrollTop = 0;
-
     selectPageDemo();
     if (leavingPage) chapterButtons.get(page.chapter)?.focus();
     else if (next.hidden && active === next) done.focus();

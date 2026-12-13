@@ -414,3 +414,46 @@ describe('lead-in pre-roll', () => {
     expect(view.shown()).toHaveLength(1);
   });
 });
+
+describe('Euclid playback', () => {
+  it('starts an excerpt on the real flight without emitting previous effects', () => {
+    const view = scene();
+    const excerpt = createPlayback(view, cabinet);
+    const fromTick = drop.ledger.find((e) => e.kind === 'cross')!.tick;
+    const events: LedgerEvent[] = [];
+    const onFinish = vi.fn();
+    excerpt.start(drop, { fromTick, onEvent: (e) => events.push(e), onFinish });
+    expect(excerpt.tick()).toBe(fromTick);
+    expect(events[0]?.tick).toBe(fromTick);
+    expect(view.shown().length).toBeGreaterThan(0);
+    excerpt.skip();
+    expect(events).toEqual(drop.ledger.filter((e) => e.tick >= fromTick));
+    expect(onFinish).toHaveBeenCalledOnce();
+  });
+  it('holds at the first teaching event even when a slow frame spans multiple hits', () => {
+    const view = scene();
+    const player = createPlayback(view, cabinet);
+    const hits: number[] = [];
+    const onFinish = vi.fn();
+    player.start(drop, {
+      onEvent(e) {
+        if (e.kind !== 'contact') return;
+        hits.push(e.tick);
+        player.setSpeed(0);
+      },
+      onFinish,
+    });
+    player.update(10);
+    player.update(10);
+    expect(hits).toEqual([drop.ledger.find((e) => e.kind === 'contact')!.tick]);
+    expect(player.tick()).toBe(hits[0]);
+    const stopped = view.shown();
+    const guide = createPlayback(view, cabinet);
+    guide.start(drop, { onEvent: vi.fn(), onFinish: vi.fn() });
+    player.redraw();
+    expect(view.shown()).toEqual(stopped);
+    expect(onFinish).not.toHaveBeenCalled();
+    player.skip();
+    expect(onFinish).toHaveBeenCalledOnce();
+  });
+});

@@ -17,6 +17,8 @@ it('lifts the pen at rail crossings and same-face warps and draws siblings indep
       [315, 612, 1, 0],
     ],
   ]);
+  expect(art).not.toContain('<circle');
+  expect(art.match(/<path /g)).toHaveLength(3);
   expect(art).toContain('viewBox="46 2 508 786"');
   expect(art).toContain('d="M275 88L550 240"');
   expect(art).toContain('d="M49 240L110 210M450 180L430 68"');
@@ -33,7 +35,7 @@ it('distinguishes all four faces on glass', () => {
         [270, 92, ink, 0],
       ],
     ]);
-    return art.match(/<path [^>]*stroke="([^"]+)" stroke-width="5"/)?.[1];
+    return art.match(/<path [^>]*stroke="([^"]+)"/)?.[1];
   });
   expect(colours).not.toContain(undefined);
   expect(new Set(colours).size).toBe(4);

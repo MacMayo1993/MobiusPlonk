@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_RELIC_IDS, DISC_IDS, HAZARD_IDS, PART_IDS, STAMP_IDS } from '../core/index.ts';
 import { buildTutorialPages } from '../ui/tutorial.ts';
-import { buildPartDemo, buildItemDemo, buildPageDemo } from './cardDemos.ts';
+import { buildPartDemo, buildItemDemo, buildPageDemo, demoWindow } from './cardDemos.ts';
 
 describe('Field Guide live Magritte demos', () => {
   it('shows the conditions of the mirror, pendulum, twin hopper and both Ledgers', () => {
@@ -98,4 +98,60 @@ it('demonstrates actual transfers, compounding and a single Kingmaker award', ()
   const { drop } = buildItemDemo('relic', 'kingmaker');
   expect(drop.discScores.length).toBeGreaterThan(1);
   expect(drop.ledger.filter((e) => e.kind === 'relic' && e.relic === 'kingmaker')).toHaveLength(1);
+});
+
+it('starts every illustration within a short lead-in of its effect', () => {
+  const passive = new Set([
+    'twinHopper',
+    'extraToken',
+    'steadyHand',
+    'gildedNotch',
+    'heavyCoin',
+    'lodestone',
+    'kickStart',
+    'moonDust',
+    'springRim',
+    'nonEuclidean',
+  ]);
+  const scenes = [
+    ...buildTutorialPages().map((page) => buildPageDemo(page.key)),
+    ...PART_IDS.map((id) => buildItemDemo('part', id)),
+    ...ALL_RELIC_IDS.map((id) => buildItemDemo('relic', id)),
+    ...STAMP_IDS.map((id) => buildItemDemo('stamp', id)),
+    ...DISC_IDS.map((id) => buildItemDemo('disc', id)),
+    ...HAZARD_IDS.map((id) => buildItemDemo('hazard', id)),
+  ];
+  for (const scene of scenes) {
+    const { fromTick, cue, loopAt } = demoWindow(scene);
+    expect(loopAt - fromTick).toBeGreaterThan(0);
+    if (passive.has(scene.key.split(':')[1]!)) {
+      expect(fromTick).toBe(0);
+      continue;
+    }
+    expect(cue, scene.key).toBeDefined();
+    expect(cue!.tick - fromTick, scene.key).toBeGreaterThanOrEqual(0);
+    expect(cue!.tick - fromTick, scene.key).toBeLessThanOrEqual(78);
+    expect(cue!.tick, scene.key).toBeLessThan(loopAt);
+  }
+});
+
+it('demonstrates actual house penalties, fusion and the final course of the clearing drop', () => {
+  for (const [id, action] of Object.entries({
+    toll: 'block',
+    shutter: 'block',
+    counterweight: 'tip',
+    crowdGate: 'hold',
+    wetInk: 'load',
+  })) {
+    expect(demoWindow(buildItemDemo('hazard', id)).cue).toMatchObject({
+      kind: 'house',
+      hazard: id,
+      action,
+    });
+  }
+  expect(demoWindow(buildPageDemo('09-combo-swarm')).cue).toMatchObject({
+    kind: 'relic',
+    relic: 'violetFusion',
+  });
+  expect(demoWindow(buildPageDemo('02-workshop')).loopAt).toBe(Infinity);
 });

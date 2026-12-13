@@ -14,6 +14,7 @@ import {
   isMotionRelic,
   mirrorSocket,
   PARTS,
+  PHYSICS,
   RELICS,
   simulateDrop,
   socketsFor,
@@ -30,6 +31,7 @@ import {
   type RelicId,
   type StampId,
 } from '../core/index.ts';
+import { walkthroughDrop, walkthroughPegs } from './walkthroughDrop.ts';
 
 /**
  * Deterministic live demonstrations for Euclid's Elements · Book III (Field Guide).
@@ -50,9 +52,12 @@ export interface LiveDemoScene {
   readonly relics: readonly RelicId[];
   readonly cardStamps?: CardStamps;
   readonly drop: DropResult;
+  readonly roundsCleared?: number;
+  readonly hazardStacks?: Readonly<Record<number, number>>;
   readonly inspectPeg: number | null;
 }
 
+const DEMO_ROUNDS_CLEARED = 4;
 const pegs = buildPegs(STARTER_CABINET);
 const pegAt = (row: number, col: number): number =>
   pegs.find((p) => p.row === row && p.col === col)!.id;
@@ -76,6 +81,28 @@ function pickDrop(
 
 const hasEvent = (result: DropResult, check: (e: LedgerEvent) => boolean): boolean =>
   result.ledger.some(check);
+
+// Start with a known example of the requested effect. Keep the search fallback for
+// different peg ranks and facings in the Mint.
+const firstSeed: Partial<Record<PartId | RelicId | DiscId, number>> = {
+  parityAmplifier: 116,
+  mobiusKnot: 116,
+  ouroboros: 116,
+  chainBell: 25,
+  keystone: 25,
+  escrowPeg: 51,
+  bankShot: 18,
+  climber: 39,
+  shadowPeg: 39,
+  debtCollector: 39,
+  pocketMagnet: 25,
+  euclidsChord: 18,
+  billiardResonance: 18,
+  violetFusion: 25,
+  sympatheticBins: 18,
+  seamTwin: 18,
+  deadeye: 25,
+};
 
 export function buildPartDemo(id: PartId, rank = 0, facing?: Facing): LiveDemoScene {
   const def = PARTS[id];
@@ -213,7 +240,7 @@ export function buildPartDemo(id: PartId, rank = 0, facing?: Facing): LiveDemoSc
       discs,
       lastDrop,
       wallet: 14,
-      roundsCleared: 4,
+      roundsCleared: DEMO_ROUNDS_CLEARED,
     },
     (r) =>
       ['equalizerPeg', 'vampirePeg', 'conductorPeg', 'inheritancePeg'].includes(id)
@@ -227,11 +254,12 @@ export function buildPartDemo(id: PartId, rank = 0, facing?: Facing): LiveDemoSc
               (id !== 'escrowPeg' || (e.face === 1 && e.pegMemory === 0)),
           ),
     36,
-    id === 'escrowPeg' ? 2 : 11,
+    firstSeed[id],
   );
 
   return {
     key: `part:${id}`,
+    roundsCleared: DEMO_ROUNDS_CLEARED,
     title: def.name,
     subtitle: def.summary,
     backdrop: 3,
@@ -365,7 +393,7 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
       memory,
       lastDrop: id === 'twinHopper',
       ...(id === 'savantGalton' ? { galtonRound: { centerChips: 3, pointsToClear: 500 } } : {}),
-      roundsCleared: 4,
+      roundsCleared: DEMO_ROUNDS_CLEARED,
     },
     (r) =>
       (id === 'redshift' && r.stats.physicalCrossings > 0) ||
@@ -384,6 +412,8 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
       (id === 'savantMagritte' && r.tracks.length >= 2) ||
       (id === 'savantEscher' && hasEvent(r, (e) => e.kind === 'bin')) ||
       (id === 'savantGalton' && r.tracks.length >= 3),
+    36,
+    firstSeed[id],
   );
 
   let subtitle: string = def.summary;
@@ -435,6 +465,8 @@ function buildDiscDemo(id: DiscId): LiveDemoScene {
           : id === 'switchback'
             ? r.stats.physicalCrossings > 0
             : hasEvent(r, (e) => e.kind === 'contact' && e.ops.length > 0),
+    36,
+    firstSeed[id],
   );
 
   return {
@@ -514,20 +546,44 @@ function buildStampDemo(id: StampId): LiveDemoScene {
 
 function buildHazardDemo(id: HazardId): LiveDemoScene {
   const def = HAZARDS[id];
-  const placements = new Map<number, PartId>([[pegAt(2, 4), 'mint']]);
-  const hazards = new Map<number, HazardId>([[pegAt(2, 3), id]]);
-  const target = pegAt(2, 3);
-
-  const drop = pickDrop(
-    {
-      placements,
-      hazards,
-      x: id === 'toll' ? chuteX(STARTER_CABINET, 0) : pegs[target]!.x,
-      discs: id === 'crowdGate' || id === 'shutter' ? 3 : 1,
-      roundsCleared: 5,
-    },
-    (r) => hasEvent(r, (e) => e.kind === 'contact' && e.hazard === id),
-  );
+  // Rehearse the actual penalty. A contact on the anchor peg alone does not
+  // activate a rail, catcher, scale or gate.
+  const target =
+    id === 'shutter'
+      ? pegs.at(-1)!.id
+      : id === 'toll' || id === 'wetInk'
+        ? 0
+        : id === 'counterweight'
+          ? 1
+          : 2;
+  const hazards = new Map<number, HazardId>([[target, id]]);
+  const placements = new Map<number, PartId>();
+  const relics: RelicId[] = id === 'shutter' ? ['savantDali'] : [];
+  const stack =
+    id === 'shutter'
+      ? HAZARDS.shutter.params.slats
+      : id === 'counterweight'
+        ? 1 - HAZARDS.counterweight.params.weights
+        : id === 'toll'
+          ? HAZARDS.toll.params.notches + 1
+          : 0;
+  const hazardStacks = { [target]: stack };
+  const drop = simulateDrop({
+    cabinet: STARTER_CABINET,
+    placements,
+    hazards,
+    relics,
+    memory: { ...EMPTY_BOARD, hazardStacks },
+    seed: id === 'crowdGate' ? 367 : id === 'shutter' ? 3 : id === 'toll' ? 6 : 1,
+    x:
+      id === 'toll'
+        ? chuteX(STARTER_CABINET, 0)
+        : id === 'shutter'
+          ? chuteX(STARTER_CABINET, 4)
+          : pegs[id === 'wetInk' ? 1 : target]!.x,
+    discs: id === 'crowdGate' ? 5 : id === 'wetInk' ? 4 : 1,
+    launchSpacing: 0,
+  });
 
   return {
     key: `hazard:${id}`,
@@ -537,7 +593,8 @@ function buildHazardDemo(id: HazardId): LiveDemoScene {
     placements,
     stamps: new Map(),
     hazards,
-    relics: ['groundingStrap'],
+    relics,
+    hazardStacks,
     drop,
     inspectPeg: target,
   };
@@ -569,6 +626,77 @@ export function buildItemDemo(kind: DemoItemKind, id: string): LiveDemoScene {
   return scene;
 }
 
+// The guide gets a short lead-in to the selected event. Launch modifiers are
+// visible on the very first frame. Settlement effects need the end of the track.
+export function demoWindow(scene: LiveDemoScene) {
+  const [kind, id] = scene.key.split(':');
+  const { ledger, ticks } = scene.drop;
+  const cue = ledger.find((e) => {
+    switch (kind) {
+      case 'part':
+        if (id === 'compoundPeg') return e.kind === 'contact' && e.part === id && e.compounded;
+        if (id === 'escrowPeg')
+          return e.kind === 'contact' && e.part === id && e.face === 1 && e.pegMemory === 0;
+        if (
+          id === 'inheritancePeg' ||
+          id === 'equalizerPeg' ||
+          id === 'vampirePeg' ||
+          id === 'conductorPeg'
+        )
+          return e.kind === 'transfer' && e.part === id;
+        return e.kind === 'contact' && e.part === id;
+      case 'disc':
+        if (id === 'carbonCopy') return e.kind === 'bin' && e.copyStamp;
+        if (id === 'seamTwin') return e.kind === 'cross' && e.twinId !== undefined;
+        if (id === 'flywheel' || id === 'washer') return e.kind === 'contact';
+        return e.kind === 'bin' && e.discBonus === id;
+      case 'stamp':
+        return (e.kind === 'contact' && e.stamp === id) || (e.kind === 'stamp' && e.stamp === id);
+      case 'hazard':
+        if (id === 'rift' || id === 'rustPeg' || id === 'leechPeg')
+          return e.kind === 'contact' && e.hazard === id;
+        return (
+          e.kind === 'house' &&
+          e.hazard === id &&
+          e.action ===
+            (id === 'crowdGate'
+              ? 'hold'
+              : id === 'wetInk'
+                ? 'load'
+                : id === 'counterweight'
+                  ? 'tip'
+                  : 'block')
+        );
+      case 'relic':
+        if (id === 'redshift') return e.kind === 'cross' && e.face === 1;
+        return (
+          ('relic' in e && e.relic === id) ||
+          ('sourceRelic' in e && e.sourceRelic === id) ||
+          ('credits' in e && e.credits?.some((credit) => credit.relic === id))
+        );
+      case 'page':
+        if (id === '01-drop-flip') return e.kind === 'cross';
+        if (id === '02-workshop') return e.kind === 'bin';
+        if (id === '05-special-plonks') return e.kind === 'cross' && e.twinId !== undefined;
+        if (id === '06-motifs') return e.kind === 'contact' && e.stamp;
+        if (id === '08-combo-gallery') return e.kind === 'bin';
+        if (id === '09-combo-swarm') return e.kind === 'relic' && e.fusion;
+        if (id === '10-savants-cards' || id === '11-savants-swarm' || id === '12-savants-geometry')
+          return (
+            (e.kind === 'relic' && isSavant(e.relic)) ||
+            ('sourceRelic' in e && e.sourceRelic && isSavant(e.sourceRelic))
+          );
+        if (id === '13-hazards-boss') return e.kind === 'contact' && e.hazard;
+        return e.kind === 'relic' || (e.kind === 'contact' && e.part) || e.kind === 'split';
+    }
+  });
+  const cueTick = cue?.tick ?? 0;
+  const fromTick = Math.max(0, cueTick - Math.round(0.65 * PHYSICS.tickHz));
+  const until = fromTick + 4 * PHYSICS.tickHz;
+  // Let a nearby catcher finish its bounce. Never report a clipped drop as paid.
+  return { fromTick, cue, loopAt: until < ticks ? until : Infinity };
+}
+
 export function buildPageDemo(pageKey: string): LiveDemoScene {
   const cached = demoCache.get(`page:${pageKey}`);
   if (cached) return cached;
@@ -576,21 +704,12 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
   let scene: LiveDemoScene;
   switch (pageKey) {
     case '01-drop-flip': {
-      const placements = new Map<number, PartId>([
-        [pegAt(1, 4), 'furnace'],
-        [pegAt(2, 4), 'mint'],
-      ]);
-      const drop = simulateDrop({
-        cabinet: STARTER_CABINET,
-        placements,
-        x: chuteX(STARTER_CABINET, 0),
-        discs: 2,
-        seed: 159,
-      });
+      const placements = walkthroughPegs;
+      const drop = walkthroughDrop();
       scene = {
         key: `page:${pageKey}`,
         title: 'Blue falls · Red rises',
-        subtitle: 'Twin launch crossing the left rail to flip red and climb.',
+        subtitle: 'The left rail flips the PLONK red. Watch it climb through Mint and Furnace.',
         backdrop: 1,
         placements,
         stamps: new Map(),
@@ -617,7 +736,7 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
       scene = {
         key: `page:${pageKey}`,
         title: 'Upgraded Round 4 Cabinet',
-        subtitle: 'Draft parts, buy relics, and level pegs in the Avante Garde Carde Shoppe.',
+        subtitle: 'When you clear a stage, the last drop’s paths stay on the glass.',
         backdrop: 3,
         placements,
         stamps: new Map(),
@@ -683,7 +802,7 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
       scene = {
         key: `page:${pageKey}`,
         title: '6-Frame Gallery Vitrine',
-        subtitle: 'Blue › reads left to right; red ‹ reads right to left.',
+        subtitle: 'Follow the arrows at either end of the gallery.',
         backdrop: 4,
         placements,
         stamps: new Map(),
@@ -696,7 +815,7 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
     }
 
     case '05-special-plonks': {
-      scene = { ...buildDiscDemo('seamTwin'), key: `page:${pageKey}` };
+      scene = { ...buildItemDemo('disc', 'seamTwin'), key: `page:${pageKey}` };
       break;
     }
 
@@ -783,7 +902,7 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
       scene = {
         key: `page:${pageKey}`,
         title: 'Peg Chains & Copiers',
-        subtitle: 'Echo Chamber → Chain Bell → Tracing Peg → Glass Peg (Fractal).',
+        subtitle: 'Look for Fractal on Chain Bell and Abstract on Glass Peg.',
         backdrop: 5,
         placements,
         stamps,
@@ -834,42 +953,7 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
     }
 
     case '09-combo-swarm': {
-      const placements = new Map<number, PartId>([
-        [pegAt(1, 2), 'splitterPrism'],
-        [pegAt(1, 4), 'seamMagnet'],
-        [pegAt(2, 3), 'splitterPrism'],
-        [pegAt(3, 1), 'seamMagnet'],
-        [pegAt(3, 5), 'mobiusKnot'],
-        [pegAt(4, 3), 'ouroboros'],
-      ]);
-      const relics: RelicId[] = [
-        'solarInversion',
-        'prismCascade',
-        'billiardResonance',
-        'chorusEffect',
-        'twistedRibbon',
-        'binEcho',
-      ];
-      const drop = simulateDrop({
-        cabinet: STARTER_CABINET,
-        placements,
-        relics,
-        x: STARTER_CABINET.width * 0.5,
-        discs: 2,
-        seed: 108,
-      });
-      scene = {
-        key: `page:${pageKey}`,
-        title: 'Flip & Swarm Engine',
-        subtitle: 'Solar Inversion, Prism Cascade, Billiard Resonance, and Chorus Effect.',
-        backdrop: 7,
-        placements,
-        stamps: new Map(),
-        hazards: new Map(),
-        relics,
-        drop,
-        inspectPeg: null,
-      };
+      scene = { ...buildItemDemo('relic', 'violetFusion'), key: `page:${pageKey}` };
       break;
     }
 
@@ -897,7 +981,7 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
       scene = {
         key: `page:${pageKey}`,
         title: 'Avante Savants Vitrine',
-        subtitle: 'Six Legendary masters rewriting the cabinet simultaneously.',
+        subtitle: 'Pick a Savant below to see its effect on its own.',
         backdrop: 8,
         placements,
         stamps: new Map(),

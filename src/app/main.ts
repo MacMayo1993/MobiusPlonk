@@ -559,6 +559,16 @@ function main(): void {
     return Math.max(0, Math.min(420, (launchScreenY - from) / screenPxPerUnit - entry));
   };
   let clearPaths: HTMLElement | null = null;
+  function hidePaths() {
+    clearPaths?.remove();
+    clearPaths = null;
+  }
+  function showPaths(routes: readonly PathPoint[][]) {
+    hidePaths();
+    clearPaths = el('div', 'clear-paths');
+    clearPaths.innerHTML = clearPathArt(cabinet, frame.top, frame.bottom - frame.top, routes);
+    stage.renderer.domElement.after(clearPaths);
+  }
   let shopPage: HTMLElement | null = null;
   const projectPage = boardPageProjection(
     frame.len(cabinet.railRight - cabinet.railLeft),
@@ -568,7 +578,7 @@ function main(): void {
   let guideWidth = 0;
   let guideHeight = 0;
   const stage = createStage(document.getElementById('stage')!, {
-    isPaused: () => paused && !tutDemo,
+    isPaused: () => (tutDemo ? !tutDemo.scene || tutDemo.paused : paused),
     afterRender(camera, width, height) {
       view.protectChips(camera, width, height, discs);
       if (!heatmap.overlay.hidden) projectGlass(heatmap.overlay, camera, width, height);
@@ -617,7 +627,8 @@ function main(): void {
   );
   const screen = mountScreenFlash(document.body, prefs);
   const director = createDirector({
-    trackOf: (id) => playback.trackOf(id) ?? flights.trackOf(id),
+    trackOf: (id) =>
+      tutDemo ? tutDemo.player.trackOf(id) : (playback.trackOf(id) ?? flights.trackOf(id)),
     vitrine,
     cabinet,
     frame,
@@ -1104,7 +1115,11 @@ function main(): void {
   const menu = mountMenu(app, { onEnter: playFromTitle });
   let guide: ReturnType<typeof mountRunGuide> | null = null;
   let tutDemo: {
-    scene: LiveDemoScene;
+    scene: LiveDemoScene | null;
+    player: ReturnType<typeof createPlayback>;
+    windowFor: typeof import('./cardDemos.ts').demoWindow;
+    loopAt: number;
+    amount: number;
     paused: boolean;
     loopWait: number;
     handle: TutorialBookHandle | null;
@@ -1816,8 +1831,7 @@ function main(): void {
         dismissable: false,
         className: 'stage-summary-overlay',
         onClose: () => {
-          clearPaths?.remove();
-          clearPaths = null;
+          hidePaths();
           boardHome.replaceWith(board);
           app.classList.remove('is-stage-clear');
           boardZoom.restore();
@@ -1825,9 +1839,7 @@ function main(): void {
         },
       });
       modal.element.prepend(board);
-      clearPaths = el('div', 'clear-paths');
-      clearPaths.innerHTML = clearPathArt(cabinet, frame.top, frame.bottom - frame.top, routes);
-      stage.renderer.domElement.after(clearPaths);
+      showPaths(routes);
       stage.setBoardView(1, 0, 0);
       stage.setTopAligned(false);
       modal.element.addEventListener('click', (event) => {
@@ -3506,64 +3518,83 @@ function main(): void {
 
   function playTutDemo(scene: LiveDemoScene): void {
     if (!tutDemo) return;
-    tutDemo.scene = scene;
-    tutDemo.paused = false;
-    tutDemo.loopWait = 0;
-    skip();
-    clearLanded();
+    const active = tutDemo;
+    const replay = active.scene === scene;
+    active.scene = scene;
+    active.paused = false;
+    active.loopWait = 0;
+    active.amount = 0;
+    active.player.clearResting();
+    hidePaths();
     director.reset();
     director.setCalm(false);
-    placementsKey = '';
-    extrasKey = '';
-    stampsKey = '';
-    memoryKey = '';
-    socketsKey = '';
-    view.setPlacements(scene.placements, new Map());
-    view.setStamps(scene.stamps);
-    view.setFacing(new Map());
-    view.setHazards(scene.hazards);
-    houseMarks.set(scene.hazards);
-    houseMarks.reset();
-    view.setSockets(null);
-    view.setHover([], null);
-    view.setInspect(scene.inspectPeg);
-    view.setSlabs(scene.key === 'relic:lookingGlass' ? scene.drop.memory.lastSlab : null, []);
-    view.setJackpots({});
-    view.setIdleDiscVisible(false);
-    view.showMintChute(false);
-    hopper.root.visible = false;
-    vitrine.root.visible = scene.relics.length > 0;
-    vitrine.setRelics(scene.relics, scene.cardStamps);
-    makeDisc.setRelics(scene.relics);
-    discs.setScale(discRadiusMilli(scene.relics, undefined) / 1000);
-    vitrine.setArrangeable(false);
-    stage.setHeadroom(vitrine.root.visible ? HOPPER_HEIGHT : 0);
-    stage.setTopAligned(false);
-    setCabinetScene('game', scene.backdrop);
-    tutDemo.handle?.setLiveReadout('0 PLÖNKS');
+    if (!replay) {
+      placementsKey = '';
+      extrasKey = '';
+      stampsKey = '';
+      memoryKey = '';
+      socketsKey = '';
+      view.setPlacements(scene.placements, new Map());
+      view.setStamps(scene.stamps);
+      view.setFacing(new Map());
+      view.setHazards(scene.hazards);
+      houseMarks.set(scene.hazards);
+      view.setSockets(null);
+      view.setHover([], null);
+      view.setInspect(scene.inspectPeg);
+      view.setSlabs(scene.key === 'relic:lookingGlass' ? scene.drop.memory.lastSlab : null, []);
+      view.setJackpots({});
+      view.setIdleDiscVisible(false);
+      view.showMintChute(false);
+      hopper.root.visible = false;
+      vitrine.root.visible = scene.relics.length > 0;
+      vitrine.setCovered([]);
+      vitrine.setRelics(scene.relics, scene.cardStamps);
+      makeDisc.setRelics(scene.relics);
+      discs.setScale(discRadiusMilli(scene.relics, undefined) / 1000);
+      vitrine.setArrangeable(false);
+      stage.setHeadroom(vitrine.root.visible ? HOPPER_HEIGHT : 0);
+      stage.setTopAligned(false);
+      setCabinetScene('game', scene.backdrop);
+    }
+    houseMarks.reset(scene.hazardStacks);
     director.startDrop();
-    playback.setSpeed(1);
-    const active = tutDemo;
-    playback.start(scene.drop, {
+    const { fromTick, loopAt } = active.windowFor(scene);
+    active.loopAt = loopAt;
+    for (const [peg, part] of scene.placements)
+      view.setPegMemory(peg, part === 'scalingCore' ? (scene.roundsCleared ?? 0) : 0);
+    function applyDemoState(event: LedgerEvent) {
+      if (event.kind === 'contact' && event.pegMemory !== undefined)
+        view.setPegMemory(event.pegId, event.pegMemory);
+      if (event.kind === 'house') houseMarks.event(event);
+      if ('dropAfter' in event && event.dropAfter) active.amount = settle(event.dropAfter).payout;
+      else if ('after' in event) active.amount = settle(event.after).payout;
+    }
+    // Only the printed interval plays. Preceding events contribute to the readout
+    // without replaying their sound, flashes, particles or transfers.
+    for (const event of scene.drop.ledger) {
+      if (event.tick >= fromTick) break;
+      applyDemoState(event);
+    }
+    active.player.setSpeed(1.25);
+    active.player.start(scene.drop, {
+      fromTick,
       waitForLanding: true,
       onEvent(event) {
-        if (tutDemo !== active) return;
         director.onEvent(event);
         if ('credits' in event)
           for (const credit of event.credits ?? []) vitrine.pulse(credit.relic);
-        if (event.kind === 'house') houseMarks.event(event);
-        if ('after' in event) {
-          active.handle?.setLiveReadout(
-            `${score(event.after.chips)} × ${formatMilli(event.after.multMilli)}`,
-          );
-        }
+        applyDemoState(event);
       },
       onFinish() {
-        if (tutDemo !== active) return;
-        active.handle?.setLiveReadout(`${score(scene.drop.settlement.payout)} PLÖNKS`);
-        active.loopWait = 1.45;
+        active.amount = scene.drop.settlement.payout;
+        if (scene.key === 'page:02-workshop') {
+          showPaths(clearRoutes(scene.drop, traceJourneys(scene.drop, 1), false));
+        }
+        active.loopWait = scene.key === 'page:02-workshop' ? 1.6 : 0.8;
       },
     });
+    active.handle?.setLiveReadout(`${score(active.amount)} pts`);
   }
 
   /** Open the Field Guide; `onClosed` runs once its board has been handed back. */
@@ -3585,21 +3616,35 @@ function main(): void {
       if (guideLoad === visit) guideLoad = null;
     }
     if (generation !== visit) return;
-    const [{ tutorialBody }, { buildItemDemo, buildPageDemo }] = modules;
+    const [{ tutorialBody }, { buildItemDemo, buildPageDemo, demoWindow }] = modules;
     markTutorialSeen();
     const state = {
-      scene: buildPageDemo('01-drop-flip'),
+      scene: null,
+      player: createPlayback(discs, cabinet, band.isRiding),
+      windowFor: demoWindow,
+      amount: 0,
+      loopAt: Infinity,
       paused: false,
       loopWait: 0,
       handle: null as TutorialBookHandle | null,
     };
     tutDemo = state;
+    boardZoom.show(false);
+    clearInspect();
+    houseVisitors.show(null, null, false);
     app.classList.add('is-tutorial-book');
     let tutModal: Modal | null = null;
     const handle = tutorialBody(
       { hazard: hazardSwatch },
       {
         board,
+        onIndex() {
+          if (!tutDemo?.scene) return;
+          tutDemo.scene = null;
+          tutDemo.player.clearResting();
+          hidePaths();
+          director.reset();
+        },
         onShowPage(pageKey) {
           const next = buildPageDemo(pageKey);
           playTutDemo(next);
@@ -3611,7 +3656,7 @@ function main(): void {
           return { title: next.title, subtitle: next.subtitle };
         },
         onReplay() {
-          if (tutDemo) playTutDemo(tutDemo.scene);
+          if (tutDemo?.scene) playTutDemo(tutDemo.scene);
         },
         onTogglePause() {
           if (!tutDemo) return false;
@@ -3622,17 +3667,15 @@ function main(): void {
       () => tutModal?.close(),
     );
     state.handle = handle;
-    // Re-sync live readout immediately after handle is attached.
-    playTutDemo(state.scene);
     tutModal = modals.open({
       title: 'Book III · Field Guide',
       fullPage: true,
       body: handle.body,
       onClose() {
         tutDemo = null;
-        skip();
-        clearLanded();
+        hidePaths();
         director.reset();
+        director.setCalm(mode !== 'game');
         view.setInspect(null);
         handle.restoreBoard();
         app.classList.remove('is-tutorial-book');
@@ -3644,6 +3687,7 @@ function main(): void {
         // Before the redraw, so a reveal starting here never flashes the full board first.
         onClosed?.();
         render();
+        if (mode === 'game') playback.redraw();
       },
     });
   }
@@ -3706,6 +3750,7 @@ function main(): void {
   function closeRunGuide(): void {
     if (!guide) return;
     practice = null;
+    hidePaths();
     guide.close();
     guide = null;
     app.classList.remove('is-walkthrough');
@@ -3749,16 +3794,10 @@ function main(): void {
     render();
     const lesson = () => {
       page.show(
-        'Welcome to PLÖNK!',
-        ['Drop a ', bookInk('blue', 'blue'), ' PLONK to score points.'],
-        'Open book',
-        () =>
-          page.show(
-            'The drop',
-            [bookInk('blue', 'Blue falls.'), '\nFollow it to the first peg.'],
-            'Drop PLONK',
-            startExample,
-          ),
+        'The drop',
+        [bookInk('blue', 'Blue falls.'), ' Follow it to the first peg.'],
+        'Drop PLONK',
+        startExample,
       );
       page.next.focus();
     };
@@ -3814,7 +3853,7 @@ function main(): void {
       const taughtFaces = new Set<number>();
       const advance = () => {
         view.setInspect(null);
-        playback.setSpeed(0.5);
+        playback.setSpeed(1.5);
       };
       playing = 'guide';
       director.startDrop();
@@ -3830,10 +3869,9 @@ function main(): void {
             page.show(
               bookInk('red', 'Red rises'),
               [
-                'Off the left edge, back on the right.\n',
-                bookInk('blue', 'Blue goes down.'),
-                '\n',
-                bookInk('red', 'Red goes up.'),
+                'Left rail → right rail. ',
+                bookInk('red', 'You rise in red.'),
+                '\nKeep your base and mult through every flip.',
               ],
               'Follow PLONK',
               advance,
@@ -3855,7 +3893,7 @@ function main(): void {
               );
             } else {
               page.show(
-                bookInk('red', 'Red builds multi'),
+                bookInk('red', 'Red builds mult'),
                 [
                   'Red on steel adds ',
                   bookInk('red', `${formatMilli(PLAIN_PEG.vermilionMultMilli)} mult`),
@@ -3890,7 +3928,7 @@ function main(): void {
                 [
                   'Adds ',
                   bookInk('red', `${formatMilli(PARTS.furnace.params.multMilli)} mult`),
-                  '.\nThe pegs beside it fire too.',
+                  '.\nRed also triggers nearby pegs at half strength.',
                 ],
                 'Catch PLONK',
                 advance,
@@ -3901,6 +3939,7 @@ function main(): void {
         onFinish() {
           playing = 'none';
           if (skipping || guide !== page) return;
+          showPaths(clearRoutes(drop, traceJourneys(drop, 1), false));
           const result = drop.finalTally;
           page.show(
             bookInk('points', `${score(drop.settlement.payout)} PLONKS`),
@@ -3908,7 +3947,7 @@ function main(): void {
               bookInk('blue', `${score(result.chips)} PLONKS`),
               ' × ',
               bookInk('red', `${formatMilli(result.multMilli, 3)} mult`),
-              '\n\nMix pegs, relics and motifs\nto push it higher.',
+              '\nThe trail changes color at the rail. Tap a landed PLONK after a clear to review its hits.',
             ],
             'Try a drop',
             beginPractice,
@@ -3922,8 +3961,12 @@ function main(): void {
     if (!guide || practice) return;
     clearLanded();
     director.reset();
+    hidePaths();
     practice = walkthroughPractice();
-    guide.prompt('Your turn', 'Tap the bar to drop.\nStop on +1 to drop from both ends.');
+    guide.prompt(
+      'Your turn',
+      'Press on gold to launch from both ends. The dark edges subtract points.',
+    );
     guide.rail.hidden = false;
     render();
     aim.element.hidden = false;
@@ -3939,7 +3982,9 @@ function main(): void {
 
   function launchPractice(): void {
     const page = guide;
-    if (!page || !practice || !meter || playing !== 'none') return;
+    if (!page || !practice || !meter) return;
+    if (playing === 'guide') return skip();
+    if (playing !== 'none') return;
     // Use the same launch command and timing as a live run, entirely outside the save controller.
     const result = step(practice, { type: 'launch', at: meterAt });
     const drop = result.drop;
@@ -3948,7 +3993,7 @@ function main(): void {
     aim.update({
       chute: 0,
       chutes: cabinet.chutes,
-      action: 'wait',
+      action: 'skip',
       twin: false,
       meter: meter.zones,
     });
@@ -3956,13 +4001,13 @@ function main(): void {
     const zone = result.aim?.zone ?? null;
     page.prompt(
       zone === 'crit' ? 'Two PLONKS!' : 'PLONK away',
-      'Watch the catch.\nNext: the Mint.',
+      'Each PLONK scores separately. Tap Skip to see the result.',
     );
     director.startDrop();
     aim.recoil();
     sound.cue('release');
     haptics.launch(zone);
-    playback.setSpeed(settings.speed);
+    playback.setSpeed(Math.max(2, settings.speed));
     playback.start(
       drop,
       {
@@ -3974,14 +4019,15 @@ function main(): void {
         },
         onFinish() {
           playing = 'none';
-          if (skipping || guide !== page) return;
+          if (guide !== page) return;
           practice = null;
+          page.rail.hidden = true;
           const payout =
             zone === 'red' || zone === 'void' ? -drop.settlement.payout : drop.settlement.payout;
-          page.prompt(bookInk('points', `${score(payout)} PLONKS`), 'Next stop: the Mint.');
+          page.prompt(bookInk('points', `${score(payout)} PLONKS`), 'On to the Mint.');
           window.setTimeout(() => {
             if (guide === page) enterMint(payout);
-          }, 1000);
+          }, 650);
         },
       },
       zone === 'red' || zone === 'void' ? NEGA_FINISH : undefined,
@@ -4028,21 +4074,23 @@ function main(): void {
   stage.onFrame((dt) => {
     motes.update(dt);
     if (tutDemo) {
-      if (!tutDemo.paused && !document.hidden) {
-        if (playback.isPlaying()) {
-          const demoScale = director.timeScale();
-          playback.update(dt * demoScale);
-          band.update(dt);
-          director.update(dt);
-          discs.update(dt);
-          view.update(dt);
-          vitrine.update(dt);
-          particles.update(dt * Math.max(0.25, demoScale));
-        } else if (tutDemo.loopWait > 0) {
-          tutDemo.loopWait -= dt;
-          if (tutDemo.loopWait <= 0) playTutDemo(tutDemo.scene);
-        }
+      const { player, scene, amount } = tutDemo;
+      if (!scene || tutDemo.paused || document.hidden) return;
+      if (tutDemo.loopWait > 0) {
+        tutDemo.loopWait -= dt;
+        if (tutDemo.loopWait <= 0) playTutDemo(scene);
+      } else {
+        player.update(dt);
+        if (player.tick() >= tutDemo.loopAt) tutDemo.loopWait = 0.55;
+        if (amount !== tutDemo.amount)
+          tutDemo.handle?.setLiveReadout(`${score(tutDemo.amount)} pts`);
       }
+      band.update(dt * 2);
+      director.update(dt);
+      discs.update(dt);
+      view.update(dt);
+      vitrine.update(dt);
+      particles.update(dt);
       return;
     }
     if (paused) return;
@@ -4056,11 +4104,11 @@ function main(): void {
       !announcer.showing()
     )
       tickMeter(dt * 1000);
-    const scale = director.timeScale();
+    const scale = guide ? 1 : director.timeScale();
     playback.update(dt * scale);
     if (playing === 'run') liveGallery.tick(playback.tick());
     paintDrop();
-    band.update(dt);
+    band.update(guide ? dt * 2 : dt);
     director.update(dt);
     discs.update(dt);
     view.update(dt);
