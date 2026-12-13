@@ -57,8 +57,8 @@ function createStudioEnvironment(): { scene: THREE.Scene; dispose(): void } {
   addPanel(16, 7, [0, -9.8, 5.5], [0, 0, 0], 0x2a3140, 0.8);
   // Behind-camera architectural skylight reflections (+Z): keeps chips naturally shaded while
   // giving the clearcoat cover glass real highlights that glide as the camera sways.
-  addPanel(7.5, 11.5, [-4.2, 2.4, 13.5], [0, 0, 0], 0xeef3fb, 0.78);
-  addPanel(3.2, 10.5, [5.4, -1.2, 13.5], [0, 0, 0], 0xf7efe4, 0.5);
+  addPanel(5.8, 11.5, [-5.6, 3.2, 13.5], [0, 0, 0], 0xeef3fb, 1.26);
+  addPanel(2.4, 10.5, [6.1, -1.2, 13.5], [0, 0, 0], 0xf7efe4, 0.92);
 
   return {
     scene: studio,
@@ -165,7 +165,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   // Key: a low afternoon sun from the upper left, so pins and chips throw long shadows down and
   // to the right across the glass, the raking light of a surrealist plain.
   const key = new THREE.DirectionalLight(0xffe4c0, 1.9);
-  key.position.set(-4.4, 6.2, 5.4);
+  key.position.set(-5.1, 6.8, 5.1);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(coarse ? 1024 : 2048);
   const reach = Math.max(options.fitWidth, options.fitHeight) * 0.62;
@@ -176,8 +176,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   key.shadow.normalBias = 0.015;
   key.shadow.radius = 2.5;
   // Cool rim from behind-right to outline the anodized band twist and machined hardware.
-  const rim = new THREE.DirectionalLight(0xd9e9fe, 0.95);
-  rim.position.set(4.5, 3.2, -7);
+  const rim = new THREE.DirectionalLight(0xd9e9fe, 1.28);
+  rim.position.set(6, 2, -3.2);
   // A faint fill: sky blue from above, a little warm earth from below. Low, so contact shadows
   // stay real.
   const hemi = new THREE.HemisphereLight(0xbcd2ea, 0x3c352c, 0.26);

@@ -14,6 +14,7 @@ import {
   type RelicDef,
   type RelicId,
 } from '../core/index.ts';
+import { finishPalette } from './cabinetFinish.ts';
 import type { CabinetFrame } from './coords.ts';
 import {
   brassMaterial,
@@ -28,6 +29,7 @@ import { createMiroWeb } from './fx/miroWeb.ts';
 import { createSavantFx } from './fx/savantFx.ts';
 
 export interface GalleryVitrine {
+  setFinish(level: number): void;
   setCovered(indices: readonly number[]): void;
   readout(id: RelicId, text: string): void;
   readonly root: THREE.Group;
@@ -62,7 +64,6 @@ export interface GalleryVitrine {
 }
 
 interface FrameSlot {
-  readonly housing: THREE.Group;
   readonly button: HTMLButtonElement;
   readonly tag: CSS2DObject;
   relic: RelicId | null;
@@ -177,12 +178,7 @@ function galleryFace(id: RelicId, stamp?: StampId): HTMLElement {
   return card;
 }
 
-/**
- * Top-of-board 6-Frame Gallery Vitrine for Plönk Run.
- * Reuses the Mint hopper's exact smoked-glass showcase footprint perched above the Galton board,
- * replacing the coin rail and 1–6 dropper arms with 6 recessed gilt-and-travertine picture frames
- * that display active Relics and Savant artwork.
- */
+/** Six or seven recessed frames share the Mint hopper’s footprint above the board. */
 export function createGalleryVitrine(
   cabinet: Cabinet,
   frame: CabinetFrame,
@@ -199,22 +195,18 @@ export function createGalleryVitrine(
   const left = frame.toWorld(cabinet.railLeft, frame.top).x;
   const width = frame.len(cabinet.railRight - cabinet.railLeft);
   const base = frame.worldHeight / 2 + 0.16;
-  const pitch = width / GALLERY_SLOTS;
 
   const steel = gunmetalMaterial();
   const obsidian = obsidianMaterial();
   const brass = brassMaterial();
 
-  const glassBack = new THREE.MeshPhysicalMaterial({
-    color: 0xeef5ff,
-    metalness: 0.04,
-    roughness: 0.1,
-    transparent: true,
-    opacity: 0.08,
-    depthWrite: false,
+  // A shared enamel back keeps the settings legible against every painting.
+  const backing = new THREE.MeshStandardMaterial({
+    color: 0x24394a,
+    roughness: 0.48,
+    metalness: 0.28,
   });
   const reflection = catcherReflectionMaterial();
-  const paneGeometry = new THREE.PlaneGeometry(pitch - 0.022, 0.92);
   const glassRim = new THREE.MeshPhysicalMaterial({
     color: 0xd7ecff,
     metalness: 0.1,
@@ -240,6 +232,38 @@ export function createGalleryVitrine(
     root.add(mesh);
     return mesh;
   };
+
+  bar(0, base + 0.49, 0.14, width, 0.96, 0.05, backing);
+  const panes = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1, 0.92),
+    reflection,
+    GALLERY_SLOTS + 1,
+  );
+  panes.renderOrder = 13;
+  const dividers = new THREE.InstancedMesh(
+    new RoundedBoxGeometry(0.024, 0.93, 0.1, 1, 0.008),
+    brass,
+    GALLERY_SLOTS,
+  );
+  root.add(panes, dividers);
+
+  // The printed cards and their glass share the same centres. Refit only when a slot opens or closes.
+  const matrix = new THREE.Matrix4();
+  function fitFrames(capacity: number) {
+    const pitch = width / capacity;
+    panes.count = capacity;
+    dividers.count = capacity - 1;
+    for (let i = 0; i < capacity; i++) {
+      const x = left + (i + 0.5) * pitch;
+      panes.setMatrixAt(i, matrix.makeScale(pitch - 0.022, 1, 1).setPosition(x, base + 0.49, 0.3));
+      if (i > 0)
+        dividers.setMatrixAt(i - 1, matrix.makeTranslation(x - pitch / 2, base + 0.49, 0.25));
+    }
+    for (const mesh of [panes, dividers]) {
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.boundingSphere = null;
+    }
+  }
 
   // Rolled rails capture the glass at each end, with a polished lip facing the lights.
   const railGeometry = new RoundedBoxGeometry(width + 0.19, 0.062, 0.16, 3, 0.026);
@@ -290,35 +314,15 @@ export function createGalleryVitrine(
     chevrons.push(mark);
   }
 
-  // 6 individual Avante card frames aligned directly above the 6 board columns.
   const slots: FrameSlot[] = [];
   for (let i = 0; i < GALLERY_SLOTS + 1; i++) {
-    const housing = new THREE.Group();
-    root.add(housing);
-    const x = left + (i + 0.5) * pitch;
-    const y = base + 0.49;
-    const pane = new THREE.Mesh(paneGeometry, glassBack);
-    pane.position.set(0, y, 0.17);
-    pane.renderOrder = 10;
-    const glint = new THREE.Mesh(paneGeometry, reflection);
-    glint.position.set(0, y, 0.3);
-    glint.renderOrder = 13;
-    housing.add(pane, glint);
-
-    // Subtle thin dark-glass divider mullions between the 6 Avante slots.
-    if (i > 0) {
-      housing.add(bar(-pitch / 2, y, 0.2, 0.012, 0.88, 0.04, obsidian));
-    }
-
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'vitrine-frame is-empty';
-    btn.style.setProperty('--slot-idx', String(i));
     btn.setAttribute('aria-label', `Avante frame ${i + 1}: empty`);
     btn.addEventListener('pointerdown', (e) => e.stopPropagation());
 
     const slot: FrameSlot = {
-      housing,
       button: btn,
       tag: new CSS2DObject(btn),
       relic: null,
@@ -345,7 +349,7 @@ export function createGalleryVitrine(
     btn.addEventListener('contextmenu', (e) => {
       if (arrangeable) e.preventDefault();
     });
-    slot.tag.position.set(x, y, 0.32);
+    slot.tag.position.set(0, base + 0.49, 0.32);
     root.add(slot.tag);
     slots.push(slot);
   }
@@ -612,6 +616,7 @@ export function createGalleryVitrine(
     },
     true,
   );
+  let finish: ReturnType<typeof finishPalette> | undefined;
   let sweepAt = -1;
   let sweepCount = 0;
 
@@ -624,6 +629,14 @@ export function createGalleryVitrine(
 
   return {
     root,
+    setFinish(level) {
+      const palette = finishPalette(level);
+      if (finish === palette) return;
+      finish = palette;
+      backing.color.set(palette.enamel);
+      brass.color.set(palette.metal);
+      silver.color.set(palette.metal);
+    },
     linkMiroPeg(id, position, reduced) {
       const card = slots.find((slot) => slot.relic === 'savantMiro');
       web.link(id, position, card?.tag.position, reduced);
@@ -670,6 +683,7 @@ export function createGalleryVitrine(
       const visible = relics.slice(0, capacity);
       const key = capacity + '|' + visible.map((id) => id + ':' + (stamps[id] ?? '')).join(',');
       if (key === lastKey) return;
+      if (!lastKey || panes.count !== capacity) fitFrames(capacity);
       lastKey = key;
       count = visible.length;
       if (lifted !== null && lifted >= count) lifted = null;
@@ -678,10 +692,9 @@ export function createGalleryVitrine(
       for (let i = 0; i < slots.length; i++) {
         const slot = slots[i]!;
         const active = i < capacity;
-        slot.housing.visible = slot.tag.visible = active;
+        slot.tag.visible = active;
         slot.button.hidden = !active;
-        slot.tag.position.x = slot.housing.position.x = left + ((i + 0.5) * width) / capacity;
-        slot.housing.scale.x = GALLERY_SLOTS / capacity;
+        slot.tag.position.x = left + ((i + 0.5) * width) / capacity;
         slot.button.style.width = `calc(var(--board-px, 360) * ${(0.138 * GALLERY_SLOTS) / capacity}px)`;
         const id = visible[i] ?? null;
         slot.relic = id;

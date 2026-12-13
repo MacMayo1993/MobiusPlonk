@@ -68,10 +68,10 @@ import {
   PALETTE,
   PART_COLORS,
 } from './palette.ts';
+import { createCabinetInlay } from './cabinetFinish.ts';
 import type { Prefs } from './prefs.ts';
 import {
   beamTexture,
-  cavityShadowTexture,
   etchTexture,
   frostedGlassTexture,
   glowTexture,
@@ -85,6 +85,8 @@ import {
 
 export interface CabinetView {
   readonly root: THREE.Group;
+  /** Level-specific case hardware, light and engraving. Level 1 restores the base finish. */
+  setFinish(level: number): void;
   setPhonePegFaces(enabled: boolean): void;
   /** Hang the idle disc over a chute (the Mint, the title screen). */
   setSelectedChute(index: number): void;
@@ -248,7 +250,8 @@ const GLASS_TINT = new THREE.Color(0xb8cfe0);
 const DAYLIGHT = new THREE.Color(0xe3edf4);
 const WHITE = new THREE.Color(0xffffff);
 /** Whisper-soft gallery glow inside each recessed smoked-glass arch chamber. */
-const BIN_MIST_REST = 0.08;
+const BIN_MIST_REST = 0.14;
+const CAST_SHADOW = 0.32;
 
 const BIN_LIGHT: Record<BinSpec['effect']['kind'], number> = {
   mult: SCORE_INKS.factor,
@@ -300,6 +303,9 @@ export function createCabinetView(
   const boardHeight = len(frame.bottom - frame.top);
   const halfWidth = boardWidth / 2;
   const halfHeight = boardHeight / 2;
+  const inlay = createCabinetInlay(cabinet, frame);
+  const trimMaterial = new THREE.MeshBasicMaterial({ map: inlay.trim });
+  const pocketLight = new THREE.Color();
 
   // The slab transmits the painted scene through its frost. A flip clears it the rest of the way.
   const frostMap = frostedGlassTexture();
@@ -331,8 +337,8 @@ export function createCabinetView(
   // materials skip shadow maps in three.js, so this plane lets chips, rocking pins and the bezel
   // cast crisp live shadows onto the frosted glass (fading back as the glass clears on traversal).
   const shadowCatcherMaterial = new THREE.ShadowMaterial({
-    color: 0x0a111a,
-    opacity: 0.18,
+    color: 0x070c16,
+    opacity: CAST_SHADOW,
     depthWrite: false,
   });
   const shadowCatcher = new THREE.Mesh(
@@ -366,24 +372,24 @@ export function createCabinetView(
   backGlow.renderOrder = 4;
   root.add(backGlow);
 
-  // Caps along the top and bottom edges: honed travertine limestone bars with a brushed brass
-  // inlay line and dark obsidian inner reveal to match the de Chirico arch alcoves.
+  // The caps carry the same metal inlay as the side rails, with a dark inner reveal.
   const capWidth = boardWidth + 2 * RAIL_HOUSING;
   const caseDepth = CASE_FRONT - CASE_BACK;
   const caseZ = (CASE_FRONT + CASE_BACK) / 2;
   // Moulded parts have radiused edges; a box's knife edges are what make a model read as CG.
   const capGeometry = new RoundedBoxGeometry(capWidth, CASE_RIM, caseDepth, 3, 0.025);
-  const inlayGeometry = new THREE.BoxGeometry(capWidth - 0.16, 0.022, 0.012);
+  const inlayGeometry = new THREE.PlaneGeometry(0.108, capWidth - 0.14);
   const revealGeometry = new THREE.BoxGeometry(capWidth - 0.08, 0.018, 0.01);
   for (const sign of [1, -1]) {
     const cap = shadowed(new THREE.Mesh(capGeometry, obsidian), true);
     cap.position.set(0, sign * (halfHeight + CASE_RIM / 2), caseZ);
     // The inlay runs along the front lip of the dark stone casing.
-    const inlay = new THREE.Mesh(inlayGeometry, brass);
-    inlay.position.set(0, sign * (halfHeight + 0.084), CASE_FRONT + 0.002);
+    const trim = new THREE.Mesh(inlayGeometry, trimMaterial);
+    trim.rotation.z = (sign * Math.PI) / 2;
+    trim.position.set(0, sign * (halfHeight + 0.084), CASE_FRONT + 0.005);
     const reveal = new THREE.Mesh(revealGeometry, gunmetal);
     reveal.position.set(0, sign * (halfHeight + 0.026), CASE_FRONT + 0.001);
-    root.add(cap, inlay, reveal);
+    root.add(cap, trim, reveal);
   }
 
   // Recessed machined brass socket-head fasteners anchoring the casing frame.
@@ -432,7 +438,7 @@ export function createCabinetView(
     root.add(liner);
   }
 
-  // Rails: honed travertine limestone piers with a dark obsidian seam groove down the inner face.
+  // The seam runs along the inside lip of the inlaid rails.
   // The groove is where a disc leaves the board for the dichroic crystal band.
   const housingGeometry = new RoundedBoxGeometry(
     RAIL_HOUSING,
@@ -441,7 +447,7 @@ export function createCabinetView(
     3,
     0.025,
   );
-  const slotGeometry = new THREE.PlaneGeometry(0.03, boardHeight);
+  const slotGeometry = new THREE.PlaneGeometry(0.083, boardHeight);
   const haloGeometry = new THREE.PlaneGeometry(0.9, boardHeight);
   // Sample only the glow texture's middle row: a horizontal falloff the full height of the rail.
   const haloUv = haloGeometry.getAttribute('uv') as THREE.BufferAttribute;
@@ -454,9 +460,10 @@ export function createCabinetView(
     // Machined brass lip lining the inner edge of the seam portal.
     const lip = shadowed(new THREE.Mesh(lipGeometry, brass), true);
     lip.position.set(sign * (halfWidth + 0.012), 0, CASE_FRONT);
-    const slot = new THREE.MeshBasicMaterial({ color: PALETTE.ink });
+    const slot = trimMaterial.clone();
     const strip = new THREE.Mesh(slotGeometry, slot);
-    strip.position.set(sign * (halfWidth + RAIL_HOUSING * 0.55), 0, CASE_FRONT + 0.002);
+    strip.position.set(sign * (halfWidth + RAIL_HOUSING * 0.6), 0, CASE_FRONT + 0.004);
+    if (sign < 0) strip.rotation.z = Math.PI;
     const haloMaterial = wash(0xffffff, 0);
     const halo = new THREE.Mesh(haloGeometry, haloMaterial);
     halo.position.set(sign * halfWidth, 0, 0.16);
@@ -548,7 +555,7 @@ export function createCabinetView(
   // The casing's shadow thrown into its own cavity, over the slab and under the pins.
   const cavityShadow = new THREE.Mesh(
     new THREE.PlaneGeometry(boardWidth, boardHeight),
-    wash(PALETTE.ink, 0.28, cavityShadowTexture()),
+    wash(0xffffff, 1, inlay.cavity),
   );
   cavityShadow.position.z = 0.004;
   cavityShadow.renderOrder = 10;
@@ -556,7 +563,6 @@ export function createCabinetView(
   cover.position.z = COVER_Z;
   cover.renderOrder = 40;
   root.add(cover);
-  const railRest = new THREE.Color(PALETTE.ink);
 
   // Plain sockets carry open glass tubes. Installed parts sit on machined posts.
   const pegs = buildPegs(cabinet);
@@ -573,7 +579,7 @@ export function createCabinetView(
   const tubes = new THREE.InstancedMesh(
     tubeGeometry,
     new THREE.MeshPhysicalMaterial({
-      color: 0xb6c0cc,
+      color: 0xf1f7ff,
       map: plating.colour,
       metalness: 0.78,
       metalnessMap: plating.finish,
@@ -581,8 +587,8 @@ export function createCabinetView(
       transmission: 0.84,
       thickness: capRadius * 0.72,
       ior: 1.5,
-      roughness: 0.35,
-      envMapIntensity: 0.86,
+      roughness: 0.27,
+      envMapIntensity: 1.34,
     }),
     pegs.length,
   );
@@ -667,7 +673,7 @@ export function createCabinetView(
   // `shadowCatcher` above.
   const shadows = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(1, 1),
-    wash(0x030711, 0.15, shadowTexture()),
+    wash(0x030711, 0.29, shadowTexture()),
     pegs.length,
   );
   shadows.renderOrder = 12;
@@ -1685,8 +1691,22 @@ export function createCabinetView(
   const FLIP_TIME = 0.45;
   const lastExit = new THREE.Color(FACE_GLOW[0]);
 
+  function setFinish(level: number): void {
+    const finish = inlay.apply(level);
+    if (!finish) return;
+    pocketLight.set(finish.light);
+    brass.color.set(finish.metal);
+    obsidian.color.set(finish.enamel);
+    for (const bin of [...bins.top, ...bins.bottom]) {
+      bin.bevel.color.set(finish.metal);
+      bin.tile.color.set(finish.enamel);
+    }
+  }
+  setFinish(1);
+
   return {
     root,
+    setFinish,
     setPhonePegFaces(enabled) {
       const next = enabled ? 1.38 : 1;
       if (next === faceScale) return;
@@ -2197,8 +2217,8 @@ export function createCabinetView(
 
       for (const rail of Object.values(rails)) {
         rail.glow = Math.max(0, rail.glow - dt * 1.8);
-        // At rest an inked groove; flashing, the face colour, with a wash beside it.
-        rail.slot.color.copy(railRest).lerp(rail.colour, Math.min(1, rail.glow * 1.5));
+        // Tint the inlay and the reflected light beside it as a PLONK crosses.
+        rail.slot.color.copy(WHITE).lerp(rail.colour, Math.min(1, rail.glow * 1.5));
         rail.haloMaterial.opacity = Math.min(1, rail.glow) * 0.6;
       }
       for (const slit of Object.values(slits)) {
@@ -2223,7 +2243,7 @@ export function createCabinetView(
             CATCHER_GLASS_OPACITY + flash * 0.28 + (bin.target ? 0.12 : bin.lit ? 0.08 : 0),
           );
           bin.mist.color
-            .setHex(0xf3e7cf)
+            .copy(pocketLight)
             .lerp(_binLight.setHex(bin.light), Math.min(1, bin.glow * 1.4));
           bin.mist.opacity = Math.min(
             0.62,
@@ -2248,7 +2268,8 @@ export function createCabinetView(
       const flip = Math.min(1, backlight * 1.15);
       const reveal = REST_REVEAL + (1 - REST_REVEAL) * flip;
       (etch.material as THREE.MeshBasicMaterial).opacity = ETCH_REST * (1 - 0.92 * reveal);
-      shadowCatcherMaterial.opacity = 0.18 * (1 - 0.65 * reveal);
+      shadowCatcherMaterial.opacity = CAST_SHADOW * (1 - 0.6 * reveal);
+      cavityShadow.material.opacity = 1 - 0.7 * flip;
       backGlowMaterial.color.copy(DAYLIGHT).lerp(lastExit, flip);
       backGlowMaterial.opacity = reveal * 0.1;
       glassMaterial.emissive.setHex(0x000000);

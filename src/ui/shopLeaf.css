@@ -550,7 +550,7 @@
    name, and the figure in a paper arch. Type colour lives only in the band and the inner rule,
    so a red or blue card no longer floods the page with a PLONK face's colour.
    --------------------------------------------------------------------------------------------- */
-.card.is-plate .card-front.card-front {
+:where(:not(.vitrine-frame)) > .card.is-plate .card-front.card-front {
   background:
     var(--card-sheen),
     var(--card-grain-light) 0 0 / 120px 120px,
@@ -564,7 +564,7 @@
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
-.card.is-plate .card-name.card-name {
+:where(:not(.vitrine-frame)) > .card.is-plate .card-name.card-name {
   justify-self: stretch;
   padding: 1px 3px;
   border-radius: 2px;
@@ -579,7 +579,7 @@
   letter-spacing: 0.02em;
   text-align: center;
 }
-.card.is-plate .item-stage.item-stage {
+:where(:not(.vitrine-frame)) > .card.is-plate .item-stage.item-stage {
   background:
     radial-gradient(ellipse at 50% 35%, rgb(255 255 255 / 0.45), transparent 70%),
     var(--card-grain-light) 0 0 / 120px 120px,
@@ -592,7 +592,7 @@
   display: none;
 }
 /* Rarity outside the Shoppe: a cut gem in the corner instead of a printed word. */
-.card.is-plate .card-rarity {
+:where(:not(.vitrine-frame)) > .card.is-plate .card-rarity {
   position: absolute;
   z-index: 4;
   top: auto;
@@ -924,23 +924,23 @@
   --glow: #ffcf5a;
   --glow-r: 9px;
 }
-.card.is-plate:is(.rarity-uncommon, .rarity-rare, .rarity-epic, .rarity-legendary)
+:where(:not(.vitrine-frame))
+  > .card.is-plate:is(.rarity-uncommon, .rarity-rare, .rarity-epic, .rarity-legendary)
   .item-stage.item-stage {
   border-color: var(--glow) !important;
   box-shadow:
     0 0 calc(var(--glow-r) * 0.5) var(--glow),
     0 0 var(--glow-r) var(--glow) !important;
 }
-.card.is-plate:is(.rarity-uncommon, .rarity-rare, .rarity-epic, .rarity-legendary)
+:where(:not(.vitrine-frame))
+  > .card.is-plate:is(.rarity-uncommon, .rarity-rare, .rarity-epic, .rarity-legendary)
   .item-art.item-art {
   filter: drop-shadow(0 0 calc(var(--glow-r) * 0.35) var(--glow))
     drop-shadow(0 0 var(--glow-r) var(--glow)) drop-shadow(0 2px 2px rgb(0 0 0 / 0.35));
 }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='reduced'])
-    .card.is-plate:is(.rarity-epic, .rarity-legendary):where(
-      :not(.plonk-in-flight .gallery-plate *)
-    )
+    .card.is-plate:is(.rarity-epic, .rarity-legendary):where(:not(.vitrine-frame *))
     .item-stage.item-stage {
     animation: arch-glow 2.4s ease-in-out infinite;
   }
@@ -951,18 +951,4 @@
       0 0 var(--glow-r) var(--glow),
       0 0 calc(var(--glow-r) * 1.8) var(--glow);
   }
-}
-
-/* Hold the title baseline steady across all rarities, including double-rule Savants. */
-.gallery-plate .card.is-plate .card-front.card-front {
-  border-width: 2px !important;
-}
-
-/* A gallery frame firing: the printed plate lights in its rarity colour. */
-.vitrine-frame.is-firing .card.is-plate .card-front.card-front {
-  box-shadow:
-    inset 0 0 0 2px var(--byrne-paper),
-    inset 0 0 0 3px var(--type-fill, var(--byrne-black)),
-    0 0 10px var(--vit-rar-bright),
-    0 0 22px var(--vit-rar) !important;
 }

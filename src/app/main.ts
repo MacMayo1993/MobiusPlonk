@@ -1289,6 +1289,12 @@ function main(): void {
     aim.setZone(meterZone);
   }
 
+  function setCabinetScene(backdrop: 'game' | 'mint', level: number): void {
+    stage.setBackdrop(backdrop, level);
+    view.setFinish(level);
+    vitrine.setFinish(level);
+  }
+
   function render(): void {
     document.body.classList.toggle('plonk-in-flight', mode === 'game' && playing === 'run');
     syncBoard();
@@ -1306,11 +1312,9 @@ function main(): void {
         : [];
     makeDisc.setRelics(equipped);
     discs.setScale(discRadiusMilli(equipped, shown?.relicRanks) / 1000);
-    // The title screen opens on the Mint's bright window, not a round's backdrop.
-    stage.setBackdrop(
-      guide ? 'game' : mode === 'menu' ? 'mint' : mode,
-      shown ? (shown.workshop?.nextRound ?? shown.round) : 1,
-    );
+    // The title screen shares the Mint's bright window and starting brass hardware.
+    const level = mode === 'game' && shown ? (shown.workshop?.nextRound ?? shown.round) : 1;
+    setCabinetScene(guide || mode === 'game' ? 'game' : 'mint', level);
     stage.setFrameScale(mode === 'menu' && !guide ? TITLE_BOARD_SCALE : 1);
     app.dataset.screen = mode;
     const betweenRounds = mode === 'game' && playing !== 'run' && shown?.phase === 'workshop';
@@ -3288,7 +3292,7 @@ function main(): void {
     vitrine.setArrangeable(false);
     stage.setHeadroom(vitrine.root.visible ? HOPPER_HEIGHT : 0);
     stage.setTopAligned(false);
-    stage.setBackdrop('game', scene.backdrop);
+    setCabinetScene('game', scene.backdrop);
     tutDemo.handle?.setLiveReadout('0 PLÖNKS');
     director.startDrop();
     playback.setSpeed(1);
