@@ -93,8 +93,7 @@ const LATER_RIDE = 0.5;
 /** Playback speed while a ghost rides: the board all but stops. */
 const RIDE_SPEED = 0.03;
 
-// Let the peg carry the impact. Only a new link in a chain eases playback.
-const SPECIAL = { chainCap: 5, stopSeconds: 0.075, stopSpeed: 0.35 } as const;
+const SPECIAL = { chainCap: 5 } as const;
 const hex = (colour: number): string => `#${colour.toString(16).padStart(6, '0')}`;
 interface SlowWindow {
   remaining: number;
@@ -334,10 +333,6 @@ export function createDirector(options: DirectorOptions): Director {
   ): void => {
     const chain = Math.min(Math.max(1, depth), SPECIAL.chainCap) - 1;
     if (!prefs.reducedMotion) {
-      if (depth > 1 && windows.length === 0) {
-        const length = SPECIAL.stopSeconds;
-        windows.push({ remaining: length, length, factor: SPECIAL.stopSpeed });
-      }
       const at = contactPoint(pegId, discId);
       particles.burst({
         at,

@@ -5,7 +5,7 @@ import { formatBoardTotal } from './fx/popups.ts';
 import { type DiscId, type RelicId, type Cabinet, type Face } from '../core/index.ts';
 import { createRelicTrim } from './relicTrim.ts';
 import { mintFaceCanvas } from './mintCoinArt.ts';
-import { createPlonkLight, lightTier } from './fx/plonkLight.ts';
+import { createPlonkLight, lightTier, rimHeat } from './fx/plonkLight.ts';
 import { createLandedChips } from './landedChips.ts';
 import type { ChipFinish } from './finishes.ts';
 import { drawnDiscRadius, SLAB_Z, type CabinetFrame } from './coords.ts';
@@ -473,6 +473,7 @@ export function createDiscsView(
       base: HTMLSpanElement;
       factor: HTMLSpanElement;
       tier: number;
+      heat: number;
       fusion: number;
       landed: number;
     }
@@ -497,7 +498,7 @@ export function createDiscsView(
       label.append(number, calculation);
       const object = new CSS2DObject(label);
       root.add(object);
-      tag = { object, number, calculation, base, factor, tier: 0, fusion: 0, landed: 0 };
+      tag = { object, number, calculation, base, factor, tier: 0, heat: 0, fusion: 0, landed: 0 };
       tags.set(id, tag);
     }
     const value = settle(tally).raw;
@@ -511,6 +512,7 @@ export function createDiscsView(
     // A flip changes what the next hit earns. Both operands belong to the
     // same PLONK, even when only its base changes for the rest of the drop.
     const mult = tally.multMilli;
+    tag.heat = rimHeat(mult);
     const engraving = mult >= 100_000 ? 'gold' : mult >= 10_000 ? 'ruby' : '';
     if (tag.factor.dataset.finish !== engraving) tag.factor.dataset.finish = engraving;
     tag.calculation.hidden = mult === DISC_START.multMilli;
@@ -818,7 +820,7 @@ export function createDiscsView(
         if (!entry.resting && !entry.hidden) {
           active.push(entry);
           if (tag) {
-            light.add(entry.object, radius * chipScale, tint, tag.tier, tag.fusion);
+            light.add(entry.object, radius * chipScale, tint, tag.tier, tag.fusion, tag.heat);
             tag.fusion = Math.max(0, tag.fusion - dt / 0.42);
           }
         }

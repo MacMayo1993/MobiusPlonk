@@ -1,3 +1,4 @@
+import { handleRelic, rollRelic, restRelic, stampRank } from '../ui/craft.ts';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -34,7 +35,11 @@ export interface GalleryVitrine {
   readout(id: RelicId, text: string): void;
   readonly root: THREE.Group;
   /** Fit the owned cards to the six standard frames, or seven with Non-Euclidean. */
-  setRelics(relics: readonly RelicId[], stamps?: CardStamps): void;
+  setRelics(
+    relics: readonly RelicId[],
+    stamps?: CardStamps,
+    ranks?: Partial<Record<RelicId, number>>,
+  ): void;
   /** Hit-test the visible gallery frames at the current board zoom. */
   relicAt(event: MouseEvent): RelicId | null;
   /**
@@ -319,6 +324,7 @@ export function createGalleryVitrine(
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'vitrine-frame is-empty';
+    handleRelic(btn);
     btn.setAttribute('aria-label', `Avante frame ${i + 1}: empty`);
     btn.addEventListener('pointerdown', (e) => e.stopPropagation());
 
@@ -472,6 +478,7 @@ export function createGalleryVitrine(
   const pressMove = (e: PointerEvent): void => {
     if (!press || e.pointerId !== press.pointer) return;
     const dx = e.clientX - press.x;
+    rollRelic(slots[press.slot]!.button, e, dx * 0.7);
     if (!press.dragging) {
       if (Math.abs(dx) < DRAG_START_PX) return;
       press.dragging = true;
@@ -486,6 +493,7 @@ export function createGalleryVitrine(
   const pressEnd = (e: PointerEvent, cancelled: boolean): void => {
     if (!press || e.pointerId !== press.pointer) return;
     const { slot, target, dragging, timer } = press;
+    restRelic(slots[slot]!.button);
     window.clearTimeout(timer);
     press = null;
     if (!dragging) return;
@@ -555,6 +563,7 @@ export function createGalleryVitrine(
   const cancelArrange = (): boolean => {
     const up = lifted !== null || grabbed !== null || press !== null;
     if (press) {
+      restRelic(slots[press.slot]!.button);
       window.clearTimeout(press.timer);
       press = null;
       shiftCards(null, 0, 0, 0);
@@ -568,19 +577,34 @@ export function createGalleryVitrine(
   // press on a card comes before the board's own pan and launch.
   const surface = arrange?.surface;
   if (surface) {
+    // A single card has no reorder gesture. The transparent board still
+    // receives its touches, so let the finish follow them without claiming a drag.
+    let brushed: HTMLElement | undefined;
+    const release = () => {
+      if (brushed) restRelic(brushed);
+      brushed = undefined;
+    };
+    for (const type of ['pointerleave', 'pointercancel', 'pointerup', 'lostpointercapture'])
+      surface.addEventListener(type, release, true);
     surface.addEventListener(
       'pointerdown',
       (e) => {
         // A click that never came (some browsers skip it after a long press) uses nothing up.
         suppressClick = false;
         const slot = frameAt(e.clientX, e.clientY);
-        if (slot !== null && pressStart(slot, e, surface)) e.stopImmediatePropagation();
+        if (slot === null) return;
+        if (e.isPrimary && e.button === 0) {
+          brushed = slots[slot]!.button;
+          rollRelic(brushed, e);
+        }
+        if (pressStart(slot, e, surface)) e.stopImmediatePropagation();
       },
       true,
     );
     surface.addEventListener(
       'pointermove',
       (e) => {
+        if (!press && brushed) rollRelic(brushed, e);
         if (!press || press.pointer !== e.pointerId) return;
         pressMove(e);
         if (press?.dragging) e.stopImmediatePropagation();
@@ -678,10 +702,13 @@ export function createGalleryVitrine(
       web.clear();
       savantFx.clear();
     },
-    setRelics(relics, stamps = {}) {
+    setRelics(relics, stamps = {}, ranks = {}) {
       const capacity = galleryCapacity(stamps);
       const visible = relics.slice(0, capacity);
-      const key = capacity + '|' + visible.map((id) => id + ':' + (stamps[id] ?? '')).join(',');
+      const key =
+        capacity +
+        '|' +
+        visible.map((id) => id + ':' + (stamps[id] ?? '') + ':' + (ranks[id] ?? 0)).join(',');
       if (key === lastKey) return;
       if (!lastKey || panes.count !== capacity) fitFrames(capacity);
       lastKey = key;
@@ -720,7 +747,16 @@ export function createGalleryVitrine(
           'aria-label',
           `Frame ${i + 1} of ${visible.length}. ${label}: ${def.name}${stamps[id] ? ' · ' + STAMPS[stamps[id]!].name : ''} — ${def.summary}`,
         );
-        slot.button.append(galleryFace(id, stamps[id]));
+        const face = galleryFace(id, stamps[id]);
+        const rank = ranks[id] ?? 0;
+        if (rank) {
+          stampRank(face, rank);
+          slot.button.setAttribute(
+            'aria-label',
+            slot.button.getAttribute('aria-label') + ' · Rank ' + rank,
+          );
+        }
+        slot.button.append(face);
       }
       showArranging();
     },

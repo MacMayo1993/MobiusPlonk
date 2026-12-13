@@ -30,6 +30,7 @@ export interface AimHandlers {
 export interface AimBar {
   readonly element: HTMLElement;
   update(model: AimModel): void;
+  recoil(): void;
   setZone(zone: MeterZoneKind | null): void;
   /** Guide coordinates projected from the cabinet into viewport CSS pixels. */
   positionGuide(left: number, right: number, x: number, bottom: number): void;
@@ -253,6 +254,20 @@ export function mountAimBar(
       drop.disabled = next.action === 'wait';
       drop.classList.toggle('is-skip', next.action === 'skip');
       label();
+    },
+    recoil() {
+      if (document.documentElement.dataset.motion === 'reduced') return;
+      // Animate the accepted launch. The interactive track never waits for a pointerup.
+      meter.animate(
+        [
+          { transform: 'none' },
+          { transform: 'translateY(2px) scaleY(.82)', offset: 0.16 },
+          { transform: 'translateY(-1px) scaleY(1.08)', offset: 0.42 },
+          { transform: 'scaleY(.96)', offset: 0.7 },
+          { transform: 'none' },
+        ],
+        { duration: 205, easing: 'ease-out' },
+      );
     },
     positionGuide(left, right, x, bottom) {
       const parentRect = element.getBoundingClientRect();

@@ -11,6 +11,13 @@ export function lightTier(points: number): number {
   return points >= 500 ? 1 : 0;
 }
 
+/** Individual multiplier, independent of points and of the side facing up.
+ * Bronze from 1.5×, orange at 4×, gold at 10×, white-hot by 25×. */
+export function rimHeat(milli: number) {
+  if (milli < 1500) return 0;
+  return Math.min(1, 0.12 + (0.88 * Math.log(milli / 1500)) / Math.log(25000 / 1500));
+}
+
 // A single transparent pass for all the airborne Contract chips. The reflections and
 // satellites share a quad. Neither the number of draws nor the geometry grows with score.
 export function createPlonkLight(prefs: Prefs) {
@@ -18,6 +25,8 @@ export function createPlonkLight(prefs: Prefs) {
   const geometry = new THREE.PlaneGeometry(4, 4);
   const state = new THREE.InstancedBufferAttribute(new Float32Array(4 * limit), 4);
   geometry.setAttribute('shine', state);
+  const heat = new THREE.InstancedBufferAttribute(new Float32Array(limit), 1);
+  geometry.setAttribute('heat', heat);
   const clock = { value: 0 };
   const motion = { value: 1 };
   const material = new THREE.ShaderMaterial({
@@ -27,12 +36,15 @@ export function createPlonkLight(prefs: Prefs) {
     uniforms: { clock, motion },
     vertexShader: /* glsl */ `
       attribute vec4 shine;
+      attribute float heat;
       varying vec2 p;
       varying vec4 finish;
       varying vec3 ink;
+      varying float ignition;
       void main() {
         p = position.xy;
         finish = shine;
+        ignition = heat;
         ink = instanceColor;
         gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position,1.);
       }
@@ -41,6 +53,7 @@ export function createPlonkLight(prefs: Prefs) {
       varying vec2 p;
       varying vec4 finish;
       varying vec3 ink;
+      varying float ignition;
       uniform float clock;
       uniform float motion;
       float bead(vec2 q, float r) {
@@ -91,6 +104,16 @@ export function createPlonkLight(prefs: Prefs) {
             }
           }
         }
+        // Keep the face, inlays and outer satellites in their original inks.
+        if (ignition > 0. && edge > 0.75 && edge < 1.23) {
+          float metal = 1. - smoothstep(0.045,0.15,abs(edge-0.975));
+          vec3 hot = mix(vec3(0.72,0.26,0.055), vec3(2.2,0.30,0.012), smoothstep(0.1,0.45,ignition));
+          hot = mix(hot, vec3(2.6,1.05,0.05), smoothstep(0.45,0.75,ignition));
+          hot = mix(hot, vec3(3.1,2.8,1.95), smoothstep(0.73,1.,ignition));
+          float glint = max(0., dot(axis,face));
+          colour = mix(colour, hot + pow(glint,8.) * 0.42, metal);
+          alpha = max(alpha, metal);
+        }
         if (finish.w>0.) {
           float wave = 1. - smoothstep(0.,0.32,abs(d-1.92+0.92*finish.w));
           colour = mix(colour,vec3(1.5,0.38,2.0),wave);
@@ -122,11 +145,19 @@ export function createPlonkLight(prefs: Prefs) {
       motion.value = prefs.reducedMotion ? 0 : 1;
       clock.value = prefs.reducedMotion ? 0 : clock.value + dt;
     },
-    add(coin: THREE.Object3D, radius: number, tint: number, tier: number, fusion: number) {
+    add(
+      coin: THREE.Object3D,
+      radius: number,
+      tint: number,
+      tier: number,
+      fusion: number,
+      ignition = 0,
+    ) {
       if (mesh.count >= limit) return;
       const i = mesh.count++;
       mesh.setMatrixAt(i, matrix.makeScale(radius, radius, 1).setPosition(coin.position));
       mesh.setColorAt(i, colour.setHex(tint));
+      heat.setX(i, ignition);
       state.setXYZW(
         i,
         tier,
@@ -141,6 +172,7 @@ export function createPlonkLight(prefs: Prefs) {
         mesh.instanceMatrix.needsUpdate = true;
         mesh.instanceColor!.needsUpdate = true;
         state.needsUpdate = true;
+        heat.needsUpdate = true;
       }
     },
   };

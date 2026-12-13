@@ -1,3 +1,6 @@
+import { handleRelic, stampRank } from '../ui/craft.ts';
+import { impactSeconds } from '../render/impacts.ts';
+import { scoreFlight } from '../ui/scoreFlight.ts';
 import {
   traceJourneys,
   savedPrint,
@@ -174,6 +177,7 @@ import '../ui/shopLeaf.css';
 import '../ui/bookPages.css';
 import '../ui/chrome.css';
 import '../ui/insights.css';
+import '../ui/tactile.css';
 import { relicShopFace, mountWorkshop } from '../ui/workshop.ts';
 import { savantProfile } from '../ui/savantProfile.ts';
 import { hasSavantProfile } from '../ui/workshopArt.ts';
@@ -333,6 +337,7 @@ function main(): void {
     if (prefs.haptics && !settings.haptics) haptics.stop();
     prefs.haptics = settings.haptics;
     document.documentElement.dataset.motion = prefs.reducedMotion ? 'reduced' : 'full';
+    if (prefs.reducedMotion || !prefs.popups) deposits.clear();
     if (playing === 'run') playback.setSpeed(settings.speed);
     sound.refresh();
   };
@@ -466,6 +471,8 @@ function main(): void {
     const body = document.createElement('div');
     body.className = 'modal-body vitrine-inspect';
     const face = relicShopFace(id, edition);
+    handleRelic(face);
+    stampRank(face, shown?.relicRanks?.[id] ?? 0);
     const copy = document.createElement('div');
     copy.className = 'vitrine-inspect-copy';
     const classification = document.createElement('span');
@@ -524,6 +531,7 @@ function main(): void {
   function clearLanded() {
     playback.clearResting();
     histories.clear();
+    deposits.clear();
   }
   const flights = createFlights(discs, cabinet);
   const board = document.getElementById('board')!;
@@ -891,6 +899,18 @@ function main(): void {
         : announcer.toast(el('span', 'item-description', `${relic.name}: ${relic.summary}`)),
     onRelics: openRelics,
   });
+  const deposits = scoreFlight(hud.scoreTarget, prefs, ({ row, bin }) => {
+    const p = projected.copy(view.binPosition(row, bin)).project(stage.camera);
+    const rect = stage.renderer.domElement.getBoundingClientRect();
+    return {
+      x: rect.left + ((1 + p.x) * rect.width) / 2,
+      y: rect.top + ((1 - p.y) * rect.height) / 2,
+    };
+  });
+  function mechanical(kind: 'latch' | 'detent' | 'lock' | 'forge') {
+    sound.cue(kind);
+    haptics.action(kind, prefs.reducedMotion);
+  }
   const objective = mountBossPlate(cabinet);
   hud.dropSlot.before(objective.plate);
   const aim = mountAimBar(
@@ -1264,6 +1284,7 @@ function main(): void {
     vitrine.setRelics(
       mode === 'menu' ? titleGallery : (shown?.relics ?? []),
       mode === 'game' ? shown?.cardStamps : undefined,
+      mode === 'game' ? shown?.relicRanks : undefined,
     );
     // The gallery can be rearranged between drops and in the workshop; a drop locks it.
     vitrine.setArrangeable(
@@ -1495,7 +1516,8 @@ function main(): void {
       return false;
     }
     shown = result.state;
-    if (cue) sound.cue(cue);
+    if (cmd.type === 'upgradePart' || cmd.type === 'upgradeCard') mechanical('forge');
+    else if (cue) sound.cue(cue);
     if (shown.phase === 'placing' && selectedSocket === null) status = '';
     // announceRound hides the new penalties before the first board sync.
     if (cmd.type !== 'leaveWorkshop') render();
@@ -1578,6 +1600,7 @@ function main(): void {
       if (playing === 'run') {
         liveGallery.event(event, cabinet.bins.length);
         routeCue(event);
+        if (!prefs.reducedMotion) playback.holdImpact(impactSeconds(event, comboDepth));
         sound.event(event, comboDepth);
         haptics.event(event);
         const line = describe(event, (id) => dropParts.get(id));
@@ -1687,10 +1710,13 @@ function main(): void {
     status = '';
     shown = { ...before, dropsLeft: before.dropsLeft - 1 };
     director.startDrop();
+    deposits.clear();
     playback.setSpeed(settings.speed);
     render();
     // Measure the fall from the track in its playback layout.
     const leadIn = leadInUnits();
+    aim.recoil();
+    sound.cue('release');
     haptics.launch(zone);
     if (zone) {
       // Name the drop where it starts: a crit or a negadisc.
@@ -1706,6 +1732,7 @@ function main(): void {
         waitForLanding:
           result.outcome === 'stage' || result.outcome === 'cleared' || result.outcome === 'won',
         onEvent,
+        onBank: (landing) => deposits.send(landing, !!nega),
         onRebound: (touch) => view.markRail(touch.side, touch.y, touch.face),
         onFinish: (done) => {
           view.clearRailMarks();
@@ -1931,6 +1958,7 @@ function main(): void {
         ...(after.closingColumns && { closingColumns: after.closingColumns }),
       };
       render();
+      if (!skipping) mechanical('latch');
       sound.cue(outcome === 'won' ? 'win' : 'clear');
       await showRoundClear(cleared, after, points, outcome, openLastReceipt);
       if (token !== generation) return;
@@ -1969,6 +1997,7 @@ function main(): void {
   }
 
   function skip(): void {
+    deposits.clear();
     haptics.stop();
     if (playing === 'none') return;
     skipping = true;
@@ -2066,6 +2095,18 @@ function main(): void {
     render();
   }
 
+  function seatPegs(sockets: readonly number[]) {
+    mechanical('lock');
+    for (const id of sockets) {
+      view.installPeg(id);
+      view.flashPeg(id, 0.8);
+    }
+    // The Shoppe reopens on a purchase. Let the peg seat underneath the returning page.
+    if (shopPage && !prefs.reducedMotion)
+      shopPage.animate([{ opacity: 0.08 }, { opacity: 0.18, offset: 0.55 }, { opacity: 1 }], {
+        duration: 385,
+      });
+  }
   async function tryPlace(pegId: number): Promise<void> {
     if (mode === 'mint' && mintPendingPack) {
       const { index, part } = mintPendingPack;
@@ -2089,12 +2130,12 @@ function main(): void {
         );
         if (!ok || mode !== 'mint' || mintPendingPack?.part !== part) return;
       }
-      if (!mintCommand({ type: 'installPackPart', index, pegId }, 'place')) return;
+      if (!mintCommand({ type: 'installPackPart', index, pegId }, null)) return;
       mintPendingPack = null;
       selectedSocket = null;
       view.setHover([], null);
+      seatPegs(sockets);
       for (const id of sockets) {
-        view.flashPeg(id, 2);
         if (!prefs.reducedMotion) {
           particles.burst({
             at: view.pegPosition(id).clone().setZ(0.25),
@@ -2167,12 +2208,12 @@ function main(): void {
             ? { facing: orientation }
             : {}),
         },
-        'place',
+        null,
       )
     )
       return;
+    seatPegs(sockets);
     for (const id of sockets) {
-      view.flashPeg(id, 2);
       if (!prefs.reducedMotion) {
         particles.burst({
           at: view.pegPosition(id).clone().setZ(0.25),
@@ -2276,6 +2317,7 @@ function main(): void {
     if (!targets.size) return false;
     boardPress = null;
     clearInspect();
+    sound.unlock();
     moving = { edit, targets, over: null, home: mode === 'mint' };
     view.setSockets([...targets].map((pegId) => ({ pegId, occupied: false })));
     view.setInspect(edit.pegId, [], PART_COLORS[edit.part]);
@@ -2288,10 +2330,18 @@ function main(): void {
     const to = hit !== null && moving.targets.has(hit) ? hit : null;
     if (to !== moving.over) {
       moving.over = to;
+      if (to !== null) mechanical('detent');
       const sockets = to === null ? null : socketsFor(cabinet, moving.edit.part, to);
       view.setHover(sockets ?? [], sockets ? moving.edit.part : null);
     }
-    return to;
+    if (to === null) return null;
+    const p = projected.copy(view.pegPosition(to)).setZ(0.2).project(stage.camera);
+    const rect = stage.renderer.domElement.getBoundingClientRect();
+    return {
+      id: to,
+      x: rect.left + ((1 + p.x) * rect.width) / 2,
+      y: rect.top + ((1 - p.y) * rect.height) / 2,
+    };
   }
   function finishPegMove(edit: PegEdit, to: number | null) {
     if (!moving) return;
@@ -2302,8 +2352,8 @@ function main(): void {
     view.setInspect(null);
     if (to === null || !canEditBoard() || home !== (mode === 'mint')) return;
     const cmd = { ...edit, to };
-    const ok = home ? mintCommand(cmd, 'place') : command(cmd, 'place');
-    if (ok) for (const id of socketsFor(cabinet, edit.part, to) ?? []) view.flashPeg(id, 0.8);
+    const ok = home ? mintCommand(cmd, null) : command(cmd, null);
+    if (ok) seatPegs(socketsFor(cabinet, edit.part, to) ?? [to]);
   }
   const pegAt = (event: PointerEvent): number | null => {
     const item = placingItem();
@@ -2595,7 +2645,8 @@ function main(): void {
       render();
       return false;
     }
-    if (cue) sound.cue(cue);
+    if (cmd.type === 'upgradeCard') mechanical('forge');
+    else if (cue) sound.cue(cue);
     render();
     return true;
   }
@@ -3157,7 +3208,7 @@ function main(): void {
     render();
   }
 
-  function openPeg(id: number): void {
+  function openPeg(id: number, forged = false): void {
     clearInspect();
     const home = mode === 'mint';
     if (!home && (mode !== 'game' || !shown)) return;
@@ -3206,6 +3257,7 @@ function main(): void {
         );
     }
     const body = pegDetails(art ?? el('i', 'glass-ring-art'), position, summary, facts);
+    stampRank(body.querySelector<HTMLElement>('.peg-details-art')!, rank, forged);
     const modal = modals.open({
       title: name,
       body,
@@ -3252,7 +3304,7 @@ function main(): void {
           : command({ type: 'upgradePart', pegId: id }, 'buy');
         if (ok) {
           modal.close();
-          openPeg(id);
+          openPeg(id, true);
         }
       },
     );
@@ -3262,7 +3314,10 @@ function main(): void {
     updatePrice(funds());
     if (home) updateUpgradeFunds = updatePrice;
     const target: PegEdit = { type: 'editPeg', pegId: id, rank, part };
-    const edit = (cmd: PegEdit) => (home ? mintCommand(cmd, 'place') : command(cmd, 'place'));
+    const edit = (cmd: PegEdit) => {
+      const cue = cmd.to === undefined ? 'place' : null;
+      return home ? mintCommand(cmd, cue) : command(cmd, cue);
+    };
     const targets = moveTargets(target);
     const move = button('Move', 'btn', () => {
       const source = socketsFor(cabinet, part, id) ?? [id];
@@ -3273,6 +3328,7 @@ function main(): void {
           if (edit({ ...target, to })) {
             picker.close();
             modal.close();
+            seatPegs(socketsFor(cabinet, part, to) ?? [to]);
             openPeg(to);
           }
         }),
@@ -3910,6 +3966,8 @@ function main(): void {
       'Watch the catch.\nNext: the Mint.',
     );
     director.startDrop();
+    aim.recoil();
+    sound.cue('release');
     haptics.launch(zone);
     playback.setSpeed(settings.speed);
     playback.start(

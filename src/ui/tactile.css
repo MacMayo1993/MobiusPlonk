@@ -1,0 +1,162 @@
+.personal-flight {
+  pointer-events: none;
+  position: fixed;
+  z-index: 95;
+  padding: 1px 7px 2px;
+  border-radius: 9px;
+  font: 750 clamp(15px, 3.8vw, 21px)/1.1 var(--display);
+  font-variant-numeric: tabular-nums lining-nums;
+  background: linear-gradient(#ffedaf, #e8ba62);
+  color: #332205;
+  border: 1px solid #604516;
+  box-shadow:
+    0 2px 5px #180f0a88,
+    inset 0 0 0 1px #fff5d6;
+}
+.personal-flight.debit {
+  background: #80261c;
+  color: #fff6e8;
+}
+.hud-score-track::before,
+.hud-score-track::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  top: calc(50% - 10px);
+  height: 18px;
+  width: 4px;
+  background: linear-gradient(#8d5c22, #fff0be 24%, #bc8433 45%, #edbe63 75%, #815923);
+  border: 1px solid #795021;
+  z-index: 1;
+  box-shadow: 1px 1px 1px #442b1666;
+}
+.hud-score-track::before {
+  left: -2px;
+  border-radius: 0 3px 3px 0;
+}
+.hud-score-track::after {
+  right: -2px;
+  border-radius: 3px 0 0 3px;
+}
+.is-secured .hud-score-track::before {
+  transform: translateX(-4px);
+}
+.is-secured .hud-score-track::after {
+  transform: translateX(4px);
+}
+:root:not([data-motion='reduced']) .is-secured .hud-score-track::before,
+:root:not([data-motion='reduced']) .is-secured .hud-score-track::after {
+  transition: transform 205ms cubic-bezier(0.2, 1.8, 0.43, 1);
+}
+:root:not([data-motion='reduced']) .is-secured .hud-score-total {
+  animation: quota-release 310ms ease-out;
+}
+@keyframes quota-release {
+  0% {
+    transform: scale(0.86);
+  }
+  38% {
+    transform: scale(1.1);
+  }
+  74% {
+    transform: scale(0.97);
+  }
+}
+
+:root:not([data-motion='reduced']) .peg-in-hand.valid {
+  transition: transform 65ms cubic-bezier(0.22, 0.87, 0.22, 1.06);
+}
+.peg-in-hand.valid {
+  width: clamp(26px, 8vw, 42px);
+  height: clamp(26px, 8vw, 42px);
+  filter: drop-shadow(0 2px 2px #19130c99) drop-shadow(0 0 3px #ffdc83);
+}
+:root:not([data-motion='reduced']) .card.card-relic > .card-front {
+  transition: transform 170ms ease-out;
+}
+:root:not([data-motion='reduced']) .card.card-relic > .card-front.in-light {
+  transform: perspective(420px) rotateX(var(--pitch)) rotateY(var(--yaw)) translateZ(3px);
+  transition-duration: 55ms;
+}
+.relic-foil {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  z-index: 6;
+  border-radius: inherit;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 70% 50% at var(--foil-x) var(--foil-y), #fffbe887, transparent),
+    linear-gradient(115deg, transparent 38%, #fff9cd5c 46%, #fff9eb8a 48%, transparent 56%)
+      var(--foil-x) 50% / 220% 100%;
+  box-shadow: inset 0 0 0 1px #fff5c180;
+  transition: opacity 140ms;
+}
+:root:not([data-motion='reduced']) .in-light > .relic-foil {
+  opacity: 1;
+}
+.peg-details-art,
+.upgrade-plate,
+.forge-art {
+  position: relative;
+}
+.upgrade-plate {
+  display: block;
+  width: 36px;
+  height: 36px;
+}
+.forge-art {
+  width: fit-content;
+  margin-inline: auto;
+}
+.rank-die,
+.brass-press {
+  pointer-events: none;
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  z-index: 3;
+  width: 19px;
+  border: 1px solid #614217;
+  border-radius: 4px;
+  background: linear-gradient(170deg, #fff2b8, #bd8537 60%, #f6d47b);
+  color: #483019;
+  font:
+    bold 11px/13px Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  text-align: center;
+  box-shadow:
+    inset 0 0 0 1px #f9d883,
+    0 1px 2px #261b0b85;
+  text-shadow: 0 1px #fff1af;
+}
+.vitrine-frame .rank-die {
+  width: 32%;
+  right: 34%;
+  bottom: -2px;
+  font-size: min(20cqw, 11px);
+  line-height: 1.1;
+  border-radius: 2px;
+}
+.vitrine-frame[data-progress] .rank-die {
+  visibility: hidden;
+}
+.brass-press {
+  z-index: 4;
+  right: -6px;
+  width: 25px;
+  height: 14px;
+  border-bottom: 3px solid #342922;
+  background: linear-gradient(90deg, #76532b, #eac16f 20%, #ffe6a2 32%, #bf8c49 59%, #75421e);
+}
+.brass-press::before {
+  content: '';
+  position: absolute;
+  height: 14px;
+  width: 9px;
+  left: calc(50% - 5px);
+  bottom: 100%;
+  border: 1px solid #433829;
+  background: linear-gradient(90deg, #302a23, #e6d9b5, #635e51);
+}

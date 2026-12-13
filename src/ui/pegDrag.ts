@@ -4,7 +4,7 @@ import { pegMark } from './pegMark.ts';
 interface DragHandlers {
   source(event: PointerEvent): PegEdit | null;
   begin(edit: PegEdit): boolean;
-  preview(event: PointerEvent): number | null;
+  preview(event: PointerEvent): { id: number; x: number; y: number } | null;
   finish(edit: PegEdit, to: number | null): void;
 }
 
@@ -33,11 +33,12 @@ export function mountPegDrag(board: HTMLElement, handlers: DragHandlers) {
   function move(e: PointerEvent) {
     const to = handlers.preview(e);
     if (ghost) {
-      ghost.style.transform =
-        'translate(' + e.clientX + 'px,' + e.clientY + 'px) translate(-50%,-135%)';
+      // Use the projected socket centre for both the ghost and the committed target.
+      const x = to?.x ?? e.clientX,
+        y = to?.y ?? e.clientY;
+      ghost.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)';
       ghost.classList.toggle('valid', to !== null);
     }
-    return to;
   }
   function end(e?: PointerEvent) {
     if (!press || (e && e.pointerId !== press.start.pointerId)) return;
@@ -46,7 +47,7 @@ export function mountPegDrag(board: HTMLElement, handlers: DragHandlers) {
     press = null;
     if (!active) return;
     suppressClick = true;
-    const to = e?.type === 'pointerup' ? handlers.preview(e) : null;
+    const to = e?.type === 'pointerup' ? (handlers.preview(e)?.id ?? null) : null;
     board.classList.remove('moving-peg');
     if (board.hasPointerCapture(start.pointerId)) board.releasePointerCapture(start.pointerId);
     ghost?.remove();
