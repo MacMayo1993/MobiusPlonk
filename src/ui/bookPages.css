@@ -379,13 +379,30 @@
 .modal-scrim > .modal .catalog-rarity.rarity-legendary::before {
   background: var(--gem-legendary);
 }
-.modal-scrim > .modal .catalog-card.rarity-rare {
-  outline: 3px double var(--leaf-ink);
-  outline-offset: 2px;
+.modal-scrim > .modal .catalog-card {
+  position: relative;
+  overflow: hidden;
 }
-.modal-scrim > .modal .catalog-card:is(.rarity-epic, .rarity-legendary) {
-  outline: 3px double #8f6312;
+.modal-scrim > .modal .catalog-card.rarity-uncommon {
+  box-shadow: 0 0 8px rgb(52 168 103 / 0.28);
+}
+.modal-scrim > .modal .catalog-card.rarity-rare {
+  outline: 3px double #2a5f95;
   outline-offset: 2px;
+  box-shadow: 0 0 12px rgb(63 142 224 / 0.36);
+}
+.modal-scrim > .modal .catalog-card.rarity-epic {
+  outline: 3px double #7d4fb8;
+  outline-offset: 2px;
+  box-shadow: 0 0 14px rgb(163 107 232 / 0.44);
+}
+.modal-scrim > .modal .catalog-card.rarity-legendary {
+  outline: 3px double #b67b14;
+  outline-offset: 2px;
+  background: linear-gradient(135deg, #fff8dc, #f4dca0 52%, #fff3c4);
+  box-shadow:
+    0 0 16px rgb(245 190 66 / 0.56),
+    inset 0 0 0 1px rgb(255 246 208 / 0.8);
 }
 .modal-scrim > .modal :is(.catalog-badge, .chip, .pill, .filter-chip) {
   color: var(--leaf-ink);
@@ -725,6 +742,8 @@
   gap: 12px;
 }
 .mint-shop-folio .pack-card {
+  position: relative;
+  overflow: hidden;
   grid-template-columns: 64px minmax(0, 1fr);
   grid-template-rows: auto auto auto auto;
   align-items: center;
@@ -743,19 +762,96 @@
 }
 .mint-shop-folio .pack-card.is-uncommon {
   border-color: var(--gem-uncommon);
+  box-shadow:
+    0 2px 0 rgb(24 62 39 / 0.25),
+    0 0 10px rgb(52 168 103 / 0.3);
 }
 .mint-shop-folio .pack-card.is-rare {
   border-color: var(--gem-rare);
+  box-shadow:
+    0 2px 0 rgb(20 52 92 / 0.3),
+    0 0 14px rgb(63 142 224 / 0.42);
 }
 .mint-shop-folio .pack-card.is-epic {
   border-color: var(--gem-epic);
+  box-shadow:
+    0 2px 0 rgb(54 24 88 / 0.36),
+    0 0 16px rgb(163 107 232 / 0.52);
 }
 .mint-shop-folio .pack-card.is-legendary {
-  border-color: var(--gem-legendary);
+  border-color: #b67b14;
+  background: linear-gradient(135deg, #fff8dc, #f4dca0 52%, #fff3c4) !important;
+  box-shadow:
+    0 2px 0 rgb(62 38 8 / 0.42),
+    0 0 20px rgb(245 190 66 / 0.66);
 }
-.mint-shop-folio .pack-card::before,
 .mint-shop-folio .pack-card::after {
   display: none;
+}
+.mint-shop-folio .pack-card::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: -10% -25%;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-120%) skewX(-16deg);
+}
+.mint-shop-folio .pack-card.is-uncommon::before {
+  opacity: 0.68;
+  background: linear-gradient(
+    112deg,
+    transparent 36%,
+    rgb(255 255 248 / 0.52) 50%,
+    transparent 64%
+  );
+}
+.mint-shop-folio .pack-card.is-rare::before {
+  opacity: 0.88;
+  background: linear-gradient(
+    112deg,
+    transparent 30%,
+    rgb(112 192 255 / 0.26) 42%,
+    rgb(255 255 255 / 0.78) 50%,
+    transparent 66%
+  );
+}
+.mint-shop-folio .pack-card.is-epic::before {
+  opacity: 0.96;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgb(186 128 255 / 0.3) 38%,
+    rgb(255 252 255 / 0.88) 48%,
+    rgb(255 210 120 / 0.4) 58%,
+    transparent 72%
+  );
+}
+.mint-shop-folio .pack-card.is-legendary::before {
+  opacity: 1;
+  background: linear-gradient(
+    112deg,
+    transparent 18%,
+    rgb(255 214 96 / 0.36) 32%,
+    rgb(255 254 240 / 0.95) 45%,
+    rgb(168 232 255 / 0.56) 52%,
+    rgb(255 186 226 / 0.48) 58%,
+    transparent 76%
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .mint-shop-folio .pack-card.is-uncommon::before {
+    animation: leaf-glint 5.6s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced']) .mint-shop-folio .pack-card.is-rare::before {
+    animation: leaf-glint 4.1s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced']) .mint-shop-folio .pack-card.is-epic::before {
+    animation: leaf-glint 3.2s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced']) .mint-shop-folio .pack-card.is-legendary::before {
+    animation: leaf-glint 2.5s ease-in-out infinite;
+  }
 }
 .mint-shop-folio .pack-rarity {
   grid-column: 2;
