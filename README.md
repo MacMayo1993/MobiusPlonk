@@ -29,7 +29,7 @@ Current rules **0.67.0** · December 12, 2026
 
 ## Your first drop
 
-Tap **PLÖNK** on the title screen. Answer **No** to watch a worked example and try a practice drop, or **Yes** to open the mode picker.
+Tap **PLÖNK** on the title screen. Answer **No** to watch a worked example and try a practice drop, or **Yes** to open the [mode picker](docs/screenshots/39-mode-menu.png).
 
 | Page       | What you do                                                                                        | What you spend              |
 | ---------- | -------------------------------------------------------------------------------------------------- | --------------------------- |
