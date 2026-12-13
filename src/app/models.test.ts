@@ -24,6 +24,7 @@ import {
   endModel,
   hintFor,
   hudModel,
+  roundIntroModel,
   ruleBadge,
   runUpgradeChoices,
   savedSummary,
@@ -66,6 +67,57 @@ describe('candidateSockets', () => {
       const row = pegs.filter((p) => p.row === peg.row);
       expect([row[0]!.id, row[row.length - 1]!.id]).toContain(id);
     }
+  });
+});
+
+describe('roundIntroModel', () => {
+  it('prints the adjusted Half Measure target and one short instruction', () => {
+    const run = {
+      ...startContract(seedWithBoss('auditor')),
+      round: 5,
+      extraSockets: 1,
+      dropsLeft: 2,
+    };
+    expect(roundIntroModel(run)).toEqual({
+      label: 'Level 5 · Boss',
+      title: 'Half Measure',
+      detail: 'Cross a rail for full pay.',
+      round: 1,
+      target: 2846,
+      drops: 2,
+      objective: null,
+    });
+  });
+
+  it('uses the alternate rule when a full board changes the boss', () => {
+    const run = { ...startContract(seedWithBoss('blank')), round: 5 };
+    expect(roundIntroModel(run).detail).toBe('Plain pegs pay half');
+    const placements = buildPegs(STARTER_CABINET).map((p) => ({
+      pegId: p.id,
+      part: 'mint' as const,
+    }));
+    expect(roundIntroModel({ ...run, placements }).detail).toBe('Half slot bonuses');
+  });
+
+  it('keeps ordinary and visitor pages brief and avoids repeating Endless', () => {
+    const run = startContract(7);
+    expect(roundIntroModel(run)).toMatchObject({
+      label: 'Level 1',
+      title: 'First Contact',
+      detail: '',
+    });
+    expect(roundIntroModel({ ...run, round: 4 }).detail).toBe('');
+    expect(roundIntroModel({ ...run, round: 11 })).toMatchObject({ label: '', title: 'Endless 1' });
+    expect(roundIntroModel({ ...run, round: 3 }).detail).toContain('Fast meter');
+  });
+
+  it('keeps the extra objective for the actual Hard Closing and the exact remaining drops', () => {
+    const run: RunState = { ...startContract(7), round: 10, hardClosing: true, dropsLeft: 1 };
+    expect(roundIntroModel(run).objective).toBeNull();
+    expect(roundIntroModel({ ...run, stage: 3 })).toMatchObject({
+      objective: 'Light 5 columns, either end',
+      drops: 1,
+    });
   });
 });
 

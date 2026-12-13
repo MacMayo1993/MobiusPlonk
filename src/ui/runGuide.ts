@@ -75,12 +75,10 @@ export function roundIntroPage(
   onBegin: () => void,
 ) {
   const page = el('section', 'run-guide is-cover round-intro-page');
-  const drops = `in ${intro.drops} ${intro.drops === 1 ? 'drop' : 'drops'}`;
+  const drops = `points in ${intro.drops} ${intro.drops === 1 ? 'drop' : 'drops'}`;
   const begin = button('', 'round-intro-begin', onBegin);
-  begin.append(
-    el('span', 'round-intro-level', intro.label),
-    el('strong', 'round-intro-name', intro.title),
-  );
+  if (intro.label) begin.append(el('span', 'round-intro-level', intro.label));
+  begin.append(el('strong', 'round-intro-name', intro.title));
   const figure = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   figure.setAttribute('class', 'round-intro-figure');
   figure.setAttribute('viewBox', PROP_ONE_VIEWBOX);
@@ -89,11 +87,7 @@ export function roundIntroPage(
   const target = el('span', 'round-intro-target');
   const total = score(intro.target);
   target.style.setProperty('--score-length', String(total.length));
-  target.append(
-    el('span', 'round-intro-quota', 'Quota'),
-    el('strong', '', total),
-    el('span', '', drops),
-  );
+  target.append(el('strong', '', total), el('span', '', drops));
   begin.append(figure, target);
   if (intro.objective) begin.append(el('span', 'round-intro-objective', intro.objective));
   if (intro.detail) begin.append(el('span', 'round-intro-detail', intro.detail));

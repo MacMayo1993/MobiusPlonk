@@ -940,8 +940,9 @@ body {
   --folio-ink: #3b3025;
   --folio-margin: clamp(9px, 3.2vmin, 28px);
   display: flex;
-  padding: max(26px, 6vmin, env(safe-area-inset-top)) max(26px, 6vmin, env(safe-area-inset-right))
-    max(26px, 6vmin, env(safe-area-inset-bottom)) max(26px, 6vmin, env(safe-area-inset-left));
+  padding-block: max(26px, 6vmin, env(safe-area-inset-top))
+    max(26px, 6vmin, env(safe-area-inset-bottom));
+  padding-inline: max(26px, 6vmin, env(safe-area-inset-left), env(safe-area-inset-right));
   background: #e4ccb2 url('./aged-leaf.jpg') center / cover;
   overflow: auto;
   text-align: center;
@@ -974,73 +975,97 @@ body {
   outline-offset: 2px;
 }
 .round-intro-level,
-.round-intro-quota,
 .round-intro-action {
-  font: 600 clamp(0.83rem, 4.7cqi, 1.05rem)/1.15 var(--display);
+  font: 650 clamp(0.92rem, 4.9cqi, 1.1rem)/1.1 var(--display);
   font-variant: small-caps;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.08em;
 }
 .round-intro-level {
-  color: #753327;
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  color: #813c29;
+}
+.round-intro-level::before,
+.round-intro-level::after {
+  content: '';
+  width: min(11cqi, 3rem);
+  height: 1px;
+  background: currentColor;
+  opacity: 0.6;
 }
 .round-intro-name {
-  font: 550 clamp(1.5rem, 9cqi, 2.6rem)/1.06 var(--display);
+  font: 550 clamp(1.6rem, 10cqi, 2.85rem)/1.04 var(--display);
   text-wrap: balance;
 }
 .round-intro-figure {
-  width: min(68%, 27dvh, 19rem);
+  display: block;
+  flex: none;
+  width: min(78%, 30dvh, 19rem);
   aspect-ratio: 200 / 140;
-  overflow: visible;
 }
 .round-intro-figure .prop-one-draw {
   animation-delay: 0s;
 }
 .round-intro-target {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font: 500 clamp(1rem, 5.9cqi, 1.35rem)/1.15 var(--display);
+  display: grid;
+  justify-items: center;
+  gap: 0.12em;
+  font: 500 clamp(1.1rem, 6cqi, 1.4rem)/1.12 var(--display);
 }
 .round-intro-target strong {
   color: #302820;
-  -webkit-text-stroke: clamp(1.4px, 0.055em, 3.6px) #d5a23b;
-  paint-order: stroke fill;
-  font: 550 min(5.1rem, 20cqi, calc(145cqi / var(--score-length)))/1.15 var(--display);
+  font: 600 min(5.5rem, 22cqi, calc(150cqi / var(--score-length)))/1 var(--display);
   font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
 }
 .round-intro-objective,
 .round-intro-detail {
-  max-width: 28em;
-  font: 500 clamp(0.95rem, 5.2cqi, 1.2rem)/1.25 var(--display);
+  max-width: 26ch;
+  color: #7d3522;
+  font: 550 clamp(1rem, 5.4cqi, 1.25rem)/1.16 var(--display);
   text-wrap: balance;
 }
 .round-intro-action {
   display: grid;
   place-items: center;
-  min-height: 44px;
-  padding: 0 1.65em;
-  margin-top: 0.35em;
+  min-height: 48px;
+  min-width: 9rem;
+  padding: 0 1.6em;
+  margin-top: 0.5em;
   color: #fff4dc;
   background: #294e65;
   border: 3px double #f1d8a9;
   border-radius: 5px;
 }
-@media (max-height: 535px) {
+@media (max-height: 600px) {
   .round-intro-begin {
     gap: 7px;
   }
   .round-intro-figure {
-    display: none;
+    width: min(66%, 25dvh);
   }
   .round-intro-name {
-    font-size: 1.4rem;
+    font-size: 1.55rem;
   }
   .round-intro-target strong {
-    font-size: min(2.6rem, calc(145cqi / var(--score-length)));
+    font-size: min(2.75rem, calc(150cqi / var(--score-length)));
   }
   .round-intro-detail,
   .round-intro-objective {
     font-size: 0.95rem;
+  }
+  .round-intro-action {
+    margin-top: 0;
+    min-height: 44px;
+  }
+}
+@media (max-height: 360px) {
+  .round-intro-begin {
+    gap: 4px;
+  }
+  .round-intro-target strong {
+    font-size: min(2.1rem, calc(150cqi / var(--score-length)));
   }
 }
 .prop-one-draw {

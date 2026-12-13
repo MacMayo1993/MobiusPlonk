@@ -155,6 +155,28 @@ export function activeCatcherRule(run: RunState) {
   return rule && CATCHER_RULES[rule];
 }
 
+/** The opening plate prints the final target once, with only the rule that affects play. */
+export function roundIntroModel(run: RunState) {
+  const info = roundInfo(run.round, run.seed);
+  const visitor = visitorFor(run.seed, run.round);
+  const boss = info.boss && BOSSES[info.boss];
+  const title = visitor ? VISITORS[visitor].name : (boss?.name ?? info.name);
+  const level = info.endless ? `Endless ${run.round - ROUNDS.length}` : `Level ${run.round}`;
+  let detail = '';
+  if (info.rule === 'parityAudit') detail = 'Cross a rail for full pay.';
+  else if (boss) detail = activeCatcherRule(run)?.label ?? boss.label;
+  else if (info.rule) detail = info.brief;
+  return {
+    label: boss ? `${level} · Boss` : level === title ? '' : level,
+    title,
+    detail,
+    round: run.stage ?? 1,
+    target: stageQuota(info.quota, run.round, run.stage, run.extraSockets),
+    drops: run.dropsLeft,
+    objective: isHardClosing(run) ? `Light ${HARD_CLOSING_COLUMNS} columns, either end` : null,
+  };
+}
+
 /**
  * The round rule badge. `audited` is null outside a drop; `dropIndex` is the drop the badge is
  * about (the Pendulum leans a different way each drop), absent in the workshop.
