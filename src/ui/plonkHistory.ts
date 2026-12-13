@@ -1,13 +1,14 @@
 import {
   buildPegs,
   formatMilli,
+  MILLI,
+  mulMilli,
   RELICS,
-  settle,
   type Cabinet,
   type Placement,
   type RunState,
 } from '../core/index.ts';
-import type { Journey, PathPoint, PrintRecord } from '../app/plonkHistory.ts';
+import type { Journey, PathPoint, PrintRecord, Stop } from '../app/plonkHistory.ts';
 import { el, button, score } from './dom.ts';
 import { journeyTimeline, plonkTrail } from './plonkTrail.ts';
 import { itemArtMarkup } from './workshopArt.ts';
@@ -81,18 +82,70 @@ function field(cab: Cabinet, installed: readonly Placement[]) {
   }
   return art;
 }
+const mult = (milli: number) => formatMilli(milli, 3).replace(/\.?0+$/, '');
+const signed = (value: number) => (value < 0 ? '−' : '+') + score(Math.abs(value));
+
+/** Use the applied tally, including floors, caps, fusion and rounding. */
+export function hitChange(stop: Stop, prior: Stop) {
+  const changes: string[] = [];
+  const base = stop.chips - prior.chips;
+  const factor = stop.multMilli - prior.multMilli;
+  if (base) changes.push(signed(base) + ' base');
+  if (
+    factor &&
+    stop.factorMilli !== undefined &&
+    mulMilli(prior.multMilli, stop.factorMilli) === stop.multMilli
+  )
+    changes.push('×' + mult(stop.factorMilli) + ' mult');
+  else if (factor) changes.push((factor > 0 ? '+' : '−') + mult(Math.abs(factor)) + ' mult');
+  if (stop.cash) changes.push((stop.cash > 0 ? '+' : '−') + '$' + score(Math.abs(stop.cash)));
+  if (stop.hazard === 'rift' && stop.quotientLinks) changes.push('Corruption blocked');
+  return changes.join(' · ') || 'No score change';
+}
+
+const protectedMark =
+  '<path d="M0 -20L20 0 0 20 -20 0Z" fill="#08755a" stroke="#044e3e" stroke-width="2"/><path d="M-10 0H10M0 -10V10" stroke="#fff4d4" stroke-width="5"/>';
+function hitMark(stop: Pick<Stop, 'part' | 'hazard'>) {
+  if (stop.hazard)
+    return '<path d="M0 -19L19 0 0 19 -19 0Z" fill="#a23421" stroke="#571e18" stroke-width="2"/><path d="M-10 0H10" stroke="#fff4d4" stroke-width="5"/>';
+  if (stop.part)
+    return (
+      circle(0, 0, 19, 'fill="#fff4d9" stroke="#205c69" stroke-width="3"') +
+      `<g transform="translate(-16 -16) scale(.667)">${itemArtMarkup(stop.part)}</g>`
+    );
+  return circle(0, 0, 10, 'fill="#edb347" stroke="#825327" stroke-width="2.5"');
+}
+
 // Build the board once per selection. During playback only the live stroke, the
 // chip and newly passed pegs change. A seek backwards also unlights later hits.
 function animateJourney(figure: HTMLElement, cab: Cabinet, j: Journey, paper: string) {
   const { strokes, duration, at, stopTimes } = journeyTimeline(j);
   const pegs = buildPegs(cab);
-  const hits = new Map<number, number>();
-  j.stops.forEach(({ peg }, i) => {
-    if (peg !== undefined && pegs[peg] && !hits.has(peg)) hits.set(peg, i);
+  const hits = new Set<number>();
+  const links = new Map<number, number>();
+  const marks: string[] = [];
+  const firstHits: number[] = [];
+  j.stops.forEach((stop, i) => {
+    // An adjacent Quotient can intervene without the PLONK ever touching it.
+    for (const { source, target } of stop.quotientLinks ?? []) {
+      if (links.has(target)) continue;
+      const from = pegs[source]!,
+        to = pegs[target]!;
+      links.set(target, marks.length);
+      firstHits.push(i);
+      marks.push(`<g class="route-protection" visibility="hidden">
+        <path d="M${from.x} ${from.y}L${to.x} ${to.y}" stroke="#08755a" stroke-width="6" stroke-dasharray="9 4"/>
+        <g transform="translate(${from.x} ${from.y})">${hitMark({ part: 'quotientPeg' })}</g>
+        <g transform="translate(${to.x} ${to.y})">${protectedMark}</g>
+      </g>`);
+    }
+    const id = stop.peg;
+    if (id === undefined || !pegs[id] || hits.has(id) || links.has(id)) return;
+    const { x, y } = pegs[id];
+    hits.add(id);
+    firstHits.push(i);
+    marks.push(`<g transform="translate(${x} ${y})" visibility="hidden">${hitMark(stop)}</g>`);
   });
-  const marks = [...hits.keys()].map((id) =>
-    circle(pegs[id]!.x, pegs[id]!.y, 11, 'fill="#edb347" stroke="#825327" stroke-width="2.5"'),
-  );
   const paths = strokes.map(
     ({ d, ink }) => `<path d="${d}" stroke="${inks[ink]}" visibility="hidden"/>`,
   );
@@ -100,10 +153,10 @@ function animateJourney(figure: HTMLElement, cab: Cabinet, j: Journey, paper: st
     cab.width,
     cab.height,
     paper +
-      `<g class="route-hits">${marks.join('')}</g>
-     <g class="route-ink" fill="none" stroke-width="3" stroke-linecap="round" opacity=".68">${paths.join('')}</g>
+      `<g class="route-ink" fill="none" stroke-width="3" stroke-linecap="round" opacity=".68">${paths.join('')}</g>
      <path class="route-wake" fill="none" stroke-width="9" stroke-linecap="round" opacity=".17"/>
-     <circle class="route-hit" r="20" fill="none" stroke="#a24624" stroke-width="3"/>
+     <g class="route-hits">${marks.join('')}</g>
+     <circle class="route-hit" r="24" fill="none" stroke-width="4"/>
      <g class="route-chip" fill="currentColor">
        <circle r="29" opacity=".13"/><circle r="18" stroke="#fff3d7" stroke-width="4"/>
        <circle cx="-5" cy="-6" r="5" fill="#fff" opacity=".65"/>
@@ -112,11 +165,9 @@ function animateJourney(figure: HTMLElement, cab: Cabinet, j: Journey, paper: st
   const chip = figure.querySelector<SVGGElement>('.route-chip')!;
   const wake = figure.querySelector<SVGPathElement>('.route-wake')!;
   const ring = figure.querySelector<SVGCircleElement>('.route-hit')!;
-  const pins = figure.querySelectorAll<SVGCircleElement>('.route-hits circle');
+  const pins = figure.querySelectorAll<SVGGElement>('.route-hits > g');
   const traces = figure.querySelectorAll<SVGPathElement>('.route-ink path');
   const sizes = [...traces].map((p) => p.getTotalLength());
-  const firstHits = [...hits.values()];
-  pins.forEach((pin) => pin.setAttribute('visibility', 'hidden'));
   let lit = 0;
   let active = -1,
     previous = -1;
@@ -145,14 +196,30 @@ function animateJourney(figure: HTMLElement, cab: Cabinet, j: Journey, paper: st
     const head = size ? trace.getPointAtLength(distance) : { x, y };
     chip.setAttribute('transform', `translate(${head.x} ${head.y})`);
     if (previous !== stop) {
+      for (const link of j.stops[previous]?.quotientLinks ?? [])
+        pins[links.get(link.target)!]!.classList.remove('active');
+      for (const link of j.stops[stop]!.quotientLinks ?? [])
+        pins[links.get(link.target)!]!.classList.add('active');
       while (lit < firstHits.length && firstHits[lit]! <= stop)
         pins[lit++]!.setAttribute('visibility', 'visible');
       while (lit > 0 && firstHits[lit - 1]! > stop)
         pins[--lit]!.setAttribute('visibility', 'hidden');
-      const id = j.stops[stop]!.peg,
+      // A card or the final subtotal may share the contact's exact position.
+      let hit = stop;
+      while (
+        hit > 0 &&
+        j.stops[hit]!.peg === undefined &&
+        j.stops[hit - 1]!.point === j.stops[stop]!.point
+      )
+        hit--;
+      const id = j.stops[hit]!.peg,
         peg = id === undefined ? null : pegs[id];
       ring.setAttribute('visibility', peg ? 'visible' : 'hidden');
-      if (peg) ring.setAttribute('transform', `translate(${peg.x} ${peg.y})`);
+      if (peg) {
+        const loss = hit > 0 && j.stops[hit]!.points < j.stops[hit - 1]!.points;
+        ring.setAttribute('stroke', loss ? '#ac281b' : links.has(peg.id) ? '#08755a' : '#12577b');
+        ring.setAttribute('transform', `translate(${peg.x} ${peg.y})`);
+      }
       previous = stop;
     }
     return { ink: stroke.ink, stop };
@@ -189,11 +256,21 @@ export function openHistory(
     else play();
   });
   controls.append(toggle, track);
+  const summary = el('div', 'route-summary');
   const caption = el('span', 'route-caption'),
     equation = el('strong', 'route-sum');
-  equation.setAttribute('role', 'status');
+  summary.setAttribute('role', 'status');
+  summary.append(caption, equation);
+  const history = el('div', 'route-history');
+  history.setAttribute('role', 'group');
+  history.setAttribute('aria-label', 'Scoring events. Select a hit to replay from there.');
+  history.addEventListener('pointerdown', pause);
+  history.addEventListener('wheel', pause, { passive: true });
+  history.addEventListener('touchmove', pause, { passive: true });
+  const pegs = buildPegs(cab);
+  let rows: HTMLButtonElement[] = [];
   if (list.length > 1) body.append(choose);
-  body.append(figure, controls, caption, equation);
+  body.append(figure, controls, summary, history);
 
   const paper = field(cab, []);
   let j = selected;
@@ -202,34 +279,71 @@ export function openHistory(
     elapsed = 0,
     duration = 0,
     frame = 0;
+  function seek(i: number) {
+    paint(replay.stopTimes[i]!, i);
+    pause();
+  }
+  function eventRow(stop: Stop, i: number) {
+    const row = button('', 'route-event', () => seek(i));
+    const previous = j.stops[i - 1];
+    const final = i === j.stops.length - 1;
+    const delta = stop.points - (previous?.points ?? 0);
+    const peg = stop.peg === undefined ? undefined : pegs[stop.peg];
+    const location = peg ? 'R' + (peg.row + 1) + ' C' + (peg.col + 1) + ' · ' : '';
+    const detail = !previous ? score(stop.chips) + ' base' : hitChange(stop, previous);
+    const source = el('span', 'route-source', stop.label);
+    if (!final) source.append(el('small', '', location + detail));
+    const value = final ? score(stop.points) : delta ? signed(delta) : '0';
+    const change = el('strong', '', value + ' pts');
+    if (previous && !final) change.append(el('small', '', score(stop.points) + ' total'));
+    row.dataset.tone =
+      delta < 0
+        ? 'loss'
+        : stop.quotientLinks
+          ? 'protected'
+          : stop.hazard
+            ? 'hazard'
+            : stop.part
+              ? 'special'
+              : 'plain';
+    row.append(el('span', 'route-index', final ? 'Σ' : String(i + 1)), source, change);
+    return row;
+  }
   function paint(ms: number, exactStop?: number) {
     elapsed = ms;
     track.valueAsNumber = ms;
     const { ink, stop: k } = replay.draw(ms, exactStop);
     const stop = j.stops[k]!;
-    const label = names[ink] + ' · ' + stop.label;
+    const label = names[ink] + ' · ' + (k + 1) + ' / ' + j.stops.length;
     if (caption.textContent !== label) {
       caption.textContent = label;
-      track.setAttribute('aria-valuetext', label);
+      track.setAttribute(
+        'aria-valuetext',
+        label + ' · ' + stop.label + ' · ' + score(stop.points) + ' points',
+      );
     }
     if (k === current) return;
+    rows[current]?.removeAttribute('aria-current');
     current = k;
-    const mult = formatMilli(stop.multMilli, 3).replace(/\.?0+$/, '');
+    const row = rows[k]!;
+    row.setAttribute('aria-current', 'step');
+    const rounded = ((stop.chips % MILLI) * (stop.multMilli % MILLI)) % MILLI !== 0;
     equation.textContent =
       score(stop.chips) +
       ' × ' +
-      mult +
-      ' = ' +
-      score(k === j.stops.length - 1 ? j.score.points : settle(stop).raw);
+      mult(stop.multMilli) +
+      (rounded ? ' ≈ ' : ' = ') +
+      score(stop.points);
+    history.scrollTop = row.offsetTop + row.offsetHeight - history.clientHeight;
   }
   function pause() {
     cancelAnimationFrame(frame);
     frame = 0;
     toggle.textContent = elapsed === duration ? 'Replay' : 'Play';
-    equation.setAttribute('aria-live', 'polite');
+    summary.setAttribute('aria-live', 'polite');
   }
   function play() {
-    equation.setAttribute('aria-live', 'off');
+    summary.setAttribute('aria-live', 'off');
     toggle.textContent = 'Pause';
     if (elapsed === duration) paint(0, 0);
     let last = performance.now();
@@ -246,6 +360,8 @@ export function openHistory(
     pause();
     j = list[choose.selectedIndex]!;
     replay = animateJourney(figure, cab, j, paper);
+    rows = j.stops.map(eventRow);
+    history.replaceChildren(...rows);
     current = -1;
     duration = replay.duration;
     track.max = String(duration);
@@ -268,8 +384,7 @@ export function openHistory(
     if (!delta) return;
     event.preventDefault();
     const k = Math.max(0, Math.min(j.stops.length - 1, current + delta));
-    paint(replay.stopTimes[k]!, k);
-    pause();
+    seek(k);
   });
   modals.open({
     title: 'PLONK replay',

@@ -27,7 +27,15 @@ export type Face = 0 | 1;
 
 export type BinRow = 'top' | 'bottom';
 
+/** A single Quotient Peg can protect a hit. Euclid may replay several such hits. */
+export interface QuotientLink {
+  readonly source: number;
+  readonly target: number;
+  readonly hazard: 'rustPeg' | 'leechPeg' | 'rift';
+}
+
 export interface Scored {
+  readonly quotientLinks?: readonly QuotientLink[];
   /** A factor granted by THIS event, never the cumulative factor. */
   readonly payoutFactor?: number;
   /** Sub-shares embedded in an existing operation. Preserve peg, echo and motif order. */
@@ -167,9 +175,10 @@ export type LedgerEvent =
       readonly discId: number;
       readonly pegId: number;
     }
-  /** A Rift ejected the captured disc. Its track continues in a black finish. */
+  /** A Rift still throws a protected disc, but does not corrupt it. */
   | {
       readonly kind: 'eject';
+      readonly protectedByQuotient?: true;
       readonly tick: number;
       readonly discId: number;
       readonly pegId: number;

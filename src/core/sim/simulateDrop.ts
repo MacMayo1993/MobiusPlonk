@@ -47,7 +47,15 @@ import {
   RESOLUTION,
   TALLY_CAP,
 } from '../content/rules.ts';
-import type { BinRow, DiscTrack, DropResult, Face, LedgerEvent, Scored } from '../events.ts';
+import type {
+  BinRow,
+  DiscTrack,
+  DropResult,
+  Face,
+  LedgerEvent,
+  QuotientLink,
+  Scored,
+} from '../events.ts';
 import { defaultFacing, FACING_VECTORS, type Facing } from '../facing.ts';
 import { MILLI, mulMilli } from '../fixed.ts';
 import { createRng } from '../rng.ts';
@@ -414,8 +422,10 @@ export function simulateDrop(input: DropInput): DropResult {
     shattered.has(pegId) ? null : (input.placements.get(pegId) ?? null);
   const neighbourParts = (peg: Peg): number =>
     neighbours[peg.id]!.reduce((n, p) => n + (partAt(p.id) ? 1 : 0), 0);
-  const quotientBeside = (peg: Peg): boolean =>
-    neighbours[peg.id]!.some((p) => partAt(p.id) === 'quotientPeg');
+  function quotientLink(peg: Peg, hazard: QuotientLink['hazard']): QuotientLink | undefined {
+    const source = neighbours[peg.id]!.find((p) => partAt(p.id) === 'quotientPeg');
+    if (source) return { source: source.id, target: peg.id, hazard };
+  }
   /** Direct contacts and Euclid use the same pre-hit loss. Quotient protects the full
    * amount, but a large tally or Double Drain cannot lift its per-hit reward ceiling. */
   function resolveDrain(collector: Collector, protectedPeg: boolean): number | undefined {
@@ -1602,6 +1612,7 @@ export function simulateDrop(input: DropInput): DropResult {
             const proofCollector = new Collector();
             const discFacts = facts(disc);
             const scoredProof: number[] = [];
+            const quotientLinks: QuotientLink[] = [];
             const proofPayments: { pegId: number; ops: number; cash: number }[] = [];
             for (const p of proof) {
               if (house.wet(p.id, disc.id)) continue;
@@ -1649,8 +1660,11 @@ export function simulateDrop(input: DropInput): DropResult {
                   behaviourAt(p.id, part).onContact(proofCtx);
                 } else if (hazard) {
                   HAZARD_BEHAVIOURS[hazard].onContact(proofCtx, scores.get(disc.id));
-                  if (hazard === 'rustPeg' || hazard === 'leechPeg')
-                    resolveDrain(stepCol, quotientBeside(p));
+                  if (hazard === 'rustPeg' || hazard === 'leechPeg') {
+                    const link = quotientLink(p, hazard);
+                    resolveDrain(stepCol, !!link);
+                    if (link) quotientLinks.push(link);
+                  }
                 }
               } else if (disc.face === 0) {
                 stepCol.addChips(mods.base.plainCobaltChips);
@@ -1671,6 +1685,7 @@ export function simulateDrop(input: DropInput): DropResult {
               tick,
               discId: disc.id,
               proofPegs: scoredProof,
+              ...(quotientLinks.length && { quotientLinks }),
               audit: { proof: proofPayments },
               proofFace: disc.face,
               ...commit(proofCollector, disc),
@@ -1733,7 +1748,7 @@ export function simulateDrop(input: DropInput): DropResult {
     preVy = disc.vy,
     softened = false,
     skipped = false,
-  ): void => {
+  ): QuotientLink | undefined => {
     contacts++;
     if (discs.length > 1 && liveCount() > 1) sharedContacts++;
     if (disc.id < launchGroupSize && !passed) launchContacts++;
@@ -1752,6 +1767,7 @@ export function simulateDrop(input: DropInput): DropResult {
     let echoAfter = false;
     let echo: NonNullable<Scored['audit']>['echo'];
     let hazardOps: number | undefined;
+    let protection: QuotientLink | undefined;
     let relayTo: Peg | null = null;
     const wasBanked = disc.bankContacts > 0;
     if (wasBanked) disc.bankContacts--;
@@ -1928,14 +1944,14 @@ export function simulateDrop(input: DropInput): DropResult {
             ),
           );
         } else if (hazard === 'rustPeg' || hazard === 'leechPeg') {
-          const protectedPeg = quotientBeside(peg);
-          hazardOps = resolveDrain(collector, protectedPeg);
-          if (!protectedPeg) {
+          protection = quotientLink(peg, hazard);
+          hazardOps = resolveDrain(collector, !!protection);
+          if (!protection) {
             for (const [id, p] of input.placements) {
               if (p === 'debtCollector') pegMemory[id] = (pegMemory[id] ?? 0) + 1;
             }
           }
-        }
+        } else if (hazard === 'rift') protection = quotientLink(peg, hazard);
       }
       // The Echo Chamber's echo: the next part on another peg scores twice.
       if (!dry && part && part !== 'echoChamber' && disc.echo && collector.ops.length > 0) {
@@ -2035,6 +2051,7 @@ export function simulateDrop(input: DropInput): DropResult {
         polished: true as const,
       }),
       ...(miroLink ? { miroLink: true } : {}),
+      ...(protection && { quotientLinks: [protection] }),
       ...(part === 'climber' && !dry && { rowsClimbed: facts(disc).risen }),
       ...((wasBanked || disc.bankContacts > 0) && { bankRemaining: disc.bankContacts }),
       ...(!part && !hazard && !passed ? { rim: { x: disc.x - peg.x, y: disc.y - peg.y } } : {}),
@@ -2351,6 +2368,7 @@ export function simulateDrop(input: DropInput): DropResult {
       if (kick) disc.vx = kick;
     }
     if (contacts >= RESOLUTION.maxScoringContactsPerDrop) capped = 'contacts';
+    return protection;
   };
 
   // A dive heads for the rail nearer the launch point, halfway between the two middle rows of
@@ -2642,18 +2660,24 @@ export function simulateDrop(input: DropInput): DropResult {
         if (disc.slungBy.has(peg.id)) continue;
         disc.x = peg.x;
         disc.y = peg.y;
-        scoreContact(disc, peg);
+        const protection = scoreContact(disc, peg);
         disc.slungBy.add(peg.id);
         // Dark through the dive; the spell's real length is set when it comes back in. Beside a
         // Quotient Peg the Rift still throws the disc, but it comes back clean.
-        if (!quotientBeside(peg)) darkenUntil(disc, Number.MAX_SAFE_INTEGER);
+        if (!protection) darkenUntil(disc, Number.MAX_SAFE_INTEGER);
         if (!grounded && slotOf.has('groundingStrap') && !input.dive) {
           grounded = true;
           groundDisc = disc.id;
         }
         disc.stallTicks = 0;
         startDive(disc, disc.x, diveY);
-        ledger.push({ kind: 'eject', tick, discId: disc.id, pegId: peg.id });
+        ledger.push({
+          kind: 'eject',
+          tick,
+          discId: disc.id,
+          pegId: peg.id,
+          ...(protection && { protectedByQuotient: true }),
+        });
         return;
       }
       if (d2 <= 1e-6) continue;

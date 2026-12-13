@@ -291,6 +291,9 @@ describe('hazard benders', () => {
         if (e.kind === 'contact' && e.pegId === rust.id) {
           const chips = Math.min(80, 20 + Math.round(Math.max(0, before.chips - 500) * 0.2));
           expect(e.ops).toEqual([{ kind: 'addChips', chips }]);
+          expect(e.quotientLinks).toEqual([
+            { source: quotient.id, target: rust.id, hazard: 'rustPeg' },
+          ]);
           hits++;
         }
         before = e.after;
@@ -323,9 +326,16 @@ describe('hazard benders', () => {
     expect(hits.map((e) => e.ops)).toContainEqual([{ kind: 'addChips', chips: 44 }]);
     expect(hits.map((e) => e.ops)).toContainEqual([{ kind: 'addChips', chips: 80 }]);
     expect(hits.map((e) => e.ops)).toContainEqual([{ kind: 'addMult', milli: 1000 }]);
-    for (const hit of hits) expect(hit.ops).toHaveLength(1);
+    for (const hit of hits) {
+      expect(hit.ops).toHaveLength(1);
+      expect(hit.quotientLinks).toMatchObject([{ target: hit.pegId, hazard: hit.hazard }]);
+    }
 
-    const replay = traceDrop(drop(8))
+    const proof = drop(8);
+    expect(events(proof, 'relic').flatMap((e) => e.quotientLinks ?? [])).toContainEqual(
+      expect.objectContaining({ target: 2, hazard: 'rustPeg' }),
+    );
+    const replay = traceDrop(proof)
       .events.flatMap((e) => e.operations)
       .filter((o) => o.pegId === 2);
     expect(replay).toMatchObject([{ cause: 'euclid-replay', op: { kind: 'addChips', chips: 80 } }]);
@@ -339,7 +349,14 @@ describe('hazard benders', () => {
       hazards: new Map([[rift.id, 'rift']]),
     });
     expect(results.some((r) => events(r, 'eject').length > 0)).toBe(true);
-    for (const r of results) expect(r.tracks.every((t) => t.negadisc === undefined)).toBe(true);
+    for (const r of results) {
+      expect(r.tracks.every((t) => t.negadisc === undefined)).toBe(true);
+      for (const e of events(r, 'eject')) expect(e.protectedByQuotient).toBe(true);
+      for (const hit of events(r, 'contact').filter((e) => e.hazard === 'rift'))
+        expect(hit.quotientLinks).toEqual([
+          { source: pegAt(2, 3).id, target: rift.id, hazard: 'rift' },
+        ]);
+    }
   });
 
   it('a Shadow Peg gives a dark disc ×2, undarkened', () => {
