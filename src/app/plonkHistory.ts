@@ -1,10 +1,17 @@
 import {
+  ABILITIES,
   DISC_START,
   HAZARDS,
   PARTS,
   RELICS,
+  STAMPS,
+  settle,
   type DiscTrack,
+  type HazardId,
+  type LedgerEvent,
+  type PartId,
   type Placement,
+  type QuotientLink,
   type DropResult,
   type RunState,
   type RelicId,
@@ -16,6 +23,12 @@ export interface Stop {
   label: string;
   point: number;
   peg?: number;
+  part?: PartId;
+  hazard?: HazardId;
+  quotientLinks?: readonly QuotientLink[];
+  cash?: number;
+  factorMilli?: number;
+  points: number;
   chips: number;
   multMilli: number;
 }
@@ -42,6 +55,44 @@ const inkAt = (t: DiscTrack, i: number, negative: boolean) => {
   return t.faces[i] === 1 ? 1 : 0;
 };
 
+function sourceName(e: Extract<LedgerEvent, { after: unknown }>): string {
+  switch (e.kind) {
+    case 'contact': {
+      const peg = e.part ? PARTS[e.part].name : e.hazard ? HAZARDS[e.hazard].name : 'Plain peg';
+      const names = [peg];
+      if (e.quotientLinks)
+        return e.hazard === 'rift' ? 'Quotient Peg shields Rift' : 'Quotient Peg → ' + peg;
+      if (e.stamp) names.push(STAMPS[e.stamp].name);
+      if (e.echoed) names.push(PARTS.echoChamber.name);
+      for (const credit of e.credits ?? []) names.push(RELICS[credit.relic].name);
+      return [...new Set(names)].join(' + ');
+    }
+    case 'pulse':
+      return 'Pulse · ' + (e.part ? PARTS[e.part].name : 'Plain peg');
+    case 'transfer':
+      return PARTS[e.part].name + ' transfer';
+    case 'relic':
+      if (e.quotientLinks) {
+        const hazards = new Set(e.quotientLinks.map(({ hazard }) => HAZARDS[hazard].name));
+        return RELICS[e.relic].name + ' · Quotient Peg → ' + [...hazards].join(' + ');
+      }
+      return RELICS[e.relic].name + (e.cardStamp ? ' · ' + STAMPS[e.cardStamp].name : '');
+    case 'upgrade':
+      return ABILITIES[e.ability].name + ' upgrade';
+    case 'stamp':
+      return STAMPS[e.stamp].name;
+    case 'cross':
+      return (
+        (e.from === 'left' ? 'Left rail' : 'Right rail') +
+        (e.tolled ? ' · ' + HAZARDS.toll.name : '')
+      );
+    case 'bin':
+      return (e.row === 'top' ? 'Top' : 'Bottom') + ' slot ' + (e.bin + 1);
+    case 'verdict':
+      return e.label;
+  }
+}
+
 /** Keep the turns, not a second copy of the live simulation. A rail or wormhole move
  * starts a new stroke. Global bonuses never enter the personal account. */
 export function traceJourneys(drop: DropResult, number: number, negative = false) {
@@ -56,7 +107,7 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
       number,
       score,
       route,
-      stops: [{ label: 'Launch', point: 0, ...DISC_START }],
+      stops: [{ label: 'Launch', point: 0, ...DISC_START, points: settle(DISC_START).raw }],
     });
   }
   // Index events in a single ledger pass even when a drop spawned dozens of chips.
@@ -80,33 +131,23 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
         peg: e.kind === 'warp' ? e.toPegId : e.pegId,
         chips: prior.chips,
         multMilli: prior.multMilli,
+        points: prior.points,
       });
       continue;
     }
     if (!('after' in e) || e.global) continue;
-    const label =
-      e.kind === 'contact'
-        ? e.part
-          ? PARTS[e.part].name
-          : e.hazard
-            ? HAZARDS[e.hazard].name
-            : 'Peg'
-        : e.kind === 'relic'
-          ? RELICS[e.relic].name
-          : e.kind === 'cross'
-            ? e.from === 'left'
-              ? 'Left rail'
-              : 'Right rail'
-            : e.kind === 'bin'
-              ? (e.row === 'top' ? 'Top' : 'Bottom') + ' slot ' + (e.bin + 1)
-              : e.kind === 'verdict'
-                ? e.label
-                : e.kind[0]!.toUpperCase() + e.kind.slice(1);
     if (e.kind === 'contact' && e.passed && !e.ops.length && !e.cash) continue;
+    const op = e.ops.length === 1 ? e.ops[0] : undefined;
     j.stops.push({
-      label,
+      label: sourceName(e),
       point: i,
       ...('pegId' in e ? { peg: e.pegId } : {}),
+      ...((e.kind === 'contact' || e.kind === 'pulse') && e.part && { part: e.part }),
+      ...(e.kind === 'contact' && e.hazard && { hazard: e.hazard }),
+      ...(e.quotientLinks && { quotientLinks: e.quotientLinks }),
+      ...(e.cash && { cash: e.cash }),
+      ...(op?.kind === 'mulMult' && { factorMilli: op.factorMilli }),
+      points: settle(e.after).raw,
       chips: e.after.chips,
       multMilli: e.after.multMilli,
     });
@@ -116,6 +157,7 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
     j.stops.push({
       label: 'Final score',
       point: j.route.length - 1,
+      points: j.score.points,
       chips: j.score.chips,
       multMilli: j.score.multMilli,
     });

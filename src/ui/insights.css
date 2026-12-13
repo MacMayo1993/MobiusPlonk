@@ -117,6 +117,104 @@
   padding: 4px;
   min-height: 44px;
 }
+.modal-scrim .modal .journey {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding: 6px 12px 12px;
+  text-shadow: none;
+}
+.journey .route-figure svg {
+  max-height: min(43dvh, max(20dvh, calc(100dvh - 390px)));
+}
+.route-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 3px 6px;
+  padding: 5px 2px;
+  border-block: 1px solid #89643980;
+}
+.journey .route-caption {
+  font-size: 14px;
+  color: #643f24;
+  min-height: 1.15em;
+}
+.journey .route-sum {
+  margin-inline-start: auto;
+  font-size: clamp(17px, 5vw, 21px);
+}
+.route-history {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  height: 144px;
+  font-variant-numeric: tabular-nums;
+}
+.journey .route-event {
+  display: grid;
+  grid-template-columns: 1.7em minmax(0, 1fr) fit-content(42%);
+  gap: 6px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 6px;
+  font: 600 15px/1.15 var(--display);
+  color: #392c1d;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #88653840;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.route-event[aria-current] {
+  background: #fff6d9;
+  box-shadow: inset 3px 0 #175777;
+}
+.route-event:focus-visible {
+  outline: 2px solid #175777;
+  outline-offset: -2px;
+}
+.route-index {
+  color: #705136;
+  font: 500 12px/1 var(--mono);
+  text-align: center;
+}
+.route-event small {
+  display: block;
+  margin-top: 2px;
+  color: #604425;
+  font: 500 13px/1.15 var(--display);
+}
+.route-event strong {
+  text-align: right;
+  color: #125568;
+  font-size: 15px;
+}
+.route-event[data-tone='special'] .route-source {
+  color: #135958;
+}
+.route-event[data-tone='protected'] :is(strong, .route-source) {
+  color: #065740;
+}
+.route-event[data-tone='protected'][aria-current] {
+  background: #dcf2d8;
+  box-shadow: inset 3px 0 #08755a;
+}
+.route-protection:not(.active) > path {
+  opacity: 0.48;
+  stroke-width: 4;
+}
+.route-event[data-tone='hazard'] .route-source,
+.route-event[data-tone='loss'] :is(strong, .route-source) {
+  color: #972b19;
+}
+.route-event[data-tone='loss'][aria-current] {
+  background: #ffe1cc;
+  box-shadow: inset 3px 0 #a03520;
+}
 .route-figure svg,
 .print-art svg {
   display: block;
@@ -185,9 +283,10 @@
   font-variant-numeric: lining-nums;
   overflow-wrap: anywhere;
 }
-.journey .route-caption {
-  color: #643f24;
-  min-height: 1.15em;
+@media (max-height: 710px) {
+  .route-history {
+    height: 96px;
+  }
 }
 @media (max-height: 530px) and (orientation: portrait) {
   .route-figure svg {
@@ -231,9 +330,14 @@
   #app .setup-hint {
     display: none;
   }
-  .journey,
   .print-sheet {
     grid-template-columns: 1fr 1fr;
+  }
+  .modal-scrim .modal .journey {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  }
+  .journey .route-figure svg {
+    max-height: min(62dvh, calc(100dvh - 130px));
   }
   .journey .route-figure {
     align-self: center;

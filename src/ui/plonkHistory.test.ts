@@ -2,7 +2,77 @@ import { expect, it } from 'vitest';
 import { STARTER_CABINET as cabinet, simulateDrop } from '../core/index.ts';
 import { traceJourneys, type PathPoint } from '../app/plonkHistory.ts';
 import { journeyTimeline, plonkTrail } from './plonkTrail.ts';
-import { clearPathArt } from './plonkHistory.ts';
+import { clearPathArt, hitChange } from './plonkHistory.ts';
+
+it('replays the actual score step by step, keeping cash separate and accounting for rounding', () => {
+  const drop = simulateDrop({
+    cabinet,
+    seed: 1,
+    x: 405,
+    placements: new Map([
+      [11, 'mint'],
+      [10, 'furnace'],
+    ]),
+    hazards: new Map([
+      [4, 'rustPeg'],
+      [18, 'leechPeg'],
+      [17, 'rustPeg'],
+    ]),
+  });
+  const { stops, score } = traceJourneys(drop, 1).get(0)!;
+  const change = (i: number) => hitChange(stops[i]!, stops[i - 1]!);
+  expect(stops.slice(0, 4).map((s) => s.points)).toEqual([8, 43, 69, 37]);
+  expect(stops[1]).toMatchObject({ peg: 11, part: 'mint', cash: 2 });
+  expect(change(1)).toBe('+35 base · +$2');
+  expect(change(2)).toBe('+0.6 mult');
+  expect(stops[3]).toMatchObject({ peg: 4, hazard: 'rustPeg', label: 'Rust Peg' });
+  expect(change(3)).toBe('−20 base');
+  expect(stops[6]?.label).toBe('Plain peg');
+  expect(change(7)).toBe('−0.3 mult');
+  expect(stops.at(-2)?.points).toBe(score.points);
+  expect(stops.at(-1)?.points).toBe(492);
+});
+
+it('links the actual Quotient Peg to the converted hit without adding another reward', () => {
+  for (const [hazard, label, effect, total] of [
+    ['rustPeg', 'Quotient Peg → Rust Peg', '+20 base', 28],
+    ['leechPeg', 'Quotient Peg → Leech Peg', '+0.3 mult', 10],
+    ['rift', 'Quotient Peg shields Rift', 'Corruption blocked', 8],
+  ] as const) {
+    const drop = simulateDrop({
+      cabinet,
+      seed: 1,
+      x: 405,
+      placements: new Map([[10, 'quotientPeg']]),
+      hazards: new Map([[11, hazard]]),
+    });
+    const { stops } = traceJourneys(drop, 1).get(0)!;
+    expect(stops[1]).toMatchObject({
+      label,
+      peg: 11,
+      points: total,
+      quotientLinks: [{ source: 10, target: 11, hazard }],
+    });
+    expect(hitChange(stops[1]!, stops[0]!)).toBe(effect);
+  }
+});
+
+it('shows a floored penalty and separates a catcher factor from an additive mult', () => {
+  const drop = simulateDrop({
+    cabinet,
+    seed: 1,
+    x: 405,
+    placements: new Map(),
+    hazards: new Map([[11, 'rustPeg']]),
+  });
+  const { stops } = traceJourneys(drop, 1).get(0)!;
+  expect(stops[1]?.points).toBe(0);
+  expect(stops[1]?.quotientLinks).toBeUndefined();
+  expect(hitChange(stops[1]!, stops[0]!)).toBe('−8 base');
+  const plain = simulateDrop({ cabinet, seed: 1, x: 405, placements: new Map() });
+  const hits = traceJourneys(plain, 1).get(0)!.stops;
+  expect(hitChange(hits.at(-2)!, hits.at(-3)!)).toBe('×4 mult');
+});
 
 it('lifts the pen at rail crossings and same-face warps and draws siblings independently', () => {
   const art = clearPathArt(cabinet, 2, 786, [

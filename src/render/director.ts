@@ -16,6 +16,7 @@ import {
   type Cabinet,
   type Face,
   type LedgerEvent,
+  type QuotientLink,
   type PartId,
   type Side,
 } from '../core/index.ts';
@@ -349,6 +350,27 @@ export function createDirector(options: DirectorOptions): Director {
     popups.word(view.pegPosition(pegId).clone(), label, 'popup-part', hex(colour));
   };
 
+  function showQuotient(links: readonly QuotientLink[], proof = false) {
+    const colour = 0x55dec3;
+    for (const { source, target } of links) {
+      view.flashPeg(source, 1.25, colour, undefined, 'refund');
+      view.glowFilament(source, colour, 1, true);
+      if (proof) view.flashPeg(target, 1.45, colour, undefined, 'refund');
+      if (!prefs.reducedMotion && !calm)
+        particles.streak(
+          view
+            .pegPosition(source)
+            .clone()
+            .setZ(DISC_Z + 0.05),
+          view
+            .pegPosition(target)
+            .clone()
+            .setZ(DISC_Z + 0.05),
+          colour,
+          12,
+        );
+    }
+  }
   const onEvent = (event: LedgerEvent, depth: number, coinColour?: number): void => {
     switch (event.kind) {
       case 'launch': {
@@ -389,6 +411,11 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'eject': {
+        if (event.protectedByQuotient) {
+          if (!calm)
+            popups.word(view.pegPosition(event.pegId).clone(), 'Rift shielded', 'popup-cross');
+          break;
+        }
         // A crimson burst marks the change to the black finish at the Rift.
         view.flashPeg(event.pegId, 1.8);
         const at = view.pegPosition(event.pegId).clone().setZ(DISC_Z);
@@ -440,7 +467,7 @@ export function createDirector(options: DirectorOptions): Director {
         const stamp =
           split && (split.reward.ops.length || split.reward.cash) ? event.stamp : undefined;
         if (stamp) view.strikeStamp(event.pegId);
-        const signal = pegSignal(event);
+        const signal = event.quotientLinks && event.hazard === 'rift' ? 'refund' : pegSignal(event);
         const special = event.part !== 'blackHole' && !event.passed ? event.part : null;
         let hitColour = FACE_GLOW[event.face];
         if (event.hazard) hitColour = HAZARD_COLORS[event.hazard];
@@ -456,6 +483,7 @@ export function createDirector(options: DirectorOptions): Director {
         if (special && signal !== 'tap') strength = 1.65 + 0.12 * Math.min(depth, SPECIAL.chainCap);
         if (stamp) strength = 1.6;
         if (calm) strength = part ? 0.85 : 0.55;
+        if (event.quotientLinks) showQuotient(event.quotientLinks);
         view.flashPeg(event.pegId, strength, hitColour, rim, signal);
         if (calm) break;
         if (stamp && split)
@@ -648,6 +676,7 @@ export function createDirector(options: DirectorOptions): Director {
               particles.streak(fromPos, toPos, proofColour, 14);
             }
           });
+          if (event.quotientLinks) showQuotient(event.quotientLinks, true);
           if (!calm) {
             popups.word(points[0]!.clone(), RELICS.savantEuclid.callout, 'popup-cross');
             popups.score(points[0]!.clone().setZ(0.2), event.ops, event.cash, true);
