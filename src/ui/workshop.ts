@@ -106,7 +106,6 @@ export interface WorkshopModel {
 }
 
 export interface WorkshopHandlers {
-  onConstruct(): void;
   onDraft(index: number): void;
   onDelivery(): void;
   /** Open a pack: the Peg Pack shows the draft; a paid pack is bought and revealed. */
@@ -470,8 +469,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   const nextRound = button('', 'leaf-button leaf-enter', handlers.onStart);
   actions.append(button('Upgrade cards', 'leaf-button', handlers.onCardUpgrades), reroll, undo);
   const footer = el('div', 'leaf-footer');
-  const construct = button('Constructions', 'leaf-button leaf-construct', handlers.onConstruct);
-  footer.append(see, construct, nextRound);
+  footer.append(see, nextRound);
   panel.append(head, packs.section, shop.section, actions, footer, reveal);
 
   // Placement bar
@@ -551,7 +549,6 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       undo.disabled = !next.canUndo;
       reroll.textContent = `Reroll ${money(next.rerollCost)}`;
       reroll.disabled = !next.canReroll;
-      construct.disabled = !!next.openPack;
       nextRound.textContent = next.startLabel;
       if (next.placing) updatePlacing(next.placing);
     },

@@ -3,7 +3,7 @@
  * docs/architecture.md §4.7.
  */
 
-import type { HouseMemory, Drawing, Bid } from './visitors.ts';
+import type { HouseMemory, Bid } from './visitors.ts';
 import { buildPegs, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
 import { BOSS_IDS, BOSS_PLAN, BOSSES, type BossDef, type BossId } from '../content/bosses.ts';
 import {
@@ -86,7 +86,6 @@ export type WorkshopPacks = Partial<Record<PaidPackKind, OpenedPack>>;
 
 /** What undo restores: everything a workshop action can change. */
 export interface WorkshopSnapshot {
-  readonly drawings?: readonly Drawing[];
   readonly discRank?: number;
   readonly cardStamps?: CardStamps;
   readonly relicRanks?: Partial<Record<RelicId, number>>;
@@ -165,7 +164,6 @@ export interface RunState {
   readonly chord?: readonly [number, number];
   readonly house?: HouseMemory;
   readonly bid?: Bid;
-  readonly drawings?: readonly Drawing[];
   /** Absent for standard Contracts, including saves from before Hard Closing. */
   readonly hardClosing?: true;
   readonly closingColumns?: readonly number[];

@@ -14,14 +14,13 @@
 
 ## What's new
 
-Current rules **0.66.0** · December 12, 2026
+Current rules **0.67.0** · December 12, 2026
 
 - **[Ten new relics](docs/card-index.md#relics)** change your launch, gravity, bounce and opening chip count. Watch the fittings on the aim marker and on each PLONK. Try Kickstart with Spring Rim for a strong first ricochet, or Sidecar with Iron Heart for two chips that gain weight separately. Rail Jet accelerates slow rail exits. Skipping Stone boosts light taps. Hit the middle row with Wishbone to send an opposite-face twin back up the board, then let Redshift strengthen its pull on red.
 - **[Individual scoring](#how-a-drop-scores).** Each PLONK carries its own score and mult. Open Receipt to see the chips ranked by payout. Five new pegs and Kingmaker let chips interact.
 - **[Plan around penalties](#bosses-and-hazards).** Open **See board** to scout the next level. The quota screen closes before the new penalty lights up.
 
 - **[The House Always Wins](#the-house-always-wins)** brings eight opponents to Contracts. Check the lower-left badge before you drop.
-- **[Euclid’s Constructions](#euclids-constructions)** adds eight temporary glass paths and fields. Fit two in the Workshop and preview the geometry before spending cash.
 - **Tap the title.** The spiral circles the whole word, the chip spins inside the Ö, and the separate Play and recovery buttons are gone. The opening book has larger Yes and No buttons and three color-coded destinations.
 - **Follow a drop.** The translucent score bar moves with the live calculation. During a drop, the Skip bar names the scoring source and shows what it added. Chips are 15% smaller than in the previous build, with curved enamel faces and a bright metal rim. Pegs compress on impact and spring back. Violet Fusion keeps its amethyst finish through a trip around the band.
 - **Time a crit.** The drop starts where the marker is when you press the bar. A gold hit launches a pair from opposite ends of the same column. A chip caught in a fast flip loop now rebounds off the rail.
@@ -159,7 +158,7 @@ At level 10, hitting Rust with 1,500 PLONKS costs **670**. That includes the fla
 
 ## The House Always Wins
 
-A seeded visitor takes **rounds 4 and 8**, then **13, 18, 23…** in Endless. The Workshop names the next visitor. Tap the **lower-left badge** between drops for the active rule, prices and remaining Construction uses. The original bosses still appear in rounds 5 and 10. The House applies score adjustments once at settlement, before the next stage is decided. A diving Nega-PLONK skips these adjustments.
+A seeded visitor takes **rounds 4 and 8**, then **13, 18, 23…** in Endless. The Workshop names the next visitor. Tap the **lower-left badge** between drops for the active rule and bid prices. The original bosses still appear in rounds 5 and 10. The House applies score adjustments once at settlement, before the next stage is decided. A diving Nega-PLONK skips these adjustments.
 
 | Visitor       | How to play                                                                                                                                                    |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -187,23 +186,6 @@ After Closing, check the next round's rule before spending. **See board** lets y
 A paid pack reveals up to three choices. Keep one or skip. **Undo** can reverse eligible edits and purchases. Opening a paid pack or rerolling locks in earlier decisions. A bundled motif adds half its usual price, rounded up.
 
 Tap an installed special peg between drops to inspect, move, upgrade or delete it. A Vane Magnet's **Rotate** action turns its arrow by 45°. A paired part moves and upgrades as a unit. Deleting it removes both ends and their ranks.
-
-### Euclid’s Constructions
-
-In the Workshop, open **Constructions**, choose a plan and tap two pegs. **A** marks the entrance and **B** the exit. The map lights valid anchors and previews the result before **Build** spends cash. Construction anchors can sit on installed parts. Each peg can anchor only one plan. **Undo** refunds an eligible purchase.
-
-Fit up to **two** plans. Each lasts **three launches**, including drops where the chip misses it. Crit pairs use one launch together. Each chip can ride a given path once per drop. Vesica Piscis pulls each chip for up to one second, counting time in either circle. Construction prices stay fixed and leave the free Peg Pack and shelf prices alone.
-
-| Plan               | Cost | Effect                                                            |
-| ------------------ | ---: | ----------------------------------------------------------------- |
-| Inclined Plane     |   $3 | Slide down a ramp to a lower peg.                                 |
-| Archimedes’ Spiral |   $5 | Wind around the entrance before a fast release.                   |
-| Parallel Lines     |   $4 | Ride the channel from either end.                                 |
-| Parabola           |   $4 | Arc over the pegs between the anchors.                            |
-| Vesica Piscis      |   $4 | Draw chips in two overlapping circles toward their shared center. |
-| Bisector           |   $4 | Kick successive riders left, then right.                          |
-| Tangent            |   $3 | Kick toward the rail nearest the exit.                            |
-| Möbius Strip       |   $6 | Turn the chip over at the exit without earning a seam crossing.   |
 
 ### Upgrade cards
 

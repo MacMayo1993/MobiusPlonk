@@ -35,60 +35,6 @@ export const VISITORS = {
 } as const;
 export type Visitor = keyof typeof VISITORS;
 export const VISITOR_IDS = Object.keys(VISITORS) as Visitor[];
-export const PLANS = {
-  incline: {
-    name: 'Inclined Plane',
-    price: 3,
-    text: 'Slide down a straight ramp and leave at speed.',
-  },
-  spiral: {
-    name: 'Archimedes’ Spiral',
-    price: 5,
-    text: 'Wind around the inlet and accelerate toward the exit.',
-  },
-  parallel: {
-    name: 'Parallel Lines',
-    price: 4,
-    text: 'A glass channel carries chips in either direction.',
-  },
-  parabola: {
-    name: 'Parabola',
-    price: 4,
-    text: 'Arc over intervening pegs and dive toward the exit.',
-  },
-  vesica: {
-    name: 'Vesica Piscis',
-    price: 4,
-    text: 'Two overlapping wells pull each chip toward their shared center for up to one second.',
-  },
-  bisector: {
-    name: 'Bisector',
-    price: 4,
-    text: 'Funnel chips to the exit, kicking left then right on alternate uses.',
-  },
-  tangent: {
-    name: 'Tangent',
-    price: 3,
-    text: 'Slide to the exit and kick toward its nearer rail.',
-  },
-  strip: {
-    name: 'Möbius Strip',
-    price: 6,
-    text: 'Ride an inner twist and invert gravity at the exit. No rail bonus.',
-  },
-} as const;
-export type PlanId = keyof typeof PLANS;
-export const PLAN_IDS = Object.keys(PLANS) as PlanId[];
-export const DRAWING = {
-  slots: 2,
-  life: 3,
-  reach: 340,
-  entry: 34,
-  lensReach: 155,
-  lensRatio: 0.72,
-  lensSeconds: 1,
-  lensPull: 1140,
-};
 export const HOUSE_RULES = {
   firstVisitor: 4,
   secondVisitor: 8,

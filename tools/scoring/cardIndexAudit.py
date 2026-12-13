@@ -9,7 +9,7 @@ from urllib.parse import unquote, urlsplit
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-SECTIONS = ["All Cards", "Parts", "Relics", "PLONKS", "Motifs", "Constructions"]
+SECTIONS = ["All Cards", "Parts", "Relics", "PLONKS", "Motifs"]
 SAVES = """
 import {encodeRun, startContract, step} from './src/core/index.ts';
 const run=startContract(42107);
@@ -61,6 +61,8 @@ def audit(browser, width, saves):
     page.locator(".hud-pause").tap()
     page.get_by_role("button", name="Card Index", exact=True).tap()
     sections = {}
+    if page.get_by_role("tab").all_text_contents() != SECTIONS:
+        raise AssertionError("Unexpected Card Index sections")
     for name in SECTIONS:
         page.get_by_role("tab", name=name, exact=True).tap()
         sections[name] = page.get_by_role("tabpanel").evaluate(MEASURE)
@@ -71,6 +73,8 @@ def audit(browser, width, saves):
     shop = open_game(browser, width, saves[1])
     tile = shop.locator("button.leaf-offer").first
     tile.wait_for()
+    if shop.locator(".leaf-footer button").count() != 2:
+        raise AssertionError("Expected See board and Enter level in the Workshop footer")
     tile.evaluate("e=>e.scrollIntoView({block:'nearest',inline:'nearest'})")
     label = tile.get_attribute("aria-label")
     tile.tap(force=True)

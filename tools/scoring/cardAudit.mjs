@@ -7,7 +7,6 @@ import {
   RELICS,
   DISCS,
   STAMPS,
-  PLANS,
   CARD_STAMP_EFFECT,
   PEG_STAMP_IDS,
   PLONK_RANK,
@@ -16,7 +15,6 @@ import {
   runUpgradeCost,
   buildPegs,
   socketsFor,
-  canDraw,
   plantHazards,
   bossFor,
   startContract,
@@ -55,7 +53,6 @@ const cards = [
   ['disc', DISCS],
   ['pegMotif', Object.fromEntries(PEG_STAMP_IDS.map((id) => [id, STAMPS[id]]))],
   ['cardMotif', STAMPS],
-  ['plan', PLANS],
 ].flatMap(([type, defs]) =>
   Object.entries(defs).map(([id, def]) => {
     const rankable = type === 'peg' || (['gallery', 'disc'].includes(type) && hasRankBonus(id));
@@ -171,21 +168,7 @@ function configure(item, base, order, mode) {
   }
   if (type === 'cardMotif') return () => ({ ...base, cardStamps: { [host]: id } });
   if (type === 'pegMotif') return () => ({ ...base, stamps: [{ pegId: order[0], stamp: id }] });
-  // Pick a legal downstream exit (different column preferred); choose nearby diagonals for the lens.
-  for (const from of order) {
-    const inlet = pegs[from];
-    const exits = pegs
-      .filter((p) => canDraw(cabinet, [], id, from, p.id, pegs))
-      .sort((a, b) => {
-        function merit(p) {
-          return (p.y > inlet.y ? 1000 : 0) + (p.x !== inlet.x ? 500 : 0) + p.y - inlet.y;
-        }
-        return merit(b) - merit(a) || a.id - b.id;
-      });
-    if (exits.length)
-      return () => ({ ...base, drawings: [{ kind: id, from, to: exits[0].id, left: 3 }] });
-  }
-  throw Error('No endpoints for ' + id);
+  throw Error('Unknown card type for ' + id);
 }
 function compare(a, b) {
   return {
@@ -361,7 +344,6 @@ function demos() {
   };
   const prefix = { peg: 'part', gallery: 'relic', disc: 'disc', pegMotif: 'stamp' };
   return cards.map(({ type, id }) => {
-    if (type === 'plan') return { type, id, source: null, receipt: null, subtitle: null };
     const s = buildItemDemo(modes[type], id),
       receipt = dropReceipt(s.drop, (p) => s.placements.get(p));
     const tag = type === 'cardMotif' ? 'cardStamp:' : prefix[type] + ':' + id;

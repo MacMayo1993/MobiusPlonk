@@ -1,4 +1,4 @@
-import { mountInstruments, openConstructions } from '../ui/constructions.ts';
+import { mountHouseVisitors } from '../ui/houseVisitors.ts';
 import { encounter, visitorFor } from '../core/index.ts';
 import { settlementTaxMilli } from '../core/rules/modifiers.ts';
 import { mintPegUpgrades, runUpgradeList } from '../ui/cardUpgrades.ts';
@@ -540,7 +540,7 @@ function main(): void {
     isPaused: () => paused && !tutDemo,
     afterRender(camera, width, height) {
       view.protectChips(camera, width, height, discs);
-      if (!instruments.overlay.hidden) projectGlass(instruments.overlay, camera, width, height);
+      if (!houseVisitors.overlay.hidden) projectGlass(houseVisitors.overlay, camera, width, height);
       if (shopPage) projectPage(shopPage, camera, width, height);
       if (!meter && playing !== 'run') return;
       // The guide is parked during a drop. Re-measure only if the viewport changes.
@@ -891,14 +891,13 @@ function main(): void {
   const setupActions = el('div', 'setup-actions');
   setupActions.append(shopButton, setupNext);
   setupDock.append(setupTitle, setupHint, setupActions);
-  const placePlan = (cmd: Command) => command(cmd, 'buy');
-  const instruments = mountInstruments(
+  const houseVisitors = mountHouseVisitors(
     board,
     cabinet,
     frame.top,
     frame.bottom - frame.top,
     modals,
-    placePlan,
+    (offer) => command({ type: 'bid', offer }, 'buy'),
   );
   const projectGlass = boardPageProjection(
     frame.len(cabinet.railRight - cabinet.railLeft),
@@ -931,9 +930,6 @@ function main(): void {
     const modal = modals.open({ title: 'Choose a ledger', body, className: 'modal-small' });
   }
   const workshop = mountWorkshop(modals, {
-    onConstruct: () => {
-      if (shown?.phase === 'workshop') openConstructions(modals, shown, cabinet, placePlan);
-    },
     onDelivery: async () => {
       const run = shown;
       if (!run || !canTradeDraft(run)) return;
@@ -1321,7 +1317,7 @@ function main(): void {
     if (!betweenRounds) seeingBoard = false;
     const setup = betweenRounds && seeingBoard;
     const active = mode === 'game' && shown && (shown.phase === 'aiming' || setup) ? shown : null;
-    instruments.show(active, visit, playing === 'run');
+    houseVisitors.show(active, visit, playing === 'run');
     vitrine.setCovered(!setup && visit ? visit.covered : []);
     if (playing === 'none' && active) liveGallery.reset(active);
 
@@ -1503,7 +1499,7 @@ function main(): void {
       }
       if ('after' in event || 'dropAfter' in event) countersDirty = true;
     }
-    if (playing === 'run' && event.kind === 'bin') instruments.land(event.bin);
+    if (playing === 'run' && event.kind === 'bin') houseVisitors.land(event.bin);
     if (event.kind === 'house') houseMarks.event(event);
     if ('dropAfter' in event && event.dropAfter) tally = event.dropAfter;
     else if ('after' in event) tally = event.after;

@@ -1,18 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { buildPegs, STARTER_CABINET as cab } from '../cabinet.ts';
-import { PLAN_IDS, VISITOR_IDS, VISITORS, type Visitor } from '../content/expansion.ts';
-import { PHYSICS } from '../content/physics.ts';
+import { STARTER_CABINET as cab } from '../cabinet.ts';
+import { VISITOR_IDS, VISITORS, type Visitor } from '../content/expansion.ts';
 import type { LedgerEvent } from '../events.ts';
 import { encodeRun, decodeRun } from '../save/save.ts';
 import { traceDrop } from '../scoreTrace.ts';
 import { settle } from '../scoring.ts';
-import { createGeometry } from '../sim/geometry.ts';
 import { meterFor, zoneAt } from './aim.ts';
 import { startContract, type RunState } from './state.ts';
 import { step } from './step.ts';
 import { encounter, rememberDrop, verdict, visitorFor } from './visitors.ts';
 
-const pegs = buildPegs(cab);
 function guest(visitor: Visitor): RunState {
   for (let seed = 1; seed < 500; seed++)
     if (visitorFor(seed, 4) === visitor)
@@ -32,77 +29,6 @@ function play(run: RunState) {
   while (zoneAt(meter, at)) at--;
   return step(run, { type: 'launch', at });
 }
-describe('Euclid’s Constructions', () => {
-  const shop = play({ ...startContract(15), cash: 30, stage: 3, roundScore: 3000 }).state;
-  const ramp = { type: 'construct', kind: 'incline', from: 2, to: 22 } as const;
-  it('charges once, respects shared anchors, reach and slots, and undoes after a reload', () => {
-    for (const bad of [{ from: 22, to: 2 }, { from: -1 }, { to: 2 }, { to: 70 }])
-      expect(step(shop, { ...ramp, ...bad }).state).toBe(shop);
-    expect(step({ ...shop, cash: 2 }, ramp).rejected).toBeTruthy();
-    const first = step(shop, ramp).state;
-    expect(first.cash).toBe(shop.cash - 3);
-    expect(first.workshop?.draft).toEqual(shop.workshop?.draft);
-    expect(step(first, { ...ramp, from: 1 }).state).toBe(first);
-    const second = step(first, { ...ramp, kind: 'strip', from: 34, to: 55 }).state;
-    expect(second.drawings).toHaveLength(2);
-    expect(step(second, { ...ramp, from: 3, to: 16 }).state).toBe(second);
-    const undone = step(decodeRun(encodeRun(second))!, { type: 'undo' }).state;
-    expect(undone.drawings).toEqual(first.drawings);
-    expect(undone.cash).toBe(first.cash);
-    expect(
-      decodeRun(encodeRun({ ...first, drawings: [{ ...first.drawings![0]!, left: 0 }] })),
-    ).toBeNull();
-  });
-  it('expires on the third launch, even across stage changes', () => {
-    let run = step(step(shop, ramp).state, { type: 'leaveWorkshop' }).state;
-    expect(step(run, ramp).state).toBe(run);
-    for (const n of [2, 1, 0]) {
-      run = play({ ...run, roundScore: 9999 }).state;
-      expect(run.drawings?.[0]?.left ?? 0).toBe(n);
-      expect(decodeRun(encodeRun(run))?.drawings).toEqual(run.drawings);
-    }
-  });
-  it.each(PLAN_IDS)('applies %s and cannot trap a chip in a route loop', (kind) => {
-    const g = createGeometry(cab, pegs, [{ kind, from: 2, to: 3, left: 3 }]);
-    const a = pegs[2]!,
-      b = pegs[3]!;
-    const d = { id: 1, x: a.x, y: a.y, vx: 0, vy: 0 };
-    let flips = 0;
-    const advance = (t: number) => g.advance(d, t, () => flips++);
-    if (kind === 'vesica') {
-      expect(advance(0)).toBe(false);
-      expect(d.vx).toBeGreaterThan(0);
-      for (let t = 1; t < PHYSICS.tickHz; t++) advance(t);
-      d.vx = 0;
-      advance(PHYSICS.tickHz);
-      expect(d.vx).toBe(0);
-      d.id++;
-      advance(PHYSICS.tickHz);
-      expect(d.vx).toBeGreaterThan(0);
-      return;
-    }
-    expect(advance(0)).toBe(true);
-    for (let t = 1; t <= 250 && g.riding(d.id); t++) advance(t);
-    expect(g.riding(d.id)).toBe(false);
-    expect(flips).toBe(kind === 'strip' ? 1 : 0);
-    expect(Math.abs(d.x - b.x)).toBeLessThan(42);
-    Object.assign(d, { x: a.x, y: a.y });
-    expect(advance(251)).toBe(false);
-  });
-  it('records a strip inversion as a gate flip, without awarding a crossing', () => {
-    const result = step(
-      { ...startContract(8), drawings: [{ kind: 'strip', from: 3, to: 22, left: 3 }] },
-      { type: 'launch', at: 500 },
-    );
-    expect(result.aim?.zone).toBe('crit');
-    expect(result.drop!.ledger.filter((e) => e.kind === 'gateFlip')).toMatchObject([
-      { pegId: 22, discId: 0 },
-      { pegId: 22, discId: 1 },
-    ]);
-    expect(result.drop!.stats.gateFlips).toBe(2);
-    expect(result.drop!.stats.physicalCrossings).toBe(0);
-  });
-});
 describe('Curator gallery frames', () => {
   const run: RunState = {
     ...startContract(1),
