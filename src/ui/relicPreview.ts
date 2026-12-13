@@ -1,0 +1,253 @@
+import { previewRelic } from '../app/relicPreview.ts';
+import {
+  AIM,
+  discRadiusMilli,
+  PHYSICS,
+  RELICS,
+  type Cabinet,
+  type DiscId,
+  type Face,
+  type RelicId,
+  type RunState,
+} from '../core/index.ts';
+import { createTrimArt } from '../render/relicTrim.ts';
+import { chipFaceTexture, fusionFaceTexture } from '../render/textures.ts';
+import { trackFinish, type ChipFinish } from '../render/finishes.ts';
+import { NEGADISC_FINISH, NEGA_FINISH, PURPLE_FINISH } from '../render/palette.ts';
+import { pegIconCanvas } from '../render/fx/pegIcons.ts';
+import { button, compactScore, el } from './dom.ts';
+import type { ModalHost } from './modal.ts';
+
+/** A pocket-sized plate, never installed in the live renderer. */
+export function showRelicPreview(
+  modals: ModalHost,
+  cab: Cabinet,
+  run: RunState,
+  id: RelicId,
+  price: number,
+) {
+  const sample = previewRelic(cab, run, id, price);
+  if (!sample) return;
+  const { current, fitted, pegs, aim } = sample;
+  const body = el('div', 'modal-body relic-trial');
+  const choices = el('div', 'trial-choice');
+  const before = button('Current', 'btn', () => show(current));
+  const after = button('With relic', 'btn', () => show(fitted));
+  choices.append(before, after);
+  const plate = el('div', 'trial-plate');
+  const board = el('canvas');
+  board.width = cab.width;
+  board.height = cab.height;
+  board.setAttribute('aria-hidden', 'true');
+  const ctx = board.getContext('2d')!;
+  const base = el('canvas');
+  base.width = cab.width;
+  base.height = cab.height;
+  const ink = base.getContext('2d')!;
+  const info = el('div', 'trial-info');
+  const status = el('span', 'trial-count');
+  info.setAttribute('role', 'status');
+  const detail = el('span', 'trial-effect');
+  const coin = el('canvas');
+  coin.width = coin.height = 432;
+  coin.setAttribute('aria-hidden', 'true');
+  const die = coin.getContext('2d')!;
+  const trim = createTrimArt();
+  const faces = new Map<string, HTMLCanvasElement>();
+  function faceArt(face: Face, finish?: ChipFinish) {
+    const key = face + '-' + finish;
+    const cached = faces.get(key);
+    if (cached) return cached;
+    const [kind, value] = typeof finish === 'string' ? finish.split('/') : [];
+    const texture =
+      finish === PURPLE_FINISH
+        ? fusionFaceTexture()
+        : finish === NEGA_FINISH
+          ? chipFaceTexture(face, NEGADISC_FINISH.ring, NEGADISC_FINISH.solid)
+          : chipFaceTexture(
+              face,
+              undefined,
+              undefined,
+              kind as DiscId | undefined,
+              Number(value ?? 0),
+            );
+    const art = texture.image as HTMLCanvasElement;
+    texture.dispose();
+    faces.set(key, art);
+    return art;
+  }
+  const payout = el('strong', 'trial-payout');
+  const total = el('span', 'trial-total');
+  total.append(el('span', '', 'Sample'), payout);
+  info.append(coin, total, status, detail);
+  plate.append(board, info);
+  const scrub = el('input');
+  scrub.type = 'range';
+  scrub.min = '0';
+  scrub.setAttribute('aria-label', 'Preview position');
+  const controls = el('div', 'trial-controls');
+  const replay = button('Replay', 'btn', play);
+  controls.append(scrub, replay);
+  body.append(choices, plate, controls);
+  let frame = 0;
+  let view = fitted;
+  let lastFace: HTMLCanvasElement | undefined;
+  const still = () => document.documentElement.dataset.motion === 'reduced';
+  function show(next: typeof fitted) {
+    view = next;
+    const on = next === fitted;
+    before.setAttribute('aria-pressed', String(!on));
+    after.setAttribute('aria-pressed', String(on));
+    before.classList.toggle('btn-primary', !on);
+    after.classList.toggle('btn-primary', on);
+    trim.setRelics(next.active);
+    lastFace = undefined;
+    scrub.max = String(next.drop.ticks);
+    payout.textContent = compactScore(next.drop.settlement.payout) + ' pts';
+    const count = next.drop.stats.discs;
+    status.textContent =
+      count + ' PLONK' + (count === 1 ? '' : 's') + '\n' + next.drop.stats.contacts + ' hits';
+    const zone = next.meter.zones.find((z) => z.kind === 'crit');
+    const crossings = next.drop.stats.physicalCrossings;
+    detail.textContent =
+      on && !next.active.includes(id)
+        ? 'Covered by the Curator'
+        : id === 'extraToken'
+          ? next.drops + ' drops'
+          : id === 'twinHopper' && on
+            ? 'Final drop only'
+            : id === 'steadyHand'
+              ? next.meter.sweepMs + ' ms sweep'
+              : id === 'gildedNotch' && zone
+                ? ((zone.to - zone.from) * 100) / AIM.span + '% gold'
+                : next.highlights.size
+                  ? next.highlights.size + ' marked pegs'
+                  : crossings + ' rail ' + (crossings === 1 ? 'flip' : 'flips');
+    ink.clearRect(0, 0, cab.width, cab.height);
+    ink.fillStyle = '#caa867';
+    for (const x of [cab.railLeft, cab.railRight]) ink.fillRect(x - 3, 36, 6, cab.height - 60);
+    const span = cab.railRight - cab.railLeft;
+    ink.fillStyle = '#567188';
+    ink.fillRect(cab.railLeft, 12, span, 14);
+    for (const z of next.meter.zones) {
+      ink.fillStyle = z.kind === 'crit' ? '#ffbe38' : '#070f1c';
+      ink.fillRect(
+        cab.railLeft + (span * z.from) / AIM.span,
+        12,
+        (span * (z.to - z.from)) / AIM.span,
+        14,
+      );
+    }
+    ink.fillStyle = '#fff8da';
+    ink.fillRect(cab.railLeft + (span * aim) / AIM.span - 3, 6, 6, 26);
+    const drawCatchers = (bins: Cabinet['bins'], y: number) => {
+      const w = span / bins.length;
+      bins.forEach((bin, i) => {
+        ink.fillStyle = '#0a1629';
+        ink.fillRect(cab.railLeft + w * i + 4, y, w - 8, 31);
+        ink.fillStyle =
+          bin.effect.kind === 'cash'
+            ? '#fac856'
+            : bin.effect.kind === 'chips'
+              ? '#75c8f6'
+              : '#cfaff5';
+        ink.fillRect(cab.railLeft + w * i + 7, y + 4, w - 14, 5);
+      });
+    };
+    drawCatchers(cab.bins, cab.binTop + 14);
+    if (cab.topBins) drawCatchers(cab.topBins.bins, cab.topBins.bottom - 34);
+    for (const peg of pegs) {
+      const { x, y, id: pid } = peg;
+      const part = next.installed.get(pid) ?? next.hazards.get(pid);
+      if (next.highlights.has(pid)) {
+        ink.beginPath();
+        ink.arc(x, y, part ? 25 : 17, 0, 2 * Math.PI);
+        ink.strokeStyle = '#ffd26d';
+        ink.lineWidth = 5;
+        ink.stroke();
+      }
+      const icon = part && pegIconCanvas(part);
+      if (icon) ink.drawImage(icon, x - 26, y - 26, 52, 52);
+      else {
+        ink.beginPath();
+        ink.arc(x, y, 8, 0, 2 * Math.PI);
+        ink.strokeStyle = '#e3d6bb';
+        ink.lineWidth = 4;
+        ink.stroke();
+      }
+    }
+    play();
+  }
+  function draw(tick: number) {
+    scrub.value = String(tick);
+    ctx.clearRect(0, 0, cab.width, cab.height);
+    ctx.drawImage(base, 0, 0);
+    const size = discRadiusMilli(view.active, run.relicRanks) / 1000;
+    let lead: HTMLCanvasElement | undefined;
+    for (const t of view.drop.tracks) {
+      const i = tick - t.startTick;
+      if (i < 0 || i >= t.xs.length) continue;
+      const face = t.faces[i] === 1 ? 1 : 0;
+      const finish = trackFinish(t, tick);
+      const art = faceArt(face, finish);
+      lead ??= art;
+      const x = t.xs[i]!,
+        y = t.ys[i]!;
+      ctx.beginPath();
+      for (let k = Math.max(i - 35, 0); k <= i; k++) {
+        const px = t.xs[k]!,
+          py = t.ys[k]!;
+        if (k && Math.hypot(px - t.xs[k - 1]!, py - t.ys[k - 1]!) > 65) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = finish === PURPLE_FINISH ? '#cba7ff' : face ? '#ff745a' : '#61d4ff';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      const r = cab.discRadius * size * 1.25;
+      ctx.drawImage(art, x - r, y - r, 2 * r, 2 * r);
+      if (!trim.canvas.hidden)
+        ctx.drawImage(trim.canvas, x - r * 1.76, y - r * 1.76, 3.52 * r, 3.52 * r);
+    }
+    if (!lead) return;
+    if (lastFace === lead) return;
+    lastFace = lead;
+    die.clearRect(0, 0, 432, 432);
+    die.drawImage(lead, 216 - 100 * size, 216 - 100 * size, 200 * size, 200 * size);
+    if (!trim.canvas.hidden)
+      die.drawImage(trim.canvas, 216 - 176 * size, 216 - 176 * size, 352 * size, 352 * size);
+  }
+  function stop() {
+    cancelAnimationFrame(frame);
+  }
+  function play() {
+    stop();
+    const ticks = view.drop.ticks;
+    replay.hidden = still();
+    if (still()) {
+      const first = view.drop.ledger.find((e) => e.kind === 'contact');
+      draw(first?.tick ?? 0);
+      return;
+    }
+    const start = performance.now();
+    function advance(now: number) {
+      const tick = Math.min(ticks, Math.floor(((now - start) * PHYSICS.tickHz) / 1000));
+      draw(tick);
+      if (tick < ticks && !still()) frame = requestAnimationFrame(advance);
+    }
+    advance(start);
+  }
+  scrub.addEventListener('input', () => {
+    stop();
+    draw(scrub.valueAsNumber);
+  });
+  modals.open({
+    title: RELICS[id].name,
+    body,
+    className: 'modal-small leaf-dialog relic-preview-dialog',
+    onClose: () => {
+      stop();
+      faces.clear();
+    },
+  });
+  show(fitted);
+}

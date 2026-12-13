@@ -1,5 +1,4 @@
-import { DRAWING, PLAN_IDS, type PlanId } from '../content/expansion.ts';
-import { canDraw, visitorFor, type Drawing } from '../run/visitors.ts';
+import { visitorFor } from '../run/visitors.ts';
 import { validRank } from '../content/upgrades.ts';
 import { migrateLegacyCardRanks } from './cardRanks.ts';
 /**
@@ -8,7 +7,7 @@ import { migrateLegacyCardRanks } from './cardRanks.ts';
  * content tables, so a corrupt or outdated save is dropped instead of crashing the game.
  */
 
-import { buildPegs } from '../cabinet.ts';
+import { buildPegs, type Peg } from '../cabinet.ts';
 import { savedCabinet } from './cabinet.ts';
 import { ROUNDS } from '../content/contract.ts';
 import { DISCS } from '../content/discs.ts';
@@ -79,6 +78,58 @@ export function decodeRewardEarned(
 
 export const decodeMintBrassEarned = (text: string | null): number =>
   decodeRewardEarned(text, 'mintBrassEarned');
+
+// Last Workshop prices before Constructions were retired in rules 0.67.0.
+const planPrices = new Map([
+  ['incline', 3],
+  ['spiral', 5],
+  ['parallel', 4],
+  ['parabola', 4],
+  ['vesica', 4],
+  ['bisector', 4],
+  ['tangent', 3],
+  ['strip', 6],
+]);
+
+/** Credit active plans once on the parsed save. Return the old slot count to identify
+ * purchases in the undo stack, or null for an invalid legacy plan. */
+function refundPlans(state: Record<string, unknown>, pegs: readonly Peg[]): number | null {
+  const plans = state.drawings;
+  if (plans === undefined) return 0;
+  if (!Array.isArray(plans) || plans.length > 2 || !isCount(state.cash)) return null;
+  const used = new Set<number>();
+  let refund = 0;
+  for (const plan of plans) {
+    if (!isRecord(plan)) return null;
+    const { kind, from, to, left } = plan;
+    if (
+      typeof kind !== 'string' ||
+      !isCount(left) ||
+      left < 1 ||
+      left > 3 ||
+      !isCount(from) ||
+      !isCount(to) ||
+      from === to ||
+      used.has(from) ||
+      used.has(to)
+    )
+      return null;
+    const price = planPrices.get(kind);
+    const a = pegs[from],
+      b = pegs[to];
+    if (!price || !a || !b || (kind === 'incline' && a.y >= b.y)) return null;
+    const reach = kind === 'vesica' ? 155 : 340;
+    const dx = a.x - b.x;
+    const dy = a.y - b.y;
+    if (dx * dx + dy * dy > reach * reach) return null;
+    used.add(from);
+    used.add(to);
+    refund += price;
+  }
+  state.cash += refund;
+  delete state.drawings;
+  return plans.length;
+}
 
 /** Older shops could sell cards beyond the visible frames. Credit their resale value once. */
 function fitGallery<T extends Pick<RunState, 'cash' | 'relics' | 'relicRanks' | 'cardStamps'>>(
@@ -189,24 +240,6 @@ export function decodeRun(text: string): RunState | null {
     isStamp(s.stamp) &&
     validRank(s.rank);
   const newFieldsOk = (value: Record<string, unknown>) => {
-    if (value.drawings !== undefined) {
-      if (!Array.isArray(value.drawings) || value.drawings.length > DRAWING.slots) return false;
-      const seen: Drawing[] = [];
-      for (const d of value.drawings) {
-        if (
-          !isRecord(d) ||
-          !PLAN_IDS.includes(d.kind as PlanId) ||
-          !isCount(d.left) ||
-          !d.left ||
-          d.left > DRAWING.life ||
-          !isCount(d.from) ||
-          !isCount(d.to) ||
-          !canDraw(cabinet, seen, d.kind as PlanId, d.from, d.to)
-        )
-          return false;
-        seen.push({ kind: d.kind as PlanId, from: d.from, to: d.to, left: d.left });
-      }
-    }
     if (
       value.loadedDisc != null &&
       (typeof value.loadedDisc !== 'string' || !Object.hasOwn(DISCS, value.loadedDisc))
@@ -362,6 +395,8 @@ export function decodeRun(text: string): RunState | null {
   const workshop = run.workshop;
   const roundOffset = file.schema === 1 && run.won ? ADDED_CONTRACT_ROUNDS : 0;
   run.round = (run.round as number) + roundOffset;
+  let planCount = refundPlans(run, pegs);
+  if (planCount === null) return null;
   if (!inWorkshop) return workshop === null ? fitGallery(run as unknown as RunState) : null;
   if (!isRecord(workshop)) return null;
   const isDisc = (value: unknown): boolean =>
@@ -423,6 +458,15 @@ export function decodeRun(text: string): RunState | null {
     pendingOk &&
     everyIs(workshop.undo, snapshotOk);
   if (!ok) return null;
+  // Plans only accumulated within a Workshop. A change in count identifies the
+  // old purchase itself, so Undo goes straight to the preceding real action.
+  const undo = workshop.undo as Record<string, unknown>[];
+  for (let i = undo.length - 1; i >= 0; i--) {
+    const before = refundPlans(undo[i]!, pegs);
+    if (before === null) return null;
+    if (before < planCount) undo.splice(i, 1);
+    planCount = before;
+  }
   workshop.nextRound = (workshop.nextRound as number) + roundOffset;
   const state = fitGallery(run as unknown as RunState);
   return { ...state, workshop: { ...state.workshop!, undo: state.workshop!.undo.map(fitGallery) } };

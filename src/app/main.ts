@@ -1,9 +1,10 @@
-import { mountInstruments, openConstructions } from '../ui/constructions.ts';
+import { mountHouseVisitors } from '../ui/houseVisitors.ts';
 import { encounter, visitorFor } from '../core/index.ts';
 import { settlementTaxMilli } from '../core/rules/modifiers.ts';
 import { mintPegUpgrades, runUpgradeList } from '../ui/cardUpgrades.ts';
 import { BRASS_COSTS, partUpgradeCost, upgradeText, PLONK_RANK } from '../core/content/upgrades.ts';
 import { sealShop } from '../ui/sealShop.ts';
+import { showRelicPreview } from '../ui/relicPreview.ts';
 import { specialFinish } from '../render/finishes.ts';
 import {
   AIM,
@@ -132,6 +133,7 @@ import { mintIntroBody, mountRunGuide, roundClearPage, roundIntroPage } from '..
 import { bookInk } from '../ui/narration.ts';
 import { walkthroughDrop, walkthroughPegs, walkthroughPractice } from './walkthroughDrop.ts';
 import type { LiveDemoScene } from './cardDemos.ts';
+import { mountPegDrag } from '../ui/pegDrag.ts';
 import { mountBoardZoom } from '../ui/boardZoom.ts';
 import { readJson, writeText, markTutorialSeen, tutorialSeen } from '../platform/storage.ts';
 import { awayBody, mountMint, type UpgradeId } from '../ui/mint.ts';
@@ -540,7 +542,7 @@ function main(): void {
     isPaused: () => paused && !tutDemo,
     afterRender(camera, width, height) {
       view.protectChips(camera, width, height, discs);
-      if (!instruments.overlay.hidden) projectGlass(instruments.overlay, camera, width, height);
+      if (!houseVisitors.overlay.hidden) projectGlass(houseVisitors.overlay, camera, width, height);
       if (shopPage) projectPage(shopPage, camera, width, height);
       if (!meter && playing !== 'run') return;
       // The guide is parked during a drop. Re-measure only if the viewport changes.
@@ -707,6 +709,20 @@ function main(): void {
   const overlays = document.getElementById('overlays')!;
   const modals = createModalHost(overlays);
   const zoomKey = 'boardZoom/v1';
+  // Claim a lifted peg before zoom can interpret the same motion as a pan.
+  const pegDrag = mountPegDrag(board, {
+    source: (e) => {
+      if (!canEditBoard()) return null;
+      const id = tappedSpecialPeg(e);
+      const source = installedPegs().find((p) => p.pegId === id);
+      return source
+        ? { type: 'editPeg', pegId: source.pegId, part: source.part, rank: source.rank ?? 0 }
+        : null;
+    },
+    begin: beginPegMove,
+    preview: previewPegMove,
+    finish: finishPegMove,
+  });
   const boardZoom = mountBoardZoom(
     board,
     readJson(zoomKey, { scale: 1 }).scale,
@@ -891,14 +907,13 @@ function main(): void {
   const setupActions = el('div', 'setup-actions');
   setupActions.append(shopButton, setupNext);
   setupDock.append(setupTitle, setupHint, setupActions);
-  const placePlan = (cmd: Command) => command(cmd, 'buy');
-  const instruments = mountInstruments(
+  const houseVisitors = mountHouseVisitors(
     board,
     cabinet,
     frame.top,
     frame.bottom - frame.top,
     modals,
-    placePlan,
+    (offer) => command({ type: 'bid', offer }, 'buy'),
   );
   const projectGlass = boardPageProjection(
     frame.len(cabinet.railRight - cabinet.railLeft),
@@ -931,9 +946,6 @@ function main(): void {
     const modal = modals.open({ title: 'Choose a ledger', body, className: 'modal-small' });
   }
   const workshop = mountWorkshop(modals, {
-    onConstruct: () => {
-      if (shown?.phase === 'workshop') openConstructions(modals, shown, cabinet, placePlan);
-    },
     onDelivery: async () => {
       const run = shown;
       if (!run || !canTradeDraft(run)) return;
@@ -948,6 +960,9 @@ function main(): void {
       } catch (e) {
         announcer.toast(e instanceof Error ? e.message : 'Could not collect the delivery.');
       }
+    },
+    onPreview(id, price) {
+      if (shown) showRelicPreview(modals, cabinet, shown, id, price);
     },
     onDraft: (index) => command({ type: 'pickDraft', index }, 'click'),
     onPack: (pack) => command({ type: 'buyPack', pack }, 'buy'),
@@ -1296,6 +1311,8 @@ function main(): void {
   }
 
   function render(): void {
+    if (!canEditBoard()) pegDrag.cancel();
+    editPegs.hidden = !editablePhase() || !installedPegs().length;
     document.body.classList.toggle('plonk-in-flight', mode === 'game' && playing === 'run');
     syncBoard();
     const visit =
@@ -1321,7 +1338,7 @@ function main(): void {
     if (!betweenRounds) seeingBoard = false;
     const setup = betweenRounds && seeingBoard;
     const active = mode === 'game' && shown && (shown.phase === 'aiming' || setup) ? shown : null;
-    instruments.show(active, visit, playing === 'run');
+    houseVisitors.show(active, visit, playing === 'run');
     vitrine.setCovered(!setup && visit ? visit.covered : []);
     if (playing === 'none' && active) liveGallery.reset(active);
 
@@ -1353,7 +1370,7 @@ function main(): void {
         ? `New · ${penaltyLabel(penalty)}`
         : `Level ${next} · ${forecast?.hazards.length ?? 0} hazards`;
       setupHint.textContent =
-        'Tap a hazard to inspect it. Building on its socket moves it.' +
+        'Drag a peg to move it. Tap a hazard to inspect it.' +
         (leaders.length ? ' Gold rings mark your best pegs.' : '');
     }
     // In a Contract, the sleek drop meter docks directly beneath Chips × Mult = Payout inside
@@ -1503,7 +1520,7 @@ function main(): void {
       }
       if ('after' in event || 'dropAfter' in event) countersDirty = true;
     }
-    if (playing === 'run' && event.kind === 'bin') instruments.land(event.bin);
+    if (playing === 'run' && event.kind === 'bin') houseVisitors.land(event.bin);
     if (event.kind === 'house') houseMarks.event(event);
     if ('dropAfter' in event && event.dropAfter) tally = event.dropAfter;
     else if ('after' in event) tally = event.after;
@@ -2126,6 +2143,86 @@ function main(): void {
     status = `Vane Magnet turned: it points ${facingName(shown!, pegId)}.`;
     render();
   }
+  function canEditBoard() {
+    return editablePhase() && !modals.isOpen() && !announcer.showing();
+  }
+  function editablePhase() {
+    return (
+      !busy &&
+      !guide &&
+      !placingItem() &&
+      (mode === 'mint' ||
+        (mode === 'game' &&
+          playing === 'none' &&
+          (shown?.phase === 'aiming' || (shown?.phase === 'workshop' && seeingBoard))))
+    );
+  }
+  function installedPegs() {
+    return mode === 'mint' ? mint.state().placements : (shown?.placements ?? []);
+  }
+  const editPegs = button('Edit pegs', 'edit-pegs', () => {
+    if (!canEditBoard()) return;
+    const body = el('div', 'modal-body peg-list');
+    for (const { pegId, part } of installedPegs()) {
+      const peg = pegs[pegId]!;
+      body.append(
+        button(
+          PARTS[part].name + ' · Row ' + (peg.row + 1) + ', peg ' + (peg.col + 1),
+          'btn',
+          () => {
+            picker.close();
+            openPeg(pegId);
+          },
+        ),
+      );
+    }
+    const picker = modals.open({ title: 'Edit pegs', body, className: 'modal-small' });
+  });
+  board.append(editPegs);
+  function moveTargets(edit: PegEdit) {
+    const installed = installedPegs();
+    const blocked = new Set(mode === 'game' ? shown?.hazards.map((h) => h.pegId) : []);
+    return new Set(
+      pegIds.filter((to) => editInstalledPeg(cabinet, installed, { ...edit, to }, blocked)),
+    );
+  }
+  let moving: { edit: PegEdit; targets: Set<number>; over: number | null; home: boolean } | null =
+    null;
+  function beginPegMove(edit: PegEdit) {
+    if (!canEditBoard()) return false;
+    const targets = moveTargets(edit);
+    if (!targets.size) return false;
+    boardPress = null;
+    clearInspect();
+    moving = { edit, targets, over: null, home: mode === 'mint' };
+    view.setSockets([...targets].map((pegId) => ({ pegId, occupied: false })));
+    view.setInspect(edit.pegId, [], PART_COLORS[edit.part]);
+    sound.cue('click');
+    return true;
+  }
+  function previewPegMove(e: PointerEvent) {
+    if (!moving || !canEditBoard()) return null;
+    const hit = socketAt(e, pickReach());
+    const to = hit !== null && moving.targets.has(hit) ? hit : null;
+    if (to !== moving.over) {
+      moving.over = to;
+      const sockets = to === null ? null : socketsFor(cabinet, moving.edit.part, to);
+      view.setHover(sockets ?? [], sockets ? moving.edit.part : null);
+    }
+    return to;
+  }
+  function finishPegMove(edit: PegEdit, to: number | null) {
+    if (!moving) return;
+    const { home } = moving;
+    moving = null;
+    view.setSockets(null);
+    view.setHover([], null);
+    view.setInspect(null);
+    if (to === null || !canEditBoard() || home !== (mode === 'mint')) return;
+    const cmd = { ...edit, to };
+    const ok = home ? mintCommand(cmd, 'place') : command(cmd, 'place');
+    if (ok) for (const id of socketsFor(cabinet, edit.part, to) ?? []) view.flashPeg(id, 0.8);
+  }
   const pegAt = (event: PointerEvent): number | null => {
     const item = placingItem();
     if (!item) return null;
@@ -2145,17 +2242,19 @@ function main(): void {
     if (id !== selectedSocket) hoverSocket(id);
   });
   const pegIds = pegs.map((p) => p.id);
-  function tappedSpecialPeg(event: MouseEvent): number | null {
-    // Pick the nearest socket first so a special peg cannot steal taps on a neighbouring plain peg.
-    const hit = nearestPeg(
+  const socketAt = (event: MouseEvent, reach: number) =>
+    nearestPeg(
       stage.camera,
       stage.renderer.domElement,
       event.clientX,
       event.clientY,
       pegIds,
       (id) => view.pegPosition(id),
-      Math.max(22, pickReach()),
+      reach,
     );
+  function tappedSpecialPeg(event: MouseEvent): number | null {
+    // Pick the nearest socket first so a special peg cannot steal taps on a neighbouring plain peg.
+    const hit = socketAt(event, Math.max(22, pickReach()));
     if (hit === null) return null;
     const installed = mode === 'mint' ? mint.state().placements : shown?.placements;
     if (installed?.some((part) => part.pegId === hit)) return hit;
@@ -3062,10 +3161,7 @@ function main(): void {
     if (home) updateUpgradeFunds = updatePrice;
     const target: PegEdit = { type: 'editPeg', pegId: id, rank, part };
     const edit = (cmd: PegEdit) => (home ? mintCommand(cmd, 'place') : command(cmd, 'place'));
-    const blocked = new Set(run?.hazards.map((h) => h.pegId));
-    const targets = new Set(
-      pegIds.filter((to) => editInstalledPeg(cabinet, installed, { ...target, to }, blocked)),
-    );
+    const targets = moveTargets(target);
     const move = button('Move', 'btn', () => {
       const source = socketsFor(cabinet, part, id) ?? [id];
       const picker = modals.open({
@@ -3952,7 +4048,10 @@ function main(): void {
   });
   document.addEventListener('visibilitychange', () => {
     controller.retrySave();
-    if (document.hidden) haptics.stop();
+    if (document.hidden) {
+      pegDrag.cancel();
+      haptics.stop();
+    }
     if (document.hidden && mode === 'game' && !modals.isOpen()) openPause();
     if (mode === 'mint') {
       if (document.hidden) markSeen();

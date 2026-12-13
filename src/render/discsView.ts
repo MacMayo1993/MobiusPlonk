@@ -511,6 +511,8 @@ export function createDiscsView(
     // A flip changes what the next hit earns. Both operands belong to the
     // same PLONK, even when only its base changes for the rest of the drop.
     const mult = tally.multMilli;
+    const engraving = mult >= 100_000 ? 'gold' : mult >= 10_000 ? 'ruby' : '';
+    if (tag.factor.dataset.finish !== engraving) tag.factor.dataset.finish = engraving;
     tag.calculation.hidden = mult === DISC_START.multMilli;
     if (!tag.calculation.hidden) {
       tag.base.textContent = scoreFigure(tally.chips);

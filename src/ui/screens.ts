@@ -1,8 +1,6 @@
 import {
   ALL_RELIC_IDS,
   VISITORS,
-  PLANS,
-  DRAWING,
   HARD_CLOSING_COLUMNS,
   BETA_ALL_UNLOCKED,
   CARD_UNLOCKS,
@@ -455,22 +453,6 @@ function houseSection(): HTMLElement {
   return section;
 }
 
-function plansSection(): HTMLElement {
-  const section = el('div', 'help-rules');
-  section.append(
-    el(
-      'p',
-      'codex-intro',
-      `Choose Constructions in the Workshop. Join two pegs and preview the path. Fit up to ${DRAWING.slots} for ${DRAWING.life} drops each. Each chip can ride a path once.`,
-    ),
-  );
-  for (const plan of Object.values(PLANS)) {
-    const block = el('div', 'help-item');
-    block.append(el('h3', '', plan.name + ' · ' + money(plan.price)), el('p', '', plan.text));
-    section.append(block);
-  }
-  return section;
-}
 function roundsSection(): HTMLElement {
   const list = el('ol', 'round-list');
   list.setAttribute('aria-label', 'Base quotas for Preview, Gala and Closing');
@@ -566,7 +548,6 @@ export function helpBody(colours: CodexColours): HTMLElement {
       { label: 'Hazards', build: () => hazardsSection(colours) },
       { label: 'Levels', build: roundsSection },
       { label: 'House', build: houseSection },
-      { label: 'Constructions', build: plansSection },
     ]),
   );
   return body;
@@ -604,7 +585,6 @@ export function cardIndexBody(): HTMLElement {
       },
       { label: 'Parts', build: () => catalogSection(allPartEntries()) },
       { label: 'Relics', build: () => catalogSection(allRelicEntries()) },
-      { label: 'Constructions', build: plansSection },
       { label: 'PLONKS', build: () => catalogSection(allDiscEntries()) },
       {
         label: 'Motifs',

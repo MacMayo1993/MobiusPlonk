@@ -1,0 +1,74 @@
+.house-glass {
+  position: fixed;
+  inset: 0 auto auto 0;
+  transform-origin: top left;
+  z-index: 1;
+  pointer-events: none;
+}
+.house-glass svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sequestered {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  stroke: #ffe8b9;
+  stroke-width: 4;
+  fill: #2b1716ac;
+}
+.wager circle {
+  stroke: #553311;
+  stroke-width: 2;
+}
+.wager text {
+  font: 700 19px var(--display);
+  fill: #261804;
+  text-anchor: middle;
+}
+.vitrine-frame[data-covered] {
+  filter: grayscale(1) brightness(0.48);
+}
+.house-badge {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  z-index: 4;
+  max-width: calc(100% - 132px);
+  border-radius: 5px;
+  border: 1px solid #d7b171;
+  box-shadow:
+    inset 0 0 0 2px #312317,
+    0 2px 6px #20140752;
+  background: #272021ec;
+  color: #fff1cb;
+  font: 650 clamp(13px, 3.6vw, 17px)/1.1 var(--display);
+  pointer-events: auto;
+  min-height: 40px;
+  padding: 5px 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.house-badge:enabled::after {
+  content: '  ›';
+  color: #ffce73;
+}
+.house-badge:disabled {
+  pointer-events: none;
+  opacity: 0.86;
+}
+.house-notes {
+  display: grid;
+  gap: 8px;
+}
+.house-notes h3 {
+  color: #903b2d;
+  margin: 6px 0 0;
+}
+.house-notes p {
+  margin: 0;
+}

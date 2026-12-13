@@ -1,4 +1,3 @@
-export * from './sim/geometry.ts';
 export * from './content/expansion.ts';
 export * from './run/visitors.ts';
 export * from './content/upgrades.ts';

@@ -1,24 +1,11 @@
-import { buildPegs, socketsFor, type Cabinet } from '../cabinet.ts';
-import {
-  HOUSE_RULES,
-  VISITOR_IDS,
-  DRAWING,
-  PLANS,
-  type Visitor,
-  type PlanId,
-} from '../content/expansion.ts';
+import { socketsFor, type Cabinet } from '../cabinet.ts';
+import { HOUSE_RULES, VISITOR_IDS, type Visitor } from '../content/expansion.ts';
 import { MILLI, roundHalfUp } from '../fixed.ts';
 import { createRng, deriveSeed } from '../rng.ts';
 import { settle, type DropTally, type Tally } from '../scoring.ts';
 import type { LedgerEvent } from '../events.ts';
 import { dropsForRound, type RunState } from './state.ts';
 
-export interface Drawing {
-  kind: PlanId;
-  from: number;
-  to: number;
-  left: number;
-}
 export type Bid = 'pass' | 'premium';
 export interface HouseMemory {
   column: number;
@@ -36,33 +23,6 @@ export interface Encounter {
   progress: number;
   gain: number;
   price: number;
-}
-export function canDraw(
-  cab: Cabinet,
-  existing: readonly Drawing[],
-  kind: PlanId,
-  from: number,
-  to: number,
-  pegs = buildPegs(cab),
-): boolean {
-  if (
-    existing.length >= DRAWING.slots ||
-    !Object.hasOwn(PLANS, kind) ||
-    !Number.isInteger(from) ||
-    !Number.isInteger(to) ||
-    from === to
-  )
-    return false;
-  const a = pegs[from],
-    b = pegs[to];
-  if (!a || !b || existing.some((d) => [from, to].includes(d.from) || [from, to].includes(d.to)))
-    return false;
-  const distance = (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
-  return (
-    distance <= DRAWING.reach * DRAWING.reach &&
-    (kind !== 'incline' || a.y < b.y) &&
-    (kind !== 'vesica' || distance <= DRAWING.lensReach * DRAWING.lensReach)
-  );
 }
 export function visitorFor(seed: number, round: number): Visitor | null {
   const { firstVisitor, secondVisitor, interval } = HOUSE_RULES;

@@ -1,5 +1,5 @@
-import { DRAWING, PLANS, HOUSE_RULES, type PlanId } from '../content/expansion.ts';
-import { canDraw, encounter, rememberDrop, visitorFor, type Bid } from './visitors.ts';
+import { HOUSE_RULES } from '../content/expansion.ts';
+import { encounter, rememberDrop, visitorFor, type Bid } from './visitors.ts';
 import type { AppliedDrop } from '../scoreTrace.ts';
 import { runUpgradeCost, type UpgradeTarget } from '../content/upgrades.ts';
 /**
@@ -78,12 +78,6 @@ export type PegEdit = {
 };
 
 export type Command =
-  | {
-      readonly type: 'construct';
-      readonly kind: PlanId;
-      readonly from: number;
-      readonly to: number;
-    }
   | { readonly type: 'bid'; readonly offer: Bid }
   | PegEdit
   | ({ readonly type: 'upgradeCard' } & UpgradeTarget)
@@ -218,7 +212,6 @@ export function packKeepBlock(state: RunState, pack: PaidPackKind): string | und
 
 function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
   return {
-    drawings: state.drawings ?? [],
     discRank: state.discRank ?? 0,
     ...(state.cardStamps && { cardStamps: state.cardStamps }),
     relicRanks: state.relicRanks ?? {},
@@ -256,7 +249,6 @@ function launch(state: RunState, stop: number): StepResult {
   const active = { ...state, relics: state.relics.filter((_, i) => !plan.covered.includes(i)) };
   const drop = simulateDrop({
     encounter: plan,
-    drawings: state.drawings ?? [],
     ...(state.bid && { bid: state.bid }),
     ...(isHardClosing(state) && { closingColumns: state.closingColumns ?? [] }),
     ...(active.relics.includes('savantGalton') && {
@@ -307,10 +299,6 @@ function launch(state: RunState, stop: number): StepResult {
   const columns = drop.closingColumns;
   const next = { ...state };
   delete next.bid;
-  if (state.drawings?.length)
-    next.drawings = state.drawings
-      .filter((d) => d.left > 1)
-      .map((d) => ({ ...d, left: d.left - 1 }));
   if (plan.visitor || visitorFor(state.seed, state.round + 1))
     next.house = rememberDrop(plan, drop.ledger);
   else delete next.house;
@@ -660,24 +648,6 @@ export function step(state: RunState, command: Command): StepResult {
 function applyCommand(state: RunState, command: Command): StepResult {
   const workshop = state.workshop;
   switch (command.type) {
-    case 'construct': {
-      if (state.phase !== 'workshop' || !workshop || openPack(workshop))
-        return reject(state, 'Finish the open pack first.');
-      const { kind, from, to } = command;
-      const drawings = state.drawings ?? [];
-      if (!canDraw(cabinetOf(state), drawings, kind, from, to))
-        return reject(state, 'Choose two available anchors within reach.');
-      const cost = PLANS[kind].price;
-      if (state.cash < cost) return reject(state, 'Not enough cash');
-      return {
-        state: {
-          ...state,
-          cash: state.cash - cost,
-          drawings: [...drawings, { kind, from, to, left: DRAWING.life }],
-          workshop: { ...workshop, undo: [...workshop.undo, snapshot(state, workshop)] },
-        },
-      };
-    }
     case 'bid': {
       const plan = encounter(state, cabinetOf(state));
       if (
@@ -1112,7 +1082,6 @@ function applyCommand(state: RunState, command: Command): StepResult {
           loadedDisc: last.loadedDisc ?? null,
           boardMemory: last.boardMemory ?? EMPTY_BOARD,
           cash: last.cash,
-          drawings: last.drawings ?? [],
           placements: last.placements,
           // Undo restores what was bought or sold, never how the gallery was arranged since.
           relics: keepArrangement(last.relics, state.relics),
@@ -1163,4 +1132,6 @@ function applyCommand(state: RunState, command: Command): StepResult {
       return { state: enterWorkshop(endless) };
     }
   }
+  // Older clients may send a command that has since been retired.
+  return reject(state, 'Unknown command');
 }

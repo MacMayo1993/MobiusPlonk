@@ -70,14 +70,12 @@ import {
   type DropTally,
 } from '../scoring.ts';
 
-import { createGeometry } from './geometry.ts';
-import { verdict, type Encounter, type Bid, type Drawing } from '../run/visitors.ts';
+import { verdict, type Encounter, type Bid } from '../run/visitors.ts';
 import { VISITORS } from '../content/expansion.ts';
 export interface DropInput {
   readonly launchTop?: boolean;
   readonly chord?: readonly [number, number];
   readonly encounter?: Encounter;
-  readonly drawings?: readonly Drawing[];
   readonly bid?: Bid;
   readonly closingColumns?: readonly number[];
   readonly galtonRound?: { readonly centerChips: number; readonly pointsToClear: number };
@@ -314,8 +312,6 @@ export function simulateDrop(input: DropInput): DropResult {
     throw new Error(`Cabinet ${cab.id}: gravityFollowsFace needs topBins`);
   }
   const { pegs, neighbours } = cacheFor(input.cabinet);
-  const geometric = !!input.drawings?.length;
-  const geometry = createGeometry(cab, pegs, input.drawings ?? []);
   const ranks = new Map(input.ranks?.map((p) => [p.pegId, p.rank ?? 0]));
   const stampRanks = new Map(input.stampRanks?.map((p) => [p.pegId, p.rank ?? 0]));
   const rankOf = (id: number) => ranks.get(id) ?? 0;
@@ -2562,17 +2558,6 @@ export function simulateDrop(input: DropInput): DropResult {
       orbit(disc);
       return;
     }
-    if (
-      geometric &&
-      geometry.advance(disc, tick, (pegId) => {
-        if (disc.flipsLocked) return;
-        flipDisc(disc);
-        disc.gateFlips++;
-        gateFlips++;
-        ledger.push({ kind: 'gateFlip', tick, discId: disc.id, pegId, face: disc.face });
-      })
-    )
-      return;
     if (fields.length > 0) applyFields(disc);
     if (lodePegs.length > 0) applyLodestone(disc);
     const g = gravityDir(disc);
@@ -2920,7 +2905,7 @@ export function simulateDrop(input: DropInput): DropResult {
   const launchGroupSize = discs.length;
 
   // Equal-mass discs exchange the normal component of velocity. Solve in stable id order.
-  const free = (d: Disc) => d.alive && !d.spring && !d.orbit && !d.diving && !geometry.riding(d.id);
+  const free = (d: Disc) => d.alive && !d.spring && !d.orbit && !d.diving;
   const diameter = 2 * cab.discRadius;
   function collide(a: Disc, b: Disc): void {
     const dx = b.x - a.x;

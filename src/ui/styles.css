@@ -10655,7 +10655,8 @@ body[data-phase='mint'] .bin-label {
   --metal: #ffc754;
   --highlight: #fff6b0;
 }
-.vitrine-frame > .card {
+/* The gallery and the Workshop both size the plate to its frame. */
+.gallery-plate > .card {
   display: block;
   width: 100%;
   height: 100%;
@@ -12406,6 +12407,23 @@ button.ws-upg-art {
   color: #ffe29a;
   border-color: #ffd171;
 }
+/* Engrave only the chip's subtotal. The two operands keep their face colours. */
+.disc-score[data-tier='1'] > span {
+  text-shadow:
+    0 1px 0 #071b2e,
+    0 0 4px #b7eaff99;
+}
+.disc-score:is([data-tier='2'], [data-tier='3'], [data-tier='4'], [data-tier='5']) > span {
+  letter-spacing: 0.025em;
+  text-shadow: 0 1px 0 #362010;
+  font: 800 max(13px, 1.25em)/1 var(--display);
+}
+.disc-score[data-tier='2'] {
+  color: #e0f5ff;
+  box-shadow:
+    inset 0 -2px #aacfe68f,
+    0 2px 4px #101a2d99;
+}
 .disc-score:is([data-tier='3'], [data-tier='4'], [data-tier='5']) {
   color: #ffe199;
   box-shadow:
@@ -12420,6 +12438,34 @@ button.ws-upg-art {
 .disc-score small span + span {
   color: #ff9d8a;
   margin-left: 2px;
+}
+.disc-score:is([data-tier='4'], [data-tier='5']) {
+  background: linear-gradient(155deg, #723f23, #2f2034 48%, #120e24);
+  border-radius: 10px 3px;
+  outline: 1px solid #bf883f;
+}
+.disc-score[data-tier='5'] {
+  background: linear-gradient(155deg, #4f377f, #182147 48%, #190f28);
+  color: #fff2bf;
+  outline-color: #ffe077;
+}
+.disc-score[data-tier='5'] > span::before,
+.disc-score[data-tier='5'] > span::after {
+  content: '';
+  display: inline-block;
+  width: 0.32em;
+  height: 0.32em;
+  margin: 0 0.25em 0.13em;
+  background: #ffdb6a;
+  transform: rotate(45deg);
+}
+.disc-score small span[data-finish='ruby'] {
+  text-shadow: 0 0 4px #ff572a;
+}
+.disc-score small span[data-finish='gold'] {
+  color: #ffd8b0;
+  border-bottom: 1px solid #ec916c;
+  text-shadow: 0 0 4px #ed6524;
 }
 .receipt-discs {
   margin: 0;
@@ -12441,4 +12487,44 @@ button.ws-upg-art {
 }
 .receipt-discs li b {
   overflow-wrap: anywhere;
+}
+
+#app #board:is(.is-live, .is-tappable) {
+  touch-action: none;
+}
+#app #board.moving-peg {
+  cursor: grabbing;
+  user-select: none;
+}
+.peg-in-hand {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 42px;
+  height: 42px;
+  pointer-events: none;
+  z-index: 100;
+  opacity: 0.8;
+  filter: drop-shadow(0 3px 2px #17142799);
+}
+.peg-in-hand.valid {
+  opacity: 1;
+  filter: drop-shadow(0 1px 4px #76ffcf);
+}
+#board .edit-pegs {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  z-index: 12;
+  padding: 0.75rem;
+  background: var(--byrne-paper, #f1e7d0);
+  color: #241a16;
+  border: 2px solid #644027;
+}
+#board .edit-pegs:not(:focus-visible) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+.peg-list .btn {
+  width: 100%;
 }

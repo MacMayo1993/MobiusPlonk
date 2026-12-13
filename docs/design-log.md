@@ -1,5 +1,9 @@
 # Design log
 
+## 2026-12-12 · Workshop simplification (rules 0.67.0)
+
+Euclid’s Constructions are paused. Continuing an older Contract refunds the full purchase price of each active plan once, including plans with some launches used. Workshop undo keeps the other purchases. House visitors, the Curator’s covers and the Auctioneer’s bids still work as before.
+
 ## 2026-12-12 · Mid-drop relics (rules 0.66.0)
 
 Rail Jet’s violet fins boost slow exits to 340 units per second toward the board. Each chip gets 2, 3, 4 or 5 charges. Fast exits, toll blocks and locked-rail rebounds do not spend them. Redshift’s ruby arrow increases gravity on the red face by 40%, 50%, 60% or 80%. It stacks multiplicatively with Moon Dust, Iron Heart and Ballast. A flip back to blue removes only the red bonus.
