@@ -1,5 +1,5 @@
 import { mountInstruments, openConstructions } from '../ui/constructions.ts';
-import { encounter, VISITORS, visitorFor } from '../core/index.ts';
+import { encounter, visitorFor } from '../core/index.ts';
 import { settlementTaxMilli } from '../core/rules/modifiers.ts';
 import { mintPegUpgrades, runUpgradeList } from '../ui/cardUpgrades.ts';
 import { BRASS_COSTS, partUpgradeCost, upgradeText, PLONK_RANK } from '../core/content/upgrades.ts';
@@ -50,7 +50,6 @@ import {
   roundInfo,
   STAGES,
   stageQuota,
-  mintQuotaFactor,
   type LaunchOutcome,
   sealsForRound,
   settle,
@@ -129,13 +128,7 @@ import { mountAnnouncer } from '../ui/announce.ts';
 import { button, compactScore, el, money, score } from '../ui/dom.ts';
 import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
-import {
-  mintIntroBody,
-  mountRunGuide,
-  roundClearPage,
-  roundIntroPage,
-  type RoundIntro,
-} from '../ui/runGuide.ts';
+import { mintIntroBody, mountRunGuide, roundClearPage, roundIntroPage } from '../ui/runGuide.ts';
 import { bookInk } from '../ui/narration.ts';
 import { walkthroughDrop, walkthroughPegs, walkthroughPractice } from './walkthroughDrop.ts';
 import type { LiveDemoScene } from './cardDemos.ts';
@@ -214,7 +207,7 @@ import {
   recordRows,
   relicChips,
   ruleBadge,
-  activeCatcherRule,
+  roundIntroModel,
   roundTitle,
   socketMarks,
   workshopModel,
@@ -423,7 +416,7 @@ function main(): void {
           el(
             'p',
             'item-description',
-            `Frame ${frameOf + 1} of ${shown!.relics.length}. Blue PLONKS read the gallery left to right, red PLONKS right to left.`,
+            `Frame ${frameOf + 1} of ${shown!.relics.length} · Blue → · Red ←`,
           ),
         );
         const rearrange = button('Rearrange', 'btn gallery-rearrange', () => {
@@ -458,7 +451,7 @@ function main(): void {
       return;
     }
     const body = document.createElement('div');
-    body.className = 'vitrine-inspect';
+    body.className = 'modal-body vitrine-inspect';
     const face = relicShopFace(id, edition);
     const copy = document.createElement('div');
     copy.className = 'vitrine-inspect-copy';
@@ -935,7 +928,7 @@ function main(): void {
       body.append(choice, el('p', 'item-description', RELICS[relic].summary));
       if (run) body.append(el('p', 'card-insight', galleryGuide(relic, cabinet, run, lastDrop)));
     }
-    const modal = modals.open({ title: 'Choose your Ledger', body, className: 'modal-small' });
+    const modal = modals.open({ title: 'Choose a ledger', body, className: 'modal-small' });
   }
   const workshop = mountWorkshop(modals, {
     onConstruct: () => {
@@ -1686,22 +1679,6 @@ function main(): void {
     );
   }
 
-  /** What the run's current round must hit, for its opening plate. */
-  function roundIntroFor(run: RunState): RoundIntro | null {
-    if (!run.stage) return null;
-    return {
-      round: run.stage,
-      target: stageQuota(
-        roundInfo(run.round, run.seed).quota,
-        run.round,
-        run.stage,
-        run.extraSockets,
-      ),
-      drops: run.dropsLeft,
-      objective: isHardClosing(run) ? `Light ${HARD_CLOSING_COLUMNS} columns, either end` : null,
-    };
-  }
-
   function showRoundClear(
     cleared: RunState,
     after: RunState,
@@ -1709,10 +1686,10 @@ function main(): void {
     outcome: LaunchOutcome,
     onReceipt: () => void,
   ): Promise<void> {
-    const nextGoal = outcome === 'stage' ? roundIntroFor(after) : null;
+    const nextGoal = outcome === 'stage' && after.stage ? roundIntroModel(after) : null;
     const heading = cleared.stage
-      ? `Round ${cleared.round} · ${STAGES[cleared.stage].name} cleared`
-      : `Round ${cleared.round} cleared`;
+      ? `Level ${cleared.round} · ${STAGES[cleared.stage].name} cleared`
+      : `Level ${cleared.round} cleared`;
     const nextLabel =
       nextGoal && after.stage
         ? `Start ${STAGES[after.stage].name}`
@@ -1729,7 +1706,7 @@ function main(): void {
         () => modal.close(),
         () => {
           if (contributions)
-            modals.open({ title: 'Scoring contributions', body: contributionsBody(contributions) });
+            modals.open({ title: 'Round stats', body: contributionsBody(contributions) });
         },
         onReceipt,
       );
@@ -2645,7 +2622,7 @@ function main(): void {
     pendingAway += report.brass;
     sound.cue('round');
     const modal = modals.open({
-      title: 'While you were away',
+      title: 'Mint earnings',
       className: 'modal-small modal-away',
       body: awayBody(awayModel(report, before), () => modal.close()),
       onClose: () => {
@@ -2776,53 +2753,16 @@ function main(): void {
     if (!shown) return;
     const opening = shown;
     const owner = generation;
-    const info = roundInfo(opening.round, opening.seed);
-    const visitor = visitorFor(opening.seed, opening.round);
-    const intro = roundIntroFor(opening);
-    const detail = [
-      opening.extraSockets && opening.stage
-        ? `Mint load ×${mintQuotaFactor(opening.extraSockets).toFixed(2)}`
-        : '',
-      info.rule || info.boss
-        ? (activeCatcherRule(opening)?.summary ?? info.brief.replace(/^Boss round\. /, ''))
-        : '',
-      visitor ? 'Tap the House badge for the rules.' : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    const intro = roundIntroModel(opening);
     sound.cue('round');
     announcer.clear();
     status = '';
     quotaOpen = true;
     render();
-    const label = [
-      info.endless
-        ? `Endless ${info.number - ROUNDS.length}`
-        : `Level ${info.number} of ${ROUNDS.length}`,
-      info.boss ? 'Boss' : '',
-      opening.stage ? STAGES[opening.stage].name : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
     let timer = 0;
-    const opened = roundIntroPage(
-      {
-        label,
-        title: visitor ? VISITORS[visitor].name : info.name,
-        detail,
-        round: intro?.round ?? 1,
-        target: intro?.target ?? info.quota,
-        drops: opening.dropsLeft,
-        objective:
-          intro?.objective ??
-          (opening.hardClosing && opening.round === ROUNDS.length
-            ? `Closing · Light ${HARD_CLOSING_COLUMNS} columns`
-            : null),
-      },
-      () => modal.close(),
-    );
+    const opened = roundIntroPage(intro, () => modal.close());
     const modal = modals.open({
-      title: label,
+      title: intro.label || intro.title,
       body: opened.page,
       fullPage: true,
       className: 'modal-round-clear',
@@ -2846,7 +2786,10 @@ function main(): void {
         afterOpen?.();
       },
     });
-    timer = window.setTimeout(() => modal.close(), detail ? ROUND_INTRO_MS + 2300 : ROUND_INTRO_MS);
+    timer = window.setTimeout(
+      () => modal.close(),
+      intro.detail || intro.objective ? ROUND_INTRO_MS + 2300 : ROUND_INTRO_MS,
+    );
   }
 
   function startGame(run: RunState, intro: boolean, afterOpen?: () => void): void {
@@ -3555,11 +3498,7 @@ function main(): void {
     const lesson = () => {
       page.show(
         'Welcome to PLÖNK!',
-        [
-          'The goal is simple.\n',
-          { text: 'Score as many PLONKS as you can.', bold: true },
-          '\n\nDrop a blue PLONK.',
-        ],
+        ['Drop a ', bookInk('blue', 'blue'), ' PLONK to score points.'],
         'Open book',
         () =>
           page.show(

@@ -146,8 +146,17 @@
   gap: 6px;
 }
 .drawing-book header {
+  display: grid;
+  grid-template-columns: minmax(60px, 1fr) auto minmax(60px, 1fr);
   border-bottom: 1px solid #75634a;
   padding-bottom: 6px;
+}
+.drawing-book header .btn {
+  justify-self: start;
+}
+.drawing-book header b {
+  justify-self: end;
+  overflow-wrap: anywhere;
 }
 .drawing-book h2,
 .drawing-book h3 {

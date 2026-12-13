@@ -101,7 +101,7 @@ export function mountInstruments(
         el('h3', '', PLANS[d.kind].name + ' · ' + d.left + ' left'),
         el('p', '', PLANS[d.kind].text),
       );
-    const modal = host.open({ title: 'The House Always Wins', body });
+    const modal = host.open({ title: 'House rules', body });
   });
   badge.hidden = true;
   board.append(badge);
@@ -180,11 +180,11 @@ export function openConstructions(host: ModalHost, run: RunState, cab: Cabinet, 
   const body = el('section', 'drawing-book');
   const close = button('Back', 'btn', () => modal.close());
   const top = el('header');
-  top.append(close, el('h2', '', 'Euclid’s Constructions'), el('b', '', money(run.cash)));
+  top.append(close, el('h2', '', 'Constructions'), el('b', '', money(run.cash)));
   const sheet = el('div', 'drawing-sheet');
   body.append(top, sheet);
   const modal = host.open({
-    title: 'Euclid’s Constructions',
+    title: 'Constructions',
     body,
     fullPage: true,
     className: 'drawing-scrim',
@@ -214,6 +214,17 @@ export function openConstructions(host: ModalHost, run: RunState, cab: Cabinet, 
       card.append(art, el('strong', '', def.name), el('b', '', money(def.price)));
       card.disabled = existing.length >= DRAWING.slots;
       grid.append(card);
+    }
+    // Frame the complete illustration, including forks, joints and the spiral.
+    // Read the eight mounted samples together, never the live board geometry.
+    const samples = Array.from(grid.querySelectorAll('svg'), (svg) => ({
+      svg,
+      box: svg.getBBox(),
+    }));
+    for (const { svg, box } of samples) {
+      const x = box.x + box.width / 2 - 121;
+      const y = box.y + box.height / 2 - 73;
+      svg.setAttribute('viewBox', `${x} ${y} 242 146`);
     }
     for (const d of existing)
       sheet.append(el('p', 'drawing-active', PLANS[d.kind].name + ' · ' + d.left + ' drops left'));

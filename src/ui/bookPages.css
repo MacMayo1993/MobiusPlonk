@@ -79,45 +79,69 @@
   outline-offset: -9px;
 }
 
+/* Equal gutters keep the heading on the page axis, even with a close button. */
+.modal-scrim > .modal .modal-head {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  gap: 5px;
+  padding: 14px 16px 9px;
+  border-bottom: 3px double var(--leaf-rule);
+  background: transparent;
+}
 .book-headpiece {
-  flex: 0 0 100%;
-  height: 18px;
-  margin: 0 0 4px;
+  grid-column: 1/-1;
+  height: 12px;
   background: url('./headpiece.svg') center / auto 100% repeat-x;
   border-block: 1px solid var(--leaf-ink);
   opacity: 0.92;
 }
-
-.modal-scrim > .modal .modal-head {
-  flex-wrap: wrap;
-  row-gap: 6px;
-  border-bottom: 3px double var(--leaf-rule);
-  background: transparent;
-  padding-top: 18px;
-}
 .modal-scrim > .modal .modal-title {
-  flex: 1;
-}
-.modal-scrim > .modal .modal-title {
+  grid-column: 2;
+  grid-row: 2;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   color: var(--leaf-ink);
-  font: 400 clamp(1.7rem, 7vw, 2.25rem) / 1.05 var(--blackletter);
+  font: 500 clamp(1.5rem, 6vw, 2rem) / 1.05 var(--display);
   letter-spacing: 0.01em;
   text-shadow: none;
   text-transform: none;
 }
-.modal-scrim > .modal .modal-title[data-stop]::after {
-  content: '.';
+.modal-scrim > .modal .modal-head:not(:has(.modal-close)) .modal-title {
+  grid-column: 1/-1;
 }
 .modal-scrim > .modal .modal-close {
+  grid-column: 3;
+  grid-row: 2;
+  justify-content: center;
+  padding: 0;
+  width: 40px;
+  height: 40px;
   color: var(--leaf-ink);
   background: transparent;
   border: 1px solid var(--leaf-rule);
   box-shadow: none;
 }
-.modal-scrim > .modal .modal-close .key-hint {
-  color: var(--leaf-ink-2);
-  border-color: var(--leaf-rule);
-  background: transparent;
+.modal-scrim.modal-contract > .modal .modal-head {
+  border: 0;
+  padding-bottom: 0;
+}
+.modal-contract .modal-close {
+  position: absolute;
+  top: 32px;
+  right: 16px;
+}
+@media (max-height: 540px) {
+  .book-headpiece {
+    display: none;
+  }
+  .modal-scrim > .modal .modal-head {
+    padding-block: 7px;
+    row-gap: 0;
+  }
+  .modal-contract .modal-close {
+    top: 12px;
+  }
 }
 
 /* Body type: EB Garamond in ink, small-caps rubrics for section labels. */
@@ -130,6 +154,41 @@
   font-variant: small-caps;
   letter-spacing: 0.08em;
   text-shadow: none;
+}
+
+.modal-scrim > .modal .item-description {
+  text-transform: none;
+  font-weight: 400;
+  letter-spacing: normal;
+  word-spacing: normal;
+  line-height: 1.35;
+}
+.modal-scrim > .modal .stat-grid .stat:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+.modal-scrim > .modal :is(.confirm-text, .savant-identity, .card-forge, .card-diagram figcaption) {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.modal-scrim > .modal :is(.savant-identity, .card-diagram) {
+  flex-direction: column;
+  gap: 6px;
+}
+.modal-scrim > .modal .card-diagram svg {
+  max-width: 100%;
+}
+.modal-scrim > .modal :is(.run-upgrades > strong, .card-forge strong, .end-breakdown summary) {
+  text-shadow: none;
+  text-align: center;
+}
+.modal-scrim > .modal .card-forge p {
+  text-wrap: balance;
+}
+.modal-scrim > .modal .end-breakdown summary {
+  min-height: 44px;
+  font-size: 1rem;
+  font-weight: 500;
 }
 
 /* Buttons: printed labels on the leaf, ink-filled for the primary action. */
@@ -158,16 +217,23 @@
 .modal-scrim > .modal :is(.btn-primary, .pause-resume, .contract-btn-portal),
 .modal-scrim > .modal button:is(.btn-primary, .pause-resume, .contract-btn-portal) {
   color: #f6edd9;
-  background: var(--leaf-ink);
-  border-color: var(--leaf-ink);
+  background: #294e65;
+  border-color: #19384b;
+  box-shadow: inset 0 0 0 2px #ead8b4;
   font-style: normal;
 }
 .modal-scrim > .modal :is(.btn-primary, .pause-resume, .contract-btn-portal):hover:not(:disabled) {
   color: #fff6e2;
-  background: #3b332a;
+  background: #1b4056;
 }
-.modal-scrim > .modal .btn-danger,
-.modal-scrim > .modal .pause-abandon {
+.modal-scrim > .modal button.btn:disabled {
+  color: #685846;
+  background: rgb(94 72 40 / 0.1);
+  border-color: var(--leaf-rule);
+  box-shadow: none;
+}
+.modal-scrim > .modal button.btn-danger,
+.modal-scrim > .modal button.pause-abandon {
   color: var(--byrne-red);
   background: transparent;
   border-color: var(--byrne-red);
@@ -337,39 +403,6 @@
   scrollbar-color: var(--leaf-rule) transparent;
 }
 
-/* =========================================================================
-   Section openers: the start of each index section and each tutorial plate prints like the
-   first page of Book I: headpiece, blackletter title, small-caps book and proposition lines,
-   then the statement beside a woodcut initial.
-   ========================================================================= */
-.book-opener {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  margin: 0 0 6px;
-  text-align: center;
-  color: var(--folio-ink, var(--leaf-ink));
-}
-.book-opener::before {
-  content: '';
-  justify-self: stretch;
-  height: 16px;
-  margin-bottom: 6px;
-  background: url('./headpiece.svg') center / auto 100% repeat-x;
-  border-block: 1px solid currentColor;
-}
-.book-opener-title {
-  font: 400 clamp(1.6rem, 4.4vmin, 2.4rem) / 1 var(--blackletter);
-}
-.book-opener-book,
-.book-opener-prop {
-  font: 500 clamp(0.72rem, 1.6vmin, 0.88rem) / 1.3 var(--display);
-  letter-spacing: 0.14em;
-}
-.book-opener-prop {
-  letter-spacing: 0.1em;
-}
-
 /* The plate's statement, opened with a woodcut initial in a black block. */
 .tut-book-heading {
   font-style: normal;
@@ -386,7 +419,7 @@
   font: normal 400 2.35em / 1 var(--blackletter);
 }
 
-/* Index sections: each chapter opens on a little headpiece with its title in blackletter. */
+/* Index headings share the book's woodcut. */
 .tut-index-section::before {
   content: '';
   height: 12px;
@@ -401,18 +434,9 @@
   text-align: center;
   border-bottom: 3px double rgb(65 56 40 / 0.55);
 }
-.tut-index-chapter-sub {
-  order: 0;
-  font: 400 clamp(1.3rem, 3.4vmin, 1.7rem) / 1 var(--blackletter);
-  color: var(--folio-ink, var(--leaf-ink));
-}
-.tut-index-chapter-sub::after {
-  content: '.';
-}
 .tut-index-chapter-label {
-  order: 1;
-  font: 500 0.78rem / 1.2 var(--display);
-  letter-spacing: 0.16em;
+  font: 600 1.05rem / 1.2 var(--display);
+  letter-spacing: 0.06em;
 }
 
 /* Shoppe and Mint page section heads share the rubric. */
@@ -441,7 +465,8 @@
   border-block: 1px solid var(--leaf-rule);
   border-radius: 0;
   font: 500 0.8rem / 1.4 var(--display);
-  letter-spacing: 0.12em;
+  letter-spacing: 0.04em;
+  text-wrap: balance;
   text-align: center;
 }
 .modal-scrim > .modal .pause-toggle-val {
@@ -470,19 +495,23 @@
   color: var(--leaf-ink);
   background: transparent;
 }
-.modal-scrim > .modal [role='tablist'] {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
+.modal-scrim > .modal .tab-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
+  padding-inline: 2px;
 }
 .modal-scrim > .modal [role='tab'] {
   flex: none;
   white-space: nowrap;
 }
-.modal-scrim > .modal .tab-list {
-  display: flex;
-  gap: 2px 14px;
-  padding-inline: 2px;
+@media (max-height: 540px) {
+  .modal-scrim > .modal .tab-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: start;
+  }
 }
 
 /* Starting a run: the wordmark set in black ink on the leaf instead of ivory in low sun. */
@@ -494,6 +523,8 @@
 
 /* The Mint's Upgrades drawer is a slip of the same leaf. */
 .mint-drawer {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  max-height: calc(100dvh - 100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   color: var(--leaf-ink);
   text-shadow: none;
   background:
@@ -509,23 +540,41 @@
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
+.mint-upgrades {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* On short screens, let the drawer cover the rack so the close button stays in reach. */
+@media (max-height: 620px) {
+  .mint-drawer {
+    bottom: 0;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+.mint-drawer-head {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+}
 .mint-drawer-title {
+  grid-column: 2;
+  text-align: center;
   color: var(--leaf-ink);
   text-shadow: none;
-  font: 400 1.6rem / 1.05 var(--blackletter);
-}
-.mint-drawer-title::after {
-  content: '.';
+  font: 500 1.5rem / 1.05 var(--display);
 }
 .mint-drawer .modal-close {
+  padding: 0;
+  justify-content: center;
+  height: 40px;
   color: var(--leaf-ink);
   background: transparent;
   border: 1px solid var(--leaf-rule);
 }
 .mint-drawer > .btn-wide {
   color: #f6edd9;
-  background: var(--leaf-ink);
-  border: 1px solid var(--leaf-ink);
+  background: #294e65;
+  border: 1px solid #19384b;
+  box-shadow: inset 0 0 0 2px #ead8b4;
   border-radius: 2px;
   font-family: var(--display);
   font-style: normal;
@@ -565,7 +614,7 @@
   box-shadow: none;
 }
 .mint-upgrade-buy[data-offer='buy']:hover {
-  background: #3b332a;
+  background: #1b4056;
   box-shadow: none;
 }
 
@@ -944,7 +993,7 @@
   color: var(--leaf-ink);
   font-weight: 700;
 }
-.mint-shop-book :is(.avant-seal-kicker, .avant-level-pill, .seal-anchor-meta) {
+.mint-shop-book :is(.avant-level-pill, .seal-anchor-meta) {
   font-family: var(--display);
   font-variant: small-caps;
   font-variant-numeric: lining-nums;
@@ -1011,7 +1060,18 @@
 .mint-shop-folio .pack-card-pick.pack-card-pick:hover:not(:disabled) {
   background: #3a3229;
 }
-/* A compact masthead: seals and level on one line under the title. */
+/* Keep the title, figures and wallet on a common axis. */
+.mint-shop-book .mint-shop-masthead {
+  grid-template-columns: minmax(0, 1fr);
+  text-align: center;
+  gap: 8px;
+}
+.mint-shop-book .mint-shop-masthead .avant-treasury {
+  justify-content: center;
+}
+.mint-shop-book .avant-anchor-box {
+  justify-content: center;
+}
 .mint-shop-book .avant-treasury {
   display: flex;
   flex-wrap: wrap;

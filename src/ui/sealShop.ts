@@ -128,7 +128,10 @@ export function sealShop(
   );
 
   const jumpTo = (target: HTMLElement): void => {
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    target.scrollIntoView({
+      behavior: document.documentElement.dataset.motion === 'reduced' ? 'instant' : 'smooth',
+      block: 'start',
+    });
   };
 
   const folio = el('div', 'shop-book-folio mint-shop-folio');
@@ -136,10 +139,7 @@ export function sealShop(
   // --- Masthead & Salon Treasury ---
   const masthead = el('header', 'shop-book-masthead mint-shop-masthead');
   const mastTitle = el('div', 'ws-head-text');
-  mastTitle.append(
-    el('h1', 'ws-sign', 'Avante Garde Carde Shöppe'),
-    el('p', 'ws-brief', 'Mint Atelier · Seal Ledger & Curios'),
-  );
+  mastTitle.append(el('h1', 'ws-sign', 'Avante Garde Carde Shöppe'));
 
   const head = el('div', 'seal-shop-head avant-treasury');
 
@@ -148,8 +148,7 @@ export function sealShop(
   sealMedallion.innerHTML = SHOPPE_ART.sealEmblem;
   const sealCopy = el('div', 'avant-seal-copy');
   const wallet = el('strong', 'seal-wallet');
-  const walletSub = el('span', 'avant-seal-kicker', 'Available Seals');
-  sealCopy.append(wallet, walletSub);
+  sealCopy.append(wallet);
   sealLedger.append(sealMedallion, sealCopy);
 
   const anchorBox = el('div', 'avant-anchor-box');
@@ -165,8 +164,8 @@ export function sealShop(
   const loadoutSection = el('section', 'seal-loadout avant-bay shop-book-section');
   const loadoutHead = el('div', 'avant-bay-head');
   loadoutHead.append(
-    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('II · Mint Board Exhibition')),
-    el('span', 'avant-bay-note', 'Choose one invention per opening'),
+    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('Mint board')),
+    el('span', 'avant-bay-note', 'One starter invention'),
   );
   const loadoutStrip = el('div', 'loadout-strip');
   loadoutSection.append(loadoutHead, loadoutStrip);
@@ -179,7 +178,7 @@ export function sealShop(
   const packSection = el('section', 'pack-section avant-bay shop-book-section');
   const packSectionHead = el('div', 'avant-bay-head');
   packSectionHead.append(
-    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('I · Collector’s Peg Pack')),
+    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('Peg Pack')),
     el('span', 'avant-bay-note', 'Pick 1 of 3'),
   );
   const packArea = el('div', 'pack-stand');
@@ -205,8 +204,7 @@ export function sealShop(
   const patronage = el('section', 'patron-shelf avant-bay shop-book-section');
   const patronHead = el('div', 'avant-bay-head');
   patronHead.append(
-    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('III · Patronage & Stamps')),
-    el('span', 'avant-bay-note', 'Atelier'),
+    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('Upgrades & stamps')),
   );
   const patronList = el('div', 'avant-patron-list');
   patronage.append(patronHead, patronList);
@@ -314,8 +312,7 @@ export function sealShop(
   const finishes = el('section', 'avant-finishes avant-bay shop-book-section');
   const finishHead = el('div', 'avant-bay-head');
   finishHead.append(
-    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('IV · Atelier PLONK Finishes')),
-    el('span', 'avant-bay-note', 'Surface Glazes'),
+    el('h2', 'seal-section-label ws-bay-label', tutorialLettering('PLONK finishes')),
   );
   const finishGrid = el('div', 'avant-finish-grid');
   finishes.append(finishHead, finishGrid);
@@ -385,12 +382,11 @@ export function sealShop(
   packView.hidden = true;
   const packHead = el('div', 'pack-reveal-head');
   packHead.append(
-    el('span', 'avant-reveal-kicker', tutorialLettering('Peg Pack')),
-    el('strong', 'pack-reveal-title', 'Choose 1 of 3 Curios'),
+    el('strong', 'pack-reveal-title', 'Choose a peg'),
     el('span', 'pack-reveal-sub', `Lasts ${SEAL_SHOP.partRuns} uses · spends one when selected`),
   );
   const packGrid = el('div', 'pack-cards');
-  const skipBtn = button('Skip folio', 'btn pack-skip', () => {
+  const skipBtn = button('Skip pack', 'btn pack-skip', () => {
     if (purchase({ type: 'skipPack' })) update();
   });
   packView.append(packHead, packGrid, skipBtn);
@@ -399,10 +395,10 @@ export function sealShop(
   const indexBar = el('nav', 'tut-chapters shop-book-index');
   indexBar.setAttribute('aria-label', 'Mint Shoppe sections');
   indexBar.append(
-    button(tutorialLettering('I · Peg Pack'), 'tut-chapter-tab', () => jumpTo(packSection)),
-    button(tutorialLettering('II · Exhibition'), 'tut-chapter-tab', () => jumpTo(loadoutSection)),
-    button(tutorialLettering('III · Patronage'), 'tut-chapter-tab', () => jumpTo(patronage)),
-    button(tutorialLettering('IV · Finishes'), 'tut-chapter-tab', () => jumpTo(finishes)),
+    button(tutorialLettering('Peg Pack'), 'tut-chapter-tab', () => jumpTo(packSection)),
+    button(tutorialLettering('Board'), 'tut-chapter-tab', () => jumpTo(loadoutSection)),
+    button(tutorialLettering('Upgrades'), 'tut-chapter-tab', () => jumpTo(patronage)),
+    button(tutorialLettering('Finishes'), 'tut-chapter-tab', () => jumpTo(finishes)),
   );
 
   const footer = el('nav', 'run-guide-actions shop-book-actions');
@@ -426,7 +422,7 @@ export function sealShop(
       (Math.floor(level / SEAL_SHOP.anchorEveryLevels) + 1) * SEAL_SHOP.anchorEveryLevels;
     anchorMeta.textContent =
       anchors > 0
-        ? `∞ ${anchors} permanent ${anchors === 1 ? 'anchor' : 'anchors'} ready`
+        ? `∞ ${anchors} ${anchors === 1 ? 'anchor' : 'anchors'} ready`
         : nextAnchorLevel <= 15
           ? `Next ∞ anchor · Lv ${nextAnchorLevel}`
           : 'All ∞ anchors unlocked';
@@ -439,13 +435,7 @@ export function sealShop(
     renderedLoadoutKey = key;
 
     if (entries.length === 0) {
-      loadoutStrip.replaceChildren(
-        el(
-          'p',
-          'loadout-empty',
-          'No curios mounted yet — unseal a Peg Pack below to exhibit parts on your Mint board.',
-        ),
-      );
+      loadoutStrip.replaceChildren(el('p', 'loadout-empty', 'Open a Peg Pack to add a Mint peg.'));
       return;
     }
 

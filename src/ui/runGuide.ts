@@ -1,7 +1,7 @@
-import { STAGES, type Stage } from '../core/index.ts';
+import type { Stage } from '../core/index.ts';
 import { button, el, score } from './dom.ts';
 import { bookMargin } from './bookMargin.ts';
-import { PROP_ONE_VIEWBOX, propOneFigure } from './propOne.ts';
+import { guideCompass, PROP_ONE_VIEWBOX, propOneFigure } from './propOne.ts';
 import { bookInk, narrate, printBookText, tutorialLettering, type BookText } from './narration.ts';
 
 const bookName = 'Euclid’s Elements of PLÖNK Geometry';
@@ -43,7 +43,7 @@ export function roundClearPage(
       el(
         'p',
         'stage-summary-goal',
-        `${STAGES[nextGoal.round].name} · ${score(nextGoal.target)} points in ${nextGoal.drops} ${nextGoal.drops === 1 ? 'drop' : 'drops'}`,
+        `Next · ${score(nextGoal.target)} points in ${nextGoal.drops} ${nextGoal.drops === 1 ? 'drop' : 'drops'}`,
       ),
     );
     if (nextGoal.objective) page.append(el('p', 'stage-summary-goal', nextGoal.objective));
@@ -75,12 +75,10 @@ export function roundIntroPage(
   onBegin: () => void,
 ) {
   const page = el('section', 'run-guide is-cover round-intro-page');
-  const drops = `in ${intro.drops} ${intro.drops === 1 ? 'drop' : 'drops'}`;
+  const drops = `points in ${intro.drops} ${intro.drops === 1 ? 'drop' : 'drops'}`;
   const begin = button('', 'round-intro-begin', onBegin);
-  begin.append(
-    el('span', 'round-intro-level', intro.label),
-    el('strong', 'round-intro-name', intro.title),
-  );
+  if (intro.label) begin.append(el('span', 'round-intro-level', intro.label));
+  begin.append(el('strong', 'round-intro-name', intro.title));
   const figure = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   figure.setAttribute('class', 'round-intro-figure');
   figure.setAttribute('viewBox', PROP_ONE_VIEWBOX);
@@ -89,11 +87,7 @@ export function roundIntroPage(
   const target = el('span', 'round-intro-target');
   const total = score(intro.target);
   target.style.setProperty('--score-length', String(total.length));
-  target.append(
-    el('span', 'round-intro-quota', 'Quota'),
-    el('strong', '', total),
-    el('span', '', drops),
-  );
+  target.append(el('strong', '', total), el('span', '', drops));
   begin.append(figure, target);
   if (intro.objective) begin.append(el('span', 'round-intro-objective', intro.objective));
   if (intro.detail) begin.append(el('span', 'round-intro-detail', intro.detail));
@@ -136,12 +130,7 @@ export function mountRunGuide(
   panel.setAttribute('aria-label', bookName);
   const cover = el('header', 'guide-title-page');
   const title = bookTitle();
-  const compass = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  compass.setAttribute('viewBox', '0 0 210 108');
-  compass.setAttribute('class', 'guide-compass');
-  compass.setAttribute('aria-hidden', 'true');
-  compass.innerHTML =
-    '<g fill="none" stroke="currentColor"><circle cx="80" cy="54" r="46"/><circle cx="126" cy="54" r="46"/><path d="M11 54h188M103 4v99" stroke-dasharray="2 4" opacity=".5"/><path d="m80 54 23-39.84L126 54Z" stroke-width="1.7"/></g><g fill="currentColor"><circle cx="80" cy="54" r="2"/><circle cx="126" cy="54" r="2"/><circle cx="103" cy="14.16" r="2"/></g>';
+  const compass = guideCompass();
   const preface = el('p', 'guide-preface');
   cover.append(title, compass, preface);
 
@@ -276,32 +265,32 @@ const bronze = '<circle r="15"/><circle r="12"/><circle r="6"/><circle r="2.5"/>
 const mintPages = [
   {
     title: 'Earn brass',
-    figure: `<path d="M54 18v16l34 29v13h24V63l34-29V18m-92 5h92"/><g transform="translate(76 15) scale(.8)">${bronze}</g><g transform="translate(107 17) scale(.8)">${bronze}</g><path d="M100 79v10" stroke-dasharray="2 3"/><g transform="translate(100 105) scale(.75)">${bronze}</g>`,
-    text: ['PLONKS drop on their own.\nEach landing pays ', bookInk('points', 'brass'), '.'],
+    figure: `<path d="M54 18v16l34 29v13h24V63l34-29V18m-92 5h92"/><g transform="translate(84 16) scale(.8)">${bronze}</g><g transform="translate(116 16) scale(.8)">${bronze}</g><path d="M100 79v10" stroke-dasharray="2 3"/><g transform="translate(100 105) scale(.75)">${bronze}</g>`,
+    text: ['Each automatic drop earns ', bookInk('points', 'brass'), '.'],
   },
   {
     title: 'Buy & merge',
     figure: `<g transform="translate(53 31)">${bronze}</g><g transform="translate(147 31)">${bronze}</g><path d="m54 51 36 23m56-23-36 23" stroke-dasharray="3 3"/><g transform="translate(100 94)"><circle r="22"/><circle r="18"/><path d="M4-12a12 12 0 1 0 8 16A13 13 0 0 1 4-12Z"/></g>`,
-    text: ['Spend ', bookInk('points', 'brass'), ' on PLONKS.\nMerge two of a tier into the next.'],
+    text: ['Spend ', bookInk('points', 'brass'), ' on PLONKS.\nMerge two of the same tier.'],
   },
   {
     title: 'Upgrade your board',
     figure:
       '<g><circle cx="58" cy="36" r="6"/><circle cx="100" cy="36" r="6"/><circle cx="142" cy="36" r="6"/><circle cx="58" cy="92" r="6"/><circle cx="100" cy="92" r="6"/><circle cx="142" cy="92" r="6"/><circle cx="79" cy="64" r="6"/><circle cx="121" cy="64" r="15"/><circle cx="121" cy="64" r="12"/><path d="m115 68 6-5 6 5m-12-6 6-5 6 5"/></g>',
     text: [
-      'Upgrades cost ',
+      'Spend ',
       bookInk('points', 'brass'),
-      '.\nAdd a rack slot, speed the hopper,\nor level a peg.',
+      ' on rack slots, a faster hopper or peg upgrades.',
     ],
   },
   {
     title: 'Earn seals',
     figure:
-      '<g transform="translate(100 48)"><path d="m-19 24-9 39 15-8 8 13 8-40m6-2 8 39 8-13 14 5-13-39"/><circle r="32"/><circle r="27"/><circle r="23" stroke-dasharray="1 4"/><path d="m0-16 5 11 13 2-10 9 2 13L0 12l-10 7 2-13-10-9 13-2Z"/></g>',
+      '<g transform="translate(100 48)"><path d="M-19 24l-12 39 15-8 8 13 8-40M19 24l12 39-15-8-8 13-8-40"/><circle r="32"/><circle r="27"/><circle r="23" stroke-dasharray="1 4"/><path d="m0-16 5 11 13 2-10 9 2 13L0 12l-10 7 2-13-10-9 13-2Z"/></g>',
     text: [
-      'Clear rounds in ',
+      'Clear levels in ',
       bookInk('blue', 'PLÖNK'),
-      ' to earn seals.\nSeals buy Peg Packs in the ',
+      ' for seals.\nBuy Peg Packs in the ',
       bookInk('red', 'Shoppe'),
       '.',
     ],

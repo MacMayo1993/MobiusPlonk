@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { propOneFigure } from './propOne.ts';
+import { PROP_ONE_VIEWBOX, propOneFigure } from './propOne.ts';
 
 const count = (svg: string, needle: string) => svg.split(needle).length - 1;
 
@@ -13,6 +13,16 @@ describe('Prop. I figure across a level', () => {
     for (const svg of [one!, two!, three!]) expect(count(svg, 'prop-one-draw')).toBe(1);
     expect(two).toMatch(/stroke="#326c90"[^>]*prop-one-draw/);
     expect(three).toMatch(/<path[^>]*fill="none"[^>]*prop-one-draw/);
+  });
+
+  it.each([1, 2, 3])('centres the visible compass circles in stage %i', (stage) => {
+    const [left, top, width, height] = PROP_ONE_VIEWBOX.split(' ').map(Number);
+    const circles = [
+      ...propOneFigure(stage).matchAll(/<circle cx="([0-9.]+)" cy="([0-9.]+)" r="60"/g),
+    ];
+    const xs = circles.map((match) => Number(match[1]));
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBe(left! + width! / 2);
+    for (const circle of circles) expect(Number(circle[2])).toBe(top! + height! / 2);
   });
 
   it('clamps rounds outside 1 to 3', () => {

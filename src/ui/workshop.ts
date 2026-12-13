@@ -227,10 +227,10 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   );
   const titleLine = el('div', 'leaf-line');
   const cash = el('strong', 'leaf-cash');
-  titleLine.append(el('h1', '', 'Avante Garde Carde Shöppe'), cash);
   const round = el('p', 'leaf-round');
+  titleLine.append(round, cash);
   const brief = el('p', 'leaf-brief');
-  head.append(imprint, titleLine, round, brief);
+  head.append(imprint, el('h1', '', 'Avante Garde Carde Shöppe'), titleLine, brief);
 
   function shelf(title: string) {
     const section = el('section', 'leaf-shelf');
@@ -254,7 +254,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     renderOffers();
   });
   shop.note.before(more);
-  const delivery = button('Trade free pack for Mint part', 'leaf-button', handlers.onDelivery);
+  const delivery = button('Trade pack for Mint peg', 'leaf-button', handlers.onDelivery);
   const oddsButton = button('Odds', 'leaf-odds', () => {
     const body = el('div', 'modal-body pack-chances');
     body.append(
@@ -400,9 +400,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     reveal.dataset.pack = kind;
     revealPlate.textContent = tutorialLettering(`Plate ${PLATE_NUMERAL[kind]}`);
     revealTitle.textContent = tutorialLettering(paid ? paid.name : 'Peg Pack');
-    revealNote.textContent = paid
-      ? 'Tap a card to read it, then keep one.'
-      : 'Keep one peg free: you place it next.';
+    revealNote.textContent = paid ? 'Choose one card.' : 'Choose a free peg to place.';
     skip.textContent = paid ? 'Skip pack' : 'Close';
     const cards = paid ? paid.cards : model.draft;
     revealCards.replaceChildren(
@@ -511,11 +509,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       brief.textContent = next.brief;
       cash.textContent = money(next.cash);
       cash.setAttribute('aria-label', 'Cash ' + money(next.cash));
-      packs.note.textContent = deliveryAvailable
-        ? 'Keep 1 of 3'
-        : next.draftTaken
-          ? 'Keep 1 of 3 · Free pack claimed'
-          : 'Keep 1 of 3 · One free Peg Pack';
+      packs.note.textContent = next.draftTaken ? 'Free pack claimed' : 'Keep 1 of 3';
       shop.note.textContent = [
         `Gallery ${next.ownedCards}/${next.gallerySlots}`,
         next.risingPrices ? `Prices rise ${money(ECONOMY.shelfMarkupPerPurchase)} per buy` : '',

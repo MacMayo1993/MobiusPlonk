@@ -135,7 +135,7 @@ export function hazardSwatch(hazard: HazardId): string {
 
 export function roundTitle(round: number, seed: number): string {
   const info = roundInfo(round, seed);
-  return info.endless ? info.name : `Round ${round} · ${info.name}`;
+  return info.endless ? info.name : `Level ${round} · ${info.name}`;
 }
 
 export function relicChips(relics: readonly RelicId[]): RelicChip[] {
@@ -153,6 +153,28 @@ export function activeCatcherRule(run: RunState) {
     run.hazards.map((h) => h.hazard),
   );
   return rule && CATCHER_RULES[rule];
+}
+
+/** The opening plate prints the final target once, with only the rule that affects play. */
+export function roundIntroModel(run: RunState) {
+  const info = roundInfo(run.round, run.seed);
+  const visitor = visitorFor(run.seed, run.round);
+  const boss = info.boss && BOSSES[info.boss];
+  const title = visitor ? VISITORS[visitor].name : (boss?.name ?? info.name);
+  const level = info.endless ? `Endless ${run.round - ROUNDS.length}` : `Level ${run.round}`;
+  let detail = '';
+  if (info.rule === 'parityAudit') detail = 'Cross a rail for full pay.';
+  else if (boss) detail = activeCatcherRule(run)?.label ?? boss.label;
+  else if (info.rule) detail = info.brief;
+  return {
+    label: boss ? `${level} · Boss` : level === title ? '' : level,
+    title,
+    detail,
+    round: run.stage ?? 1,
+    target: stageQuota(info.quota, run.round, run.stage, run.extraSockets),
+    drops: run.dropsLeft,
+    objective: isHardClosing(run) ? `Light ${HARD_CLOSING_COLUMNS} columns, either end` : null,
+  };
 }
 
 /**
@@ -670,10 +692,10 @@ export function workshopModel(
     ownedCards: run.relics.length,
     gallerySlots: galleryCapacity(run.cardStamps),
     heading: visitor
-      ? `Round ${w.nextRound} · ${VISITORS[visitor].name}`
+      ? `Level ${w.nextRound} · ${VISITORS[visitor].name}`
       : next.endless
         ? next.name
-        : `Level ${w.nextRound} - ${next.name}${run.hardClosing && w.nextRound === ROUNDS.length ? ' · Hard Closing' : ''}`,
+        : `Level ${w.nextRound} · ${next.name}${run.hardClosing && w.nextRound === ROUNDS.length ? ' · Hard Closing' : ''}`,
     brief: ([1, 2, 3] as const)
       .map(
         (stage) =>
@@ -738,7 +760,7 @@ export function endModel(run: RunState): EndModel {
   const stats: StatRow[] = [
     { label: 'Total score', value: score(run.stats.totalScore) },
     { label: 'Best drop', value: score(run.stats.bestDrop) },
-    { label: 'Rounds cleared', value: String(run.roundsCleared) },
+    { label: 'Levels cleared', value: String(run.roundsCleared) },
     { label: 'Seam crossings', value: String(run.stats.crossings) },
     { label: 'Parts installed', value: String(run.stats.partsInstalled) },
     { label: 'Cash earned', value: money(run.stats.cashEarned) },
@@ -754,7 +776,7 @@ export function endModel(run: RunState): EndModel {
       canEndless: true,
     };
   }
-  const round = info.endless ? `Endless ${run.round - ROUNDS.length}` : `Round ${run.round}`;
+  const round = info.endless ? `Endless ${run.round - ROUNDS.length}` : `Level ${run.round}`;
   const quota = stageQuota(info.quota, run.round, run.stage, run.extraSockets);
   const shortfall = quota - run.roundScore;
   stats.push({ label: 'Final quota', value: `${score(run.roundScore)} / ${score(quota)}` });
@@ -783,12 +805,12 @@ export function recordRows(records: Records, fresh: readonly string[] = []): Sta
       ? '—'
       : records.bestRound > ROUNDS.length
         ? `Endless ${records.bestRound - ROUNDS.length}`
-        : `Round ${records.bestRound}`;
+        : `Level ${records.bestRound}`;
   return [
     { label: 'Runs started', value: String(records.contracts) },
     { label: 'Runs won', value: String(records.wins) },
     { label: 'Best drop', value: score(records.bestDrop), fresh: fresh.includes('bestDrop') },
-    { label: 'Furthest round', value: round, fresh: fresh.includes('bestRound') },
+    { label: 'Furthest level', value: round, fresh: fresh.includes('bestRound') },
     {
       label: 'Best run total',
       value: score(records.bestTotal),

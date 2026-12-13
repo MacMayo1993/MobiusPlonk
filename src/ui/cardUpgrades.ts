@@ -27,6 +27,7 @@ export function mintPegUpgrades(
   const wallet = el('p', 'forge-wallet');
   const art = el('div', 'forge-art');
   const grade = el('strong');
+  const details = el('details', 'end-breakdown');
   const base = el('p', 'item-description');
   const preview = el('p', 'item-description');
   const cap = el('p', 'item-description');
@@ -35,7 +36,7 @@ export function mintPegUpgrades(
   const money = (n: number) => `${n.toLocaleString('en-US')} brass`;
   let selected: UpgradeChoice | undefined;
   const updateFunds = (funds: number) => {
-    wallet.textContent = `${money(funds)} available`;
+    wallet.textContent = money(funds);
     const price = selected && BRASS_COSTS[selected.rank];
     purchase.disabled = price === undefined || funds < price;
   };
@@ -56,11 +57,13 @@ export function mintPegUpgrades(
     updateFunds(funds);
     if (!selected) {
       grade.textContent = 'Install a peg to upgrade it.';
+      details.hidden = true;
       art.replaceChildren();
       base.textContent = preview.textContent = cap.textContent = '';
       purchase.hidden = true;
       return;
     }
+    details.hidden = false;
     purchase.hidden = false;
     const { ability, rank } = selected;
     const [step, finish] = upgradeText(ability, rank);
@@ -68,7 +71,7 @@ export function mintPegUpgrades(
     grade.textContent = rank === PLONK_RANK ? 'PLONKed' : rank === 0 ? 'Base peg' : `Level ${rank}`;
     base.textContent = ABILITIES[ability].summary;
     preview.hidden = !step;
-    preview.textContent = step ? `Next upgrade · ${step}` : '';
+    preview.textContent = step ? `Next · ${step}` : '';
     cap.textContent = 'PLONK · ' + finish;
     const price = BRASS_COSTS[rank];
     purchase.textContent =
@@ -80,7 +83,8 @@ export function mintPegUpgrades(
     status.textContent = '';
     draw();
   };
-  body.append(wallet, select, art, grade, base, preview, cap, purchase, status);
+  details.append(el('summary', '', 'Peg effects'), base, cap);
+  body.append(wallet, select, art, grade, preview, purchase, status, details);
   draw();
   return { body, updateFunds };
 }

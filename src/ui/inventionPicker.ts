@@ -48,15 +48,15 @@ export function chooseInvention(
       'p',
       '',
       delivery
-        ? 'Choose a Mint peg to trade for the free pack. The trade also commits earlier workshop purchases.'
-        : 'Choose one Mint peg to bring alongside the stock Mint Peg and Furnace.',
+        ? 'Trade the free pack for a Mint peg. This locks in earlier purchases.'
+        : 'Add one to your Mint Peg and Furnace.',
     ),
   );
   if (!options.length)
     browse.append(el('p', '', 'There are no unused Mint inventions to choose from.'));
 
   return new Promise((resolve) => {
-    const cancel = button(delivery ? 'Keep free pack' : 'Start with starter pegs', 'btn', () =>
+    const cancel = button(delivery ? 'Keep free pack' : 'Keep starter pegs', 'btn', () =>
       finish(delivery ? undefined : null),
     );
     let previewVisit = 0;
@@ -159,7 +159,7 @@ export function chooseInvention(
       place.focus({ preventScroll: true });
     }
     const modal = host.open({
-      title: delivery ? 'Mint delivery' : 'Choose an opening invention',
+      title: delivery ? 'Mint delivery' : 'Choose a Mint peg',
       body,
       onClose: () => {
         closePreview();

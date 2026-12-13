@@ -20,6 +20,7 @@ import {
   type RelicId,
 } from '../core/index.ts';
 import { bookMargin } from './bookMargin.ts';
+import { guideCompass } from './propOne.ts';
 import { button, el } from './dom.ts';
 import { bookInk, narrate, printBookText, tutorialLettering, type BookText } from './narration.ts';
 import { itemArt, type WorkshopItem } from './workshopArt.ts';
@@ -614,22 +615,10 @@ export function tutorialBody(
   const indexLeaf = el('div', 'tut-index-leaf');
   const indexHero = el('header', 'tut-index-hero');
   const indexTitle = el('h1', 'tut-index-title');
-  indexTitle.append(
-    el('span', 'tut-index-kicker', tutorialLettering('Euclid’s Elements of PLÖNK Geometry')),
-    el('span', 'tut-index-main', tutorialLettering('Index & Field Guide')),
-  );
-  const indexCompass = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  indexCompass.setAttribute('viewBox', '0 0 210 108');
-  indexCompass.setAttribute('class', 'guide-compass tut-index-compass');
-  indexCompass.setAttribute('aria-hidden', 'true');
-  indexCompass.innerHTML =
-    '<g fill="none" stroke="currentColor"><circle cx="80" cy="54" r="46"/><circle cx="126" cy="54" r="46"/><path d="M11 54h188M103 4v99" stroke-dasharray="2 4" opacity=".5"/><path d="m80 54 23-39.84L126 54Z" stroke-width="1.7"/></g><g fill="currentColor"><circle cx="80" cy="54" r="2"/><circle cx="126" cy="54" r="2"/><circle cx="103" cy="14.16" r="2"/></g>';
-  const indexIntro = el(
-    'p',
-    'tut-index-intro',
-    'Select any Book or Plate below to open its living demonstration on the board.',
-  );
-  indexHero.append(indexTitle, indexCompass, indexIntro);
+  indexTitle.append(el('span', 'tut-index-main', tutorialLettering('Field Guide')));
+  const indexCompass = guideCompass();
+  indexCompass.classList.add('tut-index-compass');
+  indexHero.append(indexTitle, indexCompass);
 
   const indexGrid = el('div', 'tut-index-grid');
   for (const chapter of CHAPTERS) {
@@ -639,10 +628,7 @@ export function tutorialBody(
     if (chapterPages.length === 0) continue;
     const section = el('section', 'tut-index-section');
     const secHead = button('', 'tut-index-chapter', () => turn(chapterPages[0]!.pageIndex));
-    secHead.append(
-      el('span', 'tut-index-chapter-label', tutorialLettering(chapter.label)),
-      el('span', 'tut-index-chapter-sub', chapter.running.replace(/^Ch\.\s*[IVX]+\s*·\s*/, '')),
-    );
+    secHead.append(el('span', 'tut-index-chapter-label', tutorialLettering(chapter.label)));
     const list = el('ol', 'tut-index-list');
     for (const { page, pageIndex } of chapterPages) {
       const li = el('li');
@@ -728,13 +714,7 @@ export function tutorialBody(
   const hazardLegend = el('div', 'tut-hazard-legend');
   const margins = pages.map(() => bookMargin());
   // Each plate opens like the first page of Book I: blackletter title, book and plate lines.
-  const opener = el('header', 'book-opener');
-  opener.setAttribute('aria-hidden', 'true');
-  const openerTitle = el('span', 'book-opener-title');
-  const openerBook = el('span', 'book-opener-book');
-  const openerProp = el('span', 'book-opener-prop');
-  opener.append(openerTitle, openerBook, openerProp);
-  rightLeaf.append(folioHead, opener, heading, copy, actionBox, hazardLegend);
+  rightLeaf.append(folioHead, heading, copy, actionBox, hazardLegend);
 
   const actions = el('nav', 'run-guide-actions tut-book-actions');
   actions.setAttribute('aria-label', 'Field Guide navigation');
@@ -917,12 +897,6 @@ export function tutorialBody(
     folioHead.textContent = `III · ${index + 1}`;
     folioHead.setAttribute('aria-label', `Book three, page ${index + 1}`);
 
-    const chapterNumber = chapter.label.split(' · ')[0]!;
-    openerTitle.textContent = chapter.running.replace(/^Ch\.\s*[IVX]+\s*·\s*/, '') + '.';
-    openerBook.textContent = tutorialLettering(`Book III. Chapter ${chapterNumber}.`);
-    openerProp.textContent = tutorialLettering(
-      `${page.plate}. ${page.chapter === 'house' ? 'Theorem' : 'Problem'}.`,
-    );
     printBookText(heading, page.heading);
     narrate(copy, page.text);
     actionKicker.textContent = tutorialLettering(page.actionLabel);
