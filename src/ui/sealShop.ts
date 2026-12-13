@@ -128,6 +128,9 @@ export function sealShop(
   );
 
   const jumpTo = (target: HTMLElement): void => {
+    // Keep the next Tab in the section we just scrolled to, even if all its buttons are disabled.
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
     target.scrollIntoView({
       behavior: document.documentElement.dataset.motion === 'reduced' ? 'instant' : 'smooth',
       block: 'start',
@@ -505,6 +508,9 @@ export function sealShop(
   }
 
   function update() {
+    const active = document.activeElement;
+    const section = active?.closest<HTMLElement>('.shop-book-section');
+    const wasOpen = !packView.hidden;
     const s = state();
     wallet.textContent = s.seals === 1 ? '1 seal' : `${s.seals.toLocaleString('en-US')} seals`;
     packCard.disabled = s.seals < SEAL_SHOP.packPrice || s.pendingPack !== null;
@@ -512,6 +518,20 @@ export function sealShop(
     paintLoadout(s);
     paintPack(s.pendingPack);
     for (const draw of paintPatronage) draw();
+    const isOpen = !packView.hidden;
+    if (wasOpen !== isOpen && body.isConnected) {
+      if (isOpen) packGrid.querySelector('button')?.focus();
+      else if (packCard.disabled) jumpTo(packSection);
+      else packCard.focus();
+    } else if (
+      section &&
+      body.contains(section) &&
+      (active?.matches(':disabled') || !active?.isConnected)
+    ) {
+      // An anchor, finish or upgrade can remove or disable its own purchase button.
+      section.tabIndex = -1;
+      section.focus({ preventScroll: true });
+    }
   }
   update();
   return { body, update };

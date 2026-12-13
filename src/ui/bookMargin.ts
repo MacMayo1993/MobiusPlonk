@@ -43,10 +43,6 @@ export function bookMargin(): HTMLDetailsElement {
   paper.onlostpointercapture = () => {
     drawing = null;
   };
-  // Space in a note belongs to the writer, including during the practice drop.
-  note.onkeydown = (event) => {
-    if (event.key === ' ') event.stopPropagation();
-  };
   margin.append(toggle, paper, undo, note);
   return margin;
 }

@@ -276,12 +276,29 @@ export function mountMint(handlers: MintHandlers): MintView {
     button('Upgrade pegs', 'btn btn-wide', handlers.onCardUpgrades),
     upgradeList,
   );
-  bottom.append(drawer, rack, actions);
+  bottom.append(rack, actions, drawer);
+
+  drawer.addEventListener('keydown', (event) => {
+    // On short screens the open drawer covers its trigger. Close before tabbing back to it.
+    if (
+      event.key === 'Escape' ||
+      (event.key === 'Tab' && event.shiftKey && event.target === close)
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      setDrawer(false);
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.stopPropagation();
+    }
+  });
 
   function setDrawer(open: boolean): void {
+    const restore = drawer.contains(document.activeElement);
     drawer.hidden = !open;
     upgradesToggle.setAttribute('aria-expanded', String(open));
     upgradesToggle.classList.toggle('is-open', open);
+    if (open) close.focus({ preventScroll: true });
+    else if (restore) upgradesToggle.focus({ preventScroll: true });
   }
 
   // Upgrade rows, built once.
@@ -343,7 +360,9 @@ export function mountMint(handlers: MintHandlers): MintView {
       pricedPair = to < 0 ? null : { from, to };
     }
     const quote = pricedPair && model?.slots[pricedPair.from]?.mergeOffer;
+    const focused = document.activeElement === mergeBest;
     mergeBest.disabled = !quote?.affordable;
+    if (focused && mergeBest.disabled) upgradesToggle.focus();
     mergeBest.classList.toggle('is-ready', !!quote?.affordable);
     mergeDetail.replaceChildren(quote ? priceTag(quote.price) : '—');
     mergeBest.title = quote
@@ -465,8 +484,13 @@ export function mountMint(handlers: MintHandlers): MintView {
   };
 
   const offerState = (node: HTMLButtonElement, offer: string): void => {
+    const focused = document.activeElement === node;
     node.disabled = offer !== 'buy';
     node.dataset.offer = offer;
+    if (focused && node.disabled) {
+      if (drawer.contains(node)) close.focus();
+      else upgradesToggle.focus();
+    }
   };
 
   let nextCooldownPaint = 0;

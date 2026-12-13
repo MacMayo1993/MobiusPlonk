@@ -390,12 +390,27 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   reveal.append(revealHead, revealCards, skip);
 
   function renderReveal(): void {
+    const wasOpen = !reveal.hidden;
+    const previousKind = reveal.dataset.pack;
+    const focusedCard = Array.from(revealCards.children).findIndex(
+      (card) => card === document.activeElement,
+    );
     const paid = model.openPack;
     const showPeg = !paid && pegOpen && !model.draftTaken;
     if (!showPeg) pegOpen = false;
     reveal.hidden = !paid && !showPeg;
     panel.classList.toggle('is-revealing', !reveal.hidden);
-    if (reveal.hidden) return;
+    if (reveal.hidden) {
+      if (wasOpen && !modals.isOpen()) {
+        const tile = packs.row.querySelector<HTMLButtonElement>(`.pack-${previousKind}:enabled`);
+        (
+          tile ??
+          packs.row.querySelector<HTMLButtonElement>('button:enabled') ??
+          oddsButton
+        ).focus();
+      }
+      return;
+    }
     const kind: PackKind = paid ? paid.kind : 'peg';
     reveal.dataset.pack = kind;
     revealPlate.textContent = tutorialLettering(`Plate ${PLATE_NUMERAL[kind]}`);
@@ -415,9 +430,16 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
         return tile;
       }),
     );
+    if (!modals.isOpen() && (!wasOpen || focusedCard >= 0)) {
+      const buttons = revealCards.querySelectorAll('button');
+      (buttons[focusedCard] ?? buttons[0] ?? skip).focus();
+    }
   }
 
   function renderOffers() {
+    const active = document.activeElement;
+    const shelf = [packs.row, shop.row].find((row) => row.contains(active));
+    const slot = shelf ? Array.from(shelf.children).findIndex((item) => item === active) : -1;
     packs.row.replaceChildren(...model.packs.map(packTile));
     const pages = Math.ceil(model.shop.length / ECONOMY.shopSlots);
     salePage = Math.min(salePage, Math.max(0, pages - 1));
@@ -430,6 +452,14 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     more.hidden = pages <= 1;
     more.textContent = `Shelf ${salePage + 1}/${pages} ›`;
     renderReveal();
+    if (shelf && reveal.hidden && !modals.isOpen()) {
+      const tile = shelf.children[slot];
+      const replacement =
+        tile instanceof HTMLButtonElement && !tile.disabled
+          ? tile
+          : shelf.querySelector<HTMLButtonElement>('button:enabled');
+      (replacement ?? oddsButton).focus();
+    }
   }
 
   const actions = el('nav', 'leaf-actions');

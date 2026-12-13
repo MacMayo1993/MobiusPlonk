@@ -3880,6 +3880,12 @@ function main(): void {
   window.addEventListener('pointerdown', () => sound.unlock(), { once: true });
   window.addEventListener('keydown', (event) => {
     sound.unlock();
+    // Leave editing, disclosure toggles and shortcuts already handled by a control alone.
+    if (
+      event.defaultPrevented ||
+      (event.target instanceof Element && event.target.closest('textarea, summary'))
+    )
+      return;
     if (mode === 'menu' && !modals.isOpen()) {
       if (guide) {
         if (practice && event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {
