@@ -7,7 +7,7 @@ import { createSeamLens } from './fx/seamLens.ts';
 import { crystalCharge, PEG_FINISH } from './pegFinish.ts';
 
 it('lights the rim at the exact threshold and steps back down after losses', () => {
-  const scores = [500, 2500, 10000, 50000, 100000];
+  const scores = [500, 2000, 10000, 50000, 100000];
   expect(scores.map(lightTier)).toEqual([1, 2, 3, 4, 5]);
   expect(scores.map((x) => lightTier(x - 1))).toEqual([0, 1, 2, 3, 4]);
   expect(lightTier(-3)).toBe(0);
@@ -101,6 +101,31 @@ it('projects offset rail mouths separately in the final pass and drops both on r
   prefs.flashes = false;
   pulse();
   expect([departure.w, arrival.w]).toEqual([0, 0]);
+  pass.dispose();
+});
+
+it('tracks the Magritte twin and drops the lens when the twin disappears or motion is reduced', () => {
+  const prefs = { reducedMotion: false, flashes: true, popups: false };
+  const pass = new OutputPass();
+  const lens = createSeamLens(pass, prefs);
+  const camera = new THREE.OrthographicCamera(-2, 2, 2, -2, 0.1, 10);
+  const viewport = new THREE.Vector2(400, 400);
+  const twin = pass.uniforms.magritte!.value as THREE.Vector4;
+  let position: THREE.Vector3 | null = new THREE.Vector3(1, 0, -1);
+  lens.followTwin(() => position, 1);
+  lens.update(camera, viewport, 0.02);
+  expect(twin.x).toBe(0.75);
+  expect(twin.w).toBeLessThan(0);
+  position.x = -1;
+  lens.update(camera, viewport, 0.02);
+  expect(twin.x).toBe(0.25);
+  position = null;
+  lens.update(camera, viewport, 0.02);
+  expect(twin.w).toBe(0);
+  lens.followTwin(() => new THREE.Vector3(), 0);
+  prefs.reducedMotion = true;
+  lens.update(camera, viewport, 0.02);
+  expect(twin.w).toBe(0);
   pass.dispose();
 });
 

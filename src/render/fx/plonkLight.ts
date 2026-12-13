@@ -7,7 +7,7 @@ export function lightTier(points: number): number {
   if (points >= 100_000) return 5;
   if (points >= 50_000) return 4;
   if (points >= 10_000) return 3;
-  if (points >= 2_500) return 2;
+  if (points >= 2_000) return 2;
   return points >= 500 ? 1 : 0;
 }
 
@@ -73,25 +73,27 @@ export function createPlonkLight(prefs: Prefs) {
         float alpha = (gloss+0.14*stripe)*(1.-smoothstep(0.73,0.91,edge));
         vec3 colour = vec3(1.5,1.4,1.1);
         if (tier > 0.5) {
-          float rim = 1. - smoothstep(0.025,0.115,abs(edge-1.04));
+          float rim = 1. - smoothstep(0.048,0.17,abs(edge-1.14));
           if(rim>alpha) {
-            colour = mix(ink*2.,vec3(1.7),0.32);
+            colour = mix(ink*ink*3.,vec3(1.65),0.21*rim);
             alpha = rim*0.96;
           }
-          if (tier>1.5 && d>1.13) {
+          if (tier>2.5 && d>1.13) {
             float a = atan(p.y,p.x);
             float t = clock + angle*0.23;
-            // Five small gilt lozenges with a hot centre, even over pale glass.
-            float ray = abs(fract((5.*a-3.*t)/6.283185+0.5)-0.5);
-            float tip = ray*13. + 5.5*abs(d-1.38-0.085*sin(4.*a+t));
-            colour=mix(vec3(1.45,0.79,0.14),vec3(0.83,0.30,0.012),smoothstep(0.12,0.68,tip));
-            alpha=1.-smoothstep(0.60,1.04,tip);
+            // Taper the rays toward the adjacent pegs and keep the die face clear.
+            float spoke = max(0., cos(10.*a - 2.*t));
+            float ray = pow(spoke, 5.) * (1.-smoothstep(1.22,1.86,d));
+            ray *= smoothstep(1.13,1.27,d);
+            if (ray > alpha) {
+              colour = mix(ink,vec3(1.8,1.05,0.28),0.75);
+              alpha = ray;
+            }
             if (tier>3.5) {
-              float ring = 1.-smoothstep(0.012,0.17,abs(d-1.39-0.052*cos(9.*a-4.*t)));
-              if(ring>alpha) {
-                colour=mix(ink,vec3(1.25,0.46,0.06),0.24);
-                alpha=0.80*ring;
-              }
+              float ring = 1.-smoothstep(0.03,0.18,abs(d-1.39-0.052*cos(9.*a-4.*t)));
+              vec3 prism = 0.8 + 0.74*cos(2.*a-t+vec3(0.,2.094,4.189));
+              colour = mix(colour,prism,ring);
+              alpha = max(alpha,0.94*ring);
             }
             if (tier>4.5) {
               float orbit = t*2.6;
@@ -114,10 +116,16 @@ export function createPlonkLight(prefs: Prefs) {
           colour = mix(colour, hot + pow(glint,8.) * 0.42, metal);
           alpha = max(alpha, metal);
         }
-        if (finish.w>0.) {
-          float wave = 1. - smoothstep(0.,0.32,abs(d-1.92+0.92*finish.w));
-          colour = mix(colour,vec3(1.5,0.38,2.0),wave);
-          alpha = max(alpha,wave*finish.w);
+        if (finish.w>0. && d>1.) {
+          // Opposing arcs wind inward with the surviving chip, meeting on its violet rim.
+          float left = finish.w;
+          float phase = atan(p.y,p.x) + 5.*left + 2.6*(d-1.);
+          float arm = cos(phase);
+          float band = 1.-smoothstep(0.04,0.23,abs(d-1.08-0.69*left));
+          float glow = band * smoothstep(0.,0.22,left) * (0.25+0.75*abs(arm));
+          vec3 pair = mix(vec3(0.06,0.45,2.),vec3(2.,0.13,0.05),smoothstep(-0.2,0.2,arm));
+          colour = mix(colour,mix(vec3(1.3,0.26,2.),pair,smoothstep(0.18,0.6,left)),glow);
+          alpha = max(alpha,glow);
         }
         if(alpha < 0.015) discard;
         gl_FragColor=vec4(colour,alpha);

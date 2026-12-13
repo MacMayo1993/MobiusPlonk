@@ -109,7 +109,6 @@ export function createDirector(options: DirectorOptions): Director {
   const pegs = buildPegs(cabinet);
   const lastContactPeg = new Map<number, number>();
   const lastBinLanding = new Map<number, { readonly row: BinRow; readonly bin: number }>();
-  const lastCrossAt = new Map<number, THREE.Vector3>();
   const windows: SlowWindow[] = [];
   let bandRides = 0;
   const trace = createScoreTrace();
@@ -559,7 +558,6 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'cross':
-        lastCrossAt.set(event.discId, railPoint(other(event.from), event.y));
         cross(event);
         break;
       case 'gateFlip': {
@@ -574,6 +572,35 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'split': {
+        if (event.sourceRelic === 'savantGalton') {
+          view.flashPeg(event.pegId, 1.4, 0xffd26a);
+          options.vitrine.showGaltonFork(view.pegPosition(event.pegId), prefs.reducedMotion);
+          break;
+        }
+        if (event.sourceRelic === 'savantMagritte') {
+          const twin = options.trackOf(event.twinId);
+          if (twin?.xs.length) {
+            const at = frame.toWorld(twin.xs[0]!, twin.ys[0]!, DISC_Z);
+            options.vitrine.showMagritteTwin(at, prefs.reducedMotion);
+            if (!calm) popups.word(at, RELICS.savantMagritte.callout, 'popup-cross');
+          }
+          if (!calm) options.seam.followTwin(() => discs.positionOf(event.twinId), event.twinFace);
+          break;
+        }
+        if (event.sourceRelic === 'wishbone') {
+          view.flashPeg(event.pegId, 1.6, 0xffd882);
+          if (!calm && !prefs.reducedMotion && prefs.flashes) {
+            const origin = view.pegPosition(event.pegId).clone().setZ(0.2);
+            const twin = options.trackOf(event.twinId);
+            if (twin?.xs.length) {
+              const tip = frame.toWorld(twin.xs[0]!, twin.ys[0]!, 0.2);
+              const opposite = origin.clone().multiplyScalar(2).sub(tip);
+              particles.streak(origin, tip, FACE_GLOW[event.twinFace], 10);
+              particles.streak(origin, opposite, FACE_GLOW[flip(event.twinFace)], 10);
+            }
+          }
+          break;
+        }
         view.flashPeg(event.pegId, 1.6);
         sparks(view.pegPosition(event.pegId).clone().setZ(0.2), PART_COLORS.splitterPrism, 28, 2.2);
         if (!calm) rig.shake(0.15);
@@ -677,15 +704,7 @@ export function createDirector(options: DirectorOptions): Director {
           if (!calm) popups.word(toPos.clone(), RELICS.savantEscher.callout, 'popup-cross');
           break;
         }
-        if (event.relic === 'savantMagritte') {
-          const at =
-            lastCrossAt.get(event.discId)?.clone() ??
-            discs.positionOf(event.discId)?.clone() ??
-            frame.toWorld(cabinet.width / 2, cabinet.height / 2);
-          options.vitrine.showMagritteTwin(at, prefs.reducedMotion);
-          if (!calm) popups.word(at.clone(), RELICS.savantMagritte.callout, 'popup-cross');
-          break;
-        }
+        if (event.relic === 'savantMagritte') break;
         if (event.relic === 'savantMobius') {
           const centre = frame.toWorld(cabinet.width / 2, cabinet.height / 2, 0.04);
           options.vitrine.showMobiusLoop(centre, frame.worldWidth, prefs.reducedMotion);
@@ -696,7 +715,7 @@ export function createDirector(options: DirectorOptions): Director {
           break;
         }
         if (event.relic === 'savantGalton') {
-          if (event.ops.length > 0) {
+          if (event.audit?.galtonClosing) {
             const centerSlots = [
               view.binPosition('bottom', 2).clone(),
               view.binPosition('bottom', 3).clone(),
@@ -713,24 +732,16 @@ export function createDirector(options: DirectorOptions): Director {
               popups.word(mid.clone(), RELICS.savantGalton.callout, 'popup-cross');
               popups.score(mid, event.ops, event.cash, true);
             }
-          } else {
-            const hitId = lastContactPeg.get(event.discId);
-            const at =
-              hitId !== undefined
-                ? view.pegPosition(hitId).clone()
-                : (discs.positionOf(event.discId)?.clone() ??
-                  frame.toWorld(cabinet.width / 2, cabinet.launchY));
-            options.vitrine.showGaltonFork(at, prefs.reducedMotion);
           }
           break;
         }
         if (event.fusion) {
           const birth = event.fusion;
           const pos = frame.toWorld(birth.x, birth.y, DISC_Z);
-          if (!prefs.reducedMotion) {
+          if (!prefs.reducedMotion && prefs.flashes) {
             drawPath(event.discId, event.tick - 32, event.tick, FACE_GLOW[birth.face], 0.09);
             drawPath(birth.otherId, event.tick - 32, event.tick, FACE_GLOW[flip(birth.face)], 0.09);
-            particles.ring(pos, zAxis, FUSION_LIGHT, 0.36);
+            if (calm) particles.ring(pos, zAxis, FUSION_LIGHT, 0.36);
           }
           popups.word(pos, 'Purple PLÖNK', 'popup-part', '#b87cff');
         } else if (
@@ -875,7 +886,6 @@ export function createDirector(options: DirectorOptions): Director {
       options.vitrine.clearMiroWeb();
       lastContactPeg.clear();
       lastBinLanding.clear();
-      lastCrossAt.clear();
       bandRides = 0;
       trace.clear();
     },
@@ -886,7 +896,6 @@ export function createDirector(options: DirectorOptions): Director {
       options.vitrine.clearMiroWeb();
       lastContactPeg.clear();
       lastBinLanding.clear();
-      lastCrossAt.clear();
       windows.length = 0;
       bandRides = 0;
       trace.clear();

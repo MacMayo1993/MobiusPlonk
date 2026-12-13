@@ -23,6 +23,8 @@ function scoreReplay(drop: DropResult, launch = 0) {
   });
   // Only the score tab needs DOM nodes in this headless view.
   class NodeStub {
+    ownerDocument = { defaultView: { Element: NodeStub } };
+    parentNode = null;
     style = {};
     dataset = {};
     hidden = false;
@@ -105,6 +107,33 @@ it('keeps a genuine five-digit red factor separate from both point totals', () =
   expect(tag.element.dataset.tier).toBe('5');
 });
 
+it('crowns only the Kingmaker recipient at settlement and clears it on reset or expiry', () => {
+  const drop = simulateDrop({
+    cabinet: STARTER_CABINET,
+    seed: 2,
+    x: 132,
+    crit: true,
+    placements: new Map(),
+    relics: ['kingmaker'],
+  });
+  const { at, view } = scoreReplay(drop);
+  const crown = view.root.getObjectByName('Kingmaker crown')!;
+  at(drop.ticks - 1);
+  expect(crown.visible).toBe(false);
+  at(drop.ticks);
+  expect(crown.visible).toBe(true);
+  expect(crown.position.x).toBe(view.positionOf(0)!.x);
+  expect(crown.position.x).not.toBe(view.positionOf(1)!.x);
+  view.update(0.41);
+  expect(crown.visible).toBe(false);
+  const reward = drop.ledger.find((e) => e.kind === 'relic' && e.relic === 'kingmaker')!;
+  view.scoreEvent(reward);
+  view.update(0.01);
+  expect(crown.visible).toBe(true);
+  view.reset();
+  expect(crown.visible).toBe(false);
+});
+
 it('caps the airborne brushstroke and resets it across wraps, reduced motion and landings', () => {
   const frame = cabinetFrame(STARTER_CABINET);
   const radius = frame.len(drawnDiscRadius(STARTER_CABINET));
@@ -117,7 +146,7 @@ it('caps the airborne brushstroke and resets it across wraps, reduced motion and
   }
   move(100);
   const trail = view.root.children.find(
-    (o): o is THREE.Mesh => o instanceof THREE.Mesh && o.geometry.hasAttribute('color'),
+    (o): o is THREE.Mesh => o instanceof THREE.Mesh && o.name === 'PLONK trail',
   )!;
   const trailLength = () => {
     const { geometry } = trail;

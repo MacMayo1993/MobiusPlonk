@@ -524,8 +524,14 @@ function main(): void {
     },
   );
   const band = createMobiusBand(cabinet, frame, makeDisc);
-  const discs = createDiscsView(frame, makeDisc, frame.len(drawnDiscRadius(cabinet)), prefs);
   const particles = createParticles();
+  const discs = createDiscsView(
+    frame,
+    makeDisc,
+    frame.len(drawnDiscRadius(cabinet)),
+    prefs,
+    particles,
+  );
   const popups = createPopups(prefs);
   const motes = createMotes(prefs);
   const histories = new Map<number, Journey>();
@@ -1185,6 +1191,7 @@ function main(): void {
   }
   let liveJackpots: Record<number, number> = {};
   let liveLit: number[] = [];
+  let returnedByEscher: number | undefined;
   // Live jackpots and lit columns can change every tick. They never change the installed pegs.
   function syncSlabs(run: RunState | null): void {
     const memory = run?.boardMemory;
@@ -1204,7 +1211,15 @@ function main(): void {
       !run.workshop &&
       visitorFor(run.seed, run.round) === 'illusionist' &&
       encounter(run, cabinet).swapped;
-    view.setSlabs(target, lit, columns);
+    const centers =
+      playing === 'run'
+        ? liveGallery.galtonCharge()
+        : run &&
+            flags.includes('savantGalton') &&
+            launchPreview(run, cabinet).relics.includes('savantGalton')
+          ? (run.galtonCenterChips ?? 0)
+          : 0;
+    view.setSlabs(target, lit, columns, centers);
     view.setJackpots(pots, swapped);
   }
   const syncBoard = (): void => {
@@ -1618,7 +1633,13 @@ function main(): void {
       if (playing === 'run') discs.scoreEvent(event);
       const comboDepth = director.onEvent(event);
       if (playing === 'run') {
-        liveGallery.event(event, cabinet.bins.length);
+        const returned =
+          event.kind === 'bin' &&
+          returnedByEscher !== undefined &&
+          event.discId === playback.displayedId(returnedByEscher);
+        const centers = liveGallery.galtonCharge();
+        liveGallery.event(event, cabinet.bins.length, returned);
+        if (centers !== liveGallery.galtonCharge()) slabsDirty = true;
         routeCue(event);
         if (!prefs.reducedMotion) playback.holdImpact(impactSeconds(event, comboDepth));
         sound.event(event, comboDepth);
@@ -1717,8 +1738,12 @@ function main(): void {
     houseMarks.reset(before.boardMemory?.hazardStacks);
     liveJackpots = { ...before.boardMemory?.jackpots };
     liveLit = [...(before.boardMemory?.lit ?? [])];
-    liveGallery.reset(before);
-    watchKlein = launchPreview(before, cabinet).relics.includes('kleinLoop');
+    const { relics } = launchPreview(before, cabinet);
+    liveGallery.reset(before, relics);
+    // Escher's one return is recorded after the landing, even when playback pauses on impact.
+    const warp = drop.ledger.find((e) => e.kind === 'split' && e.sourceRelic === 'savantEscher');
+    returnedByEscher = warp?.kind === 'split' ? warp.discId : undefined;
+    watchKlein = relics.includes('kleinLoop');
     loopPegs.clear();
     bankSources.clear();
     temporaryBadges.clear();

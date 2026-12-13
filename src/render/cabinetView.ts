@@ -24,6 +24,7 @@ import {
   slabCount,
   PART_TABLES,
   PLONK_RANK,
+  RELICS,
   sugarChips,
   type BinRow,
   type BinSpec,
@@ -109,7 +110,12 @@ export interface CabinetView {
   setFacing(facing: ReadonlyMap<number, Facing>): void;
   /** The hazards the house planted this round. */
   setPegMemory(id: number, value: number): void;
-  setSlabs(target: number | null, lit: readonly number[], columns?: readonly number[] | null): void;
+  setSlabs(
+    target: number | null,
+    lit: readonly number[],
+    columns?: readonly number[] | null,
+    centers?: number,
+  ): void;
   holdSpring(id: number, held: boolean): void;
   setHazards(hazards: ReadonlyMap<number, HazardId>): void;
   /** Stamped pegs: a washer in the stamp's metal round each one's foot. */
@@ -195,6 +201,7 @@ interface Bin {
   readonly reflection: THREE.Mesh;
   readonly label: HTMLElement;
   lit: boolean;
+  galton: number;
   target: boolean;
   readonly tile: THREE.MeshStandardMaterial;
   readonly bevel: THREE.MeshPhysicalMaterial;
@@ -1521,6 +1528,7 @@ export function createCabinetView(
         mist: mistMat,
         label,
         lit: false,
+        galton: 0,
         target: false,
         centre: new THREE.Vector3(x, centreY, DISC_Z),
         lipY: toWorld(0, row === 'bottom' ? top : bottom).y,
@@ -1816,12 +1824,17 @@ export function createCabinetView(
       idle.add(...next);
       idleDiscs = next;
     },
-    setSlabs(target, lit, columns) {
+    setSlabs(target, lit, columns, centers = 0) {
+      const { firstSlot, lastSlot, maxClosingFactor } = RELICS.savantGalton.params;
       for (const row of ['top', 'bottom'] as const) {
         bins[row].forEach((bin, index) => {
           const slab = index + (row === 'top' ? cabinet.bins.length : 0);
           bin.target = target === slab;
           bin.lit = lit.includes(slab);
+          bin.galton =
+            index + 1 >= firstSlot && index + 1 <= lastSlot
+              ? Math.min(1, centers / maxClosingFactor)
+              : 0;
           bin.label.classList.toggle('mirror-slab', bin.target);
           bin.label.classList.toggle('house-slab', bin.lit);
           bin.label.classList.toggle('closing-column', !!columns);
@@ -2326,6 +2339,7 @@ export function createCabinetView(
           const markHex = bin.target ? 0xd8b367 : bin.lit ? 0x67b69e : 0x000000;
           const markStrength = bin.target ? 0.42 : bin.lit ? 0.24 : 0;
           _binMark.setHex(markHex).multiplyScalar(markStrength);
+          if (bin.galton) _binMark.add(_binLight.setHex(0xffb938).multiplyScalar(0.8 * bin.galton));
           _binLight.setHex(bin.light).multiplyScalar(flash * BIN_FLASH);
           bin.tile.emissive.copy(_binMark).add(_binLight).multiplyScalar(0.55);
           bin.tile.emissiveIntensity = 1;
