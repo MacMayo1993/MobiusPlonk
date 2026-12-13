@@ -27,8 +27,9 @@ export interface ModalHost {
   closeAll(): void;
 }
 
+// The first summary of a details element is a native tab stop even without tabindex.
 const FOCUSABLE =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), details > summary:first-of-type:not([tabindex]), [tabindex]:not([tabindex="-1"])';
 
 export function createModalHost(root: HTMLElement): ModalHost {
   const stack: { modal: Modal; options: ModalOptions; restore: Element | null }[] = [];
