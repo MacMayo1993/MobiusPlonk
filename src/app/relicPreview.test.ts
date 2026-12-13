@@ -1,0 +1,49 @@
+import { expect, it } from 'vitest';
+import {
+  ALL_RELIC_IDS,
+  STARTER_CABINET as cab,
+  encodeRun,
+  openPack,
+  startContract,
+  step,
+  type RunState,
+} from '../core/index.ts';
+import { previewRelic } from './relicPreview.ts';
+
+function workshop(): RunState {
+  for (let seed = 1; seed < 200; seed++) {
+    let run = startContract(seed);
+    while (run.phase === 'aiming') run = step(run, { type: 'launch', at: 500 }).state;
+    if (run.phase === 'workshop')
+      return { ...run, cash: 100, placements: [{ pegId: 8, part: 'furnace', rank: 2 }] };
+  }
+  throw Error('No Workshop fixture');
+}
+it('previews every relic without spending, mutating the board or changing the next drop', () => {
+  const run = workshop(),
+    saved = encodeRun(run);
+  for (const id of ALL_RELIC_IDS) {
+    const result = previewRelic(cab, run, id, 5)!;
+    expect(result.current.active).not.toContain(id);
+    expect(result.fitted.active).toContain(id);
+    expect(result.fitted.drop.tracks.length).toBeGreaterThan(0);
+    expect(result.current.drop.tracks.length).toBeGreaterThan(0);
+    if (id === 'lodestone') expect([...result.fitted.highlights]).toEqual([8]);
+    if (id === 'extraToken') expect(result.fitted.drops).toBeGreaterThan(result.current.drops);
+  }
+  expect(encodeRun(run)).toBe(saved);
+});
+it('keeps the open pack, gallery and undo history intact and matches the actual keep', () => {
+  const run = step(workshop(), { type: 'buyPack', pack: 'relic' }).state;
+  const saved = encodeRun(run);
+  const chosen = step(run, { type: 'pickPack', pack: 'relic', index: 0 }).state;
+  const id = chosen.relics.at(-1)!;
+  const sample = previewRelic(cab, run, id, 0)!;
+  const entered = step(chosen, { type: 'leaveWorkshop' }).state;
+  const drop = step(entered, { type: 'launch', at: sample.aim }).drop!;
+  expect(sample.fitted.drop.settlement).toEqual(drop.settlement);
+  expect(sample.fitted.drop.tracks).toEqual(drop.tracks);
+  expect(openPack(run.workshop!)).toBe('relic');
+  expect(encodeRun(run)).toBe(saved);
+  expect(previewRelic(cab, chosen, id, 0)).toBeNull();
+});

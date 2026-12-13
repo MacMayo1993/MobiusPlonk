@@ -7,7 +7,7 @@ export type PegIconId = PartId | HazardId;
 
 /**
  * Single-draw-call GPU instanced horological icon medallions mounted atop every upgraded peg and
- * hazard crown. Renders all parts and hazards into an 8×8 procedural CanvasTexture atlas
+ * hazard crown. Renders all parts and hazards into a 10×10 procedural CanvasTexture atlas
  * (128×128 px per vector emblem) with recessed dark backing + luminous ivory engraving so every
  * peg type reads at a glance over any jewel colour.
  */
@@ -23,12 +23,14 @@ export interface PegIcons {
     spinRad?: number,
     squash?: THREE.Matrix4,
     lustre?: boolean,
+    rank?: number,
+    stroke?: number,
   ): void;
   flush(): void;
   update(dt: number, still: boolean): void;
 }
 
-const GRID = 8;
+const GRID = 10;
 const CELL = 128;
 
 const ICON_ORDER: readonly PegIconId[] = [
@@ -103,7 +105,11 @@ const ICON_INDEX: Record<PegIconId, number> = Object.fromEntries(
   ICON_ORDER.map((id, index) => [id, index]),
 ) as Record<PegIconId, number>;
 
-type DrawFn = (c: CanvasRenderingContext2D) => void;
+// Bake the moving parts once. A strike changes only an instance's atlas address.
+const STROKES = 7;
+const MECHANISMS: readonly PegIconId[] = ['springCup', 'furnace', 'abacusPeg'];
+const COLLARS = ICON_ORDER.length + STROKES * MECHANISMS.length;
+type DrawFn = (c: CanvasRenderingContext2D, travel: number) => void;
 
 /** Ivory engraving, and the accent inks that say what a part does at a glance. */
 const IVORY = '#fbfdff';
@@ -231,21 +237,23 @@ const DRAWERS: Record<PegIconId, DrawFn> = {
     c.lineWidth = 3;
     text(c, '$', 46, 3);
   },
-  furnace: (c) => {
+  furnace: (c, travel) => {
+    c.shadowColor = '#ff7022';
+    c.shadowBlur = travel * 18;
     // A tall flame with a hot core.
-    tint(c, INK.heat, () => {
+    tint(c, travel > 0.55 ? '#ffda49' : INK.heat, () => {
       c.beginPath();
-      c.moveTo(0, -36);
+      c.moveTo(-travel * 9, -36 - 7 * travel);
       c.bezierCurveTo(24, -12, 30, 10, 17, 27);
       c.quadraticCurveTo(6, 37, 0, 33);
       c.quadraticCurveTo(-6, 37, -17, 27);
-      c.bezierCurveTo(-30, 10, -24, -12, 0, -36);
+      c.bezierCurveTo(-30 - 10 * travel, 10, -24, -12, -travel * 9, -36 - 7 * travel);
       c.fill();
     });
     c.beginPath();
-    c.moveTo(0, -6);
-    c.bezierCurveTo(11, 6, 12, 19, 0, 26);
-    c.bezierCurveTo(-12, 19, -11, 6, 0, -6);
+    c.moveTo(travel * 6, -6 - travel * 20);
+    c.bezierCurveTo(11 + 9 * travel, 6, 12, 19, 0, 26);
+    c.bezierCurveTo(-12, 19, -11, 6, travel * 6, -6 - travel * 20);
     c.fill();
   },
   seamMagnet: (c) => {
@@ -485,16 +493,18 @@ const DRAWERS: Record<PegIconId, DrawFn> = {
       arcArrow(c, 37, Math.PI * 0.85, Math.PI * 0.4, 10);
     });
   },
-  springCup: (c) => {
+  springCup: (c, travel) => {
     // A cup on a coiled spring, with a teal launch arrow.
     c.lineWidth = 5;
     c.beginPath();
+    const pitch = 8 - travel * 4.5;
     c.moveTo(-14, 30);
     for (let i = 0; i < 4; i++) {
-      c.lineTo(14, 26 - i * 8 - 4);
-      c.lineTo(-14, 26 - i * 8 - 8);
+      c.lineTo(14, 30 - (i + 0.5) * pitch);
+      c.lineTo(-14, 30 - (i + 1) * pitch);
     }
     c.stroke();
+    c.translate(0, 18 * travel);
     c.beginPath();
     c.moveTo(-22, -4);
     c.quadraticCurveTo(0, 12, 22, -4);
@@ -541,7 +551,7 @@ const DRAWERS: Record<PegIconId, DrawFn> = {
     });
     dot(c, -26, 26, 8);
   },
-  abacusPeg: (c) => {
+  abacusPeg: (c, travel) => {
     // An abacus: frame, three rods, beads pushed to one side.
     c.lineWidth = 5;
     c.strokeRect(-32, -26, 64, 52);
@@ -553,7 +563,9 @@ const DRAWERS: Record<PegIconId, DrawFn> = {
         [0, 1],
         [12, 2],
       ] as const) {
-        for (let i = 0; i < n; i++) dot(c, -22 + i * 11, y, 5);
+        const slide = Math.max(0, Math.min(1, travel * 1.5 - (y + 12) / 48));
+        for (let i = 0; i < n; i++)
+          dot(c, -22 + i * 11 + slide * (y === 12 ? 32 : y === 0 ? 22 : 11), y, 5);
       }
     });
     c.fillStyle = IVORY;
@@ -1288,9 +1300,13 @@ function drawIcon(
   cx: number,
   cy: number,
   scale: number,
+  travel = 0,
 ): void {
   ctx.save();
   ctx.translate(cx, cy);
+  ctx.beginPath();
+  ctx.rect(-CELL / 2, -CELL / 2, CELL, CELL);
+  ctx.clip();
   ctx.scale(scale, scale);
   drawSetting(ctx, id);
   ctx.lineCap = 'round';
@@ -1301,7 +1317,7 @@ function drawIcon(
   ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
   ctx.shadowBlur = 4;
   ctx.shadowOffsetY = 2;
-  DRAWERS[id](ctx);
+  DRAWERS[id](ctx, travel);
   ctx.restore();
 }
 
@@ -1338,13 +1354,49 @@ function buildAtlasTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  for (let i = 0; i < ICON_ORDER.length; i++) {
-    const id = ICON_ORDER[i]!;
-    const col = i % GRID;
-    const row = Math.floor(i / GRID);
-    drawIcon(ctx, id, col * CELL + CELL / 2, row * CELL + CELL / 2, 1.18);
+  const tile = (index: number, id: PegIconId, travel = 0) => {
+    drawIcon(
+      ctx,
+      id,
+      ((index % GRID) + 0.5) * CELL,
+      (Math.floor(index / GRID) + 0.5) * CELL,
+      1.18,
+      travel,
+    );
+  };
+  ICON_ORDER.forEach((id, i) => tile(i, id));
+  MECHANISMS.forEach((id, i) => {
+    for (let frame = 1; frame <= STROKES; frame++)
+      tile(ICON_ORDER.length + i * STROKES + frame - 1, id, frame / STROKES);
+  });
+  // Separate collars keep the action and silhouette legible at every rank.
+  for (let rank = 1; rank <= 3; rank++) {
+    const index = COLLARS + rank - 1;
+    ctx.save();
+    ctx.translate(((index % GRID) + 0.5) * CELL, (Math.floor(index / GRID) + 0.5) * CELL);
+    const metal = ctx.createLinearGradient(-24, -54, 24, 54);
+    metal.addColorStop(0, '#fff5ce');
+    metal.addColorStop(0.3, rank === 1 ? '#dc8863' : rank === 2 ? '#c2edff' : '#ffdc60');
+    metal.addColorStop(0.72, rank === 1 ? '#783617' : rank === 2 ? '#416078' : '#ad5812');
+    metal.addColorStop(1, '#fff8d2');
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#221927';
+    ring(ctx, 0, 0, 53);
+    ctx.strokeStyle = metal;
+    ctx.lineWidth = 5;
+    ring(ctx, 0, 0, 53);
+    const teeth = rank === 1 ? 4 : rank === 2 ? 8 : 12;
+    for (let tooth = 0; tooth < teeth; tooth++) {
+      ctx.rotate((2 * Math.PI) / teeth);
+      ctx.fillStyle = '#261f26';
+      ctx.fillRect(-7, -62, 14, 15);
+      ctx.fillStyle = metal;
+      ctx.fillRect(-5, -61, 10, 13);
+      ctx.fillStyle = rank === 3 ? '#0cdaf2' : '#342a2b';
+      dot(ctx, 0, -55, rank === 3 ? 3.6 : 2.4);
+    }
+    ctx.restore();
   }
-
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -1353,11 +1405,15 @@ function buildAtlasTexture(): THREE.CanvasTexture {
 }
 
 const VERTEX = /* glsl */ `
-  attribute vec3 iconCell;
+  attribute vec4 iconCell;
+  varying vec3 collar;
   varying vec3 surface;
   varying vec2 vUv;
   void main() {
     surface = vec3(uv,iconCell.z);
+    float idx = ${COLLARS}.0 + iconCell.w - 1.;
+    vec2 cell = vec2(mod(idx,${GRID}.0),${GRID - 1}.0-floor(idx/${GRID}.0));
+    collar = vec3((cell+uv)/${GRID}.0,iconCell.w);
     if (iconCell.x < -0.5) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       vUv = vec2(0.0);
@@ -1374,17 +1430,23 @@ const VERTEX = /* glsl */ `
 const FRAGMENT = /* glsl */ `
   uniform sampler2D atlas;
   uniform float clock;
+  varying vec3 collar;
   varying vec3 surface;
   varying vec2 vUv;
   void main() {
     vec4 tex = texture2D(atlas, vUv);
+    if(collar.z>0.5){
+      vec4 metal=texture2D(atlas,collar.xy);
+      tex.rgb=mix(tex.rgb,metal.rgb,metal.a);
+      tex.a=max(tex.a,metal.a);
+    }
     if (tex.a < 0.04) discard;
     if (surface.z > 0.5) {
       vec2 p = surface.xy - 0.5;
       float phase = clock + 7.0*p.x - 4.0*p.y;
       vec3 foil = 0.5 + 0.5*cos(phase + vec3(0.,2.1,4.2));
       float edge = smoothstep(0.21,0.39,length(p));
-      tex.rgb = mix(tex.rgb, foil, edge*0.66);
+      tex.rgb = mix(tex.rgb, foil, edge*0.48);
     }
     gl_FragColor = tex;
     #include <tonemapping_fragment>
@@ -1394,7 +1456,7 @@ const FRAGMENT = /* glsl */ `
 
 export function createPegIcons(count: number, capRadius: number): PegIcons {
   const atlas = buildAtlasTexture();
-  const cells = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(-1), 3);
+  const cells = new THREE.InstancedBufferAttribute(new Float32Array(count * 4).fill(-1), 4);
   const clock = { value: 0 };
   const size = capRadius * 2.85;
   const geometry = new THREE.PlaneGeometry(size, size);
@@ -1421,12 +1483,26 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
 
   return {
     mesh,
-    set(id, icon, position, tilt, scale, spinRad = 0, squash, lustre = false) {
+    set(
+      id,
+      icon,
+      position,
+      tilt,
+      scale,
+      spinRad = 0,
+      squash,
+      lustre = false,
+      rank = 0,
+      stroke = 0,
+    ) {
       if (!icon) {
         icons.set(id, null);
         return;
       }
-      const idx = ICON_INDEX[icon];
+      const frame = Math.round(stroke * STROKES);
+      const channel = frame ? MECHANISMS.indexOf(icon) : -1;
+      const idx =
+        channel < 0 ? ICON_INDEX[icon] : ICON_ORDER.length + channel * STROKES + frame - 1;
       rotQuat.copy(tilt);
       if (spinRad !== 0) {
         spinQuat.setFromAxisAngle(zAxis, spinRad);
@@ -1435,7 +1511,7 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
       matrix.compose(position, rotQuat, scaleVec.setScalar(scale));
       if (squash) matrix.premultiply(squash);
       const slot = icons.set(id, matrix);
-      cells.setXYZ(slot, idx % GRID, Math.floor(idx / GRID), lustre ? 1 : 0);
+      cells.setXYZW(slot, idx % GRID, Math.floor(idx / GRID), lustre ? 1 : 0, rank);
     },
     update(dt, still) {
       if (!still) clock.value += dt * 1.6;

@@ -44,6 +44,8 @@ import { DISC_Z } from './discsView.ts';
 import { createBinPulses } from './fx/binPulses.ts';
 import { createPegFlares, type PegSignal } from './fx/pegFlares.ts';
 import { createPegIcons } from './fx/pegIcons.ts';
+import { createRailFold } from './fx/railFold.ts';
+import { CatchSpring } from './fx/catcher.ts';
 import { createRailInlays } from './fx/railInlays.ts';
 import { createPegMarks, type PegMark } from './fx/pegMarks.ts';
 import { createSealRings } from './fx/sealRings.ts';
@@ -128,6 +130,7 @@ export interface CabinetView {
   /** Light a peg's internal filament in `colour`, dimming smoothly to zero over `seconds`. */
   glowFilament(pegId: number, colour: number, seconds?: number, accumulate?: boolean): void;
   protectChips: ReturnType<typeof createBadgeClearance>['update'];
+  foldRail(side: Side, y: number, leaving: boolean): void;
   markRail(side: Side, y: number, face: Face): void;
   clearRailMarks(): void;
   flashRail(side: Side, colour: number, strength?: number): void;
@@ -136,7 +139,7 @@ export interface CabinetView {
   setJackpots(pots: Readonly<Record<number, number>>, swapped?: boolean): void;
   pulseJackpot(pegId: number, bin: number): void;
   clearJackpotPulses(): void;
-  flashBin(row: BinRow, index: number, recoil: boolean): void;
+  flashBin(row: BinRow, index: number, recoil: boolean, weight?: number): void;
   /** 0 = at rest, 1 = a disc is on the band: the glass and the room behind it light up. */
   setBacklight(amount: number): void;
   pegPosition(pegId: number): THREE.Vector3;
@@ -178,6 +181,7 @@ export interface CabinetViewOptions {
 }
 
 interface Rail {
+  readonly fold: ReturnType<typeof createRailFold>;
   readonly slot: THREE.MeshBasicMaterial;
   readonly haloMaterial: THREE.MeshBasicMaterial;
   readonly colour: THREE.Color;
@@ -186,7 +190,8 @@ interface Rail {
 
 interface Bin {
   readonly front: THREE.Group;
-  recoilLeft: number;
+  readonly spring: CatchSpring;
+  readonly reflection: THREE.Mesh;
   readonly label: HTMLElement;
   lit: boolean;
   target: boolean;
@@ -203,7 +208,7 @@ interface Bin {
 
 /** A landing lights the bin's glass from inside in its payout colour, then fades. */
 const BIN_FLASH = 1.4;
-const BIN_RECOIL_SECONDS = 0.16;
+
 const SPECIAL_PEG_SCALE = 1.2;
 const BASE_PEG_SCALE = 1.14;
 const _binLight = new THREE.Color();
@@ -447,7 +452,7 @@ export function createCabinetView(
     3,
     0.025,
   );
-  const slotGeometry = new THREE.PlaneGeometry(0.083, boardHeight);
+
   const haloGeometry = new THREE.PlaneGeometry(0.9, boardHeight);
   // Sample only the glow texture's middle row: a horizontal falloff the full height of the rail.
   const haloUv = haloGeometry.getAttribute('uv') as THREE.BufferAttribute;
@@ -461,15 +466,18 @@ export function createCabinetView(
     const lip = shadowed(new THREE.Mesh(lipGeometry, brass), true);
     lip.position.set(sign * (halfWidth + 0.012), 0, CASE_FRONT);
     const slot = trimMaterial.clone();
-    const strip = new THREE.Mesh(slotGeometry, slot);
+    const fold = createRailFold(boardHeight, sign);
+    slot.side = THREE.DoubleSide;
+    slot.vertexColors = true;
+    const strip = new THREE.Mesh(fold.geometry, slot);
     strip.position.set(sign * (halfWidth + RAIL_HOUSING * 0.6), 0, CASE_FRONT + 0.004);
-    if (sign < 0) strip.rotation.z = Math.PI;
+
     const haloMaterial = wash(0xffffff, 0);
     const halo = new THREE.Mesh(haloGeometry, haloMaterial);
     halo.position.set(sign * halfWidth, 0, 0.16);
     halo.renderOrder = 30;
     root.add(housing, lip, strip, halo);
-    return { slot, haloMaterial, colour: new THREE.Color(PALETTE.ink), glow: 0 };
+    return { fold, slot, haloMaterial, colour: new THREE.Color(PALETTE.ink), glow: 0 };
   };
   const rails: Record<Side, Rail> = { left: makeRail('left'), right: makeRail('right') };
 
@@ -1000,6 +1008,7 @@ export function createCabinetView(
     if (hazard) return { kind: 'hazard', colour: HAZARD_COLORS[hazard], radius: capRadius * 3.2 };
     return null;
   };
+  const springs = new Set<number>();
   const pegHeat = new Float32Array(pegs.length);
   const filamentHex = new Uint32Array(pegs.length);
   const filamentLeft = new Float32Array(pegs.length);
@@ -1051,7 +1060,8 @@ export function createCabinetView(
     const part = parts[id];
     const hazard = part ? undefined : hazards[id];
     const look = part ? partLook(part) : hazard ? 'shard' : 'none';
-    const size = part || hazard ? SPECIAL_PEG_SCALE : BASE_PEG_SCALE;
+    const rank = part ? (badgeRanks.get(id) ?? 0) : 0;
+    const size = part || hazard ? SPECIAL_PEG_SCALE * (1 + 0.023 * rank) : BASE_PEG_SCALE;
     const age = knockAge[id]!;
     const struck = age < KNOCK_SETTLE && !options.prefs.reducedMotion;
     const swell = options.prefs.reducedMotion
@@ -1099,7 +1109,8 @@ export function createCabinetView(
         1,
       );
     }
-    const heightScale = size * (1 + 0.25 * growth) * ((look === 'none' ? 0.85 : 1) + 0.32 * heat);
+    const heightScale =
+      size * (1 + 0.25 * growth + rank * 0.07) * ((look === 'none' ? 0.85 : 1) + 0.32 * heat);
     // Short shadows under the open gates; the full posts stand well clear of the glass.
     const reach = look === 'ring' ? gateTube * size : crownZ * heightScale;
     const shadowCentre = lift.copy(pegPositions[id]!);
@@ -1261,6 +1272,20 @@ export function createCabinetView(
         const arrow = FACING_VECTORS[facing]!;
         spin = Math.atan2(-arrow.y, arrow.x);
       }
+      if (struck && (part === 'vaneMagnet' || part === 'seamMagnet')) {
+        spin += Math.sin(19 * age) * Math.exp(-5 * age) * (knockX[id]! < 0 ? -1 : 1) * 1.48;
+      }
+      // The spring stays latched until the recorded release, regardless of playback speed.
+      const travel =
+        part === 'springCup'
+          ? springs.has(id)
+            ? struck
+              ? Math.min(1, age / 0.058)
+              : 1
+            : 0
+          : struck
+            ? Math.min(1, age / 0.075, (KNOCK_SETTLE - age) / 0.29)
+            : 0;
       pegIcons.set(
         id,
         iconId,
@@ -1270,6 +1295,8 @@ export function createCabinetView(
         spin,
         struck ? squash : undefined,
         lustre.has(id),
+        rank,
+        travel,
       );
     } else {
       pegIcons.set(id, null, base, tilt, 0);
@@ -1468,11 +1495,15 @@ export function createCabinetView(
       fascia.add(tag);
 
       const front = new THREE.Group();
+      front.position.set(x, centreY, fasciaZ);
+      fascia.position.sub(front.position);
+      glint.position.sub(front.position);
       front.add(fascia, glint);
       root.add(backGlass, sill, mist, front);
       bins[row].push({
         front,
-        recoilLeft: 0,
+        spring: new CatchSpring(),
+        reflection: glint,
         tile,
         bevel: archBevel,
         mist: mistMat,
@@ -1810,10 +1841,15 @@ export function createCabinetView(
     holdSpring(id, held) {
       const badge = badges.get(id);
       if (!badge || parts[id] !== 'springCup') return;
+      if (held) springs.add(id);
+      else springs.delete(id);
+      placePeg(id);
+      refreshPegs();
       badge.visible = held;
       badge.element.classList.toggle('compressed', held);
     },
     setPlacements(placements, ranks = new Map()) {
+      springs.clear();
       badgeRanks = ranks;
       charge.fill(0);
       lustre.clear();
@@ -1928,7 +1964,11 @@ export function createCabinetView(
     clearPegEffects() {
       flares.clear();
       for (const [id, badge] of badges) {
-        if (parts[id] === 'springCup') badge.visible = false;
+        if (springs.delete(id)) {
+          badge.visible = false;
+          badge.element.classList.remove('compressed');
+          placePeg(id);
+        }
       }
       for (let id = 0; id < pegHeat.length; id++) {
         if (!pegHeat[id] && !filamentLeft[id] && knockAge[id]! >= KNOCK_SETTLE) continue;
@@ -1979,7 +2019,14 @@ export function createCabinetView(
     markRail(side, y, face) {
       railInlays.mark(side, toWorld(0, y, 0).y, face);
     },
-    clearRailMarks: railInlays.clear,
+    foldRail(side, y, leaving) {
+      if (!options.prefs.reducedMotion) rails[side].fold.open(toWorld(0, y, 0).y, leaving);
+    },
+    clearRailMarks() {
+      railInlays.clear();
+      rails.left.fold.clear();
+      rails.right.fold.clear();
+    },
     flashRail(side, hex, strength = 1) {
       const rail = rails[side];
       rail.glow = Math.max(rail.glow, strength);
@@ -2035,11 +2082,11 @@ export function createCabinetView(
     clearJackpotPulses() {
       for (const pulse of jackpotPulses) pulse.mesh.visible = false;
     },
-    flashBin(row, index, recoil) {
+    flashBin(row, index, recoil, weight = 1) {
       const bin = bins[row][index];
       if (!bin) return;
       bin.glow = 1;
-      if (recoil && !options.prefs.reducedMotion) bin.recoilLeft = BIN_RECOIL_SECONDS;
+      if (recoil && !options.prefs.reducedMotion) bin.spring.impact(weight);
       // A cluster of simultaneous landings shares the strike until the glow fades.
       bin.label.classList.add('is-hit');
       binPulses.fire(bin.centre.x, bin.lipY, row === 'bottom' ? 1 : -1, bin.light);
@@ -2216,6 +2263,7 @@ export function createCabinetView(
       railInlays.update(dt);
 
       for (const rail of Object.values(rails)) {
+        rail.fold.update(dt, options.prefs.reducedMotion);
         rail.glow = Math.max(0, rail.glow - dt * 1.8);
         // Tint the inlay and the reflected light beside it as a PLONK crosses.
         rail.slot.color.copy(WHITE).lerp(rail.colour, Math.min(1, rail.glow * 1.5));
@@ -2229,12 +2277,13 @@ export function createCabinetView(
       }
       for (const row of ['top', 'bottom'] as const) {
         for (const bin of bins[row]) {
-          if (bin.recoilLeft > 0) {
-            bin.recoilLeft = options.prefs.reducedMotion ? 0 : Math.max(0, bin.recoilLeft - dt);
-            const remaining = bin.recoilLeft / BIN_RECOIL_SECONDS;
-            // The glass yields toward the closed end and springs back inside its fixed frame.
-            bin.front.position.y =
-              (row === 'top' ? 1 : -1) * 0.14 * remaining * Math.sin(Math.PI * remaining);
+          if (bin.spring.speed || bin.spring.depth) {
+            const depth = bin.spring.advance(dt, options.prefs.reducedMotion);
+            const sign = row === 'top' ? 1 : -1;
+            bin.front.position.y = bin.centre.y + sign * depth;
+            bin.front.rotation.x = -sign * depth * 1.3;
+            bin.reflection.position.y = -sign * depth * 0.65;
+            bin.reflection.rotation.z = sign * depth * 0.45;
           }
           bin.glow = Math.max(0, bin.glow - dt * 1.2);
           const flash = bin.glow * bin.glow;

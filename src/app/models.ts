@@ -562,7 +562,12 @@ export function workshopModel(
     if (card.kind === 'relic') {
       const id = card.id as RelicId;
       const diagram = diagramFor(id, cabinet, run, last);
-      return { ...card, guide: galleryGuide(id, cabinet, run, last), ...(diagram && { diagram }) };
+      return {
+        ...card,
+        guide: galleryGuide(id, cabinet, run, last),
+        ...(diagram && { diagram }),
+        canPreview: !relicPurchaseBlock(run.relics, id, run.cardStamps),
+      };
     }
     if (card.id === 'fractal') {
       const eligible = run.relics

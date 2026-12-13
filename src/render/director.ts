@@ -1,3 +1,4 @@
+import { catchImpulse } from './fx/catcher.ts';
 import type { Stage } from './stage.ts';
 import { createScoreTrace, sampleTrace, scoreInk } from './scoreTrace.ts';
 import type { DiscTrack } from '../core/index.ts';
@@ -158,6 +159,7 @@ export function createDirector(options: DirectorOptions): Director {
     event: LedgerEvent & { kind: 'cross' },
   ): void => {
     const at = railPoint(side, y);
+    view.foldRail(side, y, false);
     options.seam.pulse(at, face, false);
     if (event.twinId !== undefined) popups.word(at.clone(), 'Split', 'popup-cross');
     view.flashRail(side, FACE_GLOW[face], 1.4);
@@ -235,11 +237,17 @@ export function createDirector(options: DirectorOptions): Director {
       event.y - (cabinet.seam.kind === 'offset' ? cabinet.seam.dy : 0);
     const before = flip(event.face);
     const exit = railPoint(event.from, exitY);
-    if (!calm) options.seam.pulse(exit, before, true);
+    if (!calm) {
+      view.foldRail(event.from, exitY, true);
+      options.seam.pulse(exit, before, true);
+    }
     if (bandRides >= 2 || prefs.reducedMotion) {
       const entry = other(event.from);
       view.markRail(event.from, exitY, before);
-      if (!calm) options.seam.pulse(railPoint(entry, event.y), event.face, false);
+      if (!calm) {
+        view.foldRail(entry, event.y, false);
+        options.seam.pulse(railPoint(entry, event.y), event.face, false);
+      }
       view.markRail(entry, event.y, event.face);
       if (!calm) popups.score(railPoint(entry, event.y), event.ops, event.cash);
       return;
@@ -766,7 +774,12 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       case 'bin': {
         lastBinLanding.set(event.discId, { row: event.row, bin: event.bin });
-        view.flashBin(event.row, event.bin, !calm);
+        view.flashBin(
+          event.row,
+          event.bin,
+          !calm,
+          calm ? 1 : catchImpulse(options.trackOf(event.discId), event.tick),
+        );
         const at = view.binPosition(event.row, event.bin);
         const binColour = calm && coinColour !== undefined ? coinColour : FACE_GLOW[event.face];
         // The bin's colour spills out of the glass and over the screen from its edge.

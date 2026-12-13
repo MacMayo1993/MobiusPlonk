@@ -95,13 +95,14 @@ it('keeps a genuine five-digit red factor separate from both point totals', () =
       .map((p) => [p.id, 'glassPeg'] as const),
   );
   const drop = simulateDrop({ cabinet: STARTER_CABINET, seed: 1, x: 353, crit: true, placements });
-  const { at } = scoreReplay(drop, 1);
+  const { at, tag } = scoreReplay(drop, 1);
   const hit = drop.ledger.find((e) => e.kind === 'contact' && e.discId === 1 && e.tick === 595);
   expect(hit).toMatchObject({
     after: { chips: 8, multMilli: 22_844_500 },
     dropAfter: { chips: 223_716 },
   });
   expect(at(595)).toEqual(['red', '182,756 pts', '8×22,844.5']);
+  expect(tag.element.dataset.tier).toBe('5');
 });
 
 it('caps the airborne brushstroke and resets it across wraps, reduced motion and landings', () => {

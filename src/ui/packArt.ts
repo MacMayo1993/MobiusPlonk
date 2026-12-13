@@ -97,10 +97,12 @@ const CREASES: Record<PackKind, readonly [number, number, number, number][]> = {
   ],
 };
 
+let serial = 0;
 export function packArt(kind: PackKind): SVGSVGElement {
   const fill = TYPE_FILL[kind];
   const ink = kind === 'plonk' ? BYRNE.black : BYRNE.paper;
-  const id = (name: string) => `pack-${kind}-${name}`;
+  const number = ++serial;
+  const id = (name: string) => `pack-${kind}-${number}-${name}`;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 100 160');
   svg.setAttribute('class', `pack-art pack-art-${kind}`);
@@ -115,6 +117,9 @@ export function packArt(kind: PackKind): SVGSVGElement {
     .join('');
   svg.innerHTML = `
     <defs>
+      <radialGradient id="${id('wax')}" cx=".3" cy=".25" r=".8">
+        <stop stop-color="#ff8362"/><stop offset=".4" stop-color="#bb3723"/><stop offset="1" stop-color="#681c19"/>
+      </radialGradient>
       <linearGradient id="${id('foil')}" x1="0" y1="0" x2="1" y2="0">
         <stop offset="0" stop-color="#6f5c38"/><stop offset="0.18" stop-color="#c9b27a"/>
         <stop offset="0.42" stop-color="#f6e7b4"/><stop offset="0.5" stop-color="#fffaf0"/>
@@ -172,11 +177,19 @@ export function packArt(kind: PackKind): SVGSVGElement {
     </g>
     <path d="${body()}" fill="none" stroke="${BYRNE.black}" stroke-width="0.9"/>
     <!-- Crimped seals: ribbed foil with a serrated edge. -->
-    <g>
+    <g class="pack-strip">
+      <path d="M0 12H100V16L88 18 82 16 69 19 60 17 52 18 44 16 37 19 24 17 18 18 7 16 0 18Z" fill="#f5deb2"/>
       <path d="M0 4 L100 4 L100 15 L0 15 Z" fill="url(#${id('foil')})"/>
       <path d="M0 4 L100 4 L100 15 L0 15 Z" fill="url(#${id('ribs')})"/>
       <path d="M0 15 L100 15" stroke="#000" stroke-opacity="0.35" stroke-width="0.8"/>
       <path d="${crimp(4, -1)}" fill="none" stroke="${BYRNE.black}" stroke-width="0.6"/>
+      <g transform="translate(84,16)">
+        <path d="M-11 -3 Q-9 -12 -3 -10 Q6 -14 10 -5 Q14 1 9 6 Q5 13 -4 10 Q-13 9 -11 -3Z" fill="url(#${id('wax')})" stroke="#621d12" stroke-width=".8"/>
+        <circle r="7.7" stroke="#ffac7e" stroke-width=".8" fill="#861d17"/>
+        <path d="M-5 3L0 -5 5 3Z M-4 0H4" stroke="#ffc97d" fill="none" stroke-width="1.3"/>
+      </g>
+    </g>
+    <g>
       <path d="M0 145 L100 145 L100 156 L0 156 Z" fill="url(#${id('foil')})"/>
       <path d="M0 145 L100 145 L100 156 L0 156 Z" fill="url(#${id('ribs')})"/>
       <path d="M0 145 L100 145" stroke="#000" stroke-opacity="0.35" stroke-width="0.8"/>

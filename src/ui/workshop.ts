@@ -12,7 +12,8 @@ import {
   type StampId,
 } from '../core/index.ts';
 import { cardDiagram, type CardDiagram } from './cardDiagram.ts';
-import { PACK_LABEL, packArt } from './packArt.ts';
+import { sealPack, mountCardFan } from './packGesture.ts';
+import { PACK_LABEL } from './packArt.ts';
 import { hasSavantProfile, itemArt, type WorkshopItem } from './workshopArt.ts';
 import type { ModalHost } from './modal.ts';
 import { savantProfile } from './savantProfile.ts';
@@ -22,6 +23,7 @@ import { tutorialLettering } from './narration.ts';
 
 export interface CardModel {
   readonly guide?: string;
+  readonly canPreview?: boolean;
   readonly diagram?: CardDiagram;
   readonly kind: 'part' | 'relic' | 'disc' | 'stamp';
   readonly name: string;
@@ -106,6 +108,7 @@ export interface WorkshopModel {
 }
 
 export interface WorkshopHandlers {
+  onPreview(id: RelicId, price: number): void;
   onDraft(index: number): void;
   onDelivery(): void;
   /** Open a pack: the Peg Pack shows the draft; a paid pack is bought and revealed. */
@@ -314,7 +317,14 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
         },
       );
       buy.disabled = !available;
-      body.append(buy);
+      if (card.kind === 'relic' && card.canPreview) {
+        const actions = el('div', 'trial-choice');
+        actions.append(
+          button('Preview', 'btn', () => handlers.onPreview(id as RelicId, price)),
+          buy,
+        );
+        body.append(actions);
+      } else body.append(buy);
       const modal = modals.open({ title: name, body, className: 'modal-small leaf-dialog' });
     });
     tile.classList.toggle('is-unavailable', !available);
@@ -352,7 +362,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
         .join('. '),
     );
     const wrapper = el('span', 'pack-wrapper');
-    wrapper.append(packArt(pack.kind));
+    wrapper.append(sealPack(tile, pack.kind));
     const title = el('span', 'pack-title', tutorialLettering(PACK_LABEL[pack.kind]));
     wrapper.append(title);
     const oddsRow = el('span', 'pack-odds');
@@ -378,6 +388,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   const revealNote = el('p', 'pack-reveal-note');
   revealHead.append(revealPlate, revealTitle, revealNote);
   const revealCards = el('div', 'pack-reveal-cards');
+  mountCardFan(revealCards);
   const skip = button('Skip', 'leaf-button pack-skip', () => {
     handlers.onFlip();
     if (model.openPack) handlers.onSkipPack(model.openPack.kind);

@@ -4,7 +4,7 @@ import { isMotionRelic, type RelicId } from '../core/index.ts';
 /** A single transparent die around the coin. Its centre stays clear of either
  * printed face, including washers and the fusion gem. Coordinates use a 100-unit
  * radius with the airborne steel lip at 118.5. */
-export function createRelicTrim(radius: number) {
+export function createTrimArt() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 352;
   canvas.hidden = true;
@@ -12,17 +12,6 @@ export function createRelicTrim(radius: number) {
   ctx.translate(176, 176);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const material = new THREE.MeshBasicMaterial({
-    map: texture,
-    transparent: true,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    visible: false,
-  });
-  material.forceSinglePass = true;
-  const geometry = new THREE.PlaneGeometry(radius * 3.52, radius * 3.52);
   const ink = '#251d35';
   function jewel(path: string, metal: string, light: string) {
     const outline = new Path2D(path);
@@ -54,11 +43,10 @@ export function createRelicTrim(radius: number) {
       .filter((id) => isMotionRelic(id) || id === 'sidecar' || id === 'wishbone')
       .sort()
       .join();
-    if (next === stamp) return;
+    if (next === stamp) return false;
     stamp = next;
     canvas.hidden = !stamp;
-    material.visible = !!stamp;
-    if (!stamp) return;
+    if (!stamp) return true;
     ctx.clearRect(-176, -176, 352, 352);
     // Bumpers occupy alternate arcs, leaving the cardinal points for fittings.
     const elastic = relics.includes('springRim');
@@ -138,6 +126,27 @@ export function createRelicTrim(radius: number) {
         ctx.restore();
       }
     }
+    return true;
+  };
+  return { canvas, setRelics };
+}
+
+export function createRelicTrim(radius: number) {
+  const { canvas, setRelics: paint } = createTrimArt();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.MeshBasicMaterial({
+    map: texture,
+    transparent: true,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    visible: false,
+  });
+  material.forceSinglePass = true;
+  const geometry = new THREE.PlaneGeometry(radius * 3.52, radius * 3.52);
+  const setRelics = (relics: readonly RelicId[]) => {
+    if (!paint(relics)) return;
+    material.visible = !canvas.hidden;
     texture.needsUpdate = true;
   };
   return { canvas, geometry, material, setRelics };

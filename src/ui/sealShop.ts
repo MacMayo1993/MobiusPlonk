@@ -1,3 +1,4 @@
+import { sealPack } from './packGesture.ts';
 import { itemRarity, PARTS, RARITY_LABEL, type PartId } from '../core/index.ts';
 import {
   anchorsAvailable,
@@ -10,7 +11,7 @@ import {
 } from '../meta/mint.ts';
 import { button, el } from './dom.ts';
 import { tutorialLettering } from './narration.ts';
-import { PACK_LABEL, packArt } from './packArt.ts';
+import { PACK_LABEL } from './packArt.ts';
 import { itemArt } from './workshopArt.ts';
 
 /** Attach subtle 3D gallery-card tilt and specular glint tracking on pointer hover. */
@@ -191,7 +192,7 @@ export function sealShop(
   attachTilt(packCard, 12);
   const packCrest = el('span', 'booster-crest');
   packCrest.setAttribute('aria-hidden', 'true');
-  packCrest.append(packArt('peg'));
+  packCrest.append(sealPack(packCard, 'peg'));
   const packTitle = el('strong', 'booster-title', PACK_LABEL.peg);
   const packSub = el(
     'span',
