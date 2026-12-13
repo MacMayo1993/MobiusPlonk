@@ -71,3 +71,31 @@ it('draws the absorbed partner up to Violet Fusion without giving it a second pa
     ]);
   });
 });
+
+it('pins both sides of a short portal hop even between normal route samples', () => {
+  const drop = simulateDrop({ cabinet, seed: 1, x: 405, placements: new Map() });
+  const original = drop.tracks[0]!;
+  const track = {
+    ...original,
+    xs: new Float32Array([110, 115, 120, 148, 152]),
+    ys: new Float32Array([140, 142, 144, 155, 157]),
+    faces: new Uint8Array(5),
+  };
+  const j = traceJourneys(
+    {
+      ...drop,
+      tracks: [track],
+      ledger: [
+        { kind: 'warp', pegId: 0, toPegId: 1, tick: track.startTick + 3, discId: track.discId },
+      ],
+    },
+    1,
+  ).get(track.discId)!;
+  expect(j.route).toEqual([
+    [110, 140, 0, 0],
+    [120, 144, 0, 0],
+    [148, 155, 0, 1],
+    [152, 157, 0, 0],
+  ]);
+  expect(j.stops[1]).toMatchObject({ label: 'Wormhole', point: 2 });
+});

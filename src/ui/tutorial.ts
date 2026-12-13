@@ -142,7 +142,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       ],
       actionLabel: 'Aim for gold',
       action:
-        'Stop on the gold notch to launch from both ends. Tap a landed PLONK to review its hits.',
+        'Stop on the gold notch to launch from both ends. Tap a landed PLONK to replay its journey.',
     },
     {
       key: '02-workshop',

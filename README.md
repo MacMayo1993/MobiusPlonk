@@ -29,7 +29,7 @@ Current rules **0.67.0** · December 12, 2026
 
 ## Your first drop
 
-Tap **PLÖNK** on the title screen. Answer **No** to watch a worked example and try a practice drop, or **Yes** to open the mode picker.
+Tap **PLÖNK** on the title screen. Answer **No** to watch a worked example and try a practice drop, or **Yes** to open the [mode picker](docs/screenshots/39-mode-menu.png).
 
 | Page       | What you do                                                                                        | What you spend              |
 | ---------- | -------------------------------------------------------------------------------------------------- | --------------------------- |
@@ -82,7 +82,9 @@ The number on the moving bar is the **stage score**, including the current drop 
 
 Tap **Receipt** under the drop track or **Last receipt** in Pause. A House adjustment stays beside the receipt or appears on the stage-clear summary. The receipt shows Looking Glass’s rounded payout adjustment and counts chips created or returned by relics.
 
-After a [stage clear](docs/screenshots/37-stage-clear.png), the glass shows each PLONK’s path from the final drop. The line changes color when a PLONK flips and breaks where it crosses a rail or teleports. Tap a landed PLONK to inspect its hits and score. The score stays visible while you review the board. **Start Gala** and **Start Closing** show the next goal and drop count. After Closing, check your rewards on **Open Workshop** or **Run results**.
+After a [stage clear](docs/screenshots/37-stage-clear.png), soft trails show the final drop. Each trail changes color when a PLONK flips and breaks at rail crossings and teleports. **Start Gala** and **Start Closing** show the next goal and drop count. After Closing, check your rewards on **Open Workshop** or **Run results**.
+
+Tap a landed PLONK or select one on the receipt to [watch its replay](docs/screenshots/40-plonk-replay.gif). Follow its hits and score from launch to landing. Pause, drag the slider to any point, or focus the slider and use the left and right arrows to inspect individual events. With reduced motion on, the full path appears immediately. Press **Replay** to watch it move.
 
 **Round stats** breaks down triggers, base points, multiplier, cash and the biggest catcher hit by source. **Records** tracks best drop, highest round, best total, wins, rail crossings and Mint progress.
 

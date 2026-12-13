@@ -3947,7 +3947,7 @@ function main(): void {
               bookInk('blue', `${score(result.chips)} PLONKS`),
               ' × ',
               bookInk('red', `${formatMilli(result.multMilli, 3)} mult`),
-              '\nThe trail changes color at the rail. Tap a landed PLONK after a clear to review its hits.',
+              '\nThe trail changes color at the rail. Tap a landed PLONK after a clear to replay its journey.',
             ],
             'Try a drop',
             beginPractice,

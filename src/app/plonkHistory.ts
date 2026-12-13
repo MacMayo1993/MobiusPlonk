@@ -46,6 +46,7 @@ const inkAt = (t: DiscTrack, i: number, negative: boolean) => {
  * starts a new stroke. Global bonuses never enter the personal account. */
 export function traceJourneys(drop: DropResult, number: number, negative = false) {
   const byId = new Map<number, Journey>();
+  const warps = new Map<number, Set<number>>();
   const tracks = new Map(drop.tracks.map((t) => [t.discId, t]));
   for (const score of drop.discScores) {
     const t = tracks.get(score.discId);
@@ -66,6 +67,12 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
     const t = tracks.get(e.discId)!;
     const i = Math.max(0, Math.min(t.xs.length - 1, e.tick - t.startTick));
     if (e.kind === 'gateFlip' || e.kind === 'warp') {
+      // Adjacent portals can be closer than the distance threshold for a rail jump.
+      if (e.kind === 'warp') {
+        const ticks = warps.get(e.discId) ?? new Set<number>();
+        ticks.add(i);
+        warps.set(e.discId, ticks);
+      }
       const prior = j.stops.at(-1)!;
       j.stops.push({
         label: e.kind === 'gateFlip' ? 'Gate flip' : 'Wormhole',
@@ -105,7 +112,7 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
     });
   }
   for (const [id, j] of byId) {
-    j.route = sampleRoute(tracks.get(id)!, negative, j.stops);
+    j.route = sampleRoute(tracks.get(id)!, negative, j.stops, warps.get(id));
     j.stops.push({
       label: 'Final score',
       point: j.route.length - 1,
@@ -116,7 +123,12 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
   return byId;
 }
 
-function sampleRoute(t: DiscTrack, negative: boolean, stops: Stop[] = []) {
+function sampleRoute(
+  t: DiscTrack,
+  negative: boolean,
+  stops: Stop[] = [],
+  warps?: ReadonlySet<number>,
+) {
   // Map the event ticks onto the sampled route, including extra samples at each
   // face change. Preserve exact impact locations between regular samples.
   let k = 1;
@@ -125,7 +137,9 @@ function sampleRoute(t: DiscTrack, negative: boolean, stops: Stop[] = []) {
     const x = t.xs[i]!,
       y = t.ys[i]!,
       ink = inkAt(t, i, negative);
-    const cut = i > 0 && (Math.abs(x - t.xs[i - 1]!) > 55 || Math.abs(y - t.ys[i - 1]!) > 55);
+    const cut =
+      i > 0 &&
+      (warps?.has(i) || Math.abs(x - t.xs[i - 1]!) > 55 || Math.abs(y - t.ys[i - 1]!) > 55);
     if (
       i % 5 &&
       !cut &&
@@ -134,6 +148,13 @@ function sampleRoute(t: DiscTrack, negative: boolean, stops: Stop[] = []) {
       stops[k]?.point !== i
     )
       continue;
+    // Pin the outgoing tip as well as the return, even between regular samples.
+    if (cut) {
+      const px = Math.round(t.xs[i - 1]!),
+        py = Math.round(t.ys[i - 1]!);
+      const last = points.at(-1)!;
+      if (px !== last[0] || py !== last[1]) points.push([px, py, last[2], 0]);
+    }
     points.push([Math.round(x), Math.round(y), ink, Number(cut)]);
     while (k < stops.length && stops[k]!.point <= i) stops[k++]!.point = points.length - 1;
   }
