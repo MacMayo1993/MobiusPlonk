@@ -178,18 +178,28 @@
   border-radius: 5px;
 }
 .leaf-frame .card .card-front {
+  position: relative;
+  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   padding: 2px 4px;
   gap: 1px;
   border-radius: 5px;
 }
 .leaf-frame .card .card-name {
+  order: 1;
+  min-height: 0;
+  min-width: 0;
   align-self: center;
   font-size: clamp(8px, 11cqw, 18px);
+  font-weight: 650;
   overflow-wrap: normal;
   hyphens: manual;
 }
 .leaf-frame .card .item-stage {
+  order: 2;
+  min-height: 0;
+  margin: 0;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: 0;

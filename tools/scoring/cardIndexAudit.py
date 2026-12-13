@@ -75,6 +75,14 @@ def audit(browser, width, saves):
     tile.wait_for()
     if shop.locator(".leaf-footer button").count() != 2:
         raise AssertionError("Expected See board and Enter level in the Workshop footer")
+    fits_tiles = shop.locator("button.leaf-offer").evaluate_all("""tiles => tiles.every(tile => {
+        const box = tile.getBoundingClientRect();
+        const face = tile.querySelector('.card-front').getBoundingClientRect();
+        return face.left >= box.left - 1 && face.right <= box.right + 1 &&
+               face.top >= box.top - 1 && face.bottom <= box.bottom + 1;
+    })""")
+    if not fits_tiles:
+        raise AssertionError("Workshop card artwork escapes its offer tile")
     tile.evaluate("e=>e.scrollIntoView({block:'nearest',inline:'nearest'})")
     label = tile.get_attribute("aria-label")
     tile.tap(force=True)

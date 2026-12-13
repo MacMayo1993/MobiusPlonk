@@ -10655,7 +10655,8 @@ body[data-phase='mint'] .bin-label {
   --metal: #ffc754;
   --highlight: #fff6b0;
 }
-.vitrine-frame > .card {
+/* The gallery and the Workshop both size the plate to its frame. */
+.gallery-plate > .card {
   display: block;
   width: 100%;
   height: 100%;
