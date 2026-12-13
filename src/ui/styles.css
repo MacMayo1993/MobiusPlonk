@@ -801,6 +801,21 @@ body {
   z-index: 10;
 }
 
+/* The final drop is inked over the glass, below the slot labels. */
+.clear-paths {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  transform-origin: top left;
+  pointer-events: none;
+}
+.clear-paths svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* The hidden board element still frames the WebGL cabinet. Let clicks on the
    glass reach the overlay so a landed PLONK can open its own history. */
 #app.is-stage-clear,

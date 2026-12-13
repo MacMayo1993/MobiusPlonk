@@ -2,13 +2,15 @@ import { handleRelic, stampRank } from '../ui/craft.ts';
 import { impactSeconds } from '../render/impacts.ts';
 import { scoreFlight } from '../ui/scoreFlight.ts';
 import {
+  clearRoutes,
   traceJourneys,
   savedPrint,
   strongestPrint,
   type Journey,
+  type PathPoint,
   type PrintRecord,
 } from './plonkHistory.ts';
-import { openHistory, runPrint } from '../ui/plonkHistory.ts';
+import { clearPathArt, openHistory, runPrint } from '../ui/plonkHistory.ts';
 import { mountBossPlate } from '../ui/bossPlate.ts';
 import { mountHeatmap } from '../ui/heatmap.ts';
 import { mountHouseVisitors } from '../ui/houseVisitors.ts';
@@ -556,6 +558,7 @@ function main(): void {
     const entry = cabinet.launchY - ((cabinet.topBins ? cabinet.topBins.bottom : 0) - 26);
     return Math.max(0, Math.min(420, (launchScreenY - from) / screenPxPerUnit - entry));
   };
+  let clearPaths: HTMLElement | null = null;
   let shopPage: HTMLElement | null = null;
   const projectPage = boardPageProjection(
     frame.len(cabinet.railRight - cabinet.railLeft),
@@ -570,6 +573,7 @@ function main(): void {
       view.protectChips(camera, width, height, discs);
       if (!heatmap.overlay.hidden) projectGlass(heatmap.overlay, camera, width, height);
       if (!houseVisitors.overlay.hidden) projectGlass(houseVisitors.overlay, camera, width, height);
+      if (clearPaths) projectGlass(clearPaths, camera, width, height);
       if (shopPage) projectPage(shopPage, camera, width, height);
       if (!meter && playing !== 'run') return;
       // The guide is parked during a drop. Re-measure only if the viewport changes.
@@ -1786,6 +1790,7 @@ function main(): void {
     after: RunState,
     rewardLabel: string,
     adjustment: string | null,
+    routes: readonly PathPoint[][],
     onReceipt: () => void,
   ): Promise<void> {
     const result = roundClearModel(cleared, after, rewardLabel);
@@ -1811,6 +1816,8 @@ function main(): void {
         dismissable: false,
         className: 'stage-summary-overlay',
         onClose: () => {
+          clearPaths?.remove();
+          clearPaths = null;
           boardHome.replaceWith(board);
           app.classList.remove('is-stage-clear');
           boardZoom.restore();
@@ -1818,6 +1825,9 @@ function main(): void {
         },
       });
       modal.element.prepend(board);
+      clearPaths = el('div', 'clear-paths');
+      clearPaths.innerHTML = clearPathArt(cabinet, frame.top, frame.bottom - frame.top, routes);
+      stage.renderer.domElement.after(clearPaths);
       stage.setBoardView(1, 0, 0);
       stage.setTopAligned(false);
       modal.element.addEventListener('click', (event) => {
@@ -1947,6 +1957,7 @@ function main(): void {
         after,
         rewardLabel,
         adjustment ? `${adjustment.source.label} ${headlineText}` : null,
+        clearRoutes(drop, journeys, !!nega),
         openLastReceipt,
       );
       if (token !== generation) return;

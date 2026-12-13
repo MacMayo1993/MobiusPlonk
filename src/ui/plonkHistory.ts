@@ -13,6 +13,7 @@ import { itemArtMarkup } from './workshopArt.ts';
 import type { ModalHost } from './modal.ts';
 
 const inks = ['#14659a', '#bd3c22', '#713c92', '#342f2d'];
+const glassInks = ['#62d3ff', '#ff8061', '#d3a1ff', '#322b39'];
 const names = ['Blue', 'Red', 'Violet', 'Dark'];
 const circle = (x: number, y: number, r: number, attrs: string) =>
   `<circle cx="${x}" cy="${y}" r="${r}" ${attrs}/>`;
@@ -21,7 +22,8 @@ const svg = (w: number, h: number, art: string) =>
 
 // Merge like-coloured stretches into one stroke, including a separate pen lift
 // at every teleport. This also keeps a long drop's exported print compact.
-function lines(path: PathPoint[], through = path.length - 1) {
+function lines(path: PathPoint[], through = path.length - 1, glass = false) {
+  const palette = glass ? glassInks : inks;
   const strokes = ['', '', '', ''];
   let marks = '';
   for (let i = 0; i <= through; i++) {
@@ -33,22 +35,34 @@ function lines(path: PathPoint[], through = path.length - 1) {
           prev[0],
           prev[1],
           9,
-          `fill="${inks[prev[2]]}" stroke="#f8edcf" stroke-width="2"`,
+          `fill="${palette[prev[2]]}" stroke="#f8edcf" stroke-width="2"`,
         );
-      marks += circle(x, y, 10, `fill="${inks[ink]}" stroke="#f8edcf" stroke-width="2"`);
+      marks += circle(x, y, 10, `fill="${palette[ink]}" stroke="#f8edcf" stroke-width="2"`);
       strokes[ink] += 'M' + x + ' ' + y;
     } else strokes[ink] += 'L' + x + ' ' + y;
   }
-  return (
-    strokes
-      .map((d, i) =>
-        d
-          ? `<path d="${d}" fill="none" stroke="${inks[i]}" stroke-linejoin="round" stroke-linecap="round" stroke-width="5"/>`
-          : '',
-      )
-      .join('') + marks
-  );
+  const paths = strokes.map((d, i) => {
+    if (!d) return '';
+    const edge = glass
+      ? `<path d="${d}" stroke="${i === 3 ? '#ffebc6' : '#102331'}" stroke-width="8" opacity=".75"/>`
+      : '';
+    return edge + `<path d="${d}" stroke="${palette[i]}" stroke-width="5"/>`;
+  });
+  return `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${paths.join('')}${marks}</g>`;
 }
+
+/** Draw once per clear. Only the glass projection changes as the camera moves. */
+export function clearPathArt(
+  cab: Cabinet,
+  top: number,
+  height: number,
+  drop: readonly PathPoint[][],
+) {
+  const routes = drop.map((route) => lines(route, route.length - 1, true));
+  const opacity = routes.length > 2 ? 0.72 : 0.94;
+  return `<svg viewBox="${cab.railLeft} ${top} ${cab.railRight - cab.railLeft} ${height}" preserveAspectRatio="none" aria-hidden="true" opacity="${opacity}">${routes.join('')}</svg>`;
+}
+
 function field(cab: Cabinet, installed: readonly Placement[]) {
   const left = cab.railLeft,
     w = cab.railRight - left,

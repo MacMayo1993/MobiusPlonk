@@ -1,6 +1,11 @@
 import { it, expect } from 'vitest';
-import { STARTER_CABINET as cabinet, simulateDrop, startContract } from '../core/index.ts';
-import { traceJourneys, strongestPrint, savedPrint } from './plonkHistory.ts';
+import {
+  buildPegs,
+  STARTER_CABINET as cabinet,
+  simulateDrop,
+  startContract,
+} from '../core/index.ts';
+import { clearRoutes, traceJourneys, strongestPrint, savedPrint } from './plonkHistory.ts';
 
 it('follows the actual red and blue route without drawing a line across the seam', () => {
   const drop = simulateDrop({ cabinet, seed: 1, x: 405, placements: new Map() });
@@ -39,4 +44,30 @@ it('keeps each sibling and the strongest scoring route separate from the drop to
   expect(savedPrint(printed, run)).toBeNull();
   expect(savedPrint(printed, { ...next, seed: 19 })).toBeNull();
   expect(savedPrint({ ...printed, route: [['<', 1, 1, 0]] }, next)).toBeNull();
+});
+
+it('draws the absorbed partner up to Violet Fusion without giving it a second payout', () => {
+  const drop = simulateDrop({
+    cabinet,
+    seed: 1,
+    x: buildPegs(cabinet)[2]!.x + 4,
+    discs: 3,
+    crit: true,
+    launchSpacing: 5,
+    relics: ['violetFusion'],
+    placements: new Map(),
+  });
+  const journeys = traceJourneys(drop, 1);
+  const routes = clearRoutes(drop, journeys, false);
+  expect(routes).toHaveLength(drop.tracks.length);
+  expect(routes.length).toBeGreaterThan(journeys.size);
+  expect(routes.some((route) => route.some(([, , ink]) => ink === 2))).toBe(true);
+  drop.tracks.forEach((track, i) => {
+    const scored = journeys.get(track.discId);
+    if (scored) expect(routes[i]).toBe(scored.route);
+    expect(routes[i]!.at(-1)!.slice(0, 2)).toEqual([
+      Math.round(track.xs.at(-1)!),
+      Math.round(track.ys.at(-1)!),
+    ]);
+  });
 });
