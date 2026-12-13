@@ -108,3 +108,24 @@ describe('phone impact feedback', () => {
     }
   });
 });
+
+it('gives different materials and rare relics distinct patterns and honours mute', () => {
+  const vibrate = vi.fn(() => true);
+  vi.stubGlobal('navigator', { vibrate });
+  vi.stubGlobal('document', { hidden: false });
+  try {
+    for (const part of ['springCup', 'glassPeg', 'brassBumper', 'seamMagnet'] as const) {
+      createHaptics(STARTER_CABINET, { haptics: true }).event({ ...contact, part });
+      createHaptics(STARTER_CABINET, { haptics: false }).event({ ...contact, part });
+    }
+    createHaptics(STARTER_CABINET, { haptics: true }).event({
+      ...contact,
+      kind: 'relic',
+      relic: 'savantMagritte',
+    });
+    expect(vibrate).toHaveBeenCalledTimes(5);
+    expect(new Set(vibrate.mock.calls.map((p) => JSON.stringify(p))).size).toBe(5);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

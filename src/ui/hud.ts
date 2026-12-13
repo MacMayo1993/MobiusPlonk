@@ -8,6 +8,7 @@ import {
   type DropTally,
 } from '../core/index.ts';
 import { hasSavantProfile, itemArt, type SavantId } from './workshopArt.ts';
+import { quotaCounter } from './quotaCounter.ts';
 import { button, compactScore, el, money, score } from './dom.ts';
 import { PROP_ONE_VIEWBOX, propOneFigure } from './propOne.ts';
 import { sourceChip, type SourceChip } from './receiptView.ts';
@@ -144,6 +145,8 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
   const quotaFill = el('span', 'hud-quota-fill');
   const marker = el('span', 'hud-score-marker');
   const total = el('strong', 'hud-score-total');
+  const roll = quotaCounter(total, quotaText);
+  let closingMet = true;
   const factors = el('small', 'hud-score-factors');
   const change = el('small', 'hud-score-change');
   const chips = el('span', 'hud-score-chips');
@@ -409,9 +412,10 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
       const text = (delta > 0 ? '+' : '') + compactScore(delta);
       if (change.textContent !== text) change.textContent = text;
     }
+    roll(value, lastScore, !live && closingMet && value >= quota);
     if (value !== lastScore) {
       lastScore = value;
-      total.textContent = compactScore(value);
+
       const progress = (100 * Math.min(value, quota)) / Math.max(1, quota);
       const label = `${Math.floor(progress)}%`;
       if (percent.textContent !== label) percent.textContent = label;
@@ -494,6 +498,7 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
     update(model) {
       const columns = model.closingColumns;
       closing.hidden = !columns;
+      closingMet = !columns || columns.length >= HARD_CLOSING_COLUMNS;
       if (columns) {
         const text = `Hard Closing · ${Math.min(columns.length, HARD_CLOSING_COLUMNS)} of ${HARD_CLOSING_COLUMNS} columns lit`;
         if (closing.textContent !== text) closing.textContent = text;

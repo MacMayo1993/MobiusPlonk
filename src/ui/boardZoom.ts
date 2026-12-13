@@ -146,6 +146,8 @@ export function mountBoardZoom(
     true,
   );
   return {
+    controls,
+    restore: draw,
     show(on: boolean, design = false) {
       if (visible === on && setup === design) return;
       if (setup !== design) index = design ? 1 : personalIndex;

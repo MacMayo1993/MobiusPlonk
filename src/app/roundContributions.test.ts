@@ -61,3 +61,18 @@ it('keeps individual socket scores across stages and reloads, then clears them f
   expect(resumeContributions(first, { ...run, round: 2 }).pegPoints).toBeUndefined();
   expect(resumeContributions(first, { ...second, seed: 8 }).pegPoints).toBeUndefined();
 });
+it('counts real contacts in the heatmap independently of point grants and persists them across stages', () => {
+  const run = startContract(12);
+  const parts = new Map<number, PartId>();
+  const drop = simulateDrop({ cabinet, seed: 12, x: 300, placements: parts, discs: 2 });
+  const hits = drop.ledger.filter((e) => e.kind === 'contact' && !e.passed);
+  const first = roundContributions(resumeContributions(null, run), run, drop, parts, false);
+  expect(Object.values(first.pegHits!).reduce((n, h) => n + h, 0)).toBe(hits.length);
+  const next = { ...run, stage: 2 as const, dropIndex: 1 };
+  const restored = resumeContributions(JSON.parse(JSON.stringify(first)), next);
+  expect(restored.pegHits).toEqual(first.pegHits);
+  const second = roundContributions(restored, next, drop, parts, true);
+  expect(Object.values(second.pegHits!).reduce((n, h) => n + h, 0)).toBe(hits.length * 2);
+  expect(resumeContributions({ ...first, pegHits: { 1: -1 } }, next).pegHits).toBeUndefined();
+  expect(resumeContributions(first, { ...next, round: 2 }).pegHits).toBeUndefined();
+});

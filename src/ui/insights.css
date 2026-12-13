@@ -1,0 +1,311 @@
+/* The same brass controls and inky paper are used in both Workshop views. */
+#app .setup-dock {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 6px;
+  align-items: center;
+}
+#app[data-phase='setup']:has(.setup-dock:not([hidden])) #board {
+  position: relative;
+  grid-row: 2;
+}
+#app[data-phase='setup']:has(.setup-dock:not([hidden])) #hud-top {
+  display: none;
+}
+#app[data-phase='setup']:has(.setup-dock:not([hidden])) #hud-bottom {
+  position: relative;
+  grid-row: 3;
+  inset: auto;
+}
+#app .setup-head {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 51px;
+  grid-column: 1/-1;
+}
+#app .setup-head .board-zoom {
+  position: static;
+  flex: none;
+}
+#app .setup-head .board-zoom button {
+  padding: 0 2px;
+}
+#app .setup-head .setup-caption {
+  min-width: 0;
+}
+#app .setup-dock:has(.heat-key:not([hidden])) .setup-caption {
+  display: none;
+}
+#app .setup-dock .setup-title {
+  font: 650 clamp(13px, 4vw, 18px)/1.05 var(--display);
+}
+#app .setup-dock .setup-hint {
+  font: 500 14px/1.1 var(--display);
+  margin: 2px 0 0;
+}
+#app .heat-key:not([hidden]) {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 2px 4px;
+  font: 600 13px/1.05 var(--display);
+}
+#app .setup-dock .heat-key .btn {
+  min-height: 34px;
+}
+.heat-key span {
+  grid-column: 1/-1;
+  text-align: center;
+}
+#app .setup-tools,
+#app .setup-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  gap: 5px;
+  grid-area: auto;
+}
+#app .setup-tools .btn,
+#app .setup-actions .btn,
+#app .heat-key .btn {
+  min-width: 0;
+  min-height: 44px;
+  font: 650 clamp(13px, 3.8vw, 17px)/1 var(--display);
+  letter-spacing: 0;
+  white-space: normal;
+  padding: 4px;
+}
+#app .heat-key .btn[aria-pressed='true'],
+#app .setup-tools .btn[aria-pressed='true'] {
+  background: #234862;
+  color: #ffedc2;
+}
+.heat-glass {
+  background: #100e1b69;
+  z-index: 2;
+}
+#board:has(~ .heat-glass:not([hidden])) .edit-pegs {
+  display: none;
+}
+.modal-scrim .modal .history-link {
+  font: inherit;
+  min-height: 40px;
+  padding: 2px 4px;
+  color: #174868;
+  border: 0;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.journey,
+.print-sheet {
+  display: grid;
+  gap: 6px;
+  text-align: center;
+  align-content: start;
+}
+.journey-picker {
+  background: #fcf0d6;
+  color: #3a2716;
+  font: 600 17px/1 var(--display);
+  border: 1px solid #826544;
+  min-width: 0;
+  width: 100%;
+  padding: 4px;
+  min-height: 40px;
+}
+.route-figure svg,
+.print-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 46dvh;
+}
+.print-art svg {
+  max-height: 58dvh;
+}
+.route-controls,
+.test-rack {
+  display: grid;
+  align-items: center;
+  gap: 6px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+}
+.test-rack {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.modal .route-controls .btn {
+  font-size: 25px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+}
+.route-controls input,
+.test-rack input {
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: #214a68;
+}
+.test-rack input {
+  appearance: none;
+  background: var(--zones) center / 100% 13px no-repeat;
+  cursor: pointer;
+}
+.test-rack input::-webkit-slider-thumb {
+  appearance: none;
+  width: 13px;
+  height: 28px;
+  background: #f6ebbe;
+  border: 2px solid #332010;
+  box-shadow: 0 0 0 1px #f3dd9a;
+  border-radius: 3px;
+}
+.test-rack input::-moz-range-thumb {
+  width: 13px;
+  height: 28px;
+  background: #f6ebbe;
+  border: 2px solid #332010;
+  border-radius: 3px;
+}
+.route-caption,
+.test-note,
+.print-legend {
+  font: 600 clamp(14px, 4vw, 18px)/1.15 var(--display);
+  text-align: center;
+}
+.route-sum {
+  font: 700 clamp(18px, 5.4vw, 26px)/1.05 var(--display);
+  color: #184768;
+  font-variant-numeric: lining-nums;
+  overflow-wrap: anywhere;
+}
+.run-print {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  justify-self: center;
+  display: block;
+  margin: 0 auto 6px;
+  cursor: zoom-in;
+  box-shadow: 0 2px 6px #39241357;
+}
+.run-print svg {
+  display: block;
+  height: clamp(86px, 22dvh, 212px);
+  width: auto;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #app .setup-dock {
+    grid-template-columns: minmax(260px, 1fr) 24% 24%;
+    padding: 3px 4px;
+  }
+  #app .setup-head {
+    grid-column: 1;
+  }
+  #app[data-phase='setup']:has(.setup-dock:not([hidden])) #hud-bottom {
+    width: 100%;
+    max-width: 900px;
+  }
+  #app .setup-hint {
+    display: none;
+  }
+  .journey,
+  .print-sheet {
+    grid-template-columns: 1fr 1fr;
+  }
+  .route-figure,
+  .print-art {
+    grid-row: 1/6;
+    grid-column: 1;
+  }
+}
+#app .hud-score-total {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.06;
+  overflow: hidden;
+  background: linear-gradient(#966e35, #f0cf85 20%, #ffedb1 47%, #e7bc70 53%, #f4d995 82%, #ad8242);
+  color: #2e210e;
+  box-shadow: inset 0 0 0 1px #624922ac;
+  padding: 0 3px;
+  border-radius: 3px;
+  max-width: 100%;
+  font-size: clamp(11px, 20cqw, 19px);
+  letter-spacing: 0;
+}
+.hud-score-total span {
+  display: inline-block;
+  box-shadow: 1px 0 0 #94653059;
+  padding-inline: 0.035em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.hud-score-total span:last-child {
+  box-shadow: none;
+}
+#app .is-secured .hud-score-total {
+  box-shadow:
+    inset 0 0 0 1px #694419,
+    0 0 0 1px #285432;
+}
+#app .is-secured .hud-score-goal {
+  background: linear-gradient(#d1ecac, #acc989);
+  color: #12381b;
+}
+#app .is-secured .hud-score-goal small:before {
+  content: '✓ ';
+  font-weight: bold;
+}
+#app .is-secured .goal-prefix {
+  display: none;
+}
+@container (max-width:78px) {
+  #app .hud-score-total {
+    font-size: clamp(10px, 16cqw, 13px);
+    padding: 0 1px;
+  }
+}
+#app.is-stage-clear .hud-score-total::after {
+  content: none;
+}
+#app .boss-engraving:not([hidden]) {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  background: linear-gradient(#191d21, #343f47 48%, #1b282f);
+  border-block: 2px ridge #cda75b;
+  border-radius: 2px;
+  font: 600 clamp(13px, 3.7vw, 16px)/1.12 var(--display);
+  color: #fff2d2;
+  padding: 2px 4px;
+  min-width: 0;
+  font-variant-numeric: lining-nums;
+  text-shadow: 0 1px 1px #000;
+}
+.boss-engraving strong {
+  font-variant: small-caps;
+  letter-spacing: 0.045em;
+  color: #ffda92;
+}
+.boss-engraving span:first-of-type {
+  color: #dc995c;
+  font-size: 0.72em;
+}
+.boss-engraving.satisfied span {
+  color: #c2eba1;
+}
+#app:has(.boss-engraving:not([hidden])) .stage-rule {
+  display: none;
+}
+.heat-glass .reading circle:first-child {
+  stroke: #fffbe6;
+  stroke-width: 5;
+}

@@ -8,7 +8,7 @@ import {
   step,
   type RunState,
 } from '../core/index.ts';
-import { previewRelic } from './relicPreview.ts';
+import { previewRelic, testLaunch } from './relicPreview.ts';
 
 function workshop(): RunState {
   for (let seed = 1; seed < 200; seed++) {
@@ -46,4 +46,24 @@ it('keeps the open pack, gallery and undo history intact and matches the actual 
   expect(openPack(run.workshop!)).toBe('relic');
   expect(encodeRun(run)).toBe(saved);
   expect(previewRelic(cab, chosen, id, 0)).toBeNull();
+});
+
+it('test drops leave the loaded disc, wear, undo stack, cash and real launch untouched', () => {
+  const run: RunState = {
+    ...workshop(),
+    loadedDisc: 'flywheel',
+    placements: [{ part: 'glassPeg', pegId: 3 }],
+  };
+  const saved = encodeRun(run);
+  const entered = step(run, { type: 'leaveWorkshop' }).state;
+  for (const at of [0, 450, 970]) {
+    const real = step(entered, { type: 'launch', at });
+    const trial = testLaunch(cab, run, at)!.current;
+    expect(trial.requested).toBe(real.applied!.requested);
+    expect(trial.drop.ledger).toEqual(real.drop!.ledger);
+    expect(trial.drop.stats).toEqual(real.drop!.stats);
+    expect(encodeRun(run)).toBe(saved);
+  }
+  expect(testLaunch(cab, run, -1)).toBeNull();
+  expect(testLaunch(cab, entered, 500)).toBeNull();
 });

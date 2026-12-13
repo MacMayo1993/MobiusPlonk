@@ -1,4 +1,4 @@
-import { previewRelic } from '../app/relicPreview.ts';
+import { previewRelic, testLaunch } from '../app/relicPreview.ts';
 import {
   AIM,
   discRadiusMilli,
@@ -18,7 +18,11 @@ import { pegIconCanvas } from '../render/fx/pegIcons.ts';
 import { button, compactScore, el } from './dom.ts';
 import type { ModalHost } from './modal.ts';
 
-/** A pocket-sized plate, never installed in the live renderer. */
+export function showTestDrop(modals: ModalHost, cab: Cabinet, run: RunState) {
+  const sample = testLaunch(cab, run, 500);
+  if (sample) showTrial(modals, cab, run, sample);
+}
+
 export function showRelicPreview(
   modals: ModalHost,
   cab: Cabinet,
@@ -27,8 +31,19 @@ export function showRelicPreview(
   price: number,
 ) {
   const sample = previewRelic(cab, run, id, price);
-  if (!sample) return;
-  const { current, fitted, pegs, aim } = sample;
+  if (sample) showTrial(modals, cab, run, sample, id);
+}
+
+/** The preview and the practice plate share one renderer and no saved state. */
+function showTrial(
+  modals: ModalHost,
+  cab: Cabinet,
+  run: RunState,
+  sample: NonNullable<ReturnType<typeof previewRelic>>,
+  id?: RelicId,
+) {
+  const { current, fitted, pegs } = sample;
+  let aim = sample.aim;
   const body = el('div', 'modal-body relic-trial');
   const choices = el('div', 'trial-choice');
   const before = button('Current', 'btn', () => show(current));
@@ -78,7 +93,7 @@ export function showRelicPreview(
   }
   const payout = el('strong', 'trial-payout');
   const total = el('span', 'trial-total');
-  total.append(el('span', '', 'Sample'), payout);
+  total.append(el('span', '', id ? 'Sample' : 'Test score'), payout);
   info.append(coin, total, status, detail);
   plate.append(board, info);
   const scrub = el('input');
@@ -88,7 +103,40 @@ export function showRelicPreview(
   const controls = el('div', 'trial-controls');
   const replay = button('Replay', 'btn', play);
   controls.append(scrub, replay);
-  body.append(choices, plate, controls);
+  if (id) body.append(choices);
+  else {
+    const rack = el('div', 'test-rack');
+    const slider = el('input');
+    slider.type = 'range';
+    slider.min = '0';
+    slider.max = String(AIM.span);
+    slider.value = String(aim);
+    slider.setAttribute('aria-label', 'Test release position');
+    const zones = current.meter.zones;
+    const stops = zones.map((z) => {
+      const color = z.kind === 'crit' ? '#e9b336' : '#9c3c2d';
+      return [z.from, z.to].map((v) => color + ' ' + (100 * v) / AIM.span + '%').join(', ');
+    });
+    const marks = zones.flatMap((z, i) => [
+      '#306482 ' + (100 * z.from) / AIM.span + '%',
+      stops[i],
+      '#306482 ' + (100 * z.to) / AIM.span + '%',
+    ]);
+    slider.style.setProperty(
+      '--zones',
+      'linear-gradient(to right,#306482,' + marks.join(',') + ',#306482)',
+    );
+    const launch = button('Drop', 'btn btn-primary', () => {
+      const test = testLaunch(cab, run, slider.valueAsNumber);
+      if (!test) return;
+      aim = test.aim;
+      show(test.current);
+    });
+    rack.append(slider, launch);
+    body.append(rack);
+  }
+  body.append(plate, controls);
+  if (!id) body.append(el('small', 'test-note', 'Free practice · No drops spent or rewards kept'));
   let frame = 0;
   let view = fitted;
   let lastFace: HTMLCanvasElement | undefined;
@@ -103,14 +151,19 @@ export function showRelicPreview(
     trim.setRelics(next.active);
     lastFace = undefined;
     scrub.max = String(next.drop.ticks);
-    payout.textContent = compactScore(next.drop.settlement.payout) + ' pts';
+    payout.textContent = compactScore(id ? next.drop.settlement.payout : next.requested) + ' pts';
     const count = next.drop.stats.discs;
     status.textContent =
       count + ' PLONK' + (count === 1 ? '' : 's') + '\n' + next.drop.stats.contacts + ' hits';
     const zone = next.meter.zones.find((z) => z.kind === 'crit');
     const crossings = next.drop.stats.physicalCrossings;
-    detail.textContent =
-      on && !next.active.includes(id)
+    detail.textContent = !id
+      ? next.zone === 'crit'
+        ? 'Critical'
+        : next.zone
+          ? 'Nega-PLONK'
+          : crossings + ' rail ' + (crossings === 1 ? 'flip' : 'flips')
+      : on && !next.active.includes(id)
         ? 'Covered by the Curator'
         : id === 'extraToken'
           ? next.drops + ' drops'
@@ -188,7 +241,11 @@ export function showRelicPreview(
       const i = tick - t.startTick;
       if (i < 0 || i >= t.xs.length) continue;
       const face = t.faces[i] === 1 ? 1 : 0;
-      const finish = trackFinish(t, tick);
+      const finish = trackFinish(
+        t,
+        tick,
+        view.zone === 'red' || view.zone === 'void' ? NEGA_FINISH : undefined,
+      );
       const art = faceArt(face, finish);
       lead ??= art;
       const x = t.xs[i]!,
@@ -241,7 +298,7 @@ export function showRelicPreview(
     draw(scrub.valueAsNumber);
   });
   modals.open({
-    title: RELICS[id].name,
+    title: id ? RELICS[id].name : 'Test drop',
     body,
     className: 'modal-small leaf-dialog relic-preview-dialog',
     onClose: () => {

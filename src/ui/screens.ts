@@ -742,6 +742,7 @@ export interface EndModel {
 }
 
 export interface EndHandlers {
+  print?: HTMLElement;
   onEndless(): void;
   onNewContract(): void;
   onMenu(): void;
@@ -749,6 +750,7 @@ export interface EndHandlers {
 
 export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
   const body = el('div', `modal-body end end-${model.won ? 'won' : 'lost'}`);
+  if (handlers.print) body.append(handlers.print);
   body.append(el('p', 'end-detail', model.detail));
   body.append(statGrid(model.stats.slice(0, 1)));
   const actions = el('div', 'modal-actions end-actions');

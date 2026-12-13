@@ -1,3 +1,4 @@
+import { lightSky } from './sky.ts';
 import { createSeamLens } from './fx/seamLens.ts';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -399,10 +400,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       targetRimColor.setHex(spec.rimHex);
       targetHemiSky.setHex(spec.hemiSky);
       targetHemiGround.setHex(spec.hemiGround);
-      const cached = backdropCache.get(spec.url);
+      const cached = backdropCache.get(spec.key);
       if (cached) {
-        backdropCache.delete(spec.url);
-        backdropCache.set(spec.url, cached);
+        backdropCache.delete(spec.key);
+        backdropCache.set(spec.key, cached);
         activeBackdrop = cached;
         fitBackdropCover(activeBackdrop, viewport.x || 1, viewport.y || 1, activeFlip);
         scene.background = activeBackdrop;
@@ -416,12 +417,14 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
             tex.dispose();
             return;
           }
+          const painted: THREE.Texture = tex;
+          painted.image = lightSky(tex.image, spec.sky);
           tex.generateMipmaps = false;
           tex.colorSpace = THREE.SRGBColorSpace;
           tex.minFilter = THREE.LinearFilter;
           tex.magFilter = THREE.LinearFilter;
-          backdropCache.get(spec.url)?.dispose();
-          backdropCache.set(spec.url, tex);
+          backdropCache.get(spec.key)?.dispose();
+          backdropCache.set(spec.key, tex);
           if (backdropCache.size > 2) {
             const oldest = backdropCache.entries().next().value!;
             backdropCache.delete(oldest[0]);
