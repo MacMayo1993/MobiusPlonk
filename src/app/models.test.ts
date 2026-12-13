@@ -24,6 +24,7 @@ import {
   endModel,
   hintFor,
   hudModel,
+  roundClearModel,
   roundIntroModel,
   ruleBadge,
   runUpgradeChoices,
@@ -117,6 +118,47 @@ describe('roundIntroModel', () => {
     expect(roundIntroModel({ ...run, stage: 3 })).toMatchObject({
       objective: 'Light 5 columns, either end',
       drops: 1,
+    });
+  });
+});
+
+describe('roundClearModel', () => {
+  it('pairs the exact settled Gala score with the next Closing target, including the opening load', () => {
+    const gala: RunState = {
+      ...startContract(7),
+      round: 3,
+      stage: 2,
+      roundScore: 11172,
+      extraSockets: 1,
+    };
+    const closing = { ...gala, stage: 3 as const, roundScore: 0, dropsLeft: 4 };
+    expect(roundClearModel(gala, closing, '')).toEqual({
+      heading: 'Level 3 · Gala cleared',
+      stage: 2,
+      points: 11172,
+      nextLabel: 'Start Closing',
+      detail: '2,535 in 4 drops',
+      objective: null,
+    });
+  });
+
+  it('retains Hard Closing and shows earned rewards only on a full clear', () => {
+    const gala: RunState = { ...startContract(8), round: 10, stage: 2, hardClosing: true };
+    const closing: RunState = { ...gala, stage: 3, dropsLeft: 1 };
+    expect(roundClearModel(gala, closing, '').objective).toBe('Light 5 columns, either end');
+    expect(
+      roundClearModel(closing, { ...closing, phase: 'won', won: true }, '+6 seals'),
+    ).toMatchObject({
+      nextLabel: 'Run results',
+      detail: '+6 seals',
+      objective: null,
+    });
+    const shop = inWorkshop();
+    expect(
+      roundClearModel({ ...startContract(shop.seed), stage: 3 }, shop, '4 seals pending save'),
+    ).toMatchObject({
+      nextLabel: 'Open Workshop',
+      detail: `+$${shop.workshop!.pay} · 4 seals pending save`,
     });
   });
 });

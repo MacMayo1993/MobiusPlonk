@@ -105,36 +105,50 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
     });
   }
   for (const [id, j] of byId) {
-    const t = tracks.get(id)!;
-    // Map the event ticks onto the sampled route, including extra samples at each
-    // face change. Preserve exact impact locations between regular samples.
-    let k = 1;
-    const points = j.route;
-    for (let i = 0; i < t.xs.length; i++) {
-      const x = t.xs[i]!,
-        y = t.ys[i]!,
-        ink = inkAt(t, i, negative);
-      const cut = i > 0 && (Math.abs(x - t.xs[i - 1]!) > 55 || Math.abs(y - t.ys[i - 1]!) > 55);
-      if (
-        i % 5 &&
-        !cut &&
-        ink === points.at(-1)?.[2] &&
-        i !== t.xs.length - 1 &&
-        j.stops[k]?.point !== i
-      )
-        continue;
-      points.push([Math.round(x), Math.round(y), ink, Number(cut)]);
-      while (k < j.stops.length && j.stops[k]!.point <= i) j.stops[k++]!.point = points.length - 1;
-    }
-
+    j.route = sampleRoute(tracks.get(id)!, negative, j.stops);
     j.stops.push({
       label: 'Final score',
-      point: points.length - 1,
+      point: j.route.length - 1,
       chips: j.score.chips,
       multMilli: j.score.multMilli,
     });
   }
   return byId;
+}
+
+function sampleRoute(t: DiscTrack, negative: boolean, stops: Stop[] = []) {
+  // Map the event ticks onto the sampled route, including extra samples at each
+  // face change. Preserve exact impact locations between regular samples.
+  let k = 1;
+  const points: PathPoint[] = [];
+  for (let i = 0; i < t.xs.length; i++) {
+    const x = t.xs[i]!,
+      y = t.ys[i]!,
+      ink = inkAt(t, i, negative);
+    const cut = i > 0 && (Math.abs(x - t.xs[i - 1]!) > 55 || Math.abs(y - t.ys[i - 1]!) > 55);
+    if (
+      i % 5 &&
+      !cut &&
+      ink === points.at(-1)?.[2] &&
+      i !== t.xs.length - 1 &&
+      stops[k]?.point !== i
+    )
+      continue;
+    points.push([Math.round(x), Math.round(y), ink, Number(cut)]);
+    while (k < stops.length && stops[k]!.point <= i) stops[k++]!.point = points.length - 1;
+  }
+  return points;
+}
+
+/** An absorbed fusion partner has a physical track but no independent payout. */
+export function clearRoutes(
+  drop: DropResult,
+  journeys: ReadonlyMap<number, Journey>,
+  negative: boolean,
+) {
+  return drop.tracks.map(
+    (track) => journeys.get(track.discId)?.route ?? sampleRoute(track, negative),
+  );
 }
 
 export function strongestPrint(
