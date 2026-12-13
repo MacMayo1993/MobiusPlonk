@@ -693,6 +693,7 @@ export function tutorialBody(
   pickerSelect.setAttribute('aria-label', 'Demonstrate any card live');
   const resetDemoBtn = button(tutorialLettering('Scene'), 'tut-picker-reset', () => {
     selectPageDemo();
+    pickerSelect.focus();
   });
   resetDemoBtn.title = 'Return to this page’s featured scene';
   resetDemoBtn.hidden = true;
@@ -798,6 +799,8 @@ export function tutorialBody(
   });
 
   function showIndex(): void {
+    const returnToIndex =
+      book.contains(document.activeElement) && !tabs.contains(document.activeElement);
     index = -1;
     book.classList.add('is-index');
     book.classList.remove('is-magritte');
@@ -821,9 +824,13 @@ export function tutorialBody(
     done.setAttribute('aria-label', 'Close');
     folio.textContent = `Index · ${pages.length} Plates`;
     indexLeaf.scrollTop = 0;
+    if (returnToIndex) indexTab.focus();
   }
 
   function turn(targetIndex: number): void {
+    const active = document.activeElement;
+    const leavingPage =
+      indexLeaf.contains(active) || leftLeaf.contains(active) || rightLeaf.contains(active);
     const nextIndex = Math.max(0, Math.min(pages.length - 1, targetIndex));
     book.classList.remove('is-index');
     book.classList.add('is-magritte');
@@ -948,6 +955,8 @@ export function tutorialBody(
     rightLeaf.scrollTop = 0;
 
     selectPageDemo();
+    if (leavingPage) chapterButtons.get(page.chapter)?.focus();
+    else if (next.hidden && active === next) done.focus();
   }
 
   showIndex();

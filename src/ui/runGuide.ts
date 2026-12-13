@@ -129,6 +129,8 @@ export function mountRunGuide(
   const panel = el('section', 'run-guide is-cover');
   panel.setAttribute('aria-label', bookName);
   const cover = el('header', 'guide-title-page');
+  // The cover scrolls independently of the choices on short landscape screens.
+  cover.tabIndex = 0;
   const title = bookTitle();
   const compass = guideCompass();
   const preface = el('p', 'guide-preface');
@@ -168,12 +170,15 @@ export function mountRunGuide(
     folio.setAttribute('aria-label', 'Book one, page ' + (current + 1));
     leaves.scrollTop = 0;
     const reviewing = current < notes.children.length - 1;
+    const active = document.activeElement;
     back.disabled = current <= 0;
     back.hidden = false;
     next.hidden = !reviewing && practicePage;
     next.textContent = tutorialLettering(reviewing ? 'Next page' : label);
     next.setAttribute('aria-label', reviewing ? 'Next page' : label);
     next.setAttribute('aria-disabled', String(!reviewing && !action));
+    if (active === back && back.disabled) next.focus();
+    if (active === next && next.hidden) leaves.focus();
   }
   function inscribe(heading: BookText, text: BookText) {
     const entry = el('li');

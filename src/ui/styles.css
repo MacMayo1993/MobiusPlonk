@@ -1768,6 +1768,8 @@ button:disabled {
 button:focus-visible,
 select:focus-visible,
 input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
 [tabindex]:focus-visible {
   outline: 3px solid var(--brass-deep);
   outline-offset: 2px;

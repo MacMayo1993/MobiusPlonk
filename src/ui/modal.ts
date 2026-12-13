@@ -27,9 +27,33 @@ export interface ModalHost {
   closeAll(): void;
 }
 
-// The first summary of a details element is a native tab stop even without tabindex.
-const FOCUSABLE =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), details > summary:first-of-type:not([tabindex]), [tabindex]:not([tabindex="-1"])';
+/** Recheck on every Tab. Collapsed details can leave their buttons with a non-null offsetParent. */
+function tabStops(root: HTMLElement): HTMLElement[] {
+  const candidates = root.querySelectorAll<HTMLElement>(
+    'button, [href], input, select, textarea, details > summary:first-of-type, [tabindex]',
+  );
+  return [...candidates].filter(
+    (node) =>
+      node.tabIndex >= 0 &&
+      !node.matches(':disabled') &&
+      !node.closest('[inert]') &&
+      (node.checkVisibility?.({ visibilityProperty: true }) ??
+        (node.offsetParent !== null &&
+          getComputedStyle(node).visibility === 'visible' &&
+          !node.closest('details:not([open]) > :not(summary)'))),
+  );
+}
+
+function focusDialog(modal: Modal): void {
+  const items = tabStops(modal.element);
+  const target = items.find((item) => item.hasAttribute('data-autofocus')) ?? items[0];
+  if (target) target.focus();
+  else {
+    const dialog = modal.element.querySelector<HTMLElement>('[role="dialog"]')!;
+    dialog.tabIndex = -1;
+    dialog.focus();
+  }
+}
 
 export function createModalHost(root: HTMLElement): ModalHost {
   const stack: { modal: Modal; options: ModalOptions; restore: Element | null }[] = [];
@@ -37,9 +61,15 @@ export function createModalHost(root: HTMLElement): ModalHost {
   const close = (modal: Modal): void => {
     const index = stack.findIndex((entry) => entry.modal === modal);
     if (index < 0) return;
+    const wasTop = index === stack.length - 1;
     const [entry] = stack.splice(index, 1);
     entry!.modal.element.remove();
-    if (entry!.restore instanceof HTMLElement && entry!.restore.isConnected) entry!.restore.focus();
+    if (wasTop) {
+      const previous = stack.at(-1)?.modal;
+      if (entry!.restore instanceof HTMLElement && entry!.restore.isConnected)
+        entry!.restore.focus();
+      if (previous && !previous.element.contains(document.activeElement)) focusDialog(previous);
+    }
     entry!.options.onClose?.();
   };
 
@@ -55,18 +85,28 @@ export function createModalHost(root: HTMLElement): ModalHost {
         return;
       }
       if (event.key === 'Tab') {
-        const items = [...top.modal.element.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-          (node) => node.offsetParent !== null,
-        );
+        const items = tabStops(top.modal.element);
         const first = items[0];
-        const last = items[items.length - 1];
-        if (!first || !last) return;
-        if (event.shiftKey && document.activeElement === first) {
+        const last = items.at(-1);
+        if (!first || !last) {
           event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
+          focusDialog(top.modal);
+          return;
+        }
+        // A replaced control can leave focus on the document. Also handle sections focused
+        // programmatically between tab stops, such as the socket picker and Shoppe headings.
+        const active = document.activeElement;
+        const boundary = event.shiftKey ? first : last;
+        const direction = event.shiftKey
+          ? Node.DOCUMENT_POSITION_PRECEDING
+          : Node.DOCUMENT_POSITION_FOLLOWING;
+        if (
+          !active ||
+          !top.modal.element.contains(active) ||
+          !(active.compareDocumentPosition(boundary) & direction)
+        ) {
           event.preventDefault();
-          first.focus();
+          (event.shiftKey ? last : first).focus();
         }
       }
       // Other keys (arrows for tabs, segmented controls, the volume slider) must reach the
@@ -114,10 +154,14 @@ export function createModalHost(root: HTMLElement): ModalHost {
       scrim.append(dialog);
       root.append(scrim);
       stack.push({ modal, options, restore: document.activeElement });
-      const target =
-        dialog.querySelector<HTMLElement>('[data-autofocus]') ??
-        dialog.querySelector<HTMLElement>(FOCUSABLE);
-      target?.focus();
+      // A text-only page needs a way to scroll past the fixed Close button on short screens.
+      if (
+        !options.fullPage &&
+        options.body.scrollHeight > options.body.clientHeight &&
+        !tabStops(options.body).length
+      )
+        options.body.tabIndex = 0;
+      focusDialog(modal);
       return modal;
     },
     isOpen: () => stack.length > 0,

@@ -38,7 +38,9 @@ export function mintPegUpgrades(
   const updateFunds = (funds: number) => {
     wallet.textContent = money(funds);
     const price = selected && BRASS_COSTS[selected.rank];
+    const focused = document.activeElement === purchase;
     purchase.disabled = price === undefined || funds < price;
+    if (focused && purchase.disabled) select.focus();
   };
   const purchase = button('Upgrade', 'btn btn-primary', () => {
     if (!selected) return;

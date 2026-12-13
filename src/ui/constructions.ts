@@ -189,7 +189,7 @@ export function openConstructions(host: ModalHost, run: RunState, cab: Cabinet, 
     fullPage: true,
     className: 'drawing-scrim',
   });
-  const list = () => {
+  const list = (restore?: PlanId) => {
     const grid = el('div', 'drawing-grid');
     sheet.replaceChildren(
       el(
@@ -214,6 +214,7 @@ export function openConstructions(host: ModalHost, run: RunState, cab: Cabinet, 
       card.append(art, el('strong', '', def.name), el('b', '', money(def.price)));
       card.disabled = existing.length >= DRAWING.slots;
       grid.append(card);
+      if (kind === restore) card.focus();
     }
     // Frame the complete illustration, including forks, joints and the spiral.
     // Read the eight mounted samples together, never the live board geometry.
@@ -287,7 +288,10 @@ export function openConstructions(host: ModalHost, run: RunState, cab: Cabinet, 
       fit.textContent = (run.cash < def.price ? 'Need ' : 'Build · ') + money(def.price);
     }
     const tools = el('div', 'drawing-tools');
-    tools.append(button('All plans', 'btn', list), fit);
+    tools.append(
+      button('All plans', 'btn', () => list(kind)),
+      fit,
+    );
     sheet.replaceChildren(
       el('h3', '', def.name),
       el('p', 'drawing-detail', def.text),
@@ -298,6 +302,7 @@ export function openConstructions(host: ModalHost, run: RunState, cab: Cabinet, 
     refresh();
     body.scrollTop = 0;
     tools.firstElementChild?.scrollIntoView({ block: 'nearest' });
+    (dots.find((dot) => !dot.disabled) ?? tools.querySelector('button'))?.focus();
   };
   list();
 }
