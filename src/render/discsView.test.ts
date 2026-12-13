@@ -163,3 +163,76 @@ it('only protects visible flying chips and follows the rendered rim at Heavy Coi
   view.forEachFlying(visit);
   expect(visit).toHaveBeenCalledTimes(2);
 });
+
+it('batches landed dies by finish and reuses steady stacks while another chip flies', () => {
+  const frame = cabinetFrame(STARTER_CABINET);
+  const geometry = new THREE.PlaneGeometry(1, 1);
+  const plain = new THREE.MeshBasicMaterial();
+  const special = new THREE.MeshBasicMaterial();
+  const trim = new THREE.MeshBasicMaterial({ transparent: true });
+  const view = createDiscsView(
+    frame,
+    (finish) => {
+      const group = new THREE.Group();
+      const face = new THREE.Mesh(geometry, finish === undefined ? plain : special);
+      face.position.z = 0.03;
+      face.castShadow = true;
+      group.add(face, new THREE.Mesh(geometry, trim));
+      return group;
+    },
+    0.2,
+    { reducedMotion: false, popups: true, flashes: true },
+  );
+  const stack = Array.from({ length: 22 }, (_, id) => ({
+    id,
+    face: (id % 2) as 0 | 1,
+    x: 180,
+    y: 50,
+    resting: true,
+  }));
+  const extra = { ...stack[0]!, id: 40, finish: 2 };
+  const flying = { ...stack[1]!, id: 41, resting: false };
+  const batches = () =>
+    view.root.children.filter(
+      (o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh && o.visible,
+    );
+  const visible = (material: THREE.Material) => {
+    let count = 0;
+    view.root.traverseVisible((o) => {
+      if (o instanceof THREE.Mesh && o.material === material) count++;
+    });
+    return count;
+  };
+  view.sync([...stack, extra, flying]);
+  expect(batches().map((b) => b.count)).toEqual([22, 1]);
+  expect(visible(plain)).toBe(2);
+  expect(visible(trim)).toBe(24);
+  const first = batches()[0]!;
+  expect(first.castShadow).toBe(true);
+  const matrix = new THREE.Matrix4();
+  const z = (i: number) => {
+    first.getMatrixAt(i, matrix);
+    return matrix.elements[14]!;
+  };
+  expect(z(0)).toBeCloseTo(view.positionOf(0)!.z + 0.03);
+  expect(z(1)).toBeCloseTo(view.positionOf(1)!.z - 0.03);
+  expect(view.positionOf(1)!.z).toBeGreaterThan(view.positionOf(0)!.z);
+  const version = first.instanceMatrix.version;
+  view.sync([...stack, extra, { ...flying, x: 130 }]);
+  expect(first.instanceMatrix.version).toBe(version);
+  view.setScale(1.25);
+  expect(z(0)).toBeCloseTo(view.positionOf(0)!.z + 0.03 * 1.25);
+  view.setHidden(0, true);
+  expect(first.count).toBe(21);
+  view.setHidden(0, false);
+  expect(first.count).toBe(22);
+  view.sync([{ ...stack[0]!, x: 70 }, stack[1]!]);
+  expect(view.positionOf(0)!.z).toBe(view.positionOf(1)!.z);
+  expect(batches().map((b) => b.count)).toEqual([2]);
+  view.sync([]);
+  expect(batches()).toHaveLength(0);
+  expect(visible(trim)).toBe(0);
+  view.sync([{ ...stack[0]!, resting: false }]);
+  expect(visible(plain)).toBe(1);
+  expect(batches()).toHaveLength(0);
+});

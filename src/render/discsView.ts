@@ -5,6 +5,7 @@ import { formatBoardTotal } from './fx/popups.ts';
 import { type DiscId, type RelicId, type Cabinet, type Face } from '../core/index.ts';
 import { createRelicTrim } from './relicTrim.ts';
 import { mintFaceCanvas } from './mintCoinArt.ts';
+import { createLandedChips } from './landedChips.ts';
 import type { ChipFinish } from './finishes.ts';
 import { drawnDiscRadius, SLAB_Z, type CabinetFrame } from './coords.ts';
 import { brassMaterial } from './materials.ts';
@@ -28,8 +29,8 @@ export const DISC_Z = HALF_DEPTH + 0.006;
 
 /** Keep the printed die's planar UVs while curving the enamel into the bezel.
  * The analytic normals meet smoothly at the centre and catch the studio lights at the lip. */
-function enamelGeometry(radius: number): THREE.RingGeometry {
-  const face = new THREE.RingGeometry(0, radius, 48, 8);
+function enamelGeometry(radius: number, compact: boolean): THREE.RingGeometry {
+  const face = new THREE.RingGeometry(0, radius, compact ? 32 : 48, compact ? 5 : 8);
   const position = face.getAttribute('position');
   const normal = face.getAttribute('normal');
   // Exaggerate the lacquer curve in the normals so the key light catches it even head-on.
@@ -60,7 +61,9 @@ export type DiscFactory = (finish?: ChipFinish, airborne?: boolean) => THREE.Gro
  * is a real half-turn about the vertical axis. A Mint tier changes the bezel metal and the ring
  * inlaid in each face. Mint coins carry the same tier die on both sides.
  */
-export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame) {
+export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame, compact = false) {
+  const tube = compact ? 6 : 8;
+  const segments = compact ? 32 : 48;
   const r = frame.len(drawnDiscRadius(cabinet));
   const half = 0.03;
   const lip = HALF_DEPTH - FACE_RISE;
@@ -77,13 +80,13 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame) {
       new THREE.Vector2(r * 0.95, half),
       new THREE.Vector2(inner, lip),
     ],
-    64,
+    compact ? 40 : 64,
   );
   rimGeometry.rotateX(Math.PI / 2);
-  const faceGeometry = enamelGeometry(inner * 1.005);
-  const bezelGeometry = new THREE.TorusGeometry(inner, half * 0.36, 8, 48);
+  const faceGeometry = enamelGeometry(inner * 1.005, compact);
+  const bezelGeometry = new THREE.TorusGeometry(inner, half * 0.36, tube, segments);
   // Mint tiers wear a heavier bezel, so the metal reads at a glance.
-  const tierBezelGeometry = new THREE.TorusGeometry(inner * 0.985, half * 0.4, 8, 48);
+  const tierBezelGeometry = new THREE.TorusGeometry(inner * 0.985, half * 0.4, tube, segments);
 
   const rimTexture = chipRimTexture();
   rimTexture.repeat.set(1, 1);
@@ -218,8 +221,8 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame) {
     side: THREE.DoubleSide,
   });
   // A polished light edge against dark steel stays legible over either colour of peg flare.
-  const trimRing = new THREE.TorusGeometry(r * 1.04, r * 0.062, 8, 48);
-  const steelRing = new THREE.TorusGeometry(r * STEEL_RADIUS, r * STEEL_TUBE, 8, 48);
+  const trimRing = new THREE.TorusGeometry(r * 1.04, r * 0.062, tube, segments);
+  const steelRing = new THREE.TorusGeometry(r * STEEL_RADIUS, r * STEEL_TUBE, tube, segments);
   const trim = new THREE.MeshStandardMaterial({
     color: 0xfff4cf,
     emissive: 0xffeacd,
@@ -448,6 +451,15 @@ export function createDiscsView(
   const root = new THREE.Group();
   root.name = 'discs';
   const pool = new Map<number, Entry>();
+  const batchLanded = createLandedChips(root);
+  const landed = new Map<number, DiscState>();
+  function drawLanded(): void {
+    const objects: THREE.Object3D[] = [];
+    for (const entry of pool.values()) {
+      if (entry.live && entry.resting) objects.push(entry.object);
+    }
+    batchLanded(objects);
+  }
   const hiddenBeforeSpawn = new Set<number>();
   const tags = new Map<
     number,
@@ -553,21 +565,45 @@ export function createDiscsView(
       const restingZ = new Map<number, number>();
       const placed: { x: number; y: number; z: number }[] = [];
       const stackDistSq = radius * 1.95 * (radius * 1.95);
-      const restingDiscs = discs.filter((d) => d.resting === true).sort((a, b) => a.id - b.id);
-      for (const d of restingDiscs) {
-        const p = frame.toWorld(d.x, d.y, 0);
-        let z = SLAB_Z;
-        for (const prev of placed) {
-          const dx = p.x - prev.x;
-          const dy = p.y - prev.y;
-          if (dx * dx + dy * dy < stackDistSq) z = Math.max(z, prev.z + 2 * HALF_DEPTH);
+      // Most frames only the flying chips have moved. Rebuild the stacks when a
+      // chip lands, bounces in its pocket, changes finish or leaves the board.
+      const restingDiscs = discs.filter((d) => d.resting === true);
+      const changed =
+        restingDiscs.length !== landed.size ||
+        restingDiscs.some((d) => {
+          const old = landed.get(d.id);
+          return (
+            !old ||
+            old.x !== d.x ||
+            old.y !== d.y ||
+            old.face !== d.face ||
+            old.finish !== d.finish ||
+            old.lift !== d.lift ||
+            old.banked !== d.banked ||
+            old.braided !== d.braided ||
+            pool.get(d.id)?.hidden
+          );
+        });
+      if (changed) {
+        landed.clear();
+        restingDiscs.sort((a, b) => a.id - b.id);
+        for (const d of restingDiscs) {
+          landed.set(d.id, d);
+          const p = frame.toWorld(d.x, d.y, 0);
+          let z = SLAB_Z;
+          for (const prev of placed) {
+            const dx = p.x - prev.x;
+            const dy = p.y - prev.y;
+            if (dx * dx + dy * dy < stackDistSq) z = Math.max(z, prev.z + 2 * HALF_DEPTH);
+          }
+          restingZ.set(d.id, z);
+          placed.push({ x: p.x, y: p.y, z });
         }
-        restingZ.set(d.id, z);
-        placed.push({ x: p.x, y: p.y, z });
       }
       for (const disc of discs) {
         seen.add(disc.id);
         const resting = disc.resting === true;
+        if (resting && !changed) continue;
         let entry = pool.get(disc.id);
         if (!entry) {
           const object = makeDisc(disc.finish, !resting);
@@ -655,12 +691,13 @@ export function createDiscsView(
         entry.halo.visible = !entry.hidden;
       }
       for (const [id, entry] of pool) {
-        if (seen.has(id)) continue;
+        if (!entry.live || seen.has(id)) continue;
         entry.live = false;
         entry.object.visible = false;
         entry.halo.visible = false;
         clearTrail(entry);
       }
+      if (changed) drawLanded();
     },
     setHidden(id, hidden) {
       const entry = pool.get(id);
@@ -672,6 +709,7 @@ export function createDiscsView(
       entry.hidden = hidden;
       entry.object.visible = entry.live && !hidden;
       entry.halo.visible = entry.live && !hidden;
+      if (entry.resting) drawLanded();
       if (hidden) {
         clearTrail(entry);
         entry.object.rotation.y = entry.turns * Math.PI;
@@ -691,6 +729,15 @@ export function createDiscsView(
       if (scale === chipScale) return;
       chipScale = scale;
       for (const entry of pool.values()) sizeEntry(entry);
+      if (landed.size) {
+        drawLanded();
+        // The shadow offset also depends on scale.
+        for (const id of landed.keys()) {
+          const e = pool.get(id)!;
+          const offset = e.banked ? 0 : radius * chipScale * 0.22;
+          e.halo.position.set(e.last.x + offset, e.last.y - offset * 1.4, e.halo.position.z);
+        }
+      }
     },
     scoreEvent,
     clearScores,
@@ -737,6 +784,10 @@ export function createDiscsView(
                   : 'blue';
             if (object.element.dataset.tint !== tint) object.element.dataset.tint = tint;
           }
+        }
+        if (!entry.live) {
+          entry.trail.mesh.visible = false;
+          continue;
         }
         const target = entry.turns * Math.PI;
         entry.object.rotation.y = Math.min(target, entry.object.rotation.y + FLIP_SPEED * dt);

@@ -582,6 +582,9 @@
 #app .lane-word.is-nega {
   --tag-colour: var(--byrne-red, #c8341f);
 }
+#app .lane-word.has-entered {
+  animation: none;
+}
 #app .lane-word.is-leaving {
   position: absolute;
   animation: lane-out 0.24s ease-in forwards;

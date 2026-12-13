@@ -933,7 +933,9 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='reduced'])
-    .card.is-plate:is(.rarity-epic, .rarity-legendary)
+    .card.is-plate:is(.rarity-epic, .rarity-legendary):where(
+      :not(.plonk-in-flight .gallery-plate *)
+    )
     .item-stage.item-stage {
     animation: arch-glow 2.4s ease-in-out infinite;
   }
@@ -944,6 +946,11 @@
       0 0 var(--glow-r) var(--glow),
       0 0 calc(var(--glow-r) * 1.8) var(--glow);
   }
+}
+
+/* Hold the title baseline steady across all rarities, including double-rule Savants. */
+.gallery-plate .card.is-plate .card-front.card-front {
+  border-width: 2px !important;
 }
 
 /* A gallery frame firing: the printed plate lights in its rarity colour. */

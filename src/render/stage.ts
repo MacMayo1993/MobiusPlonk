@@ -141,6 +141,9 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   container.append(labels.domElement);
 
   const scene = new THREE.Scene();
+  // The stationary scene root is shared by WebGL and the CSS2D overlay. Update its
+  // children once per frame instead of letting both renderers walk the hierarchy.
+  scene.matrixWorldAutoUpdate = false;
   const fallbackBackdrop = backdropTexture();
   let activeBackdrop: THREE.Texture = fallbackBackdrop;
   let activeFlip = false;
@@ -349,6 +352,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     const dt = Math.min(timer.getDelta(), 0.1);
     for (const callback of callbacks) callback(dt);
     place(dt);
+    scene.updateMatrixWorld();
     composer.render(dt);
     labels.render(scene, camera);
     options.afterRender?.(camera, viewport.x, viewport.y);

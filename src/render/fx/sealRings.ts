@@ -120,7 +120,11 @@ const STAMP_STYLE: Record<StampId, number> = {
   abstract: 3,
 };
 
-export function createSealRings(positions: readonly THREE.Vector3[], capRadius: number): SealRings {
+export function createSealRings(
+  positions: readonly THREE.Vector3[],
+  capRadius: number,
+  compact = false,
+): SealRings {
   const count = positions.length;
   const colours = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
   const infos = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
@@ -145,7 +149,12 @@ export function createSealRings(positions: readonly THREE.Vector3[], capRadius: 
 
   // A metallic foot collar keeps the motif seated on the peg hardware.
   const foot = new THREE.InstancedMesh(
-    new THREE.TorusGeometry(capRadius * 1.22, capRadius * 0.09, 10, 36),
+    new THREE.TorusGeometry(
+      capRadius * 1.22,
+      capRadius * 0.09,
+      compact ? 6 : 10,
+      compact ? 24 : 36,
+    ),
     new THREE.MeshStandardMaterial({ metalness: 0.92, roughness: 0.28 }),
     count,
   );

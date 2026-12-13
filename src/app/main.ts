@@ -345,8 +345,10 @@ function main(): void {
 
   // Scene
   const frame = cabinetFrame(cabinet);
-  const makeDisc = createDiscFactory(cabinet, frame);
-  const view = createCabinetView(cabinet, frame, { prefs, makeDisc });
+  // Choose subdivision once at setup. The physical radii and the CSS labels stay unchanged.
+  const compact = window.matchMedia('(pointer: coarse), (max-width: 640px)').matches;
+  const makeDisc = createDiscFactory(cabinet, frame, compact);
+  const view = createCabinetView(cabinet, frame, { prefs, makeDisc, compact });
   const phoneBoard = window.matchMedia(
     '(max-width: 640px), (pointer: coarse) and (max-height: 640px)',
   );
@@ -861,7 +863,6 @@ function main(): void {
         : announcer.toast(el('span', 'item-description', `${relic.name}: ${relic.summary}`)),
     onRelics: openRelics,
   });
-  popups.setLane(hud.comboLane);
   const aim = mountAimBar(
     {
       onSelectChute: (i) => {
@@ -1105,6 +1106,28 @@ function main(): void {
   }
   let liveJackpots: Record<number, number> = {};
   let liveLit: number[] = [];
+  // Live jackpots and lit columns can change every tick. They never change the installed pegs.
+  function syncSlabs(run: RunState | null): void {
+    const memory = run?.boardMemory;
+    const flags = run?.relics ?? [];
+    const last = memory?.lastSlab;
+    const target =
+      flags.includes('lookingGlass') && last != null ? 2 * cabinet.bins.length - 1 - last : null;
+    const lit = flags.includes('fullHouse')
+      ? playing === 'run'
+        ? liveLit
+        : (memory?.lit ?? [])
+      : [];
+    const columns = run && isHardClosing(run) ? (run.closingColumns ?? []) : null;
+    const pots = playing === 'run' ? liveJackpots : (memory?.jackpots ?? {});
+    const swapped =
+      !!run &&
+      !run.workshop &&
+      visitorFor(run.seed, run.round) === 'illusionist' &&
+      encounter(run, cabinet).swapped;
+    view.setSlabs(target, lit, columns);
+    view.setJackpots(pots, swapped);
+  }
   const syncBoard = (): void => {
     const placements =
       mode === 'mint'
@@ -1146,40 +1169,13 @@ function main(): void {
     }
     const memory = run?.boardMemory;
     if (playing !== 'run') houseMarks.reset(memory?.hazardStacks);
-    const flags = run?.relics ?? [];
-    const last = memory?.lastSlab;
-    const target =
-      flags.includes('lookingGlass') && last != null ? 2 * cabinet.bins.length - 1 - last : null;
-    const lit = flags.includes('fullHouse')
-      ? playing === 'run'
-        ? liveLit
-        : (memory?.lit ?? [])
-      : [];
-    const columns = run && isHardClosing(run) ? (run.closingColumns ?? []) : null;
-    const pots = playing === 'run' ? liveJackpots : (memory?.jackpots ?? {});
-    const swapped =
-      !!run &&
-      !run.workshop &&
-      visitorFor(run.seed, run.round) === 'illusionist' &&
-      encounter(run, cabinet).swapped;
-    const memorySignature = [
-      swapped,
-      key,
-      JSON.stringify(memory?.pegs),
-      JSON.stringify(pots),
-      target,
-      lit.join(','),
-      columns ? 'hard:' + columns.join(',') : '',
-    ].join('|');
-    if (memoryKey !== memorySignature) {
-      if (memoryKey.split('|')[0] !== key || playing !== 'run') {
-        // Every part with a badge shows its memory (the view ignores parts without one).
-        for (const id of placements.keys()) view.setPegMemory(id, memory?.pegs[id] ?? 0);
-      }
-      view.setSlabs(target, lit, columns);
-      view.setJackpots(pots, swapped);
-      memoryKey = memorySignature;
+    const nextMemory = key + '|' + JSON.stringify(memory?.pegs);
+    if (nextMemory !== memoryKey || playing !== 'run') {
+      // A live hit owns its badge until playback ends.
+      for (const id of placements.keys()) view.setPegMemory(id, memory?.pegs[id] ?? 0);
+      memoryKey = nextMemory;
     }
+    syncSlabs(run);
     // Stamps sit on the pegs whatever parts come and go.
     const stamps = shownStamps();
     const stampKey = [...stamps].join(';');
@@ -1465,7 +1461,7 @@ function main(): void {
   let holdUntil = 0;
   const paintDrop = (): void => {
     if (playing === 'run' && shown) {
-      if (slabsDirty) syncBoard();
+      if (slabsDirty) syncSlabs(shown);
       if (ruleDirty) updateHud(shown);
       else if (countersDirty) hud.updateCounters(hudCounters(shown, tally, nega, liveTax()));
       if (pendingCue) {
@@ -1632,6 +1628,7 @@ function main(): void {
     bankSources.clear();
     temporaryBadges.clear();
     playing = 'run';
+    popups.setLane(hud.comboLane);
     tally = START_TALLY;
     nega = zone === 'red' || zone === 'void';
     audited = false;
@@ -1662,6 +1659,7 @@ function main(): void {
           view.clearRailMarks();
           // Cut short by leaving the screen: the drop is already committed, just stop playing.
           playing = 'none';
+          popups.setLane(null);
           // Discard the final batch of live cues before the receipt takes over (also on Skip).
           paintDrop();
           if (token !== generation) return;

@@ -61,6 +61,10 @@
     monospace;
   pointer-events: none;
 }
+.vitrine-frame[data-progress]:has(.has-edition)::after {
+  font-size: min(18cqw, 10px);
+  padding-inline: 1px;
+}
 .vitrine-inspect > :nth-child(n + 3),
 .portal-panel,
 .card-insight {
