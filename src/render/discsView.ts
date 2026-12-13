@@ -5,6 +5,7 @@ import { formatBoardTotal } from './fx/popups.ts';
 import { type DiscId, type RelicId, type Cabinet, type Face } from '../core/index.ts';
 import { createRelicTrim } from './relicTrim.ts';
 import { mintFaceCanvas } from './mintCoinArt.ts';
+import { createPlonkLight, lightTier } from './fx/plonkLight.ts';
 import { createLandedChips } from './landedChips.ts';
 import type { ChipFinish } from './finishes.ts';
 import { drawnDiscRadius, SLAB_Z, type CabinetFrame } from './coords.ts';
@@ -451,6 +452,8 @@ export function createDiscsView(
   const root = new THREE.Group();
   root.name = 'discs';
   const pool = new Map<number, Entry>();
+  const light = createPlonkLight(prefs);
+  root.add(light.root);
   const batchLanded = createLandedChips(root);
   const landed = new Map<number, DiscState>();
   function drawLanded(): void {
@@ -469,13 +472,16 @@ export function createDiscsView(
       calculation: HTMLElement;
       base: HTMLSpanElement;
       factor: HTMLSpanElement;
-      power: number;
+      tier: number;
+      fusion: number;
       landed: number;
     }
   >();
   function clearScores(): void {
     for (const tag of tags.values()) tag.object.removeFromParent();
     tags.clear();
+    light.begin(0);
+    light.flush();
   }
   function scoreTag(id: number, tally: Tally): void {
     let tag = tags.get(id);
@@ -491,12 +497,17 @@ export function createDiscsView(
       label.append(number, calculation);
       const object = new CSS2DObject(label);
       root.add(object);
-      tag = { object, number, calculation, base, factor, power: 0, landed: 0 };
+      tag = { object, number, calculation, base, factor, tier: 0, fusion: 0, landed: 0 };
       tags.set(id, tag);
     }
     const value = settle(tally).raw;
-    tag.number.textContent = scoreFigure(value) + ' pts';
-    tag.power = value >= 10000 ? 1 : value >= 1000 ? 0.72 : value >= 250 ? 0.42 : 0;
+    const points = scoreFigure(value) + ' pts';
+    if (tag.number.textContent !== points) tag.number.textContent = points;
+    const tier = lightTier(value);
+    if (tag.tier !== tier) {
+      tag.tier = tier;
+      tag.object.element.dataset.tier = String(tier);
+    }
     // A flip changes what the next hit earns. Both operands belong to the
     // same PLONK, even when only its base changes for the rest of the drop.
     const mult = tally.multMilli;
@@ -518,6 +529,10 @@ export function createDiscsView(
     if (event.kind === 'launch') scoreTag(event.discId, DISC_START);
     if ('twinId' in event && event.twinId !== undefined) scoreTag(event.twinId, DISC_START);
     if ('after' in event && !event.global) scoreTag(event.discId, event.after);
+    if (event.kind === 'relic' && event.fusion) {
+      const survivor = tags.get(event.discId);
+      if (survivor) survivor.fusion = 1;
+    }
     if (event.kind === 'bin') {
       const tag = tags.get(event.discId);
       if (tag) tag.landed = 0.7;
@@ -756,6 +771,7 @@ export function createDiscsView(
     },
     update(dt) {
       const active: Entry[] = [];
+      light.begin(dt);
       for (const [id, entry] of pool) {
         const tag = tags.get(id);
         if (tag) {
@@ -796,7 +812,14 @@ export function createDiscsView(
         if (entry.banked) entry.halo.material.color.setHex(0xedc675);
         else entry.halo.material.color.copy(SHADOW);
         entry.halo.material.opacity = entry.banked ? 0.85 : 0.52;
-        if (entry.live && !entry.resting && !entry.hidden) active.push(entry);
+        const tint = chipTrailColour(entry.face, entry.finish);
+        if (!entry.resting && !entry.hidden) {
+          active.push(entry);
+          if (tag) {
+            light.add(entry.object, radius * chipScale, tint, tag.tier, tag.fusion);
+            tag.fusion = Math.max(0, tag.fusion - dt / 0.42);
+          }
+        }
         entry.trail.mesh.visible =
           entry.live && !entry.resting && !entry.hidden && !prefs.reducedMotion;
         if (!entry.trail.mesh.visible) {
@@ -807,7 +830,12 @@ export function createDiscsView(
         const head = points[0];
         const distance = head ? Math.hypot(head.x - entry.last.x, head.y - entry.last.y) : 0;
         const r = radius * chipScale;
-        const reach = Math.min(3 * r, (distance * 0.09) / Math.max(dt, 0.001));
+        const tier = tag?.tier ?? 0;
+        const charged = tier >= 3;
+        const reach = Math.min(
+          (charged ? 4 : 3) * r,
+          (distance * (charged ? 0.13 : 0.09)) / Math.max(dt, 0.001),
+        );
         if (!head || distance > 0.0001) {
           const point = points.length >= TRAIL_POINTS ? points.pop()! : new THREE.Vector3();
           points.unshift(point.copy(entry.last).setZ(0.006));
@@ -816,16 +844,16 @@ export function createDiscsView(
           // Standing still: let the tail catch up.
           points.pop();
         }
-        entry.trail.colour
-          .setHex(chipTrailColour(entry.face, entry.finish))
-          .multiplyScalar(1 + (tag?.power ?? 0));
+        entry.trail.colour.setHex(tint).multiplyScalar(charged ? 2.2 : 1 + 0.16 * tier);
         drawTrail(
           entry.trail,
-          r * (entry.braided ? 0.85 : 0.64) * (1 + 0.32 * (tag?.power ?? 0)),
+          r * (entry.braided ? 0.85 : charged ? 0.78 : 0.56),
           Math.max(0.0001, reach),
           entry.braided ? entry.braidPhase : undefined,
         );
       }
+
+      light.flush();
 
       // Track up to two airborne chips with subtle physical point lights so nearby pins and glass
       // physically reflect the chip's position and polarity.

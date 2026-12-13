@@ -93,7 +93,7 @@ export function setBraidScale(material: THREE.Material, scale: number): void {
 }
 
 export function braidedBezelMaterial(options: BraidOptions): THREE.MeshPhysicalMaterial {
-  const { sides, phase = 0, inner, outer, twists = 12 } = options;
+  const { sides, phase = 0, inner, outer, twists = 9 } = options;
   const material = brassMaterial();
   material.color.setHex(0xffffff);
   // Less of a mirror than plain brass, so the two metals keep their colours on the glass.
@@ -147,7 +147,7 @@ export function braidedBezelMaterial(options: BraidOptions): THREE.MeshPhysicalM
           float body = 0.7 + 0.3 * (1.0 - abs(u - 0.5) * 2.0);
           vec3 gold = vec3(1.0, 0.78, 0.36);
           vec3 silver = vec3(0.62, 0.67, 0.75);
-          vec3 white = vec3(1.25, 1.24, 1.2);
+          vec3 white = vec3(0.92, 0.9, 0.84);
           vec3 strandColour = which < 0.5 ? gold : which < 1.5 ? silver : white;
           vec3 metal = strandColour * roundness * body;
           vec3 braidColour = mix(vec3(0.1, 0.08, 0.06), metal, groove);
@@ -162,7 +162,7 @@ export function braidedBezelMaterial(options: BraidOptions): THREE.MeshPhysicalM
       // dim stretch of the board instead of both going to bronze.
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += braidLit * 0.6;',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += braidLit * 0.28;',
       );
   };
   // Distinct programs per frame shape (the uniforms differ, the source does not).

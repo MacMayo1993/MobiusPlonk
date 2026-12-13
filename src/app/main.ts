@@ -601,6 +601,7 @@ function main(): void {
     particles,
     popups,
     rig: stage.rig,
+    seam: stage.seam,
     flash: (colour, from, strength) => screen.flash(colour, from, strength),
     prefs,
   });
@@ -1169,10 +1170,14 @@ function main(): void {
     }
     const memory = run?.boardMemory;
     if (playing !== 'run') houseMarks.reset(memory?.hazardStacks);
-    const nextMemory = key + '|' + JSON.stringify(memory?.pegs);
+    const nextMemory = key + '|' + run?.roundsCleared + '|' + JSON.stringify(memory?.pegs);
     if (nextMemory !== memoryKey || playing !== 'run') {
       // A live hit owns its badge until playback ends.
-      for (const id of placements.keys()) view.setPegMemory(id, memory?.pegs[id] ?? 0);
+      for (const [id, part] of placements)
+        view.setPegMemory(
+          id,
+          part === 'scalingCore' ? (run?.roundsCleared ?? 0) : (memory?.pegs[id] ?? 0),
+        );
       memoryKey = nextMemory;
     }
     syncSlabs(run);

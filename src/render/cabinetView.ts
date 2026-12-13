@@ -1,3 +1,5 @@
+import { SCORE_INKS } from './scoreTrace.ts';
+import { crystalCharge } from './pegFinish.ts';
 import { createBadgeClearance } from './badgeClearance.ts';
 import { PegInstances } from './pegInstances.ts';
 import * as THREE from 'three';
@@ -5,6 +7,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import {
   AIM,
+  itemRarity,
   buildPegs,
   pegRingRadius,
   pegCapRadius,
@@ -248,9 +251,9 @@ const WHITE = new THREE.Color(0xffffff);
 const BIN_MIST_REST = 0.08;
 
 const BIN_LIGHT: Record<BinSpec['effect']['kind'], number> = {
-  mult: FACE_GLOW[1],
-  chips: FACE_GLOW[0],
-  cash: PALETTE.mint,
+  mult: SCORE_INKS.factor,
+  chips: SCORE_INKS.chips,
+  cash: SCORE_INKS.cash,
 };
 
 /**
@@ -939,6 +942,8 @@ export function createCabinetView(
         return '';
     }
   };
+  const charge = new Float32Array(pegs.length);
+  const lustre = new Set<number>();
   const parts: (PartId | undefined)[] = pegs.map(() => undefined);
   const facings: (Facing | undefined)[] = pegs.map(() => undefined);
   const hazards: (HazardId | undefined)[] = pegs.map(() => undefined);
@@ -1035,6 +1040,7 @@ export function createCabinetView(
     return PIN_BRASS;
   };
   const placePeg = (id: number): void => {
+    const growth = charge[id]!;
     const heat = Math.min(1, pegHeat[id]!);
     const part = parts[id];
     const hazard = part ? undefined : hazards[id];
@@ -1087,7 +1093,7 @@ export function createCabinetView(
         1,
       );
     }
-    const heightScale = size * ((look === 'none' ? 0.85 : 1) + 0.32 * heat);
+    const heightScale = size * (1 + 0.25 * growth) * ((look === 'none' ? 0.85 : 1) + 0.32 * heat);
     // Short shadows under the open gates; the full posts stand well clear of the glass.
     const reach = look === 'ring' ? gateTube * size : crownZ * heightScale;
     const shadowCentre = lift.copy(pegPositions[id]!);
@@ -1183,7 +1189,15 @@ export function createCabinetView(
         batch.set(id, null);
         return;
       }
-      matrix.compose(at, tilt, scale.set(pop * xyScale * 1.38, pop * xyScale * 1.38, pop * zScale));
+      matrix.compose(
+        at,
+        tilt,
+        scale.set(
+          pop * xyScale * (1.38 + 0.12 * growth),
+          pop * xyScale * (1.38 + 0.12 * growth),
+          pop * zScale * (1 + 0.25 * growth),
+        ),
+      );
       if (struck) matrix.premultiply(squash);
       batch.set(id, matrix);
     };
@@ -1207,6 +1221,7 @@ export function createCabinetView(
           .setHex(jewelHex)
           .lerp(glowColour.setHex(pegGlowHex(id)), (part === 'blackHole' ? 0.45 : 0.7) * heat)
       : colour.setHex(jewelHex).lerp(white, 0.55 * heat);
+    if (growth) jCol.lerp(glowColour.setHex(SCORE_INKS.growth), 0.85 * growth);
     batches.jewels.color(id, jCol);
     batches.hexJewels.color(id, jCol);
     batches.diamondJewels.color(id, jCol);
@@ -1229,7 +1244,9 @@ export function createCabinetView(
       const iconZ =
         look === 'ring'
           ? gateTube * 2 * size + 0.015
-          : (jewelZ + bezelDepth * 0.36) * heightScale + capRadius * 0.56 * pop + 0.01;
+          : (jewelZ + bezelDepth * 0.36) * heightScale +
+            capRadius * 0.56 * pop * (1 + growth * 0.25) +
+            0.01;
       const iconAt = lift.set(0, 0, iconZ).applyQuaternion(tilt).add(base);
       let spin = 0;
       if (part === 'vaneMagnet') {
@@ -1243,9 +1260,10 @@ export function createCabinetView(
         iconId,
         iconAt,
         tilt,
-        pop * (look === 'ring' ? 0.96 : 1.14),
+        pop * (look === 'ring' ? 0.96 : 1.14 + 0.12 * growth),
         spin,
         struck ? squash : undefined,
+        lustre.has(id),
       );
     } else {
       pegIcons.set(id, null, base, tilt, 0);
@@ -1752,19 +1770,38 @@ export function createCabinetView(
     setPegMemory(id, value) {
       const badge = badges.get(id);
       const glyph = badge?.element.firstElementChild;
+      const next = Math.fround(crystalCharge(parts[id], value, badgeRanks.get(id)));
+      if (charge[id] !== next) {
+        charge[id] = next;
+        placePeg(id);
+        refreshPegs();
+      }
       if (!glyph || !badge) return;
+      badge.element.classList.toggle(
+        'is-charged',
+        next > 0 || (parts[id] === 'crucible' && value > 0),
+      );
+      if (parts[id] === 'splitterPrism' || parts[id] === 'abacusPeg') badge.visible = value > 0;
       const symbol = badgeSymbol(parts[id], value, id);
       if (glyph.textContent !== symbol) glyph.textContent = symbol;
       badge.element.classList.toggle('points-left', parts[id] === 'turnstile' && value === 0);
       badge.element.classList.toggle('vermilion-pot', parts[id] === 'escrowPeg' && value < 0);
     },
     holdSpring(id, held) {
-      badges.get(id)?.element.classList.toggle('compressed', held);
+      const badge = badges.get(id);
+      if (!badge || parts[id] !== 'springCup') return;
+      badge.visible = held;
+      badge.element.classList.toggle('compressed', held);
     },
     setPlacements(placements, ranks = new Map()) {
       badgeRanks = ranks;
+      charge.fill(0);
+      lustre.clear();
       for (const peg of pegs) {
-        parts[peg.id] = placements.get(peg.id);
+        const part = placements.get(peg.id);
+        parts[peg.id] = part;
+        if (part && (itemRarity('part', part) === 'epic' || ranks.get(peg.id) === PLONK_RANK))
+          lustre.add(peg.id);
         const symbol = badgeSymbol(parts[peg.id], 0, peg.id);
         const old = badges.get(peg.id);
         if (old) {
@@ -1782,6 +1819,8 @@ export function createCabinetView(
           glyph.textContent = symbol;
           label.append(glyph);
           const badge = new CSS2DObject(label);
+          // The engraving already identifies an idle spring, unused prism or empty abacus.
+          badge.visible = part !== 'springCup' && part !== 'splitterPrism' && part !== 'abacusPeg';
           positionBadge(badge, peg.id);
           root.add(badge);
           badges.set(peg.id, badge);
@@ -1868,6 +1907,9 @@ export function createCabinetView(
     },
     clearPegEffects() {
       flares.clear();
+      for (const [id, badge] of badges) {
+        if (parts[id] === 'springCup') badge.visible = false;
+      }
       for (let id = 0; id < pegHeat.length; id++) {
         if (!pegHeat[id] && !filamentLeft[id] && knockAge[id]! >= KNOCK_SETTLE) continue;
         pegHeat[id] = 0;
@@ -2147,6 +2189,7 @@ export function createCabinetView(
       }
       if (pegsDirty) refreshPegs();
       flares.update(dt, !options.prefs.reducedMotion);
+      pegIcons.update(dt, options.prefs.reducedMotion);
       pegMarks.update(dt, options.prefs.reducedMotion);
       sealRings.update(dt, options.prefs.reducedMotion);
       binPulses.update(dt, options.prefs.reducedMotion);

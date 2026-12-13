@@ -102,7 +102,7 @@ const FRAGMENT = /* glsl */ `
 
     float flash = pow(1.0 - age, 2.0);
     float halo = flash * ink(d - mix(0.57, 0.96, age)) * 0.55;
-    float alpha = max(shape * (0.8 + 0.2 * flash), halo);
+    float alpha = max(shape * (0.48 + 0.52 * flash), halo);
     if (alpha < 0.01) discard;
     gl_FragColor = vec4(col * (1.0 + 1.4 * flash) + vec3(0.25 * flash), alpha);
     #include <tonemapping_fragment>
@@ -155,7 +155,7 @@ export function createSealRings(
       compact ? 6 : 10,
       compact ? 24 : 36,
     ),
-    new THREE.MeshStandardMaterial({ metalness: 0.92, roughness: 0.28 }),
+    new THREE.MeshStandardMaterial({ metalness: 0.82, roughness: 0.44 }),
     count,
   );
   foot.count = 0;

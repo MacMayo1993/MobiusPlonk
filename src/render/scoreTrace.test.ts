@@ -52,7 +52,11 @@ it('uses score-popup inks for recorded payouts', () => {
   expect(scoreInk({ cash: 0, ops: [] })).toBeUndefined();
   expect(scoreInk({ cash: 0, ops: [{ kind: 'addChips', chips: 8 }] })).toBe(SCORE_INKS.chips);
   expect(scoreInk({ cash: 0, ops: [{ kind: 'mulMult', factorMilli: 1200 }] })).toBe(
-    SCORE_INKS.mult,
+    SCORE_INKS.factor,
   );
+  expect(scoreInk({ cash: 0, ops: [{ kind: 'addMult', milli: 1250 }] })).toBe(SCORE_INKS.mult);
+  expect(scoreInk({ cash: 0, ops: [{ kind: 'mulMult', factorMilli: 800 }] })).toBe(SCORE_INKS.loss);
+  expect(scoreInk({ cash: 0, ops: [{ kind: 'addChips', chips: -4 }] })).toBe(SCORE_INKS.loss);
+  expect(scoreInk({ cash: -2, ops: [] })).toBe(SCORE_INKS.loss);
   expect(scoreInk({ cash: 2, ops: [] })).toBe(SCORE_INKS.cash);
 });

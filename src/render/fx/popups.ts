@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { formatMilli, STAMPS, type StampId, type ScoreOp } from '../../core/index.ts';
+import { scoreInk } from '../scoreTrace.ts';
 import { STAMP_COLORS } from '../palette.ts';
 import type { Prefs } from '../prefs.ts';
 
@@ -240,7 +241,13 @@ export function createPopups(prefs: Prefs): Popups {
         else factors.push(op.factorMilli);
       }
       if (chips === 0 && added === 0 && factors.length === 0 && cash === 0) return;
-      const cls = big
+      const highlight =
+        big ||
+        Math.abs(chips) >= 250 ||
+        Math.abs(added) >= 1000 ||
+        factors.some((f) => f >= 1500) ||
+        Math.abs(cash) >= 3;
+      const cls = highlight
         ? shoot === 'down'
           ? 'popup-score popup-big popup-shoot-down'
           : 'popup-score popup-big'
@@ -257,17 +264,17 @@ export function createPopups(prefs: Prefs): Popups {
             amount(signed(chips, formatBoardChips(Math.abs(chips))), 'popup-chips', chips < 0);
           if (added !== 0)
             amount(
-              signed(added, formatBoardMult(Math.abs(added), added < 0)) +
-                (added < 0 ? ' mult' : ''),
+              signed(added, formatBoardMult(Math.abs(added), added < 0)) + ' mult',
               'popup-mult',
               added < 0,
             );
           for (const factor of factors)
-            amount(`×${formatBoardMult(factor, factor < 1000)}`, 'popup-mult', factor < 1000);
+            amount(`×${formatBoardMult(factor, factor < 1000)}`, 'popup-factor', factor < 1000);
           if (cash !== 0)
             amount(signed(cash, `$${formatBoardChips(Math.abs(cash))}`), 'popup-cash', cash < 0);
         },
         cls,
+        highlight ? 1200 : 700,
       );
     },
     stampHit(at, stamp, ops, cash, side) {
@@ -299,6 +306,9 @@ export function createPopups(prefs: Prefs): Popups {
           node.dataset.stampLane = String(lane);
           node.style.setProperty('--stamp-lane', String(lane));
           node.dataset.stamp = stamp;
+          const ink = scoreInk({ ops, cash });
+          if (ink !== undefined)
+            node.style.setProperty('--reward-ink', '#' + ink.toString(16).padStart(6, '0'));
           node.title = STAMPS[stamp].name;
           node.style.setProperty(
             '--stamp-colour',

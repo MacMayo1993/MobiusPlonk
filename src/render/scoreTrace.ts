@@ -1,12 +1,31 @@
 import type { DiscTrack, LedgerEvent, Scored } from '../core/index.ts';
 
-// The same blue, vermilion and green as the three score-popup inks.
-export const SCORE_INKS = { chips: 0xb8dcff, mult: 0xffc8b0, cash: 0xc8f09c } as const;
+// One dominant ink per flare or trace. The label retains each operation and its own ink.
+export const SCORE_INKS = {
+  chips: 0x81c3ff,
+  mult: 0xff9175,
+  factor: 0xc497ff,
+  cash: 0xffd36b,
+  growth: 0x5ee9ad,
+  loss: 0xff4c60,
+} as const;
 
 export function scoreInk(event: Pick<Scored, 'cash' | 'ops'>): number | undefined {
-  if (event.cash) return SCORE_INKS.cash;
-  if (event.ops.some((op) => op.kind !== 'addChips')) return SCORE_INKS.mult;
-  if (event.ops.length) return SCORE_INKS.chips;
+  if (event.cash) return event.cash < 0 ? SCORE_INKS.loss : SCORE_INKS.cash;
+  let ink: number | undefined;
+  for (const op of event.ops) {
+    if (op.kind === 'mulMult') {
+      if (op.factorMilli < 1000) return SCORE_INKS.loss;
+      ink = SCORE_INKS.factor;
+    } else if (op.kind === 'addMult') {
+      if (op.milli < 0) return SCORE_INKS.loss;
+      if (ink !== SCORE_INKS.factor) ink = SCORE_INKS.mult;
+    } else {
+      if (op.chips < 0) return SCORE_INKS.loss;
+      ink ??= SCORE_INKS.chips;
+    }
+  }
+  return ink;
 }
 
 /** One sequence per physical chip. Ordinary hits and neighbour pulses never add a link. */
