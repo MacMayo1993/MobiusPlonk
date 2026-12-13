@@ -271,9 +271,6 @@
     padding: 0 1px;
   }
 }
-#app.is-stage-clear .hud-score-total::after {
-  content: none;
-}
 #app .boss-engraving:not([hidden]) {
   display: flex;
   flex: none;

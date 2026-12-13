@@ -177,6 +177,33 @@ export function roundIntroModel(run: RunState) {
   };
 }
 
+/** The settled board owns the score. Only the next action comes from the advanced save. */
+export function roundClearModel(cleared: RunState, after: RunState, rewardLabel: string) {
+  const level =
+    cleared.round > ROUNDS.length
+      ? `Endless ${cleared.round - ROUNDS.length}`
+      : `Level ${cleared.round}`;
+  const next = after.phase === 'aiming' && after.stage ? roundIntroModel(after) : null;
+  return {
+    heading: cleared.stage
+      ? `${level} · ${STAGES[cleared.stage].name} cleared`
+      : `${level} cleared`,
+    stage: cleared.stage ?? 1,
+    points: cleared.roundScore,
+    nextLabel: next
+      ? `Start ${STAGES[next.round].name}`
+      : after.phase === 'won'
+        ? 'Run results'
+        : 'Open Workshop',
+    detail: next
+      ? `${score(next.target)} in ${next.drops} ${next.drops === 1 ? 'drop' : 'drops'}`
+      : after.workshop
+        ? `+${money(after.workshop.pay)} · ${rewardLabel}`
+        : rewardLabel,
+    objective: next?.objective ?? null,
+  };
+}
+
 /**
  * The round rule badge. `audited` is null outside a drop; `dropIndex` is the drop the badge is
  * about (the Pendulum leans a different way each drop), absent in the workshop.

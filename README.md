@@ -80,7 +80,11 @@ The peg stays visible while its rim lights up. Four diamonds mean PLONKS, diagon
 
 The number on the moving bar is the **stage score**, including the current drop as it plays. A floating tag follows each active chip. The main display counts the live drop once, even when several chips are in motion. Ribbons under the bar call out combos as they trigger. If you banked 120 and the next drop shows 88 × 3.45, the bar reaches **424**. The percentage stops at 100% while the score can keep climbing.
 
-Tap **Receipt** under the drop track or **Last receipt** in Pause. A House adjustment stays beside the receipt or appears on the stage-clear summary. The receipt shows Looking Glass’s rounded payout adjustment and counts chips created or returned by relics. After a stage clears, its final score and the next goal share one summary over the board. Choose **Start Gala**, **Start Closing**, **Open Workshop** or **Run results** to continue. **Round stats** breaks down triggers, base points, multiplier, cash and the biggest catcher hit by source. **Records** tracks best drop, highest round, best total, wins, rail crossings and Mint progress.
+Tap **Receipt** under the drop track or **Last receipt** in Pause. A House adjustment stays beside the receipt or appears on the stage-clear summary. The receipt shows Looking Glass’s rounded payout adjustment and counts chips created or returned by relics.
+
+After a [stage clear](docs/screenshots/37-stage-clear.png), tap a landed PLONK to retrace its path. The score stays visible while you review the board. **Start Gala** and **Start Closing** show the next goal and drop count. After Closing, check your rewards on **Open Workshop** or **Run results**.
+
+**Round stats** breaks down triggers, base points, multiplier, cash and the biggest catcher hit by source. **Records** tracks best drop, highest round, best total, wins, rail crossings and Mint progress.
 
 ## Contracts
 

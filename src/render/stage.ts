@@ -354,7 +354,9 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     if (document.hidden || (options.isPaused?.() && time - lastFrame < 100)) return;
     lastFrame = time;
     timer.update(time);
-    const dt = Math.min(timer.getDelta(), 0.1);
+    // A slow load can leave the first frame timestamp earlier than Timer creation.
+    // Never run the cabinet lighting fades backwards.
+    const dt = THREE.MathUtils.clamp(timer.getDelta(), 0, 0.1);
     for (const callback of callbacks) callback(dt);
     place(dt);
     seam.update(camera, viewport, dt);

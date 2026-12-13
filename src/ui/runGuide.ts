@@ -15,13 +15,17 @@ function bookTitle() {
   return title;
 }
 
-/** The settled stage score and the next decision share a single leaf over the cabinet. */
+/** The score and the next decision share a single leaf beneath the settled cabinet. */
 export function roundClearPage(
-  heading: string,
-  stage: number,
-  points: number,
-  nextLabel: string,
-  nextGoal: RoundIntro | null,
+  result: {
+    heading: string;
+    stage: Stage;
+    points: number;
+    nextLabel: string;
+    detail: string;
+    adjustment: string | null;
+    objective?: string | null;
+  },
   onNext: () => void,
   onStats: () => void,
   onReceipt: () => void,
@@ -30,27 +34,20 @@ export function roundClearPage(
   const figure = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   figure.setAttribute('viewBox', PROP_ONE_VIEWBOX);
   figure.setAttribute('aria-hidden', 'true');
-  figure.innerHTML = propOneFigure(stage);
+  figure.innerHTML = propOneFigure(result.stage);
   const headline = el('div', 'stage-summary-heading');
-  headline.append(figure, el('h2', '', heading));
+  const total = score(result.points);
+  const earned = el('strong', 'stage-earned', total);
+  earned.style.setProperty('--score-length', String(total.length));
+  earned.append(el('small', '', ' pts'));
+  headline.append(figure, el('h2', '', result.heading), earned);
   page.append(headline);
-  // Use the exact score here when the HUD is hidden or abbreviates a large total.
-  const result = el('span', 'stage-earned', score(points) + ' pts');
-  if (points >= 1e6) result.classList.add('is-exact');
-  headline.append(result);
-  if (nextGoal) {
-    page.append(
-      el(
-        'p',
-        'stage-summary-goal',
-        `Next · ${score(nextGoal.target)} points in ${nextGoal.drops} ${nextGoal.drops === 1 ? 'drop' : 'drops'}`,
-      ),
-    );
-    if (nextGoal.objective) page.append(el('p', 'stage-summary-goal', nextGoal.objective));
-  }
+  if (result.adjustment) page.append(el('p', 'stage-summary-goal', result.adjustment));
+  if (result.objective) page.append(el('p', 'stage-summary-goal', result.objective));
   const actions = el('div', 'stage-summary-actions');
-  const next = button(nextLabel, 'btn btn-primary', onNext);
+  const next = button(result.nextLabel, 'btn btn-primary', onNext);
   next.dataset.autofocus = '';
+  next.append(el('small', '', result.detail));
   actions.append(
     button('Receipt', 'btn receipt-open', onReceipt),
     button('Round stats', 'btn', onStats),

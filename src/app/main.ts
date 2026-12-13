@@ -224,6 +224,7 @@ import {
   recordRows,
   relicChips,
   ruleBadge,
+  roundClearModel,
   roundIntroModel,
   roundTitle,
   socketMarks,
@@ -1783,27 +1784,14 @@ function main(): void {
   function showRoundClear(
     cleared: RunState,
     after: RunState,
-    points: number,
-    outcome: LaunchOutcome,
+    rewardLabel: string,
+    adjustment: string | null,
     onReceipt: () => void,
   ): Promise<void> {
-    const nextGoal = outcome === 'stage' && after.stage ? roundIntroModel(after) : null;
-    const heading = cleared.stage
-      ? `Level ${cleared.round} · ${STAGES[cleared.stage].name} cleared`
-      : `Level ${cleared.round} cleared`;
-    const nextLabel =
-      nextGoal && after.stage
-        ? `Start ${STAGES[after.stage].name}`
-        : outcome === 'won'
-          ? 'Run results'
-          : 'Open Workshop';
+    const result = roundClearModel(cleared, after, rewardLabel);
     return new Promise((resolve) => {
       const page = roundClearPage(
-        heading,
-        cleared.stage ?? 1,
-        points,
-        nextLabel,
-        nextGoal,
+        { ...result, adjustment },
         () => modal.close(),
         () => {
           if (contributions)
@@ -1811,32 +1799,27 @@ function main(): void {
         },
         onReceipt,
       );
+      // The camera tracks #board. Give it the remaining grid cell beside the results
+      // so a wrapped or rotated sheet can never consume the entire camera slot.
+      const boardHome = document.createComment('cabinet position');
+      board.after(boardHome);
       app.classList.add('is-stage-clear');
-      // Keep both rows of settled chips above the summary, even after a
-      // change of orientation or a long goal that wraps on a small screen.
-      const fitSummary = () => {
-        board.style.marginBottom =
-          Math.ceil(window.innerHeight - page.getBoundingClientRect().top) + 'px';
-      };
-      const summarySize = new ResizeObserver(fitSummary);
-      stage.setBoardView(1, 0, 0);
       const modal = modals.open({
-        title: heading + ' · ' + score(points) + ' points',
+        title: result.heading + ' · ' + score(result.points) + ' points',
         body: page,
         fullPage: true,
         dismissable: false,
         className: 'stage-summary-overlay',
         onClose: () => {
-          summarySize.disconnect();
-          board.style.removeProperty('margin-bottom');
-          boardZoom.restore();
+          boardHome.replaceWith(board);
           app.classList.remove('is-stage-clear');
+          boardZoom.restore();
           resolve();
         },
       });
-      fitSummary();
-      summarySize.observe(page);
-      // The summary owns the screen while the landed PLONKs are still visible.
+      modal.element.prepend(board);
+      stage.setBoardView(1, 0, 0);
+      stage.setTopAligned(false);
       modal.element.addEventListener('click', (event) => {
         if (event.target === modal.element) inspectLanded(event);
       });
@@ -1888,7 +1871,8 @@ function main(): void {
     const top = receipt.lines.find((line) => line.worth !== 0);
     const verdict = receipt.lines.find((line) => line.source.id === 'verdict');
     const mirror = receipt.lines.find((line) => line.payoutFactor);
-    const headline = verdict ?? mirror ?? top ?? receipt.lines.find((line) => line.cash);
+    const adjustment = verdict ?? mirror;
+    const headline = adjustment ?? top ?? receipt.lines.find((line) => line.cash);
     const headlineText = headline
       ? [
           headline.worth ? signedScore(headline.worth) : '',
@@ -1948,19 +1932,23 @@ function main(): void {
     if (outcome !== 'continue' && outcome !== 'lost') {
       // The next stage has already reset its quota counter in the save. Use the section
       // that just played, including its earlier drops, for the inscription.
-      const cleared = shown!;
-      const points = applied.after;
       busy = true;
       shown = {
-        ...cleared,
-        roundScore: points,
+        ...shown!,
+        roundScore: applied.after,
         cash: applied.cashAfterDrop,
         ...(after.closingColumns && { closingColumns: after.closingColumns }),
       };
       render();
       if (!skipping) mechanical('latch');
       sound.cue(outcome === 'won' ? 'win' : 'clear');
-      await showRoundClear(cleared, after, points, outcome, openLastReceipt);
+      await showRoundClear(
+        shown,
+        after,
+        rewardLabel,
+        adjustment ? `${adjustment.source.label} ${headlineText}` : null,
+        openLastReceipt,
+      );
       if (token !== generation) return;
       busy = false;
       clearLanded();
@@ -1981,13 +1969,7 @@ function main(): void {
       render();
       return;
     }
-    if (outcome === 'cleared') {
-      announcer.toast(`+${money(after.workshop?.pay ?? 0)} workshop · ${rewardLabel}`);
-    } else if (outcome === 'won') {
-      announcer.toast(rewardLabel);
-    } else {
-      sound.cue('lose');
-    }
+    if (outcome === 'lost') sound.cue('lose');
     shown = after;
     audited = null;
     status = outcome === 'cleared' ? 'Round cleared' : '';
