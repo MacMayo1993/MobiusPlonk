@@ -132,6 +132,7 @@ export function createPegMarks(
   positions: readonly THREE.Vector3[],
   capRadius: number,
   ringZ: number,
+  compact = false,
 ): PegMarks {
   const count = positions.length;
   const colours = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
@@ -156,7 +157,7 @@ export function createPegMarks(
 
   const tube = capRadius * 0.13;
   const rings = new THREE.InstancedMesh(
-    new THREE.TorusGeometry(capRadius * 1.2, tube, 10, 48),
+    new THREE.TorusGeometry(capRadius * 1.2, tube, compact ? 7 : 10, compact ? 32 : 48),
     new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       roughness: 0.25,

@@ -166,6 +166,7 @@ export interface SocketMark {
 }
 
 export interface CabinetViewOptions {
+  readonly compact?: boolean;
   readonly prefs: Prefs;
   /** Builds a disc mesh (shared with drop playback so both look the same). */
   readonly makeDisc: (finish?: ChipFinish) => THREE.Object3D;
@@ -270,6 +271,7 @@ export function createCabinetView(
   options: CabinetViewOptions,
 ): CabinetView {
   const { toWorld, len } = frame;
+  const { compact = false } = options;
   const root = new THREE.Group();
   root.name = 'cabinet';
   const glow = glowTexture();
@@ -560,8 +562,8 @@ export function createCabinetView(
   const tubeGeometry = new THREE.TorusGeometry(
     len(pegRingRadius(cabinet)),
     capRadius * 0.36,
-    12,
-    32,
+    compact ? 8 : 12,
+    compact ? 24 : 32,
   );
   tubeGeometry.translate(0, 0, capRadius * 0.48);
   const plating = platedTubeTextures();
@@ -605,7 +607,7 @@ export function createCabinetView(
   ];
   const postGeometry = new THREE.LatheGeometry(
     profile.map(([r, h]) => new THREE.Vector2(r! * capRadius, h!)),
-    20,
+    compact ? 14 : 20,
   );
   postGeometry.rotateX(Math.PI / 2);
   const pinGlass = new THREE.MeshPhysicalMaterial({
@@ -648,7 +650,7 @@ export function createCabinetView(
   ];
   const grommetGeometry = new THREE.LatheGeometry(
     grommetProfile.map(([r, h]) => new THREE.Vector2(r!, h!)),
-    18,
+    compact ? 14 : 18,
   );
   grommetGeometry.rotateX(Math.PI / 2);
   const socketBrass = brass.clone();
@@ -668,8 +670,8 @@ export function createCabinetView(
   shadows.renderOrder = 12;
   const jewelGeometry = new THREE.SphereGeometry(
     capRadius * 0.94,
-    28,
-    12,
+    compact ? 18 : 28,
+    compact ? 8 : 12,
     0,
     Math.PI * 2,
     0,
@@ -706,7 +708,7 @@ export function createCabinetView(
       [capRadius * 0.9, bezelDepth],
       [capRadius * 0.9, bezelDepth * 0.55],
     ].map(([r, h]) => new THREE.Vector2(r!, h!)),
-    32,
+    compact ? 20 : 32,
   );
   roundBezelGeometry.rotateX(Math.PI / 2);
   const roundBezels = shadowed(
@@ -759,7 +761,12 @@ export function createCabinetView(
     new THREE.InstancedMesh(diamondJewelGeometry, jewelMaterial, pegs.length),
   );
 
-  const portalBezelGeometry = new THREE.TorusGeometry(capRadius * 1.04, capRadius * 0.15, 12, 48);
+  const portalBezelGeometry = new THREE.TorusGeometry(
+    capRadius * 1.04,
+    capRadius * 0.15,
+    compact ? 8 : 12,
+    compact ? 28 : 48,
+  );
   portalBezelGeometry.scale(1, 1, 0.85);
   portalBezelGeometry.translate(0, 0, bezelDepth * 0.6);
   const portalBezels = shadowed(
@@ -810,7 +817,12 @@ export function createCabinetView(
     ),
   );
   const gateTube = capRadius * 0.22;
-  const gateGeometry = new THREE.TorusGeometry(capRadius * 1.18 - gateTube, gateTube, 12, 40);
+  const gateGeometry = new THREE.TorusGeometry(
+    capRadius * 1.18 - gateTube,
+    gateTube,
+    compact ? 8 : 12,
+    compact ? 28 : 40,
+  );
   const gateRings = shadowed(
     new THREE.InstancedMesh(
       gateGeometry,
@@ -843,9 +855,9 @@ export function createCabinetView(
   // Flares: a white-hot core, a halo and a ripple ring over each peg that is struck.
   const flares = createPegFlares(pegPositions, capRadius * 1.15, capRadius * 4.2);
   // Marks on the glass for pegs whose rule reaches past them: fields, arrows, hazards.
-  const pegMarks = createPegMarks(pegPositions, capRadius * 1.12, crownZ + 0.02);
+  const pegMarks = createPegMarks(pegPositions, capRadius * 1.12, crownZ + 0.02, compact);
   // Animated glowing dashed seal rings round stamped pegs.
-  const sealRings = createSealRings(pegPositions, capRadius * 1.34);
+  const sealRings = createSealRings(pegPositions, capRadius * 1.34, compact);
   // Crisp horological vector cap icons for all 44 parts and 3 hazards (1 draw call).
   const pegIcons = createPegIcons(pegs.length, capRadius);
   // Persistent luminous threads linking installed Stitch Pair & Wormhole Pair sockets.
@@ -1741,7 +1753,8 @@ export function createCabinetView(
       const badge = badges.get(id);
       const glyph = badge?.element.firstElementChild;
       if (!glyph || !badge) return;
-      glyph.textContent = badgeSymbol(parts[id], value, id);
+      const symbol = badgeSymbol(parts[id], value, id);
+      if (glyph.textContent !== symbol) glyph.textContent = symbol;
       badge.element.classList.toggle('points-left', parts[id] === 'turnstile' && value === 0);
       badge.element.classList.toggle('vermilion-pot', parts[id] === 'escrowPeg' && value < 0);
     },
@@ -1928,11 +1941,12 @@ export function createCabinetView(
           const spec = specs[i]!,
             total = row === 'bottom' ? (pots[i] ?? 0) : 0;
           const label = bin.label;
-          label.textContent = total
+          const text = total
             ? spec.effect.kind === 'chips'
               ? '+' + (spec.effect.chips + total)
               : spec.label + ' +' + total
             : spec.label;
+          if (label.textContent !== text) label.textContent = text;
           label.classList.toggle('jackpot-charged', total > 0);
         });
       }
@@ -1964,9 +1978,7 @@ export function createCabinetView(
       if (!bin) return;
       bin.glow = 1;
       if (recoil && !options.prefs.reducedMotion) bin.recoilLeft = BIN_RECOIL_SECONDS;
-      // Restart the label's strike animation (reflow between removing and re-adding the class).
-      bin.label.classList.remove('is-hit');
-      void bin.label.offsetWidth;
+      // A cluster of simultaneous landings shares the strike until the glow fades.
       bin.label.classList.add('is-hit');
       binPulses.fire(bin.centre.x, bin.lipY, row === 'bottom' ? 1 : -1, bin.light);
     },

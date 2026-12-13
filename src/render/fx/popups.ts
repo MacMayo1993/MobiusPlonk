@@ -163,6 +163,7 @@ export function createPopups(prefs: Prefs): Popups {
   const leave = (node: HTMLElement): void => {
     window.clearTimeout(laneTimers.get(node));
     laneTimers.delete(node);
+    node.classList.remove('is-bumped');
     node.classList.add('is-leaving');
     window.setTimeout(() => node.remove(), 240);
   };
@@ -190,22 +191,27 @@ export function createPopups(prefs: Prefs): Popups {
     if (!prefs.popups) return;
     // The same callout again (a chain on one peg) bumps its tag rather than adding another.
     const base = splitCallout(text).name;
-    const live = [...strip.children].filter(
-      (n): n is HTMLElement => n instanceof HTMLElement && !n.classList.contains('is-leaving'),
-    );
+    const live = [...laneTimers.keys()];
     let node = live.find((n) => n.dataset.base === base);
     if (node) {
-      node.classList.remove('is-bumped');
-      void node.offsetWidth;
+      // One pulse can cover several hits in a frame. Never measure the HUD to restart it.
       node.classList.add('is-bumped');
     } else {
       if (live.length >= LANE_MAX) leave(live[0]!);
+      // Bound the outgoing ribbons too when fast playback delivers a whole chain at once.
+      if (strip.childElementCount >= 2 * LANE_MAX) strip.querySelector('.is-leaving')?.remove();
       node = document.createElement('span');
       node.className = `lane-word ${kind}`;
+      node.addEventListener('animationend', function (event) {
+        if (event.animationName === 'lane-bump') {
+          this.classList.add('has-entered');
+          this.classList.remove('is-bumped');
+        }
+      });
       node.dataset.base = base;
       strip.append(node);
     }
-    fillTag(node, text);
+    if (node.getAttribute('aria-label') !== text) fillTag(node, text);
     if (colour) node.style.setProperty('--chip-colour', colour);
     const tag = node;
     window.clearTimeout(laneTimers.get(tag));
@@ -309,7 +315,7 @@ export function createPopups(prefs: Prefs): Popups {
     },
     word(at, text, className, colour) {
       const kind = LANE_KINDS[className];
-      if (kind && lane?.isConnected && lane.offsetParent !== null) {
+      if (kind && lane?.isConnected && !lane.hidden) {
         laneWord(lane, text, kind, colour);
         return;
       }
@@ -343,6 +349,9 @@ export function createPopups(prefs: Prefs): Popups {
       lane?.replaceChildren();
     },
     setLane(next) {
+      if (lane === next) return;
+      for (const timer of laneTimers.values()) window.clearTimeout(timer);
+      laneTimers.clear();
       lane?.replaceChildren();
       lane = next;
     },

@@ -4634,8 +4634,23 @@ body[data-phase='workshop'] .bin-label {
   );
 }
 .gallery-plate .card.has-edition .edition-tag {
-  font-size: 12cqw;
+  bottom: 1px;
+  padding: 0 3cqw;
+  font-size: min(17cqw, 11px);
+  line-height: 1.1;
+  letter-spacing: 0;
 }
+/* A live count owns the lower right. Use the gem corner for the stamp until it clears. */
+.gallery-plate[data-progress] .card.has-edition .edition-tag {
+  left: 0;
+  transform: none;
+  padding-inline: 1cqw;
+}
+
+.gallery-plate[data-progress] .card.has-edition .card-rarity {
+  visibility: hidden;
+}
+
 .gallery-plate .card.has-edition .card-front {
   box-shadow: inset 0 0 0 2px var(--edition-rim);
 }
@@ -10820,16 +10835,17 @@ body[data-phase='mint'] .bin-label {
   transition: transform 0.18s var(--ease-out);
 }
 
-/* Outer card frame: transparent so the arched cutout below punches cleanly through to the sky */
+/* Outer frame */
 .gallery-plate .card .card-front {
   position: relative;
   overflow: hidden;
   background: transparent;
   backdrop-filter: none;
   grid-template-columns: minmax(0, 1fr);
-  padding: 4cqw 8cqw 5cqw;
+  /* Override the reversed Savant shop grid. All frames share one title baseline. */
+  grid-template-rows: min(31cqw, 19px) minmax(0, 1fr);
+  padding: 4cqw;
   gap: 2cqw;
-  border: 1.5px solid var(--vit-rar-bright);
   border-radius: 8cqw;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.42),
@@ -10873,31 +10889,40 @@ body[data-phase='mint'] .bin-label {
     0 0 4px rgb(0 0 0 / 0.75);
 }
 
-.gallery-plate .card .card-name {
-  font-family: var(--display);
+.gallery-plate .card.is-plate .card-front .card-name {
   position: relative;
   z-index: 2;
   order: 1;
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
   min-width: 0;
-  overflow-wrap: normal;
-  word-break: normal;
-  text-wrap: balance;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  color: #fff9ea;
-  text-shadow:
-    0 1px 2px rgb(0 0 0 / 0.95),
-    0 0 3px rgb(0 0 0 / 0.85);
   min-height: 0;
-  padding: 0 1cqw;
-  font-size: clamp(10px, 20cqw, 14px);
+  border: 0;
+  padding: 0;
+  font-size: min(24cqw, 14px);
   line-height: 1;
   font-weight: 650;
   letter-spacing: 0;
   text-transform: none;
-  white-space: normal;
+  white-space: nowrap;
+}
+
+.gallery-plate .card.is-plate .card-front .card-name[data-length='6'] {
+  font-size: min(21cqw, 14px);
+}
+
+.gallery-plate .card.is-plate .card-front .card-name:is([data-length='7'], [data-length='8']) {
+  font-size: min(18cqw, 14px);
+}
+
+.gallery-plate .card.is-plate .item-stage {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+}
+
+.gallery-plate .card.is-plate.has-edition .item-stage {
+  padding-bottom: min(22cqw, 14px);
 }
 
 /* Truly cut-out arched window: transparent center lets the sky shine through; 999px outer shadow colors only the surrounding outer panel */
@@ -10936,6 +10961,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 .gallery-plate .card .item-art {
+  transform: none;
   width: 88%;
   height: 88%;
   transform-origin: 50% 50%;
@@ -10976,8 +11002,11 @@ body[data-phase='mint'] .bin-label {
   }
 }
 
+/* Reserve gallery motion for activations while the board is in motion. */
+.plonk-in-flight .gallery-plate .card .item-art,
 :root[data-motion='reduced'] .gallery-plate .card .item-art {
   animation: none;
+  will-change: auto;
 }
 
 .gallery-plate .savant-art-ground {

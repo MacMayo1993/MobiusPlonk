@@ -6,6 +6,7 @@ import {
   galleryCapacity,
   STAMPS,
   type CardStamps,
+  type StampId,
   isSavant,
   itemRarity,
   RELICS,
@@ -93,8 +94,8 @@ const LIFT_PRESS_MS = 450;
 const SWEEP_STEP = 0.085;
 
 /** Keep a card recognisable in six or seven frames. Full names remain in the inspector,
- * accessible label and scoring line. A tiny frame can show just its artwork. */
-const shortNames: Partial<Record<RelicId, string>> = {
+ * accessible label and scoring line. No layout reads when fitting or reordering the row. */
+const shortNames: Record<RelicId, string> = {
   twistedRibbon: 'Ribbon',
   twinHopper: 'Twin',
   brassResonance: 'Brass',
@@ -115,7 +116,11 @@ const shortNames: Partial<Record<RelicId, string>> = {
   goldNotchMitosis: 'Mitosis',
   prismCascade: 'Prism',
   ghostReel: 'Reel',
-  kingmaker: 'Kingmaker',
+  kingmaker: 'King',
+  bookends: 'Books',
+  binEcho: 'Echo',
+  hinge: 'Hinge',
+  savantEuclid: 'Euclid',
   billiardResonance: 'Billiard',
   violetFusion: 'Violet',
   chorusEffect: 'Chorus',
@@ -148,31 +153,28 @@ const shortNames: Partial<Record<RelicId, string>> = {
   tallyStick: 'Tally',
 };
 
-function fitGalleryName(button: Element): void {
-  const plate = button.querySelector<HTMLElement>('.card-name');
-  const name = plate?.firstChild;
-  if (!plate || !name || !button.clientWidth) return;
-  const id = button.getAttribute('data-relic') as RelicId;
-  const full = RELICS[id].name;
-  const range = document.createRange();
-  plate.hidden = false;
-  name.textContent = full;
-  const style = getComputedStyle(plate);
-  const width = plate.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-  const fits = () => {
-    range.selectNodeContents(name);
-    const lines = Array.from(range.getClientRects());
-    return (
-      lines.length > 0 &&
-      lines.length <= 2 &&
-      lines.every((line) => line.width <= width + 0.5) &&
-      lines.length * parseFloat(style.lineHeight) <= button.clientHeight * 0.44
-    );
-  };
-  if (fits()) return;
-  const short = shortNames[id];
-  if (short) name.textContent = short;
-  plate.hidden = !short || !fits();
+const stampMarks: Record<StampId, string> = {
+  nonEuclidean: '+1',
+  euclidean: '+30',
+  surreal: '+0.4',
+  abstract: '×1.25',
+  renaissance: '+$1',
+  fractal: 'Echo',
+  minimalist: 'Min',
+};
+
+function galleryFace(id: RelicId, stamp?: StampId): HTMLElement {
+  const card = relicShopFace(id, stamp);
+  const name = card.querySelector<HTMLElement>('.card-name')!;
+  const title = shortNames[id];
+  name.textContent = title;
+  name.dataset.length = String(title.length);
+  const tag = card.querySelector<HTMLElement>('.edition-tag');
+  if (tag && stamp) {
+    tag.title = STAMPS[stamp].name;
+    tag.textContent = stampMarks[stamp];
+  }
+  return card;
 }
 
 /**
@@ -290,12 +292,6 @@ export function createGalleryVitrine(
 
   // 6 individual Avante card frames aligned directly above the 6 board columns.
   const slots: FrameSlot[] = [];
-  const sizeObserver = new ResizeObserver((entries) => {
-    for (const entry of entries) fitGalleryName(entry.target);
-  });
-  const fitNames = () => slots.forEach((slot) => fitGalleryName(slot.button));
-  document.fonts.addEventListener('loadingdone', fitNames);
-
   for (let i = 0; i < GALLERY_SLOTS + 1; i++) {
     const housing = new THREE.Group();
     root.add(housing);
@@ -352,7 +348,6 @@ export function createGalleryVitrine(
     slot.tag.position.set(x, y, 0.32);
     root.add(slot.tag);
     slots.push(slot);
-    sizeObserver.observe(btn);
   }
 
   let lastKey: string | null = null;
@@ -622,11 +617,9 @@ export function createGalleryVitrine(
 
   const light = (slot: FrameSlot): void => {
     slot.flash = 1;
-    slot.button.classList.remove('is-read-blue', 'is-read-red');
-    slot.button.classList.add(
-      'is-firing',
-      ...(slot.waitRead === 1 ? ['is-read-blue'] : slot.waitRead === -1 ? ['is-read-red'] : []),
-    );
+    slot.button.classList.toggle('is-read-blue', slot.waitRead === 1);
+    slot.button.classList.toggle('is-read-red', slot.waitRead === -1);
+    slot.button.classList.add('is-firing');
   };
 
   return {
@@ -714,9 +707,8 @@ export function createGalleryVitrine(
           'aria-label',
           `Frame ${i + 1} of ${visible.length}. ${label}: ${def.name}${stamps[id] ? ' · ' + STAMPS[stamps[id]!].name : ''} — ${def.summary}`,
         );
-        slot.button.append(relicShopFace(id, stamps[id]));
+        slot.button.append(galleryFace(id, stamps[id]));
       }
-      requestAnimationFrame(fitNames);
       showArranging();
     },
     readout(id, text) {
