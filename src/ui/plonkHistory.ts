@@ -13,7 +13,7 @@ import { itemArtMarkup } from './workshopArt.ts';
 import type { ModalHost } from './modal.ts';
 
 const inks = ['#14659a', '#bd3c22', '#713c92', '#342f2d'];
-const glassInks = ['#62d3ff', '#ff8061', '#d3a1ff', '#322b39'];
+const glassInks = ['#7ad8ff', '#ff9379', '#d3a1ff', '#302438'];
 const names = ['Blue', 'Red', 'Violet', 'Dark'];
 const circle = (x: number, y: number, r: number, attrs: string) =>
   `<circle cx="${x}" cy="${y}" r="${r}" ${attrs}/>`;
@@ -30,23 +30,23 @@ function lines(path: PathPoint[], through = path.length - 1, glass = false) {
     const [x, y, ink, cut] = path[i]!;
     const prev = path[i - 1];
     if (!prev || cut || ink !== prev[2]) {
-      if (prev)
-        marks += circle(
-          prev[0],
-          prev[1],
-          9,
-          `fill="${palette[prev[2]]}" stroke="#f8edcf" stroke-width="2"`,
-        );
-      marks += circle(x, y, 10, `fill="${palette[ink]}" stroke="#f8edcf" stroke-width="2"`);
+      // The cabinet already marks the rails and catchers. Keep the dots on paper only.
+      if (!glass) {
+        if (prev)
+          marks += circle(
+            prev[0],
+            prev[1],
+            9,
+            `fill="${palette[prev[2]]}" stroke="#f8edcf" stroke-width="2"`,
+          );
+        marks += circle(x, y, 10, `fill="${palette[ink]}" stroke="#f8edcf" stroke-width="2"`);
+      }
       strokes[ink] += 'M' + x + ' ' + y;
     } else strokes[ink] += 'L' + x + ' ' + y;
   }
   const paths = strokes.map((d, i) => {
     if (!d) return '';
-    const edge = glass
-      ? `<path d="${d}" stroke="${i === 3 ? '#ffebc6' : '#102331'}" stroke-width="8" opacity=".75"/>`
-      : '';
-    return edge + `<path d="${d}" stroke="${palette[i]}" stroke-width="5"/>`;
+    return `<path d="${d}" stroke="${palette[i]}" stroke-width="${glass ? 2.6 : 5}"/>`;
   });
   return `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${paths.join('')}${marks}</g>`;
 }
@@ -59,7 +59,7 @@ export function clearPathArt(
   drop: readonly PathPoint[][],
 ) {
   const routes = drop.map((route) => lines(route, route.length - 1, true));
-  const opacity = routes.length > 2 ? 0.72 : 0.94;
+  const opacity = routes.length > 2 ? 0.5 : 0.72;
   return `<svg viewBox="${cab.railLeft} ${top} ${cab.railRight - cab.railLeft} ${height}" preserveAspectRatio="none" aria-hidden="true" opacity="${opacity}">${routes.join('')}</svg>`;
 }
 

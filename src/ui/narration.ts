@@ -65,7 +65,7 @@ export function narrate(line: HTMLElement, script: BookText): void {
     for (const token of piece.text.match(/\S+|\s+/gu) ?? []) {
       if (!token.trim()) {
         ink.append(token);
-        const pauseMs = token.includes('\n\n') ? 800 : 24;
+        const pauseMs = token.includes('\n\n') ? 30 : 4;
         elapsed += duration + pauseMs;
         word = null;
         duration = 0;
@@ -78,7 +78,7 @@ export function narrate(line: HTMLElement, script: BookText): void {
         ink.append(word);
       }
       word.firstElementChild!.append(letter({ ...piece, text: token }));
-      duration += 34 * Array.from(token).length;
+      duration += 5 * Array.from(token).length;
       word.style.setProperty('--ink-duration', duration + 'ms');
     }
   }

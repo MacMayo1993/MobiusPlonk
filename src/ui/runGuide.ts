@@ -154,7 +154,6 @@ export function mountRunGuide(
   function turn(index: number) {
     const previous = notes.children[current];
     if (previous) {
-      previous.querySelector('.narration-script')?.classList.add('is-written');
       (previous as HTMLElement).hidden = true;
     }
     const entry = notes.children[index] as HTMLElement;
@@ -184,7 +183,7 @@ export function mountRunGuide(
     const line = el('p');
     entry.append(headingNode, line, bookMargin());
     notes.append(entry);
-    narrate(line, text);
+    printBookText(line, text);
     turn(notes.children.length - 1);
   }
   const back = button('Back', 'btn', () => turn(current - 1));
@@ -268,7 +267,11 @@ const mintPages = [
   {
     title: 'Earn brass',
     figure: `<path d="M54 18v16l34 29v13h24V63l34-29V18m-92 5h92"/><g transform="translate(84 16) scale(.8)">${bronze}</g><g transform="translate(116 16) scale(.8)">${bronze}</g><path d="M100 79v10" stroke-dasharray="2 3"/><g transform="translate(100 105) scale(.75)">${bronze}</g>`,
-    text: ['Each automatic drop earns ', bookInk('points', 'brass'), '.'],
+    text: [
+      'Automatic drops earn ',
+      bookInk('points', 'brass'),
+      '. Collect your earnings when you return.',
+    ],
   },
   {
     title: 'Buy & merge',
@@ -292,9 +295,17 @@ const mintPages = [
     text: [
       'Clear levels in ',
       bookInk('blue', 'PLÖNK'),
-      ' for seals.\nBuy Peg Packs in the ',
+      ' for seals. Spend 10 in the ',
       bookInk('red', 'Shoppe'),
-      '.',
+      ' for a Peg Pack.',
+    ],
+  },
+  {
+    title: 'Bring a Mint peg',
+    figure:
+      '<circle cx="48" cy="62" r="23"/><path d="M78 62h44m-12-12 12 12-12 12"/><rect x="132" y="32" width="52" height="60" rx="5"/><circle cx="158" cy="62" r="14"/>',
+    text: [
+      'Start a Contract with one invention. Each extra starting socket raises quotas by 15%, up to 4×. After level 3, trade the free pack for a Mint peg before rerolling.',
     ],
   },
 ] as const;
@@ -350,7 +361,7 @@ export function mintIntroBody(
     const chapter = mintPages[index]!;
     heading.textContent = tutorialLettering(chapter.title);
     figure.innerHTML = `<g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">${chapter.figure}</g>`;
-    narrate(copy, chapter.text);
+    printBookText(copy, chapter.text);
     leaf.querySelector('.book-margin')?.remove();
     leaf.append(margins[index]!);
     leaf.getAnimations().forEach((animation) => {

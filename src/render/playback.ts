@@ -59,6 +59,8 @@ export function railRebounds(drop: DropResult, cabinet: Cabinet): RailTouch[] {
 }
 
 export interface PlaybackHandlers {
+  /** A guide excerpt starts on the recorded track without firing any earlier effects. */
+  readonly fromTick?: number;
   /** Keep the final flight on screen until every chip finishes its catcher bounce. */
   readonly waitForLanding?: boolean;
   /** A ledger event, with disc ids already moved onto the ids this drop's discs are drawn as. */
@@ -70,6 +72,8 @@ export interface PlaybackHandlers {
 
 export interface Playback {
   tick(): number;
+  /** Restore the saved playhead after the Field Guide returns the cabinet. */
+  redraw(): void;
   trackOf(id: number): DropResult['tracks'][number] | undefined;
   /**
    * Play a drop; `finish` dresses every disc in it (a negadisc). `leadUnits` lets top-launched
@@ -127,7 +131,7 @@ export function createPlayback(
       if (!Number.isFinite(tick)) continue;
       const deposit = deposits?.get(event);
       if (deposit) handlers?.onBank?.(deposit);
-      if (hold > 0 || (event.kind === 'cross' && isRiding())) {
+      if (speed === 0 || hold > 0 || (event.kind === 'cross' && isRiding())) {
         playhead = event.tick;
         return true;
       }
@@ -169,6 +173,7 @@ export function createPlayback(
 
   return {
     tick: () => playhead,
+    redraw: () => draw(),
     trackOf: (id) => tracks.find((t) => t.id === id)?.track,
     start(next, nextHandlers, nextFinish, leadUnits = 0) {
       result = next;
@@ -195,8 +200,10 @@ export function createPlayback(
           ? Math.round(0.75 * Math.sqrt((2 * leadUnits) / PHYSICS.gravity) * PHYSICS.tickHz)
           : 0;
       lead = ticks > 0 ? { units: leadUnits, ticks } : undefined;
-      playhead = -ticks;
-      if (ticks === 0) emitUntil(0);
+      playhead = nextHandlers.fromTick ?? -ticks;
+      while (nextEvent < next.ledger.length && next.ledger[nextEvent]!.tick < playhead) nextEvent++;
+      while (nextRebound < rebounds.length && rebounds[nextRebound]!.tick < playhead) nextRebound++;
+      if (playhead >= 0) emitUntil(playhead);
       draw();
     },
     skip: () => end(true),
@@ -239,7 +246,7 @@ export function createPlayback(
         if (settling) draw();
         return;
       }
-      if (isRiding()) return;
+      if (speed === 0 || isRiding()) return;
       playhead += step;
       const interrupted = emitUntil(Math.floor(playhead));
       // A ride can stop the playhead mid-frame. Never light a later bounce early or on Skip.
