@@ -213,7 +213,7 @@
   padding-bottom: clamp(11px, 10cqw, 15px);
 }
 .leaf-frame .card-mark {
-  inset: auto 2px 2px auto;
+  inset: 3px 3px auto auto;
   width: min(16%, 18px);
   height: auto;
 }
@@ -366,9 +366,17 @@
 #app[data-phase='setup'] .hud-pause {
   visibility: visible;
   position: fixed;
-  top: max(4px, env(safe-area-inset-top));
-  left: max(4px, env(safe-area-inset-left));
+  top: max(6px, env(safe-area-inset-top));
+  left: max(6px, env(safe-area-inset-left));
   z-index: 4;
+  width: 38px;
+  height: 38px;
+  background: var(--chrome-surface);
+  border: 1.5px solid var(--chrome-brass);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px var(--chrome-ink),
+    0 2px 0 rgb(38 33 27 / 0.35);
 }
 @media (orientation: landscape) and (max-height: 520px) {
   /* Lay the same leaf across the glass when the phone is turned sideways. */
@@ -730,8 +738,12 @@
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 0.24em;
-  font: 500 clamp(9px, 2.95cqw, 14px) / 1 var(--mono);
+  gap: 0.28em;
+  padding: 2px 4px;
+  border-radius: 2px;
+  background: rgb(251 246 234 / 0.58);
+  font: 600 clamp(10px, 3.1cqw, 14px) / 1.1 var(--mono);
+  color: var(--ink);
 }
 .pack-odd {
   display: inline-flex;

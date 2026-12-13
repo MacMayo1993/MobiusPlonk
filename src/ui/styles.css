@@ -454,47 +454,54 @@ body {
   }
 }
 .guide-choices .guide-tile {
+  --tone: var(--byrne-blue);
   display: grid;
   place-items: center;
-  font: 600 1rem/1 var(--display);
-  cursor: pointer;
-  transition:
-    transform 0.12s ease-out,
-    box-shadow 0.12s ease-out;
-}
-.guide-choices .guide-answer {
-  --tone: var(--byrne-blue);
-  position: relative;
-  min-height: clamp(88px, 14vh, 136px);
+  min-height: clamp(56px, 10vh, 96px);
   padding: 10px;
-  font-size: clamp(2.25rem, 10vmin, 3.5rem);
+  text-align: center;
+  font: 600 clamp(1.65rem, 7vw, 2.15rem) / 1 var(--display);
   letter-spacing: 0.06em;
-  color: #fffaf0;
-  background: linear-gradient(transparent, rgb(40 22 10 / 0.15)), var(--tone);
+  color: color-mix(in srgb, var(--tone) 80%, #1f1b17);
+  background: #fbf6e8;
   border: 2px solid var(--folio-ink);
   border-radius: 10px;
   box-shadow:
     0 4px 0 color-mix(in srgb, var(--tone) 55%, #2a2016),
     0 8px 18px rgb(40 30 18 / 0.18);
+  cursor: pointer;
+  transition:
+    transform 0.12s ease-out,
+    box-shadow 0.12s ease-out;
 }
-.guide-answer.tone-red {
+.guide-tile.tone-gold {
+  --tone: var(--byrne-yellow);
+}
+.guide-tile.tone-red {
   --tone: var(--byrne-red);
 }
-.guide-answer:hover {
+.guide-tile:hover {
   transform: translateY(-2px);
   box-shadow:
     0 6px 0 color-mix(in srgb, var(--tone) 55%, #2a2016),
     0 12px 22px rgb(40 30 18 / 0.22);
 }
-.guide-answer:active {
+.guide-tile:active {
   transform: translateY(3px);
   box-shadow:
     0 1px 0 color-mix(in srgb, var(--tone) 55%, #2a2016),
     0 3px 8px rgb(40 30 18 / 0.2);
 }
-.guide-answer:focus-visible {
+.guide-tile:focus-visible {
   outline: 3px solid var(--tone);
   outline-offset: 3px;
+}
+.guide-choices .guide-answer {
+  min-height: clamp(88px, 14vh, 136px);
+  font-size: clamp(2.25rem, 10vmin, 3.5rem);
+  color: #fffaf0;
+  background: linear-gradient(transparent, rgb(40 22 10 / 0.15)), var(--tone);
+  position: relative;
 }
 .guide-answer::before {
   content: '';
@@ -504,141 +511,28 @@ body {
   border-radius: 5px;
   pointer-events: none;
 }
-/* Keep the mode list with the title and let the outer margins absorb spare height. */
-.run-guide.is-cover:has(.guide-mode) {
-  grid-template-rows: minmax(0, 0.8fr) max-content max-content minmax(0, 1.2fr);
-  grid-template-areas: '.' 'cover' 'actions' '.';
-  gap: 0;
-  overflow-y: auto;
-}
-.guide-title-page:has(.guide-preface[hidden]) {
-  overflow: visible;
-}
-.guide-title-page:has(.guide-preface[hidden]) .guide-book-title {
-  font-size: min(14vw, 7.2dvh, 5.5rem);
-}
-.guide-title-page:has(.guide-preface[hidden]) .guide-book-title span:first-child {
-  font-size: 1em;
-}
-.guide-title-page:has(.guide-preface[hidden]) .guide-book-title span:nth-child(2),
-.guide-title-page:has(.guide-preface[hidden]) .guide-book-title span:last-child {
-  font-size: 0.47em;
-}
-.guide-title-page:has(.guide-preface[hidden]) .guide-book-title span:nth-child(3) {
-  font-size: max(0.75rem, 0.22em);
-}
-.guide-title-page:has(.guide-preface[hidden]) .guide-compass {
-  width: min(23vmin, 12dvh, 9rem);
-  margin-bottom: 0;
-}
-.guide-choices.is-tiles:has(.guide-mode) {
-  width: min(94%, 25rem);
-  margin-top: clamp(14px, 3dvh, 32px);
-  gap: clamp(10px, 1.5dvh, 16px);
-}
-.guide-choices .guide-mode {
-  --face: #265573;
-  --figure: 50%;
-  --rim: #e7c182;
-  --depth: 3px;
-  grid-template-columns: 1fr auto 1fr;
-  min-height: clamp(56px, 8.2dvh, 82px);
-  padding: 6px clamp(14px, 4.8vmin, 24px);
-  color: #fff4d9;
-  font-size: clamp(1.4rem, 6vmin, 1.8rem);
-  letter-spacing: 0.09em;
-  text-shadow: 0 1px 1px #29150680;
-  background: linear-gradient(to bottom, #fff6df1a, transparent 45%, #28110033), var(--face);
-  border: 1px solid #49321e;
-  border-radius: 6px;
-  box-shadow:
-    inset 0 0 0 2px var(--face),
-    inset 0 0 0 3px var(--rim),
-    inset 0 0 10px #2914035c,
-    0 var(--depth) 0 color-mix(in srgb, var(--face) 50%, #291707),
-    0 calc(3px + var(--depth)) 9px #39200630;
-}
-.guide-mode.tone-red {
-  --face: #a13d2d;
-  --figure: 0%;
-}
 .guide-mode.tone-gold {
-  --face: #896022;
-  --figure: 100%;
+  color: #966311;
 }
-.guide-mode::before {
-  content: '';
-  justify-self: start;
-  width: min(100%, clamp(38px, 5.9dvh, 58px));
-  aspect-ratio: 1;
-  background: url('./guide-modes.svg') var(--figure) center / 300% 100% no-repeat;
-  filter: drop-shadow(0 1px 1px #2d170960);
-}
-.guide-mode::after {
-  content: '';
-  justify-self: end;
-  width: 0.36em;
-  height: 0.36em;
-  margin-right: 0.3em;
-  border-top: 2px solid var(--rim);
-  border-right: 2px solid var(--rim);
-  transform: rotate(45deg);
-}
-@media (hover: hover) {
-  .guide-choices .guide-mode:hover {
-    --depth: 5px;
-    transform: translateY(-2px);
-    --rim: #fff0bf;
-  }
-}
-.guide-choices .guide-mode:active {
-  --depth: 1px;
-  transform: translateY(2px);
-}
-:root[data-motion='reduced'] .guide-choices .guide-mode {
-  transition: none;
-  transform: none;
-}
-.guide-choices:has(.guide-mode) button:focus-visible {
-  outline: 2px solid var(--folio-ink);
-  outline-offset: 4px;
-}
-.guide-choices.is-tiles:has(.guide-mode) > .btn {
+.guide-choices.is-tiles > .btn {
   justify-self: center;
-  min-width: 44%;
-  gap: 12px;
-  font-size: 1rem;
-  letter-spacing: 0.1em;
-  border: 0;
+  min-width: 40%;
 }
-.guide-mode ~ .btn::before,
-.guide-mode ~ .btn::after {
-  content: '';
-  width: 2em;
-  height: 1px;
-  background: #8b7652;
-}
-@media (max-height: 595px) and (orientation: portrait) {
-  .guide-title-page:has(.guide-preface[hidden]) {
-    padding-bottom: 4px;
+@media (orientation: landscape) and (min-width: 600px) {
+  .guide-choices.is-tiles:has(.guide-mode) {
+    width: min(100%, 52rem);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .guide-choices .guide-mode {
+    font-size: clamp(1.4rem, 4vw, 2.15rem);
+  }
+  .guide-mode + .btn {
+    grid-column: 1 / -1;
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) {
   .guide-title-page:has(.guide-preface[hidden]) .guide-compass {
     display: none;
-  }
-}
-@media (min-aspect-ratio: 1/1) {
-  .run-guide.is-cover:has(.guide-mode) {
-    grid-template: 'cover actions' auto / minmax(0, 1fr) minmax(0, 1fr);
-    align-content: safe center;
-    align-items: center;
-    column-gap: 5vw;
-  }
-  .guide-choices.is-tiles:has(.guide-mode) {
-    width: min(100%, 25rem);
-    margin-top: 0;
-  }
-  .guide-title-page:has(.guide-preface[hidden]) .guide-book-title {
-    font-size: min(7.75vw, 12dvh, 6rem);
   }
 }
 
@@ -920,7 +814,6 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
 }
 
 /* The hidden board element still frames the WebGL cabinet. Let clicks on the
@@ -5297,16 +5190,16 @@ body[data-phase='workshop'] .bin-label {
   animation: rise-in 0.55s var(--ease-out) backwards;
 }
 
-/* Soft feather-edged shadow pool behind the floating lockup — zero card chrome. */
+/* Soft feather-edged shadow pool behind the floating lockup — zero card chrome, crisp figure/ground separation. */
 .menu-lockup::before {
   content: '';
   position: absolute;
-  inset: -28px -32px;
+  inset: -36px -44px;
   z-index: -1;
   background: radial-gradient(
-    ellipse 64% 58% at 50% 52%,
-    rgb(11 8 4 / 0.26) 0%,
-    rgb(11 8 4 / 0.08) 56%,
+    ellipse 66% 58% at 50% 52%,
+    rgb(10 12 18 / 0.56) 0%,
+    rgb(10 12 18 / 0.22) 55%,
     transparent 100%
   );
   pointer-events: none;
@@ -9575,14 +9468,14 @@ body[data-phase='mint'] .bin-label {
   color: #b5e3df;
 }
 .peg-badge {
-  padding: 1.5px 5px;
-  font: 600 0.64rem/1.1 var(--mono);
+  padding: 2px 6px;
+  font: 700 clamp(9.5px, 2.5vw, 11.5px)/1.1 var(--mono);
   font-variant-numeric: tabular-nums;
   color: #fdf8f1;
-  background: rgb(17 12 7 / 0.86);
-  border: 1px solid rgb(193 159 102 / 0.52);
+  background: rgb(16 12 8 / 0.92);
+  border: 1px solid rgb(217 184 106 / 0.78);
   border-radius: 999px;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.65);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.72);
   pointer-events: none;
 }
 .peg-badge > span {
@@ -9603,7 +9496,7 @@ body[data-phase='mint'] .bin-label {
   transition: none;
 }
 .peg-badge.compressed {
-  font-size: 0.46rem;
+  font-size: 0.56rem;
   color: white;
 }
 
@@ -10959,17 +10852,17 @@ body[data-phase='mint'] .bin-label {
   box-shadow:
     inset 0 0 0 1px #160d1399,
     0 1px 0 #fff8cb99;
-  text-shadow: 0 1px 1px #151020;
-  font: 650 min(25cqw, 15px)/1 var(--display);
-  letter-spacing: 0;
+  text-shadow: 0 1px 2px rgb(12 8 18 / 0.92);
+  font: 700 clamp(7.5px, 26cqw, 15px)/1 var(--display);
+  letter-spacing: 0.01em;
   text-transform: none;
   white-space: nowrap;
 }
 .vitrine-frame .card.is-plate .card-front .card-name[data-length='6'] {
-  font-size: min(22cqw, 15px);
+  font-size: clamp(7.2px, 23cqw, 15px);
 }
 .vitrine-frame .card.is-plate .card-front .card-name:is([data-length='7'], [data-length='8']) {
-  font-size: min(19cqw, 15px);
+  font-size: clamp(6.8px, 20.5cqw, 15px);
 }
 
 /* A light vellum recess separates the silhouette from the painted sky. */

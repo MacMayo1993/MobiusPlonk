@@ -124,9 +124,9 @@
   font-variant-numeric: tabular-nums;
 }
 .hud-score-factors {
-  font: 650 clamp(9px, 11cqw, 13px)/1.05 var(--display);
+  font: 700 clamp(10px, 11.5cqw, 13px)/1.05 var(--display);
   font-variant-numeric: lining-nums tabular-nums;
-  color: var(--chrome-ink-2);
+  color: var(--chrome-ink);
 }
 .hud-score-change {
   display: none;
@@ -143,10 +143,10 @@
   }
 }
 .hud-score-chips {
-  color: #164570;
+  color: #123c66;
 }
 .hud-score-mult {
-  color: #8d291a;
+  color: #8a2214;
 }
 .hud-score-goal {
   display: grid;
@@ -342,7 +342,7 @@
   background: #e3dbc9;
 }
 
-/* Zoom: a small brass-framed label. */
+/* Zoom: a compact brass-framed label that stays unobtrusive on mobile portrait. */
 #app .board-zoom {
   background: var(--chrome-surface);
   border: 1.5px solid var(--chrome-brass);
@@ -350,6 +350,20 @@
   box-shadow:
     0 0 0 1px var(--chrome-ink),
     0 2px 0 rgb(38 33 27 / 0.4);
+  opacity: 0.88;
+  transition: opacity 0.16s ease;
+}
+#app .board-zoom:hover,
+#app .board-zoom:focus-within {
+  opacity: 1;
+}
+@media (max-width: 640px) {
+  #app .board-zoom button {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0 5px;
+    font-size: 0.74rem;
+  }
 }
 
 #app .mint-run {
@@ -812,4 +826,60 @@
       padding-inline: 1px;
     }
   }
+}
+
+/* Keep the Hard Closing column counter crisp above the vertical aim laser. */
+#app .hud-closing {
+  position: relative;
+  z-index: 4;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 1px 10px;
+  border-radius: 3px;
+  background: rgb(247 239 217 / 0.9);
+}
+
+/* Keep Mint header items separated on narrow portrait screens so PLÖNK never overlaps coins. */
+@media (max-width: 480px) {
+  #app .mint-head {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  #app .mint-cluster {
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    gap: 4px;
+    min-width: 0;
+  }
+  #app .mint-links {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    gap: 4px;
+    min-width: 0;
+  }
+  #app .mint-links .mint-run {
+    flex: 0 1 auto;
+    min-height: 38px;
+    padding: 0 10px;
+    font-size: 0.86rem;
+    letter-spacing: 0.12em;
+  }
+  #app .mint-links .seal-bank {
+    min-height: 38px;
+    padding-inline: 6px;
+    font-size: 0.82rem;
+  }
+}
+
+/* Scale Field Guide mini-demo bin labels to the aperture's board width so they never collide. */
+#app.is-tutorial-book .bin-label {
+  font-size: clamp(7.5px, calc(var(--board-px, 160) * 0.038px), 12px);
+  padding: 1px 3px;
+}
+
+/* Soft bottom fade on scrollable Field Guide notes and Mint Shoppe pages. */
+.tut-text-leaf,
+.mint-shop-book .modal-body {
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 18px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 18px), transparent 100%);
 }

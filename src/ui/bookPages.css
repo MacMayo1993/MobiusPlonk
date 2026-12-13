@@ -410,13 +410,13 @@
 }
 .tut-book-heading::first-letter {
   float: left;
-  margin: 0.06em 0.14em 0 0;
-  padding: 0.02em 0.12em 0.04em;
+  margin: 0.04em 0.18em 0 0;
+  padding: 0.05em 0.14em;
   color: #f4ead3;
   background: radial-gradient(circle at 20% 20%, transparent 0 1.5px, transparent 1.5px), #2d2721;
   outline: 1px solid #2d2721;
   outline-offset: 2px;
-  font: normal 400 2.35em / 1 var(--blackletter);
+  font: normal 400 1.85em / 0.92 var(--blackletter);
 }
 
 /* Index headings share the book's woodcut. */
@@ -661,11 +661,16 @@
   text-shadow: none;
 }
 .byrne-booster .booster-badge {
-  top: -9px;
+  top: -22px;
+  z-index: 4;
+  padding: 2px 7px;
+  font-size: 0.64rem;
+  line-height: 1.15;
   color: var(--byrne-black);
   background: var(--byrne-paper);
   border: 1px solid var(--byrne-black);
   border-radius: 2px;
+  box-shadow: 0 1px 0 rgb(38 33 27 / 0.25);
 }
 .byrne-booster .booster-title {
   top: 66%;
@@ -975,9 +980,11 @@
   min-width: 0;
   min-height: 34px;
   padding: 4px 2px;
-  font-size: 0.66rem;
-  letter-spacing: 0.06em;
-  white-space: normal;
+  font-size: clamp(0.55rem, 2.45vw, 0.68rem);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1.1;
 }
 .mint-shop-book :is(.ws-bay-label, .seal-section-label, .ws-sign) {
@@ -1012,10 +1019,10 @@
   color: var(--leaf);
   background: var(--leaf-ink);
 }
-/* The pack sits on the first screen. */
+/* The pack sits on the first screen, with room above the crimp for its badge. */
 .mint-shop-book .booster-pack.byrne-booster {
   width: min(115px, 34vw);
-  margin: 4px auto 79px;
+  margin: 22px auto 79px;
 }
 .mint-shop-book .byrne-booster .booster-title {
   font-size: 1.5rem;

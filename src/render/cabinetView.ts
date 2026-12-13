@@ -250,9 +250,9 @@ export const GLASS = 0.14;
 const ETCH_REST = 0.62;
 /** Keep daylight through the peg field halfway between unlit glass and a full seam reveal. */
 const REST_REVEAL = 0.5;
-const GLASS_MILK = 0.82;
-const GLASS_ROUGH = 0.1;
-const GLASS_TINT = new THREE.Color(0xb8cfe0);
+const GLASS_MILK = 0.8;
+const GLASS_ROUGH = 0.13;
+const GLASS_TINT = new THREE.Color(0x9cb9cf);
 const DAYLIGHT = new THREE.Color(0xe3edf4);
 const WHITE = new THREE.Color(0xffffff);
 /** Whisper-soft gallery glow inside each recessed smoked-glass arch chamber. */
@@ -323,8 +323,8 @@ export function createCabinetView(
     transmission: GLASS_MILK,
     thickness: GLASS,
     ior: 1.52,
-    attenuationColor: new THREE.Color(0x7191ab),
-    attenuationDistance: 2.4,
+    attenuationColor: new THREE.Color(0x5c7d99),
+    attenuationDistance: 2.1,
     clearcoat: 0.32,
     clearcoatRoughness: 0.08,
     specularIntensity: 0.65,
@@ -588,16 +588,16 @@ export function createCabinetView(
   const tubes = new THREE.InstancedMesh(
     tubeGeometry,
     new THREE.MeshPhysicalMaterial({
-      color: 0xf1f7ff,
+      color: 0xf4e3be,
       map: plating.colour,
-      metalness: 0.78,
+      metalness: 0.88,
       metalnessMap: plating.finish,
-      transmissionMap: plating.finish,
-      transmission: 0.84,
-      thickness: capRadius * 0.72,
-      ior: 1.5,
-      roughness: 0.27,
-      envMapIntensity: 1.34,
+      roughness: 0.24,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.12,
+      emissive: 0x2a1f10,
+      emissiveIntensity: 0.14,
+      envMapIntensity: 1.75,
     }),
     pegs.length,
   );
