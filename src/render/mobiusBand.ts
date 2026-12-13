@@ -67,6 +67,7 @@ export interface MobiusBand {
 export interface RideOptions {
   readonly from: Side;
   readonly y: number;
+  readonly exitY?: number;
   readonly faceBefore: Face;
   readonly negadisc: boolean;
   readonly finish?: ChipFinish;
@@ -121,7 +122,7 @@ const FRAME_REST = new THREE.Color(0x524e47);
  * falling off through a cool cerulean refraction fringe.
  */
 const FLASH_CORE = new THREE.Color(0xfff8df);
-const FLASH_EDGE = new THREE.Color(0x9ed2ff);
+
 const flashTint = new THREE.Color();
 /** The crystal-silver edge rails brighten with internal refraction while a ghost rides. */
 const EDGE_LIT = new THREE.Color(0xdfeeff);
@@ -233,8 +234,9 @@ export function createMobiusBand(
     const i = Math.min(SAMPLES - 1, Math.floor(x));
     return out.copy(field[i]!).lerp(field[i + 1]!, x - i);
   };
+  const acrossSample = new THREE.Vector3();
   const pointAt = (s: number, v: number, out: THREE.Vector3): THREE.Vector3 => {
-    const w = sampleAt(s, across, new THREE.Vector3());
+    const w = sampleAt(s, across, acrossSample);
     return sampleAt(s, centre, out).addScaledVector(w, v * halfWidth);
   };
 
@@ -737,6 +739,7 @@ export function createMobiusBand(
   const basis = new THREE.Matrix4();
   const p = new THREE.Vector3();
 
+  const faceUp = new THREE.Vector3();
   const placeGhost = (ride: Ride): void => {
     const t = Math.min(1, ride.elapsed / ride.options.duration);
     const s = sAt(ride, t);
@@ -747,7 +750,7 @@ export function createMobiusBand(
     normal.crossVectors(width, along).normalize();
     const face = rideFace(ride.options.faceBefore, t);
     if (normal.z < 0 !== (face === 1)) normal.negate();
-    const y = new THREE.Vector3().crossVectors(normal, along);
+    const y = faceUp.crossVectors(normal, along);
     basis.makeBasis(along, y, normal);
     const { ghost } = ride;
     ghost.group.position.copy(position);
@@ -757,7 +760,10 @@ export function createMobiusBand(
     const fadeOut = Math.min(1, (1 - t) * 6);
     const presence = Math.min(fadeIn, fadeOut);
     // A soft halo behind the coin keeps it apart from the band without blowing it out.
-    ghost.auraMaterial.opacity = 0.45 * presence;
+    // Narrow the reflected halo as the riding chip turns edge-on.
+    const twist = 1 - Math.abs(normal.z);
+    ghost.auraMaterial.opacity = (0.42 + 0.3 * twist) * presence;
+    ghost.aura.scale.set(1 - 0.45 * twist, 1 + 0.14 * twist, 1);
     ghost.light.intensity = 2.1 * presence;
 
     // Shadow: project the ghost's silhouette from the lamp onto the board face (z = 0).
@@ -861,7 +867,7 @@ export function createMobiusBand(
       // The crossing event records the re-entry height, including any cabinet seam offset.
       const entryHeight = cabinetToV(options.y);
       const exitHeight = cabinetToV(
-        options.y - (cabinet.seam.kind === 'offset' ? cabinet.seam.dy : 0),
+        options.exitY ?? options.y - (cabinet.seam.kind === 'offset' ? cabinet.seam.dy : 0),
       );
       const ride: Ride = {
         options,
@@ -927,8 +933,14 @@ export function createMobiusBand(
             const ghostS = sAt(ride, Math.min(1, ride.elapsed / ride.options.duration));
             const near = Math.max(0, 1 - Math.abs(s - ghostS) * 9);
             if (near > 0) {
-              // Blue at the fringe of the lit stretch, white-yellow at its centre.
-              flashTint.copy(FLASH_EDGE).lerp(FLASH_CORE, near);
+              // Each stretch keeps the colour the die showed there. A red-to-blue
+              // traversal leaves the red tail behind it as the leading light flips.
+              const phase = ride.options.from === 'left' ? s : 1 - s;
+              const face = rideFace(ride.options.faceBefore, phase);
+              flashTint
+                .copy(ride.options.finish === PURPLE_FINISH ? VIOLET_LIGHT : CHIP_LIGHT[face])
+                .multiplyScalar(1.9)
+                .lerp(FLASH_CORE, 0.62 * near * near * near);
               frameColour.lerp(flashTint, near);
             }
           }

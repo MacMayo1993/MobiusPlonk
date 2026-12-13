@@ -1,12 +1,13 @@
 import { PegInstances } from '../pegInstances.ts';
 import * as THREE from 'three';
+import { PEG_FINISH, type PegFinish } from '../pegFinish.ts';
 import type { HazardId, PartId } from '../../core/index.ts';
 
 export type PegIconId = PartId | HazardId;
 
 /**
  * Single-draw-call GPU instanced horological icon medallions mounted atop every upgraded peg and
- * hazard crown. Renders all 44 parts and 3 hazards into an 8×8 procedural CanvasTexture atlas
+ * hazard crown. Renders all parts and hazards into an 8×8 procedural CanvasTexture atlas
  * (128×128 px per vector emblem) with recessed dark backing + luminous ivory engraving so every
  * peg type reads at a glance over any jewel colour.
  */
@@ -21,8 +22,10 @@ export interface PegIcons {
     scale: number,
     spinRad?: number,
     squash?: THREE.Matrix4,
+    lustre?: boolean,
   ): void;
   flush(): void;
+  update(dt: number, still: boolean): void;
 }
 
 const GRID = 8;
@@ -105,7 +108,7 @@ type DrawFn = (c: CanvasRenderingContext2D) => void;
 /** Ivory engraving, and the accent inks that say what a part does at a glance. */
 const IVORY = '#fbfdff';
 const INK = {
-  cash: '#4fc36b', // money in
+  cash: '#ffd36b', // money in
   gold: '#f2c14e', // brass, banks, pots
   mult: '#ff6a4d', // mult (red)
   chips: '#5aa9ff', // PLONKS (blue)
@@ -215,12 +218,12 @@ const die = (c: CanvasRenderingContext2D, pips: readonly (readonly [number, numb
 
 /**
  * Every part and hazard as a distinct pictogram (coordinate space −44..+44): a real object where
- * one fits, with an accent ink for what it does (green cash, gold banks, red mult, blue PLONKS,
+ * one fits, with an accent ink for what it does (gold cash, banks, red mult, blue PLONKS,
  * teal motion, violet copies, orange heat, red-black hazards). No two share a silhouette.
  */
 const DRAWERS: Record<PegIconId, DrawFn> = {
   mint: (c) => {
-    // A struck coin: green rim, $ in the middle.
+    // A struck coin: gold rim, $ in the middle.
     tint(c, INK.cash, () => dot(c, 0, 0, 30));
     c.fillStyle = INK.shadow;
     dot(c, 0, 0, 23);
@@ -1209,7 +1212,76 @@ const DRAWERS: Record<PegIconId, DrawFn> = {
   },
 };
 
-/** One symbol, centred at (`cx`, `cy`), on its dark backing disc, `scale` × the atlas cell size. */
+// Paint the recess and the material into the same atlas as the engraving. Even a
+// cabinet of 72 different settings costs one draw and no per-peg texture uploads.
+const DIES: Record<PegFinish | 'obsidian', [string, string, string]> = {
+  enamel: ['#549ada', '#164d89', '#081934'],
+  ruby: ['#ff825e', '#aa321f', '#420e21'],
+  gold: ['#ffe796', '#c18323', '#472309'],
+  steel: ['#a2b8c7', '#405163', '#0b1520'],
+  crystal: ['#8ceecf', '#086760', '#052831'],
+  obsidian: ['#57465d', '#231b29', '#090811'],
+};
+
+function drawSetting(c: CanvasRenderingContext2D, id: PegIconId) {
+  const finish = id in PEG_FINISH ? PEG_FINISH[id as PartId] : 'obsidian';
+  const [light, body, shade] = DIES[finish];
+  const surface = c.createRadialGradient(-18, -25, 2, 0, 0, 47);
+  surface.addColorStop(0, light);
+  surface.addColorStop(0.54, body);
+  surface.addColorStop(0.94, shade);
+  surface.addColorStop(1, light);
+  c.save();
+  c.fillStyle = surface;
+  dot(c, 0, 0, 46);
+  c.clip();
+  if (finish === 'ruby' || finish === 'crystal') {
+    for (let i = 0; i < 10; i++) {
+      c.rotate(Math.PI / 5);
+      c.fillStyle = i % 2 ? '#ffffff2e' : '#0a102442';
+      c.beginPath();
+      c.moveTo(0, -48);
+      c.lineTo(28, -39);
+      c.lineTo(2, -13);
+      c.fill();
+    }
+  } else if (finish === 'gold' || finish === 'steel') {
+    const gear = finish === 'steel';
+    c.fillStyle = gear ? '#0b182b' : '#ffe593';
+    for (let i = 0; i < 16; i++) {
+      c.rotate(Math.PI / 8);
+      c.fillRect(gear ? -4 : -1, -47, gear ? 8 : 2, gear ? 10 : 7);
+    }
+    c.strokeStyle = '#fff9d9a0';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(0, 0, 36, 0, 2 * Math.PI);
+    c.stroke();
+    if (!gear) {
+      c.fillStyle = '#ffefaf26';
+      for (let y = -39; y <= 39; y += 4) c.fillRect(-47, y, 94, 1);
+    }
+  } else if (finish === 'obsidian') {
+    c.strokeStyle = '#ff6950';
+    c.lineWidth = 3;
+    for (const a of [0.28, 2.7, 1.63]) {
+      c.rotate(a);
+      c.beginPath();
+      c.moveTo(-6, -48);
+      c.lineTo(4, -33);
+      c.lineTo(-3, -28);
+      c.lineTo(4, -17);
+      c.stroke();
+    }
+  }
+  c.beginPath();
+  c.arc(0, 0, 42, -2.8, -1.26);
+  c.lineWidth = 3;
+  c.strokeStyle = '#fffcdfc4';
+  c.stroke();
+  c.restore();
+}
+
 function drawIcon(
   ctx: CanvasRenderingContext2D,
   id: PegIconId,
@@ -1220,18 +1292,14 @@ function drawIcon(
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
-  // Subtle dark circular backing disk under the engraving for universal contrast over bright/dark jewels.
-  ctx.beginPath();
-  ctx.arc(0, 0, 44, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(10, 12, 18, 0.46)';
-  ctx.fill();
+  drawSetting(ctx, id);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.lineWidth = 8.5;
   ctx.strokeStyle = IVORY;
   ctx.fillStyle = IVORY;
   ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-  ctx.shadowBlur = 7;
+  ctx.shadowBlur = 4;
   ctx.shadowOffsetY = 2;
   DRAWERS[id](ctx);
   ctx.restore();
@@ -1285,9 +1353,11 @@ function buildAtlasTexture(): THREE.CanvasTexture {
 }
 
 const VERTEX = /* glsl */ `
-  attribute vec2 iconCell;
+  attribute vec3 iconCell;
+  varying vec3 surface;
   varying vec2 vUv;
   void main() {
+    surface = vec3(uv,iconCell.z);
     if (iconCell.x < -0.5) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       vUv = vec2(0.0);
@@ -1303,10 +1373,19 @@ const VERTEX = /* glsl */ `
 
 const FRAGMENT = /* glsl */ `
   uniform sampler2D atlas;
+  uniform float clock;
+  varying vec3 surface;
   varying vec2 vUv;
   void main() {
     vec4 tex = texture2D(atlas, vUv);
     if (tex.a < 0.04) discard;
+    if (surface.z > 0.5) {
+      vec2 p = surface.xy - 0.5;
+      float phase = clock + 7.0*p.x - 4.0*p.y;
+      vec3 foil = 0.5 + 0.5*cos(phase + vec3(0.,2.1,4.2));
+      float edge = smoothstep(0.21,0.39,length(p));
+      tex.rgb = mix(tex.rgb, foil, edge*0.66);
+    }
     gl_FragColor = tex;
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -1315,7 +1394,8 @@ const FRAGMENT = /* glsl */ `
 
 export function createPegIcons(count: number, capRadius: number): PegIcons {
   const atlas = buildAtlasTexture();
-  const cells = new THREE.InstancedBufferAttribute(new Float32Array(count * 2).fill(-1), 2);
+  const cells = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(-1), 3);
+  const clock = { value: 0 };
   const size = capRadius * 2.85;
   const geometry = new THREE.PlaneGeometry(size, size);
   geometry.setAttribute('iconCell', cells);
@@ -1323,7 +1403,7 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { atlas: { value: atlas } },
+    uniforms: { atlas: { value: atlas }, clock },
     transparent: true,
     depthWrite: false,
   });
@@ -1341,7 +1421,7 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
 
   return {
     mesh,
-    set(id, icon, position, tilt, scale, spinRad = 0, squash) {
+    set(id, icon, position, tilt, scale, spinRad = 0, squash, lustre = false) {
       if (!icon) {
         icons.set(id, null);
         return;
@@ -1355,7 +1435,10 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
       matrix.compose(position, rotQuat, scaleVec.setScalar(scale));
       if (squash) matrix.premultiply(squash);
       const slot = icons.set(id, matrix);
-      cells.setXY(slot, idx % GRID, Math.floor(idx / GRID));
+      cells.setXYZ(slot, idx % GRID, Math.floor(idx / GRID), lustre ? 1 : 0);
+    },
+    update(dt, still) {
+      if (!still) clock.value += dt * 1.6;
     },
     flush() {
       mesh.instanceMatrix.needsUpdate = true;

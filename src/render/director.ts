@@ -1,3 +1,4 @@
+import type { Stage } from './stage.ts';
 import { createScoreTrace, sampleTrace, scoreInk } from './scoreTrace.ts';
 import type { DiscTrack } from '../core/index.ts';
 import { crossingFinish, type ChipFinish } from './finishes.ts';
@@ -75,6 +76,7 @@ export interface DirectorOptions {
   readonly particles: Particles;
   readonly popups: Popups;
   readonly rig: CameraRig;
+  readonly seam: Stage['seam'];
   /** Full-screen colour wash from one edge (or the centre). */
   readonly flash: (
     colour: number,
@@ -156,6 +158,7 @@ export function createDirector(options: DirectorOptions): Director {
     event: LedgerEvent & { kind: 'cross' },
   ): void => {
     const at = railPoint(side, y);
+    options.seam.pulse(at, face, false);
     if (event.twinId !== undefined) popups.word(at.clone(), 'Split', 'popup-cross');
     view.flashRail(side, FACE_GLOW[face], 1.4);
     flash(FACE_GLOW[face], side, 0.4);
@@ -224,12 +227,19 @@ export function createDirector(options: DirectorOptions): Director {
   };
 
   const cross = (event: LedgerEvent & { kind: 'cross' }): void => {
+    // The event carries the arrival height. The last sample before it belongs to
+    // the departing rail, including when Aperture Shift moves the arrival.
+    const track = options.trackOf(event.discId);
+    const exitY =
+      track?.ys[event.tick - track.startTick - 1] ??
+      event.y - (cabinet.seam.kind === 'offset' ? cabinet.seam.dy : 0);
+    const before = flip(event.face);
+    const exit = railPoint(event.from, exitY);
+    if (!calm) options.seam.pulse(exit, before, true);
     if (bandRides >= 2 || prefs.reducedMotion) {
       const entry = other(event.from);
-      // Aperture Shift can change the arrival height. Mark the physical exit separately.
-      const track = options.trackOf(event.discId);
-      const exitY = track?.ys[event.tick - track.startTick - 1] ?? event.y;
-      view.markRail(event.from, exitY, flip(event.face));
+      view.markRail(event.from, exitY, before);
+      if (!calm) options.seam.pulse(railPoint(entry, event.y), event.face, false);
       view.markRail(entry, event.y, event.face);
       if (!calm) popups.score(railPoint(entry, event.y), event.ops, event.cash);
       return;
@@ -250,9 +260,7 @@ export function createDirector(options: DirectorOptions): Director {
       }
       return;
     }
-    if (event.bankShot) popups.word(railPoint(event.from, event.y), 'Bank Shot', 'popup-cross');
-    const before = flip(event.face);
-    const exit = railPoint(event.from, event.y);
+    if (event.bankShot) popups.word(exit.clone(), 'Bank Shot', 'popup-cross');
     const first = bandRides === 0;
 
     view.flashRail(event.from, FACE_GLOW[before], 1.6);
@@ -286,6 +294,7 @@ export function createDirector(options: DirectorOptions): Director {
         from: event.from,
         y: event.y,
         faceBefore: before,
+        exitY,
         negadisc: event.negadisc === true,
         ...(finish !== undefined ? { finish } : {}),
         duration,
@@ -435,6 +444,7 @@ export function createDirector(options: DirectorOptions): Director {
         if (event.hazard) hitColour = HAZARD_COLORS[event.hazard];
         if (event.part) hitColour = PART_COLORS[event.part];
         if (stamp) hitColour = STAMP_COLORS[stamp];
+        hitColour = scoreInk(event) ?? hitColour;
         if (signal === 'drain') hitColour = 0xe54840;
         if (signal === 'refund') hitColour = 0x55dec3;
         if (calm && coinColour !== undefined) hitColour = coinColour;
@@ -850,6 +860,7 @@ export function createDirector(options: DirectorOptions): Director {
     },
     startDrop() {
       discs.clearScores();
+      options.seam.clear();
       view.clearRailMarks();
       view.clearPegEffects();
       popups.clear();
@@ -873,6 +884,7 @@ export function createDirector(options: DirectorOptions): Director {
       trace.clear();
       band.cancel();
       view.clearJackpotPulses();
+      options.seam.clear();
       view.clearRailMarks();
       view.clearPegEffects();
       discs.reset();

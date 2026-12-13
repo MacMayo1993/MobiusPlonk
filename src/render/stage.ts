@@ -1,3 +1,4 @@
+import { createSeamLens } from './fx/seamLens.ts';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -75,6 +76,7 @@ function createStudioEnvironment(): { scene: THREE.Scene; dispose(): void } {
  * screens; the camera frames the board inside `fitTarget`, the layout slot between the HUD bars.
  */
 export interface Stage {
+  readonly seam: ReturnType<typeof createSeamLens>;
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly renderer: THREE.WebGLRenderer;
@@ -195,7 +197,9 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const composer = new EffectComposer(renderer, renderTarget);
   // No bloom: in a lit room, glows are colour and opacity, not light spilling past white.
   composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(new OutputPass());
+  const output = new OutputPass();
+  const seam = createSeamLens(output, options.prefs);
+  composer.addPass(output);
 
   // Framing: distance that fits the board into fitTarget, and a view offset that centres it there.
   const viewport = new THREE.Vector2();
@@ -352,6 +356,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     const dt = Math.min(timer.getDelta(), 0.1);
     for (const callback of callbacks) callback(dt);
     place(dt);
+    seam.update(camera, viewport, dt);
     scene.updateMatrixWorld();
     composer.render(dt);
     labels.render(scene, camera);
@@ -359,6 +364,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   });
 
   return {
+    seam,
     scene,
     camera,
     renderer,

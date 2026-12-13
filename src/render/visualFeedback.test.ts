@@ -1,0 +1,105 @@
+import * as THREE from 'three';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { expect, it } from 'vitest';
+import { PART_TABLES, PLONK_RANK, RESOLUTION } from '../core/index.ts';
+import { createPlonkLight, lightTier } from './fx/plonkLight.ts';
+import { createSeamLens } from './fx/seamLens.ts';
+import { crystalCharge, PEG_FINISH } from './pegFinish.ts';
+
+it('lights the rim at the exact threshold and steps back down after losses', () => {
+  const scores = [500, 2500, 10000, 50000, 100000];
+  expect(scores.map(lightTier)).toEqual([1, 2, 3, 4, 5]);
+  expect(scores.map((x) => lightTier(x - 1))).toEqual([0, 1, 2, 3, 4]);
+  expect(lightTier(-3)).toBe(0);
+});
+
+it('batches independent lights, honors motion and flash settings, and clears unused instances', () => {
+  const prefs = { reducedMotion: false, flashes: true, popups: false };
+  const lights = createPlonkLight(prefs);
+  const mesh = lights.root.children[0] as THREE.InstancedMesh;
+  const state = mesh.geometry.getAttribute('shine');
+  const coin = new THREE.Group();
+  lights.begin(0.1);
+  for (let i = 0; i < RESOLUTION.maxLiveDiscs + 2; i++)
+    lights.add(coin, 0.2, 0xffffff, i === 0 ? 5 : 0, 1);
+  lights.flush();
+  expect(mesh.count).toBe(RESOLUTION.maxLiveDiscs);
+  expect(state.getX(0)).toBe(5);
+  expect(state.getX(1)).toBe(0);
+  expect(state.getW(0)).toBe(1);
+  for (const calm of [false, true]) {
+    prefs.reducedMotion = calm;
+    prefs.flashes = calm;
+    lights.begin(0.1);
+    lights.add(coin, 0.2, 0xffffff, 2, 1);
+    lights.flush();
+    expect(state.getW(0)).toBe(0);
+    expect(state.getX(0)).toBe(2);
+    expect(mesh.count).toBe(1);
+  }
+  lights.begin(0);
+  lights.flush();
+  expect(mesh.visible).toBe(false);
+});
+
+it('covers every peg and keeps crystal growth bounded across ranks and resets', () => {
+  expect(Object.keys(PEG_FINISH).sort()).toEqual(Object.keys(PART_TABLES[0]!).sort());
+  for (const rank of [0, PLONK_RANK]) {
+    const cap = PART_TABLES[rank]!.abacusPeg.params.bankCap;
+    expect(crystalCharge('abacusPeg', cap / 2, rank)).toBeCloseTo(0.5);
+    expect(crystalCharge('abacusPeg', cap * 2, rank)).toBe(1);
+    for (const part of [
+      'scalingCore',
+      'emberPeg',
+      'tallyPeg',
+      'bellows',
+      'debtCollector',
+      'monolith',
+      'ouroboros',
+    ] as const) {
+      const first = crystalCharge(part, 1, rank);
+      const full = crystalCharge(part, 1e9, rank);
+      expect(full).toBeGreaterThan(first);
+      expect(full).toBeLessThanOrEqual(1);
+      expect(crystalCharge(part, 0, rank)).toBe(0);
+    }
+  }
+  expect(crystalCharge('lantern', 0b1011)).toBeCloseTo(0.25);
+  expect(crystalCharge('mint', 42)).toBe(0);
+});
+
+it('projects offset rail mouths separately in the final pass and drops both on reset or calm mode', () => {
+  const prefs = { reducedMotion: false, flashes: true, popups: true };
+  const pass = new OutputPass();
+  const lens = createSeamLens(pass, prefs);
+  expect(pass.material.fragmentShader).toContain('texture2D(tDiffuse,sampleAt)');
+  expect(pass.material.fragmentShader).toContain('vec2 bend(');
+  const camera = new THREE.OrthographicCamera(-2, 2, 2, -2, 0.1, 10);
+  camera.position.z = 4;
+  const viewport = new THREE.Vector2(400, 400);
+  const departure = pass.uniforms.departure!.value as THREE.Vector4;
+  const arrival = pass.uniforms.arrival!.value as THREE.Vector4;
+  const pulse = () => {
+    lens.pulse(new THREE.Vector3(-1, 1, 0), 0, true);
+    lens.pulse(new THREE.Vector3(1, -1, 0), 1, false);
+    lens.update(camera, viewport, 0.04);
+  };
+  pulse();
+  expect([departure.x, departure.y, arrival.x, arrival.y]).toEqual([0.25, 0.75, 0.75, 0.25]);
+  expect(departure.w).toBeGreaterThan(0);
+  expect(arrival.w).toBeLessThan(0);
+  lens.update(camera, viewport, 0.5);
+  expect(Math.abs(arrival.w) + Math.abs(departure.w)).toBe(0);
+  pulse();
+  lens.clear();
+  expect([departure.w, arrival.w]).toEqual([0, 0]);
+  pulse();
+  prefs.reducedMotion = true;
+  lens.update(camera, viewport, 0.02);
+  expect([departure.w, arrival.w]).toEqual([0, 0]);
+  prefs.reducedMotion = false;
+  prefs.flashes = false;
+  pulse();
+  expect([departure.w, arrival.w]).toEqual([0, 0]);
+  pass.dispose();
+});
