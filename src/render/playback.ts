@@ -80,6 +80,8 @@ export interface Playback {
   clearResting(): void;
   /** Number of landed chips currently resting in the payout slots. */
   restingCount(): number;
+  /** Convert the latest simulated ID to the renderer’s unique ID for this stage. */
+  displayedId(discId: number): number;
   setSpeed(speed: number): void;
   isPlaying(): boolean;
   update(dt: number): void;
@@ -190,6 +192,7 @@ export function createPlayback(
       discs.sync([]);
     },
     restingCount: () => resting.length,
+    displayedId: (id) => base + id,
     setSpeed(next) {
       speed = next;
     },

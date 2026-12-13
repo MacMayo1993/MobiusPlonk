@@ -1,10 +1,20 @@
+import {
+  traceJourneys,
+  savedPrint,
+  strongestPrint,
+  type Journey,
+  type PrintRecord,
+} from './plonkHistory.ts';
+import { openHistory, runPrint } from '../ui/plonkHistory.ts';
+import { mountBossPlate } from '../ui/bossPlate.ts';
+import { mountHeatmap } from '../ui/heatmap.ts';
 import { mountHouseVisitors } from '../ui/houseVisitors.ts';
 import { encounter, visitorFor } from '../core/index.ts';
 import { settlementTaxMilli } from '../core/rules/modifiers.ts';
 import { mintPegUpgrades, runUpgradeList } from '../ui/cardUpgrades.ts';
 import { BRASS_COSTS, partUpgradeCost, upgradeText, PLONK_RANK } from '../core/content/upgrades.ts';
 import { sealShop } from '../ui/sealShop.ts';
-import { showRelicPreview } from '../ui/relicPreview.ts';
+import { showRelicPreview, showTestDrop } from '../ui/relicPreview.ts';
 import { specialFinish } from '../render/finishes.ts';
 import {
   AIM,
@@ -163,6 +173,7 @@ import '../ui/cardFeedback.css';
 import '../ui/shopLeaf.css';
 import '../ui/bookPages.css';
 import '../ui/chrome.css';
+import '../ui/insights.css';
 import { relicShopFace, mountWorkshop } from '../ui/workshop.ts';
 import { savantProfile } from '../ui/savantProfile.ts';
 import { hasSavantProfile } from '../ui/workshopArt.ts';
@@ -507,7 +518,13 @@ function main(): void {
   const particles = createParticles();
   const popups = createPopups(prefs);
   const motes = createMotes(prefs);
+  const histories = new Map<number, Journey>();
+  let print: PrintRecord | null = null;
   const playback = createPlayback(discs, cabinet, band.isRiding);
+  function clearLanded() {
+    playback.clearResting();
+    histories.clear();
+  }
   const flights = createFlights(discs, cabinet);
   const board = document.getElementById('board')!;
   board.dataset.cabinet = cabinet.id;
@@ -542,6 +559,7 @@ function main(): void {
     isPaused: () => paused && !tutDemo,
     afterRender(camera, width, height) {
       view.protectChips(camera, width, height, discs);
+      if (!heatmap.overlay.hidden) projectGlass(heatmap.overlay, camera, width, height);
       if (!houseVisitors.overlay.hidden) projectGlass(houseVisitors.overlay, camera, width, height);
       if (shopPage) projectPage(shopPage, camera, width, height);
       if (!meter && playing !== 'run') return;
@@ -873,6 +891,8 @@ function main(): void {
         : announcer.toast(el('span', 'item-description', `${relic.name}: ${relic.summary}`)),
     onRelics: openRelics,
   });
+  const objective = mountBossPlate(cabinet);
+  hud.dropSlot.before(objective.plate);
   const aim = mountAimBar(
     {
       onSelectChute: (i) => {
@@ -905,8 +925,18 @@ function main(): void {
   }
   const setupNext = button('Enter level', 'btn btn-primary', nextRound);
   const setupActions = el('div', 'setup-actions');
+  const heatmap = mountHeatmap(cabinet, frame.top, frame.bottom - frame.top);
+  const testDrop = button('Test drop', 'btn', () => {
+    if (shown?.workshop && seeingBoard) showTestDrop(modals, cabinet, shown);
+  });
+  const tools = el('div', 'setup-tools');
+  tools.append(heatmap.toggle, testDrop);
   setupActions.append(shopButton, setupNext);
-  setupDock.append(setupTitle, setupHint, setupActions);
+  const setupCaption = el('div', 'setup-caption');
+  setupCaption.append(setupTitle, setupHint);
+  const setupHead = el('div', 'setup-head');
+  setupHead.append(setupCaption, heatmap.bar);
+  setupDock.append(setupHead, tools, setupActions);
   const houseVisitors = mountHouseVisitors(
     board,
     cabinet,
@@ -1339,6 +1369,7 @@ function main(): void {
     const setup = betweenRounds && seeingBoard;
     const active = mode === 'game' && shown && (shown.phase === 'aiming' || setup) ? shown : null;
     houseVisitors.show(active, visit, playing === 'run');
+    objective.show(!guide && !setup && !busy ? active : null);
     vitrine.setCovered(!setup && visit ? visit.covered : []);
     if (playing === 'none' && active) liveGallery.reset(active);
 
@@ -1353,7 +1384,10 @@ function main(): void {
         !(mode === 'game' && shown?.phase === 'placing' && !placingPart),
       placingPart,
     );
+    const zoomHost = setup ? setupHead : board;
+    if (boardZoom.controls.parentElement !== zoomHost) zoomHost.append(boardZoom.controls);
     setupDock.hidden = !setup;
+    heatmap.update(!!setup, contributions);
     const leaders = setup
       ? Object.entries(contributions?.pegPoints ?? {})
           .filter(([id, points]) => pegs[Number(id)] && points > 0)
@@ -1369,9 +1403,7 @@ function main(): void {
       setupTitle.textContent = penalty
         ? `New · ${penaltyLabel(penalty)}`
         : `Level ${next} · ${forecast?.hazards.length ?? 0} hazards`;
-      setupHint.textContent =
-        'Drag a peg to move it. Tap a hazard to inspect it.' +
-        (leaders.length ? ' Gold rings mark your best pegs.' : '');
+      setupHint.textContent = 'Drag pegs · Tap hazards';
     }
     // In a Contract, the sleek drop meter docks directly beneath Chips × Mult = Payout inside
     // the condensed top Glass Bridge. In the Mint, the 3D hopper's numbered slots on the cabinet
@@ -1498,6 +1530,7 @@ function main(): void {
   const onEvent = (event: LedgerEvent): void => {
     const before = tally;
     if (playing === 'run') {
+      objective.event(event);
       // The controller has settled the drop. Advance only the displayed wallet during playback.
       if (shown && 'cash' in event && event.cash)
         shown = { ...shown, cash: shown.cash + event.cash };
@@ -1700,6 +1733,26 @@ function main(): void {
     );
   }
 
+  function inspectLanded(event: MouseEvent) {
+    if (!histories.size) return false;
+    const id = nearestPeg(
+      stage.camera,
+      stage.renderer.domElement,
+      event.clientX,
+      event.clientY,
+      [...histories.keys()].reverse(),
+      discs.positionOf,
+      Math.max(15, pickReach() * 0.75),
+      true,
+    );
+    if (id !== null) {
+      boardPress = null;
+      openHistory(modals, cabinet, [...histories.values()], histories.get(id)!);
+      return true;
+    }
+    return false;
+  }
+
   function showRoundClear(
     cleared: RunState,
     after: RunState,
@@ -1732,6 +1785,14 @@ function main(): void {
         onReceipt,
       );
       app.classList.add('is-stage-clear');
+      // Keep both rows of settled chips above the summary, even after a
+      // change of orientation or a long goal that wraps on a small screen.
+      const fitSummary = () => {
+        board.style.marginBottom =
+          Math.ceil(window.innerHeight - page.getBoundingClientRect().top) + 'px';
+      };
+      const summarySize = new ResizeObserver(fitSummary);
+      stage.setBoardView(1, 0, 0);
       const modal = modals.open({
         title: heading + ' · ' + score(points) + ' points',
         body: page,
@@ -1739,9 +1800,18 @@ function main(): void {
         dismissable: false,
         className: 'stage-summary-overlay',
         onClose: () => {
+          summarySize.disconnect();
+          board.style.removeProperty('margin-bottom');
+          boardZoom.restore();
           app.classList.remove('is-stage-clear');
           resolve();
         },
+      });
+      fitSummary();
+      summarySize.observe(page);
+      // The summary owns the screen while the landed PLONKs are still visible.
+      modal.element.addEventListener('click', (event) => {
+        if (event.target === modal.element) inspectLanded(event);
       });
     });
   }
@@ -1772,6 +1842,13 @@ function main(): void {
     if (watchKlein && loopPegs.size === 4) view.setInspect(null);
     for (const id of temporaryBadges) view.setPegMemory(id, 0);
     lastDrop = drop;
+    const journeys = traceJourneys(drop, before.stats.drops + 1, !!nega);
+    for (const [id, j] of journeys) histories.set(playback.displayedId(id), j);
+    const record = strongestPrint(before, journeys, print, !!nega);
+    if (record && record !== print) {
+      print = record;
+      writeText('run-print/v1', JSON.stringify(record));
+    }
     const receipt = dropReceipt(drop, (id) => dropParts.get(id), applied);
     const activity = cardActivity(before, cabinet, at, drop, receipt.lines);
     const chipOf = (line: ReceiptLine) => ({
@@ -1793,6 +1870,7 @@ function main(): void {
           .filter(Boolean)
           .join(' · ') || lineText(headline)
       : '';
+    const landedThisStage = [...histories.values()];
     openLastReceipt = () => {
       sound.cue('flip');
       modals.open({
@@ -1806,6 +1884,10 @@ function main(): void {
             ...(line.gallery && { reads: galleryTag(line.gallery) }),
           })),
           discScores: drop.discScores,
+          onHistory: (id) => {
+            const j = journeys.get(id);
+            if (j) openHistory(modals, cabinet, landedThisStage, j);
+          },
           chips: receipt.chips,
           mult: formatMilli(receipt.multMilli, receipt.multMilli % 10 ? 3 : 2),
           ...(drop.finalTally.mirrorFactor && { mirror: drop.finalTally.mirrorFactor }),
@@ -1853,7 +1935,7 @@ function main(): void {
       await showRoundClear(cleared, after, points, outcome, openLastReceipt);
       if (token !== generation) return;
       busy = false;
-      playback.clearResting();
+      clearLanded();
     }
     if (outcome === 'stage' && after.stage) {
       hud.showSource(null);
@@ -2144,7 +2226,7 @@ function main(): void {
     render();
   }
   function canEditBoard() {
-    return editablePhase() && !modals.isOpen() && !announcer.showing();
+    return heatmap.overlay.hidden && editablePhase() && !modals.isOpen() && !announcer.showing();
   }
   function editablePhase() {
     return (
@@ -2359,7 +2441,13 @@ function main(): void {
       openVitrineCard(vitrineRelic);
       return;
     }
-    if (mode !== 'game') return;
+    if (mode !== 'game' || event.target !== board) return;
+    if (!heatmap.overlay.hidden) {
+      const hit = socketAt(event, pickReach());
+      if (hit !== null) heatmap.inspect(hit);
+      return;
+    }
+    if (!busy && playing === 'none' && shown?.phase === 'aiming' && inspectLanded(event)) return;
     const peg = tappedSpecialPeg(event);
     if (peg !== null) {
       openPeg(peg);
@@ -2375,7 +2463,7 @@ function main(): void {
     }
   });
   board.addEventListener('pointermove', (event) => {
-    if (event.pointerType !== 'mouse') return;
+    if (event.pointerType !== 'mouse' || !heatmap.overlay.hidden) return;
     const overVitrine = vitrine.relicAt(event) !== null;
     const overSpecial = !placingItem() ? specialPegAt(event) : null;
     board.classList.toggle('is-over-magnet', overVitrine || overSpecial !== null);
@@ -2783,7 +2871,7 @@ function main(): void {
     closeRunGuide();
     generation++;
     skip();
-    playback.clearResting();
+    clearLanded();
     modals.closeAll();
     announcer.clear();
     menu.hide();
@@ -2896,6 +2984,19 @@ function main(): void {
   }
 
   function startGame(run: RunState, intro: boolean, afterOpen?: () => void): void {
+    print = savedPrint(
+      readJson('run-print/v1', {
+        seed: 0,
+        cabinetId: '',
+        number: 0,
+        round: 0,
+        route: [],
+        points: 0,
+        relics: [],
+        pegs: [],
+      }),
+      run,
+    );
     contributions = resumeContributions(
       readJson('round-contributions/v1', {
         section: '',
@@ -2903,6 +3004,7 @@ function main(): void {
         score: 0,
         rows: [],
         pegPoints: {},
+        pegHits: {},
       }),
       run,
     );
@@ -2911,7 +3013,7 @@ function main(): void {
     generation++;
     quotaOpen = false;
     skip();
-    playback.clearResting();
+    clearLanded();
     modals.closeAll();
     announcer.clear();
     menu.hide();
@@ -3038,7 +3140,7 @@ function main(): void {
     leaveMint();
     generation++;
     skip();
-    playback.clearResting();
+    clearLanded();
     modals.closeAll();
     announcer.clear();
     paused = false;
@@ -3359,7 +3461,7 @@ function main(): void {
     tutDemo.paused = false;
     tutDemo.loopWait = 0;
     skip();
-    playback.clearResting();
+    clearLanded();
     director.reset();
     director.setCalm(false);
     placementsKey = '';
@@ -3480,7 +3582,7 @@ function main(): void {
       onClose() {
         tutDemo = null;
         skip();
-        playback.clearResting();
+        clearLanded();
         director.reset();
         view.setInspect(null);
         handle.restoreBoard();
@@ -3534,6 +3636,7 @@ function main(): void {
       className: `modal-end ${model.won ? 'is-won' : 'is-lost'}`,
       dismissable: false,
       body: endBody(model, {
+        print: runPrint(modals, cabinet, run, print),
         onEndless: () => {
           modals.closeAll();
           if (token === generation) {
@@ -3578,7 +3681,7 @@ function main(): void {
     if (guide) return;
     generation++;
     skip();
-    playback.clearResting();
+    clearLanded();
     director.reset();
     director.setCalm(false);
     menu.hide();
@@ -3768,7 +3871,7 @@ function main(): void {
 
   function beginPractice(): void {
     if (!guide || practice) return;
-    playback.clearResting();
+    clearLanded();
     director.reset();
     practice = walkthroughPractice();
     guide.prompt('Your turn', 'Tap the bar to drop.\nStop on +1 to drop from both ends.');
@@ -3857,7 +3960,7 @@ function main(): void {
     playback.setSpeed(1);
     view.setIdleDiscVisible(false);
     // Let attract-mode chips stack up in the slots until 100 have landed, then sweep and restart.
-    if (playback.restingCount() >= 100) playback.clearResting();
+    if (playback.restingCount() >= 100) clearLanded();
     const token = generation;
     playback.start(drop, {
       onEvent,

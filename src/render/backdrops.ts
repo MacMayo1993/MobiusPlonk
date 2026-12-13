@@ -1,7 +1,9 @@
+import { skyFor } from './sky.ts';
 import * as THREE from 'three';
 
 export interface BackdropSpec {
   readonly key: string;
+  readonly sky: ReturnType<typeof skyFor>;
   readonly url: string;
   readonly chiralFlip: boolean;
   readonly keyHex: number;
@@ -131,14 +133,17 @@ export function backdropFor(mode: 'menu' | 'mint' | 'game', round = 1): Backdrop
     chiralFlip = mode === 'game' && Math.floor((r - 1) / LEVELS.length) % 2 === 1;
   }
   const lv = LEVELS[index]!;
+  const sky = skyFor(mode === 'game' ? round : 1);
+  const night = sky === 'celestial';
   return {
-    key: `${lv.file}:${chiralFlip ? 'flip' : 'norm'}`,
+    sky,
+    key: `${sky}:${lv.file}:${chiralFlip ? 'flip' : 'norm'}`,
     url: `${base}backdrops/${lv.file}`,
     chiralFlip,
-    keyHex: lv.keyHex,
+    keyHex: night ? 0xd4e5ff : lv.keyHex,
     keyIntensity: lv.keyIntensity,
-    rimHex: lv.rimHex,
-    hemiSky: lv.hemiSky,
+    rimHex: night ? 0x7debe9 : lv.rimHex,
+    hemiSky: night ? 0x748abf : lv.hemiSky,
     hemiGround: lv.hemiGround,
   };
 }

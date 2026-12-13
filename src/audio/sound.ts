@@ -1,3 +1,4 @@
+import { materialOf } from './materials.ts';
 import { buildPegs, type Cabinet, type LedgerEvent } from '../core/index.ts';
 
 /**
@@ -254,6 +255,47 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
     });
   };
 
+  // Two partials per strike. Optional voices share the contact budget so even
+  // a full board cannot queue a wall of long-lived oscillators.
+  const strike = (material: NonNullable<ReturnType<typeof materialOf>>, id: number) => {
+    const pan = panAt(id),
+      f = note(degreeOf(id) % 7);
+    switch (material) {
+      case 'glass':
+        tone(f * 2, { type: 'sine', duration: 0.43, gain: 0.092, pan, wet: 0.36 }, false);
+        tone(f * 5.16, { type: 'sine', duration: 0.17, gain: 0.035, pan }, false);
+        break;
+      case 'brass':
+        tone(f * 0.75, { type: 'triangle', duration: 0.16, gain: 0.13, pan }, false);
+        tone(f * 1.53, { type: 'sine', duration: 0.28, gain: 0.052, pan }, false);
+        break;
+      case 'magnet':
+        tone(
+          130,
+          { type: 'sine', glideTo: f, duration: 0.25, attack: 0.046, gain: 0.13, pan },
+          false,
+        );
+        tone(
+          134,
+          { type: 'sine', glideTo: f + 9, duration: 0.22, attack: 0.04, gain: 0.063, pan },
+          false,
+        );
+        break;
+      case 'spring':
+        tone(f * 1.5, { glideTo: f * 0.4, duration: 0.105, gain: 0.13, pan }, false);
+        tone(f * 0.4, { at: 0.085, glideTo: f * 1.3, duration: 0.14, gain: 0.1, pan }, false);
+        break;
+      case 'relic':
+        for (const [i, d] of [8, 12, 15].entries())
+          tone(
+            note(d),
+            { type: 'sine', at: i * 0.052, duration: 0.48, gain: 0.072, wet: 0.48 },
+            false,
+          );
+        break;
+    }
+  };
+
   const arpeggio = (degrees: readonly number[], gap: number, gain: number, wet = 0.4): void => {
     degrees.forEach((degree, i) =>
       tone(note(degree), { type: 'triangle', at: i * gap, duration: 0.5, gain, wet }),
@@ -299,6 +341,12 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
       if (master && ctx) master.gain.setTargetAtTime(prefs.volume * 0.9, ctx.currentTime, 0.02);
     },
     event(event, comboDepth = 0) {
+      const material = materialOf(event);
+      if (material && event.kind === 'contact') {
+        strike(material, event.pegId);
+        if (event.cash > 0) coin(0.03, panAt(event.pegId));
+        return;
+      }
       switch (event.kind) {
         case 'launch':
           noise({ filter: 'lowpass', frequency: 900, duration: 0.08, gain: 0.08, wet: 0.1 });
@@ -497,6 +545,10 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
               glideTo: note(10),
             });
             bell(note(10), 0, 0.1);
+            break;
+          }
+          if (material === 'relic') {
+            strike(material, 0);
             break;
           }
           tone(note(14), { type: 'sine', duration: 0.6, gain: 0.07, wet: 0.45 });

@@ -1,3 +1,4 @@
+import { materialOf, vibrations } from './materials.ts';
 import type { Cabinet, LedgerEvent, MeterZoneKind } from '../core/index.ts';
 
 export interface Haptics {
@@ -31,6 +32,14 @@ export function createHaptics(cabinet: Cabinet, prefs: { readonly haptics: boole
 
   return {
     event(event) {
+      const material = materialOf(event);
+      if (
+        material &&
+        !(event.kind === 'contact' && event.stamp === 'renaissance' && event.cash > 0)
+      ) {
+        pulse(vibrations[material], PRIORITY.feature);
+        return;
+      }
       switch (event.kind) {
         case 'contact':
           if (event.passed) break;

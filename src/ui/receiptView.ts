@@ -22,6 +22,7 @@ export interface ReceiptRow extends SourceChip {
 
 export interface ReceiptModel {
   readonly rows: readonly ReceiptRow[];
+  readonly onHistory?: (id: number) => void;
   readonly discScores?: DropResult['discScores'];
   readonly activity?: readonly string[];
   readonly chips: number;
@@ -107,7 +108,11 @@ export function receiptBody(model: ReceiptModel): HTMLElement {
     )) {
       const row = el('li', '');
       row.append(
-        el('span', '', 'PLONK ' + (chip.discId + 1)),
+        model.onHistory
+          ? button('PLONK ' + (chip.discId + 1) + ' ›', 'history-link', () =>
+              model.onHistory?.(chip.discId),
+            )
+          : el('span', '', 'PLONK ' + (chip.discId + 1)),
         el(
           'span',
           '',

@@ -1,0 +1,200 @@
+import {
+  DISC_START,
+  HAZARDS,
+  PARTS,
+  RELICS,
+  type DiscTrack,
+  type Placement,
+  type DropResult,
+  type RunState,
+  type RelicId,
+} from '../core/index.ts';
+
+export type PathPoint = [x: number, y: number, ink: number, cut: number];
+export type PersonalScore = DropResult['discScores'][number];
+export interface Stop {
+  label: string;
+  point: number;
+  peg?: number;
+  chips: number;
+  multMilli: number;
+}
+export interface Journey {
+  route: PathPoint[];
+  stops: Stop[];
+  score: PersonalScore;
+  number: number;
+}
+export interface PrintRecord {
+  seed: number;
+  cabinetId: string;
+  number: number;
+  round: number;
+  route: PathPoint[];
+  points: number;
+  relics: RelicId[];
+  pegs: readonly Placement[];
+}
+const inkAt = (t: DiscTrack, i: number, negative: boolean) => {
+  const tick = t.startTick + i;
+  if (negative || t.negadisc?.some((n) => tick >= n.from && tick < n.until)) return 3;
+  if (t.purpleAt !== undefined && tick >= t.purpleAt) return 2;
+  return t.faces[i] === 1 ? 1 : 0;
+};
+
+/** Keep the turns, not a second copy of the live simulation. A rail or wormhole move
+ * starts a new stroke. Global bonuses never enter the personal account. */
+export function traceJourneys(drop: DropResult, number: number, negative = false) {
+  const byId = new Map<number, Journey>();
+  const tracks = new Map(drop.tracks.map((t) => [t.discId, t]));
+  for (const score of drop.discScores) {
+    const t = tracks.get(score.discId);
+    if (!t?.xs.length) continue;
+    const route: PathPoint[] = [];
+    byId.set(score.discId, {
+      number,
+      score,
+      route,
+      stops: [{ label: 'Launch', point: 0, ...DISC_START }],
+    });
+  }
+  // Index events in a single ledger pass even when a drop spawned dozens of chips.
+  for (const e of drop.ledger) {
+    if (!('discId' in e)) continue;
+    const j = byId.get(e.discId);
+    if (!j) continue;
+    const t = tracks.get(e.discId)!;
+    const i = Math.max(0, Math.min(t.xs.length - 1, e.tick - t.startTick));
+    if (e.kind === 'gateFlip' || e.kind === 'warp') {
+      const prior = j.stops.at(-1)!;
+      j.stops.push({
+        label: e.kind === 'gateFlip' ? 'Gate flip' : 'Wormhole',
+        point: i,
+        peg: e.kind === 'warp' ? e.toPegId : e.pegId,
+        chips: prior.chips,
+        multMilli: prior.multMilli,
+      });
+      continue;
+    }
+    if (!('after' in e) || e.global) continue;
+    const label =
+      e.kind === 'contact'
+        ? e.part
+          ? PARTS[e.part].name
+          : e.hazard
+            ? HAZARDS[e.hazard].name
+            : 'Peg'
+        : e.kind === 'relic'
+          ? RELICS[e.relic].name
+          : e.kind === 'cross'
+            ? e.from === 'left'
+              ? 'Left rail'
+              : 'Right rail'
+            : e.kind === 'bin'
+              ? (e.row === 'top' ? 'Top' : 'Bottom') + ' slot ' + (e.bin + 1)
+              : e.kind === 'verdict'
+                ? e.label
+                : e.kind[0]!.toUpperCase() + e.kind.slice(1);
+    if (e.kind === 'contact' && e.passed && !e.ops.length && !e.cash) continue;
+    j.stops.push({
+      label,
+      point: i,
+      ...('pegId' in e ? { peg: e.pegId } : {}),
+      chips: e.after.chips,
+      multMilli: e.after.multMilli,
+    });
+  }
+  for (const [id, j] of byId) {
+    const t = tracks.get(id)!;
+    // Map the event ticks onto the sampled route, including extra samples at each
+    // face change. Preserve exact impact locations between regular samples.
+    let k = 1;
+    const points = j.route;
+    for (let i = 0; i < t.xs.length; i++) {
+      const x = t.xs[i]!,
+        y = t.ys[i]!,
+        ink = inkAt(t, i, negative);
+      const cut = i > 0 && (Math.abs(x - t.xs[i - 1]!) > 55 || Math.abs(y - t.ys[i - 1]!) > 55);
+      if (
+        i % 5 &&
+        !cut &&
+        ink === points.at(-1)?.[2] &&
+        i !== t.xs.length - 1 &&
+        j.stops[k]?.point !== i
+      )
+        continue;
+      points.push([Math.round(x), Math.round(y), ink, Number(cut)]);
+      while (k < j.stops.length && j.stops[k]!.point <= i) j.stops[k++]!.point = points.length - 1;
+    }
+
+    j.stops.push({
+      label: 'Final score',
+      point: points.length - 1,
+      chips: j.score.chips,
+      multMilli: j.score.multMilli,
+    });
+  }
+  return byId;
+}
+
+export function strongestPrint(
+  run: RunState,
+  journeys: ReadonlyMap<number, Journey>,
+  previous: PrintRecord | null,
+  negative: boolean,
+): PrintRecord | null {
+  const best = [...journeys.values()].sort((a, b) => b.score.points - a.score.points)[0];
+  if (!best || negative || (previous && previous.points >= best.score.points)) return previous;
+  return {
+    seed: run.seed,
+    cabinetId: run.cabinetId,
+    number: best.number,
+    round: run.round,
+    route: best.route,
+    points: best.score.points,
+    relics: [...run.relics],
+    pegs: run.placements,
+  };
+}
+
+export function savedPrint(value: unknown, run: RunState): PrintRecord | null {
+  if (!value || typeof value !== 'object') return null;
+  const p = value as PrintRecord;
+  if (
+    p.seed !== run.seed ||
+    p.cabinetId !== run.cabinetId ||
+    !Number.isSafeInteger(p.number) ||
+    p.number < 1 ||
+    p.number > run.stats.drops ||
+    !Number.isSafeInteger(p.round) ||
+    p.round > run.round ||
+    p.round < 1 ||
+    !Number.isFinite(p.points) ||
+    !Array.isArray(p.pegs) ||
+    p.pegs.length > 256 ||
+    !p.pegs.every(
+      (peg) =>
+        peg &&
+        Number.isSafeInteger(peg.pegId) &&
+        typeof peg.part === 'string' &&
+        Object.hasOwn(PARTS, peg.part) &&
+        (peg.rank === undefined || Number.isSafeInteger(peg.rank)),
+    ) ||
+    !Array.isArray(p.relics) ||
+    p.relics.length > 7 ||
+    !p.relics.every((id) => typeof id === 'string' && Object.hasOwn(RELICS, id)) ||
+    !Array.isArray(p.route) ||
+    !p.route.length ||
+    p.route.length > 20000 ||
+    !p.route.every(
+      (a) =>
+        Array.isArray(a) &&
+        a.length === 4 &&
+        a.every(Number.isSafeInteger) &&
+        a[2] >= 0 &&
+        a[2] <= 3,
+    )
+  )
+    return null;
+  return p;
+}

@@ -23,6 +23,8 @@ export interface RoundContributions {
   dropIndex: number;
   score: number;
   rows: Contribution[];
+  /** Direct bounces across all stages, even when a peg paid nothing. */
+  pegHits?: Record<number, number>;
   /** Net live-score movement at each socket across all stages of this round. */
   pegPoints?: Record<number, number>;
 }
@@ -35,9 +37,17 @@ function entry(source: Source): Contribution {
 
 export function resumeContributions(saved: unknown, run: RunState): RoundContributions {
   const section = sectionOf(run);
+  let pegHits: Record<number, number> | undefined;
   let pegPoints: Record<number, number> | undefined;
   if (saved && typeof saved === 'object') {
     const s = saved as Partial<RoundContributions>;
+    const validHits =
+      s.pegHits &&
+      typeof s.pegHits === 'object' &&
+      !Array.isArray(s.pegHits) &&
+      Object.entries(s.pegHits).every(
+        ([id, hits]) => /^\d+$/.test(id) && Number.isSafeInteger(hits) && hits >= 0,
+      );
     const validPegs =
       s.pegPoints &&
       typeof s.pegPoints === 'object' &&
@@ -52,6 +62,7 @@ export function resumeContributions(saved: unknown, run: RunState): RoundContrib
       s.section === [run.seed, run.round, (run.stage ?? 1) - 1].join('/')
     ) {
       pegPoints = s.pegPoints;
+      if (validHits) pegHits = s.pegHits;
     }
     if (
       run.dropIndex > 0 &&
@@ -80,6 +91,7 @@ export function resumeContributions(saved: unknown, run: RunState): RoundContrib
         score: s.score,
         dropIndex: s.dropIndex,
         rows: s.rows,
+        ...(validHits && { pegHits: s.pegHits! }),
         ...(validPegs && { pegPoints: s.pegPoints! }),
       };
   }
@@ -91,6 +103,7 @@ export function resumeContributions(saved: unknown, run: RunState): RoundContrib
     score: run.roundScore,
     dropIndex: run.dropIndex,
     rows,
+    ...(pegHits && { pegHits }),
     ...(pegPoints && { pegPoints }),
   };
 }
@@ -114,11 +127,14 @@ export function roundContributions(
     return row;
   };
   const pegPoints = { ...previous.pegPoints };
+  const pegHits = { ...previous.pegHits };
   const payoutBonuses: { source: Source; factor: number }[] = [];
   const replay = new ScoreReplay();
   let raw = 0;
   const sign = negative ? -1 : 1;
   for (const event of drop.ledger) {
+    if (event.kind === 'contact' && !event.passed)
+      pegHits[event.pegId] = (pegHits[event.pegId] ?? 0) + 1;
     let tally = replay.begin(event);
     const starting = settle(replay.total()).raw;
     if (starting !== raw) {
@@ -184,5 +200,6 @@ export function roundContributions(
     score: actual,
     rows: [...rows.values()],
     pegPoints,
+    pegHits,
   };
 }
