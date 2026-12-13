@@ -416,7 +416,7 @@ function main(): void {
           el(
             'p',
             'item-description',
-            `Frame ${frameOf + 1} of ${shown!.relics.length}. Blue PLONKS read the gallery left to right, red PLONKS right to left.`,
+            `Frame ${frameOf + 1} of ${shown!.relics.length} · Blue → · Red ←`,
           ),
         );
         const rearrange = button('Rearrange', 'btn gallery-rearrange', () => {
@@ -451,7 +451,7 @@ function main(): void {
       return;
     }
     const body = document.createElement('div');
-    body.className = 'vitrine-inspect';
+    body.className = 'modal-body vitrine-inspect';
     const face = relicShopFace(id, edition);
     const copy = document.createElement('div');
     copy.className = 'vitrine-inspect-copy';
@@ -928,7 +928,7 @@ function main(): void {
       body.append(choice, el('p', 'item-description', RELICS[relic].summary));
       if (run) body.append(el('p', 'card-insight', galleryGuide(relic, cabinet, run, lastDrop)));
     }
-    const modal = modals.open({ title: 'Choose your Ledger', body, className: 'modal-small' });
+    const modal = modals.open({ title: 'Choose a ledger', body, className: 'modal-small' });
   }
   const workshop = mountWorkshop(modals, {
     onConstruct: () => {
@@ -1688,8 +1688,8 @@ function main(): void {
   ): Promise<void> {
     const nextGoal = outcome === 'stage' && after.stage ? roundIntroModel(after) : null;
     const heading = cleared.stage
-      ? `Round ${cleared.round} · ${STAGES[cleared.stage].name} cleared`
-      : `Round ${cleared.round} cleared`;
+      ? `Level ${cleared.round} · ${STAGES[cleared.stage].name} cleared`
+      : `Level ${cleared.round} cleared`;
     const nextLabel =
       nextGoal && after.stage
         ? `Start ${STAGES[after.stage].name}`
@@ -1706,7 +1706,7 @@ function main(): void {
         () => modal.close(),
         () => {
           if (contributions)
-            modals.open({ title: 'Scoring contributions', body: contributionsBody(contributions) });
+            modals.open({ title: 'Round stats', body: contributionsBody(contributions) });
         },
         onReceipt,
       );
@@ -2622,7 +2622,7 @@ function main(): void {
     pendingAway += report.brass;
     sound.cue('round');
     const modal = modals.open({
-      title: 'While you were away',
+      title: 'Mint earnings',
       className: 'modal-small modal-away',
       body: awayBody(awayModel(report, before), () => modal.close()),
       onClose: () => {
@@ -3498,11 +3498,7 @@ function main(): void {
     const lesson = () => {
       page.show(
         'Welcome to PLÖNK!',
-        [
-          'The goal is simple.\n',
-          { text: 'Score as many PLONKS as you can.', bold: true },
-          '\n\nDrop a blue PLONK.',
-        ],
+        ['Drop a ', bookInk('blue', 'blue'), ' PLONK to score points.'],
         'Open book',
         () =>
           page.show(

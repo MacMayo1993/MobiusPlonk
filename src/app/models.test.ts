@@ -407,9 +407,9 @@ describe('end of a Contract', () => {
 
   it('summarises a save for the Continue button', () => {
     expect(savedSummary(startContract(1))).toBe(
-      `Round 1 · First Contact · Preview · $${ECONOMY.startingCash}`,
+      `Level 1 · First Contact · Preview · $${ECONOMY.startingCash}`,
     );
-    expect(savedSummary(inWorkshop())).toMatch(/^Workshop before Round 2/);
+    expect(savedSummary(inWorkshop())).toMatch(/^Workshop before Level 2/);
   });
 });
 

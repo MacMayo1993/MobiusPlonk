@@ -116,7 +116,10 @@ describe('Mint models', () => {
 
   it('says where the saved Contract stands', () => {
     expect(contractHint(null)).toBe('New Game');
-    expect(contractHint(startContract(1))).toBe('Round 1.1 / 10');
+    expect(contractHint(startContract(1))).toBe('Level 1 · Preview');
+    expect(contractHint({ ...startContract(1), stage: 3, hardClosing: true })).toBe(
+      'Hard Closing · Level 1 · Closing',
+    );
     expect(contractHint({ ...startContract(1), phase: 'won', won: true })).toBe('Endless unlocked');
   });
 

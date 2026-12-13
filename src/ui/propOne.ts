@@ -15,6 +15,17 @@ const APEX_Y = Y - (R * Math.sqrt(3)) / 2;
 
 export const PROP_ONE_VIEWBOX = '0 0 200 140';
 
+/** The same compass construction on the cover and field guide, symmetric about x = 105. */
+export function guideCompass(): SVGSVGElement {
+  const compass = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  compass.setAttribute('viewBox', '0 0 210 108');
+  compass.setAttribute('class', 'guide-compass');
+  compass.setAttribute('aria-hidden', 'true');
+  compass.innerHTML =
+    '<g fill="none" stroke="currentColor"><circle cx="82" cy="54" r="46"/><circle cx="128" cy="54" r="46"/><path d="M11 54h188M105 4v100" stroke-dasharray="2 4" opacity=".5"/><path d="m82 54 23-39.84L128 54Z" stroke-width="1.7"/></g><g fill="currentColor"><circle cx="82" cy="54" r="2"/><circle cx="128" cy="54" r="2"/><circle cx="105" cy="14.16" r="2"/></g>';
+  return compass;
+}
+
 /** SVG markup for the figure as it stands at the start of `round` (1, 2 or 3). */
 export function propOneFigure(round: number): string {
   const step = Math.min(3, Math.max(1, Math.trunc(round)));

@@ -121,23 +121,19 @@ export function receiptBody(model: ReceiptModel): HTMLElement {
   }
   body.append(
     total,
-    el('p', 'receipt-note', `${signedScore(model.applied)} PLONKS applied to the round`),
-    el(
-      'p',
-      'receipt-note',
-      'Each row shows what this drop would pay without that source’s scoring. The rows overlap, so don’t add them together.',
-    ),
+    ...(model.applied !== model.payout
+      ? [el('p', 'receipt-note', `${signedScore(model.applied)} applied to the round`)]
+      : []),
+    el('p', 'receipt-note', 'Each row excludes one source. Rows overlap.'),
     heading,
     list,
     ...(model.activity?.length
       ? [el('h3', '', 'Card activity'), ...model.activity.map((s) => el('p', 'card-insight', s))]
       : []),
     button('Download scoring trace', 'btn', model.downloadTrace),
-    el(
-      'p',
-      'receipt-note',
-      'Chip creation is listed separately from points. Gallery cards read rightward on blue and leftward on red.',
-    ),
+    ...(model.rows.some((row) => row.reads)
+      ? [el('p', 'receipt-note', 'Blue reads right, red reads left.')]
+      : []),
   );
   return body;
 }

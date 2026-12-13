@@ -6347,13 +6347,7 @@ body[data-motion='reduced'] .logo-chip {
   color: var(--ink-2);
 }
 
-.end-actions .btn-wide {
-  flex-basis: 100%;
-}
-
-/* Contract victory: the last page of the book. Paper like every dialog, with the total set
-   as a black plate in brass numerals and the rest as a ruled ledger (design log: "Victory is a
-   page of the book"). */
+/* Both results lead with the total. Secondary stats live in Run details. */
 .modal-scrim.modal-end.is-won {
   background: radial-gradient(ellipse at center, rgb(19 14 7 / 0.45), rgb(8 6 2 / 0.78));
 }
@@ -6367,131 +6361,6 @@ body[data-motion='reduced'] .logo-chip {
   display: none;
 }
 
-.modal-scrim.modal-end.is-won > .modal .modal-head {
-  justify-content: center;
-  padding: 18px 16px 6px;
-}
-
-.modal-scrim.modal-end.is-won > .modal .modal-title {
-  flex: 0 0 100%;
-  font-size: clamp(2.4rem, 11vw, 3.2rem);
-  text-align: center;
-}
-
-.modal-end .end-won {
-  gap: 14px;
-  padding: 12px clamp(16px, 5vw, 26px) 22px;
-}
-
-.modal-scrim.modal-end.is-won > .modal .end-won .stat-grid {
-  gap: 0 18px;
-}
-
-/* Ledger rows: small-caps label over a figure, a hairline under each. */
-.modal-scrim.modal-end.is-won > .modal .end-won .stat {
-  min-width: 0;
-  padding: 9px 2px 8px;
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--leaf-rule);
-  border-radius: 0;
-}
-
-.end-won .stat dt {
-  font: 600 0.74rem / 1.3 var(--display);
-  font-variant: small-caps;
-  letter-spacing: 0.12em;
-  text-transform: lowercase;
-  color: var(--leaf-ink-2);
-}
-
-.end-won .stat dd {
-  margin-top: 3px;
-  font: 500 1.45rem / 1.1 var(--display);
-  font-variant-numeric: lining-nums tabular-nums;
-  color: var(--leaf-ink);
-  overflow-wrap: anywhere;
-}
-
-/* Total score: a black plate, brass numerals, a double rule inside. */
-.modal-scrim.modal-end.is-won > .modal .end-won .stat:first-child {
-  grid-column: 1 / -1;
-  margin-bottom: 4px;
-  padding: 12px 10px 14px;
-  text-align: center;
-  background: var(--leaf-ink);
-  border: 0;
-  border-radius: 2px;
-  outline: 3px double rgb(236 227 205 / 0.55);
-  outline-offset: -7px;
-  box-shadow: 0 3px 0 rgb(38 33 27 / 0.25);
-}
-
-.end-won .stat:first-child dt {
-  color: rgb(236 227 205 / 0.78);
-}
-
-.end-won .stat:first-child dd {
-  margin-top: 4px;
-  font: 500 clamp(2rem, 9vw, 2.7rem) / 1.1 var(--display);
-  font-variant-numeric: lining-nums tabular-nums;
-  color: var(--byrne-yellow);
-}
-
-/* Best drop: one wide row, label left and figure right, in brass ink (it is a score). */
-.modal-scrim.modal-end.is-won > .modal .end-won .stat:nth-child(2) {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  border-top: 1px solid var(--leaf-rule);
-}
-
-.end-won .stat:nth-child(2) dd {
-  color: var(--brass-deep);
-}
-
-/* Cash earned in the cash ink. */
-.end-won .stat:nth-child(6) dd {
-  color: var(--ink-cash);
-}
-
-.end-won .end-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.end-won .btn-wide {
-  grid-column: 1 / -1;
-}
-
-.modal-scrim.modal-end.is-won > .modal .end-won .btn {
-  min-height: 48px;
-  font: 600 0.95rem / 1 var(--display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--leaf-ink);
-  background: rgb(248 240 222 / 0.6);
-  border: 1px solid var(--leaf-ink);
-  border-radius: 2px;
-  box-shadow: none;
-}
-
-.modal-scrim.modal-end.is-won > .modal .end-won .btn-wide {
-  min-height: 54px;
-  font-size: 1.05rem;
-  color: var(--leaf);
-  background: var(--leaf-ink);
-}
-
-.modal-scrim.modal-end.is-won > .modal .end-won .btn:active {
-  transform: translateY(1px);
-}
-
-.modal-scrim.modal-pause,
 .modal-scrim.modal-end.is-lost {
   background: rgb(12 9 6 / 0.19);
   backdrop-filter: none;
@@ -6510,26 +6379,35 @@ body[data-motion='reduced'] .logo-chip {
   display: none;
 }
 
-.end-lost .stat {
-  min-width: 0;
-  padding: 0;
+.modal-scrim > .modal .end > .stat-grid {
+  display: block;
+  text-align: center;
+}
+.modal-scrim > .modal .end > .stat-grid .stat {
+  padding: 4px 0;
   background: transparent;
   border: 0;
 }
-
-.end-lost > .stat-grid {
-  display: block;
+.end > .stat-grid dt {
+  font-variant: small-caps;
+  font-size: 1rem;
 }
-
-.end-lost > .stat-grid dd {
-  font: 500 clamp(1.4rem, 6vw, 2rem) / 1.15 var(--display);
+.modal-scrim > .modal .end > .stat-grid dd,
+.away-brass strong {
+  color: var(--leaf-ink);
+  font: 500 clamp(2rem, 10vw, 3.5rem) / 1.12 var(--display);
   font-variant-numeric: lining-nums tabular-nums;
   overflow-wrap: anywhere;
 }
-
-.end-lost .end-actions {
+.end .end-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.end-actions .btn-wide {
+  grid-column: 1/-1;
+}
+.pause-links .btn:last-child:nth-child(odd) {
+  grid-column: 1/-1;
 }
 
 .end-breakdown {
@@ -7884,11 +7762,6 @@ body[data-phase='mint'] .bin-label {
 }
 
 /* Starting PLÖNK from the Mint — centered title-screen PLÖNK wordmark + non-Euclidean CTA. */
-.modal-contract .modal-head {
-  justify-content: flex-end;
-  padding: 10px 12px 0;
-}
-
 .modal-contract .modal-title {
   position: absolute;
   width: 1px;
@@ -7994,135 +7867,23 @@ body[data-phase='mint'] .bin-label {
   width: min(100%, 400px);
 }
 
-.modal-away .modal-head {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  border: 0;
-}
-
 .away {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 18px 8px 6px;
   text-align: center;
 }
-
-.away-head {
-  display: grid;
-  gap: 4px;
-  justify-items: center;
-}
-
-.away-kicker {
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgb(232 226 214 / 0.85);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.9);
-}
-
-.away-hero {
-  margin: 0;
-  font-family: var(--display);
-  font-size: clamp(1.25rem, 4.6vw, 1.52rem);
-  font-weight: 500;
-  font-variation-settings: var(--wordmark-axes);
-  line-height: 1.12;
-  letter-spacing: 0.03em;
-  color: #fffaf0;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.92);
-}
-
-/* Recessed glowing cutout window for the earned brass readout */
 .away-brass {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 14px 16px 12px;
-  background: rgb(8 10 14 / 0.34);
-  border: 1.5px solid rgb(246 242 234 / 0.72);
-  border-radius: 14px;
-  box-shadow:
-    inset 0 2px 10px rgb(0 0 0 / 0.62),
-    inset 0 0 10px rgb(216 212 202 / 0.26),
-    0 0 12px rgb(216 212 202 / 0.22);
-}
-
-.away-brass-label {
-  font-family: var(--mono);
-  font-size: 0.66rem;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgb(232 226 214 / 0.84);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.9);
-}
-
-.away-brass-row {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
   justify-content: center;
+  align-items: center;
   gap: 10px;
+  padding-block: 6px;
 }
-
 .away-brass .coin {
-  width: 1.4rem;
-  height: 1.4rem;
+  width: 24px;
+  height: 24px;
   flex: none;
-  box-shadow: inset 0 0 0 2px var(--brass-deep);
-  filter: drop-shadow(0 0 4px rgb(237 213 154 / 0.55));
 }
-
-.away-brass-val {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: clamp(1.75rem, 6.4vw, 2.25rem);
-  font-weight: 600;
-  line-height: 1.05;
-  color: #fff4d2;
-  text-shadow:
-    0 1px 3px rgb(0 0 0 / 0.95),
-    0 0 10px rgb(237 213 154 / 0.45);
-}
-
-.away-note {
-  margin: 0;
-  font-size: 0.8rem;
-  line-height: 1.48;
-  color: rgb(248 243 232 / 0.9);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.85);
-}
-
-.away-collect {
-  min-height: 46px;
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #14120e;
-  text-shadow: none;
-  background: linear-gradient(180deg, #f7f3ea, #dcd5c5);
-  border: 1px solid #ffffff;
-  border-radius: 8px;
-  box-shadow:
-    0 0 12px rgb(246 242 234 / 0.24),
-    0 8px 20px rgb(0 0 0 / 0.36);
-}
-
-.away-collect:hover:not(:disabled) {
-  background: #ffffff;
-  border-color: #ffffff;
+.away p {
+  text-wrap: balance;
 }
 
 /* ---------------------------------------------------------------- wider screens */
@@ -10129,7 +9890,6 @@ body[data-phase='mint'] .bin-label {
   display: grid;
   gap: 12px;
   margin: 0;
-  padding: 0;
   list-style: none;
 }
 .relic-row {
@@ -11760,49 +11520,27 @@ body[data-phase='mint'] .bin-label {
 }
 .card-forge p {
   margin: 0;
-  color: rgb(248 243 232 / 0.9);
-  font-size: 0.84rem;
-  line-height: 1.45;
+  font-size: 0.94rem;
+  line-height: 1.35;
 }
 .card-forge select {
+  min-width: 0;
   width: 100%;
   padding: 9px 12px;
-  border-radius: 10px;
-  background: rgb(8 10 14 / 0.36);
-  color: #fffaf0;
-  border: 1.5px solid rgb(246 242 234 / 0.56);
-  box-shadow:
-    inset 0 1px 4px rgb(0 0 0 / 0.55),
-    0 0 8px rgb(216 212 202 / 0.18);
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  font-weight: 500;
-}
-.card-forge select option {
-  background: #171513;
-  color: #fffaf0;
+  border-radius: 2px;
+  background: #f6edd9;
+  color: var(--leaf-ink);
+  border: 1px solid var(--leaf-rule);
+  font: 500 1rem var(--display);
 }
 .forge-wallet {
-  font-family: var(--mono);
-  font-size: 0.76rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #fff3cf !important;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.92);
+  text-align: center;
 }
 .forge-art {
   display: grid;
   place-items: center;
-  min-height: 92px;
-  padding: 12px;
-  background: rgb(8 10 14 / 0.34);
-  border: 1.5px solid rgb(246 242 234 / 0.7);
-  border-radius: 14px;
-  box-shadow:
-    inset 0 2px 10px rgb(0 0 0 / 0.6),
-    inset 0 0 10px rgb(216 212 202 / 0.24),
-    0 0 12px rgb(216 212 202 / 0.2);
+  padding: 6px;
 }
 .forge-art .item-art {
   width: 4.2rem;
@@ -11814,61 +11552,16 @@ body[data-phase='mint'] .bin-label {
   animation: none;
 }
 .card-forge strong {
-  justify-self: start;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: rgb(216 212 202 / 0.16);
-  border: 1px solid rgb(246 242 234 / 0.44);
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #fff3cf;
+  text-align: center;
+  color: var(--leaf-ink);
+  font-variant: small-caps;
 }
 .card-forge .btn-primary {
   min-height: 48px;
-  border-radius: 999px;
-  font-family: var(--display);
-  font-style: normal;
-  font-size: 0.92rem;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #fffaf0;
-  background: linear-gradient(
-    115deg,
-    rgb(46 92 146 / 0.68) 0%,
-    rgb(18 16 14 / 0.6) 48%,
-    rgb(142 56 38 / 0.68) 100%
-  );
-  border: 1.5px solid rgb(255 244 214 / 0.78);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.45),
-    -8px 0 20px rgb(86 180 255 / 0.36),
-    8px 0 20px rgb(232 107 74 / 0.36),
-    0 8px 20px rgb(0 0 0 / 0.4);
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.95);
-}
-.card-forge .btn-primary:hover:not(:disabled) {
-  border-color: #ffffff;
-  box-shadow:
-    inset 0 0 18px rgb(255 232 162 / 0.38),
-    -10px 0 26px rgb(86 180 255 / 0.56),
-    10px 0 26px rgb(232 107 74 / 0.56),
-    0 0 28px rgb(245 214 134 / 0.42);
-}
-.card-forge .btn-primary:disabled {
-  opacity: 0.48;
-  box-shadow: none;
 }
 
 .peg-popup .modal {
   width: min(100%, 25rem);
-}
-.peg-popup .modal-close {
-  min-width: 44px;
-  min-height: 44px;
 }
 .peg-details,
 .peg-destinations {
@@ -11881,9 +11574,10 @@ body[data-phase='mint'] .bin-label {
 }
 .peg-details-head {
   display: grid;
-  align-items: center;
-  grid-template-columns: 68px minmax(0, 1fr);
-  gap: 14px;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  text-wrap: balance;
 }
 .peg-details-head small {
   color: var(--ink-2);
@@ -11891,6 +11585,7 @@ body[data-phase='mint'] .bin-label {
   margin-bottom: 4px;
 }
 .peg-details-art {
+  width: 68px;
   display: grid;
   place-items: center;
   height: 68px;
@@ -12167,12 +11862,6 @@ button.ws-upg-art {
   font-weight: 500;
   line-height: 1.08;
 }
-.tut-index-kicker {
-  font: 500 clamp(0.76rem, 1.5vw, 0.94rem)/1.2 var(--display);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgb(65 56 40 / 0.78);
-}
 .tut-index-main {
   font: 500 clamp(1.75rem, 4.4vw, 3rem)/1.06 var(--display);
   color: var(--folio-ink);
@@ -12181,12 +11870,6 @@ button.ws-upg-art {
   width: clamp(82px, 14vmin, 144px);
   margin: clamp(6px, 1.4vh, 14px) auto;
   opacity: 0.85;
-}
-.tut-index-intro {
-  margin: 0 auto;
-  max-width: 48ch;
-  font-size: clamp(0.84rem, 1.6vw, 0.98rem);
-  color: rgb(40 37 30 / 0.8);
 }
 .tut-index-grid {
   max-width: 60rem;
@@ -12223,10 +11906,6 @@ button.ws-upg-art {
 .tut-index-chapter-label {
   font: 500 clamp(0.95rem, 1.8vw, 1.12rem)/1.15 var(--display);
   letter-spacing: 0.04em;
-}
-.tut-index-chapter-sub {
-  font: 500 0.82rem/1.1 var(--display);
-  color: rgb(65 56 40 / 0.72);
 }
 .tut-index-list {
   list-style: none;

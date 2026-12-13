@@ -88,8 +88,6 @@ export function createModalHost(root: HTMLElement): ModalHost {
         dialog.setAttribute('aria-label', options.title);
       } else {
         const heading = el('h2', 'modal-title', options.title);
-        // The book closes each title with a full stop unless it already ends in one.
-        if (!/[.?!…]$/.test(options.title)) heading.dataset.stop = '';
         heading.id = `modal-${Math.random().toString(36).slice(2)}`;
         dialog.setAttribute('aria-labelledby', heading.id);
         const head = el('header', 'modal-head');
@@ -100,11 +98,11 @@ export function createModalHost(root: HTMLElement): ModalHost {
         if (options.dismissable !== false) {
           const x = button('', 'modal-close', () => close(modal));
           x.setAttribute('aria-label', 'Close');
-          const hint = el('kbd', 'key-hint', 'Esc');
-          hint.setAttribute('aria-hidden', 'true');
+          x.title = 'Close (Esc)';
+          x.setAttribute('aria-keyshortcuts', 'Escape');
           const cross = el('span', 'modal-x', '×');
           cross.setAttribute('aria-hidden', 'true');
-          x.append(hint, cross);
+          x.append(cross);
           head.append(x);
           scrim.addEventListener('pointerdown', (event) => {
             if (event.target === scrim) close(modal);

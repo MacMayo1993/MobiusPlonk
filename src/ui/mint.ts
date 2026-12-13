@@ -116,15 +116,13 @@ export interface AwayModel {
 /** The return screen's body: what the Mint made while the player was away. */
 export function awayBody(model: AwayModel, onCollect: () => void): HTMLElement {
   const body = el('div', 'modal-body away');
-  const head = el('div', 'away-head');
-  head.append(el('div', 'away-kicker', model.away), el('h2', 'away-hero', 'WHILE YOU WERE AWAY'));
   const amount = el('div', 'away-brass');
-  const amountVal = el('strong', 'away-brass-val', `+${model.brass}`);
-  amount.append(el('span', 'away-brass-label', 'Mint Collected'), el('div', 'away-brass-row'));
-  amount.lastElementChild!.append(coin(), amountVal);
-  const collect = button('Collect Brass', 'btn away-collect btn-wide', onCollect);
+  amount.append(coin(), el('strong', '', `+${model.brass}`));
+  const collect = button('Collect brass', 'btn btn-primary btn-wide', onCollect);
   collect.dataset.autofocus = '';
-  body.append(head, amount, el('p', 'away-note', model.note), collect);
+  const details = el('details', 'end-breakdown');
+  details.append(el('summary', '', model.away), el('p', '', model.note));
+  body.append(amount, collect, details);
   return body;
 }
 

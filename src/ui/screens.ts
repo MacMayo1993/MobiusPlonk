@@ -77,11 +77,13 @@ function toggle(
 ): HTMLElement {
   const row = el('label', 'setting setting-toggle');
   const text = el('span', 'setting-text');
-  text.append(el('span', 'setting-name', label), el('span', 'setting-detail', detail));
+  text.append(el('span', 'setting-name', label));
+  row.title = detail;
   const input = el('input', 'switch');
   input.type = 'checkbox';
   input.checked = on;
   input.setAttribute('role', 'switch');
+  input.setAttribute('aria-description', detail);
   input.addEventListener('change', () => onChange(input.checked));
   row.append(text, input);
   return row;
@@ -108,7 +110,6 @@ export function settingsBody(
   volumeRow.append(el('span', 'setting-name', 'Volume'), volume);
 
   body.append(
-    el('h3', 'settings-group', 'Play'),
     ...mobileFullscreenSetting(),
     segmented(
       'Drop speed',
@@ -116,7 +117,6 @@ export function settingsBody(
       current.speed,
       (speed) => set({ speed }),
     ),
-    el('h3', 'settings-group', 'Sound'),
     toggle(
       'Sound',
       'Synthesised plucks, seam chimes and the ticket punch',
@@ -130,7 +130,6 @@ export function settingsBody(
       current.haptics,
       (haptics) => set({ haptics }),
     ),
-    el('h3', 'settings-group', 'Comfort'),
     segmented(
       'Motion',
       [
@@ -144,7 +143,7 @@ export function settingsBody(
     el(
       'p',
       'setting-note',
-      'Reduced motion keeps the camera still, drops the band rides, sparks and slow motion, and shows a crossing as a flash on both rails.',
+      'Reduced motion keeps the camera still and skips rides, sparks and slow motion.',
     ),
     toggle(
       'Screen flashes',
@@ -205,18 +204,15 @@ function rulesSection(): HTMLElement {
     block.append(el('h3', '', title), el('p', '', text));
     section.append(block);
   };
-  item(
-    'Drop',
-    'Press Drop, Space, or tap the board. Hit the gold notch to launch from both ends at the same spot.',
-  );
+  item('Drop', 'Tap the board, press Drop or hit Space. The gold notch launches from both ends.');
   item('Flip', 'Blue falls. Red rises. Cross a side rail to switch faces.');
   item(
     'Score',
-    'Each PLONK starts at 8 × 1. Blue hits add base points. Red hits add mult. Each catcher multiplies only the chip that lands there. Add the scores, then apply drop bonuses.',
+    'Each PLONK starts at 8 × 1 and keeps its points (blue) and mult (red) across flips. Catchers multiply each PLONK separately. Drop bonuses apply to the sum.',
   );
   item(
-    'Rounds',
-    `Clear Preview, Gala and Closing with 2, 3 and 4 drops respectively. Each stage starts at zero. Each starting socket above the starter board adds 15% to all targets, up to 4×. Beat round ${ROUNDS.length} to unlock Endless.`,
+    'Levels',
+    `Preview gives you 2 drops, Gala 3 and Closing 4. Scores reset each stage. Each extra starting socket raises quotas by 15%, up to 4×. Clear level ${ROUNDS.length} for Endless.`,
   );
   item(
     'Flip loops',
@@ -224,7 +220,7 @@ function rulesSection(): HTMLElement {
   );
   item(
     'Workshop',
-    'After Closing, open the free Peg Pack and keep one of its three pegs. Buy as many Relic Packs, PLONK Packs and single cards as your cash allows; each pack shows three cards and you keep one. A reroll restocks the shelf and paid packs. You may reroll the free pack’s choices until you take a peg.',
+    'After Closing, claim one free Peg Pack. Keep one of three cards per pack. Rerolls refresh the shelf, paid packs and any unclaimed free pack.',
   );
   const keys = el('div', 'help-item');
   keys.append(el('h3', '', 'Keys'));
@@ -234,7 +230,7 @@ function rulesSection(): HTMLElement {
     ['← →', 'Choose a socket while placing'],
     ['Enter', 'Place the part on the chosen socket'],
     ['Esc', 'Pause, or cancel a placement'],
-    ['Tap', 'A Vane Magnet: turn it 45°, between drops or in the workshop'],
+    ['Tap', 'Turn a Vane Magnet 45° between drops or in the workshop'],
   ] as const) {
     list.append(el('dt', '', key), el('dd', '', what));
   }
@@ -283,14 +279,13 @@ function buildIndexCard(entry: IndexEntry, number: number): HTMLElement {
   const footer = el('div', 'catalog-unlock');
   const unlockHead = el('div', 'catalog-unlock-head');
   if (unlock.starter) {
-    unlockHead.append(el('span', 'catalog-badge is-base', 'Base Card'));
+    footer.append(el('span', 'catalog-badge is-base', 'Base card'));
   } else {
     unlockHead.append(
-      el('span', 'catalog-badge is-req', 'Unlock'),
-      ...(BETA_ALL_UNLOCKED ? [el('span', 'catalog-badge is-beta', 'Beta · Open')] : []),
+      el('span', 'catalog-badge is-req', BETA_ALL_UNLOCKED ? 'Future unlock' : 'Unlock'),
     );
+    footer.append(unlockHead, el('p', 'catalog-req-text', unlock.requirement));
   }
-  footer.append(unlockHead, el('p', 'catalog-req-text', unlock.requirement));
 
   card.append(top, stage, body, footer);
   return card;
@@ -314,7 +309,7 @@ function catalogSection(entries: readonly IndexEntry[], intro?: string): HTMLEle
     el(
       'span',
       'catalog-count',
-      `${sorted.length} / ${sorted.length} Unlocked${BETA_ALL_UNLOCKED ? ' · Beta Mode (All Active)' : ''}`,
+      `${sorted.length} cards${BETA_ALL_UNLOCKED ? ' · All unlocked in beta' : ''}`,
     ),
     el('span', 'catalog-base-count', `${baseCount} Base · ${sorted.length - baseCount} Unlockable`),
   );
@@ -454,7 +449,7 @@ function houseSection(): HTMLElement {
   }
   item(
     'The House Always Wins',
-    'A visitor joins rounds 4 and 8, then every fifth round starting at 13. Tap the lower left badge before a drop to inspect the rule.',
+    'Visitors arrive at levels 4 and 8, then every fifth level starting at 13. Tap the lower left badge before a drop to inspect the rule.',
   );
   for (const v of Object.values(VISITORS)) item(v.name, v.text);
   return section;
@@ -507,11 +502,15 @@ function mintSection(): HTMLElement {
   };
   item(
     'The hopper',
-    'PLONKS in the rack drop on their own, down the chute you choose. Tap the board, press Space or Drop to release the next one now. A PLONK comes back to the rack when it lands.',
+    'Choose a chute for automatic drops. Tap the board, Space or Drop to launch early. PLONKS return to the rack on landing.',
   );
   item(
     'Brass',
-    `A drop pays its score × the PLONK's value ÷ ${MINT.pointsPerBrass}, doubled if the PLONK crossed the seam. Brass buys PLONKS, rack slots, a faster hopper, Polish and Night shift. Clearing rounds in a run pays seals. Open the Avante Garde Carde Shoppe in the Mint to unseal Peg Packs, buy PLONK stamps, finishes or a two-hour Double PLONKS or 4× Brass boost.`,
+    `Score × PLONK value ÷ ${MINT.pointsPerBrass}. Crossing the seam doubles the payout. Spend brass on PLONKS and Mint upgrades.`,
+  );
+  item(
+    'Seals',
+    `Clear levels to earn seals. The Shoppe sells Peg Packs, stamps, finishes and two-hour boosts (Double PLONKS or 4× Brass).`,
   );
   item(
     'Merging',
@@ -523,7 +522,7 @@ function mintSection(): HTMLElement {
   );
   item(
     'While you are away',
-    `When the Mint is closed, or you are on a run, the hopper keeps going at ${MINT.away.efficiencyMilli / 10}% of its pace for up to ${MINT.away.capHours} hours. Night shift adds an hour a level. Collect it when you come back.`,
+    `Outside the Mint, the hopper runs at ${MINT.away.efficiencyMilli / 10}% for up to ${MINT.away.capHours} hours. Each Night shift level adds an hour.`,
   );
   return section;
 }
@@ -537,10 +536,12 @@ export function helpBody(colours: CodexColours): HTMLElement {
       {
         label: 'Index',
         build: () =>
-          catalogSection(
-            [...allPartEntries(), ...allRelicEntries(), ...allDiscEntries(), ...allStampEntries()],
-            'Complete Card Index. Every card is currently unlocked for beta testing; future progression uses the unlock conditions listed on each card.',
-          ),
+          catalogSection([
+            ...allPartEntries(),
+            ...allRelicEntries(),
+            ...allDiscEntries(),
+            ...allStampEntries(),
+          ]),
       },
       {
         label: 'PLONKS',
@@ -555,7 +556,7 @@ export function helpBody(colours: CodexColours): HTMLElement {
         build: () =>
           catalogSection(
             allStampEntries(),
-            'Motif cards set a style of art or mathematics on a peg or a gallery card. Buy them in the workshop shop. One per peg; they stay when parts change, and sleep under a hazard.',
+            'Buy motifs for pegs or gallery cards in the workshop. One per peg. They survive part swaps and pause under hazards.',
           ),
       },
       {
@@ -563,7 +564,7 @@ export function helpBody(colours: CodexColours): HTMLElement {
         build: () => catalogSection(allRelicEntries()),
       },
       { label: 'Hazards', build: () => hazardsSection(colours) },
-      { label: 'Rounds', build: roundsSection },
+      { label: 'Levels', build: roundsSection },
       { label: 'House', build: houseSection },
       { label: 'Constructions', build: plansSection },
     ]),
@@ -594,10 +595,12 @@ export function cardIndexBody(): HTMLElement {
       {
         label: 'All Cards',
         build: () =>
-          catalogSection(
-            [...allPartEntries(), ...allRelicEntries(), ...allDiscEntries(), ...allStampEntries()],
-            'Complete Card Index. Every card is currently unlocked for beta testing; future progression uses the unlock conditions listed on each card.',
-          ),
+          catalogSection([
+            ...allPartEntries(),
+            ...allRelicEntries(),
+            ...allDiscEntries(),
+            ...allStampEntries(),
+          ]),
       },
       { label: 'Parts', build: () => catalogSection(allPartEntries()) },
       { label: 'Relics', build: () => catalogSection(allRelicEntries()) },
@@ -608,7 +611,7 @@ export function cardIndexBody(): HTMLElement {
         build: () =>
           catalogSection(
             allStampEntries(),
-            'Motif cards set a style of art or mathematics on a peg or a gallery card. Buy them in the workshop shop. One per peg; they stay when parts change, and sleep under a hazard.',
+            'Buy motifs for pegs or gallery cards in the workshop. One per peg. They survive part swaps and pause under hazards.',
           ),
       },
     ]),
@@ -620,7 +623,7 @@ export function recordsBody(rows: readonly StatRow[], onIndex?: () => void): HTM
   const body = el('div', 'modal-body');
   body.append(statGrid(rows));
   if (onIndex) body.append(button('Card Index', 'btn btn-wide', onIndex));
-  body.append(el('p', 'setting-note', 'Records are kept on this device.'));
+  body.append(el('p', 'setting-note', 'Saved on this device.'));
   return body;
 }
 
@@ -767,7 +770,7 @@ export interface EndHandlers {
 export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
   const body = el('div', `modal-body end end-${model.won ? 'won' : 'lost'}`);
   body.append(el('p', 'end-detail', model.detail));
-  body.append(statGrid(model.won ? model.stats : model.stats.slice(0, 1)));
+  body.append(statGrid(model.stats.slice(0, 1)));
   const actions = el('div', 'modal-actions end-actions');
   if (model.canEndless) {
     const endless = button('Continue to Endless', 'btn pause-resume btn-wide', () =>
@@ -787,7 +790,7 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
     button('Mint', model.won ? 'btn pause-chip' : 'btn', () => handlers.onMenu()),
   );
   body.append(actions);
-  if (!model.won) {
+  if (model.stats.length > 1 || model.hint) {
     const details = el('details', 'end-breakdown');
     const summary = el('summary', '', 'Run details');
     summary.tabIndex = 0;
@@ -821,7 +824,7 @@ export function contractBody(saved: string | null, handlers: ContractChoiceHandl
     };
     btn.addEventListener('pointermove', (e) => {
       if (
-        document.body.dataset.motion === 'reduced' ||
+        document.documentElement.dataset.motion === 'reduced' ||
         window.matchMedia('(prefers-reduced-motion: reduce)').matches
       ) {
         return;
@@ -858,11 +861,7 @@ export function contractBody(saved: string | null, handlers: ContractChoiceHandl
     handlers.onNewContract(true),
   );
   hard.append(
-    el(
-      'small',
-      'contract-progress',
-      `Final stage · Meet the goal and light ${HARD_CLOSING_COLUMNS} columns`,
-    ),
+    el('small', 'contract-progress', `Final stage · Quota + ${HARD_CLOSING_COLUMNS} lit columns`),
   );
   actions.append(fresh, hard);
 
