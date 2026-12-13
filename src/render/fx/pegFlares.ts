@@ -113,8 +113,8 @@ const FRAGMENT = /* glsl */ `
       float star = 1.0 - smoothstep(0.0,0.39,min(rays.x+5.*rays.y,rays.y+5.*rays.x));
       float shine = max(spark,star*ripples) * (1.0 - smoothstep(0.28,1.0,vRim.w));
       float sweep = (1.0 - smoothstep(0.0,0.66,length(p))) * (1.0-vRim.w);
-      colour = mix(ink * 1.55,hot,clamp(shine + sweep*0.8 + edge*0.24,0.,1.));
-      alpha = max(shine,band*(0.58 + 0.34*sweep) + edge*0.2) * fade;
+      colour = mix(ink * 1.72,hot,clamp(shine + sweep*0.85 + edge*0.28,0.,1.));
+      alpha = max(shine,band*(0.66 + 0.34*sweep) + edge*0.24) * fade;
     } else {
       // A bright leading edge with a dark hairline reads against glass and shadow.
       // Only drains travel inward. Reduced motion holds the pattern at a fixed radius.

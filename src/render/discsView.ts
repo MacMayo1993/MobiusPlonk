@@ -398,7 +398,7 @@ function drawTrail(trail: Trail, width: number, reach = Infinity, braidPhase?: n
     ny = (ny / length) * width * fade;
     position.setXYZ(i * 2, x + nx, y + ny, p.z);
     position.setXYZ(i * 2 + 1, x - nx, y - ny, p.z);
-    const alpha = 0.82 * fade;
+    const alpha = 0.94 * fade;
     if (braidPhase !== undefined) {
       // Two coloured edges twist across each other as the survivor moves.
       const twist = Math.cos(braidPhase - i * 0.42);
@@ -851,7 +851,7 @@ export function createDiscsView(
         entry.trail.colour.setHex(tint).multiplyScalar(charged ? 2.2 : 1 + 0.16 * tier);
         drawTrail(
           entry.trail,
-          r * (entry.braided ? 0.85 : charged ? 0.78 : 0.56),
+          r * (entry.braided ? 0.92 : charged ? 0.84 : 0.68),
           Math.max(0.0001, reach),
           entry.braided ? entry.braidPhase : undefined,
         );

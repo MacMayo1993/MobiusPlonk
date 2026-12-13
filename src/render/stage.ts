@@ -193,7 +193,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
 
   const renderTarget = new THREE.WebGLRenderTarget(1, 1, {
     type: THREE.HalfFloatType,
-    samples: 4,
+    samples: coarse ? 2 : 4,
   });
   const composer = new EffectComposer(renderer, renderTarget);
   // No bloom: in a lit room, glows are colour and opacity, not light spilling past white.
@@ -260,7 +260,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     // cabinet fills the available width and height without clipping rails or bins.
     const compact = width <= 640 || height <= 640;
     const heightPad = compact ? 1.025 : 1.06;
-    const widthPad = compact ? 1.005 : 1.02;
+    const widthPad = compact ? 1.035 : 1.02;
     const unitsPerPx = Math.max(
       ((options.fitHeight + headroom) * heightPad) / slotHeight,
       (options.fitWidth * widthPad) / slotWidth,
