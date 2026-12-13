@@ -8,6 +8,7 @@ import type { Prefs } from '../prefs.ts';
 const LENS = /* glsl */ `
   uniform vec4 departure;
   uniform vec4 arrival;
+  uniform vec4 magritte;
   uniform float aspect;
   vec2 bend(vec2 uv, vec4 mouth, float leaving, inout vec4 light) {
     if (mouth.w == 0.) return uv;
@@ -39,13 +40,16 @@ const LENS = /* glsl */ `
 export function createSeamLens(pass: OutputPass, prefs: Prefs) {
   const makeMouth = () => ({ at: new THREE.Vector3(), data: new THREE.Vector4(0, 0, 1, 0) });
   const exit = makeMouth(),
-    entry = makeMouth();
+    entry = makeMouth(),
+    twin = makeMouth();
+  let follow: (() => THREE.Vector3 | null) | undefined;
   const aspect = { value: 1 };
   const projected = new THREE.Vector3();
   const offset = new THREE.Vector3();
   Object.assign(pass.uniforms, {
     departure: { value: exit.data },
     arrival: { value: entry.data },
+    magritte: { value: twin.data },
     aspect,
   });
   pass.material.fragmentShader = pass.material.fragmentShader
@@ -56,12 +60,14 @@ export function createSeamLens(pass: OutputPass, prefs: Prefs) {
       vec4 seamInk=vec4(0.);
       vec2 sampleAt=bend(vUv,departure,1.,seamInk);
       sampleAt=bend(sampleAt,arrival,-1.,seamInk);
+      sampleAt=bend(sampleAt,magritte,0.,seamInk);
       gl_FragColor=texture2D(tDiffuse,sampleAt);
       gl_FragColor.rgb=mix(gl_FragColor.rgb,seamInk.rgb,seamInk.a);
     `,
     );
   const clear = () => {
-    exit.data.w = entry.data.w = 0;
+    exit.data.w = entry.data.w = twin.data.w = 0;
+    follow = undefined;
   };
   function project(mouth: ReturnType<typeof makeMouth>, camera: THREE.Camera, dt: number) {
     const v = mouth.data;
@@ -74,7 +80,7 @@ export function createSeamLens(pass: OutputPass, prefs: Prefs) {
       projected.x * 0.5 + 0.5,
       projected.y * 0.5 + 0.5,
       Math.max(0.001, Math.abs(offset.y - projected.y) * 0.5),
-      Math.sign(v.w) * Math.max(0, Math.abs(v.w) - dt / 0.42),
+      Math.sign(v.w) * Math.max(0, Math.abs(v.w) - dt / (mouth === twin ? 0.36 : 0.42)),
     );
   }
   return {
@@ -86,14 +92,27 @@ export function createSeamLens(pass: OutputPass, prefs: Prefs) {
       mouth.at.copy(at);
       mouth.data.w = face === 0 ? 1 : -1;
     },
+    followTwin(position: () => THREE.Vector3 | null, face: Face) {
+      if (prefs.reducedMotion || !prefs.flashes) return;
+      follow = position;
+      twin.data.w = face === 0 ? 1 : -1;
+    },
     clear,
     update(camera: THREE.Camera, viewport: THREE.Vector2, dt: number) {
-      if (!exit.data.w && !entry.data.w) return;
+      if (!exit.data.w && !entry.data.w && !twin.data.w) return;
       if (prefs.reducedMotion || !prefs.flashes) return clear();
       camera.updateMatrixWorld();
       aspect.value = viewport.x / viewport.y;
       project(exit, camera, dt);
       project(entry, camera, dt);
+      if (follow) {
+        const position = follow();
+        if (position) {
+          twin.at.copy(position);
+          project(twin, camera, dt);
+        } else twin.data.w = 0;
+        if (!twin.data.w) follow = undefined;
+      }
     },
   };
 }

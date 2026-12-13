@@ -25,6 +25,34 @@ import { cardActivity } from './cardActivity.ts';
 import { liveCards } from './liveCards.ts';
 
 const pegs = buildPegs(cabinet);
+it('lights Galton only for retained center landings and clears covered cards', () => {
+  const before: RunState = { ...startContract(24), relics: ['savantGalton', 'savantEscher'] };
+  const drop = simulateDrop({
+    cabinet,
+    seed: 2,
+    x: 270,
+    crit: true,
+    placements: new Map(),
+    relics: before.relics,
+    galtonRound: { centerChips: 0, pointsToClear: 1 },
+  });
+  const live = liveCards(
+    () => {},
+    () => {},
+  );
+  live.reset(before);
+  const returned = drop.ledger.find((e) => e.kind === 'split' && e.sourceRelic === 'savantEscher');
+  expect(returned).toMatchObject({ discId: 1 });
+  for (const event of drop.ledger) {
+    live.event(event, cabinet.bins.length, event.kind === 'bin' && event.discId === 1);
+  }
+  expect(live.galtonCharge()).toBe(1);
+  expect(live.galtonCharge()).toBe(drop.galtonCenterChips);
+  live.reset({ ...before, galtonCenterChips: 3 }, ['savantEscher']);
+  for (const event of drop.ledger) live.event(event, cabinet.bins.length);
+  expect(live.galtonCharge()).toBe(0);
+});
+
 const play = (extra: Partial<DropInput> = {}) =>
   simulateDrop({ cabinet, placements: new Map(), x: pegs[2]!.x + 4, seed: 375, ...extra });
 const shop: RunState = {

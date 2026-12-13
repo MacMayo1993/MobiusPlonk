@@ -6,6 +6,7 @@ import { type DiscId, type RelicId, type Cabinet, type Face } from '../core/inde
 import { createRelicTrim } from './relicTrim.ts';
 import { mintFaceCanvas } from './mintCoinArt.ts';
 import { createPlonkLight, lightTier, rimHeat } from './fx/plonkLight.ts';
+import type { Particles } from './fx/particles.ts';
 import { createLandedChips } from './landedChips.ts';
 import type { ChipFinish } from './finishes.ts';
 import { drawnDiscRadius, SLAB_Z, type CabinetFrame } from './coords.ts';
@@ -365,6 +366,7 @@ function createTrail(material: THREE.Material): Trail {
   }
   geometry.setIndex(index);
   const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'PLONK trail';
   mesh.frustumCulled = false;
   mesh.renderOrder = 20;
   return { mesh, points: [], colour: new THREE.Color() };
@@ -421,6 +423,42 @@ function drawTrail(trail: Trail, width: number, reach = Infinity, braidPhase?: n
   colour.needsUpdate = true;
 }
 
+/** One gilded silhouette for the chip selected by Kingmaker at settlement. */
+function createCrown() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.83, 0);
+  shape.lineTo(-1.08, 1.02);
+  shape.lineTo(-0.45, 0.58);
+  shape.lineTo(0, 1.32);
+  shape.lineTo(0.45, 0.58);
+  shape.lineTo(1.08, 1.02);
+  shape.lineTo(0.83, 0);
+  shape.closePath();
+  const geometry = new THREE.ShapeGeometry(shape);
+  const positions = geometry.getAttribute('position');
+  const colors = new THREE.BufferAttribute(new Float32Array(positions.count * 3), 3);
+  for (let i = 0; i < positions.count; i++) {
+    const y = positions.getY(i);
+    const gold = new THREE.Color(y === 0 ? 0xb56109 : y < 1 ? 0xffb919 : 0xfff3aa);
+    colors.setXYZ(i, gold.r, gold.g, gold.b);
+  }
+  geometry.setAttribute('color', colors);
+  const crown = new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
+    }),
+  );
+  crown.name = 'Kingmaker crown';
+  crown.renderOrder = 55;
+  crown.visible = false;
+  return crown;
+}
+
 interface Entry {
   object: THREE.Object3D;
   finish: ChipFinish | undefined;
@@ -448,12 +486,16 @@ export function createDiscsView(
   makeDisc: (finish?: ChipFinish, airborne?: boolean) => THREE.Object3D,
   radius: number,
   prefs: Prefs,
+  particles?: Pick<Particles, 'burst'>,
 ): DiscsView {
   const root = new THREE.Group();
   root.name = 'discs';
   const pool = new Map<number, Entry>();
   const light = createPlonkLight(prefs);
-  root.add(light.root);
+  const crown = createCrown();
+  let winner: number | undefined;
+  let crownAge = 0;
+  root.add(light.root, crown);
   const batchLanded = createLandedChips(root);
   const landed = new Map<number, DiscState>();
   function drawLanded(): void {
@@ -475,10 +517,13 @@ export function createDiscsView(
       tier: number;
       heat: number;
       fusion: number;
+      sparkWait: number;
       landed: number;
     }
   >();
   function clearScores(): void {
+    winner = undefined;
+    crown.visible = false;
     for (const tag of tags.values()) tag.object.removeFromParent();
     tags.clear();
     light.begin(0);
@@ -498,7 +543,18 @@ export function createDiscsView(
       label.append(number, calculation);
       const object = new CSS2DObject(label);
       root.add(object);
-      tag = { object, number, calculation, base, factor, tier: 0, heat: 0, fusion: 0, landed: 0 };
+      tag = {
+        object,
+        number,
+        calculation,
+        base,
+        factor,
+        tier: 0,
+        heat: 0,
+        fusion: 0,
+        sparkWait: 0,
+        landed: 0,
+      };
       tags.set(id, tag);
     }
     const value = settle(tally).raw;
@@ -533,6 +589,12 @@ export function createDiscsView(
     if (event.kind === 'launch') scoreTag(event.discId, DISC_START);
     if ('twinId' in event && event.twinId !== undefined) scoreTag(event.twinId, DISC_START);
     if ('after' in event && !event.global) scoreTag(event.discId, event.after);
+    if (event.kind === 'relic' && event.relic === 'kingmaker' && !event.cardStamp) {
+      winner = event.discId;
+      crownAge = 0;
+      const tag = tags.get(winner);
+      if (tag) tag.landed = 0.7;
+    }
     if (event.kind === 'relic' && event.fusion) {
       const survivor = tags.get(event.discId);
       if (survivor) survivor.fusion = 1;
@@ -776,6 +838,24 @@ export function createDiscsView(
     update(dt) {
       const active: Entry[] = [];
       light.begin(dt);
+      if (winner !== undefined) {
+        const chip = pool.get(winner);
+        crownAge += dt;
+        crown.visible = !!chip?.live && !chip.hidden && crownAge < 0.4;
+        if (chip && crown.visible) {
+          const r = radius * chipScale;
+          const rise = prefs.reducedMotion ? 1 : THREE.MathUtils.smoothstep(crownAge, 0, 0.12);
+          crown.position.copy(chip.last);
+          crown.position.y = Math.min(
+            frame.worldHeight / 2 - 1.4 * r,
+            chip.last.y + (0.5 + 0.5 * rise) * r,
+          );
+          crown.position.z += 0.1;
+          crown.scale.setScalar(r * (0.75 + 0.25 * rise));
+          crown.material.opacity = 1 - THREE.MathUtils.smoothstep(crownAge, 0.28, 0.4);
+        }
+        if (crownAge >= 0.4) winner = undefined;
+      }
       for (const [id, entry] of pool) {
         const tag = tags.get(id);
         if (tag) {
@@ -793,7 +873,8 @@ export function createDiscsView(
             const edge = frame.worldWidth / 2;
             const shift = THREE.MathUtils.smoothstep(Math.abs(x), edge - 4 * radius, edge);
             object.center.x = 0.5 + 0.5 * Math.sign(x) * shift;
-            object.position.y += (above ? 1 : -1) * radius * chipScale * 1.7;
+            const clearance = above && id === winner ? 2.65 : 1.7;
+            object.position.y += (above ? 1 : -1) * radius * chipScale * clearance;
             object.position.z += 0.18;
             const tint = entry.resting
               ? 'bank'
@@ -821,7 +902,7 @@ export function createDiscsView(
           active.push(entry);
           if (tag) {
             light.add(entry.object, radius * chipScale, tint, tag.tier, tag.fusion, tag.heat);
-            tag.fusion = Math.max(0, tag.fusion - dt / 0.42);
+            tag.fusion = Math.max(0, tag.fusion - dt / 0.4);
           }
         }
         entry.trail.mesh.visible =
@@ -835,6 +916,21 @@ export function createDiscsView(
         const distance = head ? Math.hypot(head.x - entry.last.x, head.y - entry.last.y) : 0;
         const r = radius * chipScale;
         const tier = tag?.tier ?? 0;
+        // Deposit a fleck on the previous sample, never across a rail cut.
+        if (particles && tag && tier >= 2 && head && distance > 0.0001) {
+          tag.sparkWait -= dt;
+          if (tag.sparkWait <= 0) {
+            tag.sparkWait = 0.05;
+            particles.burst({
+              at: head,
+              colour: tier >= 3 ? 0xffda75 : 0xfff4c7,
+              count: 1,
+              speed: 0.45,
+              life: 0.26,
+              size: r * 0.52,
+            });
+          }
+        }
         const charged = tier >= 3;
         const reach = Math.min(
           (charged ? 4 : 3) * r,

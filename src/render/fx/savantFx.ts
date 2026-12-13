@@ -269,7 +269,7 @@ export function createSavantFx(pegRadius: number) {
         0.03,
       );
       group.add(blueRing, redRing, downSeg, upSeg);
-      addTimed(group, [blueMat, redMat], 0.95, (t) => {
+      addTimed(group, [blueMat, redMat], 0.4, (t) => {
         if (!reduced) {
           blueRing.position.y = at.y - pegRadius * (0.65 + t * 2.2);
           redRing.position.y = at.y + pegRadius * (0.65 + t * 2.2);
@@ -335,7 +335,7 @@ export function createSavantFx(pegRadius: number) {
       const ring = new THREE.Mesh(ringGeo, mat);
       ring.position.set(at.x, at.y, 0.032);
       group.add(ring);
-      addTimed(group, [mat], 0.78, (t) => {
+      addTimed(group, [mat], 0.4, (t) => {
         if (!reduced) ring.scale.setScalar(1 + t * 0.5);
       });
     },
