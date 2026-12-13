@@ -10776,25 +10776,37 @@ body[data-phase='mint'] .bin-label {
   outline-offset: 1px;
 }
 
-/* Cloisonné nameplates and corner stones use the same five rarity colours as the shop. */
+/* Cloisonné nameplates and corner stones escalate in metal craft and shine by rarity. */
 .vitrine-frame {
   --enamel: #334659;
   --metal: #ddbd82;
   --highlight: #fff3be;
+  --vit-shine: transparent;
+  --vit-aura: transparent;
 }
 .vitrine-frame.rarity-uncommon {
   --enamel: #12544b;
+  --metal: #c2d4b0;
+  --highlight: #effff5;
+  --vit-aura: rgb(52 168 103 / 0.42);
 }
 .vitrine-frame.rarity-rare {
   --enamel: #154b80;
+  --metal: #b8d2f0;
+  --highlight: #f2f9ff;
+  --vit-aura: rgb(63 142 224 / 0.58);
 }
 .vitrine-frame.rarity-epic {
   --enamel: #563278;
+  --metal: #d8b5f5;
+  --highlight: #fff2ff;
+  --vit-aura: rgb(163 107 232 / 0.68);
 }
 .vitrine-frame.rarity-legendary {
-  --enamel: #773c16;
-  --metal: #ffc754;
-  --highlight: #fff6b0;
+  --enamel: #7a3e12;
+  --metal: #ffd15c;
+  --highlight: #fffbe0;
+  --vit-aura: rgb(255 204 68 / 0.85);
 }
 /* The gallery and the Workshop both size the plate to its frame. */
 .gallery-plate > .card {
@@ -10827,12 +10839,111 @@ body[data-phase='mint'] .bin-label {
   box-shadow:
     inset 0 1px 0 #fff8cf,
     inset 0 -1px 0 #65411e,
-    0 1px 2px #090e17;
+    0 1px 2px #090e17,
+    0 0 8px var(--vit-aura);
   backdrop-filter: none;
 }
-.vitrine-frame .card.is-plate .card-front::after,
+.vitrine-frame.rarity-rare .card.is-plate .card-front {
+  box-shadow:
+    inset 0 1px 0 #f2f9ff,
+    inset 0 -1px 0 #1f4875,
+    0 1px 3px #090e17,
+    0 0 10px var(--vit-aura);
+}
+.vitrine-frame.rarity-epic .card.is-plate .card-front {
+  box-shadow:
+    inset 0 1px 0 #fff2ff,
+    inset 0 -1px 0 #4d2275,
+    0 1px 3px #090e17,
+    0 0 12px var(--vit-aura);
+}
+.vitrine-frame.rarity-legendary .card.is-plate .card-front {
+  border-color: #a66d10;
+  box-shadow:
+    inset 0 1px 0 #fffbe0,
+    inset 0 -1px 0 #7a4b0b,
+    0 1px 4px #090e17,
+    0 0 14px var(--vit-aura),
+    0 0 24px rgb(255 215 102 / 0.45);
+}
 .vitrine-frame .card-gloss {
   display: none;
+}
+.vitrine-frame .card.is-plate .card-front::after {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  inset: -12% -30%;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-125%) skewX(-16deg);
+}
+.vitrine-frame.rarity-uncommon .card.is-plate .card-front::after {
+  opacity: 0.65;
+  background: linear-gradient(
+    112deg,
+    transparent 36%,
+    rgb(255 255 250 / 0.56) 50%,
+    transparent 64%
+  );
+}
+.vitrine-frame.rarity-rare .card.is-plate .card-front::after {
+  opacity: 0.85;
+  background: linear-gradient(
+    112deg,
+    transparent 30%,
+    rgb(138 208 255 / 0.34) 42%,
+    rgb(255 255 255 / 0.82) 50%,
+    transparent 66%
+  );
+}
+.vitrine-frame.rarity-epic .card.is-plate .card-front::after {
+  opacity: 0.95;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgb(196 142 255 / 0.38) 38%,
+    rgb(255 252 255 / 0.9) 48%,
+    rgb(255 214 128 / 0.44) 58%,
+    transparent 72%
+  );
+}
+.vitrine-frame.rarity-legendary .card.is-plate .card-front::after {
+  opacity: 1;
+  background: linear-gradient(
+    112deg,
+    transparent 18%,
+    rgb(255 214 96 / 0.42) 32%,
+    rgb(255 254 240 / 0.96) 45%,
+    rgb(168 232 255 / 0.58) 52%,
+    rgb(255 186 226 / 0.52) 58%,
+    transparent 76%
+  );
+}
+.vitrine-frame.rarity-legendary .card.is-plate .item-stage {
+  background:
+    radial-gradient(circle at 50% 44%, #fffef4 8%, #fce4a2 62%, #d8ab4c),
+    var(--card-grain-light) 0 0 / 120px 120px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced'])
+    .vitrine-frame.rarity-uncommon
+    .card.is-plate
+    .card-front::after {
+    animation: leaf-glint 5.8s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced']) .vitrine-frame.rarity-rare .card.is-plate .card-front::after {
+    animation: leaf-glint 4.2s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced']) .vitrine-frame.rarity-epic .card.is-plate .card-front::after {
+    animation: leaf-glint 3.3s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced'])
+    .vitrine-frame.rarity-legendary
+    .card.is-plate
+    .card-front::after {
+    animation: leaf-glint 2.6s ease-in-out infinite;
+  }
 }
 .vitrine-frame .card.is-plate .card-front .card-name {
   position: relative;
