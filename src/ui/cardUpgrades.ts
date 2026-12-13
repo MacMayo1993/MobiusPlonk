@@ -1,3 +1,4 @@
+import { stampRank } from './craft.ts';
 import {
   ABILITIES,
   BRASS_COSTS,
@@ -45,10 +46,10 @@ export function mintPegUpgrades(
   const purchase = button('Upgrade', 'btn btn-primary', () => {
     if (!selected) return;
     const ok = buy(selected);
-    draw();
+    draw(ok);
     status.textContent = ok ? 'Upgrade applied.' : 'Check the current card and balance.';
   });
-  const draw = () => {
+  const draw = (strike = false) => {
     const { choices, funds } = read();
     const index = Math.max(0, select.selectedIndex);
     select.replaceChildren(
@@ -70,6 +71,7 @@ export function mintPegUpgrades(
     const { ability, rank } = selected;
     const [step, finish] = upgradeText(ability, rank);
     art.replaceChildren(itemArt(ability));
+    stampRank(art, rank, strike);
     grade.textContent = rank === PLONK_RANK ? 'PLONKed' : rank === 0 ? 'Base peg' : `Level ${rank}`;
     base.textContent = ABILITIES[ability].summary;
     preview.hidden = !step;
@@ -103,7 +105,7 @@ export function runUpgradeList(
   status.setAttribute('role', 'status');
   body.append(wallet, list, status);
 
-  function draw(focusIndex?: number): void {
+  function draw(focusIndex?: number, strike = false): void {
     const { choices, funds } = read();
     wallet.textContent = `$${funds} available`;
     list.replaceChildren(
@@ -125,7 +127,7 @@ export function runUpgradeList(
           'leaf-button',
           () => {
             const ok = buy({ ability, rank, ...(pegId === undefined ? {} : { pegId }) });
-            draw(index);
+            draw(index, ok);
             status.textContent = ok
               ? `${name} upgraded to ${rankName(rank + 1)}.`
               : 'Check the current rank and balance.';
@@ -137,7 +139,10 @@ export function runUpgradeList(
         );
         purchase.disabled = price === undefined || funds < price;
         row.tabIndex = -1;
-        row.append(itemArt(ability), info, purchase);
+        const die = el('span', 'upgrade-plate');
+        die.append(itemArt(ability));
+        stampRank(die, rank, strike && focusIndex === index);
+        row.append(die, info, purchase);
         return row;
       }),
     );

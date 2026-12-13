@@ -1,3 +1,4 @@
+import { landingCues, type Landing } from './impacts.ts';
 import {
   PHYSICS,
   RESOLUTION,
@@ -62,6 +63,7 @@ export interface PlaybackHandlers {
   readonly waitForLanding?: boolean;
   /** A ledger event, with disc ids already moved onto the ids this drop's discs are drawn as. */
   onEvent(event: LedgerEvent): void;
+  onBank?(landing: Landing): void;
   onRebound?(touch: RailTouch): void;
   onFinish(result: DropResult): void;
 }
@@ -82,6 +84,7 @@ export interface Playback {
   restingCount(): number;
   /** Convert the latest simulated ID to the renderer’s unique ID for this stage. */
   displayedId(discId: number): number;
+  holdImpact(seconds: number): void;
   setSpeed(speed: number): void;
   isPlaying(): boolean;
   update(dt: number): void;
@@ -105,6 +108,10 @@ export function createPlayback(
   let nextRebound = 0;
   let finishTick = 0;
   let speed = 1;
+  let hold = 0,
+    cooldown = 0,
+    stops = 0;
+  let deposits: ReturnType<typeof landingCues> | undefined;
   let lead: LeadIn | undefined;
   let tracks: ReturnType<typeof prepareTracks> = [];
   /** Chips landed by this round's earlier drops; they stay on the board until it is swept. */
@@ -117,7 +124,10 @@ export function createPlayback(
     while (result && nextEvent < result.ledger.length && result.ledger[nextEvent]!.tick <= tick) {
       const event = result.ledger[nextEvent++]!;
       handlers?.onEvent(offsetDiscIds(event, base));
-      if (Number.isFinite(tick) && event.kind === 'cross' && isRiding()) {
+      if (!Number.isFinite(tick)) continue;
+      const deposit = deposits?.get(event);
+      if (deposit) handlers?.onBank?.(deposit);
+      if (hold > 0 || (event.kind === 'cross' && isRiding())) {
         playhead = event.tick;
         return true;
       }
@@ -145,6 +155,8 @@ export function createPlayback(
     const h = handlers;
     result = null;
     handlers = null;
+    deposits = undefined;
+    hold = 0;
     h?.onFinish(done);
   };
 
@@ -161,6 +173,8 @@ export function createPlayback(
     start(next, nextHandlers, nextFinish, leadUnits = 0) {
       result = next;
       handlers = nextHandlers;
+      deposits = nextHandlers.onBank ? landingCues(next) : undefined;
+      hold = cooldown = stops = 0;
       base = drop * DROP_STRIDE;
       tracks = prepareTracks(cabinet, next, nextFinish, base);
       finishTick = next.ticks;
@@ -193,11 +207,26 @@ export function createPlayback(
     },
     restingCount: () => resting.length,
     displayedId: (id) => base + id,
+    holdImpact(seconds) {
+      // A fully equipped board can trigger hundreds of effects per drop.
+      if (speed !== 1 || seconds <= 0 || cooldown > 0 || stops >= 3 || isRiding()) return;
+      hold = Math.min(seconds, 0.055);
+      cooldown = 0.9;
+      stops++;
+    },
     setSpeed(next) {
+      if (next !== 1) hold = 0;
       speed = next;
     },
     isPlaying: () => result !== null,
     update(dt) {
+      cooldown = Math.max(0, cooldown - dt);
+      if (hold > 0) {
+        const paused = Math.min(dt, hold);
+        hold -= paused;
+        dt -= paused;
+        if (dt <= 0) return;
+      }
       const step = dt * PHYSICS.tickHz * speed;
       let settling = false;
       for (const chip of resting) {
@@ -212,13 +241,13 @@ export function createPlayback(
       }
       if (isRiding()) return;
       playhead += step;
-      const riding = emitUntil(Math.floor(playhead));
+      const interrupted = emitUntil(Math.floor(playhead));
       // A ride can stop the playhead mid-frame. Never light a later bounce early or on Skip.
       while (nextRebound < rebounds.length && rebounds[nextRebound]!.tick <= playhead) {
         const rebound = rebounds[nextRebound++]!;
         handlers?.onRebound?.(rebound);
       }
-      if (!riding && playhead >= finishTick) end(false);
+      if (!interrupted && playhead >= finishTick) end(false);
       else draw();
     },
   };

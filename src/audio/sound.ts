@@ -18,6 +18,11 @@ export interface Sound {
 }
 
 export type UiCue =
+  | 'release'
+  | 'latch'
+  | 'detent'
+  | 'lock'
+  | 'forge'
   | 'click'
   | 'flip'
   | 'buy'
@@ -34,6 +39,7 @@ export type UiCue =
 /** Read on every sound, so settings apply at once. */
 export interface SoundPrefs {
   readonly sound: boolean;
+  readonly reducedMotion?: boolean;
   /** 0..1 */
   readonly volume: number;
 }
@@ -45,6 +51,11 @@ const note = (degree: number): number => {
   const step = degree - octave * PENTATONIC.length;
   return PENTATONIC[step]! * 2 ** octave;
 };
+
+/** Resolve on the octave, then repeat the upper phrase without climbing out of range. */
+export function chainDegree(depth: number) {
+  return depth < 9 ? 2 + depth : 7 + ((depth - 9) % 6);
+}
 
 /** Simultaneous voices allowed before contact ticks start dropping out. */
 const VOICE_BUDGET = 14;
@@ -112,7 +123,6 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
   let master: GainNode | null = null;
   let room: GainNode | null = null;
   let noiseBuffer: AudioBuffer | null = null;
-  /** Special-peg strikes so far this drop (reset at each launch). */
 
   const voiceEnds: number[] = [];
 
@@ -234,25 +244,24 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
     tone(2093, { type: 'square', at: at + 0.06, duration: 0.18, gain: 0.05, pan, wet });
   };
 
-  /**
-   * A special peg's chime: a bright bell over the pluck, with a glassy shimmer above it. Each
-   * further special strike in the drop steps the bell up the scale, so a chain climbs.
-   */
-  const specialChime = (pegId: number, chain: number): void => {
+  // New sockets on the same chip play a rising phrase. Each material
+  // keeps its attack. Dense simultaneous chords share one short onset.
+  let nextNote = 0;
+  const melody = (pegId: number, depth: number) => {
+    const audio = ready();
+    if (!audio || !depth || audio.currentTime < nextNote) return;
+    nextNote = audio.currentTime + 0.065;
     const pan = panAt(pegId);
-    const degree = degreeOf(pegId) + 5 + Math.min(chain, 6);
-    bell(note(degree), pan, 0.085);
-    tone(note(degree + 5), { type: 'sine', at: 0.05, duration: 0.5, gain: 0.035, pan, wet: 0.6 });
-    noise({
-      filter: 'bandpass',
-      frequency: 5200,
-      sweepTo: 8200,
-      q: 6,
-      duration: 0.35,
-      gain: 0.05,
-      pan,
-      wet: 0.6,
-    });
+    const degree = chainDegree(depth);
+    tone(note(degree), { type: 'sine', duration: 0.33, gain: 0.105, pan, wet: 0.38 }, false);
+    if (depth >= 3)
+      tone(
+        note(degree - 2),
+        { type: 'triangle', at: 0.016, duration: 0.29, gain: 0.056, pan },
+        false,
+      );
+    if (depth >= 5)
+      tone(note(degree - 10), { type: 'sine', duration: 0.35, gain: 0.14, pan: pan * 0.35 }, false);
   };
 
   // Two partials per strike. Optional voices share the contact budget so even
@@ -341,6 +350,8 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
       if (master && ctx) master.gain.setTargetAtTime(prefs.volume * 0.9, ctx.currentTime, 0.02);
     },
     event(event, comboDepth = 0) {
+      if (event.kind === 'contact' && event.part && !event.passed && !event.hazard)
+        melody(event.pegId, comboDepth);
       const material = materialOf(event);
       if (material && event.kind === 'contact') {
         strike(material, event.pegId);
@@ -401,8 +412,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
               wet: 0.4,
             });
           } else {
-            pluck(event.pegId, event.part ? 1.4 : 1, event.part !== null);
-            if (event.part) specialChime(event.pegId, Math.max(0, comboDepth - 1));
+            pluck(event.pegId, comboDepth ? 0.85 : 1, false);
           }
           if (event.cash > 0) coin(0.03, panAt(event.pegId));
           break;
@@ -626,6 +636,70 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
     cue(cue) {
       // Interface cues are dry, in the player's hand; verdicts get the room.
       switch (cue) {
+        case 'release':
+          nextNote = 0;
+          noise({
+            filter: 'bandpass',
+            frequency: 2450,
+            sweepTo: 950,
+            duration: 0.035,
+            gain: 0.14,
+            wet: 0,
+          });
+          tone(310, {
+            type: 'triangle',
+            glideTo: 630,
+            at: 0.018,
+            duration: 0.085,
+            gain: 0.08,
+            wet: 0,
+          });
+          break;
+        case 'latch':
+          noise({
+            filter: 'bandpass',
+            frequency: 1800,
+            q: 1.8,
+            duration: 0.052,
+            gain: 0.19,
+            wet: 0.04,
+          });
+          tone(152, { type: 'triangle', glideTo: 62, duration: 0.18, gain: 0.27, wet: 0.04 });
+          noise({ filter: 'highpass', frequency: 3100, at: 0.055, duration: 0.048, gain: 0.1 });
+          break;
+        case 'detent':
+          tone(990, { glideTo: 600, duration: 0.038, gain: 0.055, wet: 0 }, false);
+          break;
+        case 'lock':
+        case 'forge': {
+          const press = cue === 'forge';
+          const at = prefs.reducedMotion ? 0 : press ? 0.12 : 0.19;
+          noise({
+            filter: 'bandpass',
+            frequency: press ? 680 : 1200,
+            sweepTo: 2400,
+            duration: at + 0.04,
+            gain: 0.052,
+            wet: 0,
+          });
+          noise({
+            filter: 'bandpass',
+            frequency: press ? 1100 : 2300,
+            at,
+            duration: 0.065,
+            gain: 0.22,
+            wet: 0.12,
+          });
+          tone(press ? 182 : 280, { at, glideTo: press ? 64 : 132, duration: 0.17, gain: 0.2 });
+          tone(note(press ? 7 : 10), {
+            type: 'sine',
+            at: at + 0.025,
+            duration: 0.36,
+            gain: 0.074,
+            wet: 0.4,
+          });
+          break;
+        }
         case 'click':
           tone(1200, { type: 'sine', duration: 0.04, gain: 0.05, wet: 0 });
           break;

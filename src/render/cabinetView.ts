@@ -115,6 +115,7 @@ export interface CabinetView {
   /** Stamped pegs: a washer in the stamp's metal round each one's foot. */
   setStamps(stamps: ReadonlyMap<number, StampId>): void;
   strikeStamp(pegId: number): void;
+  installPeg(pegId: number): void;
   /**
    * Trace the rim and show a scoring pattern on the glass. Strength 1
    * is a plain direct hit. A physical strike supplies its cabinet-space contact side.
@@ -1015,6 +1016,9 @@ export function createCabinetView(
   const filamentSpan = new Float32Array(pegs.length);
   const filamentCol = new THREE.Color();
   // Seconds since the last physical strike, its push direction and its strength.
+  const lockTime = 0.28;
+  const installing = new Float32Array(pegs.length);
+  const spinAxis = new THREE.Vector3(0, 0, 1);
   const knockAge = new Float32Array(pegs.length).fill(KNOCK_SETTLE);
   const knockX = new Float32Array(pegs.length);
   const knockY = new Float32Array(pegs.length);
@@ -1063,19 +1067,27 @@ export function createCabinetView(
     const rank = part ? (badgeRanks.get(id) ?? 0) : 0;
     const size = part || hazard ? SPECIAL_PEG_SCALE * (1 + 0.023 * rank) : BASE_PEG_SCALE;
     const age = knockAge[id]!;
-    const struck = age < KNOCK_SETTLE && !options.prefs.reducedMotion;
+    const struck = !installing[id] && age < KNOCK_SETTLE && !options.prefs.reducedMotion;
     const swell = options.prefs.reducedMotion
       ? 0
       : struck
         ? 0.28 - 0.24 * Math.exp(-age / 0.12)
         : 0.28;
-    const pop = size * (1 + swell * heat);
+    const remaining = installing[id]!;
+    const liftOff = Math.max(0, (remaining - 0.09) / (lockTime - 0.09));
+    const snap = remaining > 0 && remaining < 0.09 ? Math.sin((Math.PI * remaining) / 0.09) : 0;
+    const pop = size * (1 + swell * heat) * (1 + 0.32 * liftOff - 0.09 * snap);
     const plain = look === 'none';
     const post = plain || look === 'ring' ? 0 : 1;
     // The knock: a swing along the push direction that dies away, as an offset and a lean.
     base.copy(pegPositions[id]!);
     tilt.identity();
-    if (struck) {
+    if (remaining > 0) {
+      // Drop into the stationary brass socket. The bezel and its engraving
+      // turn together, overshoot the stop, then settle facing the right way.
+      base.z += 0.54 * liftOff * liftOff;
+      tilt.setFromAxisAngle(spinAxis, (Math.PI / 2) * liftOff + 0.085 * snap);
+    } else if (struck) {
       const power = knockPower[id]!;
       const swing = Math.sin(KNOCK_RATE * age) * Math.exp(-age / KNOCK_DECAY) * power;
       const x = knockX[id]!;
@@ -1114,8 +1126,8 @@ export function createCabinetView(
     // Short shadows under the open gates; the full posts stand well clear of the glass.
     const reach = look === 'ring' ? gateTube * size : crownZ * heightScale;
     const shadowCentre = lift.copy(pegPositions[id]!);
-    shadowCentre.x += reach * 0.24;
-    shadowCentre.y -= reach * 0.39;
+    shadowCentre.x += (reach + base.z) * 0.24;
+    shadowCentre.y -= (reach + base.z) * 0.39;
     shadowCentre.z = 0.003;
     const shadowScale = look !== 'none' && look !== 'ring' ? 1.18 : 1;
     matrix.compose(
@@ -1855,6 +1867,7 @@ export function createCabinetView(
       lustre.clear();
       for (const peg of pegs) {
         const part = placements.get(peg.id);
+        if (parts[peg.id] !== part) installing[peg.id] = 0;
         parts[peg.id] = part;
         if (part && (itemRarity('part', part) === 'epic' || ranks.get(peg.id) === PLONK_RANK))
           lustre.add(peg.id);
@@ -1971,7 +1984,9 @@ export function createCabinetView(
         }
       }
       for (let id = 0; id < pegHeat.length; id++) {
-        if (!pegHeat[id] && !filamentLeft[id] && knockAge[id]! >= KNOCK_SETTLE) continue;
+        if (!installing[id] && !pegHeat[id] && !filamentLeft[id] && knockAge[id]! >= KNOCK_SETTLE)
+          continue;
+        installing[id] = 0;
         pegHeat[id] = 0;
         filamentLeft[id] = filamentSpan[id] = 0;
         knockAge[id] = KNOCK_SETTLE;
@@ -1979,6 +1994,9 @@ export function createCabinetView(
         placePeg(id);
       }
       refreshPegs();
+    },
+    installPeg(pegId) {
+      if (parts[pegId] && !options.prefs.reducedMotion) installing[pegId] = lockTime;
     },
     flashPeg(pegId, strength = 1, colour, rim, signal) {
       const at = pegPositions[pegId];
@@ -2238,7 +2256,9 @@ export function createCabinetView(
       for (let i = 0; i < pegHeat.length; i++) {
         const knocked = knockAge[i]! < KNOCK_SETTLE;
         const lit = filamentLeft[i]! > 0;
-        if (pegHeat[i]! <= 0 && !knocked && !lit) continue;
+        if (pegHeat[i]! <= 0 && !knocked && !lit && !installing[i]) continue;
+        if (installing[i])
+          installing[i] = options.prefs.reducedMotion ? 0 : Math.max(0, installing[i]! - dt);
         if (pegHeat[i]! > 0) {
           pegHeat[i] = Math.max(0, pegHeat[i]! - dt * 2.2);
           if (!pegHeat[i]) badges.get(i)?.element.classList.remove('is-struck');

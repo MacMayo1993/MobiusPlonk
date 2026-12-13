@@ -1,3 +1,4 @@
+import { handleRelic } from './craft.ts';
 import {
   ECONOMY,
   itemRarity,
@@ -200,6 +201,11 @@ function plateFace(model: FaceModel, priceBadge?: HTMLElement): HTMLElement {
   );
   const front = el('span', 'card-face card-front');
   fillCardFront(front, model, priceBadge);
+  if (model.kind === 'relic') {
+    const foil = el('span', 'relic-foil');
+    foil.setAttribute('aria-hidden', 'true');
+    front.append(foil);
+  }
   card.append(front);
   return card;
 }
@@ -299,6 +305,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       const preview = el('span', frame + ' leaf-preview');
       preview.setAttribute('aria-hidden', 'true');
       preview.append(plateFace(card));
+      if (card.kind === 'relic') handleRelic(preview);
       if (hasSavantProfile(id)) body.append(savantProfile(id, preview));
       else body.append(preview, el('p', '', card.summary));
       if (card.diagram) body.append(cardDiagram(id as RelicId, card.diagram));
@@ -338,6 +345,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       plateFace(card, el('b', 'leaf-price', card.note === 'Taken' ? 'Taken' : cost)),
       gem,
     );
+    if (card.kind === 'relic') handleRelic(tile);
     if (editionName) tile.title = editionName;
     return tile;
   }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { expect, it } from 'vitest';
 import { PART_TABLES, PLONK_RANK, RESOLUTION } from '../core/index.ts';
-import { createPlonkLight, lightTier } from './fx/plonkLight.ts';
+import { createPlonkLight, lightTier, rimHeat } from './fx/plonkLight.ts';
 import { createSeamLens } from './fx/seamLens.ts';
 import { crystalCharge, PEG_FINISH } from './pegFinish.ts';
 
@@ -102,4 +102,24 @@ it('projects offset rail mouths separately in the final pass and drops both on r
   pulse();
   expect([departure.w, arrival.w]).toEqual([0, 0]);
   pass.dispose();
+});
+
+it('heats only the individual rim and keeps the original score tier and one draw batch', () => {
+  expect(rimHeat(1499)).toBe(0);
+  const levels = [1500, 4000, 10000, 25000].map(rimHeat);
+  expect(levels[0]).toBeGreaterThan(0);
+  expect(levels).toEqual([...levels].sort((a, b) => a - b));
+  expect(rimHeat(500000)).toBe(1);
+  const lights = createPlonkLight({ reducedMotion: true, popups: false, flashes: false });
+  const coin = new THREE.Group();
+  lights.begin(0.01);
+  lights.add(coin, 0.2, 0xff0000, 0, 0, levels[3]);
+  lights.add(coin, 0.2, 0x0000ff, 5, 0, 0);
+  lights.flush();
+  expect(lights.root.children).toHaveLength(1);
+  const heat = (lights.root.children[0] as THREE.InstancedMesh).geometry.getAttribute('heat');
+  expect([heat.getX(0), heat.getX(1)]).toEqual([1, 0]);
+  lights.begin(0.01);
+  lights.add(coin, 0.2, 0xff0000, 0, 0);
+  expect(heat.getX(0)).toBe(0);
 });

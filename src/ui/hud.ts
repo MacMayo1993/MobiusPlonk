@@ -63,6 +63,7 @@ export interface HudHandlers {
 export interface Hud {
   /** Container directly beneath the score rail for the Contract drop bar. */
   readonly dropSlot: HTMLElement;
+  readonly scoreTarget: HTMLElement;
   /** The strip under the drop track where named board callouts print. */
   readonly comboLane: HTMLElement;
   update(model: HudModel): void;
@@ -428,6 +429,7 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
 
   return {
     dropSlot,
+    scoreTarget: total,
     comboLane,
     updateCounters,
     playCrit() {

@@ -4,6 +4,7 @@ import type { Cabinet, LedgerEvent, MeterZoneKind } from '../core/index.ts';
 export interface Haptics {
   event(event: LedgerEvent): void;
   launch(zone: MeterZoneKind | null): void;
+  action(kind: 'detent' | 'lock' | 'forge' | 'latch', still: boolean): void;
   stop(): void;
 }
 
@@ -83,6 +84,12 @@ export function createHaptics(cabinet: Cabinet, prefs: { readonly haptics: boole
       if (zone === 'crit') pulse([12, 22, 12, 22, 32], PRIORITY.seam);
       else if (zone === 'red' || zone === 'void') pulse([43, 24, 12], PRIORITY.seam);
       else pulse(14, PRIORITY.feature);
+    },
+    action(kind, still) {
+      if (kind === 'detent') return pulse(6, PRIORITY.peg);
+      const pattern =
+        kind === 'latch' ? [32, 35, 16] : kind === 'forge' ? [9, 111, 34, 32, 9] : [6, 184, 18];
+      pulse(still && kind !== 'latch' ? pattern.slice(2) : pattern, PRIORITY.landing + 1);
     },
     stop() {
       if (performance.now() < busyUntil) {

@@ -40,6 +40,20 @@ describe('phone impact feedback', () => {
     vi.useRealTimers();
   });
 
+  it('gives a valid lock priority over socket ticks, honoring mute and reduced motion', () => {
+    const prefs = { haptics: true };
+    const motor = createHaptics(STARTER_CABINET, prefs);
+    motor.action('detent', false);
+    motor.action('lock', false);
+    motor.action('detent', false);
+    vi.advanceTimersByTime(320);
+    motor.action('forge', true);
+    prefs.haptics = false;
+    vi.advanceTimersByTime(400);
+    motor.action('latch', false);
+    expect(vibrate.mock.calls).toEqual([[6], [[6, 184, 18]], [[34, 32, 9]]]);
+  });
+
   it('lets landings interrupt taps, then protects the knock and silence during a burst', () => {
     const motor = createHaptics(STARTER_CABINET, { haptics: true });
     motor.event(contact);
