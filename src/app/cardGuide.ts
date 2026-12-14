@@ -57,8 +57,21 @@ export function launchPreview(run: RunState, cab: Cabinet) {
 }
 
 export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: DropResult): string {
-  if (isExhibit(id))
-    return tuningText(id, run.relicRanks?.[id] ?? 0) + ' · Pair with ' + EXHIBITS[id].partner + '.';
+  if (isExhibit(id)) {
+    const { role, partner } = EXHIBITS[id];
+    const trace = run.exhibits?.trace;
+    let hint = 'Pair with ' + partner + '.';
+    if (role === 'pair' || role === 'collision') hint = 'Hit the gold notch to launch a pair.';
+    if (id === 'badPress' && !trace?.refunds.length)
+      hint = 'Take a Rust or Leech loss to mark a refund on your next drop.';
+    if (id === 'stencil' && !trace?.prints.length)
+      hint = 'Earn base from a special peg to copy it on your next drop.';
+    if (id === 'bookmark' && !trace?.stops.length)
+      hint = 'Hit a peg to create your first bookmark.';
+    if (id === 'afterimage' && !trace?.trail.length)
+      hint = 'Your first drop leaves a path to follow.';
+    return tuningText(id, run.relicRanks?.[id] ?? 0) + ' · ' + hint;
+  }
   const m = run.boardMemory;
   const n = cab.bins.length;
   const pegs = buildPegs(cab);
