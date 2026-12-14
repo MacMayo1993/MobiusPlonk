@@ -119,6 +119,10 @@ export type LedgerEvent =
    */
   | (Scored & {
       readonly kind: 'contact';
+      /** Realized direct component, before extra cards and stamps. */
+      readonly directBase?: number;
+      readonly lostBase?: number;
+      readonly lostMult?: number;
       readonly compounded?: true;
       /** Polarity Polish changed a plain face reward on this contact. */
       readonly polished?: true;
@@ -186,6 +190,7 @@ export type LedgerEvent =
   /** A part fired a neighbouring peg without a disc touching it. Pulses never chain. */
   | (Scored & {
       readonly kind: 'pulse';
+      readonly pulseRelic?: 'antipodalTwins' | 'supernova';
       readonly tick: number;
       readonly discId: number;
       readonly sourcePegId: number;
@@ -260,6 +265,11 @@ export type LedgerEvent =
    */
   | (Scored & {
       readonly kind: 'relic';
+      /** A physical operation or a transfer must never be replayed by a copy. */
+      readonly structural?: true;
+      readonly targetPeg?: number;
+      readonly partnerId?: number;
+      readonly note?: string;
       readonly tick: number;
       readonly discId: number;
       readonly relic: RelicId;

@@ -1,3 +1,4 @@
+import { isExhibit, tuningText, type Exhibit } from './exhibits.ts';
 import { PARTS, type PartId } from './parts.ts';
 import { RELICS, isMotionRelic, motionValue, type MotionRelic, type RelicId } from './relics.ts';
 import { DISCS, type DiscId } from './discs.ts';
@@ -168,7 +169,7 @@ export const CARD_BONUSES = {
   returnTrip: ['mult', 150, 'Return Trip pays'],
   tallyStick: ['mult', 100, 'Tally Stick pays'],
 } as const satisfies Record<
-  Exclude<Ability, PartId | MotionRelic | `savant${string}` | 'nonEuclidean'>,
+  Exclude<Ability, Exhibit | PartId | MotionRelic | `savant${string}` | 'nonEuclidean'>,
   readonly [Bonus, number, string]
 >;
 
@@ -187,7 +188,7 @@ export function hasRankBonus(id: Ability): id is keyof typeof CARD_BONUSES {
   return Object.hasOwn(CARD_BONUSES, id);
 }
 export function isUpgradeableCard(id: Ability): boolean {
-  return isMotionRelic(id) || hasRankBonus(id);
+  return isExhibit(id) || isMotionRelic(id) || hasRankBonus(id);
 }
 
 export function motionText(id: MotionRelic, rank = 0): string {
@@ -293,6 +294,7 @@ function stat(key: string, n: number): string {
   return `${n >= 0 ? '+' : ''}${milli ? (n / 1000).toFixed(2) : n} ${name}`;
 }
 export function upgradeText(id: Ability, rank: number): [string, string] {
+  if (isExhibit(id)) return [rank < 2 ? tuningText(id, rank + 1) : '', tuningText(id, 3)];
   if (isMotionRelic(id)) {
     const next = rank < PLONK_RANK - 1 ? motionText(id, rank + 1) : '';
     return [next, motionText(id, PLONK_RANK)];

@@ -201,6 +201,18 @@ function baseShares(
       return [{ source, ops: own, cash: ownCash }, ...shares];
     }
     case 'pulse': {
+      if (event.pulseRelic)
+        return [
+          {
+            source: {
+              id: 'relic:' + event.pulseRelic,
+              label: RELICS[event.pulseRelic].name,
+              colour: '#c19f66',
+            },
+            ops,
+            cash,
+          },
+        ];
       // A pulse is the pulsing part's doing.
       const part = partAt(event.sourcePegId);
       return [{ source: part ? partSource(part) : PLAIN, ops, cash }];

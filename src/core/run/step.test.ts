@@ -647,7 +647,7 @@ describe('offers', () => {
   it('offers the Strap only for an exposed Rift and Lodestone only with parts on either shelf', () => {
     for (const legacy of [true, false]) {
       const offers = (level: number, placements: RunState['placements'] = []) =>
-        Array.from({ length: 160 }, (_, seed) => {
+        Array.from({ length: 640 }, (_, seed) => {
           const board = { ...startContract(seed), placements };
           return legacy
             ? shopStock(seed, level, 0, ['bookends'], board).relics

@@ -746,6 +746,119 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
     compass(24, 24, 12, GOLD) +
     part('compoundPeg', 24, 24) +
     label(24, 42, '×1', VERMILION, 11),
+  trapdoor: () =>
+    straight(5, 26, 19, 40, INK, 3) +
+    straight(29, 40, 43, 26, INK, 3) +
+    disc(24, 19, COBALT, 8) +
+    head(24, 6, 0, -1, VERMILION),
+  carousel: () =>
+    compass(24, 24, 16, INK) +
+    head(40, 24, 0, 1, VERMILION) +
+    head(8, 24, 0, -1, COBALT) +
+    coin(24, 24, 7),
+  windingNumber: () =>
+    compass(24, 24, 18, INK) +
+    compass(24, 24, 12, COBALT) +
+    head(24, 6, 1, 0, VERMILION) +
+    label(24, 28, '±', INK, 13),
+  glassCannon: () =>
+    straight(10, 33, 34, 9, COBALT, 8) +
+    disc(14, 34, VERMILION, 8) +
+    peg(39, 5, 4, GOLD) +
+    straight(18, 25, 29, 26, INK, 1.5),
+  calledShot: () =>
+    compass(24, 24, 18, INK) +
+    compass(24, 24, 12, VERMILION) +
+    disc(24, 24, COBALT) +
+    straight(24, 24, 43, 5, INK, 2) +
+    head(43, 5, 1, -1, GOLD),
+  tradingPlaces: () =>
+    disc(10, 24, COBALT, 7) +
+    disc(38, 24, VERMILION, 7) +
+    straight(9, 10, 38, 10, INK, 2) +
+    head(38, 10, 1, 0, GOLD) +
+    straight(38, 38, 10, 38, INK, 2) +
+    head(10, 38, -1, 0, GOLD),
+  quantumEntanglement: () =>
+    compass(16, 24, 13, COBALT) +
+    compass(32, 24, 13, VERMILION) +
+    disc(16, 24, COBALT) +
+    disc(32, 24, VERMILION),
+  hotPotato: () =>
+    straight(6, 30, 42, 30, INK, 2) +
+    head(42, 30, 1, 0, COBALT) +
+    disc(23, 18, VERMILION, 11) +
+    coin(23, 18),
+  binaryStar: () =>
+    compass(24, 24, 19, INK) +
+    straight(10, 11, 38, 37, GOLD, 2) +
+    disc(12, 12, COBALT, 8) +
+    disc(36, 36, VERMILION, 8),
+  supernova: () =>
+    Array.from(
+      { length: 8 },
+      (_, i) =>
+        `<path transform="rotate(${i * 45} 24 24)" d="M24 3L27 17H21Z" fill="${i % 2 ? GOLD : VERMILION}"/>`,
+    ).join('') + disc(24, 24, COBALT, 9),
+  wetPaint: () =>
+    `<path d="M16 4Q-6 38 16 38Q38 38 16 4Z" fill="${COBALT}" stroke="${INK}"/>` +
+    disc(34, 30, VERMILION, 10),
+  afterimage: () =>
+    straight(6, 6, 42, 42, INK, 1) +
+    peg(9, 9, 4, GOLD) +
+    peg(19, 19, 6, VERMILION) +
+    disc(33, 33, COBALT, 10),
+  bookmark: () =>
+    `<path d="M12 5H36V43L24 32L12 43Z" fill="${VERMILION}" stroke="${INK}" stroke-width="2"/>` +
+    disc(24, 17, GOLD, 7),
+  stencil: () =>
+    frames([COBALT, GOLD, VERMILION]) + compass(24, 24, 19, INK) + peg(24, 24, 4, PAPER),
+  badPress: () =>
+    `<path d="M10 5H38V43L30 37L24 43L18 37L10 43Z" fill="${GOLD}" stroke="${INK}"/>` +
+    label(24, 28, '½', INK, 18),
+  pawnShop: () => coin(24, 32, 11) + straight(8, 36, 40, 36, INK, 3) + disc(24, 12, COBALT, 8),
+  allIn: () =>
+    coin(11, 28, 7) + coin(24, 20, 9) + coin(37, 12, 7) + straight(14, 42, 44, 29, VERMILION, 3),
+  layaway: () =>
+    compass(24, 24, 18, INK) +
+    straight(24, 24, 24, 11, COBALT, 3) +
+    straight(24, 24, 33, 24, VERMILION, 3) +
+    coin(12, 37, 7),
+  forbiddenFruit: () =>
+    disc(16, 27, VERMILION, 12) +
+    disc(32, 27, VERMILION, 12) +
+    straight(24, 20, 30, 5, INK, 2) +
+    peg(32, 7, 4, GOLD),
+  safetyPin: () =>
+    `<path d="M32 9L10 30Q5 45 18 39L40 17Z" stroke="${INK}" fill="none" stroke-width="3"/>` +
+    coin(35, 13, 7) +
+    disc(13, 35, COBALT, 5),
+  rubberBand: () =>
+    straight(6, 12, 22, 33, VERMILION, 3) +
+    straight(22, 33, 42, 12, VERMILION, 3) +
+    peg(6, 12, 4, COBALT) +
+    peg(42, 12, 4, COBALT) +
+    disc(22, 24, GOLD),
+  vanishingPoint: () =>
+    straight(4, 42, 24, 6, INK, 2) +
+    straight(44, 42, 24, 6, INK, 2) +
+    peg(24, 6, 4, VERMILION) +
+    compass(24, 32, 9, COBALT),
+  mobiusScissors: () =>
+    straight(13, 36, 38, 6, INK, 3) +
+    straight(35, 36, 10, 6, INK, 3) +
+    disc(12, 36, COBALT, 8) +
+    disc(36, 36, VERMILION, 8) +
+    peg(24, 22, 4, GOLD),
+  antipodalTwins: () =>
+    straight(7, 10, 41, 38, INK, 2) +
+    disc(10, 12, VERMILION, 8) +
+    compass(38, 36, 8, COBALT) +
+    halfDisc(24, 24, 5),
+  kleinBottle: () =>
+    `<path d="M13 40C3 14 43 12 33 30S13 31 19 20L26 4" stroke="${COBALT}" stroke-width="6" fill="none"/>` +
+    disc(14, 39, VERMILION) +
+    coin(26, 7),
   kickStart: () =>
     straight(7, 15, 24, 15, GOLD, 2.5) +
     straight(4, 24, 17, 24, VERMILION, 3.5) +

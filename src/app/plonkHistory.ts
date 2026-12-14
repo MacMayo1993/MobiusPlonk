@@ -20,6 +20,7 @@ import {
 export type PathPoint = [x: number, y: number, ink: number, cut: number];
 export type PersonalScore = DropResult['discScores'][number];
 export interface Stop {
+  event?: number;
   label: string;
   point: number;
   peg?: number;
@@ -68,7 +69,11 @@ function sourceName(e: Extract<LedgerEvent, { after: unknown }>): string {
       return [...new Set(names)].join(' + ');
     }
     case 'pulse':
-      return 'Pulse · ' + (e.part ? PARTS[e.part].name : 'Plain peg');
+      return (
+        (e.pulseRelic ? RELICS[e.pulseRelic].name : 'Pulse') +
+        ' · ' +
+        (e.part ? PARTS[e.part].name : 'Plain peg')
+      );
     case 'transfer':
       return PARTS[e.part].name + ' transfer';
     case 'relic':
@@ -76,7 +81,12 @@ function sourceName(e: Extract<LedgerEvent, { after: unknown }>): string {
         const hazards = new Set(e.quotientLinks.map(({ hazard }) => HAZARDS[hazard].name));
         return RELICS[e.relic].name + ' · Quotient Peg → ' + [...hazards].join(' + ');
       }
-      return RELICS[e.relic].name + (e.cardStamp ? ' · ' + STAMPS[e.cardStamp].name : '');
+      return (
+        RELICS[e.relic].name +
+        (e.note ? ' · ' + e.note : '') +
+        (e.partnerId !== undefined ? ' · PLÖNK ' + (e.partnerId + 1) : '') +
+        (e.cardStamp ? ' · ' + STAMPS[e.cardStamp].name : '')
+      );
     case 'upgrade':
       return ABILITIES[e.ability].name + ' upgrade';
     case 'stamp':
@@ -111,7 +121,7 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
     });
   }
   // Index events in a single ledger pass even when a drop spawned dozens of chips.
-  for (const e of drop.ledger) {
+  for (const [event, e] of drop.ledger.entries()) {
     if (!('discId' in e)) continue;
     const j = byId.get(e.discId);
     if (!j) continue;
@@ -140,8 +150,13 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
     const op = e.ops.length === 1 ? e.ops[0] : undefined;
     j.stops.push({
       label: sourceName(e),
+      ...(e.kind === 'contact' && !e.passed && { event }),
       point: i,
-      ...('pegId' in e ? { peg: e.pegId } : {}),
+      ...('pegId' in e
+        ? { peg: e.pegId }
+        : e.kind === 'relic' && e.targetPeg !== undefined
+          ? { peg: e.targetPeg }
+          : {}),
       ...((e.kind === 'contact' || e.kind === 'pulse') && e.part && { part: e.part }),
       ...(e.kind === 'contact' && e.hazard && { hazard: e.hazard }),
       ...(e.quotientLinks && { quotientLinks: e.quotientLinks }),

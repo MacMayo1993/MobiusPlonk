@@ -83,3 +83,38 @@ it('test drops leave the loaded disc, wear, undo stack, cash and real launch unt
   expect(testLaunch(cab, run, -1)).toBeNull();
   expect(testLaunch(cab, entered, 500)).toBeNull();
 });
+
+it('lets players change targets and try reserved stock on a disposable Workshop copy', () => {
+  const sample = workshop();
+  const before = encodeRun(sample);
+  const band = previewRelic(cab, sample, 'rubberBand', 7, 400, {
+    type: 'configure',
+    id: 'rubberBand',
+    values: [2, 3],
+  })!;
+  expect(band.fitted.choices.rubberBand).toEqual([2, 3]);
+  expect(
+    previewRelic(cab, sample, 'rubberBand', 7, 400, {
+      type: 'configure',
+      id: 'rubberBand',
+      values: [2, 6],
+    }),
+  ).toBeNull();
+  const stake = previewRelic(cab, sample, 'allIn', 7, 400, {
+    type: 'configure',
+    id: 'allIn',
+    values: [8],
+  })!;
+  expect(
+    stake.fitted.drop.ledger.find((e) => e.kind === 'relic' && e.relic === 'allIn'),
+  ).toMatchObject({ cash: -8 });
+  const pawn = previewRelic(cab, sample, 'pawnShop', 6, 400, {
+    type: 'configure',
+    id: 'pawnShop',
+    values: [8],
+  })!;
+  expect(pawn.fitted.dealCash).toBe(3);
+  expect(pawn.fitted.installed.has(8)).toBe(false);
+  expect(pawn.current.installed.has(8)).toBe(true);
+  expect(encodeRun(sample)).toBe(before);
+});

@@ -1,3 +1,5 @@
+import { activeChoices, rememberPath, validSetup, type ExhibitState } from './exhibits.ts';
+import { EXHIBITS, isExhibit, strength, type Exhibit } from '../content/exhibits.ts';
 import { HOUSE_RULES } from '../content/expansion.ts';
 import { encounter, rememberDrop, visitorFor, type Bid } from './visitors.ts';
 import type { AppliedDrop } from '../scoreTrace.ts';
@@ -78,6 +80,8 @@ export type PegEdit = {
 };
 
 export type Command =
+  | { readonly type: 'configure'; readonly id: Exhibit; readonly values: readonly number[] }
+  | { readonly type: 'collectHold' }
   | { readonly type: 'bid'; readonly offer: Bid }
   | PegEdit
   | ({ readonly type: 'upgradeCard' } & UpgradeTarget)
@@ -212,6 +216,7 @@ export function packKeepBlock(state: RunState, pack: PaidPackKind): string | und
 
 function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
   return {
+    ...(state.exhibits && { exhibits: state.exhibits }),
     discRank: state.discRank ?? 0,
     ...(state.cardStamps && { cardStamps: state.cardStamps }),
     relicRanks: state.relicRanks ?? {},
@@ -247,7 +252,9 @@ function launch(state: RunState, stop: number): StepResult {
   const quota = stageQuota(info.quota, state.round, state.stage, state.extraSockets);
   const plan = encounter(state, cabinet);
   const active = { ...state, relics: state.relics.filter((_, i) => !plan.covered.includes(i)) };
+  const choices = activeChoices(state, cabinet);
   const drop = simulateDrop({
+    exhibits: { ...state.exhibits, choices },
     encounter: plan,
     ...(state.bid && { bid: state.bid }),
     ...(isHardClosing(state) && { closingColumns: state.closingColumns ?? [] }),
@@ -258,7 +265,11 @@ function launch(state: RunState, stop: number): StepResult {
       },
     }),
     cabinet,
-    placements: placementMap(state.placements.filter((p) => !plan.taken.includes(p.pegId))),
+    placements: placementMap(
+      state.placements.filter(
+        (p) => !plan.taken.includes(p.pegId) && p.pegId !== state.exhibits?.pawn,
+      ),
+    ),
     facing: facingMap(state.placements),
     hazards: hazardMap(state.hazards),
     ...(state.launchTop && { launchTop: true }),
@@ -295,15 +306,33 @@ function launch(state: RunState, stop: number): StepResult {
     ? state.placements.filter((p) => !drop.spent.includes(p.pegId))
     : state.placements;
   const nextMemory =
-    nega && payout > 0 ? bumpPartMemory(placements, drop.memory, 'debtCollector') : drop.memory;
+    nega && payout > 0
+      ? bumpPartMemory(
+          placements.filter((p) => p.pegId !== state.exhibits?.pawn),
+          drop.memory,
+          'debtCollector',
+        )
+      : drop.memory;
   const columns = drop.closingColumns;
   const next = { ...state };
   delete next.bid;
   if (plan.visitor || visitorFor(state.seed, state.round + 1))
     next.house = rememberDrop(plan, drop.ledger);
   else delete next.house;
+  const used = { ...state.exhibits?.used };
+  let stake = 0;
+  for (const event of drop.ledger) {
+    if (event.kind !== 'relic' || event.cardStamp) continue;
+    if (event.relic === 'bookmark' || event.relic === 'safetyPin' || event.relic === 'allIn')
+      used[event.relic] = true;
+    if (event.relic === 'allIn') stake -= event.cash;
+  }
+  for (const id of ['allIn', 'stencil', 'badPress', 'bookmark', 'vanishingPoint'] as const)
+    delete choices[id];
+  const exhibits: ExhibitState = { ...state.exhibits, trace: rememberPath(drop), choices, used };
   const played: RunState = {
     ...next,
+    exhibits,
     ...(columns && { closingColumns: columns }),
     placements,
     boardMemory: nextMemory,
@@ -320,7 +349,7 @@ function launch(state: RunState, stop: number): StepResult {
       totalScore: Math.max(0, state.stats.totalScore + roundScore - state.roundScore),
       crossings: state.stats.crossings + drop.stats.physicalCrossings,
       partsInstalled: state.stats.partsInstalled,
-      cashEarned: state.stats.cashEarned + drop.cashEarned,
+      cashEarned: state.stats.cashEarned + drop.cashEarned + stake,
     },
   };
   const report = {
@@ -343,6 +372,7 @@ function launch(state: RunState, stop: number): StepResult {
       return {
         state: {
           ...played,
+          exhibits: { ...exhibits, used: {} },
           stage,
           galtonCenterChips: 0,
           roundScore: 0,
@@ -357,11 +387,22 @@ function launch(state: RunState, stop: number): StepResult {
       ...played,
       roundsCleared: played.roundsCleared + 1,
     });
-    const cleared = melted;
+    const roundExhibits = { ...melted.exhibits, used: {} };
+    delete roundExhibits.pawn;
+    delete choices.safetyPin;
+    const cleared = { ...melted, exhibits: roundExhibits };
     const extra = meltedParts.length ? { melted: meltedParts } : {};
     if (!info.endless && state.round + 1 > ROUNDS.length && !state.won) {
       return {
-        state: { ...cleared, phase: 'won', won: true },
+        state: {
+          ...cleared,
+          ...(cleared.exhibits.hold && {
+            cash: cleared.cash + 1,
+            exhibits: withoutHold(cleared.exhibits),
+          }),
+          phase: 'won',
+          won: true,
+        },
         ...report,
         seals,
         outcome: 'won',
@@ -393,12 +434,12 @@ function meltCrucibles(state: RunState): {
   const pegMemory = { ...memory.pegs };
   const melted: { pegId: number; part: PartId }[] = [];
   for (const { pegId } of state.placements) {
-    if (map.get(pegId) !== 'crucible') continue;
+    if (state.exhibits?.pawn === pegId || map.get(pegId) !== 'crucible') continue;
     const peg = pegs[pegId]!;
     if (peg.col === 0) continue;
     const left = pegId - 1;
     const part = map.get(left);
-    if (!part) continue;
+    if (!part || state.exhibits?.pawn === left) continue;
     melted.push({ pegId: left, part });
     pegMemory[pegId] = (pegMemory[pegId] ?? 0) + PARTS[part].price;
     for (const id of displacedBy(cabinet, map, [left])) {
@@ -536,6 +577,7 @@ function place(state: RunState, target: number | RelicId, orientation?: Facing):
   const pegId = target;
   const sockets = socketsFor(cabinet, pending.part, pegId);
   if (!sockets) return reject(state, 'That socket cannot take this part');
+  if (sockets.some((n) => n === state.exhibits?.pawn)) return reject(state, 'Pawned until Closing');
   if (pending.price > state.cash) return reject(state, 'Not enough cash');
   const map = placementMap(state.placements);
   const facing = facingMap(state.placements);
@@ -626,28 +668,149 @@ export function facingName(state: RunState, pegId: number): string | null {
 
 export function step(state: RunState, command: Command): StepResult {
   const w = state.workshop;
-  if (w?.purchases === undefined) return applyCommand(state, command);
+  const pawn = state.exhibits?.pawn;
+  if (pawn !== undefined && 'pegId' in command && command.pegId === pawn)
+    return reject(state, 'Pawned until Closing');
+  if (!w || (w.purchases === undefined && !state.exhibits?.hold))
+    return applyCommand(state, command);
   const paidPlacement =
     (command.type === 'place' || command.type === 'stampCard') &&
     w.pending &&
     w.pending.source !== 'draft';
-  const buying = command.type.startsWith('buy') || paidPlacement;
+  const buying = command.type.startsWith('buy') || command.type === 'collectHold' || paidPlacement;
   const result = applyCommand(state, command);
+  const collected =
+    command.type === 'collectHold' ||
+    (paidPlacement &&
+      w.pending?.shopIndex === w.shopOffers?.length &&
+      state.exhibits?.hold?.due === w.nextRound);
   if (buying && !result.rejected && result.state.phase === 'workshop' && result.state.workshop) {
     return {
       ...result,
       state: {
         ...result.state,
-        workshop: { ...result.state.workshop, purchases: w.purchases + 1 },
+        ...(collected && { exhibits: withoutHold(result.state.exhibits) }),
+        workshop: { ...result.state.workshop, purchases: (w.purchases ?? 0) + 1 },
       },
     };
   }
   return result;
 }
 
+// Leaving a legal offer behind costs the deposit. An unusable offer returns it.
+export function holdUnavailable(state: RunState): boolean {
+  const o = state.exhibits?.hold?.offer;
+  if (!o) return false;
+  if (o.kind === 'disc') return !!state.loadedDisc;
+  if (o.kind === 'relic') return !!relicPurchaseBlock(state.relics, o.relic, state.cardStamps);
+  if (o.kind === 'stamp' && o.stamp === 'nonEuclidean')
+    return !state.relics.some(
+      (id) => !cardStampBlock(state.relics, state.cardStamps, id, o.stamp, state.relicRanks?.[id]),
+    );
+  return false;
+}
+
+function withoutHold(state?: ExhibitState) {
+  const ex = { ...state };
+  delete ex.hold;
+  return ex;
+}
+
 function applyCommand(state: RunState, command: Command): StepResult {
   const workshop = state.workshop;
   switch (command.type) {
+    case 'configure': {
+      const { id, values } = command;
+      if (
+        !isExhibit(id) ||
+        !state.relics.includes(id) ||
+        !['aiming', 'workshop'].includes(state.phase)
+      )
+        return reject(state, 'Select an owned frame between drops');
+      const ex = { ...state.exhibits };
+      const cab = cabinetOf(state);
+      const mode = EXHIBITS[id].mode;
+      const [a = -1, b = -1] = values;
+      if (workshop && openPack(workshop)) return reject(state, 'Finish the pack first');
+      if (mode === 'pawn' || mode === 'reserve') {
+        if (!workshop || values.length !== 1 || !Number.isSafeInteger(a))
+          return reject(state, 'Choose an item in the Workshop');
+        const next = { ...workshop, undo: [...workshop.undo, snapshot(state, workshop)] };
+        if (id === 'pawnShop') {
+          const item = state.placements.find((p) => p.pegId === a);
+          if (
+            !item ||
+            item.part === 'stitchPair' ||
+            item.part === 'wormholePair' ||
+            ex.pawn !== undefined
+          )
+            return reject(state, 'Choose one unpaired peg');
+          ex.pawn = a;
+          return {
+            state: {
+              ...state,
+              exhibits: ex,
+              workshop: next,
+              cash: state.cash + strength('pawnShop', state.relicRanks?.pawnShop),
+            },
+          };
+        }
+        const offer = workshop.shopOffers?.[a];
+        if (!offer || ex.hold || state.cash < 1)
+          return reject(state, 'Choose one shelf item and pay $1');
+        ex.hold = {
+          offer,
+          due: workshop.nextRound + 1,
+          price: Math.max(
+            1,
+            shopOfferPrice(offer, workshop.purchases) -
+              1 -
+              strength('layaway', state.relicRanks?.layaway),
+          ),
+        };
+        return {
+          state: {
+            ...state,
+            exhibits: ex,
+            cash: state.cash - 1,
+            workshop: {
+              ...next,
+              shopOffers: workshop.shopOffers!.map((v, i) => (i === a ? null : v)),
+            },
+          },
+        };
+      }
+      if ((mode === 'pin' || mode === 'stake') && workshop)
+        return reject(state, 'Set this on the board before release');
+      if ((id === 'bookmark' || id === 'allIn') && ex.used?.[id])
+        return reject(state, 'Already used this stage');
+      if (!validSetup(state, cab, id, values)) return reject(state, 'That target is unavailable');
+      const choices = { ...ex.choices };
+      if (values.length) choices[id] = [...values];
+      else delete choices[id];
+      ex.choices = choices;
+      if (id === 'safetyPin') {
+        if (state.dropIndex > 0 || encounter(state, cab).covered.includes(state.relics.indexOf(id)))
+          return reject(state, 'Pin before the first drop with an exposed frame');
+        const prior = state.exhibits?.choices?.safetyPin;
+        if (!values.length && !prior) return { state };
+        const from = prior?.[1] ?? a;
+        if (values.length && prior && a !== from)
+          return reject(state, 'Reset your existing pin first');
+        const to = values.length ? b : prior![0]!;
+        if (state.placements.some((p) => p.pegId === to))
+          return reject(state, 'Original socket occupied');
+        if (values.length) choices.safetyPin = [prior?.[0] ?? a, to];
+        return {
+          state: {
+            ...state,
+            exhibits: ex,
+            hazards: state.hazards.map((h) => (h.pegId === from ? { ...h, pegId: to } : h)),
+          },
+        };
+      }
+      return { state: { ...state, exhibits: ex } };
+    }
     case 'bid': {
       const plan = encounter(state, cabinetOf(state));
       if (
@@ -683,6 +846,8 @@ function applyCommand(state: RunState, command: Command): StepResult {
         new Set(state.hazards.map((h) => h.pegId)),
       );
       if (!result) return reject(state, 'That peg or socket has changed');
+      if ([...result.from, ...result.to].some((n) => n === state.exhibits?.pawn))
+        return reject(state, 'Pawned until Closing');
       const memory = state.boardMemory ?? EMPTY_BOARD;
       const pegs = { ...memory.pegs };
       for (const [i, id] of result.from.entries()) {
@@ -810,13 +975,19 @@ function applyCommand(state: RunState, command: Command): StepResult {
         },
       };
     }
+    case 'collectHold':
     case 'buyShopOffer': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
-      const offer = workshop.shopOffers?.[command.index];
+      const hold = state.exhibits?.hold;
+      const collecting = command.type === 'collectHold';
+      if (collecting && (!hold || hold.due !== workshop.nextRound || openPack(workshop)))
+        return reject(state, 'No reservation due');
+      const index = collecting ? (workshop.shopOffers?.length ?? 0) : command.index;
+      const offer = collecting ? hold!.offer : workshop.shopOffers?.[index];
       if (!offer) return reject(state, 'That item is sold');
-      const price = shopOfferPrice(offer, workshop.purchases);
+      const price = collecting ? hold!.price : shopOfferPrice(offer, workshop.purchases);
       if (price > state.cash) return reject(state, 'Not enough cash');
-      const clearOffer = workshop.shopOffers!.map((o, i) => (i === command.index ? null : o));
+      const clearOffer = (workshop.shopOffers ?? []).map((o, i) => (i === index ? null : o));
       if (offer.kind === 'part') {
         return {
           state: {
@@ -829,7 +1000,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
                 part: offer.part,
                 price,
                 ...(offer.stamp ? { stamp: offer.stamp } : {}),
-                shopIndex: command.index,
+                shopIndex: index,
               },
             },
           },
@@ -852,8 +1023,8 @@ function applyCommand(state: RunState, command: Command): StepResult {
               pending: {
                 source: 'stamp',
                 stamp: offer.stamp,
-                index: command.index,
-                shopIndex: command.index,
+                index: index,
+                shopIndex: index,
                 price,
               },
             },
@@ -875,7 +1046,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
           },
         };
       }
-      const relic = orientLedger(offer.relic, command.ledgerAxis);
+      const relic = orientLedger(offer.relic, collecting ? undefined : command.ledgerAxis);
       const blocked = relicPurchaseBlock(state.relics, relic, state.cardStamps);
       if (blocked) return reject(state, blocked);
       return {
@@ -913,6 +1084,14 @@ function applyCommand(state: RunState, command: Command): StepResult {
         state: {
           ...state,
           cash: state.cash + relicSaleValue(id),
+          ...(state.exhibits && {
+            exhibits: {
+              ...state.exhibits,
+              choices: Object.fromEntries(
+                Object.entries(state.exhibits.choices ?? {}).filter(([key]) => key !== id),
+              ),
+            },
+          }),
           relics: state.relics.filter((owned) => owned !== id),
           relicRanks: ranks,
           cardStamps,
@@ -1077,6 +1256,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
       return {
         state: {
           ...state,
+          exhibits: last.exhibits ?? {},
           relicRanks: last.relicRanks ?? {},
           cardStamps: last.cardStamps ?? {},
           discRank: last.discRank ?? 0,
@@ -1109,6 +1289,10 @@ function applyCommand(state: RunState, command: Command): StepResult {
         state: {
           ...state,
           phase: 'aiming',
+          ...(state.exhibits?.hold?.due === workshop.nextRound && {
+            exhibits: withoutHold(state.exhibits),
+            cash: state.cash + Number(holdUnavailable(state)),
+          }),
           round: workshop.nextRound,
           boardMemory: {
             ...(state.boardMemory ?? EMPTY_BOARD),

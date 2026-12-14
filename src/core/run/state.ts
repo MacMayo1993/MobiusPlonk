@@ -1,3 +1,4 @@
+import type { ExhibitState } from './exhibits.ts';
 /**
  * Run state: one serialisable value describing a Contract in progress. Only `step` changes it.
  * docs/architecture.md §4.7.
@@ -86,6 +87,7 @@ export type WorkshopPacks = Partial<Record<PaidPackKind, OpenedPack>>;
 
 /** What undo restores: everything a workshop action can change. */
 export interface WorkshopSnapshot {
+  readonly exhibits?: ExhibitState;
   readonly discRank?: number;
   readonly cardStamps?: CardStamps;
   readonly relicRanks?: Partial<Record<RelicId, number>>;
@@ -160,6 +162,7 @@ export interface BoardMemory {
 export const EMPTY_BOARD: BoardMemory = { pegs: {}, lastSlab: null, lit: [], grounded: false };
 
 export interface RunState {
+  readonly exhibits?: ExhibitState;
   readonly launchTop?: boolean;
   readonly chord?: readonly [number, number];
   readonly house?: HouseMemory;

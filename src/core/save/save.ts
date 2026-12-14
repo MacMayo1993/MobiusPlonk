@@ -1,3 +1,4 @@
+import { isExhibit, EXHIBIT_RULES } from '../content/exhibits.ts';
 import { visitorFor } from '../run/visitors.ts';
 import { validRank } from '../content/upgrades.ts';
 import { migrateLegacyCardRanks } from './cardRanks.ts';
@@ -239,7 +240,78 @@ export function decodeRun(text: string): RunState | null {
     s.stamp !== 'nonEuclidean' &&
     isStamp(s.stamp) &&
     validRank(s.rank);
+  const isDisc = (value: unknown): boolean =>
+    typeof value === 'string' && Object.hasOwn(DISCS, value);
+  const offerOk = (o: unknown): boolean =>
+    o === null ||
+    (isRecord(o) &&
+      ((o.kind === 'part' &&
+        isPart(o.part) &&
+        (o.stamp === undefined || (o.stamp !== 'nonEuclidean' && isStamp(o.stamp)))) ||
+        (o.kind === 'relic' && isRelic(o.relic)) ||
+        (o.kind === 'disc' && isDisc(o.disc)) ||
+        (o.kind === 'stamp' && isStamp(o.stamp))));
+
+  const exhibitOk = (value: unknown) => {
+    if (value === undefined) return true;
+    if (!isRecord(value)) return false;
+    const { pawn, hold, used, trace, choices } = value;
+    const peg = (n: unknown) => isCount(n) && n < pegCount;
+    if (pawn !== undefined && !peg(pawn)) return false;
+    if (
+      hold !== undefined &&
+      (!isRecord(hold) ||
+        !isCount(hold.due) ||
+        !hold.offer ||
+        !offerOk(hold.offer) ||
+        !isCount(hold.price) ||
+        hold.price < 1)
+    )
+      return false;
+    if (
+      used !== undefined &&
+      (!isRecord(used) ||
+        !Object.entries(used).every(
+          ([k, v]) => ['allIn', 'bookmark', 'safetyPin'].includes(k) && v === true,
+        ))
+    )
+      return false;
+    if (
+      choices !== undefined &&
+      (!isRecord(choices) ||
+        !Object.entries(choices).every(
+          ([k, v]) =>
+            isExhibit(k) &&
+            Array.isArray(v) &&
+            v.length <= 2 &&
+            v.every((n) => isCount(n) && Number.isSafeInteger(n)),
+        ))
+    )
+      return false;
+    if (trace === undefined) return true;
+    const hit = (h: unknown) =>
+      isRecord(h) &&
+      peg(h.peg) &&
+      (h.face === 0 || h.face === 1) &&
+      isCount(h.event) &&
+      isCount(h.chip) &&
+      isCount(h.base) &&
+      isCount(h.loss) &&
+      isCount(h.drain);
+    return (
+      isRecord(trace) &&
+      isCount(trace.peak) &&
+      Array.isArray(trace.trail) &&
+      trace.trail.length <= EXHIBIT_RULES.historyLimit &&
+      trace.trail.every(peg) &&
+      ['paint', 'stops', 'refunds', 'prints'].every((key) => {
+        const list = trace[key];
+        return Array.isArray(list) && list.length <= EXHIBIT_RULES.historyLimit && list.every(hit);
+      })
+    );
+  };
   const newFieldsOk = (value: Record<string, unknown>) => {
+    if (!exhibitOk(value.exhibits)) return false;
     if (
       value.loadedDisc != null &&
       (typeof value.loadedDisc !== 'string' || !Object.hasOwn(DISCS, value.loadedDisc))
@@ -399,17 +471,6 @@ export function decodeRun(text: string): RunState | null {
   if (planCount === null) return null;
   if (!inWorkshop) return workshop === null ? fitGallery(run as unknown as RunState) : null;
   if (!isRecord(workshop)) return null;
-  const isDisc = (value: unknown): boolean =>
-    typeof value === 'string' && Object.hasOwn(DISCS, value);
-  const offerOk = (o: unknown): boolean =>
-    o === null ||
-    (isRecord(o) &&
-      ((o.kind === 'part' &&
-        isPart(o.part) &&
-        (o.stamp === undefined || (o.stamp !== 'nonEuclidean' && isStamp(o.stamp)))) ||
-        (o.kind === 'relic' && isRelic(o.relic)) ||
-        (o.kind === 'disc' && isDisc(o.disc)) ||
-        (o.kind === 'stamp' && isStamp(o.stamp))));
   const openedOk = (pack: unknown, cardOk: (id: unknown) => boolean): boolean =>
     pack === undefined ||
     (isRecord(pack) && typeof pack.done === 'boolean' && everyIs(pack.cards, cardOk));

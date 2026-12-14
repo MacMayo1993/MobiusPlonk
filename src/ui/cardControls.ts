@@ -1,3 +1,5 @@
+import { isExhibit } from '../core/index.ts';
+import { exhibitControls } from './exhibitControls.ts';
 import {
   buildPegs,
   chordEndpoints,
@@ -15,6 +17,7 @@ export function cardControls(
   run: RunState,
   apply: (command: Command) => void,
 ): HTMLElement | null {
+  if (isExhibit(id)) return exhibitControls(id, cab, run, apply);
   if (id === 'antipodeLauncher')
     return button(
       run.launchTop ? 'Set base launch to red ↑' : 'Set base launch to blue ↓',

@@ -2,7 +2,7 @@
 
 **Blue falls. Red rises.** Send a chip through either rail and it comes back on the other side, flipped. Build a board that can score in both directions, beat ten rounds of a Contract, then see how far it can go in Endless.
 
-**[Play in your browser](https://macmayo1993.github.io/MobiusPlonk/)** · [All 126 cards](docs/card-index.md) · [Controls](#controls-and-saves) · [Run locally](#development)
+**[Play in your browser](https://macmayo1993.github.io/MobiusPlonk/)** · [All 151 cards](docs/card-index.md) · [Controls](#controls-and-saves) · [Run locally](#development)
 
 <p align="center">
   <img src="docs/screenshots/31-orbit-title.png" width="35%" alt="The spiral circles the playable PLÖNK title over the live cabinet">
@@ -14,9 +14,12 @@
 
 ## What's new
 
-Current rules **0.67.0** · December 12, 2026
+Current rules **0.70.0** · December 13, 2026
 
-- **[Ten new relics](docs/card-index.md#relics)** change your launch, gravity, bounce and opening chip count. Watch the fittings on the aim marker and on each PLONK. Try Kickstart with Spring Rim for a strong first ricochet, or Sidecar with Iron Heart for two chips that gain weight separately. Rail Jet accelerates slow rail exits. Skipping Stone boosts light taps. Hit the middle row with Wishbone to send an opposite-face twin back up the board, then let Redshift strengthen its pull on red.
+- **[25 new relics](docs/card-index.md#relics)** let you aim for a particular catcher, share points between chips, play off a previous path, move hazards and shape the board. Tap a frame between drops to choose targets. Try **Compare → Set up** in the Workshop to see the same release with different settings without spending cash.
+- **Follow a path.** Bookmark starts the lead chip beside a previous contact on its opposite face. Stencil copies a special peg’s base gain onto a plain peg. Bad Press recovers part of a real Rust or Leech loss. Pick a hit on the latest path or use the list in the frame.
+- **Workshop deals.** With The Pawn Shop or Layaway, open **See board → Deals**. A pawned part returns after the next Closing. A reservation costs $1 now and locks the remaining price until the next Workshop. Collect it before leaving. An unusable item returns the deposit.
+- **[Ten motion relics](docs/card-index.md#relics)** change your launch, gravity, bounce and opening chip count. Watch the fittings on the aim marker and on each PLONK. Try Kickstart with Spring Rim for a strong first ricochet, or Sidecar with Iron Heart for two chips that gain weight separately. Rail Jet accelerates slow rail exits. Skipping Stone boosts light taps. Hit the middle row with Wishbone to send an opposite-face twin back up the board, then let Redshift strengthen its pull on red.
 - **[Individual scoring](#how-a-drop-scores).** Each PLONK carries its own score and mult. Open Receipt to see the chips ranked by payout. Five new pegs and Kingmaker let chips interact.
 - **[Plan around penalties](#bosses-and-hazards).** Open **See board** to scout the next level. The quota screen closes before the new penalty lights up.
 
@@ -211,12 +214,12 @@ Tap an owned card to see its conditions and progress. Antipode Launcher lets you
 
 **Receipt** lists direct rewards and shows what happens if each source is removed from the recorded route. **Card activity** shows copies, returns, shared contacts, and conditions that missed. A chip can change a route without earning a separate score. The [card balance results](docs/card-efficacy.md) cover all 95 pegs, relics and Savants.
 
-All **126 cards** are available during the open beta. **Pause → Card Index** shows the collection, prices, rarity filters and planned unlock requirements. Open **Tutorial Book** to try the [Field Guide’s interactive examples](docs/screenshots/38-field-guide.png). Its five chapters cover the basics, card types, combos, Savants and the house rules. Choose a card or hazard to jump to its effect. Pause or replay the example, then choose **Scene** to return to the chapter example. **How to play** is the quick reference.
+All **151 cards** are available during the open beta. **Pause → Card Index** shows the collection, prices, rarity filters and planned unlock requirements. Open **Tutorial Book** to try the [Field Guide’s interactive examples](docs/screenshots/38-field-guide.png). Its five chapters cover the basics, card types, combos, Savants and the house rules. Choose a card or hazard to jump to its effect. Pause or replay the example, then choose **Scene** to return to the chapter example. **How to play** is the quick reference.
 
 | Collection                                          | Count | How it works                                                                                                |
 | --------------------------------------------------- | ----: | ----------------------------------------------------------------------------------------------------------- |
 | [Peg parts](docs/card-index.md#peg-cards)           |    56 | Install on sockets to change a bounce, trigger a neighbor, copy a score or build a bank.                    |
-| [Relics](docs/card-index.md#relics)                 |    47 | Change the launch, motion, score or payout from a gallery frame.                                            |
+| [Relics](docs/card-index.md#relics)                 |    72 | Change the launch, motion, score or payout from a gallery frame.                                            |
 | [Legendary Savants](docs/card-index.md#savants)     |     8 | Share gallery space with relics and change how the board resolves a drop.                                   |
 | [Special PLONKS](docs/card-index.md#special-plonks) |     8 | Load Carbon Copy, Deadeye, Flywheel, Honeycomb, Loaded Die, Split PLONK, Switchback or Washer for one drop. |
 | [Motifs](docs/card-index.md#motifs)                 |     7 | Apply a finish to a socket or card. The card index compares both effects side by side.                      |

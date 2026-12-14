@@ -1,3 +1,4 @@
+import { isExhibit, EXHIBITS, tuningText } from '../core/index.ts';
 import {
   AIM,
   stageOpener,
@@ -56,6 +57,8 @@ export function launchPreview(run: RunState, cab: Cabinet) {
 }
 
 export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: DropResult): string {
+  if (isExhibit(id))
+    return tuningText(id, run.relicRanks?.[id] ?? 0) + ' · Pair with ' + EXHIBITS[id].partner + '.';
   const m = run.boardMemory;
   const n = cab.bins.length;
   const pegs = buildPegs(cab);

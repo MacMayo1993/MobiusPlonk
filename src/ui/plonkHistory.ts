@@ -232,6 +232,7 @@ export function openHistory(
   cab: Cabinet,
   list: readonly Journey[],
   selected: Journey,
+  actions?: (j: Journey, event: number) => { name: string; use: () => void }[],
 ) {
   const body = el('div', 'modal-body journey');
   const choose = el('select', 'journey-picker');
@@ -270,7 +271,9 @@ export function openHistory(
   const pegs = buildPegs(cab);
   let rows: HTMLButtonElement[] = [];
   if (list.length > 1) body.append(choose);
-  body.append(figure, controls, summary, history);
+  const picks = el('div', 'exhibit-options');
+  picks.hidden = true;
+  body.append(figure, controls, summary, picks, history);
 
   const paper = field(cab, []);
   let j = selected;
@@ -281,6 +284,17 @@ export function openHistory(
     frame = 0;
   function seek(i: number) {
     paint(replay.stopTimes[i]!, i);
+    const hit = j.stops[i]?.event;
+    const choices = hit === undefined ? [] : (actions?.(j, hit) ?? []);
+    picks.replaceChildren(
+      ...choices.map((c) =>
+        button(c.name, 'btn', () => {
+          dialog.close();
+          c.use();
+        }),
+      ),
+    );
+    picks.hidden = !choices.length;
     pause();
   }
   function eventRow(stop: Stop, i: number) {
@@ -323,6 +337,7 @@ export function openHistory(
       );
     }
     if (k === current) return;
+    picks.hidden = true;
     rows[current]?.removeAttribute('aria-current');
     current = k;
     const row = rows[k]!;
@@ -386,7 +401,7 @@ export function openHistory(
     const k = Math.max(0, Math.min(j.stops.length - 1, current + delta));
     seek(k);
   });
-  modals.open({
+  const dialog = modals.open({
     title: 'PLONK replay',
     className: 'modal-small leaf-dialog',
     body,

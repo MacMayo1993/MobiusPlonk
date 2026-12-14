@@ -1,3 +1,4 @@
+import { isExhibit, type ExhibitState } from '../core/index.ts';
 import {
   buildPegs,
   discsForDrop,
@@ -287,6 +288,45 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
   let memory = EMPTY_BOARD;
   let backdrop = isSavant(id) ? 9 : 4;
 
+  // Real contact, catcher and split examples for configurable relics.
+  const example: ExhibitState = {};
+  if (isExhibit(id)) {
+    x = pegs[2]!.x + 2;
+    const mark = { peg: 2, face: 1 as const, event: 1, chip: 0, base: 35, loss: 20, drain: 0 };
+    example.trace = {
+      stops: [mark],
+      trail: [2, 3, 9, 10, 15, 16, 22, 23],
+      paint: [mark],
+      prints: [mark],
+      refunds: [mark],
+      peak: 1000,
+    };
+    example.choices = {
+      carousel: [1],
+      calledShot: [2],
+      trapdoor: [2],
+      rubberBand: [2, 3],
+      bookmark: [1],
+      stencil: [1, 2],
+      badPress: [1, 2],
+      allIn: [4],
+      safetyPin: [7, 2],
+      forbiddenFruit: [2],
+      vanishingPoint: [2],
+      binaryStar: [0],
+    };
+    if (['tradingPlaces', 'binaryStar', 'hotPotato', 'quantumEntanglement'].includes(id)) discs = 2;
+    if (id === 'safetyPin' || id === 'forbiddenFruit') hazards.set(2, 'rustPeg');
+    if (id === 'windingNumber' || id === 'kleinBottle') {
+      x = chuteX(STARTER_CABINET, 0);
+      placements.set(pegAt(1, 0), 'seamMagnet');
+    }
+    if (id === 'supernova') {
+      for (const p of pegs) placements.set(p.id, p.row % 2 ? 'furnace' : 'ballast');
+    }
+    if (id === 'rubberBand') x = (pegs[2]!.x + pegs[3]!.x) / 2;
+    if (id === 'antipodalTwins') placements.set(pegs.length - 3, 'mint');
+  }
   const stage = { ...startContract(11), relics, dropsLeft: 1 };
   if (id === 'twinHopper') discs = discsForDrop(stage);
   if (id === 'rowLedger' || id === 'columnLedger') {
@@ -393,11 +433,14 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
       discs,
       crit,
       memory,
+      ...(isExhibit(id) && { exhibits: example, wallet: 4 }),
       lastDrop: id === 'twinHopper',
       ...(id === 'savantGalton' ? { galtonRound: { centerChips: 3, pointsToClear: 500 } } : {}),
       roundsCleared: DEMO_ROUNDS_CLEARED,
     },
     (r) =>
+      id === 'layaway' ||
+      id === 'pawnShop' ||
       (isMotionRelic(id) && !['railJet', 'skippingStone', 'redshift', 'velvetRim'].includes(id)) ||
       (id === 'groundingStrap' && r.tracks.some((t) => t.groundedAt !== undefined)) ||
       (id === 'twinHopper' && r.tracks.length === 2) ||
@@ -420,6 +463,10 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
   );
 
   let subtitle: string = def.summary;
+  if (id === 'pawnShop')
+    subtitle += ' Workshop example · pawn a $3 advance, then your socket plays as plain.';
+  if (id === 'layaway')
+    subtitle += ' Workshop example · reserve a $7 card now for $1 and pay $6 next time.';
   if (id === 'extraToken')
     subtitle +=
       ' Opening stage · ' + dropsForRound([], 1) + ' → ' + dropsForRound(relics, 1) + ' drops.';
