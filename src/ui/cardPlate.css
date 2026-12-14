@@ -1,0 +1,648 @@
+/* =================================================================================================
+   Plate finishes (design log 2026-12-14). Every card plate, in the Shoppe, the pack reveal, the
+   detail sheet and the gallery's Avante frames, is struck in its rarity's metal:
+
+     Common     pewter-brass, letterpress paper, no light of its own
+     Uncommon   verdigris bronze, compass arcs drawn behind the figure, a satin glint
+     Rare       sapphire silver, azure rays, a cool holographic film and a starred gem
+     Epic       amethyst and gilt, violet rays, a rainbow film and glitter
+     Legendary  gold leaf, golden rays, a prismatic film, glitter and a slow halo
+
+   The Byrne type colour (Peg red, Relic blue, PLONK yellow, Motif paper) still prints the name
+   ribbon and the inner rule, so what a card is reads before how rare it is. Everything that moves
+   is a transform or an opacity on its own layer, and all of it stops under reduced motion.
+   ================================================================================================= */
+
+/* ---- Rarity metals --------------------------------------------------------------------------- */
+.card.is-plate,
+.vitrine-frame,
+.pack-card {
+  --m-hi: #fbf1d4;
+  --m-mid: #b99d68;
+  --m-lo: #6c5333;
+  --m-ink: #2b2117;
+  --aura: transparent;
+  --aura-r: 0px;
+  --frame-w: 2px;
+  --holo-o: 0;
+  --burst: linear-gradient(transparent, transparent);
+  --enamel: #334659;
+  --highlight: #fff3be;
+}
+:is(.card.is-plate, .vitrine-frame).rarity-uncommon,
+.pack-card.is-uncommon {
+  --m-hi: #e9fff2;
+  --m-mid: #6db48e;
+  --m-lo: #22573d;
+  --m-ink: #0f2c1f;
+  --aura: rgb(52 168 103 / 0.38);
+  --aura-r: 7px;
+  --frame-w: 2.5px;
+  --burst: repeating-radial-gradient(
+    circle at 50% 112%,
+    transparent 0 9px,
+    rgb(36 116 74 / 0.11) 9px 10px
+  );
+  --enamel: #12544b;
+  --highlight: #effff5;
+}
+:is(.card.is-plate, .vitrine-frame).rarity-rare,
+.pack-card.is-rare {
+  --m-hi: #ffffff;
+  --m-mid: #a9c6e6;
+  --m-lo: #2b5f96;
+  --m-ink: #11304f;
+  --aura: rgb(70 150 235 / 0.5);
+  --aura-r: 10px;
+  --frame-w: 3px;
+  --holo-o: 0.2;
+  --holo-bands: #bfe6ff 0%, #ffffff 7%, #9fd2ff 14%, #d9f2ff 21%, #a8c4ff 28%, #bfe6ff 35%;
+  --burst: repeating-conic-gradient(
+    from -90deg at 50% 66%,
+    rgb(52 120 205 / 0.15) 0deg 5deg,
+    transparent 5deg 15deg
+  );
+  --enamel: #154b80;
+  --highlight: #f2f9ff;
+}
+:is(.card.is-plate, .vitrine-frame).rarity-epic,
+.pack-card.is-epic {
+  --m-hi: #fff0ff;
+  --m-mid: #bb92ea;
+  --m-lo: #5b2f8c;
+  --m-ink: #2c1247;
+  --aura: rgb(170 110 240 / 0.6);
+  --aura-r: 13px;
+  --frame-w: 3px;
+  --holo-o: 0.32;
+  --holo-bands: #ffb3d1 0%, #ffe7a3 7%, #b6ffd6 14%, #a9e4ff 21%, #d4b5ff 28%, #ffb3d1 35%;
+  --burst: repeating-conic-gradient(
+    from -90deg at 50% 66%,
+    rgb(150 90 225 / 0.17) 0deg 5deg,
+    transparent 5deg 12deg
+  );
+  --enamel: #563278;
+  --highlight: #fff2ff;
+}
+:is(.card.is-plate, .vitrine-frame).rarity-legendary,
+.pack-card.is-legendary {
+  --m-hi: #fffbe0;
+  --m-mid: #f0c255;
+  --m-lo: #9a6512;
+  --m-ink: #4a2e05;
+  --aura: rgb(255 200 70 / 0.78);
+  --aura-r: 16px;
+  --frame-w: 3.5px;
+  --holo-o: 0.3;
+  --holo-bands: #ffe08a 0%, #fff7da 7%, #ffc4dd 14%, #c6f0ff 21%, #ffe08a 28%, #ffd06a 35%;
+  --burst: repeating-conic-gradient(
+    from -90deg at 50% 66%,
+    rgb(224 160 40 / 0.28) 0deg 6deg,
+    transparent 6deg 12deg
+  );
+  --enamel: #7a3e12;
+  --highlight: #fffbe0;
+}
+.card.is-plate,
+.vitrine-frame,
+.pack-card {
+  /* Struck metal: two bright ridges and two dark valleys, lit from the upper left. */
+  --plate-metal: linear-gradient(
+    135deg,
+    var(--m-hi) 0%,
+    var(--m-mid) 16%,
+    var(--m-lo) 34%,
+    var(--m-mid) 46%,
+    var(--m-hi) 56%,
+    var(--m-mid) 70%,
+    var(--m-lo) 88%,
+    var(--m-mid) 100%
+  );
+  /* Byrne's construction, printed faintly behind the figure: a circle and its triangle. */
+  --plate-watermark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='none' stroke='%231f1b17' stroke-width='.8'%3E%3Ccircle cx='50' cy='52' r='38' stroke-opacity='.07'/%3E%3Cpath d='M50 14 83 71H17Z' stroke-opacity='.06'/%3E%3Cpath d='M12 52h76M50 14v76' stroke-opacity='.04' stroke-dasharray='2 3'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* The gallery and the Workshop both size the plate to its frame. */
+.gallery-plate > .card {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+/* The tile behind a Shoppe plate is only a hit box now; the plate carries its own frame. */
+.shop-leaf .leaf-frame.leaf-frame {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* ---- Shoppe, pack reveal and detail sheet: a printed card in a struck frame ------------------- */
+:where(:not(.vitrine-frame)) > .card.is-plate > .card-front.card-front {
+  isolation: isolate;
+  border: var(--frame-w) solid transparent !important;
+  border-radius: 7px;
+  background:
+    var(--card-sheen) padding-box,
+    var(--plate-watermark) 50% 64% / 96% auto no-repeat padding-box,
+    var(--card-grain-light) 0 0 / 120px 120px padding-box,
+    linear-gradient(var(--byrne-paper), var(--byrne-paper)) padding-box,
+    var(--plate-metal) border-box !important;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 252 240 / 0.75),
+    inset 0 0 0 2px var(--byrne-paper),
+    inset 0 0 0 3px var(--type-fill, var(--byrne-black)),
+    inset 0 0 0 4px rgb(255 252 240 / 0.55),
+    0 0 0 1px var(--m-ink),
+    0 2px 0 rgb(31 27 23 / 0.42),
+    0 6px 12px -3px rgb(31 27 23 / 0.32),
+    0 0 var(--aura-r) var(--aura) !important;
+}
+.card.is-plate.rarity-common > .card-front.card-front {
+  border-width: 1.5px !important;
+}
+
+/* Name ribbon: the type colour, notched at both ends, with gilt edges from Rare up. */
+:where(:not(.vitrine-frame)) > .card.is-plate .card-name.card-name {
+  position: relative;
+  z-index: 2;
+  margin-inline: -2px;
+  padding: 2px 10%;
+  border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, 94.5% 50%, 100% 100%, 0 100%, 5.5% 50%);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0) 46%, rgb(0 0 0 / 0.22)),
+    var(--card-grain) 0 0 / 120px 120px,
+    var(--type-fill, var(--byrne-paper)) !important;
+  box-shadow:
+    inset 0 1.5px 0 var(--ribbon-hi, rgb(255 255 255 / 0.38)),
+    inset 0 -1.5px 0 var(--ribbon-lo, rgb(0 0 0 / 0.3)) !important;
+  text-shadow:
+    0 -1px 0 rgb(0 0 0 / 0.24),
+    0 1px 0 rgb(255 255 255 / 0.2) !important;
+  letter-spacing: 0.04em;
+}
+.card.is-plate:is(.rarity-rare, .rarity-epic, .rarity-legendary) .card-name.card-name {
+  --ribbon-hi: var(--m-hi);
+  --ribbon-lo: var(--m-lo);
+}
+.card.is-plate.rarity-legendary:not(.card-savant) .card-name.card-name {
+  color: #1f1406 !important;
+  background:
+    linear-gradient(180deg, #fff6cf 0%, #f0c255 48%, #b98019 100%),
+    var(--card-grain) 0 0 / 120px 120px !important;
+}
+
+/* The arch: a gilt fillet, a keystone at the crown, and the rarity's rays behind the figure. */
+:where(:not(.vitrine-frame)) > .card.is-plate .item-stage.item-stage {
+  border: 1px solid var(--m-lo) !important;
+  background:
+    radial-gradient(ellipse 60% 46% at 50% 47%, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0) 72%),
+    var(--burst),
+    radial-gradient(ellipse 120% 70% at 50% 104%, rgb(120 88 44 / 0.2), transparent 62%),
+    var(--card-grain-light) 0 0 / 120px 120px,
+    linear-gradient(180deg, #fbf6e8, #e9ddc1) !important;
+  box-shadow:
+    inset 0 4px 9px rgb(46 33 16 / 0.24),
+    inset 0 -1px 0 rgb(255 253 244 / 0.9),
+    inset 0 0 0 2px rgb(255 251 238 / 0.85),
+    inset 0 0 0 3px var(--m-mid),
+    0 1px 0 rgb(255 252 240 / 0.8),
+    0 0 calc(var(--aura-r) * 0.7) var(--aura) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.card.is-plate .item-stage::before {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  top: -5px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  translate: -50% 0;
+  rotate: 45deg;
+  pointer-events: none;
+  background: linear-gradient(135deg, var(--m-hi), var(--m-mid) 48%, var(--m-lo));
+  box-shadow:
+    0 0 0 1px var(--m-ink),
+    inset 1px 1px 0 rgb(255 255 255 / 0.6);
+}
+:where(:not(.vitrine-frame)) > .card.is-plate:not(.has-edition) .item-art.item-art {
+  filter: drop-shadow(0 3px 2px rgb(40 26 10 / 0.34))
+    drop-shadow(0 0 calc(var(--aura-r) * 0.45) var(--aura));
+}
+
+/* Glitter over the whole plate (Epic and Legendary): tiny points that come and go. */
+:is(.card.is-plate, .pack-card) .plate-glitter {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  display: none;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 0.95) 0 0.6px, transparent 1.3px) 0 0 / 11px 13px,
+    radial-gradient(circle, rgb(255 248 220 / 0.85) 0 0.5px, transparent 1.2px) 5px 7px / 17px 11px,
+    radial-gradient(circle, rgb(255 255 255 / 0.9) 0 0.7px, transparent 1.4px) 3px 2px / 23px 19px;
+  opacity: 0.35;
+}
+.card.is-plate:is(.rarity-epic, .rarity-legendary) .plate-glitter,
+.pack-card:is(.is-epic, .is-legendary) .plate-glitter {
+  display: block;
+}
+
+/* The holographic film (Rare and up): pastel bands laid over the plate, multiplied into the paper,
+   so they tint the stock without washing out the ink. They drift, and follow the light. */
+:is(.card.is-plate, .pack-card) .plate-holo {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: none;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  opacity: var(--holo-o);
+}
+.card.is-plate:is(.rarity-rare, .rarity-epic, .rarity-legendary) .plate-holo,
+.pack-card:is(.is-rare, .is-epic, .is-legendary) .plate-holo {
+  display: block;
+}
+:is(.card.is-plate, .pack-card) .plate-holo::before {
+  content: '';
+  position: absolute;
+  inset: -60% -40%;
+  background: repeating-linear-gradient(118deg, var(--holo-bands, transparent 0%, transparent 1%));
+  transform: translate3d(-8%, -6%, 0);
+}
+.card.is-plate > .card-front.in-light .plate-holo::before {
+  transform: translate3d(
+    calc((var(--foil-x, 50%) - 50%) * 0.5),
+    calc((var(--foil-y, 50%) - 50%) * 0.35),
+    0
+  );
+}
+
+/* Faceted rarity gems: four cut faces lit from the upper left, and a star on Rare and up. */
+.leaf-gem,
+.card.is-plate .card-rarity {
+  background:
+    radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.9) 0 10%, transparent 28%),
+    conic-gradient(
+      color-mix(in srgb, var(--gem, var(--gem-common)) 55%, white) 0 25%,
+      var(--gem, var(--gem-common)) 0 50%,
+      color-mix(in srgb, var(--gem, var(--gem-common)) 55%, black) 0 75%,
+      color-mix(in srgb, var(--gem, var(--gem-common)) 78%, white) 0
+    ) !important;
+}
+.leaf-offer > .leaf-gem {
+  font-size: clamp(10px, 3cqw, 15px);
+  box-shadow:
+    0 0 0 1px var(--byrne-black),
+    0 0 0 2px rgb(255 252 240 / 0.8),
+    0 1px 2px 1.5px rgb(31 27 23 / 0.35);
+}
+.leaf-offer:is(.rarity-rare, .rarity-epic, .rarity-legendary) > .leaf-gem::after {
+  content: '';
+  position: absolute;
+  inset: -90%;
+  rotate: -45deg;
+  pointer-events: none;
+  background:
+    linear-gradient(transparent 46%, rgb(255 255 255 / 0.95) 50%, transparent 54%),
+    linear-gradient(90deg, transparent 46%, rgb(255 255 255 / 0.95) 50%, transparent 54%);
+  -webkit-mask: radial-gradient(circle, #000 18%, transparent 62%);
+  mask: radial-gradient(circle, #000 18%, transparent 62%);
+  opacity: 0.85;
+}
+
+/* A slow halo behind a Legendary plate. */
+.card.is-plate.rarity-legendary::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -2px;
+  border-radius: 9px;
+  pointer-events: none;
+  box-shadow:
+    0 0 14px 2px rgb(255 206 78 / 0.7),
+    0 0 30px 4px rgb(255 224 128 / 0.35);
+  opacity: 0.55;
+}
+.vitrine-frame .card.is-plate.rarity-legendary::after {
+  border-radius: 8cqw;
+}
+
+/* Glints: a sweep of light across the plate, quicker the rarer the card. */
+:where(:not(.vitrine-frame)) > .card.is-plate .card-front::before {
+  background: linear-gradient(
+    112deg,
+    transparent 32%,
+    rgb(255 255 255 / 0.18) 42%,
+    rgb(255 255 250 / 0.7) 49%,
+    rgb(255 255 255 / 0.18) 56%,
+    transparent 66%
+  );
+}
+.card.is-plate.rarity-uncommon > .card-front::before {
+  opacity: 0.6;
+}
+.card.is-plate.rarity-rare > .card-front::before {
+  opacity: 0.85;
+}
+.card.is-plate:is(.rarity-epic, .rarity-legendary) > .card-front::before {
+  opacity: 1;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgb(255 190 230 / 0.3) 36%,
+    rgb(255 255 250 / 0.9) 47%,
+    rgb(170 230 255 / 0.5) 53%,
+    rgb(255 220 130 / 0.4) 59%,
+    transparent 72%
+  );
+}
+
+/* ---- The gallery's Avante frames: a struck metal plate with a cloisonné name ----------------- */
+.vitrine-frame .card-gloss {
+  display: none;
+}
+.vitrine-frame .card.is-plate .card-front {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: min(31cqw, 19px) minmax(0, 1fr);
+  gap: 3cqw;
+  padding: 3.4cqw;
+  border: 1px solid var(--m-ink);
+  border-radius: 8cqw;
+  background:
+    radial-gradient(ellipse 90% 45% at 28% 0%, rgb(255 255 255 / 0.55), transparent 70%),
+    var(--plate-metal);
+  box-shadow:
+    inset 0 1px 0 var(--m-hi),
+    inset 0 -1px 0 var(--m-lo),
+    inset 0 0 0 1.5px rgb(0 0 0 / 0.2),
+    inset 0 0 0 2.5px color-mix(in srgb, var(--m-hi) 55%, transparent),
+    0 1px 2px #090e17,
+    0 3px 6px rgb(4 8 16 / 0.5),
+    0 0 var(--aura-r) var(--aura);
+  backdrop-filter: none;
+}
+.vitrine-frame .card.is-plate .card-front .card-name {
+  background:
+    linear-gradient(#ffffff38, transparent 48%, #04071660),
+    radial-gradient(ellipse 70% 60% at 30% 20%, rgb(255 255 255 / 0.22), transparent 70%),
+    var(--enamel);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--m-hi) 70%, var(--m-mid)),
+    inset 0 0 0 2px #160d1388,
+    0 1px 0 #fff8cb99;
+}
+.vitrine-frame .card.is-plate .item-stage {
+  border-color: var(--m-lo);
+  background:
+    radial-gradient(ellipse at 50% 55%, #fffced 5%, transparent 74%),
+    var(--burst),
+    var(--card-grain-light) 0 0 / 120px 120px,
+    #e8d9b4;
+  box-shadow:
+    inset 0 3cqw 7cqw #29160478,
+    inset 0 -1px 0 #fffef4,
+    inset 0 0 0 1.5px color-mix(in srgb, var(--m-mid) 70%, transparent),
+    0 1px 0 #ffefb5;
+}
+.vitrine-frame .card.is-plate .item-stage::before {
+  top: -4cqw;
+  width: 11cqw;
+  height: 11cqw;
+}
+.vitrine-frame .card.is-plate .card-rarity {
+  box-shadow:
+    0 0 0 1px var(--m-ink),
+    0 0 0 2px var(--highlight),
+    1px 1px 2px #160a04a6;
+}
+.vitrine-frame .card.is-plate .plate-holo {
+  mix-blend-mode: soft-light;
+  opacity: calc(var(--holo-o) * 2.2);
+}
+.vitrine-frame .card.is-plate .card-front::after {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  inset: -12% -30%;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-125%) skewX(-16deg);
+  background: linear-gradient(
+    112deg,
+    transparent 30%,
+    rgb(255 255 255 / 0.25) 42%,
+    rgb(255 255 250 / 0.85) 50%,
+    transparent 66%
+  );
+}
+.vitrine-frame.rarity-uncommon .card.is-plate .card-front::after {
+  opacity: 0.6;
+}
+.vitrine-frame.rarity-rare .card.is-plate .card-front::after {
+  opacity: 0.85;
+}
+.vitrine-frame:is(.rarity-epic, .rarity-legendary) .card.is-plate .card-front::after {
+  opacity: 1;
+  background: linear-gradient(
+    112deg,
+    transparent 22%,
+    rgb(255 200 235 / 0.36) 36%,
+    rgb(255 254 240 / 0.95) 46%,
+    rgb(168 232 255 / 0.55) 53%,
+    rgb(255 214 120 / 0.45) 59%,
+    transparent 74%
+  );
+}
+
+/* ---- The Mint Shoppe's Peg Pack: the same struck frame round a printed card ------------------ */
+.mint-shop-folio .pack-card[class] {
+  isolation: isolate;
+  border: var(--frame-w) solid transparent;
+  border-radius: 9px;
+  background:
+    radial-gradient(
+        circle 140px at var(--mx, 50%) var(--my, 35%),
+        rgb(255 252 240 / 0.5),
+        transparent 70%
+      )
+      padding-box,
+    var(--card-sheen) padding-box,
+    var(--card-grain-light) 0 0 / 120px 120px padding-box,
+    linear-gradient(var(--byrne-paper), var(--byrne-paper)) padding-box,
+    var(--plate-metal) border-box !important;
+  box-shadow:
+    inset 0 6px 0 var(--byrne-red),
+    inset 0 7px 0 rgb(31 27 23 / 0.3),
+    inset 0 0 0 1px rgb(255 252 240 / 0.7),
+    0 0 0 1px var(--m-ink),
+    0 3px 0 rgb(60 44 26 / 0.25),
+    0 8px 16px -6px rgb(31 27 23 / 0.35),
+    0 0 var(--aura-r) var(--aura);
+}
+.mint-shop-folio .pack-card.is-common {
+  --frame-w: 1.5px;
+}
+/* The button is ink, not print: it sits above the film and glitter. */
+.mint-shop-folio .pack-card-pick {
+  position: relative;
+  z-index: 7;
+}
+.mint-shop-folio .pack-card-art {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--m-lo);
+  background:
+    radial-gradient(ellipse 62% 48% at 50% 48%, rgb(255 255 255 / 0.9), transparent 72%),
+    var(--burst), linear-gradient(180deg, #fbf6e8, #e9ddc1);
+  box-shadow:
+    inset 0 3px 7px rgb(46 33 16 / 0.24),
+    inset 0 0 0 2px rgb(255 251 238 / 0.85),
+    inset 0 0 0 3px var(--m-mid),
+    0 0 calc(var(--aura-r) * 0.6) var(--aura);
+}
+.mint-shop-folio .pack-card-art::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  translate: -50% 0;
+  rotate: 45deg;
+  background: linear-gradient(135deg, var(--m-hi), var(--m-mid) 48%, var(--m-lo));
+  box-shadow: 0 0 0 1px var(--m-ink);
+}
+.mint-shop-folio .pack-rarity[class] {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.28), transparent 50%, rgb(0 0 0 / 0.2)),
+    var(--gem, var(--gem-common));
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.25),
+    0 0 0 1px var(--m-ink);
+}
+.mint-shop-folio .pack-rarity.is-uncommon {
+  --gem: var(--gem-uncommon);
+}
+.mint-shop-folio .pack-rarity.is-rare {
+  --gem: var(--gem-rare);
+}
+.mint-shop-folio .pack-rarity.is-epic {
+  --gem: var(--gem-epic);
+}
+
+/* ---- Motion (off under reduced motion) ------------------------------------------------------- */
+@keyframes plate-holo-drift {
+  from {
+    transform: translate3d(-10%, -8%, 0);
+  }
+  to {
+    transform: translate3d(10%, 7%, 0);
+  }
+}
+@keyframes plate-glitter {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes plate-halo {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+@keyframes gem-star {
+  0%,
+  70%,
+  100% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  82% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced'])
+    :is(.card.is-plate > .card-front:not(.in-light), .pack-card:not(.is-tilting))
+    .plate-holo::before {
+    animation: plate-holo-drift 7s ease-in-out infinite alternate;
+  }
+  :root:not([data-motion='reduced']) :is(.card.is-plate, .pack-card) .plate-glitter {
+    animation: plate-glitter 1.9s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced']) .card.is-plate.rarity-legendary::after {
+    animation: plate-halo 2.8s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced'])
+    .leaf-offer:is(.rarity-rare, .rarity-epic, .rarity-legendary)
+    > .leaf-gem::after {
+    animation: gem-star 3.4s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced'])
+    :where(:not(.vitrine-frame))
+    > .card.is-plate.rarity-uncommon
+    > .card-front::before {
+    animation: leaf-glint 5.6s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced'])
+    :where(:not(.vitrine-frame))
+    > .card.is-plate.rarity-rare
+    > .card-front::before {
+    animation: leaf-glint 4.1s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced'])
+    :where(:not(.vitrine-frame))
+    > .card.is-plate.rarity-epic
+    > .card-front::before {
+    animation: leaf-glint 3.2s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced'])
+    :where(:not(.vitrine-frame))
+    > .card.is-plate.rarity-legendary
+    > .card-front::before {
+    animation: leaf-glint 2.5s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced']) .leaf-offer:nth-child(3n + 2) .card-front::before,
+  :root:not([data-motion='reduced']) .leaf-offer:nth-child(3n + 2) .plate-holo::before {
+    animation-delay: -0.6s;
+  }
+  :root:not([data-motion='reduced']) .leaf-offer:nth-child(3n) .card-front::before,
+  :root:not([data-motion='reduced']) .leaf-offer:nth-child(3n) .plate-holo::before {
+    animation-delay: -1.2s;
+  }
+  :root:not([data-motion='reduced'])
+    .vitrine-frame.rarity-uncommon
+    .card.is-plate
+    .card-front::after {
+    animation: leaf-glint 5.8s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced']) .vitrine-frame.rarity-rare .card.is-plate .card-front::after {
+    animation: leaf-glint 4.2s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced']) .vitrine-frame.rarity-epic .card.is-plate .card-front::after {
+    animation: leaf-glint 3.3s ease-in-out infinite;
+  }
+  :root:not([data-motion='reduced'])
+    .vitrine-frame.rarity-legendary
+    .card.is-plate
+    .card-front::after {
+    animation: leaf-glint 2.6s ease-in-out infinite;
+  }
+}

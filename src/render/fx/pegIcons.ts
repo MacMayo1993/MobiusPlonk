@@ -6,6 +6,13 @@ import type { HazardId, PartId } from '../../core/index.ts';
 export type PegIconId = PartId | HazardId;
 
 /**
+ * How a medallion's glass dome catches the light: a part's rarity (0 Common … 3 Epic), 4 for a
+ * part at PLONK rank, and −1 for a hazard. Rarity never changes the die, which says what the part
+ * does; it only adds sheen, a star, foil or glitter on top.
+ */
+export type PegTier = -1 | 0 | 1 | 2 | 3 | 4;
+
+/**
  * Single-draw-call GPU instanced horological icon medallions mounted atop every upgraded peg and
  * hazard crown. Renders all parts and hazards into a 10×10 procedural CanvasTexture atlas
  * (128×128 px per vector emblem) with recessed dark backing + luminous ivory engraving so every
@@ -22,7 +29,7 @@ export interface PegIcons {
     scale: number,
     spinRad?: number,
     squash?: THREE.Matrix4,
-    lustre?: boolean,
+    tier?: PegTier,
     rank?: number,
     stroke?: number,
   ): void;
@@ -1235,6 +1242,59 @@ const DIES: Record<PegFinish | 'obsidian', [string, string, string]> = {
   obsidian: ['#57465d', '#231b29', '#090811'],
 };
 
+/** Radius of the enamel die in the −64..64 cell space before the atlas scale. */
+const DIE = 46;
+
+/**
+ * Engine-turned guilloché, cut into each die under the enamel the way a watch dial is: waves for
+ * enamel, a sunburst for gold, hobnails for steel, rings round the facets of ruby and crystal,
+ * and a dull magma swirl for hazards. Faint, so the pictogram stays the first read.
+ */
+function engrave(c: CanvasRenderingContext2D, finish: PegFinish | 'obsidian'): void {
+  c.save();
+  c.lineWidth = 0.9;
+  if (finish === 'enamel') {
+    for (let band = 8; band < DIE; band += 3.2) {
+      c.beginPath();
+      for (let step = 0; step <= 96; step++) {
+        const a = (step / 96) * Math.PI * 2;
+        const r = band + 1.4 * Math.sin(a * 12 + band * 0.35);
+        if (step) c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        else c.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      c.strokeStyle = band % 2 < 1 ? '#ffffff1f' : '#00112a33';
+      c.stroke();
+    }
+  } else if (finish === 'gold') {
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 72) * Math.PI * 2;
+      c.strokeStyle = i % 2 ? '#fff3c033' : '#5a2c0633';
+      line(c, Math.cos(a) * 9, Math.sin(a) * 9, Math.cos(a) * DIE, Math.sin(a) * DIE);
+    }
+  } else if (finish === 'steel') {
+    // Clous de Paris: a grid of tiny pyramids, lit on one side and shaded on the other.
+    for (let k = -DIE * 2; k <= DIE * 2; k += 7) {
+      c.strokeStyle = '#ffffff24';
+      line(c, k - DIE, -DIE, k + DIE, DIE);
+      c.strokeStyle = '#00000038';
+      line(c, k + DIE, -DIE, k - DIE, DIE);
+    }
+  } else if (finish === 'obsidian') {
+    for (let band = 6; band < DIE; band += 5) {
+      c.beginPath();
+      c.arc(0, 0, band, band * 0.2, band * 0.2 + Math.PI * 1.4);
+      c.strokeStyle = '#ff5a3c1c';
+      c.stroke();
+    }
+  } else {
+    for (let band = 10; band < DIE; band += 4) {
+      c.strokeStyle = '#ffffff16';
+      ring(c, 0, 0, band);
+    }
+  }
+  c.restore();
+}
+
 function drawSetting(c: CanvasRenderingContext2D, id: PegIconId) {
   const finish = id in PEG_FINISH ? PEG_FINISH[id as PartId] : 'obsidian';
   const [light, body, shade] = DIES[finish];
@@ -1245,8 +1305,9 @@ function drawSetting(c: CanvasRenderingContext2D, id: PegIconId) {
   surface.addColorStop(1, light);
   c.save();
   c.fillStyle = surface;
-  dot(c, 0, 0, 46);
+  dot(c, 0, 0, DIE);
   c.clip();
+  engrave(c, finish);
   if (finish === 'ruby' || finish === 'crystal') {
     for (let i = 0; i < 10; i++) {
       c.rotate(Math.PI / 5);
@@ -1286,12 +1347,123 @@ function drawSetting(c: CanvasRenderingContext2D, id: PegIconId) {
       c.stroke();
     }
   }
+  c.restore();
+  c.save();
+  // The die sits in a recess: a soft shadow under the upper lip, then a polished bevel that is
+  // bright where the key light (upper left) strikes it and dark on the far side.
+  const recess = c.createRadialGradient(4, 8, DIE * 0.62, 0, 0, DIE);
+  recess.addColorStop(0, '#00000000');
+  recess.addColorStop(1, '#0000005c');
+  c.fillStyle = recess;
+  dot(c, 0, 0, DIE);
+  const bevel = c.createLinearGradient(-DIE, -DIE, DIE, DIE);
+  bevel.addColorStop(0, '#fffbe8');
+  bevel.addColorStop(0.35, light);
+  bevel.addColorStop(0.62, shade);
+  bevel.addColorStop(1, '#00000099');
+  c.lineWidth = 3.2;
+  c.strokeStyle = bevel;
+  ring(c, 0, 0, DIE - 1.6);
+  c.lineWidth = 1;
+  c.strokeStyle = '#0000006b';
+  ring(c, 0, 0, DIE - 4.4);
   c.beginPath();
-  c.arc(0, 0, 42, -2.8, -1.26);
-  c.lineWidth = 3;
-  c.strokeStyle = '#fffcdfc4';
+  c.arc(0, 0, 41, -2.8, -1.26);
+  c.lineWidth = 2.4;
+  c.strokeStyle = '#fffcdfb0';
   c.stroke();
   c.restore();
+}
+
+/** Scratch layers for the embossed engraving: reused, so the atlas allocates three canvases. */
+let layers: [CanvasRenderingContext2D, CanvasRenderingContext2D, CanvasRenderingContext2D] | null =
+  null;
+function scratch(): typeof layers {
+  if (layers) return layers;
+  const make = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = CELL;
+    return canvas.getContext('2d');
+  };
+  const ink = make();
+  const shade = make();
+  const edge = make();
+  if (!ink || !shade || !edge) return null;
+  return (layers = [ink, shade, edge]);
+}
+
+/**
+ * Stamp the pictogram as raised enamel: a cast shadow, a body lit from above, a bright lip along
+ * every upper edge and a dark one along every lower edge. All four come from one drawing of the
+ * mark, so every one of the 64 pictograms gets the same relief without per-icon artwork.
+ */
+function stampInk(
+  ctx: CanvasRenderingContext2D,
+  id: PegIconId,
+  scale: number,
+  travel: number,
+): void {
+  const found = scratch();
+  if (!found) {
+    // No offscreen canvas: the flat engraving with a drop shadow, as before.
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 2;
+    DRAWERS[id](ctx, travel);
+    return;
+  }
+  const [ink, shade, edge] = found;
+  const half = CELL / 2;
+  ink.setTransform(1, 0, 0, 1, 0, 0);
+  ink.clearRect(0, 0, CELL, CELL);
+  ink.save();
+  ink.translate(half, half);
+  ink.scale(scale, scale);
+  ink.lineCap = 'round';
+  ink.lineJoin = 'round';
+  ink.lineWidth = 8.5;
+  ink.strokeStyle = IVORY;
+  ink.fillStyle = IVORY;
+  DRAWERS[id](ink, travel);
+  ink.restore();
+  const art = ink.canvas;
+
+  // Body lit from the top: brighter at the top of each stroke, warmer and darker at the foot.
+  shade.globalCompositeOperation = 'source-over';
+  shade.clearRect(0, 0, CELL, CELL);
+  shade.drawImage(art, 0, 0);
+  shade.globalCompositeOperation = 'source-atop';
+  const light = shade.createLinearGradient(0, half - 44 * scale, 0, half + 44 * scale);
+  light.addColorStop(0, 'rgba(255, 255, 255, 0.3)');
+  light.addColorStop(0.45, 'rgba(255, 255, 255, 0)');
+  light.addColorStop(1, 'rgba(40, 18, 0, 0.32)');
+  shade.fillStyle = light;
+  shade.fillRect(0, 0, CELL, CELL);
+
+  const lip = (dy: number, colour: string, alpha: number) => {
+    edge.globalCompositeOperation = 'source-over';
+    edge.clearRect(0, 0, CELL, CELL);
+    edge.drawImage(art, 0, 0);
+    edge.globalCompositeOperation = 'destination-out';
+    edge.drawImage(art, 0, dy);
+    edge.globalCompositeOperation = 'source-in';
+    edge.fillStyle = colour;
+    edge.fillRect(0, 0, CELL, CELL);
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(edge.canvas, -half, -half);
+    ctx.globalAlpha = 1;
+  };
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+  ctx.shadowBlur = 5 * scale;
+  ctx.shadowOffsetY = 2.6 * scale;
+  ctx.drawImage(art, -half, -half);
+  ctx.restore();
+  ctx.drawImage(shade.canvas, -half, -half);
+  const d = Math.max(1, 1.7 * scale);
+  lip(d, '#ffffff', 0.62);
+  lip(-d, '#1a0d00', 0.4);
 }
 
 function drawIcon(
@@ -1307,17 +1479,11 @@ function drawIcon(
   ctx.beginPath();
   ctx.rect(-CELL / 2, -CELL / 2, CELL, CELL);
   ctx.clip();
+  ctx.save();
   ctx.scale(scale, scale);
   drawSetting(ctx, id);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 8.5;
-  ctx.strokeStyle = IVORY;
-  ctx.fillStyle = IVORY;
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-  ctx.shadowBlur = 4;
-  ctx.shadowOffsetY = 2;
-  DRAWERS[id](ctx, travel);
+  ctx.restore();
+  stampInk(ctx, id, scale, travel);
   ctx.restore();
 }
 
@@ -1404,11 +1570,15 @@ function buildAtlasTexture(): THREE.CanvasTexture {
   return texture;
 }
 
+/** The die's radius in a cell's UV (its 46-unit radius at the atlas's 1.18 scale, of 128). */
+const DOME_UV = (DIE * 1.18) / CELL;
+
 const VERTEX = /* glsl */ `
   attribute vec4 iconCell;
   varying vec3 collar;
   varying vec3 surface;
   varying vec2 vUv;
+  varying float vPhase;
   void main() {
     surface = vec3(uv,iconCell.z);
     float idx = ${COLLARS}.0 + iconCell.w - 1.;
@@ -1417,36 +1587,111 @@ const VERTEX = /* glsl */ `
     if (iconCell.x < -0.5) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       vUv = vec2(0.0);
+      vPhase = 0.0;
       return;
     }
     float stepUv = 1.0 / ${GRID}.0;
     // Canvas row 0 is at texture V = 1.0 - stepUv.
     vec2 cellOrigin = vec2(iconCell.x * stepUv, 1.0 - (iconCell.y + 1.0) * stepUv);
     vUv = cellOrigin + uv * stepUv;
+    // Each peg catches the travelling glint at its own moment: a phase from where it stands.
+    vPhase = fract(dot(instanceMatrix[3].xy, vec2(3.17, 2.29)));
     gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
   }
 `;
 
+/*
+ * The medallion is a flat card, lit here as the domed glass cabochon it stands for:
+ *  - a lens that magnifies the centre of the die a little, as a dome of glass does;
+ *  - a recess that darkens towards the rim and reflects a little sky along its upper edge;
+ *  - a sharp window highlight and a broad sheen from the key light (upper left);
+ *  - a glint that sweeps across now and then, at each peg's own moment;
+ *  - then by tier: a pearl rim (Uncommon), a twinkling star (Rare), holographic foil (Epic),
+ *    gold glitter with the foil (PLONK rank), and a slow ember breath (hazards).
+ * No texture reads beyond the atlas, no branches on per-pixel data that can diverge widely.
+ */
 const FRAGMENT = /* glsl */ `
   uniform sampler2D atlas;
   uniform float clock;
+  uniform float motion;
   varying vec3 collar;
   varying vec3 surface;
   varying vec2 vUv;
+  varying float vPhase;
+  const float STEP = 1.0 / ${GRID}.0;
+  const float DOME = ${DOME_UV.toFixed(4)};
+  float hash(vec2 q) {
+    return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
+  }
   void main() {
-    vec4 tex = texture2D(atlas, vUv);
+    vec2 p = surface.xy - 0.5;
+    float r = length(p) / DOME;
+    float tier = surface.z;
+    vec2 origin = vUv - surface.xy * STEP;
+    vec2 lensed = r < 1.0 ? p * (0.92 + 0.08 * r * r) : p;
+    vec4 tex = texture2D(atlas, origin + (lensed + 0.5) * STEP);
+    float metalA = 0.0;
     if(collar.z>0.5){
       vec4 metal=texture2D(atlas,collar.xy);
       tex.rgb=mix(tex.rgb,metal.rgb,metal.a);
       tex.a=max(tex.a,metal.a);
+      metalA = metal.a;
     }
     if (tex.a < 0.04) discard;
-    if (surface.z > 0.5) {
-      vec2 p = surface.xy - 0.5;
-      float phase = clock + 7.0*p.x - 4.0*p.y;
-      vec3 foil = 0.5 + 0.5*cos(phase + vec3(0.,2.1,4.2));
-      float edge = smoothstep(0.21,0.39,length(p));
-      tex.rgb = mix(tex.rgb, foil, edge*0.48);
+    vec2 q = p / DOME;
+    if (r < 1.0) {
+      vec3 n = vec3(q, sqrt(max(0.0, 1.0 - r * r)));
+      float fres = pow(1.0 - n.z, 2.0);
+      // Lit from the upper left: the near side of the dome a little brighter than the far side.
+      tex.rgb *= (1.0 - 0.3 * fres) * (0.92 + 0.16 * dot(q, vec2(-0.6, 0.8)));
+      tex.rgb += vec3(0.55, 0.68, 0.86) * fres * smoothstep(-0.1, 0.9, n.y) * 0.22;
+      // Light through coloured glass gathers on the far side of the recess: a caustic crescent
+      // in the die's own colour.
+      float far = pow(max(0.0, dot(normalize(q + 1e-4), vec2(0.6, -0.8))), 3.0);
+      tex.rgb += tex.rgb * far * smoothstep(0.5, 0.86, r) * smoothstep(1.0, 0.86, r) * 1.1;
+      // The reflection of a window with a mullion, bent by the dome, in the upper left.
+      vec2 w = mat2(0.82, 0.57, -0.57, 0.82) * (q - vec2(-0.36, 0.44));
+      float pane = smoothstep(0.2, 0.15, abs(w.x)) * smoothstep(0.11, 0.07, abs(w.y));
+      pane *= smoothstep(0.0, 0.03, abs(w.x));
+      vec3 h = normalize(vec3(-0.42, 0.62, 0.66) + vec3(0.0, 0.0, 1.0));
+      float ndh = max(dot(n, h), 0.0);
+      float spec = pow(ndh, 110.0) * 0.9 + pow(ndh, 12.0) * 0.07 + pane * 0.3;
+      float sweep = fract(clock * 0.075 + vPhase) * 3.4 - 1.7;
+      float band = dot(q, vec2(0.8, 0.6));
+      float glint = exp(-pow((band - sweep) * 6.5, 2.0)) * motion * n.z;
+      float strength = tier < -0.5 ? 0.12 : 0.16 + 0.13 * tier;
+      vec3 glintTint = vec3(1.0, 0.97, 0.9);
+      if (tier > 2.5) {
+        vec3 holo = 0.5 + 0.5 * cos(6.2832 * (band * 0.9 + clock * 0.05 + vPhase) + vec3(0.0, 2.1, 4.2));
+        glintTint = mix(glintTint, holo, 0.65);
+        // Holographic foil on the rim only, so the die keeps its colour and its job.
+        float rim = smoothstep(0.66, 0.97, r);
+        vec3 foil = tier > 3.5 ? mix(holo, vec3(1.0, 0.82, 0.42), 0.55) : holo;
+        tex.rgb = mix(tex.rgb, foil * (0.7 + 0.5 * fres), rim * 0.36);
+      }
+      if (tier > 3.5) {
+        vec2 cellId = floor(surface.xy * 44.0);
+        float seed = hash(cellId + vPhase * 17.0);
+        float flicker = pow(0.5 + 0.5 * sin(clock * 3.1 + seed * 40.0), 14.0);
+        float speck = step(0.9, seed) * flicker * (1.0 - smoothstep(0.25, 0.5, length(fract(surface.xy * 44.0) - 0.5)));
+        tex.rgb += vec3(1.0, 0.86, 0.52) * speck * 0.95;
+      }
+      if (tier > 1.5) {
+        vec2 d = q - vec2(-0.32, 0.36);
+        float twinkle = 0.55 + 0.45 * sin(clock * 1.9 + vPhase * 6.2832);
+        float star = 0.0022 / (abs(d.x * d.y) + 0.0022) * exp(-dot(d, d) * 18.0);
+        tex.rgb += (tier > 2.5 ? vec3(1.0, 0.95, 1.0) : vec3(0.82, 0.92, 1.0)) * star * twinkle * 0.55;
+      } else if (tier > 0.5) {
+        tex.rgb += vec3(0.74, 1.0, 0.86) * smoothstep(0.55, 1.0, r) * 0.1;
+      } else if (tier < -0.5) {
+        float breath = 0.5 + 0.5 * sin(clock * 1.7 + vPhase * 6.2832);
+        tex.rgb += vec3(1.0, 0.24, 0.08) * fres * (0.16 + 0.22 * breath);
+      }
+      tex.rgb += spec + glintTint * glint * strength;
+    } else if (metalA > 0.0) {
+      // The rank collar is polished metal: brightest where it faces the key light.
+      float face = max(0.0, dot(normalize(q), vec2(-0.56, 0.83)));
+      tex.rgb += pow(face, 6.0) * 0.35 * metalA;
     }
     gl_FragColor = tex;
     #include <tonemapping_fragment>
@@ -1458,6 +1703,7 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
   const atlas = buildAtlasTexture();
   const cells = new THREE.InstancedBufferAttribute(new Float32Array(count * 4).fill(-1), 4);
   const clock = { value: 0 };
+  const motion = { value: 1 };
   const size = capRadius * 2.85;
   const geometry = new THREE.PlaneGeometry(size, size);
   geometry.setAttribute('iconCell', cells);
@@ -1465,7 +1711,7 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { atlas: { value: atlas }, clock },
+    uniforms: { atlas: { value: atlas }, clock, motion },
     transparent: true,
     depthWrite: false,
   });
@@ -1483,18 +1729,7 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
 
   return {
     mesh,
-    set(
-      id,
-      icon,
-      position,
-      tilt,
-      scale,
-      spinRad = 0,
-      squash,
-      lustre = false,
-      rank = 0,
-      stroke = 0,
-    ) {
+    set(id, icon, position, tilt, scale, spinRad = 0, squash, tier = 0, rank = 0, stroke = 0) {
       if (!icon) {
         icons.set(id, null);
         return;
@@ -1511,9 +1746,10 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
       matrix.compose(position, rotQuat, scaleVec.setScalar(scale));
       if (squash) matrix.premultiply(squash);
       const slot = icons.set(id, matrix);
-      cells.setXYZW(slot, idx % GRID, Math.floor(idx / GRID), lustre ? 1 : 0, rank);
+      cells.setXYZW(slot, idx % GRID, Math.floor(idx / GRID), tier, rank);
     },
     update(dt, still) {
+      motion.value = still ? 0 : 1;
       if (!still) clock.value += dt * 1.6;
     },
     flush() {

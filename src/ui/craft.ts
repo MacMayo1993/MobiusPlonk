@@ -2,10 +2,13 @@ import { el } from './dom.ts';
 
 const still = () => document.documentElement.dataset.motion === 'reduced';
 
-/** Tilt the painted inner face, keeping the hit box, card fan and reorder track flat. */
+/**
+ * Tilt the painted inner face of any plate (relic, peg, PLONK or motif) toward the pointer, and
+ * move its foil and light with it, keeping the hit box, card fan and reorder track flat.
+ */
 export function rollRelic(host: HTMLElement, event: PointerEvent, shift = 0) {
   if (still() || !event.isPrimary || host.hasAttribute('data-covered')) return;
-  const face = host.querySelector<HTMLElement>('.card-relic > .card-front');
+  const face = host.querySelector<HTMLElement>('.card.is-plate > .card-front');
   if (!face) return;
   const r = host.getBoundingClientRect();
   if (!r.width || !r.height) return;

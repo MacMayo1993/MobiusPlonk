@@ -45,7 +45,7 @@ import { drawnDiscRadius, SLAB_Z, type CabinetFrame } from './coords.ts';
 import { DISC_Z } from './discsView.ts';
 import { createBinPulses } from './fx/binPulses.ts';
 import { createPegFlares, type PegSignal } from './fx/pegFlares.ts';
-import { createPegIcons } from './fx/pegIcons.ts';
+import { createPegIcons, type PegTier } from './fx/pegIcons.ts';
 import { createRailFold } from './fx/railFold.ts';
 import { CatchSpring } from './fx/catcher.ts';
 import { createRailInlays } from './fx/railInlays.ts';
@@ -607,6 +607,15 @@ export function createCabinetView(
       emissive: 0x2a1f10,
       emissiveIntensity: 0.14,
       envMapIntensity: 1.75,
+      // Lathe-turned plating: the highlight runs round the ring in a bright arc, as it does on
+      // a turned brass collar, instead of sitting on it as one round blob.
+      anisotropy: 0.72,
+      anisotropyRotation: Math.PI / 2,
+      // A faint pearl film on the lacquer: the rings shift warm to cool as the board tilts.
+      iridescence: 0.22,
+      iridescenceIOR: 1.4,
+      iridescenceThicknessMinimum: 240,
+      iridescenceThicknessMaximum: 520,
     }),
     pegs.length,
   );
@@ -967,7 +976,9 @@ export function createCabinetView(
     }
   };
   const charge = new Float32Array(pegs.length);
-  const lustre = new Set<number>();
+  /** How each part's medallion catches the light: its rarity, or PLONK rank above all. */
+  const RARITY_TIER = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 } as const;
+  const tiers = new Int8Array(pegs.length);
   const parts: (PartId | undefined)[] = pegs.map(() => undefined);
   const facings: (Facing | undefined)[] = pegs.map(() => undefined);
   const hazards: (HazardId | undefined)[] = pegs.map(() => undefined);
@@ -1320,7 +1331,7 @@ export function createCabinetView(
         pop * (look === 'ring' ? 0.96 : 1.14 + 0.12 * growth),
         spin,
         struck ? squash : undefined,
-        lustre.has(id),
+        (hazard ? -1 : tiers[id]!) as PegTier,
         rank,
         travel,
       );
@@ -1891,13 +1902,14 @@ export function createCabinetView(
       springs.clear();
       badgeRanks = ranks;
       charge.fill(0);
-      lustre.clear();
+      tiers.fill(0);
       for (const peg of pegs) {
         const part = placements.get(peg.id);
         if (parts[peg.id] !== part) installing[peg.id] = 0;
         parts[peg.id] = part;
-        if (part && (itemRarity('part', part) === 'epic' || ranks.get(peg.id) === PLONK_RANK))
-          lustre.add(peg.id);
+        if (part)
+          tiers[peg.id] =
+            ranks.get(peg.id) === PLONK_RANK ? 4 : RARITY_TIER[itemRarity('part', part)];
         const symbol = badgeSymbol(parts[peg.id], 0, peg.id);
         const old = badges.get(peg.id);
         if (old) {

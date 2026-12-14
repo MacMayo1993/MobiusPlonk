@@ -201,10 +201,12 @@ function plateFace(model: FaceModel, priceBadge?: HTMLElement): HTMLElement {
   );
   const front = el('span', 'card-face card-front');
   fillCardFront(front, model, priceBadge);
-  if (model.kind === 'relic') {
-    const foil = el('span', 'relic-foil');
-    foil.setAttribute('aria-hidden', 'true');
-    front.append(foil);
+  // The finish: a holographic film on Rare and above, glitter on Epic and Legendary, and the
+  // light that follows a finger or pointer across the plate.
+  for (const layer of ['plate-holo', 'plate-glitter', 'relic-foil']) {
+    const span = el('span', layer);
+    span.setAttribute('aria-hidden', 'true');
+    front.append(span);
   }
   card.append(front);
   return card;
@@ -305,7 +307,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       const preview = el('span', frame + ' leaf-preview');
       preview.setAttribute('aria-hidden', 'true');
       preview.append(plateFace(card));
-      if (card.kind === 'relic') handleRelic(preview);
+      handleRelic(preview);
       if (hasSavantProfile(id)) body.append(savantProfile(id, preview));
       else body.append(preview, el('p', '', card.summary));
       if (card.diagram) body.append(cardDiagram(id as RelicId, card.diagram));
@@ -345,7 +347,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       plateFace(card, el('b', 'leaf-price', card.note === 'Taken' ? 'Taken' : cost)),
       gem,
     );
-    if (card.kind === 'relic') handleRelic(tile);
+    handleRelic(tile);
     if (editionName) tile.title = editionName;
     return tile;
   }
