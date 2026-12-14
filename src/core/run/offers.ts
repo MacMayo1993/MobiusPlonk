@@ -1,10 +1,10 @@
-import { isExhibit, EXHIBITS, EXHIBIT_RULES } from '../content/exhibits.ts';
-import { neighbourSockets } from '../rules/links.ts';
 /**
  * Workshop stock: the free draft and the unified rerollable shop. Each comes from its own seeded
  * stream (docs/architecture.md §4.2), so rerolling the offers never changes the next drop.
  */
 
+import { dealRelics } from './relicDraw.ts';
+import { neighbourSockets } from '../rules/links.ts';
 import { DRAFT, ECONOMY } from '../content/contract.ts';
 import { DISCS, DISC_IDS } from '../content/discs.ts';
 import { PARTS, PART_IDS, RARITY_WEIGHTS, type PartId } from '../content/parts.ts';
@@ -17,12 +17,19 @@ import {
   type RelicId,
 } from '../content/relics.ts';
 import { SHOP_STAMPS, PEG_STAMP_IDS, STAMPS, STAMP_IDS, type StampId } from '../content/stamps.ts';
-import { PACKS, PACK_ODDS, type PaidPackKind } from '../content/packs.ts';
+import { PACKS, PACK_ODDS, SHELF_SAVANT_CHANCE, type PaidPackKind } from '../content/packs.ts';
 import { itemRarity, type CardRarity } from '../content/rarity.ts';
 import { createRng, deriveSeed, type Rng } from '../rng.ts';
 import { buildPegs, cabinetById, STARTER_CABINET } from '../cabinet.ts';
 import { planHazards, unshieldedRift } from './hazards.ts';
-import { bossFor, type RunState, roundInfo, type Placement, type ShopOffer } from './state.ts';
+import {
+  bossFor,
+  startContract,
+  type RunState,
+  roundInfo,
+  type Placement,
+  type ShopOffer,
+} from './state.ts';
 
 // A Ledger is offered once. The player chooses its orientation when framing it.
 function unownedRelics(owned: readonly RelicId[]): RelicId[] {
@@ -42,12 +49,12 @@ function relicPool(
   board?: OfferBoard,
 ): RelicId[] {
   const cab = board ? cabinetById(board.cabinetId)! : STARTER_CABINET;
-  const parts = board?.placements ?? [];
+  const parts = board?.placements ?? startContract(seed, cab).placements;
   const { hazards } = planHazards(round, cab, parts);
   const blocked = new Set<RelicId>();
   const trace = board?.exhibits?.trace;
   const hold = board?.exhibits?.hold?.offer;
-  if (hold?.kind === 'relic') blocked.add(hold.relic);
+  if (hold?.kind === 'relic') blocked.add(isLedger(hold.relic) ? 'rowLedger' : hold.relic);
   const pegs = buildPegs(cab);
   const active = parts.filter((p) => p.pegId !== board?.exhibits?.pawn);
   const plain = pegs.some(
@@ -65,49 +72,28 @@ function relicPool(
   );
   if (!unprotected) blocked.add('forbiddenFruit');
   if (!plain || !drains.length) blocked.add('safetyPin');
-  if (!plain || !trace?.refunds.length || !unprotected) blocked.add('badPress');
-  if (!plain || !trace?.prints.length) blocked.add('stencil');
+  // The next drop can supply a missing imprint. A gold release can always
+  // supply a second chip, even in a gallery with no launch relics.
+  if (!plain || (!trace?.refunds.length && !unprotected)) blocked.add('badPress');
+  if (!plain || (!trace?.prints.length && !active.length)) blocked.add('stencil');
   if (!plain) {
     blocked.add('wetPaint');
     blocked.add('vanishingPoint');
   }
-  if (!trace?.stops.length) blocked.add('bookmark');
-  if (new Set(trace?.trail.map((i) => pegs[i]?.row)).size < 3) blocked.add('afterimage');
-  if (active.length < 2) blocked.add('antipodalTwins');
-  if (active.length < 2 || (trace?.peak ?? 0) < EXHIBIT_RULES.novaOffer) blocked.add('supernova');
+  if (!active.length) {
+    blocked.add('antipodalTwins');
+    blocked.add('supernova');
+    blocked.add('lodestone');
+  }
   if (!active.some((p) => p.part !== 'wormholePair' && p.part !== 'stitchPair'))
     blocked.add('pawnShop');
-  if (
-    !owned.some((id) =>
-      [
-        'sidecar',
-        'solarInversion',
-        'twinHopper',
-        'ghostReel',
-        'wishbone',
-        'prismCascade',
-        'savantGalton',
-        'savantMagritte',
-      ].includes(id),
-    ) &&
-    !active.some((p) => p.part === 'splitterPrism')
-  ) {
-    blocked.add('tradingPlaces');
-    blocked.add('binaryStar');
-    blocked.add('hotPotato');
-    blocked.add('quantumEntanglement');
-  }
   if (!unshieldedRift(cab, parts, hazards)) blocked.add('groundingStrap');
   const deadSeam = bossFor(seed, round) === 'seamstress';
   if (deadSeam) {
     blocked.add('twistedRibbon');
     blocked.add('windingNumber');
   }
-  if (board && !parts.length) blocked.add('lodestone');
-  if (
-    parts.length + hazards.length >= buildPegs(cab).length &&
-    !parts.some((p) => p.part === 'glassPeg')
-  )
+  if (parts.length + hazards.length >= pegs.length && !parts.some((p) => p.part === 'glassPeg'))
     blocked.add('skippingStone');
   // Kingmaker pays outside gallery order. A paying motif can still trigger a listener.
   const payer = owned.some((id) => {
@@ -124,53 +110,6 @@ function relicPool(
   }
   return unownedRelics(owned).filter((id) => !blocked.has(id));
 }
-function role(id: RelicId) {
-  if (isExhibit(id)) return EXHIBITS[id].role;
-  switch (id) {
-    case 'sidecar':
-    case 'twinHopper':
-    case 'solarInversion':
-    case 'ghostReel':
-    case 'goldNotchMitosis':
-      return 'launch';
-    case 'moonDust':
-    case 'ironHeart':
-    case 'redshift':
-      return 'gravity';
-    case 'springRim':
-    case 'velvetRim':
-    case 'skippingStone':
-      return 'bounce';
-    case 'hinge':
-    case 'dittoMark':
-      return 'listener';
-    case 'frontispiece':
-    case 'colophon':
-      return 'edge';
-    default:
-      return id;
-  }
-}
-// Swap redundant roles only after drawing the whole set, preserving rarity and the other rolls.
-function varyRelics(cards: RelicId[], pool: readonly RelicId[], rng: Rng): RelicId[] {
-  const seen = new Set(cards.map(role));
-  const used = new Set<ReturnType<typeof role>>();
-  return cards.map((id) => {
-    if (used.has(role(id))) {
-      const rarity = itemRarity('relic', id);
-      const choices = pool.filter(
-        (other) => !seen.has(role(other)) && itemRarity('relic', other) === rarity,
-      );
-      if (choices.length) {
-        id = choices[rng.int(choices.length)]!;
-        seen.add(role(id));
-      }
-    }
-    used.add(role(id));
-    return id;
-  });
-}
-
 const isIn =
   (list: readonly PartId[]) =>
   (part: PartId): boolean =>
@@ -194,6 +133,39 @@ export function packRarityWeights(legendary: number): Readonly<Record<CardRarity
   return { ...PACK_ODDS, common: PACK_ODDS.common - legendary, legendary };
 }
 
+const regularWeights = packRarityWeights(0);
+
+function rarityCounts<T>(pool: readonly T[], rarityOf: (id: T) => CardRarity) {
+  const available = new Map<CardRarity, number>();
+  for (const card of pool) {
+    const tier = rarityOf(card);
+    available.set(tier, (available.get(tier) ?? 0) + 1);
+  }
+  return available;
+}
+
+function takeRarity(
+  rng: Rng,
+  available: Map<CardRarity, number>,
+  weights: Readonly<Record<CardRarity, number>>,
+): CardRarity {
+  const present = (Object.keys(weights) as CardRarity[]).filter(
+    (r) => weights[r] > 0 && available.has(r),
+  );
+  const total = present.reduce((sum, r) => sum + weights[r], 0);
+  let roll = rng.next() * total;
+  for (const r of present) {
+    roll -= weights[r];
+    if (roll < 0) {
+      const left = available.get(r)! - 1;
+      if (left === 0) available.delete(r);
+      else available.set(r, left);
+      return r;
+    }
+  }
+  throw Error('No eligible card rarity');
+}
+
 /**
  * Cards in pack order: each draw rolls a rarity from the pack odds (rarities with nothing left
  * share out their weight), then takes a card of that rarity uniformly.
@@ -208,21 +180,9 @@ function packOrder<T>(
   const weights = packRarityWeights(legendary);
   const left = [...pool];
   const order: T[] = [];
+  const available = rarityCounts(left, rarityOf);
   while (left.length > 0 && order.length < count) {
-    const present = (Object.keys(weights) as CardRarity[]).filter(
-      (r) => weights[r] > 0 && left.some((id) => rarityOf(id) === r),
-    );
-    if (present.length === 0) break;
-    const total = present.reduce((sum, r) => sum + weights[r], 0);
-    let roll = rng.next() * total;
-    let rarity = present[present.length - 1]!;
-    for (const r of present) {
-      roll -= weights[r];
-      if (roll < 0) {
-        rarity = r;
-        break;
-      }
-    }
+    const rarity = takeRarity(rng, available, weights);
     const bucket = left.filter((id) => rarityOf(id) === rarity);
     const card = bucket[Math.floor(rng.next() * bucket.length)]!;
     order.push(card);
@@ -231,6 +191,7 @@ function packOrder<T>(
   return order;
 }
 
+const relicRarity = (id: RelicId) => itemRarity('relic', id);
 const partRarity = (part: PartId): CardRarity => itemRarity('part', part);
 
 /**
@@ -261,11 +222,15 @@ export function packCards(
       (id) => !owned.includes(id) && !(held?.kind === 'relic' && held.relic === id),
     ),
   ].filter((id) => !shelf.includes(id) && !(isLedger(id) && shelf.some(isLedger)));
-  return varyRelics(
-    packOrder(rng, pool, (id) => itemRarity('relic', id), def.legendary, def.cards),
-    pool,
+  // Keep the pack's rarity rolls and Legendary picks on their original stream.
+  const drawn = packOrder(rng, pool, relicRarity, def.legendary, def.cards);
+  const dealt = dealRelics(
     rng,
+    pool,
+    drawn.filter((id) => relicRarity(id) !== 'legendary').map(relicRarity),
   );
+  let index = 0;
+  return drawn.map((id) => (relicRarity(id) === 'legendary' ? id : dealt[index++]!));
 }
 
 /**
@@ -371,17 +336,18 @@ export function shopOffers(
   if (held?.kind === 'part') usedParts.add(held.part);
   if (held?.kind === 'stamp') usedStamps.add(held.stamp);
   if (held?.kind === 'relic') usedRelics.add(held.relic);
-  const offers: ShopOffer[] = [];
+  const offers: (ShopOffer | CardRarity)[] = [];
+  const regular = rarityCounts(standardRelics, relicRarity);
 
   for (let i = 0; i < ECONOMY.shopSlots - ECONOMY.shopDiscSlots; i++) {
     const availParts = PART_IDS.filter((id) => !usedParts.has(id));
-    const availRelics = standardRelics.filter((id) => !usedRelics.has(id));
+    const hasRegular = regular.size > 0;
     const availSavants = SAVANT_IDS.filter((id) => !usedRelics.has(id));
     const availStamps = STAMP_IDS.filter((id) => !usedStamps.has(id));
 
     const buckets: { kind: ShopOffer['kind']; w: number }[] = [];
     if (availParts.length > 0) buckets.push({ kind: 'part', w: SHOP_CATEGORY_WEIGHTS.part });
-    if (availRelics.length > 0 || availSavants.length > 0)
+    if (hasRegular || availSavants.length > 0)
       buckets.push({ kind: 'relic', w: SHOP_CATEGORY_WEIGHTS.relic });
     if (availStamps.length > 0) buckets.push({ kind: 'stamp', w: SHOP_CATEGORY_WEIGHTS.stamp });
     if (buckets.length === 0) break;
@@ -403,11 +369,15 @@ export function shopOffers(
       const stamp = rng.next() < STAMPED_PART_CHANCE ? pickStamp(rng, PEG_STAMP_IDS) : undefined;
       offers.push(stamp ? { kind: 'part', part, stamp } : { kind: 'part', part });
     } else if (kind === 'relic') {
-      const useSavant = availSavants.length > 0 && (availRelics.length === 0 || rng.next() < 0.28);
-      const pool = useSavant ? availSavants : availRelics;
-      const relic = pool[Math.floor(rng.next() * pool.length)]!;
-      usedRelics.add(relic);
-      offers.push({ kind: 'relic', relic });
+      // As before, one roll decides Savant and one picks the reward. Defer
+      // regular identities so later slot categories and Savants stay unchanged.
+      if (availSavants.length && (!hasRegular || rng.next() < SHELF_SAVANT_CHANCE)) {
+        const relic = rng.pick(availSavants);
+        usedRelics.add(relic);
+        offers.push({ kind: 'relic', relic });
+      } else {
+        offers.push(takeRarity(rng, regular, regularWeights));
+      }
     } else {
       const stamp = pickStamp(rng, availStamps);
       usedStamps.add(stamp);
@@ -419,13 +389,13 @@ export function shopOffers(
     .filter((d) => held?.kind !== 'disc' || d !== held.disc)
     .slice(0, ECONOMY.shopDiscSlots))
     offers.push({ kind: 'disc', disc });
-  const cards = varyRelics(
-    offers.flatMap((o) => (o.kind === 'relic' ? [o.relic] : [])),
-    standardRelics,
+  const cards = dealRelics(
     rng,
+    standardRelics,
+    offers.filter((o) => typeof o === 'string'),
   );
   let index = 0;
-  return offers.map((o) => (o.kind === 'relic' ? { kind: 'relic', relic: cards[index++]! } : o));
+  return offers.map((o) => (typeof o === 'string' ? { kind: 'relic', relic: cards[index++]! } : o));
 }
 
 /** Legacy split-shelf stock helper (preserved for backwards-compatible commands and tests). */
@@ -438,12 +408,14 @@ export function shopStock(
 ): { relics: RelicId[]; part: PartId; stamps: StampId[] } {
   const rng = createRng(deriveSeed(seed, 'shop', nextRound, rerolls));
   const pool = relicPool(seed, nextRound, owned, board);
-  const relics = rng
-    .shuffle(unownedRelics(owned))
-    .filter((id) => pool.includes(id))
-    .slice(0, ECONOMY.shopRelics);
+  // Preserve the legacy shuffle before drawing parts and motifs.
+  const deck = rng.shuffle(unownedRelics(owned)).filter((id) => pool.includes(id));
   const part = weightedPick(rng, PART_IDS);
-  // Drawn last, so stamps leave the relics and part a seed gave before them unchanged.
+  // Keep the part and stamps at their original positions on this stream.
   const stamps = rng.shuffle([...STAMP_IDS]).slice(0, SHOP_STAMPS);
-  return { relics: varyRelics(relics, pool, rng), part, stamps };
+  const counts = rarityCounts(deck, relicRarity);
+  const tiers = Array.from({ length: Math.min(deck.length, ECONOMY.shopRelics) }, () =>
+    takeRarity(rng, counts, regularWeights),
+  );
+  return { relics: dealRelics(rng, deck, tiers), part, stamps };
 }

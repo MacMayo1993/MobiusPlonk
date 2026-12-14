@@ -40,3 +40,6 @@ export const PACK_ODDS: Readonly<Record<Exclude<CardRarity, 'legendary'>, number
   rare: 10,
   epic: 3,
 };
+
+/** The Workshop rolls for a Savant separately, then uses PACK_ODDS for regular relics. */
+export const SHELF_SAVANT_CHANCE = 0.28;

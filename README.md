@@ -14,7 +14,7 @@
 
 ## What's new
 
-Current rules **0.70.0** · December 13, 2026
+Current rules **0.71.0** · December 14, 2026
 
 - **[25 new relics](docs/card-index.md#relics)** let you aim for a particular catcher, share points between chips, play off a previous path, move hazards and shape the board. Tap a frame between drops to choose targets. Try **Compare → Set up** in the Workshop to see the same release with different settings without spending cash.
 - **Follow a path.** Bookmark starts the lead chip beside a previous contact on its opposite face. Stencil copies a special peg’s base gain onto a plain peg. Bad Press recovers part of a real Rust or Leech loss. Pick a hit on the latest path or use the list in the frame.
@@ -191,6 +191,15 @@ After Closing, check the next round's rule before spending. **See board** lets y
 | Relic Pack         |               $6 | Choose a gallery card. Each reveal has a 2% Legendary roll when eligible.                                               |
 | Three shelf offers |           Varies | Parts, parts with a bundled motif, gallery cards or standalone motifs. Shelf prices rise by $8 per purchase this visit. |
 | Reroll             | $3, then $4, $5… | Refresh the shelf and any untaken free choices. Once you keep a free peg, rerolling cannot grant a second one.          |
+
+All 25 new relics can appear in the first Workshop on a standard starter board. Within a rarity, every eligible relic has the same chance. Release on gold to activate a two-chip relic. Stencil and Bad Press can use a hit from a later drop if you have no matching hit yet.
+
+| Relic draw                     | Common | Uncommon | Rare |  Epic | Legendary |
+| ------------------------------ | -----: | -------: | ---: | ----: | --------: |
+| Relic Pack                     |    58% |      27% |  10% |    3% |        2% |
+| Shelf slot that rolled a relic |  43.2% |   19.44% | 7.2% | 2.16% |       28% |
+
+The shelf first rolls for the item type. A relic slot keeps its 28% Savant roll. The remaining 72% uses the regular 60/27/10/3 split. These figures assume every tier has eligible cards.
 
 A paid pack reveals up to three choices. Keep one or skip. **Undo** can reverse eligible edits and purchases. Opening a paid pack or rerolling locks in earlier decisions. A bundled motif adds half its usual price, rounded up.
 
