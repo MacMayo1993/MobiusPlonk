@@ -1,3 +1,4 @@
+import { motionResult } from '../app/cardActivity.ts';
 import { previewRelic, testLaunch } from '../app/relicPreview.ts';
 import {
   AIM,
@@ -31,7 +32,7 @@ export function showRelicPreview(
   price: number,
 ) {
   const sample = previewRelic(cab, run, id, price);
-  if (sample) showTrial(modals, cab, run, sample, id);
+  if (sample) showTrial(modals, cab, run, sample, id, price);
 }
 
 /** The preview and the practice plate share one renderer and no saved state. */
@@ -41,9 +42,10 @@ function showTrial(
   run: RunState,
   sample: NonNullable<ReturnType<typeof previewRelic>>,
   id?: RelicId,
+  price = 0,
 ) {
-  const { current, fitted, pegs } = sample;
-  let aim = sample.aim;
+  const { pegs } = sample;
+  let { current, fitted, aim } = sample;
   const body = el('div', 'modal-body relic-trial');
   const choices = el('div', 'trial-choice');
   const before = button('Current', 'btn', () => show(current));
@@ -94,6 +96,8 @@ function showTrial(
   const payout = el('strong', 'trial-payout');
   const total = el('span', 'trial-total');
   total.append(el('span', '', id ? 'Sample' : 'Test score'), payout);
+  const change = el('small', 'trial-delta');
+  if (id) total.append(change);
   info.append(coin, total, status, detail);
   plate.append(board, info);
   const scrub = el('input');
@@ -104,15 +108,14 @@ function showTrial(
   const replay = button('Replay', 'btn', play);
   controls.append(scrub, replay);
   if (id) body.append(choices);
-  else {
-    const rack = el('div', 'test-rack');
-    const slider = el('input');
-    slider.type = 'range';
-    slider.min = '0';
-    slider.max = String(AIM.span);
-    slider.value = String(aim);
-    slider.setAttribute('aria-label', 'Test release position');
-    const zones = current.meter.zones;
+  const rack = el('div', 'test-rack');
+  const slider = el('input');
+  slider.type = 'range';
+  slider.min = '0';
+  slider.max = String(AIM.span);
+  slider.value = String(aim);
+  slider.setAttribute('aria-label', 'Test release position');
+  function paintMeter(zones: typeof current.meter.zones) {
     const stops = zones.map((z) => {
       const color = z.kind === 'crit' ? '#e9b336' : '#9c3c2d';
       return [z.from, z.to].map((v) => color + ' ' + (100 * v) / AIM.span + '%').join(', ');
@@ -126,15 +129,17 @@ function showTrial(
       '--zones',
       'linear-gradient(to right,#306482,' + marks.join(',') + ',#306482)',
     );
-    const launch = button('Drop', 'btn btn-primary', () => {
-      const test = testLaunch(cab, run, slider.valueAsNumber);
-      if (!test) return;
-      aim = test.aim;
-      show(test.current);
-    });
-    rack.append(slider, launch);
-    body.append(rack);
   }
+  const launch = button(id ? 'Compare' : 'Drop', 'btn btn-primary', () => {
+    const test = id
+      ? previewRelic(cab, run, id, price, slider.valueAsNumber)
+      : testLaunch(cab, run, slider.valueAsNumber);
+    if (!test) return;
+    ({ current, fitted, aim } = test);
+    show(fitted);
+  });
+  rack.append(slider, launch);
+  body.append(rack);
   body.append(plate, controls);
   if (!id) body.append(el('small', 'test-note', 'Free practice · No drops spent or rewards kept'));
   let frame = 0;
@@ -143,6 +148,7 @@ function showTrial(
   const still = () => document.documentElement.dataset.motion === 'reduced';
   function show(next: typeof fitted) {
     view = next;
+    paintMeter(next.meter.zones);
     const on = next === fitted;
     before.setAttribute('aria-pressed', String(!on));
     after.setAttribute('aria-pressed', String(on));
@@ -151,31 +157,43 @@ function showTrial(
     trim.setRelics(next.active);
     lastFace = undefined;
     scrub.max = String(next.drop.ticks);
-    payout.textContent = compactScore(id ? next.drop.settlement.payout : next.requested) + ' pts';
+    payout.textContent = compactScore(next.requested) + ' pts';
+    if (id) {
+      const delta = fitted.requested - current.requested;
+      const cash = fitted.drop.cashEarned - current.drop.cashEarned;
+      change.hidden = !on;
+      change.dataset.sign = delta < 0 ? 'loss' : delta > 0 ? 'gain' : 'same';
+      change.textContent =
+        (delta ? (delta > 0 ? '+' : '') + compactScore(delta) + ' pts' : 'Same score') +
+        (cash ? ' · ' + (cash > 0 ? '+' : '−') + '$' + Math.abs(cash) : '');
+    }
     const count = next.drop.stats.discs;
     status.textContent =
       count + ' PLONK' + (count === 1 ? '' : 's') + '\n' + next.drop.stats.contacts + ' hits';
     const zone = next.meter.zones.find((z) => z.kind === 'crit');
     const crossings = next.drop.stats.physicalCrossings;
-    detail.textContent = !id
-      ? next.zone === 'crit'
-        ? 'Critical'
-        : next.zone
-          ? 'Nega-PLONK'
-          : crossings + ' rail ' + (crossings === 1 ? 'flip' : 'flips')
-      : on && !next.active.includes(id)
-        ? 'Covered by the Curator'
-        : id === 'extraToken'
-          ? next.drops + ' drops'
-          : id === 'twinHopper' && on
-            ? 'Final drop only'
-            : id === 'steadyHand'
-              ? next.meter.sweepMs + ' ms sweep'
-              : id === 'gildedNotch' && zone
-                ? ((zone.to - zone.from) * 100) / AIM.span + '% gold'
-                : next.highlights.size
-                  ? next.highlights.size + ' marked pegs'
-                  : crossings + ' rail ' + (crossings === 1 ? 'flip' : 'flips');
+    const motion = id && on && next.active.includes(id) ? motionResult(id, next.drop) : undefined;
+    detail.textContent =
+      motion ??
+      (!id
+        ? next.zone === 'crit'
+          ? 'Critical'
+          : next.zone
+            ? 'Nega-PLONK'
+            : crossings + ' rail ' + (crossings === 1 ? 'flip' : 'flips')
+        : on && !next.active.includes(id)
+          ? 'Covered by the Curator'
+          : id === 'extraToken'
+            ? next.drops + ' drops'
+            : id === 'twinHopper' && on
+              ? 'Final drop only'
+              : id === 'steadyHand'
+                ? next.meter.sweepMs + ' ms sweep'
+                : id === 'gildedNotch' && zone
+                  ? ((zone.to - zone.from) * 100) / AIM.span + '% gold'
+                  : next.highlights.size
+                    ? next.highlights.size + ' marked pegs'
+                    : crossings + ' rail ' + (crossings === 1 ? 'flip' : 'flips'));
     ink.clearRect(0, 0, cab.width, cab.height);
     ink.fillStyle = '#caa867';
     for (const x of [cab.railLeft, cab.railRight]) ink.fillRect(x - 3, 36, 6, cab.height - 60);

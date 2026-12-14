@@ -83,7 +83,8 @@ export const RELICS = {
   groundingStrap: {
     name: 'Grounding Strap',
     price: 6,
-    summary: 'First Rift nega-PLONK each round → cleansed on return.',
+    summary:
+      'Cleanse the first unshielded Rift return each level. A Quotient Peg saves the charge.',
     params: {},
   },
   lookingGlass: {
@@ -320,8 +321,8 @@ export const RELICS = {
     name: 'Row Ledger',
     price: 7,
     summary:
-      'Each row starts at +1 base PLONK per peg hit. Every 10 direct hits in that row raises it by +1, up to +4 for the run.',
-    params: { chips: 1, every: 10, maxHits: 30 },
+      'Start at +1 base per direct hit. Every 5 hits in the same row adds +1 to that row, up to +7 for the run.',
+    params: { chips: 1, every: 5, maxHits: 30 },
   },
   columnLedger: {
     name: 'Column Ledger',
@@ -399,8 +400,8 @@ export const RELICS = {
     name: 'Velvet Rim',
     price: 5,
     summary:
-      'Hard peg hits rebound at 38% instead of 62% and pay +8 PLONKS. Light taps bounce normally.',
-    params: { minImpact: 180, chips: 8 },
+      'Hard hits rebound at 38% and pay +8 base. Every pair adds +0.60 mult, up to 3 pairs per PLONK.',
+    params: { minImpact: 180, chips: 8, pairMilli: 600, maxPairs: 3 },
     motion: [38, 34, 30, 24],
   },
   sidecar: {
@@ -414,15 +415,16 @@ export const RELICS = {
     name: 'Rail Jet',
     price: 6,
     summary:
-      'Boost up to 2 slow exits from the side rails per PLONK. Toll crossings skip the boost.',
-    params: { speed: 340 },
+      'Boost up to 2 slow rail exits per PLONK for +20 then +40 base. Extra boosts from upgrades pay +60 each. Tolls skip the boost.',
+    params: { speed: 340, chipsPerBoost: 20, cap: 60 },
     motion: [2, 3, 4, 5],
   },
   redshift: {
     name: 'Redshift',
     price: 5,
-    summary: 'Red PLONKS feel 40% stronger gravity. Flip back to blue to turn it off.',
-    params: {},
+    summary:
+      'Red PLONKS get 40% stronger gravity. Each PLONK earns +6 base on its first solid red hit in each row. Hazards don’t count.',
+    params: { rowChips: 6 },
     motion: [40, 50, 60, 80],
   },
   skippingStone: {
@@ -483,8 +485,6 @@ export function fractalBlock(id: RelicId, rank = 0): string | undefined {
     case 'kickStart':
     case 'moonDust':
     case 'springRim':
-    case 'railJet':
-    case 'redshift':
     case 'skippingStone':
     case 'wishbone':
     case 'sidecar':

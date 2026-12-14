@@ -263,6 +263,29 @@ describe('landing and Rift relics', () => {
       false,
     );
   });
+  it('lets Quotient protect a Rift without consuming or paying the Strap', () => {
+    const options: Partial<DropInput> = {
+      hazards: new Map([[2, 'rift']]),
+      relics: ['groundingStrap'],
+      relicRanks: { groundingStrap: 2 },
+    };
+    const protectedDrop = drop({ ...options, placements: socket('quotientPeg', 1) });
+    expect(
+      protectedDrop.ledger.some(
+        (e) => e.kind === 'contact' && e.hazard === 'rift' && e.quotientLinks,
+      ),
+    ).toBe(true);
+    expect(protectedDrop.memory.grounded).toBeFalsy();
+    expect(protectedDrop.tracks[0]!.groundedAt).toBeUndefined();
+    expect(
+      protectedDrop.ledger.some((e) => e.kind === 'upgrade' && e.ability === 'groundingStrap'),
+    ).toBe(false);
+    const next = drop({ ...options, memory: protectedDrop.memory });
+    expect(next.tracks[0]!.groundedAt).toBeDefined();
+    expect(
+      next.ledger.filter((e) => e.kind === 'upgrade' && e.ability === 'groundingStrap'),
+    ).toHaveLength(1);
+  });
   it('Grounding Strap restores the first ejecta at the far rail and is spent for the round', () => {
     const options: Partial<DropInput> = {
       hazards: new Map([[2, 'rift']]),

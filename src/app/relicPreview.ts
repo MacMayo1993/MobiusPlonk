@@ -15,7 +15,8 @@ import {
 
 /** A read-only example, using the same aim on both sides of the comparison.
  * The controller, saved run, pending purchase and pack are never touched. */
-export function previewRelic(cab: Cabinet, run: RunState, id: RelicId, price: number) {
+export function previewRelic(cab: Cabinet, run: RunState, id: RelicId, price: number, at?: number) {
+  if (at !== undefined && (!Number.isInteger(at) || at < 0 || at > AIM.span)) return null;
   if (
     run.phase !== 'workshop' ||
     !run.workshop ||
@@ -40,11 +41,12 @@ export function previewRelic(cab: Cabinet, run: RunState, id: RelicId, price: nu
     'redshift',
   ];
   const aim =
-    gold && paired.includes(id)
+    at ??
+    (gold && paired.includes(id)
       ? Math.floor((gold.from + gold.to) / 2)
       : ['railJet', 'twistedRibbon', 'returnTrip', 'apertureShift'].includes(id)
         ? 105
-        : 438;
+        : 438);
   return {
     current: sample(cab, current, pegs, aim, id),
     fitted: sample(cab, fitted, pegs, aim, id),

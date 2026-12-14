@@ -80,6 +80,12 @@ it('previews next-level hazards in the Workshop without modifying the run', () =
   expect(galleryGuide('groundingStrap', cabinet, shop)).toContain('No Rift next level');
   const late = { ...shop, workshop: { ...shop.workshop!, nextRound: 9 } };
   expect(galleryGuide('groundingStrap', cabinet, late)).toContain('Next Rift · R9 · 2');
+  expect(
+    galleryGuide('groundingStrap', cabinet, {
+      ...late,
+      placements: [{ pegId: 52, part: 'quotientPeg' }],
+    }),
+  ).toContain('Quotient Peg shields');
   expect(galleryGuide('polarityPolish', cabinet, late)).toContain('63 plain sockets');
   expect(encodeRun(shop)).toEqual(before);
 });
@@ -202,8 +208,8 @@ it('can reconstruct every intermediate score with the named shares, even after e
 });
 
 it('refuses dead Fractal placements without charging, and grows Monolith only from peg work', () => {
-  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal'))).toHaveLength(22);
-  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal', 3))).toHaveLength(20);
+  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal'))).toHaveLength(20);
+  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal', 3))).toHaveLength(18);
   for (const id of ['solarInversion', 'ghostReel'] as const) {
     expect(cardStampBlock([id], {}, id, 'fractal', 2)).toBeTruthy();
     expect(cardStampBlock([id], {}, id, 'fractal', 3)).toBeUndefined();

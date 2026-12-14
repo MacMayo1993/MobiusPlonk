@@ -14,6 +14,7 @@ import {
   meterX,
   PLONK_RANK,
   planHazards,
+  unshieldedRift,
   roundInfo,
   type Cabinet,
   type DropResult,
@@ -91,9 +92,15 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
     const stat = motionText(id, run.relicRanks?.[id]);
     switch (id) {
       case 'railJet':
-        return stat + '. Aim near a rail or use a Seam Magnet. Fast exits save the charge.';
+        return (
+          stat +
+          '. Aim near a rail. Slow exits pay +20, then +40, then +60 per extra boost. Fast exits save the charge.'
+        );
       case 'redshift':
-        return stat + '. Try a red launch or flip through a rail. Moon Dust still applies.';
+        return (
+          stat +
+          '. Aim for gold or flip through a rail. Hit different rows while red for +6 base each.'
+        );
       case 'skippingStone':
         return stat + '. Aim at a plain peg. Hard hits and special pegs save the charge.';
       case 'kickStart':
@@ -105,7 +112,15 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
       case 'springRim':
       case 'velvetRim': {
         const net = Math.round(discPhysics(relics, run.relicRanks).rebound * 100);
-        return stat + '. With all rims fitted, keep ' + net + '% of head-on speed on hard hits.';
+        return (
+          stat +
+          '. With all rims fitted, keep ' +
+          net +
+          '% of head-on speed on hard hits.' +
+          (id === 'velvetRim'
+            ? ' Pair with Kickstart. Hits 2, 4 and 6 on the same PLONK each add +0.60 mult.'
+            : '')
+        );
       }
     }
   }
@@ -284,7 +299,10 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
         : 'No gold zone this drop.';
     }
     case 'groundingStrap': {
-      const rift = hazards().find((h) => h.hazard === 'rift');
+      const planned = hazards();
+      const rift = unshieldedRift(cab, run.placements, planned);
+      if (!rift && planned.some((h) => h.hazard === 'rift'))
+        return 'Quotient Peg shields the Rift. The Strap saves its charge.';
       if (run.workshop)
         return rift
           ? 'Next Rift · ' + location(pegs[rift.pegId]!) + '. One cleanse ready.'

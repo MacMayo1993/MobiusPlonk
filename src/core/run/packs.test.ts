@@ -37,6 +37,60 @@ function shop(cash = 40, relics: RelicId[] = []): RunState {
 }
 
 describe('pack odds', () => {
+  it('checks for paying neighbours and usable board targets before offering a relic', () => {
+    const draws = (owned: RelicId[], partial: Partial<RunState> = {}, round = 2) =>
+      Array.from({ length: 300 }, (_, seed) =>
+        packCards(seed, 'relic', round, 0, owned, { ...shop(), ...partial }),
+      ).flat();
+    for (const cards of [draws([]), draws(['steadyHand', 'kingmaker'])]) {
+      expect(cards).not.toContain('hinge');
+      expect(cards).not.toContain('dittoMark');
+    }
+    for (const cards of [
+      draws(['brassResonance']),
+      draws(['steadyHand'], { cardStamps: { steadyHand: 'euclidean' } }),
+    ]) {
+      expect(cards).toEqual(expect.arrayContaining(['hinge', 'dittoMark']));
+    }
+    expect(draws([], {}, 9)).toContain('groundingStrap');
+    expect(draws([], { placements: [{ pegId: 52, part: 'quotientPeg' }] }, 9)).not.toContain(
+      'groundingStrap',
+    );
+    expect(
+      draws([], {
+        placements: buildPegs(STARTER_CABINET).map((p) => ({ pegId: p.id, part: 'mint' })),
+      }),
+    ).not.toContain('skippingStone');
+  });
+  it('keeps shelf relics and alternate Ledger orientations out of a paid pack', () => {
+    const base = shop();
+    const shelf: RelicId[] = ['steadyHand', 'columnLedger', 'savantGalton'];
+    for (let seed = 0; seed < 150; seed++) {
+      const opened = run(
+        {
+          ...base,
+          seed,
+          workshop: {
+            ...base.workshop!,
+            shopOffers: shelf.map((relic) => ({ kind: 'relic', relic })),
+          },
+        },
+        { type: 'buyPack', pack: 'relic' },
+      );
+      const cards = opened.workshop!.packs!.relic!.cards;
+      for (const id of [...shelf, 'rowLedger']) expect(cards).not.toContain(id);
+    }
+  });
+  it('varies launch and gravity choices in a fresh pack', () => {
+    for (let seed = 0; seed < 500; seed++) {
+      const cards = packCards(seed, 'relic', 3, 0, ['brassResonance']);
+      for (const role of [
+        ['twinHopper', 'sidecar', 'solarInversion'],
+        ['moonDust', 'ironHeart', 'redshift'],
+      ])
+        expect(cards.filter((id) => role.includes(id)).length).toBeLessThanOrEqual(1);
+    }
+  });
   it('takes the Savant share out of Common and sums to 100', () => {
     const relic = packRarityWeights(PACKS.relic.legendary);
     expect(relic.common).toBe(58);

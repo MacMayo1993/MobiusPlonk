@@ -644,13 +644,24 @@ describe('offers', () => {
     expect(shopStock(4, 3, 1, []).relics).toHaveLength(2);
   });
 
-  it('offers the reworked Grounding Strap and excludes relics already owned', () => {
-    const offers = Array.from(
-      { length: 60 },
-      (_, seed) => shopStock(seed, 2, 0, ['bookends']).relics,
-    ).flat();
-    expect(offers).toContain('groundingStrap');
-    expect(offers).not.toContain('bookends');
+  it('offers the Strap only for an exposed Rift and Lodestone only with parts on either shelf', () => {
+    for (const legacy of [true, false]) {
+      const offers = (level: number, placements: RunState['placements'] = []) =>
+        Array.from({ length: 160 }, (_, seed) => {
+          const board = { ...startContract(seed), placements };
+          return legacy
+            ? shopStock(seed, level, 0, ['bookends'], board).relics
+            : shopOffers(seed, level, 0, ['bookends'], board).flatMap((o) =>
+                o.kind === 'relic' ? [o.relic] : [],
+              );
+        }).flat();
+      expect(offers(8)).not.toContain('groundingStrap');
+      expect(offers(9)).toContain('groundingStrap');
+      expect(offers(9, [{ pegId: 52, part: 'quotientPeg' }])).not.toContain('groundingStrap');
+      expect(offers(2)).not.toContain('lodestone');
+      expect(offers(2, [{ pegId: 2, part: 'mint' }])).toContain('lodestone');
+      expect(offers(2)).not.toContain('bookends');
+    }
   });
 
   it('unifies parts, relics and stamps with stamps rarest and attaches editions to some parts', () => {

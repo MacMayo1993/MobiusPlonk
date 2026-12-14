@@ -652,9 +652,21 @@ export function createDirector(options: DirectorOptions): Director {
       }
       case 'relic':
         if (event.cardStamp) break; // The gallery frame pulses and the live tally names the edition.
-        if (event.relic === 'railJet' || event.relic === 'skippingStone') {
+        if (
+          event.relic === 'railJet' ||
+          event.relic === 'skippingStone' ||
+          event.relic === 'redshift' ||
+          event.relic === 'velvetRim'
+        ) {
           const pos = discs.positionOf(event.discId);
-          if (pos && !calm && !prefs.reducedMotion)
+          if (pos && !calm && event.ops.length)
+            popups.score(pos.clone(), event.ops, event.cash, true);
+          if (
+            pos &&
+            !calm &&
+            !prefs.reducedMotion &&
+            (event.relic === 'railJet' || event.relic === 'skippingStone')
+          )
             particles.ring(pos, zAxis, event.relic === 'railJet' ? 0xbd83ff : 0x5df9ff, 0.25);
           break;
         }

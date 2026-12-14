@@ -313,6 +313,8 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
   ) {
     placements.set(pegAt(1, 0), 'seamMagnet');
     x = chuteX(STARTER_CABINET, 0);
+  } else if (id === 'velvetRim') {
+    relics = ['kickStart', id];
   } else if (id === 'tallyStick') {
     placements.set(pegAt(1, 0), 'seamMagnet');
     x = chuteX(STARTER_CABINET, 0);
@@ -396,15 +398,16 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
       roundsCleared: DEMO_ROUNDS_CLEARED,
     },
     (r) =>
-      (id === 'redshift' && r.stats.physicalCrossings > 0) ||
-      (isMotionRelic(id) && id !== 'railJet' && id !== 'skippingStone' && id !== 'redshift') ||
+      (isMotionRelic(id) && !['railJet', 'skippingStone', 'redshift', 'velvetRim'].includes(id)) ||
       (id === 'groundingStrap' && r.tracks.some((t) => t.groundedAt !== undefined)) ||
       (id === 'twinHopper' && r.tracks.length === 2) ||
       ['extraToken', 'gildedNotch', 'steadyHand', 'lodestone', 'heavyCoin'].includes(id) ||
       hasEvent(
         r,
         (e) =>
-          (e.kind === 'relic' && e.relic === id) ||
+          (e.kind === 'relic' &&
+            e.relic === id &&
+            (id !== 'velvetRim' || e.ops.some((op) => op.kind === 'addMult'))) ||
           ('credits' in e && !!e.credits?.some((c) => c.relic === id)),
       ) ||
       ((id === 'rowLedger' || id === 'columnLedger') &&
@@ -668,7 +671,8 @@ export function demoWindow(scene: LiveDemoScene) {
                   : 'block')
         );
       case 'relic':
-        if (id === 'redshift') return e.kind === 'cross' && e.face === 1;
+        if (id === 'velvetRim')
+          return e.kind === 'relic' && e.relic === id && e.ops.some((op) => op.kind === 'addMult');
         return (
           ('relic' in e && e.relic === id) ||
           ('sourceRelic' in e && e.sourceRelic === id) ||

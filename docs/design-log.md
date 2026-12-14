@@ -1,5 +1,17 @@
 # Design log
 
+## 2026-12-13 · Motion relic payouts and trials (rules 0.69.0)
+
+Redshift pays +6 base for each new row a PLONK hits on red. Rail Jet pays +20, +40 and then +60 per boost for each PLONK. Velvet Rim adds +0.60 mult on hard hits two, four and six per PLONK. Fractal can repeat the score operation while the physics runs once.
+
+Workshop trials let players compare the current board with a fitted relic at the same release position. Switch between both paths, inspect the score difference and see what triggered. Trials leave the live Contract untouched.
+
+## 2026-12-13 · Workshop relic choices (rules 0.68.0)
+
+Shops and paid packs check the next board for usable relics. Packs skip shelf duplicates, including the other Ledger orientation. Repeated roles yield to a different role of equal rarity when possible. Row Ledger grows every five hits up to +7, giving it a higher ceiling than Column Ledger. A Quotient Peg that protects a Rift preserves the Grounding Strap charge and prevents an unearned upgrade payout.
+
+See the [relic audit](relic-audit.md) for matched drops and pack checks.
+
 ## 2026-12-12 · Workshop simplification (rules 0.67.0)
 
 Euclid’s Constructions are paused. Continuing an older Contract refunds the full purchase price of each active plan once, including plans with some launches used. Workshop undo keeps the other purchases. House visitors, the Curator’s covers and the Auctioneer’s bids still work as before.
