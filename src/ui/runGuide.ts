@@ -338,7 +338,7 @@ const mintPages = [
     figure:
       '<circle cx="48" cy="62" r="23"/><path d="M78 62h44m-12-12 12 12-12 12"/><rect x="132" y="32" width="52" height="60" rx="5"/><circle cx="158" cy="62" r="14"/>',
     text: [
-      'Start a Contract with one invention. Each extra starting socket raises quotas by 15%, up to 4×. After level 3, trade the free pack for a Mint peg before rerolling.',
+      'Start a Contract with one invention. A single peg raises goals by 15%, a pair by 30%. After level 3, trade the free pack for a Mint peg before rerolling.',
     ],
   },
 ] as const;

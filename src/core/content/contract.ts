@@ -95,9 +95,12 @@ export const STAGES = {
   3: { name: 'Closing', share: 1, drops: 4 },
 } as const;
 
-/** Each extra socket on the starting board adds 15%, up to four times the base target. */
-export function mintQuotaFactor(extraSockets = 0): number {
-  return 1 + Math.min(3, extraSockets * 0.15);
+/**
+ * Each extra starting socket adds 15% of the level-adjusted goal. Limit the
+ * surcharge to three base goals so level growth cannot also multiply the cap.
+ */
+export function mintQuotaFactor(extraSockets = 0, levelFactor = 1): number {
+  return 1 + Math.min(3 / levelFactor, extraSockets * 0.15);
 }
 
 // Saves without a stage finish one round on the original scale, including Endless.
@@ -111,7 +114,7 @@ export function stageQuota(base: number, round: number, stage?: Stage, extraSock
   }
   const level = 1 + 0.08 * Math.min(round - 1, ROUNDS.length - 1);
   const share = STAGES[stage].share;
-  return Math.max(1, Math.round(base * level * mintQuotaFactor(extraSockets) * share));
+  return Math.max(1, Math.round(base * level * mintQuotaFactor(extraSockets, level) * share));
 }
 
 export const ECONOMY = {

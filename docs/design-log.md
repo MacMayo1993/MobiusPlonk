@@ -1,5 +1,17 @@
 # Design log
 
+## 2026-12-14 · Cap the extra cost of preloaded boards (rules 0.72.1)
+
+At Level 10, the 24-peg Mint board in the scoring audit paid the maximum socket penalty on top of the 1.72× level multiplier. Under 0.72.0 its Closing goal reached 254,560. Each extra starting socket still adds 15% of the adjusted goal, but the total increase stops at three times the unscaled base goal. Closing now asks for 63,640 + 3 × 37,000 = 174,640 on that board. Starter boards and both sizes of opening invention keep their 0.72.0 goals.
+
+The table counts independent Level 10 stage clears on the Mint board across seeds 20001–20256. Run `node tools/scoring/rankAudit.ts 20001 256 1 --guard` and repeat with stages 2 and 3.
+
+| Stage   | Before retune | 0.72.0 | 0.72.1 | Required |
+| ------- | ------------: | -----: | -----: | -------: |
+| Preview |           120 |     64 |     96 |       80 |
+| Gala    |            71 |     38 |     68 |       55 |
+| Closing |            51 |     17 |     48 |       40 |
+
 ## 2026-12-14 · Contract goals and between-drop recap (rules 0.72.0)
 
 A starter board could clear Preview and Gala almost every time on one gold release. Of 400 seeded Contracts aiming for gold, 399 cleared the first Preview on the opening drop, 399 did the same in Gala and 372 did so in Closing. Every one of those Contracts reached Level 4. The first three levels paid out spare Closing drops with little pressure to choose a build.

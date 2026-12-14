@@ -463,6 +463,17 @@ describe('Contract stages', () => {
     expect(raised.stats.drops).toBe(1);
   });
 
+  it('limits only the extra Mint cost when a packed starting board reaches the final boss', () => {
+    const goals = (extraSockets: number) =>
+      ([1, 2, 3] as const).map((stage) => stageQuota(ROUNDS[9]!.quota, 10, stage, extraSockets));
+    expect(goals(1)).toEqual([21956, 43912, 73186]);
+    expect(goals(2)).toEqual([24820, 49639, 82732]);
+    // Socket 12 hits the ceiling. The 24-peg audit board has 22 extra sockets.
+    expect(goals(11)).toEqual([50594, 101188, 168646]);
+    expect(goals(12)).toEqual([52392, 104784, 174640]);
+    expect(goals(22)).toEqual(goals(12));
+  });
+
   it('finishes an in-progress legacy round on its saved quota before entering staged play', () => {
     const legacy = JSON.parse(encodeRun(startContract(7)));
     delete legacy.run.stage;

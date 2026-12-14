@@ -14,7 +14,7 @@
 
 ## What's new
 
-Current rules **0.72.0** · December 14, 2026
+Current rules **0.72.1** · December 14, 2026
 
 - **Between drops**, check the points you just banked, how far you are from the goal and the number of drops left. Tap **Aim next drop** to return to the meter. The drop counter turns red for the last attempt.
 - **[25 new relics](docs/card-index.md#relics)** let you aim for a particular catcher, share points between chips, play off a previous path, move hazards and shape the board. Tap a frame between drops to choose targets. Try **Compare → Set up** in the Workshop to see the same release with different settings without spending cash.
@@ -118,7 +118,7 @@ These are the actual targets for a stock opening board. The hazard column shows 
 |    10 | Final boss        |  19,092 | 38,184 |  63,640 |       9 |     6 |
 
 - Preview takes **30%** of the adjusted round goal. Gala takes **60%** and Closing takes **100%**. The game rounds each goal to the nearest point. [See the base quotas and calculation](src/core/content/contract.ts).
-- Each extra occupied socket at the **start** of a Contract adds **15%** to all targets, capped at 4×. Bringing one single-peg invention raises the first Closing from 1,400 to 1,610. A pair raises it to 1,820. Pegs installed later leave this factor alone.
+- Each extra occupied socket at the **start** of a Contract adds **15%** of the level-adjusted target. A single-peg invention raises the first Closing from 1,400 to 1,610. A pair raises it to 1,820. Pegs installed later leave this factor alone. For heavily preloaded boards the increase is capped at three times the stage’s base target before level scaling.
 - Rounds **3 and 7** have High Tension. The meter runs 35% faster and the crossing multiplier bonus doubles.
 - You start with **$4**. Entering the Workshop pays **$4 + $1 per unused Closing drop**, plus **$5** after a boss. The first three clears earn **10 Seals**, enough for a Peg Pack. A full ten-round win earns **28 Seals**.
 - After victory, choose **Continue to Endless** to keep the build. Each new base quota grows by 2.15×, rounded to the nearest 50 before stage adjustments. Expect nine hazards, another boss every fifth Endless round and three Seals per clear.
