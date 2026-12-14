@@ -24,6 +24,30 @@ function runDrop(overrides: Partial<DropInput> = {}) {
 }
 
 describe('new relics', () => {
+  it('keeps the early column lead and lets a busy row overtake it at the cap', () => {
+    const pegs = buildPegs(STARTER_CABINET);
+    for (const [prior, row, column] of [
+      [0, 1, 2],
+      [4, 2, 2],
+      [29, 7, 6],
+      [30, 7, 6],
+    ] as const) {
+      const memory = {
+        ...EMPTY_BOARD,
+        rowLedgerHits: Object.fromEntries(pegs.map((p) => [p.row, prior])),
+        columnLedgerHits: Object.fromEntries(
+          pegs.map((p) => [Math.round(p.x), Math.min(18, prior)]),
+        ),
+      };
+      const hit = runDrop({ relics: ['rowLedger', 'columnLedger'], memory }).ledger.find(
+        (e) => e.kind === 'contact',
+      )!;
+      expect(hit.ops.slice(-2)).toEqual([
+        { kind: 'addChips', chips: row },
+        { kind: 'addChips', chips: column },
+      ]);
+    }
+  });
   it('builds and caps separate row and column bonuses across drops', () => {
     const pegs = buildPegs(STARTER_CABINET);
     const rowLedgerHits = Object.fromEntries(pegs.map((peg) => [peg.row, 9]));
@@ -52,7 +76,7 @@ describe('new relics', () => {
         columns[column] = Math.min(18, columns[column]! + 1);
         expect(event.ops).toEqual([
           ...baseContacts[i]!.ops,
-          { kind: 'addChips', chips: 1 + Math.floor(rows[peg.row]! / 10) },
+          { kind: 'addChips', chips: 1 + Math.floor(rows[peg.row]! / 5) },
           { kind: 'addChips', chips: 2 * (1 + Math.floor(columns[column]! / 9)) },
         ]);
       });

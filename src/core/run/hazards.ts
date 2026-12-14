@@ -1,7 +1,23 @@
 import { buildPegs, type Cabinet, type Peg } from '../cabinet.ts';
 import type { BossId } from '../content/bosses.ts';
 import { HAZARD_PLAN, type HazardId } from '../content/hazards.ts';
+import { neighbourSockets } from '../rules/links.ts';
 import type { HazardPlacement, Placement } from './state.ts';
+
+/** The Strap needs a Rift that will actually turn a PLONK dark. */
+export function unshieldedRift(
+  cabinet: Cabinet,
+  placements: readonly Placement[],
+  hazards: readonly HazardPlacement[],
+) {
+  return hazards.find(
+    (h) =>
+      h.hazard === 'rift' &&
+      !neighbourSockets(cabinet, h.pegId).some((peg) =>
+        placements.some((p) => p.pegId === peg.id && p.part === 'quotientPeg'),
+      ),
+  );
+}
 
 export function hazardCount(round: number): number {
   return Math.max(0, Math.min(round - 1, HAZARD_PLAN.endless));

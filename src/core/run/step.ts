@@ -174,8 +174,8 @@ function enterWorkshop(state: RunState): RunState {
   const nextRound = state.round + 1;
   const bounty = isBossRound(state.round) ? BOSS_PLAN.bounty : 0;
   const pay = ECONOMY.clearCash + state.dropsLeft * ECONOMY.cashPerUnusedDrop + bounty;
-  const stock = shopStock(state.seed, nextRound, 0, state.relics);
-  const offers = shopOffers(state.seed, nextRound, 0, state.relics);
+  const stock = shopStock(state.seed, nextRound, 0, state.relics, state);
+  const offers = shopOffers(state.seed, nextRound, 0, state.relics, state);
   return {
     ...state,
     phase: 'workshop',
@@ -984,6 +984,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
         workshop.nextRound,
         workshop.rerolls,
         state.relics,
+        state,
       );
       if (cards.length === 0) return reject(state, 'That pack is empty');
       return {
@@ -1045,8 +1046,8 @@ function applyCommand(state: RunState, command: Command): StepResult {
       const cost = ECONOMY.rerollCost + workshop.rerolls;
       if (cost > state.cash) return reject(state, 'Not enough cash');
       const rerolls = workshop.rerolls + 1;
-      const stock = shopStock(state.seed, workshop.nextRound, rerolls, state.relics);
-      const offers = shopOffers(state.seed, workshop.nextRound, rerolls, state.relics);
+      const stock = shopStock(state.seed, workshop.nextRound, rerolls, state.relics, state);
+      const offers = shopOffers(state.seed, workshop.nextRound, rerolls, state.relics, state);
       const draft = workshop.draftTaken
         ? workshop.draft
         : draftOffers(state.seed, workshop.nextRound, state.placements, rerolls);

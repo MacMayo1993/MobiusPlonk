@@ -164,10 +164,13 @@ describe('motion relics', () => {
           x: cabinet.railLeft + 8,
           relicRanks: { railJet: rank },
         });
-        const uses = sample.ledger.filter(
-          (e) => e.kind === 'relic' && e.relic === 'railJet',
-        ).length;
-        peak = Math.max(peak, uses);
+        const uses = sample.ledger.flatMap((e) =>
+          e.kind === 'relic' && e.relic === 'railJet' ? [e.ops] : [],
+        );
+        uses.forEach((ops, i) =>
+          expect(ops).toEqual([{ kind: 'addChips', chips: Math.min(60, (i + 1) * 20) }]),
+        );
+        peak = Math.max(peak, uses.length);
       }
       expect(peak).toBe(rank === 0 ? 2 : 5);
     }
@@ -266,18 +269,62 @@ describe('motion relics', () => {
     expect(result.ledger.some((e) => e.kind === 'cap')).toBe(false);
   });
 
+  it('pays Velvet Rim pairs independently for each PLONK and caps the multiplier', () => {
+    const result = play(['kickStart', 'velvetRim'], { crit: true });
+    for (const discId of [0, 1]) {
+      const uses = result.ledger.flatMap((e) =>
+        e.kind === 'relic' && e.relic === 'velvetRim' && e.discId === discId ? [e.ops] : [],
+      );
+      expect(uses.length).toBeGreaterThan(6);
+      uses.forEach((ops, i) =>
+        expect(ops).toEqual([
+          { kind: 'addChips', chips: 8 },
+          ...([1, 3, 5].includes(i) ? [{ kind: 'addMult', milli: 600 }] : []),
+        ]),
+      );
+    }
+  });
+  it('pays Redshift only on the first solid red hit per row and PLONK, excluding hazards', () => {
+    const pegs = buildPegs(cabinet);
+    for (let seed = 0; seed < 12; seed++) {
+      const result = play(['redshift', 'solarInversion'], {
+        crit: true,
+        seed,
+        special: 'washer',
+        hazards: new Map([[2, 'rustPeg']]),
+      });
+      const seen = new Set<string>();
+      const expected = result.ledger.flatMap((e) => {
+        if (e.kind !== 'contact' || e.face !== 1 || e.passed || e.hazard) return [];
+        const key = e.discId + '-' + pegs[e.pegId]!.row;
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [{ discId: e.discId, tick: e.tick, ops: [{ kind: 'addChips', chips: 6 }] }];
+      });
+      expect(expected.length).toBeGreaterThan(0);
+      expect(
+        result.ledger.flatMap((e) =>
+          e.kind === 'relic' && e.relic === 'redshift'
+            ? [{ discId: e.discId, tick: e.tick, ops: e.ops }]
+            : [],
+        ),
+      ).toEqual(expected);
+    }
+  });
   it('only permits Fractal to repeat score payments, never the hardware', () => {
     for (const id of all) {
-      const pays = id === 'ironHeart' || id === 'velvetRim';
+      const pays = ['ironHeart', 'velvetRim', 'railJet', 'redshift'].includes(id);
       expect(!fractalBlock(id, 3)).toBe(pays);
       if (!pays) continue;
-      const result = play(['kickStart', id], { cardStamps: { [id]: 'fractal' } });
+      const result = play(['kickStart', id], { crit: true, cardStamps: { [id]: 'fractal' } });
       const first = result.ledger.find((e) => e.kind === 'relic' && e.relic === id);
       expect(first?.kind === 'relic' && first.ops.length).toBe(1);
       const copies = result.ledger.filter(
         (e) => e.kind === 'relic' && e.relic === id && e.cardStamp === 'fractal',
       );
       expect(copies).toHaveLength(1);
+      expect(copies[0]).toMatchObject({ ops: first?.kind === 'relic' ? first.ops : [] });
+      expect(result.tracks).toEqual(play(['kickStart', id], { crit: true }).tracks);
     }
   });
 

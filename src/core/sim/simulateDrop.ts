@@ -179,6 +179,8 @@ interface Disc {
   /** Personal Iron Heart stacks. Ballast and special-disc charges are independent. */
   ironHits: number;
   jetCharges: number;
+  cushionedHits: number;
+  redRows?: Set<number>;
   skips: number;
   /** The next part this disc hits scores twice (Echo Chamber). */
   echo: boolean;
@@ -686,6 +688,7 @@ export function simulateDrop(input: DropInput): DropResult {
       gravityMilli: 1000,
       ironHits: 0,
       jetCharges: motion.jetCharges,
+      cushionedHits: 0,
       skips: motion.skips,
       echo: false,
       maxY: y,
@@ -1550,7 +1553,10 @@ export function simulateDrop(input: DropInput): DropResult {
             answer: () => {
               disc.jetCharges--;
               disc.vx = (exit.side === 'right' ? -1 : 1) * RELICS.railJet.params.speed;
-              relicEvent('railJet', disc, new Collector());
+              const jet = new Collector();
+              const { chipsPerBoost, cap } = RELICS.railJet.params;
+              jet.addChips(Math.min(cap, (motion.jetCharges - disc.jetCharges) * chipsPerBoost));
+              relicEvent('railJet', disc, jet);
             },
           },
         disc.ownCrossings === RELICS.returnTrip.params.crossings && {
@@ -2140,11 +2146,29 @@ export function simulateDrop(input: DropInput): DropResult {
           relic: 'skippingStone',
           answer: () => relicEvent('skippingStone', disc, new Collector()),
         },
+        motion.redGravity > 0 &&
+          faceAtContact === 1 &&
+          !passed &&
+          !dry &&
+          !hazard &&
+          !disc.redRows?.has(peg.row) && {
+            relic: 'redshift',
+            answer: () => {
+              (disc.redRows ??= new Set()).add(peg.row);
+              const row = new Collector();
+              row.addChips(RELICS.redshift.params.rowChips);
+              relicEvent('redshift', disc, row);
+            },
+          },
         softened && {
           relic: 'velvetRim',
           answer: () => {
             const cushion = new Collector();
-            cushion.addChips(RELICS.velvetRim.params.chips);
+            const { chips, pairMilli, maxPairs } = RELICS.velvetRim.params;
+            cushion.addChips(chips);
+            disc.cushionedHits++;
+            if (disc.cushionedHits % 2 === 0 && disc.cushionedHits <= 2 * maxPairs)
+              cushion.addMult(pairMilli);
             relicEvent('velvetRim', disc, cushion);
           },
         },
@@ -2665,7 +2689,7 @@ export function simulateDrop(input: DropInput): DropResult {
         // Dark through the dive; the spell's real length is set when it comes back in. Beside a
         // Quotient Peg the Rift still throws the disc, but it comes back clean.
         if (!protection) darkenUntil(disc, Number.MAX_SAFE_INTEGER);
-        if (!grounded && slotOf.has('groundingStrap') && !input.dive) {
+        if (!protection && !grounded && slotOf.has('groundingStrap') && !input.dive) {
           grounded = true;
           groundDisc = disc.id;
         }

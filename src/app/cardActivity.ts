@@ -16,6 +16,27 @@ import {
 import { galleryGuide, launchPreview } from './cardGuide.ts';
 import { opsText, type ReceiptLine, sharesOf } from './receipt.ts';
 
+export function motionResult(id: RelicId, drop: DropResult) {
+  if (!['railJet', 'redshift', 'velvetRim', 'skippingStone'].includes(id)) return;
+  const triggers = drop.ledger.flatMap((e) =>
+    e.kind === 'relic' && e.relic === id && !e.cardStamp ? [e.ops] : [],
+  );
+  const n = triggers.length;
+  const paid = opsText(triggers.flat());
+  const count = (word: string) =>
+    n + ' ' + word + (n === 1 ? '' : 's') + (paid ? ' · ' + paid : '');
+  switch (id) {
+    case 'railJet':
+      return n ? count('rail boost') : 'No boost. Aim near a side rail.';
+    case 'redshift':
+      return n ? count('red row') : 'No red rows. Try a gold release.';
+    case 'velvetRim':
+      return n ? count('hard hit') : 'No hard hits. Try Kickstart.';
+    case 'skippingStone':
+      return n ? count('boosted tap') : 'No skips. Aim at a plain peg.';
+  }
+}
+
 /** Explain the actual route, even for cards that never emitted a score operation. */
 export function cardActivity(
   before: RunState,
@@ -125,25 +146,13 @@ export function cardActivity(
       );
     if (isMotionRelic(id)) {
       const stat = motionText(id, before.relicRanks?.[id]);
-      if (id === 'railJet' || id === 'skippingStone') {
-        const count = drop.ledger.filter(
-          (e) => e.kind === 'relic' && e.relic === id && !e.cardStamp,
-        ).length;
-        return label + count + (id === 'railJet' ? ' rail boosts' : ' boosted taps');
-      }
-      if (id === 'redshift') {
-        const red = drop.ledger.some(
-          (e) => ('face' in e && e.face === 1) || (e.kind === 'split' && e.twinFace === 1),
-        );
-        return label + (red ? stat : 'no red PLONK this drop');
-      }
+      const activity = motionResult(id, drop);
+      if (activity) return label + activity;
       if (id === 'kickStart')
         return label + (liftoff[0]?.dive ? 'Rift dive sets its own speed' : stat);
-      if (id === 'springRim' || id === 'velvetRim') {
-        const pads = id === 'velvetRim' ? (line?.hits ?? 0) + ' hard hits · ' : '';
+      if (id === 'springRim') {
         return (
           label +
-          pads +
           Math.round(discPhysics(relics, before.relicRanks).rebound * 100) +
           '% rebound on hard hits'
         );

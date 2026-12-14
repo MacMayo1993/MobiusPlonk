@@ -200,16 +200,16 @@ export function buildTutorialPages(): readonly BookPage[] {
         ' ',
         bookInk('red', 'Red reads right to left.'),
         ' Drag cards between drops to change the order.\n\n',
-        'Some relics change the flight itself. Compare Moon Dust’s slower fall with Redshift’s faster red climb.',
+        'Some relics change the flight itself. Moon Dust slows the fall. Redshift speeds up the red climb and pays +6 base for each new row hit while red.',
       ],
       actionLabel: 'Watch the rim',
       action:
-        'Spring Rim keeps more speed after a bounce. Rail Jet boosts slow exits from the side rails.',
+        'Velvet Rim adds +0.60 mult for each of the first three pairs of hard hits per PLONK. Rail Jet pays +20 then +40 base for slow rail exits.',
       chips: [
         { id: 'moonDust', kind: 'relic', note: 'Less gravity' },
-        { id: 'redshift', kind: 'relic', note: 'Faster rise' },
-        { id: 'springRim', kind: 'relic', note: 'More bounce' },
-        { id: 'railJet', kind: 'relic', note: 'Rail boost' },
+        { id: 'redshift', kind: 'relic', note: '+6 per red row' },
+        { id: 'velvetRim', kind: 'relic', note: '+0.60 per pair' },
+        { id: 'railJet', kind: 'relic', note: '+20 / +40' },
       ],
       picker: {
         label: `Watch any Relic (${RELIC_IDS.length})`,

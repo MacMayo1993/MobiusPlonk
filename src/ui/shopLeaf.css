@@ -1315,3 +1315,29 @@
   font-variant: small-caps;
   letter-spacing: 0.08em;
 }
+
+.trial-delta {
+  font-size: 0.8rem;
+  line-height: 1.15;
+}
+.trial-delta[data-sign='gain'] {
+  color: #95efbc;
+}
+.trial-delta[data-sign='loss'] {
+  color: #ffad98;
+}
+.relic-trial:has(.trial-choice) .trial-info {
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.relic-trial:has(.trial-choice) .trial-info canvas {
+  max-height: 12dvh;
+}
+@media (max-height: 650px) {
+  .relic-trial:has(.trial-choice) .trial-info canvas {
+    display: none;
+  }
+  .relic-trial:has(.trial-choice) .trial-plate > canvas {
+    max-height: 34dvh;
+  }
+}

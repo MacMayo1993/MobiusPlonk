@@ -19,6 +19,22 @@ function workshop(): RunState {
   }
   throw Error('No Workshop fixture');
 }
+it('compares both boards at the chosen release position without spending the price', () => {
+  const run = workshop(),
+    saved = encodeRun(run);
+  for (const at of [0, 105, 438, 760, 1000]) {
+    const sample = previewRelic(cab, run, 'redshift', 5, at)!;
+    expect(sample.aim).toBe(at);
+    expect(sample.current.drop).toEqual(testLaunch(cab, run, at)!.current.drop);
+    expect(sample.fitted.drop).toEqual(
+      testLaunch(cab, { ...run, cash: run.cash - 5, relics: [...run.relics, 'redshift'] }, at)!
+        .current.drop,
+    );
+  }
+  for (const at of [-1, 0.5, NaN, 1001])
+    expect(previewRelic(cab, run, 'redshift', 5, at)).toBeNull();
+  expect(encodeRun(run)).toBe(saved);
+});
 it('previews every relic without spending, mutating the board or changing the next drop', () => {
   const run = workshop(),
     saved = encodeRun(run);
