@@ -9,8 +9,10 @@ import {
   RELICS,
   DISCS,
   plainTargets,
-  refundFor,
-  rotatedBins,
+  imprintFor,
+  catcherBins,
+  encounter,
+  EXHIBIT_RULES,
   setupHazards,
   shopOfferPrice,
   stakeAmount,
@@ -120,17 +122,21 @@ export function exhibitControls(
       );
     if (selected.length) option('Cancel stake', () => send());
     return note(
-      n ? 'Cash is taken on release, including a dark launch.' : 'Earn at least $1 to stake.',
+      n ? 'Dark launches cancel the stake and keep your cash.' : 'Earn at least $1 to stake.',
     );
   }
   if (mode === 'slab' || mode === 'column') {
     const n = cab.bins.length;
-    const shift = run.relics.includes('carousel') ? ex?.choices?.carousel?.[0] : 0;
+    const plan = encounter(run, cab);
+    const shift =
+      run.relics.includes('carousel') && !plan.covered.includes(run.relics.indexOf('carousel'))
+        ? ex?.choices?.carousel?.[0]
+        : 0;
     const offset = shift === 1 ? 1 : shift === 2 ? -1 : 0;
     options.classList.add('exhibit-columns');
     for (const top of [true, false]) {
       if (top && (!cab.topBins || mode === 'column')) continue;
-      const specs = rotatedBins(top ? cab.topBins!.bins : cab.bins, top ? offset : -offset);
+      const specs = catcherBins(cab, top, offset, plan.swapped);
       specs.forEach((s, i) => {
         const at = top ? i + n : i;
         const text =
@@ -138,17 +144,19 @@ export function exhibitControls(
         option(
           text,
           () => send(at),
-          (selected[0] ?? (mode === 'column' ? Math.floor(n / 2) : 0)) === at,
+          (selected[0] ?? (mode === 'column' ? Math.floor(n / 2) : -1)) === at,
         ).setAttribute(
           'aria-label',
           (mode === 'column' ? 'Column' : top ? 'Top' : 'Bottom') + ' ' + (i + 1) + ' ' + text,
         );
       });
     }
+    if (mode === 'slab')
+      option('Auto · first +40', () => send(), !selected.length).style.gridColumn = '1 / -1';
     return note(
       mode === 'column'
-        ? 'Pick a column. Either end counts.'
-        : 'Choose a catcher to give up. Top row above, bottom below.',
+        ? 'Either end pays. A landing one column away earns a quarter bonus.'
+        : 'Choose a prize to skip for a return flight, or leave it on Auto.',
     );
   }
   if (mode === 'shift' || mode === 'toggle' || mode === 'side') {
@@ -163,9 +171,13 @@ export function exhibitControls(
     );
     return note(
       mode === 'shift'
-        ? 'The bottom row moves the other way.'
+        ? 'First landing · +' +
+            EXHIBIT_RULES.alignedBase +
+            ' aligned or +' +
+            power +
+            ' shifted. Bottom moves the other way.'
         : mode === 'toggle'
-          ? 'Off preserves both multipliers.'
+          ? 'A bump pays both chips. If they miss, landing with a partner still in flight pays half. Off disables both.'
           : 'Reflect the first clean exit on this side.',
     );
   }
@@ -181,10 +193,17 @@ export function exhibitControls(
   }
   if (mode === 'pin' && (w || run.dropIndex > 0))
     return note(
-      w ? 'Pin after entering Preview, before your first drop.' : 'Pin locked until next Preview.',
+      w
+        ? 'Auto blocks the first exposed drain. Move one at the start of Preview to double the base bonus.'
+        : ex?.used?.safetyPin
+          ? 'Used this stage.'
+          : selected.length
+            ? 'Pin locked until next Preview.'
+            : 'Auto protects your first exposed hit.',
     );
   if (mode === 'bookmark' && ex?.used?.bookmark) return note('Used this stage.');
   let values = [...selected];
+  const imprint = id === 'badPress' || id === 'stencil' ? id : undefined;
   const replay = mode === 'print' || mode === 'refund' || mode === 'bookmark';
   const hint = el('p', 'card-insight');
   const grid = el('div', 'portal-grid');
@@ -192,7 +211,7 @@ export function exhibitControls(
   const plain = new Set(plainTargets(run, cab).map((p) => p.id));
   const drains = drainTargets(run, cab, mode === 'fruit').map((h) => h.pegId);
   const confirm = button('Apply', 'btn btn-primary', () => send(...values));
-  const clear = button('Reset', 'btn', () => send());
+  const clear = button(mode === 'bookmark' ? 'Reset' : 'Use Auto', 'btn', () => send());
   const buttons = el('div', 'exhibit-options');
   buttons.append(confirm, clear);
   if (replay) {
@@ -205,42 +224,55 @@ export function exhibitControls(
             ? 'No special peg paid base on the last drop.'
             : 'No prior contact available.',
       );
+    const auto = imprint && imprintFor(imprint, ex?.trace, rank);
+    if (auto && !values.length) values = [auto.event];
+    const valueText = (v: { base: number; mult: number }) =>
+      [
+        v.base ? '+' + v.base + ' base' : '',
+        v.mult ? '+' + (v.mult / 1000).toFixed(2) + ' mult' : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
     note(
-      'Choose a hit from the last drop.' +
-        (mode === 'bookmark' ? '' : ' Then select a plain socket.'),
+      auto
+        ? 'Auto · ' +
+            valueText(auto) +
+            ' on the first plain hit. Tap a socket to aim for the amount below.'
+        : 'Pick a hit to launch an extra chip on the opposite face.',
     );
+    // Identical choices can come from repeated hits on one peg. Keep the
+    // selected event when opening this panel from a particular replay hit.
+    const picks = new Map<string, number>();
     for (const h of hits) {
-      const refund = refundFor(h, rank);
-      const value =
-        mode === 'print'
-          ? '+' + Math.min(power, h.base)
-          : mode === 'refund'
-            ? refund.base
-              ? '+' + refund.base
-              : '+' + (refund.mult / 1000).toFixed(2) + ' mult'
-            : h.face
-              ? 'Blue ↓'
-              : 'Red ↑';
+      const value = imprint
+        ? valueText(imprintFor(imprint, ex?.trace, rank, h.event)!)
+        : h.face
+          ? 'Blue ↓'
+          : 'Red ↑';
+      const title = 'P' + (h.chip + 1) + ' · ' + point(h.peg) + ' · ' + value;
+      if (!picks.has(title) || h.event === values[0]) picks.set(title, h.event);
+    }
+    for (const [title, event] of picks) {
       const node = option(
-        'P' + (h.chip + 1) + ' · ' + point(h.peg) + ' · ' + value,
+        title,
         () => {
-          values = [h.event];
+          values = [event];
           for (const o of options.children) o.setAttribute('aria-pressed', String(o === node));
           render();
         },
-        h.event === values[0],
+        event === values[0],
       );
     }
     options.classList.add('exhibit-picks');
   } else
     note(
       mode === 'band'
-        ? 'Tap two nearby pegs to stretch a band.'
+        ? 'Auto spans the center gap. Tap two nearby pegs to move it.'
         : mode === 'hide'
-          ? 'Choose one or two plain pegs.'
+          ? 'Auto keeps the first plain peg solid and pulses its neighbors. Pick one or two plain pegs to phase them for a full pulse.'
           : mode === 'fruit'
-            ? 'Choose an exposed Rust or Leech.'
-            : 'Select a drain, then a plain socket. Reset to move a different drain.',
+            ? 'Auto reverses the first exposed hit. Choose a Rust or Leech to avoid the half-pay penalty.'
+            : 'Auto blocks the first exposed hit. Pick a drain, then a plain socket to focus protection and double the bonus.',
     );
   const hazards = setupHazards(run, cab);
   if (mode !== 'bookmark')
@@ -280,7 +312,7 @@ export function exhibitControls(
   function render() {
     const valid = !!values.length && validSetup(run, cab, id, values);
     confirm.disabled = !valid;
-    clear.disabled = !selected.length;
+    clear.disabled = !selected.length && (imprint ? values.length < 2 : !values.length);
     nodes.forEach((node, i) => {
       node.setAttribute('aria-pressed', String((replay ? values.slice(1) : values).includes(i)));
       node.disabled =
@@ -291,8 +323,15 @@ export function exhibitControls(
             : !plain.has(i) || (replay && !values.length);
     });
     const points = (replay ? values.slice(1) : values).filter((n) => pegs[n]).map(point);
-    hint.textContent =
-      points.join(' → ') + (valid ? ' · Ready' : values.length ? ' · Choose a legal target' : '');
+    hint.textContent = valid
+      ? (points.length ? points.join(' → ') + ' · ' : '') + 'Ready'
+      : mode !== 'bookmark' && !values.length
+        ? 'Auto'
+        : imprint
+          ? 'Choose a plain socket or leave Auto on.'
+          : values.length
+            ? 'Choose a legal target'
+            : '';
   }
   render();
   panel.append(grid, hint, buttons);

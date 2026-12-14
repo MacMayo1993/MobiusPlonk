@@ -1,5 +1,13 @@
 import { EXHIBIT_RULES as limits, strength, type Exhibit } from '../content/exhibits.ts';
-import { rotatedBins, bandAllowed, refundFor, type ExhibitState } from '../run/exhibits.ts';
+import {
+  catcherBins,
+  trapdoorCatches,
+  bandAllowed,
+  bandAnchors,
+  imprintFor,
+  scaledCredit,
+  type ExhibitState,
+} from '../run/exhibits.ts';
 import { bounceBand } from './band.ts';
 import {
   PART_TABLES,
@@ -975,6 +983,7 @@ export function simulateDrop(input: DropInput): DropResult {
   const used = new Set<Exhibit>();
   const reflected = new Set<number>();
   const winding = new Map<number, number>();
+  let nearMissPaid = false;
   const glass = new Map<number, number>();
   const sharedBase = new Map<number, number>();
   const sour = new Set<number>();
@@ -1019,13 +1028,7 @@ export function simulateDrop(input: DropInput): DropResult {
     });
   };
   const shift = choice('carousel', 0) === 1 ? 1 : choice('carousel') === 2 ? -1 : 0;
-  const rowsFor = (row: BinRow) => {
-    const bins =
-      (row === 'bottom') !== !!input.encounter?.swapped
-        ? cab.bins
-        : (cab.topBins?.bins ?? cab.bins);
-    return rotatedBins(bins, row === 'bottom' ? -shift : shift);
-  };
+  const rowsFor = (row: BinRow) => catcherBins(cab, row === 'top', shift, input.encounter?.swapped);
   const plainSocket = (n: number) =>
     !!pegs[n] && !input.placements.has(n) && !hazardAt[n] && !input.stamps?.has(n);
   const hidden = new Set(
@@ -1033,17 +1036,15 @@ export function simulateDrop(input: DropInput): DropResult {
       ? config?.choices?.vanishingPoint?.filter(plainSocket).slice(0, 2)
       : [],
   );
-  const pinned = config?.choices?.safetyPin?.[1];
+  const pinned = slotOf.has('safetyPin') ? config?.choices?.safetyPin?.[1] : undefined;
+  const print =
+    slotOf.has('stencil') &&
+    imprintFor('stencil', trace, input.relicRanks?.stencil, config?.choices?.stencil?.[0]);
+  const refund =
+    slotOf.has('badPress') &&
+    imprintFor('badPress', trace, input.relicRanks?.badPress, config?.choices?.badPress?.[0]);
   const markedColumn = choice('calledShot', Math.floor(cab.bins.length / 2));
-  const fruit = slotOf.has('forbiddenFruit')
-    ? choice(
-        'forbiddenFruit',
-        pegs.find((p) => {
-          const h = hazardAt[p.id];
-          return (h === 'rustPeg' || h === 'leechPeg') && !quotientLink(p, h);
-        })?.id,
-      )
-    : -1;
+  const fruit = config?.choices?.forbiddenFruit?.[0];
 
   const land = (disc: Disc): void => {
     if (nova) releaseNova();
@@ -1059,7 +1060,8 @@ export function simulateDrop(input: DropInput): DropResult {
       cab.gravityFollowsFace &&
       !disc.flipsLocked &&
       !used.has('trapdoor') &&
-      choice('trapdoor', 0) === slabOffset + index
+      slotOf.has('trapdoor') &&
+      trapdoorCatches(bin, slabOffset + index, config?.choices?.trapdoor?.[0])
     ) {
       used.add('trapdoor');
       flipDisc(disc);
@@ -1158,23 +1160,57 @@ export function simulateDrop(input: DropInput): DropResult {
       disc.face,
       disc,
       wake(
-        shift !== 0 &&
-          !used.has('carousel') && {
-            relic: 'carousel',
+        !used.has('tradingPlaces') &&
+          choice('tradingPlaces', 1) === 1 &&
+          !negative(disc) && {
+            relic: 'tradingPlaces',
             answer: () => {
-              used.add('carousel');
-              rewardCard('carousel', disc, power('carousel'), 0, 0, { note: bin.label });
+              const other = discs.find((d) => d !== disc && d.alive && !negative(d));
+              if (!other) return;
+              used.add('tradingPlaces');
+              const half = Math.floor(power('tradingPlaces') / 2);
+              for (const [chip, partner] of [
+                [disc, other],
+                [other, disc],
+              ] as const) {
+                rewardCard('tradingPlaces', chip, half, 0, 0, {
+                  partnerId: partner.id,
+                  structural: true,
+                  note: 'No bump',
+                });
+              }
             },
           },
-        index === markedColumn &&
-          !used.has('calledShot') && {
-            relic: 'calledShot',
-            answer: () => {
+        !used.has('carousel') && {
+          relic: 'carousel',
+          answer: () => {
+            used.add('carousel');
+            rewardCard('carousel', disc, shift ? power('carousel') : limits.alignedBase, 0, 0, {
+              note: shift ? 'Shifted' : 'Aligned',
+            });
+          },
+        },
+        ((index === markedColumn && !used.has('calledShot')) ||
+          (Math.abs(index - markedColumn) === 1 && !nearMissPaid)) && {
+          relic: 'calledShot',
+          answer: () => {
+            if (index === markedColumn) {
               used.add('calledShot');
               rewardCard('calledShot', disc, power('calledShot'));
-            },
+            } else {
+              nearMissPaid = true;
+              rewardCard(
+                'calledShot',
+                disc,
+                mulMilli(power('calledShot'), limits.nearMissMilli),
+                0,
+                0,
+                { note: 'Adjacent' },
+              );
+            }
           },
-        !!winding.get(disc.id) && {
+        },
+        winding.has(disc.id) && {
           relic: 'windingNumber',
           answer: () => {
             const net = winding.get(disc.id)!;
@@ -1182,7 +1218,7 @@ export function simulateDrop(input: DropInput): DropResult {
               'windingNumber',
               disc,
               0,
-              Math.min(limits.maxWraps, Math.abs(net)) * power('windingNumber'),
+              Math.max(1, Math.min(limits.maxWraps, Math.abs(net))) * power('windingNumber'),
               0,
               { note: 'Net wraps ' + net },
             );
@@ -1480,7 +1516,7 @@ export function simulateDrop(input: DropInput): DropResult {
     })
       ? mark
       : undefined;
-  const primaryFace: Face = bookmark ? reversed : redFromAntipode !== flippedByPendulum ? 1 : 0;
+  const primaryFace: Face = redFromAntipode !== flippedByPendulum ? 1 : 0;
   const launchYFor = (face: Face): number => launchHeight(cab, face);
   const launchVyFor = (face: Face): number =>
     face === 1 && canLaunchRed ? -motion.launchSpeed : motion.launchSpeed;
@@ -1734,7 +1770,9 @@ export function simulateDrop(input: DropInput): DropResult {
         reflect && {
           relic: 'kleinBottle',
           answer: () =>
-            rewardCard('kleinBottle', disc, power('kleinBottle'), 0, 0, { note: 'Reflected exit' }),
+            rewardCard('kleinBottle', disc, power('kleinBottle'), 0, limits.reflectionFactor, {
+              note: 'Reflected exit',
+            }),
         },
 
         bonusCall('twistedRibbon'),
@@ -1899,7 +1937,7 @@ export function simulateDrop(input: DropInput): DropResult {
     source: Peg,
     strengthMilli: number,
     targets: readonly Peg[] = neighbours[source.id]!,
-    pulseRelic?: 'antipodalTwins' | 'supernova',
+    pulseRelic?: 'antipodalTwins' | 'supernova' | 'vanishingPoint',
   ): void => {
     for (const peg of targets) {
       // A hazard has no points to give.
@@ -1923,6 +1961,8 @@ export function simulateDrop(input: DropInput): DropResult {
       if (part) {
         behaviourAt(peg.id, part).onPulse(ctx);
       } else plainReward(collector, disc.face, strengthMilli);
+      // An effect-only special still carries the chip's face reward on an exhibit pulse.
+      if (pulseRelic && collector.empty) plainReward(collector, disc.face, strengthMilli);
       ledger.push({
         kind: 'pulse',
         ...(pulseRelic && { pulseRelic }),
@@ -1960,6 +2000,7 @@ export function simulateDrop(input: DropInput): DropResult {
     const faceAtContact = disc.face;
     const beforeHit = scores.get(disc.id);
     const real = !passed && !dry && !negative(disc);
+    let pinHit = false;
     let fruitGain = 0,
       fruitMult = 0;
     const collector = new Collector();
@@ -2148,15 +2189,32 @@ export function simulateDrop(input: DropInput): DropResult {
           );
         } else if (hazard === 'rustPeg' || hazard === 'leechPeg') {
           protection = quotientLink(peg, hazard);
-          if (real && !protection && fruit === peg.id && !used.has('forbiddenFruit')) {
+          const reverse =
+            real &&
+            !protection &&
+            slotOf.has('forbiddenFruit') &&
+            (fruit === undefined || fruit === peg.id) &&
+            !used.has('forbiddenFruit');
+          // Auto saves the pin for the next drain if a conversion already covers this one.
+          // A manually placed pin still pays its socket bonus beside a Quotient Peg.
+          pinHit =
+            real &&
+            slotOf.has('safetyPin') &&
+            !config?.used?.safetyPin &&
+            !used.has('safetyPin') &&
+            (pinned === undefined ? !protection && !reverse : pinned === peg.id);
+          if (reverse) {
             const loss = collector.ops.shift();
-            const cap = power('forbiddenFruit');
-            if (loss?.kind === 'addChips') fruitGain = Math.min(cap, -loss.chips * hazardTimes);
-            if (loss?.kind === 'addMult') fruitMult = Math.min(cap * 10, -loss.milli * hazardTimes);
+            const rank = input.relicRanks?.forbiddenFruit;
+            if (loss?.kind === 'addChips')
+              fruitGain = scaledCredit('forbiddenFruit', -loss.chips * hazardTimes, rank);
+            if (loss?.kind === 'addMult')
+              fruitMult = scaledCredit('forbiddenFruit', -loss.milli * hazardTimes, rank, 10);
             used.add('forbiddenFruit');
-            sour.add(disc.id);
-          } else hazardOps = resolveDrain(collector, !!protection);
-          if (!protection && !fruitGain && !fruitMult) {
+            if (fruit === undefined) sour.add(disc.id);
+          } else if (pinHit && !protection) collector.ops.length = 0;
+          else hazardOps = resolveDrain(collector, !!protection);
+          if (!protection && !pinHit && !fruitGain && !fruitMult) {
             for (const [id, p] of input.placements) {
               if (p === 'debtCollector') pegMemory[id] = (pegMemory[id] ?? 0) + 1;
             }
@@ -2180,7 +2238,8 @@ export function simulateDrop(input: DropInput): DropResult {
           factorMilli: paramsAt(peg.id).shadowPeg.params.darkFactorMilli,
         });
       }
-    } else plainReward(collector, disc.face, sour.has(disc.id) ? 500 : MILLI);
+    } else
+      plainReward(collector, disc.face, real && sour.delete(disc.id) ? limits.sourMilli : MILLI);
     // Only direct base, before gallery, stamps, painted bonuses or echo repeats.
     const needBase = real && !hazard && (part || slotOf.has('quantumEntanglement'));
     const directBase = needBase
@@ -2354,15 +2413,47 @@ export function simulateDrop(input: DropInput): DropResult {
           answer: () =>
             rewardCard('forbiddenFruit', disc, fruitGain, fruitMult, 0, { targetPeg: peg.id }),
         },
+        pinHit && {
+          relic: 'safetyPin',
+          answer: () => {
+            used.add('safetyPin');
+            const base = power('safetyPin');
+            rewardCard(
+              'safetyPin',
+              disc,
+              pinned === undefined ? Math.floor(base / 2) : base,
+              0,
+              0,
+              { targetPeg: peg.id },
+            );
+          },
+        },
         real &&
-          hazard &&
-          pinned === peg.id &&
-          !config?.used?.safetyPin &&
-          !used.has('safetyPin') && {
-            relic: 'safetyPin',
+          bounces > 0 &&
+          (peg.id === anchorA || peg.id === anchorB) &&
+          !paidAnchors.has(peg.id) && {
+            relic: 'rubberBand',
             answer: () => {
-              used.add('safetyPin');
-              rewardCard('safetyPin', disc, power('safetyPin'), 0, 0, { targetPeg: peg.id });
+              paidAnchors.add(peg.id);
+              rewardCard('rubberBand', disc, limits.bandBase, 0, 0, {
+                targetPeg: peg.id,
+                note: 'Anchor',
+              });
+            },
+          },
+        real &&
+          slotOf.has('vanishingPoint') &&
+          !hidden.size &&
+          !used.has('vanishingPoint') &&
+          plainSocket(peg.id) && {
+            relic: 'vanishingPoint',
+            answer: () => {
+              used.add('vanishingPoint');
+              rewardCard('vanishingPoint', disc, Math.floor(power('vanishingPoint') / 2), 0, 0, {
+                targetPeg: peg.id,
+                note: 'Half pulse',
+              });
+              pulse(disc, peg, limits.autoPulse, neighbours[peg.id], 'vanishingPoint');
             },
           },
         real &&
@@ -2401,14 +2492,21 @@ export function simulateDrop(input: DropInput): DropResult {
           },
         real &&
           plainSocket(peg.id) &&
-          paint.has(peg.id) &&
-          paint.get(peg.id) !== faceAtContact && {
+          paint.has(peg.id) && {
             relic: 'wetPaint',
             answer: () => {
+              const opposite = paint.get(peg.id) !== faceAtContact;
               paint.delete(peg.id);
-              rewardCard('wetPaint', disc, limits.paintBase, limits.paintMult, 0, {
-                targetPeg: peg.id,
-              });
+              rewardCard(
+                'wetPaint',
+                disc,
+                opposite ? limits.paintBase : limits.paintSameBase,
+                opposite ? limits.paintMult : 0,
+                0,
+                {
+                  targetPeg: peg.id,
+                },
+              );
             },
           },
         real &&
@@ -2433,30 +2531,25 @@ export function simulateDrop(input: DropInput): DropResult {
             },
           },
         real &&
-          config?.choices?.stencil?.[1] === peg.id &&
+          print &&
+          (!config?.choices?.stencil?.length || config.choices.stencil[1] === peg.id) &&
           plainSocket(peg.id) &&
           !used.has('stencil') && {
             relic: 'stencil',
             answer: () => {
-              const hit = trace?.prints.find((h) => h.event === choice('stencil'));
-              if (!hit) return;
               used.add('stencil');
-              rewardCard('stencil', disc, Math.min(power('stencil'), hit.base), 0, 0, {
-                targetPeg: peg.id,
-              });
+              rewardCard('stencil', disc, print.base, print.mult, 0, { targetPeg: peg.id });
             },
           },
         real &&
-          config?.choices?.badPress?.[1] === peg.id &&
+          refund &&
+          (!config?.choices?.badPress?.length || config.choices.badPress[1] === peg.id) &&
           plainSocket(peg.id) &&
           !used.has('badPress') && {
             relic: 'badPress',
             answer: () => {
-              const hit = trace?.refunds.find((h) => h.event === choice('badPress'));
-              if (!hit) return;
               used.add('badPress');
-              const value = refundFor(hit, input.relicRanks?.badPress);
-              rewardCard('badPress', disc, value.base, value.mult, 0, { targetPeg: peg.id });
+              rewardCard('badPress', disc, refund.base, refund.mult, 0, { targetPeg: peg.id });
             },
           },
         markers.some((marker) => marker.kind === 'gateFlip') && {
@@ -2900,21 +2993,24 @@ export function simulateDrop(input: DropInput): DropResult {
     scoreContact(disc, peg, false, true);
   };
 
-  const [anchorA = -1, anchorB = -1] = config?.choices?.rubberBand ?? [];
+  const paidAnchors = new Set<number>();
+  const [anchorA = -1, anchorB = -1] = slotOf.has('rubberBand')
+    ? bandAnchors(cab, pegs, hidden, config?.choices?.rubberBand)
+    : [];
   let bounces =
     slotOf.has('rubberBand') && bandAllowed(cab, pegs, anchorA, anchorB) ? power('rubberBand') : 0;
   const cut = choice('mobiusScissors', Math.floor((cab.rows.length - 1) / 2));
   const cutY =
     cab.rows[cut] && cab.rows[cut + 1] ? (cab.rows[cut]!.y + cab.rows[cut + 1]!.y) / 2 : undefined;
+  const phased = new Set<number>();
   const shadowHits = new Set<number>();
   const shadowParts = slotOf.has('antipodalTwins') ? pegs.filter((p) => partAt(p.id)) : [];
 
   function geometry(d: Disc, x: number, y: number) {
     if (bounces > 0 && bounceBand(d, x, y, pegs[anchorA]!, pegs[anchorB]!, cab.discRadius)) {
       bounces--;
-      rewardCard('rubberBand', d, 0, 0, 0, {
+      rewardCard('rubberBand', d, limits.bandBase, limits.bandMult, 0, {
         note: bounces ? bounces + ' bounces left' : 'Band snapped',
-        structural: true,
       });
     }
     if (
@@ -2927,7 +3023,7 @@ export function simulateDrop(input: DropInput): DropResult {
     ) {
       used.add('mobiusScissors');
       const face = d.face === 0 ? 1 : 0;
-      const half = Math.floor(scores.get(d.id).chips / 2);
+      const copied = Math.min(limits.splitCopyCap, Math.floor(scores.get(d.id).chips / 2));
       const twin = spawn(d.x, d.y, -d.vx, -d.vy, face);
       const source = pegs.reduce((a, b) =>
         Math.abs(a.y - cutY) + Math.abs(a.x - d.x) < Math.abs(b.y - cutY) + Math.abs(b.x - d.x)
@@ -2945,11 +3041,10 @@ export function simulateDrop(input: DropInput): DropResult {
         sourceRelic: 'mobiusScissors',
         dropAfter: liveTotal(),
       });
-      rewardCard('mobiusScissors', d, -half, 0, 0, { partnerId: twin.id, structural: true });
       rewardCard(
         'mobiusScissors',
         twin,
-        half + power('mobiusScissors') - scores.get(twin.id).chips,
+        copied + power('mobiusScissors') - scores.get(twin.id).chips,
         0,
         0,
         { partnerId: d.id, structural: true },
@@ -2963,7 +3058,13 @@ export function simulateDrop(input: DropInput): DropResult {
         if (shadowHits.size >= 2) break;
         const dx = p.x - sx,
           dy = p.y - sy;
-        if (dx * dx + dy * dy >= minDist2 || shadowHits.has(p.id) || !partAt(p.id)) continue;
+        if (
+          dx * dx + dy * dy >= minDist2 ||
+          shadowHits.has(p.id) ||
+          !partAt(p.id) ||
+          house.spentInk(p.id)
+        )
+          continue;
         shadowHits.add(p.id);
         rewardCard('antipodalTwins', d, 0, 0, 0, {
           targetPeg: p.id,
@@ -2976,12 +3077,18 @@ export function simulateDrop(input: DropInput): DropResult {
   }
 
   function pairChips() {
+    if (discs.length < 2) return;
     if (
+      (holder === undefined && !used.has('hotPotato') && slotOf.has('hotPotato')) ||
       (!used.has('quantumEntanglement') && slotOf.has('quantumEntanglement')) ||
       (!used.has('binaryStar') && slotOf.has('binaryStar'))
     ) {
       const eligible = discs.filter((d) => free(d) && !negative(d));
       const [a, b] = eligible;
+      if (a && b && holder === undefined && !used.has('hotPotato') && slotOf.has('hotPotato')) {
+        holder = b.id;
+        rewardCard('hotPotato', b, 0, 0, 0, { note: 'Token', structural: true });
+      }
       if (a && b && !used.has('quantumEntanglement') && slotOf.has('quantumEntanglement')) {
         used.add('quantumEntanglement');
         linked = [a, b];
@@ -2996,15 +3103,22 @@ export function simulateDrop(input: DropInput): DropResult {
         const [p, q] = eligible.filter((d) => Math.abs(d.y - row.y) <= 2 * rowPitch);
         if (p && q) {
           orbitPair = [p, q];
-          pullUntil = tick + power('binaryStar');
+          pullUntil = tick + limits.pullTicks;
           used.add('binaryStar');
-          rewardCard('binaryStar', p, 0, 0, 0, { partnerId: q.id, note: 'Pull', structural: true });
+          rewardCard('binaryStar', p, limits.pullBase, 0, power('binaryStar'), {
+            partnerId: q.id,
+            note: 'Pull',
+          });
+          rewardCard('binaryStar', q, limits.pullBase, 0, power('binaryStar'), {
+            partnerId: p.id,
+            note: 'Pull',
+          });
         }
       }
     }
     if (!orbitPair) return;
     const [a, b] = orbitPair;
-    if (tick >= pullUntil || !free(a) || !free(b)) {
+    if (tick >= pullUntil || !free(a) || !free(b) || negative(a) || negative(b)) {
       orbitPair = undefined;
       return;
     }
@@ -3085,12 +3199,13 @@ export function simulateDrop(input: DropInput): DropResult {
         continue;
       }
       if (hidden.has(peg.id)) {
-        if (!used.has('vanishingPoint')) {
-          used.add('vanishingPoint');
-          rewardCard('vanishingPoint', disc, power('vanishingPoint'), 0, 0, {
+        if (!phased.has(peg.id)) {
+          phased.add(peg.id);
+          rewardCard('vanishingPoint', disc, power('vanishingPoint'), 0, limits.passageFactor, {
             targetPeg: peg.id,
             note: 'Open lane',
           });
+          pulse(disc, peg, MILLI, neighbours[peg.id], 'vanishingPoint');
         }
         continue;
       }
@@ -3262,10 +3377,7 @@ export function simulateDrop(input: DropInput): DropResult {
     const vx = (rng.next() - 0.5) * PHYSICS.launchJitter + offset * PHYSICS.hopperSpeedPerOffset;
     const face = paired && i === 1 ? (primaryFace === 0 ? 1 : 0) : primaryFace;
     const x = input.x + slot * spacing;
-    const disc =
-      i === 0 && bookmark
-        ? spawn(bookmark.x, markY, vx, launchVyFor(face), face)
-        : spawn(x, launchYFor(face), vx, launchVyFor(face), face);
+    const disc = spawn(x, launchYFor(face), vx, launchVyFor(face), face);
     if (input.dive) startDive(disc, input.x, diveY + offset);
     ledger.push({
       kind: 'launch',
@@ -3290,13 +3402,32 @@ export function simulateDrop(input: DropInput): DropResult {
     wake(
       bookmark && {
         relic: 'bookmark',
-        answer: (_, d) =>
-          rewardCard('bookmark', d, power('bookmark'), 0, 0, {
+        answer: () => {
+          if (liveCount() >= RESOLUTION.maxLiveDiscs) return;
+          const extra = spawn(
+            bookmark.x,
+            markY,
+            (rng.next() - 0.5) * PHYSICS.launchJitter,
+            launchVyFor(reversed),
+            reversed,
+          );
+          ledger.push({
+            kind: 'launch',
+            dropAfter: liveTotal(),
+            sourceRelic: 'bookmark',
+            tick,
+            discId: extra.id,
+            x: extra.x,
+            face: extra.face,
+          });
+          rewardCard('bookmark', extra, power('bookmark'), 0, 0, {
             targetPeg: bookmark.id,
-            note: 'Resume here',
-          }),
+            note: 'Extra launch',
+          });
+        },
       },
-      !config?.used?.allIn &&
+      !input.dive &&
+        !config?.used?.allIn &&
         choice('allIn') > 0 && {
           relic: 'allIn',
           answer: (_, d) => {
@@ -3449,11 +3580,12 @@ export function simulateDrop(input: DropInput): DropResult {
     ),
   );
 
-  // Crit pairs and gallery releases start at the mouths. Later IDs are forks, copies or returns.
+  // Bookmark joins the launch group at its selected peg. Later IDs are forks, copies or returns.
   const launchGroupSize = discs.length;
   if (slotOf.has('glassCannon'))
     for (const d of discs) {
-      glass.set(d.id, power('glassCannon'));
+      const bonus = power('glassCannon');
+      glass.set(d.id, bonus - mulMilli(bonus, limits.glassKeepMilli));
       readGallery(d.face, d, [
         {
           relic: 'glassCannon',
@@ -3480,7 +3612,11 @@ export function simulateDrop(input: DropInput): DropResult {
     b.y += push * ny;
     const relative = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
     if (relative >= 0) return;
-    if (orbitPair?.includes(a) && orbitPair.includes(b)) orbitPair = undefined;
+    if (orbitPair?.includes(a) && orbitPair.includes(b)) {
+      orbitPair = undefined;
+      rewardCard('binaryStar', a, 0, limits.pullCollisionMult, 0, { partnerId: b.id, note: 'Met' });
+      rewardCard('binaryStar', b, 0, limits.pullCollisionMult, 0, { partnerId: a.id, note: 'Met' });
+    }
     const impulse = (-(1 + PHYSICS.discRestitution) * relative) / 2;
     a.vx -= impulse * nx;
     a.vy -= impulse * ny;
@@ -3511,16 +3647,31 @@ export function simulateDrop(input: DropInput): DropResult {
             )
               return;
             used.add('tradingPlaces');
-            glass.delete(a.id);
-            glass.delete(b.id);
-            const delta = scores.get(b.id).multMilli - scores.get(a.id).multMilli;
-            rewardCard('tradingPlaces', a, power('tradingPlaces'), delta, 0, {
+            // Compare the two rounded, capped personal payouts, including the bump bonus.
+            const bonus = power('tradingPlaces');
+            const left = scores.get(a.id),
+              right = scores.get(b.id);
+            const pairValue = (ma: number, mb: number) =>
+              settle({ chips: Math.min(TALLY_CAP.chips, left.chips + bonus), multMilli: ma }).raw +
+              settle({ chips: Math.min(TALLY_CAP.chips, right.chips + bonus), multMilli: mb }).raw;
+            const swap =
+              pairValue(right.multMilli, left.multMilli) >
+              pairValue(left.multMilli, right.multMilli);
+            const delta = swap ? right.multMilli - left.multMilli : 0;
+            if (swap) {
+              glass.delete(a.id);
+              glass.delete(b.id);
+            }
+            const note = swap ? 'Swapped' : 'Kept';
+            rewardCard('tradingPlaces', a, bonus, delta, 0, {
               partnerId: b.id,
               structural: true,
+              note,
             });
-            rewardCard('tradingPlaces', b, power('tradingPlaces'), -delta, 0, {
+            rewardCard('tradingPlaces', b, bonus, -delta, 0, {
               partnerId: a.id,
               structural: true,
+              note,
             });
           },
         },
@@ -3564,6 +3715,9 @@ export function simulateDrop(input: DropInput): DropResult {
               a.purpleAt = tick;
               b.alive = false;
               if (holder === b.id) holder = a.id;
+              // The threshold can be crossed earlier in this same collision.
+              // The queued pulses belong to the surviving account after fusion.
+              if (nova?.disc === b) nova.disc = a;
               if (linked?.includes(a) || linked?.includes(b)) linked = undefined;
               if (orbitPair?.includes(a) || orbitPair?.includes(b)) orbitPair = undefined;
               glass.delete(a.id);
@@ -3593,9 +3747,10 @@ export function simulateDrop(input: DropInput): DropResult {
     nova = undefined;
     const dist = (p: Peg) => (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y);
     const near = pegs
-      .filter((p) => partAt(p.id) && dist(p) <= 4 * rowPitch * rowPitch)
+      .filter((p) => partAt(p.id) && !hazardAt[p.id] && !house.spentInk(p.id))
       .sort((a, b) => dist(a) - dist(b) || a.id - b.id)
       .slice(0, 2);
+    if (!near.length) return;
     rewardCard('supernova', disc, 0, 0, 0, { note: 'Pulse ×' + near.length, structural: true });
     for (const p of near) pulse(disc, p, power('supernova'), [p], 'supernova');
   }
@@ -3607,7 +3762,8 @@ export function simulateDrop(input: DropInput): DropResult {
       capped = 'time';
       break;
     }
-    if (slotOf.has('binaryStar') || slotOf.has('quantumEntanglement')) pairChips();
+    if (slotOf.has('binaryStar') || slotOf.has('quantumEntanglement') || slotOf.has('hotPotato'))
+      pairChips();
     const moving = discs.filter((disc) => disc.alive);
     let stepped = 0;
     for (const disc of moving) {

@@ -1,5 +1,6 @@
 import {
   FLIP_SAVANT_COOLDOWN_SECONDS,
+  isExhibit,
   PHYSICS,
   PLONK_RANK,
   RELICS,
@@ -46,6 +47,27 @@ export function liveCards(
       for (const bin of run.boardMemory?.lit ?? []) lit.add(bin);
       goal = run.relicRanks?.fullHouse === PLONK_RANK ? 3 : 4;
       for (const id of active) {
+        const choice = isExhibit(id) ? run.exhibits?.choices?.[id] : undefined;
+        if (id === 'trapdoor' || id === 'stencil' || id === 'badPress') {
+          if (
+            id === 'trapdoor' ||
+            (id === 'stencil'
+              ? run.exhibits?.trace?.prints.length
+              : run.exhibits?.trace?.refunds.length)
+          )
+            show(id, choice?.length ? 'Aim' : 'Auto');
+        }
+        if (
+          id === 'rubberBand' ||
+          id === 'vanishingPoint' ||
+          id === 'forbiddenFruit' ||
+          id === 'safetyPin'
+        ) {
+          if (id === 'safetyPin' && run.exhibits?.used?.safetyPin) show(id, 'Used');
+          else show(id, choice?.length ? 'Aim' : 'Auto');
+        }
+        if (id === 'bookmark' && run.exhibits?.trace?.stops.length && !run.exhibits.used?.bookmark)
+          show(id, choice?.length ? '+1' : 'Set');
         if (id === 'brassResonance') show(id, '0/6');
         if (id === 'fullHouse') show(id, Math.min(lit.size, goal) + '/' + goal);
         if (id === 'tallyStick') show(id, String(notches));
@@ -60,6 +82,18 @@ export function liveCards(
       };
       if (e.kind === 'relic') {
         light(e.relic, e.read);
+        if (isExhibit(e.relic) && !e.cardStamp) {
+          const op = e.ops[0];
+          if (e.relic === 'hotPotato' && e.structural) show(e.relic, 'P' + (e.discId + 1));
+          if (e.relic === 'tradingPlaces' && e.note !== 'No bump')
+            show(e.relic, e.note === 'Swapped' ? 'Swap' : 'Keep');
+          else if (op?.kind === 'addChips' && op.chips > 0) show(e.relic, '+' + op.chips);
+          else if (op?.kind === 'mulMult') show(e.relic, '×' + op.factorMilli / 1000);
+          else if (op?.kind === 'addMult' && op.milli > 0)
+            show(e.relic, '+' + Number((op.milli / 1000).toFixed(2)) + 'm');
+          else if (e.relic === 'glassCannon' && e.structural) set(e.relic, '');
+          else if (e.relic === 'supernova') show(e.relic, 'Nova');
+        }
         if (
           e.relic === 'savantMagritte' ||
           e.relic === 'savantMobius' ||

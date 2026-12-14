@@ -113,7 +113,7 @@ it('lets players change targets and try reserved stock on a disposable Workshop 
     id: 'pawnShop',
     values: [8],
   })!;
-  expect(pawn.fitted.dealCash).toBe(3);
+  expect(pawn.fitted.dealCash).toBe(4);
   expect(pawn.fitted.installed.has(8)).toBe(false);
   expect(pawn.current.installed.has(8)).toBe(true);
   expect(encodeRun(sample)).toBe(before);

@@ -73,6 +73,10 @@ export function createHouse(
       emit(disc, id, id, 'toll', stacks[id] - 1, blocked ? 'block' : 'load');
       return blocked;
     },
+    // Inspect pulse candidates without spending their first Wet Ink activation.
+    spentInk(peg: number) {
+      return uses.get(peg) === 0;
+    },
     wet(peg: number, disc: number) {
       const id = layout.ink.get(peg);
       if (id === undefined) return false;

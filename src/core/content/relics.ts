@@ -485,11 +485,9 @@ export function fractalBlock(id: RelicId, rank = 0): string | undefined {
     ([
       'pawnShop',
       'layaway',
-      'binaryStar',
       'tradingPlaces',
       'quantumEntanglement',
       'supernova',
-      'rubberBand',
       'antipodalTwins',
       'mobiusScissors',
       'allIn',

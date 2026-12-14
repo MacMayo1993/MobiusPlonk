@@ -1,4 +1,4 @@
-import { isExhibit, type ExhibitState } from '../core/index.ts';
+import { isExhibit, strength, type ExhibitState } from '../core/index.ts';
 import {
   buildPegs,
   discsForDrop,
@@ -464,9 +464,15 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
 
   let subtitle: string = def.summary;
   if (id === 'pawnShop')
-    subtitle += ' Workshop example · pawn a $3 advance, then your socket plays as plain.';
+    subtitle +=
+      ' Workshop example · take $' +
+      strength('pawnShop') +
+      ' now and get the peg back after Closing.';
   if (id === 'layaway')
-    subtitle += ' Workshop example · reserve a $7 card now for $1 and pay $6 next time.';
+    subtitle +=
+      ' Workshop example · reserve a $7 card for $1 and pay $' +
+      (6 - strength('layaway')) +
+      ' next time.';
   if (id === 'extraToken')
     subtitle +=
       ' Opening stage · ' + dropsForRound([], 1) + ' → ' + dropsForRound(relics, 1) + ' drops.';

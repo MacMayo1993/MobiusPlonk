@@ -1,12 +1,14 @@
 import { exhibitControls } from './exhibitControls.ts';
-import { opsText } from '../app/receipt.ts';
-import { motionResult } from '../app/cardActivity.ts';
+import { exhibitResult, motionResult } from '../app/cardActivity.ts';
 import { previewRelic, testLaunch } from '../app/relicPreview.ts';
 import {
   AIM,
   EXHIBITS,
   isExhibit,
-  rotatedBins,
+  bandAnchors,
+  catcherBins,
+  trapdoorCatches,
+  strength,
   type Command,
   discRadiusMilli,
   PHYSICS,
@@ -231,39 +233,22 @@ function showTrial(
     const zone = next.meter.zones.find((z) => z.kind === 'crit');
     const crossings = next.drop.stats.physicalCrossings;
     const motion = id && on && next.active.includes(id) ? motionResult(id, next.drop) : undefined;
-    const first = next.drop.ledger.find(
-      (e) => e.kind === 'relic' && e.relic === id && !e.cardStamp,
-    );
     const example =
       on && id && isExhibit(id) && next.active.includes(id)
-        ? id === 'glassCannon'
-          ? 'P1 · ' +
-            next.drop.ledger.filter(
-              (e) => e.kind === 'relic' && e.relic === id && e.discId === 0 && e.structural,
-            ).length +
-            ' hits cost 0.25 each'
-          : first?.kind === 'relic' && id === 'forbiddenFruit'
-            ? 'P' +
-              (first.discId + 1) +
-              ' · ' +
-              opsText(first.ops, first.cash) +
-              ' · plain hits halved'
-            : first?.kind === 'relic'
-              ? 'P' +
-                (first.discId + 1) +
-                ' · ' +
-                (first.note || opsText(first.ops, first.cash) || 'Activated')
-              : id === 'pawnShop'
-                ? next.dealCash
-                  ? 'Pawned until Closing'
-                  : 'Set up a $3 advance'
-                : id === 'layaway'
-                  ? next.dealCash
-                    ? 'Reserved for $1'
-                    : 'Set up a reservation'
-                  : EXHIBITS[id].mode !== 'auto' && !trial
-                    ? 'Try Set up'
-                    : 'No trigger on this path'
+        ? (exhibitResult(id, next.drop) ??
+          (id === 'pawnShop'
+            ? next.dealCash
+              ? 'Pawned until Closing'
+              : 'Set up a $' + strength(id) + ' advance'
+            : id === 'layaway'
+              ? next.dealCash
+                ? 'Reserved for $1'
+                : 'Set up a reservation'
+              : id === 'allIn' && (next.zone === 'red' || next.zone === 'void')
+                ? 'Dark launch · cash kept'
+                : EXHIBITS[id].mode !== 'auto' && !trial
+                  ? 'Try Set up'
+                  : 'No trigger on this path'))
         : undefined;
     detail.textContent =
       example ??
@@ -304,7 +289,8 @@ function showTrial(
     }
     ink.fillStyle = '#fff8da';
     ink.fillRect(cab.railLeft + (span * aim) / AIM.span - 3, 6, 6, 26);
-    const drawCatchers = (bins: Cabinet['bins'], y: number) => {
+    const drawCatchers = (top: boolean, y: number) => {
+      const bins = catcherBins(cab, top, next.shift, next.swapped);
       const w = span / bins.length;
       bins.forEach((bin, i) => {
         ink.fillStyle = '#0a1629';
@@ -316,13 +302,23 @@ function showTrial(
               ? '#75c8f6'
               : '#cfaff5';
         ink.fillRect(cab.railLeft + w * i + 7, y + 4, w - 14, 5);
+        if (
+          next.active.includes('trapdoor') &&
+          trapdoorCatches(bin, i + (top ? bins.length : 0), next.choices.trapdoor?.[0])
+        ) {
+          ink.fillStyle = '#ff9078';
+          ink.fillRect(cab.railLeft + w * i + 7, y + 22, w - 14, 5);
+        }
       });
     };
-    drawCatchers(rotatedBins(cab.bins, -next.shift), cab.binTop + 14);
-    if (cab.topBins)
-      drawCatchers(rotatedBins(cab.topBins.bins, next.shift), cab.topBins.bottom - 34);
-    const band = next.active.includes('rubberBand') && next.choices.rubberBand;
-    if (band) {
+    drawCatchers(false, cab.binTop + 14);
+    if (cab.topBins) drawCatchers(true, cab.topBins.bottom - 34);
+    const hidden = new Set(
+      next.active.includes('vanishingPoint') ? next.choices.vanishingPoint : [],
+    );
+    const band =
+      next.active.includes('rubberBand') && bandAnchors(cab, pegs, hidden, next.choices.rubberBand);
+    if (band && band.length === 2) {
       const a = pegs[band[0]!]!,
         b = pegs[band[1]!]!;
       ink.strokeStyle = '#ffd26d';
@@ -333,8 +329,7 @@ function showTrial(
       ink.stroke();
     }
     for (const peg of pegs) {
-      if (next.active.includes('vanishingPoint') && next.choices.vanishingPoint?.includes(peg.id))
-        continue;
+      if (hidden.has(peg.id)) continue;
       const { x, y, id: pid } = peg;
       const part = next.installed.get(pid) ?? next.hazards.get(pid);
       if (next.highlights.has(pid)) {
