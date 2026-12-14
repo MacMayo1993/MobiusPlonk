@@ -1,5 +1,9 @@
 # Design log
 
+## 2026-12-14 · Rubber Band under the Curator (rules 0.73.2)
+
+Automatic Rubber Band anchors skip only sockets that Vanishing Point actually phases. When the Curator covers Vanishing Point, its saved targets leave the band in place during the drop, on the board and in the Workshop preview.
+
 ## 2026-12-14 · Interactive relics (rules 0.73.1)
 
 The [card index](card-index.md#relics) lists each reward and rank. Prices, Workshop odds, targets and drop budgets stay the same. Quantum Entanglement and Afterimage keep their payouts.

@@ -66,10 +66,10 @@ export function mountExhibitGlass(cab: Cabinet, top: number, height: number) {
     if (has('badPress')) ring(choices.badPress?.[1], '#80ebac', 20);
     if (has('forbiddenFruit')) ring(choices.forbiddenFruit?.[0], red, 21, '14 4');
     if (has('safetyPin')) ring(choices.safetyPin?.[1], gold, 20, '6 4');
-    if (has('vanishingPoint'))
-      for (const n of choices.vanishingPoint ?? []) ring(n, '#c6dbed', 12, '2 6');
+    const hidden = new Set(has('vanishingPoint') ? choices.vanishingPoint : []);
+    for (const n of hidden) ring(n, '#c6dbed', 12, '2 6');
     if (has('rubberBand')) {
-      const [a, b] = bandAnchors(cab, pegs, choices).map((n) => pegs[n]);
+      const [a, b] = bandAnchors(cab, pegs, hidden, choices.rubberBand).map((n) => pegs[n]);
       if (a && b)
         art += `<path data-band="" d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="${gold}" stroke-width="5"/>`;
     }

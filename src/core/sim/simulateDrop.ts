@@ -2995,7 +2995,7 @@ export function simulateDrop(input: DropInput): DropResult {
 
   const paidAnchors = new Set<number>();
   const [anchorA = -1, anchorB = -1] = slotOf.has('rubberBand')
-    ? bandAnchors(cab, pegs, config?.choices)
+    ? bandAnchors(cab, pegs, hidden, config?.choices?.rubberBand)
     : [];
   let bounces =
     slotOf.has('rubberBand') && bandAllowed(cab, pegs, anchorA, anchorB) ? power('rubberBand') : 0;

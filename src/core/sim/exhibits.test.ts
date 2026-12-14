@@ -470,8 +470,9 @@ describe('gallery exhibits', () => {
   });
 
   it('shows and plays the same default band, avoiding phased anchors and respecting covers', () => {
-    expect(bandAnchors(cabinet, pegs)).toEqual([9, 10]);
-    expect(bandAnchors(cabinet, pegs, { vanishingPoint: [9] })).toEqual([22, 23]);
+    expect(bandAnchors(cabinet, pegs, new Set())).toEqual([9, 10]);
+    expect(bandAnchors(cabinet, pegs, new Set([9]))).toEqual([22, 23]);
+    expect(bandAnchors(cabinet, pegs, new Set([9]), [2, 3])).toEqual([2, 3]);
     const d = run('rubberBand', { x: 300, discs: 1 });
     expect(events(d, 'rubberBand')).toMatchObject([{ note: 'Anchor', targetPeg: 10 }]);
     for (const id of [
@@ -488,6 +489,30 @@ describe('gallery exhibits', () => {
       });
       expect(covered.ledger).toEqual(simulateDrop({ ...base, ...opts }).ledger);
     }
+  });
+
+  it('ignores a covered Vanishing Point selection when placing the automatic Rubber Band', () => {
+    const plan = encounter(startContract(1), cabinet);
+    const input: DropInput = {
+      ...base,
+      discs: 1,
+      relics: ['rubberBand', 'vanishingPoint'],
+      encounter: { ...plan, covered: [1] },
+    };
+    const exhibits = { choices: { vanishingPoint: [9] } };
+    // At 300 only the anchor payout changes. At 301 the chip bounces three times.
+    for (const [x, payout] of [
+      [300, 2353],
+      [301, 602],
+    ] as const) {
+      const baseline = simulateDrop({ ...input, x });
+      const covered = simulateDrop({ ...input, x, exhibits });
+      expect(covered.settlement.payout).toBe(payout);
+      expect(covered.tracks).toEqual(baseline.tracks);
+      expect(covered.ledger).toEqual(baseline.ledger);
+    }
+    const exposed = simulateDrop({ ...input, x: 300, exhibits, encounter: plan });
+    expect(exposed.settlement.payout).toBe(2145);
   });
 
   it('guards a second drain after Auto Fruit and never consumes Auto Pin for a Quotient conversion', () => {

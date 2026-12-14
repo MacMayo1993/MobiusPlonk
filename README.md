@@ -14,7 +14,7 @@
 
 ## What's new
 
-Current rules **0.73.1** · December 14, 2026
+Current rules **0.73.2** · December 14, 2026
 
 - **Between drops**, check the points you just banked, how far you are from the goal and the number of drops left. Tap **Aim next drop** to return to the meter. The drop counter turns red for the last attempt.
 - **[25 new relics](docs/card-index.md#relics)** let you aim for a particular catcher, share points between chips, play off a previous path, move hazards and shape the board. Tap a frame between drops to choose targets. Try **Compare → Set up** in the Workshop to see the same release with different settings without spending cash.

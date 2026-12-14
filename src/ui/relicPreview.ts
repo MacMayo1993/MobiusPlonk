@@ -313,7 +313,11 @@ function showTrial(
     };
     drawCatchers(false, cab.binTop + 14);
     if (cab.topBins) drawCatchers(true, cab.topBins.bottom - 34);
-    const band = next.active.includes('rubberBand') && bandAnchors(cab, pegs, next.choices);
+    const hidden = new Set(
+      next.active.includes('vanishingPoint') ? next.choices.vanishingPoint : [],
+    );
+    const band =
+      next.active.includes('rubberBand') && bandAnchors(cab, pegs, hidden, next.choices.rubberBand);
     if (band && band.length === 2) {
       const a = pegs[band[0]!]!,
         b = pegs[band[1]!]!;
@@ -325,8 +329,7 @@ function showTrial(
       ink.stroke();
     }
     for (const peg of pegs) {
-      if (next.active.includes('vanishingPoint') && next.choices.vanishingPoint?.includes(peg.id))
-        continue;
+      if (hidden.has(peg.id)) continue;
       const { x, y, id: pid } = peg;
       const part = next.installed.get(pid) ?? next.hazards.get(pid);
       if (next.highlights.has(pid)) {

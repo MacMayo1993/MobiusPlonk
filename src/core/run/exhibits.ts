@@ -108,11 +108,15 @@ export function bandAllowed(cab: Cabinet, pegs: readonly Peg[], a: number, b: nu
     return x * x + y * y <= cab.pegRadius * cab.pegRadius;
   });
 }
-// Resolve Auto at display and launch time. Never turn it into a saved manual selection.
-export function bandAnchors(cab: Cabinet, pegs: readonly Peg[], choices?: ExhibitState['choices']) {
-  if (choices?.rubberBand) return choices.rubberBand;
+// Auto follows the sockets phased for this drop. Covered cards can still have saved choices.
+export function bandAnchors(
+  cab: Cabinet,
+  pegs: readonly Peg[],
+  hidden: ReadonlySet<number>,
+  manual?: readonly number[],
+) {
+  if (manual) return manual;
   const center = (cab.railLeft + cab.railRight) / 2;
-  const hidden = choices?.vanishingPoint;
   // Prefer the first gap centered on the chute. Move down if a socket is phased.
   for (const a of pegs) {
     const b = pegs[a.id + 1];
@@ -121,8 +125,8 @@ export function bandAnchors(cab: Cabinet, pegs: readonly Peg[], choices?: Exhibi
       a.row === b.row &&
       a.x < center &&
       b.x > center &&
-      !hidden?.includes(a.id) &&
-      !hidden?.includes(b.id) &&
+      !hidden.has(a.id) &&
+      !hidden.has(b.id) &&
       bandAllowed(cab, pegs, a.id, b.id)
     )
       return [a.id, b.id];
