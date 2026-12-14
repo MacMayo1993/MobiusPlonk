@@ -331,7 +331,6 @@ export const EXHIBIT_RULES = {
   pull: 1150,
   maxPullSpeed: 210,
   novaThreshold: 1000,
-  novaOffer: 750,
   paintBase: 16,
   paintMult: 300,
   trailMult: 300,

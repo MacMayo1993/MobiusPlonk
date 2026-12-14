@@ -6,6 +6,14 @@ Special pegs are now domed glass cabochons over an engraved die. The die finish 
 
 Every card plate, including shop cards, pack reveals, the Mint's Peg Pack and the relic vitrine, uses one struck frame. The frame metal shows the rarity: pewter-brass, verdigris bronze, sapphire silver, amethyst with gilt, or gold leaf. The ribbon keeps the type colour: Peg red, Relic blue and PLONK yellow. The art sits in a keystone arch with a ray burst. Rare and higher add a holo film that follows the pointer and drifts when no pointer is over the card. Epic and Legendary add glitter, Legendary adds a halo and the rarity gem is faceted. Every plate tilts toward the pointer. Reduced motion stills the film, glitter, halo and glints.
 
+## 2026-12-14 · Equal relic odds within a rarity (rules 0.71.0)
+
+All 25 additions can appear at the first standard Workshop. A gold release supplies a second PLÖNK, so a permanent second launcher is optional. Replay cards can take their first qualifying hit after purchase. Supernova can appear before the player scores 750 in flight. A board still needs a possible target, such as an exposed drain for Forbidden Fruit.
+
+The Workshop keeps its item categories and separate 28% Savant roll. Regular shelf relics use 60% Common, 27% Uncommon, 10% Rare and 3% Epic. A paid pack retains its printed 58/27/10/3/2 rolls. The Ledger remains one choice. Owned, held and already displayed relics stay out of the pack.
+
+The dealer groups cards by rarity and ability. When a tier gets k slots among n eligible cards, each starts with a k/n chance of appearing. Dependent rounding keeps that chance while spreading the choices across abilities. This replaces swapping out repeated roles after drawing, which penalized cards in larger groups. The roll uses the existing Workshop streams and leaves the drop stream untouched. Saved offers stay in place until the next roll.
+
 ## 2026-12-13 · Motion relic payouts and trials (rules 0.69.0)
 
 Redshift pays +6 base for each new row a PLONK hits on red. Rail Jet pays +20, +40 and then +60 per boost for each PLONK. Velvet Rim adds +0.60 mult on hard hits two, four and six per PLONK. Fractal can repeat the score operation while the physics runs once.

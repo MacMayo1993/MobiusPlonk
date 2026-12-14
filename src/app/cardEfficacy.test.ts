@@ -90,6 +90,13 @@ it('previews next-level hazards in the Workshop without modifying the run', () =
   expect(encodeRun(shop)).toEqual(before);
 });
 
+it('explains how to activate a fresh pair or replay relic before buying it', () => {
+  for (const id of ['binaryStar', 'hotPotato', 'tradingPlaces', 'quantumEntanglement'] as const)
+    expect(galleryGuide(id, cabinet, shop)).toContain('gold notch');
+  expect(galleryGuide('badPress', cabinet, shop)).toContain('Rust or Leech');
+  expect(galleryGuide('stencil', cabinet, shop)).toContain('special peg');
+});
+
 it('has a concrete hint for every gallery and peg card with and without history', () => {
   const run = startContract(21);
   const last = play();
