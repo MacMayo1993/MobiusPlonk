@@ -102,6 +102,9 @@ export const replayCases = [
   { loadout: 'mint', seed: 48 },
   { loadout: 'stack', seed: 77 },
   { loadout: 'stack', seed: 1027 },
+  // Additional Gala coverage for the Mint and paired Savant boards.
+  { loadout: 'mint', seed: 10 },
+  { loadout: 'stack', seed: 8 },
 ] as const;
 
 export function replayCommands(start: RunState, maxDrops = 4) {

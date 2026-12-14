@@ -9,7 +9,7 @@ import { buildPegs, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
 import { BOSS_IDS, BOSS_PLAN, BOSSES, type BossDef, type BossId } from '../content/bosses.ts';
 import {
   ECONOMY,
-  ENDLESS,
+  nextEndlessQuota,
   ROUNDS,
   STAGES,
   type Stage,
@@ -254,11 +254,7 @@ export function bossFor(seed: number, round: number): BossId | null {
   return pool[createRng(deriveSeed(seed, 'boss', round)).int(pool.length)]!;
 }
 
-/** The next Endless quota: the last one × 2.15, rounded to the nearest 50 (halves up). */
-export function nextEndlessQuota(quota: number): number {
-  const unit = ENDLESS.roundTo * 1000;
-  return Math.floor((quota * ENDLESS.quotaGrowthMilli + unit / 2) / unit) * ENDLESS.roundTo;
-}
+export { nextEndlessQuota };
 
 /** A round's name, quota and rule for the run with this seed (the seed picks its bosses). */
 export function roundInfo(round: number, seed: number): RoundInfo {

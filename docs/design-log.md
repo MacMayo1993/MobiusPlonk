@@ -1,5 +1,44 @@
 # Design log
 
+## 2026-12-14 · Cap the extra cost of preloaded boards (rules 0.72.1)
+
+At Level 10, the 24-peg Mint board in the scoring audit paid the maximum socket penalty on top of the 1.72× level multiplier. Under 0.72.0 its Closing goal reached 254,560. Each extra starting socket still adds 15% of the adjusted goal, but the total increase stops at three times the unscaled base goal. Closing now asks for 63,640 + 3 × 37,000 = 174,640 on that board. Starter boards and both sizes of opening invention keep their 0.72.0 goals.
+
+The table counts independent Level 10 stage clears on the Mint board across seeds 20001–20256. Run `node tools/scoring/rankAudit.ts 20001 256 1 --guard` and repeat with stages 2 and 3.
+
+| Stage   | Before retune | 0.72.0 | 0.72.1 | Required |
+| ------- | ------------: | -----: | -----: | -------: |
+| Preview |           120 |     64 |     96 |       80 |
+| Gala    |            71 |     38 |     68 |       55 |
+| Closing |            51 |     17 |     48 |       40 |
+
+## 2026-12-14 · Contract goals and between-drop recap (rules 0.72.0)
+
+A starter board could clear Preview and Gala almost every time on one gold release. Of 400 seeded Contracts aiming for gold, 399 cleared the first Preview on the opening drop, 399 did the same in Gala and 372 did so in Closing. Every one of those Contracts reached Level 4. The first three levels paid out spare Closing drops with little pressure to choose a build.
+
+Preview now asks for 30% of the adjusted level goal. Gala and Closing keep 60% and 100%. The opening goals rise to 420, 840 and 1,400. The first boss keeps its Gala and Closing targets. From Level 6 the goals rise faster as the gallery fills. The final Closing asks for 63,640 points. Endless keeps growing at 2.15× from the higher base. No changes to chip payouts, the 2/3/4 drop budgets, Extra Token, Mint scaling or the value of an unused drop. Staged saves use the new goals on resume. A legacy save without stages finishes its current round on the old scale.
+
+After a drop that leaves another attempt, the settled board shows its paths, the actual score change and the remaining objective. The player can read the receipt or round stats and resume aiming with a single tap. Hard Closing calls out missing columns even when the score goal is met. The save is still committed once at release. Closing the recap keeps landed chips and path history until the stage changes.
+
+### Paired Contract runs
+
+Each column counts the number of Contracts that completed the level out of 400 starts. Mixed aim takes the gold notch with 25% probability and otherwise picks a neutral position. Gold aims at the centre of every gold notch. Both avoid the black zones. These rates describe the two simulated strategies. Actual players can aim and build differently.
+
+| Level | Mixed before | Mixed now | Gold before | Gold now |
+| ----: | -----------: | --------: | ----------: | -------: |
+|     1 |          399 |       392 |         400 |      400 |
+|     2 |          394 |       358 |         400 |      400 |
+|     3 |          363 |       291 |         400 |      397 |
+|     4 |          269 |       210 |         392 |      383 |
+|     5 |          169 |       152 |         351 |      333 |
+|     6 |          136 |       116 |         319 |      290 |
+|     7 |          117 |        95 |         294 |      261 |
+|     8 |           90 |        68 |         247 |      209 |
+|     9 |           66 |        44 |         205 |      164 |
+|    10 |           52 |        29 |         163 |      101 |
+
+Run `node tools/scoring/rounds.ts 400 mixed 1` and `node tools/scoring/rounds.ts 400 gold 1` for the stage breakdown. The baseline uses the same script with the core at `cd66215`. Each bot takes the first placeable free peg, favours busy sockets, buys a Relic Pack when possible and prioritises extra launches. It spends remaining cash on shelf relics and at most one gallery upgrade per visit. It has no Mint invention, reloads or access to future paths. Late-stage rates are conditional on reaching that stage, so the boards that reach them can differ between versions.
+
 ## 2026-12-14 · Struck plates and glass medallions (presentation only)
 
 Special pegs are now domed glass cabochons over an engraved die. The die finish sets the engraving: wavy rings for enamel, a sunburst for gold, a hobnail grid for steel, magma arcs for obsidian and rings for ruby and crystal. The icon is embossed ivory with a lit top edge and a shadowed bottom edge. The glass magnifies it slightly and shows a caustic crescent, a window reflection and a slow glint. Rarity sets the finish: Uncommon gets a pearl rim, Rare a star sparkle, Epic a holo rim and a PLONK rank gold glitter. Hazards breathe a dull ember. Plain brass rings are lathe-turned with a faint pearl film. Medallions remain one instanced draw call, and the glint stops under reduced motion.

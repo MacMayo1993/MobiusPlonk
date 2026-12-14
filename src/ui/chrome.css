@@ -199,13 +199,65 @@
   color: var(--chrome-paper-2);
   background: var(--chrome-ink);
 }
-#app :is(.hud-pause, .mint-menu, .hud-drop-count) {
+#app :is(.hud-pause, .mint-menu) {
   color: var(--chrome-ink);
 }
 #app :is(.hud-pause, .mint-menu) span,
 #app .mint-menu::before,
 #app .mint-menu::after {
   background: var(--chrome-ink);
+}
+
+/* The same drop allowance is visible during aim, flight and the settled recap. */
+.hud-allowance,
+.recap-left {
+  color: #fff7e0;
+  background: linear-gradient(#245673, #17384f);
+  box-shadow:
+    inset 0 0 0 1px #382e24,
+    inset 0 0 0 2px #d7b678;
+}
+.hud-drops.is-last .hud-allowance,
+.recap-left.is-last {
+  background: linear-gradient(#a23f29, #74291d);
+}
+.hud-allowance {
+  position: relative;
+  display: grid;
+  width: 54px;
+  height: 40px;
+  border-radius: 4px;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+}
+.hud-drop-count {
+  font: 700 23px/0.94 var(--display);
+}
+.is-final-flight .hud-drop-count {
+  font-size: 18px;
+}
+.hud-drop-label {
+  font: 650 11px/1 var(--display);
+}
+.hud-drops.has-twins .hud-allowance::after {
+  content: '◉';
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  color: #ffe19b;
+  font-size: 11px;
+}
+@media (max-width: 365px) {
+  .hud-allowance {
+    width: 46px;
+  }
+}
+#app .hud-drops .pip {
+  border: 1px solid #55452b;
+}
+#app .hud-drops .pip.is-on {
+  background: #214e6c;
 }
 
 /* PLONKS × mult = payout: blue-face and red-face figures printed on paper cells. */
@@ -814,10 +866,6 @@
     .hud-score-goal .stage-short {
       font-size: 10.5px;
       letter-spacing: 0;
-    }
-    .hud-drop-count {
-      font-size: 14px;
-      gap: 2px;
     }
     .hud-score-goal .goal-prefix {
       display: none;

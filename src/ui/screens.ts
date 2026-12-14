@@ -210,7 +210,7 @@ function rulesSection(): HTMLElement {
   );
   item(
     'Levels',
-    `Preview gives you 2 drops, Gala 3 and Closing 4. Scores reset each stage. Each extra starting socket raises quotas by 15%, up to 4×. Clear level ${ROUNDS.length} for Endless.`,
+    `Preview gives you 2 drops, Gala 3 and Closing 4. Scores reset each stage. A starting Mint peg raises goals by 15%, a pair by 30%. Clear level ${ROUNDS.length} for Endless.`,
   );
   item(
     'Flip loops',

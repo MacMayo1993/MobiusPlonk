@@ -401,7 +401,7 @@ describe('launch', () => {
       plain(s),
     );
     expect(endless.seals).toBe(sealsForRound(11));
-    expect(roundInfo(11, s.seed)).toMatchObject({ endless: true, quota: 53750, name: 'Endless 1' });
+    expect(roundInfo(11, s.seed)).toMatchObject({ endless: true, quota: 79550, name: 'Endless 1' });
   });
 
   it('launches two discs on the last drop with the Twin Hopper, three on a crit', () => {
@@ -420,6 +420,29 @@ describe('launch', () => {
 });
 
 describe('Contract stages', () => {
+  it('keeps the three budgets and raises each target across all ten levels', () => {
+    const stages = [1, 2, 3] as const;
+    expect(stages.map((s) => STAGES[s].drops)).toEqual([2, 3, 4]);
+    const targets = ROUNDS.map(({ quota }, i) =>
+      stages.map((stage) => stageQuota(quota, i + 1, stage)),
+    );
+    expect(targets[0]).toEqual([420, 840, 1400]);
+    expect(targets[4]).toEqual([2970, 5940, 9900]);
+    expect(targets[9]).toEqual([19092, 38184, 63640]);
+    for (const [i, row] of targets.entries()) {
+      expect(row[0]).toBeLessThan(row[1]!);
+      expect(row[1]).toBeLessThan(row[2]!);
+      if (i)
+        for (const [j, value] of row.entries()) expect(value).toBeGreaterThan(targets[i - 1]![j]!);
+    }
+  });
+
+  it('keeps the old Endless goal until an unstaged round ends', () => {
+    const base = roundInfo(11, 13).quota;
+    expect(stageQuota(base, 11)).toBe(53750);
+    expect(stageQuota(base, 11, 3)).toBe(136826);
+  });
+
   it('locks Mint pressure to the starting sockets and caps it at four times the starter target', () => {
     const board = buildPegs(STARTER_CABINET)
       .slice(0, 12)
@@ -438,6 +461,17 @@ describe('Contract stages', () => {
       workshop: null,
     });
     expect(raised.stats.drops).toBe(1);
+  });
+
+  it('limits only the extra Mint cost when a packed starting board reaches the final boss', () => {
+    const goals = (extraSockets: number) =>
+      ([1, 2, 3] as const).map((stage) => stageQuota(ROUNDS[9]!.quota, 10, stage, extraSockets));
+    expect(goals(1)).toEqual([21956, 43912, 73186]);
+    expect(goals(2)).toEqual([24820, 49639, 82732]);
+    // Socket 12 hits the ceiling. The 24-peg audit board has 22 extra sockets.
+    expect(goals(11)).toEqual([50594, 101188, 168646]);
+    expect(goals(12)).toEqual([52392, 104784, 174640]);
+    expect(goals(22)).toEqual(goals(12));
   });
 
   it('finishes an in-progress legacy round on its saved quota before entering staged play', () => {

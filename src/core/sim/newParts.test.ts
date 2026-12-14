@@ -6,6 +6,7 @@ import {
   STARTER_CABINET as cabinet,
   type Peg,
 } from '../cabinet.ts';
+import { ROUNDS, stageQuota } from '../content/contract.ts';
 import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
 import { RELICS } from '../content/relics.ts';
 import { PLAIN_PEG } from '../content/rules.ts';
@@ -546,7 +547,12 @@ describe('Jackpot Peg', () => {
     const state = startContract(3);
     const memory = simulateDrop({ ...input, seed: 1 }).memory;
     const clear = step(
-      { ...state, boardMemory: memory, stage: 3 as const, roundScore: 500 },
+      {
+        ...state,
+        boardMemory: memory,
+        stage: 3 as const,
+        roundScore: stageQuota(ROUNDS[0]!.quota, 1, 3),
+      },
       { type: 'launch', at: 500 },
     );
     expect(clear.state.phase).toBe('workshop');

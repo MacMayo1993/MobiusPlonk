@@ -255,7 +255,7 @@ One serialisable `RunState`, changed only by a pure step function:
 
 ```ts
 function step(state: RunState, command: Command): StepResult;
-// StepResult = { state, drop?, outcome?: 'continue' | 'cleared' | 'won' | 'lost', rejected? }
+// StepResult = { state, drop?, outcome?: 'continue' | 'stage' | 'cleared' | 'won' | 'lost', rejected? }
 ```
 
 A refused command returns the state unchanged with a reason, so the UI can offer every button
@@ -265,7 +265,8 @@ and let `step` decide.
 stateDiagram-v2
   [*] --> Aiming: startContract(seed)
   Aiming --> Aiming: launch (quota not met)
-  Aiming --> Workshop: launch (quota met, rounds 1-9)
+  Aiming --> Aiming: launch (Preview or Gala cleared)
+  Aiming --> Workshop: launch (Closing cleared, rounds 1-9)
   Aiming --> Won: launch (round 10 quota met)
   Aiming --> Lost: launch (last drop, quota not met)
   Workshop --> Placing: pickDraft / buyPart
@@ -451,7 +452,9 @@ behind the menu are silent. Music is still to do.
 - `main.ts`: wiring and screen flow: title screen → the Mint (home) → Contracts, which return
   to the Mint. In a Contract the screen shows a `shown` run that lags the committed one while a
   drop plays: the HUD catches up when the disc lands, then a stamp, then the workshop or the
-  end screen. Pause freezes playback and effects and also opens on `visibilitychange`. In the
+  end screen. A continuing drop shows the applied delta and remaining objective on the same
+  board as a clear. Dismissing that summary resumes the meter without dispatching a command or
+  removing landed chips. Pause freezes playback and effects and also opens on `visibilitychange`. In the
   Mint the app runs the hopper's timer and issues `drop` commands; the bank on screen is the
   committed one less the brass of chips still in the air and of a return screen not yet
   collected. While the Mint is on screen the app saves the time (`seen`) every 10 seconds,

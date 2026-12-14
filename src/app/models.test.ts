@@ -22,6 +22,7 @@ import { createController } from './controller.ts';
 import {
   candidateSockets,
   endModel,
+  dropRecapModel,
   hintFor,
   hudModel,
   roundClearModel,
@@ -84,7 +85,7 @@ describe('roundIntroModel', () => {
       title: 'Half Measure',
       detail: 'Cross a rail for full pay.',
       round: 1,
-      target: 2846,
+      target: 3416,
       drops: 2,
       objective: null,
     });
@@ -122,6 +123,67 @@ describe('roundIntroModel', () => {
   });
 });
 
+describe('dropRecapModel', () => {
+  const closing: RunState = { ...startContract(9), stage: 3, roundScore: 318, dropsLeft: 3 };
+  const applied = {
+    before: 150,
+    requested: 168,
+    delta: 168,
+    after: 318,
+    quota: 1400,
+    cashBefore: 4,
+    cashAfterDrop: 4,
+    dropCash: 0,
+  };
+  it('reports the settled change, accumulated score, gap and actual remaining attempts', () => {
+    expect(dropRecapModel(closing, applied)).toMatchObject({
+      heading: 'Level 1 · Closing',
+      points: 318,
+      delta: 168,
+      goal: '1,082 points to go',
+      remaining: '3 drops left',
+      objective: null,
+    });
+    expect(
+      dropRecapModel({ ...closing, round: 11, dropsLeft: 5, relics: ['extraToken'] }, applied),
+    ).toMatchObject({
+      heading: 'Endless 1 · Closing',
+      remaining: '5 drops left',
+    });
+  });
+  it('shows the actual loss at the zero floor and warns on the last attempt', () => {
+    const result = step({ ...closing, dropsLeft: 2, roundScore: 1 }, { type: 'launch', at: 0 });
+    expect(result.outcome).toBe('continue');
+    expect(result.applied!.requested).toBeLessThan(-1);
+    expect(dropRecapModel(result.state, result.applied!)).toMatchObject({
+      delta: -1,
+      points: 0,
+      goal: '1,400 points to go',
+      remaining: '1 drop left',
+      nextLabel: 'Aim last drop',
+    });
+  });
+  it('shows the outstanding column objective even above quota', () => {
+    const hard: RunState = {
+      ...closing,
+      round: 10,
+      hardClosing: true,
+      closingColumns: [1, 2, 3, 5],
+    };
+    expect(dropRecapModel(hard, { ...applied, quota: 319 })).toMatchObject({
+      goal: '1 point to go',
+      objective: 'Light 1 more column',
+    });
+    expect(dropRecapModel(hard, { ...applied, quota: 300 })).toMatchObject({
+      goal: 'Light 1 more column',
+      objective: null,
+    });
+    expect(
+      dropRecapModel({ ...hard, closingColumns: [1, 2, 3, 4, 5] }, applied).objective,
+    ).toBeNull();
+  });
+});
+
 describe('roundClearModel', () => {
   it('pairs the exact settled Gala score with the next Closing target, including the opening load', () => {
     const gala: RunState = {
@@ -137,7 +199,7 @@ describe('roundClearModel', () => {
       stage: 2,
       points: 11172,
       nextLabel: 'Start Closing',
-      detail: '2,535 in 4 drops',
+      detail: '3,468 in 4 drops',
       objective: null,
     });
   });
@@ -171,7 +233,7 @@ describe('hudModel', () => {
       round: 10,
       stage: 3,
       closingColumns: [0, 2, 4],
-      roundScore: 60000,
+      roundScore: 70000,
     };
     const inputs = { run, tally: null, audited: null, speed: 1, status: '' };
     expect(hudModel(inputs).closingColumns).toEqual([0, 2, 4]);
@@ -232,13 +294,13 @@ describe('hudModel', () => {
     const run = { ...startContract(1), stage: 3 as const, extraSockets: 1 };
     const live = hudModel({
       run,
-      tally: { chips: 338, multMilli: 2750 },
+      tally: { chips: 676, multMilli: 2750 },
       audited: false,
       liveTaxMilli: 1000,
       speed: 1,
       status: '',
     });
-    expect(live).toMatchObject({ roundScore: 930, bankedScore: 0, quota: 575, liveDrop: true });
+    expect(live).toMatchObject({ roundScore: 1859, bankedScore: 0, quota: 1610, liveDrop: true });
     expect(run.roundScore).toBe(0);
   });
 

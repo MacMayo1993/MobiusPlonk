@@ -114,7 +114,7 @@ export function scoreFactors(
 const RELICS_SHOWN = 7;
 
 /**
- * The top of the portrait HUD (GDD §8): the round plate and name, drops as pips, cash and speed;
+ * The top of the portrait HUD (GDD §8): the round plate and name, remaining drops, cash and speed;
  * the active rule and segmented quota meter; the moving round score and its live drop factors; the
  * relic tray; and a polite live region for announcements.
  */
@@ -174,7 +174,11 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
   const dropsText = el('span', 'sr-only');
   const dropCount = el('span', 'hud-drop-count');
   dropCount.setAttribute('aria-hidden', 'true');
-  drops.append(pips, dropCount, dropsText);
+  const dropLabel = el('small', 'hud-drop-label');
+  dropLabel.setAttribute('aria-hidden', 'true');
+  const allowance = el('span', 'hud-allowance');
+  allowance.append(dropCount, dropLabel);
+  drops.append(allowance, pips, dropsText);
   const speed = button('1×', 'speed-btn', () => handlers.onToggleSpeed());
   const stats = el('div', 'hud-stats');
   stats.append(drops, speed);
@@ -537,10 +541,17 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
       );
       drops.hidden = model.dropsLeft === null;
       const left = model.dropsLeft ?? 0;
-      dropsText.textContent = `${left} of ${model.dropsTotal} drops left`;
       const bonus = model.relics.some((r) => r.id === 'extraToken');
       const twins = left === 1 && model.relics.some((r) => r.id === 'twinHopper');
-      dropCount.textContent = String(left) + (twins ? ' ◉' : '');
+      const finalFlight = model.liveDrop && left === 0;
+      dropCount.textContent = finalFlight ? 'Final' : String(left);
+      dropLabel.textContent = finalFlight ? 'drop' : left === 1 ? 'drop left' : 'drops left';
+      dropsText.textContent = finalFlight
+        ? 'Final drop in play'
+        : `${left} of ${model.dropsTotal} drops left${twins ? ', Twin Hopper ready' : ''}`;
+      drops.classList.toggle('is-last', left === 1 || finalFlight);
+      drops.classList.toggle('is-final-flight', finalFlight);
+      drops.classList.toggle('has-twins', twins);
       drops.classList.toggle('has-extra', bonus);
       const nextPips = `${left}/${model.dropsTotal}`;
       if (nextPips !== pipKey) {

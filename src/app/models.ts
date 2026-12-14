@@ -35,6 +35,7 @@ import {
   socketsFor,
   stampMap,
   STAMPS,
+  type AppliedDrop,
   type BossId,
   type Cabinet,
   type DiscId,
@@ -161,7 +162,7 @@ export function roundIntroModel(run: RunState) {
   const visitor = visitorFor(run.seed, run.round);
   const boss = info.boss && BOSSES[info.boss];
   const title = visitor ? VISITORS[visitor].name : (boss?.name ?? info.name);
-  const level = info.endless ? `Endless ${run.round - ROUNDS.length}` : `Level ${run.round}`;
+  const level = levelName(run.round);
   let detail = '';
   if (info.rule === 'parityAudit') detail = 'Cross a rail for full pay.';
   else if (boss) detail = activeCatcherRule(run)?.label ?? boss.label;
@@ -177,12 +178,36 @@ export function roundIntroModel(run: RunState) {
   };
 }
 
+function levelName(round: number): string {
+  return round > ROUNDS.length ? `Endless ${round - ROUNDS.length}` : `Level ${round}`;
+}
+
+/** Use the committed delta, including the zero floor on a diving PLÖNK. */
+export function dropRecapModel(after: RunState, applied: AppliedDrop) {
+  const level = levelName(after.round);
+  const shortfall = Math.max(0, applied.quota - applied.after);
+  const unlit = isHardClosing(after)
+    ? Math.max(0, HARD_CLOSING_COLUMNS - (after.closingColumns?.length ?? 0))
+    : 0;
+  const columns = unlit ? `Light ${unlit} more ${unlit === 1 ? 'column' : 'columns'}` : null;
+  return {
+    heading: after.stage ? `${level} · ${STAGES[after.stage].name}` : level,
+    points: applied.after,
+    quota: applied.quota,
+    delta: applied.delta,
+    goal: shortfall
+      ? `${score(shortfall)} ${shortfall === 1 ? 'point' : 'points'} to go`
+      : (columns ?? 'Goal reached'),
+    objective: shortfall ? columns : null,
+    left: after.dropsLeft,
+    remaining: `${after.dropsLeft} ${after.dropsLeft === 1 ? 'drop' : 'drops'} left`,
+    nextLabel: after.dropsLeft === 1 ? 'Aim last drop' : 'Aim next drop',
+  };
+}
+
 /** The settled board owns the score. Only the next action comes from the advanced save. */
 export function roundClearModel(cleared: RunState, after: RunState, rewardLabel: string) {
-  const level =
-    cleared.round > ROUNDS.length
-      ? `Endless ${cleared.round - ROUNDS.length}`
-      : `Level ${cleared.round}`;
+  const level = levelName(cleared.round);
   const next = after.phase === 'aiming' && after.stage ? roundIntroModel(after) : null;
   return {
     heading: cleared.stage

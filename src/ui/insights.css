@@ -390,7 +390,7 @@
 }
 @container (max-width:78px) {
   #app .hud-score-total {
-    font-size: clamp(10px, 16cqw, 13px);
+    font-size: clamp(10px, 21cqw, 14px);
     padding: 0 1px;
   }
 }

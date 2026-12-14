@@ -18,25 +18,25 @@ export interface RoundDef {
 export const ROUNDS: readonly RoundDef[] = [
   {
     name: 'First Contact',
-    quota: 500,
+    quota: 1400,
     rule: null,
     brief: 'The first edge drop should make the seam unmistakable.',
   },
   {
     name: 'First Fitting',
-    quota: 1200,
+    quota: 1800,
     rule: null,
     brief: 'First round with a part you installed.',
   },
   {
     name: 'Hot Rails',
-    quota: 1900,
+    quota: 2600,
     rule: 'highTension',
     brief: 'Fast meter. Crossings add double multiplier.',
   },
   {
     name: 'Live Circuit',
-    quota: 3600,
+    quota: 4000,
     rule: null,
     brief: 'Plain rules and your full board.',
   },
@@ -49,31 +49,31 @@ export const ROUNDS: readonly RoundDef[] = [
   },
   {
     name: 'Back Under Load',
-    quota: 10200,
+    quota: 11600,
     rule: null,
     brief: 'Bring the upgraded board back online.',
   },
   {
     name: 'Redline',
-    quota: 12800,
+    quota: 16200,
     rule: 'highTension',
     brief: 'Fast meter. Crossings add double multiplier.',
   },
   {
     name: 'Triple Fault',
-    quota: 15800,
+    quota: 21000,
     rule: null,
     brief: 'The Shutter closes a catcher to repeat payouts.',
   },
   {
     name: 'Breaking Point',
-    quota: 20000,
+    quota: 28000,
     rule: null,
     brief: 'A Rift joins the board. Rust and Leech now take another 25% on contact.',
   },
   {
     name: 'Last Trial',
-    quota: 25000,
+    quota: 37000,
     rule: null,
     brief: 'The last boss. Clear the quota to unlock Endless.',
     boss: true,
@@ -90,21 +90,31 @@ export const HARD_CLOSING_COLUMNS = 5;
 
 export type Stage = 1 | 2 | 3;
 export const STAGES = {
-  1: { name: 'Preview', share: 0.25, drops: 2 },
+  1: { name: 'Preview', share: 0.3, drops: 2 },
   2: { name: 'Gala', share: 0.6, drops: 3 },
   3: { name: 'Closing', share: 1, drops: 4 },
 } as const;
 
-/** Each extra socket on the starting board adds 15%, up to four times the base target. */
-export function mintQuotaFactor(extraSockets = 0): number {
-  return 1 + Math.min(3, extraSockets * 0.15);
+/**
+ * Each extra starting socket adds 15% of the level-adjusted goal. Limit the
+ * surcharge to three base goals so level growth cannot also multiply the cap.
+ */
+export function mintQuotaFactor(extraSockets = 0, levelFactor = 1): number {
+  return 1 + Math.min(3 / levelFactor, extraSockets * 0.15);
 }
 
+// Saves without a stage finish one round on the original scale, including Endless.
+const UNSTAGED_QUOTAS = [500, 1200, 1900, 3600, 7500, 10200, 12800, 15800, 20000, 25000];
+
 export function stageQuota(base: number, round: number, stage?: Stage, extraSockets = 0): number {
-  if (!stage) return base; // A round already underway in an older save.
+  if (!stage) {
+    let original = UNSTAGED_QUOTAS[Math.min(round, UNSTAGED_QUOTAS.length) - 1]!;
+    for (let n = UNSTAGED_QUOTAS.length; n < round; n++) original = nextEndlessQuota(original);
+    return original;
+  }
   const level = 1 + 0.08 * Math.min(round - 1, ROUNDS.length - 1);
-  const share = round === 1 && stage === 1 ? 0.5 : STAGES[stage].share;
-  return Math.max(1, Math.round(base * level * mintQuotaFactor(extraSockets) * share));
+  const share = STAGES[stage].share;
+  return Math.max(1, Math.round(base * level * mintQuotaFactor(extraSockets, level) * share));
 }
 
 export const ECONOMY = {
@@ -141,6 +151,12 @@ export const ENDLESS = {
   quotaGrowthMilli: 2150,
   roundTo: 50,
 } as const;
+
+/** The next Endless quota: the last one × 2.15, rounded to the nearest 50 (halves up). */
+export function nextEndlessQuota(quota: number): number {
+  const unit = ENDLESS.roundTo * 1000;
+  return Math.floor((quota * ENDLESS.quotaGrowthMilli + unit / 2) / unit) * ENDLESS.roundTo;
+}
 
 /** Draft quality rules (GDD §5). */
 export const DRAFT = {

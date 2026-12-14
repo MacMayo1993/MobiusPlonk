@@ -147,7 +147,7 @@ import { mountAnnouncer } from '../ui/announce.ts';
 import { button, compactScore, el, money, score } from '../ui/dom.ts';
 import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
-import { mintIntroBody, mountRunGuide, roundClearPage, roundIntroPage } from '../ui/runGuide.ts';
+import { mintIntroBody, mountRunGuide, dropSummaryPage, roundIntroPage } from '../ui/runGuide.ts';
 import { bookInk } from '../ui/narration.ts';
 import { walkthroughDrop, walkthroughPegs, walkthroughPractice } from './walkthroughDrop.ts';
 import type { LiveDemoScene } from './cardDemos.ts';
@@ -230,6 +230,7 @@ import {
   recordRows,
   relicChips,
   ruleBadge,
+  dropRecapModel,
   roundClearModel,
   roundIntroModel,
   roundTitle,
@@ -390,7 +391,12 @@ function main(): void {
         body.append(
           el('p', 'item-description card-insight', galleryGuide(id, cabinet, run, lastDrop)),
         );
-        if (playing === 'none' && !busy && (run.phase === 'aiming' || run.phase === 'workshop')) {
+        // On a continuing recap, a replay hit can still configure the next drop.
+        if (
+          playing === 'none' &&
+          (!busy || sourceEvent !== undefined) &&
+          (run.phase === 'aiming' || run.phase === 'workshop')
+        ) {
           const setup =
             sourceEvent === undefined
               ? run
@@ -1841,8 +1847,7 @@ function main(): void {
     playback.start(
       drop,
       {
-        waitForLanding:
-          result.outcome === 'stage' || result.outcome === 'cleared' || result.outcome === 'won',
+        waitForLanding: result.outcome !== 'lost',
         onEvent,
         onBank: (landing) => deposits.send(landing, !!nega),
         onRebound: (touch) => view.markRail(touch.side, touch.y, touch.face),
@@ -1873,8 +1878,15 @@ function main(): void {
   }
 
   function replayActions(j: Journey, event: number) {
+    // A clear still displays the previous stage. Only the committed path can set a target.
     const run = shown;
-    if (!run || run.phase !== 'aiming' || playing !== 'none' || run.stats.drops !== j.number)
+    if (
+      !run ||
+      run !== controller.run() ||
+      run.phase !== 'aiming' ||
+      playing !== 'none' ||
+      run.stats.drops !== j.number
+    )
       return [];
     return (['bookmark', 'stencil', 'badPress'] as const)
       .filter(
@@ -1905,17 +1917,14 @@ function main(): void {
     return false;
   }
 
-  function showRoundClear(
-    cleared: RunState,
-    after: RunState,
-    rewardLabel: string,
+  function showDropSummary(
+    result: ReturnType<typeof roundClearModel> | ReturnType<typeof dropRecapModel>,
     adjustment: string | null,
     routes: readonly PathPoint[][],
     onReceipt: () => void,
   ): Promise<void> {
-    const result = roundClearModel(cleared, after, rewardLabel);
     return new Promise((resolve) => {
-      const page = roundClearPage(
+      const page = dropSummaryPage(
         { ...result, adjustment },
         () => modal.close(),
         () => {
@@ -1930,7 +1939,10 @@ function main(): void {
       board.after(boardHome);
       app.classList.add('is-stage-clear');
       const modal = modals.open({
-        title: result.heading + ' · ' + score(result.points) + ' points',
+        title:
+          'remaining' in result
+            ? [result.heading, result.goal, result.remaining].join(' · ')
+            : result.heading + ' · ' + score(result.points) + ' points',
         body: page,
         fullPage: true,
         dismissable: false,
@@ -1967,9 +1979,7 @@ function main(): void {
     const token = generation;
     playing = 'none';
     if (losses.length > 0) announcer.toast(`${losses.join('. ')}.`);
-    // A continuing drop finishes on the final bin tick. Let the last chip show
-    // its banked calculation for the same brief window as its siblings.
-    if (skipping || outcome !== 'continue') discs.clearScores();
+    discs.clearScores();
     tally = drop.finalTally;
     const payout = drop.settlement.payout;
     const taxed =
@@ -2056,30 +2066,34 @@ function main(): void {
       announcer.toast(`New best drop: ${score(payout)}`);
     }
     const info = roundInfo(shown?.round ?? after.round, after.seed);
-    if (outcome !== 'continue' && outcome !== 'lost') {
-      // The next stage has already reset its quota counter in the save. Use the section
-      // that just played, including its earlier drops, for the inscription.
+    if (outcome !== 'lost') {
+      const continuing = outcome === 'continue';
       busy = true;
-      shown = {
-        ...shown!,
-        roundScore: applied.after,
-        cash: applied.cashAfterDrop,
-        ...(after.closingColumns && { closingColumns: after.closingColumns }),
-      };
+      // A clear has already reset the saved score. Keep the stage that just played
+      // on screen. A continuing drop already has the right score and drop budget.
+      shown = continuing
+        ? after
+        : {
+            ...before,
+            dropsLeft: before.dropsLeft - 1,
+            roundScore: applied.after,
+            cash: applied.cashAfterDrop,
+            ...(after.closingColumns && { closingColumns: after.closingColumns }),
+          };
       render();
-      if (!skipping) mechanical('latch');
-      sound.cue(outcome === 'won' ? 'win' : 'clear');
-      await showRoundClear(
-        shown,
-        after,
-        rewardLabel,
+      if (!continuing) {
+        if (!skipping) mechanical('latch');
+        sound.cue(outcome === 'won' ? 'win' : 'clear');
+      }
+      await showDropSummary(
+        continuing ? dropRecapModel(after, applied) : roundClearModel(shown, after, rewardLabel),
         adjustment ? `${adjustment.source.label} ${headlineText}` : null,
         clearRoutes(drop, journeys, !!nega),
         openLastReceipt,
       );
       if (token !== generation) return;
       busy = false;
-      clearLanded();
+      if (!continuing) clearLanded();
     }
     if (outcome === 'stage' && after.stage) {
       hud.showSource(null);
@@ -2092,7 +2106,7 @@ function main(): void {
       return;
     }
     if (outcome === 'continue') {
-      shown = after;
+      // Keep any replay choice committed from the recap or its receipt.
       audited = null;
       render();
       return;
