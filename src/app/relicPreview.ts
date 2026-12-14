@@ -1,5 +1,7 @@
 import {
   AIM,
+  activeChoices,
+  type Command,
   buildPegs,
   type Peg,
   chordEndpoints,
@@ -15,7 +17,14 @@ import {
 
 /** A read-only example, using the same aim on both sides of the comparison.
  * The controller, saved run, pending purchase and pack are never touched. */
-export function previewRelic(cab: Cabinet, run: RunState, id: RelicId, price: number, at?: number) {
+export function previewRelic(
+  cab: Cabinet,
+  run: RunState,
+  id: RelicId,
+  price: number,
+  at?: number,
+  trial?: Command,
+) {
   if (at !== undefined && (!Number.isInteger(at) || at < 0 || at > AIM.span)) return null;
   if (
     run.phase !== 'workshop' ||
@@ -26,10 +35,26 @@ export function previewRelic(cab: Cabinet, run: RunState, id: RelicId, price: nu
   const pack = openPack(run.workshop);
   const source = pack ? step(run, { type: 'skipPack', pack }).state : run;
   const current = step(source, { type: 'leaveWorkshop' }).state;
-  const fitted = step(
-    { ...source, relics: [...source.relics, id], cash: Math.max(0, source.cash - price) },
-    { type: 'leaveWorkshop' },
-  ).state;
+  // A trial starts over from the same Workshop on each change, including a canceled stake.
+  const inventory: RunState = {
+    ...source,
+    relics: [...source.relics, id],
+    cash: Math.max(0, source.cash - price),
+    workshop: {
+      ...source.workshop!,
+      ...(source.workshop?.shopOffers && {
+        shopOffers: source.workshop.shopOffers.map((o) =>
+          o?.kind === 'relic' && o.relic === id ? null : o,
+        ),
+      }),
+    },
+  };
+  const deal = id === 'layaway' || id === 'pawnShop';
+  const setup = deal ? inventory : step(inventory, { type: 'leaveWorkshop' }).state;
+  const change =
+    trial?.type === 'configure' && trial.id === id ? step(setup, trial) : { state: setup };
+  if (change.rejected) return null;
+  const fitted = deal ? step(change.state, { type: 'leaveWorkshop' }).state : change.state;
   const pegs = buildPegs(cab);
   const gold = meterFor(fitted).zones.find((z) => z.kind === 'crit');
   const paired = [
@@ -38,18 +63,33 @@ export function previewRelic(cab: Cabinet, run: RunState, id: RelicId, price: nu
     'billiardResonance',
     'savantMagritte',
     'chorusEffect',
+    'tradingPlaces',
+    'quantumEntanglement',
+    'binaryStar',
+    'hotPotato',
     'redshift',
   ];
   const aim =
     at ??
     (gold && paired.includes(id)
       ? Math.floor((gold.from + gold.to) / 2)
-      : ['railJet', 'twistedRibbon', 'returnTrip', 'apertureShift'].includes(id)
+      : [
+            'railJet',
+            'twistedRibbon',
+            'returnTrip',
+            'apertureShift',
+            'windingNumber',
+            'kleinBottle',
+          ].includes(id)
         ? 105
         : 438);
   return {
     current: sample(cab, current, pegs, aim, id),
-    fitted: sample(cab, fitted, pegs, aim, id),
+    fitted: {
+      ...sample(cab, fitted, pegs, aim, id),
+      setup: deal ? setup : change.state,
+      dealCash: deal ? change.state.cash - setup.cash : 0,
+    },
     pegs,
     aim,
   };
@@ -71,13 +111,15 @@ export function testLaunch(cab: Cabinet, run: RunState, at: number) {
   const state = step(source, { type: 'leaveWorkshop' }).state;
   const pegs = buildPegs(cab);
   const view = sample(cab, state, pegs, at);
-  return { current: view, fitted: view, pegs, aim: at };
+  return { current: view, fitted: { ...view, setup: state, dealCash: 0 }, pegs, aim: at };
 }
 function sample(cab: Cabinet, state: RunState, pegs: readonly Peg[], aim: number, id?: RelicId) {
   const plan = encounter(state, cab);
   const active = state.relics.filter((_, i) => !plan.covered.includes(i));
   const installed = new Map(
-    state.placements.filter((p) => !plan.taken.includes(p.pegId)).map((p) => [p.pegId, p.part]),
+    state.placements
+      .filter((p) => !plan.taken.includes(p.pegId) && p.pegId !== state.exhibits?.pawn)
+      .map((p) => [p.pegId, p.part]),
   );
   const hazards = new Map(state.hazards.map((h) => [h.pegId, h.hazard]));
   const meter = meterFor(state);
@@ -102,12 +144,19 @@ function sample(cab: Cabinet, state: RunState, pegs: readonly Peg[], aim: number
       if ('credits' in e && 'pegId' in e && e.credits?.some((c) => c.relic === id))
         highlights.add(e.pegId);
       if (e.kind === 'relic' && e.relic === id) {
+        if (e.targetPeg !== undefined) highlights.add(e.targetPeg);
         if (e.webPeg !== undefined) highlights.add(e.webPeg);
         for (const peg of e.proofPegs ?? []) highlights.add(peg);
       }
     }
   }
+  const choices = activeChoices(state, cab);
+  const shift = active.includes('carousel') ? choices.carousel?.[0] : 0;
   return {
+    setup: state,
+    dealCash: 0,
+    choices,
+    shift: shift === 1 ? 1 : shift === 2 ? -1 : 0,
     active,
     installed,
     hazards,

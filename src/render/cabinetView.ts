@@ -1,3 +1,4 @@
+import { rotatedBins } from '../core/index.ts';
 import { SCORE_INKS } from './scoreTrace.ts';
 import { crystalCharge } from './pegFinish.ts';
 import { createBadgeClearance } from './badgeClearance.ts';
@@ -105,6 +106,7 @@ export interface CabinetView {
   setIdleDiscVisible(visible: boolean): void;
   /** The idle disc's finish: a Mint tier, a negadisc, or undefined for the Contract chip. */
   setIdleFinish(finish: ChipFinish | undefined): void;
+  setPhased(ids: readonly number[]): void;
   setPlacements(placements: ReadonlyMap<number, PartId>, ranks?: ReadonlyMap<number, number>): void;
   /** Which way each Vane Magnet points (missing: its default, the nearer rail). */
   setFacing(facing: ReadonlyMap<number, Facing>): void;
@@ -143,7 +145,7 @@ export interface CabinetView {
   flashRail(side: Side, colour: number, strength?: number): void;
   /** Light the top or bottom brass launch slit at `cabinetX` as a PLONK slides through. */
   flashSlit(edge: 'top' | 'bottom', cabinetX: number, colour: number): void;
-  setJackpots(pots: Readonly<Record<number, number>>, swapped?: boolean): void;
+  setJackpots(pots: Readonly<Record<number, number>>, swapped?: boolean, shift?: number): void;
   pulseJackpot(pegId: number, bin: number): void;
   clearJackpotPulses(): void;
   flashBin(row: BinRow, index: number, recoil: boolean, weight?: number): void;
@@ -1065,6 +1067,7 @@ export function createCabinetView(
     if (rarity === 'uncommon') return [1.22, 0.96, 0.5];
     return PIN_BRASS;
   };
+  let phased = new Set<number>();
   const placePeg = (id: number): void => {
     const growth = charge[id]!;
     const heat = Math.min(1, pegHeat[id]!);
@@ -1072,7 +1075,11 @@ export function createCabinetView(
     const hazard = part ? undefined : hazards[id];
     const look = part ? partLook(part) : hazard ? 'shard' : 'none';
     const rank = part ? (badgeRanks.get(id) ?? 0) : 0;
-    const size = part || hazard ? SPECIAL_PEG_SCALE * (1 + 0.023 * rank) : BASE_PEG_SCALE;
+    const size = phased.has(id)
+      ? 0
+      : part || hazard
+        ? SPECIAL_PEG_SCALE * (1 + 0.023 * rank)
+        : BASE_PEG_SCALE;
     const age = knockAge[id]!;
     const struck = !installing[id] && age < KNOCK_SETTLE && !options.prefs.reducedMotion;
     const swell = options.prefs.reducedMotion
@@ -1873,6 +1880,13 @@ export function createCabinetView(
       badge.visible = held;
       badge.element.classList.toggle('compressed', held);
     },
+    setPhased(ids) {
+      if (ids.length === phased.size && ids.every((id) => phased.has(id))) return;
+      const changed = new Set([...phased, ...ids]);
+      phased = new Set(ids);
+      for (const n of changed) placePeg(n);
+      refreshPegs();
+    },
     setPlacements(placements, ranks = new Map()) {
       springs.clear();
       badgeRanks = ranks;
@@ -2073,10 +2087,11 @@ export function createCabinetView(
       slit.glowMat.color.setHex(hex);
       slit.glow = 1;
     },
-    setJackpots(pots, swapped = false) {
+    setJackpots(pots, swapped = false, shift = 0) {
       for (const row of ['top', 'bottom'] as const) {
-        const specs = (row === 'top') !== swapped ? cabinet.topBins?.bins : cabinet.bins;
-        if (!specs) continue;
+        const originals = (row === 'top') !== swapped ? cabinet.topBins?.bins : cabinet.bins;
+        if (!originals) continue;
+        const specs = rotatedBins(originals, row === 'top' ? shift : -shift);
         bins[row].forEach((bin, i) => {
           const spec = specs[i]!,
             total = row === 'bottom' ? (pots[i] ?? 0) : 0;

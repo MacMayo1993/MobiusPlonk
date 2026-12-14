@@ -1,3 +1,4 @@
+import { isExhibit } from '../content/exhibits.ts';
 import { describe, expect, it } from 'vitest';
 import { buildPegs, chuteX, PROTOTYPE_CABINET, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
 import { PART_IDS, PARTS, type PartId } from '../content/parts.ts';
@@ -51,6 +52,7 @@ const busy: Omit<DropInput, 'seed' | 'x'> = {
   // Keep the existing gallery order for this golden; new relics have their own scoring fixtures.
   relics: RELIC_IDS.filter(
     (id) =>
+      !isExhibit(id) &&
       ![
         'rowLedger',
         'columnLedger',

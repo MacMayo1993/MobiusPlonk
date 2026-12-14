@@ -1,3 +1,4 @@
+import { EXHIBITS, isExhibit, strength } from './exhibits.ts';
 /**
  * Relics: run-wide modifiers bought in the workshop. Section 6 of the design document.
  * Data only; the rules engine applies them. Multipliers are in thousandths.
@@ -441,6 +442,7 @@ export const RELICS = {
       'Hit a middle-row peg solidly with a launch PLONK to split off an opposite-face twin. Once per drop.',
     params: { splits: 1, plonkSplits: 2 },
   },
+  ...EXHIBITS,
 } as const satisfies Record<string, RelicDef>;
 
 export type RelicId = keyof typeof RELICS;
@@ -478,6 +480,23 @@ export function galleryCapacity(stamps: CardStamps = {}): number {
 }
 /** An upgrade paid separately from a card is not a repeatable gallery payment. */
 export function fractalBlock(id: RelicId, rank = 0): string | undefined {
+  if (
+    isExhibit(id) &&
+    ([
+      'pawnShop',
+      'layaway',
+      'binaryStar',
+      'tradingPlaces',
+      'quantumEntanglement',
+      'supernova',
+      'rubberBand',
+      'antipodalTwins',
+      'mobiusScissors',
+      'allIn',
+    ].includes(id) ||
+      strength(id, rank) === 0)
+  )
+    return 'No direct bonus to repeat';
   switch (id) {
     case 'solarInversion':
     case 'ghostReel':

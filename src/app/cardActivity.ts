@@ -1,6 +1,7 @@
 import {
   AIM,
   isMotionRelic,
+  isExhibit,
   motionText,
   discPhysics,
   PARTS,
@@ -144,6 +145,35 @@ export function cardActivity(
           ? ' · ' + (line.worth > 0 ? '+' : '') + line.worth + ' net PLONKS'
           : '')
       );
+    if (isExhibit(id)) {
+      const events = drop.ledger.filter(
+        (e) => e.kind === 'relic' && e.relic === id && !e.cardStamp,
+      );
+      const first = events[0];
+      if (first?.kind === 'relic') {
+        const detail = first.note ?? opsText(first.ops, first.cash);
+        return (
+          label +
+          'P' +
+          (first.discId + 1) +
+          (first.partnerId === undefined ? '' : ' ↔ P' + (first.partnerId + 1)) +
+          (detail ? ' · ' + detail : '') +
+          (events.length > 1 ? ' · ' + events.length + ' events' : '')
+        );
+      }
+      if (id === 'pawnShop')
+        return (
+          label +
+          (before.exhibits?.pawn !== undefined
+            ? 'peg held until Closing'
+            : 'available in the Workshop')
+        );
+      if (id === 'layaway')
+        return (
+          label +
+          (before.exhibits?.hold ? 'reserved for next Workshop' : 'available in the Workshop')
+        );
+    }
     if (isMotionRelic(id)) {
       const stat = motionText(id, before.relicRanks?.[id]);
       const activity = motionResult(id, drop);

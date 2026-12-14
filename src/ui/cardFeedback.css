@@ -176,3 +176,63 @@
     aspect-ratio: 0.68;
   }
 }
+.exhibit-setup {
+  grid-column: 1/-1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.exhibit-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+.exhibit-options .btn {
+  min-height: 44px;
+  padding: 5px 9px;
+  font-size: 0.9rem;
+  line-height: 1.12;
+}
+.exhibit-options .btn[aria-pressed='true'] {
+  background: #214d76;
+  color: #fff5dc;
+  border-color: #a48253;
+}
+.exhibit-columns {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+}
+.exhibit-columns .btn {
+  padding: 1px;
+  font-size: clamp(11px, 3.25vw, 14px);
+}
+.exhibit-picks {
+  max-height: 145px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.exhibit-setup .portal-socket {
+  width: min(11vw, 42px);
+  height: 36px;
+}
+.exhibit-setup .portal-socket:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.exhibit-setup .drain-target:not([aria-pressed='true']) {
+  color: #a03120;
+  background: #f5ceb2;
+}
+.exhibit-setup .portal-row {
+  gap: 2px;
+}
+.exhibit-setup .portal-grid {
+  gap: 2px;
+}
+#app .setup-tools:has(> :nth-child(3):not([hidden])) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.exhibit-options[hidden] {
+  display: none;
+}

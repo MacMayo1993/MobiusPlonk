@@ -109,6 +109,8 @@ it('demonstrates actual transfers, compounding and a single Kingmaker award', ()
 
 it('starts every illustration within a short lead-in of its effect', () => {
   const passive = new Set([
+    'pawnShop',
+    'layaway',
     'twinHopper',
     'extraToken',
     'steadyHand',

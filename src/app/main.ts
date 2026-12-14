@@ -1,3 +1,6 @@
+import { mountExhibitGlass } from '../ui/exhibitGlass.ts';
+import { activeChoices, traceOptions, isExhibit, holdUnavailable } from '../core/index.ts';
+import { offerName } from '../ui/exhibitControls.ts';
 import { handleRelic, stampRank } from '../ui/craft.ts';
 import { impactSeconds } from '../render/impacts.ts';
 import { scoreFlight } from '../ui/scoreFlight.ts';
@@ -375,7 +378,7 @@ function main(): void {
     sound.cue('click');
     selectMintChute(chute);
   });
-  const openVitrineCard = (id: RelicId): void => {
+  const openVitrineCard = (id: RelicId, sourceEvent?: number): void => {
     const def = RELICS[id] as RelicDef;
     const edition = mode === 'game' ? shown?.cardStamps?.[id] : undefined;
     const inspect = (body: HTMLElement): void => {
@@ -387,7 +390,17 @@ function main(): void {
           el('p', 'item-description card-insight', galleryGuide(id, cabinet, run, lastDrop)),
         );
         if (playing === 'none' && !busy && (run.phase === 'aiming' || run.phase === 'workshop')) {
-          const controls = cardControls(id, cabinet, run, (cmd) => {
+          const setup =
+            sourceEvent === undefined
+              ? run
+              : {
+                  ...run,
+                  exhibits: {
+                    ...run.exhibits,
+                    choices: { ...run.exhibits?.choices, [id]: [sourceEvent] },
+                  },
+                };
+          const controls = cardControls(id, cabinet, setup, (cmd) => {
             if (command(cmd, 'click')) modal.close();
           });
           if (controls) body.append(controls);
@@ -587,6 +600,7 @@ function main(): void {
     isPaused: () => (tutDemo ? !tutDemo.scene || tutDemo.paused : paused),
     afterRender(camera, width, height) {
       view.protectChips(camera, width, height, discs);
+      if (!exhibitGlass.overlay.hidden) projectGlass(exhibitGlass.overlay, camera, width, height);
       if (!heatmap.overlay.hidden) projectGlass(heatmap.overlay, camera, width, height);
       if (!houseVisitors.overlay.hidden) projectGlass(houseVisitors.overlay, camera, width, height);
       if (clearPaths) projectGlass(clearPaths, camera, width, height);
@@ -916,7 +930,7 @@ function main(): void {
     onPause: () => openPause(),
     onToggleSpeed: cycleSpeed,
     onRelic: (relic) =>
-      hasSavantProfile(relic.id)
+      isExhibit(relic.id) || hasSavantProfile(relic.id)
         ? openVitrineCard(relic.id)
         : announcer.toast(el('span', 'item-description', `${relic.name}: ${relic.summary}`)),
     onRelics: openRelics,
@@ -972,7 +986,36 @@ function main(): void {
     if (shown?.workshop && seeingBoard) showTestDrop(modals, cabinet, shown);
   });
   const tools = el('div', 'setup-tools');
-  tools.append(heatmap.toggle, testDrop);
+  const deals = button('Deals', 'btn', () => {
+    if (!shown?.workshop) return;
+    const box = el('div', 'modal-body');
+    const modal = modals.open({ title: 'Workshop deals', body: box, className: 'modal-small' });
+    const hold = shown.exhibits?.hold;
+    if (hold?.due === shown.workshop.nextRound && holdUnavailable(shown)) {
+      box.append(
+        el(
+          'p',
+          'card-insight',
+          'Make room for ' + offerName(hold.offer) + ' or get your $1 back on exit.',
+        ),
+      );
+    } else if (hold?.due === shown.workshop.nextRound) {
+      box.append(
+        button('Collect ' + offerName(hold.offer) + ' · $' + hold.price, 'btn btn-primary', () => {
+          if (command({ type: 'collectHold' }, 'buy')) modal.close();
+        }),
+      );
+    }
+    for (const id of ['pawnShop', 'layaway'] as const)
+      if (shown.relics.includes(id))
+        box.append(
+          button(RELICS[id].name, 'btn', () => {
+            modal.close();
+            openVitrineCard(id);
+          }),
+        );
+  });
+  tools.append(heatmap.toggle, testDrop, deals);
   setupActions.append(shopButton, setupNext);
   const setupCaption = el('div', 'setup-caption');
   setupCaption.append(setupTitle, setupHint);
@@ -987,6 +1030,8 @@ function main(): void {
     modals,
     (offer) => command({ type: 'bid', offer }, 'buy'),
   );
+  const exhibitGlass = mountExhibitGlass(cabinet, frame.top, frame.bottom - frame.top);
+  let flight: DropResult | undefined;
   const projectGlass = boardPageProjection(
     frame.len(cabinet.railRight - cabinet.railLeft),
     frame.worldHeight,
@@ -1220,7 +1265,11 @@ function main(): void {
           ? (run.galtonCenterChips ?? 0)
           : 0;
     view.setSlabs(target, lit, columns, centers);
-    view.setJackpots(pots, swapped);
+    const shift =
+      run && flags.includes('carousel') && launchPreview(run, cabinet).relics.includes('carousel')
+        ? run.exhibits?.choices?.carousel?.[0]
+        : 0;
+    view.setJackpots(pots, swapped, shift === 2 ? -1 : shift);
   }
   const syncBoard = (): void => {
     const placements =
@@ -1233,10 +1282,11 @@ function main(): void {
           : placementMap(
               partReveal
                 ? shown.placements.filter((p) => partReveal!.shown.has(p.pegId))
-                : shown.placements,
+                : shown.placements.filter((p) => p.pegId !== shown?.exhibits?.pawn),
             );
     const ranked =
       mode === 'mint' ? mint.state().placements : mode === 'game' ? shown?.placements : undefined;
+
     const ranks = new Map(ranked?.filter((p) => p.rank).map((p) => [p.pegId, p.rank!]));
     const key = [...placements].join(';') + ':' + [...ranks].join(';');
     if (key !== placementsKey) {
@@ -1423,8 +1473,21 @@ function main(): void {
     const betweenRounds = mode === 'game' && playing !== 'run' && shown?.phase === 'workshop';
     if (!betweenRounds) seeingBoard = false;
     const setup = betweenRounds && seeingBoard;
+    deals.hidden =
+      !setup ||
+      !(shown?.exhibits?.hold || shown?.relics.some((id) => id === 'pawnShop' || id === 'layaway'));
+    deals.textContent =
+      shown?.exhibits?.hold?.due === shown?.workshop?.nextRound && shown?.exhibits?.hold
+        ? 'Collect · $' + shown.exhibits.hold.price
+        : 'Deals';
     const active = mode === 'game' && shown && (shown.phase === 'aiming' || setup) ? shown : null;
     houseVisitors.show(active, visit, playing === 'run');
+    exhibitGlass.show(active, equipped, playing === 'run' ? flight : undefined);
+    view.setPhased(
+      active && equipped.includes('vanishingPoint')
+        ? (activeChoices(active, cabinet).vanishingPoint ?? [])
+        : [],
+    );
     objective.show(!guide && !setup && !busy ? active : null);
     vitrine.setCovered(!setup && visit ? visit.covered : []);
     if (playing === 'none' && active) liveGallery.reset(active);
@@ -1708,7 +1771,9 @@ function main(): void {
     const applied = result.applied!;
     dropRule = roundInfo(before.round, before.seed).rule;
     // Parts the drop used up, and the ones a Crucible melted on a clear, named for a toast.
-    const installed = placementMap(before.placements);
+    const installed = placementMap(
+      before.placements.filter((p) => p.pegId !== before.exhibits?.pawn),
+    );
     dropParts = installed;
     pendingCue = null;
     shownPriority = holdUntil = 0;
@@ -1748,6 +1813,7 @@ function main(): void {
     bankSources.clear();
     temporaryBadges.clear();
     playing = 'run';
+    flight = drop;
     popups.setLane(hud.comboLane);
     tally = START_TALLY;
     nega = zone === 'red' || zone === 'void';
@@ -1805,6 +1871,19 @@ function main(): void {
     );
   }
 
+  function replayActions(j: Journey, event: number) {
+    const run = shown;
+    if (!run || run.phase !== 'aiming' || playing !== 'none' || run.stats.drops !== j.number)
+      return [];
+    return (['bookmark', 'stencil', 'badPress'] as const)
+      .filter(
+        (id) =>
+          run.relics.includes(id) &&
+          !(id === 'bookmark' && run.exhibits?.used?.bookmark) &&
+          traceOptions(id, run.exhibits?.trace).some((h) => h.event === event),
+      )
+      .map((id) => ({ name: RELICS[id].name, use: () => openVitrineCard(id, event) }));
+  }
   function inspectLanded(event: MouseEvent) {
     if (!histories.size) return false;
     const id = nearestPeg(
@@ -1819,7 +1898,7 @@ function main(): void {
     );
     if (id !== null) {
       boardPress = null;
-      openHistory(modals, cabinet, [...histories.values()], histories.get(id)!);
+      openHistory(modals, cabinet, [...histories.values()], histories.get(id)!, replayActions);
       return true;
     }
     return false;
@@ -1944,7 +2023,7 @@ function main(): void {
           discScores: drop.discScores,
           onHistory: (id) => {
             const j = journeys.get(id);
-            if (j) openHistory(modals, cabinet, landedThisStage, j);
+            if (j) openHistory(modals, cabinet, landedThisStage, j, replayActions);
           },
           chips: receipt.chips,
           mult: formatMilli(receipt.multMilli, receipt.multMilli % 10 ? 3 : 2),
@@ -4131,7 +4210,10 @@ function main(): void {
       tickMeter(dt * 1000);
     const scale = guide ? 1 : director.timeScale();
     playback.update(dt * scale);
-    if (playing === 'run') liveGallery.tick(playback.tick());
+    if (playing === 'run') {
+      liveGallery.tick(playback.tick());
+      exhibitGlass.tick(playback.tick());
+    }
     paintDrop();
     band.update(guide ? dt * 2 : dt);
     director.update(dt);

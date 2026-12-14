@@ -1,7 +1,13 @@
+import { exhibitControls } from './exhibitControls.ts';
+import { opsText } from '../app/receipt.ts';
 import { motionResult } from '../app/cardActivity.ts';
 import { previewRelic, testLaunch } from '../app/relicPreview.ts';
 import {
   AIM,
+  EXHIBITS,
+  isExhibit,
+  rotatedBins,
+  type Command,
   discRadiusMilli,
   PHYSICS,
   RELICS,
@@ -48,8 +54,14 @@ function showTrial(
   let { current, fitted, aim } = sample;
   const body = el('div', 'modal-body relic-trial');
   const choices = el('div', 'trial-choice');
-  const before = button('Current', 'btn', () => show(current));
-  const after = button('With relic', 'btn', () => show(fitted));
+  const before = button('Current', 'btn', () => {
+    closeSetup();
+    show(current);
+  });
+  const after = button('With relic', 'btn', () => {
+    closeSetup();
+    show(fitted);
+  });
   choices.append(before, after);
   const plate = el('div', 'trial-plate');
   const board = el('canvas');
@@ -107,7 +119,53 @@ function showTrial(
   const controls = el('div', 'trial-controls');
   const replay = button('Replay', 'btn', play);
   controls.append(scrub, replay);
+  let trial: Command | undefined;
   if (id) body.append(choices);
+  const form = el('div', 'trial-setup');
+  form.hidden = true;
+  body.append(form);
+  function closeSetup() {
+    form.hidden = true;
+    form.replaceChildren();
+    plate.style.display = '';
+    controls.style.display = '';
+    rack.style.display = '';
+  }
+  if (id && isExhibit(id) && EXHIBITS[id].mode !== 'auto') {
+    choices.style.gridTemplateColumns = 'repeat(3,minmax(0,1fr))';
+    choices.append(
+      button('Set up', 'btn', () => {
+        if (!form.hidden) {
+          closeSetup();
+          return;
+        }
+        const panel = exhibitControls(id, cab, fitted.setup, (cmd) => {
+          if (cmd.type !== 'configure') return;
+          const test = previewRelic(cab, run, id, price, slider.valueAsNumber, cmd);
+          if (!test) {
+            form.append(
+              el('p', 'card-insight', 'Unavailable for this trial. Choose another target.'),
+            );
+            return;
+          }
+          trial = cmd;
+          ({ current, fitted, aim } = test);
+          closeSetup();
+          show(fitted);
+        });
+        if (!panel) return;
+        form.hidden = false;
+        plate.style.display = 'none';
+        controls.style.display = 'none';
+        rack.style.display = 'none';
+        form.replaceChildren(
+          el('small', 'test-note', 'Preview only · No choices or cash will be saved'),
+          panel,
+          button('Back', 'btn', closeSetup),
+        );
+      }),
+    );
+  }
   const rack = el('div', 'test-rack');
   const slider = el('input');
   slider.type = 'range';
@@ -132,7 +190,7 @@ function showTrial(
   }
   const launch = button(id ? 'Compare' : 'Drop', 'btn btn-primary', () => {
     const test = id
-      ? previewRelic(cab, run, id, price, slider.valueAsNumber)
+      ? previewRelic(cab, run, id, price, slider.valueAsNumber, trial)
       : testLaunch(cab, run, slider.valueAsNumber);
     if (!test) return;
     ({ current, fitted, aim } = test);
@@ -160,7 +218,7 @@ function showTrial(
     payout.textContent = compactScore(next.requested) + ' pts';
     if (id) {
       const delta = fitted.requested - current.requested;
-      const cash = fitted.drop.cashEarned - current.drop.cashEarned;
+      const cash = fitted.drop.cashEarned - current.drop.cashEarned + fitted.dealCash;
       change.hidden = !on;
       change.dataset.sign = delta < 0 ? 'loss' : delta > 0 ? 'gain' : 'same';
       change.textContent =
@@ -173,7 +231,42 @@ function showTrial(
     const zone = next.meter.zones.find((z) => z.kind === 'crit');
     const crossings = next.drop.stats.physicalCrossings;
     const motion = id && on && next.active.includes(id) ? motionResult(id, next.drop) : undefined;
+    const first = next.drop.ledger.find(
+      (e) => e.kind === 'relic' && e.relic === id && !e.cardStamp,
+    );
+    const example =
+      on && id && isExhibit(id) && next.active.includes(id)
+        ? id === 'glassCannon'
+          ? 'P1 · ' +
+            next.drop.ledger.filter(
+              (e) => e.kind === 'relic' && e.relic === id && e.discId === 0 && e.structural,
+            ).length +
+            ' hits cost 0.25 each'
+          : first?.kind === 'relic' && id === 'forbiddenFruit'
+            ? 'P' +
+              (first.discId + 1) +
+              ' · ' +
+              opsText(first.ops, first.cash) +
+              ' · plain hits halved'
+            : first?.kind === 'relic'
+              ? 'P' +
+                (first.discId + 1) +
+                ' · ' +
+                (first.note || opsText(first.ops, first.cash) || 'Activated')
+              : id === 'pawnShop'
+                ? next.dealCash
+                  ? 'Pawned until Closing'
+                  : 'Set up a $3 advance'
+                : id === 'layaway'
+                  ? next.dealCash
+                    ? 'Reserved for $1'
+                    : 'Set up a reservation'
+                  : EXHIBITS[id].mode !== 'auto' && !trial
+                    ? 'Try Set up'
+                    : 'No trigger on this path'
+        : undefined;
     detail.textContent =
+      example ??
       motion ??
       (!id
         ? next.zone === 'crit'
@@ -225,9 +318,23 @@ function showTrial(
         ink.fillRect(cab.railLeft + w * i + 7, y + 4, w - 14, 5);
       });
     };
-    drawCatchers(cab.bins, cab.binTop + 14);
-    if (cab.topBins) drawCatchers(cab.topBins.bins, cab.topBins.bottom - 34);
+    drawCatchers(rotatedBins(cab.bins, -next.shift), cab.binTop + 14);
+    if (cab.topBins)
+      drawCatchers(rotatedBins(cab.topBins.bins, next.shift), cab.topBins.bottom - 34);
+    const band = next.active.includes('rubberBand') && next.choices.rubberBand;
+    if (band) {
+      const a = pegs[band[0]!]!,
+        b = pegs[band[1]!]!;
+      ink.strokeStyle = '#ffd26d';
+      ink.lineWidth = 5;
+      ink.beginPath();
+      ink.moveTo(a.x, a.y);
+      ink.lineTo(b.x, b.y);
+      ink.stroke();
+    }
     for (const peg of pegs) {
+      if (next.active.includes('vanishingPoint') && next.choices.vanishingPoint?.includes(peg.id))
+        continue;
       const { x, y, id: pid } = peg;
       const part = next.installed.get(pid) ?? next.hazards.get(pid);
       if (next.highlights.has(pid)) {

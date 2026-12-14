@@ -68,6 +68,16 @@ function candidate(kind: SaveKind, text: string, layout: RecoveryLayout) {
     const state = file?.[kind];
     if (!state || typeof state !== 'object' || !layouts.some((value) => value === state.cabinetId))
       return null;
+    // A recorded peg number belongs to the layout that produced it. It must
+    // never cancel recovery or select a different socket on the other layout.
+    if (kind === 'run' && layout !== state.cabinetId) {
+      for (const snapshot of [state, ...(state.workshop?.undo ?? [])]) {
+        if (snapshot.exhibits) {
+          delete snapshot.exhibits.trace;
+          delete snapshot.exhibits.choices;
+        }
+      }
+    }
     const changed = JSON.stringify({ ...file, [kind]: { ...state, cabinetId: layout } });
     const mint = kind === 'mint' ? decodeMint(changed) : null;
     const run = kind === 'run' ? decodeRun(changed) : null;

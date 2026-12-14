@@ -1,3 +1,5 @@
+import { isExhibit, EXHIBITS, EXHIBIT_RULES } from '../content/exhibits.ts';
+import { neighbourSockets } from '../rules/links.ts';
 /**
  * Workshop stock: the free draft and the unified rerollable shop. Each comes from its own seeded
  * stream (docs/architecture.md §4.2), so rerolling the offers never changes the next drop.
@@ -31,7 +33,7 @@ function unownedRelics(owned: readonly RelicId[]): RelicId[] {
 
 type OfferBoard = Pick<
   RunState,
-  'cabinetId' | 'placements' | 'relicRanks' | 'cardStamps' | 'workshop'
+  'cabinetId' | 'placements' | 'relicRanks' | 'cardStamps' | 'workshop' | 'exhibits' | 'stamps'
 >;
 function relicPool(
   seed: number,
@@ -43,9 +45,64 @@ function relicPool(
   const parts = board?.placements ?? [];
   const { hazards } = planHazards(round, cab, parts);
   const blocked = new Set<RelicId>();
+  const trace = board?.exhibits?.trace;
+  const hold = board?.exhibits?.hold?.offer;
+  if (hold?.kind === 'relic') blocked.add(hold.relic);
+  const pegs = buildPegs(cab);
+  const active = parts.filter((p) => p.pegId !== board?.exhibits?.pawn);
+  const plain = pegs.some(
+    (p) =>
+      !parts.some((x) => x.pegId === p.id) &&
+      !hazards.some((h) => h.pegId === p.id) &&
+      !board?.stamps?.some((s) => s.pegId === p.id),
+  );
+  const drains = hazards.filter((h) => h.hazard === 'rustPeg' || h.hazard === 'leechPeg');
+  const unprotected = drains.some(
+    (h) =>
+      !neighbourSockets(cab, h.pegId).some((q) =>
+        active.some((p) => p.pegId === q.id && p.part === 'quotientPeg'),
+      ),
+  );
+  if (!unprotected) blocked.add('forbiddenFruit');
+  if (!plain || !drains.length) blocked.add('safetyPin');
+  if (!plain || !trace?.refunds.length || !unprotected) blocked.add('badPress');
+  if (!plain || !trace?.prints.length) blocked.add('stencil');
+  if (!plain) {
+    blocked.add('wetPaint');
+    blocked.add('vanishingPoint');
+  }
+  if (!trace?.stops.length) blocked.add('bookmark');
+  if (new Set(trace?.trail.map((i) => pegs[i]?.row)).size < 3) blocked.add('afterimage');
+  if (active.length < 2) blocked.add('antipodalTwins');
+  if (active.length < 2 || (trace?.peak ?? 0) < EXHIBIT_RULES.novaOffer) blocked.add('supernova');
+  if (!active.some((p) => p.part !== 'wormholePair' && p.part !== 'stitchPair'))
+    blocked.add('pawnShop');
+  if (
+    !owned.some((id) =>
+      [
+        'sidecar',
+        'solarInversion',
+        'twinHopper',
+        'ghostReel',
+        'wishbone',
+        'prismCascade',
+        'savantGalton',
+        'savantMagritte',
+      ].includes(id),
+    ) &&
+    !active.some((p) => p.part === 'splitterPrism')
+  ) {
+    blocked.add('tradingPlaces');
+    blocked.add('binaryStar');
+    blocked.add('hotPotato');
+    blocked.add('quantumEntanglement');
+  }
   if (!unshieldedRift(cab, parts, hazards)) blocked.add('groundingStrap');
   const deadSeam = bossFor(seed, round) === 'seamstress';
-  if (deadSeam) blocked.add('twistedRibbon');
+  if (deadSeam) {
+    blocked.add('twistedRibbon');
+    blocked.add('windingNumber');
+  }
   if (board && !parts.length) blocked.add('lodestone');
   if (
     parts.length + hazards.length >= buildPegs(cab).length &&
@@ -68,6 +125,7 @@ function relicPool(
   return unownedRelics(owned).filter((id) => !blocked.has(id));
 }
 function role(id: RelicId) {
+  if (isExhibit(id)) return EXHIBITS[id].role;
   switch (id) {
     case 'sidecar':
     case 'twinHopper':
@@ -196,9 +254,12 @@ export function packCards(
     shop?.shopOffers?.flatMap((o) => (o?.kind === 'relic' ? [o.relic] : [])) ??
     shop?.shopRelics ??
     [];
+  const held = board?.exhibits?.hold?.offer;
   const pool = [
     ...relicPool(seed, nextRound, owned, board),
-    ...SAVANT_IDS.filter((id) => !owned.includes(id)),
+    ...SAVANT_IDS.filter(
+      (id) => !owned.includes(id) && !(held?.kind === 'relic' && held.relic === id),
+    ),
   ].filter((id) => !shelf.includes(id) && !(isLedger(id) && shelf.some(isLedger)));
   return varyRelics(
     packOrder(rng, pool, (id) => itemRarity('relic', id), def.legendary, def.cards),
@@ -306,6 +367,10 @@ export function shopOffers(
   const standardRelics = relicPool(seed, nextRound, owned, board);
   const usedRelics = new Set<RelicId>(owned);
   const usedStamps = new Set<StampId>();
+  const held = board?.exhibits?.hold?.offer;
+  if (held?.kind === 'part') usedParts.add(held.part);
+  if (held?.kind === 'stamp') usedStamps.add(held.stamp);
+  if (held?.kind === 'relic') usedRelics.add(held.relic);
   const offers: ShopOffer[] = [];
 
   for (let i = 0; i < ECONOMY.shopSlots - ECONOMY.shopDiscSlots; i++) {
@@ -349,7 +414,10 @@ export function shopOffers(
       offers.push({ kind: 'stamp', stamp });
     }
   }
-  for (const disc of rng.shuffle([...DISC_IDS]).slice(0, ECONOMY.shopDiscSlots))
+  for (const disc of rng
+    .shuffle([...DISC_IDS])
+    .filter((d) => held?.kind !== 'disc' || d !== held.disc)
+    .slice(0, ECONOMY.shopDiscSlots))
     offers.push({ kind: 'disc', disc });
   const cards = varyRelics(
     offers.flatMap((o) => (o.kind === 'relic' ? [o.relic] : [])),
