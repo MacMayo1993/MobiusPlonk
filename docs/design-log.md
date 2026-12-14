@@ -1,5 +1,11 @@
 # Design log
 
+## 2026-12-14 · Struck plates and glass medallions (presentation only)
+
+Special pegs are now domed glass cabochons over an engraved die. The die finish sets the engraving: wavy rings for enamel, a sunburst for gold, a hobnail grid for steel, magma arcs for obsidian and rings for ruby and crystal. The icon is embossed ivory with a lit top edge and a shadowed bottom edge. The glass magnifies it slightly and shows a caustic crescent, a window reflection and a slow glint. Rarity sets the finish: Uncommon gets a pearl rim, Rare a star sparkle, Epic a holo rim and a PLONK rank gold glitter. Hazards breathe a dull ember. Plain brass rings are lathe-turned with a faint pearl film. Medallions remain one instanced draw call, and the glint stops under reduced motion.
+
+Every card plate, including shop cards, pack reveals, the Mint's Peg Pack and the relic vitrine, uses one struck frame. The frame metal shows the rarity: pewter-brass, verdigris bronze, sapphire silver, amethyst with gilt, or gold leaf. The ribbon keeps the type colour: Peg red, Relic blue and PLONK yellow. The art sits in a keystone arch with a ray burst. Rare and higher add a holo film that follows the pointer and drifts when no pointer is over the card. Epic and Legendary add glitter, Legendary adds a halo and the rarity gem is faceted. Every plate tilts toward the pointer. Reduced motion stills the film, glitter, halo and glints.
+
 ## 2026-12-14 · Equal relic odds within a rarity (rules 0.71.0)
 
 All 25 additions can appear at the first standard Workshop. A gold release supplies a second PLÖNK, so a permanent second launcher is optional. Replay cards can take their first qualifying hit after purchase. Supernova can appear before the player scores 750 in flight. A board still needs a possible target, such as an exposed drain for Forbidden Fruit.

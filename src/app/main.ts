@@ -183,6 +183,7 @@ import '../ui/bookPages.css';
 import '../ui/chrome.css';
 import '../ui/insights.css';
 import '../ui/tactile.css';
+import '../ui/cardPlate.css';
 import { relicShopFace, mountWorkshop } from '../ui/workshop.ts';
 import { savantProfile } from '../ui/savantProfile.ts';
 import { hasSavantProfile } from '../ui/workshopArt.ts';

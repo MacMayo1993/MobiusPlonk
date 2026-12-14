@@ -71,10 +71,10 @@
   height: clamp(26px, 8vw, 42px);
   filter: drop-shadow(0 2px 2px #19130c99) drop-shadow(0 0 3px #ffdc83);
 }
-:root:not([data-motion='reduced']) .card.card-relic > .card-front {
+:root:not([data-motion='reduced']) .card.is-plate > .card-front {
   transition: transform 170ms ease-out;
 }
-:root:not([data-motion='reduced']) .card.card-relic > .card-front.in-light {
+:root:not([data-motion='reduced']) .card.is-plate > .card-front.in-light {
   transform: perspective(420px) rotateX(var(--pitch)) rotateY(var(--yaw)) translateZ(3px);
   transition-duration: 55ms;
 }

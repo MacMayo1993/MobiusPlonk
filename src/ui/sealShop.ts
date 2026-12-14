@@ -502,7 +502,11 @@ export function sealShop(
         const pick = button('Place on board', 'btn pack-card-pick', () => {
           onPickPackCard?.(index, id);
         });
-        card.append(badge, art, title, summary, pick);
+        const holo = el('span', 'plate-holo');
+        const glitter = el('span', 'plate-glitter');
+        holo.setAttribute('aria-hidden', 'true');
+        glitter.setAttribute('aria-hidden', 'true');
+        card.append(badge, art, title, summary, pick, holo, glitter);
         return card;
       }),
     );

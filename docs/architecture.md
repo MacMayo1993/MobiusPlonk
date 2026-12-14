@@ -409,6 +409,12 @@ tokens) for multiplier and the rising face, apple green for money and go, brass 
 currency and relics, gold leaf for what a drop pays, crimson for danger. The faces appear where
 they mean a face, never as decoration.
 
+`cardPlate.css` is the one exception to "no glows": rarity. Every card plate (Shoppe shelf, pack
+reveal, the Mint's Peg Pack, the relic vitrine) is struck in its rarity's metal, and only Rare
+and above get film, glitter or an aura (design-log.md, "Struck plates and glass medallions"). The
+type colour still prints the name ribbon. Its animations are transforms and opacities on their
+own layers and stop under reduced motion.
+
 Controls are at least 44 px and keyboard play works throughout (GDD §8): Space (or a tap on the
 board) stops the drop meter or skips, arrows choose a socket (or the Mint's chute), Enter places,
 Escape pauses or cancels a placement. On wide
