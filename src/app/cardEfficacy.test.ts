@@ -21,7 +21,7 @@ import { dropReceipt, sharesOf } from './receipt.ts';
 import { roundContributions, resumeContributions } from './roundContributions.ts';
 import { galleryGuide, launchPreview } from './cardGuide.ts';
 import { pegGuide } from './pegGuide.ts';
-import { cardActivity } from './cardActivity.ts';
+import { cardActivity, exhibitResult } from './cardActivity.ts';
 import { liveCards } from './liveCards.ts';
 
 const pegs = buildPegs(cabinet);
@@ -215,8 +215,8 @@ it('can reconstruct every intermediate score with the named shares, even after e
 });
 
 it('refuses dead Fractal placements without charging, and grows Monolith only from peg work', () => {
-  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal'))).toHaveLength(36);
-  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal', 3))).toHaveLength(28);
+  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal'))).toHaveLength(28);
+  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal', 3))).toHaveLength(26);
   for (const id of ['solarInversion', 'ghostReel'] as const) {
     expect(cardStampBlock([id], {}, id, 'fractal', 2)).toBeTruthy();
     expect(cardStampBlock([id], {}, id, 'fractal', 3)).toBeUndefined();
@@ -320,4 +320,27 @@ it('shows the return destination, collision history and Savant cooldown in simul
   expect(text.get('savantMobius')).toBe('1s');
   live.tick(flip.tick + 240);
   expect(text.get('savantMobius')).toBe('');
+});
+
+it('shows earned bonuses instead of setup events and clears frame labels between drops', () => {
+  const text = new Map<string, string>();
+  const live = liveCards(
+    (id, value) => text.set(id, value),
+    () => {},
+  );
+  const run: RunState = {
+    ...startContract(1),
+    relics: ['trapdoor', 'vanishingPoint', 'hotPotato'],
+  };
+  live.reset(run);
+  expect(text.get('trapdoor')).toBe('Auto');
+  expect(text.get('vanishingPoint')).toBe('Auto');
+  const pair = play({ relics: ['hotPotato'], discs: 2 });
+  for (const event of pair.ledger) live.event(event, cabinet.bins.length);
+  expect(text.get('hotPotato')).toBe('×1.5');
+  expect(exhibitResult('hotPotato', pair)).toMatch(/P[12] · ×1.50/);
+  live.reset(run, []);
+  expect([...text.values()].every((t) => !t)).toBe(true);
+  const glass = play({ relics: ['glassCannon'], seed: 1 });
+  expect(exhibitResult('glassCannon', glass)).toContain('+0.50 mult');
 });

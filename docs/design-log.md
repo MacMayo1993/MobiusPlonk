@@ -1,5 +1,50 @@
 # Design log
 
+## 2026-12-14 · Interactive relics (rules 0.73.1)
+
+The [card index](card-index.md#relics) lists each reward and rank. Prices, Workshop odds, targets and drop budgets stay the same. Quantum Entanglement and Afterimage keep their payouts.
+
+- **Two chips.** Trading Places compares rounded personal scores before swapping. If one chip lands before a bump and a partner is still flying, both get half the base bonus instead. Binary Star upgrades the multiplier while keeping the same pull time. Hot Potato starts with the second chip of the first pair.
+- **Lane choices.** Rubber Band starts across the center gap and pays the first direct hit on each anchor while intact. Vanishing Point keeps the path intact on Auto. Aim it to phase up to two sockets and pulse their neighbors at full strength. Möbius Scissors copies half the parent's base up to 120 without debiting it.
+- **Drains.** Auto Forbidden Fruit reverses the first exposed hit. Choose a specific drain to avoid the half-pay penalty. Auto Safety Pin waits for a drain that neither Quotient nor Fruit converted. Manually moving a drain doubles the pin bonus and lets it pay alongside Quotient.
+- **Last path.** Bookmark adds a chip once per stage. Stencil copies a previous special hit and Bad Press refunds a loss. On Auto both pay at the first plain hit. Target a particular socket for 12 extra base if reached. Stencil and Forbidden Fruit upgrades increase the percentage as well as the cap.
+- **Catchers and pulses.** Trapdoor defaults to the first +40 prize. Carousel pays a smaller bonus while aligned. A same-tick fusion hands pending Supernova pulses to the surviving chip.
+- **Cash.** The Pawn Shop advances $4 at base rank. Layaway credits the $1 deposit and discounts the locked price by up to $2 more, with at least $1 due. Existing holds keep the agreed price. A dark launch cancels an All In stake without spending cash or the stage use.
+
+### Paired drops
+
+Each cell counts **higher / lower scores out of 256** against the same board without the relic. Other scores tied. Before uses 0.72.1. The new columns use the same settings. Auto removes manual targeting for the six cards shown, keeping the same releases. These single-drop counts exclude purchase prices, cash gains and future benefits. The two Workshop-only relics have separate transaction, undo and save tests.
+
+| Relic                | Level 3 before | Level 3 new | Level 3 Auto | Mint before | Mint new | Mint Auto |
+| -------------------- | -------------: | ----------: | -----------: | ----------: | -------: | --------: |
+| Trapdoor             |         17 / 1 |      80 / 0 |            – |       2 / 0 |  54 / 37 |         – |
+| Carousel             |      100 / 154 |   154 / 100 |      254 / 0 |   128 / 104 | 163 / 89 |   245 / 5 |
+| Winding Number       |         51 / 0 |     113 / 0 |            – |     107 / 3 |  136 / 5 |         – |
+| Glass Cannon         |         16 / 0 |     256 / 0 |            – |    153 / 23 |  243 / 6 |         – |
+| Called Shot          |         56 / 0 |     146 / 0 |            – |      57 / 1 |  159 / 1 |         – |
+| Trading Places       |        52 / 11 |     255 / 1 |            – |     18 / 27 |  210 / 4 |         – |
+| Quantum Entanglement |        249 / 0 |     249 / 0 |            – |     244 / 0 |  244 / 0 |         – |
+| Hot Potato           |         57 / 0 |     231 / 0 |            – |      43 / 1 |  247 / 3 |         – |
+| Binary Star          |      103 / 112 |    136 / 85 |            – |   104 / 105 | 115 / 95 |         – |
+| Supernova            |         17 / 0 |     101 / 0 |            – |     208 / 2 |  221 / 2 |         – |
+| Wet Paint            |         71 / 0 |     152 / 0 |            – |      72 / 0 |  157 / 0 |         – |
+| Afterimage           |        186 / 0 |     186 / 0 |            – |     192 / 0 |  192 / 0 |         – |
+| Bookmark             |      107 / 147 |    182 / 71 |            – |    91 / 164 | 164 / 91 |         – |
+| Stencil              |         69 / 0 |      69 / 0 |       74 / 0 |     145 / 2 |  146 / 0 |   186 / 0 |
+| Bad Press            |         83 / 0 |      83 / 0 |       89 / 0 |     105 / 0 |  106 / 0 |   132 / 0 |
+| All In               |        256 / 0 |     256 / 0 |            – |     246 / 0 |  246 / 0 |         – |
+| Forbidden Fruit      |        10 / 73 |     123 / 6 |            – |     46 / 45 | 134 / 26 |         – |
+| Safety Pin           |        61 / 30 |     62 / 30 |      121 / 0 |     99 / 61 | 100 / 60 |   133 / 0 |
+| Rubber Band          |        29 / 16 |     87 / 10 |     119 / 13 |     24 / 17 |  77 / 17 |   70 / 22 |
+| Vanishing Point      |      120 / 114 |    147 / 87 |      243 / 0 |    82 / 126 | 91 / 117 |   211 / 0 |
+| Möbius Scissors      |       153 / 52 |    166 / 39 |            – |    118 / 89 | 127 / 80 |         – |
+| Antipodal Twins      |        137 / 0 |     137 / 0 |            – |     209 / 1 |  221 / 1 |         – |
+| Klein Bottle         |        51 / 54 |     63 / 42 |            – |     81 / 75 |  86 / 70 |         – |
+
+Run `node tools/scoring/exhibitAudit.ts 256 early` and repeat with `mint`. Add `--auto` for the Auto columns. For the original scores, copy this script into the same directory on 0.72.1. Seeds 52001–52256 use a separate previous Closing for history. Level 3 has two starter pegs. The Level 10 Mint fixture has 24 upgraded pegs. Pair and collision cards use gold releases. The rest use the mixed aim policy. Settings are fixed before simulating the measured drop.
+
+**Why keep Auto?** On the Mint board, phasing the top plain peg nearest the release improved 91 drops and hurt 117. Leaving the path intact and pulsing neighbors on the first plain hit improved 211 drops and tied 45. Use Compare to try a particular lane. Changing a route can cost a later catcher or special, even when a relic pays immediately.
+
 ## 2026-12-14 · Cap the extra cost of preloaded boards (rules 0.72.1)
 
 At Level 10, the 24-peg Mint board in the scoring audit paid the maximum socket penalty on top of the 1.72× level multiplier. Under 0.72.0 its Closing goal reached 254,560. Each extra starting socket still adds 15% of the adjusted goal, but the total increase stops at three times the unscaled base goal. Closing now asks for 63,640 + 3 × 37,000 = 174,640 on that board. Starter boards and both sizes of opening invention keep their 0.72.0 goals.

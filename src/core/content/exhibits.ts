@@ -4,9 +4,9 @@ export const EXHIBITS = {
     name: 'Trapdoor',
     price: 7,
     summary:
-      'Mark one catcher. The first eligible chip there gives up the reward, flips and flies back with its score intact. Once per drop.',
+      'Trade the first +40 catcher for a return flight with +24 base on the opposite face. Pick any catcher to override Auto. Once per drop.',
     params: {},
-    tuning: [0, 10, 20, 30],
+    tuning: [24, 36, 48, 64],
     measure: 'Return bonus in base points',
     role: 'catcher',
     mode: 'slab',
@@ -16,9 +16,9 @@ export const EXHIBITS = {
     name: 'Carousel',
     price: 6,
     summary:
-      'Before release, shift the top rewards one column and the bottom rewards the other way. Tap again to reverse or reset. The sockets stay put.',
+      'First landing adds +16 base. Shift the prizes in opposite directions before release to earn +48 instead. Tap Reset to realign.',
     params: {},
-    tuning: [0, 8, 16, 24],
+    tuning: [48, 60, 72, 96],
     measure: 'Bonus on the first shifted landing',
     role: 'catcher',
     mode: 'shift',
@@ -28,10 +28,10 @@ export const EXHIBITS = {
     name: 'Winding Number',
     price: 6,
     summary:
-      'Count right exits as +1 and left exits as −1 for each chip. At landing, add 0.20 mult per net wrap in either direction, up to three.',
+      'Land after a clean wrap for +0.30 mult. Count right exits as +1 and left as −1. Two or three net wraps in either direction pay double or triple.',
     params: {},
-    tuning: [200, 250, 300, 400],
-    measure: 'Mult per net wrap',
+    tuning: [300, 400, 500, 600],
+    measure: 'Mult per net wrap, minimum one after crossing',
     role: 'seam',
     mode: 'auto',
     partner: 'Seam Magnet',
@@ -40,7 +40,7 @@ export const EXHIBITS = {
     name: 'Glass Cannon',
     price: 5,
     summary:
-      'Each launch chip starts with +2 mult. Each direct hit on a plain peg removes 0.25 of that bonus. Aim for short paths through special pegs.',
+      'Each launch chip starts with +2 mult. Plain hits chip away 0.25 at a time. Keep the last quarter of the bonus even on long paths.',
     params: {},
     tuning: [2000, 2250, 2500, 3000],
     measure: 'Opening bonus',
@@ -52,10 +52,10 @@ export const EXHIBITS = {
     name: 'Called Shot',
     price: 5,
     summary:
-      'Mark any column before release. The first chip to land there earns +40 base. Use either end. Keep or move the mark between attempts.',
+      'Pick a column at either end. The first exact landing adds +60 base. The first landing one column away adds +15. You can score both.',
     params: {},
-    tuning: [40, 50, 60, 80],
-    measure: 'Base on a hit',
+    tuning: [60, 80, 100, 120],
+    measure: 'Base on target · adjacent pays ¼',
     role: 'catcher',
     mode: 'column',
     partner: 'Deadeye',
@@ -64,10 +64,10 @@ export const EXHIBITS = {
     name: 'Trading Places',
     price: 7,
     summary:
-      'Arm before launch to swap two chips’ multipliers on their first collision. Each keeps its base. Leave it off when the leader has the higher mult.',
+      'First bump gives both chips +16 base. Swap mult only if the pair scores more. No bump before landing? Earn +8 each if another chip is flying.',
     params: {},
-    tuning: [0, 5, 10, 15],
-    measure: 'Base for each participant after swap',
+    tuning: [16, 24, 32, 48],
+    measure: 'Base per chip on first bump · half without a bump',
     role: 'collision',
     mode: 'toggle',
     partner: 'Sidecar',
@@ -88,7 +88,7 @@ export const EXHIBITS = {
     name: 'Hot Potato',
     price: 6,
     summary:
-      'The first collision puts a token on the lower-scoring chip. Further bumps pass it to the other chip. Its holder must land to collect ×1.5 mult.',
+      'The second chip of the first flying pair starts with the token. Bumps pass it between chips. Whoever lands with it earns ×1.5 mult, once per drop.',
     params: {},
     tuning: [1500, 1600, 1700, 1850],
     measure: 'Landing factor',
@@ -100,10 +100,10 @@ export const EXHIBITS = {
     name: 'Binary Star',
     price: 8,
     summary:
-      'Choose a meeting row. When the first pair is within two rows of it, draw them together for 0.6 seconds. Release both on contact or timeout. Once per drop.',
+      'Pull the first pair within two rows of your mark together for 0.6 seconds. Each gets +24 base and ×1.25 mult. Bump during the pull for +0.50 mult each.',
     params: {},
-    tuning: [72, 84, 96, 120],
-    measure: 'Pull time in seconds',
+    tuning: [1250, 1350, 1450, 1600],
+    measure: 'Mult factor per chip',
     role: 'pair',
     mode: 'row',
     partner: 'Violet Fusion',
@@ -112,9 +112,9 @@ export const EXHIBITS = {
     name: 'Supernova',
     price: 8,
     summary:
-      'The first chip to reach 1,000 points in flight sends a shockwave two rows in every direction. The nearest two special pegs in range pulse at half strength.',
+      'Reach 400 points in flight to pulse the two nearest special pegs at half strength from anywhere on the board. Once per drop.',
     params: {},
-    tuning: [500, 600, 700, 800],
+    tuning: [500, 650, 800, 1000],
     measure: 'Pulse strength',
     role: 'pulse',
     mode: 'auto',
@@ -124,7 +124,7 @@ export const EXHIBITS = {
     name: 'Wet Paint',
     price: 5,
     summary:
-      'Your first six different plain pegs keep the hitting chip’s color for the next drop. Hit one with the opposite face for +16 base and +0.30 mult, once per mark.',
+      'Mark the first six different plain pegs for the next drop. Revisit a mark for +8 base, or match it with the opposite face for +16 base and +0.30 mult. Once per mark.',
     params: {},
     tuning: [6, 7, 8, 10],
     measure: 'Maximum marks',
@@ -148,10 +148,10 @@ export const EXHIBITS = {
     name: 'Bookmark',
     price: 8,
     summary:
-      'Tap a direct hit in the last replay. Start your next lead chip beside that peg on the opposite face, with a fresh score. Once per stage.',
+      'Pick a hit from the last path. Launch an extra chip from that peg on the opposite face with +12 base. Keep your normal launch. Once per stage.',
     params: {},
-    tuning: [0, 10, 20, 30],
-    measure: 'Starting base bonus',
+    tuning: [12, 20, 30, 45],
+    measure: 'Extra chip’s base bonus',
     role: 'launch',
     mode: 'bookmark',
     partner: 'Redshift',
@@ -160,10 +160,10 @@ export const EXHIBITS = {
     name: 'Stencil',
     price: 6,
     summary:
-      'Pick one special peg from your last path. Stamp its last positive base gain onto a plain peg for the next drop. The first direct hit collects it.',
+      'Your first plain hit copies the best of the last drop’s 12 latest special base gains, up to 40. Aim at a socket for +12 extra base there.',
     params: {},
-    tuning: [35, 45, 55, 70],
-    measure: 'Maximum stamped base',
+    tuning: [40, 55, 70, 90],
+    measure: 'Copy limit in base points',
     role: 'imprint',
     mode: 'print',
     partner: 'Mint Peg',
@@ -172,10 +172,10 @@ export const EXHIBITS = {
     name: 'Bad Press',
     price: 6,
     summary:
-      'Pick one Rust or Leech loss on the last receipt. Mark a plain peg. Its first direct hit next drop refunds half that loss to the chip that hit it.',
+      'The first plain hit refunds the last Rust or Leech loss, up to 60 base or 0.60 mult. Choose a loss and mark a socket for +12 extra base there.',
     params: {},
-    tuning: [500, 600, 700, 800],
-    measure: 'Refund fraction',
+    tuning: [1000, 1250, 1500, 2000],
+    measure: 'Refund before cap',
     role: 'imprint',
     mode: 'refund',
     partner: 'Debt Collector',
@@ -184,9 +184,9 @@ export const EXHIBITS = {
     name: 'The Pawn Shop',
     price: 6,
     summary:
-      'Once per Workshop, pawn an installed single peg for $3. It plays as plain through the next Closing, then returns with its rank and stored growth.',
+      'Once per Workshop, pawn one unpaired peg for $4. It plays as plain through the next Closing, then returns with its rank and growth.',
     params: {},
-    tuning: [3, 4, 5, 6],
+    tuning: [4, 5, 6, 7],
     measure: 'Advance',
     role: 'credit',
     mode: 'pawn',
@@ -196,7 +196,7 @@ export const EXHIBITS = {
     name: 'All In',
     price: 7,
     summary:
-      'Stake all your cash up to $8 before release. Each dollar adds +0.12 mult to the lead chip. You spend the stake whether you win or lose. Once per stage.',
+      'Stake up to $8 once per stage. Spend it on release for +0.12 mult per dollar on the lead chip. Dark launches cancel the bet.',
     params: {},
     tuning: [120, 140, 160, 180],
     measure: 'Mult per dollar',
@@ -208,10 +208,10 @@ export const EXHIBITS = {
     name: 'Layaway',
     price: 5,
     summary:
-      'Reserve one shelf item for the next Workshop. Pay $1 now toward its locked price. Buy it then or lose the deposit. The hold survives rerolls.',
+      'Reserve a shelf item through rerolls. Pay $1 toward its price now and save up to $2 more next Workshop. Collect then or lose the deposit.',
     params: {},
-    tuning: [0, 1, 2, 3],
-    measure: 'Extra discount on collection',
+    tuning: [2, 3, 4, 5],
+    measure: 'Maximum extra discount on collection',
     role: 'credit',
     mode: 'reserve',
     partner: 'Pocket Magnet',
@@ -220,7 +220,7 @@ export const EXHIBITS = {
     name: 'Forbidden Fruit',
     price: 7,
     summary:
-      'Choose one exposed Rust or Leech. Its first direct hit each drop pays back the drain as a gain instead. Plain hits on that chip then pay half for the drop.',
+      'Reverse the first exposed Rust or Leech hit for up to 40 base or 0.40 mult. That chip’s next plain hit pays half. Pick a specific drain to skip the penalty.',
     params: {},
     tuning: [40, 50, 60, 80],
     measure: 'Conversion cap in base or mult',
@@ -232,10 +232,10 @@ export const EXHIBITS = {
     name: 'Safety Pin',
     price: 7,
     summary:
-      'Move one Rust or Leech to a plain, unstamped socket before Preview. It stays pinned for that round. Put it beside a Quotient Peg or out of a busy lane.',
+      'Block the first exposed Rust or Leech hit each stage for +12 base. Move a drain before Preview’s first drop to protect that socket for +24 instead.',
     params: {},
-    tuning: [0, 10, 20, 30],
-    measure: 'On first direct hit per stage',
+    tuning: [24, 36, 48, 60],
+    measure: 'Base at pinned socket · half on Auto',
     role: 'hazard',
     mode: 'pin',
     partner: 'Quotient Peg',
@@ -244,7 +244,7 @@ export const EXHIBITS = {
     name: 'Rubber Band',
     price: 7,
     summary:
-      'Stretch a band between two nearby pegs before release. It rebounds the first three impacts, then snaps. Set the angle to feed a favorite special.',
+      'Earn +16 base on each anchor’s first hit. Each rebound adds +16 base and +0.20 mult. The band snaps after three rebounds and resets next drop.',
     params: {},
     tuning: [3, 4, 5, 6],
     measure: 'Impacts per drop',
@@ -256,10 +256,10 @@ export const EXHIBITS = {
     name: 'Vanishing Point',
     price: 6,
     summary:
-      'Choose up to two plain pegs to phase out for the next drop. Open a straight lane through a crowded row. Tap again to restore them before launch.',
+      'First plain hit adds +16 base and pulses neighbors at half strength. Or phase up to two plain pegs for +32 base, ×1.20 mult and a full pulse on first passage through each.',
     params: {},
-    tuning: [0, 10, 20, 30],
-    measure: 'First passage bonus',
+    tuning: [32, 44, 56, 72],
+    measure: 'Base per phased socket · half on Auto',
     role: 'surface',
     mode: 'hide',
     partner: 'Glass Cannon',
@@ -268,9 +268,9 @@ export const EXHIBITS = {
     name: 'Möbius Scissors',
     price: 8,
     summary:
-      'Mark a horizontal cut. The first chip across it splits into two opposite faces. The new chip takes half the base, rounded down, and starts at ×1 mult.',
+      'The first chip across your cut keeps its score. Its opposite-face twin copies half the base, up to 120, then adds +16 base. The twin starts at ×1 mult.',
     params: {},
-    tuning: [0, 8, 16, 24],
+    tuning: [16, 24, 36, 48],
     measure: 'Extra base for the new chip',
     role: 'split',
     mode: 'cut',
@@ -280,9 +280,9 @@ export const EXHIBITS = {
     name: 'Antipodal Twins',
     price: 8,
     summary:
-      'A shadow mirrors your lead chip across the board center. The first two distinct special pegs it touches pay half-strength pulses to the real chip.',
+      'Mirror your lead chip across the board center. Its shadow pulses the first two distinct specials it touches at 65% strength for the real chip.',
     params: {},
-    tuning: [500, 600, 700, 800],
+    tuning: [650, 750, 850, 1000],
     measure: 'Pulse strength',
     role: 'pulse',
     mode: 'auto',
@@ -292,9 +292,9 @@ export const EXHIBITS = {
     name: 'Klein Bottle',
     price: 8,
     summary:
-      'Choose a side rail. On the first clean exit through it per chip, return on the opposite side at the reflected height. Gravity still flips once.',
+      'Choose a rail. Each chip’s first clean exit there adds +40 base and ×1.25 mult. Return on the other side at the reflected height.',
     params: {},
-    tuning: [0, 10, 20, 30],
+    tuning: [40, 55, 70, 90],
     measure: 'Base on the redirected exit',
     role: 'seam',
     mode: 'side',
@@ -310,13 +310,19 @@ export function strength(id: Exhibit, rank = 0): number {
 }
 export function tuningText(id: Exhibit, rank: number) {
   const n = strength(id, rank);
+  if (id === 'stencil' || id === 'forbiddenFruit') {
+    const percent = (100 * n) / strength(id);
+    return id === 'stencil'
+      ? 'Copy ' + percent + '% · up to ' + n + ' base'
+      : 'Convert ' + percent + '% · up to ' + n + ' base or ' + (n / 100).toFixed(2) + ' mult';
+  }
   const value =
-    id === 'binaryStar'
-      ? n / 120 + ' s'
-      : ['supernova', 'badPress', 'antipodalTwins'].includes(id)
-        ? n / 10 + '%'
-        : id === 'forbiddenFruit'
-          ? n + ' / ' + (n / 100).toFixed(2)
+    id === 'pawnShop' || id === 'layaway'
+      ? '$' + n
+      : id === 'binaryStar'
+        ? '×' + (n / 1000).toFixed(2)
+        : ['supernova', 'badPress', 'antipodalTwins'].includes(id)
+          ? n / 10 + '%'
           : ['allIn', 'glassCannon', 'hotPotato', 'windingNumber'].includes(id)
             ? (n / 1000).toFixed(2)
             : String(n);
@@ -326,11 +332,26 @@ export const EXHIBIT_RULES = {
   trapSpeed: 260,
   maxWraps: 3,
   decay: 250,
+  glassKeepMilli: 250,
+  alignedBase: 16,
+  nearMissMilli: 250,
+  pullBase: 24,
+  pullTicks: 72,
+  passageFactor: 1200,
+  reflectionFactor: 1250,
+  pullCollisionMult: 500,
+  bandBase: 16,
+  bandMult: 200,
+  autoPulse: 500,
+  splitCopyCap: 120,
+  aimedPrintBase: 12,
+  sourMilli: 500,
   shareDivisor: 4,
   tokenTicks: 24,
   pull: 1150,
   maxPullSpeed: 210,
-  novaThreshold: 1000,
+  novaThreshold: 400,
+  paintSameBase: 8,
   paintBase: 16,
   paintMult: 300,
   trailMult: 300,

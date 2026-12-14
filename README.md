@@ -14,7 +14,7 @@
 
 ## What's new
 
-Current rules **0.72.1** · December 14, 2026
+Current rules **0.73.1** · December 14, 2026
 
 - **Between drops**, check the points you just banked, how far you are from the goal and the number of drops left. Tap **Aim next drop** to return to the meter. The drop counter turns red for the last attempt.
 - **[25 new relics](docs/card-index.md#relics)** let you aim for a particular catcher, share points between chips, play off a previous path, move hazards and shape the board. Tap a frame between drops to choose targets. Try **Compare → Set up** in the Workshop to see the same release with different settings without spending cash.
@@ -195,7 +195,9 @@ After Closing, check the next round's rule before spending. **See board** lets y
 | Three shelf offers |           Varies | Parts, parts with a bundled motif, gallery cards or standalone motifs. Shelf prices rise by $8 per purchase this visit. |
 | Reroll             | $3, then $4, $5… | Refresh the shelf and any untaken free choices. Once you keep a free peg, rerolling cannot grant a second one.          |
 
-All 25 new relics can appear in the first Workshop on a standard starter board. Within a rarity, every eligible relic has the same chance. Release on gold to activate a two-chip relic. Stencil and Bad Press can use a hit from a later drop if you have no matching hit yet.
+All 25 new relics can appear in the first Workshop on a standard starter board. Within a rarity, every eligible relic has the same chance. Release on gold for a pair. With Trading Places, both chips can earn base even if they miss each other. Bookmark adds a chip from the previous path once per stage.
+
+**Leave Auto on to try a relic immediately.** Vanishing Point pulses neighbors without moving a peg. Safety Pin blocks the first exposed drain each stage. After a qualifying hit, Stencil and Bad Press pay on the next drop’s first plain hit. Tap a frame to aim for a larger payout, or try the setup in Compare first. [See the paired drop results](docs/design-log.md#paired-drops).
 
 | Relic draw                     | Common | Uncommon | Rare |  Epic | Legendary |
 | ------------------------------ | -----: | -------: | ---: | ----: | --------: |

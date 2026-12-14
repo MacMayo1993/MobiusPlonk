@@ -1,8 +1,10 @@
 import {
-  EXHIBIT_RULES,
+  catcherBins,
+  trapdoorCatches,
+  encounter,
   activeChoices,
   buildPegs,
-  drainTargets,
+  bandAnchors,
   isExhibit,
   strength,
   type Cabinet,
@@ -62,13 +64,12 @@ export function mountExhibitGlass(cab: Cabinet, top: number, height: number) {
       ring(trace?.stops.find((t) => t.event === choices.bookmark?.[0])?.peg, gold, 23);
     if (has('stencil')) ring(choices.stencil?.[1], blue, 18);
     if (has('badPress')) ring(choices.badPress?.[1], '#80ebac', 20);
-    if (has('forbiddenFruit'))
-      ring(choices.forbiddenFruit?.[0] ?? drainTargets(run, cab, true)[0]?.pegId, red, 21, '14 4');
+    if (has('forbiddenFruit')) ring(choices.forbiddenFruit?.[0], red, 21, '14 4');
     if (has('safetyPin')) ring(choices.safetyPin?.[1], gold, 20, '6 4');
     if (has('vanishingPoint'))
       for (const n of choices.vanishingPoint ?? []) ring(n, '#c6dbed', 12, '2 6');
-    if (has('rubberBand') && choices.rubberBand) {
-      const [a, b] = choices.rubberBand.map((n) => pegs[n]);
+    if (has('rubberBand')) {
+      const [a, b] = bandAnchors(cab, pegs, choices).map((n) => pegs[n]);
       if (a && b)
         art += `<path data-band="" d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="${gold}" stroke-width="5"/>`;
     }
@@ -87,14 +88,21 @@ export function mountExhibitGlass(cab: Cabinet, top: number, height: number) {
       art += `<path d="M${x} ${y - 40}v80m-8-8 8 8 8-8M${x - 8} ${y - 32}l8-8 8 8" stroke="${gold}"/>`;
     }
     const n = cab.bins.length;
+    const rotation = has('carousel') ? choices.carousel?.[0] : 0;
+    const shift = rotation === 1 ? 1 : rotation === 2 ? -1 : 0;
+    const swapped = has('trapdoor') && encounter(run, cab).swapped;
     for (const upper of [false, true]) {
       const y = upper ? cab.topBins?.bottom : cab.binTop;
       if (y === undefined) continue;
       const dir = upper ? 1 : -1;
       const x = (c: number) => left + (width * (c + 0.5)) / n;
-      const slab = at('trapdoor', 0);
-      if (has('trapdoor') && upper === slab >= n)
-        art += `<path data-trap="" d="M${x(slab % n) - 16} ${y}l16 ${dir * 15} 16 ${-dir * 15}" stroke="${red}" stroke-width="6"/>`;
+      if (has('trapdoor')) {
+        const bins = catcherBins(cab, upper, shift, swapped);
+        bins.forEach((bin, i) => {
+          if (!trapdoorCatches(bin, i + (upper ? n : 0), choices.trapdoor?.[0])) return;
+          art += `<path data-trap="" d="M${x(i) - 16} ${y}l16 ${dir * 15} 16 ${-dir * 15}" stroke="${red}" stroke-width="6"/>`;
+        });
+      }
       if (has('calledShot')) {
         const center = x(at('calledShot', Math.floor(n / 2)));
         art += `<path d="M${center - 24} ${y}v${dir * 15}M${center + 24} ${y}v${dir * 15}" stroke="${gold}" stroke-width="5"/>`;
@@ -175,15 +183,20 @@ export function mountExhibitGlass(cab: Cabinet, top: number, height: number) {
         if (e.kind !== 'relic') continue;
         if (e.relic === 'glassCannon') {
           const max = strength('glassCannon', run.relicRanks?.glassCannon);
+          const loss = e.ops[0];
           const charge = e.structural
-            ? Math.max(0, (charges.get(e.discId) ?? 0) - EXHIBIT_RULES.decay)
+            ? Math.max(
+                0,
+                (charges.get(e.discId) ?? 0) + (loss?.kind === 'addMult' ? loss.milli : 0),
+              )
             : max;
           charges.set(e.discId, charge);
           rim
             .find((n) => n.id === e.discId)
             ?.node.setAttribute('stroke-dasharray', String((100 * charge) / max) + ' 100');
         }
-        if (e.fusion || e.relic === 'tradingPlaces') charges.delete(e.discId);
+        if (e.fusion || (e.relic === 'tradingPlaces' && e.ops.some((op) => op.kind === 'addMult')))
+          charges.delete(e.discId);
         if (e.relic === 'hotPotato') holder = e.structural ? e.discId : -1;
         if (e.fusion?.otherId === holder) holder = e.discId;
         const mark =
@@ -194,7 +207,7 @@ export function mountExhibitGlass(cab: Cabinet, top: number, height: number) {
               : e.relic === 'rubberBand' && e.note === 'Band snapped'
                 ? 'band'
                 : null;
-        if (mark) overlay.querySelector('[data-' + mark + ']')?.remove();
+        if (mark) overlay.querySelectorAll('[data-' + mark + ']').forEach((node) => node.remove());
       }
       for (const { node, id } of rim) {
         if (charges.get(id)) position(node, id, Math.trunc(tick), false);

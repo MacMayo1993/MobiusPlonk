@@ -43,6 +43,10 @@ export function launchPreview(run: RunState, cab: Cabinet) {
       : (ghostX - meterX(cab, 0)) / (meterX(cab, AIM.span) - meterX(cab, 0));
   const opening = run.workshop || stageOpener(run);
   const riders = has('sidecar') && opening ? sidecarCount(run.relicRanks?.sidecar) : 0;
+  const marked =
+    has('bookmark') &&
+    !run.exhibits?.used?.bookmark &&
+    run.exhibits?.trace?.stops.some((h) => h.event === run.exhibits?.choices?.bookmark?.[0]);
   const critExtra =
     1 + (has('goldNotchMitosis') ? (run.relicRanks?.goldNotchMitosis === PLONK_RANK ? 2 : 1) : 0);
   return {
@@ -51,19 +55,34 @@ export function launchPreview(run: RunState, cab: Cabinet) {
     hidden,
     relics,
     riders,
-    extra: riders + Number(has('solarInversion')) + Number(ghostX !== undefined),
+    extra: riders + Number(has('solarInversion')) + Number(ghostX !== undefined) + Number(!!marked),
     ...(ghostAt === undefined ? {} : { ghostAt }),
   };
 }
 
 export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: DropResult): string {
   if (isExhibit(id)) {
+    if (
+      !run.workshop &&
+      run.relics.includes(id) &&
+      encounter(run, cab).covered.includes(run.relics.indexOf(id))
+    )
+      return 'Covered by the Curator. This frame cannot answer the next drop.';
     const { role, partner } = EXHIBITS[id];
     const trace = run.exhibits?.trace;
     let hint = 'Pair with ' + partner + '.';
     if (role === 'pair' || role === 'collision') hint = 'Hit the gold notch to launch a pair.';
+    if ((id === 'stencil' && trace?.prints.length) || (id === 'badPress' && trace?.refunds.length))
+      return tuningText(id, run.relicRanks?.[id] ?? 0);
+    if (id === 'vanishingPoint') hint = 'Auto keeps your path. Mark a peg to open a lane.';
+    if (id === 'rubberBand') hint = 'Auto spans the center. Tap two nearby pegs to move it.';
+    if (id === 'safetyPin')
+      hint = 'Move a drain before the first drop of Preview to double the bonus.';
+    if (id === 'allIn') hint = 'Set your stake before launch. Dark releases cancel it.';
+    if (id === 'supernova' || id === 'antipodalTwins')
+      hint = 'Specials with no pulse reward pay like a plain peg.';
     if (id === 'badPress' && !trace?.refunds.length)
-      hint = 'Take a Rust or Leech loss to mark a refund on your next drop.';
+      hint = 'Take a Rust or Leech loss to unlock a refund on the next drop.';
     if (id === 'stencil' && !trace?.prints.length)
       hint = 'Earn base from a special peg to copy it on your next drop.';
     if (id === 'bookmark' && !trace?.stops.length)

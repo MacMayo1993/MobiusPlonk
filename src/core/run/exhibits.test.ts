@@ -36,7 +36,7 @@ describe('Workshop and drop choices', () => {
     const w = workshop(),
       p = w.placements[0]!;
     const pawned = resume(choose(w, 'pawnShop', p.pegId).state);
-    expect(pawned.cash).toBe(w.cash + 3);
+    expect(pawned.cash).toBe(w.cash + 4);
     expect(choose(pawned, 'pawnShop', w.placements[1]!.pegId).rejected).toBeTruthy();
     expect(step(pawned, { type: 'undo' }).state).toMatchObject(w);
     const next = step(pawned, { type: 'leaveWorkshop' }).state;
@@ -51,7 +51,7 @@ describe('Workshop and drop choices', () => {
     const w = workshop([offer, null, null]);
     const held = resume(choose(w, 'layaway', 0).state);
     expect(held.cash).toBe(w.cash - 1);
-    expect(held.exhibits?.hold?.price).toBe(shopOfferPrice(offer, 0) - 1);
+    expect(held.exhibits?.hold?.price).toBe(Math.max(1, shopOfferPrice(offer, 0) - 3));
     expect(step(held, { type: 'collectHold' }).rejected).toBeTruthy();
     expect(step(held, { type: 'undo' }).state).toMatchObject(w);
     const rerolled = step(held, { type: 'reroll' }).state;
@@ -72,6 +72,7 @@ describe('Workshop and drop choices', () => {
 
   it('keeps a held card out of packs and shelf stock and collects only once', () => {
     const held = choose(workshop([{ kind: 'relic', relic: 'savantDali' }]), 'layaway', 0).state;
+    expect(held.exhibits?.hold?.price).toBe(shopOfferPrice(held.exhibits!.hold!.offer, 0) - 3);
     const due = cleared(step(held, { type: 'leaveWorkshop' }).state);
     for (let seed = 0; seed < 100; seed++) {
       expect(shopOffers(seed, 3, 0, due.relics, due)).not.toContainEqual(
@@ -88,6 +89,7 @@ describe('Workshop and drop choices', () => {
   it('refunds a blocked reservation on exit without giving away the item', () => {
     const w = workshop([{ kind: 'relic', relic: 'savantDali' }]);
     const held = choose(w, 'layaway', 0).state;
+    expect(held.exhibits?.hold?.price).toBe(shopOfferPrice(held.exhibits!.hold!.offer, 0) - 3);
     const due = cleared(step(held, { type: 'leaveWorkshop' }).state);
     const full = {
       ...due,
@@ -113,6 +115,10 @@ describe('Workshop and drop choices', () => {
     expect(armed.cash).toBe(13);
     expect(choose(state, 'allIn', 9).rejected).toBeTruthy();
     expect(choose(armed, 'allIn').state.exhibits?.choices?.allIn).toBeUndefined();
+    const dark = step(armed, { type: 'launch', at: 0 });
+    expect(dark.drop!.ledger.some((e) => e.kind === 'relic' && e.relic === 'allIn')).toBe(false);
+    expect(dark.state.exhibits?.used?.allIn).toBeUndefined();
+    expect(dark.state.exhibits?.choices?.allIn).toBeUndefined();
     const launch = step(armed, { type: 'launch', at: 400 });
     expect(
       launch

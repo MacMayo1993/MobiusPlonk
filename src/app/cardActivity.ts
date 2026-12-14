@@ -12,6 +12,8 @@ import {
   type RunState,
   type DropResult,
   type RelicId,
+  type Exhibit,
+  type ScoreOp,
   type PartId,
 } from '../core/index.ts';
 import { galleryGuide, launchPreview } from './cardGuide.ts';
@@ -36,6 +38,29 @@ export function motionResult(id: RelicId, drop: DropResult) {
     case 'skippingStone':
       return n ? count('boosted tap') : 'No skips. Aim at a plain peg.';
   }
+}
+
+// Pair each payment with its own chip. A link, token transfer or shockwave
+// announcement can precede the first actual score change.
+export function exhibitResult(id: Exhibit, drop: DropResult) {
+  const chips = new Map<number, ScoreOp[]>();
+  let note: string | undefined;
+  for (const e of drop.ledger) {
+    if (e.kind === 'relic' && e.relic === id && !e.cardStamp) {
+      if (e.note && !note) note = e.note;
+    } else if (e.kind !== 'pulse' || e.pulseRelic !== id) continue;
+    if (!e.ops.length) continue;
+    const ops = chips.get(e.discId) ?? [];
+    ops.push(...e.ops);
+    chips.set(e.discId, ops);
+  }
+  if (!chips.size) return note;
+  const first = chips.entries().next().value!;
+  const [chip, ops] = first;
+  const detail = opsText(ops);
+  const prefix = id === 'tradingPlaces' || id === 'allIn' ? note : undefined;
+  const extra = chips.size > 1 ? '+' + (chips.size - 1) + ' more' : '';
+  return [prefix, 'P' + (chip + 1), detail, extra].filter(Boolean).join(' · ');
 }
 
 /** Explain the actual route, even for cards that never emitted a score operation. */
@@ -146,21 +171,8 @@ export function cardActivity(
           : '')
       );
     if (isExhibit(id)) {
-      const events = drop.ledger.filter(
-        (e) => e.kind === 'relic' && e.relic === id && !e.cardStamp,
-      );
-      const first = events[0];
-      if (first?.kind === 'relic') {
-        const detail = first.note ?? opsText(first.ops, first.cash);
-        return (
-          label +
-          'P' +
-          (first.discId + 1) +
-          (first.partnerId === undefined ? '' : ' ↔ P' + (first.partnerId + 1)) +
-          (detail ? ' · ' + detail : '') +
-          (events.length > 1 ? ' · ' + events.length + ' events' : '')
-        );
-      }
+      const effect = exhibitResult(id, drop);
+      if (effect) return label + effect;
       if (id === 'pawnShop')
         return (
           label +

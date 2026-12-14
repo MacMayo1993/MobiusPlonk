@@ -1497,7 +1497,7 @@ function main(): void {
     );
     objective.show(!guide && !setup && !busy ? active : null);
     vitrine.setCovered(!setup && visit ? visit.covered : []);
-    if (playing === 'none' && active) liveGallery.reset(active);
+    if (playing === 'none' && active) liveGallery.reset(active, equipped);
 
     const shopOpen = betweenRounds && !seeingBoard;
     workshop.panel.hidden = !shopOpen;

@@ -7,6 +7,7 @@ import {
   type Exhibit,
 } from '../content/exhibits.ts';
 import type { DropResult, Face } from '../events.ts';
+import { MILLI, mulMilli } from '../fixed.ts';
 import { settle } from '../scoring.ts';
 import { neighbourSockets } from '../rules/links.ts';
 import type { RunState, ShopOffer, HazardPlacement } from './state.ts';
@@ -83,6 +84,13 @@ export function rotatedBins(bins: readonly BinSpec[], shift: number): readonly B
     ? bins
     : bins.map((b, i) => ({ ...bins[(i - shift + bins.length) % bins.length]!, centre: b.centre }));
 }
+export function catcherBins(cab: Cabinet, top: boolean, shift: number, swapped = false) {
+  const bins = top !== swapped ? (cab.topBins?.bins ?? cab.bins) : cab.bins;
+  return rotatedBins(bins, top ? shift : -shift);
+}
+export function trapdoorCatches(bin: BinSpec, slab: number, selected?: number) {
+  return selected === undefined ? bin.effect.kind === 'chips' : selected === slab;
+}
 export function bandAllowed(cab: Cabinet, pegs: readonly Peg[], a: number, b: number): boolean {
   const p = pegs[a],
     q = pegs[b];
@@ -99,6 +107,27 @@ export function bandAllowed(cab: Cabinet, pegs: readonly Peg[], a: number, b: nu
       y = p.y + dy * u - r.y;
     return x * x + y * y <= cab.pegRadius * cab.pegRadius;
   });
+}
+// Resolve Auto at display and launch time. Never turn it into a saved manual selection.
+export function bandAnchors(cab: Cabinet, pegs: readonly Peg[], choices?: ExhibitState['choices']) {
+  if (choices?.rubberBand) return choices.rubberBand;
+  const center = (cab.railLeft + cab.railRight) / 2;
+  const hidden = choices?.vanishingPoint;
+  // Prefer the first gap centered on the chute. Move down if a socket is phased.
+  for (const a of pegs) {
+    const b = pegs[a.id + 1];
+    if (
+      b &&
+      a.row === b.row &&
+      a.x < center &&
+      b.x > center &&
+      !hidden?.includes(a.id) &&
+      !hidden?.includes(b.id) &&
+      bandAllowed(cab, pegs, a.id, b.id)
+    )
+      return [a.id, b.id];
+  }
+  return [];
 }
 export function setupHazards(run: RunState, cab: Cabinet): readonly HazardPlacement[] {
   return run.workshop
@@ -208,7 +237,37 @@ export function stakeAmount(run: RunState) {
 export function refundFor(hit: TraceHit, rank = 0) {
   const pct = strength('badPress', rank);
   return {
-    base: Math.min(limits.refundBase, Math.floor((hit.loss * pct) / 1000)),
-    mult: Math.min(limits.refundMult, Math.floor((hit.drain * pct) / 1000)),
+    base: Math.min(limits.refundBase, mulMilli(hit.loss, pct)),
+    mult: Math.min(limits.refundMult, mulMilli(hit.drain, pct)),
+  };
+}
+
+// Rank raises both the conversion rate and the ceiling, so small hits benefit too.
+export function scaledCredit(id: 'stencil' | 'forbiddenFruit', value: number, rank = 0, units = 1) {
+  const limit = strength(id) * units;
+  return mulMilli(Math.min(limit, value), (MILLI * strength(id, rank)) / strength(id));
+}
+
+/** A manual imprint trades a guaranteed first-plain payout for a larger, aimed one. */
+export function imprintFor(id: 'stencil' | 'badPress', trace?: Trace, rank = 0, event?: number) {
+  const hits = traceOptions(id, trace);
+  const hit =
+    event !== undefined
+      ? hits.find((h) => h.event === event)
+      : id === 'badPress'
+        ? hits.at(-1)
+        : hits.reduce<TraceHit | undefined>(
+            (best, h) => (!best || h.base > best.base ? h : best),
+            undefined,
+          );
+  if (!hit) return;
+  const reward =
+    id === 'badPress'
+      ? refundFor(hit, rank)
+      : { base: scaledCredit('stencil', hit.base, rank), mult: 0 };
+  return {
+    event: hit.event,
+    base: reward.base + (event === undefined ? 0 : limits.aimedPrintBase),
+    mult: reward.mult,
   };
 }

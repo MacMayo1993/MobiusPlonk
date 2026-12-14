@@ -143,6 +143,7 @@ function sample(cab: Cabinet, state: RunState, pegs: readonly Peg[], aim: number
     for (const e of drop.ledger) {
       if ('credits' in e && 'pegId' in e && e.credits?.some((c) => c.relic === id))
         highlights.add(e.pegId);
+      if (e.kind === 'pulse' && e.pulseRelic === id) highlights.add(e.pegId);
       if (e.kind === 'relic' && e.relic === id) {
         if (e.targetPeg !== undefined) highlights.add(e.targetPeg);
         if (e.webPeg !== undefined) highlights.add(e.webPeg);
@@ -156,6 +157,7 @@ function sample(cab: Cabinet, state: RunState, pegs: readonly Peg[], aim: number
     setup: state,
     dealCash: 0,
     choices,
+    swapped: plan.swapped,
     shift: shift === 1 ? 1 : shift === 2 ? -1 : 0,
     active,
     installed,

@@ -190,7 +190,7 @@ export type LedgerEvent =
   /** A part fired a neighbouring peg without a disc touching it. Pulses never chain. */
   | (Scored & {
       readonly kind: 'pulse';
-      readonly pulseRelic?: 'antipodalTwins' | 'supernova';
+      readonly pulseRelic?: 'antipodalTwins' | 'supernova' | 'vanishingPoint';
       readonly tick: number;
       readonly discId: number;
       readonly sourcePegId: number;
