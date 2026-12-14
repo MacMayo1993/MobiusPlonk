@@ -102,6 +102,9 @@ export const replayCases = [
   { loadout: 'mint', seed: 48 },
   { loadout: 'stack', seed: 77 },
   { loadout: 'stack', seed: 1027 },
+  // Preserve Gala coverage alongside the original seeds that now lose in Preview.
+  { loadout: 'mint', seed: 10 },
+  { loadout: 'stack', seed: 8 },
 ] as const;
 
 export function replayCommands(start: RunState, maxDrops = 4) {

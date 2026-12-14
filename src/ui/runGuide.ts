@@ -1,5 +1,6 @@
 import type { Stage } from '../core/index.ts';
 import { button, el, score } from './dom.ts';
+import { signedScore } from './receiptView.ts';
 import { bookMargin } from './bookMargin.ts';
 import { guideCompass, PROP_ONE_VIEWBOX, propOneFigure } from './propOne.ts';
 import { bookInk, narrate, printBookText, tutorialLettering, type BookText } from './narration.ts';
@@ -15,39 +16,71 @@ function bookTitle() {
   return title;
 }
 
-/** The score and the next decision share a single leaf beneath the settled cabinet. */
-export function roundClearPage(
+interface DropRecap {
+  quota: number;
+  delta: number;
+  goal: string;
+  left: number;
+  remaining: string;
+}
+
+function recapHeading(page: HTMLElement, result: DropRecap & { heading: string; points: number }) {
+  page.classList.add('drop-recap');
+  const caption = el('div', 'recap-line');
+  const gain = el('strong', 'recap-gain', `${signedScore(result.delta)} this drop`);
+  gain.classList.toggle('is-loss', result.delta < 0);
+  caption.append(el('h2', '', result.heading), gain);
+  const goal = el('div', 'recap-line recap-goal');
+  const left = el('strong', 'recap-left', result.remaining);
+  left.classList.toggle('is-last', result.left === 1);
+  goal.append(el('strong', '', result.goal), left);
+  const progress = el('div', 'recap-line recap-progress');
+  const track = el('span', 'recap-track');
+  const fill = el('i');
+  fill.style.width = `${Math.min(100, (100 * result.points) / result.quota)}%`;
+  track.append(fill);
+  progress.append(
+    el('span', '', score(result.points)),
+    track,
+    el('span', '', `Goal ${score(result.quota)}`),
+  );
+  page.append(caption, goal, progress);
+}
+
+/** One leaf beneath the settled board for either a continuing drop or a clear. */
+export function dropSummaryPage(
   result: {
     heading: string;
-    stage: Stage;
     points: number;
     nextLabel: string;
-    detail: string;
     adjustment: string | null;
     objective?: string | null;
-  },
+  } & (DropRecap | { stage: Stage; detail: string }),
   onNext: () => void,
   onStats: () => void,
   onReceipt: () => void,
 ) {
   const page = el('section', 'stage-summary');
-  const figure = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  figure.setAttribute('viewBox', PROP_ONE_VIEWBOX);
-  figure.setAttribute('aria-hidden', 'true');
-  figure.innerHTML = propOneFigure(result.stage);
-  const headline = el('div', 'stage-summary-heading');
-  const total = score(result.points);
-  const earned = el('strong', 'stage-earned', total);
-  earned.style.setProperty('--score-length', String(total.length));
-  earned.append(el('small', '', ' pts'));
-  headline.append(figure, el('h2', '', result.heading), earned);
-  page.append(headline);
+  if ('quota' in result) recapHeading(page, result);
+  else {
+    const figure = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    figure.setAttribute('viewBox', PROP_ONE_VIEWBOX);
+    figure.setAttribute('aria-hidden', 'true');
+    figure.innerHTML = propOneFigure(result.stage);
+    const headline = el('div', 'stage-summary-heading');
+    const total = score(result.points);
+    const earned = el('strong', 'stage-earned', total);
+    earned.style.setProperty('--score-length', String(total.length));
+    earned.append(el('small', '', ' pts'));
+    headline.append(figure, el('h2', '', result.heading), earned);
+    page.append(headline);
+  }
   if (result.adjustment) page.append(el('p', 'stage-summary-goal', result.adjustment));
   if (result.objective) page.append(el('p', 'stage-summary-goal', result.objective));
   const actions = el('div', 'stage-summary-actions');
   const next = button(result.nextLabel, 'btn btn-primary', onNext);
   next.dataset.autofocus = '';
-  next.append(el('small', '', result.detail));
+  if ('detail' in result) next.append(el('small', '', result.detail));
   actions.append(
     button('Receipt', 'btn receipt-open', onReceipt),
     button('Round stats', 'btn', onStats),

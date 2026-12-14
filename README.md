@@ -14,8 +14,9 @@
 
 ## What's new
 
-Current rules **0.71.0** · December 14, 2026
+Current rules **0.72.0** · December 14, 2026
 
+- **Between drops**, check the points you just banked, how far you are from the goal and the number of drops left. Tap **Aim next drop** to return to the meter. The drop counter turns red for the last attempt.
 - **[25 new relics](docs/card-index.md#relics)** let you aim for a particular catcher, share points between chips, play off a previous path, move hazards and shape the board. Tap a frame between drops to choose targets. Try **Compare → Set up** in the Workshop to see the same release with different settings without spending cash.
 - **Follow a path.** Bookmark starts the lead chip beside a previous contact on its opposite face. Stencil copies a special peg’s base gain onto a plain peg. Bad Press recovers part of a real Rust or Leech loss. Pick a hit on the latest path or use the list in the frame.
 - **Workshop deals.** With The Pawn Shop or Layaway, open **See board → Deals**. A pawned part returns after the next Closing. A reservation costs $1 now and locks the remaining price until the next Workshop. Collect it before leaving. An unusable item returns the deposit.
@@ -66,7 +67,7 @@ Round each chip’s base × mult to the nearest point, add those scores, then ap
 | Top · red rises            |   ×4 | +40 |  ×2 |  $3 | +40 | ×1.5 |
 | Bottom · blue falls        | ×1.5 | +40 |  $3 |  ×2 | +40 |   ×4 |
 
-**Why cross?** Suppose a blue chip hits five plain pegs, crosses once, hits two plain pegs on red, then lands in the top ×2 center catcher. It has 8 + 40 + 15 + 25 = **88 PLONKS**. The multiplier goes from 1.00 to 1.25 to 1.55, doubles to 3.10, then gains 0.35. The drop pays **88 × 3.45 = 303.6, rounded to 304**. That clears the first Preview on its own.
+**Why cross?** Suppose a blue chip hits five plain pegs, crosses once, hits two plain pegs on red, then lands in the top ×2 center catcher. It has 8 + 40 + 15 + 25 = **88 PLONKS**. The multiplier goes from 1.00 to 1.25 to 1.55, doubles to 3.10, then gains 0.35. The drop pays **88 × 3.45 = 303.6, rounded to 304**. That leaves 116 points to earn on the second Preview drop.
 
 ### Read a peg hit
 
@@ -85,6 +86,8 @@ The number on the moving bar is the **stage score**, including the current drop 
 
 Tap **Receipt** under the drop track or **Last receipt** in Pause. A House adjustment stays beside the receipt or appears on the stage-clear summary. The receipt shows Looking Glass’s rounded payout adjustment and counts chips created or returned by relics.
 
+If a drop falls short, the path stays on the board above the recap. The change beside the stage name is the actual score added or lost, including deductions that stop at zero. Tap **Receipt** for the calculation or **Round stats** for the whole level. **Aim next drop** returns you to the board with the meter ready. It never launches a chip for you.
+
 After a [stage clear](docs/screenshots/37-stage-clear.png), soft trails show the final drop. Each trail changes color when a PLONK flips and breaks at rail crossings and teleports. **Start Gala** and **Start Closing** show the next goal and drop count. After Closing, check your rewards on **Open Workshop** or **Run results**.
 
 Tap a landed PLONK or select one on the receipt to [watch its replay](docs/screenshots/40-plonk-replay.gif). Follow its hits and score from launch to landing. Pause, drag the slider to any point, or focus the slider and use the left and right arrows to inspect individual events. With reduced motion on, the full path appears immediately. Press **Replay** to watch it move.
@@ -93,7 +96,7 @@ Tap a landed PLONK or select one on the receipt to [watch its replay](docs/scree
 
 ## Contracts
 
-Each round has three independent goals. **Preview** gives two drops, **Gala** three and **Closing** four. Clear a goal early to advance. The score resets at each stage while the installed board, gallery and wallet carry forward. Missing a goal ends the Contract.
+Each round has three independent goals. **Preview** gives two drops, **Gala** three and **Closing** four. Clear a goal early to advance. The score resets at each stage while the installed board, gallery and wallet carry forward. If you run out of drops before meeting the stage goal, the Contract ends.
 
 **Standard** requires the score goal at each stage. **Hard Closing** adds a second requirement only in **Round 10, Closing**. Reach the score goal and land in **five different columns** across that stage's drops. Top 3 and bottom 3 light the same column. The lights stay on between drops. If you hit 100% with four lit, use the remaining drops to find one more.
 
@@ -103,19 +106,19 @@ These are the actual targets for a stock opening board. The hazard column shows 
 
 | Round | Cabinet challenge | Preview |   Gala | Closing | Hazards | Seals |
 | ----: | ----------------- | ------: | -----: | ------: | ------: | ----: |
-|     1 | First Contact     |     250 |    300 |     500 |       0 |     4 |
-|     2 | First Fitting     |     324 |    778 |   1,296 |       1 |     3 |
-|     3 | Hot Rails         |     551 |  1,322 |   2,204 |       2 |     3 |
-|     4 | Live Circuit      |   1,116 |  2,678 |   4,464 |       3 |     2 |
-|     5 | Boss              |   2,475 |  5,940 |   9,900 |       4 |     2 |
-|     6 | Back Under Load   |   3,570 |  8,568 |  14,280 |       5 |     2 |
-|     7 | Redline           |   4,736 | 11,366 |  18,944 |       6 |     2 |
-|     8 | Triple Fault      |   6,162 | 14,789 |  24,648 |       7 |     2 |
-|     9 | Breaking Point    |   8,200 | 19,680 |  32,800 |       8 |     2 |
-|    10 | Final boss        |  10,750 | 25,800 |  43,000 |       9 |     6 |
+|     1 | First Contact     |     420 |    840 |   1,400 |       0 |     4 |
+|     2 | First Fitting     |     583 |  1,166 |   1,944 |       1 |     3 |
+|     3 | Hot Rails         |     905 |  1,810 |   3,016 |       2 |     3 |
+|     4 | Live Circuit      |   1,488 |  2,976 |   4,960 |       3 |     2 |
+|     5 | Boss              |   2,970 |  5,940 |   9,900 |       4 |     2 |
+|     6 | Back Under Load   |   4,872 |  9,744 |  16,240 |       5 |     2 |
+|     7 | Redline           |   7,193 | 14,386 |  23,976 |       6 |     2 |
+|     8 | Triple Fault      |   9,828 | 19,656 |  32,760 |       7 |     2 |
+|     9 | Breaking Point    |  13,776 | 27,552 |  45,920 |       8 |     2 |
+|    10 | Final boss        |  19,092 | 38,184 |  63,640 |       9 |     6 |
 
-- Preview takes **25%** of the adjusted round goal, except Round 1 at **50%**. Gala takes **60%** and Closing takes **100%**. The game rounds each goal to the nearest point. [See the base quotas and calculation](src/core/content/contract.ts).
-- Each extra occupied socket at the **start** of a Contract adds **15%** to all targets, capped at 4×. Bringing one single-peg invention raises the first Closing from 500 to 575. A pair raises it to 650. Pegs installed later leave this factor alone.
+- Preview takes **30%** of the adjusted round goal. Gala takes **60%** and Closing takes **100%**. The game rounds each goal to the nearest point. [See the base quotas and calculation](src/core/content/contract.ts).
+- Each extra occupied socket at the **start** of a Contract adds **15%** to all targets, capped at 4×. Bringing one single-peg invention raises the first Closing from 1,400 to 1,610. A pair raises it to 1,820. Pegs installed later leave this factor alone.
 - Rounds **3 and 7** have High Tension. The meter runs 35% faster and the crossing multiplier bonus doubles.
 - You start with **$4**. Entering the Workshop pays **$4 + $1 per unused Closing drop**, plus **$5** after a boss. The first three clears earn **10 Seals**, enough for a Peg Pack. A full ten-round win earns **28 Seals**.
 - After victory, choose **Continue to Endless** to keep the build. Each new base quota grows by 2.15×, rounded to the nearest 50 before stage adjustments. Expect nine hazards, another boss every fifth Endless round and three Seals per clear.
