@@ -356,6 +356,16 @@ export function decodeRun(text: string): RunState | null {
               n >= -3 &&
               n <= 4,
           ))) &&
+      (mem.columnLandings === undefined ||
+        (isRecord(mem.columnLandings) &&
+          Object.entries(mem.columnLandings).every(
+            ([key, count]) =>
+              String(Number(key)) === key &&
+              isCount(Number(key)) &&
+              Number(key) < cabinet.bins.length &&
+              isCount(count) &&
+              count <= RELICS.sympatheticBins.params.maxLandings,
+          ))) &&
       (mem.jackpots === undefined ||
         (isRecord(mem.jackpots) &&
           Object.entries(mem.jackpots).every(

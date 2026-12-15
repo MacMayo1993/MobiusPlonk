@@ -110,7 +110,11 @@ describe('new relics', () => {
         }
         if (e.kind !== 'relic' || !landing) continue;
         const bins = landing.row === 'top' ? STARTER_CABINET.topBins!.bins : STARTER_CABINET.bins;
-        if (e.relic === 'sympatheticBins' && bins[landing.bin]!.effect.kind === 'mult') {
+        if (
+          e.relic === 'sympatheticBins' &&
+          !e.landingBonus &&
+          bins[landing.bin]!.effect.kind === 'mult'
+        ) {
           expect(e.ops).toEqual([
             across ? { kind: 'addChips', chips: 35 } : { kind: 'addMult', milli: 500 },
             { kind: 'addMult', milli: 750 },
@@ -378,7 +382,11 @@ describe('new relics', () => {
     let fired = false;
     for (let seed = 1; seed <= 30; seed++) {
       const res = runDrop({ relics: ['sympatheticBins'], discs: 3, seed });
-      if (res.ledger.some((e) => e.kind === 'relic' && e.relic === 'sympatheticBins')) {
+      if (
+        res.ledger.some(
+          (e) => e.kind === 'relic' && e.relic === 'sympatheticBins' && !e.landingBonus,
+        )
+      ) {
         fired = true;
         break;
       }

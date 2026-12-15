@@ -156,6 +156,8 @@ export interface BoardMemory {
   readonly lastLaunchX?: number;
   /** Tally Stick notches carried between drops; lose one on a crossing-free drop. */
   readonly tallyNotches?: number;
+  /** Both ends share their column's Sympathetic Bins charge across the run. */
+  readonly columnLandings?: Readonly<Record<number, number>>;
   readonly rowLedgerHits?: Readonly<Record<number, number>>;
   readonly columnLedgerHits?: Readonly<Record<number, number>>;
 }

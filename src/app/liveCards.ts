@@ -82,7 +82,8 @@ export function liveCards(
       };
       if (e.kind === 'relic') {
         light(e.relic, e.read);
-        if (isExhibit(e.relic) && !e.cardStamp) {
+        if (e.landingBonus) show(e.relic, '×' + (1000 + e.landingBonus) / 1000);
+        else if (isExhibit(e.relic) && !e.cardStamp) {
           const op = e.ops[0];
           if (e.relic === 'hotPotato' && e.structural) show(e.relic, 'P' + (e.discId + 1));
           if (e.relic === 'tradingPlaces' && e.note !== 'No bump')

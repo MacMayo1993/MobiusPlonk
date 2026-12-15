@@ -269,8 +269,15 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
     case 'extraToken':
       return 'Adds a marked attempt at the start of each later stage. Clearing early leaves it unused.';
     case 'bookends':
-    case 'sympatheticBins':
       return bins;
+    case 'sympatheticBins': {
+      const { stepMilli, maxLandings } = RELICS.sympatheticBins.params;
+      const next = cab.bins.map((_, i) => {
+        const hits = Math.min(maxLandings, (m?.columnLandings?.[i] ?? 0) + 1);
+        return '×' + (1 + (hits * stepMilli) / 1000).toFixed(1);
+      });
+      return 'Next landing by column, left to right · ' + next.join('  ');
+    }
     case 'kingmaker':
       return 'Build one strong route. Your best chip earns the crown before drop-wide bonuses.';
     case 'billiardResonance':

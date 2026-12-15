@@ -16,7 +16,7 @@ export const EXHIBITS = {
     name: 'Carousel',
     price: 6,
     summary:
-      'First landing adds +16 base. Shift the prizes in opposite directions before release to earn +48 instead. Tap Reset to realign.',
+      'First landing pays +16 base and ×1.20. Shift the rows in opposite directions before launch for +48 base and ×1.50 instead.',
     params: {},
     tuning: [48, 60, 72, 96],
     measure: 'Bonus on the first shifted landing',
@@ -28,7 +28,7 @@ export const EXHIBITS = {
     name: 'Winding Number',
     price: 6,
     summary:
-      'Land after a clean wrap for +0.30 mult. Count right exits as +1 and left as −1. Two or three net wraps in either direction pay double or triple.',
+      'Each net rail wrap adds +0.30 mult and +25% at landing. Opposite exits cancel. After a clean wrap, count at least one and at most three.',
     params: {},
     tuning: [300, 400, 500, 600],
     measure: 'Mult per net wrap, minimum one after crossing',
@@ -52,7 +52,7 @@ export const EXHIBITS = {
     name: 'Called Shot',
     price: 5,
     summary:
-      'Pick a column at either end. The first exact landing adds +60 base. The first landing one column away adds +15. You can score both.',
+      'Pick a column. First bullseye at either end pays +60 base and ×1.75. First adjacent landing pays +15 base and ×1.20. Both can pay.',
     params: {},
     tuning: [60, 80, 100, 120],
     measure: 'Base on target · adjacent pays ¼',
@@ -64,7 +64,7 @@ export const EXHIBITS = {
     name: 'Trading Places',
     price: 7,
     summary:
-      'First bump gives both chips +16 base. Swap mult only if the pair scores more. No bump before landing? Earn +8 each if another chip is flying.',
+      'First bump gives both chips +16 base and +50% at landing. Swap mult if it helps. If one lands before a bump with a partner in flight, pay half.',
     params: {},
     tuning: [16, 24, 32, 48],
     measure: 'Base per chip on first bump · half without a bump',
@@ -76,7 +76,7 @@ export const EXHIBITS = {
     name: 'Quantum Entanglement',
     price: 7,
     summary:
-      'Link the first two chips flying together. Each receives 25% of the other’s positive base from direct peg hits, rounded down. The link ends on landing or fusion.',
+      'Link the first two flying chips until landing or fusion. Share 25% of direct peg base, up to 60 each. Each recipient earns +25% at landing once.',
     params: {},
     tuning: [60, 80, 100, 120],
     measure: 'Shared base cap per recipient',
@@ -100,7 +100,7 @@ export const EXHIBITS = {
     name: 'Binary Star',
     price: 8,
     summary:
-      'Pull the first pair within two rows of your mark together for 0.6 seconds. Each gets +24 base and ×1.25 mult. Bump during the pull for +0.50 mult each.',
+      'Pull the first pair near your row together for 0.6s. Each gets +24 base, ×1.25 mult and +50% at landing. Bump during the pull for +0.50 mult.',
     params: {},
     tuning: [1250, 1350, 1450, 1600],
     measure: 'Mult factor per chip',
@@ -112,7 +112,7 @@ export const EXHIBITS = {
     name: 'Supernova',
     price: 8,
     summary:
-      'Reach 400 points in flight to pulse the two nearest special pegs at half strength from anywhere on the board. Once per drop.',
+      'First chip to reach 400 in flight pulses the two nearest specials at half strength. That chip earns +25% at landing per special targeted.',
     params: {},
     tuning: [500, 650, 800, 1000],
     measure: 'Pulse strength',
@@ -124,7 +124,7 @@ export const EXHIBITS = {
     name: 'Wet Paint',
     price: 5,
     summary:
-      'Mark the first six different plain pegs for the next drop. Revisit a mark for +8 base, or match it with the opposite face for +16 base and +0.30 mult. Once per mark.',
+      'Revisit up to six plain pegs marked last drop. Each pays +8 base and +10% at landing. Opposite face pays +16, +0.30 mult and +20% instead.',
     params: {},
     tuning: [6, 7, 8, 10],
     measure: 'Maximum marks',
@@ -160,7 +160,7 @@ export const EXHIBITS = {
     name: 'Stencil',
     price: 6,
     summary:
-      'Your first plain hit copies the best of the last drop’s 12 latest special base gains, up to 40. Aim at a socket for +12 extra base there.',
+      'First plain hit copies the best recent special hit (up to 40 base) and earns +30% at landing. Aim at a socket for +12 extra base and +60% instead.',
     params: {},
     tuning: [40, 55, 70, 90],
     measure: 'Copy limit in base points',
@@ -172,7 +172,7 @@ export const EXHIBITS = {
     name: 'Bad Press',
     price: 6,
     summary:
-      'The first plain hit refunds the last Rust or Leech loss, up to 60 base or 0.60 mult. Choose a loss and mark a socket for +12 extra base there.',
+      'First plain hit refunds the last drain (up to 60 base or 0.60 mult) and earns +50% at landing. Aim for +12 extra base and +100% instead.',
     params: {},
     tuning: [1000, 1250, 1500, 2000],
     measure: 'Refund before cap',
@@ -196,7 +196,7 @@ export const EXHIBITS = {
     name: 'All In',
     price: 7,
     summary:
-      'Stake up to $8 once per stage. Spend it on release for +0.12 mult per dollar on the lead chip. Dark launches cancel the bet.',
+      'Stake up to $8 once per stage. Each dollar adds +0.12 mult on launch and +12.5% at landing to your lead chip. Dark releases cancel the bet.',
     params: {},
     tuning: [120, 140, 160, 180],
     measure: 'Mult per dollar',
@@ -220,7 +220,7 @@ export const EXHIBITS = {
     name: 'Forbidden Fruit',
     price: 7,
     summary:
-      'Reverse the first exposed Rust or Leech hit for up to 40 base or 0.40 mult. That chip’s next plain hit pays half. Pick a specific drain to skip the penalty.',
+      'Reverse the first exposed drain (up to 40 base or 0.40 mult) for +50% at landing. Next plain hit pays half. Target a drain for +100% and no penalty.',
     params: {},
     tuning: [40, 50, 60, 80],
     measure: 'Conversion cap in base or mult',
@@ -232,7 +232,7 @@ export const EXHIBITS = {
     name: 'Safety Pin',
     price: 7,
     summary:
-      'Block the first exposed Rust or Leech hit each stage for +12 base. Move a drain before Preview’s first drop to protect that socket for +24 instead.',
+      'Block the first exposed drain each stage for +12 base and +50% at landing. Move a drain before Preview starts for +24 base and +100% there instead.',
     params: {},
     tuning: [24, 36, 48, 60],
     measure: 'Base at pinned socket · half on Auto',
@@ -244,7 +244,7 @@ export const EXHIBITS = {
     name: 'Rubber Band',
     price: 7,
     summary:
-      'Earn +16 base on each anchor’s first hit. Each rebound adds +16 base and +0.20 mult. The band snaps after three rebounds and resets next drop.',
+      'First hit on each anchor adds +16 base. Each rebound gives +16 base, +0.20 mult and +25% at landing. Three rebounds per drop.',
     params: {},
     tuning: [3, 4, 5, 6],
     measure: 'Impacts per drop',
@@ -256,7 +256,7 @@ export const EXHIBITS = {
     name: 'Vanishing Point',
     price: 6,
     summary:
-      'First plain hit adds +16 base and pulses neighbors at half strength. Or phase up to two plain pegs for +32 base, ×1.20 mult and a full pulse on first passage through each.',
+      'First plain hit gives +16 base, a half pulse and +15% at landing. Phase up to two pegs for +32 base, ×1.20 mult, a full pulse and +25% per passage.',
     params: {},
     tuning: [32, 44, 56, 72],
     measure: 'Base per phased socket · half on Auto',
@@ -280,7 +280,7 @@ export const EXHIBITS = {
     name: 'Antipodal Twins',
     price: 8,
     summary:
-      'Mirror your lead chip across the board center. Its shadow pulses the first two distinct specials it touches at 65% strength for the real chip.',
+      'Your lead chip casts a mirrored shadow. Its first two distinct specials pulse at 65% strength and each add +30% to the lead chip at landing.',
     params: {},
     tuning: [650, 750, 850, 1000],
     measure: 'Pulse strength',
@@ -292,7 +292,7 @@ export const EXHIBITS = {
     name: 'Klein Bottle',
     price: 8,
     summary:
-      'Choose a rail. Each chip’s first clean exit there adds +40 base and ×1.25 mult. Return on the other side at the reflected height.',
+      'Each chip’s first clean exit on your chosen rail gives +40 base, ×1.25 mult and +75% at landing. Return at the reflected height on the other side.',
     params: {},
     tuning: [40, 55, 70, 90],
     measure: 'Base on the redirected exit',
@@ -328,6 +328,28 @@ export function tuningText(id: Exhibit, rank: number) {
             : String(n);
   return EXHIBITS[id].measure + ' · ' + value;
 }
+// Additional share of the earning chip's landing score, in thousandths.
+// Hits on one card add together, then distinct cards multiply in gallery order.
+export const LANDING_BONUS = {
+  calledShot: { exact: 750, adjacent: 200 },
+  carousel: { aligned: 200, shifted: 500 },
+  binaryStar: { pull: 500 },
+  kleinBottle: { exit: 750 },
+  windingNumber: { wrap: 250 },
+  tradingPlaces: { bump: 500, miss: 250 },
+  quantumEntanglement: { firstShare: 250 },
+  supernova: { special: 250 },
+  antipodalTwins: { special: 300 },
+  wetPaint: { same: 100, opposite: 200 },
+  stencil: { auto: 300, aimed: 600 },
+  badPress: { auto: 500, aimed: 1000 },
+  allIn: { dollar: 125 },
+  forbiddenFruit: { auto: 500, aimed: 1000 },
+  safetyPin: { auto: 500, aimed: 1000 },
+  rubberBand: { bounce: 250 },
+  vanishingPoint: { auto: 150, aimed: 250 },
+} as const;
+
 export const EXHIBIT_RULES = {
   trapSpeed: 260,
   maxWraps: 3,
