@@ -126,7 +126,11 @@ export interface CabinetView {
     centers?: number,
   ): void;
   holdSpring(id: number, held: boolean): void;
-  setHazards(hazards: ReadonlyMap<number, HazardId>): void;
+  setHazards(
+    hazards: ReadonlyMap<number, HazardId>,
+    guards?: ReadonlyMap<number, number>,
+    reversed?: boolean,
+  ): void;
   /** Stamped pegs: a washer in the stamp's metal round each one's foot. */
   setStamps(stamps: ReadonlyMap<number, StampId>): void;
   strikeStamp(pegId: number): void;
@@ -990,6 +994,8 @@ export function createCabinetView(
   const tiers = new Int8Array(pegs.length);
   const parts: (PartId | undefined)[] = pegs.map(() => undefined);
   const facings: (Facing | undefined)[] = pegs.map(() => undefined);
+  let guards: ReadonlyMap<number, number> = new Map();
+  let reversed = false;
   const hazards: (HazardId | undefined)[] = pegs.map(() => undefined);
   /** A Black Hole's spiral, as a share of the reach of its pull. */
   const HOLE_MARK_SCALE = 0.55;
@@ -1028,14 +1034,19 @@ export function createCabinetView(
         radius: len(PARTS.blackHole.params.fieldRadius) * HOLE_MARK_SCALE,
       };
     }
-    if (hazard === 'rift') {
+    if (hazard === 'rift' && !guards.has(id)) {
       return {
         kind: 'rift',
         colour: HAZARD_COLORS.rift,
         radius: len(HAZARDS.rift.params.fieldRadius),
       };
     }
-    if (hazard) return { kind: 'hazard', colour: HAZARD_COLORS[hazard], radius: capRadius * 3.2 };
+    if (hazard)
+      return {
+        kind: 'hazard',
+        colour: reversed || guards.has(id) ? 0x55dec3 : HAZARD_COLORS[hazard],
+        radius: capRadius * 3.2,
+      };
     return null;
   };
   const springs = new Set<number>();
@@ -1730,6 +1741,10 @@ export function createCabinetView(
     parts.forEach((part, id) => {
       if (part && !takenSockets.includes(id)) layout.set(id, part);
     });
+    for (const [target, source] of guards) {
+      const part = layout.get(source);
+      if (part) pairThreads.add(makeLinkBar(source, target, PART_COLORS[part], 0.72, 0.064));
+    }
     for (const { a, b, effect } of pegPairs(cabinet, layout)) {
       const tone = PAIR_RULES[effect].color;
       const line = makeLinkBar(a, b, tone, 0.83, 0.067);
@@ -2000,7 +2015,9 @@ export function createCabinetView(
       }
       refreshPegs();
     },
-    setHazards(next) {
+    setHazards(next, sources = new Map(), turnabout = false) {
+      guards = sources;
+      reversed = turnabout;
       for (const peg of pegs) {
         hazards[peg.id] = next.get(peg.id);
         placePeg(peg.id);
@@ -2424,6 +2441,8 @@ const HEX_PARTS = new Set<PartId>([
   'keystone',
   'ballast',
   'oddPeg',
+  'aegisPeg',
+  'fastPassPeg',
   'quotientPeg',
   'bankShot',
   'bellows',

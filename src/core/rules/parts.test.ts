@@ -277,13 +277,17 @@ describe('burn-outs, sacrifices and rule-benders', () => {
     expect(copiers).toEqual(['tracingPeg', 'mirrorPeg']);
     const uncopyable = PART_IDS.filter((id) => PART_BEHAVIOURS[id].uncopyable);
     expect(uncopyable.sort()).toEqual([
+      'aegisPeg',
       'badPressPeg',
       'compoundPeg',
       'conductorPeg',
       'equalizerPeg',
+      'fastPassPeg',
+      'gyroscopePeg',
       'inheritancePeg',
       'mirrorPeg',
       'rubberBandPeg',
+      'skeletonKeyPeg',
       'stencilPeg',
       'stitchPair',
       'supernovaPeg',

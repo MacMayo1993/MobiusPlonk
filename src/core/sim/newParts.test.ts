@@ -428,10 +428,10 @@ describe('rarity', () => {
     expect(counts.rare).toBeGreaterThan(0);
   });
 
-  it('every part can be offered', () => {
+  it('every part can be offered once all hazard types are present', () => {
     const seen = new Set<PartId>();
     for (let seed = 0; seed < 600; seed++)
-      for (const part of draftOffers(seed, 4, [])) seen.add(part);
+      for (const part of draftOffers(seed, 10, [])) seen.add(part);
     expect([...seen].sort()).toEqual([...PART_IDS].sort());
   });
 });

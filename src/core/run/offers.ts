@@ -5,6 +5,7 @@
 
 import { dealRelics } from './relicDraw.ts';
 import { neighbourSockets } from '../rules/links.ts';
+import { HAZARD_COUNTER, isGuardPeg } from '../content/hazards.ts';
 import { DRAFT, ECONOMY } from '../content/contract.ts';
 import { DISCS, DISC_IDS } from '../content/discs.ts';
 import { isPairedPart, PARTS, PART_IDS, RARITY_WEIGHTS, type PartId } from '../content/parts.ts';
@@ -20,7 +21,7 @@ import { SHOP_STAMPS, PEG_STAMP_IDS, STAMPS, STAMP_IDS, type StampId } from '../
 import { PACKS, PACK_ODDS, SHELF_SAVANT_CHANCE, type PaidPackKind } from '../content/packs.ts';
 import { itemRarity, type CardRarity } from '../content/rarity.ts';
 import { createRng, deriveSeed, type Rng } from '../rng.ts';
-import { buildPegs, cabinetById, STARTER_CABINET } from '../cabinet.ts';
+import { buildPegs, cabinetById, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
 import { planHazards, unshieldedRift } from './hazards.ts';
 import {
   bossFor,
@@ -69,6 +70,7 @@ function relicPool(
         active.some((p) => p.pegId === q.id && p.part === 'quotientPeg'),
       ),
   );
+  if (!hazards.length) blocked.add('turnabout');
   if (!unprotected) blocked.add('forbiddenFruit');
   if (!plain || !drains.length) blocked.add('safetyPin');
   if (!active.length) {
@@ -76,7 +78,9 @@ function relicPool(
     blocked.add('lodestone');
   }
   if (!active.some((p) => !isPairedPart(p.part))) blocked.add('pawnShop');
-  if (!unshieldedRift(cab, parts, hazards)) blocked.add('groundingStrap');
+  if (!unshieldedRift(cab, active, hazards) || owned.includes('turnabout'))
+    blocked.add('groundingStrap');
+  if (owned.includes('turnabout')) blocked.add('forbiddenFruit');
   const deadSeam = bossFor(seed, round) === 'seamstress';
   if (deadSeam) {
     blocked.add('twistedRibbon');
@@ -276,6 +280,21 @@ export function shopOfferPrice(offer: ShopOffer, purchases = 0): number {
   }
 }
 
+// Only deal new counters when the next cabinet actually has a matching hazard.
+function availablePegs(round: number, cab: Cabinet, placements: readonly Placement[]) {
+  const { hazards } = planHazards(round, cab, placements);
+  const useful = new Set(hazards.map((h) => HAZARD_COUNTER[h.hazard]));
+  return PART_IDS.filter((id) => !isGuardPeg(id) || useful.has(id));
+}
+
+function shelfPegs(round: number, board?: OfferBoard) {
+  return availablePegs(
+    round,
+    board ? cabinetById(board.cabinetId)! : STARTER_CABINET,
+    board?.placements ?? [],
+  );
+}
+
 /**
  * The free Peg Pack: three distinct parts, by pack odds. The first standard workshop always offers a routing part, and the one
  * before the audit round offers physical routing if the board has none (GDD §5).
@@ -285,12 +304,18 @@ export function draftOffers(
   nextRound: number,
   placements: readonly Placement[],
   rerolls = 0,
+  cabinet = STARTER_CABINET,
 ): PartId[] {
   // Reroll 0 keeps the original stream, so a workshop's first draft is unchanged.
   const stream = rerolls
     ? deriveSeed(seed, 'draft', nextRound, rerolls)
     : deriveSeed(seed, 'draft', nextRound);
-  const pool = packOrder(createRng(stream), PART_IDS, partRarity, PACKS.peg.legendary);
+  const pool = packOrder(
+    createRng(stream),
+    availablePegs(nextRound, cabinet, placements),
+    partRarity,
+    PACKS.peg.legendary,
+  );
   const picks = pool.slice(0, ECONOMY.draftChoices);
   const guarantee = (list: readonly PartId[]): void => {
     if (picks.some(isIn(list))) return;
@@ -317,6 +342,7 @@ export function shopOffers(
   board?: OfferBoard,
 ): ShopOffer[] {
   const rng = createRng(deriveSeed(seed, 'shopOffers', nextRound, rerolls));
+  const parts = shelfPegs(nextRound, board);
   const usedParts = new Set<PartId>();
   const standardRelics = relicPool(seed, nextRound, owned, board);
   const usedRelics = new Set<RelicId>(owned);
@@ -329,7 +355,7 @@ export function shopOffers(
   const regular = rarityCounts(standardRelics, relicRarity);
 
   for (let i = 0; i < ECONOMY.shopSlots - ECONOMY.shopDiscSlots; i++) {
-    const availParts = PART_IDS.filter((id) => !usedParts.has(id));
+    const availParts = parts.filter((id) => !usedParts.has(id));
     const hasRegular = regular.size > 0;
     const availSavants = SAVANT_IDS.filter((id) => !usedRelics.has(id));
     const availStamps = STAMP_IDS.filter((id) => !usedStamps.has(id));
@@ -399,7 +425,7 @@ export function shopStock(
   const pool = relicPool(seed, nextRound, owned, board);
   // Preserve the legacy shuffle before drawing parts and motifs.
   const deck = rng.shuffle(unownedRelics(owned)).filter((id) => pool.includes(id));
-  const part = weightedPick(rng, PART_IDS);
+  const part = weightedPick(rng, shelfPegs(nextRound, board));
   // Keep the part and stamps at their original positions on this stream.
   const stamps = rng.shuffle([...STAMP_IDS]).slice(0, SHOP_STAMPS);
   const counts = rarityCounts(deck, relicRarity);

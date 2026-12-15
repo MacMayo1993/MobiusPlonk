@@ -101,7 +101,11 @@ export function mountBossPlate(cab: Cabinet) {
     if (e.kind === 'contact' && !e.passed) {
       if (boss === 'blank' && !e.part && !e.hazard) write('Half pay · ' + ++count);
       if (boss === 'leechKing' && (e.hazard === 'rustPeg' || e.hazard === 'leechPeg'))
-        write('Double drain · ' + ++count);
+        write(
+          (e.lostBase || e.lostMult ? 'Double drain' : e.ops.length ? 'Reversed' : 'Blocked') +
+            ' · ' +
+            ++count,
+        );
     }
     if (boss === 'tyrant' && e.kind === 'launch' && e.tick === 0)
       write(e.dive ? 'Red zone' : e.critPair ? 'Critical' : 'Clear', !e.dive);

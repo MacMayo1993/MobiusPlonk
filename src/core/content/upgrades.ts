@@ -100,6 +100,10 @@ export const PART_TUNING = {
   vanishingPointPeg: ['landingMilli', 30, 'pulseMilli', 500],
   supernovaPeg: ['landingMilli', 50, 'pulseMilli', 1000],
   wetPaintPeg: ['chips', 6, 'chips', 40],
+  aegisPeg: ['landingMilli', 50, 'landingMilli', 250],
+  fastPassPeg: ['landingMilli', 50, 'landingMilli', 250],
+  skeletonKeyPeg: ['landingMilli', 50, 'landingMilli', 250],
+  gyroscopePeg: ['landingMilli', 50, 'landingMilli', 250],
 } as const satisfies PartTuning;
 
 // Each rank table is immutable after construction. A socket selects its own table.
@@ -175,7 +179,10 @@ export const CARD_BONUSES = {
   returnTrip: ['mult', 150, 'Return Trip pays'],
   tallyStick: ['mult', 100, 'Tally Stick pays'],
 } as const satisfies Record<
-  Exclude<Ability, Exhibit | PartId | MotionRelic | `savant${string}` | 'nonEuclidean'>,
+  Exclude<
+    Ability,
+    Exhibit | PartId | MotionRelic | `savant${string}` | 'nonEuclidean' | 'turnabout'
+  >,
   readonly [Bonus, number, string]
 >;
 
@@ -194,7 +201,7 @@ export function hasRankBonus(id: Ability): id is keyof typeof CARD_BONUSES {
   return Object.hasOwn(CARD_BONUSES, id);
 }
 export function isUpgradeableCard(id: Ability): boolean {
-  return isExhibit(id) || isMotionRelic(id) || hasRankBonus(id);
+  return id === 'turnabout' || isExhibit(id) || isMotionRelic(id) || hasRankBonus(id);
 }
 
 export function motionText(id: MotionRelic, rank = 0): string {
@@ -279,6 +286,10 @@ export const CAPSTONES = {
 } as const satisfies Record<keyof typeof CARD_BONUSES, string>;
 const bonusNames = { chips: 'chips', mult: 'mult', cash: 'cash' };
 const pegFinishes: Partial<Record<PartId, string>> = {
+  aegisPeg: 'First save doubles the PLONK’s landing score.',
+  fastPassPeg: 'First save doubles the PLONK’s landing score.',
+  skeletonKeyPeg: 'First save doubles the PLONK’s landing score.',
+  gyroscopePeg: 'First save doubles the PLONK’s landing score.',
   brassBumper: 'Rebounds pulse neighboring pegs at full strength. +45 base.',
   escrowPeg: 'Cash out on the opposite face for +100% at landing. Bank 20 more per hit.',
   plumbBob: 'Hit before a flip and finish unflipped for +75% at landing. +45 base on flipped hits.',
@@ -320,7 +331,16 @@ function stat(key: string, n: number): string {
   const name = pretty(key.replace(/Milli$/, ''));
   return `${n >= 0 ? '+' : ''}${milli ? (n / 1000).toFixed(2) : n} ${name}`;
 }
+export function turnaboutRate(rank = 0) {
+  const p = RELICS.turnabout.params;
+  return rank === PLONK_RANK ? p.plonkMilli : p.landingMilli + rankStrength(rank) * p.rankStepMilli;
+}
 export function upgradeText(id: Ability, rank: number): [string, string] {
+  if (id === 'turnabout') {
+    const rate = (n: number) =>
+      '+' + turnaboutRate(n) / 10 + '% at landing per different hazard type.';
+    return [rank < PLONK_RANK - 1 ? rate(rank + 1) : '', rate(PLONK_RANK)];
+  }
   if (isExhibit(id)) return [rank < 2 ? tuningText(id, rank + 1) : '', tuningText(id, 3)];
   if (isMotionRelic(id)) {
     const next = rank < PLONK_RANK - 1 ? motionText(id, rank + 1) : '';

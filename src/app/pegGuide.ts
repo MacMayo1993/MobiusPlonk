@@ -273,6 +273,30 @@ export function pegGuide(
       return 'Put above a rebound or spring so a rising chip has time to earn rows.';
     case 'twoFacedPeg':
       return 'Either color earns both bonuses. A reliable opening hit.';
+    case 'aegisPeg':
+      return (
+        'Place early on a busy route. The shield travels with that chip and absorbs one Rust or Leech hit, including Double Drain. +' +
+        table.aegisPeg.params.landingMilli / 10 +
+        '% on the first save.'
+      );
+    case 'fastPassPeg':
+      return (
+        'Fit beside the toll post or Crowd Control. Even the third visitor passes straight through. +' +
+        table.fastPassPeg.params.landingMilli / 10 +
+        '% on the first save.'
+      );
+    case 'skeletonKeyPeg':
+      return (
+        'Fit beside the Wet Ink post to free all three marked sockets, or beside The Shutter for unlimited repeat payouts. +' +
+        table.skeletonKeyPeg.params.landingMilli / 10 +
+        '% on the first save.'
+      );
+    case 'gyroscopePeg':
+      return (
+        'Fit beside the marked Counterweight to stabilize both pans, or beside the Rift to shut off its pull and dive. +' +
+        table.gyroscopePeg.params.landingMilli / 10 +
+        '% on the first save.'
+      );
     case 'quotientPeg':
       return 'Check the highlighted neighborhood for Rust, Leech and Rifts.';
     case 'shadowPeg':

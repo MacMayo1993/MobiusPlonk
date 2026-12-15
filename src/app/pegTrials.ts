@@ -3,6 +3,11 @@ import {
   buildPegs,
   displacedBy,
   encounter,
+  hazardGuards,
+  hazardMap,
+  setupHazards,
+  isGuardPeg,
+  type HazardId,
   meterFor,
   openPack,
   pegPairs,
@@ -43,6 +48,19 @@ export function fittedLinks(
   return pegPairs(cab, after).filter((p) => sockets.includes(p.a) || sockets.includes(p.b));
 }
 
+// The Collector or a pawn can disable a guard. Resolve ties exactly as the live drop does.
+export function forecastGuards(
+  cab: Cabinet,
+  state: RunState,
+  hazards: ReadonlyMap<number, HazardId>,
+) {
+  const active = placementMap(state.placements);
+  const ranks = new Map(state.placements.map((p) => [p.pegId, p.rank ?? 0]));
+  for (const id of encounter(state, cab).taken) active.delete(id);
+  if (state.exhibits?.pawn !== undefined) active.delete(state.exhibits.pawn);
+  return hazardGuards(cab, active, hazards, ranks);
+}
+
 /** Both alternatives take the normal placement and level-start paths on copies.
  * Use the same independent streams for each column of the comparison. */
 export function pegTrial(
@@ -76,6 +94,15 @@ export function pegTrial(
     (i) => !['red', 'void'].includes(zoneAt(meter, i) ?? ''),
   );
   const aims = [0.15, 0.33, 0.5, 0.67, 0.85].map((f) => safe[Math.round((safe.length - 1) * f)]!);
+  function protects(pegId: number): HazardId[] {
+    if (!isGuardPeg(part) || part === 'aegisPeg') return [];
+    // Replacing a peg can move a hazard. Use the post-placement forecast.
+    const state = step(placing, { type: 'place', pegId }).state;
+    const hazards = hazardMap(setupHazards(state, cab));
+    return [...forecastGuards(cab, state, hazards)].flatMap(([id, source]) =>
+      source === pegId ? [hazards.get(id)!] : [],
+    );
+  }
   const options = buildPegs(cab).flatMap((p) => {
     const ids = socketsFor(cab, part, p.id);
     if (!ids || ids[0] !== p.id || ids.includes(run.exhibits?.pawn ?? -1)) return [];
@@ -89,6 +116,7 @@ export function pegTrial(
         pegId: p.id,
         ids,
         partners,
+        protects: protects(p.id),
         occupied,
         hits,
         label: 'R' + (p.row + 1) + ' · ' + (p.col + 1),
@@ -102,6 +130,7 @@ export function pegTrial(
     .sort(
       (a, b) =>
         Number(!!a.occupied.length) - Number(!!b.occupied.length) ||
+        b.protects.length - a.protects.length ||
         b.partners.length - a.partners.length ||
         b.hits - a.hits ||
         a.row - b.row ||

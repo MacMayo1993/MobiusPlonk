@@ -73,6 +73,10 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
   badPressPeg: { starter: true, requirement: 'Available from the start.' },
   vanishingPointPeg: { starter: true, requirement: 'Available from the start.' },
   supernovaPeg: { starter: true, requirement: 'Available from the start.' },
+  aegisPeg: { starter: true, requirement: 'Available from the start.' },
+  fastPassPeg: { starter: true, requirement: 'Available from the start.' },
+  skeletonKeyPeg: { starter: true, requirement: 'Available from the start.' },
+  gyroscopePeg: { starter: true, requirement: 'Available from the start.' },
   wetPaintPeg: { starter: true, requirement: 'Available from the start.' },
   compoundPeg: { starter: true, requirement: 'Available from the start.' },
   kickStart: { starter: true, requirement: 'Available from the start.' },
@@ -194,6 +198,7 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
   returnTrip: { requirement: 'Land a PLONK that crossed a rail twice.' },
 
   // --- Relics (Epic) ---
+  turnabout: { requirement: 'Clear a level with all eight hazard types on the board.' },
   violetFusion: { requirement: 'Collide a blue and red PLONK in mid-air.' },
   kleinLoop: { requirement: 'Win a Contract with 15+ total rail crossings.' },
   prismCascade: { requirement: 'Win a Contract after launching 3+ PLONKS in a single drop.' },

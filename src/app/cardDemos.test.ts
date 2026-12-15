@@ -184,3 +184,18 @@ it('shows the actual landing benefit of all six converted pegs at every rank', (
     }
   }
 });
+
+it('cues the actual save or reversal in every counter demonstration', () => {
+  for (const part of ['aegisPeg', 'fastPassPeg', 'skeletonKeyPeg', 'gyroscopePeg'] as const) {
+    for (const rank of [0, 1, 2, 3]) {
+      const { cue } = demoWindow(buildPartDemo(part, rank));
+      expect(cue, part).toMatchObject({
+        kind: 'guard',
+        part,
+        bonusMilli: [500, 600, 750, 1000][rank],
+      });
+    }
+  }
+  const scene = buildItemDemo('relic', 'turnabout');
+  expect(demoWindow(scene).cue).toMatchObject({ kind: 'relic', relic: 'turnabout' });
+});

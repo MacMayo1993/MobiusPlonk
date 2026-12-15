@@ -1,10 +1,10 @@
 {
-  "rules": "0.77.0",
+  "rules": "0.78.0",
   "fixtures": [
     {
       "loadout": "fresh",
       "seed": 5,
-      "save": "6cea4ca13889d3feb49af0b90bc513c300d3fe44d87d0ad6052f575998ed2b58",
+      "save": "691739af219d43d0cc0e7f44aea3a8838761089f622c2db63251190e44cdb31d",
       "drops": [
         {
           "at": 669,
@@ -32,14 +32,14 @@
           "outcome": "cleared",
           "payout": 2626,
           "cash": 2,
-          "replay": "38bd01f8a4c0f7da40019d0bf4ed1a70f48f22bf4eac0041c4d2c9212bcdccc9"
+          "replay": "afa04b1bdd9d2094b2b314e0a122f2d06883292ebe6a5f5be34f9b9b21c1c479"
         }
       ]
     },
     {
       "loadout": "midgame",
       "seed": 21,
-      "save": "70166acc9ad8b9b721b2b0a42b38d23d271b01424ea82aef1507e8ac9fb4a2d1",
+      "save": "7c0e28740fa3d273426b5b8a4fc16a5108974fc3b0328097426017a82e608439",
       "drops": [
         {
           "at": 369,
@@ -74,7 +74,7 @@
     {
       "loadout": "mint",
       "seed": 48,
-      "save": "f6405cc80e8ca80d560fb523bb43ab0a44776b0a40c50480d2d137aa3dc2ad3c",
+      "save": "4e75579b951f0127f73eb77c44f99080e4e2c950ffb25c63482fec7c8df35e43",
       "drops": [
         {
           "at": 807,
@@ -109,7 +109,7 @@
     {
       "loadout": "stack",
       "seed": 77,
-      "save": "51f1705cb94163ec088228730de84ac44a54643cf1d313929dff24db34d7df88",
+      "save": "298e417a4f82f431bfe4610f5c549cf1f6d9a174384e4285fa4c09426bf4e779",
       "drops": [
         {
           "at": 866,
@@ -130,7 +130,7 @@
     {
       "loadout": "stack",
       "seed": 1027,
-      "save": "0ff28d6fa1d9d775a20239dddb2e77e257df2baa5562e85fc3beeb8ada94d5b3",
+      "save": "ea4ef2a374d5cd71bf6ead74fe63c30f349eb334f0214b0f61629e4cd1195d10",
       "drops": [
         {
           "at": 705,
@@ -151,7 +151,7 @@
     {
       "loadout": "mint",
       "seed": 10,
-      "save": "a778c4be0549e42f03523cf171c47bf95e2d98b81490c741b0faff330ae552c5",
+      "save": "b22a6107e1e31ab72806b34f9c920708439aa90fa55ea535683c1fb2357ae290",
       "drops": [
         {
           "at": 392,
@@ -186,7 +186,7 @@
     {
       "loadout": "stack",
       "seed": 8,
-      "save": "2332553723f0fd7b2f50126224d9311c019cdac76674237dc5b79dd37cdc90ba",
+      "save": "0441e34614093449a4926e7d44533a21c8b626d1b534726ffa1e2677e1e6eaaa",
       "drops": [
         {
           "at": 113,

@@ -1,5 +1,11 @@
 # Design log
 
+## 2026-12-15 · Hazard counters and Turnabout (rules 0.78.0)
+
+- [Four counter pegs](../README.md#countering-hazards) cover all eight penalties. Aegis carries a single charge per chip. Fast Pass, Skeleton Key and Gyroscope protect adjacent posts. Each kind banks a personal landing bonus once per chip. The Workshop deals counters for hazards in the next layout and checks the projected board after placement.
+- Turnabout reverses exposed hazards and pays once per distinct penalty type per chip. The full pre-hit Rust or Leech drain becomes a gain. A fee becomes +15% mult. A reversed Rift keeps the tunnel without the dark interval. Negative launches and covered frames bypass the relic. Violet Fusion carries the union of reversed types.
+- Field Guide demos, guarded post marks and PLONK paths show which saves fired. The Rack sits beside zoom to keep the sweep centered. The marker uses the same scale as the crit and void zones. Its guide connects to the projected launch and catcher positions.
+
 ## 2026-12-15 · Overkill, neighboring pegs and Workshop comparisons (rules 0.77.0)
 
 [Overkill](../README.md#overkill) uses the banked Closing score divided by the adjusted target. Crossing several thresholds in a single drop earns each once. The extra Seals travel through the existing durable award transfer. Workshop prizes survive rerolls and saves. Undo restores the unspent prize alongside the item or rank. Choosing a prize peg costs no cash and leaves shelf prices and the free draft unchanged.

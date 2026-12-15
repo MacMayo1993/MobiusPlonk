@@ -2,7 +2,7 @@
 
 **Blue falls. Red rises.** Send a chip through either rail and it comes back on the other side, flipped. Build a board that can score in both directions, beat ten rounds of a Contract, then see how far it can go in Endless.
 
-**[Play in your browser](https://macmayo1993.github.io/MobiusPlonk/)** · [All 151 cards](docs/card-index.md) · [Controls](#controls-and-saves) · [Run locally](#development)
+**[Play in your browser](https://macmayo1993.github.io/MobiusPlonk/)** · [All 156 cards](docs/card-index.md) · [Controls](#controls-and-saves) · [Run locally](#development)
 
 <p align="center">
   <img src="docs/screenshots/31-orbit-title.png" width="35%" alt="The spiral circles the playable PLÖNK title over the live cabinet">
@@ -14,13 +14,15 @@
 
 ## What's new
 
-Current rules **0.77.0** · December 15, 2026
+Current rules **0.78.0** · December 15, 2026
 
+- **[Four counter pegs and Turnabout](#countering-hazards)** reward you for playing into the house’s hazards. Compare shows which sockets protect each hazard.
+- **The drop guide** follows the moving chip to the launch lane, including at higher zoom. Your PLONK rack now sits beside the zoom controls so loading a chip keeps the bar centered.
 - **Overkill** adds up to three bonus Seals, a free upgrade, a Rare or better Peg Pack and a Savant choice when you exceed the Closing target. [See the thresholds](#overkill).
 - **[Six peg combinations](docs/card-index.md#neighboring-pegs)** activate when their parts sit next to each other. A diamond marks the link. Move either part to change the pairing.
 - **Compare** on a peg card tests two positions against your current layout. **Peg stats** shows quiet sockets and each installed part’s direct share of the previous level.
 
-- **Carry three [special PLONKs](docs/card-index.md#special-plonks).** Tap **Rack** next to the drop bar or in **See board**. Pick one for your next drop, or press **Standard** to hold your specials. A critical launch spends one copy on the lead chip. A dark launch keeps it ready. Upgrade a design once and every copy in this Contract gets the same rank.
+- **Carry three [special PLONKs](docs/card-index.md#special-plonks).** Tap **Rack** next to zoom or in **See board**. Pick one for your next drop, or press **Standard** to hold your specials. A critical launch spends one copy on the lead chip. A dark launch keeps it ready. Upgrade a design once and every copy in this Contract gets the same rank.
 - **Twelve new rank III effects** give pegs new interactions. A second Compound bank keeps the multiplier. Mirror plays both faces, Tracing copies two eligible neighbors along the row and Splitter Prism shares 35% of the parent’s score with the twin.
 
 - **Six new peg parts** move Rubber Band, Stencil, Bad Press, Vanishing Point, Supernova and Wet Paint onto the board. Find them in Peg Packs, the Workshop and the Mint. They take no gallery slots. Existing saves keep the frames they already own.
@@ -177,6 +179,21 @@ Rust and Leech also drain a share of their respective tallies starting in Round 
 
 At level 10, hitting Rust with 1,500 PLONKS costs **670**. That includes the flat 20, 450 from the level rate and 200 from the 1,000 above the threshold. An adjacent Quotient Peg cancels the entire loss and pays up to **80 PLONKS** for Rust or **1 mult** for Leech per hit, even during Double Drain.
 
+### Countering hazards
+
+| Peg          | How to use it                                  | What you keep                                                                            |
+| ------------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Aegis        | Hit it before Rust or Leech.                   | One shield blocks the next exposed drain and Rust slowdown. Hit Aegis again to recharge. |
+| Fast Pass    | Place next to Turnstile Toll or Crowd Control. | Keep the multiplier, rail triggers and momentum. Skip the wait.                          |
+| Skeleton Key | Place next to Wet Ink or The Shutter.          | Marked pegs and the catcher keep paying on repeats.                                      |
+| Gyroscope    | Place next to Counterweight or a Rift.         | Stop both pans from kicking. A guarded Rift loses its pull and becomes a normal bounce.  |
+
+Direct hits on any counter add **16 base and 0.40 mult**. Each kind of counter awards **+50% at landing** on the first save for that PLONK. Upgrades raise this to **60%, 75% and 100%**. The three stationary counters work without a hit. When several cover a post, the highest rank gets the save.
+
+**Turnabout** is an $8 Epic relic. Rust and Leech pay their full drain, even during Double Drain. That level 10 Rust hit above would give **+670**. Toll and Crowd Control add 15% mult instead of taking it. Rifts return clean, repeats stay open and Counterweight kicks stop.
+
+Every different hazard type reversed adds **25%** to that PLONK’s landing bonus. Upgrades raise the rate to **35%, 50% and 75%**. Reversing Rust, Leech and Toll makes a 1,000,000 landing worth 1,750,000 at base rank or 3,250,000 at rank III before other bonuses and the score cap. Repeat hits still reverse. Counter pegs can earn their own bonuses on the same drop. Turnabout is inactive during negative launches and while the Curator covers its frame.
+
 ## The House Always Wins
 
 A seeded visitor takes **rounds 4 and 8**, then **13, 18, 23…** in Endless. The Workshop names the next visitor. Tap the **lower-left badge** between drops for the active rule and bid prices. The original bosses still appear in rounds 5 and 10. The House applies score adjustments once at settlement, before the next stage is decided. A diving Nega-PLONK skips these adjustments.
@@ -255,12 +272,12 @@ Tap an owned card to see its conditions and progress. Antipode Launcher lets you
 
 **Receipt** lists direct rewards and shows what happens if each source is removed from the recorded route. **Card activity** shows copies, returns, shared contacts, and conditions that missed. A chip can change a route without earning a separate score. The [card balance results](docs/card-efficacy.md) cover all 95 pegs, relics and Savants.
 
-All **151 cards** are available during the open beta. **Pause → Card Index** shows the collection, prices, rarity filters and planned unlock requirements. Open **Tutorial Book** to try the [Field Guide’s interactive examples](docs/screenshots/38-field-guide.png). Its five chapters cover the basics, card types, combos, Savants and the house rules. Choose a card or hazard to jump to its effect. Pause or replay the example, then choose **Scene** to return to the chapter example. **How to play** is the quick reference.
+All **156 cards** are available during the open beta. **Pause → Card Index** shows the collection, prices, rarity filters and planned unlock requirements. Open **Tutorial Book** to try the [Field Guide’s interactive examples](docs/screenshots/38-field-guide.png). Its five chapters cover the basics, card types, combos, Savants and the house rules. Choose a card or hazard to jump to its effect. Pause or replay the example, then choose **Scene** to return to the chapter example. **How to play** is the quick reference.
 
 | Collection                                          | Count | How it works                                                                                                |
 | --------------------------------------------------- | ----: | ----------------------------------------------------------------------------------------------------------- |
-| [Peg parts](docs/card-index.md#peg-cards)           |    62 | Install on sockets to change a bounce, trigger a neighbor, copy a score or build a bank.                    |
-| [Relics](docs/card-index.md#relics)                 |    66 | Change the launch, motion, score or payout from a gallery frame.                                            |
+| [Peg parts](docs/card-index.md#peg-cards)           |    66 | Install on sockets to change a bounce, trigger a neighbor, copy a score or build a bank.                    |
+| [Relics](docs/card-index.md#relics)                 |    67 | Change the launch, motion, score or payout from a gallery frame.                                            |
 | [Legendary Savants](docs/card-index.md#savants)     |     8 | Share gallery space with relics and change how the board resolves a drop.                                   |
 | [Special PLONKS](docs/card-index.md#special-plonks) |     8 | Load Carbon Copy, Deadeye, Flywheel, Honeycomb, Loaded Die, Split PLONK, Switchback or Washer for one drop. |
 | [Motifs](docs/card-index.md#motifs)                 |     7 | Apply a finish to a socket or card. The card index compares both effects side by side.                      |

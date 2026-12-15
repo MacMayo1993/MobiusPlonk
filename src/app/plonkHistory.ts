@@ -27,6 +27,8 @@ export interface Stop {
   peg?: number;
   part?: PartId;
   hazard?: HazardId;
+  guard?: { source: number; target: number; part: PartId; bonusMilli: number };
+  reversed?: boolean;
   quotientLinks?: readonly QuotientLink[];
   cash?: number;
   factorMilli?: number;
@@ -64,7 +66,8 @@ function sourceName(e: Extract<LedgerEvent, { after: unknown }>): string {
       const names = [peg];
       if (e.keptMult) names.push('Second bank · kept mult');
       if (e.quotientLinks)
-        return e.hazard === 'rift' ? 'Quotient Peg shields Rift' : 'Quotient Peg → ' + peg;
+        names[0] = e.hazard === 'rift' ? 'Quotient Peg shields Rift' : 'Quotient Peg → ' + peg;
+      if (e.reversed) names.push(RELICS.turnabout.name);
       if (e.stamp) names.push(STAMPS[e.stamp].name);
       if (e.echoed) names.push(PARTS.echoChamber.name);
       for (const credit of e.credits ?? []) names.push(RELICS[credit.relic].name);
@@ -135,6 +138,19 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
     if (!j) continue;
     const t = tracks.get(e.discId)!;
     const i = Math.max(0, Math.min(t.xs.length - 1, e.tick - t.startTick));
+    if (e.kind === 'guard') {
+      const prior = j.stops.at(-1)!;
+      j.stops.push({
+        label: PARTS[e.part].name + ' → ' + HAZARDS[e.hazard].name,
+        point: i,
+        peg: e.hazardId,
+        guard: { source: e.pegId, target: e.hazardId, part: e.part, bonusMilli: e.bonusMilli },
+        chips: prior.chips,
+        multMilli: prior.multMilli,
+        points: prior.points,
+      });
+      continue;
+    }
     if (e.kind === 'gateFlip' || e.kind === 'warp' || (e.kind === 'bandBounce' && e.synergy)) {
       // Adjacent portals can be closer than the distance threshold for a rail jump.
       if (e.kind === 'warp') {
@@ -155,7 +171,14 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
       continue;
     }
     if (!('after' in e) || e.global) continue;
-    if (e.kind === 'contact' && e.passed && !e.ops.length && !e.cash) continue;
+    // The guard stop already explains a blocked hit. Preserve any score or stamp on it.
+    if (
+      e.kind === 'contact' &&
+      (e.passed || (e.guarded && !e.reversed)) &&
+      !e.ops.length &&
+      !e.cash
+    )
+      continue;
     const op = e.ops.length === 1 ? e.ops[0] : undefined;
     j.stops.push({
       label: (e.synergy ? PAIR_RULES[e.synergy].name + ' · ' : '') + sourceName(e),
@@ -169,6 +192,8 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
       ...((e.kind === 'contact' || e.kind === 'pulse' || e.kind === 'transfer') &&
         e.part && { part: e.part }),
       ...(e.kind === 'contact' && e.hazard && { hazard: e.hazard }),
+      ...(((e.kind === 'relic' && e.relic === 'turnabout' && e.targetPeg !== undefined) ||
+        (e.kind === 'contact' && e.reversed)) && { reversed: true }),
       ...(e.quotientLinks && { quotientLinks: e.quotientLinks }),
       ...(e.cash && { cash: e.cash }),
       ...(op?.kind === 'mulMult' && { factorMilli: op.factorMilli }),

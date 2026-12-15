@@ -932,16 +932,12 @@
   -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 18px), transparent 100%);
 }
 
-/* Keep the rack out of the drop button's pointer target. */
-.hud-drop-slot:has(> .plonk-rack:not([hidden])) {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px;
-  align-items: center;
-}
-.plonk-rack {
+/* Keep the drop track centered. Park the rack by zoom, outside the drop target. */
+#app .board-zoom .plonk-rack {
+  position: absolute;
+  right: calc(100% + 6px);
+  white-space: nowrap;
   pointer-events: auto;
-  position: relative;
   min-width: 55px;
   padding: 0 5px;
   height: 100%;
@@ -954,8 +950,20 @@
   font: 700 12px var(--display);
   touch-action: manipulation;
 }
-.plonk-rack.is-armed {
+#app .board-zoom .plonk-rack.is-armed {
   background: linear-gradient(#9f412b, #642218);
+}
+@media (min-width: 1100px) {
+  #app .board-zoom .plonk-rack {
+    right: auto;
+    left: 0;
+    bottom: calc(100% + 6px);
+  }
+}
+@media (max-width: 1099px) {
+  #app #board:has(.plonk-rack:not([hidden])) :is(.house-badge, .stage-plate) {
+    max-width: calc(100% - 198px);
+  }
 }
 .rack-options {
   display: grid;

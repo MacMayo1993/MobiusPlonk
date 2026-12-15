@@ -1,4 +1,5 @@
 import {
+  HAZARDS,
   AIM,
   isMotionRelic,
   isExhibit,
@@ -112,6 +113,16 @@ export function cardActivity(
         if (echo) note('echoChamber', PARTS[e.part].name + ' ' + opsText(echo.ops, echo.cash));
       }
     }
+    if (e.kind === 'guard' && e.bonusMilli)
+      note(
+        e.part,
+        peg(e.pegId) +
+          ' saved ' +
+          HAZARDS[e.hazard].name +
+          ' · +' +
+          e.bonusMilli / 10 +
+          '% at landing',
+      );
     if (e.kind === 'fling' && e.spring) catches++;
     if (e.kind === 'split') {
       if (e.sourceRelic)

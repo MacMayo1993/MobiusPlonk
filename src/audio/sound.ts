@@ -590,6 +590,16 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           if (event.cash > 0) coin(0.05, panFor(x));
           break;
         }
+        case 'guard':
+          if (event.bonusMilli)
+            tone(note(8), {
+              type: 'sine',
+              duration: 0.14,
+              gain: 0.08,
+              glideTo: note(12),
+              pan: panAt(event.pegId),
+            });
+          break;
         case 'house':
           if (event.action === 'tip' || event.action === 'hold' || event.action === 'block')
             tone(185, { type: 'triangle', duration: 0.07, gain: 0.08, glideTo: 110 });

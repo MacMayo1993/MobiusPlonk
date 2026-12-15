@@ -1,5 +1,5 @@
 import { showPrizes, showPegStats, comparePegs } from '../ui/workshopIntel.ts';
-import { fittedLinks } from './pegTrials.ts';
+import { fittedLinks, forecastGuards } from './pegTrials.ts';
 import { mountExhibitGlass } from '../ui/exhibitGlass.ts';
 import { activeChoices, traceOptions, isExhibit, holdUnavailable } from '../core/index.ts';
 import { offerName } from '../ui/exhibitControls.ts';
@@ -59,6 +59,8 @@ import {
   type Facing,
   facingName,
   hazardMap,
+  HAZARD_COUNTER,
+  hazardGuards,
   HAZARD_DRAIN,
   hazardDrainMilli,
   BOSSES,
@@ -640,11 +642,20 @@ function main(): void {
       const right = ((1 + projected.copy(launchRight).project(camera).x) * width) / 2;
       projected.lerpVectors(launchLeft, launchRight, meterAt / AIM.span).project(camera);
       const x = ((1 + projected.x) * width) / 2;
+      launchScreenY = ((1 - projected.y) * height) / 2;
       projected
         .lerpVectors(launchLeft, launchRight, meterAt / AIM.span)
         .setY(binY)
         .project(camera);
-      aim.positionGuide(left, right, x, ((1 - projected.y) * height) / 2);
+      aim.positionGuide({
+        left,
+        right,
+        at: meterAt,
+        x,
+        y: launchScreenY,
+        binX: ((1 + projected.x) * width) / 2,
+        binY: ((1 - projected.y) * height) / 2,
+      });
     },
     fitTarget: board,
     // The board plus its lacquer caps and rail housings.
@@ -1011,7 +1022,8 @@ function main(): void {
   const rackButton = button('', 'plonk-rack', openRack);
   rackButton.hidden = true;
   rackButton.setAttribute('aria-haspopup', 'dialog');
-  hud.dropSlot.prepend(rackButton);
+  // Let the meter keep the same center and width with or without a loaded PLONK.
+  boardZoom.controls.prepend(rackButton);
   const setupRack = button('Rack', 'btn', openRack);
   function openRack() {
     const run = shown;
@@ -1325,7 +1337,7 @@ function main(): void {
   /** A new game's special pegs arriving one by one after the plain board (see revealParts). */
   let partReveal: { readonly shown: Set<number> } | null = null;
   // Only See board and placement mode show a forecast. It never becomes saved run state.
-  let forecast: ReturnType<typeof planHazards> | null = null;
+  let forecast: ReturnType<typeof forecastFor> = null;
   let quotaOpen = false;
   const boardHazards = (run: RunState) => (quotaOpen ? [] : (forecast?.hazards ?? run.hazards));
   // Test the actual placement command without committing it, including paired sockets.
@@ -1335,7 +1347,8 @@ function main(): void {
       run.phase === 'placing' && selectedSocket !== null && placingItem()?.part
         ? step(run, { type: 'place', pegId: selectedSocket }).state
         : run;
-    return planHazards(run.workshop.nextRound, cabinet, board.placements);
+    const plan = planHazards(run.workshop.nextRound, cabinet, board.placements);
+    return { ...plan, guards: forecastGuards(cabinet, board, hazardMap(plan.hazards)) };
   }
   function penaltyLabel(h: HazardPlacement): string {
     const peg = pegs[h.pegId]!;
@@ -1395,7 +1408,8 @@ function main(): void {
       mode === 'mint' ? mint.state().placements : mode === 'game' ? shown?.placements : undefined;
 
     const ranks = new Map(ranked?.filter((p) => p.rank).map((p) => [p.pegId, p.rank!]));
-    const taken = mode === 'game' && shown && !guide ? encounter(shown, cabinet).taken : [];
+    const visitor = mode === 'game' && shown && !guide ? encounter(shown, cabinet) : undefined;
+    const taken = visitor?.taken ?? [];
     const key = [...placements].join(';') + ':' + [...ranks].join(';') + ':' + taken.join(',');
     if (key !== placementsKey) {
       placementsKey = key;
@@ -1411,12 +1425,18 @@ function main(): void {
           : new Map();
     forecast = run ? forecastFor(run) : null;
     const hazards = run ? hazardMap(boardHazards(run)) : new Map<number, HazardId>();
-    const extras = `${[...facing].join(';')}|${[...hazards].join(';')}`;
+    const reversed =
+      !(playing === 'run' && nega) &&
+      !!run?.relics.some((r, i) => r === 'turnabout' && !visitor?.covered.includes(i));
+    const extras = `${key}|${[...facing].join(';')}|${[...hazards].join(';')}|${reversed}|${forecast ? [...forecast.guards].join(';') : ''}`;
     if (extras !== extrasKey) {
       extrasKey = extras;
       view.setFacing(facing);
-      view.setHazards(hazards);
-      houseMarks.set(hazards);
+      const active = new Map(placements);
+      for (const id of taken) active.delete(id);
+      const guards = forecast?.guards ?? hazardGuards(cabinet, active, hazards, ranks);
+      view.setHazards(hazards, guards, reversed);
+      houseMarks.set(hazards, guards, reversed);
       houseMarks.reset(run?.boardMemory?.hazardStacks);
     }
     const memory = run?.boardMemory;
@@ -2315,6 +2335,7 @@ function main(): void {
               (p) => p.pegId === preview.sourceId,
             )?.rank
           : undefined;
+        const plan = mode === 'game' && shown ? forecastFor(shown) : null;
         note = placementNote(
           item.part,
           preview,
@@ -2325,7 +2346,8 @@ function main(): void {
           before,
           cabinet,
           mode === 'game' ? lastDrop : undefined,
-          mode === 'game' && shown ? (forecastFor(shown)?.hazards ?? shown.hazards) : undefined,
+          mode === 'game' ? (plan?.hazards ?? shown?.hazards) : undefined,
+          plan?.guards,
         );
         if (combo) note = PAIR_RULES[combo.effect].name + ' · ' + note;
       } else {
@@ -3496,6 +3518,29 @@ function main(): void {
         ? hazardSummary(hazard, run)
         : `Blue hit: +${PLAIN_PEG.cobaltChips} PLONKS. Red hit: +${formatMilli(PLAIN_PEG.vermilionMultMilli)} Mult.`;
     const facts = part ? pegStats(part, rank) : [];
+    if (hazard && run) {
+      const plan = encounter(run, cabinet);
+      const counter = HAZARD_COUNTER[hazard];
+      const guards = forecast?.guards ?? forecastGuards(cabinet, run, hazardMap(boardHazards(run)));
+      const source = guards.get(id);
+      if (source !== undefined)
+        facts.push(
+          PARTS[counter].name +
+            ' protects this hazard from row ' +
+            (pegs[source]!.row + 1) +
+            ', peg ' +
+            (pegs[source]!.col + 1) +
+            '.',
+        );
+      else
+        facts.push(
+          counter === 'aegisPeg'
+            ? 'Hit Aegis first to carry a shield. An adjacent Quotient Peg reverses the drain.'
+            : 'Place ' + PARTS[counter].name + ' beside this hazard.',
+        );
+      if (run.relics.some((r, i) => r === 'turnabout' && !plan.covered.includes(i)))
+        facts.push('Turnabout reverses this hazard on positive launches.');
+    }
     if (stamp) facts.push(STAMPS[stamp].name + ' · ' + STAMPS[stamp].summary);
     if (run?.phase === 'workshop' && !home) {
       if (hazard)
@@ -3803,8 +3848,10 @@ function main(): void {
       view.setPlacements(scene.placements, new Map());
       view.setStamps(scene.stamps);
       view.setFacing(new Map());
-      view.setHazards(scene.hazards);
-      houseMarks.set(scene.hazards);
+      const guards = hazardGuards(cabinet, scene.placements, scene.hazards);
+      const reversed = scene.relics.includes('turnabout');
+      view.setHazards(scene.hazards, guards, reversed);
+      houseMarks.set(scene.hazards, guards, reversed);
       view.setSockets(null);
       view.setHover([], null);
       view.setInspect(scene.inspectPeg);

@@ -1,6 +1,8 @@
 import {
   PARTS,
   jackpotBin,
+  HAZARD_COUNTER,
+  HAZARD_IDS,
   HAZARDS,
   type HazardPlacement,
   type Cabinet,
@@ -23,6 +25,7 @@ export function placementNote(
   cab?: Cabinet,
   last?: DropResult,
   hazards: readonly HazardPlacement[] = [],
+  guards?: ReadonlyMap<number, number>,
 ): string {
   const here = pegs[pegId];
   const parts: string[] = [];
@@ -150,6 +153,28 @@ export function placementNote(
     case 'chainBell':
       parts.push(`Pulses ${preview.links.length} neighbours`);
       break;
+    case 'aegisPeg':
+      parts.push('Hit before Rust or Leech to carry one shield');
+      break;
+    case 'fastPassPeg':
+    case 'skeletonKeyPeg':
+    case 'gyroscopePeg': {
+      const targets = hazards.filter(
+        (h) => HAZARD_COUNTER[h.hazard] === part && sockets.some((p) => p.id === h.pegId),
+      );
+      const protectedHere = targets.filter((h) => !guards || guards.get(h.pegId) === pegId);
+      parts.push(
+        protectedHere.length
+          ? 'Guards ' + protectedHere.map((h) => HAZARDS[h.hazard].name).join(' + ')
+          : targets.length
+            ? 'No new protection here'
+            : 'Place beside ' +
+              HAZARD_IDS.filter((h) => HAZARD_COUNTER[h] === part)
+                .map((h) => HAZARDS[h].name)
+                .join(' or '),
+      );
+      break;
+    }
     case 'quotientPeg':
       parts.push(
         'Calms ' +

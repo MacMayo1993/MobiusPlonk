@@ -443,6 +443,13 @@ export const RELICS = {
     params: { splits: 1, plonkSplits: 2 },
   },
   ...EXHIBITS,
+  turnabout: {
+    name: 'Turnabout',
+    price: 8,
+    summary:
+      'All hazards reverse. Drains and fees pay you, Rifts return clean, repeats stay open and kicks stop. +25% at landing per different hazard type reversed by this PLONK.',
+    params: { landingMilli: 250, rankStepMilli: 50, plonkMilli: 750 },
+  },
 } as const satisfies Record<string, RelicDef>;
 
 export type RelicId = keyof typeof RELICS;

@@ -16,7 +16,7 @@ export function mountBoardZoom(
   let y = 0;
   const controls = el('div', 'board-zoom');
   controls.setAttribute('role', 'group');
-  controls.setAttribute('aria-label', 'Board zoom');
+  controls.setAttribute('aria-label', 'Board controls');
   controls.title = 'Scroll to zoom. Drag to pan when zoomed in.';
   const less = button('−', '', () => zoom(index - 1));
   const fit = button('100%', '', () => zoom(setup && index === 0 ? 1 : 0));

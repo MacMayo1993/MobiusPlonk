@@ -3955,15 +3955,21 @@ body[data-phase='workshop'] .bin-label {
 }
 
 /* A single light starts under the moving chip and fades into the projected drop lane. */
-.meter:not(.is-still) .meter-run::before {
-  content: '';
+.meter.is-still .meter-beam {
+  display: none;
+}
+
+.meter-beam {
   position: absolute;
   top: 50%;
-  left: calc(var(--guide-offset, 0px) - 5px);
+  left: -5px;
   width: 10px;
-  height: var(--guide-length, 0px);
+  transform-origin: top center;
   pointer-events: none;
   background: linear-gradient(90deg, transparent, var(--guide-color, #69a2df) 47% 53%, transparent);
+}
+
+.meter-beam + .meter-beam {
   mask-image: linear-gradient(to bottom, black, rgb(0 0 0 / 0.65) 38%, transparent);
 }
 
@@ -9522,6 +9528,11 @@ body[data-phase='mint'] .bin-label {
 }
 .house-notch[data-kind='shutter'] {
   color: #b5e3df;
+}
+.house-notch[data-safe] {
+  background: #06453e;
+  color: #bafbe3;
+  font-weight: 700;
 }
 .peg-badge {
   padding: 2px 6px;

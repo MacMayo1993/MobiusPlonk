@@ -14,6 +14,7 @@ export function pegStats(part: PartId, rank: number): string[] {
   const values: Readonly<Record<string, number>> = PART_TABLES[rank]![part].params;
   return [...new Set<string>([first, finish])].map((key) => {
     const value = values[key]!;
+    if (key === 'landingMilli') return 'Landing bonus · +' + value / 10 + '%';
     if (key === 'orbitHalfTan')
       return (
         'Orbit speed · ' + Math.round((100 * value) / PARTS.blackHole.params.orbitHalfTan) + '%'

@@ -110,6 +110,7 @@ const shortNames: Record<RelicId, string> = {
   extraToken: 'Token',
   steadyHand: 'Steady',
   gildedNotch: 'Gilded',
+  turnabout: 'Turn',
   groundingStrap: 'Strap',
   lookingGlass: 'Glass',
   fullHouse: 'House',

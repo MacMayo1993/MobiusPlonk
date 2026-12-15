@@ -21,6 +21,7 @@ import {
   discRadiusMilli,
   hasRankBonus,
   rankStrength,
+  turnaboutRate,
 } from '../content/upgrades.ts';
 /**
  * Runs one drop to completion and returns its ledger, disc paths and settlement.
@@ -46,7 +47,7 @@ import {
 import { BOSSES, CATCHER_RULES, catcherRule, type BossId } from '../content/bosses.ts';
 import { HARD_CLOSING_COLUMNS, type RoundRuleId } from '../content/contract.ts';
 import { createHouse, houseLayout } from './house.ts';
-import { HAZARDS, type HazardId } from '../content/hazards.ts';
+import { HAZARDS, HAZARD_COUNTER, isGuardPeg, type HazardId } from '../content/hazards.ts';
 import { pegPairs, type PegPair } from '../rules/synergies.ts';
 import { PAIR_EFFECT, type Synergy } from '../content/synergies.ts';
 import { DISCS, DISC_RANK_BONUS, type DiscId } from '../content/discs.ts';
@@ -80,7 +81,13 @@ import { MILLI, mulMilli, roundHalfUp } from '../fixed.ts';
 import { createRng } from '../rng.ts';
 import type { ContactContext, DiscFacts, PulseContext, RelicContext } from '../rules/contexts.ts';
 import { fieldStrength, seamMagnetArrow } from '../rules/fields.ts';
-import { chordEndpoints, neighbourTable, relayReceivers, traceSources } from '../rules/links.ts';
+import {
+  chordEndpoints,
+  hazardGuards,
+  neighbourTable,
+  relayReceivers,
+  traceSources,
+} from '../rules/links.ts';
 import { HAZARD_BEHAVIOURS } from '../rules/hazards.ts';
 import { readFirst, readLast, readStep, behind, type Reading } from '../rules/gallery.ts';
 import { buildModifiers, type RelicHook } from '../rules/modifiers.ts';
@@ -156,9 +163,12 @@ export interface DropInput {
   readonly stamps?: ReadonlyMap<number, StampId>;
 }
 
-type LandingRelic = keyof typeof boost | 'sympatheticBins';
+type LandingRelic = keyof typeof boost | 'sympatheticBins' | 'turnabout';
 
 interface Disc {
+  /** Socket that charged this chip. A second hit refreshes the one shield. */
+  aegis?: number;
+  reversed?: Set<HazardId>;
   bonuses?: Map<LandingRelic, number>;
   pegBonuses?: Map<PartId, { pegId: number; amount: number }>;
   paintedHits?: Set<number>;
@@ -338,6 +348,8 @@ export function simulateDrop(input: DropInput): DropResult {
     if (!input.encounter?.covered.includes(slot)) slotOf.set(relic, slot);
   });
   const activeRelics = [...slotOf.keys()];
+  // Never inflate a deliberately negative launch. A covered frame has no effect.
+  const turnabout = slotOf.has('turnabout') && !input.dive;
   const motion = discPhysics(activeRelics, input.relicRanks);
   // Heavy Coin widens every PLONK; pegs and their neighbour tables stay the cabinet's own.
   const heavy = discRadiusMilli(activeRelics, input.relicRanks);
@@ -476,6 +488,17 @@ export function simulateDrop(input: DropInput): DropResult {
   function resolveDrain(collector: Collector, protectedPeg: boolean): number | undefined {
     const loss = collector.ops[0];
     if (!loss) return;
+    if (turnabout) {
+      const gain = brighten(loss);
+      if (gain.kind === 'addChips')
+        collector.ops[0] = { kind: 'addChips', chips: gain.chips * hazardTimes };
+      if (gain.kind === 'addMult')
+        collector.ops[0] = { kind: 'addMult', milli: gain.milli * hazardTimes };
+      const op = collector.ops[0]!;
+      if (op.kind !== 'mulMult')
+        collector.credit('turnabout', op.kind === 'addChips' ? op.chips : op.milli);
+      return;
+    }
     if (protectedPeg) {
       const reward = brighten(loss);
       const cap = PARTS.quotientPeg.params;
@@ -547,16 +570,32 @@ export function simulateDrop(input: DropInput): DropResult {
     input.placements.has(peg.id) ? undefined : input.hazards?.get(peg.id),
   );
   const catcher = catcherRule(input.boss ?? null, input.placements.size === pegs.length, hazardAt);
-  const layout = houseLayout(
-    cab,
-    pegs,
-    new Map([...(input.hazards ?? [])].filter(([id]) => hazardAt[id])),
-  );
+  const activeHazards = new Map([...(input.hazards ?? [])].filter(([id]) => hazardAt[id]));
+  const layout = houseLayout(cab, pegs, activeHazards);
+  const guards = hazardGuards(input.cabinet, input.placements, activeHazards, ranks);
+  function recordGuard(discId: number, hazardId: number, pegId: number) {
+    const disc = discs[discId]!;
+    const hazard = hazardAt[hazardId]!;
+    const part = HAZARD_COUNTER[hazard];
+    // A second rescue still works, even if the landing bonus is already banked.
+    const bonusMilli =
+      negative(disc) || disc.pegBonuses?.has(part) ? 0 : paramsAt(pegId)[part].params.landingMilli;
+    if (bonusMilli) earnPeg(disc, part, pegId, bonusMilli);
+    ledger.push({ kind: 'guard', tick, discId, pegId, part, hazardId, hazard, bonusMilli });
+  }
   const house = createHouse(
     layout,
     memory.hazardStacks,
     (discId, pegId, targetId, hazard, value, action) => {
       ledger.push({ kind: 'house', tick, discId, pegId, targetId, hazard, value, action });
+    },
+    {
+      covers: (id) => turnabout || guards.has(id),
+      save: (disc, id) => {
+        const source = guards.get(id);
+        if (source !== undefined) recordGuard(disc, id, source);
+        if (turnabout) reverseHazard(discs[disc]!, id);
+      },
     },
   );
   const facingAt = pegs.map((peg) =>
@@ -572,6 +611,7 @@ export function simulateDrop(input: DropInput): DropResult {
   for (const peg of pegs) {
     const part = input.placements.get(peg.id);
     const hazard = hazardAt[peg.id];
+    if (hazard === 'rift' && guards.has(peg.id)) continue;
     const spec = part ? behaviourAt(peg.id, part).field : hazard && HAZARD_BEHAVIOURS[hazard].field;
     if (!spec) continue;
     const arrow = part === 'seamMagnet' ? seamMagnetArrow(cab, peg) : facingAt[peg.id]!;
@@ -1102,7 +1142,7 @@ export function simulateDrop(input: DropInput): DropResult {
   let orbitPair: [Disc, Disc] | undefined;
   let pullUntil = 0;
   const rewardCard = (
-    id: Exhibit,
+    id: Exhibit | 'turnabout',
     d: Disc,
     base = 0,
     mult = 0,
@@ -1156,6 +1196,29 @@ export function simulateDrop(input: DropInput): DropResult {
     const bonuses = (disc.bonuses ??= new Map());
     bonuses.set(relic, (bonuses.get(relic) ?? 0) + amount);
   };
+  /** Only a real penalty earns a new type. Repeated fees still pay back their full value. */
+  function reverseHazard(disc: Disc, id: number) {
+    const hazard = hazardAt[id]!;
+    const first = !disc.reversed?.has(hazard);
+    if (first) {
+      (disc.reversed ??= new Set()).add(hazard);
+      earn(disc, 'turnabout', turnaboutRate(input.relicRanks?.turnabout));
+    }
+    const fee =
+      hazard === 'toll' || hazard === 'crowdGate'
+        ? mulMilli(Math.max(0, scores.get(disc.id).multMilli), HAZARDS[hazard].params.drainMilli)
+        : 0;
+    if (first || fee)
+      rewardCard('turnabout', disc, 0, fee, 0, {
+        targetPeg: id,
+        structural: true,
+        note:
+          HAZARDS[hazard].name +
+          (first
+            ? ' · +' + turnaboutRate(input.relicRanks?.turnabout) / 10 + '% at landing'
+            : ' · fee reversed'),
+      });
+  }
   // Each peg type banks one additive rate per chip. A peg can pay even
   // with an empty gallery and never enters the gallery copy/read sequence.
   const earnPeg = (disc: Disc, part: PartId, pegId: number, amount: number) => {
@@ -2225,6 +2288,7 @@ export function simulateDrop(input: DropInput): DropResult {
     let bursts: PegPair[] | undefined;
     let quasarCharges: { pegId: number; amount: number }[] | undefined;
     let pinHit = false;
+    let guarded = false;
     let fruitGain = 0,
       fruitMult = 0;
     const collector = new Collector();
@@ -2426,7 +2490,6 @@ export function simulateDrop(input: DropInput): DropResult {
           if (!played) behaviour.onContact(ctx);
         }
       } else if (hazard) {
-        HAZARD_BEHAVIOURS[hazard].onContact(ctx, scores.get(disc.id));
         if (hazard === 'crowdGate' && !passed) {
           // The gate charges only a held visitor. Passing through and replaying cost nothing.
           collector.addMult(
@@ -2440,6 +2503,7 @@ export function simulateDrop(input: DropInput): DropResult {
           const reverse =
             real &&
             !protection &&
+            !turnabout &&
             slotOf.has('forbiddenFruit') &&
             (fruit === undefined || fruit === peg.id) &&
             !used.has('forbiddenFruit');
@@ -2450,7 +2514,19 @@ export function simulateDrop(input: DropInput): DropResult {
             slotOf.has('safetyPin') &&
             !config?.used?.safetyPin &&
             !used.has('safetyPin') &&
-            (pinned === undefined ? !protection && !reverse : pinned === peg.id);
+            (pinned === undefined ? !protection && !reverse && !turnabout : pinned === peg.id);
+          // Resolve before applying Rust's velocity change. An existing conversion or
+          // Pin saves the portable shield for the next otherwise unprotected drain.
+          const shielded = real && !protection && !reverse && !pinHit && disc.aegis !== undefined;
+          if (shielded) {
+            guarded = true;
+            recordGuard(disc.id, peg.id, disc.aegis!);
+            delete disc.aegis;
+          }
+          if (turnabout) {
+            reverseHazard(disc, peg.id);
+            HAZARD_BEHAVIOURS[hazard].onContact({ ...ctx, setVelocity() {} }, beforeHit);
+          } else if (!shielded) HAZARD_BEHAVIOURS[hazard].onContact(ctx, beforeHit);
           if (reverse) {
             const loss = collector.ops.shift();
             const rank = input.relicRanks?.forbiddenFruit;
@@ -2460,14 +2536,21 @@ export function simulateDrop(input: DropInput): DropResult {
               fruitMult = scaledCredit('forbiddenFruit', -loss.milli * hazardTimes, rank, 10);
             used.add('forbiddenFruit');
             if (fruit === undefined) sour.add(disc.id);
-          } else if (pinHit && !protection) collector.ops.length = 0;
+          } else if (pinHit && !protection && !turnabout) collector.ops.length = 0;
           else hazardOps = resolveDrain(collector, !!protection);
-          if (!protection && !pinHit && !fruitGain && !fruitMult) {
+          if (!turnabout && !shielded && !protection && !pinHit && !fruitGain && !fruitMult) {
             for (const [id, p] of input.placements) {
               if (p === 'debtCollector') pegMemory[id] = (pegMemory[id] ?? 0) + 1;
             }
           }
-        } else if (hazard === 'rift') protection = quotientLink(peg, hazard);
+        } else if (hazard === 'rift') {
+          if (turnabout) reverseHazard(disc, peg.id);
+          const source = guards.get(peg.id);
+          if (source !== undefined) {
+            guarded = true;
+            recordGuard(disc.id, peg.id, source);
+          } else protection = quotientLink(peg, hazard);
+        } else HAZARD_BEHAVIOURS[hazard].onContact(ctx, beforeHit);
       }
       // Screen Print repeats only direct score operations. Do not recurse through stamps, echo, cash or last drop's print.
       if (real && screens.length && memory.coats?.[peg.id] && part && part !== 'stencilPeg') {
@@ -2512,6 +2595,7 @@ export function simulateDrop(input: DropInput): DropResult {
         earnPeg(disc, part, peg.id, params.landingMilli);
         pulses.push(params.pulseMilli);
       }
+      if (real && part === 'aegisPeg') disc.aegis = peg.id;
       if (real && part && !fired.has(peg.id)) {
         const table = paramsAt(peg.id);
         if (part === 'stencilPeg' && memory.stencilPrint) {
@@ -2732,6 +2816,11 @@ export function simulateDrop(input: DropInput): DropResult {
       }),
       ...(miroLink ? { miroLink: true } : {}),
       ...(protection && { quotientLinks: [protection] }),
+      ...(guarded && { guarded: true as const }),
+      ...(turnabout &&
+        (hazard === 'rift' || hazard === 'rustPeg' || hazard === 'leechPeg') && {
+          reversed: true as const,
+        }),
       ...(part === 'climber' && !dry && { rowsClimbed: facts(disc).risen }),
       ...((wasBanked || disc.bankContacts > 0) && { bankRemaining: disc.bankContacts }),
       ...(!part && !hazard && !passed ? { rim: { x: disc.x - peg.x, y: disc.y - peg.y } } : {}),
@@ -3006,6 +3095,10 @@ export function simulateDrop(input: DropInput): DropResult {
           !hazard &&
           (scoredContact.credits?.some((c) => c.relic === 'polarityPolish') ?? false) &&
           bonusCall('polarityPolish'),
+        scoredContact.credits?.some((c) => c.relic === 'turnabout') && {
+          relic: 'turnabout',
+          answer: () => {},
+        },
         rowLedger && { relic: 'rowLedger', answer: () => {} },
         columnLedger && { relic: 'columnLedger', answer: () => {} },
         ...mods.afterContact.map(hookCall),
@@ -3746,7 +3839,7 @@ export function simulateDrop(input: DropInput): DropResult {
         return;
       }
       const hazard = hazardAt[peg.id];
-      if (hazard && HAZARD_BEHAVIOURS[hazard].ejects) {
+      if (hazard && HAZARD_BEHAVIOURS[hazard].ejects && !guards.has(peg.id)) {
         if (disc.slungBy.has(peg.id)) continue;
         disc.x = peg.x;
         disc.y = peg.y;
@@ -3754,8 +3847,8 @@ export function simulateDrop(input: DropInput): DropResult {
         disc.slungBy.add(peg.id);
         // Dark through the dive; the spell's real length is set when it comes back in. Beside a
         // Quotient Peg the Rift still throws the disc, but it comes back clean.
-        if (!protection) darkenUntil(disc, Number.MAX_SAFE_INTEGER);
-        if (!protection && !grounded && slotOf.has('groundingStrap') && !input.dive) {
+        if (!protection && !turnabout) darkenUntil(disc, Number.MAX_SAFE_INTEGER);
+        if (!protection && !turnabout && !grounded && slotOf.has('groundingStrap') && !input.dive) {
           grounded = true;
           groundDisc = disc.id;
         }
@@ -3767,6 +3860,7 @@ export function simulateDrop(input: DropInput): DropResult {
           discId: disc.id,
           pegId: peg.id,
           ...(protection && { protectedByQuotient: true }),
+          ...(turnabout && { protectedByTurnabout: true }),
         });
         return;
       }
@@ -4209,6 +4303,7 @@ export function simulateDrop(input: DropInput): DropResult {
               // The purple chip inherits both routes, but a pair bonus
               // already awarded to each partner applies to their sum once.
               for (const [id, amount] of b.bonuses ?? []) {
+                if (id === 'turnabout') continue;
                 if (
                   (id === 'tradingPlaces' || id === 'quantumEntanglement' || id === 'binaryStar') &&
                   a.bonuses?.has(id)
@@ -4216,8 +4311,16 @@ export function simulateDrop(input: DropInput): DropResult {
                   continue;
                 earn(a, id, amount);
               }
-              for (const [part, value] of b.pegBonuses ?? [])
+              for (const [part, value] of b.pegBonuses ?? []) {
+                if (isGuardPeg(part) && a.pegBonuses?.has(part)) continue;
                 earnPeg(a, part, value.pegId, value.amount);
+              }
+              if (b.aegis !== undefined) a.aegis ??= b.aegis;
+              for (const hazard of b.reversed ?? []) {
+                if (a.reversed?.has(hazard)) continue;
+                (a.reversed ??= new Set()).add(hazard);
+                earn(a, 'turnabout', turnaboutRate(input.relicRanks?.turnabout));
+              }
               for (const peg of b.passages ?? []) (a.passages ??= new Set()).add(peg);
               for (const peg of b.paintedHits ?? []) (a.paintedHits ??= new Set()).add(peg);
               scores.fuse(a.id, b.id);

@@ -100,8 +100,8 @@ it('explains how to activate a fresh pair or replay relic before buying it', () 
 it('has a concrete hint for every gallery and peg card with and without history', () => {
   const run = startContract(21);
   const last = play();
-  expect(ALL_RELIC_IDS).toHaveLength(74);
-  expect(PART_IDS).toHaveLength(62);
+  expect(ALL_RELIC_IDS).toHaveLength(75);
+  expect(PART_IDS).toHaveLength(66);
   for (const history of [undefined, last]) {
     const notes = [
       ...ALL_RELIC_IDS.map((id) => galleryGuide(id, cabinet, run, history)),

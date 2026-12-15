@@ -1,5 +1,6 @@
 import { isExhibit, strength, type ExhibitState } from '../core/index.ts';
 import {
+  isGuardPeg,
   buildPegs,
   discsForDrop,
   dropsForRound,
@@ -87,6 +88,11 @@ const hasEvent = (result: DropResult, check: (e: LedgerEvent) => boolean): boole
 // different peg ranks and facings in the Mint.
 const firstSeed: Partial<Record<PartId | RelicId | DiscId, number>> = {
   parityAmplifier: 116,
+  aegisPeg: 1,
+  fastPassPeg: 367,
+  gyroscopePeg: 1,
+  skeletonKeyPeg: 1,
+  turnabout: 1,
   mobiusKnot: 116,
   ouroboros: 116,
   chainBell: 25,
@@ -117,7 +123,22 @@ export function buildPartDemo(id: PartId, rank = 0, facing?: Facing): LiveDemoSc
   let inspectPeg: number | null;
 
   let memory: DropInput['memory'];
-  if (id === 'rubberBandPeg') {
+  if (isGuardPeg(id)) {
+    inspectPeg = id === 'aegisPeg' || id === 'skeletonKeyPeg' ? 2 : 1;
+    placements.set(inspectPeg, id);
+    x = pegs[2]!.x + 4;
+    if (id === 'aegisPeg') hazards.set(9, 'rustPeg');
+    if (id === 'gyroscopePeg') hazards.set(2, 'rift');
+    if (id === 'skeletonKeyPeg') {
+      hazards.set(3, 'wetInk');
+      discs = 5;
+    }
+    if (id === 'fastPassPeg') {
+      x = pegs[2]!.x;
+      hazards.set(2, 'crowdGate');
+      discs = 5;
+    }
+  } else if (id === 'rubberBandPeg') {
     const a = pegAt(0, 2);
     const b = a + 1;
     placements.set(a, id);
@@ -265,6 +286,7 @@ export function buildPartDemo(id: PartId, rank = 0, facing?: Facing): LiveDemoSc
       hazards,
       relics,
       x,
+      ...(isGuardPeg(id) && { launchSpacing: 0 }),
       ranks: [...placements].filter(([, part]) => part === id).map(([pegId]) => ({ pegId, rank })),
       ...(facing !== undefined ? { facing: new Map([[inspectPeg, facing]]) } : {}),
       crit: id === 'escrowPeg',
@@ -274,27 +296,29 @@ export function buildPartDemo(id: PartId, rank = 0, facing?: Facing): LiveDemoSc
       roundsCleared: DEMO_ROUNDS_CLEARED,
     },
     (r) =>
-      [
-        'equalizerPeg',
-        'vampirePeg',
-        'conductorPeg',
-        'inheritancePeg',
-        'rubberBandPeg',
-        'supernovaPeg',
-        'vanishingPointPeg',
-        'wetPaintPeg',
-        'stencilPeg',
-        'badPressPeg',
-      ].includes(id)
-        ? hasEvent(r, (e) => e.kind === 'transfer' && e.part === id)
-        : hasEvent(
-            r,
-            (e) =>
-              e.kind === 'contact' &&
-              (id !== 'compoundPeg' || !!e.compounded) &&
-              e.part === id &&
-              (id !== 'escrowPeg' || (e.face === 1 && e.pegMemory === 0)),
-          ),
+      isGuardPeg(id)
+        ? hasEvent(r, (e) => e.kind === 'guard' && e.part === id && !!e.bonusMilli)
+        : [
+              'equalizerPeg',
+              'vampirePeg',
+              'conductorPeg',
+              'inheritancePeg',
+              'rubberBandPeg',
+              'supernovaPeg',
+              'vanishingPointPeg',
+              'wetPaintPeg',
+              'stencilPeg',
+              'badPressPeg',
+            ].includes(id)
+          ? hasEvent(r, (e) => e.kind === 'transfer' && e.part === id)
+          : hasEvent(
+              r,
+              (e) =>
+                e.kind === 'contact' &&
+                (id !== 'compoundPeg' || !!e.compounded) &&
+                e.part === id &&
+                (id !== 'escrowPeg' || (e.face === 1 && e.pegMemory === 0)),
+            ),
     36,
     firstSeed[id],
   );
@@ -405,6 +429,10 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
     placements.set(pegAt(2, 2), 'furnace');
     placements.set(pegAt(3, 1), 'chainBell');
     x = chuteX(STARTER_CABINET, 1);
+  } else if (id === 'turnabout') {
+    hazards.set(2, 'rustPeg');
+    hazards.set(9, 'leechPeg');
+    x = pegs[2]!.x + 4;
   } else if (id === 'groundingStrap') {
     hazards.set(pegAt(1, 3), 'rift');
     x = pegs[pegAt(1, 3)]!.x;
@@ -731,6 +759,7 @@ export function demoWindow(scene: LiveDemoScene) {
   const cue = ledger.find((e) => {
     switch (kind) {
       case 'part':
+        if (id && isGuardPeg(id)) return e.kind === 'guard' && e.part === id;
         if (id === 'rubberBandPeg') return e.kind === 'bandBounce';
         if (id === 'compoundPeg') return e.kind === 'contact' && e.part === id && e.compounded;
         if (id === 'escrowPeg')

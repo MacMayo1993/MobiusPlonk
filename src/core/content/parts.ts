@@ -536,6 +536,38 @@ export const PARTS = {
       'Hit for +16 base. Once per drop, coat neighbors for future drops. First hit per chip on each painted peg adds +10% per coat at landing, up to +30% per peg.',
     params: { chips: 16, coatMilli: 100, maxCoatMilli: 300 },
   },
+  aegisPeg: {
+    name: 'Aegis',
+    price: 4,
+    rarity: 'common',
+    summary:
+      'Hit → +16 base and +0.40 mult. Carry one shield against the next uncovered Rust or Leech hit. Hit again to recharge. First save per PLONK → +50% at landing.',
+    params: { chips: 16, multMilli: 400, landingMilli: 500 },
+  },
+  fastPassPeg: {
+    name: 'Fast Pass',
+    price: 5,
+    rarity: 'uncommon',
+    summary:
+      'Hit → +16 base and +0.40 mult. Beside Turnstile Toll or Crowd Control, keep rail bonuses and skip the fee and hold. First save per PLONK → +50% at landing.',
+    params: { chips: 16, multMilli: 400, landingMilli: 500 },
+  },
+  skeletonKeyPeg: {
+    name: 'Skeleton Key',
+    price: 5,
+    rarity: 'uncommon',
+    summary:
+      'Hit → +16 base and +0.40 mult. Beside Wet Ink or The Shutter, keep all marked pegs and the catcher open for repeats. First save per PLONK → +50% at landing.',
+    params: { chips: 16, multMilli: 400, landingMilli: 500 },
+  },
+  gyroscopePeg: {
+    name: 'Gyroscope',
+    price: 5,
+    rarity: 'uncommon',
+    summary:
+      'Hit → +16 base and +0.40 mult. Beside Counterweight or Rift, stop both pans from kicking or make the Rift bounce normally. First save per PLONK → +50% at landing.',
+    params: { chips: 16, multMilli: 400, landingMilli: 500 },
+  },
 } as const satisfies Record<string, PartDef>;
 
 export type PartId = keyof typeof PARTS;
