@@ -14,7 +14,10 @@
 
 ## What's new
 
-Current rules **0.75.0** · December 15, 2026
+Current rules **0.76.0** · December 15, 2026
+
+- **Carry three [special PLONKs](docs/card-index.md#special-plonks).** Tap **Rack** next to the drop bar or in **See board**. Pick one for your next drop, or press **Standard** to hold your specials. A critical launch spends one copy on the lead chip. A dark launch keeps it ready. Upgrade a design once and every copy in this Contract gets the same rank.
+- **Twelve new rank III effects** give pegs new interactions. A second Compound bank keeps the multiplier. Mirror plays both faces, Tracing copies two eligible neighbors along the row and Splitter Prism shares 35% of the parent’s score with the twin.
 
 - **Six new peg parts** move Rubber Band, Stencil, Bad Press, Vanishing Point, Supernova and Wet Paint onto the board. Find them in Peg Packs, the Workshop and the Mint. They take no gallery slots. Existing saves keep the frames they already own.
 - **Landing bonuses** scale with the PLONK that earned them. Three Rubber Band bounces give +75% at landing. Stack that with a Called Shot bullseye for ×1.75 again. Sympathetic Bins now raises a column by 10% per landing, up to ×2 for the run.
@@ -43,7 +46,7 @@ Tap **PLÖNK** on the title screen. Answer **No** to watch a worked example and 
 | **Mint**   | Run an automatic board, merge chips and upgrade your Mint board.                                   | Brass earned in the Mint    |
 | **Shoppe** | Open Peg Packs, choose Mint upgrades and unlock finishes.                                          | Seals from Contract clears  |
 
-For a first run, choose **Standard** and start with the stock board. The first goal is **250 points in two drops**. Watch the moving chip on the drop bar, then tap anywhere on the bar when the chip reaches gold. The timing determines the column. Aim for the green Mint Peg when you need cash and the orange Furnace Peg when you need multiplier.
+For a first run, choose **Standard** and start with the stock board. The first goal is **420 points in two drops**. Watch the moving chip on the drop bar, then tap anywhere on the bar when the chip reaches gold. The timing determines the column. Aim for the green Mint Peg when you need cash and the orange Furnace Peg when you need multiplier.
 
 ## How a drop scores
 
@@ -192,7 +195,7 @@ After Closing, check the next round's rule before spending. **See board** lets y
 | Offer              |             Cost | What you get                                                                                                            |
 | ------------------ | ---------------: | ----------------------------------------------------------------------------------------------------------------------- |
 | Peg Pack           |             Free | Keep one of three parts. The first Workshop offers at least one routing part.                                           |
-| PLONK Pack         |               $4 | Choose a special chip for the next drop.                                                                                |
+| PLONK Pack         |               $4 | Stock one special chip in the three-slot rack.                                                                          |
 | Relic Pack         |               $6 | Choose a gallery card. Each reveal has a 2% Legendary roll when eligible.                                               |
 | Three shelf offers |           Varies | Parts, parts with a bundled motif, gallery cards or standalone motifs. Shelf prices rise by $8 per purchase this visit. |
 | Reroll             | $3, then $4, $5… | Refresh the shelf and any untaken free choices. Once you keep a free peg, rerolling cannot grant a second one.          |
@@ -214,15 +217,15 @@ Tap an installed special peg between drops to inspect, move, upgrade or delete i
 
 ### Upgrade cards
 
-Use **Upgrade cards** for installed parts, eligible gallery cards and the currently loaded special PLONK. Rank III is the **PLONK** upgrade. A Glass Peg stops shattering, a Furnace pulses at full strength on both faces and an Ember Peg keeps its heat on a miss.
+Use **Upgrade cards** for installed parts, eligible gallery cards and every special PLONK design in your rack. Rank III is the **PLONK** upgrade. A Glass Peg stops shattering, a Furnace pulses at full strength on both faces and an Ember Peg keeps its heat on a miss.
 
-| Target                         |       Rank I |    Rank II |   Rank III |
-| ------------------------------ | -----------: | ---------: | ---------: |
-| Contract peg                   |           $4 |         $7 |        $11 |
-| Eligible relic or loaded PLONK |           $2 |         $4 |         $9 |
-| Mint peg                       | 25,000 Brass | 2.5M Brass | 150M Brass |
+| Target                          |       Rank I |    Rank II |   Rank III |
+| ------------------------------- | -----------: | ---------: | ---------: |
+| Contract peg                    |           $4 |         $7 |        $11 |
+| Eligible relic or stocked PLONK |           $2 |         $4 |         $9 |
+| Mint peg                        | 25,000 Brass | 2.5M Brass | 150M Brass |
 
-A loaded chip and its ranks last one drop. Savants and motifs have no separate upgrade ranks.
+Each special PLONK is used once. Its ranks last through this Contract and Endless, including future purchases. Savants and motifs have no separate upgrade ranks.
 
 ## Cards and combos
 

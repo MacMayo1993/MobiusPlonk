@@ -212,6 +212,7 @@ describe('workshop card upgrades', () => {
     const file = JSON.parse(encodeRun(after));
     file.rulesVersion = '0.25.0';
     file.run.discRank = 6;
+    delete file.run.discRanks; // Legacy saves only stored the equipped rank.
     const saved = decodeRun(JSON.stringify(file))!;
     expect(saved.discRank).toBe(3);
     const undone = run(saved, { type: 'undo' });
@@ -766,17 +767,18 @@ describe('unified shop purchases', () => {
       stamp: 'fractal',
     });
 
-    // Buy relic, disc (rejecting second disc), and standalone stamp through buyShopOffer.
+    // Buy relic, disc, and standalone stamp through buyShopOffer.
     const withRelicAndDisc = run(
       undone,
       { type: 'buyShopOffer', index: 1 },
       { type: 'buyShopOffer', index: 2 },
     );
     expect(withRelicAndDisc.relics).toContain('extraToken');
-    expect(withRelicAndDisc.loadedDisc).toBe('flywheel');
+    expect(withRelicAndDisc.discRack).toEqual(['flywheel']);
     expect(withRelicAndDisc.workshop!.shopOffers![1]).toBeNull();
     expect(withRelicAndDisc.workshop!.shopOffers![2]).toBeNull();
-    expect(step(withRelicAndDisc, { type: 'buyShopOffer', index: 5 }).rejected).toBeDefined();
+    const second = run(withRelicAndDisc, { type: 'buyShopOffer', index: 5 });
+    expect(second.discRack).toEqual(['flywheel', 'washer']);
 
     // Purchases are uncapped: a third pick and a reroll are both allowed.
     expect(step(withRelicAndDisc, { type: 'reroll' }).rejected).toBeUndefined();

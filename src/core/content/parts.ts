@@ -540,6 +540,17 @@ export const PARTS = {
 
 export type PartId = keyof typeof PARTS;
 
+/** Rank III abilities supplement the original direct-hit amounts. */
+export const EVOLUTION = {
+  splitterShareMilli: 350,
+  tallyStackMilli: 250,
+  tallyMaxMilli: 2000,
+  escrowMilli: 1000,
+  plumbMilli: 750,
+  compoundLimit: 2,
+  traceLimit: 2,
+} as const;
+
 export function isPairedPart(part: PartId): boolean {
   return part === 'rubberBandPeg' || part === 'stitchPair' || part === 'wormholePair';
 }

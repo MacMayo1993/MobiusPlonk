@@ -1,5 +1,6 @@
 import {
   PART_TABLES,
+  upgradeText,
   PARTS,
   PLONK_RANK,
   slabCount,
@@ -22,6 +23,22 @@ export function pegGuide(
   const memory = socket === undefined ? 0 : (run.boardMemory?.pegs[socket] ?? 0);
 
   const max = rank === PLONK_RANK;
+  if (
+    max &&
+    [
+      'wetPaintPeg',
+      'compoundPeg',
+      'splitterPrism',
+      'tracingPeg',
+      'mirrorPeg',
+      'quotientPeg',
+      'equalizerPeg',
+      'brassBumper',
+      'oddPeg',
+      'plumbBob',
+    ].includes(id)
+  )
+    return upgradeText(id, rank)[1];
   switch (id) {
     case 'rubberBandPeg':
       return (
@@ -134,7 +151,11 @@ export function pegGuide(
       return 'Blue → rail → red partner. One chip must complete the route.';
     case 'escrowPeg':
       return memory
-        ? 'Bank · ' + Math.abs(memory) + ' PLONKS. Collect on ' + (memory > 0 ? 'red.' : 'blue.')
+        ? 'Bank · ' +
+            Math.abs(memory) +
+            ' PLONKS. Collect on ' +
+            (memory > 0 ? 'red.' : 'blue.') +
+            (max ? ' +100% at landing.' : '')
         : 'Empty pot. Use a socket reached from both ends.';
     case 'bankShot':
       return 'Place beside an outward kick, close enough to cross before the timer runs out.';
@@ -213,7 +234,12 @@ export function pegGuide(
         (memory >= table.abacusPeg.params.bankCap ? ' · full.' : ' · direct hits grow it.')
       );
     case 'tallyPeg':
-      return 'Stored · +' + memory + ' PLONKS. Red pays the bank and resets it.';
+      return (
+        'Stored · +' +
+        memory +
+        ' PLONKS. Red pays the bank and resets it.' +
+        (max ? ' +25% per stack at landing, up to +200%.' : '')
+      );
     case 'emberPeg':
       return (
         'Next hit · +' +

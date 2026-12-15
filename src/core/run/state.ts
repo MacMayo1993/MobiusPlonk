@@ -90,6 +90,8 @@ export type WorkshopPacks = Partial<Record<PaidPackKind, OpenedPack>>;
 export interface WorkshopSnapshot {
   readonly exhibits?: ExhibitState;
   readonly discRank?: number;
+  readonly discRack?: readonly DiscId[];
+  readonly discRanks?: Partial<Record<DiscId, number>>;
   readonly cardStamps?: CardStamps;
   readonly relicRanks?: Partial<Record<RelicId, number>>;
   readonly purchases?: number;
@@ -184,6 +186,8 @@ export interface RunState {
   readonly mintOpening?: boolean;
   readonly mintDelivered?: true;
   readonly discRank?: number;
+  readonly discRack?: readonly DiscId[];
+  readonly discRanks?: Partial<Record<DiscId, number>>;
   readonly cardStamps?: CardStamps;
   readonly relicRanks?: Partial<Record<RelicId, number>>;
   /** Absent while finishing a round from a pre-stage save. */
@@ -431,4 +435,16 @@ export function startContract(
     won: false,
     stats: EMPTY_STATS,
   };
+}
+
+/** Old saves store only a loaded chip and its rank. Keep those usable until spent. */
+export function rackOf(run: Pick<RunState, 'discRack' | 'loadedDisc'>): readonly DiscId[] {
+  return run.discRack ?? (run.loadedDisc ? [run.loadedDisc] : []);
+}
+export function designRanks(
+  run: Pick<RunState, 'discRanks' | 'discRank' | 'loadedDisc'>,
+): Partial<Record<DiscId, number>> {
+  return (
+    run.discRanks ?? (run.loadedDisc && run.discRank ? { [run.loadedDisc]: run.discRank } : {})
+  );
 }

@@ -11,9 +11,9 @@ import { migrateLegacyCardRanks } from './cardRanks.ts';
 import { buildPegs, type Peg } from '../cabinet.ts';
 import { savedCabinet } from './cabinet.ts';
 import { ROUNDS } from '../content/contract.ts';
-import { DISCS } from '../content/discs.ts';
+import { DISCS, RACK_SIZE } from '../content/discs.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
-import { PARTS, type PartId } from '../content/parts.ts';
+import { PARTS, EVOLUTION, type PartId } from '../content/parts.ts';
 import { galleryCapacity, RELICS, relicSaleValue, type RelicId } from '../content/relics.ts';
 import { RULES_VERSION, TALLY_CAP } from '../content/rules.ts';
 import { RENAMED_STAMPS, STAMPS, type StampId } from '../content/stamps.ts';
@@ -71,9 +71,9 @@ export function pegCarryOk(mem: Record<string, unknown>, pegCount: number): bool
         mem.stencilPrint.part !== 'stencilPeg' &&
         Array.isArray(mem.stencilPrint.ops) &&
         mem.stencilPrint.ops.length > 0 &&
-        // A fully ranked copier can add base before four Möbius Knot factors.
+        // A double copy can add base before two sets of Möbius Knot factors.
         mem.stencilPrint.ops.length <=
-          1 + PART_TABLES[PLONK_RANK]!.mobiusKnot.params.maxCrossings &&
+          1 + EVOLUTION.traceLimit * PART_TABLES[PLONK_RANK]!.mobiusKnot.params.maxCrossings &&
         mem.stencilPrint.ops.every(
           (op: unknown) =>
             isRecord(op) &&
@@ -355,6 +355,18 @@ export function decodeRun(text: string): RunState | null {
     // Stamps (rules 0.12.0) are optional: older saves have none.
     if (
       !validRank(value.discRank) ||
+      (value.discRack !== undefined &&
+        (!Array.isArray(value.discRack) ||
+          value.discRack.length > RACK_SIZE ||
+          !value.discRack.every(isDisc) ||
+          (value.loadedDisc != null && !value.discRack.includes(value.loadedDisc)))) ||
+      (value.discRanks !== undefined &&
+        (!isRecord(value.discRanks) ||
+          !Object.entries(value.discRanks).every(([id, r]) => isDisc(id) && validRank(r)) ||
+          (value.discRank ?? 0) !==
+            (typeof value.loadedDisc === 'string'
+              ? (value.discRanks[value.loadedDisc] ?? 0)
+              : 0))) ||
       (value.relicRanks !== undefined &&
         (!isRecord(value.relicRanks) ||
           !Object.entries(value.relicRanks).every(([id, r]) => isRelic(id) && validRank(r))))

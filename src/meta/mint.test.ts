@@ -573,6 +573,22 @@ describe('Mint peg carryover', () => {
     expect(moved.pegCarry?.pegs).toEqual({ 16: next.pegCarry!.pegs[9] });
     expect(decodeMint(encodeMint({ ...moved, pegCarry: { pegs: { 16: 400 } } }))).toBeNull();
   });
+  it.each(['tallyPeg', 'escrowPeg'] as const)(
+    'saves a ranked %s bank, moves it and keeps calibration isolated',
+    (part) => {
+      const m: MintState = { ...startMint(2), placements: [{ part, pegId: 9, rank: 3 }] };
+      const next = run(m, { type: 'drop', slot: 0, now: 1000 });
+      const stored = next.pegCarry?.pegs[9];
+      expect(stored).toBeGreaterThan(0);
+      const restored = decodeMint(encodeMint(next))!;
+      expect(restored).toEqual(next);
+      const moved = run(restored, { type: 'editPeg', part, pegId: 9, rank: 3, to: 16 });
+      expect(moved.pegCarry?.pegs).toEqual({ 16: stored });
+      const saved = encodeMint(moved);
+      expect(calibrate(moved)).toEqual(calibrate(decodeMint(saved)!));
+      expect(encodeMint(moved)).toBe(saved);
+    },
+  );
   it('keeps dried paint and a real print between releases and calibrates without spending either', () => {
     const mint: MintState = {
       ...startMint(2),

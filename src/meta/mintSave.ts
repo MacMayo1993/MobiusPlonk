@@ -11,6 +11,8 @@ import {
   isFacing,
   MINT,
   PARTS,
+  PLONK_RANK,
+  TALLY_CAP,
   RULES_VERSION,
   TIERS,
   type Cabinet,
@@ -117,22 +119,6 @@ export function decodeMint(text: string): MintState | null {
   )
     return null;
   const pegCount = buildPegs(cabinet).length;
-  const carry = mint.pegCarry;
-  if (
-    carry !== undefined &&
-    (!isRecord(carry) ||
-      !pegCarryOk(carry, pegCount) ||
-      !isRecord(carry.pegs) ||
-      Object.entries(carry.pegs).some(
-        ([key, amount]) =>
-          !isCount(Number(key)) ||
-          String(Number(key)) !== key ||
-          Number(key) >= pegCount ||
-          !isCount(amount) ||
-          amount >= PARTS.supernovaPeg.params.threshold,
-      ))
-  )
-    return null;
   const placements = mint.placements;
   if (
     !Array.isArray(placements) ||
@@ -151,6 +137,22 @@ export function decodeMint(text: string): MintState | null {
     )
   )
     return null;
+  const carry = mint.pegCarry;
+  if (carry !== undefined) {
+    if (!isRecord(carry) || !pegCarryOk(carry, pegCount) || !isRecord(carry.pegs)) return null;
+    for (const [key, value] of Object.entries(carry.pegs)) {
+      const peg = placements.find((p) => String(p.pegId) === key);
+      if (!peg || typeof value !== 'number' || !Number.isSafeInteger(value)) return null;
+      if (peg.part === 'supernovaPeg') {
+        if (value < 0 || value >= PARTS.supernovaPeg.params.threshold) return null;
+      } else if (
+        peg.rank !== PLONK_RANK ||
+        Math.abs(value) > TALLY_CAP.chips ||
+        !(peg.part === 'escrowPeg' || (peg.part === 'tallyPeg' && value >= 0))
+      )
+        return null;
+    }
+  }
   const rack = mint.rack;
   if (
     !Array.isArray(rack) ||

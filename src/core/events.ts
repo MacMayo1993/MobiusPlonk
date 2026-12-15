@@ -104,6 +104,7 @@ export type LedgerEvent =
     }
   | (Scored & {
       readonly kind: 'upgrade';
+      readonly landingBonus?: number;
       readonly ability: keyof typeof CARD_BONUSES;
       readonly discId: number;
       readonly tick: number;
@@ -134,6 +135,7 @@ export type LedgerEvent =
       readonly lostBase?: number;
       readonly lostMult?: number;
       readonly compounded?: true;
+      readonly keptMult?: true;
       /** Polarity Polish changed a plain face reward on this contact. */
       readonly polished?: true;
       readonly rowsClimbed?: number;

@@ -230,8 +230,11 @@
 .exhibit-setup .portal-grid {
   gap: 2px;
 }
-#app .setup-tools:has(> :nth-child(3):not([hidden])) {
+#app .setup-tools:has(> :nth-child(n + 3):not([hidden])) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#app .setup-tools:has(> :nth-child(3):not([hidden]) + :not([hidden])) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .exhibit-options[hidden] {
   display: none;

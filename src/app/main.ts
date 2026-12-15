@@ -43,6 +43,11 @@ import {
   PLAIN_PEG,
   type PegEdit,
   DISC_IDS,
+  DISCS,
+  rackOf,
+  designRanks,
+  RACK_SIZE,
+  type DiscId,
   displacedBy,
   discsForDrop,
   formatMilli,
@@ -221,6 +226,8 @@ import {
 } from './mintModels.ts';
 import {
   candidateSockets,
+  discSummary,
+  discRankHint,
   css,
   endModel,
   hudModel,
@@ -809,12 +816,13 @@ function main(): void {
   /** The board as it stands: the Mint's or the run's placements and Vane facings. */
   const boardNow = () => {
     const placed = mode === 'mint' ? mint.state().placements : shown ? shown.placements : [];
-    return { placements: placementMap(placed), facing: facingMap(placed) };
+    return { placements: placementMap(placed), facing: facingMap(placed), placed };
   };
   /** Pegs a part on `sockets` reaches, judged after it replaces what is there (core/rules/links). */
   const previewOf = (sockets: readonly number[], part: PartId) => {
     const now = boardNow();
-    return placementPreview(cabinet, now.placements, sockets, part, now.facing);
+    const rank = now.placed.find((p) => p.pegId === sockets[0] && p.part === part)?.rank;
+    return placementPreview(cabinet, now.placements, sockets, part, now.facing, rank);
   };
   const pegTargets = (pegId: number, part: PartId | undefined): number[] =>
     part ? previewOf([pegId], part).links.map((link) => link.pegId) : [];
@@ -995,6 +1003,57 @@ function main(): void {
   const testDrop = button('Test drop', 'btn', () => {
     if (shown?.workshop && seeingBoard) showTestDrop(modals, cabinet, shown);
   });
+  const rackButton = button('', 'plonk-rack', openRack);
+  rackButton.hidden = true;
+  rackButton.setAttribute('aria-haspopup', 'dialog');
+  hud.dropSlot.prepend(rackButton);
+  const setupRack = button('Rack', 'btn', openRack);
+  function openRack() {
+    const run = shown;
+    if (!run || playing !== 'none' || guide || mode !== 'game') return;
+    const copies = rackOf(run);
+    const body = el('div', 'modal-body rack-options');
+    const dialog = modals.open({
+      title: 'PLONK rack · ' + copies.length + '/' + RACK_SIZE,
+      body,
+      className: 'modal-small',
+    });
+    body.append(
+      el(
+        'p',
+        'rack-hint',
+        'Choose one for the next drop. Dark launches save it. Ranks last this Contract.',
+      ),
+    );
+    const choose = (disc: DiscId | null) => {
+      if (command({ type: 'armDisc', disc }, 'click')) dialog.close();
+    };
+    for (const id of new Set(copies)) {
+      const rank = designRanks(run)[id] ?? 0;
+      const selected = run.loadedDisc === id;
+      const count = copies.filter((c) => c === id).length;
+      const tile = button('', 'rack-choice', () => choose(id));
+      tile.setAttribute('aria-pressed', String(selected));
+      const art = el('span', 'upgrade-plate');
+      art.append(itemArt(id));
+      stampRank(art, rank);
+      const words = el('span', 'rack-details');
+      words.append(
+        el(
+          'strong',
+          '',
+          DISCS[id].name + (count > 1 ? ' ×' + count : '') + (rank ? ' · Rank ' + rank : ''),
+        ),
+        el('span', '', discSummary(id, rank)),
+      );
+      if (rank) words.append(el('small', '', discRankHint(rank)));
+      tile.append(art, words, el('b', '', selected ? 'Ready' : 'Use'));
+      body.append(tile);
+    }
+    const hold = button('Standard · Save all specials', 'btn', () => choose(null));
+    hold.setAttribute('aria-pressed', String(!run.loadedDisc));
+    body.append(hold);
+  }
   const tools = el('div', 'setup-tools');
   const deals = button('Deals', 'btn', () => {
     if (!shown?.workshop) return;
@@ -1025,7 +1084,7 @@ function main(): void {
           }),
         );
   });
-  tools.append(heatmap.toggle, testDrop, deals);
+  tools.append(heatmap.toggle, testDrop, setupRack, deals);
   setupActions.append(shopButton, setupNext);
   const setupCaption = el('div', 'setup-caption');
   setupCaption.append(setupTitle, setupHint);
@@ -1484,6 +1543,25 @@ function main(): void {
     const betweenRounds = mode === 'game' && playing !== 'run' && shown?.phase === 'workshop';
     if (!betweenRounds) seeingBoard = false;
     const setup = betweenRounds && seeingBoard;
+    const rackCount = shown && mode === 'game' && !guide ? rackOf(shown).length : 0;
+    rackButton.hidden = !rackCount || shown?.phase !== 'aiming' || playing === 'run';
+    setupRack.hidden = !setup || !rackCount;
+    if (rackCount && shown) {
+      const ready = shown.loadedDisc;
+      const label = ready ? DISCS[ready].name : 'Rack';
+      rackButton.classList.toggle('is-armed', !!ready);
+      rackButton.textContent = ready ? DISCS[ready].symbol + ' Ready' : 'Rack ' + rackCount;
+      rackButton.setAttribute(
+        'aria-label',
+        'PLONK rack, ' +
+          rackCount +
+          ' of ' +
+          RACK_SIZE +
+          (ready ? ', ' + label + ' ready' : ', standard'),
+      );
+      rackButton.title = label;
+      setupRack.textContent = 'Rack ' + rackCount;
+    }
     deals.hidden =
       !setup ||
       !(shown?.exhibits?.hold || shown?.relics.some((id) => id === 'pawnShop' || id === 'layaway'));
