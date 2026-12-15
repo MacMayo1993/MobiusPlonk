@@ -129,8 +129,12 @@ export class DiscScores {
     return this.accounts.get(id) ?? DISC_START;
   }
 
-  compound(id: number): void {
-    this.accounts.set(id, { chips: chipsCap(settle(this.get(id)).raw), multMilli: MILLI });
+  compound(id: number, keepMult = false): void {
+    const score = this.get(id);
+    this.accounts.set(id, {
+      chips: chipsCap(settle(score).raw),
+      multMilli: keepMult ? score.multMilli : MILLI,
+    });
   }
 
   fuse(id: number, other: number): void {

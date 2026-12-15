@@ -21,6 +21,8 @@ export interface AppliedDrop {
 
 function operationCause(event: Extract<LedgerEvent, { ops: unknown }>, index: number) {
   switch (event.kind) {
+    case 'upgrade':
+      return event.landingBonus ? 'disc-bonus' : 'upgrade';
     case 'cross':
       return event.tolled ? 'turnstile-toll' : 'cross';
     case 'contact': {
@@ -94,7 +96,7 @@ export class ScoreReplay {
     if (event.kind === 'relic' && event.fusion)
       this.scores.fuse(event.discId, event.fusion.otherId);
     if (!omitCompound && event.kind === 'contact' && event.compounded)
-      this.scores.compound(event.discId);
+      this.scores.compound(event.discId, event.keptMult);
     if (!('ops' in event)) return this.total();
     if (event.global) this.pooled ??= this.scores.total();
     this.id = event.discId;

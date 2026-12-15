@@ -61,6 +61,7 @@ function sourceName(e: Extract<LedgerEvent, { after: unknown }>): string {
     case 'contact': {
       const peg = e.part ? PARTS[e.part].name : e.hazard ? HAZARDS[e.hazard].name : 'Plain peg';
       const names = [peg];
+      if (e.keptMult) names.push('Second bank · kept mult');
       if (e.quotientLinks)
         return e.hazard === 'rift' ? 'Quotient Peg shields Rift' : 'Quotient Peg → ' + peg;
       if (e.stamp) names.push(STAMPS[e.stamp].name);
@@ -91,7 +92,10 @@ function sourceName(e: Extract<LedgerEvent, { after: unknown }>): string {
         (e.cardStamp ? ' · ' + STAMPS[e.cardStamp].name : '')
       );
     case 'upgrade':
-      return ABILITIES[e.ability].name + ' upgrade';
+      return (
+        ABILITIES[e.ability].name +
+        (e.landingBonus ? ' · Landing +' + e.landingBonus / 10 + '%' : ' upgrade')
+      );
     case 'stamp':
       return STAMPS[e.stamp].name;
     case 'cross':

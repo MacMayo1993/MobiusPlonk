@@ -10,7 +10,13 @@ import {
   isHardClosing,
   HARD_CLOSING_COLUMNS,
   DISC_IDS,
+  CAPSTONES,
+  PLONK_RANK,
+  DISC_RANK_BONUS,
   DISCS,
+  rackOf,
+  designRanks,
+  RACK_SIZE,
   buildPegs,
   applyRoundPayout,
   settle,
@@ -102,8 +108,12 @@ export function runUpgradeChoices(cabinet: Cabinet, run: RunState): UpgradeChoic
     if (isUpgradeableCard(relic))
       choices.push({ ability: relic, rank: run.relicRanks?.[relic] ?? 0, location: 'Gallery' });
   }
-  if (run.loadedDisc)
-    choices.push({ ability: run.loadedDisc, rank: run.discRank ?? 0, location: 'Next drop' });
+  for (const id of new Set(rackOf(run)))
+    choices.push({
+      ability: id,
+      rank: designRanks(run)[id] ?? 0,
+      location: 'Rack · All copies this Contract',
+    });
   return choices;
 }
 
@@ -427,28 +437,38 @@ function relicCard(
   };
 }
 
+export function discSummary(id: DiscId, rank = 0): string {
+  return rank === PLONK_RANK ? CAPSTONES[id] : DISCS[id].summary;
+}
+
+export function discRankHint(rank: number): string {
+  return '+' + DISC_RANK_BONUS[rank]! / 10 + '% once on a paying landing.';
+}
+
 function discCard(
   id: DiscId,
   cash: number,
-  loadedDisc: DiscId | null | undefined,
+  run: RunState,
   shopping: boolean,
   price: number = DISCS[id].price,
 ): CardModel {
   const d = DISCS[id];
-  const note = loadedDisc
-    ? loadedDisc === id
-      ? 'Loaded'
-      : 'Slot filled'
-    : !shopping
-      ? 'Placing…'
-      : cash < price
-        ? `Need ${money(price - cash)} more`
-        : undefined;
+  const rank = designRanks(run)[id];
+  const note =
+    rackOf(run).length >= RACK_SIZE
+      ? 'PLONK rack full'
+      : !shopping
+        ? 'Placing…'
+        : cash < price
+          ? `Need ${money(price - cash)} more`
+          : undefined;
   return {
     kind: 'disc',
     id,
     name: d.name,
-    summary: d.summary,
+    summary: rank
+      ? 'Rank ' + rank + ' · ' + discSummary(id, rank) + ' ' + discRankHint(rank)
+      : d.summary,
     price,
     available: note === undefined,
     ...(note !== undefined ? { note } : {}),
@@ -659,7 +679,7 @@ export function workshopModel(
     }
     if (offer.kind === 'relic') return offeredRelic(offer.relic, price);
     if (offer.kind === 'stamp') return offeredStamp(offer.stamp, price);
-    return discCard(offer.disc, run.cash, run.loadedDisc, shopping, price);
+    return discCard(offer.disc, run.cash, run, shopping, price);
   };
   const shop: (CardModel | null)[] = w.shopOffers
     ? w.shopOffers.map(offerCard)
@@ -667,7 +687,7 @@ export function workshopModel(
         ...w.shopRelics.map((id) => offeredRelic(id)),
         w.shopPart ? partCard(w.shopPart, PARTS[w.shopPart].price, run.cash, busyNote) : null,
         ...(w.shopStamps ?? []).map((id) => offeredStamp(id)),
-        ...DISC_IDS.map((id) => discCard(id, run.cash, run.loadedDisc, shopping)),
+        ...DISC_IDS.map((id) => discCard(id, run.cash, run, shopping)),
       ];
   let placing: PlacingModel | null = null;
   const pending = run.phase === 'placing' ? w.pending : null;
@@ -721,7 +741,7 @@ export function workshopModel(
   const packCard = (id: string): CardModel => {
     const card =
       openKind === 'plonk'
-        ? discCard(id as DiscId, Number.MAX_SAFE_INTEGER, run.loadedDisc, shopping)
+        ? discCard(id as DiscId, Number.MAX_SAFE_INTEGER, run, shopping)
         : relicCard(
             id as RelicId,
             Number.MAX_SAFE_INTEGER,

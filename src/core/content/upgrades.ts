@@ -1,7 +1,7 @@
 import { isExhibit, tuningText, type Exhibit } from './exhibits.ts';
 import { PARTS, type PartId } from './parts.ts';
 import { RELICS, isMotionRelic, motionValue, type MotionRelic, type RelicId } from './relics.ts';
-import { DISCS, type DiscId } from './discs.ts';
+import { DISCS, DISC_RANK_BONUS, type DiscId } from './discs.ts';
 import { STAMPS, type StampId } from './stamps.ts';
 
 export const BRASS_COSTS = [25_000, 2_500_000, 150_000_000] as const;
@@ -219,14 +219,16 @@ export function motionText(id: MotionRelic, rank = 0): string {
   }
 }
 export const CAPSTONES = {
-  carbonCopy: 'Play the copied reward twice on landing.',
-  flywheel: 'Six charged hits instead of three.',
-  washer: 'Pass through the first three peg contacts.',
-  loadedDie: 'Every landing pays the six-pip jackpot.',
-  seamTwin: 'Can split on its second blue-to-red crossing too.',
-  switchback: 'Each crossing adds another +0.75 mult on landing.',
-  honeycomb: 'Every distinct peg counts, beyond the first six.',
-  deadeye: 'Either neighbouring catcher also pays the bullseye.',
+  carbonCopy: 'Replay the first scoring hit twice at landing and gain +100%.',
+  flywheel: 'First 6 hits kick sideways. Each earns +15 base and +20% at landing.',
+  washer: 'Pass through the first 3 pegs, score them and pulse their neighbors. +150% per pass.',
+  loadedDie: 'Always land the six-pip jackpot (+80 base and +150%).',
+  seamTwin:
+    'Split on up to 2 blue-to-red crossings. +75% for each twin and per split for the lead. +35% if whole.',
+  switchback:
+    'Kick toward the rail for +50%. Each crossing adds +0.75 mult. The first 3 add +150% each.',
+  honeycomb: 'Every different peg hit adds +8 base and +10% at landing. No peg limit.',
+  deadeye: 'Land in or beside your starting column at either end for +75 base and +200%.',
   euclidean: 'Add +0.50 mult on a styled hit.',
   surreal: 'Add 40 PLONKS on a styled hit.',
   abstract:
@@ -277,6 +279,18 @@ export const CAPSTONES = {
 } as const satisfies Record<keyof typeof CARD_BONUSES, string>;
 const bonusNames = { chips: 'chips', mult: 'mult', cash: 'cash' };
 const pegFinishes: Partial<Record<PartId, string>> = {
+  brassBumper: 'Rebounds pulse neighboring pegs at full strength. +45 base.',
+  escrowPeg: 'Cash out on the opposite face for +100% at landing. Bank 20 more per hit.',
+  plumbBob: 'Hit before a flip and finish unflipped for +75% at landing. +45 base on flipped hits.',
+  oddPeg: 'Odd hits prime the next special hit to score twice. +40 base on odd hits.',
+  wetPaintPeg: 'Hit a dry coat to spread paint one step per drop. +40 base.',
+  compoundPeg: 'Bank a second time without resetting mult. +36 base.',
+  quotientPeg: 'Reversing Rust or Leech pulses the drain’s neighbors. +50 base.',
+  mirrorPeg: 'Play the reflected part on both faces. +40 base.',
+  tracingPeg: 'Copy the next two eligible parts to the right in this row. +40 base.',
+  splitterPrism: 'Twin inherits 35% of its parent’s score. +35 base.',
+  equalizerPeg: 'Share base only if the combined score improves. +40 base.',
+  tallyPeg: 'Red collects +25% at landing per stored stack, up to +200% per collection. +40 base.',
   rubberBandPeg: 'Five rebounds per pair each drop.',
   stencilPeg: 'A successful print doubles the landing score.',
   badPressPeg: 'Refunds three times the lost base and mult.',
@@ -324,5 +338,11 @@ export function upgradeText(id: Ability, rank: number): [string, string] {
   const amount = n * gainUnits;
   const gain = kind === 'mult' ? (amount / 1000).toFixed(2) : amount;
   const cap = CAPSTONES[id as keyof typeof CARD_BONUSES];
-  return [rank < PLONK_RANK - 1 ? `${trigger}: +${gain} ${bonusNames[kind]}` : '', cap];
+  const extra =
+    Object.hasOwn(DISCS, id) && rank < PLONK_RANK - 1
+      ? ' · +' +
+        (DISC_RANK_BONUS[rank + 1]! - DISC_RANK_BONUS[rank]!) / 10 +
+        '% on a paying landing'
+      : '';
+  return [rank < PLONK_RANK - 1 ? `${trigger}: +${gain} ${bonusNames[kind]}` + extra : '', cap];
 }

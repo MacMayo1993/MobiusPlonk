@@ -47,9 +47,9 @@ import { BOSSES, CATCHER_RULES, catcherRule, type BossId } from '../content/boss
 import { HARD_CLOSING_COLUMNS, type RoundRuleId } from '../content/contract.ts';
 import { createHouse, houseLayout } from './house.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
-import { DISCS, type DiscId } from '../content/discs.ts';
+import { DISCS, DISC_RANK_BONUS, type DiscId } from '../content/discs.ts';
 import { EMPTY_BOARD, sidecarCount, lightColumn, type BoardMemory } from '../run/state.ts';
-import { PARTS, PART_IDS, type PartId } from '../content/parts.ts';
+import { PARTS, PART_IDS, EVOLUTION, type PartId } from '../content/parts.ts';
 import { PHYSICS, discPhysics } from '../content/physics.ts';
 import {
   FLIP_SAVANT_COOLDOWN_SECONDS,
@@ -74,11 +74,11 @@ import type {
   Scored,
 } from '../events.ts';
 import { defaultFacing, FACING_VECTORS, type Facing } from '../facing.ts';
-import { MILLI, mulMilli } from '../fixed.ts';
+import { MILLI, mulMilli, roundHalfUp } from '../fixed.ts';
 import { createRng } from '../rng.ts';
 import type { ContactContext, DiscFacts, PulseContext, RelicContext } from '../rules/contexts.ts';
 import { fieldStrength, seamMagnetArrow } from '../rules/fields.ts';
-import { chordEndpoints, neighbourTable, relayReceivers } from '../rules/links.ts';
+import { chordEndpoints, neighbourTable, relayReceivers, traceSources } from '../rules/links.ts';
 import { HAZARD_BEHAVIOURS } from '../rules/hazards.ts';
 import { readFirst, readLast, readStep, behind, type Reading } from '../rules/gallery.ts';
 import { buildModifiers, type RelicHook } from '../rules/modifiers.ts';
@@ -417,6 +417,14 @@ export function simulateDrop(input: DropInput): DropResult {
   const fired = new Set<number>();
   const bank = { chips: memory.pressBank?.chips ?? 0, multMilli: memory.pressBank?.multMilli ?? 0 };
   let hasPress = false;
+  let spreadPaint = false;
+  const spreadFrom = new Set<number>();
+  function coatNeighbors(origin: number) {
+    const { coatMilli, maxCoatMilli } = PARTS.wetPaintPeg.params;
+    for (const target of neighbours[origin]!)
+      if (!hazardAt[target.id])
+        coats[target.id] = Math.min(maxCoatMilli, (coats[target.id] ?? 0) + coatMilli);
+  }
   let stencilPrint: BoardMemory['stencilPrint'];
   let bestGain = 0;
   const bellowsCooldown = new Map<string, number>();
@@ -457,7 +465,8 @@ export function simulateDrop(input: DropInput): DropResult {
   const neighbourParts = (peg: Peg): number =>
     neighbours[peg.id]!.reduce((n, p) => n + (partAt(p.id) ? 1 : 0), 0);
   function quotientLink(peg: Peg, hazard: QuotientLink['hazard']): QuotientLink | undefined {
-    const source = neighbours[peg.id]!.find((p) => partAt(p.id) === 'quotientPeg');
+    const sources = neighbours[peg.id]!.filter((p) => partAt(p.id) === 'quotientPeg');
+    const source = sources.find((p) => rankOf(p.id) === PLONK_RANK) ?? sources[0];
     if (source) return { source: source.id, target: peg.id, hazard };
   }
   /** Direct contacts and Euclid use the same pre-hit loss. Quotient protects the full
@@ -527,6 +536,7 @@ export function simulateDrop(input: DropInput): DropResult {
     const face = behaviourAt(pegId, part).openTo;
     if (part === 'vanishingPointPeg') openTo[pegId] = 2;
     if (part === 'badPressPeg') hasPress = true;
+    if (part === 'wetPaintPeg' && rankOf(pegId) === PLONK_RANK) spreadPaint = true;
     if (face !== undefined && pegId < pegs.length) openTo[pegId] = face;
   }
   const partPegsHit = new Set<number>();
@@ -636,7 +646,7 @@ export function simulateDrop(input: DropInput): DropResult {
     reward.ops.push(...landingOps(score, factor - MILLI));
   };
 
-  const compounded = new Set<number>();
+  const compounded = new Map<number, number>();
   const inheritance = new Map<number, number>();
   const transfer = (
     part: PartId,
@@ -660,6 +670,24 @@ export function simulateDrop(input: DropInput): DropResult {
       ...commit(reward, to, true),
     });
   };
+  // Fit a large inheritance into the child's personal base and mult. A pure
+  // base transfer clips at a billion even when the parent's payout is trillions.
+  function prismShare(pegId: number, parent: Disc, child: Disc) {
+    const gift = mulMilli(settle(scores.get(parent.id)).raw, EVOLUTION.splitterShareMilli);
+    if (!gift) return;
+    const current = scores.get(child.id);
+    const target = current.chips + gift;
+    const milli = Math.max(MILLI, Math.ceil(target / (TALLY_CAP.chips / MILLI)));
+    const base = roundHalfUp(target / (milli / MILLI));
+    transfer(
+      'splitterPrism',
+      pegId,
+      parent,
+      child,
+      base - current.chips,
+      milli - current.multMilli,
+    );
+  }
   function inherit(parent: Disc, child: Disc): void {
     const pegId = inheritance.get(parent.id);
     if (pegId === undefined) return;
@@ -706,9 +734,22 @@ export function simulateDrop(input: DropInput): DropResult {
       const active = discs.filter((d) => d.alive);
       if (active.length < 2) return;
       const sum = active.reduce((n, d) => n + scores.get(d.id).chips, 0);
-      // Assign whole-point remainders in launch order. Never create base points.
+      // Compare the same rounded accounts and exact remainders we would pay.
+      const share = (i: number) =>
+        Math.floor(sum / active.length) + Number(i < sum % active.length);
+      if (rankOf(peg.id) === PLONK_RANK) {
+        const after = new Map(active.map((d, i) => [d.id, share(i)]));
+        let pooled = 0;
+        for (const [id, score] of scores.accounts) {
+          pooled = Math.min(
+            TALLY_CAP.subtotal,
+            pooled + settle({ ...score, chips: after.get(id) ?? score.chips }).raw,
+          );
+        }
+        if (pooled <= settle(scores.total()).raw) return;
+      }
       for (const [i, other] of active.entries()) {
-        const base = Math.floor(sum / active.length) + Number(i < sum % active.length);
+        const base = share(i);
         transfer(part, peg.id, disc, other, base - scores.get(other.id).chips);
       }
     }
@@ -1090,8 +1131,64 @@ export function simulateDrop(input: DropInput): DropResult {
     const bonuses = (disc.pegBonuses ??= new Map());
     bonuses.set(part, { pegId, amount: (bonuses.get(part)?.amount ?? 0) + amount });
   };
+  // Use each chip's own bank after the catch. Only actual Seam Twins share
+  // their design's landing reward. A crit's second launch remains standard.
+  const seamTwins = new Set<number>();
+  function specialLanding(disc: Disc, column: number) {
+    const id = seamTwins.has(disc.id) ? 'seamTwin' : design(disc);
+    if (!id || negative(disc)) return;
+    const rate = DISCS[id].landingMilli;
+    let amount = 0;
+    switch (id) {
+      case 'carbonCopy':
+        if (disc.copied) amount = rate * (discPlonked ? 2 : 1);
+        break;
+      case 'flywheel':
+      case 'washer':
+        amount = rate * disc.hits;
+        break;
+      case 'loadedDie': {
+        const pips = 1 + (disc.hits % DISCS.loadedDie.sides);
+        amount =
+          discPlonked || pips === DISCS.loadedDie.sides
+            ? DISCS.loadedDie.jackpotMilli
+            : rate * pips;
+        break;
+      }
+      case 'seamTwin':
+        amount = splits ? rate * (disc.id === 0 ? splits : 1) : DISCS.seamTwin.intactMilli;
+        break;
+      case 'switchback':
+        amount =
+          (disc.hits ? DISCS.switchback.kickMilli : 0) +
+          rate * Math.min(disc.physicalCrossings, DISCS.switchback.limit);
+        break;
+      case 'honeycomb':
+        amount = rate * honeycombPegs.size;
+        break;
+      case 'deadeye': {
+        const gap = Math.abs(column - binIndexAt(cab, input.x));
+        amount =
+          gap === 0 || (gap === 1 && discPlonked) ? rate : gap === 1 ? DISCS.deadeye.nearMilli : 0;
+        break;
+      }
+    }
+    if (!amount) return;
+    amount += DISC_RANK_BONUS[input.discRank ?? 0] ?? 0;
+    const reward = new Collector();
+    reward.ops.push(...landingOps(scores.get(disc.id), amount));
+    ledger.push({
+      kind: 'upgrade',
+      ability: id,
+      discId: disc.id,
+      tick,
+      landingBonus: amount,
+      ...commit(reward, disc, true),
+    });
+  }
   const payLanding = (disc: Disc) => {
     for (const [part, { pegId, amount }] of disc.pegBonuses ?? []) {
+      if (part === 'plumbBob' && (disc.physicalCrossings || disc.gateFlips)) continue;
       const reward = new Collector();
       reward.ops.push(...landingOps(scores.get(disc.id), amount));
       ledger.push({
@@ -1572,6 +1669,7 @@ export function simulateDrop(input: DropInput): DropResult {
       const { firstSlot, lastSlot } = RELICS.savantGalton.params;
       if (index + 1 >= firstSlot && index + 1 <= lastSlot) galtonCenterChips++;
     }
+    specialLanding(disc, index);
     payLanding(disc);
     landing = false;
     disc.alive = false;
@@ -1821,6 +1919,7 @@ export function simulateDrop(input: DropInput): DropResult {
       );
       if (tick < disc.darkUntil) darkenUntil(twin, disc.darkUntil);
       twin.physicalCrossings = 1;
+      seamTwins.add(twin.id);
       twinId = twin.id;
     }
     const scoredCross = commit(collector, disc);
@@ -2240,32 +2339,45 @@ export function simulateDrop(input: DropInput): DropResult {
         const behaviour = behaviourAt(peg.id, part);
         // A copier runs the copied part's contact as its own, reading (not changing) that
         // part's memory; the Mirror Peg reads the disc as its other face.
-        const source =
-          behaviour.copies === 'right' ? rightOf(peg) : behaviour.copies ? mirrorOf(peg) : null;
-        const copied = source && source.id !== peg.id ? partAt(source.id) : null;
-        if (copied && !behaviourAt(source!.id, copied).uncopyable) {
-          if (rankOf(peg.id))
-            collector.addChips(
-              paramsAt(peg.id)[part as 'tracingPeg' | 'mirrorPeg'].params.chips -
-                PARTS.tracingPeg.params.chips,
-            );
-          const real = ctx.disc;
-          const disc =
-            behaviour.copies === 'mirror'
-              ? {
-                  ...real,
-                  face: (real.face === 0 ? 1 : 0) as Face,
-                  gravityDir: (cab.gravityFollowsFace ? -real.gravityDir : real.gravityDir) as
-                    1 | -1,
-                }
-              : real;
-          behaviourAt(source!.id, copied).onContact({
-            ...ctx,
-            disc,
-            pegMemory: pegMemory[source!.id] ?? 0,
-            setPegMemory() {},
-          });
-        } else behaviour.onContact(ctx);
+        if (!behaviour.copies) behaviour.onContact(ctx);
+        else {
+          const max = rankOf(peg.id) === PLONK_RANK;
+          const mirrored = behaviour.copies === 'mirror';
+          const sources =
+            max && !mirrored
+              ? traceSources(cab, peg, partAt)
+              : [(mirrored ? mirrorOf(peg) : rightOf(peg)).id];
+          let played = false;
+          for (const id of sources) {
+            const copied = partAt(id);
+            if (!copied || id === peg.id || behaviourAt(id, copied).uncopyable) continue;
+            if (!played && rankOf(peg.id))
+              collector.addChips(
+                paramsAt(peg.id)[part as 'tracingPeg' | 'mirrorPeg'].params.chips -
+                  PARTS.tracingPeg.params.chips,
+              );
+            played = true;
+            const runCopy = (facts: DiscFacts) =>
+              behaviourAt(id, copied).onContact({
+                ...ctx,
+                disc: facts,
+                pegMemory: pegMemory[id] ?? 0,
+                setPegMemory() {},
+              });
+            if (mirrored)
+              runCopy({
+                ...ctx.disc,
+                face: ctx.disc.face === 0 ? 1 : 0,
+                gravityDir: cab.gravityFollowsFace
+                  ? ctx.disc.gravityDir === 1
+                    ? -1
+                    : 1
+                  : ctx.disc.gravityDir,
+              });
+            if (!mirrored || max) runCopy(ctx.disc);
+          }
+          if (!played) behaviour.onContact(ctx);
+        }
       } else if (hazard) {
         HAZARD_BEHAVIOURS[hazard].onContact(ctx, scores.get(disc.id));
         if (hazard === 'crowdGate' && !passed) {
@@ -2359,11 +2471,29 @@ export function simulateDrop(input: DropInput): DropResult {
           } else pegMemory[peg.id] = charge;
         } else if (part === 'wetPaintPeg') {
           fired.add(peg.id);
-          const { coatMilli, maxCoatMilli } = table.wetPaintPeg.params;
-          for (const target of neighbours[peg.id]!) {
-            if (!hazardAt[target.id])
-              coats[target.id] = Math.min(maxCoatMilli, (coats[target.id] ?? 0) + coatMilli);
-          }
+          coatNeighbors(peg.id);
+        }
+      }
+      if (real && rankOf(peg.id) === PLONK_RANK) {
+        if (part === 'brassBumper') pulses.push(MILLI);
+        if (part === 'oddPeg' && contacts % 2 === 1) echoAfter = true;
+        if (part === 'escrowPeg' && oldMemory && pegMemory[peg.id] === 0)
+          earnPeg(disc, part, peg.id, EVOLUTION.escrowMilli);
+        if (
+          part === 'plumbBob' &&
+          !disc.physicalCrossings &&
+          !disc.gateFlips &&
+          !disc.pegBonuses?.has(part)
+        )
+          earnPeg(disc, part, peg.id, EVOLUTION.plumbMilli);
+        if (part === 'tallyPeg' && faceAtContact === 1 && oldMemory && oldMemory > 0) {
+          const stacks = Math.ceil(oldMemory / paramsAt(peg.id).tallyPeg.params.growth);
+          earnPeg(
+            disc,
+            part,
+            peg.id,
+            Math.min(EVOLUTION.tallyMaxMilli, stacks * EVOLUTION.tallyStackMilli),
+          );
         }
       }
       // The Echo Chamber's echo: the next part on another peg scores twice.
@@ -2390,6 +2520,10 @@ export function simulateDrop(input: DropInput): DropResult {
     if (coat && !hazard && !dry && !negative(disc) && !disc.paintedHits?.has(peg.id)) {
       (disc.paintedHits ??= new Set()).add(peg.id);
       earnPeg(disc, 'wetPaintPeg', peg.id, coat);
+      if (spreadPaint && !spreadFrom.has(peg.id)) {
+        spreadFrom.add(peg.id);
+        coatNeighbors(peg.id);
+      }
     }
     // Only direct base, before gallery, stamps, painted bonuses or echo repeats.
     const needBase = real && !hazard && (part || slotOf.has('quantumEntanglement'));
@@ -2432,6 +2566,8 @@ export function simulateDrop(input: DropInput): DropResult {
       collector.cash = 0;
     }
     const kind = design(disc);
+    if (kind === 'washer' && passed && disc.washerPeg === peg.id && !dry && !negative(disc))
+      pulses.push(MILLI);
     if (kind === 'honeycomb' && (discPlonked || honeycombPegs.size < DISCS.honeycomb.cells))
       honeycombPegs.add(peg.id);
     if (kind === 'switchback' && disc.hits === 0) {
@@ -2467,12 +2603,14 @@ export function simulateDrop(input: DropInput): DropResult {
       activePart &&
       part === 'compoundPeg' &&
       scores.get(disc.id).multMilli > MILLI &&
-      !compounded.has(disc.id) &&
+      (compounded.get(disc.id) ?? 0) <
+        (rankOf(peg.id) === PLONK_RANK ? EVOLUTION.compoundLimit : 1) &&
       settle(scores.get(disc.id)).raw <= TALLY_CAP.chips;
+    const keptMult = !!compound && compounded.has(disc.id);
     if (compound) {
-      scores.compound(disc.id);
-      compounded.add(disc.id);
-      glass.delete(disc.id);
+      scores.compound(disc.id, keptMult);
+      compounded.set(disc.id, (compounded.get(disc.id) ?? 0) + 1);
+      if (!keptMult) glass.delete(disc.id);
     }
     const scoredContact = commit(collector, disc, part === 'shadowPeg' && negative(disc));
     if (hasPress && real && hazard && !protection) {
@@ -2525,6 +2663,7 @@ export function simulateDrop(input: DropInput): DropResult {
       ...(stamp && stamp !== 'minimalist' && stamp !== 'nonEuclidean' ? { stamp } : {}),
       ...scoredContact,
       ...(compound && { compounded: true as const }),
+      ...(keptMult && { keptMult: true as const }),
     });
     if (activePart) shareHit(part, peg, disc);
 
@@ -2555,7 +2694,20 @@ export function simulateDrop(input: DropInput): DropResult {
     }
 
     ledger.push(...markers);
-    for (const marker of markers) if (marker.kind === 'split') inherit(disc, discs[marker.twinId]!);
+    for (const marker of markers)
+      if (marker.kind === 'split') {
+        const twin = discs[marker.twinId]!;
+        if (real && part === 'splitterPrism' && rankOf(peg.id) === PLONK_RANK)
+          prismShare(peg.id, disc, twin);
+        inherit(disc, twin);
+      }
+    if (
+      real &&
+      protection &&
+      protection.hazard !== 'rift' &&
+      rankOf(protection.source) === PLONK_RANK
+    )
+      pulse(disc, peg, MILLI);
     for (const strength of pulses) pulse(disc, peg, strength);
     if (relayTo)
       pulse(

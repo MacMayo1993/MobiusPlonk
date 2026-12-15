@@ -27,6 +27,8 @@ import {
   MINT_LEVELS,
   PART_IDS,
   PARTS,
+  PLONK_RANK,
+  TALLY_CAP,
   PHYSICS,
   placementMap,
   roundHalfUp,
@@ -177,7 +179,7 @@ export interface MintState {
   readonly cabinetId: string;
   /** The Mint's board: starter and anchored parts are permanent; pack parts carry `runsLeft`. */
   readonly placements: readonly MintPlacement[];
-  /** Only the three cross-drop peg effects persist on the Mint board. */
+  /** Carry the charge, paint, print and evolved collection banks across Mint drops. */
   readonly pegCarry?: Pick<BoardMemory, 'pegs' | 'coats' | 'stencilPrint'>;
 
   readonly chute: number;
@@ -592,8 +594,13 @@ function mintPegMemory(
 ): BoardMemory {
   if (!previous) return EMPTY_BOARD;
   const pegs: Record<number, number> = {};
-  for (const { part, pegId } of placements) {
-    if (part === 'supernovaPeg' && previous.pegs[pegId]) pegs[pegId] = previous.pegs[pegId]!;
+  for (const { part, pegId, rank } of placements) {
+    if (
+      previous.pegs[pegId] &&
+      (part === 'supernovaPeg' ||
+        (rank === PLONK_RANK && (part === 'escrowPeg' || part === 'tallyPeg')))
+    )
+      pegs[pegId] = Math.max(-TALLY_CAP.chips, Math.min(TALLY_CAP.chips, previous.pegs[pegId]!));
   }
   return {
     ...EMPTY_BOARD,
@@ -947,8 +954,11 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
       const result = cabinet && editInstalledPeg(cabinet, state.placements, command, new Set());
       if (!result) return reject(state, 'That peg or socket has changed');
       const pegs = { ...state.pegCarry?.pegs };
-      if (command.part === 'supernovaPeg' && command.to !== undefined && pegs[command.pegId])
-        pegs[command.to] = pegs[command.pegId]!;
+      if (command.to !== undefined) {
+        delete pegs[command.to];
+        if (pegs[command.pegId]) pegs[command.to] = pegs[command.pegId]!;
+      }
+      delete pegs[command.pegId];
       return {
         state: withPegCarry(
           { ...state, placements: result.placements },

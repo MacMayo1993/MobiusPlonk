@@ -133,7 +133,7 @@ describe('Workshop discs', () => {
       relics: ['steadyHand'],
       relicRanks: { steadyHand: 2, twistedRibbon: 3 },
     });
-    const bonuses = r.ledger.filter((e) => e.kind === 'upgrade');
+    const bonuses = r.ledger.filter((e) => e.kind === 'upgrade').filter((e) => !e.landingBonus);
     expect(bonuses.map((e) => [e.ability, e.ops])).toEqual([
       ['flywheel', [chips(30)]],
       ['steadyHand', [chips(30)]],
@@ -151,11 +151,14 @@ describe('Workshop discs', () => {
       expect(
         step({ ...workshop, cash: 0 }, { type: 'buyDisc', disc: special }).rejected,
       ).toBeTruthy();
-      expect(step(loaded, { type: 'buyDisc', disc: special }).state).toBe(loaded);
+      expect(loaded.discRack).toEqual([special]);
       const saved = decodeRun(encodeRun(loaded))!;
       expect(step(saved, { type: 'undo' }).state.cash).toBe(workshop.cash);
       expect(step(saved, { type: 'undo' }).state.loadedDisc).toBeNull();
-      const aiming = step(saved, { type: 'leaveWorkshop' }).state;
+      const aiming = step(step(saved, { type: 'leaveWorkshop' }).state, {
+        type: 'armDisc',
+        disc: special,
+      }).state;
       const crit = meterFor(aiming).zones.find((z) => z.kind === 'crit')!;
       const result = step(aiming, { type: 'launch', at: crit.from });
       expect(result.drop!.tracks.slice(0, 2).map((t) => t.special)).toEqual([special, undefined]);

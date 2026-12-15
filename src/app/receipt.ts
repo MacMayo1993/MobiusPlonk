@@ -243,8 +243,8 @@ function baseShares(
       return [
         {
           source: {
-            id: 'upgrade:' + event.ability,
-            label: ABILITIES[event.ability].name + ' upgrade',
+            id: (event.landingBonus ? 'disc:' : 'upgrade:') + event.ability,
+            label: ABILITIES[event.ability].name + (event.landingBonus ? '' : ' upgrade'),
             colour: '#d7b86a',
           },
           ops,

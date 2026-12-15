@@ -158,19 +158,24 @@ describe('buying packs', () => {
     expect(undone.workshop!.packs!.relic!.done).toBe(false);
   });
 
-  it('loads a PLONK from a PLONK Pack and refuses to sell one while a PLONK is loaded', () => {
+  it('stores a PLONK and only blocks purchases at three copies', () => {
     const kept = run(
       shop(),
       { type: 'buyPack', pack: 'plonk' },
       { type: 'pickPack', pack: 'plonk', index: 0 },
     );
-    expect(kept.loadedDisc).toBe(kept.workshop!.packs!.plonk!.cards[0]);
+    expect(kept.discRack).toEqual([kept.workshop!.packs!.plonk!.cards[0]]);
     const again = run({ ...kept, workshop: { ...kept.workshop!, packs: {} } }, { type: 'undo' });
     expect(again.loadedDisc).toBeNull();
+    expect(again.discRack).toEqual([]);
     const loaded = { ...shop(), loadedDisc: 'washer' as const };
-    expect(step(loaded, { type: 'buyPack', pack: 'plonk' }).rejected).toBe(
-      'A PLONK is already loaded',
-    );
+    expect(step(loaded, { type: 'buyPack', pack: 'plonk' }).rejected).toBeUndefined();
+    expect(
+      step(
+        { ...loaded, discRack: ['washer', 'washer', 'flywheel'] },
+        { type: 'buyPack', pack: 'plonk' },
+      ).rejected,
+    ).toBe('PLONK rack full');
   });
 
   it('refuses a Relic Pack when the gallery is full or cash is short', () => {

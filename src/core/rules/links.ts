@@ -13,6 +13,8 @@ import {
   type Cabinet,
   type Peg,
 } from '../cabinet.ts';
+import { EVOLUTION } from '../content/parts.ts';
+import { PLONK_RANK } from '../content/upgrades.ts';
 import { RESOLUTION } from '../content/rules.ts';
 import type { PartId } from '../content/parts.ts';
 import { defaultFacing, FACING_VECTORS, type Facing } from '../facing.ts';
@@ -80,6 +82,23 @@ export function relayReceivers(cabinet: Cabinet, peg: Peg, gravityDir: 1 | -1): 
   return best;
 }
 
+// Search the row once, wrapping at the rail. A copier can never copy itself or
+// another copier. Use the same order in the inspector and in live play.
+export function traceSources(
+  cabinet: Cabinet,
+  peg: Peg,
+  partAt: (id: number) => PartId | null | undefined,
+) {
+  const sources: number[] = [];
+  const width = cabinet.rows[peg.row]!.count;
+  for (let i = 1; i < width && sources.length < EVOLUTION.traceLimit; i++) {
+    const id = peg.id - peg.col + ((peg.col + i) % width);
+    const part = partAt(id);
+    if (part && !PART_BEHAVIOURS[part].uncopyable) sources.push(id);
+  }
+  return sources;
+}
+
 export type LinkRole = 'source' | 'pair' | 'receiver' | 'neighbour';
 
 export interface PlacementLink {
@@ -111,6 +130,7 @@ export function placementPreview(
   sockets: readonly number[],
   part: PartId,
   facing?: ReadonlyMap<number, Facing>,
+  rank = 0,
 ): PlacementPreview {
   const pegs = buildPegs(cabinet);
   const pegId = sockets[0];
@@ -122,6 +142,14 @@ export function placementPreview(
     neighbourSockets(cabinet, peg.id).map((p) => ({ pegId: p.id, role }));
   const behaviour = PART_BEHAVIOURS[part];
 
+  if (part === 'tracingPeg' && rank === PLONK_RANK) {
+    const ids = traceSources(cabinet, peg, (id) => after.get(id));
+    const first = ids[0];
+    return {
+      links: ids.map((pegId) => ({ pegId, role: 'source' })),
+      ...(first === undefined ? { copies: null } : { sourceId: first, copies: after.get(first)! }),
+    };
+  }
   if (behaviour.copies) {
     const source =
       behaviour.copies === 'right' ? rightSocket(cabinet, peg) : mirrorSocket(cabinet, peg);

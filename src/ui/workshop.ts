@@ -435,7 +435,12 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     reveal.dataset.pack = kind;
     revealPlate.textContent = tutorialLettering(`Plate ${PLATE_NUMERAL[kind]}`);
     revealTitle.textContent = tutorialLettering(paid ? paid.name : 'Peg Pack');
-    revealNote.textContent = paid ? 'Choose one card.' : 'Choose a free peg to place.';
+    revealNote.textContent =
+      kind === 'plonk'
+        ? 'Keep one. Tap Rack to use it later.'
+        : paid
+          ? 'Choose one card.'
+          : 'Choose a free peg to place.';
     skip.textContent = paid ? 'Skip pack' : 'Close';
     const cards = paid ? paid.cards : model.draft;
     revealCards.replaceChildren(

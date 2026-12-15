@@ -160,7 +160,7 @@ describe('personal landing bonuses', () => {
       expect(after.multMilli).toBeLessThanOrEqual(TALLY_CAP.multMilli);
     }
   });
-  it('replays million, billion and trillion scores including Kingmaker when mult is full', () => {
+  it('replays millions, trillions and a capped second bank with Kingmaker', () => {
     const pattern: PartId[] = [
       'glassPeg',
       'ballast',
@@ -171,11 +171,11 @@ describe('personal landing bonuses', () => {
     ];
     const placements = new Map(pegs.map(({ id }) => [id, pattern[id % pattern.length]!]));
     const ranks = pegs.map(({ id }) => ({ pegId: id, rank: 3 }));
-    // Identical boards and relics in 0.73.2, including the old capped crown.
+    // Compare to 0.75.0 on identical routes. Only seeds 3 and 2 bank twice.
     for (const [seed, before, after] of [
-      [3, 7_375_126, 14_602_751],
-      [2, 1_553_000_000, 6_150_000_000],
-      [5, 4_155_001_000_000, 16_453_804_000_000],
+      [3, 14_602_751, 22_775_932],
+      [2, 6_150_000_000, 1_000_000_000_000_000],
+      [5, 16_453_804_000_000, 16_453_804_000_000],
     ] as const) {
       const input: DropInput = {
         ...base,
@@ -187,7 +187,12 @@ describe('personal landing bonuses', () => {
       };
       const d = simulateDrop(input);
       expect(d.settlement.payout).toBe(after);
-      expect(d.settlement.payout).toBeGreaterThan(before);
+      expect(d.settlement.payout).toBeGreaterThanOrEqual(before);
+      const banks = d.ledger.filter((e) => e.kind === 'contact' && e.compounded);
+      expect(banks).toHaveLength(seed === 5 ? 1 : 2);
+      expect(banks.filter((e) => e.kind === 'contact' && e.keptMult)).toHaveLength(
+        seed === 5 ? 0 : 1,
+      );
       const replay = new ScoreReplay();
       for (const e of d.ledger) {
         replay.begin(e);

@@ -1,5 +1,30 @@
 # Design log
 
+## 2026-12-15 · PLONK rack and peg evolutions (rules 0.76.0)
+
+The rack holds three consumable PLONKs. Buying a copy stores it. Arming a design is free, and choosing Standard saves it for later. A launch uses one copy for the lead chip. A dark launch plays without a special and leaves the selection intact. Old saves start with their previously loaded chip armed. Ranks apply to all copies of the same design for the entire Contract, including Endless. The Workshop lists each stocked design once. Undo restores ranks and copies together.
+
+All eight designs gain personal landing rewards. Rank I adds 15 percentage points when the special pays and rank II adds another 15. Rank III keeps both increases. Split PLONK’s own twins receive their share, while independent launches keep their own scores. Receipts and PLONK paths identify each bonus. See the [card index](card-index.md#special-plonks) for conditions and rates.
+
+The [peg table](card-index.md#peg-cards) lists all twelve rank III changes. Earlier hit bonuses stay in place. A second Compound bank keeps the multiplier and respects the existing base limit. Equalizer compares rounded personal scores with the drop ceiling applied. Wet Paint spreads from each hit dry socket once per drop while a rank III brush is installed. New paint dries next drop. The Mint remembers rank III Tally and Escrow balances and calibrates offline on a copy.
+
+### Paired endgame drops
+
+For each of 256 seeds, equip Sympathetic Bins, aligned Carousel and Kingmaker. Fill the starter sockets with the repeating rank III sequence Glass, Ballast, Glass, Glass, Glass, Compound. Launch one chip at x = 50 + (97 × seed mod 500). Compare each fully upgraded special with a standard launch on that same board. Three standard drops reached the existing quadrillion limit.
+
+| Special     | Higher | Lower | Tied | Median change |
+| ----------- | -----: | ----: | ---: | ------------: |
+| Carbon Copy |    253 |     0 |    3 |       +149.8% |
+| Flywheel    |    161 |    95 |    0 |       +172.8% |
+| Washer      |    135 |   121 |    0 |        +59.5% |
+| Loaded Die  |    253 |     0 |    3 |       +183.5% |
+| Split PLONK |    220 |    35 |    1 |        +65.0% |
+| Switchback  |    144 |   112 |    0 |        +60.7% |
+| Honeycomb   |    253 |     0 |    3 |       +225.4% |
+| Deadeye     |    134 |     0 |  122 |       +230.0% |
+
+These are paired changes for one heavily upgraded board. A different route can miss a valuable chain. Try a special from the rack with **See board → Test drop** before spending it.
+
 ## 2026-12-15 · Six placeable pegs (rules 0.75.0)
 
 Rubber Band, Stencil, Bad Press, Vanishing Point, Supernova and Wet Paint moved from gallery frames to the [peg pool](card-index.md#peg-cards). That leaves 62 peg cards, 66 regular relics and eight Savants. Old saves can finish with their existing frames. New stock uses independent peg IDs, so an old frame keeps its rank, stamp and target.

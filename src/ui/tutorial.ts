@@ -222,16 +222,17 @@ export function buildTutorialPages(): readonly BookPage[] {
       chapter: 'cards',
       plate: 'Plate V',
       image: '05-special-plonks.jpg',
-      caption: 'Special PLONKS load straight onto the lead PLONK of your next drop.',
+      caption:
+        'Keep three special PLONKs in your rack. Tap Rack beside the drop bar to choose one.',
       heading: `Special PLONKS (${DISC_IDS.length})`,
-      text: 'A Special PLONK loads onto the lead chip for one drop. Split PLONK forks at the rail. Carbon Copy repeats your first peg when you land.',
+      text: 'Choose a special for the lead chip or use Standard to save it. Each copy lasts one drop. Upgrades last the Contract and apply to every copy of that design.',
       actionLabel: 'Aim the first hit',
       action: 'With Carbon Copy loaded, aim at the part you want to score twice.',
       chips: [
         { id: 'seamTwin', kind: 'disc', note: 'Flip to split' },
         { id: 'carbonCopy', kind: 'disc', note: 'Repeats 1st peg' },
-        { id: 'loadedDie', kind: 'disc', note: 'Up to +80' },
-        { id: 'switchback', kind: 'disc', note: 'Kick +0.75' },
+        { id: 'loadedDie', kind: 'disc', note: 'Six pays +150%' },
+        { id: 'switchback', kind: 'disc', note: 'Cross +150%' },
       ],
       picker: {
         label: `Watch any Special PLONK (${DISC_IDS.length})`,

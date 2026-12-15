@@ -21,7 +21,8 @@ import {
   stageQuota,
   sealsForRound,
 } from '../content/contract.ts';
-import { DISCS, type DiscId } from '../content/discs.ts';
+import { rackOf, designRanks } from './state.ts';
+import { DISCS, RACK_SIZE, type DiscId } from '../content/discs.ts';
 import { PARTS, isPairedPart, type PartId } from '../content/parts.ts';
 import {
   RELICS,
@@ -81,6 +82,7 @@ export type Command =
   /** Drop at `at` on the drop meter (0 = left, AIM.span = right). */
   | { readonly type: 'launch'; readonly at: number }
   | { readonly type: 'pickDraft'; readonly index: number }
+  | { readonly type: 'armDisc'; readonly disc: DiscId | null }
   | { readonly type: 'buyDisc'; readonly disc: DiscId }
   | { readonly type: 'buyPart' }
   /** Take a stamp off the shop shelf to strike on a peg (paid when placed). */
@@ -203,7 +205,7 @@ export function openPack(workshop: Workshop): PaidPackKind | null {
 
 /** Why a pack's card could not be kept right now (so the pack is not sold), if so. */
 export function packKeepBlock(state: RunState, pack: PaidPackKind): string | undefined {
-  if (pack === 'plonk') return state.loadedDisc ? 'A PLONK is already loaded' : undefined;
+  if (pack === 'plonk') return rackOf(state).length >= RACK_SIZE ? 'PLONK rack full' : undefined;
   return state.relics.length >= galleryCapacity(state.cardStamps) ? 'Gallery full' : undefined;
 }
 
@@ -211,6 +213,8 @@ function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
   return {
     ...(state.exhibits && { exhibits: state.exhibits }),
     discRank: state.discRank ?? 0,
+    ...(state.discRack && { discRack: state.discRack }),
+    ...(state.discRanks && { discRanks: state.discRanks }),
     ...(state.cardStamps && { cardStamps: state.cardStamps }),
     relicRanks: state.relicRanks ?? {},
     loadedDisc: state.loadedDisc ?? null,
@@ -242,6 +246,8 @@ function launch(state: RunState, stop: number): StepResult {
   const info = roundInfo(state.round, state.seed);
   const at = meterStop(stop);
   const zone = zoneAt(meterFor(state), at);
+  const nega = zone === 'red' || zone === 'void';
+  const spentDisc = nega ? null : state.loadedDisc;
   const quota = stageQuota(info.quota, state.round, state.stage, state.extraSockets);
   const plan = encounter(state, cabinet);
   const active = { ...state, relics: state.relics.filter((_, i) => !plan.covered.includes(i)) };
@@ -276,8 +282,8 @@ function launch(state: RunState, stop: number): StepResult {
     discs: discsForDrop(active),
     stageOpener: stageOpener(state),
     memory: state.boardMemory ?? EMPTY_BOARD,
-    special: state.loadedDisc ?? null,
-    dive: zone === 'red' || zone === 'void',
+    special: spentDisc ?? null,
+    dive: nega,
     seed: deriveSeed(state.seed, 'drop', state.round, state.dropIndex),
     wallet: state.cash,
     roundsCleared: state.roundsCleared,
@@ -292,7 +298,6 @@ function launch(state: RunState, stop: number): StepResult {
   });
   const aim: Aim = { at, zone };
   const payout = drop.settlement.payout;
-  const nega = zone === 'red' || zone === 'void';
   const roundScore = applyRoundPayout(state.roundScore, payout, nega);
   // Parts used up in the drop (a shattered Glass Peg, a burnt-out Fuse) leave the board.
   const placements = drop.spent.length
@@ -329,8 +334,12 @@ function launch(state: RunState, stop: number): StepResult {
     ...(columns && { closingColumns: columns }),
     placements,
     boardMemory: nextMemory,
-    loadedDisc: null,
-    discRank: 0,
+    ...(spentDisc && {
+      discRack: rackOf(state).filter((_, i, rack) => i !== rack.indexOf(spentDisc)),
+      discRanks: designRanks(state),
+    }),
+    loadedDisc: nega ? (state.loadedDisc ?? null) : null,
+    discRank: nega ? (state.discRank ?? 0) : 0,
     roundScore,
     ...(drop.galtonCenterChips !== undefined && { galtonCenterChips: drop.galtonCenterChips }),
     dropsLeft: state.dropsLeft - 1,
@@ -688,7 +697,7 @@ export function step(state: RunState, command: Command): StepResult {
 export function holdUnavailable(state: RunState): boolean {
   const o = state.exhibits?.hold?.offer;
   if (!o) return false;
-  if (o.kind === 'disc') return !!state.loadedDisc;
+  if (o.kind === 'disc') return !!packKeepBlock(state, 'plonk');
   if (o.kind === 'relic') return !!relicPurchaseBlock(state.relics, o.relic, state.cardStamps);
   if (o.kind === 'stamp' && o.stamp === 'nonEuclidean')
     return !state.relics.some(
@@ -706,6 +715,24 @@ function withoutHold(state?: ExhibitState) {
 function applyCommand(state: RunState, command: Command): StepResult {
   const workshop = state.workshop;
   switch (command.type) {
+    case 'armDisc': {
+      const { disc } = command;
+      if (state.phase !== 'aiming' && state.phase !== 'workshop')
+        return reject(state, 'Choose a PLONK between drops');
+      if (workshop && openPack(workshop)) return reject(state, 'Finish the pack first');
+      const rack = rackOf(state);
+      if (disc !== null && !rack.includes(disc)) return reject(state, 'PLONK unavailable');
+      const ranks = designRanks(state);
+      return {
+        state: {
+          ...state,
+          discRack: rack,
+          discRanks: ranks,
+          loadedDisc: disc,
+          discRank: disc ? (ranks[disc] ?? 0) : 0,
+        },
+      };
+    }
     case 'configure': {
       const { id, values } = command;
       if (
@@ -857,10 +884,12 @@ function applyCommand(state: RunState, command: Command): StepResult {
       if (!(state.phase === 'workshop' && workshop) && !(state.phase === 'aiming' && part))
         return reject(state, 'Upgrade between levels');
       const relic = pegId === undefined ? state.relics.find((r) => r === ability) : undefined;
-      const disc = pegId === undefined && state.loadedDisc === ability;
+      const disc = pegId === undefined ? rackOf(state).find((id) => id === ability) : undefined;
       if (!part && !relic && !disc) return reject(state, 'Card is no longer here');
       const current =
-        part?.rank ?? (relic ? state.relicRanks?.[relic] : disc ? state.discRank : 0) ?? 0;
+        part?.rank ??
+        (relic ? state.relicRanks?.[relic] : disc ? designRanks(state)[disc] : 0) ??
+        0;
       const price = runUpgradeCost(ability, current);
       if (rank !== current || price === undefined) return reject(state, 'Card level changed');
       if (state.cash < price) return reject(state, 'Not enough run cash');
@@ -883,7 +912,10 @@ function applyCommand(state: RunState, command: Command): StepResult {
               }
             : {}),
           ...(relic ? { relicRanks: { ...state.relicRanks, [relic]: rank + 1 } } : {}),
-          ...(disc ? { discRank: rank + 1 } : {}),
+          ...(disc && {
+            discRanks: { ...designRanks(state), [disc]: rank + 1 },
+            ...(disc === state.loadedDisc && { discRank: rank + 1 }),
+          }),
           workshop: workshop
             ? { ...workshop, undo: [...workshop.undo, snapshot(state, workshop)] }
             : null,
@@ -905,14 +937,14 @@ function applyCommand(state: RunState, command: Command): StepResult {
     }
     case 'buyDisc': {
       if (state.phase !== 'workshop' || !workshop) return reject(state, 'Not in the workshop');
-      if (state.loadedDisc) return reject(state, 'A PLONK is already loaded');
+      if (packKeepBlock(state, 'plonk')) return reject(state, 'PLONK rack full');
       if (!Object.hasOwn(DISCS, command.disc)) return reject(state, 'Unknown PLONK');
       const disc = DISCS[command.disc];
       if (disc.price > state.cash) return reject(state, 'Cannot buy that PLONK');
       return {
         state: {
           ...state,
-          loadedDisc: command.disc,
+          discRack: [...rackOf(state), command.disc],
           cash: state.cash - disc.price,
           workshop: { ...workshop, undo: [...workshop.undo, snapshot(state, workshop)] },
         },
@@ -1014,11 +1046,11 @@ function applyCommand(state: RunState, command: Command): StepResult {
         };
       }
       if (offer.kind === 'disc') {
-        if (state.loadedDisc) return reject(state, 'A PLONK is already loaded');
+        if (packKeepBlock(state, 'plonk')) return reject(state, 'PLONK rack full');
         return {
           state: {
             ...state,
-            loadedDisc: offer.disc,
+            discRack: [...rackOf(state), offer.disc],
             cash: state.cash - price,
             workshop: {
               ...workshop,
@@ -1174,9 +1206,11 @@ function applyCommand(state: RunState, command: Command): StepResult {
         undo: [...workshop.undo, snapshot(state, workshop)],
       };
       if (command.pack === 'plonk') {
-        if (state.loadedDisc) return reject(state, 'A PLONK is already loaded');
+        if (packKeepBlock(state, 'plonk')) return reject(state, 'PLONK rack full');
         if (!Object.hasOwn(DISCS, card)) return reject(state, 'Unknown PLONK');
-        return { state: { ...state, loadedDisc: card as DiscId, workshop: nextWorkshop } };
+        return {
+          state: { ...state, discRack: [...rackOf(state), card as DiscId], workshop: nextWorkshop },
+        };
       }
       if (!Object.hasOwn(RELICS, card)) return reject(state, 'Unknown card');
       const relic = orientLedger(card as RelicId, command.ledgerAxis);
@@ -1242,6 +1276,8 @@ function applyCommand(state: RunState, command: Command): StepResult {
           relicRanks: last.relicRanks ?? {},
           cardStamps: last.cardStamps ?? {},
           discRank: last.discRank ?? 0,
+          discRanks: last.discRanks ?? designRanks(last),
+          discRack: last.discRack ?? rackOf(last),
           loadedDisc: last.loadedDisc ?? null,
           boardMemory: last.boardMemory ?? EMPTY_BOARD,
           cash: last.cash,
