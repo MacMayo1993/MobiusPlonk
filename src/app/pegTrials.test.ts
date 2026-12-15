@@ -149,3 +149,15 @@ it('restores socket totals through the browser storage reader and accepts earlie
     vi.unstubAllGlobals();
   }
 });
+
+it('recommends sockets that protect a forecast hazard without changing the live board', () => {
+  const initial = stock();
+  const run = { ...initial, workshop: { ...initial.workshop!, nextRound: 10 } };
+  const before = encodeRun(run);
+  for (const id of ['skeletonKeyPeg', 'gyroscopePeg', 'fastPassPeg'] as const) {
+    const trial = pegTrial(cab, run, { id, price: 5 })!;
+    expect(trial.sorted[0]!.protects.length, id).toBeGreaterThan(0);
+    expect(trial.sorted.some((o) => !o.protects.length)).toBe(true);
+  }
+  expect(encodeRun(run)).toEqual(before);
+});

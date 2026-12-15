@@ -105,6 +105,17 @@ function personal(chips: number): PartBehaviour {
   };
 }
 
+/** The first rescue bonus is awarded by the simulation, never by copies or pulses. */
+function guardPeg({ chips, multMilli }: { chips: number; multMilli: number }): PartBehaviour {
+  return {
+    ...personal(chips),
+    onContact(ctx) {
+      ctx.addChips(chips);
+      ctx.addMult(multMilli);
+    },
+  };
+}
+
 function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, PartBehaviour> {
   const { mint, furnace, seamMagnet, parityAmplifier, splitterPrism, brassBumper } = parts;
   const { chiralBumper, inverterGate, oneSidedPeg, chainBell, ledgerPeg, scalingCore } = parts;
@@ -714,6 +725,10 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     },
     // These effects change real disc accounts on direct hits. Pulses and proofs
     // only collect the base payment. The extra interaction cannot be copied.
+    aegisPeg: guardPeg(parts.aegisPeg.params),
+    fastPassPeg: guardPeg(parts.fastPassPeg.params),
+    skeletonKeyPeg: guardPeg(parts.skeletonKeyPeg.params),
+    gyroscopePeg: guardPeg(parts.gyroscopePeg.params),
     inheritancePeg: personal(parts.inheritancePeg.params.chips),
     equalizerPeg: personal(parts.equalizerPeg.params.chips),
     vampirePeg: personal(parts.vampirePeg.params.chips),

@@ -33,15 +33,41 @@ export interface AimBar {
   recoil(): void;
   setZone(zone: MeterZoneKind | null): void;
   /** Guide coordinates projected from the cabinet into viewport CSS pixels. */
-  positionGuide(left: number, right: number, x: number, bottom: number): void;
+  positionGuide(guide: AimGuide): void;
+}
+
+interface AimGuide {
+  left: number;
+  right: number;
+  at: number;
+  x: number;
+  y: number;
+  binX: number;
+  binY: number;
+}
+
+/** The marker uses the same thousandths as the crit/void zones, even when the
+ * perspective projection is asymmetric. The light joins it to the actual lane. */
+export function guideLayout(guide: AimGuide, origin: number, midY: number, width: number) {
+  const { left, right, at, x, y, binX, binY } = guide;
+  const zoneWidth = Math.min(right - left, width);
+  const zoneLeft = Math.max(0, Math.min(left - origin, width - zoneWidth));
+  const markerX = zoneLeft + (at / AIM.span) * zoneWidth;
+  const startX = origin + markerX;
+  const length = Math.max(0, binY - midY);
+  // Panning a zoomed board can put the launch point behind the HUD. Join the
+  // first visible section of that lane, avoiding a horizontal line across the bar.
+  const lead = Math.min(length, Math.max(22, y - midY));
+  const along = binY > y ? (midY + lead - y) / (binY - y) : 0;
+  const joinX = x + along * (binX - x);
+  return { zoneLeft, zoneWidth, markerX, lead, length, offset: joinX - startX, end: binX - startX };
 }
 
 const ZONE_TEXT: Record<MeterZoneKind, string> = { crit: '', red: '−', void: '' };
 
 /**
- * The bottom bar while aiming: the chute keys (the Mint) or the drop meter (a Contract), and
- * the Drop / Skip button. The meter is a copy of the one on the board, for reading at thumb
- * height; the Drop button takes the colour of the zone under the marker.
+ * Chute keys in the Mint, or a moving Drop / Skip button under the Contract HUD.
+ * The button takes the colour of the zone under the marker.
  */
 export function mountAimBar(
   handlers: AimHandlers,
@@ -116,7 +142,14 @@ export function mountAimBar(
     trim.setAttribute('aria-hidden', 'true');
     marker.append(trim);
   }
-  run.append(marker);
+  const lead = el('span', 'meter-beam');
+  const lane = el('span', 'meter-beam');
+  run.append(lead, lane, marker);
+  function beam(node: HTMLElement, x: number, y: number, dx: number, height: number) {
+    node.style.height = height + 'px';
+    // Horizontal shear keeps each end flush, including the join below the HUD.
+    node.style.transform = `matrix(1,0,${height ? dx / height : 0},1,${x},${y})`;
+  }
 
   // Option 4 Euclid Collider Arc + dual top-sine / bottom-cosine outward waves + torus wrap bolts.
   const colliderHalo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -269,27 +302,22 @@ export function mountAimBar(
         { duration: 205, easing: 'ease-out' },
       );
     },
-    positionGuide(left, right, x, bottom) {
+    positionGuide(guide) {
       const parentRect = element.getBoundingClientRect();
-      const spanPx = Math.max(120, right - left);
-      meter.style.setProperty('--launch-width', spanPx + 'px');
-      meter.style.setProperty('--launch-left', left - parentRect.left + 'px');
+      meter.style.setProperty('--launch-width', Math.max(120, guide.right - guide.left) + 'px');
+      meter.style.setProperty('--launch-left', guide.left - parentRect.left + 'px');
       const rect = meter.getBoundingClientRect();
-      const origin = rect.left + meter.clientLeft;
-      // The fullscreen HUD owns the track width. Keep the zones over their launch lanes when
-      // they fit. At higher zoom, map the full sweep into the track and point the beam at x.
-      const trackWidth = meter.clientWidth;
-      const zoneWidth = Math.min(spanPx, trackWidth);
-      const zoneLeft = Math.max(0, Math.min(left - origin, trackWidth - zoneWidth));
-      zones.style.left = zoneLeft + 'px';
-      zones.style.width = zoneWidth + 'px';
-      const markerX = zoneLeft + ((x - left) / spanPx) * zoneWidth;
-      run.style.transform = `translateX(${markerX}px)`;
-      run.style.setProperty('--guide-offset', x - origin - markerX + 'px');
-      run.style.setProperty(
-        '--guide-length',
-        `${Math.max(0, bottom - rect.top - rect.height / 2)}px`,
+      const g = guideLayout(
+        guide,
+        rect.left + meter.clientLeft,
+        rect.top + rect.height / 2,
+        meter.clientWidth,
       );
+      zones.style.left = g.zoneLeft + 'px';
+      zones.style.width = g.zoneWidth + 'px';
+      run.style.transform = `translateX(${g.markerX}px)`;
+      beam(lead, 0, 0, g.offset, g.lead);
+      beam(lane, g.offset, g.lead, g.end - g.offset, g.length - g.lead);
     },
     setZone(next) {
       if (next === zone) return;

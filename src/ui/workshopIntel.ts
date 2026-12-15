@@ -1,6 +1,7 @@
 import {
   buildPegs,
   encounter,
+  HAZARDS,
   itemRarity,
   overkill,
   PAIR_RULES,
@@ -266,7 +267,9 @@ export function comparePegs(
       className: 'leaf-dialog',
     });
     panel.append(
-      note('Teal makes a pair. Amber replaces a part. Each row starts at the left rail.'),
+      note(
+        'Teal links a pair or guards a hazard. Amber replaces a part. Count from the left rail.',
+      ),
     );
     const grid = el('div', 'intel-grid');
     for (const [row, def] of cab.rows.entries()) {
@@ -287,14 +290,16 @@ export function comparePegs(
             [
               target.label,
               ...target.occupied.map((id) => 'Replaces ' + PARTS[id].name),
+              ...target.protects.map((h) => 'Guards ' + HAZARDS[h].name),
               ...target.partners.map((p) => PAIR_RULES[p.effect].name),
             ].join(' · '),
           );
-          cell.className = target.partners.length
-            ? 'makes-pair'
-            : target.occupied.length
-              ? 'replaces'
-              : '';
+          cell.className =
+            target.partners.length || target.protects.length
+              ? 'makes-pair'
+              : target.occupied.length
+                ? 'replaces'
+                : '';
           cell.setAttribute('aria-pressed', String(target === selected[index]));
         }
         line.append(cell);
@@ -323,6 +328,8 @@ export function comparePegs(
           ? 'Replaces ' + [...new Set(o.occupied)].map((id) => PARTS[id].name).join(' + ')
           : 'Empty socket',
       );
+      for (const hazard of o.protects)
+        info.append(el('strong', 'intel-link', 'Guards ' + HAZARDS[hazard].name));
       const pair = o.partners[0];
       if (pair) info.append(el('strong', 'intel-link', PAIR_RULES[pair.effect].name));
       slots[i]!.replaceChildren(change, output, info, use);

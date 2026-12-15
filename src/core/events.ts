@@ -15,6 +15,7 @@ import type { CARD_BONUSES } from './content/upgrades.ts';
  */
 
 import type { Side } from './cabinet.ts';
+import type { GuardPeg } from './content/hazards.ts';
 import type { HazardId } from './content/hazards.ts';
 import type { PartId } from './content/parts.ts';
 import type { RelicId } from './content/relics.ts';
@@ -70,6 +71,17 @@ export interface Scored {
 }
 
 export type LedgerEvent =
+  | {
+      /** A real penalty was prevented. The transfer at landing carries the actual score. */
+      readonly kind: 'guard';
+      readonly tick: number;
+      readonly discId: number;
+      readonly pegId: number;
+      readonly part: GuardPeg;
+      readonly hazardId: number;
+      readonly hazard: HazardId;
+      readonly bonusMilli: number;
+    }
   | {
       readonly kind: 'bandBounce';
       readonly synergy?: 'slingshot';
@@ -154,6 +166,9 @@ export type LedgerEvent =
       readonly pegId: number;
       readonly part: PartId | null;
       readonly hazard?: HazardId;
+      /** The guard or reversal can be recorded separately from the physical hit. */
+      readonly guarded?: true;
+      readonly reversed?: true;
       readonly face: Face;
       readonly passed: boolean;
       readonly pegMemory?: number;
@@ -199,6 +214,7 @@ export type LedgerEvent =
   | {
       readonly kind: 'eject';
       readonly protectedByQuotient?: true;
+      readonly protectedByTurnabout?: true;
       readonly tick: number;
       readonly discId: number;
       readonly pegId: number;

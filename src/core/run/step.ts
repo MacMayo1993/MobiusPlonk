@@ -191,7 +191,7 @@ function enterWorkshop(state: RunState): RunState {
       ...(prizes.upgrade && { prizes }),
       purchases: 0,
       pay,
-      draft: draftOffers(state.seed, nextRound, state.placements, 0),
+      draft: draftOffers(state.seed, nextRound, state.placements, 0, cabinetOf(state)),
       draftTaken: false,
       shopOffers: offers,
       shopRelics: stock.relics,
@@ -1307,7 +1307,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
       const offers = shopOffers(state.seed, workshop.nextRound, rerolls, state.relics, state);
       const draft = workshop.draftTaken
         ? workshop.draft
-        : draftOffers(state.seed, workshop.nextRound, state.placements, rerolls);
+        : draftOffers(state.seed, workshop.nextRound, state.placements, rerolls, cabinetOf(state));
       return {
         state: {
           ...state,

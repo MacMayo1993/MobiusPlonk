@@ -58,7 +58,16 @@ export function createHouse(
     value: number,
     action: Cue['action'],
   ) => void,
+  protection?: {
+    covers(id: number): boolean;
+    save(disc: number, id: number): void;
+  },
 ) {
+  function saved(disc: number, id: number) {
+    if (!protection?.covers(id)) return false;
+    protection.save(disc, id);
+    return true;
+  }
   const stacks = { ...previous };
   const uses = new Map<number, number>();
   const visitors = new Map<number, Set<number>>();
@@ -70,18 +79,22 @@ export function createHouse(
       const before = stacks[id] ?? 0;
       const blocked = before > HAZARDS.toll.params.notches;
       stacks[id] = blocked ? 1 : before + 1;
+      if (blocked && saved(disc, id)) {
+        emit(disc, id, id, 'toll', 0, 'release');
+        return false;
+      }
       emit(disc, id, id, 'toll', stacks[id] - 1, blocked ? 'block' : 'load');
       return blocked;
     },
     // Inspect pulse candidates without spending their first Wet Ink activation.
     spentInk(peg: number) {
-      return uses.get(peg) === 0;
+      return uses.get(peg) === 0 && !protection?.covers(layout.ink.get(peg)!);
     },
     wet(peg: number, disc: number) {
       const id = layout.ink.get(peg);
       if (id === undefined) return false;
       const left = uses.get(peg) ?? HAZARDS.wetInk.params.uses;
-      if (left === 0) return true;
+      if (left === 0) return !saved(disc, id);
       uses.set(peg, left - 1);
       emit(disc, id, peg, 'wetInk', left - 1, 'load');
       return false;
@@ -91,6 +104,7 @@ export function createHouse(
       if (id === undefined) return true;
       const before = stacks[id] ?? 0;
       if (before >= HAZARDS.shutter.params.slats) {
+        if (saved(disc, id)) return true;
         emit(disc, id, slab, 'shutter', before, 'block');
         return false;
       }
@@ -111,6 +125,10 @@ export function createHouse(
       const next = (stacks[id] ?? 0) + side;
       const tip = Math.abs(next) >= HAZARDS.counterweight.params.weights;
       stacks[id] = tip ? 0 : next;
+      if (tip && saved(disc, id)) {
+        emit(disc, id, peg.id, 'counterweight', 0, 'release');
+        return 0;
+      }
       emit(disc, id, peg.id, 'counterweight', stacks[id], tip ? 'tip' : 'load');
       return tip ? -side * HAZARDS.counterweight.params.kickSpeed : 0;
     },
@@ -123,6 +141,10 @@ export function createHouse(
       if (seen.has(disc)) return false;
       seen.add(disc);
       const count = seen.size % HAZARDS.crowdGate.params.visitors;
+      if (count === 0 && saved(disc, peg)) {
+        emit(disc, peg, peg, 'crowdGate', 0, 'load');
+        return false;
+      }
       emit(disc, peg, peg, 'crowdGate', count, count ? 'load' : 'hold');
       return count === 0;
     },

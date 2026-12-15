@@ -13,6 +13,7 @@ import {
   type Cabinet,
   type Peg,
 } from '../cabinet.ts';
+import { HAZARD_COUNTER, type HazardId } from '../content/hazards.ts';
 import { EVOLUTION } from '../content/parts.ts';
 import { PLONK_RANK } from '../content/upgrades.ts';
 import { RESOLUTION } from '../content/rules.ts';
@@ -61,6 +62,28 @@ export function neighbourTable(cabinet: Cabinet): readonly (readonly Peg[])[] {
 /** Pegs a Chain Bell, Furnace, Keystone or Quotient Peg on `pegId` counts as beside it. */
 export function neighbourSockets(cabinet: Cabinet, pegId: number): readonly Peg[] {
   return neighbourTable(cabinet)[pegId] ?? [];
+}
+
+/** Resolve one source per post. A higher rank wins, then the lower socket number. */
+export function hazardGuards(
+  cabinet: Cabinet,
+  placements: ReadonlyMap<number, PartId>,
+  hazards: ReadonlyMap<number, HazardId>,
+  ranks?: ReadonlyMap<number, number>,
+) {
+  const guards = new Map<number, number>();
+  for (const [id, hazard] of hazards) {
+    const part = HAZARD_COUNTER[hazard];
+    if (part === 'aegisPeg' || placements.has(id)) continue;
+    let source: number | undefined;
+    for (const p of neighbourSockets(cabinet, id)) {
+      if (placements.get(p.id) !== part) continue;
+      if (source === undefined || (ranks?.get(p.id) ?? 0) > (ranks?.get(source) ?? 0))
+        source = p.id;
+    }
+    if (source !== undefined) guards.set(id, source);
+  }
+  return guards;
 }
 
 /**
@@ -218,6 +241,9 @@ export function placementPreview(
     case 'springCup':
     case 'chainBell':
     case 'furnace':
+    case 'fastPassPeg':
+    case 'skeletonKeyPeg':
+    case 'gyroscopePeg':
     case 'quotientPeg':
       return { links: near('neighbour') };
     case 'crucible':

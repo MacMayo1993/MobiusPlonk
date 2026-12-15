@@ -412,6 +412,7 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'eject': {
+        if (event.protectedByTurnabout) break;
         if (event.protectedByQuotient) {
           if (!calm)
             popups.word(view.pegPosition(event.pegId).clone(), 'Rift shielded', 'popup-cross');
@@ -475,7 +476,10 @@ export function createDirector(options: DirectorOptions): Director {
         const stamp =
           split && (split.reward.ops.length || split.reward.cash) ? event.stamp : undefined;
         if (stamp) view.strikeStamp(event.pegId);
-        const signal = event.quotientLinks && event.hazard === 'rift' ? 'refund' : pegSignal(event);
+        const signal =
+          event.guarded || event.reversed || (event.quotientLinks && event.hazard === 'rift')
+            ? 'refund'
+            : pegSignal(event);
         const special = event.part !== 'blackHole' && !event.passed ? event.part : null;
         let hitColour = FACE_GLOW[event.face];
         if (event.hazard) hitColour = HAZARD_COLORS[event.hazard];
@@ -697,6 +701,17 @@ export function createDirector(options: DirectorOptions): Director {
             particles.ring(pos, zAxis, event.relic === 'railJet' ? 0xbd83ff : 0x5df9ff, 0.25);
           break;
         }
+        if (event.relic === 'turnabout' && event.targetPeg !== undefined) {
+          view.flashPeg(event.targetPeg, 1.5, 0x55dec3, undefined, 'refund');
+          if (!calm)
+            popups.word(
+              view.pegPosition(event.targetPeg).clone().setZ(DISC_Z),
+              'Turnabout',
+              'popup-part',
+              '#55dec3',
+            );
+          break;
+        }
         if (event.webPeg !== undefined) {
           options.vitrine.fireMiroPeg(event.webPeg, prefs.reducedMotion);
           popups.score(view.pegPosition(event.webPeg).clone().setZ(0.2), event.ops, event.cash);
@@ -893,6 +908,23 @@ export function createDirector(options: DirectorOptions): Director {
           takes,
         );
         rig.shake(0.25);
+        break;
+      }
+      case 'guard': {
+        const color = PART_COLORS[event.part];
+        const at = view.pegPosition(event.hazardId).clone().setZ(DISC_Z);
+        view.flashPeg(event.pegId, 1.35, color, undefined, 'refund');
+        view.flashPeg(event.hazardId, 1.45, color, undefined, 'refund');
+        if (!calm && event.bonusMilli) {
+          if (!prefs.reducedMotion)
+            particles.streak(view.pegPosition(event.pegId).clone().setZ(DISC_Z), at, color, 10);
+          popups.word(
+            at,
+            PARTS[event.part].name + ' +' + event.bonusMilli / 10 + '%',
+            'popup-part',
+            hex(color),
+          );
+        }
         break;
       }
       case 'house': {

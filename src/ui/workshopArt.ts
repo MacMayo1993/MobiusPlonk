@@ -65,6 +65,10 @@ export const PART_JEWELS: Readonly<Record<PartId, string>> = {
   tollPeg: '#8f9956',
   twoFacedPeg: '#a270a0',
   wormholePair: '#3c3d7a',
+  aegisPeg: '#39c4ad',
+  fastPassPeg: '#f8983e',
+  skeletonKeyPeg: '#e2b839',
+  gyroscopePeg: '#9c94ff',
   quotientPeg: '#65ba8d',
   jackpotPeg: '#5d90d2',
   shadowPeg: '#3a3a48',
@@ -675,6 +679,29 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
     disc(8, 43, 0, 4) +
     disc(40, 43, 0, 4),
 
+  aegisPeg: () =>
+    `<path d="M24 4L42 10Q42 34 24 44Q6 34 6 10Z" fill="#bce4d5" stroke="${INK}" stroke-width="2.6"/>` +
+    part('aegisPeg', 24, 19, 8) +
+    straight(18, 30, 22, 34, INK, 2.5) +
+    straight(22, 34, 31, 26, INK, 2.5),
+  fastPassPeg: () =>
+    `<path d="M4 10H44V19a5 5 0 0 0 0 10V38H4V29a5 5 0 0 0 0-10Z" fill="#ffd395" stroke="${INK}" stroke-width="2.5"/>` +
+    part('fastPassPeg', 15, 24, 6) +
+    `<path d="M24 17l6 7-6 7M31 17l6 7-6 7" fill="none" stroke="${INK}" stroke-width="3"/>`,
+  skeletonKeyPeg: () =>
+    straight(16, 16, 41, 41, INK, 6) +
+    straight(29, 29, 21, 37, INK, 4) +
+    straight(37, 37, 31, 43, INK, 4) +
+    part('skeletonKeyPeg', 15, 15, 10),
+  gyroscopePeg: () =>
+    straight(18, 3, 30, 45, INK, 3) +
+    `<ellipse cx="24" cy="24" rx="21" ry="10" transform="rotate(-17 24 24)" fill="none" stroke="${COBALT}" stroke-width="3"/>` +
+    part('gyroscopePeg', 24, 24, 7),
+  turnabout: () =>
+    turnArrow(24, 24, 18, 205, 355, COBALT) +
+    turnArrow(24, 24, 18, 25, 175, VERMILION) +
+    label(14, 30, '−', VERMILION, 17) +
+    label(33, 30, '+', COBALT, 19),
   quotientPeg: () =>
     part('quotientPeg', 12, 24) +
     peg(36, 24, 6.4, '#a4613f') +

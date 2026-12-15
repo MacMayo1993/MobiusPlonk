@@ -3,6 +3,8 @@
  * fight back. They go when the round ends. Data only; behaviour is in rules/hazards.ts.
  */
 
+import type { PartId } from './parts.ts';
+
 export interface HazardDef {
   readonly name: string;
   /** One sentence for the round banner, the codex and the accessible socket list. */
@@ -74,6 +76,23 @@ export const HAZARDS = {
 } as const satisfies Record<string, HazardDef>;
 
 export type HazardId = keyof typeof HAZARDS;
+
+/** Aegis travels with the PLONK. The other three guard neighboring hazard posts. */
+export const HAZARD_COUNTER = {
+  rustPeg: 'aegisPeg',
+  leechPeg: 'aegisPeg',
+  toll: 'fastPassPeg',
+  crowdGate: 'fastPassPeg',
+  wetInk: 'skeletonKeyPeg',
+  shutter: 'skeletonKeyPeg',
+  counterweight: 'gyroscopePeg',
+  rift: 'gyroscopePeg',
+} as const satisfies Record<HazardId, PartId>;
+export type GuardPeg = (typeof HAZARD_COUNTER)[HazardId];
+const guardPegs: ReadonlySet<string> = new Set(Object.values(HAZARD_COUNTER));
+export function isGuardPeg(part: string): part is GuardPeg {
+  return guardPegs.has(part);
+}
 
 export const HAZARD_IDS = Object.keys(HAZARDS) as HazardId[];
 

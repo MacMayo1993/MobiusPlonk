@@ -233,7 +233,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       plate: 'Plate V',
       image: '05-special-plonks.jpg',
       caption:
-        'Keep three special PLONKs in your rack. Tap Rack beside the drop bar to choose one.',
+        'Keep three special PLONKs in your rack. Tap Rack beside the zoom controls to choose one.',
       heading: `Special PLONKS (${DISC_IDS.length})`,
       text: 'Choose a special for the lead chip or use Standard to save it. Each copy lasts one drop. Upgrades last the Contract and apply to every copy of that design.',
       actionLabel: 'Aim the first hit',
@@ -405,14 +405,14 @@ export function buildTutorialPages(): readonly BookPage[] {
       image: '13-hazards-boss.jpg',
       caption: 'House hazards live: click any hazard pill to watch how it strikes the cabinet.',
       heading: [bookInk('red', 'Hazards'), ' & Boss Rounds'],
-      text: 'Scout marked sockets with See board in the Workshop. Installing a part on a marked socket moves the hazard to a nearby opening. Check the boss rule before levels 5 and 10.',
+      text: 'See board reveals the next hazards. Tap one to find its counter. Install on it to move it, or beside it to protect the route. Turnabout reverses all eight hazard types.',
       actionLabel: 'Hard Closing',
       action: `In Hard Closing mode, meet the final quota and light ${HARD_CLOSING_COLUMNS} different columns. Top and bottom landings in the same column count once.`,
       chips: [
         { id: 'quotientPeg', kind: 'part', note: 'Flips hazards' },
         { id: 'groundingStrap', kind: 'relic', note: 'Cleanses Rift' },
-        { id: 'shadowPeg', kind: 'part', note: 'Dark → ×2' },
-        { id: 'debtCollector', kind: 'part', note: 'Grows on loss' },
+        { id: 'turnabout', kind: 'relic', note: 'Reverses all eight' },
+        { id: 'aegisPeg', kind: 'part', note: 'Carry a shield' },
       ],
       picker: {
         label: `Watch any Hazard (${HAZARD_IDS.length})`,

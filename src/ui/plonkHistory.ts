@@ -99,13 +99,19 @@ export function hitChange(stop: Stop, prior: Stop) {
     changes.push('×' + mult(stop.factorMilli) + ' mult');
   else if (factor) changes.push((factor > 0 ? '+' : '−') + mult(Math.abs(factor)) + ' mult');
   if (stop.cash) changes.push((stop.cash > 0 ? '+' : '−') + '$' + score(Math.abs(stop.cash)));
+  if (stop.guard)
+    changes.push(
+      stop.guard.bonusMilli ? '+' + stop.guard.bonusMilli / 10 + '% at landing' : 'Blocked',
+    );
+  if (stop.reversed && !changes.length) changes.push('Reversed');
   if (stop.hazard === 'rift' && stop.quotientLinks) changes.push('Corruption blocked');
   return changes.join(' · ') || 'No score change';
 }
 
 const protectedMark =
   '<path d="M0 -20L20 0 0 20 -20 0Z" fill="#08755a" stroke="#044e3e" stroke-width="2"/><path d="M-10 0H10M0 -10V10" stroke="#fff4d4" stroke-width="5"/>';
-function hitMark(stop: Pick<Stop, 'part' | 'hazard'>) {
+function hitMark(stop: Pick<Stop, 'part' | 'hazard' | 'reversed'>) {
+  if (stop.reversed) return protectedMark;
   if (stop.hazard)
     return '<path d="M0 -19L19 0 0 19 -19 0Z" fill="#a23421" stroke="#571e18" stroke-width="2"/><path d="M-10 0H10" stroke="#fff4d4" stroke-width="5"/>';
   if (stop.part)
@@ -115,6 +121,8 @@ function hitMark(stop: Pick<Stop, 'part' | 'hazard'>) {
     );
   return circle(0, 0, 10, 'fill="#edb347" stroke="#825327" stroke-width="2.5"');
 }
+
+const protections = (stop?: Stop) => (stop?.guard ? [stop.guard] : (stop?.quotientLinks ?? []));
 
 // Build the board once per selection. During playback only the live stroke, the
 // chip and newly passed pegs change. A seek backwards also unlights later hits.
@@ -126,8 +134,8 @@ function animateJourney(figure: HTMLElement, cab: Cabinet, j: Journey, paper: st
   const marks: string[] = [];
   const firstHits: number[] = [];
   j.stops.forEach((stop, i) => {
-    // An adjacent Quotient can intervene without the PLONK ever touching it.
-    for (const { source, target } of stop.quotientLinks ?? []) {
+    // A guard can intervene without a contact at the source.
+    for (const { source, target } of protections(stop)) {
       if (links.has(target)) continue;
       const from = pegs[source]!,
         to = pegs[target]!;
@@ -135,7 +143,7 @@ function animateJourney(figure: HTMLElement, cab: Cabinet, j: Journey, paper: st
       firstHits.push(i);
       marks.push(`<g class="route-protection" visibility="hidden">
         <path d="M${from.x} ${from.y}L${to.x} ${to.y}" stroke="#08755a" stroke-width="6" stroke-dasharray="9 4"/>
-        <g transform="translate(${from.x} ${from.y})">${hitMark({ part: 'quotientPeg' })}</g>
+        <g transform="translate(${from.x} ${from.y})">${hitMark({ part: stop.guard?.part ?? 'quotientPeg' })}</g>
         <g transform="translate(${to.x} ${to.y})">${protectedMark}</g>
       </g>`);
     }
@@ -196,9 +204,9 @@ function animateJourney(figure: HTMLElement, cab: Cabinet, j: Journey, paper: st
     const head = size ? trace.getPointAtLength(distance) : { x, y };
     chip.setAttribute('transform', `translate(${head.x} ${head.y})`);
     if (previous !== stop) {
-      for (const link of j.stops[previous]?.quotientLinks ?? [])
+      for (const link of protections(j.stops[previous]))
         pins[links.get(link.target)!]!.classList.remove('active');
-      for (const link of j.stops[stop]!.quotientLinks ?? [])
+      for (const link of protections(j.stops[stop]))
         pins[links.get(link.target)!]!.classList.add('active');
       while (lit < firstHits.length && firstHits[lit]! <= stop)
         pins[lit++]!.setAttribute('visibility', 'visible');
@@ -313,7 +321,7 @@ export function openHistory(
     row.dataset.tone =
       delta < 0
         ? 'loss'
-        : stop.quotientLinks
+        : stop.quotientLinks || stop.guard || stop.reversed
           ? 'protected'
           : stop.hazard
             ? 'hazard'

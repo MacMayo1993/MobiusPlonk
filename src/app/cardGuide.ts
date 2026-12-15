@@ -15,6 +15,8 @@ import {
   meterX,
   PLONK_RANK,
   planHazards,
+  turnaboutRate,
+  neighbourSockets,
   unshieldedRift,
   roundInfo,
   type Cabinet,
@@ -340,9 +342,35 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
             ' units. Inner marks show the original window.'
         : 'No gold zone this drop.';
     }
+    case 'turnabout': {
+      const types = new Set(hazards().map((h) => h.hazard)).size;
+      const rate = turnaboutRate(run.relicRanks?.turnabout) / 10;
+      return types
+        ? types +
+            ' hazard types · +' +
+            rate +
+            '% each at landing. Aim for a different one after each reversal. Skips negative launches.'
+        : 'No hazards this level. Reversals begin when the first hazard appears.';
+    }
     case 'groundingStrap': {
       const planned = hazards();
-      const rift = unshieldedRift(cab, run.placements, planned);
+      const taken = encounter(run, cab).taken;
+      const installed = run.placements.filter(
+        (p) => !taken.includes(p.pegId) && p.pegId !== run.exhibits?.pawn,
+      );
+      const rift = unshieldedRift(cab, installed, planned);
+      if (rift && relics.includes('turnabout'))
+        return 'Turnabout keeps the Rift clean. The Strap saves its charge.';
+      if (
+        planned.some(
+          (h) =>
+            h.hazard === 'rift' &&
+            neighbourSockets(cab, h.pegId).some((p) =>
+              installed.some((x) => x.pegId === p.id && x.part === 'gyroscopePeg'),
+            ),
+        )
+      )
+        return 'Gyroscope stops the dive. The Strap saves its charge.';
       if (!rift && planned.some((h) => h.hazard === 'rift'))
         return 'Quotient Peg shields the Rift. The Strap saves its charge.';
       if (run.workshop)

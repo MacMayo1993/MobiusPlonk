@@ -132,6 +132,7 @@ function sample(cab: Cabinet, state: RunState, pegs: readonly Peg[], aim: number
       if (
         (['polarityPolish', 'skippingStone'].includes(id) && plain) ||
         (id === 'lodestone' && installed.has(p.id)) ||
+        (id === 'turnabout' && hazards.has(p.id)) ||
         (id === 'groundingStrap' && hazards.get(p.id) === 'rift') ||
         (id === 'wishbone' && p.row === Math.floor(cab.rows.length / 2)) ||
         (['rowLedger', 'columnLedger'].includes(id) && !hazards.has(p.id))

@@ -84,6 +84,10 @@ const ICON_ORDER: readonly PegIconId[] = [
   'tollPeg',
   'twoFacedPeg',
   'wormholePair',
+  'aegisPeg',
+  'fastPassPeg',
+  'skeletonKeyPeg',
+  'gyroscopePeg',
   'quotientPeg',
   'jackpotPeg',
   'shadowPeg',
@@ -950,6 +954,38 @@ const DRAWERS: Record<PegIconId, DrawFn> = {
       c.stroke();
       arrowHead(c, 22, 12, Math.PI / 2, 11);
     });
+  },
+  aegisPeg: (c) => {
+    c.beginPath();
+    c.moveTo(0, -31);
+    c.lineTo(27, -21);
+    c.quadraticCurveTo(26, 18, 0, 32);
+    c.quadraticCurveTo(-26, 18, -27, -21);
+    c.closePath();
+    c.stroke();
+    tint(c, INK.move, () => {
+      line(c, -12, -3, -3, 7);
+      line(c, -3, 7, 13, -12);
+    });
+  },
+  fastPassPeg: (c) => {
+    for (const x of [-23, 1]) {
+      line(c, x, -21, x + 20, 0);
+      line(c, x + 20, 0, x, 21);
+    }
+  },
+  skeletonKeyPeg: (c) => {
+    ring(c, -13, -13, 14);
+    line(c, -3, -3, 25, 25);
+    line(c, 13, 13, 3, 23);
+    line(c, 23, 23, 16, 30);
+  },
+  gyroscopePeg: (c) => {
+    line(c, -9, -29, 9, 29);
+    c.beginPath();
+    c.ellipse(0, 0, 30, 13, -0.31, 0, 2 * Math.PI);
+    c.stroke();
+    tint(c, INK.copy, () => dot(c, 0, 0, 8));
   },
   quotientPeg: (c) => {
     // A shield bearing a ÷.

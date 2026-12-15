@@ -14,7 +14,9 @@ export function unshieldedRift(
     (h) =>
       h.hazard === 'rift' &&
       !neighbourSockets(cabinet, h.pegId).some((peg) =>
-        placements.some((p) => p.pegId === peg.id && p.part === 'quotientPeg'),
+        placements.some(
+          (p) => p.pegId === peg.id && (p.part === 'quotientPeg' || p.part === 'gyroscopePeg'),
+        ),
       ),
   );
 }

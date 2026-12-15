@@ -71,6 +71,7 @@ const busy: Omit<DropInput, 'seed' | 'x'> = {
         'railJet',
         'redshift',
         'skippingStone',
+        'turnabout',
         'wishbone',
       ].includes(id),
   ),
