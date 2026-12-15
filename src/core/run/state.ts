@@ -11,6 +11,7 @@ import { BOSS_IDS, BOSS_PLAN, BOSSES, type BossDef, type BossId } from '../conte
 import {
   ECONOMY,
   nextEndlessQuota,
+  levelQuota,
   ROUNDS,
   STAGES,
   type Stage,
@@ -18,6 +19,7 @@ import {
 } from '../content/contract.ts';
 import type { DiscId } from '../content/discs.ts';
 import type { HazardId } from '../content/hazards.ts';
+import type { Prizes } from './overkill.ts';
 import type { PaidPackKind } from '../content/packs.ts';
 import type { PartId } from '../content/parts.ts';
 import { RELICS, type CardStamps, type RelicId } from '../content/relics.ts';
@@ -62,7 +64,7 @@ export type ShopOffer =
  */
 export type Pending =
   | {
-      readonly source: 'draft' | 'shop';
+      readonly source: 'draft' | 'shop' | 'prize';
       readonly part: PartId;
       readonly price: number;
       readonly stamp?: StampId;
@@ -88,6 +90,7 @@ export type WorkshopPacks = Partial<Record<PaidPackKind, OpenedPack>>;
 
 /** What undo restores: everything a workshop action can change. */
 export interface WorkshopSnapshot {
+  readonly prizes?: Prizes;
   readonly exhibits?: ExhibitState;
   readonly discRank?: number;
   readonly discRack?: readonly DiscId[];
@@ -111,6 +114,7 @@ export interface WorkshopSnapshot {
 }
 
 export interface Workshop {
+  readonly prizes?: Prizes;
   readonly purchases?: number;
   /** The round this workshop leads into. */
   readonly nextRound: number;
@@ -133,6 +137,7 @@ export interface Workshop {
 }
 
 export interface RunStats {
+  readonly overkillSeals?: number;
   readonly drops: number;
   readonly bestDrop: number;
   readonly totalScore: number;
@@ -287,8 +292,7 @@ export function roundInfo(round: number, seed: number): RoundInfo {
     };
   } else {
     const depth = round - ROUNDS.length;
-    let quota = ROUNDS[ROUNDS.length - 1]!.quota;
-    for (let i = 0; i < depth; i++) quota = nextEndlessQuota(quota);
+    const quota = levelQuota(round);
     info = {
       number: round,
       name: `Endless ${depth}`,

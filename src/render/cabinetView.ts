@@ -15,6 +15,8 @@ import {
   chuteX,
   jackpotBin,
   isPairedPart,
+  pegPairs,
+  PAIR_RULES,
   FACING_VECTORS,
   HAZARDS,
   meterX,
@@ -108,7 +110,11 @@ export interface CabinetView {
   setIdleFinish(finish: ChipFinish | undefined): void;
   setPhased(ids: readonly number[]): void;
   exhaustBand(id: number): void;
-  setPlacements(placements: ReadonlyMap<number, PartId>, ranks?: ReadonlyMap<number, number>): void;
+  setPlacements(
+    placements: ReadonlyMap<number, PartId>,
+    ranks?: ReadonlyMap<number, number>,
+    taken?: readonly number[],
+  ): void;
   /** Which way each Vane Magnet points (missing: its default, the nearer rail). */
   setFacing(facing: ReadonlyMap<number, Facing>): void;
   /** The hazards the house planted this round. */
@@ -1716,9 +1722,23 @@ export function createCabinetView(
     }
   };
   const bandBars = new Map<number, THREE.Mesh>();
+  let takenSockets: readonly number[] = [];
   const refreshPairs = () => {
     clearGroup(pairThreads);
     bandBars.clear();
+    const layout = new Map<number, PartId>();
+    parts.forEach((part, id) => {
+      if (part && !takenSockets.includes(id)) layout.set(id, part);
+    });
+    for (const { a, b, effect } of pegPairs(cabinet, layout)) {
+      const tone = PAIR_RULES[effect].color;
+      const line = makeLinkBar(a, b, tone, 0.83, 0.067);
+      line.scale.y = 1.35;
+      const jewel = makeLinkBar(a, b, tone, 1, 0.07);
+      jewel.rotation.z += Math.PI / 4;
+      jewel.scale.set(0.074, 3.35, 1);
+      pairThreads.add(line, jewel);
+    }
     for (const peg of pegs) {
       const part = parts[peg.id];
       if (!part || !isPairedPart(part)) continue;
@@ -1929,7 +1949,8 @@ export function createCabinetView(
       for (const n of changed) placePeg(n);
       refreshPegs();
     },
-    setPlacements(placements, ranks = new Map()) {
+    setPlacements(placements, ranks = new Map(), taken = []) {
+      takenSockets = taken;
       springs.clear();
       badgeRanks = ranks;
       charge.fill(0);

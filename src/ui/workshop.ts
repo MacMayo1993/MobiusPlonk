@@ -88,6 +88,7 @@ export interface OpenPackModel {
 }
 
 export interface WorkshopModel {
+  readonly prizes: number;
   readonly packs: readonly PackModel[];
   readonly openPack: OpenPackModel | null;
   readonly ownedCards: number;
@@ -109,6 +110,10 @@ export interface WorkshopModel {
 }
 
 export interface WorkshopHandlers {
+  onPrizes(): void;
+  onStats(): void;
+  onCompare(card: CardModel, pick: (pegId: number) => void): void;
+  onTrialSocket(pegId: number): void;
   onPreview(id: RelicId, price: number): void;
   onDraft(index: number): void;
   onDelivery(): void;
@@ -238,7 +243,8 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   const titleLine = el('div', 'leaf-line');
   const cash = el('strong', 'leaf-cash');
   const round = el('p', 'leaf-round');
-  titleLine.append(round, cash);
+  const prizes = button('Overkill', 'leaf-odds leaf-prizes', handlers.onPrizes);
+  titleLine.append(round, prizes, cash);
   const brief = el('p', 'leaf-brief');
   head.append(imprint, el('h1', '', 'Avante Garde Carde Shöppe'), titleLine, brief);
 
@@ -330,6 +336,20 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
         const actions = el('div', 'trial-choice');
         actions.append(
           button('Preview', 'btn', () => handlers.onPreview(id as RelicId, price)),
+          buy,
+        );
+        body.append(actions);
+      } else if (card.kind === 'part') {
+        const actions = el('div', 'trial-choice');
+        actions.append(
+          button('Compare', 'btn', () =>
+            handlers.onCompare(card, (id) => {
+              if (!card.available) return;
+              modal.close();
+              take();
+              handlers.onTrialSocket(id);
+            }),
+          ),
           buy,
         );
         body.append(actions);
@@ -495,7 +515,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   const nextRound = button('', 'leaf-button leaf-enter', handlers.onStart);
   actions.append(button('Upgrade cards', 'leaf-button', handlers.onCardUpgrades), reroll, undo);
   const footer = el('div', 'leaf-footer');
-  footer.append(see, nextRound);
+  footer.append(see, button('Peg stats', 'leaf-button', handlers.onStats), nextRound);
   panel.append(head, packs.section, shop.section, actions, footer, reveal);
 
   // Placement bar
@@ -556,6 +576,8 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     placeBar,
     updatePlacing,
     update(next, deliveryAvailable) {
+      prizes.hidden = !next.prizes || !!next.openPack;
+      prizes.textContent = 'Overkill · ' + next.prizes;
       delivery.hidden = !deliveryAvailable;
       if (model?.heading !== next.heading) salePage = 0;
       model = next;

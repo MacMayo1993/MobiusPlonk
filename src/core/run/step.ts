@@ -1,3 +1,5 @@
+import { overkill, prizePegs } from './overkill.ts';
+import { isSavant } from '../content/relics.ts';
 import { activeChoices, rememberPath, validSetup, type ExhibitState } from './exhibits.ts';
 import { EXHIBITS, isExhibit, strength, type Exhibit } from '../content/exhibits.ts';
 import { HOUSE_RULES } from '../content/expansion.ts';
@@ -81,6 +83,8 @@ export type Command =
   | ({ readonly type: 'upgradeCard' } & UpgradeTarget)
   /** Drop at `at` on the drop meter (0 = left, AIM.span = right). */
   | { readonly type: 'launch'; readonly at: number }
+  | { readonly type: 'pickPrize'; readonly part: PartId }
+  | { readonly type: 'claimSavant'; readonly relic: RelicId }
   | { readonly type: 'pickDraft'; readonly index: number }
   | { readonly type: 'armDisc'; readonly disc: DiscId | null }
   | { readonly type: 'buyDisc'; readonly disc: DiscId }
@@ -173,6 +177,7 @@ function enterWorkshop(state: RunState): RunState {
   const nextRound = state.round + 1;
   const bounty = isBossRound(state.round) ? BOSS_PLAN.bounty : 0;
   const pay = ECONOMY.clearCash + state.dropsLeft * ECONOMY.cashPerUnusedDrop + bounty;
+  const { prizes } = overkill(state);
   const stock = shopStock(state.seed, nextRound, 0, state.relics, state);
   const offers = shopOffers(state.seed, nextRound, 0, state.relics, state);
   return {
@@ -183,6 +188,7 @@ function enterWorkshop(state: RunState): RunState {
     hazards: [],
     workshop: {
       nextRound,
+      ...(prizes.upgrade && { prizes }),
       purchases: 0,
       pay,
       draft: draftOffers(state.seed, nextRound, state.placements, 0),
@@ -222,6 +228,7 @@ function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
     cash: state.cash,
     placements: state.placements,
     relics: state.relics,
+    ...(workshop.prizes && { prizes: workshop.prizes }),
     draftTaken: workshop.draftTaken,
     ...(workshop.purchases === undefined ? {} : { purchases: workshop.purchases }),
     ...(workshop.shopOffers !== undefined ? { shopOffers: workshop.shopOffers } : {}),
@@ -234,12 +241,16 @@ function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
   };
 }
 
+/** Sample a disposable board using a stream isolated from live releases. */
+export function previewPegLaunch(state: RunState, stop: number, sample: number) {
+  return launch(state, stop, deriveSeed(state.seed, 'peg-preview', state.round, sample)).drop;
+}
 /**
  * Drop at a meter stop. A crit adds a disc. A negadisc (a red-zone stop) dives through the
  * twist before it plays, and pays its cash, but its payout comes off the round score, which
  * stops at zero.
  */
-function launch(state: RunState, stop: number): StepResult {
+function launch(state: RunState, stop: number, previewSeed?: number): StepResult {
   if (state.phase !== 'aiming') return reject(state, 'Not aiming');
   if (!Number.isFinite(stop)) return reject(state, 'No meter position');
   const cabinet = cabinetOf(state);
@@ -284,7 +295,8 @@ function launch(state: RunState, stop: number): StepResult {
     memory: state.boardMemory ?? EMPTY_BOARD,
     special: spentDisc ?? null,
     dive: nega,
-    seed: deriveSeed(state.seed, 'drop', state.round, state.dropIndex),
+    seed: previewSeed ?? deriveSeed(state.seed, 'drop', state.round, state.dropIndex),
+    ...(previewSeed !== undefined && { recordTracks: false }),
     wallet: state.cash,
     roundsCleared: state.roundsCleared,
     lastDrop: state.dropsLeft === 1,
@@ -346,6 +358,7 @@ function launch(state: RunState, stop: number): StepResult {
     dropIndex: state.dropIndex + 1,
     cash: state.cash + drop.cashEarned,
     stats: {
+      ...state.stats,
       drops: state.stats.drops + 1,
       bestDrop: nega ? state.stats.bestDrop : Math.max(state.stats.bestDrop, payout),
       totalScore: Math.max(0, state.stats.totalScore + roundScore - state.roundScore),
@@ -384,7 +397,8 @@ function launch(state: RunState, stop: number): StepResult {
         outcome: 'stage',
       };
     }
-    const seals = sealsForRound(state.round);
+    const bonusSeals = overkill(played).seals;
+    const seals = sealsForRound(state.round) + bonusSeals;
     const { state: melted, melted: meltedParts } = meltCrucibles({
       ...played,
       roundsCleared: played.roundsCleared + 1,
@@ -392,7 +406,13 @@ function launch(state: RunState, stop: number): StepResult {
     const roundExhibits = { ...melted.exhibits, used: {} };
     delete roundExhibits.pawn;
     delete choices.safetyPin;
-    const cleared = { ...melted, exhibits: roundExhibits };
+    const cleared = {
+      ...melted,
+      exhibits: roundExhibits,
+      ...(bonusSeals && {
+        stats: { ...melted.stats, overkillSeals: (melted.stats.overkillSeals ?? 0) + bonusSeals },
+      }),
+    };
     const extra = meltedParts.length ? { melted: meltedParts } : {};
     if (!info.endless && state.round + 1 > ROUNDS.length && !state.won) {
       return {
@@ -627,6 +647,7 @@ function place(state: RunState, target: number | RelicId, orientation?: Facing):
       stats: { ...state.stats, partsInstalled: state.stats.partsInstalled + 1 },
       workshop: {
         ...workshop,
+        ...(pending.source === 'prize' && { prizes: { ...workshop.prizes, pack: false } }),
         draftTaken: workshop.draftTaken || pending.source === 'draft',
         ...(nextOffers !== undefined ? { shopOffers: nextOffers } : {}),
         shopPart:
@@ -672,7 +693,8 @@ export function step(state: RunState, command: Command): StepResult {
   const paidPlacement =
     (command.type === 'place' || command.type === 'stampCard') &&
     w.pending &&
-    w.pending.source !== 'draft';
+    w.pending.source !== 'draft' &&
+    w.pending.source !== 'prize';
   const buying = command.type.startsWith('buy') || command.type === 'collectHold' || paidPlacement;
   const result = applyCommand(state, command);
   const collected =
@@ -890,8 +912,9 @@ function applyCommand(state: RunState, command: Command): StepResult {
         part?.rank ??
         (relic ? state.relicRanks?.[relic] : disc ? designRanks(state)[disc] : 0) ??
         0;
-      const price = runUpgradeCost(ability, current);
-      if (rank !== current || price === undefined) return reject(state, 'Card level changed');
+      const cost = runUpgradeCost(ability, current);
+      if (rank !== current || cost === undefined) return reject(state, 'Card level changed');
+      const price = workshop?.prizes?.upgrade ? 0 : cost;
       if (state.cash < price) return reject(state, 'Not enough run cash');
       const ids = part
         ? displacedBy(cabinetOf(state), placementMap(state.placements), [part.pegId])
@@ -917,8 +940,47 @@ function applyCommand(state: RunState, command: Command): StepResult {
             ...(disc === state.loadedDisc && { discRank: rank + 1 }),
           }),
           workshop: workshop
-            ? { ...workshop, undo: [...workshop.undo, snapshot(state, workshop)] }
+            ? {
+                ...workshop,
+                ...(workshop.prizes?.upgrade && { prizes: { ...workshop.prizes, upgrade: false } }),
+                undo: [...workshop.undo, snapshot(state, workshop)],
+              }
             : null,
+        },
+      };
+    }
+    case 'pickPrize':
+    case 'claimSavant': {
+      if (state.phase !== 'workshop' || !workshop || openPack(workshop))
+        return reject(state, 'Finish the current selection first');
+      if (command.type === 'pickPrize') {
+        if (!workshop.prizes?.pack || !prizePegs(state).includes(command.part))
+          return reject(state, 'No such prize');
+        return {
+          state: {
+            ...state,
+            phase: 'placing',
+            workshop: { ...workshop, pending: { source: 'prize', part: command.part, price: 0 } },
+          },
+        };
+      }
+      if (
+        !workshop.prizes?.savant ||
+        !Object.hasOwn(RELICS, command.relic) ||
+        !isSavant(command.relic)
+      )
+        return reject(state, 'No Savant selection');
+      const block = relicPurchaseBlock(state.relics, command.relic, state.cardStamps);
+      if (block) return reject(state, block);
+      return {
+        state: {
+          ...state,
+          relics: [...state.relics, command.relic],
+          workshop: {
+            ...workshop,
+            prizes: { ...workshop.prizes, savant: false },
+            undo: [...workshop.undo, snapshot(state, workshop)],
+          },
         },
       };
     }
@@ -1288,6 +1350,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
           stats: { ...state.stats, partsInstalled: last.partsInstalled },
           workshop: {
             ...workshop,
+            ...(last.prizes && { prizes: last.prizes }),
             draftTaken: last.draftTaken,
             ...(last.purchases === undefined ? {} : { purchases: last.purchases }),
             ...(last.shopOffers !== undefined ? { shopOffers: last.shopOffers } : {}),

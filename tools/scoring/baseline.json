@@ -1,10 +1,10 @@
 {
-  "rules": "0.76.0",
+  "rules": "0.77.0",
   "fixtures": [
     {
       "loadout": "fresh",
       "seed": 5,
-      "save": "6d77b2799f8cc26d807bbd17e8d4a056d508bcfdc008305ac49674c41ee4ec3d",
+      "save": "6cea4ca13889d3feb49af0b90bc513c300d3fe44d87d0ad6052f575998ed2b58",
       "drops": [
         {
           "at": 669,
@@ -39,7 +39,7 @@
     {
       "loadout": "midgame",
       "seed": 21,
-      "save": "1ed12997bf87c21697f3711317198ca20834dc971012b97fde540178ecf69a16",
+      "save": "70166acc9ad8b9b721b2b0a42b38d23d271b01424ea82aef1507e8ac9fb4a2d1",
       "drops": [
         {
           "at": 369,
@@ -74,7 +74,7 @@
     {
       "loadout": "mint",
       "seed": 48,
-      "save": "7f5dee233c1e394b7d45ea2c6f3656de95d285164e99b5eb6315ec1c316c8712",
+      "save": "f6405cc80e8ca80d560fb523bb43ab0a44776b0a40c50480d2d137aa3dc2ad3c",
       "drops": [
         {
           "at": 807,
@@ -109,7 +109,7 @@
     {
       "loadout": "stack",
       "seed": 77,
-      "save": "ae82320d2d9049efdf73137edec56a26c239c2d8e241a079d63827d5c3c65078",
+      "save": "51f1705cb94163ec088228730de84ac44a54643cf1d313929dff24db34d7df88",
       "drops": [
         {
           "at": 866,
@@ -130,7 +130,7 @@
     {
       "loadout": "stack",
       "seed": 1027,
-      "save": "02e27f7d96b6044c8383d0b29035a725e061d3fc319b9fc64e37d9e4cdc1d8e8",
+      "save": "0ff28d6fa1d9d775a20239dddb2e77e257df2baa5562e85fc3beeb8ada94d5b3",
       "drops": [
         {
           "at": 705,
@@ -151,7 +151,7 @@
     {
       "loadout": "mint",
       "seed": 10,
-      "save": "ba455dd995fe298ce37eea6c016773cc0c77ab89649024d1cf48b131ca7a85fe",
+      "save": "a778c4be0549e42f03523cf171c47bf95e2d98b81490c741b0faff330ae552c5",
       "drops": [
         {
           "at": 392,
@@ -186,7 +186,7 @@
     {
       "loadout": "stack",
       "seed": 8,
-      "save": "792db052d265bd0aa3948a846d7854eefc10990cf73b1c26ee48ad9cb0767ee1",
+      "save": "2332553723f0fd7b2f50126224d9311c019cdac76674237dc5b79dd37cdc90ba",
       "drops": [
         {
           "at": 113,

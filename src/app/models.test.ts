@@ -590,7 +590,8 @@ describe('controller', () => {
       };
       const starter = SEAL_SHOP.startingSeals;
       const r1 = sealsForRound(1);
-      const r2 = sealsForRound(2);
+      // Seed 1 finishes the second Closing with 4,187 against 1,944.
+      const r2 = sealsForRound(2) + 1;
       interruptDeposit = true;
       expect(clear(first)).toBe(r1);
       interruptDeposit = false;

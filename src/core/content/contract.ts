@@ -106,10 +106,19 @@ export function mintQuotaFactor(extraSockets = 0, levelFactor = 1): number {
 // Saves without a stage finish one round on the original scale, including Endless.
 const UNSTAGED_QUOTAS = [500, 1200, 1900, 3600, 7500, 10200, 12800, 15800, 20000, 25000];
 
+// Quotas can be read from a save without rebuilding a chain of past bosses.
+export function levelQuota(round: number): number {
+  let value = ROUNDS[Math.min(round, ROUNDS.length) - 1]!.quota;
+  for (let n = ROUNDS.length; n < round && Number.isFinite(value); n++)
+    value = nextEndlessQuota(value);
+  return value;
+}
+
 export function stageQuota(base: number, round: number, stage?: Stage, extraSockets = 0): number {
   if (!stage) {
     let original = UNSTAGED_QUOTAS[Math.min(round, UNSTAGED_QUOTAS.length) - 1]!;
-    for (let n = UNSTAGED_QUOTAS.length; n < round; n++) original = nextEndlessQuota(original);
+    for (let n = UNSTAGED_QUOTAS.length; n < round && Number.isFinite(original); n++)
+      original = nextEndlessQuota(original);
     return original;
   }
   const level = 1 + 0.08 * Math.min(round - 1, ROUNDS.length - 1);
@@ -138,6 +147,14 @@ export const ECONOMY = {
  * by Round 3 (4, 3, 3), then 2 per round for R4–R9, 6 on winning Round 10 (28 per full win), and
  * 3 per Endless clear.
  */
+export const OVERKILL = {
+  first: 2,
+  second: 10,
+  upgrade: 100,
+  pack: 1000,
+  savant: 1_000_000,
+  cards: 3,
+} as const;
 export function sealsForRound(round: number): number {
   if (round <= 1) return 4;
   if (round <= 3) return 3;

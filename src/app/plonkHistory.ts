@@ -1,5 +1,6 @@
 import {
   ABILITIES,
+  PAIR_RULES,
   DISC_START,
   HAZARDS,
   PARTS,
@@ -134,7 +135,7 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
     if (!j) continue;
     const t = tracks.get(e.discId)!;
     const i = Math.max(0, Math.min(t.xs.length - 1, e.tick - t.startTick));
-    if (e.kind === 'gateFlip' || e.kind === 'warp') {
+    if (e.kind === 'gateFlip' || e.kind === 'warp' || (e.kind === 'bandBounce' && e.synergy)) {
       // Adjacent portals can be closer than the distance threshold for a rail jump.
       if (e.kind === 'warp') {
         const ticks = warps.get(e.discId) ?? new Set<number>();
@@ -143,7 +144,8 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
       }
       const prior = j.stops.at(-1)!;
       j.stops.push({
-        label: e.kind === 'gateFlip' ? 'Gate flip' : 'Wormhole',
+        label:
+          e.kind === 'bandBounce' ? 'Slingshot' : e.kind === 'gateFlip' ? 'Gate flip' : 'Wormhole',
         point: i,
         peg: e.kind === 'warp' ? e.toPegId : e.pegId,
         chips: prior.chips,
@@ -156,7 +158,7 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
     if (e.kind === 'contact' && e.passed && !e.ops.length && !e.cash) continue;
     const op = e.ops.length === 1 ? e.ops[0] : undefined;
     j.stops.push({
-      label: sourceName(e),
+      label: (e.synergy ? PAIR_RULES[e.synergy].name + ' · ' : '') + sourceName(e),
       ...(e.kind === 'contact' && !e.passed && { event }),
       point: i,
       ...('pegId' in e

@@ -1,5 +1,6 @@
 import {
   ScoreReplay,
+  PARTS,
   MILLI,
   payoutProduct,
   settle,
@@ -8,6 +9,7 @@ import {
   type PartId,
   type RunState,
 } from '../core/index.ts';
+import { readJson } from '../platform/storage.ts';
 import { sharesOf, type Source } from './receipt.ts';
 
 export interface Contribution extends Source {
@@ -18,7 +20,38 @@ export interface Contribution extends Source {
   points: number;
   biggestBin?: { row: 'top' | 'bottom'; slot: number; before: number; after: number };
 }
+interface SocketActivity {
+  part: PartId;
+  hits: number;
+  points: number;
+  cash: number;
+}
+interface LevelActivity {
+  total: number;
+  sockets: Record<number, SocketActivity>;
+}
+function validActivity(data?: LevelActivity): data is LevelActivity {
+  return (
+    !!data &&
+    Number.isFinite(data.total) &&
+    !!data.sockets &&
+    typeof data.sockets === 'object' &&
+    !Array.isArray(data.sockets) &&
+    Object.entries(data.sockets).every(
+      ([id, s]) =>
+        /^\d+$/.test(id) &&
+        s &&
+        typeof s.part === 'string' &&
+        Object.hasOwn(PARTS, s.part) &&
+        Number.isSafeInteger(s.hits) &&
+        s.hits >= 0 &&
+        Number.isFinite(s.cash) &&
+        Number.isFinite(s.points),
+    )
+  );
+}
 export interface RoundContributions {
+  activity?: LevelActivity;
   section: string;
   dropIndex: number;
   score: number;
@@ -35,8 +68,25 @@ function entry(source: Source): Contribution {
   return { ...source, hits: 0, chips: 0, multMilli: 0, cash: 0, points: 0 };
 }
 
+export function loadContributions(run: RunState): RoundContributions {
+  // readJson only returns declared keys. A pre-0.77 save has no level history.
+  return resumeContributions(
+    readJson('round-contributions/v1', {
+      section: '',
+      dropIndex: 0,
+      score: 0,
+      rows: [],
+      pegPoints: {},
+      pegHits: {},
+      activity: null,
+    }),
+    run,
+  );
+}
+
 export function resumeContributions(saved: unknown, run: RunState): RoundContributions {
   const section = sectionOf(run);
+  let activity: LevelActivity | undefined;
   let pegHits: Record<number, number> | undefined;
   let pegPoints: Record<number, number> | undefined;
   if (saved && typeof saved === 'object') {
@@ -62,6 +112,7 @@ export function resumeContributions(saved: unknown, run: RunState): RoundContrib
       s.section === [run.seed, run.round, (run.stage ?? 1) - 1].join('/')
     ) {
       pegPoints = s.pegPoints;
+      if (validActivity(s.activity)) activity = s.activity;
       if (validHits) pegHits = s.pegHits;
     }
     if (
@@ -91,6 +142,7 @@ export function resumeContributions(saved: unknown, run: RunState): RoundContrib
         score: s.score,
         dropIndex: s.dropIndex,
         rows: s.rows,
+        ...(validActivity(s.activity) && { activity: s.activity }),
         ...(validHits && { pegHits: s.pegHits! }),
         ...(validPegs && { pegPoints: s.pegPoints! }),
       };
@@ -103,6 +155,7 @@ export function resumeContributions(saved: unknown, run: RunState): RoundContrib
     score: run.roundScore,
     dropIndex: run.dropIndex,
     rows,
+    ...(activity && { activity }),
     ...(pegHits && { pegHits }),
     ...(pegPoints && { pegPoints }),
   };
@@ -126,6 +179,15 @@ export function roundContributions(
     }
     return row;
   };
+  const activity: LevelActivity = {
+    total: previous.activity?.total ?? run.roundScore,
+    sockets: {},
+  };
+  for (const [id, part] of parts) {
+    const prior = previous.activity?.sockets[id];
+    activity.sockets[id] =
+      prior?.part === part ? { ...prior } : { part, hits: 0, points: 0, cash: 0 };
+  }
   const pegPoints = { ...previous.pegPoints };
   const pegHits = { ...previous.pegHits };
   const payoutBonuses: { source: Source; factor: number }[] = [];
@@ -135,6 +197,18 @@ export function roundContributions(
   for (const event of drop.ledger) {
     if (event.kind === 'contact' && !event.passed)
       pegHits[event.pegId] = (pegHits[event.pegId] ?? 0) + 1;
+    const id =
+      event.kind === 'pulse'
+        ? event.sourcePegId
+        : event.kind === 'contact' || event.kind === 'transfer' || event.kind === 'bandBounce'
+          ? event.pegId
+          : undefined;
+    const socketStats = id === undefined ? undefined : activity.sockets[id];
+    if (
+      socketStats &&
+      ((event.kind === 'contact' && event.part === socketStats.part) || event.kind === 'bandBounce')
+    )
+      socketStats.hits++;
     let tally = replay.begin(event);
     const starting = settle(replay.total()).raw;
     if (starting !== raw) {
@@ -164,6 +238,10 @@ export function roundContributions(
       row.chips += next.chips - tally.chips;
       row.multMilli += next.multMilli - tally.multMilli;
       row.cash += share.cash;
+      if (socketStats && share.source.id === 'part:' + socketStats.part) {
+        socketStats.points += sign * (points - raw);
+        socketStats.cash += share.cash;
+      }
       row.points += sign * (points - raw);
       tally = next;
       raw = points;
@@ -193,11 +271,13 @@ export function roundContributions(
     rowFor(adjustment('audit', 'Round audit')).points += sign * (payout - finalRaw);
   const net = run.roundScore + sign * payout;
   const actual = applied?.after ?? Math.max(0, net);
+  activity.total += actual - run.roundScore;
   if (net !== actual) rowFor(adjustment('floor', 'Zero-score floor')).points += actual - net;
   return {
     section: previous.section,
     dropIndex: run.dropIndex + 1,
     score: actual,
+    activity,
     rows: [...rows.values()],
     pegPoints,
     pegHits,

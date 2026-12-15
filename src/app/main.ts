@@ -1,3 +1,5 @@
+import { showPrizes, showPegStats, comparePegs } from '../ui/workshopIntel.ts';
+import { fittedLinks } from './pegTrials.ts';
 import { mountExhibitGlass } from '../ui/exhibitGlass.ts';
 import { activeChoices, traceOptions, isExhibit, holdUnavailable } from '../core/index.ts';
 import { offerName } from '../ui/exhibitControls.ts';
@@ -68,6 +70,8 @@ import {
   meterX,
   MINT,
   PARTS,
+  PAIR_RULES,
+  pegPairs,
   RELICS,
   placementMap,
   placementPreview,
@@ -209,6 +213,7 @@ import { receiptBody, signedScore, type SourceChip } from '../ui/receiptView.ts'
 import {
   roundContributions,
   resumeContributions,
+  loadContributions,
   type RoundContributions,
 } from './roundContributions.ts';
 import { contributionsBody } from '../ui/contributions.ts';
@@ -1132,6 +1137,39 @@ function main(): void {
     const modal = modals.open({ title: 'Choose a ledger', body, className: 'modal-small' });
   }
   const workshop = mountWorkshop(modals, {
+    onPrizes() {
+      const run = shown;
+      if (!run?.workshop) return;
+      showPrizes(
+        modals,
+        run,
+        (cmd) => command(cmd, 'click'),
+        openRunCardUpgrades,
+        (offer, pick) => comparePegs(modals, cabinet, run, contributions, offer, pick),
+        hoverSocket,
+      );
+    },
+    onStats() {
+      if (shown) showPegStats(modals, cabinet, shown, contributions);
+    },
+    onCompare(card, pick) {
+      if (shown)
+        comparePegs(
+          modals,
+          cabinet,
+          shown,
+          contributions,
+          {
+            id: card.id as PartId,
+            price: card.price,
+            ...(card.edition && { edition: card.edition }),
+          },
+          pick,
+        );
+    },
+    onTrialSocket(id) {
+      if (shown?.phase === 'placing') hoverSocket(id);
+    },
     onDelivery: async () => {
       const run = shown;
       if (!run || !canTradeDraft(run)) return;
@@ -1357,10 +1395,11 @@ function main(): void {
       mode === 'mint' ? mint.state().placements : mode === 'game' ? shown?.placements : undefined;
 
     const ranks = new Map(ranked?.filter((p) => p.rank).map((p) => [p.pegId, p.rank!]));
-    const key = [...placements].join(';') + ':' + [...ranks].join(';');
+    const taken = mode === 'game' && shown && !guide ? encounter(shown, cabinet).taken : [];
+    const key = [...placements].join(';') + ':' + [...ranks].join(';') + ':' + taken.join(',');
     if (key !== placementsKey) {
       placementsKey = key;
-      view.setPlacements(placements, ranks);
+      view.setPlacements(placements, ranks, taken);
     }
     // Vane Magnet facings (Mint and Contract) and this round's hazards (Contract only).
     const run = mode === 'game' ? shown : null;
@@ -1767,6 +1806,8 @@ function main(): void {
     if ('dropAfter' in event && event.dropAfter) tally = event.dropAfter;
     else if ('after' in event) tally = event.after;
     if (skipping && event.kind === 'fling' && event.spring) view.holdSpring(event.pegId, false);
+    if (event.kind === 'contact' && event.quasarCharges)
+      for (const { pegId, amount } of event.quasarCharges) view.setPegMemory(pegId, amount);
     if (event.kind === 'contact' && event.pegMemory !== undefined)
       view.setPegMemory(event.pegId, event.pegMemory);
     if (event.kind === 'bin' && playing === 'run' && shown?.relics.includes('fullHouse')) {
@@ -2239,10 +2280,20 @@ function main(): void {
                 ]),
               )
             : previewOf(sockets, item.part);
-        const colour = PART_COLORS[item.part];
+        const links = fittedLinks(
+          cabinet,
+          boardNow().placements,
+          sockets,
+          item.part,
+          mode === 'game' ? (shown ?? undefined) : undefined,
+        );
+        const combo = links[0];
+        const colour = combo ? PAIR_RULES[combo.effect].color : PART_COLORS[item.part];
         view.setInspect(
           selectedSocket,
-          preview.links.map((link) => link.pegId),
+          combo
+            ? [combo.a, combo.b].filter((id) => !sockets.includes(id))
+            : preview.links.map((link) => link.pegId),
           colour,
         );
         view.setFieldPreview(
@@ -2276,6 +2327,7 @@ function main(): void {
           mode === 'game' ? lastDrop : undefined,
           mode === 'game' && shown ? (forecastFor(shown)?.hazards ?? shown.hazards) : undefined,
         );
+        if (combo) note = PAIR_RULES[combo.effect].name + ' · ' + note;
       } else {
         view.setInspect(null);
         view.setFieldPreview(null);
@@ -3256,17 +3308,7 @@ function main(): void {
       }),
       run,
     );
-    contributions = resumeContributions(
-      readJson('round-contributions/v1', {
-        section: '',
-        dropIndex: 0,
-        score: 0,
-        rows: [],
-        pegPoints: {},
-        pegHits: {},
-      }),
-      run,
-    );
+    contributions = loadContributions(run);
     closeRunGuide();
     leaveMint();
     generation++;
@@ -3489,6 +3531,19 @@ function main(): void {
       body.append(el('p', '', 'Edit between drops.'));
       return;
     }
+    const map = boardNow().placements;
+    if (run?.exhibits?.pawn !== undefined) map.delete(run.exhibits.pawn);
+    if (run) for (const id of encounter(run, cabinet).taken) map.delete(id);
+    const ends = socketsFor(cabinet, part, id) ?? [id];
+    const combo = pegPairs(cabinet, map).find((p) => ends.includes(p.a) || ends.includes(p.b));
+    if (combo)
+      body.append(
+        el(
+          'p',
+          'item-description intel-link',
+          PAIR_RULES[combo.effect].name + ' · ' + PAIR_RULES[combo.effect].detail,
+        ),
+      );
     const [gain, finish] = upgradeText(part, rank);
     body.append(
       el(
@@ -3498,7 +3553,11 @@ function main(): void {
       ),
     );
     const actions = el('div', 'peg-detail-actions');
-    const price = home ? BRASS_COSTS[rank] : partUpgradeCost(rank);
+    const price = home
+      ? BRASS_COSTS[rank]
+      : shown?.workshop?.prizes?.upgrade && rank < PLONK_RANK
+        ? 0
+        : partUpgradeCost(rank);
     const funds = () => (home ? shownBrass() : (controller.run()?.cash ?? 0));
     const upgrade = button(
       rank === PLONK_RANK
@@ -3574,7 +3633,11 @@ function main(): void {
   function openRunCardUpgrades(): void {
     const read = () => {
       const run = controller.run()!;
-      return { choices: runUpgradeChoices(cabinet, run), funds: run.cash };
+      return {
+        choices: runUpgradeChoices(cabinet, run),
+        funds: run.cash,
+        free: !!run.workshop?.prizes?.upgrade,
+      };
     };
     const body = runUpgradeList(read, (target) =>
       command({ type: 'upgradeCard', ...target }, 'buy'),
@@ -3648,7 +3711,7 @@ function main(): void {
     paused = true;
     const activeRound = shown.workshop?.nextRound ?? shown.round;
     const cleared = shown.workshop ? shown.round : Math.max(0, shown.round - 1);
-    let seals = 0;
+    let seals = shown.stats.overkillSeals ?? 0;
     for (let r = 1; r <= cleared; r++) seals += sealsForRound(r);
     const relics = relicChips(shown.relics);
     pauseModal = modals.open({
