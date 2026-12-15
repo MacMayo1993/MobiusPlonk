@@ -1,5 +1,13 @@
 # Design log
 
+## 2026-12-15 · Overkill, neighboring pegs and Workshop comparisons (rules 0.77.0)
+
+[Overkill](../README.md#overkill) uses the banked Closing score divided by the adjusted target. Crossing several thresholds in a single drop earns each once. The extra Seals travel through the existing durable award transfer. Workshop prizes survive rerolls and saves. Undo restores the unspent prize alongside the item or rank. Choosing a prize peg costs no cash and leaves shelf prices and the free draft unchanged.
+
+The [six pairs](card-index.md#neighboring-pegs) share a socket resolver across the simulation, the cabinet and the placement preview. Both original pegs stay installed. Bonus pulses cannot cause more detonations. The score replay and PLONK path record the new rewards.
+
+Compare runs five matched opening drops for the current board and each of two placements with independent practice seeds. Each sample starts from the same Workshop snapshot, including ranks, stored charges, the selected chip, cash and next level hazards. Practice never consumes a real release. Peg stats uses signed direct score changes from the event ledger over all stages, grouped by socket and part. It reports quiet pegs separately because indirect effects can change the route without a direct gain.
+
 ## 2026-12-15 · PLONK rack and peg evolutions (rules 0.76.0)
 
 The rack holds three consumable PLONKs. Buying a copy stores it. Arming a design is free, and choosing Standard saves it for later. A launch uses one copy for the lead chip. A dark launch plays without a special and leaves the selection intact. Old saves start with their previously loaded chip armed. Ranks apply to all copies of the same design for the entire Contract, including Endless. The Workshop lists each stocked design once. Undo restores ranks and copies together.

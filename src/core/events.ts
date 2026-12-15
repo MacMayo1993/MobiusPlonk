@@ -1,3 +1,4 @@
+import type { Synergy } from './content/synergies.ts';
 import type { CARD_BONUSES } from './content/upgrades.ts';
 /**
  * The drop ledger: what the simulation reports and the presentation plays back.
@@ -35,6 +36,7 @@ export interface QuotientLink {
 }
 
 export interface Scored {
+  readonly synergy?: Synergy;
   readonly quotientLinks?: readonly QuotientLink[];
   /** A factor granted by THIS event, never the cumulative factor. */
   readonly payoutFactor?: number;
@@ -70,6 +72,7 @@ export interface Scored {
 export type LedgerEvent =
   | {
       readonly kind: 'bandBounce';
+      readonly synergy?: 'slingshot';
       readonly tick: number;
       readonly discId: number;
       readonly pegId: number;
@@ -130,6 +133,7 @@ export type LedgerEvent =
    */
   | (Scored & {
       readonly kind: 'contact';
+      readonly quasarCharges?: readonly { pegId: number; amount: number }[];
       /** Realized direct component, before extra cards and stamps. */
       readonly directBase?: number;
       readonly lostBase?: number;

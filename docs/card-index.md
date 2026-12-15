@@ -73,6 +73,19 @@ The last column on upgradeable cards shows what rank III adds on top of ranks I 
 | Wet Paint        | Uncommon |    $5 | Hit for +16 base. Once per drop, coat neighbors for future drops. First hit per chip on each painted peg adds +10% per coat at landing, up to +30% per peg.         | Hit a dry coat to spread paint one step per drop. +40 base.                           |
 | Wormhole Pair    | Rare     |    $6 | Hit → +20 PLONKS. First hit per PLONK → warp to its mirrored partner.                                                                                               | Reopen after each transit.                                                            |
 
+## Neighboring pegs
+
+A colored diamond links each active pair. Each socket can join one pairing. When several partners qualify, the first available socket in board order wins. A Rubber Band can connect through either anchor. Separating the parts ends the effect. The same pairs work in the Mint.
+
+| Pair            | Install side by side     | Effect                                                                                                                                         |
+| --------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Quasar          | Supernova + Black Hole   | Hits on or around the Black Hole charge Supernova. At 400, both centers pulse and the triggering PLONK earns the landing bonus. Once per drop. |
+| Slingshot       | Rubber Band + Spring Cup | Rebounds and cup releases launch the PLONK toward the opposite rail. Both band anchors must be installed.                                      |
+| Screen Print    | Wet Paint + Stencil      | Once per drop, repeat positive score operations from a special hit on dried paint. Cash, stamps and other prints stay single.                  |
+| Bloodline       | Vampire + Inheritance    | Each direct child receives the base its parent stole before the split. The gift cannot pass on again.                                          |
+| Hall of Mirrors | Mirror + Tracing         | Each direct hit alternates between the two copiers, beginning with the one struck first.                                                       |
+| Molten Glass    | Furnace + Glass          | When Glass shatters, it pulses nearby sockets at double strength. Rank III Glass never shatters.                                               |
+
 ## Relics
 
 The Workshop offers one Ledger. Choose Row Ledger or Column Ledger when you take it.

@@ -4,6 +4,7 @@ import { pegGuide } from './pegGuide.ts';
 import { visitorFor, VISITORS, type DropResult } from '../core/index.ts';
 import {
   BOSSES,
+  overkill,
   CATCHER_RULES,
   catcherRule,
   cabinetById,
@@ -218,6 +219,19 @@ export function dropRecapModel(after: RunState, applied: AppliedDrop) {
 export function roundClearModel(cleared: RunState, after: RunState, rewardLabel: string) {
   const level = levelName(cleared.round);
   const next = after.phase === 'aiming' && after.stage ? roundIntroModel(after) : null;
+  const earned = overkill(after);
+  const tier = earned.prizes.savant
+    ? 'Savant choice'
+    : earned.prizes.pack
+      ? 'Rare Peg Pack'
+      : earned.prizes.upgrade
+        ? 'Free upgrade'
+        : '';
+  const reward =
+    rewardLabel +
+    (!next && earned.seals
+      ? ' · Overkill ' + compactScore(earned.multiple) + '×' + (tier ? ' · ' + tier : '')
+      : '');
   return {
     heading: cleared.stage
       ? `${level} · ${STAGES[cleared.stage].name} cleared`
@@ -232,8 +246,8 @@ export function roundClearModel(cleared: RunState, after: RunState, rewardLabel:
     detail: next
       ? `${score(next.target)} in ${next.drops} ${next.drops === 1 ? 'drop' : 'drops'}`
       : after.workshop
-        ? `+${money(after.workshop.pay)} · ${rewardLabel}`
-        : rewardLabel,
+        ? `+${money(after.workshop.pay)} · ${reward}`
+        : reward,
     objective: next?.objective ?? null,
   };
 }
@@ -750,6 +764,7 @@ export function workshopModel(
     return { ...card, price: 0 };
   };
   return {
+    prizes: Object.values(w.prizes ?? {}).filter(Boolean).length,
     packs: packModels(run, shopping),
     openPack:
       openKind && opened

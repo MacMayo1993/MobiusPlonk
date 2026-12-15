@@ -6,6 +6,8 @@ import {
   HARD_CLOSING_COLUMNS,
   HAZARD_IDS,
   HAZARDS,
+  PAIR_IDS,
+  PAIR_RULES,
   PART_IDS,
   PARTS,
   PLAIN_PEG,
@@ -155,7 +157,7 @@ export function buildTutorialPages(): readonly BookPage[] {
         `Each level gives you ${STAGES[1].drops} drops in ${STAGES[1].name}, ${STAGES[2].drops} in ${STAGES[2].name} and ${STAGES[3].drops} in ${STAGES[3].name}. The score resets each stage.\n\n`,
         'Check the final paths and Round stats after a clear. Finish Closing to visit the Workshop. Clear level ',
         String(ROUNDS.length),
-        ' to unlock Endless.',
+        ' to unlock Endless.\n\nOverkill · Beat the Closing target by 2× for a Seal, 10× for two more, 100× for a free upgrade, 1,000× for a Rare or better Peg Pack and 1,000,000× to choose a Savant. Rewards stack once per level. Use them before leaving the Workshop.',
       ],
       actionLabel: 'Free Peg Pack',
       action:
@@ -170,7 +172,15 @@ export function buildTutorialPages(): readonly BookPage[] {
       image: '03-peg-parts.jpg',
       caption: 'Pick a medallion or peg card to watch it fire on the board.',
       heading: `Peg Parts (${PART_IDS.length})`,
-      text: 'Install parts where your PLONKS bounce often. Mint pays cash and points. Furnace builds mult and a direct red hit also triggers nearby pegs at half strength.',
+      text: [
+        'Open Compare on a peg card to test sockets. A colored line with a diamond links neighboring partners. Move either peg away to break the link.\n\n',
+        ...PAIR_IDS.map((key) => {
+          const p = PAIR_RULES[key];
+          return (
+            p.name + ' · ' + PARTS[p.a].name + ' + ' + PARTS[p.b].name + '\n' + p.detail + '\n\n'
+          );
+        }),
+      ],
       actionLabel: 'Try a transfer',
       action:
         'Hit Escrow on one face and collect on the other. Compound turns a PLONK’s score into base points and resets its mult to ×1.',

@@ -14,7 +14,11 @@
 
 ## What's new
 
-Current rules **0.76.0** · December 15, 2026
+Current rules **0.77.0** · December 15, 2026
+
+- **Overkill** adds up to three bonus Seals, a free upgrade, a Rare or better Peg Pack and a Savant choice when you exceed the Closing target. [See the thresholds](#overkill).
+- **[Six peg combinations](docs/card-index.md#neighboring-pegs)** activate when their parts sit next to each other. A diamond marks the link. Move either part to change the pairing.
+- **Compare** on a peg card tests two positions against your current layout. **Peg stats** shows quiet sockets and each installed part’s direct share of the previous level.
 
 - **Carry three [special PLONKs](docs/card-index.md#special-plonks).** Tap **Rack** next to the drop bar or in **See board**. Pick one for your next drop, or press **Standard** to hold your specials. A critical launch spends one copy on the lead chip. A dark launch keeps it ready. Upgrade a design once and every copy in this Contract gets the same rank.
 - **Twelve new rank III effects** give pegs new interactions. A second Compound bank keeps the multiplier. Mirror plays both faces, Tracing copies two eligible neighbors along the row and Splitter Prism shares 35% of the parent’s score with the twin.
@@ -188,7 +192,25 @@ A seeded visitor takes **rounds 4 and 8**, then **13, 18, 23…** in Endless. Th
 | Mathematician | Before drop bonuses, keep total base points between 10 and 100 times the sum of the chips’ multipliers to avoid a 25% penalty.                                 |
 | Auctioneer    | Accept a 25% mult penalty or buy protection for one drop. The price starts at $3 and rises by $1 per drop within the stage. Pay $4 more for +25% mult instead. |
 
+## Overkill
+
+Each threshold pays once per level when you finish Closing. Use the displayed target, including any Mint adjustment. Hard Closing still requires all five columns. Seals go directly to the Mint. Open **Overkill** in the Workshop to use the remaining prizes before you enter the next level. Continue into Endless to spend the prizes from the final Contract level.
+
+| Closing score ÷ target | Additional reward                                 |
+| ---------------------: | ------------------------------------------------- |
+|                     2× | 1 Seal                                            |
+|                    10× | 2 more Seals                                      |
+|                   100× | Your next eligible Workshop upgrade is free       |
+|                 1,000× | Keep one of three Rare or better pegs             |
+|             1,000,000× | Choose one unowned Savant. You need a free frame. |
+
+The rewards stack. At a target of 100,000 a billion points earns all but the Savant. A trillion earns everything. Rerolls leave the bonus pack intact. The normal free draft is separate.
+
 ## Workshop
+
+**Compare placements.** Open a peg card, tap **Compare** and select A or B to change its socket. Teal marks a potential pair. Amber marks an existing part. Five practice releases use matching positions and seeds on the current board and on each proposed layout. The median describes a typical payout. Wins count how often a layout beat the original for the same release. Each trial starts fresh, so a part that grows over several drops can take longer to pay off. Selecting a result highlights the socket for your confirmation.
+
+**Peg stats.** Each percentage is the direct change in live score attributed to that part divided by points banked across all stages of the last level. Pegs can influence routes without direct contact. The remaining points include bins, stamps, relics and other sources. Moving or replacing a part can leave its new socket without a matching history.
 
 After Closing, check the next round's rule before spending. **See board** lets you inspect placement through the book page. **Back to Shoppe** returns to the offers.
 

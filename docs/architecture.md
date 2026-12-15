@@ -105,7 +105,9 @@ All gameplay randomness comes from streams derived from the Contract seed and a 
 | ----------- | --------------------------------------- | ----------------------------------------------------- |
 | drop        | `(seed, 'drop', round, dropIndex)`      | Launch jitter, collision scatter, stall nudges, twins |
 | aim         | `(seed, 'aim', round, dropIndex)`       | The drop meter's crit notch and red zones             |
-| practice    | `(seed, 'practice', round, shotIndex)`  | Free practice shots and placement previews (GDD §3)   |
+| practice    | `(seed, 'practice', round, shotIndex)`  | Free practice shots (GDD §3)                          |
+| peg-preview | `(seed, 'peg-preview', round, sample)`  | Matched Workshop releases for each proposed layout    |
+| overkill    | `(seed, 'overkill', round)`             | Bonus peg choices, fixed for the visit                |
 | draft       | `(seed, 'draft', round[, rerolls])`     | Three free-pack choices (reroll until claimed)        |
 | shop        | `(seed, 'shop', round, rerollIndex)`    | Shop stock and rerolls                                |
 | pack        | `(seed, 'pack', kind, round, rerolls)`  | The three cards a Relic or PLONK Pack reveals         |

@@ -1058,3 +1058,198 @@
     max-height: 34dvh;
   }
 }
+
+.shop-leaf .leaf-prizes {
+  margin-left: auto;
+  color: #fff7df;
+  white-space: nowrap;
+  background: #833e29;
+  border-color: #623821;
+}
+.leaf-head .leaf-round {
+  min-width: 0;
+}
+.leaf-dialog .modal-body.intel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font: 500 15px/1.3 var(--display);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: left;
+}
+.intel > * {
+  flex: none;
+}
+.intel :is(p, h3) {
+  margin: 0;
+}
+.intel h3 {
+  font-size: 18px;
+  border-bottom: 3px double #ab906f;
+  padding-bottom: 4px;
+}
+.intel-item,
+.intel-slot,
+.intel-grid button {
+  min-width: 0;
+  color: #302419;
+  background: linear-gradient(125deg, #fff9e9, #ecdfca);
+  border: 1px solid #af936e;
+  border-radius: 4px;
+}
+.intel-pick {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  align-items: center;
+}
+.intel-item {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 9px;
+  padding: 9px;
+  font: inherit;
+}
+.intel-item svg {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+}
+.intel-item span {
+  flex: 1;
+}
+.intel small,
+.intel strong {
+  display: block;
+}
+.intel small {
+  font-size: 13px;
+}
+.intel .intel-link,
+.intel-link.item-description {
+  color: #096459;
+  font-weight: 700;
+}
+.intel .intel-loss {
+  color: #9b3424;
+}
+.intel button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.intel button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.intel .btn {
+  min-width: 0;
+  min-height: 41px;
+  font-size: 15px;
+  padding: 6px;
+}
+.intel-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.intel-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  text-align: center;
+}
+.intel-context {
+  font-size: 14px;
+  margin-bottom: auto;
+}
+.intel-base {
+  text-align: center;
+  font-size: 19px;
+}
+.intel-result {
+  font-size: 14px;
+  min-height: 64px;
+}
+.intel-result b {
+  display: block;
+  font-size: 22px;
+}
+.intel-detail {
+  padding: 8px;
+  border-left: 3px solid #197969;
+  background: #19796910;
+}
+.intel-grid {
+  display: grid;
+  gap: 4px;
+}
+.intel-grid > div {
+  display: grid;
+  align-items: center;
+  gap: 3px;
+  grid-template-columns: 26px repeat(7, minmax(0, 1fr));
+}
+.intel-grid b {
+  font-size: 13px;
+}
+.intel-grid button {
+  padding: 2px;
+  min-height: 36px;
+  font: 600 15px var(--display);
+}
+.intel-grid .replaces {
+  background: #e8c194;
+}
+.intel-grid .makes-pair {
+  color: #fff;
+  background: #116e64;
+}
+.intel-grid button[aria-pressed='true'] {
+  outline: 2px solid #294268;
+  outline-offset: 0;
+}
+@media (max-width: 370px) {
+  .leaf-dialog .modal-body.intel {
+    padding: 10px;
+    font-size: 14px;
+  }
+  .intel-slot {
+    padding: 5px;
+  }
+  .intel .btn {
+    font-size: 13px;
+  }
+  .intel-item {
+    gap: 5px;
+    padding: 6px;
+  }
+  .intel-item svg {
+    flex-basis: 27px;
+    width: 27px;
+  }
+  .intel-result b {
+    font-size: 18px;
+  }
+}
+.intel-choices:not([hidden]) {
+  display: grid;
+  gap: 8px;
+}
+.intel-choices[hidden] {
+  display: none;
+}
+.intel-choices button {
+  width: 100%;
+}
+.modal-scrim > .modal .intel-columns button[aria-pressed='true'] {
+  background: #1b5260;
+  color: #fff8e9;
+}
+.modal-body.intel :is(b, strong, small) {
+  text-shadow: none;
+}
+.intel-grid button.makes-pair[aria-pressed='true'] {
+  color: white;
+}

@@ -1,6 +1,7 @@
 import { isExhibit, EXHIBIT_RULES } from '../content/exhibits.ts';
 import { visitorFor } from '../run/visitors.ts';
 import { PART_TABLES, PLONK_RANK, validRank } from '../content/upgrades.ts';
+import { overkill, prizePegs } from '../run/overkill.ts';
 import { migrateLegacyCardRanks } from './cardRanks.ts';
 /**
  * Save files: a run as JSON with a schema number (docs/architecture.md §4.9). Pure: the app
@@ -527,6 +528,11 @@ export function decodeRun(text: string): RunState | null {
   const statKeys = ['drops', 'bestDrop', 'totalScore', 'crossings', 'partsInstalled', 'cashEarned'];
   if (!isRecord(stats) || !statKeys.every((key) => isCount(stats[key]))) return null;
 
+  if (
+    stats.overkillSeals !== undefined &&
+    (!isCount(stats.overkillSeals) || stats.overkillSeals > 3 * Number(run.roundsCleared))
+  )
+    return null;
   const inWorkshop = run.phase === 'workshop' || run.phase === 'placing';
   const workshop = run.workshop;
   const roundOffset = file.schema === 1 && run.won ? ADDED_CONTRACT_ROUNDS : 0;
@@ -541,6 +547,18 @@ export function decodeRun(text: string): RunState | null {
   const packsOk = (packs: unknown): boolean =>
     packs === undefined ||
     (isRecord(packs) && openedOk(packs.relic, isRelic) && openedOk(packs.plonk, isDisc));
+  const current = run as unknown as RunState;
+  const earned = overkill(current).prizes;
+  const prizesOk = (prizes: unknown) =>
+    prizes === undefined ||
+    (isRecord(prizes) &&
+      Object.entries(prizes).every(
+        ([k, v]) =>
+          Object.hasOwn(earned, k) &&
+          typeof v === 'boolean' &&
+          (!v || earned[k as keyof typeof earned]),
+      ));
+  if (!prizesOk(workshop.prizes)) return null;
   const pending = workshop.pending;
   const pendingOk =
     pending === null ||
@@ -549,7 +567,15 @@ export function decodeRun(text: string): RunState | null {
       (pending.shopIndex === undefined || isCount(pending.shopIndex)) &&
       (pending.source === 'stamp'
         ? isStamp(pending.stamp) && isCount(pending.index)
-        : (pending.source === 'draft' || pending.source === 'shop') &&
+        : (pending.source === 'draft' ||
+            pending.source === 'shop' ||
+            (pending.source === 'prize' &&
+              current.workshop?.prizes?.pack &&
+              pending.price === 0 &&
+              pending.shopIndex === undefined &&
+              pending.stamp === undefined &&
+              isPart(pending.part) &&
+              prizePegs(current).includes(pending.part))) &&
           isPart(pending.part) &&
           (pending.stamp === undefined ||
             (pending.stamp !== 'nonEuclidean' && isStamp(pending.stamp)))));
@@ -562,6 +588,7 @@ export function decodeRun(text: string): RunState | null {
     isCount(snapshot.cash) &&
     everyIs(snapshot.placements, placementOk) &&
     everyIs(snapshot.relics, isRelic) &&
+    prizesOk(snapshot.prizes) &&
     typeof snapshot.draftTaken === 'boolean' &&
     (snapshot.shopOffers === undefined || everyIs(snapshot.shopOffers, offerOk)) &&
     everyIs(snapshot.shopRelics, isRelic) &&

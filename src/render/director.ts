@@ -6,6 +6,7 @@ import { crossingFinish, type ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
 import {
   buildPegs,
+  PAIR_RULES,
   DISCS,
   launchHeight,
   mirrorSocket,
@@ -429,6 +430,13 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'contact': {
+        if (event.synergy && !calm)
+          popups.word(
+            view.pegPosition(event.pegId).clone().setZ(DISC_Z),
+            PAIR_RULES[event.synergy].name,
+            'popup-part',
+            hex(PAIR_RULES[event.synergy].color),
+          );
         lastContactPeg.set(event.discId, event.pegId);
         if (event.miroLink)
           options.vitrine.linkMiroPeg(
@@ -554,12 +562,26 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'bandBounce':
+        if (event.synergy && !calm)
+          popups.word(
+            view.pegPosition(event.pegId).clone().setZ(DISC_Z),
+            PAIR_RULES[event.synergy].name,
+            'popup-part',
+            hex(PAIR_RULES[event.synergy].color),
+          );
         view.flashPeg(event.pegId, 1.5, PART_COLORS.rubberBandPeg);
         view.flashPeg(event.partnerPegId, 1.5, PART_COLORS.rubberBandPeg);
         if (!event.left) view.exhaustBand(event.pegId);
         break;
       case 'transfer': {
         if (calm) break;
+        if (event.synergy)
+          popups.word(
+            view.pegPosition(event.pegId).clone().setZ(DISC_Z),
+            PAIR_RULES[event.synergy].name,
+            'popup-part',
+            hex(PAIR_RULES[event.synergy].color),
+          );
         const target = discs.positionOf(event.discId);
         if (!target) break;
         const at = target.clone().setZ(DISC_Z + 0.1);

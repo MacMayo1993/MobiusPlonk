@@ -47,6 +47,8 @@ import { BOSSES, CATCHER_RULES, catcherRule, type BossId } from '../content/boss
 import { HARD_CLOSING_COLUMNS, type RoundRuleId } from '../content/contract.ts';
 import { createHouse, houseLayout } from './house.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
+import { pegPairs, type PegPair } from '../rules/synergies.ts';
+import { PAIR_EFFECT, type Synergy } from '../content/synergies.ts';
 import { DISCS, DISC_RANK_BONUS, type DiscId } from '../content/discs.ts';
 import { EMPTY_BOARD, sidecarCount, lightColumn, type BoardMemory } from '../run/state.ts';
 import { PARTS, PART_IDS, EVOLUTION, type PartId } from '../content/parts.ts';
@@ -646,6 +648,25 @@ export function simulateDrop(input: DropInput): DropResult {
     reward.ops.push(...landingOps(score, factor - MILLI));
   };
 
+  const pairs = pegPairs(input.cabinet, input.placements);
+  const partnerAt = new Map<number, PegPair>();
+  const quasars = new Map<number, PegPair[]>();
+  const screens = pairs.filter((p) => p.effect === 'screenPrint');
+  const printed = new Set<number>();
+  const nextCopy = new Map<number, number>();
+  const stolen = new Map<number, { pegId: number; amount: number }>();
+  for (const p of pairs) {
+    partnerAt.set(p.a, p);
+    partnerAt.set(p.b, p);
+    if (p.effect === 'quasar') {
+      for (const id of [p.b, ...neighbours[p.b]!.map((q) => q.id)])
+        quasars.set(id, [...(quasars.get(id) ?? []), p]);
+    }
+  }
+  function sling(d: Disc) {
+    const direction = d.x * 2 < cab.width ? 1 : -1;
+    d.vx = direction * Math.max(Math.abs(d.vx), PAIR_EFFECT.launch);
+  }
   const compounded = new Map<number, number>();
   const inheritance = new Map<number, number>();
   const transfer = (
@@ -655,6 +676,7 @@ export function simulateDrop(input: DropInput): DropResult {
     to: Disc,
     chips: number,
     mult = 0,
+    synergy?: Synergy,
   ): void => {
     if (!chips && !mult) return;
     const reward = new Collector();
@@ -662,6 +684,7 @@ export function simulateDrop(input: DropInput): DropResult {
     if (mult) reward.addMult(mult);
     ledger.push({
       kind: 'transfer',
+      ...(synergy && { synergy }),
       part,
       pegId,
       tick,
@@ -689,6 +712,8 @@ export function simulateDrop(input: DropInput): DropResult {
     );
   }
   function inherit(parent: Disc, child: Disc): void {
+    const blood = stolen.get(parent.id);
+    if (blood) transfer('inheritancePeg', blood.pegId, parent, child, blood.amount, 0, 'bloodline');
     const pegId = inheritance.get(parent.id);
     if (pegId === undefined) return;
     inheritance.delete(parent.id);
@@ -729,6 +754,12 @@ export function simulateDrop(input: DropInput): DropResult {
       );
       transfer(part, peg.id, disc, donor, -amount);
       transfer(part, peg.id, disc, disc, amount);
+      const pair = partnerAt.get(peg.id);
+      if (pair?.effect === 'bloodline' && amount > 0)
+        stolen.set(disc.id, {
+          pegId: pair.b,
+          amount: Math.min(TALLY_CAP.chips, amount + (stolen.get(disc.id)?.amount ?? 0)),
+        });
     }
     if (part === 'equalizerPeg') {
       const active = discs.filter((d) => d.alive);
@@ -2188,6 +2219,11 @@ export function simulateDrop(input: DropInput): DropResult {
     const faceAtContact = disc.face;
     const beforeHit = scores.get(disc.id);
     const real = !passed && !dry && !negative(disc);
+    const pair = partnerAt.get(peg.id);
+    let synergy: Synergy | undefined;
+    let screen: { id: number; ops: ScoreOp[] } | undefined;
+    let bursts: PegPair[] | undefined;
+    let quasarCharges: { pegId: number; amount: number }[] | undefined;
     let pinHit = false;
     let fruitGain = 0,
       fruitMult = 0;
@@ -2233,6 +2269,7 @@ export function simulateDrop(input: DropInput): DropResult {
         holdSpring() {
           if (passed || disc.slungBy.has(peg.id)) return false;
           disc.slungBy.add(peg.id);
+          if (pair?.effect === 'slingshot') synergy = 'slingshot';
           disc.spring = { peg, release: tick + paramsAt(peg.id).springCup.params.holdTicks };
           disc.x = peg.x;
           disc.y = peg.y;
@@ -2276,6 +2313,10 @@ export function simulateDrop(input: DropInput): DropResult {
         shatter() {
           if (shattered.has(peg.id)) return;
           shattered.add(peg.id);
+          if (real && part === 'glassPeg' && pair?.effect === 'molten') {
+            pulses.push(PAIR_EFFECT.moltenPulseMilli);
+            synergy = 'molten';
+          }
           markers.push({ kind: 'shatter', tick, discId: disc.id, pegId: peg.id });
         },
         random: () => rng.next(),
@@ -2341,12 +2382,18 @@ export function simulateDrop(input: DropInput): DropResult {
         // part's memory; the Mirror Peg reads the disc as its other face.
         if (!behaviour.copies) behaviour.onContact(ctx);
         else {
-          const max = rankOf(peg.id) === PLONK_RANK;
-          const mirrored = behaviour.copies === 'mirror';
+          let origin = peg;
+          if (real && pair?.effect === 'hall') {
+            origin = pegs[nextCopy.get(pair.a) ?? peg.id]!;
+            nextCopy.set(pair.a, origin.id === pair.a ? pair.b : pair.a);
+            synergy = 'hall';
+          }
+          const max = rankOf(origin.id) === PLONK_RANK;
+          const mirrored = partAt(origin.id) === 'mirrorPeg';
           const sources =
             max && !mirrored
-              ? traceSources(cab, peg, partAt)
-              : [(mirrored ? mirrorOf(peg) : rightOf(peg)).id];
+              ? traceSources(cab, origin, partAt)
+              : [(mirrored ? mirrorOf(origin) : rightOf(origin)).id];
           let played = false;
           for (const id of sources) {
             const copied = partAt(id);
@@ -2422,6 +2469,23 @@ export function simulateDrop(input: DropInput): DropResult {
           }
         } else if (hazard === 'rift') protection = quotientLink(peg, hazard);
       }
+      // Screen Print repeats only direct score operations. Do not recurse through stamps, echo, cash or last drop's print.
+      if (real && screens.length && memory.coats?.[peg.id] && part && part !== 'stencilPeg') {
+        const press = screens.find((p) => !printed.has(p.b));
+        if (press) {
+          const ops = collector.ops.filter((op) =>
+            op.kind === 'addChips'
+              ? op.chips > 0
+              : op.kind === 'addMult'
+                ? op.milli > 0
+                : op.factorMilli > MILLI,
+          );
+          if (ops.length) {
+            printed.add(press.b);
+            screen = { id: press.b, ops };
+          }
+        }
+      }
       // A print is the best single direct scoring hit, measured on the
       // chip that earned it. Never print a print, cash, stamps or refunds.
       if (part && part !== 'stencilPeg' && !dry && !negative(disc) && collector.ops.length) {
@@ -2460,7 +2524,7 @@ export function simulateDrop(input: DropInput): DropResult {
           collector.addMult(mulMilli(bank.multMilli, params.refundMilli));
           bank.chips = bank.multMilli = 0;
           earnPeg(disc, part, peg.id, params.landingMilli);
-        } else if (part === 'supernovaPeg') {
+        } else if (part === 'supernovaPeg' && pair?.effect !== 'quasar') {
           const params = table.supernovaPeg.params;
           const charge = (oldMemory ?? 0) + settle(beforeHit).raw;
           if (charge >= params.threshold) {
@@ -2515,6 +2579,29 @@ export function simulateDrop(input: DropInput): DropResult {
       }
     } else
       plainReward(collector, disc.face, real && sour.delete(disc.id) ? limits.sourMilli : MILLI);
+    // Charge from actual contacts only. Never feed a pulse into another Quasar.
+    if (real && !hazard)
+      for (const q of quasars.get(peg.id) ?? []) {
+        if (
+          fired.has(q.a) ||
+          (q.a !== peg.id && house.spentInk(q.a)) ||
+          (q.b !== peg.id && house.spentInk(q.b))
+        )
+          continue;
+        const nova = paramsAt(q.a).supernovaPeg.params;
+        const charge = (pegMemory[q.a] ?? 0) + settle(beforeHit).raw;
+        if (q.a !== peg.id)
+          (quasarCharges ??= []).push({ pegId: q.a, amount: charge < nova.threshold ? charge : 0 });
+        if (charge < nova.threshold) {
+          pegMemory[q.a] = charge;
+          continue;
+        }
+        fired.add(q.a);
+        pegMemory[q.a] = 0;
+        (bursts ??= []).push(q);
+        earnPeg(disc, 'supernovaPeg', q.a, nova.landingMilli);
+        synergy = 'quasar';
+      }
     // Only paint that dried before this drop qualifies.
     const coat = memory.coats?.[peg.id];
     if (coat && !hazard && !dry && !negative(disc) && !disc.paintedHits?.has(peg.id)) {
@@ -2625,6 +2712,8 @@ export function simulateDrop(input: DropInput): DropResult {
     }
     ledger.push({
       kind: 'contact',
+      ...(quasarCharges && { quasarCharges }),
+      ...(synergy && { synergy }),
       ...(part && directBase > 0 && { directBase }),
       ...(real &&
         !protection &&
@@ -2665,6 +2754,20 @@ export function simulateDrop(input: DropInput): DropResult {
       ...(compound && { compounded: true as const }),
       ...(keptMult && { keptMult: true as const }),
     });
+    if (screen) {
+      const copy = new Collector();
+      copy.ops.push(...screen.ops);
+      ledger.push({
+        kind: 'transfer',
+        part: 'stencilPeg',
+        pegId: screen.id,
+        synergy: 'screenPrint',
+        tick,
+        fromId: disc.id,
+        discId: disc.id,
+        ...commit(copy, disc, true),
+      });
+    }
     if (activePart) shareHit(part, peg, disc);
 
     if (stamp && stamp !== 'minimalist' && stamp !== 'nonEuclidean')
@@ -2708,6 +2811,11 @@ export function simulateDrop(input: DropInput): DropResult {
       rankOf(protection.source) === PLONK_RANK
     )
       pulse(disc, peg, MILLI);
+    for (const q of bursts ?? []) {
+      const strength = paramsAt(q.a).supernovaPeg.params.pulseMilli;
+      pulse(disc, pegs[q.a]!, strength);
+      pulse(disc, pegs[q.b]!, strength);
+    }
     for (const strength of pulses) pulse(disc, peg, strength);
     if (relayTo)
       pulse(
@@ -3358,9 +3466,12 @@ export function simulateDrop(input: DropInput): DropResult {
     for (const band of bands) {
       if (!band.left || !bounceBand(d, x, y, band.a, band.b, cab.discRadius)) continue;
       band.left--;
+      const slingshot = partnerAt.has(band.a.id) || partnerAt.has(band.b.id);
+      if (slingshot) sling(d);
       if (!negative(d)) earnPeg(d, 'rubberBandPeg', band.a.id, band.bonus);
       ledger.push({
         kind: 'bandBounce',
+        ...(slingshot && { synergy: 'slingshot' as const }),
         tick,
         discId: d.id,
         pegId: band.a.id,
@@ -3526,6 +3637,7 @@ export function simulateDrop(input: DropInput): DropResult {
       disc.y = peg.y - dir * (minDist + PHYSICS.separationSlop);
       disc.vx = 0;
       disc.vy = -dir * paramsAt(peg.id).springCup.params.speed;
+      if (partnerAt.get(peg.id)?.effect === 'slingshot') sling(disc);
       ledger.push({ kind: 'fling', spring: true, tick, discId: disc.id, pegId: peg.id });
       return;
     }

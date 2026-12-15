@@ -16,6 +16,7 @@ export interface UpgradeChoice extends UpgradeTarget {
 export interface ForgeView {
   readonly choices: UpgradeChoice[];
   readonly funds: number;
+  readonly free?: boolean;
 }
 
 export function mintPegUpgrades(
@@ -106,12 +107,13 @@ export function runUpgradeList(
   body.append(wallet, list, status);
 
   function draw(focusIndex?: number, strike = false): void {
-    const { choices, funds } = read();
-    wallet.textContent = `$${funds} available`;
+    const { choices, funds, free } = read();
+    wallet.textContent = free ? 'Overkill · Next upgrade free' : `$${funds} available`;
     list.replaceChildren(
       ...choices.map(({ ability, pegId, rank, location }, index) => {
         const name = ABILITIES[ability].name;
-        const price = runUpgradeCost(ability, rank);
+        const cost = runUpgradeCost(ability, rank);
+        const price = free && cost !== undefined ? 0 : cost;
         const row = el('li');
         const info = el('div', 'run-upgrade-info');
         const rankName = (r: number) => (r === PLONK_RANK ? 'PLÖNK' : `Rank ${r}`);
@@ -123,7 +125,7 @@ export function runUpgradeList(
           info.append(el('span', '', gain || finish));
         }
         const purchase = button(
-          price === undefined ? 'Max rank' : `$${price}`,
+          price === undefined ? 'Max rank' : price === 0 ? 'Free' : `$${price}`,
           'leaf-button',
           () => {
             const ok = buy({ ability, rank, ...(pegId === undefined ? {} : { pegId }) });
