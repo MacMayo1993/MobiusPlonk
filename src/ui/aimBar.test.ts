@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { guideLayout } from './aimBar.ts';
+import { simulateDrop, STARTER_CABINET } from '../core/index.ts';
+import { critLabel, guideLayout } from './aimBar.ts';
 
 describe('drop guide', () => {
   it.each([
@@ -26,6 +27,7 @@ describe('drop guide', () => {
         expect(origin + g.markerX + g.end).toBeCloseTo(x + 3);
         expect(g.lead).toBe(140);
         expect(g.length).toBe(570);
+        expect(g.topVisible && g.bottomVisible).toBe(true);
       }
     },
   );
@@ -37,6 +39,25 @@ describe('drop guide', () => {
       360,
     );
     expect(g.lead).toBeGreaterThan(0);
+    expect(g.topVisible).toBe(false);
+    expect(g.bottomVisible).toBe(true);
     expect(15 + g.markerX + g.offset).toBeCloseTo(252 + (100 + g.lead) * 0.01);
+  });
+  it('omits closed mouths and never draws a target on a collapsed lane', () => {
+    const guide = { left: 30, right: 300, at: 500, x: 165, y: 180, binX: 165, binY: 601 };
+    const single = guideLayout({ ...guide, bottomLaunch: false }, 15, 70, 360);
+    expect(single.topVisible).toBe(true);
+    expect(single.bottomVisible).toBe(false);
+    const clipped = guideLayout(guide, 15, 650, 360);
+    expect(clipped.topVisible || clipped.bottomVisible).toBe(false);
+  });
+});
+
+describe('crit ribbon', () => {
+  it('counts the actual opening volley, including extra hopper and Mitosis chips', () => {
+    const input = { cabinet: STARTER_CABINET, seed: 5, placements: new Map(), x: 270, crit: true };
+    expect(critLabel(simulateDrop(input).ledger)).toBe('Crit · 2 PLONKS');
+    const fan = simulateDrop({ ...input, discs: 2, relics: ['goldNotchMitosis'] });
+    expect(critLabel(fan.ledger)).toBe('Crit · 4 PLONKS');
   });
 });

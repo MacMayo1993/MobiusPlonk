@@ -623,9 +623,6 @@
 #app .lane-word.is-cross {
   --tag-colour: var(--byrne-blue, #1f4f9e);
 }
-#app .lane-word.is-crit {
-  --tag-colour: #dfa83d;
-}
 #app .lane-word.is-nega {
   --tag-colour: var(--byrne-red, #c8341f);
 }
@@ -672,7 +669,8 @@
     transform: scale(1.35) rotate(-4deg);
   }
 }
-:root[data-motion='reduced'] #app :is(.lane-word, .lane-word::after, .lane-tail) {
+:root[data-motion='reduced'] #app :is(.lane-word, .lane-tail),
+:root[data-motion='reduced'] #app .lane-word::after {
   animation: none;
 }
 

@@ -11,6 +11,8 @@ import type { Prefs } from '../prefs.ts';
  */
 export interface Popups {
   readonly root: THREE.Object3D;
+  /** A brief light at the mouth the chip actually leaves, anchored to the cabinet. */
+  critLaunch(at: THREE.Vector3, face: 0 | 1): void;
   /** Show what a scoring event added. Returns without drawing if there is nothing to show. */
   score(
     at: THREE.Vector3,
@@ -231,6 +233,17 @@ export function createPopups(prefs: Prefs): Popups {
 
   return {
     root,
+    critLaunch(at, face) {
+      if (!prefs.flashes || prefs.reducedMotion) return;
+      // The open centre leaves the moving chip visible. Share the label cleanup on Skip.
+      const halo = span('', face === 0 ? 'crit-halo' : 'crit-halo is-rising');
+      halo.setAttribute('aria-hidden', 'true');
+      halo.append(span('', 'crit-rays'), span('', 'crit-wave'), span('', 'crit-arrow'));
+      const light = new CSS2DObject(halo);
+      light.position.copy(at);
+      root.add(light);
+      keep(light, 600);
+    },
     score(at, ops, cash, big = false, shoot: 'up' | 'down' = 'up', side) {
       let chips = 0;
       let added = 0;

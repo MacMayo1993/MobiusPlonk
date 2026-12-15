@@ -1,4 +1,11 @@
-import { AIM, RESOLUTION, type Aim, type MeterZone, type MeterZoneKind } from '../core/index.ts';
+import {
+  AIM,
+  RESOLUTION,
+  type Aim,
+  type LedgerEvent,
+  type MeterZone,
+  type MeterZoneKind,
+} from '../core/index.ts';
 import { button, el } from './dom.ts';
 
 export type DropAction = 'drop' | 'skip' | 'wait';
@@ -44,6 +51,17 @@ interface AimGuide {
   y: number;
   binX: number;
   binY: number;
+  bottomLaunch?: boolean;
+}
+
+/** Include extra hopper and Mitosis chips, but never later splits. */
+export function critLabel(ledger: readonly LedgerEvent[]): string {
+  let count = 0;
+  for (const event of ledger) {
+    if (event.tick > 0) break;
+    if (event.kind === 'launch') count++;
+  }
+  return `Crit · ${count} PLONKS`;
 }
 
 /** The marker uses the same thousandths as the crit/void zones, even when the
@@ -60,7 +78,18 @@ export function guideLayout(guide: AimGuide, origin: number, midY: number, width
   const lead = Math.min(length, Math.max(22, y - midY));
   const along = binY > y ? (midY + lead - y) / (binY - y) : 0;
   const joinX = x + along * (binX - x);
-  return { zoneLeft, zoneWidth, markerX, lead, length, offset: joinX - startX, end: binX - startX };
+  return {
+    zoneLeft,
+    zoneWidth,
+    markerX,
+    lead,
+    length,
+    offset: joinX - startX,
+    end: binX - startX,
+    // A clipped join is still part of the guide, but it isn't a launch point.
+    topVisible: y - midY >= 22 && y < binY,
+    bottomVisible: guide.bottomLaunch !== false && length > lead,
+  };
 }
 
 /** The face stays upright while the inlaid edge rolls with the sweep. */
@@ -142,11 +171,12 @@ export function mountAimBar(
   meterPrompt.append(meterLabel, meterKey);
   const groove = el('span', 'meter-groove');
   groove.setAttribute('aria-hidden', 'true');
+  const light = el('span', 'meter-light');
   const wake = el('span', 'meter-wake');
   wake.innerHTML = wakeArt;
   const impact = el('span', 'meter-impact');
   impact.append(el('i', 'meter-shot is-left'), el('i', 'meter-shot is-right'));
-  groove.append(wake, impact);
+  groove.append(light, wake, impact);
   const zones = el('span', 'meter-zones');
   zones.setAttribute('aria-hidden', 'true');
   const run = el('span', 'meter-run');
@@ -158,8 +188,12 @@ export function mountAimBar(
     trim.setAttribute('aria-hidden', 'true');
     marker.append(trim);
   }
-  const lead = el('span', 'meter-beam');
-  const lane = el('span', 'meter-beam');
+  const lead = el('span', 'meter-beam meter-lead');
+  const lane = el('span', 'meter-beam meter-lane');
+  lead.append(el('i', 'meter-glint'));
+  const top = el('i', 'meter-mouth is-top');
+  const bottom = el('i', 'meter-mouth is-bottom');
+  lane.append(top, bottom);
   run.append(lead, lane, marker);
   function beam(node: HTMLElement, x: number, y: number, dx: number, height: number) {
     node.style.height = height + 'px';
@@ -310,6 +344,9 @@ export function mountAimBar(
       zones.style.width = zoneWidth + 'px';
       const position = `translateX(${g.markerX}px)`;
       run.style.transform = position;
+      light.style.transform = position;
+      if (top.hidden === g.topVisible) top.hidden = !g.topVisible;
+      if (bottom.hidden === g.bottomVisible) bottom.hidden = !g.bottomVisible;
       if (model?.action === 'drop' && document.documentElement.dataset.motion !== 'reduced') {
         if (guide.at !== previousAt) returning = guide.at < previousAt;
         previousAt = guide.at;
