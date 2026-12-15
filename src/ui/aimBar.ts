@@ -1,4 +1,4 @@
-import { AIM, RESOLUTION, type MeterZone, type MeterZoneKind } from '../core/index.ts';
+import { AIM, RESOLUTION, type Aim, type MeterZone, type MeterZoneKind } from '../core/index.ts';
 import { button, el } from './dom.ts';
 
 export type DropAction = 'drop' | 'skip' | 'wait';
@@ -30,7 +30,7 @@ export interface AimHandlers {
 export interface AimBar {
   readonly element: HTMLElement;
   update(model: AimModel): void;
-  recoil(): void;
+  recoil(stop: Aim): void;
   setZone(zone: MeterZoneKind | null): void;
   /** Guide coordinates projected from the cabinet into viewport CSS pixels. */
   positionGuide(guide: AimGuide): void;
@@ -63,7 +63,39 @@ export function guideLayout(guide: AimGuide, origin: number, midY: number, width
   return { zoneLeft, zoneWidth, markerX, lead, length, offset: joinX - startX, end: binX - startX };
 }
 
-const ZONE_TEXT: Record<MeterZoneKind, string> = { crit: '', red: '−', void: '' };
+/** The face stays upright while the inlaid edge rolls with the sweep. */
+const chipArt = `<svg viewBox="0 0 64 64" aria-hidden="true">
+  <defs>
+    <linearGradient id="meter-brass" x2=".3" y2="1">
+      <stop stop-color="#fff5cc"/><stop offset=".22" stop-color="#e9b85c"/>
+      <stop offset=".52" stop-color="#975627"/><stop offset=".8" stop-color="#ffe197"/>
+      <stop offset="1" stop-color="#a26a27"/>
+    </linearGradient>
+    <radialGradient id="meter-enamel" cx=".34" cy=".25" r=".8">
+      <stop stop-color="white" stop-opacity=".6"/><stop offset=".39" stop-color="white" stop-opacity="0"/>
+      <stop offset=".7" stop-color="#001737" stop-opacity=".25"/><stop offset="1" stop-color="#060817" stop-opacity=".75"/>
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="32" r="31" fill="url(#meter-brass)" stroke="#27180e" stroke-width="2"/>
+  <circle cx="32" cy="32" r="27" fill="currentColor" stroke="#3c2305" stroke-width="2"/>
+  <circle class="meter-inlay" cx="32" cy="32" r="23" fill="none" stroke="#fff7da" stroke-width="6" stroke-dasharray="7 11" pathLength="144"/>
+  <circle cx="32" cy="32" r="27" fill="url(#meter-enamel)"/>
+  <circle cx="32" cy="32" r="17" fill="none" stroke="#fff6c7" stroke-width="1.6"/>
+  <g fill="white">
+    <circle class="meter-pip" cx="32" cy="32" r="6.5"/>
+    <path class="meter-up" d="M21 32l11-12 11 12h-7v11h-8V32Z"/>
+    <path class="meter-minus" d="M21 29h22v6H21Z"/>
+    <path class="meter-star" d="M32 17Q34 30 47 32Q34 34 32 47Q30 34 17 32Q30 30 32 17" />
+    <path d="M10 28Q14 8 36 9Q20 11 10 28" opacity=".75"/>
+  </g>
+</svg>`;
+
+// A ribbon with three broken strands and a tiny four-point glint. Mirror on the way back.
+const wakeArt = `<svg viewBox="0 0 84 22" aria-hidden="true" fill="currentColor">
+  <path d="M1 11Q34 11 55 9T84 5V17Q68 12 45 12Z" opacity=".7"/>
+  <path d="M12 5Q34 6 60 5T84 1V4Q62 8 12 5M29 18Q57 18 84 16V20Q58 17 29 18"/>
+  <path fill="#fff9dc" d="M25 10l1.5 3.5L30 15l-3.5 1.5L25 20l-1.5-3.5L20 15l3.5-1.5ZM54 0l1 2 2 1-2 1-1 2-1-2-2-1 2-1ZM43 11l38-1v2Z"/>
+</svg>`;
 
 /**
  * Chute keys in the Mint, or a moving Drop / Skip button under the Contract HUD.
@@ -88,7 +120,7 @@ export function mountAimBar(
   // The drop meter (Contract): the entire sweeping bar IS the clickable Drop button, with the
   // Crit (+1) / Red (−) zones and the blue dropper chip reticle overlaid directly on top of it.
   let pressedAction: DropAction | null = null;
-  const meter = button('', 'meter twist', (event) => {
+  const meter = button('', 'meter', (event) => {
     if (event.detail === 0) {
       handlers.onDropAction(); // Keyboard or assistive activation.
       return;
@@ -107,37 +139,21 @@ export function mountAimBar(
   const meterLabel = el('span', 'meter-label', 'Drop');
   const meterKey = el('kbd', 'key-hint', 'Space');
   meterKey.setAttribute('aria-hidden', 'true');
-  const meterCount = el('span', 'meter-count');
-  meterCount.setAttribute('aria-hidden', 'true');
-  meterPrompt.append(meterLabel, meterKey, meterCount);
+  meterPrompt.append(meterLabel, meterKey);
+  const groove = el('span', 'meter-groove');
+  groove.setAttribute('aria-hidden', 'true');
+  const wake = el('span', 'meter-wake');
+  wake.innerHTML = wakeArt;
+  const impact = el('span', 'meter-impact');
+  impact.append(el('i', 'meter-shot is-left'), el('i', 'meter-shot is-right'));
+  groove.append(wake, impact);
   const zones = el('span', 'meter-zones');
   zones.setAttribute('aria-hidden', 'true');
   const run = el('span', 'meter-run');
   run.setAttribute('aria-hidden', 'true');
   const marker = el('span', 'meter-marker');
-  marker.innerHTML = `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
-    <defs>
-      <linearGradient id="meter-brass" x2="0.7" y2="1">
-        <stop stop-color="#946524"/>
-        <stop offset=".22" stop-color="#fff3c8"/>
-        <stop offset=".52" stop-color="#bb8937"/>
-        <stop offset=".83" stop-color="#573311"/>
-        <stop offset="1" stop-color="#e0b467"/>
-      </linearGradient>
-      <radialGradient id="meter-enamel" cx=".31" cy=".23" r=".78">
-        <stop stop-color="white" stop-opacity=".85"/>
-        <stop offset=".24" stop-color="white" stop-opacity=".09"/>
-        <stop offset=".45" stop-opacity="0"/>
-        <stop offset="1" stop-color="#090710" stop-opacity=".56"/>
-      </radialGradient>
-    </defs>
-    <circle cx="32" cy="32" r="30.5" fill="url(#meter-brass)" stroke="#211e21" stroke-width="2"/>
-    <circle class="meter-chip-face" cx="32" cy="32" r="26.5" fill="#356fa9"/>
-    <circle cx="32" cy="32" r="23" fill="none" stroke="#ede0bc" stroke-width="4" stroke-dasharray="3 9" pathLength="144"/>
-    <circle cx="32" cy="32" r="18.5" fill="none" stroke="url(#meter-brass)" stroke-width="1.4"/>
-    <circle cx="32" cy="32" r="5.5" fill="#f6f2e8"/>
-    <circle cx="32" cy="32" r="26.5" fill="url(#meter-enamel)"/>
-  </svg>`;
+  marker.innerHTML = chipArt;
+  const inlay = marker.querySelector<SVGCircleElement>('.meter-inlay')!;
   if (trim) {
     trim.setAttribute('aria-hidden', 'true');
     marker.append(trim);
@@ -151,34 +167,16 @@ export function mountAimBar(
     node.style.transform = `matrix(1,0,${height ? dx / height : 0},1,${x},${y})`;
   }
 
-  // Option 4 Euclid Collider Arc + dual top-sine / bottom-cosine outward waves + torus wrap bolts.
-  const colliderHalo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  colliderHalo.setAttribute('viewBox', '0 0 420 34');
-  colliderHalo.setAttribute('preserveAspectRatio', 'none');
-  colliderHalo.setAttribute('class', 'meter-collider-halo');
-  colliderHalo.setAttribute('aria-hidden', 'true');
-  colliderHalo.innerHTML =
-    '<defs><linearGradient id="meter-halo-g" x1="0%" y1="0%" x2="100%" y2="0%">' +
-    '<stop offset="0%" stop-color="#56b4ff"/>' +
-    '<stop offset="50%" stop-color="#ffe7a0"/>' +
-    '<stop offset="100%" stop-color="#ff6b4a"/>' +
-    '</linearGradient></defs>' +
-    '<rect class="meter-halo-rect" x="2" y="2" width="416" height="30" rx="15" fill="none" stroke="url(#meter-halo-g)" stroke-width="1.8"/>' +
-    // Top sine waves shooting outward left (Blue) and right (Red) from center
-    '<path class="meter-wave-out is-b" d="M210 6 Q192 1 174 6 T138 6 T102 6 T66 6 T30 6 T4 6" fill="none" stroke="#6cc2ff" stroke-width="2" stroke-linecap="round"/>' +
-    '<path class="meter-wave-out is-r" d="M210 6 Q228 1 246 6 T282 6 T318 6 T354 6 T390 6 T416 6" fill="none" stroke="#ff7a5c" stroke-width="2" stroke-linecap="round"/>' +
-    // Bottom cosine waves (phase-shifted) shooting outward left (Blue) and right (Red) from center
-    '<path class="meter-wave-out is-b" d="M210 28 Q192 33 174 28 T138 28 T102 28 T66 28 T30 28 T4 28" fill="none" stroke="#6cc2ff" stroke-width="2" stroke-linecap="round"/>' +
-    '<path class="meter-wave-out is-r" d="M210 28 Q228 33 246 28 T282 28 T318 28 T354 28 T390 28 T416 28" fill="none" stroke="#ff7a5c" stroke-width="2" stroke-linecap="round"/>';
-
-  const colliderClip = el('span', 'meter-collider-clip');
-  colliderClip.setAttribute('aria-hidden', 'true');
-  colliderClip.append(el('span', 'meter-pulse-blue'), el('span', 'meter-pulse-red'));
-
+  // Remember the last painted span. The stop can be a board press captured a frame
+  // earlier, so launch effects use the accepted stop, not the next animation frame.
+  let zoneLeft = 0;
+  let zoneWidth = 0;
+  let previousAt = 0;
+  let returning = false;
   // An invisible pad inside the button: taps a little above or below the thin track still drop.
   const hit = el('span', 'meter-hit');
   hit.setAttribute('aria-hidden', 'true');
-  meter.append(hit, colliderHalo, colliderClip, meterPrompt, zones, run);
+  meter.append(hit, groove, zones, run, meterPrompt);
   meter.hidden = true;
   let zonesKey = '';
 
@@ -207,12 +205,11 @@ export function mountAimBar(
     dropLabel.textContent = model.action === 'skip' ? 'Skip' : 'Drop';
     count.textContent = `×${discs}`;
     count.hidden = !dropping || discs < 2;
-    // Contract drop track stays clean and text-free while aiming; only show a subtle Skip label
-    // while a drop is in flight.
+    // Only show the prompt during playback, when the track becomes Skip.
     meterPrompt.hidden = model.action !== 'skip';
     meterLabel.textContent = 'Skip';
     meterKey.hidden = model.action !== 'skip';
-    meterCount.hidden = true;
+
     if (live) {
       drop.dataset.zone = live;
       meter.dataset.zone = live;
@@ -246,6 +243,7 @@ export function mountAimBar(
         node.setAttribute('aria-pressed', String(i === next.chute));
         node.disabled = !(next.chutesEnabled ?? next.action === 'drop');
       });
+      if (next.action !== 'skip') delete meter.dataset.fired;
       meter.classList.toggle('is-still', next.action !== 'drop');
       meter.classList.toggle('is-skip', next.action === 'skip');
       meter.disabled = next.action === 'wait';
@@ -254,23 +252,21 @@ export function mountAimBar(
       if (next.meter && nextKey !== zonesKey) {
         zones.replaceChildren(
           ...next.meter.map((z) => {
-            const node = el('span', `meter-zone is-${z.kind}`, ZONE_TEXT[z.kind]);
+            const node = el('span', `meter-zone is-${z.kind}`);
             if (z.kind === 'crit') {
-              const torus = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-              torus.setAttribute('viewBox', '0 0 28 28');
-              torus.setAttribute('class', 'meter-torus-ring');
-              torus.setAttribute('aria-hidden', 'true');
-              torus.innerHTML =
-                '<ellipse cx="14" cy="14" rx="5.5" ry="11" fill="none" stroke="#fff6d0" stroke-width="2"/>' +
-                '<ellipse cx="14" cy="14" rx="2.2" ry="7.2" fill="none" stroke="#56b4ff" stroke-width="1" opacity="0.82"/>';
-              node.append(torus);
+              const star = el('i', 'meter-prize');
+              node.append(star);
               if (z.to - z.from > AIM.critWidth) {
                 const inner = el('i', 'gold-core');
                 inner.style.width = (100 * AIM.critWidth) / (z.to - z.from) + '%';
                 node.append(inner);
               }
-              if ((next.critExtra ?? 1) > 1)
-                node.append(el('b', 'gold-extra', '+' + next.critExtra));
+              if ((next.critExtra ?? 1) > 1) {
+                star.classList.add('has-extra');
+                star.textContent = '+' + next.critExtra;
+              }
+            } else {
+              node.append(el('i', 'meter-danger'));
             }
             node.style.left = `${(z.from / AIM.span) * 100}%`;
             node.style.width = `${((z.to - z.from) / AIM.span) * 100}%`;
@@ -288,19 +284,14 @@ export function mountAimBar(
       drop.classList.toggle('is-skip', next.action === 'skip');
       label();
     },
-    recoil() {
+    recoil(stop) {
       if (document.documentElement.dataset.motion === 'reduced') return;
-      // Animate the accepted launch. The interactive track never waits for a pointerup.
-      meter.animate(
-        [
-          { transform: 'none' },
-          { transform: 'translateY(2px) scaleY(.82)', offset: 0.16 },
-          { transform: 'translateY(-1px) scaleY(1.08)', offset: 0.42 },
-          { transform: 'scaleY(.96)', offset: 0.7 },
-          { transform: 'none' },
-        ],
-        { duration: 205, easing: 'ease-out' },
-      );
+      const along = (stop.at / AIM.span) * zoneWidth;
+      impact.style.left = zoneLeft + along + 'px';
+      // The two crit chips reach their respective ends together.
+      impact.style.setProperty('--to-left', along + 'px');
+      impact.style.setProperty('--to-right', zoneWidth - along + 'px');
+      meter.dataset.fired = stop.zone ?? (model?.redLaunch ? 'up' : 'drop');
     },
     positionGuide(guide) {
       const parentRect = element.getBoundingClientRect();
@@ -313,9 +304,19 @@ export function mountAimBar(
         rect.top + rect.height / 2,
         meter.clientWidth,
       );
-      zones.style.left = g.zoneLeft + 'px';
-      zones.style.width = g.zoneWidth + 'px';
-      run.style.transform = `translateX(${g.markerX}px)`;
+      zoneLeft = g.zoneLeft;
+      zoneWidth = g.zoneWidth;
+      zones.style.left = zoneLeft + 'px';
+      zones.style.width = zoneWidth + 'px';
+      const position = `translateX(${g.markerX}px)`;
+      run.style.transform = position;
+      if (model?.action === 'drop' && document.documentElement.dataset.motion !== 'reduced') {
+        if (guide.at !== previousAt) returning = guide.at < previousAt;
+        previousAt = guide.at;
+        wake.style.transform = position + (returning ? ' scaleX(-1)' : '');
+        // About 80 CSS pixels around a 26px chip. Subtract the offset when panning.
+        inlay.style.transform = `rotate(${((g.markerX - g.zoneLeft) * 360) / 80}deg)`;
+      }
       beam(lead, 0, 0, g.offset, g.lead);
       beam(lane, g.offset, g.lead, g.end - g.offset, g.length - g.lead);
     },

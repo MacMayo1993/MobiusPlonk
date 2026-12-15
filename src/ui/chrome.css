@@ -507,15 +507,6 @@
   color: var(--byrne-red);
 }
 
-/* Keep the track inside the frame when the projected board extends past it. The guide
-   uses the measured track width to line the marker up with its actual launch point. */
-.hud-drop-slot .meter {
-  max-width: 100%;
-  margin-left: clamp(0px, var(--launch-left, 0px), 100% - var(--launch-width, 100%));
-}
-#app .hud-drop-slot .meter.is-skip {
-  background: linear-gradient(#2c3440, #16202c);
-}
 #app .meter-label {
   color: var(--chrome-paper-2);
   font-family: var(--display);
@@ -525,16 +516,6 @@
 }
 #app :is(.hud-quota-ink, .hud-quota-text, .hud-cash) {
   text-shadow: none;
-}
-
-/* Once a PLONK leaves the drop track it is on the board: its chip drops out of the track instead
-   of standing still at the launch point for the whole drop. */
-#app[data-screen='game'][data-phase] .hud-bridge .meter.is-skip .meter-marker {
-  opacity: 0;
-  transform: translate(-50%, 10%) scale(0.55);
-  transition:
-    opacity 0.22s var(--ease-out),
-    transform 0.22s var(--ease-out);
 }
 
 /* The combo lane: named callouts (a special peg's placard, Echo, Warp, Split, a Savant's line)

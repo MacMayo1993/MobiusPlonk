@@ -144,7 +144,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       ],
       actionLabel: 'Aim for gold',
       action:
-        'Stop on the gold notch to launch from both ends. Tap a landed PLONK to replay its journey.',
+        'Tap when the chip grows gold wings to launch from both ends. Tap a landed PLONK to replay its journey.',
     },
     {
       key: '02-workshop',

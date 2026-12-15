@@ -70,7 +70,7 @@ export interface Hud {
   updateCounters(
     model: Pick<HudModel, 'cash' | 'tally' | 'roundScore' | 'liveDrop' | 'bankedScore'>,
   ): void;
-  /** Play the combined A+B+D Crit (+1) burst across the Glass Bridge and Drop bar. */
+  /** Highlight the score cells in sequence on a crit. */
   playCrit(): void;
   /** Name what just scored, under the tally; a multiplier punches the Mult cell. Null clears. */
   showSource(chips: readonly SourceChip[] | null, multiplies?: boolean): void;
@@ -187,10 +187,6 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
   head.append(left, stats);
 
   const dropSlot = el('div', 'hud-drop-slot');
-  const fxCanvas = document.createElement('canvas');
-  fxCanvas.className = 'hud-crit-fx';
-  fxCanvas.setAttribute('aria-hidden', 'true');
-
   const bridge = el('div', 'hud-bridge');
   // Named callouts from the board print here, under the drop track (see Popups.setLane).
   const comboLane = el('div', 'combo-lane');
@@ -198,7 +194,7 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
   const closing = el('div', 'hud-closing');
   closing.hidden = true;
   closing.setAttribute('role', 'status');
-  bridge.append(head, closing, dropSlot, fxCanvas, comboLane);
+  bridge.append(head, closing, dropSlot, comboLane);
 
   // The live cue sits in the track. The settled headline and button sit below it.
   const source = el('span', 'tally-source');
@@ -239,143 +235,6 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
   dropSlot.append(source);
   top.append(bridge, tray, relicTip, status);
   let tallyShown = false;
-
-  // Combined A + B + D Crit (+1) animation state (only runs rAF while bursts are active).
-  interface CritBurst {
-    t: number;
-    readonly dur: number;
-    readonly cx: number;
-    readonly cy: number;
-    readonly trackY: number;
-    readonly trackH: number;
-    readonly sparks: readonly { vx: number; vy: number; size: number }[];
-  }
-  const bursts: CritBurst[] = [];
-  let rafId = 0;
-  let lastNow = 0;
-
-  const drawBursts = (now: number): void => {
-    const dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 1 / 60;
-    lastNow = now;
-    const rect = bridge.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(1, rect.width);
-    const h = Math.max(1, rect.height);
-    const cw = Math.round(w * dpr);
-    const ch = Math.round(h * dpr);
-    if (fxCanvas.width !== cw || fxCanvas.height !== ch) {
-      fxCanvas.width = cw;
-      fxCanvas.height = ch;
-    }
-    const ctx = fxCanvas.getContext('2d');
-    if (ctx) {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      for (const b of bursts) {
-        b.t += dt;
-        const p = b.t / b.dur;
-        if (p >= 1) continue;
-        const ease = 1 - (1 - p) * (1 - p) * (1 - p);
-        const fade = Math.pow(1 - p, 1.45);
-
-        // A1: Expanding golden shockwave ring
-        const r = 8 + ease * 72;
-        ctx.strokeStyle = `rgba(236, 213, 145, ${0.95 * fade})`;
-        ctx.lineWidth = 2.8 * (1 - p * 0.65);
-        ctx.beginPath();
-        ctx.arc(b.cx, b.cy, r, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // A2: Specular diagonal sheen sweeping across the Glass Bridge
-        const sx = -80 + ease * (w + 160);
-        const sg = ctx.createLinearGradient(sx - 44, 0, sx + 44, 0);
-        sg.addColorStop(0, 'rgba(236, 217, 157, 0)');
-        sg.addColorStop(0.5, `rgba(236, 217, 157, ${0.42 * fade})`);
-        sg.addColorStop(1, 'rgba(236, 217, 157, 0)');
-        ctx.fillStyle = sg;
-        ctx.fillRect(0, 0, w, h);
-
-        // A3: Upward golden spark shards
-        for (const s of b.sparks) {
-          const px = b.cx + s.vx * b.t;
-          const py = b.cy + s.vy * b.t + 70 * b.t * b.t;
-          ctx.fillStyle = `rgba(236, 214, 148, ${0.95 * fade})`;
-          ctx.beginPath();
-          ctx.arc(px, py, s.size * fade, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // B: Twin-Chip Mitosis Split + golden energy tether at the +1 impact point
-        const sep = Math.sin(Math.min(1, p * 1.55) * Math.PI * 0.5) * 19;
-        const flash = Math.max(0, 1 - p * 4.2);
-        if (flash > 0) {
-          const fg = ctx.createRadialGradient(b.cx, b.cy, 2, b.cx, b.cy, 34);
-          fg.addColorStop(0, `rgba(255, 250, 220, ${flash})`);
-          fg.addColorStop(1, 'rgba(223, 180, 89, 0)');
-          ctx.fillStyle = fg;
-          ctx.fillRect(b.cx - 36, b.cy - 36, 72, 72);
-        }
-        ctx.strokeStyle = `rgba(236, 212, 144, ${0.9 * fade})`;
-        ctx.lineWidth = 3.5 * fade;
-        ctx.beginPath();
-        ctx.moveTo(b.cx - sep, b.cy);
-        ctx.lineTo(b.cx + sep, b.cy);
-        ctx.stroke();
-        for (const dir of [-1, 1]) {
-          const mx = b.cx + dir * sep;
-          ctx.fillStyle = `rgba(235, 220, 164, ${fade})`;
-          ctx.beginPath();
-          ctx.arc(mx, b.cy, 7.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = `rgba(109, 168, 217, ${0.95 * fade})`;
-          ctx.beginPath();
-          ctx.arc(mx, b.cy, 5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // D: 3 staggered golden sonar arcs sweeping outward along the Drop track
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(8, b.trackY, w - 16, b.trackH);
-        ctx.clip();
-        for (let k = 0; k < 3; k++) {
-          const lp = (p - k * 0.09) / (1 - k * 0.09);
-          if (lp <= 0 || lp >= 1) continue;
-          const le = 1 - Math.pow(1 - lp, 2.4);
-          const lf = Math.pow(1 - lp, 1.3);
-          const dist = le * (w * 0.65);
-          ctx.strokeStyle = `rgba(236, 213, 145, ${0.88 * lf})`;
-          ctx.lineWidth = 2.2 - k * 0.35;
-          for (const dir of [-1, 1]) {
-            const rx = b.cx + dir * dist;
-            ctx.beginPath();
-            ctx.arc(
-              rx - dir * 10,
-              b.cy,
-              15,
-              dir > 0 ? -0.9 : Math.PI - 0.9,
-              dir > 0 ? 0.9 : Math.PI + 0.9,
-            );
-            ctx.stroke();
-          }
-        }
-        ctx.restore();
-      }
-      ctx.restore();
-    }
-    for (let i = bursts.length - 1; i >= 0; i--) {
-      if (bursts[i]!.t >= bursts[i]!.dur) bursts.splice(i, 1);
-    }
-    if (bursts.length > 0) {
-      rafId = requestAnimationFrame(drawBursts);
-    } else {
-      rafId = 0;
-      lastNow = 0;
-      if (ctx) ctx.clearRect(0, 0, w, h);
-    }
-  };
 
   let quota = 0;
   let lastScore = NaN;
@@ -437,48 +296,13 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
     comboLane,
     updateCounters,
     playCrit() {
-      // D1: Kinetic bridge punch + sequential golden highlight wave through Chips × Mult = Payout
-      bridge.classList.remove('is-crit-punch');
-      void bridge.offsetWidth;
-      bridge.classList.add('is-crit-punch');
-      const meterEl = dropSlot.querySelector<HTMLElement>('.meter');
-      if (meterEl) {
-        meterEl.classList.remove('is-crit-collider');
-        void meterEl.offsetWidth;
-        meterEl.classList.add('is-crit-collider');
-        window.setTimeout(() => meterEl.classList.remove('is-crit-collider'), 860);
-      }
+      const root = document.documentElement;
+      if (root.dataset.motion === 'reduced' || root.hasAttribute('data-no-flashes')) return;
       eqCells.forEach((cellEl, i) => {
         window.setTimeout(() => {
-          cellEl.classList.remove('is-crit-wave');
-          void cellEl.offsetWidth;
-          cellEl.classList.add('is-crit-wave');
+          accent(cellEl, 'is-crit-wave', 420);
         }, i * 65);
       });
-
-      const bRect = bridge.getBoundingClientRect();
-      const dRect = dropSlot.getBoundingClientRect();
-      const marker = dropSlot.querySelector('.meter-run')!.getBoundingClientRect();
-      const cx = marker.left - bRect.left;
-      const cy = dRect.top - bRect.top + dRect.height * 0.5;
-      const sparks = Array.from({ length: 16 }, (_, i) => {
-        const ang = -Math.PI * 0.12 - ((i + 0.5) / 16) * Math.PI * 0.76;
-        const spd = 55 + ((i * 37) % 95);
-        return { vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: 1.6 + (i % 3) * 0.65 };
-      });
-      bursts.push({
-        t: 0,
-        dur: 0.88,
-        cx,
-        cy,
-        trackY: dRect.top - bRect.top,
-        trackH: Math.max(20, dRect.height),
-        sparks,
-      });
-      if (!rafId) {
-        lastNow = 0;
-        rafId = requestAnimationFrame(drawBursts);
-      }
     },
     showSource(chips, multiplies = false) {
       const parent = (chips && dropSlot.querySelector('.meter')) || dropSlot;

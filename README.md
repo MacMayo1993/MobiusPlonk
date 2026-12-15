@@ -17,7 +17,7 @@
 Current rules **0.78.0** · December 15, 2026
 
 - **[Four counter pegs and Turnabout](#countering-hazards)** reward you for playing into the house’s hazards. Compare shows which sockets protect each hazard.
-- **The drop guide** follows the moving chip to the launch lane, including at higher zoom. Your PLONK rack now sits beside the zoom controls so loading a chip keeps the bar centered.
+- **The drop bar** has a rolling chip with a short trail that shows which way it’s moving. The guide connects the chip to its launch lane, even when you zoom in. The PLONK rack sits beside the zoom controls so loading a chip keeps the bar centered.
 - **Overkill** adds up to three bonus Seals, a free upgrade, a Rare or better Peg Pack and a Savant choice when you exceed the Closing target. [See the thresholds](#overkill).
 - **[Six peg combinations](docs/card-index.md#neighboring-pegs)** activate when their parts sit next to each other. A diamond marks the link. Move either part to change the pairing.
 - **Compare** on a peg card tests two positions against your current layout. **Peg stats** shows quiet sockets and each installed part’s direct share of the previous level.
@@ -86,8 +86,8 @@ The peg stays visible while its rim lights up. Four diamonds mean PLONKS, diagon
 
 ### Aim, risk and playback
 
-- The marker normally takes **1.5 seconds** to travel across the bar. The gold notch covers **7%** of it. A crit sends blue down from the top and red up from the bottom. The pair costs just one drop.
-- The black **7.5% at each end** launches a nega-PLONK. It dives through the twist and subtracts its payout from the stage score, down to zero. You keep cash earned on the drop. The Red Sweep boss adds two more danger zones.
+- The chip normally takes **1.5 seconds** to cross the bar. The gold notch covers **7%** of it. Tap when the chip grows gold wings for a crit. Blue drops from the top and red shoots up from the bottom, both for the cost of one drop.
+- The striped ends each cover **7.5%** of the bar. Tapping when the chip shows a minus sign launches a nega-PLONK. It dives through the twist and subtracts its payout from the stage score, down to zero. You keep cash earned on the drop. The Red Sweep boss adds two more danger zones.
 - A chip locks its face after **six flips within two seconds** or **12 total flips**. Further rail contacts bounce it back into play. A drop can have six live chips. Trigger generation stops at 800 scoring contacts or 60 simulated seconds.
 - **Skip** finishes playback with the same result. Speed and reduced motion change how you watch the drop.
 

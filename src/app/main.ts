@@ -192,6 +192,7 @@ import '../ui/cardFeedback.css';
 import '../ui/shopLeaf.css';
 import '../ui/bookPages.css';
 import '../ui/chrome.css';
+import '../ui/aimBar.css';
 import '../ui/insights.css';
 import '../ui/tactile.css';
 import '../ui/cardPlate.css';
@@ -359,6 +360,7 @@ function main(): void {
     if (prefs.haptics && !settings.haptics) haptics.stop();
     prefs.haptics = settings.haptics;
     document.documentElement.dataset.motion = prefs.reducedMotion ? 'reduced' : 'full';
+    document.documentElement.toggleAttribute('data-no-flashes', !prefs.flashes);
     if (prefs.reducedMotion || !prefs.popups) deposits.clear();
     if (playing === 'run') playback.setSpeed(settings.speed);
     sound.refresh();
@@ -1976,7 +1978,7 @@ function main(): void {
     render();
     // Measure the fall from the track in its playback layout.
     const leadIn = leadInUnits();
-    aim.recoil();
+    if (result.aim) aim.recoil(result.aim);
     sound.cue('release');
     haptics.launch(zone);
     if (zone) {
@@ -4317,7 +4319,7 @@ function main(): void {
       'Each PLONK scores separately. Tap Skip to see the result.',
     );
     director.startDrop();
-    aim.recoil();
+    if (result.aim) aim.recoil(result.aim);
     sound.cue('release');
     haptics.launch(zone);
     playback.setSpeed(Math.max(2, settings.speed));

@@ -115,47 +115,6 @@
 .portal-socket:hover {
   box-shadow: inset 0 0 0 2px #b99243;
 }
-.hud-drop-slot .meter.red-launch:not([data-zone]) .meter-chip-face {
-  fill: #d44734;
-}
-.meter.red-launch:not(.is-still) .meter-marker::after {
-  content: '↑';
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: white;
-  font-weight: bold;
-}
-.ghost-stop,
-.gold-core,
-.gold-extra {
-  position: absolute;
-  pointer-events: none;
-}
-.ghost-stop {
-  z-index: 3;
-  top: 12%;
-  bottom: 12%;
-  border-left: 2px dashed #f5faff;
-  filter: drop-shadow(0 1px 1px #172a43);
-}
-.gold-core {
-  height: 85%;
-  top: 7.5%;
-  left: 50%;
-  transform: translateX(-50%);
-  border-inline: 1px solid #fff7d7;
-}
-.gold-extra {
-  right: -13px;
-  top: -2px;
-  font: bold 10px/1.25 monospace;
-  color: #fff0ad;
-  background: #503915;
-  border-radius: 3px;
-  padding: 0 1px;
-}
 .hud-drops.has-extra .pip:last-child {
   outline: 1px solid #c28833;
   outline-offset: 1px;
