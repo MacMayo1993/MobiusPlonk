@@ -195,8 +195,8 @@ export const RELICS = {
     name: 'Sympathetic Bins',
     price: 8,
     summary:
-      'Land in both rows of a column in one drop → +35 PLONKS. Repeat the same bin → repeat its reward (+0.50 for mult bins).',
-    params: { sharedChips: 35, plonkMultMilli: 750 },
+      'Land at either end to add +10% for the run to that column, up to ×2. In one drop, pair ends for +35 base or repeat a bin for its reward (+0.50 mult on mult bins).',
+    params: { sharedChips: 35, plonkMultMilli: 750, stepMilli: 100, maxLandings: 10 },
   },
   // Positional cards: they read the gallery itself (rules/gallery.ts). Blue reads left to right,
   // red right to left, so where a card hangs decides which chips it answers.

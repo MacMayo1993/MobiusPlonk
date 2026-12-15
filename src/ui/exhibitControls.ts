@@ -13,6 +13,7 @@ import {
   catcherBins,
   encounter,
   EXHIBIT_RULES,
+  LANDING_BONUS,
   setupHazards,
   shopOfferPrice,
   stakeAmount,
@@ -116,7 +117,13 @@ export function exhibitControls(
     const n = stakeAmount(run);
     if (n > 0)
       option(
-        'Stake $' + n + ' · +' + ((n * power) / 1000).toFixed(2) + ' mult',
+        'Stake $' +
+          n +
+          ' · +' +
+          ((n * power) / 1000).toFixed(2) +
+          ' mult · +' +
+          (n * LANDING_BONUS.allIn.dollar) / 10 +
+          '% at landing',
         () => send(n),
         selected[0] === n,
       );
@@ -155,7 +162,7 @@ export function exhibitControls(
       option('Auto · first +40', () => send(), !selected.length).style.gridColumn = '1 / -1';
     return note(
       mode === 'column'
-        ? 'Either end pays. A landing one column away earns a quarter bonus.'
+        ? 'Either end pays ×1.75 on target or ×1.20 one column away. Each can pay once.'
         : 'Choose a prize to skip for a return flight, or leave it on Auto.',
     );
   }
@@ -173,9 +180,9 @@ export function exhibitControls(
       mode === 'shift'
         ? 'First landing · +' +
             EXHIBIT_RULES.alignedBase +
-            ' aligned or +' +
+            ' base and ×1.20 aligned or +' +
             power +
-            ' shifted. Bottom moves the other way.'
+            ' base and ×1.50 shifted. Bottom moves the other way.'
         : mode === 'toggle'
           ? 'A bump pays both chips. If they miss, landing with a partner still in flight pays half. Off disables both.'
           : 'Reflect the first clean exit on this side.',
@@ -237,7 +244,11 @@ export function exhibitControls(
       auto
         ? 'Auto · ' +
             valueText(auto) +
-            ' on the first plain hit. Tap a socket to aim for the amount below.'
+            ' on first plain hit and +' +
+            LANDING_BONUS[imprint].auto / 10 +
+            '% at landing. Aim at a socket for +' +
+            LANDING_BONUS[imprint].aimed / 10 +
+            '% instead.'
         : 'Pick a hit to launch an extra chip on the opposite face.',
     );
     // Identical choices can come from repeated hits on one peg. Keep the
@@ -267,12 +278,12 @@ export function exhibitControls(
   } else
     note(
       mode === 'band'
-        ? 'Auto spans the center gap. Tap two nearby pegs to move it.'
+        ? 'Each bounce adds +25% at landing. Tap two nearby pegs to move the band.'
         : mode === 'hide'
-          ? 'Auto keeps the first plain peg solid and pulses its neighbors. Pick one or two plain pegs to phase them for a full pulse.'
+          ? 'Auto gives a half pulse and +15% at landing. Phase up to two plain pegs for a full pulse and +25% each.'
           : mode === 'fruit'
-            ? 'Auto reverses the first exposed hit. Choose a Rust or Leech to avoid the half-pay penalty.'
-            : 'Auto blocks the first exposed hit. Pick a drain, then a plain socket to focus protection and double the bonus.',
+            ? 'Auto reverses the first exposed hit for +50% at landing. Target Rust or Leech for +100% and no penalty.'
+            : 'Auto blocks the first exposed hit for +50% at landing. Pick a drain, then a plain socket to move it for +100% instead.',
     );
   const hazards = setupHazards(run, cab);
   if (mode !== 'bookmark')

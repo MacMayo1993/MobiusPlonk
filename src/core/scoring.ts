@@ -152,6 +152,25 @@ export class DiscScores {
   }
 }
 
+/**
+ * Pay a personal landing bonus with ordinary replayable operations. When mult
+ * would clip, use base instead. If neither axis alone fits, fill mult first
+ * and round the remaining base at that ceiling. Keep both existing caps.
+ */
+export function landingOps(score: Tally, bonus: number): ScoreOp[] {
+  const factor = MILLI + bonus;
+  const boosted = mulMilli(score.multMilli, factor);
+  if (boosted <= TALLY_CAP.multMilli) return [{ kind: 'mulMult', factorMilli: factor }];
+  const base = mulMilli(score.chips, factor);
+  if (base <= TALLY_CAP.chips) return [{ kind: 'addChips', chips: base - score.chips }];
+  const target = Math.min(TALLY_CAP.subtotal, mulMilli(settle(score).raw, factor));
+  const atMaxMult = roundHalfUp(target / (TALLY_CAP.multMilli / MILLI));
+  return [
+    { kind: 'addMult', milli: TALLY_CAP.multMilli - score.multMilli },
+    { kind: 'addChips', chips: atMaxMult - score.chips },
+  ];
+}
+
 /** A pooled subtotal can already exceed the base cap of a single PLONK. */
 export function applyScore(tally: DropTally, ops: readonly ScoreOp[]): DropTally {
   if (!tally.discCount) return applyOps(tally, ops);

@@ -27,9 +27,11 @@ const heavy = new Map<number, PartId>(pegs.map((p) => [p.id, p.row % 2 ? 'furnac
 const base: DropInput = { seed: 1, discs: 2, x: pegs[2]!.x + 2, cabinet, placements: new Map() };
 const run = (id: Exhibit, opts: Partial<DropInput> = {}) =>
   simulateDrop({ ...base, relics: [id], ...opts });
+// Keep the original activation checks separate from the additional landing payment.
 const events = (d: DropResult, id: RelicId) =>
   d.ledger.filter(
-    (e): e is Extract<LedgerEvent, { kind: 'relic' }> => e.kind === 'relic' && e.relic === id,
+    (e): e is Extract<LedgerEvent, { kind: 'relic' }> =>
+      e.kind === 'relic' && e.relic === id && !e.landingBonus,
   );
 describe('gallery exhibits', () => {
   it('replays every payment, transfer and stake identically at every rank with tracks on and off', () => {
@@ -123,7 +125,7 @@ describe('gallery exhibits', () => {
   it('rewards both partners once, swaps only to improve the current total and respects Off', () => {
     const d = run('tradingPlaces', { placements: heavy, seed: 6 });
     const swaps = traceDrop(d).events.filter(
-      ({ event: e }) => e.kind === 'relic' && e.relic === 'tradingPlaces',
+      ({ event: e }) => e.kind === 'relic' && e.relic === 'tradingPlaces' && !e.landingBonus,
     );
     expect(swaps).toHaveLength(2);
     expect(swaps[0]!.before.multMilli).not.toBe(swaps[1]!.before.multMilli);
@@ -503,7 +505,7 @@ describe('gallery exhibits', () => {
     // At 300 only the anchor payout changes. At 301 the chip bounces three times.
     for (const [x, payout] of [
       [300, 2353],
-      [301, 602],
+      [301, 1053],
     ] as const) {
       const baseline = simulateDrop({ ...input, x });
       const covered = simulateDrop({ ...input, x, exhibits });

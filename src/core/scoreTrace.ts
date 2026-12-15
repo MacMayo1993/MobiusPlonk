@@ -43,6 +43,7 @@ function operationCause(event: Extract<LedgerEvent, { ops: unknown }>, index: nu
         ? 'carbon-copy-repeat'
         : 'disc-bonus';
     case 'relic':
+      if (event.landingBonus) return 'relic';
       if (event.cardStamp) return event.cardStamp === 'fractal' ? 'fractal-repeat' : 'card-motif';
       if (event.proofPegs) return 'euclid-replay';
       if (event.audit?.galtonClosing) return 'galton-closing';

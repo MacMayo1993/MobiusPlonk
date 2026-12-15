@@ -124,7 +124,15 @@ describe('Workshop and drop choices', () => {
       launch
         .drop!.ledger.filter((e) => e.kind === 'relic' && e.relic === 'allIn')
         .map((e) => 'cash' in e && e.cash),
-    ).toEqual([-8]);
+    ).toEqual([-8, 0]);
+    expect(launch.drop!.ledger).toContainEqual(
+      expect.objectContaining({
+        kind: 'relic',
+        relic: 'allIn',
+        landingBonus: 1000,
+        cash: 0,
+      }),
+    );
     expect(launch.state.cash).toBe(13 + launch.drop!.cashEarned);
     expect(choose(launch.state, 'allIn', launch.state.cash).rejected).toBeTruthy();
     const gala = step({ ...armed, roundScore: 1000000 }, { type: 'launch', at: 400 }).state;

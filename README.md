@@ -14,11 +14,12 @@
 
 ## What's new
 
-Current rules **0.73.2** · December 14, 2026
+Current rules **0.74.0** · December 14, 2026
 
+- **Landing bonuses** scale with the PLONK that earned them. Three Rubber Band bounces give +75% at landing. Stack that with a Called Shot bullseye for ×1.75 again. Sympathetic Bins now raises a column by 10% per landing, up to ×2 for the run.
 - **Between drops**, check the points you just banked, how far you are from the goal and the number of drops left. Tap **Aim next drop** to return to the meter. The drop counter turns red for the last attempt.
 - **[25 new relics](docs/card-index.md#relics)** let you aim for a particular catcher, share points between chips, play off a previous path, move hazards and shape the board. Tap a frame between drops to choose targets. Try **Compare → Set up** in the Workshop to see the same release with different settings without spending cash.
-- **Follow a path.** Bookmark starts the lead chip beside a previous contact on its opposite face. Stencil copies a special peg’s base gain onto a plain peg. Bad Press recovers part of a real Rust or Leech loss. Pick a hit on the latest path or use the list in the frame.
+- **Follow a path.** Bookmark launches an extra chip from a previous contact on its opposite face. Stencil copies a special peg’s base gain onto a plain peg. Bad Press recovers part of a real Rust or Leech loss. Pick a hit on the latest path or use the list in the frame.
 - **Workshop deals.** With The Pawn Shop or Layaway, open **See board → Deals**. A pawned part returns after the next Closing. A reservation costs $1 now and locks the remaining price until the next Workshop. Collect it before leaving. An unusable item returns the deposit.
 - **[Ten motion relics](docs/card-index.md#relics)** change your launch, gravity, bounce and opening chip count. Watch the fittings on the aim marker and on each PLONK. Try Kickstart with Spring Rim for a strong first ricochet, or Sidecar with Iron Heart for two chips that gain weight separately. Rail Jet accelerates slow rail exits. Skipping Stone boosts light taps. Hit the middle row with Wishbone to send an opposite-face twin back up the board, then let Redshift strengthen its pull on red.
 - **[Individual scoring](#how-a-drop-scores).** Each PLONK carries its own score and mult. Open Receipt to see the chips ranked by payout. Five new pegs and Kingmaker let chips interact.

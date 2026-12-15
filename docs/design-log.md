@@ -1,5 +1,21 @@
 # Design log
 
+## 2026-12-14 · Relics at high scores (rules 0.74.0)
+
+Seventeen interactive relics and Sympathetic Bins keep their original payments and award a percentage of the earning chip’s score at landing. Hits on one card add together, then different cards multiply. For example, three Rubber Band rebounds and a Called Shot bullseye pay 1.75 × 1.75 = 3.0625 times that chip’s landing score, before Kingmaker. A covered frame cannot earn a bonus. Sympathetic Bins tracks each column for the run, paying ×1.1 on the first landing through ×2 on the tenth and later landings.
+
+At the multiplier ceiling, Kingmaker and other personal landing factors can use spare base points. The subtotal limit stays at one quadrillion. The receipt records the operations so the replay reaches the same rounded total.
+
+### Endgame comparisons
+
+On the starter cabinet, repeat Glass, Ballast, Glass, Glass, Glass and Compound in socket order, all at rank III. Equip Sympathetic Bins, aligned Carousel, Supernova and Kingmaker at base rank. Launch one chip at x = 50 + (97 × seed mod 500). All 256 seeds from 1 to 256 followed the same paths and scored higher than 0.73.2. One reached the subtotal limit. This board deliberately stresses the multiplier ceiling.
+
+| Seed |            0.73.2 |             0.74.0 |
+| ---: | ----------------: | -----------------: |
+|    3 |         7,375,126 |         14,602,751 |
+|    2 |     1,553,000,000 |      6,150,000,000 |
+|    5 | 4,155,001,000,000 | 16,453,804,000,000 |
+
 ## 2026-12-14 · Rubber Band under the Curator (rules 0.73.2)
 
 Automatic Rubber Band anchors skip only sockets that Vanishing Point actually phases. When the Curator covers Vanishing Point, its saved targets leave the band in place during the drop, on the board and in the Workshop preview.

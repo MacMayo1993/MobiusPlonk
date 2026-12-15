@@ -7,7 +7,7 @@
  * Bump whenever a change alters outcomes for the same seed and inputs (physics, scoring, RNG,
  * content numbers). Saves and Night Mint calibrations record the version they were made under.
  */
-export const RULES_VERSION = '0.73.2';
+export const RULES_VERSION = '0.74.0';
 
 /**
  * Per-PLONK ceilings before Looking Glass and round tax. Mult is stored in thousandths.

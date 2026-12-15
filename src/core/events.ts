@@ -267,6 +267,8 @@ export type LedgerEvent =
       readonly kind: 'relic';
       /** A physical operation or a transfer must never be replayed by a copy. */
       readonly structural?: true;
+      /** Extra share of this chip's landing score, in thousandths. */
+      readonly landingBonus?: number;
       readonly targetPeg?: number;
       readonly partnerId?: number;
       readonly note?: string;
