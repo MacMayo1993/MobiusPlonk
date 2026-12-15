@@ -548,3 +548,63 @@ describe('away', () => {
     expect(after.stats.drops).toBe(0);
   });
 });
+
+describe('Mint peg carryover', () => {
+  it('keeps partial charge across saves and moves, without carrying other peg memories', () => {
+    const mint: MintState = {
+      ...startMint(2),
+      placements: [
+        { part: 'supernovaPeg', pegId: 9 },
+        { part: 'abacusPeg', pegId: 2 },
+      ],
+    };
+    const next = run(mint, { type: 'drop', slot: 0, now: 1000 });
+    expect(next.pegCarry?.pegs[9]).toBeGreaterThan(0);
+    expect(next.pegCarry?.pegs[2]).toBeUndefined();
+    const restored = decodeMint(encodeMint(next))!;
+    expect(restored).toEqual(next);
+    const moved = run(restored, {
+      type: 'editPeg',
+      part: 'supernovaPeg',
+      pegId: 9,
+      rank: 0,
+      to: 16,
+    });
+    expect(moved.pegCarry?.pegs).toEqual({ 16: next.pegCarry!.pegs[9] });
+    expect(decodeMint(encodeMint({ ...moved, pegCarry: { pegs: { 16: 400 } } }))).toBeNull();
+  });
+  it('keeps dried paint and a real print between releases and calibrates without spending either', () => {
+    const mint: MintState = {
+      ...startMint(2),
+      placements: [
+        { part: 'wetPaintPeg', pegId: 9 },
+        { part: 'stencilPeg', pegId: 2 },
+      ],
+    };
+    const next = run(mint, { type: 'drop', slot: 0, now: 1000 });
+    expect(next.pegCarry?.coats?.[2]).toBe(100);
+    expect(next.pegCarry?.stencilPrint?.part).toBe('wetPaintPeg');
+    const saved = encodeMint(next);
+    const trial = calibrate(next);
+    expect(calibrate(decodeMint(saved)!)).toEqual(trial);
+    expect(encodeMint(next)).toEqual(saved);
+    const d = mintStep(next, { type: 'drop', slot: 0, now: 100_000 }).drop!;
+    expect(
+      d.ledger.some((e) => e.kind === 'transfer' && e.part === 'stencilPeg' && e.landingBonus),
+    ).toBe(true);
+  });
+  it('loans Rubber Band as one invention with both anchors', () => {
+    const mint = run(
+      { ...startMint(2), pendingPack: ['rubberBandPeg'] },
+      { type: 'installPackPart', index: 0, pegId: 3 },
+    );
+    const anchors = mint.placements.filter((p) => p.part === 'rubberBandPeg');
+    expect(anchors.map((p) => p.pegId)).toEqual([2, 3]);
+    expect(inventions(mint).filter((p) => p.part === 'rubberBandPeg')).toHaveLength(1);
+    const used = run(mint, { type: 'issueInvention', pegId: 2, opening: true });
+    for (const p of used.placements.filter((p) => p.part === 'rubberBandPeg')) {
+      expect(p.onLoan).toBe(true);
+      expect(p.runsLeft).toBe(anchors[0]!.runsLeft! - 1);
+    }
+  });
+});

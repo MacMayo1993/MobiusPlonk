@@ -94,6 +94,12 @@ export const PART_TUNING = {
   vampirePeg: ['chips', 4, 'limit', 200],
   conductorPeg: ['multMilli', 50, 'rows', 1],
   compoundPeg: ['chips', 4, 'chips', 36],
+  rubberBandPeg: ['landingMilli', 20, 'rebounds', 2],
+  stencilPeg: ['landingMilli', 40, 'landingMilli', 200],
+  badPressPeg: ['refundMilli', 100, 'refundMilli', 500],
+  vanishingPointPeg: ['landingMilli', 30, 'pulseMilli', 500],
+  supernovaPeg: ['landingMilli', 50, 'pulseMilli', 1000],
+  wetPaintPeg: ['chips', 6, 'chips', 40],
 } as const satisfies PartTuning;
 
 // Each rank table is immutable after construction. A socket selects its own table.
@@ -271,6 +277,11 @@ export const CAPSTONES = {
 } as const satisfies Record<keyof typeof CARD_BONUSES, string>;
 const bonusNames = { chips: 'chips', mult: 'mult', cash: 'cash' };
 const pegFinishes: Partial<Record<PartId, string>> = {
+  rubberBandPeg: 'Five rebounds per pair each drop.',
+  stencilPeg: 'A successful print doubles the landing score.',
+  badPressPeg: 'Refunds three times the lost base and mult.',
+  vanishingPointPeg: 'Pulse neighbors at 150% strength.',
+  supernovaPeg: 'Detonate at double pulse strength.',
   jackpotPeg: '+30 charge per hit. Raises the shared catcher cap to +350 PLONKS.',
   monolith: '+0.15 multiplier growth per workshop action. Cap rises to ×2.25.',
   ouroboros: 'Gains a stack every 3 crossings. Cap rises to ×2.25.',
@@ -287,6 +298,8 @@ const pegFinishes: Partial<Record<PartId, string>> = {
 };
 const pretty = (s: string) => s.replace(/([A-Z])/g, ' $1').toLowerCase();
 function stat(key: string, n: number): string {
+  if (key === 'landingMilli') return '+' + n / 10 + '% at landing';
+  if (key === 'refundMilli') return '+' + n / 10 + '% of banked losses';
   if (key === 'orbitHalfTan')
     return `+${Math.round((100 * n) / PARTS.blackHole.params.orbitHalfTan)}% orbit speed`;
   const milli = key.endsWith('Milli');

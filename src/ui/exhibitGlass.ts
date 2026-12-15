@@ -1,5 +1,6 @@
 import {
   catcherBins,
+  PARTS,
   trapdoorCatches,
   encounter,
   activeChoices,
@@ -33,7 +34,11 @@ export function mountExhibitGlass(cab: Cabinet, top: number, height: number) {
     play = undefined;
     overlay.hidden = true;
     overlay.replaceChildren();
-    if (!run || (!active.some(isExhibit) && run.exhibits?.pawn === undefined)) return;
+    if (
+      !run ||
+      (!active.some(isExhibit) && run.exhibits?.pawn === undefined && !run.boardMemory?.coats)
+    )
+      return;
     const choices = activeChoices(run, cab);
     const has = (id: Exhibit) => active.includes(id);
     const at = (id: Exhibit, fallback: number) => choices[id]?.[0] ?? fallback;
@@ -56,6 +61,13 @@ export function mountExhibitGlass(cab: Cabinet, top: number, height: number) {
         '"/>';
     };
     if (run.exhibits?.pawn !== undefined) ring(run.exhibits.pawn, '#f2bb75', 19, '4 6');
+    // A small arc fills in thirds as coats dry, without covering the peg icon.
+    for (const [key, value] of Object.entries(run.boardMemory?.coats ?? {})) {
+      const peg = pegs[Number(key)];
+      if (!peg || run.hazards.some((h) => h.pegId === peg.id)) continue;
+      const percent = (100 * value) / PARTS.wetPaintPeg.params.maxCoatMilli;
+      art += `<circle cx="${peg.x}" cy="${peg.y}" r="15" pathLength="100" stroke="#59e0c4" stroke-width="2" stroke-dasharray="${percent} 100"/>`;
+    }
     if (has('wetPaint'))
       for (const hit of trace?.paint.slice(0, strength('wetPaint', run.relicRanks?.wetPaint)) ?? [])
         ring(hit.peg, hit.face ? red : blue, 16, hit.face ? '8 4' : '');

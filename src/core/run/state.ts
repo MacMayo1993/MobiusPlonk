@@ -1,3 +1,4 @@
+import type { ScoreOp } from '../scoring.ts';
 import type { ExhibitState } from './exhibits.ts';
 /**
  * Run state: one serialisable value describing a Contract in progress. Only `step` changes it.
@@ -139,6 +140,13 @@ export interface RunStats {
 }
 
 export interface BoardMemory {
+  /** Highest realized direct special score last drop, without motifs or repeats. */
+  readonly stencilPrint?: { readonly part: PartId; readonly ops: readonly ScoreOp[] };
+  /** One shared pot of uncompensated hazard losses, paid to the next press hit. */
+  readonly pressBank?: { readonly chips: number; readonly multMilli: number };
+  /** Landing percentages in thousandths, painted onto socket IDs for future drops. */
+  readonly coats?: Readonly<Record<number, number>>;
+
   readonly magnetCash?: number;
   /** Round-local toll notches, shutter slats and signed pan weights by hazard socket. */
   readonly hazardStacks?: Readonly<Record<number, number>>;

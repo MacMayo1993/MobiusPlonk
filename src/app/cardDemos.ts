@@ -116,7 +116,36 @@ export function buildPartDemo(id: PartId, rank = 0, facing?: Facing): LiveDemoSc
   let lastDrop = false;
   let inspectPeg: number | null;
 
-  if (id === 'escrowPeg') {
+  let memory: DropInput['memory'];
+  if (id === 'rubberBandPeg') {
+    const a = pegAt(0, 2);
+    const b = a + 1;
+    placements.set(a, id);
+    placements.set(b, id);
+    x = (pegs[a]!.x + pegs[b]!.x) / 2;
+    inspectPeg = a;
+  } else if (
+    ['supernovaPeg', 'vanishingPointPeg', 'wetPaintPeg', 'stencilPeg', 'badPressPeg'].includes(id)
+  ) {
+    const p = pegAt(0, 3);
+    placements.set(p, id);
+    inspectPeg = p;
+    x = pegs[p]!.x + 2;
+    if (id === 'stencilPeg')
+      memory = {
+        ...EMPTY_BOARD,
+        stencilPrint: { part: 'glassPeg', ops: [{ kind: 'mulMult', factorMilli: 2000 }] },
+      };
+    if (id === 'badPressPeg') memory = { ...EMPTY_BOARD, pressBank: { chips: 32, multMilli: 300 } };
+    if (id === 'supernovaPeg')
+      memory = { ...EMPTY_BOARD, pegs: { [p]: PARTS.supernovaPeg.params.threshold - 1 } };
+    if (id === 'wetPaintPeg')
+      memory = { ...EMPTY_BOARD, coats: { [pegAt(1, 2)]: 200, [pegAt(1, 3)]: 200 } };
+    if (id === 'vanishingPointPeg' || id === 'supernovaPeg') {
+      placements.set(pegAt(1, 2), 'mint');
+      placements.set(pegAt(1, 3), 'furnace');
+    }
+  } else if (id === 'escrowPeg') {
     inspectPeg = pegAt(0, 0);
     placements.set(inspectPeg, id);
     placements.set(pegAt(1, 0), 'inverterGate');
@@ -231,6 +260,7 @@ export function buildPartDemo(id: PartId, rank = 0, facing?: Facing): LiveDemoSc
   const drop = pickDrop(
     {
       placements,
+      ...(memory && { memory }),
       stamps,
       hazards,
       relics,
@@ -244,7 +274,18 @@ export function buildPartDemo(id: PartId, rank = 0, facing?: Facing): LiveDemoSc
       roundsCleared: DEMO_ROUNDS_CLEARED,
     },
     (r) =>
-      ['equalizerPeg', 'vampirePeg', 'conductorPeg', 'inheritancePeg'].includes(id)
+      [
+        'equalizerPeg',
+        'vampirePeg',
+        'conductorPeg',
+        'inheritancePeg',
+        'rubberBandPeg',
+        'supernovaPeg',
+        'vanishingPointPeg',
+        'wetPaintPeg',
+        'stencilPeg',
+        'badPressPeg',
+      ].includes(id)
         ? hasEvent(r, (e) => e.kind === 'transfer' && e.part === id)
         : hasEvent(
             r,
@@ -690,6 +731,7 @@ export function demoWindow(scene: LiveDemoScene) {
   const cue = ledger.find((e) => {
     switch (kind) {
       case 'part':
+        if (id === 'rubberBandPeg') return e.kind === 'bandBounce';
         if (id === 'compoundPeg') return e.kind === 'contact' && e.part === id && e.compounded;
         if (id === 'escrowPeg')
           return e.kind === 'contact' && e.part === id && e.face === 1 && e.pegMemory === 0;

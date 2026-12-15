@@ -1,5 +1,17 @@
 # Design log
 
+## 2026-12-15 · Six placeable pegs (rules 0.75.0)
+
+Rubber Band, Stencil, Bad Press, Vanishing Point, Supernova and Wet Paint moved from gallery frames to the [peg pool](card-index.md#peg-cards). That leaves 62 peg cards, 66 regular relics and eight Savants. Old saves can finish with their existing frames. New stock uses independent peg IDs, so an old frame keeps its rank, stamp and target.
+
+- **Rubber Band** occupies two adjacent sockets. The shop links neighbors in pairs from left to right. Either endpoint installs, upgrades or moves both. Rebounds on the same chip add up before its landing pays.
+- **Stencil** compares the score gained from individual direct special hits before echoes, coatings and stamps. A successful print repeats the winning hit’s score operations once per installed Stencil each drop. A print cannot print another print.
+- **Bad Press** banks the actual base and mult lost to hazards while installed. Presses share the bank. A direct hit collects and empties it. Blocked and reversed drains contribute nothing.
+- **Vanishing Point** lets both faces through and pulses once per chip at each socket. **Supernova** charges from incoming scores and can detonate once per socket per drop. Neighbor pulses never trigger another burst.
+- **Wet Paint** coats neighboring sockets once per drop. Each chip can collect each painted socket once starting next drop. Three coats fill its teal ring. The Mint carries coatings while Wet Paint is installed, keeps the previous print and moves a Supernova’s partial charge with the peg. Offline calibration advances its own copy.
+
+Landing bonuses belong to the earning chip. Multiple hits from the same peg type add together. Distinct types multiply before the gallery’s landing bonuses and Kingmaker. Prices and all rank III effects appear in the card index.
+
 ## 2026-12-14 · Relics at high scores (rules 0.74.0)
 
 Seventeen interactive relics and Sympathetic Bins keep their original payments and award a percentage of the earning chip’s score at landing. Hits on one card add together, then different cards multiply. For example, three Rubber Band rebounds and a Called Shot bullseye pay 1.75 × 1.75 = 3.0625 times that chip’s landing score, before Kingmaker. A covered frame cannot earn a bonus. Sympathetic Bins tracks each column for the run, paying ×1.1 on the first landing through ×2 on the tenth and later landings.

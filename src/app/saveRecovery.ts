@@ -1,4 +1,4 @@
-import { cabinetById, decodeRun, socketsFor, type PartId } from '../core/index.ts';
+import { isPairedPart, cabinetById, decodeRun, socketsFor, type PartId } from '../core/index.ts';
 import { decodeMint } from '../meta/mintSave.ts';
 import { newSaveId, readText, writeText } from '../platform/storage.ts';
 
@@ -47,7 +47,7 @@ function hasCompletePairs(
   return layoutsToCheck.every((placements) => {
     const parts = new Map(placements.map(({ pegId, part }) => [pegId, part]));
     return placements.every(({ pegId, part }) => {
-      if (part !== 'wormholePair' && part !== 'stitchPair') return true;
+      if (!isPairedPart(part)) return true;
       return socketsFor(cabinet, part, pegId)?.every((id) => parts.get(id) === part) ?? false;
     });
   });

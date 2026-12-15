@@ -4,6 +4,8 @@
 import {
   STARTER_CABINET as cab,
   EXHIBITS,
+  RELIC_IDS,
+  isExhibit,
   step,
   startContract,
   planHazards,
@@ -28,9 +30,7 @@ if (
 )
   throw Error('Expected a positive seed count and early or mint board');
 const pegs = buildPegs(cab);
-const ids = (Object.keys(EXHIBITS) as Exhibit[]).filter(
-  (id) => !['pawnShop', 'layaway'].includes(id),
-);
+const ids = RELIC_IDS.filter(isExhibit).filter((id) => !['pawnShop', 'layaway'].includes(id));
 const stats = new Map(
   ids.map((id) => [id, { fired: 0, higher: 0, lower: 0, cash: 0, lifts: [] as number[] }]),
 );
@@ -71,21 +71,14 @@ for (let seed = 52001; seed < 52001 + count; seed++) {
   const plain = plainTargets(run, cab).sort(
     (a, b) => a.row - b.row || distance(a.id) - distance(b.id),
   );
-  const target = plain[0]!.id;
   const drain = drainTargets(run, cab, false)[0];
-  const print = trace.prints.toSorted((a, b) => b.base - a.base)[0];
-  const refund = trace.refunds[0];
   const mark = trace.stops.find((h) =>
     h.face === 0 ? pegs[h.peg]!.row >= 7 : pegs[h.peg]!.row <= 3,
   );
   const settings: Partial<Record<Exhibit, number[]>> = {
     carousel: [1],
     allIn: [8],
-    rubberBand: [2, 3],
-    vanishingPoint: [target],
     ...(mark && { bookmark: [mark.event] }),
-    ...(print && { stencil: [print.event, target] }),
-    ...(refund && { badPress: [refund.event, target] }),
     ...(drain && { safetyPin: [drain.pegId, plain.at(-1)!.id] }),
   };
   for (const id of ids) {
@@ -93,11 +86,7 @@ for (let seed = 52001; seed < 52001 + count; seed++) {
     const control = refs[index]!;
     let equipped: RunState = { ...run, relics: [...run.relics, id] };
     // Compare automatic and aimed play only where both are available.
-    const values =
-      auto &&
-      ['carousel', 'stencil', 'badPress', 'safetyPin', 'rubberBand', 'vanishingPoint'].includes(id)
-        ? undefined
-        : settings[id];
+    const values = auto && ['carousel', 'safetyPin'].includes(id) ? undefined : settings[id];
     if (values) {
       const result = step(equipped, { type: 'configure', id, values });
       if (result.rejected) throw Error(id + ' ' + result.rejected);

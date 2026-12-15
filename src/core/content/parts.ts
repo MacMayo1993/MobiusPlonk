@@ -488,8 +488,60 @@ export const PARTS = {
       'First hit above ×1 per chip → turn its score into base points and reset mult to ×1. Every hit adds 12 PLONKS.',
     params: { chips: 12 },
   },
+  rubberBandPeg: {
+    name: 'Rubber Band',
+    rarity: 'rare',
+    price: 6,
+    summary:
+      'Links two adjacent sockets. Each rebound adds +25% at landing. Three rebounds per pair each drop. Anchors pay +16 base.',
+    params: { chips: 16, landingMilli: 250, rebounds: 3 },
+  },
+  stencilPeg: {
+    name: 'Stencil',
+    rarity: 'rare',
+    price: 6,
+    summary:
+      'Hit for +12 base. Once per drop, copy the strongest direct special peg score from the last drop and add +60% at landing.',
+    params: { chips: 12, landingMilli: 600 },
+  },
+  badPressPeg: {
+    name: 'Bad Press',
+    rarity: 'rare',
+    price: 6,
+    summary:
+      'Banks lost base and mult from drains. Hit for +20 base and cash out the shared bank at double, with +100% at landing on a payout.',
+    params: { chips: 20, refundMilli: 2000, landingMilli: 1000 },
+  },
+  vanishingPointPeg: {
+    name: 'Vanishing Point',
+    rarity: 'rare',
+    price: 6,
+    summary:
+      'Both faces pass through for +32 base. Each chip’s first pass here pulses neighbors and adds +25% at landing.',
+    params: { chips: 32, landingMilli: 250, pulseMilli: 1000 },
+  },
+  supernovaPeg: {
+    name: 'Supernova',
+    rarity: 'rare',
+    price: 7,
+    summary:
+      'Hit for +24 base. Incoming scores charge this peg to 400. At full charge, pulse every neighbor and add +50% at landing. Once per drop.',
+    params: { chips: 24, threshold: 400, landingMilli: 500, pulseMilli: 1000 },
+  },
+  wetPaintPeg: {
+    name: 'Wet Paint',
+    rarity: 'uncommon',
+    price: 5,
+    summary:
+      'Hit for +16 base. Once per drop, coat neighbors for future drops. First hit per chip on each painted peg adds +10% per coat at landing, up to +30% per peg.',
+    params: { chips: 16, coatMilli: 100, maxCoatMilli: 300 },
+  },
 } as const satisfies Record<string, PartDef>;
 
 export type PartId = keyof typeof PARTS;
+
+export function isPairedPart(part: PartId): boolean {
+  return part === 'rubberBandPeg' || part === 'stitchPair' || part === 'wormholePair';
+}
 
 export const PART_IDS = Object.keys(PARTS) as PartId[];

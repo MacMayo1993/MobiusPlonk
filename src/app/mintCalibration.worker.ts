@@ -12,6 +12,7 @@ self.onmessage = ({ data }: MessageEvent<{ state: MintState; now: number }>) => 
     state.cabinetId,
     state.chute,
     state.placements,
+    state.pegCarry,
   ]);
   if (board !== key) {
     samples.clear();

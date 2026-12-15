@@ -1,5 +1,6 @@
 import {
   EXHIBITS,
+  isPairedPart,
   buildPegs,
   holdUnavailable,
   drainTargets,
@@ -107,7 +108,7 @@ export function exhibitControls(
     if (ex?.pawn !== undefined) return note('Pawned at ' + point(ex.pawn) + ' until Closing.');
     if (!w) return note('Pawn an installed peg in the Workshop.');
     for (const p of run.placements)
-      if (!['stitchPair', 'wormholePair'].includes(p.part))
+      if (!isPairedPart(p.part))
         option(PARTS[p.part].name + ' · ' + point(p.pegId) + ' · +$' + power, () => send(p.pegId));
     return note('Choose a peg to play as plain until the next Closing.');
   }

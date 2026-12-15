@@ -308,6 +308,14 @@ export function rightSocket(cabinet: Cabinet, peg: Peg): Peg {
 export function socketsFor(cabinet: Cabinet, part: PartId, pegId: number): number[] | null {
   const peg = buildPegs(cabinet)[pegId];
   if (!peg) return null;
+  if (part === 'rubberBandPeg') {
+    // Disjoint neighbors so either endpoint locates the same pair, even
+    // with several bands in a row. Odd rows leave the far right peg free.
+    const left = peg.col - (peg.col % 2);
+    if (left + 1 >= cabinet.rows[peg.row]!.count) return null;
+    const a = peg.id - peg.col + left;
+    return [a, a + 1];
+  }
   if (part === 'wormholePair') {
     const partner = mirrorSocket(cabinet, peg);
     return partner.id === peg.id ? null : [peg.id, partner.id].sort((a, b) => a - b);

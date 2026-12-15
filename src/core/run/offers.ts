@@ -7,7 +7,7 @@ import { dealRelics } from './relicDraw.ts';
 import { neighbourSockets } from '../rules/links.ts';
 import { DRAFT, ECONOMY } from '../content/contract.ts';
 import { DISCS, DISC_IDS } from '../content/discs.ts';
-import { PARTS, PART_IDS, RARITY_WEIGHTS, type PartId } from '../content/parts.ts';
+import { isPairedPart, PARTS, PART_IDS, RARITY_WEIGHTS, type PartId } from '../content/parts.ts';
 import {
   RELICS,
   RELIC_IDS,
@@ -52,7 +52,6 @@ function relicPool(
   const parts = board?.placements ?? startContract(seed, cab).placements;
   const { hazards } = planHazards(round, cab, parts);
   const blocked = new Set<RelicId>();
-  const trace = board?.exhibits?.trace;
   const hold = board?.exhibits?.hold?.offer;
   if (hold?.kind === 'relic') blocked.add(isLedger(hold.relic) ? 'rowLedger' : hold.relic);
   const pegs = buildPegs(cab);
@@ -72,21 +71,11 @@ function relicPool(
   );
   if (!unprotected) blocked.add('forbiddenFruit');
   if (!plain || !drains.length) blocked.add('safetyPin');
-  // The next drop can supply a missing imprint. A gold release can always
-  // supply a second chip, even in a gallery with no launch relics.
-  if (!plain || (!trace?.refunds.length && !unprotected)) blocked.add('badPress');
-  if (!plain || (!trace?.prints.length && !active.length)) blocked.add('stencil');
-  if (!plain) {
-    blocked.add('wetPaint');
-    blocked.add('vanishingPoint');
-  }
   if (!active.length) {
     blocked.add('antipodalTwins');
-    blocked.add('supernova');
     blocked.add('lodestone');
   }
-  if (!active.some((p) => p.part !== 'wormholePair' && p.part !== 'stitchPair'))
-    blocked.add('pawnShop');
+  if (!active.some((p) => !isPairedPart(p.part))) blocked.add('pawnShop');
   if (!unshieldedRift(cab, parts, hazards)) blocked.add('groundingStrap');
   const deadSeam = bossFor(seed, round) === 'seamstress';
   if (deadSeam) {

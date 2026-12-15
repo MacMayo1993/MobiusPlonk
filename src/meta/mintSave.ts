@@ -5,6 +5,7 @@
 
 import {
   socketsFor,
+  pegCarryOk,
   validRank,
   buildPegs,
   isFacing,
@@ -116,6 +117,22 @@ export function decodeMint(text: string): MintState | null {
   )
     return null;
   const pegCount = buildPegs(cabinet).length;
+  const carry = mint.pegCarry;
+  if (
+    carry !== undefined &&
+    (!isRecord(carry) ||
+      !pegCarryOk(carry, pegCount) ||
+      !isRecord(carry.pegs) ||
+      Object.entries(carry.pegs).some(
+        ([key, amount]) =>
+          !isCount(Number(key)) ||
+          String(Number(key)) !== key ||
+          Number(key) >= pegCount ||
+          !isCount(amount) ||
+          amount >= PARTS.supernovaPeg.params.threshold,
+      ))
+  )
+    return null;
   const placements = mint.placements;
   if (
     !Array.isArray(placements) ||

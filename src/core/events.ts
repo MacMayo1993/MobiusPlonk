@@ -68,8 +68,18 @@ export interface Scored {
 }
 
 export type LedgerEvent =
+  | {
+      readonly kind: 'bandBounce';
+      readonly tick: number;
+      readonly discId: number;
+      readonly pegId: number;
+      readonly partnerPegId: number;
+      readonly left: number;
+    }
   | (Scored & {
       readonly kind: 'transfer';
+      /** Deferred personal peg bonus, paid once after a real landing. */
+      readonly landingBonus?: number;
       readonly tick: number;
       readonly part: PartId;
       readonly pegId: number;

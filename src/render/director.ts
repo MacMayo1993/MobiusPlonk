@@ -553,6 +553,11 @@ export function createDirector(options: DirectorOptions): Director {
         }
         break;
       }
+      case 'bandBounce':
+        view.flashPeg(event.pegId, 1.5, PART_COLORS.rubberBandPeg);
+        view.flashPeg(event.partnerPegId, 1.5, PART_COLORS.rubberBandPeg);
+        if (!event.left) view.exhaustBand(event.pegId);
+        break;
       case 'transfer': {
         if (calm) break;
         const target = discs.positionOf(event.discId);

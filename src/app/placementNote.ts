@@ -190,6 +190,16 @@ export function placementNote(
           .join(' / ') || 'No receiver',
       );
       break;
+    case 'rubberBandPeg':
+      parts.push('Link anchors · ' + destinations + ' · aim between them');
+      break;
+    case 'wetPaintPeg':
+      parts.push('Coat ' + sockets.length + ' neighbors for future drops');
+      break;
+    case 'vanishingPointPeg':
+    case 'supernovaPeg':
+      parts.push('Pulse ' + sockets.length + ' neighbors');
+      break;
     case 'wormholePair':
       parts.push(destinations ? 'Exit · ' + destinations : 'No distinct exit');
       break;

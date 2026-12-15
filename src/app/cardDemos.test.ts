@@ -164,3 +164,23 @@ it('demonstrates actual house penalties, fusion and the final course of the clea
   });
   expect(demoWindow(buildPageDemo('02-workshop')).loopAt).toBe(Infinity);
 });
+
+it('shows the actual landing benefit of all six converted pegs at every rank', () => {
+  for (const id of [
+    'stencilPeg',
+    'wetPaintPeg',
+    'supernovaPeg',
+    'badPressPeg',
+    'rubberBandPeg',
+    'vanishingPointPeg',
+  ] as const) {
+    for (const rank of [0, 1, 2, 3]) {
+      const scene = buildPartDemo(id, rank);
+      expect(scene.relics).toEqual([]);
+      expect(
+        scene.drop.ledger.some((e) => e.kind === 'transfer' && e.part === id && e.landingBonus),
+        id,
+      ).toBe(true);
+    }
+  }
+});

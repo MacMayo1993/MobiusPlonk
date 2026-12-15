@@ -35,6 +35,7 @@ import {
   jackpotBin,
   launchHeight,
   buildPegs,
+  socketsFor,
   mirrorSocket,
   seamExit,
   type BinSpec,
@@ -157,6 +158,9 @@ type LandingRelic = keyof typeof boost | 'sympatheticBins';
 
 interface Disc {
   bonuses?: Map<LandingRelic, number>;
+  pegBonuses?: Map<PartId, { pegId: number; amount: number }>;
+  paintedHits?: Set<number>;
+  passages?: Set<number>;
   readonly id: number;
   x: number;
   y: number;
@@ -409,6 +413,12 @@ export function simulateDrop(input: DropInput): DropResult {
   const rowLedgerHits = { ...memory.rowLedgerHits };
   const columnLedgerHits = { ...memory.columnLedgerHits };
   const painted = { ...memory.painted };
+  const coats = { ...memory.coats };
+  const fired = new Set<number>();
+  const bank = { chips: memory.pressBank?.chips ?? 0, multMilli: memory.pressBank?.multMilli ?? 0 };
+  let hasPress = false;
+  let stencilPrint: BoardMemory['stencilPrint'];
+  let bestGain = 0;
   const bellowsCooldown = new Map<string, number>();
   let grounded =
     slotOf.has('groundingStrap') && input.relicRanks?.groundingStrap === PLONK_RANK
@@ -511,10 +521,12 @@ export function simulateDrop(input: DropInput): DropResult {
   let landedBottom = 0;
   let capped: 'contacts' | 'time' | null = null;
   const usedPrisms = new Set<number>();
-  // Per peg, the face that passes through it (One-Sided Peg), or -1 for a solid peg.
+  // Per peg, the face that passes through it (One-Sided Peg), 2 for both, or -1 for a solid peg.
   const openTo = new Int8Array(pegs.length).fill(-1);
   for (const [pegId, part] of input.placements) {
     const face = behaviourAt(pegId, part).openTo;
+    if (part === 'vanishingPointPeg') openTo[pegId] = 2;
+    if (part === 'badPressPeg') hasPress = true;
     if (face !== undefined && pegId < pegs.length) openTo[pegId] = face;
   }
   const partPegsHit = new Set<number>();
@@ -1072,7 +1084,27 @@ export function simulateDrop(input: DropInput): DropResult {
     const bonuses = (disc.bonuses ??= new Map());
     bonuses.set(relic, (bonuses.get(relic) ?? 0) + amount);
   };
+  // Each peg type banks one additive rate per chip. A peg can pay even
+  // with an empty gallery and never enters the gallery copy/read sequence.
+  const earnPeg = (disc: Disc, part: PartId, pegId: number, amount: number) => {
+    const bonuses = (disc.pegBonuses ??= new Map());
+    bonuses.set(part, { pegId, amount: (bonuses.get(part)?.amount ?? 0) + amount });
+  };
   const payLanding = (disc: Disc) => {
+    for (const [part, { pegId, amount }] of disc.pegBonuses ?? []) {
+      const reward = new Collector();
+      reward.ops.push(...landingOps(scores.get(disc.id), amount));
+      ledger.push({
+        kind: 'transfer',
+        part,
+        pegId,
+        tick,
+        discId: disc.id,
+        fromId: disc.id,
+        landingBonus: amount,
+        ...commit(reward, disc, true),
+      });
+    }
     if (!disc.bonuses) return;
     const read = readStep(disc.face);
     const entries = [...disc.bonuses].sort(([a], [b]) => read * (slotOf.get(a)! - slotOf.get(b)!));
@@ -2278,6 +2310,62 @@ export function simulateDrop(input: DropInput): DropResult {
           }
         } else if (hazard === 'rift') protection = quotientLink(peg, hazard);
       }
+      // A print is the best single direct scoring hit, measured on the
+      // chip that earned it. Never print a print, cash, stamps or refunds.
+      if (part && part !== 'stencilPeg' && !dry && !negative(disc) && collector.ops.length) {
+        const direct = applyScore(beforeHit, collector.ops);
+        const gain = settle(direct).raw - settle(beforeHit).raw;
+        if (gain > bestGain) {
+          // A ranked copier can add base and then pay a toll. Keep the
+          // realized net base once, never a negative cost or extra cash.
+          const ops: ScoreOp[] = [];
+          if (direct.chips > beforeHit.chips)
+            ops.push({ kind: 'addChips', chips: direct.chips - beforeHit.chips });
+          for (const op of collector.ops) {
+            if (op.kind === 'mulMult') ops.push(op);
+            if (op.kind === 'addMult' && op.milli > 0)
+              ops.push({ kind: 'addMult', milli: Math.min(op.milli, TALLY_CAP.multMilli) });
+          }
+          bestGain = gain;
+          stencilPrint = { part, ops };
+        }
+      }
+      if (!dry && !negative(disc) && part === 'vanishingPointPeg' && !disc.passages?.has(peg.id)) {
+        (disc.passages ??= new Set()).add(peg.id);
+        const params = paramsAt(peg.id).vanishingPointPeg.params;
+        earnPeg(disc, part, peg.id, params.landingMilli);
+        pulses.push(params.pulseMilli);
+      }
+      if (real && part && !fired.has(peg.id)) {
+        const table = paramsAt(peg.id);
+        if (part === 'stencilPeg' && memory.stencilPrint) {
+          fired.add(peg.id);
+          collector.ops.push(...memory.stencilPrint.ops);
+          earnPeg(disc, part, peg.id, table.stencilPeg.params.landingMilli);
+        } else if (part === 'badPressPeg' && (bank.chips || bank.multMilli)) {
+          const params = table.badPressPeg.params;
+          collector.addChips(mulMilli(bank.chips, params.refundMilli));
+          collector.addMult(mulMilli(bank.multMilli, params.refundMilli));
+          bank.chips = bank.multMilli = 0;
+          earnPeg(disc, part, peg.id, params.landingMilli);
+        } else if (part === 'supernovaPeg') {
+          const params = table.supernovaPeg.params;
+          const charge = (oldMemory ?? 0) + settle(beforeHit).raw;
+          if (charge >= params.threshold) {
+            fired.add(peg.id);
+            pegMemory[peg.id] = 0;
+            pulses.push(params.pulseMilli);
+            earnPeg(disc, part, peg.id, params.landingMilli);
+          } else pegMemory[peg.id] = charge;
+        } else if (part === 'wetPaintPeg') {
+          fired.add(peg.id);
+          const { coatMilli, maxCoatMilli } = table.wetPaintPeg.params;
+          for (const target of neighbours[peg.id]!) {
+            if (!hazardAt[target.id])
+              coats[target.id] = Math.min(maxCoatMilli, (coats[target.id] ?? 0) + coatMilli);
+          }
+        }
+      }
       // The Echo Chamber's echo: the next part on another peg scores twice.
       if (!dry && part && part !== 'echoChamber' && disc.echo && collector.ops.length > 0) {
         const count = collector.ops.length;
@@ -2297,6 +2385,12 @@ export function simulateDrop(input: DropInput): DropResult {
       }
     } else
       plainReward(collector, disc.face, real && sour.delete(disc.id) ? limits.sourMilli : MILLI);
+    // Only paint that dried before this drop qualifies.
+    const coat = memory.coats?.[peg.id];
+    if (coat && !hazard && !dry && !negative(disc) && !disc.paintedHits?.has(peg.id)) {
+      (disc.paintedHits ??= new Set()).add(peg.id);
+      earnPeg(disc, 'wetPaintPeg', peg.id, coat);
+    }
     // Only direct base, before gallery, stamps, painted bonuses or echo repeats.
     const needBase = real && !hazard && (part || slotOf.has('quantumEntanglement'));
     const directBase = needBase
@@ -2381,6 +2475,16 @@ export function simulateDrop(input: DropInput): DropResult {
       glass.delete(disc.id);
     }
     const scoredContact = commit(collector, disc, part === 'shadowPeg' && negative(disc));
+    if (hasPress && real && hazard && !protection) {
+      bank.chips = Math.min(
+        TALLY_CAP.chips,
+        bank.chips + Math.max(0, beforeHit.chips - scoredContact.after.chips),
+      );
+      bank.multMilli = Math.min(
+        TALLY_CAP.multMilli,
+        bank.multMilli + Math.max(0, beforeHit.multMilli - scoredContact.after.multMilli),
+      );
+    }
     ledger.push({
       kind: 'contact',
       ...(part && directBase > 0 && { directBase }),
@@ -3075,6 +3179,16 @@ export function simulateDrop(input: DropInput): DropResult {
     scoreContact(disc, peg, false, true);
   };
 
+  // A band is installed as a pair. Never infer a link from a lone anchor.
+  const bands: { a: Peg; b: Peg; left: number; bonus: number }[] = [];
+  for (const p of pegs) {
+    if (partAt(p.id) !== 'rubberBandPeg') continue;
+    const pair = socketsFor(cab, 'rubberBandPeg', p.id);
+    if (!pair || pair[0] !== p.id || partAt(pair[1]!) !== 'rubberBandPeg') continue;
+    const q = pegs[pair[1]!]!;
+    const params = PART_TABLES[Math.max(rankOf(p.id), rankOf(q.id))]!.rubberBandPeg.params;
+    bands.push({ a: p, b: q, left: params.rebounds, bonus: params.landingMilli });
+  }
   const paidAnchors = new Set<number>();
   const [anchorA = -1, anchorB = -1] = slotOf.has('rubberBand')
     ? bandAnchors(cab, pegs, hidden, config?.choices?.rubberBand)
@@ -3089,6 +3203,20 @@ export function simulateDrop(input: DropInput): DropResult {
   const shadowParts = slotOf.has('antipodalTwins') ? pegs.filter((p) => partAt(p.id)) : [];
 
   function geometry(d: Disc, x: number, y: number) {
+    for (const band of bands) {
+      if (!band.left || !bounceBand(d, x, y, band.a, band.b, cab.discRadius)) continue;
+      band.left--;
+      if (!negative(d)) earnPeg(d, 'rubberBandPeg', band.a.id, band.bonus);
+      ledger.push({
+        kind: 'bandBounce',
+        tick,
+        discId: d.id,
+        pegId: band.a.id,
+        partnerPegId: band.b.id,
+        left: band.left,
+      });
+      break;
+    }
     if (bounces > 0 && bounceBand(d, x, y, pegs[anchorA]!, pegs[anchorB]!, cab.discRadius)) {
       bounces--;
       earn(d, 'rubberBand', boost.rubberBand.bounce);
@@ -3274,7 +3402,8 @@ export function simulateDrop(input: DropInput): DropResult {
 
     if (disc.x < cab.railLeft) cross(disc, 'left');
     else if (disc.x > cab.railRight) cross(disc, 'right');
-    else if (bounces || cutY !== undefined || shadowParts.length) geometry(disc, oldX, oldY);
+    else if (bands.length || bounces || cutY !== undefined || shadowParts.length)
+      geometry(disc, oldX, oldY);
 
     for (const peg of pegs) {
       const dx = disc.x - peg.x;
@@ -3328,6 +3457,7 @@ export function simulateDrop(input: DropInput): DropResult {
       if (
         washer ||
         (disc.washerPeg === peg.id && disc.passing[peg.id]) ||
+        openTo[peg.id] === 2 ||
         openTo[peg.id] === disc.face
       ) {
         // An open peg: the disc passes straight through and scores once on the way in.
@@ -3822,6 +3952,10 @@ export function simulateDrop(input: DropInput): DropResult {
                   continue;
                 earn(a, id, amount);
               }
+              for (const [part, value] of b.pegBonuses ?? [])
+                earnPeg(a, part, value.pegId, value.amount);
+              for (const peg of b.passages ?? []) (a.passages ??= new Set()).add(peg);
+              for (const peg of b.paintedHits ?? []) (a.paintedHits ??= new Set()).add(peg);
               scores.fuse(a.id, b.id);
               const reward = new Collector();
               reward.addChips(RELICS.violetFusion.params.chips);
@@ -4111,6 +4245,9 @@ export function simulateDrop(input: DropInput): DropResult {
     memory: {
       ...(Object.keys(house.stacks).length ? { hazardStacks: house.stacks } : {}),
       ...(Object.keys(jackpots).length ? { jackpots } : {}),
+      ...(stencilPrint && { stencilPrint }),
+      ...(Object.keys(coats).length && { coats }),
+      ...((bank.chips || bank.multMilli) && { pressBank: bank }),
       ...(Object.keys(painted).length ? { painted } : {}),
       pegs: pegMemory,
       grounded,

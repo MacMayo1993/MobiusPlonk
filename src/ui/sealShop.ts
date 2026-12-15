@@ -1,5 +1,13 @@
 import { sealPack } from './packGesture.ts';
-import { itemRarity, PARTS, RARITY_LABEL, type PartId } from '../core/index.ts';
+import {
+  isPairedPart,
+  cabinetById,
+  socketsFor,
+  itemRarity,
+  PARTS,
+  RARITY_LABEL,
+  type PartId,
+} from '../core/index.ts';
 import {
   anchorsAvailable,
   levelFor,
@@ -90,18 +98,12 @@ const SHOPPE_ART = {
   </svg>`,
 } as const;
 
-/** Collapse a Stitch Pair's two sockets into one board-loadout chip for display. */
-function uniquePlacements(placements: readonly MintPlacement[]): MintPlacement[] {
-  const result: MintPlacement[] = [];
-  let seenStitch = false;
-  for (const entry of placements) {
-    if (entry.part === 'stitchPair') {
-      if (seenStitch) continue;
-      seenStitch = true;
-    }
-    result.push(entry);
-  }
-  return result;
+// Each installed pair shares one invention and one set of charges.
+function uniquePlacements(state: MintState): MintPlacement[] {
+  const cab = cabinetById(state.cabinetId)!;
+  return state.placements.filter(
+    ({ part, pegId }) => !isPairedPart(part) || socketsFor(cab, part, pegId)?.[0] === pegId,
+  );
 }
 
 /**
@@ -432,7 +434,7 @@ export function sealShop(
           : 'All ∞ anchors unlocked';
     anchorMeta.classList.toggle('is-ready', anchors > 0);
 
-    const entries = uniquePlacements(s.placements);
+    const entries = uniquePlacements(s);
     const key =
       entries.map((e) => `${e.pegId}:${e.part}:${e.runsLeft ?? 'inf'}`).join('|') + `|a${anchors}`;
     if (key === renderedLoadoutKey) return;
