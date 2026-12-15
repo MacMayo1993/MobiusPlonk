@@ -70,6 +70,7 @@
   position: absolute;
   inset: 1px 0 auto;
   height: 6px;
+  box-shadow: inset 0 1px #77cffe61;
   background:
     repeating-linear-gradient(90deg, #ffe8af 0 1px, transparent 1px 32px) center top / 32px 5px
       repeat-x,
@@ -80,6 +81,37 @@
   top: auto;
   bottom: 1px;
   transform: scaleY(-1);
+}
+/* The lit section follows the marker even with the trail switched off. */
+.meter-light {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  width: 0;
+  color: var(--light);
+}
+.meter-light::before,
+.meter-light::after {
+  content: '';
+  position: absolute;
+  inset: 0 -80px;
+  background: radial-gradient(ellipse closest-side, currentColor, transparent);
+  opacity: 0.35;
+}
+.meter-light::after {
+  inset: 0 -62px;
+  opacity: 1;
+  background:
+    linear-gradient(90deg, transparent, currentColor 34%, white, currentColor 66%, transparent)
+      top / 100% 2px no-repeat,
+    linear-gradient(90deg, transparent, currentColor 34%, white, currentColor 66%, transparent)
+      bottom / 100% 2px no-repeat;
+}
+.meter[data-zone='crit'] .meter-groove {
+  box-shadow:
+    inset 0 0 10px #f6ad21b0,
+    inset 0 0 0 1px #ffe48e;
 }
 .meter-wake,
 .meter-impact {
@@ -247,24 +279,110 @@
   width: 0;
   will-change: transform;
 }
+/* A continuous white filament through both sheared sections. Only the halo
+   widens on gold. The guide never animates sideways or obscures a peg. */
 .meter-beam {
-  position: absolute;
-  top: 50%;
-  left: -4px;
-  width: 8px;
-  transform-origin: top center;
-  background: linear-gradient(
+  --ray: var(--light);
+  --filament: linear-gradient(
     90deg,
     transparent,
-    var(--light) 41%,
-    #fff 50%,
-    var(--light) 59%,
+    color-mix(in srgb, var(--ray) 35%, transparent) 34%,
+    var(--ray) 43%,
+    #fff 48% 52%,
+    var(--ray) 57%,
+    color-mix(in srgb, var(--ray) 35%, transparent) 66%,
     transparent
   );
-  opacity: 0.85;
+  position: absolute;
+  top: 50%;
+  left: -6px;
+  width: 12px;
+  transform-origin: top center;
 }
-.meter-beam + .meter-beam {
-  mask-image: linear-gradient(black, #0009 36%, transparent);
+.meter-lead {
+  background: var(--filament);
+  mask-image: linear-gradient(transparent 10px, #000 15px);
+  overflow: hidden;
+}
+.meter-glint {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 5px 22px, white, var(--ray) 48%, transparent);
+  animation: meter-flow 1.05s linear infinite;
+}
+@keyframes meter-flow {
+  from {
+    transform: translateY(-60%);
+  }
+  to {
+    transform: translateY(60%);
+  }
+}
+.meter-lane::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--filament);
+  mask-image: linear-gradient(#0009, #0004 22%, #0001 56%, transparent);
+}
+.meter.red-launch:not([data-zone]) .meter-lane::before {
+  mask-image: linear-gradient(#0005, #0002 40%, #0009);
+}
+.meter[data-zone='crit'] .meter-lane::before {
+  mask-image: linear-gradient(#000b, #0003 45% 55%, #000b);
+}
+.meter[data-zone='crit'] .meter-lead {
+  left: -9px;
+  width: 18px;
+}
+
+/* The two entry points read as open sights. Arrows point into the board. */
+.meter-mouth {
+  --port: var(--ray);
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 38px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse, white 4%, var(--port) 18%, transparent 68%);
+}
+.meter-mouth::before,
+.meter-mouth::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.meter-mouth::before {
+  top: 4px;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--port), white, var(--port), transparent);
+}
+.meter-mouth::after {
+  top: 7px;
+  width: 14px;
+  height: 8px;
+  background: linear-gradient(white, var(--port));
+  clip-path: polygon(0 0, 50% 38%, 100% 0, 50% 100%);
+}
+.meter-mouth.is-bottom {
+  top: 100%;
+  transform: translate(-50%, -50%) rotate(180deg);
+}
+.meter:not(.red-launch, [data-zone='crit']) .meter-mouth.is-bottom,
+.meter.red-launch:not([data-zone]) .meter-mouth.is-top,
+.meter:is([data-zone='void'], [data-zone='red']) .meter-mouth {
+  display: none;
+}
+.meter[data-zone='crit'] .meter-mouth {
+  --port: #4ce1ff;
+  width: 54px;
+  filter: drop-shadow(0 0 3px var(--port));
+}
+.meter[data-zone='crit'] .meter-mouth.is-bottom {
+  --port: #ff6441;
 }
 .meter-marker {
   position: absolute;
@@ -349,19 +467,8 @@
     100% 0
   );
 }
-.meter[data-zone='crit'] .meter-beam {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    #efa425 28%,
-    #fff6c5 48% 52%,
-    #efa425 72%,
-    transparent
-  );
-}
-
 /* Hide the aim artwork in flight. The live receipt and Skip always sit above the burst. */
-.meter.is-still :is(.meter-run, .meter-wake) {
+.meter.is-still :is(.meter-run, .meter-wake, .meter-light) {
   display: none;
 }
 .meter.is-skip {
@@ -468,13 +575,84 @@
   --reach: var(--to-left);
   color: #62ceff;
 }
+/* The blue and red lamps stay on until the drop ends. Skip and the live
+   tally retain their own space over the unlit centre of the track. */
+.meter[data-fired='crit'] .meter-label {
+  padding: 0 10px;
+  background: linear-gradient(90deg, transparent, #0b1e32ed 16% 84%, transparent);
+}
+.meter[data-fired='crit'] .meter-groove {
+  background:
+    radial-gradient(ellipse 45% 130% at 0% 50%, #11abfd9e, transparent),
+    radial-gradient(ellipse 45% 130% at 100% 50%, #ff533f99, transparent);
+  box-shadow: inset 0 0 0 1px #ffe095b0;
+}
+.meter[data-fired='crit'] .meter-groove::before,
+.meter[data-fired='crit'] .meter-groove::after {
+  display: block;
+  height: 2px;
+  inset-inline: 9px;
+  background: linear-gradient(90deg, #b5f8ff, #2fbeff, transparent 45% 55%, #ff6947, #ffe4aa);
+  mask-image: repeating-linear-gradient(90deg, black 0 6px, transparent 6px 8px);
+}
+.meter[data-fired='crit'] .meter-impact::after {
+  content: '';
+  position: absolute;
+  inset: -13px -91px;
+  background: linear-gradient(90deg, transparent, #fff4aa 45% 55%, transparent);
+  clip-path: polygon(
+    0 50%,
+    43% 41%,
+    39% 12%,
+    48% 35%,
+    50% 0,
+    52% 35%,
+    61% 12%,
+    57% 41%,
+    100% 50%,
+    57% 59%,
+    61% 88%,
+    52% 65%,
+    50% 100%,
+    48% 65%,
+    39% 88%,
+    43% 59%
+  );
+  animation: meter-prism 360ms ease-out both;
+}
+@keyframes meter-prism {
+  from {
+    transform: scale(0.2);
+  }
+  34% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.35, 0.12);
+    opacity: 0;
+  }
+}
+.meter[data-fired='crit'] .meter-shot::before {
+  height: 12px;
+  top: -4px;
+  width: 145%;
+  left: -45%;
+  clip-path: polygon(0 50%, 78% 35%, 26% 0, 100% 30%, 100% 70%, 21% 100%, 78% 65%);
+}
 .meter[data-fired='crit'] .meter-shot::after {
   height: 15px;
   width: 15px;
   border: 2px solid #ffdf8a;
   border-radius: 50%;
-  background: radial-gradient(circle, white 0 15%, currentColor 22% 52%, #14223b);
+  box-shadow:
+    0 0 0 1px #472409,
+    0 0 7px 3px currentColor;
+  background:
+    radial-gradient(circle at 36% 30%, white 0 8%, transparent 21%),
+    radial-gradient(circle, white 0 11%, currentColor 22% 51%, #14223b);
 }
+
 @keyframes meter-streak {
   from {
     transform: scaleX(0);
@@ -507,6 +685,7 @@
   }
 }
 :root[data-motion='reduced'] .meter-wake,
+:root:is([data-motion='reduced'], [data-no-flashes]) .meter-glint,
 :root:is([data-motion='reduced'], [data-no-flashes]) .meter-impact {
   display: none;
 }

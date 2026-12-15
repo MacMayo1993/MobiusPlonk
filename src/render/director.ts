@@ -382,8 +382,7 @@ export function createDirector(options: DirectorOptions): Director {
           event.x,
           event.critPair ? METER_COLORS.crit : FACE_GLOW[event.face],
         );
-        if (event.critPair && prefs.flashes && !prefs.reducedMotion)
-          particles.ring(at, zAxis, METER_COLORS.crit, 0.38);
+        if (event.critPair) popups.critLaunch(at, event.face);
         const overTunnel =
           event.dive === true && (event.x <= cabinet.railLeft || event.x >= cabinet.railRight);
         if (overTunnel) {

@@ -68,6 +68,7 @@ import {
   planHazards,
   type HazardPlacement,
   meterFor,
+  launchHeight,
   meterPosition,
   meterX,
   MINT,
@@ -153,7 +154,7 @@ import { nearestByX, nearestPeg, screenDistance } from '../render/picking.ts';
 import { createPlayback } from '../render/playback.ts';
 import type { Prefs } from '../render/prefs.ts';
 import { createStage } from '../render/stage.ts';
-import { mountAimBar } from '../ui/aimBar.ts';
+import { critLabel, mountAimBar } from '../ui/aimBar.ts';
 import { mountAnnouncer } from '../ui/announce.ts';
 import { button, compactScore, el, money, score } from '../ui/dom.ts';
 import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
@@ -193,6 +194,7 @@ import '../ui/shopLeaf.css';
 import '../ui/bookPages.css';
 import '../ui/chrome.css';
 import '../ui/aimBar.css';
+import '../ui/critLaunch.css';
 import '../ui/insights.css';
 import '../ui/tactile.css';
 import '../ui/cardPlate.css';
@@ -583,7 +585,9 @@ function main(): void {
   board.dataset.cabinet = cabinet.id;
   const launchLeft = frame.toWorld(meterX(cabinet, 0), cabinet.launchY, DISC_Z);
   const launchRight = frame.toWorld(meterX(cabinet, AIM.span), cabinet.launchY, DISC_Z);
-  const binY = frame.toWorld(0, cabinet.binTop, DISC_Z).y;
+  // End the guide at the red launch mouth, or the bin lip on single-ended cabinets.
+  const redY = launchHeight(cabinet, 1);
+  const binY = frame.toWorld(0, redY > cabinet.launchY ? redY : cabinet.binTop, DISC_Z).y;
   const projected = launchLeft.clone();
   let launchScreenY = 0;
   let screenPxPerUnit = 0;
@@ -657,6 +661,7 @@ function main(): void {
         y: launchScreenY,
         binX: ((1 + projected.x) * width) / 2,
         binY: ((1 - projected.y) * height) / 2,
+        bottomLaunch: redY > cabinet.launchY,
       });
     },
     fitTarget: board,
@@ -1984,9 +1989,13 @@ function main(): void {
     if (zone) {
       // Name the drop where it starts: a crit or a negadisc.
       const at = frame.toWorld(meterX(cabinet, result.aim!.at), cabinet.launchY + 46, 0.3);
-      popups.word(at, zone === 'crit' ? 'Crit · Both ends' : 'Nega-PLONK', `popup-${zone}`);
+      if (zone === 'crit') {
+        popups.word(at, critLabel(drop.ledger), 'popup-crit');
+        hud.playCrit();
+      } else {
+        popups.word(at, 'Nega-PLONK', `popup-${zone}`);
+      }
       sound.cue(zone === 'crit' ? 'crit' : 'nega');
-      if (zone === 'crit') hud.playCrit();
     }
     const token = generation;
     playback.start(
