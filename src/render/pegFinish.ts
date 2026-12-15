@@ -58,6 +58,12 @@ export const PEG_FINISH: Record<PartId, PegFinish> = {
   equalizerPeg: 'enamel',
   vampirePeg: 'enamel',
   conductorPeg: 'ruby',
+  rubberBandPeg: 'steel',
+  stencilPeg: 'enamel',
+  badPressPeg: 'gold',
+  supernovaPeg: 'crystal',
+  wetPaintPeg: 'enamel',
+  vanishingPointPeg: 'steel',
   compoundPeg: 'ruby',
 };
 
@@ -66,6 +72,8 @@ export function crystalCharge(part: PartId | undefined, memory: number, rank = 0
   if (!part || memory <= 0) return 0;
   const table = PART_TABLES[rank]!;
   switch (part) {
+    case 'supernovaPeg':
+      return Math.min(1, memory / table.supernovaPeg.params.threshold);
     case 'scalingCore':
       return memory / (memory + 4);
     case 'abacusPeg':

@@ -14,12 +14,13 @@
 
 ## What's new
 
-Current rules **0.74.0** · December 14, 2026
+Current rules **0.75.0** · December 15, 2026
 
+- **Six new peg parts** move Rubber Band, Stencil, Bad Press, Vanishing Point, Supernova and Wet Paint onto the board. Find them in Peg Packs, the Workshop and the Mint. They take no gallery slots. Existing saves keep the frames they already own.
 - **Landing bonuses** scale with the PLONK that earned them. Three Rubber Band bounces give +75% at landing. Stack that with a Called Shot bullseye for ×1.75 again. Sympathetic Bins now raises a column by 10% per landing, up to ×2 for the run.
 - **Between drops**, check the points you just banked, how far you are from the goal and the number of drops left. Tap **Aim next drop** to return to the meter. The drop counter turns red for the last attempt.
-- **[25 new relics](docs/card-index.md#relics)** let you aim for a particular catcher, share points between chips, play off a previous path, move hazards and shape the board. Tap a frame between drops to choose targets. Try **Compare → Set up** in the Workshop to see the same release with different settings without spending cash.
-- **Follow a path.** Bookmark launches an extra chip from a previous contact on its opposite face. Stencil copies a special peg’s base gain onto a plain peg. Bad Press recovers part of a real Rust or Leech loss. Pick a hit on the latest path or use the list in the frame.
+- **[19 interactive relics](docs/card-index.md#relics)** let you aim for a particular catcher, share points between chips, play off a previous path, move hazards and shape the board. Tap a frame between drops to choose targets. Try **Compare → Set up** in the Workshop to see the same release with different settings without spending cash.
+- **Follow a path.** Bookmark launches an extra chip from a previous contact on its opposite face. Stencil prints the strongest direct peg score from the previous drop. Bad Press banks lost base and mult from drains and pays both back at double on contact.
 - **Workshop deals.** With The Pawn Shop or Layaway, open **See board → Deals**. A pawned part returns after the next Closing. A reservation costs $1 now and locks the remaining price until the next Workshop. Collect it before leaving. An unusable item returns the deposit.
 - **[Ten motion relics](docs/card-index.md#relics)** change your launch, gravity, bounce and opening chip count. Watch the fittings on the aim marker and on each PLONK. Try Kickstart with Spring Rim for a strong first ricochet, or Sidecar with Iron Heart for two chips that gain weight separately. Rail Jet accelerates slow rail exits. Skipping Stone boosts light taps. Hit the middle row with Wishbone to send an opposite-face twin back up the board, then let Redshift strengthen its pull on red.
 - **[Individual scoring](#how-a-drop-scores).** Each PLONK carries its own score and mult. Open Receipt to see the chips ranked by payout. Five new pegs and Kingmaker let chips interact.
@@ -196,9 +197,9 @@ After Closing, check the next round's rule before spending. **See board** lets y
 | Three shelf offers |           Varies | Parts, parts with a bundled motif, gallery cards or standalone motifs. Shelf prices rise by $8 per purchase this visit. |
 | Reroll             | $3, then $4, $5… | Refresh the shelf and any untaken free choices. Once you keep a free peg, rerolling cannot grant a second one.          |
 
-All 25 new relics can appear in the first Workshop on a standard starter board. Within a rarity, every eligible relic has the same chance. Release on gold for a pair. With Trading Places, both chips can earn base even if they miss each other. Bookmark adds a chip from the previous path once per stage.
+All 19 interactive relics can appear in the first Workshop on a standard starter board. Within a rarity, every eligible relic has the same chance. Release on gold for a pair. With Trading Places, both chips can earn base even if they miss each other. Bookmark adds a chip from the previous path once per stage.
 
-**Leave Auto on to try a relic immediately.** Vanishing Point pulses neighbors without moving a peg. Safety Pin blocks the first exposed drain each stage. After a qualifying hit, Stencil and Bad Press pay on the next drop’s first plain hit. Tap a frame to aim for a larger payout, or try the setup in Compare first. [See the paired drop results](docs/design-log.md#paired-drops).
+**Try a new peg.** Place Rubber Band below a cluster to bounce back through it. Aim through Vanishing Point to pulse nearby pegs without bouncing. Supernova charges from incoming scores and fires at 400. Teal arcs show Wet Paint drying on neighboring sockets for future drops.
 
 | Relic draw                     | Common | Uncommon | Rare |  Epic | Legendary |
 | ------------------------------ | -----: | -------: | ---: | ----: | --------: |
@@ -233,8 +234,8 @@ All **151 cards** are available during the open beta. **Pause → Card Index** s
 
 | Collection                                          | Count | How it works                                                                                                |
 | --------------------------------------------------- | ----: | ----------------------------------------------------------------------------------------------------------- |
-| [Peg parts](docs/card-index.md#peg-cards)           |    56 | Install on sockets to change a bounce, trigger a neighbor, copy a score or build a bank.                    |
-| [Relics](docs/card-index.md#relics)                 |    72 | Change the launch, motion, score or payout from a gallery frame.                                            |
+| [Peg parts](docs/card-index.md#peg-cards)           |    62 | Install on sockets to change a bounce, trigger a neighbor, copy a score or build a bank.                    |
+| [Relics](docs/card-index.md#relics)                 |    66 | Change the launch, motion, score or payout from a gallery frame.                                            |
 | [Legendary Savants](docs/card-index.md#savants)     |     8 | Share gallery space with relics and change how the board resolves a drop.                                   |
 | [Special PLONKS](docs/card-index.md#special-plonks) |     8 | Load Carbon Copy, Deadeye, Flywheel, Honeycomb, Loaded Die, Split PLONK, Switchback or Washer for one drop. |
 | [Motifs](docs/card-index.md#motifs)                 |     7 | Apply a finish to a socket or card. The card index compares both effects side by side.                      |

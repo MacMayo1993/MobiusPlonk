@@ -83,6 +83,12 @@ export const PART_COLORS: Record<PartId, number> = {
   equalizerPeg: 0x506eb2,
   vampirePeg: 0xb13252,
   conductorPeg: 0xad762c,
+  rubberBandPeg: 0xeb7156,
+  stencilPeg: 0x638aca,
+  badPressPeg: 0xe6a445,
+  supernovaPeg: 0xf59853,
+  wetPaintPeg: 0x28bfaa,
+  vanishingPointPeg: 0x91cce9,
   compoundPeg: 0x8959a8,
   pendulumWeight: 0xc9a34a,
 };

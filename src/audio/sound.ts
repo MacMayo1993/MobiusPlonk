@@ -619,6 +619,9 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
         case 'settle':
           this.cue('punch');
           break;
+        case 'bandBounce':
+          tone(note(5), { type: 'sine', duration: 0.17, gain: 0.12, glideTo: note(17) });
+          break;
         case 'transfer': // The initiating peg already has its own impact sound.
         case 'loopRelease':
           // The last flip and the upcoming catcher already have distinct cues.

@@ -12,14 +12,7 @@ import { runUpgradeCost, type UpgradeTarget } from '../content/upgrades.ts';
  * return the state unchanged with a reason, so the UI can stay simple.
  */
 
-import {
-  socketsFor,
-  buildPegs,
-  cabinetById,
-  edgeSockets,
-  mirrorSocket,
-  type Cabinet,
-} from '../cabinet.ts';
+import { socketsFor, buildPegs, cabinetById, type Cabinet } from '../cabinet.ts';
 import { BOSS_PLAN } from '../content/bosses.ts';
 import {
   ECONOMY,
@@ -29,7 +22,7 @@ import {
   sealsForRound,
 } from '../content/contract.ts';
 import { DISCS, type DiscId } from '../content/discs.ts';
-import { PARTS, type PartId } from '../content/parts.ts';
+import { PARTS, isPairedPart, type PartId } from '../content/parts.ts';
 import {
   RELICS,
   cardStampBlock,
@@ -469,15 +462,9 @@ export function displacedBy(
     const existing = placements.get(socket);
     if (!existing) continue;
     removed.add(socket);
-    if (existing === 'wormholePair') {
-      const partner = mirrorSocket(cabinet, buildPegs(cabinet)[socket]!);
-      if (placements.get(partner.id) === 'wormholePair') removed.add(partner.id);
-    }
-    if (existing === 'stitchPair') {
-      const peg = buildPegs(cabinet)[socket]!;
-      for (const edge of edgeSockets(cabinet, peg.row) ?? []) {
-        if (placements.get(edge.id) === 'stitchPair') removed.add(edge.id);
-      }
+    if (isPairedPart(existing)) {
+      for (const id of socketsFor(cabinet, existing, socket) ?? [])
+        if (placements.get(id) === existing) removed.add(id);
     }
   }
   return [...removed].sort((a, b) => a - b);
@@ -738,12 +725,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
         const next = { ...workshop, undo: [...workshop.undo, snapshot(state, workshop)] };
         if (id === 'pawnShop') {
           const item = state.placements.find((p) => p.pegId === a);
-          if (
-            !item ||
-            item.part === 'stitchPair' ||
-            item.part === 'wormholePair' ||
-            ex.pawn !== undefined
-          )
+          if (!item || isPairedPart(item.part) || ex.pawn !== undefined)
             return reject(state, 'Choose one unpaired peg');
           ex.pawn = a;
           return {

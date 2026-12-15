@@ -9,6 +9,7 @@ import {
   edgeSockets,
   mirrorSocket,
   rightSocket,
+  socketsFor,
   type Cabinet,
   type Peg,
 } from '../cabinet.ts';
@@ -144,6 +145,16 @@ export function placementPreview(
     };
   }
   switch (part) {
+    case 'rubberBandPeg':
+      return {
+        links: (socketsFor(cabinet, part, peg.id) ?? [])
+          .filter((id) => id !== peg.id)
+          .map((pegId) => ({ pegId, role: 'pair' })),
+      };
+    case 'supernovaPeg':
+    case 'vanishingPointPeg':
+    case 'wetPaintPeg':
+      return { links: near('receiver') };
     case 'wormholePair': {
       const mate = mirrorSocket(cabinet, peg);
       return { links: mate.id === peg.id ? [] : [{ pegId: mate.id, role: 'pair' }] };

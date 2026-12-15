@@ -1,6 +1,6 @@
 import { isExhibit, EXHIBIT_RULES } from '../content/exhibits.ts';
 import { visitorFor } from '../run/visitors.ts';
-import { validRank } from '../content/upgrades.ts';
+import { PART_TABLES, PLONK_RANK, validRank } from '../content/upgrades.ts';
 import { migrateLegacyCardRanks } from './cardRanks.ts';
 /**
  * Save files: a run as JSON with a schema number (docs/architecture.md §4.9). Pure: the app
@@ -61,6 +61,41 @@ const isRelic = (value: unknown): value is RelicId =>
   typeof value === 'string' && Object.hasOwn(RELICS, value);
 const everyIs = (value: unknown, check: (item: unknown) => boolean): boolean =>
   Array.isArray(value) && value.every(check);
+
+// The Mint and Contract share the same restricted, non-recursive print format.
+export function pegCarryOk(mem: Record<string, unknown>, pegCount: number): boolean {
+  return (
+    (mem.stencilPrint === undefined ||
+      (isRecord(mem.stencilPrint) &&
+        isPart(mem.stencilPrint.part) &&
+        mem.stencilPrint.part !== 'stencilPeg' &&
+        Array.isArray(mem.stencilPrint.ops) &&
+        mem.stencilPrint.ops.length > 0 &&
+        // A fully ranked copier can add base before four Möbius Knot factors.
+        mem.stencilPrint.ops.length <=
+          1 + PART_TABLES[PLONK_RANK]!.mobiusKnot.params.maxCrossings &&
+        mem.stencilPrint.ops.every(
+          (op: unknown) =>
+            isRecord(op) &&
+            ((op.kind === 'addChips' && isCount(op.chips) && op.chips <= TALLY_CAP.chips) ||
+              (op.kind === 'addMult' && isCount(op.milli) && op.milli <= TALLY_CAP.multMilli) ||
+              (op.kind === 'mulMult' &&
+                isCount(op.factorMilli) &&
+                op.factorMilli >= 1000 &&
+                op.factorMilli <= TALLY_CAP.multMilli)),
+        ))) &&
+    (mem.coats === undefined ||
+      (isRecord(mem.coats) &&
+        Object.entries(mem.coats).every(
+          ([key, n]) =>
+            isCount(Number(key)) &&
+            String(Number(key)) === key &&
+            Number(key) < pegCount &&
+            isCount(n) &&
+            n <= PARTS.wetPaintPeg.params.maxCoatMilli,
+        )))
+  );
+}
 
 /** Cumulative Contract rewards survive the end of the run. Missing counters start at zero. */
 export function decodeRewardEarned(
@@ -356,6 +391,13 @@ export function decodeRun(text: string): RunState | null {
               n >= -3 &&
               n <= 4,
           ))) &&
+      (mem.pressBank === undefined ||
+        (isRecord(mem.pressBank) &&
+          isCount(mem.pressBank.chips) &&
+          mem.pressBank.chips <= TALLY_CAP.chips &&
+          isCount(mem.pressBank.multMilli) &&
+          mem.pressBank.multMilli <= TALLY_CAP.multMilli)) &&
+      pegCarryOk(mem, pegCount) &&
       (mem.columnLandings === undefined ||
         (isRecord(mem.columnLandings) &&
           Object.entries(mem.columnLandings).every(

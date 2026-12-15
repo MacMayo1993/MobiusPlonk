@@ -549,7 +549,19 @@ export function relicPurchaseBlock(
   return undefined;
 }
 
-export const ALL_RELIC_IDS = Object.keys(RELICS) as RelicId[];
+// Old saves may still own, stamp or hold these frames. They remain playable
+// but cannot be drawn in a new shop, catalog, pack or title gallery.
+const legacyFrames = new Set<RelicId>([
+  'rubberBand',
+  'stencil',
+  'badPress',
+  'vanishingPoint',
+  'supernova',
+  'wetPaint',
+]);
+export const ALL_RELIC_IDS = (Object.keys(RELICS) as RelicId[]).filter(
+  (id) => !legacyFrames.has(id),
+);
 
 export const SAVANT_IDS = ALL_RELIC_IDS.filter(
   (id) => (RELICS[id] as RelicDef).tier === 'savant',

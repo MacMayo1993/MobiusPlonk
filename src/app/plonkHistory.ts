@@ -75,7 +75,10 @@ function sourceName(e: Extract<LedgerEvent, { after: unknown }>): string {
         (e.part ? PARTS[e.part].name : 'Plain peg')
       );
     case 'transfer':
-      return PARTS[e.part].name + ' transfer';
+      return (
+        PARTS[e.part].name +
+        (e.landingBonus ? ' · Landing +' + e.landingBonus / 10 + '%' : ' transfer')
+      );
     case 'relic':
       if (e.quotientLinks) {
         const hazards = new Set(e.quotientLinks.map(({ hazard }) => HAZARDS[hazard].name));
@@ -157,7 +160,8 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
         : e.kind === 'relic' && e.targetPeg !== undefined
           ? { peg: e.targetPeg }
           : {}),
-      ...((e.kind === 'contact' || e.kind === 'pulse') && e.part && { part: e.part }),
+      ...((e.kind === 'contact' || e.kind === 'pulse' || e.kind === 'transfer') &&
+        e.part && { part: e.part }),
       ...(e.kind === 'contact' && e.hazard && { hazard: e.hazard }),
       ...(e.quotientLinks && { quotientLinks: e.quotientLinks }),
       ...(e.cash && { cash: e.cash }),

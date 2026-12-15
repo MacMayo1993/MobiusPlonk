@@ -1,5 +1,6 @@
 import {
   PART_TABLES,
+  PARTS,
   PLONK_RANK,
   slabCount,
   sugarChips,
@@ -22,6 +23,37 @@ export function pegGuide(
 
   const max = rank === PLONK_RANK;
   switch (id) {
+    case 'rubberBandPeg':
+      return (
+        'Aim between the anchors to bounce back through the pegs above. Each rebound adds +' +
+        table.rubberBandPeg.params.landingMilli / 10 +
+        '% at landing.'
+      );
+    case 'stencilPeg': {
+      const print = run.boardMemory?.stencilPrint;
+      return print
+        ? 'Ready to copy ' + PARTS[print.part].name + ' on the first hit.'
+        : 'Score on another special peg this drop to prepare a print for the next one.';
+    }
+    case 'badPressPeg': {
+      const bank = run.boardMemory?.pressBank;
+      return bank
+        ? 'Banked · ' + bank.chips + ' base and ' + bank.multMilli / 1000 + ' mult. Hit to collect.'
+        : 'Place after a drain. A blocked or reversed drain contributes nothing.';
+    }
+    case 'vanishingPointPeg':
+      return 'Open a lane straight through a cluster of specials. Each chip can pulse them once here.';
+    case 'supernovaPeg':
+      return (
+        'Charge · ' +
+        memory +
+        '/' +
+        table.supernovaPeg.params.threshold +
+        '. Place after a multiplier to detonate sooner.'
+      );
+    case 'wetPaintPeg':
+      return 'Surround with busy pegs. Paint dries between drops and stays on the sockets for the run.';
+
     case 'inheritancePeg':
       return 'Place before Splitter Prism. A fresh twin gets the bonus without draining its parent.';
     case 'compoundPeg':

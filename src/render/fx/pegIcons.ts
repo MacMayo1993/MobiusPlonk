@@ -96,6 +96,12 @@ const ICON_ORDER: readonly PegIconId[] = [
   'equalizerPeg',
   'vampirePeg',
   'conductorPeg',
+  'rubberBandPeg',
+  'stencilPeg',
+  'badPressPeg',
+  'supernovaPeg',
+  'wetPaintPeg',
+  'vanishingPointPeg',
   'compoundPeg',
 
   'rift',
@@ -1083,6 +1089,42 @@ const DRAWERS: Record<PegIconId, DrawFn> = {
         c.stroke();
       }
   },
+  rubberBandPeg: (c) => {
+    line(c, -27, -13, 0, 21);
+    line(c, 0, 21, 27, -13);
+    for (const x of [-27, 27]) dot(c, x, -13, 7);
+    ring(c, 0, 0, 8);
+  },
+  stencilPeg: (c) => {
+    c.strokeRect(-17, -29, 41, 43);
+    c.strokeRect(-27, -15, 41, 43);
+    dot(c, -1, -1, 6);
+  },
+  badPressPeg: (c) => {
+    line(c, -22, -24, 22, -24);
+    line(c, 0, -24, 0, -12);
+    line(c, -28, -10, 28, -10);
+    text(c, '×2', 33, 13);
+  },
+  vanishingPointPeg: (c) => {
+    line(c, -25, 25, 0, -26);
+    line(c, 25, 25, 0, -26);
+    ring(c, 0, 14, 8);
+  },
+  supernovaPeg: (c) => {
+    ring(c, 0, 0, 12);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      line(c, Math.cos(a) * 20, Math.sin(a) * 20, Math.cos(a) * 32, Math.sin(a) * 32);
+    }
+  },
+  wetPaintPeg: (c) => {
+    c.beginPath();
+    c.moveTo(0, -32);
+    c.bezierCurveTo(-70, 47, 70, 47, 0, -32);
+    c.stroke();
+    dot(c, -7, 9, 5);
+  },
   compoundPeg: (c) => {
     c.beginPath();
     c.arc(0, 0, 26, 0.35, 5.9);
@@ -1481,7 +1523,8 @@ function drawIcon(
   ctx.clip();
   ctx.save();
   ctx.scale(scale, scale);
-  drawSetting(ctx, id);
+  // Keep the opening visible on the two-way pass-through peg.
+  if (id !== 'vanishingPointPeg') drawSetting(ctx, id);
   ctx.restore();
   stampInk(ctx, id, scale, travel);
   ctx.restore();

@@ -162,6 +162,8 @@ export function nextEndlessQuota(quota: number): number {
 export const DRAFT = {
   /** Parts that change where a disc goes. The first standard workshop always offers one. */
   routing: [
+    'rubberBandPeg',
+    'vanishingPointPeg',
     'seamMagnet',
     'brassBumper',
     'chiralBumper',

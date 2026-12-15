@@ -76,6 +76,12 @@ export const PART_JEWELS: Readonly<Record<PartId, string>> = {
   equalizerPeg: '#506eb2',
   vampirePeg: '#b13252',
   conductorPeg: '#ad762c',
+  rubberBandPeg: '#eb7156',
+  stencilPeg: '#638aca',
+  badPressPeg: '#e6a445',
+  supernovaPeg: '#f59853',
+  wetPaintPeg: '#28bfaa',
+  vanishingPointPeg: '#91cce9',
   compoundPeg: '#8959a8',
   pendulumWeight: '#c9a34a',
 };
@@ -741,6 +747,15 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
     peg(41, 24, 5, COBALT) +
     part('conductorPeg', 24, 24) +
     label(24, 9, '+', INK, 12),
+  badPressPeg: () =>
+    part('badPressPeg', 24, 14) +
+    straight(7, 22, 41, 22, INK, 3) +
+    label(24, 39, '×2', VERMILION, 15),
+  rubberBandPeg: () => ART.rubberBand(),
+  stencilPeg: () => ART.stencil(),
+  supernovaPeg: () => ART.supernova(),
+  wetPaintPeg: () => ART.wetPaint(),
+  vanishingPointPeg: () => ART.vanishingPoint(),
   compoundPeg: () =>
     compass(24, 24, 18, INK) +
     compass(24, 24, 12, GOLD) +

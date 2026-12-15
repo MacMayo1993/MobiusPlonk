@@ -100,8 +100,8 @@ it('explains how to activate a fresh pair or replay relic before buying it', () 
 it('has a concrete hint for every gallery and peg card with and without history', () => {
   const run = startContract(21);
   const last = play();
-  expect(ALL_RELIC_IDS).toHaveLength(80);
-  expect(PART_IDS).toHaveLength(56);
+  expect(ALL_RELIC_IDS).toHaveLength(74);
+  expect(PART_IDS).toHaveLength(62);
   for (const history of [undefined, last]) {
     const notes = [
       ...ALL_RELIC_IDS.map((id) => galleryGuide(id, cabinet, run, history)),
@@ -215,8 +215,8 @@ it('can reconstruct every intermediate score with the named shares, even after e
 });
 
 it('refuses dead Fractal placements without charging, and grows Monolith only from peg work', () => {
-  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal'))).toHaveLength(28);
-  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal', 3))).toHaveLength(26);
+  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal'))).toHaveLength(27);
+  expect(ALL_RELIC_IDS.filter((id) => cardStampBlock([id], {}, id, 'fractal', 3))).toHaveLength(25);
   for (const id of ['solarInversion', 'ghostReel'] as const) {
     expect(cardStampBlock([id], {}, id, 'fractal', 2)).toBeTruthy();
     expect(cardStampBlock([id], {}, id, 'fractal', 3)).toBeUndefined();

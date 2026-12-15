@@ -9,6 +9,8 @@
 
 import {
   BRASS_COSTS,
+  EMPTY_BOARD,
+  type BoardMemory,
   type UpgradeTarget,
   buildPegs,
   cabinetById,
@@ -175,6 +177,9 @@ export interface MintState {
   readonly cabinetId: string;
   /** The Mint's board: starter and anchored parts are permanent; pack parts carry `runsLeft`. */
   readonly placements: readonly MintPlacement[];
+  /** Only the three cross-drop peg effects persist on the Mint board. */
+  readonly pegCarry?: Pick<BoardMemory, 'pegs' | 'coats' | 'stencilPrint'>;
+
   readonly chute: number;
   readonly brass: number;
   /** Lifetime Contract brass already deposited in this Mint. */
@@ -465,9 +470,11 @@ export function calibrate(state: MintState, discs = 1): Calibration {
   const facing = facingMap(state.placements);
   let points = 0;
   let ticks = 0;
+  let memory = mintPegMemory(state.placements, state.pegCarry);
   for (let trial = 0; trial < MINT.away.calibrationDrops; trial++) {
     const result = simulateDrop({
       cabinet,
+      memory,
       placements,
       ranks: state.placements,
       facing,
@@ -476,6 +483,7 @@ export function calibrate(state: MintState, discs = 1): Calibration {
       recordTracks: false,
       seed: deriveSeed(state.seed, 'calibration', state.chute, trial),
     });
+    memory = mintPegMemory(state.placements, result.memory);
     const crossed = result.stats.physicalCrossings > 0;
     points += mulMilli(result.settlement.payout, crossed ? MINT.seamMilli : 1000);
     ticks += result.ticks;
@@ -576,6 +584,34 @@ function spend(state: MintState, price: number): MintState | null {
   return state.brass >= price ? { ...state, brass: state.brass - price } : null;
 }
 
+// Isolate the Mint from Contract-only effects such as jackpots, hazard
+// penalties and growing ledgers. Calibration advances a private copy.
+function mintPegMemory(
+  placements: readonly MintPlacement[],
+  previous?: MintState['pegCarry'],
+): BoardMemory {
+  if (!previous) return EMPTY_BOARD;
+  const pegs: Record<number, number> = {};
+  for (const { part, pegId } of placements) {
+    if (part === 'supernovaPeg' && previous.pegs[pegId]) pegs[pegId] = previous.pegs[pegId]!;
+  }
+  return {
+    ...EMPTY_BOARD,
+    pegs,
+    ...(previous.stencilPrint && { stencilPrint: previous.stencilPrint }),
+    ...(previous.coats &&
+      placements.some((p) => p.part === 'wetPaintPeg') && { coats: previous.coats }),
+  };
+}
+function withPegCarry(state: MintState, previous?: MintState['pegCarry']): MintState {
+  const { pegs, coats, stencilPrint } = mintPegMemory(state.placements, previous);
+  const next = { ...state };
+  if (Object.keys(pegs).length || coats || stencilPrint)
+    next.pegCarry = { pegs, ...(coats && { coats }), ...(stencilPrint && { stencilPrint }) };
+  else delete next.pegCarry;
+  return next;
+}
+
 function drop(state: MintState, slot: number, now: number): MintStepResult {
   const tier = state.rack[slot];
   if (tier === undefined || tier === null) return reject(state, 'That slot is empty');
@@ -586,6 +622,7 @@ function drop(state: MintState, slot: number, now: number): MintStepResult {
   const boost = activeMintBoost(state, now);
   const result = simulateDrop({
     cabinet,
+    memory: mintPegMemory(state.placements, state.pegCarry),
     ranks: state.placements,
     placements: placementMap(state.placements),
     facing: facingMap(state.placements),
@@ -602,7 +639,7 @@ function drop(state: MintState, slot: number, now: number): MintStepResult {
   const brass = launchBrass(state, result.settlement.payout, crossings > 0, tier, boost);
   return {
     state: {
-      ...state,
+      ...withPegCarry(state, result.memory),
       brass: state.brass + brass,
       lifetime: state.lifetime + brass,
       stats: {
@@ -813,17 +850,22 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
         if (part === 'vaneMagnet') facings.set(id, defaultFacing(cabinet, pegs[id]!));
         else facings.delete(id);
       }
+      const charges = { ...state.pegCarry?.pegs };
+      for (const id of sockets) delete charges[id];
       return {
-        state: {
-          ...state,
-          pendingPack: null,
-          placements: sortMintPlacements(
-            sortPlacements(map, facings, state.placements, sockets),
-            runs,
-            state.placements,
-            sockets,
-          ),
-        },
+        state: withPegCarry(
+          {
+            ...state,
+            pendingPack: null,
+            placements: sortMintPlacements(
+              sortPlacements(map, facings, state.placements, sockets),
+              runs,
+              state.placements,
+              sockets,
+            ),
+          },
+          { ...state.pegCarry, pegs: charges },
+        ),
       };
     }
     case 'skipPack': {
@@ -873,7 +915,7 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
         if (selected && p.runsLeft !== undefined) entry.runsLeft = p.runsLeft - 1;
         placements.push(entry);
       }
-      return { state: { ...state, placements } };
+      return { state: withPegCarry({ ...state, placements }, state.pegCarry) };
     }
     case 'turnMagnet': {
       const cabinet = cabinetById(state.cabinetId);
@@ -903,9 +945,16 @@ export function mintStep(state: MintState, command: MintCommand): MintStepResult
     case 'editPeg': {
       const cabinet = cabinetById(state.cabinetId);
       const result = cabinet && editInstalledPeg(cabinet, state.placements, command, new Set());
-      return result
-        ? { state: { ...state, placements: result.placements } }
-        : reject(state, 'That peg or socket has changed');
+      if (!result) return reject(state, 'That peg or socket has changed');
+      const pegs = { ...state.pegCarry?.pegs };
+      if (command.part === 'supernovaPeg' && command.to !== undefined && pegs[command.pegId])
+        pegs[command.to] = pegs[command.pegId]!;
+      return {
+        state: withPegCarry(
+          { ...state, placements: result.placements },
+          { ...state.pegCarry, pegs },
+        ),
+      };
     }
     case 'upgradeCard': {
       const p = state.placements.find(

@@ -14,11 +14,11 @@ import {
   pegCapRadius,
   chuteX,
   jackpotBin,
-  edgeSockets,
+  isPairedPart,
   FACING_VECTORS,
   HAZARDS,
   meterX,
-  mirrorSocket,
+  socketsFor,
   PARTS,
   PHYSICS,
   playWidth,
@@ -107,6 +107,7 @@ export interface CabinetView {
   /** The idle disc's finish: a Mint tier, a negadisc, or undefined for the Contract chip. */
   setIdleFinish(finish: ChipFinish | undefined): void;
   setPhased(ids: readonly number[]): void;
+  exhaustBand(id: number): void;
   setPlacements(placements: ReadonlyMap<number, PartId>, ranks?: ReadonlyMap<number, number>): void;
   /** Which way each Vane Magnet points (missing: its default, the nearer rail). */
   setFacing(facing: ReadonlyMap<number, Facing>): void;
@@ -925,6 +926,8 @@ export function createCabinetView(
     const tuned = PART_TABLES[badgeRanks.get(id) ?? 0]!;
     const cap = badgeRanks.get(id) === PLONK_RANK ? 'plonkCapMilli' : 'capMilli';
     switch (part) {
+      case 'supernovaPeg':
+        return value + '/' + tuned.supernovaPeg.params.threshold;
       case 'turnstile':
         return '➜';
       case 'springCup':
@@ -1712,6 +1715,30 @@ export function createCabinetView(
       (child.material as THREE.Material).dispose();
     }
   };
+  const bandBars = new Map<number, THREE.Mesh>();
+  const refreshPairs = () => {
+    clearGroup(pairThreads);
+    bandBars.clear();
+    for (const peg of pegs) {
+      const part = parts[peg.id];
+      if (!part || !isPairedPart(part)) continue;
+      const pair = socketsFor(cabinet, part, peg.id);
+      if (!pair || pair[0] !== peg.id || parts[pair[1]!] !== part) continue;
+      const band = part === 'rubberBandPeg';
+      const bar = makeLinkBar(
+        peg.id,
+        pair[1]!,
+        PART_COLORS[part],
+        band ? 0.94 : part === 'stitchPair' ? 0.34 : 0.42,
+        band ? 0.08 : 0.008,
+      );
+      if (band) {
+        bar.scale.y = 1.7;
+        bandBars.set(peg.id, bar);
+      }
+      pairThreads.add(bar);
+    }
+  };
   root.add(inspectRing, inspectLines);
 
   // Placement preview of a field part: where it pulls (inner disc + cone) and a Seam Magnet's kick.
@@ -1891,6 +1918,10 @@ export function createCabinetView(
       badge.visible = held;
       badge.element.classList.toggle('compressed', held);
     },
+    exhaustBand(id) {
+      const bar = bandBars.get(id);
+      if (bar) bar.visible = false;
+    },
     setPhased(ids) {
       if (ids.length === phased.size && ids.every((id) => phased.has(id))) return;
       const changed = new Set([...phased, ...ids]);
@@ -1937,35 +1968,7 @@ export function createCabinetView(
         placePeg(peg.id);
         pegMarks.set(peg.id, markFor(peg.id));
       }
-      // Persistent horological filaments connecting installed Stitch Pair & Wormhole Pair sockets.
-      clearGroup(pairThreads);
-      const linked = new Set<string>();
-      for (const peg of pegs) {
-        const part = parts[peg.id];
-        if (part === 'stitchPair') {
-          const edges = edgeSockets(cabinet, peg.row);
-          if (edges && parts[edges[0].id] === 'stitchPair' && parts[edges[1].id] === 'stitchPair') {
-            const key = `${edges[0].id}:${edges[1].id}`;
-            if (!linked.has(key)) {
-              linked.add(key);
-              pairThreads.add(
-                makeLinkBar(edges[0].id, edges[1].id, PART_COLORS.stitchPair, 0.34, 0.008),
-              );
-            }
-          }
-        } else if (part === 'wormholePair') {
-          const mate = mirrorSocket(cabinet, peg);
-          if (mate.id !== peg.id && parts[mate.id] === 'wormholePair') {
-            const a = Math.min(peg.id, mate.id);
-            const b = Math.max(peg.id, mate.id);
-            const key = `${a}:${b}`;
-            if (!linked.has(key)) {
-              linked.add(key);
-              pairThreads.add(makeLinkBar(a, b, PART_COLORS.wormholePair, 0.42, 0.008));
-            }
-          }
-        }
-      }
+      refreshPairs();
       refreshPegs();
     },
     setFacing(facing) {
@@ -1982,38 +1985,11 @@ export function createCabinetView(
         placePeg(peg.id);
         pegMarks.set(peg.id, markFor(peg.id));
       }
-      // Persistent horological filaments connecting installed Stitch Pair & Wormhole Pair sockets.
-      clearGroup(pairThreads);
-      const linked = new Set<string>();
-      for (const peg of pegs) {
-        const part = parts[peg.id];
-        if (part === 'stitchPair') {
-          const edges = edgeSockets(cabinet, peg.row);
-          if (edges && parts[edges[0].id] === 'stitchPair' && parts[edges[1].id] === 'stitchPair') {
-            const key = `${edges[0].id}:${edges[1].id}`;
-            if (!linked.has(key)) {
-              linked.add(key);
-              pairThreads.add(
-                makeLinkBar(edges[0].id, edges[1].id, PART_COLORS.stitchPair, 0.34, 0.008),
-              );
-            }
-          }
-        } else if (part === 'wormholePair') {
-          const mate = mirrorSocket(cabinet, peg);
-          if (mate.id !== peg.id && parts[mate.id] === 'wormholePair') {
-            const a = Math.min(peg.id, mate.id);
-            const b = Math.max(peg.id, mate.id);
-            const key = `${a}:${b}`;
-            if (!linked.has(key)) {
-              linked.add(key);
-              pairThreads.add(makeLinkBar(a, b, PART_COLORS.wormholePair, 0.42, 0.008));
-            }
-          }
-        }
-      }
+      refreshPairs();
       refreshPegs();
     },
     clearPegEffects() {
+      for (const bar of bandBars.values()) bar.visible = true;
       flares.clear();
       for (const [id, badge] of badges) {
         if (springs.delete(id)) {
@@ -2457,7 +2433,7 @@ const PORTAL_PARTS = new Set<PartId>(['blackHole', 'stitchPair', 'wormholePair',
 function partLook(part: PartId | undefined): PartLook | 'none' {
   if (!part) return 'none';
   if (part === 'chiralBumper') return 'split';
-  if (part === 'oneSidedPeg') return 'ring';
+  if (part === 'oneSidedPeg' || part === 'vanishingPointPeg') return 'ring';
   if (PORTAL_PARTS.has(part)) return 'portal';
   if (DIAMOND_PARTS.has(part)) return 'diamond';
   if (HEX_PARTS.has(part)) return 'hex';

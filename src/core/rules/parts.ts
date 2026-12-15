@@ -717,6 +717,12 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     inheritancePeg: personal(parts.inheritancePeg.params.chips),
     equalizerPeg: personal(parts.equalizerPeg.params.chips),
     vampirePeg: personal(parts.vampirePeg.params.chips),
+    rubberBandPeg: personal(parts.rubberBandPeg.params.chips),
+    stencilPeg: personal(parts.stencilPeg.params.chips),
+    badPressPeg: personal(parts.badPressPeg.params.chips),
+    vanishingPointPeg: personal(parts.vanishingPointPeg.params.chips),
+    supernovaPeg: personal(parts.supernovaPeg.params.chips),
+    wetPaintPeg: personal(parts.wetPaintPeg.params.chips),
     compoundPeg: personal(parts.compoundPeg.params.chips),
     conductorPeg: {
       uncopyable: true,

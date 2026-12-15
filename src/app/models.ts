@@ -16,8 +16,7 @@ import {
   settle,
   dropsForRound,
   ECONOMY,
-  edgeSockets,
-  mirrorSocket,
+  isPairedPart,
   PARTS,
   isUpgradeableCard,
   RELICS,
@@ -458,19 +457,10 @@ function discCard(
 
 /** Sockets a pending part can go to, in peg order. */
 export function candidateSockets(cabinet: Cabinet, part: PartId): number[] {
-  if (part === 'wormholePair') {
-    // Any peg with a mirror: not a row's centre.
-    return buildPegs(cabinet)
-      .filter((peg) => mirrorSocket(cabinet, peg).id !== peg.id)
-      .map((peg) => peg.id);
-  }
-  if (part !== 'stitchPair') return buildPegs(cabinet).map((peg) => peg.id);
-  const ids: number[] = [];
-  cabinet.rows.forEach((_, row) => {
-    const edges = edgeSockets(cabinet, row);
-    if (edges) ids.push(edges[0].id, edges[1].id);
-  });
-  return ids;
+  const paired = isPairedPart(part);
+  return buildPegs(cabinet)
+    .filter((peg) => !paired || socketsFor(cabinet, part, peg.id))
+    .map((peg) => peg.id);
 }
 
 /** Both ends of a paired installation contribute to its replacement warning. */
@@ -480,10 +470,7 @@ function replacedPartNames(
   pegId: number,
   placements: ReadonlyMap<number, PartId>,
 ): string[] {
-  const targets =
-    part === 'stitchPair' || part === 'wormholePair'
-      ? (socketsFor(cabinet, part, pegId) ?? [])
-      : [pegId];
+  const targets = isPairedPart(part) ? (socketsFor(cabinet, part, pegId) ?? []) : [pegId];
   const names = new Set<string>();
   for (const id of targets) {
     const existing = placements.get(id);
@@ -513,11 +500,13 @@ function socketOptions(
     const peg = pegs[pegId]!;
     const last = pegs.filter((p) => p.row === peg.row).length - 1;
     const where =
-      part === 'stitchPair'
-        ? `Row ${peg.row + 1}, ${peg.col === 0 ? 'left' : 'right'} edge`
-        : part === 'wormholePair'
-          ? `Row ${peg.row + 1}, pegs ${peg.col + 1} and ${last + 1 - peg.col} of ${last + 1}`
-          : `Row ${peg.row + 1}, peg ${peg.col + 1} of ${last + 1}`;
+      part === 'rubberBandPeg'
+        ? `Row ${peg.row + 1}, pegs ${peg.col - (peg.col % 2) + 1} and ${peg.col - (peg.col % 2) + 2}`
+        : part === 'stitchPair'
+          ? `Row ${peg.row + 1}, ${peg.col === 0 ? 'left' : 'right'} edge`
+          : part === 'wormholePair'
+            ? `Row ${peg.row + 1}, pegs ${peg.col + 1} and ${last + 1 - peg.col} of ${last + 1}`
+            : `Row ${peg.row + 1}, peg ${peg.col + 1} of ${last + 1}`;
     const names = replacedPartNames(cabinet, part, pegId, placements);
     return { pegId, label: names.length ? `${where}: replaces ${names.join(' + ')}` : where };
   });
@@ -537,9 +526,11 @@ export function mintPlacingModel(
     colour: partSwatch(part),
     priceLabel: `From Peg Pack · ${runs} runs`,
     hint:
-      part === 'stitchPair'
-        ? 'Tap an end peg to link both ends.'
-        : 'Tap a glowing peg to bolt this onto your Mint board.',
+      part === 'rubberBandPeg'
+        ? 'Tap either highlighted anchor to link both neighbors.'
+        : part === 'stitchPair'
+          ? 'Tap an end peg to link both ends.'
+          : 'Tap a glowing peg to bolt this onto your Mint board.',
     sockets: socketOptions(cabinet, part, placements),
     selected,
   };
@@ -704,13 +695,15 @@ export function workshopModel(
   } else if (pending) {
     const { part, price, stamp } = pending;
     const baseHint =
-      part === 'stitchPair'
-        ? 'Tap an outer peg: the pair takes both ends of that row.'
-        : part === 'wormholePair'
-          ? 'Tap a peg to link it to its mirror.'
-          : 'Tap a peg. Gold replaces a part.';
+      part === 'rubberBandPeg'
+        ? 'Tap either highlighted anchor to link both neighbors.'
+        : part === 'stitchPair'
+          ? 'Tap an outer peg: the pair takes both ends of that row.'
+          : part === 'wormholePair'
+            ? 'Tap a peg to link it to its mirror.'
+            : 'Tap a peg. Gold replaces a part.';
     const stampHint = stamp
-      ? ` Also gives the ${part === 'stitchPair' || part === 'wormholePair' ? 'pegs' : 'peg'} the ${STAMPS[stamp].name} motif.`
+      ? ` Also gives the ${isPairedPart(part) ? 'pegs' : 'peg'} the ${STAMPS[stamp].name} motif.`
       : '';
     placing = {
       id: part,

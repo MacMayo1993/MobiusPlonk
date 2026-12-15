@@ -890,7 +890,10 @@ function main(): void {
         tag: rank ? tag + ' · ' + (rank === PLONK_RANK ? 'PLONKed' : 'Lv ' + rank) : tag,
         summary:
           def.summary +
-          (mode === 'game' && shown ? ' ' + pegGuide(part, shown, lastDrop, pegId, rank) : ''),
+          (mode === 'game' && shown ? ' ' + pegGuide(part, shown, lastDrop, pegId, rank) : '') +
+          (mode === 'game' && shown?.boardMemory?.coats?.[pegId]
+            ? ' Wet Paint · +' + shown.boardMemory.coats[pegId] / 10 + '% at landing.'
+            : ''),
         ...(stamp
           ? { stamp, stampName: STAMPS[stamp].name, stampSummary: STAMPS[stamp].summary }
           : {}),
@@ -1319,14 +1322,15 @@ function main(): void {
       houseMarks.reset(run?.boardMemory?.hazardStacks);
     }
     const memory = run?.boardMemory;
+    const charges = mode === 'mint' ? mint.state().pegCarry?.pegs : memory?.pegs;
     if (playing !== 'run') houseMarks.reset(memory?.hazardStacks);
-    const nextMemory = key + '|' + run?.roundsCleared + '|' + JSON.stringify(memory?.pegs);
+    const nextMemory = key + '|' + run?.roundsCleared + '|' + JSON.stringify(charges);
     if (nextMemory !== memoryKey || playing !== 'run') {
       // A live hit owns its badge until playback ends.
       for (const [id, part] of placements)
         view.setPegMemory(
           id,
-          part === 'scalingCore' ? (run?.roundsCleared ?? 0) : (memory?.pegs[id] ?? 0),
+          part === 'scalingCore' ? (run?.roundsCleared ?? 0) : (charges?.[id] ?? 0),
         );
       memoryKey = nextMemory;
     }
@@ -2303,9 +2307,11 @@ function main(): void {
     if (!sockets) {
       sound.cue('deny');
       announcer.toast(
-        pending.part === 'wormholePair'
-          ? 'A Wormhole Pair needs a peg off the centre of its row.'
-          : 'A Stitch Pair goes on the outer pegs of a row.',
+        pending.part === 'rubberBandPeg'
+          ? 'Choose a highlighted pair of adjacent pegs.'
+          : pending.part === 'wormholePair'
+            ? 'A Wormhole Pair needs a peg off the centre of its row.'
+            : 'A Stitch Pair goes on the outer pegs of a row.',
       );
       return;
     }

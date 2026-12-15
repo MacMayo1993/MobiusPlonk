@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXHIBITS, isExhibit } from '../content/exhibits.ts';
+import { isExhibit } from '../content/exhibits.ts';
 import { itemRarity, type CardRarity } from '../content/rarity.ts';
 import { RELIC_IDS, isSavant, type RelicId } from '../content/relics.ts';
 import { createRng } from '../rng.ts';
@@ -10,7 +10,8 @@ import { startContract, type RunState } from './state.ts';
 describe('first Workshop relic eligibility', () => {
   it('can show every new relic on a starter board without an earlier hit, a high score or a pair engine', () => {
     const starter = startContract(1);
-    const all = Object.keys(EXHIBITS).sort();
+    const all = RELIC_IDS.filter(isExhibit).sort();
+    expect(all).toHaveLength(19);
     const seen = [new Set<string>(), new Set<string>(), new Set<string>()];
     for (let seed = 1; seed <= 5000; seed++) {
       if (seen.every((group) => group.size === all.length)) break;
