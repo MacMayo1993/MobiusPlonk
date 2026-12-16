@@ -2144,6 +2144,7 @@ function main(): void {
         dismissable: false,
         className: 'stage-summary-overlay',
         onClose: () => {
+          deposits.clear();
           hidePaths();
           boardHome.replaceWith(board);
           app.classList.remove('is-stage-clear');
@@ -2152,6 +2153,10 @@ function main(): void {
         },
       });
       modal.element.prepend(board);
+      const total = page.querySelector<HTMLElement>(
+        '.stage-earned, .recap-progress > span:first-child',
+      );
+      if (total) deposits.redirect(total);
       showPaths(routes);
       stage.setBoardView(1, 0, 0);
       stage.setTopAligned(false);
@@ -2307,7 +2312,10 @@ function main(): void {
       render();
       return;
     }
-    if (outcome === 'lost') sound.cue('lose');
+    if (outcome === 'lost') {
+      deposits.clear();
+      sound.cue('lose');
+    }
     shown = after;
     audited = null;
     status = outcome === 'cleared' ? 'Round cleared' : '';
@@ -3809,6 +3817,7 @@ function main(): void {
     if (mode !== 'game' || pauseModal || !shown) return;
     haptics.stop();
     steering.release();
+    deposits.clear();
     controller.retrySave();
     paused = true;
     const activeRound = shown.workshop?.nextRound ?? shown.round;
@@ -4486,6 +4495,7 @@ function main(): void {
       exhibitGlass.tick(playback.tick());
     }
     paintDrop();
+    deposits.update(dt);
     band.update(guide ? dt * 2 : dt);
     director.update(dt);
     // The level and all cabinet effects use the same smoothed control as physics.

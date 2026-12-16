@@ -382,7 +382,7 @@ export function createDirector(options: DirectorOptions): Director {
   const onEvent = (event: LedgerEvent, depth: number, coinColour?: number): void => {
     switch (event.kind) {
       case 'launch': {
-        diving = event.dive === true;
+        diving ||= event.dive === true;
         const at = frame.toWorld(event.x, launchHeight(cabinet, event.face), DISC_Z);
         view.flashSlit(
           event.face === 1 && cabinet.topBins ? 'bottom' : 'top',
@@ -445,6 +445,7 @@ export function createDirector(options: DirectorOptions): Director {
             hex(PAIR_RULES[event.synergy].color),
           );
         lastContactPeg.set(event.discId, event.pegId);
+        if (!calm && !event.passed) view.recordContact(event.pegId);
         if (event.miroLink)
           options.vitrine.linkMiroPeg(
             event.pegId,
@@ -936,19 +937,13 @@ export function createDirector(options: DirectorOptions): Director {
         const gain = calm ? undefined : multiplierInk(event);
         if (gain !== undefined) reactions.send('multiply', at, gain);
         const binColour = calm && coinColour !== undefined ? coinColour : FACE_GLOW[event.face];
-        // The bin's colour spills out of the glass and over the screen from its edge.
-        flash(
-          calm && coinColour !== undefined ? coinColour : view.binLight(event.row, event.bin),
-          event.row,
-          calm ? 0.08 : 0.55,
-        );
         if (event.copyStamp) popups.word(at.clone(), 'Copied', 'popup-cross');
         if (event.discBonus) popups.word(at.clone(), DISCS[event.discBonus].name, 'popup-cross');
-        if (!prefs.reducedMotion) {
+        if (prefs.flashes && !prefs.reducedMotion) {
           particles.burst({
             at,
             colour: binColour,
-            count: calm ? 8 : 34,
+            count: calm ? 4 : 12,
             speed: 2.6,
             life: 0.7,
             size: 0.05,
@@ -959,7 +954,6 @@ export function createDirector(options: DirectorOptions): Director {
         }
         if (calm) break;
         popups.score(at, event.ops, event.cash, true, event.row === 'top' ? 'down' : 'up');
-        rig.shake(0.18);
         break;
       }
       case 'settle': {
@@ -967,6 +961,7 @@ export function createDirector(options: DirectorOptions): Director {
         // The drop's verdict, struck over the middle of the board once the last chip is in.
         if (calm || event.payout === 0) break;
         const takes = diving || event.payout < 0;
+        view.showPayout(takes ? -Math.abs(event.payout) : event.payout);
         popups.total(
           frame.toWorld(cabinet.width / 2, cabinet.height / 2, 0.4),
           event.payout,
@@ -1045,6 +1040,7 @@ export function createDirector(options: DirectorOptions): Director {
       return factor;
     },
     startDrop() {
+      diving = false;
       reactions.clear();
       discs.clearScores();
       options.seam.clear();
@@ -1063,6 +1059,7 @@ export function createDirector(options: DirectorOptions): Director {
       calm = next;
     },
     reset() {
+      diving = false;
       reactions.clear();
       options.vitrine.clearMiroWeb();
       options.vitrine.clearPulses();

@@ -1,6 +1,6 @@
 import type { BufferAttribute } from 'three';
 import { expect, it } from 'vitest';
-import { CatchSpring, catchImpulse } from './catcher.ts';
+import { CatchSpring, catchImpulse, catchCompression } from './catcher.ts';
 import { createRailFold } from './railFold.ts';
 
 it('uses airborne, not snapped, samples for mirrored catcher motion', () => {
@@ -64,5 +64,14 @@ it('folds each rail at its recorded height, restores the inlay and leaves idle b
     const version = pos.version;
     rail.update(0.02, false);
     expect(pos.version).toBe(version);
+  }
+});
+
+it('compresses the arch against its fixed sill with bounded rebound on either row', () => {
+  for (const height of [0.4, 0.7, 0.95]) {
+    expect(catchCompression(0, height)).toBe(0);
+    expect(catchCompression(0.075, height) * height).toBeCloseTo(0.075);
+    expect(catchCompression(0.15, height)).toBeLessThanOrEqual(0.24);
+    expect(catchCompression(-0.15, height)).toBeGreaterThanOrEqual(-0.055);
   }
 });

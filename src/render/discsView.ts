@@ -5,7 +5,7 @@ import { formatBoardTotal } from './fx/popups.ts';
 import { type DiscId, type RelicId, type Cabinet, type Face } from '../core/index.ts';
 import { createRelicTrim } from './relicTrim.ts';
 import { mintFaceCanvas } from './mintCoinArt.ts';
-import { createPlonkLight, lightTier, rimHeat } from './fx/plonkLight.ts';
+import { createPlonkLight, lightTier, POWER_STEPS, rimHeat } from './fx/plonkLight.ts';
 import type { createSeamLens } from './fx/seamLens.ts';
 import type { Particles } from './fx/particles.ts';
 import { createLandedChips } from './landedChips.ts';
@@ -543,12 +543,12 @@ export function createDiscsView(
   const root = new THREE.Group();
   root.name = 'discs';
   const pool = new Map<number, Entry>();
-  const light = createPlonkLight(prefs);
+  const light = createPlonkLight(prefs, frame.worldWidth / 2 - 0.2, frame.worldHeight / 2);
   let helixPhase = 0;
   const crown = createCrown();
   let winner: number | undefined;
   let crownAge = 0;
-  root.add(light.root, crown);
+  root.add(light.root, light.reflections, crown);
   const batchLanded = createLandedChips(root);
   const landed = new Map<number, DiscState>();
   function drawLanded(): void {
@@ -890,7 +890,11 @@ export function createDiscsView(
       }
     },
     update(dt, pull = 0) {
-      const active: Entry[] = [];
+      // Keep the existing two physical lights. Higher-value chips get priority
+      // and a tie keeps launch order. All other chips still reflect in the glass.
+      let first: Entry | undefined, second: Entry | undefined;
+      let bright = -1,
+        next = -1;
       lens?.beginPower();
       helixPhase = (helixPhase + dt * 6) % (Math.PI * 2);
       light.begin(dt);
@@ -956,7 +960,16 @@ export function createDiscsView(
         entry.halo.material.opacity = entry.banked ? 0.85 : 0.52;
         const tint = chipTrailColour(entry.face, entry.finish);
         if (!entry.resting && !entry.hidden) {
-          active.push(entry);
+          const power = tag?.tier ?? 0;
+          if (power > bright) {
+            second = first;
+            next = bright;
+            first = entry;
+            bright = power;
+          } else if (power > next) {
+            second = entry;
+            next = power;
+          }
           if (tag) {
             lens?.addPower(entry.object.position, radius * chipScale, tag.tier);
             light.add(entry.object, radius * chipScale, tint, tag.tier, tag.fusion, tag.heat);
@@ -1028,7 +1041,7 @@ export function createDiscsView(
       const ease = 1 - Math.exp(-dt * 14);
       for (let i = 0; i < chipLights.length; i++) {
         const slot = chipLights[i]!;
-        const disc = active[i];
+        const disc = i === 0 ? first : second;
         if (disc) {
           // Placed just behind the chip's front face
           // so `dot(N, L) <= 0` on the chip itself (no self-blowout), while still illuminating
@@ -1050,6 +1063,12 @@ export function createDiscsView(
             slot.targetColor.copy(LIGHT_COBALT);
             slot.targetIntensity = 0.4;
           }
+          const power =
+            prefs.flashes && !prefs.reducedMotion
+              ? (i === 0 ? bright : next) / POWER_STEPS.length
+              : 0;
+          slot.targetIntensity *= 1 + power * 0.85;
+          slot.light.distance = 1.9 + power * 0.68;
           slot.light.color.lerp(slot.targetColor, ease);
         } else {
           slot.targetIntensity = 0;

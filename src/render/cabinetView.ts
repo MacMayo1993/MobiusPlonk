@@ -49,7 +49,8 @@ import { createBinPulses } from './fx/binPulses.ts';
 import { createPegFlares, type PegSignal } from './fx/pegFlares.ts';
 import { createPegIcons, type PegTier } from './fx/pegIcons.ts';
 import { createRailFold } from './fx/railFold.ts';
-import { CatchSpring } from './fx/catcher.ts';
+import { createCaseLights } from './fx/caseLights.ts';
+import { CatchSpring, catchCompression } from './fx/catcher.ts';
 import { createRailInlays } from './fx/railInlays.ts';
 import { createPegMarks, type PegMark } from './fx/pegMarks.ts';
 import { createSealRings } from './fx/sealRings.ts';
@@ -159,6 +160,8 @@ export interface CabinetView {
   setJackpots(pots: Readonly<Record<number, number>>, swapped?: boolean, shift?: number): void;
   pulseJackpot(pegId: number, bin: number): void;
   clearJackpotPulses(): void;
+  recordContact(pegId: number): void;
+  showPayout(net: number): void;
   flashBin(row: BinRow, index: number, recoil: boolean, weight?: number): void;
   /** 0 = at rest, 1 = a disc is on the band: the glass and the room behind it light up. */
   setBacklight(amount: number): void;
@@ -166,8 +169,6 @@ export interface CabinetView {
   /** The colour a peg glows in: its part's colour, or brass. */
   pegGlow(pegId: number): number;
   binPosition(row: BinRow, index: number): THREE.Vector3;
-  /** The bin's payout colour, for the light its landing throws on the screen. */
-  binLight(row: BinRow, index: number): number;
   /** Workshop placement: a ring on every socket the part can go to; null hides them. */
   setTopPegs(ids: readonly number[]): void;
   setSockets(marks: readonly SocketMark[] | null): void;
@@ -210,6 +211,7 @@ interface Rail {
 
 interface Bin {
   readonly front: THREE.Group;
+  readonly height: number;
   readonly spring: CatchSpring;
   readonly reflection: THREE.Mesh;
   readonly label: HTMLElement;
@@ -586,7 +588,8 @@ export function createCabinetView(
     specularIntensity: 1,
   });
   // BoxGeometry material order is +x, -x, +y, -y, +z, -z: the four sides are the glass edge.
-  const cover = new THREE.Mesh(new THREE.BoxGeometry(capWidth, boardHeight + 0.32, 0.05), [
+  const aperture = boardHeight - 2 * linerHeight;
+  const cover = new THREE.Mesh(new THREE.BoxGeometry(boardWidth, aperture, 0.088), [
     paneEdge,
     paneEdge,
     paneEdge,
@@ -609,6 +612,9 @@ export function createCabinetView(
   // Plain sockets carry open glass tubes. Installed parts sit on machined posts.
   const pegs = buildPegs(cabinet);
   const pegPositions = pegs.map((peg) => toWorld(peg.x, peg.y, 0));
+  const caseLights = createCaseLights(boardWidth, aperture, pegPositions, options.prefs);
+  caseLights.rim.position.z = COVER_Z + 0.005;
+  root.add(caseLights.rim, caseLights.marks);
   const capRadius = len(pegCapRadius(cabinet));
   const tubeGeometry = new THREE.TorusGeometry(
     len(pegRingRadius(cabinet)),
@@ -724,7 +730,7 @@ export function createCabinetView(
   // `shadowCatcher` above.
   const shadows = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(1, 1),
-    wash(0x030711, 0.29, shadowTexture()),
+    wash(0x030711, 0.54, shadowTexture(true)),
     pegs.length,
   );
   shadows.renderOrder = 12;
@@ -1184,16 +1190,16 @@ export function createCabinetView(
     // Short shadows under the open gates; the full posts stand well clear of the glass.
     const reach = look === 'ring' ? gateTube * size : crownZ * heightScale;
     const shadowCentre = lift.copy(pegPositions[id]!);
-    shadowCentre.x += (reach + base.z) * 0.24;
-    shadowCentre.y -= (reach + base.z) * 0.39;
+    shadowCentre.x += (reach + base.z) * 0.19;
+    shadowCentre.y -= (reach + base.z) * 0.32;
     shadowCentre.z = 0.003;
     const shadowScale = look !== 'none' && look !== 'ring' ? 1.18 : 1;
     matrix.compose(
       shadowCentre,
       shadowRotation,
       scale.set(
-        (capRadius * size * 2.6 + reach * 1.08) * shadowScale,
-        capRadius * size * 2.55 * shadowScale,
+        (capRadius * size * 3.05 + reach * 1.08) * shadowScale,
+        capRadius * size * 2.94 * shadowScale,
         1,
       ),
     );
@@ -1572,6 +1578,7 @@ export function createCabinetView(
       root.add(backGlass, sill, mist, front);
       bins[row].push({
         front,
+        height,
         spring: new CatchSpring(),
         reflection: glint,
         tile,
@@ -1593,8 +1600,8 @@ export function createCabinetView(
     addBinRow('top', cabinet.topBins.bins, cabinet.topBins.top, cabinet.topBins.bottom);
   }
 
-  const playfieldSpan = len(cabinet.binTop - (cabinet.topBins?.bottom ?? cabinet.launchY));
-  const binPulses = createBinPulses(binWidth, playfieldSpan * 0.48);
+  const allBins = [...bins.top, ...bins.bottom];
+  const binPulses = createBinPulses(binWidth, allBins, options.prefs);
   root.add(binPulses.root);
 
   // The drop meter: a strip printed along the launch line, redrawn for each drop's zones.
@@ -1839,6 +1846,7 @@ export function createCabinetView(
     const finish = inlay.apply(level);
     if (!finish) return;
     pocketLight.set(finish.light);
+    caseLights.tint(finish.light);
     brass.color.set(finish.metal);
     obsidian.color.set(finish.enamel);
     for (const bin of [...bins.top, ...bins.bottom]) {
@@ -2040,6 +2048,16 @@ export function createCabinetView(
       refreshPegs();
     },
     clearPegEffects() {
+      caseLights.clear();
+      binPulses.clear();
+      for (const bin of allBins) {
+        bin.glow = 0;
+        bin.spring.advance(0, true);
+        bin.front.position.y = bin.centre.y;
+        bin.front.scale.y = 1;
+        bin.front.rotation.x = bin.reflection.position.y = bin.reflection.rotation.z = 0;
+        bin.label.classList.remove('is-hit');
+      }
       for (const bar of bandBars.values()) bar.visible = true;
       flares.clear();
       for (const [id, badge] of badges) {
@@ -2167,14 +2185,17 @@ export function createCabinetView(
     clearJackpotPulses() {
       for (const pulse of jackpotPulses) pulse.mesh.visible = false;
     },
+    recordContact: caseLights.touch,
+    showPayout: caseLights.pay,
     flashBin(row, index, recoil, weight = 1) {
       const bin = bins[row][index];
       if (!bin) return;
-      bin.glow = 1;
+      bin.glow = options.prefs.flashes && !options.prefs.reducedMotion ? 1 : 0.42;
       if (recoil && !options.prefs.reducedMotion) bin.spring.impact(weight);
       // A cluster of simultaneous landings shares the strike until the glow fades.
       bin.label.classList.add('is-hit');
-      binPulses.fire(bin.centre.x, bin.lipY, row === 'bottom' ? 1 : -1, bin.light);
+      if (recoil) caseLights.catchAt(row, bin.centre.x);
+      binPulses.fire(bin, recoil ? weight : 0.45);
     },
     setBacklight(amount) {
       backlight = amount;
@@ -2182,7 +2203,6 @@ export function createCabinetView(
     pegPosition: (pegId) => pegPositions[pegId]!,
     pegGlow: pegGlowHex,
     binPosition: (row, index) => bins[row][index]?.centre ?? new THREE.Vector3(),
-    binLight: (row, index) => bins[row][index]?.light ?? 0xffffff,
     setTopPegs(ids) {
       topPegs.count = 0;
       for (const id of ids) {
@@ -2346,7 +2366,8 @@ export function createCabinetView(
       pegIcons.update(dt, options.prefs.reducedMotion);
       pegMarks.update(dt, options.prefs.reducedMotion);
       sealRings.update(dt, options.prefs.reducedMotion);
-      binPulses.update(dt, options.prefs.reducedMotion);
+      binPulses.update(dt);
+      caseLights.update(dt);
       railInlays.update(dt);
 
       steeringReflection.value = options.prefs.reducedMotion ? 0 : pull;
@@ -2375,8 +2396,12 @@ export function createCabinetView(
           if (bin.spring.speed || bin.spring.depth) {
             const depth = bin.spring.advance(dt, options.prefs.reducedMotion);
             const sign = row === 'top' ? 1 : -1;
-            bin.front.position.y = bin.centre.y + sign * depth;
-            bin.front.rotation.x = -sign * depth * 1.3;
+            const compression = catchCompression(depth, bin.height);
+            bin.front.scale.y = 1 - compression;
+            bin.front.rotation.x = -sign * depth * 0.74;
+            bin.front.position.y =
+              bin.centre.y +
+              ((sign * bin.height) / 2) * (1 - bin.front.scale.y * Math.cos(bin.front.rotation.x));
             bin.reflection.position.y = -sign * depth * 0.65;
             bin.reflection.rotation.z = sign * depth * 0.45;
           }

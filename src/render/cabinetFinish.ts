@@ -63,6 +63,24 @@ function border(g: CanvasRenderingContext2D, finish: Finish) {
   g.fillStyle = glint;
   g.fillRect(0, 0, width, height);
 
+  // Streaks follow the cut. A few paired hairlines break up the reflected
+  // highlight, always in the same places when the cabinet is repainted.
+  let seed = 861;
+  const grain = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 260; i++) {
+    const x = grain() < 0.5 ? 2 + grain() * 6 : 22 + grain() * 6;
+    g.fillStyle = i % 3 ? '#ffe8be29' : '#341a0e3e';
+    g.fillRect(x, grain() * height, 0.85, 6 + grain() * 80);
+  }
+  for (let i = 0; i < 22; i++) {
+    const x = grain() * width,
+      y = grain() * height;
+    g.fillStyle = '#39241473';
+    g.fillRect(x, y, 1.3, 16);
+    g.fillStyle = '#fff6d59c';
+    g.fillRect(x + 1.3, y + 1, 0.7, 14);
+  }
+
   // Repeat the late-game motif outside the peg field, even on a fully equipped board.
   if (finish === 'endless') {
     g.save();

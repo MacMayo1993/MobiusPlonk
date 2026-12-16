@@ -16,6 +16,8 @@
 
 Current rules **0.78.0** · December 15, 2026
 
+- **Look inside the glass.** The cabinet has a beveled edge, deeper peg shadows and brushed metal trim. The two strongest airborne PLONKs light nearby surfaces, and powered chips reflect their face colors in the glass.
+- **Follow the payout.** A catcher compresses with the impact, light runs to its backstop and the PLONK’s final personal score flies to the counter. A positive drop lights the case in gold at 1M, blue at 100M, violet at 1B and champagne at 1T. From 1B, the pegs you hit light up in order, once each. You can keep playing during the effect.
 - **Watch each PLONK power up.** Its own points light the rim at 1K, add sparks at 10K and charge the ring at 100K. Look for orbiting diamonds at 1M, a double helix at 10M, bending light at 100M and a gravity lens at 1B. The halo fractures at 100B and twists into a Möbius strip at 1T. A loss can cool the chip back down.
 - **Follow a chain.** A pulse travels between linked pegs, the relic that answered lights up, and multiplying hits send out rings. Look for mint stitches when a hazard is protected and red arrows turning outward when Turnabout reverses a penalty.
 - **Steer in flight.** The level, side rails, glass and trails follow your steering force while the board stays still. In **Settings → Steering**, select **Tilt** to bend a Contract drop with your phone or **Touch** to guide it by hand. [How steering works](#controls-and-saves)

@@ -1,325 +1,108 @@
 import * as THREE from 'three';
+import type { Prefs } from '../prefs.ts';
 
-/**
- * V2 — Balanced Prism Plume (A + C hybrid):
- * Fires a ~16° outward-flaring volumetric light shaft + 5 shimmering caustic prism rays +
- * cut-glass edge caustics + buoyant micro-embers upward from bottom slots or downward from top
- * slots whenever a chip lands.
- */
-export interface BinPulses {
-  readonly root: THREE.Group;
-  /** Fire a directional pulse from a slot lip (`dir = +1` upward, `-1` downward in world Y). */
-  fire(x: number, lipY: number, dir: 1 | -1, colourHex: number): void;
-  update(dt: number, reducedMotion: boolean): void;
-}
-
-const MAX_PULSES = 18;
-const EMBERS_PER_PULSE = 13;
-const TOTAL_EMBERS = MAX_PULSES * EMBERS_PER_PULSE;
-const PULSE_DURATION = 0.92;
-
-const PLUME_VERT = /* glsl */ `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-
-// vUv.x in [0, 1] across the full outer-halo width (plane width = slotWidth * 2.6).
-// vUv.y = 0 at the slot lip, 1 at the far tip of the plume.
-const PLUME_FRAG = /* glsl */ `
-  uniform vec3 uColor;
-  uniform float uProgress;
-  uniform float uReduced;
-  varying vec2 vUv;
-
-  void main() {
-    float p = clamp(uProgress, 0.0, 1.0);
-    float easeOut = 1.0 - pow(1.0 - p, 3.0);
-    float fade = pow(1.0 - p, 1.45);
-    if (fade <= 0.001 || easeOut <= 0.001) discard;
-
-    // Leading edge grows smoothly from lip (0) to full reach (1).
-    float reach = mix(0.18, 1.0, easeOut);
-    float yNorm = vUv.y / max(reach, 0.001);
-    if (yNorm > 1.05) discard;
-    float tipMask = 1.0 - smoothstep(0.72, 1.02, yNorm);
-
-    // Horizontal coordinate in slot-half-width units (plane width = 2.6 * slotWidth => half = 1.3).
-    float x = (vUv.x - 0.5) * 2.6;
-    float ax = abs(x);
-
-    // V2 Balanced Prism Plume cone: base half = 0.48 slotWidth, flares to 1.42x at tip (~16 deg).
-    float baseHalf = 0.48;
-    float coneHalf = baseHalf * (1.0 + 0.42 * yNorm * easeOut);
-    float haloHalf = baseHalf * (1.14 + 0.92 * yNorm * easeOut);
-
-    // 1. Soft feathered outer atmospheric diffusion cone
-    float haloX = 1.0 - smoothstep(0.0, haloHalf, ax);
-    haloX = haloX * haloX;
-    float haloY = pow(max(0.0, 1.0 - yNorm), 1.35) * tipMask;
-    float halo = haloX * haloY * 0.28;
-
-    // 2. Main volumetric prism pillar (Concept A)
-    float pillarX = 1.0 - smoothstep(coneHalf * 0.72, coneHalf * 1.08, ax);
-    float pillarY = mix(0.95, 0.0, pow(clamp(yNorm, 0.0, 1.0), 0.82)) * tipMask;
-    float pillar = pillarX * pillarY * 0.46;
-
-    // 3. Five softly fanned fluted refractive caustic rays (Concept C)
-    float uCone = x / max(coneHalf, 0.001);
-    float rays = 0.0;
-    if (abs(uCone) < 1.02) {
-      for (int i = 0; i < 5; i++) {
-        float fi = float(i);
-        float center = (fi / 4.0) * 1.64 - 0.82;
-        float dist = abs(uCone - center);
-        float rayW = mod(fi, 2.0) < 0.5 ? 0.135 : 0.095;
-        float shimmer = uReduced > 0.5 ? 0.88 : (0.76 + 0.24 * sin(fi * 1.9 + p * 6.0));
-        float rMask = exp(-pow(dist / rayW, 2.0));
-        float rLen = 1.0 - smoothstep(0.15, shimmer, yNorm);
-        rays += rMask * rLen;
-      }
-      rays *= 0.34 * tipMask;
-    }
-
-    // 4. Cut-glass edge caustics along the cone walls
-    float edgeDist = abs(ax - coneHalf * 0.96);
-    float edge = exp(-pow(edgeDist / 0.055, 2.0)) * pow(max(0.0, 1.0 - yNorm), 1.6) * tipMask * 0.56;
-
-    // 5. Hot glass-lip flash right at the slot mouth
-    float lip = exp(-pow(x / 0.56, 2.0) - pow(vUv.y / 0.12, 2.0)) * 0.85;
-
-    float intensity = (halo + pillar + rays + edge + lip) * fade;
-    if (intensity <= 0.002) discard;
-
-    // White-hot core near the lip and along the sharpest ray peaks, pure payout colour in the mist.
-    vec3 hotColor = mix(uColor, vec3(1.0, 0.96, 0.92), 0.72);
-    float hotMix = clamp(lip * 0.85 + rays * 0.45 + edge * 0.4, 0.0, 1.0);
-    vec3 col = mix(uColor, hotColor, hotMix);
-
-    gl_FragColor = vec4(col * intensity, intensity);
-  }
-`;
-
-const EMBER_VERT = /* glsl */ `
-  attribute float aSize;
-  attribute float aAlpha;
-  attribute vec3 aColor;
-  varying float vAlpha;
-  varying vec3 vColor;
-  void main() {
-    vAlpha = aAlpha;
-    vColor = aColor;
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = aSize * (280.0 / max(1.0, -mv.z));
-    gl_Position = projectionMatrix * mv;
-  }
-`;
-
-const EMBER_FRAG = /* glsl */ `
-  varying float vAlpha;
-  varying vec3 vColor;
-  void main() {
-    if (vAlpha <= 0.005) discard;
-    vec2 d = gl_PointCoord - vec2(0.5);
-    float r2 = dot(d, d);
-    if (r2 > 0.25) discard;
-    float core = exp(-r2 * 22.0);
-    float halo = exp(-r2 * 6.5) * 0.55;
-    vec3 col = mix(vColor, vec3(1.0, 0.97, 0.92), core * 0.8);
-    float a = (core + halo) * vAlpha;
-    gl_FragColor = vec4(col * a, a);
-  }
-`;
-
-interface EmberSeed {
-  readonly u: number;
-  readonly speed: number;
-  readonly size: number;
-  readonly wobble: number;
-  readonly delay: number;
-}
-
-interface PulseSlot {
-  active: boolean;
-  age: number;
-  x: number;
+interface Pocket {
+  centre: THREE.Vector3;
   lipY: number;
-  dir: 1 | -1;
-  readonly color: THREE.Color;
-  readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  readonly embers: EmberSeed[];
+  light: number;
 }
 
-export function createBinPulses(slotWidth: number, reachHeight: number): BinPulses {
-  const root = new THREE.Group();
-  root.name = 'binPulses';
-
-  // Unit plane shifted so its bottom edge (v = 0) sits at local y = 0 and extends to y = +1.
-  // Scaling y by `dir * reachHeight` points it cleanly upward (+1) or downward (-1) from the lip.
-  const plumeGeometry = new THREE.PlaneGeometry(slotWidth * 2.6, 1);
-  plumeGeometry.translate(0, 0.5, 0);
-
-  // Deterministic pseudo-random ember seeds per pooled slot (pure visual variety).
-  let seed = 0x51a7c3;
-  const rand = (): number => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 0xffffffff;
-  };
-
-  const slots: PulseSlot[] = Array.from({ length: MAX_PULSES }, () => {
-    const material = new THREE.ShaderMaterial({
-      vertexShader: PLUME_VERT,
-      fragmentShader: PLUME_FRAG,
-      uniforms: {
-        uColor: { value: new THREE.Color(0xffffff) },
-        uProgress: { value: 1 },
-        uReduced: { value: 0 },
-      },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-    });
-    const mesh = new THREE.Mesh(plumeGeometry, material);
-    mesh.visible = false;
-    mesh.renderOrder = 15;
-    root.add(mesh);
-
-    const embers: EmberSeed[] = Array.from({ length: EMBERS_PER_PULSE }, (_, i) => ({
-      u: (i + 0.5) / EMBERS_PER_PULSE + (rand() - 0.5) * 0.08,
-      speed: 0.62 + rand() * 0.62,
-      size: 0.095 + rand() * 0.085,
-      wobble: (rand() - 0.5) * 10,
-      delay: rand() * 0.14,
-    }));
-
-    return {
-      active: false,
-      age: PULSE_DURATION,
-      x: 0,
-      lipY: 0,
-      dir: 1,
-      color: new THREE.Color(0xffffff),
-      mesh,
-      embers,
-    };
-  });
-
-  // Pooled ember points across all active pulses (1 draw call).
-  const emberPositions = new Float32Array(TOTAL_EMBERS * 3);
-  const emberSizes = new Float32Array(TOTAL_EMBERS);
-  const emberAlphas = new Float32Array(TOTAL_EMBERS);
-  const emberColors = new Float32Array(TOTAL_EMBERS * 3);
-  const emberGeometry = new THREE.BufferGeometry();
-  const posAttr = new THREE.BufferAttribute(emberPositions, 3);
-  const sizeAttr = new THREE.BufferAttribute(emberSizes, 1);
-  const alphaAttr = new THREE.BufferAttribute(emberAlphas, 1);
-  const colorAttr = new THREE.BufferAttribute(emberColors, 3);
-  posAttr.setUsage(THREE.DynamicDrawUsage);
-  sizeAttr.setUsage(THREE.DynamicDrawUsage);
-  alphaAttr.setUsage(THREE.DynamicDrawUsage);
-  colorAttr.setUsage(THREE.DynamicDrawUsage);
-  emberGeometry.setAttribute('position', posAttr);
-  emberGeometry.setAttribute('aSize', sizeAttr);
-  emberGeometry.setAttribute('aAlpha', alphaAttr);
-  emberGeometry.setAttribute('aColor', colorAttr);
-
-  const emberMaterial = new THREE.ShaderMaterial({
-    vertexShader: EMBER_VERT,
-    fragmentShader: EMBER_FRAG,
+/** Each chamber has one light, including when siblings hit it together.
+ * In this coordinate system 0 is always the mouth and 1 the brass stop. */
+export function createBinPulses(width: number, pockets: readonly Pocket[], prefs: Prefs) {
+  const geometry = new THREE.PlaneGeometry(1, 1.8);
+  geometry.translate(0, 0.1, 0);
+  const lights = new THREE.InstancedBufferAttribute(new Float32Array(pockets.length * 2), 2);
+  geometry.setAttribute('beat', lights);
+  const material = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      attribute vec2 beat;
+      varying vec2 at;
+      varying vec2 strike;
+      varying vec3 ink;
+      void main(){
+        at=position.xy;
+        strike=beat;
+        ink=instanceColor;
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 at,strike;
+      varying vec3 ink;
+      void main(){
+        float age=strike.x;
+        float x=abs(at.x)*2.;
+        float y=at.y;
+        float fade=1.-smoothstep(.24,.62,age);
+        float travel=min(1.,age*(5.1+strike.y));
+        // Two runners cross the chamber, meet on the sill and fan back out.
+        float runner=1.-smoothstep(.01,.17,abs(x-.82));
+        float head=1.-smoothstep(.01,.23,abs(y-travel));
+        float trail=smoothstep(travel-.68,travel,y)*(1.-smoothstep(travel,travel+.08,y));
+        float ribbon=runner*trail+head*(.38+.58*runner);
+        float caught=smoothstep(.75,1.,travel);
+        float stop=caught*smoothstep(.76,.98,y);
+        float rebound=caught*(1.-smoothstep(.0,.13,abs(y-1.+max(0.,age-.16)*3.7)));
+        float flare=smoothstep(-.8,.0,y)*(1.-smoothstep(-.04,.14,y));
+        float flute=pow(.5+.5*cos(x*17.+y*1.75),4.)*max(0.,1.-x);
+        float glow=flare*(.4+flute)*smoothstep(0.,.1,age)*(1.-smoothstep(.1,.36,age));
+        glow*=1.-smoothstep(.55,1.,x-.24*y);
+        float energy=max(max(ribbon,stop),max(glow,rebound*.4));
+        float alpha=fade*energy*(.54+.34*strike.y)*(1.-smoothstep(.93,1.,x));
+        if(alpha<.012)discard;
+        vec3 colour=mix(ink*1.6,vec3(1.9,1.7,1.35),min(.84,head*runner+.57*stop));
+        gl_FragColor=vec4(colour,min(.9,alpha));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
   });
-  const emberPoints = new THREE.Points(emberGeometry, emberMaterial);
-  emberPoints.frustumCulled = false;
-  emberPoints.renderOrder = 16;
-  emberPoints.visible = false;
-  root.add(emberPoints);
-
-  let cursor = 0;
-  const baseHalf = slotWidth * 0.44;
-
+  material.forceSinglePass = true;
+  const root = new THREE.InstancedMesh(geometry, material, pockets.length);
+  root.name = 'Catcher lights';
+  root.frustumCulled = false;
+  root.renderOrder = 14;
+  root.visible = false;
+  root.count = 0;
+  const matrix = new THREE.Matrix4();
+  const colour = new THREE.Color();
+  const slots = pockets.map((bin) => ({ bin, age: 1, weight: 0 }));
+  const clear = () => {
+    root.visible = false;
+    root.count = 0;
+    for (const s of slots) s.age = 1;
+  };
   return {
     root,
-    fire(x, lipY, dir, colourHex) {
-      // Pick an inactive slot, or recycle the oldest slot if all are busy.
-      let slot = slots.find((s) => !s.active);
-      if (!slot) {
-        slot = slots[cursor % MAX_PULSES]!;
-        cursor++;
-      }
-      slot.active = true;
+    clear,
+    fire(bin: Pocket, weight: number) {
+      if (!prefs.flashes || prefs.reducedMotion) return;
+      const slot = slots.find((s) => s.bin === bin);
+      if (!slot) return;
+      slot.weight = Math.min(1.4, weight + (slot.age < 0.1 ? slot.weight * 0.35 : 0));
       slot.age = 0;
-      slot.x = x;
-      slot.lipY = lipY;
-      slot.dir = dir;
-      slot.color.setHex(colourHex);
-      slot.mesh.material.uniforms.uColor!.value.copy(slot.color);
-      slot.mesh.material.uniforms.uProgress!.value = 0;
-      slot.mesh.position.set(x, lipY, 0.014);
-      slot.mesh.scale.set(1, dir * reachHeight, 1);
-      slot.mesh.visible = true;
-      emberPoints.visible = true;
     },
-    update(dt, reducedMotion) {
-      let anyActive = false;
-      for (let sIdx = 0; sIdx < MAX_PULSES; sIdx++) {
-        const slot = slots[sIdx]!;
-        const baseOffset = sIdx * EMBERS_PER_PULSE;
-        if (!slot.active) {
-          for (let e = 0; e < EMBERS_PER_PULSE; e++) emberAlphas[baseOffset + e] = 0;
-          continue;
-        }
+    update(dt: number) {
+      if (!prefs.flashes || prefs.reducedMotion) return clear();
+      root.count = 0;
+      for (const slot of slots) {
+        if (slot.age >= 0.62) continue;
         slot.age += dt;
-        const prog = slot.age / PULSE_DURATION;
-        if (prog >= 1) {
-          slot.active = false;
-          slot.mesh.visible = false;
-          for (let e = 0; e < EMBERS_PER_PULSE; e++) emberAlphas[baseOffset + e] = 0;
-          continue;
-        }
-        anyActive = true;
-        slot.mesh.material.uniforms.uProgress!.value = prog;
-        slot.mesh.material.uniforms.uReduced!.value = reducedMotion ? 1 : 0;
-
-        for (let e = 0; e < EMBERS_PER_PULSE; e++) {
-          const idx = baseOffset + e;
-          if (reducedMotion) {
-            emberAlphas[idx] = 0;
-            continue;
-          }
-          const seedEmber = slot.embers[e]!;
-          const sp = (prog - seedEmber.delay) / (1 - seedEmber.delay);
-          if (sp <= 0 || sp >= 1) {
-            emberAlphas[idx] = 0;
-            continue;
-          }
-          const sf = Math.sin(sp * Math.PI);
-          const norm = seedEmber.u * 2 - 1;
-          const ex =
-            slot.x +
-            norm * baseHalf * (0.85 + 0.42 * sp) +
-            Math.sin(sp * 5.2 + seedEmber.wobble) * 0.032;
-          const ey = slot.lipY + slot.dir * sp * reachHeight * seedEmber.speed;
-          emberPositions[idx * 3] = ex;
-          emberPositions[idx * 3 + 1] = ey;
-          emberPositions[idx * 3 + 2] = 0.022;
-          emberSizes[idx] = seedEmber.size * (0.55 + 0.45 * sf);
-          emberAlphas[idx] = sf * 0.92;
-          emberColors[idx * 3] = slot.color.r;
-          emberColors[idx * 3 + 1] = slot.color.g;
-          emberColors[idx * 3 + 2] = slot.color.b;
-        }
+        if (slot.age >= 0.62) continue;
+        const { centre, lipY, light } = slot.bin;
+        const i = root.count++;
+        matrix.makeScale(width, (centre.y - lipY) * 2, 1).setPosition(centre.x, lipY, 0.024);
+        root.setMatrixAt(i, matrix);
+        root.setColorAt(i, colour.setHex(light));
+        lights.setXY(i, slot.age, slot.weight);
       }
-      if (anyActive || emberPoints.visible) {
-        posAttr.needsUpdate = true;
-        sizeAttr.needsUpdate = true;
-        alphaAttr.needsUpdate = true;
-        colorAttr.needsUpdate = true;
-        emberPoints.visible = anyActive && !reducedMotion;
+      root.visible = root.count > 0;
+      if (root.visible) {
+        root.instanceMatrix.needsUpdate = true;
+        root.instanceColor!.needsUpdate = true;
+        lights.needsUpdate = true;
       }
     },
   };
