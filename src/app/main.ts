@@ -101,6 +101,7 @@ import {
   type Command,
   type AppliedDrop,
   type DropResult,
+  type DropFrame,
   traceDrop,
   discRadiusMilli,
   type HazardId,
@@ -151,7 +152,7 @@ import {
   STAMP_COLORS,
 } from '../render/palette.ts';
 import { nearestByX, nearestPeg, screenDistance } from '../render/picking.ts';
-import { createPlayback } from '../render/playback.ts';
+import { createPlayback, type LivePlayback } from '../render/playback.ts';
 import type { Prefs } from '../render/prefs.ts';
 import { createStage } from '../render/stage.ts';
 import { critLabel, mountAimBar } from '../ui/aimBar.ts';
@@ -205,7 +206,8 @@ import { itemArt } from '../ui/workshopArt.ts';
 import { relicLabel } from '../ui/relicLabel.ts';
 import { inventions, canTradeDraft } from '../meta/inventions.ts';
 import { chooseInvention } from '../ui/inventionPicker.ts';
-import { createController } from './controller.ts';
+import { bindSteering, createSteering } from './tilt.ts';
+import { createController, type DispatchResult } from './controller.ts';
 import {
   describe,
   dropReceipt,
@@ -269,9 +271,9 @@ import { placementNote } from './placementNote.ts';
  * → director, sound and HUD, and the screens around them (title, Mint, workshop, pause, end).
  *
  * Screens: the title screen leads into the Mint, the home screen; Contracts start from the
- * Mint and return to it. In a Contract the screen shows `shown`, which lags the committed run
- * while a drop plays back: a launch is decided and saved at once, and the HUD follows its ledger
- * as the disc moves. The Mint does the same with brass: a drop is banked when the hopper releases
+ * Mint and return to it. The Contract HUD follows the drop ledger as the discs move.
+ * Automatic drops commit at launch. Steered drops reserve the launch and commit on landing.
+ * In the Mint, a drop is banked when the hopper releases
  * it, and the bank on screen counts it when the chip lands.
  */
 
@@ -343,6 +345,12 @@ function main(): void {
 
   // Settings and the live preferences every presentation module reads.
   let settings = loadSettings();
+  const steering = createSteering();
+  void steering.select(settings.steering);
+  let steeringLive = false;
+  let force = 0;
+  const canSteer = () =>
+    steeringLive && settings.steering !== 'off' && !paused && !modals.isOpen() && !guide;
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const prefs: Prefs & { sound: boolean; volume: number; haptics: boolean } = {
     reducedMotion: false,
@@ -1124,7 +1132,7 @@ function main(): void {
     (offer) => command({ type: 'bid', offer }, 'buy'),
   );
   const exhibitGlass = mountExhibitGlass(cabinet, frame.top, frame.bottom - frame.top);
-  let flight: DropResult | undefined;
+  let flight: DropFrame | undefined;
   const projectGlass = boardPageProjection(
     frame.len(cabinet.railRight - cabinet.railLeft),
     frame.worldHeight,
@@ -1363,7 +1371,7 @@ function main(): void {
   }
   let liveJackpots: Record<number, number> = {};
   let liveLit: number[] = [];
-  let returnedByEscher: number | undefined;
+
   // Live jackpots and lit columns can change every tick. They never change the installed pegs.
   function syncSlabs(run: RunState | null): void {
     const memory = run?.boardMemory;
@@ -1806,7 +1814,7 @@ function main(): void {
     const before = tally;
     if (playing === 'run') {
       objective.event(event);
-      // The controller has settled the drop. Advance only the displayed wallet during playback.
+      // Advance only the displayed wallet. The controller settles the whole drop once.
       if (shown && 'cash' in event && event.cash)
         shown = { ...shown, cash: shown.cash + event.cash };
       const litBin =
@@ -1855,8 +1863,13 @@ function main(): void {
       if (playing === 'run') {
         const returned =
           event.kind === 'bin' &&
-          returnedByEscher !== undefined &&
-          event.discId === playback.displayedId(returnedByEscher);
+          !!flight?.ledger.some(
+            (e) =>
+              e.tick === event.tick &&
+              e.kind === 'split' &&
+              e.sourceRelic === 'savantEscher' &&
+              event.discId === playback.displayedId(e.discId),
+          );
         const centers = liveGallery.galtonCharge();
         liveGallery.event(event, cabinet.bins.length, returned);
         if (centers !== liveGallery.galtonCharge()) slabsDirty = true;
@@ -1919,13 +1932,16 @@ function main(): void {
     // The drop is simulated against every installed peg and hazard, so all must be shown first.
     finishPartReveal();
     const before = shown;
-    const result = controller.dispatch({ type: 'launch', at });
-    if (result.rejected || !result.drop) {
-      announcer.toast(result.rejected ?? 'The drop could not start');
+    const live = settings.steering === 'off' ? undefined : controller.beginTilt(at);
+    if (typeof live === 'string') return announcer.toast(live);
+    let result = live ? undefined : controller.dispatch({ type: 'launch', at });
+    const drop = live?.frame ?? result?.drop;
+    const stop = live?.aim ?? result?.aim;
+    if (result?.rejected || !drop || !stop) {
+      announcer.toast(result?.rejected ?? 'The drop could not start');
       return;
     }
-    const drop = result.drop;
-    const applied = result.applied!;
+    const zone = stop.zone;
     dropRule = roundInfo(before.round, before.seed).rule;
     // Parts the drop used up, and the ones a Crucible melted on a clear, named for a toast.
     const installed = placementMap(
@@ -1936,35 +1952,42 @@ function main(): void {
     shownPriority = holdUntil = 0;
     hud.showSource(null);
     openLastReceipt = null;
-    const worn = [...new Set(drop.spent.map((id) => PARTS[installed.get(id)!].name))].map(
-      (name) => `${name} is used up`,
-    );
-    const melted = (result.melted ?? []).map(
-      ({ part }) => `The Crucible melted the ${PARTS[part].name}`,
-    );
-    const losses = [...worn, ...melted];
-    const seals = result.seals ?? 0;
-    const rewardLabel = result.rewardPendingSave
-      ? `${seals} seals pending save`
-      : `+${seals} seals`;
-    const zone = result.aim?.zone ?? null;
-    contributions = roundContributions(
-      resumeContributions(contributions, before),
-      before,
-      drop,
-      installed,
-      zone === 'red' || zone === 'void',
-      applied,
-    );
-    writeText('round-contributions/v1', JSON.stringify(contributions));
+    const recordContributions = (resolved: DispatchResult) => {
+      contributions = roundContributions(
+        resumeContributions(contributions, before),
+        before,
+        resolved.drop!,
+        installed,
+        zone === 'red' || zone === 'void',
+        resolved.applied!,
+      );
+      writeText('round-contributions/v1', JSON.stringify(contributions));
+    };
+    if (result) recordContributions(result);
+    const source: LivePlayback | DropResult = live
+      ? {
+          frame: live.frame,
+          advance(tick) {
+            result = live.advance(tick, Number.isFinite(tick) && canSteer() ? force : 0);
+            if (result) {
+              steeringLive = false;
+              steering.release();
+              aim.steer(null);
+              if (!result.rejected) recordContributions(result);
+            }
+            return result?.drop;
+          },
+        }
+      : result!.drop!;
+    steeringLive = !!live;
+    steering.release();
+    force = 0;
+    aim.steer(steeringLive ? 0 : null);
     houseMarks.reset(before.boardMemory?.hazardStacks);
     liveJackpots = { ...before.boardMemory?.jackpots };
     liveLit = [...(before.boardMemory?.lit ?? [])];
     const { relics } = launchPreview(before, cabinet);
     liveGallery.reset(before, relics);
-    // Escher's one return is recorded after the landing, even when playback pauses on impact.
-    const warp = drop.ledger.find((e) => e.kind === 'split' && e.sourceRelic === 'savantEscher');
-    returnedByEscher = warp?.kind === 'split' ? warp.discId : undefined;
     watchKlein = relics.includes('kleinLoop');
     loopPegs.clear();
     bankSources.clear();
@@ -1983,12 +2006,12 @@ function main(): void {
     render();
     // Measure the fall from the track in its playback layout.
     const leadIn = leadInUnits();
-    if (result.aim) aim.recoil(result.aim);
+    aim.recoil(stop);
     sound.cue('release');
     haptics.launch(zone);
     if (zone) {
       // Name the drop where it starts: a crit or a negadisc.
-      const at = frame.toWorld(meterX(cabinet, result.aim!.at), cabinet.launchY + 46, 0.3);
+      const at = frame.toWorld(meterX(cabinet, stop.at), cabinet.launchY + 46, 0.3);
       if (zone === 'crit') {
         popups.word(at, critLabel(drop.ledger), 'popup-crit');
         hud.playCrit();
@@ -1999,9 +2022,9 @@ function main(): void {
     }
     const token = generation;
     playback.start(
-      drop,
+      source,
       {
-        waitForLanding: result.outcome !== 'lost',
+        waitForLanding: result?.outcome !== 'lost',
         onEvent,
         onBank: (landing) => deposits.send(landing, !!nega),
         onRebound: (touch) => view.markRail(touch.side, touch.y, touch.face),
@@ -2012,7 +2035,24 @@ function main(): void {
           popups.setLane(null);
           // Discard the final batch of live cues before the receipt takes over (also on Skip).
           paintDrop();
-          if (token !== generation) return;
+          if (token !== generation || !result) return;
+          if (result.rejected) {
+            enterMint();
+            announcer.toast(result.rejected);
+            return;
+          }
+          const applied = result.applied!;
+          const worn = [...new Set(done.spent.map((id) => PARTS[installed.get(id)!].name))].map(
+            (name) => `${name} is used up`,
+          );
+          const melted = (result.melted ?? []).map(
+            ({ part }) => `The Crucible melted the ${PARTS[part].name}`,
+          );
+          const losses = [...worn, ...melted];
+          const seals = result.seals ?? 0;
+          const rewardLabel = result.rewardPendingSave
+            ? `${seals} seals pending save`
+            : `+${seals} seals`;
           void finishDrop(
             done,
             before,
@@ -2742,6 +2782,7 @@ function main(): void {
       pickReach() * 0.72,
     );
   };
+  bindSteering(board, steering, canSteer);
   board.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary || event.button !== 0) return;
     boardPress = null;
@@ -3764,6 +3805,8 @@ function main(): void {
   function openPause(): void {
     if (mode !== 'game' || pauseModal || !shown) return;
     haptics.stop();
+    steering.release();
+    controller.retrySave();
     paused = true;
     const activeRound = shown.workshop?.nextRound ?? shown.round;
     const cleared = shown.workshop ? shown.round : Math.max(0, shown.round - 1);
@@ -3834,7 +3877,8 @@ function main(): void {
   function openSettings(): void {
     modals.open({
       title: 'Settings',
-      body: settingsBody(settings, (next) => changeSettings(next)),
+      body: settingsBody(settings, changeSettings, steering),
+      onClose: () => steering.observe(),
     });
   }
 
@@ -4429,6 +4473,10 @@ function main(): void {
     )
       tickMeter(dt * 1000);
     const scale = guide ? 1 : director.timeScale();
+    if (steeringLive) {
+      force = canSteer() ? steering.update(dt) : 0;
+      aim.steer(settings.steering === 'off' ? null : force);
+    }
     playback.update(dt * scale);
     if (playing === 'run') {
       liveGallery.tick(playback.tick());
@@ -4551,7 +4599,10 @@ function main(): void {
         break;
       case 'ArrowLeft':
       case 'ArrowRight':
-        if (placing) {
+        if (canSteer()) {
+          event.preventDefault();
+          steering.key(event.key, true);
+        } else if (placing) {
           event.preventDefault();
           moveSocket(event.key === 'ArrowLeft' ? -1 : 1, 0);
         }
@@ -4576,6 +4627,7 @@ function main(): void {
     }
   });
   document.addEventListener('visibilitychange', () => {
+    steering.reset();
     controller.retrySave();
     if (document.hidden) {
       pegDrag.cancel();

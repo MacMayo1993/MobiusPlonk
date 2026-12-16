@@ -9,7 +9,7 @@ import {
   isExhibit,
   strength,
   type Cabinet,
-  type DropResult,
+  type DropFrame,
   type Exhibit,
   type RelicId,
   type RunState,
@@ -30,7 +30,7 @@ export function mountExhibitGlass(cab: Cabinet, top: number, height: number) {
     blue = '#7cdeff',
     red = '#ff9078';
   let play: ((tick: number) => void) | undefined;
-  function show(run: RunState | null, active: readonly RelicId[], drop?: DropResult) {
+  function show(run: RunState | null, active: readonly RelicId[], drop?: DropFrame) {
     play = undefined;
     overlay.hidden = true;
     overlay.replaceChildren();
@@ -146,7 +146,7 @@ export function mountExhibitGlass(cab: Cabinet, top: number, height: number) {
     if (!drop) return;
     const ghost = overlay.querySelector('[data-shadow]'),
       star = overlay.querySelector('[data-holder]');
-    const tracks = new Map(drop.tracks.map((t) => [t.discId, t]));
+    let count = drop.tracks.length;
     const rim = Array.from(overlay.querySelectorAll('[data-rim]')).map((node) => ({
       node,
       id: Number(node.getAttribute('data-rim')),
@@ -157,16 +157,11 @@ export function mountExhibitGlass(cab: Cabinet, top: number, height: number) {
     }));
     const charges = new Map<number, number>(),
       wraps = new Map<number, number>();
-    const cues = drop.ledger.filter(
-      (e) =>
-        (e.kind === 'relic' && !e.cardStamp) ||
-        (e.kind === 'cross' && !e.tolled) ||
-        (e.kind === 'contact' && e.compounded),
-    );
+    const cues = drop.ledger;
     let cursor = 0,
       holder = -1;
     const position = (node: Element, id: number, tick: number, mirror: boolean, text = false) => {
-      const track = tracks.get(id),
+      const track = drop.tracks[id],
         i = tick - (track?.startTick ?? 0);
       if (!track || i < 0 || i >= track.xs.length) {
         node.setAttribute('visibility', 'hidden');
@@ -187,12 +182,29 @@ export function mountExhibitGlass(cab: Cabinet, top: number, height: number) {
       );
     };
     play = (tick) => {
+      // Splits and returns create new tracks after launch on a steered board.
+      while (count < drop.tracks.length) {
+        const id = drop.tracks[count++]!.discId;
+        for (const [nodes, attr] of [
+          [rim, 'data-rim'],
+          [counts, 'data-wraps'],
+        ] as const) {
+          const first = nodes[0]?.node;
+          if (!first) continue;
+          const node = first.cloneNode(false) as Element;
+          node.setAttribute(attr, String(id));
+          node.removeAttribute('stroke-dasharray');
+          node.setAttribute('visibility', 'hidden');
+          first.parentNode?.appendChild(node);
+          nodes.push({ node, id });
+        }
+      }
       while (cursor < cues.length && cues[cursor]!.tick <= tick) {
         const e = cues[cursor++]!;
-        if (e.kind === 'cross' && counts.length)
+        if (e.kind === 'cross' && !e.tolled && counts.length)
           wraps.set(e.discId, (wraps.get(e.discId) ?? 0) + (e.from === 'left' ? -1 : 1));
-        if (e.kind === 'contact') charges.delete(e.discId);
-        if (e.kind !== 'relic') continue;
+        if (e.kind === 'contact' && e.compounded) charges.delete(e.discId);
+        if (e.kind !== 'relic' || e.cardStamp) continue;
         if (e.relic === 'glassCannon') {
           const max = strength('glassCannon', run.relicRanks?.glassCannon);
           const loss = e.ops[0];

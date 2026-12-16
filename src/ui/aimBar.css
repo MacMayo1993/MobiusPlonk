@@ -695,3 +695,59 @@
 :root[data-no-flashes] .meter[data-zone='crit'] .meter-marker {
   box-shadow: 0 0 0 1px #fffbd6;
 }
+
+/* The level sits on the lower lip of the Skip button. No change to its hit area. */
+.meter-balance {
+  position: absolute;
+  pointer-events: none;
+  z-index: 5;
+  width: 64%;
+  height: 5px;
+  bottom: -3px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #199fc1, #081b34 41%, #081b34 59%, #199fc1);
+  box-shadow:
+    0 0 0 1px #311c13,
+    0 0 0 2px #f4cd84;
+}
+.meter-balance::before,
+.meter-balance::after {
+  content: '';
+  position: absolute;
+  width: 1px;
+  height: 100%;
+  left: 46%;
+  background: #fff2c3;
+}
+.meter-balance::after {
+  left: 54%;
+}
+.balance-bead {
+  position: absolute;
+  top: 50%;
+  left: calc(50% + 49% * var(--pull));
+  transform: translate(-50%, -50%);
+  width: 11px;
+  height: 8px;
+  border-radius: 8px;
+  background: radial-gradient(ellipse at 45% 28%, white 12%, #8cfff9 32%, #05a6ce 71%);
+  box-shadow:
+    0 0 0 1px #002d44,
+    0 0 7px 2px #5bf9ff;
+}
+.steering-calibration:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.steering-calibration .meter-balance {
+  position: relative;
+  bottom: auto;
+  margin: 0 8px;
+  flex: 1;
+}
+.steering-calibration .segment {
+  border: 1px solid var(--hair-2);
+  border-radius: var(--radius);
+}

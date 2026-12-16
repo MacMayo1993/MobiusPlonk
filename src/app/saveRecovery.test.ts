@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   decodeRun,
+  decodeTilt,
   meterFor,
   step,
   encodeRun,
@@ -62,6 +63,92 @@ describe('saved cabinet recovery', () => {
     });
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('records only accepted forces, restores a clear once and protects against a late tab', () => {
+    const run = { ...startContract(5), roundScore: 1390, stage: 3 as const };
+    data.set(runKey, encodeRun(run));
+    const bank = createMintController(() => 17);
+    const first = createController(bank);
+    expect(first.resume()).toEqual(run);
+    const live = first.beginTilt(675);
+    if (typeof live === 'string') throw Error(live);
+    expect(first.dispatch({ type: 'launch', at: 675 }).rejected).toBeTruthy();
+    expect(first.beginTilt(675)).toBe('Not aiming');
+    expect(decodeTilt(data.get(runKey)!)).toEqual({ at: 675, intervals: [] });
+    live.advance(16, -90);
+    live.advance(32, -90);
+    live.advance(46, 0);
+    live.advance(95, 80);
+    live.advance(97, 600);
+    expect(first.retrySave()).toBe(true);
+    expect(decodeTilt(data.get(runKey)!)).toEqual({
+      at: 675,
+      intervals: [
+        [0, 32, -90],
+        [46, 95, 80],
+        [95, 97, 120],
+      ],
+    });
+    const saved = data.get(runKey)!;
+    const result = live.advance(Infinity, 0)!;
+    expect(result.outcome).toBe('cleared');
+    expect(result.seals).toBeGreaterThan(0);
+    expect(live.advance(Infinity, 10)).toBe(result);
+    expect(first.run()).toEqual(result.state);
+    expect(decodeTilt(data.get(runKey)!)).toBeUndefined();
+    // Reproduce closure before the result had committed, including a stale writer.
+    data.set(runKey, saved);
+    const reopened = createController(bank);
+    expect(reopened.resume()).toEqual(result.state);
+    expect(reopened.resume()).toEqual(result.state);
+    expect(bank.state().contractSeals).toBe(result.seals);
+    expect(JSON.parse(data.get(runKey)!).sealsEarned).toBe(result.seals);
+  });
+
+  it('retains another tab’s new Contract and never resurrects an abandoned flight', () => {
+    const bank = createMintController(() => 17);
+    const first = createController(bank);
+    first.start(5);
+    const live = first.beginTilt(460);
+    if (typeof live === 'string') throw Error(live);
+    live.advance(62, -60);
+    const next = createController(bank);
+    const replacement = next.start(2);
+    live.advance(140, 120);
+    expect(first.retrySave()).toBe(false);
+    expect(live.advance(Infinity, 0)?.rejected).toMatch(/another tab/);
+    expect(first.savedRun()).toEqual(replacement);
+    const second = next.beginTilt(500);
+    if (typeof second === 'string') throw Error(second);
+    next.abandon();
+    second.advance(Infinity, 0);
+    expect(next.savedRun()).toBeNull();
+  });
+
+  it('reserves the stop immediately and recovers a launch even before the first tick', () => {
+    const bank = createMintController(() => 17);
+    const first = createController(bank);
+    const started = first.start(5);
+    first.beginTilt(610);
+    const expected = step(started, { type: 'launch', at: 610 }).state;
+    expect(createController(bank).resume()).toEqual(expected);
+    expect(createController(bank).resume()).toEqual(expected);
+  });
+
+  it('rejects malformed, overlapping and unbounded steering journals', () => {
+    for (const intervals of [
+      [[1, 1, 120]],
+      [[0, 2, 121]],
+      [
+        [0, 8, -10],
+        [7, 20, 20],
+      ],
+      [[0, 7201, -120]],
+      [[1, 20, null]],
+    ]) {
+      expect(decodeTilt(JSON.stringify({ tilt: { at: 500, intervals } }))).toBeUndefined();
+    }
+  });
 
   it('publishes a charged Mint and its new Contract together and resumes exactly once', () => {
     const original = {

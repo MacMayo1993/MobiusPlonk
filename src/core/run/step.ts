@@ -42,7 +42,7 @@ import { defaultFacing, FACING_NAMES, turnFacing, isFacing, type Facing } from '
 import { applyRoundPayout } from '../scoring.ts';
 import { deriveSeed } from '../rng.ts';
 import { keepArrangement, reorderGallery } from '../rules/gallery.ts';
-import { simulateDrop } from '../sim/simulateDrop.ts';
+import { simulateDrop, startLiveDrop, type DropInput } from '../sim/simulateDrop.ts';
 import { meterFor, meterStop, meterX, zoneAt, type Aim } from './aim.ts';
 import { planHazards } from './hazards.ts';
 import { draftOffers, packCards, shopOfferPrice, shopOffers, shopStock } from './offers.ts';
@@ -253,6 +253,29 @@ export function previewPegLaunch(state: RunState, stop: number, sample: number) 
 function launch(state: RunState, stop: number, previewSeed?: number): StepResult {
   if (state.phase !== 'aiming') return reject(state, 'Not aiming');
   if (!Number.isFinite(stop)) return reject(state, 'No meter position');
+  const prepared = prepareLaunch(state, stop, previewSeed);
+  return resolveLaunch(state, prepared, simulateDrop(prepared.input));
+}
+
+/** A steered launch uses the same frozen equipment, meter stop, seed and payout rules. */
+export function beginTiltLaunch(state: RunState, stop: number) {
+  if (state.phase !== 'aiming' || !Number.isFinite(stop)) throw new Error('Invalid live launch');
+  const prepared = prepareLaunch(state, stop);
+  const live = startLiveDrop(prepared.input);
+  let result: StepResult | undefined;
+  return {
+    aim: prepared.aim,
+    frame: live.frame,
+    advance(tick: number, force = 0): StepResult | undefined {
+      if (result) return result;
+      const drop = live.advance(tick, force);
+      if (drop) result = resolveLaunch(state, prepared, drop);
+      return result;
+    },
+  };
+}
+
+function prepareLaunch(state: RunState, stop: number, previewSeed?: number) {
   const cabinet = cabinetOf(state);
   const info = roundInfo(state.round, state.seed);
   const at = meterStop(stop);
@@ -263,7 +286,7 @@ function launch(state: RunState, stop: number, previewSeed?: number): StepResult
   const plan = encounter(state, cabinet);
   const active = { ...state, relics: state.relics.filter((_, i) => !plan.covered.includes(i)) };
   const choices = activeChoices(state, cabinet);
-  const drop = simulateDrop({
+  const input: DropInput = {
     exhibits: { ...state.exhibits, choices },
     encounter: plan,
     ...(state.bid && { bid: state.bid }),
@@ -307,8 +330,17 @@ function launch(state: RunState, stop: number, previewSeed?: number): StepResult
     discRank: state.discRank ?? 0,
     crit: zone === 'crit',
     stamps: stampMap(state.stamps),
-  });
+  };
   const aim: Aim = { at, zone };
+  return { input, aim, nega, quota, plan, info, spentDisc, choices };
+}
+
+function resolveLaunch(
+  state: RunState,
+  prepared: ReturnType<typeof prepareLaunch>,
+  drop: DropResult,
+): StepResult {
+  const { aim, nega, quota, plan, info, spentDisc, choices } = prepared;
   const payout = drop.settlement.payout;
   const roundScore = applyRoundPayout(state.roundScore, payout, nega);
   // Parts used up in the drop (a shattered Glass Peg, a burnt-out Fuse) leave the board.

@@ -16,6 +16,7 @@
 
 Current rules **0.78.0** · December 15, 2026
 
+- **Steer in flight.** In **Settings → Steering**, select **Tilt** to bend a Contract drop with your phone or **Touch** to guide it by hand. [How steering works](#controls-and-saves)
 - **[Four counter pegs and Turnabout](#countering-hazards)** reward you for playing into the house’s hazards. Compare shows which sockets protect each hazard.
 - **The drop bar** has a rolling chip with a short trail that shows which way it’s moving. The guide connects the chip to its launch lane, even when you zoom in. The PLONK rack sits beside the zoom controls so loading a chip keeps the bar centered.
 - **Overkill** adds up to three bonus Seals, a free upgrade, a Rare or better Peg Pack and a Savant choice when you exceed the Closing target. [See the thresholds](#overkill).
@@ -89,7 +90,7 @@ The peg stays visible while its rim lights up. Four diamonds mean PLONKS, diagon
 - The chip normally takes **1.5 seconds** to cross the bar. The gold notch covers **7%** of it. Tap when the chip grows gold wings for a crit. Blue drops from the top and red shoots up from the bottom, both for the cost of one drop.
 - The striped ends each cover **7.5%** of the bar. Tapping when the chip shows a minus sign launches a nega-PLONK. It dives through the twist and subtracts its payout from the stage score, down to zero. You keep cash earned on the drop. The Red Sweep boss adds two more danger zones.
 - A chip locks its face after **six flips within two seconds** or **12 total flips**. Further rail contacts bounce it back into play. A drop can have six live chips. Trigger generation stops at 800 scoring contacts or 60 simulated seconds.
-- **Skip** finishes playback with the same result. Speed and reduced motion change how you watch the drop.
+- **Skip** keeps all steering applied so far and finishes the remaining flight with no further input. Automatic drops keep their original result.
 
 ### Read the score
 
@@ -366,15 +367,18 @@ Only one timed boost can run at once. Both count while away.
 | ------------------------ | ------------------------------------ | ------------------------------------------ |
 | Start                    | Tap the PLÖNK title                  | Enter or Space                             |
 | Launch / finish playback | Press the moving track / tap Skip    | Space                                      |
+| Steer in flight          | Tilt or hold and slide on the board  | Hold left or right                         |
 | Drop in the Mint         | Select a chute and drop              | Left or right, then Space                  |
 | Place a part             | Tap a valid socket                   | Arrow keys, then Enter. Esc cancels.       |
 | Rearrange the gallery    | Drag, or hold and tap a second frame | Focus a card and use Shift + left or right |
 | Pause a Contract         | Tap the pause icon                   | Esc or P                                   |
 
+- **Steering** starts off. Before launching, open **Pause → Settings → Steering → Tilt** and allow motion access if prompted. Hold the phone comfortably, then check the blue level and tap **Recenter** if needed. If your browser needs permission again, tap **Tilt** on the HTTPS game page. **Touch** works without sensors.
+- **In flight**, lean left or right to pull all free PLONKS in that direction, including red chips rising from below. The first 3° are neutral. At 20° the pull reaches 12% of normal gravity. The blue level under Skip shows the pull. Start at 1× for more time to react. Touch and arrow keys also work in Tilt mode. Mint drops and tutorial examples stay automatic.
 - **Board view** supports 100–200% zoom in 25% steps. Use the zoom buttons or scroll wheel, then drag to pan. Tap the percentage to fit the board.
 - **Settings** includes 1×, 2× and 4× playback, volume, sound, vibration, screen flashes, score popups and System, Full or Reduced motion. Reduced motion keeps the camera still and marks a crossing with rail flashes.
 - **Fullscreen** starts on supported touch browsers when you tap the title. Toggle it in Settings. On iPhone, open the game in Safari and use **Share → Add to Home Screen → Open as Web App**.
-- **Saves** live in this browser on this device. The game attempts to save each launch before playback. If **Unsaved · Retry** appears, retry before closing the tab. **Pause → Save to Mint** leaves the Contract available under **PLÖNK → Continue**. Older saves with identifiable 58-peg layouts keep their original cabinet. [Legacy save details](docs/legacy-cabinet-recovery.md)
+- **Saves** live in this browser on this device. The game saves the launch immediately. For steered drops it also checkpoints the steering applied in flight. Reopening finishes the remaining flight with neutral steering. If **Unsaved · Retry** appears, retry before closing the tab. **Pause → Save to Mint** leaves the Contract available under **PLÖNK → Continue**. Older saves with identifiable 58-peg layouts keep their original cabinet. [Legacy save details](docs/legacy-cabinet-recovery.md)
 
 ## Development
 

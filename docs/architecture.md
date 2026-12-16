@@ -10,7 +10,7 @@ the rules here updates this file in the same pull request.
 
 | Requirement                                                                                 | Source      | What it forces                                                        |
 | ------------------------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------- |
-| Same seed, parts, placements and launch point give the same ledger at 30/60/120 fps, 1×/2×  | GDD §11     | Fixed simulation ticks, seeded randomness, no frame time in the rules |
+| Same seed, board, launch and per-tick steering give the same ledger at all frame rates      | GDD §11     | Fixed simulation ticks, seeded randomness, no frame time in the rules |
 | Audio, particles and 2× playback never draw from gameplay randomness                        | GDD §2, §11 | A separate effects RNG; presentation cannot feed back into the rules  |
 | Killing the app mid-drop replays the committed launch once, with nothing lost or duplicated | GDD §11     | Results are committed at launch and saved after every decision        |
 | The end-of-drop strip names what fired and reconstructs every term                          | GDD §3, §4  | A ledger of scoring events with running totals                        |
@@ -19,35 +19,38 @@ the rules here updates this file in the same pull request.
 | Keyboard and screen-reader access, reduced motion, 44 px targets                            | GDD §8      | HUD and menus are DOM, not canvas                                     |
 | Portrait mobile; the browser build is the fastest playtest surface                          | GDD §1, §11 | Web stack first, native wrapper later                                 |
 
-## 2. The central idea: simulate first, present second
+## 2. One simulation for live and automatic drops
 
-Nothing the player does can change a drop once it is released. So pressing Drop runs the
-whole drop to completion inside `src/core` (at most 7,200 ticks of a handful of circles) and
-returns a `DropResult`: the ledger of events, every disc's path and the settlement. The run
-state takes the payout and cash in the same step and is saved. Only then does the
-presentation play the result back, at any speed and with any effects.
+With steering off, `simulateDrop` runs the whole drop before playback. With steering on,
+`beginTiltLaunch` freezes the same seed, meter stop and equipment. Playback advances the
+same simulation to the next sample needed for drawing, in fixed 1/120 second steps.
+Every free chip receives the same signed horizontal acceleration for those steps.
+A frame exposes only the ledger and tracks so far. The final `DropResult` goes through the
+same settlement, save, record and replay code in both modes.
 
 ```mermaid
 flowchart LR
   UI["ui: HUD, workshop"] -- command --> CTRL["app: controller"]
-  CTRL -- command --> RUN["core/run: step()"]
-  RUN -- drop input --> SIM["core/sim: simulateDrop()"]
+  CTRL -- command --> RUN["core/run"]
+  RUN -- drop input --> SIM["core/sim"]
   SIM -- DropResult --> RUN
   RUN -- new RunState --> CTRL
   CTRL -- save --> STORE[("platform: storage")]
   CTRL -- state --> MAIN["app: main (shown state)"]
   MAIN -- models --> UI
-  CTRL -- DropResult --> PB["render: playback"]
+  CTRL -- frames or result --> PB["render: playback"]
+  PB -- tick and steering --> CTRL
   PB -- disc positions --> SCENE["render: three.js scene"]
   PB -- events as they play --> FX["render/fx, audio"]
 ```
 
 What this buys:
 
-- **Speed, skip and replay cannot change outcomes.** They are playback rates over a result that
-  already exists. Frame rate cannot either: the simulation never sees frame time.
-- **Crash recovery is simple.** The save already holds the result; on resume the game shows
-  the settled board (replaying the unseen drop once is still to do).
+- **Deterministic steering.** The core takes tick boundaries and integer thousandths of gravity.
+  The app handles orientation, calibration and smoothing. Skip finishes with neutral input.
+- **Recovery.** Automatic drops save their result at launch. A live drop saves the launch
+  immediately and checkpoints nonzero force intervals. On resume the controller applies
+  those intervals in order, finishes with neutral input and commits once.
 - **One source of truth for explanations.** The end-of-drop strip, the "most valuable
   interaction" replay (GDD §1), analytics and tests all read the same ledger.
 - **One simulation everywhere.** The game, the balance runner and the Night Mint calibration
@@ -326,7 +329,9 @@ exits (GDD §12) is a new `Cabinet` value with `seam: { kind: 'offset' }`, not n
 ### 4.9 Saves (`core/save`, exists)
 
 `{ schema, rulesVersion, run }` as JSON, written by the controller after every accepted
-command, launches included (so a drop is saved before it plays). `decodeRun` checks the shape
+command. An optional `tilt` field holds the accepted stop and nonzero intervals
+`[startExclusive, endInclusive, force]` until settlement. Pause and page exit flush pending
+inputs. The journal contains no raw sensor readings. `decodeRun` checks the shape
 and every id against the content tables and returns null for anything it cannot continue, so a
 corrupt or outdated save is dropped rather than crashing the game. Schema 2 preserves the Endless depth of five-round winners and their pending workshops. An in-progress Contract continues under the current rules; the recorded
 `rulesVersion` is for analytics and support. A resumed app shows the state after the last
@@ -449,7 +454,8 @@ behind the menu are silent. Music is still to do.
   rack, prices and offers, records lines). Unit-tested.
 - `models.ts`: pure builders from run state to UI models (HUD, workshop, sockets, end screen,
   tips, records). Unit-tested.
-- `settings.ts`, `records.ts`: device settings (speed, motion, flashes, popups, sound, volume)
+- `tilt.ts` manages opt-in motion permission, orientation, recentering and touch and key input.
+- `settings.ts`, `records.ts`: device settings (steering, speed, motion, flashes, popups, sound, volume)
   and lifetime bests, stored through `platform/storage.ts`.
 - `main.ts`: wiring and screen flow: title screen → the Mint (home) → Contracts, which return
   to the Mint. In a Contract the screen shows a `shown` run that lags the committed one while a

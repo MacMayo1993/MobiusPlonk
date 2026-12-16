@@ -12,6 +12,7 @@ import {
   HAZARD_PLAN,
   HAZARDS,
   MINT,
+  MAX_TILT,
   TIERS,
   PART_IDS,
   RESOLUTION,
@@ -24,7 +25,7 @@ import {
   type CardRarity,
   type HazardId,
 } from '../core/index.ts';
-import { DROP_SPEEDS } from '../app/settings.ts';
+import { DROP_SPEEDS, type Settings, type SteeringMode } from '../app/settings.ts';
 import { itemArt, type WorkshopItem } from './workshopArt.ts';
 import { button, el, money, score } from './dom.ts';
 import { createPlonkWordmark } from './menu.ts';
@@ -32,15 +33,7 @@ import { mobileFullscreenSetting } from './mobileFullscreen.ts';
 
 /** Bodies for the dialogs: settings, help and codex, records, pause, and the end of a Contract. */
 
-export interface SettingsView {
-  readonly speed: number;
-  readonly motion: 'system' | 'full' | 'reduced';
-  readonly flashes: boolean;
-  readonly popups: boolean;
-  readonly sound: boolean;
-  readonly volume: number;
-  readonly haptics: boolean;
-}
+export type SettingsView = Settings;
 
 function segmented<T extends string | number>(
   label: string,
@@ -90,6 +83,11 @@ function toggle(
 export function settingsBody(
   current: SettingsView,
   onChange: (next: SettingsView) => void,
+  controls: {
+    select(mode: SteeringMode, gesture: boolean): Promise<void>;
+    recenter(): void;
+    observe(fn: (text: string, force?: number) => void): void;
+  },
 ): HTMLElement {
   let settings = current;
   const set = (patch: Partial<SettingsView>): void => {
@@ -97,6 +95,45 @@ export function settingsBody(
     onChange(settings);
   };
   const body = el('div', 'modal-body settings');
+  const status = el('p', 'setting-note');
+  status.setAttribute('role', 'status');
+  const center = button('Recenter', 'segment', controls.recenter);
+  const gauge = el('span', 'meter-balance');
+  gauge.setAttribute('role', 'meter');
+  gauge.setAttribute('aria-label', 'Live tilt');
+  gauge.setAttribute('aria-valuemin', String(-MAX_TILT));
+  gauge.setAttribute('aria-valuemax', String(MAX_TILT));
+  gauge.append(el('i', 'balance-bead'));
+  const help = el('div', 'steering-help');
+  const calibration = el('div', 'steering-calibration');
+  calibration.append(gauge, center);
+  help.append(status, calibration);
+  controls.observe((text, force) => {
+    if (text !== status.textContent) status.textContent = text;
+    calibration.hidden = force === undefined;
+    if (force === undefined || gauge.getAttribute('aria-valuenow') === String(force)) return;
+    gauge.setAttribute('aria-valuenow', String(force));
+    gauge.setAttribute(
+      'aria-valuetext',
+      force === 0
+        ? 'Centered'
+        : Math.abs(force) / 10 + '% gravity ' + (force < 0 ? 'left' : 'right'),
+    );
+    gauge.style.setProperty('--pull', (force / MAX_TILT).toFixed(3));
+  });
+  const steering = segmented<SteeringMode>(
+    'Steering',
+    [
+      { value: 'off', label: 'Off' },
+      { value: 'touch', label: 'Touch' },
+      { value: 'tilt', label: 'Tilt' },
+    ],
+    current.steering,
+    (mode) => {
+      void controls.select(mode, true);
+      set({ steering: mode });
+    },
+  );
   const volume = el('input', 'volume');
   volume.type = 'range';
   volume.min = '0';
@@ -115,6 +152,8 @@ export function settingsBody(
       current.speed,
       (speed) => set({ speed }),
     ),
+    steering,
+    help,
     toggle(
       'Sound',
       'Synthesised plucks, seam chimes and the ticket punch',
@@ -209,6 +248,10 @@ function rulesSection(): HTMLElement {
     'Each PLONK starts at 8 × 1 and keeps its points (blue) and mult (red) across flips. Catchers multiply each PLONK separately. Drop bonuses apply to the sum.',
   );
   item(
+    'Steering',
+    'Before a Contract drop, turn on Tilt or Touch in Settings. Tilt your phone, hold either side of the board or use the arrow keys. The blue level shows your pull. Skip finishes with no more steering.',
+  );
+  item(
     'Levels',
     `Preview gives you 2 drops, Gala 3 and Closing 4. Scores reset each stage. A starting Mint peg raises goals by 15%, a pair by 30%. Clear level ${ROUNDS.length} for Endless.`,
   );
@@ -225,7 +268,7 @@ function rulesSection(): HTMLElement {
   const list = el('dl', 'keys');
   for (const [key, what] of [
     ['Space', 'Drop from the meter, or skip to the result'],
-    ['← →', 'Choose a socket while placing'],
+    ['← →', 'Steer during a drop when enabled, or choose a socket while placing'],
     ['Enter', 'Place the part on the chosen socket'],
     ['Esc', 'Pause, or cancel a placement'],
     ['Tap', 'Turn a Vane Magnet 45° between drops or in the workshop'],

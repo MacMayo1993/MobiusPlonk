@@ -1,5 +1,6 @@
 import {
   AIM,
+  MAX_TILT,
   RESOLUTION,
   type Aim,
   type LedgerEvent,
@@ -38,6 +39,7 @@ export interface AimBar {
   readonly element: HTMLElement;
   update(model: AimModel): void;
   recoil(stop: Aim): void;
+  steer(force: number | null): void;
   setZone(zone: MeterZoneKind | null): void;
   /** Guide coordinates projected from the cabinet into viewport CSS pixels. */
   positionGuide(guide: AimGuide): void;
@@ -210,7 +212,12 @@ export function mountAimBar(
   // An invisible pad inside the button: taps a little above or below the thin track still drop.
   const hit = el('span', 'meter-hit');
   hit.setAttribute('aria-hidden', 'true');
-  meter.append(hit, groove, zones, run, meterPrompt);
+  const balance = el('span', 'meter-balance');
+  balance.hidden = true;
+  balance.setAttribute('aria-hidden', 'true');
+  balance.append(el('i', 'balance-bead'));
+  let lastForce: number | null = null;
+  meter.append(hit, groove, zones, run, meterPrompt, balance);
   meter.hidden = true;
   let zonesKey = '';
 
@@ -317,6 +324,12 @@ export function mountAimBar(
       drop.disabled = next.action === 'wait';
       drop.classList.toggle('is-skip', next.action === 'skip');
       label();
+    },
+    steer(force) {
+      if (lastForce === force) return;
+      lastForce = force;
+      balance.hidden = force === null;
+      if (force !== null) balance.style.setProperty('--pull', (force / MAX_TILT).toFixed(3));
     },
     recoil(stop) {
       if (document.documentElement.dataset.motion === 'reduced') return;

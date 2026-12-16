@@ -16,7 +16,10 @@ import { DISCS, RACK_SIZE } from '../content/discs.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { PARTS, EVOLUTION, type PartId } from '../content/parts.ts';
 import { galleryCapacity, RELICS, relicSaleValue, type RelicId } from '../content/relics.ts';
-import { RULES_VERSION, TALLY_CAP } from '../content/rules.ts';
+import { AIM } from '../content/aim.ts';
+import { PHYSICS } from '../content/physics.ts';
+import { MAX_TILT } from '../sim/simulateDrop.ts';
+import { RESOLUTION, RULES_VERSION, TALLY_CAP } from '../content/rules.ts';
 import { RENAMED_STAMPS, STAMPS, type StampId } from '../content/stamps.ts';
 import { isFacing } from '../facing.ts';
 import type { Phase, RunState } from '../run/state.ts';
@@ -26,7 +29,46 @@ export const SAVE_SCHEMA = 2;
 /** The five rounds added before Endless in schema 2 shift legacy winners and Endless depths. */
 export const ADDED_CONTRACT_ROUNDS = 5;
 
+/** The run is frozen at launch. Store only accepted nonzero intervals (from, to],
+ * never device angles, timestamps or partially applied rewards. */
+export interface TiltJournal {
+  readonly at: number;
+  readonly intervals: readonly [from: number, to: number, force: number][];
+}
+
+export function decodeTilt(text: string): TiltJournal | undefined {
+  let file: unknown;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    return;
+  }
+  if (!isRecord(file) || !isRecord(file.tilt)) return;
+  const { at, intervals } = file.tilt;
+  const limit = RESOLUTION.maxDropSeconds * PHYSICS.tickHz;
+  if (!isCount(at) || at > AIM.span || !Array.isArray(intervals) || intervals.length > limit)
+    return;
+  let cursor = 0;
+  for (const interval of intervals) {
+    if (!Array.isArray(interval) || interval.length !== 3) return;
+    const [from, to, force] = interval;
+    if (
+      !isCount(from) ||
+      from < cursor ||
+      !isCount(to) ||
+      to <= from ||
+      to > limit ||
+      !Number.isInteger(force) ||
+      Math.abs(force) > MAX_TILT
+    )
+      return;
+    cursor = to;
+  }
+  return { at, intervals };
+}
+
 export interface SaveFile {
+  readonly tilt?: TiltJournal;
   readonly schema: number;
   readonly rulesVersion: string;
   readonly run: RunState | null;
@@ -34,8 +76,14 @@ export interface SaveFile {
   readonly sealsEarned: number;
 }
 
-export function encodeRun(run: RunState | null, mintBrassEarned = 0, sealsEarned = 0): string {
+export function encodeRun(
+  run: RunState | null,
+  mintBrassEarned = 0,
+  sealsEarned = 0,
+  tilt?: TiltJournal,
+): string {
   const file: SaveFile = {
+    ...(tilt && { tilt }),
     schema: SAVE_SCHEMA,
     rulesVersion: RULES_VERSION,
     run,
