@@ -1,6 +1,7 @@
+import { createReactions, multiplierInk } from './fx/reactions.ts';
 import { catchImpulse } from './fx/catcher.ts';
 import type { Stage } from './stage.ts';
-import { createScoreTrace, sampleTrace, scoreInk } from './scoreTrace.ts';
+import { createScoreTrace, sampleTrace, scoreInk, SCORE_INKS } from './scoreTrace.ts';
 import type { DiscTrack } from '../core/index.ts';
 import { crossingFinish, type ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
@@ -114,6 +115,9 @@ export function createDirector(options: DirectorOptions): Director {
   const windows: SlowWindow[] = [];
   let bandRides = 0;
   const trace = createScoreTrace();
+  const reactions = createReactions(prefs, discs.positionOf);
+  particles.root.add(reactions.mesh);
+  const repairInk = 0x55dec3;
   function drawPath(id: number, from: number, tick: number, colour: number, strength: number) {
     const track = options.trackOf(id);
     if (!track || prefs.reducedMotion) return;
@@ -152,6 +156,14 @@ export function createDirector(options: DirectorOptions): Director {
   const railPoint = (side: Side, y: number): THREE.Vector3 =>
     frame.toWorld(railX[side], y, DISC_Z + 0.05);
 
+  // Split Disc's second track starts at the returning rail. Wait until the band
+  // lets both chips go so no energy line can jump between opposite rails.
+  function railFork(event: LedgerEvent & { kind: 'cross' }, at: THREE.Vector3) {
+    if (event.twinId === undefined) return;
+    for (const id of [event.discId, event.twinId])
+      reactions.send('fork', at, FACE_GLOW[event.face], at, id);
+  }
+
   const arrive = (
     side: Side,
     y: number,
@@ -161,6 +173,7 @@ export function createDirector(options: DirectorOptions): Director {
     const at = railPoint(side, y);
     view.foldRail(side, y, false);
     options.seam.pulse(at, face, false);
+    railFork(event, at);
     if (event.twinId !== undefined) popups.word(at.clone(), 'Split', 'popup-cross');
     view.flashRail(side, FACE_GLOW[face], 1.4);
     flash(FACE_GLOW[face], side, 0.4);
@@ -246,7 +259,9 @@ export function createDirector(options: DirectorOptions): Director {
       view.markRail(event.from, exitY, before);
       if (!calm) {
         view.foldRail(entry, event.y, false);
-        options.seam.pulse(railPoint(entry, event.y), event.face, false);
+        const at = railPoint(entry, event.y);
+        options.seam.pulse(at, event.face, false);
+        railFork(event, at);
       }
       view.markRail(entry, event.y, event.face);
       if (!calm) popups.score(railPoint(entry, event.y), event.ops, event.cash);
@@ -352,24 +367,16 @@ export function createDirector(options: DirectorOptions): Director {
   };
 
   function showQuotient(links: readonly QuotientLink[], proof = false) {
-    const colour = 0x55dec3;
+    const colour = repairInk;
     for (const { source, target } of links) {
       view.flashPeg(source, 1.25, colour, undefined, 'refund');
       view.glowFilament(source, colour, 1, true);
       if (proof) view.flashPeg(target, 1.45, colour, undefined, 'refund');
-      if (!prefs.reducedMotion && !calm)
-        particles.streak(
-          view
-            .pegPosition(source)
-            .clone()
-            .setZ(DISC_Z + 0.05),
-          view
-            .pegPosition(target)
-            .clone()
-            .setZ(DISC_Z + 0.05),
-          colour,
-          12,
-        );
+      if (!calm) {
+        const at = view.pegPosition(target);
+        reactions.send('link', view.pegPosition(source), colour, at);
+        reactions.send('repair', at, colour);
+      }
     }
   }
   const onEvent = (event: LedgerEvent, depth: number, coinColour?: number): void => {
@@ -497,6 +504,15 @@ export function createDirector(options: DirectorOptions): Director {
         if (event.quotientLinks) showQuotient(event.quotientLinks);
         view.flashPeg(event.pegId, strength, hitColour, rim, signal);
         if (calm) break;
+        const gain = multiplierInk(event);
+        if (event.reversed) reactions.send('reverse', at, repairInk);
+        else if (
+          gain !== undefined &&
+          !event.guarded &&
+          !event.quotientLinks &&
+          (gain === SCORE_INKS.factor || special || stamp)
+        )
+          reactions.send('multiply', at, gain);
         if (stamp && split)
           popups.stampHit(at, stamp, split.reward.ops, split.reward.cash, labelSide);
         popups.score(
@@ -588,12 +604,12 @@ export function createDirector(options: DirectorOptions): Director {
         const target = discs.positionOf(event.discId);
         if (!target) break;
         const at = target.clone().setZ(DISC_Z + 0.1);
-        if (!prefs.reducedMotion)
-          particles.streak(
-            view.pegPosition(event.pegId).clone().setZ(0.2),
-            at,
-            PART_COLORS[event.part],
-          );
+        reactions.send(
+          'link',
+          view.pegPosition(event.pegId),
+          scoreInk(event) ?? PART_COLORS[event.part],
+          at,
+        );
         popups.score(at, event.ops, 0);
         break;
       }
@@ -605,14 +621,25 @@ export function createDirector(options: DirectorOptions): Director {
           undefined,
           pegSignal(event),
         );
-        if (!prefs.reducedMotion) {
+        if (calm && !prefs.reducedMotion) {
           particles.streak(
             view.pegPosition(event.sourcePegId).clone().setZ(0.24),
             view.pegPosition(event.pegId).clone().setZ(0.24),
-            calm ? view.pegGlow(event.sourcePegId) : (scoreInk(event) ?? 0xd9dce1),
+            view.pegGlow(event.sourcePegId),
           );
         }
-        if (!calm) popups.score(view.pegPosition(event.pegId), event.ops, event.cash);
+        if (!calm) {
+          const at = view.pegPosition(event.pegId);
+          const gain = multiplierInk(event);
+          reactions.send(
+            'link',
+            view.pegPosition(event.sourcePegId),
+            scoreInk(event) ?? view.pegGlow(event.sourcePegId),
+            at,
+          );
+          if (gain !== undefined) reactions.send('multiply', at, gain);
+          popups.score(at, event.ops, event.cash);
+        }
         break;
       }
       case 'cross':
@@ -630,6 +657,27 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'split': {
+        // Re-entry effects and distant twins don't split at the recorded peg.
+        if (event.sourceRelic === 'savantEscher' || event.sourceRelic === 'binEcho') break;
+        if (!calm && event.sourceRelic !== 'savantMagritte') {
+          const track = options.trackOf(event.discId);
+          const index = event.tick - (track?.startTick ?? 0);
+          const face = track?.faces[index];
+          // Scissors cuts through the chip itself, between sockets.
+          const at =
+            event.sourceRelic === 'mobiusScissors' && track?.xs[index] !== undefined
+              ? frame.toWorld(track.xs[index], track.ys[index]!, DISC_Z)
+              : view.pegPosition(event.pegId);
+          reactions.send(
+            'fork',
+            at,
+            FACE_GLOW[face === 0 || face === 1 ? face : flip(event.twinFace)],
+            at,
+            event.discId,
+          );
+          reactions.send('fork', at, FACE_GLOW[event.twinFace], at, event.twinId);
+          if (event.sourceRelic === 'mobiusScissors') break;
+        }
         if (event.sourceRelic === 'savantGalton') {
           view.flashPeg(event.pegId, 1.4, 0xffd26a);
           options.vitrine.showGaltonFork(view.pegPosition(event.pegId), prefs.reducedMotion);
@@ -670,7 +718,14 @@ export function createDirector(options: DirectorOptions): Director {
       case 'stitchRelease': {
         view.flashPeg(event.pegId, 1.4);
         view.flashPeg(event.partnerPegId, 1.4);
-        if (!prefs.reducedMotion) {
+        if (!calm) {
+          reactions.send(
+            'link',
+            view.pegPosition(event.pegId),
+            PART_COLORS.stitchPair,
+            view.pegPosition(event.partnerPegId),
+          );
+        } else if (!prefs.reducedMotion) {
           particles.streak(
             view.pegPosition(event.pegId).clone().setZ(0.24),
             view.pegPosition(event.partnerPegId).clone().setZ(0.24),
@@ -681,6 +736,14 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'relic':
+        if (!calm && !event.global && event.relic !== 'turnabout') {
+          const gain = multiplierInk(event);
+          if (gain !== undefined) {
+            const peg = event.targetPeg ?? event.webPeg;
+            const at = peg === undefined ? discs.positionOf(event.discId) : view.pegPosition(peg);
+            if (at) reactions.send('multiply', at, gain);
+          }
+        }
         if (event.cardStamp) break; // The gallery frame pulses and the live tally names the edition.
         if (
           event.relic === 'railJet' ||
@@ -701,7 +764,8 @@ export function createDirector(options: DirectorOptions): Director {
           break;
         }
         if (event.relic === 'turnabout' && event.targetPeg !== undefined) {
-          view.flashPeg(event.targetPeg, 1.5, 0x55dec3, undefined, 'refund');
+          if (!calm) reactions.send('reverse', view.pegPosition(event.targetPeg), repairInk);
+          view.flashPeg(event.targetPeg, 1.5, repairInk, undefined, 'refund');
           if (!calm)
             popups.word(
               view.pegPosition(event.targetPeg).clone().setZ(DISC_Z),
@@ -869,6 +933,8 @@ export function createDirector(options: DirectorOptions): Director {
           calm ? 1 : catchImpulse(options.trackOf(event.discId), event.tick),
         );
         const at = view.binPosition(event.row, event.bin);
+        const gain = calm ? undefined : multiplierInk(event);
+        if (gain !== undefined) reactions.send('multiply', at, gain);
         const binColour = calm && coinColour !== undefined ? coinColour : FACE_GLOW[event.face];
         // The bin's colour spills out of the glass and over the screen from its edge.
         flash(
@@ -914,9 +980,11 @@ export function createDirector(options: DirectorOptions): Director {
         const at = view.pegPosition(event.hazardId).clone().setZ(DISC_Z);
         view.flashPeg(event.pegId, 1.35, color, undefined, 'refund');
         view.flashPeg(event.hazardId, 1.45, color, undefined, 'refund');
+        if (!calm) {
+          reactions.send('link', view.pegPosition(event.pegId), repairInk, at);
+          reactions.send('repair', at, repairInk);
+        }
         if (!calm && event.bonusMilli) {
-          if (!prefs.reducedMotion)
-            particles.streak(view.pegPosition(event.pegId).clone().setZ(DISC_Z), at, color, 10);
           popups.word(
             at,
             PARTS[event.part].name + ' +' + event.bonusMilli / 10 + '%',
@@ -977,22 +1045,27 @@ export function createDirector(options: DirectorOptions): Director {
       return factor;
     },
     startDrop() {
+      reactions.clear();
       discs.clearScores();
       options.seam.clear();
       view.clearRailMarks();
       view.clearPegEffects();
       popups.clear();
       options.vitrine.clearMiroWeb();
+      options.vitrine.clearPulses();
       lastContactPeg.clear();
       lastBinLanding.clear();
       bandRides = 0;
       trace.clear();
     },
     setCalm(next) {
+      if (next) reactions.clear();
       calm = next;
     },
     reset() {
+      reactions.clear();
       options.vitrine.clearMiroWeb();
+      options.vitrine.clearPulses();
       lastContactPeg.clear();
       lastBinLanding.clear();
       windows.length = 0;
@@ -1011,6 +1084,7 @@ export function createDirector(options: DirectorOptions): Director {
       rig.lean(0, 0, 1);
     },
     update(dt) {
+      reactions.update(dt);
       for (let i = windows.length - 1; i >= 0; i--) {
         windows[i]!.remaining -= dt;
         if (windows[i]!.remaining <= 0) windows.splice(i, 1);

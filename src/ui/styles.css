@@ -10323,9 +10323,45 @@ body[data-phase='mint'] .bin-label {
     inset 0 0 0 2px #fffbde,
     0 0 9px var(--answer);
 }
-.vitrine-frame.is-firing .card.is-plate .item-stage {
-  border-color: var(--answer);
-  box-shadow: inset 0 0 12px var(--answer);
+.vitrine-frame.is-firing:not([data-covered]) .card.is-plate .item-stage {
+  --engraving: var(--answer-ink, var(--answer));
+  border-color: var(--engraving);
+  box-shadow: inset 0 0 12px var(--engraving);
+}
+.vitrine-frame.is-firing:not([data-covered]) .card.is-plate .item-art {
+  filter: var(--edition-filter, brightness(1)) drop-shadow(0 0 2px var(--engraving))
+    brightness(1.15) saturate(1.2);
+}
+:root:not([data-motion='reduced'], [data-no-flashes])
+  .vitrine-frame.is-firing:not([data-covered])
+  .card.is-plate
+  .item-stage::after {
+  background: linear-gradient(
+      114deg,
+      transparent 34%,
+      var(--engraving) 44%,
+      #fff 50%,
+      transparent 56%
+    )
+    100% 50% / 310% 100%;
+  mix-blend-mode: screen;
+  animation: engraving-sweep 440ms ease-out both;
+}
+:root .vitrine-frame.is-firing.is-read-red .card.is-plate .item-stage::after {
+  animation-direction: reverse;
+}
+@keyframes engraving-sweep {
+  from {
+    background-position: 100% 50%;
+    opacity: 0;
+  }
+  38% {
+    opacity: 0.82;
+  }
+  to {
+    background-position: 0 50%;
+    opacity: 0;
+  }
 }
 :root:not([data-motion='reduced']) .vitrine-frame.is-firing > .card {
   transform: scale(1.045);
@@ -11928,7 +11964,7 @@ button.ws-upg-art {
     0 1px 0 #071b2e,
     0 0 4px #b7eaff99;
 }
-.disc-score:is([data-tier='2'], [data-tier='3'], [data-tier='4'], [data-tier='5']) > span {
+.disc-score[data-tier]:not([data-tier='0'], [data-tier='1']) > span {
   letter-spacing: 0.025em;
   text-shadow: 0 1px 0 #362010;
   font: 800 max(13px, 1.25em)/1 var(--display);
@@ -11939,7 +11975,7 @@ button.ws-upg-art {
     inset 0 -2px #aacfe68f,
     0 2px 4px #101a2d99;
 }
-.disc-score:is([data-tier='3'], [data-tier='4'], [data-tier='5']) {
+.disc-score[data-tier]:where(:not([data-tier='0'], [data-tier='1'], [data-tier='2'])) {
   color: #ffe199;
   box-shadow:
     inset 0 1px #fff7c9aa,
@@ -11959,13 +11995,21 @@ button.ws-upg-art {
   border-radius: 10px 3px;
   outline: 1px solid #bf883f;
 }
-.disc-score[data-tier='5'] {
+.disc-score:is(
+  [data-tier='5'],
+  [data-tier='6'],
+  [data-tier='7'],
+  [data-tier='8'],
+  [data-tier='9']
+) {
   background: linear-gradient(155deg, #4f377f, #182147 48%, #190f28);
   color: #fff2bf;
-  outline-color: #ffe077;
+  outline: 1px solid #ffe077;
 }
-.disc-score[data-tier='5'] > span::before,
-.disc-score[data-tier='5'] > span::after {
+.disc-score:is([data-tier='5'], [data-tier='6'], [data-tier='7'], [data-tier='8'], [data-tier='9'])
+  > span::before,
+.disc-score:is([data-tier='5'], [data-tier='6'], [data-tier='7'], [data-tier='8'], [data-tier='9'])
+  > span::after {
   content: '';
   display: inline-block;
   width: 0.32em;
@@ -11973,6 +12017,24 @@ button.ws-upg-art {
   margin: 0 0.25em 0.13em;
   background: #ffdb6a;
   transform: rotate(45deg);
+}
+.disc-score[data-tier='6'] {
+  background: linear-gradient(150deg, #27536c, #11243c 55%, #1e123f);
+  outline-color: #a5fcff;
+}
+.disc-score:is([data-tier='7'], [data-tier='8'], [data-tier='9']) {
+  background: linear-gradient(135deg, #493671, #110f2c 48%, #163451);
+  box-shadow:
+    inset 0 1px #ded4ff,
+    0 0 5px #6c4effa3;
+  border-radius: 3px 9px;
+}
+.disc-score[data-tier='9'] {
+  background: linear-gradient(110deg, #582c56, #170f2c 46%, #074355);
+  outline: 1px solid #fff4cf;
+  box-shadow:
+    inset 0 0 0 1px #d89b55,
+    0 0 6px #ffcf6f9c;
 }
 .disc-score small span[data-finish='ruby'] {
   text-shadow: 0 0 4px #ff572a;

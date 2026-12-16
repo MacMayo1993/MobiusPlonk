@@ -16,7 +16,9 @@
 
 Current rules **0.78.0** · December 15, 2026
 
-- **Steer in flight.** In **Settings → Steering**, select **Tilt** to bend a Contract drop with your phone or **Touch** to guide it by hand. [How steering works](#controls-and-saves)
+- **Watch each PLONK power up.** Its own points light the rim at 1K, add sparks at 10K and charge the ring at 100K. Look for orbiting diamonds at 1M, a double helix at 10M, bending light at 100M and a gravity lens at 1B. The halo fractures at 100B and twists into a Möbius strip at 1T. A loss can cool the chip back down.
+- **Follow a chain.** A pulse travels between linked pegs, the relic that answered lights up, and multiplying hits send out rings. Look for mint stitches when a hazard is protected and red arrows turning outward when Turnabout reverses a penalty.
+- **Steer in flight.** The level, side rails, glass and trails follow your steering force while the board stays still. In **Settings → Steering**, select **Tilt** to bend a Contract drop with your phone or **Touch** to guide it by hand. [How steering works](#controls-and-saves)
 - **[Four counter pegs and Turnabout](#countering-hazards)** reward you for playing into the house’s hazards. Compare shows which sockets protect each hazard.
 - **The drop bar** has a rolling chip with a short trail that shows which way it’s moving. The guide connects the chip to its launch lane, even when you zoom in. The PLONK rack sits beside the zoom controls so loading a chip keeps the bar centered.
 - **Overkill** adds up to three bonus Seals, a free upgrade, a Rare or better Peg Pack and a Savant choice when you exceed the Closing target. [See the thresholds](#overkill).

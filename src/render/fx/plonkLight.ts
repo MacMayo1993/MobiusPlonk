@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { RESOLUTION } from '../../core/index.ts';
 import type { Prefs } from '../prefs.ts';
 
-/** Based on one chip's live points, before drop-wide effects. Reversible on a loss. */
+/** Indexed by the points of one PLONK, before drop-wide effects. A loss can cool it. */
+export const POWER_STEPS = [1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e11, 1e12] as const;
+
 export function lightTier(points: number): number {
-  if (points >= 100_000) return 5;
-  if (points >= 50_000) return 4;
-  if (points >= 10_000) return 3;
-  if (points >= 2_000) return 2;
-  return points >= 500 ? 1 : 0;
+  let tier = 0;
+  while (tier < POWER_STEPS.length && points >= POWER_STEPS[tier]!) tier++;
+  return tier;
 }
 
 /** Individual multiplier, independent of points and of the side facing up.
@@ -22,7 +22,7 @@ export function rimHeat(milli: number) {
 // satellites share a quad. Neither the number of draws nor the geometry grows with score.
 export function createPlonkLight(prefs: Prefs) {
   const limit = RESOLUTION.maxLiveDiscs;
-  const geometry = new THREE.PlaneGeometry(4, 4);
+  const geometry = new THREE.PlaneGeometry(5.2, 5.2);
   const state = new THREE.InstancedBufferAttribute(new Float32Array(4 * limit), 4);
   geometry.setAttribute('shine', state);
   const heat = new THREE.InstancedBufferAttribute(new Float32Array(limit), 1);
@@ -62,7 +62,7 @@ export function createPlonkLight(prefs: Prefs) {
       void main() {
         float tier = finish.x;
         float d = length(p);
-        if (d > 1.98) discard;
+        if (d > 2.58) discard;
         // The lacquer highlight rolls with the face and narrows as the chip turns.
         float angle = finish.y*motion;
         vec2 axis = vec2(cos(angle),sin(angle));
@@ -78,31 +78,69 @@ export function createPlonkLight(prefs: Prefs) {
             colour = mix(ink*ink*3.,vec3(1.65),0.21*rim);
             alpha = rim*0.96;
           }
-          if (tier>2.5 && d>1.13) {
+          if (tier > 2.5 && d > 1.14) {
             float a = atan(p.y,p.x);
-            float t = clock + angle*0.23;
-            // Taper the rays toward the adjacent pegs and keep the die face clear.
-            float spoke = max(0., cos(10.*a - 2.*t));
-            float ray = pow(spoke, 5.) * (1.-smoothstep(1.22,1.86,d));
-            ray *= smoothstep(1.13,1.27,d);
-            if (ray > alpha) {
-              colour = mix(ink,vec3(1.8,1.05,0.28),0.75);
-              alpha = ray;
-            }
-            if (tier>3.5) {
-              float ring = 1.-smoothstep(0.03,0.18,abs(d-1.39-0.052*cos(9.*a-4.*t)));
-              vec3 prism = 0.8 + 0.74*cos(2.*a-t+vec3(0.,2.094,4.189));
-              colour = mix(colour,prism,ring);
-              alpha = max(alpha,0.94*ring);
-            }
-            if (tier>4.5) {
-              float orbit = t*2.6;
-              vec2 q=1.72*vec2(cos(orbit),sin(orbit));
-              float star=max(bead(p-q,0.19),bead(p+q,0.19));
-              if(star>alpha) {
-                colour=mix(vec3(0.91,0.31,0.025),vec3(1.6,0.92,0.33),star);
-                alpha=star;
+            float t = clock;
+            vec3 pearl = vec3(1.65,1.52,1.23);
+            vec3 enamel = mix(ink * 2.0,pearl,0.12);
+            // The inner conductor follows the chip through the flip. Keep the
+            // exterior ornaments in the plane of the board, outside its face.
+            float wire = 1.39 + 0.061*sin(9.*a-4.*t) + 0.042*cos(14.*a+5.*t);
+            float arc = 1.-smoothstep(.026,.13,abs(d-wire));
+            float glint = pow(max(0.,cos(3.*a-2.4*t)),4.);
+            vec3 bandInk = mix(enamel,pearl,0.29+0.7*glint);
+            float band = arc * (.72+.27*glint);
+            if (tier >= 4.) {
+              // Fold the polar angle into three sectors to cut orbiting kites
+              // from two-tone brass. The diamonds rotate as a group.
+              float orbit = a - t*1.8;
+              float sector = mod(orbit + 1.0472,2.0944) - 1.0472;
+              vec2 kite = vec2(d - 1.79, sector*1.79);
+              float facets = 1.-smoothstep(.71,1.18,abs(kite.x)/.315+abs(kite.y)/.24);
+              if (facets > band) {
+                bandInk = mix(vec3(1.5,.66,.11),pearl,smoothstep(-.055,.055,kite.y));
+                band = facets;
               }
+            }
+            if (tier >= 6.) {
+              // A caustic at the inner edge of the screen-space lens.
+              float edgeLight = 1.-smoothstep(.025,.16,abs(d-2.04));
+              float lens = edgeLight*(.28+.62*pow(abs(sin(a+t)),5.));
+              if (tier >= 7.) {
+                float path = length(vec2(p.x,p.y*1.36));
+                float u = 1.-smoothstep(.05,.2,abs(path-2.29));
+                lens = max(lens, u * (.52 + .45*sin(2.*a-2.5*t)));
+              }
+              if (tier >= 8.) {
+                // Offset alternating beveled shards. Small clear gaps keep the
+                // silhouette legible over the base pegs.
+                float phase = (a+.38*t)*1.90986;
+                float sector = floor(phase);
+                float x = fract(phase);
+                float gap = smoothstep(.0,.10,min(x,1.-x));
+                float shard = abs(d - 2.07 - .18*(x-.5) - .1*cos(2.618*sector));
+                lens = gap*(1.-smoothstep(.06,.21,shard))*(.48+.51*x);
+              }
+              if (tier >= 9.) {
+                // One half twist around the full circumference. The two edges
+                // exchange places across the angular seam without a visible cut.
+                float angle = .5*a - 1.3*t;
+                float width = .39*cos(angle);
+                float center = 1.94 + .14*sin(3.*t);
+                float delta = d-center;
+                float strand = 1.-smoothstep(.024,.13,abs(abs(delta)-abs(width)));
+                float silk = .3*(1.-smoothstep(0.,.12,abs(delta)-abs(width)));
+                float side = clamp(.5+delta*2.*sin(angle)*cos(angle),0.,1.);
+                lens = max(silk, strand*(.62+.36*side));
+              }
+              if (lens>band) {
+                bandInk = mix(enamel, pearl, lens * .8);
+                band = lens;
+              }
+            }
+            if (band > alpha) {
+              colour = bandInk;
+              alpha = band;
             }
           }
         }

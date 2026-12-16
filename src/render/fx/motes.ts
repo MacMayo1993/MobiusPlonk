@@ -8,7 +8,7 @@ import { glowPoints } from './particles.ts';
  */
 export interface Motes {
   readonly root: THREE.Object3D;
-  update(dt: number): void;
+  update(dt: number, pull?: number): void;
 }
 
 const COUNT = 90;
@@ -43,14 +43,16 @@ export function createMotes(prefs: Prefs): Motes {
 
   return {
     root: points,
-    update(dt) {
+    update(dt, pull = 0) {
       clock += prefs.reducedMotion ? 0 : dt;
       for (let i = 0; i < COUNT; i++) {
         if (!prefs.reducedMotion) {
           let y = position[i * 3 + 1]! + rise[i]! * dt;
           if (y > SPAN.y) y -= 2 * SPAN.y;
           position[i * 3 + 1] = y;
-          position[i * 3] = position[i * 3]! + Math.sin(clock * 0.4 + phase[i]!) * 0.02 * dt;
+          const drift = Math.sin(clock * 0.4 + phase[i]!) * 0.02;
+          const x = position[i * 3]! + (drift + pull * rise[i]! * 7) * dt;
+          position[i * 3] = Math.abs(x) > SPAN.x ? x - Math.sign(x) * 2 * SPAN.x : x;
         }
         tint[i * 4 + 3] = 0.3 + 0.2 * Math.sin(clock * 1.3 + phase[i]!);
       }

@@ -184,7 +184,7 @@ export interface CabinetView {
       readonly kick?: Arrow;
     } | null,
   ): void;
-  update(dt: number): void;
+  update(dt: number, pull?: number): void;
 }
 
 export interface SocketMark {
@@ -560,6 +560,19 @@ export function createCabinetView(
     envMapIntensity: 1.45,
     depthWrite: false,
   });
+  // Deflect the reflected studio light without rotating the camera, cabinet or hit targets.
+  const steeringReflection = { value: 0 };
+  const steeringInk = new THREE.Color(0x55f5fb);
+  pane.onBeforeCompile = (shader) => {
+    shader.uniforms.steering = steeringReflection;
+    shader.fragmentShader =
+      'uniform float steering;\n' +
+      shader.fragmentShader.replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+       normal = normalize(normal + vec3(steering * .19, 0., 0.));`,
+      );
+  };
   // A pane is read from its edges: cool dichroic crystal cyan-silver rim harmonizing with the
   // Escher prism glass Möbius band behind the board.
   const paneEdge = new THREE.MeshPhysicalMaterial({
@@ -2280,7 +2293,7 @@ export function createCabinetView(
         inspectLines.add(makeLinkBar(pegId, targetId, colourHex, 0.72, 0.02));
       }
     },
-    update(dt) {
+    update(dt, pull = 0) {
       for (const pulse of jackpotPulses) {
         if (!pulse.mesh.visible) continue;
         pulse.progress = Math.min(1, pulse.progress + dt / 0.32);
@@ -2336,12 +2349,20 @@ export function createCabinetView(
       binPulses.update(dt, options.prefs.reducedMotion);
       railInlays.update(dt);
 
+      steeringReflection.value = options.prefs.reducedMotion ? 0 : pull;
+      pane.opacity = 0.032 + Math.abs(steeringReflection.value) * 0.042;
       for (const rail of Object.values(rails)) {
+        const pressure = Math.max(0, rail === rails.left ? -pull : pull);
         rail.fold.update(dt, options.prefs.reducedMotion);
         rail.glow = Math.max(0, rail.glow - dt * 1.8);
         // Tint the inlay and the reflected light beside it as a PLONK crosses.
-        rail.slot.color.copy(WHITE).lerp(rail.colour, Math.min(1, rail.glow * 1.5));
-        rail.haloMaterial.opacity = Math.min(1, rail.glow) * 0.6;
+        const crossing = Math.min(1, rail.glow * 1.5);
+        rail.slot.color.copy(WHITE).lerp(steeringInk, pressure).lerp(rail.colour, crossing);
+        rail.haloMaterial.color.copy(steeringInk).lerp(rail.colour, crossing);
+        rail.haloMaterial.opacity = Math.max(
+          Math.min(1, rail.glow) * 0.6,
+          pressure * (options.prefs.flashes ? 0.42 : 0.24),
+        );
       }
       for (const slit of Object.values(slits)) {
         if (!slit || slit.glow <= 0) continue;

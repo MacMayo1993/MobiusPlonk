@@ -47,7 +47,8 @@ export interface GalleryVitrine {
    * read (1 left to right for blue, −1 right to left for red): frames that answer the same event
    * light one after another in that direction, in that face's colour.
    */
-  pulse(relic: RelicId, read?: 1 | -1): void;
+  pulse(relic: RelicId, read?: 1 | -1, ink?: number): void;
+  clearPulses(): void;
   /** Allow rearranging (between drops and in the workshop), or lock the vitrine for a drop. */
   setArrangeable(on: boolean): void;
   /** Lift a card: the next frame tapped trades places with it. */
@@ -77,6 +78,7 @@ interface FrameSlot {
   wait: number;
   /** The colour the queued pulse lights in. */
   waitRead: 1 | -1 | 0;
+  waitInk: number | undefined;
 }
 
 /** Rearranging the gallery: the app turns moves into `reorderGallery` commands. */
@@ -361,6 +363,7 @@ export function createGalleryVitrine(
       flash: 0,
       wait: 0,
       waitRead: 0,
+      waitInk: undefined,
     };
     const index = i;
     btn.addEventListener('click', (e) => {
@@ -670,8 +673,20 @@ export function createGalleryVitrine(
   let sweepAt = -1;
   let sweepCount = 0;
 
+  const extinguish = (slot: FrameSlot): void => {
+    slot.wait = slot.flash = 0;
+    slot.button.classList.remove('is-firing', 'is-read-blue', 'is-read-red');
+    slot.button.style.removeProperty('--answer-ink');
+  };
   const light = (slot: FrameSlot): void => {
+    if (slot.button.hasAttribute('data-covered')) return;
     slot.flash = 1;
+    if (slot.waitInk === undefined) slot.button.style.removeProperty('--answer-ink');
+    else
+      slot.button.style.setProperty(
+        '--answer-ink',
+        '#' + slot.waitInk.toString(16).padStart(6, '0'),
+      );
     slot.button.classList.toggle('is-read-blue', slot.waitRead === 1);
     slot.button.classList.toggle('is-read-red', slot.waitRead === -1);
     slot.button.classList.add('is-firing');
@@ -750,6 +765,7 @@ export function createGalleryVitrine(
         slot.tag.position.x = left + ((i + 0.5) * width) / capacity;
         slot.button.style.width = `calc(var(--board-px, 360) * ${(0.138 * GALLERY_SLOTS) / capacity}px)`;
         const id = visible[i] ?? null;
+        slot.wait = slot.flash = 0;
         slot.relic = id;
         delete slot.button.dataset.progress;
         if (id) slot.button.dataset.relic = id;
@@ -793,7 +809,11 @@ export function createGalleryVitrine(
       else delete button.dataset.progress;
     },
     setCovered(indices) {
-      slots.forEach((slot, i) => slot.button.toggleAttribute('data-covered', indices.includes(i)));
+      slots.forEach((slot, i) => {
+        const covered = indices.includes(i);
+        slot.button.toggleAttribute('data-covered', covered);
+        if (covered && (slot.flash || slot.wait)) extinguish(slot);
+      });
     },
     setArrangeable(on) {
       if (on === arrangeable) return;
@@ -829,9 +849,14 @@ export function createGalleryVitrine(
       }
       return null;
     },
-    pulse(relic, read) {
+    clearPulses() {
+      sweepAt = -Infinity;
+      sweepCount = 0;
+      for (const slot of slots) if (slot.flash || slot.wait) extinguish(slot);
+    },
+    pulse(relic, read, ink) {
       const slot = slots.find((s) => s.relic === relic);
-      if (!slot) return;
+      if (!slot || slot.button.hasAttribute('data-covered')) return;
       // Cards answering one event arrive together, already in reading order: light them one
       // after another so the sweep runs the way the chip read the gallery.
       const now = performance.now();
@@ -839,6 +864,7 @@ export function createGalleryVitrine(
       sweepAt = now;
       slot.wait = sweepCount * SWEEP_STEP;
       slot.waitRead = read ?? 0;
+      slot.waitInk = ink;
       if (slot.wait === 0) light(slot);
     },
     update(dt) {
@@ -851,8 +877,7 @@ export function createGalleryVitrine(
         }
         if (slot.flash <= 0) continue;
         slot.flash = Math.max(0, slot.flash - dt * 1.9);
-        if (slot.flash === 0)
-          slot.button.classList.remove('is-firing', 'is-read-blue', 'is-read-red');
+        if (slot.flash === 0) extinguish(slot);
       }
     },
   };
