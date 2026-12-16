@@ -1,5 +1,11 @@
 # Design log
 
+## 2026-12-16 · Level, round and rank; where a drop landed (presentation only)
+
+- A Contract has ten **levels**, and each level has three **rounds**: Preview, Gala and Closing. The HUD said "Round 1 · Preview" while the drop summary said "Level 1 · Preview" for the same thing; both say Level now. The HUD plate reads L3 (Endless stays E2), its spoken label is "Level 3 of 10, Gala, round 2 of 3", and unlocks read "Clear Level N". A peg's upgrade step reads "Rank N" (it said "Level N"), as the rack and the Seal Shop already did. PLONKS stays the score's name, as decided under "PLONKS" below.
+- The drop summary names the catchers the PLONKS landed in and the cash the drop earned: "Landed in $3 · +$9 cash". The HUD and its cash counter are hidden behind the summary. Each catcher is read from what it paid, so a Carousel shift or a swapped row still reads right, and a weakened or dark catcher shows what it paid (×1.25, ×0.5). More than four landings shorten to "and 3 more".
+- Answering Yes on the cover and then choosing a destination counts as having read the Field Guide, so a first Contract opens on the board instead of on the Guide's index. No still starts the walkthrough, and the Guide stays in the menu.
+
 ## 2026-12-15 · Hazard counters and Turnabout (rules 0.78.0)
 
 - [Four counter pegs](../README.md#countering-hazards) cover all eight penalties. Aegis carries a single charge per chip. Fast Pass, Skeleton Key and Gyroscope protect adjacent posts. Each kind banks a personal landing bonus once per chip. The Workshop deals counters for hazards in the next layout and checks the projected board after placement.

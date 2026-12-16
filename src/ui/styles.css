@@ -893,6 +893,15 @@ body {
   color: #23556b;
   font: 600 16px/1.1 var(--display);
 }
+/* Where the drop landed and the cash it earned: the HUD is hidden behind the summary. */
+.recap-landed {
+  margin: 6px 0 0;
+  color: #5b3f2b;
+  text-align: left;
+  font: 600 clamp(13px, 4.2cqi, 16px)/1.2 var(--display);
+  font-variant-numeric: lining-nums tabular-nums;
+  overflow-wrap: anywhere;
+}
 .recap-line {
   display: flex;
   align-items: center;

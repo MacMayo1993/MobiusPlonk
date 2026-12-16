@@ -73,7 +73,7 @@ export function mintPegUpgrades(
     const [step, finish] = upgradeText(ability, rank);
     art.replaceChildren(itemArt(ability));
     stampRank(art, rank, strike);
-    grade.textContent = rank === PLONK_RANK ? 'PLONKed' : rank === 0 ? 'Base peg' : `Level ${rank}`;
+    grade.textContent = rank === PLONK_RANK ? 'PLONKed' : rank === 0 ? 'Base peg' : `Rank ${rank}`;
     base.textContent = ABILITIES[ability].summary;
     preview.hidden = !step;
     preview.textContent = step ? `Next · ${step}` : '';

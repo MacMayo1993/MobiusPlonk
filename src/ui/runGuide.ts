@@ -54,6 +54,8 @@ export function dropSummaryPage(
     points: number;
     nextLabel: string;
     adjustment: string | null;
+    /** Where the PLONKS landed and the cash the drop earned. */
+    landed: string | null;
     objective?: string | null;
   } & (DropRecap | { stage: Stage; detail: string }),
   onNext: () => void,
@@ -75,6 +77,7 @@ export function dropSummaryPage(
     headline.append(figure, el('h2', '', result.heading), earned);
     page.append(headline);
   }
+  if (result.landed) page.append(el('p', 'recap-landed', result.landed));
   if (result.adjustment) page.append(el('p', 'stage-summary-goal', result.adjustment));
   if (result.objective) page.append(el('p', 'stage-summary-goal', result.objective));
   const actions = el('div', 'stage-summary-actions');

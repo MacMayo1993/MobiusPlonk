@@ -863,7 +863,7 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
       );
       scene = {
         key: `page:${pageKey}`,
-        title: 'Upgraded Round 4 Cabinet',
+        title: 'Upgraded Level 4 Cabinet',
         subtitle: 'When you clear a stage, the last drop’s paths stay on the glass.',
         backdrop: 3,
         placements,

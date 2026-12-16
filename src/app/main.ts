@@ -251,6 +251,7 @@ import {
   relicChips,
   ruleBadge,
   dropRecapModel,
+  landingSummary,
   roundClearModel,
   roundIntroModel,
   roundTitle,
@@ -2116,12 +2117,13 @@ function main(): void {
   function showDropSummary(
     result: ReturnType<typeof roundClearModel> | ReturnType<typeof dropRecapModel>,
     adjustment: string | null,
+    landed: string | null,
     routes: readonly PathPoint[][],
     onReceipt: () => void,
   ): Promise<void> {
     return new Promise((resolve) => {
       const page = dropSummaryPage(
-        { ...result, adjustment },
+        { ...result, adjustment, landed },
         () => modal.close(),
         () => {
           if (contributions)
@@ -2289,6 +2291,7 @@ function main(): void {
       await showDropSummary(
         continuing ? dropRecapModel(after, applied) : roundClearModel(shown, after, rewardLabel),
         adjustment ? `${adjustment.source.label} ${headlineText}` : null,
+        landingSummary(drop),
         clearRoutes(drop, journeys, !!nega),
         openLastReceipt,
       );
@@ -3566,7 +3569,7 @@ function main(): void {
     const runs = home ? mint.state().placements.find((p) => p.pegId === id)?.runsLeft : undefined;
     const position = [
       `Row ${peg.row + 1}, peg ${peg.col + 1}`,
-      part ? (rank === PLONK_RANK ? 'PLONKed' : `Level ${rank}`) : null,
+      part ? (rank === PLONK_RANK ? 'PLONKed' : `Rank ${rank}`) : null,
       runs === undefined
         ? home && part
           ? 'Permanent'
@@ -4186,22 +4189,29 @@ function main(): void {
       if (switchBoard(entry, mint.state().cabinetId)) return;
       arriveInMint(entry);
     };
+    // Only a "Yes" reaches this picker. Going on from it counts as having read the Field Guide,
+    // so the first Contract opens straight onto the board instead of on the book's index.
+    // Back to the question commits nothing.
+    const known = (next: () => void) => () => {
+      markTutorialSeen();
+      next();
+    };
     const destinations = () =>
       page.ask(null, [
         {
           label: 'PLÖNK',
           tone: 'red',
-          onChoose: openContracts,
+          onChoose: known(openContracts),
         },
         {
           label: 'Mint',
           tone: 'blue',
-          onChoose: () => leaveTo('mint'),
+          onChoose: known(() => leaveTo('mint')),
         },
         {
           label: 'Shoppe',
           tone: 'gold',
-          onChoose: () => leaveTo('mint-shoppe'),
+          onChoose: known(() => leaveTo('mint-shoppe')),
         },
         { label: 'Back', onChoose: question },
       ]);

@@ -13,6 +13,7 @@ import {
   STARTER_CABINET,
   step,
   type BossId,
+  type DropResult,
   type RunState,
 } from '../core/index.ts';
 import { scoreFactors } from '../ui/hud.ts';
@@ -24,6 +25,7 @@ import {
   endModel,
   dropRecapModel,
   hintFor,
+  landingSummary,
   hudModel,
   roundClearModel,
   roundIntroModel,
@@ -120,6 +122,67 @@ describe('roundIntroModel', () => {
       objective: 'Light 5 columns, either end',
       drops: 1,
     });
+  });
+});
+
+describe('landingSummary', () => {
+  type Landing = Extract<DropResult['ledger'][number], { kind: 'bin' }>;
+  const land = (fields: Partial<Landing>) =>
+    ({ kind: 'bin', binOps: 1, ops: [], cash: 0, ...fields }) as unknown as Landing;
+  const drop = (landings: Landing[], cashEarned = 0) =>
+    ({ ledger: landings, cashEarned }) as unknown as DropResult;
+
+  it('names each catcher as the board does and adds the cash the drop earned', () => {
+    const centreCash = land({
+      binOps: 2,
+      cash: 3,
+      ops: [
+        { kind: 'addChips', chips: 20 },
+        { kind: 'addMult', milli: 500 },
+      ],
+    });
+    expect(landingSummary(drop([centreCash], 3))).toBe('Landed in $3 · +$3 cash');
+    const pair = [
+      land({ ops: [{ kind: 'mulMult', factorMilli: 2000 }] }),
+      land({ ops: [{ kind: 'addChips', chips: 40 }] }),
+    ];
+    expect(landingSummary(drop(pair))).toBe('Landed in ×2.0 and +40');
+    // Cash from a peg counts even when no catcher paid cash.
+    expect(landingSummary(drop(pair, 4))).toBe('Landed in ×2.0 and +40 · +$4 cash');
+  });
+
+  it('reads a weakened or dark catcher by what it paid and shortens a crowd', () => {
+    expect(
+      landingSummary(
+        drop([
+          land({ ops: [{ kind: 'mulMult', factorMilli: 1250 }] }),
+          land({ ops: [{ kind: 'mulMult', factorMilli: 500 }] }),
+          land({ ops: [{ kind: 'addChips', chips: -40 }] }),
+        ]),
+      ),
+    ).toBe('Landed in ×1.25, ×0.5 and −40');
+    const six = [1500, 2000, 4000, 1500, 2000, 4000].map((factorMilli) =>
+      land({ ops: [{ kind: 'mulMult', factorMilli }] }),
+    );
+    expect(landingSummary(drop(six))).toBe('Landed in ×1.5, ×2.0, ×4.0 and 3 more');
+    expect(landingSummary(drop([], 0))).toBeNull();
+    expect(landingSummary(drop([], -2))).toBe('−$2 cash');
+  });
+
+  it('matches the board labels on a real drop', () => {
+    for (const at of [0, 250, 500, 750, 999]) {
+      const result = step(startContract(3), { type: 'launch', at });
+      const landings = result.drop!.ledger.filter((e) => e.kind === 'bin');
+      expect(landings.length).toBeGreaterThan(0);
+      const labels = landings.map((e) =>
+        e.row === 'top'
+          ? STARTER_CABINET.topBins!.bins[e.bin]!.label
+          : STARTER_CABINET.bins[e.bin]!.label,
+      );
+      expect(landingSummary(result.drop!)).toMatch(
+        new RegExp('^Landed in ' + labels[0]!.replace(/[$+]/g, '\\$&')),
+      );
+    }
   });
 });
 
@@ -313,9 +376,9 @@ describe('hudModel', () => {
       status: '',
     });
     expect(aiming).toMatchObject({
-      plate: 'R1.1',
+      plate: 'L1.1',
       plateOf: 'of 10',
-      plateLabel: 'Round 1 of 10, stage 1 of 3',
+      plateLabel: 'Level 1 of 10, Preview, round 1 of 3',
       title: 'First Contact',
       dropsLeft: 2,
       dropsTotal: 2,
