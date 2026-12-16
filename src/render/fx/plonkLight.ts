@@ -20,9 +20,11 @@ export function rimHeat(milli: number) {
 
 // A single transparent pass for all the airborne Contract chips. The reflections and
 // satellites share a quad. Neither the number of draws nor the geometry grows with score.
+// Each quad is sized in the vertex shader to the furthest pixel its tier can light, so a
+// plain chip shades a 1.84r square instead of the 5.2r square the top tier needs.
 export function createPlonkLight(prefs: Prefs, halfWidth = 3, halfHeight = 4) {
   const limit = RESOLUTION.maxLiveDiscs;
-  const geometry = new THREE.PlaneGeometry(5.2, 5.2);
+  const geometry = new THREE.PlaneGeometry(2, 2);
   const state = new THREE.InstancedBufferAttribute(new Float32Array(4 * limit), 4);
   geometry.setAttribute('shine', state);
   const heat = new THREE.InstancedBufferAttribute(new Float32Array(limit), 1);
@@ -42,11 +44,23 @@ export function createPlonkLight(prefs: Prefs, halfWidth = 3, halfHeight = 4) {
       varying vec3 ink;
       varying float ignition;
       void main() {
-        p = position.xy;
+        // The outer edge of each layer the fragment shader can draw, in chip radii, with
+        // 0.01 to spare. Its thresholds mirror the fragment shader's; keep the two in step.
+        float tier = shine.x;
+        float reach = .92;                    // lacquer highlight, d < .91
+        if (tier > .5) reach = 1.32;          // rim, d < 1.31
+        if (tier > 2.5) reach = 1.63;         // conductor wire, d < 1.623
+        if (tier >= 4.) reach = 2.17;         // kites, d < 2.162
+        if (tier >= 6.) reach = 2.21;         // lens caustic, d < 2.20
+        if (tier >= 7.) reach = 2.5;          // lens path and shards, d < 2.49
+        if (tier >= 9.) reach = 2.6;          // half-twist strand, cut at d = 2.58
+        if (heat > 0.) reach = max(reach, 1.24);              // hot rim, d < 1.23
+        if (shine.w > 0.) reach = max(reach, 1.32 + .69*shine.w); // fusion arcs
+        p = position.xy * reach;
         finish = shine;
         ignition = heat;
         ink = instanceColor;
-        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position,1.);
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p,0.,1.);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -184,7 +198,7 @@ export function createPlonkLight(prefs: Prefs, halfWidth = 3, halfHeight = 4) {
   mesh.setColorAt(0, colour);
   // Reflect a softened, offset crescent onto the *back* glass. This shares
   // the exact face, radius and position buffers with the front lacquer pass.
-  const pool = new THREE.PlaneGeometry(8.4, 8.4);
+  const pool = new THREE.PlaneGeometry(2, 2);
   pool.setAttribute('shine', state);
   const reflections = new THREE.InstancedMesh(
     pool,
@@ -199,15 +213,16 @@ export function createPlonkLight(prefs: Prefs, halfWidth = 3, halfHeight = 4) {
       varying vec3 ink;
       varying float gain;
       void main(){
-        local = position.xy;
-        vec4 p=instanceMatrix*vec4(position,1.);
-        at=p.xy;
-        p.z=.009;
         ink=instanceColor;
         gain=min(1.,shine.x*.11);
-        // A tier-0 chip reflects nothing, and the fragment shader would discard its
-        // whole 8.4r quad. Cull it here instead of shading every one of those pixels.
+        // A tier-0 chip reflects nothing: cull its quad instead of shading it.
         if(gain<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+        // Fit the square around the haze, the widest layer: a disc of radius
+        // 2.3+1.35*gain about the crescent's centre. The glint lies inside it.
+        local = vec2(.31,-.43) + position.xy*(2.31+1.35*gain);
+        vec4 p=instanceMatrix*vec4(local,0.,1.);
+        at=p.xy;
+        p.z=.009;
         gl_Position=projectionMatrix*modelViewMatrix*p;
       }`,
       fragmentShader: /* glsl */ `

@@ -301,7 +301,7 @@ export function mountAimBar(
             const node = el('span', `meter-zone is-${z.kind}`);
             if (z.kind === 'crit') {
               const star = el('i', 'meter-prize');
-              node.append(star);
+              node.append(el('i', 'meter-sheen'), star);
               if (z.to - z.from > AIM.critWidth) {
                 const inner = el('i', 'gold-core');
                 inner.style.width = (100 * AIM.critWidth) / (z.to - z.from) + '%';
