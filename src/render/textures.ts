@@ -719,11 +719,15 @@ export function airPuffTexture(): THREE.CanvasTexture {
 }
 
 /** A disc-shaped shadow with a soft edge, for projected silhouettes. */
-export function shadowTexture(): THREE.CanvasTexture {
+export function shadowTexture(contact = false): THREE.CanvasTexture {
   const [canvas, g] = surface(128, 128);
   const shadow = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   shadow.addColorStop(0, 'rgba(255,255,255,1)');
-  shadow.addColorStop(0.72, 'rgba(255,255,255,0.95)');
+  if (contact) {
+    shadow.addColorStop(0.48, 'rgba(255,255,255,0.95)');
+    shadow.addColorStop(0.64, 'rgba(255,255,255,0.64)');
+    shadow.addColorStop(0.8, 'rgba(255,255,255,0.25)');
+  } else shadow.addColorStop(0.72, 'rgba(255,255,255,0.95)');
   shadow.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = shadow;
   g.fillRect(0, 0, 128, 128);

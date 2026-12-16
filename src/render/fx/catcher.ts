@@ -30,3 +30,9 @@ export class CatchSpring {
     return this.depth;
   }
 }
+
+/** Squeeze the mouth toward the stationary backstop. Preserve a small
+ * rebound and prevent repeated high-speed drops from flattening the arch. */
+export function catchCompression(depth: number, height: number) {
+  return Math.max(-0.055, Math.min(0.24, depth / height));
+}

@@ -20,7 +20,7 @@ export function rimHeat(milli: number) {
 
 // A single transparent pass for all the airborne Contract chips. The reflections and
 // satellites share a quad. Neither the number of draws nor the geometry grows with score.
-export function createPlonkLight(prefs: Prefs) {
+export function createPlonkLight(prefs: Prefs, halfWidth = 3, halfHeight = 4) {
   const limit = RESOLUTION.maxLiveDiscs;
   const geometry = new THREE.PlaneGeometry(5.2, 5.2);
   const state = new THREE.InstancedBufferAttribute(new Float32Array(4 * limit), 4);
@@ -182,11 +182,68 @@ export function createPlonkLight(prefs: Prefs) {
   const colour = new THREE.Color();
   // Allocate instanceColor before the renderer first sees this shader.
   mesh.setColorAt(0, colour);
+  // Reflect a softened, offset crescent onto the *back* glass. This shares
+  // the exact face, radius and position buffers with the front lacquer pass.
+  const pool = new THREE.PlaneGeometry(8.4, 8.4);
+  pool.setAttribute('shine', state);
+  const reflections = new THREE.InstancedMesh(
+    pool,
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { bounds: { value: new THREE.Vector2(halfWidth, halfHeight) } },
+      vertexShader: /* glsl */ `
+      attribute vec4 shine;
+      varying vec2 local;
+      varying vec2 at;
+      varying vec3 ink;
+      varying float gain;
+      void main(){
+        local = position.xy;
+        vec4 p=instanceMatrix*vec4(position,1.);
+        at=p.xy;
+        p.z=.009;
+        ink=instanceColor;
+        gain=min(1.,shine.x*.11);
+        gl_Position=projectionMatrix*modelViewMatrix*p;
+      }`,
+      fragmentShader: /* glsl */ `
+      uniform vec2 bounds;
+      varying vec2 local,at;
+      varying vec3 ink;
+      varying float gain;
+      void main(){
+        if(gain<=0.||any(greaterThan(abs(at),bounds)))discard;
+        vec2 q=local-vec2(.31,-.43);
+        float r=length(q);
+        float haze=1.-smoothstep(.6,2.3+1.35*gain,r);
+        float mirror=length(vec2(q.x+.21*q.y,q.y*1.32));
+        float bevel=1.-smoothstep(.01,.27,abs(mirror-1.62));
+        float glint=bevel*smoothstep(-.2,1.,q.x-q.y);
+        float f=gain*(haze*.53+glint*.67);
+        if(f<.012)discard;
+        gl_FragColor=vec4(ink*1.8+vec3(.24*glint),min(f,.82));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    }),
+    limit,
+  );
+  reflections.name = 'Enamel reflected in glass';
+  reflections.instanceMatrix = mesh.instanceMatrix;
+  reflections.instanceColor = mesh.instanceColor;
+  reflections.frustumCulled = false;
+  reflections.renderOrder = 11;
+  reflections.visible = false;
+  reflections.count = 0;
+  let lit = false;
   mesh.count = 0;
   mesh.visible = false;
   return {
     root,
+    reflections,
     begin(dt: number) {
+      lit = false;
       mesh.count = 0;
       motion.value = prefs.reducedMotion ? 0 : 1;
       clock.value = prefs.reducedMotion ? 0 : clock.value + dt;
@@ -200,6 +257,7 @@ export function createPlonkLight(prefs: Prefs) {
       ignition = 0,
     ) {
       if (mesh.count >= limit) return;
+      lit ||= tier > 0;
       const i = mesh.count++;
       mesh.setMatrixAt(i, matrix.makeScale(radius, radius, 1).setPosition(coin.position));
       mesh.setColorAt(i, colour.setHex(tint));
@@ -213,6 +271,8 @@ export function createPlonkLight(prefs: Prefs) {
       );
     },
     flush() {
+      reflections.count = lit && prefs.flashes && !prefs.reducedMotion ? mesh.count : 0;
+      reflections.visible = reflections.count > 0;
       mesh.visible = mesh.count > 0;
       if (mesh.visible) {
         mesh.instanceMatrix.needsUpdate = true;

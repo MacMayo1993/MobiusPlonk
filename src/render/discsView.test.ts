@@ -306,3 +306,32 @@ it('bends the double helix behind its chip, resumes it after a rail cut and cool
   expect(geometry.drawRange.start).toBe(0);
   expect(tag.element.dataset.tier).toBe('4');
 });
+
+it('lends the two point lights to the strongest airborne chips, clearing reflections on reset', () => {
+  const drop = simulateDrop({ cabinet: STARTER_CABINET, seed: 1, x: 405, placements: new Map() });
+  const { view } = scoreReplay(drop, 0, false);
+  const hit = drop.ledger.find((e) => e.kind === 'contact')!;
+  const values = [1000, 1e6, 1e9];
+  const states = values.map((chips, id) => {
+    view.scoreEvent({ ...hit, discId: id, after: { chips, multMilli: 1000 } });
+    return { id, x: 150 + id * 120, y: 210, face: 0 as const };
+  });
+  view.sync(states);
+  view.update(0.06);
+  const lights = view.root.children.filter(
+    (node): node is THREE.PointLight => node instanceof THREE.PointLight,
+  );
+  const pool = view.root.getObjectByName('Enamel reflected in glass') as THREE.InstancedMesh;
+  expect(lights).toHaveLength(2);
+  expect(pool.count).toBe(3);
+  expect(lights[0]!.position.x).toBe(view.positionOf(2)!.x);
+  expect(lights[1]!.position.x).toBe(view.positionOf(1)!.x);
+  expect(lights[0]!.intensity).toBeGreaterThan(lights[1]!.intensity);
+  view.setHidden(2, true);
+  view.sync(states.map((s) => ({ ...s, resting: s.id === 1 })));
+  view.update(0.06);
+  expect(lights[0]!.position.x).toBe(view.positionOf(0)!.x);
+  expect(pool.count).toBe(1);
+  view.clearScores();
+  expect(pool.visible).toBe(false);
+});
