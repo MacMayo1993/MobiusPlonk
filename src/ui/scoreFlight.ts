@@ -13,7 +13,13 @@ interface Transfer {
   arc: number;
   progress: number;
   half: number;
+  started: boolean;
 }
+
+/** The wake grows from 14 to 68 CSS pixels over a flight (tactile.css sizes it at 68). */
+const WAKE_MIN = 14;
+const WAKE_GROWTH = 54;
+const WAKE_MAX = WAKE_MIN + WAKE_GROWTH;
 
 /** An illustration of settled personal points. The live counter alone owns its number. */
 export function scoreFlight(
@@ -75,29 +81,34 @@ export function scoreFlight(
         arc: 0,
         progress: 0,
         half: 0,
+        started: false,
       });
       document.body.append(node);
     },
     update(dt: number) {
       if (!moving.size) return;
       if (!prefs.popups || prefs.reducedMotion) return clear();
+      // Every layout read comes before the first style write. A read that follows a
+      // write in the same frame makes the browser lay the page out on the spot.
       const viewport = document.documentElement.clientWidth;
       const rect = destination.getBoundingClientRect();
       if (!rect.width || !rect.height) return clear();
       const tx = rect.left + rect.width / 2,
         ty = rect.top + rect.height / 2;
       for (const flight of moving) {
-        const { node, landing } = flight;
         flight.age += dt;
-        if (flight.age <= 0) continue;
-        if (flight.progress === 0) {
-          const start = origin(landing);
-          flight.half = node.offsetWidth / 2;
-          flight.x = start.x;
-          flight.y = start.y;
-          flight.arc =
-            Math.min(58, Math.max(20, Math.abs(ty - start.y) * 0.14)) * (tx > start.x ? 1 : -1);
-        }
+        if (flight.age <= 0 || flight.started) continue;
+        const start = origin(flight.landing);
+        flight.started = true;
+        flight.half = flight.node.offsetWidth / 2;
+        flight.x = start.x;
+        flight.y = start.y;
+        flight.arc =
+          Math.min(58, Math.max(20, Math.abs(ty - start.y) * 0.14)) * (tx > start.x ? 1 : -1);
+      }
+      for (const flight of moving) {
+        if (!flight.started) continue;
+        const { node } = flight;
         const f = Math.min(1, flight.age / 0.45);
         if (f >= 1) {
           node.remove();
@@ -123,7 +134,12 @@ export function scoreFlight(
         node.style.transform =
           'translate3d(' + safeX + 'px,' + y + 'px,0) translate(-50%,-50%) scale(' + size + ')';
         node.style.setProperty('--heading', turn + 'rad');
-        node.style.setProperty('--wake', Math.round(54 * progress) + 'px');
+        // The wake is a fixed-width layer scaled along its length (tactile.css): a
+        // transform the compositor applies, never a new width to lay out and repaint.
+        node.style.setProperty(
+          '--wake',
+          ((WAKE_MIN + WAKE_GROWTH * progress) / WAKE_MAX).toFixed(3),
+        );
       }
     },
   };

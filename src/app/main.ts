@@ -4474,6 +4474,9 @@ function main(): void {
       return;
     }
     if (paused) return;
+    // Score flights measure the HUD and the canvas. Run them before anything this frame
+    // writes to the DOM, while the browser's layout is still clean.
+    deposits.update(dt);
     // The meter waits at the left rail while a banner covers the board.
     if (boardPress && board.classList.contains('is-panning')) boardPress = null;
     if (
@@ -4495,7 +4498,6 @@ function main(): void {
       exhibitGlass.tick(playback.tick());
     }
     paintDrop();
-    deposits.update(dt);
     band.update(guide ? dt * 2 : dt);
     director.update(dt);
     // The level and all cabinet effects use the same smoothed control as physics.

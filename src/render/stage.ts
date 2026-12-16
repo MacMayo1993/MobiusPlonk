@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { Prefs } from './prefs.ts';
 import { backdropFor, fitBackdropCover } from './backdrops.ts';
 import { backdropTexture } from './textures.ts';
+import { createLabelLayer } from './labelLayer.ts';
 
 /**
  * Procedural dark-studio environment for PMREM reflections: deep charcoal walls with crisp HDR
@@ -139,7 +139,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
 
   // Text on the board is DOM positioned over the canvas: crisp at any DPI, readable by
   // assistive technology, and styled with the same CSS as the HUD.
-  const labels = new CSS2DRenderer();
+  const labels = createLabelLayer();
   labels.domElement.className = 'stage-labels';
   container.append(labels.domElement);
 

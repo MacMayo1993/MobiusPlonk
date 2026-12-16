@@ -23,10 +23,13 @@
   position: absolute;
   top: calc(50% - 2px);
   right: 50%;
-  width: calc(14px + var(--wake));
+  /* Full length, scaled from 14px to 68px by scoreFlight.ts. A width change would
+     relayout and repaint the shadow and mask every frame; its own layer only moves. */
+  width: 68px;
   height: 4px;
   transform-origin: right center;
-  transform: rotate(var(--heading));
+  transform: rotate(var(--heading)) scaleX(var(--wake, 0.206));
+  will-change: transform;
   background: linear-gradient(90deg, transparent, var(--trail) 80%, white);
   border-radius: 50%;
   filter: drop-shadow(0 0 3px var(--trail));

@@ -175,28 +175,51 @@
   background: #ffc6a9;
 }
 .meter-zone.is-crit {
-  background:
-    linear-gradient(105deg, transparent 35%, #fffeee 50%, transparent 65%) 100% 0 / 340% 100%
-      no-repeat,
-    linear-gradient(#fffdcd, #ffca45 21%, #ffad11 54%, #e58812 79%, #ffdc6c 96%);
+  isolation: isolate;
+  background: linear-gradient(#fffdcd, #ffca45 21%, #ffad11 54%, #e58812 79%, #ffdc6c 96%);
   box-shadow:
     inset 1px 0 #fff6aa,
     inset -1px 0 #fff6aa,
     0 0 0 1px #9a5411,
     0 0 10px #ffb11dad;
-  animation: meter-glint 2.6s ease-in-out infinite;
 }
-@keyframes meter-glint {
+/*
+ * The sheen slides on its own layer, so the compositor moves it and nothing repaints. As a moving
+ * background it repainted the notch and its glow on every frame while the bar was up. z-index -1
+ * keeps it under the star and gold core, and the 1px inset leaves the notch's lit edges on top, as
+ * they were over the background layer.
+ */
+.meter-sheen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 1px;
+  right: 1px;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* 340% of the whole notch: the container is 2px narrower, so add back 3.4 × 2px. */
+.meter-sheen::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -1px;
+  width: calc(340% + 6.8px);
+  height: 100%;
+  background: linear-gradient(105deg, transparent 35%, #fffeee 50%, transparent 65%);
+  transform: translateX(-70.588%);
+  will-change: transform;
+  animation: meter-sheen 2.6s ease-in-out infinite;
+}
+/* -70.588% of 340% is the old background-position 100%: the band waits just left of the notch. */
+@keyframes meter-sheen {
   0%,
   66% {
-    background-position:
-      100% 0,
-      0 0;
+    transform: translateX(-70.588%);
   }
   100% {
-    background-position:
-      0 0,
-      0 0;
+    transform: translateX(0);
   }
 }
 .meter-zone.is-crit::before,
@@ -686,8 +709,8 @@
 :root:is([data-motion='reduced'], [data-no-flashes]) .meter-impact {
   display: none;
 }
-:root:is([data-motion='reduced'], [data-no-flashes]) .meter-zone {
-  animation: none;
+:root:is([data-motion='reduced'], [data-no-flashes]) .meter-sheen {
+  display: none;
 }
 :root[data-no-flashes] .meter[data-zone='crit'] .meter-marker {
   box-shadow: 0 0 0 1px #fffbd6;
