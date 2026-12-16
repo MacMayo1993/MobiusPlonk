@@ -333,7 +333,10 @@ command. An optional `tilt` field holds the accepted stop and nonzero intervals
 `[startExclusive, endInclusive, force]` until settlement. Pause and page exit flush pending
 inputs. The journal contains no raw sensor readings. `decodeRun` checks the shape
 and every id against the content tables and returns null for anything it cannot continue, so a
-corrupt or outdated save is dropped rather than crashing the game. Schema 2 preserves the Endless depth of five-round winners and their pending workshops. An in-progress Contract continues under the current rules; the recorded
+corrupt or outdated save is dropped rather than crashing the game. Closing prizes are checked
+against the current rules but never drop a run: a prize the current quota no longer grants is
+cleared, and a pending prize peg that is no longer offered goes back to the Workshop as Cancel
+would. Schema 2 preserves the Endless depth of five-round winners and their pending workshops. An in-progress Contract continues under the current rules; the recorded
 `rulesVersion` is for analytics and support. A resumed app shows the state after the last
 committed drop; replaying an unseen drop on resume is still to do.
 

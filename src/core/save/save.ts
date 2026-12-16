@@ -597,16 +597,35 @@ export function decodeRun(text: string): RunState | null {
     (isRecord(packs) && openedOk(packs.relic, isRelic) && openedOk(packs.plonk, isDisc));
   const current = run as unknown as RunState;
   const earned = overkill(current).prizes;
-  const prizesOk = (prizes: unknown) =>
-    prizes === undefined ||
-    (isRecord(prizes) &&
-      Object.entries(prizes).every(
-        ([k, v]) =>
-          Object.hasOwn(earned, k) &&
-          typeof v === 'boolean' &&
-          (!v || earned[k as keyof typeof earned]),
-      ));
-  if (!prizesOk(workshop.prizes)) return null;
+  // Prizes were earned under the rules the run was saved with. A later quota, threshold
+  // or peg-list change must not delete the Contract, so a prize the current rules would
+  // not grant is cleared instead. Only a malformed record makes the save unreadable.
+  const fitPrizes = (holder: Record<string, unknown>): boolean => {
+    const prizes = holder.prizes;
+    if (prizes === undefined) return true;
+    if (!isRecord(prizes)) return false;
+    for (const [k, v] of Object.entries(prizes)) {
+      if (!Object.hasOwn(earned, k) || typeof v !== 'boolean') return false;
+      if (v && !earned[k as keyof typeof earned]) prizes[k] = false;
+    }
+    return true;
+  };
+  if (!fitPrizes(workshop)) return null;
+  // A prize peg the current rules no longer offer goes back to the Workshop, as
+  // Cancel would. The pack stays claimable if it is still earned.
+  const held = workshop.pending;
+  if (
+    isRecord(held) &&
+    held.source === 'prize' &&
+    held.price === 0 &&
+    held.shopIndex === undefined &&
+    held.stamp === undefined &&
+    isPart(held.part) &&
+    (!current.workshop?.prizes?.pack || !prizePegs(current).includes(held.part))
+  ) {
+    workshop.pending = null;
+    run.phase = 'workshop';
+  }
   const pending = workshop.pending;
   const pendingOk =
     pending === null ||
@@ -636,7 +655,7 @@ export function decodeRun(text: string): RunState | null {
     isCount(snapshot.cash) &&
     everyIs(snapshot.placements, placementOk) &&
     everyIs(snapshot.relics, isRelic) &&
-    prizesOk(snapshot.prizes) &&
+    fitPrizes(snapshot) &&
     typeof snapshot.draftTaken === 'boolean' &&
     (snapshot.shopOffers === undefined || everyIs(snapshot.shopOffers, offerOk)) &&
     everyIs(snapshot.shopRelics, isRelic) &&
