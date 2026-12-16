@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
   ALL_RELIC_IDS,
   PART_IDS,
@@ -23,6 +23,7 @@ import { galleryGuide, launchPreview } from './cardGuide.ts';
 import { pegGuide } from './pegGuide.ts';
 import { cardActivity, exhibitResult } from './cardActivity.ts';
 import { liveCards } from './liveCards.ts';
+import { SCORE_INKS } from '../render/scoreTrace.ts';
 
 const pegs = buildPegs(cabinet);
 it('lights Galton only for retained center landings and clears covered cards', () => {
@@ -343,4 +344,34 @@ it('shows earned bonuses instead of setup events and clears frame labels between
   expect([...text.values()].every((t) => !t)).toBe(true);
   const glass = play({ relics: ['glassCannon'], seed: 1 });
   expect(exhibitResult('glassCannon', glass)).toContain('+0.50 mult');
+});
+
+it('lights each credited engraving in its own ink and throttles repeated pulses', () => {
+  const pulse = vi.fn();
+  const live = liveCards(() => {}, pulse);
+  const event = {
+    kind: 'pulse',
+    pulseRelic: 'supernova',
+    tick: 10,
+    discId: 0,
+    sourcePegId: 1,
+    pegId: 2,
+    part: null,
+    strengthMilli: 1000,
+    after: { chips: 20, multMilli: 2000 },
+    cash: 0,
+    ops: [{ kind: 'mulMult', factorMilli: 2000 }],
+    credits: [
+      { index: 0, relic: 'frontispiece', slot: 0, read: -1, op: { kind: 'addChips', chips: 5 } },
+    ],
+  } as const;
+  live.event(event, 6);
+  live.event({ ...event, tick: 11 }, 6);
+  expect(pulse.mock.calls).toEqual([
+    ['supernova', undefined, SCORE_INKS.factor],
+    ['frontispiece', -1, SCORE_INKS.chips],
+  ]);
+  live.clear();
+  live.event(event, 6);
+  expect(pulse).toHaveBeenCalledTimes(4);
 });

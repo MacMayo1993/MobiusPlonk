@@ -28,6 +28,7 @@ import { showRelicPreview, showTestDrop } from '../ui/relicPreview.ts';
 import { specialFinish } from '../render/finishes.ts';
 import {
   AIM,
+  MAX_TILT,
   itemRarity,
   RARITY_LABEL,
   createRng,
@@ -571,24 +572,6 @@ function main(): void {
   );
   const band = createMobiusBand(cabinet, frame, makeDisc);
   const particles = createParticles();
-  const discs = createDiscsView(
-    frame,
-    makeDisc,
-    frame.len(drawnDiscRadius(cabinet)),
-    prefs,
-    particles,
-  );
-  const popups = createPopups(prefs);
-  const motes = createMotes(prefs);
-  const histories = new Map<number, Journey>();
-  let print: PrintRecord | null = null;
-  const playback = createPlayback(discs, cabinet, band.isRiding);
-  function clearLanded() {
-    playback.clearResting();
-    histories.clear();
-    deposits.clear();
-  }
-  const flights = createFlights(discs, cabinet);
   const board = document.getElementById('board')!;
   board.dataset.cabinet = cabinet.id;
   const launchLeft = frame.toWorld(meterX(cabinet, 0), cabinet.launchY, DISC_Z);
@@ -678,6 +661,25 @@ function main(): void {
     fitHeight: frame.worldHeight + 0.4,
     prefs,
   });
+  const discs = createDiscsView(
+    frame,
+    makeDisc,
+    frame.len(drawnDiscRadius(cabinet)),
+    prefs,
+    particles,
+    stage.seam,
+  );
+  const popups = createPopups(prefs);
+  const motes = createMotes(prefs);
+  const histories = new Map<number, Journey>();
+  let print: PrintRecord | null = null;
+  const playback = createPlayback(discs, cabinet, band.isRiding);
+  function clearLanded() {
+    playback.clearResting();
+    histories.clear();
+    deposits.clear();
+  }
+  const flights = createFlights(discs, cabinet);
   const houseMarks = createHouseMarks(cabinet, pegs, frame);
   stage.scene.add(
     houseMarks.root,
@@ -3235,7 +3237,6 @@ function main(): void {
     nextMintHitLabel = 0;
     landingAt.clear();
     director.reset();
-    director.setCalm(false);
     mintView.reset();
   }
 
@@ -3393,6 +3394,8 @@ function main(): void {
     announcer.clear();
     menu.hide();
     mode = 'game';
+    // Resuming directly from the title or a cabinet reload bypasses the Mint.
+    director.setCalm(false);
     lastDrop = undefined;
     shown = run;
     tally = run.phase === 'aiming' ? START_TALLY : null;
@@ -4440,8 +4443,8 @@ function main(): void {
 
   // Frame loop
   stage.onFrame((dt) => {
-    motes.update(dt);
     if (tutDemo) {
+      motes.update(dt);
       const { player, scene, amount } = tutDemo;
       if (!scene || tutDemo.paused || document.hidden) return;
       if (tutDemo.loopWait > 0) {
@@ -4485,8 +4488,11 @@ function main(): void {
     paintDrop();
     band.update(guide ? dt * 2 : dt);
     director.update(dt);
-    discs.update(dt);
-    view.update(dt);
+    // The level and all cabinet effects use the same smoothed control as physics.
+    const pull = steeringLive ? force / MAX_TILT : 0;
+    motes.update(dt, pull);
+    discs.update(dt, pull);
+    view.update(dt, pull);
     vitrine.update(dt);
     // Sparks slow down with the board, but never freeze.
     particles.update(dt * Math.max(0.25, scale));

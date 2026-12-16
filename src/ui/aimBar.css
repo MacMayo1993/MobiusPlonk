@@ -702,10 +702,16 @@
   pointer-events: none;
   z-index: 5;
   width: 64%;
-  height: 5px;
-  bottom: -3px;
+  --pull: 0;
+  height: 6px;
+  bottom: -4px;
   border-radius: 8px;
-  background: linear-gradient(90deg, #199fc1, #081b34 41%, #081b34 59%, #199fc1);
+  background:
+    linear-gradient(#ffffff70, transparent 45%, #0003),
+    radial-gradient(ellipse 24% 170% at calc(50% + 48% * var(--pull)) 50%, #78fbffae, transparent),
+    repeating-linear-gradient(90deg, #dafdff60 0 1px, transparent 1px 10%) center bottom / 100% 42%
+      no-repeat,
+    linear-gradient(90deg, #16607c, #081b34 42%, #081b34 58%, #16607c);
   box-shadow:
     0 0 0 1px #311c13,
     0 0 0 2px #f4cd84;
@@ -725,12 +731,18 @@
 .balance-bead {
   position: absolute;
   top: 50%;
-  left: calc(50% + 49% * var(--pull));
+  left: calc(50% + 47% * var(--pull));
   transform: translate(-50%, -50%);
-  width: 11px;
+  width: 13px;
   height: 8px;
   border-radius: 8px;
-  background: radial-gradient(ellipse at 45% 28%, white 12%, #8cfff9 32%, #05a6ce 71%);
+  background: radial-gradient(
+    ellipse at calc(41% - 12% * var(--pull)) 27%,
+    #fff 0 12%,
+    #abfff8 27%,
+    #0ec7dd 62%,
+    #05698a
+  );
   box-shadow:
     0 0 0 1px #002d44,
     0 0 7px 2px #5bf9ff;

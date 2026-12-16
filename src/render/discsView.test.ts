@@ -14,12 +14,12 @@ import { createPlayback } from './playback.ts';
 
 vi.mock('./textures.ts', () => ({ glowTexture: () => new THREE.Texture() }));
 
-function scoreReplay(drop: DropResult, launch = 0) {
+function scoreReplay(drop: DropResult, launch = 0, reducedMotion = true) {
   const frame = cabinetFrame(STARTER_CABINET);
   const view = createDiscsView(frame, () => new THREE.Group(), 0.2, {
-    reducedMotion: true,
+    reducedMotion,
     popups: true,
-    flashes: false,
+    flashes: !reducedMotion,
   });
   // Only the score tab needs DOM nodes in this headless view.
   class NodeStub {
@@ -104,7 +104,7 @@ it('keeps a genuine five-digit red factor separate from both point totals', () =
     dropAfter: { chips: 223_716 },
   });
   expect(at(595)).toEqual(['red', '182,756 pts', '8×22,844.5']);
-  expect(tag.element.dataset.tier).toBe('5');
+  expect(tag.element.dataset.tier).toBe('3');
 });
 
 it('crowns only the Kingmaker recipient at settlement and clears it on reset or expiry', () => {
@@ -265,4 +265,44 @@ it('batches landed dies by finish and reuses steady stacks while another chip fl
   view.sync([{ ...stack[0]!, resting: false }]);
   expect(visible(plain)).toBe(1);
   expect(batches()).toHaveLength(0);
+});
+
+it('bends the double helix behind its chip, resumes it after a rail cut and cools on a loss', () => {
+  const drop = simulateDrop({ cabinet: STARTER_CABINET, seed: 1, x: 405, placements: new Map() });
+  const hit = drop.ledger.find((e) => e.kind === 'contact')!;
+  const { view, tag } = scoreReplay(drop, 0, false);
+  const score = (chips: number, multMilli = 1000) =>
+    view.scoreEvent({ ...hit, after: { chips, multMilli } });
+  const move = (x: number, y: number, pull = 0) => {
+    view.sync([{ id: 0, x, y, face: 0 }]);
+    view.update(1 / 60, pull);
+  };
+  score(999_999_999);
+  expect(tag.element.dataset.tier).toBe('6');
+  expect(tag.element.children[0]!.textContent).toBe('999M pts');
+  move(160, 100);
+  move(160, 113, 1);
+  const { geometry } = view.root.getObjectByName('PLONK trail') as THREE.Mesh;
+  expect(geometry.drawRange.start).toBeGreaterThan(0);
+  expect(geometry.drawRange.count).toBeGreaterThan(0);
+  const positions = geometry.getAttribute('position');
+  const centerX = (row: number) =>
+    [0, 1, 2, 3].reduce((n, k) => n + positions.getX(row * 4 + k), 0) / 4;
+  expect(centerX(0)).toBeCloseTo(view.positionOf(0)!.x, 5);
+  expect(centerX(1)).toBeGreaterThan(centerX(0));
+  move(160, 126, -1);
+  expect(centerX(1)).toBeLessThan(centerX(0));
+  score(100_000_000, 10_000_000);
+  expect(tag.element.dataset.tier).toBe('9');
+  expect(tag.element.children[0]!.textContent).toBe('1T pts');
+  move(460, 130);
+  expect(geometry.drawRange.count).toBe(0);
+  move(460, 143);
+  expect(geometry.drawRange.count).toBeGreaterThan(0);
+  view.scoreEvent({ ...hit, global: true, after: { chips: 1, multMilli: 1000 } });
+  expect(tag.element.dataset.tier).toBe('9');
+  score(9_999_999);
+  move(460, 156);
+  expect(geometry.drawRange.start).toBe(0);
+  expect(tag.element.dataset.tier).toBe('4');
 });

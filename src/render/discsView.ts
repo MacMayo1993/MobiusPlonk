@@ -6,6 +6,7 @@ import { type DiscId, type RelicId, type Cabinet, type Face } from '../core/inde
 import { createRelicTrim } from './relicTrim.ts';
 import { mintFaceCanvas } from './mintCoinArt.ts';
 import { createPlonkLight, lightTier, rimHeat } from './fx/plonkLight.ts';
+import type { createSeamLens } from './fx/seamLens.ts';
 import type { Particles } from './fx/particles.ts';
 import { createLandedChips } from './landedChips.ts';
 import type { ChipFinish } from './finishes.ts';
@@ -326,16 +327,24 @@ export interface DiscsView {
   positionOf(id: number): THREE.Vector3 | null;
   /** Unhide everything and clear trails. */
   reset(): void;
-  update(dt: number): void;
+  update(dt: number, pull?: number): void;
   /** Draw every chip this many times its usual size (Heavy Coin widens the PLONKS). */
   setScale(scale: number): void;
 }
 
 const TRAIL_POINTS = 24;
+const SINGLE_INDICES = (TRAIL_POINTS - 1) * 6;
 /** The soft shadow a chip throws on the glass. */
 const SHADOW = new THREE.Color(0x050506);
 const scoreDigits = new Intl.NumberFormat('en-US');
-const scoreFigure = (n: number) => (n < 1_000_000 ? scoreDigits.format(n) : formatBoardTotal(n));
+// Keep the mobile HUD's M/B/T units without rounding up into a tier the chip hasn't earned.
+const compact = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumSignificantDigits: 3,
+  roundingMode: 'trunc',
+});
+const scoreFigure = (n: number) =>
+  n < 1e6 ? scoreDigits.format(n) : n < 1e15 ? compact.format(n) : formatBoardTotal(n);
 /** A frame-to-frame jump longer than this is a cut (seam crossing), not motion. */
 const CUT = 1;
 
@@ -349,13 +358,13 @@ function createTrail(material: THREE.Material): Trail {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
     'position',
-    new THREE.BufferAttribute(new Float32Array(TRAIL_POINTS * 2 * 3), 3).setUsage(
+    new THREE.BufferAttribute(new Float32Array(TRAIL_POINTS * 4 * 3), 3).setUsage(
       THREE.DynamicDrawUsage,
     ),
   );
   geometry.setAttribute(
     'color',
-    new THREE.BufferAttribute(new Float32Array(TRAIL_POINTS * 2 * 4), 4).setUsage(
+    new THREE.BufferAttribute(new Float32Array(TRAIL_POINTS * 4 * 4), 4).setUsage(
       THREE.DynamicDrawUsage,
     ),
   );
@@ -363,6 +372,13 @@ function createTrail(material: THREE.Material): Trail {
   for (let i = 0; i < TRAIL_POINTS - 1; i++) {
     const a = i * 2;
     index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  // Two strips share the same buffer and draw call when the helix is active.
+  for (let i = 0; i < TRAIL_POINTS - 1; i++) {
+    for (let j = 0; j < 2; j++) {
+      const a = i * 4 + j * 2;
+      index.push(a, a + 1, a + 4, a + 1, a + 5, a + 4);
+    }
   }
   geometry.setIndex(index);
   const mesh = new THREE.Mesh(geometry, material);
@@ -375,7 +391,15 @@ function createTrail(material: THREE.Material): Trail {
 const braidBlue = new THREE.Color(0x4e9eff);
 const braidRed = new THREE.Color(0xf36c50);
 
-function drawTrail(trail: Trail, width: number, reach = Infinity, braidPhase?: number): void {
+function drawTrail(
+  trail: Trail,
+  width: number,
+  reach = Infinity,
+  braidPhase?: number,
+  pull = 0,
+  helix = false,
+  phase = 0,
+): void {
   const position = trail.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
   const colour = trail.mesh.geometry.getAttribute('color') as THREE.BufferAttribute;
   const { points } = trail;
@@ -398,17 +422,41 @@ function drawTrail(trail: Trail, width: number, reach = Infinity, braidPhase?: n
       braidPhase === undefined ? Math.max(0, 1 - travelled / reach) : 1 - i / TRAIL_POINTS;
     nx = (nx / length) * width * fade;
     ny = (ny / length) * width * fade;
-    position.setXYZ(i * 2, x + nx, y + ny, p.z);
-    position.setXYZ(i * 2 + 1, x - nx, y - ny, p.z);
+    // Deflect only the fading wake. The head and every physics sample stay put.
+    const bent = x + pull * width * 1.7 * (1 - fade) ** 2;
     const alpha = 0.94 * fade;
-    if (braidPhase !== undefined) {
+    if (helix) {
+      const twist = phase - (1 - fade) * 9.4;
+      const wave = Math.cos(twist) * 1.05;
+      const depth = Math.sin(twist);
+      for (let k = 0; k < 2; k++) {
+        const side = k ? -1 : 1;
+        const center = wave * side;
+        const half = 0.3 + 0.08 * depth * side;
+        const ink = k ? 1 : 0.22;
+        const v = 4 * i + 2 * k;
+        position.setXYZ(v, bent + nx * (center + half), y + ny * (center + half), p.z);
+        position.setXYZ(v + 1, bent + nx * (center - half), y + ny * (center - half), p.z);
+        const { r, g, b } = trail.colour;
+        for (let j = v; j <= v + 1; j++)
+          colour.setXYZW(
+            j,
+            r * ink + 1 - ink,
+            g * ink + 0.84 * (1 - ink),
+            b * ink + 0.54 * (1 - ink),
+            alpha * (0.79 + 0.21 * depth * side),
+          );
+      }
+    } else if (braidPhase !== undefined) {
       // Two coloured edges twist across each other as the survivor moves.
       const twist = Math.cos(braidPhase - i * 0.42);
-      position.setXYZ(i * 2, p.x + nx * twist, p.y + ny * twist, p.z);
-      position.setXYZ(i * 2 + 1, p.x - nx * twist, p.y - ny * twist, p.z);
+      position.setXYZ(i * 2, bent + nx * twist, y + ny * twist, p.z);
+      position.setXYZ(i * 2 + 1, bent - nx * twist, y - ny * twist, p.z);
       colour.setXYZW(i * 2, braidBlue.r, braidBlue.g, braidBlue.b, fade);
       colour.setXYZW(i * 2 + 1, braidRed.r, braidRed.g, braidRed.b, fade);
     } else {
+      position.setXYZ(i * 2, bent + nx, y + ny, p.z);
+      position.setXYZ(i * 2 + 1, bent - nx, y - ny, p.z);
       const { r, g, b } = trail.colour;
       colour.setXYZW(i * 2, r, g, b, alpha);
       colour.setXYZW(i * 2 + 1, r, g, b, alpha);
@@ -418,7 +466,10 @@ function drawTrail(trail: Trail, width: number, reach = Infinity, braidPhase?: n
       break;
     }
   }
-  trail.mesh.geometry.setDrawRange(0, Math.max(0, drawn - 1) * 6);
+  trail.mesh.geometry.setDrawRange(
+    helix ? SINGLE_INDICES : 0,
+    Math.max(0, drawn - 1) * (helix ? 12 : 6),
+  );
   position.needsUpdate = true;
   colour.needsUpdate = true;
 }
@@ -487,11 +538,13 @@ export function createDiscsView(
   radius: number,
   prefs: Prefs,
   particles?: Pick<Particles, 'burst'>,
+  lens?: Pick<ReturnType<typeof createSeamLens>, 'beginPower' | 'addPower'>,
 ): DiscsView {
   const root = new THREE.Group();
   root.name = 'discs';
   const pool = new Map<number, Entry>();
   const light = createPlonkLight(prefs);
+  let helixPhase = 0;
   const crown = createCrown();
   let winner: number | undefined;
   let crownAge = 0;
@@ -526,6 +579,7 @@ export function createDiscsView(
     crown.visible = false;
     for (const tag of tags.values()) tag.object.removeFromParent();
     tags.clear();
+    lens?.beginPower();
     light.begin(0);
     light.flush();
   }
@@ -835,8 +889,10 @@ export function createDiscsView(
         slot.light.intensity = 0;
       }
     },
-    update(dt) {
+    update(dt, pull = 0) {
       const active: Entry[] = [];
+      lens?.beginPower();
+      helixPhase = (helixPhase + dt * 6) % (Math.PI * 2);
       light.begin(dt);
       if (winner !== undefined) {
         const chip = pool.get(winner);
@@ -873,7 +929,8 @@ export function createDiscsView(
             const edge = frame.worldWidth / 2;
             const shift = THREE.MathUtils.smoothstep(Math.abs(x), edge - 4 * radius, edge);
             object.center.x = 0.5 + 0.5 * Math.sign(x) * shift;
-            const clearance = above && id === winner ? 2.65 : 1.7;
+            const halo = tag.tier >= 6 ? 2.58 : tag.tier >= 4 ? 2.16 : 1.7;
+            const clearance = above && id === winner ? 2.65 : halo;
             object.position.y += (above ? 1 : -1) * radius * chipScale * clearance;
             object.position.z += 0.18;
             const tint = entry.resting
@@ -901,6 +958,7 @@ export function createDiscsView(
         if (!entry.resting && !entry.hidden) {
           active.push(entry);
           if (tag) {
+            lens?.addPower(entry.object.position, radius * chipScale, tag.tier);
             light.add(entry.object, radius * chipScale, tint, tag.tier, tag.fusion, tag.heat);
             tag.fusion = Math.max(0, tag.fusion - dt / 0.4);
           }
@@ -917,13 +975,13 @@ export function createDiscsView(
         const r = radius * chipScale;
         const tier = tag?.tier ?? 0;
         // Deposit a fleck on the previous sample, never across a rail cut.
-        if (particles && tag && tier >= 2 && head && distance > 0.0001) {
+        if (particles && prefs.flashes && tag && tier >= 2 && head && distance > 0.0001) {
           tag.sparkWait -= dt;
           if (tag.sparkWait <= 0) {
             tag.sparkWait = 0.05;
             particles.burst({
               at: head,
-              colour: tier >= 3 ? 0xffda75 : 0xfff4c7,
+              colour: tier >= 4 ? tint : 0xfff4c7,
               count: 1,
               speed: 0.45,
               life: 0.26,
@@ -932,13 +990,20 @@ export function createDiscsView(
           }
         }
         const charged = tier >= 3;
+        const helix = tier >= 5 && !entry.braided;
         const reach = Math.min(
-          (charged ? 4 : 3) * r,
-          (distance * (charged ? 0.13 : 0.09)) / Math.max(dt, 0.001),
+          (helix ? 7 : charged ? 4 : 3) * r,
+          (distance * (helix ? 0.27 : charged ? 0.13 : 0.09)) / Math.max(dt, 0.001),
         );
         if (!head || distance > 0.0001) {
-          const point = points.length >= TRAIL_POINTS ? points.pop()! : new THREE.Vector3();
-          points.unshift(point.copy(entry.last).setZ(0.006));
+          // Keep the two strands resolved even at 4× playback.
+          const steps = helix && head ? Math.min(12, Math.ceil(distance / (0.48 * r))) : 1;
+          for (let i = 1; i <= steps; i++) {
+            const point = points.length >= TRAIL_POINTS ? points.pop()! : new THREE.Vector3();
+            if (head && i < steps) point.lerpVectors(head, entry.last, i / steps);
+            else point.copy(entry.last);
+            points.unshift(point.setZ(0.006));
+          }
           if (entry.braided) entry.braidPhase += 0.42;
         } else if (points.length > 1) {
           // Standing still: let the tail catch up.
@@ -950,6 +1015,9 @@ export function createDiscsView(
           r * (entry.braided ? 0.92 : charged ? 0.84 : 0.68),
           Math.max(0.0001, reach),
           entry.braided ? entry.braidPhase : undefined,
+          pull,
+          helix,
+          helixPhase,
         );
       }
 
