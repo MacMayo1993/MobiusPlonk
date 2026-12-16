@@ -12,6 +12,8 @@ import {
   roundInfo,
   SAVANT_IDS,
   sealsForRound,
+  PARTS,
+  PART_IDS,
   type Command,
   type RunState,
 } from '../index.ts';
@@ -87,10 +89,14 @@ describe('Closing rewards', () => {
     expect(placed.workshop?.draftTaken).toBe(false);
     expect(step(placed, pick).rejected).toBeTruthy();
     expect(act(placed, { type: 'undo' }).workshop?.prizes?.pack).toBe(true);
+    // A peg that is not on today's prize list goes back to the Workshop, never onto the board.
     const pending = act(run, pick);
     const bad = JSON.parse(encodeRun(pending));
     bad.run.workshop.pending.part = 'mint';
-    expect(decodeRun(JSON.stringify(bad))).toBeNull();
+    const returned = decodeRun(JSON.stringify(bad))!;
+    expect(returned.phase).toBe('workshop');
+    expect(returned.workshop?.pending).toBeNull();
+    expect(returned.workshop?.prizes?.pack).toBe(true);
   });
   it('charges only subsequent upgrades, permits one Savant and restores both prizes on undo', () => {
     const run = shop();
@@ -109,6 +115,72 @@ describe('Closing rewards', () => {
     );
     const bad = JSON.parse(encodeRun(first));
     bad.run.roundScore = 2000;
-    expect(decodeRun(JSON.stringify(bad))).toBeNull();
+    const cleared = decodeRun(JSON.stringify(bad))!;
+    expect(cleared.workshop?.prizes).toEqual({ upgrade: false, pack: false, savant: false });
+    expect(cleared.relics).toEqual(first.relics);
+  });
+});
+
+// A balance change can lower what a saved score earns. The Contract must survive it.
+describe('Saved prizes under changed rules', () => {
+  const lowered = (run: RunState, roundScore = 2000) => {
+    const file = JSON.parse(encodeRun(run));
+    file.run.roundScore = roundScore;
+    return decodeRun(JSON.stringify(file));
+  };
+
+  it('clears prizes the current quota no longer grants, in the run and every undo step', () => {
+    const run = act(shop(), { type: 'reroll' }, { type: 'claimSavant', relic: SAVANT_IDS[0]! });
+    expect(run.workshop?.undo.some((s) => s.prizes?.pack)).toBe(true);
+    const quota = stageQuota(roundInfo(1, run.seed).quota, 1, 3, run.extraSockets);
+    // Earned at 1000×, kept at exactly 1000× and cleared one point below it.
+    expect(lowered(run, quota * 1000)?.workshop?.prizes?.pack).toBe(true);
+    const decoded = lowered(run, quota * 1000 - 1)!;
+    expect(decoded).not.toBeNull();
+    expect(decoded.workshop?.prizes).toEqual({ upgrade: true, pack: false, savant: false });
+    for (const s of decoded.workshop!.undo) expect(s.prizes?.pack ?? false).toBe(false);
+    expect(decoded.cash).toBe(run.cash);
+    expect(decoded.relics).toEqual(run.relics);
+    expect(step(decoded, { type: 'pickPrize', part: prizePegs(run)[0]! }).rejected).toBeTruthy();
+    expect(step(decoded, { type: 'undo' }).state.workshop?.prizes?.pack).toBe(false);
+  });
+
+  it('returns a pending prize peg to the Workshop when the pack is no longer earned', () => {
+    const pick = { type: 'pickPrize' as const, part: prizePegs(shop())[0]! };
+    const placing = act(shop(), pick);
+    expect(placing.phase).toBe('placing');
+    const decoded = lowered(placing)!;
+    expect(decoded.phase).toBe('workshop');
+    expect(decoded.workshop?.pending).toBeNull();
+    expect(decoded.workshop?.prizes?.pack).toBe(false);
+    expect(decodeRun(encodeRun(decoded))).toEqual(decoded);
+  });
+
+  it('lets the player pick again when a saved prize peg left the list', () => {
+    const run = shop();
+    const options = prizePegs(run);
+    const other = PART_IDS.find((id) => PARTS[id].rarity === 'rare' && !options.includes(id))!;
+    const file = JSON.parse(encodeRun(act(run, { type: 'pickPrize', part: options[0]! })));
+    file.run.workshop.pending.part = other;
+    const decoded = decodeRun(JSON.stringify(file))!;
+    expect(decoded.phase).toBe('workshop');
+    expect(decoded.workshop?.prizes?.pack).toBe(true);
+    act(decoded, { type: 'pickPrize', part: options[1]! }, { type: 'place', pegId: 0 });
+  });
+
+  it('still rejects prize records that are malformed rather than out of date', () => {
+    type Shop = { prizes: unknown; pending: Record<string, unknown> };
+    const placing = act(shop(), { type: 'pickPrize', part: prizePegs(shop())[0]! });
+    const corrupt = (edit: (workshop: Shop) => void) => {
+      const file = JSON.parse(encodeRun(placing)) as { run: { workshop: Shop } };
+      edit(file.run.workshop);
+      return decodeRun(JSON.stringify(file));
+    };
+    const prizes = (w: Shop) => w.prizes as Record<string, unknown>;
+    expect(corrupt((w) => (prizes(w).pack = 'yes'))).toBeNull();
+    expect(corrupt((w) => (prizes(w).jackpot = true))).toBeNull();
+    expect(corrupt((w) => (w.prizes = [true]))).toBeNull();
+    expect(corrupt((w) => (w.pending.price = 'free'))).toBeNull();
+    expect(corrupt((w) => (w.pending.part = 'notAPeg'))).toBeNull();
   });
 });

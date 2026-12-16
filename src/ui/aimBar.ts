@@ -66,6 +66,11 @@ export function critLabel(ledger: readonly LedgerEvent[]): string {
   return `Crit · ${count} PLONKS`;
 }
 
+/** Set an inline style only when its text changes. Reading inline styles never forces layout. */
+function put(node: ElementCSSInlineStyle, prop: string, value: string): void {
+  if (node.style.getPropertyValue(prop) !== value) node.style.setProperty(prop, value);
+}
+
 /** The marker uses the same thousandths as the crit/void zones, even when the
  * perspective projection is asymmetric. The light joins it to the actual lane. */
 export function guideLayout(guide: AimGuide, origin: number, midY: number, width: number) {
@@ -198,7 +203,7 @@ export function mountAimBar(
   lane.append(top, bottom);
   run.append(lead, lane, marker);
   function beam(node: HTMLElement, x: number, y: number, dx: number, height: number) {
-    node.style.height = height + 'px';
+    put(node, 'height', height + 'px');
     // Horizontal shear keeps each end flush, including the join below the HUD.
     node.style.transform = `matrix(1,0,${height ? dx / height : 0},1,${x},${y})`;
   }
@@ -341,9 +346,13 @@ export function mountAimBar(
       meter.dataset.fired = stop.zone ?? (model?.redLaunch ? 'up' : 'drop');
     },
     positionGuide(guide) {
+      // Runs every frame while aiming, and the camera's idle sway moves the projected
+      // launch line by sub-pixel amounts each frame. Layout-affecting values are whole
+      // pixels and written only when they change: a new `--launch-*` value restyles the
+      // meter's whole subtree and turns the rect read below into a forced layout.
       const parentRect = element.getBoundingClientRect();
-      meter.style.setProperty('--launch-width', Math.max(120, guide.right - guide.left) + 'px');
-      meter.style.setProperty('--launch-left', guide.left - parentRect.left + 'px');
+      put(meter, '--launch-width', Math.round(Math.max(120, guide.right - guide.left)) + 'px');
+      put(meter, '--launch-left', Math.round(guide.left - parentRect.left) + 'px');
       const rect = meter.getBoundingClientRect();
       const g = guideLayout(
         guide,
@@ -353,8 +362,8 @@ export function mountAimBar(
       );
       zoneLeft = g.zoneLeft;
       zoneWidth = g.zoneWidth;
-      zones.style.left = zoneLeft + 'px';
-      zones.style.width = zoneWidth + 'px';
+      put(zones, 'left', Math.round(zoneLeft) + 'px');
+      put(zones, 'width', Math.round(zoneWidth) + 'px');
       const position = `translateX(${g.markerX}px)`;
       run.style.transform = position;
       light.style.transform = position;
@@ -365,10 +374,16 @@ export function mountAimBar(
         previousAt = guide.at;
         wake.style.transform = position + (returning ? ' scaleX(-1)' : '');
         // About 80 CSS pixels around a 26px chip. Subtract the offset when panning.
-        inlay.style.transform = `rotate(${((g.markerX - g.zoneLeft) * 360) / 80}deg)`;
+        // Roll the dashes along the ring (144 path units per turn, one dash every 18):
+        // a transform on an SVG shape relayouts the document each frame, a dash offset
+        // only repaints the marker.
+        const roll = (((-(g.markerX - g.zoneLeft) * 144) / 80) % 18) + 18;
+        put(inlay, 'stroke-dashoffset', roll.toFixed(2));
       }
-      beam(lead, 0, 0, g.offset, g.lead);
-      beam(lane, g.offset, g.lead, g.end - g.offset, g.length - g.lead);
+      // Whole-pixel heights; the shear still lands each end exactly on its target.
+      const leadHeight = Math.round(g.lead);
+      beam(lead, 0, 0, g.offset, leadHeight);
+      beam(lane, g.offset, leadHeight, g.end - g.offset, Math.round(g.length) - leadHeight);
     },
     setZone(next) {
       if (next === zone) return;
