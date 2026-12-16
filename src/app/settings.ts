@@ -1,10 +1,12 @@
 import { readJson, writeText } from '../platform/storage.ts';
 
+export type SteeringMode = 'off' | 'touch' | 'tilt';
 export type MotionSetting = 'system' | 'full' | 'reduced';
 
 export const DROP_SPEEDS = [1, 2, 4];
 
 export interface Settings {
+  readonly steering: SteeringMode;
   /** Playback speed for run drops. */
   readonly speed: number;
   readonly motion: MotionSetting;
@@ -18,6 +20,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  steering: 'off',
   speed: 1,
   motion: 'system',
   flashes: true,
@@ -36,6 +39,7 @@ export function loadSettings(): Settings {
     : 'system';
   return {
     ...loaded,
+    steering: loaded.steering === 'tilt' || loaded.steering === 'touch' ? loaded.steering : 'off',
     motion,
     speed: DROP_SPEEDS.includes(loaded.speed) ? loaded.speed : DEFAULT_SETTINGS.speed,
     volume: Math.min(1, Math.max(0, loaded.volume)),

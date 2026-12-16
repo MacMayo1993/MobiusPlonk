@@ -4,6 +4,7 @@ import {
   RESOLUTION,
   type Cabinet,
   type DropResult,
+  type DropFrame,
   type LedgerEvent,
   type Side,
   type Face,
@@ -36,7 +37,7 @@ export interface RailTouch {
 /** A loop release can occur at a gate or on a crossing. Only the subsequent
  * same-face bounces snap the chip to the rail inset and turn it back inwards.
  * Read those samples once so fast playback cannot jump over a contact. */
-export function railRebounds(drop: DropResult, cabinet: Cabinet): RailTouch[] {
+export function railRebounds(drop: DropFrame, cabinet: Cabinet, after = -1): RailTouch[] {
   const touches: RailTouch[] = [];
   const left = Math.fround(cabinet.railLeft + PHYSICS.seamInset);
   const right = Math.fround(cabinet.railRight - PHYSICS.seamInset);
@@ -45,7 +46,7 @@ export function railRebounds(drop: DropResult, cabinet: Cabinet): RailTouch[] {
     const track = drop.tracks.find((t) => t.discId === event.discId);
     if (!track) continue;
     const { xs, ys, startTick } = track;
-    for (let i = event.tick - startTick + 1; i < xs.length; i++) {
+    for (let i = Math.max(event.tick, after) - startTick + 1; i < xs.length; i++) {
       const x = xs[i]!;
       if (x !== left && x !== right) continue;
       // Ignore a cut to the opposite side, for instance a Wormhole exit.
@@ -70,6 +71,11 @@ export interface PlaybackHandlers {
   onFinish(result: DropResult): void;
 }
 
+export interface LivePlayback {
+  readonly frame: DropFrame;
+  advance(tick: number): DropResult | undefined;
+}
+
 export interface Playback {
   tick(): number;
   /** Restore the saved playhead after the Field Guide returns the cabinet. */
@@ -79,8 +85,13 @@ export interface Playback {
    * Play a drop; `finish` dresses every disc in it (a negadisc). `leadUnits` lets top-launched
    * PLONKS fall that far (cabinet units) from the drop track before tick 0.
    */
-  start(result: DropResult, handlers: PlaybackHandlers, finish?: number, leadUnits?: number): void;
-  /** Jump to the settled result: the outcome is already decided (GDD §3). */
+  start(
+    result: DropResult | LivePlayback,
+    handlers: PlaybackHandlers,
+    finish?: number,
+    leadUnits?: number,
+  ): void;
+  /** Finish immediately. For a live drop the remaining ticks run with neutral steering. */
   skip(): void;
   /** Sweep the chips this round's earlier drops left resting, and restart the id counter. */
   clearResting(): void;
@@ -95,7 +106,7 @@ export interface Playback {
 }
 
 /**
- * Plays a finished drop back. The playhead is in simulation ticks and advances with frame time
+ * Plays a recorded or live drop. The playhead is in simulation ticks and advances with frame time
  * (slowed by the director during a band ride) × speed; this is the only place presentation
  * time meets simulation time.
  */
@@ -104,7 +115,10 @@ export function createPlayback(
   cabinet: Cabinet,
   isRiding: () => boolean = () => false,
 ): Playback {
-  let result: DropResult | null = null;
+  let result: DropFrame | null = null;
+  let settled: DropResult | undefined;
+  let live: LivePlayback | undefined;
+  let finish: number | undefined;
   let handlers: PlaybackHandlers | null = null;
   let playhead = 0;
   let nextEvent = 0;
@@ -139,8 +153,39 @@ export function createPlayback(
     return false;
   };
 
+  const updateFinish = (): void => {
+    finishTick = settled?.ticks ?? Infinity;
+    if (handlers?.waitForLanding && settled) {
+      for (const { landing } of tracks) {
+        if (landing) finishTick = Math.max(finishTick, landing.tick + landing.xs.length - 1);
+      }
+    }
+  };
+
+  const advance = (until: number): void => {
+    if (!live || !result || until <= result.ticks) return;
+    const previousTick = result.ticks;
+    settled = live.advance(until);
+    result = settled ?? live.frame;
+    tracks = prepareTracks(cabinet, result, finish, base, tracks);
+    if (handlers?.onRebound) rebounds.push(...railRebounds(result, cabinet, previousTick));
+    if (!settled) return;
+    live = undefined;
+    updateFinish();
+    if (handlers?.onBank && Number.isFinite(until)) {
+      // An early catcher can still be affected by later operations. Bank the final
+      // amount once, even if its last event has already played.
+      deposits = landingCues(settled);
+      for (let i = 0; i < nextEvent; i++) {
+        const deposit = deposits.get(settled.ledger[i]!);
+        if (deposit) handlers.onBank(deposit);
+      }
+    }
+  };
+
   const end = (snap = false): void => {
-    if (!result) return;
+    if (snap) advance(Infinity);
+    if (!settled) return;
     emitUntil(Infinity);
     if (snap) {
       for (const chip of resting) chip.age = Infinity;
@@ -155,7 +200,8 @@ export function createPlayback(
     tracks = [];
     rebounds = [];
     draw(Infinity);
-    const done = result;
+    const done = settled;
+    settled = undefined;
     const h = handlers;
     result = null;
     handlers = null;
@@ -175,19 +221,18 @@ export function createPlayback(
     tick: () => playhead,
     redraw: () => draw(),
     trackOf: (id) => tracks.find((t) => t.id === id)?.track,
-    start(next, nextHandlers, nextFinish, leadUnits = 0) {
+    start(source, nextHandlers, nextFinish, leadUnits = 0) {
+      finish = nextFinish;
+      live = 'advance' in source ? source : undefined;
+      settled = 'advance' in source ? undefined : source;
+      const next = 'advance' in source ? source.frame : source;
       result = next;
       handlers = nextHandlers;
-      deposits = nextHandlers.onBank ? landingCues(next) : undefined;
+      deposits = nextHandlers.onBank && settled ? landingCues(settled) : undefined;
       hold = cooldown = stops = 0;
       base = drop * DROP_STRIDE;
       tracks = prepareTracks(cabinet, next, nextFinish, base);
-      finishTick = next.ticks;
-      if (nextHandlers.waitForLanding) {
-        for (const { landing } of tracks) {
-          if (landing) finishTick = Math.max(finishTick, landing.tick + landing.xs.length - 1);
-        }
-      }
+      updateFinish();
       drop++;
       nextEvent = 0;
       nextRebound = 0;
@@ -248,6 +293,8 @@ export function createPlayback(
       }
       if (speed === 0 || isRiding()) return;
       playhead += step;
+      // The next integer sample brackets the visual interpolation point.
+      advance(Math.ceil(playhead));
       const interrupted = emitUntil(Math.floor(playhead));
       // A ride can stop the playhead mid-frame. Never light a later bounce early or on Skip.
       while (nextRebound < rebounds.length && rebounds[nextRebound]!.tick <= playhead) {

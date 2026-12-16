@@ -1,4 +1,9 @@
 import {
+  beginTiltLaunch,
+  decodeTilt,
+  tiltForce,
+  PHYSICS,
+  type TiltJournal,
   decodeRun,
   decodeRewardEarned,
   encodeRun,
@@ -16,8 +21,8 @@ import { afterDrop, loadRecords, saveRecords, startedContract, type Records } fr
 
 /**
  * The only place commands run (docs/architecture.md §6): handler → `dispatch` → core `step` →
- * save → records. A launch is committed and saved the moment it is simulated, before playback,
- * so closing the tab mid-drop cannot undo or replay it.
+ * save → records. Automatic launches commit before playback. Steered launches reserve the
+ * drop immediately, then commit once the physics finishes, even after a reload.
  */
 export interface Controller {
   /** The committed run (ahead of the screen while a drop plays back). */
@@ -27,10 +32,8 @@ export interface Controller {
   deliver(pick: InventionPick): RunState;
   /** Continue the saved Contract, if there is one this version can read. */
   resume(): RunState | null;
-  dispatch(command: Command): StepResult & {
-    readonly newRecords: readonly RecordKey[];
-    readonly rewardPendingSave?: boolean;
-  };
+  dispatch(command: Command): DispatchResult;
+  beginTilt(at: number): LiveContract | string;
   /** Give up the current Contract and delete its save. */
   abandon(): void;
   records(): Records;
@@ -38,6 +41,17 @@ export interface Controller {
   /** Flush the latest in-memory snapshot without replaying its commands. */
   retrySave(): boolean;
 }
+
+export type DispatchResult = StepResult & {
+  readonly newRecords: readonly RecordKey[];
+  readonly rewardPendingSave?: boolean;
+};
+
+export interface LiveContract extends Pick<ReturnType<typeof beginTiltLaunch>, 'frame' | 'aim'> {
+  advance(tick: number, force: number): DispatchResult | undefined;
+}
+
+const STALE = 'This run changed in another tab. Reopen it from the Mint.';
 
 export type RecordKey = 'bestDrop' | 'bestRound' | 'bestTotal';
 
@@ -47,6 +61,8 @@ export function createController(
   onPendingSave?: (pending: boolean) => void,
 ): Controller {
   let current: RunState | null = null;
+  let pending: TiltJournal | undefined;
+  let dirty = false;
   let records = loadRecords();
 
   let savedText = readText(SAVE_KEY);
@@ -84,14 +100,16 @@ export function createController(
     return true;
   };
 
-  const persist = (run: RunState | null): boolean => {
-    sessionText = encodeRun(run?.phase === 'lost' ? null : run, legacyBrass, earned);
+  const persist = (run: RunState | null, journal?: TiltJournal): boolean => {
+    dirty = false;
+    sessionText = encodeRun(run?.phase === 'lost' ? null : run, legacyBrass, earned, journal);
     const saved = saveSession();
     if (!saved) onPendingSave?.(sessionText !== savedText);
     return saved;
   };
 
   const retrySave = (): boolean => {
+    if (pending && dirty) return readText(SAVE_KEY) === savedText && persist(current, pending);
     if (sessionText === savedText) return true;
     // A timer or a returning tab must never displace a newer Contract.
     return readText(SAVE_KEY) === savedText && saveSession();
@@ -101,6 +119,28 @@ export function createController(
     const latest = readText(SAVE_KEY);
     const text = latest === savedText ? sessionText : latest;
     return text ? decodeRun(text) : null;
+  };
+
+  const commit = (result: StepResult): DispatchResult => {
+    if (result.rejected) return { ...result, newRecords: [] };
+    current = result.state;
+    earned += result.seals ?? 0;
+    const saved = persist(current);
+    const newRecords: RecordKey[] = [];
+    if (result.drop) {
+      const before = records;
+      records = afterDrop(
+        records,
+        current,
+        result.drop.stats.physicalCrossings,
+        result.outcome === 'won',
+      );
+      saveRecords(records);
+      for (const key of ['bestDrop', 'bestRound', 'bestTotal'] as const) {
+        if (records[key] > before[key] && before[key] > 0) newRecords.push(key);
+      }
+    }
+    return { ...result, newRecords, rewardPendingSave: !saved && !!result.seals };
   };
 
   return {
@@ -113,6 +153,7 @@ export function createController(
       deposit(decodeRewardEarned(text, 'sealsEarned'), decodeRewardEarned(text, 'mintBrassEarned'));
     },
     start(seed, pick, hardClosing = false) {
+      pending = undefined;
       refresh();
       // Older versions could bank a clear whose Contract write failed. A fresh run earns
       // from the already-paid total, even if that older Contract save is behind.
@@ -136,7 +177,8 @@ export function createController(
       return current;
     },
     deliver(pick) {
-      if (!current || readText(SAVE_KEY) !== savedText) throw Error('Reopen the current Contract.');
+      if (pending || !current || readText(SAVE_KEY) !== savedText)
+        throw Error('Reopen the current Contract.');
       const error = mint.refresh();
       if (error) throw Error(error);
       const run = tradeDraft(current, mint.state(), pick);
@@ -150,39 +192,75 @@ export function createController(
     resume() {
       refresh();
       retrySave();
+      pending = undefined;
       current = sessionText ? decodeRun(sessionText) : null;
+      const journal = sessionText && decodeTilt(sessionText);
+      if (journal && current?.phase === 'aiming') {
+        const flight = beginTiltLaunch(current, journal.at);
+        for (const [from, to, force] of journal.intervals) {
+          flight.advance(from);
+          flight.advance(to, force);
+        }
+        // No sensor survives a reload. Resolve the unseen remainder just like Skip.
+        commit(flight.advance(Infinity)!);
+      }
       return current;
+    },
+    beginTilt(at) {
+      if (pending || !current || current.phase !== 'aiming' || !Number.isFinite(at))
+        return 'Not aiming';
+      if (readText(SAVE_KEY) !== savedText) return STALE;
+      const before = current;
+      const flight = beginTiltLaunch(before, at);
+      const intervals: [number, number, number][] = [];
+      const journal = { at: flight.aim.at, intervals };
+      pending = journal;
+      persist(before, journal);
+      let checkpoint = 0;
+      let finished: DispatchResult | undefined;
+      return {
+        aim: flight.aim,
+        frame: flight.frame,
+        advance(tick, milli) {
+          if (finished) return finished;
+          const from = flight.frame.ticks;
+          const force = tiltForce(milli);
+          const result = flight.advance(tick, force);
+          const to = flight.frame.ticks;
+          if (result) {
+            const owner = pending === journal;
+            if (owner) pending = undefined;
+            finished =
+              owner && readText(SAVE_KEY) === savedText
+                ? commit(result)
+                : { ...result, rejected: STALE, newRecords: [] };
+            return finished;
+          }
+          if (pending !== journal || to <= from) return;
+          if (force) {
+            const last = intervals.at(-1);
+            if (last && last[1] === from && last[2] === force) last[1] = to;
+            else intervals.push([from, to, force]);
+            dirty = true;
+          }
+          // Batch synchronous browser writes. Pause and pagehide flush the tail via retrySave.
+          if (dirty && (!checkpoint || !force || to - checkpoint >= PHYSICS.tickHz / 6)) {
+            checkpoint = to;
+            retrySave();
+          }
+          return;
+        },
+      };
     },
     dispatch(command) {
       if (!current) return { state: startContract(0), rejected: 'No Contract', newRecords: [] };
-      if (readText(SAVE_KEY) !== savedText)
-        return {
-          state: current,
-          rejected: 'This run changed in another tab. Reopen it from the Mint.',
-          newRecords: [],
-        };
+      if (pending || readText(SAVE_KEY) !== savedText)
+        return { state: current, rejected: pending ? 'Drop in progress' : STALE, newRecords: [] };
       const result = step(current, command);
-      if (result.rejected) return { ...result, newRecords: [] };
-      current = result.state;
-      earned += result.seals ?? 0;
-      const saved = persist(current);
-      const newRecords: RecordKey[] = [];
-      if (result.drop) {
-        const before = records;
-        records = afterDrop(
-          records,
-          current,
-          result.drop.stats.physicalCrossings,
-          result.outcome === 'won',
-        );
-        saveRecords(records);
-        for (const key of ['bestDrop', 'bestRound', 'bestTotal'] as const) {
-          if (records[key] > before[key] && before[key] > 0) newRecords.push(key);
-        }
-      }
-      return { ...result, newRecords, rewardPendingSave: !saved && !!result.seals };
+      return commit(result);
     },
     abandon() {
+      pending = undefined;
       current = null;
       if (readText(SAVE_KEY) === savedText) persist(null);
     },

@@ -339,7 +339,77 @@ class Collector {
   }
 }
 
+/** Signed thousandths of normal gravity, independent of the face and vertical field. */
+export const MAX_TILT = 120;
+export function tiltForce(milli: number): number {
+  return Number.isFinite(milli) ? Math.max(-MAX_TILT, Math.min(MAX_TILT, Math.round(milli))) : 0;
+}
+
+export type DropFrame = Pick<DropResult, 'ledger' | 'tracks' | 'ticks'>;
+
 export function simulateDrop(input: DropInput): DropResult {
+  const result = runDrop(input).next();
+  if (!result.done) throw new Error('Unexpected pause during an automatic drop');
+  return result.value;
+}
+
+/** Pull just enough physics for the next displayed frame. Only future ticks accept input.
+ * The frame is a borrowed view. Settlement and the immutable tracks are returned once. */
+export function startLiveDrop(input: DropInput) {
+  const control = { until: 0, force: 0 };
+  const simulation = runDrop(input, control);
+  const launch = simulation.next();
+  const frame = {
+    ledger: launch.value.ledger,
+    tracks: launch.value.tracks,
+    ticks: launch.value.ticks,
+  };
+  let finished = launch.done ? launch.value : undefined;
+  return {
+    frame: frame as DropFrame,
+    advance(until: number, milli = 0): DropResult | undefined {
+      if (finished || !(until > frame.ticks)) return finished;
+      control.until = Math.ceil(until);
+      control.force = tiltForce(milli);
+      const next = simulation.next();
+      frame.ticks = next.value.ticks;
+      frame.tracks = next.value.tracks;
+      if (next.done) finished = next.value;
+      return finished;
+    },
+  };
+}
+
+// Extend the renderer's typed buffers by the new samples only. Never recopy a whole
+// trajectory on every frame, including during long multiball drops.
+function trackBuffer() {
+  let xs = new Float32Array(0),
+    ys = new Float32Array(0),
+    faces = new Uint8Array(0);
+  let length = 0;
+  return (d: Disc) => {
+    const n = d.xs.length;
+    if (n > xs.length) {
+      const size = Math.max(64, n, xs.length * 2);
+      xs = new Float32Array(size);
+      ys = new Float32Array(size);
+      faces = new Uint8Array(size);
+      length = 0;
+    }
+    for (; length < n; length++) {
+      xs[length] = d.xs[length]!;
+      ys[length] = d.ys[length]!;
+      faces[length] = d.faces[length]!;
+    }
+    return { xs: xs.subarray(0, n), ys: ys.subarray(0, n), faces: faces.subarray(0, n) };
+  };
+}
+
+function* runDrop(
+  input: DropInput,
+  control?: { until: number; force: number },
+): Generator<DropFrame, DropResult> {
+  let tilt = 0;
   // A covered card leaves its frame occupied. Only exposed cards can answer, but
   // reading direction, edges and adjacency always use the original frame numbers.
   const gallery = input.relics ?? [];
@@ -3751,6 +3821,7 @@ export function simulateDrop(input: DropInput): DropResult {
     if (disc.gravityMilli !== MILLI) pull = (pull * disc.gravityMilli) / MILLI;
     disc.vy += pull * g * dt;
     if (lean !== 0) disc.vx += lean * dt;
+    if (tilt !== 0) disc.vx += tilt * dt;
     const oldX = disc.x,
       oldY = disc.y;
     disc.vx *= PHYSICS.dampingPerTick;
@@ -4356,9 +4427,31 @@ export function simulateDrop(input: DropInput): DropResult {
     rewardCard('supernova', disc, 0, 0, 0, { note: 'Pulse ×' + near.length, structural: true });
     for (const p of near) pulse(disc, p, power('supernova'), [p], 'supernova');
   }
+  const trackInfo = (d: Disc) => ({
+    discId: d.id,
+    startTick: d.startTick,
+    ...(design(d) ? { special: design(d)!, marks: d.marks } : {}),
+    ...(d.bankChanges.length ? { bankChanges: d.bankChanges } : {}),
+    ...(d.groundedAt !== undefined ? { groundedAt: d.groundedAt } : {}),
+    ...(d.purpleAt !== undefined ? { purpleAt: d.purpleAt } : {}),
+    ...(d.negaSpans.length ? { negadisc: d.negaSpans } : {}),
+  });
+  const buffers: ReturnType<typeof trackBuffer>[] = [];
+
   // Run.
   if (nova) releaseNova();
   while (!capped && liveCount() > 0) {
+    if (control && tick >= control.until) {
+      const tracks =
+        input.recordTracks === false
+          ? []
+          : discs.map((d) => {
+              const samples = (buffers[d.id] ??= trackBuffer())(d);
+              return { ...trackInfo(d), ...samples };
+            });
+      yield { ledger, tracks, ticks: tick };
+      tilt = (PHYSICS.gravity * control.force) / MILLI;
+    }
     tick++;
     if (tick > maxTicks) {
       capped = 'time';
@@ -4591,13 +4684,7 @@ export function simulateDrop(input: DropInput): DropResult {
     input.recordTracks === false
       ? []
       : discs.map((d) => ({
-          discId: d.id,
-          startTick: d.startTick,
-          ...(design(d) ? { special: design(d)!, marks: d.marks } : {}),
-          ...(d.bankChanges.length ? { bankChanges: d.bankChanges } : {}),
-          ...(d.groundedAt !== undefined ? { groundedAt: d.groundedAt } : {}),
-          ...(d.purpleAt !== undefined ? { purpleAt: d.purpleAt } : {}),
-          ...(d.negaSpans.length ? { negadisc: d.negaSpans } : {}),
+          ...trackInfo(d),
           xs: Float32Array.from(d.xs),
           ys: Float32Array.from(d.ys),
           faces: Uint8Array.from(d.faces),

@@ -3,6 +3,7 @@ import {
   PHYSICS,
   STARTER_CABINET as cabinet,
   simulateDrop,
+  startLiveDrop,
   type LedgerEvent,
 } from '../core/index.ts';
 import { impactSeconds, landingCues } from './impacts.ts';
@@ -90,4 +91,54 @@ it('transfers each sibling’s final score after personal catcher effects, befor
   });
   expect([...adjusted.keys()]).toEqual([reward]);
   expect(adjusted.get(reward)?.points).toBe(300);
+});
+
+it('runs live physics only as far as the playhead and sends each bank and event once', () => {
+  let riding = false;
+  const view = createPlayback({ sync: vi.fn() }, cabinet, () => riding);
+  const live = startLiveDrop({ cabinet, seed: 2, x: 132, crit: true, placements: new Map() });
+  const seen: LedgerEvent[] = [];
+  const onFinish = vi.fn(),
+    onBank = vi.fn();
+  view.start(live, { onFinish, onBank, onEvent: (e) => seen.push(e) });
+  view.update(0.1);
+  expect(live.frame.ticks).toBe(12);
+  riding = true;
+  view.update(1);
+  expect(live.frame.ticks).toBe(12);
+  riding = false;
+  view.holdImpact(0.05);
+  view.update(0.04);
+  expect(live.frame.ticks).toBe(12);
+  for (let i = 0; i < 1000 && view.isPlaying(); i++) view.update(0.073);
+  const done = live.advance(Infinity)!;
+  expect(seen).toEqual(done.ledger);
+  expect(onFinish).toHaveBeenCalledExactlyOnceWith(done);
+  const cues = landingCues(done);
+  expect(onBank.mock.calls.map((c) => c[0])).toEqual(
+    done.ledger.map((e) => cues.get(e)).filter(Boolean),
+  );
+});
+
+it('can Skip a live flight during lead-in or after steering without replaying deposits', () => {
+  for (const time of [0, 1]) {
+    const view = createPlayback({ sync: vi.fn() }, cabinet);
+    const live = startLiveDrop({ cabinet, seed: 1, x: 405, placements: new Map() });
+    const onFinish = vi.fn(),
+      onBank = vi.fn();
+    view.start(
+      { frame: live.frame, advance: (t) => live.advance(t, Number.isFinite(t) ? 90 : 0) },
+      { onFinish, onEvent: vi.fn(), onBank },
+      undefined,
+      90,
+    );
+    view.update(time);
+    const at = live.frame.ticks;
+    view.skip();
+    view.skip();
+    const expected = startLiveDrop({ cabinet, seed: 1, x: 405, placements: new Map() });
+    expected.advance(at, 90);
+    expect(onFinish).toHaveBeenCalledExactlyOnceWith(expected.advance(Infinity));
+    expect(onBank).not.toHaveBeenCalled();
+  }
 });

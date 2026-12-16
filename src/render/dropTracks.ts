@@ -4,7 +4,7 @@ import {
   playWidth,
   type Cabinet,
   type DiscTrack,
-  type DropResult,
+  type DropFrame,
   type LedgerEvent,
 } from '../core/index.ts';
 import { drawnDiscRadius } from './coords.ts';
@@ -151,9 +151,10 @@ function simulatePocketSettle(
 
 export function prepareTracks(
   cabinet: Cabinet,
-  result: DropResult,
+  result: DropFrame,
   finish?: number,
   base = 0,
+  previous?: readonly DisplayTrack[],
 ): DisplayTrack[] {
   const bins = new Map<number, Extract<LedgerEvent, { kind: 'bin' }>>();
   for (const event of result.ledger) {
@@ -165,7 +166,10 @@ export function prepareTracks(
   const bottomLaunch = launchHeight(cabinet, 1);
   const topEntryY = (cabinet.topBins ? cabinet.topBins.bottom : 0) - 26;
   const bottomEntryY = cabinet.binTop + 26;
-  return result.tracks.map((track) => {
+  return result.tracks.map((track, index) => {
+    // Landed chips never move again in the simulation. Reuse the pocket animation.
+    const prior = previous?.[index];
+    if (prior?.landing) return { ...prior, track };
     const id = base + track.discId;
     const startY = track.ys[0] ?? 0;
     const isTopLaunch = track.startTick === 0 && Math.abs(startY - topLaunch) < 4;
@@ -190,7 +194,7 @@ export function prepareTracks(
                   e.discId === track.discId &&
                   e.tick > track.purpleAt! &&
                   ++bounces === 3,
-              )?.tick ?? result.ticks,
+              )?.tick ?? Infinity,
           };
     const bin = bins.get(track.discId);
     if (!bin) return { track, id, finish, entryOffsetY, ...braid, landing: undefined };
