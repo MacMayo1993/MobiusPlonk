@@ -408,9 +408,6 @@
   width: 156%;
   height: 156%;
 }
-.meter-inlay {
-  transform-origin: center;
-}
 .meter-star,
 .meter-up,
 .meter-minus,

@@ -205,6 +205,9 @@ export function createPlonkLight(prefs: Prefs, halfWidth = 3, halfHeight = 4) {
         p.z=.009;
         ink=instanceColor;
         gain=min(1.,shine.x*.11);
+        // A tier-0 chip reflects nothing, and the fragment shader would discard its
+        // whole 8.4r quad. Cull it here instead of shading every one of those pixels.
+        if(gain<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
         gl_Position=projectionMatrix*modelViewMatrix*p;
       }`,
       fragmentShader: /* glsl */ `
