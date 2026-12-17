@@ -375,3 +375,31 @@ it('lights each credited engraving in its own ink and throttles repeated pulses'
   live.event(event, 6);
   expect(pulse).toHaveBeenCalledTimes(4);
 });
+
+it('shows Magritte pairs, copied scores and paid landings without restarting a cooldown', () => {
+  const before: RunState = { ...startContract(2), relics: ['savantMagritte'] };
+  const drop = play({ relics: before.relics, discs: 2 });
+  const text = new Map<string, string>();
+  const live = liveCards(
+    (id, value) => text.set(id, value),
+    () => {},
+  );
+  live.reset(before);
+  const counts = new Set([text.get('savantMagritte')]);
+  for (const e of drop.ledger) {
+    live.event(e, cabinet.bins.length);
+    live.tick(e.tick);
+    counts.add(text.get('savantMagritte'));
+  }
+  expect([...counts]).toEqual(['0/2', '1/2', '2/2']);
+  const details = cardActivity(
+    before,
+    cabinet,
+    250,
+    drop,
+    dropReceipt(drop, () => undefined).lines,
+  );
+  expect(details[0]).toMatch(/Magritte.*P\d → P\d.*base ×.*4 landings at ×2/);
+  live.reset(before, []);
+  expect(text.get('savantMagritte')).toBe('');
+});

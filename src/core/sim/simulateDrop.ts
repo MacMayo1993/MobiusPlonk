@@ -163,7 +163,8 @@ export interface DropInput {
   readonly stamps?: ReadonlyMap<number, StampId>;
 }
 
-type LandingRelic = keyof typeof boost | 'sympatheticBins' | 'turnabout';
+type LandingRelic =
+  keyof typeof boost | 'sympatheticBins' | 'turnabout' | 'savantGalton' | 'savantMagritte';
 
 interface Disc {
   /** Socket that charged this chip. A second hit refreshes the one shield. */
@@ -236,6 +237,7 @@ interface Disc {
   /** Permanent bonus chips painted onto subsequent pegs struck by this disc (Pendulum Weight). */
   pendulumPaint: number;
   hits: number;
+  magritteHits: number;
   copied: readonly ScoreOp[] | null;
   marks: { tick: number; value: number }[];
   /** While a Black Hole holds the disc: the hole, ticks left and the turning sense. */
@@ -939,6 +941,7 @@ function* runDrop(
       washerPeg: null,
       pendulumPaint: 0,
       hits: 0,
+      magritteHits: 0,
       copied: null,
       marks: [],
       orbit: null,
@@ -1712,7 +1715,10 @@ function* runDrop(
           answer: () => {
             const splash = new Collector();
             const splashes: number[] = [];
-            for (const adj of [index - 1, index + 1]) {
+            const left = (index + bins.length - 1) % bins.length;
+            const right = (index + 1) % bins.length;
+            for (const adj of left === right ? [left] : [left, right]) {
+              if (adj === index) continue;
               const neighbor = bins[adj];
               if (!neighbor || !house.extra(slabOffset + adj, disc.id)) continue;
               splashes.push(slabOffset + adj);
@@ -1758,8 +1764,19 @@ function* runDrop(
               pegId: 0,
               twinFace: 0,
             });
+            // Only the multiplier travels. The first catch remains banked on the parent.
+            const carried = Math.min(
+              scores.get(disc.id).multMilli,
+              RELICS.savantEscher.params.maxMultMilli,
+            );
+            startCopy(
+              'savantEscher',
+              disc,
+              warped,
+              scores.get(warped.id).chips,
+              Math.max(MILLI, carried),
+            );
             inherit(disc, warped);
-            relicEvent('savantEscher', disc, new Collector());
           },
         },
         {
@@ -1831,7 +1848,10 @@ function* runDrop(
     // Galton counts a chip that stays in a centre catcher; one Escher warps away does not stay.
     if (slotOf.has('savantGalton') && !escherWarped) {
       const { firstSlot, lastSlot } = RELICS.savantGalton.params;
-      if (index + 1 >= firstSlot && index + 1 <= lastSlot) galtonCenterChips++;
+      if (index + 1 >= firstSlot && index + 1 <= lastSlot) {
+        galtonCenterChips++;
+        earn(disc, 'savantGalton', RELICS.savantGalton.params.centerBonusMilli);
+      }
     }
     specialLanding(disc, index);
     payLanding(disc);
@@ -1924,10 +1944,13 @@ function* runDrop(
   };
 
   const flipCooldownTicks = FLIP_SAVANT_COOLDOWN_SECONDS * PHYSICS.tickHz;
-  const readyAt = { savantMagritte: 0, savantMobius: 0, savantEuclid: 0 };
+  const readyAt = { savantMobius: 0, savantEuclid: 0 };
+  let magritteTwins = 0;
   const magritteSplitDiscs = new Set<number>();
   let escherUsed = false;
+  const mirrorHits = new Set<number>();
   const miroWeb = new Set<number>();
+  const miroRevisits = new Set<number>();
   let splits = 0;
   // Count this chip's actual flips. A newborn twin can inherit crossing credit for rules
   // like Switchback, but that credit did not send the twin through the band.
@@ -1941,14 +1964,40 @@ function* runDrop(
         tick - firstInBurst <= RESOLUTION.rapidFlipSeconds * PHYSICS.tickHz);
   };
 
+  // Apply the copy to the new account as replayable deltas, before any inheritance gifts.
+  // A copy is structural: neither Ditto Mark nor Fractal may paste it onto another score.
+  function startCopy(
+    relic: 'savantMagritte' | 'savantEscher',
+    parent: Disc,
+    child: Disc,
+    chips: number,
+    multMilli: number,
+  ) {
+    const start = scores.get(child.id);
+    const copy = new Collector();
+    copy.addChips(chips - start.chips);
+    copy.addMult(multMilli - start.multMilli);
+    ledger.push({
+      kind: 'relic',
+      relic,
+      tick,
+      discId: child.id,
+      partnerId: parent.id,
+      structural: true,
+      ...commit(copy, child, true),
+    });
+  }
+
   function magritteTwin(disc: Disc, inward: number, pegId: number, crossed: boolean): void {
+    const { maxTwins, pairBonusMilli } = RELICS.savantMagritte.params;
     if (
-      tick < readyAt.savantMagritte ||
+      negative(disc) ||
+      magritteTwins >= maxTwins ||
       magritteSplitDiscs.has(disc.id) ||
       liveCount() >= RESOLUTION.maxLiveDiscs
     )
       return;
-    readyAt.savantMagritte = tick + flipCooldownTicks;
+    magritteTwins++;
     magritteSplitDiscs.add(disc.id);
     const twinFace: Face = disc.face === 0 ? 1 : 0;
     const twin = spawn(
@@ -1971,9 +2020,29 @@ function* runDrop(
       pegId,
       twinFace,
     });
+    const parent = scores.get(disc.id);
+    startCopy('savantMagritte', disc, twin, parent.chips, parent.multMilli);
+    earn(disc, 'savantMagritte', pairBonusMilli);
+    earn(twin, 'savantMagritte', pairBonusMilli);
     inherit(disc, twin);
-    relicEvent('savantMagritte', disc, new Collector());
   }
+
+  // Read the chip's current mult in gallery order, including earlier card payments.
+  const mobiusFlip = (disc: Disc): Call => ({
+    relic: 'savantMobius',
+    answer: () => {
+      if (tick < readyAt.savantMobius) return;
+      const { growthMilli, minimum, maxMultAddMilli } = RELICS.savantMobius.params;
+      const gain = Math.min(
+        maxMultAddMilli,
+        Math.max(minimum, mulMilli(scores.get(disc.id).multMilli, growthMilli)),
+      );
+      readyAt.savantMobius = tick + flipCooldownTicks;
+      const flip = new Collector();
+      flip.addMult(gain);
+      relicEvent('savantMobius', disc, flip);
+    },
+  });
 
   const cross = (disc: Disc, from: Side): void => {
     if (disc.flipsLocked) {
@@ -2171,27 +2240,7 @@ function* runDrop(
           relic: 'savantMagritte',
           answer: () => magritteTwin(disc, exit.side === 'right' ? -1 : 1, 0, true),
         },
-        {
-          relic: 'savantMobius',
-          answer: () => {
-            // Ten per cent of the mult as it stands when Möbius is read: read him after the
-            // cards that raise it.
-            if (tick < readyAt.savantMobius) return;
-            const { growthMilli, maxMultAddMilli } = RELICS.savantMobius.params;
-            const gain = Math.min(
-              maxMultAddMilli,
-              Math.max(
-                RELICS.savantMobius.params.minimum,
-                mulMilli(scores.get(disc.id).multMilli, growthMilli),
-              ),
-            );
-            if (gain <= 0) return;
-            readyAt.savantMobius = tick + flipCooldownTicks;
-            const flip = new Collector();
-            flip.addMult(gain);
-            relicEvent('savantMobius', disc, flip);
-          },
-        },
+        mobiusFlip(disc),
         proof.length > 0 && {
           relic: 'savantEuclid',
           answer: () => {
@@ -2249,7 +2298,9 @@ function* runDrop(
                   HAZARD_BEHAVIOURS[hazard].onContact(proofCtx, scores.get(disc.id));
                   if (hazard === 'rustPeg' || hazard === 'leechPeg') {
                     const link = quotientLink(p, hazard);
-                    resolveDrain(stepCol, !!link);
+                    // A proof can't drain a second time. Keep genuine counter rewards and their links.
+                    if (link || turnabout) resolveDrain(stepCol, !!link);
+                    else stepCol.ops.length = 0;
                     if (link) quotientLinks.push(link);
                   }
                 }
@@ -2265,6 +2316,11 @@ function* runDrop(
               proofCollector.cash += stepCol.cash;
             }
             if (scoredProof.length === 0) return;
+            // Append the route bonus after the per-peg audit ranges. Motifs only repeat the peg.
+            const { maxSteps, chipsPerStep, multPerStepMilli } = RELICS.savantEuclid.params;
+            const steps = Math.min(maxSteps, scoredProof.length);
+            proofCollector.addChips(steps * chipsPerStep);
+            proofCollector.addMult(steps * multPerStepMilli);
             readyAt.savantEuclid = tick + flipCooldownTicks;
             ledger.push({
               kind: 'relic',
@@ -2983,6 +3039,13 @@ function* runDrop(
         MILLI,
         rankOf(peg.id) === PLONK_RANK ? relayReceivers(cab, peg, gravityDir(disc)) : [relayTo],
       );
+    const gateFlip = markers.some((marker) => marker.kind === 'gateFlip');
+    const countForMagritte =
+      real &&
+      slotOf.has('savantMagritte') &&
+      magritteTwins < RELICS.savantMagritte.params.maxTwins &&
+      !magritteSplitDiscs.has(disc.id);
+    if (countForMagritte) disc.magritteHits++;
     // The gallery reads the hit the way the chip's face was when it struck.
     readGallery(
       faceAtContact,
@@ -3157,7 +3220,9 @@ function* runDrop(
               rewardCard('badPress', disc, refund.base, refund.mult, 0, { targetPeg: peg.id });
             },
           },
-        markers.some((marker) => marker.kind === 'gateFlip') && {
+        gateFlip && mobiusFlip(disc),
+        (gateFlip ||
+          (countForMagritte && disc.magritteHits >= RELICS.savantMagritte.params.hits)) && {
           relic: 'savantMagritte',
           answer: () => magritteTwin(disc, peg.x < cab.width / 2 ? 1 : -1, peg.id, false),
         },
@@ -3356,8 +3421,12 @@ function* runDrop(
               const mirror = mirrorSocket(cab, peg);
               if (mirror.id === peg.id || house.wet(mirror.id, disc.id)) return;
               const mirrorReward = new Collector();
-              if (faceAtContact === 0) mirrorReward.addChips(RELICS.savantChirico.params.blueChips);
-              else mirrorReward.addMult(RELICS.savantChirico.params.redMultMilli);
+              mirrorHits.add(peg.id);
+              const paired = mirrorHits.has(mirror.id);
+              if (paired || faceAtContact === 0)
+                mirrorReward.addChips(RELICS.savantChirico.params.blueChips);
+              if (paired || faceAtContact === 1)
+                mirrorReward.addMult(RELICS.savantChirico.params.redMultMilli);
               relicEvent('savantChirico', disc, mirrorReward);
             },
           },
@@ -3366,16 +3435,14 @@ function* runDrop(
           miroWeb.has(peg.id) && {
             relic: 'savantMiro',
             answer: () => {
-              const { minLinks, chipsPerLink, multPerLinkMilli } = RELICS.savantMiro.params;
-              if (miroWeb.size < minLinks) return;
-              const links = miroWeb.size;
+              const { minLinks, chipsPerLink, multPerLinkMilli, revisitFactor } =
+                RELICS.savantMiro.params;
+              if (miroWeb.size < minLinks || miroRevisits.has(peg.id)) return;
+              if (!miroLink) miroRevisits.add(peg.id);
+              const weight = miroWeb.size * (miroLink ? 1 : revisitFactor);
               const webReward = new Collector();
-              const rate =
-                !miroLink && links === RELICS.savantMiro.params.maxLinks
-                  ? RELICS.savantMiro.params.repeatMilli
-                  : MILLI;
-              webReward.addChips(mulMilli(links * chipsPerLink, rate));
-              webReward.addMult(mulMilli(links * multPerLinkMilli, rate));
+              webReward.addChips(weight * chipsPerLink);
+              webReward.addMult(weight * multPerLinkMilli);
               ledger.push({
                 kind: 'relic',
                 relic: 'savantMiro',

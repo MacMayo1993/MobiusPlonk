@@ -168,16 +168,16 @@ Blue reads the gallery from left to right. Red reads it from right to left. A ca
 
 ## Savants
 
-| Card           | Rarity    | Price | Base effect                                                                                                                                                                                                                                   |
-| -------------- | --------- | ----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| August Möbius  | Legendary |   $11 | A rail flip adds 10% of your current mult, at least +0.60 and at most +20 mult. Möbius then needs 2s to recharge across all chips.                                                                                                            |
-| Euclid         | Legendary |   $10 | On a rail flip, replay the pegs struck since that chip’s last crossing in reverse order on its new face. Euclid then needs 2s to recharge across all chips.                                                                                   |
-| Francis Galton | Legendary |   $10 | The first two eligible hits each fork a PLONK, shared across the drop. Count landings in slots 3 and 4, top and bottom, across this stage. The last attempt or a drop that clears without this bonus multiplies mult by that count, up to ×4. |
-| G. de Chirico  | Legendary |   $10 | Hit a peg with a distinct available mirror → +24 PLONKS on blue or +0.40 mult on red.                                                                                                                                                         |
-| Joan Miró      | Legendary |   $10 | Link the first 6 different pegs hit each drop. From the 3rd link, each hit on a linked peg pays +25 PLONKS and +0.25 mult per link. Repeat hits pay half once all six link.                                                                   |
-| M.C. Escher    | Legendary |   $10 | The first PLONK to land returns to the top. All chips share one warp per drop. Returning chips keep any spent Magritte split.                                                                                                                 |
-| René Magritte  | Legendary |   $10 | Split a PLONK into blue and red on a rail or Inverter Gate flip. Each PLONK can split this way once. Magritte then needs 2s to recharge across all chips.                                                                                     |
-| Salvador Dalí  | Legendary |   $10 | Pay adjacent slots. A launch chip can multiply each neighbor once per drop. Repeat splashes and mid-drop copies add the excess over ×1 as mult.                                                                                               |
+| Card           | Rarity    | Price | Base effect                                                                                                                                                              |
+| -------------- | --------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| August Möbius  | Legendary |   $11 | A rail or Inverter Gate flip adds 30% of that chip’s mult, at least +2 and at most +20. All chips share a 2s recharge.                                                   |
+| Euclid         | Legendary |   $10 | Rail flip → replay the last stretch backward on the new face, skipping drains. Add +20 base and +0.25 mult per replayed hit, up to 10 hits. Shared 2s recharge.          |
+| Francis Galton | Legendary |   $10 | Fork twice per drop. Park in slot 3 or 4 for ×1.25 on that chip. On the last try or a drop that already clears, multiply by this stage’s center count, up to ×4.         |
+| G. de Chirico  | Legendary |   $10 | A mirrored peg pays +24 base on blue or +0.40 mult on red. Hit its reflection to earn both on that pair for the rest of the drop.                                        |
+| Joan Miró      | Legendary |   $10 | Link the first 6 different pegs each drop. From link 3, a new link pays +15 base and +0.15 mult per link. The first revisit to each linked peg from then on pays double. |
+| M.C. Escher    | Legendary |   $10 | Once per drop, the first catch pays and sends a blue PLONK back to the top. It keeps the mult (×1 to ×5) and any used Magritte split.                                    |
+| René Magritte  | Legendary |   $10 | Flip at a rail or gate, or hit pegs 16 times. An opposite-color twin copies base and mult. Both land for ×2. No repeat or negative splits. Max 2 pairs per drop.         |
+| Salvador Dalí  | Legendary |   $10 | Splash both neighbors, wrapping at the edges. Each slot can multiply a launch chip once per drop. Repeats and copies add only the mult above ×1.                         |
 
 ## Special PLONKS
 
