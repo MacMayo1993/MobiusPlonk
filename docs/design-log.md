@@ -1,5 +1,11 @@
 # Design log
 
+## 2026-12-17 · Rounds everywhere, a clear board, and steered landings (presentation only)
+
+- The step inside a level is a **round** wherever the player reads it. Card text, exhibit notes, unlock requirements, the status line and the tutorial no longer say "stage". Text that meant the whole level says level: Crucible melts on a level clear, Scaling Core counts levels cleared, Full House's four bins count across a level, and the status after a Closing clear reads "Level cleared". Round stats and the round score cover one round, as before.
+- While aiming, the six gallery frames over the board stay hidden until the run owns a relic. The Workshop, peg placement and the title screen still show them, since that is where relics are bought and arranged.
+- On a steered drop, a chip that lands while others still fly holds its bin until the drop settles: the glass breathes in the bin's payout colour and the figure gets a dotted underline. Its number then flies with the others. A later chip can still change an early chip's score (a fusion can consume it), so nothing is banked before settlement.
+
 ## 2026-12-16 · Supernova credit and charge display (presentation only, #184)
 
 - A hit worth 400 points or more can fill and reset an empty Supernova in one contact. On Endless 6 that left the meter looking stuck at 0/400. Each fired peg now shows its earned percentage during the drop, including remote Quasar activations, and replay, the receipt and peg details show the charge or firing and the realized points.
