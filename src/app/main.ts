@@ -1812,6 +1812,15 @@ function main(): void {
     }
     countersDirty = slabsDirty = ruleDirty = false;
   };
+  function applyPegMemory(event: LedgerEvent) {
+    if (event.kind !== 'contact') return;
+    if (event.quasarCharges)
+      for (const { pegId, amount } of event.quasarCharges) view.setPegMemory(pegId, amount);
+    if (event.pegMemory !== undefined) view.setPegMemory(event.pegId, event.pegMemory);
+    // Mark spent sockets after their reset, including remote Quasar detonations.
+    if (event.novaBursts)
+      for (const { pegId, bonusMilli } of event.novaBursts) view.setPegMemory(pegId, 0, bonusMilli);
+  }
   const onEvent = (event: LedgerEvent): void => {
     const before = tally;
     if (playing === 'run') {
@@ -1843,10 +1852,7 @@ function main(): void {
     if ('dropAfter' in event && event.dropAfter) tally = event.dropAfter;
     else if ('after' in event) tally = event.after;
     if (skipping && event.kind === 'fling' && event.spring) view.holdSpring(event.pegId, false);
-    if (event.kind === 'contact' && event.quasarCharges)
-      for (const { pegId, amount } of event.quasarCharges) view.setPegMemory(pegId, amount);
-    if (event.kind === 'contact' && event.pegMemory !== undefined)
-      view.setPegMemory(event.pegId, event.pegMemory);
+    applyPegMemory(event);
     if (event.kind === 'bin' && playing === 'run' && shown?.relics.includes('fullHouse')) {
       const slab = event.bin + (event.row === 'top' ? cabinet.bins.length : 0);
       if (!liveLit.includes(slab)) {
@@ -3581,6 +3587,8 @@ function main(): void {
         ? hazardSummary(hazard, run)
         : `Blue +${PLAIN_PEG.cobaltChips} base · Red +${formatMilli(PLAIN_PEG.vermilionMultMilli)} mult. Above 1,000 base or ×20, the matching gain scales up to 3 times per chip here.`;
     const facts = part ? pegStats(part, rank) : [];
+    if (run && part === 'supernovaPeg' && playing === 'none')
+      facts.unshift(pegGuide(part, run, lastDrop, id, rank));
     if (hazard && run) {
       const plan = encounter(run, cabinet);
       const counter = HAZARD_COUNTER[hazard];
@@ -3942,10 +3950,12 @@ function main(): void {
     const { fromTick, loopAt } = active.windowFor(scene);
     active.loopAt = loopAt;
     for (const [peg, part] of scene.placements)
-      view.setPegMemory(peg, part === 'scalingCore' ? (scene.roundsCleared ?? 0) : 0);
+      view.setPegMemory(
+        peg,
+        part === 'scalingCore' ? (scene.roundsCleared ?? 0) : (scene.pegMemory?.[peg] ?? 0),
+      );
     function applyDemoState(event: LedgerEvent) {
-      if (event.kind === 'contact' && event.pegMemory !== undefined)
-        view.setPegMemory(event.pegId, event.pegMemory);
+      applyPegMemory(event);
       if (event.kind === 'house') houseMarks.event(event);
       if ('dropAfter' in event && event.dropAfter) active.amount = settle(event.dropAfter).payout;
       else if ('after' in event) active.amount = settle(event.after).payout;
