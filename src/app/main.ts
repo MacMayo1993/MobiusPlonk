@@ -1509,10 +1509,16 @@ function main(): void {
       view.setIdleCount(1);
     }
     hopper.root.visible = mode === 'mint' && !mintPendingPack;
+    // Six empty frames are dead space over the board, so a run hides them while aiming until it
+    // owns a relic. A height-bound board grows into the freed space; a width-bound one (a
+    // portrait phone) moves up under the drop bar. The Workshop and peg placement keep them:
+    // that is where relics are bought and arranged.
     vitrine.root.visible =
       (mode === 'menu' && !guide) ||
       (mode === 'game' &&
-        (shown?.phase === 'aiming' || shown?.phase === 'workshop' || shown?.phase === 'placing'));
+        ((shown?.phase === 'aiming' && shown.relics.length > 0) ||
+          shown?.phase === 'workshop' ||
+          shown?.phase === 'placing'));
     vitrine.setRelics(
       mode === 'menu' ? titleGallery : (shown?.relics ?? []),
       mode === 'game' ? shown?.cardStamps : undefined,
