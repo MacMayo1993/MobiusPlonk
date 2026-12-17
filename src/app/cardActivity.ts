@@ -17,6 +17,7 @@ import {
   type ScoreOp,
   type PartId,
 } from '../core/index.ts';
+import { score } from '../ui/dom.ts';
 import { galleryGuide, launchPreview } from './cardGuide.ts';
 import { opsText, type ReceiptLine, sharesOf } from './receipt.ts';
 
@@ -101,6 +102,12 @@ export function cardActivity(
   const usedGold = !!gold && at >= gold.from && at < gold.to;
   for (const e of drop.ledger) {
     if (e.kind === 'bin') byDisc.set(e.discId, e.row + ' ' + (e.bin + 1));
+    if (e.kind === 'transfer' && e.novaBursts)
+      for (const { pegId, bonusMilli, points } of e.novaBursts)
+        note(
+          'supernovaPeg',
+          `${peg(pegId)} fired · P${e.discId + 1} +${bonusMilli / 10}% at landing · +${score(points)} pts`,
+        );
     if (e.kind === 'contact') {
       if (e.rowsClimbed !== undefined)
         note('climber', peg(e.pegId) + ' · ' + e.rowsClimbed + ' rows climbed');
@@ -181,6 +188,15 @@ export function cardActivity(
     const change = (drop.memory.pegs[pegId] ?? 0) - (before.boardMemory?.pegs[pegId] ?? 0);
     if ((part === 'bellows' || part === 'debtCollector') && change > 0)
       note(part, peg(pegId) + ' gained ' + change + ' stacks');
+    if (part === 'supernovaPeg' && change > 0)
+      note(
+        part,
+        peg(pegId) +
+          ' charged to ' +
+          drop.memory.pegs[pegId] +
+          '/' +
+          PARTS.supernovaPeg.params.threshold,
+      );
     if (part === 'tallyPeg' && change < 0)
       note(part, peg(pegId) + ' lost ' + -change + ' stored PLONKS');
   }

@@ -10,6 +10,7 @@ import {
   type RunState,
   type DropResult,
 } from '../core/index.ts';
+import { compactScore } from '../ui/dom.ts';
 
 /** Placement advice is separate from the arithmetic printed on the card. */
 export function pegGuide(
@@ -60,14 +61,23 @@ export function pegGuide(
     }
     case 'vanishingPointPeg':
       return 'Open a lane straight through a cluster of specials. Each chip can pulse them once here.';
-    case 'supernovaPeg':
+    case 'supernovaPeg': {
+      if (socket !== undefined && last) {
+        for (const e of last.ledger) {
+          if (e.kind !== 'transfer') continue;
+          const burst = e.novaBursts?.find((b) => b.pegId === socket);
+          if (burst)
+            return `Fired last drop · +${burst.bonusMilli / 10}% at landing · +${compactScore(burst.points)} pts for PLONK ${e.discId + 1}. Charge reset.`;
+        }
+      }
       return (
         'Charge · ' +
         memory +
         '/' +
         table.supernovaPeg.params.threshold +
-        '. Place after a multiplier to detonate sooner.'
+        '. A single hit can fill it. Firing resets it until the next drop.'
       );
+    }
     case 'wetPaintPeg':
       return 'Surround with busy pegs. Paint dries between drops and stays on the sockets for the run.';
 

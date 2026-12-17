@@ -119,7 +119,7 @@ export interface CabinetView {
   /** Which way each Vane Magnet points (missing: its default, the nearer rail). */
   setFacing(facing: ReadonlyMap<number, Facing>): void;
   /** The hazards the house planted this round. */
-  setPegMemory(id: number, value: number): void;
+  setPegMemory(id: number, value: number, novaBonusMilli?: number): void;
   setSlabs(
     target: number | null,
     lit: readonly number[],
@@ -1944,10 +1944,11 @@ export function createCabinetView(
         });
       }
     },
-    setPegMemory(id, value) {
+    setPegMemory(id, value, novaBonusMilli) {
       const badge = badges.get(id);
       const glyph = badge?.element.firstElementChild;
-      const next = Math.fround(crystalCharge(parts[id], value, badgeRanks.get(id)));
+      const fired = parts[id] === 'supernovaPeg' && novaBonusMilli !== undefined;
+      const next = fired ? 1 : Math.fround(crystalCharge(parts[id], value, badgeRanks.get(id)));
       if (charge[id] !== next) {
         charge[id] = next;
         placePeg(id);
@@ -1959,7 +1960,7 @@ export function createCabinetView(
         next > 0 || (parts[id] === 'crucible' && value > 0),
       );
       if (parts[id] === 'splitterPrism' || parts[id] === 'abacusPeg') badge.visible = value > 0;
-      const symbol = badgeSymbol(parts[id], value, id);
+      const symbol = fired ? '✦ +' + novaBonusMilli / 10 + '%' : badgeSymbol(parts[id], value, id);
       if (glyph.textContent !== symbol) glyph.textContent = symbol;
       badge.element.classList.toggle('points-left', parts[id] === 'turnstile' && value === 0);
       badge.element.classList.toggle('vermilion-pot', parts[id] === 'escrowPeg' && value < 0);

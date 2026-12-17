@@ -64,6 +64,15 @@ function sourceName(e: Extract<LedgerEvent, { after: unknown }>): string {
     case 'contact': {
       const peg = e.part ? PARTS[e.part].name : e.hazard ? HAZARDS[e.hazard].name : 'Plain peg';
       const names = [peg];
+      if (e.novaBursts) {
+        const rate = e.novaBursts.reduce((sum, b) => sum + b.bonusMilli, 0);
+        names[0] +=
+          (e.part === 'supernovaPeg' ? ' fired' : ' · Supernova fired') +
+          ' · +' +
+          rate / 10 +
+          '% at landing';
+      } else if (e.part === 'supernovaPeg' && e.pegMemory)
+        names[0] += ' · Charge ' + e.pegMemory + '/' + PARTS.supernovaPeg.params.threshold;
       if (e.keptMult) names.push('Second bank · kept mult');
       if (e.quotientLinks)
         names[0] = e.hazard === 'rift' ? 'Quotient Peg shields Rift' : 'Quotient Peg → ' + peg;
@@ -81,7 +90,9 @@ function sourceName(e: Extract<LedgerEvent, { after: unknown }>): string {
       );
     case 'transfer':
       return (
-        PARTS[e.part].name +
+        (e.novaBursts && e.novaBursts.length > 1
+          ? e.novaBursts.length + ' Supernovas'
+          : PARTS[e.part].name) +
         (e.landingBonus ? ' · Landing +' + e.landingBonus / 10 + '%' : ' transfer')
       );
     case 'relic':

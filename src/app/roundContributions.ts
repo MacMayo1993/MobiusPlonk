@@ -203,7 +203,8 @@ export function roundContributions(
         : event.kind === 'contact' || event.kind === 'transfer' || event.kind === 'bandBounce'
           ? event.pegId
           : undefined;
-    const socketStats = id === undefined ? undefined : activity.sockets[id];
+    const bursts = event.kind === 'transfer' ? event.novaBursts : undefined;
+    const socketStats = id === undefined || bursts ? undefined : activity.sockets[id];
     if (
       socketStats &&
       ((event.kind === 'contact' && event.part === socketStats.part) || event.kind === 'bandBounce')
@@ -252,7 +253,13 @@ export function roundContributions(
         : event.kind === 'contact' || event.kind === 'stamp' || event.kind === 'transfer'
           ? event.pegId
           : undefined;
-    if (socket !== undefined && raw !== before)
+    if (bursts && raw !== before) {
+      for (const { pegId, points } of bursts) {
+        pegPoints[pegId] = (pegPoints[pegId] ?? 0) + sign * points;
+        const stats = activity.sockets[pegId];
+        if (stats?.part === 'supernovaPeg') stats.points += sign * points;
+      }
+    } else if (socket !== undefined && raw !== before)
       pegPoints[socket] = (pegPoints[socket] ?? 0) + sign * (raw - before);
   }
   const { raw: finalRaw, payout } = drop.settlement;
