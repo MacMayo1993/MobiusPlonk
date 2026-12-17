@@ -67,6 +67,13 @@ export interface PlaybackHandlers {
   /** A ledger event, with disc ids already moved onto the ids this drop's discs are drawn as. */
   onEvent(event: LedgerEvent): void;
   onBank?(landing: Landing): void;
+  /**
+   * A chip landed while a live drop is still being steered. Later chips can still change its
+   * score, so its payout is banked only when the drop settles.
+   */
+  onPending?(row: Landing['row'], bin: number): void;
+  /** The live drop settled: every pending landing is final, and banks now. */
+  onSettle?(): void;
   onRebound?(touch: RailTouch): void;
   onFinish(result: DropResult): void;
 }
@@ -142,6 +149,7 @@ export function createPlayback(
     while (result && nextEvent < result.ledger.length && result.ledger[nextEvent]!.tick <= tick) {
       const event = result.ledger[nextEvent++]!;
       handlers?.onEvent(offsetDiscIds(event, base));
+      if (event.kind === 'bin' && !settled) handlers?.onPending?.(event.row, event.bin);
       if (!Number.isFinite(tick)) continue;
       const deposit = deposits?.get(event);
       if (deposit) handlers?.onBank?.(deposit);
@@ -172,6 +180,7 @@ export function createPlayback(
     if (!settled) return;
     live = undefined;
     updateFinish();
+    handlers?.onSettle?.();
     if (handlers?.onBank && Number.isFinite(until)) {
       // An early catcher can still be affected by later operations. Bank the final
       // amount once, even if its last event has already played.

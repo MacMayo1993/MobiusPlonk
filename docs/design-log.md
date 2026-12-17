@@ -1,5 +1,39 @@
 # Design log
 
+## 2026-12-17 · Rounds everywhere, a clear board, and steered landings (presentation only)
+
+- The step inside a level is a **round** wherever the player reads it. Card text, exhibit notes, unlock requirements, the status line and the tutorial no longer say "stage". Text that meant the whole level says level: Crucible melts on a level clear, Scaling Core counts levels cleared, Full House's four bins count across a level, and the status after a Closing clear reads "Level cleared". Round stats and the round score cover one round, as before.
+- While aiming, the six gallery frames over the board stay hidden until the run owns a relic. The Workshop, peg placement and the title screen still show them, since that is where relics are bought and arranged.
+- On a steered drop, a chip that lands while others still fly holds its bin until the drop settles: the glass breathes in the bin's payout colour and the figure gets a dotted underline. Its number then flies with the others. A later chip can still change an early chip's score (a fusion can consume it), so nothing is banked before settlement.
+
+## 2026-12-16 · Supernova credit and charge display (presentation only, #184)
+
+- A hit worth 400 points or more can fill and reset an empty Supernova in one contact. On Endless 6 that left the meter looking stuck at 0/400. Each fired peg now shows its earned percentage during the drop, including remote Quasar activations, and replay, the receipt and peg details show the charge or firing and the realized points.
+- When several Supernovas fire on one PLONK, the single additive landing gain is split between their sockets in proportion to rank, rounded so the parts add up to the total. Socket credit survives fusion. Before, the last socket got all of it.
+- Scoring and the save format are unchanged: 1,500 seeded launches matched main on settlement, board memory, round score and cash.
+
+## 2026-12-16 · Late-game point scaling (rules 0.80.0, #183)
+
+Flat rewards grow with the PLONK that earns them. At 1 million base and ×1,000 mult, a boosted blue plain hit adds 8,000 base, worth 8 million points.
+
+- Direct base gains scale above 1,000 base and additive mult gains above ×20. Each socket, and each eligible standalone relic, boosts at most three activations per chip. Echo and Fractal repeat the resolved amount.
+- After three factor hits at one socket by the same chip, the part of the factor above ×1 is halved: a ×2 pays ×1.5. Catcher factors are unchanged.
+- Each card adds one landing reward per chip. Abacus and Keystone can each earn +50%; Polarity Polish, Row Ledger and Column Ledger +25% each.
+- Large additive hits show the realized point increase ("+12.3K pts"), and replay labels scaled or reduced hits.
+- On 256 matched level 10 openers on a point-heavy test board, the median payout rose from 457,179 to 543,333, and openers of at least 1 million rose from 59 to 80. On a 54-socket stress board, 5 of 256 openers reached the 1 quadrillion subtotal ceiling (was 3); the ceiling is unchanged. These are opening drops, not full-run win rates.
+
+## 2026-12-16 · Savant rework and Magritte's twins (rules 0.79.0, #182)
+
+- Magritte splits a PLONK on a rail or gate flip, or after 16 direct peg hits. The opposite-colour twin copies the original's base and mult at Magritte's place in the gallery. Each chip then scores on its own and doubles its own landing payout. At most two pairs split per drop. Negative chips, twins and originals that already split cannot split, including after an Escher return.
+- Escher carries up to ×5 mult through a return. Galton rewards a chip that stays in either centre slot on either row. Dalí wraps splashes at the board's edges. De Chirico unlocks both face rewards on completed mirror pairs. Miró doubles the first eligible revisit per link. Möbius scales flip rewards with the chip's mult. Euclid skips drains during reverse replays and rewards up to ten hits.
+- Costs and rarities are unchanged. On 256 matched level 10 openers with the starter board and Magritte as the only Savant, the median payout rose from 548 to 1,601 (2.92×), higher on 225 of 256 seeds. Across all 65 loadouts in `node tools/savantBalance.ts shots 256 1`, none of 16,640 drops hit the simulation cap or the scoring ceiling.
+
+## 2026-12-16 · Level, round and rank; where a drop landed (presentation only)
+
+- A Contract has ten **levels**, and each level has three **rounds**: Preview, Gala and Closing. The HUD said "Round 1 · Preview" while the drop summary said "Level 1 · Preview" for the same thing; both say Level now. The HUD plate reads L3 (Endless stays E2), its spoken label is "Level 3 of 10, Gala, round 2 of 3", and unlocks read "Clear Level N". A peg's upgrade step reads "Rank N" (it said "Level N"), as the rack and the Seal Shop already did. PLONKS stays the score's name, as decided under "PLONKS" below.
+- The drop summary names the catchers the PLONKS landed in and the cash the drop earned: "Landed in $3 · +$9 cash". The HUD and its cash counter are hidden behind the summary. Each catcher is read from what it paid, so a Carousel shift or a swapped row still reads right, and a weakened or dark catcher shows what it paid (×1.25, ×0.5). More than four landings shorten to "and 3 more".
+- Answering Yes on the cover and then choosing a destination counts as having read the Field Guide, so a first Contract opens on the board instead of on the Guide's index. No still starts the walkthrough, and the Guide stays in the menu.
+
 ## 2026-12-15 · Hazard counters and Turnabout (rules 0.78.0)
 
 - [Four counter pegs](../README.md#countering-hazards) cover all eight penalties. Aegis carries a single charge per chip. Fast Pass, Skeleton Key and Gyroscope protect adjacent posts. Each kind banks a personal landing bonus once per chip. The Workshop deals counters for hazards in the next layout and checks the projected board after placement.

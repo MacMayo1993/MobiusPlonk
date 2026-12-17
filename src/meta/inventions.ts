@@ -86,7 +86,7 @@ export function canTradeDraft(run: RunState): boolean {
 }
 
 export function tradeDraft(run: RunState, mint: MintState, pick: InventionPick): RunState {
-  if (!canTradeDraft(run)) throw Error('The round-three free pack is no longer available.');
+  if (!canTradeDraft(run)) throw Error('The level-three free pack is no longer available.');
   const added = transferred(mint, run, pick);
   // Use normal draft placement so peg memory, stats and the spent free pick follow shop rules.
   const result = step(

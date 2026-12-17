@@ -1,6 +1,6 @@
 # PLÖNK
 
-**Blue falls. Red rises.** Send a chip through either rail and it comes back on the other side, flipped. Build a board that can score in both directions, beat ten rounds of a Contract, then see how far it can go in Endless.
+**Blue falls. Red rises.** Send a chip through either rail and it comes back on the other side, flipped. Build a board that can score in both directions, beat ten levels of a Contract, then see how far it can go in Endless.
 
 **[Play in your browser](https://macmayo1993.github.io/MobiusPlonk/)** · [All 156 cards](docs/card-index.md) · [Controls](#controls-and-saves) · [Run locally](#development)
 
@@ -46,7 +46,7 @@ Current rules **0.80.0** · December 16, 2026
 - **Tap the title.** The spiral circles the whole word, the chip spins inside the Ö, and the separate Play and recovery buttons are gone. The opening book has larger Yes and No buttons and three color-coded destinations.
 - **Follow a drop.** The translucent score bar moves with the live calculation. During a drop, the Skip bar names the scoring source and shows what it added. Chips are 15% smaller than in the previous build, with curved enamel faces and a bright metal rim. Pegs compress on impact and spring back. Violet Fusion keeps its amethyst finish through a trip around the band.
 - **Time a crit.** The drop starts where the marker is when you press the bar. A gold hit launches a pair from opposite ends of the same column. A chip caught in a fast flip loop now rebounds off the rail.
-- **Plan the finish.** Midgame goals have risen, the Workshop previews the next hazard, and three bosses have alternate rules for crowded boards. Escher shares one return across the whole drop. The optional Hard Closing adds a five-column challenge to the last stage.
+- **Plan the finish.** Midgame goals have risen, the Workshop previews the next hazard, and three bosses have alternate rules for crowded boards. Escher shares one return across the whole drop. The optional Hard Closing adds a five-column challenge to the last round.
 - **Keep your run.** If a Contract save fails, **Unsaved · Retry** lets you try again. The usual Continue path still loads saved runs.
 
 ## Your first drop
@@ -55,7 +55,7 @@ Tap **PLÖNK** on the title screen. Answer **No** to watch a worked example and 
 
 | Page       | What you do                                                                                        | What you spend              |
 | ---------- | -------------------------------------------------------------------------------------------------- | --------------------------- |
-| **PLÖNK**  | Continue a run or start a Standard or Hard Closing Contract. Build a scoring board between rounds. | Cash earned during this run |
+| **PLÖNK**  | Continue a run or start a Standard or Hard Closing Contract. Build a scoring board between levels. | Cash earned during this run |
 | **Mint**   | Run an automatic board, merge chips and upgrade your Mint board.                                   | Brass earned in the Mint    |
 | **Shoppe** | Open Peg Packs, choose Mint upgrades and unlock finishes.                                          | Seals from Contract clears  |
 
@@ -94,7 +94,7 @@ The peg stays visible while its rim lights up. Four diamonds mean PLONKS, diagon
 ### Aim, risk and playback
 
 - The chip normally takes **1.5 seconds** to cross the bar. The gold notch covers **7%** of it. Tap when the chip grows gold wings for a crit. Blue drops from the top and red shoots up from the bottom, both for the cost of one drop.
-- The striped ends each cover **7.5%** of the bar. Tapping when the chip shows a minus sign launches a nega-PLONK. It dives through the twist and subtracts its payout from the stage score, down to zero. You keep cash earned on the drop. The Red Sweep boss adds two more danger zones.
+- The striped ends each cover **7.5%** of the bar. Tapping when the chip shows a minus sign launches a nega-PLONK. It dives through the twist and subtracts its payout from the round score, down to zero. You keep cash earned on the drop. The Red Sweep boss adds two more danger zones.
 - A chip locks its face after **six flips within two seconds** or **12 total flips**. Further rail contacts bounce it back into play. A drop can have six live chips. Trigger generation stops at 800 scoring contacts or 60 simulated seconds.
 - **Skip** keeps all steering applied so far and finishes the remaining flight with no further input. Automatic drops keep their original result.
 
@@ -118,29 +118,29 @@ Each PLONK uses its own base and mult just before contact. Its first three boost
 
 ### Read the score
 
-The number on the moving bar is the **stage score**, including the current drop as it plays. A floating tag follows each active chip. The main display counts the live drop once, even when several chips are in motion. Ribbons under the bar call out combos as they trigger. If you banked 120 and the next drop shows 88 × 3.45, the bar reaches **424**. The percentage stops at 100% while the score can keep climbing.
+The number on the moving bar is the **round score**, including the current drop as it plays. A floating tag follows each active chip. The main display counts the live drop once, even when several chips are in motion. Ribbons under the bar call out combos as they trigger. If you banked 120 and the next drop shows 88 × 3.45, the bar reaches **424**. The percentage stops at 100% while the score can keep climbing.
 
-Tap **Receipt** under the drop track or **Last receipt** in Pause. A House adjustment stays beside the receipt or appears on the stage-clear summary. The receipt shows Looking Glass’s rounded payout adjustment and counts chips created or returned by relics.
+Tap **Receipt** under the drop track or **Last receipt** in Pause. A House adjustment stays beside the receipt or appears on the round-clear summary. The receipt shows Looking Glass’s rounded payout adjustment and counts chips created or returned by relics.
 
-If a drop falls short, the path stays on the board above the recap. The change beside the stage name is the actual score added or lost, including deductions that stop at zero. Tap **Receipt** for the calculation or **Round stats** for the whole level. **Aim next drop** returns you to the board with the meter ready. It never launches a chip for you.
+If a drop falls short, the path stays on the board above the recap. The change beside the round name is the actual score added or lost, including deductions that stop at zero. Tap **Receipt** for the calculation or **Round stats** for the whole round. **Aim next drop** returns you to the board with the meter ready. It never launches a chip for you.
 
-After a [stage clear](docs/screenshots/37-stage-clear.png), soft trails show the final drop. Each trail changes color when a PLONK flips and breaks at rail crossings and teleports. **Start Gala** and **Start Closing** show the next goal and drop count. After Closing, check your rewards on **Open Workshop** or **Run results**.
+After a [round clear](docs/screenshots/37-stage-clear.png), soft trails show the final drop. Each trail changes color when a PLONK flips and breaks at rail crossings and teleports. **Start Gala** and **Start Closing** show the next goal and drop count. After Closing, check your rewards on **Open Workshop** or **Run results**.
 
 Tap a landed PLONK or select one on the receipt to [watch its replay](docs/screenshots/40-plonk-replay.gif). Follow its hits and score from launch to landing. Pause, drag the slider to any point, or focus the slider and use the left and right arrows to inspect individual events. With reduced motion on, the full path appears immediately. Press **Replay** to watch it move.
 
-**Round stats** breaks down triggers, base points, multiplier, cash and the biggest catcher hit by source. **Records** tracks best drop, highest round, best total, wins, rail crossings and Mint progress.
+**Round stats** breaks down triggers, base points, multiplier, cash and the biggest catcher hit by source. **Records** tracks best drop, furthest level, best total, wins, rail crossings and Mint progress.
 
 ## Contracts
 
-Each round has three independent goals. **Preview** gives two drops, **Gala** three and **Closing** four. Clear a goal early to advance. The score resets at each stage while the installed board, gallery and wallet carry forward. If you run out of drops before meeting the stage goal, the Contract ends.
+Each level has three rounds with independent goals. **Preview** gives two drops, **Gala** three and **Closing** four. Clear a goal early to advance. The score resets each round while the installed board, gallery and wallet carry forward. If you run out of drops before meeting the round goal, the Contract ends.
 
-**Standard** requires the score goal at each stage. **Hard Closing** adds a second requirement only in **Round 10, Closing**. Reach the score goal and land in **five different columns** across that stage's drops. Top 3 and bottom 3 light the same column. The lights stay on between drops. If you hit 100% with four lit, use the remaining drops to find one more.
+**Standard** requires the score goal in each round. **Hard Closing** adds a second requirement only in **Level 10, Closing**. Reach the score goal and land in **five different columns** across that round's drops. Top 3 and bottom 3 light the same column. The lights stay on between drops. If you hit 100% with four lit, use the remaining drops to find one more.
 
 ### Goals and rewards
 
-These are the actual targets for a stock opening board. The hazard column shows the cumulative count when the board has room. Seals are awarded once per completed round.
+These are the actual targets for a stock opening board. The hazard column shows the cumulative count when the board has room. Seals are awarded once per completed level.
 
-| Round | Cabinet challenge | Preview |   Gala | Closing | Hazards | Seals |
+| Level | Cabinet challenge | Preview |   Gala | Closing | Hazards | Seals |
 | ----: | ----------------- | ------: | -----: | ------: | ------: | ----: |
 |     1 | First Contact     |     420 |    840 |   1,400 |       0 |     4 |
 |     2 | First Fitting     |     583 |  1,166 |   1,944 |       1 |     3 |
@@ -153,15 +153,15 @@ These are the actual targets for a stock opening board. The hazard column shows 
 |     9 | Breaking Point    |  13,776 | 27,552 |  45,920 |       8 |     2 |
 |    10 | Final boss        |  19,092 | 38,184 |  63,640 |       9 |     6 |
 
-- Preview takes **30%** of the adjusted round goal. Gala takes **60%** and Closing takes **100%**. The game rounds each goal to the nearest point. [See the base quotas and calculation](src/core/content/contract.ts).
-- Each extra occupied socket at the **start** of a Contract adds **15%** of the level-adjusted target. A single-peg invention raises the first Closing from 1,400 to 1,610. A pair raises it to 1,820. Pegs installed later leave this factor alone. For heavily preloaded boards the increase is capped at three times the stage’s base target before level scaling.
-- Rounds **3 and 7** have High Tension. The meter runs 35% faster and the crossing multiplier bonus doubles.
-- You start with **$4**. Entering the Workshop pays **$4 + $1 per unused Closing drop**, plus **$5** after a boss. The first three clears earn **10 Seals**, enough for a Peg Pack. A full ten-round win earns **28 Seals**.
-- After victory, choose **Continue to Endless** to keep the build. Each new base quota grows by 2.15×, rounded to the nearest 50 before stage adjustments. Expect nine hazards, another boss every fifth Endless round and three Seals per clear.
+- Preview takes **30%** of the adjusted level goal. Gala takes **60%** and Closing takes **100%**. The game rounds each goal to the nearest point. [See the base quotas and calculation](src/core/content/contract.ts).
+- Each extra occupied socket at the **start** of a Contract adds **15%** of the level-adjusted target. A single-peg invention raises the first Closing from 1,400 to 1,610. A pair raises it to 1,820. Pegs installed later leave this factor alone. For heavily preloaded boards the increase is capped at three times the round’s base target before level scaling.
+- Levels **3 and 7** have High Tension. The meter runs 35% faster and the crossing multiplier bonus doubles.
+- You start with **$4**. Entering the Workshop pays **$4 + $1 per unused Closing drop**, plus **$5** after a boss. The first three clears earn **10 Seals**, enough for a Peg Pack. A full ten-level win earns **28 Seals**.
+- After victory, choose **Continue to Endless** to keep the build. Each new base quota grows by 2.15×, rounded to the nearest 50 before the round split. Expect nine hazards, another boss every fifth Endless level and three Seals per clear.
 
 ## Bosses and hazards
 
-The Workshop previews the next boss. The run seed picks a boss for rounds 5 and 10, then every fifth Endless round. Consecutive bosses differ.
+The Workshop previews the next boss. The run seed picks a boss for levels 5 and 10, then every fifth Endless level. Consecutive bosses differ.
 
 | Boss              | Rule                                                                                            | How to prepare                                                               |
 | ----------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
@@ -200,7 +200,7 @@ The table uses the 72-peg cabinet. Count rows from the top. Building on a target
 | The Shutter    | Two extra payouts close the catcher to repeats. Land there to reopen it.                                                                 |
 | Counterweight  | Three hits on one pan kick toward the other rail. An opposite hit cancels one weight.                                                    |
 
-Rust and Leech also drain a share of their respective tallies starting in Round 6. The rate climbs from **10% to 30%** in five-point steps, then stays at 30%. Both percentage losses use the tally before the hit and round separately.
+Rust and Leech also drain a share of their respective tallies starting in Level 6. The rate climbs from **10% to 30%** in five-point steps, then stays at 30%. Both percentage losses use the tally before the hit and round separately.
 
 At level 10, hitting Rust with 1,500 PLONKS costs **670**. That includes the flat 20, 450 from the level rate and 200 from the 1,000 above the threshold. An adjacent Quotient Peg cancels the entire loss and pays up to **80 PLONKS** for Rust or **1 mult** for Leech per hit, even during Double Drain.
 
@@ -221,7 +221,7 @@ Every different hazard type reversed adds **25%** to that PLONK’s landing bonu
 
 ## The House Always Wins
 
-A seeded visitor takes **rounds 4 and 8**, then **13, 18, 23…** in Endless. The Workshop names the next visitor. Tap the **lower-left badge** between drops for the active rule and bid prices. The original bosses still appear in rounds 5 and 10. The House applies score adjustments once at settlement, before the next stage is decided. A diving Nega-PLONK skips these adjustments.
+A seeded visitor takes **levels 4 and 8**, then **13, 18, 23…** in Endless. The Workshop names the next visitor. Tap the **lower-left badge** between drops for the active rule and bid prices. The original bosses still appear in levels 5 and 10. The House applies score adjustments once at settlement, before the next round is decided. A diving Nega-PLONK skips these adjustments.
 
 | Visitor       | How to play                                                                                                                                                    |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -232,7 +232,7 @@ A seeded visitor takes **rounds 4 and 8**, then **13, 18, 23…** in Endless. Th
 | Illusionist   | Watch the printed prizes. Top and bottom trade rewards on even-numbered drops.                                                                                 |
 | Mimic         | The biggest gain from your last drop reduces the next payout by up to 35%.                                                                                     |
 | Mathematician | Before drop bonuses, keep total base points between 10 and 100 times the sum of the chips’ multipliers to avoid a 25% penalty.                                 |
-| Auctioneer    | Accept a 25% mult penalty or buy protection for one drop. The price starts at $3 and rises by $1 per drop within the stage. Pay $4 more for +25% mult instead. |
+| Auctioneer    | Accept a 25% mult penalty or buy protection for one drop. The price starts at $3 and rises by $1 per drop within the round. Pay $4 more for +25% mult instead. |
 
 ## Overkill
 
@@ -252,9 +252,9 @@ The rewards stack. At a target of 100,000 a billion points earns all but the Sav
 
 **Compare placements.** Open a peg card, tap **Compare** and select A or B to change its socket. Teal marks a potential pair. Amber marks an existing part. Five practice releases use matching positions and seeds on the current board and on each proposed layout. The median describes a typical payout. Wins count how often a layout beat the original for the same release. Each trial starts fresh, so a part that grows over several drops can take longer to pay off. Selecting a result highlights the socket for your confirmation.
 
-**Peg stats.** Each percentage is the direct change in live score attributed to that part divided by points banked across all stages of the last level. Pegs can influence routes without direct contact. The remaining points include bins, stamps, relics and other sources. Moving or replacing a part can leave its new socket without a matching history.
+**Peg stats.** Each percentage is the direct change in live score attributed to that part divided by points banked across all rounds of the last level. Pegs can influence routes without direct contact. The remaining points include bins, stamps, relics and other sources. Moving or replacing a part can leave its new socket without a matching history.
 
-After Closing, check the next round's rule before spending. **See board** lets you inspect placement through the book page. **Back to Shoppe** returns to the offers.
+After Closing, check the next level's rule before spending. **See board** lets you inspect placement through the book page. **Back to Shoppe** returns to the offers.
 
 | Offer              |             Cost | What you get                                                                                                            |
 | ------------------ | ---------------: | ----------------------------------------------------------------------------------------------------------------------- |
@@ -264,7 +264,7 @@ After Closing, check the next round's rule before spending. **See board** lets y
 | Three shelf offers |           Varies | Parts, parts with a bundled motif, gallery cards or standalone motifs. Shelf prices rise by $8 per purchase this visit. |
 | Reroll             | $3, then $4, $5… | Refresh the shelf and any untaken free choices. Once you keep a free peg, rerolling cannot grant a second one.          |
 
-All 19 interactive relics can appear in the first Workshop on a standard starter board. Within a rarity, every eligible relic has the same chance. Release on gold for a pair. With Trading Places, both chips can earn base even if they miss each other. Bookmark adds a chip from the previous path once per stage.
+All 19 interactive relics can appear in the first Workshop on a standard starter board. Within a rarity, every eligible relic has the same chance. Release on gold for a pair. With Trading Places, both chips can earn base even if they miss each other. Bookmark adds a chip from the previous path once per round.
 
 **Try a new peg.** Place Rubber Band below a cluster to bounce back through it. Aim through Vanishing Point to pulse nearby pegs without bouncing. Supernova charges from incoming scores and fires at 400. Teal arcs show Wet Paint drying on neighboring sockets for future drops.
 
@@ -333,7 +333,7 @@ A socket keeps its motif when the part is replaced. **Euclidean** adds base poin
 | Joan Miró          | Link the first 6 different pegs each drop. From link 3, a new link pays +15 base and +0.15 mult per link. The first revisit to each linked peg from then on pays double. |
 | August Möbius      | A rail or Inverter Gate flip adds 30% of that chip’s mult, at least +2 and at most +20. All chips share a 2s recharge.                                                   |
 | Euclid             | Rail flip → replay the last stretch backward on the new face, skipping drains. Add +20 base and +0.25 mult per replayed hit, up to 10 hits. Shared 2s recharge.          |
-| Francis Galton     | Fork twice per drop. Park in slot 3 or 4 for ×1.25 on that chip. On the last try or a drop that already clears, multiply by this stage’s center count, up to ×4.         |
+| Francis Galton     | Fork twice per drop. Park in slot 3 or 4 for ×1.25 on that chip. On the last try or a drop that already clears, multiply by this round’s center count, up to ×4.         |
 
 Magritte counts direct hits separately for each PLONK. Passing through a peg or hitting one disabled by Wet Ink does not count. At the six-chip limit, the next eligible hit or flip can still make the pair once a slot opens. A twin inherits the score when Magritte’s frame is read, so put a mult boost earlier in the reading order.
 
@@ -371,7 +371,7 @@ Merge two matching chips by dragging one onto the other, selecting both or using
 
 A fresh Contract starts with the Mint Peg and Furnace Peg. You may bring **one invention** from the Mint and choose where to place it. Its rank and orientation travel with it. A mirrored pair uses two sockets and counts as one selection.
 
-After **Round 3**, trade the original free Peg Pack for a different unused Mint invention before rerolling or taking the free pick. This is a way to add a second invention without raising the starting quota factor. A pack part has five Contract uses and wears out after the fifth. Only selecting it for transfer consumes a use. An anchor makes it permanent. You earn one anchor at Mint levels **3, 6, 9, 12 and 15**.
+After **Level 3**, trade the original free Peg Pack for a different unused Mint invention before rerolling or taking the free pick. This is a way to add a second invention without raising the starting quota factor. A pack part has five Contract uses and wears out after the fifth. Only selecting it for transfer consumes a use. An anchor makes it permanent. You earn one anchor at Mint levels **3, 6, 9, 12 and 15**.
 
 ## Shoppe
 

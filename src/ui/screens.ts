@@ -253,7 +253,7 @@ function rulesSection(): HTMLElement {
   );
   item(
     'Levels',
-    `Preview gives you 2 drops, Gala 3 and Closing 4. Scores reset each stage. A starting Mint peg raises goals by 15%, a pair by 30%. Clear level ${ROUNDS.length} for Endless.`,
+    `Preview gives you 2 drops, Gala 3 and Closing 4. Scores reset each round. A starting Mint peg raises goals by 15%, a pair by 30%. Clear level ${ROUNDS.length} for Endless.`,
   );
   item(
     'Flip loops',
@@ -886,7 +886,7 @@ export function contractBody(saved: string | null, handlers: ContractChoiceHandl
     handlers.onNewContract(true),
   );
   hard.append(
-    el('small', 'contract-progress', `Final stage · Quota + ${HARD_CLOSING_COLUMNS} lit columns`),
+    el('small', 'contract-progress', `Final round · Quota + ${HARD_CLOSING_COLUMNS} lit columns`),
   );
   actions.append(fresh, hard);
 

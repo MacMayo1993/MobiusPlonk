@@ -148,7 +148,7 @@ export const EXHIBITS = {
     name: 'Bookmark',
     price: 8,
     summary:
-      'Pick a hit from the last path. Launch an extra chip from that peg on the opposite face with +12 base. Keep your normal launch. Once per stage.',
+      'Pick a hit from the last path. Launch an extra chip from that peg on the opposite face with +12 base. Keep your normal launch. Once per round.',
     params: {},
     tuning: [12, 20, 30, 45],
     measure: 'Extra chip’s base bonus',
@@ -196,7 +196,7 @@ export const EXHIBITS = {
     name: 'All In',
     price: 7,
     summary:
-      'Stake up to $8 once per stage. Each dollar adds +0.12 mult on launch and +12.5% at landing to your lead chip. Dark releases cancel the bet.',
+      'Stake up to $8 once per round. Each dollar adds +0.12 mult on launch and +12.5% at landing to your lead chip. Dark releases cancel the bet.',
     params: {},
     tuning: [120, 140, 160, 180],
     measure: 'Mult per dollar',
@@ -232,7 +232,7 @@ export const EXHIBITS = {
     name: 'Safety Pin',
     price: 7,
     summary:
-      'Block the first exposed drain each stage for +12 base and +50% at landing. Move a drain before Preview starts for +24 base and +100% there instead.',
+      'Block the first exposed drain each round for +12 base and +50% at landing. Move a drain before Preview starts for +24 base and +100% there instead.',
     params: {},
     tuning: [24, 36, 48, 60],
     measure: 'Base at pinned socket · half on Auto',

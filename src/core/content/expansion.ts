@@ -30,7 +30,7 @@ export const VISITORS = {
   },
   auctioneer: {
     name: 'The Auctioneer',
-    text: 'The house takes 25% of mult. Buy a one-drop pass or a premium pass that also adds 25% mult. Prices rise with each drop in a stage.',
+    text: 'The house takes 25% of mult. Buy a one-drop pass or a premium pass that also adds 25% mult. Prices rise with each drop in a round.',
   },
 } as const;
 export type Visitor = keyof typeof VISITORS;

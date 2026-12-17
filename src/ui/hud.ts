@@ -27,11 +27,11 @@ export interface RelicChip {
 }
 
 export interface HudModel {
-  /** The plate at the left: "R3" ("E2" in Endless, "WS" in the workshop) over "of 10". */
+  /** The plate at the left: "L3" ("E2" in Endless, "WS" in the workshop) over "of 10". */
   readonly plate: string;
   readonly stage?: Stage;
   readonly plateOf: string;
-  /** The plate in words, for assistive technology: "Round 3 of 10". */
+  /** The plate in words, for assistive technology: "Level 3 of 10, Gala, round 2 of 3". */
   readonly plateLabel: string;
   /** The round's name. */
   readonly title: string;
@@ -340,7 +340,7 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
         const name = model.stage ? STAGES[model.stage].name : '';
         figure.innerHTML = model.stage ? propOneFigure(model.stage) : '';
         figure.style.display = model.stage ? '' : 'none';
-        const prefix = round.startsWith('E') ? 'Endless ' : 'Round ';
+        const prefix = round.startsWith('E') ? 'Endless ' : 'Level ';
         stageName.textContent = prefix + round.slice(1) + (name ? ' · ' + name : '');
         compactStage.textContent = name ? round + ' · ' + name : round;
         compactStage.title = model.plateLabel;

@@ -148,7 +148,7 @@ export function showPegStats(
             run.round +
             ' · ' +
             compactScore(data.total) +
-            ' points across all stages. Each share measures the direct score change at that peg. Later multipliers, stamps and bins earn their own points.'
+            ' points across all rounds. Each share measures the direct score change at that peg. Later multipliers, stamps and bins earn their own points.'
         : 'No complete score history yet. Play a level to record the contributions.',
     ),
   );

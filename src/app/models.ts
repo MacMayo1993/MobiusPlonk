@@ -63,6 +63,7 @@ import {
   RELIC_IDS,
   SAVANT_IDS,
   PART_IDS,
+  formatMilli,
   type CardRarity,
   type PackKind,
 } from '../core/index.ts';
@@ -190,6 +191,47 @@ export function roundIntroModel(run: RunState) {
 
 function levelName(round: number): string {
   return round > ROUNDS.length ? `Endless ${round - ROUNDS.length}` : `Level ${round}`;
+}
+
+type BinLanding = Extract<DropResult['ledger'][number], { kind: 'bin' }>;
+
+/**
+ * A catcher as the board labels it ("×2.0", "+40", "$3"), read from what it paid. The labels on
+ * the board can move (Carousel, a swapped row), so the payment is the reliable record. A dark
+ * PLONK's catcher reads as it paid: "×0.5", "−40".
+ */
+function catcherLabel(landing: BinLanding): string | null {
+  if (landing.cash > 0) return money(landing.cash);
+  const op = landing.binOps > 0 ? landing.ops[0] : undefined;
+  if (op?.kind === 'mulMult')
+    return '×' + formatMilli(op.factorMilli, op.factorMilli % 100 ? 2 : 1);
+  if (op?.kind === 'addChips') return (op.chips < 0 ? '−' : '+') + Math.abs(op.chips);
+  return null;
+}
+
+/** "a", "a and b", "a, b and c". */
+const wordList = (items: readonly string[]): string =>
+  items.length < 2 ? (items[0] ?? '') : items.slice(0, -1).join(', ') + ' and ' + items.at(-1)!;
+
+/**
+ * Where a drop's PLONKS landed and the cash it earned: "Landed in $3 · +$3 cash". The HUD and
+ * its cash counter are hidden behind the drop summary, so this is the player's one look at it.
+ */
+export function landingSummary(drop: DropResult): string | null {
+  const bins: string[] = [];
+  for (const event of drop.ledger) {
+    if (event.kind !== 'bin') continue;
+    const label = catcherLabel(event);
+    if (label) bins.push(label);
+  }
+  const cash = drop.cashEarned;
+  const parts = [];
+  if (bins.length) {
+    const shown = bins.length > 4 ? [...bins.slice(0, 3), `${bins.length - 3} more`] : bins;
+    parts.push('Landed in ' + wordList(shown));
+  }
+  if (cash !== 0) parts.push(`${cash < 0 ? '−' : '+'}${money(Math.abs(cash))} cash`);
+  return parts.length ? parts.join(' · ') : null;
 }
 
 /** Use the committed delta, including the zero floor on a diving PLÖNK. */
@@ -364,9 +406,11 @@ export function hudModel({
   }
   const info = roundInfo(run.round, run.seed);
   return {
-    plate: `${info.endless ? 'E' + (run.round - ROUNDS.length) : 'R' + run.round}${run.stage ? '.' + run.stage : ''}`,
+    plate: `${info.endless ? 'E' + (run.round - ROUNDS.length) : 'L' + run.round}${run.stage ? '.' + run.stage : ''}`,
     plateOf: info.endless ? 'endless' : `of ${ROUNDS.length}`,
-    plateLabel: `${info.endless ? 'Endless ' + (run.round - ROUNDS.length) : 'Round ' + run.round + ' of ' + ROUNDS.length}${run.stage ? ', stage ' + run.stage + ' of 3' : ''}`,
+    // A level has three rounds: Preview, Gala and Closing (design log, "Each round opens on a
+    // Prop. I plate"). "Level" is the number; "round" is the step within it.
+    plateLabel: `${info.endless ? 'Endless ' + (run.round - ROUNDS.length) : 'Level ' + run.round + ' of ' + ROUNDS.length}${run.stage ? `, ${STAGES[run.stage].name}, round ${run.stage} of 3` : ''}`,
     title: info.name,
     ...(run.stage && { stage: run.stage }),
     quota: stageQuota(info.quota, run.round, run.stage, run.extraSockets),
@@ -807,7 +851,7 @@ export function workshopModel(
 const BOSS_HINTS: Record<Exclude<BossId, 'auditor'>, string> = {
   customsHouse: 'Watch the toll notches. The opposite rail always pays.',
   seamstress:
-    'Dead Seam zeroes crossings: build PLONKS and multiplier on parts and bins before round 5.',
+    'Dead Seam zeroes crossings: build PLONKS and multiplier on parts and bins before level 5.',
   blank: 'Dull Steel halves plain pegs: more parts, and motifs on the pegs PLONKS hit most.',
   leechKing:
     'Double Drain doubles Rust and Leech losses. A Quotient Peg turns hazards beside it into gains.',
@@ -837,7 +881,7 @@ export function hintFor(run: RunState): string {
   if (run.placements.length <= 3) {
     return 'Open the free Peg Pack at every workshop: each peg adds to every drop that touches it.';
   }
-  return 'Multiplier wins late rounds: Furnace Pegs and red hits build it, and Parity Amplifiers multiply it after a face change.';
+  return 'Multiplier wins late levels: Furnace Pegs and red hits build it, and Parity Amplifiers multiply it after a face change.';
 }
 
 export function endModel(run: RunState): EndModel {

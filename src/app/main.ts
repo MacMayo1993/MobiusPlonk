@@ -251,6 +251,7 @@ import {
   relicChips,
   ruleBadge,
   dropRecapModel,
+  landingSummary,
   roundClearModel,
   roundIntroModel,
   roundTitle,
@@ -661,6 +662,12 @@ function main(): void {
     fitHeight: frame.worldHeight + 0.4,
     prefs,
   });
+  // ?perf: frame timing and render switches for measuring on a real phone (loaded only then).
+  if (new URLSearchParams(window.location.search).has('perf')) {
+    void import('../render/perfOverlay.ts').then(({ createPerfOverlay }) =>
+      createPerfOverlay(stage),
+    );
+  }
   const discs = createDiscsView(
     frame,
     makeDisc,
@@ -1508,10 +1515,16 @@ function main(): void {
       view.setIdleCount(1);
     }
     hopper.root.visible = mode === 'mint' && !mintPendingPack;
+    // Six empty frames are dead space over the board, so a run hides them while aiming until it
+    // owns a relic. A height-bound board grows into the freed space; a width-bound one (a
+    // portrait phone) moves up under the drop bar. The Workshop and peg placement keep them:
+    // that is where relics are bought and arranged.
     vitrine.root.visible =
       (mode === 'menu' && !guide) ||
       (mode === 'game' &&
-        (shown?.phase === 'aiming' || shown?.phase === 'workshop' || shown?.phase === 'placing'));
+        ((shown?.phase === 'aiming' && shown.relics.length > 0) ||
+          shown?.phase === 'workshop' ||
+          shown?.phase === 'placing'));
     vitrine.setRelics(
       mode === 'menu' ? titleGallery : (shown?.relics ?? []),
       mode === 'game' ? shown?.cardStamps : undefined,
@@ -2035,9 +2048,13 @@ function main(): void {
         waitForLanding: result?.outcome !== 'lost',
         onEvent,
         onBank: (landing) => deposits.send(landing, !!nega),
+        // A steered drop banks its landings only when it settles: until then the bin breathes.
+        onPending: (row, bin) => view.holdBin(row, bin),
+        onSettle: () => view.releaseBins(),
         onRebound: (touch) => view.markRail(touch.side, touch.y, touch.face),
         onFinish: (done) => {
           view.clearRailMarks();
+          view.releaseBins();
           // Cut short by leaving the screen: the drop is already committed, just stop playing.
           playing = 'none';
           popups.setLane(null);
@@ -2122,12 +2139,13 @@ function main(): void {
   function showDropSummary(
     result: ReturnType<typeof roundClearModel> | ReturnType<typeof dropRecapModel>,
     adjustment: string | null,
+    landed: string | null,
     routes: readonly PathPoint[][],
     onReceipt: () => void,
   ): Promise<void> {
     return new Promise((resolve) => {
       const page = dropSummaryPage(
-        { ...result, adjustment },
+        { ...result, adjustment, landed },
         () => modal.close(),
         () => {
           if (contributions)
@@ -2295,6 +2313,7 @@ function main(): void {
       await showDropSummary(
         continuing ? dropRecapModel(after, applied) : roundClearModel(shown, after, rewardLabel),
         adjustment ? `${adjustment.source.label} ${headlineText}` : null,
+        landingSummary(drop),
         clearRoutes(drop, journeys, !!nega),
         openLastReceipt,
       );
@@ -2308,7 +2327,7 @@ function main(): void {
       audited = null;
       tally = START_TALLY;
       const target = stageQuota(info.quota, after.round, after.stage, after.extraSockets);
-      status = `Stage ${after.stage}/3 · ${STAGES[after.stage].name} · ${score(target)} in ${after.dropsLeft} drops`;
+      status = `Round ${after.stage}/3 · ${STAGES[after.stage].name} · ${score(target)} in ${after.dropsLeft} drops`;
       render();
       return;
     }
@@ -2324,7 +2343,7 @@ function main(): void {
     }
     shown = after;
     audited = null;
-    status = outcome === 'cleared' ? 'Round cleared' : '';
+    status = outcome === 'cleared' ? 'Level cleared' : '';
     render();
     if (outcome === 'cleared') workshop.panel.focus({ preventScroll: true });
     if (outcome === 'won' || outcome === 'lost') openEnd();
@@ -3572,7 +3591,7 @@ function main(): void {
     const runs = home ? mint.state().placements.find((p) => p.pegId === id)?.runsLeft : undefined;
     const position = [
       `Row ${peg.row + 1}, peg ${peg.col + 1}`,
-      part ? (rank === PLONK_RANK ? 'PLONKed' : `Level ${rank}`) : null,
+      part ? (rank === PLONK_RANK ? 'PLONKed' : `Rank ${rank}`) : null,
       runs === undefined
         ? home && part
           ? 'Permanent'
@@ -4196,22 +4215,29 @@ function main(): void {
       if (switchBoard(entry, mint.state().cabinetId)) return;
       arriveInMint(entry);
     };
+    // Only a "Yes" reaches this picker. Going on from it counts as having read the Field Guide,
+    // so the first Contract opens straight onto the board instead of on the book's index.
+    // Back to the question commits nothing.
+    const known = (next: () => void) => () => {
+      markTutorialSeen();
+      next();
+    };
     const destinations = () =>
       page.ask(null, [
         {
           label: 'PLÖNK',
           tone: 'red',
-          onChoose: openContracts,
+          onChoose: known(openContracts),
         },
         {
           label: 'Mint',
           tone: 'blue',
-          onChoose: () => leaveTo('mint'),
+          onChoose: known(() => leaveTo('mint')),
         },
         {
           label: 'Shoppe',
           tone: 'gold',
-          onChoose: () => leaveTo('mint-shoppe'),
+          onChoose: known(() => leaveTo('mint-shoppe')),
         },
         { label: 'Back', onChoose: question },
       ]);

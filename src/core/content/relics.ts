@@ -42,7 +42,7 @@ export const RELICS = {
   twinHopper: {
     name: 'Twin Hopper',
     price: 8,
-    summary: 'Last drop of each stage → launch 2 PLONKS.',
+    summary: 'Last drop of each round → launch 2 PLONKS.',
     params: { discs: 2 },
   },
   brassResonance: {
@@ -67,7 +67,7 @@ export const RELICS = {
   extraToken: {
     name: 'Extra Token',
     price: 9,
-    summary: 'Each later stage → +1 drop.',
+    summary: 'Each later round → +1 drop.',
     params: { drops: 1 },
   },
   steadyHand: {
@@ -99,7 +99,7 @@ export const RELICS = {
   fullHouse: {
     name: 'Full House',
     price: 7,
-    summary: 'Fourth distinct bin in a round → +$5 and +60 PLONKS.',
+    summary: 'Fourth distinct bin in a level → +$5 and +60 PLONKS.',
     params: { count: 4, cash: 5, chips: 60 },
   },
   bookends: {
@@ -317,7 +317,7 @@ export const RELICS = {
     callout: 'CENTER COUNT',
     era: '1822–1911',
     summary:
-      'Fork twice per drop. Park in slot 3 or 4 for ×1.25 on that chip. On the last try or a drop that already clears, multiply by this stage’s center count, up to ×4.',
+      'Fork twice per drop. Park in slot 3 or 4 for ×1.25 on that chip. On the last try or a drop that already clears, multiply by this round’s center count, up to ×4.',
     params: { maxForks: 2, firstSlot: 3, lastSlot: 4, maxClosingFactor: 4, centerBonusMilli: 250 },
   },
   rowLedger: {
@@ -411,7 +411,7 @@ export const RELICS = {
     name: 'Sidecar',
     price: 8,
     summary:
-      'First drop of each stage → launch an extra PLONK one lane toward the centre, on the same face.',
+      'First drop of each round → launch an extra PLONK one lane toward the centre, on the same face.',
     params: { extra: 1, plonkExtra: 2 },
   },
   railJet: {

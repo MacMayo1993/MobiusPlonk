@@ -189,7 +189,7 @@ export function pegGuide(
       );
     case 'duskLamp':
       return run.workshop
-        ? 'An early stage clear can skip the ×3.'
+        ? 'Clearing a round early can skip the ×3.'
         : run.dropsLeft === 1
           ? 'Lit for this attempt.'
           : run.dropsLeft - 1 + ' drops before it lights. Clearing early skips it.';
