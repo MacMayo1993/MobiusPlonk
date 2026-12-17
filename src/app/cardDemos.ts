@@ -564,7 +564,7 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
       ' next time.';
   if (id === 'extraToken')
     subtitle +=
-      ' Opening stage · ' + dropsForRound([], 1) + ' → ' + dropsForRound(relics, 1) + ' drops.';
+      ' Opening round · ' + dropsForRound([], 1) + ' → ' + dropsForRound(relics, 1) + ' drops.';
   if (id === 'steadyHand')
     subtitle += ' Sweep · ' + AIM.sweepMs + ' → ' + meterFor(stage).sweepMs + ' ms.';
   if (id === 'gildedNotch') {
@@ -884,7 +884,7 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
       scene = {
         key: `page:${pageKey}`,
         title: 'Upgraded Level 4 Cabinet',
-        subtitle: 'When you clear a stage, the last drop’s paths stay on the glass.',
+        subtitle: 'When you clear a round, the last drop’s paths stay on the glass.',
         backdrop: 3,
         placements,
         stamps: new Map(),

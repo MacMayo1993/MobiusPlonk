@@ -117,7 +117,7 @@ export const PARTS = {
     name: 'Scaling Core',
     price: 6,
     rarity: 'rare',
-    summary: 'Hit → +40 PLONKS, +0.40 mult, and +15 PLONKS per round cleared.',
+    summary: 'Hit → +40 PLONKS, +0.40 mult, and +15 PLONKS per level cleared.',
     params: { chips: 40, multMilli: 400, chipsPerClearedRound: 15 },
   },
   stitchPair: {
@@ -348,7 +348,7 @@ export const PARTS = {
     price: 6,
     rarity: 'rare',
     summary:
-      'Round clear → melt the part on its left. Each $ of its price permanently adds +12 PLONKS and +0.10 mult per hit.',
+      'Level clear → melt the part on its left. Each $ of its price permanently adds +12 PLONKS and +0.10 mult per hit.',
     params: { chips: 10, chipsPerCash: 12, multPerCashMilli: 100 },
   },
   sugarPeg: {

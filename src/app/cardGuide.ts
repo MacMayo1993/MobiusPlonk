@@ -175,8 +175,8 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
     }
     case 'sidecar':
       return riders
-        ? face + ' · +' + riders + ' on this stage opener. Aim off-centre to cover adjacent lanes.'
-        : 'Ready again on the first drop of the next stage.';
+        ? face + ' · +' + riders + ' on this opening drop. Aim off-centre to cover adjacent lanes.'
+        : 'Ready again on the first drop of the next round.';
     case 'rowLedger':
     case 'columnLedger': {
       const { every, maxHits } = RELICS[id].params;
@@ -286,12 +286,12 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
         : 'Phantom ready · ' + Math.round(ghostAt * 100) + '% across the meter.';
     case 'twinHopper':
       return run.workshop
-        ? 'Save it for a stage’s final attempt.'
+        ? 'Save it for a round’s final attempt.'
         : run.dropsLeft === 1
           ? 'Ready on this launch.'
           : run.dropsLeft - 1 + ' attempts until the extra launch.';
     case 'extraToken':
-      return 'Adds a marked attempt at the start of each later stage. Clearing early leaves it unused.';
+      return 'Adds a marked attempt at the start of each later round. Clearing early leaves it unused.';
     case 'bookends':
       return bins;
     case 'sympatheticBins': {
@@ -489,9 +489,9 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
     case 'savantGalton':
       return (
         (run.galtonCenterChips ?? 0) +
-        ' center landings this stage · ×' +
+        ' center landings this round · ×' +
         Math.max(1, Math.min(4, run.galtonCenterChips ?? 0)) +
-        ' on the last attempt or a clear. Cap ×4. Resets each stage.'
+        ' on the last attempt or a clear. Cap ×4. Resets each round.'
       );
   }
 }

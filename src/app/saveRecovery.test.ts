@@ -239,7 +239,7 @@ describe('saved cabinet recovery', () => {
     ).toEqual([1, 1]);
     expect(inventions(mint.state(), true).map((p) => p.pegId)).toEqual([1, 2]);
     const pick = { source: 1, part: 'vaneMagnet' as const, target: 3 };
-    expect(() => controller.deliver(pick)).toThrow(/round-three/);
+    expect(() => controller.deliver(pick)).toThrow(/level-three/);
     // Put a cleared round-three save through the same load path as refreshing in the shop.
     const cleared = step(
       { ...run, round: 3, roundsCleared: 2, stage: 3, roundScore: 1_000_000 },

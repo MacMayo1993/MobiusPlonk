@@ -114,7 +114,7 @@ export function exhibitControls(
   }
   if (mode === 'stake') {
     if (w) return note('Set your stake before the next launch.');
-    if (ex?.used?.allIn) return note('Stake spent. Refreshes next stage.');
+    if (ex?.used?.allIn) return note('Stake spent. Refreshes next round.');
     const n = stakeAmount(run);
     if (n > 0)
       option(
@@ -204,12 +204,12 @@ export function exhibitControls(
       w
         ? 'Auto blocks the first exposed drain. Move one at the start of Preview to double the base bonus.'
         : ex?.used?.safetyPin
-          ? 'Used this stage.'
+          ? 'Used this round.'
           : selected.length
             ? 'Pin locked until next Preview.'
             : 'Auto protects your first exposed hit.',
     );
-  if (mode === 'bookmark' && ex?.used?.bookmark) return note('Used this stage.');
+  if (mode === 'bookmark' && ex?.used?.bookmark) return note('Used this round.');
   let values = [...selected];
   const imprint = id === 'badPress' || id === 'stencil' ? id : undefined;
   const replay = mode === 'print' || mode === 'refund' || mode === 'bookmark';

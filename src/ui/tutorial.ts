@@ -152,7 +152,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       plate: 'Plate II',
       image: '02-workshop.jpg',
       caption: 'The Workshop opens after Closing: open the free Peg Pack, then buy packs or cards.',
-      heading: 'Stages & the Workshop',
+      heading: 'Rounds & the Workshop',
       text: [
         `Each level gives you ${STAGES[1].drops} drops in ${STAGES[1].name}, ${STAGES[2].drops} in ${STAGES[2].name} and ${STAGES[3].drops} in ${STAGES[3].name}. The score resets each stage.\n\n`,
         'Check the final paths and Round stats after a clear. Finish Closing to visit the Workshop. Clear level ',
@@ -320,7 +320,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       image: '09-combo-swarm.jpg',
       caption: 'Watch blue and red collide to make purple.',
       heading: 'Multiball & Violet Fusion',
-      text: 'Sidecar adds a PLONK on the first drop of a stage. Wishbone splits an opposite-face twin on a solid middle-row hit. Each PLONK builds its own score.',
+      text: 'Sidecar adds a PLONK on the first drop of a round. Wishbone splits an opposite-face twin on a solid middle-row hit. Each PLONK builds its own score.',
       actionLabel: 'Watch the collision',
       action:
         'With Violet Fusion, blue and red merge into purple. Their scores combine at ×1, then gain 50 points and +0.50 mult. Kingmaker doubles the best PLONK after all landings.',
@@ -404,7 +404,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       plate: 'Plate XIII',
       image: '13-hazards-boss.jpg',
       caption: 'House hazards live: click any hazard pill to watch how it strikes the cabinet.',
-      heading: [bookInk('red', 'Hazards'), ' & Boss Rounds'],
+      heading: [bookInk('red', 'Hazards'), ' & Boss Levels'],
       text: 'See board reveals the next hazards. Tap one to find its counter. Install on it to move it, or beside it to protect the route. Turnabout reverses all eight hazard types.',
       actionLabel: 'Hard Closing',
       action: `In Hard Closing mode, meet the final quota and light ${HARD_CLOSING_COLUMNS} different columns. Top and bottom landings in the same column count once.`,

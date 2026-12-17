@@ -2317,7 +2317,7 @@ function main(): void {
       audited = null;
       tally = START_TALLY;
       const target = stageQuota(info.quota, after.round, after.stage, after.extraSockets);
-      status = `Stage ${after.stage}/3 · ${STAGES[after.stage].name} · ${score(target)} in ${after.dropsLeft} drops`;
+      status = `Round ${after.stage}/3 · ${STAGES[after.stage].name} · ${score(target)} in ${after.dropsLeft} drops`;
       render();
       return;
     }
@@ -2333,7 +2333,7 @@ function main(): void {
     }
     shown = after;
     audited = null;
-    status = outcome === 'cleared' ? 'Round cleared' : '';
+    status = outcome === 'cleared' ? 'Level cleared' : '';
     render();
     if (outcome === 'cleared') workshop.panel.focus({ preventScroll: true });
     if (outcome === 'won' || outcome === 'lost') openEnd();

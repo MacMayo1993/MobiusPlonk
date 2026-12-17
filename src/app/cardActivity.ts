@@ -279,7 +279,7 @@ export function cardActivity(
           label +
           (riders
             ? launched + ' extra launched' + (launched < riders ? ' · at capacity' : '')
-            : 'waiting for the next stage')
+            : 'waiting for the next round')
         );
       }
       case 'antipodeLauncher':
@@ -304,7 +304,7 @@ export function cardActivity(
             : 'waiting for the last attempt')
         );
       case 'extraToken':
-        return label + 'bonus attempt included in the stage allowance';
+        return label + 'bonus attempt included in the round allowance';
       case 'solarInversion':
       case 'ghostReel':
         return (

@@ -26,7 +26,7 @@ export const ROUNDS: readonly RoundDef[] = [
     name: 'First Fitting',
     quota: 1800,
     rule: null,
-    brief: 'First round with a part you installed.',
+    brief: 'First level with a part you installed.',
   },
   {
     name: 'Hot Rails',
