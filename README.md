@@ -14,8 +14,10 @@
 
 ## What's new
 
-Current rules **0.78.0** · December 15, 2026
+Current rules **0.80.0** · December 16, 2026
 
+- **Make point hits count.** When one chip has 1 million base and ×1,000 mult, a boosted blue hit adds 8 million points. [See how hits scale](#how-hits-scale).
+- **Build a pair with Magritte.** Flip or make 16 peg hits to copy a chip’s base and multiplier. Each half then scores independently and doubles on landing. [See all eight Savant changes](#the-eight-legendary-savants).
 - **Look inside the glass.** The cabinet has a beveled edge, deeper peg shadows and brushed metal trim. The two strongest airborne PLONKs light nearby surfaces, and powered chips reflect their face colors in the glass.
 - **Follow the payout.** A catcher compresses with the impact, light runs to its backstop and the PLONK’s final personal score flies to the counter. A positive drop lights the case in gold at 1M, blue at 100M, violet at 1B and champagne at 1T. From 1B, the pegs you hit light up in order, once each. You can keep playing during the effect.
 - **Watch each PLONK power up.** Its own points light the rim at 1K, add sparks at 10K and charge the ring at 100K. Look for orbiting diamonds at 1M, a double helix at 10M, bending light at 100M and a gravity lens at 1B. The halo fractures at 100B and twists into a Möbius strip at 1T. A loss can cool the chip back down.
@@ -95,6 +97,24 @@ The peg stays visible while its rim lights up. Four diamonds mean PLONKS, diagon
 - The striped ends each cover **7.5%** of the bar. Tapping when the chip shows a minus sign launches a nega-PLONK. It dives through the twist and subtracts its payout from the stage score, down to zero. You keep cash earned on the drop. The Red Sweep boss adds two more danger zones.
 - A chip locks its face after **six flips within two seconds** or **12 total flips**. Further rail contacts bounce it back into play. A drop can have six live chips. Trigger generation stops at 800 scoring contacts or 60 simulated seconds.
 - **Skip** keeps all steering applied so far and finishes the remaining flight with no further input. Automatic drops keep their original result.
+
+### How hits scale
+
+Each PLONK uses its own base and mult just before contact. Its first three boosted hits at each socket scale with that account. A hit at the printed value uses no charge. A rail flip keeps the count. New chips get their own counts.
+
+| Direct hit                      | Starting reward | At 1M base × 1,000 mult | Points added |
+| ------------------------------- | --------------: | ----------------------: | -----------: |
+| Blue plain                      |         +8 base |             +8,000 base |           8M |
+| Red plain                       |      +0.15 mult |               +7.5 mult |         7.5M |
+| Blue plain with Polarity Polish |        +15 base |            +15,000 base |          15M |
+| Full unranked Abacus            |        +48 base |            +48,000 base |          48M |
+
+- **Base** starts growing above 1,000. Each printed point adds 0.1% of the base above 1,000, up to 8% extra per award. **Mult** starts growing above ×20. Each printed +0.20 adds 1% of the mult above ×20, also up to 8%. Add the extra to the printed reward, rounding base to whole points and mult to thousandths.
+- **Multiplying pegs** pay the full factor on the first three factor hits by each chip at that socket. Further hits pay half the portion above ×1. For example, ×2 becomes ×1.5. Visiting another peg leaves the count intact. Catchers still pay their full factor.
+- **Copies** from Echo Chamber and Fractal repeat the resolved amount. Pulses, pass-throughs, negative hits, cash, transfers and refunds receive no new scaling. A copier running a part directly counts at its own socket.
+- **Large hits** show the change in that chip’s score in points when the gain reaches 10,000. Mixed factor hits, capped scores and separate motif labels keep their original units. Replay marks boosted hits as **Scaled** and reduced factors as **Half bonus**.
+
+[See the affected relics and five new landing rewards](docs/card-index.md#scaling-and-landing-rewards).
 
 ### Read the score
 
@@ -304,18 +324,20 @@ A socket keeps its motif when the part is replaced. **Euclidean** adds base poin
 
 ### The eight Legendary Savants
 
-| Savant             | What changes                                                                                                                                                 |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| René Magritte      | A rail or gate flip splits a chip into blue and red once per chip. The card takes two seconds to recharge.                                                   |
-| Salvador Dalí      | A landing also pays adjacent catchers. Each multiplier splashes at full strength once for a launch chip. Repeats and mid-drop copies add its excess over ×1. |
-| M.C. Escher        | The first landing returns a chip to the top. All chips share one return per drop, and a spent Magritte split stays spent.                                    |
-| Giorgio de Chirico | A solid hit with a distinct available mirror pays +24 PLONKS on blue or +0.40 mult on red.                                                                   |
-| Joan Miró          | Link the first six distinct pegs. From the third link, hitting a linked peg pays +25 PLONKS and +0.25 mult per link. Revisits pay half after the sixth link. |
-| August Möbius      | A rail flip adds 10% of current mult, from +0.60 to +20. The card takes two seconds to recharge.                                                             |
-| Euclid             | A crossing replays the chip's hits since its previous crossing in reverse order on the new face. The card takes two seconds to recharge.                     |
-| Francis Galton     | The first two eligible hits fork chips. Center landings in either row build a stage-ending multiplier up to ×4.                                              |
+| Savant             | What changes                                                                                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| René Magritte      | Flip at a rail or gate, or hit pegs 16 times. An opposite-color twin copies base and mult. Both land for ×2. No repeat or negative splits. Max 2 pairs per drop.         |
+| Salvador Dalí      | Splash both neighbors, wrapping at the edges. Each slot can multiply a launch chip once per drop. Repeats and copies add only the mult above ×1.                         |
+| M.C. Escher        | Once per drop, the first catch pays and sends a blue PLONK back to the top. It keeps the mult (×1 to ×5) and any used Magritte split.                                    |
+| Giorgio de Chirico | A mirrored peg pays +24 base on blue or +0.40 mult on red. Hit its reflection to earn both on that pair for the rest of the drop.                                        |
+| Joan Miró          | Link the first 6 different pegs each drop. From link 3, a new link pays +15 base and +0.15 mult per link. The first revisit to each linked peg from then on pays double. |
+| August Möbius      | A rail or Inverter Gate flip adds 30% of that chip’s mult, at least +2 and at most +20. All chips share a 2s recharge.                                                   |
+| Euclid             | Rail flip → replay the last stretch backward on the new face, skipping drains. Add +20 base and +0.25 mult per replayed hit, up to 10 hits. Shared 2s recharge.          |
+| Francis Galton     | Fork twice per drop. Park in slot 3 or 4 for ×1.25 on that chip. On the last try or a drop that already clears, multiply by this stage’s center count, up to ×4.         |
 
-Each cooldown belongs to its Savant and is shared across all chips. Galton counts columns 3 and 4 during the stage. He pays on the final available drop or a drop that would already clear the stage. In Hard Closing, an early clear also requires all five lights.
+Magritte counts direct hits separately for each PLONK. Passing through a peg or hitting one disabled by Wet Ink does not count. At the six-chip limit, the next eligible hit or flip can still make the pair once a slot opens. A twin inherits the score when Magritte’s frame is read, so put a mult boost earlier in the reading order.
+
+Möbius and Euclid each have a separate recharge shared across chips. Galton counts both rows. An Escher warp leaves the slot empty, so only a chip that stays earns the center reward. In Hard Closing, an early clear still requires all five lights.
 
 ## Mint
 

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   mulMilli,
-  START_TALLY,
+  DISC_START,
+  ScoreReplay,
+  mirrorSocket,
   buildPegs,
   chuteX,
   EMPTY_BOARD,
@@ -88,7 +90,8 @@ describe('new relics', () => {
   });
 
   it('Dalí splashes and max-rank Sympathetic echoes use their own repeat rewards', () => {
-    let repeatSplashes = 0;
+    let repeatSplashes = 0,
+      wrapped = 0;
     let multiplierEchoes = 0;
     for (let seed = 0; seed < 6; seed++) {
       const { ledger } = runDrop({
@@ -123,7 +126,16 @@ describe('new relics', () => {
         }
         if (e.relic !== 'savantDali') continue;
         const expected = [];
-        for (const index of [landing.bin - 1, landing.bin + 1]) {
+        const last = bins.length - 1;
+        const neighbors = [
+          landing.bin === 0 ? last : landing.bin - 1,
+          landing.bin === last ? 0 : landing.bin + 1,
+        ];
+        if (landing.bin === 0 || landing.bin === last) wrapped++;
+        expect(e.splashes).toEqual(
+          neighbors.map((i) => i + (landing!.row === 'top' ? bins.length : 0)),
+        );
+        for (const index of neighbors) {
           const effect = bins[index]?.effect;
           if (effect?.kind === 'chips') expected.push({ kind: 'addChips', chips: effect.chips });
           if (effect?.kind !== 'mult') continue;
@@ -139,6 +151,7 @@ describe('new relics', () => {
         expect(e.ops).toEqual(expected);
       }
     }
+    expect(wrapped).toBeGreaterThan(0);
     expect(repeatSplashes).toBeGreaterThan(0);
     expect(multiplierEchoes).toBeGreaterThan(0);
   });
@@ -149,6 +162,7 @@ describe('new relics', () => {
     for (const seed of [1, 2, 3, 4]) {
       const drop = runDrop({ relics: ['savantMiro'], seed, discs: 3 });
       const linked = new Set<number>();
+      const doubled = new Set<number>();
       const expected = [];
       for (const e of drop.ledger) {
         if (e.kind !== 'contact' || e.passed) continue;
@@ -157,16 +171,19 @@ describe('new relics', () => {
         expect(!!e.miroLink).toBe(added);
         if (added) linked.add(e.pegId);
         if (!linked.has(e.pegId)) outsiders++;
-        else if (linked.size >= 3) {
-          if (known) revisits++;
-          const weight = known && linked.size === 6 ? 3 : linked.size;
+        else if (linked.size >= 3 && !doubled.has(e.pegId)) {
+          if (known) {
+            revisits++;
+            doubled.add(e.pegId);
+          }
+          const weight = known ? 2 * linked.size : linked.size;
           expected.push([
             e.tick,
             e.discId,
             e.pegId,
             [
-              { kind: 'addChips', chips: 25 * weight },
-              { kind: 'addMult', milli: 250 * weight },
+              { kind: 'addChips', chips: 15 * weight },
+              { kind: 'addMult', milli: 150 * weight },
             ],
           ]);
         }
@@ -363,13 +380,33 @@ describe('new relics', () => {
       const { ledger, tracks } = runDrop({ x: 300, crit: true, discs: 2, seed: 9, relics, boss });
       const purple = tracks.find((track) => track.purpleAt !== undefined);
       expect(purple).toBeDefined();
-      const hits = ledger
-        .filter((event) => event.kind === 'contact')
-        .filter((hit) => hit.discId === purple!.discId && hit.tick > purple!.purpleAt!);
-      expect(new Set(hits.map((hit) => hit.face))).toEqual(new Set([0, 1]));
-      const blue = { kind: 'addChips', chips };
-      const red = { kind: 'addMult', milli };
-      for (const hit of hits) expect(hit.ops).toEqual(hit.face === 0 ? [blue, red] : [red, blue]);
+      const replay = new ScoreReplay();
+      const uses = new Map<number, number>();
+      const faces = new Set<number>();
+      for (const hit of ledger) {
+        const before = replay.begin(hit);
+        if ('ops' in hit) replay.apply(hit.ops);
+        if (
+          hit.kind !== 'contact' ||
+          hit.discId !== purple!.discId ||
+          hit.tick <= purple!.purpleAt!
+        )
+          continue;
+        faces.add(hit.face);
+        const count = uses.get(hit.pegId) ?? 0;
+        const blue = {
+          kind: 'addChips',
+          chips: count < 3 ? Math.max(chips, Math.round((before.chips * chips) / 1000)) : chips,
+        };
+        const red = {
+          kind: 'addMult',
+          milli:
+            count < 3 ? Math.max(milli, Math.round((before.multMilli * milli) / 20000)) : milli,
+        };
+        if (blue.chips > chips || red.milli > milli) uses.set(hit.pegId, count + 1);
+        expect(hit.ops).toEqual(hit.face === 0 ? [blue, red] : [red, blue]);
+      }
+      expect(faces).toEqual(new Set([0, 1]));
     },
   );
 
@@ -394,13 +431,13 @@ describe('new relics', () => {
     expect(fired).toBe(true);
   });
 
-  it('shares each flip Savant’s cooldown across chips and reopens at exactly 240 ticks', () => {
+  it('shares Möbius and Euclid recharges across chips and reopens at exactly 240 ticks', () => {
     const edges = buildPegs(STARTER_CABINET).filter(
       (peg) => peg.col === 0 || peg.col === STARTER_CABINET.rows[peg.row]!.count - 1,
     );
-    const relics: RelicId[] = ['savantMagritte', 'savantEuclid', 'savantMobius', 'apertureShift'];
+    const relics: RelicId[] = ['savantEuclid', 'savantMobius', 'apertureShift'];
     const drop = runDrop({
-      seed: 60,
+      seed: 55,
       discs: 3,
       x: 65,
       placements: new Map(edges.map((peg) => [peg.id, 'seamMagnet'])),
@@ -412,23 +449,19 @@ describe('new relics', () => {
       drop.ledger.flatMap((e) =>
         e.kind === 'relic' && e.relic === id ? [[e.tick, e.discId]] : [],
       );
-    expect(drop.stats.physicalCrossings).toBe(30);
-    expect(activations('savantMagritte')).toEqual([
-      [1, 0],
-      [249, 2],
-    ]);
+    expect(drop.stats.physicalCrossings).toBe(18);
     expect(activations('savantMobius')).toEqual([
       [1, 0],
-      [249, 2],
+      [241, 1],
     ]);
-    // The empty first route doesn't spend Euclid's charge. Chip 2 uses it exactly 2s later.
+    // The empty first route doesn't spend Euclid's charge. Chip 1 uses it exactly 2s later.
     expect(activations('savantEuclid')).toEqual([
       [10, 0],
-      [250, 2],
+      [250, 1],
     ]);
     const route: number[] = [];
     for (const e of drop.ledger) {
-      if (!('discId' in e) || e.discId !== 2) continue;
+      if (!('discId' in e) || e.discId !== 1) continue;
       if (e.kind === 'contact' && !e.passed) route.push(e.pegId);
       if (e.kind === 'cross' && e.tick < 250) route.length = 0;
       if (e.kind === 'relic' && e.relic === 'savantEuclid')
@@ -459,7 +492,7 @@ describe('new relics', () => {
     expect(proved).toBe(true);
   });
 
-  it('Möbius raises mult by 10% on eligible crossings, between +0.60 and +20', () => {
+  it('Möbius adds 30% of the triggering chip’s mult, between +2 and +20', () => {
     let flips = 0;
     for (const seed of [1, 3, 7]) {
       const drop = runDrop({
@@ -469,19 +502,22 @@ describe('new relics', () => {
         seed,
         placements: new Map(buildPegs(STARTER_CABINET).map((p) => [p.id, 'glassPeg'])),
       });
-      let before = START_TALLY;
+      const lastMult = new Map<number, number>();
       for (const event of drop.ledger) {
         if (event.kind === 'relic' && event.relic === 'savantMobius') {
           expect(event.ops).toEqual([
             {
               kind: 'addMult',
-              milli: Math.min(20000, Math.max(600, mulMilli(before.multMilli, 100))),
+              milli: Math.min(
+                20000,
+                Math.max(2000, mulMilli(lastMult.get(event.discId) ?? DISC_START.multMilli, 300)),
+              ),
             },
           ]);
-          expect(event.after.chips).toBe(before.chips);
           flips++;
         }
-        if ('after' in event) before = event.after;
+        if ('after' in event && 'discId' in event)
+          lastMult.set(event.discId, event.after.multMilli);
       }
     }
     expect(flips).toBeGreaterThan(0);
@@ -492,9 +528,9 @@ describe('new relics', () => {
     expect(drop.ledger.filter((e) => e.kind === 'split')).toHaveLength(2);
   });
 
-  it('lets Magritte answer an Inverter Gate without crediting a rail crossing', () => {
+  it('lets Magritte and Möbius answer an Inverter Gate without crediting a rail crossing', () => {
     const drop = runDrop({
-      relics: ['savantMagritte'],
+      relics: ['savantMagritte', 'savantMobius'],
       placements: new Map(buildPegs(STARTER_CABINET).map((p) => [p.id, 'inverterGate'])),
     });
     const first = drop.ledger.find((e) => e.kind === 'split');
@@ -505,11 +541,13 @@ describe('new relics', () => {
       ),
     ).toBe(true);
     expect(drop.stats.physicalCrossings).toBe(drop.ledger.filter((e) => e.kind === 'cross').length);
-    const uses = drop.ledger.filter((e) => e.kind === 'relic' && e.relic === 'savantMagritte');
-    expect(uses.every((e, i) => i === 0 || e.tick - uses[i - 1]!.tick >= 240)).toBe(true);
+    expect(drop.ledger.filter((e) => e.kind === 'split')).toHaveLength(1);
+    expect(drop.ledger.find((e) => e.kind === 'relic' && e.relic === 'savantMobius')).toMatchObject(
+      { tick: first!.tick },
+    );
   });
 
-  it('Galton forks and counts physical landings on both rows, then pays only on a closing drop', () => {
+  it('Galton rewards parked center chips on either row and saves the global factor for closing', () => {
     const rows = new Set<string>();
     for (const seed of [1, 2, 3, 13]) {
       const input: Partial<DropInput> = {
@@ -524,14 +562,23 @@ describe('new relics', () => {
       const center = landings.filter((e) => e.bin === 2 || e.bin === 3);
       for (const e of center) rows.add(e.row);
       expect(drop.galtonCenterChips).toBe(3 + center.length);
-      expect(drop.ledger.some((e) => e.kind === 'relic' && e.relic === 'savantGalton')).toBe(false);
+      const bonuses = drop.ledger.filter((e) => e.kind === 'relic' && e.relic === 'savantGalton');
+      expect(bonuses).toMatchObject(
+        center.map((e) => ({
+          discId: e.discId,
+          tick: e.tick,
+          landingBonus: 250,
+          structural: true,
+          ops: [{ kind: 'mulMult', factorMilli: 1250 }],
+        })),
+      );
       for (const closing of [
         { lastDrop: true },
         { galtonRound: { centerChips: 3, pointsToClear: 1 } },
       ]) {
         const final = runDrop({ ...input, ...closing });
         const awards = final.ledger.flatMap((e) =>
-          e.kind === 'relic' && e.relic === 'savantGalton' ? [e.ops] : [],
+          e.kind === 'relic' && e.audit?.galtonClosing ? [e.ops] : [],
         );
         expect(awards).toEqual([
           [{ kind: 'mulMult', factorMilli: Math.min(4, 3 + center.length) * 1000 }],
@@ -550,15 +597,20 @@ describe('new relics', () => {
       });
       const warped = new Set(
         d.ledger.flatMap((e) =>
-          e.kind === 'relic' && e.relic === 'savantEscher' ? [e.discId] : [],
+          e.kind === 'split' && e.sourceRelic === 'savantEscher' ? [e.discId] : [],
         ),
       );
       expect(warped.size).toBeGreaterThan(0);
       expect(d.stats.discs).toBeLessThanOrEqual(8);
-      const parked = d.ledger.filter(
-        (e) => e.kind === 'bin' && !warped.has(e.discId) && (e.bin === 2 || e.bin === 3),
-      );
+      const parked = d.ledger
+        .filter((e) => e.kind === 'bin')
+        .filter((e) => !warped.has(e.discId) && (e.bin === 2 || e.bin === 3));
       expect(d.galtonCenterChips).toBe(parked.length);
+      expect(
+        d.ledger.flatMap((e) =>
+          e.kind === 'relic' && e.relic === 'savantGalton' && e.landingBonus ? [e.discId] : [],
+        ),
+      ).toEqual(parked.map((e) => e.discId));
     }
   });
 
@@ -586,10 +638,124 @@ describe('new relics', () => {
 });
 
 describe('shared legendary triggers', () => {
-  it('keeps Magritte spent when Escher returns a twin long after the cooldown', () => {
-    const drop = runDrop({ seed: 7, relics: ['savantMagritte', 'savantEscher'] });
-    const activations = drop.ledger.filter((e) => e.kind === 'relic').map((e) => e.relic);
-    expect(activations).toEqual(['savantMagritte', 'savantEscher']);
+  it('copies the exact personal account on hit 16 or an earlier rail flip, then doubles each landing', () => {
+    for (const seed of [1, 4]) {
+      const drop = runDrop({ seed, relics: ['savantMagritte'] });
+      const split = drop.ledger.findIndex((e) => e.kind === 'split');
+      const before = drop.ledger.slice(0, split);
+      expect(before.filter((e) => e.kind === 'contact')).toHaveLength(seed === 1 ? 16 : 13);
+      expect(before.at(-1)?.kind).toBe(seed === 1 ? 'contact' : 'cross');
+      expect(drop.ledger[split]).toMatchObject({
+        kind: 'split',
+        sourceRelic: 'savantMagritte',
+        discId: 0,
+        twinId: 1,
+        twinFace: seed === 1 ? 1 : 0,
+      });
+      const source = before.findLast((e) => 'after' in e)!;
+      expect(drop.ledger[split + 1]).toMatchObject({
+        kind: 'relic',
+        relic: 'savantMagritte',
+        structural: true,
+        discId: 1,
+        partnerId: 0,
+        after: source.after,
+      });
+      const landings = drop.ledger.filter((e) => e.kind === 'relic' && e.landingBonus);
+      expect(landings.map((e) => 'discId' in e && e.discId).sort()).toEqual([0, 1]);
+      for (const landing of landings)
+        expect(landing).toMatchObject({
+          relic: 'savantMagritte',
+          landingBonus: 1000,
+          ops: [{ kind: 'mulMult', factorMilli: 2000 }],
+        });
+      const replay = new ScoreReplay();
+      for (const e of drop.ledger) {
+        replay.begin(e);
+        if ('after' in e) expect(replay.apply(e.ops)).toEqual(e.after);
+      }
+      expect(replay.total()).toEqual(drop.finalTally);
+    }
+  });
+
+  it('does not copy a negative launch or spend a pair on its forced rail flip', () => {
+    const miss = { seed: 7, dive: true };
+    const drop = runDrop({ ...miss, relics: ['savantMagritte'] });
+    expect(drop.stats.physicalCrossings).toBeGreaterThan(0);
+    expect(drop.ledger.some((e) => e.kind === 'split')).toBe(false);
+    expect(drop.settlement).toEqual(runDrop(miss).settlement);
+  });
+
+  it('allows two fast pairs but never re-splits either half or spends a charge at capacity', () => {
+    const options = {
+      placements: new Map(buildPegs(STARTER_CABINET).map((p) => [p.id, 'inverterGate' as const])),
+      relics: ['savantMagritte' as const],
+    };
+    const split = runDrop({ ...options, discs: 3 }).ledger.filter((e) => e.kind === 'split');
+    expect(split).toHaveLength(2);
+    expect(split[1]!.tick - split[0]!.tick).toBeLessThan(240);
+    expect(new Set(split.flatMap((e) => [e.discId, e.twinId])).size).toBe(4);
+    const full = runDrop({ ...options, discs: 6 });
+    const firstBin = full.ledger.findIndex((e) => e.kind === 'bin');
+    expect(full.ledger.slice(0, firstBin).some((e) => e.kind === 'gateFlip')).toBe(true);
+    expect(full.ledger.slice(0, firstBin).some((e) => e.kind === 'split')).toBe(false);
+    expect(full.ledger.slice(firstBin).some((e) => e.kind === 'split')).toBe(true);
+  });
+
+  it('pays both faces for a completed de Chirico pair and only one before completion', () => {
+    const pegs = buildPegs(STARTER_CABINET);
+    const seen = new Set<number>();
+    let paired = 0;
+    const drop = runDrop({ seed: 1, discs: 3, relics: ['savantChirico'] });
+    let peg = 0;
+    for (const e of drop.ledger) {
+      if (e.kind === 'contact') peg = e.pegId;
+      if (e.kind !== 'relic' || e.relic !== 'savantChirico') continue;
+      const other = mirrorSocket(STARTER_CABINET, pegs[peg]!).id;
+      expect(other).not.toBe(peg);
+      if (seen.has(other)) {
+        paired++;
+        expect(e.ops).toEqual([
+          { kind: 'addChips', chips: 24 },
+          { kind: 'addMult', milli: 400 },
+        ]);
+      } else expect(e.ops).toHaveLength(1);
+      seen.add(peg);
+    }
+    expect(paired).toBeGreaterThan(0);
+  });
+
+  it('Euclid skips a second drain and adds at most ten route bonuses per proof', () => {
+    const hazards = new Map(buildPegs(STARTER_CABINET).map((p) => [p.id, 'leechPeg' as const]));
+    const d = runDrop({ seed: 4, hazards, relics: ['savantEuclid'] });
+    const proof = d.ledger.find((e) => e.kind === 'relic' && e.relic === 'savantEuclid');
+    expect(proof).toMatchObject({
+      ops: [
+        { kind: 'addChips', chips: 200 },
+        { kind: 'addMult', milli: 2500 },
+      ],
+    });
+    expect(
+      d.ledger.some(
+        (e) => e.kind === 'contact' && e.ops.some((o) => o.kind === 'addMult' && o.milli < 0),
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps Magritte spent when Escher returns a twin carrying at most ×5', () => {
+    const drop = runDrop({ seed: 2, relics: ['savantMagritte', 'savantEscher'] });
+    expect(drop.ledger.filter((e) => e.kind === 'split')).toMatchObject([
+      { sourceRelic: 'savantMagritte', discId: 0, twinId: 1 },
+      { sourceRelic: 'savantEscher', discId: 1, twinId: 2 },
+    ]);
+    expect(drop.ledger.find((e) => e.kind === 'relic' && e.relic === 'savantEscher')).toMatchObject(
+      {
+        partnerId: 1,
+        discId: 2,
+        structural: true,
+        after: { chips: 8, multMilli: 5000 },
+      },
+    );
     expect(drop.ledger.some((e) => e.kind === 'cross' && e.discId === 2)).toBe(true);
   });
   it('shares one warp among all forks and counts both catcher rows by column', () => {
@@ -617,7 +783,7 @@ describe('shared legendary triggers', () => {
         closingColumns,
         relics: ['savantGalton'],
         galtonRound: { centerChips: 3, pointsToClear: 0 },
-      }).ledger.some((e) => e.kind === 'relic' && e.relic === 'savantGalton');
+      }).ledger.some((e) => e.kind === 'relic' && e.audit?.galtonClosing);
     expect(bonus([])).toBe(false);
     expect(bonus([0, 1, 2, 3, 4])).toBe(true);
   });

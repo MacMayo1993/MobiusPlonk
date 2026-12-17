@@ -16,6 +16,7 @@ import {
   isMotionRelic,
   mirrorSocket,
   PARTS,
+  PART_TABLES,
   PHYSICS,
   RELICS,
   simulateDrop,
@@ -87,6 +88,13 @@ const hasEvent = (result: DropResult, check: (e: LedgerEvent) => boolean): boole
 // Start with a known example of the requested effect. Keep the search fallback for
 // different peg ranks and facings in the Mint.
 const firstSeed: Partial<Record<PartId | RelicId | DiscId, number>> = {
+  // Show the payoff inside the four-second clip, including both Magritte landings.
+  savantMagritte: 12,
+  savantDali: 2,
+  savantEscher: 3,
+  savantChirico: 1,
+  savantMiro: 1,
+  savantGalton: 9,
   parityAmplifier: 116,
   aegisPeg: 1,
   fastPassPeg: 367,
@@ -274,6 +282,10 @@ export function buildPartDemo(id: PartId, rank = 0, facing?: Facing): LiveDemoSc
     const p = pegAt(1, 3);
     placements.set(p, id);
     if (id === 'crucible') placements.set(pegAt(1, 2), 'mint');
+    if (id === 'abacusPeg') {
+      const { bankCap, growth } = PART_TABLES[rank]!.abacusPeg.params;
+      memory = { ...EMPTY_BOARD, pegs: { [p]: bankCap - growth } };
+    }
     x = pegs[p]!.x;
     inspectPeg = p;
   }
@@ -398,13 +410,16 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
     const hits = Object.fromEntries(
       pegs.map((peg) => [
         id === 'rowLedger' ? peg.row : Math.round(peg.x),
-        RELICS[id].params.every - 1,
+        RELICS[id].params.maxHits - 1,
       ]),
     );
     memory =
       id === 'rowLedger'
         ? { ...memory, rowLedgerHits: hits }
         : { ...memory, columnLedgerHits: hits };
+  } else if (id === 'polarityPolish') {
+    x = chuteX(STARTER_CABINET, 0);
+    placements.set(pegAt(2, 1), 'inverterGate');
   } else if (id === 'frontispiece' || id === 'colophon' || id === 'hinge' || id === 'dittoMark') {
     relics = ['frontispiece', 'twistedRibbon', 'brassResonance', 'dittoMark', 'hinge', 'colophon'];
     backdrop = 6;
@@ -508,25 +523,28 @@ function buildRelicDemo(id: RelicId): LiveDemoScene {
       roundsCleared: DEMO_ROUNDS_CLEARED,
     },
     (r) =>
-      id === 'layaway' ||
-      id === 'pawnShop' ||
-      (isMotionRelic(id) && !['railJet', 'skippingStone', 'redshift', 'velvetRim'].includes(id)) ||
-      (id === 'groundingStrap' && r.tracks.some((t) => t.groundedAt !== undefined)) ||
-      (id === 'twinHopper' && r.tracks.length === 2) ||
-      ['extraToken', 'gildedNotch', 'steadyHand', 'lodestone', 'heavyCoin'].includes(id) ||
-      hasEvent(
-        r,
-        (e) =>
-          (e.kind === 'relic' &&
-            e.relic === id &&
-            (id !== 'velvetRim' || e.ops.some((op) => op.kind === 'addMult'))) ||
-          ('credits' in e && !!e.credits?.some((c) => c.relic === id)),
-      ) ||
-      ((id === 'rowLedger' || id === 'columnLedger') &&
-        hasEvent(r, (e) => e.kind === 'contact' && !e.passed && e.ops.length > 1)) ||
-      (id === 'savantMagritte' && r.tracks.length >= 2) ||
-      (id === 'savantEscher' && hasEvent(r, (e) => e.kind === 'bin')) ||
-      (id === 'savantGalton' && r.tracks.length >= 3),
+      id === 'polarityPolish'
+        ? hasEvent(r, (e) => e.kind === 'relic' && e.relic === id && !!e.landingBonus)
+        : id === 'layaway' ||
+          id === 'pawnShop' ||
+          (isMotionRelic(id) &&
+            !['railJet', 'skippingStone', 'redshift', 'velvetRim'].includes(id)) ||
+          (id === 'groundingStrap' && r.tracks.some((t) => t.groundedAt !== undefined)) ||
+          (id === 'twinHopper' && r.tracks.length === 2) ||
+          ['extraToken', 'gildedNotch', 'steadyHand', 'lodestone', 'heavyCoin'].includes(id) ||
+          hasEvent(
+            r,
+            (e) =>
+              (e.kind === 'relic' &&
+                e.relic === id &&
+                (id !== 'velvetRim' || e.ops.some((op) => op.kind === 'addMult'))) ||
+              ('credits' in e && !!e.credits?.some((c) => c.relic === id)),
+          ) ||
+          ((id === 'rowLedger' || id === 'columnLedger') &&
+            hasEvent(r, (e) => e.kind === 'contact' && !e.passed && e.ops.length > 1)) ||
+          (id === 'savantMagritte' && r.tracks.length >= 2) ||
+          (id === 'savantEscher' && hasEvent(r, (e) => e.kind === 'bin')) ||
+          (id === 'savantGalton' && r.tracks.length >= 3),
     36,
     firstSeed[id],
   );
@@ -1147,7 +1165,7 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
         key: `page:${pageKey}`,
         title: 'Magritte · Escher · Galton · Möbius',
         subtitle:
-          'Forked drops return to the top. Rail flips can split a chip when Magritte is ready.',
+          'Magritte copies a chip’s score on a flip or hit 16. Watch each half land for ×2.',
         backdrop: 8,
         placements,
         stamps: new Map(),
@@ -1185,7 +1203,7 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
         key: `page:${pageKey}`,
         title: 'Miró · Euclid · de Chirico · Dalí',
         subtitle:
-          'Miró’s glowing 6-peg web firing with mirror hits, reverse proofs, and bin splashes.',
+          'Revisit Miró’s web, complete a mirror pair, replay the path or splash across the edges.',
         backdrop: 9,
         placements,
         stamps: new Map(),

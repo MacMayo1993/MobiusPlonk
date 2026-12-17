@@ -134,6 +134,20 @@ export function cardActivity(
         note(e.relic, 'also caught ' + slot(e.splashes[0]!));
       else if (e.splashes)
         note(e.relic, e.splashes.map(slot).join(' + ') + ' ' + opsText(e.ops, e.cash));
+      if (e.relic === 'savantMagritte' && e.partnerId !== undefined)
+        note(
+          e.relic,
+          'P' +
+            (e.partnerId + 1) +
+            ' → P' +
+            (e.discId + 1) +
+            ' · ' +
+            e.after.chips +
+            ' base ×' +
+            e.after.multMilli / 1000,
+        );
+      if (e.relic === 'savantEscher' && e.partnerId !== undefined)
+        note(e.relic, 'P' + (e.discId + 1) + ' returned at ×' + e.after.multMilli / 1000);
       if (e.proofPegs) replayed += e.proofPegs.length;
       if (e.fusion) note('violetFusion', 'opposite colors merged');
     }
@@ -154,7 +168,12 @@ export function cardActivity(
         (destinations.length ? 'landed ' + destinations.join(', ') : 'no separate landing'),
     );
   }
-  if (links) note('savantMiro', links + '/6 links');
+  if (links) note('savantMiro', links + '/' + RELICS.savantMiro.params.maxLinks + ' links');
+  const doubled = drop.ledger.filter(
+    (e) => e.kind === 'relic' && e.relic === 'savantMagritte' && e.landingBonus,
+  ).length;
+  if (doubled)
+    note('savantMagritte', doubled + (doubled === 1 ? ' landing' : ' landings') + ' at ×2');
   if (replayed) note('savantEuclid', replayed + ' pegs replayed');
   if (turns) note('turnstile', turns + ' redirects');
   if (catches) note('springCup', catches + ' catches');

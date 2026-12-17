@@ -300,13 +300,23 @@ describe('simulateDrop', () => {
     const { passChips, multMilli } = PARTS.oneSidedPeg.params;
     const hits = { passes: 0, bounces: 0 };
     for (const result of [...run(inverted, 2), ...run(inverted, 3)]) {
+      const replay = new ScoreReplay();
+      const uses = new Map<number, number>();
       for (const e of result.ledger) {
+        const before = replay.begin(e);
+        if ('ops' in e) replay.apply(e.ops);
         if (e.kind !== 'contact' || e.part !== 'oneSidedPeg') continue;
         if (e.face === 0) {
           expect(e.ops).toEqual([{ kind: 'addChips', chips: passChips }]);
           hits.passes++;
         } else {
-          expect(e.ops).toEqual([{ kind: 'addMult', milli: multMilli }]);
+          const n = uses.get(e.pegId) ?? 0;
+          const milli =
+            n < 3
+              ? Math.max(multMilli, Math.round((before.multMilli * multMilli) / 20_000))
+              : multMilli;
+          if (milli > multMilli) uses.set(e.pegId, n + 1);
+          expect(e.ops).toEqual([{ kind: 'addMult', milli }]);
           hits.bounces++;
         }
       }
@@ -366,5 +376,5 @@ describe('simulateDrop', () => {
 
 const GOLDEN = {
   plain: [2506, 983, 43],
-  crowded: [19557770, 2167, 702],
+  crowded: [10451878, 2167, 703],
 };

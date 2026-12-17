@@ -173,6 +173,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       caption: 'Pick a medallion or peg card to watch it fire on the board.',
       heading: `Peg Parts (${PART_IDS.length})`,
       text: [
+        'Direct hits grow with each PLONK. At 10,000 base, a blue +8 pays +80. At ×200, a red +0.15 pays +1.50. Each socket can boost three hits per PLONK. Many relics scale the same way.\n\n',
         'Open Compare on a peg card to test sockets. A colored line with a diamond links neighboring partners. Move either peg away to break the link.\n\n',
         ...PAIR_IDS.map((key) => {
           const p = PAIR_RULES[key];
@@ -282,7 +283,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       caption:
         'Cluster combo: Echo Chamber, Chain Bell, Tracing Peg, and Glass Peg multiplying in one zone.',
       heading: 'Peg Chains & Copiers',
-      text: 'Echo Chamber doubles the next part. A direct hit on Chain Bell triggers its neighbors at full strength.',
+      text: 'Echo Chamber doubles the next part. A direct hit on Chain Bell triggers its neighbors at full strength.\n\nSpread multiplier pegs out. After three factor hits on one socket, that PLONK gets half the extra boost there. A ×2 becomes ×1.5.',
       actionLabel: 'Try this',
       action:
         'Put Tracing Peg just left of your best part. It copies the part on its right, even across the rail.',
@@ -362,17 +363,16 @@ export function buildTutorialPages(): readonly BookPage[] {
       caption: 'Swarm & Flip Savants live: Magritte, Escher, Galton, and Möbius in the vitrine.',
       heading: 'Swarm & Flip Savants',
       text: [
-        'Magritte can split a PLONK on a flip. Möbius adds ',
-        `${RELICS.savantMobius.params.growthMilli / 10}% of current mult on a rail flip. Each needs 2 seconds to recharge.\n\n`,
-        'Escher gives the whole drop one return. Galton shares two forks across the drop and tracks landings in slots 3 and 4.',
+        `Magritte splits on a rail or gate flip, or hit ${RELICS.savantMagritte.params.hits}. The twin copies base and mult. Both land for ×2. Two pairs per drop.\n\n`,
+        'Möbius boosts mult on flips. Escher returns one chip with up to ×5. Galton forks twice and pays ×1.25 in slots 3 and 4.',
       ],
       actionLabel: 'Pair them',
-      action: 'Use Escher to give a Galton fork another shot at the middle slots.',
+      action: 'Use a gold launch to give Magritte two chips to split.',
       chips: [
-        { id: 'savantMagritte', kind: 'relic', note: 'Flip → twins' },
-        { id: 'savantEscher', kind: 'relic', note: '1st bin warps' },
+        { id: 'savantMagritte', kind: 'relic', note: '×2 twins' },
+        { id: 'savantEscher', kind: 'relic', note: 'Carry mult' },
         { id: 'savantGalton', kind: 'relic', note: 'Forks · ×4' },
-        { id: 'savantMobius', kind: 'relic', note: '+10% / flip' },
+        { id: 'savantMobius', kind: 'relic', note: '+30% / flip' },
       ],
     },
     {
@@ -384,11 +384,11 @@ export function buildTutorialPages(): readonly BookPage[] {
         'Geometry & Splash Savants live: Miró’s glowing 6-peg web with Euclid, de Chirico, and Dalí.',
       heading: 'Geometry & Splash Savants',
       text: [
-        `Miró links up to ${RELICS.savantMiro.params.maxLinks} pegs. From link ${RELICS.savantMiro.params.minLinks}, hits pay per link. De Chirico rewards hits with an available mirror.\n\n`,
-        'Euclid replays the last stretch in reverse on a rail flip, then recharges for 2 seconds. Dalí also pays the catchers beside your landing.',
+        'Miró links 6 pegs. From link 3, revisit each once for double. Hit both halves of a de Chirico pair to earn both colors.\n\n',
+        'Euclid replays the path backward on a rail flip, skipping drains and boosting up to 10 hits. Dalí splashes both neighbors, even at the edges.',
       ],
       actionLabel: 'Try this',
-      action: 'Aim beside a high multiplier to catch it with Dalí’s splash.',
+      action: 'Aim for slot 1 to splash slots 2 and 6 with Dalí.',
       chips: [
         { id: 'savantMiro', kind: 'relic', note: '6-peg web' },
         { id: 'savantEuclid', kind: 'relic', note: 'Reverse proof' },

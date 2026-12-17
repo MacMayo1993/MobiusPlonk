@@ -198,7 +198,9 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
         : entries.length
           ? 'All visited lanes capped.'
           : 'New lanes grow every ' + every + ' hits.';
-      if (!last) return progress;
+      const full = entries.filter(([, hits]) => hits === maxHits).length;
+      const ready = full ? ' ' + full + ' full · hit one for +25% at landing.' : '';
+      if (!last) return progress + ready;
       const rows = new Set<number>(),
         cols = new Set<number>();
       for (const e of last.ledger)
@@ -206,6 +208,25 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
           rows.add(pegs[e.pegId]!.row);
           cols.add(Math.round(pegs[e.pegId]!.x));
         }
+      // Equipped cards have exact credits, including the chip's own scaling.
+      let credited = 0;
+      let measured = false;
+      for (const e of last.ledger) {
+        if (e.kind !== 'contact') continue;
+        for (const c of e.credits ?? []) {
+          if (c.relic !== id || c.op.kind !== 'addChips') continue;
+          credited += c.op.chips;
+          measured = true;
+        }
+      }
+      if (measured)
+        return (
+          progress +
+          ready +
+          ' Last path · ' +
+          credited.toLocaleString('en-US') +
+          ' base from this card.'
+        );
       const lanes = { ...counts };
       let points = 0;
       for (const e of last.ledger)
@@ -217,6 +238,7 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
         }
       return (
         progress +
+        ready +
         ' Last path · ' +
         (row ? rows.size + ' rows' : cols.size + ' columns') +
         ' · about +' +
@@ -235,7 +257,7 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
         count +
         ' plain sockets. ' +
         (count
-          ? 'Recheck after adding parts.'
+          ? 'Hit a plain peg before and after a flip for +25% at landing.'
           : 'No plain hits left. Check special face effects before buying.')
       );
     }
@@ -443,21 +465,27 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
         (payer(index + 1, true) || 'no adjacent payer')
       );
     case 'savantMagritte':
+      return 'Build base and mult before the split. A gold launch can make both pairs. Leave space for the twins.';
     case 'savantMobius':
-    case 'savantEuclid':
       return (
         (lastStats
           ? lastStats.physicalCrossings + lastStats.gateFlips + ' flips last drop. '
-          : '') + 'All chips share this card’s two-second recharge.'
+          : '') +
+        'Use an Inverter Gate or a side rail. Put mult boosts earlier in the reading order.'
+      );
+    case 'savantEuclid':
+      return (
+        (lastStats ? lastStats.physicalCrossings + ' crossings last drop. ' : '') +
+        'Aim for a long path before the rail. The first 10 replayed hits each earn a bonus.'
       );
     case 'savantEscher':
-      return 'The first catch sends one chip back. Look for its return landing on the receipt.';
+      return 'Build mult before the first catch. The return starts with up to ×5 and fresh base.';
     case 'savantChirico':
-      return 'A self-mirror pays nothing. The partner’s own ability does not fire.';
+      return 'Hit both sides of a row for both rewards. A peg directly on the centerline cannot pair with itself.';
     case 'savantDali':
-      return 'Aim inside the edges to claim both neighbors. The receipt lists each paid slot.';
+      return 'The first and last slots are neighbors. Check the receipt to see which slots paid.';
     case 'savantMiro':
-      return 'Build three links to start scoring. Six linked pegs pay half on revisits.';
+      return 'Loop back through your web. Once 3 pegs link, each pays double on its first revisit.';
     case 'savantGalton':
       return (
         (run.galtonCenterChips ?? 0) +

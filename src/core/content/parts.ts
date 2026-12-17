@@ -199,8 +199,8 @@ export const PARTS = {
     price: 5,
     rarity: 'common',
     summary:
-      'Direct hit → bank +4 PLONKS, up to 48. Pay the bank on either face and carry it through the run. Pulses pay without growing the bank.',
-    params: { growth: 4, bankCap: 48 },
+      'Bank +4 per direct hit, up to 48 for the run. Hits and pulses pay the bank. Hit it full for +50% at landing once per chip.',
+    params: { growth: 4, bankCap: 48, landingMilli: 500 },
   },
   tallyPeg: {
     name: 'Tally Peg',
@@ -221,8 +221,9 @@ export const PARTS = {
     name: 'Keystone',
     price: 5,
     rarity: 'uncommon',
-    summary: 'Hit → +15 PLONKS for itself and +15 for each neighboring part.',
-    params: { chipsPerNeighbour: 15 },
+    summary:
+      'Hit → +15 base plus 15 per neighboring part. With 4+ neighbors installed, add +50% at landing once per chip.',
+    params: { chipsPerNeighbour: 15, cluster: 4, landingMilli: 500 },
   },
   ballast: {
     name: 'Ballast',

@@ -20,6 +20,23 @@ describe('Field Guide live Magritte demos', () => {
     expect(buildItemDemo('relic', 'steadyHand').subtitle).toContain('2143');
     expect(buildItemDemo('relic', 'gildedNotch').subtitle).toContain('140');
   });
+  it('demonstrates the point cards through their landing payouts', () => {
+    for (const id of ['abacusPeg', 'keystone'] as const) {
+      const { drop } = buildPartDemo(id);
+      expect(
+        drop.ledger.some((e) => e.kind === 'transfer' && e.part === id && e.landingBonus === 500),
+        id,
+      ).toBe(true);
+    }
+    for (const id of ['rowLedger', 'columnLedger', 'polarityPolish']) {
+      const { drop } = buildItemDemo('relic', id);
+      expect(
+        drop.ledger.some((e) => e.kind === 'relic' && e.relic === id && e.landingBonus === 250),
+        id,
+      ).toBe(true);
+    }
+  });
+
   it('shows each mid-drop fitting in action', () => {
     for (const id of ['railJet', 'skippingStone', 'wishbone', 'redshift', 'velvetRim']) {
       const { drop } = buildItemDemo('relic', id);
@@ -198,4 +215,24 @@ it('cues the actual save or reversal in every counter demonstration', () => {
   }
   const scene = buildItemDemo('relic', 'turnabout');
   expect(demoWindow(scene).cue).toMatchObject({ kind: 'relic', relic: 'turnabout' });
+});
+
+it('shows both Magritte landings, a wrapped splash and a completed mirror pair before looping', () => {
+  const visible = (id: string) => {
+    const scene = buildItemDemo('relic', id);
+    const { fromTick, loopAt } = demoWindow(scene);
+    return scene.drop.ledger
+      .filter((e) => e.tick >= fromTick && e.tick < loopAt)
+      .filter((e) => e.kind === 'relic')
+      .filter((e) => e.relic === id);
+  };
+  expect(visible('savantMagritte')).toMatchObject([
+    { partnerId: 0, discId: 1, after: { chips: 193, multMilli: 3700 } },
+    { landingBonus: 1000 },
+    { landingBonus: 1000 },
+  ]);
+  expect(visible('savantDali')).toMatchObject([{ splashes: [4, 0] }]);
+  expect(visible('savantChirico').some((e) => e.ops.length === 2)).toBe(true);
+  expect(visible('savantGalton').some((e) => e.landingBonus === 250)).toBe(true);
+  expect(visible('savantEscher')[0]?.after.multMilli).toBe(5000);
 });

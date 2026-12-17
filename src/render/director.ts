@@ -523,6 +523,7 @@ export function createDirector(options: DirectorOptions): Director {
           false,
           'up',
           labelSide,
+          !split && !event.compounded && !event.hazard && !event.passed ? event.after : undefined,
         );
         if (event.echoed) {
           popups.word(at.clone(), 'Echo ×2', 'popup-cross');
@@ -818,9 +819,8 @@ export function createDirector(options: DirectorOptions): Director {
         if (event.relic === 'savantDali') {
           const landing = lastBinLanding.get(event.discId);
           if (landing) {
-            const binCount =
-              landing.row === 'top' ? (cabinet.topBins?.bins.length ?? 0) : cabinet.bins.length;
-            const adj = [landing.bin - 1, landing.bin + 1].filter((b) => b >= 0 && b < binCount);
+            // Follow the paid slabs, including wrapped edges and blocked shutters.
+            const adj = (event.splashes ?? []).map((slab) => slab % cabinet.bins.length);
             const centre = view.binPosition(landing.row, landing.bin).clone();
             const targets = adj.map((b) => {
               view.flashBin(landing.row, b, false);
@@ -841,7 +841,7 @@ export function createDirector(options: DirectorOptions): Director {
           }
         }
         if (event.relic === 'savantEscher') {
-          const landing = lastBinLanding.get(event.discId);
+          const landing = lastBinLanding.get(event.partnerId ?? event.discId);
           const fromPos = landing
             ? view.binPosition(landing.row, landing.bin).clone()
             : frame.toWorld(cabinet.width / 2, cabinet.height - 40);
@@ -849,6 +849,19 @@ export function createDirector(options: DirectorOptions): Director {
           toPos.y = frame.toWorld(cabinet.width / 2, cabinet.launchY).y;
           options.vitrine.showEscherWarp(fromPos, toPos, prefs.reducedMotion);
           if (!calm) popups.word(toPos.clone(), RELICS.savantEscher.callout, 'popup-cross');
+          break;
+        }
+        if (
+          event.landingBonus &&
+          (event.relic === 'savantMagritte' || event.relic === 'savantGalton')
+        ) {
+          const landing = lastBinLanding.get(event.discId);
+          if (!calm && landing)
+            popups.word(
+              view.binPosition(landing.row, landing.bin).clone(),
+              '×' + (1 + event.landingBonus / 1000),
+              'popup-cross',
+            );
           break;
         }
         if (event.relic === 'savantMagritte') break;
@@ -923,6 +936,9 @@ export function createDirector(options: DirectorOptions): Director {
           event.ops,
           event.cash,
           true,
+          'up',
+          undefined,
+          event.scaled ? event.after : undefined,
         );
         break;
       case 'bin': {

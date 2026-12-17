@@ -381,13 +381,17 @@ describe('hazard benders', () => {
 });
 
 describe('the round and the disc', () => {
-  it('a Curfew Lamp triples only the last drop of a round', () => {
+  it('a Curfew Lamp triples its first three hits only on the last drop of a round', () => {
     const lamp = pegAt(0, 2);
     const input = { aim: lamp, placements: new Map([[lamp.id, 'duskLamp' as PartId]]) };
-    const last = contactsOn(drops({ ...input, lastDrop: true }), lamp.id);
+    const last = drops({ ...input, lastDrop: true });
     const early = contactsOn(drops(input), lamp.id);
-    expect(last.length).toBeGreaterThan(10);
-    for (const e of last) expect(e.ops).toEqual([{ kind: 'mulMult', factorMilli: 3000 }]);
+    expect(contactsOn(last, lamp.id).length).toBeGreaterThan(10);
+    for (const result of last) {
+      for (const [i, hit] of contactsOn([result], lamp.id).entries()) {
+        expect(hit.ops).toEqual([{ kind: 'mulMult', factorMilli: i < 3 ? 3000 : 2000 }]);
+      }
+    }
     for (const e of early) expect(e.ops).toEqual([{ kind: 'addChips', chips: 10 }]);
   });
 
@@ -585,11 +589,14 @@ describe('stacking pegs', () => {
       );
       const hits = contactsOn(results, peg.id);
       expect(hits.length).toBeGreaterThan(0);
-      expect(
-        hits.every((hit) =>
-          hit.ops.some((op) => op.kind === 'mulMult' && op.factorMilli === factorMilli),
-        ),
-      ).toBe(true);
+      for (const result of results) {
+        for (const [i, hit] of contactsOn([result], peg.id).entries()) {
+          expect(hit.ops).toContainEqual({
+            kind: 'mulMult',
+            factorMilli: i < 3 ? factorMilli : 1000 + (factorMilli - 1000) / 2,
+          });
+        }
+      }
     }
   });
   it('Monolith gains ×0.15 permanently whenever a peg is installed, stamped, or upgraded', () => {

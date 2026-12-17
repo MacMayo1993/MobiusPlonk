@@ -29,7 +29,7 @@ export interface RelicDef {
 /** Maximum Relic & Savant frames in the top-of-board Gallery Vitrine. */
 export const GALLERY_SLOTS = 6;
 
-/** Simulation time between successful uses of each rail-flip Savant, shared by all chips. */
+/** Simulation time between successful uses of Möbius or Euclid, shared by all chips per card. */
 export const FLIP_SAVANT_COOLDOWN_SECONDS = 2;
 
 export const RELICS = {
@@ -54,8 +54,9 @@ export const RELICS = {
   polarityPolish: {
     name: 'Polarity Polish',
     price: 6,
-    summary: 'Plain peg hit → +15 PLONKS on blue, +0.30 mult on red.',
-    params: { cobaltChips: 15, vermilionMultMilli: 300 },
+    summary:
+      'Plain pegs pay +15 base on blue or +0.30 mult on red. Hit plain pegs on both faces for +25% at landing once per chip.',
+    params: { cobaltChips: 15, vermilionMultMilli: 300, landingMilli: 250 },
   },
   pocketMagnet: {
     name: 'Pocket Magnet',
@@ -230,22 +231,23 @@ export const RELICS = {
     price: 10,
     tier: 'savant',
     style: 'Surrealism',
-    shortPerk: `Flip → twins · ${FLIP_SAVANT_COOLDOWN_SECONDS}s cooldown`,
+    shortPerk: 'Flip or 16 hits → ×2 twins',
     callout: 'TWIN!',
     era: '1898–1967',
-    summary: `Split a PLONK into blue and red on a rail or Inverter Gate flip. Each PLONK can split this way once. Magritte then needs ${FLIP_SAVANT_COOLDOWN_SECONDS}s to recharge across all chips.`,
-    params: {},
+    summary:
+      'Flip at a rail or gate, or hit pegs 16 times. An opposite-color twin copies base and mult. Both land for ×2. No repeat or negative splits. Max 2 pairs per drop.',
+    params: { hits: 16, maxTwins: 2, pairBonusMilli: 1000 },
   },
   savantDali: {
     name: 'Salvador Dalí',
     price: 10,
     tier: 'savant',
     style: 'Oneiric',
-    shortPerk: 'Slot hits splash to side slots',
+    shortPerk: 'Catch both neighbors, even at edges',
     callout: 'SPLASH!',
     era: '1904–1989',
     summary:
-      'Pay adjacent slots. A launch chip can multiply each neighbor once per drop. Repeat splashes and mid-drop copies add the excess over ×1 as mult.',
+      'Splash both neighbors, wrapping at the edges. Each slot can multiply a launch chip once per drop. Repeats and copies add only the mult above ×1.',
     params: {},
   },
   savantEscher: {
@@ -253,23 +255,23 @@ export const RELICS = {
     price: 10,
     tier: 'savant',
     style: 'Tessellation',
-    shortPerk: 'One slot warp per drop',
+    shortPerk: 'Warp once with up to ×5 mult',
     callout: 'WARP!',
     era: '1898–1972',
     summary:
-      'The first PLONK to land returns to the top. All chips share one warp per drop. Returning chips keep any spent Magritte split.',
-    params: {},
+      'Once per drop, the first catch pays and sends a blue PLONK back to the top. It keeps the mult (×1 to ×5) and any used Magritte split.',
+    params: { maxMultMilli: 5000 },
   },
   savantChirico: {
     name: 'G. de Chirico',
     price: 10,
     tier: 'savant',
     style: 'Metaphysical',
-    shortPerk: 'Mirror → +24 blue or +0.40 red',
+    shortPerk: 'Hit both mirrors for both rewards',
     callout: 'MIRROR!',
     era: '1888–1978',
     summary:
-      'Hit a peg with a distinct available mirror → +24 PLONKS on blue or +0.40 mult on red.',
+      'A mirrored peg pays +24 base on blue or +0.40 mult on red. Hit its reflection to earn both on that pair for the rest of the drop.',
     params: { blueChips: 24, redMultMilli: 400 },
   },
   savantMiro: {
@@ -277,60 +279,60 @@ export const RELICS = {
     price: 10,
     tier: 'savant',
     style: 'Abstract',
-    shortPerk: 'First 6 pegs form a scoring web',
+    shortPerk: 'Link 6 pegs. Revisit for double.',
     callout: '★ WEB!',
     era: '1893–1983',
     summary:
-      'Link the first 6 different pegs hit each drop. From the 3rd link, each hit on a linked peg pays +25 PLONKS and +0.25 mult per link. Repeat hits pay half once all six link.',
-    params: { minLinks: 3, maxLinks: 6, repeatMilli: 500, chipsPerLink: 25, multPerLinkMilli: 250 },
+      'Link the first 6 different pegs each drop. From link 3, a new link pays +15 base and +0.15 mult per link. The first revisit to each linked peg from then on pays double.',
+    params: { minLinks: 3, maxLinks: 6, revisitFactor: 2, chipsPerLink: 15, multPerLinkMilli: 150 },
   },
   savantMobius: {
     name: 'August Möbius',
     price: 11,
     tier: 'savant',
     style: 'Topology',
-    shortPerk: `Flip → +10% mult · ${FLIP_SAVANT_COOLDOWN_SECONDS}s cooldown`,
-    callout: '+10% MULT',
+    shortPerk: 'Flip → +30% mult, at least +2',
+    callout: 'MULT UP!',
     era: '1790–1868',
-    summary: `A rail flip adds 10% of your current mult, at least +0.60 and at most +20 mult. Möbius then needs ${FLIP_SAVANT_COOLDOWN_SECONDS}s to recharge across all chips.`,
-    params: { growthMilli: 100, minimum: 600, maxMultAddMilli: 20000 },
+    summary: `A rail or Inverter Gate flip adds 30% of that chip’s mult, at least +2 and at most +20. All chips share a ${FLIP_SAVANT_COOLDOWN_SECONDS}s recharge.`,
+    params: { growthMilli: 300, minimum: 2000, maxMultAddMilli: 20000 },
   },
   savantEuclid: {
     name: 'Euclid',
     price: 10,
     tier: 'savant',
     style: 'Geometry',
-    shortPerk: `Flip → reverse replay · ${FLIP_SAVANT_COOLDOWN_SECONDS}s cooldown`,
+    shortPerk: 'Replay the route, skip drains',
     callout: 'Q.E.D.!',
     era: 'c. 300 BC',
-    summary: `On a rail flip, replay the pegs struck since that chip’s last crossing in reverse order on its new face. Euclid then needs ${FLIP_SAVANT_COOLDOWN_SECONDS}s to recharge across all chips.`,
-    params: {},
+    summary: `Rail flip → replay the last stretch backward on the new face, skipping drains. Add +20 base and +0.25 mult per replayed hit, up to 10 hits. Shared ${FLIP_SAVANT_COOLDOWN_SECONDS}s recharge.`,
+    params: { maxSteps: 10, chipsPerStep: 20, multPerStepMilli: 250 },
   },
   savantGalton: {
     name: 'Francis Galton',
     price: 10,
     tier: 'savant',
     style: 'Probability',
-    shortPerk: 'Two forks per drop. Center landings build stage-end mult.',
+    shortPerk: '2 forks · Center pays ×1.25',
     callout: 'CENTER COUNT',
     era: '1822–1911',
     summary:
-      'The first two eligible hits each fork a PLONK, shared across the drop. Count landings in slots 3 and 4, top and bottom, across this stage. The last attempt or a drop that clears without this bonus multiplies mult by that count, up to ×4.',
-    params: { maxForks: 2, firstSlot: 3, lastSlot: 4, maxClosingFactor: 4 },
+      'Fork twice per drop. Park in slot 3 or 4 for ×1.25 on that chip. On the last try or a drop that already clears, multiply by this stage’s center count, up to ×4.',
+    params: { maxForks: 2, firstSlot: 3, lastSlot: 4, maxClosingFactor: 4, centerBonusMilli: 250 },
   },
   rowLedger: {
     name: 'Row Ledger',
     price: 7,
     summary:
-      'Start at +1 base per direct hit. Every 5 hits in the same row adds +1 to that row, up to +7 for the run.',
-    params: { chips: 1, every: 5, maxHits: 30 },
+      'Direct hits pay +1 base. Every 5 hits in a row raise it by 1, up to +7. Hit a full row for +25% at landing once per chip.',
+    params: { chips: 1, every: 5, maxHits: 30, landingMilli: 250 },
   },
   columnLedger: {
     name: 'Column Ledger',
     price: 7,
     summary:
-      'Each vertical column starts at +2 base PLONKS per peg hit. Every 9 direct hits in that column raises it by +2, up to +6 for the run.',
-    params: { chips: 2, every: 9, maxHits: 18 },
+      'Direct hits pay +2 base. Every 9 hits in a column raise it by 2, up to +6. Hit a full column for +25% at landing once per chip.',
+    params: { chips: 2, every: 9, maxHits: 18, landingMilli: 250 },
   },
   // Cards that change the board itself (design log: "Four relics that change the board").
   heavyCoin: {

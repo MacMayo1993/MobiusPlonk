@@ -181,7 +181,11 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
       continue;
     const op = e.ops.length === 1 ? e.ops[0] : undefined;
     j.stops.push({
-      label: (e.synergy ? PAIR_RULES[e.synergy].name + ' · ' : '') + sourceName(e),
+      label:
+        (e.synergy ? PAIR_RULES[e.synergy].name + ' · ' : '') +
+        sourceName(e) +
+        (e.scaled ? ' · Scaled' : '') +
+        (e.repeatReduced ? ' · Half bonus' : ''),
       ...(e.kind === 'contact' && !e.passed && { event }),
       point: i,
       ...('pegId' in e
