@@ -87,6 +87,13 @@ const hasEvent = (result: DropResult, check: (e: LedgerEvent) => boolean): boole
 // Start with a known example of the requested effect. Keep the search fallback for
 // different peg ranks and facings in the Mint.
 const firstSeed: Partial<Record<PartId | RelicId | DiscId, number>> = {
+  // Show the payoff inside the four-second clip, including both Magritte landings.
+  savantMagritte: 12,
+  savantDali: 2,
+  savantEscher: 3,
+  savantChirico: 1,
+  savantMiro: 1,
+  savantGalton: 9,
   parityAmplifier: 116,
   aegisPeg: 1,
   fastPassPeg: 367,
@@ -1147,7 +1154,7 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
         key: `page:${pageKey}`,
         title: 'Magritte · Escher · Galton · Möbius',
         subtitle:
-          'Forked drops return to the top. Rail flips can split a chip when Magritte is ready.',
+          'Magritte copies a chip’s score on a flip or hit 16. Watch each half land for ×2.',
         backdrop: 8,
         placements,
         stamps: new Map(),
@@ -1185,7 +1192,7 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
         key: `page:${pageKey}`,
         title: 'Miró · Euclid · de Chirico · Dalí',
         subtitle:
-          'Miró’s glowing 6-peg web firing with mirror hits, reverse proofs, and bin splashes.',
+          'Revisit Miró’s web, complete a mirror pair, replay the path or splash across the edges.',
         backdrop: 9,
         placements,
         stamps: new Map(),

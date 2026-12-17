@@ -457,3 +457,22 @@ describe('Euclid playback', () => {
     expect(onFinish).toHaveBeenCalledOnce();
   });
 });
+
+it('offsets both ends of a Savant copy when previous drops still occupy the payout row', () => {
+  const d = simulateDrop({
+    cabinet,
+    placements: new Map(),
+    x: 270,
+    seed: 2,
+    relics: ['savantMagritte', 'savantEscher'],
+  });
+  const copies = d.ledger.filter((e) => e.kind === 'relic' && e.partnerId !== undefined);
+  expect(copies).toHaveLength(2);
+  for (const e of copies) {
+    if (e.kind !== 'relic') throw Error('Missing Savant copy');
+    expect(offsetDiscIds(e, 9)).toMatchObject({
+      discId: e.discId + 9,
+      partnerId: e.partnerId! + 9,
+    });
+  }
+});

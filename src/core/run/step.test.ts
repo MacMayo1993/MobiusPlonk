@@ -67,7 +67,7 @@ it('saves Galton center landings between launches and resets the count at the ne
   expect(second.outcome).toBe('stage');
   expect(second.state.galtonCenterChips).toBe(0);
   expect(
-    second.drop!.ledger.filter((e) => e.kind === 'relic' && e.relic === 'savantGalton'),
+    second.drop!.ledger.filter((e) => e.kind === 'relic' && e.audit?.galtonClosing),
   ).toHaveLength(1);
 });
 

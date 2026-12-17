@@ -64,6 +64,7 @@ for (let seed = first; seed < first + count; seed++) {
       if (
         e.kind === 'relic' &&
         !e.cardStamp &&
+        !e.landingBonus &&
         (e.relic === 'savantMagritte' || e.relic === 'savantMobius' || e.relic === 'savantEuclid')
       )
         savants[e.relic]++;

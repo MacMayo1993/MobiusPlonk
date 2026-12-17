@@ -362,17 +362,16 @@ export function buildTutorialPages(): readonly BookPage[] {
       caption: 'Swarm & Flip Savants live: Magritte, Escher, Galton, and Möbius in the vitrine.',
       heading: 'Swarm & Flip Savants',
       text: [
-        'Magritte can split a PLONK on a flip. Möbius adds ',
-        `${RELICS.savantMobius.params.growthMilli / 10}% of current mult on a rail flip. Each needs 2 seconds to recharge.\n\n`,
-        'Escher gives the whole drop one return. Galton shares two forks across the drop and tracks landings in slots 3 and 4.',
+        `Magritte splits on a rail or gate flip, or hit ${RELICS.savantMagritte.params.hits}. The twin copies base and mult. Both land for ×2. Two pairs per drop.\n\n`,
+        'Möbius boosts mult on flips. Escher returns one chip with up to ×5. Galton forks twice and pays ×1.25 in slots 3 and 4.',
       ],
       actionLabel: 'Pair them',
-      action: 'Use Escher to give a Galton fork another shot at the middle slots.',
+      action: 'Use a gold launch to give Magritte two chips to split.',
       chips: [
-        { id: 'savantMagritte', kind: 'relic', note: 'Flip → twins' },
-        { id: 'savantEscher', kind: 'relic', note: '1st bin warps' },
+        { id: 'savantMagritte', kind: 'relic', note: '×2 twins' },
+        { id: 'savantEscher', kind: 'relic', note: 'Carry mult' },
         { id: 'savantGalton', kind: 'relic', note: 'Forks · ×4' },
-        { id: 'savantMobius', kind: 'relic', note: '+10% / flip' },
+        { id: 'savantMobius', kind: 'relic', note: '+30% / flip' },
       ],
     },
     {
@@ -384,11 +383,11 @@ export function buildTutorialPages(): readonly BookPage[] {
         'Geometry & Splash Savants live: Miró’s glowing 6-peg web with Euclid, de Chirico, and Dalí.',
       heading: 'Geometry & Splash Savants',
       text: [
-        `Miró links up to ${RELICS.savantMiro.params.maxLinks} pegs. From link ${RELICS.savantMiro.params.minLinks}, hits pay per link. De Chirico rewards hits with an available mirror.\n\n`,
-        'Euclid replays the last stretch in reverse on a rail flip, then recharges for 2 seconds. Dalí also pays the catchers beside your landing.',
+        'Miró links 6 pegs. From link 3, revisit each once for double. Hit both halves of a de Chirico pair to earn both colors.\n\n',
+        'Euclid replays the path backward on a rail flip, skipping drains and boosting up to 10 hits. Dalí splashes both neighbors, even at the edges.',
       ],
       actionLabel: 'Try this',
-      action: 'Aim beside a high multiplier to catch it with Dalí’s splash.',
+      action: 'Aim for slot 1 to splash slots 2 and 6 with Dalí.',
       chips: [
         { id: 'savantMiro', kind: 'relic', note: '6-peg web' },
         { id: 'savantEuclid', kind: 'relic', note: 'Reverse proof' },

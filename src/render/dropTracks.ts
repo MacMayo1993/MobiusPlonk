@@ -250,6 +250,8 @@ export function offsetDiscIds(event: LedgerEvent, base: number): LedgerEvent {
       discId: base + event.discId,
       fusion: { ...event.fusion, otherId: base + event.fusion.otherId },
     };
+  if (event.kind === 'relic' && event.partnerId !== undefined)
+    return { ...event, discId: base + event.discId, partnerId: base + event.partnerId };
   if ('twinId' in event && event.twinId !== undefined)
     return { ...event, discId: base + event.discId, twinId: base + event.twinId };
   return { ...event, discId: base + event.discId };

@@ -443,21 +443,27 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
         (payer(index + 1, true) || 'no adjacent payer')
       );
     case 'savantMagritte':
+      return 'Build base and mult before the split. A gold launch can make both pairs. Leave space for the twins.';
     case 'savantMobius':
-    case 'savantEuclid':
       return (
         (lastStats
           ? lastStats.physicalCrossings + lastStats.gateFlips + ' flips last drop. '
-          : '') + 'All chips share this card’s two-second recharge.'
+          : '') +
+        'Use an Inverter Gate or a side rail. Put mult boosts earlier in the reading order.'
+      );
+    case 'savantEuclid':
+      return (
+        (lastStats ? lastStats.physicalCrossings + ' crossings last drop. ' : '') +
+        'Aim for a long path before the rail. The first 10 replayed hits each earn a bonus.'
       );
     case 'savantEscher':
-      return 'The first catch sends one chip back. Look for its return landing on the receipt.';
+      return 'Build mult before the first catch. The return starts with up to ×5 and fresh base.';
     case 'savantChirico':
-      return 'A self-mirror pays nothing. The partner’s own ability does not fire.';
+      return 'Hit both sides of a row for both rewards. A peg directly on the centerline cannot pair with itself.';
     case 'savantDali':
-      return 'Aim inside the edges to claim both neighbors. The receipt lists each paid slot.';
+      return 'The first and last slots are neighbors. Check the receipt to see which slots paid.';
     case 'savantMiro':
-      return 'Build three links to start scoring. Six linked pegs pay half on revisits.';
+      return 'Loop back through your web. Once 3 pegs link, each pays double on its first revisit.';
     case 'savantGalton':
       return (
         (run.galtonCenterChips ?? 0) +

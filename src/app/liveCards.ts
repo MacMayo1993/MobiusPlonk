@@ -19,6 +19,7 @@ export function liveCards(
   const wait = FLIP_SAVANT_COOLDOWN_SECONDS * PHYSICS.tickHz;
   const { firstSlot, lastSlot, maxClosingFactor } = RELICS.savantGalton.params;
   let hits = 0,
+    twins = 0,
     notches = 0,
     centers = 0,
     goal = 4;
@@ -40,6 +41,7 @@ export function liveCards(
     reset(run: RunState, active: readonly RelicId[] = run.relics) {
       clear();
       hits = 0;
+      twins = 0;
       notches = run.boardMemory?.tallyNotches ?? 0;
       centers = active.includes('savantGalton')
         ? Math.min(run.galtonCenterChips ?? 0, maxClosingFactor)
@@ -72,6 +74,7 @@ export function liveCards(
         if (id === 'brassResonance') show(id, '0/6');
         if (id === 'fullHouse') show(id, Math.min(lit.size, goal) + '/' + goal);
         if (id === 'tallyStick') show(id, String(notches));
+        if (id === 'savantMagritte') show(id, '0/' + RELICS.savantMagritte.params.maxTwins);
         if (id === 'savantGalton') show(id, centers + '/' + maxClosingFactor);
       }
     },
@@ -83,7 +86,8 @@ export function liveCards(
       };
       if (e.kind === 'relic') {
         light(e.relic, e.read, scoreInk(e));
-        if (e.landingBonus) show(e.relic, '×' + (1000 + e.landingBonus) / 1000);
+        if (e.landingBonus && e.relic !== 'savantGalton' && e.relic !== 'savantMagritte')
+          show(e.relic, '×' + (1000 + e.landingBonus) / 1000);
         else if (isExhibit(e.relic) && !e.cardStamp) {
           const op = e.ops[0];
           if (e.relic === 'hotPotato' && e.structural) show(e.relic, 'P' + (e.discId + 1));
@@ -96,17 +100,15 @@ export function liveCards(
           else if (e.relic === 'glassCannon' && e.structural) set(e.relic, '');
           else if (e.relic === 'supernova') show(e.relic, 'Nova');
         }
-        if (
-          e.relic === 'savantMagritte' ||
-          e.relic === 'savantMobius' ||
-          e.relic === 'savantEuclid'
-        )
+        if (!e.cardStamp && (e.relic === 'savantMobius' || e.relic === 'savantEuclid'))
           cooldown.set(e.relic, e.tick + wait);
       }
       if (e.kind === 'pulse' && e.pulseRelic) light(e.pulseRelic, undefined, scoreInk(e));
       if ('credits' in e)
         for (const c of e.credits ?? []) light(c.relic, c.read, scoreInk({ ops: [c.op], cash: 0 }));
       if ('sourceRelic' in e && e.sourceRelic) light(e.sourceRelic);
+      if (e.kind === 'split' && e.sourceRelic === 'savantMagritte' && marked.has(e.sourceRelic))
+        show(e.sourceRelic, ++twins + '/' + RELICS.savantMagritte.params.maxTwins);
       if (e.kind === 'contact' && marked.has('brassResonance'))
         show('brassResonance', (++hits % 6 || 6) + '/6');
       if (e.kind === 'cross' && marked.has('tallyStick'))
