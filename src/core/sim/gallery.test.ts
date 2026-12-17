@@ -62,7 +62,13 @@ describe('positional cards', () => {
         const opening = answers.find((a) => a.relic === 'frontispiece')!;
         const closing = answers.find((a) => a.relic === 'colophon')!;
         expect(opening.ops).toEqual([
-          { kind: 'addMult', milli: RELICS.frontispiece.params.multMilli },
+          {
+            kind: 'addMult',
+            milli: Math.max(
+              RELICS.frontispiece.params.multMilli,
+              Math.round(bin.after.multMilli * 0.02),
+            ),
+          },
         ]);
         expect(closing.ops).toEqual([
           { kind: 'mulMult', factorMilli: RELICS.colophon.params.factorMilli },
@@ -96,7 +102,13 @@ describe('positional cards', () => {
       const hinge = answers.find((a) => a.relic === 'hinge');
       if (bin.face === 1) {
         expect(hinge?.ops).toEqual([
-          { kind: 'addMult', milli: RELICS.hinge.params.multPerCardMilli },
+          {
+            kind: 'addMult',
+            milli: Math.max(
+              RELICS.hinge.params.multPerCardMilli,
+              Math.round(bin.after.multMilli * 0.0075),
+            ),
+          },
         ]);
         paid++;
       } else expect(hinge).toBeUndefined();

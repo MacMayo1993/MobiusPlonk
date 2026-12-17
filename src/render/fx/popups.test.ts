@@ -3,10 +3,19 @@ import { darken, splitStampReward, type ScoreOp } from '../../core/index.ts';
 import {
   formatBoardChips,
   formatBoardMult,
+  hitPoints,
   formatBoardTotal,
   formatSci,
   stampRewardText,
 } from './popups.ts';
+
+it('shows the realized gain from large flat hits without multiplying the gain twice', () => {
+  expect(hitPoints({ chips: 1_008_000, multMilli: 1_000_000 }, 8_000, 0)).toBe('+8M pts');
+  expect(hitPoints({ chips: 1_000_000, multMilli: 1_007_500 }, 0, 7_500)).toBe('+7.5M pts');
+  expect(hitPoints({ chips: 10_100, multMilli: 110_000 }, 100, 10_000)).toBe('+111K pts');
+  expect(hitPoints({ chips: 1_000_000_000, multMilli: 110_000 }, 200, 0)).toBeUndefined();
+  expect(hitPoints({ chips: 108, multMilli: 1_000 }, 8, 0)).toBeUndefined();
+});
 
 describe('board scientific notation formatting', () => {
   it('formats scientific notation cleanly across powers of ten', () => {

@@ -173,6 +173,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       caption: 'Pick a medallion or peg card to watch it fire on the board.',
       heading: `Peg Parts (${PART_IDS.length})`,
       text: [
+        'Direct hits grow with each PLONK. At 10,000 base, a blue +8 pays +80. At ×200, a red +0.15 pays +1.50. Each socket can boost three hits per PLONK. Many relics scale the same way.\n\n',
         'Open Compare on a peg card to test sockets. A colored line with a diamond links neighboring partners. Move either peg away to break the link.\n\n',
         ...PAIR_IDS.map((key) => {
           const p = PAIR_RULES[key];
@@ -282,7 +283,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       caption:
         'Cluster combo: Echo Chamber, Chain Bell, Tracing Peg, and Glass Peg multiplying in one zone.',
       heading: 'Peg Chains & Copiers',
-      text: 'Echo Chamber doubles the next part. A direct hit on Chain Bell triggers its neighbors at full strength.',
+      text: 'Echo Chamber doubles the next part. A direct hit on Chain Bell triggers its neighbors at full strength.\n\nSpread multiplier pegs out. After three factor hits on one socket, that PLONK gets half the extra boost there. A ×2 becomes ×1.5.',
       actionLabel: 'Try this',
       action:
         'Put Tracing Peg just left of your best part. It copies the part on its right, even across the rail.',

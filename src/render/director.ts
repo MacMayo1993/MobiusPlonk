@@ -523,6 +523,7 @@ export function createDirector(options: DirectorOptions): Director {
           false,
           'up',
           labelSide,
+          !split && !event.compounded && !event.hazard && !event.passed ? event.after : undefined,
         );
         if (event.echoed) {
           popups.word(at.clone(), 'Echo ×2', 'popup-cross');
@@ -935,6 +936,9 @@ export function createDirector(options: DirectorOptions): Director {
           event.ops,
           event.cash,
           true,
+          'up',
+          undefined,
+          event.scaled ? event.after : undefined,
         );
         break;
       case 'bin': {

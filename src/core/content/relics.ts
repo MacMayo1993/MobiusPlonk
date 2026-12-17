@@ -54,8 +54,9 @@ export const RELICS = {
   polarityPolish: {
     name: 'Polarity Polish',
     price: 6,
-    summary: 'Plain peg hit → +15 PLONKS on blue, +0.30 mult on red.',
-    params: { cobaltChips: 15, vermilionMultMilli: 300 },
+    summary:
+      'Plain pegs pay +15 base on blue or +0.30 mult on red. Hit plain pegs on both faces for +25% at landing once per chip.',
+    params: { cobaltChips: 15, vermilionMultMilli: 300, landingMilli: 250 },
   },
   pocketMagnet: {
     name: 'Pocket Magnet',
@@ -323,15 +324,15 @@ export const RELICS = {
     name: 'Row Ledger',
     price: 7,
     summary:
-      'Start at +1 base per direct hit. Every 5 hits in the same row adds +1 to that row, up to +7 for the run.',
-    params: { chips: 1, every: 5, maxHits: 30 },
+      'Direct hits pay +1 base. Every 5 hits in a row raise it by 1, up to +7. Hit a full row for +25% at landing once per chip.',
+    params: { chips: 1, every: 5, maxHits: 30, landingMilli: 250 },
   },
   columnLedger: {
     name: 'Column Ledger',
     price: 7,
     summary:
-      'Each vertical column starts at +2 base PLONKS per peg hit. Every 9 direct hits in that column raises it by +2, up to +6 for the run.',
-    params: { chips: 2, every: 9, maxHits: 18 },
+      'Direct hits pay +2 base. Every 9 hits in a column raise it by 2, up to +6. Hit a full column for +25% at landing once per chip.',
+    params: { chips: 2, every: 9, maxHits: 18, landingMilli: 250 },
   },
   // Cards that change the board itself (design log: "Four relics that change the board").
   heavyCoin: {

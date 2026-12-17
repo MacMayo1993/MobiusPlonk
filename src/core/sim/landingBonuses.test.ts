@@ -171,28 +171,28 @@ describe('personal landing bonuses', () => {
     ];
     const placements = new Map(pegs.map(({ id }) => [id, pattern[id % pattern.length]!]));
     const ranks = pegs.map(({ id }) => ({ pegId: id, rank: 3 }));
-    // Compare to 0.75.0 on identical routes. Only seeds 3 and 2 bank twice.
-    for (const [seed, before, after] of [
-      [3, 14_602_751, 22_775_932],
-      [2, 6_150_000_000, 1_000_000_000_000_000],
-      [5, 16_453_804_000_000, 16_453_804_000_000],
+    // Pin one- and two-bank paths as well as both capped finishes.
+    for (const [seed, x, after, bankCount] of [
+      [3, 341, 44_972_113, 2],
+      [2, 244, 1_000_000_000_000_000, 2],
+      [5, 535, 1_000_000_000_000_000, 2],
+      [6, 92, 40_924_732_232, 1],
+      [7, 189, 626_250_056_000_000, 2],
     ] as const) {
       const input: DropInput = {
         ...base,
         seed,
-        x: 50 + seed * 97,
+        x,
         placements,
         ranks,
         relics: ['sympatheticBins', 'carousel', 'supernova', 'kingmaker'],
       };
       const d = simulateDrop(input);
       expect(d.settlement.payout).toBe(after);
-      expect(d.settlement.payout).toBeGreaterThanOrEqual(before);
+      expect(d.settlement.payout).toBeLessThanOrEqual(TALLY_CAP.subtotal);
       const banks = d.ledger.filter((e) => e.kind === 'contact' && e.compounded);
-      expect(banks).toHaveLength(seed === 5 ? 1 : 2);
-      expect(banks.filter((e) => e.kind === 'contact' && e.keptMult)).toHaveLength(
-        seed === 5 ? 0 : 1,
-      );
+      expect(banks).toHaveLength(bankCount);
+      expect(banks.filter((e) => e.kind === 'contact' && e.keptMult)).toHaveLength(bankCount - 1);
       const replay = new ScoreReplay();
       for (const e of d.ledger) {
         replay.begin(e);

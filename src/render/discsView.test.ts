@@ -100,10 +100,10 @@ it('keeps a genuine five-digit red factor separate from both point totals', () =
   const { at, tag } = scoreReplay(drop, 1);
   const hit = drop.ledger.find((e) => e.kind === 'contact' && e.discId === 1 && e.tick === 595);
   expect(hit).toMatchObject({
-    after: { chips: 8, multMilli: 22_844_500 },
-    dropAfter: { chips: 223_716 },
+    after: { chips: 8, multMilli: 23_704_456 },
+    dropAfter: { chips: 230_596 },
   });
-  expect(at(595)).toEqual(['red', '182,756 pts', '8×22,844.5']);
+  expect(at(595)).toEqual(['red', '189,636 pts', '8×23,704.456']);
   expect(tag.element.dataset.tier).toBe('3');
 });
 
