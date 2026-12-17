@@ -68,6 +68,9 @@ export function createBinPulses(width: number, pockets: readonly Pocket[], prefs
   root.count = 0;
   const matrix = new THREE.Matrix4();
   const colour = new THREE.Color();
+  // Allocate instanceColor before the renderer first sees this shader: a colour buffer that
+  // appears at the first pulse would rebuild it mid-drop.
+  root.setColorAt(0, colour);
   const slots = pockets.map((bin) => ({ bin, age: 1, weight: 0 }));
   const clear = () => {
     root.visible = false;

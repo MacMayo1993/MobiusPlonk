@@ -370,6 +370,13 @@ Effects randomness (sparks, shake, motes) uses `Math.random` here and never touc
 stream. Reduced motion keeps the camera still, drops particles and the band ride, and shows a
 crossing as both rails flashing at once.
 
+Nothing may build a shader mid-drop. three.js compiles a material's shader for the number of
+visible lights and for each instanced mesh's attributes, so the set of visible lights never
+changes during play (an effect light stays in the scene at zero intensity, as the Möbius band's
+shared ghost light does), an instanced mesh that is coloured later allocates `instanceColor`
+when it is made, and objects that appear later exist hidden from the start. `stage.warmShaders()`
+then compiles everything in the scene, hidden objects included, at the end of setup.
+
 The room is lit, so nothing is drawn as added light: glows, flashes, trails and sparks use
 normal blending (a wash of colour, or a shadow), because additive light vanishes on a pale
 background. The board is a slab of glass with `transmission`: three.js renders the opaque scene
