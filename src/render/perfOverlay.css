@@ -1,0 +1,40 @@
+/* ?perf measurement panel: plain and legible over any board, clear of the safe-area insets. */
+.perf-overlay {
+  position: fixed;
+  z-index: 10000;
+  left: calc(env(safe-area-inset-left) + 6px);
+  bottom: calc(env(safe-area-inset-bottom) + 64px);
+  max-width: min(360px, calc(100vw - 12px));
+  padding: 6px;
+  border-radius: 6px;
+  background: rgb(8 10 14 / 0.82);
+  color: #e9f1e4;
+  font:
+    11px/1.35 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  pointer-events: auto;
+}
+.perf-readout {
+  margin: 0 0 6px;
+  white-space: pre-wrap;
+  font: inherit;
+}
+.perf-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.perf-toggle,
+.perf-controls button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
+  border: 1px solid #6f7d6a;
+  border-radius: 4px;
+  background: #1d2420;
+  color: inherit;
+  font: inherit;
+  pointer-events: auto;
+}

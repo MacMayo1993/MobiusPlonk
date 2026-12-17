@@ -92,7 +92,23 @@ export interface Stage {
   setBackdrop(mode: 'menu' | 'mint' | 'game', round?: number): void;
   /** Extra camera magnification on top of the fit (1 = fit; the title screen uses more). */
   setFrameScale(factor: number): void;
+  /** Measurement only (`?perf`): hooks round each drawn frame. Null removes them. */
+  instrument(hooks: FrameHooks | null): void;
+  /** Measurement only: draw straight to the canvas, skipping the multisampled pass. */
+  setDirectRender(direct: boolean): void;
+  /** Measurement only: cap the pixel ratio below the usual 2. */
+  setPixelRatioCap(cap: number): void;
   dispose(): void;
+}
+
+export interface FrameHooks {
+  /**
+   * A frame is about to run (a hidden page draws none). `paused` frames are the slow redraws
+   * behind a pause or the Field Guide, not gameplay.
+   */
+  start(time: number, paused: boolean): void;
+  /** The frame is drawn, labels included. */
+  end(): void;
 }
 
 export interface CameraRig {
@@ -235,12 +251,13 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     );
     container.style.setProperty('--board-px', (boardPx * camera.zoom).toFixed(0));
   };
+  let pixelRatioCap = 2;
   const resize = (): void => {
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
     const pixelRatio = Math.min(
       window.devicePixelRatio,
-      2,
+      pixelRatioCap,
       Math.sqrt(MAX_PIXELS / (width * height)),
     );
     viewport.set(width, height);
@@ -350,9 +367,13 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const callbacks: ((dt: number) => void)[] = [];
   const timer = new THREE.Timer();
   let lastFrame = -Infinity;
+  let hooks: FrameHooks | null = null;
+  let direct = false;
   renderer.setAnimationLoop((time) => {
-    if (document.hidden || (options.isPaused?.() && time - lastFrame < 100)) return;
+    const paused = options.isPaused?.() ?? false;
+    if (document.hidden || (paused && time - lastFrame < 100)) return;
     lastFrame = time;
+    hooks?.start(time, paused);
     timer.update(time);
     // A slow load can leave the first frame timestamp earlier than Timer creation.
     // Never run the cabinet lighting fades backwards.
@@ -361,9 +382,11 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     place(dt);
     seam.update(camera, viewport, dt);
     scene.updateMatrixWorld();
-    composer.render(dt);
+    if (direct) renderer.render(scene, camera);
+    else composer.render(dt);
     labels.render(scene, camera);
     options.afterRender?.(camera, viewport.x, viewport.y);
+    hooks?.end();
   });
 
   return {
@@ -381,6 +404,17 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       panX = nextX;
       panY = nextY;
       projectView();
+    },
+    instrument(next) {
+      hooks = next;
+    },
+    setDirectRender(next) {
+      direct = next;
+    },
+    setPixelRatioCap(cap) {
+      if (cap === pixelRatioCap) return;
+      pixelRatioCap = cap;
+      resize();
     },
     setHeadroom(height) {
       if (height === headroom) return;

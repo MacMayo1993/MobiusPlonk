@@ -662,6 +662,12 @@ function main(): void {
     fitHeight: frame.worldHeight + 0.4,
     prefs,
   });
+  // ?perf: frame timing and render switches for measuring on a real phone (loaded only then).
+  if (new URLSearchParams(window.location.search).has('perf')) {
+    void import('../render/perfOverlay.ts').then(({ createPerfOverlay }) =>
+      createPerfOverlay(stage),
+    );
+  }
   const discs = createDiscsView(
     frame,
     makeDisc,
