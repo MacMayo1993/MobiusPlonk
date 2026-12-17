@@ -74,6 +74,7 @@ import type {
   DropResult,
   Face,
   LedgerEvent,
+  NovaBurst,
   QuotientLink,
   Scored,
 } from '../events.ts';
@@ -179,6 +180,7 @@ interface Disc {
   aegis?: number;
   reversed?: Set<HazardId>;
   bonuses?: Map<LandingRelic, number>;
+  novaBursts?: NovaBurst[];
   pegBonuses?: Map<PartId, { pegId: number; amount: number }>;
   paintedHits?: Set<number>;
   passages?: Set<number>;
@@ -1384,6 +1386,21 @@ function* runDrop(
       if (part === 'plumbBob' && (disc.physicalCrossings || disc.gateFlips)) continue;
       const reward = new Collector();
       reward.ops.push(...landingOps(scores.get(disc.id), amount));
+      const sources = part === 'supernovaPeg' ? disc.novaBursts : undefined;
+      const before = sources ? settle(scores.total()).raw : 0;
+      const payment = commit(reward, disc, true);
+      // The chip receives a single additive bonus. Allocate the actual gain by
+      // rank, rounding cumulative shares so every point is accounted for.
+      const gain = sources ? settle(scores.total()).raw - before : 0;
+      let rate = 0,
+        allocated = 0;
+      const novaBursts = sources?.map((burst) => {
+        rate += burst.bonusMilli;
+        const through = Math.round(gain * (rate / amount));
+        const points = through - allocated;
+        allocated = through;
+        return { ...burst, points };
+      });
       ledger.push({
         kind: 'transfer',
         part,
@@ -1391,8 +1408,9 @@ function* runDrop(
         tick,
         discId: disc.id,
         fromId: disc.id,
+        ...(novaBursts && { novaBursts }),
         landingBonus: amount,
-        ...commit(reward, disc, true),
+        ...payment,
       });
     }
     if (!disc.bonuses) return;
@@ -2439,6 +2457,16 @@ function* runDrop(
     let synergy: Synergy | undefined;
     let screen: { id: number; ops: ScoreOp[] } | undefined;
     let bursts: PegPair[] | undefined;
+    // An empty peg can fire and reset on one hit. Memory alone can't show that transition.
+    let novaBursts: NovaBurst[] | undefined;
+    function fireNova(pegId: number, bonusMilli: number) {
+      fired.add(pegId);
+      pegMemory[pegId] = 0;
+      const burst = { pegId, bonusMilli };
+      (novaBursts ??= []).push(burst);
+      (disc.novaBursts ??= []).push(burst);
+      earnPeg(disc, 'supernovaPeg', pegId, bonusMilli);
+    }
     let quasarCharges: { pegId: number; amount: number }[] | undefined;
     let pinHit = false;
     let guarded = false;
@@ -2777,10 +2805,8 @@ function* runDrop(
           const params = table.supernovaPeg.params;
           const charge = (oldMemory ?? 0) + settle(beforeHit).raw;
           if (charge >= params.threshold) {
-            fired.add(peg.id);
-            pegMemory[peg.id] = 0;
+            fireNova(peg.id, params.landingMilli);
             pulses.push(params.pulseMilli);
-            earnPeg(disc, part, peg.id, params.landingMilli);
           } else pegMemory[peg.id] = charge;
         } else if (part === 'wetPaintPeg') {
           fired.add(peg.id);
@@ -2847,10 +2873,8 @@ function* runDrop(
           pegMemory[q.a] = charge;
           continue;
         }
-        fired.add(q.a);
-        pegMemory[q.a] = 0;
+        fireNova(q.a, nova.landingMilli);
         (bursts ??= []).push(q);
-        earnPeg(disc, 'supernovaPeg', q.a, nova.landingMilli);
         synergy = 'quasar';
       }
     // Only paint that dried before this drop qualifies.
@@ -2973,6 +2997,7 @@ function* runDrop(
     ledger.push({
       kind: 'contact',
       ...(quasarCharges && { quasarCharges }),
+      ...(novaBursts && { novaBursts }),
       ...(synergy && { synergy }),
       ...(part && directBase > 0 && { directBase }),
       ...(real &&
@@ -4503,6 +4528,7 @@ function* runDrop(
                 if (isGuardPeg(part) && a.pegBonuses?.has(part)) continue;
                 earnPeg(a, part, value.pegId, value.amount);
               }
+              if (b.novaBursts) (a.novaBursts ??= []).push(...b.novaBursts);
               if (b.aegis !== undefined) a.aegis ??= b.aegis;
               for (const hazard of b.reversed ?? []) {
                 if (a.reversed?.has(hazard)) continue;

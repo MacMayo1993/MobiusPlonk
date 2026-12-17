@@ -44,6 +44,13 @@ it('Quasar detonates from a neighboring contact once, using both centers', () =>
     new Set([4, 5]),
   );
   expect(d.memory.pegs[5]).toBe(0);
+  const novaBursts = [{ pegId: 5, bonusMilli: 500 }];
+  expect(d.ledger.find((e) => e.kind === 'contact' && e.synergy === 'quasar')).toMatchObject({
+    novaBursts,
+  });
+  expect(d.ledger.find((e) => e.kind === 'transfer' && e.part === 'supernovaPeg')).toMatchObject({
+    novaBursts,
+  });
 });
 it('Slingshot sends the held chip sideways when a whole band is beside the cup', () => {
   const d = play([

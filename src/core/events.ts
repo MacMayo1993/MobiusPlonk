@@ -74,6 +74,12 @@ export interface Scored {
   };
 }
 
+/** A socket's share of the additive Supernova rate, in thousandths. */
+export interface NovaBurst {
+  readonly pegId: number;
+  readonly bonusMilli: number;
+}
+
 export type LedgerEvent =
   | {
       /** A real penalty was prevented. The transfer at landing carries the actual score. */
@@ -97,6 +103,8 @@ export type LedgerEvent =
     }
   | (Scored & {
       readonly kind: 'transfer';
+      /** Realized points per socket after rounding and score caps, before global effects. */
+      readonly novaBursts?: readonly (NovaBurst & { readonly points: number })[];
       /** Deferred personal peg bonus, paid once after a real landing. */
       readonly landingBonus?: number;
       readonly tick: number;
@@ -149,6 +157,7 @@ export type LedgerEvent =
    */
   | (Scored & {
       readonly kind: 'contact';
+      readonly novaBursts?: readonly NovaBurst[];
       readonly quasarCharges?: readonly { pegId: number; amount: number }[];
       /** Realized direct component, before extra cards and stamps. */
       readonly directBase?: number;

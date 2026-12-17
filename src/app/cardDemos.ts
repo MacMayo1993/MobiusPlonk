@@ -56,6 +56,7 @@ export interface LiveDemoScene {
   readonly cardStamps?: CardStamps;
   readonly drop: DropResult;
   readonly roundsCleared?: number;
+  readonly pegMemory?: Readonly<Record<number, number>>;
   readonly hazardStacks?: Readonly<Record<number, number>>;
   readonly inspectPeg: number | null;
 }
@@ -337,6 +338,7 @@ export function buildPartDemo(id: PartId, rank = 0, facing?: Facing): LiveDemoSc
 
   return {
     key: `part:${id}`,
+    ...(memory && { pegMemory: memory.pegs }),
     roundsCleared: DEMO_ROUNDS_CLEARED,
     title: def.name,
     subtitle: def.summary,

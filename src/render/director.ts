@@ -437,7 +437,21 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'contact': {
-        if (event.synergy && !calm)
+        if (event.novaBursts && !calm) {
+          for (const { pegId, bonusMilli } of event.novaBursts) {
+            if (pegId !== event.pegId) view.flashPeg(pegId, 1.5, PART_COLORS.supernovaPeg);
+            popups.word(
+              view.pegPosition(pegId).clone().setZ(DISC_Z),
+              (event.synergy === 'quasar' ? 'Quasar' : 'Nova') +
+                ' +' +
+                bonusMilli / 10 +
+                '% at landing',
+              'popup-part',
+              hex(PART_COLORS.supernovaPeg),
+            );
+          }
+        }
+        if (event.synergy && event.synergy !== 'quasar' && !calm)
           popups.word(
             view.pegPosition(event.pegId).clone().setZ(DISC_Z),
             PAIR_RULES[event.synergy].name,
@@ -606,12 +620,11 @@ export function createDirector(options: DirectorOptions): Director {
         const target = discs.positionOf(event.discId);
         if (!target) break;
         const at = target.clone().setZ(DISC_Z + 0.1);
-        reactions.send(
-          'link',
-          view.pegPosition(event.pegId),
-          scoreInk(event) ?? PART_COLORS[event.part],
-          at,
-        );
+        const ink = scoreInk(event) ?? PART_COLORS[event.part];
+        if (event.novaBursts) {
+          for (const { pegId } of event.novaBursts)
+            reactions.send('link', view.pegPosition(pegId), ink, at);
+        } else reactions.send('link', view.pegPosition(event.pegId), ink, at);
         popups.score(at, event.ops, 0);
         break;
       }
