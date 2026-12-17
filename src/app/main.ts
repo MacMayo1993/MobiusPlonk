@@ -665,7 +665,10 @@ function main(): void {
   // ?perf: frame timing and render switches for measuring on a real phone (loaded only then).
   if (new URLSearchParams(window.location.search).has('perf')) {
     void import('../render/perfOverlay.ts').then(({ createPerfOverlay }) =>
-      createPerfOverlay(stage),
+      createPerfOverlay(stage, {
+        describe: () =>
+          `${settings.speed}× · steering ${settings.steering} · ${playing === 'none' ? 'idle' : playing}`,
+      }),
     );
   }
   const discs = createDiscsView(

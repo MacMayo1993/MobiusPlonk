@@ -1,55 +1,123 @@
 import * as THREE from 'three';
 import './perfOverlay.css';
+import { createFrameRecorder, type FrameReport, type PerfStats } from './perfRecorder.ts';
 import type { Stage } from './stage.ts';
 
 /**
- * `?perf`: a measurement panel for real devices. It times each drawn frame (the interval the
- * player sees, and the CPU spent inside the frame), counts the whole frame's draw calls and
- * triangles (the glass's second scene render and the output pass included), and lets the
- * tester switch off the costs a phone is most likely to choke on: the glass's transmission
- * render, shadows, the multisampled pass, and pixel ratio. The numbers are written twice a
- * second; nothing is allocated per frame.
+ * `?perf`: a measurement panel for real devices. It times each gameplay frame (the interval
+ * the player sees), splits the frame's own code into update, draw and labels, measures how
+ * long the main thread stays busy after it (layout, paint, GPU back-pressure), counts shader
+ * compiles and long tasks outside frames, and reports the whole frame's draw calls and
+ * triangles (the glass's second scene render, the shadow pass and the output pass included).
+ * Switches turn off the costs a phone is most likely to choke on: the glass's transmission
+ * render, shadows, the multisampled pass and pixel ratio. Numbers are written twice a
+ * second; the per-frame path allocates nothing except the one message that times the main
+ * thread after the frame.
  */
 
 /** About four seconds at 60 fps. */
 const WINDOW = 240;
 const REPORT_MS = 500;
 const PIXEL_CAPS = [2, 1.5, 1, 0.75] as const;
+const LONG_TASKS = 32;
 
-export interface PerfStats {
-  readonly frames: number;
-  readonly p50: number;
-  readonly p95: number;
-  readonly worst: number;
+export { frameStats } from './perfRecorder.ts';
+
+export interface PerfOverlayOptions {
+  readonly host?: HTMLElement;
+  /** What the game is doing now (speed, steering, dropping or aiming), for the readout. */
+  readonly describe?: () => string;
 }
 
-/** Percentiles of the first `count` samples; `scratch` is sorted in place (no allocation). */
-export function frameStats(samples: Float32Array, count: number, scratch: Float32Array): PerfStats {
-  const n = Math.min(count, samples.length);
-  if (!n) return { frames: 0, p50: 0, p95: 0, worst: 0 };
-  const view = scratch.subarray(0, n);
-  view.set(samples.subarray(0, n));
-  view.sort();
-  const at = (q: number) => view[Math.min(n - 1, Math.floor(q * n))]!;
-  return { frames: n, p50: at(0.5), p95: at(0.95), worst: view[n - 1]! };
+const ms = (n: number): string => n.toFixed(1).padStart(6);
+const row = (label: string, s: PerfStats): string =>
+  `${label.padEnd(7)} p50${ms(s.p50)}  p95${ms(s.p95)}  max${ms(s.worst)}`;
+
+/** The readout, as text a tester can paste back. */
+export function formatReport(
+  report: FrameReport,
+  extra: {
+    readonly longTasks: string;
+    readonly programs: number;
+    readonly calls: number;
+    readonly triangles: number;
+    readonly pixels: string;
+    readonly switches: string;
+    readonly context: string;
+    readonly gpu: string;
+  },
+): string {
+  const { interval, worst } = report;
+  const fps = interval.p50 ? 1000 / interval.p50 : 0;
+  return [
+    `${fps.toFixed(0)} fps · ${interval.frames} frames${extra.context ? ' · ' + extra.context : ''}`,
+    row('frame', interval),
+    row('code', report.code),
+    row(' update', report.update),
+    row(' draw', report.draw),
+    row(' labels', report.labels),
+    row('after', report.after),
+    worst
+      ? `worst code ${worst.code.toFixed(1)} = update ${worst.update.toFixed(1)} + draw ${worst.draw.toFixed(1)} + labels ${worst.labels.toFixed(1)}; after ${worst.after.toFixed(1)}; ${worst.shaders} new shaders`
+      : 'worst code -',
+    `shaders ${extra.programs} · ${report.shaders} new in window`,
+    `long tasks outside frames: ${extra.longTasks}`,
+    `calls ${extra.calls} · tris ${(extra.triangles / 1000).toFixed(1)}k · ${extra.pixels}`,
+    extra.switches,
+    extra.gpu,
+  ].join('\n');
 }
 
-export function createPerfOverlay(stage: Stage, host: HTMLElement = document.body) {
+export function createPerfOverlay(stage: Stage, options: PerfOverlayOptions = {}) {
   const { renderer, scene } = stage;
-  const intervals = new Float32Array(WINDOW);
-  const cpu = new Float32Array(WINDOW);
-  const scratch = new Float32Array(WINDOW);
-  let count = 0;
-  let index = 0;
-  let last = -1;
-  let timed = false;
-  let cpuStart = 0;
+  const host = options.host ?? document.body;
+  const recorder = createFrameRecorder(WINDOW);
+  const programs = (): number => renderer.info.programs?.length ?? 0;
   let calls = 0;
   let triangles = 0;
   let nextReport = 0;
 
   // Count every render in the frame, not only the last pass.
   renderer.info.autoReset = false;
+
+  // Main-thread time after a frame: a message posted at the end of the frame runs once the
+  // browser has done the frame's style, layout and paint and is no longer held up by the GPU.
+  const channel = new MessageChannel();
+  let pendingSlot = -1;
+  let endedAt = 0;
+  channel.port1.onmessage = () => {
+    if (pendingSlot >= 0) recorder.after(pendingSlot, performance.now() - endedAt);
+    pendingSlot = -1;
+  };
+
+  // Long tasks that are not a frame: input handlers, the Workshop, a drop simulated at launch.
+  // Chromium reports these; Safari does not.
+  const longAt = new Float64Array(LONG_TASKS);
+  const longFor = new Float32Array(LONG_TASKS);
+  let longNext = 0;
+  let observer: PerformanceObserver | undefined;
+  if (PerformanceObserver.supportedEntryTypes?.includes('longtask')) {
+    observer = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (recorder.overlapsFrame(entry.startTime, entry.duration)) continue;
+        longAt[longNext] = entry.startTime;
+        longFor[longNext] = entry.duration;
+        longNext = (longNext + 1) % LONG_TASKS;
+      }
+    });
+    observer.observe({ type: 'longtask', buffered: false });
+  }
+  const longTasks = (since: number): string => {
+    if (!observer) return 'not reported by this browser';
+    let n = 0;
+    let worst = 0;
+    for (let i = 0; i < LONG_TASKS; i++) {
+      if (!(longFor[i]! > 0) || !(longAt[i]! >= since)) continue;
+      n++;
+      worst = Math.max(worst, longFor[i]!);
+    }
+    return n ? `${n}, max ${worst.toFixed(0)} ms` : 'none';
+  };
 
   const glass = new Set<THREE.MeshPhysicalMaterial>();
   const settings = { glass: true, shadows: renderer.shadowMap.enabled, post: true, cap: 0 };
@@ -85,6 +153,7 @@ export function createPerfOverlay(stage: Stage, host: HTMLElement = document.bod
   };
 
   // Collapsed, it is one line that taps pass through, so the game stays playable under it.
+  // Expanded, only the buttons take taps: the readout lets them through to the game.
   const panel = document.createElement('section');
   panel.className = 'perf-overlay';
   panel.setAttribute('aria-label', 'Performance');
@@ -120,10 +189,8 @@ export function createPerfOverlay(stage: Stage, host: HTMLElement = document.bod
     b.addEventListener('click', () => {
       act();
       b.textContent = label();
-      if (!fresh) return;
       // A new setting starts a fresh window, so the numbers describe it alone.
-      count = index = 0;
-      last = -1;
+      if (fresh) recorder.reset();
     });
     controls.append(b);
     return b;
@@ -158,6 +225,10 @@ export function createPerfOverlay(stage: Stage, host: HTMLElement = document.bod
       stage.setPixelRatioCap(PIXEL_CAPS[settings.cap]!);
     },
   );
+  button(
+    () => 'Reset',
+    () => {},
+  );
   // Clipboard needs a secure page; a phone on the LAN dev server gets a prompt to copy from.
   const copy = button(
     () => 'Copy',
@@ -182,42 +253,38 @@ export function createPerfOverlay(stage: Stage, host: HTMLElement = document.bod
 
   let lastText = '';
   let lastLine = '';
-  const brief = (): string => {
-    const frame = frameStats(intervals, count, scratch);
-    const fps = frame.p50 ? 1000 / frame.p50 : 0;
-    return `${fps.toFixed(0)} fps · p95 ${frame.p95.toFixed(1)} ms · ${calls} calls`;
-  };
-  const summary = (): string => {
-    const frame = frameStats(intervals, count, scratch);
-    const work = frameStats(cpu, count, scratch);
+  const summary = (report = recorder.report()): string => {
     renderer.getDrawingBufferSize(size);
-    const fps = frame.p50 ? 1000 / frame.p50 : 0;
-    return [
-      `${fps.toFixed(0)} fps · ${frame.frames} frames`,
-      `frame ms  p50 ${frame.p50.toFixed(1)}  p95 ${frame.p95.toFixed(1)}  max ${frame.worst.toFixed(1)}`,
-      `cpu ms    p50 ${work.p50.toFixed(1)}  p95 ${work.p95.toFixed(1)}  max ${work.worst.toFixed(1)}`,
-      `calls ${calls}  tris ${(triangles / 1000).toFixed(1)}k`,
-      `dpr ${renderer.getPixelRatio().toFixed(2)}  ${size.x}×${size.y}`,
-      `glass ${settings.glass ? 'on' : 'off'} · shadows ${settings.shadows ? 'on' : 'off'} · MSAA pass ${settings.post ? 'on' : 'off'}`,
+    return formatReport(report, {
+      longTasks: longTasks(report.since),
+      programs: programs(),
+      calls,
+      triangles,
+      pixels: `dpr ${renderer.getPixelRatio().toFixed(2)} ${size.x}×${size.y}`,
+      switches: `glass ${settings.glass ? 'on' : 'off'} · shadows ${settings.shadows ? 'on' : 'off'} · MSAA pass ${settings.post ? 'on' : 'off'}`,
+      context: options.describe?.() ?? '',
       gpu,
-    ].join('\n');
+    });
   };
 
   stage.instrument({
     start(time, paused) {
-      // Paused redraws are throttled on purpose: time neither them nor the frame after.
-      timed = !paused && last >= 0;
-      if (timed) intervals[index] = time - last;
-      last = paused ? -1 : time;
       renderer.info.reset();
-      cpuStart = performance.now();
+      recorder.start(time, paused, performance.now(), programs());
+    },
+    beforeDraw() {
+      recorder.beforeDraw(performance.now());
+    },
+    afterDraw() {
+      recorder.afterDraw(performance.now());
     },
     end() {
       const now = performance.now();
-      if (timed) {
-        cpu[index] = now - cpuStart;
-        index = (index + 1) % WINDOW;
-        count = Math.min(count + 1, WINDOW);
+      const slot = recorder.end(now, programs());
+      if (slot >= 0) {
+        pendingSlot = slot;
+        endedAt = now;
+        channel.port2.postMessage(0);
       }
       calls = renderer.info.render.calls;
       triangles = renderer.info.render.triangles;
@@ -225,17 +292,18 @@ export function createPerfOverlay(stage: Stage, host: HTMLElement = document.bod
       nextReport = now + REPORT_MS;
       // A rebuilt cabinet brings new glass: keep it off too.
       if (!settings.glass) holdGlassOff();
-      const next = brief();
+      const report = recorder.report();
+      const { interval } = report;
+      const fps = interval.p50 ? 1000 / interval.p50 : 0;
+      const next = `${fps.toFixed(0)} fps · p95 ${interval.p95.toFixed(1)} ms · worst code ${(report.worst?.code ?? 0).toFixed(0)} ms`;
       if (next !== lastLine) line.textContent = lastLine = next;
       if (body.hidden) return;
-      const text = summary();
+      const text = summary(report);
       if (text !== lastText) readout.textContent = lastText = text;
     },
   });
   // Coming back from another tab is not a slow frame.
-  const onVisibility = (): void => {
-    last = -1;
-  };
+  const onVisibility = (): void => recorder.gap();
   document.addEventListener('visibilitychange', onVisibility);
   host.append(panel);
 
@@ -246,6 +314,8 @@ export function createPerfOverlay(stage: Stage, host: HTMLElement = document.bod
       stage.setPixelRatioCap(2);
       releaseGlass();
       renderer.info.autoReset = true;
+      observer?.disconnect();
+      channel.port1.close();
       document.removeEventListener('visibilitychange', onVisibility);
       panel.remove();
     },

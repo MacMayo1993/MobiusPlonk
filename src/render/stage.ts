@@ -107,7 +107,11 @@ export interface FrameHooks {
    * behind a pause or the Field Guide, not gameplay.
    */
   start(time: number, paused: boolean): void;
-  /** The frame is drawn, labels included. */
+  /** Simulation, effects and the camera are updated; the scene is about to be drawn. */
+  beforeDraw(): void;
+  /** The scene is drawn; DOM labels and glass overlays follow. */
+  afterDraw(): void;
+  /** The frame's work is done. */
   end(): void;
 }
 
@@ -382,8 +386,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     place(dt);
     seam.update(camera, viewport, dt);
     scene.updateMatrixWorld();
+    hooks?.beforeDraw();
     if (direct) renderer.render(scene, camera);
     else composer.render(dt);
+    hooks?.afterDraw();
     labels.render(scene, camera);
     options.afterRender?.(camera, viewport.x, viewport.y);
     hooks?.end();
