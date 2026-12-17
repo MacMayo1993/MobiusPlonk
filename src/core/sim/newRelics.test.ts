@@ -380,13 +380,33 @@ describe('new relics', () => {
       const { ledger, tracks } = runDrop({ x: 300, crit: true, discs: 2, seed: 9, relics, boss });
       const purple = tracks.find((track) => track.purpleAt !== undefined);
       expect(purple).toBeDefined();
-      const hits = ledger
-        .filter((event) => event.kind === 'contact')
-        .filter((hit) => hit.discId === purple!.discId && hit.tick > purple!.purpleAt!);
-      expect(new Set(hits.map((hit) => hit.face))).toEqual(new Set([0, 1]));
-      const blue = { kind: 'addChips', chips };
-      const red = { kind: 'addMult', milli };
-      for (const hit of hits) expect(hit.ops).toEqual(hit.face === 0 ? [blue, red] : [red, blue]);
+      const replay = new ScoreReplay();
+      const uses = new Map<number, number>();
+      const faces = new Set<number>();
+      for (const hit of ledger) {
+        const before = replay.begin(hit);
+        if ('ops' in hit) replay.apply(hit.ops);
+        if (
+          hit.kind !== 'contact' ||
+          hit.discId !== purple!.discId ||
+          hit.tick <= purple!.purpleAt!
+        )
+          continue;
+        faces.add(hit.face);
+        const count = uses.get(hit.pegId) ?? 0;
+        const blue = {
+          kind: 'addChips',
+          chips: count < 3 ? Math.max(chips, Math.round((before.chips * chips) / 1000)) : chips,
+        };
+        const red = {
+          kind: 'addMult',
+          milli:
+            count < 3 ? Math.max(milli, Math.round((before.multMilli * milli) / 20000)) : milli,
+        };
+        if (blue.chips > chips || red.milli > milli) uses.set(hit.pegId, count + 1);
+        expect(hit.ops).toEqual(hit.face === 0 ? [blue, red] : [red, blue]);
+      }
+      expect(faces).toEqual(new Set([0, 1]));
     },
   );
 

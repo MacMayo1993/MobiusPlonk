@@ -198,7 +198,9 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
         : entries.length
           ? 'All visited lanes capped.'
           : 'New lanes grow every ' + every + ' hits.';
-      if (!last) return progress;
+      const full = entries.filter(([, hits]) => hits === maxHits).length;
+      const ready = full ? ' ' + full + ' full · hit one for +25% at landing.' : '';
+      if (!last) return progress + ready;
       const rows = new Set<number>(),
         cols = new Set<number>();
       for (const e of last.ledger)
@@ -206,6 +208,25 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
           rows.add(pegs[e.pegId]!.row);
           cols.add(Math.round(pegs[e.pegId]!.x));
         }
+      // Equipped cards have exact credits, including the chip's own scaling.
+      let credited = 0;
+      let measured = false;
+      for (const e of last.ledger) {
+        if (e.kind !== 'contact') continue;
+        for (const c of e.credits ?? []) {
+          if (c.relic !== id || c.op.kind !== 'addChips') continue;
+          credited += c.op.chips;
+          measured = true;
+        }
+      }
+      if (measured)
+        return (
+          progress +
+          ready +
+          ' Last path · ' +
+          credited.toLocaleString('en-US') +
+          ' base from this card.'
+        );
       const lanes = { ...counts };
       let points = 0;
       for (const e of last.ledger)
@@ -217,6 +238,7 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
         }
       return (
         progress +
+        ready +
         ' Last path · ' +
         (row ? rows.size + ' rows' : cols.size + ' columns') +
         ' · about +' +
@@ -235,7 +257,7 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
         count +
         ' plain sockets. ' +
         (count
-          ? 'Recheck after adding parts.'
+          ? 'Hit a plain peg before and after a flip for +25% at landing.'
           : 'No plain hits left. Check special face effects before buying.')
       );
     }

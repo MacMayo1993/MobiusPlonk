@@ -170,7 +170,7 @@ export function pegGuide(
     case 'antipode':
       return 'Right half · blue. Left half · red. The center earns the fallback.';
     case 'glassPeg':
-      return 'Multiply late, after building mult. Every direct hit risks breaking it.';
+      return 'Use several sockets. After three factors here, the same chip earns half the extra factor.';
     case 'fusePeg':
       return (
         table.fusePeg.params.drops -
@@ -231,7 +231,9 @@ export function pegGuide(
         memory +
         '/' +
         table.abacusPeg.params.bankCap +
-        (memory >= table.abacusPeg.params.bankCap ? ' · full.' : ' · direct hits grow it.')
+        (memory >= table.abacusPeg.params.bankCap
+          ? ' · hit for +50% at landing.'
+          : ' · direct hits grow it.')
       );
     case 'tallyPeg':
       return (
@@ -268,7 +270,7 @@ export function pegGuide(
     case 'jackpotPeg':
       return 'Aim for the linked bottom catcher. Collecting leaves its bank intact.';
     case 'keystone':
-      return 'An empty neighborhood pays zero. Check the socket total before placing.';
+      return 'Fill four neighboring sockets to earn +50% at landing. The center pays even when alone.';
     case 'climber':
       return 'Put above a rebound or spring so a rising chip has time to earn rows.';
     case 'twoFacedPeg':

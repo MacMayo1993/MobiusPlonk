@@ -37,6 +37,10 @@ export interface QuotientLink {
 }
 
 export interface Scored {
+  /** A printed additive reward grew with this PLONK's own score. */
+  readonly scaled?: true;
+  /** This socket paid a factor for the fourth time or later on this PLONK. */
+  readonly repeatReduced?: true;
   readonly synergy?: Synergy;
   readonly quotientLinks?: readonly QuotientLink[];
   /** A factor granted by THIS event, never the cumulative factor. */

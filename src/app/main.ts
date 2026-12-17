@@ -3579,7 +3579,7 @@ function main(): void {
       ? (rank ? 'Base effect: ' : '') + PARTS[part].summary
       : hazard
         ? hazardSummary(hazard, run)
-        : `Blue hit: +${PLAIN_PEG.cobaltChips} PLONKS. Red hit: +${formatMilli(PLAIN_PEG.vermilionMultMilli)} Mult.`;
+        : `Blue +${PLAIN_PEG.cobaltChips} base · Red +${formatMilli(PLAIN_PEG.vermilionMultMilli)} mult. Above 1,000 base or ×20, the matching gain scales up to 3 times per chip here.`;
     const facts = part ? pegStats(part, rank) : [];
     if (hazard && run) {
       const plan = encounter(run, cabinet);

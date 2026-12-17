@@ -20,6 +20,23 @@ describe('Field Guide live Magritte demos', () => {
     expect(buildItemDemo('relic', 'steadyHand').subtitle).toContain('2143');
     expect(buildItemDemo('relic', 'gildedNotch').subtitle).toContain('140');
   });
+  it('demonstrates the point cards through their landing payouts', () => {
+    for (const id of ['abacusPeg', 'keystone'] as const) {
+      const { drop } = buildPartDemo(id);
+      expect(
+        drop.ledger.some((e) => e.kind === 'transfer' && e.part === id && e.landingBonus === 500),
+        id,
+      ).toBe(true);
+    }
+    for (const id of ['rowLedger', 'columnLedger', 'polarityPolish']) {
+      const { drop } = buildItemDemo('relic', id);
+      expect(
+        drop.ledger.some((e) => e.kind === 'relic' && e.relic === id && e.landingBonus === 250),
+        id,
+      ).toBe(true);
+    }
+  });
+
   it('shows each mid-drop fitting in action', () => {
     for (const id of ['railJet', 'skippingStone', 'wishbone', 'redshift', 'velvetRim']) {
       const { drop } = buildItemDemo('relic', id);

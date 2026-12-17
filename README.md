@@ -14,8 +14,9 @@
 
 ## What's new
 
-Current rules **0.79.0** · December 16, 2026
+Current rules **0.80.0** · December 16, 2026
 
+- **Make point hits count.** When one chip has 1 million base and ×1,000 mult, a boosted blue hit adds 8 million points. [See how hits scale](#how-hits-scale).
 - **Build a pair with Magritte.** Flip or make 16 peg hits to copy a chip’s base and multiplier. Each half then scores independently and doubles on landing. [See all eight Savant changes](#the-eight-legendary-savants).
 - **Look inside the glass.** The cabinet has a beveled edge, deeper peg shadows and brushed metal trim. The two strongest airborne PLONKs light nearby surfaces, and powered chips reflect their face colors in the glass.
 - **Follow the payout.** A catcher compresses with the impact, light runs to its backstop and the PLONK’s final personal score flies to the counter. A positive drop lights the case in gold at 1M, blue at 100M, violet at 1B and champagne at 1T. From 1B, the pegs you hit light up in order, once each. You can keep playing during the effect.
@@ -96,6 +97,24 @@ The peg stays visible while its rim lights up. Four diamonds mean PLONKS, diagon
 - The striped ends each cover **7.5%** of the bar. Tapping when the chip shows a minus sign launches a nega-PLONK. It dives through the twist and subtracts its payout from the stage score, down to zero. You keep cash earned on the drop. The Red Sweep boss adds two more danger zones.
 - A chip locks its face after **six flips within two seconds** or **12 total flips**. Further rail contacts bounce it back into play. A drop can have six live chips. Trigger generation stops at 800 scoring contacts or 60 simulated seconds.
 - **Skip** keeps all steering applied so far and finishes the remaining flight with no further input. Automatic drops keep their original result.
+
+### How hits scale
+
+Each PLONK uses its own base and mult just before contact. Its first three boosted hits at each socket scale with that account. A hit at the printed value uses no charge. A rail flip keeps the count. New chips get their own counts.
+
+| Direct hit                      | Starting reward | At 1M base × 1,000 mult | Points added |
+| ------------------------------- | --------------: | ----------------------: | -----------: |
+| Blue plain                      |         +8 base |             +8,000 base |           8M |
+| Red plain                       |      +0.15 mult |               +7.5 mult |         7.5M |
+| Blue plain with Polarity Polish |        +15 base |            +15,000 base |          15M |
+| Full unranked Abacus            |        +48 base |            +48,000 base |          48M |
+
+- **Base** starts growing above 1,000. Each printed point adds 0.1% of the base above 1,000, up to 8% extra per award. **Mult** starts growing above ×20. Each printed +0.20 adds 1% of the mult above ×20, also up to 8%. Add the extra to the printed reward, rounding base to whole points and mult to thousandths.
+- **Multiplying pegs** pay the full factor on the first three factor hits by each chip at that socket. Further hits pay half the portion above ×1. For example, ×2 becomes ×1.5. Visiting another peg leaves the count intact. Catchers still pay their full factor.
+- **Copies** from Echo Chamber and Fractal repeat the resolved amount. Pulses, pass-throughs, negative hits, cash, transfers and refunds receive no new scaling. A copier running a part directly counts at its own socket.
+- **Large hits** show the change in that chip’s score in points when the gain reaches 10,000. Mixed factor hits, capped scores and separate motif labels keep their original units. Replay marks boosted hits as **Scaled** and reduced factors as **Half bonus**.
+
+[See the affected relics and five new landing rewards](docs/card-index.md#scaling-and-landing-rewards).
 
 ### Read the score
 

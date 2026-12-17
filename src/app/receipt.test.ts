@@ -79,8 +79,8 @@ describe('drop receipt', () => {
     const receipt = dropReceipt(drop, () => undefined);
     const stamp = receipt.lines.find((l) => l.source.id === 'stamp:abstract')!;
     expect(lineText(stamp)).toBe('+20.00 mult · ×1.25 (45 times)');
-    expect(drop.discScores.map((s) => s.multMilli)).toEqual([44_243, 198_798, 314_058]);
-    expect(receipt.payout).toBe(157_224);
+    expect(drop.discScores.map((s) => s.multMilli)).toEqual([44_243, 207_122, 346_088]);
+    expect(receipt.payout).toBe(170_203);
   });
 
   it('attributes a charged rail crossing to Turnstile Toll', () => {

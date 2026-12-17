@@ -1,3 +1,4 @@
+import { formatBoardChips, formatBoardMult } from '../render/fx/popups.ts';
 import { scoreInk, SCORE_INKS } from '../render/scoreTrace.ts';
 import {
   FLIP_SAVANT_COOLDOWN_SECONDS,
@@ -93,10 +94,18 @@ export function liveCards(
           if (e.relic === 'hotPotato' && e.structural) show(e.relic, 'P' + (e.discId + 1));
           if (e.relic === 'tradingPlaces' && e.note !== 'No bump')
             show(e.relic, e.note === 'Swapped' ? 'Swap' : 'Keep');
-          else if (op?.kind === 'addChips' && op.chips > 0) show(e.relic, '+' + op.chips);
+          else if (op?.kind === 'addChips' && op.chips > 0)
+            show(e.relic, '+' + formatBoardChips(op.chips));
           else if (op?.kind === 'mulMult') show(e.relic, '×' + op.factorMilli / 1000);
           else if (op?.kind === 'addMult' && op.milli > 0)
-            show(e.relic, '+' + Number((op.milli / 1000).toFixed(2)) + 'm');
+            show(
+              e.relic,
+              '+' +
+                (op.milli >= 100000
+                  ? formatBoardMult(op.milli)
+                  : Number((op.milli / 1000).toFixed(2))) +
+                'm',
+            );
           else if (e.relic === 'glassCannon' && e.structural) set(e.relic, '');
           else if (e.relic === 'supernova') show(e.relic, 'Nova');
         }

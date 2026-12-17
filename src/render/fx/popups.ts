@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { formatMilli, STAMPS, type StampId, type ScoreOp } from '../../core/index.ts';
+import {
+  formatMilli,
+  settle,
+  TALLY_CAP,
+  type Tally,
+  STAMPS,
+  type StampId,
+  type ScoreOp,
+} from '../../core/index.ts';
 import { scoreInk } from '../scoreTrace.ts';
 import { STAMP_COLORS } from '../palette.ts';
 import type { Prefs } from '../prefs.ts';
@@ -21,6 +29,7 @@ export interface Popups {
     big?: boolean,
     shoot?: 'up' | 'down',
     side?: number,
+    personal?: Tally,
   ): void;
   /** Show the triggered stamp’s own reward below its peg. */
   stampHit(
@@ -56,6 +65,29 @@ const MAX_LIVE = 28;
 const LIFETIME_MS = 1100;
 /** The drop total stays up longer: it is the drop's verdict. Matches `popup-slam` in CSS. */
 const TOTAL_LIFETIME_MS = 1800;
+
+const compactPoints = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumSignificantDigits: 3,
+});
+
+/** On large additive hits, show the chip's actual increase. Leave factors,
+ * clipped operands and split stamp labels in their original units. */
+export function hitPoints(after: Tally, chips: number, added: number): string | undefined {
+  if (
+    (chips <= 0 && added <= 0) ||
+    chips < 0 ||
+    added < 0 ||
+    after.chips >= TALLY_CAP.chips ||
+    after.multMilli >= TALLY_CAP.multMilli ||
+    chips > after.chips ||
+    added > after.multMilli
+  )
+    return;
+  const before = { chips: after.chips - chips, multMilli: after.multMilli - added };
+  const gain = settle(after).raw - settle(before).raw;
+  return gain >= 10_000 ? '+' + compactPoints.format(gain) + ' pts' : undefined;
+}
 
 /** Format a non-negative number in compact scientific notation (e.g. `1.8e4`, `2.45e6`). */
 export function formatSci(value: number, decimals?: number): string {
@@ -244,7 +276,7 @@ export function createPopups(prefs: Prefs): Popups {
       root.add(light);
       keep(light, 600);
     },
-    score(at, ops, cash, big = false, shoot: 'up' | 'down' = 'up', side) {
+    score(at, ops, cash, big = false, shoot: 'up' | 'down' = 'up', side, personal) {
       let chips = 0;
       let added = 0;
       const factors: number[] = [];
@@ -254,6 +286,8 @@ export function createPopups(prefs: Prefs): Popups {
         else factors.push(op.factorMilli);
       }
       if (chips === 0 && added === 0 && factors.length === 0 && cash === 0) return;
+      const points =
+        personal && factors.length === 0 ? hitPoints(personal, chips, added) : undefined;
       const highlight =
         big ||
         Math.abs(chips) >= 250 ||
@@ -273,9 +307,10 @@ export function createPopups(prefs: Prefs): Popups {
           const signed = (n: number, text: string): string => (n < 0 ? `−${text}` : `+${text}`);
           const amount = (text: string, kind: string, loss: boolean) =>
             node.append(span(text, loss ? kind + ' popup-loss' : kind));
-          if (chips !== 0)
+          if (points) amount(points, chips ? 'popup-chips' : 'popup-mult', false);
+          else if (chips !== 0)
             amount(signed(chips, formatBoardChips(Math.abs(chips))), 'popup-chips', chips < 0);
-          if (added !== 0)
+          if (!points && added !== 0)
             amount(
               signed(added, formatBoardMult(Math.abs(added), added < 0)) + ' mult',
               'popup-mult',

@@ -46,6 +46,7 @@ import {
 } from '../cabinet.ts';
 import { BOSSES, CATCHER_RULES, catcherRule, type BossId } from '../content/bosses.ts';
 import { HARD_CLOSING_COLUMNS, type RoundRuleId } from '../content/contract.ts';
+import { HitScaling, SCALING_RELICS } from '../rules/hitScaling.ts';
 import { createHouse, houseLayout } from './house.ts';
 import { HAZARDS, HAZARD_COUNTER, isGuardPeg, type HazardId } from '../content/hazards.ts';
 import { pegPairs, type PegPair } from '../rules/synergies.ts';
@@ -164,7 +165,14 @@ export interface DropInput {
 }
 
 type LandingRelic =
-  keyof typeof boost | 'sympatheticBins' | 'turnabout' | 'savantGalton' | 'savantMagritte';
+  | keyof typeof boost
+  | 'rowLedger'
+  | 'columnLedger'
+  | 'polarityPolish'
+  | 'sympatheticBins'
+  | 'turnabout'
+  | 'savantGalton'
+  | 'savantMagritte';
 
 interface Disc {
   /** Socket that charged this chip. A second hit refreshes the one shield. */
@@ -238,6 +246,8 @@ interface Disc {
   pendulumPaint: number;
   hits: number;
   magritteHits: number;
+  scaling?: HitScaling;
+  polishedFaces?: number;
   copied: readonly ScoreOp[] | null;
   marks: { tick: number; value: number }[];
   /** While a Black Hole holds the disc: the hole, ticks left and the turning sense. */
@@ -306,6 +316,8 @@ interface Call {
 
 /** Collects one event's score operations and cash. */
 class Collector {
+  scaled = false;
+  repeatReduced = false;
   payoutFactor = 0;
   credits?: { index: number; relic: RelicId; op: ScoreOp }[];
   /** Split an additive operation for credit without changing peg copies or rounding. */
@@ -529,6 +541,7 @@ function* runDrop(
 
   function scoreLedgerHit(
     collector: Collector,
+    disc: Disc,
     relic: 'rowLedger' | 'columnLedger',
     counts: Record<number, number>,
     lane: number,
@@ -541,6 +554,8 @@ function* runDrop(
     const amount = chips * (1 + Math.floor(hits / every)) + rankChips;
     collector.addChips(amount);
     collector.credit(relic, amount);
+    if (hits === maxHits && !disc.bonuses?.has(relic))
+      earn(disc, relic, RELICS[relic].params.landingMilli);
   }
   const rowPitch = cab.rows.length > 1 ? cab.rows[1]!.y - cab.rows[0]!.y : cab.height;
   /** Glass Pegs that broke this drop: plain pegs for the rest of it, then removed. */
@@ -744,6 +759,8 @@ function* runDrop(
     return {
       ops,
       cash: collector.cash,
+      ...(collector.scaled && { scaled: true as const }),
+      ...(collector.repeatReduced && { repeatReduced: true as const }),
       after,
       ...(global && { global: true as const }),
       ...(after !== tally && { dropAfter: tally }),
@@ -751,6 +768,11 @@ function* runDrop(
       ...(collector.payoutFactor && { payoutFactor: collector.payoutFactor }),
     };
   };
+
+  function scaleHit(reward: Collector, disc: Disc, source: number | RelicId, start = 0) {
+    if (reward.ops.length <= start || negative(disc) || global) return;
+    (disc.scaling ??= new HitScaling()).apply(reward, scores.get(disc.id), source, start);
+  }
 
   // For personal landing factors only, rescue the part that would clip.
   // Keep negative hits on the ordinary path so darken() still divides them.
@@ -1072,6 +1094,9 @@ function* runDrop(
     audit?: Scored['audit'],
     splashes?: readonly number[],
   ): void => {
+    // Return Trip converts a large landing factor into base when mult clips.
+    if (SCALING_RELICS.has(relic) && !(landing && relic === 'returnTrip'))
+      scaleHit(reward, disc, relic);
     const scored = commit(reward, disc, ordinary);
     if (relic === 'pocketMagnet') magnetCash += scored.cash;
     ledger.push({
@@ -1230,6 +1255,7 @@ function* runDrop(
     const reward = new Collector();
     reward.addChips(base);
     reward.addMult(mult);
+    if (SCALING_RELICS.has(id)) scaleHit(reward, d, id);
     if (factor && landing) landingFactor(reward, d, factor);
     else if (factor) reward.mulMult(factor);
     ledger.push({
@@ -1932,6 +1958,7 @@ function* runDrop(
     disc.cooldownUntil[fromPeg.id] = tick + PHYSICS.rehitCooldownTicks;
     disc.cooldownUntil[toPeg.id] = tick + PHYSICS.rehitCooldownTicks;
     disc.warpedAt = tick;
+    scaleHit(reward, disc, relic);
     ledger.push({ kind: 'warp', tick, discId: disc.id, pegId: fromPeg.id, toPegId: toPeg.id });
     ledger.push({
       kind: 'relic',
@@ -2678,6 +2705,18 @@ function* runDrop(
           } else protection = quotientLink(peg, hazard);
         } else HAZARD_BEHAVIOURS[hazard].onContact(ctx, beforeHit);
       }
+      if (real && part) {
+        scaleHit(collector, disc, peg.id);
+        if (part === 'abacusPeg' && !disc.pegBonuses?.has(part)) {
+          const abacus = paramsAt(peg.id).abacusPeg.params;
+          if (pegMemory[peg.id] === abacus.bankCap)
+            earnPeg(disc, part, peg.id, abacus.landingMilli);
+        }
+        if (part === 'keystone' && !disc.pegBonuses?.has(part)) {
+          const stone = paramsAt(peg.id).keystone.params;
+          if (ctx.neighbourParts >= stone.cluster) earnPeg(disc, part, peg.id, stone.landingMilli);
+        }
+      }
       // Screen Print repeats only direct score operations. Do not recurse through stamps, echo, cash or last drop's print.
       if (real && screens.length && memory.coats?.[peg.id] && part && part !== 'stencilPeg') {
         const press = screens.find((p) => !printed.has(p.b));
@@ -2787,8 +2826,10 @@ function* runDrop(
           factorMilli: paramsAt(peg.id).shadowPeg.params.darkFactorMilli,
         });
       }
-    } else
+    } else {
       plainReward(collector, disc.face, real && sour.delete(disc.id) ? limits.sourMilli : MILLI);
+      if (real) scaleHit(collector, disc, peg.id);
+    }
     // Charge from actual contacts only. Never feed a pulse into another Quasar.
     if (real && !hazard)
       for (const q of quasars.get(peg.id) ?? []) {
@@ -2832,10 +2873,11 @@ function* runDrop(
         )
       : 0;
 
+    const extraStart = collector.ops.length;
     if (!passed && !dry && !hazard) {
-      if (rowLedger) scoreLedgerHit(collector, 'rowLedger', rowLedgerHits, peg.row);
+      if (rowLedger) scoreLedgerHit(collector, disc, 'rowLedger', rowLedgerHits, peg.row);
       if (columnLedger)
-        scoreLedgerHit(collector, 'columnLedger', columnLedgerHits, Math.round(peg.x));
+        scoreLedgerHit(collector, disc, 'columnLedger', columnLedgerHits, Math.round(peg.x));
     }
 
     // Pendulum Weight paints permanent bonus chips onto every subsequent peg struck by this disc.
@@ -2856,6 +2898,14 @@ function* runDrop(
       plainReward(collector, faceAtContact === 0 ? 1 : 0);
     }
 
+    if (real && !hazard) {
+      scaleHit(collector, disc, peg.id, extraStart);
+      if (!part && slotOf.has('polarityPolish') && !disc.bonuses?.has('polarityPolish')) {
+        disc.polishedFaces = (disc.polishedFaces ?? 0) | (1 << faceAtContact);
+        if (disc.polishedFaces === 3)
+          earn(disc, 'polarityPolish', RELICS.polarityPolish.params.landingMilli);
+      }
+    }
     if (wasBanked !== disc.bankContacts > 0) disc.bankChanges.push({ tick, active: !wasBanked });
     if (dry) {
       collector.ops.length = 0;
