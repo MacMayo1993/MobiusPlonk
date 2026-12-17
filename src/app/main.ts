@@ -4708,6 +4708,9 @@ function main(): void {
   if (boot === 'mint' || boot === 'mint-run' || boot === 'mint-shoppe') arriveInMint(boot);
   if (boot === 'contract') continueContract();
   if (boot === 'contract-new') continueContract(introduceBoard);
+  // Everything is in the scene now: compile its shaders behind the title screen, not at the
+  // first drop.
+  void stage.warmShaders();
 }
 
 main();

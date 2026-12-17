@@ -92,6 +92,11 @@ export interface Stage {
   setBackdrop(mode: 'menu' | 'mint' | 'game', round?: number): void;
   /** Extra camera magnification on top of the fit (1 = fit; the title screen uses more). */
   setFrameScale(factor: number): void;
+  /**
+   * Build the shaders for everything now in the scene, hidden objects included, so nothing
+   * compiles mid-drop when it first appears. Resolves once the driver has them, where it can tell.
+   */
+  warmShaders(): Promise<void>;
   /** Measurement only (`?perf`): hooks round each drawn frame. Null removes them. */
   instrument(hooks: FrameHooks | null): void;
   /** Measurement only: draw straight to the canvas, skipping the multisampled pass. */
@@ -504,6 +509,15 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     },
     onFrame(callback) {
       callbacks.push(callback);
+    },
+    async warmShaders() {
+      // A shader is built for the target it draws into: the multisampled pass draws linear and
+      // untoned, the canvas toned and sRGB. Build the ones the loop actually draws with.
+      const previous = renderer.getRenderTarget();
+      renderer.setRenderTarget(direct ? null : renderTarget);
+      const ready = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(previous);
+      await ready;
     },
     dispose() {
       disposed = true;

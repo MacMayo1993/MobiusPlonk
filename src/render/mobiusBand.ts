@@ -91,7 +91,9 @@ interface Ghost {
   readonly black: THREE.Object3D;
   readonly aura: THREE.Mesh;
   readonly auraMaterial: THREE.MeshBasicMaterial;
-  readonly light: THREE.PointLight;
+  /** The colour and strength this ghost asks of the shared ghost light. */
+  readonly tint: THREE.Color;
+  glow: number;
   readonly shadow: THREE.Mesh;
   readonly shadowMaterial: THREE.MeshBasicMaterial;
   readonly trail: THREE.Mesh;
@@ -643,8 +645,7 @@ export function createMobiusBand(
     });
     const aura = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), auraMaterial);
     aura.renderOrder = 2;
-    const light = new THREE.PointLight(0xffffff, 0, 2.7, 1.6);
-    group.add(coin, aura, light);
+    group.add(coin, aura);
     group.visible = false;
 
     // The ghost's silhouette, thrown onto the glass as a shadow tinted with its colour.
@@ -701,7 +702,8 @@ export function createMobiusBand(
       black,
       aura,
       auraMaterial,
-      light,
+      tint: new THREE.Color(0xffffff),
+      glow: 0,
       shadow,
       shadowMaterial,
       trail,
@@ -709,6 +711,13 @@ export function createMobiusBand(
     };
   };
   const ghosts = [makeGhost(), makeGhost(), makeGhost()];
+  // One light serves every ghost, and it never leaves the scene. three.js builds each lit
+  // material's shader for the number of visible lights, so a light that appears with a ghost
+  // recompiles every lit material on the board mid-drop: a stall of hundreds of milliseconds on a
+  // phone, once per new count. Idle, it sits at zero intensity; riding, it follows the brightest.
+  const ghostLight = new THREE.PointLight(0xffffff, 0, 2.7, 1.6);
+  ghostLight.name = 'ghost light';
+  root.add(ghostLight);
   const rides: Ride[] = [];
 
   const cabinetToV = (y: number): number => frame.toWorld(0, y).y / halfWidth;
@@ -764,7 +773,7 @@ export function createMobiusBand(
     const twist = 1 - Math.abs(normal.z);
     ghost.auraMaterial.opacity = (0.42 + 0.3 * twist) * presence;
     ghost.aura.scale.set(1 - 0.45 * twist, 1 + 0.14 * twist, 1);
-    ghost.light.intensity = 2.1 * presence;
+    ghost.glow = 2.1 * presence;
 
     // Shadow: project the ghost's silhouette from the lamp onto the board face (z = 0).
     const k = -LAMP.z / (position.z - LAMP.z);
@@ -824,7 +833,7 @@ export function createMobiusBand(
         : CHIP_LIGHT[face];
     ghost.auraMaterial.color.copy(tint);
     ghost.shadowMaterial.color.copy(tint).lerp(INK, 0.7);
-    ghost.light.color.copy(tint);
+    ghost.tint.copy(tint);
   };
 
   const release = (ride: Ride): void => {
@@ -832,7 +841,7 @@ export function createMobiusBand(
     ride.ghost.group.visible = false;
     ride.ghost.shadow.visible = false;
     ride.ghost.trail.visible = false;
-    ride.ghost.light.intensity = 0;
+    ride.ghost.glow = 0;
   };
 
   let flow = 0;
@@ -900,6 +909,7 @@ export function createMobiusBand(
     },
     cancel() {
       for (const ride of rides.splice(0)) release(ride);
+      ghostLight.intensity = 0;
       flipLight.fill(0);
       surge = 0;
     },
@@ -962,6 +972,13 @@ export function createMobiusBand(
           release(ride);
           ride.options.onDone();
         }
+      }
+      let lit: Ghost | null = null;
+      for (const ride of rides) if (!lit || ride.ghost.glow > lit.glow) lit = ride.ghost;
+      ghostLight.intensity = lit ? lit.glow : 0;
+      if (lit) {
+        ghostLight.position.copy(lit.group.position);
+        ghostLight.color.copy(lit.tint);
       }
     },
   };

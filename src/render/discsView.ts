@@ -550,6 +550,14 @@ export function createDiscsView(
   let crownAge = 0;
   root.add(light.root, light.reflections, crown);
   const batchLanded = createLandedChips(root);
+  // Build the plain chip's landed batches now, empty, so their shaders compile with the board's
+  // instead of when the first chip settles mid-drop.
+  batchLanded([makeDisc()]);
+  batchLanded([]);
+  // Likewise a hidden chip in flight: the warm-up compiles hidden objects, the frame never draws it.
+  const flightSample = makeDisc(undefined, true);
+  flightSample.visible = false;
+  root.add(flightSample);
   const landed = new Map<number, DiscState>();
   function drawLanded(): void {
     const objects: THREE.Object3D[] = [];
