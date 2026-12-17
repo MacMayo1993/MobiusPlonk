@@ -2042,9 +2042,13 @@ function main(): void {
         waitForLanding: result?.outcome !== 'lost',
         onEvent,
         onBank: (landing) => deposits.send(landing, !!nega),
+        // A steered drop banks its landings only when it settles: until then the bin breathes.
+        onPending: (row, bin) => view.holdBin(row, bin),
+        onSettle: () => view.releaseBins(),
         onRebound: (touch) => view.markRail(touch.side, touch.y, touch.face),
         onFinish: (done) => {
           view.clearRailMarks();
+          view.releaseBins();
           // Cut short by leaving the screen: the drop is already committed, just stop playing.
           playing = 'none';
           popups.setLane(null);

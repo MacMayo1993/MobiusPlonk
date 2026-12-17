@@ -163,6 +163,10 @@ export interface CabinetView {
   recordContact(pegId: number): void;
   showPayout(net: number): void;
   flashBin(row: BinRow, index: number, recoil: boolean, weight?: number): void;
+  /** A chip rests in this bin while its score is still counting: hold a slow glow. */
+  holdBin(row: BinRow, index: number): void;
+  /** Every held bin's score is final. */
+  releaseBins(): void;
   /** 0 = at rest, 1 = a disc is on the band: the glass and the room behind it light up. */
   setBacklight(amount: number): void;
   pegPosition(pegId: number): THREE.Vector3;
@@ -218,6 +222,8 @@ interface Bin {
   lit: boolean;
   galton: number;
   target: boolean;
+  /** A chip landed here during a live drop and its score is not final yet. */
+  held: boolean;
   readonly tile: THREE.MeshStandardMaterial;
   readonly bevel: THREE.MeshPhysicalMaterial;
   readonly mist: THREE.MeshBasicMaterial;
@@ -1588,6 +1594,7 @@ export function createCabinetView(
         lit: false,
         galton: 0,
         target: false,
+        held: false,
         centre: new THREE.Vector3(x, centreY, DISC_Z),
         lipY: toWorld(0, row === 'bottom' ? top : bottom).y,
         light,
@@ -1837,6 +1844,18 @@ export function createCabinetView(
   };
 
   let backlight = 0;
+  /** Bins holding a landing whose score is still counting, and the clock their glow breathes to. */
+  let held = 0;
+  let breathClock = 0;
+  const releaseHeld = (): void => {
+    if (!held) return;
+    held = 0;
+    for (const bin of allBins) {
+      if (!bin.held) continue;
+      bin.held = false;
+      bin.label.classList.remove('is-counting');
+    }
+  };
   let clock = 0;
   const FLIP_PERIOD = 3.2;
   const FLIP_TIME = 0.45;
@@ -2059,6 +2078,7 @@ export function createCabinetView(
         bin.front.rotation.x = bin.reflection.position.y = bin.reflection.rotation.z = 0;
         bin.label.classList.remove('is-hit');
       }
+      releaseHeld();
       for (const bar of bandBars.values()) bar.visible = true;
       flares.clear();
       for (const [id, badge] of badges) {
@@ -2198,6 +2218,14 @@ export function createCabinetView(
       if (recoil) caseLights.catchAt(row, bin.centre.x);
       binPulses.fire(bin, recoil ? weight : 0.45);
     },
+    holdBin(row, index) {
+      const bin = bins[row][index];
+      if (!bin || bin.held) return;
+      bin.held = true;
+      held++;
+      bin.label.classList.add('is-counting');
+    },
+    releaseBins: releaseHeld,
     setBacklight(amount) {
       backlight = amount;
     },
@@ -2392,6 +2420,11 @@ export function createCabinetView(
         slit.glowMat.opacity = slit.glow * 0.85;
         slit.glowMesh.scale.set(0.65 + (1 - slit.glow) * 0.7, 0.85 + slit.glow * 0.45, 1);
       }
+      // A held bin breathes slowly (about 1.4 s a cycle); reduced motion holds it steady.
+      breathClock = held ? breathClock + dt : 0;
+      const breath = options.prefs.reducedMotion
+        ? 0.6
+        : 0.35 + 0.35 * (1 - Math.cos(breathClock * 4.5));
       for (const row of ['top', 'bottom'] as const) {
         for (const bin of bins[row]) {
           if (bin.spring.speed || bin.spring.depth) {
@@ -2417,7 +2450,10 @@ export function createCabinetView(
             .lerp(_binLight.setHex(bin.light), Math.min(1, bin.glow * 1.4));
           bin.mist.opacity = Math.min(
             0.62,
-            BIN_MIST_REST + flash * 0.44 + (bin.target ? 0.14 : bin.lit ? 0.08 : 0),
+            BIN_MIST_REST +
+              flash * 0.44 +
+              (bin.target ? 0.14 : bin.lit ? 0.08 : 0) +
+              (bin.held ? 0.16 * breath : 0),
           );
           if (bin.glow <= 0.02 && bin.label.classList.contains('is-hit')) {
             bin.label.classList.remove('is-hit');
@@ -2428,6 +2464,7 @@ export function createCabinetView(
           const markStrength = bin.target ? 0.42 : bin.lit ? 0.24 : 0;
           _binMark.setHex(markHex).multiplyScalar(markStrength);
           if (bin.galton) _binMark.add(_binLight.setHex(0xffb938).multiplyScalar(0.8 * bin.galton));
+          if (bin.held) _binMark.add(_binLight.setHex(bin.light).multiplyScalar(breath));
           _binLight.setHex(bin.light).multiplyScalar(flash * BIN_FLASH);
           bin.tile.emissive.copy(_binMark).add(_binLight).multiplyScalar(0.55);
           bin.tile.emissiveIntensity = 1;

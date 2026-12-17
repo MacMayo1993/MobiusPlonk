@@ -9790,6 +9790,21 @@ body[data-phase='mint'] .bin-label {
 .bin-label.bin-chips {
   color: #c0e8ff;
 }
+/* A steered chip rests here and its score is still counting: the figure breathes with the
+   glass until the drop settles. Opacity only, so the compositor runs it. */
+.bin-label.is-counting {
+  text-decoration: underline dotted currentColor 2px;
+  text-underline-offset: 3px;
+  animation: bin-counting 1.4s ease-in-out infinite;
+}
+@keyframes bin-counting {
+  50% {
+    opacity: 0.5;
+  }
+}
+:root[data-motion='reduced'] .bin-label.is-counting {
+  animation: none;
+}
 
 .pause-rule {
   font-size: 0.82rem;

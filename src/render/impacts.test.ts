@@ -120,6 +120,33 @@ it('runs live physics only as far as the playhead and sends each bank and event 
   );
 });
 
+it('holds an early landing of a live drop until it settles, and never holds a recorded one', () => {
+  const view = createPlayback({ sync: vi.fn() }, cabinet);
+  const live = startLiveDrop({ cabinet, seed: 2, x: 132, crit: true, placements: new Map() });
+  const log: string[] = [];
+  view.start(live, {
+    onFinish: vi.fn(),
+    onBank: () => log.push('bank'),
+    onEvent: (e) => e.kind === 'bin' && log.push('bin'),
+    onPending: (row, bin) => log.push(`pending ${row} ${bin}`),
+    onSettle: () => log.push('settle'),
+  });
+  for (let i = 0; i < 1000 && view.isPlaying(); i++) view.update(0.073);
+  const first = live.advance(Infinity)!.ledger.find((e) => e.kind === 'bin')!;
+  // The first chip lands while the second still flies; the second lands after settling.
+  expect(log.slice(0, 3)).toEqual(['bin', `pending ${first.row} ${first.bin}`, 'settle']);
+  expect(log.filter((l) => l.startsWith('pending'))).toHaveLength(1);
+  expect(log.filter((l) => l === 'settle')).toHaveLength(1);
+
+  const recorded = createPlayback({ sync: vi.fn() }, cabinet);
+  const onPending = vi.fn(),
+    onSettle = vi.fn();
+  recorded.start(drop, { onFinish: vi.fn(), onEvent: vi.fn(), onPending, onSettle });
+  recorded.update(60);
+  expect(onPending).not.toHaveBeenCalled();
+  expect(onSettle).not.toHaveBeenCalled();
+});
+
 it('can Skip a live flight during lead-in or after steering without replaying deposits', () => {
   for (const time of [0, 1]) {
     const view = createPlayback({ sync: vi.fn() }, cabinet);
