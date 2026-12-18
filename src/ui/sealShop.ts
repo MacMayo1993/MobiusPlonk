@@ -18,7 +18,7 @@ import {
   type MintState,
 } from '../meta/mint.ts';
 import { button, el } from './dom.ts';
-import { tutorialLettering } from './narration.ts';
+import { rubricate, tutorialLettering } from './narration.ts';
 import { PACK_LABEL } from './packArt.ts';
 import { itemArt } from './workshopArt.ts';
 
@@ -145,7 +145,7 @@ export function sealShop(
   // --- Masthead & Salon Treasury ---
   const masthead = el('header', 'shop-book-masthead mint-shop-masthead');
   const mastTitle = el('div', 'ws-head-text');
-  mastTitle.append(el('h1', 'ws-sign', 'Avante Garde Carde Shöppe'));
+  mastTitle.append(rubricate(el('h1', 'ws-sign'), 'Avante Garde Carde Shöppe'));
 
   const head = el('div', 'seal-shop-head avant-treasury');
 

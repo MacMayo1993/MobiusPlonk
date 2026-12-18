@@ -67,7 +67,7 @@ src/
   meta/       The Mint: chips, merges, upgrades and brass (exists). Pure, like core.
   platform/   Storage now; clock, analytics, ads, purchases later.
   app/        Entry point, controller, settings, records. Wires everything together.
-tools/        Node scripts that import core: balance sweeps.
+tools/        Offline scripts: balance sweeps (Node, imports core) and asset generators (Python).
 prototype/    The original single-file prototype, frozen, plus a baseline harness.
 ```
 

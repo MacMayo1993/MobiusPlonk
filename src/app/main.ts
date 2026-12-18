@@ -4683,6 +4683,9 @@ function main(): void {
         break;
     }
   });
+  // iOS Safari shows :active (the pressed card stock, cards and packs) only once the page listens
+  // for touches. A passive no-op listener does that without delaying scrolling.
+  document.addEventListener('touchstart', () => {}, { passive: true });
   document.addEventListener('visibilitychange', () => {
     steering.reset();
     controller.retrySave();

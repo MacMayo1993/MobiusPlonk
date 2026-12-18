@@ -28,29 +28,98 @@
   box-sizing: border-box;
   container-type: size;
   z-index: 3;
-  --folio-margin: 5px;
+  --folio-margin: 4px;
   --ink: #48392c;
   display: flex;
   flex-direction: column;
   gap: 1%;
-  padding: clamp(9px, 2.6vmin, 20px);
+  padding: clamp(9px, 2.6vmin, 20px) clamp(11px, 3.1vmin, 22px);
   color: var(--ink);
-  background: #e4ccb2 url('./aged-leaf.jpg') center / 100% 100%;
+  background: var(--shoppe-gutter), var(--shoppe-light), var(--shoppe-stock);
+  background-blend-mode: normal, var(--shoppe-blend);
+  box-shadow: var(--shoppe-edge);
   font: 500 1rem/1.12 var(--display);
-  text-shadow: none;
+  text-shadow: 0 0.5px 0 rgb(255 250 236 / 0.5);
+}
+/* The Shoppe's paper (the Book IV leaf, its detail sheet and Book V): laid stock with a fibre
+   tooth, chain lines and foxing (tools/shoppePaper.py), oxidised margins, a gutter on the binding
+   side and a key light from the upper left. All static: a paint when the page changes, never a
+   per-frame cost (the leaf's layer is not re-rastered while the camera sways). */
+.shop-leaf,
+.leaf-dialog,
+.mint-shop-book {
+  --shoppe-gutter: linear-gradient(
+    90deg,
+    rgb(74 50 24 / 0.34),
+    rgb(74 50 24 / 0.13) 2.4%,
+    rgb(74 50 24 / 0) 6.5%,
+    rgb(255 251 238 / 0.2) 10%,
+    rgb(255 251 238 / 0) 19%
+  );
+  --shoppe-light:
+    radial-gradient(130% 100% at 22% -6%, rgb(255 252 242 / 0.34), rgb(255 252 242 / 0) 58%),
+    radial-gradient(150% 120% at 10% 0%, rgb(0 0 0 / 0) 52%, rgb(96 64 28 / 0.18)),
+    linear-gradient(
+      180deg,
+      rgb(150 104 48 / 0.16),
+      rgb(150 104 48 / 0) 4%,
+      rgb(150 104 48 / 0) 95%,
+      rgb(150 104 48 / 0.18)
+    ),
+    linear-gradient(
+      90deg,
+      rgb(150 104 48 / 0.12),
+      rgb(150 104 48 / 0) 4.5%,
+      rgb(150 104 48 / 0) 95.5%,
+      rgb(150 104 48 / 0.17)
+    );
+  --shoppe-stock:
+    url('./shoppe-tooth.jpg') 0 0 / 256px 256px,
+    url('./shoppe-formation.jpg') 37px 91px / 430px 430px, #ecdcbd;
+  --shoppe-blend: normal, normal, multiply, multiply, soft-light, multiply, normal;
+  --shoppe-edge: inset 0 0 0 1px rgb(120 86 44 / 0.28), inset 0 0 22px rgb(120 80 30 / 0.18);
+  --shoppe-rule: rgb(58 44 30 / 0.8);
+  --shoppe-red: #b5371f;
+  /* A Byrne figure row (red circle, yellow triangle, blue square) that breaks a rule. */
+  --shoppe-flourish: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 10'%3E%3Cg stroke='%233a2c1e' stroke-width='.7' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='5' r='3.6' fill='%23c8412b'/%3E%3Cpath d='M25.8 8.7h8.4L30 1.4z' fill='%23e7a62c'/%3E%3Cpath d='M46.4 1.4h7.2v7.2h-7.2z' fill='%232c6e9f'/%3E%3C/g%3E%3C/svg%3E");
 }
 .shop-leaf::before {
   display: none;
 }
-.shop-leaf::after {
-  border-color: #8a7157;
+/* A thick-thin printer's rule, with Byrne-coloured blocks where the rules meet. */
+.shop-leaf::after,
+.run-guide.mint-shop-book::after {
+  --corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Crect x='.5' y='.5' width='9' height='9' fill='%23c8412b' stroke='%233a2c1e'/%3E%3Ccircle cx='5' cy='5' r='2' fill='%23efe2c6'/%3E%3C/svg%3E");
+  --corner-blue: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Crect x='.5' y='.5' width='9' height='9' fill='%232c6e9f' stroke='%233a2c1e'/%3E%3Ccircle cx='5' cy='5' r='2' fill='%23efe2c6'/%3E%3C/svg%3E");
+  --corner-gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Crect x='.5' y='.5' width='9' height='9' fill='%23e7a62c' stroke='%233a2c1e'/%3E%3Ccircle cx='5' cy='5' r='2' fill='%23efe2c6'/%3E%3C/svg%3E");
+  --line: linear-gradient(var(--shoppe-rule), var(--shoppe-rule));
+  border: 0;
+  background:
+    var(--corner) left top / 8px 8px no-repeat,
+    var(--corner-blue) right top / 8px 8px no-repeat,
+    var(--corner-gold) left bottom / 8px 8px no-repeat,
+    var(--corner) right bottom / 8px 8px no-repeat,
+    var(--line) left 0 top 0 / 100% 0.75px no-repeat,
+    var(--line) left 0 bottom 0 / 100% 0.75px no-repeat,
+    var(--line) left 0 top 0 / 0.75px 100% no-repeat,
+    var(--line) right 0 top 0 / 0.75px 100% no-repeat,
+    var(--line) left 2.5px top 2.5px / calc(100% - 5px) 1.75px no-repeat,
+    var(--line) left 2.5px bottom 2.5px / calc(100% - 5px) 1.75px no-repeat,
+    var(--line) left 2.5px top 2.5px / 1.75px calc(100% - 5px) no-repeat,
+    var(--line) right 2.5px top 2.5px / 1.75px calc(100% - 5px) no-repeat;
 }
 .shop-leaf > * {
   min-width: 0;
 }
 .leaf-head {
-  border-bottom: 3px double #9b8061;
-  padding-bottom: 1cqh;
+  --line: linear-gradient(var(--shoppe-rule), var(--shoppe-rule));
+  padding-bottom: calc(0.8cqh + 10px);
+  background:
+    var(--shoppe-flourish) center bottom / 60px 10px no-repeat,
+    var(--line) left 0 bottom 5.5px / calc(50% - 36px) 1.6px no-repeat,
+    var(--line) right 0 bottom 5.5px / calc(50% - 36px) 1.6px no-repeat,
+    var(--line) left 0 bottom 2.6px / calc(50% - 36px) 0.75px no-repeat,
+    var(--line) right 0 bottom 2.6px / calc(50% - 36px) 0.75px no-repeat;
 }
 .leaf-imprint,
 .leaf-line,
@@ -67,9 +136,12 @@
 .leaf-imprint {
   display: grid;
   grid-template-columns: 1fr 23% 1fr;
-  font-size: clamp(10px, 3cqw, 17px);
+  padding-bottom: 0.45cqh;
+  border-bottom: 0.75px solid rgb(72 57 44 / 0.42);
+  color: #5e4b39;
+  font-size: clamp(9.5px, 2.8cqw, 16px);
   font-variant: small-caps;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
 }
 .leaf-imprint::after {
   content: '';
@@ -84,16 +156,48 @@
 }
 .leaf-head h1 {
   text-align: center;
-  margin: 0.6cqh 0;
-  font: 600 clamp(14px, 5.4cqw, 34px)/1.2 var(--display);
+  margin: 0.55cqh 0 0.35cqh;
+  color: #33271c;
+  font: 600 clamp(15px, 6.1cqw, 38px)/1.12 var(--display);
   font-variant: small-caps;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.045em;
   text-transform: none;
+  text-shadow: 0 1px 0 rgb(255 250 236 / 0.6);
+}
+/* Rubricated capitals, as the book prints its initials. */
+.shop-leaf .versal,
+.shop-book .versal {
+  color: var(--shoppe-red);
+}
+/* The purse holds the figure; a spent or earned amount drifts beside it (workshop.ts). */
+.leaf-purse {
+  position: relative;
+  display: flex;
 }
 .leaf-cash {
-  color: #365233;
-  font-size: 6cqw;
+  padding: 0 0.12em;
+  border-block: 1.25px solid rgb(47 82 48 / 0.45);
+  color: #2f5230;
+  font-size: 6.3cqw;
+  font-weight: 700;
+  line-height: 1.08;
+  font-variant-numeric: lining-nums tabular-nums;
   white-space: nowrap;
+}
+.leaf-cash-delta {
+  position: absolute;
+  right: calc(100% + 0.35em);
+  top: 0.2em;
+  pointer-events: none;
+  white-space: nowrap;
+  font: 700 clamp(12px, 4.2cqw, 22px) / 1 var(--display);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.leaf-cash-delta.is-spent {
+  color: var(--shoppe-red);
+}
+.leaf-cash-delta.is-earned {
+  color: #2f6a2a;
 }
 .leaf-round,
 .leaf-brief {
@@ -120,21 +224,42 @@
   flex: 1.85;
 }
 .leaf-shelf h2 {
+  order: -1;
+  display: flex;
+  align-items: baseline;
+  gap: 0.34em;
   margin: 0;
-  font: 650 clamp(13px, 4.4cqw, 24px)/1.1 var(--display);
+  color: #3b2d21;
+  font: 650 clamp(12px, 3.9cqw, 22px)/1.1 var(--display);
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+/* A red Roman numeral, then a rule from the heading out to its note. */
+.leaf-numeral {
+  color: var(--shoppe-red);
+  font-size: 1.34em;
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: 0.03em;
+}
+.leaf-shelf > .leaf-line::before {
+  content: '';
+  flex: 1 1 0;
+  min-width: 0.5em;
+  align-self: center;
+  margin-inline: 0.15em 0.05em;
+  border-top: 0.75px solid rgb(72 57 44 / 0.45);
 }
 .leaf-note {
-  font-size: clamp(10px, 3.45cqw, 16px);
-  font-weight: 550;
+  color: #6b5643;
+  font-size: clamp(10px, 3.35cqw, 16px);
+  font-weight: 500;
   text-align: right;
 }
 .leaf-odds {
   min-height: 28px;
   padding: 2px 8px;
-  border: 1px solid #917858;
-  border-radius: 2px;
   font: 600 clamp(12px, 3.7cqw, 18px)/1 var(--display);
-  background: #f6e8cf9c;
   color: #214e6c;
   cursor: pointer;
 }
@@ -161,7 +286,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-auto-rows: minmax(0, 1fr);
-  gap: 1cqw;
+  gap: 1.8cqw;
 }
 .leaf-offer {
   min-width: 0;
@@ -265,26 +390,122 @@
 .leaf-offer.is-unavailable {
   filter: saturate(0.55);
 }
+/* A sold card leaves its plate mark, paler paper where the card kept the light off, and the
+   house's red rubber stamp. */
 .leaf-offer.is-sold {
+  position: relative;
   display: grid;
-  place-content: center;
-  color: #706251;
-  background: transparent;
-  border: 1px dashed #a88c66;
+  place-items: center;
+  border-radius: 4px;
+  background: radial-gradient(
+    ellipse 95% 85% at 50% 45%,
+    rgb(255 250 236 / 0.34),
+    rgb(255 250 236 / 0.12) 70%,
+    rgb(120 88 48 / 0.08)
+  );
+  box-shadow:
+    inset 1px 1.5px 2px rgb(70 48 22 / 0.3),
+    inset -1px -1px 0 rgb(255 251 238 / 0.6);
   cursor: default;
+}
+.leaf-stamp {
+  position: relative;
+  padding: 0.24em 0.5em 0.2em 0.62em;
+  border: 2.2px solid currentColor;
+  border-radius: 3px;
+  color: rgb(170 42 24 / 0.88);
+  font: 700 clamp(13px, 4.8cqw, 24px) / 1 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-shadow: none;
+  rotate: -11deg;
+  -webkit-mask: url('./shoppe-ink.png') 0 0 / 48px 48px;
+  mask: url('./shoppe-ink.png') 0 0 / 48px 48px;
+}
+.leaf-stamp::before {
+  content: '';
+  position: absolute;
+  inset: 1.6px;
+  border: 1px solid currentColor;
+  border-radius: 1.5px;
 }
 .leaf-button {
   min-width: 0;
   min-height: max(30px, 5.8cqh);
   padding: 0.5cqh 1.2cqw;
-  border: 1px solid #917858;
-  border-radius: 2px;
-  background: #f6e8cf9c;
   color: var(--ink);
   font: 500 clamp(11px, 3.25cqw, 18px)/1.05 var(--display);
 }
-.leaf-button {
+/* The Shoppe's buttons are pressed card stock: a printed inner rule, a lit top edge, a
+   thickness and a shadow. Pressed, they sink; disabled, they are blind-pressed (no ink, no lift).
+   The buy button is Byrne-blue bookcloth with a tooled gilt rule and gold-foil lettering. The
+   detail sheet uses the same two. */
+.shop-leaf,
+.leaf-dialog,
+.mint-shop-book {
+  --stock-face:
+    linear-gradient(
+      180deg,
+      rgb(255 253 246 / 0.6),
+      rgb(255 253 246 / 0) 46%,
+      rgb(110 80 40 / 0.08)
+    ),
+    var(--card-grain-light) 0 0 / 120px 120px, #f3e6cb;
+  --stock-lift:
+    inset 0 1px 0 rgb(255 255 250 / 0.85), inset 0 0 0 2px #f3e6cb,
+    inset 0 0 0 2.5px rgb(145 118 86 / 0.45), 0 1px 0 #9c805e, 0 2px 3px -1px rgb(40 26 12 / 0.32);
+  --stock-pressed:
+    inset 0 1px 2px rgb(70 48 22 / 0.22), inset 0 0 0 2px #efe0c2,
+    inset 0 0 0 2.5px rgb(145 118 86 / 0.45), 0 0 0 #9c805e, 0 1px 1px rgb(40 26 12 / 0.25);
+  --stock-blind: inset 1px 1px 2px rgb(70 48 22 / 0.2), inset -1px -1px 0 rgb(255 250 235 / 0.5);
+  --cloth-face:
+    linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 44%, rgb(0 0 0 / 0.16)),
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.045) 0 0.7px, transparent 0.7px 2.6px),
+    repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.07) 0 0.7px, transparent 0.7px 2.6px), #214e6c;
+  --cloth-lift:
+    inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 2px #23506e, inset 0 0 0 3px #c9a45e,
+    inset 0 0 0 3.5px rgb(30 20 6 / 0.5), 0 1px 0 #13293a, 0 2px 4px -1px rgb(20 14 6 / 0.45);
+  --cloth-pressed:
+    inset 0 1px 3px rgb(0 0 0 / 0.35), inset 0 0 0 2px #1f4a66, inset 0 0 0 3px #c9a45e,
+    inset 0 0 0 3.5px rgb(30 20 6 / 0.5), 0 0 0 #13293a, 0 1px 1px rgb(20 14 6 / 0.35);
+}
+.leaf-button,
+.leaf-odds,
+.modal-scrim.leaf-dialog > .modal button.btn,
+.modal-scrim.leaf-dialog > .modal button.btn:hover:not(:disabled) {
+  border: 1px solid #8a7052;
+  border-radius: 3px;
+  background: var(--stock-face);
+  box-shadow: var(--stock-lift);
+  text-shadow: 0 1px 0 rgb(255 252 240 / 0.75);
   cursor: pointer;
+}
+.leaf-button:not(:disabled):active,
+.leaf-odds:active,
+.modal-scrim.leaf-dialog > .modal button.btn:not(:disabled):active {
+  translate: 0 1px;
+  box-shadow: var(--stock-pressed);
+}
+.modal-scrim.leaf-dialog > .modal button.btn-primary,
+.modal-scrim.leaf-dialog > .modal button.btn-primary:hover:not(:disabled) {
+  color: #f4d98f;
+  border-color: #142d40;
+  background: var(--cloth-face);
+  box-shadow: var(--cloth-lift);
+  text-shadow:
+    0 -1px 0 rgb(0 0 0 / 0.45),
+    0 1px 0 rgb(255 255 255 / 0.12);
+}
+.modal-scrim.leaf-dialog > .modal button.btn-primary:not(:disabled):active {
+  box-shadow: var(--cloth-pressed);
+}
+.modal-scrim.leaf-dialog > .modal button.btn:disabled {
+  color: rgb(72 57 44 / 0.5);
+  border-color: rgb(138 112 82 / 0.42);
+  background: rgb(120 90 50 / 0.05);
+  box-shadow: var(--stock-blind);
+  text-shadow: 0 1px 0 rgb(255 250 235 / 0.6);
+  cursor: default;
 }
 @media (orientation: portrait), (min-height: 521px) {
   .shop-leaf :is(.leaf-footer, .leaf-actions) .leaf-button {
@@ -304,7 +525,11 @@
   }
 }
 .leaf-button:disabled {
-  opacity: 0.55;
+  color: rgb(72 57 44 / 0.42);
+  border-color: rgb(138 112 82 / 0.42);
+  background: rgb(120 90 50 / 0.05);
+  box-shadow: var(--stock-blind);
+  text-shadow: 0 1px 0 rgb(255 250 235 / 0.6);
   cursor: default;
 }
 .leaf-actions > *,
@@ -313,19 +538,23 @@
 }
 .leaf-footer .leaf-enter {
   flex: 1.5;
-  background: #214e6c;
-  border-color: #372816;
-  box-shadow:
-    inset 0 0 0 2px #214e6c,
-    inset 0 0 0 3px #b89558;
-  color: #fff9eb;
+  border-color: #142d40;
+  background: var(--cloth-face);
+  box-shadow: var(--cloth-lift);
+  color: #f4d98f;
+  text-shadow:
+    0 -1px 0 rgb(0 0 0 / 0.45),
+    0 1px 0 rgb(255 255 255 / 0.12);
+}
+.leaf-footer .leaf-enter:not(:disabled):active {
+  box-shadow: var(--cloth-pressed);
 }
 .leaf-detail {
   font-family: var(--display);
   text-align: center;
 }
 .leaf-preview {
-  width: min(116px, 27vw);
+  width: min(150px, 38vw);
   aspect-ratio: 4 / 5;
   margin-inline: auto;
 }
@@ -339,8 +568,12 @@
 }
 .leaf-dialog .modal {
   color: #48392c;
-  background: #e4ccb2 url('./aged-leaf.jpg') center / cover;
+  background: var(--shoppe-light), var(--shoppe-stock);
+  background-blend-mode: var(--shoppe-blend);
   border: 3px double #897155;
+  box-shadow:
+    var(--shoppe-edge),
+    0 18px 40px -12px rgb(20 12 4 / 0.55);
 }
 .leaf-dialog .modal-title,
 .leaf-detail p {
@@ -634,12 +867,42 @@
   display: none;
 }
 .shop-leaf .leaf-caption {
-  justify-content: flex-end;
+  justify-content: center;
+  padding-block: 1px 0;
 }
+/* The price: a plaque struck in the card's metal and pinned to the plinth under the arch, its
+   figures engraved (dark cut, lit lower lip). Two pins hold it on. */
 .shop-leaf .leaf-price {
-  color: var(--byrne-black);
-  background: var(--byrne-paper);
-  box-shadow: 0 0 0 1px var(--byrne-black);
+  padding: 2px 0.62em 1px;
+  border-radius: 2px;
+  color: var(--m-ink, var(--byrne-black));
+  background:
+    radial-gradient(
+      circle at 0.27em 50%,
+      rgb(255 255 255 / 0.85) 0 0.3px,
+      var(--m-lo) 0.9px,
+      transparent 1.3px
+    ),
+    radial-gradient(
+      circle at calc(100% - 0.27em) 50%,
+      rgb(255 255 255 / 0.85) 0 0.3px,
+      var(--m-lo) 0.9px,
+      transparent 1.3px
+    ),
+    linear-gradient(
+      180deg,
+      var(--m-hi, #fbf1d4),
+      var(--m-mid, #b99d68) 55%,
+      color-mix(in srgb, var(--m-mid, #b99d68) 72%, var(--m-lo, #6c5333))
+    );
+  box-shadow:
+    0 0 0 0.5px var(--m-ink, var(--byrne-black)),
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    inset 0 -1px 0 rgb(0 0 0 / 0.2),
+    0 1px 1.5px rgb(28 18 8 / 0.42);
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.42);
+  font-weight: 650;
+  letter-spacing: 0.02em;
 }
 
 /* Rarity gem: a cut stone in the plate's corner (and on the pack odds). */
@@ -740,8 +1003,6 @@
   flex-wrap: wrap;
   gap: 0.28em;
   padding: 2px 4px;
-  border-radius: 2px;
-  background: rgb(251 246 234 / 0.58);
   font: 600 clamp(10px, 3.1cqw, 14px) / 1.1 var(--mono);
   color: var(--ink);
 }
@@ -754,23 +1015,48 @@
   font-size: 0.9em;
 }
 .pack-price {
+  --ticket-ink: var(--byrne-black);
   justify-self: center;
-  padding: 2px 6px;
+  padding: 3px 8px 2px 13px;
   border-radius: 2px;
-  color: var(--byrne-paper);
-  background: var(--byrne-black);
+  color: var(--ticket-ink);
+  background:
+    radial-gradient(
+      circle at 6px 50%,
+      rgb(74 52 30 / 0.7) 0 1.1px,
+      rgb(74 52 30 / 0.18) 1.7px,
+      transparent 2.1px
+    ),
+    linear-gradient(180deg, rgb(255 255 250 / 0.5), transparent 50%, rgb(110 80 40 / 0.06)),
+    var(--card-grain-light) 0 0 / 120px 120px,
+    #f8efdb;
+  box-shadow:
+    inset 0 0 0 2px #f6ecd6,
+    inset 0 0 0 2.6px color-mix(in srgb, var(--ticket-ink) 60%, transparent),
+    0 0 0 0.5px rgb(110 84 54 / 0.7),
+    0 1px 0 rgb(150 122 88 / 0.6),
+    0 2px 3px -1px rgb(40 26 12 / 0.35);
+  text-shadow: 0 1px 0 rgb(255 252 240 / 0.6);
   font: 600 clamp(12px, 4cqw, 17px) / 1.1 var(--display);
   min-width: 46%;
   text-align: center;
   margin-block: 1px;
   white-space: nowrap;
+  rotate: -1.5deg;
+}
+.leaf-pack:nth-child(2) .pack-price {
+  rotate: 1deg;
 }
 .pack-peg .pack-price {
-  background: var(--byrne-red);
+  --ticket-ink: var(--byrne-red);
 }
 .leaf-pack:not(:disabled):hover .pack-wrapper,
 .leaf-pack:focus-visible .pack-wrapper {
   transform: translateY(-3px) rotate(-1.5deg);
+}
+.leaf-pack:not(:disabled):active .pack-wrapper {
+  transform: translateY(1px) scale(0.955);
+  transition-duration: 0.08s;
 }
 .leaf-pack:focus-visible {
   outline: 2px solid var(--byrne-black);
@@ -791,13 +1077,16 @@
   content: 'OPENED';
   position: absolute;
   top: 46%;
-  padding: 2px 6px;
-  border: 1.5px solid var(--byrne-black);
-  color: var(--byrne-black);
-  background: var(--byrne-paper);
-  font: 600 min(9cqw, 6cqh) / 1 var(--display);
-  letter-spacing: 0.12em;
+  padding: 3px 6px 2px 8px;
+  border: 2px solid currentColor;
+  border-radius: 3px;
+  color: rgb(170 42 24 / 0.9);
+  background: rgb(246 236 214 / 0.55);
+  font: 700 min(10cqw, 6.5cqh) / 1 var(--display);
+  letter-spacing: 0.14em;
   rotate: -12deg;
+  -webkit-mask: url('./shoppe-ink.png') 0 0 / 48px 48px;
+  mask: url('./shoppe-ink.png') 0 0 / 48px 48px;
 }
 /* Foil sweep across an unopened wrapper. */
 .pack-wrapper::before {
@@ -856,11 +1145,17 @@
   display: none;
 }
 .shop-leaf .pack-reveal-head {
+  --line: linear-gradient(var(--shoppe-rule), var(--shoppe-rule));
   display: grid;
   justify-items: center;
   gap: 0.6cqh;
-  padding-bottom: 1.2cqh;
-  border-bottom: 3px double #9b8061;
+  padding-bottom: calc(1cqh + 10px);
+  background:
+    var(--shoppe-flourish) center bottom / 60px 10px no-repeat,
+    var(--line) left 0 bottom 5.5px / calc(50% - 36px) 1.6px no-repeat,
+    var(--line) right 0 bottom 5.5px / calc(50% - 36px) 1.6px no-repeat,
+    var(--line) left 0 bottom 2.6px / calc(50% - 36px) 0.75px no-repeat,
+    var(--line) right 0 bottom 2.6px / calc(50% - 36px) 0.75px no-repeat;
   text-align: center;
 }
 .shop-leaf .pack-reveal-plate {
@@ -1061,10 +1356,18 @@
 
 .shop-leaf .leaf-prizes {
   margin-left: auto;
-  color: #fff7df;
+  color: #f8e1a4;
   white-space: nowrap;
-  background: #833e29;
-  border-color: #623821;
+  border-color: #4f2a17;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 44%, rgb(0 0 0 / 0.16)),
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.045) 0 0.7px, transparent 0.7px 2.6px),
+    #833e29;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    0 1px 0 #4f2a17,
+    0 2px 3px -1px rgb(20 14 6 / 0.4);
+  text-shadow: 0 -1px 0 rgb(0 0 0 / 0.4);
 }
 .leaf-head .leaf-round {
   min-width: 0;
@@ -1252,4 +1555,104 @@
 }
 .intel-grid button.makes-pair[aria-pressed='true'] {
   color: white;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Handling the stock. The sale cards lie on the leaf by hand, a little off square. Packs and
+   cards deal in once per visit, a card deals in when its slot changes (reroll, shelf page, an
+   undone buy), a bought card's slot takes the stamp, and a pressed card or pack gives under the
+   finger. workshop.ts adds is-dealt and is-just-sold only to the slots that changed and removes
+   them when the motion ends, so later updates never replay it. Transform and opacity only.
+   --------------------------------------------------------------------------------------------- */
+.leaf-sale .leaf-offer {
+  rotate: -1.1deg;
+}
+.leaf-sale .leaf-offer:nth-child(3n + 2) {
+  rotate: 0.8deg;
+}
+.leaf-sale .leaf-offer:nth-child(3n) {
+  rotate: -0.45deg;
+}
+.leaf-sale .leaf-offer:not(.is-sold):active {
+  scale: 0.965;
+}
+@media (hover: hover) {
+  .leaf-sale .leaf-offer:not(.is-sold):hover {
+    translate: 0 -2px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .leaf-sale .leaf-offer:not(.is-sold) {
+    transition:
+      scale 0.1s ease-out,
+      translate 0.16s ease-out;
+  }
+  :root:not([data-motion='reduced']) .leaf-sale .leaf-offer.is-dealt {
+    animation: leaf-deal 0.5s cubic-bezier(0.2, 0.85, 0.25, 1.06) both;
+    animation-delay: calc(var(--deal-at, 0) * 70ms);
+  }
+  :root:not([data-motion='reduced']) .leaf-pack.is-dealt {
+    animation: leaf-pack-deal 0.44s cubic-bezier(0.2, 0.85, 0.25, 1.1) both;
+    animation-delay: calc(var(--deal-at, 0) * 70ms);
+  }
+  :root:not([data-motion='reduced']) .leaf-offer.is-just-sold .leaf-stamp {
+    animation: leaf-stamp 0.4s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+  }
+  :root:not([data-motion='reduced']) .leaf-offer.is-just-sold {
+    animation: leaf-thud 0.4s ease-out;
+  }
+}
+/* Dealt from a deck just off the right of the leaf, turning square as it lands. */
+@keyframes leaf-deal {
+  from {
+    opacity: 0;
+    transform: translate(46%, -18%) rotate(10deg) scale(1.05);
+  }
+  45% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes leaf-pack-deal {
+  from {
+    opacity: 0;
+    transform: translateY(-26%) rotate(-6deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* The stamp comes down hard, bites, and lifts a hair. */
+@keyframes leaf-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(2.4) rotate(7deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.9) rotate(0deg);
+  }
+  74% {
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes leaf-thud {
+  0%,
+  45% {
+    transform: none;
+  }
+  60% {
+    transform: scale(0.965);
+  }
+  100% {
+    transform: none;
+  }
 }
