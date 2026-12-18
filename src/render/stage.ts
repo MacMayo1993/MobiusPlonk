@@ -1,4 +1,6 @@
 import { adaptiveQuality, type Quality } from './adaptiveQuality.ts';
+import { coveredFrames } from './coveredFrames.ts';
+import { warmPasses } from './warmPasses.ts';
 import { lightSky } from './sky.ts';
 import { createSeamLens } from './fx/seamLens.ts';
 import * as THREE from 'three';
@@ -84,7 +86,9 @@ export interface Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly rig: CameraRig;
   /** Called every frame with real elapsed seconds (clamped). */
-  onFrame(callback: (dt: number) => void): void;
+  onFrame(callback: (dt: number, drawing: boolean) => void): void;
+  /** Repaint after a board edit under an unchanged sheet. */
+  invalidate(): void;
   setHeadroom(height: number): void;
   /** Set the board at the top of `fitTarget` when its width leaves height to spare. */
   setTopAligned(top: boolean): void;
@@ -135,6 +139,8 @@ export interface StageOptions {
   readonly fitTarget: HTMLElement;
   /** Position screen-space guides against the camera that just drew the cabinet. */
   isPaused?(): boolean;
+  /** A stable occluding page or dialog, or null while the cabinet is active. */
+  cover?(): HTMLElement | null;
   /** Sample visible play only. Manual profiling retains its own switches. */
   measurePlay?(): boolean;
   setQuality?(quality: Quality): void;
@@ -171,6 +177,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const fullGlass = coarse ? 0.5 : 0.75;
   renderer.transmissionResolutionScale = fullGlass;
   const quality = adaptiveQuality();
+  const frames = coveredFrames();
   let current: Quality = 'full';
   container.append(renderer.domElement);
 
@@ -256,6 +263,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     '(max-width: 640px), (pointer: coarse) and (max-height: 640px), (display-mode: fullscreen), (display-mode: standalone)',
   );
   const projectView = (): void => {
+    frames.wake();
     const { x: width, y: height } = viewport;
     const { x: cx, y: cy } = slotCentre;
     const fullWidth = 2 * Math.max(cx, width - cx);
@@ -386,17 +394,23 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     }
   };
 
-  const callbacks: ((dt: number) => void)[] = [];
+  const callbacks: ((dt: number, drawing: boolean) => void)[] = [];
   const timer = new THREE.Timer();
   let lastFrame = -Infinity;
   let hooks: FrameHooks | null = null;
   let direct = false;
-  document.addEventListener('visibilitychange', quality.reset);
+  const resume = () => {
+    frames.wake();
+    quality.reset();
+  };
+  document.addEventListener('visibilitychange', resume);
+  renderer.domElement.addEventListener('webglcontextrestored', resume);
   renderer.setAnimationLoop((time) => {
     const paused = options.isPaused?.() ?? false;
     if (document.hidden || (paused && time - lastFrame < 100)) return;
     lastFrame = time;
-    if (paused || !options.measurePlay?.()) quality.reset();
+    const cover = options.cover?.() ?? null;
+    if (paused || cover || !options.measurePlay?.()) quality.reset();
     else {
       const next = quality.sample(time);
       if (next !== current) {
@@ -405,12 +419,15 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
         options.setQuality?.(next);
       }
     }
-    hooks?.start(time, paused);
     timer.update(time);
     // A slow load can leave the first frame timestamp earlier than Timer creation.
     // Never run the cabinet lighting fades backwards.
     const dt = THREE.MathUtils.clamp(timer.getDelta(), 0, 0.1);
-    for (const callback of callbacks) callback(dt);
+    const drawing = frames.shouldDraw(cover, dt);
+    if (drawing) hooks?.start(time, paused);
+    // Timekeeping (especially Mint flights and deposits) never waits for a paint.
+    for (const callback of callbacks) callback(dt, drawing);
+    if (!drawing) return;
     place(dt);
     seam.update(camera, viewport, dt);
     scene.updateMatrixWorld();
@@ -428,6 +445,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     scene,
     camera,
     renderer,
+    invalidate: frames.wake,
     setFrameScale(factor) {
       if (factor === frameScale) return;
       frameScale = factor;
@@ -463,6 +481,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     setBackdrop(mode, round = 1) {
       const spec = backdropFor(mode, round);
       if (spec.key === activeBackdropKey) return;
+      frames.wake();
       activeBackdropKey = spec.key;
       activeFlip = spec.chiralFlip;
       targetKeyColor.setHex(spec.keyHex);
@@ -503,6 +522,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
           activeBackdrop = tex;
           fitBackdropCover(activeBackdrop, viewport.x || 1, viewport.y || 1, activeFlip);
           scene.background = activeBackdrop;
+          frames.wake();
         },
         undefined,
         () => {
@@ -540,13 +560,15 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       renderer.setRenderTarget(direct ? null : renderTarget);
       const ready = renderer.compileAsync(scene, camera);
       renderer.setRenderTarget(previous);
+      if (!direct) warmPasses(renderer, scene, output, activeBackdrop);
       await ready;
     },
     dispose() {
       disposed = true;
       renderer.setAnimationLoop(null);
       observer.disconnect();
-      document.removeEventListener('visibilitychange', quality.reset);
+      document.removeEventListener('visibilitychange', resume);
+      renderer.domElement.removeEventListener('webglcontextrestored', resume);
       roomyBoard.removeEventListener('change', projectView);
       document.removeEventListener('fullscreenchange', projectView);
       composer.dispose();

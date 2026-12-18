@@ -44,6 +44,12 @@ export function createSavantFx(pegRadius: number) {
       side: THREE.DoubleSide,
     });
 
+  // A short-lived figure otherwise releases the last reference to its
+  // double-sided shader before the next Savant can draw.
+  const sample = new THREE.Mesh(strokeGeo, makeMat(0xffffff, 0));
+  sample.visible = false;
+  root.add(sample);
+
   const makeSegment = (
     from: THREE.Vector3,
     to: THREE.Vector3,

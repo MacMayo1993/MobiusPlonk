@@ -288,8 +288,8 @@ export function createPlonkLight(prefs: Prefs, halfWidth = 3, halfHeight = 4) {
         prefs.flashes && !prefs.reducedMotion ? fusion : 0,
       );
     },
-    flush() {
-      reflections.count = lit && prefs.flashes && !prefs.reducedMotion ? mesh.count : 0;
+    flush(reflect = true) {
+      reflections.count = reflect && lit && prefs.flashes && !prefs.reducedMotion ? mesh.count : 0;
       reflections.visible = reflections.count > 0;
       mesh.visible = mesh.count > 0;
       if (mesh.visible) {

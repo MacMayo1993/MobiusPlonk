@@ -725,6 +725,8 @@ export function createCabinetView(
     depthWrite: false,
   });
   const filaments = new THREE.InstancedMesh(filamentGeometry, filamentMaterial, pegs.length);
+  // Allocate instanceColor before shader compilation, even with no lit pegs.
+  filaments.setColorAt(0, WHITE);
   filaments.renderOrder = 14;
   // Turned antique-brass miniature Edison screw-socket collar seating each bulb into the board.
   const grommetProfile = [
@@ -1445,6 +1447,11 @@ export function createCabinetView(
     depthWrite: false,
   });
   const jackpotPulses: { mesh: THREE.Mesh; pegId: number; bin: number; progress: number }[] = [];
+  const firstPulse = new THREE.Mesh(pulseGeometry, pulseMaterial);
+  firstPulse.renderOrder = 45;
+  firstPulse.visible = false;
+  root.add(firstPulse);
+  jackpotPulses.push({ mesh: firstPulse, pegId: 0, bin: 0, progress: 0 });
   const reflection = catcherReflectionMaterial();
   // Pocket Z layout: glass slab at z = 0, chips travel at DISC_Z = 0.048 (±0.042 -> 0.006..0.090),
   // smoked-glass arch fascia stands proud at z = 0.095..0.132 so chips drop cleanly inside.

@@ -1,7 +1,19 @@
 import { Matrix4, type Camera } from 'three';
 
 /** Project a DOM page, including its clickable controls, onto the cabinet's front opening. */
-export function boardPageProjection(worldWidth: number, worldHeight: number, frontZ: number) {
+export function boardPageProjection(
+  worldWidth: number,
+  worldHeight: number,
+  frontZ: number,
+  fit?: (
+    page: HTMLElement,
+    width: number,
+    height: number,
+    projectedWidth: number,
+    top: number,
+    scale: number,
+  ) => void,
+) {
   const pageToWorld = new Matrix4();
   const clipToScreen = new Matrix4();
   const projection = new Matrix4();
@@ -43,5 +55,13 @@ export function boardPageProjection(worldWidth: number, worldHeight: number, fro
     m[10] = 1;
     projection.multiplyScalar(1 / m[15]);
     page.style.transform = 'matrix3d(' + m.join(',') + ')';
+    if (fit) {
+      // Measure the narrower projected edge without reading layout back from the DOM.
+      const w = worldWidth * pixelsPerUnit;
+      const h = worldHeight * pixelsPerUnit;
+      const x = (u: number, v: number) => (m[0] * u + m[4] * v + m[12]) / (m[3] * u + m[7] * v + 1);
+      const projected = Math.min(x(w, 0) - x(0, 0), x(w, h) - x(0, h));
+      fit(page, width, height, projected, m[13], projected / w);
+    }
   };
 }

@@ -507,18 +507,13 @@
   text-shadow: 0 1px 0 rgb(255 250 235 / 0.6);
   cursor: default;
 }
-@media (orientation: portrait), (min-height: 521px) {
-  .shop-leaf :is(.leaf-footer, .leaf-actions) .leaf-button {
-    min-height: clamp(42px, 8.2cqh, 64px);
-    font: 600 clamp(12px, 3.9cqw, 20px)/1.05 var(--display);
-  }
+.shop-leaf:not([data-layout='spread']) :is(.leaf-footer, .leaf-actions) .leaf-button {
+  min-height: max(calc(44 * var(--leaf-unit, 1px)), min(8.2cqh, 64px));
+  font: 600 max(calc(12 * var(--leaf-unit, 1px)), min(3.9cqw, 20px))/1.05 var(--display);
 }
 @media (orientation: portrait) and (max-height: 650px) {
   .leaf-head .leaf-imprint {
     display: none;
-  }
-  .shop-leaf :is(.leaf-footer, .leaf-actions) .leaf-button {
-    min-height: 40px;
   }
   .leaf-note {
     font-size: 10px;
@@ -594,49 +589,138 @@
     0 0 0 1px var(--chrome-ink),
     0 2px 0 rgb(38 33 27 / 0.35);
 }
-@media (orientation: landscape) and (max-height: 520px) {
-  /* Lay the same leaf across the glass when the phone is turned sideways. */
-  #app .shop-leaf {
-    inset: max(5px, env(safe-area-inset-top)) max(36px, env(safe-area-inset-right))
-      max(5px, env(safe-area-inset-bottom)) max(36px, env(safe-area-inset-left));
-    width: auto !important;
-    height: auto !important;
-    transform: none !important;
-    display: grid;
-    grid-template:
-      'header stock' auto 'draft stock' minmax(0, 1fr)
-      'actions footer' auto / minmax(0, 0.9fr) minmax(0, 1.1fr);
-    gap: 1cqh 2vw;
+/* Lay the same leaf across the glass when the phone is turned sideways. */
+#app .shop-leaf[data-layout='spread'] {
+  inset: max(5px, env(safe-area-inset-top)) max(36px, env(safe-area-inset-right))
+    max(5px, env(safe-area-inset-bottom)) max(48px, env(safe-area-inset-left));
+  width: auto !important;
+  height: auto !important;
+  transform: none !important;
+  margin-block: auto 0;
+  max-height: max(320px, 58vw);
+  display: grid;
+  grid-template:
+    'header header' auto 'draft stock' minmax(0, 1fr)
+    'actions footer' auto / minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 1cqh 2vw;
+}
+.shop-leaf[data-layout='spread'] .leaf-head {
+  grid-area: header;
+}
+.shop-leaf[data-layout='spread'] .leaf-head h1 {
+  font-size: clamp(18px, 3.2vw, 28px);
+}
+.shop-leaf[data-layout='spread'] .leaf-shelf {
+  grid-area: draft;
+}
+.shop-leaf[data-layout='spread'] .leaf-sale {
+  grid-area: stock;
+}
+.shop-leaf[data-layout='spread'] .leaf-shelf > .leaf-line {
+  min-height: 44px;
+}
+.shop-leaf[data-layout='spread'] .leaf-actions {
+  grid-area: actions;
+}
+.shop-leaf[data-layout='spread'] .leaf-footer {
+  grid-area: footer;
+}
+.shop-leaf[data-layout='spread'] .leaf-button,
+.shop-leaf[data-layout='spread'] .leaf-note,
+.shop-leaf[data-layout='spread'] .leaf-head p {
+  font-size: clamp(11px, 1.65vw, 15px);
+}
+.shop-leaf[data-layout='spread'] .leaf-imprint {
+  font-size: 11px;
+}
+.shop-leaf[data-layout='spread'] .leaf-cash,
+.shop-leaf[data-layout='spread'] .leaf-shelf h2 {
+  font-size: 18px;
+}
+
+/* The shelf keeps its own controls while the stock is open. Restore the dock
+   as soon as See board or placement closes the leaf. */
+#app[data-phase='setup']:has(> .shop-leaf:not([hidden])) #hud-bottom {
+  display: none;
+}
+#app .shop-leaf[data-layout='compact'] {
+  inset: clamp(max(50px, env(safe-area-inset-top)), var(--leaf-top), 25vh)
+    max(7px, env(safe-area-inset-right)) max(7px, env(safe-area-inset-bottom))
+    max(7px, env(safe-area-inset-left));
+  margin-inline: auto;
+  width: auto !important;
+  max-width: 410px;
+  height: auto !important;
+  max-height: 695px;
+  transform: none !important;
+  padding: 9px 11px;
+}
+.shop-leaf .leaf-odds {
+  min-height: calc(44 * var(--leaf-unit, 1px));
+  min-width: calc(44 * var(--leaf-unit, 1px));
+  font-size: max(calc(13 * var(--leaf-unit, 1px)), min(3.7cqw, 18px));
+}
+.shop-leaf[data-layout='spread'] .leaf-button {
+  min-height: 44px;
+  font-size: clamp(12px, 1.65vw, 16px);
+}
+.shop-leaf[data-layout='compact'] .pack-odds {
+  display: none;
+}
+.shop-leaf[data-layout='compact'] .leaf-pack {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+@media (max-width: 859px), (max-height: 380px) {
+  .shop-leaf[data-layout='spread'] .pack-odds {
+    display: none;
   }
-  .leaf-head {
-    grid-area: header;
+  .shop-leaf[data-layout='spread'] .leaf-pack {
+    grid-template-rows: minmax(0, 1fr) auto;
   }
-  .leaf-head h1 {
-    font-size: clamp(18px, 3.2vw, 28px);
+  .shop-leaf[data-layout='spread'] .leaf-head .leaf-imprint {
+    display: none;
   }
-  .leaf-shelf {
-    grid-area: draft;
+}
+@media (max-width: 700px) and (orientation: landscape) {
+  #app .shop-leaf[data-layout='spread'] {
+    padding: 8px;
+    column-gap: 8px;
+    right: max(6px, env(safe-area-inset-right));
   }
-  .leaf-sale {
-    grid-area: stock;
+  .shop-leaf[data-layout='spread'] .leaf-line {
+    gap: 2px;
   }
-  .leaf-actions {
-    grid-area: actions;
+  .shop-leaf[data-layout='spread'] .leaf-shelf h2 {
+    font-size: 13px;
   }
-  .leaf-footer {
-    grid-area: footer;
+  .shop-leaf[data-layout='spread'] .leaf-button {
+    padding: 2px;
   }
-  .leaf-button,
-  .leaf-note,
-  .leaf-head p {
-    font-size: clamp(11px, 1.65vw, 15px);
+}
+@media (max-width: 535px) {
+  #app .shop-leaf[data-layout='spread'] {
+    left: max(7px, env(safe-area-inset-left));
   }
-  .leaf-imprint {
-    font-size: 11px;
+  .shop-leaf[data-layout='spread'] .leaf-shelf h2 {
+    font-size: 12px;
+    letter-spacing: 0.06em;
   }
-  .leaf-cash,
-  .leaf-shelf h2 {
-    font-size: 18px;
+  .shop-leaf[data-layout='spread'] .leaf-note {
+    font-size: 10px;
+  }
+}
+/* A short split-screen window may have room for neither three full rows nor
+   two columns. Keep controls reachable without flattening the cards. */
+@media (max-height: 530px) {
+  #app .shop-leaf[data-layout='compact']:not(.is-revealing) {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .shop-leaf[data-layout='compact'] .leaf-shelf {
+    min-height: 104px;
+  }
+  .shop-leaf[data-layout='compact'] .leaf-packs {
+    min-height: 118px;
   }
 }
 .run-upgrades {
@@ -873,6 +957,7 @@
 /* The price: a plaque struck in the card's metal and pinned to the plinth under the arch, its
    figures engraved (dark cut, lit lower lip). Two pins hold it on. */
 .shop-leaf .leaf-price {
+  font-size: max(calc(12 * var(--leaf-unit, 1px)), min(13cqw, 16px));
   padding: 2px 0.62em 1px;
   border-radius: 2px;
   color: var(--m-ink, var(--byrne-black));
@@ -989,7 +1074,8 @@
   color: var(--byrne-black);
 }
 .pack-title {
-  top: 68.5%;
+  /* Follow the centred 100 × 160 wrapper even when width limits the foil. */
+  top: calc(50% + min(18.5cqh, 29.6cqw));
   font: 600 min(22cqw, 13cqh) / 1 var(--display);
   letter-spacing: 0.04em;
   /* Printed ink pressed into foil: a light lip below, a faint shade above. */
@@ -1003,7 +1089,7 @@
   flex-wrap: wrap;
   gap: 0.28em;
   padding: 2px 4px;
-  font: 600 clamp(10px, 3.1cqw, 14px) / 1.1 var(--mono);
+  font: 600 max(calc(12 * var(--leaf-unit, 1px)), min(3.1cqw, 14px)) / 1.1 var(--mono);
   color: var(--ink);
 }
 .pack-odd {
@@ -1037,7 +1123,7 @@
     0 1px 0 rgb(150 122 88 / 0.6),
     0 2px 3px -1px rgb(40 26 12 / 0.35);
   text-shadow: 0 1px 0 rgb(255 252 240 / 0.6);
-  font: 600 clamp(12px, 4cqw, 17px) / 1.1 var(--display);
+  font: 600 max(calc(13 * var(--leaf-unit, 1px)), min(4cqw, 17px)) / 1.1 var(--display);
   min-width: 46%;
   text-align: center;
   margin-block: 1px;
@@ -1186,6 +1272,15 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2.5cqw;
   align-items: center;
+}
+.shop-leaf[data-layout='spread'] .pack-reveal-cards {
+  justify-self: center;
+  width: min(100%, 139cqh);
+  max-height: 54cqh;
+  gap: 3cqh;
+}
+.shop-leaf[data-layout='spread'] .pack-reveal h2 {
+  font-size: clamp(20px, 9cqh, 36px);
 }
 .shop-leaf .pack-reveal-cards .leaf-offer {
   width: 100%;
