@@ -20,7 +20,7 @@ import type { ModalHost } from './modal.ts';
 import { savantProfile } from './savantProfile.ts';
 import { button, el, money } from './dom.ts';
 import { pegMark } from './pegMark.ts';
-import { tutorialLettering } from './narration.ts';
+import { rubricate, tutorialLettering } from './narration.ts';
 
 export interface CardModel {
   readonly guide?: string;
@@ -242,24 +242,29 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   );
   const titleLine = el('div', 'leaf-line');
   const cash = el('strong', 'leaf-cash');
+  const purse = el('span', 'leaf-purse');
+  purse.append(cash);
   const round = el('p', 'leaf-round');
   const prizes = button('Overkill', 'leaf-odds leaf-prizes', handlers.onPrizes);
-  titleLine.append(round, prizes, cash);
+  titleLine.append(round, prizes, purse);
   const brief = el('p', 'leaf-brief');
-  head.append(imprint, el('h1', '', 'Avante Garde Carde Shöppe'), titleLine, brief);
+  head.append(imprint, rubricate(el('h1'), 'Avante Garde Carde Shöppe'), titleLine, brief);
 
-  function shelf(title: string) {
+  /** A shelf heading: a red numeral, the title in spaced capitals, a rule out to the note. */
+  function shelf(numeral: string, title: string) {
     const section = el('section', 'leaf-shelf');
     const heading = el('div', 'leaf-line');
     const note = el('span', 'leaf-note');
-    heading.append(el('h2', '', tutorialLettering(title)), note);
+    const h2 = el('h2');
+    h2.append(el('span', 'leaf-numeral', numeral), tutorialLettering(title));
+    heading.append(h2, note);
     const row = el('div', 'leaf-offers');
     section.append(heading, row);
     return { section, row, note };
   }
-  const packs = shelf('I · Packs');
+  const packs = shelf('I', 'Packs');
   packs.section.classList.add('leaf-packs');
-  const shop = shelf('II · For sale');
+  const shop = shelf('II', 'For sale');
   shop.section.classList.add('leaf-sale');
   let model: WorkshopModel;
   let salePage = 0;
@@ -301,7 +306,11 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   packs.note.after(oddsButton);
 
   function offer(card: CardModel | null, take: () => void, keepLabel?: string): HTMLElement {
-    if (!card) return el('span', 'leaf-offer is-sold', 'Sold');
+    if (!card) {
+      const sold = el('span', 'leaf-offer is-sold');
+      sold.append(el('span', 'leaf-stamp', 'Sold'));
+      return sold;
+    }
     const { id, editionName, name, price, available } = card;
     const rarity = itemRarity(card.kind, id);
     const kind = card.tier === 'savant' ? 'Savant' : KIND_LABEL[card.kind];
@@ -481,19 +490,61 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     }
   }
 
+  /**
+   * The shelves are rebuilt on every update, so motion is keyed to what changed: packs deal in once
+   * per visit, a card deals in when its slot shows a new card (a visit, a reroll, a shelf page, an
+   * undone buy) and a slot that just sold takes the stamp. Nothing replays on later updates.
+   */
+  let dealtVisit = '';
+  let shelfKeys: readonly string[] = [];
+  function settle(tile: HTMLElement, state: 'is-dealt' | 'is-just-sold', order = 0): void {
+    if (document.documentElement.dataset.motion === 'reduced') return;
+    tile.classList.add(state);
+    tile.style.setProperty('--deal-at', String(order));
+    // The deal ends on the tile itself; the stamp's strike ends a sale. A glint inside the card
+    // or a pseudo-element's motion never does.
+    const done = (event: AnimationEvent) => {
+      const ended =
+        state === 'is-just-sold'
+          ? event.animationName === 'leaf-stamp'
+          : event.target === tile && !event.pseudoElement;
+      if (ended) tile.classList.remove(state);
+    };
+    tile.addEventListener('animationend', done);
+    tile.addEventListener('animationcancel', done);
+  }
+
   function renderOffers() {
     const active = document.activeElement;
     const shelf = [packs.row, shop.row].find((row) => row.contains(active));
     const slot = shelf ? Array.from(shelf.children).findIndex((item) => item === active) : -1;
-    packs.row.replaceChildren(...model.packs.map(packTile));
+    const visit = dealtVisit !== model.heading;
+    dealtVisit = model.heading;
+    packs.row.replaceChildren(
+      ...model.packs.map((pack, i) => {
+        const tile = packTile(pack);
+        if (visit) settle(tile, 'is-dealt', i);
+        return tile;
+      }),
+    );
     const pages = Math.ceil(model.shop.length / ECONOMY.shopSlots);
     salePage = Math.min(salePage, Math.max(0, pages - 1));
     const offset = salePage * ECONOMY.shopSlots;
+    const cards = model.shop.slice(offset, offset + ECONOMY.shopSlots);
+    const keys = cards.map((c) => (c ? `${offset}:${c.id}:${c.edition ?? ''}` : `${offset}:sold`));
     shop.row.replaceChildren(
-      ...model.shop
-        .slice(offset, offset + ECONOMY.shopSlots)
-        .map((c, i) => offer(c, () => handlers.onShop(offset + i))),
+      ...cards.map((c, i) => {
+        const tile = offer(c, () => handlers.onShop(offset + i));
+        const before = shelfKeys[i];
+        const changed = visit || before !== keys[i];
+        if (changed && c) settle(tile, 'is-dealt', i + (visit ? model.packs.length : 0));
+        // Stamp only a card that just left this slot, not a sold slot turned up by a page flip.
+        else if (changed && !visit && before?.startsWith(`${offset}:`))
+          settle(tile, 'is-just-sold');
+        return tile;
+      }),
     );
+    shelfKeys = keys;
     more.hidden = pages <= 1;
     more.textContent = `Shelf ${salePage + 1}/${pages} ›`;
     renderReveal();
@@ -571,11 +622,42 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     place.disabled = placing.selected === null;
   };
 
+  /** Cash that moves during a visit ticks; money spent drops out beside the figure, money earned
+   * rises into it. */
+  function tickCash(delta: number): void {
+    if (document.documentElement.dataset.motion === 'reduced') return;
+    cash.animate(
+      [
+        { transform: 'scale(1.22)' },
+        { transform: 'scale(0.96)', offset: 0.55 },
+        { transform: 'none' },
+      ],
+      { duration: 420, easing: 'ease-out' },
+    );
+    const note = el('span', `leaf-cash-delta ${delta < 0 ? 'is-spent' : 'is-earned'}`);
+    note.textContent = (delta < 0 ? '−' : '+') + money(Math.abs(delta));
+    note.setAttribute('aria-hidden', 'true');
+    purse.append(note);
+    const [from, to] = delta < 0 ? ['-0.15em', '1.1em'] : ['1.1em', '-0.15em'];
+    const drift = note.animate(
+      [
+        { transform: `translateY(${from})`, opacity: 0 },
+        { transform: `translateY(${from})`, opacity: 1, offset: 0.18 },
+        { transform: `translateY(${to})`, opacity: 0 },
+      ],
+      { duration: 1100, easing: 'ease-in' },
+    );
+    drift.onfinish = drift.oncancel = () => note.remove();
+  }
+
   return {
     panel,
     placeBar,
     updatePlacing,
     update(next, deliveryAvailable) {
+      if (model && model.heading === next.heading && model.cash !== next.cash) {
+        tickCash(next.cash - model.cash);
+      }
       prizes.hidden = !next.prizes || !!next.openPack;
       prizes.textContent = 'Overkill · ' + next.prizes;
       delivery.hidden = !deliveryAvailable;

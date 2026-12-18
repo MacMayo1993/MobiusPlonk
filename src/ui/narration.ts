@@ -4,6 +4,15 @@ export function tutorialLettering(text: string): string {
   return text.normalize('NFC').toUpperCase().replaceAll('O', 'Ö');
 }
 
+/** Set each word's capital as a red versal, the way the book rubricates its initials. */
+export function rubricate(node: HTMLElement, text: string): HTMLElement {
+  text.split(' ').forEach((word, i) => {
+    if (i) node.append(' ');
+    node.append(el('span', 'versal', word.slice(0, 1)), word.slice(1));
+  });
+  return node;
+}
+
 type Ink = 'blue' | 'red' | 'cash' | 'points';
 type Phrase = { text: string; tone?: Ink; bold?: true };
 export type BookText = string | Phrase | readonly (string | Phrase)[];

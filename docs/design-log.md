@@ -1,5 +1,14 @@
 # Design log
 
+## 2026-12-18 · Shoppe paper, type and handling (presentation only)
+
+- Both Shoppes (the Book IV leaf, its card detail sheet and Book V) are printed on one laid paper: a fibre tooth with laid and chain lines, cloudy formation and foxing, oxidised margins, a gutter on the binding side and a key light from the upper left. The textures are seeded tiles made by `tools/shoppePaper.py` and blended over the stock colour. They cost a paint when the page changes, not a frame.
+- A thick-thin printer's rule frames the page, with red, blue and gold blocks where the rules meet. The head closes on a broken double rule around a Byrne figure row (red circle, yellow triangle, blue square); the pack reveal uses the same rule.
+- The title's capitals are red versals in both Shoppes. Shelf headings open with a red Roman numeral, set the title in spaced capitals and run a rule out to their note. Book V's sections open with their own Byrne figure over a thick-thin rule. Cash is a ruled figure in tabular numerals.
+- The sale cards lie by hand, about a degree off square.
+- Packs and cards deal in once per visit. A card deals in when its slot shows a new card (a reroll, a shelf page, an undone buy). A bought card's slot takes a red rubber SOLD stamp, and opened packs carry the same stamp. Cash ticks when it moves during a visit, and the amount spent or earned drifts beside the figure. Cards and packs give under a press. Only the slots that changed move, so later updates never replay anything. Transform and opacity only; reduced motion keeps the end states without the motion. This replaces the blind-pressed sold slot and "nothing new moves" in the entry below.
+- iOS Safari shows pressed states: the page registers a passive touch listener, which Safari needs before it applies `:active`.
+
 ## 2026-12-18 · Shoppe materials: struck cards, plaques, tickets and card stock (presentation only)
 
 - Card plates read as objects lit from the upper left, like the page. The frame is a bevelled moulding with a cast grain, bright along its top face and dark along its bottom. The card stock sits under the frame's lip, so its top and left edges are shaded and its bottom and right edges catch the light. The plate shows its thickness, a contact shadow and a soft ambient shadow. Frames are 2, 3, 3.5, 3.5 and 4 px from Common to Legendary, and the rarity auras are a little smaller.

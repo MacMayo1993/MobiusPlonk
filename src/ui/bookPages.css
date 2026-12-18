@@ -1330,3 +1330,68 @@
     padding: 12px 4px;
   }
 }
+
+/* Book V on the Book IV leaf's paper, rules and headings (shopLeaf.css): the masthead closes with
+   the Byrne flourish, and each section opens with its figure and a thick-thin rule. */
+.run-guide.shop-book.mint-shop-book {
+  background: var(--shoppe-gutter), var(--shoppe-light), var(--shoppe-stock);
+  background-blend-mode: normal, var(--shoppe-blend);
+  box-shadow: var(--shoppe-edge);
+}
+.run-guide.mint-shop-book::before {
+  display: none;
+}
+.mint-shop-book .mint-shop-masthead {
+  --line: linear-gradient(var(--shoppe-rule), var(--shoppe-rule));
+  padding-bottom: calc(clamp(10px, 1.8vh, 16px) + 10px);
+  border-bottom: 0;
+  background:
+    var(--shoppe-flourish) center bottom / 60px 10px no-repeat,
+    var(--line) left 0 bottom 5.5px / calc(50% - 36px) 1.6px no-repeat,
+    var(--line) right 0 bottom 5.5px / calc(50% - 36px) 1.6px no-repeat,
+    var(--line) left 0 bottom 2.6px / calc(50% - 36px) 0.75px no-repeat,
+    var(--line) right 0 bottom 2.6px / calc(50% - 36px) 0.75px no-repeat;
+}
+.mint-shop-book .mint-shop-masthead .ws-sign {
+  color: #33271c;
+  letter-spacing: 0.045em;
+}
+.mint-shop-book .avant-bay-head {
+  --line: linear-gradient(var(--shoppe-rule), var(--shoppe-rule));
+  padding-bottom: 8px;
+  border-bottom: 0;
+  background:
+    var(--line) left 0 bottom 3px / 100% 1.5px no-repeat,
+    var(--line) left 0 bottom 0 / 100% 0.75px no-repeat;
+}
+.mint-shop-book .avant-bay-head .ws-bay-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  letter-spacing: 0.1em;
+}
+.mint-shop-book .avant-bay-head .ws-bay-label::before {
+  content: '';
+  flex: none;
+  width: 0.78em;
+  height: 0.78em;
+  background: var(--figure) center / contain no-repeat;
+}
+.mint-shop-book .pack-section {
+  --figure: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ccircle cx='5' cy='5' r='4.4' fill='%23c8412b' stroke='%233a2c1e' stroke-width='.8'/%3E%3C/svg%3E");
+}
+.mint-shop-book .seal-loadout {
+  --figure: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M.9.9h8.2v8.2H.9z' fill='%232c6e9f' stroke='%233a2c1e' stroke-width='.8'/%3E%3C/svg%3E");
+}
+.mint-shop-book .patron-shelf {
+  --figure: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M.7 9.1h8.6L5 .9z' fill='%23e7a62c' stroke='%233a2c1e' stroke-width='.8' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.mint-shop-book .avant-finishes {
+  --figure: var(--shoppe-flourish);
+}
+.mint-shop-book .avant-finishes .avant-bay-head .ws-bay-label::before {
+  width: 2.2em;
+}
+.mint-shop-book .avant-bay-note {
+  color: #6b5643;
+}
