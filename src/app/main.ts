@@ -274,7 +274,7 @@ import { placementNote } from './placementNote.ts';
  *
  * Screens: the title screen leads into the Mint, the home screen; Contracts start from the
  * Mint and return to it. The Contract HUD follows the drop ledger as the discs move.
- * Automatic drops commit at launch. Steered drops reserve the launch and commit on landing.
+ * Contract drops reserve the launch immediately and commit when simulation finishes.
  * In the Mint, a drop is banked when the hopper releases
  * it, and the bank on screen counts it when the chip lands.
  */
@@ -615,10 +615,16 @@ function main(): void {
   );
   let guideWidth = 0;
   let guideHeight = 0;
+  const profiling = new URLSearchParams(window.location.search).has('perf');
   const stage = createStage(document.getElementById('stage')!, {
+    measurePlay: () => !profiling && mode !== 'menu' && !tutDemo && !modals.isOpen(),
+    setQuality(quality) {
+      view.setQuality(quality);
+      hopper.setLightGlass(quality === 'light');
+    },
     isPaused: () => (tutDemo ? !tutDemo.scene || tutDemo.paused : paused),
-    afterRender(camera, width, height) {
-      view.protectChips(camera, width, height, discs);
+    afterRender(camera, width, height, scores) {
+      view.protectChips(camera, width, height, discs, scores);
       if (!exhibitGlass.overlay.hidden) projectGlass(exhibitGlass.overlay, camera, width, height);
       if (!heatmap.overlay.hidden) projectGlass(heatmap.overlay, camera, width, height);
       if (!houseVisitors.overlay.hidden) projectGlass(houseVisitors.overlay, camera, width, height);
@@ -663,7 +669,7 @@ function main(): void {
     prefs,
   });
   // ?perf: frame timing and render switches for measuring on a real phone (loaded only then).
-  if (new URLSearchParams(window.location.search).has('perf')) {
+  if (profiling) {
     void import('../render/perfOverlay.ts').then(({ createPerfOverlay }) =>
       createPerfOverlay(stage, {
         describe: () =>
@@ -1956,15 +1962,12 @@ function main(): void {
     // The drop is simulated against every installed peg and hazard, so all must be shown first.
     finishPartReveal();
     const before = shown;
-    const live = settings.steering === 'off' ? undefined : controller.beginTilt(at);
+    // Freeze input mode at release. An automatic drop can safely run ahead of the picture.
+    const automatic = settings.steering === 'off';
+    const live = controller.beginTilt(at);
     if (typeof live === 'string') return announcer.toast(live);
-    let result = live ? undefined : controller.dispatch({ type: 'launch', at });
-    const drop = live?.frame ?? result?.drop;
-    const stop = live?.aim ?? result?.aim;
-    if (result?.rejected || !drop || !stop) {
-      announcer.toast(result?.rejected ?? 'The drop could not start');
-      return;
-    }
+    const { frame: drop, aim: stop } = live;
+    let result: DispatchResult | undefined;
     const zone = stop.zone;
     dropRule = roundInfo(before.round, before.seed).rule;
     // Parts the drop used up, and the ones a Crucible melted on a clear, named for a toast.
@@ -1987,23 +1990,21 @@ function main(): void {
       );
       writeText('round-contributions/v1', JSON.stringify(contributions));
     };
-    if (result) recordContributions(result);
-    const source: LivePlayback | DropResult = live
-      ? {
-          frame: live.frame,
-          advance(tick) {
-            result = live.advance(tick, Number.isFinite(tick) && canSteer() ? force : 0);
-            if (result) {
-              steeringLive = false;
-              steering.release();
-              aim.steer(null);
-              if (!result.rejected) recordContributions(result);
-            }
-            return result?.drop;
-          },
+    const source: LivePlayback = {
+      frame: drop,
+      automatic,
+      advance(tick) {
+        result = live.advance(tick, Number.isFinite(tick) && canSteer() ? force : 0);
+        if (result) {
+          steeringLive = false;
+          steering.release();
+          aim.steer(null);
+          if (!result.rejected) recordContributions(result);
         }
-      : result!.drop!;
-    steeringLive = !!live;
+        return result?.drop;
+      },
+    };
+    steeringLive = !automatic;
     steering.release();
     force = 0;
     aim.steer(steeringLive ? 0 : null);
@@ -2048,10 +2049,12 @@ function main(): void {
     playback.start(
       source,
       {
-        waitForLanding: result?.outcome !== 'lost',
+        get waitForLanding() {
+          return result?.outcome !== 'lost';
+        },
         onEvent,
         onBank: (landing) => deposits.send(landing, !!nega),
-        // A steered drop banks its landings only when it settles: until then the bin breathes.
+        // An early landing can still change until the last chip settles.
         onPending: (row, bin) => view.holdBin(row, bin),
         onSettle: () => view.releaseBins(),
         onRebound: (touch) => view.markRail(touch.side, touch.y, touch.face),

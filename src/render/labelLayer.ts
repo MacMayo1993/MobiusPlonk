@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { ScoreLabel } from './scoreLabel.ts';
+import { placeScores, type ScoreBox } from './scoreLayout.ts';
 import type { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
 /**
@@ -14,7 +16,8 @@ import type { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
  */
 export type LabelLayer = {
   readonly domElement: HTMLElement;
-  setSize(width: number, height: number): void;
+  readonly scores: readonly ScoreBox[];
+  setSize(width: number, height: number, top?: number, bottom?: number): void;
   render(scene: THREE.Object3D, camera: THREE.Camera): void;
 };
 
@@ -42,6 +45,10 @@ export function createLabelLayer(
   let snap = 1;
   const marks = new WeakMap<CSS2DObject, Mark>();
   const stack: CSS2DObject[] = [];
+  const scores: ScoreBox[] = [];
+  const tags: ScoreLabel[] = [];
+  let top = 0;
+  let bottom = 0;
   const viewProjection = new THREE.Matrix4();
   const at = new THREE.Vector3();
   const eye = new THREE.Vector3();
@@ -70,6 +77,28 @@ export function createLabelLayer(
       ? b.renderOrder - a.renderOrder
       : marks.get(a)!.distance - marks.get(b)!.distance;
 
+  const position = (object: CSS2DObject, m: Mark, px: number, py: number): void => {
+    const style = object.element.style;
+    const cx = 100 * object.center.x;
+    const cy = 100 * object.center.y;
+    const x = Math.round(px * snap) / snap;
+    const y = Math.round(py * snap) / snap;
+    const angle = -object.rotation2D;
+    if (cx !== m.cx || cy !== m.cy) style.transformOrigin = `${cx}% ${cy}%`;
+    if (x !== m.x || y !== m.y || angle !== m.angle || cx !== m.cx || cy !== m.cy) {
+      // CSS knows the new text width one frame before ResizeObserver does.
+      style.transform =
+        object instanceof ScoreLabel
+          ? `translate(clamp(4px, ${x}px - 50%, 100vw - 100% - 4px), ${y}px) translateY(-50%)`
+          : `translate(${-cx}%, ${-cy}%) translate(${x}px, ${y}px) rotate(${angle}rad)`;
+      m.x = x;
+      m.y = y;
+      m.angle = angle;
+      m.cx = cx;
+      m.cy = cy;
+    }
+  };
+
   const visit = (object: THREE.Object3D): void => {
     if (!object.visible) {
       hide(object);
@@ -83,21 +112,21 @@ export function createLabelLayer(
       const shown = at.z >= -1 && at.z <= 1 && object.layers.test(view.layers);
       show(object, m, shown);
       if (shown) {
-        const style = object.element.style;
-        const cx = 100 * object.center.x;
-        const cy = 100 * object.center.y;
-        const x = Math.round((at.x * halfWidth + halfWidth) * snap) / snap;
-        const y = Math.round((-at.y * halfHeight + halfHeight) * snap) / snap;
-        const angle = -object.rotation2D;
-        if (cx !== m.cx || cy !== m.cy) style.transformOrigin = `${cx}% ${cy}%`;
-        if (x !== m.x || y !== m.y || angle !== m.angle || cx !== m.cx || cy !== m.cy) {
-          style.transform = `translate(${-cx}%, ${-cy}%) translate(${x}px, ${y}px) rotate(${angle}rad)`;
-          m.x = x;
-          m.y = y;
-          m.angle = angle;
-          m.cx = cx;
-          m.cy = cy;
-        }
+        const x = (at.x + 1) * halfWidth;
+        const y = (1 - at.y) * halfHeight;
+        if (object instanceof ScoreLabel) {
+          const box = object.box;
+          box.x = x;
+          box.y = y;
+          at.setFromMatrixPosition(object.matrixWorld).applyMatrix4(view.matrixWorldInverse);
+          box.gap = Math.max(
+            5,
+            (object.clearance * halfHeight * view.projectionMatrix.elements[5]) / -at.z,
+          );
+          object.measure(halfHeight * 2);
+          scores.push(box);
+          tags.push(object);
+        } else position(object, m, x, y);
         if (object.element.parentNode !== domElement) domElement.appendChild(object.element);
       }
       stack.push(object);
@@ -108,7 +137,10 @@ export function createLabelLayer(
 
   return {
     domElement,
-    setSize(width, height) {
+    scores,
+    setSize(width, height, start = 0, end = height) {
+      top = Math.max(0, start);
+      bottom = Math.min(height, end);
       halfWidth = width / 2;
       halfHeight = height / 2;
       domElement.style.width = width + 'px';
@@ -122,7 +154,17 @@ export function createLabelLayer(
       viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       eye.setFromMatrixPosition(camera.matrixWorld);
       stack.length = 0;
+      scores.length = tags.length = 0;
       visit(scene);
+      if (scores.length) {
+        placeScores(scores, 2 * halfWidth, top, bottom);
+        for (const tag of tags) {
+          const b = tag.box;
+          if (b.compact !== tag.element.hasAttribute('data-compact'))
+            tag.element.toggleAttribute('data-compact', b.compact);
+          position(tag, marks.get(tag)!, b.left + b.width / 2, b.top + b.height / 2);
+        }
+      }
       // Stable sort: ties keep scene order, as in CSS2DRenderer.
       stack.sort(byDepth);
       for (let i = 0; i < stack.length; i++) {

@@ -74,6 +74,22 @@ export function createMintHopper(
   // Smoked optical glass backing chamber + crisp cut-glass perimeter bevels.
   const backPane = bar(0, base + 0.49, 0.14, width + 0.06, 0.96, 0.06, glassBack);
   backPane.renderOrder = 9;
+  const tint = bar(
+    0,
+    base + 0.49,
+    0.14,
+    width + 0.06,
+    0.96,
+    0.06,
+    new THREE.MeshBasicMaterial({
+      color: 0x172332,
+      transparent: true,
+      opacity: 0.3,
+      depthWrite: false,
+    }),
+  );
+  tint.renderOrder = backPane.renderOrder;
+  tint.visible = false;
   bar(0, base + 0.98, 0.22, width + 0.14, 0.036, 0.18, brass);
   bar(0, base + 0.965, 0.32, width + 0.08, 0.016, 0.04, glassRim);
   bar(0, base + 0.02, 0.22, width + 0.08, 0.02, 0.08, glassRim);
@@ -183,6 +199,10 @@ export function createMintHopper(
 
   return {
     root,
+    setLightGlass(light: boolean) {
+      backPane.visible = !light;
+      tint.visible = light;
+    },
     coolingSlotAt(event: MouseEvent, camera: THREE.Camera, canvas: HTMLElement): number | null {
       if (!root.visible) return null;
       const rect = canvas.getBoundingClientRect();

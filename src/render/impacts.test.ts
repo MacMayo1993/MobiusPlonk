@@ -169,3 +169,46 @@ it('can Skip a live flight during lead-in or after steering without replaying de
     expect(onBank).not.toHaveBeenCalled();
   }
 });
+
+it.each([1, 4])(
+  'buffers a neutral drop at %d× without early events or duplicate payout',
+  (speed) => {
+    const input = { cabinet, seed: 2, x: 132, crit: true, placements: new Map() };
+    const expected = simulateDrop(input);
+    const cues = landingCues(expected);
+    for (const skip of [false, true]) {
+      const player = createPlayback({ sync() {} }, cabinet);
+      const live = startLiveDrop(input);
+      const seen: LedgerEvent[] = [];
+      const onBank = vi.fn(),
+        onFinish = vi.fn();
+      player.setSpeed(speed);
+      player.start(
+        { ...live, automatic: true },
+        {
+          onEvent: (e) => seen.push(e),
+          onBank,
+          onFinish,
+        },
+        undefined,
+        90,
+      );
+      expect(live.frame.ticks).toBe(0);
+      player.update(1 / 60);
+      expect(live.frame.ticks).toBe(64);
+      expect(player.tick()).toBeLessThan(0);
+      expect(seen).toHaveLength(0);
+      if (skip) player.skip();
+      for (let i = 0; i < 5000 && player.isPlaying(); i++) {
+        player.update(1 / 60);
+        expect(seen.at(-1)?.tick ?? -Infinity).toBeLessThanOrEqual(player.tick());
+      }
+      player.skip();
+      expect(seen).toEqual(expected.ledger);
+      expect(onFinish).toHaveBeenCalledExactlyOnceWith(expected);
+      expect(onBank.mock.calls.map((c) => c[0])).toEqual(
+        skip ? [] : expected.ledger.map((e) => cues.get(e)).filter(Boolean),
+      );
+    }
+  },
+);

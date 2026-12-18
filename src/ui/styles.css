@@ -11956,7 +11956,12 @@ button.ws-upg-art {
 }
 
 /* A small enamel score tab tracks each airborne PLONK. */
+.disc-score[data-compact] small {
+  position: absolute;
+  visibility: hidden;
+}
 .disc-score {
+  width: max-content;
   pointer-events: none;
   display: grid;
   justify-items: center;

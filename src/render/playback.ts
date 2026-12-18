@@ -78,7 +78,13 @@ export interface PlaybackHandlers {
   onFinish(result: DropResult): void;
 }
 
+// At 4× the longest normal frame (100 ms) consumes 48 ticks. A small surplus
+// builds a buffer during the fall and gets final payout cues ready before banking.
+const AUTO_BATCH = 64;
+
 export interface LivePlayback {
+  /** Only neutral launches may simulate beyond the next visible sample. */
+  readonly automatic?: boolean;
   readonly frame: DropFrame;
   advance(tick: number): DropResult | undefined;
 }
@@ -303,7 +309,8 @@ export function createPlayback(
       if (speed === 0 || isRiding()) return;
       playhead += step;
       // The next integer sample brackets the visual interpolation point.
-      advance(Math.ceil(playhead));
+      const needed = Math.ceil(playhead);
+      advance(live?.automatic ? Math.max(needed, result.ticks + AUTO_BATCH) : needed);
       const interrupted = emitUntil(Math.floor(playhead));
       // A ride can stop the playhead mid-frame. Never light a later bounce early or on Skip.
       while (nextRebound < rebounds.length && rebounds[nextRebound]!.tick <= playhead) {

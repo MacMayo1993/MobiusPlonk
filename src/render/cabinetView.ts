@@ -1,3 +1,4 @@
+import type { Quality } from './adaptiveQuality.ts';
 import { rotatedBins } from '../core/index.ts';
 import { SCORE_INKS } from './scoreTrace.ts';
 import { crystalCharge } from './pegFinish.ts';
@@ -91,6 +92,7 @@ import {
 } from './textures.ts';
 
 export interface CabinetView {
+  setQuality(quality: Quality): void;
   readonly root: THREE.Group;
   /** Level-specific case hardware, light and engraving. Level 1 restores the base finish. */
   setFinish(level: number): void;
@@ -365,7 +367,21 @@ export function createCabinetView(
   );
   glass.position.z = -GLASS / 2;
   glass.renderOrder = 5;
-  root.add(glass);
+  // Keep the thin tint in the scene for shader warm-up. It still clears on
+  // crossings, but does not need a second full render behind the glass.
+  const lightGlass = new THREE.Mesh(
+    glass.geometry,
+    new THREE.MeshBasicMaterial({
+      color: 0x526981,
+      transparent: true,
+      opacity: 0.18,
+      depthWrite: false,
+    }),
+  );
+  lightGlass.position.copy(glass.position);
+  lightGlass.renderOrder = glass.renderOrder;
+  lightGlass.visible = false;
+  root.add(glass, lightGlass);
 
   // Real-time directional shadow receiver sitting flush on the smoked glass slab: transmissive
   // materials skip shadow maps in three.js, so this plane lets chips, rocking pins and the bezel
@@ -952,6 +968,11 @@ export function createCabinetView(
     gateRings,
     pegIcons.mesh,
   ];
+  // The socket posts already cast a moving silhouette. Keep those, the case,
+  // contact shading and the chips, dropping only the detailed cap shadows.
+  const ornateCasters = pegFaces.filter(
+    (mesh) => mesh.castShadow && mesh !== posts && mesh !== grommets,
+  );
   root.add(shadows, ...pegFaces, halos, flares.root, pegMarks.root, sealRings.root, pairThreads);
 
   const badges = new Map<number, CSS2DObject>();
@@ -1877,6 +1898,11 @@ export function createCabinetView(
 
   return {
     root,
+    setQuality(quality) {
+      for (const mesh of ornateCasters) mesh.castShadow = quality === 'full';
+      glass.visible = quality !== 'light';
+      lightGlass.visible = !glass.visible;
+    },
     setFinish,
     setPhonePegFaces(enabled) {
       const next = enabled ? 1.38 : 1;
@@ -2480,6 +2506,7 @@ export function createCabinetView(
       cavityShadow.material.opacity = 1 - 0.7 * flip;
       backGlowMaterial.color.copy(DAYLIGHT).lerp(lastExit, flip);
       backGlowMaterial.opacity = reveal * 0.1;
+      lightGlass.material.opacity = 0.28 - 0.22 * reveal;
       glassMaterial.emissive.setHex(0x000000);
       glassMaterial.transmission = GLASS_MILK + (0.96 - GLASS_MILK) * reveal;
       glassMaterial.roughness = GLASS_ROUGH * (1 - 0.92 * reveal) + 0.03 * reveal;

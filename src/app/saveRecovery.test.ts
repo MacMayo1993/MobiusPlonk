@@ -135,6 +135,22 @@ describe('saved cabinet recovery', () => {
     expect(createController(bank).resume()).toEqual(expected);
   });
 
+  it('recovers an automatic stop between batches and rejects the old writer', () => {
+    const bank = createMintController(() => 17);
+    const first = createController(bank);
+    const run = first.start(5);
+    const flight = first.beginTilt(675);
+    if (typeof flight === 'string') throw Error(flight);
+    expect(flight.advance(64, 0)).toBeUndefined();
+    expect(decodeTilt(data.get(runKey)!)).toEqual({ at: 675, intervals: [] });
+    const expected = step(run, { type: 'launch', at: 675 }).state;
+    const next = createController(bank);
+    expect(next.resume()).toEqual(expected);
+    expect(flight.advance(Infinity, 0)?.rejected).toMatch(/another tab/);
+    expect(next.resume()).toEqual(expected);
+    expect(decodeTilt(data.get(runKey)!)).toBeUndefined();
+  });
+
   it('rejects malformed, overlapping and unbounded steering journals', () => {
     for (const intervals of [
       [[1, 1, 120]],
