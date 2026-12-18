@@ -200,6 +200,7 @@ import '../ui/critLaunch.css';
 import '../ui/insights.css';
 import '../ui/tactile.css';
 import '../ui/cardPlate.css';
+import { fitShopPage } from '../ui/shopLayout.ts';
 import { relicShopFace, mountWorkshop } from '../ui/workshop.ts';
 import { savantProfile } from '../ui/savantProfile.ts';
 import { hasSavantProfile } from '../ui/workshopArt.ts';
@@ -612,12 +613,18 @@ function main(): void {
     frame.len(cabinet.railRight - cabinet.railLeft),
     frame.worldHeight,
     CASE_FRONT,
+    fitShopPage,
   );
   let guideWidth = 0;
   let guideHeight = 0;
   const profiling = new URLSearchParams(window.location.search).has('perf');
   const stage = createStage(document.getElementById('stage')!, {
-    measurePlay: () => !profiling && mode !== 'menu' && !tutDemo && !modals.isOpen(),
+    measurePlay: () => !profiling && mode !== 'menu' && !tutDemo,
+    cover() {
+      if (tutDemo?.scene && !tutDemo.paused) return null;
+      if (!paused && (playing === 'run' || playing === 'guide')) return null;
+      return modals.current() ?? (mode === 'game' ? shopPage : null);
+    },
     setQuality(quality) {
       view.setQuality(quality);
       hopper.setLightGlass(quality === 'light');
@@ -1682,6 +1689,7 @@ function main(): void {
     const shopOpen = betweenRounds && !seeingBoard;
     workshop.panel.hidden = !shopOpen;
     shopPage = shopOpen ? workshop.panel : null;
+    if (shopOpen) stage.invalidate();
     const placingPart =
       mode === 'game' && shown?.phase === 'placing' && shown.workshop?.pending?.source !== 'stamp';
     boardZoom.show(
@@ -4493,7 +4501,11 @@ function main(): void {
   }
 
   // Frame loop
-  stage.onFrame((dt) => {
+  stage.onFrame((dt, drawing) => {
+    if (!drawing && mode !== 'mint') {
+      if (!paused) deposits.update(dt);
+      return;
+    }
     if (tutDemo) {
       motes.update(dt);
       const { player, scene, amount } = tutDemo;

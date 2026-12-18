@@ -322,6 +322,8 @@ export interface DiscsView {
   /** Hide a live disc while something else stands in for it (the band ride). */
   setHidden(id: number, hidden: boolean): void;
   /** Visible airborne chips and their outer rim radius in world units. */
+  /** A crowded Contract flight shares a single high-detail trail. */
+  isCrowded(): boolean;
   forEachFlying(visit: (chip: THREE.Object3D, radius: number) => void): void;
   /** World position of a live disc, if it is on the board. */
   positionOf(id: number): THREE.Vector3 | null;
@@ -568,6 +570,8 @@ export function createDiscsView(
   }
   const hiddenBeforeSpawn = new Set<number>();
   let scoreOrder = 0;
+  let crowded = false;
+  let leader: Entry | undefined;
   const tags = new Map<
     number,
     {
@@ -576,6 +580,7 @@ export function createDiscsView(
       calculation: HTMLElement;
       base: HTMLSpanElement;
       factor: HTMLSpanElement;
+      points: number;
       tier: number;
       heat: number;
       fusion: number;
@@ -584,6 +589,8 @@ export function createDiscsView(
     }
   >();
   function clearScores(): void {
+    crowded = false;
+    leader = undefined;
     winner = undefined;
     crown.visible = false;
     for (const tag of tags.values()) tag.object.removeFromParent();
@@ -612,6 +619,7 @@ export function createDiscsView(
         calculation,
         base,
         factor,
+        points: 0,
         tier: 0,
         heat: 0,
         fusion: 0,
@@ -622,6 +630,7 @@ export function createDiscsView(
     }
     if (tally !== DISC_START) tag.object.box.priority = ++scoreOrder;
     const value = settle(tally).raw;
+    tag.points = value;
     const points = scoreFigure(value) + ' pts';
     if (tag.number.textContent !== points) tag.number.textContent = points;
     const tier = lightTier(value);
@@ -680,6 +689,11 @@ export function createDiscsView(
     depthWrite: false,
     side: THREE.DoubleSide,
   });
+  // Compile both sides with the actual four-component vertex colours. Reuse
+  // this buffer on the first flight instead of keeping a spare trail alive.
+  let firstTrail: Trail | undefined = createTrail(trailMaterial);
+  firstTrail.mesh.visible = false;
+  root.add(firstTrail.mesh);
   const haloGeometry = new THREE.PlaneGeometry(1, 1);
   const haloTexture = glowTexture();
 
@@ -745,6 +759,9 @@ export function createDiscsView(
           placed.push({ x: p.x, y: p.y, z });
         }
       }
+      let airborne = 0;
+      let best = -Infinity;
+      leader = undefined;
       for (const disc of discs) {
         seen.add(disc.id);
         const resting = disc.resting === true;
@@ -768,7 +785,7 @@ export function createDiscsView(
           entry = {
             object,
             finish: disc.finish,
-            trail: createTrail(trailMaterial),
+            trail: firstTrail ?? createTrail(trailMaterial),
             halo,
             turns: disc.face,
             face: disc.face,
@@ -782,6 +799,7 @@ export function createDiscsView(
             last: new THREE.Vector3(),
           };
           pool.set(disc.id, entry);
+          firstTrail = undefined;
           root.add(object, entry.trail.mesh, halo);
           sizeEntry(entry);
         }
@@ -830,11 +848,22 @@ export function createDiscsView(
         entry.object.position.copy(next);
         entry.object.rotation.z = entry.spin;
         entry.object.visible = !entry.hidden;
+        if (!resting && !entry.hidden && tags.size) {
+          airborne++;
+          const points = tags.get(disc.id)?.points ?? 0;
+          if (points > best) {
+            best = points;
+            leader = entry;
+          }
+        }
         // The key light falls from upper left. Only the banked glow stays centred.
         const offset = entry.banked ? 0 : radius * chipScale * 0.22;
         entry.halo.position.set(next.x + offset, next.y - offset * 1.4, surface + 0.004);
         entry.halo.visible = !entry.hidden;
       }
+      // Enter at four, return to full detail at two. This avoids flicker when
+      // a chip repeatedly crosses the seam. Untagged Mint flights stay independent.
+      crowded = airborne >= (crowded ? 3 : 4);
       for (const [id, entry] of pool) {
         if (!entry.live || seen.has(id)) continue;
         entry.live = false;
@@ -860,6 +889,7 @@ export function createDiscsView(
         entry.object.rotation.y = entry.turns * Math.PI;
       }
     },
+    isCrowded: () => crowded,
     forEachFlying(visit) {
       const outerRadius = radius * chipScale * (STEEL_RADIUS + STEEL_TUBE);
       for (const entry of pool.values()) {
@@ -901,7 +931,7 @@ export function createDiscsView(
     },
     update(dt, pull = 0) {
       // Keep the existing two physical lights. Higher-value chips get priority
-      // and a tie keeps launch order. All other chips still reflect in the glass.
+      // and a tie keeps launch order. All chips retain their coloured rims.
       let first: Entry | undefined, second: Entry | undefined;
       let bright = -1,
         next = -1;
@@ -960,6 +990,7 @@ export function createDiscsView(
         else entry.halo.material.color.copy(SHADOW);
         entry.halo.material.opacity = entry.banked ? 0.85 : 0.52;
         const tint = chipTrailColour(entry.face, entry.finish);
+        const detail = !crowded || entry === leader;
         if (!entry.resting && !entry.hidden) {
           const power = tag?.tier ?? 0;
           if (power > bright) {
@@ -972,7 +1003,7 @@ export function createDiscsView(
             next = power;
           }
           if (tag) {
-            lens?.addPower(entry.object.position, radius * chipScale, tag.tier);
+            if (detail) lens?.addPower(entry.object.position, radius * chipScale, tag.tier);
             light.add(entry.object, radius * chipScale, tint, tag.tier, tag.fusion, tag.heat);
             tag.fusion = Math.max(0, tag.fusion - dt / 0.4);
           }
@@ -989,7 +1020,7 @@ export function createDiscsView(
         const r = radius * chipScale;
         const tier = tag?.tier ?? 0;
         // Deposit a fleck on the previous sample, never across a rail cut.
-        if (particles && prefs.flashes && tag && tier >= 2 && head && distance > 0.0001) {
+        if (detail && particles && prefs.flashes && tag && tier >= 2 && head && distance > 0.0001) {
           tag.sparkWait -= dt;
           if (tag.sparkWait <= 0) {
             tag.sparkWait = 0.05;
@@ -1003,10 +1034,10 @@ export function createDiscsView(
             });
           }
         }
-        const charged = tier >= 3;
-        const helix = tier >= 5 && !entry.braided;
+        const charged = detail && tier >= 3;
+        const helix = detail && tier >= 5 && !entry.braided;
         const reach = Math.min(
-          (helix ? 7 : charged ? 4 : 3) * r,
+          (!detail ? 1.8 : helix ? 7 : charged ? 4 : 3) * r,
           (distance * (helix ? 0.27 : charged ? 0.13 : 0.09)) / Math.max(dt, 0.001),
         );
         if (!head || distance > 0.0001) {
@@ -1023,10 +1054,12 @@ export function createDiscsView(
           // Standing still: let the tail catch up.
           points.pop();
         }
-        entry.trail.colour.setHex(tint).multiplyScalar(charged ? 2.2 : 1 + 0.16 * tier);
+        entry.trail.colour
+          .setHex(tint)
+          .multiplyScalar(!detail ? 1 : charged ? 2.2 : 1 + 0.16 * tier);
         drawTrail(
           entry.trail,
-          r * (entry.braided ? 0.92 : charged ? 0.84 : 0.68),
+          r * (entry.braided ? 0.92 : !detail ? 0.52 : charged ? 0.84 : 0.68),
           Math.max(0.0001, reach),
           entry.braided ? entry.braidPhase : undefined,
           pull,
@@ -1035,7 +1068,7 @@ export function createDiscsView(
         );
       }
 
-      light.flush();
+      light.flush(!crowded);
 
       // Track up to two airborne chips with subtle physical point lights so nearby pins and glass
       // physically reflect the chip's position and polarity.

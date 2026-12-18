@@ -107,6 +107,26 @@ interface SlowWindow {
 const other = (side: Side): Side => (side === 'left' ? 'right' : 'left');
 const flip = (face: Face): Face => (face === 0 ? 1 : 0);
 
+/** Share decorative sparks across chips, even at 4× playback. A rapid chain
+ * can still report every score and peg interaction while the spray recovers. */
+export function createStrikeBudget() {
+  let available = 3;
+  return {
+    reset() {
+      available = 3;
+    },
+    update(dt: number) {
+      available = Math.min(3, available + dt / 0.08);
+    },
+    take(crowded: boolean) {
+      if (crowded) available = Math.min(1, available);
+      if (available < 1) return false;
+      available--;
+      return true;
+    },
+  };
+}
+
 export function createDirector(options: DirectorOptions): Director {
   const { cabinet, frame, view, discs, band, particles, popups, rig, flash, prefs } = options;
   const pegs = buildPegs(cabinet);
@@ -115,6 +135,7 @@ export function createDirector(options: DirectorOptions): Director {
   const windows: SlowWindow[] = [];
   let bandRides = 0;
   const trace = createScoreTrace();
+  const strikes = createStrikeBudget();
   const reactions = createReactions(prefs, discs.positionOf);
   particles.root.add(reactions.mesh);
   const repairInk = 0x55dec3;
@@ -346,21 +367,23 @@ export function createDirector(options: DirectorOptions): Director {
     part: PartId,
     colour: number,
     depth: number,
+    crowded: boolean,
   ): void => {
     const chain = Math.min(Math.max(1, depth), SPECIAL.chainCap) - 1;
-    if (!prefs.reducedMotion) {
+    if (!prefs.reducedMotion && prefs.flashes && strikes.take(crowded)) {
       const at = contactPoint(pegId, discId);
       particles.burst({
         at,
         colour,
-        count: 8 + chain * 2,
+        count: crowded ? 4 : 8 + chain * 2,
         speed: 1.35,
         life: 0.35,
         size: 0.085,
         gravity: 2,
         brightness: 1,
       });
-      particles.burst({ at, colour: 0xfff3ca, count: 4, speed: 0.92, life: 0.24, size: 0.07 });
+      if (!crowded)
+        particles.burst({ at, colour: 0xfff3ca, count: 4, speed: 0.92, life: 0.24, size: 0.07 });
     }
     const label = depth >= 2 ? `${PARTS[part].name} · ${depth}-peg combo` : PARTS[part].name;
     popups.word(view.pegPosition(pegId).clone(), label, 'popup-part', hex(colour));
@@ -510,11 +533,24 @@ export function createDirector(options: DirectorOptions): Director {
         if (signal === 'drain') hitColour = 0xe54840;
         if (signal === 'refund') hitColour = 0x55dec3;
         if (calm && coinColour !== undefined) hitColour = coinColour;
-        const bright = !!stamp || (!!special && !calm && signal !== 'tap');
+        const crowded = !calm && discs.isCrowded();
+        // Keep full cues for hazards, recovery, special payouts and linked pegs.
+        const soften =
+          crowded &&
+          !stamp &&
+          !event.hazard &&
+          !event.quotientLinks &&
+          !event.reversed &&
+          !event.guarded &&
+          !event.compounded &&
+          !event.novaBursts &&
+          !event.echoed;
+        const bright = !!stamp || (!!special && !calm && !soften && signal !== 'tap');
         view.glowFilament(event.pegId, hitColour, bright ? 1 : 0.55, bright);
         let strength = part ? 1.35 : 0.8;
         if (special && signal !== 'tap') strength = 1.65 + 0.12 * Math.min(depth, SPECIAL.chainCap);
         if (stamp) strength = 1.6;
+        if (soften) strength = Math.min(strength, 1.05);
         if (calm) strength = part ? 0.85 : 0.55;
         if (event.quotientLinks) showQuotient(event.quotientLinks);
         view.flashPeg(event.pegId, strength, hitColour, rim, signal);
@@ -522,6 +558,7 @@ export function createDirector(options: DirectorOptions): Director {
         const gain = multiplierInk(event);
         if (event.reversed) reactions.send('reverse', at, repairInk);
         else if (
+          !soften &&
           gain !== undefined &&
           !event.guarded &&
           !event.quotientLinks &&
@@ -546,7 +583,7 @@ export function createDirector(options: DirectorOptions): Director {
           }
         }
         if (special && signal !== 'tap')
-          specialStrike(event.pegId, event.discId, special, hitColour, depth);
+          specialStrike(event.pegId, event.discId, special, hitColour, depth, crowded);
         else if (stamp && !event.passed)
           sparks(contactPoint(event.pegId, event.discId), hitColour, 6, 1.0);
         break;
@@ -1070,6 +1107,7 @@ export function createDirector(options: DirectorOptions): Director {
     },
     startDrop() {
       diving = false;
+      strikes.reset();
       reactions.clear();
       discs.clearScores();
       options.seam.clear();
@@ -1089,6 +1127,7 @@ export function createDirector(options: DirectorOptions): Director {
     },
     reset() {
       diving = false;
+      strikes.reset();
       reactions.clear();
       options.vitrine.clearMiroWeb();
       options.vitrine.clearPulses();
@@ -1110,6 +1149,7 @@ export function createDirector(options: DirectorOptions): Director {
       rig.lean(0, 0, 1);
     },
     update(dt) {
+      strikes.update(dt);
       reactions.update(dt);
       for (let i = windows.length - 1; i >= 0; i--) {
         windows[i]!.remaining -= dt;

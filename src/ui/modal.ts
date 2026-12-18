@@ -24,6 +24,7 @@ export interface ModalHost {
   open(options: ModalOptions): Modal;
   /** True while any dialog is open. */
   isOpen(): boolean;
+  current(): HTMLElement | null;
   closeAll(): void;
 }
 
@@ -165,6 +166,7 @@ export function createModalHost(root: HTMLElement): ModalHost {
       return modal;
     },
     isOpen: () => stack.length > 0,
+    current: () => stack.at(-1)?.modal.element ?? null,
     closeAll() {
       while (stack.length > 0) close(stack[stack.length - 1]!.modal);
     },

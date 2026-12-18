@@ -335,3 +335,37 @@ it('lends the two point lights to the strongest airborne chips, clearing reflect
   view.clearScores();
   expect(pool.visible).toBe(false);
 });
+
+it('keeps all score tabs and only the leading helix until crowded play subsides', () => {
+  const drop = simulateDrop({ cabinet: STARTER_CABINET, seed: 1, x: 405, placements: new Map() });
+  const { view } = scoreReplay(drop, 0, false);
+  const hit = drop.ledger.find((e) => e.kind === 'contact')!;
+  const states = [1, 2, 4, 3].map((n, id) => {
+    view.scoreEvent({ ...hit, discId: id, after: { chips: n * 100_000_000, multMilli: 1000 } });
+    return { id, x: 140 + id * 85, y: 100, face: 0 as const };
+  });
+  const reflections = view.root.getObjectByName('Enamel reflected in glass') as THREE.InstancedMesh;
+  const move = (count: number, y: number) => {
+    view.sync(states.slice(0, count).map((s) => ({ ...s, y })));
+    view.update(1 / 60);
+    return view.root.children
+      .filter(
+        (o): o is THREE.Mesh => o instanceof THREE.Mesh && o.visible && o.name === 'PLONK trail',
+      )
+      .map((o) => o.geometry.drawRange.start > 0);
+  };
+  move(4, 100);
+  expect(move(4, 112)).toEqual([false, false, true, false]);
+  expect(view.root.children.filter((o) => o instanceof CSS2DObject && o.visible)).toHaveLength(4);
+  expect(reflections.visible).toBe(false);
+  view.scoreEvent({ ...hit, discId: 1, after: { chips: 500_000_000, multMilli: 1000 } });
+  expect(move(3, 124)).toEqual([false, true, false]);
+  expect(move(2, 136)).toEqual([true, true]);
+  expect(reflections.count).toBe(2);
+  expect(move(3, 148)).toEqual([true, true, true]);
+  move(4, 160);
+  expect(view.isCrowded()).toBe(true);
+  view.clearScores();
+  move(4, 172);
+  expect(view.isCrowded()).toBe(false);
+});
