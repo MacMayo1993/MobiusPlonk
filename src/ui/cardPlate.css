@@ -16,6 +16,7 @@
 /* ---- Rarity metals --------------------------------------------------------------------------- */
 .card.is-plate,
 .vitrine-frame,
+.leaf-frame,
 .pack-card {
   --m-hi: #fbf1d4;
   --m-mid: #b99d68;
@@ -29,77 +30,95 @@
   --enamel: #334659;
   --highlight: #fff3be;
 }
-:is(.card.is-plate, .vitrine-frame).rarity-uncommon,
+:is(.card.is-plate, .vitrine-frame, .leaf-frame).rarity-uncommon,
 .pack-card.is-uncommon {
   --m-hi: #e9fff2;
   --m-mid: #6db48e;
   --m-lo: #22573d;
   --m-ink: #0f2c1f;
-  --aura: rgb(52 168 103 / 0.38);
-  --aura-r: 7px;
-  --frame-w: 2.5px;
+  --aura: rgb(52 168 103 / 0.3);
+  --aura-r: 6px;
+  --frame-w: 3px;
   --burst: repeating-radial-gradient(
     circle at 50% 112%,
-    transparent 0 9px,
-    rgb(36 116 74 / 0.11) 9px 10px
+    transparent 0 8.4px,
+    rgb(36 116 74 / 0.15) 9.2px,
+    transparent 10px
   );
   --enamel: #12544b;
   --highlight: #effff5;
 }
-:is(.card.is-plate, .vitrine-frame).rarity-rare,
+:is(.card.is-plate, .vitrine-frame, .leaf-frame).rarity-rare,
 .pack-card.is-rare {
   --m-hi: #ffffff;
   --m-mid: #a9c6e6;
   --m-lo: #2b5f96;
   --m-ink: #11304f;
-  --aura: rgb(70 150 235 / 0.5);
-  --aura-r: 10px;
-  --frame-w: 3px;
+  --aura: rgb(70 150 235 / 0.42);
+  --aura-r: 9px;
+  --frame-w: 3.5px;
   --holo-o: 0.2;
   --holo-bands: #bfe6ff 0%, #ffffff 7%, #9fd2ff 14%, #d9f2ff 21%, #a8c4ff 28%, #bfe6ff 35%;
   --burst: repeating-conic-gradient(
     from -90deg at 50% 66%,
-    rgb(52 120 205 / 0.15) 0deg 5deg,
-    transparent 5deg 15deg
+    rgb(52 120 205 / 0.2) 0deg,
+    rgb(52 120 205 / 0) 1.3deg 4.7deg,
+    rgb(52 120 205 / 0.2) 6deg
   );
   --enamel: #154b80;
   --highlight: #f2f9ff;
 }
-:is(.card.is-plate, .vitrine-frame).rarity-epic,
+:is(.card.is-plate, .vitrine-frame, .leaf-frame).rarity-epic,
 .pack-card.is-epic {
   --m-hi: #fff0ff;
   --m-mid: #bb92ea;
   --m-lo: #5b2f8c;
   --m-ink: #2c1247;
-  --aura: rgb(170 110 240 / 0.6);
-  --aura-r: 13px;
-  --frame-w: 3px;
+  --aura: rgb(170 110 240 / 0.5);
+  --aura-r: 12px;
+  --frame-w: 3.5px;
   --holo-o: 0.32;
   --holo-bands: #ffb3d1 0%, #ffe7a3 7%, #b6ffd6 14%, #a9e4ff 21%, #d4b5ff 28%, #ffb3d1 35%;
-  --burst: repeating-conic-gradient(
-    from -90deg at 50% 66%,
-    rgb(150 90 225 / 0.17) 0deg 5deg,
-    transparent 5deg 12deg
-  );
+  --burst:
+    repeating-conic-gradient(
+      from -90deg at 50% 66%,
+      rgb(150 90 225 / 0.2) 0deg,
+      rgb(150 90 225 / 0) 1.1deg 2.9deg,
+      rgb(150 90 225 / 0.2) 4deg
+    ),
+    repeating-conic-gradient(
+      from -90deg at 50% 66%,
+      rgb(150 90 225 / 0.1) 0deg,
+      rgb(150 90 225 / 0) 4deg 8deg,
+      rgb(150 90 225 / 0.1) 12deg
+    );
   --enamel: #563278;
   --highlight: #fff2ff;
 }
-:is(.card.is-plate, .vitrine-frame).rarity-legendary,
+:is(.card.is-plate, .vitrine-frame, .leaf-frame).rarity-legendary,
 .pack-card.is-legendary {
   --m-hi: #fffbe0;
   --m-mid: #f0c255;
   --m-lo: #9a6512;
   --m-ink: #4a2e05;
-  --aura: rgb(255 200 70 / 0.78);
-  --aura-r: 16px;
-  --frame-w: 3.5px;
+  --aura: rgb(255 200 70 / 0.7);
+  --aura-r: 15px;
+  --frame-w: 4px;
   --holo-o: 0.3;
   --holo-bands: #ffe08a 0%, #fff7da 7%, #ffc4dd 14%, #c6f0ff 21%, #ffe08a 28%, #ffd06a 35%;
-  --burst: repeating-conic-gradient(
-    from -90deg at 50% 66%,
-    rgb(224 160 40 / 0.28) 0deg 6deg,
-    transparent 6deg 12deg
-  );
+  --burst:
+    repeating-conic-gradient(
+      from -90deg at 50% 66%,
+      rgb(214 150 30 / 0.26) 0deg,
+      rgb(214 150 30 / 0) 1deg 2deg,
+      rgb(214 150 30 / 0.26) 3deg
+    ),
+    repeating-conic-gradient(
+      from -90deg at 50% 66%,
+      rgb(236 176 52 / 0.18) 0deg,
+      rgb(236 176 52 / 0) 3.5deg 8.5deg,
+      rgb(236 176 52 / 0.18) 12deg
+    );
   --enamel: #7a3e12;
   --highlight: #fffbe0;
 }
@@ -118,6 +137,8 @@
     var(--m-lo) 88%,
     var(--m-mid) 100%
   );
+  /* Glitter: flecks and a few four-point glints, scattered without a grid. */
+  --plate-flecks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='7' cy='9' r='.7'/%3E%3Ccircle cx='23' cy='4' r='.45' fill-opacity='.7'/%3E%3Ccircle cx='41' cy='13' r='.8'/%3E%3Ccircle cx='57' cy='6' r='.4' fill-opacity='.8'/%3E%3Ccircle cx='15' cy='27' r='.55' fill-opacity='.75'/%3E%3Ccircle cx='33' cy='31' r='.7'/%3E%3Ccircle cx='51' cy='24' r='.45' fill-opacity='.65'/%3E%3Ccircle cx='4' cy='45' r='.6'/%3E%3Ccircle cx='26' cy='49' r='.4' fill-opacity='.7'/%3E%3Ccircle cx='45' cy='42' r='.6' fill-opacity='.85'/%3E%3Ccircle cx='60' cy='55' r='.7'/%3E%3Ccircle cx='12' cy='60' r='.45' fill-opacity='.7'/%3E%3Ccircle cx='37' cy='58' r='.5' fill='%23fff3d0'/%3E%3Ccircle cx='19' cy='15' r='.35' fill='%23fff3d0'/%3E%3Ccircle cx='54' cy='35' r='.4' fill='%23fff3d0'/%3E%3C/g%3E%3Cg stroke='%23fff' stroke-width='.4' stroke-linecap='round'%3E%3Cpath d='M41 10v6M38 13h6'/%3E%3Cpath d='M60 52.5v5M57.5 55h5' stroke-opacity='.8'/%3E%3Cpath d='M33 29v4M31 31h4' stroke-opacity='.7'/%3E%3C/g%3E%3C/svg%3E");
   /* Byrne's construction, printed faintly behind the figure: a circle and its triangle. */
   --plate-watermark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='none' stroke='%231f1b17' stroke-width='.8'%3E%3Ccircle cx='50' cy='52' r='38' stroke-opacity='.07'/%3E%3Cpath d='M50 14 83 71H17Z' stroke-opacity='.06'/%3E%3Cpath d='M12 52h76M50 14v76' stroke-opacity='.04' stroke-dasharray='2 3'/%3E%3C/g%3E%3C/svg%3E");
 }
@@ -136,28 +157,42 @@
 }
 
 /* ---- Shoppe, pack reveal and detail sheet: a printed card in a struck frame ------------------- */
+/* Lit from the upper left, like the page. The frame is a moulding with four faces: bright along
+   the top, dark along the bottom. The card stock sits a hair below it, so the frame's lip shades
+   the stock's top and left edges and its inner wall catches the light along the bottom and right.
+   The plate itself has a thickness (its lower edge) and two shadows: contact and ambient. */
 :where(:not(.vitrine-frame)) > .card.is-plate > .card-front.card-front {
   isolation: isolate;
   border: var(--frame-w) solid transparent !important;
   border-radius: 7px;
   background:
-    var(--card-sheen) padding-box,
+    radial-gradient(ellipse 130% 85% at 14% -6%, rgb(255 254 247 / 0.55), transparent 60%)
+      padding-box,
+    radial-gradient(ellipse 94% 86% at 50% 46%, transparent 62%, rgb(112 80 40 / 0.13)) padding-box,
     var(--plate-watermark) 50% 64% / 96% auto no-repeat padding-box,
     var(--card-grain-light) 0 0 / 120px 120px padding-box,
     linear-gradient(var(--byrne-paper), var(--byrne-paper)) padding-box,
+    linear-gradient(rgb(255 255 255 / 0.66), rgb(255 255 255 / 0.12)) top / 100% var(--frame-w)
+      no-repeat border-box,
+    linear-gradient(90deg, rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.04)) left / var(--frame-w)
+      100% no-repeat border-box,
+    linear-gradient(270deg, rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.04)) right / var(--frame-w) 100%
+      no-repeat border-box,
+    linear-gradient(0deg, rgb(0 0 0 / 0.36), rgb(0 0 0 / 0.06)) bottom / 100% var(--frame-w)
+      no-repeat border-box,
+    var(--card-grain-light) 0 0 / 48px 48px border-box,
     var(--plate-metal) border-box !important;
   box-shadow:
-    inset 0 0 0 1px rgb(255 252 240 / 0.75),
+    inset 1px 1px 1.5px rgb(64 42 18 / 0.34),
+    inset -1px -1px 0 rgb(255 253 246 / 0.72),
     inset 0 0 0 2px var(--byrne-paper),
     inset 0 0 0 3px var(--type-fill, var(--byrne-black)),
-    inset 0 0 0 4px rgb(255 252 240 / 0.55),
-    0 0 0 1px var(--m-ink),
-    0 2px 0 rgb(31 27 23 / 0.42),
-    0 6px 12px -3px rgb(31 27 23 / 0.32),
+    inset 0 0 0 4px rgb(255 252 240 / 0.5),
+    0 0 0 0.5px var(--m-ink),
+    0 1px 0 0.5px color-mix(in srgb, var(--m-lo) 62%, #000),
+    0 1.5px 2px rgb(28 18 8 / 0.42),
+    0 7px 12px -4px rgb(28 18 8 / 0.32),
     0 0 var(--aura-r) var(--aura) !important;
-}
-.card.is-plate.rarity-common > .card-front.card-front {
-  border-width: 1.5px !important;
 }
 
 /* Name ribbon: the type colour, notched at both ends, with gilt edges from Rare up. */
@@ -169,12 +204,28 @@
   border-radius: 0;
   clip-path: polygon(0 0, 100% 0, 94.5% 50%, 100% 100%, 0 100%, 5.5% 50%);
   background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0) 46%, rgb(0 0 0 / 0.22)),
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.3),
+      rgb(0 0 0 / 0.07) 7%,
+      transparent 14% 86%,
+      rgb(0 0 0 / 0.07) 93%,
+      rgb(0 0 0 / 0.3)
+    ),
+    linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.42),
+      rgb(255 255 255 / 0.1) 30%,
+      transparent 50%,
+      rgb(0 0 0 / 0.08) 76%,
+      rgb(0 0 0 / 0.26)
+    ),
+    repeating-linear-gradient(115deg, rgb(255 255 255 / 0.06) 0 0.6px, transparent 0.6px 2.4px),
     var(--card-grain) 0 0 / 120px 120px,
     var(--type-fill, var(--byrne-paper)) !important;
   box-shadow:
-    inset 0 1.5px 0 var(--ribbon-hi, rgb(255 255 255 / 0.38)),
-    inset 0 -1.5px 0 var(--ribbon-lo, rgb(0 0 0 / 0.3)) !important;
+    inset 0 1px 0 var(--ribbon-hi, rgb(255 255 255 / 0.42)),
+    inset 0 -1px 0 var(--ribbon-lo, rgb(0 0 0 / 0.32)) !important;
   text-shadow:
     0 -1px 0 rgb(0 0 0 / 0.24),
     0 1px 0 rgb(255 255 255 / 0.2) !important;
@@ -187,26 +238,36 @@
 .card.is-plate.rarity-legendary:not(.card-savant) .card-name.card-name {
   color: #1f1406 !important;
   background:
-    linear-gradient(180deg, #fff6cf 0%, #f0c255 48%, #b98019 100%),
+    linear-gradient(
+      90deg,
+      rgb(80 44 0 / 0.3),
+      rgb(80 44 0 / 0.06) 7%,
+      transparent 14% 86%,
+      rgb(80 44 0 / 0.06) 93%,
+      rgb(80 44 0 / 0.3)
+    ),
+    linear-gradient(180deg, #fff6cf 0%, #f6d277 26%, #e2ac3c 54%, #b98019 100%),
     var(--card-grain) 0 0 / 120px 120px !important;
 }
 
 /* The arch: a gilt fillet, a keystone at the crown, and the rarity's rays behind the figure. */
 :where(:not(.vitrine-frame)) > .card.is-plate .item-stage.item-stage {
-  border: 1px solid var(--m-lo) !important;
+  border: 1px solid color-mix(in srgb, var(--m-lo) 78%, var(--m-ink)) !important;
   background:
-    radial-gradient(ellipse 60% 46% at 50% 47%, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0) 72%),
+    radial-gradient(ellipse 58% 44% at 50% 47%, rgb(255 255 255 / 0.92), rgb(255 255 255 / 0) 72%),
     var(--burst),
-    radial-gradient(ellipse 120% 70% at 50% 104%, rgb(120 88 44 / 0.2), transparent 62%),
+    radial-gradient(ellipse 120% 70% at 50% 104%, rgb(120 88 44 / 0.22), transparent 62%),
     var(--card-grain-light) 0 0 / 120px 120px,
-    linear-gradient(180deg, #fbf6e8, #e9ddc1) !important;
+    linear-gradient(180deg, #f1e7cf, #fbf6e8 34%, #e9ddc1) !important;
   box-shadow:
-    inset 0 4px 9px rgb(46 33 16 / 0.24),
-    inset 0 -1px 0 rgb(255 253 244 / 0.9),
+    inset 1px 5px 8px rgb(46 30 12 / 0.3),
+    inset -1px -1.5px 0 rgb(255 253 244 / 0.92),
     inset 0 0 0 2px rgb(255 251 238 / 0.85),
     inset 0 0 0 3px var(--m-mid),
-    0 1px 0 rgb(255 252 240 / 0.8),
-    0 0 calc(var(--aura-r) * 0.7) var(--aura) !important;
+    inset 0 0 0 3.5px color-mix(in srgb, var(--m-lo) 60%, transparent),
+    0 1px 0 rgb(255 252 240 / 0.85),
+    0 -0.5px 0 rgb(70 48 22 / 0.22),
+    0 0 calc(var(--aura-r) * 0.6) var(--aura) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -223,11 +284,13 @@
   pointer-events: none;
   background: linear-gradient(135deg, var(--m-hi), var(--m-mid) 48%, var(--m-lo));
   box-shadow:
-    0 0 0 1px var(--m-ink),
-    inset 1px 1px 0 rgb(255 255 255 / 0.6);
+    0 0 0 0.75px var(--m-ink),
+    inset 1px 1px 0 rgb(255 255 255 / 0.65),
+    inset -1px -1px 0 rgb(0 0 0 / 0.22),
+    1px 1px 1.5px rgb(30 20 8 / 0.4);
 }
 :where(:not(.vitrine-frame)) > .card.is-plate:not(.has-edition) .item-art.item-art {
-  filter: drop-shadow(0 3px 2px rgb(40 26 10 / 0.34))
+  filter: drop-shadow(1px 2.5px 1.5px rgb(40 26 10 / 0.36))
     drop-shadow(0 0 calc(var(--aura-r) * 0.45) var(--aura));
 }
 
@@ -240,9 +303,8 @@
   border-radius: inherit;
   pointer-events: none;
   background:
-    radial-gradient(circle, rgb(255 255 255 / 0.95) 0 0.6px, transparent 1.3px) 0 0 / 11px 13px,
-    radial-gradient(circle, rgb(255 248 220 / 0.85) 0 0.5px, transparent 1.2px) 5px 7px / 17px 11px,
-    radial-gradient(circle, rgb(255 255 255 / 0.9) 0 0.7px, transparent 1.4px) 3px 2px / 23px 19px;
+    var(--plate-flecks) 0 0 / 64px 64px,
+    var(--plate-flecks) 27px 41px / 45px 45px;
   opacity: 0.35;
 }
 .card.is-plate:is(.rarity-epic, .rarity-legendary) .plate-glitter,
@@ -294,12 +356,23 @@
       color-mix(in srgb, var(--gem, var(--gem-common)) 78%, white) 0
     ) !important;
 }
+:where(:not(.vitrine-frame)) > .card.is-plate .card-rarity {
+  bottom: 5px;
+  left: 5px;
+  border-radius: 1px;
+  box-shadow:
+    0 0 0 0.75px var(--m-ink),
+    0 0 0 2px var(--m-mid),
+    0 0 0 2.5px var(--m-lo),
+    1px 1px 2px 2.5px rgb(31 22 12 / 0.3) !important;
+}
 .leaf-offer > .leaf-gem {
   font-size: clamp(10px, 3cqw, 15px);
   box-shadow:
-    0 0 0 1px var(--byrne-black),
-    0 0 0 2px rgb(255 252 240 / 0.8),
-    0 1px 2px 1.5px rgb(31 27 23 / 0.35);
+    0 0 0 0.75px var(--m-ink),
+    0 0 0 2px var(--m-mid),
+    0 0 0 2.5px var(--m-lo),
+    1px 1px 2px 2.5px rgb(31 22 12 / 0.32);
 }
 .leaf-offer:is(.rarity-rare, .rarity-epic, .rarity-legendary) > .leaf-gem::after {
   content: '';
@@ -379,6 +452,7 @@
   border-radius: 8cqw;
   background:
     radial-gradient(ellipse 90% 45% at 28% 0%, rgb(255 255 255 / 0.55), transparent 70%),
+    var(--card-grain-light) 0 0 / 48px 48px,
     var(--plate-metal);
   box-shadow:
     inset 0 1px 0 var(--m-hi),
@@ -478,13 +552,23 @@
     var(--card-sheen) padding-box,
     var(--card-grain-light) 0 0 / 120px 120px padding-box,
     linear-gradient(var(--byrne-paper), var(--byrne-paper)) padding-box,
+    linear-gradient(rgb(255 255 255 / 0.66), rgb(255 255 255 / 0.12)) top / 100% var(--frame-w)
+      no-repeat border-box,
+    linear-gradient(90deg, rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.04)) left / var(--frame-w)
+      100% no-repeat border-box,
+    linear-gradient(270deg, rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.04)) right / var(--frame-w) 100%
+      no-repeat border-box,
+    linear-gradient(0deg, rgb(0 0 0 / 0.36), rgb(0 0 0 / 0.06)) bottom / 100% var(--frame-w)
+      no-repeat border-box,
+    var(--card-grain-light) 0 0 / 48px 48px border-box,
     var(--plate-metal) border-box !important;
   box-shadow:
     inset 0 6px 0 var(--byrne-red),
     inset 0 7px 0 rgb(31 27 23 / 0.3),
     inset 0 0 0 1px rgb(255 252 240 / 0.7),
-    0 0 0 1px var(--m-ink),
-    0 3px 0 rgb(60 44 26 / 0.25),
+    0 0 0 0.5px var(--m-ink),
+    0 1px 0 0.5px color-mix(in srgb, var(--m-lo) 62%, #000),
+    0 1.5px 2px rgb(28 18 8 / 0.42),
     0 8px 16px -6px rgb(31 27 23 / 0.35),
     0 0 var(--aura-r) var(--aura);
 }

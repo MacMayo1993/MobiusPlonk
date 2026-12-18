@@ -37,7 +37,7 @@
   color: var(--ink);
   background: #e4ccb2 url('./aged-leaf.jpg') center / 100% 100%;
   font: 500 1rem/1.12 var(--display);
-  text-shadow: none;
+  text-shadow: 0 0.5px 0 rgb(255 250 236 / 0.5);
 }
 .shop-leaf::before {
   display: none;
@@ -131,10 +131,7 @@
 .leaf-odds {
   min-height: 28px;
   padding: 2px 8px;
-  border: 1px solid #917858;
-  border-radius: 2px;
   font: 600 clamp(12px, 3.7cqw, 18px)/1 var(--display);
-  background: #f6e8cf9c;
   color: #214e6c;
   cursor: pointer;
 }
@@ -161,7 +158,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-auto-rows: minmax(0, 1fr);
-  gap: 1cqw;
+  gap: 1.8cqw;
 }
 .leaf-offer {
   min-width: 0;
@@ -268,23 +265,99 @@
 .leaf-offer.is-sold {
   display: grid;
   place-content: center;
-  color: #706251;
-  background: transparent;
-  border: 1px dashed #a88c66;
+  border-radius: 7px;
+  color: rgb(112 92 66 / 0.72);
+  background: radial-gradient(
+    ellipse 90% 80% at 50% 45%,
+    rgb(120 88 48 / 0.03),
+    rgb(120 88 48 / 0.1)
+  );
+  box-shadow:
+    inset 1px 1.5px 2px rgb(70 48 22 / 0.3),
+    inset -1px -1px 0 rgb(255 251 238 / 0.6);
+  font: 600 clamp(11px, 3.6cqw, 17px) / 1 var(--display);
+  font-variant: small-caps;
+  letter-spacing: 0.14em;
+  text-shadow: 0 1px 0 rgb(255 251 238 / 0.7);
   cursor: default;
 }
 .leaf-button {
   min-width: 0;
   min-height: max(30px, 5.8cqh);
   padding: 0.5cqh 1.2cqw;
-  border: 1px solid #917858;
-  border-radius: 2px;
-  background: #f6e8cf9c;
   color: var(--ink);
   font: 500 clamp(11px, 3.25cqw, 18px)/1.05 var(--display);
 }
-.leaf-button {
+/* The Shoppe's buttons are pressed card stock: a printed inner rule, a lit top edge, a
+   thickness and a shadow. Pressed, they sink; disabled, they are blind-pressed (no ink, no lift).
+   The buy button is Byrne-blue bookcloth with a tooled gilt rule and gold-foil lettering. The
+   detail sheet uses the same two. */
+.shop-leaf,
+.leaf-dialog,
+.mint-shop-book {
+  --stock-face:
+    linear-gradient(
+      180deg,
+      rgb(255 253 246 / 0.6),
+      rgb(255 253 246 / 0) 46%,
+      rgb(110 80 40 / 0.08)
+    ),
+    var(--card-grain-light) 0 0 / 120px 120px, #f3e6cb;
+  --stock-lift:
+    inset 0 1px 0 rgb(255 255 250 / 0.85), inset 0 0 0 2px #f3e6cb,
+    inset 0 0 0 2.5px rgb(145 118 86 / 0.45), 0 1px 0 #9c805e, 0 2px 3px -1px rgb(40 26 12 / 0.32);
+  --stock-pressed:
+    inset 0 1px 2px rgb(70 48 22 / 0.22), inset 0 0 0 2px #efe0c2,
+    inset 0 0 0 2.5px rgb(145 118 86 / 0.45), 0 0 0 #9c805e, 0 1px 1px rgb(40 26 12 / 0.25);
+  --stock-blind: inset 1px 1px 2px rgb(70 48 22 / 0.2), inset -1px -1px 0 rgb(255 250 235 / 0.5);
+  --cloth-face:
+    linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 44%, rgb(0 0 0 / 0.16)),
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.045) 0 0.7px, transparent 0.7px 2.6px),
+    repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.07) 0 0.7px, transparent 0.7px 2.6px), #214e6c;
+  --cloth-lift:
+    inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 2px #23506e, inset 0 0 0 3px #c9a45e,
+    inset 0 0 0 3.5px rgb(30 20 6 / 0.5), 0 1px 0 #13293a, 0 2px 4px -1px rgb(20 14 6 / 0.45);
+  --cloth-pressed:
+    inset 0 1px 3px rgb(0 0 0 / 0.35), inset 0 0 0 2px #1f4a66, inset 0 0 0 3px #c9a45e,
+    inset 0 0 0 3.5px rgb(30 20 6 / 0.5), 0 0 0 #13293a, 0 1px 1px rgb(20 14 6 / 0.35);
+}
+.leaf-button,
+.leaf-odds,
+.modal-scrim.leaf-dialog > .modal button.btn,
+.modal-scrim.leaf-dialog > .modal button.btn:hover:not(:disabled) {
+  border: 1px solid #8a7052;
+  border-radius: 3px;
+  background: var(--stock-face);
+  box-shadow: var(--stock-lift);
+  text-shadow: 0 1px 0 rgb(255 252 240 / 0.75);
   cursor: pointer;
+}
+.leaf-button:not(:disabled):active,
+.leaf-odds:active,
+.modal-scrim.leaf-dialog > .modal button.btn:not(:disabled):active {
+  translate: 0 1px;
+  box-shadow: var(--stock-pressed);
+}
+.modal-scrim.leaf-dialog > .modal button.btn-primary,
+.modal-scrim.leaf-dialog > .modal button.btn-primary:hover:not(:disabled) {
+  color: #f4d98f;
+  border-color: #142d40;
+  background: var(--cloth-face);
+  box-shadow: var(--cloth-lift);
+  text-shadow:
+    0 -1px 0 rgb(0 0 0 / 0.45),
+    0 1px 0 rgb(255 255 255 / 0.12);
+}
+.modal-scrim.leaf-dialog > .modal button.btn-primary:not(:disabled):active {
+  box-shadow: var(--cloth-pressed);
+}
+.modal-scrim.leaf-dialog > .modal button.btn:disabled {
+  color: rgb(72 57 44 / 0.5);
+  border-color: rgb(138 112 82 / 0.42);
+  background: rgb(120 90 50 / 0.05);
+  box-shadow: var(--stock-blind);
+  text-shadow: 0 1px 0 rgb(255 250 235 / 0.6);
+  cursor: default;
 }
 @media (orientation: portrait), (min-height: 521px) {
   .shop-leaf :is(.leaf-footer, .leaf-actions) .leaf-button {
@@ -304,7 +377,11 @@
   }
 }
 .leaf-button:disabled {
-  opacity: 0.55;
+  color: rgb(72 57 44 / 0.42);
+  border-color: rgb(138 112 82 / 0.42);
+  background: rgb(120 90 50 / 0.05);
+  box-shadow: var(--stock-blind);
+  text-shadow: 0 1px 0 rgb(255 250 235 / 0.6);
   cursor: default;
 }
 .leaf-actions > *,
@@ -313,19 +390,23 @@
 }
 .leaf-footer .leaf-enter {
   flex: 1.5;
-  background: #214e6c;
-  border-color: #372816;
-  box-shadow:
-    inset 0 0 0 2px #214e6c,
-    inset 0 0 0 3px #b89558;
-  color: #fff9eb;
+  border-color: #142d40;
+  background: var(--cloth-face);
+  box-shadow: var(--cloth-lift);
+  color: #f4d98f;
+  text-shadow:
+    0 -1px 0 rgb(0 0 0 / 0.45),
+    0 1px 0 rgb(255 255 255 / 0.12);
+}
+.leaf-footer .leaf-enter:not(:disabled):active {
+  box-shadow: var(--cloth-pressed);
 }
 .leaf-detail {
   font-family: var(--display);
   text-align: center;
 }
 .leaf-preview {
-  width: min(116px, 27vw);
+  width: min(150px, 38vw);
   aspect-ratio: 4 / 5;
   margin-inline: auto;
 }
@@ -634,12 +715,42 @@
   display: none;
 }
 .shop-leaf .leaf-caption {
-  justify-content: flex-end;
+  justify-content: center;
+  padding-block: 1px 0;
 }
+/* The price: a plaque struck in the card's metal and pinned to the plinth under the arch, its
+   figures engraved (dark cut, lit lower lip). Two pins hold it on. */
 .shop-leaf .leaf-price {
-  color: var(--byrne-black);
-  background: var(--byrne-paper);
-  box-shadow: 0 0 0 1px var(--byrne-black);
+  padding: 2px 0.62em 1px;
+  border-radius: 2px;
+  color: var(--m-ink, var(--byrne-black));
+  background:
+    radial-gradient(
+      circle at 0.27em 50%,
+      rgb(255 255 255 / 0.85) 0 0.3px,
+      var(--m-lo) 0.9px,
+      transparent 1.3px
+    ),
+    radial-gradient(
+      circle at calc(100% - 0.27em) 50%,
+      rgb(255 255 255 / 0.85) 0 0.3px,
+      var(--m-lo) 0.9px,
+      transparent 1.3px
+    ),
+    linear-gradient(
+      180deg,
+      var(--m-hi, #fbf1d4),
+      var(--m-mid, #b99d68) 55%,
+      color-mix(in srgb, var(--m-mid, #b99d68) 72%, var(--m-lo, #6c5333))
+    );
+  box-shadow:
+    0 0 0 0.5px var(--m-ink, var(--byrne-black)),
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    inset 0 -1px 0 rgb(0 0 0 / 0.2),
+    0 1px 1.5px rgb(28 18 8 / 0.42);
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.42);
+  font-weight: 650;
+  letter-spacing: 0.02em;
 }
 
 /* Rarity gem: a cut stone in the plate's corner (and on the pack odds). */
@@ -740,8 +851,6 @@
   flex-wrap: wrap;
   gap: 0.28em;
   padding: 2px 4px;
-  border-radius: 2px;
-  background: rgb(251 246 234 / 0.58);
   font: 600 clamp(10px, 3.1cqw, 14px) / 1.1 var(--mono);
   color: var(--ink);
 }
@@ -754,19 +863,40 @@
   font-size: 0.9em;
 }
 .pack-price {
+  --ticket-ink: var(--byrne-black);
   justify-self: center;
-  padding: 2px 6px;
+  padding: 3px 8px 2px 13px;
   border-radius: 2px;
-  color: var(--byrne-paper);
-  background: var(--byrne-black);
+  color: var(--ticket-ink);
+  background:
+    radial-gradient(
+      circle at 6px 50%,
+      rgb(74 52 30 / 0.7) 0 1.1px,
+      rgb(74 52 30 / 0.18) 1.7px,
+      transparent 2.1px
+    ),
+    linear-gradient(180deg, rgb(255 255 250 / 0.5), transparent 50%, rgb(110 80 40 / 0.06)),
+    var(--card-grain-light) 0 0 / 120px 120px,
+    #f8efdb;
+  box-shadow:
+    inset 0 0 0 2px #f6ecd6,
+    inset 0 0 0 2.6px color-mix(in srgb, var(--ticket-ink) 60%, transparent),
+    0 0 0 0.5px rgb(110 84 54 / 0.7),
+    0 1px 0 rgb(150 122 88 / 0.6),
+    0 2px 3px -1px rgb(40 26 12 / 0.35);
+  text-shadow: 0 1px 0 rgb(255 252 240 / 0.6);
   font: 600 clamp(12px, 4cqw, 17px) / 1.1 var(--display);
   min-width: 46%;
   text-align: center;
   margin-block: 1px;
   white-space: nowrap;
+  rotate: -1.5deg;
+}
+.leaf-pack:nth-child(2) .pack-price {
+  rotate: 1deg;
 }
 .pack-peg .pack-price {
-  background: var(--byrne-red);
+  --ticket-ink: var(--byrne-red);
 }
 .leaf-pack:not(:disabled):hover .pack-wrapper,
 .leaf-pack:focus-visible .pack-wrapper {
@@ -1061,10 +1191,18 @@
 
 .shop-leaf .leaf-prizes {
   margin-left: auto;
-  color: #fff7df;
+  color: #f8e1a4;
   white-space: nowrap;
-  background: #833e29;
-  border-color: #623821;
+  border-color: #4f2a17;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 44%, rgb(0 0 0 / 0.16)),
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.045) 0 0.7px, transparent 0.7px 2.6px),
+    #833e29;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    0 1px 0 #4f2a17,
+    0 2px 3px -1px rgb(20 14 6 / 0.4);
+  text-shadow: 0 -1px 0 rgb(0 0 0 / 0.4);
 }
 .leaf-head .leaf-round {
   min-width: 0;
