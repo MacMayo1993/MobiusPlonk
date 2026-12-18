@@ -1,5 +1,6 @@
 import { Vector3, type Camera, type Object3D } from 'three';
 import type { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import type { ScoreBox } from './scoreLayout.ts';
 import type { DiscsView } from './discsView.ts';
 
 /** Distance from a projected chip centre to the nearest point on a centred label. */
@@ -27,6 +28,7 @@ export function createBadgeClearance(badges: ReadonlyMap<number, CSS2DObject>) {
   const centre = new Vector3();
   const circles: { x: number; y: number; radius: number }[] = [];
   let count = 0;
+  let hadScores = false;
   let camera: Camera;
   let halfWidth = 0;
   let halfHeight = 0;
@@ -48,7 +50,13 @@ export function createBadgeClearance(badges: ReadonlyMap<number, CSS2DObject>) {
     unobserve(element: HTMLElement) {
       observer.unobserve(element);
     },
-    update(view: Camera, width: number, height: number, discs: DiscsView) {
+    update(
+      view: Camera,
+      width: number,
+      height: number,
+      discs: DiscsView,
+      scores: readonly ScoreBox[],
+    ) {
       if (!badges.size) return;
       const previous = count;
       count = 0;
@@ -56,7 +64,8 @@ export function createBadgeClearance(badges: ReadonlyMap<number, CSS2DObject>) {
       halfWidth = width / 2;
       halfHeight = height / 2;
       discs.forEachFlying(collect);
-      if (!count && !previous) return;
+      if (!count && !previous && !scores.length && !hadScores) return;
+      hadScores = scores.length > 0;
       for (const badge of badges.values()) {
         const node = badge.element;
         const size = sizes.get(node);
@@ -76,6 +85,23 @@ export function createBadgeClearance(badges: ReadonlyMap<number, CSS2DObject>) {
           ) {
             covered = true;
             break;
+          }
+        }
+        if (!covered && scores.length) {
+          const x = (centre.x + 1) * halfWidth;
+          const y = (1 - centre.y) * halfHeight;
+          const w = (size?.inlineSize ?? 56) / 2 + 2;
+          const h = (size?.blockSize ?? 20) / 2 + 2;
+          for (const b of scores) {
+            if (
+              x + w > b.left &&
+              x - w < b.left + b.width &&
+              y + h > b.top &&
+              y - h < b.top + b.height
+            ) {
+              covered = true;
+              break;
+            }
           }
         }
         if (covered !== node.classList.contains('behind-chip'))

@@ -21,7 +21,7 @@ import { afterDrop, loadRecords, saveRecords, startedContract, type Records } fr
 
 /**
  * The only place commands run (docs/architecture.md §6): handler → `dispatch` → core `step` →
- * save → records. Automatic launches commit before playback. Steered launches reserve the
+ * save → records. Interactive launches (automatic and steered) reserve the
  * drop immediately, then commit once the physics finishes, even after a reload.
  */
 export interface Controller {

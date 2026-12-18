@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { ScoreLabel } from './scoreLabel.ts';
 import { DISC_START, settle, formatMilli, type LedgerEvent, type Tally } from '../core/index.ts';
 import { formatBoardTotal } from './fx/popups.ts';
 import { type DiscId, type RelicId, type Cabinet, type Face } from '../core/index.ts';
@@ -567,10 +567,11 @@ export function createDiscsView(
     batchLanded(objects);
   }
   const hiddenBeforeSpawn = new Set<number>();
+  let scoreOrder = 0;
   const tags = new Map<
     number,
     {
-      object: CSS2DObject;
+      object: ScoreLabel;
       number: HTMLSpanElement;
       calculation: HTMLElement;
       base: HTMLSpanElement;
@@ -603,7 +604,7 @@ export function createDiscsView(
         factor = document.createElement('span');
       calculation.append(base, factor);
       label.append(number, calculation);
-      const object = new CSS2DObject(label);
+      const object = new ScoreLabel(label, number, calculation);
       root.add(object);
       tag = {
         object,
@@ -619,6 +620,7 @@ export function createDiscsView(
       };
       tags.set(id, tag);
     }
+    if (tally !== DISC_START) tag.object.box.priority = ++scoreOrder;
     const value = settle(tally).raw;
     const points = scoreFigure(value) + ' pts';
     if (tag.number.textContent !== points) tag.number.textContent = points;
@@ -933,18 +935,9 @@ export function createDiscsView(
             prefs.popups && entry.live && !entry.hidden && (!entry.resting || tag.landed > 0);
           if (object.visible) {
             object.position.copy(entry.object.position);
-            // Anchor the near edge so the second line grows away from the chip.
-            const above = entry.resting ? object.position.y < 0 : id % 2 === 0;
-            object.center.y = above ? 1 : 0;
-            // Ease the calculation inboard as the chip exits either rail.
-            const x = object.position.x;
-            const edge = frame.worldWidth / 2;
-            const shift = THREE.MathUtils.smoothstep(Math.abs(x), edge - 4 * radius, edge);
-            object.center.x = 0.5 + 0.5 * Math.sign(x) * shift;
+            object.box.above = entry.resting ? object.position.y < 0 : id % 2 === 0;
             const halo = tag.tier >= 6 ? 2.58 : tag.tier >= 4 ? 2.16 : 1.7;
-            const clearance = above && id === winner ? 2.65 : halo;
-            object.position.y += (above ? 1 : -1) * radius * chipScale * clearance;
-            object.position.z += 0.18;
+            object.clearance = radius * chipScale * (id === winner ? 2.65 : halo);
             const tint = entry.resting
               ? 'bank'
               : entry.finish === PURPLE_FINISH

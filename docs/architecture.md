@@ -12,7 +12,7 @@ the rules here updates this file in the same pull request.
 | ------------------------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------- |
 | Same seed, board, launch and per-tick steering give the same ledger at all frame rates      | GDD §11     | Fixed simulation ticks, seeded randomness, no frame time in the rules |
 | Audio, particles and 2× playback never draw from gameplay randomness                        | GDD §2, §11 | A separate effects RNG; presentation cannot feed back into the rules  |
-| Killing the app mid-drop replays the committed launch once, with nothing lost or duplicated | GDD §11     | Results are committed at launch and saved after every decision        |
+| Killing the app mid-drop replays the committed launch once, with nothing lost or duplicated | GDD §11     | Launches are journaled immediately and results committed once         |
 | The end-of-drop strip names what fired and reconstructs every term                          | GDD §3, §4  | A ledger of scoring events with running totals                        |
 | Night Mint calibration: 24 fixed-seed drops per blueprint, off the render thread            | GDD §7, §11 | The simulation runs headless (Node, Web Worker)                       |
 | Balance work: 1,000-seed sweeps per chute                                                   | GDD §2, §12 | Same, plus a command-line runner                                      |
@@ -21,10 +21,11 @@ the rules here updates this file in the same pull request.
 
 ## 2. One simulation for live and automatic drops
 
-With steering off, `simulateDrop` runs the whole drop before playback. With steering on,
-`beginTiltLaunch` freezes the same seed, meter stop and equipment. Playback advances the
-same simulation to the next sample needed for drawing, in fixed 1/120 second steps.
-Every free chip receives the same signed horizontal acceleration for those steps.
+Contract play freezes the seed, meter stop and equipment with `beginTiltLaunch`.
+With steering on, playback simulates up to the next drawing sample in fixed 1/120 second
+steps. Every free chip receives the same signed horizontal acceleration for those steps.
+With steering off, playback builds a buffer in neutral batches of 64 ticks per active frame.
+The playhead still gates all visible events. Headless tools can use `simulateDrop` directly.
 A frame exposes only the ledger and tracks so far. The final `DropResult` goes through the
 same settlement, save, record and replay code in both modes.
 
@@ -48,8 +49,8 @@ What this buys:
 
 - **Deterministic steering.** The core takes tick boundaries and integer thousandths of gravity.
   The app handles orientation, calibration and smoothing. Skip finishes with neutral input.
-- **Recovery.** Automatic drops save their result at launch. A live drop saves the launch
-  immediately and checkpoints nonzero force intervals. On resume the controller applies
+- **Recovery.** All Contract drops save the launch immediately. Steered drops also
+  checkpoint nonzero force intervals. On resume the controller applies
   those intervals in order, finishes with neutral input and commits once.
 - **One source of truth for explanations.** The end-of-drop strip, the "most valuable
   interaction" replay (GDD §1), analytics and tests all read the same ledger.
@@ -393,8 +394,11 @@ Settled chips stay visible until the next launch or a mode change.
 Text on the board (bin labels, popups) is DOM positioned over the canvas: sharp at any
 pixel ratio and styled with the HUD's CSS. Budgets: 60 fps on the reference phone, instancing
 for repeated meshes, pixel ratio capped at 2 and at about 4 megapixels, 1024 shadow maps on
-coarse-pointer devices. The GDD's 30 fps effects fallback (to build) will drop effects such as
-transmission, particles and the ride, never simulation work, so it cannot change outcomes.
+coarse-pointer devices. During sustained slow play the renderer first lowers the resolution
+of transmitted glass and keeps the peg posts as shadow casters in place of intricate caps.
+A further step substitutes translucent panes for the cabinet and Mint glass. Chip shadows
+stay live. Quality recovers in stages after sustained smooth frames. The manual profiling
+panel keeps control of its own settings. Presentation quality cannot change outcomes.
 
 ### 5.2 `ui/` (DOM)
 

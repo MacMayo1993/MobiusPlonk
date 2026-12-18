@@ -1,3 +1,4 @@
+import { adaptiveQuality, type Quality } from './adaptiveQuality.ts';
 import { lightSky } from './sky.ts';
 import { createSeamLens } from './fx/seamLens.ts';
 import * as THREE from 'three';
@@ -7,7 +8,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import type { Prefs } from './prefs.ts';
 import { backdropFor, fitBackdropCover } from './backdrops.ts';
 import { backdropTexture } from './textures.ts';
-import { createLabelLayer } from './labelLayer.ts';
+import { createLabelLayer, type LabelLayer } from './labelLayer.ts';
 
 /**
  * Procedural dark-studio environment for PMREM reflections: deep charcoal walls with crisp HDR
@@ -134,7 +135,15 @@ export interface StageOptions {
   readonly fitTarget: HTMLElement;
   /** Position screen-space guides against the camera that just drew the cabinet. */
   isPaused?(): boolean;
-  afterRender?(camera: THREE.Camera, width: number, height: number): void;
+  /** Sample visible play only. Manual profiling retains its own switches. */
+  measurePlay?(): boolean;
+  setQuality?(quality: Quality): void;
+  afterRender?(
+    camera: THREE.Camera,
+    width: number,
+    height: number,
+    scores: LabelLayer['scores'],
+  ): void;
   /** World-space size the camera must always show in full. */
   readonly fitWidth: number;
   readonly fitHeight: number;
@@ -159,7 +168,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   renderer.shadowMap.type = THREE.PCFShadowMap;
   // The glass board samples the scene behind it from a second render; it is blurred by the
   // glass's roughness anyway, so a smaller one costs little to the eye.
-  renderer.transmissionResolutionScale = coarse ? 0.5 : 0.75;
+  const fullGlass = coarse ? 0.5 : 0.75;
+  renderer.transmissionResolutionScale = fullGlass;
+  const quality = adaptiveQuality();
+  let current: Quality = 'full';
   container.append(renderer.domElement);
 
   // Text on the board is DOM positioned over the canvas: crisp at any DPI, readable by
@@ -262,6 +274,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   };
   let pixelRatioCap = 2;
   const resize = (): void => {
+    quality.reset();
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
     const pixelRatio = Math.min(
@@ -276,10 +289,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     renderer.setSize(width, height, false);
     composer.setPixelRatio(pixelRatio);
     composer.setSize(width, height);
-    labels.setSize(width, height);
 
     const box = container.getBoundingClientRect();
     const slot = options.fitTarget.getBoundingClientRect();
+    labels.setSize(width, height, slot.top - box.top, slot.bottom - box.top);
     const slotWidth = Math.max(1, slot.width);
     const slotHeight = Math.max(1, slot.height);
     // World units per pixel. On compact phone viewports, tighten the framing margin so the
@@ -378,10 +391,20 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   let lastFrame = -Infinity;
   let hooks: FrameHooks | null = null;
   let direct = false;
+  document.addEventListener('visibilitychange', quality.reset);
   renderer.setAnimationLoop((time) => {
     const paused = options.isPaused?.() ?? false;
     if (document.hidden || (paused && time - lastFrame < 100)) return;
     lastFrame = time;
+    if (paused || !options.measurePlay?.()) quality.reset();
+    else {
+      const next = quality.sample(time);
+      if (next !== current) {
+        current = next;
+        renderer.transmissionResolutionScale = next === 'full' ? fullGlass : fullGlass * 0.65;
+        options.setQuality?.(next);
+      }
+    }
     hooks?.start(time, paused);
     timer.update(time);
     // A slow load can leave the first frame timestamp earlier than Timer creation.
@@ -396,7 +419,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     else composer.render(dt);
     hooks?.afterDraw();
     labels.render(scene, camera);
-    options.afterRender?.(camera, viewport.x, viewport.y);
+    options.afterRender?.(camera, viewport.x, viewport.y, labels.scores);
     hooks?.end();
   });
 
@@ -523,6 +546,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       disposed = true;
       renderer.setAnimationLoop(null);
       observer.disconnect();
+      document.removeEventListener('visibilitychange', quality.reset);
       roomyBoard.removeEventListener('change', projectView);
       document.removeEventListener('fullscreenchange', projectView);
       composer.dispose();
