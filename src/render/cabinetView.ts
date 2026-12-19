@@ -982,7 +982,7 @@ export function createCabinetView(
     gateRings,
     pegIcons.mesh,
   ];
-  alignPegLayers([...pegFaces, ...collars.meshes].flatMap((mesh) => mesh.material));
+  alignPegLayers([...pegFaces.flatMap((mesh) => mesh.material), ...collars.materials]);
   // The socket posts already cast a moving silhouette. Keep those, the case,
   // contact shading and the chips, dropping only the detailed cap shadows.
   const ornateCasters = pegFaces.filter(
@@ -1945,6 +1945,7 @@ export function createCabinetView(
     root,
     setQuality(quality) {
       for (const mesh of ornateCasters) mesh.castShadow = quality === 'full';
+      collars.setLacquer(quality === 'full');
       glass.visible = quality !== 'light';
       lightGlass.visible = !glass.visible;
     },

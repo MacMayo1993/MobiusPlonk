@@ -377,7 +377,8 @@ Nothing may build a shader mid-drop. three.js compiles a material's shader for t
 visible lights and for each instanced mesh's attributes, so the set of visible lights never
 changes during play (an effect light stays in the scene at zero intensity, as the Möbius band's
 shared ghost light does), an instanced mesh that is coloured later allocates `instanceColor`
-when it is made, and objects that appear later exist hidden from the start. `stage.warmShaders()`
+when it is made, objects that appear later exist hidden from the start, and a material swapped in
+later (the motif collars' plain finish) is worn by a hidden object from the start. `stage.warmShaders()`
 then compiles everything in the scene, hidden objects included, at the end of setup.
 
 The room is lit, so nothing is drawn as added light: glows, flashes, trails and sparks use
@@ -397,7 +398,8 @@ Text on the board (bin labels, popups) is DOM positioned over the canvas: sharp 
 pixel ratio and styled with the HUD's CSS. Budgets: 60 fps on the reference phone, instancing
 for repeated meshes, pixel ratio capped at 2 and at about 4 megapixels, 1024 shadow maps on
 coarse-pointer devices. During sustained slow play the renderer first lowers the resolution
-of transmitted glass and keeps the peg posts as shadow casters in place of intricate caps.
+of transmitted glass, keeps the peg posts as shadow casters in place of intricate caps and
+swaps the motif collars' clear lacquer for the same metal without it.
 A further step substitutes translucent panes for the cabinet and Mint glass and caps the pixel
 ratio at 1.5, since every full-screen pass scales with its square. Chip shadows
 stay live. Quality recovers in stages after sustained smooth frames. The manual profiling
