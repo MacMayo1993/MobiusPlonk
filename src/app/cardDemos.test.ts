@@ -236,3 +236,24 @@ it('shows both Magritte landings, a wrapped splash and a completed mirror pair b
   expect(visible('savantGalton').some((e) => e.landingBonus === 250)).toBe(true);
   expect(visible('savantEscher')[0]?.after.multMilli).toBe(5000);
 });
+
+it('demonstrates matching plain and fitted collars, both Abstract operations and a broken ring in the guide clip', () => {
+  const scene = buildPageDemo('06-motifs');
+  const { fromTick, loopAt } = demoWindow(scene);
+  const plain = [...scene.stamps].filter(([id]) => !scene.placements.has(id)).map(([, s]) => s);
+  const fitted = [...scene.stamps]
+    .filter(([id]) => scene.placements.get(id) === 'chainBell')
+    .map(([, s]) => s);
+  expect(new Set(plain).size).toBe(6);
+  expect(fitted).toEqual(plain);
+  const hits = scene.drop.ledger.filter(
+    (e) => e.kind === 'contact' && e.tick >= fromTick && e.tick < loopAt,
+  );
+  const ops = hits.flatMap((e) =>
+    e.kind === 'contact' && e.stamp === 'abstract' ? [e.ops.at(-1)?.kind] : [],
+  );
+  expect(ops.slice(0, 2)).toEqual(['mulMult', 'addMult']);
+  expect(hits.some((e) => e.kind === 'contact' && scene.stamps.get(e.pegId) === 'minimalist')).toBe(
+    true,
+  );
+});

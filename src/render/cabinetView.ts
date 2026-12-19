@@ -3,6 +3,7 @@ import { rotatedBins } from '../core/index.ts';
 import { SCORE_INKS } from './scoreTrace.ts';
 import { crystalCharge } from './pegFinish.ts';
 import { createBadgeClearance } from './badgeClearance.ts';
+import { alignPegLayers } from './pegProjection.ts';
 import { PegInstances } from './pegInstances.ts';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -41,6 +42,7 @@ import {
   type PartId,
   type Side,
   type StampId,
+  type LedgerEvent,
 } from '../core/index.ts';
 import type { Arrow, FieldSpec } from '../core/index.ts';
 import type { ChipFinish } from './finishes.ts';
@@ -54,7 +56,7 @@ import { createCaseLights } from './fx/caseLights.ts';
 import { CatchSpring, catchCompression } from './fx/catcher.ts';
 import { createRailInlays } from './fx/railInlays.ts';
 import { createPegMarks, type PegMark } from './fx/pegMarks.ts';
-import { createSealRings } from './fx/sealRings.ts';
+import { createMotifCollars } from './fx/motifCollars.ts';
 import {
   brassMaterial,
   CATCHER_GLASS_OPACITY,
@@ -134,9 +136,10 @@ export interface CabinetView {
     guards?: ReadonlyMap<number, number>,
     reversed?: boolean,
   ): void;
-  /** Stamped pegs: a washer in the stamp's metal round each one's foot. */
+  /** Each socket retains its motif when the part above it changes. */
   setStamps(stamps: ReadonlyMap<number, StampId>): void;
-  strikeStamp(pegId: number): void;
+  motifEvent(event: LedgerEvent, animate?: boolean): void;
+  resetMotifs(): void;
   installPeg(pegId: number): void;
   /**
    * Trace the rim and show a scoring pattern on the glass. Strength 1
@@ -946,8 +949,9 @@ export function createCabinetView(
   const flares = createPegFlares(pegPositions, capRadius * 1.15, capRadius * 4.2);
   // Marks on the glass for pegs whose rule reaches past them: fields, arrows, hazards.
   const pegMarks = createPegMarks(pegPositions, capRadius * 1.12, crownZ + 0.02, compact);
-  // Animated glowing dashed seal rings round stamped pegs.
-  const sealRings = createSealRings(pegPositions, capRadius * 1.34, compact);
+  let faceScale = 1;
+  const collars = createMotifCollars(pegPositions, capRadius, boardWidth);
+  let stamps: ReadonlyMap<number, StampId> = new Map();
   // Crisp horological vector cap icons for all 44 parts and 3 hazards (1 draw call).
   const pegIcons = createPegIcons(pegs.length, capRadius);
   // Persistent luminous threads linking installed Stitch Pair & Wormhole Pair sockets.
@@ -970,12 +974,13 @@ export function createCabinetView(
     gateRings,
     pegIcons.mesh,
   ];
+  alignPegLayers([...pegFaces, ...collars.meshes].flatMap((mesh) => mesh.material));
   // The socket posts already cast a moving silhouette. Keep those, the case,
   // contact shading and the chips, dropping only the detailed cap shadows.
   const ornateCasters = pegFaces.filter(
     (mesh) => mesh.castShadow && mesh !== posts && mesh !== grommets,
   );
-  root.add(shadows, ...pegFaces, halos, flares.root, pegMarks.root, sealRings.root, pairThreads);
+  root.add(shadows, ...pegFaces, halos, flares.root, pegMarks.root, collars.root, pairThreads);
 
   const badges = new Map<number, CSS2DObject>();
   const clearance = createBadgeClearance(badges);
@@ -1154,18 +1159,27 @@ export function createCabinetView(
     const hazard = part ? undefined : hazards[id];
     const look = part ? partLook(part) : hazard ? 'shard' : 'none';
     const rank = part ? (badgeRanks.get(id) ?? 0) : 0;
-    const size = phased.has(id)
+    const motif = hazards[id] || phased.has(id) ? undefined : stamps.get(id);
+    const normalSize = phased.has(id)
       ? 0
       : part || hazard
         ? SPECIAL_PEG_SCALE * (1 + 0.023 * rank)
         : BASE_PEG_SCALE;
+    const setting = part ? normalSize / SPECIAL_PEG_SCALE : 0.79;
+    const clearance = motif ? collars.railFit(id, motif, setting, faceScale) : 1;
+    const size = normalSize * clearance;
+    collars.set(id, motif, setting * clearance, faceScale);
     const age = knockAge[id]!;
     const struck = !installing[id] && age < KNOCK_SETTLE && !options.prefs.reducedMotion;
-    const swell = options.prefs.reducedMotion
-      ? 0
-      : struck
-        ? 0.28 - 0.24 * Math.exp(-age / 0.12)
-        : 0.28;
+    const deformation = struck && !motif ? squash : undefined;
+    // The face of a stamped peg fits inside a moving metal rim. Keep the
+    // inlay exposed even on a hot, fully upgraded peg.
+    const swell =
+      options.prefs.reducedMotion || motif
+        ? 0
+        : struck
+          ? 0.28 - 0.24 * Math.exp(-age / 0.12)
+          : 0.28;
     const remaining = installing[id]!;
     const liftOff = Math.max(0, (remaining - 0.09) / (lockTime - 0.09));
     const snap = remaining > 0 && remaining < 0.09 ? Math.sin((Math.PI * remaining) / 0.09) : 0;
@@ -1180,6 +1194,12 @@ export function createCabinetView(
       // turn together, overshoot the stop, then settle facing the right way.
       base.z += 0.54 * liftOff * liftOff;
       tilt.setFromAxisAngle(spinAxis, (Math.PI / 2) * liftOff + 0.085 * snap);
+    } else if (struck && motif) {
+      // A keyed cap can twist on its spring, but cannot slide sideways
+      // through the rim. Keep its lens, teeth and icon on the post axis.
+      const direction = knockX[id]! < 0 ? -1 : 1;
+      const twist = Math.sin(age * 38) * Math.exp(-age / 0.115);
+      tilt.setFromAxisAngle(spinAxis, direction * knockPower[id]! * 0.17 * twist);
     } else if (struck) {
       const power = knockPower[id]!;
       const swing = Math.sin(KNOCK_RATE * age) * Math.exp(-age / KNOCK_DECAY) * power;
@@ -1222,7 +1242,7 @@ export function createCabinetView(
     shadowCentre.x += (reach + base.z) * 0.19;
     shadowCentre.y -= (reach + base.z) * 0.32;
     shadowCentre.z = 0.003;
-    const shadowScale = look !== 'none' && look !== 'ring' ? 1.18 : 1;
+    const shadowScale = motif ? (part ? 1.3 : 1.48) : look !== 'none' && look !== 'ring' ? 1.18 : 1;
     matrix.compose(
       shadowCentre,
       shadowRotation,
@@ -1236,10 +1256,10 @@ export function createCabinetView(
     matrix.compose(pegPositions[id]!, quaternion, scale.setScalar(post * size));
     batches.grommets.set(id, post ? matrix : null);
     matrix.compose(base, tilt, scale.set(pop * post, pop * post, heightScale * post));
-    if (struck) matrix.premultiply(squash);
+    if (deformation) matrix.premultiply(deformation);
     batches.posts.set(id, post ? matrix : null);
     matrix.compose(base, tilt, plain ? scale.set(pop, pop, heightScale) : scale.setScalar(0));
-    if (struck) matrix.premultiply(squash);
+    if (deformation) matrix.premultiply(deformation);
     batches.tubes.set(id, plain ? matrix : null);
     // Internal filament: flashes in the PLONK's circle colour on hit, or glows in a Motif's colour
     // for 1s per hit on part/motif interactions, then slowly dims down to zero.
@@ -1252,7 +1272,7 @@ export function createCabinetView(
       .add(base);
     const filScale = pop * (0.55 + 1.05 * filEnergy);
     matrix.compose(filPos, tilt, showFilament ? scale.setScalar(filScale) : scale.setScalar(0));
-    if (struck) matrix.premultiply(squash);
+    if (deformation) matrix.premultiply(deformation);
     batches.filaments.set(id, showFilament ? matrix : null);
     if (showFilament) {
       filamentCol.setHex(filamentHex[id]!).lerp(white, 0.28 * filEnergy * filEnergy);
@@ -1281,12 +1301,12 @@ export function createCabinetView(
       .add(base);
     const bezelScale = (hazard ? 1.24 : 1.44) * pop;
     const setBezel = (batch: PegInstances, shown: boolean): void => {
-      if (!shown) {
+      if (!shown || motif) {
         batch.set(id, null);
         return;
       }
       matrix.compose(bezelPos, tilt, scale.set(bezelScale, bezelScale, pop));
-      if (struck) matrix.premultiply(squash);
+      if (deformation) matrix.premultiply(deformation);
       batch.set(id, matrix);
     };
     setBezel(batches.roundBezels, look === 'round' || look === 'split');
@@ -1304,7 +1324,7 @@ export function createCabinetView(
         ? 2 * gateTube * size
         : crownZ * heightScale + (look === 'none' ? 0 : capRadius * 0.72 * pop);
     const tip = flareTip.set(0, 0, flareHeight).applyQuaternion(tilt).add(base);
-    flares.follow(id, tip.x, tip.y, tip.z + 0.012, struck ? squash : undefined);
+    flares.follow(id, tip.x, tip.y, tip.z + 0.012, deformation);
 
     const setJewel = (batch: PegInstances, shown: boolean, zScale = 0.62, xyScale = 1): void => {
       if (!shown) {
@@ -1320,7 +1340,7 @@ export function createCabinetView(
           pop * zScale * (1 + 0.25 * growth),
         ),
       );
-      if (struck) matrix.premultiply(squash);
+      if (deformation) matrix.premultiply(deformation);
       batch.set(id, matrix);
     };
     const isRoundJewel = look === 'round' || look === 'portal' || look === 'shard';
@@ -1357,7 +1377,7 @@ export function createCabinetView(
       tilt,
       scale.setScalar(ring),
     );
-    if (struck) matrix.premultiply(squash);
+    if (deformation) matrix.premultiply(deformation);
     batches.gateRings.set(id, ring ? matrix : null);
 
     // Engraved horological cap emblem floating cleanly on top of every upgraded part or hazard.
@@ -1398,7 +1418,7 @@ export function createCabinetView(
         tilt,
         pop * (look === 'ring' ? 0.96 : 1.14 + 0.12 * growth),
         spin,
-        struck ? squash : undefined,
+        deformation,
         (hazard ? -1 : tiers[id]!) as PegTier,
         rank,
         travel,
@@ -1852,7 +1872,7 @@ export function createCabinetView(
   for (const object of [
     ...pegFaces,
     shadows,
-    sealRings.root,
+    collars.root,
     flares.root,
     openSockets,
     replacementSockets,
@@ -1864,7 +1884,6 @@ export function createCabinetView(
       if (child instanceof THREE.InstancedMesh) faceInstances.push(child);
     });
   }
-  let faceScale = 1;
   const positionBadge = (badge: CSS2DObject, id: number): void => {
     badge.position.copy(pegPositions[id]!);
     badge.position.y -= capRadius * 1.18 * SPECIAL_PEG_SCALE * faceScale;
@@ -1916,6 +1935,7 @@ export function createCabinetView(
       if (next === faceScale) return;
       const ratio = next / faceScale;
       faceScale = next;
+      for (const id of stamps.keys()) placePeg(id);
       for (const geometry of faceGeometry) geometry.scale(ratio, ratio, 1);
       for (const mesh of faceInstances) {
         mesh.boundingSphere = null;
@@ -2101,6 +2121,7 @@ export function createCabinetView(
       refreshPegs();
     },
     clearPegEffects() {
+      collars.reset();
       caseLights.clear();
       binPulses.clear();
       for (const bin of allBins) {
@@ -2149,6 +2170,7 @@ export function createCabinetView(
         rim,
         !glowsAs,
         signal,
+        stamps.has(pegId) && !hazards[pegId] && !phased.has(pegId),
       );
       if (!rim || options.prefs.reducedMotion) return;
       const dx = -rim.x;
@@ -2286,11 +2308,15 @@ export function createCabinetView(
       openSockets.instanceMatrix.needsUpdate = true;
       replacementSockets.instanceMatrix.needsUpdate = true;
     },
-    strikeStamp(id) {
-      if (!options.prefs.reducedMotion) sealRings.strike(id);
+    motifEvent(event, animate = true) {
+      collars.read(event, animate && !options.prefs.reducedMotion);
     },
+    resetMotifs: collars.reset,
     setStamps(next) {
-      sealRings.set(next);
+      const previous = stamps;
+      stamps = next;
+      for (const { id } of pegs) if (next.get(id) !== previous.get(id)) placePeg(id);
+      refreshPegs();
     },
     setHover(pegIds, part) {
       const peg = pegIds[0] === undefined ? undefined : pegs[pegIds[0]];
@@ -2427,7 +2453,7 @@ export function createCabinetView(
       flares.update(dt, !options.prefs.reducedMotion);
       pegIcons.update(dt, options.prefs.reducedMotion);
       pegMarks.update(dt, options.prefs.reducedMotion);
-      sealRings.update(dt, options.prefs.reducedMotion);
+      collars.update(dt, options.prefs.reducedMotion);
       binPulses.update(dt);
       caseLights.update(dt);
       railInlays.update(dt);

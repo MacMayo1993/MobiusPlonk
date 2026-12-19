@@ -1,3 +1,4 @@
+import { MOTIF_COLORS } from '../art/motif.ts';
 import type { Face, HazardId, PartId, StampId } from '../core/index.ts';
 
 /** Colours from the design document's art direction. Presentation-only. */
@@ -97,15 +98,10 @@ export const PART_COLORS: Record<PartId, number> = {
   pendulumWeight: 0xc9a34a,
 };
 
-/** Styles (core/content/stamps.ts): luminous seal ring & foot-collar colours on dark glass. */
+/** The printed stamps and the machined collars use the same enamel colours. */
 export const STAMP_COLORS: Record<StampId, number> = {
   nonEuclidean: 0x8fc9b0,
-  euclidean: 0x8dd2f5,
-  surreal: 0xf08cb4,
-  abstract: 0xff9a5c,
-  renaissance: 0xe6c779,
-  fractal: 0xb498d4,
-  minimalist: 0xe8e4da,
+  ...MOTIF_COLORS,
 };
 
 /** Hazards the house plants (core/content/hazards.ts): the colour each flares and glows in. */

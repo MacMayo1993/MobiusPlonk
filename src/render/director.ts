@@ -519,7 +519,6 @@ export function createDirector(options: DirectorOptions): Director {
         const split = event.stamp ? splitStampReward(event.stamp, event.ops, event.cash) : null;
         const stamp =
           split && (split.reward.ops.length || split.reward.cash) ? event.stamp : undefined;
-        if (stamp) view.strikeStamp(event.pegId);
         const signal =
           event.guarded || event.reversed || (event.quotientLinks && event.hazard === 'rift')
             ? 'refund'
@@ -609,7 +608,6 @@ export function createDirector(options: DirectorOptions): Director {
         break;
       }
       case 'stamp': {
-        view.strikeStamp(event.pegId);
         // An untouched Minimalist peg pays at the end: the untouched pin rings and glows for 1s.
         view.glowFilament(event.pegId, STAMP_COLORS[event.stamp], 1, true);
         view.flashPeg(event.pegId, 1.2, STAMP_COLORS[event.stamp], undefined, pegSignal(event));
@@ -1082,6 +1080,7 @@ export function createDirector(options: DirectorOptions): Director {
 
   return {
     onEvent(event, coinColour) {
+      view.motifEvent(event);
       const link = calm ? undefined : trace.read(event);
       if (link && link.depth > 1 && event.kind === 'contact') {
         const ink = scoreInk(event);

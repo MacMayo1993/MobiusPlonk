@@ -27,6 +27,21 @@ it('distinguishes real drains from protection and a dark chip reversing a reward
   expect(pegSignal({ ops: [{ kind: 'mulMult', factorMilli: 750 }], cash: 0 })).toBe('drain');
 });
 
+it('marks a fitted rim for softer light without changing the strength or payout signal', () => {
+  const flares = createPegFlares([new Vector3(), new Vector3(1, 0, 0)], 0.1, 0.4);
+  const mesh = flares.root.children[0] as InstancedMesh;
+  const state = mesh.geometry.getAttribute('flareState');
+  const rim = { x: 1, y: 0 };
+  flares.flare(0, 0xff8040, 1.6, rim, false, 'cash', true);
+  flares.flare(1, 0xff8040, 1.6, rim, false, 'cash');
+  expect(state.getY(0)).toBe(state.getY(1));
+  expect(state.getZ(0)).toBe(state.getZ(1));
+  expect(state.getW(0)).toBe(1);
+  expect(state.getW(1)).toBe(0);
+  flares.clear();
+  expect(state.getW(0)).toBe(0);
+});
+
 it('shares two layers across a full board and clears both even in reduced motion', () => {
   const flares = createPegFlares(
     Array.from({ length: 72 }, (_, i) => new Vector3(i, 0, 0)),

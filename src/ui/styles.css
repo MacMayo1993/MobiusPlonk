@@ -1556,6 +1556,14 @@ body:has(.tut-book.is-magritte) .modal-scrim,
   gap: 6px;
   width: 100%;
 }
+@media (min-width: 371px) and (min-height: 421px) {
+  .tut-chip-strip.is-motifs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.tut-chip-strip.is-motifs .tut-chip {
+  min-height: 44px;
+}
 .tut-chip-strip[hidden] {
   display: none;
 }
@@ -4442,6 +4450,14 @@ body[data-phase='workshop'] .bin-label {
     rgb(236 232 222 / 0.12) 55%,
     transparent 75%
   );
+}
+
+.edition-mark {
+  display: inline-block;
+  width: 1.35em;
+  height: 1.35em;
+  vertical-align: -0.31em;
+  margin-right: 0.25em;
 }
 
 .edition-tag {

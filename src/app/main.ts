@@ -799,7 +799,7 @@ function main(): void {
   let placementsKey = '';
   let extrasKey = '';
   let socketsKey = '';
-  let stampsKey = '';
+  let stampsKey: string | null = null;
   let pauseModal: Modal | null = null;
 
   // The drop meter while a Contract is aiming. The marker's position is a pure function of how
@@ -2228,7 +2228,7 @@ function main(): void {
     if (watchKlein && loopPegs.size === 4) view.setInspect(null);
     for (const id of temporaryBadges) view.setPegMemory(id, 0);
     lastDrop = drop;
-    const journeys = traceJourneys(drop, before.stats.drops + 1, !!nega);
+    const journeys = traceJourneys(drop, before.stats.drops + 1, !!nega, before.stamps);
     for (const [id, j] of journeys) histories.set(playback.displayedId(id), j);
     const record = strongestPrint(before, journeys, print, !!nega);
     if (record && record !== print) {
@@ -2335,6 +2335,8 @@ function main(): void {
       busy = false;
       if (!continuing) clearLanded();
     }
+    // The recap keeps the just-played state. Return to armed sockets for the next aim.
+    view.resetMotifs();
     if (outcome === 'stage' && after.stage) {
       hud.showSource(null);
       shown = after;
@@ -3950,9 +3952,10 @@ function main(): void {
     if (!replay) {
       placementsKey = '';
       extrasKey = '';
-      stampsKey = '';
+      stampsKey = null;
       memoryKey = '';
       socketsKey = '';
+      view.setPhased([]);
       view.setPlacements(scene.placements, new Map());
       view.setStamps(scene.stamps);
       view.setFacing(new Map());
@@ -3997,6 +4000,7 @@ function main(): void {
     // without replaying their sound, flashes, particles or transfers.
     for (const event of scene.drop.ledger) {
       if (event.tick >= fromTick) break;
+      view.motifEvent(event, false);
       applyDemoState(event);
     }
     active.player.setSpeed(1.25);
@@ -4104,7 +4108,7 @@ function main(): void {
         app.classList.remove('is-tutorial-book');
         placementsKey = '';
         extrasKey = '';
-        stampsKey = '';
+        stampsKey = null;
         memoryKey = '';
         socketsKey = '';
         // Before the redraw, so a reveal starting here never flashes the full board first.
