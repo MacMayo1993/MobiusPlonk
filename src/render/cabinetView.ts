@@ -1157,13 +1157,14 @@ export function createCabinetView(
     const look = part ? partLook(part) : hazard ? 'shard' : 'none';
     const rank = part ? (badgeRanks.get(id) ?? 0) : 0;
     const motif = hazards[id] || phased.has(id) ? undefined : stamps.get(id);
-    collars.set(id, motif);
-    // Keep a readable band of metal outside a fitted part, including on phone and rank III.
     const size = phased.has(id)
       ? 0
       : part || hazard
-        ? SPECIAL_PEG_SCALE * (motif ? 0.78 : 1 + 0.023 * rank)
+        ? SPECIAL_PEG_SCALE * (1 + 0.023 * rank)
         : BASE_PEG_SCALE;
+    // A stamped setting replaces the braided rim. The original jewel, engraving,
+    // contact tube and rank growth all keep the same dimensions.
+    collars.set(id, motif, part ? size / SPECIAL_PEG_SCALE : 0.79);
     const age = knockAge[id]!;
     const struck = !installing[id] && age < KNOCK_SETTLE && !options.prefs.reducedMotion;
     const swell = options.prefs.reducedMotion
@@ -1227,7 +1228,7 @@ export function createCabinetView(
     shadowCentre.x += (reach + base.z) * 0.19;
     shadowCentre.y -= (reach + base.z) * 0.32;
     shadowCentre.z = 0.003;
-    const shadowScale = look !== 'none' && look !== 'ring' ? 1.18 : 1;
+    const shadowScale = motif ? (part ? 1.3 : 1.48) : look !== 'none' && look !== 'ring' ? 1.18 : 1;
     matrix.compose(
       shadowCentre,
       shadowRotation,
@@ -1286,7 +1287,7 @@ export function createCabinetView(
       .add(base);
     const bezelScale = (hazard ? 1.24 : 1.44) * pop;
     const setBezel = (batch: PegInstances, shown: boolean): void => {
-      if (!shown) {
+      if (!shown || motif) {
         batch.set(id, null);
         return;
       }

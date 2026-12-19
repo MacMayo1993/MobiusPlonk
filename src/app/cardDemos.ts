@@ -1011,7 +1011,7 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
       scene = {
         key: `page:${pageKey}`,
         title: 'Six peg motifs',
-        subtitle: 'Same six collars on plain pegs and Chain Bells.',
+        subtitle: 'The same six rims on plain pegs and Chain Bells.',
         backdrop: 6,
         placements,
         stamps,

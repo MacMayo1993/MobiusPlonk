@@ -1,129 +1,84 @@
 import type { StampId } from '../core/index.ts';
 
-/** The same dies cut the 3D socket collars and print their silhouettes on paper.
- * Coordinates are in hundredths of the outer radius, with +y towards the top rail. */
+/** Profile of the metal surrounding a circular bore. The same cross sections
+ * drive the machined bezels and the little diagrams in the book and shop. */
 export type PegMotif = Exclude<StampId, 'nonEuclidean'>;
 export type Die = PegMotif | 'broken';
-type Point = [number, number];
-interface Piece {
-  outline: Point[];
-  hole?: Point[];
+
+interface DieSpec {
+  metal: number;
+  inlay: number;
+  /** Outer radius at each polar angle, relative to the largest blank. */
+  radius: (angle: number) => number;
+  steps: number;
 }
 
-function repeat(n: number, outline: Point[], offset = 0): Piece[] {
-  return Array.from({ length: n }, (_, i) => {
-    const a = (2 * Math.PI * i) / n + offset;
-    const c = Math.cos(a),
-      s = Math.sin(a);
-    return { outline: outline.map(([x, y]) => [x * c - y * s, x * s + y * c]) };
-  });
-}
+// The two brass indices switch from vertical to horizontal. A quarter turn
+// leaves the copper housing on its diagonal even after the first payment.
+export const ABSTRACT_TURN = Math.PI / 2;
+const DIAGONAL = Math.PI / 4;
+const square = (a: number) => 0.796 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
 
-function arc(radius: number, gap = 0): Point[] {
-  const count = gap ? 14 : 28;
-  return Array.from({ length: count }, (_, i) => {
-    const a = gap ? gap + ((Math.PI - 2 * gap) * i) / (count - 1) : (2 * Math.PI * i) / count;
-    return [radius * Math.cos(a), radius * Math.sin(a)];
-  });
-}
-
-// The twisted lobes need open counters even with a jewel fitted over the centre.
-const lobe: Point[] = [
-  [-6, 38],
-  [13, 61],
-  [30, 69],
-  [47, 70],
-  [65, 63],
-  [79, 49],
-  [87, 30],
-  [88, 10],
-  [81, -10],
-  [70, -23],
-  [51, -33],
-  [32, -31],
-  [26, -15],
-  [47, -12],
-  [59, -3],
-  [64, 12],
-  [60, 27],
-  [49, 36],
-  [36, 37],
-  [19, 26],
-];
-
-export const DIES: Record<Die, Piece[]> = {
-  euclidean: repeat(4, [
-    [-24, 35],
-    [-24, 87],
-    [-20, 91],
-    [20, 91],
-    [24, 87],
-    [24, 35],
-  ]),
-  abstract: repeat(
-    4,
-    [
-      [-14, 35],
-      [-26, 71],
-      [-25, 90],
-      [0, 79],
-      [25, 90],
-      [26, 71],
-      [14, 35],
-    ],
-    Math.PI / 4,
-  ),
-  surreal: repeat(2, lobe),
-  renaissance: [
-    {
-      outline: [
-        [-65, -37],
-        [-77, 48],
-        [-46, 25],
-        [-40, 72],
-        [-18, 48],
-        [0, 91],
-        [18, 48],
-        [40, 72],
-        [46, 25],
-        [77, 48],
-        [65, -37],
-        [34, -37],
-        [34, 31],
-        [-34, 31],
-        [-34, -37],
-      ],
-    },
-    {
-      outline: [
-        [-62, -46],
-        [62, -46],
-        [57, -65],
-        [0, -84],
-        [-57, -65],
-      ],
-    },
-  ],
-  fractal: repeat(3, [
-    [0, 96],
-    [-40, 36],
-    [-17, 36],
-    [0, 56],
-    [17, 36],
-    [40, 36],
-  ]),
-  minimalist: [{ outline: arc(91), hole: arc(75) }],
-  broken: repeat(2, [...arc(91, 0.35), ...arc(75, 0.35).reverse()], Math.PI / 4),
+export const DIES: Record<Die, DieSpec> = {
+  // Brass instrument case with four clipped corners and a blued recess.
+  euclidean: {
+    metal: 0xf1d39a,
+    inlay: 0x357da5,
+    steps: 48,
+    radius: (a) =>
+      Math.min(
+        square(a),
+        0.974 / Math.max(Math.abs(Math.cos(a + DIAGONAL)), Math.abs(Math.sin(a + DIAGONAL))),
+      ),
+  },
+  // A square copper collet indexed on the diagonal, with lightly rounded tips.
+  abstract: {
+    metal: 0xffb487,
+    inlay: 0xb3562f,
+    steps: 48,
+    radius: (a) => Math.min(1, square(a + DIAGONAL)),
+  },
+  // An oval cut across the grain, like a marquise watch case.
+  surreal: {
+    metal: 0xf6dea6,
+    inlay: 0x27877c,
+    steps: 48,
+    radius: (a) => 1 / Math.hypot(Math.cos(a - 0.53), Math.sin(a - 0.53) / 0.765),
+  },
+  // A reeded coin edge.
+  renaissance: {
+    metal: 0xffdf8b,
+    inlay: 0xd79b41,
+    steps: 72,
+    radius: (a) => 0.88 + 0.045 * Math.cos(12 * a),
+  },
+  // Three rounded shoulders meet at the points of a triangle.
+  fractal: {
+    metal: 0xe0d3c9,
+    inlay: 0x8062a2,
+    steps: 48,
+    radius: (a) => 0.849 - 0.126 * Math.sin(3 * a) - 0.025 * Math.cos(6 * a),
+  },
+  minimalist: { metal: 0xf2efe2, inlay: 0xe8e6dc, steps: 40, radius: () => 0.904 },
+  broken: { metal: 0xbac1c5, inlay: 0x4c5359, steps: 16, radius: () => 0.904 },
 };
 
-/** The forked multiplication sign becomes an addition sign after the first payment. */
-export const ABSTRACT_TURN = Math.PI / 4;
-
+// Hits and score text need to read over glass even where the seated inlay is dark.
 export const MOTIF_COLORS: Record<PegMotif, number> = {
-  euclidean: 0x62caff,
-  surreal: 0xfe78b2,
-  abstract: 0xff8736,
-  renaissance: 0xf7c443,
-  fractal: 0xb48aff,
+  euclidean: 0x8dd2f5,
+  abstract: 0xffa369,
+  surreal: 0x77d7bd,
+  renaissance: 0xe6c779,
+  fractal: 0xb498d4,
   minimalist: 0xe8e4da,
 };
+
+/** A spent snap ring has two gaps cut through both the flange and the lining. */
+export function dieArcs(die: Die): number[][] {
+  const { steps } = DIES[die];
+  const arc = (from: number, span: number) =>
+    Array.from({ length: steps + 1 }, (_, i) => from + (span * i) / steps);
+  if (die !== 'broken') return [arc(0, Math.PI * 2)];
+  const start = Math.PI / 4 + 0.29;
+  return [arc(start, Math.PI - 0.58), arc(start + Math.PI, Math.PI - 0.58)];
+}

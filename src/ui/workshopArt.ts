@@ -1,4 +1,4 @@
-import { DIES, MOTIF_COLORS, type PegMotif } from '../art/motif.ts';
+import { DIES, dieArcs, type PegMotif } from '../art/motif.ts';
 import type { DiscId, PartId, RelicId, StampId } from '../core/index.ts';
 
 export type WorkshopItem = PartId | RelicId | DiscId | StampId;
@@ -264,15 +264,38 @@ const spiral = (x: number, y: number, r0: number, r1: number, start: number, tur
  * over the socket supplies its own centre instead of the plain brass tube. */
 export function motifArt(id: PegMotif, centre = true, broken = false): string {
   const die = broken && id === 'minimalist' ? 'broken' : id;
-  const path = (points: readonly [number, number][]) =>
-    'M' + points.map(([x, y]) => n(24 + x * 0.23) + ' ' + n(24 - y * 0.23)).join('L') + 'Z';
-  const outline = DIES[die]
-    .map(({ outline, hole }) => path(outline) + (hole ? path(hole) : ''))
+  const spec = DIES[die];
+  const ink = (tone: number) => '#' + tone.toString(16).padStart(6, '0');
+  const arcPath = (arc: number[], inset: number) => {
+    const xy = (a: number, r: number) => n(24 + Math.cos(a) * r) + ' ' + n(24 - Math.sin(a) * r);
+    const outer = arc.map((a) => xy(a, 22 * spec.radius(a) - inset));
+    const inner = arc.map((a) => xy(a, 11.2 + inset)).reverse();
+    return 'M' + outer.concat(inner).join('L') + 'Z';
+  };
+  const bands = dieArcs(die)
+    .map(
+      (arc) =>
+        '<path d="' +
+        arcPath(arc, 0) +
+        '" fill="' +
+        ink(spec.metal) +
+        '" stroke="' +
+        INK +
+        '" stroke-linejoin="round" stroke-width="1.2"/>' +
+        '<path d="' +
+        arcPath(arc, 1.65) +
+        '" fill="' +
+        ink(spec.inlay) +
+        '" stroke="' +
+        INK +
+        '" stroke-width=".55"/>',
+    )
     .join('');
-  const enamel =
-    die === 'broken' ? '#788695' : '#' + MOTIF_COLORS[id].toString(16).padStart(6, '0');
   return (
-    `<path d="${outline}" fill="${enamel}" fill-rule="evenodd" stroke="${INK}" stroke-linejoin="round" stroke-width="1.25"/>` +
+    bands +
+    (id === 'abstract'
+      ? '<g fill="#ffe7ac" stroke="#572d20" stroke-width=".65"><circle cx="24" cy="7" r="1.6"/><circle cx="24" cy="41" r="1.6"/></g>'
+      : '') +
     (centre
       ? `<circle cx="24" cy="24" r="9.5" fill="${BRASS}" stroke="${INK}" stroke-width="1.5"/><circle cx="24" cy="24" r="5.6" fill="${PAPER}" stroke="${INK}" stroke-width="1.5"/>`
       : '')

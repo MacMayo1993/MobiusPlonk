@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { ABSTRACT_TURN, DIES } from '../../art/motif.ts';
 import {
   buildPegs,
   pegCapRadius,
@@ -35,7 +36,31 @@ function play(stamp: StampId) {
   return simulateDrop({ cabinet, placements: new Map(), stamps, x: 300, seed: 0, discs: 3 });
 }
 
-describe('mechanical socket collars', () => {
+describe('machined peg settings', () => {
+  it('keeps Euclidean square and Abstract diagonal before and after a payment, even without colour', () => {
+    const diagonal = Math.PI / 4;
+    const square = DIES.euclidean.radius;
+    expect(square(diagonal)).toBeGreaterThan(square(0) + 0.15);
+    const diamond = DIES.abstract.radius;
+    for (const turn of [0, ABSTRACT_TURN]) {
+      expect(diamond(turn)).toBeGreaterThan(diamond(diagonal + turn) + 0.15);
+    }
+  });
+
+  it('preserves a broken rim when a fitted part enlarges the same socket', () => {
+    const { set, read, mesh, matrix, reset } = setup();
+    const hit = play('minimalist').ledger.find((e) => e.kind === 'contact')!;
+    set(hit.pegId, 'minimalist', 0.79);
+    read(hit, false);
+    expect(matrix('broken').elements[5]).toBeCloseTo(0.79);
+    set(hit.pegId, 'minimalist', 1.069);
+    expect(mesh('minimalist').count).toBe(0);
+    expect(mesh('broken').count).toBe(1);
+    expect(matrix('broken').elements[5]).toBeCloseTo(1.069);
+    reset();
+    expect(matrix('minimalist').elements[5]).toBeCloseTo(1.069);
+  });
+
   it('batches all 72 sockets by outline, with no hidden or gallery-only geometry', () => {
     const { set, mesh, root, update } = setup();
     for (const p of pegs) set(p.id, PEG_STAMP_IDS[p.id % PEG_STAMP_IDS.length]);
@@ -56,7 +81,7 @@ describe('mechanical socket collars', () => {
     expect(mesh(PEG_STAMP_IDS[0]!).count).toBe(10);
   });
 
-  it('turns Abstract once across chips, even in reduced motion, and rearms for a new drop', () => {
+  it('turns the Abstract indices a quarter turn once across chips, even in reduced motion, and rearms for a new drop', () => {
     const hits = play('abstract').ledger.filter(
       (e) => e.kind === 'contact' && e.stamp === 'abstract',
     );
@@ -77,13 +102,13 @@ describe('mechanical socket collars', () => {
       if (animate) {
         update(0.06, false);
         expect(matrix('abstract').elements[1]).toBeGreaterThan(0);
-        expect(matrix('abstract').elements[1]).toBeLessThan(Math.SQRT1_2);
+        expect(matrix('abstract').elements[1]).toBeLessThan(1);
         update(0.04, true);
       }
-      expect(matrix('abstract').elements[1]).toBeCloseTo(Math.SQRT1_2);
+      expect(matrix('abstract').elements[1]).toBeCloseTo(1);
       for (const e of hits) if (e.kind === 'contact' && e.pegId === hit.pegId) read(e, animate);
       update(0.5, false);
-      expect(matrix('abstract').elements[1]).toBeCloseTo(Math.SQRT1_2);
+      expect(matrix('abstract').elements[1]).toBeCloseTo(1);
       expect(matrix('abstract', 1).elements[1]).toBe(0);
       reset();
       expect(matrix('abstract').elements[1]).toBe(0);

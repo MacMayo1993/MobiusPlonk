@@ -258,7 +258,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       image: '06-motifs.jpg',
       caption: 'Six socket shapes and a seventh gallery frame.',
       heading: 'Peg & card motifs',
-      text: 'Swap the center part and the collar stays. Abstract turns from ×1.25 to +0.25 after its first activation each drop. Minimalist pays only if its ring stays whole.',
+      text: 'The rim stays when you swap parts. Look for the blue square on Euclidean and the copper diamond on Abstract. Its two pins turn sideways after the first ×1.25, then hits add +0.25.',
       actionLabel: 'Seventh frame',
       action: 'Non-Euclidean goes on a card. Keep that card to hold the extra gallery frame.',
       chips: [
