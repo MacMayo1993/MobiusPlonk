@@ -145,3 +145,83 @@
     }
   }
 }
+
+/* The Mint in a low landscape viewport: the bank and Contract key on the left, the cabinet in
+   the middle at full height, the rack and its actions on the right. Stacked, the cabinet was
+   left about a quarter of the height. */
+@media (min-aspect-ratio: 3/2) and (max-height: 540px) and (min-width: 480px) {
+  #app[data-screen='mint'] {
+    --edge: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
+    --wing: clamp(168px, 25vw, 260px);
+    max-width: none;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: var(--wing) minmax(0, 1fr) var(--wing);
+    column-gap: 8px;
+    padding-inline: var(--edge);
+
+    #hud-top,
+    #hud-bottom {
+      grid-row: 1;
+      align-content: center;
+      min-height: 0;
+      padding: max(8px, env(safe-area-inset-top)) 0 max(8px, env(safe-area-inset-bottom));
+    }
+    #hud-top {
+      grid-column: 1;
+    }
+    #board {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    #hud-bottom {
+      grid-column: 3;
+    }
+    :is(.mint-top, .mint-bottom, .place-bar) {
+      width: 100%;
+    }
+    /* The Contract key and the Shoppe stack in the wing instead of clipping side by side. */
+    .mint-links {
+      flex-direction: column;
+      align-items: stretch;
+      width: 100%;
+    }
+    .mint-links > *,
+    .mint-menu,
+    .board-zoom button {
+      min-height: 44px;
+      justify-content: center;
+    }
+    .mint-menu,
+    .board-zoom button {
+      min-width: 44px;
+    }
+    .mint-action-label {
+      font-size: clamp(10.5px, 1.6vw, 12px);
+      letter-spacing: 0.02em;
+    }
+    /* Zoom sits under the rack, so its 44 px keys never cover the catcher row. */
+    .board-zoom {
+      left: calc(100% + 8px);
+      right: auto;
+      bottom: max(8px, env(safe-area-inset-bottom));
+      width: var(--wing);
+    }
+    .board-zoom button {
+      flex: 1;
+    }
+    /* Six slots read as two rows of three in the narrow wing. */
+    .rack {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    /* Open the upgrades beside the rack, over the cabinet, not above it off the screen. */
+    .mint-drawer {
+      top: 50%;
+      bottom: auto;
+      left: auto;
+      right: calc(100% + 10px);
+      transform: translateY(-50%);
+      max-height: calc(100dvh - 16px);
+      overflow: auto;
+    }
+  }
+}

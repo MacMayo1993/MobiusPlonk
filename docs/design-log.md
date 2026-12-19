@@ -1,5 +1,10 @@
 # Design log
 
+## 2026-12-19 · The Mint in landscape (presentation only)
+
+- On a low landscape screen (wider than 3:2, at most 540 px tall) the Mint uses three columns, like a Contract while aiming: the bank, the PLÖNK key and the Shoppe on the left, the cabinet at full height in the middle, and the rack, its actions and zoom on the right. Stacked, the cabinet got about 80 × 110 px of an 844 × 390 screen.
+- The rack holds three slots to a row. Upgrades opens beside the rack, over the cabinet, and scrolls. The Mint's menu, Contract and Shoppe keys and the zoom keys are at least 44 px there.
+
 ## 2026-12-19 · Endless cycles and milestone prizes (rules 0.81.0, #193)
 
 #193 shipped these rules without a version; 0.81.0 records them.
