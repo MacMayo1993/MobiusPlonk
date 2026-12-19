@@ -1,18 +1,13 @@
 import { BOSS_PLAN } from '../content/bosses.ts';
-import { ROUNDS, sealsForRound } from '../content/contract.ts';
+import { ENDLESS, ROUNDS, sealsForRound } from '../content/contract.ts';
 import { overkill, type Prizes } from './overkill.ts';
 import type { RunState } from './state.ts';
 
-const milestones: Partial<Record<number, keyof Prizes>> = {
-  2: 'upgrade',
-  4: 'pack',
-  [BOSS_PLAN.endlessEvery]: 'savant',
-};
+const milestones: Partial<Record<number, keyof Prizes>> = ENDLESS.milestones;
 const names = { upgrade: 'Free upgrade', pack: 'Rare Peg Pack', savant: 'Savant choice' };
-const maxCarry = 3;
-const duplicateSeals = 2;
-const bossSeals = 3;
-export const MAX_ENDLESS_BONUS = BOSS_PLAN.endlessEvery - 1 + maxCarry + bossSeals + duplicateSeals;
+const { carry, maxCarry, bossSeals, duplicateSeals } = ENDLESS;
+export const MAX_ENDLESS_BONUS =
+  BOSS_PLAN.endlessEvery - 1 + carry * maxCarry + bossSeals + duplicateSeals;
 
 /** Group Endless by its existing boss cadence. Every completed cycle raises
  * the starting payout until the fourth. Progress follows the saved round. */
@@ -22,8 +17,9 @@ export function endlessProgress(round: number) {
   const length = BOSS_PLAN.endlessEvery;
   const completed = Math.floor((depth - 1) / length);
   const step = ((depth - 1) % length) + 1;
-  const prize = milestones[step];
-  const extra = step - 1 + Math.min(completed, maxCarry) + (step === length ? bossSeals : 0);
+  const boss = step === length;
+  const prize: keyof Prizes | undefined = boss ? ENDLESS.bossPrize : milestones[step];
+  const extra = step - 1 + carry * Math.min(completed, maxCarry) + (boss ? bossSeals : 0);
   return {
     depth,
     cycle: completed + 1,

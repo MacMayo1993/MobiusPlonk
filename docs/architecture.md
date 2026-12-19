@@ -316,7 +316,9 @@ stateDiagram-v2
   the card back in its old frame. A reroll shows new stock and so clears the undo stack, as does
   leaving the workshop.
 - Beating round ten wins the Contract; `continueEndless` opens a workshop into Endless
-  rounds, whose quotas grow ×2.15 (rounded to 50) and carry no rule.
+  rounds, whose quotas grow ×2.15 (rounded to 50) and carry no rule. `run/endless.ts` groups
+  them in cycles on the boss cadence: `clearRewards` adds the cycle's Seal bonus and Workshop
+  prize to Overkill's on a Closing clear, with the numbers in `content/contract.ts` (`ENDLESS`).
 - The seed plus the command list reproduces a whole run. Recording that list in saves (for
   bug reports, replays and the "highlight one interaction" screen) is still to do.
 
@@ -396,7 +398,8 @@ pixel ratio and styled with the HUD's CSS. Budgets: 60 fps on the reference phon
 for repeated meshes, pixel ratio capped at 2 and at about 4 megapixels, 1024 shadow maps on
 coarse-pointer devices. During sustained slow play the renderer first lowers the resolution
 of transmitted glass and keeps the peg posts as shadow casters in place of intricate caps.
-A further step substitutes translucent panes for the cabinet and Mint glass. Chip shadows
+A further step substitutes translucent panes for the cabinet and Mint glass and caps the pixel
+ratio at 1.5, since every full-screen pass scales with its square. Chip shadows
 stay live. Quality recovers in stages after sustained smooth frames. The manual profiling
 panel keeps control of its own settings. Presentation quality cannot change outcomes.
 

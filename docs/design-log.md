@@ -1,5 +1,21 @@
 # Design log
 
+## 2026-12-19 · The Mint in landscape (presentation only)
+
+- On a low landscape screen (wider than 3:2, at most 540 px tall) the Mint uses three columns, like a Contract while aiming: the bank, the PLÖNK key and the Shoppe on the left, the cabinet at full height in the middle, and the rack, its actions and zoom on the right. Stacked, the cabinet got about 80 × 110 px of an 844 × 390 screen.
+- The rack holds three slots to a row. Upgrades opens beside the rack, over the cabinet, and scrolls. The Mint's menu, Contract and Shoppe keys and the zoom keys are at least 44 px there.
+
+## 2026-12-19 · Endless cycles and milestone prizes (rules 0.81.0, #193)
+
+#193 shipped these rules without a version; 0.81.0 records them.
+
+- Endless runs in cycles of five levels on the existing boss cadence: the fifth level of each cycle is the boss. Quotas still grow ×2.15 per level.
+- Only a Closing clear pays the cycle bonus; Preview and Gala clears pay nothing extra. The bonus is one Seal per level already played in the cycle, plus one per completed cycle (at most three, reached in the fourth cycle), plus three on the boss level. With the usual 3 Seals per Endless clear, the five levels pay 3, 4, 5, 6 and 10 Seals in the first cycle, 4, 5, 6, 7 and 11 in the second, and 6, 7, 8, 9 and 13 from the fourth cycle on.
+- The second level of a cycle adds a free card upgrade to the Workshop, the fourth a Rare Peg Pack and the boss a Savant choice. They behave like Overkill's prizes: one claim, kept through reload, placement and undo. If the Closing's Overkill already earned the same prize, the player still claims it once and also gets 2 Seals.
+- The run records the extra Seals as `endlessSeals`; the pause sheet's Seal count and the end screen ("Endless bonus seals", "Endless levels cleared") include them. A save claiming more than 12 per cleared level is rejected. Older saves load unchanged.
+- The cabinet shows progress (presentation only). Each end cap seats a pair of stones per level, counted within the cycle in Endless, around a clasp with one stone per round. In Endless, silver, rose gold and pale electrum take turns as the case metal, one per cycle.
+- Levels 1–10 are unchanged: every pinned scoring replay matched 0.80.0, and only their save hashes moved with the version. A new pinned replay clears the second Endless boss (seed 77): 11 Seals, 8 of them the cycle bonus, and a Savant choice.
+
 ## 2026-12-18 · Shoppe paper, type and handling (presentation only)
 
 - Both Shoppes (the Book IV leaf, its card detail sheet and Book V) are printed on one laid paper: a fibre tooth with laid and chain lines, cloudy formation and foxing, oxidised margins, a gutter on the binding side and a key light from the upper left. The textures are seeded tiles made by `tools/shoppePaper.py` and blended over the stock colour. They cost a paint when the page changes, not a frame.

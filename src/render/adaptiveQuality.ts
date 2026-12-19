@@ -1,5 +1,11 @@
 export type Quality = 'full' | 'balanced' | 'light';
 
+/** The pixel-ratio ceiling at each level. Phones are bound by fill rate: the main pass, the
+ * glass's transmission render and the output pass all scale with its square. */
+export function pixelCap(level: Quality): number {
+  return level === 'light' ? 1.5 : 2;
+}
+
 /** Count slow frames in one-second windows. A single upload, launch or GC hitch
  * cannot trigger a downgrade. Recovery takes longer and backs off after retries. */
 export function adaptiveQuality() {

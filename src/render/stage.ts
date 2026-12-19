@@ -1,4 +1,4 @@
-import { adaptiveQuality, type Quality } from './adaptiveQuality.ts';
+import { adaptiveQuality, pixelCap, type Quality } from './adaptiveQuality.ts';
 import { coveredFrames } from './coveredFrames.ts';
 import { warmPasses } from './warmPasses.ts';
 import { lightSky } from './sky.ts';
@@ -281,15 +281,20 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     container.style.setProperty('--board-px', (boardPx * camera.zoom).toFixed(0));
   };
   let pixelRatioCap = 2;
+  // Auto-quality's ceiling. The manual cap above can only lower it further.
+  let adaptiveCap = pixelCap('full');
+  const pixelRatioFor = (width: number, height: number): number =>
+    Math.min(
+      window.devicePixelRatio,
+      pixelRatioCap,
+      adaptiveCap,
+      Math.sqrt(MAX_PIXELS / (width * height)),
+    );
   const resize = (): void => {
     quality.reset();
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
-    const pixelRatio = Math.min(
-      window.devicePixelRatio,
-      pixelRatioCap,
-      Math.sqrt(MAX_PIXELS / (width * height)),
-    );
+    const pixelRatio = pixelRatioFor(width, height);
     viewport.set(width, height);
     // Crop the active surrealist painting to cover the screen without stretching.
     fitBackdropCover(activeBackdrop, width, height, activeFlip);
@@ -416,6 +421,9 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       if (next !== current) {
         current = next;
         renderer.transmissionResolutionScale = next === 'full' ? fullGlass : fullGlass * 0.65;
+        // Reallocate the render targets only when the drawn resolution actually changes.
+        adaptiveCap = pixelCap(next);
+        if (pixelRatioFor(viewport.x, viewport.y) !== renderer.getPixelRatio()) resize();
         options.setQuality?.(next);
       }
     }

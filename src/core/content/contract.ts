@@ -167,6 +167,19 @@ export const ENDLESS = {
   /** Each Endless quota is the previous one times this, rounded to the nearest `roundTo`. */
   quotaGrowthMilli: 2150,
   roundTo: 50,
+  /**
+   * Endless runs in cycles on the boss cadence (`BOSS_PLAN.endlessEvery`). A Closing clear adds
+   * one Seal per level already played in the cycle, plus `carry` per completed cycle (up to
+   * `maxCarry`), plus `bossSeals` on the boss level (run/endless.ts).
+   */
+  carry: 1,
+  maxCarry: 3,
+  bossSeals: 3,
+  /** Workshop prizes by level within a cycle; the boss level grants `bossPrize`. */
+  milestones: { 2: 'upgrade', 4: 'pack' },
+  bossPrize: 'savant',
+  /** Seals paid as well when the Closing's Overkill already earned the cycle's prize. */
+  duplicateSeals: 2,
 } as const;
 
 /** The next Endless quota: the last one × 2.15, rounded to the nearest 50 (halves up). */

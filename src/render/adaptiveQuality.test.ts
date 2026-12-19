@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { adaptiveQuality, type Quality } from './adaptiveQuality.ts';
+import { adaptiveQuality, pixelCap, type Quality } from './adaptiveQuality.ts';
 
 function clock() {
   const quality = adaptiveQuality();
@@ -37,4 +37,10 @@ it('discards partial windows around hidden, paused and resize intervals', () => 
   expect(q.run(55, 40)).toBe('balanced');
   q.reset();
   expect(q.run(1, 9000)).toBe('balanced');
+});
+
+it('draws fewer pixels only at the lightest level', () => {
+  expect(pixelCap('full')).toBe(2);
+  expect(pixelCap('balanced')).toBe(2);
+  expect(pixelCap('light')).toBe(1.5);
 });
