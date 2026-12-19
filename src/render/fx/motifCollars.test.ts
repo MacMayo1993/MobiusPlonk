@@ -37,6 +37,36 @@ function play(stamp: StampId) {
 }
 
 describe('machined peg settings', () => {
+  it('centres every rim on its bore and keeps opposing edges equidistant', () => {
+    for (const [name, die] of Object.entries(DIES)) {
+      for (let i = 0; i < die.steps; i++) {
+        const angle = (i * Math.PI * 2) / die.steps;
+        expect(die.radius(angle), name).toBeCloseTo(die.radius(angle + Math.PI), 8);
+      }
+    }
+    expect(DIES.surreal.radius(0)).toBeGreaterThan(DIES.surreal.radius(Math.PI / 2));
+  });
+
+  it('fits upgraded settings at either rail without squeezing the bore or shifting its centre', () => {
+    const { set, mesh, matrix, railFit } = setup();
+    const half = frame.len(playWidth(cabinet)) / 2;
+    for (const name of PEG_STAMP_IDS) {
+      for (const faceScale of [1, 1.38]) {
+        for (const id of [0, 3, 6]) {
+          const scale = 1.069 * railFit(id, name, 1.069, faceScale);
+          set(id, name, scale);
+          const m = matrix(name);
+          expect(m.elements[0]).toBeCloseTo(m.elements[5]!, 7);
+          expect(m.elements[12]).toBeCloseTo(positions[id]!.x, 6);
+          expect(m.elements[13]).toBeCloseTo(positions[id]!.y, 6);
+          const width = mesh(name).geometry.boundingBox!.max.x * scale * faceScale;
+          expect(Math.abs(positions[id]!.x) + width).toBeLessThan(half);
+          set(id, undefined);
+        }
+      }
+    }
+  });
+
   it('keeps Euclidean square and Abstract diagonal before and after a payment, even without colour', () => {
     const diagonal = Math.PI / 4;
     const square = DIES.euclidean.radius;

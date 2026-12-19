@@ -3,6 +3,7 @@ import { rotatedBins } from '../core/index.ts';
 import { SCORE_INKS } from './scoreTrace.ts';
 import { crystalCharge } from './pegFinish.ts';
 import { createBadgeClearance } from './badgeClearance.ts';
+import { alignPegLayers } from './pegProjection.ts';
 import { PegInstances } from './pegInstances.ts';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -948,6 +949,7 @@ export function createCabinetView(
   const flares = createPegFlares(pegPositions, capRadius * 1.15, capRadius * 4.2);
   // Marks on the glass for pegs whose rule reaches past them: fields, arrows, hazards.
   const pegMarks = createPegMarks(pegPositions, capRadius * 1.12, crownZ + 0.02, compact);
+  let faceScale = 1;
   const collars = createMotifCollars(pegPositions, capRadius, boardWidth);
   let stamps: ReadonlyMap<number, StampId> = new Map();
   // Crisp horological vector cap icons for all 44 parts and 3 hazards (1 draw call).
@@ -972,6 +974,7 @@ export function createCabinetView(
     gateRings,
     pegIcons.mesh,
   ];
+  alignPegLayers([...pegFaces, ...collars.meshes].flatMap((mesh) => mesh.material));
   // The socket posts already cast a moving silhouette. Keep those, the case,
   // contact shading and the chips, dropping only the detailed cap shadows.
   const ornateCasters = pegFaces.filter(
@@ -1157,14 +1160,15 @@ export function createCabinetView(
     const look = part ? partLook(part) : hazard ? 'shard' : 'none';
     const rank = part ? (badgeRanks.get(id) ?? 0) : 0;
     const motif = hazards[id] || phased.has(id) ? undefined : stamps.get(id);
-    const size = phased.has(id)
+    const normalSize = phased.has(id)
       ? 0
       : part || hazard
         ? SPECIAL_PEG_SCALE * (1 + 0.023 * rank)
         : BASE_PEG_SCALE;
-    // A stamped setting replaces the braided rim. The original jewel, engraving,
-    // contact tube and rank growth all keep the same dimensions.
-    collars.set(id, motif, part ? size / SPECIAL_PEG_SCALE : 0.79);
+    const setting = part ? normalSize / SPECIAL_PEG_SCALE : 0.79;
+    const clearance = motif ? collars.railFit(id, motif, setting, faceScale) : 1;
+    const size = normalSize * clearance;
+    collars.set(id, motif, setting * clearance);
     const age = knockAge[id]!;
     const struck = !installing[id] && age < KNOCK_SETTLE && !options.prefs.reducedMotion;
     const swell = options.prefs.reducedMotion
@@ -1870,7 +1874,6 @@ export function createCabinetView(
       if (child instanceof THREE.InstancedMesh) faceInstances.push(child);
     });
   }
-  let faceScale = 1;
   const positionBadge = (badge: CSS2DObject, id: number): void => {
     badge.position.copy(pegPositions[id]!);
     badge.position.y -= capRadius * 1.18 * SPECIAL_PEG_SCALE * faceScale;
@@ -1922,7 +1925,7 @@ export function createCabinetView(
       if (next === faceScale) return;
       const ratio = next / faceScale;
       faceScale = next;
-      collars.setFaceScale(next);
+      for (const id of stamps.keys()) placePeg(id);
       for (const geometry of faceGeometry) geometry.scale(ratio, ratio, 1);
       for (const mesh of faceInstances) {
         mesh.boundingSphere = null;

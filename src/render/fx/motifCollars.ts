@@ -154,9 +154,10 @@ export function createMotifCollars(
   boardWidth: number,
 ) {
   const root = new THREE.Group();
+  const meshes: THREE.InstancedMesh[] = [];
   const finish = finishMap();
   const radius = capRadius * 2.42;
-  let faceScale = 1;
+  const halfWidths = new Map<Die, number>();
   const fit = new Float32Array(positions.length).fill(1);
   const batches = new Map<Die, PegInstances>();
   const colour = new THREE.Color();
@@ -172,11 +173,15 @@ export function createMotifCollars(
       envMapIntensity: 1.26,
     });
     const geometry = collarGeometry(die, radius);
+    // Abstract turns through a full quadrant. Reserve the sweep at both rails.
+    geometry.computeBoundingBox();
+    halfWidths.set(die, die === 'abstract' ? radius : geometry.boundingBox!.max.x);
     const mesh = new THREE.InstancedMesh(geometry, material, positions.length);
     mesh.name = 'motif-' + die;
     // Warm the instance-colour variant before the first purchase or first broken ring.
     mesh.setColorAt(0, colour);
     batches.set(die, new PegInstances(mesh));
+    meshes.push(mesh);
     root.add(mesh);
   }
 
@@ -199,10 +204,8 @@ export function createMotifCollars(
     const beat = t >= 1 ? 0 : Math.sin(Math.PI * t * (stamp === 'fractal' ? 2 : 1)) ** 2;
     const angle = stamp === 'abstract' ? ABSTRACT_TURN * (1 - (1 - turn[id]!) ** 3) : 0;
     // Keep the outer footprint fixed. Motion travels up the post, behind the cap.
-    // The two outside columns have less room against the rails at phone zoom.
     const scale = fit[id]!;
-    const edge = Math.min(scale, (boardWidth / 2 - Math.abs(p.x) - 0.008) / (radius * faceScale));
-    matrix.makeScale(edge, scale, 1).multiply(rotation.makeRotationZ(angle));
+    matrix.makeScale(scale, scale, 1).multiply(rotation.makeRotationZ(angle));
     matrix.setPosition(p.x, p.y, 0.007 + 0.009 * beat);
     batch.set(id, matrix);
     batch.color(
@@ -286,12 +289,13 @@ export function createMotifCollars(
       place(id);
     }
   }
-  function setFaceScale(scale: number) {
-    faceScale = scale;
-    sockets.forEach((stamp, id) => {
-      if (stamp) place(id);
-    });
+  // Scale the whole assembly at the rails, so the bore stays round and the
+  // face, rank teeth and surround keep the same clearance as the centre pegs.
+  function railFit(id: number, stamp: StampId, scale: number, faceScale: number) {
+    if (stamp === 'nonEuclidean') return 1;
+    const room = boardWidth / 2 - Math.abs(positions[id]!.x) - 0.008;
+    return Math.min(1, room / (halfWidths.get(stamp)! * scale * faceScale));
   }
 
-  return { root, set, read, reset, update, setFaceScale };
+  return { root, meshes, set, read, reset, update, railFit };
 }

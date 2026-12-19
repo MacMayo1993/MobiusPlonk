@@ -1675,7 +1675,8 @@ const VERTEX = /* glsl */ `
     vUv = cellOrigin + uv * stepUv;
     // Each peg catches the travelling glint at its own moment: a phase from where it stands.
     vPhase = fract(dot(instanceMatrix[3].xy, vec2(3.17, 2.29)));
-    gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    vec3 transformed = position;
+    #include <project_vertex>
   }
 `;
 
