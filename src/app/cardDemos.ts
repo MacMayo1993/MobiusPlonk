@@ -35,6 +35,7 @@ import {
   type StampId,
 } from '../core/index.ts';
 import { walkthroughDrop, walkthroughPegs } from './walkthroughDrop.ts';
+import { abilityCue } from './pegShowcase.ts';
 
 /**
  * Deterministic live demonstrations for Euclid's Elements · Book III (Field Guide).
@@ -779,19 +780,7 @@ export function demoWindow(scene: LiveDemoScene) {
   const cue = ledger.find((e) => {
     switch (kind) {
       case 'part':
-        if (id && isGuardPeg(id)) return e.kind === 'guard' && e.part === id;
-        if (id === 'rubberBandPeg') return e.kind === 'bandBounce';
-        if (id === 'compoundPeg') return e.kind === 'contact' && e.part === id && e.compounded;
-        if (id === 'escrowPeg')
-          return e.kind === 'contact' && e.part === id && e.face === 1 && e.pegMemory === 0;
-        if (
-          id === 'inheritancePeg' ||
-          id === 'equalizerPeg' ||
-          id === 'vampirePeg' ||
-          id === 'conductorPeg'
-        )
-          return e.kind === 'transfer' && e.part === id;
-        return e.kind === 'contact' && e.part === id;
+        return abilityCue(id as PartId, e);
       case 'disc':
         if (id === 'carbonCopy') return e.kind === 'bin' && e.copyStamp;
         if (id === 'seamTwin') return e.kind === 'cross' && e.twinId !== undefined;
