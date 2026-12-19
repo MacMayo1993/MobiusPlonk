@@ -1,3 +1,4 @@
+import { hazardMotion, hazardStroke } from './fx/hazardMotion.ts';
 import type { Quality } from './adaptiveQuality.ts';
 import { rotatedBins } from '../core/index.ts';
 import { SCORE_INKS } from './scoreTrace.ts';
@@ -1171,11 +1172,13 @@ export function createCabinetView(
     collars.set(id, motif, setting * clearance, faceScale);
     const age = knockAge[id]!;
     const struck = !installing[id] && age < KNOCK_SETTLE && !options.prefs.reducedMotion;
-    const deformation = struck && !motif ? squash : undefined;
+    const stroke =
+      struck && hazard ? hazardMotion(hazard, age / KNOCK_SETTLE, knockPower[id]!) : undefined;
+    const deformation = struck && !motif && !hazard ? squash : undefined;
     // The face of a stamped peg fits inside a moving metal rim. Keep the
     // inlay exposed even on a hot, fully upgraded peg.
     const swell =
-      options.prefs.reducedMotion || motif
+      options.prefs.reducedMotion || motif || hazard
         ? 0
         : struck
           ? 0.28 - 0.24 * Math.exp(-age / 0.12)
@@ -1183,7 +1186,8 @@ export function createCabinetView(
     const remaining = installing[id]!;
     const liftOff = Math.max(0, (remaining - 0.09) / (lockTime - 0.09));
     const snap = remaining > 0 && remaining < 0.09 ? Math.sin((Math.PI * remaining) / 0.09) : 0;
-    const pop = size * (1 + swell * heat) * (1 + 0.32 * liftOff - 0.09 * snap);
+    const pop =
+      size * (stroke?.radius ?? 1) * (1 + swell * heat) * (1 + 0.32 * liftOff - 0.09 * snap);
     const plain = look === 'none';
     const post = plain || look === 'ring' ? 0 : 1;
     // The knock: a swing along the push direction that dies away, as an offset and a lean.
@@ -1194,6 +1198,8 @@ export function createCabinetView(
       // turn together, overshoot the stop, then settle facing the right way.
       base.z += 0.54 * liftOff * liftOff;
       tilt.setFromAxisAngle(spinAxis, (Math.PI / 2) * liftOff + 0.085 * snap);
+    } else if (stroke) {
+      tilt.setFromAxisAngle(spinAxis, stroke.turn);
     } else if (struck && motif) {
       // A keyed cap can twist on its spring, but cannot slide sideways
       // through the rim. Keep its lens, teeth and icon on the post axis.
@@ -1235,7 +1241,10 @@ export function createCabinetView(
       );
     }
     const heightScale =
-      size * (1 + 0.25 * growth + rank * 0.07) * ((look === 'none' ? 0.85 : 1) + 0.32 * heat);
+      size *
+      (1 + 0.25 * growth + rank * 0.07) *
+      (stroke?.height ?? 1) *
+      ((look === 'none' ? 0.85 : 1) + (hazard ? 0 : 0.32 * heat));
     // Short shadows under the open gates; the full posts stand well clear of the glass.
     const reach = look === 'ring' ? gateTube * size : crownZ * heightScale;
     const shadowCentre = lift.copy(pegPositions[id]!);
@@ -2113,6 +2122,7 @@ export function createCabinetView(
       guards = sources;
       reversed = turnabout;
       for (const peg of pegs) {
+        if (hazards[peg.id] !== next.get(peg.id)) knockAge[peg.id] = KNOCK_SETTLE;
         hazards[peg.id] = next.get(peg.id);
         placePeg(peg.id);
         pegMarks.set(peg.id, markFor(peg.id));
@@ -2172,7 +2182,7 @@ export function createCabinetView(
         signal,
         stamps.has(pegId) && !hazards[pegId] && !phased.has(pegId),
       );
-      if (!rim || options.prefs.reducedMotion) return;
+      if (!rim || hazards[pegId] || options.prefs.reducedMotion) return;
       const dx = -rim.x;
       const dy = rim.y;
       const length = Math.hypot(dx, dy);
@@ -2309,7 +2319,15 @@ export function createCabinetView(
       replacementSockets.instanceMatrix.needsUpdate = true;
     },
     motifEvent(event, animate = true) {
-      collars.read(event, animate && !options.prefs.reducedMotion);
+      const moving = animate && !options.prefs.reducedMotion;
+      collars.read(event, moving);
+      if (!moving || (event.kind !== 'contact' && event.kind !== 'house')) return;
+      const id = event.pegId;
+      if (!hazards[id] || hazards[id] !== event.hazard || guards.has(id) || reversed) return;
+      const stroke = hazardStroke(event);
+      if (!stroke) return;
+      knockPower[id] = stroke;
+      knockAge[id] = 0;
     },
     resetMotifs: collars.reset,
     setStamps(next) {

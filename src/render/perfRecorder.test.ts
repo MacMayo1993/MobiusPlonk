@@ -78,3 +78,38 @@ it('tells a long task inside a recorded frame from one outside every frame', () 
   expect(rec.overlapsFrame(10, 60)).toBe(true);
   expect(rec.overlapsFrame(40, 80)).toBe(false);
 });
+
+it('times the actual elapsed window and associates a hitch with preceding work', () => {
+  const rec = createFrameRecorder(4);
+  const sample = (time: number, update = 1, newPrograms = 0) => {
+    rec.start(time, false, time, 0);
+    rec.beforeDraw(time + update);
+    rec.afterDraw(time + update + 1);
+    rec.end(time + update + 2, newPrograms);
+  };
+  sample(0, 1, 3);
+  sample(200);
+  sample(216);
+  sample(232, 51, 1);
+  sample(292);
+  sample(342);
+  expect(rec.report()).toMatchObject({
+    fps: 4000 / 142,
+    over33: 2,
+    over50: 1,
+    beforeHitch: { update: 51, shaders: 1 },
+  });
+  sample(358);
+  sample(374);
+  expect(rec.report().beforeHitch).toBeNull();
+  expect(rec.slowFrames()).toMatchObject([
+    { elapsed: 60, span: 60, prior: null },
+    { elapsed: 110, span: 50, prior: { update: 1 } },
+  ]);
+  rec.after(0, 120, 218);
+  expect(rec.report().after.worst).toBe(0);
+  rec.gap();
+  sample(1000);
+  sample(1090);
+  expect(rec.report().beforeHitch).toBeNull();
+});

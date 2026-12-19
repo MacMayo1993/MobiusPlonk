@@ -294,13 +294,37 @@ export function clearRoutes(
   );
 }
 
+function topJourney(journeys: ReadonlyMap<number, Journey>) {
+  let best: Journey | undefined;
+  for (const j of journeys.values()) if (!best || j.score.points > best.score.points) best = j;
+  return best;
+}
+
+/** Only this drop's independently scored tracks compete. A Nega drop
+ * deducts from the run, so don't present its largest loss as an award. */
+export function landingFocus(
+  drop: DropResult,
+  journeys: ReadonlyMap<number, Journey>,
+  negative: boolean,
+) {
+  const journey = negative ? undefined : topJourney(journeys);
+  if (!journey || journey.score.points <= 0) return undefined;
+  const catcher = drop.ledger.findLast(
+    (e): e is Extract<LedgerEvent, { kind: 'bin' }> =>
+      e.kind === 'bin' && e.discId === journey.score.discId,
+  );
+  return { journey, catcher };
+}
+
+export type LandingFocus = NonNullable<ReturnType<typeof landingFocus>>;
+
 export function strongestPrint(
   run: RunState,
   journeys: ReadonlyMap<number, Journey>,
   previous: PrintRecord | null,
   negative: boolean,
 ): PrintRecord | null {
-  const best = [...journeys.values()].sort((a, b) => b.score.points - a.score.points)[0];
+  const best = topJourney(journeys);
   if (!best || negative || (previous && previous.points >= best.score.points)) return previous;
   return {
     seed: run.seed,

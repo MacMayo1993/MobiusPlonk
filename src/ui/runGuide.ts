@@ -1,5 +1,5 @@
 import type { Stage } from '../core/index.ts';
-import { button, el, score } from './dom.ts';
+import { button, compactScore, el, score } from './dom.ts';
 import { signedScore } from './receiptView.ts';
 import { bookMargin } from './bookMargin.ts';
 import { guideCompass, PROP_ONE_VIEWBOX, propOneFigure } from './propOne.ts';
@@ -61,6 +61,7 @@ export function dropSummaryPage(
   onNext: () => void,
   onStats: () => void,
   onReceipt: () => void,
+  featured?: { number: number; points: number; play: () => void },
 ) {
   const page = el('section', 'stage-summary');
   if ('quota' in result) recapHeading(page, result);
@@ -78,6 +79,22 @@ export function dropSummaryPage(
     page.append(headline);
   }
   if (result.landed) page.append(el('p', 'recap-landed', result.landed));
+  if (featured) {
+    const replay = button('', 'recap-feature', featured.play);
+    const title = 'Top PLONK #' + featured.number;
+    const amount = score(featured.points);
+    replay.setAttribute(
+      'aria-label',
+      `Replay ${title}, ${amount} personal points before drop bonuses`,
+    );
+    replay.title = amount + ' personal points';
+    replay.append(
+      el('span', '', title),
+      el('strong', '', compactScore(featured.points) + ' pts'),
+      el('span', 'recap-watch', 'Replay'),
+    );
+    page.append(replay);
+  }
   if (result.adjustment) page.append(el('p', 'stage-summary-goal', result.adjustment));
   if (result.objective) page.append(el('p', 'stage-summary-goal', result.objective));
   const actions = el('div', 'stage-summary-actions');

@@ -424,7 +424,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     // Never run the cabinet lighting fades backwards.
     const dt = THREE.MathUtils.clamp(timer.getDelta(), 0, 0.1);
     const drawing = frames.shouldDraw(cover, dt);
-    if (drawing) hooks?.start(time, paused);
+    if (drawing) hooks?.start(time, paused || !!cover);
     // Timekeeping (especially Mint flights and deposits) never waits for a paint.
     for (const callback of callbacks) callback(dt, drawing);
     if (!drawing) return;

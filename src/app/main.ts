@@ -8,6 +8,8 @@ import { impactSeconds } from '../render/impacts.ts';
 import { scoreFlight } from '../ui/scoreFlight.ts';
 import {
   clearRoutes,
+  landingFocus,
+  type LandingFocus,
   traceJourneys,
   savedPrint,
   strongestPrint,
@@ -200,6 +202,7 @@ import '../ui/critLaunch.css';
 import '../ui/insights.css';
 import '../ui/tactile.css';
 import '../ui/cardPlate.css';
+import '../ui/landscape.css';
 import { fitShopPage } from '../ui/shopLayout.ts';
 import { relicShopFace, mountWorkshop } from '../ui/workshop.ts';
 import { savantProfile } from '../ui/savantProfile.ts';
@@ -602,10 +605,16 @@ function main(): void {
     clearPaths?.remove();
     clearPaths = null;
   }
-  function showPaths(routes: readonly PathPoint[][]) {
+  function showPaths(routes: readonly PathPoint[][], focus?: LandingFocus) {
     hidePaths();
     clearPaths = el('div', 'clear-paths');
-    clearPaths.innerHTML = clearPathArt(cabinet, frame.top, frame.bottom - frame.top, routes);
+    clearPaths.innerHTML = clearPathArt(
+      cabinet,
+      frame.top,
+      frame.bottom - frame.top,
+      routes,
+      focus,
+    );
     stage.renderer.domElement.after(clearPaths);
   }
   let shopPage: HTMLElement | null = null;
@@ -858,7 +867,12 @@ function main(): void {
   const boardZoom = mountBoardZoom(
     board,
     readJson(zoomKey, { scale: 1 }).scale,
-    stage.setBoardView,
+    (scale, x, y) => {
+      // The viewport can stay unchanged during zoom or a pan. Reproject
+      // the parked drop bar on the next frame as well as on rotation.
+      guideWidth = 0;
+      stage.setBoardView(scale, x, y);
+    },
     (scale) => {
       writeText(zoomKey, JSON.stringify({ scale }));
     },
@@ -2156,6 +2170,7 @@ function main(): void {
     landed: string | null,
     routes: readonly PathPoint[][],
     onReceipt: () => void,
+    focus: LandingFocus | undefined,
   ): Promise<void> {
     return new Promise((resolve) => {
       const page = dropSummaryPage(
@@ -2166,6 +2181,12 @@ function main(): void {
             modals.open({ title: 'Round stats', body: contributionsBody(contributions) });
         },
         onReceipt,
+        focus && {
+          number: focus.journey.score.discId + 1,
+          points: focus.journey.score.points,
+          play: () =>
+            openHistory(modals, cabinet, [...histories.values()], focus.journey, replayActions),
+        },
       );
       // The camera tracks #board. Give it the remaining grid cell beside the results
       // so a wrapped or rotated sheet can never consume the entire camera slot.
@@ -2195,7 +2216,7 @@ function main(): void {
         '.stage-earned, .recap-progress > span:first-child',
       );
       if (total) deposits.redirect(total);
-      showPaths(routes);
+      showPaths(routes, focus);
       stage.setBoardView(1, 0, 0);
       stage.setTopAligned(false);
       modal.element.addEventListener('click', (event) => {
@@ -2330,6 +2351,7 @@ function main(): void {
         landingSummary(drop),
         clearRoutes(drop, journeys, !!nega),
         openLastReceipt,
+        landingFocus(drop, journeys, !!nega || applied.delta < 0),
       );
       if (token !== generation) return;
       busy = false;

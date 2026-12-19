@@ -29,9 +29,9 @@ export interface PerfOverlayOptions {
   readonly describe?: () => string;
 }
 
-const ms = (n: number): string => n.toFixed(1).padStart(6);
+const ms = (n: number): string => n.toFixed(1).padStart(5);
 const row = (label: string, s: PerfStats): string =>
-  `${label.padEnd(7)} p50${ms(s.p50)}  p95${ms(s.p95)}  max${ms(s.worst)}`;
+  `${label.padEnd(7)} p50 ${ms(s.p50)}  p95 ${ms(s.p95)}  max ${ms(s.worst)}`;
 
 /** The readout, as text a tester can paste back. */
 export function formatReport(
@@ -47,11 +47,18 @@ export function formatReport(
     readonly gpu: string;
   },
 ): string {
-  const { interval, worst } = report;
-  const fps = interval.p50 ? 1000 / interval.p50 : 0;
+  const { interval, fps, beforeHitch: prior, worst } = report;
   return [
     `${fps.toFixed(0)} fps · ${interval.frames} frames${extra.context ? ' · ' + extra.context : ''}`,
+    `>33 ms ${report.over33} · >50 ms ${report.over50}`,
     row('frame', interval),
+    ...(report.over33
+      ? [
+          prior
+            ? `Before longest gap · update ${prior.update.toFixed(1)} · draw ${prior.draw.toFixed(1)} · labels ${prior.labels.toFixed(1)} · after ${prior.after.toFixed(1)} ms · ${prior.shaders} new shaders`
+            : 'Before longest gap · outside sample',
+        ]
+      : []),
     row('code', report.code),
     row(' update', report.update),
     row(' draw', report.draw),
@@ -83,11 +90,8 @@ export function createPerfOverlay(stage: Stage, options: PerfOverlayOptions = {}
   // Main-thread time after a frame: a message posted at the end of the frame runs once the
   // browser has done the frame's style, layout and paint and is no longer held up by the GPU.
   const channel = new MessageChannel();
-  let pendingSlot = -1;
-  let endedAt = 0;
-  channel.port1.onmessage = () => {
-    if (pendingSlot >= 0) recorder.after(pendingSlot, performance.now() - endedAt);
-    pendingSlot = -1;
+  channel.port1.onmessage = ({ data }: MessageEvent<{ slot: number; ended: number }>) => {
+    recorder.after(data.slot, performance.now() - data.ended, data.ended);
   };
 
   // Long tasks that are not a frame: input handlers, the Workshop, a drop simulated at launch.
@@ -190,7 +194,10 @@ export function createPerfOverlay(stage: Stage, options: PerfOverlayOptions = {}
       act();
       b.textContent = label();
       // A new setting starts a fresh window, so the numbers describe it alone.
-      if (fresh) recorder.reset();
+      if (fresh) {
+        recorder.reset();
+        nextReport = 0;
+      }
     });
     controls.append(b);
     return b;
@@ -233,8 +240,32 @@ export function createPerfOverlay(stage: Stage, options: PerfOverlayOptions = {}
   const copy = button(
     () => 'Copy',
     () => {
-      const text = summary();
-      if (!window.isSecureContext) {
+      const slow = recorder.slowFrames();
+      const text = [
+        summary(),
+        ...(slow.length
+          ? [
+              'Slow intervals in active time (ms). Timings refer to the preceding frame.',
+              'elapsed,interval,update,draw,labels,after,new shaders',
+              ...slow.map(({ elapsed, span, prior }) =>
+                [
+                  elapsed.toFixed(1),
+                  span.toFixed(1),
+                  ...(prior
+                    ? [
+                        prior.update.toFixed(1),
+                        prior.draw.toFixed(1),
+                        prior.labels.toFixed(1),
+                        prior.after.toFixed(1),
+                        prior.shaders,
+                      ]
+                    : ['', '', '', '', '']),
+                ].join(','),
+              ),
+            ]
+          : []),
+      ].join('\n');
+      if (!window.isSecureContext || !navigator.clipboard) {
         window.prompt('Performance', text);
         return;
       }
@@ -281,11 +312,7 @@ export function createPerfOverlay(stage: Stage, options: PerfOverlayOptions = {}
     end() {
       const now = performance.now();
       const slot = recorder.end(now, programs());
-      if (slot >= 0) {
-        pendingSlot = slot;
-        endedAt = now;
-        channel.port2.postMessage(0);
-      }
+      if (slot >= 0) channel.port2.postMessage({ slot, ended: now });
       calls = renderer.info.render.calls;
       triangles = renderer.info.render.triangles;
       if (now < nextReport) return;
@@ -294,8 +321,8 @@ export function createPerfOverlay(stage: Stage, options: PerfOverlayOptions = {}
       if (!settings.glass) holdGlassOff();
       const report = recorder.report();
       const { interval } = report;
-      const fps = interval.p50 ? 1000 / interval.p50 : 0;
-      const next = `${fps.toFixed(0)} fps · p95 ${interval.p95.toFixed(1)} ms · worst code ${(report.worst?.code ?? 0).toFixed(0)} ms`;
+      const fps = report.fps;
+      const next = `${fps.toFixed(0)} fps · p95 ${interval.p95.toFixed(1)} ms · >33 ${report.over33} · >50 ${report.over50}`;
       if (next !== lastLine) line.textContent = lastLine = next;
       if (body.hidden) return;
       const text = summary(report);
