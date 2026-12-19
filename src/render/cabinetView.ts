@@ -1,3 +1,4 @@
+import { createPairTransfers } from './fx/pairTransfers.ts';
 import { hazardMotion, hazardStroke } from './fx/hazardMotion.ts';
 import type { Quality } from './adaptiveQuality.ts';
 import { rotatedBins } from '../core/index.ts';
@@ -35,6 +36,7 @@ import {
   type BinRow,
   type BinSpec,
   type Cabinet,
+  type Stage,
   type Facing,
   type Face,
   type HazardId,
@@ -79,7 +81,7 @@ import {
   PALETTE,
   PART_COLORS,
 } from './palette.ts';
-import { createCabinetInlay } from './cabinetFinish.ts';
+import { createCapSettings, createCabinetInlay } from './cabinetFinish.ts';
 import type { Prefs } from './prefs.ts';
 import {
   beamTexture,
@@ -98,7 +100,7 @@ export interface CabinetView {
   setQuality(quality: Quality): void;
   readonly root: THREE.Group;
   /** Level-specific case hardware, light and engraving. Level 1 restores the base finish. */
-  setFinish(level: number): void;
+  setFinish(level: number, stage?: Stage): void;
   setPhonePegFaces(enabled: boolean): void;
   /** Hang the idle disc over a chute (the Mint, the title screen). */
   setSelectedChute(index: number): void;
@@ -445,6 +447,9 @@ export function createCabinetView(
     reveal.position.set(0, sign * (halfHeight + 0.026), CASE_FRONT + 0.001);
     root.add(cap, trim, reveal);
   }
+
+  const capSettings = createCapSettings(boardWidth, halfHeight + 0.084, CASE_FRONT + 0.006);
+  root.add(capSettings.mesh);
 
   // Recessed machined brass socket-head fasteners anchoring the casing frame.
   {
@@ -956,6 +961,8 @@ export function createCabinetView(
   // Crisp horological vector cap icons for all 44 parts and 3 hazards (1 draw call).
   const pegIcons = createPegIcons(pegs.length, capRadius);
   // Persistent luminous threads linking installed Stitch Pair & Wormhole Pair sockets.
+  const transfers = createPairTransfers(pegPositions, options.prefs);
+  root.add(transfers.mesh);
   const pairThreads = new THREE.Group();
   pairThreads.renderOrder = 13;
   const pegFaces = [
@@ -1829,7 +1836,9 @@ export function createCabinetView(
       const part = layout.get(source);
       if (part) pairThreads.add(makeLinkBar(source, target, PART_COLORS[part], 0.72, 0.064));
     }
-    for (const { a, b, effect } of pegPairs(cabinet, layout)) {
+    const pairs = pegPairs(cabinet, layout);
+    transfers.set(pairs);
+    for (const { a, b, effect } of pairs) {
       const tone = PAIR_RULES[effect].color;
       const line = makeLinkBar(a, b, tone, 0.83, 0.067);
       line.scale.y = 1.35;
@@ -1917,7 +1926,8 @@ export function createCabinetView(
   const FLIP_TIME = 0.45;
   const lastExit = new THREE.Color(FACE_GLOW[0]);
 
-  function setFinish(level: number): void {
+  function setFinish(level: number, stage: Stage = 1): void {
+    capSettings.apply(level, stage);
     const finish = inlay.apply(level);
     if (!finish) return;
     pocketLight.set(finish.light);
@@ -2132,6 +2142,7 @@ export function createCabinetView(
     },
     clearPegEffects() {
       collars.reset();
+      transfers.reset();
       caseLights.clear();
       binPulses.clear();
       for (const bin of allBins) {
@@ -2321,6 +2332,7 @@ export function createCabinetView(
     motifEvent(event, animate = true) {
       const moving = animate && !options.prefs.reducedMotion;
       collars.read(event, moving);
+      if (animate) transfers.read(event);
       if (!moving || (event.kind !== 'contact' && event.kind !== 'house')) return;
       const id = event.pegId;
       if (!hazards[id] || hazards[id] !== event.hazard || guards.has(id) || reversed) return;
@@ -2329,7 +2341,10 @@ export function createCabinetView(
       knockPower[id] = stroke;
       knockAge[id] = 0;
     },
-    resetMotifs: collars.reset,
+    resetMotifs() {
+      collars.reset();
+      transfers.reset();
+    },
     setStamps(next) {
       const previous = stamps;
       stamps = next;
@@ -2472,6 +2487,7 @@ export function createCabinetView(
       pegIcons.update(dt, options.prefs.reducedMotion);
       pegMarks.update(dt, options.prefs.reducedMotion);
       collars.update(dt, options.prefs.reducedMotion);
+      transfers.update(dt);
       binPulses.update(dt);
       caseLights.update(dt);
       railInlays.update(dt);

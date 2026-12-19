@@ -1629,9 +1629,13 @@ function main(): void {
     aim.setZone(meterZone);
   }
 
-  function setCabinetScene(backdrop: 'game' | 'mint', level: number): void {
+  function setCabinetScene(
+    backdrop: 'game' | 'mint',
+    level: number,
+    roundStage?: RunState['stage'],
+  ): void {
     stage.setBackdrop(backdrop, level);
-    view.setFinish(level);
+    view.setFinish(level, roundStage);
     vitrine.setFinish(level);
   }
 
@@ -1656,7 +1660,11 @@ function main(): void {
     discs.setScale(discRadiusMilli(equipped, shown?.relicRanks) / 1000);
     // The title screen shares the Mint's bright window and starting brass hardware.
     const level = mode === 'game' && shown ? (shown.workshop?.nextRound ?? shown.round) : 1;
-    setCabinetScene(guide || mode === 'game' ? 'game' : 'mint', level);
+    setCabinetScene(
+      guide || mode === 'game' ? 'game' : 'mint',
+      level,
+      mode === 'game' && !guide && !shown?.workshop ? shown?.stage : 1,
+    );
     stage.setFrameScale(mode === 'menu' && !guide ? TITLE_BOARD_SCALE : 1);
     app.dataset.screen = mode;
     const betweenRounds = mode === 'game' && playing !== 'run' && shown?.phase === 'workshop';
@@ -3436,7 +3444,7 @@ function main(): void {
     });
     timer = window.setTimeout(
       () => modal.close(),
-      intro.detail || intro.objective ? ROUND_INTRO_MS + 2300 : ROUND_INTRO_MS,
+      ROUND_INTRO_MS + (intro.detail || intro.objective ? 2300 : intro.endless?.label ? 1100 : 0),
     );
   }
 
@@ -3887,7 +3895,7 @@ function main(): void {
     paused = true;
     const activeRound = shown.workshop?.nextRound ?? shown.round;
     const cleared = shown.workshop ? shown.round : Math.max(0, shown.round - 1);
-    let seals = shown.stats.overkillSeals ?? 0;
+    let seals = (shown.stats.overkillSeals ?? 0) + (shown.stats.endlessSeals ?? 0);
     for (let r = 1; r <= cleared; r++) seals += sealsForRound(r);
     const relics = relicChips(shown.relics);
     pauseModal = modals.open({
@@ -4183,7 +4191,7 @@ function main(): void {
           modals.closeAll();
           if (token === generation) {
             command({ type: 'continueEndless' }, 'click');
-            status = 'Endless: each quota is 2.15× the last.';
+            status = 'Endless · A boss every five levels. Quotas grow by 2.15×.';
             render();
           }
         },

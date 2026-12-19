@@ -1,7 +1,8 @@
 import { isExhibit, EXHIBIT_RULES } from '../content/exhibits.ts';
 import { visitorFor } from '../run/visitors.ts';
 import { PART_TABLES, PLONK_RANK, validRank } from '../content/upgrades.ts';
-import { overkill, prizePegs } from '../run/overkill.ts';
+import { clearRewards, MAX_ENDLESS_BONUS } from '../run/endless.ts';
+import { prizePegs } from '../run/overkill.ts';
 import { migrateLegacyCardRanks } from './cardRanks.ts';
 /**
  * Save files: a run as JSON with a schema number (docs/architecture.md §4.9). Pure: the app
@@ -581,6 +582,12 @@ export function decodeRun(text: string): RunState | null {
     (!isCount(stats.overkillSeals) || stats.overkillSeals > 3 * Number(run.roundsCleared))
   )
     return null;
+  if (
+    stats.endlessSeals !== undefined &&
+    (!isCount(stats.endlessSeals) ||
+      stats.endlessSeals > MAX_ENDLESS_BONUS * Number(run.roundsCleared))
+  )
+    return null;
   const inWorkshop = run.phase === 'workshop' || run.phase === 'placing';
   const workshop = run.workshop;
   const roundOffset = file.schema === 1 && run.won ? ADDED_CONTRACT_ROUNDS : 0;
@@ -596,7 +603,7 @@ export function decodeRun(text: string): RunState | null {
     packs === undefined ||
     (isRecord(packs) && openedOk(packs.relic, isRelic) && openedOk(packs.plonk, isDisc));
   const current = run as unknown as RunState;
-  const earned = overkill(current).prizes;
+  const earned = clearRewards(current).prizes;
   // Prizes were earned under the rules the run was saved with. A later quota, threshold
   // or peg-list change must not delete the Contract, so a prize the current rules would
   // not grant is cleared instead. Only a malformed record makes the save unreadable.

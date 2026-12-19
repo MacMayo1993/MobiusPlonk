@@ -798,6 +798,13 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
   body.append(statGrid(model.stats.slice(0, 1)));
   const actions = el('div', 'modal-actions end-actions');
   if (model.canEndless) {
+    body.append(
+      el(
+        'p',
+        'end-detail',
+        'Each five-level cycle offers a free upgrade, a Rare Peg Pack and a Savant choice. Seal rewards rise through cycle four.',
+      ),
+    );
     const endless = button('Continue to Endless', 'btn pause-resume btn-wide', () =>
       handlers.onEndless(),
     );

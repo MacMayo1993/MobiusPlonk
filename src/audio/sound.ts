@@ -1,4 +1,5 @@
-import { materialOf } from './materials.ts';
+import { impactAccent, rhythms } from './accents.ts';
+import { materialAttacks, materialOf } from './materials.ts';
 import { buildPegs, type Cabinet, type LedgerEvent } from '../core/index.ts';
 
 /**
@@ -267,42 +268,82 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
   // Two partials per strike. Optional voices share the contact budget so even
   // a full board cannot queue a wall of long-lived oscillators.
   const strike = (material: NonNullable<ReturnType<typeof materialOf>>, id: number) => {
+    const at = materialAttacks[material];
     const pan = panAt(id),
       f = note(degreeOf(id) % 7);
     switch (material) {
       case 'glass':
         tone(f * 2, { type: 'sine', duration: 0.43, gain: 0.092, pan, wet: 0.36 }, false);
-        tone(f * 5.16, { type: 'sine', duration: 0.17, gain: 0.035, pan }, false);
+        tone(f * 5.16, { at: at[1]!, type: 'sine', duration: 0.17, gain: 0.035, pan }, false);
         break;
       case 'brass':
         tone(f * 0.75, { type: 'triangle', duration: 0.16, gain: 0.13, pan }, false);
-        tone(f * 1.53, { type: 'sine', duration: 0.28, gain: 0.052, pan }, false);
+        tone(f * 1.53, { at: at[1]!, type: 'sine', duration: 0.28, gain: 0.052, pan }, false);
         break;
       case 'magnet':
         tone(
           130,
-          { type: 'sine', glideTo: f, duration: 0.25, attack: 0.046, gain: 0.13, pan },
+          { type: 'sine', glideTo: f, duration: 0.25, attack: 0.009, gain: 0.13, pan },
           false,
         );
         tone(
           134,
-          { type: 'sine', glideTo: f + 9, duration: 0.22, attack: 0.04, gain: 0.063, pan },
+          {
+            at: at[1]!,
+            type: 'sine',
+            glideTo: f + 9,
+            duration: 0.22,
+            attack: 0.009,
+            gain: 0.063,
+            pan,
+          },
           false,
         );
+        tone(f, { at: at[2]!, duration: 0.12, gain: 0.055, pan }, false);
         break;
       case 'spring':
         tone(f * 1.5, { glideTo: f * 0.4, duration: 0.105, gain: 0.13, pan }, false);
-        tone(f * 0.4, { at: 0.085, glideTo: f * 1.3, duration: 0.14, gain: 0.1, pan }, false);
+        tone(f * 0.4, { at: at[1]!, glideTo: f * 1.3, duration: 0.14, gain: 0.1, pan }, false);
         break;
       case 'relic':
         for (const [i, d] of [8, 12, 15].entries())
           tone(
             note(d),
-            { type: 'sine', at: i * 0.052, duration: 0.48, gain: 0.072, wet: 0.48 },
+            { type: 'sine', at: at[i]!, duration: 0.48, gain: 0.072, wet: 0.48 },
             false,
           );
         break;
     }
+  };
+
+  // A dense volley shares one short phrase. Reserve its voices so the second
+  // strike cannot disappear halfway through a paired haptic pattern.
+  let nextAccent = 0;
+  const playAccent = (event: LedgerEvent) => {
+    const cue = impactAccent(event);
+    if (!cue) return false;
+    const audio = ready();
+    if (!audio || audio.currentTime < nextAccent) return true;
+    const pan = panAt(
+      event.kind === 'guard' ? event.hazardId : 'pegId' in event ? event.pegId : -1,
+    );
+    const count = prefs.reducedMotion ? 1 : cue.at.length;
+    nextAccent =
+      audio.currentTime + cue.at[count - 1]! + cue.pattern[2 * count - 2]! / 1000 + 0.055;
+    for (let i = 0; i < count; i++) {
+      const hz = note(cue.degrees[i]!);
+      const falling = cue.bend < 0.9;
+      tone(hz, {
+        at: cue.at[i]!,
+        type: cue.wave,
+        glideTo: hz * cue.bend,
+        pan,
+        gain: cue.wave === 'sawtooth' ? 0.052 : i === 0 ? 0.14 : 0.105,
+        duration: i === count - 1 ? (falling ? 0.21 : 0.36) : 0.115,
+        wet: falling ? 0.07 : 0.32,
+      });
+    }
+    return true;
   };
 
   const arpeggio = (degrees: readonly number[], gap: number, gain: number, wet = 0.4): void => {
@@ -347,9 +388,14 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
       if (ctx.state === 'suspended') void ctx.resume();
     },
     refresh() {
-      if (master && ctx) master.gain.setTargetAtTime(prefs.volume * 0.9, ctx.currentTime, 0.02);
+      if (master && ctx)
+        master.gain.setTargetAtTime(prefs.sound ? prefs.volume * 0.9 : 0, ctx.currentTime, 0.02);
     },
     event(event, comboDepth = 0) {
+      if (playAccent(event)) {
+        if (event.kind === 'contact' && event.cash > 0) coin(0.03, panAt(event.pegId));
+        return;
+      }
       if (event.kind === 'contact' && event.part && !event.passed && !event.hazard)
         melody(event.pegId, comboDepth);
       const material = materialOf(event);
@@ -388,17 +434,8 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
               pan: panAt(event.pegId),
             });
           } else if (event.hazard) {
-            // A hazard: a dull, sour knock instead of a note, close and dry.
-            const pan = panAt(event.pegId);
-            noise({ filter: 'lowpass', frequency: 500, duration: 0.12, gain: 0.2, pan, wet: 0.1 });
-            tone(event.hazard === 'rift' ? 70 : 123, {
-              type: 'sawtooth',
-              duration: 0.22,
-              gain: 0.06,
-              glideTo: event.hazard === 'rift' ? 40 : 98,
-              pan,
-              wet: 0.1,
-            });
+            // The guard or remote mechanism supplies its own response.
+            if (!event.guarded) pluck(event.pegId, 0.42, false);
           } else if (event.part === 'blackHole' && event.ops.some((op) => op.kind === 'addMult')) {
             // Caught: a whirl rising round the hole.
             tone(note(5), { type: 'sine', duration: 0.45, gain: 0.1, glideTo: note(12), wet: 0.4 });
@@ -500,7 +537,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           tone(first, { type: 'sine', duration: 0.3, gain: 0.16, pan: from, wet: 0.5 });
           tone(second, {
             type: 'sine',
-            at: 0.14,
+            at: rhythms.cross.at[1]!,
             duration: 0.45,
             gain: 0.18,
             pan: -from,
@@ -508,7 +545,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           });
           tone(second * 1.5, {
             type: 'sine',
-            at: 0.14,
+            at: rhythms.cross.at[1]!,
             duration: 0.4,
             gain: 0.05,
             pan: -from,
@@ -587,22 +624,49 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
             pan: panFor(x),
             wet: 0.12,
           });
-          if (event.cash > 0) coin(0.05, panFor(x));
+          // A light rim note answers a heavy catch. The jackpot resolves
+          // up another fifth. Optional tails yield to a crowded landing.
+          if (event.jackpotCollected) {
+            tone(
+              note(8),
+              {
+                type: 'sine',
+                at: rhythms.jackpot.at[1]!,
+                duration: 0.28,
+                gain: 0.095,
+                pan: panFor(x),
+              },
+              false,
+            );
+            tone(
+              note(11),
+              {
+                type: 'sine',
+                at: rhythms.jackpot.at[2]!,
+                duration: 0.43,
+                gain: 0.09,
+                pan: panFor(x),
+              },
+              false,
+            );
+          } else if (heavy) {
+            tone(
+              note(3),
+              {
+                type: 'triangle',
+                at: rhythms.mult.at[1]!,
+                duration: 0.19,
+                gain: 0.075,
+                pan: panFor(x),
+              },
+              false,
+            );
+          }
+          if (event.cash > 0) coin(rhythms.cash.at[1]!, panFor(x));
           break;
         }
         case 'guard':
-          if (event.bonusMilli)
-            tone(note(8), {
-              type: 'sine',
-              duration: 0.14,
-              gain: 0.08,
-              glideTo: note(12),
-              pan: panAt(event.pegId),
-            });
-          break;
-        case 'house':
-          if (event.action === 'tip' || event.action === 'hold' || event.action === 'block')
-            tone(185, { type: 'triangle', duration: 0.07, gain: 0.08, glideTo: 110 });
+        case 'house': // Accents above voice the actual guard or mechanism.
           break;
         case 'fling':
           noise({
@@ -651,6 +715,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
       switch (cue) {
         case 'release':
           nextNote = 0;
+          nextAccent = 0;
           noise({
             filter: 'bandpass',
             frequency: 2450,
@@ -766,7 +831,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           break;
         case 'crit':
           // The gold notch: a bright rising chime and a second coin for the extra disc.
-          arpeggio([10, 12, 14, 17], 0.035, 0.1, 0.35);
+          arpeggio([10, 12, 14, 17], rhythms.crit.at[1]!, 0.1, 0.35);
           coin(0.12);
           break;
         case 'nega':
@@ -774,7 +839,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           tone(220, { type: 'sawtooth', duration: 0.45, gain: 0.06, glideTo: 82, wet: 0.25 });
           tone(110, {
             type: 'square',
-            at: 0.02,
+            at: rhythms.nega.at[1]!,
             duration: 0.3,
             gain: 0.04,
             glideTo: 55,

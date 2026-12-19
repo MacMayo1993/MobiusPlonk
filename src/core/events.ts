@@ -435,3 +435,15 @@ export interface DropResult {
   readonly ticks: number;
   readonly stats: DropStats;
 }
+
+/** Distinguish a real drain or Rift from a shield, rescue or conversion.
+ * Audio, haptics and the moving cap all use the resolved ledger. */
+export function hazardApplied(event: Extract<LedgerEvent, { kind: 'contact' }>): boolean {
+  if (event.guarded || event.reversed || event.quotientLinks?.length) return false;
+  // A Safety Pin can cancel the drain without setting the guard flag.
+  if (event.hazard === 'rustPeg')
+    return event.ops.some((op) => op.kind === 'addChips' && op.chips < 0);
+  if (event.hazard === 'leechPeg')
+    return event.ops.some((op) => op.kind === 'addMult' && op.milli < 0);
+  return event.hazard === 'rift';
+}

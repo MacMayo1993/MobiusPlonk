@@ -1197,6 +1197,47 @@ body {
   width: min(78%, 30dvh, 19rem);
   aspect-ratio: 200 / 140;
 }
+.endless-progress {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  font: 600 clamp(0.91rem, 4.7cqi, 1.1rem)/1.15 var(--display);
+  text-wrap: balance;
+  color: #294e65;
+}
+.endless-steps {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  color: #763920;
+}
+.endless-steps span {
+  display: grid;
+  place-items: center;
+  width: 1.35em;
+  aspect-ratio: 1;
+  border: 1px solid #996838;
+  border-radius: 50%;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.endless-steps span:last-child {
+  border-radius: 25%;
+}
+.endless-steps .is-clear {
+  background: #e7ca90;
+}
+.endless-steps .is-current {
+  background: #294e65;
+  color: #fff4dc;
+  box-shadow:
+    0 0 0 1px #fff4dc,
+    0 0 0 2px #294e65;
+}
+@media (max-height: 520px) {
+  .round-intro-begin:has(.endless-progress) .round-intro-figure {
+    display: none;
+  }
+}
 .round-intro-figure .prop-one-draw {
   animation-delay: 0s;
 }

@@ -1,4 +1,4 @@
-import type { HazardId, LedgerEvent } from '../../core/index.ts';
+import { hazardApplied, type HazardId, type LedgerEvent } from '../../core/index.ts';
 
 /** Respond on the source post even when a rule acts on a distant rail, pan or bin. */
 export function hazardStroke(event: LedgerEvent): number {
@@ -7,14 +7,7 @@ export function hazardStroke(event: LedgerEvent): number {
     if (event.action === 'load') return event.hazard === 'wetInk' ? 1 : 0.38;
     return 1;
   }
-  if (event.kind !== 'contact' || event.guarded || event.reversed || event.quotientLinks?.length)
-    return 0;
-  // A Safety Pin can cancel the drain without setting the guard flag.
-  if (event.hazard === 'rustPeg')
-    return event.ops.some((op) => op.kind === 'addChips' && op.chips < 0) ? 1 : 0;
-  if (event.hazard === 'leechPeg')
-    return event.ops.some((op) => op.kind === 'addMult' && op.milli < 0) ? 1 : 0;
-  return event.hazard === 'rift' ? 1 : 0;
+  return event.kind === 'contact' && hazardApplied(event) ? 1 : 0;
 }
 
 /** A keyed iron cap can turn or telescope along its spindle. The socket stays fixed.

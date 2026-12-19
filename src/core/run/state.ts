@@ -138,6 +138,8 @@ export interface Workshop {
 
 export interface RunStats {
   readonly overkillSeals?: number;
+  /** Only the additional Seals actually awarded, including on migrated runs. */
+  readonly endlessSeals?: number;
   readonly drops: number;
   readonly bestDrop: number;
   readonly totalScore: number;

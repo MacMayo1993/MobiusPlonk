@@ -1,3 +1,4 @@
+import { impactAccent, rhythms } from './accents.ts';
 import { materialOf, vibrations } from './materials.ts';
 import type { Cabinet, LedgerEvent, MeterZoneKind } from '../core/index.ts';
 
@@ -10,10 +11,13 @@ export interface Haptics {
 
 // Browsers replace an in-flight vibration with the next request. A landing can interrupt a
 // peg tap, but a crowd of contacts must leave the landing's second pulse and a quiet gap.
-const PRIORITY = { peg: 0, feature: 1, seam: 2, landing: 3 } as const;
+const PRIORITY = { peg: 0, feature: 1, accent: 2, seam: 3, landing: 4 } as const;
 const QUIET_MS = 55;
 
-export function createHaptics(cabinet: Cabinet, prefs: { readonly haptics: boolean }): Haptics {
+export function createHaptics(
+  cabinet: Cabinet,
+  prefs: { readonly haptics: boolean; readonly reducedMotion?: boolean },
+): Haptics {
   let busyUntil = -Infinity;
   let priority = -1;
 
@@ -33,6 +37,11 @@ export function createHaptics(cabinet: Cabinet, prefs: { readonly haptics: boole
 
   return {
     event(event) {
+      const accent = impactAccent(event);
+      if (accent) {
+        pulse(prefs.reducedMotion ? accent.pattern[0]! : accent.pattern, PRIORITY.accent);
+        return;
+      }
       const material = materialOf(event);
       if (
         material &&
@@ -44,8 +53,9 @@ export function createHaptics(cabinet: Cabinet, prefs: { readonly haptics: boole
       switch (event.kind) {
         case 'contact':
           if (event.passed) break;
-          if (event.hazard) pulse([28, 24, 16], PRIORITY.feature);
-          else if (event.stamp === 'renaissance' && event.cash > 0)
+          if (event.hazard) {
+            if (!event.guarded) pulse(9, PRIORITY.peg);
+          } else if (event.stamp === 'renaissance' && event.cash > 0)
             pulse([9, 20, 9], PRIORITY.feature);
           else if (event.echoed || event.stamp === 'fractal') pulse([14, 26, 10], PRIORITY.feature);
           else if (event.part && event.part !== 'blackHole')
@@ -65,14 +75,14 @@ export function createHaptics(cabinet: Cabinet, prefs: { readonly haptics: boole
           pulse([21, 18, 10, 16, 7], PRIORITY.seam);
           break;
         case 'cross':
-          pulse([18, 34, 32], PRIORITY.seam);
+          pulse(rhythms.cross.pattern, PRIORITY.seam);
           break;
         case 'bin': {
           const bins = event.row === 'top' ? cabinet.topBins?.bins : cabinet.bins;
           const effect = bins?.[event.bin]?.effect.kind;
-          if (event.jackpotCollected) pulse([32, 30, 12, 22, 12], PRIORITY.landing);
-          else if (effect === 'mult') pulse([36, 26, 15], PRIORITY.landing);
-          else if (effect === 'cash') pulse([15, 22, 15], PRIORITY.landing);
+          if (event.jackpotCollected) pulse(rhythms.jackpot.pattern, PRIORITY.landing);
+          else if (effect === 'mult') pulse(rhythms.mult.pattern, PRIORITY.landing);
+          else if (effect === 'cash') pulse(rhythms.cash.pattern, PRIORITY.landing);
           else pulse(32, PRIORITY.landing);
           break;
         }
@@ -81,8 +91,8 @@ export function createHaptics(cabinet: Cabinet, prefs: { readonly haptics: boole
     launch(zone) {
       // Always acknowledge a new accepted drop, even immediately after the previous catch.
       busyUntil = -Infinity;
-      if (zone === 'crit') pulse([12, 22, 12, 22, 32], PRIORITY.seam);
-      else if (zone === 'red' || zone === 'void') pulse([43, 24, 12], PRIORITY.seam);
+      if (zone === 'crit') pulse(rhythms.crit.pattern, PRIORITY.seam);
+      else if (zone === 'red' || zone === 'void') pulse(rhythms.nega.pattern, PRIORITY.seam);
       else pulse(14, PRIORITY.feature);
     },
     action(kind, still) {

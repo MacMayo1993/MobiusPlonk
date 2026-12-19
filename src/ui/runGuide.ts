@@ -1,4 +1,4 @@
-import type { Stage } from '../core/index.ts';
+import type { Stage, endlessProgress } from '../core/index.ts';
 import { button, compactScore, el, score } from './dom.ts';
 import { signedScore } from './receiptView.ts';
 import { bookMargin } from './bookMargin.ts';
@@ -57,6 +57,7 @@ export function dropSummaryPage(
     /** Where the PLONKS landed and the cash the drop earned. */
     landed: string | null;
     objective?: string | null;
+    milestone?: string;
   } & (DropRecap | { stage: Stage; detail: string }),
   onNext: () => void,
   onStats: () => void,
@@ -97,6 +98,7 @@ export function dropSummaryPage(
   }
   if (result.adjustment) page.append(el('p', 'stage-summary-goal', result.adjustment));
   if (result.objective) page.append(el('p', 'stage-summary-goal', result.objective));
+  if (result.milestone) page.append(el('p', 'stage-summary-goal', result.milestone));
   const actions = el('div', 'stage-summary-actions');
   const next = button(result.nextLabel, 'btn btn-primary', onNext);
   next.dataset.autofocus = '';
@@ -111,6 +113,7 @@ export function dropSummaryPage(
 }
 
 export interface RoundIntro {
+  readonly endless?: ReturnType<typeof endlessProgress>;
   /** Stage within the current level. */
   readonly round: Stage;
   readonly target: number;
@@ -139,6 +142,33 @@ export function roundIntroPage(
   target.style.setProperty('--score-length', String(total.length));
   target.append(el('strong', '', total), el('span', '', drops));
   begin.append(figure, target);
+  const cycle = intro.endless;
+  if (cycle) {
+    const progress = el('span', 'endless-progress');
+    const steps = el('span', 'endless-steps', 'Cycle ' + cycle.cycle);
+    for (let i = 1; i <= cycle.length; i++) {
+      const mark = el(
+        'span',
+        i === cycle.step ? 'is-current' : i < cycle.step ? 'is-clear' : '',
+        String(i),
+      );
+      mark.setAttribute('aria-hidden', 'true');
+      steps.append(mark);
+    }
+    steps.setAttribute(
+      'aria-label',
+      `Cycle ${cycle.cycle}, level ${cycle.step} of ${cycle.length}`,
+    );
+    progress.append(
+      steps,
+      el(
+        'span',
+        '',
+        `Closing reward · ${cycle.seals} seals${cycle.label ? ' + ' + cycle.label : ''}`,
+      ),
+    );
+    begin.append(progress);
+  }
   if (intro.objective) begin.append(el('span', 'round-intro-objective', intro.objective));
   if (intro.detail) begin.append(el('span', 'round-intro-detail', intro.detail));
   begin.append(el('span', 'round-intro-action', 'Begin'));

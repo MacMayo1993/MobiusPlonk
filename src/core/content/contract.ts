@@ -145,7 +145,7 @@ export const ECONOMY = {
 /**
  * Seals awarded on clearing a round: front-loaded early so a player earns a full 10-seal Peg Pack
  * by Round 3 (4, 3, 3), then 2 per round for R4–R9, 6 on winning Round 10 (28 per full win), and
- * 3 per Endless clear.
+ * 3 base Seals per Endless clear, plus the cycle bonus in run/endless.ts.
  */
 export const OVERKILL = {
   first: 2,

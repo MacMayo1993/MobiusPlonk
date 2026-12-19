@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROUNDS, type Cabinet } from '../core/index.ts';
+import { endlessProgress, ROUNDS, type Cabinet, type Stage } from '../core/index.ts';
 import type { CabinetFrame } from './coords.ts';
 
 // The cabinet follows the Contract, even when Endless starts reusing the daylight paintings.
@@ -21,8 +21,86 @@ export function cabinetFinish(level: number): Finish {
   return 'brass';
 }
 
+// Silver, rose gold and pale electrum rotate with the Endless bosses.
+// Share the same swatches with the relic gallery, rim, engraving and bin faces.
+const cycleMetals = [
+  finishes.endless,
+  { metal: '#f4b898', enamel: '#351d35', light: '#ff9d8a' },
+  { metal: '#f5df93', enamel: '#0e3436', light: '#86f5bf' },
+];
 export function finishPalette(level: number) {
-  return finishes[cabinetFinish(level)];
+  const cycle = endlessProgress(level)?.cycle;
+  return cycle ? cycleMetals[(cycle - 1) % cycleMetals.length]! : finishes[cabinetFinish(level)];
+}
+type Palette = ReturnType<typeof finishPalette>;
+
+/** The two end caps are mirror images. Each level seats one more pair of
+ * beveled stones, growing out from a central clasp with one cut per stage. */
+export function createCapSettings(width: number, y: number, z: number) {
+  const profile = [
+    [1, 0, 0x241812],
+    [1, 0.18, 0x6f4b2a],
+    [0.84, 0.6, 0xffeaba],
+    [0.72, 0.61, 0xfff4d6],
+    [0.62, 0.36, 0x1b1111],
+    [0.57, 0.5, 0x576c70],
+    [0.36, 1, 0xffffff],
+    [0, 1, 0xe2f9ff],
+  ] as const;
+  const geometry = new THREE.LatheGeometry(
+    profile.map(([r, h]) => new THREE.Vector2(r, h)),
+    8,
+  );
+  const colors = [];
+  for (let ring = 0; ring <= 8; ring++)
+    for (const [, , color] of profile) colors.push(...new THREE.Color(color).toArray());
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.rotateX(Math.PI / 2);
+  const mesh = new THREE.InstancedMesh(
+    geometry,
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      flatShading: true,
+      metalness: 0.48,
+      roughness: 0.31,
+    }),
+    4 * ROUNDS.length + 6,
+  );
+  mesh.name = 'Cabinet milestones';
+  mesh.frustumCulled = false;
+  let current = 0;
+  let currentStage: Stage | undefined;
+  return {
+    mesh,
+    apply(level: number, stage: Stage) {
+      if (current === level && currentStage === stage) return;
+      current = level;
+      currentStage = stage;
+      const progress = endlessProgress(level);
+      const count = progress?.step ?? level;
+      const gap = (width / 2 - 0.53) / (progress?.length ?? ROUNDS.length);
+      const finish = finishPalette(level);
+      const metal = new THREE.Color(finish.metal);
+      const jewel = new THREE.Color(finish.light).multiplyScalar(1.5);
+      const matrix = new THREE.Matrix4();
+      mesh.count = 0;
+      function seat(x: number, side: number, radius: number, color: THREE.Color) {
+        matrix.makeScale(radius, 0.066, 0.045).setPosition(x, side * y, z);
+        mesh.setMatrixAt(mesh.count, matrix);
+        mesh.setColorAt(mesh.count++, color);
+      }
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < stage; i++) seat(0.17 * (i - (stage - 1) / 2), side, 0.08, jewel);
+        for (let i = 1; i <= count; i++) {
+          const x = 0.31 + i * gap;
+          const radius = gap * (i === count ? 0.46 : 0.34);
+          for (const sign of [-1, 1]) seat(sign * x, side, radius, i === count ? jewel : metal);
+        }
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor!.needsUpdate = true;
+    },
+  };
 }
 
 function plate(width: number, height: number) {
@@ -37,8 +115,8 @@ function plate(width: number, height: number) {
 }
 
 // A single milled strip runs along the stiles and turns sideways across both caps.
-function border(g: CanvasRenderingContext2D, finish: Finish) {
-  const { metal, enamel, light } = finishes[finish];
+function border(g: CanvasRenderingContext2D, finish: Finish, palette: Palette) {
+  const { metal, enamel, light } = palette;
   const { width, height } = g.canvas;
   const bevel = g.createLinearGradient(0, 0, width, 0);
   bevel.addColorStop(0, '#171415');
@@ -130,8 +208,14 @@ function border(g: CanvasRenderingContext2D, finish: Finish) {
   }
 }
 
-function engraving(g: CanvasRenderingContext2D, finish: Finish, radius: number) {
-  const { metal, light } = finishes[finish];
+function engraving(
+  g: CanvasRenderingContext2D,
+  finish: Finish,
+  radius: number,
+  palette: Palette,
+  level: number,
+) {
+  const { metal, light } = palette;
   g.save();
   g.scale(radius, radius);
   const ring = (r: number) => {
@@ -142,8 +226,9 @@ function engraving(g: CanvasRenderingContext2D, finish: Finish, radius: number) 
   g.strokeStyle = metal;
   g.lineWidth = 0.008;
   g.globalAlpha = 0.43;
+  // Graduations are cut first, then the inner dial and compass work.
   ring(1);
-  ring(0.91);
+  if (level > 2) ring(0.91);
   g.fillStyle = metal;
   for (let i = 0; i < 72; i++) {
     g.fillRect(-0.004, -0.987, 0.008, i % 6 === 0 ? 0.066 : 0.025);
@@ -152,6 +237,10 @@ function engraving(g: CanvasRenderingContext2D, finish: Finish, radius: number) 
   g.globalAlpha = 0.31;
   g.strokeStyle = light;
   // Intersecting compass circles give way to the eclipse and finally a twisted double loop.
+  if (finish === 'brass') {
+    g.restore();
+    return;
+  }
   if (finish === 'copper') {
     for (let i = 0; i < 6; i++) {
       g.beginPath();
@@ -199,8 +288,15 @@ function engraving(g: CanvasRenderingContext2D, finish: Finish, radius: number) 
 
 /** Print the inner shadow, reflected edge light and level engraving together on the existing
  * cavity plane. All coordinates remain in cabinet space, including on legacy layouts. */
-function well(g: CanvasRenderingContext2D, finish: Finish, cabinet: Cabinet, frame: CabinetFrame) {
-  const { enamel, light, metal } = finishes[finish];
+function well(
+  g: CanvasRenderingContext2D,
+  finish: Finish,
+  cabinet: Cabinet,
+  frame: CabinetFrame,
+  palette: Palette,
+  level: number,
+) {
+  const { enamel, light, metal } = palette;
   const w = g.canvas.width;
   const h = g.canvas.height;
   g.clearRect(0, 0, w, h);
@@ -214,10 +310,10 @@ function well(g: CanvasRenderingContext2D, finish: Finish, cabinet: Cabinet, fra
   field.addColorStop(1, metal + '40');
   g.fillStyle = field;
   g.fillRect(0, 0, w, h);
-  if (finish !== 'brass') {
+  if (level > 1) {
     g.save();
     g.translate(w / 2, (top + bottom) / 2);
-    engraving(g, finish, Math.min(w, bottom - top) * 0.428);
+    engraving(g, finish, Math.min(w, bottom - top) * 0.428, palette, level);
     g.restore();
   }
   // Deep lip under the upper-left key, a bounced highlight on the opposite bevel.
@@ -250,26 +346,32 @@ function well(g: CanvasRenderingContext2D, finish: Finish, cabinet: Cabinet, fra
   }
 }
 
-/** Reuse both GPU allocations. A render of the same finish never repaints the canvases. */
+/** Reuse both GPU allocations. Repaint only when the engraving or palette changes. */
 export function createCabinetInlay(cabinet: Cabinet, frame: CabinetFrame) {
   const strip = plate(32, 1024);
   const field = plate(
     768,
     Math.round((768 * (frame.bottom - frame.top)) / (cabinet.railRight - cabinet.railLeft)),
   );
-  let current: Finish | undefined;
+  let current: Palette | undefined;
+  let engravingLevel = 0;
   return {
     trim: strip.texture,
     cavity: field.texture,
     apply(level: number) {
       const finish = cabinetFinish(level);
-      if (finish === current) return;
-      current = finish;
-      border(strip.g, finish);
-      well(field.g, finish, cabinet, frame);
-      strip.texture.needsUpdate = true;
+      const palette = finishPalette(level);
+      const nextEngraving = Math.min(level, 3);
+      if (palette === current && nextEngraving === engravingLevel) return;
+      if (palette !== current) {
+        border(strip.g, finish, palette);
+        strip.texture.needsUpdate = true;
+      }
+      current = palette;
+      engravingLevel = nextEngraving;
+      well(field.g, finish, cabinet, frame, palette, level);
       field.texture.needsUpdate = true;
-      return finishes[finish];
+      return palette;
     },
   };
 }

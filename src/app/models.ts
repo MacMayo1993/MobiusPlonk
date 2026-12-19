@@ -4,7 +4,8 @@ import { pegGuide } from './pegGuide.ts';
 import { visitorFor, VISITORS, type DropResult } from '../core/index.ts';
 import {
   BOSSES,
-  overkill,
+  clearRewards,
+  endlessProgress,
   CATCHER_RULES,
   catcherRule,
   cabinetById,
@@ -179,6 +180,7 @@ export function roundIntroModel(run: RunState) {
   else if (boss) detail = activeCatcherRule(run)?.label ?? boss.label;
   else if (info.rule) detail = info.brief;
   return {
+    ...(info.endless && { endless: endlessProgress(run.round) }),
     label: boss ? `${level} · Boss` : level === title ? '' : level,
     title,
     detail,
@@ -261,7 +263,7 @@ export function dropRecapModel(after: RunState, applied: AppliedDrop) {
 export function roundClearModel(cleared: RunState, after: RunState, rewardLabel: string) {
   const level = levelName(cleared.round);
   const next = after.phase === 'aiming' && after.stage ? roundIntroModel(after) : null;
-  const earned = overkill(after);
+  const { earned, progress, exchange } = clearRewards(after);
   const tier = earned.prizes.savant
     ? 'Savant choice'
     : earned.prizes.pack
@@ -291,6 +293,12 @@ export function roundClearModel(cleared: RunState, after: RunState, rewardLabel:
         ? `+${money(after.workshop.pay)} · ${reward}`
         : reward,
     objective: next?.objective ?? null,
+    ...(!next &&
+      progress?.label && {
+        milestone: exchange
+          ? `Duplicate prize · +${exchange} seals included`
+          : `${progress.label} unlocked`,
+      }),
   };
 }
 
@@ -808,6 +816,7 @@ export function workshopModel(
     return { ...card, price: 0 };
   };
   return {
+    endlessRewards: run.round > ROUNDS.length,
     prizes: Object.values(w.prizes ?? {}).filter(Boolean).length,
     packs: packModels(run, shopping),
     openPack:
@@ -904,6 +913,13 @@ export function endModel(run: RunState): EndModel {
       hint: null,
       canEndless: true,
     };
+  }
+  if (info.endless) {
+    stats.push({
+      label: 'Endless levels cleared',
+      value: String(Math.max(0, run.round - ROUNDS.length - 1)),
+    });
+    stats.push({ label: 'Endless bonus seals', value: score(run.stats.endlessSeals ?? 0) });
   }
   const round = info.endless ? `Endless ${run.round - ROUNDS.length}` : `Level ${run.round}`;
   const quota = stageQuota(info.quota, run.round, run.stage, run.extraSockets);
