@@ -241,17 +241,26 @@ export function createMotifCollars(
   const reach = new Float32Array(positions.length).fill(radius);
   const batches = new Map<Die, PegInstances>();
   const colour = new THREE.Color();
+  // Auto-quality trades the clear lacquer, the costliest lobe in three's
+  // standard lighting, for the same metal without it. Both share the textures.
+  const lacquered: THREE.Material[] = [];
+  const plain: THREE.Material[] = [];
   for (const die of Object.keys(DIES) as Die[]) {
-    const material = new THREE.MeshPhysicalMaterial({
+    const surface = {
       map: caseFinish(die),
       metalness: 1,
       roughness: 1,
       metalnessMap: finish,
       roughnessMap: finish,
+      envMapIntensity: 1.26,
+    };
+    const material = new THREE.MeshPhysicalMaterial({
+      ...surface,
       clearcoat: 0.33,
       clearcoatRoughness: 0.225,
-      envMapIntensity: 1.26,
     });
+    lacquered.push(material);
+    plain.push(new THREE.MeshStandardMaterial(surface));
     const geometry = collarGeometry(die, radius);
     // Reserve the swept radius including the thickness of the tilted lip.
     // Compute this once, before the phone layout widens the geometry.
@@ -267,6 +276,19 @@ export function createMotifCollars(
     batches.set(die, new PegInstances(mesh));
     meshes.push(mesh);
     root.add(mesh);
+  }
+  // Changing `clearcoat` would rebuild the shader mid-drop. Swap materials instead, and
+  // keep one hidden batch in the plain finish so start-up compiles its shader too: same
+  // instancing, instance colour and attributes as the visible batches.
+  const warmPlain = new THREE.InstancedMesh(meshes[0]!.geometry, plain[0]!, 1);
+  warmPlain.name = 'motif-plain-warm-up';
+  warmPlain.setColorAt(0, colour);
+  warmPlain.visible = false;
+  root.add(warmPlain);
+  function setLacquer(on: boolean) {
+    meshes.forEach((mesh, i) => {
+      mesh.material = (on ? lacquered : plain)[i]!;
+    });
   }
 
   const sockets: (PegMotif | undefined)[] = [];
@@ -393,5 +415,16 @@ export function createMotifCollars(
     return Math.min(1, room / (halfWidths.get(stamp)! * scale * faceScale));
   }
 
-  return { root, meshes, set, read, reset, update, railFit };
+  return {
+    root,
+    meshes,
+    /** Both finishes, so a shader patch reaches whichever one is showing. */
+    materials: [...lacquered, ...plain],
+    setLacquer,
+    set,
+    read,
+    reset,
+    update,
+    railFit,
+  };
 }

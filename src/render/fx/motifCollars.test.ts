@@ -306,3 +306,33 @@ describe('machined peg settings', () => {
     }
   });
 });
+
+describe('collar finish under auto-quality', () => {
+  it('swaps the lacquer for a plain finish with the same textures, and back', () => {
+    const collars = setup();
+    const lacquered = collars.meshes.map((mesh) => mesh.material as THREE.MeshPhysicalMaterial);
+    collars.setLacquer(false);
+    for (const [i, mesh] of collars.meshes.entries()) {
+      const plain = mesh.material as THREE.MeshStandardMaterial;
+      expect(plain).not.toBeInstanceOf(THREE.MeshPhysicalMaterial);
+      expect(plain).toBeInstanceOf(THREE.MeshStandardMaterial);
+      expect(plain.map).toBe(lacquered[i]!.map);
+      expect(plain.roughnessMap).toBe(lacquered[i]!.roughnessMap);
+      expect(collars.materials).toContain(plain);
+    }
+    collars.setLacquer(true);
+    expect(collars.meshes.map((mesh) => mesh.material)).toEqual(lacquered);
+  });
+
+  it('keeps a hidden plain batch so start-up compiles the cheaper shader', () => {
+    const collars = setup();
+    const warm = collars.root.getObjectByName('motif-plain-warm-up') as THREE.InstancedMesh;
+    const batch = collars.meshes[0]!;
+    expect(warm.visible).toBe(false);
+    expect(warm.instanceColor).not.toBeNull();
+    expect(batch.instanceColor).not.toBeNull();
+    expect(Object.keys(warm.geometry.attributes)).toEqual(Object.keys(batch.geometry.attributes));
+    collars.setLacquer(false);
+    expect(warm.material).toBe(batch.material);
+  });
+});

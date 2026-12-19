@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { POWER_STEPS } from './plonkLight.ts';
 
 // Each die fits inside the existing dark steel edge. The printed face, relic trim
@@ -43,9 +44,16 @@ export function scoreRims(radius: number, tube: number) {
       tint.copy(gold).lerp(inlay, Math.min(1, cut * 1.7));
       colors.setXYZ(i, tint.r, tint.g, tint.b);
     }
-    geometry.computeVertexNormals();
+    // The torus repeats its first ring and first column to close the UV seam. Weld those
+    // copies before computing normals, or the light breaks along a rib crest at three
+    // o'clock and round the outer edge.
+    geometry.deleteAttribute('normal');
+    geometry.deleteAttribute('uv');
     geometry.setAttribute('color', colors);
-    return geometry;
+    const welded = mergeVertices(geometry);
+    geometry.dispose();
+    welded.computeVertexNormals();
+    return welded;
   });
 }
 
