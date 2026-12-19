@@ -1,0 +1,206 @@
+import { describe, expect, it } from 'vitest';
+import {
+  PARTS,
+  PHYSICS,
+  STARTER_CABINET as cab,
+  buildPegs,
+  encodeRun,
+  previewPegLaunch,
+  socketsFor,
+  startContract,
+  step,
+  type PartId,
+  type RunState,
+} from '../core/index.ts';
+import {
+  SHOWCASE,
+  SHOWCASE_BEATS,
+  showcaseTimeline,
+  type ShowcaseExample,
+  type ShowcaseHost,
+  type ShowcaseSearch,
+  type ShowcaseTimeline,
+  abilityCue,
+  atSockets,
+  exampleLine,
+  findShowcaseExample,
+} from './pegShowcase.ts';
+
+const PART_IDS = Object.keys(PARTS) as PartId[];
+const pegs = buildPegs(cab);
+
+/** A Workshop after clearing round one, with `part` waiting to be placed. */
+function placing(part: PartId): RunState {
+  const cleared = step(
+    { ...startContract(7), stage: 3, roundScore: 3e9 },
+    { type: 'launch', at: 500 },
+  ).state;
+  expect(cleared.phase).toBe('workshop');
+  return {
+    ...cleared,
+    phase: 'placing',
+    workshop: { ...cleared.workshop!, pending: { source: 'draft', part, price: 0 } },
+  };
+}
+
+/** The first socket in reading order, from the middle row out, that takes the part. */
+function socketFor(part: PartId): number {
+  const middle = Math.floor(Math.max(...pegs.map((p) => p.row)) / 2);
+  const order = [...pegs].sort(
+    (a, b) => Math.abs(a.row - middle) - Math.abs(b.row - middle) || a.id - b.id,
+  );
+  return order.find((p) => socketsFor(cab, part, p.id)?.[0] === p.id)!.id;
+}
+
+describe('placement showcase example', () => {
+  it.each(PART_IDS)('finds a preview drop that shows a newly placed %s', (part) => {
+    const pegId = socketFor(part);
+    const placed = step(placing(part), { type: 'place', pegId });
+    expect(placed.rejected).toBeUndefined();
+    const sockets = socketsFor(cab, part, pegId)!;
+    const example = findShowcaseExample(placed.state, cab, part, sockets);
+    expect(example, `${part} on ${pegId}`).not.toBeNull();
+    const { drop, cue, fromTick, untilTick, special } = example!;
+    expect(atSockets(cue, sockets)).toBe(true);
+    if (special) expect(abilityCue(part, cue)).toBe(true);
+    expect(drop.ledger).toContain(cue);
+    expect(fromTick).toBeLessThanOrEqual(cue.tick);
+    expect(untilTick).toBeGreaterThanOrEqual(cue.tick);
+    expect(untilTick - fromTick).toBeLessThanOrEqual(
+      Math.round((SHOWCASE.lead + SHOWCASE.follow) * PHYSICS.tickHz),
+    );
+    expect(exampleLine(cue).length).toBeGreaterThan(0);
+    // No ride round the band in the middle of an example.
+    expect(
+      drop.ledger.some((e) => e.kind === 'cross' && e.tick >= fromTick && e.tick <= untilTick),
+    ).toBe(false);
+  });
+
+  it('draws on the preview stream and leaves the run untouched', () => {
+    const part: PartId = 'furnace';
+    const pegId = socketFor(part);
+    const run = step(placing(part), { type: 'place', pegId }).state;
+    const saved = encodeRun(run);
+    const example = findShowcaseExample(run, cab, part, [pegId])!;
+    expect(encodeRun(run)).toBe(saved);
+    const base = step(run, { type: 'leaveWorkshop' }).state;
+    const samples = Array.from({ length: SHOWCASE.samples }, (_, i) => i);
+    const replayed = samples.some((i) =>
+      Array.from({ length: 1001 }, (_, at) => at).some(
+        (at) =>
+          Math.abs(at - 500) < 400 &&
+          previewPegLaunch(base, at, SHOWCASE.firstSample + i)?.ledger.length ===
+            example.drop.ledger.length &&
+          previewPegLaunch(base, at, SHOWCASE.firstSample + i)!.settlement.payout ===
+            example.drop.settlement.payout,
+      ),
+    );
+    expect(replayed).toBe(true);
+  });
+
+  it('names what the cue paid', () => {
+    expect(
+      exampleLine({
+        kind: 'contact',
+        tick: 1,
+        discId: 0,
+        pegId: 3,
+        part: 'furnace',
+        face: 1,
+        ops: [{ kind: 'addMult', milli: 600 }],
+        cash: 2,
+      } as never),
+    ).toBe('Red hit · +0.60 mult · +$2');
+  });
+});
+
+describe('placement showcase timeline', () => {
+  function host(playable = true) {
+    const calls: string[] = [];
+    let remaining = 0;
+    const h: ShowcaseHost = {
+      open: () => calls.push('open'),
+      feature: () => calls.push('feature'),
+      play: () => {
+        calls.push('play');
+        remaining = 1;
+        return playable;
+      },
+      step: (dt) => (remaining -= dt) <= 0,
+      reveal: () => calls.push('reveal'),
+      close: (now) => calls.push(now ? 'close now' : 'close'),
+    };
+    return { h, calls };
+  }
+  const example = {} as ShowcaseExample;
+  const found = (afterFrames: number): ShowcaseSearch => {
+    let n = 0;
+    return { advance: () => ++n >= afterFrames, result: () => example };
+  };
+  const run = (t: ShowcaseTimeline, seconds: number) => {
+    for (let s = 0; s < seconds; s += 1 / 60) t.update(1 / 60);
+  };
+
+  it('focuses, features, plays the example, holds, then closes', () => {
+    const { h, calls } = host();
+    const t = showcaseTimeline(h, found(4), () => false);
+    expect(calls).toEqual(['open']);
+    run(t, SHOWCASE_BEATS.focus + 0.05);
+    expect(t.phase()).toBe('feature');
+    run(t, SHOWCASE_BEATS.feature);
+    expect(t.phase()).toBe('example');
+    run(t, 1.05);
+    expect(t.phase()).toBe('hold');
+    run(t, SHOWCASE_BEATS.after + 0.05);
+    expect(calls).toEqual(['open', 'feature', 'play', 'close']);
+    expect(t.active()).toBe(false);
+  });
+
+  it('runs one search drop per frame and waits for the search before the example', () => {
+    const { h, calls } = host();
+    let frames = 0;
+    const slow: ShowcaseSearch = { advance: () => ++frames >= 200, result: () => example };
+    const t = showcaseTimeline(h, slow, () => false);
+    run(t, SHOWCASE_BEATS.focus + SHOWCASE_BEATS.feature + 0.5);
+    expect(t.phase()).toBe('feature');
+    expect(frames).toBeLessThan(200);
+    run(t, 2);
+    expect(calls).toContain('play');
+  });
+
+  it('names the example instead of playing it under reduced motion', () => {
+    const { h, calls } = host();
+    const t = showcaseTimeline(h, found(1), () => true);
+    run(t, SHOWCASE_BEATS.focus + SHOWCASE_BEATS.feature + 0.05);
+    expect(calls).toEqual(['open', 'feature', 'reveal']);
+    run(t, SHOWCASE_BEATS.told + 0.05);
+    expect(calls.at(-1)).toBe('close');
+  });
+
+  it('falls back to naming it when the board cannot play it, and holds the plate alone without one', () => {
+    const blocked = host(false);
+    const t = showcaseTimeline(blocked.h, found(1), () => false);
+    run(t, SHOWCASE_BEATS.focus + SHOWCASE_BEATS.feature + 0.05);
+    expect(blocked.calls).toEqual(['open', 'feature', 'play', 'reveal']);
+    const none = host();
+    const empty: ShowcaseSearch = { advance: () => true, result: () => null };
+    const u = showcaseTimeline(none.h, empty, () => false);
+    run(u, SHOWCASE_BEATS.focus + SHOWCASE_BEATS.feature + SHOWCASE_BEATS.plain + 0.1);
+    expect(none.calls).toEqual(['open', 'feature', 'close']);
+  });
+
+  it('skips to the end on a press and tears down at once on leaving, exactly once', () => {
+    const a = host();
+    const t = showcaseTimeline(a.h, found(1), () => false);
+    run(t, 0.3);
+    t.skip();
+    t.skip();
+    run(t, 3);
+    expect(a.calls).toEqual(['open', 'close']);
+    const b = host();
+    const u = showcaseTimeline(b.h, null, () => false);
+    u.cancel();
+    u.skip();
+    expect(b.calls).toEqual(['open', 'close now']);
+  });
+});

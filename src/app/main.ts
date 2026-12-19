@@ -1,5 +1,13 @@
 import { showPrizes, showPegStats, comparePegs } from '../ui/workshopIntel.ts';
 import { fittedLinks, forecastGuards } from './pegTrials.ts';
+import {
+  exampleLine,
+  showcaseSearch,
+  showcaseTimeline,
+  type ShowcaseExample,
+  type ShowcaseHost,
+  type ShowcaseTimeline,
+} from './pegShowcase.ts';
 import { mountExhibitGlass } from '../ui/exhibitGlass.ts';
 import { activeChoices, traceOptions, isExhibit, holdUnavailable } from '../core/index.ts';
 import { offerName } from '../ui/exhibitControls.ts';
@@ -145,6 +153,7 @@ import { DISC_Z, createDiscFactory, createDiscsView } from '../render/discsView.
 import { createMotes } from '../render/fx/motes.ts';
 import { createParticles } from '../render/fx/particles.ts';
 import { createPopups } from '../render/fx/popups.ts';
+import { createSpotlight } from '../render/fx/spotlight.ts';
 import { createMobiusBand } from '../render/mobiusBand.ts';
 import {
   HAZARD_COLORS,
@@ -169,6 +178,7 @@ import { walkthroughDrop, walkthroughPegs, walkthroughPractice } from './walkthr
 import type { LiveDemoScene } from './cardDemos.ts';
 import { mountPegDrag } from '../ui/pegDrag.ts';
 import { mountBoardZoom } from '../ui/boardZoom.ts';
+import { mountPegShowcase } from '../ui/pegShowcase.ts';
 import { readJson, writeText, markTutorialSeen, tutorialSeen } from '../platform/storage.ts';
 import { awayBody, mountMint, type UpgradeId } from '../ui/mint.ts';
 import { confirm, createModalHost, type Modal } from '../ui/modal.ts';
@@ -197,6 +207,7 @@ import '../ui/cardFeedback.css';
 import '../ui/shopLeaf.css';
 import '../ui/bookPages.css';
 import '../ui/chrome.css';
+import '../ui/pegShowcase.css';
 import '../ui/aimBar.css';
 import '../ui/critLaunch.css';
 import '../ui/insights.css';
@@ -290,6 +301,12 @@ const PART_REVEAL_STEP_MS = 350;
 const ROUND_INTRO_MS = 2600;
 /** The title cabinet is shown 7% larger than its Mint-style fit. */
 const TITLE_BOARD_SCALE = 1.07;
+/**
+ * The placement showcase holds a new peg at up to this many times the fit, this many slot
+ * heights above the board's middle, clear of the placard under it.
+ */
+const SHOWCASE_ZOOM = 2.1;
+const SHOWCASE_LIFT = 0.12;
 /** While the Mint is on screen, it saves the time this often, so a closed tab loses little. */
 const MINT_HEARTBEAT_S = 10;
 
@@ -706,6 +723,9 @@ function main(): void {
   const histories = new Map<number, Journey>();
   let print: PrintRecord | null = null;
   const playback = createPlayback(discs, cabinet, band.isRiding);
+  /** Plays a newly placed part's example drop while the Workshop's board is otherwise idle. */
+  const showcasePlayer = createPlayback(discs, cabinet, band.isRiding);
+  const spotlight = createSpotlight(prefs);
   function clearLanded() {
     playback.clearResting();
     histories.clear();
@@ -723,11 +743,14 @@ function main(): void {
     discs.root,
     particles.root,
     popups.root,
+    spotlight.mesh,
   );
   const screen = mountScreenFlash(document.body, prefs);
   const director = createDirector({
     trackOf: (id) =>
-      tutDemo ? tutDemo.player.trackOf(id) : (playback.trackOf(id) ?? flights.trackOf(id)),
+      tutDemo
+        ? tutDemo.player.trackOf(id)
+        : (playback.trackOf(id) ?? flights.trackOf(id) ?? showcasePlayer.trackOf(id)),
     vitrine,
     cabinet,
     frame,
@@ -882,6 +905,15 @@ function main(): void {
   let inspectPinned = false;
   const pegInspector = mountPegInspector(() => clearInspect());
   board.append(pegInspector.element);
+  /** The close-up on a part just placed (app/pegShowcase.ts); null when none is on screen. */
+  let showcase: ShowcaseTimeline | null = null;
+  /**
+   * The Shoppe page is projected onto the cabinet, so it waits until the camera is back out;
+   * shown during the pull-back it would arrive cropped and shrinking.
+   */
+  let shoppeWaiting = false;
+  const showcasePlate = mountPegShowcase(() => showcase?.skip());
+  board.append(showcasePlate.element);
 
   /** The board as it stands: the Mint's or the run's placements and Vane facings. */
   const boardNow = () => {
@@ -1708,7 +1740,8 @@ function main(): void {
     vitrine.setCovered(!setup && visit ? visit.covered : []);
     if (playing === 'none' && active) liveGallery.reset(active, equipped);
 
-    const shopOpen = betweenRounds && !seeingBoard;
+    // A new peg's showcase holds the Shoppe back until the camera has moved out again.
+    const shopOpen = betweenRounds && !seeingBoard && !showcase && !shoppeWaiting;
     workshop.panel.hidden = !shopOpen;
     shopPage = shopOpen ? workshop.panel : null;
     if (shopOpen) stage.invalidate();
@@ -1823,6 +1856,7 @@ function main(): void {
   /** Run a command, show the result and play a cue. False if it was refused. */
   function command(cmd: Command, cue: 'click' | 'buy' | 'place' | null): boolean {
     if (mode !== 'game' || playing === 'run') return false;
+    showcase?.skip();
     sound.unlock();
     const result = controller.dispatch(cmd);
     if (result.rejected) {
@@ -2519,6 +2553,158 @@ function main(): void {
         duration: 385,
       });
   }
+  /**
+   * The close-up on a part just placed: the camera moves in, the board dims round it, a placard
+   * names it, the pegs it works with light up, and, on a Contract board, a preview drop shows it
+   * at work. Skipped by any press; torn down by leaving the screen.
+   */
+  function startShowcase(part: PartId, sockets: readonly number[], stamp?: StampId): void {
+    showcase?.cancel();
+    if (sockets.length === 0) return;
+    const owner = generation;
+    const lead = sockets[0]!;
+    const centre = view.pegPosition(lead).clone();
+    for (const id of sockets.slice(1)) centre.add(view.pegPosition(id));
+    centre.divideScalar(sockets.length);
+    const before = placementMap(
+      (mode === 'mint' ? mint.state().placements : (shown?.placements ?? [])).filter(
+        (p) => !sockets.includes(p.pegId),
+      ),
+    );
+    const links = fittedLinks(
+      cabinet,
+      before,
+      sockets,
+      part,
+      mode === 'game' ? (shown ?? undefined) : undefined,
+    );
+    const combo = links[0];
+    const preview = previewOf(sockets, part);
+    const targets = combo
+      ? [combo.a, combo.b].filter((id) => !sockets.includes(id))
+      : preview.links.map((link) => link.pegId);
+    const colour = combo ? PAIR_RULES[combo.effect].color : PART_COLORS[part];
+    // The pool holds the part and its neighbours (both ends of a pair); the sight-lines to
+    // the pegs it works with lead out of it. Zoom only as far as keeps the pool in view.
+    let reach = frame.len(96);
+    for (const id of sockets)
+      reach = Math.max(reach, view.pegPosition(id).distanceTo(centre) + frame.len(60));
+    const zoom = Math.min(SHOWCASE_ZOOM, Math.max(1.15, frame.worldWidth / (2.8 * reach)));
+    const run = mode === 'game' ? shown : null;
+    const search =
+      run && run.phase === 'workshop' ? showcaseSearch(run, cabinet, part, sockets) : null;
+    const rarity = itemRarity('part', part);
+    let played: ShowcaseExample | null = null;
+    let closed = false;
+    const reveal = (example: ShowcaseExample) =>
+      showcasePlate.example(exampleLine(example.cue), example.special);
+    const host: ShowcaseHost = {
+      open() {
+        clearInspect();
+        board.classList.add('is-showcasing');
+        stage.setFocus(centre, zoom, SHOWCASE_LIFT);
+        spotlight.show(centre, reach);
+        showcasePlate.show({
+          part,
+          name: PARTS[part].name,
+          rarity,
+          rarityLabel: RARITY_LABEL[rarity],
+          colour: css(PART_COLORS[part]),
+          summary: PARTS[part].summary,
+          ...(stamp && {
+            stamp,
+            stampLine: `${STAMPS[stamp].name} motif: ${STAMPS[stamp].summary}`,
+          }),
+          sockets: sockets.length,
+        });
+      },
+      feature() {
+        view.setInspect(lead, targets, colour);
+        view.setFieldPreview(
+          preview.field
+            ? {
+                pegId: lead,
+                colour,
+                field: preview.field,
+                ...(preview.kick ? { kick: preview.kick } : {}),
+              }
+            : null,
+        );
+        for (const id of sockets) view.flashPeg(id, 2, PART_COLORS[part]);
+      },
+      play(example) {
+        // Only an idle Contract board: the Mint's flights and a drop in play own the chips.
+        if (mode !== 'game' || playing !== 'none' || playback.isPlaying()) return false;
+        if (playback.restingCount() > 0) return false;
+        played = example;
+        const { cue } = example;
+        director.reset();
+        director.setCalm(false);
+        director.startDrop();
+        showcasePlayer.setSpeed(1);
+        showcasePlayer.start(example.drop, {
+          fromTick: example.fromTick,
+          onEvent(event) {
+            if (closed) return;
+            director.onEvent(event);
+            sound.event(event);
+            if (
+              event.kind === cue.kind &&
+              event.tick === cue.tick &&
+              ('pegId' in event ? event.pegId : -1) === ('pegId' in cue ? cue.pegId : -1)
+            )
+              reveal(example);
+          },
+          onFinish() {},
+        });
+        return true;
+      },
+      step(dt) {
+        showcasePlayer.update(dt * director.timeScale());
+        return !played || !showcasePlayer.isPlaying() || showcasePlayer.tick() >= played.untilTick;
+      },
+      reveal(example) {
+        reveal(example);
+        for (const id of sockets) view.flashPeg(id, 2, PART_COLORS[part]);
+      },
+      close(now) {
+        closed = true;
+        if (showcase === timeline) showcase = null;
+        if (now) stage.resetFocus();
+        else stage.setFocus(null);
+        spotlight.hide(now);
+        showcasePlate.hide(now);
+        view.setInspect(null);
+        view.setFieldPreview(null);
+        if (played) {
+          // Stop the example where it is: its chips leave the board and its effects clear.
+          showcasePlayer.skip();
+          showcasePlayer.clearResting();
+          director.reset();
+          director.setCalm(mode !== 'game');
+        }
+        if (now || generation !== owner) {
+          shoppeWaiting = false;
+          board.classList.remove('is-showcasing');
+          return;
+        }
+        // The frame loop brings the Shoppe and the board controls back once the camera is out
+        // (`shoppeWaiting`); until then the zoom control would show through the fading placard.
+        shoppeWaiting = true;
+        render();
+      },
+    };
+    const timeline = showcaseTimeline(host, search, () => prefs.reducedMotion);
+    showcase = timeline.active() ? timeline : null;
+  }
+  /** Leaving the screen: no showcase, no pull-back, nothing waiting on one. */
+  function endShowcase(): void {
+    showcase?.cancel();
+    shoppeWaiting = false;
+    board.classList.remove('is-showcasing');
+    stage.resetFocus();
+    spotlight.hide(true);
+  }
   async function tryPlace(pegId: number): Promise<void> {
     if (mode === 'mint' && mintPendingPack) {
       const { index, part } = mintPendingPack;
@@ -2562,6 +2748,7 @@ function main(): void {
       }
       stage.rig.shake(0.12);
       announcer.toast(`${PARTS[part].name} installed (${SEAL_SHOP.partRuns} runs).`);
+      startShowcase(part, sockets);
       render();
       return;
     }
@@ -2655,6 +2842,7 @@ function main(): void {
     status = pending.stamp
       ? `${PARTS[pending.part].name} (${STAMPS[pending.stamp].name}) installed.`
       : `${PARTS[pending.part].name} installed.`;
+    startShowcase(pending.part, sockets, pending.stamp);
     render();
   }
 
@@ -2864,6 +3052,17 @@ function main(): void {
     );
   };
   bindSteering(board, steering, canSteer);
+  // While a new peg's showcase holds the board, a press there only moves it on: it must not
+  // also lift a peg, open one, pan, or reach the Mint's hopper.
+  const showcasePress = (event: Event): void => {
+    if (!showcase || modals.isOpen()) return;
+    if (!(event.target instanceof Node) || !board.contains(event.target)) return;
+    event.stopPropagation();
+    event.preventDefault();
+    if (event.type === 'click') showcase.skip();
+  };
+  window.addEventListener('pointerdown', showcasePress, true);
+  window.addEventListener('click', showcasePress, true);
   board.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary || event.button !== 0) return;
     boardPress = null;
@@ -2928,7 +3127,7 @@ function main(): void {
     }
   });
   board.addEventListener('pointermove', (event) => {
-    if (event.pointerType !== 'mouse' || !heatmap.overlay.hidden) return;
+    if (event.pointerType !== 'mouse' || !heatmap.overlay.hidden || showcase) return;
     const overVitrine = vitrine.relicAt(event) !== null;
     const overSpecial = !placingItem() ? specialPegAt(event) : null;
     board.classList.toggle('is-over-magnet', overVitrine || overSpecial !== null);
@@ -2937,7 +3136,7 @@ function main(): void {
     }
   });
   board.addEventListener('pointerleave', () => {
-    if (!inspectPinned) clearInspect();
+    if (!inspectPinned && !showcase) clearInspect();
   });
   board.addEventListener('click', (event) => {
     if (!placingItem() || modals.isOpen()) return;
@@ -3334,6 +3533,7 @@ function main(): void {
     if (switchBoard('mint', mint.state().cabinetId)) return;
     controller.syncRewards();
     closeRunGuide();
+    endShowcase();
     generation++;
     skip();
     clearLanded();
@@ -3465,6 +3665,7 @@ function main(): void {
     contributions = loadContributions(run);
     closeRunGuide();
     leaveMint();
+    endShowcase();
     generation++;
     quotaOpen = false;
     skip();
@@ -3595,6 +3796,7 @@ function main(): void {
 
   function showMenu(): void {
     leaveMint();
+    endShowcase();
     generation++;
     skip();
     clearLanded();
@@ -4085,6 +4287,7 @@ function main(): void {
       loopWait: 0,
       handle: null as TutorialBookHandle | null,
     };
+    endShowcase();
     tutDemo = state;
     boardZoom.show(false);
     clearInspect();
@@ -4230,6 +4433,7 @@ function main(): void {
   /** The Euclid book. `ask` opens on the cover question instead of the lesson. */
   function openRunGuide(ask = false): void {
     if (guide) return;
+    endShowcase();
     generation++;
     skip();
     clearLanded();
@@ -4581,6 +4785,14 @@ function main(): void {
       aim.steer(settings.steering === 'off' ? null : force);
     }
     playback.update(dt * scale);
+    showcase?.update(dt);
+    if (shoppeWaiting && !stage.focusing()) {
+      shoppeWaiting = false;
+      if (!showcase) board.classList.remove('is-showcasing');
+      render();
+      if (shopPage && !prefs.reducedMotion)
+        shopPage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
+    }
     if (playing === 'run') {
       liveGallery.tick(playback.tick());
       exhibitGlass.tick(playback.tick());
@@ -4596,6 +4808,7 @@ function main(): void {
     vitrine.update(dt);
     // Sparks slow down with the board, but never freeze.
     particles.update(dt * Math.max(0.25, scale));
+    spotlight.update(dt);
     if (mode === 'mint') {
       mintClock += dt;
       const now = Date.now();
@@ -4669,6 +4882,11 @@ function main(): void {
       (event.target instanceof Element && event.target.closest('textarea, summary'))
     )
       return;
+    if (showcase && !modals.isOpen() && [' ', 'Enter', 'Escape'].includes(event.key)) {
+      event.preventDefault();
+      showcase.skip();
+      return;
+    }
     if (mode === 'menu' && !modals.isOpen()) {
       if (guide) {
         if (practice && event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {

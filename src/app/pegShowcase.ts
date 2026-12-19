@@ -1,0 +1,314 @@
+import {
+  AIM,
+  PHYSICS,
+  buildPegs,
+  encounter,
+  isGuardPeg,
+  meterFor,
+  meterX,
+  previewPegLaunch,
+  step,
+  zoneAt,
+  type Cabinet,
+  type DropResult,
+  type LedgerEvent,
+  type PartId,
+  type RunState,
+} from '../core/index.ts';
+
+/**
+ * The ledger event that shows a part doing what it is for: what the Field Guide's demo cues on
+ * and what the placement showcase plays. Most parts show themselves on a direct hit; the rest
+ * on the turn that makes them different.
+ */
+export function abilityCue(part: PartId, e: LedgerEvent): boolean {
+  if (isGuardPeg(part)) return e.kind === 'guard' && e.part === part;
+  if (part === 'rubberBandPeg') return e.kind === 'bandBounce';
+  if (part === 'compoundPeg') return e.kind === 'contact' && e.part === part && !!e.compounded;
+  if (part === 'escrowPeg')
+    return e.kind === 'contact' && e.part === part && e.face === 1 && e.pegMemory === 0;
+  if (
+    part === 'inheritancePeg' ||
+    part === 'equalizerPeg' ||
+    part === 'vampirePeg' ||
+    part === 'conductorPeg'
+  )
+    return e.kind === 'transfer' && e.part === part;
+  return e.kind === 'contact' && e.part === part;
+}
+
+/** The event happened at one of these sockets (either end of a Rubber Band). */
+export function atSockets(e: LedgerEvent, sockets: readonly number[]): boolean {
+  if (e.kind === 'bandBounce') return sockets.includes(e.pegId) || sockets.includes(e.partnerPegId);
+  return e.kind !== 'pulse' && 'pegId' in e && sockets.includes(e.pegId);
+}
+
+/** A slice of a preview drop that shows a newly placed part at work. */
+export interface ShowcaseExample {
+  readonly drop: DropResult;
+  /** The event the slice is built round. */
+  readonly cue: LedgerEvent;
+  readonly fromTick: number;
+  readonly untilTick: number;
+  /** The cue is the part's own turn (`abilityCue`), not only a plain hit on it. */
+  readonly special: boolean;
+}
+
+/** Presentation timing and search budget for the placement showcase. */
+export const SHOWCASE = {
+  /** Seconds of the drop shown before the cue, and after it. */
+  lead: 0.7,
+  follow: 1.15,
+  /** Preview drops tried at most: each costs a full simulation on the main thread. */
+  samples: 8,
+  /** Preview stream samples start here, clear of the Workshop's matched releases. */
+  firstSample: 100,
+  /** Launch points tried are at least this far apart, in cabinet units. */
+  spacing: 9,
+} as const;
+
+/** An example search spread over frames: one preview drop per `advance`. */
+export interface ShowcaseSearch {
+  /** Run one more preview drop; true once the search is over. */
+  advance(): boolean;
+  /** The example found, or null; meaningful once `advance` has returned true. */
+  result(): ShowcaseExample | null;
+}
+
+/**
+ * Look for a drop on the board as it now stands that shows the part on `sockets` at work. The
+ * drops come from the `peg-preview` stream, never a real drop's, and launch from the meter
+ * stops nearest the part first, so the first or second usually hits it. Prefers the part's own
+ * turn; falls back to a plain hit; null when nothing reaches it within the budget.
+ *
+ * Each drop is a full simulation, a few milliseconds on a phone, so the caller runs one per
+ * frame while the camera moves in rather than all of them in one frame.
+ */
+export function showcaseSearch(
+  run: RunState,
+  cab: Cabinet,
+  part: PartId,
+  sockets: readonly number[],
+): ShowcaseSearch {
+  let base: RunState | null = null;
+  let chosen: number[] | null = null;
+  let next = 0;
+  let found: ShowcaseExample | null = null;
+  let fallback: ShowcaseExample | null = null;
+  let done = sockets.length === 0;
+  function prepare(): boolean {
+    const left = step(run, { type: 'leaveWorkshop' });
+    if (left.rejected) return false;
+    base = left.state;
+    // A peg the house takes this level sits out: there is nothing honest to show.
+    if (encounter(base, cab).taken.some((id) => sockets.includes(id))) return false;
+    const pegs = buildPegs(cab);
+    let targetX = 0;
+    for (const id of sockets) targetX += pegs[id]!.x;
+    targetX /= sockets.length;
+    const meter = meterFor(base);
+    // Plain stops only: a crit adds a chip and a red zone dives, either muddying the example.
+    const stops: number[] = [];
+    for (let at = 0; at <= AIM.span; at++) if (zoneAt(meter, at) === null) stops.push(at);
+    stops.sort(
+      (a, b) => Math.abs(meterX(cab, a) - targetX) - Math.abs(meterX(cab, b) - targetX) || a - b,
+    );
+    chosen = [];
+    for (const at of stops) {
+      if (chosen.length === SHOWCASE.samples) break;
+      const x = meterX(cab, at);
+      if (chosen.every((c) => Math.abs(meterX(cab, c) - x) >= SHOWCASE.spacing)) chosen.push(at);
+    }
+    return true;
+  }
+  return {
+    advance() {
+      if (done) return true;
+      if (!chosen) {
+        if (!prepare()) done = true;
+        return done;
+      }
+      const at = chosen[next];
+      if (at === undefined || !base) {
+        done = true;
+        return true;
+      }
+      const drop = previewPegLaunch(base, at, SHOWCASE.firstSample + next);
+      next++;
+      if (drop) {
+        const own = drop.ledger.find((e) => abilityCue(part, e) && atSockets(e, sockets));
+        if (own) {
+          found = slice(drop, own, true);
+          done = true;
+          return true;
+        }
+        const plain = fallback
+          ? undefined
+          : drop.ledger.find(
+              (e) => (e.kind === 'contact' || e.kind === 'bandBounce') && atSockets(e, sockets),
+            );
+        if (plain) fallback = slice(drop, plain, false);
+      }
+      if (next >= chosen.length) done = true;
+      return done;
+    },
+    result: () => found ?? fallback,
+  };
+}
+
+/** The whole search at once (tests and tools). */
+export function findShowcaseExample(
+  run: RunState,
+  cab: Cabinet,
+  part: PartId,
+  sockets: readonly number[],
+): ShowcaseExample | null {
+  const search = showcaseSearch(run, cab, part, sockets);
+  while (!search.advance());
+  return search.result();
+}
+
+function slice(drop: DropResult, cue: LedgerEvent, special: boolean): ShowcaseExample {
+  let fromTick = Math.max(0, cue.tick - Math.round(SHOWCASE.lead * PHYSICS.tickHz));
+  let untilTick = Math.min(drop.ticks, cue.tick + Math.round(SHOWCASE.follow * PHYSICS.tickHz));
+  // Keep the band out of it: a crossing starts a ride round the band that swings the camera
+  // and holds the playhead. Start after the last crossing before the cue; stop at the next.
+  for (const e of drop.ledger) {
+    if (e.kind !== 'cross') continue;
+    if (e.tick < cue.tick) fromTick = Math.max(fromTick, e.tick + 1);
+    else if (e.tick > cue.tick) {
+      untilTick = Math.min(untilTick, e.tick - 1);
+      break;
+    }
+  }
+  return { drop, cue, fromTick, untilTick, special };
+}
+
+/** One line naming what the cue paid, for the showcase's nameplate. */
+export function exampleLine(e: LedgerEvent): string {
+  const terms: string[] = [];
+  if ('ops' in e)
+    for (const op of e.ops) {
+      if (op.kind === 'addChips') terms.push(`${op.chips >= 0 ? '+' : ''}${op.chips} PLONKS`);
+      else if (op.kind === 'addMult')
+        terms.push(`${op.milli >= 0 ? '+' : ''}${(op.milli / 1000).toFixed(2)} mult`);
+      else terms.push(`×${(op.factorMilli / 1000).toFixed(2)} mult`);
+    }
+  if ('cash' in e && e.cash) terms.push(`+$${e.cash}`);
+  if (e.kind === 'guard' && e.bonusMilli) terms.push(`+${e.bonusMilli / 10}% at landing`);
+  const what =
+    e.kind === 'guard'
+      ? 'Blocked a hazard'
+      : e.kind === 'bandBounce'
+        ? 'Band bounce'
+        : e.kind === 'transfer'
+          ? 'Passed on at landing'
+          : e.kind === 'contact'
+            ? e.face === 0
+              ? 'Blue hit'
+              : 'Red hit'
+            : 'Hit';
+  return [what, ...terms].join(' · ');
+}
+
+/** What the showcase timeline drives: the camera, the board's lights, the placard, the example. */
+export interface ShowcaseHost {
+  /** Camera and spotlight onto the part; the placard up. */
+  open(): void;
+  /** Light the pegs the part works with, its field, and flash it. */
+  feature(): void;
+  /** Start playing the example slice on the board; false if it cannot play here. */
+  play(example: ShowcaseExample): boolean;
+  /** Advance the example; true once it has played to its end. */
+  step(dt: number): boolean;
+  /** Name what the example showed without playing it (reduced motion, or no board to play on). */
+  reveal(example: ShowcaseExample): void;
+  /** Camera back out, spotlight off, placard away, example cleared. `now` skips the easing. */
+  close(now: boolean): void;
+}
+
+/** Seconds each beat of the showcase holds. */
+export const SHOWCASE_BEATS = {
+  /** The camera moves in while the example is searched for. */
+  focus: 0.8,
+  /** The part's links and field light up before the example plays. */
+  feature: 0.55,
+  /** After the example, before the camera moves back out. */
+  after: 0.75,
+  /** An example named but not played. */
+  told: 2.2,
+  /** Nothing to show: the placard alone. */
+  plain: 1.5,
+} as const;
+
+export type ShowcasePhase = 'focus' | 'feature' | 'example' | 'hold' | 'done';
+
+/**
+ * The beats of a placement showcase: focus, feature, the example, a hold, then back out. Driven
+ * by `update` from the frame loop. The example search runs one drop per frame until it is done,
+ * so no frame carries the whole search. Any press skips straight to the end.
+ */
+export function showcaseTimeline(
+  host: ShowcaseHost,
+  search: ShowcaseSearch | null,
+  reducedMotion: () => boolean,
+) {
+  let phase: ShowcasePhase = 'focus';
+  let clock = 0;
+  let hold = 0;
+  let searching = search !== null;
+  host.open();
+  const finish = (now: boolean) => {
+    if (phase === 'done') return;
+    phase = 'done';
+    host.close(now);
+  };
+  return {
+    phase: () => phase,
+    /** Still on screen and taking presses. */
+    active: () => phase !== 'done',
+    update(dt: number): void {
+      if (phase === 'done') return;
+      clock += dt;
+      if (searching && search!.advance()) searching = false;
+      switch (phase) {
+        case 'focus':
+          if (clock >= SHOWCASE_BEATS.focus) {
+            phase = 'feature';
+            clock = 0;
+            host.feature();
+          }
+          return;
+        case 'feature': {
+          if (clock < SHOWCASE_BEATS.feature || searching) return;
+          const example = search?.result() ?? null;
+          clock = 0;
+          if (example && !reducedMotion() && host.play(example)) {
+            phase = 'example';
+            return;
+          }
+          if (example) host.reveal(example);
+          phase = 'hold';
+          hold = example ? SHOWCASE_BEATS.told : SHOWCASE_BEATS.plain;
+          return;
+        }
+        case 'example':
+          if (host.step(dt)) {
+            phase = 'hold';
+            clock = 0;
+            hold = SHOWCASE_BEATS.after;
+          }
+          return;
+        case 'hold':
+          if (clock >= hold) finish(false);
+          return;
+      }
+    },
+    /** A press: move on now. */
+    skip: () => finish(false),
+    /** Leaving the screen: tear down at once. */
+    cancel: () => finish(true),
+  };
+}
+
+export type ShowcaseTimeline = ReturnType<typeof showcaseTimeline>;

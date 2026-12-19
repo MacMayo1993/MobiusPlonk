@@ -11,6 +11,7 @@ import type { Prefs } from './prefs.ts';
 import { backdropFor, fitBackdropCover } from './backdrops.ts';
 import { backdropTexture } from './textures.ts';
 import { createLabelLayer, type LabelLayer } from './labelLayer.ts';
+import { axisOffset, focusEase, focusPan } from './focusView.ts';
 
 /**
  * Procedural dark-studio environment for PMREM reflections: deep charcoal walls with crisp HDR
@@ -98,6 +99,16 @@ export interface Stage {
   /** Extra camera magnification on top of the fit (1 = fit; the title screen uses more). */
   setFrameScale(factor: number): void;
   /**
+   * Ease in on a world point at `zoom` times the fit, `lift` slot heights above the slot's
+   * centre, following the camera's sway; null eases back to the board view. Reduced motion
+   * keeps the board view.
+   */
+  setFocus(target: THREE.Vector3 | null, zoom?: number, lift?: number): void;
+  /** Drop a close-up at once, with no easing (leaving the screen). */
+  resetFocus(): void;
+  /** A close-up is on screen, or still easing in or out. */
+  focusing(): boolean;
+  /**
    * Build the shaders for everything now in the scene, hidden objects included, so nothing
    * compiles mid-drop when it first appears. Resolves once the driver has them, where it can tell.
    */
@@ -157,6 +168,10 @@ export interface StageOptions {
 }
 
 const FOV_DEGREES = 30;
+const halfTan = Math.tan(THREE.MathUtils.degToRad(FOV_DEGREES / 2));
+/** Seconds to ease in on a focus point, and back out to the board view. */
+const FOCUS_IN = 0.8;
+const FOCUS_OUT = 0.65;
 const BASE_PITCH = 0.07;
 const MAX_PIXELS = 4_000_000;
 
@@ -258,6 +273,17 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   let boardPx = 1;
   const slotSize = new THREE.Vector2();
   const slotCentre = new THREE.Vector2();
+  // A close-up on one point, blended over the board view by `focusMix`.
+  const focusTarget = new THREE.Vector3();
+  const focusLocal = new THREE.Vector3();
+  const focusOffset = { x: 0, y: 0 };
+  const focusShift = { x: 0, y: 0 };
+  let focusZoom = 1;
+  let focusLift = 0;
+  let focusGoal = 0;
+  let focusProgress = 0;
+  let focusMix = 0;
+  let fullFrameHeight = 1;
   // Include phone browser tabs: browser chrome can remain visible even during play.
   const roomyBoard = window.matchMedia(
     '(max-width: 640px), (pointer: coarse) and (max-height: 640px), (display-mode: fullscreen), (display-mode: standalone)',
@@ -269,12 +295,30 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     const fullWidth = 2 * Math.max(cx, width - cx);
     const fullHeight = 2 * Math.max(cy, height - cy);
     const fitScale = roomyBoard.matches || document.fullscreenElement ? 0.93 : 1;
-    camera.zoom = scale * fitScale * frameScale;
+    fullFrameHeight = fullHeight;
+    let viewScale = scale;
+    let viewX = panX;
+    let viewY = panY;
+    if (focusMix > 0) {
+      const zoom = Math.max(scale, focusZoom);
+      const shift = focusPan(
+        focusOffset,
+        zoom * fitScale * frameScale,
+        slotSize.x,
+        slotSize.y,
+        focusLift,
+        focusShift,
+      );
+      viewScale += (zoom - scale) * focusMix;
+      viewX += (shift.x - panX) * focusMix;
+      viewY += (shift.y - panY) * focusMix;
+    }
+    camera.zoom = viewScale * fitScale * frameScale;
     camera.setViewOffset(
       fullWidth,
       fullHeight,
-      fullWidth / 2 - (cx + panX * slotSize.x),
-      fullHeight / 2 - (cy + panY * slotSize.y),
+      fullWidth / 2 - (cx + viewX * slotSize.x),
+      fullHeight / 2 - (cy + viewY * slotSize.y),
       width,
       height,
     );
@@ -326,7 +370,6 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     const fullHeight = 2 * Math.max(cy, height - cy);
     slotSize.set(slotWidth, slotHeight);
     slotCentre.set(cx, cy);
-    const halfTan = Math.tan(THREE.MathUtils.degToRad(FOV_DEGREES / 2));
     fitDistance = (fullHeight / (2 * halfTan)) * unitsPerPx;
     // The board's width on screen, for labels that must fit its bins (styles.css .bin-label).
     boardPx = options.fitWidth / unitsPerPx;
@@ -379,6 +422,20 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     );
     focus.set(0, focusHeight, 0);
     camera.lookAt(focus);
+    if (focusGoal > 0 || focusMix > 0) {
+      // Track the point from the swaying camera, before roll and shake, so it holds still.
+      camera.updateMatrixWorld();
+      focusLocal.copy(focusTarget).applyMatrix4(camera.matrixWorldInverse);
+      axisOffset(focusLocal.x, focusLocal.y, focusLocal.z, halfTan, fullFrameHeight, focusOffset);
+      const duration = focusGoal > 0 ? FOCUS_IN : FOCUS_OUT;
+      focusProgress = THREE.MathUtils.clamp(
+        focusProgress + (focusGoal > 0 ? dt : -dt) / duration,
+        0,
+        1,
+      );
+      focusMix = focusEase(focusProgress);
+      projectView();
+    }
     // Damped oscillation in real time. Adding to the kick preserves the current angle
     // when a second chip crosses before the first swing has settled.
     if (options.prefs.reducedMotion || Math.abs(roll) + Math.abs(rollKick) < 0.0001) {
@@ -457,6 +514,24 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     setFrameScale(factor) {
       if (factor === frameScale) return;
       frameScale = factor;
+      projectView();
+    },
+    setFocus(target, zoom = 2, lift = 0) {
+      if (!target || options.prefs.reducedMotion) {
+        focusGoal = 0;
+        return;
+      }
+      focusTarget.copy(target);
+      focusZoom = zoom;
+      focusLift = lift;
+      focusGoal = 1;
+    },
+    focusing: () => focusGoal > 0 || focusMix > 0,
+    resetFocus() {
+      if (focusGoal === 0 && focusMix === 0) return;
+      focusGoal = 0;
+      focusProgress = 0;
+      focusMix = 0;
       projectView();
     },
     setBoardView(nextScale, nextX, nextY) {

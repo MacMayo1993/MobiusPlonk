@@ -1,0 +1,173 @@
+/* The placard under a newly placed peg while the camera holds on it (ui/pegShowcase.ts). A museum
+   label: umber, a gilt hairline, the rarity's metal along the top edge. Opacity and transform
+   only, on its own layer; reduced motion keeps the fade and drops the movement. */
+.peg-showcase {
+  --metal: #b99d68;
+  --jewel: var(--brass);
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 7;
+  max-width: 420px;
+  margin-inline: auto;
+  display: grid;
+  gap: 6px;
+  padding: 11px 13px 9px;
+  color: var(--ink);
+  background: rgb(18 13 7 / 0.94);
+  border: 1px solid var(--gilt);
+  border-top: 3px solid var(--metal);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 16px 34px rgb(0 0 0 / 0.6);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(18px) scale(0.98);
+  transition:
+    opacity 0.26s ease,
+    transform 0.26s ease;
+  will-change: opacity, transform;
+}
+.peg-showcase[hidden] {
+  display: none;
+}
+.peg-showcase.is-open {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.3s ease 0.12s,
+    transform 0.42s var(--ease-out) 0.12s;
+}
+.peg-showcase[data-rarity='uncommon'] {
+  --metal: #6db48e;
+}
+.peg-showcase[data-rarity='rare'] {
+  --metal: #a9c6e6;
+}
+.peg-showcase[data-rarity='epic'] {
+  --metal: #c6a1ea;
+}
+.peg-showcase[data-rarity='legendary'] {
+  --metal: #e7c264;
+}
+/* While the camera holds on a new peg, the board's other floating controls step aside. */
+#board.is-showcasing > .board-zoom,
+#board.is-showcasing > .peg-inspector {
+  visibility: hidden;
+}
+
+.peg-showcase-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.peg-showcase-medal {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--jewel);
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 0.22),
+    0 0 0 2px var(--metal);
+}
+.peg-showcase-medal .peg-mark {
+  width: 26px;
+  height: 26px;
+}
+.peg-showcase-heading {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.peg-showcase-kicker {
+  font: 600 0.6rem/1.2 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--metal);
+}
+.peg-showcase-name {
+  font: 600 1.3rem/1.1 var(--display);
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+.peg-showcase-art .item-art {
+  width: 46px;
+  height: 46px;
+  display: block;
+}
+.peg-showcase-summary,
+.peg-showcase-stamp,
+.peg-showcase-example {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.32;
+}
+.peg-showcase-summary {
+  color: var(--ink-2);
+}
+.peg-showcase-stamp {
+  color: #e6d7ff;
+}
+/* What the example drop paid: gold leaf, the colour of what a drop pays. */
+.peg-showcase-example {
+  padding-top: 5px;
+  border-top: 1px solid var(--gilt-faint);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #ecd38d;
+}
+.peg-showcase.has-example .peg-showcase-example {
+  animation: peg-showcase-example 0.34s var(--ease-out);
+}
+@keyframes peg-showcase-example {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+.peg-showcase-hint {
+  justify-self: end;
+  font: 500 0.62rem/1 var(--mono);
+  letter-spacing: 0.06em;
+  color: rgb(238 231 218 / 0.5);
+}
+.peg-showcase-hint .hint-key {
+  display: none;
+}
+@media (pointer: fine) {
+  .peg-showcase-hint .hint-touch {
+    display: none;
+  }
+  .peg-showcase-hint .hint-key {
+    display: inline;
+  }
+}
+
+/* A short landscape phone: a narrower plate in the board's lower left, clear of the peg. */
+@media (min-aspect-ratio: 3/2) and (max-height: 540px) {
+  .peg-showcase {
+    right: auto;
+    max-width: min(340px, 46%);
+    padding: 8px 10px 7px;
+    gap: 4px;
+  }
+  .peg-showcase-name {
+    font-size: 1.1rem;
+  }
+  .peg-showcase-art {
+    display: none;
+  }
+}
+
+:root[data-motion='reduced'] .peg-showcase,
+:root[data-motion='reduced'] .peg-showcase.is-open {
+  transform: none;
+}
+:root[data-motion='reduced'] .peg-showcase.has-example .peg-showcase-example {
+  animation: none;
+}

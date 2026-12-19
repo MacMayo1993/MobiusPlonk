@@ -1,5 +1,19 @@
 # Design log
 
+## 2026-12-19 · A new peg takes a bow (presentation only)
+
+Placing a part used to drop it into its socket with no ceremony. Now each placement gets a short showcase, about 4–5 s on a Contract board, skippable at any point:
+
+- The camera moves in on the new peg over 0.8 s (zoomed up to 2.1×, less for a part whose sockets are far apart, such as a Stitch Pair). The board outside a pool of light round it dims, and the pool closes in as the camera arrives. A placard at the foot of the board names the part, its rarity, what it does, its stamp if it has one, and its picture.
+- After 0.55 s the pegs it works with light up, with its field (a Vane Magnet's cone, a Black Hole's pull) and a flash on each socket.
+- On a Contract board, a real drop shows the ability: a chip from the preview stream (never a real drop's) that the part acts on, trimmed to 0.7 s before that moment and 1.15 s after. The drop plays on the Workshop board with the usual hit effects and sound. When the part acts, the placard prints what it did ("Example · Red hit · +0.60 mult · +$2"). A drop where the part does its special thing (blocks a hazard, passes on value, bounces a band) is preferred; a plain hit is the fallback. The window never includes a seam crossing, so the band ride never starts.
+- The camera pulls back over 0.65 s; the Shoppe returns once it is out.
+- Any press on the board, Space, Enter or Escape skips to the pull-back. Leaving the screen ends it at once.
+- Reduced motion: the camera stays put and the pool fades in without closing in. The example is named on the placard, not played.
+- The Mint shows the placard, pool and links but no example, since its chip flights own the board. A part on either of the two sockets that preview drops never reach gets the placard alone.
+- Outcomes are unchanged. The example is simulated with the preview stream on a copy of the run and never fed back.
+- Fixed with it: placing the first Black Hole or Rift built a shader on that frame, because the accretion ring's colour buffer appeared with it. The buffer now exists from the start, so the showcase opens without a hitch.
+
 ## 2026-12-19 · The Mint in landscape (presentation only)
 
 - On a low landscape screen (wider than 3:2, at most 540 px tall) the Mint uses three columns, like a Contract while aiming: the bank, the PLÖNK key and the Shoppe on the left, the cabinet at full height in the middle, and the rack, its actions and zoom on the right. Stacked, the cabinet got about 80 × 110 px of an 844 × 390 screen.
