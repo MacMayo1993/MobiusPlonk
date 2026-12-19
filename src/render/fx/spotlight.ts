@@ -71,6 +71,7 @@ const FRAGMENT = /* glsl */ `
 const _centre = new THREE.Vector3();
 const _edge = new THREE.Vector3();
 const _right = new THREE.Vector3();
+const _viewport = new THREE.Vector4();
 
 export function createSpotlight(prefs: Prefs): Spotlight {
   // One triangle that covers clip space: no diagonal seam, a third fewer vertices than a quad.
@@ -108,13 +109,17 @@ export function createSpotlight(prefs: Prefs): Spotlight {
   /** 0 hidden … 1 fully closed in. */
   let amount = 0;
 
-  mesh.onBeforeRender = (_renderer, _scene, camera) => {
+  mesh.onBeforeRender = (renderer, _scene, camera) => {
     const perspective = camera as THREE.PerspectiveCamera;
     // The pool's middle and its edge, both projected by the camera drawing this frame.
     _centre.copy(target).project(perspective);
     _right.setFromMatrixColumn(perspective.matrixWorld, 0);
     _edge.copy(target).addScaledVector(_right, worldRadius).project(perspective);
-    const aspect = perspective.aspect;
+    // NDC spans the viewport being drawn. The camera's own aspect is the stage's virtual frame
+    // (setViewOffset) whenever the board slot is off the window's middle, and would squash the
+    // pool into an ellipse.
+    renderer.getCurrentViewport(_viewport);
+    const aspect = _viewport.w > 0 ? _viewport.z / _viewport.w : perspective.aspect;
     const radius = Math.max(0.01, Math.abs(_edge.x - _centre.x) * aspect);
     const ease = amount * amount * (3 - 2 * amount);
     // Reduced motion fades the pool in where it ends; it does not close in.
