@@ -167,6 +167,9 @@ export function createPegMarks(
     count,
   );
   rings.castShadow = true;
+  // Allocate instanceColor before warm-up compiles the shader: a colour buffer that first
+  // appears with the first Black Hole or Rift builds a second program on that placement.
+  rings.setColorAt(0, new THREE.Color(0xffffff));
   const root = new THREE.Group();
   root.add(quads, rings);
 
