@@ -256,16 +256,18 @@ export function buildTutorialPages(): readonly BookPage[] {
       chapter: 'cards',
       plate: 'Plate VI',
       image: '06-motifs.jpg',
-      caption: 'All 7 Motifs live: stamped pegs on the glass and a 7-frame Non-Euclidean gallery.',
-      heading: `Motifs (${STAMP_IDS.length})`,
-      text: 'Stamp a peg or a gallery card. A peg keeps its stamp when you swap its part. Abstract gives ×1.25 mult on the first activation each drop, then +0.25. Fractal scores the peg twice.',
+      caption: 'Six socket shapes and a seventh gallery frame.',
+      heading: 'Peg & card motifs',
+      text: 'Swap the center part and the collar stays. Abstract turns from ×1.25 to +0.25 after its first activation each drop. Minimalist pays only if its ring stays whole.',
       actionLabel: 'Seventh frame',
       action: 'Non-Euclidean goes on a card. Keep that card to hold the extra gallery frame.',
       chips: [
         { id: 'euclidean', kind: 'stamp', note: `+${STAMPS.euclidean.params.chips} PLONKS` },
         { id: 'abstract', kind: 'stamp', note: '×1.25 first' },
+        { id: 'surreal', kind: 'stamp', note: '+0.40 mult' },
+        { id: 'renaissance', kind: 'stamp', note: '+$1 per hit' },
         { id: 'fractal', kind: 'stamp', note: 'Scores twice' },
-        { id: 'nonEuclidean', kind: 'stamp', note: '+1 frame' },
+        { id: 'minimalist', kind: 'stamp', note: '×1.2 if missed' },
       ],
       picker: {
         label: `Watch any Motif (${STAMP_IDS.length})`,
@@ -727,6 +729,7 @@ export function tutorialBody(
     plaqueText.textContent = tutorialLettering(`${page.plate} · Live`);
 
     // Featured clickable medallions under the Magritte window.
+    chipStrip.classList.toggle('is-motifs', page.key === '06-motifs');
     if (page.chips?.length) {
       chipStrip.hidden = false;
       chipStrip.replaceChildren(

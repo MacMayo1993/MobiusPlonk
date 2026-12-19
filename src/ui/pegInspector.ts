@@ -1,5 +1,6 @@
 import type { StampId } from '../core/index.ts';
 import { button, el } from './dom.ts';
+import { itemArt } from './workshopArt.ts';
 import { pegMark } from './pegMark.ts';
 
 export interface PegInspectModel {
@@ -67,7 +68,9 @@ export function mountPegInspector(onClose: () => void): PegInspector {
       if (model.stamp && model.stampName) {
         seal.hidden = false;
         seal.className = `detail-edition edition-${model.stamp}`;
-        seal.textContent = model.stampName;
+        const mark = itemArt(model.stamp);
+        mark.setAttribute('class', 'edition-mark');
+        seal.replaceChildren(mark, model.stampName);
       } else {
         seal.hidden = true;
       }

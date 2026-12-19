@@ -41,6 +41,7 @@ import {
   type PartId,
   type Side,
   type StampId,
+  type LedgerEvent,
 } from '../core/index.ts';
 import type { Arrow, FieldSpec } from '../core/index.ts';
 import type { ChipFinish } from './finishes.ts';
@@ -54,7 +55,7 @@ import { createCaseLights } from './fx/caseLights.ts';
 import { CatchSpring, catchCompression } from './fx/catcher.ts';
 import { createRailInlays } from './fx/railInlays.ts';
 import { createPegMarks, type PegMark } from './fx/pegMarks.ts';
-import { createSealRings } from './fx/sealRings.ts';
+import { createMotifCollars } from './fx/motifCollars.ts';
 import {
   brassMaterial,
   CATCHER_GLASS_OPACITY,
@@ -134,9 +135,10 @@ export interface CabinetView {
     guards?: ReadonlyMap<number, number>,
     reversed?: boolean,
   ): void;
-  /** Stamped pegs: a washer in the stamp's metal round each one's foot. */
+  /** Each socket retains its motif when the part above it changes. */
   setStamps(stamps: ReadonlyMap<number, StampId>): void;
-  strikeStamp(pegId: number): void;
+  motifEvent(event: LedgerEvent, animate?: boolean): void;
+  resetMotifs(): void;
   installPeg(pegId: number): void;
   /**
    * Trace the rim and show a scoring pattern on the glass. Strength 1
@@ -946,8 +948,8 @@ export function createCabinetView(
   const flares = createPegFlares(pegPositions, capRadius * 1.15, capRadius * 4.2);
   // Marks on the glass for pegs whose rule reaches past them: fields, arrows, hazards.
   const pegMarks = createPegMarks(pegPositions, capRadius * 1.12, crownZ + 0.02, compact);
-  // Animated glowing dashed seal rings round stamped pegs.
-  const sealRings = createSealRings(pegPositions, capRadius * 1.34, compact);
+  const collars = createMotifCollars(pegPositions, capRadius, boardWidth);
+  let stamps: ReadonlyMap<number, StampId> = new Map();
   // Crisp horological vector cap icons for all 44 parts and 3 hazards (1 draw call).
   const pegIcons = createPegIcons(pegs.length, capRadius);
   // Persistent luminous threads linking installed Stitch Pair & Wormhole Pair sockets.
@@ -975,7 +977,7 @@ export function createCabinetView(
   const ornateCasters = pegFaces.filter(
     (mesh) => mesh.castShadow && mesh !== posts && mesh !== grommets,
   );
-  root.add(shadows, ...pegFaces, halos, flares.root, pegMarks.root, sealRings.root, pairThreads);
+  root.add(shadows, ...pegFaces, halos, flares.root, pegMarks.root, collars.root, pairThreads);
 
   const badges = new Map<number, CSS2DObject>();
   const clearance = createBadgeClearance(badges);
@@ -1154,10 +1156,13 @@ export function createCabinetView(
     const hazard = part ? undefined : hazards[id];
     const look = part ? partLook(part) : hazard ? 'shard' : 'none';
     const rank = part ? (badgeRanks.get(id) ?? 0) : 0;
+    const motif = hazards[id] || phased.has(id) ? undefined : stamps.get(id);
+    collars.set(id, motif);
+    // Keep a readable band of metal outside a fitted part, including on phone and rank III.
     const size = phased.has(id)
       ? 0
       : part || hazard
-        ? SPECIAL_PEG_SCALE * (1 + 0.023 * rank)
+        ? SPECIAL_PEG_SCALE * (motif ? 0.78 : 1 + 0.023 * rank)
         : BASE_PEG_SCALE;
     const age = knockAge[id]!;
     const struck = !installing[id] && age < KNOCK_SETTLE && !options.prefs.reducedMotion;
@@ -1852,7 +1857,7 @@ export function createCabinetView(
   for (const object of [
     ...pegFaces,
     shadows,
-    sealRings.root,
+    collars.root,
     flares.root,
     openSockets,
     replacementSockets,
@@ -1916,6 +1921,7 @@ export function createCabinetView(
       if (next === faceScale) return;
       const ratio = next / faceScale;
       faceScale = next;
+      collars.setFaceScale(next);
       for (const geometry of faceGeometry) geometry.scale(ratio, ratio, 1);
       for (const mesh of faceInstances) {
         mesh.boundingSphere = null;
@@ -2101,6 +2107,7 @@ export function createCabinetView(
       refreshPegs();
     },
     clearPegEffects() {
+      collars.reset();
       caseLights.clear();
       binPulses.clear();
       for (const bin of allBins) {
@@ -2286,11 +2293,15 @@ export function createCabinetView(
       openSockets.instanceMatrix.needsUpdate = true;
       replacementSockets.instanceMatrix.needsUpdate = true;
     },
-    strikeStamp(id) {
-      if (!options.prefs.reducedMotion) sealRings.strike(id);
+    motifEvent(event, animate = true) {
+      collars.read(event, animate && !options.prefs.reducedMotion);
     },
+    resetMotifs: collars.reset,
     setStamps(next) {
-      sealRings.set(next);
+      const previous = stamps;
+      stamps = next;
+      for (const { id } of pegs) if (next.get(id) !== previous.get(id)) placePeg(id);
+      refreshPegs();
     },
     setHover(pegIds, part) {
       const peg = pegIds[0] === undefined ? undefined : pegs[pegIds[0]];
@@ -2427,7 +2438,7 @@ export function createCabinetView(
       flares.update(dt, !options.prefs.reducedMotion);
       pegIcons.update(dt, options.prefs.reducedMotion);
       pegMarks.update(dt, options.prefs.reducedMotion);
-      sealRings.update(dt, options.prefs.reducedMotion);
+      collars.update(dt, options.prefs.reducedMotion);
       binPulses.update(dt);
       caseLights.update(dt);
       railInlays.update(dt);

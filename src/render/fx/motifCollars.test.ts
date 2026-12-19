@@ -1,0 +1,128 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import {
+  buildPegs,
+  pegCapRadius,
+  playWidth,
+  STARTER_CABINET as cabinet,
+  simulateDrop,
+  PEG_STAMP_IDS,
+  type StampId,
+} from '../../core/index.ts';
+import { cabinetFrame } from '../coords.ts';
+import { createMotifCollars } from './motifCollars.ts';
+
+const pegs = buildPegs(cabinet);
+const frame = cabinetFrame(cabinet);
+const positions = pegs.map((p) => frame.toWorld(p.x, p.y));
+function setup() {
+  const collars = createMotifCollars(
+    positions,
+    frame.len(pegCapRadius(cabinet)),
+    frame.len(playWidth(cabinet)),
+  );
+  const mesh = (name: string) =>
+    collars.root.getObjectByName('motif-' + name) as THREE.InstancedMesh;
+  const matrix = (name: string, index = 0) => {
+    const m = new THREE.Matrix4();
+    mesh(name).getMatrixAt(index, m);
+    return m;
+  };
+  return { ...collars, mesh, matrix };
+}
+function play(stamp: StampId) {
+  const stamps = new Map(pegs.map((p) => [p.id, stamp]));
+  return simulateDrop({ cabinet, placements: new Map(), stamps, x: 300, seed: 0, discs: 3 });
+}
+
+describe('mechanical socket collars', () => {
+  it('batches all 72 sockets by outline, with no hidden or gallery-only geometry', () => {
+    const { set, mesh, root, update } = setup();
+    for (const p of pegs) set(p.id, PEG_STAMP_IDS[p.id % PEG_STAMP_IDS.length]);
+    expect(root.children.filter((child) => child.visible)).toHaveLength(6);
+    for (const stamp of PEG_STAMP_IDS) {
+      const batch = mesh(stamp);
+      expect(batch.count).toBe(12);
+      batch.geometry.computeBoundingBox();
+      const bounds = batch.geometry.boundingBox!;
+      expect(bounds.max.z - bounds.min.z).toBeGreaterThan(0.02);
+      expect(bounds.max.x).toBeLessThan(0.26);
+      const version = batch.instanceMatrix.version;
+      update(0.1, false);
+      expect(batch.instanceMatrix.version).toBe(version);
+    }
+    set(0, 'nonEuclidean');
+    set(6, undefined);
+    expect(mesh(PEG_STAMP_IDS[0]!).count).toBe(10);
+  });
+
+  it('turns Abstract once across chips, even in reduced motion, and rearms for a new drop', () => {
+    const hits = play('abstract').ledger.filter(
+      (e) => e.kind === 'contact' && e.stamp === 'abstract',
+    );
+    const hit = hits.find(
+      (e) =>
+        e.kind === 'contact' &&
+        hits.some(
+          (other) =>
+            other.kind === 'contact' && other.pegId === e.pegId && other.discId !== e.discId,
+        ),
+    );
+    if (!hit || hit.kind !== 'contact') throw new Error('Missing repeat contact');
+    for (const animate of [false, true]) {
+      const { set, read, matrix, update, reset } = setup();
+      set(hit.pegId, 'abstract');
+      set(0, 'abstract');
+      read(hit, animate);
+      if (animate) {
+        update(0.06, false);
+        expect(matrix('abstract').elements[1]).toBeGreaterThan(0);
+        expect(matrix('abstract').elements[1]).toBeLessThan(Math.SQRT1_2);
+        update(0.04, true);
+      }
+      expect(matrix('abstract').elements[1]).toBeCloseTo(Math.SQRT1_2);
+      for (const e of hits) if (e.kind === 'contact' && e.pegId === hit.pegId) read(e, animate);
+      update(0.5, false);
+      expect(matrix('abstract').elements[1]).toBeCloseTo(Math.SQRT1_2);
+      expect(matrix('abstract', 1).elements[1]).toBe(0);
+      reset();
+      expect(matrix('abstract').elements[1]).toBe(0);
+    }
+  });
+
+  it('breaks exactly the touched rings and keeps untapped Minimalists intact through settlement', () => {
+    const { set, read, mesh, reset, matrix } = setup();
+    for (const p of pegs) set(p.id, 'minimalist');
+    const { ledger } = play('minimalist');
+    for (const event of ledger) read(event, false);
+    const paid = ledger.filter((e) => e.kind === 'stamp');
+    expect(paid.length).toBeGreaterThan(0);
+    expect(mesh('minimalist').count).toBe(paid.length);
+    expect(mesh('broken').count).toBe(pegs.length - paid.length);
+    const id = ledger.find((e) => e.kind === 'contact')!.pegId;
+    expect(matrix('broken').elements[12]).toBeCloseTo(positions[id]!.x);
+    set(id, 'fractal');
+    reset();
+    expect(mesh('minimalist').count).toBe(pegs.length - 1);
+    expect(mesh('broken').count).toBe(0);
+    expect(mesh('fractal').count).toBe(1);
+  });
+
+  it('keeps the two raised Fractal beats separate and restores the idle height', () => {
+    const { set, read, update, matrix } = setup();
+    const hit = play('fractal').ledger.find((e) => e.kind === 'contact')!;
+    set(hit.pegId, 'fractal');
+    const z = () => matrix('fractal').elements[14];
+    const rest = z();
+    read({ ...hit, passed: true, ops: [], cash: 0 }, true);
+    update(0.09, false);
+    expect(z()).toBeCloseTo(rest);
+    read(hit, true);
+    for (let i = 0; i < 2; i++) {
+      update(0.09, false);
+      expect(z()).toBeGreaterThan(rest);
+      update(0.09, false);
+      expect(z()).toBeCloseTo(rest);
+    }
+  });
+});

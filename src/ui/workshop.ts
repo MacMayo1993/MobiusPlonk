@@ -171,7 +171,13 @@ function fillCardFront(front: HTMLElement, model: FaceModel, priceBadge?: HTMLEl
   const mark = model.kind === 'part' ? pegMark(model.id, 'peg-mark card-mark') : null;
   if (mark) stage.append(mark);
   if (model.edition && model.editionName) {
-    stage.append(el('span', `edition-tag edition-${model.edition}`, model.editionName));
+    const tag = el('span', `edition-tag edition-${model.edition}`, model.editionName);
+    if (model.kind === 'part' && model.edition !== 'nonEuclidean') {
+      const motif = itemArt(model.edition);
+      motif.setAttribute('class', 'edition-mark');
+      tag.prepend(motif);
+    }
+    stage.append(tag);
   }
   const rarity = itemRarity(model.kind, model.id);
   const rarityBadge = el('span', `card-rarity rarity-${rarity}`, RARITY_LABEL[rarity]);

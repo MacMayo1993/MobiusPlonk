@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DISC_IDS, PART_IDS, RELIC_IDS } from '../core/index.ts';
+import { DISC_IDS, PART_IDS, RELIC_IDS, STAMP_IDS } from '../core/index.ts';
 import { PART_COLORS } from '../render/palette.ts';
 import { itemArtMarkup, PART_JEWELS, type WorkshopItem } from '../ui/workshopArt.ts';
 
@@ -10,8 +10,8 @@ describe('workshop item pictures', () => {
     }
   });
 
-  it('draw every part, relic and disc with finite numbers', () => {
-    const items: WorkshopItem[] = [...PART_IDS, ...RELIC_IDS, ...DISC_IDS];
+  it('draw every part, relic, disc and motif with finite numbers', () => {
+    const items: WorkshopItem[] = [...PART_IDS, ...RELIC_IDS, ...DISC_IDS, ...STAMP_IDS];
     for (const id of items) {
       const markup = itemArtMarkup(id);
       expect(markup.length, id).toBeGreaterThan(100);

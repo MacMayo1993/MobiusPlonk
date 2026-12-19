@@ -99,3 +99,24 @@ it('pins both sides of a short portal hop even between normal route samples', ()
   ]);
   expect(j.stops[1]).toMatchObject({ label: 'Wormhole', point: 2 });
 });
+
+it('records a mounted motif and marks the first Minimalist loss only once across journeys', () => {
+  const stamps = buildPegs(cabinet).map(({ id }) => ({
+    pegId: id,
+    stamp: id % 2 ? ('minimalist' as const) : ('euclidean' as const),
+  }));
+  const drop = simulateDrop({
+    cabinet,
+    seed: 0,
+    x: 300,
+    discs: 3,
+    placements: new Map(),
+    stamps: new Map(stamps.map((s) => [s.pegId, s.stamp])),
+  });
+  const steps = [...traceJourneys(drop, 1, false, stamps).values()].flatMap((j) => j.stops);
+  expect(steps.some((s) => s.stamp === 'euclidean' && s.label.includes('Euclidean'))).toBe(true);
+  const broken = steps.filter((s) => s.stamp === 'minimalist');
+  expect(broken.length).toBeGreaterThan(0);
+  expect(new Set(broken.map((s) => s.peg)).size).toBe(broken.length);
+  for (const s of broken) expect(s.label).toContain('Minimalist lost');
+});

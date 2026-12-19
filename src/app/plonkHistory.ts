@@ -10,6 +10,7 @@ import {
   type DiscTrack,
   type HazardId,
   type LedgerEvent,
+  type StampId,
   type PartId,
   type Placement,
   type QuotientLink,
@@ -26,6 +27,7 @@ export interface Stop {
   point: number;
   peg?: number;
   part?: PartId;
+  stamp?: Exclude<StampId, 'nonEuclidean'>;
   hazard?: HazardId;
   guard?: { source: number; target: number; part: PartId; bonusMilli: number };
   reversed?: boolean;
@@ -127,7 +129,15 @@ function sourceName(e: Extract<LedgerEvent, { after: unknown }>): string {
 
 /** Keep the turns, not a second copy of the live simulation. A rail or wormhole move
  * starts a new stroke. Global bonuses never enter the personal account. */
-export function traceJourneys(drop: DropResult, number: number, negative = false) {
+export function traceJourneys(
+  drop: DropResult,
+  number: number,
+  negative = false,
+  stamps?: RunState['stamps'],
+) {
+  // Minimalist doesn't add a scoring operation on contact. Record which PLÖNK
+  // broke the ring, even if that chip later merged into a sibling.
+  const intact = new Set(stamps?.filter((s) => s.stamp === 'minimalist').map((s) => s.pegId));
   const byId = new Map<number, Journey>();
   const warps = new Map<number, Set<number>>();
   const tracks = new Map(drop.tracks.map((t) => [t.discId, t]));
@@ -145,6 +155,7 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
   // Index events in a single ledger pass even when a drop spawned dozens of chips.
   for (const [event, e] of drop.ledger.entries()) {
     if (!('discId' in e)) continue;
+    const broke = e.kind === 'contact' && !e.hazard && intact.delete(e.pegId);
     const j = byId.get(e.discId);
     if (!j) continue;
     const t = tracks.get(e.discId)!;
@@ -185,16 +196,19 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
     // The guard stop already explains a blocked hit. Preserve any score or stamp on it.
     if (
       e.kind === 'contact' &&
+      !broke &&
       (e.passed || (e.guarded && !e.reversed)) &&
       !e.ops.length &&
       !e.cash
     )
       continue;
     const op = e.ops.length === 1 ? e.ops[0] : undefined;
+    const stamp = broke ? 'minimalist' : e.kind === 'contact' ? e.stamp : undefined;
     j.stops.push({
       label:
         (e.synergy ? PAIR_RULES[e.synergy].name + ' · ' : '') +
         sourceName(e) +
+        (broke ? ' · Minimalist lost' : '') +
         (e.scaled ? ' · Scaled' : '') +
         (e.repeatReduced ? ' · Half bonus' : ''),
       ...(e.kind === 'contact' && !e.passed && { event }),
@@ -206,6 +220,7 @@ export function traceJourneys(drop: DropResult, number: number, negative = false
           : {}),
       ...((e.kind === 'contact' || e.kind === 'pulse' || e.kind === 'transfer') &&
         e.part && { part: e.part }),
+      ...(stamp && stamp !== 'nonEuclidean' && { stamp }),
       ...(e.kind === 'contact' && e.hazard && { hazard: e.hazard }),
       ...(((e.kind === 'relic' && e.relic === 'turnabout' && e.targetPeg !== undefined) ||
         (e.kind === 'contact' && e.reversed)) && { reversed: true }),

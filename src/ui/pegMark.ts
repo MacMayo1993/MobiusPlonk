@@ -1,3 +1,5 @@
+import { PEG_STAMP_IDS } from '../core/index.ts';
+import { itemArt } from './workshopArt.ts';
 import { hasPegIcon, pegIconCanvas } from '../render/fx/pegIcons.ts';
 
 /**
@@ -18,5 +20,17 @@ export function pegMark(id: string, className = 'peg-mark'): HTMLElement | null 
 export function sourceMark(sourceId: string | undefined): HTMLElement | null {
   if (!sourceId) return null;
   const [kind, id] = sourceId.split(':');
+  if (kind === 'stamp') {
+    const motif = PEG_STAMP_IDS.find((stamp) => stamp === id);
+    if (!motif) return null;
+    const mark = document.createElement('span');
+    mark.className = 'peg-mark';
+    const icon = itemArt(motif);
+    icon.removeAttribute('class');
+    icon.setAttribute('width', '18');
+    icon.setAttribute('height', '18');
+    mark.append(icon);
+    return mark;
+  }
   return (kind === 'part' || kind === 'hazard') && id ? pegMark(id, 'peg-mark source-mark') : null;
 }

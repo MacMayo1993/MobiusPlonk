@@ -11,7 +11,7 @@ import {
 import type { Journey, PathPoint, PrintRecord, Stop } from '../app/plonkHistory.ts';
 import { el, button, score } from './dom.ts';
 import { journeyTimeline, plonkTrail } from './plonkTrail.ts';
-import { itemArtMarkup } from './workshopArt.ts';
+import { itemArtMarkup, motifArt } from './workshopArt.ts';
 import type { ModalHost } from './modal.ts';
 
 const inks = ['#14659a', '#bd3c22', '#713c92', '#342f2d'];
@@ -110,7 +110,14 @@ export function hitChange(stop: Stop, prior: Stop) {
 
 const protectedMark =
   '<path d="M0 -20L20 0 0 20 -20 0Z" fill="#08755a" stroke="#044e3e" stroke-width="2"/><path d="M-10 0H10M0 -10V10" stroke="#fff4d4" stroke-width="5"/>';
-function hitMark(stop: Pick<Stop, 'part' | 'hazard' | 'reversed'>) {
+function hitMark(stop: Pick<Stop, 'part' | 'hazard' | 'reversed' | 'stamp'>) {
+  if (stop.stamp) {
+    const collar = motifArt(stop.stamp, !stop.part, stop.stamp === 'minimalist');
+    const centre = stop.part
+      ? `<g transform="translate(11 11) scale(.542)">${itemArtMarkup(stop.part)}</g>`
+      : '';
+    return `<g transform="translate(-26 -26) scale(1.083)">${collar}${centre}</g>`;
+  }
   if (stop.reversed) return protectedMark;
   if (stop.hazard)
     return '<path d="M0 -19L19 0 0 19 -19 0Z" fill="#a23421" stroke="#571e18" stroke-width="2"/><path d="M-10 0H10" stroke="#fff4d4" stroke-width="5"/>';
@@ -130,6 +137,7 @@ function animateJourney(figure: HTMLElement, cab: Cabinet, j: Journey, paper: st
   const { strokes, duration, at, stopTimes } = journeyTimeline(j);
   const pegs = buildPegs(cab);
   const hits = new Set<number>();
+  const stamped = new Set<number>();
   const links = new Map<number, number>();
   const marks: string[] = [];
   const firstHits: number[] = [];
@@ -148,7 +156,10 @@ function animateJourney(figure: HTMLElement, cab: Cabinet, j: Journey, paper: st
       </g>`);
     }
     const id = stop.peg;
-    if (id === undefined || !pegs[id] || hits.has(id) || links.has(id)) return;
+    if (id === undefined || !pegs[id] || links.has(id)) return;
+    // A pulse can mark a socket before its first direct motif activation.
+    if (hits.has(id) && (!stop.stamp || stamped.has(id))) return;
+    if (stop.stamp) stamped.add(id);
     const { x, y } = pegs[id];
     hits.add(id);
     firstHits.push(i);
@@ -325,7 +336,7 @@ export function openHistory(
           ? 'protected'
           : stop.hazard
             ? 'hazard'
-            : stop.part
+            : stop.part || stop.stamp
               ? 'special'
               : 'plain';
     row.append(el('span', 'route-index', final ? 'Σ' : String(i + 1)), source, change);

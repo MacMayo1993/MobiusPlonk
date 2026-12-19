@@ -968,21 +968,22 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
     }
 
     case '06-motifs': {
-      const placements = new Map<number, PartId>([
-        [pegAt(2, 2), 'mint'],
-        [pegAt(2, 4), 'furnace'],
-        [pegAt(3, 3), 'chainBell'],
-        [pegAt(4, 2), 'glassPeg'],
-        [pegAt(4, 4), 'echoChamber'],
-      ]);
-      const stamps = new Map<number, StampId>([
-        [pegAt(2, 2), 'euclidean'],
-        [pegAt(2, 4), 'surreal'],
-        [pegAt(3, 3), 'fractal'],
-        [pegAt(4, 2), 'abstract'],
-        [pegAt(4, 4), 'renaissance'],
-        [pegAt(5, 1), 'minimalist'],
-      ]);
+      // Matching rows make the socket shape readable with and without an installed cap.
+      const row: StampId[] = [
+        'euclidean',
+        'abstract',
+        'surreal',
+        'renaissance',
+        'fractal',
+        'minimalist',
+      ];
+      const placements = new Map<number, PartId>();
+      const stamps = new Map<number, StampId>();
+      row.forEach((stamp, col) => {
+        stamps.set(pegAt(1, col), stamp);
+        stamps.set(pegAt(3, col), stamp);
+        placements.set(pegAt(3, col), 'chainBell');
+      });
       const relics: RelicId[] = [
         'frontispiece',
         'twistedRibbon',
@@ -1002,13 +1003,15 @@ export function buildPageDemo(pageKey: string): LiveDemoScene {
         colophon: 'abstract',
       };
       const drop = pickDrop(
-        { placements, stamps, relics, cardStamps, x: STARTER_CABINET.width * 0.5 },
-        (r) => hasEvent(r, (e) => e.kind === 'contact' && Boolean(e.stamp)),
+        { placements, stamps, relics, cardStamps, x: 204 },
+        (r) => hasEvent(r, (e) => e.kind === 'contact' && e.stamp === 'abstract'),
+        36,
+        5,
       );
       scene = {
         key: `page:${pageKey}`,
-        title: 'All 7 Motifs & 7th Frame',
-        subtitle: 'Non-Euclidean opens a 7th gallery frame while stamped pegs score below.',
+        title: 'Six peg motifs',
+        subtitle: 'Same six collars on plain pegs and Chain Bells.',
         backdrop: 6,
         placements,
         stamps,

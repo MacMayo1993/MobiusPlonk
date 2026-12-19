@@ -1,3 +1,4 @@
+import { DIES, MOTIF_COLORS, type PegMotif } from '../art/motif.ts';
 import type { DiscId, PartId, RelicId, StampId } from '../core/index.ts';
 
 export type WorkshopItem = PartId | RelicId | DiscId | StampId;
@@ -259,21 +260,24 @@ const spiral = (x: number, y: number, r0: number, r1: number, start: number, tur
   return `M${points.join('L')}`;
 };
 
-/** Sierpinski's triangle: the corners and sides of the filled triangles, `depth` steps down. */
-const sierpinski = (
-  x: number,
-  y: number,
-  side: number,
-  depth: number,
-): (readonly [number, number, number])[] => {
-  if (depth === 0) return [[x, y, side]];
-  const half = side / 2;
-  return [
-    ...sierpinski(x, y, half, depth - 1),
-    ...sierpinski(x + half, y, half, depth - 1),
-    ...sierpinski(x + half / 2, y - half * 0.866, half, depth - 1),
-  ];
-};
+/** Print the same outline as the installed collar. A caller drawing a part
+ * over the socket supplies its own centre instead of the plain brass tube. */
+export function motifArt(id: PegMotif, centre = true, broken = false): string {
+  const die = broken && id === 'minimalist' ? 'broken' : id;
+  const path = (points: readonly [number, number][]) =>
+    'M' + points.map(([x, y]) => n(24 + x * 0.23) + ' ' + n(24 - y * 0.23)).join('L') + 'Z';
+  const outline = DIES[die]
+    .map(({ outline, hole }) => path(outline) + (hole ? path(hole) : ''))
+    .join('');
+  const enamel =
+    die === 'broken' ? '#788695' : '#' + MOTIF_COLORS[id].toString(16).padStart(6, '0');
+  return (
+    `<path d="${outline}" fill="${enamel}" fill-rule="evenodd" stroke="${INK}" stroke-linejoin="round" stroke-width="1.25"/>` +
+    (centre
+      ? `<circle cx="24" cy="24" r="9.5" fill="${BRASS}" stroke="${INK}" stroke-width="1.5"/><circle cx="24" cy="24" r="5.6" fill="${PAPER}" stroke="${INK}" stroke-width="1.5"/>`
+      : '')
+  );
+}
 
 /** Three gallery frames in a row, filled left to right. */
 const frames = (fills: readonly string[]): string =>
@@ -1391,71 +1395,12 @@ const ART: Record<Exclude<WorkshopItem, SavantId>, () => string> = {
     `<rect x="36" y="15" width="9" height="13" fill="${BRASS}" fill-opacity="0.35" stroke="${INK}" stroke-width="1.15" stroke-dasharray="2.2 1.6"/>` +
     `<path d="M3 31.5Q24 36 45 31.5" fill="none" stroke="${INK}" stroke-width="1.15"/>`,
 
-  // Euclidean: Elements I.1, the equilateral triangle from two circles on one segment.
-  euclidean: () =>
-    `<circle cx="18" cy="25" r="11" fill="none" stroke="${COBALT}" stroke-width="1.3"/>` +
-    `<circle cx="30" cy="25" r="11" fill="none" stroke="${COBALT}" stroke-width="1.3"/>` +
-    `<polygon points="18,25 30,25 24,14.6" fill="${GOLD}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>` +
-    [
-      [18, 25],
-      [30, 25],
-      [24, 14.6],
-    ]
-      .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="${INK}"/>`)
-      .join(''),
-
-  // Surreal: a red apple floating in a blue sky over a cloud.
-  surreal: () =>
-    `<rect x="9" y="6" width="30" height="30" fill="${COBALT}" fill-opacity="0.32" stroke="${INK}" stroke-width="1.15"/>` +
-    `<path d="M13 31q0-4.5 4.5-4.5 1-4.5 6.5-4.5 5.5 0 6.5 4.5 4.5 0 4.5 4.5z" fill="${PAPER}" stroke="${INK}" stroke-width="1.1"/>` +
-    `<circle cx="24" cy="15.5" r="5" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1"/>` +
-    `<path d="M24 10.5q0.5-2.5 2.5-3.5" fill="none" stroke="${INK}" stroke-width="1.1"/>`,
-
-  // Abstract: point, line and plane, after Kandinsky.
-  abstract: () =>
-    `<circle cx="17" cy="17" r="8" fill="${GOLD}" stroke="${INK}" stroke-width="1.1"/>` +
-    `<polygon points="27,35 41,35 34,21" fill="${VERMILION}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>` +
-    `<rect x="9" y="28" width="8" height="8" fill="${COBALT}" stroke="${INK}" stroke-width="1.1"/>` +
-    `<line x1="7" y1="40" x2="41" y2="8" stroke="${INK}" stroke-width="1.4"/>` +
-    `<circle cx="34" cy="12" r="1.8" fill="${INK}"/>`,
-
-  // Renaissance: a floor in perspective running to its vanishing point, under a gilded arch.
-  renaissance: () =>
-    `<path d="M8 37V17a16 16 0 0 1 32 0v20z" fill="${GOLD}" fill-opacity="0.3" stroke="${INK}" stroke-width="1.15"/>` +
-    [8, 16, 24, 32, 40]
-      .map((x) => `<line x1="${x}" y1="37" x2="24" y2="21" stroke="${INK}" stroke-width="0.9"/>`)
-      .join('') +
-    `<line x1="12.6" y1="32.4" x2="35.4" y2="32.4" stroke="${INK}" stroke-width="0.9"/>` +
-    `<line x1="16.3" y1="28.7" x2="31.7" y2="28.7" stroke="${INK}" stroke-width="0.9"/>` +
-    `<circle cx="24" cy="21" r="2" fill="${VERMILION}" stroke="${INK}" stroke-width="0.9"/>`,
-
-  // Fractal: Sierpinski's triangle, two steps deep.
-  fractal: () =>
-    sierpinski(6, 37, 36, 2)
-      .map(
-        ([x, y, side]) =>
-          `<polygon points="${n(x)},${n(y)} ${n(x + side)},${n(y)} ${n(x + side / 2)},${n(y - side * 0.866)}" fill="${VERMILION}" stroke="${INK}" stroke-width="0.9" stroke-linejoin="round"/>`,
-      )
-      .join(''),
-
-  // Minimalist: an open center in a quiet grid.
-  minimalist: () =>
-    [
-      [13, 8],
-      [24, 8],
-      [35, 8],
-      [13, 19],
-      [35, 19],
-      [13, 30],
-      [24, 30],
-      [35, 30],
-    ]
-      .map(
-        ([x, y]) =>
-          `<circle cx="${x}" cy="${y}" r="3" fill="${INK}" fill-opacity="0.25" stroke="${INK}" stroke-width="0.9"/>`,
-      )
-      .join('') +
-    `<circle cx="24" cy="19" r="4.2" fill="${PAPER}" stroke="${INK}" stroke-width="1.4"/>`,
+  euclidean: () => motifArt('euclidean'),
+  surreal: () => motifArt('surreal'),
+  abstract: () => motifArt('abstract'),
+  renaissance: () => motifArt('renaissance'),
+  fractal: () => motifArt('fractal'),
+  minimalist: () => motifArt('minimalist'),
 };
 
 const PORTRAITS: Record<SavantId, () => string> = {
