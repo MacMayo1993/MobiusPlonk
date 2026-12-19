@@ -85,6 +85,7 @@ describe('machined peg settings', () => {
           expect(m.elements[0]).toBeCloseTo(m.elements[5]!, 7);
           expect(m.elements[12]).toBeCloseTo(positions[id]!.x, 6);
           expect(m.elements[13]).toBeCloseTo(positions[id]!.y, 6);
+          mesh(name).geometry.computeBoundingBox();
           const width = mesh(name).geometry.boundingBox!.max.x * scale * faceScale;
           expect(Math.abs(positions[id]!.x) + width).toBeLessThan(half);
           set(id, undefined);
@@ -101,6 +102,104 @@ describe('machined peg settings', () => {
     for (const turn of [0, ABSTRACT_TURN]) {
       expect(diamond(turn)).toBeGreaterThan(diamond(diagonal + turn) + 0.15);
     }
+  });
+
+  it('keeps the pivot centred and clears glass and rails throughout each 3D stroke', () => {
+    const { set, read, update, mesh, matrix, railFit } = setup();
+    const half = frame.len(playWidth(cabinet)) / 2;
+    const point = new THREE.Vector3();
+    for (const name of PEG_STAMP_IDS) {
+      const hit = play(name).ledger.find((e) => e.kind === 'contact')!;
+      const die = name === 'minimalist' ? 'broken' : name;
+      const vertices = mesh(die).geometry.getAttribute('position');
+      for (const faceScale of [1, 1.38]) {
+        for (const id of [0, 6]) {
+          const scale = 1.069 * railFit(id, name, 1.069, faceScale);
+          set(id, name, scale, faceScale);
+          read({ ...hit, pegId: id }, true);
+          let maxTilt = 0;
+          let minZ = Infinity;
+          let extent = 0;
+          for (let i = 0; i < 24; i++) {
+            update(1 / 60, false);
+            const m = matrix(die);
+            expect(m.elements[12]).toBeCloseTo(positions[id]!.x, 6);
+            expect(m.elements[13]).toBeCloseTo(positions[id]!.y, 6);
+            maxTilt = Math.max(maxTilt, Math.hypot(m.elements[8], m.elements[9]));
+            for (let j = 0; j < vertices.count; j++) {
+              point.fromBufferAttribute(vertices, j);
+              point.x *= faceScale;
+              point.y *= faceScale;
+              point.applyMatrix4(m);
+              minZ = Math.min(minZ, point.z);
+              extent = Math.max(extent, Math.abs(point.x));
+            }
+          }
+          expect(maxTilt, name).toBeGreaterThan(0.04);
+          expect(minZ, name).toBeGreaterThan(0);
+          expect(extent, name).toBeLessThan(half);
+          set(id, undefined);
+        }
+      }
+    }
+  });
+
+  it('does not rewind moving rims, and settles immediately when motion is disabled', () => {
+    const { set, read, update, mesh, matrix, reset } = setup();
+    for (const name of PEG_STAMP_IDS) {
+      const hit = play(name).ledger.find((e) => e.kind === 'contact')!;
+      const die = name === 'minimalist' ? 'broken' : name;
+      set(hit.pegId, name);
+      const rest = matrix(name);
+      read(hit, true);
+      update(0.07, false);
+      const moving = matrix(die);
+      read(hit, true);
+      expect(matrix(die)).toEqual(moving);
+      update(0, true);
+      const still = matrix(die);
+      expect(still).not.toEqual(moving);
+      const version = mesh(die).instanceMatrix.version;
+      update(0.3, false);
+      expect(mesh(die).instanceMatrix.version).toBe(version);
+      reset();
+      expect(matrix(name)).toEqual(rest);
+      read(hit, false);
+      expect(matrix(die)).toEqual(still);
+      set(hit.pegId, undefined);
+    }
+  });
+
+  it('gives each inlay a distinct turn and leaves the untouched Minimalist intact on payout', () => {
+    const { set, read, update, matrix, mesh } = setup();
+    const tracks = new Set<string>();
+    for (const name of PEG_STAMP_IDS) {
+      const hit = play(name).ledger.find((e) => e.kind === 'contact')!;
+      const die = name === 'minimalist' ? 'broken' : name;
+      set(hit.pegId, name);
+      read(hit, true);
+      const track = [0.045, 0.045, 0.18].map((dt) => {
+        update(dt, false);
+        const m = matrix(die).elements;
+        return Math.round((Math.atan2(m[1], m[0]) * 180) / Math.PI);
+      });
+      if (name === 'fractal') {
+        expect(track[1]).toBeGreaterThan(15);
+        expect(track[2]).toBeLessThan(-15);
+      }
+      tracks.add(track.join());
+      set(hit.pegId, undefined);
+    }
+    expect(tracks.size).toBe(6);
+    const paid = play('minimalist').ledger.find((e) => e.kind === 'stamp')!;
+    set(paid.pegId, 'minimalist');
+    const rest = matrix('minimalist');
+    read(paid, true);
+    update(0.18, false);
+    expect(mesh('broken').count).toBe(0);
+    expect(matrix('minimalist')).not.toEqual(rest);
+    update(0.2, false);
+    expect(matrix('minimalist')).toEqual(rest);
   });
 
   it('preserves a broken rim when a fitted part enlarges the same socket', () => {

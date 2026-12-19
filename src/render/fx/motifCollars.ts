@@ -125,6 +125,10 @@ function caseFinish(die: Die) {
   return map;
 }
 
+// Rotate through the middle of the enamel. Pivoting at the glass would swing
+// the visible lip sideways relative to the fixed centre of the post.
+const PIVOT = 0.16;
+
 /** Revolve the stepped section from the dark bore out to the chamfer and
  * down to the foot. The hole is round even in a non-circular case. */
 function collarGeometry(die: Die, radius: number) {
@@ -158,7 +162,7 @@ function collarGeometry(die: Die, radius: number) {
       const bore = die === 'minimalist' || die === 'broken' ? 0.59 : 0.535;
       for (const [j, [u, z, v]] of profile.entries()) {
         const r = bore + (outer - bore) * u;
-        verts.push(r * x, r * y, z);
+        verts.push(r * x, r * y, z - PIVOT);
         uv.push(i / spec.steps, v);
         if (i && j) {
           const k = first + i * stride + j;
@@ -179,6 +183,48 @@ function collarGeometry(die: Die, radius: number) {
 const DURATION = 0.36;
 const TURN_TIME = 0.24;
 
+// Motion of the metal alone, in radians. Keep the cap engraving readable.
+// X/Y rock the physical bevel through the light. Z turns the enamel around
+// the post. All but the Abstract latch return to the original registration.
+function strikePose(pose: THREE.Euler, die: Die, t: number, latch: number) {
+  if (t >= 1) return pose.set(0, 0, latch);
+  const phase = Math.PI * t;
+  const pulse = Math.sin(phase);
+  const swing = Math.sin(2 * phase);
+  switch (die) {
+    case 'euclidean': {
+      // A short, stiff torsion spring with a diminishing backswing.
+      const kick = Math.sin(4 * phase) * (1 - t) ** 3;
+      return pose.set(0.15 * kick, 0, -0.48 * kick);
+    }
+    case 'abstract':
+      // Only the first payment advances the pins. Later hits kick the stop.
+      return pose.set(0, 0.11 * pulse, latch + 0.16 * swing * (1 - t));
+    case 'surreal':
+      // The oval rolls around both axes like a gimbal.
+      return pose.set(
+        0.18 * pulse * Math.cos(2 * phase),
+        0.18 * pulse * swing,
+        0.68 * swing * (1 - t),
+      );
+    case 'renaissance': {
+      // Index one garnet clockwise. The six identical sectors line up again
+      // at sixty degrees, with a small recoil as the ratchet catches.
+      const index = 1 - (1 - t) ** 3 + 0.1 * pulse ** 2;
+      return pose.set(0.09 * pulse, 0, (-Math.PI / 3) * index);
+    }
+    case 'fractal':
+      // The original and the copy kick in opposite directions.
+      return pose.set(0, 0.14 * swing, 0.44 * swing * (1 - 0.32 * t));
+    case 'broken':
+      // The two halves spring loose on the first touch, then stay spent.
+      return pose.set(0.16 * swing * (1 - t), 0, -0.91 * swing * (1 - t) ** 2);
+    case 'minimalist':
+      // An unbroken ring tips once at settlement.
+      return pose.set(-0.14 * pulse ** 2, 0, 0);
+  }
+}
+
 /** One instanced batch per visible outline, shared shader and finish map. Resting
  * sockets cost no per-frame matrix writes, even on a fully equipped board. */
 export function createMotifCollars(
@@ -192,6 +238,7 @@ export function createMotifCollars(
   const radius = capRadius * 2.42;
   const halfWidths = new Map<Die, number>();
   const fit = new Float32Array(positions.length).fill(1);
+  const reach = new Float32Array(positions.length).fill(radius);
   const batches = new Map<Die, PegInstances>();
   const colour = new THREE.Color();
   for (const die of Object.keys(DIES) as Die[]) {
@@ -206,9 +253,13 @@ export function createMotifCollars(
       envMapIntensity: 1.26,
     });
     const geometry = collarGeometry(die, radius);
-    // Abstract turns through a full quadrant. Reserve the sweep at both rails.
-    geometry.computeBoundingBox();
-    halfWidths.set(die, die === 'abstract' ? radius : geometry.boundingBox!.max.x);
+    // Reserve the swept radius including the thickness of the tilted lip.
+    // Compute this once, before the phone layout widens the geometry.
+    const vertices = geometry.getAttribute('position');
+    let sweep = 0;
+    for (let i = 0; i < vertices.count; i++)
+      sweep = Math.max(sweep, Math.hypot(vertices.getX(i), vertices.getY(i), vertices.getZ(i)));
+    halfWidths.set(die, sweep);
     const mesh = new THREE.InstancedMesh(geometry, material, positions.length);
     mesh.name = 'motif-' + die;
     // Warm the instance-colour variant before the first purchase or first broken ring.
@@ -224,7 +275,8 @@ export function createMotifCollars(
   const age = new Float32Array(positions.length);
   const turn = new Float32Array(positions.length);
   const matrix = new THREE.Matrix4();
-  const rotation = new THREE.Matrix4();
+  const pose = new THREE.Euler();
+  const size = new THREE.Vector3();
   const shape = (id: number, stamp: PegMotif): Die =>
     stamp === 'minimalist' && spent.has(id) ? 'broken' : stamp;
 
@@ -236,10 +288,12 @@ export function createMotifCollars(
     const t = age[id]! / DURATION;
     const beat = t >= 1 ? 0 : Math.sin(Math.PI * t * (stamp === 'fractal' ? 2 : 1)) ** 2;
     const angle = stamp === 'abstract' ? ABSTRACT_TURN * (1 - (1 - turn[id]!) ** 3) : 0;
-    // Keep the outer footprint fixed. Motion travels up the post, behind the cap.
     const scale = fit[id]!;
-    matrix.makeScale(scale, scale, 1).multiply(rotation.makeRotationZ(angle));
-    matrix.setPosition(p.x, p.y, 0.007 + 0.009 * beat);
+    matrix.makeRotationFromEuler(strikePose(pose, die, t, angle));
+    // The rim rides up the post just enough to keep its low edge above the glass.
+    const lift = reach[id]! * Math.hypot(matrix.elements[2], matrix.elements[6]);
+    matrix.scale(size.set(scale, scale, 1));
+    matrix.setPosition(p.x, p.y, radius * PIVOT + 0.007 + lift + 0.009 * beat);
     batch.set(id, matrix);
     batch.color(
       id,
@@ -247,17 +301,22 @@ export function createMotifCollars(
     );
   }
 
-  function set(id: number, stamp: StampId | undefined, scale = 1) {
+  function set(id: number, stamp: StampId | undefined, scale = 1, faceScale = 1) {
     const next = stamp === 'nonEuclidean' ? undefined : stamp;
     const previous = sockets[id];
     if (previous === next) {
-      if (next && fit[id] !== Math.fround(scale)) {
+      if (
+        next &&
+        (fit[id] !== Math.fround(scale) || reach[id] !== Math.fround(radius * scale * faceScale))
+      ) {
         fit[id] = scale;
+        reach[id] = radius * scale * faceScale;
         place(id);
       }
       return;
     }
     fit[id] = scale;
+    reach[id] = radius * scale * faceScale;
     if (previous) batches.get(shape(id, previous))!.set(id, null);
     moving.delete(id);
     spent.delete(id);
@@ -270,12 +329,16 @@ export function createMotifCollars(
   function activate(id: number, animate: boolean) {
     const stamp = sockets[id];
     if (!stamp) return;
+    // Simultaneous chips share one stroke. Never rewind an in-flight latch
+    // or jerk the rim back to zero while another chip is crossing the post.
+    if (animate && moving.has(id)) return;
     if (stamp === 'abstract') {
       spent.add(id);
       if (!animate) turn[id] = 1;
     }
     age[id] = animate ? 0 : DURATION;
     if (animate) moving.add(id);
+    else moving.delete(id);
     place(id);
   }
 
@@ -286,7 +349,7 @@ export function createMotifCollars(
       if (sockets[id] === 'minimalist' && !spent.has(id)) {
         batches.get('minimalist')!.set(id, null);
         spent.add(id);
-        place(id);
+        activate(id, animate);
       } else if (event.stamp && event.stamp === sockets[id]) {
         // A pass-through can leave Fractal with no score or cash to copy.
         if (event.stamp === 'fractal' && !event.ops.length && !event.cash) return;

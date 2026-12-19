@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { alignPegLayers } from '../pegProjection.ts';
 import type { HazardId, Scored } from '../../core/index.ts';
 
 // Store the pattern in the existing per-instance state. A burst of hits still uses
@@ -35,6 +36,7 @@ export interface PegFlares {
     rim?: { x: number; y: number },
     openRing?: boolean,
     signal?: PegSignal,
+    stamped?: boolean,
   ): void;
   /** Move a peg's cap with its post while the post rocks from a knock. */
   follow(id: number, x: number, y: number, z: number, squash?: THREE.Matrix4): void;
@@ -49,12 +51,12 @@ const GLINT_LIFE = 0.26;
 
 const VERTEX = /* glsl */ `
   attribute vec3 flareColour;
-  attribute vec3 flareState;
+  attribute vec4 flareState;
   attribute vec4 flareRim;
   varying vec4 vRim;
   varying vec2 vUv;
   varying vec3 vColour;
-  varying vec3 vState;
+  varying vec4 vState;
   void main() {
     // Idle pegs have no fragments, even on the larger halo quads.
     if (flareState.x >= 1.0) {
@@ -65,7 +67,8 @@ const VERTEX = /* glsl */ `
     vColour = flareColour;
     vState = flareState;
     vRim = flareRim;
-    gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    vec3 transformed = position;
+    #include <project_vertex>
   }
 `;
 
@@ -78,7 +81,7 @@ const FRAGMENT = /* glsl */ `
   uniform float ripples;
   varying vec2 vUv;
   varying vec3 vColour;
-  varying vec3 vState;
+  varying vec4 vState;
   void main() {
     float age = vState.x;
     if (age > 0.995) discard;
@@ -86,6 +89,7 @@ const FRAGMENT = /* glsl */ `
     float d = length(vUv);
     if (d > 1.0) discard;
     bool open = vRim.z > 0.5;
+    bool stamped = vState.w > 0.5;
     float signal = floor(vState.z + 0.5);
     bool drain = signal == ${SIGNALS.drain}.0;
     bool refund = signal == ${SIGNALS.refund}.0;
@@ -103,7 +107,9 @@ const FRAGMENT = /* glsl */ `
     float alpha;
     if (cap > 0.5) {
       // Trace the bevel, leaving the hole in a glass ring and the engraved icon exposed.
-      float r = open ? 0.41 : 0.84;
+      // A keyed face stays at its seated radius. Keep the glint on its
+      // bevel and leave the rotating enamel outside it in view.
+      float r = open ? 0.41 : (stamped ? 0.56 : 0.84);
       float band = 1.0 - smoothstep(0.015, open ? 0.155 : 0.16, abs(d - r));
       float edge = 1.0 - smoothstep(0.0, 0.048, abs(d - r));
       float turn = 1.85 * smoothstep(0.0, 1.0, vRim.w) * ripples;
@@ -115,6 +121,7 @@ const FRAGMENT = /* glsl */ `
       float sweep = (1.0 - smoothstep(0.0,0.66,length(p))) * (1.0-vRim.w);
       colour = mix(ink * 1.72,hot,clamp(shine + sweep*0.85 + edge*0.28,0.,1.));
       alpha = max(shine,band*(0.66 + 0.34*sweep) + edge*0.24) * fade;
+      if (stamped) alpha *= 0.14 + 0.55 * shine;
     } else {
       // A bright leading edge with a dark hairline reads against glass and shadow.
       // Only drains travel inward. Reduced motion holds the pattern at a fixed radius.
@@ -157,6 +164,7 @@ const FRAGMENT = /* glsl */ `
       colour = mix(colour,drain ? vec3(3.2,0.30,0.16) : hot,tip);
       alpha = max(max(line,tip),max(outline*arc*0.78,glow*0.36)) * fade;
       alpha *= (tap ? 0.48 : 1.) * min(1.0,power*1.3) * mix(0.72,1.0,ripples);
+      if (stamped) alpha *= 0.38;
     }
     gl_FragColor = vec4(colour, clamp(alpha, 0.0, 1.0));
     #include <tonemapping_fragment>
@@ -178,7 +186,7 @@ export function createPegFlares(
   const rims = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
   for (let i = 0; i < count; i++) rims.setW(i, 1);
   rims.setUsage(THREE.DynamicDrawUsage);
-  const states = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(1), 3);
+  const states = new THREE.InstancedBufferAttribute(new Float32Array(count * 4).fill(1), 4);
   colours.setUsage(THREE.DynamicDrawUsage);
   states.setUsage(THREE.DynamicDrawUsage);
   const ripples = { value: 1 };
@@ -196,6 +204,7 @@ export function createPegFlares(
       transparent: true,
       depthWrite: false,
     });
+    alignPegLayers([material]);
     const mesh = new THREE.InstancedMesh(geometry, material, count);
     mesh.renderOrder = order;
     mesh.frustumCulled = false;
@@ -217,7 +226,7 @@ export function createPegFlares(
 
   return {
     root,
-    flare(id, hex, power, rim, openRing = false, signal = 'tap') {
+    flare(id, hex, power, rim, openRing = false, signal = 'tap', stamped = false) {
       if (id < 0 || id >= count) return;
       // A weak flare does not cut short a stronger one still burning.
       const live = (1 - ages[id]!) * states.getY(id);
@@ -243,7 +252,7 @@ export function createPegFlares(
       lives[id] = openRing ? 0.39 : LIFE * (0.8 + 0.25 * Math.min(2, power));
       colour.setHex(hex);
       colours.setXYZ(id, colour.r, colour.g, colour.b);
-      states.setXYZ(id, 0, power, SIGNALS[signal]);
+      states.setXYZW(id, 0, power, SIGNALS[signal], Number(stamped));
       colours.needsUpdate = true;
       states.needsUpdate = true;
     },
@@ -266,7 +275,7 @@ export function createPegFlares(
     clear() {
       ages.fill(1);
       for (let i = 0; i < count; i++) {
-        states.setXYZ(i, 1, 0, SIGNALS.tap);
+        states.setXYZW(i, 1, 0, SIGNALS.tap, 0);
         rims.setW(i, 1);
       }
       rims.needsUpdate = true;

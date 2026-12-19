@@ -1168,14 +1168,18 @@ export function createCabinetView(
     const setting = part ? normalSize / SPECIAL_PEG_SCALE : 0.79;
     const clearance = motif ? collars.railFit(id, motif, setting, faceScale) : 1;
     const size = normalSize * clearance;
-    collars.set(id, motif, setting * clearance);
+    collars.set(id, motif, setting * clearance, faceScale);
     const age = knockAge[id]!;
     const struck = !installing[id] && age < KNOCK_SETTLE && !options.prefs.reducedMotion;
-    const swell = options.prefs.reducedMotion
-      ? 0
-      : struck
-        ? 0.28 - 0.24 * Math.exp(-age / 0.12)
-        : 0.28;
+    const deformation = struck && !motif ? squash : undefined;
+    // The face of a stamped peg fits inside a moving metal rim. Keep the
+    // inlay exposed even on a hot, fully upgraded peg.
+    const swell =
+      options.prefs.reducedMotion || motif
+        ? 0
+        : struck
+          ? 0.28 - 0.24 * Math.exp(-age / 0.12)
+          : 0.28;
     const remaining = installing[id]!;
     const liftOff = Math.max(0, (remaining - 0.09) / (lockTime - 0.09));
     const snap = remaining > 0 && remaining < 0.09 ? Math.sin((Math.PI * remaining) / 0.09) : 0;
@@ -1190,6 +1194,12 @@ export function createCabinetView(
       // turn together, overshoot the stop, then settle facing the right way.
       base.z += 0.54 * liftOff * liftOff;
       tilt.setFromAxisAngle(spinAxis, (Math.PI / 2) * liftOff + 0.085 * snap);
+    } else if (struck && motif) {
+      // A keyed cap can twist on its spring, but cannot slide sideways
+      // through the rim. Keep its lens, teeth and icon on the post axis.
+      const direction = knockX[id]! < 0 ? -1 : 1;
+      const twist = Math.sin(age * 38) * Math.exp(-age / 0.115);
+      tilt.setFromAxisAngle(spinAxis, direction * knockPower[id]! * 0.17 * twist);
     } else if (struck) {
       const power = knockPower[id]!;
       const swing = Math.sin(KNOCK_RATE * age) * Math.exp(-age / KNOCK_DECAY) * power;
@@ -1246,10 +1256,10 @@ export function createCabinetView(
     matrix.compose(pegPositions[id]!, quaternion, scale.setScalar(post * size));
     batches.grommets.set(id, post ? matrix : null);
     matrix.compose(base, tilt, scale.set(pop * post, pop * post, heightScale * post));
-    if (struck) matrix.premultiply(squash);
+    if (deformation) matrix.premultiply(deformation);
     batches.posts.set(id, post ? matrix : null);
     matrix.compose(base, tilt, plain ? scale.set(pop, pop, heightScale) : scale.setScalar(0));
-    if (struck) matrix.premultiply(squash);
+    if (deformation) matrix.premultiply(deformation);
     batches.tubes.set(id, plain ? matrix : null);
     // Internal filament: flashes in the PLONK's circle colour on hit, or glows in a Motif's colour
     // for 1s per hit on part/motif interactions, then slowly dims down to zero.
@@ -1262,7 +1272,7 @@ export function createCabinetView(
       .add(base);
     const filScale = pop * (0.55 + 1.05 * filEnergy);
     matrix.compose(filPos, tilt, showFilament ? scale.setScalar(filScale) : scale.setScalar(0));
-    if (struck) matrix.premultiply(squash);
+    if (deformation) matrix.premultiply(deformation);
     batches.filaments.set(id, showFilament ? matrix : null);
     if (showFilament) {
       filamentCol.setHex(filamentHex[id]!).lerp(white, 0.28 * filEnergy * filEnergy);
@@ -1296,7 +1306,7 @@ export function createCabinetView(
         return;
       }
       matrix.compose(bezelPos, tilt, scale.set(bezelScale, bezelScale, pop));
-      if (struck) matrix.premultiply(squash);
+      if (deformation) matrix.premultiply(deformation);
       batch.set(id, matrix);
     };
     setBezel(batches.roundBezels, look === 'round' || look === 'split');
@@ -1314,7 +1324,7 @@ export function createCabinetView(
         ? 2 * gateTube * size
         : crownZ * heightScale + (look === 'none' ? 0 : capRadius * 0.72 * pop);
     const tip = flareTip.set(0, 0, flareHeight).applyQuaternion(tilt).add(base);
-    flares.follow(id, tip.x, tip.y, tip.z + 0.012, struck ? squash : undefined);
+    flares.follow(id, tip.x, tip.y, tip.z + 0.012, deformation);
 
     const setJewel = (batch: PegInstances, shown: boolean, zScale = 0.62, xyScale = 1): void => {
       if (!shown) {
@@ -1330,7 +1340,7 @@ export function createCabinetView(
           pop * zScale * (1 + 0.25 * growth),
         ),
       );
-      if (struck) matrix.premultiply(squash);
+      if (deformation) matrix.premultiply(deformation);
       batch.set(id, matrix);
     };
     const isRoundJewel = look === 'round' || look === 'portal' || look === 'shard';
@@ -1367,7 +1377,7 @@ export function createCabinetView(
       tilt,
       scale.setScalar(ring),
     );
-    if (struck) matrix.premultiply(squash);
+    if (deformation) matrix.premultiply(deformation);
     batches.gateRings.set(id, ring ? matrix : null);
 
     // Engraved horological cap emblem floating cleanly on top of every upgraded part or hazard.
@@ -1408,7 +1418,7 @@ export function createCabinetView(
         tilt,
         pop * (look === 'ring' ? 0.96 : 1.14 + 0.12 * growth),
         spin,
-        struck ? squash : undefined,
+        deformation,
         (hazard ? -1 : tiers[id]!) as PegTier,
         rank,
         travel,
@@ -2160,6 +2170,7 @@ export function createCabinetView(
         rim,
         !glowsAs,
         signal,
+        stamps.has(pegId) && !hazards[pegId] && !phased.has(pegId),
       );
       if (!rim || options.prefs.reducedMotion) return;
       const dx = -rim.x;
