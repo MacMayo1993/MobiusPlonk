@@ -8,7 +8,7 @@ import {
   type Placement,
   type RunState,
 } from '../core/index.ts';
-import type { Journey, PathPoint, PrintRecord, Stop } from '../app/plonkHistory.ts';
+import type { Journey, LandingFocus, PathPoint, PrintRecord, Stop } from '../app/plonkHistory.ts';
 import { el, button, score } from './dom.ts';
 import { journeyTimeline, plonkTrail } from './plonkTrail.ts';
 import { itemArtMarkup, motifArt } from './workshopArt.ts';
@@ -37,7 +37,9 @@ function lines(path: readonly PathPoint[], glass = false) {
         marks += circle(ex, ey, 9, `fill="${palette[ink]}" stroke="#f8edcf" stroke-width="2"`);
     }
   }
-  const paths = traces.map((d, i) => (d ? `<path d="${d}" stroke="${palette[i]}"/>` : ''));
+  const paths = traces.map((d, i) =>
+    d ? `<path d="${d}" stroke="var(--lead-ink, ${palette[i]})"/>` : '',
+  );
   return `<g fill="none" stroke-linecap="round" stroke-linejoin="round" ${glass ? '' : 'stroke-width="4"'}>${paths.join('')}${marks}</g>`;
 }
 
@@ -47,15 +49,36 @@ export function clearPathArt(
   top: number,
   height: number,
   drop: readonly PathPoint[][],
+  focus?: LandingFocus,
 ) {
-  const routes = drop.map((route) => lines(route, true));
-  const opacity = routes.length > 2 ? 0.54 : 0.8;
-  return `<svg viewBox="${cab.railLeft} ${top} ${cab.railRight - cab.railLeft} ${height}" preserveAspectRatio="none" aria-hidden="true" opacity="${opacity}">
-    <defs><g id="clear-trails">${routes.join('')}</g></defs>
+  const routes = drop
+    .filter((route) => route !== focus?.journey.route)
+    .map((route) => lines(route, true));
+  const opacity = focus ? 0.26 : routes.length > 2 ? 0.54 : 0.8;
+  let highlight = '';
+  if (focus) {
+    const { catcher, journey } = focus;
+    if (catcher) {
+      const row =
+        catcher.row === 'top'
+          ? cab.topBins
+          : { top: cab.binTop, bottom: cab.binBottom, bins: cab.bins };
+      if (row && row.bins[catcher.bin]) {
+        const w = (cab.railRight - cab.railLeft) / row.bins.length;
+        highlight = `<rect x="${cab.railLeft + w * catcher.bin + 3}" y="${row.top + 3}" width="${w - 6}" height="${row.bottom - row.top - 6}" rx="8" fill="#ffce64" fill-opacity=".17" stroke="#ffe090" stroke-width="3.5"/>`;
+      }
+    }
+    highlight += `<defs><g id="lead-trail">${lines(journey.route, true)}</g></defs>
+      <use href="#lead-trail" stroke-width="13" opacity=".18"/>
+      <use href="#lead-trail" stroke-width="5" opacity=".97"/>
+      <use href="#lead-trail" stroke-width="1.7" class="lead-core"/>`;
+  }
+  return `<svg viewBox="${cab.railLeft} ${top} ${cab.railRight - cab.railLeft} ${height}" preserveAspectRatio="none" aria-hidden="true">
+    <defs><g id="clear-trails">${routes.join('')}</g></defs><g opacity="${opacity}">
     <use href="#clear-trails" stroke-width="11" opacity=".07"/>
     <use href="#clear-trails" stroke-width="5" opacity=".18"/>
     <use href="#clear-trails" stroke-width="1.85" opacity=".87"/>
-  </svg>`;
+    </g>${highlight}</svg>`;
 }
 
 function field(cab: Cabinet, installed: readonly Placement[]) {

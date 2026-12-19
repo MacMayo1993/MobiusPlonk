@@ -1,0 +1,147 @@
+/* A low viewport is height-limited. Keep the aiming surface full width so
+   the projected launch track can follow the cabinet through zoom and pan.
+   The side controls live below that track, outside the resting cabinet. */
+@media (min-aspect-ratio: 3/2) and (max-height: 540px) and (min-width: 480px) {
+  #app[data-screen='game'][data-phase='aiming']:not(
+      .is-stage-clear,
+      .is-tutorial-book,
+      .is-walkthrough
+    ) {
+    --edge: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
+    --wing: clamp(122px, min(21vw, 50vw - 40dvh - var(--edge)), 184px);
+    max-width: none;
+
+    #hud-top {
+      padding: max(9px, env(safe-area-inset-top)) var(--edge) 9px;
+      gap: 0;
+    }
+    .hud-bridge {
+      width: 100%;
+      background: none;
+      padding: 0;
+      border: 0;
+      box-shadow: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      gap: 0;
+      pointer-events: none;
+    }
+    .hud-drop-slot {
+      margin: 0;
+      pointer-events: auto;
+    }
+    .hud-head {
+      display: contents;
+    }
+    .hud-left,
+    .hud-stats {
+      position: absolute;
+      top: calc(100% + 20px);
+      display: grid;
+      gap: 6px;
+      width: var(--wing);
+      padding: 8px;
+      border: 2px solid var(--chrome-brass);
+      border-radius: 6px;
+      background: linear-gradient(165deg, #fffaeaf5, #ece2cfee 60%, #e1d0aae0);
+      box-shadow: var(--chrome-frame);
+      pointer-events: auto;
+    }
+    .hud-left {
+      left: 0;
+      grid-template-columns: 44px minmax(0, 1fr);
+    }
+    .hud-stats {
+      right: 0;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .hud-pause,
+    .speed-btn {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    .speed-btn {
+      width: 100%;
+      font-size: 18px;
+    }
+    .hud-cash {
+      grid-column: 2;
+      grid-row: 1;
+      padding: 0 2px;
+      min-width: 0;
+      font-size: clamp(14px, 2vw, 19px);
+    }
+    .hud-quota-text {
+      grid-column: 1 / -1;
+      flex-direction: column;
+      height: 80px;
+    }
+    .hud-score-goal {
+      border: 0;
+      border-top: 1px solid var(--chrome-ink);
+      padding: 3px 0;
+      & small,
+      & .stage-short {
+        font-size: 13px;
+      }
+    }
+    .hud-drops {
+      flex-direction: column;
+      gap: 5px;
+    }
+    .hud-allowance {
+      width: 100%;
+      min-height: 70px;
+      justify-content: center;
+    }
+    .hud-drop-count {
+      font-size: 28px;
+    }
+    .hud-drop-label {
+      font-size: 14px;
+    }
+    .pips {
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 3px;
+    }
+    .combo-lane {
+      top: calc(100% + 181px);
+      left: 0;
+      width: var(--wing);
+      flex-direction: column;
+      align-items: center;
+      transform: none;
+    }
+    .hud-bridge :is(.hud-closing, .boss-engraving):not([hidden]) {
+      position: absolute;
+      top: calc(100% + 181px);
+      right: 0;
+      left: auto;
+      width: var(--wing);
+      white-space: normal;
+      flex-wrap: wrap;
+      text-align: center;
+    }
+    .hud-bridge:has(.hud-closing:not([hidden])) .boss-engraving:not([hidden]) {
+      margin-top: 28px;
+    }
+    .board-zoom {
+      right: var(--edge);
+      bottom: max(8px, env(safe-area-inset-bottom));
+    }
+    .board-zoom button {
+      min-height: 40px;
+    }
+    .hud-status {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .relic-tray {
+      display: none;
+    }
+  }
+}

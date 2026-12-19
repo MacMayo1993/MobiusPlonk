@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { STARTER_CABINET as cabinet, simulateDrop } from '../core/index.ts';
-import { traceJourneys, type PathPoint } from '../app/plonkHistory.ts';
+import { clearRoutes, landingFocus, traceJourneys, type PathPoint } from '../app/plonkHistory.ts';
 import { journeyTimeline, plonkTrail } from './plonkTrail.ts';
 import { clearPathArt, hitChange } from './plonkHistory.ts';
 
@@ -168,4 +168,27 @@ it('moves between events, follows both flips in order, and rewinds from the fina
   }
   expect(replay.at(replay.duration)).toEqual({ stroke: 2, stop: j.stops.length - 1, fraction: 1 });
   expect(replay.at(0)).toEqual(start);
+});
+
+it('traces the top personal score exactly once and frames its own landing slot', () => {
+  const drop = simulateDrop({
+    cabinet,
+    seed: 1,
+    x: 300,
+    discs: 3,
+    crit: true,
+    placements: new Map(),
+  });
+  const journeys = traceJourneys(drop, 2);
+  const routes = clearRoutes(drop, journeys, false);
+  const focus = landingFocus(drop, journeys, false)!;
+  const art = clearPathArt(cabinet, 2, 786, routes, focus);
+  const all = clearPathArt(cabinet, 2, 786, routes);
+  expect(art.match(/<path /g)).toHaveLength(all.match(/<path /g)!.length);
+  expect(art.match(/id="lead-trail"/g)).toHaveLength(1);
+  expect(all).not.toContain('lead-trail');
+  const hit = focus.catcher!;
+  const w = (cabinet.railRight - cabinet.railLeft) / cabinet.bins.length;
+  const top = hit.row === 'top' ? cabinet.topBins!.top : cabinet.binTop;
+  expect(art).toContain(`<rect x="${cabinet.railLeft + hit.bin * w + 3}" y="${top + 3}"`);
 });

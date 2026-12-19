@@ -87,10 +87,11 @@ export function createPlonkLight(prefs: Prefs, halfWidth = 3, halfHeight = 4) {
         float alpha = (gloss+0.14*stripe)*(1.-smoothstep(0.73,0.91,edge));
         vec3 colour = vec3(1.5,1.4,1.1);
         if (tier > 0.5) {
-          float rim = 1. - smoothstep(0.048,0.17,abs(edge-1.14));
+          // Leave the milled bevel visible, even through a hot multiplier.
+          float rim = 1. - smoothstep(0.022,0.115,abs(edge-1.19));
           if(rim>alpha) {
             colour = mix(ink*ink*3.,vec3(1.65),0.21*rim);
-            alpha = rim*0.96;
+            alpha = rim*0.68;
           }
           if (tier > 2.5 && d > 1.14) {
             float a = atan(p.y,p.x);
@@ -161,6 +162,7 @@ export function createPlonkLight(prefs: Prefs, halfWidth = 3, halfHeight = 4) {
         // Keep the face, inlays and outer satellites in their original inks.
         if (ignition > 0. && edge > 0.75 && edge < 1.23) {
           float metal = 1. - smoothstep(0.045,0.15,abs(edge-0.975));
+          if(tier > .5) metal *= 1. - smoothstep(.91,1.03,edge);
           vec3 hot = mix(vec3(0.72,0.26,0.055), vec3(2.2,0.30,0.012), smoothstep(0.1,0.45,ignition));
           hot = mix(hot, vec3(2.6,1.05,0.05), smoothstep(0.45,0.75,ignition));
           hot = mix(hot, vec3(3.1,2.8,1.95), smoothstep(0.73,1.,ignition));

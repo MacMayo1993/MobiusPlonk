@@ -5,6 +5,7 @@ import { formatBoardTotal } from './fx/popups.ts';
 import { type DiscId, type RelicId, type Cabinet, type Face } from '../core/index.ts';
 import { createRelicTrim } from './relicTrim.ts';
 import { mintFaceCanvas } from './mintCoinArt.ts';
+import { scoreRims, mountScoreRim, setScoreRim } from './fx/scoreRim.ts';
 import { createPlonkLight, lightTier, POWER_STEPS, rimHeat } from './fx/plonkLight.ts';
 import type { createSeamLens } from './fx/seamLens.ts';
 import type { Particles } from './fx/particles.ts';
@@ -225,8 +226,18 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame, compact
   });
   // A polished light edge against dark steel stays legible over either colour of peg flare.
   const trimRing = new THREE.TorusGeometry(r * 1.04, r * 0.062, tube, segments);
+  const dies = scoreRims(r, tube);
+  // The plain rim warms the same vertex-colour program as the cut metal.
+  trimRing.setAttribute(
+    'color',
+    new THREE.BufferAttribute(
+      new Float32Array(trimRing.getAttribute('position').count * 3).fill(1),
+      3,
+    ),
+  );
   const steelRing = new THREE.TorusGeometry(r * STEEL_RADIUS, r * STEEL_TUBE, tube, segments);
   const trim = new THREE.MeshStandardMaterial({
+    vertexColors: true,
     color: 0xfff4cf,
     emissive: 0xffeacd,
     emissiveIntensity: 1.5,
@@ -257,6 +268,15 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame, compact
     }
     return material;
   };
+  const cutMetal = forFlight(
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      metalness: 0.58,
+      roughness: 0.21,
+      emissive: 0xffeed2,
+      emissiveIntensity: 0.13,
+    }),
+  );
   const trimDie = createRelicTrim(r);
   const flyingTrim = forFlight(trimDie.material);
   const makeDisc: DiscFactory = (finish, airborne) => {
@@ -282,10 +302,13 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame, compact
     coin.add(notch);
     if (airborne) {
       coin.renderOrder = 50;
-      coin.add(new THREE.Mesh(trimRing, trim), new THREE.Mesh(steelRing, steel));
+      const ring = new THREE.Mesh(trimRing, trim);
+      coin.add(ring, new THREE.Mesh(steelRing, steel));
       for (const mesh of coin.children) {
         if (mesh instanceof THREE.Mesh) mesh.material = forFlight(mesh.material);
       }
+      if (finish === undefined || typeof finish === 'string' || finish === PURPLE_FINISH)
+        mountScoreRim(coin, ring, dies, cutMetal);
     }
     coin.add(new THREE.Mesh(trimDie.geometry, airborne ? flyingTrim : trimDie.material));
     return coin;
@@ -594,6 +617,7 @@ export function createDiscsView(
     winner = undefined;
     crown.visible = false;
     for (const tag of tags.values()) tag.object.removeFromParent();
+    for (const entry of pool.values()) setScoreRim(entry.object, 0);
     tags.clear();
     lens?.beginPower();
     light.begin(0);
@@ -993,6 +1017,7 @@ export function createDiscsView(
         const detail = !crowded || entry === leader;
         if (!entry.resting && !entry.hidden) {
           const power = tag?.tier ?? 0;
+          setScoreRim(entry.object, power);
           if (power > bright) {
             second = first;
             next = bright;

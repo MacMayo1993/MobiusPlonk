@@ -5,7 +5,13 @@ import {
   simulateDrop,
   startContract,
 } from '../core/index.ts';
-import { clearRoutes, traceJourneys, strongestPrint, savedPrint } from './plonkHistory.ts';
+import {
+  landingFocus,
+  clearRoutes,
+  traceJourneys,
+  strongestPrint,
+  savedPrint,
+} from './plonkHistory.ts';
 
 it('follows the actual red and blue route without drawing a line across the seam', () => {
   const drop = simulateDrop({ cabinet, seed: 1, x: 405, placements: new Map() });
@@ -36,6 +42,11 @@ it('keeps each sibling and the strongest scoring route separate from the drop to
   }
   const run = startContract(1);
   const printed = strongestPrint(run, book, null, false)!;
+  const focus = landingFocus(drop, book, false)!;
+  expect(focus.journey.score.points).toBe(printed.points);
+  expect(focus.catcher?.discId).toBe(focus.journey.score.discId);
+  expect(clearRoutes(drop, book, false)).toContain(focus.journey.route);
+  expect(landingFocus(drop, book, true)).toBeUndefined();
   expect(printed.points).toEqual(Math.max(...drop.discScores.map((d) => d.points)));
   expect(strongestPrint(run, book, printed, false)).toBe(printed);
   expect(strongestPrint(run, book, null, true)).toBeNull();

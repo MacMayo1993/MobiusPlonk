@@ -815,6 +815,59 @@ body {
   width: 100%;
   height: 100%;
 }
+.clear-paths .lead-core {
+  --lead-ink: #fff4d3;
+}
+.recap-feature {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  min-height: 44px;
+  padding: 5px 10px;
+  background: linear-gradient(115deg, #fff8e441, #ffedbaad);
+  border-block: 1px solid #99734091;
+  color: #563810;
+  font: 600 clamp(15px, 4.5cqi, 19px)/1.05 var(--display);
+}
+.recap-feature strong {
+  font-variant-numeric: lining-nums tabular-nums;
+  overflow-wrap: anywhere;
+}
+.recap-watch {
+  color: #194661;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.recap-watch::before {
+  content: '';
+  border: 5px solid transparent;
+  border-left: 8px solid currentColor;
+  border-right: 0;
+}
+@container (max-width: 280px) {
+  .recap-feature {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 5px;
+    text-align: left;
+  }
+  .recap-feature strong {
+    grid-column: 1;
+  }
+  .recap-watch {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}
+.recap-feature:hover,
+.recap-feature:focus-visible {
+  background: #fff3ce;
+  outline: 2px solid #795528;
+}
 
 /* The hidden board element still frames the WebGL cabinet. Let clicks on the
    glass reach the overlay so a landed PLONK can open its own history. */
@@ -10403,8 +10456,38 @@ body[data-phase='mint'] .bin-label {
     opacity: 0;
   }
 }
-:root:not([data-motion='reduced']) .vitrine-frame.is-firing > .card {
-  transform: scale(1.045);
+/* The scene renderer owns the button's transform and hit box. Pivot only
+   the mounted plate. The free edge swings toward the glass, then seats. */
+:root:not([data-motion='reduced'])
+  .vitrine-frame.is-firing:not([data-covered], .is-lifted, .is-dragging)
+  > .card {
+  --swing: -26deg;
+  --lip: 2px;
+  transform-origin: 24% 50%;
+  animation: vitrine-hinge 460ms cubic-bezier(0.22, 0.68, 0.28, 1) both;
+}
+:root:not([data-motion='reduced'])
+  .vitrine-frame.is-firing.is-read-red:not([data-covered], .is-lifted, .is-dragging)
+  > .card {
+  --swing: 26deg;
+  --lip: -2px;
+  transform-origin: 76% 50%;
+}
+@keyframes vitrine-hinge {
+  0%,
+  100% {
+    transform: perspective(300px) translateZ(0) rotateY(0) rotateX(0);
+  }
+  27% {
+    transform: perspective(300px) translateZ(14px) rotateY(var(--swing)) rotateX(-10deg);
+    box-shadow:
+      var(--lip) 1px #d9ad69,
+      var(--lip) 2px #69432b,
+      1px 5px 6px #110907ad;
+  }
+  67% {
+    transform: perspective(300px) translateZ(2px) rotateY(calc(-0.18 * var(--swing))) rotateX(3deg);
+  }
 }
 
 .gallery-plate .savant-art-ground {

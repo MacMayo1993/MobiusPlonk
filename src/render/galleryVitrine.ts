@@ -673,8 +673,9 @@ export function createGalleryVitrine(
   let sweepAt = -1;
   let sweepCount = 0;
 
-  const extinguish = (slot: FrameSlot): void => {
-    slot.wait = slot.flash = 0;
+  const extinguish = (slot: FrameSlot, cancelQueue = true): void => {
+    if (cancelQueue) slot.wait = 0;
+    slot.flash = 0;
     slot.button.classList.remove('is-firing', 'is-read-blue', 'is-read-red');
     slot.button.style.removeProperty('--answer-ink');
   };
@@ -862,7 +863,8 @@ export function createGalleryVitrine(
       const now = performance.now();
       sweepCount = now - sweepAt < 40 ? Math.min(sweepCount + 1, Math.max(0, count - 1)) : 0;
       sweepAt = now;
-      slot.wait = sweepCount * SWEEP_STEP;
+      // Preserve the earliest queued strike during a rapid run of hits.
+      slot.wait = Math.min(slot.wait || Infinity, sweepCount * SWEEP_STEP);
       slot.waitRead = read ?? 0;
       slot.waitInk = ink;
       if (slot.wait === 0) light(slot);
@@ -877,7 +879,7 @@ export function createGalleryVitrine(
         }
         if (slot.flash <= 0) continue;
         slot.flash = Math.max(0, slot.flash - dt * 1.9);
-        if (slot.flash === 0) extinguish(slot);
+        if (slot.flash === 0) extinguish(slot, false);
       }
     },
   };
