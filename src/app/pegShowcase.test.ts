@@ -24,7 +24,10 @@ import {
   atSockets,
   exampleLine,
   findShowcaseExample,
+  slicePlayable,
 } from './pegShowcase.ts';
+import { createPlayback } from '../render/playback.ts';
+import type { LedgerEvent } from '../core/index.ts';
 
 const PART_IDS = Object.keys(PARTS) as PartId[];
 const pegs = buildPegs(cab);
@@ -88,6 +91,37 @@ describe('placement showcase example', () => {
     expect(example.sample).toBeLessThan(SHOWCASE.firstSample + SHOWCASE.samples);
     const base = step(run, { type: 'leaveWorkshop' }).state;
     expect(previewPegLaunch(base, example.at, example.sample)).toEqual(example.drop);
+  });
+
+  it('plays the slice to its end at 60 fps and never reaches the crossing after it', () => {
+    // Seed 7, a Furnace at socket 0: the slice ends on tick 65 and the drop crosses the seam on
+    // tick 66. A 60 fps frame moves the playhead two ticks, so an unclamped frame lands on 66.
+    const part: PartId = 'furnace';
+    const run = step(placing(part), { type: 'place', pegId: 0 }).state;
+    const example = findShowcaseExample(run, cab, part, [0])!;
+    const crossing = example.drop.ledger.find(
+      (e) => e.kind === 'cross' && e.tick > example.untilTick,
+    );
+    expect(crossing?.tick).toBe(example.untilTick + 1);
+    const seen: LedgerEvent[] = [];
+    const player = createPlayback({ sync() {} }, cab);
+    player.setSpeed(1);
+    player.start(example.drop, {
+      fromTick: example.fromTick,
+      onEvent: (e) => seen.push(e),
+      onFinish() {},
+    });
+    let frames = 0;
+    while (player.isPlaying() && player.tick() < example.untilTick && frames++ < 600) {
+      player.update(slicePlayable(1 / 60, player.tick(), example.untilTick));
+    }
+    expect(player.tick()).toBeGreaterThanOrEqual(example.untilTick);
+    expect(player.tick()).toBeLessThan(example.untilTick + 1);
+    expect(seen.some((e) => e.kind === 'cross')).toBe(false);
+    expect(seen.some((e) => e.tick === example.cue.tick && e.kind === example.cue.kind)).toBe(true);
+    expect(seen.filter((e) => e.tick === example.untilTick).length).toBe(
+      example.drop.ledger.filter((e) => e.tick === example.untilTick).length,
+    );
   });
 
   it('names what the cue paid', () => {

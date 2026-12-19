@@ -4,6 +4,7 @@ import {
   exampleLine,
   showcaseSearch,
   showcaseTimeline,
+  slicePlayable,
   type ShowcaseExample,
   type ShowcaseHost,
   type ShowcaseTimeline,
@@ -2660,8 +2661,15 @@ function main(): void {
         return true;
       },
       step(dt) {
-        showcasePlayer.update(dt * director.timeScale());
-        return !played || !showcasePlayer.isPlaying() || showcasePlayer.tick() >= played.untilTick;
+        if (!played) return true;
+        // Never past the slice: the crossing after it would start a band ride.
+        const seconds = slicePlayable(
+          dt * director.timeScale(),
+          showcasePlayer.tick(),
+          played.untilTick,
+        );
+        if (seconds > 0) showcasePlayer.update(seconds);
+        return !showcasePlayer.isPlaying() || showcasePlayer.tick() >= played.untilTick;
       },
       reveal(example) {
         reveal(example);
