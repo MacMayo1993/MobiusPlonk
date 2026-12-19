@@ -1,4 +1,5 @@
-import { overkill, prizePegs } from './overkill.ts';
+import { clearRewards } from './endless.ts';
+import { prizePegs } from './overkill.ts';
 import { isSavant } from '../content/relics.ts';
 import { activeChoices, rememberPath, validSetup, type ExhibitState } from './exhibits.ts';
 import { EXHIBITS, isExhibit, strength, type Exhibit } from '../content/exhibits.ts';
@@ -177,7 +178,7 @@ function enterWorkshop(state: RunState): RunState {
   const nextRound = state.round + 1;
   const bounty = isBossRound(state.round) ? BOSS_PLAN.bounty : 0;
   const pay = ECONOMY.clearCash + state.dropsLeft * ECONOMY.cashPerUnusedDrop + bounty;
-  const { prizes } = overkill(state);
+  const { prizes } = clearRewards(state);
   const stock = shopStock(state.seed, nextRound, 0, state.relics, state);
   const offers = shopOffers(state.seed, nextRound, 0, state.relics, state);
   return {
@@ -188,7 +189,7 @@ function enterWorkshop(state: RunState): RunState {
     hazards: [],
     workshop: {
       nextRound,
-      ...(prizes.upgrade && { prizes }),
+      ...((prizes.upgrade || prizes.pack || prizes.savant) && { prizes }),
       purchases: 0,
       pay,
       draft: draftOffers(state.seed, nextRound, state.placements, 0, cabinetOf(state)),
@@ -429,8 +430,8 @@ function resolveLaunch(
         outcome: 'stage',
       };
     }
-    const bonusSeals = overkill(played).seals;
-    const seals = sealsForRound(state.round) + bonusSeals;
+    const { earned, endlessBonus } = clearRewards(played);
+    const seals = sealsForRound(state.round) + earned.seals + endlessBonus;
     const { state: melted, melted: meltedParts } = meltCrucibles({
       ...played,
       roundsCleared: played.roundsCleared + 1,
@@ -441,9 +442,11 @@ function resolveLaunch(
     const cleared = {
       ...melted,
       exhibits: roundExhibits,
-      ...(bonusSeals && {
-        stats: { ...melted.stats, overkillSeals: (melted.stats.overkillSeals ?? 0) + bonusSeals },
-      }),
+      stats: {
+        ...melted.stats,
+        ...(earned.seals && { overkillSeals: (melted.stats.overkillSeals ?? 0) + earned.seals }),
+        ...(endlessBonus && { endlessSeals: (melted.stats.endlessSeals ?? 0) + endlessBonus }),
+      },
     };
     const extra = meltedParts.length ? { melted: meltedParts } : {};
     if (!info.endless && state.round + 1 > ROUNDS.length && !state.won) {

@@ -3,7 +3,7 @@ import {
   encounter,
   HAZARDS,
   itemRarity,
-  overkill,
+  clearRewards,
   PAIR_RULES,
   PARTS,
   pegPairs,
@@ -43,17 +43,23 @@ export function showPrizes(
   const prizes = run.workshop?.prizes;
   if (!prizes) return;
   const body = el('div', 'modal-body intel');
-  const earned = overkill(run);
+  const { earned, progress, exchange } = clearRewards(run);
   const modal = modals.open({
-    title: 'Overkill · ' + compactScore(earned.multiple) + '×',
+    title: progress
+      ? `Endless ${progress.depth} · Rewards`
+      : 'Overkill · ' + compactScore(earned.multiple) + '×',
     body,
     className: 'leaf-dialog',
   });
   body.append(
     note(
-      '+' +
-        earned.seals +
-        ' bonus Seals included in the clear. Use these rewards before leaving the Workshop.',
+      (progress
+        ? `${progress.seals} Seals for the clear` +
+          (earned.seals ? ` · ${earned.seals} from Overkill` : '') +
+          (exchange ? ` · ${exchange} for the duplicate prize` : '') +
+          '. '
+        : '+' + earned.seals + ' bonus Seals included in the clear. ') +
+        'Use these rewards before leaving the Workshop.',
     ),
   );
   if (prizes.upgrade)

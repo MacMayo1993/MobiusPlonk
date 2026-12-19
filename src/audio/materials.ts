@@ -1,3 +1,4 @@
+import { attacks } from './accents.ts';
 import { itemRarity, type LedgerEvent } from '../core/index.ts';
 
 /** One choice for both channels. A paid stamp keeps its separate coin cue. */
@@ -30,4 +31,12 @@ export const vibrations = {
   magnet: [9, 13, 15, 13, 22],
   spring: [24, 40, 11],
   relic: [12, 22, 16, 28, 30],
+};
+
+export const materialAttacks = {
+  glass: attacks(vibrations.glass),
+  brass: attacks(vibrations.brass),
+  magnet: attacks(vibrations.magnet),
+  spring: attacks(vibrations.spring),
+  relic: attacks(vibrations.relic),
 };

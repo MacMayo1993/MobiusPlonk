@@ -89,6 +89,7 @@ export interface OpenPackModel {
 
 export interface WorkshopModel {
   readonly prizes: number;
+  readonly endlessRewards: boolean;
   readonly packs: readonly PackModel[];
   readonly openPack: OpenPackModel | null;
   readonly ownedCards: number;
@@ -665,7 +666,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
         tickCash(next.cash - model.cash);
       }
       prizes.hidden = !next.prizes || !!next.openPack;
-      prizes.textContent = 'Overkill · ' + next.prizes;
+      prizes.textContent = (next.endlessRewards ? 'Rewards · ' : 'Overkill · ') + next.prizes;
       delivery.hidden = !deliveryAvailable;
       if (model?.heading !== next.heading) salePage = 0;
       model = next;

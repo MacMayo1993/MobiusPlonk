@@ -108,7 +108,7 @@ export function runUpgradeList(
 
   function draw(focusIndex?: number, strike = false): void {
     const { choices, funds, free } = read();
-    wallet.textContent = free ? 'Overkill · Next upgrade free' : `$${funds} available`;
+    wallet.textContent = free ? 'Next upgrade free' : `$${funds} available`;
     list.replaceChildren(
       ...choices.map(({ ability, pegId, rank, location }, index) => {
         const name = ABILITIES[ability].name;

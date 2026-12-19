@@ -157,7 +157,7 @@ export function buildTutorialPages(): readonly BookPage[] {
         `Each level gives you ${STAGES[1].drops} drops in ${STAGES[1].name}, ${STAGES[2].drops} in ${STAGES[2].name} and ${STAGES[3].drops} in ${STAGES[3].name}. The score resets each stage.\n\n`,
         'Check the final paths and Round stats after a clear. Finish Closing to visit the Workshop. Clear level ',
         String(ROUNDS.length),
-        ' to unlock Endless.\n\nOverkill · Beat the Closing target by 2× for a Seal, 10× for two more, 100× for a free upgrade, 1,000× for a Rare or better Peg Pack and 1,000,000× to choose a Savant. Rewards stack once per level. Use them before leaving the Workshop.',
+        ' to unlock Endless.\n\nOverkill · Beat the Closing target by 2× for a Seal, 10× for two more, 100× for a free upgrade, 1,000× for a Rare or better Peg Pack and 1,000,000× to choose a Savant. Rewards stack once per level. Use them before leaving the Workshop.\n\nEndless · Every five levels form a cycle. Clear the second for an upgrade, the fourth for a Rare Peg Pack and the boss for a Savant. Matching Overkill prizes pay two extra seals. Each new cycle adds one seal per clear, up to three extra.',
       ],
       actionLabel: 'Free Peg Pack',
       action:
