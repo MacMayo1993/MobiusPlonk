@@ -82,3 +82,21 @@ it('shares score dies without changing another chip and restores the plain rim a
   expect(a.geometry).toBe(b.geometry);
   expect(a.material).toBe(initial);
 });
+
+it('welds each score die so its light runs unbroken across the torus seam', () => {
+  for (const die of scoreRims(1, 6)) {
+    const position = die.getAttribute('position');
+    const normal = die.getAttribute('normal');
+    const seen = new Set<string>();
+    for (let i = 0; i < position.count; i++) {
+      const key = [position.getX(i), position.getY(i), position.getZ(i)]
+        .map((v) => v.toFixed(5))
+        .join();
+      expect(seen.has(key)).toBe(false);
+      seen.add(key);
+      expect(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i))).toBeCloseTo(1, 5);
+    }
+    expect(die.index).not.toBeNull();
+    expect(die.getAttribute('color')).toBeDefined();
+  }
+});
