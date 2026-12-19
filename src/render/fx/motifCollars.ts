@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { INLAYS } from '../../art/pegInlays.ts';
 import { ABSTRACT_TURN, DIES, dieArcs, type Die, type PegMotif } from '../../art/motif.ts';
 import type { LedgerEvent, StampId } from '../../core/index.ts';
 import { PegInstances } from '../pegInstances.ts';
@@ -9,7 +10,7 @@ function finishMap() {
   const data = new Uint8Array(128 * 4);
   for (let i = 0; i < 128; i++) {
     const t = (i + 0.5) / 128;
-    const enamel = t > 0.38 && t < 0.74;
+    const enamel = t > 0.3 && t < 0.78;
     const grain = 5 * Math.cos(41 * i) + 8 * Math.sin(7 * i);
     data.set([0, enamel ? 76 : 99 + grain, enamel ? 111 : 237, 255], i * 4);
   }
@@ -19,6 +20,34 @@ function finishMap() {
   map.generateMipmaps = true;
   map.needsUpdate = true;
   return map;
+}
+
+// Paint the strip once at creation time. The modulo carries a cut across
+// the join in the ring, including the garnet at three o'clock.
+function inlayRows(die: Die, width: number, enamel: THREE.Color) {
+  const cuts = INLAYS[die].map(({ colour, points }) => ({ tone: new THREE.Color(colour), points }));
+  const row = new Array<THREE.Color>(width);
+  const crossings: number[] = [];
+  return (v: number) => {
+    row.fill(enamel);
+    for (const { tone, points } of cuts) {
+      crossings.length = 0;
+      let [a, b] = points.at(-1)!;
+      for (const [c, d] of points) {
+        if ((b <= v && v < d) || (d <= v && v < b))
+          crossings.push(a + ((c - a) * (v - b)) / (d - b));
+        a = c;
+        b = d;
+      }
+      crossings.sort((l, r) => l - r);
+      for (let i = 0; i < crossings.length; i += 2) {
+        const start = Math.ceil((crossings[i]! * width) / 360 - 0.5);
+        const end = Math.ceil((crossings[i + 1]! * width) / 360 - 0.5);
+        for (let x = start; x < end; x++) row[(x + width) % width] = tone;
+      }
+    }
+    return row;
+  };
 }
 
 // Arc length runs across the texture, distance from the bore runs up it.
@@ -34,19 +63,18 @@ function caseFinish(die: Die) {
     [0, well, 1],
     [0.13, brass, 0.42],
     [0.21, brass, 1.1],
-    [0.29, well, 1],
-    [0.33, enamel, 0.55],
-    [0.43, enamel, 1.04],
-    [0.68, enamel, 1.1],
-    [0.74, well, 1],
-    [0.79, brass, 1.1],
+    [0.265, well, 1],
+    [0.3, enamel, 0.78],
+    [0.78, well, 1],
+    [0.82, brass, 1.1],
     [0.9, brass, 0.97],
     [0.97, brass, 0.42],
     [1, well, 1],
   ];
-  const width = 128,
+  const width = 256,
     height = 64;
   const data = new Uint8Array(width * height * 4);
+  const paint = inlayRows(die, width, enamel);
   const base = new THREE.Color();
   const ink = new THREE.Color();
   const stop = (i: number) => {
@@ -55,21 +83,25 @@ function caseFinish(die: Die) {
   };
   for (let y = 0; y < height; y++) {
     const t = (y + 0.5) / height;
-    const i = ramp.findIndex(([v]) => v > t);
-    const from = ramp[i - 1]![0];
-    base.lerpColors(stop(i - 1), stop(i), (t - from) / (ramp[i]![0] - from));
-    // A warm, thin turned lip on either side of the recessed enamel.
+    const across = (t - 0.3) / 0.48;
+    const row = across >= 0 && across < 1 ? paint(across) : null;
+    const sheen = row ? 0.85 + 0.25 * Math.sin(across * Math.PI) : 1;
+    if (!row) {
+      const i = ramp.findIndex(([v]) => v > t);
+      const from = ramp[i - 1]![0];
+      base.lerpColors(stop(i - 1), stop(i), (t - from) / (ramp[i]![0] - from));
+    }
     for (let x = 0; x < width; x++) {
       const hairline = Math.sin(35 * y + x * 0.05) * 0.03 + Math.sin(71 * y + 61 * x) * 0.024;
       const cut =
         die === 'renaissance' && t > 0.38 && t < 0.71
           ? 0.14 * Math.cos((2 * Math.PI * 48 * x) / width)
           : 0;
-      ink.copy(base).multiplyScalar(1 + hairline + cut);
+      ink.copy(row?.[x] ?? base).multiplyScalar(sheen * (1 + hairline + cut));
       // The two rivets occupy the wide shoulders of the diamond. They rotate
       // with the case and are still legible in a paused or reduced-motion drop.
       if (die === 'abstract') {
-        const dx = (((x + 0.5) % (width / 2)) - width / 4) / 2.55;
+        const dx = (((x + 0.5) % (width / 2)) - width / 4) / (width * 0.02);
         const dy = (t - 0.54) / 0.15;
         const d = dx * dx + dy * dy;
         if (d < 1.55) ink.copy(d < 1 ? brass : well).multiplyScalar(d < 1 ? 1.54 + 0.55 * dy : 0.7);
@@ -85,6 +117,7 @@ function caseFinish(die: Die) {
   const map = new THREE.DataTexture(data, width, height);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
+  map.anisotropy = 4;
   map.magFilter = THREE.LinearFilter;
   map.minFilter = THREE.LinearMipmapLinearFilter;
   map.generateMipmaps = true;

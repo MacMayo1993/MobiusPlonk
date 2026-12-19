@@ -23,7 +23,7 @@ export const DIES: Record<Die, DieSpec> = {
   // Brass instrument case with four clipped corners and a blued recess.
   euclidean: {
     metal: 0xf1d39a,
-    inlay: 0x357da5,
+    inlay: 0x1249a2,
     steps: 48,
     radius: (a) =>
       Math.min(
@@ -34,33 +34,33 @@ export const DIES: Record<Die, DieSpec> = {
   // A square copper collet indexed on the diagonal, with lightly rounded tips.
   abstract: {
     metal: 0xffb487,
-    inlay: 0xb3562f,
+    inlay: 0xe54321,
     steps: 48,
     radius: (a) => Math.min(1, square(a + DIAGONAL)),
   },
   // A level oval. Its two short sides leave equal clearance for the rank teeth.
   surreal: {
     metal: 0xf6dea6,
-    inlay: 0x27877c,
+    inlay: 0x034d3f,
     steps: 48,
     radius: (a) => 1 / Math.hypot(Math.cos(a), Math.sin(a) / 0.842),
   },
   // A reeded coin edge.
   renaissance: {
     metal: 0xffdf8b,
-    inlay: 0xd79b41,
+    inlay: 0xffbd3e,
     steps: 72,
     radius: (a) => 0.88 + 0.045 * Math.cos(12 * a),
   },
   // Matching upper and lower facets keep the purple setting balanced on both axes.
   fractal: {
     metal: 0xe0d3c9,
-    inlay: 0x8062a2,
+    inlay: 0x43157c,
     steps: 48,
     radius: (a) =>
       Math.min(0.965, 0.845 / Math.cos(a - Math.round(a / (Math.PI / 3)) * (Math.PI / 3))),
   },
-  minimalist: { metal: 0xf2efe2, inlay: 0xe8e6dc, steps: 40, radius: () => 0.904 },
+  minimalist: { metal: 0xf2efe2, inlay: 0xf7f5eb, steps: 40, radius: () => 0.904 },
   broken: { metal: 0xbac1c5, inlay: 0x4c5359, steps: 16, radius: () => 0.904 },
 };
 

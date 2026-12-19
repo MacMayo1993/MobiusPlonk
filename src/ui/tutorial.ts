@@ -258,7 +258,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       image: '06-motifs.jpg',
       caption: 'Six socket shapes and a seventh gallery frame.',
       heading: 'Peg & card motifs',
-      text: 'The rim stays when you swap parts. Look for the blue square on Euclidean and the copper diamond on Abstract. Its two pins turn sideways after the first ×1.25, then hits add +0.25.',
+      text: 'The pattern stays when you swap parts. Euclidean has paired silver bars. Abstract has diagonal stripes. Its pins turn after ×1.25, then hits add +0.25.',
       actionLabel: 'Seventh frame',
       action: 'Non-Euclidean goes on a card. Keep that card to hold the extra gallery frame.',
       chips: [

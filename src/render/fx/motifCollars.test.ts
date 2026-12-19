@@ -37,6 +37,32 @@ function play(stamp: StampId) {
 }
 
 describe('machined peg settings', () => {
+  it('prints six distinct light and dark patterns in the enamel, with a quiet spent ring', () => {
+    const { mesh } = setup();
+    const signatures = new Set<string>();
+    for (const die of Object.keys(DIES)) {
+      const material = mesh(die).material as THREE.MeshPhysicalMaterial;
+      const { width, height, data } = (material.map as THREE.DataTexture).image;
+      if (!data) throw new Error('Missing enamel texture for ' + die);
+      // Ignore hue. Read three tracks across the baked channel at 10° intervals.
+      const tones = [0.39, 0.54, 0.72].flatMap((v) =>
+        Array.from({ length: 36 }, (_, i) => {
+          const x = Math.floor(((i + 0.5) * width) / 36);
+          const k = (Math.floor(v * height) * width + x) * 4;
+          return 0.21 * data[k]! + 0.72 * data[k + 1]! + 0.07 * data[k + 2]!;
+        }),
+      );
+      const range = Math.max(...tones) - Math.min(...tones);
+      if (die === 'broken') {
+        expect(range).toBeLessThan(20);
+        continue;
+      }
+      expect(range, die).toBeGreaterThan(90);
+      signatures.add(tones.map((tone) => Number(tone > 128)).join(''));
+    }
+    expect(signatures.size).toBe(PEG_STAMP_IDS.length);
+  });
+
   it('centres every rim on its bore and keeps opposing edges equidistant', () => {
     for (const [name, die] of Object.entries(DIES)) {
       for (let i = 0; i < die.steps; i++) {
