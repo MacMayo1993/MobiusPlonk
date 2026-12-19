@@ -7,6 +7,7 @@ import {
   meterFor,
   plantHazards,
   roundInfo,
+  ROUNDS,
   stageQuota,
   step,
   startContract,
@@ -18,6 +19,8 @@ import {
 
 export const loadouts = ['fresh', 'midgame', 'mint', 'stack'] as const;
 export type Loadout = (typeof loadouts)[number];
+/** Golden replays only: a won Contract one point short of an Endless boss Closing. */
+export type ReplayLoadout = Loadout | 'endless';
 
 // Same neutral/crit policy and random streams as the Savant balance runner.
 export function auditAim(run: RunState): number {
@@ -42,9 +45,10 @@ const mintBoard: Placement[] = pegs
     rank: 3,
   }));
 
-export function auditRun(seed: number, loadout: Loadout): RunState {
+export function auditRun(seed: number, loadout: ReplayLoadout): RunState {
   const starter = startContract(seed);
   if (loadout === 'fresh') return starter;
+  if (loadout === 'endless') return endlessRun(seed);
   const round = loadout === 'midgame' ? 5 : 10;
   const placements = loadout === 'mint' ? mintBoard : starter.placements;
   const run = loadout === 'mint' ? startContract(seed, cabinet, placements) : starter;
@@ -64,6 +68,20 @@ export function auditRun(seed: number, loadout: Loadout): RunState {
               .map(({ pegId }, i) => ({ pegId, stamp: i % 2 === 0 ? 'abstract' : 'renaissance' })),
           }
         : { relics: ['savantGalton', 'savantEscher'] }),
+  };
+}
+
+// The second boss of Endless: the clear pays the cycle carry, the boss Seals and a Savant
+// choice. The Closing is one point short, so the first drop clears whatever it scores.
+function endlessRun(seed: number): RunState {
+  const run = { ...auditRun(seed, 'stack'), stage: 3 as const, won: true };
+  const round = ROUNDS.length + 10;
+  return {
+    ...run,
+    round,
+    roundsCleared: round - 1,
+    hazards: plantHazards(seed, round, cabinet, run.placements, bossFor(seed, round)),
+    roundScore: stageQuota(roundInfo(round, seed).quota, round, 3, run.extraSockets) - 1,
   };
 }
 
@@ -105,6 +123,8 @@ export const replayCases = [
   // Additional Gala coverage for the Mint and paired Savant boards.
   { loadout: 'mint', seed: 10 },
   { loadout: 'stack', seed: 8 },
+  // Endless cycle rewards (rules 0.81.0).
+  { loadout: 'endless', seed: 77 },
 ] as const;
 
 export function replayCommands(start: RunState, maxDrops = 4) {

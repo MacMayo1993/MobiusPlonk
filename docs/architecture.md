@@ -316,7 +316,9 @@ stateDiagram-v2
   the card back in its old frame. A reroll shows new stock and so clears the undo stack, as does
   leaving the workshop.
 - Beating round ten wins the Contract; `continueEndless` opens a workshop into Endless
-  rounds, whose quotas grow ×2.15 (rounded to 50) and carry no rule.
+  rounds, whose quotas grow ×2.15 (rounded to 50) and carry no rule. `run/endless.ts` groups
+  them in cycles on the boss cadence: `clearRewards` adds the cycle's Seal bonus and Workshop
+  prize to Overkill's on a Closing clear, with the numbers in `content/contract.ts` (`ENDLESS`).
 - The seed plus the command list reproduces a whole run. Recording that list in saves (for
   bug reports, replays and the "highlight one interaction" screen) is still to do.
 
