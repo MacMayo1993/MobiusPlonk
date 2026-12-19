@@ -83,19 +83,11 @@ describe('placement showcase example', () => {
     const saved = encodeRun(run);
     const example = findShowcaseExample(run, cab, part, [pegId])!;
     expect(encodeRun(run)).toBe(saved);
+    // The drop is exactly the preview launch it names, from the board as the next round opens.
+    expect(example.sample).toBeGreaterThanOrEqual(SHOWCASE.firstSample);
+    expect(example.sample).toBeLessThan(SHOWCASE.firstSample + SHOWCASE.samples);
     const base = step(run, { type: 'leaveWorkshop' }).state;
-    const samples = Array.from({ length: SHOWCASE.samples }, (_, i) => i);
-    const replayed = samples.some((i) =>
-      Array.from({ length: 1001 }, (_, at) => at).some(
-        (at) =>
-          Math.abs(at - 500) < 400 &&
-          previewPegLaunch(base, at, SHOWCASE.firstSample + i)?.ledger.length ===
-            example.drop.ledger.length &&
-          previewPegLaunch(base, at, SHOWCASE.firstSample + i)!.settlement.payout ===
-            example.drop.settlement.payout,
-      ),
-    );
-    expect(replayed).toBe(true);
+    expect(previewPegLaunch(base, example.at, example.sample)).toEqual(example.drop);
   });
 
   it('names what the cue paid', () => {

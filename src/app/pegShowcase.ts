@@ -52,6 +52,9 @@ export interface ShowcaseExample {
   readonly untilTick: number;
   /** The cue is the part's own turn (`abilityCue`), not only a plain hit on it. */
   readonly special: boolean;
+  /** The meter stop and preview sample the drop was launched with, to replay it. */
+  readonly at: number;
+  readonly sample: number;
 }
 
 /** Presentation timing and search budget for the placement showcase. */
@@ -133,12 +136,13 @@ export function showcaseSearch(
         done = true;
         return true;
       }
-      const drop = previewPegLaunch(base, at, SHOWCASE.firstSample + next);
+      const sample = SHOWCASE.firstSample + next;
+      const drop = previewPegLaunch(base, at, sample);
       next++;
       if (drop) {
         const own = drop.ledger.find((e) => abilityCue(part, e) && atSockets(e, sockets));
         if (own) {
-          found = slice(drop, own, true);
+          found = slice(drop, own, true, at, sample);
           done = true;
           return true;
         }
@@ -147,7 +151,7 @@ export function showcaseSearch(
           : drop.ledger.find(
               (e) => (e.kind === 'contact' || e.kind === 'bandBounce') && atSockets(e, sockets),
             );
-        if (plain) fallback = slice(drop, plain, false);
+        if (plain) fallback = slice(drop, plain, false, at, sample);
       }
       if (next >= chosen.length) done = true;
       return done;
@@ -168,7 +172,13 @@ export function findShowcaseExample(
   return search.result();
 }
 
-function slice(drop: DropResult, cue: LedgerEvent, special: boolean): ShowcaseExample {
+function slice(
+  drop: DropResult,
+  cue: LedgerEvent,
+  special: boolean,
+  at: number,
+  sample: number,
+): ShowcaseExample {
   let fromTick = Math.max(0, cue.tick - Math.round(SHOWCASE.lead * PHYSICS.tickHz));
   let untilTick = Math.min(drop.ticks, cue.tick + Math.round(SHOWCASE.follow * PHYSICS.tickHz));
   // Keep the band out of it: a crossing starts a ride round the band that swings the camera
@@ -181,7 +191,7 @@ function slice(drop: DropResult, cue: LedgerEvent, special: boolean): ShowcaseEx
       break;
     }
   }
-  return { drop, cue, fromTick, untilTick, special };
+  return { drop, cue, fromTick, untilTick, special, at, sample };
 }
 
 /** One line naming what the cue paid, for the showcase's nameplate. */
