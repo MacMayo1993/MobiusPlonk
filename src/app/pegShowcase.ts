@@ -160,6 +160,16 @@ export function showcaseSearch(
   };
 }
 
+/**
+ * Seconds of the example to play this frame, at playback speed 1. Playback fires every event up
+ * to the playhead's whole tick, and a frame can carry it two ticks or more, so stop half a tick
+ * past the slice's end: the slice's last events fire, and the one after it (a seam crossing,
+ * which would start a band ride) never does.
+ */
+export function slicePlayable(seconds: number, playhead: number, untilTick: number): number {
+  return Math.max(0, Math.min(seconds, (untilTick + 0.5 - playhead) / PHYSICS.tickHz));
+}
+
 /** The whole search at once (tests and tools). */
 export function findShowcaseExample(
   run: RunState,
