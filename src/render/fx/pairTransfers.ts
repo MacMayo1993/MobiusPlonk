@@ -91,10 +91,14 @@ export function createPairTransfers(positions: readonly THREE.Vector3[], prefs: 
   mesh.count = 0;
   const matrix = new THREE.Matrix4();
   const scale = new THREE.Vector3();
-  const active = new Map<
-    number,
-    { age: number; effect: Synergy; source: number; destination: number; charge: boolean }
-  >();
+  interface Signal {
+    age: number;
+    effect: Synergy;
+    source: number;
+    destination: number;
+    charge: boolean;
+  }
+  const active = new Map<number, Signal>();
   function reset() {
     active.clear();
     mesh.visible = false;
@@ -105,6 +109,29 @@ export function createPairTransfers(positions: readonly THREE.Vector3[], prefs: 
     const current = active.get(pair.a);
     if (current && (charge || (!current.charge && current.age < 0.09))) return;
     active.set(pair.a, { age: 0, effect, source, destination, charge });
+  }
+  /** One lit link per call; hoisted so a frame's walk over the links allocates nothing. */
+  let frameDt = 0;
+  function drawSignal(signal: Signal, id: number): void {
+    const { source, destination, charge } = signal;
+    const age = signal.age / (charge ? 0.25 : 0.36);
+    if (age >= 1) {
+      active.delete(id);
+      return;
+    }
+    const a = positions[source]!,
+      b = positions[destination]!;
+    const dx = b.x - a.x,
+      dy = b.y - a.y;
+    const n = mesh.count++;
+    matrix.makeRotationZ(Math.atan2(dy, dx));
+    matrix.scale(scale.set(Math.hypot(dx, dy), charge ? 0.112 : 0.164, 1));
+    matrix.setPosition((a.x + b.x) / 2, (a.y + b.y) / 2, 0.087);
+    mesh.setMatrixAt(n, matrix);
+    mesh.setColorAt(n, colour.setHex(PAIR_RULES[signal.effect].color));
+    const intensity = (charge ? 0.65 : 1) * (prefs.flashes ? 1 : 0.64) * Math.min(1, (1 - age) * 4);
+    state.setXYZ(n, 0.18 + 0.65 * Math.min(1, age * 1.35), intensity, prefs.reducedMotion ? 0 : 1);
+    signal.age += frameDt;
   }
   return {
     mesh,
@@ -123,33 +150,8 @@ export function createPairTransfers(positions: readonly THREE.Vector3[], prefs: 
     update(dt: number) {
       if (!active.size) return;
       mesh.count = 0;
-      for (const [id, signal] of active) {
-        const { source, destination, charge } = signal;
-        const age = signal.age / (charge ? 0.25 : 0.36);
-        if (age >= 1) {
-          active.delete(id);
-          continue;
-        }
-        const a = positions[source]!,
-          b = positions[destination]!;
-        const dx = b.x - a.x,
-          dy = b.y - a.y;
-        const n = mesh.count++;
-        matrix.makeRotationZ(Math.atan2(dy, dx));
-        matrix.scale(scale.set(Math.hypot(dx, dy), charge ? 0.112 : 0.164, 1));
-        matrix.setPosition((a.x + b.x) / 2, (a.y + b.y) / 2, 0.087);
-        mesh.setMatrixAt(n, matrix);
-        mesh.setColorAt(n, colour.setHex(PAIR_RULES[signal.effect].color));
-        const intensity =
-          (charge ? 0.65 : 1) * (prefs.flashes ? 1 : 0.64) * Math.min(1, (1 - age) * 4);
-        state.setXYZ(
-          n,
-          0.18 + 0.65 * Math.min(1, age * 1.35),
-          intensity,
-          prefs.reducedMotion ? 0 : 1,
-        );
-        signal.age += dt;
-      }
+      frameDt = dt;
+      active.forEach(drawSignal);
       mesh.visible = mesh.count > 0;
       if (mesh.visible) {
         mesh.instanceMatrix.needsUpdate = true;

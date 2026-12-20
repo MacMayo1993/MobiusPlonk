@@ -100,23 +100,24 @@ it('schedules audio and haptic strikes together, coalesces a burst and respects 
   for (let i = 0; i < 30; i++) hit();
   expect(starts).toEqual([0, 0.048, 0.096]);
   expect(vibrate.mock.calls).toEqual([[[7, 41, 7, 41, 7]]]);
+  // Reduced motion cuts the vibration to one pulse and leaves the sound whole.
   prefs.reducedMotion = true;
   now = 1;
   hit();
-  expect(starts).toEqual([0, 0.048, 0.096, 1]);
+  expect(starts).toEqual([0, 0.048, 0.096, 1, 1.048, 1.096]);
   expect(vibrate).toHaveBeenLastCalledWith(7);
   prefs.sound = false;
   now = 2;
   audio.refresh();
   expect(param.setTargetAtTime).toHaveBeenLastCalledWith(0, 2, 0.02);
   hit();
-  expect(starts).toHaveLength(4);
+  expect(starts).toHaveLength(6);
   expect(vibrate).toHaveBeenCalledTimes(3);
   prefs.haptics = false;
   prefs.sound = true;
   now = 3;
   audio.refresh();
   hit();
-  expect(starts.at(-1)).toBe(3);
+  expect(starts.slice(-3)).toEqual([3, 3.048, 3.096]);
   expect(vibrate).toHaveBeenCalledTimes(3);
 });

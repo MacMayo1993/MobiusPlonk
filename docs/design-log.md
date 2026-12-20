@@ -1,5 +1,14 @@
 # Design log
 
+## 2026-12-20 · Fewer draws, and the showcase search off the frame (presentation only)
+
+- The showcase's example search (a dozen preview drops for a peg or a card) runs in a worker. It used to run one preview drop per frame on the main thread during the camera move; on a desktop slowed to phone speed (4×) a single drop took up to 15 ms of a 16.7 ms frame. The main thread now only posts the job and checks for the answer (1.5 ms at worst at 4×), and the answer comes back in 2 to 11 frames, well inside the 1.35 s before the example starts. Without a worker, or if it fails, the search runs on the main thread as before. The example is the same either way.
+- The bins' back glass, mist, glints and arch fronts draw as one instanced batch per kind instead of one draw per bin, with each bin's opacity and glow carried per instance. A Contract board's main pass falls from 143 to 90 draws a frame; the four new shaders are built at start-up.
+- Chips in flight draw one batch per die piece for every chip in the air, as landed chips already did: a plain chip cost eight draws and three shadow draws, and now all the chips in the air share about seven and three. Three demo chips behind the menu: 218 draws a frame to 195. The chips look the same.
+- Reduced motion no longer shortens accent sounds to their first note. It is a motion setting: the whole phrase plays, and only the vibration paired with it is cut to one pulse.
+- Lit pair links no longer allocate memory each frame.
+- Outcomes are unchanged.
+
 ## 2026-12-20 · A card's example counts the whole drop (presentation only)
 
 - A card's showcase example plays a slice of a drop, and playback skips the events before the slice. The gallery's live counts started from zero at the slice, so a count that earlier hits had already built read short: Brass Resonance's frame read 4/6 as its six-hit bonus fired, and Tally Stick's notches read 0 after six crossings. The counts now take in the drop's earlier events before the slice plays, without lighting a frame or playing their sounds, so each frame reads as it would at that point of the whole drop.
