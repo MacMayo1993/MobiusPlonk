@@ -6,7 +6,7 @@ import { SCORE_INKS } from './scoreTrace.ts';
 import { crystalCharge } from './pegFinish.ts';
 import { createBadgeClearance } from './badgeClearance.ts';
 import { alignPegLayers } from './pegProjection.ts';
-import { PegInstances } from './pegInstances.ts';
+import { PegInstances, TintedPegInstances } from './pegInstances.ts';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -734,8 +734,6 @@ export function createCabinetView(
     depthWrite: false,
   });
   const filaments = new THREE.InstancedMesh(filamentGeometry, filamentMaterial, pegs.length);
-  // Allocate instanceColor before shader compilation, even with no lit pegs.
-  filaments.setColorAt(0, WHITE);
   filaments.renderOrder = 14;
   // Turned antique-brass miniature Edison screw-socket collar seating each bulb into the board.
   const grommetProfile = [
@@ -935,21 +933,21 @@ export function createCabinetView(
     ),
   );
   const batches = {
-    tubes: new PegInstances(tubes),
+    tubes: new TintedPegInstances(tubes),
     grommets: new PegInstances(grommets),
-    posts: new PegInstances(posts),
-    filaments: new PegInstances(filaments),
+    posts: new TintedPegInstances(posts),
+    filaments: new TintedPegInstances(filaments),
     roundBezels: new PegInstances(roundBezels),
     hexBezels: new PegInstances(hexBezels),
     diamondBezels: new PegInstances(diamondBezels),
     portalBezels: new PegInstances(portalBezels),
     shardBezels: new PegInstances(shardBezels),
-    jewels: new PegInstances(jewels),
-    hexJewels: new PegInstances(hexJewels),
-    diamondJewels: new PegInstances(diamondJewels),
+    jewels: new TintedPegInstances(jewels),
+    hexJewels: new TintedPegInstances(hexJewels),
+    diamondJewels: new TintedPegInstances(diamondJewels),
     splitJewels: new PegInstances(splitJewels),
     gateRings: new PegInstances(gateRings),
-    halos: new PegInstances(halos),
+    halos: new TintedPegInstances(halos),
   };
   // Flares: a white-hot core, a halo and a ripple ring over each peg that is struck.
   const flares = createPegFlares(pegPositions, capRadius * 1.15, capRadius * 4.2);

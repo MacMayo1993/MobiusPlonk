@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { INLAYS } from '../../art/pegInlays.ts';
 import { ABSTRACT_TURN, DIES, dieArcs, type Die, type PegMotif } from '../../art/motif.ts';
 import type { LedgerEvent, StampId } from '../../core/index.ts';
-import { PegInstances } from '../pegInstances.ts';
+import { TintedPegInstances } from '../pegInstances.ts';
 
 // One shared strip sampled across the machining profile. Green is roughness,
 // blue is metalness. The two raised rims are polished, the seat holds enamel.
@@ -239,7 +239,7 @@ export function createMotifCollars(
   const halfWidths = new Map<Die, number>();
   const fit = new Float32Array(positions.length).fill(1);
   const reach = new Float32Array(positions.length).fill(radius);
-  const batches = new Map<Die, PegInstances>();
+  const batches = new Map<Die, TintedPegInstances>();
   const colour = new THREE.Color();
   // Auto-quality trades the clear lacquer, the costliest lobe in three's
   // standard lighting, for the same metal without it. Both share the textures.
@@ -271,9 +271,8 @@ export function createMotifCollars(
     halfWidths.set(die, sweep);
     const mesh = new THREE.InstancedMesh(geometry, material, positions.length);
     mesh.name = 'motif-' + die;
-    // Warm the instance-colour variant before the first purchase or first broken ring.
-    mesh.setColorAt(0, colour);
-    batches.set(die, new PegInstances(mesh));
+    // Tinted from the start: warm-up builds the instance-colour variant the first strike uses.
+    batches.set(die, new TintedPegInstances(mesh));
     meshes.push(mesh);
     root.add(mesh);
   }

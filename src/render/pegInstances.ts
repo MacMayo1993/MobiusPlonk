@@ -1,11 +1,12 @@
-import type { Color, InstancedBufferAttribute, InstancedMesh, Matrix4 } from 'three';
+import { InstancedBufferAttribute } from 'three';
+import type { Color, InstancedMesh, Matrix4 } from 'three';
 
 /** Pack visible sockets into the prefix that WebGL draws. Gameplay and picking still use socket IDs. */
 export class PegInstances {
-  private readonly slotByPeg: Int32Array;
+  protected readonly slotByPeg: Int32Array;
   private readonly pegBySlot: Int32Array;
 
-  private readonly mesh: InstancedMesh;
+  protected readonly mesh: InstancedMesh;
   private readonly attributes: readonly InstancedBufferAttribute[];
 
   constructor(mesh: InstancedMesh, attributes: readonly InstancedBufferAttribute[] = []) {
@@ -48,6 +49,23 @@ export class PegInstances {
     this.slotByPeg[peg] = -1;
     mesh.visible = mesh.count > 0;
     return -1;
+  }
+}
+
+/**
+ * A batch whose sockets each take a tint. Its colour buffer exists from construction, white so an
+ * untinted slot looks as it would with none: three.js builds a different shader once a mesh has
+ * `instanceColor`, so a buffer that appeared with the first tint would compile a program on that
+ * frame (the first Black Hole's accretion ring once did). Only this class can tint, so a batch
+ * cannot start tinting without allocating up front.
+ */
+export class TintedPegInstances extends PegInstances {
+  constructor(mesh: InstancedMesh, attributes: readonly InstancedBufferAttribute[] = []) {
+    mesh.instanceColor ??= new InstancedBufferAttribute(
+      new Float32Array(mesh.instanceMatrix.count * 3).fill(1),
+      3,
+    );
+    super(mesh, attributes);
   }
 
   color(peg: number, color: Color): void {
