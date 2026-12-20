@@ -379,7 +379,8 @@ Nothing may build a shader mid-drop. three.js compiles a material's shader for t
 visible lights and for each instanced mesh's attributes, so the set of visible lights never
 changes during play (an effect light stays in the scene at zero intensity, as the Möbius band's
 shared ghost light does), an instanced mesh that is coloured later allocates `instanceColor`
-when it is made, objects that appear later exist hidden from the start (the showcase's spotlight), and a material swapped in
+when it is made (a peg batch that takes tints is a `TintedPegInstances`, the only kind with
+`color()`, and allocates its colour buffer when built), objects that appear later exist hidden from the start (the showcase's spotlight), and a material swapped in
 later (the motif collars' plain finish) is worn by a hidden object from the start. `stage.warmShaders()`
 then compiles everything in the scene, hidden objects included, at the end of setup.
 

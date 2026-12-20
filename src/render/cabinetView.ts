@@ -6,8 +6,9 @@ import { SCORE_INKS } from './scoreTrace.ts';
 import { crystalCharge } from './pegFinish.ts';
 import { createBadgeClearance } from './badgeClearance.ts';
 import { alignPegLayers } from './pegProjection.ts';
-import { PegInstances } from './pegInstances.ts';
+import { PegInstances, TintedPegInstances } from './pegInstances.ts';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import {
@@ -734,8 +735,6 @@ export function createCabinetView(
     depthWrite: false,
   });
   const filaments = new THREE.InstancedMesh(filamentGeometry, filamentMaterial, pegs.length);
-  // Allocate instanceColor before shader compilation, even with no lit pegs.
-  filaments.setColorAt(0, WHITE);
   filaments.renderOrder = 14;
   // Turned antique-brass miniature Edison screw-socket collar seating each bulb into the board.
   const grommetProfile = [
@@ -935,21 +934,21 @@ export function createCabinetView(
     ),
   );
   const batches = {
-    tubes: new PegInstances(tubes),
+    tubes: new TintedPegInstances(tubes),
     grommets: new PegInstances(grommets),
-    posts: new PegInstances(posts),
-    filaments: new PegInstances(filaments),
+    posts: new TintedPegInstances(posts),
+    filaments: new TintedPegInstances(filaments),
     roundBezels: new PegInstances(roundBezels),
     hexBezels: new PegInstances(hexBezels),
     diamondBezels: new PegInstances(diamondBezels),
     portalBezels: new PegInstances(portalBezels),
     shardBezels: new PegInstances(shardBezels),
-    jewels: new PegInstances(jewels),
-    hexJewels: new PegInstances(hexJewels),
-    diamondJewels: new PegInstances(diamondJewels),
+    jewels: new TintedPegInstances(jewels),
+    hexJewels: new TintedPegInstances(hexJewels),
+    diamondJewels: new TintedPegInstances(diamondJewels),
     splitJewels: new PegInstances(splitJewels),
     gateRings: new PegInstances(gateRings),
-    halos: new PegInstances(halos),
+    halos: new TintedPegInstances(halos),
   };
   // Flares: a white-hot core, a halo and a ripple ring over each peg that is struck.
   const flares = createPegFlares(pegPositions, capRadius * 1.15, capRadius * 4.2);
@@ -1580,6 +1579,8 @@ export function createCabinetView(
     });
   };
 
+  // Every divider fin and sill, in place; merged into one mesh once both rows are built.
+  const dividerParts: THREE.BufferGeometry[] = [];
   const addBinRow = (row: BinRow, specs: readonly BinSpec[], top: number, bottom: number): void => {
     const height = len(bottom - top);
     const centreY = toWorld(0, (top + bottom) / 2).y;
@@ -1594,10 +1595,7 @@ export function createCabinetView(
     // Full-depth smoked-glass divider fins flanking every arch chamber for true 3D pocket depth.
     for (let p = 0; p <= specs.length; p++) {
       const px = -halfWidth + p * binWidth;
-      const pillar = new THREE.Mesh(pillarGeo, dividerGlassMat);
-      pillar.position.set(px, centreY, pocketDepth / 2 + 0.002);
-      pillar.renderOrder = 11;
-      root.add(pillar);
+      dividerParts.push(pillarGeo.clone().translate(px, centreY, 0));
     }
 
     specs.forEach((bin, i) => {
@@ -1611,10 +1609,8 @@ export function createCabinetView(
       backGlass.renderOrder = 10;
 
       // Slim dark smoked-glass backstop floor/ceiling at the closed end of each pocket.
-      const sill = new THREE.Mesh(sillGeo, dividerGlassMat);
       const sillY = inverted ? centreY + height / 2 - sillH / 2 : centreY - height / 2 + sillH / 2;
-      sill.position.set(x, sillY, pocketDepth / 2 + 0.002);
-      sill.renderOrder = 11;
+      dividerParts.push(sillGeo.clone().translate(x, sillY, 0));
 
       // Translucent smoked-crystal front arch fascia with a fine brushed-gilt chamfered rim.
       const archFace = archGlassMat.clone();
@@ -1645,7 +1641,7 @@ export function createCabinetView(
       fascia.position.sub(front.position);
       glint.position.sub(front.position);
       front.add(fascia, glint);
-      root.add(backGlass, sill, mist, front);
+      root.add(backGlass, mist, front);
       bins[row].push({
         front,
         height,
@@ -1670,6 +1666,16 @@ export function createCabinetView(
   if (cabinet.topBins) {
     addBinRow('top', cabinet.topBins.bins, cabinet.topBins.top, cabinet.topBins.bottom);
   }
+  // The fins and sills never move and share one material: one draw for all of them, not one
+  // each (26 on the starter cabinet). Merged, they sort as one object, so their place among the
+  // bins' glass is fixed by render order instead of by each box's depth: after the etching, chip
+  // reflections and mist on the glass behind them (11), before the arch fronts ahead (12).
+  const dividers = new THREE.Mesh(mergeGeometries(dividerParts), dividerGlassMat);
+  dividers.name = 'Bin dividers';
+  dividers.position.z = pocketDepth / 2 + 0.002;
+  dividers.renderOrder = 11.5;
+  root.add(dividers);
+  for (const part of dividerParts) part.dispose();
 
   const allBins = [...bins.top, ...bins.bottom];
   const binPulses = createBinPulses(binWidth, allBins, options.prefs);

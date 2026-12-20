@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import { Color, InstancedBufferAttribute, InstancedMesh, Matrix4 } from 'three';
-import { PegInstances } from './pegInstances.ts';
+import { PegInstances, TintedPegInstances } from './pegInstances.ts';
 
 it('draws occupied sockets and moves their matrix, tint and shader data together', () => {
   const mesh = new InstancedMesh(undefined, undefined, 8);
   const atlas = new InstancedBufferAttribute(new Float32Array(16), 2);
-  const batch = new PegInstances(mesh, [atlas]);
+  const batch = new TintedPegInstances(mesh, [atlas]);
   const position = (x: number) => new Matrix4().makeTranslation(x, 0, 0);
   expect(mesh.count).toBe(0);
   expect(mesh.visible).toBe(false);
@@ -30,4 +30,19 @@ it('draws occupied sockets and moves their matrix, tint and shader data together
   for (const id of [5, 7, 0]) batch.set(id, null);
   expect(mesh.count).toBe(0);
   expect(mesh.visible).toBe(false);
+});
+
+it('gives a tinted batch its colour buffer before any socket is tinted, white so nothing changes', () => {
+  // three.js compiles a different shader once a mesh has instanceColor: it must exist when the
+  // start-up warm-up compiles, not appear with the first tint.
+  const mesh = new InstancedMesh(undefined, undefined, 4);
+  expect(mesh.instanceColor).toBeNull();
+  new TintedPegInstances(mesh);
+  const colours = mesh.instanceColor!;
+  expect(colours).not.toBeNull();
+  expect(Array.from(colours.array)).toEqual(new Array(12).fill(1));
+  // A plain batch has no tint to give, and no colour buffer.
+  const plain = new InstancedMesh(undefined, undefined, 4);
+  expect('color' in new PegInstances(plain)).toBe(false);
+  expect(plain.instanceColor).toBeNull();
 });
