@@ -26,6 +26,8 @@ export function liveCards(
     goal = 4;
   const lit = new Set<number>();
   const marked = new Set<RelicId>();
+  /** Catching up on events before an excerpt: counters move, frames stay dark. */
+  let quiet = false;
   const show = (id: RelicId, text: string) => {
     marked.add(id);
     set(id, text);
@@ -36,7 +38,7 @@ export function liveCards(
     cooldown.clear();
     flash.clear();
   };
-  return {
+  const cards = {
     clear,
     galtonCharge: () => centers,
     reset(run: RunState, active: readonly RelicId[] = run.relics) {
@@ -81,7 +83,7 @@ export function liveCards(
     },
     event(e: LedgerEvent, n: number, escherReturn = false) {
       const light = (id: RelicId, read?: 1 | -1, ink?: number) => {
-        if (e.tick < (flash.get(id) ?? 0)) return;
+        if (quiet || e.tick < (flash.get(id) ?? 0)) return;
         flash.set(id, e.tick + Math.round(PHYSICS.tickHz * 0.18));
         pulse(id, read, id === 'turnabout' ? SCORE_INKS.growth : ink);
       };
@@ -140,6 +142,21 @@ export function liveCards(
         }
       }
     },
+    /**
+     * Bring the readouts to where a drop stands at `fromTick`, from its earlier events, without
+     * lighting a frame: playback starts an excerpt there and skips everything before it.
+     */
+    catchUp(ledger: readonly LedgerEvent[], fromTick: number, n: number): void {
+      quiet = true;
+      try {
+        for (const e of ledger) {
+          if (e.tick >= fromTick) break;
+          cards.event(e, n, escherReturned(ledger, e));
+        }
+      } finally {
+        quiet = false;
+      }
+    },
     tick(tick: number) {
       for (const [id, until] of cooldown) {
         if (tick >= until) {
@@ -149,4 +166,26 @@ export function liveCards(
       }
     },
   };
+  return cards;
+}
+
+/**
+ * A landing that is a Savant Escher twin coming home: it does not charge Galton's centre.
+ * `shown` maps the ledger's disc ids onto the ids `e` carries (playback's `displayedId`).
+ */
+export function escherReturned(
+  ledger: readonly LedgerEvent[],
+  e: LedgerEvent,
+  shown: (id: number) => number = (id) => id,
+): boolean {
+  return (
+    e.kind === 'bin' &&
+    ledger.some(
+      (x) =>
+        x.tick === e.tick &&
+        x.kind === 'split' &&
+        x.sourceRelic === 'savantEscher' &&
+        shown(x.discId) === e.discId,
+    )
+  );
 }

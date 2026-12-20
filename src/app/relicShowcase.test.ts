@@ -14,6 +14,7 @@ import {
   type RelicId,
   type RunState,
 } from '../core/index.ts';
+import { escherReturned, liveCards } from './liveCards.ts';
 import { SHOWCASE } from './pegShowcase.ts';
 import {
   findRelicExample,
@@ -89,6 +90,50 @@ describe('new card showcase example', () => {
       example.drop,
     );
     expect(example.drop.tracks.length).toBeGreaterThan(0);
+  });
+
+  /** The gallery readouts as the showcase drives them: reset, catch up, then play the slice. */
+  function readouts(id: RelicId, upTo: number, catchUp: boolean) {
+    const example = examples.get(id)!;
+    const next = nextDropState(took(id));
+    const shown = new Map<RelicId, string>();
+    const lit: RelicId[] = [];
+    const cards = liveCards(
+      (relic, text) => shown.set(relic, text),
+      (relic) => lit.push(relic),
+    );
+    const { ledger } = example.drop;
+    cards.reset(next, relicStage(id).gallery ? next.relics : [id]);
+    const from = catchUp ? example.fromTick : 0;
+    if (catchUp) cards.catchUp(ledger, from, cab.bins.length);
+    const litBefore = lit.length;
+    for (const e of ledger)
+      if (e.tick >= from && e.tick <= upTo)
+        cards.event(e, cab.bins.length, escherReturned(ledger, e));
+    return { shown, litBefore, lit };
+  }
+
+  it('counts the drop before the slice into the card readouts, without lighting a frame', () => {
+    const id: RelicId = 'brassResonance';
+    const { cue, fromTick, drop } = examples.get(id)!;
+    const before = drop.ledger.filter((e) => e.kind === 'contact' && e.tick < fromTick).length;
+    expect(before).toBeGreaterThan(0);
+    const played = readouts(id, cue.tick, true);
+    // The six-hit bonus fires on the sixth hit: the frame must read it, not the slice's share.
+    expect(played.shown.get(id)).toBe('6/6');
+    expect(played.litBefore).toBe(0);
+    expect(played.lit).toContain(id);
+  });
+
+  it('reads every example exactly as the whole drop would', () => {
+    for (const id of RELIC_IDS) {
+      const example = examples.get(id);
+      if (!example) continue;
+      const whole = readouts(id, example.untilTick, false).shown;
+      const sliced = readouts(id, example.untilTick, true);
+      expect(sliced.shown, id).toEqual(whole);
+      expect(sliced.litBefore, id).toBe(0);
+    }
   });
 
   it('leaves the run untouched', () => {

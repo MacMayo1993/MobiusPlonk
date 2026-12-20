@@ -285,7 +285,7 @@ import {
   runUpgradeChoices,
 } from './models.ts';
 import { DROP_SPEEDS, loadSettings, saveSettings, type Settings } from './settings.ts';
-import { liveCards } from './liveCards.ts';
+import { escherReturned, liveCards } from './liveCards.ts';
 import { cardActivity } from './cardActivity.ts';
 import { galleryGuide, launchPreview } from './cardGuide.ts';
 import { pegGuide } from './pegGuide.ts';
@@ -2814,6 +2814,8 @@ function main(): void {
         director.setCalm(false);
         director.startDrop();
         showcaseCards.reset(next, staged.gallery ? next.relics : [id]);
+        // Playback skips the drop's events before the slice; the counters must not.
+        showcaseCards.catchUp(example.drop.ledger, example.fromTick, cabinet.bins.length);
         showcasePlayer.setSpeed(1);
         showcasePlayer.start(example.drop, {
           fromTick: example.fromTick,
@@ -2821,7 +2823,11 @@ function main(): void {
             if (closed) return;
             director.onEvent(event);
             sound.event(event);
-            showcaseCards.event(event, cabinet.bins.length);
+            showcaseCards.event(
+              event,
+              cabinet.bins.length,
+              escherReturned(example.drop.ledger, event, showcasePlayer.displayedId),
+            );
             if (
               event.kind === cue.kind &&
               event.tick === cue.tick &&
