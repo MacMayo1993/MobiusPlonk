@@ -9,7 +9,7 @@ import { scoreRims, mountScoreRim, setScoreRim } from './fx/scoreRim.ts';
 import { createPlonkLight, lightTier, POWER_STEPS, rimHeat } from './fx/plonkLight.ts';
 import type { createSeamLens } from './fx/seamLens.ts';
 import type { Particles } from './fx/particles.ts';
-import { createLandedChips } from './landedChips.ts';
+import { createFlyingChips, createLandedChips, FLIGHT_ORDER } from './landedChips.ts';
 import type { ChipFinish } from './finishes.ts';
 import { drawnDiscRadius, SLAB_Z, type CabinetFrame } from './coords.ts';
 import { brassMaterial } from './materials.ts';
@@ -301,7 +301,7 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame, compact
     notch.position.y = r * 0.985;
     coin.add(notch);
     if (airborne) {
-      coin.renderOrder = 50;
+      coin.renderOrder = FLIGHT_ORDER;
       const ring = new THREE.Mesh(trimRing, trim);
       coin.add(ring, new THREE.Mesh(steelRing, steel));
       for (const mesh of coin.children) {
@@ -579,10 +579,25 @@ export function createDiscsView(
   // instead of when the first chip settles mid-drop.
   batchLanded([makeDisc()]);
   batchLanded([]);
-  // Likewise a hidden chip in flight: the warm-up compiles hidden objects, the frame never draws it.
+  // Likewise the flying batches, from a sample chip wearing each score rim in turn: the warm-up
+  // compiles hidden objects, the frame never draws an empty batch.
+  const flying = createFlyingChips(root);
   const flightSample = makeDisc(undefined, true);
-  flightSample.visible = false;
-  root.add(flightSample);
+  flying.begin();
+  for (let tier = 0; tier <= POWER_STEPS.length; tier++) {
+    setScoreRim(flightSample, tier);
+    flying.add(flightSample);
+  }
+  flying.begin();
+  flying.end();
+  const addFlying = (entry: Entry): void => {
+    if (entry.live && !entry.resting && entry.object.visible) flying.add(entry.object);
+  };
+  function drawFlying(): void {
+    flying.begin();
+    pool.forEach(addFlying);
+    flying.end();
+  }
   const landed = new Map<number, DiscState>();
   function drawLanded(): void {
     const objects: THREE.Object3D[] = [];
@@ -896,6 +911,7 @@ export function createDiscsView(
         clearTrail(entry);
       }
       if (changed) drawLanded();
+      drawFlying();
     },
     setHidden(id, hidden) {
       const entry = pool.get(id);
@@ -912,6 +928,7 @@ export function createDiscsView(
         clearTrail(entry);
         entry.object.rotation.y = entry.turns * Math.PI;
       }
+      drawFlying();
     },
     isCrowded: () => crowded,
     forEachFlying(visit) {
@@ -928,6 +945,7 @@ export function createDiscsView(
       if (scale === chipScale) return;
       chipScale = scale;
       for (const entry of pool.values()) sizeEntry(entry);
+      drawFlying();
       if (landed.size) {
         drawLanded();
         // The shadow offset also depends on scale.
@@ -1094,6 +1112,7 @@ export function createDiscsView(
       }
 
       light.flush(!crowded);
+      drawFlying();
 
       // Track up to two airborne chips with subtle physical point lights so nearby pins and glass
       // physically reflect the chip's position and polarity.
