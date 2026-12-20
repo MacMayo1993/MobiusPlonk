@@ -1,5 +1,10 @@
 # Design log
 
+## 2026-12-20 · The showcase example is the peg among its neighbours (presentation only)
+
+- The placement showcase's example drop is one plain PLONK on the player's pegs as they stand in the Workshop: their ranks, stamps and facings, and nothing else. Gallery cards and Savants, card stamps, a loaded special chip, the next round's boss, rule and hazards, and the board's memory are left out. Before, it ran the run's whole kit, so Savants fired during an example meant to show the new peg.
+- The example records the chip's path, so the PLONK is drawn as it plays. Before, only the hit effects showed.
+
 ## 2026-12-19 · A new peg takes a bow (presentation only)
 
 Placing a part used to drop it into its socket with no ceremony. Now each placement gets a short showcase, about 4–5 s on a Contract board, skippable at any point:

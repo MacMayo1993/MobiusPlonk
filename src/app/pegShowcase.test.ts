@@ -24,10 +24,11 @@ import {
   atSockets,
   exampleLine,
   findShowcaseExample,
+  showcaseDrop,
   slicePlayable,
 } from './pegShowcase.ts';
 import { createPlayback } from '../render/playback.ts';
-import type { LedgerEvent } from '../core/index.ts';
+import { DISC_IDS, RELICS, isSavant, type LedgerEvent, type RelicId } from '../core/index.ts';
 
 const PART_IDS = Object.keys(PARTS) as PartId[];
 const pegs = buildPegs(cab);
@@ -86,16 +87,43 @@ describe('placement showcase example', () => {
     const saved = encodeRun(run);
     const example = findShowcaseExample(run, cab, part, [pegId])!;
     expect(encodeRun(run)).toBe(saved);
-    // The drop is exactly the preview launch it names, from the board as the next round opens.
+    // The drop is exactly the preview launch it names.
     expect(example.sample).toBeGreaterThanOrEqual(SHOWCASE.firstSample);
     expect(example.sample).toBeLessThan(SHOWCASE.firstSample + SHOWCASE.samples);
-    const base = step(run, { type: 'leaveWorkshop' }).state;
-    expect(previewPegLaunch(base, example.at, example.sample)).toEqual(example.drop);
+    expect(showcaseDrop(run, cab, example.at, example.sample)).toEqual(example.drop);
+    // With the chip's path, so the board can draw it.
+    expect(example.drop.tracks.length).toBeGreaterThan(0);
+    expect(example.drop.tracks[0]!.xs.length).toBeGreaterThan(example.untilTick - example.fromTick);
+  });
+
+  it('shows a plain PLONK among the pegs alone: no gallery cards, Savants or special chip', () => {
+    const part: PartId = 'furnace';
+    const run = step(placing(part), { type: 'place', pegId: 0 }).state;
+    expect(run.placements.length).toBeGreaterThan(1);
+    const kit: RelicId[] = [
+      ...(Object.keys(RELICS) as RelicId[]).filter(isSavant),
+      'twinHopper',
+      'brassResonance',
+      'polarityPolish',
+      'sympatheticBins',
+      'rowLedger',
+      'columnLedger',
+    ];
+    const equipped: RunState = { ...run, relics: kit, loadedDisc: DISC_IDS[0]! };
+    const plain = findShowcaseExample(run, cab, part, [0])!;
+    const example = findShowcaseExample(equipped, cab, part, [0])!;
+    expect(example).toEqual(plain);
+    expect(example.drop.ledger.some((e) => e.kind === 'relic')).toBe(false);
+    // The run's own launch with the same kit plays its cards: that is what the example leaves out.
+    const live = step(equipped, { type: 'leaveWorkshop' }).state;
+    expect(
+      previewPegLaunch(live, example.at, example.sample)!.ledger.some((e) => e.kind === 'relic'),
+    ).toBe(true);
   });
 
   it('plays the slice to its end at 60 fps and never reaches the crossing after it', () => {
-    // Seed 7, a Furnace at socket 0: the slice ends on tick 65 and the drop crosses the seam on
-    // tick 66. A 60 fps frame moves the playhead two ticks, so an unclamped frame lands on 66.
+    // Seed 7, a Furnace at socket 0: the slice ends the tick before the drop crosses the seam. A
+    // 60 fps frame moves the playhead two ticks, so an unclamped frame can land on the crossing.
     const part: PartId = 'furnace';
     const run = step(placing(part), { type: 'place', pegId: 0 }).state;
     const example = findShowcaseExample(run, cab, part, [0])!;
