@@ -112,6 +112,8 @@ export interface Playback {
   restingCount(): number;
   /** Convert the latest simulated ID to the renderer’s unique ID for this stage. */
   displayedId(discId: number): number;
+  /** The inverse: the current drop's own disc id for an id its events and chips carry. */
+  ledgerId(shownId: number): number;
   holdImpact(seconds: number): void;
   setSpeed(speed: number): void;
   isPlaying(): boolean;
@@ -274,6 +276,7 @@ export function createPlayback(
     },
     restingCount: () => resting.length,
     displayedId: (id) => base + id,
+    ledgerId: (id) => id - base,
     holdImpact(seconds) {
       // A fully equipped board can trigger hundreds of effects per drop.
       if (speed !== 1 || seconds <= 0 || cooldown > 0 || stops >= 3 || isRiding()) return;

@@ -369,3 +369,82 @@ it('keeps all score tabs and only the leading helix until crowded play subsides'
   move(4, 172);
   expect(view.isCrowded()).toBe(false);
 });
+
+it('draws flying chips one batch per die piece, following each coin, its rim swap and its hiding', () => {
+  const frame = cabinetFrame(STARTER_CABINET);
+  const face = new THREE.CircleGeometry(1, 8);
+  const ring = new THREE.TorusGeometry(1, 0.1, 4, 8);
+  const plain = new THREE.MeshBasicMaterial({ transparent: true });
+  const special = new THREE.MeshBasicMaterial({ transparent: true });
+  const lit = new THREE.MeshBasicMaterial({ transparent: true });
+  const decal = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+  const rims = new Map<THREE.Object3D, THREE.Mesh>();
+  const view = createDiscsView(
+    frame,
+    (finish, airborne) => {
+      const coin = new THREE.Group();
+      const front = new THREE.Mesh(face, finish === undefined ? plain : special);
+      front.position.z = 0.03;
+      front.castShadow = true;
+      const rim = new THREE.Mesh(ring, plain);
+      coin.add(front, rim, new THREE.Mesh(face, decal));
+      if (airborne) rims.set(coin, rim);
+      return coin;
+    },
+    0.2,
+    { reducedMotion: true, popups: false, flashes: false },
+  );
+  const layer = view.root.getObjectByName('Flying chips')!;
+  expect(layer.renderOrder).toBe(50);
+  const batches = () =>
+    layer.children.filter((o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh);
+  const batch = (geometry: THREE.BufferGeometry, material: THREE.Material) =>
+    batches().find((b) => b.geometry === geometry && b.material === material);
+  // The warm-up built every batch a plain chip in flight draws with, and left them hidden.
+  expect(batches().length).toBeGreaterThan(0);
+  expect(batches().every((b) => !b.visible && b.count === 0)).toBe(true);
+  const warm = rims.size;
+
+  const chips = Array.from({ length: 10 }, (_, id) => ({
+    id,
+    x: 40 + id * 14,
+    y: 120,
+    face: 0 as const,
+  }));
+  view.sync([...chips, { id: 20, x: 60, y: 60, face: 0, finish: 2 }]);
+  expect(batch(face, plain)!.count).toBe(10);
+  expect(batch(face, special)!.count).toBe(1);
+  expect(batch(ring, plain)!.count).toBe(11);
+  expect(batch(face, decal)!.count).toBe(11);
+  expect(batch(face, decal)!.renderOrder).toBe(1);
+  expect(batch(face, plain)!.renderOrder).toBe(0);
+  expect(batch(face, plain)!.castShadow).toBe(true);
+  // The coin's own pieces no longer draw; the batches do.
+  let drawn = 0;
+  view.root.traverseVisible((o) => {
+    if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && o.material === plain)
+      drawn++;
+  });
+  expect(drawn).toBe(0);
+  // Each instance sits where its coin is: the tenth chip, past the first batch's eight.
+  const matrix = new THREE.Matrix4();
+  const at = new THREE.Vector3();
+  batch(face, plain)!.getMatrixAt(9, matrix);
+  at.setFromMatrixPosition(matrix);
+  expect(at.x).toBeCloseTo(view.positionOf(9)!.x);
+  expect(at.z).toBeCloseTo(view.positionOf(9)!.z + 0.03);
+
+  // A score rim swaps one coin's piece to the cut metal: that coin moves batch on the next frame.
+  const coin = [...rims.keys()][warm]!;
+  rims.get(coin)!.material = lit;
+  view.update(0);
+  expect(batch(ring, plain)!.count).toBe(10);
+  expect(batch(ring, lit)!.count).toBe(1);
+
+  view.setHidden(3, true);
+  expect(batch(face, plain)!.count).toBe(9);
+  view.setHidden(3, false);
+  expect(batch(face, plain)!.count).toBe(10);
+  view.sync([{ ...chips[0]!, resting: true }]);
+  expect(batches().filter((b) => b.visible)).toHaveLength(0);
+});

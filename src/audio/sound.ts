@@ -327,7 +327,9 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
     const pan = panAt(
       event.kind === 'guard' ? event.hazardId : 'pegId' in event ? event.pegId : -1,
     );
-    const count = prefs.reducedMotion ? 1 : cue.at.length;
+    // The whole phrase, whatever the motion setting: only the paired vibration is cut to one
+    // pulse under reduced motion (haptics.ts), since that is motion felt in the hand.
+    const count = cue.at.length;
     nextAccent =
       audio.currentTime + cue.at[count - 1]! + cue.pattern[2 * count - 2]! / 1000 + 0.055;
     for (let i = 0; i < count; i++) {

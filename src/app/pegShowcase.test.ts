@@ -78,6 +78,27 @@ describe('placement showcase example', () => {
     expect(
       drop.ledger.some((e) => e.kind === 'cross' && e.tick >= fromTick && e.tick <= untilTick),
     ).toBe(false);
+    // Played as the showcase plays it, at 60 fps: the cue fires and the playhead stops in time.
+    const player = createPlayback({ sync() {} }, cab);
+    const seen: LedgerEvent[] = [];
+    player.setSpeed(1);
+    player.start(drop, { fromTick, onEvent: (e) => seen.push(e), onFinish() {} });
+    let frames = 0;
+    while (player.isPlaying() && player.tick() < untilTick && frames++ < 600)
+      player.update(slicePlayable(1 / 60, player.tick(), untilTick));
+    expect(player.tick()).toBeGreaterThanOrEqual(untilTick);
+    expect(player.tick()).toBeLessThan(untilTick + 1);
+    expect(
+      seen.some(
+        (e) =>
+          e.kind === cue.kind &&
+          e.tick === cue.tick &&
+          ('pegId' in e ? e.pegId : -1) === ('pegId' in cue ? cue.pegId : -1),
+      ),
+    ).toBe(true);
+    expect(seen.length).toBe(
+      drop.ledger.filter((e) => e.tick >= fromTick && e.tick <= untilTick).length,
+    );
   });
 
   it('draws on the preview stream and leaves the run untouched', () => {

@@ -7,6 +7,7 @@ import { crystalCharge } from './pegFinish.ts';
 import { createBadgeClearance } from './badgeClearance.ts';
 import { alignPegLayers } from './pegProjection.ts';
 import { PegInstances, TintedPegInstances } from './pegInstances.ts';
+import { instanceTints } from './instanceTints.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -223,19 +224,25 @@ interface Rail {
 }
 
 interface Bin {
+  /** Where the arch front stands as its spring moves: the batches copy it, the label rides it. */
   readonly front: THREE.Group;
   readonly height: number;
   readonly spring: CatchSpring;
-  readonly reflection: THREE.Mesh;
+  /** This bin's instance in the back glass, mist and glint batches. */
+  readonly slot: number;
+  /** Its row's arch fronts, and its instance among them. */
+  readonly fronts: THREE.InstancedMesh;
+  readonly arch: number;
+  /** The glint's sway on the front's glass, set by the spring. */
+  glintY: number;
+  glintTilt: number;
+  readonly glintSize: THREE.Vector2;
   readonly label: HTMLElement;
   lit: boolean;
   galton: number;
   target: boolean;
   /** A chip landed here during a live drop and its score is not final yet. */
   held: boolean;
-  readonly tile: THREE.MeshStandardMaterial;
-  readonly bevel: THREE.MeshPhysicalMaterial;
-  readonly mist: THREE.MeshBasicMaterial;
   readonly centre: THREE.Vector3;
   /** World Y of the inner glass lip where directional impact pulses launch. */
   readonly lipY: number;
@@ -251,6 +258,13 @@ const SPECIAL_PEG_SCALE = 1.2;
 const BASE_PEG_SCALE = 1.14;
 const _binLight = new THREE.Color();
 const _binMark = new THREE.Color();
+const _binEmissive = new THREE.Color();
+const _glint = new THREE.Matrix4();
+const _glintAt = new THREE.Matrix4();
+const _glintPos = new THREE.Vector3();
+const _glintTurn = new THREE.Quaternion();
+const _glintScale = new THREE.Vector3();
+const _zAxis = new THREE.Vector3(0, 0, 1);
 
 /** Thickness of the frame outside each rail, in world units. */
 export const RAIL_HOUSING = 0.11;
@@ -1581,16 +1595,102 @@ export function createCabinetView(
 
   // Every divider fin and sill, in place; merged into one mesh once both rows are built.
   const dividerParts: THREE.BufferGeometry[] = [];
+  // Each part of a bin draws once for every bin: the back glass, the mist and the glint in one
+  // batch each, the arch fronts in one per row (their arch shape depends on the row). What one
+  // bin does on its own (its glass and rim lighting up, its mist taking the payout colour, its
+  // front springing on a catch) lives in per-instance data the frame loop writes.
+  const binCount = cabinet.bins.length + (cabinet.topBins?.bins.length ?? 0);
+  const binBatch = (
+    material: THREE.Material,
+    order: number,
+    name: string,
+    tints: Record<string, number> = {},
+  ): THREE.InstancedMesh => {
+    const geometry = new THREE.PlaneGeometry(1, 1);
+    for (const [attribute, size] of Object.entries(tints))
+      geometry.setAttribute(
+        attribute,
+        new THREE.InstancedBufferAttribute(new Float32Array(binCount * size), size),
+      );
+    const batch = new THREE.InstancedMesh(geometry, material, binCount);
+    batch.name = name;
+    batch.renderOrder = order;
+    batch.frustumCulled = false;
+    root.add(batch);
+    return batch;
+  };
+  // Airy recessed smoked-glass pocket backing letting the Magritte sky breathe softly through.
+  const binTile = instanceTints(catcherGlassMaterial(), { opacity: true, emissive: true });
+  binTile.opacity = 1;
+  const backGlasses = binBatch(binTile, 10, 'Bin back glass', {
+    instanceOpacity: 1,
+    instanceEmissive: 3,
+  });
+  // Warm gallery spotlight wash inside the recessed alcove.
+  const binMist = instanceTints(wash(0xffffff, 1, glow), { opacity: true });
+  const mists = binBatch(binMist, 11, 'Bin mist', { instanceOpacity: 1 });
+  const glints = binBatch(reflection, 13, 'Bin glints');
+  // Translucent smoked-crystal front arch fascia with a fine brushed-gilt chamfered rim.
+  instanceTints(archRimMat, { emissive: true });
+  const tileOpacity = backGlasses.geometry.getAttribute('instanceOpacity') as THREE.BufferAttribute;
+  const tileEmissive = backGlasses.geometry.getAttribute(
+    'instanceEmissive',
+  ) as THREE.BufferAttribute;
+  const mistOpacity = mists.geometry.getAttribute('instanceOpacity') as THREE.BufferAttribute;
+  const placeBin = new THREE.Matrix4();
+  /** Copy a bin's front (and the glint riding it) into its batches. */
+  const syncFront = (bin: Bin): void => {
+    bin.front.updateMatrix();
+    bin.fronts.setMatrixAt(bin.arch, bin.front.matrix);
+    _glintPos.set(0, bin.glintY, fasciaThick + 0.004);
+    _glintTurn.setFromAxisAngle(_zAxis, bin.glintTilt);
+    _glintScale.set(bin.glintSize.x, bin.glintSize.y, 1);
+    _glint.compose(_glintPos, _glintTurn, _glintScale);
+    glints.setMatrixAt(bin.slot, _glintAt.multiplyMatrices(bin.front.matrix, _glint));
+  };
+  const binFrontsMoved = (): void => {
+    glints.instanceMatrix.needsUpdate = true;
+    for (const row of ['top', 'bottom'] as const)
+      if (bins[row][0]) bins[row][0].fronts.instanceMatrix.needsUpdate = true;
+  };
+  /** Write one instance's value; 1 if it changed (the caller flags the upload once). */
+  const writeTint = (attribute: THREE.BufferAttribute, i: number, value: number): number => {
+    const next = Math.fround(value);
+    if (attribute.array[i] === next) return 0;
+    attribute.array[i] = next;
+    return 1;
+  };
+  const writeColour = (attribute: THREE.BufferAttribute, i: number, colour: THREE.Color): number =>
+    writeTint(attribute, i * 3, colour.r) |
+    writeTint(attribute, i * 3 + 1, colour.g) |
+    writeTint(attribute, i * 3 + 2, colour.b);
+  const writeEmissive = (
+    attribute: THREE.BufferAttribute,
+    i: number,
+    colour: THREE.Color,
+    scale: number,
+  ): number =>
+    writeTint(attribute, i * 3, colour.r * scale) |
+    writeTint(attribute, i * 3 + 1, colour.g * scale) |
+    writeTint(attribute, i * 3 + 2, colour.b * scale);
+
   const addBinRow = (row: BinRow, specs: readonly BinSpec[], top: number, bottom: number): void => {
     const height = len(bottom - top);
     const centreY = toWorld(0, (top + bottom) / 2).y;
     const inverted = row === 'top';
     const fasciaGeo = makeArchFasciaGeometry(binWidth - 0.004, height, inverted);
-    const backGlassGeo = new THREE.PlaneGeometry(binWidth - pillarW * 1.1, height - sillH * 0.8);
-    const mistGeo = new THREE.PlaneGeometry(binWidth * 0.94, height * 0.94);
-    const glintGeo = new THREE.PlaneGeometry(binWidth - pillarW * 1.2, height - sillH);
+    fasciaGeo.setAttribute(
+      'instanceEmissive',
+      new THREE.InstancedBufferAttribute(new Float32Array(specs.length * 3), 3),
+    );
+    const fronts = new THREE.InstancedMesh(fasciaGeo, [archGlassMat, archRimMat], specs.length);
+    fronts.name = `Bin arch fronts (${row})`;
+    fronts.renderOrder = 12;
+    fronts.frustumCulled = false;
+    root.add(fronts);
     const pillarGeo = new THREE.BoxGeometry(pillarW, height, pocketDepth);
     const sillGeo = new THREE.BoxGeometry(binWidth - 0.004, sillH, pocketDepth);
+    const glintSize = new THREE.Vector2(binWidth - pillarW * 1.2, height - sillH);
 
     // Full-depth smoked-glass divider fins flanking every arch chamber for true 3D pocket depth.
     for (let p = 0; p <= specs.length; p++) {
@@ -1601,55 +1701,46 @@ export function createCabinetView(
     specs.forEach((bin, i) => {
       const x = -halfWidth + (i + 0.5) * binWidth;
       const light = BIN_LIGHT[bin.effect.kind];
+      const slot = allBinsBuilt++;
 
-      // Airy recessed smoked-glass pocket backing letting the Magritte sky breathe softly through.
-      const tile = catcherGlassMaterial();
-      const backGlass = new THREE.Mesh(backGlassGeo, tile);
-      backGlass.position.set(x, centreY, 0.004);
-      backGlass.renderOrder = 10;
+      backGlasses.setMatrixAt(
+        slot,
+        placeBin
+          .makeScale(binWidth - pillarW * 1.1, height - sillH * 0.8, 1)
+          .setPosition(x, centreY, 0.004),
+      );
+      tileOpacity.setX(slot, CATCHER_GLASS_OPACITY);
+      mists.setMatrixAt(
+        slot,
+        placeBin.makeScale(binWidth * 0.94, height * 0.94, 1).setPosition(x, centreY, 0.008),
+      );
+      mists.setColorAt(slot, _binLight.setHex(0xf3e7cf));
+      mistOpacity.setX(slot, BIN_MIST_REST);
 
       // Slim dark smoked-glass backstop floor/ceiling at the closed end of each pocket.
       const sillY = inverted ? centreY + height / 2 - sillH / 2 : centreY - height / 2 + sillH / 2;
       dividerParts.push(sillGeo.clone().translate(x, sillY, 0));
-
-      // Translucent smoked-crystal front arch fascia with a fine brushed-gilt chamfered rim.
-      const archFace = archGlassMat.clone();
-      const archBevel = archRimMat.clone();
-      const fascia = new THREE.Mesh(fasciaGeo, [archFace, archBevel]);
-      fascia.position.set(x, centreY, fasciaZ);
-      fascia.renderOrder = 12;
-
-      // Warm gallery spotlight wash inside the recessed alcove.
-      const mistMat = wash(0xf3e7cf, BIN_MIST_REST, glow);
-      const mist = new THREE.Mesh(mistGeo, mistMat);
-      mist.position.set(x, centreY, 0.008);
-      mist.renderOrder = 11;
-
-      const glint = new THREE.Mesh(glintGeo, reflection);
-      glint.position.set(x, centreY, fasciaZ + fasciaThick + 0.004);
-      glint.renderOrder = 13;
 
       const label = document.createElement('div');
       label.className = `bin-label bin-${bin.effect.kind}`;
       label.textContent = bin.label;
       const tag = new CSS2DObject(label);
       tag.position.set(0, inverted ? 0.02 : -0.02, fasciaThick + fasciaBevel + 0.012);
-      fascia.add(tag);
 
       const front = new THREE.Group();
       front.position.set(x, centreY, fasciaZ);
-      fascia.position.sub(front.position);
-      glint.position.sub(front.position);
-      front.add(fascia, glint);
-      root.add(backGlass, mist, front);
-      bins[row].push({
+      front.add(tag);
+      root.add(front);
+      const record: Bin = {
         front,
         height,
         spring: new CatchSpring(),
-        reflection: glint,
-        tile,
-        bevel: archBevel,
-        mist: mistMat,
+        slot,
+        fronts,
+        arch: i,
+        glintY: 0,
+        glintTilt: 0,
+        glintSize,
         label,
         lit: false,
         galton: 0,
@@ -1659,9 +1750,12 @@ export function createCabinetView(
         lipY: toWorld(0, row === 'bottom' ? top : bottom).y,
         light,
         glow: 0,
-      });
+      };
+      syncFront(record);
+      bins[row].push(record);
     });
   };
+  let allBinsBuilt = 0;
   addBinRow('bottom', cabinet.bins, cabinet.binTop, cabinet.binBottom);
   if (cabinet.topBins) {
     addBinRow('top', cabinet.topBins.bins, cabinet.topBins.top, cabinet.topBins.bottom);
@@ -1940,10 +2034,8 @@ export function createCabinetView(
     caseLights.tint(finish.light);
     brass.color.set(finish.metal);
     obsidian.color.set(finish.enamel);
-    for (const bin of [...bins.top, ...bins.bottom]) {
-      bin.bevel.color.set(finish.metal);
-      bin.tile.color.set(finish.enamel);
-    }
+    archRimMat.color.set(finish.metal);
+    binTile.color.set(finish.enamel);
   }
   setFinish(1);
 
@@ -2157,9 +2249,11 @@ export function createCabinetView(
         bin.spring.advance(0, true);
         bin.front.position.y = bin.centre.y;
         bin.front.scale.y = 1;
-        bin.front.rotation.x = bin.reflection.position.y = bin.reflection.rotation.z = 0;
+        bin.front.rotation.x = bin.glintY = bin.glintTilt = 0;
+        syncFront(bin);
         bin.label.classList.remove('is-hit');
       }
+      binFrontsMoved();
       releaseHeld();
       for (const bar of bandBars.values()) bar.visible = true;
       flares.clear();
@@ -2525,6 +2619,8 @@ export function createCabinetView(
       const breath = options.prefs.reducedMotion
         ? 0.6
         : 0.35 + 0.35 * (1 - Math.cos(breathClock * 4.5));
+      let moved = false;
+      let tinted = 0;
       for (const row of ['top', 'bottom'] as const) {
         for (const bin of bins[row]) {
           if (bin.spring.speed || bin.spring.depth) {
@@ -2536,25 +2632,38 @@ export function createCabinetView(
             bin.front.position.y =
               bin.centre.y +
               ((sign * bin.height) / 2) * (1 - bin.front.scale.y * Math.cos(bin.front.rotation.x));
-            bin.reflection.position.y = -sign * depth * 0.65;
-            bin.reflection.rotation.z = sign * depth * 0.45;
+            bin.glintY = -sign * depth * 0.65;
+            bin.glintTilt = sign * depth * 0.45;
+            syncFront(bin);
+            moved = true;
           }
           bin.glow = Math.max(0, bin.glow - dt * 1.2);
           const flash = bin.glow * bin.glow;
-          bin.tile.opacity = Math.min(
-            0.72,
-            CATCHER_GLASS_OPACITY + flash * 0.28 + (bin.target ? 0.12 : bin.lit ? 0.08 : 0),
-          );
-          bin.mist.color
+          tinted =
+            writeTint(
+              tileOpacity,
+              bin.slot,
+              Math.min(
+                0.72,
+                CATCHER_GLASS_OPACITY + flash * 0.28 + (bin.target ? 0.12 : bin.lit ? 0.08 : 0),
+              ),
+            ) | tinted;
+          _binEmissive
             .copy(pocketLight)
             .lerp(_binLight.setHex(bin.light), Math.min(1, bin.glow * 1.4));
-          bin.mist.opacity = Math.min(
-            0.62,
-            BIN_MIST_REST +
-              flash * 0.44 +
-              (bin.target ? 0.14 : bin.lit ? 0.08 : 0) +
-              (bin.held ? 0.16 * breath : 0),
-          );
+          tinted = writeColour(mists.instanceColor!, bin.slot, _binEmissive) | tinted;
+          tinted =
+            writeTint(
+              mistOpacity,
+              bin.slot,
+              Math.min(
+                0.62,
+                BIN_MIST_REST +
+                  flash * 0.44 +
+                  (bin.target ? 0.14 : bin.lit ? 0.08 : 0) +
+                  (bin.held ? 0.16 * breath : 0),
+              ),
+            ) | tinted;
           if (bin.glow <= 0.02 && bin.label.classList.contains('is-hit')) {
             bin.label.classList.remove('is-hit');
           }
@@ -2566,11 +2675,18 @@ export function createCabinetView(
           if (bin.galton) _binMark.add(_binLight.setHex(0xffb938).multiplyScalar(0.8 * bin.galton));
           if (bin.held) _binMark.add(_binLight.setHex(bin.light).multiplyScalar(breath));
           _binLight.setHex(bin.light).multiplyScalar(flash * BIN_FLASH);
-          bin.tile.emissive.copy(_binMark).add(_binLight).multiplyScalar(0.55);
-          bin.tile.emissiveIntensity = 1;
-          bin.bevel.emissive.copy(_binMark).add(_binLight).multiplyScalar(0.42);
-          bin.bevel.emissiveIntensity = 1;
+          _binEmissive.copy(_binMark).add(_binLight);
+          tinted = writeEmissive(tileEmissive, bin.slot, _binEmissive, 0.55) | tinted;
+          const rim = bin.fronts.geometry.getAttribute('instanceEmissive') as THREE.BufferAttribute;
+          if (writeEmissive(rim, bin.arch, _binEmissive, 0.42)) rim.needsUpdate = true;
         }
+      }
+      if (moved) binFrontsMoved();
+      if (tinted) {
+        tileOpacity.needsUpdate = true;
+        tileEmissive.needsUpdate = true;
+        mistOpacity.needsUpdate = true;
+        mists.instanceColor!.needsUpdate = true;
       }
 
       const flip = Math.min(1, backlight * 1.15);
