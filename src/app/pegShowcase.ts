@@ -2,13 +2,13 @@ import {
   AIM,
   PHYSICS,
   buildPegs,
-  encounter,
+  deriveSeed,
+  facingMap,
   isGuardPeg,
-  meterFor,
   meterX,
-  previewPegLaunch,
-  step,
-  zoneAt,
+  placementMap,
+  simulateDrop,
+  stampMap,
   type Cabinet,
   type DropResult,
   type LedgerEvent,
@@ -70,6 +70,29 @@ export const SHOWCASE = {
   spacing: 9,
 } as const;
 
+/**
+ * The drop the showcase plays: one plain PLONK on the board as it stands in the Workshop, with
+ * the player's pegs (their ranks, stamps and facings) and nothing else. No gallery cards or
+ * Savants, no card stamps, no special chip, no house (boss, round rule, hazards) and no board
+ * memory: it shows what a hit on the new part does among its neighbours, not the whole kit.
+ * From the `peg-preview` stream, never a real drop's, and with tracks, so the chip is drawn.
+ */
+export function showcaseDrop(run: RunState, cab: Cabinet, at: number, sample: number): DropResult {
+  return simulateDrop({
+    cabinet: cab,
+    placements: placementMap(run.placements),
+    facing: facingMap(run.placements),
+    ranks: run.placements,
+    stamps: stampMap(run.stamps),
+    stampRanks: run.stamps ?? [],
+    // The player's cash, not a card: a Ledger Peg reads it.
+    wallet: run.cash,
+    roundsCleared: run.roundsCleared,
+    x: meterX(cab, at),
+    seed: deriveSeed(run.seed, 'peg-preview', run.round, sample),
+  });
+}
+
 /** An example search spread over frames: one preview drop per `advance`. */
 export interface ShowcaseSearch {
   /** Run one more preview drop; true once the search is over. */
@@ -79,10 +102,9 @@ export interface ShowcaseSearch {
 }
 
 /**
- * Look for a drop on the board as it now stands that shows the part on `sockets` at work. The
- * drops come from the `peg-preview` stream, never a real drop's, and launch from the meter
- * stops nearest the part first, so the first or second usually hits it. Prefers the part's own
- * turn; falls back to a plain hit; null when nothing reaches it within the budget.
+ * Look for a `showcaseDrop` that shows the part on `sockets` at work. The drops launch from the
+ * meter stops nearest the part first, so the first or second usually hits it. Prefers the
+ * part's own turn; falls back to a plain hit; null when nothing reaches it within the budget.
  *
  * Each drop is a full simulation, a few milliseconds on a phone, so the caller runs one per
  * frame while the camera moves in rather than all of them in one frame.
@@ -93,26 +115,19 @@ export function showcaseSearch(
   part: PartId,
   sockets: readonly number[],
 ): ShowcaseSearch {
-  let base: RunState | null = null;
   let chosen: number[] | null = null;
   let next = 0;
   let found: ShowcaseExample | null = null;
   let fallback: ShowcaseExample | null = null;
   let done = sockets.length === 0;
-  function prepare(): boolean {
-    const left = step(run, { type: 'leaveWorkshop' });
-    if (left.rejected) return false;
-    base = left.state;
-    // A peg the house takes this level sits out: there is nothing honest to show.
-    if (encounter(base, cab).taken.some((id) => sockets.includes(id))) return false;
+  function prepare(): void {
     const pegs = buildPegs(cab);
     let targetX = 0;
     for (const id of sockets) targetX += pegs[id]!.x;
     targetX /= sockets.length;
-    const meter = meterFor(base);
-    // Plain stops only: a crit adds a chip and a red zone dives, either muddying the example.
+    // Every stop launches one plain chip here: no crit, no dive.
     const stops: number[] = [];
-    for (let at = 0; at <= AIM.span; at++) if (zoneAt(meter, at) === null) stops.push(at);
+    for (let at = 0; at <= AIM.span; at++) stops.push(at);
     stops.sort(
       (a, b) => Math.abs(meterX(cab, a) - targetX) - Math.abs(meterX(cab, b) - targetX) || a - b,
     );
@@ -122,37 +137,34 @@ export function showcaseSearch(
       const x = meterX(cab, at);
       if (chosen.every((c) => Math.abs(meterX(cab, c) - x) >= SHOWCASE.spacing)) chosen.push(at);
     }
-    return true;
   }
   return {
     advance() {
       if (done) return true;
       if (!chosen) {
-        if (!prepare()) done = true;
-        return done;
+        prepare();
+        return false;
       }
       const at = chosen[next];
-      if (at === undefined || !base) {
+      if (at === undefined) {
         done = true;
         return true;
       }
       const sample = SHOWCASE.firstSample + next;
-      const drop = previewPegLaunch(base, at, sample);
+      const drop = showcaseDrop(run, cab, at, sample);
       next++;
-      if (drop) {
-        const own = drop.ledger.find((e) => abilityCue(part, e) && atSockets(e, sockets));
-        if (own) {
-          found = slice(drop, own, true, at, sample);
-          done = true;
-          return true;
-        }
-        const plain = fallback
-          ? undefined
-          : drop.ledger.find(
-              (e) => (e.kind === 'contact' || e.kind === 'bandBounce') && atSockets(e, sockets),
-            );
-        if (plain) fallback = slice(drop, plain, false, at, sample);
+      const own = drop.ledger.find((e) => abilityCue(part, e) && atSockets(e, sockets));
+      if (own) {
+        found = slice(drop, own, true, at, sample);
+        done = true;
+        return true;
       }
+      const plain = fallback
+        ? undefined
+        : drop.ledger.find(
+            (e) => (e.kind === 'contact' || e.kind === 'bandBounce') && atSockets(e, sockets),
+          );
+      if (plain) fallback = slice(drop, plain, false, at, sample);
       if (next >= chosen.length) done = true;
       return done;
     },

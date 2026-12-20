@@ -479,8 +479,9 @@ behind the menu are silent. Music is still to do.
   tips, records). Unit-tested.
 - `pegShowcase.ts`: the placement showcase's sequence (camera in, links and field, example
   drop, camera out) as a timeline over a host that `main.ts` implements, and the search for the
-  example: preview-stream drops on a copy of the run, one simulation per frame so placing never
-  hitches, until one shows the part at work. Shares `abilityCue` with the Field Guide's demos.
+  example: one plain PLONK per frame on the player's pegs alone (no gallery cards, Savants, card
+  stamps, special chip or house), from the preview stream, so placing never hitches, until one
+  shows the part at work. Shares `abilityCue` with the Field Guide's demos.
   Unit-tested with a fake host.
 - `tilt.ts` manages opt-in motion permission, orientation, recentering and touch and key input.
 - `settings.ts`, `records.ts`: device settings (steering, speed, motion, flashes, popups, sound, volume)
