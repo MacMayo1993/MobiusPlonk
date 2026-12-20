@@ -71,6 +71,27 @@ export function createMintHopper(
     root.add(mesh);
     return mesh;
   }
+  // Every brass bar is the unit cube placed and sized: one instanced draw for all of them (25 on
+  // the starter cabinet), built once the chutes are laid out. The coin stops change width; only
+  // their matrices are rewritten, and only when the width changes.
+  const brassBars: THREE.Object3D[] = [];
+  function brassBar(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    depth: number,
+    turn = 0,
+  ) {
+    const placed = new THREE.Object3D();
+    placed.position.set(x, y, z);
+    placed.scale.set(w, h, depth);
+    placed.rotation.z = turn;
+    placed.updateMatrix();
+    brassBars.push(placed);
+    return placed;
+  }
   // Smoked optical glass backing chamber + crisp cut-glass perimeter bevels.
   const backPane = bar(0, base + 0.49, 0.14, width + 0.06, 0.96, 0.06, glassBack);
   backPane.renderOrder = 9;
@@ -90,7 +111,7 @@ export function createMintHopper(
   );
   tint.renderOrder = backPane.renderOrder;
   tint.visible = false;
-  bar(0, base + 0.98, 0.22, width + 0.14, 0.036, 0.18, brass);
+  brassBar(0, base + 0.98, 0.22, width + 0.14, 0.036, 0.18);
   bar(0, base + 0.965, 0.32, width + 0.08, 0.016, 0.04, glassRim);
   bar(0, base + 0.02, 0.22, width + 0.08, 0.02, 0.08, glassRim);
 
@@ -128,8 +149,9 @@ export function createMintHopper(
 
   // Narrow brass stops hold each returning coin above the feed rail.
   const wellX = (i: number) => left + (i + 0.5) * pitch;
+  const stopBase = brassBars.length;
   const stops = Array.from({ length: MINT.maxSlots }, (_, i) =>
-    bar(wellX(i), waitingY - 0.15, coinZ, 0.24, 0.042, 0.12, brass),
+    brassBar(wellX(i), waitingY - 0.15, coinZ, 0.24, 0.042, 0.12),
   );
 
   // Soft golden underglow spotlight that tracks the currently selected drop mouth.
@@ -165,11 +187,15 @@ export function createMintHopper(
     tag.position.set(x, base - 0.075, 0.49);
     root.add(tag);
     mouths.push(number);
-    for (const side of [-1, 1]) {
-      const jaw = bar(x + side * 0.225, base + 0.035, 0.38, 0.045, 0.28, 0.18, brass);
-      jaw.rotation.z = -side * 0.52;
-    }
+    for (const side of [-1, 1])
+      brassBar(x + side * 0.225, base + 0.035, 0.38, 0.045, 0.28, 0.18, -side * 0.52);
   }
+  const brassMesh = new THREE.InstancedMesh(cube, brass, brassBars.length);
+  brassMesh.name = 'Hopper brass';
+  brassBars.forEach((placed, i) => brassMesh.setMatrixAt(i, placed.matrix));
+  // The stops' widths change after the bounds would be measured; the batch is one draw anyway.
+  brassMesh.frustumCulled = false;
+  root.add(brassMesh);
 
   const pockets = stops.map(() => {
     const holder = new THREE.Group();
@@ -292,7 +318,14 @@ export function createMintHopper(
       for (const [i, p] of pockets.entries()) {
         const tier = state.rack[i];
         const holding = tier != null && !airborne.has(i) && (state.readyAt[i] ?? 0) > now;
-        stops[i]!.scale.x = holding ? 0.3 : 0.05;
+        const stop = stops[i]!;
+        const stopWidth = holding ? 0.3 : 0.05;
+        if (stop.scale.x !== stopWidth) {
+          stop.scale.x = stopWidth;
+          stop.updateMatrix();
+          brassMesh.setMatrixAt(stopBase + i, stop.matrix);
+          brassMesh.instanceMatrix.needsUpdate = true;
+        }
         if (p.motion === 'feed') {
           p.elapsed += dt;
           const t = reduced ? 1 : Math.min(1, p.elapsed / FEED_SECONDS);
