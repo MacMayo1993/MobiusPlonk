@@ -155,7 +155,7 @@ export function showcaseSearch(
       next++;
       const own = drop.ledger.find((e) => abilityCue(part, e) && atSockets(e, sockets));
       if (own) {
-        found = slice(drop, own, true, at, sample);
+        found = sliceAround(drop, own, true, at, sample);
         done = true;
         return true;
       }
@@ -164,7 +164,7 @@ export function showcaseSearch(
         : drop.ledger.find(
             (e) => (e.kind === 'contact' || e.kind === 'bandBounce') && atSockets(e, sockets),
           );
-      if (plain) fallback = slice(drop, plain, false, at, sample);
+      if (plain) fallback = sliceAround(drop, plain, false, at, sample);
       if (next >= chosen.length) done = true;
       return done;
     },
@@ -173,13 +173,20 @@ export function showcaseSearch(
 }
 
 /**
- * Seconds of the example to play this frame, at playback speed 1. Playback fires every event up
- * to the playhead's whole tick, and a frame can carry it two ticks or more, so stop half a tick
- * past the slice's end: the slice's last events fire, and the one after it (a seam crossing,
- * which would start a band ride) never does.
+ * How far past the slice's last tick the playhead stops. Playback fires every event up to the
+ * playhead's whole tick, so anything under a tick lets the slice's last events fire and never the
+ * one after it (a seam crossing, which would start a band ride). It stays short of half a tick:
+ * from the midpoint on, the track sampler draws a seam crossing's cut on the far rail, and the
+ * chip would sit there, recoloured, with no crossing played (render/dropTracks.ts).
+ */
+export const SLICE_EDGE = 0.45;
+
+/**
+ * Seconds of the example to play this frame, at playback speed 1. A frame can carry the playhead
+ * two ticks or more, so it stops `SLICE_EDGE` past the slice's end.
  */
 export function slicePlayable(seconds: number, playhead: number, untilTick: number): number {
-  return Math.max(0, Math.min(seconds, (untilTick + 0.5 - playhead) / PHYSICS.tickHz));
+  return Math.max(0, Math.min(seconds, (untilTick + SLICE_EDGE - playhead) / PHYSICS.tickHz));
 }
 
 /** The whole search at once (tests and tools). */
@@ -194,7 +201,11 @@ export function findShowcaseExample(
   return search.result();
 }
 
-function slice(
+/**
+ * The stretch of `drop` round `cue`: a little before it, a little after, and clear of the band.
+ * A crossing on the cue's own tick stays in (a card can answer it); the playback rides it.
+ */
+export function sliceAround(
   drop: DropResult,
   cue: LedgerEvent,
   special: boolean,

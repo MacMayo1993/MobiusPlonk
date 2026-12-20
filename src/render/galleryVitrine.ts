@@ -42,6 +42,10 @@ export interface GalleryVitrine {
   ): void;
   /** Hit-test the visible gallery frames at the current board zoom. */
   relicAt(event: MouseEvent): RelicId | null;
+  /** The middle of the frame `relic` hangs in, in world space; null when it is not hung. */
+  framePosition(relic: RelicId): THREE.Vector3 | null;
+  /** Hold the eye on one card while the rest of the gallery steps back; null puts them back. */
+  feature(relic: RelicId | null): void;
   /**
    * Light up the frame of a card that answered during a drop. `read` is the way the gallery was
    * read (1 left to right for blue, −1 right to left for red): frames that answer the same event
@@ -390,6 +394,15 @@ export function createGalleryVitrine(
   }
 
   let lastKey: string | null = null;
+  /** The card a showcase holds the eye on; the rest of the gallery recedes. */
+  let featured: RelicId | null = null;
+  const showFeatured = (): void => {
+    for (const slot of slots) {
+      const on = featured !== null && slot.relic === featured;
+      slot.button.classList.toggle('is-featured', on);
+      slot.button.classList.toggle('is-receded', featured !== null && !on);
+    }
+  };
 
   // Rearranging -------------------------------------------------------------------------------
   let arrangeable = false;
@@ -802,6 +815,7 @@ export function createGalleryVitrine(
         slot.button.append(face);
       }
       showArranging();
+      showFeatured();
     },
     readout(id, text) {
       const button = slots.find((s) => s.relic === id)?.button;
@@ -849,6 +863,17 @@ export function createGalleryVitrine(
         }
       }
       return null;
+    },
+    framePosition(relic) {
+      const slot = slots.find((s) => s.relic === relic);
+      if (!slot || !slot.tag.visible) return null;
+      // The tag sits on the glass, over the frame's middle.
+      root.updateWorldMatrix(true, false);
+      return slot.tag.position.clone().applyMatrix4(root.matrixWorld);
+    },
+    feature(relic) {
+      featured = relic;
+      showFeatured();
     },
     clearPulses() {
       sweepAt = -Infinity;
