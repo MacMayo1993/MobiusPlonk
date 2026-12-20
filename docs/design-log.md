@@ -1,5 +1,18 @@
 # Design log
 
+## 2026-12-20 · A new card takes a bow (presentation only)
+
+Taking a card (buying it in the Shoppe, picking it from a pack, claiming a Savant) gets the same kind of showcase as placing a peg, skippable at any point:
+
+- The camera moves in on the card's frame in the gallery. A pool of light rings it, the other frames dim, and the card wakes with the sweep it lights with in a drop. The placard names it ("New card · Rare", "New Savant · Legendary"), what it does, and its picture.
+- On a Contract board the camera then pulls back out to the whole cabinet and an example drop plays: the player's pegs with this card alone in play, from a separate preview stream (`card-preview`). The card keeps what it reads from the run as the next level opens: the board memory, the last drop's path, its own setting, the chord and launch end. No other card, Savant, card stamp, special chip, boss, round rule or hazard plays, so what the example shows is the card's own doing. The pegs the card works on light gilt, its frame answers as it fires (with its live count, such as Brass Resonance's 6/6), and the placard prints what it did ("Example · +0.80 mult", "On a crossing · +0.35 mult", "Split off a twin"). Where the card both acts and pays, the paying moment is chosen.
+- Some cards need a setting to show at all; the placard says so: two chips in flight (Hot Potato, Trading Places and the other pair cards, Bookends), a gold-notch drop (Gold Notch Mitosis), a level's last drop (Twin Hopper), the next level's hazards (Turnabout, Grounding Strap, Safety Pin, Forbidden Fruit), or the player's whole gallery (Hinge, Ditto Mark, which answer their neighbours).
+- A card that changes how chips move (Moon Dust, Spring Rim, Heavy Coin, Lodestone, Kick Start, Twin Hopper) and has nothing to point at shows a plain stretch from launch ("Watch the PLONK move"). A card that works in the Workshop or on the meter (Extra Token, Steady Hand, Gilded Notch, Layaway, Pawn Shop) gets the placard alone, as does a card with no turn in twelve tries (on a typical early board: Looking Glass, Full House, Bookmark, Bad Press, All In, Violet Fusion, Grounding Strap without a Rift, and Ditto Mark when the card beside it does not pay).
+- A crossing card's example rides the band when the card answers the crossing, and waits for the ride to end.
+- Presses on the gallery's frames now skip a showcase, peg or card, instead of opening the card under it.
+- Outcomes are unchanged.
+- Fixed with it: a showcase example that ended just before a seam crossing drew the chip on the far rail in its other colour for the hold, with no crossing played. The playhead now stops 0.45 of a tick past the slice, short of the halfway point where a crossing's cut is drawn.
+
 ## 2026-12-20 · The showcase example is the peg among its neighbours (presentation only)
 
 - The placement showcase's example drop is one plain PLONK on the player's pegs as they stand in the Workshop: their ranks, stamps and facings, and nothing else. Gallery cards and Savants, card stamps, a loaded special chip, the next round's boss, rule and hazards, and the board's memory are left out. Before, it ran the run's whole kit, so Savants fired during an example meant to show the new peg.

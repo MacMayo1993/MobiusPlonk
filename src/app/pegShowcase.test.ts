@@ -128,11 +128,20 @@ describe('placement showcase example', () => {
     const run = step(placing(part), { type: 'place', pegId: 0 }).state;
     const example = findShowcaseExample(run, cab, part, [0])!;
     const crossing = example.drop.ledger.find(
-      (e) => e.kind === 'cross' && e.tick > example.untilTick,
+      (e): e is Extract<LedgerEvent, { kind: 'cross' }> =>
+        e.kind === 'cross' && e.tick > example.untilTick,
     );
     expect(crossing?.tick).toBe(example.untilTick + 1);
     const seen: LedgerEvent[] = [];
-    const player = createPlayback({ sync() {} }, cab);
+    let drawn: readonly { readonly face: 0 | 1 }[] = [];
+    const player = createPlayback(
+      {
+        sync(states) {
+          drawn = states;
+        },
+      },
+      cab,
+    );
     player.setSpeed(1);
     player.start(example.drop, {
       fromTick: example.fromTick,
@@ -146,6 +155,8 @@ describe('placement showcase example', () => {
     expect(player.tick()).toBeGreaterThanOrEqual(example.untilTick);
     expect(player.tick()).toBeLessThan(example.untilTick + 1);
     expect(seen.some((e) => e.kind === 'cross')).toBe(false);
+    // Still drawn on its own side of the seam, in its own colour: the crossing has not happened.
+    expect(drawn.map((chip) => chip.face)).toEqual([crossing!.face === 0 ? 1 : 0]);
     expect(seen.some((e) => e.tick === example.cue.tick && e.kind === example.cue.kind)).toBe(true);
     expect(seen.filter((e) => e.tick === example.untilTick).length).toBe(
       example.drop.ledger.filter((e) => e.tick === example.untilTick).length,

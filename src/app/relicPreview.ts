@@ -11,6 +11,8 @@ import {
   relicPurchaseBlock,
   step,
   type Cabinet,
+  type HazardId,
+  type PartId,
   type RelicId,
   type RunState,
 } from '../core/index.ts';
@@ -113,6 +115,36 @@ export function testLaunch(cab: Cabinet, run: RunState, at: number) {
   const view = sample(cab, state, pegs, at);
   return { current: view, fitted: { ...view, setup: state, dealCash: 0 }, pegs, aim: at };
 }
+/**
+ * The pegs a card works on before any drop: the ones its preview and its showcase light. Empty
+ * for a card that does not single out pegs.
+ */
+export function relicPegs(
+  id: RelicId,
+  cab: Cabinet,
+  pegs: readonly Peg[],
+  installed: ReadonlyMap<number, PartId>,
+  hazards: ReadonlyMap<number, HazardId>,
+  chord?: readonly [number, number],
+): number[] {
+  const out: number[] = [];
+  for (const p of pegs) {
+    const plain = !installed.has(p.id) && !hazards.has(p.id);
+    if (
+      (['polarityPolish', 'skippingStone'].includes(id) && plain) ||
+      (id === 'lodestone' && installed.has(p.id)) ||
+      (id === 'turnabout' && hazards.has(p.id)) ||
+      (id === 'groundingStrap' && hazards.get(p.id) === 'rift') ||
+      (id === 'wishbone' && p.row === Math.floor(cab.rows.length / 2)) ||
+      (['rowLedger', 'columnLedger'].includes(id) && !hazards.has(p.id))
+    )
+      out.push(p.id);
+  }
+  if (id === 'euclidsChord')
+    for (const peg of chordEndpoints(cab, pegs, chord) ?? []) out.push(peg.id);
+  return out;
+}
+
 function sample(cab: Cabinet, state: RunState, pegs: readonly Peg[], aim: number, id?: RelicId) {
   const plan = encounter(state, cab);
   const active = state.relics.filter((_, i) => !plan.covered.includes(i));
@@ -127,20 +159,8 @@ function sample(cab: Cabinet, state: RunState, pegs: readonly Peg[], aim: number
   const drop = result.drop!;
   const highlights = new Set<number>();
   if (id && active.includes(id)) {
-    for (const p of pegs) {
-      const plain = !installed.has(p.id) && !hazards.has(p.id);
-      if (
-        (['polarityPolish', 'skippingStone'].includes(id) && plain) ||
-        (id === 'lodestone' && installed.has(p.id)) ||
-        (id === 'turnabout' && hazards.has(p.id)) ||
-        (id === 'groundingStrap' && hazards.get(p.id) === 'rift') ||
-        (id === 'wishbone' && p.row === Math.floor(cab.rows.length / 2)) ||
-        (['rowLedger', 'columnLedger'].includes(id) && !hazards.has(p.id))
-      )
-        highlights.add(p.id);
-    }
-    if (id === 'euclidsChord')
-      for (const peg of chordEndpoints(cab, pegs, state.chord) ?? []) highlights.add(peg.id);
+    for (const peg of relicPegs(id, cab, pegs, installed, hazards, state.chord))
+      highlights.add(peg);
     for (const e of drop.ledger) {
       if ('credits' in e && 'pegId' in e && e.credits?.some((c) => c.relic === id))
         highlights.add(e.pegId);
