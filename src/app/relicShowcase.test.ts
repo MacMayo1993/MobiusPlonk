@@ -15,7 +15,8 @@ import {
   type RunState,
 } from '../core/index.ts';
 import { escherReturned, liveCards } from './liveCards.ts';
-import { SHOWCASE } from './pegShowcase.ts';
+import { createPlayback, type Playback } from '../render/playback.ts';
+import { SHOWCASE, slicePlayable, type ShowcaseExample } from './pegShowcase.ts';
 import {
   findRelicExample,
   nextDropState,
@@ -125,15 +126,124 @@ describe('new card showcase example', () => {
     expect(played.lit).toContain(id);
   });
 
-  it('reads every example exactly as the whole drop would', () => {
+  /**
+   * Play `example` as the card showcase does: reset and catch up the readouts, start at the slice,
+   * then 60 fps frames held to the slice's end. What the frames read, lit and heard on the way.
+   */
+  function playExample(id: RelicId, example: ShowcaseExample, player: Playback) {
+    const next = nextDropState(took(id));
+    const { drop, cue, fromTick, untilTick } = example;
+    const shown = new Map<RelicId, string>();
+    const lit: RelicId[] = [];
+    const cards = liveCards(
+      (relic, text) => shown.set(relic, text),
+      (relic) => lit.push(relic),
+      player.ledgerId,
+    );
+    cards.reset(next, relicStage(id).gallery ? next.relics : [id]);
+    cards.catchUp(drop.ledger, fromTick, cab.bins.length);
+    const litBefore = lit.length;
+    const seen: LedgerEvent[] = [];
+    let revealed = false;
+    let closed = false;
+    player.setSpeed(1);
+    player.start(drop, {
+      fromTick,
+      onEvent(e) {
+        if (closed) return;
+        seen.push(e);
+        cards.event(e, cab.bins.length, escherReturned(drop.ledger, e, player.displayedId));
+        if (
+          e.kind === cue.kind &&
+          e.tick === cue.tick &&
+          (example.special
+            ? relicCue(id, e)
+            : ('pegId' in e ? e.pegId : -1) === ('pegId' in cue ? cue.pegId : -1))
+        )
+          revealed = true;
+      },
+      onFinish() {},
+    });
+    let frames = 0;
+    while (player.isPlaying() && player.tick() < untilTick && frames++ < 600) {
+      player.update(slicePlayable(1 / 60, player.tick(), untilTick));
+      cards.tick(player.tick());
+    }
+    const tick = player.tick();
+    closed = true;
+    player.skip();
+    return { shown: new Map(shown), litBefore, lit, seen, revealed, tick };
+  }
+
+  it('plays every example to its end at 60 fps, its cue answered and its readouts whole', () => {
+    // One player for both rounds: the second plays with the shifted ids of a later drop.
+    const player = createPlayback({ sync() {} }, cab);
+    let played = 0;
     for (const id of RELIC_IDS) {
       const example = examples.get(id);
       if (!example) continue;
-      const whole = readouts(id, example.untilTick, false).shown;
-      const sliced = readouts(id, example.untilTick, true);
-      expect(sliced.shown, id).toEqual(whole);
-      expect(sliced.litBefore, id).toBe(0);
+      const { drop, cue, fromTick, untilTick } = example;
+      const first = playExample(id, example, player);
+      const again = playExample(id, example, player);
+      expect(player.displayedId(0)).toBeGreaterThan(0);
+      for (const run of [first, again]) {
+        expect(run.revealed, id).toBe(true);
+        expect(run.tick, id).toBeGreaterThanOrEqual(untilTick);
+        expect(run.tick, id).toBeLessThan(untilTick + 1);
+        expect(run.seen.length, id).toBe(
+          drop.ledger.filter((e) => e.tick >= fromTick && e.tick <= untilTick).length,
+        );
+        // A crossing only on the cue's own tick, where the card answers it.
+        expect(
+          run.seen.filter((e) => e.kind === 'cross' && e.tick !== cue.tick),
+          id,
+        ).toEqual([]);
+        expect(run.litBefore, id).toBe(0);
+        if (example.special) expect(run.lit, id).toContain(id);
+      }
+      expect(again.shown, id).toEqual(first.shown);
+      // The frames read as the whole drop would at that point.
+      const whole = new Map<RelicId, string>();
+      const cards = liveCards(
+        (relic, text) => whole.set(relic, text),
+        () => {},
+      );
+      const next = nextDropState(took(id));
+      cards.reset(next, relicStage(id).gallery ? next.relics : [id]);
+      for (const e of drop.ledger)
+        if (e.tick <= untilTick) cards.event(e, cab.bins.length, escherReturned(drop.ledger, e));
+      cards.tick(first.tick);
+      expect(first.shown, id).toEqual(whole);
+      played++;
     }
+    expect(played).toBeGreaterThanOrEqual(66);
+  });
+
+  it("numbers Hot Potato's holder by the drop's own chips on a level's later drops", () => {
+    const id: RelicId = 'hotPotato';
+    const { drop } = examples.get(id)!;
+    const holders = drop.ledger
+      .filter((e) => e.kind === 'relic' && e.relic === id && e.structural)
+      .map((e) => 'P' + (('discId' in e ? e.discId : -1) + 1));
+    expect(holders.length).toBeGreaterThan(0);
+    const player = createPlayback({ sync() {} }, cab);
+    const shown: string[] = [];
+    const cards = liveCards(
+      (relic, text) => {
+        if (relic === id && text.startsWith('P')) shown.push(text);
+      },
+      () => {},
+      player.ledgerId,
+    );
+    // Two drops in one level: the second's chips are drawn, and its events carry, shifted ids.
+    for (let i = 0; i < 2; i++) {
+      shown.length = 0;
+      cards.reset(nextDropState(took(id)), [id]);
+      player.start(drop, { onEvent: (e) => cards.event(e, cab.bins.length), onFinish() {} });
+      player.skip();
+      expect(shown, 'drop ' + i).toEqual(holders);
+    }
+    expect(player.displayedId(0)).toBeGreaterThan(0);
   });
 
   it('leaves the run untouched', () => {

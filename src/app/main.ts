@@ -795,9 +795,9 @@ function main(): void {
   let shown: RunState | null = null;
   let tally: DropTally | null = null;
   /** The parts on the board when the playing drop launched, for naming who scored. */
-  const liveGallery = liveCards(vitrine.readout, vitrine.pulse);
+  const liveGallery = liveCards(vitrine.readout, vitrine.pulse, playback.ledgerId);
   /** The gallery's lights and counts during a new card's example drop. */
-  const showcaseCards = liveCards(vitrine.readout, vitrine.pulse);
+  const showcaseCards = liveCards(vitrine.readout, vitrine.pulse, showcasePlayer.ledgerId);
   let watchKlein = false;
   const loopPegs = new Set<number>();
   const bankSources = new Map<number, number>();

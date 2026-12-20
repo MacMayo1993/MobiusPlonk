@@ -11,9 +11,14 @@ import {
   type RunState,
 } from '../core/index.ts';
 
+/**
+ * `ledgerId` maps the disc ids `event` is given (a level's later drops are drawn, and their events
+ * carry, shifted ids) back onto the drop's own, for a readout that names a chip.
+ */
 export function liveCards(
   set: (id: RelicId, value: string) => void,
   pulse: (id: RelicId, read?: 1 | -1, ink?: number) => void,
+  ledgerId: (id: number) => number = (id) => id,
 ) {
   const cooldown = new Map<RelicId, number>();
   const flash = new Map<RelicId, number>();
@@ -26,7 +31,10 @@ export function liveCards(
     goal = 4;
   const lit = new Set<number>();
   const marked = new Set<RelicId>();
-  /** Catching up on events before an excerpt: counters move, frames stay dark. */
+  /**
+   * Catching up on a drop's ledger before an excerpt: its events carry the ledger's own disc ids,
+   * counters move, frames stay dark.
+   */
   let quiet = false;
   const show = (id: RelicId, text: string) => {
     marked.add(id);
@@ -93,7 +101,8 @@ export function liveCards(
           show(e.relic, '×' + (1000 + e.landingBonus) / 1000);
         else if (isExhibit(e.relic) && !e.cardStamp) {
           const op = e.ops[0];
-          if (e.relic === 'hotPotato' && e.structural) show(e.relic, 'P' + (e.discId + 1));
+          if (e.relic === 'hotPotato' && e.structural)
+            show(e.relic, 'P' + ((quiet ? e.discId : ledgerId(e.discId)) + 1));
           if (e.relic === 'tradingPlaces' && e.note !== 'No bump')
             show(e.relic, e.note === 'Swapped' ? 'Swap' : 'Keep');
           else if (op?.kind === 'addChips' && op.chips > 0)

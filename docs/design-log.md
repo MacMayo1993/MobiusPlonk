@@ -4,6 +4,7 @@
 
 - A card's showcase example plays a slice of a drop, and playback skips the events before the slice. The gallery's live counts started from zero at the slice, so a count that earlier hits had already built read short: Brass Resonance's frame read 4/6 as its six-hit bonus fired, and Tally Stick's notches read 0 after six crossings. The counts now take in the drop's earlier events before the slice plays, without lighting a frame or playing their sounds, so each frame reads as it would at that point of the whole drop.
 - A Savant Escher twin coming home no longer charges Savant Galton's centre count in an example, as in a real drop.
+- Fixed with it, in play: Hot Potato's frame names the chip holding the token, and from a level's second drop on it named the wrong one (P9 or P10 for P1 or P2). A level's later drops draw their chips under shifted ids so their landed chips can rest together, and the frame printed the shifted id. It now prints the drop's own chip number.
 - Outcomes are unchanged.
 
 ## 2026-12-20 · A new card takes a bow (presentation only)
