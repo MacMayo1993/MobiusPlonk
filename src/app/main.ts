@@ -2,20 +2,13 @@ import { showPrizes, showPegStats, comparePegs } from '../ui/workshopIntel.ts';
 import { fittedLinks, forecastGuards } from './pegTrials.ts';
 import {
   exampleLine,
-  showcaseSearch,
   showcaseTimeline,
   slicePlayable,
   type ShowcaseExample,
   type ShowcaseHost,
   type ShowcaseTimeline,
 } from './pegShowcase.ts';
-import {
-  nextDropState,
-  relicCue,
-  relicLine,
-  relicShowcaseSearch,
-  relicStage,
-} from './relicShowcase.ts';
+import { nextDropState, relicCue, relicLine, relicStage } from './relicShowcase.ts';
 import { mountExhibitGlass } from '../ui/exhibitGlass.ts';
 import { activeChoices, traceOptions, isExhibit, holdUnavailable } from '../core/index.ts';
 import { offerName } from '../ui/exhibitControls.ts';
@@ -286,6 +279,7 @@ import {
 } from './models.ts';
 import { DROP_SPEEDS, loadSettings, saveSettings, type Settings } from './settings.ts';
 import { escherReturned, liveCards } from './liveCards.ts';
+import { offThreadSearch } from './offThreadSearch.ts';
 import { cardActivity } from './cardActivity.ts';
 import { galleryGuide, launchPreview } from './cardGuide.ts';
 import { pegGuide } from './pegGuide.ts';
@@ -2626,7 +2620,9 @@ function main(): void {
     const zoom = Math.min(SHOWCASE_ZOOM, Math.max(1.15, frame.worldWidth / (2.8 * reach)));
     const run = mode === 'game' ? shown : null;
     const search =
-      run && run.phase === 'workshop' ? showcaseSearch(run, cabinet, part, sockets) : null;
+      run && run.phase === 'workshop'
+        ? offThreadSearch({ kind: 'part', run, cab: cabinet, part, sockets })
+        : null;
     const rarity = itemRarity('part', part);
     let played: ShowcaseExample | null = null;
     let closed = false;
@@ -2761,7 +2757,7 @@ function main(): void {
     const rarity = itemRarity('relic', id);
     const next = nextDropState(run);
     const staged = relicStage(id, next.relicRanks?.[id] ?? 0);
-    const search = relicShowcaseSearch(next, cabinet, id);
+    const search = offThreadSearch({ kind: 'card', next, cab: cabinet, id });
     const zoom = Math.min(SHOWCASE_ZOOM, Math.max(1.15, frame.worldWidth / (2.8 * CARD_REACH)));
     let played: ShowcaseExample | null = null;
     let closed = false;
