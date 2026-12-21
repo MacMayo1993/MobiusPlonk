@@ -169,6 +169,8 @@ import {
 import { nearestByX, nearestPeg, screenDistance } from '../render/picking.ts';
 import { createPlayback, type LivePlayback } from '../render/playback.ts';
 import type { Prefs } from '../render/prefs.ts';
+import { createReplayView, type Recording } from '../render/replayView.ts';
+import type { DisplayTrack } from '../render/dropTracks.ts';
 import { createStage } from '../render/stage.ts';
 import { critLabel, mountAimBar } from '../ui/aimBar.ts';
 import { mountAnnouncer } from '../ui/announce.ts';
@@ -736,6 +738,10 @@ function main(): void {
   const popups = createPopups(prefs);
   const motes = createMotes(prefs);
   const histories = new Map<number, Journey>();
+  // The receipt can outlive the stage. Release a recording when its last
+  // journey leaves both the landed chips and the receipt.
+  const recordings = new WeakMap<Journey, Recording>();
+  let replayView: ReturnType<typeof createReplayView> | undefined;
   let print: PrintRecord | null = null;
   const playback = createPlayback(discs, cabinet, band.isRiding);
   /** Plays a newly placed part's example drop while the Workshop's board is otherwise idle. */
@@ -2138,6 +2144,7 @@ function main(): void {
       sound.cue(zone === 'crit' ? 'crit' : 'nega');
     }
     const token = generation;
+    let tracks: readonly DisplayTrack[] = [];
     playback.start(
       source,
       {
@@ -2150,6 +2157,9 @@ function main(): void {
         onPending: (row, bin) => view.holdBin(row, bin),
         onSettle: () => view.releaseBins(),
         onRebound: (touch) => view.markRail(touch.side, touch.y, touch.face),
+        onRecord: (finished) => {
+          tracks = finished;
+        },
         onFinish: (done) => {
           view.clearRailMarks();
           view.releaseBins();
@@ -2178,6 +2188,7 @@ function main(): void {
             : `+${seals} seals`;
           void finishDrop(
             done,
+            tracks,
             before,
             at,
             result.state,
@@ -2214,6 +2225,29 @@ function main(): void {
       )
       .map((id) => ({ name: RELICS[id].name, use: () => openVitrineCard(id, event) }));
   }
+  function showHistory(list: readonly Journey[], selected: Journey) {
+    openHistory(
+      modals,
+      cabinet,
+      list,
+      selected,
+      (host) => {
+        replayView ??= createReplayView(stage, cabinet, frame, prefs);
+        const viewer = replayView(host);
+        return {
+          close: viewer.close,
+          select(j) {
+            const cuts = new Set<number>();
+            j.route.forEach((p, i) => {
+              if (p[3]) cuts.add(j.routeTicks[i]!);
+            });
+            return viewer.select(recordings.get(j)!, j.score.discId, cuts);
+          },
+        };
+      },
+      replayActions,
+    );
+  }
   function inspectLanded(event: MouseEvent) {
     if (!histories.size) return false;
     const id = nearestPeg(
@@ -2228,7 +2262,7 @@ function main(): void {
     );
     if (id !== null) {
       boardPress = null;
-      openHistory(modals, cabinet, [...histories.values()], histories.get(id)!, replayActions);
+      showHistory([...histories.values()], histories.get(id)!);
       return true;
     }
     return false;
@@ -2254,8 +2288,7 @@ function main(): void {
         focus && {
           number: focus.journey.score.discId + 1,
           points: focus.journey.score.points,
-          play: () =>
-            openHistory(modals, cabinet, [...histories.values()], focus.journey, replayActions),
+          play: () => showHistory([...histories.values()], focus.journey),
         },
       );
       // The camera tracks #board. Give it the remaining grid cell beside the results
@@ -2297,6 +2330,7 @@ function main(): void {
 
   async function finishDrop(
     drop: DropResult,
+    tracks: readonly DisplayTrack[],
     before: RunState,
     at: number,
     after: RunState,
@@ -2320,7 +2354,11 @@ function main(): void {
     for (const id of temporaryBadges) view.setPegMemory(id, 0);
     lastDrop = drop;
     const journeys = traceJourneys(drop, before.stats.drops + 1, !!nega, before.stamps);
-    for (const [id, j] of journeys) histories.set(playback.displayedId(id), j);
+    const recording = { before, tracks };
+    for (const [id, j] of journeys) {
+      histories.set(playback.displayedId(id), j);
+      recordings.set(j, recording);
+    }
     const record = strongestPrint(before, journeys, print, !!nega);
     if (record && record !== print) {
       print = record;
@@ -2364,7 +2402,7 @@ function main(): void {
           discScores: drop.discScores,
           onHistory: (id) => {
             const j = journeys.get(id);
-            if (j) openHistory(modals, cabinet, landedThisStage, j, replayActions);
+            if (j) showHistory(landedThisStage, j);
           },
           chips: receipt.chips,
           mult: formatMilli(receipt.multMilli, receipt.multMilli % 10 ? 3 : 2),

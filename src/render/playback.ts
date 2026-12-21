@@ -15,6 +15,7 @@ import {
   prepareTracks,
   sampleLanding,
   sampleTracks,
+  type DisplayTrack,
   type LeadIn,
   type SettlingChip,
 } from './dropTracks.ts';
@@ -75,6 +76,8 @@ export interface PlaybackHandlers {
   /** The live drop settled: every pending landing is final, and banks now. */
   onSettle?(): void;
   onRebound?(touch: RailTouch): void;
+  /** The exact display tracks, including pocket bounces, before the player releases them. */
+  onRecord?(tracks: readonly DisplayTrack[]): void;
   onFinish(result: DropResult): void;
 }
 
@@ -214,6 +217,7 @@ export function createPlayback(
         resting.push({ landing, age: snap ? Infinity : Math.max(0, playhead - landing.tick) });
       }
     }
+    handlers?.onRecord?.(tracks);
     tracks = [];
     rebounds = [];
     draw(Infinity);

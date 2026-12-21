@@ -1,3 +1,4 @@
+import { PHYSICS } from '../core/index.ts';
 import type { Journey, PathPoint } from '../app/plonkHistory.ts';
 
 interface Stroke {
@@ -98,27 +99,36 @@ export function plonkTrail(route: readonly PathPoint[]) {
   return { strokes, offsets, length: offsets.at(-1) ?? 0 };
 }
 
-/** Play at a steady pace along the visible line, with a bounded recap for long drops.
- * Keep event lookup independent of frame rate and allow seeking in both directions. */
-export function journeyTimeline(journey: Journey) {
-  const { strokes, offsets, length } = plonkTrail(journey.route);
-  const duration = Math.round(Math.max(1800, Math.min(14000, length * 4)));
-  const time = (i: number) => (length ? (offsets[i]! / length) * duration : 0);
-  const stopTimes = journey.stops.map(({ point }) => time(point));
-  const times = strokes.map(({ first, last }) => ({
-    from: time(first),
-    to: time(last),
-  }));
+/** The physical recording is the clock. Map each sample time onto the softened
+ * guide, so a stall stays still and a crossing never draws across the board. */
+export function journeyTimeline(journey: Journey, settledTick = 0) {
+  const { strokes, offsets } = plonkTrail(journey.route);
+  const ticks = journey.routeTicks;
+  const start = ticks[0]!;
+  const msAt = (tick: number) => ((tick - start) * 1000) / PHYSICS.tickHz;
+  const stopTimes = journey.stops.map(({ tick }) => msAt(tick));
+  const duration = Math.max(msAt(settledTick), stopTimes.at(-1)!);
+  stopTimes[stopTimes.length - 1] = duration;
+  const times = ticks.map(msAt);
   let stroke = 0,
-    stop = 0;
+    stop = 0,
+    sample = 0;
   function at(ms: number) {
-    while (stroke > 0 && times[stroke]!.from > ms) stroke--;
-    while (stroke + 1 < times.length && times[stroke + 1]!.from <= ms) stroke++;
+    while (sample > 0 && times[sample]! > ms) sample--;
+    while (sample + 1 < times.length && times[sample + 1]! <= ms) sample++;
+    while (stroke > 0 && strokes[stroke]!.first > sample) stroke--;
+    while (stroke + 1 < strokes.length && strokes[stroke + 1]!.first <= sample) stroke++;
     while (stop > 0 && stopTimes[stop]! > ms) stop--;
     while (stop + 1 < stopTimes.length && stopTimes[stop + 1]! <= ms) stop++;
-    const { from, to } = times[stroke]!;
-    const fraction = ms >= to ? 1 : (ms - from) / (to - from);
+    const { first, last } = strokes[stroke]!;
+    const span = offsets[last]! - offsets[first]!;
+    const next = Math.min(sample + 1, last);
+    const mix = next === sample ? 0 : (ms - times[sample]!) / (times[next]! - times[sample]!);
+    const distance = offsets[sample]! + mix * (offsets[next]! - offsets[sample]!);
+    const fraction = span ? (distance - offsets[first]!) / span : Number(sample === last);
     return { stroke, stop, fraction };
   }
-  return { strokes, duration, stopTimes, at };
+  // Exact event seeks must stay on their tick even if the ms conversion rounds down.
+  const tickAt = (ms: number) => start + Math.round(ms * PHYSICS.tickHz * 1e6) / 1e9;
+  return { strokes, duration, stopTimes, at, tickAt };
 }

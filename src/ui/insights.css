@@ -117,14 +117,164 @@
   padding: 4px;
   min-height: 44px;
 }
+/* A cabinet window on the left leaf, its personal ledger on the right. */
+.modal-scrim.replay-dialog {
+  padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+    max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  background: radial-gradient(ellipse at 50% 30%, #353334, #131316 78%);
+  backdrop-filter: none;
+}
+.replay-dialog > .modal {
+  width: min(100%, 1020px);
+  height: min(100%, 756px);
+  max-height: 100%;
+}
+.replay-dialog .modal .modal-head {
+  padding: 12px 14px 6px;
+  row-gap: 0;
+}
+.replay-dialog .book-headpiece {
+  display: none;
+}
+.replay-dialog .modal .modal-close {
+  width: 44px;
+  height: 44px;
+  justify-self: end;
+}
 .modal-scrim .modal .journey {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 5px;
-  padding: 6px 12px 12px;
+  grid-template-columns: minmax(0, 1.55fr) minmax(276px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  padding: 12px 18px 18px;
   text-shadow: none;
 }
-.journey .route-figure svg {
-  max-height: min(43dvh, max(20dvh, calc(100dvh - 390px)));
+.route-panel,
+.route-player {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.route-identity {
+  font: 600 21px/1.3 var(--display);
+}
+.route-figure {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  isolation: isolate;
+  overflow: hidden;
+  background: #26242b;
+  box-shadow:
+    0 0 0 1px #362c22,
+    0 0 0 3px #bd9e64,
+    0 0 0 4px #5a4c35;
+  margin: 4px;
+  container-type: size;
+}
+.route-viewport,
+.route-viewport canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* On narrow screens, leave both outer catchers clear in the overview. */
+@container (aspect-ratio < 1.55) {
+  .route-figure.is-wide .route-viewport {
+    height: calc(100% - 58px);
+  }
+}
+.route-guide {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  width: min(23cqw, 29cqh, 108px);
+  padding-block: 3px;
+  border: 1px solid #5c4325;
+  background: #fff1d6f0;
+  box-shadow:
+    0 0 0 2px #cba96e,
+    0 2px 8px #18131099;
+  pointer-events: none;
+}
+/* The SVG reveals individual marks with visibility. Hide the entire layer
+   while keeping its paths measurable when a paused player changes views. */
+.route-figure.is-wide .route-guide {
+  opacity: 0;
+}
+.route-guide svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.route-guide .route-ink {
+  stroke-width: 8;
+  opacity: 0.92;
+}
+.route-scope,
+.route-live {
+  position: absolute;
+  bottom: 8px;
+  color: #f9e7b3;
+  background: #161b23e8;
+  border: 1px solid #cbae76;
+  border-radius: 3px;
+  padding: 6px 10px;
+  font: 600 16px/1 var(--display);
+}
+.route-scope {
+  left: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.route-scope:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.route-live {
+  right: 8px;
+  bottom: 15px;
+  font: 500 14px/1.2 var(--mono);
+}
+.journey .route-controls {
+  grid-template-columns: 5rem minmax(0, 1fr) 3.5rem;
+}
+@media (max-width: 729px) and (min-height: 521px),
+  (orientation: portrait) and (max-width: 859px),
+  (max-width: 559px) {
+  .replay-dialog > .modal {
+    height: 100%;
+    max-width: 580px;
+  }
+  .modal-scrim .modal .journey {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(211px, 1.64fr) minmax(169px, 1fr);
+    gap: 6px;
+    padding: 8px 14px 14px;
+  }
+  .route-player,
+  .route-panel {
+    gap: 4px;
+  }
+  .route-identity {
+    font-size: 17px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .replay-dialog .modal .modal-head {
+    padding-block: 7px 2px;
+  }
+  .modal-scrim .modal .journey {
+    padding: 6px 14px 14px;
+    gap: 10px;
+  }
+  .journey .route-controls {
+    grid-template-columns: 4rem minmax(0, 1fr) 3rem;
+  }
 }
 .route-summary {
   display: flex;
@@ -149,7 +299,8 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  height: 144px;
+  flex: 1;
+  min-height: 50px;
   font-variant-numeric: tabular-nums;
 }
 .journey .route-event {
@@ -215,14 +366,10 @@
   background: #ffe1cc;
   box-shadow: inset 3px 0 #a03520;
 }
-.route-figure svg,
 .print-art svg {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 46dvh;
-}
-.print-art svg {
   max-height: 58dvh;
 }
 .route-controls,
@@ -283,16 +430,6 @@
   font-variant-numeric: lining-nums;
   overflow-wrap: anywhere;
 }
-@media (max-height: 710px) {
-  .route-history {
-    height: 96px;
-  }
-}
-@media (max-height: 530px) and (orientation: portrait) {
-  .route-figure svg {
-    max-height: 40dvh;
-  }
-}
 .run-print {
   max-width: 100%;
   padding: 0;
@@ -310,12 +447,6 @@
   width: auto;
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .modal-small .modal:has(.journey) {
-    width: min(100%, 640px);
-  }
-  .route-figure svg {
-    max-height: min(62dvh, calc(100dvh - 130px));
-  }
   #app .setup-dock {
     grid-template-columns: minmax(260px, 1fr) 24% 24%;
     padding: 3px 4px;
@@ -333,16 +464,6 @@
   .print-sheet {
     grid-template-columns: 1fr 1fr;
   }
-  .modal-scrim .modal .journey {
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-  }
-  .journey .route-figure svg {
-    max-height: min(62dvh, calc(100dvh - 130px));
-  }
-  .journey .route-figure {
-    align-self: center;
-  }
-  .route-figure,
   .print-art {
     grid-row: 1/6;
     grid-column: 1;

@@ -22,6 +22,8 @@ import {
 export type PathPoint = [x: number, y: number, ink: number, cut: number];
 export type PersonalScore = DropResult['discScores'][number];
 export interface Stop {
+  /** Absolute ledger tick, including adjustments after this chip landed. */
+  tick: number;
   event?: number;
   label: string;
   point: number;
@@ -40,6 +42,8 @@ export interface Stop {
 }
 export interface Journey {
   route: PathPoint[];
+  /** Absolute sample times for the small route guide, never written to a print. */
+  routeTicks: number[];
   stops: Stop[];
   score: PersonalScore;
   number: number;
@@ -127,7 +131,7 @@ function sourceName(e: Extract<LedgerEvent, { after: unknown }>): string {
   }
 }
 
-/** Keep the turns, not a second copy of the live simulation. A rail or wormhole move
+/** Keep the guide and its timing separate from the full-resolution flight. A rail or wormhole move
  * starts a new stroke. Global bonuses never enter the personal account. */
 export function traceJourneys(
   drop: DropResult,
@@ -149,7 +153,16 @@ export function traceJourneys(
       number,
       score,
       route,
-      stops: [{ label: 'Launch', point: 0, ...DISC_START, points: settle(DISC_START).raw }],
+      routeTicks: [],
+      stops: [
+        {
+          tick: t.startTick,
+          label: 'Launch',
+          point: 0,
+          ...DISC_START,
+          points: settle(DISC_START).raw,
+        },
+      ],
     });
   }
   // Index events in a single ledger pass even when a drop spawned dozens of chips.
@@ -163,6 +176,7 @@ export function traceJourneys(
     if (e.kind === 'guard') {
       const prior = j.stops.at(-1)!;
       j.stops.push({
+        tick: e.tick,
         label: PARTS[e.part].name + ' → ' + HAZARDS[e.hazard].name,
         point: i,
         peg: e.hazardId,
@@ -182,6 +196,7 @@ export function traceJourneys(
       }
       const prior = j.stops.at(-1)!;
       j.stops.push({
+        tick: e.tick,
         label:
           e.kind === 'bandBounce' ? 'Slingshot' : e.kind === 'gateFlip' ? 'Gate flip' : 'Wormhole',
         point: i,
@@ -205,6 +220,7 @@ export function traceJourneys(
     const op = e.ops.length === 1 ? e.ops[0] : undefined;
     const stamp = broke ? 'minimalist' : e.kind === 'contact' ? e.stamp : undefined;
     j.stops.push({
+      tick: e.tick,
       label:
         (e.synergy ? PAIR_RULES[e.synergy].name + ' · ' : '') +
         sourceName(e) +
@@ -233,8 +249,9 @@ export function traceJourneys(
     });
   }
   for (const [id, j] of byId) {
-    j.route = sampleRoute(tracks.get(id)!, negative, j.stops, warps.get(id));
+    j.route = sampleRoute(tracks.get(id)!, negative, j.stops, warps.get(id), j.routeTicks);
     j.stops.push({
+      tick: Math.max(j.stops.at(-1)!.tick, j.routeTicks.at(-1)!),
       label: 'Final score',
       point: j.route.length - 1,
       points: j.score.points,
@@ -250,6 +267,7 @@ function sampleRoute(
   negative: boolean,
   stops: Stop[] = [],
   warps?: ReadonlySet<number>,
+  ticks?: number[],
 ) {
   // Map the event ticks onto the sampled route, including extra samples at each
   // face change. Preserve exact impact locations between regular samples.
@@ -275,8 +293,12 @@ function sampleRoute(
       const px = Math.round(t.xs[i - 1]!),
         py = Math.round(t.ys[i - 1]!);
       const last = points.at(-1)!;
-      if (px !== last[0] || py !== last[1]) points.push([px, py, last[2], 0]);
+      if (px !== last[0] || py !== last[1] || (ticks && ticks.at(-1) !== t.startTick + i - 1)) {
+        points.push([px, py, last[2], 0]);
+        ticks?.push(t.startTick + i - 1);
+      }
     }
+    ticks?.push(t.startTick + i);
     points.push([Math.round(x), Math.round(y), ink, Number(cut)]);
     while (k < stops.length && stops[k]!.point <= i) stops[k++]!.point = points.length - 1;
   }
