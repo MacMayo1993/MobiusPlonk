@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { PHYSICS, STARTER_CABINET as cabinet, simulateDrop } from '../core/index.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { Vector3 } from 'three';
+import {
+  PHYSICS,
+  STARTER_CABINET as cabinet,
+  buildPegs,
+  chuteX,
+  simulateDrop,
+} from '../core/index.ts';
+import { createReplayLights } from '../render/replayLights.ts';
 import { traceJourneys, type Stop } from './plonkHistory.ts';
 import { prepareTracks, sampleTracks } from '../render/dropTracks.ts';
 import { replayLightClock, replayOrigin } from '../render/replayMotion.ts';
@@ -34,7 +42,157 @@ const stops: Stop[] = [
   { tick: 175, point: 31, label: 'Final score', chips: 1185, multMilli: 12900, points: 15286 },
 ];
 
+function lightRig() {
+  const flashPeg = vi.fn(),
+    glowFilament = vi.fn(),
+    motifEvent = vi.fn();
+  const lights = createReplayLights(
+    cabinet,
+    {
+      pegPosition: (id) => new Vector3(id, 0, 0),
+      flashPeg,
+      glowFilament,
+      motifEvent,
+      flashBin: vi.fn(),
+      update: vi.fn(),
+      clearPegEffects() {
+        flashPeg.mockClear();
+        glowFilament.mockClear();
+        motifEvent.mockClear();
+      },
+    },
+    { reducedMotion: false, flashes: true, popups: true },
+    0.1,
+  );
+  return { lights, flashPeg, glowFilament, motifEvent };
+}
+
 describe('recorded replay impacts', () => {
+  it('keeps the Knot and Chirico amounts inspectable and gives the combined hit its slow motion', () => {
+    const before = { ...stops[0]!, chips: 497, multMilli: 49491, points: 24597 };
+    const knot: Stop = {
+      ...gate,
+      label: 'Möbius Knot + Column Ledger',
+      part: 'mobiusKnot',
+      peg: 15,
+      chips: 503,
+      multMilli: 96663,
+      points: 48621,
+    };
+    const mirror: Stop = {
+      tick: knot.tick,
+      point: knot.point,
+      label: 'G. de Chirico',
+      mirrorSource: 15,
+      chips: 503,
+      multMilli: 97063,
+      points: 48823,
+    };
+    const impacts = replayImpacts([
+      before,
+      knot,
+      mirror,
+      { ...mirror, tick: 156, label: 'Final score' },
+    ]);
+    expect(impacts.specials).toEqual([1]);
+    expect(impacts.strikes[1]?.points).toBe(24024);
+    expect(impacts.strikes[2]?.points).toBe(202);
+    expect(impacts.rewards[2]).toMatchObject({
+      index: 1,
+      points: 24226,
+      mirrorPoints: 202,
+      mult: 47572,
+      chips: 6,
+      stop: { peg: 15, points: 48823, label: knot.label },
+    });
+    expect(highlightPace(impacts, [0, 200, 200, 300])(200, 410)).toBeLessThan(300);
+    expect(
+      replayImpacts([before, knot, { ...mirror, tick: 125 }, stops[5]!]).rewards[2]?.index,
+    ).toBe(2);
+  });
+
+  it('re-lights both real red PLONK contacts and the correct reflections after Replay and seeks', () => {
+    const drop = simulateDrop({
+      cabinet,
+      seed: 14,
+      x: 163,
+      crit: true,
+      relics: ['savantChirico', 'columnLedger'],
+      placements: new Map([
+        [15, 'mobiusKnot'],
+        [14, 'ouroboros'],
+        [22, 'mint'],
+        [11, 'furnace'],
+        [24, 'mint'],
+        [3, 'inverterGate'],
+        [42, 'mint'],
+      ]),
+    });
+    const journey = traceJourneys(drop, 22).get(1)!;
+    const track = drop.tracks.find((t) => t.discId === 1)!;
+    const pegs = buildPegs(cabinet);
+    const { strikes } = replayImpacts(journey.stops);
+    const i = journey.stops.findIndex((s) => s.part === 'mobiusKnot');
+    const knot = journey.stops[i]!;
+    const next = journey.stops[i + 2]!;
+    expect(knot.peg).toBe(15);
+    expect(next.part).toBe('ouroboros');
+    expect(strikes[i + 1]?.stop.mirrorSource).toBe(15);
+    expect(strikes[i + 3]?.stop.mirrorSource).toBe(14);
+    const { lights, flashPeg, glowFilament, motifEvent } = lightRig();
+    const clock = lights.start(track, strikes, undefined, false);
+    const idle = lights.savants.root.children.length;
+    for (let pass = 0; pass < 2; pass++) {
+      clock(track.startTick, 0);
+      expect(flashPeg).not.toHaveBeenCalled();
+      expect(lights.savants.root.children.length).toBe(idle);
+      clock(strikes[1]!.stop.tick, 2);
+      expect(glowFilament.mock.calls[0]?.[2]).toBe(0.55);
+      expect(flashPeg.mock.calls[0]?.[4]).toBe('mult');
+      clock(knot.tick, i + 1);
+      const peg = pegs[15]!;
+      const sample = knot.tick - track.startTick - 1;
+      expect(motifEvent).toHaveBeenCalledWith(knot.effect);
+      expect(flashPeg.mock.calls.at(-2)?.[3]).toEqual({
+        x: track.xs[sample]! - peg.x,
+        y: track.ys[sample]! - peg.y,
+      });
+      expect(glowFilament.mock.calls.at(-2)).toEqual([15, expect.any(Number), 1]);
+      expect(glowFilament.mock.calls.at(-1)).toEqual([17, 0xe8b468, 0.75]);
+      const count = lights.savants.root.children.length;
+      clock(knot.tick, i + 1);
+      expect(lights.savants.root.children.length).toBe(count);
+      clock(next.tick, i + 3);
+      expect(flashPeg.mock.calls.slice(-4).map(([id]) => id)).toEqual([15, 17, 14, 18]);
+      clock(knot.tick, i);
+      expect(flashPeg.mock.calls.at(-1)?.[0]).toBe(15);
+      expect(lights.savants.root.children.length).toBe(count - 1);
+      clock(journey.stops.at(-1)!.tick, journey.stops.length - 1);
+    }
+  });
+
+  it('lights every socket on the recorded Euclid proof, even without a contact on that row', () => {
+    const drop = simulateDrop({
+      cabinet,
+      placements: new Map(),
+      x: chuteX(cabinet, 2),
+      seed: 4,
+      relics: ['savantEuclid'],
+    });
+    const journey = traceJourneys(drop, 1).get(0)!;
+    const event = drop.ledger.find((e) => e.kind === 'relic' && e.proofPegs?.length);
+    if (event?.kind !== 'relic' || !event.proofPegs) throw Error('Missing proof');
+    const { strikes } = replayImpacts(journey.stops);
+    const index = strikes.findIndex((hit) => hit?.stop.effect === event);
+    expect(index).toBeGreaterThan(0);
+    const { lights, glowFilament } = lightRig();
+    const clock = lights.start(drop.tracks[0]!, strikes, undefined, true);
+    clock(event.tick, index);
+    expect(glowFilament.mock.calls.slice(-event.proofPegs.length).map(([id]) => id)).toEqual(
+      event.proofPegs,
+    );
+  });
+
   it('keeps the Inverter Gate reward lit across a same-tick flip and counts a slot only once', () => {
     const { rewards, strikes, best } = replayImpacts(stops);
     expect(rewards[0]).toBeUndefined();

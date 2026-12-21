@@ -30,7 +30,10 @@ export interface Stop {
   point: number;
   peg?: number;
   pulseSource?: number;
-  rim?: { readonly x: number; readonly y: number };
+  /** Secondary lights are recorded separately from physical contacts. */
+  mirrorSource?: number;
+  /** Reference only the ledger entries used by the cabinet lights, never the entire drop. */
+  effect?: LedgerEvent;
   bin?: { row: 'top' | 'bottom'; index: number };
   part?: PartId;
   stamp?: Exclude<StampId, 'nonEuclidean'>;
@@ -248,6 +251,7 @@ export function traceJourneys(
           e.kind === 'bandBounce' ? 'Slingshot' : e.kind === 'gateFlip' ? 'Gate flip' : 'Wormhole',
         point: i,
         peg: e.kind === 'warp' ? e.toPegId : e.pegId,
+        ...(e.kind === 'bandBounce' && { effect: e }),
         chips: prior.chips,
         multMilli: prior.multMilli,
         points: prior.points,
@@ -264,8 +268,15 @@ export function traceJourneys(
       !e.cash
     )
       continue;
+    const peg = 'pegId' in e ? e.pegId : e.kind === 'relic' ? (e.targetPeg ?? e.webPeg) : undefined;
     const op = e.ops.length === 1 ? e.ops[0] : undefined;
     const stamp = broke ? 'minimalist' : e.kind === 'contact' ? e.stamp : undefined;
+    // Pulses, flips and other PLONKs can intervene before the gallery answers.
+    // Only a real contact on this PLONK at this tick can have made the reflection.
+    const mirrorSource =
+      e.kind === 'relic' && e.relic === 'savantChirico'
+        ? j.stops.findLast((s) => s.tick === e.tick && s.event !== undefined)?.peg
+        : undefined;
     j.stops.push({
       tick: e.tick,
       label:
@@ -276,14 +287,15 @@ export function traceJourneys(
         (e.repeatReduced ? ' · Half bonus' : ''),
       ...(e.kind === 'contact' && !e.passed && { event }),
       ...(e.kind === 'pulse' && { pulseSource: e.sourcePegId }),
-      ...(e.kind === 'contact' && e.rim && { rim: e.rim }),
+      ...(mirrorSource !== undefined && { mirrorSource }),
+      ...((e.kind === 'contact' ||
+        e.kind === 'stamp' ||
+        e.kind === 'pulse' ||
+        (e.kind === 'transfer' && e.synergy) ||
+        (e.kind === 'relic' && e.proofPegs?.length)) && { effect: e }),
       ...(e.kind === 'bin' && { bin: { row: e.row, index: e.bin } }),
       point: i,
-      ...('pegId' in e
-        ? { peg: e.pegId }
-        : e.kind === 'relic' && e.targetPeg !== undefined
-          ? { peg: e.targetPeg }
-          : {}),
+      ...(peg !== undefined && { peg }),
       ...((e.kind === 'contact' || e.kind === 'pulse' || e.kind === 'transfer') &&
         e.part && { part: e.part }),
       ...(stamp && stamp !== 'nonEuclidean' && { stamp }),

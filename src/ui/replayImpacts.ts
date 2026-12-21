@@ -10,6 +10,7 @@ export interface ReplayImpact {
   readonly sources: readonly number[];
   readonly special: boolean;
   readonly pulses?: number;
+  readonly mirrorPoints?: number;
 }
 
 /** Each strike lights its own socket. The caption can group simultaneous pulses,
@@ -37,7 +38,15 @@ export function replayImpacts(stops: readonly Stop[]) {
     else if (mult) tone = stop.factorMilli ? 'factor' : 'mult';
     else if (chips || points) tone = 'chips';
     const peg = stop.peg !== undefined;
-    const special = peg && !!(stop.part || stop.hazard || stop.stamp || saved);
+    const special =
+      peg &&
+      !!(
+        stop.part ||
+        stop.hazard ||
+        stop.stamp ||
+        (stop.effect?.kind === 'contact' && stop.effect.novaBursts) ||
+        saved
+      );
     const impact: ReplayImpact = { index: i, stop, points, chips, mult, tone, sources, special };
     const paid = tone !== 'tap';
     // A gate flip can have its own row without firing the same peg twice.
@@ -47,18 +56,27 @@ export function replayImpacts(stops: readonly Stop[]) {
       !special &&
       !paid &&
       stop.event === undefined;
-    if (stop.bin || (peg && !duplicate)) strikes[i] = impact;
-    if (special) specials.push(i);
     if (
-      stop.pulseSource !== undefined &&
+      stop.bin ||
+      (peg && !duplicate) ||
+      stop.mirrorSource !== undefined ||
+      (stop.effect?.kind === 'relic' && stop.effect.proofPegs?.length)
+    )
+      strikes[i] = impact;
+    if (special) specials.push(i);
+    const parent = stop.pulseSource ?? stop.mirrorSource;
+    if (
+      parent !== undefined &&
       reward &&
       reward.stop.tick === stop.tick &&
-      reward.stop.peg === stop.pulseSource &&
+      reward.stop.peg === parent &&
       reward.stop.event !== undefined
     ) {
       reward = {
         ...reward,
-        pulses: (reward.pulses ?? 0) + 1,
+        ...(stop.mirrorSource !== undefined
+          ? { mirrorPoints: (reward.mirrorPoints ?? 0) + points }
+          : { pulses: (reward.pulses ?? 0) + 1 }),
         stop: { ...reward.stop, chips: stop.chips, multMilli: stop.multMilli, points: stop.points },
         points: reward.points + points,
         chips: reward.chips + chips,

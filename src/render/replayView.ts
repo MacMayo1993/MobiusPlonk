@@ -19,13 +19,12 @@ import { createDiscFactory, DISC_Z, type DiscState } from './discsView.ts';
 import { sampleTracks, type DisplayTrack } from './dropTracks.ts';
 import { createLandedChips } from './landedChips.ts';
 import { createSpotlight } from './fx/spotlight.ts';
-import { createReactions } from './fx/reactions.ts';
+import { createReplayLights, palette, type ReplayStrike } from './replayLights.ts';
 import { createReplayBurst } from './fx/replayBurst.ts';
-import { SCORE_INKS } from './scoreTrace.ts';
 import { createPlonkLight, lightTier, rimHeat } from './fx/plonkLight.ts';
 import { setScoreRim } from './fx/scoreRim.ts';
 import { NEGA_FINISH, chipTrailColour } from './palette.ts';
-import { replayLightClock, replayMotion, replayOrigin } from './replayMotion.ts';
+import { replayMotion, replayOrigin } from './replayMotion.ts';
 import type { Prefs } from './prefs.ts';
 import type { Stage } from './stage.ts';
 
@@ -33,30 +32,6 @@ export interface Recording {
   readonly before: RunState;
   readonly tracks: readonly DisplayTrack[];
 }
-
-interface ReplayStrike {
-  readonly stop: {
-    tick: number;
-    peg?: number;
-    bin?: { row: BinRow; index: number };
-    rim?: { x: number; y: number };
-    reversed?: boolean;
-    pulseSource?: number;
-  };
-  readonly special: boolean;
-  readonly tone: keyof typeof palette;
-  readonly sources: readonly number[];
-}
-
-const palette = {
-  chips: SCORE_INKS.chips,
-  mult: SCORE_INKS.mult,
-  factor: SCORE_INKS.factor,
-  cash: SCORE_INKS.cash,
-  loss: SCORE_INKS.loss,
-  save: SCORE_INKS.growth,
-  tap: 0xffe3a8,
-};
 
 /** One lazy cabinet for all replays. Share the GPU and studio, but never touch
  * the live chip pool, camera, effects, board or payout handlers. */
@@ -74,16 +49,27 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
   }
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
   const makeDisc = createDiscFactory(cab, frame, true);
-  const view = createCabinetView(cab, frame, { prefs, makeDisc, compact: true });
+  const view = createCabinetView(cab, frame, {
+    prefs,
+    makeDisc,
+    compact: true,
+    flareOverlay: true,
+  });
   view.setQuality('light');
   view.setIdleDiscVisible(false);
   view.showMintChute(false);
   const focus = createSpotlight(prefs);
   const burst = createReplayBurst();
-  const reactions = createReactions(prefs, () => null);
+  const lightsForReplay = createReplayLights(cab, view, prefs, frame.len(cab.pegRadius));
   const light = createPlonkLight(prefs, frame.worldWidth / 2, frame.worldHeight / 2);
   let lightTime = 0;
-  scene.add(burst.mesh, reactions.mesh, light.root, light.reflections);
+  scene.add(
+    burst.mesh,
+    lightsForReplay.savants.root,
+    lightsForReplay.reactions.mesh,
+    light.root,
+    light.reflections,
+  );
   const siblings = new THREE.Group();
   const batch = createLandedChips(siblings);
   const others: THREE.Group[] = [];
@@ -184,49 +170,13 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
         let hit: ReplayStrike | undefined;
         const colour = (impact: ReplayStrike) =>
           impact === impacts.best || impact === fork ? 0xffcf55 : palette[impact.tone];
-        const advance = (dt: number) => {
-          view.update(dt);
-          reactions.update(dt);
-        };
-        const clock = replayLightClock(strikes, {
-          clear() {
-            view.clearPegEffects();
-            reactions.clear();
-          },
-          advance,
-          strike(impact) {
-            const { stop, tone, sources } = impact;
-            if (stop.bin) view.flashBin(stop.bin.row, stop.bin.index, true);
-            if (impact === fork) reactions.send('link', point(impact)!, 0xffcf55, first);
-            const peg = stop.peg;
-            if (peg === undefined) return;
-            const at = view.pegPosition(peg);
-            const ink = colour(impact);
-            if (stop.pulseSource !== undefined)
-              reactions.send('link', view.pegPosition(stop.pulseSource), ink, at);
-            const plain =
-              !impact.special && impact !== impacts.best && stop.pulseSource === undefined;
-            const signal = plain
-              ? 'tap'
-              : tone === 'save'
-                ? 'refund'
-                : tone === 'loss'
-                  ? 'drain'
-                  : tone === 'factor'
-                    ? 'mult'
-                    : tone;
-            const strength = impact === impacts.best ? 1.75 : impact.special ? 1.5 : 0.58;
-            view.flashPeg(peg, strength, ink, stop.rim, signal);
-            view.glowFilament(peg, ink, impact.special || impact === impacts.best ? 0.65 : 0.22);
-            if (signal === 'mult') reactions.send('multiply', at, ink);
-            if (tone === 'save') reactions.send(stop.reversed ? 'reverse' : 'repair', at, ink);
-            for (const source of sources) {
-              view.flashPeg(source, 1.4, ink, undefined, 'refund');
-              view.glowFilament(source, ink);
-              reactions.send('link', view.pegPosition(source), ink, at);
-            }
-          },
-        });
+        const clock = lightsForReplay.start(
+          selected.track,
+          strikes,
+          impacts.best,
+          !!record.before.stamps?.length,
+          fork && { hit: fork, from: point(fork)!, to: first },
+        );
         const spot = new THREE.Vector3();
         return {
           endTick: motion.end,
@@ -237,11 +187,11 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
             tally: { points: number; multMilli: number },
             index: number,
             zoom: boolean,
-            pulseOrigin?: number,
+            originIndex?: number,
           ) {
             const opening = intro && tick < selected.track.startTick ? intro.at(tick) : undefined;
             const latest = clock(tick, opening?.before ? -1 : index);
-            const mark = pulseOrigin !== undefined && latest ? strikes[pulseOrigin] : latest;
+            const mark = originIndex !== undefined && latest ? strikes[originIndex] : latest;
             const age = mark ? (tick - mark.stop.tick) / PHYSICS.tickHz : Infinity;
             const peg = mark?.stop.peg;
             const bin = mark?.stop.bin;
@@ -261,7 +211,7 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
               view.setInspect(feature ? (peg ?? null) : null, mark?.sources, mark && colour(mark));
             }
             // The impact itself is visible even on an exact event seek with zero elapsed time.
-            if (age === 0) advance(0);
+            if (age === 0) lightsForReplay.advance(0);
             const now = tick / PHYSICS.tickHz;
             light.begin(now - lightTime);
             lightTime = now;
