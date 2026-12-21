@@ -143,6 +143,8 @@ export interface CabinetView {
   ): void;
   /** Each socket retains its motif when the part above it changes. */
   setStamps(stamps: ReadonlyMap<number, StampId>): void;
+  /** Show the fitted rim at a point in its installation, ending at 1. */
+  fitMotif(id: number, progress: number): void;
   motifEvent(event: LedgerEvent, animate?: boolean): void;
   resetMotifs(): void;
   installPeg(pegId: number): void;
@@ -2446,6 +2448,7 @@ export function createCabinetView(
       collars.reset();
       transfers.reset();
     },
+    fitMotif: collars.fitMotif,
     setStamps(next) {
       const previous = stamps;
       stamps = next;

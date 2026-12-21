@@ -2,6 +2,7 @@ import { showPrizes, showPegStats, comparePegs } from '../ui/workshopIntel.ts';
 import { fittedLinks, forecastGuards } from './pegTrials.ts';
 import {
   exampleLine,
+  motifFitting,
   showcaseTimeline,
   slicePlayable,
   type ShowcaseExample,
@@ -935,7 +936,10 @@ function main(): void {
    * shown during the pull-back it would arrive cropped and shrinking.
    */
   let shoppeWaiting = false;
-  const showcasePlate = mountPegShowcase(() => showcase?.skip());
+  const showcasePlate = mountPegShowcase(
+    () => showcase?.next(),
+    () => showcase?.replonk(),
+  );
   board.append(showcasePlate.element);
 
   /** The board as it stands: the Mint's or the run's placements and Vane facings. */
@@ -1615,9 +1619,11 @@ function main(): void {
       mode === 'game' ? shown?.cardStamps : undefined,
       mode === 'game' ? shown?.relicRanks : undefined,
     );
-    // The gallery can be rearranged between drops and in the workshop; a drop locks it.
+    // Both live drops and previews lock the gallery.
     vitrine.setArrangeable(
       mode === 'game' &&
+        !showcase &&
+        !shoppeWaiting &&
         playing === 'none' &&
         !busy &&
         (shown?.phase === 'aiming' || shown?.phase === 'workshop' || shown?.phase === 'placing'),
@@ -1878,8 +1884,7 @@ function main(): void {
   // Commands
   /** Run a command, show the result and play a cue. False if it was refused. */
   function command(cmd: Command, cue: 'click' | 'buy' | 'place' | null): boolean {
-    if (mode !== 'game' || playing === 'run') return false;
-    showcase?.skip();
+    if (mode !== 'game' || playing === 'run' || showcase) return false;
     sound.unlock();
     const had = shown?.relics ?? [];
     const result = controller.dispatch(cmd);
@@ -2619,15 +2624,87 @@ function main(): void {
         duration: 385,
       });
   }
-  /**
-   * The close-up on a part just placed: the camera moves in, the board dims round it, a placard
-   * names it, the pegs it works with light up, and, on a Contract board, a preview drop shows it
-   * at work. Skipped by any press; torn down by leaving the screen.
-   */
-  function startShowcase(part: PartId, sockets: readonly number[], stamp?: StampId): void {
+  /** Fitting a motif never issues another purchase, even on Replonk. */
+  function showFitting(stamp: StampId, sockets: readonly number[], before: RunState) {
+    const rims = motifFitting(view, sockets, stampMap(before.stamps), shownStamps());
+    return {
+      open: rims.open,
+      finish: rims.finish,
+      fit(progress: number) {
+        rims.fit(progress);
+        if (progress !== 1) return;
+        mechanical('lock');
+        for (const id of sockets) {
+          view.flashPeg(id, 1.4, STAMP_COLORS[stamp]);
+          if (!prefs.reducedMotion)
+            particles.burst({
+              at: view.pegPosition(id).clone().setZ(0.25),
+              colour: STAMP_COLORS[stamp],
+              count: 14,
+              speed: 1.1,
+              life: 0.55,
+              size: 0.035,
+              brightness: 2.6,
+            });
+        }
+      },
+    };
+  }
+
+  function startStampShowcase(stamp: StampId, id: number, before: RunState): void {
+    showcase?.cancel();
+    const owner = generation;
+    const centre = view.pegPosition(id).clone();
+    const fitting = showFitting(stamp, [id], before);
+    const part = placementMap(before.placements).get(id);
+    const peg = pegs[id]!;
+    const def = STAMPS[stamp];
+    const timeline = showcaseTimeline(
+      {
+        open() {
+          clearInspect();
+          board.classList.add('is-showcasing');
+          fitting.open();
+          stage.setFocus(centre, 4, SHOWCASE_LIFT);
+          spotlight.show(centre, frame.len(49));
+          showcasePlate.show({
+            item: stamp,
+            kicker: `Peg motif · Row ${peg.row + 1}, peg ${peg.col + 1}`,
+            name: def.name,
+            rarity: itemRarity('stamp', stamp),
+            colour: css(STAMP_COLORS[stamp]),
+            summary: def.summary,
+            ...(part && { part, stampLine: `Fitted to ${PARTS[part].name}` }),
+          });
+        },
+        feature() {
+          view.setInspect(id, [], STAMP_COLORS[stamp]);
+        },
+        fit: fitting.fit,
+        close(now) {
+          fitting.finish();
+          if (showcase === timeline) showcase = null;
+          view.setInspect(null);
+          wrapShowcase(now, owner);
+        },
+      },
+      null,
+      () => prefs.reducedMotion,
+    );
+    showcase = timeline;
+  }
+
+  /** The new part, its links and field, then a preview drop on a Contract board. */
+  function startShowcase(
+    part: PartId,
+    sockets: readonly number[],
+    upgrade?: { stamp: StampId; before: RunState },
+  ): void {
     showcase?.cancel();
     if (sockets.length === 0) return;
     const owner = generation;
+    const stamp = upgrade?.stamp;
+    const fitting = upgrade && showFitting(upgrade.stamp, sockets, upgrade.before);
     const lead = sockets[0]!;
     const centre = view.pegPosition(lead).clone();
     for (const id of sockets.slice(1)) centre.add(view.pegPosition(id));
@@ -2662,12 +2739,16 @@ function main(): void {
         ? offThreadSearch({ kind: 'part', run, cab: cabinet, part, sockets })
         : null;
     const rarity = itemRarity('part', part);
-    let played: ShowcaseExample | null = null;
-    let closed = false;
     const reveal = (example: ShowcaseExample) =>
       showcasePlate.example(exampleLine(example.cue), example.special);
+    const clip = showcaseClip(reveal);
     const host: ShowcaseHost = {
+      ...(fitting && { fit: fitting.fit }),
       open() {
+        clip.reset();
+        view.setInspect(null);
+        view.setFieldPreview(null);
+        fitting?.open();
         clearInspect();
         board.classList.add('is-showcasing');
         stage.setFocus(centre, zoom, SHOWCASE_LIFT);
@@ -2697,8 +2778,43 @@ function main(): void {
         );
         for (const id of sockets) view.flashPeg(id, 2, PART_COLORS[part]);
       },
-      play(example) {
-        // Only an idle Contract board: the Mint's flights and a drop in play own the chips.
+      play: clip.play,
+      step: clip.step,
+      reveal(example) {
+        reveal(example);
+        for (const id of sockets) view.flashPeg(id, 2, PART_COLORS[part]);
+      },
+      close(now) {
+        clip.reset();
+        if (showcase === timeline) showcase = null;
+        view.setInspect(null);
+        view.setFieldPreview(null);
+        fitting?.finish();
+        wrapShowcase(now, owner);
+      },
+    };
+    const timeline = showcaseTimeline(host, search, () => prefs.reducedMotion);
+    showcase = timeline.active() ? timeline : null;
+  }
+  /** One player owns the preview chips and their effects, including on a mid-flight restart. */
+  function showcaseClip(
+    reveal: (example: ShowcaseExample) => void,
+    card?: { id: RelicId; prepare(example: ShowcaseExample): void },
+  ) {
+    let played: ShowcaseExample | null = null;
+    return {
+      reset() {
+        if (!played) return;
+        // Detach before skip flushes the remaining events. They must be silent.
+        played = null;
+        showcasePlayer.skip();
+        showcasePlayer.clearResting();
+        if (card) showcaseCards.clear();
+        director.reset();
+        director.setCalm(mode !== 'game');
+      },
+      play(example: ShowcaseExample) {
+        // The Mint's flights and a live drop already own the chips.
         if (mode !== 'game' || playing !== 'none' || playback.isPlaying()) return false;
         if (playback.restingCount() > 0) return false;
         played = example;
@@ -2706,17 +2822,26 @@ function main(): void {
         director.reset();
         director.setCalm(false);
         director.startDrop();
+        card?.prepare(example);
         showcasePlayer.setSpeed(1);
         showcasePlayer.start(example.drop, {
           fromTick: example.fromTick,
           onEvent(event) {
-            if (closed) return;
+            if (!played) return;
             director.onEvent(event);
             sound.event(event);
+            if (card)
+              showcaseCards.event(
+                event,
+                cabinet.bins.length,
+                escherReturned(example.drop.ledger, event, showcasePlayer.displayedId),
+              );
             if (
               event.kind === cue.kind &&
               event.tick === cue.tick &&
-              ('pegId' in event ? event.pegId : -1) === ('pegId' in cue ? cue.pegId : -1)
+              (card && example.special
+                ? relicCue(card.id, event)
+                : ('pegId' in event ? event.pegId : -1) === ('pegId' in cue ? cue.pegId : -1))
             )
               reveal(example);
           },
@@ -2724,49 +2849,28 @@ function main(): void {
         });
         return true;
       },
-      step(dt) {
+      step(dt: number) {
         if (!played) return true;
-        // Never past the slice: the crossing after it would start a band ride.
+        // Let a crossing on the cue's tick finish without starting one past the slice.
         const seconds = slicePlayable(
           dt * director.timeScale(),
           showcasePlayer.tick(),
           played.untilTick,
         );
         if (seconds > 0) showcasePlayer.update(seconds);
-        // Another chip can cross on the cue's own tick: let that ride finish first.
+        if (card) showcaseCards.tick(showcasePlayer.tick());
         return (
           (!showcasePlayer.isPlaying() || showcasePlayer.tick() >= played.untilTick) &&
           !band.isRiding()
         );
       },
-      reveal(example) {
-        reveal(example);
-        for (const id of sockets) view.flashPeg(id, 2, PART_COLORS[part]);
-      },
-      close(now) {
-        closed = true;
-        if (showcase === timeline) showcase = null;
-        view.setInspect(null);
-        view.setFieldPreview(null);
-        wrapShowcase(now, owner, played !== null);
-      },
     };
-    const timeline = showcaseTimeline(host, search, () => prefs.reducedMotion);
-    showcase = timeline.active() ? timeline : null;
   }
-  /** Every showcase ends the same way: camera out, lights and placard away, its example cleared. */
-  function wrapShowcase(now: boolean, owner: number, played: boolean): void {
+  function wrapShowcase(now: boolean, owner: number): void {
     if (now) stage.resetFocus();
     else stage.setFocus(null);
     spotlight.hide(now);
     showcasePlate.hide(now);
-    if (played) {
-      // Stop the example where it is: its chips leave the board and its effects clear.
-      showcasePlayer.skip();
-      showcasePlayer.clearResting();
-      director.reset();
-      director.setCalm(mode !== 'game');
-    }
     if (now || generation !== owner) {
       shoppeWaiting = false;
       board.classList.remove('is-showcasing');
@@ -2781,8 +2885,7 @@ function main(): void {
    * The close-up on a card just taken: the camera moves in on its frame, the rest of the gallery
    * steps back, and a placard names it. Then, on a Contract board, the camera pulls back out to the
    * whole cabinet, the pegs the card works on light, and a preview drop shows the card at work on
-   * the player's own pegs (app/relicShowcase.ts), its frame answering as it fires. Skipped by any
-   * press; torn down by leaving the screen.
+   * the player's own pegs (app/relicShowcase.ts), its frame answering as it fires.
    */
   function startRelicShowcase(id: RelicId): void {
     showcase?.cancel();
@@ -2797,15 +2900,35 @@ function main(): void {
     const staged = relicStage(id, next.relicRanks?.[id] ?? 0);
     const search = offThreadSearch({ kind: 'card', next, cab: cabinet, id });
     const zoom = Math.min(SHOWCASE_ZOOM, Math.max(1.15, frame.worldWidth / (2.8 * CARD_REACH)));
-    let played: ShowcaseExample | null = null;
-    let closed = false;
     const reveal = (example: ShowcaseExample) =>
       showcasePlate.example(
         example.special ? relicLine(id, example.cue) : 'Watch the PLONK move',
         example.special,
       );
+    const clip = showcaseClip(reveal, {
+      id,
+      prepare(example) {
+        // Out to the whole cabinet: the card answers in its frame, the chips play below it.
+        stage.setFocus(null);
+        spotlight.hide();
+        const hazards = staged.hazards ? hazardMap(next.hazards) : new Map<number, HazardId>();
+        for (const peg of relicPegs(
+          id,
+          cabinet,
+          pegs,
+          placementMap(next.placements),
+          hazards,
+          next.chord,
+        ))
+          view.flashPeg(peg, 1.4, CARD_GILT);
+        showcaseCards.reset(next, staged.gallery ? next.relics : [id]);
+        // Playback skips the drop's events before the slice; the counters must not.
+        showcaseCards.catchUp(example.drop.ledger, example.fromTick, cabinet.bins.length);
+      },
+    });
     const host: ShowcaseHost = {
       open() {
+        clip.reset();
         clearInspect();
         board.classList.add('is-showcasing');
         stage.setFocus(centre, zoom, SHOWCASE_LIFT);
@@ -2825,82 +2948,17 @@ function main(): void {
         // The card wakes in its frame: the engraving sweep a drop lights it with.
         vitrine.pulse(id);
       },
-      play(example) {
-        // Only an idle Contract board: a drop in play owns the chips.
-        if (mode !== 'game' || playing !== 'none' || playback.isPlaying()) return false;
-        if (playback.restingCount() > 0) return false;
-        played = example;
-        const { cue } = example;
-        // Out to the whole cabinet: the card answers in its frame, the chips play below it.
-        stage.setFocus(null);
-        spotlight.hide();
-        const hazards = staged.hazards ? hazardMap(next.hazards) : new Map<number, HazardId>();
-        for (const peg of relicPegs(
-          id,
-          cabinet,
-          pegs,
-          placementMap(next.placements),
-          hazards,
-          next.chord,
-        ))
-          view.flashPeg(peg, 1.4, CARD_GILT);
-        director.reset();
-        director.setCalm(false);
-        director.startDrop();
-        showcaseCards.reset(next, staged.gallery ? next.relics : [id]);
-        // Playback skips the drop's events before the slice; the counters must not.
-        showcaseCards.catchUp(example.drop.ledger, example.fromTick, cabinet.bins.length);
-        showcasePlayer.setSpeed(1);
-        showcasePlayer.start(example.drop, {
-          fromTick: example.fromTick,
-          onEvent(event) {
-            if (closed) return;
-            director.onEvent(event);
-            sound.event(event);
-            showcaseCards.event(
-              event,
-              cabinet.bins.length,
-              escherReturned(example.drop.ledger, event, showcasePlayer.displayedId),
-            );
-            if (
-              event.kind === cue.kind &&
-              event.tick === cue.tick &&
-              (example.special
-                ? relicCue(id, event)
-                : ('pegId' in event ? event.pegId : -1) === ('pegId' in cue ? cue.pegId : -1))
-            )
-              reveal(example);
-          },
-          onFinish() {},
-        });
-        return true;
-      },
-      step(dt) {
-        if (!played) return true;
-        // Never past the slice: the crossing after it would start a band ride.
-        const seconds = slicePlayable(
-          dt * director.timeScale(),
-          showcasePlayer.tick(),
-          played.untilTick,
-        );
-        if (seconds > 0) showcasePlayer.update(seconds);
-        showcaseCards.tick(showcasePlayer.tick());
-        // A card can answer a crossing on the cue's own tick: let that ride finish first.
-        return (
-          (!showcasePlayer.isPlaying() || showcasePlayer.tick() >= played.untilTick) &&
-          !band.isRiding()
-        );
-      },
+      play: clip.play,
+      step: clip.step,
       reveal(example) {
         reveal(example);
         vitrine.pulse(id);
       },
       close(now) {
-        closed = true;
+        clip.reset();
         if (showcase === timeline) showcase = null;
         vitrine.feature(null);
-        showcaseCards.clear();
-        wrapShowcase(now, owner, played !== null);
+        wrapShowcase(now, owner);
       },
     };
     const timeline = showcaseTimeline(host, search, () => prefs.reducedMotion);
@@ -2968,18 +3026,7 @@ function main(): void {
     if (pending.source === 'stamp') {
       // A stamp is cheap and goes on any peg: no confirm, even over an old stamp.
       if (!command({ type: 'place', pegId }, 'place')) return;
-      view.flashPeg(pegId, 2);
-      if (!prefs.reducedMotion) {
-        particles.burst({
-          at: view.pegPosition(pegId).clone().setZ(0.25),
-          colour: STAMP_COLORS[pending.stamp],
-          count: 20,
-          speed: 1.4,
-          life: 0.5,
-          size: 0.04,
-          brightness: 3,
-        });
-      }
+      startStampShowcase(pending.stamp, pegId, run);
       status = `${STAMPS[pending.stamp].name} motif applied on row ${pegs[pegId]!.row + 1}.`;
       render();
       return;
@@ -3035,24 +3082,13 @@ function main(): void {
           size: 0.05,
           brightness: 3,
         });
-        if (pending.stamp) {
-          particles.burst({
-            at: view.pegPosition(id).clone().setZ(0.28),
-            colour: STAMP_COLORS[pending.stamp],
-            count: 18,
-            speed: 1.5,
-            life: 0.55,
-            size: 0.045,
-            brightness: 3.2,
-          });
-        }
       }
     }
     stage.rig.shake(0.12);
     status = pending.stamp
       ? `${PARTS[pending.part].name} (${STAMPS[pending.stamp].name}) installed.`
       : `${PARTS[pending.part].name} installed.`;
-    startShowcase(pending.part, sockets, pending.stamp);
+    startShowcase(pending.part, sockets, pending.stamp && { stamp: pending.stamp, before: run });
     render();
   }
 
@@ -3262,18 +3298,16 @@ function main(): void {
     );
   };
   bindSteering(board, steering, canSteer);
-  // While a showcase holds the board, a press there only moves it on: it must not also lift a
-  // peg, open one, pan, or reach the Mint's hopper. The gallery's frames hang over the canvas,
-  // outside the board element, and a press on one would open its card.
+  // A stray tap on the cabinet or gallery must neither dismiss the preview nor operate the board.
   const showcasePress = (event: Event): void => {
     if (!showcase || modals.isOpen()) return;
     const { target } = event;
+    if (target instanceof Node && showcasePlate.element.contains(target)) return;
     const onBoard = target instanceof Node && board.contains(target);
     const onFrame = target instanceof Element && target.closest('.vitrine-frame') !== null;
     if (!onBoard && !onFrame) return;
     event.stopPropagation();
     event.preventDefault();
-    if (event.type === 'click') showcase.skip();
   };
   window.addEventListener('pointerdown', showcasePress, true);
   window.addEventListener('click', showcasePress, true);
@@ -5096,9 +5130,12 @@ function main(): void {
       (event.target instanceof Element && event.target.closest('textarea, summary'))
     )
       return;
-    if (showcase && !modals.isOpen() && [' ', 'Enter', 'Escape'].includes(event.key)) {
-      event.preventDefault();
-      showcase.skip();
+    if (showcase && !modals.isOpen()) {
+      // Space and Enter belong to the focused control, including Replonk.
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        showcase.next();
+      }
       return;
     }
     if (mode === 'menu' && !modals.isOpen()) {

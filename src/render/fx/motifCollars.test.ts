@@ -37,6 +37,23 @@ function play(stamp: StampId) {
 }
 
 describe('machined peg settings', () => {
+  it('lowers and turns each actual die into its normal fitted pose without moving its neighbour', () => {
+    const { set, matrix, fitMotif } = setup();
+    for (const stamp of PEG_STAMP_IDS) {
+      set(3, stamp, 0.79);
+      set(5, stamp);
+      const rest = matrix(stamp);
+      const neighbour = matrix(stamp, 1);
+      fitMotif(3, 0.5);
+      const arriving = matrix(stamp);
+      expect(arriving.elements[14]).toBeGreaterThan(rest.elements[14]!);
+      expect(arriving.elements[1]).not.toBeCloseTo(rest.elements[1]!);
+      expect(matrix(stamp, 1)).toEqual(neighbour);
+      fitMotif(3, 1);
+      expect(matrix(stamp)).toEqual(rest);
+    }
+  });
+
   it('prints six distinct light and dark patterns in the enamel, with a quiet spent ring', () => {
     const { mesh } = setup();
     const signatures = new Set<string>();

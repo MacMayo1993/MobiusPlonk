@@ -10,11 +10,13 @@ import {
   startContract,
   step,
   type PartId,
+  type StampId,
   type RunState,
 } from '../core/index.ts';
 import {
   SHOWCASE,
   SHOWCASE_BEATS,
+  motifFitting,
   showcaseTimeline,
   type ShowcaseExample,
   type ShowcaseHost,
@@ -200,6 +202,59 @@ describe('placement showcase example', () => {
   });
 });
 
+describe('previewing the installed motif', () => {
+  it('restores both final sockets even on an early exit or a restart during removal', () => {
+    const before = new Map<number, StampId>([
+      [2, 'fractal'],
+      [4, 'minimalist'],
+    ]);
+    const after = new Map(before).set(2, 'euclidean').set(3, 'euclidean');
+    let visible: ReadonlyMap<number, StampId> = after;
+    const progress = new Map<number, number>();
+    const fitting = motifFitting(
+      {
+        setStamps(stamps) {
+          visible = stamps;
+        },
+        fitMotif(id, value) {
+          progress.set(id, value);
+        },
+      },
+      [2, 3],
+      before,
+      after,
+    );
+    fitting.open();
+    expect(visible).toBe(before);
+    fitting.finish();
+    expect(visible).toBe(after);
+    fitting.open();
+    fitting.fit(0.1);
+    expect(progress.get(2)).toBeLessThan(1);
+    expect(visible.get(2)).toBe('fractal');
+    fitting.open();
+    expect(progress.get(2)).toBe(1);
+    fitting.fit(0.6);
+    expect(visible).toBe(after);
+    expect(progress.get(2)).toBeGreaterThan(0);
+    expect(progress.get(2)).toBeLessThan(1);
+    fitting.finish();
+    expect([...progress]).toEqual([
+      [2, 1],
+      [3, 1],
+    ]);
+    expect([...before]).toEqual([
+      [2, 'fractal'],
+      [4, 'minimalist'],
+    ]);
+    expect([...after]).toEqual([
+      [2, 'euclidean'],
+      [4, 'minimalist'],
+      [3, 'euclidean'],
+    ]);
+  });
+});
+
 describe('placement showcase timeline', () => {
   function host(playable = true) {
     const calls: string[] = [];
@@ -227,7 +282,7 @@ describe('placement showcase timeline', () => {
     for (let s = 0; s < seconds; s += 1 / 60) t.update(1 / 60);
   };
 
-  it('focuses, features, plays the example, holds, then closes', () => {
+  it('plays the same slice at half speed and waits indefinitely for Next', () => {
     const { h, calls } = host();
     const t = showcaseTimeline(h, found(4), () => false);
     expect(calls).toEqual(['open']);
@@ -235,9 +290,13 @@ describe('placement showcase timeline', () => {
     expect(t.phase()).toBe('feature');
     run(t, SHOWCASE_BEATS.feature);
     expect(t.phase()).toBe('example');
-    run(t, 1.05);
+    run(t, 1.5);
+    expect(t.phase()).toBe('example');
+    run(t, 0.6);
     expect(t.phase()).toBe('hold');
-    run(t, SHOWCASE_BEATS.after + 0.05);
+    run(t, 60);
+    expect(t.active()).toBe(true);
+    t.next();
     expect(calls).toEqual(['open', 'feature', 'play', 'close']);
     expect(t.active()).toBe(false);
   });
@@ -259,7 +318,9 @@ describe('placement showcase timeline', () => {
     const t = showcaseTimeline(h, found(1), () => true);
     run(t, SHOWCASE_BEATS.focus + SHOWCASE_BEATS.feature + 0.05);
     expect(calls).toEqual(['open', 'feature', 'reveal']);
-    run(t, SHOWCASE_BEATS.told + 0.05);
+    run(t, 60);
+    expect(t.phase()).toBe('hold');
+    t.next();
     expect(calls.at(-1)).toBe('close');
   });
 
@@ -271,22 +332,70 @@ describe('placement showcase timeline', () => {
     const none = host();
     const empty: ShowcaseSearch = { advance: () => true, result: () => null };
     const u = showcaseTimeline(none.h, empty, () => false);
-    run(u, SHOWCASE_BEATS.focus + SHOWCASE_BEATS.feature + SHOWCASE_BEATS.plain + 0.1);
-    expect(none.calls).toEqual(['open', 'feature', 'close']);
+    run(u, SHOWCASE_BEATS.focus + SHOWCASE_BEATS.feature + 60);
+    expect(none.calls).toEqual(['open', 'feature']);
+    expect(u.phase()).toBe('hold');
   });
 
-  it('skips to the end on a press and tears down at once on leaving, exactly once', () => {
+  it('keeps one search and one answer through restarts before, during and after playback', () => {
+    const { h, calls } = host();
+    let advances = 0;
+    let reads = 0;
+    const search = {
+      advance: () => ++advances === 5,
+      result: () => {
+        reads++;
+        return example;
+      },
+    };
+    const t = showcaseTimeline(h, search, () => false);
+    t.update(0.1);
+    t.replonk();
+    run(t, 3);
+    expect(t.phase()).toBe('example');
+    t.replonk();
+    run(t, 6);
+    expect(t.phase()).toBe('hold');
+    t.replonk();
+    run(t, 6);
+    expect([advances, reads]).toEqual([5, 1]);
+    expect(calls.filter((c) => c === 'play')).toHaveLength(3);
+    t.next();
+    t.replonk();
+    expect(t.phase()).toBe('done');
+    expect(calls.at(-1)).toBe('close');
+  });
+
+  it('fits the new motif again on Replonk and shows only the finished pose under reduced motion', () => {
+    const poses: number[] = [];
+    let still = false;
+    const t = showcaseTimeline({ ...host().h, fit: (p) => poses.push(p) }, null, () => still);
+    t.update(SHOWCASE_BEATS.focus);
+    t.update(SHOWCASE_BEATS.feature / 2);
+    t.update(SHOWCASE_BEATS.feature / 2);
+    expect(poses).toEqual([0, 0.5, 1]);
+    t.replonk();
+    t.update(SHOWCASE_BEATS.focus);
+    expect(poses.at(-1)).toBe(0);
+    still = true;
+    t.replonk();
+    run(t, 6);
+    expect(poses).toEqual([0, 0.5, 1, 0, 1]);
+    expect(t.phase()).toBe('hold');
+  });
+
+  it('advances early on Next and tears down at once on leaving, exactly once', () => {
     const a = host();
     const t = showcaseTimeline(a.h, found(1), () => false);
     run(t, 0.3);
-    t.skip();
-    t.skip();
+    t.next();
+    t.next();
     run(t, 3);
     expect(a.calls).toEqual(['open', 'close']);
     const b = host();
     const u = showcaseTimeline(b.h, null, () => false);
     u.cancel();
-    u.skip();
+    u.next();
     expect(b.calls).toEqual(['open', 'close now']);
   });
 });

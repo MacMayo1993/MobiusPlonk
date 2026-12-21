@@ -14,6 +14,7 @@ import {
   type LedgerEvent,
   type PartId,
   type RunState,
+  type StampId,
 } from '../core/index.ts';
 
 /**
@@ -254,52 +255,83 @@ export function exampleLine(e: LedgerEvent): string {
   return [what, ...terms].join(' · ');
 }
 
-/** What the showcase timeline drives: the camera, the board's lights, the placard, the example. */
-export interface ShowcaseHost {
-  /** Camera and spotlight onto the part; the placard up. */
+/** The command is already saved. Only the visible rims rewind, even on a paired part. */
+export function motifFitting(
+  view: {
+    setStamps(stamps: ReadonlyMap<number, StampId>): void;
+    fitMotif(id: number, progress: number): void;
+  },
+  sockets: readonly number[],
+  before: ReadonlyMap<number, StampId>,
+  after: ReadonlyMap<number, StampId>,
+) {
+  const removal = sockets.some((id) => before.has(id)) ? 0.24 : 0;
+  let changed = false;
+  const pose = (progress: number) => {
+    for (const id of sockets) view.fitMotif(id, progress);
+  };
+  return {
+    open() {
+      changed = false;
+      view.setStamps(before);
+      pose(1);
+    },
+    fit(progress: number) {
+      if (progress < removal) {
+        pose(1 - progress / removal);
+        return;
+      }
+      if (!changed) view.setStamps(after);
+      changed = true;
+      pose((progress - removal) / (1 - removal));
+    },
+    finish() {
+      if (!changed) view.setStamps(after);
+      pose(1);
+    },
+  };
+}
+
+/** The close-up can stand alone, as it does when fitting a motif. */
+interface ShowcaseFocus {
+  /** Set up the original view, including on Replonk. */
   open(): void;
-  /** Light the pegs the part works with, its field, and flash it. */
   feature(): void;
-  /** Start playing the example slice on the board; false if it cannot play here. */
-  play(example: ShowcaseExample): boolean;
-  /** Advance the example; true once it has played to its end. */
-  step(dt: number): boolean;
-  /** Name what the example showed without playing it (reduced motion, or no board to play on). */
-  reveal(example: ShowcaseExample): void;
-  /** Camera back out, spotlight off, placard away, example cleared. `now` skips the easing. */
+  /** Progress through the fitting, from the previous finish to the new one. */
+  fit?(progress: number): void;
+  /** Camera back out, spotlight off, placard away, example cleared. */
   close(now: boolean): void;
 }
 
-/** Seconds each beat of the showcase holds. */
+export interface ShowcaseHost extends ShowcaseFocus {
+  /** Start the example slice on the board. */
+  play(example: ShowcaseExample): boolean;
+  /** Advance by seconds of example time. True once the slice has finished. */
+  step(dt: number): boolean;
+  /** Name the example under reduced motion or when the board is busy. */
+  reveal(example: ShowcaseExample): void;
+}
+
 export const SHOWCASE_BEATS = {
-  /** The camera moves in while the example is searched for. */
-  focus: 0.8,
-  /** The part's links and field light up before the example plays. */
-  feature: 0.55,
-  /** After the example, before the camera moves back out. */
-  after: 0.75,
-  /** An example named but not played. */
-  told: 2.2,
-  /** Nothing to show: the placard alone. */
-  plain: 1.5,
+  focus: 1.2,
+  feature: 1.4,
+  /** Slow the clock before the host clamps it to the recorded slice. */
+  speed: 0.5,
 } as const;
 
 export type ShowcasePhase = 'focus' | 'feature' | 'example' | 'hold' | 'done';
 
-/**
- * The beats of a placement showcase: focus, feature, the example, a hold, then back out. Driven
- * by `update` from the frame loop. The example search runs one drop per frame until it is done,
- * so no frame carries the whole search. Any press skips straight to the end.
- */
+/** One search per purchase. Replonk rewinds the presentation, even during a pending search. */
 export function showcaseTimeline(
-  host: ShowcaseHost,
+  host: ShowcaseHost | ShowcaseFocus,
   search: ShowcaseSearch | null,
   reducedMotion: () => boolean,
 ) {
+  const player = 'play' in host ? host : null;
   let phase: ShowcasePhase = 'focus';
   let clock = 0;
-  let hold = 0;
-  let searching = search !== null;
+  let fitting = false;
+  let example: ShowcaseExample | null | undefined = search ? undefined : null;
   host.open();
   const finish = (now: boolean) => {
     if (phase === 'done') return;
@@ -308,48 +340,50 @@ export function showcaseTimeline(
   };
   return {
     phase: () => phase,
-    /** Still on screen and taking presses. */
     active: () => phase !== 'done',
     update(dt: number): void {
-      if (phase === 'done') return;
+      if (phase === 'done' || phase === 'hold') return;
       clock += dt;
-      if (searching && search!.advance()) searching = false;
+      if (example === undefined && search?.advance()) example = search.result();
       switch (phase) {
         case 'focus':
           if (clock >= SHOWCASE_BEATS.focus) {
             phase = 'feature';
             clock = 0;
             host.feature();
+            fitting = !!host.fit && !reducedMotion();
+            host.fit?.(fitting ? 0 : 1);
           }
           return;
         case 'feature': {
-          if (clock < SHOWCASE_BEATS.feature || searching) return;
-          const example = search?.result() ?? null;
-          clock = 0;
-          if (example && !reducedMotion() && host.play(example)) {
-            phase = 'example';
-            return;
+          if (fitting) {
+            const progress = reducedMotion() ? 1 : Math.min(1, clock / SHOWCASE_BEATS.feature);
+            host.fit?.(progress);
+            fitting = progress < 1;
           }
-          if (example) host.reveal(example);
+          if (clock < SHOWCASE_BEATS.feature || example === undefined) return;
+          if (example && player) {
+            if (!reducedMotion() && player.play(example)) {
+              phase = 'example';
+              return;
+            }
+            player.reveal(example);
+          }
           phase = 'hold';
-          hold = example ? SHOWCASE_BEATS.told : SHOWCASE_BEATS.plain;
           return;
         }
         case 'example':
-          if (host.step(dt)) {
-            phase = 'hold';
-            clock = 0;
-            hold = SHOWCASE_BEATS.after;
-          }
-          return;
-        case 'hold':
-          if (clock >= hold) finish(false);
+          if (player?.step(dt * SHOWCASE_BEATS.speed)) phase = 'hold';
           return;
       }
     },
-    /** A press: move on now. */
-    skip: () => finish(false),
-    /** Leaving the screen: tear down at once. */
+    replonk() {
+      if (phase === 'done') return;
+      clock = 0;
+      phase = 'focus';
+      host.open();
+    },
+    next: () => finish(false),
     cancel: () => finish(true),
   };
 }
