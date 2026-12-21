@@ -1145,8 +1145,11 @@ export function createDiscsView(
             prefs.flashes && !prefs.reducedMotion
               ? (i === 0 ? bright : next) / POWER_STEPS.length
               : 0;
-          slot.targetIntensity *= 1 + power * 0.85;
-          slot.light.distance = 1.9 + power * 0.68;
+          if (power >= 7 / POWER_STEPS.length) {
+            slot.targetColor.lerp(LIGHT_FUSION, 0.24);
+            slot.targetIntensity *= 2.5;
+          } else slot.targetIntensity *= 1 + power * 0.85;
+          slot.light.distance = 1.9 + power * (power >= 7 / POWER_STEPS.length ? 1.56 : 0.68);
           slot.light.color.lerp(slot.targetColor, ease);
         } else {
           slot.targetIntensity = 0;

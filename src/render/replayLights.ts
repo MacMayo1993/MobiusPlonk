@@ -18,11 +18,14 @@ import { pegSignal } from './fx/pegFlares.ts';
 import { contactLight, lightMirror, lightProof } from './pegLights.ts';
 
 export interface ReplayStrike {
+  readonly points?: number;
   readonly stop: {
+    points?: number;
     tick: number;
     peg?: number;
     bin?: { row: BinRow; index: number };
     effect?: LedgerEvent;
+    flip?: Extract<LedgerEvent, { kind: 'gateFlip' }>;
     mirrorSource?: number;
     reversed?: boolean;
     pulseSource?: number;

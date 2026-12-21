@@ -1,4 +1,4 @@
-import type { DropResult, LedgerEvent } from '../core/index.ts';
+import { DISC_START, settle, type DropResult, type LedgerEvent } from '../core/index.ts';
 
 /** Stop the presentation clock at an exceptional impact, never the simulation. */
 export function impactSeconds(event: LedgerEvent, depth: number) {
@@ -32,4 +32,59 @@ export function landingCues(drop: DropResult) {
       cues.set(event, { row: bin.row, bin: bin.bin, points: score.points });
   }
   return cues;
+}
+
+const IMPACT_STEPS = [1e3, 1e4, 1e5, 1e6, 1e9, 1e12];
+
+/** Compare the earned delta with the account it changed. A routine 1% hit
+ * on an Endless chip still shows its value without taking over the cabinet. */
+export function scoreTier(gain: number, after: number) {
+  let tier = 0;
+  while (tier < IMPACT_STEPS.length && gain >= IMPACT_STEPS[tier]!) tier++;
+  if (!tier) return 0;
+  const before = after - gain;
+  if (before > gain * 50) return 1;
+  if (before > gain * 10) return Math.min(tier, 2);
+  if (before > gain * 4) return Math.min(tier, 3);
+  return tier;
+}
+
+export interface ScoreStrike {
+  tier: number;
+  gain: number;
+}
+
+/** Read the actual settled accounts, including caps, rounded factors and
+ * intervening card effects. A split starts a separate account. */
+export function createScoreMeter() {
+  const scores = new Map<number, number>();
+  const start = settle(DISC_START).raw;
+  let cooldown = 0,
+    lastTier = 0;
+  return {
+    read(event: LedgerEvent): ScoreStrike | undefined {
+      if (event.kind === 'launch') scores.set(event.discId, start);
+      if ('twinId' in event && event.twinId !== undefined) scores.set(event.twinId, start);
+      if (!('after' in event) || event.global) return;
+      const before = scores.get(event.discId);
+      const after = settle(event.after).raw;
+      scores.set(event.discId, after);
+      // An excerpt can begin mid-flight, without any preceding balance.
+      if (before === undefined) return;
+      if (event.kind !== 'bin' && (event.kind !== 'contact' || event.passed)) return;
+      const gain = after - before;
+      const tier = scoreTier(gain, after);
+      if (!tier || (cooldown > 0 && tier <= lastTier)) return;
+      lastTier = tier;
+      cooldown = tier >= 3 ? 0.68 : 0.3;
+      return { tier, gain };
+    },
+    advance(dt: number) {
+      cooldown = Math.max(0, cooldown - dt);
+    },
+    clear() {
+      scores.clear();
+      cooldown = lastTier = 0;
+    },
+  };
 }

@@ -34,6 +34,7 @@ export interface Stop {
   mirrorSource?: number;
   /** Reference only the ledger entries used by the cabinet lights, never the entire drop. */
   effect?: LedgerEvent;
+  flip?: Extract<LedgerEvent, { kind: 'gateFlip' }>;
   /** Only a real recorded birth can play the corresponding Savant signature. */
   spawn?: { item: RelicId; twin: number };
   bin?: { row: 'top' | 'bottom'; index: number };
@@ -250,6 +251,14 @@ export function traceJourneys(
       continue;
     }
     if (e.kind === 'gateFlip' || e.kind === 'warp' || (e.kind === 'bandBounce' && e.synergy)) {
+      // A locked Inverter can score without turning. Keep a real flip with its
+      // contact so that the separate zero-point row never restarts the action.
+      if (e.kind === 'gateFlip') {
+        const hit = j.stops.findLast(
+          (s) => s.tick === e.tick && s.peg === e.pegId && s.effect?.kind === 'contact',
+        );
+        if (hit) hit.flip = e;
+      }
       // Adjacent portals can be closer than the distance threshold for a rail jump.
       if (e.kind === 'warp') {
         const ticks = warps.get(e.discId) ?? new Set<number>();

@@ -2007,7 +2007,8 @@ function main(): void {
         liveGallery.event(event, cabinet.bins.length, returned);
         if (centers !== liveGallery.galtonCharge()) slabsDirty = true;
         routeCue(event);
-        if (!prefs.reducedMotion) playback.holdImpact(impactSeconds(event, comboDepth));
+        if (!prefs.reducedMotion)
+          playback.holdImpact(Math.max(impactSeconds(event, comboDepth), director.scoreHold()));
         sound.event(event, comboDepth);
         haptics.event(event);
         const line = describe(event, (id) => dropParts.get(id));
