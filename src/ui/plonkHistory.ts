@@ -179,7 +179,11 @@ interface HistoryView {
       follow: boolean,
       originIndex?: number,
       cue?: ReplayCue,
-      timing?: { ms: number; times: readonly number[] },
+      timing?: {
+        ms: number;
+        times: readonly number[];
+        relay?: { peg: number; count: number; progress: number };
+      },
     ): number;
   };
   close(): void;
@@ -351,7 +355,10 @@ function impactCaption(figure: HTMLElement, live: HTMLElement, reduced: boolean)
           ? (stop.cash < 0 ? '−$' : '+$') + compactScore(Math.abs(stop.cash))
           : '';
         const name =
-          (impact.pulses || impact.mirrorPoints !== undefined) && stop.part
+          (impact.pulses ||
+            impact.mirrorPoints !== undefined ||
+            (stop.link?.cards.length ?? 0) >= 2) &&
+          stop.part
             ? PARTS[stop.part].name
             : stop.label.replace(/ · Scaled$/, '');
         source.textContent = impact.pulses
@@ -405,6 +412,7 @@ export function openHistory(
   selected: Journey,
   mount: (host: HTMLElement) => HistoryView,
   actions?: (j: Journey, event: number) => { name: string; use: () => void }[],
+  initial?: { index: number; last: number },
 ) {
   const body = el('div', 'modal-body journey');
   const choose = el('select', 'journey-picker');
@@ -452,6 +460,34 @@ export function openHistory(
   footer.append(scope, moment, live);
   figure.append(viewport, guide, footer, origin, twist);
   const captionImpact = impactCaption(figure, live, reduced);
+  const shelf = el('div', 'route-relay');
+  shelf.hidden = true;
+  shelf.setAttribute('aria-hidden', 'true');
+  figure.append(shelf);
+  let shelfLink: Stop['link'];
+  let shelfIndex = -1;
+  function showLinks(link: Stop['link'], progress: number) {
+    shelf.hidden = !link || link.cards.length < 2 || !follow || progress >= 1 || progress < 0;
+    if (shelf.hidden || !link) return;
+    const distance = progress * (link.cards.length + 1);
+    const index = Math.min(link.cards.length - 1, Math.floor(distance) - 1);
+    const start = Math.min(Math.max(0, index - 1), Math.max(0, link.cards.length - 3));
+    if (shelfLink !== link || shelfIndex !== index) {
+      shelfLink = link;
+      shelfIndex = index;
+      shelf.replaceChildren();
+      const cards = link.cards.slice(start, start + 3);
+      cards.forEach((card, i) => {
+        const label = RELICS[card].name.replace('G. de Chirico', 'Chirico');
+        const node = el('span', 'relay-card', label);
+        node.prepend(itemArt(card));
+        node.classList.toggle('lit', i + start === index);
+        shelf.append(node);
+      });
+    }
+    const count = Math.min(3, link.cards.length);
+    if (!reduced) return { peg: link.peg, count, progress: (distance - start) / (count + 1) };
+  }
   const track = el('input');
   track.type = 'range';
   track.step = 'any';
@@ -562,6 +598,7 @@ export function openHistory(
   function endMoment() {
     if (!clip) return;
     clip = undefined;
+    moment.hidden = !highlight;
     moment.textContent = '✦ Moment';
     moment.setAttribute('aria-label', 'Watch Moment of the Drop');
     moment.title = 'Moment of the Drop';
@@ -569,13 +606,15 @@ export function openHistory(
     if (!frame) pause();
   }
   function showMoment() {
-    if (!highlight) return;
     if (clip) {
       endMoment();
       if (!frame && !reduced) play();
       return;
     }
-    const { journey, index, last } = highlight;
+    if (highlight) playMoment(highlight);
+  }
+  function playMoment({ journey, index, last }: { journey: Journey; index: number; last: number }) {
+    moment.hidden = false;
     if (journey !== j) {
       choose.selectedIndex = list.indexOf(journey);
       select(false);
@@ -675,6 +714,15 @@ export function openHistory(
     // A mirror adds a second light, but the camera and burst stay with the contact.
     const originIndex =
       group?.mirrorPoints !== undefined || reward?.pulses ? group?.index : undefined;
+    const source = cue?.index ?? reward?.index ?? k;
+    const age = ms - story.display[source]!;
+    const progress = exactStop !== undefined || reduced ? 0.75 : (cue?.progress ?? age / 820);
+    // Avoid flickering through dozens of unpaced hits on a full cabinet.
+    const showChain = cue || exactStop !== undefined || clip || reduced;
+    const relay = showLinks(
+      opening || crossing || !showChain ? undefined : j.stops[source]?.link,
+      progress,
+    );
     const tier = film.draw(
       tick,
       stop,
@@ -682,7 +730,7 @@ export function openHistory(
       follow,
       originIndex,
       exactStop === undefined ? cue : undefined,
-      { ms, times: story.display },
+      { ms, times: story.display, ...(relay && { relay }) },
     );
     if (tier) figure.dataset.strike = String(tier);
     else delete figure.dataset.strike;
@@ -830,7 +878,8 @@ export function openHistory(
     },
   });
   const viewer = mount(viewport);
-  select();
+  select(!initial);
+  if (initial) playMoment({ journey: selected, ...initial });
 }
 
 /** A self-contained print with the actual peg field, etched route, and gallery miniatures. */

@@ -1,3 +1,5 @@
+import { LANDING_MILESTONE } from './fx/landingSeal.ts';
+import { liveRelay } from './fx/relicRelay.ts';
 import { createCabinetImpact } from './fx/cabinetImpact.ts';
 import { createScoreMeter, type ScoreStrike } from './impacts.ts';
 import { createReactions, multiplierInk } from './fx/reactions.ts';
@@ -8,6 +10,7 @@ import type { DiscTrack } from '../core/index.ts';
 import { crossingFinish, type ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
 import {
+  settle,
   buildPegs,
   PAIR_RULES,
   DISCS,
@@ -142,7 +145,25 @@ export function createDirector(options: DirectorOptions): Director {
   const impact = createCabinetImpact(view, frame.len(cabinet.pegRadius), prefs, options.seam);
   const meter = createScoreMeter();
   let award: ScoreStrike | undefined;
-  particles.root.add(reactions.mesh, impact.root);
+  const pointsFormat = new Intl.NumberFormat('en-US', {
+    notation: 'compact',
+    maximumSignificantDigits: 3,
+  });
+  const relay = liveRelay(
+    prefs,
+    options.vitrine,
+    view.pegPosition,
+    discs.positionOf,
+    (at, gain) => {
+      popups.word(
+        at.clone(),
+        'Chain ' + (gain > 0 ? '+' : '') + pointsFormat.format(gain) + ' pts',
+        'popup-part',
+        gain > 0 ? '#94ffe9' : '#ff9670',
+      );
+    },
+  );
+  particles.root.add(reactions.mesh, impact.root, relay.mesh);
   const repairInk = 0x55dec3;
   function drawPath(id: number, from: number, tick: number, colour: number, strength: number) {
     const track = options.trackOf(id);
@@ -985,7 +1006,11 @@ export function createDirector(options: DirectorOptions): Director {
           event.row,
           event.bin,
           !calm,
-          calm ? 1 : catchImpulse(options.trackOf(event.discId), event.tick),
+          calm
+            ? 1
+            : settle(event.after).raw >= LANDING_MILESTONE
+              ? 1.45
+              : catchImpulse(options.trackOf(event.discId), event.tick),
         );
         const at = view.binPosition(event.row, event.bin);
         const gain = calm ? undefined : multiplierInk(event);
@@ -1080,7 +1105,10 @@ export function createDirector(options: DirectorOptions): Director {
   return {
     onEvent(event, coinColour) {
       award = calm ? undefined : meter.read(event);
-      if (!calm) impact.hit(event, award?.tier ?? 0);
+      if (!calm) {
+        impact.hit(event, award?.tier ?? 0);
+        relay.hit(event);
+      }
       view.motifEvent(event);
       const link = calm ? undefined : trace.read(event);
       if (link && link.depth > 1 && event.kind === 'contact') {
@@ -1112,6 +1140,7 @@ export function createDirector(options: DirectorOptions): Director {
       diving = false;
       meter.clear();
       impact.clear();
+      relay.clear();
       award = undefined;
       strikes.reset();
       reactions.clear();
@@ -1132,6 +1161,7 @@ export function createDirector(options: DirectorOptions): Director {
         reactions.clear();
         meter.clear();
         impact.clear();
+        relay.clear();
       }
       calm = next;
     },
@@ -1139,6 +1169,7 @@ export function createDirector(options: DirectorOptions): Director {
       diving = false;
       meter.clear();
       impact.clear();
+      relay.clear();
       award = undefined;
       strikes.reset();
       reactions.clear();
@@ -1164,6 +1195,7 @@ export function createDirector(options: DirectorOptions): Director {
     update(dt) {
       meter.advance(dt);
       impact.update(dt);
+      relay.update(dt);
       strikes.update(dt);
       reactions.update(dt);
       for (let i = windows.length - 1; i >= 0; i--) {

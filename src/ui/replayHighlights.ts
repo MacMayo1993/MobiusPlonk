@@ -25,6 +25,7 @@ export function replayScenes(impacts: ReplayImpacts, times: readonly number[], r
   const { strikes, rewards } = impacts;
   let offset = 0;
   let lastCrossing = -Infinity;
+  let lastRelay = -Infinity;
   for (let i = 1; !reduced && i < times.length - 1; i++) {
     const hit = strikes[i];
     const at = times[i]!;
@@ -52,8 +53,11 @@ export function replayScenes(impacts: ReplayImpacts, times: readonly number[], r
       if (next?.pulseSource === hit.stop.peg && next.peg !== undefined)
         targets.push({ peg: next.peg, arrival: 0 });
     }
-    if (!targets.length) continue;
-    const duration = 560 + Math.min(6, targets.length) * 65;
+    const relay =
+      (hit.stop.link?.cards.length ?? 0) >= 2 && (hit === impacts.best || at - lastRelay > 1800);
+    if (relay) lastRelay = at;
+    if (!targets.length && !relay) continue;
+    const duration = Math.max(relay ? 820 : 0, 560 + Math.min(6, targets.length) * 65);
     targets.forEach((target, k) => {
       target.arrival = pulseTime(k, targets.length);
     });

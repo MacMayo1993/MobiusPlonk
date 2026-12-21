@@ -66,7 +66,7 @@ export function replayImpacts(stops: readonly Stop[]) {
     )
       strikes[i] = impact;
     if (special) specials.push(i);
-    const parent = stop.pulseSource ?? stop.mirrorSource;
+    const parent = stop.pulseSource ?? stop.mirrorSource ?? stop.answerOf;
     if (
       parent !== undefined &&
       reward &&
@@ -78,7 +78,7 @@ export function replayImpacts(stops: readonly Stop[]) {
         ...reward,
         ...(stop.mirrorSource !== undefined
           ? { mirrorPoints: (reward.mirrorPoints ?? 0) + points }
-          : { pulses: (reward.pulses ?? 0) + 1 }),
+          : stop.pulseSource !== undefined && { pulses: (reward.pulses ?? 0) + 1 }),
         stop: { ...reward.stop, chips: stop.chips, multMilli: stop.multMilli, points: stop.points },
         points: reward.points + points,
         chips: reward.chips + chips,

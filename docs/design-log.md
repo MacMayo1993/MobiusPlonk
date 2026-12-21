@@ -1,5 +1,13 @@
 # Design log
 
+## 2026-12-21 · Linked relics, PLONK evolution, landings and peg replays
+
+- A hit that activates multiple relics sends light through their frames in order and back to the scoring PLONK. Replay shows the participating cards alongside the recorded hit.
+- When a PLONK passes a score milestone, its casing opens, rotates and closes around the new rim. At one million points and above, two rings orbit the casing.
+- Large landings light up the catcher and trace its engraved channels as the score moves to the HUD. A record leaves a longer gold impression.
+- The Workshop heatmap shows hits, net value, linked hits and points lost. One strike counts once for synergy, even if several cards respond. Selecting a peg opens its strongest matching moment from the current level. Counts carry through saves. Replay clips stay in memory for the session.
+- All effects use recorded contacts and balances. The physics and scoring rules are unchanged.
+
 ## 2026-12-21 · Cabinet lighting, moving pegs and score bursts
 
 - A single light follows the strongest recent impact in play and replay. Furnace warms nearby brass, Black Hole bends the glass and Supernova lights the cabinet on detonation. A PLONK carrying a billion points casts a wider pool of light.

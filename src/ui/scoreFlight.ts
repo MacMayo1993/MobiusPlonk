@@ -14,6 +14,7 @@ interface Transfer {
   progress: number;
   half: number;
   started: boolean;
+  engraved: boolean;
 }
 
 /** The wake grows from 14 to 68 CSS pixels over a flight (tactile.css sizes it at 68). */
@@ -56,7 +57,7 @@ export function scoreFlight(
     redirect(next: HTMLElement) {
       destination = next;
     },
-    send(landing: Landing, negative: boolean) {
+    send(landing: Landing, negative: boolean, engraved = false) {
       if (
         !prefs.popups ||
         prefs.reducedMotion ||
@@ -67,6 +68,7 @@ export function scoreFlight(
       const amount = negative ? -landing.points : landing.points;
       const node = el('span', 'personal-flight', compactScore(amount));
       node.classList.toggle('debit', amount < 0);
+      node.classList.toggle('engraved', engraved);
       node.setAttribute('aria-hidden', 'true');
       node.style.opacity = '0';
       // Let the receiving chamber light up before releasing the number.
@@ -74,7 +76,8 @@ export function scoreFlight(
       moving.add({
         node,
         landing,
-        age: -0.11 - 0.058 * ahead,
+        engraved,
+        age: -(engraved ? 0.32 : 0.11) - 0.058 * ahead,
         debit: amount < 0,
         x: 0,
         y: 0,
@@ -109,7 +112,7 @@ export function scoreFlight(
       for (const flight of moving) {
         if (!flight.started) continue;
         const { node } = flight;
-        const f = Math.min(1, flight.age / 0.45);
+        const f = Math.min(1, flight.age / (flight.engraved ? 0.58 : 0.45));
         if (f >= 1) {
           node.remove();
           moving.delete(flight);

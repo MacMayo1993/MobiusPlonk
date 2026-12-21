@@ -1,3 +1,6 @@
+import { createLandingSeal, LANDING_MILESTONE } from './fx/landingSeal.ts';
+import { createRelayBeam } from './fx/relicRelay.ts';
+import { createEvolution, promotions } from './fx/evolution.ts';
 import * as THREE from 'three';
 import {
   PHYSICS,
@@ -43,6 +46,7 @@ import type { Prefs } from './prefs.ts';
 import type { Stage } from './stage.ts';
 
 export interface Recording {
+  readonly recordDisc?: number;
   readonly before: RunState;
   readonly tracks: readonly DisplayTrack[];
 }
@@ -78,6 +82,11 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
   const focus = createSpotlight(prefs);
   const burst = createReplayBurst();
   const lightsForReplay = createReplayLights(cab, view, prefs, frame.len(cab.pegRadius));
+  const seal = createLandingSeal(cab, frame, view, prefs);
+  scene.add(seal.root);
+  const beam = createRelayBeam();
+  const ends = Array.from({ length: 5 }, () => new THREE.Vector3());
+  const evolution = createEvolution(prefs);
   const light = createPlonkLight(prefs, frame.worldWidth / 2, frame.worldHeight / 2);
   const passage = createPassage();
   const fan = createPulseFan(buildPegs(cab).length);
@@ -93,6 +102,8 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
   const viewport = new THREE.Vector2();
   let lightTime = 0;
   scene.add(
+    beam.mesh,
+    evolution.root,
     burst.mesh,
     passage.mesh,
     fan.mesh,
@@ -175,7 +186,11 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
           peg?: number;
           bin?: { row: BinRow; index: number };
         },
+        rows: readonly { points: number; bin?: { row: BinRow; index: number } }[] = [],
       ) {
+        const promoted = promotions(rows);
+        const pocket = rows.findIndex((row) => !!row.bin);
+        const binAt = rows[pocket]?.bin;
         const selected = record.tracks.find((t) => t.track.discId === id)!;
         if (current !== record) {
           scale = board(record.before, selected.finish === NEGA_FINISH);
@@ -247,7 +262,11 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
               progress: number;
               targets: readonly { peg: number; arrival: number }[];
             },
-            timing?: { ms: number; times: readonly number[] },
+            timing?: {
+              ms: number;
+              times: readonly number[];
+              relay?: { peg: number; count: number; progress: number };
+            },
           ) {
             const opening = intro && tick < selected.track.startTick ? intro.at(tick) : undefined;
             const latest = clock(tick, opening?.before ? -1 : index);
@@ -260,6 +279,22 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
                 : latest;
             fan.mesh.visible = passage.mesh.visible = trail.mesh.visible = false;
             stage.seam.beginPower();
+            seal.clear();
+            if (
+              binAt &&
+              timing &&
+              index >= pocket &&
+              selected.finish !== NEGA_FINISH &&
+              (record.recordDisc === id || tally.points >= LANDING_MILESTONE)
+            ) {
+              seal.show(
+                binAt.row,
+                binAt.index,
+                record.recordDisc === id,
+                (timing.ms - timing.times[pocket]!) / 1000,
+              );
+            }
+            beam.mesh.visible = false;
             chipLight.intensity = 0;
             // Presentation time continues during fan-outs even though the recorded
             // flight is stationary. Rebuild only the visible interval on any seek.
@@ -301,6 +336,7 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
             // The impact itself is visible even on an exact event seek with zero elapsed time.
             if (age === 0) lightsForReplay.advance(0);
             const now = tick / PHYSICS.tickHz;
+            evolution.begin();
             light.begin(now - lightTime);
             lightTime = now;
             const pose = motion.at(tick);
@@ -408,6 +444,25 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
                 chipLight.intensity = 1.1;
               }
               stage.seam.addPower(coin.position, radius, tier);
+              const at = promoted[index] ?? -1;
+              if (timing && at >= 0 && !opening && !cross)
+                evolution.add(coin.position, radius, tier, (timing.ms - timing.times[at]!) / 1000);
+              const relay = timing?.relay;
+              if (relay && prefs.flashes && !prefs.reducedMotion && zoom) {
+                const aspect = viewport.x || 1;
+                const height = frame.len(distance) / Math.min(1, aspect);
+                ends[0]!.copy(view.pegPosition(relay.peg));
+                for (let q = 0; q < relay.count; q++) {
+                  const x = (q + 0.5) / relay.count - 0.5;
+                  ends[q + 1]!.set(
+                    centre.x + height * aspect * x * 0.88,
+                    centre.y - height * 0.295,
+                    0,
+                  );
+                }
+                ends[relay.count + 1]!.copy(coin.position);
+                beam.draw(ends.slice(0, relay.count + 2), relay.progress, height * 0.008);
+              }
               setScoreRim(coin, tier);
               light.add(
                 coin,
@@ -431,6 +486,7 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
             }
             for (; n < others.length; n++) others[n]!.visible = false;
             batch(others);
+            evolution.flush();
             light.flush();
             screen.draw();
             return tierShown;

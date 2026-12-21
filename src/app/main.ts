@@ -1,3 +1,5 @@
+import { createLandingSeal, LANDING_MILESTONE } from '../render/fx/landingSeal.ts';
+import { pegMoments } from './pegMoments.ts';
 import { showPrizes, showPegStats, comparePegs } from '../ui/workshopIntel.ts';
 import { fittedLinks, forecastGuards } from './pegTrials.ts';
 import {
@@ -738,6 +740,8 @@ function main(): void {
   );
   const popups = createPopups(prefs);
   const motes = createMotes(prefs);
+  const seal = createLandingSeal(cabinet, frame, view, prefs);
+  stage.scene.add(seal.root);
   const histories = new Map<number, Journey>();
   // The receipt can outlive the stage. Release a recording when its last
   // journey leaves both the landed chips and the receipt.
@@ -751,6 +755,7 @@ function main(): void {
   function clearLanded() {
     playback.clearResting();
     histories.clear();
+    seal.clear();
     deposits.clear();
   }
   const flights = createFlights(discs, cabinet);
@@ -1128,7 +1133,13 @@ function main(): void {
   }
   const setupNext = button('Enter level', 'btn btn-primary', nextRound);
   const setupActions = el('div', 'setup-actions');
-  const heatmap = mountHeatmap(cabinet, frame.top, frame.bottom - frame.top);
+  const moments = pegMoments();
+  const heatmap = mountHeatmap(cabinet, frame.top, frame.bottom - frame.top, (mode, peg) => {
+    const match = moments.find(mode, peg);
+    if (!match) return false;
+    showHistory(match.list, match.journey, { index: match.index, last: match.last });
+    return true;
+  });
   const testDrop = button('Test drop', 'btn', () => {
     if (shown?.workshop && seeingBoard) showTestDrop(modals, cabinet, shown);
   });
@@ -2150,6 +2161,8 @@ function main(): void {
       sound.cue(zone === 'crit' ? 'crit' : 'nega');
     }
     const token = generation;
+    let sealed = false;
+    seal.clear();
     let tracks: readonly DisplayTrack[] = [];
     playback.start(
       source,
@@ -2158,7 +2171,17 @@ function main(): void {
           return result?.outcome !== 'lost';
         },
         onEvent,
-        onBank: (landing) => deposits.send(landing, !!nega),
+        onBank(landing) {
+          const record = landing.points > (print?.points ?? 0);
+          const highest = !result?.drop?.discScores.some((s) => s.points > landing.points);
+          const mark =
+            !sealed && !nega && highest && (record || landing.points >= LANDING_MILESTONE);
+          if (mark) {
+            sealed = true;
+            seal.show(landing.row, landing.bin, record);
+          }
+          deposits.send(landing, !!nega, mark && prefs.flashes);
+        },
         // An early landing can still change until the last chip settles.
         onPending: (row, bin) => view.holdBin(row, bin),
         onSettle: () => view.releaseBins(),
@@ -2231,7 +2254,11 @@ function main(): void {
       )
       .map((id) => ({ name: RELICS[id].name, use: () => openVitrineCard(id, event) }));
   }
-  function showHistory(list: readonly Journey[], selected: Journey) {
+  function showHistory(
+    list: readonly Journey[],
+    selected: Journey,
+    initial?: { index: number; last: number },
+  ) {
     openHistory(
       modals,
       cabinet,
@@ -2247,11 +2274,19 @@ function main(): void {
             j.route.forEach((p, i) => {
               if (p[3]) cuts.add(j.routeTicks[i]!);
             });
-            return viewer.select(recordings.get(j)!, j.score.discId, cuts, impacts, j.origin);
+            return viewer.select(
+              recordings.get(j)!,
+              j.score.discId,
+              cuts,
+              impacts,
+              j.origin,
+              j.stops,
+            );
           },
         };
       },
       replayActions,
+      initial,
     );
   }
   function inspectLanded(event: MouseEvent) {
@@ -2360,12 +2395,15 @@ function main(): void {
     for (const id of temporaryBadges) view.setPegMemory(id, 0);
     lastDrop = drop;
     const journeys = traceJourneys(drop, before.stats.drops + 1, !!nega, before.stamps);
-    const recording = { before, tracks };
+    moments.add([before.seed, before.round].join('/'), journeys, !!nega);
+    const record = strongestPrint(before, journeys, print, !!nega);
+    const recordDisc =
+      record !== print ? landingFocus(drop, journeys, !!nega)?.journey.score.discId : undefined;
+    const recording = { before, tracks, ...(recordDisc !== undefined && { recordDisc }) };
     for (const [id, j] of journeys) {
       histories.set(playback.displayedId(id), j);
       recordings.set(j, recording);
     }
-    const record = strongestPrint(before, journeys, print, !!nega);
     if (record && record !== print) {
       print = record;
       writeText('run-print/v1', JSON.stringify(record));
@@ -2502,6 +2540,7 @@ function main(): void {
   }
 
   function skip(): void {
+    seal.clear();
     deposits.clear();
     haptics.stop();
     if (playing === 'none') return;
@@ -3911,6 +3950,7 @@ function main(): void {
       }),
       run,
     );
+    moments.clear();
     contributions = loadContributions(run);
     closeRunGuide();
     leaveMint();
@@ -4044,6 +4084,7 @@ function main(): void {
   }
 
   function showMenu(): void {
+    moments.clear();
     leaveMint();
     endShowcase();
     generation++;
@@ -5018,6 +5059,7 @@ function main(): void {
     // Score flights measure the HUD and the canvas. Run them before anything this frame
     // writes to the DOM, while the browser's layout is still clean.
     deposits.update(dt);
+    seal.update(dt);
     // The meter waits at the left rail while a banner covers the board.
     if (boardPress && board.classList.contains('is-panning')) boardPress = null;
     if (
