@@ -23,7 +23,7 @@ const cos = Math.cos,
 
 /** A bevelled section of an annulus, with its pivot at the middle of the
  * section. Each piece can roll on the tangent or open on a radial hinge. */
-function leafGeometry() {
+export function leafGeometry() {
   const section = [
     [0.8, -0.08],
     [1.15, -0.08],

@@ -1,3 +1,4 @@
+import { contactReader, type ContactLinks } from '../render/contactLinks.ts';
 import {
   ScoreReplay,
   PARTS,
@@ -60,6 +61,8 @@ export interface RoundContributions {
   pegHits?: Record<number, number>;
   /** Net live-score movement at each socket across all stages of this round. */
   pegPoints?: Record<number, number>;
+  pegLinks?: Record<number, number>;
+  pegLosses?: Record<number, number>;
 }
 
 const sectionOf = (run: RunState) => [run.seed, run.round, run.stage ?? 1].join('/');
@@ -78,6 +81,8 @@ export function loadContributions(run: RunState): RoundContributions {
       rows: [],
       pegPoints: {},
       pegHits: {},
+      pegLinks: {},
+      pegLosses: {},
       activity: null,
     }),
     run,
@@ -88,16 +93,16 @@ export function resumeContributions(saved: unknown, run: RunState): RoundContrib
   const section = sectionOf(run);
   let activity: LevelActivity | undefined;
   let pegHits: Record<number, number> | undefined;
+  let pegLinks: Record<number, number> | undefined, pegLosses: Record<number, number> | undefined;
   let pegPoints: Record<number, number> | undefined;
   if (saved && typeof saved === 'object') {
     const s = saved as Partial<RoundContributions>;
-    const validHits =
-      s.pegHits &&
-      typeof s.pegHits === 'object' &&
-      !Array.isArray(s.pegHits) &&
-      Object.entries(s.pegHits).every(
-        ([id, hits]) => /^\d+$/.test(id) && Number.isSafeInteger(hits) && hits >= 0,
-      );
+    const countMap = (v: unknown): v is Record<number, number> =>
+      !!v &&
+      typeof v === 'object' &&
+      !Array.isArray(v) &&
+      Object.entries(v).every(([id, n]) => /^\d+$/.test(id) && Number.isSafeInteger(n) && n >= 0);
+    const validHits = countMap(s.pegHits);
     const validPegs =
       s.pegPoints &&
       typeof s.pegPoints === 'object' &&
@@ -112,6 +117,8 @@ export function resumeContributions(saved: unknown, run: RunState): RoundContrib
       s.section === [run.seed, run.round, (run.stage ?? 1) - 1].join('/')
     ) {
       pegPoints = s.pegPoints;
+      if (countMap(s.pegLinks)) pegLinks = s.pegLinks;
+      if (countMap(s.pegLosses)) pegLosses = s.pegLosses;
       if (validActivity(s.activity)) activity = s.activity;
       if (validHits) pegHits = s.pegHits;
     }
@@ -143,6 +150,8 @@ export function resumeContributions(saved: unknown, run: RunState): RoundContrib
         dropIndex: s.dropIndex,
         rows: s.rows,
         ...(validActivity(s.activity) && { activity: s.activity }),
+        ...(countMap(s.pegLinks) && { pegLinks: s.pegLinks }),
+        ...(countMap(s.pegLosses) && { pegLosses: s.pegLosses }),
         ...(validHits && { pegHits: s.pegHits! }),
         ...(validPegs && { pegPoints: s.pegPoints! }),
       };
@@ -156,6 +165,8 @@ export function resumeContributions(saved: unknown, run: RunState): RoundContrib
     dropIndex: run.dropIndex,
     rows,
     ...(activity && { activity }),
+    ...(pegLinks && { pegLinks }),
+    ...(pegLosses && { pegLosses }),
     ...(pegHits && { pegHits }),
     ...(pegPoints && { pegPoints }),
   };
@@ -190,11 +201,24 @@ export function roundContributions(
   }
   const pegPoints = { ...previous.pegPoints };
   const pegHits = { ...previous.pegHits };
+  const pegLinks = { ...previous.pegLinks },
+    pegLosses = { ...previous.pegLosses };
+  const reader = contactReader();
+  const counted = new Map<number, ContactLinks>();
+  const credit = (peg: number, amount: number) => {
+    pegPoints[peg] = (pegPoints[peg] ?? 0) + amount;
+    if (amount < 0) pegLosses[peg] = (pegLosses[peg] ?? 0) - amount;
+  };
   const payoutBonuses: { source: Source; factor: number }[] = [];
   const replay = new ScoreReplay();
   let raw = 0;
   const sign = negative ? -1 : 1;
   for (const event of drop.ledger) {
+    const link = reader.read(event);
+    if (link?.linked && counted.get(link.disc) !== link) {
+      counted.set(link.disc, link);
+      pegLinks[link.peg] = (pegLinks[link.peg] ?? 0) + 1;
+    }
     if (event.kind === 'contact' && !event.passed)
       pegHits[event.pegId] = (pegHits[event.pegId] ?? 0) + 1;
     const id =
@@ -255,12 +279,11 @@ export function roundContributions(
           : undefined;
     if (bursts && raw !== before) {
       for (const { pegId, points } of bursts) {
-        pegPoints[pegId] = (pegPoints[pegId] ?? 0) + sign * points;
+        credit(pegId, sign * points);
         const stats = activity.sockets[pegId];
         if (stats?.part === 'supernovaPeg') stats.points += sign * points;
       }
-    } else if (socket !== undefined && raw !== before)
-      pegPoints[socket] = (pegPoints[socket] ?? 0) + sign * (raw - before);
+    } else if (socket !== undefined && raw !== before) credit(socket, sign * (raw - before));
   }
   const { raw: finalRaw, payout } = drop.settlement;
   // Payout factors apply to the completed tally. Preserve their grant order so a
@@ -288,5 +311,7 @@ export function roundContributions(
     rows: [...rows.values()],
     pegPoints,
     pegHits,
+    pegLinks,
+    pegLosses,
   };
 }

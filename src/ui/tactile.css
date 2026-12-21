@@ -184,3 +184,14 @@
   border: 1px solid #433829;
   background: linear-gradient(90deg, #302a23, #e6d9b5, #635e51);
 }
+
+:root:not([data-no-flashes]) .personal-flight.engraved {
+  padding: 4px 12px;
+  border-radius: 4px 14px;
+  font-size: clamp(18px, 5vw, 26px);
+  background: linear-gradient(120deg, #e9b14c, #fff6c2 31%, #f4bf5e 62%, #fff8c5);
+  box-shadow:
+    inset 0 0 0 2px #a66920,
+    0 3px 8px #24100094,
+    0 0 18px #ffc554a3;
+}

@@ -1,3 +1,4 @@
+import { contactReader, type ContactLinks } from '../render/contactLinks.ts';
 import {
   ABILITIES,
   PAIR_RULES,
@@ -26,6 +27,10 @@ export interface Stop {
   /** Absolute ledger tick, including adjustments after this chip landed. */
   tick: number;
   event?: number;
+  link?: ContactLinks;
+  /** A card or stamp answering this socket, kept separate in the ledger. */
+  answerOf?: number;
+  allocations?: readonly { pegId: number; points: number }[];
   label: string;
   point: number;
   peg?: number;
@@ -161,6 +166,7 @@ export function traceJourneys(
   // broke the ring, even if that chip later merged into a sibling.
   const intact = new Set(stamps?.filter((s) => s.stamp === 'minimalist').map((s) => s.pegId));
   const byId = new Map<number, Journey>();
+  const reader = contactReader();
   const warps = new Map<number, Set<number>>();
   const tracks = new Map(drop.tracks.map((t) => [t.discId, t]));
   for (const score of drop.discScores) {
@@ -185,6 +191,7 @@ export function traceJourneys(
   }
   // Index events in a single ledger pass even when a drop spawned dozens of chips.
   for (const [event, e] of drop.ledger.entries()) {
+    const link = reader.read(e);
     if (!('discId' in e)) continue;
     // The parent's track survives even when its own score was absorbed in a fusion.
     // A re-entry uses a dummy peg id of zero. Never light that socket as its source.
@@ -306,8 +313,10 @@ export function traceJourneys(
         (broke ? ' · Minimalist lost' : '') +
         (e.scaled ? ' · Scaled' : '') +
         (e.repeatReduced ? ' · Half bonus' : ''),
-      ...(e.kind === 'contact' && !e.passed && { event }),
+      ...(e.kind === 'contact' && !e.passed && { event, ...(link && { link }) }),
       ...(e.kind === 'pulse' && { pulseSource: e.sourcePegId }),
+      ...(link && (e.kind === 'relic' || e.kind === 'stamp') && { answerOf: link.peg }),
+      ...(e.kind === 'transfer' && e.novaBursts && { allocations: e.novaBursts }),
       ...(mirrorSource !== undefined && { mirrorSource }),
       ...((e.kind === 'contact' ||
         e.kind === 'cross' ||

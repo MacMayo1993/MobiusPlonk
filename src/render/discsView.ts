@@ -1,3 +1,4 @@
+import { createEvolution, EVOLUTION_SECONDS } from './fx/evolution.ts';
 import * as THREE from 'three';
 import { ScoreLabel } from './scoreLabel.ts';
 import { DISC_START, settle, formatMilli, type LedgerEvent, type Tally } from '../core/index.ts';
@@ -573,7 +574,8 @@ export function createDiscsView(
   const crown = createCrown();
   let winner: number | undefined;
   let crownAge = 0;
-  root.add(light.root, light.reflections, crown);
+  const evolution = createEvolution(prefs);
+  root.add(light.root, light.reflections, crown, evolution.root);
   const batchLanded = createLandedChips(root);
   // Build the plain chip's landed batches now, empty, so their shaders compile with the board's
   // instead of when the first chip settles mid-drop.
@@ -620,6 +622,7 @@ export function createDiscsView(
       factor: HTMLSpanElement;
       points: number;
       tier: number;
+      promoted: number;
       heat: number;
       fusion: number;
       sparkWait: number;
@@ -635,6 +638,8 @@ export function createDiscsView(
     for (const entry of pool.values()) setScoreRim(entry.object, 0);
     tags.clear();
     lens?.beginPower();
+    evolution.begin();
+    evolution.flush();
     light.begin(0);
     light.flush();
   }
@@ -660,6 +665,7 @@ export function createDiscsView(
         factor,
         points: 0,
         tier: 0,
+        promoted: EVOLUTION_SECONDS,
         heat: 0,
         fusion: 0,
         sparkWait: 0,
@@ -674,6 +680,7 @@ export function createDiscsView(
     if (tag.number.textContent !== points) tag.number.textContent = points;
     const tier = lightTier(value);
     if (tag.tier !== tier) {
+      tag.promoted = tier > tag.tier ? 0 : EVOLUTION_SECONDS;
       tag.tier = tier;
       tag.object.element.dataset.tier = String(tier);
     }
@@ -979,6 +986,7 @@ export function createDiscsView(
         next = -1;
       lens?.beginPower();
       helixPhase = (helixPhase + dt * 6) % (Math.PI * 2);
+      evolution.begin();
       light.begin(dt);
       if (winner !== undefined) {
         const chip = pool.get(winner);
@@ -1000,6 +1008,7 @@ export function createDiscsView(
       }
       for (const [id, entry] of pool) {
         const tag = tags.get(id);
+        if (tag) tag.promoted += dt;
         if (tag) {
           const { object } = tag;
           tag.landed = Math.max(0, tag.landed - dt);
@@ -1046,6 +1055,8 @@ export function createDiscsView(
             next = power;
           }
           if (tag) {
+            if (detail)
+              evolution.add(entry.object.position, radius * chipScale, tag.tier, tag.promoted);
             if (detail) lens?.addPower(entry.object.position, radius * chipScale, tag.tier);
             light.add(entry.object, radius * chipScale, tint, tag.tier, tag.fusion, tag.heat);
             tag.fusion = Math.max(0, tag.fusion - dt / 0.4);
@@ -1111,6 +1122,7 @@ export function createDiscsView(
         );
       }
 
+      evolution.flush();
       light.flush(!crowded);
       drawFlying();
 
