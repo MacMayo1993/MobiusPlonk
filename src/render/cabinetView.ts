@@ -212,6 +212,8 @@ export interface SocketMark {
 
 export interface CabinetViewOptions {
   readonly compact?: boolean;
+  /** Keep the lit rims visible outside the replay's travelling spotlight. */
+  readonly flareOverlay?: boolean;
   readonly prefs: Prefs;
   /** Builds a disc mesh (shared with drop playback so both look the same). */
   readonly makeDisc: (finish?: ChipFinish) => THREE.Object3D;
@@ -968,6 +970,7 @@ export function createCabinetView(
   };
   // Flares: a white-hot core, a halo and a ripple ring over each peg that is struck.
   const flares = createPegFlares(pegPositions, capRadius * 1.15, capRadius * 4.2);
+  if (options.flareOverlay) flares.root.renderOrder = 1;
   // Marks on the glass for pegs whose rule reaches past them: fields, arrows, hazards.
   const pegMarks = createPegMarks(pegPositions, capRadius * 1.12, crownZ + 0.02, compact);
   let faceScale = 1;

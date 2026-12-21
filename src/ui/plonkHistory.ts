@@ -2,7 +2,9 @@ import {
   buildPegs,
   formatMilli,
   MILLI,
+  mirrorSocket,
   mulMilli,
+  PARTS,
   RELICS,
   type Cabinet,
   type Placement,
@@ -12,6 +14,7 @@ import type { Journey, LandingFocus, PathPoint, PrintRecord, Stop } from '../app
 import {
   highlightPace,
   replayImpacts,
+  specialsPace,
   type ReplayImpacts,
   type ReplayImpact,
 } from './replayImpacts.ts';
@@ -168,7 +171,7 @@ interface HistoryView {
     endTick: number;
     introMs: number;
     revealMs: number;
-    draw(tick: number, tally: Stop, index: number, follow: boolean, pulseOrigin?: number): void;
+    draw(tick: number, tally: Stop, index: number, follow: boolean, originIndex?: number): void;
   };
   close(): void;
 }
@@ -222,6 +225,10 @@ function animateJourney(
       `<g class="route-ink" fill="none" stroke-width="3" stroke-linecap="round" opacity=".68">${paths.join('')}</g>
      <path class="route-wake" fill="none" stroke-width="9" stroke-linecap="round" opacity=".17"/>
      <g class="route-hits">${marks.join('')}</g>
+     <g class="route-mirror" visibility="hidden" stroke="#864509" stroke-width="6">
+       <path fill="none"/>
+       <rect x="-18" y="-18" width="36" height="36" fill="#ffce50"/>
+     </g>
      <circle class="route-hit" r="24" fill="none" stroke-width="4"/>
      <g class="route-chip" fill="currentColor">
        <circle r="29" opacity=".13"/><circle r="18" stroke="#fff3d7" stroke-width="4"/>
@@ -231,6 +238,7 @@ function animateJourney(
   const chip = figure.querySelector<SVGGElement>('.route-chip')!;
   const wake = figure.querySelector<SVGPathElement>('.route-wake')!;
   const ring = figure.querySelector<SVGCircleElement>('.route-hit')!;
+  const reflection = figure.querySelector<SVGGElement>('.route-mirror')!;
   const pins = figure.querySelectorAll<SVGGElement>('.route-hits > g');
   const traces = figure.querySelectorAll<SVGPathElement>('.route-ink path');
   const sizes = [...traces].map((p) => p.getTotalLength());
@@ -270,6 +278,18 @@ function animateJourney(
         pins[lit++]!.setAttribute('visibility', 'visible');
       while (lit > 0 && firstHits[lit - 1]! > stop)
         pins[--lit]!.setAttribute('visibility', 'hidden');
+      // The reflected socket can lie outside the close-up.
+      const source = j.stops[stop]!.mirrorSource;
+      reflection.setAttribute('visibility', source === undefined ? 'hidden' : 'visible');
+      if (source !== undefined) {
+        const from = pegs[source]!;
+        const to = mirrorSocket(cab, from);
+        reflection.firstElementChild!.setAttribute('d', `M${from.x} ${from.y}H${to.x}`);
+        reflection.lastElementChild!.setAttribute(
+          'transform',
+          `translate(${to.x} ${to.y}) rotate(45)`,
+        );
+      }
       // A card or the final subtotal may share the contact's exact position.
       let hit = stop;
       while (
@@ -320,7 +340,10 @@ function impactCaption(figure: HTMLElement, live: HTMLElement, reduced: boolean)
         const cash = stop.cash
           ? (stop.cash < 0 ? '−$' : '+$') + compactScore(Math.abs(stop.cash))
           : '';
-        const name = stop.label.replace(/ · Scaled$/, '');
+        const name =
+          impact.mirrorPoints !== undefined && stop.part
+            ? PARTS[stop.part].name
+            : stop.label.replace(/ · Scaled$/, '');
         source.textContent = impact.pulses
           ? name.replace(/ Peg$/, '') +
             ' + ' +
@@ -339,7 +362,14 @@ function impactCaption(figure: HTMLElement, live: HTMLElement, reduced: boolean)
               : impact.special && tone === 'tap'
                 ? 'Activated'
                 : '0 pts');
-        detail.textContent = change !== cash && change !== 'No score change' ? change : '';
+        detail.textContent =
+          impact.mirrorPoints !== undefined
+            ? signedCompact(points - impact.mirrorPoints) +
+              ' · Chirico ' +
+              signedCompact(impact.mirrorPoints)
+            : change !== cash && change !== 'No score change'
+              ? change
+              : '';
         figure.dataset.reward = best ? 'best' : tone;
         root.classList.toggle('is-best', best);
       } else delete figure.dataset.reward;
@@ -441,23 +471,27 @@ export function openHistory(
         'Drop ' + selected.number + ' · PLONK ' + (selected.score.discId + 1),
       ),
     );
-  let onlySpecial = false;
-  const filter = button('', 'route-filter', () => {
-    onlySpecial = !onlySpecial;
-    filterRows();
-    centerRow(current);
+  let focusSpecials = false;
+  const specials = button('', 'route-specials', () => {
+    focusSpecials = !focusSpecials;
+    updateSpecials();
+    if (focusSpecials && elapsed === duration && !reduced) play();
   });
-  filter.setAttribute('aria-label', 'Show only special peg interactions');
-  choices.append(filter);
+  specials.setAttribute(
+    'aria-label',
+    'Specials. Fast-forward between special pegs and slow down on contact',
+  );
+  choices.append(specials);
   panel.append(choices);
-  function filterRows() {
+  function updateSpecials() {
     const count = impacts.specials.length;
-    if (!count) onlySpecial = false;
-    filter.hidden = !count;
-    filter.textContent = onlySpecial ? 'All hits' : '✦ Specials ' + count;
-    filter.setAttribute('aria-pressed', String(onlySpecial));
-    filter.title = onlySpecial ? 'Show all hits' : 'Show special peg interactions only';
-    for (const [i, row] of rows.entries()) row.hidden = onlySpecial && !impacts.strikes[i]?.special;
+    if (!count) focusSpecials = false;
+    specials.hidden = !count;
+    specials.textContent = '✦ Specials ' + count;
+    specials.setAttribute('aria-pressed', String(focusSpecials));
+    specials.title = focusSpecials
+      ? 'Return to normal playback'
+      : 'Fast-forward between specials and slow down on contact';
   }
   let marked: HTMLButtonElement | undefined;
   function centerRow(k: number) {
@@ -467,16 +501,13 @@ export function openHistory(
       reward &&
       reward.stop.tick === j.stops[k]!.tick &&
       k < rows.length - 1 &&
-      (pinned === undefined || onlySpecial) &&
-      (reward.pulses || !impacts.strikes[k]);
+      pinned === undefined &&
+      (reward.pulses || reward.mirrorPoints !== undefined || !impacts.strikes[k]);
     const selected = grouped ? reward.index : k;
-    const anchor = onlySpecial
-      ? (impacts.specials.findLast((i) => i <= selected) ?? impacts.specials[0]!)
-      : selected;
-    const row = rows[anchor]!;
+    const row = rows[selected]!;
     marked?.removeAttribute('aria-current');
     marked = row;
-    if (anchor === selected) row.setAttribute('aria-current', 'step');
+    row.setAttribute('aria-current', 'step');
     history.scrollTop = row.offsetTop - (history.clientHeight - row.offsetHeight) / 2;
   }
   const picks = el('div', 'exhibit-options');
@@ -490,6 +521,7 @@ export function openHistory(
   let j = selected;
   let impacts: ReplayImpacts;
   let pace: ReturnType<typeof highlightPace>;
+  let focusedPace: ReturnType<typeof specialsPace>;
   let replay: ReturnType<typeof animateJourney>;
   let film: ReturnType<HistoryView['select']>;
   let pinned: number | undefined;
@@ -517,7 +549,12 @@ export function openHistory(
     const previous = j.stops[i - 1];
     const final = i === j.stops.length - 1;
     const delta = stop.points - (previous?.points ?? 0);
-    const peg = stop.peg === undefined ? undefined : pegs[stop.peg];
+    const peg =
+      stop.mirrorSource !== undefined
+        ? mirrorSocket(cab, pegs[stop.mirrorSource]!)
+        : stop.peg === undefined
+          ? undefined
+          : pegs[stop.peg];
     const location = peg ? 'R' + (peg.row + 1) + ' C' + (peg.col + 1) + ' · ' : '';
     const detail = !previous ? score(stop.chips) + ' base' : hitChange(stop, previous);
     const source = el('span', 'route-source', stop.label);
@@ -556,11 +593,15 @@ export function openHistory(
     track.valueAsNumber = ms;
     const { ink, stop: k, tick } = replay.draw(ms, opening ? 0 : exactStop);
     const stop = j.stops[k]!;
+    const group = impacts.rewards[k];
     const reward =
-      exactStop !== undefined && stop.pulseSource !== undefined
+      exactStop !== undefined && (stop.pulseSource !== undefined || stop.mirrorSource !== undefined)
         ? impacts.strikes[k]
-        : impacts.rewards[k];
-    film.draw(tick, stop, k, follow, reward?.pulses ? reward.index : undefined);
+        : group;
+    // A mirror adds a second light, but the camera and burst stay with the contact.
+    const originIndex =
+      group?.mirrorPoints !== undefined || reward?.pulses ? group?.index : undefined;
+    film.draw(tick, stop, k, follow, originIndex);
     origin.hidden = !opening;
     figure.classList.toggle('is-opening', opening);
     if (opening && j.origin) {
@@ -620,7 +661,11 @@ export function openHistory(
       // Don't skip straight to the result when a background tab becomes visible again.
       const dt = Math.max(0, Math.min(now - last, 100));
       const speed = rates[rate]!;
-      const next = !reduced && speed === 1 ? pace(elapsed, dt) : elapsed + speed * dt;
+      const next = focusSpecials
+        ? focusedPace(elapsed, speed * dt)
+        : !reduced && speed === 1
+          ? pace(elapsed, dt)
+          : elapsed + speed * dt;
       paint(Math.min(duration, next));
       last = now;
       if (elapsed === duration) pause();
@@ -635,9 +680,10 @@ export function openHistory(
     film = viewer.select(j, impacts);
     replay = animateJourney(guide, cab, j, paper, film.endTick);
     pace = highlightPace(impacts, replay.stopTimes);
+    focusedPace = specialsPace(impacts, replay.stopTimes);
     rows = j.stops.map(eventRow);
     history.replaceChildren(...rows);
-    filterRows();
+    updateSpecials();
     if (j.origin) {
       const number = j.score.discId + 1;
       origin.replaceChildren(

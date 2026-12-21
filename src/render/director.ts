@@ -10,10 +10,8 @@ import {
   PAIR_RULES,
   DISCS,
   launchHeight,
-  mirrorSocket,
   PARTS,
   RELICS,
-  splitStampReward,
   type BinRow,
   type Cabinet,
   type Face,
@@ -26,6 +24,7 @@ import type { CabinetView } from './cabinetView.ts';
 import type { GalleryVitrine } from './galleryVitrine.ts';
 import type { CabinetFrame } from './coords.ts';
 import { DISC_Z, type DiscsView } from './discsView.ts';
+import { contactLight, lightMirror, lightProof } from './pegLights.ts';
 import { pegSignal } from './fx/pegFlares.ts';
 import type { Particles } from './fx/particles.ts';
 import type { Popups } from './fx/popups.ts';
@@ -501,11 +500,6 @@ export function createDirector(options: DirectorOptions): Director {
         const at = view.pegPosition(event.pegId);
         // Sample the incoming side and outgoing path at the contact tick. One display
         // frame can contain several bounces, especially in a sped-up Mint flight.
-        const beforeX = track?.xs[i - 1] ?? peg.x;
-        const beforeY = track?.ys[i - 1] ?? peg.y - 1;
-        const rim = event.passed
-          ? undefined
-          : (event.rim ?? { x: beforeX - peg.x, y: beforeY - peg.y });
         const hitX = track?.xs[i] ?? peg.x;
         const afterX = (track?.xs[i + 1] ?? hitX) - hitX;
         const inboard = peg.x < cabinet.width / 2 ? 1 : -1;
@@ -516,21 +510,8 @@ export function createDirector(options: DirectorOptions): Director {
             : afterX > 0
               ? -1
               : 1;
-        const split = event.stamp ? splitStampReward(event.stamp, event.ops, event.cash) : null;
-        const stamp =
-          split && (split.reward.ops.length || split.reward.cash) ? event.stamp : undefined;
-        const signal =
-          event.guarded || event.reversed || (event.quotientLinks && event.hazard === 'rift')
-            ? 'refund'
-            : pegSignal(event);
-        const special = event.part !== 'blackHole' && !event.passed ? event.part : null;
-        let hitColour = FACE_GLOW[event.face];
-        if (event.hazard) hitColour = HAZARD_COLORS[event.hazard];
-        if (event.part) hitColour = PART_COLORS[event.part];
-        if (stamp) hitColour = STAMP_COLORS[stamp];
-        hitColour = scoreInk(event) ?? hitColour;
-        if (signal === 'drain') hitColour = 0xe54840;
-        if (signal === 'refund') hitColour = 0x55dec3;
+        const { rim, split, stamp, signal, special, colour } = contactLight(event, peg, track);
+        let hitColour = colour;
         if (calm && coinColour !== undefined) hitColour = coinColour;
         const crowded = !calm && discs.isCrowded();
         // Keep full cues for hazards, recovery, special payouts and linked pegs.
@@ -831,12 +812,13 @@ export function createDirector(options: DirectorOptions): Director {
           break;
         }
         if (event.relic === 'savantEuclid' && event.proofPegs?.length) {
-          const proofColour = event.proofFace === 1 ? FACE_GLOW[1] : FACE_GLOW[0];
-          const points = event.proofPegs.map((pegId) => view.pegPosition(pegId).clone());
+          const { points, colour: proofColour } = lightProof(
+            view,
+            event.proofPegs,
+            event.proofFace,
+          );
           options.vitrine.showEuclidProof(points, proofColour, prefs.reducedMotion);
-          event.proofPegs.forEach((pegId, idx) => {
-            view.flashPeg(pegId, 1.35, proofColour);
-            view.glowFilament(pegId, proofColour, 0.9, false);
+          points.forEach((_, idx) => {
             if (!prefs.reducedMotion && idx > 0) {
               const fromPos = points[idx - 1]!.clone().setZ(0.24);
               const toPos = points[idx]!.clone().setZ(0.24);
@@ -854,13 +836,9 @@ export function createDirector(options: DirectorOptions): Director {
           const hitId = lastContactPeg.get(event.discId);
           const hitPeg = hitId !== undefined ? pegs[hitId] : undefined;
           if (hitPeg) {
-            const mirrorId = mirrorSocket(cabinet, hitPeg).id;
-            const fromPos = view.pegPosition(hitPeg.id).clone();
-            const toPos = view.pegPosition(mirrorId).clone();
-            options.vitrine.showChiricoMirror(fromPos, toPos, prefs.reducedMotion);
-            view.flashPeg(mirrorId, 1.25, 0xe8b468);
-            view.glowFilament(mirrorId, 0xe8b468, 0.75, false);
-            if (!calm) popups.score(toPos.clone().setZ(0.2), event.ops, event.cash);
+            const { from, to } = lightMirror(view, cabinet, hitPeg);
+            options.vitrine.showChiricoMirror(from, to, prefs.reducedMotion);
+            if (!calm) popups.score(to.clone().setZ(0.2), event.ops, event.cash);
             break;
           }
         }

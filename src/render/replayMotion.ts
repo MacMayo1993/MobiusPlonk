@@ -67,15 +67,16 @@ export function replayMotion(selected: DisplayTrack, cuts: ReadonlySet<number>, 
  * the visible tail. Seeking between two rows on one tick respects the row order. */
 export function replayLightClock<T extends { stop: { tick: number } }>(
   strikes: readonly (T | undefined)[],
-  lights: { clear(): void; advance(seconds: number): void; strike(hit: T): void },
+  lights: { clear(through: number): void; advance(seconds: number): void; strike(hit: T): void },
 ) {
   let last = -Infinity;
   let cursor = -1;
   let latest: T | undefined;
-  const lifetime = PHYSICS.tickHz * 0.8;
+  // The longest light is Euclid's 1.15-second proof. A seek must also
+  // restore spent motifs from before this window without replaying their flashes.
+  const lifetime = PHYSICS.tickHz * 1.15;
   return (tick: number, index: number) => {
     if (tick < last || index < cursor || tick - last > lifetime) {
-      lights.clear();
       latest = undefined;
       const cutoff = tick - lifetime;
       last = tick;
@@ -86,6 +87,7 @@ export function replayLightClock<T extends { stop: { tick: number } }>(
         if (hit) last = hit.stop.tick;
         cursor--;
       }
+      lights.clear(cursor);
     }
     while (cursor < index) {
       const hit = strikes[++cursor];

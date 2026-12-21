@@ -1,5 +1,16 @@
 # Design log
 
+## 2026-12-20 · Peg lights in PLONK replays
+
+- Replay reads the recorded contact and incoming flight sample to light the struck side of the rim. Regular hits glow for 0.55 seconds of recorded time. Special pegs glow for a second, with their fitted motifs and linked effects.
+- Chirico lights the reflected socket and marks it on the route guide. The peg hit and mirror bonus share a caption and slowdown. Each score row still shows its own change. Euclid lights the recorded proof in order.
+- Rewinding restores the earlier lights and motif state. Replaying a drop leaves the score, board and save unchanged.
+
+## 2026-12-20 · Specials playback
+
+- Specials keeps every score row visible. At 1× the replay runs at 3× between interactions, slows on approach and plays the contact at 0.4× or slower. Closely spaced hits get at least 280 ms each. A gate flip or a set of pulses at the same instant shares one slowdown.
+- The parent PLONK's approach and the final landing keep their original timing. The speed button scales the entire sequence. Switching modes keeps the current position and pause state. Turning Specials on after the replay finishes plays it again, unless reduced motion is enabled.
+
 ## 2026-12-20 · Replay impacts
 
 - The selected PLONK lights each struck peg and shows the point change with its base and multiplier changes. A gate flip keeps the contact visible. A rescue lights both pegs and draws the link between them. The landing lights the catcher. Pulses on the same tick show the combined change from the triggering peg and its neighbours. Selecting a row shows just that peg's contribution.
