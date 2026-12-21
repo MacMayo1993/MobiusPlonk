@@ -9,7 +9,7 @@ import {
   type RunState,
 } from '../core/index.ts';
 import type { Journey, LandingFocus, PathPoint, PrintRecord, Stop } from '../app/plonkHistory.ts';
-import { el, button, score } from './dom.ts';
+import { el, button, score, compactScore } from './dom.ts';
 import { journeyTimeline, plonkTrail } from './plonkTrail.ts';
 import { itemArtMarkup, motifArt } from './workshopArt.ts';
 import type { ModalHost } from './modal.ts';
@@ -156,8 +156,27 @@ const protections = (stop?: Stop) => (stop?.guard ? [stop.guard] : (stop?.quotie
 
 // Build the board once per selection. During playback only the live stroke, the
 // chip and newly passed pegs change. A seek backwards also unlights later hits.
-function animateJourney(figure: HTMLElement, cab: Cabinet, j: Journey, paper: string) {
-  const { strokes, duration, at, stopTimes } = journeyTimeline(j);
+interface ReplayHit {
+  peg: number;
+  linked: number[];
+  loss: boolean;
+}
+interface HistoryView {
+  select(journey: Journey): {
+    endTick: number;
+    draw(tick: number, points: number, hit: ReplayHit | undefined, follow: boolean): void;
+  };
+  close(): void;
+}
+
+function animateJourney(
+  figure: HTMLElement,
+  cab: Cabinet,
+  j: Journey,
+  paper: string,
+  endTick: number,
+) {
+  const { strokes, duration, at, stopTimes, tickAt } = journeyTimeline(j, endTick);
   const pegs = buildPegs(cab);
   const hits = new Set<number>();
   const stamped = new Set<number>();
@@ -210,6 +229,7 @@ function animateJourney(figure: HTMLElement, cab: Cabinet, j: Journey, paper: st
   const pins = figure.querySelectorAll<SVGGElement>('.route-hits > g');
   const traces = figure.querySelectorAll<SVGPathElement>('.route-ink path');
   const sizes = [...traces].map((p) => p.getTotalLength());
+  let mark: ReplayHit | undefined;
   let lit = 0;
   let active = -1,
     previous = -1;
@@ -257,14 +277,16 @@ function animateJourney(figure: HTMLElement, cab: Cabinet, j: Journey, paper: st
       const id = j.stops[hit]!.peg,
         peg = id === undefined ? null : pegs[id];
       ring.setAttribute('visibility', peg ? 'visible' : 'hidden');
+      mark = undefined;
       if (peg) {
         const loss = hit > 0 && j.stops[hit]!.points < j.stops[hit - 1]!.points;
+        mark = { peg: peg.id, loss, linked: protections(j.stops[hit]).map((link) => link.source) };
         ring.setAttribute('stroke', loss ? '#ac281b' : links.has(peg.id) ? '#08755a' : '#12577b');
         ring.setAttribute('transform', `translate(${peg.x} ${peg.y})`);
       }
       previous = stop;
     }
-    return { ink: stroke.ink, stop };
+    return { ink: stroke.ink, stop, mark, tick: tickAt(ms) };
   }
   return { draw, duration, stopTimes };
 }
@@ -274,6 +296,7 @@ export function openHistory(
   cab: Cabinet,
   list: readonly Journey[],
   selected: Journey,
+  mount: (host: HTMLElement) => HistoryView,
   actions?: (j: Journey, event: number) => { name: string; use: () => void }[],
 ) {
   const body = el('div', 'modal-body journey');
@@ -287,7 +310,26 @@ export function openHistory(
       ),
     );
   choose.selectedIndex = list.indexOf(selected);
+  const reduced = document.documentElement.dataset.motion === 'reduced';
+  let follow = !reduced;
   const figure = el('div', 'route-figure');
+  const viewport = el('div', 'route-viewport');
+  viewport.setAttribute('aria-hidden', 'true');
+  const guide = el('div', 'route-guide');
+  const scope = button('', 'route-scope', () => {
+    follow = !follow;
+    setScope();
+    paint(elapsed, current);
+  });
+  function setScope() {
+    scope.textContent = follow ? 'Full board' : 'Follow';
+    scope.title = follow ? 'Show the full board' : 'Zoom in on the selected PLONK';
+    figure.classList.toggle('is-wide', !follow);
+  }
+  setScope();
+  const live = el('span', 'route-live');
+  live.setAttribute('aria-hidden', 'true');
+  figure.append(viewport, guide, scope, live);
   const track = el('input');
   track.type = 'range';
   track.min = '0';
@@ -298,7 +340,16 @@ export function openHistory(
     if (frame) pause();
     else play();
   });
-  controls.append(toggle, track);
+  const rates = [1, 0.5, 2];
+  let rate = 0;
+  const speed = button('1×', 'btn route-speed', () => {
+    rate = (rate + 1) % rates.length;
+    speed.textContent = rates[rate] + '×';
+    speed.setAttribute('aria-label', 'Playback speed ' + speed.textContent);
+  });
+  speed.setAttribute('aria-label', 'Playback speed 1×');
+  speed.title = 'Change playback speed';
+  controls.append(toggle, track, speed);
   const summary = el('div', 'route-summary');
   const caption = el('span', 'route-caption'),
     equation = el('strong', 'route-sum');
@@ -312,14 +363,27 @@ export function openHistory(
   history.addEventListener('touchmove', pause, { passive: true });
   const pegs = buildPegs(cab);
   let rows: HTMLButtonElement[] = [];
-  if (list.length > 1) body.append(choose);
+  const panel = el('div', 'route-panel');
+  if (list.length > 1) panel.append(choose);
+  else
+    panel.append(
+      el(
+        'strong',
+        'route-identity',
+        'Drop ' + selected.number + ' · PLONK ' + (selected.score.discId + 1),
+      ),
+    );
   const picks = el('div', 'exhibit-options');
   picks.hidden = true;
-  body.append(figure, controls, summary, picks, history);
+  panel.append(summary, picks, history);
+  const player = el('div', 'route-player');
+  player.append(figure, controls);
+  body.append(player, panel);
 
   const paper = field(cab, []);
   let j = selected;
   let replay: ReturnType<typeof animateJourney>;
+  let film: ReturnType<HistoryView['select']>;
   let current = -1,
     elapsed = 0,
     duration = 0,
@@ -368,10 +432,11 @@ export function openHistory(
   function paint(ms: number, exactStop?: number) {
     elapsed = ms;
     track.valueAsNumber = ms;
-    const { ink, stop: k } = replay.draw(ms, exactStop);
+    const { ink, stop: k, mark, tick } = replay.draw(ms, exactStop);
     const stop = j.stops[k]!;
+    film.draw(tick, stop.points, mark, follow);
     const label = names[ink] + ' · ' + (k + 1) + ' / ' + j.stops.length;
-    if (caption.textContent !== label) {
+    if (caption.textContent !== label || k !== current) {
       caption.textContent = label;
       track.setAttribute(
         'aria-valuetext',
@@ -385,13 +450,14 @@ export function openHistory(
     const row = rows[k]!;
     row.setAttribute('aria-current', 'step');
     const rounded = ((stop.chips % MILLI) * (stop.multMilli % MILLI)) % MILLI !== 0;
+    live.textContent = compactScore(stop.points) + ' pts';
     equation.textContent =
       score(stop.chips) +
       ' × ' +
       mult(stop.multMilli) +
       (rounded ? ' ≈ ' : ' = ') +
       score(stop.points);
-    history.scrollTop = row.offsetTop + row.offsetHeight - history.clientHeight;
+    history.scrollTop = row.offsetTop - (history.clientHeight - row.offsetHeight) / 2;
   }
   function pause() {
     cancelAnimationFrame(frame);
@@ -406,7 +472,7 @@ export function openHistory(
     let last = performance.now();
     function advance(now: number) {
       // Don't skip straight to the result when a background tab becomes visible again.
-      paint(Math.min(duration, elapsed + Math.max(0, Math.min(now - last, 100))));
+      paint(Math.min(duration, elapsed + rates[rate]! * Math.max(0, Math.min(now - last, 100))));
       last = now;
       if (elapsed === duration) pause();
       else frame = requestAnimationFrame(advance);
@@ -416,13 +482,14 @@ export function openHistory(
   function select() {
     pause();
     j = list[choose.selectedIndex]!;
-    replay = animateJourney(figure, cab, j, paper);
+    film = viewer.select(j);
+    replay = animateJourney(guide, cab, j, paper, film.endTick);
     rows = j.stops.map(eventRow);
     history.replaceChildren(...rows);
     current = -1;
     duration = replay.duration;
     track.max = String(duration);
-    if (!replay.stopTimes.at(-1) || document.documentElement.dataset.motion === 'reduced') {
+    if (!duration || reduced) {
       paint(duration);
       pause();
     } else {
@@ -445,10 +512,14 @@ export function openHistory(
   });
   const dialog = modals.open({
     title: 'PLONK replay',
-    className: 'modal-small leaf-dialog',
+    className: 'replay-dialog leaf-dialog',
     body,
-    onClose: pause,
+    onClose() {
+      pause();
+      viewer.close();
+    },
   });
+  const viewer = mount(viewport);
   select();
 }
 

@@ -1,5 +1,11 @@
 # Design log
 
+## 2026-12-20 · Replonk and the peg close-up
+
+- Peg and card previews spend 1.2 seconds framing the item and 1.4 seconds showing its features. The same example plays at half speed, then stays on screen. Next returns to the Shoppe or Mint. Replonk starts the preview again, including mid-flight, using the original search result. Tapping elsewhere on the board leaves it open.
+- A motif purchase zooms in on the chosen peg. The previous rim lifts away and the new engraved rim turns into place. A part sold with a motif shows the fitting before its example. Reduced motion shows the fitted design without the movement. The purchase is saved once, even if the player skips or replays the fitting.
+- A PLONK selected in a drop recap follows the recorded flight on the 3D cabinet. Its route and score events stay in sync with the playhead. The route guide also works when no flight was retained.
+
 ## 2026-12-20 · Fewer draws, and the showcase search off the frame (presentation only)
 
 - The showcase's example search (a dozen preview drops for a peg or a card) runs in a worker. It used to run one preview drop per frame on the main thread during the camera move; on a desktop slowed to phone speed (4×) a single drop took up to 15 ms of a 16.7 ms frame. The main thread now only posts the job and checks for the answer (1.5 ms at worst at 4×), and the answer comes back in 2 to 11 frames, well inside the 1.35 s before the example starts. Without a worker, or if it fails, the search runs on the main thread as before. The example is the same either way.

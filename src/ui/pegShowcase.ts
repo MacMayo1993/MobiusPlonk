@@ -1,5 +1,5 @@
 import type { PartId } from '../core/index.ts';
-import { el } from './dom.ts';
+import { button, el } from './dom.ts';
 import { pegMark } from './pegMark.ts';
 import { itemArt, type WorkshopItem } from './workshopArt.ts';
 
@@ -31,15 +31,10 @@ export interface PegShowcasePlate {
   hide(now?: boolean): void;
 }
 
-/**
- * The placard under a newly placed peg, or a newly taken card, while the camera holds on it: what
- * it is, what it does, and what the example drop showed it doing. It reads like a museum label, umber and gilt, struck
- * in the part's rarity. Tapping anywhere on the board, the placard included, moves on.
- */
-export function mountPegShowcase(onSkip: () => void): PegShowcasePlate {
+/** The label stays up until Next. Only the two controls act on the preview. */
+export function mountPegShowcase(onNext: () => void, onReplonk: () => void): PegShowcasePlate {
   const root = el('aside', 'peg-showcase');
-  root.setAttribute('role', 'status');
-  root.setAttribute('aria-live', 'polite');
+  root.setAttribute('aria-label', 'Upgrade preview');
   root.hidden = true;
 
   const medal = el('span', 'peg-showcase-medal');
@@ -57,16 +52,22 @@ export function mountPegShowcase(onSkip: () => void): PegShowcasePlate {
   const stampLine = el('p', 'peg-showcase-stamp');
   const note = el('p', 'peg-showcase-note');
   const exampleLine = el('p', 'peg-showcase-example');
-  const hint = el('span', 'peg-showcase-hint');
-  hint.append(
-    el('span', 'hint-touch', 'Tap to continue'),
-    el('span', 'hint-key', 'Click or press Space to continue'),
-  );
-  root.append(head, summary, stampLine, note, exampleLine, hint);
-  root.addEventListener('click', (event) => {
-    event.stopPropagation();
-    onSkip();
-  });
+  const label = el('div', 'peg-showcase-label');
+  label.setAttribute('role', 'status');
+  label.setAttribute('aria-live', 'polite');
+  label.append(head, summary, stampLine, note, exampleLine);
+  const actions = el('div', 'peg-showcase-actions');
+  const replay = button('Replonk', 'btn peg-showcase-replay', onReplonk);
+  const next = button('Next', 'btn btn-primary peg-showcase-next', onNext);
+  const turn = el('span', '', '↻');
+  const arrow = el('span', '', '→');
+  for (const icon of [turn, arrow]) icon.setAttribute('aria-hidden', 'true');
+  replay.prepend(turn);
+  next.append(arrow);
+  actions.append(replay, next);
+  root.append(label, actions);
+  for (const type of ['pointerdown', 'click'])
+    root.addEventListener(type, (event) => event.stopPropagation());
 
   let hideTimer = 0;
   return {
@@ -92,7 +93,10 @@ export function mountPegShowcase(onSkip: () => void): PegShowcasePlate {
       exampleLine.textContent = '';
       exampleLine.hidden = true;
       root.classList.remove('has-example', 'is-special');
+      if (root.classList.contains('is-open')) return;
       root.hidden = false;
+      root.inert = false;
+      next.focus({ preventScroll: true });
       // Start from the closed pose so the plate slides up even when shown twice in a row.
       root.classList.remove('is-open');
       void root.offsetWidth;
@@ -105,6 +109,7 @@ export function mountPegShowcase(onSkip: () => void): PegShowcasePlate {
       root.classList.toggle('is-special', special);
     },
     hide(now = false) {
+      root.inert = true;
       window.clearTimeout(hideTimer);
       root.classList.remove('is-open');
       if (now || root.hidden) {

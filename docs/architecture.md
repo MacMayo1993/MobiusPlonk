@@ -424,7 +424,7 @@ models are built in `app/models.ts`, so `ui` imports only `core`.
 | `modal.ts`       | Dialog stack: focus in and back, Tab kept inside, Escape closes; `confirm()` for replace and abandon                                                                                                                                                                                                                                               |
 | `screens.ts`     | Dialog bodies: settings, help with a codex of parts, relics and rounds, records, pause, and the end of a Contract with stats and a tip                                                                                                                                                                                                             |
 | `announce.ts`    | Round intro banners, settle stamps (Round cleared, Out of drops, Contract complete) and toasts                                                                                                                                                                                                                                                     |
-| `pegShowcase.ts` | The showcase placard at the foot of the board, for a new peg or a new card: medal (pegs only), "New peg · Rare" or "New Savant · Legendary", name, picture, what it does, its stamp or what its example sets up, and the example line once it acts. Live region; any press on it skips                                                             |
+| `pegShowcase.ts` | The showcase placard at the foot of the board, for a new peg or a new card: medal (pegs only), "New peg · Rare" or "New Savant · Legendary", name, picture, what it does, its stamp or what its example sets up, and the example line once it acts. Live region with Replonk and Next                                                              |
 | `screenFlash.ts` | Tints the screen in a face colour from one edge during a crossing (multiplied, like ink)                                                                                                                                                                                                                                                           |
 
 `styles.css` holds the whole look: a dark gallery round a painted sky (design-log.md, "A painted
@@ -479,12 +479,12 @@ and only the vibration paired with it is cut to one pulse. Music is still to do.
   rack, prices and offers, records lines). Unit-tested.
 - `models.ts`: pure builders from run state to UI models (HUD, workshop, sockets, end screen,
   tips, records). Unit-tested.
-- `pegShowcase.ts`: the placement showcase's sequence (camera in, links and field, example
-  drop, camera out) as a timeline over a host that `main.ts` implements, and the search for the
-  example: one plain PLONK per frame on the player's pegs alone (no gallery cards, Savants, card
-  stamps, special chip or house), from the preview stream, so placing never hitches, until one
-  shows the part at work. Shares `abilityCue` with the Field Guide's demos.
-  Unit-tested with a fake host.
+- `pegShowcase.ts` drives the close-up, the links and field, and the half-speed example on
+  the player's pegs. The search uses one plain PLONK from the preview stream per attempt.
+  Replonk rewinds the presentation and reuses the same result. Next releases the hold and
+  pulls the camera back. Peg motifs use the same controls to show the 3D rim fitting over
+  the old peg. Only the view changes during fitting, and closing always restores the saved
+  finish. Shares `abilityCue` with the Field Guide's demos. Unit-tested with a fake host.
 - `relicShowcase.ts`: the same showcase for a card just taken (bought, picked from a pack or
   claimed as a Savant), on the same timeline: camera in on its gallery frame, then out to the
   whole cabinet for an example drop. The example has the player's pegs and this card alone, with

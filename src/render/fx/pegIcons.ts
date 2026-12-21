@@ -1779,8 +1779,10 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
+// Both cabinets read the same immutable engraving sheet.
+let atlas: THREE.CanvasTexture | undefined;
 export function createPegIcons(count: number, capRadius: number): PegIcons {
-  const atlas = buildAtlasTexture();
+  atlas ??= buildAtlasTexture();
   const cells = new THREE.InstancedBufferAttribute(new Float32Array(count * 4).fill(-1), 4);
   const clock = { value: 0 };
   const motion = { value: 1 };

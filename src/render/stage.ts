@@ -86,6 +86,16 @@ export interface Stage {
   readonly camera: THREE.PerspectiveCamera;
   readonly renderer: THREE.WebGLRenderer;
   readonly rig: CameraRig;
+  /** Lend the existing canvas and multisample pass to a modal. The game stays parked. */
+  present(
+    host: HTMLElement,
+    scene: THREE.Scene,
+    camera: THREE.Camera,
+    frame: (aspect: number) => void,
+  ): {
+    draw(): void;
+    close(): void;
+  };
   /** Called every frame with real elapsed seconds (clamped). */
   onFrame(callback: (dt: number, drawing: boolean) => void): void;
   /** Repaint after a board edit under an unchanged sheet. */
@@ -256,7 +266,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   });
   const composer = new EffectComposer(renderer, renderTarget);
   // No bloom: in a lit room, glows are colour and opacity, not light spilling past white.
-  composer.addPass(new RenderPass(scene, camera));
+  const boardPass = new RenderPass(scene, camera);
+  composer.addPass(boardPass);
   const output = new OutputPass();
   const seam = createSeamLens(output, options.prefs);
   composer.addPass(output);
@@ -334,7 +345,9 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       adaptiveCap,
       Math.sqrt(MAX_PIXELS / (width * height)),
     );
+  let presentation: (() => void) | null = null;
   const resize = (): void => {
+    if (presentation) return;
     quality.reset();
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
@@ -462,12 +475,17 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   let hooks: FrameHooks | null = null;
   let direct = false;
   const resume = () => {
+    presentation?.();
     frames.wake();
     quality.reset();
   };
   document.addEventListener('visibilitychange', resume);
   renderer.domElement.addEventListener('webglcontextrestored', resume);
   renderer.setAnimationLoop((time) => {
+    if (presentation) {
+      timer.update(time);
+      return;
+    }
     const paused = options.isPaused?.() ?? false;
     if (document.hidden || (paused && time - lastFrame < 100)) return;
     lastFrame = time;
@@ -511,6 +529,54 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     camera,
     renderer,
     invalidate: frames.wake,
+    present(host, page, lens, frame) {
+      const canvas = renderer.domElement;
+      const next = canvas.nextSibling;
+      host.append(canvas);
+      boardPass.scene = page;
+      boardPass.camera = lens;
+      seam.clear();
+      let aspect = 1;
+      let width = 0,
+        height = 0;
+      function draw() {
+        if (presentation !== refresh) return;
+        frame(aspect);
+        composer.render(0);
+      }
+      function fit() {
+        if (presentation !== refresh) return;
+        width = Math.max(1, host.clientWidth);
+        height = Math.max(1, host.clientHeight);
+        aspect = width / height;
+        renderer.setSize(width, height, false);
+        composer.setSize(width, height);
+      }
+      const refresh = () => {
+        fit();
+        draw();
+      };
+      presentation = refresh;
+      const watch = new ResizeObserver(() => {
+        if (host.clientWidth !== width || host.clientHeight !== height) refresh();
+      });
+      watch.observe(host);
+      fit();
+      return {
+        draw,
+        close() {
+          watch.disconnect();
+          presentation = null;
+          boardPass.scene = scene;
+          boardPass.camera = camera;
+          container.insertBefore(
+            canvas,
+            next?.parentNode === container ? next : container.firstChild,
+          );
+          resize();
+        },
+      };
+    },
     setFrameScale(factor) {
       if (factor === frameScale) return;
       frameScale = factor;

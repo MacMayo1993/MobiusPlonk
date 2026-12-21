@@ -301,7 +301,7 @@ export function createMotifCollars(
   const shape = (id: number, stamp: PegMotif): Die =>
     stamp === 'minimalist' && spent.has(id) ? 'broken' : stamp;
 
-  function place(id: number) {
+  function place(id: number, fitted = 1) {
     const stamp = sockets[id]!;
     const die = shape(id, stamp);
     const batch = batches.get(die)!;
@@ -309,12 +309,24 @@ export function createMotifCollars(
     const t = age[id]! / DURATION;
     const beat = t >= 1 ? 0 : Math.sin(Math.PI * t * (stamp === 'fractal' ? 2 : 1)) ** 2;
     const angle = stamp === 'abstract' ? ABSTRACT_TURN * (1 - (1 - turn[id]!) ** 3) : 0;
-    const scale = fit[id]!;
-    matrix.makeRotationFromEuler(strikePose(pose, die, t, angle));
+    // The actual engraved rim descends over the post, then turns into its stop.
+    // Only the preview calls place with an unfinished pose.
+    const travel = 1 - fitted;
+    const height = travel * travel * (3 - 2 * travel);
+    const reveal = Math.min(1, 0.001 + fitted * 3);
+    const scale = fit[id]! * reveal;
+    strikePose(pose, die, t, angle);
+    pose.x += 0.58 * height;
+    pose.z += Math.PI * 0.57 * height;
+    matrix.makeRotationFromEuler(pose);
     // The rim rides up the post just enough to keep its low edge above the glass.
     const lift = reach[id]! * Math.hypot(matrix.elements[2], matrix.elements[6]);
-    matrix.scale(size.set(scale, scale, 1));
-    matrix.setPosition(p.x, p.y, radius * PIVOT + 0.007 + lift + 0.009 * beat);
+    matrix.scale(size.set(scale, scale, reveal));
+    matrix.setPosition(
+      p.x,
+      p.y + radius * 2.4 * height,
+      radius * (PIVOT + 4 * height) + 0.007 + lift + 0.009 * beat,
+    );
     batch.set(id, matrix);
     batch.color(
       id,
@@ -421,6 +433,9 @@ export function createMotifCollars(
     materials: [...lacquered, ...plain],
     setLacquer,
     set,
+    fitMotif(id: number, progress: number) {
+      if (sockets[id]) place(id, progress);
+    },
     read,
     reset,
     update,

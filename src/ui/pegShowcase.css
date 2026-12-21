@@ -22,7 +22,7 @@
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.07),
     0 16px 34px rgb(0 0 0 / 0.6);
-  cursor: pointer;
+  max-height: calc(100% - 16px);
   opacity: 0;
   transform: translateY(18px) scale(0.98);
   transition:
@@ -147,22 +147,46 @@
     transform: translateY(5px);
   }
 }
-.peg-showcase-hint {
-  justify-self: end;
-  font: 500 0.62rem/1 var(--mono);
-  letter-spacing: 0.06em;
-  color: rgb(238 231 218 / 0.5);
+.peg-showcase-label {
+  display: grid;
+  gap: inherit;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
 }
-.peg-showcase-hint .hint-key {
-  display: none;
+.peg-showcase-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 3px;
 }
-@media (pointer: fine) {
-  .peg-showcase-hint .hint-touch {
-    display: none;
-  }
-  .peg-showcase-hint .hint-key {
-    display: inline;
-  }
+.peg-showcase-actions .btn {
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+.peg-showcase-actions .btn span {
+  font-size: 1.2em;
+  line-height: 1;
+}
+.peg-showcase-actions .peg-showcase-replay {
+  color: #f3e3c4;
+  background: #30251b;
+  border-color: #766044;
+}
+.peg-showcase-actions .peg-showcase-replay:hover:not(:disabled) {
+  background: #493724;
+}
+.peg-showcase-actions .peg-showcase-next {
+  color: #291b0c;
+  background: linear-gradient(#f7db9e, #d7aa60);
+  border-color: #f2d298;
+}
+.peg-showcase-actions .peg-showcase-next:hover:not(:disabled) {
+  background: #ffe5ae;
 }
 
 /* A short landscape phone: a narrower plate in the board's lower left, clear of the peg. */
