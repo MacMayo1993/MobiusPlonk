@@ -1,5 +1,10 @@
 # Design log
 
+## 2026-12-20 · Specials playback
+
+- Specials keeps every score row visible. At 1× the replay runs at 3× between interactions, slows on approach and plays the contact at 0.4× or slower. Closely spaced hits get at least 280 ms each. A gate flip or a set of pulses at the same instant shares one slowdown.
+- The parent PLONK's approach and the final landing keep their original timing. The speed button scales the entire sequence. Switching modes keeps the current position and pause state. Turning Specials on after the replay finishes plays it again, unless reduced motion is enabled.
+
 ## 2026-12-20 · Replay impacts
 
 - The selected PLONK lights each struck peg and shows the point change with its base and multiplier changes. A gate flip keeps the contact visible. A rescue lights both pegs and draws the link between them. The landing lights the catcher. Pulses on the same tick show the combined change from the triggering peg and its neighbours. Selecting a row shows just that peg's contribution.

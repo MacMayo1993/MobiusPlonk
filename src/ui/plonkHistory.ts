@@ -12,6 +12,7 @@ import type { Journey, LandingFocus, PathPoint, PrintRecord, Stop } from '../app
 import {
   highlightPace,
   replayImpacts,
+  specialsPace,
   type ReplayImpacts,
   type ReplayImpact,
 } from './replayImpacts.ts';
@@ -441,23 +442,27 @@ export function openHistory(
         'Drop ' + selected.number + ' · PLONK ' + (selected.score.discId + 1),
       ),
     );
-  let onlySpecial = false;
-  const filter = button('', 'route-filter', () => {
-    onlySpecial = !onlySpecial;
-    filterRows();
-    centerRow(current);
+  let focusSpecials = false;
+  const specials = button('', 'route-specials', () => {
+    focusSpecials = !focusSpecials;
+    updateSpecials();
+    if (focusSpecials && elapsed === duration && !reduced) play();
   });
-  filter.setAttribute('aria-label', 'Show only special peg interactions');
-  choices.append(filter);
+  specials.setAttribute(
+    'aria-label',
+    'Specials. Fast-forward between special pegs and slow down on contact',
+  );
+  choices.append(specials);
   panel.append(choices);
-  function filterRows() {
+  function updateSpecials() {
     const count = impacts.specials.length;
-    if (!count) onlySpecial = false;
-    filter.hidden = !count;
-    filter.textContent = onlySpecial ? 'All hits' : '✦ Specials ' + count;
-    filter.setAttribute('aria-pressed', String(onlySpecial));
-    filter.title = onlySpecial ? 'Show all hits' : 'Show special peg interactions only';
-    for (const [i, row] of rows.entries()) row.hidden = onlySpecial && !impacts.strikes[i]?.special;
+    if (!count) focusSpecials = false;
+    specials.hidden = !count;
+    specials.textContent = '✦ Specials ' + count;
+    specials.setAttribute('aria-pressed', String(focusSpecials));
+    specials.title = focusSpecials
+      ? 'Return to normal playback'
+      : 'Fast-forward between specials and slow down on contact';
   }
   let marked: HTMLButtonElement | undefined;
   function centerRow(k: number) {
@@ -467,16 +472,13 @@ export function openHistory(
       reward &&
       reward.stop.tick === j.stops[k]!.tick &&
       k < rows.length - 1 &&
-      (pinned === undefined || onlySpecial) &&
+      pinned === undefined &&
       (reward.pulses || !impacts.strikes[k]);
     const selected = grouped ? reward.index : k;
-    const anchor = onlySpecial
-      ? (impacts.specials.findLast((i) => i <= selected) ?? impacts.specials[0]!)
-      : selected;
-    const row = rows[anchor]!;
+    const row = rows[selected]!;
     marked?.removeAttribute('aria-current');
     marked = row;
-    if (anchor === selected) row.setAttribute('aria-current', 'step');
+    row.setAttribute('aria-current', 'step');
     history.scrollTop = row.offsetTop - (history.clientHeight - row.offsetHeight) / 2;
   }
   const picks = el('div', 'exhibit-options');
@@ -490,6 +492,7 @@ export function openHistory(
   let j = selected;
   let impacts: ReplayImpacts;
   let pace: ReturnType<typeof highlightPace>;
+  let focusedPace: ReturnType<typeof specialsPace>;
   let replay: ReturnType<typeof animateJourney>;
   let film: ReturnType<HistoryView['select']>;
   let pinned: number | undefined;
@@ -620,7 +623,11 @@ export function openHistory(
       // Don't skip straight to the result when a background tab becomes visible again.
       const dt = Math.max(0, Math.min(now - last, 100));
       const speed = rates[rate]!;
-      const next = !reduced && speed === 1 ? pace(elapsed, dt) : elapsed + speed * dt;
+      const next = focusSpecials
+        ? focusedPace(elapsed, speed * dt)
+        : !reduced && speed === 1
+          ? pace(elapsed, dt)
+          : elapsed + speed * dt;
       paint(Math.min(duration, next));
       last = now;
       if (elapsed === duration) pause();
@@ -635,9 +642,10 @@ export function openHistory(
     film = viewer.select(j, impacts);
     replay = animateJourney(guide, cab, j, paper, film.endTick);
     pace = highlightPace(impacts, replay.stopTimes);
+    focusedPace = specialsPace(impacts, replay.stopTimes);
     rows = j.stops.map(eventRow);
     history.replaceChildren(...rows);
-    filterRows();
+    updateSpecials();
     if (j.origin) {
       const number = j.score.discId + 1;
       origin.replaceChildren(

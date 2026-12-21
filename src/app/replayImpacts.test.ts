@@ -3,7 +3,7 @@ import { PHYSICS, STARTER_CABINET as cabinet, simulateDrop } from '../core/index
 import { traceJourneys, type Stop } from './plonkHistory.ts';
 import { prepareTracks, sampleTracks } from '../render/dropTracks.ts';
 import { replayLightClock, replayOrigin } from '../render/replayMotion.ts';
-import { highlightPace, replayImpacts } from '../ui/replayImpacts.ts';
+import { highlightPace, replayImpacts, specialsPace } from '../ui/replayImpacts.ts';
 
 const gate: Stop = {
   tick: 124,
@@ -229,5 +229,62 @@ describe('recorded replay impacts', () => {
     expect(last.stop.bin).toEqual({ row: 'bottom', index: 4 });
     expect(last.stop.points).toBe(journey.score.points);
     expect(journey).toEqual(before);
+  });
+});
+
+describe('Specials playback', () => {
+  // An Inverter Gate and its flip share a tick. The following ordinary
+  // contact and the catcher stay in the same order on the original timeline.
+  const times = [0, 680, 680, 1000, 1600, 2300];
+  const impacts = replayImpacts(stops);
+
+  it('keeps the spawn and landing at normal speed and rushes the ordinary contacts', () => {
+    const pace = specialsPace(impacts, times);
+    expect(pace(-600, 100)).toBe(-500);
+    expect(pace(-50, 100)).toBe(150);
+    expect(pace(0, 200)).toBe(600);
+    expect(pace(600, 100)).toBe(680);
+    expect(pace(680, 100)).toBe(720);
+    expect(pace(680, 450)).toBe(860);
+    expect(pace(930, 100)).toBe(1230);
+    expect(pace(1450, 100)).toBe(1650);
+    expect(pace(1600, 500)).toBe(2100);
+  });
+
+  it('does not jump over an impact in a fast frame, even after seeking or changing modes', () => {
+    const pace = specialsPace(impacts, times);
+    expect(pace(590, 200)).toBeCloseTo(680 + (200 - 10 / 3 - 100) * 0.4);
+    expect(pace(1600, 20)).toBe(1620);
+    expect(pace(700, 20)).toBe(708);
+    expect(pace(300, 20)).toBe(360);
+    let time = -80;
+    for (let n = 0; n < 100; n++) time = pace(time, 12);
+    expect(time).toBeCloseTo(pace(-80, 1200));
+  });
+
+  it('slows a pulse cluster once and makes a one-tick rescue readable before the next hit', () => {
+    const tap = {
+      ...stops[3]!,
+      tick: 125,
+      guard: { source: 10, target: 11, part: 'quotientPeg' as const, bonusMilli: 0 },
+    };
+    const chain = replayImpacts([
+      stops[0]!,
+      gate,
+      { ...gate, event: 48, peg: 41, pulseSource: 42 },
+      tap,
+      stops[4]!,
+      stops[5]!,
+    ]);
+    const pace = specialsPace(chain, [0, 100, 100, 108, 116, 500]);
+    expect(pace(100, 200)).toBeLessThan(108);
+    expect(pace(100, 280)).toBeCloseTo(108);
+    expect(pace(108, 200)).toBeLessThan(116);
+    expect(pace(100, 580)).toBeCloseTo(136);
+  });
+
+  it('keeps a plain-only flight at normal speed', () => {
+    const plain = replayImpacts([stops[0]!, stops[3]!, stops[4]!, stops[5]!]);
+    expect(specialsPace(plain, [0, 160, 400, 700])(100, 150)).toBe(250);
   });
 });

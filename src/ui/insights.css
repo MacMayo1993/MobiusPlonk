@@ -494,7 +494,7 @@
   background: #ffe1cc;
   box-shadow: inset 3px 0 #a03520;
 }
-/* Select a highlight without losing the other contacts in the recording. */
+/* The Specials toggle changes playback speed and keeps the full score list. */
 .route-choices {
   display: flex;
   align-items: center;
@@ -504,7 +504,7 @@
   flex: 1;
   min-width: 0;
 }
-.route-filter {
+.route-specials {
   min-height: 44px;
   padding: 6px 9px;
   border: 1px solid #755026;
@@ -514,7 +514,7 @@
   color: #553a16;
   cursor: pointer;
 }
-.replay-dialog > .modal .route-choices .route-filter[aria-pressed='true'] {
+.replay-dialog > .modal .route-choices .route-specials[aria-pressed='true'] {
   color: #fff1cf;
   background: #13536b;
 }
@@ -522,12 +522,12 @@
   .route-choices .journey-picker {
     font-size: 15px;
   }
-  .route-filter {
+  .route-specials {
     padding-inline: 5px;
     font-size: 14px;
   }
 }
-.route-filter:focus-visible {
+.route-specials:focus-visible {
   outline: 2px solid #105373;
 }
 .route-source .item-art {
