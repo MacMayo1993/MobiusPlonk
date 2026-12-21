@@ -2241,12 +2241,12 @@ function main(): void {
         const viewer = replayView(host);
         return {
           close: viewer.close,
-          select(j) {
+          select(j, impacts) {
             const cuts = new Set<number>();
             j.route.forEach((p, i) => {
               if (p[3]) cuts.add(j.routeTicks[i]!);
             });
-            return viewer.select(recordings.get(j)!, j.score.discId, cuts);
+            return viewer.select(recordings.get(j)!, j.score.discId, cuts, impacts, j.origin);
           },
         };
       },

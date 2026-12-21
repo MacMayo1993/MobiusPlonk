@@ -62,3 +62,62 @@ export function replayMotion(selected: DisplayTrack, cuts: ReadonlySet<number>, 
     },
   };
 }
+
+/** All light ages are in recorded time. A backward seek or a jump restores only
+ * the visible tail. Seeking between two rows on one tick respects the row order. */
+export function replayLightClock<T extends { stop: { tick: number } }>(
+  strikes: readonly (T | undefined)[],
+  lights: { clear(): void; advance(seconds: number): void; strike(hit: T): void },
+) {
+  let last = -Infinity;
+  let cursor = -1;
+  let latest: T | undefined;
+  const lifetime = PHYSICS.tickHz * 0.8;
+  return (tick: number, index: number) => {
+    if (tick < last || index < cursor || tick - last > lifetime) {
+      lights.clear();
+      latest = undefined;
+      const cutoff = tick - lifetime;
+      last = tick;
+      cursor = index;
+      while (cursor >= 0) {
+        const hit = strikes[cursor];
+        if (hit && hit.stop.tick < cutoff) break;
+        if (hit) last = hit.stop.tick;
+        cursor--;
+      }
+    }
+    while (cursor < index) {
+      const hit = strikes[++cursor];
+      if (!hit) continue;
+      if (hit.stop.tick > last) lights.advance((hit.stop.tick - last) / PHYSICS.tickHz);
+      last = hit.stop.tick;
+      lights.strike(hit);
+      latest = hit;
+    }
+    if (tick > last) lights.advance((tick - last) / PHYSICS.tickHz);
+    last = tick;
+    return latest && tick - latest.stop.tick <= lifetime ? latest : undefined;
+  };
+}
+
+/** A short piece of the actual parent flight runs up to the recorded split.
+ * Hold that frame during the handoff, then start the child's own clock at zero. */
+export function replayOrigin(parent: DisplayTrack, child: DisplayTrack) {
+  const birth = child.track.startTick;
+  const approach = Math.min(78, birth - parent.track.startTick);
+  if (approach <= 0) return;
+  const reveal = birth - PHYSICS.tickHz * 0.68;
+  const start = reveal - PHYSICS.tickHz * 0.98;
+  return {
+    duration: ((birth - start) * 1000) / PHYSICS.tickHz,
+    reveal,
+    at(tick: number) {
+      const t = Math.max(0, Math.min(1, (tick - reveal) / (birth - reveal)));
+      const pan = t * t * (3 - 2 * t);
+      const sample =
+        birth - approach * Math.max(0, Math.min(1, (reveal - tick) / (reveal - start)));
+      return { sample, pan, before: tick < reveal };
+    },
+  };
+}

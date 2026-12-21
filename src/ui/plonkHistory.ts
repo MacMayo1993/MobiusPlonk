@@ -9,9 +9,15 @@ import {
   type RunState,
 } from '../core/index.ts';
 import type { Journey, LandingFocus, PathPoint, PrintRecord, Stop } from '../app/plonkHistory.ts';
+import {
+  highlightPace,
+  replayImpacts,
+  type ReplayImpacts,
+  type ReplayImpact,
+} from './replayImpacts.ts';
 import { el, button, score, compactScore } from './dom.ts';
 import { journeyTimeline, plonkTrail } from './plonkTrail.ts';
-import { itemArtMarkup, motifArt } from './workshopArt.ts';
+import { itemArt, itemArtMarkup, motifArt } from './workshopArt.ts';
 import type { ModalHost } from './modal.ts';
 
 const inks = ['#14659a', '#bd3c22', '#713c92', '#342f2d'];
@@ -154,21 +160,20 @@ function hitMark(stop: Pick<Stop, 'part' | 'hazard' | 'reversed' | 'stamp'>) {
 
 const protections = (stop?: Stop) => (stop?.guard ? [stop.guard] : (stop?.quotientLinks ?? []));
 
-// Build the board once per selection. During playback only the live stroke, the
-// chip and newly passed pegs change. A seek backwards also unlights later hits.
-interface ReplayHit {
-  peg: number;
-  linked: number[];
-  loss: boolean;
-}
 interface HistoryView {
-  select(journey: Journey): {
+  select(
+    journey: Journey,
+    impacts: ReplayImpacts,
+  ): {
     endTick: number;
-    draw(tick: number, points: number, hit: ReplayHit | undefined, follow: boolean): void;
+    introMs: number;
+    revealMs: number;
+    draw(tick: number, tally: Stop, index: number, follow: boolean, pulseOrigin?: number): void;
   };
   close(): void;
 }
 
+// Build the guide once per selection. A seek backwards also unlights later hits.
 function animateJourney(
   figure: HTMLElement,
   cab: Cabinet,
@@ -229,12 +234,11 @@ function animateJourney(
   const pins = figure.querySelectorAll<SVGGElement>('.route-hits > g');
   const traces = figure.querySelectorAll<SVGPathElement>('.route-ink path');
   const sizes = [...traces].map((p) => p.getTotalLength());
-  let mark: ReplayHit | undefined;
   let lit = 0;
   let active = -1,
     previous = -1;
   function draw(ms: number, exactStop?: number) {
-    const { stroke: index, stop: latest, fraction } = at(ms);
+    const { stroke: index, stop: latest, fraction } = at(Math.max(0, ms));
     const stop = exactStop ?? latest;
     const stroke = strokes[index]!,
       trace = traces[index]!,
@@ -277,18 +281,79 @@ function animateJourney(
       const id = j.stops[hit]!.peg,
         peg = id === undefined ? null : pegs[id];
       ring.setAttribute('visibility', peg ? 'visible' : 'hidden');
-      mark = undefined;
       if (peg) {
         const loss = hit > 0 && j.stops[hit]!.points < j.stops[hit - 1]!.points;
-        mark = { peg: peg.id, loss, linked: protections(j.stops[hit]).map((link) => link.source) };
         ring.setAttribute('stroke', loss ? '#ac281b' : links.has(peg.id) ? '#08755a' : '#12577b');
         ring.setAttribute('transform', `translate(${peg.x} ${peg.y})`);
       }
       previous = stop;
     }
-    return { ink: stroke.ink, stop, mark, tick: tickAt(ms) };
+    return { ink: stroke.ink, stop, tick: tickAt(ms) };
   }
   return { draw, duration, stopTimes };
+}
+
+/** One caption beside the action. The receipt still exposes every individual row. */
+function impactCaption(figure: HTMLElement, live: HTMLElement, reduced: boolean) {
+  const root = el('div', 'route-impact');
+  root.setAttribute('aria-hidden', 'true');
+  const source = el('div', 'route-impact-source');
+  const value = el('strong', 'route-impact-value');
+  const detail = el('div', 'route-impact-detail');
+  root.append(source, value, detail);
+  figure.append(root);
+  let shown: ReplayImpact | undefined;
+
+  return (
+    impact: ReplayImpact | undefined,
+    best: boolean,
+    prior: Stop | undefined,
+    age: number,
+  ) => {
+    root.hidden = !impact || age > 1000;
+    if (impact !== shown) {
+      shown = impact;
+      if (impact && prior) {
+        const { stop, points, tone } = impact;
+        const signedCompact = (n: number) => (n < 0 ? '−' : '+') + compactScore(Math.abs(n));
+        const change = hitChange(stop, prior);
+        const cash = stop.cash
+          ? (stop.cash < 0 ? '−$' : '+$') + compactScore(Math.abs(stop.cash))
+          : '';
+        const name = stop.label.replace(/ · Scaled$/, '');
+        source.textContent = impact.pulses
+          ? name.replace(/ Peg$/, '') +
+            ' + ' +
+            impact.pulses +
+            (impact.pulses === 1 ? ' peg' : ' pegs')
+          : name;
+        root.classList.toggle('is-plain', !best && !impact.special && stop.peg !== undefined);
+        root.classList.toggle('is-special', impact.special);
+        const amount = points ? signedCompact(points) + ' pts' : cash;
+        value.textContent =
+          amount ||
+          (tone === 'save'
+            ? 'Protected'
+            : stop.bin
+              ? 'Landed'
+              : impact.special && tone === 'tap'
+                ? 'Activated'
+                : '0 pts');
+        detail.textContent = change !== cash && change !== 'No score change' ? change : '';
+        figure.dataset.reward = best ? 'best' : tone;
+        root.classList.toggle('is-best', best);
+      } else delete figure.dataset.reward;
+    }
+    if (root.hidden) {
+      live.style.removeProperty('transform');
+      return;
+    }
+    // Sample the punch from the film clock so a paused hit stays completely still.
+    const kick = reduced ? 0 : Math.max(0, 1 - age / 230) ** 2;
+    value.style.transform = 'scale(' + (1 + kick * (best ? 0.18 : 0.1)) + ')';
+    live.style.transform = 'scale(' + (1 + kick * 0.09) + ')';
+    root.style.opacity = String(Math.min(1, (1000 - age) / 220));
+  };
 }
 
 export function openHistory(
@@ -316,10 +381,12 @@ export function openHistory(
   const viewport = el('div', 'route-viewport');
   viewport.setAttribute('aria-hidden', 'true');
   const guide = el('div', 'route-guide');
+  const origin = el('div', 'route-origin');
+  origin.setAttribute('aria-hidden', 'true');
   const scope = button('', 'route-scope', () => {
     follow = !follow;
     setScope();
-    paint(elapsed, current);
+    paint(elapsed, pinned);
   });
   function setScope() {
     scope.textContent = follow ? 'Full board' : 'Follow';
@@ -329,10 +396,10 @@ export function openHistory(
   setScope();
   const live = el('span', 'route-live');
   live.setAttribute('aria-hidden', 'true');
-  figure.append(viewport, guide, scope, live);
+  figure.append(viewport, guide, scope, live, origin);
+  const captionImpact = impactCaption(figure, live, reduced);
   const track = el('input');
   track.type = 'range';
-  track.min = '0';
   track.step = 'any';
   track.setAttribute('aria-label', 'Journey progress');
   const controls = el('div', 'route-controls');
@@ -364,15 +431,54 @@ export function openHistory(
   const pegs = buildPegs(cab);
   let rows: HTMLButtonElement[] = [];
   const panel = el('div', 'route-panel');
-  if (list.length > 1) panel.append(choose);
+  const choices = el('div', 'route-choices');
+  if (list.length > 1) choices.append(choose);
   else
-    panel.append(
+    choices.append(
       el(
         'strong',
         'route-identity',
         'Drop ' + selected.number + ' · PLONK ' + (selected.score.discId + 1),
       ),
     );
+  let onlySpecial = false;
+  const filter = button('', 'route-filter', () => {
+    onlySpecial = !onlySpecial;
+    filterRows();
+    centerRow(current);
+  });
+  filter.setAttribute('aria-label', 'Show only special peg interactions');
+  choices.append(filter);
+  panel.append(choices);
+  function filterRows() {
+    const count = impacts.specials.length;
+    if (!count) onlySpecial = false;
+    filter.hidden = !count;
+    filter.textContent = onlySpecial ? 'All hits' : '✦ Specials ' + count;
+    filter.setAttribute('aria-pressed', String(onlySpecial));
+    filter.title = onlySpecial ? 'Show all hits' : 'Show special peg interactions only';
+    for (const [i, row] of rows.entries()) row.hidden = onlySpecial && !impacts.strikes[i]?.special;
+  }
+  let marked: HTMLButtonElement | undefined;
+  function centerRow(k: number) {
+    // Keep the initiating peg in view while its gate flips or its neighbours pulse.
+    const reward = impacts.rewards[k];
+    const grouped =
+      reward &&
+      reward.stop.tick === j.stops[k]!.tick &&
+      k < rows.length - 1 &&
+      (pinned === undefined || onlySpecial) &&
+      (reward.pulses || !impacts.strikes[k]);
+    const selected = grouped ? reward.index : k;
+    const anchor = onlySpecial
+      ? (impacts.specials.findLast((i) => i <= selected) ?? impacts.specials[0]!)
+      : selected;
+    const row = rows[anchor]!;
+    marked?.removeAttribute('aria-current');
+    marked = row;
+    if (anchor === selected) row.setAttribute('aria-current', 'step');
+    history.scrollTop = row.offsetTop - (history.clientHeight - row.offsetHeight) / 2;
+  }
   const picks = el('div', 'exhibit-options');
   picks.hidden = true;
   panel.append(summary, picks, history);
@@ -382,14 +488,17 @@ export function openHistory(
 
   const paper = field(cab, []);
   let j = selected;
+  let impacts: ReplayImpacts;
+  let pace: ReturnType<typeof highlightPace>;
   let replay: ReturnType<typeof animateJourney>;
   let film: ReturnType<HistoryView['select']>;
+  let pinned: number | undefined;
   let current = -1,
     elapsed = 0,
     duration = 0,
     frame = 0;
   function seek(i: number) {
-    paint(replay.stopTimes[i]!, i);
+    paint(i === 0 ? -film.introMs : replay.stopTimes[i]!, i);
     const hit = j.stops[i]?.event;
     const choices = hit === undefined ? [] : (actions?.(j, hit) ?? []);
     picks.replaceChildren(
@@ -412,6 +521,15 @@ export function openHistory(
     const location = peg ? 'R' + (peg.row + 1) + ' C' + (peg.col + 1) + ' · ' : '';
     const detail = !previous ? score(stop.chips) + ' base' : hitChange(stop, previous);
     const source = el('span', 'route-source', stop.label);
+    if (i === impacts.best?.index) {
+      const star = el('span', 'route-best', '✦ ');
+      star.setAttribute('aria-label', 'Best peg hit');
+      source.prepend(star);
+    }
+    if (impacts.strikes[i]?.special) {
+      row.classList.add('is-special');
+      if (stop.part || stop.stamp) source.prepend(itemArt((stop.part ?? stop.stamp)!));
+    }
     if (!final) source.append(el('small', '', location + detail));
     const value = final ? score(stop.points) : delta ? signed(delta) : '0';
     const change = el('strong', '', value + ' pts');
@@ -430,34 +548,62 @@ export function openHistory(
     return row;
   }
   function paint(ms: number, exactStop?: number) {
+    const opening = ms < 0;
+    const wasOpening = elapsed < 0;
+    const changed = opening !== wasOpening || pinned !== exactStop;
+    pinned = exactStop;
     elapsed = ms;
     track.valueAsNumber = ms;
-    const { ink, stop: k, mark, tick } = replay.draw(ms, exactStop);
+    const { ink, stop: k, tick } = replay.draw(ms, opening ? 0 : exactStop);
     const stop = j.stops[k]!;
-    film.draw(tick, stop.points, mark, follow);
-    const label = names[ink] + ' · ' + (k + 1) + ' / ' + j.stops.length;
+    const reward =
+      exactStop !== undefined && stop.pulseSource !== undefined
+        ? impacts.strikes[k]
+        : impacts.rewards[k];
+    film.draw(tick, stop, k, follow, reward?.pulses ? reward.index : undefined);
+    origin.hidden = !opening;
+    figure.classList.toggle('is-opening', opening);
+    if (opening && j.origin) {
+      const triggered = ms >= film.revealMs;
+      origin.classList.toggle('is-active', triggered);
+      equation.textContent = triggered
+        ? j.origin.name + ' activates'
+        : 'Following PLONK ' + (j.origin.parent + 1);
+      const strength = Math.max(0, 1 - Math.abs(ms - film.revealMs) / 330);
+      origin.style.setProperty('--ignite', String(strength));
+      live.textContent = 'PLONK ' + ((triggered ? j.score.discId : j.origin.parent) + 1);
+    }
+    captionImpact(
+      reward,
+      reward?.index === impacts.best?.index,
+      reward && j.stops[reward.index - 1],
+      reward ? ms - replay.stopTimes[reward.index]! : 0,
+    );
+    const label = opening ? 'Origin' : names[ink] + ' · ' + (k + 1) + ' / ' + j.stops.length;
     if (caption.textContent !== label || k !== current) {
       caption.textContent = label;
       track.setAttribute(
         'aria-valuetext',
-        label + ' · ' + stop.label + ' · ' + score(stop.points) + ' points',
+        opening ? stop.label : label + ' · ' + stop.label + ' · ' + score(stop.points) + ' points',
       );
     }
-    if (k === current) return;
+    if (k === current && !changed) return;
     picks.hidden = true;
-    rows[current]?.removeAttribute('aria-current');
     current = k;
-    const row = rows[k]!;
-    row.setAttribute('aria-current', 'step');
+    centerRow(k);
+    if (opening) return;
     const rounded = ((stop.chips % MILLI) * (stop.multMilli % MILLI)) % MILLI !== 0;
     live.textContent = compactScore(stop.points) + ' pts';
-    equation.textContent =
-      score(stop.chips) +
-      ' × ' +
-      mult(stop.multMilli) +
-      (rounded ? ' ≈ ' : ' = ') +
-      score(stop.points);
-    history.scrollTop = row.offsetTop - (history.clientHeight - row.offsetHeight) / 2;
+    const component = (text: string, delta = 0) =>
+      el('span', delta > 0 ? 'is-up' : delta < 0 ? 'is-down' : '', text);
+    const changing = reward?.stop.tick === stop.tick && k !== j.stops.length - 1;
+    equation.replaceChildren(
+      component(score(stop.chips), changing ? reward.chips : 0),
+      ' × ',
+      component(mult(stop.multMilli), changing ? reward.mult : 0),
+      rounded ? ' ≈ ' : ' = ',
+      component(score(stop.points), changing ? reward.points : 0),
+    );
   }
   function pause() {
     cancelAnimationFrame(frame);
@@ -468,11 +614,14 @@ export function openHistory(
   function play() {
     summary.setAttribute('aria-live', 'off');
     toggle.textContent = 'Pause';
-    if (elapsed === duration) paint(0, 0);
+    if (elapsed === duration) paint(-film.introMs, 0);
     let last = performance.now();
     function advance(now: number) {
       // Don't skip straight to the result when a background tab becomes visible again.
-      paint(Math.min(duration, elapsed + rates[rate]! * Math.max(0, Math.min(now - last, 100))));
+      const dt = Math.max(0, Math.min(now - last, 100));
+      const speed = rates[rate]!;
+      const next = !reduced && speed === 1 ? pace(elapsed, dt) : elapsed + speed * dt;
+      paint(Math.min(duration, next));
       last = now;
       if (elapsed === duration) pause();
       else frame = requestAnimationFrame(advance);
@@ -482,10 +631,22 @@ export function openHistory(
   function select() {
     pause();
     j = list[choose.selectedIndex]!;
-    film = viewer.select(j);
+    impacts = replayImpacts(j.stops);
+    film = viewer.select(j, impacts);
     replay = animateJourney(guide, cab, j, paper, film.endTick);
+    pace = highlightPace(impacts, replay.stopTimes);
     rows = j.stops.map(eventRow);
     history.replaceChildren(...rows);
+    filterRows();
+    if (j.origin) {
+      const number = j.score.discId + 1;
+      origin.replaceChildren(
+        itemArt(j.origin.item),
+        el('strong', '', j.origin.name),
+        el('span', '', 'PLONK ' + (j.origin.parent + 1) + ' → PLONK ' + number),
+      );
+    }
+    track.min = String(-film.introMs);
     current = -1;
     duration = replay.duration;
     track.max = String(duration);
@@ -493,7 +654,7 @@ export function openHistory(
       paint(duration);
       pause();
     } else {
-      paint(0, 0);
+      paint(-film.introMs, 0);
       play();
     }
   }
