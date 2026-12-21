@@ -1,5 +1,12 @@
 # Design log
 
+## 2026-12-20 · Replay impacts
+
+- The selected PLONK lights each struck peg and shows the point change with its base and multiplier changes. A gate flip keeps the contact visible. A rescue lights both pegs and draws the link between them. The landing lights the catcher. Pulses on the same tick show the combined change from the triggering peg and its neighbours. Selecting a row shows just that peg's contribution.
+- Plain pegs flash briefly. Special pegs, stamped pegs, hazards and rescues get extra time, a burst and a separate Specials filter in the score list. At 1×, the additional time for special interactions is capped at 2.4 seconds per flight.
+- When a split creates the selected PLONK during a drop, the replay starts with the parent approaching the split. Its card or peg lights at the recorded fork, then the camera moves to the new PLONK. The score and route belong to the selected PLONK throughout. Reduced motion skips this opening.
+- The largest positive peg contact gets a gold star and an extra 410 ms of slow motion at 1× when it has its own time on screen. Half speed, double speed and reduced motion keep their usual timing. Seeking rebuilds the lights from the recorded hits without applying any rewards again.
+
 ## 2026-12-20 · Replonk and the peg close-up
 
 - Peg and card previews spend 1.2 seconds framing the item and 1.4 seconds showing its features. The same example plays at half speed, then stays on screen. Next returns to the Shoppe or Mint. Replonk starts the preview again, including mid-flight, using the original search result. Tapping elsewhere on the board leaves it open.

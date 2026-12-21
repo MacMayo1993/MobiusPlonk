@@ -2,6 +2,7 @@ import {
   ABILITIES,
   PAIR_RULES,
   DISC_START,
+  DISCS,
   HAZARDS,
   PARTS,
   RELICS,
@@ -28,6 +29,9 @@ export interface Stop {
   label: string;
   point: number;
   peg?: number;
+  pulseSource?: number;
+  rim?: { readonly x: number; readonly y: number };
+  bin?: { row: 'top' | 'bottom'; index: number };
   part?: PartId;
   stamp?: Exclude<StampId, 'nonEuclidean'>;
   hazard?: HazardId;
@@ -40,7 +44,15 @@ export interface Stop {
   chips: number;
   multMilli: number;
 }
+export interface SpawnOrigin {
+  parent: number;
+  item: RelicId | PartId | 'seamTwin';
+  name: string;
+  peg?: number;
+  bin?: NonNullable<Stop['bin']>;
+}
 export interface Journey {
+  origin?: SpawnOrigin;
   route: PathPoint[];
   /** Absolute sample times for the small route guide, never written to a print. */
   routeTicks: number[];
@@ -168,6 +180,41 @@ export function traceJourneys(
   // Index events in a single ledger pass even when a drop spawned dozens of chips.
   for (const [event, e] of drop.ledger.entries()) {
     if (!('discId' in e)) continue;
+    // The parent's track survives even when its own score was absorbed in a fusion.
+    // A re-entry uses a dummy peg id of zero. Never light that socket as its source.
+    if ((e.kind === 'split' || e.kind === 'cross') && e.twinId !== undefined) {
+      const child = byId.get(e.twinId);
+      if (child && e.tick > 0 && tracks.get(e.twinId)?.startTick === e.tick) {
+        const parent = e.discId;
+        const relic = e.kind === 'split' ? e.sourceRelic : undefined;
+        const returning = relic === 'savantEscher' || relic === 'binEcho';
+        const contact = byId
+          .get(parent)
+          ?.stops.findLast((s) => s.tick === e.tick && s.event !== undefined);
+        const part = contact?.part ?? 'splitterPrism';
+        const bin = returning
+          ? byId.get(parent)?.stops.findLast((s) => s.tick === e.tick && s.bin)?.bin
+          : undefined;
+        const peg =
+          e.kind === 'split' &&
+          !returning &&
+          relic !== 'mobiusScissors' &&
+          (relic !== 'savantMagritte' || contact?.peg === e.pegId)
+            ? e.pegId
+            : undefined;
+        const item = e.kind === 'cross' ? 'seamTwin' : (relic ?? part);
+        const name =
+          e.kind === 'cross' ? DISCS.seamTwin.name : relic ? RELICS[relic].name : PARTS[part].name;
+        child.origin = {
+          parent,
+          item,
+          name,
+          ...(peg !== undefined && { peg }),
+          ...(bin && { bin }),
+        };
+        child.stops[0]!.label = name + ' · from PLONK ' + (parent + 1);
+      }
+    }
     const broke = e.kind === 'contact' && !e.hazard && intact.delete(e.pegId);
     const j = byId.get(e.discId);
     if (!j) continue;
@@ -228,6 +275,9 @@ export function traceJourneys(
         (e.scaled ? ' · Scaled' : '') +
         (e.repeatReduced ? ' · Half bonus' : ''),
       ...(e.kind === 'contact' && !e.passed && { event }),
+      ...(e.kind === 'pulse' && { pulseSource: e.sourcePegId }),
+      ...(e.kind === 'contact' && e.rim && { rim: e.rim }),
+      ...(e.kind === 'bin' && { bin: { row: e.row, index: e.bin } }),
       point: i,
       ...('pegId' in e
         ? { peg: e.pegId }
