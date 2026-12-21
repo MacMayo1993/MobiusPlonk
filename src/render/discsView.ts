@@ -357,7 +357,7 @@ export interface DiscsView {
   setScale(scale: number): void;
 }
 
-const TRAIL_POINTS = 24;
+export const TRAIL_POINTS = 24;
 const SINGLE_INDICES = (TRAIL_POINTS - 1) * 6;
 /** The soft shadow a chip throws on the glass. */
 const SHADOW = new THREE.Color(0x050506);
@@ -379,7 +379,7 @@ interface Trail {
   colour: THREE.Color;
 }
 
-function createTrail(material: THREE.Material): Trail {
+export function createTrail(material: THREE.Material): Trail {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
     'position',
@@ -416,7 +416,7 @@ function createTrail(material: THREE.Material): Trail {
 const braidBlue = new THREE.Color(0x4e9eff);
 const braidRed = new THREE.Color(0xf36c50);
 
-function drawTrail(
+export function drawTrail(
   trail: Trail,
   width: number,
   reach = Infinity,
@@ -1008,7 +1008,7 @@ export function createDiscsView(
           if (object.visible) {
             object.position.copy(entry.object.position);
             object.box.above = entry.resting ? object.position.y < 0 : id % 2 === 0;
-            const halo = tag.tier >= 6 ? 2.58 : tag.tier >= 4 ? 2.16 : 1.7;
+            const halo = tag.tier >= 6 ? 2.58 : tag.tier >= 2 ? 2.16 : 1.7;
             object.clearance = radius * chipScale * (id === winner ? 2.65 : halo);
             const tint = entry.resting
               ? 'bank'

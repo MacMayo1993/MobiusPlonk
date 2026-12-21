@@ -3,9 +3,26 @@ import type { LedgerEvent } from '../../core/index.ts';
 import type { Prefs } from '../prefs.ts';
 import { SCORE_INKS } from '../scoreTrace.ts';
 
-const MODE = { link: 0, multiply: 1, repair: 2, reverse: 3, fork: 4 } as const;
+const MODE = {
+  link: 0,
+  multiply: 1,
+  repair: 2,
+  reverse: 3,
+  fork: 4,
+  nova: 5,
+  construction: 6,
+} as const;
 type Reaction = keyof typeof MODE;
 const CAPACITY = 28;
+const LIFETIME: Record<Reaction, number> = {
+  link: 0.36,
+  multiply: 0.49,
+  repair: 0.49,
+  reverse: 0.49,
+  fork: 0.28,
+  nova: 0.76,
+  construction: 0.64,
+};
 
 /** The changing value must come from this hit, never the accumulated multiplier. */
 export function multiplierInk(event: LedgerEvent): number | undefined {
@@ -53,7 +70,7 @@ export function createReactions(prefs: Prefs, positionOf: (id: number) => THREE.
         float alpha = 0.;
         vec3 light = ink;
         vec3 pearl = vec3(1.7,1.55,1.26);
-        if (mode < .5 || mode > 3.5) {
+        if (mode < .5 || (mode > 3.5 && mode < 4.5)) {
           // Offset the bright core from the hairline so both are visible on pale glass.
           float x = .5+.5*point.x;
           float span = effect.z;
@@ -73,7 +90,23 @@ export function createReactions(prefs: Prefs, positionOf: (id: number) => THREE.
           if(r>1.) discard;
           vec2 q = abs(p);
           float octagon = max(max(q.x,q.y),.707107*(q.x+q.y));
-          if(mode < 1.5) {
+          if(mode > 5.5) {
+            // Compass arcs and a triangular construction drawn with three straightedges.
+            float a=atan(p.y,p.x);
+            float tri=cos(mod(a+1.0472,2.0944)-1.0472)*r;
+            float lines=stroke(tri-.39,.024)*smoothstep(.0,.46,age);
+            float arc=stroke(r-.78,.028)*smoothstep(.0,.07,t-(a+3.14159)/6.28318);
+            float guide=stroke(r-.57,.022)*step(.0,sin(24.*a));
+            alpha=max(max(arc,lines),guide*.62);
+            light=mix(ink*1.6,pearl,lines);
+          } else if(mode > 4.5) {
+            float a=atan(p.y,p.x);
+            float radius=.14+.78*t;
+            float blast=stroke(r-radius,.034)+.4*stroke(r-radius,.109);
+            float rays=pow(abs(cos(a*9.+.2*sin(a*7.))),10.)*stroke(r-.73*radius,.3);
+            alpha=min(1.,max(blast+.56*stroke(r-radius*.73,.025),rays));
+            light=mix(ink*1.8,pearl,clamp(blast*.72+rays,0.,1.));
+          } else if(mode < 1.5) {
             float reach = .32+.58*t;
             float ring = stroke(octagon-reach,.052);
             float echo = stroke(r-reach+.12,.041);
@@ -86,8 +119,11 @@ export function createReactions(prefs: Prefs, positionOf: (id: number) => THREE.
             float arc = stroke(r-(.87-.25*t),.074)*smoothstep(.32*(1.-t),.36,min(q.x,q.y));
             vec2 crossAt = vec2(max(q.x,q.y)-.71,min(q.x,q.y));
             float plus = stroke(min(abs(crossAt.x),crossAt.y),.066)*stroke(length(crossAt),.22);
-            alpha = max(arc,plus);
-            light = mix(ink*1.6,pearl,plus);
+            float a=atan(p.y,p.x);
+            float cinder=stroke(r-.48-.42*t-.08*sin(7.*a),.063)
+              *smoothstep(.32,.9,cos(a*13.))*(1.-t);
+            alpha = max(cinder,max(arc,plus));
+            light = mix(mix(ink*1.6,pearl,plus),vec3(1.4,.03,.02),cinder);
           } else {
             // An inward red drain turns outward in the refund ink.
             float give = smoothstep(.19,.48,age);
@@ -163,7 +199,7 @@ export function createReactions(prefs: Prefs, positionOf: (id: number) => THREE.
       for (const s of slots) {
         if (s.age >= 1) continue;
         const { from, to, kind } = s;
-        s.age += dt / (kind === 'fork' ? 0.28 : kind === 'link' ? 0.36 : 0.49);
+        s.age += dt / LIFETIME[kind];
         if (s.age >= 1) continue;
         let span = 1;
         if (kind === 'fork' || kind === 'link') {
@@ -199,7 +235,8 @@ export function createReactions(prefs: Prefs, positionOf: (id: number) => THREE.
             1,
           );
         } else {
-          matrix.makeScale(0.76, 0.76, 1).setPosition(from.x, from.y, 0.19);
+          const scale = kind === 'nova' ? 2.96 : kind === 'construction' ? 1.18 : 0.76;
+          matrix.makeScale(scale, scale, 1).setPosition(from.x, from.y, 0.19);
         }
         const i = mesh.count++;
         mesh.setMatrixAt(i, matrix);

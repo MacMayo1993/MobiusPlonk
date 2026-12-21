@@ -1,5 +1,18 @@
 import * as THREE from 'three';
 
+/** One continuous handoff from the pocket to the launch rail. */
+export function stairPosition(
+  from: THREE.Vector3,
+  to: THREE.Vector3,
+  t: number,
+  radius: number,
+  out: THREE.Vector3,
+) {
+  out.lerpVectors(from, to, t);
+  out.x += radius * 2.25 * Math.sin(3 * Math.PI * t);
+  return out;
+}
+
 interface TimedEffect {
   readonly group: THREE.Group;
   readonly materials: readonly THREE.MeshBasicMaterial[];
@@ -29,6 +42,8 @@ export function createSavantFx(pegRadius: number) {
 
   const ringGeo = new THREE.RingGeometry(pegRadius * 1.25, pegRadius * 1.56, 32);
   const diamondGeo = new THREE.RingGeometry(pegRadius * 1.35, pegRadius * 1.72, 4);
+  const treadGeo = new THREE.BoxGeometry(1, 1, 1);
+  const shardGeo = new THREE.CircleGeometry(pegRadius, 3);
   const strokeGeo = new THREE.PlaneGeometry(1, 1);
 
   const effects: TimedEffect[] = [];
@@ -218,32 +233,43 @@ export function createSavantFx(pegRadius: number) {
       const color = 0x9eb8e8;
       spawnTrace(card, from, color, reduced);
       const group = new THREE.Group();
-      const railMat = makeMat(color, 0.75);
-      const ringMat = makeMat(0xe8eefc, 0.92);
+      const railMat = makeMat(0x4d8fee, 0.87);
+      const ringMat = makeMat(0xffefba, 1);
+      group.renderOrder = 42;
+      // The stairs climb over the occupied board, above its smoked glass.
+      railMat.depthTest = ringMat.depthTest = false;
+      ringMat.color.multiplyScalar(1.65);
       const exitRing = new THREE.Mesh(ringGeo, ringMat);
       exitRing.position.set(from.x, from.y, 0.03);
       const entryRing = new THREE.Mesh(ringGeo, ringMat);
       entryRing.position.set(to.x, to.y, 0.03);
-      const corridor = makeSegment(from, to, pegRadius * 0.14, railMat, 0.026);
-      group.add(corridor, exitRing, entryRing);
-      // Stepped Escher rungs climbing the warp corridor.
-      const rungs = 7;
-      for (let i = 1; i < rungs; i++) {
-        const u = i / rungs;
-        const p = new THREE.Vector3().lerpVectors(from, to, u);
-        const half = pegRadius * 1.1;
-        group.add(
-          makeSegment(
-            new THREE.Vector3(p.x - half, p.y, 0.028),
-            new THREE.Vector3(p.x + half, p.y, 0.028),
-            pegRadius * 0.12,
-            ringMat,
-            0.028,
-          ),
-        );
+      group.add(exitRing, entryRing);
+      // Each turn reverses the apparent perspective of the next flight.
+      const stairs: THREE.Group[] = [];
+      const half = pegRadius * 2;
+      for (let i = 1; i < 18; i++) {
+        const step = new THREE.Group();
+        step.renderOrder = 42;
+        stairPosition(from, to, i / 18, pegRadius, step.position).z = 0.17;
+        const turn = Math.cos((i * Math.PI) / 6);
+        step.rotation.z = turn * 0.32;
+        const tread = new THREE.Mesh(treadGeo, railMat);
+        tread.scale.set(2 * half, half * 0.43, 0.027);
+        const edge = new THREE.Mesh(strokeGeo, ringMat);
+        edge.renderOrder = 1;
+        edge.scale.set(2 * half, half * 0.14, 1);
+        edge.position.set(0, half * 0.19, 0.016);
+        step.add(tread, edge);
+        group.add(step);
+        stairs.push(step);
       }
-      addTimed(group, [railMat, ringMat], 1.05, (t) => {
+      addTimed(group, [railMat, ringMat], card ? 0.72 : 1.05, (t) => {
         if (!reduced) {
+          const progress = THREE.MathUtils.smoothstep(t, 0, card ? 0.62 : 0.65);
+          stairs.forEach((step, i) => {
+            step.visible = progress * 18 + 3 >= i;
+            step.scale.x = 0.72 + 0.44 * Math.max(0, 1 - Math.abs(i - 18 * progress) / 4);
+          });
           exitRing.scale.setScalar(1 + t * 0.7);
           entryRing.scale.setScalar(1.6 - t * 0.55);
         }
@@ -275,8 +301,32 @@ export function createSavantFx(pegRadius: number) {
         0.03,
       );
       group.add(blueRing, redRing, downSeg, upSeg);
-      addTimed(group, [blueMat, redMat], 0.4, (t) => {
+      const glass = makeMat(0xcdf4ff, 0.95);
+      glass.color.multiplyScalar(1.8);
+      glass.depthTest = false;
+      group.renderOrder = 42;
+      const shards = Array.from({ length: 8 }, (_, i) => {
+        const shard = new THREE.Mesh(shardGeo, glass);
+        shard.position.set(at.x, at.y, 0.17);
+        shard.scale.set(0.49, 1.17, 1);
+        shard.rotation.z = (i * Math.PI) / 4;
+        shard.visible = false;
+        group.add(shard);
+        return shard;
+      });
+      addTimed(group, [blueMat, redMat, glass], card ? 0.46 : 0.84, (t) => {
         if (!reduced) {
+          for (const [i, shard] of shards.entries()) {
+            const angle = (i * Math.PI) / 4;
+            const distance = pegRadius * (1.7 + 5 * t);
+            shard.visible = true;
+            shard.position.set(
+              at.x + distance * Math.cos(angle),
+              at.y + distance * Math.sin(angle),
+              0.17,
+            );
+            shard.rotation.set(0, t * 3 + i * 0.41, angle + t * 2);
+          }
           blueRing.position.y = at.y - pegRadius * (0.65 + t * 2.2);
           redRing.position.y = at.y + pegRadius * (0.65 + t * 2.2);
           blueRing.scale.setScalar(1 + t * 0.45);
@@ -331,18 +381,34 @@ export function createSavantFx(pegRadius: number) {
       const color = 0xf4d27a;
       spawnTrace(card, at, color, reduced);
       const group = new THREE.Group();
-      const mat = makeMat(color, 0.88);
+      const mat = makeMat(0xffd468, 0.98);
+      mat.color.multiplyScalar(1.5);
+      group.position.z = 0.14;
       const left = new THREE.Vector3(at.x - 0.44, at.y - 0.36, 0.03);
       const right = new THREE.Vector3(at.x + 0.44, at.y - 0.36, 0.03);
       group.add(
-        makeSegment(at, left, pegRadius * 0.18, mat, 0.03),
-        makeSegment(at, right, pegRadius * 0.18, mat, 0.03),
+        makeSegment(at, left, pegRadius * 0.29, mat, 0.03),
+        makeSegment(at, right, pegRadius * 0.29, mat, 0.03),
       );
       const ring = new THREE.Mesh(ringGeo, mat);
       ring.position.set(at.x, at.y, 0.032);
       group.add(ring);
-      addTimed(group, [mat], 0.4, (t) => {
-        if (!reduced) ring.scale.setScalar(1 + t * 0.5);
+      const tips: THREE.Mesh[] = [];
+      for (const node of [left, right])
+        for (const dx of [-0.21, 0.21]) {
+          const end = new THREE.Vector3(node.x + dx, node.y - 0.25, 0.17);
+          const arm = makeSegment(node, end, pegRadius * 0.22, mat, 0.17);
+          const tip = new THREE.Mesh(diamondGeo, mat);
+          tip.scale.setScalar(0.42);
+          tip.position.copy(end);
+          group.add(arm, tip);
+          tips.push(arm, tip);
+        }
+      addTimed(group, [mat], card ? 0.46 : 0.86, (t) => {
+        if (!reduced) {
+          ring.scale.setScalar(1 + t * 0.85);
+          for (const [i, tip] of tips.entries()) tip.visible = t >= (i % 2 ? 0.28 : 0.14);
+        }
       });
     },
 

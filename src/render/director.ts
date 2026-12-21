@@ -461,6 +461,7 @@ export function createDirector(options: DirectorOptions): Director {
       case 'contact': {
         if (event.novaBursts && !calm) {
           for (const { pegId, bonusMilli } of event.novaBursts) {
+            reactions.send('nova', view.pegPosition(pegId), PART_COLORS.supernovaPeg);
             if (pegId !== event.pegId) view.flashPeg(pegId, 1.5, PART_COLORS.supernovaPeg);
             popups.word(
               view.pegPosition(pegId).clone().setZ(DISC_Z),
@@ -511,6 +512,8 @@ export function createDirector(options: DirectorOptions): Director {
               ? -1
               : 1;
         const { rim, split, stamp, signal, special, colour } = contactLight(event, peg, track);
+        if (stamp === 'euclidean' && !calm)
+          reactions.send('construction', at, STAMP_COLORS.euclidean);
         let hitColour = colour;
         if (calm && coinColour !== undefined) hitColour = coinColour;
         const crowded = !calm && discs.isCrowded();
@@ -590,6 +593,8 @@ export function createDirector(options: DirectorOptions): Director {
       }
       case 'stamp': {
         // An untouched Minimalist peg pays at the end: the untouched pin rings and glows for 1s.
+        if (event.stamp === 'euclidean' && !calm)
+          reactions.send('construction', view.pegPosition(event.pegId), STAMP_COLORS.euclidean);
         view.glowFilament(event.pegId, STAMP_COLORS[event.stamp], 1, true);
         view.flashPeg(event.pegId, 1.2, STAMP_COLORS[event.stamp], undefined, pegSignal(event));
         const at = view

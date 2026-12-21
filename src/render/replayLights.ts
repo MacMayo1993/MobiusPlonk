@@ -5,6 +5,7 @@ import {
   type Cabinet,
   type DiscTrack,
   type LedgerEvent,
+  type RelicId,
 } from '../core/index.ts';
 import type { CabinetView } from './cabinetView.ts';
 import type { Prefs } from './prefs.ts';
@@ -25,6 +26,7 @@ export interface ReplayStrike {
     mirrorSource?: number;
     reversed?: boolean;
     pulseSource?: number;
+    spawn?: { item: RelicId; twin: number };
   };
   readonly special: boolean;
   readonly tone: keyof typeof palette;
@@ -88,6 +90,7 @@ export function createReplayLights(
       best: ReplayStrike | undefined,
       hasStamps: boolean,
       fork?: { hit: ReplayStrike; from: Vector3; to: Vector3 },
+      signature?: (impact: ReplayStrike) => void,
     ) {
       return replayLightClock(strikes, {
         clear(through) {
@@ -105,6 +108,7 @@ export function createReplayLights(
         strike(impact) {
           const { stop, tone, sources } = impact;
           const event = stop.effect;
+          if (impact === fork?.hit || stop.spawn) signature?.(impact);
           if (event) view.motifEvent(event);
           if (stop.mirrorSource !== undefined) {
             const { from, to } = lightMirror(view, cab, pegs[stop.mirrorSource]!);
@@ -118,6 +122,7 @@ export function createReplayLights(
               view.flashPeg(source, 1.25, palette.save, undefined, 'refund');
               view.glowFilament(source, palette.save, 1);
               view.flashPeg(target, 1.45, palette.save, undefined, 'refund');
+              reactions.send('repair', view.pegPosition(target), palette.save);
               reactions.send(
                 'link',
                 view.pegPosition(source),
@@ -129,6 +134,7 @@ export function createReplayLights(
           }
           if (event?.kind === 'contact') {
             for (const { pegId } of event.novaBursts ?? []) {
+              reactions.send('nova', view.pegPosition(pegId), PART_COLORS.supernovaPeg);
               if (pegId !== stop.peg) view.flashPeg(pegId, 1.5, PART_COLORS.supernovaPeg);
             }
           }
@@ -141,6 +147,11 @@ export function createReplayLights(
           const at = view.pegPosition(peg);
           const contact =
             event?.kind === 'contact' ? contactLight(event, pegs[peg]!, track) : undefined;
+          if (
+            contact?.stamp === 'euclidean' ||
+            (event?.kind === 'stamp' && event.stamp === 'euclidean')
+          )
+            reactions.send('construction', at, STAMP_COLORS.euclidean);
           let ink = contact?.colour ?? palette[tone];
           if (event?.kind === 'stamp') ink = STAMP_COLORS[event.stamp];
           if (impact === best || impact === fork?.hit) ink = 0xffcf55;

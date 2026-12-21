@@ -19,6 +19,7 @@ import {
   type ReplayImpact,
 } from './replayImpacts.ts';
 import { el, button, score, compactScore } from './dom.ts';
+import { dropMoment, momentClip, replayScenes, type ReplayCue } from './replayHighlights.ts';
 import { journeyTimeline, plonkTrail } from './plonkTrail.ts';
 import { itemArt, itemArtMarkup, motifArt } from './workshopArt.ts';
 import type { ModalHost } from './modal.ts';
@@ -171,7 +172,14 @@ interface HistoryView {
     endTick: number;
     introMs: number;
     revealMs: number;
-    draw(tick: number, tally: Stop, index: number, follow: boolean, originIndex?: number): void;
+    draw(
+      tick: number,
+      tally: Stop,
+      index: number,
+      follow: boolean,
+      originIndex?: number,
+      cue?: ReplayCue,
+    ): void;
   };
   close(): void;
 }
@@ -329,6 +337,7 @@ function impactCaption(figure: HTMLElement, live: HTMLElement, reduced: boolean)
     best: boolean,
     prior: Stop | undefined,
     age: number,
+    base?: number,
   ) => {
     root.hidden = !impact || age > 1000;
     if (impact !== shown) {
@@ -341,7 +350,7 @@ function impactCaption(figure: HTMLElement, live: HTMLElement, reduced: boolean)
           ? (stop.cash < 0 ? '−$' : '+$') + compactScore(Math.abs(stop.cash))
           : '';
         const name =
-          impact.mirrorPoints !== undefined && stop.part
+          (impact.pulses || impact.mirrorPoints !== undefined) && stop.part
             ? PARTS[stop.part].name
             : stop.label.replace(/ · Scaled$/, '');
         source.textContent = impact.pulses
@@ -363,13 +372,15 @@ function impactCaption(figure: HTMLElement, live: HTMLElement, reduced: boolean)
                 ? 'Activated'
                 : '0 pts');
         detail.textContent =
-          impact.mirrorPoints !== undefined
-            ? signedCompact(points - impact.mirrorPoints) +
-              ' · Chirico ' +
-              signedCompact(impact.mirrorPoints)
-            : change !== cash && change !== 'No score change'
-              ? change
-              : '';
+          impact.pulses && base !== undefined
+            ? signedCompact(base) + ' → ' + signedCompact(points) + ' pts'
+            : impact.mirrorPoints !== undefined
+              ? signedCompact(points - impact.mirrorPoints) +
+                ' · Chirico ' +
+                signedCompact(impact.mirrorPoints)
+              : change !== cash && change !== 'No score change'
+                ? change
+                : '';
         figure.dataset.reward = best ? 'best' : tone;
         root.classList.toggle('is-best', best);
       } else delete figure.dataset.reward;
@@ -400,7 +411,12 @@ export function openHistory(
   for (const [i, j] of list.entries())
     choose.append(
       new Option(
-        'Drop ' + j.number + ' · PLONK ' + (j.score.discId + 1) + ' · ' + score(j.score.points),
+        'Drop ' +
+          j.number +
+          ' · PLONK ' +
+          (j.score.discId + 1) +
+          ' · ' +
+          compactScore(j.score.points),
         String(i),
       ),
     );
@@ -416,7 +432,7 @@ export function openHistory(
   const scope = button('', 'route-scope', () => {
     follow = !follow;
     setScope();
-    paint(elapsed, pinned);
+    paint(elapsed, pinned, clip?.(clipMs).row);
   });
   function setScope() {
     scope.textContent = follow ? 'Full board' : 'Follow';
@@ -426,7 +442,14 @@ export function openHistory(
   setScope();
   const live = el('span', 'route-live');
   live.setAttribute('aria-hidden', 'true');
-  figure.append(viewport, guide, scope, live, origin);
+  const moment = button('✦ Moment', 'route-moment', showMoment);
+  moment.title = 'Moment of the Drop';
+  moment.setAttribute('aria-label', 'Watch Moment of the Drop');
+  const twist = el('div', 'route-twist');
+  twist.hidden = true;
+  const footer = el('div', 'route-footer');
+  footer.append(scope, moment, live);
+  figure.append(viewport, guide, footer, origin, twist);
   const captionImpact = impactCaption(figure, live, reduced);
   const track = el('input');
   track.type = 'range';
@@ -473,6 +496,7 @@ export function openHistory(
     );
   let focusSpecials = false;
   const specials = button('', 'route-specials', () => {
+    endMoment();
     focusSpecials = !focusSpecials;
     updateSpecials();
     if (focusSpecials && elapsed === duration && !reduced) play();
@@ -523,14 +547,57 @@ export function openHistory(
   let pace: ReturnType<typeof highlightPace>;
   let focusedPace: ReturnType<typeof specialsPace>;
   let replay: ReturnType<typeof animateJourney>;
+  let story: ReturnType<typeof replayScenes>;
+  let highlight: ReturnType<typeof dropMoment>;
+  const moments = new Map<number, ReturnType<typeof dropMoment>>();
+  let clip: ReturnType<typeof momentClip> | undefined;
+  let clipMs = 0;
   let film: ReturnType<HistoryView['select']>;
   let pinned: number | undefined;
   let current = -1,
     elapsed = 0,
     duration = 0,
     frame = 0;
+  function endMoment() {
+    if (!clip) return;
+    clip = undefined;
+    moment.textContent = '✦ Moment';
+    moment.setAttribute('aria-label', 'Watch Moment of the Drop');
+    moment.title = 'Moment of the Drop';
+    figure.classList.remove('is-moment');
+    if (!frame) pause();
+  }
+  function showMoment() {
+    if (!highlight) return;
+    if (clip) {
+      endMoment();
+      if (!frame && !reduced) play();
+      return;
+    }
+    const { journey, index, last } = highlight;
+    if (journey !== j) {
+      choose.selectedIndex = list.indexOf(journey);
+      select(false);
+    }
+    pause();
+    clipMs = 0;
+    clip = momentClip(story, index, last, film.introMs);
+    moment.textContent = 'Full run';
+    moment.title = 'Return to the full replay';
+    moment.setAttribute('aria-label', moment.title);
+    figure.classList.add('is-moment');
+    if (reduced) {
+      clipMs = 4000;
+      paint(story.display[last]!, undefined, last);
+      pause();
+    } else {
+      paint(clip(0).time);
+      play();
+    }
+  }
   function seek(i: number) {
-    paint(i === 0 ? -film.introMs : replay.stopTimes[i]!, i);
+    endMoment();
+    paint(i === 0 ? -film.introMs : story.display[i]!, i);
     const hit = j.stops[i]?.event;
     const choices = hit === undefined ? [] : (actions?.(j, hit) ?? []);
     picks.replaceChildren(
@@ -584,14 +651,20 @@ export function openHistory(
     row.append(el('span', 'route-index', final ? 'Σ' : String(i + 1)), source, change);
     return row;
   }
-  function paint(ms: number, exactStop?: number) {
+  function paint(ms: number, exactStop?: number, clipRow?: number) {
     const opening = ms < 0;
     const wasOpening = elapsed < 0;
     const changed = opening !== wasOpening || pinned !== exactStop;
     pinned = exactStop;
     elapsed = ms;
     track.valueAsNumber = ms;
-    const { ink, stop: k, tick } = replay.draw(ms, opening ? 0 : exactStop);
+    const { time, row, cue } = story.sample(ms);
+    const { ink, stop: k, tick } = replay.draw(time, opening ? 0 : (exactStop ?? clipRow ?? row));
+    const event = cue && j.stops[cue.index]?.effect;
+    const crossing = event?.kind === 'cross';
+    twist.hidden = !crossing;
+    if (crossing)
+      twist.textContent = event.face === 1 ? 'Möbius  ·  Blue → Red' : 'Möbius  ·  Red → Blue';
     const stop = j.stops[k]!;
     const group = impacts.rewards[k];
     const reward =
@@ -601,7 +674,7 @@ export function openHistory(
     // A mirror adds a second light, but the camera and burst stay with the contact.
     const originIndex =
       group?.mirrorPoints !== undefined || reward?.pulses ? group?.index : undefined;
-    film.draw(tick, stop, k, follow, originIndex);
+    film.draw(tick, stop, k, follow, originIndex, exactStop === undefined ? cue : undefined);
     origin.hidden = !opening;
     figure.classList.toggle('is-opening', opening);
     if (opening && j.origin) {
@@ -615,10 +688,11 @@ export function openHistory(
       live.textContent = 'PLONK ' + ((triggered ? j.score.discId : j.origin.parent) + 1);
     }
     captionImpact(
-      reward,
+      crossing ? undefined : reward,
       reward?.index === impacts.best?.index,
       reward && j.stops[reward.index - 1],
-      reward ? ms - replay.stopTimes[reward.index]! : 0,
+      reward ? time - replay.stopTimes[reward.index]! : 0,
+      reward && impacts.strikes[reward.index]?.points,
     );
     const label = opening ? 'Origin' : names[ink] + ' · ' + (k + 1) + ' / ' + j.stops.length;
     if (caption.textContent !== label || k !== current) {
@@ -649,18 +723,29 @@ export function openHistory(
   function pause() {
     cancelAnimationFrame(frame);
     frame = 0;
-    toggle.textContent = elapsed === duration ? 'Replay' : 'Play';
+    toggle.textContent = (clip ? clipMs === 4000 : elapsed === duration) ? 'Replay' : 'Play';
     summary.setAttribute('aria-live', 'polite');
   }
   function play() {
     summary.setAttribute('aria-live', 'off');
     toggle.textContent = 'Pause';
-    if (elapsed === duration) paint(-film.introMs, 0);
+    if (clip) {
+      if (clipMs === 4000) clipMs = 0;
+    } else if (elapsed === duration) paint(-film.introMs, 0);
     let last = performance.now();
     function advance(now: number) {
       // Don't skip straight to the result when a background tab becomes visible again.
       const dt = Math.max(0, Math.min(now - last, 100));
       const speed = rates[rate]!;
+      if (clip) {
+        clipMs = Math.min(4000, clipMs + dt * speed);
+        const sample = clip(clipMs);
+        paint(sample.time, undefined, sample.row);
+        last = now;
+        if (clipMs === 4000) pause();
+        else frame = requestAnimationFrame(advance);
+        return;
+      }
       const next = focusSpecials
         ? focusedPace(elapsed, speed * dt)
         : !reduced && speed === 1
@@ -673,14 +758,19 @@ export function openHistory(
     }
     frame = requestAnimationFrame(advance);
   }
-  function select() {
+  function select(autoplay = true) {
+    endMoment();
     pause();
     j = list[choose.selectedIndex]!;
     impacts = replayImpacts(j.stops);
     film = viewer.select(j, impacts);
     replay = animateJourney(guide, cab, j, paper, film.endTick);
-    pace = highlightPace(impacts, replay.stopTimes);
-    focusedPace = specialsPace(impacts, replay.stopTimes);
+    story = replayScenes(impacts, replay.stopTimes, reduced);
+    if (!moments.has(j.number)) moments.set(j.number, dropMoment(list, j));
+    highlight = moments.get(j.number);
+    moment.hidden = !highlight;
+    pace = highlightPace(impacts, replay.stopTimes, story.scenes);
+    focusedPace = specialsPace(impacts, replay.stopTimes, story.scenes);
     rows = j.stops.map(eventRow);
     history.replaceChildren(...rows);
     updateSpecials();
@@ -694,8 +784,9 @@ export function openHistory(
     }
     track.min = String(-film.introMs);
     current = -1;
-    duration = replay.duration;
+    duration = story.duration;
     track.max = String(duration);
+    if (!autoplay) return;
     if (!duration || reduced) {
       paint(duration);
       pause();
@@ -704,8 +795,9 @@ export function openHistory(
       play();
     }
   }
-  choose.addEventListener('change', select);
+  choose.addEventListener('change', () => select());
   track.addEventListener('input', () => {
+    endMoment();
     paint(track.valueAsNumber);
     pause();
   });

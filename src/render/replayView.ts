@@ -12,14 +12,26 @@ import {
   type BinRow,
   type Cabinet,
   type RunState,
+  type RelicId,
+  type PartId,
+  buildPegs,
 } from '../core/index.ts';
 import { createCabinetView } from './cabinetView.ts';
 import { SLAB_Z, type CabinetFrame } from './coords.ts';
-import { createDiscFactory, DISC_Z, type DiscState } from './discsView.ts';
+import {
+  createDiscFactory,
+  DISC_Z,
+  createTrail,
+  drawTrail,
+  TRAIL_POINTS,
+  type DiscState,
+} from './discsView.ts';
 import { sampleTracks, type DisplayTrack } from './dropTracks.ts';
 import { createLandedChips } from './landedChips.ts';
+import { stairPosition } from './fx/savantFx.ts';
 import { createSpotlight } from './fx/spotlight.ts';
 import { createReplayLights, palette, type ReplayStrike } from './replayLights.ts';
+import { createPassage, createPulseFan } from './fx/replayPassage.ts';
 import { createReplayBurst } from './fx/replayBurst.ts';
 import { createPlonkLight, lightTier, rimHeat } from './fx/plonkLight.ts';
 import { setScoreRim } from './fx/scoreRim.ts';
@@ -62,9 +74,24 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
   const burst = createReplayBurst();
   const lightsForReplay = createReplayLights(cab, view, prefs, frame.len(cab.pegRadius));
   const light = createPlonkLight(prefs, frame.worldWidth / 2, frame.worldHeight / 2);
+  const passage = createPassage();
+  const fan = createPulseFan(buildPegs(cab).length);
+  const trail = createTrail(
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  const tail = Array.from({ length: TRAIL_POINTS }, () => new THREE.Vector3());
+  const viewport = new THREE.Vector2();
   let lightTime = 0;
   scene.add(
     burst.mesh,
+    passage.mesh,
+    fan.mesh,
+    trail.mesh,
     lightsForReplay.savants.root,
     lightsForReplay.reactions.mesh,
     light.root,
@@ -123,17 +150,26 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
       camera.zoom =
         (2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / height;
       camera.updateProjectionMatrix();
+      stage.seam.update(camera, viewport.set(aspect, 1), 0);
     });
     let current: Recording | undefined;
     let scale = 1;
     return {
-      close: screen.close,
+      close() {
+        stage.seam.clear();
+        screen.close();
+      },
       select(
         record: Recording,
         id: number,
         cuts: ReadonlySet<number>,
         impacts: { strikes: readonly (ReplayStrike | undefined)[]; best: ReplayStrike | undefined },
-        birth?: { parent: number; peg?: number; bin?: { row: BinRow; index: number } },
+        birth?: {
+          parent: number;
+          item: RelicId | PartId | 'seamTwin';
+          peg?: number;
+          bin?: { row: BinRow; index: number };
+        },
       ) {
         const selected = record.tracks.find((t) => t.track.discId === id)!;
         if (current !== record) {
@@ -167,6 +203,7 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
           if (bin) return view.binPosition(bin.row, bin.index);
           return hit === fork ? first : null;
         };
+        const stairStart = fork && birth?.item === 'savantEscher' && point(fork);
         let hit: ReplayStrike | undefined;
         const colour = (impact: ReplayStrike) =>
           impact === impacts.best || impact === fork ? 0xffcf55 : palette[impact.tone];
@@ -176,6 +213,18 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
           impacts.best,
           !!record.before.stamps?.length,
           fork && { hit: fork, from: point(fork)!, to: first },
+          (impact) => {
+            if (!prefs.flashes || prefs.reducedMotion) return;
+            const spawn = impact.stop.spawn;
+            const item = impact === fork ? birth?.item : spawn?.item;
+            const child = spawn && record.tracks.find((t) => t.track.discId === spawn.twin)?.track;
+            const to = child ? frame.toWorld(child.xs[0]!, child.ys[0]!, DISC_Z) : first;
+            const from = point(impact) ?? to;
+            const { savants } = lightsForReplay;
+            if (item === 'savantGalton') savants.galtonFork(from, undefined, false);
+            if (item === 'savantEscher') savants.escherWarp(from, to, undefined, false);
+            if (item === 'savantMagritte') savants.magritteTwin(to, undefined, false);
+          },
         );
         const spot = new THREE.Vector3();
         return {
@@ -188,10 +237,23 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
             index: number,
             zoom: boolean,
             originIndex?: number,
+            cue?: {
+              index: number;
+              progress: number;
+              targets: readonly { peg: number; arrival: number }[];
+            },
           ) {
             const opening = intro && tick < selected.track.startTick ? intro.at(tick) : undefined;
             const latest = clock(tick, opening?.before ? -1 : index);
-            const mark = originIndex !== undefined && latest ? strikes[originIndex] : latest;
+            const event = cue && strikes[cue.index]?.stop.effect;
+            const cross = event?.kind === 'cross' ? event : undefined;
+            const mark = cue
+              ? strikes[cue.index]
+              : originIndex !== undefined && latest
+                ? strikes[originIndex]
+                : latest;
+            fan.mesh.visible = passage.mesh.visible = trail.mesh.visible = false;
+            stage.seam.beginPower();
             const age = mark ? (tick - mark.stop.tick) / PHYSICS.tickHz : Infinity;
             const peg = mark?.stop.peg;
             const bin = mark?.stop.bin;
@@ -232,7 +294,7 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
               const from = states.find((state) => state.id === parent.id);
               if (from) {
                 const source = frame.toWorld(from.x, from.y);
-                // Widen at distant copies (Escher, Magritte), then settle on the child.
+                // Widen at distant copies, then settle on the child.
                 const wide = opening.before
                   ? 400
                   : Math.max(400, 120 + source.distanceTo(centre) * 180);
@@ -267,11 +329,61 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
               }
               const tier = opening ? 0 : lightTier(tally.points);
               const radius = frame.len(cab.discRadius) * scale;
+              const tint = chipTrailColour(state.face, state.finish);
+              const track = selected.track;
+              let spread = 0;
+              if (stairStart && opening && !opening.before) {
+                const t = opening.pan;
+                stairPosition(stairStart, first, t, frame.len(cab.pegRadius), coin.position);
+                coin.position.z = DISC_Z + 0.24 * Math.sin(Math.PI * t);
+                centre.copy(coin.position);
+                distance = 265 + 135 * (1 - t) + 100 * Math.sin(Math.PI * t);
+              } else if (cue && cross) {
+                const i = cross.tick - track.startTick;
+                const a = frame.toWorld(
+                  track.xs[i - 1] ?? state.x,
+                  track.ys[i - 1] ?? state.y,
+                  DISC_Z,
+                );
+                const b = frame.toWorld(track.xs[i] ?? state.x, track.ys[i] ?? cross.y, DISC_Z);
+                passage.ride(a, b, cue.progress, cross.face, coin);
+                centre.lerp(coin.position, THREE.MathUtils.smoothstep(cue.progress, 0, 0.12));
+                distance += 145 * Math.sin(Math.PI * cue.progress);
+              } else if (cue && origin && cue.targets.length) {
+                spread = Math.sin(Math.PI * cue.progress);
+                centre.lerp(origin, 0.64 * spread);
+                distance += 85 * spread;
+                if (prefs.flashes)
+                  fan.show(origin, coin.position, cue.targets, view.pegPosition, cue.progress);
+              }
+              if (tier >= 3 && !cross && !state.resting && !prefs.reducedMotion && prefs.flashes) {
+                // Rebuild from recorded samples so a seek cannot draw through the seam.
+                trail.points.length = 0;
+                trail.points.push(tail[0]!.copy(coin.position).setZ(0.006));
+                for (
+                  let i = Math.ceil(pose.tick) - track.startTick - 1;
+                  i >= 0 && trail.points.length < TRAIL_POINTS;
+                  i--
+                ) {
+                  if (cuts.has(track.startTick + i + 1) || track.xs[i] === undefined) break;
+                  const p = tail[trail.points.length]!.copy(
+                    frame.toWorld(track.xs[i]!, track.ys[i]!, 0.006),
+                  );
+                  if (p.distanceTo(trail.points.at(-1)!) > 0.55) break;
+                  trail.points.push(p);
+                }
+                trail.colour.setHex(tint).multiplyScalar(2.2);
+                drawTrail(trail, radius * 0.84, radius * 5, undefined, 0, tier >= 5, now * 8);
+                trail.mesh.visible = trail.points.length > 1;
+              }
+              stage.seam.addPower(coin.position, radius, tier);
               setScoreRim(coin, tier);
               light.add(
                 coin,
                 radius,
-                chipTrailColour(state.face, state.finish),
+                cross && cue && cue.progress >= 0.5
+                  ? chipTrailColour(cross.face, state.finish)
+                  : tint,
                 tier,
                 0,
                 opening ? 0 : rimHeat(tally.multMilli),
@@ -282,8 +394,8 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
                 feature && origin && origin.distanceTo(coin.position) < radius * 3.5
                   ? Math.max(0, 1 - age / 0.48)
                   : 0;
-              if (origin) spot.lerp(origin, reach * 0.33);
-              focus.show(spot, radius * (1.85 + 0.9 * reach));
+              if (origin) spot.lerp(origin, reach * 0.33 + 0.49 * spread);
+              focus.show(spot, radius * (1.85 + 0.9 * reach) + 0.71 * spread);
               focus.update(1);
             }
             for (; n < others.length; n++) others[n]!.visible = false;

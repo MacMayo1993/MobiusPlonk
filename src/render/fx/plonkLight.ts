@@ -49,8 +49,7 @@ export function createPlonkLight(prefs: Prefs, halfWidth = 3, halfHeight = 4) {
         float tier = shine.x;
         float reach = .92;                    // lacquer highlight, d < .91
         if (tier > .5) reach = 1.32;          // rim, d < 1.31
-        if (tier > 2.5) reach = 1.63;         // conductor wire, d < 1.623
-        if (tier >= 4.) reach = 2.17;         // kites, d < 2.162
+        if (tier >= 2.) reach = 2.17;         // kites, d < 2.162
         if (tier >= 6.) reach = 2.21;         // lens caustic, d < 2.20
         if (tier >= 7.) reach = 2.5;          // lens path and shards, d < 2.49
         if (tier >= 9.) reach = 2.6;          // half-twist strand, cut at d = 2.58
@@ -93,7 +92,7 @@ export function createPlonkLight(prefs: Prefs, halfWidth = 3, halfHeight = 4) {
             colour = mix(ink*ink*3.,vec3(1.65),0.21*rim);
             alpha = rim*0.68;
           }
-          if (tier > 2.5 && d > 1.14) {
+          if (tier > 1.5 && d > 1.14) {
             float a = atan(p.y,p.x);
             float t = clock;
             vec3 pearl = vec3(1.65,1.52,1.23);
@@ -104,8 +103,19 @@ export function createPlonkLight(prefs: Prefs, halfWidth = 3, halfHeight = 4) {
             float arc = 1.-smoothstep(.026,.13,abs(d-wire));
             float glint = pow(max(0.,cos(3.*a-2.4*t)),4.);
             vec3 bandInk = mix(enamel,pearl,0.29+0.7*glint);
-            float band = arc * (.72+.27*glint);
-            if (tier >= 4.) {
+            float band = tier >= 3. ? arc * (.72+.27*glint) : 0.;
+            if(tier >= 4.) {
+              // A precessing brass orbit outside the chip, seen at an angle.
+              float inclination=.46+.23*sin(t*.82);
+              vec2 axis=vec2(cos(inclination),sin(inclination));
+              float ellipse=length(vec2(dot(p,axis),1.72*dot(p,vec2(-axis.y,axis.x))));
+              float orbitLine=1.-smoothstep(.02,.083,abs(ellipse-2.06));
+              if (orbitLine>band) {
+                bandInk=mix(vec3(1.2,.49,.085),pearl,glint);
+                band=orbitLine*.86;
+              }
+            }
+            {
               // Fold the polar angle into three sectors to cut orbiting kites
               // from two-tone brass. The diamonds rotate as a group.
               float orbit = a - t*1.8;
@@ -146,7 +156,9 @@ export function createPlonkLight(prefs: Prefs, halfWidth = 3, halfHeight = 4) {
                 float strand = 1.-smoothstep(.024,.13,abs(abs(delta)-abs(width)));
                 float silk = .3*(1.-smoothstep(0.,.12,abs(delta)-abs(width)));
                 float side = clamp(.5+delta*2.*sin(angle)*cos(angle),0.,1.);
-                lens = max(silk, strand*(.62+.36*side));
+                float flare=pow(abs(cos(5.*a-.91*t+.18*sin(3.*a+2.*t))),12.);
+                float rays=flare*(1.-smoothstep(2.12,2.58,d))*smoothstep(1.15,1.67,d);
+                lens = max(rays,max(silk, strand*(.62+.36*side)));
               }
               if (lens>band) {
                 bandInk = mix(enamel, pearl, lens * .8);
