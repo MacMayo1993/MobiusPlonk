@@ -179,7 +179,8 @@ interface HistoryView {
       follow: boolean,
       originIndex?: number,
       cue?: ReplayCue,
-    ): void;
+      timing?: { ms: number; times: readonly number[] },
+    ): number;
   };
   close(): void;
 }
@@ -674,7 +675,17 @@ export function openHistory(
     // A mirror adds a second light, but the camera and burst stay with the contact.
     const originIndex =
       group?.mirrorPoints !== undefined || reward?.pulses ? group?.index : undefined;
-    film.draw(tick, stop, k, follow, originIndex, exactStop === undefined ? cue : undefined);
+    const tier = film.draw(
+      tick,
+      stop,
+      k,
+      follow,
+      originIndex,
+      exactStop === undefined ? cue : undefined,
+      { ms, times: story.display },
+    );
+    if (tier) figure.dataset.strike = String(tier);
+    else delete figure.dataset.strike;
     origin.hidden = !opening;
     figure.classList.toggle('is-opening', opening);
     if (opening && j.origin) {

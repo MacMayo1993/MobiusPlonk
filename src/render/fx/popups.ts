@@ -9,6 +9,7 @@ import {
   type StampId,
   type ScoreOp,
 } from '../../core/index.ts';
+import type { ScoreStrike } from '../impacts.ts';
 import { scoreInk } from '../scoreTrace.ts';
 import { STAMP_COLORS } from '../palette.ts';
 import type { Prefs } from '../prefs.ts';
@@ -30,6 +31,7 @@ export interface Popups {
     shoot?: 'up' | 'down',
     side?: number,
     personal?: Tally,
+    award?: ScoreStrike,
   ): void;
   /** Show the triggered stamp’s own reward below its peg. */
   stampHit(
@@ -276,7 +278,7 @@ export function createPopups(prefs: Prefs): Popups {
       root.add(light);
       keep(light, 600);
     },
-    score(at, ops, cash, big = false, shoot: 'up' | 'down' = 'up', side, personal) {
+    score(at, ops, cash, big = false, shoot: 'up' | 'down' = 'up', side, personal, award) {
       let chips = 0;
       let added = 0;
       const factors: number[] = [];
@@ -286,23 +288,32 @@ export function createPopups(prefs: Prefs): Popups {
         else factors.push(op.factorMilli);
       }
       if (chips === 0 && added === 0 && factors.length === 0 && cash === 0) return;
-      const points =
-        personal && factors.length === 0 ? hitPoints(personal, chips, added) : undefined;
+      const points = award
+        ? '+' + compactPoints.format(award.gain) + ' pts'
+        : personal && factors.length === 0
+          ? hitPoints(personal, chips, added)
+          : undefined;
       const highlight =
         big ||
         Math.abs(chips) >= 250 ||
         Math.abs(added) >= 1000 ||
         factors.some((f) => f >= 1500) ||
         Math.abs(cash) >= 3;
-      const cls = highlight
-        ? shoot === 'down'
-          ? 'popup-score popup-big popup-shoot-down'
-          : 'popup-score popup-big'
-        : 'popup-score';
-      add(
+      const cls = ['popup-score'];
+      if (award || highlight) {
+        cls.push('popup-big');
+        if (shoot === 'down') cls.push('popup-shoot-down');
+      }
+      if (award) cls.push('popup-gain');
+      const label = add(
         at,
         (node) => {
-          if (side) steerLabel(node, side);
+          if (award) {
+            // The wide gain is beside the socket, towards the middle of the
+            // cabinet. Leave the space over the chip for its running total.
+            steerLabel(node, at.x < 0 ? 1 : -1);
+            node.dataset.strike = String(award.tier);
+          } else if (side) steerLabel(node, side);
           // A hazard takes: its numbers show as losses.
           const signed = (n: number, text: string): string => (n < 0 ? `−${text}` : `+${text}`);
           const amount = (text: string, kind: string, loss: boolean) =>
@@ -316,14 +327,16 @@ export function createPopups(prefs: Prefs): Popups {
               'popup-mult',
               added < 0,
             );
-          for (const factor of factors)
-            amount(`×${formatBoardMult(factor, factor < 1000)}`, 'popup-factor', factor < 1000);
+          if (!award)
+            for (const factor of factors)
+              amount(`×${formatBoardMult(factor, factor < 1000)}`, 'popup-factor', factor < 1000);
           if (cash !== 0)
             amount(signed(cash, `$${formatBoardChips(Math.abs(cash))}`), 'popup-cash', cash < 0);
         },
-        cls,
-        highlight ? 1200 : 700,
+        cls.join(' '),
+        award || highlight ? 1200 : 700,
       );
+      if (award && label) label.renderOrder = 2;
     },
     stampHit(at, stamp, ops, cash, side) {
       if (!prefs.popups) return;

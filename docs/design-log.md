@@ -1,5 +1,12 @@
 # Design log
 
+## 2026-12-21 · Cabinet lighting, moving pegs and score bursts
+
+- A single light follows the strongest recent impact in play and replay. Furnace warms nearby brass, Black Hole bends the glass and Supernova lights the cabinet on detonation. A PLONK carrying a billion points casts a wider pool of light.
+- Furnace opens an iris, Supernova spreads its shell, Ouroboros closes its ring and Möbius Knot twists. Black Hole draws in fragments, Mint ejects a coin, an unlocked Inverter Gate exchanges its halves and Quotient breaks the affected hazard's shell. Seeking rebuilds these movements from recorded events.
+- Each PLONK's gain sets the score treatment. The milestones are 1K for engraving, 10K for gold lettering, 100K for a metal ring, 1M for a burst with a short impact pause at normal speed, 1B for a glass ripple and 1T for a prismatic star. Small relative gains on a large balance use quieter effects. Live play limits repeated bursts and uses the existing three-pause budget per drop.
+- Reduced motion and disabling flashes turn off the new moving parts, impact lighting and distortion. Score labels follow the popup setting. Scoring and simulation are unchanged.
+
 ## 2026-12-20 · Moment of the Drop
 
 - The Moment button plays a four-second clip of the highest-scoring peg interaction among the PLONKs in this drop. A hit includes the pulses and Chirico reflection it caused. The clip holds on the result until the player replays it or returns to the full flight.

@@ -6,10 +6,28 @@ import type { Prefs } from '../prefs.ts';
 /** Bend the glass near rail mouths and high-scoring chips in the existing final texture sample.
  * The projected centre follows the camera during the ride. DOM labels stay still. */
 const LENS = /* glsl */ `
+  uniform float aspect;
+  uniform vec4 impact;
+  uniform vec2 optics;
+  // The black hole draws the annulus inward. A trillion-point strike sends
+  // the opposite ripple out through the existing glass sample.
+  vec2 impactGlass(vec2 uv,out float shade) {
+    shade=1.;
+    if (impact.w==0. && optics.x==0.) return uv;
+    vec2 scale=vec2(aspect,1.)/impact.z;
+    vec2 d=(uv-impact.xy)*scale;
+    float r=length(d);
+    shade-=impact.w*smoothstep(.72,2.5,r);
+    if(optics.x==0. || r>2.4) return uv;
+    float pull=smoothstep(.28,.58,r)*(1.-smoothstep(.58,1.56,r));
+    float crest=1.-smoothstep(.0,.24,abs(r-.42-1.75*optics.y));
+    vec2 twist=optics.x>0.?(.23*d+vec2(-d.y,d.x)*.11)*pull:.082*d*crest;
+    return uv+twist*optics.x/scale;
+  }
   uniform vec4 departure;
   uniform vec4 arrival;
   uniform vec4 magritte;
-  uniform float aspect;
+
   uniform int powerCount;
   uniform vec4 powerGlass[${RESOLUTION.maxLiveDiscs}];
   // One texture fetch for the whole frame. Displace a narrow annulus, preserving
@@ -67,6 +85,8 @@ export function createSeamLens(pass: OutputPass, prefs: Prefs) {
     entry = makeMouth(),
     twin = makeMouth();
   let follow: (() => THREE.Vector3 | null) | undefined;
+  const impact = makeMouth();
+  const optics = { value: new THREE.Vector2() };
   const aspect = { value: 1 };
   const projected = new THREE.Vector3();
   const offset = new THREE.Vector3();
@@ -77,6 +97,8 @@ export function createSeamLens(pass: OutputPass, prefs: Prefs) {
   }));
   const powerCount = { value: 0 };
   Object.assign(pass.uniforms, {
+    impact: { value: impact.data },
+    optics,
     powerCount,
     powerGlass: { value: power.map((p) => p.data) },
     departure: { value: exit.data },
@@ -90,21 +112,23 @@ export function createSeamLens(pass: OutputPass, prefs: Prefs) {
       'gl_FragColor = texture2D( tDiffuse, vUv );',
       `
       vec4 seamInk=vec4(0.);
-      vec2 sampleAt=bend(refractPower(vUv),departure,1.,seamInk);
+      float shade;
+      vec2 sampleAt=bend(refractPower(impactGlass(vUv,shade)),departure,1.,seamInk);
       sampleAt=bend(sampleAt,arrival,-1.,seamInk);
       sampleAt=bend(sampleAt,magritte,0.,seamInk);
       gl_FragColor=texture2D(tDiffuse,sampleAt);
-      gl_FragColor.rgb=mix(gl_FragColor.rgb,seamInk.rgb,seamInk.a);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb*shade,seamInk.rgb,seamInk.a);
     `,
     );
   const clear = () => {
+    impact.data.w = optics.value.x = 0;
     exit.data.w = entry.data.w = twin.data.w = 0;
     follow = undefined;
     powerCount.value = 0;
   };
   function project(mouth: ReturnType<typeof makeMouth>, camera: THREE.Camera, dt: number) {
     const v = mouth.data;
-    if (!v.w) return;
+    if (!v.w && !(mouth === impact && optics.value.x)) return;
     projected.copy(mouth.at).project(camera);
     offset.copy(mouth.at);
     offset.y += 0.63;
@@ -117,6 +141,11 @@ export function createSeamLens(pass: OutputPass, prefs: Prefs) {
     );
   }
   return {
+    accent(at: THREE.Vector3 | null, dim = 0, warp = 0, phase = 0) {
+      if (at) impact.at.copy(at);
+      impact.data.w = dim;
+      optics.value.set(warp, phase);
+    },
     beginPower() {
       powerCount.value = 0;
     },
@@ -144,7 +173,15 @@ export function createSeamLens(pass: OutputPass, prefs: Prefs) {
     },
     clear,
     update(camera: THREE.Camera, viewport: THREE.Vector2, dt: number) {
-      if (!exit.data.w && !entry.data.w && !twin.data.w && !powerCount.value) return;
+      if (
+        !exit.data.w &&
+        !entry.data.w &&
+        !twin.data.w &&
+        !powerCount.value &&
+        !impact.data.w &&
+        !optics.value.x
+      )
+        return;
       if (prefs.reducedMotion || !prefs.flashes) return clear();
       camera.updateMatrixWorld();
       aspect.value = viewport.x / viewport.y;
@@ -161,6 +198,7 @@ export function createSeamLens(pass: OutputPass, prefs: Prefs) {
           data.w,
         );
       }
+      project(impact, camera, 0);
       project(exit, camera, dt);
       project(entry, camera, dt);
       if (follow) {

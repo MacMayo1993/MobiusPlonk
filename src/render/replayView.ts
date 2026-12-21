@@ -29,6 +29,8 @@ import {
 import { sampleTracks, type DisplayTrack } from './dropTracks.ts';
 import { createLandedChips } from './landedChips.ts';
 import { stairPosition } from './fx/savantFx.ts';
+import { createCabinetImpact, IMPACT_LIFE } from './fx/cabinetImpact.ts';
+import { scoreTier } from './impacts.ts';
 import { createSpotlight } from './fx/spotlight.ts';
 import { createReplayLights, palette, type ReplayStrike } from './replayLights.ts';
 import { createPassage, createPulseFan } from './fx/replayPassage.ts';
@@ -70,6 +72,9 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
   view.setQuality('light');
   view.setIdleDiscVisible(false);
   view.showMintChute(false);
+  const impact = createCabinetImpact(view, frame.len(cab.pegRadius), prefs, stage.seam);
+  const chipLight = new THREE.PointLight(0xffffff, 0, 3.3, 1.6);
+  scene.add(impact.root, chipLight);
   const focus = createSpotlight(prefs);
   const burst = createReplayBurst();
   const lightsForReplay = createReplayLights(cab, view, prefs, frame.len(cab.pegRadius));
@@ -242,6 +247,7 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
               progress: number;
               targets: readonly { peg: number; arrival: number }[];
             },
+            timing?: { ms: number; times: readonly number[] },
           ) {
             const opening = intro && tick < selected.track.startTick ? intro.at(tick) : undefined;
             const latest = clock(tick, opening?.before ? -1 : index);
@@ -254,6 +260,26 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
                 : latest;
             fan.mesh.visible = passage.mesh.visible = trail.mesh.visible = false;
             stage.seam.beginPower();
+            chipLight.intensity = 0;
+            // Presentation time continues during fan-outs even though the recorded
+            // flight is stationary. Rebuild only the visible interval on any seek.
+            impact.clear();
+            let tierShown = 0;
+            if (timing && !opening && !cross) {
+              for (let k = index; k > 0; k--) {
+                const age = Math.max(0, (timing.ms - timing.times[k]!) / 1000);
+                if (age >= IMPACT_LIFE) break;
+                const s = strikes[k];
+                if (!s) continue;
+                const delta = s.points ?? 0;
+                const tier = scoreTier(delta, s.stop.points ?? 0);
+                if (s === mark) tierShown = tier;
+                if (s.stop.effect) impact.hit(s.stop.effect, tier, age);
+                else if (s.stop.bin && tier) impact.landing(s.stop.bin, tier, age);
+                if (s.stop.flip) impact.hit(s.stop.flip, tier, age);
+              }
+              impact.update(0);
+            }
             const age = mark ? (tick - mark.stop.tick) / PHYSICS.tickHz : Infinity;
             const peg = mark?.stop.peg;
             const bin = mark?.stop.bin;
@@ -376,6 +402,11 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
                 drawTrail(trail, radius * 0.84, radius * 5, undefined, 0, tier >= 5, now * 8);
                 trail.mesh.visible = trail.points.length > 1;
               }
+              if (tier >= 7 && prefs.flashes && !prefs.reducedMotion) {
+                chipLight.position.copy(coin.position).setZ(0.028);
+                chipLight.color.setHex(tint);
+                chipLight.intensity = 1.1;
+              }
               stage.seam.addPower(coin.position, radius, tier);
               setScoreRim(coin, tier);
               light.add(
@@ -402,6 +433,7 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
             batch(others);
             light.flush();
             screen.draw();
+            return tierShown;
           },
         };
       },

@@ -1,3 +1,5 @@
+import { createCabinetImpact } from './fx/cabinetImpact.ts';
+import { createScoreMeter, type ScoreStrike } from './impacts.ts';
 import { createReactions, multiplierInk } from './fx/reactions.ts';
 import { catchImpulse } from './fx/catcher.ts';
 import type { Stage } from './stage.ts';
@@ -56,6 +58,7 @@ export interface Director {
   mintCross(event: LedgerEvent & { kind: 'cross' }, finish: number, first: boolean): number;
   /** Playback speed factor right now (below 1 during a band ride). */
   timeScale(): number;
+  scoreHold(): number;
   /** A new drop is starting. */
   startDrop(): void;
   /** Cut every effect short (skip, new run). */
@@ -136,7 +139,10 @@ export function createDirector(options: DirectorOptions): Director {
   const trace = createScoreTrace();
   const strikes = createStrikeBudget();
   const reactions = createReactions(prefs, discs.positionOf);
-  particles.root.add(reactions.mesh);
+  const impact = createCabinetImpact(view, frame.len(cabinet.pegRadius), prefs, options.seam);
+  const meter = createScoreMeter();
+  let award: ScoreStrike | undefined;
+  particles.root.add(reactions.mesh, impact.root);
   const repairInk = 0x55dec3;
   function drawPath(id: number, from: number, tick: number, colour: number, strength: number) {
     const track = options.trackOf(id);
@@ -548,16 +554,17 @@ export function createDirector(options: DirectorOptions): Director {
           (gain === SCORE_INKS.factor || special || stamp)
         )
           reactions.send('multiply', at, gain);
-        if (stamp && split)
+        if (stamp && split && !award)
           popups.stampHit(at, stamp, split.reward.ops, split.reward.cash, labelSide);
         popups.score(
           at,
-          split?.base.ops ?? event.ops,
-          split?.base.cash ?? event.cash,
+          award ? event.ops : (split?.base.ops ?? event.ops),
+          award ? event.cash : (split?.base.cash ?? event.cash),
           false,
           'up',
           labelSide,
           !split && !event.compounded && !event.hazard && !event.passed ? event.after : undefined,
+          award,
         );
         if (event.echoed) {
           popups.word(at.clone(), 'Echo ×2', 'popup-cross');
@@ -1000,7 +1007,16 @@ export function createDirector(options: DirectorOptions): Director {
           });
         }
         if (calm) break;
-        popups.score(at, event.ops, event.cash, true, event.row === 'top' ? 'down' : 'up');
+        popups.score(
+          at,
+          event.ops,
+          event.cash,
+          true,
+          event.row === 'top' ? 'down' : 'up',
+          undefined,
+          undefined,
+          award,
+        );
         break;
       }
       case 'settle': {
@@ -1063,6 +1079,8 @@ export function createDirector(options: DirectorOptions): Director {
 
   return {
     onEvent(event, coinColour) {
+      award = calm ? undefined : meter.read(event);
+      if (!calm) impact.hit(event, award?.tier ?? 0);
       view.motifEvent(event);
       const link = calm ? undefined : trace.read(event);
       if (link && link.depth > 1 && event.kind === 'contact') {
@@ -1078,6 +1096,9 @@ export function createDirector(options: DirectorOptions): Director {
       calmCross(event, mintTrailColour(finish));
       return 0;
     },
+    scoreHold() {
+      return award && award.tier >= 4 && prefs.flashes && !prefs.reducedMotion ? 0.055 : 0;
+    },
     timeScale() {
       let factor = 1;
       for (const window of windows) {
@@ -1089,6 +1110,9 @@ export function createDirector(options: DirectorOptions): Director {
     },
     startDrop() {
       diving = false;
+      meter.clear();
+      impact.clear();
+      award = undefined;
       strikes.reset();
       reactions.clear();
       discs.clearScores();
@@ -1104,11 +1128,18 @@ export function createDirector(options: DirectorOptions): Director {
       trace.clear();
     },
     setCalm(next) {
-      if (next) reactions.clear();
+      if (next) {
+        reactions.clear();
+        meter.clear();
+        impact.clear();
+      }
       calm = next;
     },
     reset() {
       diving = false;
+      meter.clear();
+      impact.clear();
+      award = undefined;
       strikes.reset();
       reactions.clear();
       options.vitrine.clearMiroWeb();
@@ -1131,6 +1162,8 @@ export function createDirector(options: DirectorOptions): Director {
       rig.lean(0, 0, 1);
     },
     update(dt) {
+      meter.advance(dt);
+      impact.update(dt);
       strikes.update(dt);
       reactions.update(dt);
       for (let i = windows.length - 1; i >= 0; i--) {

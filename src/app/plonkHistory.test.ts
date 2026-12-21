@@ -131,3 +131,19 @@ it('records a mounted motif and marks the first Minimalist loss only once across
   expect(new Set(broken.map((s) => s.peg)).size).toBe(broken.length);
   for (const s of broken) expect(s.label).toContain('Minimalist lost');
 });
+
+it('attaches the recorded gate turn to the contact while preserving the separate flip row', () => {
+  const drop = simulateDrop({
+    cabinet,
+    seed: 5,
+    x: 289,
+    placements: new Map([[3, 'inverterGate']]),
+  });
+  const marker = drop.ledger.find((e) => e.kind === 'gateFlip')!;
+  expect(marker).toBeDefined();
+  const stops = traceJourneys(drop, 1).get(marker.discId)!.stops;
+  const turned = stops.filter((s) => s.flip);
+  expect(turned[0]?.flip).toBe(marker);
+  expect(turned[0]?.effect?.kind).toBe('contact');
+  expect(stops.find((s) => s.label === 'Gate flip')?.points).toBe(turned[0]?.points);
+});
