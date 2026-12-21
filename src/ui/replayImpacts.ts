@@ -20,7 +20,7 @@ export function replayImpacts(stops: readonly Stop[]) {
   const rewards: (ReplayImpact | undefined)[] = [];
   const specials: number[] = [];
   let reward: ReplayImpact | undefined;
-  let best: ReplayImpact | undefined;
+  let featured: { index: number; last: number; points: number } | undefined;
   for (let i = 1; i < stops.length - 1; i++) {
     const stop = stops[i]!;
     const prior = stops[i - 1]!;
@@ -41,6 +41,7 @@ export function replayImpacts(stops: readonly Stop[]) {
     const special =
       peg &&
       !!(
+        stop.spawn ||
         stop.part ||
         stop.hazard ||
         stop.stamp ||
@@ -58,6 +59,7 @@ export function replayImpacts(stops: readonly Stop[]) {
       stop.event === undefined;
     if (
       stop.bin ||
+      stop.effect?.kind === 'cross' ||
       (peg && !duplicate) ||
       stop.mirrorSource !== undefined ||
       (stop.effect?.kind === 'relic' && stop.effect.proofPegs?.length)
@@ -84,10 +86,23 @@ export function replayImpacts(stops: readonly Stop[]) {
       };
     } else if (paid || strikes[i]) reward = impact;
     rewards[i] = reward;
-    if (stop.event !== undefined && points > (best?.points ?? 0)) best = impact;
+    // Compare completed groups. Keep the underlying strike for light and row identity.
+    const prev = rewards[i - 1];
+    if (prev && (reward?.index !== prev.index || stop.tick !== prev.stop.tick))
+      consider(prev, i - 1);
+  }
+  if (reward && reward.stop.tick === stops.at(-2)?.tick) consider(reward, stops.length - 2);
+  function consider(group: ReplayImpact, last: number) {
+    if (
+      group.stop.event !== undefined &&
+      stops[last]!.tick === group.stop.tick &&
+      group.points > (featured?.points ?? 0)
+    )
+      featured = { index: group.index, last, points: group.points };
   }
   rewards[stops.length - 1] = reward;
-  return { strikes, rewards, best, specials };
+  const best = featured && strikes[featured.index];
+  return { strikes, rewards, best, specials, featured };
 }
 
 export type ReplayImpacts = ReturnType<typeof replayImpacts>;
@@ -99,7 +114,27 @@ interface SpeedChange {
 
 /** Spend each frame's time up to the next speed change before moving on.
  * The cursor follows the recorded playhead, including seeks and mode switches. */
-function playbackPace(changes: readonly SpeedChange[]) {
+type Pause = { at: number; start: number; duration: number };
+
+function playbackPace(base: readonly SpeedChange[], scenes: readonly Pause[] = []) {
+  // A crossing or chain runs at its own pace, including in a 3× gap.
+  const changes: SpeedChange[] = [];
+  let i = 0,
+    shift = 0,
+    resume = 1;
+  for (const scene of scenes) {
+    while (i < base.length && base[i]!.at < scene.at) {
+      const change = base[i++]!;
+      resume = change.speed;
+      changes.push({ at: change.at + shift, speed: resume });
+    }
+    changes.push(
+      { at: scene.start, speed: 1 },
+      { at: scene.start + scene.duration, speed: resume },
+    );
+    shift += scene.duration;
+  }
+  for (; i < base.length; i++) changes.push({ at: base[i]!.at + shift, speed: base[i]!.speed });
   let next = 0;
   return (ms: number, dt: number) => {
     while (next > 0 && changes[next - 1]!.at > ms) next--;
@@ -121,6 +156,7 @@ function playbackPace(changes: readonly SpeedChange[]) {
 export function highlightPace(
   { best, rewards, specials }: ReplayImpacts,
   times: readonly number[],
+  scenes: readonly Pause[] = [],
 ) {
   const changes: SpeedChange[] = [];
   const emphasis = Math.min(220, 2400 / Math.max(1, specials.length));
@@ -135,12 +171,16 @@ export function highlightPace(
     const extra = hit === best ? 410 : emphasis;
     changes.push({ at: start, speed: span / (span + extra) }, { at: start + span, speed: 1 });
   }
-  return playbackPace(changes);
+  return playbackPace(changes, scenes);
 }
 
 /** Specials plays the original approach to a split, rushes the gaps and
  * slows down just before contact. A simultaneous chain gets one slow pass. */
-export function specialsPace({ strikes, specials }: ReplayImpacts, times: readonly number[]) {
+export function specialsPace(
+  { strikes, specials }: ReplayImpacts,
+  times: readonly number[],
+  scenes: readonly Pause[] = [],
+) {
   if (!specials.length) return playbackPace([]);
   const fast = 3;
   const changes: SpeedChange[] = [{ at: 0, speed: fast }];
@@ -169,5 +209,5 @@ export function specialsPace({ strikes, specials }: ReplayImpacts, times: readon
     changes.push({ at, speed: Math.min(0.4, (end - at) / 280) }, { at: end, speed: cruise });
     lastEnd = end;
   }
-  return playbackPace(changes);
+  return playbackPace(changes, scenes);
 }

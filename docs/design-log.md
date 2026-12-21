@@ -1,5 +1,12 @@
 # Design log
 
+## 2026-12-20 · Moment of the Drop
+
+- The Moment button plays a four-second clip of the highest-scoring peg interaction among the PLONKs in this drop. A hit includes the pulses and Chirico reflection it caused. The clip holds on the result until the player replays it or returns to the full flight.
+- Replay lights each neighbor in ledger order and draws the energy back to the chip. The score follows the rows. The camera rides the half twist between rail samples, with shorter turns for rapid bounces. Reduced motion skips the added sequences and shows the result on request.
+- Galton branches in gold, Escher builds a staircase, and Magritte splits through glass. Supernova radiates a shockwave, Quotient dissolves the hazard glow and Euclidean draws compass arcs. Each uses the recorded activation.
+- Each PLONK earns an illuminated rim at 1K points, orbiting fragments at 10K, a bright tail at 100K, an inclined ring at 1M, full lens distortion at 1B and a rotating star at 1T. The selected chip carries its own effects into replay. The simulation, score rules and saved state are unchanged.
+
 ## 2026-12-20 · Peg lights in PLONK replays
 
 - Replay reads the recorded contact and incoming flight sample to light the struck side of the rim. Regular hits glow for 0.55 seconds of recorded time. Special pegs glow for a second, with their fitted motifs and linked effects.

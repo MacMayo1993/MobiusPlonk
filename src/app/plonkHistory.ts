@@ -34,6 +34,8 @@ export interface Stop {
   mirrorSource?: number;
   /** Reference only the ledger entries used by the cabinet lights, never the entire drop. */
   effect?: LedgerEvent;
+  /** Only a real recorded birth can play the corresponding Savant signature. */
+  spawn?: { item: RelicId; twin: number };
   bin?: { row: 'top' | 'bottom'; index: number };
   part?: PartId;
   stamp?: Exclude<StampId, 'nonEuclidean'>;
@@ -195,9 +197,19 @@ export function traceJourneys(
           .get(parent)
           ?.stops.findLast((s) => s.tick === e.tick && s.event !== undefined);
         const part = contact?.part ?? 'splitterPrism';
-        const bin = returning
-          ? byId.get(parent)?.stops.findLast((s) => s.tick === e.tick && s.bin)?.bin
+        const catchStop = returning
+          ? byId.get(parent)?.stops.findLast((s) => s.tick === e.tick && s.bin)
           : undefined;
+        const bin = catchStop?.bin;
+        if (relic === 'savantGalton' || relic === 'savantEscher' || relic === 'savantMagritte') {
+          const source = returning
+            ? catchStop
+            : (contact ??
+              byId
+                .get(parent)
+                ?.stops.findLast((s) => s.tick === e.tick && s.effect?.kind === 'cross'));
+          if (source) source.spawn = { item: relic, twin: e.twinId };
+        }
         const peg =
           e.kind === 'split' &&
           !returning &&
@@ -289,6 +301,7 @@ export function traceJourneys(
       ...(e.kind === 'pulse' && { pulseSource: e.sourcePegId }),
       ...(mirrorSource !== undefined && { mirrorSource }),
       ...((e.kind === 'contact' ||
+        e.kind === 'cross' ||
         e.kind === 'stamp' ||
         e.kind === 'pulse' ||
         (e.kind === 'transfer' && e.synergy) ||
