@@ -249,7 +249,7 @@ function rulesSection(): HTMLElement {
   );
   item(
     'Steering',
-    'Before a Contract drop, turn on Tilt or Touch in Settings. Tilt your phone, hold either side of the board or use the arrow keys. The blue level shows your pull. Skip finishes with no more steering.',
+    'Hold either side of the board while a Contract drop falls, or use the arrow keys. Settings can switch to Tilt or turn steering off. The blue level shows your pull. Skip finishes with no more steering.',
   );
   item(
     'Levels',
@@ -779,6 +779,8 @@ export interface EndModel {
   readonly headline: string;
   readonly detail: string;
   readonly stats: readonly StatRow[];
+  /** What the last level's drops showed about this board. */
+  readonly lesson?: string | null;
   readonly hint: string | null;
   readonly canEndless: boolean;
   readonly hardClosing?: boolean;
@@ -788,6 +790,8 @@ export interface EndHandlers {
   print?: HTMLElement;
   onEndless(): void;
   onNewContract(): void;
+  /** Start again on the same seed: the same bosses, hazards and offers. */
+  onRetry(): void;
   onMenu(): void;
 }
 
@@ -796,6 +800,12 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
   if (handlers.print) body.append(handlers.print);
   body.append(el('p', 'end-detail', model.detail));
   body.append(statGrid(model.stats.slice(0, 1)));
+  if (!model.won && (model.lesson || model.hint)) {
+    const lesson = el('div', 'end-lesson');
+    if (model.lesson) lesson.append(el('p', '', model.lesson));
+    if (model.hint) lesson.append(el('p', '', model.hint));
+    body.append(lesson);
+  }
   const actions = el('div', 'modal-actions end-actions');
   if (model.canEndless) {
     body.append(
@@ -817,17 +827,15 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
     () => handlers.onNewContract(),
   );
   if (!model.canEndless) fresh.dataset.autofocus = '';
-  actions.append(
-    fresh,
-    button('Mint', model.won ? 'btn pause-chip' : 'btn', () => handlers.onMenu()),
-  );
+  actions.append(fresh);
+  if (!model.won) actions.append(button('Retry seed', 'btn', () => handlers.onRetry()));
+  actions.append(button('Mint', model.won ? 'btn pause-chip' : 'btn', () => handlers.onMenu()));
   body.append(actions);
-  if (model.stats.length > 1 || model.hint) {
+  if (model.stats.length > 1) {
     const details = el('details', 'end-breakdown');
     const summary = el('summary', '', 'Run details');
     summary.tabIndex = 0;
     details.append(summary, statGrid(model.stats.slice(1)));
-    if (model.hint) details.append(el('p', 'end-detail', model.hint));
     body.append(details);
   }
   return body;

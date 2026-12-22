@@ -65,7 +65,7 @@ it('ignores invalid samples, centers on grip, filters jitter and resets on rotat
 it('never prompts on load and remembers a working sensor across a saved preference', async () => {
   const request = vi.fn(async () => 'granted');
   const { sensor, controls } = phone(request);
-  expect(loadSettings().steering).toBe('off');
+  expect(loadSettings().steering).toBe('touch');
   await controls.select('tilt');
   expect(request).not.toHaveBeenCalled();
   sensor(0);

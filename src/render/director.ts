@@ -63,7 +63,8 @@ export interface Director {
   timeScale(): number;
   scoreHold(): number;
   /** A new drop is starting. */
-  startDrop(): void;
+  /** `takes`: a dark-edge launch, whose points are subtracted when it lands. */
+  startDrop(takes?: boolean): void;
   /** Cut every effect short (skip, new run). */
   reset(): void;
   /**
@@ -141,6 +142,7 @@ export function createDirector(options: DirectorOptions): Director {
   let bandRides = 0;
   const trace = createScoreTrace();
   const strikes = createStrikeBudget();
+  let debit = false;
   const reactions = createReactions(prefs, discs.positionOf);
   const impact = createCabinetImpact(view, frame.len(cabinet.pegRadius), prefs, options.seam);
   const meter = createScoreMeter();
@@ -157,9 +159,9 @@ export function createDirector(options: DirectorOptions): Director {
     (at, gain) => {
       popups.word(
         at.clone(),
-        'Chain ' + (gain > 0 ? '+' : '') + pointsFormat.format(gain) + ' pts',
+        'Chain ' + (gain > 0 === debit ? '−' : '+') + pointsFormat.format(Math.abs(gain)) + ' pts',
         'popup-part',
-        gain > 0 ? '#94ffe9' : '#ff9670',
+        gain > 0 !== debit ? '#94ffe9' : '#ff9670',
       );
     },
   );
@@ -1136,7 +1138,10 @@ export function createDirector(options: DirectorOptions): Director {
       }
       return factor;
     },
-    startDrop() {
+    startDrop(takes = false) {
+      debit = takes;
+      popups.setDebit(debit);
+      discs.setDebit(debit);
       diving = false;
       meter.clear();
       impact.clear();

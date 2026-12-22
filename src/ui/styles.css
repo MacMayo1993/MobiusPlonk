@@ -5139,6 +5139,36 @@ body[data-motion='reduced'] .logo-chip {
   transform: scale(0.96);
 }
 
+.menu-actions {
+  position: absolute;
+  top: calc(100% + 30px);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(82vw, 280px);
+  transform: translateX(-50%);
+}
+
+.menu-actions[hidden] {
+  display: none;
+}
+
+.menu-actions .btn {
+  min-height: 48px;
+  pointer-events: auto;
+}
+
+.menu-resume {
+  display: grid;
+  width: 100%;
+  padding-block: 9px;
+}
+
+.menu-progress {
+  font-weight: 500;
+}
+
 /* The SVG perimeter sits inside its viewBox. Scale both axes with the
    lettering so the orb stays round and clears the P, the K and the umlaut. */
 .menu-wave-svg {
@@ -6128,6 +6158,19 @@ body[data-motion='reduced'] .logo-chip {
   font-variant-numeric: lining-nums tabular-nums;
   overflow-wrap: anywhere;
 }
+.end-lesson {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  text-align: left;
+  border-left: 3px solid var(--byrne-blue, #1f4f9e);
+  background: rgb(31 79 158 / 0.07);
+}
+
+.end-lesson p {
+  margin: 0;
+}
+
 .end .end-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -12126,6 +12169,12 @@ button.ws-upg-art {
 .disc-score[data-tint='bank'] {
   color: #ffe29a;
   border-color: #ffd171;
+}
+/* A dark-edge launch subtracts its points. The label says so for the whole flight. */
+.disc-score[data-debit][data-debit] {
+  color: #ffd3c7;
+  background: linear-gradient(170deg, #6b3a34 0%, #471f1c 31%, #2b1010f5 34%, #210b0bed 100%);
+  border-color: #ff8d76;
 }
 /* Engrave only the chip's subtotal. The two operands keep their face colours. */
 .disc-score[data-tier='1'] > span {

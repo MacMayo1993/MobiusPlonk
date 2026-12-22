@@ -35,7 +35,8 @@ export type UiCue =
   | 'lose'
   | 'round'
   | 'crit'
-  | 'nega';
+  | 'nega'
+  | 'goal';
 
 /** Read on every sound, so settings apply at once. */
 export interface SoundPrefs {
@@ -812,6 +813,12 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           break;
         case 'clear':
           arpeggio([5, 7, 9, 10], 0.09, 0.12);
+          break;
+        case 'goal':
+          // A desk bell, struck once: a hard click, then two partials ringing in the room.
+          noise({ filter: 'highpass', frequency: 5200, duration: 0.018, gain: 0.09 });
+          tone(note(14), { type: 'sine', duration: 1.1, gain: 0.15, wet: 0.45 });
+          tone(note(14) * 2.76, { type: 'sine', duration: 0.5, gain: 0.05, wet: 0.45 });
           break;
         case 'win':
           arpeggio([5, 7, 9, 10, 12, 14, 15], 0.1, 0.12, 0.5);

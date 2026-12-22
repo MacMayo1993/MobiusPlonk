@@ -102,6 +102,7 @@ import {
   sealsForRound,
   settle,
   simulateDrop,
+  beginTiltLaunch,
   step,
   socketsFor,
   stampMap,
@@ -187,7 +188,13 @@ import type { LiveDemoScene } from './cardDemos.ts';
 import { mountPegDrag } from '../ui/pegDrag.ts';
 import { mountBoardZoom } from '../ui/boardZoom.ts';
 import { mountPegShowcase } from '../ui/pegShowcase.ts';
-import { readJson, writeText, markTutorialSeen, tutorialSeen } from '../platform/storage.ts';
+import {
+  readJson,
+  readText,
+  writeText,
+  markTutorialSeen,
+  tutorialSeen,
+} from '../platform/storage.ts';
 import { awayBody, mountMint, type UpgradeId } from '../ui/mint.ts';
 import { confirm, createModalHost, type Modal } from '../ui/modal.ts';
 import { pegDetails, pegDestinations, pegStats } from '../ui/pegDetails.ts';
@@ -273,12 +280,15 @@ import {
   recordRows,
   relicChips,
   ruleBadge,
+  darkEdgeNote,
   dropRecapModel,
   landingSummary,
   roundClearModel,
   roundIntroModel,
   roundTitle,
+  busiestOpen,
   socketMarks,
+  withHeat,
   workshopModel,
   runUpgradeChoices,
 } from './models.ts';
@@ -337,6 +347,9 @@ const UPGRADE_COMMANDS = {
   shift: 'upgradeShift',
 } as const satisfies Record<UpgradeId, MintCommand['type']>;
 
+/** A new player's practice score, kept until the Mint's chapter opens on the first visit. */
+const MINT_INTRO_KEY = 'mint-intro/v1';
+
 function contractSeed(): number {
   const fromUrl = Number(new URLSearchParams(window.location.search).get('seed'));
   if (Number.isInteger(fromUrl) && fromUrl > 0) return fromUrl >>> 0;
@@ -393,7 +406,20 @@ function main(): void {
   let steeringLive = false;
   let force = 0;
   const canSteer = () =>
-    steeringLive && settings.steering !== 'off' && !paused && !modals.isOpen() && !guide;
+    steeringLive &&
+    settings.steering !== 'off' &&
+    !paused &&
+    !modals.isOpen() &&
+    (!guide || practice !== null);
+  const showPads = (on: boolean): void => {
+    steerPads.hidden = !on || settings.steering !== 'touch';
+    delete steerPads.dataset.lean;
+  };
+  const leanPads = (pull: number): void => {
+    if (steerPads.hidden) return;
+    const lean = pull < 0 ? 'left' : pull > 0 ? 'right' : '';
+    if ((steerPads.dataset.lean ?? '') !== lean) steerPads.dataset.lean = lean;
+  };
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const prefs: Prefs & { sound: boolean; volume: number; haptics: boolean } = {
     reducedMotion: false,
@@ -845,6 +871,8 @@ function main(): void {
   let lastDrop: DropResult | undefined;
   let dropParts = new Map<number, PartId>();
   let contributions: RoundContributions | null = null;
+  /** Why the last drop took points away, for its recap and for Run over. */
+  let lossNote = '';
   let playing: Playing = 'none';
   let skipping = false;
   let paused = false;
@@ -1406,7 +1434,12 @@ function main(): void {
   document.getElementById('hud-top')!.append(mintView.top);
   bottom.append(mintView.bottom);
 
-  const menu = mountMenu(app, { onEnter: playFromTitle });
+  const menu = mountMenu(app, {
+    onEnter: playFromTitle,
+    onChoose: () => {
+      if (mode === 'menu') openRunGuide(true);
+    },
+  });
   let guide: ReturnType<typeof mountRunGuide> | null = null;
   let tutDemo: {
     scene: LiveDemoScene | null;
@@ -1593,7 +1626,7 @@ function main(): void {
         !item
           ? null
           : item.part
-            ? socketMarks(cabinet, item.part, placements)
+            ? withHeat(socketMarks(cabinet, item.part, placements), contributions?.pegHits)
             : candidatesOf(item).map((pegId) => ({ pegId, occupied: stamps.has(pegId) })),
       );
       if (!item) {
@@ -1803,7 +1836,12 @@ function main(): void {
           .sort(([a, x], [b, y]) => y - x || Number(a) - Number(b))
           .slice(0, 3)
           .map(([id]) => Number(id))
-      : [];
+      : placingPart && placingItem()?.part
+        ? busiestOpen(
+            socketMarks(cabinet, placingItem()!.part!, placementMap(shown!.placements)),
+            contributions?.pegHits,
+          )
+        : [];
     view.setTopPegs(leaders);
     if (setup) {
       const next = shown!.workshop!.nextRound;
@@ -1931,11 +1969,15 @@ function main(): void {
   let pendingCue: Cue | null = null;
   let shownPriority = 0;
   let holdUntil = 0;
+  /** The goal this drop could still reach, or null once met or on a drop that subtracts. */
+  let goalAhead: number | null = null;
+  const GOAL_AT = frame.toWorld(0, cabinet.launchY, 0.3);
   const paintDrop = (): void => {
     if (playing === 'run' && shown) {
       if (slabsDirty) syncSlabs(shown);
       if (ruleDirty) updateHud(shown);
       else if (countersDirty) hud.updateCounters(hudCounters(shown, tally, nega, liveTax()));
+      if (countersDirty && goalAhead !== null) checkGoal(shown, goalAhead);
       if (pendingCue) {
         const now = performance.now();
         if (now >= holdUntil || pendingCue.priority > shownPriority) {
@@ -1948,6 +1990,18 @@ function main(): void {
     }
     countersDirty = slabsDirty = ruleDirty = false;
   };
+  /** Ring the bell once per drop, when the live score first covers the round goal. */
+  function checkGoal(run: RunState, target: number): void {
+    if (hudCounters(run, tally, nega, liveTax()).roundScore < target) return;
+    if (isHardClosing(run) && (run.closingColumns?.length ?? 0) < HARD_CLOSING_COLUMNS) return;
+    goalAhead = null;
+    if (skipping) return;
+    popups.word(GOAL_AT, 'Goal reached', 'popup-goal');
+    hud.playGoal();
+    view.showGoal();
+    sound.cue('goal');
+    haptics.goal();
+  }
   function applyPegMemory(event: LedgerEvent) {
     if (event.kind !== 'contact') return;
     if (event.quasarCharges)
@@ -2114,6 +2168,7 @@ function main(): void {
           steeringLive = false;
           steering.release();
           aim.steer(null);
+          showPads(false);
           if (!result.rejected) recordContributions(result);
         }
         return result?.drop;
@@ -2123,6 +2178,7 @@ function main(): void {
     steering.release();
     force = 0;
     aim.steer(steeringLive ? 0 : null);
+    showPads(steeringLive);
     houseMarks.reset(before.boardMemory?.hazardStacks);
     liveJackpots = { ...before.boardMemory?.jackpots };
     liveLit = [...(before.boardMemory?.lit ?? [])];
@@ -2137,10 +2193,13 @@ function main(): void {
     popups.setLane(hud.comboLane);
     tally = START_TALLY;
     nega = zone === 'red' || zone === 'void';
+    const info = roundInfo(before.round, before.seed);
+    const target = stageQuota(info.quota, before.round, before.stage, before.extraSockets);
+    goalAhead = nega || before.roundScore >= target ? null : target;
     audited = false;
     status = '';
     shown = { ...before, dropsLeft: before.dropsLeft - 1 };
-    director.startDrop();
+    director.startDrop(!!nega);
     deposits.clear();
     playback.setSpeed(settings.speed);
     render();
@@ -2386,6 +2445,7 @@ function main(): void {
     if (losses.length > 0) announcer.toast(`${losses.join('. ')}.`);
     discs.clearScores();
     tally = drop.finalTally;
+    lossNote = nega ? darkEdgeNote(applied) : '';
     const payout = drop.settlement.payout;
     const taxed =
       drop.settlement.taxMilli !== 1000 ? ' Halved by the audit: no PLONK crossed.' : '';
@@ -2499,7 +2559,9 @@ function main(): void {
       }
       await showDropSummary(
         continuing ? dropRecapModel(after, applied) : roundClearModel(shown, after, rewardLabel),
-        adjustment ? `${adjustment.source.label} ${headlineText}` : null,
+        [lossNote, adjustment ? `${adjustment.source.label} ${headlineText}` : '']
+          .filter(Boolean)
+          .join(' · ') || null,
         landingSummary(drop),
         clearRoutes(drop, journeys, !!nega),
         openLastReceipt,
@@ -3337,6 +3399,12 @@ function main(): void {
       pickReach() * 0.72,
     );
   };
+  // Drawn in the strip under the board. The board itself takes the press.
+  const steerPads = el('div', 'steer-pads');
+  steerPads.hidden = true;
+  steerPads.setAttribute('aria-hidden', 'true');
+  steerPads.append(el('span', '', 'Hold to lean'), el('span', '', 'Hold to lean'));
+  board.append(steerPads);
   bindSteering(board, steering, canSteer);
   // A stray tap on the cabinet or gallery must neither dismiss the preview nor operate the board.
   const showcasePress = (event: Event): void => {
@@ -3817,7 +3885,7 @@ function main(): void {
     return true;
   }
 
-  function enterMint(practiceScore?: number): void {
+  function enterMint(): void {
     if (switchBoard('mint', mint.state().cabinetId)) return;
     controller.syncRewards();
     closeRunGuide();
@@ -3843,7 +3911,9 @@ function main(): void {
     shownLevel = levelFor(shownLifetime());
     contractLabel = contractHint(controller.savedRun());
     render();
-    collectAway(practiceScore);
+    const waiting = readText(MINT_INTRO_KEY);
+    if (waiting) writeText(MINT_INTRO_KEY, '');
+    collectAway(waiting && Number.isFinite(Number(waiting)) ? Number(waiting) : undefined);
   }
 
   function openSealShop(): void {
@@ -3951,6 +4021,7 @@ function main(): void {
       run,
     );
     moments.clear();
+    lossNote = '';
     contributions = loadContributions(run);
     closeRunGuide();
     leaveMint();
@@ -4010,13 +4081,12 @@ function main(): void {
     await startNewOnMintBoard(hardClosing);
   }
 
-  async function startNewOnMintBoard(hardClosing: boolean): Promise<void> {
+  async function startNewOnMintBoard(hardClosing: boolean, seed = contractSeed()): Promise<void> {
     let run: RunState;
     try {
       const error = mint.refresh();
       if (error) throw Error(error);
       const state = mint.state();
-      const seed = contractSeed();
       const starter = startContract(seed, cabinetById(state.cabinetId));
       const pick = inventions(state).length
         ? await chooseInvention(modals, state, starter, false)
@@ -4102,7 +4172,8 @@ function main(): void {
     demoWait = 0.4;
     const rng = createRng(randomU32());
     titleGallery = [rng.pick(SAVANT_IDS), ...rng.shuffle(RELIC_IDS).slice(0, GALLERY_SLOTS - 1)];
-    menu.show();
+    const saved = controller.savedRun();
+    menu.show(saved ? contractHint(saved) : null);
     render();
   }
 
@@ -4672,7 +4743,7 @@ function main(): void {
   function openEnd(): void {
     const run = shown;
     if (!run) return;
-    const model = endModel(run);
+    const model = endModel(run, contributions, lossNote);
     const token = generation;
     modals.open({
       title: model.headline,
@@ -4691,6 +4762,10 @@ function main(): void {
         onNewContract: () => {
           modals.closeAll();
           void startNewOnMintBoard(!!run.hardClosing);
+        },
+        onRetry: () => {
+          modals.closeAll();
+          void startNewOnMintBoard(!!run.hardClosing, run.seed);
         },
         onMenu: () => enterMint(),
       }),
@@ -4717,7 +4792,8 @@ function main(): void {
 
   function playFromTitle(): void {
     if (mode !== 'menu' || guide) return;
-    openRunGuide(true);
+    if (controller.savedRun()) continueContract();
+    else openRunGuide(true);
   }
 
   /** The Euclid book. `ask` opens on the cover question instead of the lesson. */
@@ -4803,8 +4879,9 @@ function main(): void {
         true,
       );
     }
-    if (ask) question();
-    else lesson();
+    if (!ask) lesson();
+    else if (tutorialSeen() || controller.savedRun()) destinations();
+    else question();
 
     function startExample(): void {
       const drop = walkthroughDrop();
@@ -4921,10 +4998,12 @@ function main(): void {
     director.reset();
     hidePaths();
     practice = walkthroughPractice();
-    guide.prompt(
-      'Your turn',
+    guide.prompt('Your turn', [
       'Press on gold to launch from both ends. The dark edges subtract points.',
-    );
+      ...(settings.steering === 'touch'
+        ? ['\nIn flight, hold a side of the board to lean your PLONK that way.']
+        : []),
+    ]);
     guide.rail.hidden = false;
     render();
     aim.element.hidden = false;
@@ -4944,9 +5023,8 @@ function main(): void {
     if (playing === 'guide') return skip();
     if (playing !== 'none') return;
     // Use the same launch command and timing as a live run, entirely outside the save controller.
-    const result = step(practice, { type: 'launch', at: meterAt });
-    const drop = result.drop;
-    if (!drop) return;
+    const live = beginTiltLaunch(practice, meterAt);
+    let result: ReturnType<typeof live.advance>;
     playing = 'guide';
     aim.update({
       chute: 0,
@@ -4956,18 +5034,36 @@ function main(): void {
       meter: meter.zones,
     });
     view.setIdleDiscVisible(false);
-    const zone = result.aim?.zone ?? null;
+    const zone = live.aim.zone ?? null;
     page.prompt(
       zone === 'crit' ? 'Two PLONKS!' : 'PLONK away',
-      'Each PLONK scores separately. Tap Skip to see the result.',
+      settings.steering === 'touch'
+        ? 'Hold a side of the board to lean. Tap Skip to see the result.'
+        : 'Each PLONK scores separately. Tap Skip to see the result.',
     );
-    director.startDrop();
-    if (result.aim) aim.recoil(result.aim);
+    steeringLive = settings.steering !== 'off';
+    steering.release();
+    force = 0;
+    showPads(steeringLive);
+    director.startDrop(zone === 'red' || zone === 'void');
+    aim.recoil(live.aim);
     sound.cue('release');
     haptics.launch(zone);
-    playback.setSpeed(Math.max(2, settings.speed));
+    playback.setSpeed(settings.speed);
     playback.start(
-      drop,
+      {
+        frame: live.frame,
+        automatic: !steeringLive,
+        advance(tick) {
+          result = live.advance(tick, Number.isFinite(tick) && canSteer() ? force : 0);
+          if (result) {
+            steeringLive = false;
+            steering.release();
+            showPads(false);
+          }
+          return result?.drop;
+        },
+      },
       {
         waitForLanding: true,
         onEvent(event) {
@@ -4975,17 +5071,27 @@ function main(): void {
           director.onEvent(event);
           sound.event(event);
         },
-        onFinish() {
+        onFinish(drop) {
           playing = 'none';
           if (guide !== page) return;
           practice = null;
           page.rail.hidden = true;
           const payout =
             zone === 'red' || zone === 'void' ? -drop.settlement.payout : drop.settlement.payout;
-          page.prompt(bookInk('points', `${score(payout)} PLONKS`), 'On to the Mint.');
+          const saved = controller.savedRun();
+          page.prompt(
+            bookInk('points', `${score(payout)} PLONKS`),
+            saved ? 'Back to your game.' : 'Now for level 1.',
+          );
+          // The Mint's own chapter waits for the first visit there, after the player has a run.
+          if (!mint.state().seenAt) writeText(MINT_INTRO_KEY, String(payout));
+          markTutorialSeen();
           window.setTimeout(() => {
-            if (guide === page) enterMint(payout);
-          }, 650);
+            if (guide !== page) return;
+            closeRunGuide();
+            if (saved) continueContract();
+            else void startNewOnMintBoard(false);
+          }, 900);
         },
       },
       zone === 'red' || zone === 'void' ? NEGA_FINISH : undefined,
@@ -5074,6 +5180,7 @@ function main(): void {
     if (steeringLive) {
       force = canSteer() ? steering.update(dt) : 0;
       aim.steer(settings.steering === 'off' ? null : force);
+      leanPads(force);
     }
     playback.update(dt * scale);
     showcase?.update(dt);

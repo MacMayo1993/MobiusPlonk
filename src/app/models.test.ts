@@ -6,6 +6,7 @@ import {
   encodeRun,
   meterFor,
   PARTS,
+  type PartId,
   sealsForRound,
   socketsFor,
   START_TALLY,
@@ -23,8 +24,12 @@ import { createController } from './controller.ts';
 import {
   candidateSockets,
   endModel,
+  busiestOpen,
+  darkEdgeNote,
   dropRecapModel,
   hintFor,
+  runLesson,
+  withHeat,
   landingSummary,
   hudModel,
   roundClearModel,
@@ -183,6 +188,56 @@ describe('landingSummary', () => {
         new RegExp('^Landed in ' + labels[0]!.replace(/[$+]/g, '\\$&')),
       );
     }
+  });
+});
+
+describe('busy sockets', () => {
+  const marks = [1, 2, 3, 4, 5].map((pegId) => ({ pegId, occupied: pegId === 1 }));
+  it('scales rings by last level and names the three busiest open sockets', () => {
+    const hits = { 1: 20, 2: 5, 3: 10, 4: 1, 5: 10 };
+    expect(withHeat(marks, hits).map((m) => m.heat)).toEqual([1, 0.25, 0.5, 0.05, 0.5]);
+    expect(busiestOpen(marks, hits)).toEqual([3, 5, 2]);
+  });
+  it('leaves every ring at full strength before any hit is recorded', () => {
+    expect(withHeat(marks, undefined)).toBe(marks);
+    expect(withHeat(marks, {})).toBe(marks);
+    expect(busiestOpen(marks, undefined)).toEqual([]);
+  });
+});
+
+describe('runLesson', () => {
+  const socket = (part: PartId, points: number, hits: number) => ({ part, points, hits, cash: 0 });
+  it('names the best peg and the ones nothing touched', () => {
+    expect(
+      runLesson({
+        total: 900,
+        sockets: {
+          3: socket('furnace', 700, 4),
+          5: socket('furnace', 42, 1),
+          7: socket('furnace', 0, 0),
+          9: socket('mint', 0, 0),
+        },
+      }),
+    ).toBe(
+      `Your ${PARTS.furnace.name} earned the most: 742 points. ${PARTS.mint.name} was never hit.`,
+    );
+  });
+  it('says nothing without installed pegs, and praises none that earned nothing', () => {
+    expect(runLesson(undefined)).toBeNull();
+    expect(runLesson({ total: 0, sockets: { 3: socket('furnace', -50, 2) } })).toBeNull();
+  });
+});
+
+describe('darkEdgeNote', () => {
+  const drop = { before: 500, quota: 1400, cashBefore: 0, cashAfterDrop: 0, dropCash: 0 };
+  it('explains the loss, and the floor when it cut the loss short', () => {
+    expect(darkEdgeNote({ ...drop, requested: -200, delta: -200, after: 300 })).toBe(
+      'Dark edge: 200 points subtracted.',
+    );
+    expect(darkEdgeNote({ ...drop, requested: -742, delta: -500, after: 0 })).toBe(
+      'Dark edge: 742 points subtracted, but a score stops at 0.',
+    );
+    expect(darkEdgeNote({ ...drop, requested: 0, delta: 0, after: 500 })).toMatch(/nothing/);
   });
 });
 

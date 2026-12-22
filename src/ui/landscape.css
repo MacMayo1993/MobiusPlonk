@@ -225,3 +225,20 @@
     }
   }
 }
+
+/* A short board leaves its track and pegs little room. The live cue keeps its colour and figure
+   clear of Skip, and hazard counters shrink to stay beside their pegs. */
+@media (min-aspect-ratio: 3/2) and (max-height: 540px) and (min-width: 480px) {
+  #app .hud-drop-slot .meter .tally-source:not([hidden]) {
+    right: 36%;
+  }
+  #app .hud-drop-slot .meter .tally-source .source-name {
+    display: none;
+  }
+  :root :is(.peg-badge, .house-notch) {
+    padding: 1px 3px;
+    font-size: 8px;
+    background: rgb(16 12 8 / 0.66);
+    box-shadow: none;
+  }
+}

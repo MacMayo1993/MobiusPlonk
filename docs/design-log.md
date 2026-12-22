@@ -1,5 +1,19 @@
 # Design log
 
+## 2026-12-22 · Play audit fixes
+
+Presentation and defaults only. Rules stay at 0.81.0 and the same inputs give the same drop.
+
+- Touch steering is on for new players. The practice drop is steerable and teaches the hold, and two labels under the board mark the sides on phones with room for them. A saved Steering choice is kept.
+- A dark-edge launch reads as a loss while it falls: chip labels and point popups are negative and red. The recap and Run over say how much was subtracted and when the floor of 0 cut it short.
+- The title resumes a saved run in one tap. **More** opens the mode picker. The "Do you know how to PLÖNK?" question is only for players with no save who have not seen the guide.
+- Practice leads straight into level 1. The Mint's chapter waits for the first visit there.
+- The first moment a live score covers the round goal rings a bell, pulses the phone, laps the case in gold and stamps the goal tile. From there the tile counts multiples of the goal, rounded down, the figure Overkill pays on. The live score can still fall before the last chip settles.
+- Placement rings grow and brighten with last level's direct hits. The three busiest open sockets get a gold ring. A diamond still marks a replacement.
+- Run over shows the level's best peg, the pegs nothing hit and the hint that used to sit under Run details. **Retry seed** starts again on the same seed.
+- The goal tile keeps to two lines in the workshop and at the end of a run. The live cue says "Crossings". Two callouts on a phone show the newest by name, the older by its mark and count. Landscape keeps the live cue clear of Skip and shrinks hazard counters.
+- **Level goals are unchanged.** The audit suggested that levels 6–10 get easier, from 75 greedy-bot runs. A batch of 240 (seeds 1000, 2000 and 3000, 80 each) cleared levels 5–10 at 77, 86, 89, 82, 79 and 85%, with 20% of runs won, so the dip was sampling noise. The bot does not steer. Recheck the goals once there are scores from players who do.
+
 ## 2026-12-21 · Linked relics, PLONK evolution, landings and peg replays
 
 - A hit that activates multiple relics sends light through their frames in order and back to the scoring PLONK. Replay shows the participating cards alongside the recorded hit.

@@ -1022,3 +1022,105 @@
     font-size: 14px;
   }
 }
+
+/* One line above the goal, never two: progress while a score is on show, the plate otherwise. */
+#app:is([data-phase='workshop'], [data-phase='placing'], [data-phase='setup']) .hud-score-percent,
+#app[data-screen='game']:is([data-phase='lost'], [data-phase='won']) .stage-short {
+  display: none;
+}
+/* A live score past the goal counts multiples of it, on every screen size. */
+#app[data-screen='game'][data-phase='aiming'] .is-full {
+  .hud-score-percent {
+    display: block;
+  }
+  .stage-short {
+    display: none;
+  }
+}
+.hud-score-goal.is-goal-hit {
+  animation: goal-stamp 0.9s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes goal-stamp {
+  0% {
+    background: #ffe39e;
+    transform: scale(1.5) rotate(-5deg);
+  }
+  35% {
+    background: #ffd05e;
+    transform: scale(1);
+  }
+}
+:root[data-motion='reduced'] .hud-score-goal.is-goal-hit {
+  animation: none;
+}
+#app .lane-word.is-goal {
+  --tag-colour: #2f7d3a;
+}
+#app .lane-word:is(.is-goal, :only-child) {
+  max-width: 100%;
+}
+/* Two callouts do not fit a phone by name. The newest keeps its name, the other its count. */
+@media (max-width: 480px), (max-height: 540px) {
+  #app .lane-tail-word {
+    display: none;
+  }
+  #app .lane-word:last-child {
+    flex-shrink: 0;
+    max-width: 100%;
+  }
+  #app .lane-word:not(:last-child):has(.lane-tail) .lane-name {
+    display: none;
+  }
+}
+
+/* Touch steering's two holds. They only mark the sides: the board takes the press. */
+.steer-pads {
+  position: absolute;
+  z-index: 2;
+  inset: auto 8px max(6px, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.steer-pads[hidden] {
+  display: none;
+}
+.steer-pads span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  color: #fff6de;
+  background: #13191cb8;
+  border: 1px solid #cda86780;
+  border-radius: 6px;
+  font: 600 14px/1 var(--display);
+}
+.steer-pads span:first-child::before,
+.steer-pads span:last-child::after {
+  content: '';
+  width: 10px;
+  height: 14px;
+  background: #8fe6f5;
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+.steer-pads span:last-child::after {
+  transform: scaleX(-1);
+}
+.steer-pads[data-lean='left'] span:first-child,
+.steer-pads[data-lean='right'] span:last-child {
+  background: #16607ce6;
+  border-color: #8fe6f5;
+}
+/* In a run the zoom and level plate keep the bottom line. The pads sit above them on phones with
+   an empty strip under the board, and stay off screens where they would cover the catchers. */
+#app[data-screen='game'] .steer-pads {
+  display: none;
+}
+@media (min-height: 680px) and (max-aspect-ratio: 1/2) {
+  #app[data-screen='game'] .steer-pads:not([hidden]) {
+    display: flex;
+    bottom: 60px;
+  }
+}

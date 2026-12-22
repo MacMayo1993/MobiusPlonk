@@ -1,3 +1,4 @@
+import type { RoundContributions } from './roundContributions.ts';
 import { diagramFor } from '../ui/cardDiagram.ts';
 import { galleryGuide } from './cardGuide.ts';
 import { pegGuide } from './pegGuide.ts';
@@ -234,6 +235,14 @@ export function landingSummary(drop: DropResult): string | null {
   }
   if (cash !== 0) parts.push(`${cash < 0 ? '−' : '+'}${money(Math.abs(cash))} cash`);
   return parts.length ? parts.join(' · ') : null;
+}
+
+/** Why a dark-edge drop cost points. A score never goes below zero, so a loss can stop short. */
+export function darkEdgeNote(applied: AppliedDrop): string {
+  const asked = -applied.requested;
+  if (asked <= 0) return 'Dark edge: this drop scored nothing to subtract.';
+  const taken = `Dark edge: ${score(asked)} ${asked === 1 ? 'point' : 'points'} subtracted`;
+  return applied.delta > applied.requested ? `${taken}, but a score stops at 0.` : `${taken}.`;
 }
 
 /** Use the committed delta, including the zero floor on a diving PLÖNK. */
@@ -576,6 +585,29 @@ export function socketMarks(
   }));
 }
 
+/** Scale each ring by last level's direct hits, so a busy socket stands out while placing. */
+export function withHeat(
+  marks: readonly SocketMark[],
+  hits: Readonly<Record<number, number>> | undefined,
+): readonly SocketMark[] {
+  const most = Math.max(0, ...marks.map((mark) => hits?.[mark.pegId] ?? 0));
+  if (!hits || !most) return marks;
+  return marks.map((mark) => ({ ...mark, heat: (hits[mark.pegId] ?? 0) / most }));
+}
+
+/** The open sockets that took the most hits last level, busiest first. */
+export function busiestOpen(
+  marks: readonly SocketMark[],
+  hits: Readonly<Record<number, number>> | undefined,
+  limit = 3,
+): number[] {
+  return marks
+    .filter((mark) => !mark.occupied && (hits?.[mark.pegId] ?? 0) > 0)
+    .map((mark) => mark.pegId)
+    .sort((a, b) => hits![b]! - hits![a]! || a - b)
+    .slice(0, limit);
+}
+
 function socketOptions(
   cabinet: Cabinet,
   part: PartId,
@@ -787,7 +819,7 @@ export function workshopModel(
           ? 'Tap an outer peg: the pair takes both ends of that row.'
           : part === 'wormholePair'
             ? 'Tap a peg to link it to its mirror.'
-            : 'Tap a peg. Gold replaces a part.';
+            : 'Tap a peg. Bright rings were busiest last level. A diamond replaces a part.';
     const stampHint = stamp
       ? ` Also gives the ${isPairedPart(part) ? 'pegs' : 'peg'} the ${STAMPS[stamp].name} motif.`
       : '';
@@ -893,7 +925,33 @@ export function hintFor(run: RunState): string {
   return 'Multiplier wins late levels: Furnace Pegs and red hits build it, and Parity Amplifiers multiply it after a face change.';
 }
 
-export function endModel(run: RunState): EndModel {
+/** What the lost level's own drops say about the board, or null with no installed pegs to judge. */
+export function runLesson(activity: RoundContributions['activity']): string | null {
+  // Judge a peg by all its copies: one busy Mint Peg means Mint Pegs were hit.
+  const parts = new Map<PartId, { points: number; hits: number }>();
+  for (const { part, points, hits } of Object.values(activity?.sockets ?? {})) {
+    const sum = parts.get(part) ?? { points: 0, hits: 0 };
+    parts.set(part, { points: sum.points + points, hits: sum.hits + hits });
+  }
+  if (!parts.size) return null;
+  const [best, { points: most }] = [...parts].reduce((x, y) => (y[1].points > x[1].points ? y : x));
+  const idle = [...parts].filter(([, sum]) => sum.hits === 0).map(([part]) => PARTS[part].name);
+  const lines: string[] = [];
+  if (most > 0) lines.push(`Your ${PARTS[best].name} earned the most: ${score(most)} points.`);
+  if (idle.length)
+    lines.push(
+      idle.length > 2
+        ? `${idle.length} kinds of peg were never hit.`
+        : `${wordList(idle)} ${idle.length > 1 ? 'were' : 'was'} never hit.`,
+    );
+  return lines.length ? lines.join(' ') : null;
+}
+
+export function endModel(
+  run: RunState,
+  level: RoundContributions | null = null,
+  lastDrop = '',
+): EndModel {
   const info = roundInfo(run.round, run.seed);
   const stats: StatRow[] = [
     { label: 'Total score', value: score(run.stats.totalScore) },
@@ -939,6 +997,7 @@ export function endModel(run: RunState): EndModel {
       .filter(Boolean)
       .join(' · '),
     stats,
+    lesson: [lastDrop, runLesson(level?.activity)].filter(Boolean).join(' ') || null,
     hint: hintFor(run),
     canEndless: false,
   };
