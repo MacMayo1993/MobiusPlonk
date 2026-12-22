@@ -5,6 +5,8 @@ import type { Cabinet, LedgerEvent, MeterZoneKind } from '../core/index.ts';
 export interface Haptics {
   event(event: LedgerEvent): void;
   launch(zone: MeterZoneKind | null): void;
+  /** The live score reached the round goal. */
+  goal(): void;
   action(kind: 'detent' | 'lock' | 'forge' | 'latch', still: boolean): void;
   stop(): void;
 }
@@ -94,6 +96,9 @@ export function createHaptics(
       if (zone === 'crit') pulse(rhythms.crit.pattern, PRIORITY.seam);
       else if (zone === 'red' || zone === 'void') pulse(rhythms.nega.pattern, PRIORITY.seam);
       else pulse(14, PRIORITY.feature);
+    },
+    goal() {
+      pulse(prefs.reducedMotion ? 30 : [18, 40, 18, 40, 46], PRIORITY.landing + 1);
     },
     action(kind, still) {
       if (kind === 'detent') return pulse(6, PRIORITY.peg);

@@ -174,6 +174,8 @@ export interface CabinetView {
   clearJackpotPulses(): void;
   recordContact(pegId: number): void;
   showPayout(net: number): void;
+  /** One gold lap of the case when a live score reaches the round goal. */
+  showGoal(): void;
   flashBin(row: BinRow, index: number, recoil: boolean, weight?: number): void;
   /** A chip rests in this bin while its score is still counting: hold a slow glow. */
   holdBin(row: BinRow, index: number): void;
@@ -208,6 +210,8 @@ export interface SocketMark {
   readonly pegId: number;
   /** Placing here removes the part already installed. */
   readonly occupied: boolean;
+  /** How busy the socket was last level, 0 to 1. Absent before any hits are recorded. */
+  readonly heat?: number;
 }
 
 export interface CabinetViewOptions {
@@ -1845,6 +1849,8 @@ export function createCabinetView(
   const lit = (hex: number, opacity: number): THREE.MeshBasicMaterial =>
     new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity, depthWrite: false });
   const ringInner = capRadius + 0.06;
+  const FULL_RING = new THREE.Color(1, 1, 1);
+  const ringTint = new THREE.Color();
   // The brass diamond warns of a replacement even when hue differences are hard to see.
   const socketRings = (segments: number, radius: number, colour: THREE.Color) => {
     const mesh = new THREE.InstancedMesh(
@@ -1857,6 +1863,8 @@ export function createCabinetView(
       }),
       pegs.length,
     );
+    // Give every ring a tint now, so the shader compiles with the board's.
+    for (let i = 0; i < pegs.length; i++) mesh.setColorAt(i, FULL_RING);
     mesh.renderOrder = 31;
     mesh.count = 0;
     mesh.frustumCulled = false;
@@ -2390,6 +2398,7 @@ export function createCabinetView(
     },
     recordContact: caseLights.touch,
     showPayout: caseLights.pay,
+    showGoal: caseLights.goal,
     flashBin(row, index, recoil, weight = 1) {
       const bin = bins[row][index];
       if (!bin) return;
@@ -2429,9 +2438,15 @@ export function createCabinetView(
       for (const mark of next ?? []) {
         const mesh = mark.occupied ? replacementSockets : openSockets;
         const centre = pegPositions[mark.pegId]!;
-        matrix.makeTranslation(centre.x, centre.y, 0.12);
+        // A busy socket's ring is brighter and wider, so the difference is not only colour.
+        const heat = mark.occupied ? 1 : (mark.heat ?? 1);
+        const size = mark.heat === undefined || mark.occupied ? 1 : 0.86 + 0.34 * heat;
+        matrix.makeScale(size, size, 1).setPosition(centre.x, centre.y, 0.12);
+        mesh.setColorAt(mesh.count, ringTint.setScalar(0.3 + 0.7 * heat));
         mesh.setMatrixAt(mesh.count++, matrix);
       }
+      openSockets.instanceColor!.needsUpdate = true;
+      replacementSockets.instanceColor!.needsUpdate = true;
       openSockets.instanceMatrix.needsUpdate = true;
       replacementSockets.instanceMatrix.needsUpdate = true;
     },

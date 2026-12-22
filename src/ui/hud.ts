@@ -72,6 +72,8 @@ export interface Hud {
   ): void;
   /** Highlight the score cells in sequence on a crit. */
   playCrit(): void;
+  /** Stamp the goal tile when a live score reaches it. */
+  playGoal(): void;
   /** Name what just scored, under the tally; a multiplier punches the Mult cell. Null clears. */
   showSource(chips: readonly SourceChip[] | null, multiplies?: boolean): void;
   /** A settled drop keeps its verdict or largest source beside the receipt button. */
@@ -108,6 +110,12 @@ export function scoreFactors(
   const change = String(Math.abs(delta));
   if (prior && bank.length + change.length <= limit) return [bank, change, ''];
   return prior ? ['', sign + compactScore(Math.abs(delta)), ''] : ['', '', ''];
+}
+
+/** Round down, so the tile never claims a prize the score has not reached. */
+export function goalMultiple(multiple: number): string {
+  if (multiple >= 1000) return compactScore(Math.floor(multiple)) + '×';
+  return (multiple >= 10 ? Math.floor(multiple) : Math.floor(multiple * 10) / 10) + '×';
 }
 
 /** Relics the tray shows before its last place becomes a button for the whole list. */
@@ -282,7 +290,9 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
 
       const progress = (100 * Math.min(value, quota)) / Math.max(1, quota);
       const label = `${Math.floor(progress)}%`;
-      if (percent.textContent !== label) percent.textContent = label;
+      // Past the goal the tile counts multiples: the same figure Overkill pays on.
+      const shown = value >= quota && quota > 0 ? goalMultiple(value / quota) : label;
+      if (percent.textContent !== shown) percent.textContent = shown;
       quotaText.style.setProperty('--fill', `${progress}%`);
       quotaText.classList.toggle('is-full', value >= quota);
       quotaText.setAttribute('aria-valuenow', String(Math.min(value, quota)));
@@ -303,6 +313,9 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
           accent(cellEl, 'is-crit-wave', 420);
         }, i * 65);
       });
+    },
+    playGoal() {
+      accent(goal, 'is-goal-hit', 900);
     },
     showSource(chips, multiplies = false) {
       const parent = (chips && dropSlot.querySelector('.meter')) || dropSlot;
@@ -342,7 +355,7 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
         figure.style.display = model.stage ? '' : 'none';
         const prefix = round.startsWith('E') ? 'Endless ' : 'Level ';
         stageName.textContent = prefix + round.slice(1) + (name ? ' · ' + name : '');
-        compactStage.textContent = name ? round + ' · ' + name : round;
+        compactStage.textContent = name ? round + ' · ' + name : round === 'WS' ? 'Next' : round;
         compactStage.title = model.plateLabel;
         title.textContent = model.plateLabel + ' · ' + model.title;
       }

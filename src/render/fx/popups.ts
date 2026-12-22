@@ -46,6 +46,8 @@ export interface Popups {
   /** The drop's total, struck large when the last chip lands. A negadisc's takes. */
   total(at: THREE.Vector3, amount: number, takes: boolean): void;
   clear(): void;
+  /** While on, points earned by a hit print as points taken (a dark-edge launch). */
+  setDebit(on: boolean): void;
   /**
    * Print named callouts (special pegs, seam words, Savant lines, the meter's verdict) in this
    * strip instead of over the board, while it is on screen. Null puts them back on the board.
@@ -59,6 +61,7 @@ const LANE_KINDS: Record<string, string> = {
   'popup-cross': 'is-cross',
   'popup-nega': 'is-nega',
   'popup-crit': 'is-crit',
+  'popup-goal': 'is-goal',
 };
 const LANE_MAX = 2;
 const LANE_MS = 1400;
@@ -196,6 +199,7 @@ export function createPopups(prefs: Prefs): Popups {
   };
 
   let lane: HTMLElement | null = null;
+  let debit = false;
   const laneTimers = new Map<HTMLElement, number>();
   const leave = (node: HTMLElement): void => {
     window.clearTimeout(laneTimers.get(node));
@@ -289,9 +293,9 @@ export function createPopups(prefs: Prefs): Popups {
       }
       if (chips === 0 && added === 0 && factors.length === 0 && cash === 0) return;
       const points = award
-        ? '+' + compactPoints.format(award.gain) + ' pts'
+        ? (debit ? '−' : '+') + compactPoints.format(award.gain) + ' pts'
         : personal && factors.length === 0
-          ? hitPoints(personal, chips, added)
+          ? hitPoints(personal, chips, added)?.replace(/^\+/, debit ? '−' : '+')
           : undefined;
       const highlight =
         big ||
@@ -318,7 +322,7 @@ export function createPopups(prefs: Prefs): Popups {
           const signed = (n: number, text: string): string => (n < 0 ? `−${text}` : `+${text}`);
           const amount = (text: string, kind: string, loss: boolean) =>
             node.append(span(text, loss ? kind + ' popup-loss' : kind));
-          if (points) amount(points, chips ? 'popup-chips' : 'popup-mult', false);
+          if (points) amount(points, chips ? 'popup-chips' : 'popup-mult', debit);
           else if (chips !== 0)
             amount(signed(chips, formatBoardChips(Math.abs(chips))), 'popup-chips', chips < 0);
           if (!points && added !== 0)
@@ -418,6 +422,9 @@ export function createPopups(prefs: Prefs): Popups {
       for (const timer of laneTimers.values()) window.clearTimeout(timer);
       laneTimers.clear();
       lane?.replaceChildren();
+    },
+    setDebit(on) {
+      debit = on;
     },
     setLane(next) {
       if (lane === next) return;

@@ -86,7 +86,7 @@ export interface Receipt {
 }
 
 const PLAIN: Source = { id: 'plain', label: 'Plain pegs', colour: css(PIN_GOLD) };
-const SEAM: Source = { id: 'seam', label: 'Seam crossings', colour: '#6da8d9' };
+const SEAM: Source = { id: 'seam', label: 'Crossings', colour: '#6da8d9' };
 const BINS: Source = { id: 'bins', label: 'Bins', colour: '#dfb459' };
 
 const hazardSource = (id: HazardId): Source => ({

@@ -343,6 +343,8 @@ export interface DiscsView {
   sync(discs: readonly DiscState[]): void;
   scoreEvent(event: LedgerEvent): void;
   clearScores(): void;
+  /** Show each chip's points as a loss: this launch subtracts them. */
+  setDebit(on: boolean): void;
   /** Hide a live disc while something else stands in for it (the band ride). */
   setHidden(id: number, hidden: boolean): void;
   /** Visible airborne chips and their outer rim radius in world units. */
@@ -611,6 +613,8 @@ export function createDiscsView(
   const hiddenBeforeSpawn = new Set<number>();
   let scoreOrder = 0;
   let crowded = false;
+  /** A dark-edge launch takes its points away, so its labels count down from the first hit. */
+  let debit = false;
   let leader: Entry | undefined;
   const tags = new Map<
     number,
@@ -649,6 +653,7 @@ export function createDiscsView(
       const label = document.createElement('div');
       label.className = 'disc-score';
       label.setAttribute('aria-hidden', 'true');
+      if (debit) label.dataset.debit = '';
       const number = document.createElement('span'),
         calculation = document.createElement('small'),
         base = document.createElement('span'),
@@ -676,7 +681,7 @@ export function createDiscsView(
     if (tally !== DISC_START) tag.object.box.priority = ++scoreOrder;
     const value = settle(tally).raw;
     tag.points = value;
-    const points = scoreFigure(value) + ' pts';
+    const points = (debit && value > 0 ? '−' : '') + scoreFigure(value) + ' pts';
     if (tag.number.textContent !== points) tag.number.textContent = points;
     const tier = lightTier(value);
     if (tag.tier !== tier) {
@@ -965,6 +970,9 @@ export function createDiscsView(
     },
     scoreEvent,
     clearScores,
+    setDebit(on) {
+      debit = on;
+    },
     reset() {
       clearScores();
       hiddenBeforeSpawn.clear();

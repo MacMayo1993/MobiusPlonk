@@ -175,6 +175,7 @@ export function createCaseLights(
     lastX = 0;
     lastRow = 'bottom';
   }
+  let lapping = false;
   return {
     rim,
     marks,
@@ -189,7 +190,19 @@ export function createCaseLights(
       lastRow = row;
       lastX = x;
     },
+    /** The round goal is met mid-flight: one gold lap of the case. The landing still gets its own. */
+    goal() {
+      if (!prefs.flashes || prefs.reducedMotion) return;
+      lapping = true;
+      tier.value = 4;
+      ink.value.setHex(finishes[4]!);
+      source.value = width * 1.5 + height;
+      phase.value = 0;
+      marks.count = 0;
+      marks.visible = false;
+    },
     pay(net: number) {
+      lapping = false;
       const level = payoutTier(net);
       if (!level || !prefs.flashes || prefs.reducedMotion) return clear();
       tier.value = level;
@@ -212,7 +225,11 @@ export function createCaseLights(
     update(dt: number) {
       if (phase.value >= 1) return;
       phase.value += dt / duration;
-      if (phase.value >= 1 || prefs.reducedMotion || !prefs.flashes) clear();
+      if (phase.value < 1 && !prefs.reducedMotion && prefs.flashes) return;
+      // The drop is still in flight after the goal lap, so keep the pegs it has touched.
+      if (!lapping) return clear();
+      lapping = false;
+      phase.value = 1;
     },
   };
 }

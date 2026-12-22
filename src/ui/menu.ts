@@ -3,10 +3,13 @@ import { fullscreenOnPlay } from './mobileFullscreen.ts';
 
 export interface MenuHandlers {
   onEnter(): void;
+  /** Open the picker (new game, Mint, Shoppe) instead of the saved run. */
+  onChoose(): void;
 }
 
 export interface Menu {
-  show(): void;
+  /** `saved` names the run the title resumes, or null when there is none. */
+  show(saved?: string | null): void;
   hide(): void;
   isShown(): boolean;
   enter(): void;
@@ -274,11 +277,11 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   element.hidden = true;
   const lockup = el('div', 'menu-lockup');
   let collapsing = false;
-  function activate(): void {
+  function activate(then: () => void = handlers.onEnter): void {
     if (element.hidden || collapsing) return;
     fullscreenOnPlay();
     if (reducedMotion()) {
-      handlers.onEnter();
+      then();
       return;
     }
     collapsing = true;
@@ -286,17 +289,24 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
     window.setTimeout(() => {
       collapsing = false;
       lockup.classList.remove('is-collapsing');
-      if (!element.hidden) handlers.onEnter();
+      if (!element.hidden) then();
     }, 280);
   }
 
-  const enter = button('', 'menu-enter', activate);
+  const enter = button('', 'menu-enter', () => activate());
   enter.setAttribute('aria-label', 'Play PLÖNK');
   const { logo, letters } = createPlonkWordmark(enter);
   const orb = attachSpiralOrb(enter, () => !element.hidden);
   enter.addEventListener('pointerenter', () => enter.classList.add('is-hovered'));
   enter.addEventListener('pointerleave', () => enter.classList.remove('is-hovered'));
-  lockup.append(logo);
+  const progress = el('small', 'menu-progress');
+  const resume = button('Continue', 'btn btn-primary menu-resume', () => activate());
+  resume.append(progress);
+  const choose = button('More', 'btn menu-more', () => activate(handlers.onChoose));
+  choose.setAttribute('aria-label', 'More: new game, Mint or Shoppe');
+  const actions = el('div', 'menu-actions');
+  actions.append(resume, choose);
+  lockup.append(logo, actions);
   element.append(lockup);
   root.append(element);
 
@@ -315,8 +325,11 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
 
   let shownBefore = false;
   return {
-    show() {
+    show(saved = null) {
       element.hidden = false;
+      actions.hidden = saved === null;
+      progress.textContent = saved ?? '';
+      enter.setAttribute('aria-label', saved ? `Continue PLÖNK, ${saved}` : 'Play PLÖNK');
       orb.start();
       // Keep focus on the title when returning to the title screen; on first load leave unfocused.
       if (shownBefore) enter.focus();
@@ -331,7 +344,7 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
       }
     },
     isShown: () => !element.hidden,
-    enter: activate,
+    enter: () => activate(),
     onRailCross(from, toFace) {
       if (element.hidden || reducedMotion()) return;
       const order = from === 'left' ? [0, 1, 2, 3, 4] : [4, 3, 2, 1, 0];

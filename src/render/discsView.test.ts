@@ -448,3 +448,20 @@ it('draws flying chips one batch per die piece, following each coin, its rim swa
   view.sync([{ ...chips[0]!, resting: true }]);
   expect(batches().filter((b) => b.visible)).toHaveLength(0);
 });
+
+it('counts a dark-edge launch as a loss from its first points, and only that launch', () => {
+  const drop = simulateDrop({ cabinet: STARTER_CABINET, seed: 1, x: 405, placements: new Map() });
+  const { view } = scoreReplay(drop, 0, false);
+  const launch = drop.ledger.find((e) => e.kind === 'launch')!;
+  const hit = drop.ledger.find((e) => e.kind === 'contact')!;
+  const label = (debit: boolean) => {
+    view.setDebit(debit);
+    view.clearScores();
+    view.scoreEvent(launch);
+    view.scoreEvent({ ...hit, discId: launch.discId, after: { chips: 151, multMilli: 1000 } });
+    const tag = view.root.children.find((o): o is CSS2DObject => o instanceof CSS2DObject)!;
+    return [tag.element.children[0]!.textContent, 'debit' in tag.element.dataset];
+  };
+  expect(label(true)).toEqual(['−151 pts', true]);
+  expect(label(false)).toEqual(['151 pts', false]);
+});

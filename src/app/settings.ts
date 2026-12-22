@@ -20,7 +20,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  steering: 'off',
+  steering: 'touch',
   speed: 1,
   motion: 'system',
   flashes: true,
