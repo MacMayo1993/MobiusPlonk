@@ -22,7 +22,7 @@ Current rules **0.80.0** · December 16, 2026
 - **Follow the payout.** A catcher compresses with the impact, light runs to its backstop and the PLONK’s final personal score flies to the counter. A positive drop lights the case in gold at 1M, blue at 100M, violet at 1B and champagne at 1T. From 1B, the pegs you hit light up in order, once each. You can keep playing during the effect.
 - **Watch each PLONK power up.** Its own points light the rim at 1K, add sparks at 10K and charge the ring at 100K. Look for orbiting diamonds at 1M, a double helix at 10M, bending light at 100M and a gravity lens at 1B. The halo fractures at 100B and twists into a Möbius strip at 1T. A loss can cool the chip back down.
 - **Follow a chain.** A pulse travels between linked pegs, the relic that answered lights up, and multiplying hits send out rings. Look for mint stitches when a hazard is protected and red arrows turning outward when Turnabout reverses a penalty.
-- **Steer in flight.** The level, side rails, glass and trails follow your steering force while the board stays still. In **Settings → Steering**, select **Tilt** to bend a Contract drop with your phone or **Touch** to guide it by hand. [How steering works](#controls-and-saves)
+- **Steer in flight.** The level, side rails, glass and trails follow your steering force while the board stays still. Hold either side of the board to guide a Contract drop, or select **Tilt** in **Settings → Steering** to bend it with your phone. [How steering works](#controls-and-saves)
 - **[Four counter pegs and Turnabout](#countering-hazards)** reward you for playing into the house’s hazards. Compare shows which sockets protect each hazard.
 - **The drop bar** has a rolling chip with a short trail that shows which way it’s moving. The guide connects the chip to its launch lane, even when you zoom in. The PLONK rack sits beside the zoom controls so loading a chip keeps the bar centered.
 - **Overkill** adds up to three bonus Seals, a free upgrade, a Rare or better Peg Pack and a Savant choice when you exceed the Closing target. [See the thresholds](#overkill).
@@ -51,7 +51,7 @@ Current rules **0.80.0** · December 16, 2026
 
 ## Your first drop
 
-Tap **PLÖNK** on the title screen. Answer **No** to watch a worked example and try a practice drop, or **Yes** to open the [mode picker](docs/screenshots/39-mode-menu.png).
+Tap **PLÖNK** on the title screen. With a saved run it continues, and **More** opens the [mode picker](docs/screenshots/39-mode-menu.png). Otherwise answer **No** to watch a worked example and try a practice drop, or **Yes** to open the [mode picker](docs/screenshots/39-mode-menu.png).
 
 | Page       | What you do                                                                                        | What you spend              |
 | ---------- | -------------------------------------------------------------------------------------------------- | --------------------------- |
@@ -399,8 +399,8 @@ Only one timed boost can run at once. Both count while away.
 | Rearrange the gallery    | Drag, or hold and tap a second frame | Focus a card and use Shift + left or right |
 | Pause a Contract         | Tap the pause icon                   | Esc or P                                   |
 
-- **Steering** starts off. Before launching, open **Pause → Settings → Steering → Tilt** and allow motion access if prompted. Hold the phone comfortably, then check the blue level and tap **Recenter** if needed. If your browser needs permission again, tap **Tilt** on the HTTPS game page. **Touch** works without sensors.
-- **In flight**, lean left or right to pull all free PLONKS in that direction, including red chips rising from below. The first 3° are neutral. At 20° the pull reaches 12% of normal gravity. The blue level under Skip shows the pull. Start at 1× for more time to react. Touch and arrow keys also work in Tilt mode. Mint drops and tutorial examples stay automatic.
+- **Steering** starts on **Touch**: hold a side of the board during a drop, or use the arrow keys. For tilt, before launching, open **Pause → Settings → Steering → Tilt** and allow motion access if prompted. Hold the phone comfortably, then check the blue level and tap **Recenter** if needed. If your browser needs permission again, tap **Tilt** on the HTTPS game page.
+- **In flight**, lean left or right to pull all free PLONKS in that direction, including red chips rising from below. The first 3° are neutral. At 20° the pull reaches 12% of normal gravity. The blue level under Skip shows the pull. Start at 1× for more time to react. Touch and arrow keys also work in Tilt mode. The practice drop steers too. Mint drops and tutorial examples stay automatic.
 - **Board view** supports 100–200% zoom in 25% steps. Use the zoom buttons or scroll wheel, then drag to pan. Tap the percentage to fit the board.
 - **Settings** includes 1×, 2× and 4× playback, volume, sound, vibration, screen flashes, score popups and System, Full or Reduced motion. Reduced motion keeps the camera still and marks a crossing with rail flashes.
 - **Fullscreen** starts on supported touch browsers when you tap the title. Toggle it in Settings. On iPhone, open the game in Safari and use **Share → Add to Home Screen → Open as Web App**.
