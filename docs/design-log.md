@@ -1,5 +1,17 @@
 # Design log
 
+## 2026-12-22 · Big moments: finale, clear show, boss entrance, sky turn and music
+
+Presentation only. Rules stay at 0.81.0 and the same inputs give the same drop.
+
+- **The last PLONK.** On a round's final drop, once one PLONK is left near the catchers, playback slows to 36%, the board dims and gold frames mark the catchers that would reach the goal from the live tally. The frames count only the printed catcher payment, with the round tax, boss landing rules, jackpots, swaps, shifts and Hard Closing columns. Relic bonuses paid on landing are left out, so an unmarked catcher can still win. A later hazard can also undo a marked one before it lands. Nothing shows if every catcher wins or none does, or if a Rift has the PLONK scoring in reverse. Slow motion spends at most 2.8 real seconds a drop. A miss drains the gold to pewter and holds one second before Run over.
+- **Level clear.** The room brightens, a gold wave runs through the pegs in the order they were hit and light leaves the landed PLONKS for the score. A level takes 2.3 seconds, a round inside a level 1.5. Any press cuts to the results.
+- **Boss entrance.** The room goes dark, the name is struck across the glass and the hazards slam in one at a time. It plays once, on the boss level's first round. Any press shows the finished board and does not launch.
+- **Sky turn.** The first crossing of each level turns the painted sky over like the band: it comes back mirrored, in the arriving face's colour. It stays turned for the level.
+- **Music.** A generated bed plays under Contract drops and adds bass, a plucked figure and a tick as the score nears the goal and chains grow. The finale drops to a heartbeat. **Settings → Music** turns it off. It uses its own voices, so it never takes one from a peg hit.
+- **Steering.** A ribbon of light joins the thumb to the PLONK, and the PLONK banks into the lean. The "Hold to lean" labels go after three steered drops.
+- Reduced motion keeps the gold frames, the dim and the words, crossfades the sky, and skips slow motion, camera moves, the room light and the wave. Turning flashes off skips the bright room, the wave and the bursts.
+
 ## 2026-12-22 · Play audit fixes
 
 Presentation and defaults only. Rules stay at 0.81.0 and the same inputs give the same drop.

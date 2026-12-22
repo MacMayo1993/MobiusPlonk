@@ -157,6 +157,8 @@ export function bindSteering(
   board: HTMLElement,
   controls: ReturnType<typeof createSteering>,
   active: () => boolean,
+  /** The press steering the flight, in client pixels; null once it lifts. */
+  onHold: (at: { readonly x: number; readonly y: number } | null) => void = () => {},
 ) {
   let held: number | undefined;
   let consumed = false;
@@ -165,6 +167,7 @@ export function bindSteering(
     const { left, width } = board.getBoundingClientRect();
     const offset = (event.clientX - left) / width - 0.5;
     controls.touch(Math.abs(offset) < 0.04 ? 0 : offset / 0.32);
+    onHold({ x: event.clientX, y: event.clientY });
   };
   board.addEventListener(
     'pointerdown',
@@ -186,6 +189,7 @@ export function bindSteering(
     if (held !== event.pointerId) return;
     held = undefined;
     controls.touch();
+    onHold(null);
   };
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
     board.addEventListener(name, up, true);
@@ -204,5 +208,6 @@ export function bindSteering(
   window.addEventListener('blur', () => {
     held = undefined;
     controls.release();
+    onHold(null);
   });
 }

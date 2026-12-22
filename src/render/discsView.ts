@@ -337,6 +337,12 @@ export interface DiscState {
   readonly lift?: number;
 }
 
+export interface FlyingChip {
+  id: number;
+  face: Face;
+  at: THREE.Vector3;
+}
+
 export interface DiscsView {
   readonly root: THREE.Group;
   /** Show exactly these discs; others are hidden. */
@@ -353,6 +359,8 @@ export interface DiscsView {
   forEachFlying(visit: (chip: THREE.Object3D, radius: number) => void): void;
   /** World position of a live disc, if it is on the board. */
   positionOf(id: number): THREE.Vector3 | null;
+  /** The one chip still in the air, or null while there are none or several. The object is reused. */
+  soleFlying(): FlyingChip | null;
   /** Unhide everything and clear trails. */
   reset(): void;
   update(dt: number, pull?: number): void;
@@ -373,6 +381,8 @@ const compact = new Intl.NumberFormat('en-US', {
 });
 const scoreFigure = (n: number) =>
   n < 1e6 ? scoreDigits.format(n) : n < 1e15 ? compact.format(n) : formatBoardTotal(n);
+/** How far a chip banks at full steering force, in radians. */
+const STEER_BANK = 0.55;
 /** A frame-to-frame jump longer than this is a cut (seam crossing), not motion. */
 const CUT = 1;
 
@@ -547,6 +557,8 @@ interface Entry {
   turns: number;
   face: Face;
   spin: number;
+  /** The lean added to the turn last frame. */
+  bank: number;
   hidden: boolean;
   live: boolean;
   resting: boolean;
@@ -610,6 +622,7 @@ export function createDiscsView(
     }
     batchLanded(objects);
   }
+  const sole: FlyingChip = { id: 0, face: 0, at: new THREE.Vector3() };
   const hiddenBeforeSpawn = new Set<number>();
   let scoreOrder = 0;
   let crowded = false;
@@ -841,6 +854,7 @@ export function createDiscsView(
             turns: disc.face,
             face: disc.face,
             spin: 0,
+            bank: 0,
             hidden: hiddenBeforeSpawn.delete(disc.id),
             live: false,
             resting,
@@ -953,6 +967,17 @@ export function createDiscsView(
       const entry = pool.get(id);
       return entry?.live ? entry.object.position : null;
     },
+    soleFlying() {
+      let count = 0;
+      for (const [id, entry] of pool) {
+        if (!entry.live || entry.resting) continue;
+        if (++count > 1) return null;
+        sole.id = id;
+        sole.face = entry.face;
+        sole.at = entry.last;
+      }
+      return count ? sole : null;
+    },
     setScale(scale) {
       if (scale === chipScale) return;
       chipScale = scale;
@@ -1042,7 +1067,13 @@ export function createDiscsView(
           continue;
         }
         const target = entry.turns * Math.PI;
-        entry.object.rotation.y = Math.min(target, entry.object.rotation.y + FLIP_SPEED * dt);
+        // The turn runs on its own; the bank into a steered lean rides on top of it.
+        entry.object.rotation.y = Math.min(
+          target,
+          entry.object.rotation.y - entry.bank + FLIP_SPEED * dt,
+        );
+        entry.bank = entry.resting || prefs.reducedMotion ? 0 : pull * STEER_BANK;
+        entry.object.rotation.y += entry.bank;
         // A real shadow is the absence of light, not a colour: it stays neutral. (A banked chip's
         // gold glow is a signal, not a shadow, and keeps its colour.)
         if (entry.banked) entry.halo.material.color.setHex(0xedc675);

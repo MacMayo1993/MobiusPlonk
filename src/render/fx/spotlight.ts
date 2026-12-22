@@ -73,7 +73,15 @@ const _edge = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _viewport = new THREE.Vector4();
 
-export function createSpotlight(prefs: Prefs): Spotlight {
+/** The finale borrows the pool with a lighter shade, under its gold catchers. */
+export interface SpotlightLook {
+  readonly name?: string;
+  readonly dim?: number;
+  readonly rim?: number;
+  readonly order?: number;
+}
+
+export function createSpotlight(prefs: Prefs, look: SpotlightLook = {}): Spotlight {
   // One triangle that covers clip space: no diagonal seam, a third fewer vertices than a quad.
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
@@ -98,9 +106,9 @@ export function createSpotlight(prefs: Prefs): Spotlight {
     depthWrite: false,
   });
   const mesh = new THREE.Mesh(geometry, material);
-  mesh.name = 'peg-spotlight';
+  mesh.name = look.name ?? 'peg-spotlight';
   mesh.frustumCulled = false;
-  mesh.renderOrder = 1000;
+  mesh.renderOrder = look.order ?? 1000;
   mesh.visible = false;
 
   const target = new THREE.Vector3();
@@ -127,8 +135,8 @@ export function createSpotlight(prefs: Prefs): Spotlight {
     uniforms.centre.value.set(_centre.x, _centre.y);
     uniforms.aspect.value = aspect;
     uniforms.radius.value = radius * (IRIS + (1 - IRIS) * iris);
-    uniforms.dim.value = DIM * ease;
-    uniforms.rim.value = RIM * ease * ease;
+    uniforms.dim.value = (look.dim ?? DIM) * ease;
+    uniforms.rim.value = (look.rim ?? RIM) * ease * ease;
   };
 
   return {

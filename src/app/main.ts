@@ -31,6 +31,12 @@ import {
 } from './plonkHistory.ts';
 import { clearPathArt, openHistory, runPrint } from '../ui/plonkHistory.ts';
 import { mountBossPlate } from '../ui/bossPlate.ts';
+import { mountBoardStamp } from '../ui/boardStamp.ts';
+import { mountSteerRibbon } from '../ui/steerRibbon.ts';
+import { dropHeat } from '../audio/music.ts';
+import { createWinGlow } from '../render/fx/winGlow.ts';
+import { createFinaleClock, winningCatchers } from './finale.ts';
+import { createShowtime, type Cue as ShowCue } from './showtime.ts';
 import { mountHeatmap } from '../ui/heatmap.ts';
 import { mountHouseVisitors } from '../ui/houseVisitors.ts';
 import { encounter, visitorFor } from '../core/index.ts';
@@ -51,6 +57,7 @@ import {
   HARD_CLOSING_COLUMNS,
   isHardClosing,
   lightColumn,
+  catcherBins,
   cardStampBlock,
   CARD_STAMP_EFFECT,
   RELIC_IDS,
@@ -229,6 +236,7 @@ import '../ui/insights.css';
 import '../ui/tactile.css';
 import '../ui/cardPlate.css';
 import '../ui/landscape.css';
+import '../ui/showtime.css';
 import { fitShopPage } from '../ui/shopLayout.ts';
 import { relicShopFace, mountWorkshop } from '../ui/workshop.ts';
 import { savantProfile } from '../ui/savantProfile.ts';
@@ -284,6 +292,7 @@ import {
   dropRecapModel,
   landingSummary,
   roundClearModel,
+  catcherRuleId,
   roundIntroModel,
   roundTitle,
   busiestOpen,
@@ -328,6 +337,14 @@ const SHOWCASE_ZOOM = 2.1;
 const SHOWCASE_LIFT = 0.12;
 /** A new card's close-up: the pool round its frame, in world units (a frame is 0.92 tall). */
 const CARD_REACH = 0.62;
+/** Steered drops before the "Hold to lean" labels go. */
+const STEER_LESSONS = 3;
+const STEER_LESSONS_KEY = 'steer-drops/v1';
+/** World units above a catcher's mouth where the last PLONK's finale starts, and where it lets go. */
+const FINALE_ENTER = 1.5;
+const FINALE_LEAVE = 2.3;
+const FINALE_ZOOM = 1.13;
+const GOLD = 0xffd35b;
 /** The gilt a new card lights the pegs it works on in. */
 const CARD_GILT = 0xe2bf6a;
 /** Commands that hang a new card in the gallery, and so open its showcase. */
@@ -411,8 +428,11 @@ function main(): void {
     !paused &&
     !modals.isOpen() &&
     (!guide || practice !== null);
+  let steerLessons = readJson(STEER_LESSONS_KEY, { drops: 0 }).drops;
+  let steerLearned = false;
   const showPads = (on: boolean): void => {
-    steerPads.hidden = !on || settings.steering !== 'touch';
+    steerPads.hidden =
+      !on || settings.steering !== 'touch' || (!practice && steerLessons >= STEER_LESSONS);
     delete steerPads.dataset.lean;
   };
   const leanPads = (pull: number): void => {
@@ -421,11 +441,12 @@ function main(): void {
     if ((steerPads.dataset.lean ?? '') !== lean) steerPads.dataset.lean = lean;
   };
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const prefs: Prefs & { sound: boolean; volume: number; haptics: boolean } = {
+  const prefs: Prefs & { sound: boolean; music: boolean; volume: number; haptics: boolean } = {
     reducedMotion: false,
     popups: true,
     flashes: true,
     sound: true,
+    music: true,
     volume: 0.7,
     haptics: true,
   };
@@ -435,6 +456,8 @@ function main(): void {
     prefs.popups = settings.popups;
     prefs.flashes = settings.flashes;
     prefs.sound = settings.sound;
+    if (!settings.music) sound.music.stop();
+    prefs.music = settings.music;
     prefs.volume = settings.volume;
     if (prefs.haptics && !settings.haptics) haptics.stop();
     prefs.haptics = settings.haptics;
@@ -641,6 +664,25 @@ function main(): void {
   const band = createMobiusBand(cabinet, frame, makeDisc);
   const particles = createParticles();
   const board = document.getElementById('board')!;
+  const boardStamp = mountBoardStamp(board);
+  const steerRibbon = mountSteerRibbon(board);
+  const ribbonHead = frame.toWorld(0, 0);
+  /** Join the steering thumb to the PLONK, from the camera that just drew it. */
+  function drawRibbon(camera: THREE.Camera, width: number, height: number): void {
+    let found = false;
+    discs.forEachFlying((chip) => {
+      if (found) return;
+      found = true;
+      ribbonHead.copy(chip.position).project(camera);
+    });
+    if (!found || !steeringLive) return steerRibbon.hide();
+    steerRibbon.draw(
+      ((1 + ribbonHead.x) * width) / 2,
+      ((1 - ribbonHead.y) * height) / 2,
+      force / MAX_TILT,
+    );
+  }
+
   board.dataset.cabinet = cabinet.id;
   const launchLeft = frame.toWorld(meterX(cabinet, 0), cabinet.launchY, DISC_Z);
   const launchRight = frame.toWorld(meterX(cabinet, AIM.span), cabinet.launchY, DISC_Z);
@@ -709,6 +751,7 @@ function main(): void {
       if (!houseVisitors.overlay.hidden) projectGlass(houseVisitors.overlay, camera, width, height);
       if (clearPaths) projectGlass(clearPaths, camera, width, height);
       if (shopPage) projectPage(shopPage, camera, width, height);
+      if (steerRibbon.held()) drawRibbon(camera, width, height);
       if (!meter && playing !== 'run') return;
       // The guide is parked during a drop. Re-measure only if the viewport changes.
       if (playing === 'run' && width === guideWidth && height === guideHeight) return;
@@ -778,6 +821,14 @@ function main(): void {
   /** Plays a newly placed part's example drop while the Workshop's board is otherwise idle. */
   const showcasePlayer = createPlayback(discs, cabinet, band.isRiding);
   const spotlight = createSpotlight(prefs);
+  // The last PLONK's finale: a lighter dim round the chip, and gold on the catchers that win.
+  const finaleDim = createSpotlight(prefs, { name: 'finale-dim', dim: 0.5, rim: 0, order: 900 });
+  const winGlow = createWinGlow(
+    frame.len((cabinet.railRight - cabinet.railLeft) / cabinet.bins.length),
+    frame.len(cabinet.binBottom - cabinet.binTop),
+    cabinet.bins.length,
+    prefs,
+  );
   function clearLanded() {
     playback.clearResting();
     histories.clear();
@@ -797,6 +848,8 @@ function main(): void {
     particles.root,
     popups.root,
     spotlight.mesh,
+    finaleDim.mesh,
+    winGlow.mesh,
   );
   const screen = mountScreenFlash(document.body, prefs);
   const director = createDirector({
@@ -1496,7 +1549,14 @@ function main(): void {
   // Only See board and placement mode show a forecast. It never becomes saved run state.
   let forecast: ReturnType<typeof forecastFor> = null;
   let quotaOpen = false;
-  const boardHazards = (run: RunState) => (quotaOpen ? [] : (forecast?.hazards ?? run.hazards));
+  /** A boss entrance's hazards that have slammed in so far; null shows them all. */
+  let hazardReveal: Set<number> | null = null;
+  const boardHazards = (run: RunState) =>
+    quotaOpen
+      ? []
+      : hazardReveal
+        ? run.hazards.filter((h) => hazardReveal!.has(h.pegId))
+        : (forecast?.hazards ?? run.hazards);
   // Test the actual placement command without committing it, including paired sockets.
   function forecastFor(run: RunState) {
     if (!run.workshop || (!seeingBoard && run.phase !== 'placing')) return null;
@@ -1514,6 +1574,18 @@ function main(): void {
   let liveJackpots: Record<number, number> = {};
   let liveLit: number[] = [];
 
+  function catcherShift(run: RunState): number {
+    const choice =
+      run.relics.includes('carousel') && launchPreview(run, cabinet).relics.includes('carousel')
+        ? run.exhibits?.choices?.carousel?.[0]
+        : 0;
+    return choice === 2 ? -1 : (choice ?? 0);
+  }
+  const catchersSwapped = (run: RunState): boolean =>
+    !run.workshop &&
+    visitorFor(run.seed, run.round) === 'illusionist' &&
+    !!encounter(run, cabinet).swapped;
+
   // Live jackpots and lit columns can change every tick. They never change the installed pegs.
   function syncSlabs(run: RunState | null): void {
     const memory = run?.boardMemory;
@@ -1528,11 +1600,7 @@ function main(): void {
       : [];
     const columns = run && isHardClosing(run) ? (run.closingColumns ?? []) : null;
     const pots = playing === 'run' ? liveJackpots : (memory?.jackpots ?? {});
-    const swapped =
-      !!run &&
-      !run.workshop &&
-      visitorFor(run.seed, run.round) === 'illusionist' &&
-      encounter(run, cabinet).swapped;
+    const swapped = !!run && catchersSwapped(run);
     const centers =
       playing === 'run'
         ? liveGallery.galtonCharge()
@@ -1542,11 +1610,7 @@ function main(): void {
           ? (run.galtonCenterChips ?? 0)
           : 0;
     view.setSlabs(target, lit, columns, centers);
-    const shift =
-      run && flags.includes('carousel') && launchPreview(run, cabinet).relics.includes('carousel')
-        ? run.exhibits?.choices?.carousel?.[0]
-        : 0;
-    view.setJackpots(pots, swapped, shift === 2 ? -1 : shift);
+    view.setJackpots(pots, swapped, run ? catcherShift(run) : 0);
   }
   const syncBoard = (): void => {
     const placements =
@@ -1734,11 +1798,20 @@ function main(): void {
     aim.setZone(meterZone);
   }
 
+  /** The level whose sky is showing, and whether this level's first crossing has turned it. */
+  let skyKey = '';
+  let skyTurned = false;
   function setCabinetScene(
     backdrop: 'game' | 'mint',
     level: number,
     roundStage?: RunState['stage'],
   ): void {
+    const sky = backdrop === 'game' && mode === 'game' && shown ? `${shown.seed}:${level}` : '';
+    if (sky !== skyKey) {
+      skyKey = sky;
+      skyTurned = false;
+      stage.settleSky();
+    }
     stage.setBackdrop(backdrop, level);
     view.setFinish(level, roundStage);
     vitrine.setFinish(level);
@@ -1977,6 +2050,7 @@ function main(): void {
       if (slabsDirty) syncSlabs(shown);
       if (ruleDirty) updateHud(shown);
       else if (countersDirty) hud.updateCounters(hudCounters(shown, tally, nega, liveTax()));
+      if (countersDirty) heatMusic(shown);
       if (countersDirty && goalAhead !== null) checkGoal(shown, goalAhead);
       if (pendingCue) {
         const now = performance.now();
@@ -2001,6 +2075,258 @@ function main(): void {
     view.showGoal();
     sound.cue('goal');
     haptics.goal();
+    if (finaleNear) {
+      // The last PLONK just won it: answer from the catcher, not only the score.
+      winGlow.release(true);
+      stage.rig.shake(0.5);
+      if (prefs.flashes && !prefs.reducedMotion && finaleAt)
+        particles.burst({
+          at: finaleAt,
+          colour: GOLD,
+          count: 70,
+          speed: 4.6,
+          life: 1.1,
+          size: 0.07,
+          gravity: 4,
+        });
+    }
+  }
+
+  // The last PLONK
+  const finaleClock = createFinaleClock();
+  /** Each PLONK's own running score, kept only on a drop that can end the round. */
+  const accounts = new Map<number, DropTally>();
+  let finaleArmed = false;
+  let finaleNear = false;
+  let finaleShown = false;
+  let finaleDirty = true;
+  let finaleGap = Infinity;
+  let finaleTop = false;
+  let finaleWins: number[] = [];
+  let finaleAt: THREE.Vector3 | null = null;
+  const finaleFocus = frame.toWorld(0, 0);
+  const bottomMouth = frame.toWorld(0, cabinet.binTop).y;
+  const topMouth = cabinet.topBins ? frame.toWorld(0, cabinet.topBins.bottom).y : 0;
+
+  function armFinale(on: boolean): void {
+    endFinale();
+    finaleArmed = on;
+    finaleShown = false;
+    accounts.clear();
+  }
+  /** Let the board go: the gold drains, the light and the camera come back. */
+  function endFinale(): void {
+    finaleArmed = finaleNear = false;
+    finaleGap = Infinity;
+    finaleDirty = true;
+    finaleAt = null;
+    finaleClock.reset();
+    winGlow.release(false);
+    finaleDim.hide();
+    if (!showcase) stage.setFocus(null);
+  }
+  /** Playback speed for the finale. Follows the one PLONK left in the air near a catcher. */
+  function updateFinale(dt: number): number {
+    if (!finaleArmed || !shown || playing !== 'run') return 1;
+    const chip = goalAhead === null && !finaleNear ? null : discs.soleFlying();
+    let near = false;
+    let repaint = false;
+    if (chip) {
+      const top = chip.face === 1 && cabinet.gravityFollowsFace && !!cabinet.topBins;
+      const gap = top ? topMouth - chip.at.y : chip.at.y - bottomMouth;
+      if (top !== finaleTop) {
+        finaleTop = top;
+        finaleDirty = true;
+        finaleGap = Infinity;
+      }
+      near = finaleNear ? gap < FINALE_LEAVE : gap < FINALE_ENTER && gap < finaleGap;
+      finaleGap = gap;
+      if (near && finaleDirty && goalAhead !== null) {
+        finaleDirty = false;
+        // A PLONK a Rift turned dark scores in reverse, so no catcher helps it.
+        const now = playback.tick();
+        const dark = playback
+          .trackOf(chip.id)
+          ?.negadisc?.some(({ from, until }) => now >= from && now < until);
+        const own = dark ? undefined : accounts.get(chip.id);
+        finaleWins =
+          own && tally
+            ? winningCatchers({
+                bins: catcherBins(cabinet, top, catcherShift(shown), catchersSwapped(shown)),
+                ...(!top && { jackpots: liveJackpots }),
+                tally,
+                own,
+                taxMilli: liveTax() ?? 1000,
+                banked: shown.roundScore,
+                target: goalAhead,
+                rule: catcherRuleId(shown),
+                columns: isHardClosing(shown) ? (shown.closingColumns ?? []) : null,
+              })
+            : [];
+        repaint = true;
+      }
+      // No suspense where every catcher wins, or none does.
+      if (!finaleWins.length || finaleWins.length === cabinet.bins.length) near = false;
+      if (near) {
+        if (repaint)
+          winGlow.show(finaleWins.map((i) => view.binPosition(top ? 'top' : 'bottom', i)));
+        finaleAt = chip.at;
+        finaleShown = true;
+        finaleDim.show(chip.at, 0.5);
+        // The board already fills a phone's width, so push in gently and lean the frame between
+        // the PLONK and the nearest way to win: neither may leave the screen.
+        const row = top ? 'top' : 'bottom';
+        let nearest = Infinity;
+        for (const i of finaleWins) {
+          const { x } = view.binPosition(row, i);
+          if (Math.abs(x - chip.at.x) < Math.abs(nearest - chip.at.x)) nearest = x;
+        }
+        finaleFocus.set((chip.at.x + nearest) * 0.2, top ? topMouth : bottomMouth, 0);
+        stage.setFocus(finaleFocus, FINALE_ZOOM, top ? 0.36 : -0.36);
+      }
+    }
+    if (near !== finaleNear) {
+      finaleNear = near;
+      sound.music.setTense(near);
+      if (!near) {
+        finaleDirty = true;
+        finaleDim.hide();
+        stage.setFocus(null);
+        // Keep the gold up through the landing; it drains if the PLONK bounced away.
+        if (chip) winGlow.release(false);
+      }
+    }
+    const factor = finaleClock.update(dt, near);
+    return prefs.reducedMotion ? 1 : factor;
+  }
+
+  let chainDepth = 0;
+  function heatMusic(run: RunState): void {
+    const info = roundInfo(run.round, run.seed);
+    const target = stageQuota(info.quota, run.round, run.stage, run.extraSockets);
+    const live = nega ? 0 : hudCounters(run, tally, nega, liveTax()).roundScore;
+    sound.music.setHeat(dropHeat(live, target, chainDepth));
+  }
+
+  // Staged moments: a cleared level and a boss's entrance
+  const show = createShowtime();
+  /** Any press during a show cuts to its end and does nothing else. */
+  let swallowClick = false;
+  const cutShow = (event: Event): void => {
+    if (event.type === 'click') {
+      if (!swallowClick) return;
+      swallowClick = false;
+    } else {
+      swallowClick = false;
+      if (!show.playing()) return;
+      if (event instanceof KeyboardEvent && ['Tab', 'Shift'].includes(event.key)) return;
+      swallowClick = event.type === 'pointerdown';
+      show.finish();
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  for (const name of ['pointerdown', 'keydown', 'click'])
+    window.addEventListener(name, cutShow, true);
+
+  /** The board answers a cleared round before the results open. Resolves when it ends or is cut. */
+  function celebrate(drop: DropResult, heading: string, big: boolean): Promise<void> {
+    return new Promise((resolve) => {
+      const cues: ShowCue[] = [];
+      const moving = !prefs.reducedMotion;
+      boardStamp.show('clear', heading);
+      if (moving && prefs.flashes) {
+        stage.setMood(big ? 1.6 : 1.3);
+        const hits: number[] = [];
+        for (const event of drop.ledger)
+          if (event.kind === 'contact' && !event.passed && !hits.includes(event.pegId))
+            hits.push(event.pegId);
+        const wave = big ? 1.1 : 0.6;
+        hits.forEach((pegId, i) =>
+          cues.push({
+            at: 0.12 + (i / hits.length) * wave,
+            run: () => view.flashPeg(pegId, 1.6, GOLD),
+          }),
+        );
+        const { left, top, width, height } = hud.scoreTarget.getBoundingClientRect();
+        const canvas = stage.renderer.domElement.getBoundingClientRect();
+        // The score tile's direction from the board, as a point on the glass.
+        const tile = frame
+          .toWorld(0, 0)
+          .set(
+            (((left + width / 2 - canvas.left) / canvas.width) * 2 - 1) * (frame.worldWidth / 2),
+            (1 - ((top + height / 2 - canvas.top) / canvas.height) * 2) *
+              (frame.worldHeight / 2 + 1),
+            0.3,
+          );
+        cues.push({
+          at: 0.2 + wave,
+          run() {
+            for (const id of histories.keys()) {
+              const at = discs.positionOf(id);
+              if (!at) continue;
+              particles.burst({
+                at,
+                colour: GOLD,
+                count: big ? 26 : 14,
+                speed: 6,
+                life: 0.9,
+                size: 0.06,
+                direction: tile.clone().sub(at).normalize(),
+                bias: 0.86,
+              });
+            }
+            stage.rig.shake(0.2);
+          },
+        });
+        cues.push({ at: 0.6 + wave, run: () => hud.playGoal() });
+      }
+      const length = !moving ? 0.9 : big ? 2.3 : 1.5;
+      show.play(cues, length, () => {
+        boardStamp.hide();
+        stage.setMood(1);
+        resolve();
+      });
+    });
+  }
+
+  /** Lights down, the name struck across the glass, then each hazard slams into its socket. */
+  function bossEntrance(run: RunState, name: string, detail: string, after: () => void): void {
+    const order = [...new Set(run.hazards.map((h) => h.pegId))].sort((a, b) => a - b);
+    const landed = new Set<number>();
+    const moving = !prefs.reducedMotion;
+    boardStamp.show('boss', name, detail);
+    sound.cue('boss');
+    haptics.goal();
+    const cues: ShowCue[] = [];
+    let length = 1.6;
+    if (moving) {
+      hazardReveal = landed;
+      render();
+      stage.setMood(0.28);
+      stage.rig.shake(0.45);
+      const gap = Math.min(0.26, 1.5 / Math.max(1, order.length));
+      order.forEach((pegId, i) =>
+        cues.push({
+          at: 0.8 + i * gap,
+          run() {
+            landed.add(pegId);
+            render();
+            const hazard = run.hazards.find((h) => h.pegId === pegId)!.hazard;
+            view.flashPeg(pegId, 2.2, HAZARD_COLORS[hazard]);
+            stage.rig.shake(0.3);
+            sound.cue('punch');
+          },
+        }),
+      );
+      length = 1.5 + order.length * gap;
+    }
+    show.play(cues, length, () => {
+      hazardReveal = null;
+      boardStamp.hide();
+      stage.setMood(1);
+      after();
+    });
   }
   function applyPegMemory(event: LedgerEvent) {
     if (event.kind !== 'contact') return;
@@ -2041,6 +2367,10 @@ function main(): void {
     if (event.kind === 'house') houseMarks.event(event);
     if ('dropAfter' in event && event.dropAfter) tally = event.dropAfter;
     else if ('after' in event) tally = event.after;
+    if (finaleArmed && 'after' in event && 'discId' in event) {
+      accounts.set(event.discId, event.after);
+      finaleDirty = true;
+    }
     if (skipping && event.kind === 'fling' && event.spring) view.holdSpring(event.pegId, false);
     applyPegMemory(event);
     if (event.kind === 'bin' && playing === 'run' && shown?.relics.includes('fullHouse')) {
@@ -2058,6 +2388,13 @@ function main(): void {
     if (!skipping) {
       if (playing === 'run') discs.scoreEvent(event);
       const comboDepth = director.onEvent(event);
+      if (playing === 'run') {
+        chainDepth = comboDepth;
+        if (event.kind === 'cross' && !skyTurned) {
+          skyTurned = true;
+          stage.twistSky(event.face, event.from);
+        }
+      }
       if (playing === 'run') {
         const returned =
           event.kind === 'bin' &&
@@ -2119,7 +2456,7 @@ function main(): void {
   };
 
   function launch(at = meterAt): void {
-    if (guideLoad === generation || quotaOpen) return;
+    if (guideLoad === generation || quotaOpen || show.playing()) return;
     if (mode !== 'game' || !shown || shown.phase !== 'aiming' || playing !== 'none' || busy) return;
     sound.unlock();
     // A press over a banner dismisses it without launching.
@@ -2199,6 +2536,10 @@ function main(): void {
     audited = false;
     status = '';
     shown = { ...before, dropsLeft: before.dropsLeft - 1 };
+    armFinale(goalAhead !== null && before.dropsLeft === 1);
+    chainDepth = 0;
+    steerLearned = false;
+    if (settings.music) sound.music.start();
     director.startDrop(!!nega);
     deposits.clear();
     playback.setSpeed(settings.speed);
@@ -2251,6 +2592,9 @@ function main(): void {
         onFinish: (done) => {
           view.clearRailMarks();
           view.releaseBins();
+          sound.music.stop();
+          const suspense = finaleShown && goalAhead !== null;
+          endFinale();
           // Cut short by leaving the screen: the drop is already committed, just stop playing.
           playing = 'none';
           popups.setLane(null);
@@ -2285,6 +2629,7 @@ function main(): void {
             result.newRecords,
             rewardLabel,
             losses,
+            suspense,
           );
         },
       },
@@ -2439,6 +2784,8 @@ function main(): void {
     newRecords: readonly string[],
     rewardLabel: string,
     losses: readonly string[] = [],
+    /** The last PLONK had a winning catcher in reach and missed it. */
+    suspense = false,
   ): Promise<void> {
     const token = generation;
     playing = 'none';
@@ -2557,8 +2904,19 @@ function main(): void {
         if (!skipping) mechanical('latch');
         sound.cue(outcome === 'won' ? 'win' : 'clear');
       }
+      const summary = continuing
+        ? dropRecapModel(after, applied)
+        : roundClearModel(shown, after, rewardLabel);
+      if (!continuing && !skipping) {
+        await celebrate(
+          drop,
+          outcome === 'won' ? 'You win' : outcome === 'stage' ? 'Round clear' : 'Level clear',
+          outcome !== 'stage',
+        );
+        if (token !== generation) return;
+      }
       await showDropSummary(
-        continuing ? dropRecapModel(after, applied) : roundClearModel(shown, after, rewardLabel),
+        summary,
         [lossNote, adjustment ? `${adjustment.source.label} ${headlineText}` : '']
           .filter(Boolean)
           .join(' · ') || null,
@@ -2590,6 +2948,14 @@ function main(): void {
       return;
     }
     if (outcome === 'lost') {
+      if (suspense && !skipping) {
+        // A held breath before the result, while the gold drains from the catchers.
+        busy = true;
+        sound.cue('miss');
+        await new Promise<void>((resolve) => show.play([], 1, resolve));
+        if (token !== generation) return;
+        busy = false;
+      }
       deposits.clear();
       sound.cue('lose');
     }
@@ -2605,6 +2971,7 @@ function main(): void {
     seal.clear();
     deposits.clear();
     haptics.stop();
+    show.finish();
     if (playing === 'none') return;
     skipping = true;
     playback.skip();
@@ -3405,7 +3772,14 @@ function main(): void {
   steerPads.setAttribute('aria-hidden', 'true');
   steerPads.append(el('span', '', 'Hold to lean'), el('span', '', 'Hold to lean'));
   board.append(steerPads);
-  bindSteering(board, steering, canSteer);
+  bindSteering(board, steering, canSteer, (at) => {
+    if (!at) return steerRibbon.drop();
+    steerRibbon.hold(at.x, at.y);
+    if (steerLearned || practice || steerLessons >= STEER_LESSONS) return;
+    steerLearned = true;
+    steerLessons++;
+    writeText(STEER_LESSONS_KEY, JSON.stringify({ drops: steerLessons }));
+  });
   // A stray tap on the cabinet or gallery must neither dismiss the preview nor operate the board.
   const showcasePress = (event: Event): void => {
     if (!showcase || modals.isOpen()) return;
@@ -3986,6 +4360,15 @@ function main(): void {
         quotaOpen = false;
         if (mode !== 'game' || shown !== opening) return;
         render();
+        const boss = roundInfo(opening.round, opening.seed).boss;
+        if (boss && opening.stage === 1) {
+          bossEntrance(opening, intro.title, intro.detail, () => {
+            if (generation !== owner || shown !== opening) return;
+            render();
+            afterOpen?.();
+          });
+          return;
+        }
         // Saved boards retain their exact layout, including runs from before the fixed plan.
         const added = planHazards(opening.round, cabinet, opening.placements).addition;
         if (
@@ -5173,10 +5556,13 @@ function main(): void {
       !boardPress?.held &&
       !(practice && playing === 'guide') &&
       !modals.isOpen() &&
-      !announcer.showing()
+      !announcer.showing() &&
+      !show.playing()
     )
       tickMeter(dt * 1000);
-    const scale = guide ? 1 : director.timeScale();
+    show.update(dt);
+    sound.music.tick();
+    const scale = guide ? 1 : director.timeScale() * updateFinale(dt);
     if (steeringLive) {
       force = canSteer() ? steering.update(dt) : 0;
       aim.steer(settings.steering === 'off' ? null : force);
@@ -5207,6 +5593,8 @@ function main(): void {
     // Sparks slow down with the board, but never freeze.
     particles.update(dt * Math.max(0.25, scale));
     spotlight.update(dt);
+    finaleDim.update(dt);
+    winGlow.update(dt);
     if (mode === 'mint') {
       mintClock += dt;
       const now = Date.now();

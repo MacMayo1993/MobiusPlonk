@@ -2,6 +2,7 @@ import { adaptiveQuality, pixelCap, type Quality } from './adaptiveQuality.ts';
 import { coveredFrames } from './coveredFrames.ts';
 import { warmPasses } from './warmPasses.ts';
 import { lightSky } from './sky.ts';
+import { createSkyTwist } from './fx/skyTwist.ts';
 import { createSeamLens } from './fx/seamLens.ts';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -106,6 +107,12 @@ export interface Stage {
   setBoardView(scale: number, panX: number, panY: number): void;
   /** Switch the painted surrealist backdrop & paired directional lighting for the active level. */
   setBackdrop(mode: 'menu' | 'mint' | 'game', round?: number): void;
+  /** Ease the room's light: 1 is the painting's own, lower darkens it, higher brightens it. */
+  setMood(level: number): void;
+  /** Turn the painted sky over to `face`'s side, sweeping from the rail the PLONK reached. */
+  twistSky(face: 0 | 1, from: 'left' | 'right'): void;
+  /** Fade a turned sky back to the painting. */
+  settleSky(): void;
   /** Extra camera magnification on top of the fit (1 = fit; the title screen uses more). */
   setFrameScale(factor: number): void;
   /**
@@ -184,6 +191,7 @@ const FOCUS_IN = 0.8;
 const FOCUS_OUT = 0.65;
 const BASE_PITCH = 0.07;
 const MAX_PIXELS = 4_000_000;
+const ROOM_LIGHT = { environment: 0.92, rim: 1.28, hemi: 0.26 } as const;
 
 export function createStage(container: HTMLElement, options: StageOptions): Stage {
   const coarse = window.matchMedia('(pointer: coarse)').matches;
@@ -224,12 +232,21 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const textureLoader = new THREE.TextureLoader();
   const backdropCache = new Map<string, THREE.Texture>();
   scene.background = activeBackdrop;
+  const twist = createSkyTwist(options.prefs);
+  twist.setPainting(activeBackdrop);
+  scene.add(twist.mesh);
+  const showPainting = (painting: THREE.Texture): void => {
+    activeBackdrop = painting;
+    fitBackdropCover(painting, viewport.x || 1, viewport.y || 1, activeFlip);
+    twist.setPainting(painting);
+    scene.background = twist.active() ? null : painting;
+  };
   const pmrem = new THREE.PMREMGenerator(renderer);
   const studio = createStudioEnvironment();
   const environment = pmrem.fromScene(studio.scene, 0.025).texture;
   studio.dispose();
   scene.environment = environment;
-  scene.environmentIntensity = 0.92;
+  scene.environmentIntensity = ROOM_LIGHT.environment;
   pmrem.dispose();
 
   // Key: a low afternoon sun from the upper left, so pins and chips throw long shadows down and
@@ -246,11 +263,11 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   key.shadow.normalBias = 0.015;
   key.shadow.radius = 2.5;
   // Cool rim from behind-right to outline the anodized band twist and machined hardware.
-  const rim = new THREE.DirectionalLight(0xd9e9fe, 1.28);
+  const rim = new THREE.DirectionalLight(0xd9e9fe, ROOM_LIGHT.rim);
   rim.position.set(6, 2, -3.2);
   // A faint fill: sky blue from above, a little warm earth from below. Low, so contact shadows
   // stay real.
-  const hemi = new THREE.HemisphereLight(0xbcd2ea, 0x3c352c, 0.26);
+  const hemi = new THREE.HemisphereLight(0xbcd2ea, 0x3c352c, ROOM_LIGHT.hemi);
   scene.add(key, key.target, rim, hemi);
   const targetKeyColor = new THREE.Color(0xffe4c0);
   let targetKeyIntensity = 1.9;
@@ -404,6 +421,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const lean = { yaw: 0, pitch: 0, dolly: 1 };
   const leanTarget = { yaw: 0, pitch: 0, dolly: 1 };
   let trauma = 0;
+  let mood = 1;
+  let moodTarget = 1;
   let roll = 0;
   let rollKick = 0;
   let clock = 0;
@@ -412,7 +431,17 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     clock += dt;
     const ease = 1 - Math.exp(-dt * 3.2);
     key.color.lerp(targetKeyColor, ease);
-    key.intensity += (targetKeyIntensity - key.intensity) * ease;
+    if (mood !== moodTarget) {
+      mood += (moodTarget - mood) * (1 - Math.exp(-dt * 6));
+      if (Math.abs(mood - moodTarget) < 0.004) mood = moodTarget;
+      scene.backgroundIntensity = mood;
+      scene.environmentIntensity = ROOM_LIGHT.environment * mood;
+      rim.intensity = ROOM_LIGHT.rim * mood;
+      hemi.intensity = ROOM_LIGHT.hemi * mood;
+    }
+    twist.update(dt, mood);
+    scene.background = twist.active() ? null : activeBackdrop;
+    key.intensity += (targetKeyIntensity * mood - key.intensity) * ease;
     rim.color.lerp(targetRimColor, ease);
     hemi.color.lerp(targetHemiSky, ease);
     hemi.groundColor.lerp(targetHemiGround, ease);
@@ -577,6 +606,12 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
         },
       };
     },
+    setMood(level) {
+      moodTarget = level;
+      frames.wake();
+    },
+    twistSky: twist.turn,
+    settleSky: () => twist.settle(),
     setFrameScale(factor) {
       if (factor === frameScale) return;
       frameScale = factor;
@@ -642,9 +677,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       if (cached) {
         backdropCache.delete(spec.key);
         backdropCache.set(spec.key, cached);
-        activeBackdrop = cached;
-        fitBackdropCover(activeBackdrop, viewport.x || 1, viewport.y || 1, activeFlip);
-        scene.background = activeBackdrop;
+        showPainting(cached);
         return;
       }
       const requestedKey = spec.key;
@@ -668,9 +701,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
             backdropCache.delete(oldest[0]);
             oldest[1].dispose();
           }
-          activeBackdrop = tex;
-          fitBackdropCover(activeBackdrop, viewport.x || 1, viewport.y || 1, activeFlip);
-          scene.background = activeBackdrop;
+          showPainting(tex);
           frames.wake();
         },
         undefined,
@@ -723,6 +754,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       composer.dispose();
       renderTarget.dispose();
       environment.dispose();
+      twist.mesh.geometry.dispose();
+      (twist.mesh.material as THREE.Material).dispose();
       fallbackBackdrop.dispose();
       for (const tex of backdropCache.values()) tex.dispose();
       backdropCache.clear();

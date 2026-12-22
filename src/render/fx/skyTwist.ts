@@ -1,0 +1,146 @@
+import * as THREE from 'three';
+import type { Prefs } from '../prefs.ts';
+
+/**
+ * The painted sky as the band sees it: on a crossing it turns over like a ribbon, one edge
+ * after the other, and shows its mirrored back in the colour of the new face. It draws in place
+ * of the scene background only while it is turned, so the resting board costs nothing extra.
+ */
+export interface SkyTwist {
+  readonly mesh: THREE.Mesh;
+  /** Turn to `face`'s side, sweeping from the rail the PLONK reached. */
+  turn(face: 0 | 1, from: 'left' | 'right'): void;
+  /** Back to the painting; `now` drops it with no fade. */
+  settle(now?: boolean): void;
+  /** Covering the background right now. */
+  active(): boolean;
+  setPainting(texture: THREE.Texture): void;
+  update(dt: number, intensity: number): void;
+}
+
+const TURN_SECONDS = 1.5;
+const FADE_SECONDS = 0.8;
+
+const VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = position.xy * 0.5 + 0.5;
+    gl_Position = vec4(position.xy, 1.0, 1.0);
+  }
+`;
+
+const FRAGMENT = /* glsl */ `
+  uniform sampler2D map;
+  uniform mat3 frame;
+  uniform float turn;
+  uniform float side;
+  uniform float mixBack;
+  uniform float flat2d;
+  uniform float level;
+  uniform vec3 tint;
+  varying vec2 vUv;
+  vec3 paint(float x) {
+    // Reflect at the edges so the turning ribbon always has sky behind it.
+    float u = abs(mod(x + 1.0, 2.0) - 1.0);
+    return texture2D(map, (frame * vec3(u, vUv.y, 1.0)).xy).rgb;
+  }
+  vec3 dye(vec3 c) {
+    float light = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    return mix(c, tint * (light * 1.25 + 0.03), 0.62);
+  }
+  void main() {
+    vec3 front = paint(vUv.x);
+    vec3 colour;
+    if (flat2d > 0.5) {
+      colour = mix(front, dye(paint(1.0 - vUv.x)), mixBack);
+    } else {
+      // The turn runs up the ribbon: the bottom leads and the top follows.
+      float lead = clamp(turn * 1.7 - vUv.y * 0.7, 0.0, 1.0);
+      float angle = 3.14159265 * lead * lead * (3.0 - 2.0 * lead);
+      float c = cos(angle);
+      float wide = max(abs(c), 0.09);
+      float x = 0.5 + (vUv.x - 0.5 + side * sin(angle) * 0.12) / (c < 0.0 ? -wide : wide);
+      colour = paint(x);
+      if (c < 0.0) colour = dye(colour);
+      // Shade the ribbon as it goes edge on, with a glint where it catches the light.
+      colour *= 0.42 + 0.58 * abs(c);
+      colour += tint * 0.35 * pow(1.0 - abs(c), 5.0);
+      colour = mix(front, colour, mixBack);
+    }
+    gl_FragColor = vec4(colour * level, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+const TINTS = [new THREE.Color(0x4aa8ff), new THREE.Color(0xff6a3c)] as const;
+
+export function createSkyTwist(prefs: Prefs): SkyTwist {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3),
+  );
+  const uniforms = {
+    map: { value: null as THREE.Texture | null },
+    frame: { value: new THREE.Matrix3() },
+    turn: { value: 0 },
+    side: { value: 1 },
+    mixBack: { value: 0 },
+    flat2d: { value: 0 },
+    level: { value: 1 },
+    tint: { value: new THREE.Color() },
+  };
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'sky-twist';
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1000;
+  mesh.visible = false;
+  let turned = false;
+  return {
+    mesh,
+    active: () => mesh.visible,
+    setPainting(texture) {
+      uniforms.map.value = texture;
+    },
+    turn(face, from) {
+      if (!uniforms.map.value) return;
+      uniforms.tint.value.copy(TINTS[face]);
+      uniforms.side.value = from === 'left' ? 1 : -1;
+      uniforms.turn.value = 0;
+      // Reduced motion crossfades to the turned sky; nothing sweeps.
+      uniforms.flat2d.value = prefs.reducedMotion ? 1 : 0;
+      uniforms.mixBack.value = prefs.reducedMotion ? 0 : 1;
+      turned = true;
+      mesh.visible = true;
+    },
+    settle(now = false) {
+      turned = false;
+      if (!now) return;
+      uniforms.mixBack.value = 0;
+      mesh.visible = false;
+    },
+    update(dt, intensity) {
+      if (!mesh.visible) return;
+      const map = uniforms.map.value!;
+      map.updateMatrix();
+      uniforms.frame.value.copy(map.matrix);
+      uniforms.level.value = intensity;
+      uniforms.turn.value = Math.min(1, uniforms.turn.value + dt / TURN_SECONDS);
+      const step = dt / FADE_SECONDS;
+      uniforms.mixBack.value = THREE.MathUtils.clamp(
+        uniforms.mixBack.value + (turned ? step : -step),
+        0,
+        1,
+      );
+      if (!turned && uniforms.mixBack.value === 0) mesh.visible = false;
+    },
+  };
+}

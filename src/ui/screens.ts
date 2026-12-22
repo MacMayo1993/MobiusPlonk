@@ -160,6 +160,12 @@ export function settingsBody(
       current.sound,
       (sound) => set({ sound }),
     ),
+    toggle(
+      'Music',
+      'A quiet bed under each drop that builds as you near the goal',
+      current.music,
+      (music) => set({ music }),
+    ),
     volumeRow,
     toggle(
       'Vibration',

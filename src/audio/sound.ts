@@ -1,3 +1,4 @@
+import { createMusic, STEP, type Music, type MusicNote } from './music.ts';
 import { impactAccent, rhythms } from './accents.ts';
 import { materialAttacks, materialOf } from './materials.ts';
 import { buildPegs, type Cabinet, type LedgerEvent } from '../core/index.ts';
@@ -16,6 +17,8 @@ export interface Sound {
   refresh(): void;
   event(event: LedgerEvent, comboDepth?: number): void;
   cue(cue: UiCue): void;
+  /** The bed under a drop. Silent with Sound or Music off. */
+  readonly music: Music;
 }
 
 export type UiCue =
@@ -36,11 +39,14 @@ export type UiCue =
   | 'round'
   | 'crit'
   | 'nega'
-  | 'goal';
+  | 'goal'
+  | 'boss'
+  | 'miss';
 
 /** Read on every sound, so settings apply at once. */
 export interface SoundPrefs {
   readonly sound: boolean;
+  readonly music?: boolean;
   readonly reducedMotion?: boolean;
   /** 0..1 */
   readonly volume: number;
@@ -125,6 +131,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
   let master: GainNode | null = null;
   let room: GainNode | null = null;
   let noiseBuffer: AudioBuffer | null = null;
+  let musicBus: GainNode | null = null;
 
   const voiceEnds: number[] = [];
 
@@ -355,7 +362,51 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
     );
   };
 
+  // Music keeps its own few voices off the contact budget, so a busy board never thins it and it
+  // never swallows a peg hit.
+  const playNote = ({ voice, degree, gain: peak, length }: MusicNote, at: number): void => {
+    const audio = ready();
+    if (!audio || !master) return;
+    if (!musicBus) {
+      musicBus = audio.createGain();
+      musicBus.connect(master);
+    }
+    const duration = length * STEP;
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(peak, at + (voice === 'pad' ? duration * 0.35 : 0.008));
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+    gain.connect(musicBus);
+    if (voice === 'tick') {
+      if (!noiseBuffer) return;
+      const source = audio.createBufferSource();
+      const filter = audio.createBiquadFilter();
+      source.buffer = noiseBuffer;
+      filter.type = 'highpass';
+      filter.frequency.value = 6500;
+      source.connect(filter).connect(gain);
+      source.start(at, Math.random() * 0.5);
+      source.stop(at + duration + 0.02);
+      return;
+    }
+    const osc = audio.createOscillator();
+    osc.type = voice === 'pluck' || voice === 'bass' ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(note(degree), at);
+    if (voice === 'heart') osc.frequency.exponentialRampToValueAtTime(42, at + duration);
+    osc.connect(gain);
+    osc.start(at);
+    osc.stop(at + duration + 0.02);
+  };
+  const music = createMusic(
+    () => (prefs.music === false ? null : (ready()?.currentTime ?? null)),
+    playNote,
+    (level, seconds) => {
+      if (ctx && musicBus) musicBus.gain.setTargetAtTime(level, ctx.currentTime, seconds / 3);
+    },
+  );
+
   return {
+    music,
     unlock() {
       if (!ctx) {
         try {
@@ -819,6 +870,16 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           noise({ filter: 'highpass', frequency: 5200, duration: 0.018, gain: 0.09 });
           tone(note(14), { type: 'sine', duration: 1.1, gain: 0.15, wet: 0.45 });
           tone(note(14) * 2.76, { type: 'sine', duration: 0.5, gain: 0.05, wet: 0.45 });
+          break;
+        case 'boss':
+          // A drum under a low brass fifth.
+          tone(92, { type: 'sine', glideTo: 38, duration: 0.6, gain: 0.34, wet: 0.4 });
+          noise({ filter: 'lowpass', frequency: 420, duration: 0.3, gain: 0.2 });
+          for (const hz of [98, 147])
+            tone(hz, { type: 'sawtooth', at: 0.06, attack: 0.05, duration: 1, gain: 0.05 });
+          break;
+        case 'miss':
+          tone(note(2), { type: 'sine', glideTo: note(0), duration: 0.9, gain: 0.08, wet: 0.5 });
           break;
         case 'win':
           arpeggio([5, 7, 9, 10, 12, 14, 15], 0.1, 0.12, 0.5);
