@@ -12,7 +12,7 @@ Presentation and defaults only. Rules stay at 0.81.0 and the same inputs give th
 - Placement rings grow and brighten with last level's direct hits. The three busiest open sockets get a gold ring. A diamond still marks a replacement.
 - Run over shows the level's best peg, the pegs nothing hit and the hint that used to sit under Run details. **Retry seed** starts again on the same seed.
 - The goal tile keeps to two lines in the workshop and at the end of a run. The live cue says "Crossings". Two callouts on a phone show the newest by name, the older by its mark and count. Landscape keeps the live cue clear of Skip and shrinks hazard counters.
-- **Level goals are unchanged.** The audit suggested that levels 6–10 get easier, from 75 greedy-bot runs. A batch of 240 (seeds 1000, 2000 and 3000, 80 each) cleared levels 5–10 at 77, 86, 88, 82, 79 and 85%, with 20% of runs won, so the dip was sampling noise. The bot does not steer. Recheck the goals once there are scores from players who do.
+- **Level goals are unchanged.** The audit suggested that levels 6–10 get easier, from 75 greedy-bot runs. A batch of 240 (seeds 1000, 2000 and 3000, 80 each) cleared levels 5–10 at 77, 86, 89, 82, 79 and 85%, with 20% of runs won, so the dip was sampling noise. The bot does not steer. Recheck the goals once there are scores from players who do.
 
 ## 2026-12-21 · Linked relics, PLONK evolution, landings and peg replays
 
