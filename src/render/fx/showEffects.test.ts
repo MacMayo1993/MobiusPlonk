@@ -1,0 +1,48 @@
+import * as THREE from 'three';
+import { expect, it } from 'vitest';
+import { createSkyTwist } from './skyTwist.ts';
+import { createWinGlow } from './winGlow.ts';
+
+const enabled = () => ({ flashes: true, reducedMotion: false, popups: true });
+
+it('covers the background only while the sky is turned', () => {
+  const sky = createSkyTwist(enabled());
+  sky.turn(1, 'left');
+  expect(sky.active()).toBe(false);
+  sky.setPainting(new THREE.Texture());
+  sky.turn(1, 'left');
+  sky.update(5, 1);
+  expect(sky.active()).toBe(true);
+  sky.settle();
+  sky.update(0.4, 1);
+  expect(sky.active()).toBe(true);
+  sky.update(0.5, 1);
+  expect(sky.active()).toBe(false);
+});
+
+it('crossfades the sky without a sweep under reduced motion', () => {
+  const sky = createSkyTwist({ ...enabled(), reducedMotion: true });
+  sky.setPainting(new THREE.Texture());
+  sky.turn(0, 'right');
+  const { uniforms } = sky.mesh.material as THREE.ShaderMaterial;
+  expect(uniforms.flat2d!.value).toBe(1);
+  expect(uniforms.mixBack!.value).toBe(0);
+});
+
+it('flares on a win, turns pewter on a miss and then leaves the board', () => {
+  const at = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(2, 0, 0)];
+  const glow = createWinGlow(0.8, 0.6, 7, enabled());
+  const { uniforms } = glow.mesh.material as THREE.ShaderMaterial;
+  glow.show(at);
+  glow.update(1);
+  expect(glow.mesh.count).toBe(2);
+  glow.release(true);
+  expect(uniforms.flare!.value).toBe(1);
+  glow.release(false);
+  expect(uniforms.ink!.value.getHex()).toBe(0xffc94a);
+  glow.update(1);
+  expect(glow.mesh.visible).toBe(false);
+  glow.show(at);
+  glow.release(false);
+  expect(uniforms.ink!.value.getHex()).not.toBe(0xffc94a);
+});

@@ -13,6 +13,8 @@ export interface Settings {
   readonly flashes: boolean;
   readonly popups: boolean;
   readonly sound: boolean;
+  /** The bed that builds under a drop. */
+  readonly music: boolean;
   /** 0..1 */
   readonly volume: number;
   /** Vibrate the phone on peg strikes, crossings and landings (where the browser can). */
@@ -26,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   flashes: true,
   popups: true,
   sound: true,
+  music: true,
   volume: 0.7,
   haptics: true,
 };
@@ -44,6 +47,7 @@ export function loadSettings(): Settings {
     speed: DROP_SPEEDS.includes(loaded.speed) ? loaded.speed : DEFAULT_SETTINGS.speed,
     volume: Math.min(1, Math.max(0, loaded.volume)),
     haptics: loaded.haptics !== false,
+    music: loaded.music !== false,
   };
 }
 

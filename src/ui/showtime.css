@@ -1,0 +1,95 @@
+/* Words struck across the cabinet during a boss entrance or a level clear. */
+.board-stamp {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 12px;
+  pointer-events: none;
+  text-align: center;
+}
+.board-stamp[hidden] {
+  display: none;
+}
+.board-stamp strong {
+  max-width: 100%;
+  padding: 0.16em 0.5em 0.2em;
+  color: #fff3d2;
+  background: #140d0be0;
+  border-block: 2px solid #d9b266;
+  font: 700 clamp(30px, 9vmin, 64px) / 1.05 var(--display);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.board-stamp span {
+  max-width: 32ch;
+  padding: 6px 14px;
+  color: #fff3d2;
+  background: #140d0be0;
+  border-radius: 4px;
+  font: 600 16px/1.3 var(--display);
+}
+.board-stamp span[hidden] {
+  display: none;
+}
+.board-stamp[data-kind='boss'] strong {
+  color: #ffe3d8;
+  background: #4c0f0ff0;
+  border-color: #ec674d;
+}
+@keyframes board-stamp-strike {
+  0% {
+    opacity: 0;
+    transform: scale(1.9) rotate(-5deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.96) rotate(-2deg);
+  }
+  100% {
+    transform: scale(1) rotate(-2deg);
+  }
+}
+@keyframes board-stamp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+:root[data-motion='full'] .board-stamp strong {
+  animation: board-stamp-strike 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+:root[data-motion='full'] .board-stamp span {
+  animation: board-stamp-rise 0.3s 0.28s ease-out both;
+}
+
+/* The light between the PLONK and the thumb steering it. */
+.steer-ribbon {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.steer-ribbon path {
+  fill: none;
+  stroke: #e6fbff;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.steer-ribbon .glow {
+  stroke: #4fc8e8;
+  stroke-opacity: 0.38;
+  stroke-width: 12;
+}
+.steer-ribbon circle {
+  fill: #4fc8e833;
+  stroke: #c5f4ff;
+  stroke-width: 2;
+}

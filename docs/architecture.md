@@ -454,6 +454,11 @@ screens the workshop sits beside the board instead of below it.
 
 ### 5.3 `audio/` (exists)
 
+`music.ts` schedules the bed under a drop a quarter second ahead, from the frame loop, so a pause
+lets it run out. `sound.ts` voices its notes on a separate bus. Staged moments (`app/showtime.ts`) and
+the last PLONK's finale (`app/finale.ts`) read the live tally and only change playback speed, light and
+camera.
+
 `sound.ts` synthesises everything with oscillators and filtered noise, driven by ledger events
 as they play: pentatonic plucks pitched by peg and panned to it, a two-note seam phrase that
 travels from the exit rail to the entry rail, a bin clack, coins for cash, a struck-bar ring for

@@ -156,16 +156,20 @@ export function relicChips(relics: readonly RelicId[]): RelicChip[] {
   return relics.map((id) => ({ id, name: RELICS[id].name, summary: RELICS[id].summary }));
 }
 
-export function activeCatcherRule(run: RunState) {
+export function catcherRuleId(run: RunState) {
   if (run.workshop) return null;
   const boss = roundInfo(run.round, run.seed).boss;
   if (!boss) return null;
   const count = cabinetById(run.cabinetId)!.rows.reduce((n, row) => n + row.count, 0);
-  const rule = catcherRule(
+  return catcherRule(
     boss,
     run.placements.length === count,
     run.hazards.map((h) => h.hazard),
   );
+}
+
+export function activeCatcherRule(run: RunState) {
+  const rule = catcherRuleId(run);
   return rule && CATCHER_RULES[rule];
 }
 
