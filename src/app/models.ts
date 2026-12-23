@@ -207,7 +207,7 @@ type BinLanding = Extract<DropResult['ledger'][number], { kind: 'bin' }>;
  * the board can move (Carousel, a swapped row), so the payment is the reliable record. A dark
  * PLONK's catcher reads as it paid: "×0.5", "−40".
  */
-function catcherLabel(landing: BinLanding): string | null {
+export function catcherLabel(landing: BinLanding): string | null {
   if (landing.cash > 0) return money(landing.cash);
   const op = landing.binOps > 0 ? landing.ops[0] : undefined;
   if (op?.kind === 'mulMult')

@@ -1,5 +1,25 @@
 # Design log
 
+## 2026-12-23 · A clip to share
+
+A big drop was over once the recap closed, and there was no way to show it to anyone. The recap now
+offers **Share clip** beside the replay when the drop set a record, cleared the level or paid a whole
+round's goal. The replay page offers it for any PLONK that scored.
+
+- The clip is a portrait video (720 × 1280) of that one PLONK, about nine seconds long. The best hit
+  plays at the replay's own speed; the rest runs faster to fit. The score counts up above the board
+  and turns gold on landing. The number is the PLONK's own score, as in its replay, not the drop's.
+- It records in real time, so the player watches it being made. It then offers the phone's share
+  sheet, or **Save video** where there is none. Nothing leaves the device before that.
+- The clip carries the hits' own sounds, unless Sound is off. Its level does not follow the volume
+  slider, which is set for the player's room.
+- MP4 is asked for first, then WebM. A browser that can record neither shows no button.
+- Reduced motion keeps the whole board in view with a still camera, and the video does not start by
+  itself.
+- Hiding the page stops the drawing, so the clip is dropped and the page offers **Try again**.
+
+Scoring, seeds and saves are unchanged.
+
 ## 2026-12-23 · Combo paths in the Workshop
 
 Presentation only. Rules stay at 0.81.0 and the six peg combinations are unchanged.
