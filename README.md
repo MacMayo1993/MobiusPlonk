@@ -28,7 +28,7 @@ Current rules **0.80.0** · December 16, 2026
 - **[Four counter pegs and Turnabout](#countering-hazards)** reward you for playing into the house’s hazards. Compare shows which sockets protect each hazard.
 - **The drop bar** has a rolling chip with a short trail that shows which way it’s moving. The guide connects the chip to its launch lane, even when you zoom in. The PLONK rack sits beside the zoom controls so loading a chip keeps the bar centered.
 - **Overkill** adds up to three bonus Seals, a free upgrade, a Rare or better Peg Pack and a Savant choice when you exceed the Closing target. [See the thresholds](#overkill).
-- **[Six peg combinations](docs/card-index.md#neighboring-pegs)** activate when their parts sit next to each other. A diamond marks the link. Move either part to change the pairing.
+- **[Six peg combinations](docs/card-index.md#neighboring-pegs)** activate when their parts sit next to each other. While you place or drag a part, lit paths show every socket that completes one. A diamond marks the link. Move either part to change the pairing.
 - **Compare** on a peg card tests two positions against your current layout. **Peg stats** shows quiet sockets and each installed part’s direct share of the previous level.
 
 - **Carry three [special PLONKs](docs/card-index.md#special-plonks).** Tap **Rack** next to zoom or in **See board**. Pick one for your next drop, or press **Standard** to hold your specials. A critical launch spends one copy on the lead chip. A dark launch keeps it ready. Upgrade a design once and every copy in this Contract gets the same rank.

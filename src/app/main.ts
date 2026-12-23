@@ -1,7 +1,7 @@
 import { createLandingSeal, LANDING_MILESTONE } from '../render/fx/landingSeal.ts';
 import { pegMoments } from './pegMoments.ts';
 import { showPrizes, showPegStats, comparePegs } from '../ui/workshopIntel.ts';
-import { fittedLinks, forecastGuards } from './pegTrials.ts';
+import { forecastGuards } from './pegTrials.ts';
 import {
   exampleLine,
   motifFitting,
@@ -35,6 +35,7 @@ import { mountBoardStamp } from '../ui/boardStamp.ts';
 import { mountSteerRibbon } from '../ui/steerRibbon.ts';
 import { dropHeat } from '../audio/music.ts';
 import { createWinGlow } from '../render/fx/winGlow.ts';
+import { createComboPaths, type PathMark } from '../render/fx/comboPaths.ts';
 import { createFinaleClock, winningCatchers } from './finale.ts';
 import { createShowtime, type Cue as ShowCue } from './showtime.ts';
 import { mountHeatmap } from '../ui/heatmap.ts';
@@ -310,6 +311,14 @@ import { pegGuide } from './pegGuide.ts';
 import { cardDiagram, diagramFor } from '../ui/cardDiagram.ts';
 import { cardControls } from '../ui/cardControls.ts';
 import { placementNote } from './placementNote.ts';
+import {
+  comboHint,
+  comboPath,
+  createComboLog,
+  openCombos,
+  readyCombos,
+  type ComboPath,
+} from './pegCombos.ts';
 
 /**
  * Wiring: settings → presentation preferences, the controllers → Mint and run state, playback
@@ -829,6 +838,12 @@ function main(): void {
     cabinet.bins.length,
     prefs,
   );
+  const comboPaths = createComboPaths(
+    pegs.map((peg) => view.pegPosition(peg.id)),
+    frame.len(cabinet.pegRadius),
+    prefs,
+  );
+  const comboLog = createComboLog();
   function clearLanded() {
     playback.clearResting();
     histories.clear();
@@ -850,6 +865,7 @@ function main(): void {
     spotlight.mesh,
     finaleDim.mesh,
     winGlow.mesh,
+    comboPaths.mesh,
   );
   const screen = mountScreenFlash(document.body, prefs);
   const director = createDirector({
@@ -1039,6 +1055,24 @@ function main(): void {
     const rank = now.placed.find((p) => p.pegId === sockets[0] && p.part === part)?.rank;
     return placementPreview(cabinet, now.placements, sockets, part, now.facing, rank);
   };
+  /** Placement paths on the board: a combination waiting for the part in hand. */
+  let combosReady: PathMark[] = [];
+  /** The Collector and a pawned peg can break a pair, so a Contract judges the whole run. */
+  const comboRun = () => (mode === 'game' ? (shown ?? undefined) : undefined);
+  const readyMarks = (paths: readonly ComboPath[]): PathMark[] =>
+    paths.map((p) => ({
+      from: p.partner,
+      to: p.socket,
+      colour: PAIR_RULES[p.effect].color,
+      style: 'ready',
+    }));
+  const openMarks = (paths: readonly ComboPath[]): PathMark[] =>
+    paths.map((p) => ({
+      from: p.socket,
+      to: p.partner,
+      colour: PAIR_RULES[p.effect].color,
+      style: 'open',
+    }));
   const pegTargets = (pegId: number, part: PartId | undefined): number[] =>
     part ? previewOf([pegId], part).links.map((link) => link.pegId) : [];
   function clearInspect(): void {
@@ -1693,6 +1727,10 @@ function main(): void {
             ? withHeat(socketMarks(cabinet, item.part, placements), contributions?.pegHits)
             : candidatesOf(item).map((pegId) => ({ pegId, occupied: stamps.has(pegId) })),
       );
+      combosReady = item?.part
+        ? readyMarks(readyCombos(cabinet, placements, item.part, comboRun()))
+        : [];
+      if (item || !showcase) comboPaths.mark(combosReady);
       if (!item) {
         selectedSocket = null;
         orientation = undefined;
@@ -3006,20 +3044,14 @@ function main(): void {
                 ]),
               )
             : previewOf(sockets, item.part);
-        const links = fittedLinks(
-          cabinet,
-          boardNow().placements,
-          sockets,
-          item.part,
-          mode === 'game' ? (shown ?? undefined) : undefined,
-        );
-        const combo = links[0];
+        const layout = boardNow().placements;
+        const combo = comboPath(cabinet, layout, sockets, item.part, comboRun());
+        const open = openCombos(cabinet, layout, sockets, item.part, comboRun());
+        comboPaths.mark([...combosReady, ...openMarks(open)]);
         const colour = combo ? PAIR_RULES[combo.effect].color : PART_COLORS[item.part];
         view.setInspect(
           selectedSocket,
-          combo
-            ? [combo.a, combo.b].filter((id) => !sockets.includes(id))
-            : preview.links.map((link) => link.pegId),
+          combo ? [combo.partner] : preview.links.map((link) => link.pegId),
           colour,
         );
         view.setFieldPreview(
@@ -3055,7 +3087,8 @@ function main(): void {
           mode === 'game' ? (plan?.hazards ?? shown?.hazards) : undefined,
           plan?.guards,
         );
-        if (combo) note = PAIR_RULES[combo.effect].name + ' · ' + note;
+        const lead = combo ? PAIR_RULES[combo.effect].name : comboHint(item.part, open);
+        if (lead) note = note ? lead + ' · ' + note : lead;
       } else {
         view.setInspect(null);
         view.setFieldPreview(null);
@@ -3076,6 +3109,7 @@ function main(): void {
       view.setHover([], null);
       view.setInspect(null);
       view.setFieldPreview(null);
+      if (item?.part) comboPaths.mark(combosReady);
       status = '';
     }
     render();
@@ -3092,6 +3126,26 @@ function main(): void {
       shopPage.animate([{ opacity: 0.08 }, { opacity: 0.18, offset: 0.55 }, { opacity: 1 }], {
         duration: 385,
       });
+  }
+  /** Both pegs of a finished combination light, spark and ring together. */
+  function strikeCombo({ effect, socket, partner }: ComboPath): void {
+    const colour = PAIR_RULES[effect].color;
+    board.style.setProperty('--combo', css(colour));
+    for (const id of [socket, partner]) {
+      view.flashPeg(id, 2.4, colour);
+      if (!prefs.reducedMotion)
+        particles.burst({
+          at: view.pegPosition(id).clone().setZ(0.25),
+          colour,
+          count: 30,
+          speed: 2,
+          life: 0.7,
+          size: 0.05,
+          brightness: 3,
+        });
+    }
+    sound.cue('combo');
+    haptics.goal();
   }
   /** Fitting a motif never issues another purchase, even on Replonk. */
   function showFitting(stamp: StampId, sockets: readonly number[], before: RunState) {
@@ -3183,18 +3237,13 @@ function main(): void {
         (p) => !sockets.includes(p.pegId),
       ),
     );
-    const links = fittedLinks(
-      cabinet,
-      before,
-      sockets,
-      part,
-      mode === 'game' ? (shown ?? undefined) : undefined,
-    );
-    const combo = links[0];
+    const combo = comboPath(cabinet, before, sockets, part, comboRun());
+    const open = openCombos(cabinet, before, sockets, part, comboRun());
+    const found = combo && comboLog.find(combo.effect);
     const preview = previewOf(sockets, part);
-    const targets = combo
-      ? [combo.a, combo.b].filter((id) => !sockets.includes(id))
-      : preview.links.map((link) => link.pegId);
+    const paths = combo
+      ? [{ from: combo.socket, to: combo.partner }]
+      : preview.links.map((link) => ({ from: lead, to: link.pegId }));
     const colour = combo ? PAIR_RULES[combo.effect].color : PART_COLORS[part];
     // The pool holds the part and its neighbours (both ends of a pair); the sight-lines to
     // the pegs it works with lead out of it. Zoom only as far as keeps the pool in view.
@@ -3215,6 +3264,8 @@ function main(): void {
       ...(fitting && { fit: fitting.fit }),
       open() {
         clip.reset();
+        comboPaths.clear();
+        boardStamp.hide();
         view.setInspect(null);
         view.setFieldPreview(null);
         fitting?.open();
@@ -3230,13 +3281,43 @@ function main(): void {
           rarity,
           colour: css(PART_COLORS[part]),
           summary: PARTS[part].summary,
+          ...(combo
+            ? {
+                comboLine: `${PAIR_RULES[combo.effect].name} · ${PAIR_RULES[combo.effect].detail}`,
+                comboColour: css(colour),
+              }
+            : open.length
+              ? {
+                  comboLine: comboHint(part, open) + '.',
+                  comboColour: css(PAIR_RULES[open[0]!.effect].color),
+                }
+              : {}),
           ...(stamp && { stampLine: `${STAMPS[stamp].name} motif: ${STAMPS[stamp].summary}` }),
         });
       },
       feature() {
-        view.setInspect(lead, targets, colour);
+        view.setInspect(lead, [], colour);
+        // A field's wash would hide the path, so a combination shows only its own light.
+        if (paths.length)
+          comboPaths.join(
+            paths.map((path) => ({ ...path, colour })),
+            ({ to }) => {
+              if (combo) {
+                strikeCombo(combo);
+                boardStamp.show(
+                  'combo',
+                  PAIR_RULES[combo.effect].name,
+                  found?.fresh ? `New combo · ${found.count} of ${found.total} found` : 'Combo',
+                );
+              } else if (boardNow().placements.has(to)) {
+                view.flashPeg(to, 1.4, colour);
+                sound.cue('detent');
+              }
+            },
+          );
+        else comboPaths.mark(openMarks(open));
         view.setFieldPreview(
-          preview.field
+          preview.field && !combo
             ? {
                 pegId: lead,
                 colour,
@@ -3256,6 +3337,8 @@ function main(): void {
       close(now) {
         clip.reset();
         if (showcase === timeline) showcase = null;
+        comboPaths.clear();
+        boardStamp.hide();
         view.setInspect(null);
         view.setFieldPreview(null);
         fitting?.finish();
@@ -3637,9 +3720,19 @@ function main(): void {
     sound.unlock();
     moving = { edit, targets, over: null, home: mode === 'mint' };
     view.setSockets([...targets].map((pegId) => ({ pegId, occupied: false })));
+    combosReady = readyMarks(
+      readyCombos(cabinet, boardWithout(edit), edit.part, comboRun(), targets),
+    );
+    comboPaths.mark(combosReady);
     view.setInspect(edit.pegId, [], PART_COLORS[edit.part]);
     sound.cue('click');
     return true;
+  }
+  /** The board while a peg is in hand: its own sockets are free. */
+  function boardWithout(edit: PegEdit) {
+    const rest = new Map(boardNow().placements);
+    for (const id of socketsFor(cabinet, edit.part, edit.pegId) ?? [edit.pegId]) rest.delete(id);
+    return rest;
   }
   function previewPegMove(e: PointerEvent) {
     if (!moving || !canEditBoard()) return null;
@@ -3664,13 +3757,28 @@ function main(): void {
     if (!moving) return;
     const { home } = moving;
     moving = null;
+    comboPaths.clear();
     view.setSockets(null);
     view.setHover([], null);
     view.setInspect(null);
     if (to === null || !canEditBoard() || home !== (mode === 'mint')) return;
+    const sockets = socketsFor(cabinet, edit.part, to) ?? [to];
+    const combo = comboPath(cabinet, boardWithout(edit), sockets, edit.part, comboRun());
     const cmd = { ...edit, to };
     const ok = home ? mintCommand(cmd, null) : command(cmd, null);
-    if (ok) seatPegs(socketsFor(cabinet, edit.part, to) ?? [to]);
+    if (!ok) return;
+    seatPegs(sockets);
+    if (!combo) return;
+    const { fresh, count, total } = comboLog.find(combo.effect);
+    const { name, color } = PAIR_RULES[combo.effect];
+    comboPaths.join(
+      [{ from: combo.socket, to: combo.partner, colour: color }],
+      () => {
+        strikeCombo(combo);
+        announcer.toast(fresh ? `New combo · ${name} · ${count} of ${total} found` : name);
+      },
+      1.6,
+    );
   }
   const pegAt = (event: PointerEvent): number | null => {
     const item = placingItem();
@@ -5595,6 +5703,7 @@ function main(): void {
     spotlight.update(dt);
     finaleDim.update(dt);
     winGlow.update(dt);
+    comboPaths.update(dt);
     if (mode === 'mint') {
       mintClock += dt;
       const now = Date.now();

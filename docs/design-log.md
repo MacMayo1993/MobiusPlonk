@@ -1,5 +1,15 @@
 # Design log
 
+## 2026-12-23 · Combo paths in the Workshop
+
+Presentation only. Rules stay at 0.81.0 and the six peg combinations are unchanged.
+
+- **While placing.** Lit paths run from a peg on the board to every socket that would complete a combination with the part in hand. Dragging an installed peg shows the same paths. With no partner on the board, choosing a socket draws dashed paths to the empty sockets where its partner would fit, and the note names the part to look for.
+- **On connecting.** Light runs from the new peg to its partner. Both pegs spark and the combination's name is struck across the board. The placard explains its effect. Parts that pulse or copy without a combination send the same light to the pegs they reach.
+- **Discovery.** The first time a device completes each combination it reads "New combo · 2 of 6 found". The count is a record on this device and pays nothing.
+- The paths come from the simulation's own pairing, including a peg the Collector has taken or the Pawn Shop holds. Rings with four gaps mark these sockets, so they do not rely on colour.
+- Reduced motion shows the finished paths at once, without flow or sparks.
+
 ## 2026-12-22 · Big moments: finale, clear show, boss entrance, sky turn and music
 
 Presentation only. Rules stay at 0.81.0 and the same inputs give the same drop.
