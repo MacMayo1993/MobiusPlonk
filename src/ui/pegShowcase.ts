@@ -18,6 +18,10 @@ export interface PegShowcaseModel {
   readonly summary: string;
   /** A motif struck on the new part. */
   readonly stampLine?: string;
+  /** The combination it completes, or what a lone half still needs. */
+  readonly comboLine?: string;
+  /** The combination's colour, as CSS. */
+  readonly comboColour?: string;
   /** What the example sets up beyond a plain drop ('Two PLONKS in flight'). */
   readonly note?: string;
 }
@@ -50,12 +54,13 @@ export function mountPegShowcase(onNext: () => void, onReplonk: () => void): Peg
 
   const summary = el('p', 'peg-showcase-summary');
   const stampLine = el('p', 'peg-showcase-stamp');
+  const comboLine = el('p', 'peg-showcase-combo');
   const note = el('p', 'peg-showcase-note');
   const exampleLine = el('p', 'peg-showcase-example');
   const label = el('div', 'peg-showcase-label');
   label.setAttribute('role', 'status');
   label.setAttribute('aria-live', 'polite');
-  label.append(head, summary, stampLine, note, exampleLine);
+  label.append(head, summary, comboLine, stampLine, note, exampleLine);
   const actions = el('div', 'peg-showcase-actions');
   const replay = button('Replonk', 'btn peg-showcase-replay', onReplonk);
   const next = button('Next', 'btn btn-primary peg-showcase-next', onNext);
@@ -88,6 +93,9 @@ export function mountPegShowcase(onNext: () => void, onReplonk: () => void): Peg
       summary.textContent = model.summary;
       stampLine.textContent = model.stampLine ?? '';
       stampLine.hidden = !model.stampLine;
+      comboLine.textContent = model.comboLine ?? '';
+      comboLine.hidden = !model.comboLine;
+      comboLine.style.setProperty('--combo', model.comboColour ?? 'var(--metal)');
       note.textContent = model.note ? 'Example · ' + model.note : '';
       note.hidden = !model.note;
       exampleLine.textContent = '';

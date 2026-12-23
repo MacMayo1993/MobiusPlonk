@@ -41,6 +41,14 @@
   background: #4c0f0ff0;
   border-color: #ec674d;
 }
+/* A combination strikes above the pegs it joins, and stays clear of the placard. */
+.board-stamp[data-kind='combo'] {
+  justify-content: flex-start;
+  padding-top: 22%;
+}
+.board-stamp[data-kind='combo'] strong {
+  border-color: var(--combo, #d9b266);
+}
 @keyframes board-stamp-strike {
   0% {
     opacity: 0;

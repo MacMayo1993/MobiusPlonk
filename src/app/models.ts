@@ -823,7 +823,7 @@ export function workshopModel(
           ? 'Tap an outer peg: the pair takes both ends of that row.'
           : part === 'wormholePair'
             ? 'Tap a peg to link it to its mirror.'
-            : 'Tap a peg. Bright rings were busiest last level. A diamond replaces a part.';
+            : 'Tap a peg. Bright rings were busiest last level. Colored paths complete a combo. A diamond replaces a part.';
     const stampHint = stamp
       ? ` Also gives the ${isPairedPart(part) ? 'pegs' : 'peg'} the ${STAMPS[stamp].name} motif.`
       : '';

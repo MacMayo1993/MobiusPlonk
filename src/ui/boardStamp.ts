@@ -1,6 +1,6 @@
 import { el } from './dom.ts';
 
-/** Big words struck across the cabinet: a boss's name, or a cleared level. */
+/** Big words struck across the cabinet: a boss's name, a cleared level or a peg combination. */
 export function mountBoardStamp(parent: HTMLElement) {
   const root = el('div', 'board-stamp');
   const title = el('strong');
@@ -10,7 +10,7 @@ export function mountBoardStamp(parent: HTMLElement) {
   root.hidden = true;
   parent.append(root);
   return {
-    show(kind: 'boss' | 'clear', name: string, detail = ''): void {
+    show(kind: 'boss' | 'clear' | 'combo', name: string, detail = ''): void {
       root.dataset.kind = kind;
       title.textContent = name;
       note.textContent = detail;

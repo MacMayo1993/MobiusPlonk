@@ -102,6 +102,7 @@
 }
 .peg-showcase-summary,
 .peg-showcase-stamp,
+.peg-showcase-combo,
 .peg-showcase-note,
 .peg-showcase-example {
   margin: 0;
@@ -113,6 +114,12 @@
 }
 .peg-showcase-stamp {
   color: #e6d7ff;
+}
+/* The combination this peg completes, or the partner it still wants. */
+.peg-showcase-combo {
+  padding-left: 9px;
+  border-left: 3px solid var(--combo);
+  color: #fff3d2;
 }
 /* What the example sets up beyond a plain drop: a museum label's small print. */
 .peg-showcase-note {

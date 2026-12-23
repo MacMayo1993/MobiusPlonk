@@ -31,6 +31,7 @@ export type UiCue =
   | 'flip'
   | 'buy'
   | 'place'
+  | 'combo'
   | 'deny'
   | 'punch'
   | 'clear'
@@ -854,6 +855,16 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           noise({ filter: 'lowpass', frequency: 700, duration: 0.1, gain: 0.15, wet: 0.1 });
           tone(note(9), { type: 'triangle', at: 0.04, duration: 0.3, gain: 0.12, wet: 0.25 });
           tone(note(11), { type: 'triangle', at: 0.1, duration: 0.35, gain: 0.1, wet: 0.25 });
+          break;
+        case 'combo':
+          // Two notes meet, then ring together an octave up.
+          for (const [degree, at] of [
+            [5, 0],
+            [8, 0.09],
+            [10, 0.2],
+            [13, 0.2],
+          ] as const)
+            tone(note(degree), { type: 'triangle', at, duration: 0.7, gain: 0.1, wet: 0.45 });
           break;
         case 'deny':
           tone(140, { type: 'sawtooth', duration: 0.18, gain: 0.05, wet: 0 });
