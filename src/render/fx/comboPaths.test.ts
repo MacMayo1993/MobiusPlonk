@@ -52,6 +52,28 @@ it('fades a timed path, and drops arrivals when cleared early', () => {
   expect(arrive).not.toHaveBeenCalled();
 });
 
+it('follows a reduced-motion change while paths are already up', () => {
+  const live = prefs();
+  const paths = createComboPaths(at, 0.2, live);
+  const { still } = (paths.mesh.material as THREE.ShaderMaterial).uniforms;
+  paths.mark([{ from: 0, to: 1, colour: 1, style: 'ready' }]);
+  paths.update(0.016);
+  expect(still!.value).toBe(0);
+  live.reducedMotion = true;
+  paths.update(0.016);
+  expect(still!.value).toBe(1);
+  live.reducedMotion = false;
+  const arrive = vi.fn();
+  paths.join([{ from: 0, to: 1, colour: 1 }], arrive);
+  paths.update(0.016);
+  expect(still!.value).toBe(0);
+  expect(arrive).not.toHaveBeenCalled();
+  live.reducedMotion = true;
+  paths.update(0.016);
+  expect(still!.value).toBe(1);
+  expect(arrive).toHaveBeenCalledOnce();
+});
+
 it('arrives at once and holds still under reduced motion', () => {
   const paths = createComboPaths(at, 0.2, prefs(true));
   const arrive = vi.fn();

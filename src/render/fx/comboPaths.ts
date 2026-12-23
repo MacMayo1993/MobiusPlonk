@@ -161,7 +161,6 @@ export function createComboPaths(
     mesh.count = 0;
     uniforms.clock.value = 0;
     uniforms.amount.value = 1;
-    uniforms.still.value = prefs.reducedMotion ? 1 : 0;
   }
   return {
     mesh,
@@ -180,7 +179,7 @@ export function createComboPaths(
       paths.forEach((path, i) => {
         const start = i * PATH_GAP;
         beam(path.from, path.to, path.colour, STYLE.join, start);
-        waiting.push({ path, at: prefs.reducedMotion ? 0 : start + PATH_RUN });
+        waiting.push({ path, at: start + PATH_RUN });
       });
       upload();
     },
@@ -190,8 +189,11 @@ export function createComboPaths(
     },
     update(dt) {
       if (!mesh.visible) return;
+      // Read every frame: Settings can change while a path is up, and a showcase holds its paths.
+      const still = prefs.reducedMotion;
+      uniforms.still.value = still ? 1 : 0;
       const now = (uniforms.clock.value += dt);
-      while (waiting[0] && now >= waiting[0].at) arrive(waiting.shift()!.path);
+      while (waiting[0] && (still || now >= waiting[0].at)) arrive(waiting.shift()!.path);
       if (now > until) {
         uniforms.amount.value = 1 - (now - until) / FADE;
         if (uniforms.amount.value <= 0) this.clear();
