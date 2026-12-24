@@ -559,6 +559,7 @@ function main(): void {
         );
         // On a continuing recap, a replay hit can still configure the next drop.
         if (
+          !run.daily &&
           playing === 'none' &&
           (!busy || sourceEvent !== undefined) &&
           (run.phase === 'aiming' || run.phase === 'workshop')
@@ -611,6 +612,7 @@ function main(): void {
       const frameOf = shown?.relics.indexOf(id) ?? -1;
       if (
         mode === 'game' &&
+        !shown?.daily &&
         playing === 'none' &&
         !busy &&
         frameOf >= 0 &&
@@ -1832,6 +1834,7 @@ function main(): void {
     // Both live drops and previews lock the gallery.
     vitrine.setArrangeable(
       mode === 'game' &&
+        !shown?.daily &&
         !showcase &&
         !shoppeWaiting &&
         playing === 'none' &&
@@ -2112,6 +2115,8 @@ function main(): void {
   /** Run a command, show the result and play a cue. False if it was refused. */
   function command(cmd: Command, cue: 'click' | 'buy' | 'place' | null): boolean {
     if (mode !== 'game' || playing === 'run' || showcase) return false;
+    // Commands act on the saved run. The daily board is the same for everyone and takes none.
+    if (shown?.daily) return false;
     sound.unlock();
     const had = shown?.relics ?? [];
     const result = controller.dispatch(cmd);
@@ -3812,6 +3817,7 @@ function main(): void {
       !placingItem() &&
       (mode === 'mint' ||
         (mode === 'game' &&
+          !shown?.daily &&
           playing === 'none' &&
           (shown?.phase === 'aiming' || (shown?.phase === 'workshop' && seeingBoard))))
     );
@@ -5177,7 +5183,7 @@ function main(): void {
           openPeg(id);
         }),
       );
-    body.append(actions);
+    if (!run?.daily) body.append(actions);
   }
 
   function openRunCardUpgrades(): void {

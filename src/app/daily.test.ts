@@ -66,6 +66,30 @@ describe('one daily try', () => {
     expect(daily.beginTilt(400)).toMatch(/another tab/);
   });
 
+  it('keeps a refused save and stores it once the browser allows', () => {
+    const daily = createDaily();
+    daily.start(board);
+    const set = window.localStorage.setItem;
+    const fail = () => {
+      throw new Error('full');
+    };
+    window.localStorage.setItem = fail;
+    finish(daily);
+    expect(daily.retrySave()).toBe(false);
+    window.localStorage.setItem = set;
+    expect(daily.retrySave()).toBe(true);
+    expect(createDaily().resume(day)!.dropsLeft).toBe(2);
+
+    finish(daily);
+    window.localStorage.setItem = fail;
+    finish(daily);
+    // The finished result is known here, and reaches the save later.
+    expect(daily.result(day)!.drops).toHaveLength(3);
+    window.localStorage.setItem = set;
+    expect(daily.retrySave()).toBe(true);
+    expect(createDaily().result(day)).toEqual(daily.result(day));
+  });
+
   it('reads damaged saves as empty', () => {
     store.set('mobius-plonk/daily/v1', '{"results":[{"day":1}],"board":7}');
     expect(createDaily().results()).toEqual([]);

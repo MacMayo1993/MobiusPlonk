@@ -6,7 +6,8 @@ A reason to come back tomorrow: one board a day, the same for everyone.
 
 - **The board.** The day number alone decides it: the starter cabinet, a working peg combination with
   seven more pegs, a Savant and two cards, and the rule and hazards of a level with no boss or house
-  visitor. Nothing a player owns reaches it. The day follows the player's own calendar.
+  visitor. Nothing a player owns reaches it, and its
+  pegs and cards cannot be moved. The day follows the player's own calendar.
 - **One try.** Three drops, and every drop counts, past the goal or not. The try is saved from the
   moment it starts and each drop from the moment it leaves, so a reload settles it instead of taking it
   back. A try left overnight closes with what it scored.

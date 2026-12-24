@@ -100,20 +100,28 @@ export function createDaily(): Daily {
   let drops: readonly number[] = [];
   let pending: TiltJournal | null = null;
   let dirty = false;
+  /** The latest save, while the browser has refused to store it. */
+  let unsaved: string | null = null;
 
   const refresh = (): void => {
     const latest = readText(KEY);
     if (latest === text) return;
+    unsaved = null;
     text = latest;
     save = decode(text);
+  };
+  const flush = (): boolean => {
+    if (unsaved === null) return true;
+    if (!writeText(KEY, unsaved)) return false;
+    text = unsaved;
+    unsaved = null;
+    return true;
   };
   const write = (next: DailySave): boolean => {
     save = next;
     dirty = false;
-    const encoded = JSON.stringify(next);
-    if (!writeText(KEY, encoded)) return false;
-    text = encoded;
-    return true;
+    unsaved = JSON.stringify(next);
+    return flush();
   };
   const persist = (): boolean =>
     write({
@@ -215,7 +223,11 @@ export function createDaily(): Daily {
         },
       };
     },
-    retrySave: () => !dirty || (readText(KEY) === text && persist()),
+    retrySave() {
+      if (!dirty && unsaved === null) return true;
+      // Never displace what another tab has saved since.
+      return readText(KEY) === text && (dirty ? persist() : flush());
+    },
     result: (day) => save.results.find((r) => r.day === day) ?? null,
     results: () => save.results,
   };
