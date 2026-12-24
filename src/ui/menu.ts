@@ -4,13 +4,33 @@ import { fullscreenOnPlay } from './mobileFullscreen.ts';
 export interface MenuHandlers {
   /** The word is still on screen, so its letters can be broken up from here. */
   onEnter(letters: readonly HTMLElement[]): void;
-  /** Open the picker (new game, Mint, Shoppe) instead of the saved run. */
-  onChoose(): void;
+  /** Start over while a saved run stands. */
+  onNewGame(): void;
+  /** A place was picked by name instead of by swiping. */
+  onPlace(place: TitlePlace): void;
+}
+
+export type TitlePlace = 'plonk' | 'mint' | 'shoppe';
+/** Left to right round the title. It is a loop: the last leads back to the first. */
+export const TITLE_PLACES: readonly TitlePlace[] = ['plonk', 'mint', 'shoppe'];
+const PLACE_NAMES = { plonk: 'PLÖNK', mint: 'Mint', shoppe: 'Shöppe' } as const;
+
+export interface TitleView {
+  readonly place: TitlePlace;
+  /** The run the title resumes, or null when there is none. */
+  readonly saved: string | null;
+  /** What is waiting in the other places. */
+  readonly news: { readonly mint: string; readonly shoppe: string };
+  /** A place with something to collect or open. */
+  readonly ready: { readonly mint: boolean; readonly shoppe: boolean };
+  /** A new player sees only PLÖNK. */
+  readonly open: boolean;
 }
 
 export interface Menu {
-  /** `saved` names the run the title resumes, or null when there is none. */
-  show(saved?: string | null): void;
+  show(view: TitleView): void;
+  /** Follow the board as it turns: radians, 0 facing front. */
+  setTurn(angle: number): void;
   hide(): void;
   isShown(): boolean;
   enter(): void;
@@ -280,28 +300,11 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   const element = el('div', 'menu');
   element.hidden = true;
   const lockup = el('div', 'menu-lockup');
-  let collapsing = false;
   function start(): void {
-    if (element.hidden || collapsing) return;
+    if (element.hidden) return;
     fullscreenOnPlay();
-    handlers.onEnter(letters);
+    handlers.onEnter(sign.hidden ? letters : [...sign.querySelectorAll<HTMLElement>('span')]);
   }
-  function leave(then: () => void): void {
-    if (element.hidden || collapsing) return;
-    fullscreenOnPlay();
-    if (reducedMotion()) {
-      then();
-      return;
-    }
-    collapsing = true;
-    lockup.classList.add('is-collapsing');
-    window.setTimeout(() => {
-      collapsing = false;
-      lockup.classList.remove('is-collapsing');
-      if (!element.hidden) then();
-    }, 280);
-  }
-
   const enter = button('', 'menu-enter', start);
   enter.setAttribute('aria-label', 'Play PLÖNK');
   const { logo, letters } = createPlonkWordmark(enter);
@@ -312,12 +315,25 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   const verb = el('span', 'menu-verb');
   const resume = button('', 'menu-resume', start);
   resume.append(verb, progress);
-  const choose = button('More', 'btn menu-more', () => leave(handlers.onChoose));
-  choose.setAttribute('aria-label', 'More: new game, Mint or Shoppe');
+  // The Mint and the Shöppe borrow the wordmark's place on the glass.
+  const sign = el('span', 'menu-sign');
+  sign.setAttribute('aria-hidden', 'true');
+  sign.hidden = true;
+  const word = enter.querySelector<HTMLElement>('.logo-plonk')!;
+  word.after(sign);
+  const fresh = button('New game', 'menu-new', () => handlers.onNewGame());
+  const nav = el('nav', 'menu-places');
+  nav.setAttribute('aria-label', 'Places');
+  const tabs = TITLE_PLACES.map((place) => {
+    const tab = button(PLACE_NAMES[place], 'menu-place', () => handlers.onPlace(place));
+    tab.dataset.place = place;
+    nav.append(tab);
+    return tab;
+  });
   const actions = el('div', 'menu-actions');
-  actions.append(resume);
+  actions.append(resume, fresh);
   lockup.append(logo, actions);
-  element.append(lockup, choose);
+  element.append(lockup, nav);
   root.append(element);
   document.addEventListener('click', (event) => {
     if (element.hidden || (event.target as Element).closest?.(OWN_TAPS)) return;
@@ -339,17 +355,46 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
 
   let shownBefore = false;
   return {
-    show(saved = null) {
+    show({ place, saved, news, ready, open }) {
+      const arriving = element.hidden;
       element.hidden = false;
-      choose.hidden = saved === null;
-      verb.textContent = saved ? 'Tap to continue' : 'Tap to play';
-      progress.hidden = saved === null;
-      progress.textContent = saved ?? '';
-      enter.setAttribute('aria-label', saved ? `Continue PLÖNK, ${saved}` : 'Play PLÖNK');
+      element.dataset.place = place;
+      const home = place === 'plonk';
+      const name = PLACE_NAMES[place];
+      word.hidden = !home;
+      sign.hidden = home;
+      sign.replaceChildren(...(home ? [] : [...name.toUpperCase()].map((c) => el('span', '', c))));
+      const detail = home ? saved : news[place];
+      verb.textContent = !home ? 'Tap to enter' : saved ? 'Tap to continue' : 'Tap to play';
+      progress.hidden = !detail;
+      progress.textContent = detail ?? '';
+      fresh.hidden = !home || saved === null;
+      nav.hidden = !open;
+      enter.setAttribute(
+        'aria-label',
+        `${!home ? 'Enter' : saved ? 'Continue' : 'Play'} ${name}${detail ? ', ' + detail : ''}`,
+      );
+      for (const tab of tabs) {
+        const key = tab.dataset.place as TitlePlace;
+        const waiting = key !== 'plonk' && ready[key];
+        tab.classList.toggle('has-news', waiting);
+        tab.setAttribute(
+          'aria-label',
+          PLACE_NAMES[key] + (key === 'plonk' ? '' : ', ' + news[key]),
+        );
+        if (key === place) tab.setAttribute('aria-current', 'page');
+        else tab.removeAttribute('aria-current');
+      }
       orb.start();
       // Keep focus on the title when returning to the title screen; on first load leave unfocused.
-      if (shownBefore) enter.focus();
+      if (shownBefore && arriving) enter.focus();
       shownBefore = true;
+    },
+    setTurn(angle) {
+      lockup.style.transform = angle
+        ? `perspective(900px) translateX(calc(min(34vw, 26svh) * ${Math.sin(angle).toFixed(4)})) rotateY(${angle.toFixed(4)}rad)`
+        : '';
+      lockup.style.opacity = angle ? Math.max(0, Math.cos(angle) * 1.25 - 0.25).toFixed(3) : '';
     },
     hide() {
       element.hidden = true;

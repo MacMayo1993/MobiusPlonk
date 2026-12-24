@@ -511,24 +511,9 @@ body {
   border-radius: 5px;
   pointer-events: none;
 }
-.guide-mode.tone-gold {
-  color: #966311;
-}
 .guide-choices.is-tiles > .btn {
   justify-self: center;
   min-width: 40%;
-}
-@media (orientation: landscape) and (min-width: 600px) {
-  .guide-choices.is-tiles:has(.guide-mode) {
-    width: min(100%, 52rem);
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .guide-choices .guide-mode {
-    font-size: clamp(1.4rem, 4vw, 2.15rem);
-  }
-  .guide-mode + .btn {
-    grid-column: 1 / -1;
-  }
 }
 @media (orientation: landscape) and (max-height: 480px) {
   .guide-title-page:has(.guide-preface[hidden]) .guide-compass {
@@ -5217,22 +5202,108 @@ body[data-motion='reduced'] .logo-chip {
   }
 }
 
-.menu > .menu-more {
+.menu [hidden] {
+  display: none;
+}
+
+.menu-sign {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  color: #a9d6f7;
+}
+
+[data-place='shoppe'] > .menu-lockup .menu-sign {
+  color: #ffdc8f;
+  font-size: 0.72em;
+}
+
+.menu-new {
+  min-height: 48px;
+  padding: 8px 20px;
+  color: #fff6e2;
+  font: 600 18px/1.1 var(--display);
+  text-decoration: underline;
+  text-decoration-color: #fff6e280;
+  text-underline-offset: 5px;
+  text-shadow: 0 1px 3px #000000e6;
+  pointer-events: auto;
+}
+
+/* The three places, for anyone who would rather press than swipe. */
+.menu-places {
   position: absolute;
   right: 50%;
-  bottom: max(20px, env(safe-area-inset-bottom));
-  min-width: 112px;
-  min-height: 48px;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  width: min(92vw, 380px);
+  background: #1c1822eb;
+  border: 1px solid #c9a86a80;
+  border-radius: 8px;
   transform: translateX(50%);
   pointer-events: auto;
+}
+
+.menu-place {
+  position: relative;
+  flex: 1;
+  min-height: 54px;
+  padding: 6px 4px;
+  color: #d8cbb4;
+  font: 600 19px/1.1 var(--display);
+}
+
+.menu-place::after {
+  content: '';
+  position: absolute;
+  inset: auto 22% 9px;
+  height: 2px;
+  background: #ffd873;
+  opacity: 0;
+  transform: scaleX(0.2);
+  transition:
+    transform 260ms var(--ease-out),
+    opacity 160ms;
+}
+
+.menu-place[aria-current] {
+  color: #fff6e2;
+}
+
+.menu-place[aria-current]::after {
+  opacity: 1;
+  transform: none;
+}
+
+.menu-place:focus-visible {
+  outline: 2px solid #fff2c8;
+  outline-offset: -4px;
+}
+
+.menu-place.has-news::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  right: 14%;
+  width: 8px;
+  height: 8px;
+  background: #ff8a5c;
+  border-radius: 50%;
+}
+
+/* The swipe belongs to the board here, not to the page. */
+body[data-phase='menu'] {
+  touch-action: none;
 }
 
 @media (max-height: 520px) and (orientation: landscape) {
   .menu-actions {
     top: calc(100% + 4px);
   }
-  .menu > .menu-more {
-    right: max(20px, env(safe-area-inset-right));
+  .menu-places {
+    right: max(16px, env(safe-area-inset-right));
+    width: 128px;
+    flex-direction: column;
     transform: none;
   }
 }
@@ -5295,21 +5366,6 @@ body[data-motion='reduced'] .logo-chip {
 
 .menu-wave-svg .wave-spark {
   filter: drop-shadow(0 0 4px #ffffff) drop-shadow(0 0 10px var(--orb-glow, #ffe59c));
-}
-
-.menu-lockup.is-collapsing .menu-enter {
-  animation: title-enter 280ms ease-in forwards;
-}
-
-@keyframes title-enter {
-  40% {
-    transform: scale(1.04);
-    filter: brightness(1.24);
-  }
-  100% {
-    transform: scale(0.78);
-    opacity: 0;
-  }
 }
 
 :root[data-motion='reduced'] .menu-enter {

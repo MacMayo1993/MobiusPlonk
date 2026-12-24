@@ -118,6 +118,10 @@ export interface Stage {
    * the sky over to the next painting. Call before the change. Reduced motion cuts instead.
    */
   glide(): void;
+  /** The next `setBackdrop` turns the sky over instead of cutting to its painting. */
+  revealSky(): void;
+  /** Turn the whole cabinet against a still sky, in radians. 0 faces the player. */
+  setSpin(angle: number): void;
   /** Extra camera magnification on top of the fit (1 = fit; the title screen uses more). */
   setFrameScale(factor: number): void;
   /**
@@ -457,6 +461,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   let moodTarget = 1;
   let roll = 0;
   let rollKick = 0;
+  let spin = 0;
   let clock = 0;
   const focus = new THREE.Vector3();
   const place = (dt: number): void => {
@@ -491,7 +496,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       glideLeft = Math.max(0, glideLeft - dt / GLIDE_SECONDS);
       projectView();
     }
-    const d = fitDistance * lean.dolly;
+    // Walking the camera round a still sky looks the same as turning the cabinet, and keeps every
+    // projected label attached. It backs off a little so the near rail clears the lens.
+    yaw -= spin;
+    const d = fitDistance * lean.dolly * (1 + 0.14 * Math.sin(spin) ** 2);
     const focusHeight = headroom / 2;
     camera.position.set(
       Math.sin(yaw) * Math.cos(pitch) * d,
@@ -526,6 +534,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       roll = nextRoll;
       camera.rotateZ(roll);
     }
+    // The half-twist: the cabinet rolls one way as it leaves and the other as it arrives.
+    if (spin) camera.rotateZ(Math.sin(2 * spin) * 0.14);
     const shake = trauma * trauma;
     if (shake > 0 && !options.prefs.reducedMotion) {
       camera.rotateZ((Math.random() - 0.5) * 0.03 * shake);
@@ -656,6 +666,16 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       glideLeft = 1;
       revealNext = true;
       frames.wake();
+    },
+    setSpin(angle) {
+      if (angle === spin) return;
+      spin = angle;
+      // Labels crowd into a line as the board turns edge on.
+      labels.domElement.style.opacity = angle ? (Math.cos(angle) ** 2).toFixed(3) : '';
+      frames.wake();
+    },
+    revealSky() {
+      if (!options.prefs.reducedMotion) revealNext = true;
     },
     setFrameScale(factor) {
       if (factor === frameScale) return;

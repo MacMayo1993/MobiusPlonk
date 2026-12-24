@@ -53,7 +53,7 @@ Current rules **0.80.0** · December 16, 2026
 
 ## Your first drop
 
-Tap anywhere on the title screen. With a saved run it continues, and **More** opens the [mode picker](docs/screenshots/39-mode-menu.png). Otherwise answer **No** to watch a worked example and try a practice drop, or **Yes** to open the [mode picker](docs/screenshots/39-mode-menu.png).
+Tap anywhere on the title screen. With a saved run it continues, and **New game** starts over. Swipe, or use the bar at the foot, to turn the cabinet to [the Mint or the Shöppe](docs/screenshots/39-mode-menu.png). On a first visit, answer **No** to watch a worked example and try a practice drop, or **Yes** to choose where to play.
 
 | Page       | What you do                                                                                        | What you spend              |
 | ---------- | -------------------------------------------------------------------------------------------------- | --------------------------- |

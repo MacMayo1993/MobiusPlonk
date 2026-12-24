@@ -1,5 +1,25 @@
 # Design log
 
+## 2026-12-24 · One cabinet, three places (presentation only)
+
+**More** led to a blank sheet with three equal boxes. The title is now the way between places.
+
+- Swipe sideways and the cabinet turns with the finger, rolling as it goes. Edge on, it changes what
+  it shows, then swings in as the next place: PLÖNK, Mint, Shöppe and round again. The back never
+  faces the player. A short drag springs back; a flick or a longer drag carries over.
+- Each place shows its own board and sky. PLÖNK plays the demo, the Mint shows the player's own pegs
+  at golden hour, and the Shöppe sets out rare pegs in the clouded gallery.
+- Each names what is waiting: the saved level, brass, or seals and a ready Peg Pack. A dot on the bar
+  marks brass or a pack to collect.
+- The bar at the foot does the same job for anyone who would rather press. The arrow keys work too.
+- **New game** sits under the prompt while a run is saved. With no run, the prompt opens the game
+  choice directly.
+- A new player sees only PLÖNK. The other places appear after the tutorial, after answering **Yes**,
+  or once a run is saved.
+- Leaving the Mint for the title faces the Mint.
+
+Reduced motion changes places with no turn. This replaces the picker and the **More** button.
+
 ## 2026-12-24 · The title is the board, and the score counts itself (presentation only)
 
 **Title.** The Continue button covered the live board, and starting cut from one screen to another.
