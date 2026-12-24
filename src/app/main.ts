@@ -4832,8 +4832,8 @@ function main(): void {
   }
 
   function showMenu(): void {
-    // The title faces the place the player just left.
-    titlePlace = mode === 'mint' ? 'mint' : 'plonk';
+    // The title faces the place the player just left, unless there is no way to turn from it yet.
+    titlePlace = mode === 'mint' && placesOpen() ? 'mint' : 'plonk';
     moments.clear();
     leaveMint();
     endShowcase();

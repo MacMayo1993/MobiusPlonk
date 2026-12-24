@@ -37,7 +37,8 @@ cards flat.
   choice directly.
 - A new player sees only PLÖNK. The other places appear after the tutorial, after answering **Yes**,
   or once a run is saved.
-- Leaving the Mint for the title faces the Mint.
+- Leaving the Mint for the title faces the Mint. A new player who reached it from the walkthrough goes
+  back to PLÖNK, since they cannot turn the cabinet yet.
 
 Reduced motion changes places with no turn. This replaces the picker and the **More** button.
 
