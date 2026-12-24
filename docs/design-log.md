@@ -1,5 +1,20 @@
 # Design log
 
+## 2026-12-24 · Motif coats (presentation only)
+
+A card struck with a motif showed it only as a small tag on plain paper. It now wears the motif from
+edge to edge: Abstract's point, line and plane, Euclidean's triangles, Surreal's sky, Renaissance gold
+leaf, Fractal's nested triangles, Minimalist's two rules, Non-Euclidean's circles.
+
+- **Shine.** The motif's own lines light up in a band that follows the lean, and its colors wash the
+  other way. The name ribbon stays above the light and keeps the card's type color.
+- **Everywhere.** The Shoppe, the gallery, the album and held cards share it. Only a held card's light
+  moves, and album pockets leave the light out.
+- **Tilt.** An iPhone shares its tilt only after a tap allows it, so a held card offers **Tilt phone
+  to move the card**. A yes is remembered and renewed by the tap that opens the next card. Reduced
+  motion leaves the offer out.
+- **Savants.** One opened from the gallery is now a held card too.
+
 ## 2026-12-24 · The sky turns back (presentation only)
 
 A level's first crossing still turns the sky over, but it no longer stays red for the whole level. The

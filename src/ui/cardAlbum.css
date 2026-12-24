@@ -177,7 +177,7 @@
   animation: none !important;
 }
 
-.album-pockets :is(.plate-holo, .plate-glitter, .relic-foil) {
+.album-pockets :is(.plate-holo, .plate-glitter, .relic-foil, .motif-lit, .motif-wash) {
   display: none !important;
 }
 

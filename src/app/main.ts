@@ -264,6 +264,7 @@ import { ALBUM_PAGES, albumKey, cardsInPlay, createAlbum } from './album.ts';
 import { cardAlbumBody } from '../ui/cardAlbum.ts';
 import { holdCard } from '../ui/cardHold.ts';
 import '../ui/cardPlate.css';
+import '../ui/motifCoat.css';
 import '../ui/cardAlbum.css';
 import '../ui/landscape.css';
 import '../ui/showtime.css';
@@ -654,8 +655,12 @@ function main(): void {
       const modal = modals.open({ title: def.name, className: 'modal-small', body });
     };
     if (hasSavantProfile(id)) {
-      const profile = savantProfile(id);
-      profile.classList.add('modal-body');
+      const held = document.createElement('span');
+      held.className = 'gallery-plate leaf-frame leaf-preview kind-relic rarity-legendary';
+      held.append(relicShopFace(id, edition));
+      holdCard(held);
+      const profile = savantProfile(id, held);
+      profile.classList.add('modal-body', 'leaf-detail');
       inspect(profile);
       return;
     }
