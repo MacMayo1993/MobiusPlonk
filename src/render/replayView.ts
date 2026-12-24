@@ -47,6 +47,10 @@ import type { Stage } from './stage.ts';
 
 export interface Recording {
   readonly recordDisc?: number;
+  /** The drop beat the player's best. */
+  readonly record?: boolean;
+  /** What each PLONK's catcher paid, by disc id. */
+  readonly landed?: ReadonlyMap<number, string>;
   readonly before: RunState;
   readonly tracks: readonly DisplayTrack[];
 }

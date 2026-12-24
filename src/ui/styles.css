@@ -833,6 +833,16 @@ body {
   color: #563810;
   font: 600 clamp(15px, 4.5cqi, 19px)/1.05 var(--display);
 }
+/* A big drop offers its clip beside the replay. */
+.recap-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+}
+.recap-share {
+  min-height: 44px;
+}
 .recap-feature strong {
   font-variant-numeric: lining-nums tabular-nums;
   overflow-wrap: anywhere;

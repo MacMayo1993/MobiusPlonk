@@ -164,7 +164,7 @@ function hitMark(stop: Pick<Stop, 'part' | 'hazard' | 'reversed' | 'stamp'>) {
 
 const protections = (stop?: Stop) => (stop?.guard ? [stop.guard] : (stop?.quotientLinks ?? []));
 
-interface HistoryView {
+export interface HistoryView {
   select(
     journey: Journey,
     impacts: ReplayImpacts,
@@ -413,6 +413,8 @@ export function openHistory(
   mount: (host: HTMLElement) => HistoryView,
   actions?: (j: Journey, event: number) => { name: string; use: () => void }[],
   initial?: { index: number; last: number },
+  /** Make a video of a journey. Left out where the browser cannot record. */
+  share?: { can(j: Journey): boolean; open(j: Journey): void },
 ) {
   const body = el('div', 'modal-body journey');
   const choose = el('select', 'journey-picker');
@@ -543,6 +545,12 @@ export function openHistory(
     'Specials. Fast-forward between special pegs and slow down on contact',
   );
   choices.append(specials);
+  const clipButton = button('Share clip', 'route-specials route-share', () => {
+    const chosen = j;
+    dialog.close();
+    share!.open(chosen);
+  });
+  if (share) choices.append(clipButton);
   panel.append(choices);
   function updateSpecials() {
     const count = impacts.specials.length;
@@ -833,6 +841,7 @@ export function openHistory(
     rows = j.stops.map(eventRow);
     history.replaceChildren(...rows);
     updateSpecials();
+    clipButton.hidden = !share?.can(j);
     if (j.origin) {
       const number = j.score.discId + 1;
       origin.replaceChildren(

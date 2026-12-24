@@ -130,6 +130,8 @@ After a [round clear](docs/screenshots/37-stage-clear.png), soft trails show the
 
 Tap a landed PLONK or select one on the receipt to [watch its replay](docs/screenshots/40-plonk-replay.gif). Follow its hits and score from launch to landing. Pause, drag the slider to any point, or focus the slider and use the left and right arrows to inspect individual events. With reduced motion on, the full path appears immediately. Press **Replay** to watch it move.
 
+After a big drop, **Share clip** turns the top PLONK into a short portrait video with its score. It stays on the device until the player shares or saves it. The replay page can make one of any PLONK that scored.
+
 **Round stats** breaks down triggers, base points, multiplier, cash and the biggest catcher hit by source. **Records** tracks best drop, furthest level, best total, wins, rail crossings and Mint progress.
 
 ## Contracts

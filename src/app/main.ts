@@ -30,6 +30,8 @@ import {
   type PrintRecord,
 } from './plonkHistory.ts';
 import { clearPathArt, openHistory, runPrint } from '../ui/plonkHistory.ts';
+import { canClip, openClipStudio } from '../ui/clipStudio.ts';
+import type { ReplayImpacts } from '../ui/replayImpacts.ts';
 import { mountBossPlate } from '../ui/bossPlate.ts';
 import { mountBoardStamp } from '../ui/boardStamp.ts';
 import { mountSteerRibbon } from '../ui/steerRibbon.ts';
@@ -297,6 +299,7 @@ import {
   roundIntroModel,
   roundTitle,
   busiestOpen,
+  catcherLabel,
   socketMarks,
   withHeat,
   workshopModel,
@@ -2696,40 +2699,43 @@ function main(): void {
       )
       .map((id) => ({ name: RELICS[id].name, use: () => openVitrineCard(id, event) }));
   }
+  const mountReplay = (host: HTMLElement) => {
+    replayView ??= createReplayView(stage, cabinet, frame, prefs);
+    const viewer = replayView(host);
+    return {
+      close: viewer.close,
+      select(j: Journey, impacts: ReplayImpacts) {
+        const cuts = new Set<number>();
+        j.route.forEach((p, i) => {
+          if (p[3]) cuts.add(j.routeTicks[i]!);
+        });
+        return viewer.select(recordings.get(j)!, j.score.discId, cuts, impacts, j.origin, j.stops);
+      },
+    };
+  };
+  function shareClip(j: Journey): void {
+    const { before, record = false, landed } = recordings.get(j)!;
+    const catcher = landed?.get(j.score.discId);
+    sound.unlock();
+    openClipStudio(modals, j, {
+      place: `Level ${before.round} · ${STAGES[before.stage ?? 1].name}`,
+      record,
+      catcher: catcher ? 'Landed in ' + catcher : null,
+      mount: mountReplay,
+      hear: (event) => sound.event(event),
+      land: () => sound.cue('goal'),
+      listen: () => sound.listen(),
+    });
+  }
   function showHistory(
     list: readonly Journey[],
     selected: Journey,
     initial?: { index: number; last: number },
   ) {
-    openHistory(
-      modals,
-      cabinet,
-      list,
-      selected,
-      (host) => {
-        replayView ??= createReplayView(stage, cabinet, frame, prefs);
-        const viewer = replayView(host);
-        return {
-          close: viewer.close,
-          select(j, impacts) {
-            const cuts = new Set<number>();
-            j.route.forEach((p, i) => {
-              if (p[3]) cuts.add(j.routeTicks[i]!);
-            });
-            return viewer.select(
-              recordings.get(j)!,
-              j.score.discId,
-              cuts,
-              impacts,
-              j.origin,
-              j.stops,
-            );
-          },
-        };
-      },
-      replayActions,
-      initial,
-    );
+    openHistory(modals, cabinet, list, selected, mountReplay, replayActions, initial, {
+      can: canClip,
+      open: shareClip,
+    });
   }
   function inspectLanded(event: MouseEvent) {
     if (!histories.size) return false;
@@ -2758,6 +2764,7 @@ function main(): void {
     routes: readonly PathPoint[][],
     onReceipt: () => void,
     focus: LandingFocus | undefined,
+    big: boolean,
   ): Promise<void> {
     return new Promise((resolve) => {
       const page = dropSummaryPage(
@@ -2772,6 +2779,7 @@ function main(): void {
           number: focus.journey.score.discId + 1,
           points: focus.journey.score.points,
           play: () => showHistory([...histories.values()], focus.journey),
+          ...(big && canClip(focus.journey) && { share: () => shareClip(focus.journey) }),
         },
       );
       // The camera tracks #board. Give it the remaining grid cell beside the results
@@ -2844,7 +2852,19 @@ function main(): void {
     const record = strongestPrint(before, journeys, print, !!nega);
     const recordDisc =
       record !== print ? landingFocus(drop, journeys, !!nega)?.journey.score.discId : undefined;
-    const recording = { before, tracks, ...(recordDisc !== undefined && { recordDisc }) };
+    const bestDrop = newRecords.includes('bestDrop');
+    const landed = new Map<number, string>();
+    for (const event of drop.ledger) {
+      const label = event.kind === 'bin' ? catcherLabel(event) : null;
+      if (event.kind === 'bin' && label) landed.set(event.discId, label);
+    }
+    const recording = {
+      landed,
+      before,
+      tracks,
+      record: bestDrop,
+      ...(recordDisc !== undefined && { recordDisc }),
+    };
     for (const [id, j] of journeys) {
       histories.set(playback.displayedId(id), j);
       recordings.set(j, recording);
@@ -2918,7 +2938,7 @@ function main(): void {
       nega || payout < 0
         ? `Nega-PLONK · ${score(Math.abs(applied.delta))} deducted.${taxed}`
         : `Drop paid ${score(payout)}.${taxed}${best}`;
-    if (newRecords.includes('bestDrop')) {
+    if (bestDrop) {
       status += ' New best drop.';
       announcer.toast(`New best drop: ${score(payout)}`);
     }
@@ -2962,6 +2982,17 @@ function main(): void {
         clearRoutes(drop, journeys, !!nega),
         openLastReceipt,
         landingFocus(drop, journeys, !!nega || applied.delta < 0),
+        // A record, a cleared level, or one drop worth a whole round.
+        bestDrop ||
+          outcome === 'cleared' ||
+          outcome === 'won' ||
+          payout >=
+            stageQuota(
+              roundInfo(before.round, before.seed).quota,
+              before.round,
+              before.stage,
+              before.extraSockets,
+            ),
       );
       if (token !== generation) return;
       busy = false;

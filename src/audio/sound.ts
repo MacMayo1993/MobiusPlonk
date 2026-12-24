@@ -19,6 +19,8 @@ export interface Sound {
   cue(cue: UiCue): void;
   /** The bed under a drop. Silent with Sound or Music off. */
   readonly music: Music;
+  /** Everything the game plays, as a track to record. Null with Sound off or before a gesture. */
+  listen(): { readonly track: MediaStreamTrack; stop(): void } | null;
 }
 
 export type UiCue =
@@ -130,6 +132,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
   const rowCount = cabinet.rows.length;
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
+  let output: AudioNode | null = null;
   let room: GainNode | null = null;
   let noiseBuffer: AudioBuffer | null = null;
   let musicBus: GainNode | null = null;
@@ -408,6 +411,21 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
 
   return {
     music,
+    listen() {
+      const audio = ready();
+      const from = output;
+      if (!audio || !from) return null;
+      const tap = audio.createMediaStreamDestination();
+      // The player's volume is for their room. A clip is recorded near full level, then limited.
+      const lift = audio.createGain();
+      lift.gain.value = Math.min(6, 2.2 / Math.max(0.1, prefs.volume));
+      const limit = audio.createDynamicsCompressor();
+      limit.threshold.value = -5;
+      limit.ratio.value = 20;
+      limit.attack.value = 0.002;
+      from.connect(lift).connect(limit).connect(tap);
+      return { track: tap.stream.getAudioTracks()[0]!, stop: () => from.disconnect(lift) };
+    },
     unlock() {
       if (!ctx) {
         try {
@@ -419,6 +437,7 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
         compressor.threshold.value = -16;
         compressor.ratio.value = 4;
         compressor.connect(ctx.destination);
+        output = compressor;
         master = ctx.createGain();
         master.connect(compressor);
         // One shared room behind every voice: a fixed cost however busy the drop gets. Its

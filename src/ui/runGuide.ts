@@ -62,7 +62,7 @@ export function dropSummaryPage(
   onNext: () => void,
   onStats: () => void,
   onReceipt: () => void,
-  featured?: { number: number; points: number; play: () => void },
+  featured?: { number: number; points: number; play: () => void; share?: () => void },
 ) {
   const page = el('section', 'stage-summary');
   if ('quota' in result) recapHeading(page, result);
@@ -95,6 +95,11 @@ export function dropSummaryPage(
       el('span', 'recap-watch', 'Replay'),
     );
     page.append(replay);
+    if (featured.share) {
+      const row = el('div', 'recap-row');
+      replay.before(row);
+      row.append(replay, button('Share clip', 'btn recap-share', featured.share));
+    }
   }
   if (result.adjustment) page.append(el('p', 'stage-summary-goal', result.adjustment));
   if (result.objective) page.append(el('p', 'stage-summary-goal', result.objective));
