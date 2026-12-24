@@ -3,7 +3,28 @@ import { hazardMotion, hazardStroke } from './fx/hazardMotion.ts';
 import type { Quality } from './adaptiveQuality.ts';
 import { rotatedBins } from '../core/index.ts';
 import { SCORE_INKS } from './scoreTrace.ts';
-import { crystalCharge } from './pegFinish.ts';
+import {
+  HEAD_BORDER,
+  HEAD_IVORY,
+  headOutline,
+  PEG_HEADS,
+  PEG_JOB,
+  crystalCharge,
+  type PegJob,
+} from './pegFinish.ts';
+import {
+  FACE_HEIGHT,
+  MACHINE_IDS,
+  buildMachine,
+  dotGeometry,
+  headGeometry,
+  isMachine,
+  machinePose,
+  paintedMaterial,
+  splitFace,
+  studGeometry,
+  type MachineId,
+} from './pegMachines.ts';
 import { createBadgeClearance } from './badgeClearance.ts';
 import { alignPegLayers } from './pegProjection.ts';
 import { PegInstances, TintedPegInstances } from './pegInstances.ts';
@@ -55,7 +76,7 @@ import { drawnDiscRadius, SLAB_Z, type CabinetFrame } from './coords.ts';
 import { DISC_Z } from './discsView.ts';
 import { createBinPulses } from './fx/binPulses.ts';
 import { createPegFlares, type PegSignal } from './fx/pegFlares.ts';
-import { createPegIcons, type PegTier } from './fx/pegIcons.ts';
+import { createPegIcons } from './fx/pegIcons.ts';
 import { createRailFold } from './fx/railFold.ts';
 import { createCaseLights } from './fx/caseLights.ts';
 import { CatchSpring, catchCompression } from './fx/catcher.ts';
@@ -68,8 +89,6 @@ import {
   catcherGlassMaterial,
   catcherReflectionMaterial,
   gunmetalMaterial,
-  braidedBezelMaterial,
-  setBraidScale,
   obsidianMaterial,
   steelMaterial,
 } from './materials.ts';
@@ -78,7 +97,6 @@ import {
   HAZARD_COLORS,
   HAZARD_LOOKS,
   HOLE_BLACK,
-  PIN_BRASS,
   METER_COLORS,
   PALETTE,
   PART_COLORS,
@@ -94,7 +112,6 @@ import {
   METER_TEXTURE_WIDTH,
   meterTexture,
   opticalGlassRoughnessTexture,
-  platedTubeTextures,
   shadowTexture,
 } from './textures.ts';
 
@@ -670,37 +687,11 @@ export function createCabinetView(
   caseLights.rim.position.z = COVER_Z + 0.005;
   root.add(caseLights.rim, caseLights.marks);
   const capRadius = len(pegCapRadius(cabinet));
-  const tubeGeometry = new THREE.TorusGeometry(
-    len(pegRingRadius(cabinet)),
-    capRadius * 0.36,
-    compact ? 8 : 12,
-    compact ? 24 : 32,
-  );
-  tubeGeometry.translate(0, 0, capRadius * 0.48);
-  const plating = platedTubeTextures();
+  // Studs, heads and machines carry their colour and finish per vertex: one shader for them all.
+  const painted = paintedMaterial();
   const tubes = new THREE.InstancedMesh(
-    tubeGeometry,
-    new THREE.MeshPhysicalMaterial({
-      color: 0xf4e3be,
-      map: plating.colour,
-      metalness: 0.88,
-      metalnessMap: plating.finish,
-      roughness: 0.24,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.12,
-      emissive: 0x2a1f10,
-      emissiveIntensity: 0.14,
-      envMapIntensity: 1.75,
-      // Lathe-turned plating: the highlight runs round the ring in a bright arc, as it does on
-      // a turned brass collar, instead of sitting on it as one round blob.
-      anisotropy: 0.72,
-      anisotropyRotation: Math.PI / 2,
-      // A faint pearl film on the lacquer: the rings shift warm to cool as the board tilts.
-      iridescence: 0.22,
-      iridescenceIOR: 1.4,
-      iridescenceThicknessMinimum: 240,
-      iridescenceThicknessMaximum: 520,
-    }),
+    studGeometry(len(pegRingRadius(cabinet)) + capRadius * 0.12),
+    painted,
     pegs.length,
   );
   tubes.renderOrder = 15;
@@ -808,98 +799,32 @@ export function createCabinetView(
   });
   const jewels = shadowed(new THREE.InstancedMesh(jewelGeometry, jewelMaterial, pegs.length));
 
-  // Sculpted horological brass bezels & shaped jewel caps at a refined 6.6 scale (~1.24× capRadius):
-  // the contact barrel stays exact at chip height while each part family wears its own watchmaker
-  // crown (Hex coin for Chips/Cash, Diamond facet for ×Mult, Fluted round for Pulses/Bumpers,
-  // Machined aperture ring for Portals, Jagged dark iron shard for Hazards).
-  // Each family's frame is a slim gold-and-silver braid, so plain gold pegs read as plain.
+  // A part's head is one of Euclid's figures in one of his inks, which says what the part does. The
+  // contact barrel stays exact at chip height; the head stands over it.
   const hazardIron = steelMaterial();
   hazardIron.color.setHex(0x946856);
   hazardIron.roughness = 0.68;
   const bezelDepth = capRadius * 0.34;
   const bezelZ = crownZ * 0.72;
 
-  const roundBezelGeometry = new THREE.LatheGeometry(
-    [
-      [capRadius * 0.96, 0],
-      [capRadius * 1.19, bezelDepth * 0.25],
-      [capRadius * 1.19, bezelDepth * 0.78],
-      [capRadius * 1.14, bezelDepth],
-      [capRadius * 0.9, bezelDepth],
-      [capRadius * 0.9, bezelDepth * 0.55],
-    ].map(([r, h]) => new THREE.Vector2(r!, h!)),
-    compact ? 20 : 32,
-  );
-  roundBezelGeometry.rotateX(Math.PI / 2);
-  const roundBezels = shadowed(
-    new THREE.InstancedMesh(
-      roundBezelGeometry,
-      braidedBezelMaterial({ sides: 0, inner: capRadius * 0.93, outer: capRadius * 1.17 }),
-      pegs.length,
-    ),
-  );
-
-  const hexBezelGeometry = polygonBezelGeometry(6, capRadius * 1.21, bezelDepth, 0);
-  const hexBezels = shadowed(
-    new THREE.InstancedMesh(
-      hexBezelGeometry,
-      braidedBezelMaterial({ sides: 6, inner: capRadius * 0.95, outer: capRadius * 1.21 }),
-      pegs.length,
-    ),
-  );
-  const hexJewelGeometry = polygonBezelGeometry(
-    6,
-    capRadius * 0.96,
-    capRadius * 0.24,
-    0,
-    capRadius * 0.08,
-  );
-  const hexJewels = shadowed(new THREE.InstancedMesh(hexJewelGeometry, jewelMaterial, pegs.length));
-
-  const diamondBezelGeometry = polygonBezelGeometry(4, capRadius * 1.27, bezelDepth, 0);
-  const diamondBezels = shadowed(
-    new THREE.InstancedMesh(
-      diamondBezelGeometry,
-      braidedBezelMaterial({
-        sides: 4,
-        inner: capRadius * 0.97,
-        outer: capRadius * 1.27,
-        twists: 13,
-      }),
-      pegs.length,
-    ),
-  );
-  const diamondJewelGeometry = new THREE.CylinderGeometry(
-    capRadius * 0.44,
-    capRadius * 0.98,
-    capRadius * 0.3,
-    4,
-  );
-  diamondJewelGeometry.rotateX(Math.PI / 2);
-  diamondJewelGeometry.translate(0, 0, capRadius * 0.15);
-  const diamondJewels = shadowed(
-    new THREE.InstancedMesh(diamondJewelGeometry, jewelMaterial, pegs.length),
-  );
-
-  const portalBezelGeometry = new THREE.TorusGeometry(
-    capRadius * 1.04,
-    capRadius * 0.15,
-    compact ? 8 : 12,
-    compact ? 28 : 48,
-  );
-  portalBezelGeometry.scale(1, 1, 0.85);
-  portalBezelGeometry.translate(0, 0, bezelDepth * 0.6);
-  const portalBezels = shadowed(
-    new THREE.InstancedMesh(
-      portalBezelGeometry,
-      braidedBezelMaterial({
-        sides: 0,
-        inner: capRadius * 0.89,
-        outer: capRadius * 1.19,
-        twists: 13,
-      }),
-      pegs.length,
-    ),
+  const headUnit = capRadius * 1.7;
+  const headBatch = (geometry: THREE.BufferGeometry, count = pegs.length) =>
+    new THREE.InstancedMesh(geometry, painted, count);
+  const heads = Object.fromEntries(
+    (Object.keys(PEG_HEADS) as PegJob[]).map((job) => {
+      const { rim, face } = headGeometry(job, headUnit);
+      return [job, { rim: shadowed(headBatch(rim)), face: headBatch(face) }];
+    }),
+  ) as unknown as Record<PegJob, { rim: THREE.InstancedMesh; face: THREE.InstancedMesh }>;
+  const headMeshes = Object.values(heads).flatMap(({ rim, face }) => [rim, face]);
+  // Up to MAX_DOTS rarity dots a peg.
+  const dots = headBatch(dotGeometry(headUnit), pegs.length * MAX_DOTS);
+  const machines = new Map(
+    MACHINE_IDS.map((id) => {
+      const machine = buildMachine(id, headUnit);
+      const mesh = headBatch(machine.geometry);
+      return [id, { ...machine, mesh, batch: new TintedPegInstances(mesh) }];
+    }),
   );
 
   const shardBezelGeometry = starBezelGeometry(5, capRadius * 1.43, capRadius * 0.84, bezelDepth);
@@ -920,22 +845,11 @@ export function createCabinetView(
     pegs.length,
   );
   halos.renderOrder = 30;
-  // Parts whose look is their rule. A Chiral Bumper's jewel is split, cobalt on the left and
+  // Parts whose look is their rule. A Chiral Bumper's face is split, cobalt on the left and
   // vermilion on the right: the side it sends each face. A One-Sided Peg has no brass post,
   // only a vermilion ring, because cobalt discs pass through it.
-  const splitGeometry = splitJewelGeometry(jewelGeometry);
-  const splitJewels = shadowed(
-    new THREE.InstancedMesh(
-      splitGeometry,
-      new THREE.MeshPhysicalMaterial({
-        vertexColors: true,
-        roughness: 0.14,
-        clearcoat: 1,
-        clearcoatRoughness: 0.03,
-      }),
-      pegs.length,
-    ),
-  );
+  const splitGeometry = splitFace(heads.move.face.geometry, PALETTE.cobalt, PALETTE.vermilion);
+  const splitFaces = headBatch(splitGeometry);
   const gateTube = capRadius * 0.22;
   const gateGeometry = new THREE.TorusGeometry(
     capRadius * 1.18 - gateTube,
@@ -960,18 +874,19 @@ export function createCabinetView(
     grommets: new PegInstances(grommets),
     posts: new TintedPegInstances(posts),
     filaments: new TintedPegInstances(filaments),
-    roundBezels: new PegInstances(roundBezels),
-    hexBezels: new PegInstances(hexBezels),
-    diamondBezels: new PegInstances(diamondBezels),
-    portalBezels: new PegInstances(portalBezels),
     shardBezels: new PegInstances(shardBezels),
     jewels: new TintedPegInstances(jewels),
-    hexJewels: new TintedPegInstances(hexJewels),
-    diamondJewels: new TintedPegInstances(diamondJewels),
-    splitJewels: new PegInstances(splitJewels),
+    splitFaces: new TintedPegInstances(splitFaces),
+    dots: new TintedPegInstances(dots),
     gateRings: new PegInstances(gateRings),
     halos: new TintedPegInstances(halos),
   };
+  const headBatches = Object.fromEntries(
+    Object.entries(heads).map(([job, { rim, face }]) => [
+      job,
+      { rim: new TintedPegInstances(rim), face: new TintedPegInstances(face) },
+    ]),
+  ) as Record<PegJob, { rim: TintedPegInstances; face: TintedPegInstances }>;
   // Flares: a white-hot core, a halo and a ripple ring over each peg that is struck.
   const flares = createPegFlares(pegPositions, capRadius * 1.15, capRadius * 4.2);
   if (options.flareOverlay) flares.root.renderOrder = 1;
@@ -992,25 +907,31 @@ export function createCabinetView(
     grommets,
     filaments,
     posts,
-    roundBezels,
-    hexBezels,
-    diamondBezels,
-    portalBezels,
+    ...headMeshes,
+    splitFaces,
     shardBezels,
     jewels,
-    hexJewels,
-    diamondJewels,
-    splitJewels,
     gateRings,
     pegIcons.mesh,
   ];
+  // These keep their own proportions, so they grow with a phone's larger faces in their matrices.
+  const standing = [dots, ...[...machines.values()].map(({ mesh }) => mesh)];
   alignPegLayers([...pegFaces.flatMap((mesh) => mesh.material), ...collars.materials]);
   // The socket posts already cast a moving silhouette. Keep those, the case,
   // contact shading and the chips, dropping only the detailed cap shadows.
   const ornateCasters = pegFaces.filter(
     (mesh) => mesh.castShadow && mesh !== posts && mesh !== grommets,
   );
-  root.add(shadows, ...pegFaces, halos, flares.root, pegMarks.root, collars.root, pairThreads);
+  root.add(
+    shadows,
+    ...pegFaces,
+    ...standing,
+    halos,
+    flares.root,
+    pegMarks.root,
+    collars.root,
+    pairThreads,
+  );
 
   const badges = new Map<number, CSS2DObject>();
   const clearance = createBadgeClearance(badges);
@@ -1072,9 +993,6 @@ export function createCabinetView(
     }
   };
   const charge = new Float32Array(pegs.length);
-  /** How each part's medallion catches the light: its rarity, or PLONK rank above all. */
-  const RARITY_TIER = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 } as const;
-  const tiers = new Int8Array(pegs.length);
   const parts: (PartId | undefined)[] = pegs.map(() => undefined);
   const facings: (Facing | undefined)[] = pegs.map(() => undefined);
   let guards: ReadonlyMap<number, number> = new Map();
@@ -1169,17 +1087,31 @@ export function createCabinetView(
     return hazard ? HAZARD_COLORS[hazard] : PALETTE.spark;
   };
   const bezelPos = new THREE.Vector3();
-  const bezelTint = (
-    part: PartId | undefined,
-    hazard: HazardId | undefined,
-  ): readonly [number, number, number] => {
+  const machineAt: (MachineId | undefined)[] = pegs.map(() => undefined);
+  const machineTurn = new THREE.Quaternion();
+  const machineSize = new THREE.Vector3();
+  const faceTint = new THREE.Color();
+  const rimTint = new THREE.Color();
+  const headInks = new Map(
+    Object.entries(PEG_HEADS).map(([job, { ink }]) => [job as PegJob, new THREE.Color(ink)]),
+  );
+  // Ivory, then copper, silver and gold as a part climbs its ranks.
+  const rankRims = [HEAD_IVORY, '#d98a5f', '#c9d8e6', '#ffcf45'].map((c) => new THREE.Color(c));
+  const setMachine = (id: number, part: MachineId | null, place: THREE.Matrix4 | null): void => {
+    const previous = machineAt[id];
+    if (previous && previous !== part) machines.get(previous)!.batch.set(id, null);
+    machineAt[id] = part ?? undefined;
+    if (part) machines.get(part)!.batch.set(id, place);
+  };
+  const bezelTint = (hazard: HazardId | undefined): readonly [number, number, number] => {
     if (hazard && hazard !== 'rift') return [0.58, 0.34, 0.24];
     if (hazard === 'rift') return [0.46, 0.14, 0.2];
-    if (!part) return [1, 1, 1];
-    const rarity = PARTS[part].rarity;
-    if (rarity === 'rare') return [1.34, 1.09, 0.58];
-    if (rarity === 'uncommon') return [1.22, 0.96, 0.5];
-    return PIN_BRASS;
+    return [1, 1, 1];
+  };
+  // At a rail a head shrinks to stay on the glass.
+  const headFit = (id: number, job: PegJob, size: number): number => {
+    const room = boardWidth / 2 - Math.abs(pegPositions[id]!.x) - 0.01;
+    return Math.min(1, room / (headWidths[job] * headUnit * size * faceScale));
   };
   let phased = new Set<number>();
   const placePeg = (id: number): void => {
@@ -1218,7 +1150,8 @@ export function createCabinetView(
     const pop =
       size * (stroke?.radius ?? 1) * (1 + swell * heat) * (1 + 0.32 * liftOff - 0.09 * snap);
     const plain = look === 'none';
-    const post = plain || look === 'ring' ? 0 : 1;
+    const head = look === 'head' || look === 'split' ? PEG_JOB[part!] : null;
+    const post = hazard ? 1 : 0;
     // The knock: a swing along the push direction that dies away, as an offset and a lean.
     base.copy(pegPositions[id]!);
     tilt.identity();
@@ -1317,8 +1250,8 @@ export function createCabinetView(
       filamentCol.multiplyScalar(0.18 + 1.15 * filEnergy);
       batches.filaments.color(id, filamentCol);
     }
-    // A struck tube picks up the face or motif colour along its rim.
-    const [mr, mg, mb] = part || hazard ? bezelTint(part, hazard) : [1, 1, 1];
+    // A struck stud or post picks up the face or motif colour.
+    const [mr, mg, mb] = bezelTint(hazard);
     const [hr, hg, hb] = hazard && hazard !== 'rift' ? HAZARD_LOOKS[hazard].post : [1, 1, 1];
     const postCol = colour.setRGB(
       mr! * hr! * (1 + 1.1 * heat),
@@ -1327,7 +1260,9 @@ export function createCabinetView(
     );
     if (filEnergy > 0.002) {
       filamentCol.setHex(filamentHex[id]!);
-      postCol.lerp(filamentCol, (look === 'none' ? 0.82 : 0.48) * filEnergy);
+      // An ivory stud takes the PLONK's colour outright, deepened so it reads on the ivory.
+      if (plain) filamentCol.multiply(filamentCol).multiplyScalar(1.5);
+      postCol.lerp(filamentCol, plain ? Math.min(1, 2.5 * filEnergy) : 0.48 * filEnergy);
     }
     batches.posts.color(id, postCol);
     batches.tubes.color(id, postCol);
@@ -1347,10 +1282,6 @@ export function createCabinetView(
       if (deformation) matrix.premultiply(deformation);
       batch.set(id, matrix);
     };
-    setBezel(batches.roundBezels, look === 'round' || look === 'split');
-    setBezel(batches.hexBezels, look === 'hex');
-    setBezel(batches.diamondBezels, look === 'diamond');
-    setBezel(batches.portalBezels, look === 'portal');
     setBezel(batches.shardBezels, look === 'shard');
 
     const at = lift
@@ -1381,30 +1312,104 @@ export function createCabinetView(
       if (deformation) matrix.premultiply(deformation);
       batch.set(id, matrix);
     };
-    const isRoundJewel = look === 'round' || look === 'portal' || look === 'shard';
-    setJewel(
-      batches.jewels,
-      isRoundJewel,
-      0.58,
-      look === 'portal' ? 0.88 : look === 'shard' ? 0.82 : 1,
-    );
-    setJewel(batches.hexJewels, look === 'hex', 0.85, 1);
-    setJewel(batches.diamondJewels, look === 'diamond', 0.9, 1);
-    setJewel(batches.splitJewels, look === 'split', 0.58, 1);
+    // Under a stamped peg's rim the jewel is a dark dish for its head to sit in.
+    const dish = !!motif && !!head;
+    setJewel(batches.jewels, look === 'shard' || dish, dish ? 0.2 : 0.58, dish ? 0.95 : 0.82);
 
-    // A Black Hole's and a Rift's jewel is a dark core that lights in its colour when struck.
-    const dark = part === 'blackHole' || hazard === 'rift';
-    const jewelHex =
-      hazard && hazard !== 'rift' ? HAZARD_LOOKS[hazard].jewel : dark ? HOLE_BLACK : pegGlowHex(id);
-    const jCol = dark
-      ? colour
-          .setHex(jewelHex)
-          .lerp(glowColour.setHex(pegGlowHex(id)), (part === 'blackHole' ? 0.45 : 0.7) * heat)
-      : colour.setHex(jewelHex).lerp(white, 0.55 * heat);
-    if (growth) jCol.lerp(glowColour.setHex(SCORE_INKS.growth), 0.85 * growth);
+    // A Rift's jewel is a dark core that lights in its colour when struck.
+    const jCol = colour.setHex(
+      hazard && hazard !== 'rift' ? HAZARD_LOOKS[hazard].jewel : HOLE_BLACK,
+    );
+    if (hazard === 'rift') jCol.lerp(glowColour.setHex(HAZARD_COLORS.rift), 0.7 * heat);
+    else if (!dish) jCol.lerp(white, 0.55 * heat);
     batches.jewels.color(id, jCol);
-    batches.hexJewels.color(id, jCol);
-    batches.diamondJewels.color(id, jCol);
+
+    // The head: an ivory border and an inked face, or only the face inside a motif's rim.
+    const machine = head && isMachine(part) ? part : null;
+    const headScale = !head ? 0 : motif ? pop * 0.84 : pop * headFit(id, head, size);
+    // A motif's rim has a round bore, so its head is a round face that keeps its job's ink.
+    const seatScale =
+      head && motif ? headScale * (PEG_HEADS.score.reach / PEG_HEADS[head].reach) : headScale;
+    const seatLift = head && motif ? -PEG_HEADS[head].lift : 0;
+    const headAt = lift
+      .set(0, 0, bezelZ * heightScale)
+      .applyQuaternion(tilt)
+      .add(base);
+    for (const job of HEAD_JOBS) {
+      const { rim, face } = headBatches[job];
+      if (job !== (motif && head ? 'score' : head)) {
+        rim.set(id, null);
+        face.set(id, null);
+        continue;
+      }
+      matrix.compose(headAt, tilt, scale.set(headScale, headScale, pop));
+      if (deformation) matrix.premultiply(deformation);
+      rim.set(id, motif ? null : matrix);
+      rim.color(id, rimTint.copy(rankRims[rank]!).multiplyScalar(1 + 0.25 * heat));
+      // A struck face brightens in its own ink, and a charging one takes on the growth ink.
+      faceTint.copy(headInks.get(head!)!);
+      if (growth) faceTint.lerp(glowColour.setHex(SCORE_INKS.growth), 0.7 * growth);
+      if (filEnergy > 0.002)
+        faceTint.lerp(
+          filamentCol.setHex(filamentHex[id]!),
+          (head === 'move' ? 0.3 : 0.16) * filEnergy,
+        );
+      faceTint.multiplyScalar(1 + 0.9 * heat);
+      face.set(id, look === 'split' ? null : matrix);
+      face.color(id, faceTint);
+    }
+    matrix.compose(headAt, tilt, scale.set(headScale, headScale, pop));
+    if (deformation) matrix.premultiply(deformation);
+    batches.splitFaces.set(id, look === 'split' ? matrix : null);
+    batches.splitFaces.color(id, faceTint.setScalar(1 + 0.9 * heat));
+
+    // What stands on the face keeps its own proportions, however wide the face is drawn.
+    const reach3 = seatScale * faceScale;
+    const rarity = head ? RARITY_DOTS[itemRarity('part', part!)] : 0;
+    // Dots and machines move up together to share a small face.
+    const shift = motif ? seatLift : rarity && head ? (head === 'mult' ? 0.13 : 0.08) : 0;
+    for (let i = 0; i < MAX_DOTS; i++) {
+      const slot = id * MAX_DOTS + i;
+      if (!head || i >= rarity || motif) {
+        batches.dots.set(slot, null);
+        continue;
+      }
+      const dotAt = bezelPos
+        .set(
+          (i - (rarity - 1) / 2) * 0.2 * headUnit * reach3,
+          PEG_HEADS[head].dots * headUnit * reach3,
+          bezelZ * heightScale + FACE_HEIGHT * headUnit * pop,
+        )
+        .applyQuaternion(tilt)
+        .add(base);
+      matrix.compose(dotAt, tilt, scale.setScalar(reach3));
+      if (deformation) matrix.premultiply(deformation);
+      batches.dots.set(slot, matrix);
+    }
+    if (machine && head) {
+      const { at: seat, lean, batch } = machines.get(machine)!;
+      machinePose(
+        machine,
+        struck ? age / KNOCK_SETTLE : 1,
+        knockPower[id]!,
+        springs.has(id),
+        machineTurn,
+        machineSize,
+      );
+      const seatAt = bezelPos
+        .set(
+          seat.x * reach3,
+          (seat.y + shift * headUnit) * reach3,
+          bezelZ * heightScale + FACE_HEIGHT * headUnit * pop + seat.z * reach3,
+        )
+        .applyQuaternion(tilt)
+        .add(base);
+      machineTurn.premultiply(lean).premultiply(tilt);
+      matrix.compose(seatAt, machineTurn, machineSize.multiplyScalar(reach3));
+      if (deformation) matrix.premultiply(deformation);
+      setMachine(id, machine, matrix);
+      batch.color(id, faceTint.setScalar(1 + 0.8 * heat));
+    } else setMachine(id, null, null);
 
     const ring = look === 'ring' ? pop * 1.3 : 0;
     matrix.compose(
@@ -1419,15 +1424,18 @@ export function createCabinetView(
     batches.gateRings.set(id, ring ? matrix : null);
 
     // Engraved horological cap emblem floating cleanly on top of every upgraded part or hazard.
-    const iconId = part ?? hazard ?? null;
+    const iconId = machine ? null : (part ?? hazard ?? null);
     if (iconId) {
       const iconZ =
         look === 'ring'
           ? gateTube * 2 * size + 0.015
-          : (jewelZ + bezelDepth * 0.36) * heightScale +
-            capRadius * 0.56 * pop * (1 + growth * 0.25) +
-            0.01;
-      const iconAt = lift.set(0, 0, iconZ).applyQuaternion(tilt).add(base);
+          : head
+            ? bezelZ * heightScale + FACE_HEIGHT * headUnit * pop + 0.01
+            : (jewelZ + bezelDepth * 0.36) * heightScale +
+              capRadius * 0.56 * pop * (1 + growth * 0.25) +
+              0.01;
+      const iconUp = head ? (PEG_HEADS[head].lift + shift) * headUnit * seatScale * faceScale : 0;
+      const iconAt = lift.set(0, iconUp, iconZ).applyQuaternion(tilt).add(base);
       let spin = 0;
       if (part === 'vaneMagnet') {
         const peg = pegs[id]!;
@@ -1435,48 +1443,28 @@ export function createCabinetView(
         const arrow = FACING_VECTORS[facing]!;
         spin = Math.atan2(-arrow.y, arrow.x);
       }
-      if (struck && (part === 'vaneMagnet' || part === 'seamMagnet')) {
+      if (struck && part === 'vaneMagnet') {
         spin += Math.sin(19 * age) * Math.exp(-5 * age) * (knockX[id]! < 0 ? -1 : 1) * 1.48;
       }
-      // The spring stays latched until the recorded release, regardless of playback speed.
-      const travel =
-        part === 'springCup'
-          ? springs.has(id)
-            ? struck
-              ? Math.min(1, age / 0.058)
-              : 1
-            : 0
-          : struck
-            ? Math.min(1, age / 0.075, (KNOCK_SETTLE - age) / 0.29)
-            : 0;
+      const travel = struck ? Math.min(1, age / 0.075, (KNOCK_SETTLE - age) / 0.29) : 0;
       pegIcons.set(
         id,
         iconId,
         iconAt,
         tilt,
-        pop * (look === 'ring' ? 0.96 : 1.14 + 0.12 * growth),
+        head ? seatScale * PEG_HEADS[head].reach * 1.9 : pop * (look === 'ring' ? 0.96 : 1.14),
         spin,
         deformation,
-        (hazard ? -1 : tiers[id]!) as PegTier,
-        rank,
         travel,
       );
     } else {
       pegIcons.set(id, null, base, tilt, 0);
     }
 
-    // Rest presence on smoked glass: plain glass tubes stay quiet, upgraded parts wear a soft
-    // horological jewel underglow, and active filament glows radiate their colour softly outward.
-    const restHalo = part
-      ? PARTS[part].rarity === 'rare'
-        ? 0.76
-        : PARTS[part].rarity === 'uncommon'
-          ? 0.7
-          : 0.64
-      : 0;
+    // At rest a peg adds no light to the board. A hit washes its colour over the glass round it.
     const halo = Math.max(
-      part ? restHalo + 0.2 * Math.sqrt(heat) : 0,
-      filEnergy > 0.002 ? (part ? restHalo : 0) + 0.72 * filEnergy : 0,
+      part ? 0.9 * Math.sqrt(heat) : 0,
+      filEnergy > 0.002 ? 0.72 * filEnergy : 0,
     );
     matrix.compose(
       toWorld(pegs[id]!.x, pegs[id]!.y, 0.012),
@@ -1882,19 +1870,34 @@ export function createCabinetView(
     ring.renderOrder = 32;
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), wash(PALETTE.mint, 0.35));
     halo.renderOrder = 30;
-    const see = (geometry: THREE.BufferGeometry, material: THREE.MeshBasicMaterial) => {
-      const mesh = new THREE.Mesh(geometry, material);
+    const see = (
+      rim: THREE.BufferGeometry,
+      face: THREE.BufferGeometry,
+      ink: THREE.ColorRepresentation,
+    ) => {
+      const mesh = new THREE.Group();
+      const top = new THREE.Mesh(face, lit(0xffffff, 0.95));
+      (top.material as THREE.MeshBasicMaterial).color.set(ink);
+      top.renderOrder = 1;
+      mesh.add(new THREE.Mesh(rim, lit(0xf7edd4, 0.95)), top);
       mesh.scale.set(1, 1, 0.6).multiplyScalar(SPECIAL_PEG_SCALE);
-      mesh.position.z = (jewelZ + bezelDepth * 0.36) * SPECIAL_PEG_SCALE + 0.012 - 0.12;
+      mesh.position.z = bezelZ * SPECIAL_PEG_SCALE - 0.12;
       return mesh;
     };
-    const previews: Record<Exclude<PartLook, 'shard'>, THREE.Mesh> = {
-      round: see(jewelGeometry, lit(0xffffff, 0.9)),
-      hex: see(hexJewelGeometry, lit(0xffffff, 0.9)),
-      diamond: see(diamondJewelGeometry, lit(0xffffff, 0.9)),
-      portal: see(portalBezelGeometry, lit(0xffffff, 0.9)),
-      split: see(splitGeometry, new THREE.MeshBasicMaterial({ vertexColors: true })),
-      ring: see(gateGeometry, lit(PALETTE.vermilion, 0.9)),
+    const split = see(heads.move.rim.geometry, splitGeometry, 0xffffff);
+    const splitTop = (split.children[1] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+    splitTop.vertexColors = true;
+    const gate = new THREE.Group();
+    gate.add(new THREE.Mesh(gateGeometry, lit(PALETTE.vermilion, 0.9)));
+    const previews: Record<PegJob | 'split' | 'ring', THREE.Group> = {
+      ...(Object.fromEntries(
+        HEAD_JOBS.map((job) => [
+          job,
+          see(heads[job].rim.geometry, heads[job].face.geometry, PEG_HEADS[job].ink),
+        ]),
+      ) as Record<PegJob, THREE.Group>),
+      split,
+      ring: gate,
     };
     // Above the post it will replace, so the preview is not hidden under the brass cap.
     previews.ring.scale.setScalar(1.08 * SPECIAL_PEG_SCALE);
@@ -1991,10 +1994,6 @@ export function createCabinetView(
     clearGroup(fieldPreview);
   };
 
-  const tint = (mesh: THREE.Mesh, hex: number): void => {
-    (mesh.material as THREE.MeshBasicMaterial).color.setHex(hex);
-  };
-
   // Widen the local artwork around each socket. Instance translations, post height, field
   // radii and simulated contacts stay in cabinet coordinates. Preview jewels reuse these meshes'
   // geometries, so collect each geometry once even when several objects share it.
@@ -2017,7 +2016,7 @@ export function createCabinetView(
   }
   const positionBadge = (badge: CSS2DObject, id: number): void => {
     badge.position.copy(pegPositions[id]!);
-    badge.position.y -= capRadius * 1.18 * SPECIAL_PEG_SCALE * faceScale;
+    badge.position.y -= capRadius * 1.6 * SPECIAL_PEG_SCALE * faceScale;
     badge.position.z = crownZ * SPECIAL_PEG_SCALE + 0.1;
   };
 
@@ -2066,12 +2065,10 @@ export function createCabinetView(
       if (next === faceScale) return;
       const ratio = next / faceScale;
       faceScale = next;
-      for (const id of stamps.keys()) placePeg(id);
+      for (const { id } of pegs) placePeg(id);
       for (const geometry of faceGeometry) geometry.scale(ratio, ratio, 1);
       for (const mesh of faceInstances) {
         mesh.boundingSphere = null;
-        // The braid's band is in the frame's original units: keep it on the widened frame.
-        for (const material of [mesh.material].flat()) setBraidScale(material, faceScale);
       }
       pinGlass.opacity = enabled ? 0.44 : 0.34;
       for (const [id, badge] of badges) positionBadge(badge, id);
@@ -2194,14 +2191,10 @@ export function createCabinetView(
       springs.clear();
       badgeRanks = ranks;
       charge.fill(0);
-      tiers.fill(0);
       for (const peg of pegs) {
         const part = placements.get(peg.id);
         if (parts[peg.id] !== part) installing[peg.id] = 0;
         parts[peg.id] = part;
-        if (part)
-          tiers[peg.id] =
-            ranks.get(peg.id) === PLONK_RANK ? 4 : RARITY_TIER[itemRarity('part', part)];
         const symbol = badgeSymbol(parts[peg.id], 0, peg.id);
         const old = badges.get(peg.id);
         if (old) {
@@ -2478,17 +2471,13 @@ export function createCabinetView(
       const target = part === 'jackpotPeg' && peg ? jackpotBin(cabinet, peg.x) : null;
       bins.bottom.forEach((bin, i) => bin.label.classList.toggle('jackpot-target', i === target));
       const look = partLook(part ?? undefined);
+      const shape = look === 'head' && part ? PEG_JOB[part] : look;
       hoverRings.forEach((hover, i) => {
         const id = part ? pegIds[i] : undefined;
         hover.group.visible = id !== undefined;
         if (id === undefined || !part) return;
         hover.group.position.copy(pegPositions[id]!).setZ(0.12);
-        for (const [kind, mesh] of Object.entries(hover.previews)) mesh.visible = kind === look;
-        const hex = PART_COLORS[part];
-        tint(hover.previews.round, hex);
-        tint(hover.previews.hex, hex);
-        tint(hover.previews.diamond, hex);
-        tint(hover.previews.portal, hex);
+        for (const [kind, mesh] of Object.entries(hover.previews)) mesh.visible = kind === shape;
       });
       const [a, b] = pegIds;
       thread.visible = a !== undefined && b !== undefined;
@@ -2749,83 +2738,23 @@ const KNOCK_RATE = 2 * Math.PI * 15;
 const KNOCK_DECAY = 0.11;
 const KNOCK_SETTLE = 0.6;
 
-type PartLook = 'round' | 'hex' | 'diamond' | 'portal' | 'split' | 'ring' | 'shard';
+type PartLook = 'head' | 'split' | 'ring' | 'shard';
+const headWidths = Object.fromEntries(
+  (Object.keys(PEG_HEADS) as PegJob[]).map((job) => [
+    job,
+    Math.max(...headOutline(job, HEAD_BORDER).map(([x]) => x)),
+  ]),
+) as Record<PegJob, number>;
+const MAX_DOTS = 3;
+const HEAD_JOBS = Object.keys(PEG_HEADS) as PegJob[];
+const RARITY_DOTS = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 3 } as const;
 
-const HEX_PARTS = new Set<PartId>([
-  'mint',
-  'ledgerPeg',
-  'escrowPeg',
-  'tollPeg',
-  'sugarPeg',
-  'abacusPeg',
-  'tallyPeg',
-  'plumbBob',
-  'keystone',
-  'ballast',
-  'oddPeg',
-  'aegisPeg',
-  'fastPassPeg',
-  'quotientPeg',
-  'bankShot',
-  'bellows',
-  'debtCollector',
-  'pendulumWeight',
-]);
-
-const DIAMOND_PARTS = new Set<PartId>([
-  'parityAmplifier',
-  'splitterPrism',
-  'mobiusKnot',
-  'antipode',
-  'glassPeg',
-  'duskLamp',
-  'fusePeg',
-  'scalingCore',
-  'monolith',
-  'ouroboros',
-  'twoFacedPeg',
-  'shadowPeg',
-  'tracingPeg',
-  'mirrorPeg',
-]);
-
-const PORTAL_PARTS = new Set<PartId>(['blackHole', 'stitchPair', 'wormholePair', 'inverterGate']);
-
-/** Maps each part to its horological 3D silhouette family (Hex Coin, Diamond Facet, Portal, Round Turret). */
-function partLook(part: PartId | undefined): PartLook | 'none' {
+/** Every part stands on its job's head, but for two whose rule is a different body. */
+function partLook(part: PartId | undefined): Exclude<PartLook, 'shard'> | 'none' {
   if (!part) return 'none';
   if (part === 'chiralBumper') return 'split';
   if (part === 'oneSidedPeg' || part === 'vanishingPointPeg') return 'ring';
-  if (PORTAL_PARTS.has(part)) return 'portal';
-  if (DIAMOND_PARTS.has(part)) return 'diamond';
-  if (HEX_PARTS.has(part)) return 'hex';
-  return 'round';
-}
-
-/** Extruded bevelled regular polygon for horological hex-coin and diamond bezels. */
-function polygonBezelGeometry(
-  sides: number,
-  radius: number,
-  depth: number,
-  phase = 0,
-  bevel = radius * 0.08,
-): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  for (let i = 0; i < sides; i++) {
-    const a = phase + (i / sides) * Math.PI * 2;
-    const x = Math.cos(a) * (radius - bevel);
-    const y = Math.sin(a) * (radius - bevel);
-    if (i === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
-  }
-  shape.closePath();
-  return new THREE.ExtrudeGeometry(shape, {
-    depth: Math.max(0.002, depth - bevel),
-    bevelEnabled: true,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelSegments: 2,
-  });
+  return 'head';
 }
 
 /** Notched iron star bezel for Hazards so hostile pegs read immediately against smooth brass. */
@@ -2854,21 +2783,4 @@ function starBezelGeometry(
     bevelSize: bevel,
     bevelSegments: 1,
   });
-}
-
-/** The jewel dome split down the middle: cobalt on the left, vermilion on the right. */
-function splitJewelGeometry(dome: THREE.BufferGeometry): THREE.BufferGeometry {
-  const geometry = dome.toNonIndexed();
-  const position = geometry.getAttribute('position');
-  const colours = new Float32Array(position.count * 3);
-  const left = new THREE.Color(PALETTE.cobalt);
-  const right = new THREE.Color(PALETTE.vermilion);
-  // Whole triangles take one colour, so the split is a clean edge, not a blend.
-  for (let i = 0; i < position.count; i += 3) {
-    const x = position.getX(i) + position.getX(i + 1) + position.getX(i + 2);
-    const c = x < 0 ? left : right;
-    for (let k = 0; k < 3; k++) c.toArray(colours, (i + k) * 3);
-  }
-  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-  return geometry;
 }

@@ -131,7 +131,6 @@ export const HAZARD_LOOKS: Record<
 };
 
 export const PIN_GOLD = 0xdba343;
-export const PIN_BRASS: readonly [number, number, number] = [1.13, 0.87, 0.44];
 
 /** The dark heart of a Black Hole or a Rift. */
 export const HOLE_BLACK = 0x0c0c12;

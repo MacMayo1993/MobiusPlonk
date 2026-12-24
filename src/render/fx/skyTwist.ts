@@ -8,16 +8,15 @@ import type { Prefs } from '../prefs.ts';
  */
 export interface SkyTwist {
   readonly mesh: THREE.Mesh;
-  /** Turn to `face`'s side, sweeping from the rail the PLONK reached. */
+  /**
+   * Turn to `face`'s side, sweeping from the rail the PLONK reached. A sky still on its way back
+   * turns round where it is.
+   */
   turn(face: 0 | 1, from: 'left' | 'right'): void;
   /** Turn the old painting over to show a new one on its back. */
   reveal(from: THREE.Texture, to: THREE.Texture): void;
   /** Sweep back the way it came, to the resting sky. */
   turnBack(): void;
-  /** A turn has finished and is still showing. */
-  resting(): boolean;
-  /** Back to the painting; `now` drops it with no fade. */
-  settle(now?: boolean): void;
   /** Covering the background right now. */
   active(): boolean;
   setPainting(texture: THREE.Texture): void;
@@ -159,6 +158,11 @@ export function createSkyTwist(prefs: Prefs): SkyTwist {
       endReveal();
       if (!uniforms.map.value) return;
       uniforms.tint.value.copy(TINTS[face]);
+      if (mesh.visible) {
+        returning = false;
+        turned = true;
+        return;
+      }
       uniforms.side.value = from === 'left' ? 1 : -1;
       uniforms.turn.value = 0;
       // Reduced motion crossfades to the turned sky; nothing sweeps.
@@ -173,17 +177,6 @@ export function createSkyTwist(prefs: Prefs): SkyTwist {
       // A crossfaded sky, or motion turned off since, fades instead of sweeping.
       if (prefs.reducedMotion || uniforms.flat2d.value) turned = false;
       else returning = true;
-    },
-    resting: () => isTurned() && uniforms.turn.value === 1,
-    settle(now = false) {
-      if (uniforms.reveal.value) {
-        if (now) endReveal();
-        return;
-      }
-      turned = false;
-      if (!now) return;
-      uniforms.mixBack.value = 0;
-      mesh.visible = false;
     },
     update(dt, intensity) {
       if (!mesh.visible) return;

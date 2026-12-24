@@ -1,5 +1,34 @@
 # Design log
 
+## 2026-12-24 · Euclid's pegs (presentation only)
+
+Up to 58 bright brass rings pulled the eye off the special pegs, and most specials shared one dark,
+round outline with a small picture on it. The pegs now come from Byrne's Euclid.
+
+- **Plain pegs.** An ivory stud in a black collar. A hit turns it the PLONK's blue or red.
+- **Special pegs.** The head says what the part mostly does (`PEG_JOB`): a blue circle scores, a red
+  triangle adds or multiplies mult, a yellow square pays cash, a black diamond moves the PLONK. Small
+  marks beside names in lists and receipts are the same heads.
+- **Little machines.** Mint, Furnace, Seam Magnet, Splitter Prism, Chain Bell, Black Hole, Spring Cup,
+  Supernova, Möbius Knot and Jackpot carry a small object that moves when struck: the bell swings, the
+  coin flips, the spring squashes and stays down while it holds a PLONK. The Möbius Knot's is a true
+  one-sided strip. The other 56 parts keep their pictures until their machines are built.
+- **Rarity and rank.** Ivory dots count rarity (none for Common, three for Epic). The border turns
+  copper, silver and gold with rank.
+- **Motifs.** A rim's bore is round, so a head inside one is a round face in its job's ink.
+- **Kept.** Hazards keep their dark domes and iron shards. The One-Sided and Vanishing Point pegs stay
+  open rings, because PLONKS pass through them.
+- **Bounce.** Heads are looks only. A peg still bounces as the round post it always was.
+- **Cost.** Studs, heads, dots and machines share one shader. A machine writes to the GPU only while
+  it moves.
+
+## 2026-12-24 · The sky counts flips (presentation only)
+
+The sky shows the parity of the drop's rail crossings: red after an odd number, normal after none or an
+even number. Crossings of every PLONK in the drop count. One that comes before a turn has finished turns
+the sky round where it is. The sky goes back to normal when the drop ends. This replaces the
+once-a-level turn below.
+
 ## 2026-12-24 · Motif coats (presentation only)
 
 A card struck with a motif showed it only as a small tag on plain paper. It now wears the motif from

@@ -113,10 +113,6 @@ export interface Stage {
   twistSky(face: 0 | 1, from: 'left' | 'right'): void;
   /** Sweep a turned sky back to the painting. */
   untwistSky(): void;
-  /** The sky has finished turning over and is still showing its back. */
-  skyRestsTurned(): boolean;
-  /** Fade a turned sky back to the painting. */
-  settleSky(): void;
   /**
    * Carry the board from where it is on screen now to wherever the next layout puts it, and turn
    * the sky over to the next painting. Call before the change. Reduced motion cuts instead.
@@ -662,8 +658,6 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     },
     twistSky: twist.turn,
     untwistSky: twist.turnBack,
-    skyRestsTurned: twist.resting,
-    settleSky: () => twist.settle(),
     glide() {
       if (options.prefs.reducedMotion) return;
       glideFrom.width = boardPx * camera.zoom;

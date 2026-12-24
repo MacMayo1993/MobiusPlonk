@@ -1,22 +1,15 @@
 import { PegInstances } from '../pegInstances.ts';
 import * as THREE from 'three';
-import { PEG_FINISH, type PegFinish } from '../pegFinish.ts';
+import { HEAD_BORDER, HEAD_IVORY, PEG_HEADS, PEG_JOB, headOutline } from '../pegFinish.ts';
 import type { HazardId, PartId } from '../../core/index.ts';
 
 export type PegIconId = PartId | HazardId;
 
 /**
- * How a medallion's glass dome catches the light: a part's rarity (0 Common … 3 Epic), 4 for a
- * part at PLONK rank, and −1 for a hazard. Rarity never changes the die, which says what the part
- * does; it only adds sheen, a star, foil or glitter on top.
- */
-export type PegTier = -1 | 0 | 1 | 2 | 3 | 4;
-
-/**
  * Single-draw-call GPU instanced horological icon medallions mounted atop every upgraded peg and
  * hazard crown. Renders all parts and hazards into a 10×10 procedural CanvasTexture atlas
- * (128×128 px per vector emblem) with recessed dark backing + luminous ivory engraving so every
- * peg type reads at a glance over any jewel colour.
+ * (128×128 px per vector emblem). A part's emblem is raised ivory on its inked head; a hazard's
+ * keeps a dark dome of its own.
  */
 export interface PegIcons {
   readonly mesh: THREE.InstancedMesh;
@@ -29,8 +22,6 @@ export interface PegIcons {
     scale: number,
     spinRad?: number,
     squash?: THREE.Matrix4,
-    tier?: PegTier,
-    rank?: number,
     stroke?: number,
   ): void;
   flush(): void;
@@ -124,8 +115,7 @@ const ICON_INDEX: Record<PegIconId, number> = Object.fromEntries(
 
 // Bake the moving parts once. A strike changes only an instance's atlas address.
 const STROKES = 7;
-const MECHANISMS: readonly PegIconId[] = ['springCup', 'furnace', 'abacusPeg'];
-const COLLARS = ICON_ORDER.length + STROKES * MECHANISMS.length;
+const MECHANISMS: readonly PegIconId[] = ['abacusPeg'];
 type DrawFn = (c: CanvasRenderingContext2D, travel: number) => void;
 
 /** Ivory engraving, and the accent inks that say what a part does at a glance. */
@@ -1309,73 +1299,15 @@ const DRAWERS: Record<PegIconId, DrawFn> = {
   },
 };
 
-// Paint the recess and the material into the same atlas as the engraving. Even a
-// cabinet of 72 different settings costs one draw and no per-peg texture uploads.
-const DIES: Record<PegFinish | 'obsidian', [string, string, string]> = {
-  enamel: ['#549ada', '#164d89', '#081934'],
-  ruby: ['#ff825e', '#aa321f', '#420e21'],
-  gold: ['#ffe796', '#c18323', '#472309'],
-  steel: ['#a2b8c7', '#405163', '#0b1520'],
-  crystal: ['#8ceecf', '#086760', '#052831'],
-  obsidian: ['#57465d', '#231b29', '#090811'],
-};
+/** A hazard's dome: light, body and shade. */
+const OBSIDIAN = ['#57465d', '#231b29', '#090811'] as const;
 
-/** Radius of the enamel die in the −64..64 cell space before the atlas scale. */
+/** Radius of a dome in the −64..64 cell space before the atlas scale. */
 const DIE = 46;
 
-/**
- * Engine-turned guilloché, cut into each die under the enamel the way a watch dial is: waves for
- * enamel, a sunburst for gold, hobnails for steel, rings round the facets of ruby and crystal,
- * and a dull magma swirl for hazards. Faint, so the pictogram stays the first read.
- */
-function engrave(c: CanvasRenderingContext2D, finish: PegFinish | 'obsidian'): void {
-  c.save();
-  c.lineWidth = 0.9;
-  if (finish === 'enamel') {
-    for (let band = 8; band < DIE; band += 3.2) {
-      c.beginPath();
-      for (let step = 0; step <= 96; step++) {
-        const a = (step / 96) * Math.PI * 2;
-        const r = band + 1.4 * Math.sin(a * 12 + band * 0.35);
-        if (step) c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        else c.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-      }
-      c.strokeStyle = band % 2 < 1 ? '#ffffff1f' : '#00112a33';
-      c.stroke();
-    }
-  } else if (finish === 'gold') {
-    for (let i = 0; i < 72; i++) {
-      const a = (i / 72) * Math.PI * 2;
-      c.strokeStyle = i % 2 ? '#fff3c033' : '#5a2c0633';
-      line(c, Math.cos(a) * 9, Math.sin(a) * 9, Math.cos(a) * DIE, Math.sin(a) * DIE);
-    }
-  } else if (finish === 'steel') {
-    // Clous de Paris: a grid of tiny pyramids, lit on one side and shaded on the other.
-    for (let k = -DIE * 2; k <= DIE * 2; k += 7) {
-      c.strokeStyle = '#ffffff24';
-      line(c, k - DIE, -DIE, k + DIE, DIE);
-      c.strokeStyle = '#00000038';
-      line(c, k + DIE, -DIE, k - DIE, DIE);
-    }
-  } else if (finish === 'obsidian') {
-    for (let band = 6; band < DIE; band += 5) {
-      c.beginPath();
-      c.arc(0, 0, band, band * 0.2, band * 0.2 + Math.PI * 1.4);
-      c.strokeStyle = '#ff5a3c1c';
-      c.stroke();
-    }
-  } else {
-    for (let band = 10; band < DIE; band += 4) {
-      c.strokeStyle = '#ffffff16';
-      ring(c, 0, 0, band);
-    }
-  }
-  c.restore();
-}
-
-function drawSetting(c: CanvasRenderingContext2D, id: PegIconId) {
-  const finish = id in PEG_FINISH ? PEG_FINISH[id as PartId] : 'obsidian';
-  const [light, body, shade] = DIES[finish];
+/** A hazard's cracked, smouldering glass. */
+function drawDome(c: CanvasRenderingContext2D): void {
+  const [light, body, shade] = OBSIDIAN;
   const surface = c.createRadialGradient(-18, -25, 2, 0, 0, 47);
   surface.addColorStop(0, light);
   surface.addColorStop(0.54, body);
@@ -1385,50 +1317,27 @@ function drawSetting(c: CanvasRenderingContext2D, id: PegIconId) {
   c.fillStyle = surface;
   dot(c, 0, 0, DIE);
   c.clip();
-  engrave(c, finish);
-  if (finish === 'ruby' || finish === 'crystal') {
-    for (let i = 0; i < 10; i++) {
-      c.rotate(Math.PI / 5);
-      c.fillStyle = i % 2 ? '#ffffff2e' : '#0a102442';
-      c.beginPath();
-      c.moveTo(0, -48);
-      c.lineTo(28, -39);
-      c.lineTo(2, -13);
-      c.fill();
-    }
-  } else if (finish === 'gold' || finish === 'steel') {
-    const gear = finish === 'steel';
-    c.fillStyle = gear ? '#0b182b' : '#ffe593';
-    for (let i = 0; i < 16; i++) {
-      c.rotate(Math.PI / 8);
-      c.fillRect(gear ? -4 : -1, -47, gear ? 8 : 2, gear ? 10 : 7);
-    }
-    c.strokeStyle = '#fff9d9a0';
-    c.lineWidth = 2;
+  c.lineWidth = 0.9;
+  c.strokeStyle = '#ff5a3c1c';
+  for (let band = 6; band < DIE; band += 5) {
     c.beginPath();
-    c.arc(0, 0, 36, 0, 2 * Math.PI);
+    c.arc(0, 0, band, band * 0.2, band * 0.2 + Math.PI * 1.4);
     c.stroke();
-    if (!gear) {
-      c.fillStyle = '#ffefaf26';
-      for (let y = -39; y <= 39; y += 4) c.fillRect(-47, y, 94, 1);
-    }
-  } else if (finish === 'obsidian') {
-    c.strokeStyle = '#ff6950';
-    c.lineWidth = 3;
-    for (const a of [0.28, 2.7, 1.63]) {
-      c.rotate(a);
-      c.beginPath();
-      c.moveTo(-6, -48);
-      c.lineTo(4, -33);
-      c.lineTo(-3, -28);
-      c.lineTo(4, -17);
-      c.stroke();
-    }
+  }
+  c.strokeStyle = '#ff6950';
+  c.lineWidth = 3;
+  for (const a of [0.28, 2.7, 1.63]) {
+    c.rotate(a);
+    c.beginPath();
+    c.moveTo(-6, -48);
+    c.lineTo(4, -33);
+    c.lineTo(-3, -28);
+    c.lineTo(4, -17);
+    c.stroke();
   }
   c.restore();
   c.save();
-  // The die sits in a recess: a soft shadow under the upper lip, then a polished bevel that is
-  // bright where the key light (upper left) strikes it and dark on the far side.
+  // The dome sits in a recess, under a bevel lit from the upper left.
   const recess = c.createRadialGradient(4, 8, DIE * 0.62, 0, 0, DIE);
   recess.addColorStop(0, '#00000000');
   recess.addColorStop(1, '#0000005c');
@@ -1442,15 +1351,24 @@ function drawSetting(c: CanvasRenderingContext2D, id: PegIconId) {
   c.lineWidth = 3.2;
   c.strokeStyle = bevel;
   ring(c, 0, 0, DIE - 1.6);
-  c.lineWidth = 1;
-  c.strokeStyle = '#0000006b';
-  ring(c, 0, 0, DIE - 4.4);
-  c.beginPath();
-  c.arc(0, 0, 41, -2.8, -1.26);
-  c.lineWidth = 2.4;
-  c.strokeStyle = '#fffcdfb0';
-  c.stroke();
   c.restore();
+}
+
+/** Size of a head in a DOM mark, in cell units, so its longest corner stays in the cell. */
+const HEAD_UNIT = 47;
+
+/** A part's head, drawn flat: the same outline and ink its peg has on the board. */
+function drawHead(c: CanvasRenderingContext2D, part: PartId): void {
+  const job = PEG_JOB[part];
+  const trace = (grow: number, colour: string) => {
+    c.fillStyle = colour;
+    c.beginPath();
+    for (const [x, y] of headOutline(job, grow)) c.lineTo(x * HEAD_UNIT, -y * HEAD_UNIT);
+    c.closePath();
+    c.fill();
+  };
+  trace(HEAD_BORDER, HEAD_IVORY);
+  trace(0, PEG_HEADS[job].ink);
 }
 
 /** Scratch layers for the embossed engraving: reused, so the atlas allocates three canvases. */
@@ -1551,6 +1469,7 @@ function drawIcon(
   cy: number,
   scale: number,
   travel = 0,
+  head = false,
 ): void {
   ctx.save();
   ctx.translate(cx, cy);
@@ -1559,8 +1478,20 @@ function drawIcon(
   ctx.clip();
   ctx.save();
   ctx.scale(scale, scale);
+  if (!(id in PEG_JOB)) drawDome(ctx);
   // Keep the opening visible on the two-way pass-through peg.
-  if (id !== 'vanishingPointPeg') drawSetting(ctx, id);
+  else if (head && id !== 'vanishingPointPeg') {
+    const part = id as PartId;
+    const { sides, reach, lift } = PEG_HEADS[PEG_JOB[part]];
+    // A triangle's middle is low: slide it up so the whole head is centred in its cell.
+    ctx.translate(0, sides === 3 ? 12 : 0);
+    drawHead(ctx, part);
+    ctx.restore();
+    ctx.translate(0, (-lift * HEAD_UNIT + (sides === 3 ? 12 : 0)) * scale);
+    stampInk(ctx, id, scale * reach * 1.22, travel);
+    ctx.restore();
+    return;
+  }
   ctx.restore();
   stampInk(ctx, id, scale, travel);
   ctx.restore();
@@ -1580,7 +1511,7 @@ export function pegIconCanvas(id: PegIconId): HTMLCanvasElement | null {
     master.width = master.height = CELL / 2;
     const ink = master.getContext('2d');
     if (!ink) return null;
-    drawIcon(ink, id, CELL / 4, CELL / 4, 0.5);
+    drawIcon(ink, id, CELL / 4, CELL / 4, 0.5, 0, true);
     marks.set(id, master);
   }
   ctx.drawImage(master, 0, 0);
@@ -1614,34 +1545,6 @@ function buildAtlasTexture(): THREE.CanvasTexture {
     for (let frame = 1; frame <= STROKES; frame++)
       tile(ICON_ORDER.length + i * STROKES + frame - 1, id, frame / STROKES);
   });
-  // Separate collars keep the action and silhouette legible at every rank.
-  for (let rank = 1; rank <= 3; rank++) {
-    const index = COLLARS + rank - 1;
-    ctx.save();
-    ctx.translate(((index % GRID) + 0.5) * CELL, (Math.floor(index / GRID) + 0.5) * CELL);
-    const metal = ctx.createLinearGradient(-24, -54, 24, 54);
-    metal.addColorStop(0, '#fff5ce');
-    metal.addColorStop(0.3, rank === 1 ? '#dc8863' : rank === 2 ? '#c2edff' : '#ffdc60');
-    metal.addColorStop(0.72, rank === 1 ? '#783617' : rank === 2 ? '#416078' : '#ad5812');
-    metal.addColorStop(1, '#fff8d2');
-    ctx.lineWidth = 8;
-    ctx.strokeStyle = '#221927';
-    ring(ctx, 0, 0, 53);
-    ctx.strokeStyle = metal;
-    ctx.lineWidth = 5;
-    ring(ctx, 0, 0, 53);
-    const teeth = rank === 1 ? 4 : rank === 2 ? 8 : 12;
-    for (let tooth = 0; tooth < teeth; tooth++) {
-      ctx.rotate((2 * Math.PI) / teeth);
-      ctx.fillStyle = '#261f26';
-      ctx.fillRect(-7, -62, 14, 15);
-      ctx.fillStyle = metal;
-      ctx.fillRect(-5, -61, 10, 13);
-      ctx.fillStyle = rank === 3 ? '#0cdaf2' : '#342a2b';
-      dot(ctx, 0, -55, rank === 3 ? 3.6 : 2.4);
-    }
-    ctx.restore();
-  }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -1653,16 +1556,12 @@ function buildAtlasTexture(): THREE.CanvasTexture {
 const DOME_UV = (DIE * 1.18) / CELL;
 
 const VERTEX = /* glsl */ `
-  attribute vec4 iconCell;
-  varying vec3 collar;
+  attribute vec3 iconCell;
   varying vec3 surface;
   varying vec2 vUv;
   varying float vPhase;
   void main() {
     surface = vec3(uv,iconCell.z);
-    float idx = ${COLLARS}.0 + iconCell.w - 1.;
-    vec2 cell = vec2(mod(idx,${GRID}.0),${GRID - 1}.0-floor(idx/${GRID}.0));
-    collar = vec3((cell+uv)/${GRID}.0,iconCell.w);
     if (iconCell.x < -0.5) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       vUv = vec2(0.0);
@@ -1681,97 +1580,42 @@ const VERTEX = /* glsl */ `
 `;
 
 /*
- * The medallion is a flat card, lit here as the domed glass cabochon it stands for:
- *  - a lens that magnifies the centre of the die a little, as a dome of glass does;
- *  - a recess that darkens towards the rim and reflects a little sky along its upper edge;
- *  - a sharp window highlight and a broad sheen from the key light (upper left);
- *  - a glint that sweeps across now and then, at each peg's own moment;
- *  - then by tier: a pearl rim (Uncommon), a twinkling star (Rare), holographic foil (Epic),
- *    gold glitter with the foil (PLONK rank), and a slow ember breath (hazards).
- * No texture reads beyond the atlas, no branches on per-pixel data that can diverge widely.
+ * A part's emblem is raised ivory with a glint that sweeps across now and then, at each peg's own
+ * moment. A hazard's is lit here as the domed glass it stands for: a lens, a recess that darkens
+ * towards the rim, a window highlight from the upper left and a slow ember breath.
  */
 const FRAGMENT = /* glsl */ `
   uniform sampler2D atlas;
   uniform float clock;
   uniform float motion;
-  varying vec3 collar;
   varying vec3 surface;
   varying vec2 vUv;
   varying float vPhase;
   const float STEP = 1.0 / ${GRID}.0;
   const float DOME = ${DOME_UV.toFixed(4)};
-  float hash(vec2 q) {
-    return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
-  }
   void main() {
     vec2 p = surface.xy - 0.5;
     float r = length(p) / DOME;
-    float tier = surface.z;
+    float cursed = step(0.5, surface.z);
     vec2 origin = vUv - surface.xy * STEP;
-    vec2 lensed = r < 1.0 ? p * (0.92 + 0.08 * r * r) : p;
+    vec2 lensed = r < 1.0 ? p * (1.0 - cursed * 0.08 * (1.0 - r * r)) : p;
     vec4 tex = texture2D(atlas, origin + (lensed + 0.5) * STEP);
-    float metalA = 0.0;
-    if(collar.z>0.5){
-      vec4 metal=texture2D(atlas,collar.xy);
-      tex.rgb=mix(tex.rgb,metal.rgb,metal.a);
-      tex.a=max(tex.a,metal.a);
-      metalA = metal.a;
-    }
     if (tex.a < 0.04) discard;
     vec2 q = p / DOME;
+    float sweep = fract(clock * 0.075 + vPhase) * 3.4 - 1.7;
+    float glint = exp(-pow((dot(q, vec2(0.8, 0.6)) - sweep) * 6.5, 2.0)) * motion;
+    tex.rgb += vec3(1.0, 0.97, 0.9) * glint * 0.16;
     if (r < 1.0) {
       vec3 n = vec3(q, sqrt(max(0.0, 1.0 - r * r)));
       float fres = pow(1.0 - n.z, 2.0);
-      // Lit from the upper left: the near side of the dome a little brighter than the far side.
-      tex.rgb *= (1.0 - 0.3 * fres) * (0.92 + 0.16 * dot(q, vec2(-0.6, 0.8)));
-      tex.rgb += vec3(0.55, 0.68, 0.86) * fres * smoothstep(-0.1, 0.9, n.y) * 0.22;
-      // Light through coloured glass gathers on the far side of the recess: a caustic crescent
-      // in the die's own colour.
-      float far = pow(max(0.0, dot(normalize(q + 1e-4), vec2(0.6, -0.8))), 3.0);
-      tex.rgb += tex.rgb * far * smoothstep(0.5, 0.86, r) * smoothstep(1.0, 0.86, r) * 1.1;
-      // The reflection of a window with a mullion, bent by the dome, in the upper left.
-      vec2 w = mat2(0.82, 0.57, -0.57, 0.82) * (q - vec2(-0.36, 0.44));
-      float pane = smoothstep(0.2, 0.15, abs(w.x)) * smoothstep(0.11, 0.07, abs(w.y));
-      pane *= smoothstep(0.0, 0.03, abs(w.x));
-      vec3 h = normalize(vec3(-0.42, 0.62, 0.66) + vec3(0.0, 0.0, 1.0));
+      vec3 h = normalize(vec3(-0.42, 0.62, 1.66));
       float ndh = max(dot(n, h), 0.0);
-      float spec = pow(ndh, 110.0) * 0.9 + pow(ndh, 12.0) * 0.07 + pane * 0.3;
-      float sweep = fract(clock * 0.075 + vPhase) * 3.4 - 1.7;
-      float band = dot(q, vec2(0.8, 0.6));
-      float glint = exp(-pow((band - sweep) * 6.5, 2.0)) * motion * n.z;
-      float strength = tier < -0.5 ? 0.12 : 0.16 + 0.13 * tier;
-      vec3 glintTint = vec3(1.0, 0.97, 0.9);
-      if (tier > 2.5) {
-        vec3 holo = 0.5 + 0.5 * cos(6.2832 * (band * 0.9 + clock * 0.05 + vPhase) + vec3(0.0, 2.1, 4.2));
-        glintTint = mix(glintTint, holo, 0.65);
-        // Holographic foil on the rim only, so the die keeps its colour and its job.
-        float rim = smoothstep(0.66, 0.97, r);
-        vec3 foil = tier > 3.5 ? mix(holo, vec3(1.0, 0.82, 0.42), 0.55) : holo;
-        tex.rgb = mix(tex.rgb, foil * (0.7 + 0.5 * fres), rim * 0.36);
-      }
-      if (tier > 3.5) {
-        vec2 cellId = floor(surface.xy * 44.0);
-        float seed = hash(cellId + vPhase * 17.0);
-        float flicker = pow(0.5 + 0.5 * sin(clock * 3.1 + seed * 40.0), 14.0);
-        float speck = step(0.9, seed) * flicker * (1.0 - smoothstep(0.25, 0.5, length(fract(surface.xy * 44.0) - 0.5)));
-        tex.rgb += vec3(1.0, 0.86, 0.52) * speck * 0.95;
-      }
-      if (tier > 1.5) {
-        vec2 d = q - vec2(-0.32, 0.36);
-        float twinkle = 0.55 + 0.45 * sin(clock * 1.9 + vPhase * 6.2832);
-        float star = 0.0022 / (abs(d.x * d.y) + 0.0022) * exp(-dot(d, d) * 18.0);
-        tex.rgb += (tier > 2.5 ? vec3(1.0, 0.95, 1.0) : vec3(0.82, 0.92, 1.0)) * star * twinkle * 0.55;
-      } else if (tier > 0.5) {
-        tex.rgb += vec3(0.74, 1.0, 0.86) * smoothstep(0.55, 1.0, r) * 0.1;
-      } else if (tier < -0.5) {
-        float breath = 0.5 + 0.5 * sin(clock * 1.7 + vPhase * 6.2832);
-        tex.rgb += vec3(1.0, 0.24, 0.08) * fres * (0.16 + 0.22 * breath);
-      }
-      tex.rgb += spec + glintTint * glint * strength;
-    } else if (metalA > 0.0) {
-      // The rank collar is polished metal: brightest where it faces the key light.
-      float face = max(0.0, dot(normalize(q), vec2(-0.56, 0.83)));
-      tex.rgb += pow(face, 6.0) * 0.35 * metalA;
+      float spec = pow(ndh, 110.0) * 0.9 + pow(ndh, 12.0) * 0.07;
+      float breath = 0.5 + 0.5 * sin(clock * 1.7 + vPhase * 6.2832);
+      vec3 dome = tex.rgb * (1.0 - 0.3 * fres) * (0.92 + 0.16 * dot(q, vec2(-0.6, 0.8)));
+      dome += vec3(0.55, 0.68, 0.86) * fres * smoothstep(-0.1, 0.9, n.y) * 0.22;
+      dome += vec3(1.0, 0.24, 0.08) * fres * (0.16 + 0.22 * breath) + spec;
+      tex.rgb = mix(tex.rgb, dome, cursed);
     }
     gl_FragColor = tex;
     #include <tonemapping_fragment>
@@ -1783,7 +1627,7 @@ const FRAGMENT = /* glsl */ `
 let atlas: THREE.CanvasTexture | undefined;
 export function createPegIcons(count: number, capRadius: number): PegIcons {
   atlas ??= buildAtlasTexture();
-  const cells = new THREE.InstancedBufferAttribute(new Float32Array(count * 4).fill(-1), 4);
+  const cells = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(-1), 3);
   const clock = { value: 0 };
   const motion = { value: 1 };
   const size = capRadius * 2.85;
@@ -1811,7 +1655,7 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
 
   return {
     mesh,
-    set(id, icon, position, tilt, scale, spinRad = 0, squash, tier = 0, rank = 0, stroke = 0) {
+    set(id, icon, position, tilt, scale, spinRad = 0, squash, stroke = 0) {
       if (!icon) {
         icons.set(id, null);
         return;
@@ -1828,7 +1672,7 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
       matrix.compose(position, rotQuat, scaleVec.setScalar(scale));
       if (squash) matrix.premultiply(squash);
       const slot = icons.set(id, matrix);
-      cells.setXYZW(slot, idx % GRID, Math.floor(idx / GRID), tier, rank);
+      cells.setXYZ(slot, idx % GRID, Math.floor(idx / GRID), icon in PEG_JOB ? 0 : 1);
     },
     update(dt, still) {
       motion.value = still ? 0 : 1;
