@@ -1,5 +1,26 @@
 # Design log
 
+## 2026-12-24 · Cards to hold, an album to fill (presentation only)
+
+The Card Index listed every card as a row of text. It is now an album.
+
+- **Pockets.** Each card a drop is played with goes in: pegs on the board, cards in the gallery, their
+  motifs and the loaded PLONK. The Mint's pegs count when the Mint drops. A missing card leaves its
+  shadow and name. The six peg combinations have a page of their own and stay unnamed until found.
+- **Pages.** Cards are grouped by kind and rarity, each with a count. Light runs down a page the first
+  time it is opened complete, and its heading stays gilt.
+- **New cards.** The Card Index button says how many are waiting to be looked at, and a dot marks each
+  one until its page has been opened.
+- **In the hand.** Press a card and it lifts out of its pocket. It leans after a finger on a loose
+  spring, the light and film follow, and the figure shifts behind its arch. The arrows go through the
+  tab. Cards opened in the Shoppe and the gallery handle the same way.
+- A phone's own tilt leans the card where the browser already shares motion. Nothing asks for it.
+
+A missing card can still be opened and read. Prices, rarity filters and planned unlocks stay under
+**How to play → Index**. The album is kept on the device and pays nothing. It starts from the first
+drop after this change, with any combinations already found and their pegs. Reduced motion holds
+cards flat.
+
 ## 2026-12-24 · One cabinet, three places (presentation only)
 
 **More** led to a blank sheet with three equal boxes. The title is now the way between places.

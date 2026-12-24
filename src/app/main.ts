@@ -15,7 +15,7 @@ import { nextDropState, relicCue, relicLine, relicStage } from './relicShowcase.
 import { mountExhibitGlass } from '../ui/exhibitGlass.ts';
 import { activeChoices, traceOptions, isExhibit, holdUnavailable } from '../core/index.ts';
 import { offerName } from '../ui/exhibitControls.ts';
-import { handleRelic, stampRank } from '../ui/craft.ts';
+import { stampRank } from '../ui/craft.ts';
 import { impactSeconds } from '../render/impacts.ts';
 import { scoreFlight } from '../ui/scoreFlight.ts';
 import {
@@ -223,7 +223,6 @@ import { pegDetails, pegDestinations, pegStats } from '../ui/pegDetails.ts';
 import { pegMark } from '../ui/pegMark.ts';
 import { mountPegInspector } from '../ui/pegInspector.ts';
 import {
-  cardIndexBody,
   contractBody,
   endBody,
   helpBody,
@@ -249,7 +248,11 @@ import '../ui/aimBar.css';
 import '../ui/critLaunch.css';
 import '../ui/insights.css';
 import '../ui/tactile.css';
+import { ALBUM_PAGES, albumKey, cardsInPlay, createAlbum } from './album.ts';
+import { cardAlbumBody } from '../ui/cardAlbum.ts';
+import { holdCard } from '../ui/cardHold.ts';
 import '../ui/cardPlate.css';
+import '../ui/cardAlbum.css';
 import '../ui/landscape.css';
 import '../ui/showtime.css';
 import { fitShopPage } from '../ui/shopLayout.ts';
@@ -639,7 +642,7 @@ function main(): void {
     const body = document.createElement('div');
     body.className = 'modal-body vitrine-inspect';
     const face = relicShopFace(id, edition);
-    handleRelic(face);
+    holdCard(face);
     stampRank(face, shown?.relicRanks?.[id] ?? 0);
     const copy = document.createElement('div');
     copy.className = 'vitrine-inspect-copy';
@@ -862,6 +865,7 @@ function main(): void {
     prefs,
   );
   const comboLog = createComboLog();
+  const album = createAlbum(comboLog.list);
   function clearLanded() {
     playback.clearResting();
     histories.clear();
@@ -2553,6 +2557,7 @@ function main(): void {
     const automatic = settings.steering === 'off';
     const live = controller.beginTilt(at);
     if (typeof live === 'string') return announcer.toast(live);
+    album.collect(cardsInPlay(before));
     const { frame: drop, aim: stop } = live;
     let result: DispatchResult | undefined;
     const zone = stop.zone;
@@ -4247,6 +4252,7 @@ function main(): void {
     const result = mint.dispatch({ type: 'drop', slot, now });
     if (result.rejected || !result.drop || result.brass === undefined) return;
     if (manual) manualSlot = slot;
+    album.collect(initial.placements.map((p) => p.part));
     let crossed = false;
     lastSlot = slot;
     hopperWait = hopperInterval(mint.state().hopperLevel) / 1000;
@@ -5103,7 +5109,7 @@ function main(): void {
     const modal = modals.open({
       title: 'Mint paused',
       className: 'modal-small modal-pause',
-      body: mintMenuBody(mintPauseRows(mint.state()), {
+      body: mintMenuBody(mintPauseRows(mint.state()), album.fresh().size, {
         onResume: () => modal.close(),
         onTutorial: () => openTutorial(),
         onHelp: () => openHelp(),
@@ -5154,6 +5160,7 @@ function main(): void {
           seed: shown.seed,
           speed: settings.speed,
           sound: settings.sound,
+          indexNews: album.fresh().size,
         },
         {
           onResume: () => pauseModal?.close(),
@@ -5397,7 +5404,23 @@ function main(): void {
     modals.open({
       title: 'Card Index',
       className: 'modal-tall',
-      body: cardIndexBody(),
+      body: cardAlbumBody(
+        modals,
+        {
+          pages: ALBUM_PAGES,
+          keyOf: albumKey,
+          collected: album.collected(),
+          fresh: album.fresh(),
+        },
+        {
+          onSeen: album.markSeen,
+          onLift: () => sound.cue('flip'),
+          onComplete: () => {
+            sound.cue('clear');
+            haptics.action('lock', prefs.reducedMotion);
+          },
+        },
+      ),
     });
   }
 
@@ -5407,6 +5430,7 @@ function main(): void {
       className: 'modal-small',
       body: recordsBody(
         [...mintRecordRows(mint.state()), ...recordRows(controller.records())],
+        album.fresh().size,
         () => openCardIndex(),
       ),
     });

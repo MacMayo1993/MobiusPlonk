@@ -109,6 +109,7 @@ export function createComboLog() {
   const saved = readJson<{ found: readonly string[] }>(KEY, { found: [] }).found;
   const found = new Set(PAIR_IDS.filter((id) => Array.isArray(saved) && saved.includes(id)));
   return {
+    list: (): readonly Synergy[] => [...found],
     /** Record a combination. `fresh` is true only the first time. */
     find(effect: Synergy): { fresh: boolean; count: number; total: number } {
       const fresh = !found.has(effect);

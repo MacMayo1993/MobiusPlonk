@@ -618,40 +618,15 @@ function statGrid(rows: readonly StatRow[]): HTMLElement {
   return grid;
 }
 
-export function cardIndexBody(): HTMLElement {
-  const body = el('div', 'modal-body help');
-  body.append(
-    tabs([
-      {
-        label: 'All Cards',
-        build: () =>
-          catalogSection([
-            ...allPartEntries(),
-            ...allRelicEntries(),
-            ...allDiscEntries(),
-            ...allStampEntries(),
-          ]),
-      },
-      { label: 'Parts', build: () => catalogSection(allPartEntries()) },
-      { label: 'Relics', build: () => catalogSection(allRelicEntries()) },
-      { label: 'PLONKS', build: () => catalogSection(allDiscEntries()) },
-      {
-        label: 'Motifs',
-        build: () =>
-          catalogSection(
-            allStampEntries(),
-            'Buy motifs for pegs or gallery cards in the workshop. One per peg. They survive part swaps and pause under hazards.',
-          ),
-      },
-    ]),
-  );
-  return body;
+/** The Card Index button says how many cards are waiting to be looked at. */
+function indexButton(className: string, news: number, onIndex: () => void): HTMLButtonElement {
+  return button(`Card Index${news ? ` · ${news} new` : ''}`, className, onIndex);
 }
 
-export function recordsBody(rows: readonly StatRow[], onIndex?: () => void): HTMLElement {
+export function recordsBody(rows: readonly StatRow[], news = 0, onIndex?: () => void): HTMLElement {
   const body = el('div', 'modal-body');
   body.append(statGrid(rows));
-  if (onIndex) body.append(button('Card Index', 'btn btn-wide', onIndex));
+  if (onIndex) body.append(indexButton('btn btn-wide', news, onIndex));
   body.append(el('p', 'setting-note', 'Saved on this device.'));
   return body;
 }
@@ -675,7 +650,11 @@ function pauseDetails(label: string): HTMLDetailsElement {
 }
 
 /** Behind the Mint's menu button: everything the title screen no longer carries. */
-export function mintMenuBody(stats: readonly StatRow[], handlers: MintMenuHandlers): HTMLElement {
+export function mintMenuBody(
+  stats: readonly StatRow[],
+  news: number,
+  handlers: MintMenuHandlers,
+): HTMLElement {
   const body = el('div', 'modal-body pause');
   const resume = button('Resume', 'btn btn-primary btn-wide', handlers.onResume);
   resume.dataset.autofocus = '';
@@ -684,7 +663,7 @@ export function mintMenuBody(stats: readonly StatRow[], handlers: MintMenuHandle
     button('Settings', 'btn', handlers.onSettings),
     button('Records', 'btn', handlers.onRecords),
   );
-  const indexBtn = button('Card Index', 'btn btn-wide', handlers.onIndex);
+  const indexBtn = indexButton('btn btn-wide', news, handlers.onIndex);
   const details = pauseDetails('Mint details');
   details.append(statGrid(stats));
   const more = el('div', 'pause-links');
@@ -706,6 +685,8 @@ export interface PauseInfo {
   readonly seed: number;
   readonly speed: number;
   readonly sound: boolean;
+  /** Cards collected since the player last looked. */
+  readonly indexNews: number;
 }
 
 export interface PauseHandlers {
@@ -755,7 +736,7 @@ export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement
   toggles.append(
     button('Settings', 'btn', handlers.onSettings),
     button('Records', 'btn', handlers.onRecords),
-    button('Card Index', 'btn', handlers.onIndex),
+    indexButton('btn', info.indexNews, handlers.onIndex),
     button('Save to Mint', 'btn', handlers.onMenu),
   );
   const details = pauseDetails('Run details');
