@@ -36,6 +36,8 @@ export * from './run/overkill.ts';
 export * from './run/endless.ts';
 export * from './run/hazards.ts';
 export * from './run/step.ts';
+export * from './run/daily.ts';
+export * from './content/daily.ts';
 export * from './save/save.ts';
 export * from './rules/links.ts';
 

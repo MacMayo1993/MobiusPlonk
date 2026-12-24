@@ -225,6 +225,15 @@ function plateFace(model: FaceModel, priceBadge?: HTMLElement): HTMLElement {
     span.setAttribute('aria-hidden', 'true');
     front.append(span);
   }
+  if (finish) {
+    const [coat, lit, wash] = ['motif-coat', 'motif-lit', 'motif-wash'].map((layer) => {
+      const span = el('span', layer);
+      span.setAttribute('aria-hidden', 'true');
+      return span;
+    });
+    front.prepend(coat!);
+    front.append(wash!, lit!);
+  }
   card.append(front);
   return card;
 }

@@ -1,0 +1,188 @@
+.daily-intro,
+.daily-result {
+  display: grid;
+  gap: 14px;
+  text-align: center;
+}
+
+.daily-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 118px));
+  justify-content: center;
+  gap: 10px;
+}
+
+.daily-card {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.daily-goal {
+  margin: 0;
+  font: 600 24px/1.15 var(--display);
+}
+
+.daily-rules {
+  margin: 0;
+  font-size: 16px;
+}
+
+.daily-score {
+  font: 600 clamp(44px, 15vw, 68px) / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.daily-result.is-won .daily-score {
+  color: #8a5a00;
+}
+
+.daily-bars {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.daily-bars li {
+  display: grid;
+  grid-template-columns: 58px 1fr minmax(64px, auto);
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.daily-bars i {
+  height: 14px;
+  background: #2f6da8;
+  border-radius: 2px;
+  transform: scaleX(max(0.015, var(--share)));
+  transform-origin: left;
+  animation: daily-bar 620ms var(--ease-out) backwards;
+}
+
+.daily-bars li:nth-child(2) i {
+  animation-delay: 120ms;
+}
+
+.daily-bars li:nth-child(3) i {
+  animation-delay: 240ms;
+}
+
+.daily-bars b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes daily-bar {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.daily-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 20px;
+  margin: 0;
+}
+
+.daily-actions {
+  flex-wrap: wrap;
+}
+
+:root[data-motion='reduced'] .daily-bars i {
+  animation: none;
+}
+
+/* The title's way in, under the prompt. */
+.menu-daily {
+  display: grid;
+  min-height: 52px;
+  padding: 7px 22px;
+  color: #fff6e2;
+  font: 600 19px/1.15 var(--display);
+  background: #1c1822d9;
+  border: 1px solid #c9a86a80;
+  border-radius: 8px;
+  pointer-events: auto;
+}
+
+.menu-daily small {
+  color: #ffdc8f;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* A phone on its side: the cards or the score beside the rest, and the way in clear of the board. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .modal-scrim.modal-daily.modal-small > .modal {
+    width: min(94vw, 640px);
+    max-width: none;
+  }
+
+  .daily-intro {
+    grid-template-columns: minmax(0, 330px) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 20px;
+  }
+
+  .daily-result .daily-score {
+    font-size: 48px;
+  }
+
+  .daily-intro .daily-cards {
+    grid-row: 1 / 4;
+  }
+
+  .daily-result {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    align-items: center;
+    gap: 6px 22px;
+  }
+
+  .daily-result .daily-bars {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+
+  .daily-result .daily-actions {
+    grid-column: 1 / -1;
+  }
+
+  .menu-daily {
+    position: absolute;
+    top: 0;
+    right: calc(100% + 24px);
+    width: max-content;
+  }
+}
+
+/* A short phone: New game and the daily board share a row, clear of the places. */
+@media (orientation: portrait) and (max-height: 720px) {
+  .menu-actions {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-items: center;
+    width: min(94vw, 340px);
+    row-gap: 4px;
+  }
+
+  .menu-resume {
+    grid-column: 1 / -1;
+  }
+
+  .menu-new {
+    padding-inline: 8px;
+  }
+
+  .menu-daily {
+    padding-inline: 14px;
+  }
+
+  .menu-new[hidden] + .menu-daily {
+    grid-column: 1 / -1;
+  }
+}

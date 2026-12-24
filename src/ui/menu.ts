@@ -6,6 +6,7 @@ export interface MenuHandlers {
   onEnter(letters: readonly HTMLElement[]): void;
   /** Start over while a saved run stands. */
   onNewGame(): void;
+  onDaily(): void;
   /** A place was picked by name instead of by swiping. */
   onPlace(place: TitlePlace): void;
 }
@@ -19,6 +20,8 @@ export interface TitleView {
   readonly place: TitlePlace;
   /** The run the title resumes, or null when there is none. */
   readonly saved: string | null;
+  /** Today's board and how the player's try stands, or null while it is locked. */
+  readonly daily: { readonly name: string; readonly news: string } | null;
   /** What is waiting in the other places. */
   readonly news: { readonly mint: string; readonly shoppe: string };
   /** A place with something to collect or open. */
@@ -322,6 +325,10 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   const word = enter.querySelector<HTMLElement>('.logo-plonk')!;
   word.after(sign);
   const fresh = button('New game', 'menu-new', () => handlers.onNewGame());
+  const daily = button('', 'menu-daily', () => handlers.onDaily());
+  const dailyLabel = el('span');
+  const dailyNews = el('small');
+  daily.append(dailyLabel, dailyNews);
   const nav = el('nav', 'menu-places');
   nav.setAttribute('aria-label', 'Places');
   const tabs = TITLE_PLACES.map((place) => {
@@ -331,7 +338,7 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
     return tab;
   });
   const actions = el('div', 'menu-actions');
-  actions.append(resume, fresh);
+  actions.append(resume, fresh, daily);
   lockup.append(logo, actions);
   element.append(lockup, nav);
   root.append(element);
@@ -355,7 +362,7 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
 
   let shownBefore = false;
   return {
-    show({ place, saved, news, ready, open }) {
+    show({ place, saved, daily: board, news, ready, open }) {
       const arriving = element.hidden;
       element.hidden = false;
       element.dataset.place = place;
@@ -369,6 +376,9 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
       progress.hidden = !detail;
       progress.textContent = detail ?? '';
       fresh.hidden = !home || saved === null;
+      daily.hidden = !home || !board;
+      dailyLabel.textContent = board?.name ?? '';
+      dailyNews.textContent = board?.news ?? '';
       nav.hidden = !open;
       enter.setAttribute(
         'aria-label',

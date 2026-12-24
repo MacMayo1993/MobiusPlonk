@@ -51,9 +51,19 @@ export interface LiveContract extends Pick<ReturnType<typeof beginTiltLaunch>, '
   advance(tick: number, force: number): DispatchResult | undefined;
 }
 
-const STALE = 'This run changed in another tab. Reopen it from the Mint.';
+export const STALE = 'This run changed in another tab. Reopen it from the Mint.';
 
 export type RecordKey = 'bestDrop' | 'bestRound' | 'bestTotal';
+
+/** Settle a drop a reload cut short. No sensor survives one, so the unseen rest falls like Skip. */
+export function replayTilt(run: RunState, journal: TiltJournal): StepResult {
+  const flight = beginTiltLaunch(run, journal.at);
+  for (const [from, to, force] of journal.intervals) {
+    flight.advance(from);
+    flight.advance(to, force);
+  }
+  return flight.advance(Infinity)!;
+}
 
 export function createController(
   mint: MintController,
@@ -195,15 +205,7 @@ export function createController(
       pending = undefined;
       current = sessionText ? decodeRun(sessionText) : null;
       const journal = sessionText && decodeTilt(sessionText);
-      if (journal && current?.phase === 'aiming') {
-        const flight = beginTiltLaunch(current, journal.at);
-        for (const [from, to, force] of journal.intervals) {
-          flight.advance(from);
-          flight.advance(to, force);
-        }
-        // No sensor survives a reload. Resolve the unseen remainder just like Skip.
-        commit(flight.advance(Infinity)!);
-      }
+      if (journal && current?.phase === 'aiming') commit(replayTilt(current, journal));
       return current;
     },
     beginTilt(at) {

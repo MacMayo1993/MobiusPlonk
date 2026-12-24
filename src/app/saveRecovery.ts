@@ -9,8 +9,16 @@ type SaveKind = 'mint' | 'run';
 export type RecoveryLayout = 'starter-58' | 'starter';
 export type SaveSnapshot = Readonly<Record<SaveKind, string | null>>;
 /** Where a board reload lands; the Mint entries can open a page on arrival. */
-export type CabinetEntry = 'mint' | 'mint-run' | 'mint-shoppe' | 'contract' | 'contract-new';
-const entries: readonly string[] = ['mint', 'mint-run', 'mint-shoppe', 'contract', 'contract-new'];
+export type CabinetEntry =
+  'mint' | 'mint-run' | 'mint-shoppe' | 'contract' | 'contract-new' | 'daily';
+const entries: readonly string[] = [
+  'mint',
+  'mint-run',
+  'mint-shoppe',
+  'contract',
+  'contract-new',
+  'daily',
+];
 const layouts = ['starter-58', 'starter'] as const;
 const layoutBootKey = 'mobius-plonk/next-cabinet-entry';
 

@@ -1,5 +1,49 @@
 # Design log
 
+## 2026-12-24 · Motif coats (presentation only)
+
+A card struck with a motif showed it only as a small tag on plain paper. It now wears the motif from
+edge to edge: Abstract's point, line and plane, Euclidean's triangles, Surreal's sky, Renaissance gold
+leaf, Fractal's nested triangles, Minimalist's two rules, Non-Euclidean's circles.
+
+- **Shine.** The motif's own lines light up in a band that follows the lean, and its colors wash the
+  other way. The name ribbon stays above the light and keeps the card's type color.
+- **Everywhere.** The Shoppe, the gallery, the album and held cards share it. Only a held card's light
+  moves, and album pockets leave the light out.
+- **Tilt.** An iPhone shares its tilt only after a tap allows it, so a held card offers **Tilt phone
+  to move the card**. A yes is remembered and renewed by the tap that opens the next card. Reduced
+  motion leaves the offer out.
+- **Savants.** One opened from the gallery is now a held card too.
+
+## 2026-12-24 · The sky turns back (presentation only)
+
+A level's first crossing still turns the sky over, but it no longer stays red for the whole level. The
+next crossing sweeps it back once the turn has finished, or the next round does, whichever comes
+first. It then rests until the next level, so the turn is seen once.
+
+## 2026-12-24 · The daily board
+
+A reason to come back tomorrow: one board a day, the same for everyone.
+
+- **The board.** The day number alone decides it: the starter cabinet, a working peg combination with
+  seven more pegs, a Savant and two cards, and the rule and hazards of a level with no boss or house
+  visitor. Nothing a player owns reaches it, and its
+  pegs and cards cannot be moved. The day follows the player's own calendar.
+- **One try.** Three drops, and every drop counts, past the goal or not. The try is saved from the
+  moment it starts and each drop from the moment it leaves, so a reload settles it instead of taking it
+  back. A try left overnight closes with what it scored.
+- **The goal.** The eighth of twelve unsteered games on that board, played on streams no real drop uses
+  and rounded up. Unsteered play beats it a little under half the time.
+- **After it.** The result shows each drop, days in a row and goals beaten. **Share result** sends a
+  short message with a square per drop: gold for a third of the goal, blue for half of that, red for
+  any points. **Share clip** films the best PLONK while its replay is still held.
+- **Apart from the run.** It has its own save. It pays no seals, cash or records and leaves the saved
+  run alone. Its cards do go in the album.
+
+Scores are kept on the device and nothing checks them, so there is no leaderboard. The board and the
+goal can change for a day if a rules update lands on it; a try already started keeps its own.
+`RULES_VERSION` does not move, because no other drop changes.
+
 ## 2026-12-24 · Cards to hold, an album to fill (presentation only)
 
 The Card Index listed every card as a row of text. It is now an album.

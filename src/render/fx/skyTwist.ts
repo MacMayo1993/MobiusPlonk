@@ -12,6 +12,10 @@ export interface SkyTwist {
   turn(face: 0 | 1, from: 'left' | 'right'): void;
   /** Turn the old painting over to show a new one on its back. */
   reveal(from: THREE.Texture, to: THREE.Texture): void;
+  /** Sweep back the way it came, to the resting sky. */
+  turnBack(): void;
+  /** A turn has finished and is still showing. */
+  resting(): boolean;
   /** Back to the painting; `now` drops it with no fade. */
   settle(now?: boolean): void;
   /** Covering the background right now. */
@@ -117,6 +121,8 @@ export function createSkyTwist(prefs: Prefs): SkyTwist {
   mesh.renderOrder = -1000;
   mesh.visible = false;
   let turned = false;
+  /** Sweeping back from the turned side. */
+  let returning = false;
   /** The new painting takes over as the resting sky. */
   const endReveal = () => {
     if (!uniforms.reveal.value) return;
@@ -127,6 +133,7 @@ export function createSkyTwist(prefs: Prefs): SkyTwist {
     turned = false;
     mesh.visible = false;
   };
+  const isTurned = () => turned && !returning && !uniforms.reveal.value;
   return {
     mesh,
     active: () => mesh.visible,
@@ -144,6 +151,7 @@ export function createSkyTwist(prefs: Prefs): SkyTwist {
       uniforms.turn.value = 0;
       uniforms.flat2d.value = 0;
       uniforms.mixBack.value = 1;
+      returning = false;
       turned = true;
       mesh.visible = true;
     },
@@ -156,9 +164,17 @@ export function createSkyTwist(prefs: Prefs): SkyTwist {
       // Reduced motion crossfades to the turned sky; nothing sweeps.
       uniforms.flat2d.value = prefs.reducedMotion ? 1 : 0;
       uniforms.mixBack.value = prefs.reducedMotion ? 0 : 1;
+      returning = false;
       turned = true;
       mesh.visible = true;
     },
+    turnBack() {
+      if (!isTurned()) return;
+      // A crossfaded sky, or motion turned off since, fades instead of sweeping.
+      if (prefs.reducedMotion || uniforms.flat2d.value) turned = false;
+      else returning = true;
+    },
+    resting: () => isTurned() && uniforms.turn.value === 1,
     settle(now = false) {
       if (uniforms.reveal.value) {
         if (now) endReveal();
@@ -175,7 +191,17 @@ export function createSkyTwist(prefs: Prefs): SkyTwist {
       map.updateMatrix();
       uniforms.frame.value.copy(map.matrix);
       uniforms.level.value = intensity;
-      uniforms.turn.value = Math.min(1, uniforms.turn.value + dt / TURN_SECONDS);
+      uniforms.turn.value = THREE.MathUtils.clamp(
+        uniforms.turn.value + (returning ? -dt : dt) / TURN_SECONDS,
+        0,
+        1,
+      );
+      if (returning && uniforms.turn.value === 0) {
+        returning = turned = false;
+        uniforms.mixBack.value = 0;
+        mesh.visible = false;
+        return;
+      }
       if (uniforms.reveal.value) {
         const next = uniforms.nextMap.value!;
         next.updateMatrix();

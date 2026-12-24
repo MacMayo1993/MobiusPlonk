@@ -1,10 +1,11 @@
+import { motionArrived, offerCardTilt } from './cardMotion.ts';
 import { createCardLean, createGrip } from './cardLean.ts';
 
 const still = () => document.documentElement.dataset.motion === 'reduced';
 
 /**
  * Put a printed plate in the player's hand. It leans after a finger, or the phone itself where
- * the browser already shares motion, and its light, film and figure shift with the lean.
+ * the player shares motion, and its light, film and figure shift with the lean.
  */
 export function holdCard(host: HTMLElement): void {
   const face = host.querySelector<HTMLElement>('.card-front');
@@ -73,15 +74,26 @@ export function holdCard(host: HTMLElement): void {
   for (const name of ['pointerup', 'pointercancel', 'pointerleave'] as const)
     host.addEventListener(name, release);
 
-  // No permission is asked for here. Without motion access the finger does it all.
   const tilt = ({ beta, gamma }: DeviceOrientationEvent) => {
     if (!host.isConnected) return window.removeEventListener('deviceorientation', tilt);
-    if (beta === null || gamma === null || pressed !== null) return;
+    if (beta === null || gamma === null) return;
+    motionArrived();
+    withdraw?.();
+    if (pressed !== null) return;
     const { x, y } = grip(beta, gamma, window.screen.orientation?.angle ?? 0);
     if (Math.abs(x - lean.tx) + Math.abs(y - lean.ty) < 0.02) return;
     lean.aim(x, y);
     wake();
   };
+  const withdraw = still()
+    ? undefined
+    : offerCardTilt(host, () => {
+        // Listen afresh: a listener from before the player said yes may stay silent.
+        window.removeEventListener('deviceorientation', tilt);
+        window.addEventListener('deviceorientation', tilt);
+        lean.nudge(7, -3);
+        wake();
+      });
   // The card is not in the page yet when it is built.
   requestAnimationFrame(() => {
     if (!host.isConnected) return;
