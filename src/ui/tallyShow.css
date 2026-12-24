@@ -1,0 +1,68 @@
+/* The drop's score, counted over the board while the recap sheet waits below it. */
+.tally-show {
+  grid-area: 1 / 1;
+  align-self: center;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 26px 12px;
+  container-type: inline-size;
+  pointer-events: none;
+  font-family: var(--display);
+  font-variant-numeric: lining-nums tabular-nums;
+  background: radial-gradient(ellipse 54% 50% at 50% 50%, rgb(10 9 14 / 0.84), transparent);
+}
+.tally-show.is-leaving {
+  opacity: 0;
+  transition: opacity 260ms ease-in 240ms;
+}
+.tally-parts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+}
+.tally-part {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 5px 12px 7px;
+  color: #fff6e2;
+  background: #1f5a86;
+  border: 1px solid #ffffff52;
+  border-radius: 4px;
+  box-shadow: 0 3px 0 #00000059;
+}
+.tally-part.is-mult {
+  background: #a8432b;
+}
+.tally-part.is-factor {
+  background: #6b4a86;
+}
+.tally-part b {
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.tally-part small {
+  font-size: 15px;
+}
+.tally-total {
+  color: #fff6e2;
+  /* One long score still fits the narrowest phone. */
+  font-size: min(calc(58px + 34px * var(--weight)), calc(150cqi / var(--score-length)));
+  font-weight: 700;
+  line-height: 1;
+  text-shadow:
+    0 2px 0 #3a2410,
+    0 5px 16px #000000b3;
+}
+.tally-total.is-final {
+  color: #ffd873;
+}
+.is-debit .tally-total {
+  color: #ff9d86;
+}

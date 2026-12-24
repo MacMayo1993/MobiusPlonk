@@ -19,6 +19,8 @@ export interface Sound {
   cue(cue: UiCue): void;
   /** The bed under a drop. Silent with Sound or Music off. */
   readonly music: Music;
+  /** One part of the drop's score landing: `rise` climbs the scale, `weight` 0–1 hits harder. */
+  count(rise: number, weight: number, last: boolean): void;
   /** Everything the game plays, as a track to record. Null with Sound off or before a gesture. */
   listen(): { readonly track: MediaStreamTrack; stop(): void } | null;
 }
@@ -411,6 +413,25 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
 
   return {
     music,
+    count(rise, weight, last) {
+      if (!last) {
+        noise({ filter: 'highpass', frequency: 3000, duration: 0.03, gain: 0.12, wet: 0 });
+        tone(note(6 + rise), { type: 'triangle', duration: 0.16, gain: 0.11, wet: 0.1 });
+        return;
+      }
+      // The final figure: a weight on a wooden table, and a chord that opens with the score.
+      noise({ filter: 'lowpass', frequency: 620, duration: 0.14, gain: 0.16 + 0.2 * weight });
+      tone(118, { type: 'sine', glideTo: 46, duration: 0.3, gain: 0.14 + 0.2 * weight });
+      const chord = weight > 0.7 ? [0, 2, 4, 7] : weight > 0.35 ? [0, 2, 4] : [0, 2];
+      for (const degree of chord)
+        tone(note(6 + rise + degree), {
+          type: 'triangle',
+          at: 0.02 * degree,
+          duration: 0.35 + 0.5 * weight,
+          gain: 0.08,
+          wet: 0.35,
+        });
+    },
     listen() {
       const audio = ready();
       const from = output;

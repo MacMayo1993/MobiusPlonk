@@ -38,6 +38,7 @@ function recapHeading(page: HTMLElement, result: DropRecap & { heading: string; 
   const track = el('span', 'recap-track');
   const fill = el('i');
   fill.style.width = `${Math.min(100, (100 * result.points) / result.quota)}%`;
+  fill.dataset.goal = String(result.quota);
   track.append(fill);
   progress.append(
     el('span', '', score(result.points)),
@@ -45,6 +46,18 @@ function recapHeading(page: HTMLElement, result: DropRecap & { heading: string; 
     el('span', '', `Goal ${score(result.quota)}`),
   );
   page.append(caption, goal, progress);
+}
+
+/** Show the sheet's round score part way through a count. 1 restores the settled figures. */
+export function recapScore(page: HTMLElement, from: number, to: number, progress: number): void {
+  const value = Math.round(from + (to - from) * progress);
+  // The sheet keeps the result to itself until the board has counted it.
+  page.classList.toggle('is-counting', progress === 0);
+  const total = page.querySelector('.stage-earned, .recap-progress > span:first-child');
+  if (total?.firstChild) total.firstChild.nodeValue = score(value);
+  const fill = page.querySelector<HTMLElement>('.recap-track i');
+  const goal = Number(fill?.dataset.goal);
+  if (fill && goal) fill.style.width = `${Math.min(100, (100 * value) / goal)}%`;
 }
 
 /** One leaf beneath the settled board for either a continuing drop or a clear. */

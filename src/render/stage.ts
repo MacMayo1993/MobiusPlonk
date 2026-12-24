@@ -113,6 +113,11 @@ export interface Stage {
   twistSky(face: 0 | 1, from: 'left' | 'right'): void;
   /** Fade a turned sky back to the painting. */
   settleSky(): void;
+  /**
+   * Carry the board from where it is on screen now to wherever the next layout puts it, and turn
+   * the sky over to the next painting. Call before the change. Reduced motion cuts instead.
+   */
+  glide(): void;
   /** Extra camera magnification on top of the fit (1 = fit; the title screen uses more). */
   setFrameScale(factor: number): void;
   /**
@@ -189,6 +194,8 @@ const halfTan = Math.tan(THREE.MathUtils.degToRad(FOV_DEGREES / 2));
 /** Seconds to ease in on a focus point, and back out to the board view. */
 const FOCUS_IN = 0.8;
 const FOCUS_OUT = 0.65;
+/** Seconds for the title's board to reach its place in a run. */
+const GLIDE_SECONDS = 0.85;
 const BASE_PITCH = 0.07;
 const MAX_PIXELS = 4_000_000;
 const ROOM_LIGHT = { environment: 0.92, rim: 1.28, hemi: 0.26 } as const;
@@ -235,10 +242,15 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const twist = createSkyTwist(options.prefs);
   twist.setPainting(activeBackdrop);
   scene.add(twist.mesh);
+  /** The next painting arrives by turning the sky over. */
+  let revealNext = false;
   const showPainting = (painting: THREE.Texture): void => {
+    const previous = activeBackdrop;
     activeBackdrop = painting;
     fitBackdropCover(painting, viewport.x || 1, viewport.y || 1, activeFlip);
-    twist.setPainting(painting);
+    if (revealNext && previous !== painting) twist.reveal(previous, painting);
+    else twist.setPainting(painting);
+    revealNext = false;
     scene.background = twist.active() ? null : painting;
   };
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -301,6 +313,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   let boardPx = 1;
   const slotSize = new THREE.Vector2();
   const slotCentre = new THREE.Vector2();
+  /** The board's origin on screen, as last projected. */
+  const boardAt = new THREE.Vector2();
   // A close-up on one point, blended over the board view by `focusMix`.
   const focusTarget = new THREE.Vector3();
   const focusLocal = new THREE.Vector3();
@@ -312,6 +326,9 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   let focusProgress = 0;
   let focusMix = 0;
   let fullFrameHeight = 1;
+  // Where a glide began: the board's width and its origin on screen, in pixels.
+  const glideFrom = { width: 1, x: 0, y: 0 };
+  let glideLeft = 0;
   // Include phone browser tabs: browser chrome can remain visible even during play.
   const roomyBoard = window.matchMedia(
     '(max-width: 640px), (pointer: coarse) and (max-height: 640px), (display-mode: fullscreen), (display-mode: standalone)',
@@ -342,11 +359,26 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       viewY += (shift.y - panY) * focusMix;
     }
     camera.zoom = viewScale * fitScale * frameScale;
+    let x = cx + viewX * slotSize.x;
+    let y = cy + viewY * slotSize.y;
+    if (glideLeft > 0) {
+      const mix = focusEase(glideLeft);
+      const lift = (px: number) => (headroom / 2) * (px / options.fitWidth);
+      const width = boardPx * camera.zoom;
+      const originY = y + lift(width);
+      // Dip toward the board on the way, so the move reads as a drop and not a resize.
+      const px =
+        width * (glideFrom.width / width) ** mix * (1 + 0.09 * Math.sin(Math.PI * glideLeft));
+      camera.zoom *= px / width;
+      x += (glideFrom.x - x) * mix;
+      y = originY + (glideFrom.y - originY) * mix - lift(px);
+    }
+    boardAt.set(x, y + (headroom / 2) * ((boardPx * camera.zoom) / options.fitWidth));
     camera.setViewOffset(
       fullWidth,
       fullHeight,
-      fullWidth / 2 - (cx + viewX * slotSize.x),
-      fullHeight / 2 - (cy + viewY * slotSize.y),
+      fullWidth / 2 - x,
+      fullHeight / 2 - y,
       width,
       height,
     );
@@ -454,6 +486,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     if (!options.prefs.reducedMotion) {
       yaw += Math.sin(clock * 0.21) * 0.012;
       pitch += Math.sin(clock * 0.29 + 1.3) * 0.008;
+    }
+    if (glideLeft > 0) {
+      glideLeft = Math.max(0, glideLeft - dt / GLIDE_SECONDS);
+      projectView();
     }
     const d = fitDistance * lean.dolly;
     const focusHeight = headroom / 2;
@@ -612,6 +648,15 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     },
     twistSky: twist.turn,
     settleSky: () => twist.settle(),
+    glide() {
+      if (options.prefs.reducedMotion) return;
+      glideFrom.width = boardPx * camera.zoom;
+      glideFrom.x = boardAt.x;
+      glideFrom.y = boardAt.y;
+      glideLeft = 1;
+      revealNext = true;
+      frames.wake();
+    },
     setFrameScale(factor) {
       if (factor === frameScale) return;
       frameScale = factor;

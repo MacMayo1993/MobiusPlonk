@@ -191,7 +191,16 @@ import { mountAnnouncer } from '../ui/announce.ts';
 import { button, compactScore, el, money, score } from '../ui/dom.ts';
 import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu } from '../ui/menu.ts';
-import { mintIntroBody, mountRunGuide, dropSummaryPage, roundIntroPage } from '../ui/runGuide.ts';
+import { scatterTitle } from '../ui/titleScatter.ts';
+import { playTally, type TallyShow } from '../ui/tallyShow.ts';
+import { tallySteps, tallyWeight, type TallyStep } from '../ui/tallySteps.ts';
+import {
+  mintIntroBody,
+  mountRunGuide,
+  dropSummaryPage,
+  recapScore,
+  roundIntroPage,
+} from '../ui/runGuide.ts';
 import { bookInk } from '../ui/narration.ts';
 import { walkthroughDrop, walkthroughPegs, walkthroughPractice } from './walkthroughDrop.ts';
 import type { LiveDemoScene } from './cardDemos.ts';
@@ -1531,6 +1540,7 @@ function main(): void {
     },
   });
   let guide: ReturnType<typeof mountRunGuide> | null = null;
+  let leavingTitle = false;
   let tutDemo: {
     scene: LiveDemoScene | null;
     player: ReturnType<typeof createPlayback>;
@@ -2497,6 +2507,8 @@ function main(): void {
   };
 
   function launch(at = meterAt): void {
+    // The second half of a double tap on the title must not spend a drop.
+    if (app.classList.contains('is-arriving')) return;
     if (guideLoad === generation || quotaOpen || show.playing()) return;
     if (mode !== 'game' || !shown || shown.phase !== 'aiming' || playing !== 'none' || busy) return;
     sound.unlock();
@@ -2765,8 +2777,10 @@ function main(): void {
     onReceipt: () => void,
     focus: LandingFocus | undefined,
     big: boolean,
+    count: { steps: TallyStep[]; before: number; weight: number; debit: boolean },
   ): Promise<void> {
     return new Promise((resolve) => {
+      let tallyShow: TallyShow | null = null;
       const page = dropSummaryPage(
         { ...result, adjustment, landed },
         () => modal.close(),
@@ -2797,6 +2811,7 @@ function main(): void {
         dismissable: false,
         className: 'stage-summary-overlay',
         onClose: () => {
+          tallyShow?.finish();
           deposits.clear();
           hidePaths();
           boardHome.replaceWith(board);
@@ -2816,6 +2831,35 @@ function main(): void {
       modal.element.addEventListener('click', (event) => {
         if (event.target === modal.element) inspectLanded(event);
       });
+      if (!count.steps.length || skipping || prefs.reducedMotion || !prefs.popups) return;
+      const { weight, debit, before } = count;
+      tallyShow = playTally(modal.element, count.steps, {
+        weight,
+        debit,
+        fast: settings.speed > 1,
+        onStep(index, last) {
+          sound.count(index, weight, last);
+          haptics.action(last ? 'latch' : 'detent', false);
+          if (!last) return;
+          // The sheet lets the board rest. Wake it for the shake and the sparks.
+          stage.invalidate();
+          if (!debit) stage.rig.shake(0.12 + 0.5 * weight);
+          if (!debit && prefs.flashes && weight > 0.35)
+            particles.burst({
+              at: frame.toWorld(cabinet.width / 2, (frame.top + frame.bottom) / 2),
+              colour: GOLD,
+              count: Math.round(70 * weight),
+              speed: 3 + 3 * weight,
+              life: 0.9,
+              size: 0.06,
+            });
+        },
+        onBank: (progress) => recapScore(page, before, result.points, progress),
+      });
+      // Any press lands the figure at once and still does its own job.
+      const land = () => tallyShow?.finish();
+      modal.element.addEventListener('pointerdown', land, { once: true, capture: true });
+      modal.element.addEventListener('keydown', land, { once: true, capture: true });
     });
   }
 
@@ -2943,6 +2987,12 @@ function main(): void {
       announcer.toast(`New best drop: ${score(payout)}`);
     }
     const info = roundInfo(shown?.round ?? after.round, after.seed);
+    const goal = stageQuota(
+      roundInfo(before.round, before.seed).quota,
+      before.round,
+      before.stage,
+      before.extraSockets,
+    );
     if (outcome !== 'lost') {
       const continuing = outcome === 'continue';
       busy = true;
@@ -2983,16 +3033,13 @@ function main(): void {
         openLastReceipt,
         landingFocus(drop, journeys, !!nega || applied.delta < 0),
         // A record, a cleared level, or one drop worth a whole round.
-        bestDrop ||
-          outcome === 'cleared' ||
-          outcome === 'won' ||
-          payout >=
-            stageQuota(
-              roundInfo(before.round, before.seed).quota,
-              before.round,
-              before.stage,
-              before.extraSockets,
-            ),
+        bestDrop || outcome === 'cleared' || outcome === 'won' || payout >= goal,
+        {
+          steps: tallySteps(drop),
+          before: applied.before,
+          weight: tallyWeight(payout, goal),
+          debit: !!nega,
+        },
       );
       if (token !== generation) return;
       busy = false;
@@ -5312,10 +5359,42 @@ function main(): void {
     if (entry === 'mint-shoppe') openSealShop();
   }
 
-  function playFromTitle(): void {
-    if (mode !== 'menu' || guide) return;
-    if (controller.savedRun()) continueContract();
-    else openRunGuide(true);
+  function playFromTitle(letters: readonly HTMLElement[] = []): void {
+    if (mode !== 'menu' || guide || leavingTitle || modals.isOpen()) return;
+    const saved = controller.savedRun();
+    const go = () => (saved ? continueContract() : openRunGuide(true));
+    if (prefs.reducedMotion || !letters.length) return go();
+    const pegWorld = pegs.map((peg) => frame.toWorld(peg.x, peg.y));
+    scatterTitle(
+      letters,
+      pegs.length,
+      (i, out) => {
+        const titlePoint = projected.copy(pegWorld[i]!).project(stage.camera);
+        out.x = ((titlePoint.x + 1) * window.innerWidth) / 2;
+        out.y = ((1 - titlePoint.y) * window.innerHeight) / 2;
+      },
+      (i) => {
+        if (prefs.flashes) view.flashPeg(pegs[i]!.id, 1.3, GOLD);
+      },
+    );
+    sound.cue('release');
+    if (saved?.phase === 'aiming' && saved.dropIndex > 0) {
+      // Straight to the aim: the same board slides into place under the falling dots.
+      stage.glide();
+      app.classList.add('is-arriving');
+      window.setTimeout(() => app.classList.remove('is-arriving'), 900);
+      go();
+      return;
+    }
+    // A page covers the board next. Let the dots reach it first.
+    const visit = generation;
+    leavingTitle = true;
+    app.classList.add('is-scattered');
+    window.setTimeout(() => {
+      leavingTitle = false;
+      app.classList.remove('is-scattered');
+      if (mode === 'menu' && visit === generation) go();
+    }, 620);
   }
 
   /** The Euclid book. `ask` opens on the cover question instead of the lesson. */

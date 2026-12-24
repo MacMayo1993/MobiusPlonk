@@ -1,5 +1,30 @@
 # Design log
 
+## 2026-12-24 · The title is the board, and the score counts itself (presentation only)
+
+**Title.** The Continue button covered the live board, and starting cut from one screen to another.
+
+- A tap anywhere starts the game. Cards, **More** and other controls keep their own taps. The prompt
+  under the word is still a real button, for keyboards and screen readers.
+- The wordmark breaks into dots, blue to the left and red to the right, and each lands on a peg.
+- A saved run that is mid-round opens with no cut: the board slides from its title size to its place
+  under the HUD, and the painted sky turns over to the level's own. Launching
+  waits until the board settles (0.9 s), so a double tap on the title never spends a drop.
+- A new player, a new round or an open Workshop shows a page next, so the dots land first (0.6 s).
+
+**Score.** The recap printed the result at once, so base × mult never felt like anything.
+
+- After a drop, base and mult (or each PLONK's score, the best one last) slam in over the board, then
+  the mirror and the audit. The figures are the settlement's own and end on the payout.
+- The count takes 0.7 to 1.5 seconds. Its size, shake, sparks and chord grow with the share of the
+  round goal the drop paid. Playback above 1× keeps it at 0.6 seconds.
+- The sheet hides its totals until the count lands. Its buttons work throughout, and any press
+  finishes the count. A skipped drop has none.
+- A dark-edge drop counts in red with no sparks.
+
+Reduced motion cuts straight to the run and shows the recap as before. Turning off **Score popups**
+also turns off the count.
+
 ## 2026-12-23 · A clip to share
 
 A big drop was over once the recap closed, and there was no way to show it to anyone. The recap now

@@ -46,3 +46,25 @@ it('flares on a win, turns pewter on a miss and then leaves the board', () => {
   glow.release(false);
   expect(uniforms.ink!.value.getHex()).not.toBe(0xffc94a);
 });
+
+it('turns the old painting over once and then rests on the new one', () => {
+  const sky = createSkyTwist(enabled());
+  const [before, after] = [new THREE.Texture(), new THREE.Texture()];
+  const { uniforms } = sky.mesh.material as THREE.ShaderMaterial;
+  sky.setPainting(before);
+  sky.reveal(before, after);
+  // Leaving the old level settles its sky. That must not cut the new one short.
+  sky.settle();
+  sky.update(0.5, 1);
+  expect(sky.active()).toBe(true);
+  expect(uniforms.nextMap!.value).toBe(after);
+  sky.update(1.1, 1);
+  expect(sky.active()).toBe(false);
+  expect(uniforms.map!.value).toBe(after);
+  // A crossing during the reveal starts from the new painting.
+  sky.reveal(after, before);
+  sky.turn(1, 'left');
+  expect(uniforms.reveal!.value).toBe(0);
+  expect(uniforms.map!.value).toBe(before);
+  expect(sky.active()).toBe(true);
+});

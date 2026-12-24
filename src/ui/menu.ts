@@ -2,7 +2,8 @@ import { button, el } from './dom.ts';
 import { fullscreenOnPlay } from './mobileFullscreen.ts';
 
 export interface MenuHandlers {
-  onEnter(): void;
+  /** The word is still on screen, so its letters can be broken up from here. */
+  onEnter(letters: readonly HTMLElement[]): void;
   /** Open the picker (new game, Mint, Shoppe) instead of the saved run. */
   onChoose(): void;
 }
@@ -271,13 +272,21 @@ export function createPlonkWordmark(control?: HTMLButtonElement): {
   return { logo, letters: [p, l, oGlyph, n, k] };
 }
 
-/** The title itself starts the game, with the spiral framing the entire word. */
+/** Controls and sheets keep their own taps. The rest of the title screen starts the game. */
+const OWN_TAPS = 'button, a, input, select, summary, .modal-scrim, #overlays';
+
+/** A tap anywhere starts the game. The word and the prompt are the buttons that say so. */
 export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   const element = el('div', 'menu');
   element.hidden = true;
   const lockup = el('div', 'menu-lockup');
   let collapsing = false;
-  function activate(then: () => void = handlers.onEnter): void {
+  function start(): void {
+    if (element.hidden || collapsing) return;
+    fullscreenOnPlay();
+    handlers.onEnter(letters);
+  }
+  function leave(then: () => void): void {
     if (element.hidden || collapsing) return;
     fullscreenOnPlay();
     if (reducedMotion()) {
@@ -293,22 +302,27 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
     }, 280);
   }
 
-  const enter = button('', 'menu-enter', () => activate());
+  const enter = button('', 'menu-enter', start);
   enter.setAttribute('aria-label', 'Play PLÖNK');
   const { logo, letters } = createPlonkWordmark(enter);
   const orb = attachSpiralOrb(enter, () => !element.hidden);
   enter.addEventListener('pointerenter', () => enter.classList.add('is-hovered'));
   enter.addEventListener('pointerleave', () => enter.classList.remove('is-hovered'));
   const progress = el('small', 'menu-progress');
-  const resume = button('Continue', 'btn btn-primary menu-resume', () => activate());
-  resume.append(progress);
-  const choose = button('More', 'btn menu-more', () => activate(handlers.onChoose));
+  const verb = el('span', 'menu-verb');
+  const resume = button('', 'menu-resume', start);
+  resume.append(verb, progress);
+  const choose = button('More', 'btn menu-more', () => leave(handlers.onChoose));
   choose.setAttribute('aria-label', 'More: new game, Mint or Shoppe');
   const actions = el('div', 'menu-actions');
-  actions.append(resume, choose);
+  actions.append(resume);
   lockup.append(logo, actions);
-  element.append(lockup);
+  element.append(lockup, choose);
   root.append(element);
+  document.addEventListener('click', (event) => {
+    if (element.hidden || (event.target as Element).closest?.(OWN_TAPS)) return;
+    start();
+  });
 
   const turnPairs: readonly (readonly [number, number])[] = [
     [0, 3],
@@ -327,7 +341,9 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   return {
     show(saved = null) {
       element.hidden = false;
-      actions.hidden = saved === null;
+      choose.hidden = saved === null;
+      verb.textContent = saved ? 'Tap to continue' : 'Tap to play';
+      progress.hidden = saved === null;
       progress.textContent = saved ?? '';
       enter.setAttribute('aria-label', saved ? `Continue PLÖNK, ${saved}` : 'Play PLÖNK');
       orb.start();
@@ -344,7 +360,7 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
       }
     },
     isShown: () => !element.hidden,
-    enter: () => activate(),
+    enter: start,
     onRailCross(from, toFace) {
       if (element.hidden || reducedMotion()) return;
       const order = from === 'left' ? [0, 1, 2, 3, 4] : [4, 3, 2, 1, 0];
