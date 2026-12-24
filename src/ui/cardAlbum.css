@@ -1,0 +1,403 @@
+/* The Card Index as an album: pockets on the page, shadows where cards are missing. */
+.card-album {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.card-album > .tab-panel {
+  flex: 1;
+  overscroll-behavior: contain;
+}
+
+.album-total {
+  position: relative;
+  margin: 0;
+  padding-bottom: 9px;
+  color: #594631;
+  font: 500 1rem/1.2 var(--display);
+  text-align: center;
+}
+
+.album-meter {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  overflow: hidden;
+  background: rgb(90 62 30 / 0.18);
+  border-radius: 2px;
+}
+
+.album-meter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #a8772a, #ecc563);
+  border-radius: inherit;
+  transform: scaleX(var(--full));
+  transform-origin: left;
+}
+
+.card-album .tab {
+  position: relative;
+  min-height: 44px;
+  padding-inline: 2px;
+}
+
+.card-album .tab.has-news::after,
+.pocket.is-new::before {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  top: 5px;
+  right: 5px;
+  width: 9px;
+  height: 9px;
+  background: #d9502f;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #fff6e2;
+}
+
+.album-leaf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding: 10px 2px 16px;
+}
+
+.album-page {
+  position: relative;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
+}
+
+.album-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 8px;
+  padding-bottom: 3px;
+  color: #3b2d1e;
+  border-bottom: 1px solid rgb(90 62 30 / 0.4);
+  font: 600 1.05rem/1.2 var(--display);
+}
+
+.album-heading b {
+  color: #6f5435;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.album-page.is-full > .album-heading {
+  border-bottom: 2px solid #b98730;
+}
+
+.album-page.is-full > .album-heading b {
+  color: #875710;
+  font-weight: 700;
+}
+
+.album-pockets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px 9px;
+}
+
+.pocket {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  aspect-ratio: 0.76;
+  min-width: 0;
+  padding: 5px;
+  color: #59452e;
+  background: rgb(92 64 32 / 0.09);
+  border-radius: 7px;
+  box-shadow:
+    inset 0 2px 5px rgb(60 38 14 / 0.3),
+    inset 0 -1px 0 rgb(255 252 240 / 0.7);
+  transition: transform 130ms var(--ease-out);
+  touch-action: manipulation;
+}
+
+.pocket:active {
+  transform: scale(0.95);
+}
+
+.pocket:focus-visible {
+  outline: 3px solid #1f5d92;
+  outline-offset: 2px;
+}
+
+.pocket:not(.is-empty):not(.kind-combo) {
+  align-content: stretch;
+  justify-items: stretch;
+}
+
+.pocket.kind-combo {
+  aspect-ratio: 1.25;
+}
+
+.pocket-plate,
+.held-card > .gallery-plate {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  container-type: inline-size;
+  background: transparent;
+}
+
+.leaf-frame.is-held {
+  background: transparent;
+}
+
+.card-album .leaf-frame .card .item-art,
+.leaf-frame.is-held .card .item-art {
+  width: 74%;
+  height: 74%;
+  max-width: none;
+  max-height: none;
+}
+
+.card-album .leaf-frame .card-savant .item-art,
+.leaf-frame.is-held .card-savant .item-art {
+  width: 100%;
+  height: 100%;
+}
+
+/* A page can hold forty plates. Only the card in the hand moves. */
+.album-pockets .card,
+.album-pockets .card *,
+.album-pockets .card *::before,
+.album-pockets .card::after {
+  animation: none !important;
+}
+
+.album-pockets :is(.plate-holo, .plate-glitter, .relic-foil) {
+  display: none !important;
+}
+
+.pocket.is-lifted > :first-child {
+  visibility: hidden;
+}
+
+.is-shadow .item-art {
+  filter: brightness(0);
+  opacity: 0.24;
+}
+
+/* A portrait fills its square, so its shadow is a cameo. */
+.pocket-shadow.is-cameo {
+  clip-path: ellipse(38% 48%);
+}
+
+.pocket-shadow {
+  display: grid;
+  place-items: center;
+  width: 72%;
+  aspect-ratio: 1;
+}
+
+.pocket-shadow .item-art,
+.pocket-half .item-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pocket-name {
+  max-width: 100%;
+  font: 500 0.82rem/1.1 var(--display);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.pocket-pair {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14%;
+  width: 100%;
+}
+
+.pocket-half {
+  position: relative;
+  z-index: 1;
+  width: 40%;
+  aspect-ratio: 1;
+}
+
+.kind-combo:not(.is-empty) > .pocket-pair::before {
+  content: '';
+  position: absolute;
+  inset: 50% 30% auto;
+  height: 3px;
+  background: #c98f2d;
+  border-radius: 2px;
+}
+
+/* A card in the hand. */
+.held-body {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.held-body > * {
+  margin: 0;
+}
+
+.held-kind {
+  color: #72562f;
+  font: 500 0.95rem/1.2 var(--display);
+}
+
+.held-card {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: min(216px, 58vw, 40svh);
+  aspect-ratio: 0.76;
+}
+
+.held-card.kind-combo {
+  aspect-ratio: 1.9;
+}
+
+.held-card > .pocket-shadow {
+  width: 80%;
+}
+
+.held-card.kind-combo > .pocket-pair {
+  width: 100%;
+}
+
+.held-body > .item-description,
+.held-body .savant-profile .item-description {
+  max-width: 34ch;
+  font: 400 1.08rem/1.3 var(--display);
+  text-wrap: pretty;
+}
+
+.held-body .savant-profile {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 0;
+}
+
+.held-how {
+  max-width: 34ch;
+  color: #7a4316;
+  font: 600 1rem/1.25 var(--display);
+}
+
+.held-turner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.held-turner > .btn {
+  width: 56px;
+  min-width: 56px;
+  min-height: 48px;
+  font-size: 1.6rem;
+}
+
+.held-place {
+  color: #6f5435;
+  font: 500 1rem/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.is-held {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The spring already eases every frame, so nothing here may lag behind it. */
+:root:not([data-motion='reduced']) .is-held .card-front.in-light {
+  transform: perspective(620px) rotateX(var(--pitch)) rotateY(var(--yaw)) translateZ(12px);
+  transition: none;
+}
+
+:root:not([data-motion='reduced']) .is-held .in-light > .relic-foil {
+  opacity: calc(0.25 + 0.75 * var(--shine, 0));
+  transition: none;
+}
+
+/* The arch is a window. Its figure stands behind the frame and the name stands in front. */
+:root:not([data-motion='reduced']) .is-held .in-light .item-stage .item-art {
+  translate: calc(var(--lean-x) * -7px) calc(var(--lean-y) * -6px);
+}
+
+:root:not([data-motion='reduced']) .is-held .in-light .card-name {
+  translate: calc(var(--lean-x) * 3px) calc(var(--lean-y) * 2px);
+}
+
+/* The last card goes in: light runs down the page. */
+.album-page.is-sealing::after {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 36%,
+    rgb(255 226 140 / 0.35) 44%,
+    rgb(255 252 226 / 0.9) 50%,
+    rgb(255 226 140 / 0.35) 56%,
+    transparent 64%
+  );
+  opacity: 0;
+  animation: album-seal 1100ms 260ms ease-in-out;
+}
+
+@keyframes album-seal {
+  from {
+    opacity: 1;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(100%);
+  }
+}
+
+.album-page.is-sealing {
+  overflow: hidden;
+}
+
+:root[data-motion='reduced'] .album-page.is-sealing::after {
+  animation: none;
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .held-body {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 18px;
+  }
+
+  .held-card {
+    grid-row: 1 / span 5;
+    grid-column: 1;
+    width: min(180px, 42svh);
+  }
+
+  .held-body > :not(.held-card) {
+    grid-column: 2;
+  }
+}

@@ -1,6 +1,11 @@
 import { handleRelic } from './craft.ts';
+import { holdCard } from './cardHold.ts';
 import {
+  DISCS,
   ECONOMY,
+  PARTS,
+  type DiscId,
+  type PartId,
   itemRarity,
   STAMPS,
   RARITY_LABEL,
@@ -224,6 +229,20 @@ function plateFace(model: FaceModel, priceBadge?: HTMLElement): HTMLElement {
   return card;
 }
 
+/** The printed plate of any card, with no price or motif. */
+export function cardFace(kind: CardModel['kind'], id: CardModel['id']): HTMLElement {
+  switch (kind) {
+    case 'relic':
+      return relicShopFace(id as RelicId);
+    case 'part':
+      return plateFace({ id, kind, name: PARTS[id as PartId].name });
+    case 'disc':
+      return plateFace({ id, kind, name: DISCS[id as DiscId].name });
+    case 'stamp':
+      return plateFace({ id, kind, name: STAMPS[id as StampId].name });
+  }
+}
+
 export function relicShopFace(id: RelicId, stamp?: StampId): HTMLElement {
   const def: RelicDef = RELICS[id];
   return plateFace({
@@ -329,7 +348,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       const preview = el('span', frame + ' leaf-preview');
       preview.setAttribute('aria-hidden', 'true');
       preview.append(plateFace(card));
-      handleRelic(preview);
+      holdCard(preview);
       if (hasSavantProfile(id)) body.append(savantProfile(id, preview));
       else body.append(preview, el('p', '', card.summary));
       if (card.diagram) body.append(cardDiagram(id as RelicId, card.diagram));

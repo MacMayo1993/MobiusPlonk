@@ -202,10 +202,10 @@ export interface GuideAnswer {
   readonly onChoose: () => void;
 }
 
-function coverButton(answer: GuideAnswer, kind: 'guide-answer' | 'guide-mode'): HTMLButtonElement {
+function coverButton(answer: GuideAnswer): HTMLButtonElement {
   const tile = button(
     tutorialLettering(answer.label),
-    answer.tone ? `guide-tile ${kind} tone-${answer.tone}` : 'btn',
+    answer.tone ? `guide-tile guide-answer tone-${answer.tone}` : 'btn',
     answer.onChoose,
   );
   tile.setAttribute('aria-label', answer.label);
@@ -326,18 +326,15 @@ export function mountRunGuide(
       boardHome.replaceWith(board);
       panel.remove();
     },
-    /** A null prompt shows the mode picker without a question or divider. */
-    ask(text: BookText | null, answers: readonly GuideAnswer[], headline = false) {
+    ask(text: BookText, answers: readonly GuideAnswer[], headline = false) {
       action = null;
       preface.classList.toggle('is-headline', headline);
-      preface.hidden = text === null;
-      if (text === null) preface.replaceChildren();
-      else narrate(preface, text);
+      preface.hidden = false;
+      narrate(preface, text);
       actions.hidden = true;
       choices.hidden = false;
-      choices.setAttribute('aria-label', text === null ? 'Game modes' : 'Answers');
-      const kind = text === null ? 'guide-mode' : 'guide-answer';
-      choices.replaceChildren(...answers.map((answer) => coverButton(answer, kind)));
+      choices.setAttribute('aria-label', 'Answers');
+      choices.replaceChildren(...answers.map(coverButton));
       choices.querySelector('button')?.focus();
     },
     show(heading: BookText, text: BookText, nextLabel: string, advance: () => void) {

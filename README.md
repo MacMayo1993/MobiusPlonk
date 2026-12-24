@@ -53,7 +53,7 @@ Current rules **0.80.0** · December 16, 2026
 
 ## Your first drop
 
-Tap anywhere on the title screen. With a saved run it continues, and **More** opens the [mode picker](docs/screenshots/39-mode-menu.png). Otherwise answer **No** to watch a worked example and try a practice drop, or **Yes** to open the [mode picker](docs/screenshots/39-mode-menu.png).
+Tap anywhere on the title screen. With a saved run it continues, and **New game** starts over. Swipe, or use the bar at the foot, to turn the cabinet to [the Mint or the Shöppe](docs/screenshots/39-mode-menu.png). On a first visit, answer **No** to watch a worked example and try a practice drop, or **Yes** to choose where to play.
 
 | Page       | What you do                                                                                        | What you spend              |
 | ---------- | -------------------------------------------------------------------------------------------------- | --------------------------- |
@@ -301,7 +301,7 @@ Tap an owned card to see its conditions and progress. Antipode Launcher lets you
 
 **Receipt** lists direct rewards and shows what happens if each source is removed from the recorded route. **Card activity** shows copies, returns, shared contacts, and conditions that missed. A chip can change a route without earning a separate score. The [card balance results](docs/card-efficacy.md) cover all 95 pegs, relics and Savants.
 
-All **156 cards** are available during the open beta. **Pause → Card Index** shows the collection, prices, rarity filters and planned unlock requirements. Open **Tutorial Book** to try the [Field Guide’s interactive examples](docs/screenshots/38-field-guide.png). Its five chapters cover the basics, card types, combos, Savants and the house rules. Choose a card or hazard to jump to its effect. Pause or replay the example, then choose **Scene** to return to the chapter example. **How to play** is the quick reference.
+All **156 cards** are available during the open beta. **Pause → Card Index** is an album: play a drop with a card to collect it, then press it to pick it up. Prices, rarity filters and planned unlock requirements are under **How to play → Index**. Open **Tutorial Book** to try the [Field Guide’s interactive examples](docs/screenshots/38-field-guide.png). Its five chapters cover the basics, card types, combos, Savants and the house rules. Choose a card or hazard to jump to its effect. Pause or replay the example, then choose **Scene** to return to the chapter example. **How to play** is the quick reference.
 
 | Collection                                          | Count | How it works                                                                                                |
 | --------------------------------------------------- | ----: | ----------------------------------------------------------------------------------------------------------- |

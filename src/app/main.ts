@@ -15,7 +15,7 @@ import { nextDropState, relicCue, relicLine, relicStage } from './relicShowcase.
 import { mountExhibitGlass } from '../ui/exhibitGlass.ts';
 import { activeChoices, traceOptions, isExhibit, holdUnavailable } from '../core/index.ts';
 import { offerName } from '../ui/exhibitControls.ts';
-import { handleRelic, stampRank } from '../ui/craft.ts';
+import { stampRank } from '../ui/craft.ts';
 import { impactSeconds } from '../render/impacts.ts';
 import { scoreFlight } from '../ui/scoreFlight.ts';
 import {
@@ -98,6 +98,7 @@ import {
   meterPosition,
   meterX,
   MINT,
+  PART_IDS,
   PARTS,
   PAIR_RULES,
   pegPairs,
@@ -190,7 +191,9 @@ import { critLabel, mountAimBar } from '../ui/aimBar.ts';
 import { mountAnnouncer } from '../ui/announce.ts';
 import { button, compactScore, el, money, score } from '../ui/dom.ts';
 import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
-import { mountMenu } from '../ui/menu.ts';
+import { mountMenu, TITLE_PLACES, type TitlePlace } from '../ui/menu.ts';
+import { mountTitleSwipe } from '../ui/titleSwipe.ts';
+import { createTitleTurn } from '../ui/titleTurn.ts';
 import { scatterTitle } from '../ui/titleScatter.ts';
 import { playTally, type TallyShow } from '../ui/tallyShow.ts';
 import { tallySteps, tallyWeight, type TallyStep } from '../ui/tallySteps.ts';
@@ -220,7 +223,6 @@ import { pegDetails, pegDestinations, pegStats } from '../ui/pegDetails.ts';
 import { pegMark } from '../ui/pegMark.ts';
 import { mountPegInspector } from '../ui/pegInspector.ts';
 import {
-  cardIndexBody,
   contractBody,
   endBody,
   helpBody,
@@ -246,7 +248,11 @@ import '../ui/aimBar.css';
 import '../ui/critLaunch.css';
 import '../ui/insights.css';
 import '../ui/tactile.css';
+import { ALBUM_PAGES, albumKey, cardsInPlay, createAlbum } from './album.ts';
+import { cardAlbumBody } from '../ui/cardAlbum.ts';
+import { holdCard } from '../ui/cardHold.ts';
 import '../ui/cardPlate.css';
+import '../ui/cardAlbum.css';
 import '../ui/landscape.css';
 import '../ui/showtime.css';
 import { fitShopPage } from '../ui/shopLayout.ts';
@@ -436,6 +442,9 @@ function main(): void {
     const peg = pegs.find((p) => p.row === row && p.col === col);
     if (peg) demoPlacements.set(peg.id, part);
   }
+  /** Rare pegs set out like jewels on the Shöppe's side of the title. */
+  const shopWares = new Map<number, PartId>();
+  const RARE_PEGS = PART_IDS.filter((id) => PARTS[id].rarity === 'rare');
 
   // Settings and the live preferences every presentation module reads.
   let settings = loadSettings();
@@ -633,7 +642,7 @@ function main(): void {
     const body = document.createElement('div');
     body.className = 'modal-body vitrine-inspect';
     const face = relicShopFace(id, edition);
-    handleRelic(face);
+    holdCard(face);
     stampRank(face, shown?.relicRanks?.[id] ?? 0);
     const copy = document.createElement('div');
     copy.className = 'vitrine-inspect-copy';
@@ -856,6 +865,7 @@ function main(): void {
     prefs,
   );
   const comboLog = createComboLog();
+  const album = createAlbum(comboLog.list);
   function clearLanded() {
     playback.clearResting();
     histories.clear();
@@ -1535,9 +1545,10 @@ function main(): void {
 
   const menu = mountMenu(app, {
     onEnter: playFromTitle,
-    onChoose: () => {
-      if (mode === 'menu') openRunGuide(true);
+    onNewGame: () => {
+      if (titleReady()) openContracts();
     },
+    onPlace: turnTitleTo,
   });
   let guide: ReturnType<typeof mountRunGuide> | null = null;
   let leavingTitle = false;
@@ -1553,6 +1564,24 @@ function main(): void {
   } | null = null;
   let practice: RunState | null = null;
   let titleGallery: RelicId[] = [];
+  let titlePlace: TitlePlace = 'plonk';
+  const titleTurn = createTitleTurn();
+  const titleReady = () => mode === 'menu' && !guide && !leavingTitle && !modals.isOpen();
+  /** Someone who has not played yet is taught PLÖNK before the other places. */
+  const placesOpen = () => tutorialSeen() || !!controller.savedRun();
+  mountTitleSwipe({
+    ready: () => titleReady() && placesOpen(),
+    onDrag(share) {
+      if (!prefs.reducedMotion) titleTurn.drag(share);
+      swipeShare = share;
+    },
+    onRelease(speed) {
+      if (!prefs.reducedMotion) {
+        if (titleTurn.release(speed)) sound.cue('flip');
+      } else if (Math.abs(swipeShare) > 0.15) swapTitle(swipeShare < 0 ? 1 : -1);
+    },
+  });
+  let swipeShare = 0;
 
   // Rendering the DOM from state
   let mintPendingPack: { readonly index: number; readonly part: PartId } | null = null;
@@ -1666,7 +1695,7 @@ function main(): void {
         : mode === 'menu' || !shown
           ? guide
             ? walkthroughPegs
-            : demoPlacements
+            : titlePegs()
           : placementMap(
               partReveal
                 ? shown.placements.filter((p) => partReveal!.shown.has(p.pegId))
@@ -1889,13 +1918,16 @@ function main(): void {
     discs.setScale(discRadiusMilli(equipped, shown?.relicRanks) / 1000);
     // The title screen shares the Mint's bright window and starting brass hardware.
     const level = mode === 'game' && shown ? (shown.workshop?.nextRound ?? shown.round) : 1;
+    // Each place on the title has its own sky: golden hour for brass, a clouded gallery for cards.
+    const away = mode === 'menu' && !guide && titlePlace !== 'plonk';
     setCabinetScene(
-      guide || mode === 'game' ? 'game' : 'mint',
-      level,
+      guide || mode === 'game' || away ? 'game' : 'mint',
+      away ? (titlePlace === 'mint' ? 7 : 6) : level,
       mode === 'game' && !guide && !shown?.workshop ? shown?.stage : 1,
     );
     stage.setFrameScale(mode === 'menu' && !guide ? TITLE_BOARD_SCALE : 1);
     app.dataset.screen = mode;
+    if (mode !== 'menu' || guide) endTurn();
     const betweenRounds = mode === 'game' && playing !== 'run' && shown?.phase === 'workshop';
     if (!betweenRounds) seeingBoard = false;
     const setup = betweenRounds && seeingBoard;
@@ -2525,6 +2557,7 @@ function main(): void {
     const automatic = settings.steering === 'off';
     const live = controller.beginTilt(at);
     if (typeof live === 'string') return announcer.toast(live);
+    album.collect(cardsInPlay(before));
     const { frame: drop, aim: stop } = live;
     let result: DispatchResult | undefined;
     const zone = stop.zone;
@@ -4219,6 +4252,7 @@ function main(): void {
     const result = mint.dispatch({ type: 'drop', slot, now });
     if (result.rejected || !result.drop || result.brass === undefined) return;
     if (manual) manualSlot = slot;
+    album.collect(initial.placements.map((p) => p.part));
     let crossed = false;
     lastSlot = slot;
     hopperWait = hopperInterval(mint.state().hopperLevel) / 1000;
@@ -4722,7 +4756,84 @@ function main(): void {
     }
   }
 
+  /** The board each place shows: the demo, the player's own Mint, or the Shöppe's wares. */
+  function titlePegs(): ReadonlyMap<number, PartId> {
+    if (titlePlace === 'mint' && mint.state().cabinetId === cabinet.id)
+      return placementMap(mint.state().placements);
+    return titlePlace === 'shoppe' ? shopWares : demoPlacements;
+  }
+
+  function showTitle(): void {
+    const saved = controller.savedRun();
+    const home = mint.state();
+    const waiting = home.seenAt > 0 && Date.now() - home.seenAt >= MINT.away.minSeconds * 1000;
+    const packs = Math.floor(home.seals / SEAL_SHOP.packPrice) + (home.pendingPack ? 1 : 0);
+    menu.show({
+      place: titlePlace,
+      saved: saved ? contractHint(saved) : null,
+      news: {
+        mint: home.brass
+          ? `${compactScore(home.brass)} brass${waiting ? ' · More waiting' : ''}`
+          : waiting
+            ? 'Brass waiting'
+            : 'Earns while you are away',
+        shoppe:
+          `${score(home.seals)} ${home.seals === 1 ? 'seal' : 'seals'}` +
+          (packs ? ' · Peg Pack ready' : ''),
+      },
+      ready: { mint: waiting, shoppe: packs > 0 },
+      open: placesOpen(),
+    });
+  }
+
+  function endTurn(): void {
+    titleTurn.reset();
+    stage.setSpin(0);
+    menu.setTurn(0);
+  }
+
+  /** Show the next place round the loop. Called while the board is edge on. */
+  function swapTitle(step: 1 | -1): void {
+    const at = TITLE_PLACES.indexOf(titlePlace) + step;
+    titlePlace = TITLE_PLACES[(at + TITLE_PLACES.length) % TITLE_PLACES.length]!;
+    generation++;
+    skip();
+    clearLanded();
+    demoWait = 0.5;
+    dealTitle();
+    stage.revealSky();
+    showTitle();
+    render();
+    haptics.action('latch', false);
+  }
+
+  function turnTitleTo(place: TitlePlace): void {
+    if (!titleReady() || place === titlePlace || titleTurn.busy()) return;
+    const count = TITLE_PLACES.length;
+    const ahead = (TITLE_PLACES.indexOf(place) - TITLE_PLACES.indexOf(titlePlace) + count) % count;
+    const step = ahead === 1 ? 1 : -1;
+    if (prefs.reducedMotion) swapTitle(step);
+    else if (titleTurn.go(step)) sound.cue('flip');
+  }
+
+  function dealTitle(): void {
+    const rng = createRng(randomU32());
+    shopWares.clear();
+    const wares = rng.shuffle(RARE_PEGS);
+    // Clear of the name and the prompt across the middle.
+    const middle = (peg: (typeof pegs)[number]) => Math.abs(peg.y / cabinet.height - 0.55) < 0.24;
+    const spots = pegs.filter((peg, i) => i % 3 === 1 && !middle(peg));
+    // A linked pair needs its own second socket, so only single pegs go on show.
+    const single = wares.filter((part) => socketsFor(cabinet, part, spots[0]!.id)?.length === 1);
+    spots.forEach((peg, i) => {
+      if (single.length) shopWares.set(peg.id, single[i % single.length]!);
+    });
+    titleGallery = [rng.pick(SAVANT_IDS), ...rng.shuffle(RELIC_IDS).slice(0, GALLERY_SLOTS - 1)];
+  }
+
   function showMenu(): void {
+    // The title faces the place the player just left, unless there is no way to turn from it yet.
+    titlePlace = mode === 'mint' && placesOpen() ? 'mint' : 'plonk';
     moments.clear();
     leaveMint();
     endShowcase();
@@ -4739,10 +4850,8 @@ function main(): void {
     busy = false;
     director.setCalm(true);
     demoWait = 0.4;
-    const rng = createRng(randomU32());
-    titleGallery = [rng.pick(SAVANT_IDS), ...rng.shuffle(RELIC_IDS).slice(0, GALLERY_SLOTS - 1)];
-    const saved = controller.savedRun();
-    menu.show(saved ? contractHint(saved) : null);
+    dealTitle();
+    showTitle();
     render();
   }
 
@@ -5000,7 +5109,7 @@ function main(): void {
     const modal = modals.open({
       title: 'Mint paused',
       className: 'modal-small modal-pause',
-      body: mintMenuBody(mintPauseRows(mint.state()), {
+      body: mintMenuBody(mintPauseRows(mint.state()), album.fresh().size, {
         onResume: () => modal.close(),
         onTutorial: () => openTutorial(),
         onHelp: () => openHelp(),
@@ -5051,6 +5160,7 @@ function main(): void {
           seed: shown.seed,
           speed: settings.speed,
           sound: settings.sound,
+          indexNews: album.fresh().size,
         },
         {
           onResume: () => pauseModal?.close(),
@@ -5294,7 +5404,23 @@ function main(): void {
     modals.open({
       title: 'Card Index',
       className: 'modal-tall',
-      body: cardIndexBody(),
+      body: cardAlbumBody(
+        modals,
+        {
+          pages: ALBUM_PAGES,
+          keyOf: albumKey,
+          collected: album.collected(),
+          fresh: album.fresh(),
+        },
+        {
+          onSeen: album.markSeen,
+          onLift: () => sound.cue('flip'),
+          onComplete: () => {
+            sound.cue('clear');
+            haptics.action('lock', prefs.reducedMotion);
+          },
+        },
+      ),
     });
   }
 
@@ -5304,6 +5430,7 @@ function main(): void {
       className: 'modal-small',
       body: recordsBody(
         [...mintRecordRows(mint.state()), ...recordRows(controller.records())],
+        album.fresh().size,
         () => openCardIndex(),
       ),
     });
@@ -5352,7 +5479,11 @@ function main(): void {
     director.reset();
   }
 
-  /** Enter the Mint, then open the page the cover answer chose. */
+  function enterShoppe(): void {
+    if (!switchBoard('mint-shoppe', mint.state().cabinetId)) arriveInMint('mint-shoppe');
+  }
+
+  /** Enter the Mint, then open the page the title or a reload asked for. */
   function arriveInMint(entry: CabinetEntry): void {
     enterMint();
     if (entry === 'mint-run') openContracts();
@@ -5360,9 +5491,15 @@ function main(): void {
   }
 
   function playFromTitle(letters: readonly HTMLElement[] = []): void {
-    if (mode !== 'menu' || guide || leavingTitle || modals.isOpen()) return;
+    if (!titleReady() || titleTurn.busy()) return;
     const saved = controller.savedRun();
-    const go = () => (saved ? continueContract() : openRunGuide(true));
+    const go = () => {
+      if (titlePlace === 'mint') enterMint();
+      else if (titlePlace === 'shoppe') enterShoppe();
+      else if (saved) continueContract();
+      else if (tutorialSeen()) openContracts();
+      else openRunGuide(true);
+    };
     if (prefs.reducedMotion || !letters.length) return go();
     const pegWorld = pegs.map((peg) => frame.toWorld(peg.x, peg.y));
     scatterTitle(
@@ -5378,7 +5515,10 @@ function main(): void {
       },
     );
     sound.cue('release');
-    if (saved?.phase === 'aiming' && saved.dropIndex > 0) {
+    const direct =
+      titlePlace === 'mint' ||
+      (titlePlace === 'plonk' && saved?.phase === 'aiming' && saved.dropIndex > 0);
+    if (direct) {
       // Straight to the aim: the same board slides into place under the falling dots.
       stage.glide();
       app.classList.add('is-arriving');
@@ -5429,37 +5569,13 @@ function main(): void {
       );
       page.next.focus();
     };
-    const leaveTo = (entry: CabinetEntry) => {
-      closeRunGuide();
-      if (switchBoard(entry, mint.state().cabinetId)) return;
-      arriveInMint(entry);
-    };
-    // Only a "Yes" reaches this picker. Going on from it counts as having read the Field Guide,
-    // so the first Contract opens straight onto the board instead of on the book's index.
-    // Back to the question commits nothing.
-    const known = (next: () => void) => () => {
+    // A "Yes" counts as having read the Field Guide, so the first Contract opens straight onto the
+    // board. The title then shows every place to play.
+    const known = () => {
       markTutorialSeen();
-      next();
+      closeRunGuide();
+      showMenu();
     };
-    const destinations = () =>
-      page.ask(null, [
-        {
-          label: 'PLÖNK',
-          tone: 'red',
-          onChoose: known(openContracts),
-        },
-        {
-          label: 'Mint',
-          tone: 'blue',
-          onChoose: known(() => leaveTo('mint')),
-        },
-        {
-          label: 'Shoppe',
-          tone: 'gold',
-          onChoose: known(() => leaveTo('mint-shoppe')),
-        },
-        { label: 'Back', onChoose: question },
-      ]);
     function question(): void {
       page.ask(
         ['Do you know how to ', bookInk('blue', 'PLÖNK'), '?'],
@@ -5468,7 +5584,7 @@ function main(): void {
             label: 'Yes',
             detail: 'Choose where to play',
             tone: 'blue',
-            onChoose: destinations,
+            onChoose: known,
           },
           {
             label: 'No',
@@ -5480,9 +5596,8 @@ function main(): void {
         true,
       );
     }
-    if (!ask) lesson();
-    else if (tutorialSeen() || controller.savedRun()) destinations();
-    else question();
+    if (ask) question();
+    else lesson();
 
     function startExample(): void {
       const drop = walkthroughDrop();
@@ -5705,7 +5820,7 @@ function main(): void {
     const simulateWave = () =>
       simulateDrop({
         cabinet,
-        placements: demoPlacements,
+        placements: titlePegs(),
         relics: ['twistedRibbon'],
         discs: 3,
         x: chuteX(cabinet, center),
@@ -5737,6 +5852,13 @@ function main(): void {
 
   // Frame loop
   stage.onFrame((dt, drawing) => {
+    if (titleTurn.busy() && mode === 'menu' && !guide) {
+      const swap = titleTurn.update(dt);
+      const angle = titleTurn.angle();
+      stage.setSpin(angle);
+      menu.setTurn(angle);
+      if (swap) swapTitle(swap);
+    }
     if (!drawing && mode !== 'mint') {
       if (!paused) deposits.update(dt);
       return;
@@ -5901,6 +6023,14 @@ function main(): void {
           event.preventDefault();
           launchPractice();
         }
+        return;
+      }
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        if (!placesOpen()) return;
+        event.preventDefault();
+        const step = event.key === 'ArrowRight' ? 1 : -1;
+        const at = TITLE_PLACES.indexOf(titlePlace) + step + TITLE_PLACES.length;
+        turnTitleTo(TITLE_PLACES[at % TITLE_PLACES.length]!);
         return;
       }
       if (event.target instanceof HTMLButtonElement) return;

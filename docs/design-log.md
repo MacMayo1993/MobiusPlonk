@@ -1,5 +1,47 @@
 # Design log
 
+## 2026-12-24 · Cards to hold, an album to fill (presentation only)
+
+The Card Index listed every card as a row of text. It is now an album.
+
+- **Pockets.** Each card a drop is played with goes in: pegs on the board, cards in the gallery, their
+  motifs and the loaded PLONK. The Mint's pegs count when the Mint drops. A missing card leaves its
+  shadow and name. The six peg combinations have a page of their own and stay unnamed until found.
+- **Pages.** Cards are grouped by kind and rarity, each with a count. Light runs down a page the first
+  time it is opened complete, and its heading stays gilt.
+- **New cards.** The Card Index button says how many are waiting to be looked at, and a dot marks each
+  one until its page has been opened.
+- **In the hand.** Press a card and it lifts out of its pocket. It leans after a finger on a loose
+  spring, the light and film follow, and the figure shifts behind its arch. The arrows go through the
+  tab. Cards opened in the Shoppe and the gallery handle the same way.
+- A phone's own tilt leans the card where the browser already shares motion. Nothing asks for it.
+
+A missing card can still be opened and read. Prices, rarity filters and planned unlocks stay under
+**How to play → Index**. The album is kept on the device and pays nothing. It starts from the first
+drop after this change, with any combinations already found and their pegs. Reduced motion holds
+cards flat.
+
+## 2026-12-24 · One cabinet, three places (presentation only)
+
+**More** led to a blank sheet with three equal boxes. The title is now the way between places.
+
+- Swipe sideways and the cabinet turns with the finger, rolling as it goes. Edge on, it changes what
+  it shows, then swings in as the next place: PLÖNK, Mint, Shöppe and round again. The back never
+  faces the player. A short drag springs back; a flick or a longer drag carries over.
+- Each place shows its own board and sky. PLÖNK plays the demo, the Mint shows the player's own pegs
+  at golden hour, and the Shöppe sets out rare pegs in the clouded gallery.
+- Each names what is waiting: the saved level, brass, or seals and a ready Peg Pack. A dot on the bar
+  marks brass or a pack to collect.
+- The bar at the foot does the same job for anyone who would rather press. The arrow keys work too.
+- **New game** sits under the prompt while a run is saved. With no run, the prompt opens the game
+  choice directly.
+- A new player sees only PLÖNK. The other places appear after the tutorial, after answering **Yes**,
+  or once a run is saved.
+- Leaving the Mint for the title faces the Mint. A new player who reached it from the walkthrough goes
+  back to PLÖNK, since they cannot turn the cabinet yet.
+
+Reduced motion changes places with no turn. This replaces the picker and the **More** button.
+
 ## 2026-12-24 · The title is the board, and the score counts itself (presentation only)
 
 **Title.** The Continue button covered the live board, and starting cut from one screen to another.
