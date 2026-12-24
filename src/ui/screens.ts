@@ -687,6 +687,8 @@ export interface PauseInfo {
   readonly sound: boolean;
   /** Cards collected since the player last looked. */
   readonly indexNews: number;
+  /** The daily board saves itself and cannot be abandoned. */
+  readonly daily: boolean;
 }
 
 export interface PauseHandlers {
@@ -737,13 +739,17 @@ export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement
     button('Settings', 'btn', handlers.onSettings),
     button('Records', 'btn', handlers.onRecords),
     indexButton('btn', info.indexNews, handlers.onIndex),
-    button('Save to Mint', 'btn', handlers.onMenu),
+    button(info.daily ? 'Title screen' : 'Save to Mint', 'btn', handlers.onMenu),
   );
   const details = pauseDetails('Run details');
   details.append(
     statGrid([
-      { label: 'Cash', value: money(info.cash) },
-      { label: 'Seals', value: String(info.seals) },
+      ...(info.daily
+        ? []
+        : [
+            { label: 'Cash', value: money(info.cash) },
+            { label: 'Seals', value: String(info.seals) },
+          ]),
       { label: 'Seed', value: String(info.seed) },
     ]),
   );
@@ -754,8 +760,8 @@ export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement
   more.append(
     button('Tutorial Book', 'btn', handlers.onTutorial),
     button('How to play', 'btn', handlers.onHelp),
-    button('Abandon run', 'btn pause-abandon', handlers.onAbandon),
   );
+  if (!info.daily) more.append(button('Abandon run', 'btn pause-abandon', handlers.onAbandon));
   details.append(more);
   body.append(el('p', 'end-detail', info.round), resume, toggles, details);
   return body;

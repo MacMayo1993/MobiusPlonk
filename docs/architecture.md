@@ -424,6 +424,7 @@ models are built in `app/models.ts`, so `ui` imports only `core`.
 | `modal.ts`        | Dialog stack: focus in and back, Tab kept inside, Escape closes; `confirm()` for replace and abandon                                                                                                                                                                                                                                               |
 | `screens.ts`      | Dialog bodies: settings, help with a codex of parts, relics and rounds, records, pause, and the end of a Contract with stats and a tip                                                                                                                                                                                                             |
 | `cardAlbum.ts`    | The Card Index: pockets by kind and rarity, shadows for missing cards, and the dialog a card is lifted into. `app/album.ts` records what has been played with                                                                                                                                                                                      |
+| `dailyPage.ts`    | The daily board's opening page and result.                                                                                                                                                                                                                                                                                                         |
 | `cardHold.ts`     | Any printed plate held in the hand: finger or phone tilt, light and depth. `cardLean.ts` (pure) is its spring and the grip that phone tilt is measured from                                                                                                                                                                                        |
 | `announce.ts`     | Round intro banners, settle stamps (Round cleared, Out of drops, Contract complete) and toasts                                                                                                                                                                                                                                                     |
 | `pegShowcase.ts`  | The showcase placard at the foot of the board, for a new peg or a new card: medal (pegs only), "New peg · Rare" or "New Savant · Legendary", name, picture, what it does, its stamp or what its example sets up, and the example line once it acts. Live region with Replonk and Next                                                              |
@@ -482,6 +483,8 @@ and only the vibration paired with it is cut to one pulse. Music is still to do.
 
 ## 6. `app/`
 
+- `daily.ts`: the daily board's own save (`daily/v1`), its one try, streak and share text. Boards come from
+  `core/run/daily.ts`; `RunState.daily` holds the day and goal, and `runQuota` reads that goal.
 - `controller.ts`: the only place Contract commands run. UI handler → `dispatch(command)` →
   `core` step → save (or delete the save when the Contract is lost) → records.
 - `mintController.ts`: the same for the Mint: `mintStep` → save (`mint/v1`).

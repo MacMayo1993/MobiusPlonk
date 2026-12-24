@@ -12,6 +12,7 @@ import {
   ECONOMY,
   nextEndlessQuota,
   levelQuota,
+  stageQuota,
   ROUNDS,
   STAGES,
   type Stage,
@@ -181,6 +182,8 @@ export interface BoardMemory {
 export const EMPTY_BOARD: BoardMemory = { pegs: {}, lastSlab: null, lit: [], grounded: false };
 
 export interface RunState {
+  /** The shared daily board: its day number and goal. It ends after its drops and never clears. */
+  readonly daily?: { readonly day: number; readonly goal: number };
   readonly exhibits?: ExhibitState;
   readonly launchTop?: boolean;
   readonly chord?: readonly [number, number];
@@ -230,6 +233,14 @@ export interface RunState {
   /** True once the Contract is beaten; stays true through Endless. */
   readonly won: boolean;
   readonly stats: RunStats;
+}
+
+/** The score this round asks for. */
+export function runQuota(run: RunState): number {
+  return (
+    run.daily?.goal ??
+    stageQuota(roundInfo(run.round, run.seed).quota, run.round, run.stage, run.extraSockets)
+  );
 }
 
 export function isHardClosing(run: RunState): boolean {

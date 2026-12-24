@@ -17,13 +17,7 @@ import { runUpgradeCost, type UpgradeTarget } from '../content/upgrades.ts';
 
 import { socketsFor, buildPegs, cabinetById, type Cabinet } from '../cabinet.ts';
 import { BOSS_PLAN } from '../content/bosses.ts';
-import {
-  ECONOMY,
-  HARD_CLOSING_COLUMNS,
-  ROUNDS,
-  stageQuota,
-  sealsForRound,
-} from '../content/contract.ts';
+import { ECONOMY, HARD_CLOSING_COLUMNS, ROUNDS, sealsForRound } from '../content/contract.ts';
 import { rackOf, designRanks } from './state.ts';
 import { DISCS, RACK_SIZE, type DiscId } from '../content/discs.ts';
 import { PARTS, isPairedPart, type PartId } from '../content/parts.ts';
@@ -58,6 +52,7 @@ import {
   placementMap,
   isBossRound,
   roundInfo,
+  runQuota,
   sortPlacements,
   stampMap,
   type BoardMemory,
@@ -129,7 +124,7 @@ export type Command =
   | { readonly type: 'continueEndless' };
 
 /** What a launch did to the Contract, for the presentation to announce. */
-export type LaunchOutcome = 'continue' | 'stage' | 'cleared' | 'won' | 'lost';
+export type LaunchOutcome = 'continue' | 'stage' | 'cleared' | 'won' | 'lost' | 'finished';
 
 export interface StepResult {
   readonly state: RunState;
@@ -246,6 +241,10 @@ function snapshot(state: RunState, workshop: Workshop): WorkshopSnapshot {
 export function previewPegLaunch(state: RunState, stop: number, sample: number) {
   return launch(state, stop, deriveSeed(state.seed, 'peg-preview', state.round, sample)).drop;
 }
+/** Play a drop on a stream of its own, for working out a daily goal. */
+export function previewLaunch(state: RunState, stop: number, seed: number): RunState {
+  return launch(state, stop, seed).state;
+}
 /**
  * Drop at a meter stop. A crit adds a disc. A negadisc (a red-zone stop) dives through the
  * twist before it plays, and pays its cash, but its payout comes off the round score, which
@@ -283,7 +282,7 @@ function prepareLaunch(state: RunState, stop: number, previewSeed?: number) {
   const zone = zoneAt(meterFor(state), at);
   const nega = zone === 'red' || zone === 'void';
   const spentDisc = nega ? null : state.loadedDisc;
-  const quota = stageQuota(info.quota, state.round, state.stage, state.extraSockets);
+  const quota = runQuota(state);
   const plan = encounter(state, cabinet);
   const active = { ...state, relics: state.relics.filter((_, i) => !plan.covered.includes(i)) };
   const choices = activeChoices(state, cabinet);
@@ -414,6 +413,11 @@ function resolveLaunch(
       quota,
     },
   };
+  // Every drop of a daily board counts, with or without the goal.
+  if (state.daily)
+    return played.dropsLeft > 0
+      ? { state: played, ...report, outcome: 'continue' }
+      : { state: { ...played, phase: 'lost' }, ...report, outcome: 'finished' };
   if (played.roundScore >= quota && (!columns || columns.length >= HARD_CLOSING_COLUMNS)) {
     if (state.stage === 1 || state.stage === 2) {
       const stage = state.stage === 1 ? 2 : 3;

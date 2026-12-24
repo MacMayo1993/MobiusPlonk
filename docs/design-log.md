@@ -1,5 +1,27 @@
 # Design log
 
+## 2026-12-24 · The daily board
+
+A reason to come back tomorrow: one board a day, the same for everyone.
+
+- **The board.** The day number alone decides it: the starter cabinet, a working peg combination with
+  seven more pegs, a Savant and two cards, and the rule and hazards of a level with no boss or house
+  visitor. Nothing a player owns reaches it. The day follows the player's own calendar.
+- **One try.** Three drops, and every drop counts, past the goal or not. The try is saved from the
+  moment it starts and each drop from the moment it leaves, so a reload settles it instead of taking it
+  back. A try left overnight closes with what it scored.
+- **The goal.** The eighth of twelve unsteered games on that board, played on streams no real drop uses
+  and rounded up. Unsteered play beats it a little under half the time.
+- **After it.** The result shows each drop, days in a row and goals beaten. **Share result** sends a
+  short message with a square per drop: gold for a third of the goal, blue for half of that, red for
+  any points. **Share clip** films the best PLONK while its replay is still held.
+- **Apart from the run.** It has its own save. It pays no seals, cash or records and leaves the saved
+  run alone. Its cards do go in the album.
+
+Scores are kept on the device and nothing checks them, so there is no leaderboard. The board and the
+goal can change for a day if a rules update lands on it; a try already started keeps its own.
+`RULES_VERSION` does not move, because no other drop changes.
+
 ## 2026-12-24 · Cards to hold, an album to fill (presentation only)
 
 The Card Index listed every card as a row of text. It is now an album.

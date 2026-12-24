@@ -301,6 +301,8 @@ Tap an owned card to see its conditions and progress. Antipode Launcher lets you
 
 **Receipt** lists direct rewards and shows what happens if each source is removed from the recorded route. **Card activity** shows copies, returns, shared contacts, and conditions that missed. A chip can change a route without earning a separate score. The [card balance results](docs/card-efficacy.md) cover all 95 pegs, relics and Savants.
 
+**Daily board**, on the title, is one shared board a day: three drops, one try, and a result to send. It leaves your run alone.
+
 All **156 cards** are available during the open beta. **Pause → Card Index** is an album: play a drop with a card to collect it, then press it to pick it up. Prices, rarity filters and planned unlock requirements are under **How to play → Index**. Open **Tutorial Book** to try the [Field Guide’s interactive examples](docs/screenshots/38-field-guide.png). Its five chapters cover the basics, card types, combos, Savants and the house rules. Choose a card or hazard to jump to its effect. Pause or replay the example, then choose **Scene** to return to the chapter example. **How to play** is the quick reference.
 
 | Collection                                          | Count | How it works                                                                                                |

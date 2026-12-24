@@ -31,6 +31,8 @@ import {
 } from './plonkHistory.ts';
 import { clearPathArt, openHistory, runPrint } from '../ui/plonkHistory.ts';
 import { canClip, openClipStudio } from '../ui/clipStudio.ts';
+import { dailyIntroBody, dailyResultBody } from '../ui/dailyPage.ts';
+import { shareText } from '../ui/shareText.ts';
 import type { ReplayImpacts } from '../ui/replayImpacts.ts';
 import { mountBossPlate } from '../ui/bossPlate.ts';
 import { mountBoardStamp } from '../ui/boardStamp.ts';
@@ -103,12 +105,14 @@ import {
   PAIR_RULES,
   pegPairs,
   RELICS,
+  DAILY,
+  dailyBoard,
   isSavant,
   placementMap,
   placementPreview,
   roundInfo,
   STAGES,
-  stageQuota,
+  runQuota,
   type LaunchOutcome,
   sealsForRound,
   settle,
@@ -248,6 +252,14 @@ import '../ui/aimBar.css';
 import '../ui/critLaunch.css';
 import '../ui/insights.css';
 import '../ui/tactile.css';
+import {
+  createDaily,
+  dailyShareText,
+  dailyStreak,
+  dayDate,
+  dayNumber,
+  prepareDaily,
+} from './daily.ts';
 import { ALBUM_PAGES, albumKey, cardsInPlay, createAlbum } from './album.ts';
 import { cardAlbumBody } from '../ui/cardAlbum.ts';
 import { holdCard } from '../ui/cardHold.ts';
@@ -319,6 +331,7 @@ import {
   withHeat,
   workshopModel,
   runUpgradeChoices,
+  dailyName,
 } from './models.ts';
 import { DROP_SPEEDS, loadSettings, saveSettings, type Settings } from './settings.ts';
 import { escherReturned, liveCards } from './liveCards.ts';
@@ -434,7 +447,12 @@ function main(): void {
     window.clearTimeout(saveTimer);
     if (pending) saveTimer = window.setTimeout(() => controller.retrySave(), 3000);
   });
-  const cabinetId = boot === 'contract' ? controller.savedRun()?.cabinetId : mint.state().cabinetId;
+  const cabinetId =
+    boot === 'contract'
+      ? controller.savedRun()?.cabinetId
+      : boot === 'daily'
+        ? STARTER_CABINET.id
+        : mint.state().cabinetId;
   const cabinet = cabinetById(cabinetId ?? '') ?? STARTER_CABINET;
   const pegs = buildPegs(cabinet);
   const demoPlacements = new Map<number, PartId>();
@@ -865,6 +883,7 @@ function main(): void {
     prefs,
   );
   const comboLog = createComboLog();
+  const daily = createDaily();
   const album = createAlbum(comboLog.list);
   function clearLanded() {
     playback.clearResting();
@@ -1545,6 +1564,9 @@ function main(): void {
 
   const menu = mountMenu(app, {
     onEnter: playFromTitle,
+    onDaily: () => {
+      if (titleReady()) openDaily();
+    },
     onNewGame: () => {
       if (titleReady()) openContracts();
     },
@@ -2285,8 +2307,7 @@ function main(): void {
 
   let chainDepth = 0;
   function heatMusic(run: RunState): void {
-    const info = roundInfo(run.round, run.seed);
-    const target = stageQuota(info.quota, run.round, run.stage, run.extraSockets);
+    const target = runQuota(run);
     const live = nega ? 0 : hudCounters(run, tally, nega, liveTax()).roundScore;
     sound.music.setHeat(dropHeat(live, target, chainDepth));
   }
@@ -2555,7 +2576,7 @@ function main(): void {
     const before = shown;
     // Freeze input mode at release. An automatic drop can safely run ahead of the picture.
     const automatic = settings.steering === 'off';
-    const live = controller.beginTilt(at);
+    const live = (before.daily ? daily : controller).beginTilt(at);
     if (typeof live === 'string') return announcer.toast(live);
     album.collect(cardsInPlay(before));
     const { frame: drop, aim: stop } = live;
@@ -2580,7 +2601,8 @@ function main(): void {
         zone === 'red' || zone === 'void',
         resolved.applied!,
       );
-      writeText('round-contributions/v1', JSON.stringify(contributions));
+      // The saved run keeps its own history while a daily board is played.
+      if (!before.daily) writeText('round-contributions/v1', JSON.stringify(contributions));
     };
     const source: LivePlayback = {
       frame: drop,
@@ -2616,8 +2638,7 @@ function main(): void {
     popups.setLane(hud.comboLane);
     tally = START_TALLY;
     nega = zone === 'red' || zone === 'void';
-    const info = roundInfo(before.round, before.seed);
-    const target = stageQuota(info.quota, before.round, before.stage, before.extraSockets);
+    const target = runQuota(before);
     goalAhead = nega || before.roundScore >= target ? null : target;
     audited = false;
     status = '';
@@ -2688,7 +2709,8 @@ function main(): void {
           paintDrop();
           if (token !== generation || !result) return;
           if (result.rejected) {
-            enterMint();
+            if (before.daily) showMenu();
+            else enterMint();
             announcer.toast(result.rejected);
             return;
           }
@@ -2763,7 +2785,9 @@ function main(): void {
     const catcher = landed?.get(j.score.discId);
     sound.unlock();
     openClipStudio(modals, j, {
-      place: `Level ${before.round} · ${STAGES[before.stage ?? 1].name}`,
+      place: before.daily
+        ? dailyName(before.daily.day)
+        : `Level ${before.round} · ${STAGES[before.stage ?? 1].name}`,
       record,
       catcher: catcher ? 'Landed in ' + catcher : null,
       mount: mountReplay,
@@ -2948,7 +2972,7 @@ function main(): void {
     }
     if (record && record !== print) {
       print = record;
-      writeText('run-print/v1', JSON.stringify(record));
+      if (!before.daily) writeText('run-print/v1', JSON.stringify(record));
     }
     const receipt = dropReceipt(drop, (id) => dropParts.get(id), applied);
     const activity = cardActivity(before, cabinet, at, drop, receipt.lines);
@@ -3019,15 +3043,9 @@ function main(): void {
       status += ' New best drop.';
       announcer.toast(`New best drop: ${score(payout)}`);
     }
-    const info = roundInfo(shown?.round ?? after.round, after.seed);
-    const goal = stageQuota(
-      roundInfo(before.round, before.seed).quota,
-      before.round,
-      before.stage,
-      before.extraSockets,
-    );
+    const goal = runQuota(before);
     if (outcome !== 'lost') {
-      const continuing = outcome === 'continue';
+      const continuing = outcome === 'continue' || outcome === 'finished';
       busy = true;
       // A clear has already reset the saved score. Keep the stage that just played
       // on screen. A continuing drop already has the right score and drop budget.
@@ -3066,7 +3084,7 @@ function main(): void {
         openLastReceipt,
         landingFocus(drop, journeys, !!nega || applied.delta < 0),
         // A record, a cleared level, or one drop worth a whole round.
-        bestDrop || outcome === 'cleared' || outcome === 'won' || payout >= goal,
+        bestDrop || outcome === 'cleared' || outcome === 'won' || payout >= goal || !!before.daily,
         {
           steps: tallySteps(drop),
           before: applied.before,
@@ -3085,9 +3103,16 @@ function main(): void {
       shown = after;
       audited = null;
       tally = START_TALLY;
-      const target = stageQuota(info.quota, after.round, after.stage, after.extraSockets);
+      const target = runQuota(after);
       status = `Round ${after.stage}/3 · ${STAGES[after.stage].name} · ${score(target)} in ${after.dropsLeft} drops`;
       render();
+      return;
+    }
+    if (outcome === 'finished') {
+      shown = after;
+      audited = null;
+      render();
+      showDailyResult(after.daily!.day);
       return;
     }
     if (outcome === 'continue') {
@@ -4651,7 +4676,7 @@ function main(): void {
       announceRound(afterOpen);
     } else {
       render();
-      if (run.phase === 'won' || run.phase === 'lost') openEnd();
+      if (!run.daily && (run.phase === 'won' || run.phase === 'lost')) openEnd();
     }
   }
 
@@ -4666,6 +4691,108 @@ function main(): void {
       return;
     }
     startGame(run, run.phase === 'aiming' && run.dropIndex === 0, afterOpen);
+  }
+
+  // The daily board
+  function dailyNews() {
+    const today = dayNumber(new Date());
+    const result = daily.result(today);
+    const streak = dailyStreak(daily.results(), today);
+    return {
+      name: dailyName(today),
+      news: result
+        ? `${score(result.score)} · ${result.score >= result.goal ? 'Goal beaten' : 'Played'}`
+        : daily.resume(today)
+          ? `${daily.run()!.dropsLeft} of ${DAILY.drops} drops left`
+          : streak
+            ? `One try · ${streak} ${streak === 1 ? 'day' : 'days'} in a row`
+            : `${DAILY.drops} drops · One try`,
+    };
+  }
+
+  function openDaily(): void {
+    if (switchBoard('daily', STARTER_CABINET.id)) return;
+    const today = dayNumber(new Date());
+    // Resuming settles a drop left falling, which can finish the try.
+    const going = daily.resume(today);
+    if (going) return startDaily(going);
+    if (daily.result(today)) return showDailyResult(today);
+    const { relics, dropsLeft } = dailyBoard(today);
+    let board: RunState | null = null;
+    const intro = dailyIntroBody(
+      { relics: relics.map((id) => ({ id, name: RELICS[id].name })), drops: dropsLeft },
+      {
+        onCard: (id) => openVitrineCard(id),
+        onPlay: () => {
+          if (!board) return;
+          // Another tab may have played it while this page was open.
+          if (daily.resume(today) || daily.result(today)) {
+            modals.closeAll();
+            return openDaily();
+          }
+          sound.unlock();
+          startDaily(daily.start(board));
+        },
+      },
+    );
+    let cancel = () => {};
+    modals.open({
+      title: `${dailyName(today)} · ${dayLabel(today)}`,
+      className: 'modal-small modal-daily',
+      body: intro.body,
+      onClose: () => cancel(),
+    });
+    cancel = prepareDaily(today, (ready) => {
+      board = ready;
+      intro.ready(ready.daily!.goal);
+    });
+  }
+
+  const dayLabel = (day: number): string =>
+    dayDate(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+  function startDaily(run: RunState): void {
+    if (!prefs.reducedMotion) stage.glide();
+    startGame(run, false);
+    status = `Goal ${score(runQuota(run))} in ${run.dropsLeft} drops`;
+    render();
+  }
+
+  function showDailyResult(day: number): void {
+    const result = daily.result(day);
+    if (!result) return showMenu();
+    const all = daily.results();
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const minutes = Math.max(1, Math.ceil((midnight.getTime() - now.getTime()) / 60_000));
+    const streak = dailyStreak(all, day);
+    // The board's own replays are held until the player leaves it.
+    const best = [...histories.values()]
+      .filter(canClip)
+      .reduce<Journey | null>((a, b) => (a && a.score.points >= b.score.points ? a : b), null);
+    const inGame = mode === 'game';
+    const link = `${location.origin}${location.pathname}`;
+    modals.open({
+      title: `${dailyName(day)} · ${dayLabel(day)}`,
+      className: 'modal-small modal-daily',
+      dismissable: !inGame,
+      body: dailyResultBody(
+        {
+          score: result.score,
+          goal: result.goal,
+          drops: result.drops,
+          streak,
+          played: all.length,
+          beaten: all.filter((r) => r.score >= r.goal).length,
+          next: `${Math.floor(minutes / 60)} h ${minutes % 60} min`,
+        },
+        {
+          onClip: inGame && best ? () => shareClip(best) : null,
+          onShare: (note) => void shareText(dailyShareText(result, streak, link), note),
+          onDone: () => (inGame ? showMenu() : modals.closeAll()),
+        },
+      ),
+    });
   }
 
   async function newContract(hardClosing: boolean): Promise<void> {
@@ -4783,6 +4910,7 @@ function main(): void {
       },
       ready: { mint: waiting, shoppe: packs > 0 },
       open: placesOpen(),
+      daily: placesOpen() ? dailyNews() : null,
     });
   }
 
@@ -5144,9 +5272,10 @@ function main(): void {
       className: 'modal-small modal-pause',
       body: pauseBody(
         {
-          round:
-            roundTitle(activeRound, shown.seed) +
-            (shown.stage && !shown.workshop ? ' · ' + STAGES[shown.stage].name : ''),
+          round: shown.daily
+            ? dailyName(shown.daily.day)
+            : roundTitle(activeRound, shown.seed) +
+              (shown.stage && !shown.workshop ? ' · ' + STAGES[shown.stage].name : ''),
           rule: [
             ruleBadge(activeRound, shown.seed, audited, shown.dropIndex, shown)?.detail,
             shown.hardClosing &&
@@ -5161,6 +5290,7 @@ function main(): void {
           speed: settings.speed,
           sound: settings.sound,
           indexNews: album.fresh().size,
+          daily: !!shown.daily,
         },
         {
           onResume: () => pauseModal?.close(),
@@ -5177,7 +5307,7 @@ function main(): void {
           onSettings: () => openSettings(),
           onRecords: () => openRecords(),
           onIndex: () => openCardIndex(),
-          onMenu: () => enterMint(),
+          onMenu: () => (shown?.daily ? showMenu() : enterMint()),
           onAbandon: () => void abandon(),
         },
       ),
@@ -6094,6 +6224,7 @@ function main(): void {
   document.addEventListener('visibilitychange', () => {
     steering.reset();
     controller.retrySave();
+    daily.retrySave();
     if (document.hidden) {
       pegDrag.cancel();
       haptics.stop();
@@ -6106,6 +6237,7 @@ function main(): void {
   });
   window.addEventListener('pagehide', () => {
     controller.retrySave();
+    daily.retrySave();
     haptics.stop();
     if (mode === 'mint') markSeen();
   });
@@ -6115,6 +6247,7 @@ function main(): void {
   showMenu();
   if (boot === 'mint' || boot === 'mint-run' || boot === 'mint-shoppe') arriveInMint(boot);
   if (boot === 'contract') continueContract();
+  if (boot === 'daily') openDaily();
   if (boot === 'contract-new') continueContract(introduceBoard);
   // Everything is in the scene now: compile its shaders behind the title screen, not at the
   // first drop.

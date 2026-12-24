@@ -31,6 +31,8 @@ export interface HudModel {
   readonly plate: string;
   readonly stage?: Stage;
   readonly plateOf: string;
+  /** The daily board's name, in place of the level. */
+  readonly daily?: string;
   /** The plate in words, for assistive technology: "Level 3 of 10, Gala, round 2 of 3". */
   readonly plateLabel: string;
   /** The round's name. */
@@ -347,17 +349,23 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
         if (closing.textContent !== text) closing.textContent = text;
         closing.classList.toggle('is-lit', columns.length >= HARD_CLOSING_COLUMNS);
       }
-      if (stageKey !== model.plate) {
-        stageKey = model.plate;
+      const plate = model.daily ?? model.plate;
+      if (stageKey !== plate) {
+        stageKey = plate;
         const round = model.plate.split('.')[0]!;
-        const name = model.stage ? STAGES[model.stage].name : '';
-        figure.innerHTML = model.stage ? propOneFigure(model.stage) : '';
-        figure.style.display = model.stage ? '' : 'none';
+        const stage = model.daily ? undefined : model.stage;
+        const name = stage ? STAGES[stage].name : '';
+        figure.innerHTML = stage ? propOneFigure(stage) : '';
+        figure.style.display = stage ? '' : 'none';
         const prefix = round.startsWith('E') ? 'Endless ' : 'Level ';
         stageName.textContent = prefix + round.slice(1) + (name ? ' · ' + name : '');
         compactStage.textContent = name ? round + ' · ' + name : round === 'WS' ? 'Next' : round;
         compactStage.title = model.plateLabel;
         title.textContent = model.plateLabel + ' · ' + model.title;
+        if (model.daily) {
+          stageName.textContent = title.textContent = compactStage.title = model.daily;
+          compactStage.textContent = 'Daily';
+        }
       }
       badge.hidden = model.rule === null;
       if (model.rule) {

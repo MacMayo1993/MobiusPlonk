@@ -36,6 +36,7 @@ import {
   cardStampBlock,
   roundInfo,
   stageQuota,
+  runQuota,
   STAGES,
   ROUND_RULES,
   ROUNDS,
@@ -190,11 +191,13 @@ export function roundIntroModel(run: RunState) {
     title,
     detail,
     round: run.stage ?? 1,
-    target: stageQuota(info.quota, run.round, run.stage, run.extraSockets),
+    target: runQuota(run),
     drops: run.dropsLeft,
     objective: isHardClosing(run) ? `Light ${HARD_CLOSING_COLUMNS} columns, either end` : null,
   };
 }
+
+export const dailyName = (day: number): string => `Daily board ${day}`;
 
 function levelName(round: number): string {
   return round > ROUNDS.length ? `Endless ${round - ROUNDS.length}` : `Level ${round}`;
@@ -257,18 +260,30 @@ export function dropRecapModel(after: RunState, applied: AppliedDrop) {
     ? Math.max(0, HARD_CLOSING_COLUMNS - (after.closingColumns?.length ?? 0))
     : 0;
   const columns = unlit ? `Light ${unlit} more ${unlit === 1 ? 'column' : 'columns'}` : null;
+  const daily = after.daily;
   return {
-    heading: after.stage ? `${level} · ${STAGES[after.stage].name}` : level,
+    heading: daily
+      ? dailyName(daily.day)
+      : after.stage
+        ? `${level} · ${STAGES[after.stage].name}`
+        : level,
     points: applied.after,
     quota: applied.quota,
     delta: applied.delta,
     goal: shortfall
-      ? `${score(shortfall)} ${shortfall === 1 ? 'point' : 'points'} to go`
+      ? daily && !after.dropsLeft
+        ? `${score(shortfall)} short of the goal`
+        : `${score(shortfall)} ${shortfall === 1 ? 'point' : 'points'} to go`
       : (columns ?? 'Goal reached'),
     objective: shortfall ? columns : null,
     left: after.dropsLeft,
     remaining: `${after.dropsLeft} ${after.dropsLeft === 1 ? 'drop' : 'drops'} left`,
-    nextLabel: after.dropsLeft === 1 ? 'Aim last drop' : 'Aim next drop',
+    nextLabel:
+      daily && !after.dropsLeft
+        ? 'See result'
+        : after.dropsLeft === 1
+          ? 'Aim last drop'
+          : 'Aim next drop',
   };
 }
 
@@ -434,7 +449,8 @@ export function hudModel({
     plateLabel: `${info.endless ? 'Endless ' + (run.round - ROUNDS.length) : 'Level ' + run.round + ' of ' + ROUNDS.length}${run.stage ? `, ${STAGES[run.stage].name}, round ${run.stage} of 3` : ''}`,
     title: info.name,
     ...(run.stage && { stage: run.stage }),
-    quota: stageQuota(info.quota, run.round, run.stage, run.extraSockets),
+    ...(run.daily && { daily: dailyName(run.daily.day) }),
+    quota: runQuota(run),
     quotaLabel: 'Quota',
     dropsLeft: run.dropsLeft,
     dropsTotal: dropsForRound(run.relics, run.stage, run.relicRanks?.extraToken),
@@ -984,7 +1000,7 @@ export function endModel(
     stats.push({ label: 'Endless bonus seals', value: score(run.stats.endlessSeals ?? 0) });
   }
   const round = info.endless ? `Endless ${run.round - ROUNDS.length}` : `Level ${run.round}`;
-  const quota = stageQuota(info.quota, run.round, run.stage, run.extraSockets);
+  const quota = runQuota(run);
   const shortfall = quota - run.roundScore;
   stats.push({ label: 'Final quota', value: `${score(run.roundScore)} / ${score(quota)}` });
   return {

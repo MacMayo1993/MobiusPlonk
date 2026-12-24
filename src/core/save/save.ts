@@ -535,6 +535,11 @@ export function decodeRun(text: string): RunState | null {
   )
     return null;
   if (run.stage !== undefined && run.stage !== 1 && run.stage !== 2 && run.stage !== 3) return null;
+  if (
+    run.daily !== undefined &&
+    (!isRecord(run.daily) || !isCount(run.daily.day) || !isCount(run.daily.goal))
+  )
+    return null;
   if (run.hardClosing !== undefined && run.hardClosing !== true) return null;
   if (
     run.closingColumns !== undefined &&
