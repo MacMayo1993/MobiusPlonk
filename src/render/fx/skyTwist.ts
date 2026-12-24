@@ -10,6 +10,8 @@ export interface SkyTwist {
   readonly mesh: THREE.Mesh;
   /** Turn to `face`'s side, sweeping from the rail the PLONK reached. */
   turn(face: 0 | 1, from: 'left' | 'right'): void;
+  /** Turn the old painting over to show a new one on its back. */
+  reveal(from: THREE.Texture, to: THREE.Texture): void;
   /** Back to the painting; `now` drops it with no fade. */
   settle(now?: boolean): void;
   /** Covering the background right now. */
@@ -32,6 +34,9 @@ const VERTEX = /* glsl */ `
 const FRAGMENT = /* glsl */ `
   uniform sampler2D map;
   uniform mat3 frame;
+  uniform sampler2D nextMap;
+  uniform mat3 nextFrame;
+  uniform float reveal;
   uniform float turn;
   uniform float side;
   uniform float mixBack;
@@ -43,6 +48,10 @@ const FRAGMENT = /* glsl */ `
     // Reflect at the edges so the turning ribbon always has sky behind it.
     float u = abs(mod(x + 1.0, 2.0) - 1.0);
     return texture2D(map, (frame * vec3(u, vUv.y, 1.0)).xy).rgb;
+  }
+  vec3 next(float x) {
+    float u = abs(mod(x + 1.0, 2.0) - 1.0);
+    return texture2D(nextMap, (nextFrame * vec3(u, vUv.y, 1.0)).xy).rgb;
   }
   vec3 dye(vec3 c) {
     float light = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -60,8 +69,9 @@ const FRAGMENT = /* glsl */ `
       float c = cos(angle);
       float wide = max(abs(c), 0.09);
       float x = 0.5 + (vUv.x - 0.5 + side * sin(angle) * 0.12) / (c < 0.0 ? -wide : wide);
-      colour = paint(x);
-      if (c < 0.0) colour = dye(colour);
+      // A new painting is mirrored on the back, so it reads the right way once it has turned.
+      if (c >= 0.0) colour = paint(x);
+      else colour = reveal > 0.5 ? next(1.0 - x) : dye(paint(x));
       // Shade the ribbon as it goes edge on, with a glint where it catches the light.
       colour *= 0.42 + 0.58 * abs(c);
       colour += tint * 0.35 * pow(1.0 - abs(c), 5.0);
@@ -83,6 +93,9 @@ export function createSkyTwist(prefs: Prefs): SkyTwist {
   const uniforms = {
     map: { value: null as THREE.Texture | null },
     frame: { value: new THREE.Matrix3() },
+    nextMap: { value: null as THREE.Texture | null },
+    nextFrame: { value: new THREE.Matrix3() },
+    reveal: { value: 0 },
     turn: { value: 0 },
     side: { value: 1 },
     mixBack: { value: 0 },
@@ -104,13 +117,38 @@ export function createSkyTwist(prefs: Prefs): SkyTwist {
   mesh.renderOrder = -1000;
   mesh.visible = false;
   let turned = false;
+  /** The new painting takes over as the resting sky. */
+  const endReveal = () => {
+    if (!uniforms.reveal.value) return;
+    uniforms.reveal.value = 0;
+    uniforms.map.value = uniforms.nextMap.value;
+    uniforms.nextMap.value = null;
+    uniforms.mixBack.value = 0;
+    turned = false;
+    mesh.visible = false;
+  };
   return {
     mesh,
     active: () => mesh.visible,
     setPainting(texture) {
+      endReveal();
       uniforms.map.value = texture;
     },
+    reveal(from, to) {
+      endReveal();
+      uniforms.map.value = from;
+      uniforms.nextMap.value = to;
+      uniforms.reveal.value = 1;
+      uniforms.tint.value.setHex(0xffe2a8);
+      uniforms.side.value = 1;
+      uniforms.turn.value = 0;
+      uniforms.flat2d.value = 0;
+      uniforms.mixBack.value = 1;
+      turned = true;
+      mesh.visible = true;
+    },
     turn(face, from) {
+      endReveal();
       if (!uniforms.map.value) return;
       uniforms.tint.value.copy(TINTS[face]);
       uniforms.side.value = from === 'left' ? 1 : -1;
@@ -122,6 +160,10 @@ export function createSkyTwist(prefs: Prefs): SkyTwist {
       mesh.visible = true;
     },
     settle(now = false) {
+      if (uniforms.reveal.value) {
+        if (now) endReveal();
+        return;
+      }
       turned = false;
       if (!now) return;
       uniforms.mixBack.value = 0;
@@ -134,6 +176,13 @@ export function createSkyTwist(prefs: Prefs): SkyTwist {
       uniforms.frame.value.copy(map.matrix);
       uniforms.level.value = intensity;
       uniforms.turn.value = Math.min(1, uniforms.turn.value + dt / TURN_SECONDS);
+      if (uniforms.reveal.value) {
+        const next = uniforms.nextMap.value!;
+        next.updateMatrix();
+        uniforms.nextFrame.value.copy(next.matrix);
+        if (uniforms.turn.value === 1) endReveal();
+        return;
+      }
       const step = dt / FADE_SECONDS;
       uniforms.mixBack.value = THREE.MathUtils.clamp(
         uniforms.mixBack.value + (turned ? step : -step),
