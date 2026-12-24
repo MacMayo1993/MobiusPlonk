@@ -850,6 +850,10 @@ export function createCabinetView(
   // only a vermilion ring, because cobalt discs pass through it.
   const splitGeometry = splitFace(heads.move.face.geometry, PALETTE.cobalt, PALETTE.vermilion);
   const splitFaces = headBatch(splitGeometry);
+  // Inside a motif's round bore a Chiral Bumper's face is round like every other head's.
+  const splitRounds = headBatch(
+    splitFace(heads.score.face.geometry, PALETTE.cobalt, PALETTE.vermilion),
+  );
   const gateTube = capRadius * 0.22;
   const gateGeometry = new THREE.TorusGeometry(
     capRadius * 1.18 - gateTube,
@@ -877,6 +881,7 @@ export function createCabinetView(
     shardBezels: new PegInstances(shardBezels),
     jewels: new TintedPegInstances(jewels),
     splitFaces: new TintedPegInstances(splitFaces),
+    splitRounds: new TintedPegInstances(splitRounds),
     dots: new TintedPegInstances(dots),
     gateRings: new PegInstances(gateRings),
     halos: new TintedPegInstances(halos),
@@ -909,6 +914,7 @@ export function createCabinetView(
     posts,
     ...headMeshes,
     splitFaces,
+    splitRounds,
     shardBezels,
     jewels,
     gateRings,
@@ -1360,8 +1366,11 @@ export function createCabinetView(
     }
     matrix.compose(headAt, tilt, scale.set(headScale, headScale, pop));
     if (deformation) matrix.premultiply(deformation);
-    batches.splitFaces.set(id, look === 'split' ? matrix : null);
-    batches.splitFaces.color(id, faceTint.setScalar(1 + 0.9 * heat));
+    faceTint.setScalar(1 + 0.9 * heat);
+    batches.splitFaces.set(id, look === 'split' && !motif ? matrix : null);
+    batches.splitFaces.color(id, faceTint);
+    batches.splitRounds.set(id, look === 'split' && motif ? matrix : null);
+    batches.splitRounds.color(id, faceTint);
 
     // What stands on the face keeps its own proportions, however wide the face is drawn.
     const reach3 = seatScale * faceScale;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { PARTS } from '../core/index.ts';
 import { HEAD_BORDER, PEG_HEADS, PEG_JOB, headOutline, type PegJob } from './pegFinish.ts';
-import { MACHINE_IDS, buildMachine, machinePose } from './pegMachines.ts';
+import { MACHINE_IDS, buildMachine, headGeometry, machinePose, splitFace } from './pegMachines.ts';
 
 const JOBS = Object.keys(PEG_HEADS) as PegJob[];
 
@@ -41,6 +41,29 @@ it('gives every job to some part and stands every machine inside its head', () =
     solid.computeBoundingBox();
     expect(solid.boundingBox!.min.z).toBeGreaterThanOrEqual(0);
   }
+});
+
+it('splits a face down the middle without changing its outline', () => {
+  const widest = (geometry: THREE.BufferGeometry) => {
+    const at = geometry.getAttribute('position');
+    let r = 0;
+    for (let i = 0; i < at.count; i++) r = Math.max(r, Math.hypot(at.getX(i), at.getY(i)));
+    return r;
+  };
+  for (const job of ['score', 'move'] as const) {
+    const { face } = headGeometry(job, 1);
+    const split = splitFace(face, 0x0000ff, 0xff0000);
+    expect(widest(split)).toBeCloseTo(widest(face));
+    const at = split.getAttribute('position');
+    const tone = split.getAttribute('color');
+    for (let i = 0; i < at.count; i++) {
+      if (at.getX(i) < 0) expect(tone.getZ(i)).toBe(1);
+      if (at.getX(i) > 0) expect(tone.getX(i)).toBe(1);
+    }
+  }
+  // The round face clears a bore the diamond's corners would cross.
+  expect(widest(headGeometry('score', 1).face)).toBeLessThan(0.9);
+  expect(widest(headGeometry('move', 1).face)).toBeGreaterThan(1);
 });
 
 it('starts and ends every stroke at rest, and holds a caught spring down', () => {
