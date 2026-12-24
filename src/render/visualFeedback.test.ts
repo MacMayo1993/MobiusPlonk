@@ -5,7 +5,7 @@ import { createMotes } from './fx/motes.ts';
 import { PART_TABLES, PLONK_RANK, RESOLUTION } from '../core/index.ts';
 import { createPlonkLight, lightTier, rimHeat } from './fx/plonkLight.ts';
 import { createSeamLens } from './fx/seamLens.ts';
-import { crystalCharge, PEG_FINISH } from './pegFinish.ts';
+import { crystalCharge, PEG_JOB } from './pegFinish.ts';
 
 it('lights the rim at the exact threshold and steps back down after losses', () => {
   const scores = [1000, 10000, 100000, 1e6, 1e7, 1e8, 1e9, 1e11, 1e12];
@@ -44,7 +44,7 @@ it('batches independent lights, honors motion and flash settings, and clears unu
 });
 
 it('covers every peg and keeps crystal growth bounded across ranks and resets', () => {
-  expect(Object.keys(PEG_FINISH).sort()).toEqual(Object.keys(PART_TABLES[0]!).sort());
+  expect(Object.keys(PEG_JOB).sort()).toEqual(Object.keys(PART_TABLES[0]!).sort());
   for (const rank of [0, PLONK_RANK]) {
     const cap = PART_TABLES[rank]!.abacusPeg.params.bankCap;
     expect(crystalCharge('abacusPeg', cap / 2, rank)).toBeCloseTo(0.5);

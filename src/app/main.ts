@@ -1908,28 +1908,17 @@ function main(): void {
     aim.setZone(meterZone);
   }
 
-  /**
-   * The level and round whose sky is showing. A level's first crossing turns the sky over, and the
-   * next crossing or the next round turns it back. After that it rests until the next level.
-   */
-  let skyKey = '';
-  let skyRound: RunState['stage'];
-  let skyTurn: 'ready' | 'over' | 'done' = 'ready';
+  /** Rail crossings so far in this drop. The sky shows its red side while the count is odd. */
+  let crossings = 0;
+  function restSky(): void {
+    crossings = 0;
+    stage.untwistSky();
+  }
   function setCabinetScene(
     backdrop: 'game' | 'mint',
     level: number,
     roundStage?: RunState['stage'],
   ): void {
-    const sky = backdrop === 'game' && mode === 'game' && shown ? `${shown.seed}:${level}` : '';
-    if (sky !== skyKey) {
-      skyKey = sky;
-      skyTurn = 'ready';
-      stage.settleSky();
-    } else if (skyTurn === 'over' && roundStage !== skyRound) {
-      skyTurn = 'done';
-      stage.untwistSky();
-    }
-    skyRound = roundStage;
     stage.setBackdrop(backdrop, level);
     view.setFinish(level, roundStage);
     vitrine.setFinish(level);
@@ -2513,13 +2502,8 @@ function main(): void {
       if (playing === 'run') {
         chainDepth = comboDepth;
         if (event.kind === 'cross') {
-          if (skyTurn === 'ready') {
-            skyTurn = 'over';
-            stage.twistSky(event.face, event.from);
-          } else if (skyTurn === 'over' && stage.skyRestsTurned()) {
-            skyTurn = 'done';
-            stage.untwistSky();
-          }
+          if (++crossings % 2) stage.twistSky(1, event.from);
+          else stage.untwistSky();
         }
       }
       if (playing === 'run') {
@@ -2725,6 +2709,7 @@ function main(): void {
           sound.music.stop();
           const suspense = finaleShown && goalAhead !== null;
           endFinale();
+          restSky();
           // Cut short by leaving the screen: the drop is already committed, just stop playing.
           playing = 'none';
           popups.setLane(null);

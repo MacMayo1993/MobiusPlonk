@@ -13,11 +13,29 @@ it('covers the background only while the sky is turned', () => {
   sky.turn(1, 'left');
   sky.update(5, 1);
   expect(sky.active()).toBe(true);
-  sky.settle();
+  sky.turnBack();
   sky.update(0.4, 1);
   expect(sky.active()).toBe(true);
-  sky.update(0.5, 1);
+  sky.update(1.2, 1);
   expect(sky.active()).toBe(false);
+});
+
+it('follows crossings that come faster than a turn', () => {
+  const sky = createSkyTwist(enabled());
+  const { uniforms } = sky.mesh.material as THREE.ShaderMaterial;
+  sky.setPainting(new THREE.Texture());
+  sky.turn(1, 'left');
+  sky.update(0.6, 1);
+  sky.turnBack();
+  sky.update(0.3, 1);
+  const midway = uniforms.turn!.value as number;
+  expect(midway).toBeCloseTo(0.2);
+  // The third crossing picks the ribbon up where it is and ends on the red side.
+  sky.turn(1, 'right');
+  expect(uniforms.turn!.value).toBe(midway);
+  sky.update(1.5, 1);
+  expect(uniforms.turn!.value).toBe(1);
+  expect(sky.active()).toBe(true);
 });
 
 it('sweeps a turned sky back once and leaves the painting', () => {
@@ -26,11 +44,9 @@ it('sweeps a turned sky back once and leaves the painting', () => {
   sky.setPainting(new THREE.Texture());
   sky.turn(1, 'left');
   sky.update(0.6, 1);
-  expect(sky.resting()).toBe(false);
   sky.update(1, 1);
-  expect(sky.resting()).toBe(true);
+  expect(uniforms.turn!.value).toBe(1);
   sky.turnBack();
-  expect(sky.resting()).toBe(false);
   sky.update(0.75, 1);
   expect(uniforms.turn!.value).toBeCloseTo(0.5);
   expect(uniforms.mixBack!.value).toBe(1);
@@ -85,8 +101,8 @@ it('turns the old painting over once and then rests on the new one', () => {
   const { uniforms } = sky.mesh.material as THREE.ShaderMaterial;
   sky.setPainting(before);
   sky.reveal(before, after);
-  // Leaving the old level settles its sky. That must not cut the new one short.
-  sky.settle();
+  // The old level's sky coming to rest must not cut the new one short.
+  sky.turnBack();
   sky.update(0.5, 1);
   expect(sky.active()).toBe(true);
   expect(uniforms.nextMap!.value).toBe(after);
