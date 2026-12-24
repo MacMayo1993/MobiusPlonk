@@ -1847,8 +1847,11 @@ function main(): void {
         (shown?.phase === 'aiming' || shown?.phase === 'workshop' || shown?.phase === 'placing'),
     );
     stage.setHeadroom(hopper.root.visible || vitrine.root.visible ? HOPPER_HEIGHT : 0);
-    // On a tall phone the run's board sits under the HUD, with the spare height below it.
-    stage.setTopAligned(mode === 'game' && shown?.phase !== 'workshop');
+    // On a phone the run's board fills the width and rests above the bottom buttons.
+    // Placing a peg zooms in from the smaller fit, so the edge sockets stay on screen.
+    stage.setTopAligned(
+      mode === 'game' && shown?.phase !== 'workshop' && shown?.phase !== 'placing',
+    );
     view.showMintChute(hopper.root.visible);
     if (mode === 'mint') {
       view.setSelectedChute(mint.state().chute);

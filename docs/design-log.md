@@ -1,5 +1,11 @@
 # Design log
 
+## 2026-12-24 · The board fills a tall phone (presentation only)
+
+On a tall phone the board was shrunk 7% and pinned under the HUD, which left about a fifth of the screen
+empty below it. A run's board now takes the full width. It rests midway between the HUD and the bottom
+buttons. Short phones, where height is the limit, keep their size, and so does placing a peg.
+
 ## 2026-12-24 · Euclid's pegs (presentation only)
 
 Up to 58 bright brass rings pulled the eye off the special pegs, and most specials shared one dark,

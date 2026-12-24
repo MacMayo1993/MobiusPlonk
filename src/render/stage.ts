@@ -102,7 +102,7 @@ export interface Stage {
   /** Repaint after a board edit under an unchanged sheet. */
   invalidate(): void;
   setHeadroom(height: number): void;
-  /** Set the board at the top of `fitTarget` when its width leaves height to spare. */
+  /** Give the board the full width on a phone and rest it above the bottom buttons. */
   setTopAligned(top: boolean): void;
   setBoardView(scale: number, panX: number, panY: number): void;
   /** Switch the painted surrealist backdrop & paired directional lighting for the active level. */
@@ -200,6 +200,8 @@ const FOCUS_IN = 0.8;
 const FOCUS_OUT = 0.65;
 /** Seconds for the title's board to reach its place in a run. */
 const GLIDE_SECONDS = 0.85;
+/** Pixels at the bottom of a phone's board slot for the level plate and the zoom buttons. */
+const BUTTON_ROW = 64;
 const BASE_PITCH = 0.07;
 const MAX_PIXELS = 4_000_000;
 const ROOM_LIGHT = { environment: 0.92, rim: 1.28, hemi: 0.26 } as const;
@@ -337,13 +339,15 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const roomyBoard = window.matchMedia(
     '(max-width: 640px), (pointer: coarse) and (max-height: 640px), (display-mode: fullscreen), (display-mode: standalone)',
   );
+  /** A run on a portrait phone: the board takes the full width, so `resize` sets every margin. */
+  const fillsPhone = (): boolean => topAligned && viewport.x <= 640;
   const projectView = (): void => {
     frames.wake();
     const { x: width, y: height } = viewport;
     const { x: cx, y: cy } = slotCentre;
     const fullWidth = 2 * Math.max(cx, width - cx);
     const fullHeight = 2 * Math.max(cy, height - cy);
-    const fitScale = roomyBoard.matches || document.fullscreenElement ? 0.93 : 1;
+    const fitScale = !fillsPhone() && (roomyBoard.matches || document.fullscreenElement) ? 0.93 : 1;
     fullFrameHeight = fullHeight;
     let viewScale = scale;
     let viewX = panX;
@@ -421,18 +425,20 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     // World units per pixel. On compact phone viewports, tighten the framing margin so the
     // cabinet fills the available width and height without clipping rails or bins.
     const compact = width <= 640 || height <= 640;
-    const heightPad = compact ? 1.025 : 1.06;
-    const widthPad = compact ? 1.035 : 1.02;
+    const fills = fillsPhone();
+    const heightPad = fills ? 1.1 : compact ? 1.025 : 1.06;
+    const widthPad = fills ? 1 : compact ? 1.035 : 1.02;
     const unitsPerPx = Math.max(
       ((options.fitHeight + headroom) * heightPad) / slotHeight,
       (options.fitWidth * widthPad) / slotWidth,
     );
-    // When the width limits the board, a top-aligned board gives its spare height to the bottom.
+    // When the width limits the board, a top-aligned board leaves the bottom buttons their row and
+    // sits midway in the rest, so a tall phone has no empty half.
     const spare = topAligned
       ? Math.max(0, slotHeight - ((options.fitHeight + headroom) * heightPad) / unitsPerPx)
       : 0;
     const cx = slot.left - box.left + slotWidth / 2;
-    const cy = slot.top - box.top + slotHeight / 2 - spare / 2;
+    const cy = slot.top - box.top + slotHeight / 2 - Math.min(spare, BUTTON_ROW) / 2;
     const fullHeight = 2 * Math.max(cy, height - cy);
     slotSize.set(slotWidth, slotHeight);
     slotCentre.set(cx, cy);
