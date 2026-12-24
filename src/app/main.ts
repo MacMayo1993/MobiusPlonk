@@ -1903,9 +1903,13 @@ function main(): void {
     aim.setZone(meterZone);
   }
 
-  /** The level whose sky is showing, and whether this level's first crossing has turned it. */
+  /**
+   * The level and round whose sky is showing. A level's first crossing turns the sky over, and the
+   * next crossing or the next round turns it back. After that it rests until the next level.
+   */
   let skyKey = '';
-  let skyTurned = false;
+  let skyRound: RunState['stage'];
+  let skyTurn: 'ready' | 'over' | 'done' = 'ready';
   function setCabinetScene(
     backdrop: 'game' | 'mint',
     level: number,
@@ -1914,9 +1918,13 @@ function main(): void {
     const sky = backdrop === 'game' && mode === 'game' && shown ? `${shown.seed}:${level}` : '';
     if (sky !== skyKey) {
       skyKey = sky;
-      skyTurned = false;
+      skyTurn = 'ready';
       stage.settleSky();
+    } else if (skyTurn === 'over' && roundStage !== skyRound) {
+      skyTurn = 'done';
+      stage.untwistSky();
     }
+    skyRound = roundStage;
     stage.setBackdrop(backdrop, level);
     view.setFinish(level, roundStage);
     vitrine.setFinish(level);
@@ -2499,9 +2507,14 @@ function main(): void {
       const comboDepth = director.onEvent(event);
       if (playing === 'run') {
         chainDepth = comboDepth;
-        if (event.kind === 'cross' && !skyTurned) {
-          skyTurned = true;
-          stage.twistSky(event.face, event.from);
+        if (event.kind === 'cross') {
+          if (skyTurn === 'ready') {
+            skyTurn = 'over';
+            stage.twistSky(event.face, event.from);
+          } else if (skyTurn === 'over' && stage.skyRestsTurned()) {
+            skyTurn = 'done';
+            stage.untwistSky();
+          }
         }
       }
       if (playing === 'run') {

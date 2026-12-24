@@ -1,5 +1,11 @@
 # Design log
 
+## 2026-12-24 · The sky turns back (presentation only)
+
+A level's first crossing still turns the sky over, but it no longer stays red for the whole level. The
+next crossing sweeps it back once the turn has finished, or the next round does, whichever comes
+first. It then rests until the next level, so the turn is seen once.
+
 ## 2026-12-24 · The daily board
 
 A reason to come back tomorrow: one board a day, the same for everyone.

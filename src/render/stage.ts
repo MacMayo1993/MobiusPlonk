@@ -111,6 +111,10 @@ export interface Stage {
   setMood(level: number): void;
   /** Turn the painted sky over to `face`'s side, sweeping from the rail the PLONK reached. */
   twistSky(face: 0 | 1, from: 'left' | 'right'): void;
+  /** Sweep a turned sky back to the painting. */
+  untwistSky(): void;
+  /** The sky has finished turning over and is still showing its back. */
+  skyRestsTurned(): boolean;
   /** Fade a turned sky back to the painting. */
   settleSky(): void;
   /**
@@ -657,6 +661,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       frames.wake();
     },
     twistSky: twist.turn,
+    untwistSky: twist.turnBack,
+    skyRestsTurned: twist.resting,
     settleSky: () => twist.settle(),
     glide() {
       if (options.prefs.reducedMotion) return;

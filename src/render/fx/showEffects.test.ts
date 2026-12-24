@@ -20,6 +20,38 @@ it('covers the background only while the sky is turned', () => {
   expect(sky.active()).toBe(false);
 });
 
+it('sweeps a turned sky back once and leaves the painting', () => {
+  const sky = createSkyTwist(enabled());
+  const { uniforms } = sky.mesh.material as THREE.ShaderMaterial;
+  sky.setPainting(new THREE.Texture());
+  sky.turn(1, 'left');
+  sky.update(0.6, 1);
+  expect(sky.resting()).toBe(false);
+  sky.update(1, 1);
+  expect(sky.resting()).toBe(true);
+  sky.turnBack();
+  expect(sky.resting()).toBe(false);
+  sky.update(0.75, 1);
+  expect(uniforms.turn!.value).toBeCloseTo(0.5);
+  expect(uniforms.mixBack!.value).toBe(1);
+  sky.update(0.8, 1);
+  expect(sky.active()).toBe(false);
+  sky.turnBack();
+  expect(sky.active()).toBe(false);
+});
+
+it('fades a turned sky back under reduced motion', () => {
+  const sky = createSkyTwist({ ...enabled(), reducedMotion: true });
+  sky.setPainting(new THREE.Texture());
+  sky.turn(1, 'left');
+  sky.update(2, 1);
+  sky.turnBack();
+  sky.update(0.4, 1);
+  expect(sky.active()).toBe(true);
+  sky.update(0.5, 1);
+  expect(sky.active()).toBe(false);
+});
+
 it('crossfades the sky without a sweep under reduced motion', () => {
   const sky = createSkyTwist({ ...enabled(), reducedMotion: true });
   sky.setPainting(new THREE.Texture());
