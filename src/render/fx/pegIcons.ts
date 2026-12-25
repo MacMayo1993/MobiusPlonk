@@ -5,100 +5,27 @@ import type { HazardId, PartId } from '../../core/index.ts';
 
 export type PegIconId = PartId | HazardId;
 
-/**
- * Single-draw-call GPU instanced horological icon medallions mounted atop every upgraded peg and
- * hazard crown. Renders all parts and hazards into a 10×10 procedural CanvasTexture atlas
- * (128×128 px per vector emblem). A part's emblem is raised ivory on its inked head; a hazard's
- * keeps a dark dome of its own.
- */
+/** The hazards' emblems: domed glass over a painted mark, in one draw call. */
 export interface PegIcons {
   readonly mesh: THREE.InstancedMesh;
-  /** Position and orient a peg's cap emblem, or hide it when `icon` is null. */
+  /** Position and orient a hazard's emblem, or hide it. */
   set(
     id: number,
-    icon: PegIconId | null,
+    hazard: HazardId | null,
     position: THREE.Vector3,
     tilt: THREE.Quaternion,
     scale: number,
-    spinRad?: number,
     squash?: THREE.Matrix4,
-    stroke?: number,
   ): void;
   flush(): void;
   update(dt: number, still: boolean): void;
 }
 
-const GRID = 10;
+const GRID = 3;
 const CELL = 128;
 
-const ICON_ORDER: readonly PegIconId[] = [
-  'mint',
-  'furnace',
-  'seamMagnet',
-  'parityAmplifier',
-  'splitterPrism',
-  'brassBumper',
-  'chiralBumper',
-  'inverterGate',
-  'oneSidedPeg',
-  'chainBell',
-  'ledgerPeg',
-  'scalingCore',
-  'stitchPair',
-  'vaneMagnet',
-  'blackHole',
-  'turnstile',
-  'springCup',
-  'escrowPeg',
-  'bankShot',
-  'abacusPeg',
-  'tallyPeg',
-  'plumbBob',
-  'keystone',
-  'ballast',
-  'emberPeg',
-  'climber',
-  'lantern',
-  'evenPeg',
-  'oddPeg',
-  'mobiusKnot',
-  'antipode',
-  'glassPeg',
-  'duskLamp',
-  'fusePeg',
-  'echoChamber',
-  'relay',
-  'tracingPeg',
-  'mirrorPeg',
-  'crucible',
-  'sugarPeg',
-  'tollPeg',
-  'twoFacedPeg',
-  'wormholePair',
-  'aegisPeg',
-  'fastPassPeg',
-  'skeletonKeyPeg',
-  'gyroscopePeg',
-  'quotientPeg',
-  'jackpotPeg',
-  'shadowPeg',
-  'monolith',
-  'ouroboros',
-  'bellows',
-  'debtCollector',
-  'pendulumWeight',
-  'inheritancePeg',
-  'equalizerPeg',
-  'vampirePeg',
-  'conductorPeg',
-  'rubberBandPeg',
-  'stencilPeg',
-  'badPressPeg',
-  'supernovaPeg',
-  'wetPaintPeg',
-  'vanishingPointPeg',
-  'compoundPeg',
-
+/** The board's sheet. Parts wear machines there (pegMachines.ts), and these marks in the page. */
+const HAZARD_ORDER: readonly HazardId[] = [
   'rift',
   'toll',
   'wetInk',
@@ -109,14 +36,7 @@ const ICON_ORDER: readonly PegIconId[] = [
   'leechPeg',
 ];
 
-const ICON_INDEX: Record<PegIconId, number> = Object.fromEntries(
-  ICON_ORDER.map((id, index) => [id, index]),
-) as Record<PegIconId, number>;
-
-// Bake the moving parts once. A strike changes only an instance's atlas address.
-const STROKES = 7;
-const MECHANISMS: readonly PegIconId[] = ['abacusPeg'];
-type DrawFn = (c: CanvasRenderingContext2D, travel: number) => void;
+type DrawFn = (c: CanvasRenderingContext2D) => void;
 
 /** Ivory engraving, and the accent inks that say what a part does at a glance. */
 const IVORY = '#fbfdff';
@@ -244,23 +164,21 @@ const DRAWERS: Record<PegIconId, DrawFn> = {
     c.lineWidth = 3;
     text(c, '$', 46, 3);
   },
-  furnace: (c, travel) => {
-    c.shadowColor = '#ff7022';
-    c.shadowBlur = travel * 18;
+  furnace: (c) => {
     // A tall flame with a hot core.
-    tint(c, travel > 0.55 ? '#ffda49' : INK.heat, () => {
+    tint(c, INK.heat, () => {
       c.beginPath();
-      c.moveTo(-travel * 9, -36 - 7 * travel);
+      c.moveTo(0, -36);
       c.bezierCurveTo(24, -12, 30, 10, 17, 27);
       c.quadraticCurveTo(6, 37, 0, 33);
       c.quadraticCurveTo(-6, 37, -17, 27);
-      c.bezierCurveTo(-30 - 10 * travel, 10, -24, -12, -travel * 9, -36 - 7 * travel);
+      c.bezierCurveTo(-30, 10, -24, -12, 0, -36);
       c.fill();
     });
     c.beginPath();
-    c.moveTo(travel * 6, -6 - travel * 20);
-    c.bezierCurveTo(11 + 9 * travel, 6, 12, 19, 0, 26);
-    c.bezierCurveTo(-12, 19, -11, 6, travel * 6, -6 - travel * 20);
+    c.moveTo(0, -6);
+    c.bezierCurveTo(11, 6, 12, 19, 0, 26);
+    c.bezierCurveTo(-12, 19, -11, 6, 0, -6);
     c.fill();
   },
   seamMagnet: (c) => {
@@ -500,18 +418,17 @@ const DRAWERS: Record<PegIconId, DrawFn> = {
       arcArrow(c, 37, Math.PI * 0.85, Math.PI * 0.4, 10);
     });
   },
-  springCup: (c, travel) => {
+  springCup: (c) => {
     // A cup on a coiled spring, with a teal launch arrow.
     c.lineWidth = 5;
     c.beginPath();
-    const pitch = 8 - travel * 4.5;
+    const pitch = 8;
     c.moveTo(-14, 30);
     for (let i = 0; i < 4; i++) {
       c.lineTo(14, 30 - (i + 0.5) * pitch);
       c.lineTo(-14, 30 - (i + 1) * pitch);
     }
     c.stroke();
-    c.translate(0, 18 * travel);
     c.beginPath();
     c.moveTo(-22, -4);
     c.quadraticCurveTo(0, 12, 22, -4);
@@ -558,7 +475,7 @@ const DRAWERS: Record<PegIconId, DrawFn> = {
     });
     dot(c, -26, 26, 8);
   },
-  abacusPeg: (c, travel) => {
+  abacusPeg: (c) => {
     // An abacus: frame, three rods, beads pushed to one side.
     c.lineWidth = 5;
     c.strokeRect(-32, -26, 64, 52);
@@ -570,9 +487,7 @@ const DRAWERS: Record<PegIconId, DrawFn> = {
         [0, 1],
         [12, 2],
       ] as const) {
-        const slide = Math.max(0, Math.min(1, travel * 1.5 - (y + 12) / 48));
-        for (let i = 0; i < n; i++)
-          dot(c, -22 + i * 11 + slide * (y === 12 ? 32 : y === 0 ? 22 : 11), y, 5);
+        for (let i = 0; i < n; i++) dot(c, -22 + i * 11, y, 5);
       }
     });
     c.fillStyle = IVORY;
@@ -1393,19 +1308,14 @@ function scratch(): typeof layers {
  * every upper edge and a dark one along every lower edge. All four come from one drawing of the
  * mark, so every one of the 64 pictograms gets the same relief without per-icon artwork.
  */
-function stampInk(
-  ctx: CanvasRenderingContext2D,
-  id: PegIconId,
-  scale: number,
-  travel: number,
-): void {
+function stampInk(ctx: CanvasRenderingContext2D, id: PegIconId, scale: number): void {
   const found = scratch();
   if (!found) {
     // No offscreen canvas: the flat engraving with a drop shadow, as before.
     ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
     ctx.shadowBlur = 4;
     ctx.shadowOffsetY = 2;
-    DRAWERS[id](ctx, travel);
+    DRAWERS[id](ctx);
     return;
   }
   const [ink, shade, edge] = found;
@@ -1420,7 +1330,7 @@ function stampInk(
   ink.lineWidth = 8.5;
   ink.strokeStyle = IVORY;
   ink.fillStyle = IVORY;
-  DRAWERS[id](ink, travel);
+  DRAWERS[id](ink);
   ink.restore();
   const art = ink.canvas;
 
@@ -1468,7 +1378,6 @@ function drawIcon(
   cx: number,
   cy: number,
   scale: number,
-  travel = 0,
   head = false,
 ): void {
   ctx.save();
@@ -1488,12 +1397,12 @@ function drawIcon(
     drawHead(ctx, part);
     ctx.restore();
     ctx.translate(0, (-lift * HEAD_UNIT + (sides === 3 ? 12 : 0)) * scale);
-    stampInk(ctx, id, scale * reach * 1.22, travel);
+    stampInk(ctx, id, scale * reach * 1.22);
     ctx.restore();
     return;
   }
   ctx.restore();
-  stampInk(ctx, id, scale, travel);
+  stampInk(ctx, id, scale);
   ctx.restore();
 }
 
@@ -1511,7 +1420,7 @@ export function pegIconCanvas(id: PegIconId): HTMLCanvasElement | null {
     master.width = master.height = CELL / 2;
     const ink = master.getContext('2d');
     if (!ink) return null;
-    drawIcon(ink, id, CELL / 4, CELL / 4, 0.5, 0, true);
+    drawIcon(ink, id, CELL / 4, CELL / 4, 0.5, true);
     marks.set(id, master);
   }
   ctx.drawImage(master, 0, 0);
@@ -1520,7 +1429,7 @@ export function pegIconCanvas(id: PegIconId): HTMLCanvasElement | null {
 
 /** Whether a part or hazard id has a symbol (every one does; plain pegs have none). */
 export function hasPegIcon(id: string): id is PegIconId {
-  return id in ICON_INDEX;
+  return id in DRAWERS;
 }
 
 function buildAtlasTexture(): THREE.CanvasTexture {
@@ -1530,21 +1439,9 @@ function buildAtlasTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const tile = (index: number, id: PegIconId, travel = 0) => {
-    drawIcon(
-      ctx,
-      id,
-      ((index % GRID) + 0.5) * CELL,
-      (Math.floor(index / GRID) + 0.5) * CELL,
-      1.18,
-      travel,
-    );
-  };
-  ICON_ORDER.forEach((id, i) => tile(i, id));
-  MECHANISMS.forEach((id, i) => {
-    for (let frame = 1; frame <= STROKES; frame++)
-      tile(ICON_ORDER.length + i * STROKES + frame - 1, id, frame / STROKES);
-  });
+  HAZARD_ORDER.forEach((id, i) =>
+    drawIcon(ctx, id, ((i % GRID) + 0.5) * CELL, (Math.floor(i / GRID) + 0.5) * CELL, 1.18),
+  );
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -1556,12 +1453,12 @@ function buildAtlasTexture(): THREE.CanvasTexture {
 const DOME_UV = (DIE * 1.18) / CELL;
 
 const VERTEX = /* glsl */ `
-  attribute vec3 iconCell;
-  varying vec3 surface;
+  attribute vec2 iconCell;
+  varying vec2 surface;
   varying vec2 vUv;
   varying float vPhase;
   void main() {
-    surface = vec3(uv,iconCell.z);
+    surface = uv;
     if (iconCell.x < -0.5) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       vUv = vec2(0.0);
@@ -1580,25 +1477,24 @@ const VERTEX = /* glsl */ `
 `;
 
 /*
- * A part's emblem is raised ivory with a glint that sweeps across now and then, at each peg's own
- * moment. A hazard's is lit here as the domed glass it stands for: a lens, a recess that darkens
- * towards the rim, a window highlight from the upper left and a slow ember breath.
+ * A hazard's emblem is lit here as the domed glass it stands for: a lens, a recess that darkens
+ * towards the rim, a window highlight from the upper left, a slow ember breath and a glint that
+ * sweeps across now and then, at each peg's own moment.
  */
 const FRAGMENT = /* glsl */ `
   uniform sampler2D atlas;
   uniform float clock;
   uniform float motion;
-  varying vec3 surface;
+  varying vec2 surface;
   varying vec2 vUv;
   varying float vPhase;
   const float STEP = 1.0 / ${GRID}.0;
   const float DOME = ${DOME_UV.toFixed(4)};
   void main() {
-    vec2 p = surface.xy - 0.5;
+    vec2 p = surface - 0.5;
     float r = length(p) / DOME;
-    float cursed = step(0.5, surface.z);
-    vec2 origin = vUv - surface.xy * STEP;
-    vec2 lensed = r < 1.0 ? p * (1.0 - cursed * 0.08 * (1.0 - r * r)) : p;
+    vec2 origin = vUv - surface * STEP;
+    vec2 lensed = r < 1.0 ? p * (1.0 - 0.08 * (1.0 - r * r)) : p;
     vec4 tex = texture2D(atlas, origin + (lensed + 0.5) * STEP);
     if (tex.a < 0.04) discard;
     vec2 q = p / DOME;
@@ -1615,7 +1511,7 @@ const FRAGMENT = /* glsl */ `
       vec3 dome = tex.rgb * (1.0 - 0.3 * fres) * (0.92 + 0.16 * dot(q, vec2(-0.6, 0.8)));
       dome += vec3(0.55, 0.68, 0.86) * fres * smoothstep(-0.1, 0.9, n.y) * 0.22;
       dome += vec3(1.0, 0.24, 0.08) * fres * (0.16 + 0.22 * breath) + spec;
-      tex.rgb = mix(tex.rgb, dome, cursed);
+      tex.rgb = dome;
     }
     gl_FragColor = tex;
     #include <tonemapping_fragment>
@@ -1627,7 +1523,7 @@ const FRAGMENT = /* glsl */ `
 let atlas: THREE.CanvasTexture | undefined;
 export function createPegIcons(count: number, capRadius: number): PegIcons {
   atlas ??= buildAtlasTexture();
-  const cells = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(-1), 3);
+  const cells = new THREE.InstancedBufferAttribute(new Float32Array(count * 2).fill(-1), 2);
   const clock = { value: 0 };
   const motion = { value: 1 };
   const size = capRadius * 2.85;
@@ -1649,30 +1545,18 @@ export function createPegIcons(count: number, capRadius: number): PegIcons {
   const matrix = new THREE.Matrix4();
   const icons = new PegInstances(mesh, [cells]);
   const scaleVec = new THREE.Vector3();
-  const rotQuat = new THREE.Quaternion();
-  const spinQuat = new THREE.Quaternion();
-  const zAxis = new THREE.Vector3(0, 0, 1);
 
   return {
     mesh,
-    set(id, icon, position, tilt, scale, spinRad = 0, squash, stroke = 0) {
-      if (!icon) {
+    set(id, hazard, position, tilt, scale, squash) {
+      if (!hazard) {
         icons.set(id, null);
         return;
       }
-      const frame = Math.round(stroke * STROKES);
-      const channel = frame ? MECHANISMS.indexOf(icon) : -1;
-      const idx =
-        channel < 0 ? ICON_INDEX[icon] : ICON_ORDER.length + channel * STROKES + frame - 1;
-      rotQuat.copy(tilt);
-      if (spinRad !== 0) {
-        spinQuat.setFromAxisAngle(zAxis, spinRad);
-        rotQuat.multiply(spinQuat);
-      }
-      matrix.compose(position, rotQuat, scaleVec.setScalar(scale));
+      matrix.compose(position, tilt, scaleVec.setScalar(scale));
       if (squash) matrix.premultiply(squash);
-      const slot = icons.set(id, matrix);
-      cells.setXYZ(slot, idx % GRID, Math.floor(idx / GRID), icon in PEG_JOB ? 0 : 1);
+      const cell = HAZARD_ORDER.indexOf(hazard);
+      cells.setXY(icons.set(id, matrix), cell % GRID, Math.floor(cell / GRID));
     },
     update(dt, still) {
       motion.value = still ? 0 : 1;
