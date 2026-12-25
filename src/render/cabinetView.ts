@@ -14,17 +14,14 @@ import {
 } from './pegFinish.ts';
 import {
   FACE_HEIGHT,
-  MACHINE_IDS,
-  buildMachine,
   dotGeometry,
   headGeometry,
-  isMachine,
   machinePose,
-  paintedMaterial,
   splitFace,
   studGeometry,
-  type MachineId,
 } from './pegMachines.ts';
+import { MachineBatch } from './machineBatch.ts';
+import { paintedMaterial } from './pegPaint.ts';
 import { createBadgeClearance } from './badgeClearance.ts';
 import { alignPegLayers } from './pegProjection.ts';
 import { PegInstances, TintedPegInstances } from './pegInstances.ts';
@@ -819,13 +816,7 @@ export function createCabinetView(
   const headMeshes = Object.values(heads).flatMap(({ rim, face }) => [rim, face]);
   // Up to MAX_DOTS rarity dots a peg.
   const dots = headBatch(dotGeometry(headUnit), pegs.length * MAX_DOTS);
-  const machines = new Map(
-    MACHINE_IDS.map((id) => {
-      const machine = buildMachine(id, headUnit);
-      const mesh = headBatch(machine.geometry);
-      return [id, { ...machine, mesh, batch: new TintedPegInstances(mesh) }];
-    }),
-  );
+  const machines = new MachineBatch(pegs.length, headUnit, painted);
 
   const shardBezelGeometry = starBezelGeometry(5, capRadius * 1.43, capRadius * 0.84, bezelDepth);
   const shardBezels = shadowed(
@@ -900,7 +891,7 @@ export function createCabinetView(
   let faceScale = 1;
   const collars = createMotifCollars(pegPositions, capRadius, boardWidth);
   let stamps: ReadonlyMap<number, StampId> = new Map();
-  // Crisp horological vector cap icons for all 44 parts and 3 hazards (1 draw call).
+  // The hazards' emblems (1 draw call). Parts carry machines.
   const pegIcons = createPegIcons(pegs.length, capRadius);
   // Persistent luminous threads linking installed Stitch Pair & Wormhole Pair sockets.
   const transfers = createPairTransfers(pegPositions, options.prefs);
@@ -920,8 +911,6 @@ export function createCabinetView(
     gateRings,
     pegIcons.mesh,
   ];
-  // These keep their own proportions, so they grow with a phone's larger faces in their matrices.
-  const standing = [dots, ...[...machines.values()].map(({ mesh }) => mesh)];
   alignPegLayers([...pegFaces.flatMap((mesh) => mesh.material), ...collars.materials]);
   // The socket posts already cast a moving silhouette. Keep those, the case,
   // contact shading and the chips, dropping only the detailed cap shadows.
@@ -931,7 +920,8 @@ export function createCabinetView(
   root.add(
     shadows,
     ...pegFaces,
-    ...standing,
+    dots,
+    machines.mesh,
     halos,
     flares.root,
     pegMarks.root,
@@ -1093,7 +1083,6 @@ export function createCabinetView(
     return hazard ? HAZARD_COLORS[hazard] : PALETTE.spark;
   };
   const bezelPos = new THREE.Vector3();
-  const machineAt: (MachineId | undefined)[] = pegs.map(() => undefined);
   const machineTurn = new THREE.Quaternion();
   const machineSize = new THREE.Vector3();
   const faceTint = new THREE.Color();
@@ -1103,11 +1092,12 @@ export function createCabinetView(
   );
   // Ivory, then copper, silver and gold as a part climbs its ranks.
   const rankRims = [HEAD_IVORY, '#d98a5f', '#c9d8e6', '#ffcf45'].map((c) => new THREE.Color(c));
-  const setMachine = (id: number, part: MachineId | null, place: THREE.Matrix4 | null): void => {
-    const previous = machineAt[id];
-    if (previous && previous !== part) machines.get(previous)!.batch.set(id, null);
-    machineAt[id] = part ?? undefined;
-    if (part) machines.get(part)!.batch.set(id, place);
+  const facingAxis = new THREE.Vector3(0, 0, 1);
+  const facingQuat = new THREE.Quaternion();
+  const facingTurn = (id: number): THREE.Quaternion => {
+    const facing = facings[id] ?? (pegs[id]!.x * 2 < cabinet.width ? 6 : 2);
+    const arrow = FACING_VECTORS[facing]!;
+    return facingQuat.setFromAxisAngle(facingAxis, Math.atan2(-arrow.y, arrow.x));
   };
   const bezelTint = (hazard: HazardId | undefined): readonly [number, number, number] => {
     if (hazard && hazard !== 'rift') return [0.58, 0.34, 0.24];
@@ -1331,7 +1321,7 @@ export function createCabinetView(
     batches.jewels.color(id, jCol);
 
     // The head: an ivory border and an inked face, or only the face inside a motif's rim.
-    const machine = head && isMachine(part) ? part : null;
+    const machine = head || look === 'ring' ? part : undefined;
     const headScale = !head ? 0 : motif ? pop * 0.84 : pop * headFit(id, head, size);
     // A motif's rim has a round bore, so its head is a round face that keeps its job's ink.
     const seatScale =
@@ -1395,8 +1385,8 @@ export function createCabinetView(
       if (deformation) matrix.premultiply(deformation);
       batches.dots.set(slot, matrix);
     }
-    if (machine && head) {
-      const { at: seat, lean, batch } = machines.get(machine)!;
+    if (machine) {
+      const { at: seat, lean } = machines.machine(machine);
       machinePose(
         machine,
         struck ? age / KNOCK_SETTLE : 1,
@@ -1405,20 +1395,21 @@ export function createCabinetView(
         machineTurn,
         machineSize,
       );
+      // A vane points where it sends a PLONK, and swings about that.
+      if (machine === 'vaneMagnet') machineTurn.premultiply(facingTurn(id));
+      // An open ring has no face, so its machine stands in the ring itself.
+      const grown = head ? reach3 : pop * (RING_REACH / PEG_HEADS[PEG_JOB[machine]].reach);
+      const floor = head ? bezelZ * heightScale + FACE_HEIGHT * headUnit * pop : 0;
       const seatAt = bezelPos
-        .set(
-          seat.x * reach3,
-          (seat.y + shift * headUnit) * reach3,
-          bezelZ * heightScale + FACE_HEIGHT * headUnit * pop + seat.z * reach3,
-        )
+        .set(seat.x * grown, (seat.y + shift * headUnit) * grown, floor + seat.z * grown)
         .applyQuaternion(tilt)
         .add(base);
       machineTurn.premultiply(lean).premultiply(tilt);
-      matrix.compose(seatAt, machineTurn, machineSize.multiplyScalar(reach3));
+      matrix.compose(seatAt, machineTurn, machineSize.multiplyScalar(grown));
       if (deformation) matrix.premultiply(deformation);
-      setMachine(id, machine, matrix);
-      batch.color(id, faceTint.setScalar(1 + 0.8 * heat));
-    } else setMachine(id, null, null);
+      machines.set(id, machine, matrix);
+      machines.color(id, faceTint.setScalar(1 + 0.8 * heat));
+    } else machines.set(id, null);
 
     const ring = look === 'ring' ? pop * 1.3 : 0;
     matrix.compose(
@@ -1432,43 +1423,12 @@ export function createCabinetView(
     if (deformation) matrix.premultiply(deformation);
     batches.gateRings.set(id, ring ? matrix : null);
 
-    // Engraved horological cap emblem floating cleanly on top of every upgraded part or hazard.
-    const iconId = machine ? null : (part ?? hazard ?? null);
-    if (iconId) {
-      const iconZ =
-        look === 'ring'
-          ? gateTube * 2 * size + 0.015
-          : head
-            ? bezelZ * heightScale + FACE_HEIGHT * headUnit * pop + 0.01
-            : (jewelZ + bezelDepth * 0.36) * heightScale +
-              capRadius * 0.56 * pop * (1 + growth * 0.25) +
-              0.01;
-      const iconUp = head ? (PEG_HEADS[head].lift + shift) * headUnit * seatScale * faceScale : 0;
-      const iconAt = lift.set(0, iconUp, iconZ).applyQuaternion(tilt).add(base);
-      let spin = 0;
-      if (part === 'vaneMagnet') {
-        const peg = pegs[id]!;
-        const facing = facings[id] ?? (peg.x * 2 < cabinet.width ? 6 : 2);
-        const arrow = FACING_VECTORS[facing]!;
-        spin = Math.atan2(-arrow.y, arrow.x);
-      }
-      if (struck && part === 'vaneMagnet') {
-        spin += Math.sin(19 * age) * Math.exp(-5 * age) * (knockX[id]! < 0 ? -1 : 1) * 1.48;
-      }
-      const travel = struck ? Math.min(1, age / 0.075, (KNOCK_SETTLE - age) / 0.29) : 0;
-      pegIcons.set(
-        id,
-        iconId,
-        iconAt,
-        tilt,
-        head ? seatScale * PEG_HEADS[head].reach * 1.9 : pop * (look === 'ring' ? 0.96 : 1.14),
-        spin,
-        deformation,
-        travel,
-      );
-    } else {
-      pegIcons.set(id, null, base, tilt, 0);
-    }
+    // A hazard's emblem floats on its dark dome.
+    if (hazard) {
+      const iconZ = (jewelZ + bezelDepth * 0.36) * heightScale + capRadius * 0.56 * pop + 0.01;
+      const iconAt = lift.set(0, 0, iconZ).applyQuaternion(tilt).add(base);
+      pegIcons.set(id, hazard, iconAt, tilt, pop * 1.14, deformation);
+    } else pegIcons.set(id, null, base, tilt, 0);
 
     // At rest a peg adds no light to the board. A hit washes its colour over the glass round it.
     const halo = Math.max(
@@ -2746,6 +2706,8 @@ export function createCabinetView(
 const KNOCK_RATE = 2 * Math.PI * 15;
 const KNOCK_DECAY = 0.11;
 const KNOCK_SETTLE = 0.6;
+/** How much of an open ring's bore its machine fills, in head units. */
+const RING_REACH = 0.6;
 
 type PartLook = 'head' | 'split' | 'ring' | 'shard';
 const headWidths = Object.fromEntries(

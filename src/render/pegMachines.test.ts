@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { PARTS } from '../core/index.ts';
+import { PARTS, type PartId } from '../core/index.ts';
 import { HEAD_BORDER, PEG_HEADS, PEG_JOB, headOutline, type PegJob } from './pegFinish.ts';
-import { MACHINE_IDS, buildMachine, headGeometry, machinePose, splitFace } from './pegMachines.ts';
+import { MOVES } from './pegSculpts.ts';
+import { buildMachine, headGeometry, machinePose, splitFace } from './pegMachines.ts';
 
+const PART_IDS = Object.keys(PARTS) as PartId[];
 const JOBS = Object.keys(PEG_HEADS) as PegJob[];
 
 it('rounds every head into one closed outline, larger with its border', () => {
@@ -20,8 +22,7 @@ it('rounds every head into one closed outline, larger with its border', () => {
 
 it('gives every job to some part and stands every machine inside its head', () => {
   expect(new Set(Object.values(PEG_JOB))).toEqual(new Set(JOBS));
-  for (const id of MACHINE_IDS) {
-    expect(id in PARTS).toBe(true);
+  for (const id of PART_IDS) {
     const { geometry, at, lean } = buildMachine(id, 1);
     const solid = geometry.clone().applyQuaternion(lean).translate(at.x, at.y, at.z);
     const outline = headOutline(PEG_JOB[id]);
@@ -70,11 +71,12 @@ it('starts and ends every stroke at rest, and holds a caught spring down', () =>
   const turn = new THREE.Quaternion();
   const size = new THREE.Vector3();
   const rest = new THREE.Quaternion();
-  for (const id of MACHINE_IDS) {
+  for (const id of PART_IDS) {
     machinePose(id, 1, 1.6, false, turn, size);
     expect(turn.angleTo(rest)).toBeCloseTo(0);
     expect(size.toArray()).toEqual([1, 1, 1]);
-    if (id === 'supernovaPeg') continue; // Its quarter turn lands on the same star.
+    // A part turn that lands on the same figure.
+    if (MOVES[id] === 'burst' || MOVES[id] === 'third') continue;
     machinePose(id, 0.9999, 1.6, false, turn, size);
     expect(turn.angleTo(rest)).toBeLessThan(0.01);
     expect(size.distanceTo(new THREE.Vector3(1, 1, 1))).toBeLessThan(0.01);

@@ -1,5 +1,21 @@
 # Design log
 
+## 2026-12-25 · Every part has its machine (presentation only)
+
+The other 56 parts now carry a small object too, so no special peg on the board shows a flat picture.
+
+- **Same subjects.** Each machine is the object its part's picture already showed: the Escrow Peg's
+  padlock, the Echo Chamber's horn, the Debt Collector's hook. Wet Paint is now a brush, and Bad Press a
+  printing press. Marks beside names in lists keep their pictures.
+- **Honest dice.** The Even Peg's die shows only even faces and the Odd Peg's only odd ones.
+- **Motion.** A hit plays one of fourteen moves (`MOVES`): dice roll over, coins flip, pendulums swing,
+  a turnstile goes round by one arm. Reduced motion keeps them still.
+- **Vane Magnet.** The arrow still points where the peg sends a PLONK.
+- **Open rings.** The One-Sided and Vanishing Point machines stand inside their rings, with no head.
+- **Cost.** A machine is built the first time its part is on the board, and all of them share one
+  multi-draw (`MachineBatch`), however many different parts are out. The flat pictures' sheet holds
+  only the hazards now.
+
 ## 2026-12-24 · The board fills a tall phone (presentation only)
 
 On a tall phone the board was shrunk 7% and pinned under the HUD, which left about a fifth of the screen
