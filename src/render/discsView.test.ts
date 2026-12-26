@@ -153,10 +153,15 @@ it('caps the airborne brushstroke and resets it across wraps, reduced motion and
     const ends = geometry.getAttribute('position');
     return ends.getX(0) - ends.getX(geometry.drawRange.count / 3);
   };
-  for (let x = 120; x <= 180; x += 20) move(x);
-  expect(trailLength()).toBeCloseTo(3 * radius);
-  move(181);
-  expect(trailLength()).toBeGreaterThan(0);
+  for (let x = 120; x <= 260; x += 20) move(x);
+  const longest = trailLength();
+  expect(longest).toBeGreaterThan(3 * radius);
+  expect(longest).toBeLessThanOrEqual(6.5 * radius + 1e-6);
+  // Slowing down lets the tail catch up over several frames instead of cutting it off.
+  move(261);
+  expect(trailLength()).toBeLessThan(longest);
+  expect(trailLength()).toBeGreaterThan(longest - radius);
+  for (let x = 261.02; x < 262; x += 0.02) move(x);
   expect(trailLength()).toBeLessThan(radius);
   move(400);
   expect(trail.geometry.drawRange.count).toBe(0);
@@ -464,4 +469,22 @@ it('counts a dark-edge launch as a loss from its first points, and only that lau
   };
   expect(label(true)).toEqual(['−151 pts', true]);
   expect(label(false)).toEqual(['151 pts', false]);
+});
+
+it('draws the same wake at 60 and 120 frames a second', () => {
+  const frame = cabinetFrame(STARTER_CABINET);
+  const radius = frame.len(drawnDiscRadius(STARTER_CABINET));
+  const wake = (fps: number) => {
+    const prefs = { reducedMotion: false, popups: true, flashes: true };
+    const view = createDiscsView(frame, () => new THREE.Group(), radius, prefs);
+    for (let i = 0; i <= fps; i++) {
+      view.sync([{ id: 0, x: 60 + (480 * i) / fps, y: 50, face: 0, resting: false }]);
+      view.update(1 / fps);
+    }
+    const { geometry } = view.root.getObjectByName('PLONK trail') as THREE.Mesh;
+    const ends = geometry.getAttribute('position');
+    return ends.getX(0) - ends.getX(geometry.drawRange.count / 3);
+  };
+  expect(wake(60)).toBeGreaterThan(4 * radius);
+  expect(wake(120)).toBeCloseTo(wake(60), 1);
 });

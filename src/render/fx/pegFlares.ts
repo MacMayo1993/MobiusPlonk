@@ -49,7 +49,11 @@ export interface PegFlares {
 const LIFE = 0.5;
 const GLINT_LIFE = 0.26;
 
+/** The splash flies past the ring. Only the quad grows; the ring keeps its size. */
+const SPREAD = 1.42;
+
 const VERTEX = /* glsl */ `
+  uniform float cap;
   attribute vec3 flareColour;
   attribute vec4 flareState;
   attribute vec4 flareRim;
@@ -63,11 +67,12 @@ const VERTEX = /* glsl */ `
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
-    vUv = uv * 2.0 - 1.0;
+    float spread = cap > 0.5 ? 1.0 : ${SPREAD};
+    vUv = (uv * 2.0 - 1.0) * spread;
     vColour = flareColour;
     vState = flareState;
     vRim = flareRim;
-    vec3 transformed = position;
+    vec3 transformed = position * vec3(spread, spread, 1.0);
     #include <project_vertex>
   }
 `;
@@ -87,7 +92,7 @@ const FRAGMENT = /* glsl */ `
     if (age > 0.995) discard;
     float power = min(1.4, vState.y);
     float d = length(vUv);
-    if (d > 1.0) discard;
+    if (d > (cap > 0.5 ? 1.0 : ${SPREAD})) discard;
     bool open = vRim.z > 0.5;
     bool stamped = vState.w > 0.5;
     float signal = floor(vState.z + 0.5);
@@ -132,6 +137,13 @@ const FRAGMENT = /* glsl */ `
       float edge = 1.0 - smoothstep(0.006,0.035,abs(delta));
       float outline = 1.0 - smoothstep(0.025,0.066,abs(delta));
       float glow = 1.0 - smoothstep(0.0,0.21,abs(delta));
+      // A real blow lands on one side. The wave is heaviest where the PLONK struck and thins
+      // round the back. A drain, a pulse and reduced motion keep an even ring.
+      bool struck = !drain && dot(vRim.xy,vRim.xy) > 0.01;
+      float facing = local.x / max(d,0.001);
+      float push = struck ? ripples : 0.0;
+      float weight = mix(1.0, 0.16 + 0.98*smoothstep(-0.55,0.8,facing), push);
+      glow = mix(glow, 1.0 - smoothstep(0.0,0.10+0.20*max(0.0,facing),abs(delta)), push);
       // Fold the plane into octants. Four bright points for chips, diagonal
       // cuts for mult, a reeded double rim for brass, inward teeth for a drain.
       vec2 p = abs(vUv);
@@ -157,12 +169,29 @@ const FRAGMENT = /* glsl */ `
         tip = 1.0-smoothstep(0.066,0.122,abs(delta)+1.7*q.y);
         arc = smoothstep(0.02,0.11,diag);
       }
-      float line = edge*arc;
+      float line = edge*arc*weight;
+      outline *= weight;
+      glow *= weight;
+      // Drops of light thrown off the struck side: long as they leave, round as they slow.
+      float splash = 0.0;
+      if (push > 0.5 && facing > -0.25) {
+        float out1 = 1.0 - (1.0-age)*(1.0-age);
+        for (int i = 0; i < 5; i++) {
+          float k = float(i) - 2.0;
+          float a = 0.6*k + 0.13*sin(k*4.7);
+          vec2 heading = vec2(cos(a),sin(a));
+          float far = 0.62 + (0.72 - 0.11*abs(k) + 0.08*cos(k*3.1))*out1;
+          vec2 drop = vec2(dot(local,heading)-far, dot(local,vec2(-heading.y,heading.x)));
+          drop.x /= 1.0 + 3.4*(1.0-age)*(1.0-age);
+          splash = max(splash, 1.0 - smoothstep(0.015,(0.085-0.012*abs(k))*(1.0-0.35*age),length(drop)));
+        }
+      }
       vec3 shade = drain ? vec3(0.09,0.003,0.019) : ink*0.15;
       colour = mix(ink,shade,outline);
       colour = mix(colour,ink*1.8,line);
       colour = mix(colour,drain ? vec3(3.2,0.30,0.16) : hot,tip);
-      alpha = max(max(line,tip),max(outline*arc*0.78,glow*0.36)) * fade;
+      colour = mix(colour,mix(hot,ink*2.0,smoothstep(0.1,0.7,age)),splash);
+      alpha = max(max(max(line,tip),splash),max(outline*arc*0.62,glow*0.42)) * fade * mix(1.0-smoothstep(0.96,1.0,d),1.0,splash);
       alpha *= (tap ? 0.48 : 1.) * min(1.0,power*1.3) * mix(0.72,1.0,ripples);
       if (stamped) alpha *= 0.38;
     }
@@ -245,6 +274,8 @@ export function createPegFlares(
           0,
         );
       } else {
+        // Light from elsewhere has no struck side. Leave a strike still glinting alone.
+        if (rims.getW(id) >= 1) rims.setXY(id, 0, 0);
         rims.setZ(id, openRing ? 1 : 0);
       }
       rims.needsUpdate = true;

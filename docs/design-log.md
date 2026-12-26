@@ -1,5 +1,21 @@
 # Design log
 
+## 2026-12-26 · Launch, wake, hits, crossings and catches redrawn (presentation only)
+
+Filmed frame by frame, the most-seen moments were the plainest. Same events and timing, better light:
+
+- **Wake.** A PLONK's trail was so short it hid behind the chip until late in a big combo. It now runs up to
+  6.5 chip radii, 8 when charged, with a hot core and soft edges, bends round a bounce and closes up as the
+  chip slows. Its points are spaced by distance, so it is the same length at 60 and 120 frames a second.
+- **Peg hits.** The ring is heaviest on the side the PLONK struck and throws five drops of light that way.
+  Pulses, drains and reduced motion keep an even ring. The reward marks (points, mult, brass, refund) are unchanged.
+- **Crossings.** A comet follows the riding chip behind the glass. Each stretch keeps the ink of the face that
+  crossed it, so it changes colour exactly at the half-twist, where the chip turns over.
+- **Launch and catch.** A jet leaves the slot behind the PLONK, and drops leap from a struck catcher's mouth.
+
+Hits and catches use the draws they already had; the comet adds one per ride. Reduced motion shows none of
+the new movement.
+
 ## 2026-12-26 · Resting PLONKS no longer take taps (presentation only)
 
 PLONKS from earlier drops rest in the catchers, and each was an unmarked tap target for its replay. A tap

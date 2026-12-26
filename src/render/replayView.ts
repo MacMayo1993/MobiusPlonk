@@ -44,6 +44,7 @@ import { NEGA_FINISH, chipTrailColour } from './palette.ts';
 import { replayMotion, replayOrigin } from './replayMotion.ts';
 import type { Prefs } from './prefs.ts';
 import type { Stage } from './stage.ts';
+import { createTrailMaterial } from './trailMaterial.ts';
 
 export interface Recording {
   readonly recordDisc?: number;
@@ -94,14 +95,7 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
   const light = createPlonkLight(prefs, frame.worldWidth / 2, frame.worldHeight / 2);
   const passage = createPassage();
   const fan = createPulseFan(buildPegs(cab).length);
-  const trail = createTrail(
-    new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-  );
+  const trail = createTrail(createTrailMaterial());
   const tail = Array.from({ length: TRAIL_POINTS }, () => new THREE.Vector3());
   const viewport = new THREE.Vector2();
   let lightTime = 0;

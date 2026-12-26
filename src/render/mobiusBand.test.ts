@@ -48,3 +48,26 @@ it('rides without changing the number of lights, so no shader rebuilds mid-drop'
   expect(visibleLights(band.root)).toBe(idle);
   expect(light.intensity).toBe(0);
 });
+
+it('trails a comet that changes ink where the chip turns over, and puts it away on arrival', () => {
+  const band = createMobiusBand(
+    STARTER_CABINET,
+    cabinetFrame(STARTER_CABINET),
+    () => new THREE.Group(),
+  );
+  const comet = band.root.getObjectByName('Ride comet') as THREE.Mesh;
+  expect(comet.visible).toBe(false);
+  band.ride({ from: 'left', y: 0, faceBefore: 0, negadisc: false, duration: 1, onDone: () => {} });
+  const ink = comet.geometry.getAttribute('color');
+  const last = ink.count - 1;
+  const isRed = (i: number) => ink.getX(i) > ink.getZ(i);
+  band.update(0.3);
+  expect(comet.visible).toBe(true);
+  expect([isRed(0), isRed(last)]).toEqual([false, false]);
+  band.update(0.35);
+  expect([isRed(0), isRed(last)]).toEqual([true, false]);
+  const at = comet.geometry.getAttribute('position');
+  for (let i = 0; i < at.count; i++) expect(Number.isFinite(at.getX(i) + at.getY(i))).toBe(true);
+  band.update(1);
+  expect(comet.visible).toBe(false);
+});

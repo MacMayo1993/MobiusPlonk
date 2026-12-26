@@ -32,6 +32,7 @@ import {
   glowTexture,
   shadowTexture,
 } from './textures.ts';
+import { createTrailMaterial } from './trailMaterial.ts';
 
 /**
  * The rest of the Möbius strip. The board is the front straight of a loop; the band leaves
@@ -97,12 +98,16 @@ interface Ghost {
   readonly shadow: THREE.Mesh;
   readonly shadowMaterial: THREE.MeshBasicMaterial;
   readonly trail: THREE.Mesh;
+  readonly comet: THREE.Mesh;
   busy: boolean;
 }
 
 const SAMPLES = 360;
 const ACROSS = 16;
 const PUFF_COUNT = 8;
+/** Points along the comet behind a riding chip, and how much of the ride it spans. */
+const COMET_POINTS = 28;
+const COMET_SPAN = 0.42;
 const PUFF_INTERVAL = 0.032; // fraction of the ride between emissions
 /**
  * How far the casing stands off the band on each side: half the case's own depth, so where the
@@ -617,6 +622,7 @@ export function createMobiusBand(
   const shade = shadowTexture();
   const puff = airPuffTexture();
   const puffTint = new THREE.Color();
+  const cometMaterial = createTrailMaterial();
   const chipRadius = frame.len(drawnDiscRadius(cabinet)) * GHOST_SCALE;
   const makeGhost = (): Ghost => {
     const group = new THREE.Group();
@@ -634,7 +640,7 @@ export function createMobiusBand(
       const lit = material.clone();
       if (lit.emissive.getHex() === 0) lit.emissive.copy(lit.color);
       lit.emissiveMap ??= lit.map;
-      lit.emissiveIntensity = 0.4;
+      lit.emissiveIntensity = 0.85;
       object.material = lit;
     });
     const auraMaterial = new THREE.MeshBasicMaterial({
@@ -693,7 +699,35 @@ export function createMobiusBand(
     trail.frustumCulled = false;
     trail.renderOrder = 2;
     trail.visible = false;
-    root.add(group, shadow, trail);
+    const cometGeometry = new THREE.BufferGeometry();
+    cometGeometry.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array(COMET_POINTS * 2 * 3), 3).setUsage(
+        THREE.DynamicDrawUsage,
+      ),
+    );
+    cometGeometry.setAttribute(
+      'color',
+      new THREE.BufferAttribute(new Float32Array(COMET_POINTS * 2 * 4), 4).setUsage(
+        THREE.DynamicDrawUsage,
+      ),
+    );
+    const cometAcross = new Float32Array(COMET_POINTS * 2);
+    const cometIndex: number[] = [];
+    for (let i = 0; i < COMET_POINTS; i++) {
+      cometAcross[i * 2] = 1;
+      cometAcross[i * 2 + 1] = -1;
+      const a = i * 2;
+      if (i < COMET_POINTS - 1) cometIndex.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    cometGeometry.setAttribute('across', new THREE.BufferAttribute(cometAcross, 1));
+    cometGeometry.setIndex(cometIndex);
+    const comet = new THREE.Mesh(cometGeometry, cometMaterial);
+    comet.name = 'Ride comet';
+    comet.frustumCulled = false;
+    comet.renderOrder = 2;
+    comet.visible = false;
+    root.add(group, shadow, trail, comet);
     return {
       group,
       coin,
@@ -707,6 +741,7 @@ export function createMobiusBand(
       shadow,
       shadowMaterial,
       trail,
+      comet,
       busy: false,
     };
   };
@@ -748,6 +783,39 @@ export function createMobiusBand(
   const basis = new THREE.Matrix4();
   const p = new THREE.Vector3();
 
+  const ahead = new THREE.Vector3();
+  /** The path just ridden, lit. Each stretch keeps the colour of the face that crossed it, so
+   * the comet turns from one ink to the other exactly where the chip does. */
+  const drawComet = (ride: Ride, t: number, presence: number): void => {
+    const { geometry } = ride.ghost.comet;
+    const at = geometry.getAttribute('position') as THREE.BufferAttribute;
+    const ink = geometry.getAttribute('color') as THREE.BufferAttribute;
+    const finish = ride.options.negadisc ? NEGA_FINISH : ride.options.finish;
+    ridePoint(ride, sAt(ride, Math.min(1, t + 0.01)), ahead);
+    for (let i = 0; i < COMET_POINTS; i++) {
+      const u = i / (COMET_POINTS - 1);
+      const then = Math.max(0, t - u * COMET_SPAN);
+      ridePoint(ride, sAt(ride, then), p);
+      let nx = p.y - ahead.y;
+      let ny = ahead.x - p.x;
+      const length = Math.hypot(nx, ny);
+      const half = length > 1e-5 ? (chipRadius * 0.92 * (1 - u) ** 0.7) / length : 0;
+      nx *= half;
+      ny *= half;
+      at.setXYZ(i * 2, p.x + nx, p.y + ny, p.z);
+      at.setXYZ(i * 2 + 1, p.x - nx, p.y - ny, p.z);
+      puffTint
+        .setHex(chipTrailColour(rideFace(ride.options.faceBefore, then), finish))
+        .multiplyScalar(1.5);
+      const alpha = (1 - u) * presence;
+      ink.setXYZW(i * 2, puffTint.r, puffTint.g, puffTint.b, alpha);
+      ink.setXYZW(i * 2 + 1, puffTint.r, puffTint.g, puffTint.b, alpha);
+      ahead.copy(p);
+    }
+    at.needsUpdate = true;
+    ink.needsUpdate = true;
+  };
+
   const faceUp = new THREE.Vector3();
   const placeGhost = (ride: Ride): void => {
     const t = Math.min(1, ride.elapsed / ride.options.duration);
@@ -771,8 +839,8 @@ export function createMobiusBand(
     // A soft halo behind the coin keeps it apart from the band without blowing it out.
     // Narrow the reflected halo as the riding chip turns edge-on.
     const twist = 1 - Math.abs(normal.z);
-    ghost.auraMaterial.opacity = (0.42 + 0.3 * twist) * presence;
-    ghost.aura.scale.set(1 - 0.45 * twist, 1 + 0.14 * twist, 1);
+    ghost.auraMaterial.opacity = (0.62 + 0.3 * twist) * presence;
+    ghost.aura.scale.set(1.5 - 0.75 * twist, 1.5 + 0.3 * twist, 1);
     ghost.glow = 2.1 * presence;
 
     // Shadow: project the ghost's silhouette from the lamp onto the board face (z = 0).
@@ -827,11 +895,12 @@ export function createMobiusBand(
     }
     positionAttr.needsUpdate = true;
     colourAttr.needsUpdate = true;
+    drawComet(ride, t, presence);
     const tint =
       !ride.options.negadisc && ride.options.finish === PURPLE_FINISH
         ? VIOLET_LIGHT
         : CHIP_LIGHT[face];
-    ghost.auraMaterial.color.copy(tint);
+    ghost.auraMaterial.color.copy(tint).multiplyScalar(1.5);
     ghost.shadowMaterial.color.copy(tint).lerp(INK, 0.7);
     ghost.tint.copy(tint);
   };
@@ -841,6 +910,7 @@ export function createMobiusBand(
     ride.ghost.group.visible = false;
     ride.ghost.shadow.visible = false;
     ride.ghost.trail.visible = false;
+    ride.ghost.comet.visible = false;
     ride.ghost.glow = 0;
   };
 
@@ -873,6 +943,7 @@ export function createMobiusBand(
       ghost.busy = true;
       ghost.group.visible = true;
       ghost.trail.visible = true;
+      ghost.comet.visible = true;
       // The crossing event records the re-entry height, including any cabinet seam offset.
       const entryHeight = cabinetToV(options.y);
       const exitHeight = cabinetToV(
