@@ -7,6 +7,8 @@ export interface MenuHandlers {
   /** Start over while a saved run stands. */
   onNewGame(): void;
   onDaily(): void;
+  /** Reload into the version that has just been deployed. */
+  onUpdate(): void;
   /** A place was picked by name instead of by swiping. */
   onPlace(place: TitlePlace): void;
 }
@@ -32,6 +34,8 @@ export interface TitleView {
 
 export interface Menu {
   show(view: TitleView): void;
+  /** A newer version of the game is waiting. */
+  setUpdate(ready: boolean): void;
   /** Follow the board as it turns: radians, 0 facing front. */
   setTurn(angle: number): void;
   hide(): void;
@@ -329,6 +333,8 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   const dailyLabel = el('span');
   const dailyNews = el('small');
   daily.append(dailyLabel, dailyNews);
+  const update = button('Update ready', 'btn update-ready menu-update', () => handlers.onUpdate());
+  update.hidden = true;
   const nav = el('nav', 'menu-places');
   nav.setAttribute('aria-label', 'Places');
   const tabs = TITLE_PLACES.map((place) => {
@@ -340,7 +346,7 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
   const actions = el('div', 'menu-actions');
   actions.append(resume, fresh, daily);
   lockup.append(logo, actions);
-  element.append(lockup, nav);
+  element.append(update, lockup, nav);
   root.append(element);
   document.addEventListener('click', (event) => {
     if (element.hidden || (event.target as Element).closest?.(OWN_TAPS)) return;
@@ -399,6 +405,9 @@ export function mountMenu(root: HTMLElement, handlers: MenuHandlers): Menu {
       // Keep focus on the title when returning to the title screen; on first load leave unfocused.
       if (shownBefore && arriving) enter.focus();
       shownBefore = true;
+    },
+    setUpdate(ready) {
+      update.hidden = !ready;
     },
     setTurn(angle) {
       lockup.style.transform = angle

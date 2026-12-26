@@ -1,5 +1,40 @@
 # Design log
 
+## 2026-12-26 · Resting PLONKS no longer take taps (presentation only)
+
+PLONKS from earlier drops rest in the catchers, and each was an unmarked tap target for its replay. A tap
+low on the board opened a replay instead of launching, and a steering tap that landed as the drop ended
+hit one on the results sheet. Replays now open only from **Replay** on the results and from the receipt.
+The replay's own list still reaches every PLONK of the round.
+
+## 2026-12-26 · Goals checked against steering, and an update prompt (presentation only)
+
+**The goals stay.** The bot can now steer (`tools/runbot.ts --steer`, `tools/steeringHand.ts`), with a late,
+unsteady hand that watches one PLONK at a time. 240 greedy runs per hand on the same seeds, 5000–5239:
+
+| Hand                        | Won | Levels 1–10 cleared, of those who reached them (%) |
+| --------------------------- | --- | -------------------------------------------------- |
+| None                        | 20% | 91 91 84 80 73 86 87 88 89 82                      |
+| Casual, for the catchers    | 18% | 92 89 84 81 75 81 80 86 88 86                      |
+| Practiced, for the catchers | 22% | 91 93 88 88 74 86 90 80 89 84                      |
+| Practiced, for the rails    | 21% | 91 93 86 81 80 82 82 84 88 89                      |
+
+- The win rates are within sampling error of each other (about 4 points either way on a difference).
+- **Rails pay, catchers barely do.** Over 500 opening drops on the starter board, a constant lean toward
+  the ×4 moved the median from 722 to 730. Leaning for the nearest rail moved it to 1,172, because each
+  crossing adds multiplier. The advantage fades once a run is built on parts and relics.
+- **Daily board.** Over 40 days and 320 games a hand, 47–50% of steered games beat the goal, against 41%
+  unsteered (`tools/dailyBot.ts`). It stays too.
+- Not modelled: the slow-motion finale, which gives a person more time on the last PLONK, and a player
+  who buys parts with steering in mind.
+
+**Update ready.** A tab left open kept running the version it had loaded. The game now compares its own
+files with the site's when the player returns, at most once a minute, and offers a reload on the title and
+the Paused sheet. It is never offered during a drop, and it waits until the run is saved.
+
+**Machines sit on their heads.** The perspective correction for a peg's layers skipped the machines'
+batch, so they drifted outward near the board's edges.
+
 ## 2026-12-25 · Every part has its machine (presentation only)
 
 The other 56 parts now carry a small object too, so no special peg on the board shows a flat picture.
