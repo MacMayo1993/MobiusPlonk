@@ -19,6 +19,10 @@ The seven animations left over from the last pass:
 - **Round figure:** a bright point of ink leads the line, which closes with a ring. The triangle turns into place.
 - **Tutorial:** the pen lifts and glints as it writes, and the live lamp sends out a ring.
 
+**Screen flashes off** now covers every brightness pulse. Keyframes scale theirs by `--pulse`, which that setting
+puts at 0, so the movement stays and the flash goes. The sky's band of light goes out with it. `flashes.test.ts`
+rejects a keyframe that brightens by a fixed amount.
+
 ## 2026-12-26 · Menus, packs, stamps and scores get real matter (presentation only)
 
 The drop had better light than the pages around it. Those moments now throw something, and land harder:

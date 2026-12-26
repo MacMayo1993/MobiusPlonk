@@ -46,6 +46,7 @@ const FRAGMENT = /* glsl */ `
   uniform float flat2d;
   uniform float level;
   uniform vec3 tint;
+  uniform float glow;
   varying vec2 vUv;
   vec3 paint(float x) {
     // Reflect at the edges so the turning ribbon always has sky behind it.
@@ -83,8 +84,8 @@ const FRAGMENT = /* glsl */ `
       float threads = 0.5 + 0.5 * sin(vUv.x * 30.0 + vUv.y * 14.0 + side * angle * 2.0);
       float across = 1.0 - smoothstep(0.1, 0.75, abs(vUv.x - 0.5));
       colour *= 0.38 + 0.62 * abs(c);
-      colour += tint * bloom * (0.24 + 0.2 * threads * threads);
-      colour += mix(tint, vec3(1.0, 0.95, 0.82), 0.7) * core * across * 0.55;
+      colour += glow * tint * bloom * (0.24 + 0.2 * threads * threads);
+      colour += glow * mix(tint, vec3(1.0, 0.95, 0.82), 0.7) * core * across * 0.55;
       colour = mix(front, colour, mixBack);
     }
     gl_FragColor = vec4(colour * level, 1.0);
@@ -112,6 +113,8 @@ export function createSkyTwist(prefs: Prefs): SkyTwist {
     flat2d: { value: 0 },
     level: { value: 1 },
     tint: { value: new THREE.Color() },
+    /** The band of light on the fold. Screen flashes off turns it out. */
+    glow: { value: 1 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -191,6 +194,7 @@ export function createSkyTwist(prefs: Prefs): SkyTwist {
       map.updateMatrix();
       uniforms.frame.value.copy(map.matrix);
       uniforms.level.value = intensity;
+      uniforms.glow.value = prefs.flashes ? 1 : 0;
       uniforms.turn.value = THREE.MathUtils.clamp(
         uniforms.turn.value + (returning ? -dt : dt) / TURN_SECONDS,
         0,

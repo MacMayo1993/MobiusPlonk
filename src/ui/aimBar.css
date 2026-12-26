@@ -541,11 +541,11 @@
 }
 @keyframes meter-recoil {
   12% {
-    filter: brightness(1.8);
+    filter: brightness(calc(1 + 0.8 * var(--pulse)));
     transform: translateY(5px) scaleY(0.66);
   }
   38% {
-    filter: brightness(1.25);
+    filter: brightness(calc(1 + 0.25 * var(--pulse)));
     transform: translateY(-3px) scaleY(1.2);
   }
   68% {
