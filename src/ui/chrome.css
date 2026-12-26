@@ -640,12 +640,19 @@
   animation: lane-count 0.34s var(--ease-out);
 }
 @keyframes lane-in {
-  from {
+  0% {
     opacity: 0;
-    transform: translateY(-14px) scale(0.7);
+    filter: brightness(2.2);
+    transform: translateY(-18px) scale(1.5) rotate(-4deg);
   }
-  60% {
+  45% {
     opacity: 1;
+    filter: brightness(1.6);
+    transform: translateY(1px) scale(0.93);
+  }
+  100% {
+    filter: brightness(1);
+    transform: none;
   }
 }
 @keyframes lane-sheen {
@@ -665,8 +672,12 @@
   }
 }
 @keyframes lane-count {
-  35% {
-    transform: scale(1.35) rotate(-4deg);
+  25% {
+    filter: brightness(1.8);
+    transform: scale(1.6) rotate(-8deg);
+  }
+  60% {
+    transform: scale(0.93) rotate(2deg);
   }
 }
 :root[data-motion='reduced'] #app :is(.lane-word, .lane-tail),
@@ -1042,10 +1053,17 @@
 }
 @keyframes goal-stamp {
   0% {
-    background: #ffe39e;
-    transform: scale(1.5) rotate(-5deg);
+    background: #fff6d8;
+    transform: scale(2) rotate(-9deg);
   }
-  35% {
+  22% {
+    background: #ffe39e;
+    transform: scale(0.88) rotate(2deg);
+  }
+  38% {
+    transform: scale(1.1) rotate(-1deg);
+  }
+  55% {
     background: #ffd05e;
     transform: scale(1);
   }

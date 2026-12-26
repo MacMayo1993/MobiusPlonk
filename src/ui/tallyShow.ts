@@ -1,4 +1,5 @@
 import { el, score } from './dom.ts';
+import { GOLD_INKS, middle, PLONK_INKS, rays, ripple, shower } from './sparkle.ts';
 import { tallyLength, type TallyStep } from './tallySteps.ts';
 import './tallyShow.css';
 
@@ -73,6 +74,25 @@ export function playTally(
       ],
       { duration: last ? 340 : 160, easing: 'ease-out' },
     );
+    const at = middle(last ? total : part);
+    if (at && !last)
+      shower({ ...at, count: 7, colours: ['#fff3cf', '#ffd873'], speed: 230, wide: at.w / 3 });
+    if (at && last) {
+      ripple(at.x, at.y, debit ? '#ec674d' : '#ffd873', 110 + 150 * weight, 0.55);
+      if (!debit) {
+        // Light for the best drops only: a small one keeps its ring.
+        if (weight > 0.35) rays(at.x, at.y, '#ffcf5c', 170 + 190 * weight, 1, true);
+        shower({ ...at, count: Math.round(12 + 26 * weight), colours: GOLD_INKS, speed: 520 });
+        shower({
+          ...at,
+          count: Math.round(40 * weight),
+          colours: PLONK_INKS,
+          shape: 'disc',
+          speed: 560,
+          wide: at.w / 3,
+        });
+      }
+    }
     options.onStep(index, last);
   }
   function finish(): void {

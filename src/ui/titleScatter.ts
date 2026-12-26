@@ -1,34 +1,45 @@
 import { el } from './dom.ts';
+import { drawToken, PLONK_INKS, rays, ripple, shower } from './sparkle.ts';
 
 /** Sampled dots of lettering. Enough to read as the word, few enough for a phone. */
-const MOTES = 340;
-const FLIGHT_MS = 620;
+const MOTES = 320;
+const FLIGHT_MS = 840;
 const STAGGER_MS = 170;
 export const SCATTER_MS = FLIGHT_MS + STAGGER_MS;
 
 interface Mote {
   readonly x: number;
   readonly y: number;
-  readonly colour: string;
   readonly target: number;
   readonly delay: number;
   /** Sideways reach of its arc, in pixels. */
   readonly bend: number;
+  /** How far the burst throws it before it turns for its peg, in pixels. */
+  readonly kick: { readonly x: number; readonly y: number };
+  readonly size: number;
+  readonly turn: number;
+  /** Most are little PLONKS, blue on one side and red on the other. The rest are foil. */
+  readonly foil: boolean;
 }
 
-/** Where a mote is on its way: it hangs for a moment, then falls in along an arc. */
+const STILL = { x: 0, y: 0 };
+
+/** Where a mote is on its way: the burst throws it out, then it falls in along an arc. */
 export function scatterPoint(
   from: { readonly x: number; readonly y: number },
   to: { readonly x: number; readonly y: number },
   bend: number,
   t: number,
   out: { x: number; y: number },
+  kick: { readonly x: number; readonly y: number } = STILL,
 ): void {
   const k = Math.min(1, Math.max(0, t));
   const ease = k * k * (3 - 2 * k) * (0.35 + 0.65 * k);
   const arc = Math.sin(Math.PI * k) * bend;
-  out.x = from.x + (to.x - from.x) * ease + arc;
-  out.y = from.y + (to.y - from.y) * ease - Math.abs(arc) * 0.6;
+  // Fully out a third of the way through, and home at both ends.
+  const thrown = 6.75 * k * (1 - k) ** 2;
+  out.x = from.x + (to.x - from.x) * ease + arc + kick.x * thrown;
+  out.y = from.y + (to.y - from.y) * ease - Math.abs(arc) * 0.6 + kick.y * thrown;
 }
 
 /** Read the lettering back as coloured points, thinned evenly to the budget. */
@@ -74,16 +85,23 @@ function sample(letters: readonly HTMLElement[], targets: number): Mote[] {
   return Array.from({ length: count }, (_, i) => {
     const at = inked[Math.floor((i * inked.length) / count)]!;
     const x = at % w;
+    const y = Math.floor(at / w);
     const across = x / w;
+    const dx = x - w / 2;
+    const dy = y - h * 0.62;
+    const force = (70 + ((i * 97) % 130)) / Math.max(24, Math.hypot(dx, dy));
     return {
       x: left + x,
-      y: top + Math.floor(at / w),
-      // Blue to the left of the seam and red to the right, with plaster between.
-      colour: i % 3 === 0 ? '#fff6e2' : across < 0.5 ? '#6db4ee' : '#f0825c',
+      y: top + y,
       // A stride that shares no factor with a normal board spreads the dots over every peg.
       target: (i * 37) % targets,
-      delay: across * STAGGER_MS * 0.6 + ((i * 53) % 100) * STAGGER_MS * 0.004,
-      bend: (((i * 71) % 200) - 100) * 0.7,
+      delay: ((i * 53) % 100) * STAGGER_MS * 0.01,
+      bend: (((i * 71) % 200) - 100) * 0.4,
+      kick: { x: dx * force, y: dy * force - 40 },
+      size: 2.4 + ((i * 29) % 10) * 0.24,
+      // Blue faces out to the left of the seam and red to the right, until they tumble.
+      turn: across < 0.5 ? 0 : Math.PI,
+      foil: i % 5 === 0,
     };
   });
 }
@@ -107,11 +125,19 @@ export function scatterTitle(
   canvas.height = window.innerHeight * ratio;
   document.body.append(canvas);
   const g = canvas.getContext('2d')!;
-  g.lineCap = 'round';
   const pegs = Array.from({ length: targets }, () => ({ x: 0, y: 0 }));
   const lit = new Uint8Array(targets);
   const now = { x: 0, y: 0 };
-  const tail = { x: 0, y: 0 };
+  const matrix = { ratio };
+  let midX = 0;
+  let midY = 0;
+  for (const mote of motes) {
+    midX += mote.x / motes.length;
+    midY += mote.y / motes.length;
+  }
+  const wide = window.innerWidth;
+  rays(midX, midY, '#ffd27a', wide * 0.62, 0.75);
+  ripple(midX, midY, '#ffe9b8', wide * 0.7, 0.7);
   let ms = 0;
   let last = -1;
   let handle = 0;
@@ -119,7 +145,8 @@ export function scatterTitle(
     // Building the run can hold up a frame. The dots wait for it instead of skipping ahead.
     if (last >= 0) ms += Math.max(0, Math.min(time - last, 40));
     last = time;
-    g.setTransform(ratio, 0, 0, ratio, 0, 0);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = 1;
     g.clearRect(0, 0, canvas.width, canvas.height);
     for (let i = 0; i < targets; i++) place(i, pegs[i]!);
     for (const mote of motes) {
@@ -128,18 +155,29 @@ export function scatterTitle(
         if (!lit[mote.target]) {
           lit[mote.target] = 1;
           onLand(mote.target);
+          // Every other peg spits, so a full board stays readable.
+          if (mote.target % 2 === 0) {
+            const { x, y } = pegs[mote.target]!;
+            shower({ x, y, count: 3, colours: ['#fff3cf', ...PLONK_INKS], speed: 150, life: 0.35 });
+          }
         }
         continue;
       }
       const peg = pegs[mote.target]!;
-      scatterPoint(mote, peg, mote.bend, t, now);
-      scatterPoint(mote, peg, mote.bend, t - 0.05, tail);
-      g.strokeStyle = mote.colour;
-      g.lineWidth = 3.4 - 1.6 * Math.max(0, t);
-      g.beginPath();
-      g.moveTo(tail.x, tail.y);
-      g.lineTo(now.x, now.y + 0.01);
-      g.stroke();
+      scatterPoint(mote, peg, mote.bend, t, now, mote.kick);
+      const k = Math.max(0, t);
+      drawToken(
+        g,
+        mote.foil ? 'foil' : 'disc',
+        now.x,
+        now.y,
+        mote.size * (1 + 0.7 * Math.sin(Math.PI * k)),
+        mote.turn + k * (9 + (mote.target % 7)),
+        mote.bend * 0.05 * k,
+        mote.foil ? '#ffe7ae' : PLONK_INKS[0],
+        mote.foil ? '#d99a2e' : PLONK_INKS[1],
+        matrix,
+      );
     }
     if (ms < SCATTER_MS + 20) handle = requestAnimationFrame(draw);
     else canvas.remove();

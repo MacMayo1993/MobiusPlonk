@@ -24,6 +24,8 @@ import { hasSavantProfile, itemArt, type WorkshopItem } from './workshopArt.ts';
 import type { ModalHost } from './modal.ts';
 import { savantProfile } from './savantProfile.ts';
 import { button, el, money } from './dom.ts';
+import { GOLD_INKS, middle, shower } from './sparkle.ts';
+import { greetCards } from './cardEntrance.ts';
 import { pegMark } from './pegMark.ts';
 import { rubricate, tutorialLettering } from './narration.ts';
 
@@ -519,6 +521,8 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
         return tile;
       }),
     );
+    revealCards.classList.toggle('is-dealing', !wasOpen);
+    if (!wasOpen) greetCards(revealCards);
     if (!modals.isOpen() && (!wasOpen || focusedCard >= 0)) {
       const buttons = revealCards.querySelectorAll('button');
       (buttons[focusedCard] ?? buttons[0] ?? skip).focus();
@@ -536,6 +540,19 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     if (document.documentElement.dataset.motion === 'reduced') return;
     tile.classList.add(state);
     tile.style.setProperty('--deal-at', String(order));
+    if (state === 'is-just-sold')
+      window.setTimeout(() => {
+        const at = middle(tile.isConnected ? tile : null);
+        if (at)
+          shower({
+            ...at,
+            count: 16,
+            colours: GOLD_INKS,
+            shape: 'foil',
+            speed: 300,
+            wide: at.w / 3,
+          });
+      }, 220);
     // The deal ends on the tile itself; the stamp's strike ends a sale. A glint inside the card
     // or a pseudo-element's motion never does.
     const done = (event: AnimationEvent) => {
@@ -669,6 +686,22 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       ],
       { duration: 420, easing: 'ease-out' },
     );
+    // A purchase can put the page away at once, and coins need their purse in view.
+    requestAnimationFrame(() => {
+      const purseAt = middle(cash);
+      if (purseAt && cash.checkVisibility({ visibilityProperty: true }))
+        shower({
+          ...purseAt,
+          count: Math.min(14, 4 + Math.abs(delta)),
+          colours: ['#ffd873', '#c98a22'],
+          shape: 'disc',
+          speed: delta < 0 ? 190 : 290,
+          // Money spent drops from the purse. Money earned jumps out of it.
+          angle: delta < 0 ? Math.PI / 2 : -Math.PI / 2,
+          spread: 0.9,
+          life: 0.8,
+        });
+    });
     const note = el('span', `leaf-cash-delta ${delta < 0 ? 'is-spent' : 'is-earned'}`);
     note.textContent = (delta < 0 ? '−' : '+') + money(Math.abs(delta));
     note.setAttribute('aria-hidden', 'true');

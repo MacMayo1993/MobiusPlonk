@@ -12,8 +12,10 @@ import {
   type RelicId,
   type StampId,
 } from '../core/index.ts';
+import { greetCard } from './cardEntrance.ts';
 import { holdCard, liftCard } from './cardHold.ts';
 import { button, el } from './dom.ts';
+import { GOLD_INKS, middle, shower } from './sparkle.ts';
 import type { ModalHost } from './modal.ts';
 import { savantProfile } from './savantProfile.ts';
 import { cardFace } from './workshop.ts';
@@ -166,7 +168,10 @@ export function cardAlbumBody(
       if (title) title.textContent = label(entry);
       const plate = card.firstElementChild as HTMLElement;
       if (owned && entry.kind !== 'combo') holdCard(plate);
-      if (from) liftCard(card, from);
+      if (from) {
+        liftCard(card, from);
+        if (owned && entry.kind !== 'combo') greetCard(card, entry.rarity, 360);
+      }
     };
     const step = (by: number) => {
       at = (at + by + entries.length) % entries.length;
@@ -216,6 +221,22 @@ export function cardAlbumBody(
       section.classList.toggle('is-full', full);
       if (full && news) {
         section.classList.add('is-sealing');
+        // As the light reaches the middle of the page.
+        window.setTimeout(() => {
+          const at = middle(section.isConnected ? section : null);
+          const top = section.getBoundingClientRect().top;
+          if (at)
+            shower({
+              x: at.x,
+              y: Math.max(40, top + 20),
+              count: 60,
+              colours: GOLD_INKS,
+              shape: 'foil',
+              speed: 420,
+              wide: at.w * 0.45,
+              life: 1.6,
+            });
+        }, 800);
         completed = true;
       }
       const first = page.entries[0]!;

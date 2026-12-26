@@ -2,6 +2,7 @@ import { RESOLUTION } from '../core/index.ts';
 import type { Prefs } from '../render/prefs.ts';
 import type { Landing } from '../render/impacts.ts';
 import { compactScore, el } from './dom.ts';
+import { GOLD_INKS, middle, ripple, shower } from './sparkle.ts';
 
 interface Transfer {
   node: HTMLElement;
@@ -50,6 +51,18 @@ export function scoreFlight(
       ],
       { duration: 245, easing: 'ease-out' },
     );
+    if (typeof window === 'undefined') return;
+    const at = middle(destination);
+    if (!at) return;
+    ripple(at.x, at.y, ink, Math.min(70, at.w * 0.7), 0.35);
+    shower({
+      ...at,
+      count: 10,
+      colours: debit ? ['#ec674d', '#ffb09c'] : GOLD_INKS,
+      speed: 240,
+      wide: at.w * 0.25,
+      life: 0.45,
+    });
   }
   return {
     clear,

@@ -10,6 +10,7 @@ import {
 import { hasSavantProfile, itemArt, type SavantId } from './workshopArt.ts';
 import { quotaCounter } from './quotaCounter.ts';
 import { button, compactScore, el, money, score } from './dom.ts';
+import { GOLD_INKS, middle, rays, ripple, shower } from './sparkle.ts';
 import { PROP_ONE_VIEWBOX, propOneFigure } from './propOne.ts';
 import { sourceChip, type SourceChip } from './receiptView.ts';
 
@@ -318,6 +319,11 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
     },
     playGoal() {
       accent(goal, 'is-goal-hit', 900);
+      const at = middle(goal);
+      if (!at) return;
+      rays(at.x, at.y, '#ffcf5c', 170, 0.8, true);
+      ripple(at.x, at.y, '#ffe9b8', 120, 0.6);
+      shower({ ...at, count: 26, colours: GOLD_INKS, shape: 'foil', speed: 380, wide: at.w / 2 });
     },
     showSource(chips, multiplies = false) {
       const parent = (chips && dropSlot.querySelector('.meter')) || dropSlot;

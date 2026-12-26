@@ -2215,6 +2215,7 @@ function main(): void {
       stage.rig.shake(0.5);
       if (prefs.flashes && !prefs.reducedMotion && finaleAt)
         particles.burst({
+          foil: true,
           at: finaleAt,
           colour: GOLD,
           count: 70,
@@ -2399,6 +2400,7 @@ function main(): void {
               const at = discs.positionOf(id);
               if (!at) continue;
               particles.burst({
+                foil: true,
                 at,
                 colour: GOLD,
                 count: big ? 26 : 14,
@@ -2911,6 +2913,7 @@ function main(): void {
           if (!debit) stage.rig.shake(0.12 + 0.5 * weight);
           if (!debit && prefs.flashes && weight > 0.35)
             particles.burst({
+              foil: true,
               at: frame.toWorld(cabinet.width / 2, (frame.top + frame.bottom) / 2),
               colour: GOLD,
               count: Math.round(70 * weight),
@@ -3279,6 +3282,7 @@ function main(): void {
       view.flashPeg(id, 2.4, colour);
       if (!prefs.reducedMotion)
         particles.burst({
+          foil: true,
           at: view.pegPosition(id).clone().setZ(0.25),
           colour,
           count: 30,
@@ -3305,6 +3309,7 @@ function main(): void {
           view.flashPeg(id, 1.4, STAMP_COLORS[stamp]);
           if (!prefs.reducedMotion)
             particles.burst({
+              foil: true,
               at: view.pegPosition(id).clone().setZ(0.25),
               colour: STAMP_COLORS[stamp],
               count: 14,
@@ -3700,6 +3705,7 @@ function main(): void {
       for (const id of sockets) {
         if (!prefs.reducedMotion) {
           particles.burst({
+            foil: true,
             at: view.pegPosition(id).clone().setZ(0.25),
             colour: PART_COLORS[part],
             count: 26,
@@ -3770,6 +3776,7 @@ function main(): void {
     for (const id of sockets) {
       if (!prefs.reducedMotion) {
         particles.burst({
+          foil: true,
           at: view.pegPosition(id).clone().setZ(0.25),
           colour: PART_COLORS[pending.part],
           count: 26,
@@ -5677,7 +5684,7 @@ function main(): void {
       leavingTitle = false;
       app.classList.remove('is-scattered');
       if (mode === 'menu' && visit === generation) go();
-    }, 620);
+    }, 800);
   }
 
   /** The Euclid book. `ask` opens on the cover question instead of the lesson. */

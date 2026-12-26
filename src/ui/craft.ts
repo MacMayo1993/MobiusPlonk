@@ -1,4 +1,5 @@
 import { el } from './dom.ts';
+import { GOLD_INKS, middle, ripple, shower } from './sparkle.ts';
 
 const still = () => document.documentElement.dataset.motion === 'reduced';
 
@@ -55,6 +56,12 @@ export function stampRank(holder: HTMLElement, rank: number, strike = false) {
     { duration: 390, easing: 'ease-in-out' },
   );
   stroke.onfinish = stroke.oncancel = () => press.remove();
+  window.setTimeout(() => {
+    const at = middle(stamp.isConnected ? stamp : null);
+    if (!at) return;
+    ripple(at.x, at.y, '#ffd873', 54, 0.4);
+    shower({ ...at, count: 20, colours: GOLD_INKS, speed: 330 });
+  }, 190);
   stamp.animate(
     [
       { transform: 'scale(1.65)', opacity: 0 },

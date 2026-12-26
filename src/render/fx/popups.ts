@@ -1,3 +1,4 @@
+import { shower } from '../../ui/sparkle.ts';
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import {
@@ -281,6 +282,17 @@ export function createPopups(prefs: Prefs): Popups {
       light.position.copy(at);
       root.add(light);
       keep(light, 600);
+      // The label is placed on the next frame, so its sparks leave from there.
+      requestAnimationFrame(() => {
+        const box = halo.isConnected ? halo.getBoundingClientRect() : null;
+        if (!box) return;
+        const colours = [face === 0 ? '#36caff' : '#ff5835', '#fff2ac', '#ffdc71'];
+        const from = { x: box.x, y: box.y, colours };
+        shower({ ...from, count: 22, speed: 420 });
+        // A rising launch throws its embers down behind it, and a falling one up.
+        const angle = face === 0 ? -Math.PI / 2 : Math.PI / 2;
+        shower({ ...from, count: 14, angle, spread: 0.5, speed: 640, gravity: 0, life: 0.4 });
+      });
     },
     score(at, ops, cash, big = false, shoot: 'up' | 'down' = 'up', side, personal, award) {
       let chips = 0;
