@@ -5652,6 +5652,10 @@ function main(): void {
     };
     if (prefs.reducedMotion || !letters.length) return go();
     const pegWorld = pegs.map((peg) => frame.toWorld(peg.x, peg.y));
+    const direct =
+      titlePlace === 'mint' ||
+      (titlePlace === 'plonk' && saved?.phase === 'aiming' && saved.dropIndex > 0);
+    const visit = generation;
     scatterTitle(
       letters,
       pegs.length,
@@ -5663,11 +5667,14 @@ function main(): void {
       (i) => {
         if (prefs.flashes) view.flashPeg(pegs[i]!.id, 1.3, GOLD);
       },
+      () => {
+        if (direct) return;
+        leavingTitle = false;
+        app.classList.remove('is-scattered');
+        if (mode === 'menu' && visit === generation) go();
+      },
     );
     sound.cue('release');
-    const direct =
-      titlePlace === 'mint' ||
-      (titlePlace === 'plonk' && saved?.phase === 'aiming' && saved.dropIndex > 0);
     if (direct) {
       // Straight to the aim: the same board slides into place under the falling dots.
       stage.glide();
@@ -5676,15 +5683,9 @@ function main(): void {
       go();
       return;
     }
-    // A page covers the board next. Let the dots reach it first.
-    const visit = generation;
+    // A page covers the board next, so it waits for the last dot to land.
     leavingTitle = true;
     app.classList.add('is-scattered');
-    window.setTimeout(() => {
-      leavingTitle = false;
-      app.classList.remove('is-scattered');
-      if (mode === 'menu' && visit === generation) go();
-    }, 800);
   }
 
   /** The Euclid book. `ask` opens on the cover question instead of the lesson. */

@@ -5,7 +5,7 @@
 The drop had better light than the pages around it. Those moments now throw something, and land harder:
 
 - **Title.** The word bursts outward as small PLONKS, blue on one side and red on the other, which tumble,
-  hang and fall onto the pegs. The page after it opens at 800 ms, once they land (was 620).
+  hang and fall onto the pegs. The page after it opens when the last one lands, about 870 ms (was 620).
 - **Packs.** The foil sheds as it tears, light and flakes leave the opening, and cards turn over as they are
   dealt. Each card's light follows its rarity; commons get none, so the rest mean something.
 - **Stamps and scores.** The clear, boss and combination plates, rank stamps, minted PLONKS, goal tile, score

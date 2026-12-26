@@ -3,9 +3,9 @@ import { drawToken, PLONK_INKS, rays, ripple, shower } from './sparkle.ts';
 
 /** Sampled dots of lettering. Enough to read as the word, few enough for a phone. */
 const MOTES = 320;
-const FLIGHT_MS = 840;
-const STAGGER_MS = 170;
-export const SCATTER_MS = FLIGHT_MS + STAGGER_MS;
+const FLIGHT_MS = 720;
+const STAGGER_MS = 130;
+const SCATTER_MS = FLIGHT_MS + STAGGER_MS;
 
 interface Mote {
   readonly x: number;
@@ -108,16 +108,22 @@ function sample(letters: readonly HTMLElement[], targets: number): Mote[] {
 
 /**
  * The wordmark breaks into dots and each one falls onto a peg. `place` gives a peg's current
- * position, so the dots still meet the board while the camera is moving. Returns a cancel.
+ * position, so the dots still meet the board while the camera is moving. `onDone` runs once, after
+ * the last dot lands: a slow frame stretches the flight, so a timer would not know. Returns a cancel.
  */
 export function scatterTitle(
   letters: readonly HTMLElement[],
   targets: number,
   place: (index: number, out: { x: number; y: number }) => void,
   onLand: (index: number) => void,
+  onDone: () => void = () => {},
 ): () => void {
   const motes = sample(letters, targets);
-  if (!motes.length) return () => {};
+  if (!motes.length) {
+    // Still after the caller has finished setting up, as with a real flight.
+    queueMicrotask(onDone);
+    return () => {};
+  }
   const canvas = el('canvas', 'title-scatter');
   canvas.setAttribute('aria-hidden', 'true');
   const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -180,7 +186,10 @@ export function scatterTitle(
       );
     }
     if (ms < SCATTER_MS + 20) handle = requestAnimationFrame(draw);
-    else canvas.remove();
+    else {
+      canvas.remove();
+      onDone();
+    }
   }
   // The word is on screen now, so its dots must be too.
   draw(performance.now());
