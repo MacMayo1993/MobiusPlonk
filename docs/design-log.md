@@ -1,5 +1,24 @@
 # Design log
 
+## 2026-12-26 · A plumb drop line, and the last animations redrawn (presentation only)
+
+**The drop line hangs straight.** The sweep covers the board and the red ends over its side tunnels. That is
+wider than a phone, so the meter was squeezed to fit and the line leaned up to 36 px to reach the real launch
+point. The meter now runs at the board's own scale, edge to edge on a phone, with the chip directly above the
+launch. Stops, zones and timing are unchanged. The part of a red end that is off the screen is trimmed to a cap
+of at least 8 px, where the chip waits, and the whole track lights red. A zoomed board still squeezes the sweep,
+since its rails are off the screen, so its line still leans.
+
+The seven animations left over from the last pass:
+
+- **Turning between places:** the cabinet opens out of a line of light in the next place's inks.
+- **Sky turn:** light runs up the ribbon with the fold.
+- **Meter:** a launch throws sparks from its stop, the notch wakes under the chip, and bolts run down the line.
+- **Combination paths:** two strands wind round each other between the pegs.
+- **PLONK evolution:** the casing throws off twelve slivers as it locks.
+- **Round figure:** a bright point of ink leads the line, which closes with a ring. The triangle turns into place.
+- **Tutorial:** the pen lifts and glints as it writes, and the live lamp sends out a ring.
+
 ## 2026-12-26 · Menus, packs, stamps and scores get real matter (presentation only)
 
 The drop had better light than the pages around it. Those moments now throw something, and land harder:

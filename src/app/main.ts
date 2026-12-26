@@ -198,6 +198,7 @@ import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu, TITLE_PLACES, type TitlePlace } from '../ui/menu.ts';
 import { mountTitleSwipe } from '../ui/titleSwipe.ts';
 import { createTitleTurn } from '../ui/titleTurn.ts';
+import { GOLD_INKS, PLONK_INKS, rays, shower } from '../ui/sparkle.ts';
 import { scatterTitle } from '../ui/titleScatter.ts';
 import { playTally, type TallyShow } from '../ui/tallyShow.ts';
 import { tallySteps, tallyWeight, type TallyStep } from '../ui/tallySteps.ts';
@@ -4937,6 +4938,11 @@ function main(): void {
     menu.setTurn(0);
   }
 
+  const PLACE_INKS: Record<TitlePlace, readonly string[]> = {
+    plonk: PLONK_INKS,
+    mint: GOLD_INKS,
+    shoppe: ['#b98af0', '#fff6e2', '#74d394'],
+  };
   /** Show the next place round the loop. Called while the board is edge on. */
   function swapTitle(step: 1 | -1): void {
     const at = TITLE_PLACES.indexOf(titlePlace) + step;
@@ -4947,6 +4953,21 @@ function main(): void {
     demoWait = 0.5;
     dealTitle();
     stage.revealSky();
+    // Edge on, the cabinet is a line of light, and the new place opens out of it.
+    const { innerWidth: wide, innerHeight: high } = window;
+    const seam = { x: wide / 2, y: high * 0.46, tall: high * 0.3, colours: PLACE_INKS[titlePlace] };
+    rays(seam.x, seam.y, PLACE_INKS[titlePlace][0]!, wide * 0.75, 0.7, true);
+    for (const side of [0, Math.PI])
+      shower({
+        ...seam,
+        count: 26,
+        angle: side,
+        spread: 0.35,
+        speed: 760,
+        life: 0.55,
+        gravity: 60,
+      });
+    shower({ ...seam, count: 22, shape: 'disc', speed: 420, life: 1 });
     showTitle();
     render();
     haptics.action('latch', false);

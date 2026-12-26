@@ -5,6 +5,9 @@ import { lightTier } from './plonkLight.ts';
 
 export const EVOLUTION_SECONDS = 0.72;
 
+/** Three hoops of twelve, and twelve slivers of light. */
+const PIECES = 48;
+
 /** Store the latest promotion at each score row. An actual loss retracts
  * the crown immediately. A seek never relies on a previous frame. */
 export function promotions(rows: readonly { points: number }[]) {
@@ -35,7 +38,7 @@ export function createEvolution(prefs: Prefs) {
       metalness: 0.58,
       roughness: 0.28,
     }),
-    36 * 3,
+    PIECES * 3,
   );
   const body = new THREE.Object3D(),
     ink = new THREE.Color();
@@ -57,7 +60,7 @@ export function createEvolution(prefs: Prefs) {
       age >= EVOLUTION_SECONDS ||
       prefs.reducedMotion ||
       !prefs.flashes ||
-      mesh.count > mesh.instanceMatrix.count - 36
+      mesh.count > mesh.instanceMatrix.count - PIECES
     )
       return;
     const t = age / EVOLUTION_SECONDS;
@@ -90,6 +93,23 @@ export function createEvolution(prefs: Prefs) {
           ink.setHex(ring || i % 3 === 0 ? pearl : metal).multiplyScalar(ring ? 1.8 : 1.15),
         );
       }
+    }
+    // The casing locks shut a third of the way in, and light is thrown off it.
+    const burst = THREE.MathUtils.clamp((t - 0.22) / 0.62, 0, 1);
+    if (burst === 0 || burst === 1) return;
+    const out = 1 - (1 - burst) ** 3;
+    for (let i = 0; i < 12; i++) {
+      const a = (tau * (i + 0.5)) / 12 + tier * 0.4;
+      const long = i % 2 ? 1 : 0.62;
+      const reach = r * (1.15 + out * (1.1 + 0.09 * tier) * long);
+      body.position.set(Math.cos(a) * reach, Math.sin(a) * reach, 0).add(at);
+      // The leaf is a curved bar along its own Y. Turned to point outward it is a sliver.
+      body.rotation.set(0, 0, a - Math.PI / 2);
+      const thin = r * 0.24 * (1 - burst);
+      body.scale.set(thin, r * 2 * long * (1 - burst) + 0.0001, thin);
+      body.updateMatrix();
+      mesh.setMatrixAt(mesh.count, body.matrix);
+      mesh.setColorAt(mesh.count++, ink.setHex(pearl).multiplyScalar(2.2));
     }
   }
   return {

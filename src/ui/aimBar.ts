@@ -8,6 +8,10 @@ import {
   type MeterZoneKind,
 } from '../core/index.ts';
 import { button, el } from './dom.ts';
+import { GOLD_INKS, PLONK_INKS, ripple, shower } from './sparkle.ts';
+
+/** Pixels kept between the drop meter and the sides of the screen. */
+const SCREEN_GAP = 4;
 
 export type DropAction = 'drop' | 'skip' | 'wait';
 
@@ -71,13 +75,28 @@ function put(node: ElementCSSInlineStyle, prop: string, value: string): void {
   if (node.style.getPropertyValue(prop) !== value) node.style.setProperty(prop, value);
 }
 
-/** The marker uses the same thousandths as the crit/void zones, even when the
- * perspective projection is asymmetric. The light joins it to the actual lane. */
+/** How far past the meter's end a rail may sit before the sweep is squeezed to fit instead. */
+const SPILL = 12;
+/** The chip's nearest approach to a clipped end, so its face stays on the screen. */
+const CAP = 8;
+
+/**
+ * The meter runs at the board's own scale, so the chip is straight above the point it launches
+ * from and the guide hangs plumb. The red ends sit over the side tunnels, which are partly off a
+ * phone's screen: there the chip waits at the end of the track. Only a zoomed board, whose rails
+ * are off the screen, squeezes the sweep to fit and slants the guide to the real lane.
+ */
 export function guideLayout(guide: AimGuide, origin: number, midY: number, width: number) {
   const { left, right, at, x, y, binX, binY } = guide;
-  const zoneWidth = Math.min(right - left, width);
-  const zoneLeft = Math.max(0, Math.min(left - origin, width - zoneWidth));
-  const markerX = zoneLeft + (at / AIM.span) * zoneWidth;
+  const tunnel = ((right - left) * AIM.nonOrientableWidth) / AIM.span;
+  const plumb = left + tunnel > origin - SPILL && right - tunnel < origin + width + SPILL;
+  const zoneWidth = plumb ? right - left : Math.min(right - left, width);
+  const zoneLeft = plumb ? left - origin : Math.max(0, Math.min(left - origin, width - zoneWidth));
+  const trimLeft = Math.max(0, -zoneLeft);
+  const trimRight = Math.max(0, zoneLeft + zoneWidth - width);
+  const markerX = plumb
+    ? Math.min(trimRight ? width - CAP : Infinity, Math.max(trimLeft ? CAP : -Infinity, x - origin))
+    : zoneLeft + (at / AIM.span) * zoneWidth;
   const startX = origin + markerX;
   const length = Math.max(0, binY - midY);
   // Panning a zoomed board can put the launch point behind the HUD. Join the
@@ -88,11 +107,13 @@ export function guideLayout(guide: AimGuide, origin: number, midY: number, width
   return {
     zoneLeft,
     zoneWidth,
+    trimLeft,
+    trimRight,
     markerX,
     lead,
     length,
-    offset: joinX - startX,
-    end: binX - startX,
+    offset: plumb ? 0 : joinX - startX,
+    end: plumb ? 0 : binX - startX,
     // A clipped join is still part of the guide, but it isn't a launch point.
     topVisible: y - midY >= 22 && y < binY,
     bottomVisible: guide.bottomLaunch !== false && length > lead,
@@ -210,8 +231,13 @@ export function mountAimBar(
 
   // Remember the last painted span. The stop can be a board press captured a frame
   // earlier, so launch effects use the accepted stop, not the next animation frame.
-  let zoneLeft = 0;
-  let zoneWidth = 0;
+  let trackWidth = 0;
+  let markerX = 0;
+  let layout: ReturnType<typeof guideLayout> | null = null;
+  const stopX = (at: number): number =>
+    layout
+      ? Math.min(trackWidth, Math.max(0, layout.zoneLeft + (at / AIM.span) * layout.zoneWidth))
+      : 0;
   let previousAt = 0;
   let returning = false;
   // An invisible pad inside the button: taps a little above or below the thin track still drop.
@@ -314,8 +340,19 @@ export function mountAimBar(
             } else {
               node.append(el('i', 'meter-danger'));
             }
-            node.style.left = `${(z.from / AIM.span) * 100}%`;
-            node.style.width = `${((z.to - z.from) / AIM.span) * 100}%`;
+            const share = `${((z.to - z.from) / AIM.span) * 100}%`;
+            // A red end off the screen keeps a cap on it, so the danger always shows.
+            const cap = (trim: string) => `max(${CAP}px, calc(${share} - var(${trim}, 0px)))`;
+            if (z.kind === 'void' && z.from === 0) {
+              node.style.left = 'var(--trim-left, 0px)';
+              node.style.width = cap('--trim-left');
+            } else if (z.kind === 'void' && z.to === AIM.span) {
+              node.style.right = 'var(--trim-right, 0px)';
+              node.style.width = cap('--trim-right');
+            } else {
+              node.style.left = `${(z.from / AIM.span) * 100}%`;
+              node.style.width = share;
+            }
             return node;
           }),
         );
@@ -338,11 +375,23 @@ export function mountAimBar(
     },
     recoil(stop) {
       if (document.documentElement.dataset.motion === 'reduced') return;
-      const along = (stop.at / AIM.span) * zoneWidth;
-      impact.style.left = zoneLeft + along + 'px';
+      const along = stopX(stop.at);
+      impact.style.left = along + 'px';
       // The two crit chips reach their respective ends together.
       impact.style.setProperty('--to-left', along + 'px');
-      impact.style.setProperty('--to-right', zoneWidth - along + 'px');
+      impact.style.setProperty('--to-right', trackWidth - along + 'px');
+      const box = meter.getBoundingClientRect();
+      const from = { x: box.left + meter.clientLeft + along, y: box.top + box.height / 2 };
+      const crit = stop.zone === 'crit';
+      const inks = crit ? [...PLONK_INKS, ...GOLD_INKS] : ['#fff6d7', '#79e5ff', '#ffd873'];
+      if (crit) ripple(from.x, from.y, '#ffd873', 74, 0.45);
+      shower({
+        ...from,
+        count: crit ? 30 : 12,
+        colours: inks,
+        speed: crit ? 460 : 280,
+        life: 0.45,
+      });
       meter.dataset.fired = stop.zone ?? (model?.redLaunch ? 'up' : 'drop');
     },
     positionGuide(guide) {
@@ -351,8 +400,12 @@ export function mountAimBar(
       // pixels and written only when they change: a new `--launch-*` value restyles the
       // meter's whole subtree and turns the rect read below into a forced layout.
       const parentRect = element.getBoundingClientRect();
-      put(meter, '--launch-width', Math.round(Math.max(120, guide.right - guide.left)) + 'px');
-      put(meter, '--launch-left', Math.round(guide.left - parentRect.left) + 'px');
+      // On a phone the board is as wide as the screen, so the track runs from edge to edge too.
+      const edge = document.documentElement.clientWidth - SCREEN_GAP;
+      const start = Math.max(SCREEN_GAP, guide.left);
+      const span = Math.max(120, Math.min(edge, guide.right) - start);
+      put(meter, '--launch-width', Math.round(span) + 'px');
+      put(meter, '--launch-left', Math.round(start - parentRect.left) + 'px');
       const rect = meter.getBoundingClientRect();
       const g = guideLayout(
         guide,
@@ -360,11 +413,14 @@ export function mountAimBar(
         rect.top + rect.height / 2,
         meter.clientWidth,
       );
-      zoneLeft = g.zoneLeft;
-      zoneWidth = g.zoneWidth;
-      put(zones, 'left', Math.round(zoneLeft) + 'px');
-      put(zones, 'width', Math.round(zoneWidth) + 'px');
-      const position = `translateX(${g.markerX}px)`;
+      trackWidth = meter.clientWidth;
+      markerX = g.markerX;
+      layout = g;
+      put(zones, 'left', Math.round(g.zoneLeft) + 'px');
+      put(zones, 'width', Math.round(g.zoneWidth) + 'px');
+      put(zones, '--trim-left', Math.round(g.trimLeft) + 'px');
+      put(zones, '--trim-right', Math.round(g.trimRight) + 'px');
+      const position = `translateX(${markerX}px)`;
       run.style.transform = position;
       light.style.transform = position;
       if (top.hidden === g.topVisible) top.hidden = !g.topVisible;

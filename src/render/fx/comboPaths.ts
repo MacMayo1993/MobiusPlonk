@@ -79,14 +79,23 @@ export function createComboPaths(
           float d = length(p);
           float beat = 0.5 + 0.5 * sin(clock * 4.0) * (1.0 - still);
           float line = 1.0 - smoothstep(0.05, 0.1, abs(d - 0.8));
+          // A fainter ring opens from the socket on every beat.
+          float open01 = fract(clock * 0.65);
+          float wave = (1.0 - smoothstep(0.03, 0.12, abs(d - mix(0.35, 0.95, open01)))) *
+            (1.0 - open01) * (1.0 - still);
           // Four gaps set a combination ring apart from the plain socket rings without hue.
           float gap = smoothstep(0.12, 0.2, min(abs(p.x), abs(p.y)));
           float halo = (1.0 - smoothstep(0.55, 1.0, d)) * smoothstep(0.3, 0.6, d);
-          alpha = max(line * gap * mix(1.0, 0.7, open), halo * (0.25 + 0.25 * beat) * (1.0 - open));
+          alpha = max(line * gap * mix(1.0, 0.7, open), max(halo * (0.25 + 0.25 * beat), wave * 0.7) * (1.0 - open));
         } else {
           float edge = abs(at.y - 0.5) * 2.0;
           float along = at.x * path.z;
-          float core = 1.0 - smoothstep(0.16, 0.4, edge);
+          // Two strands wind round each other between the pegs, meeting at both ends.
+          float reach = sin(at.x * 3.14159265);
+          float wind = sin(along * 7.5 - clock * 3.2 * (1.0 - still)) * 0.3 * reach;
+          float side = (at.y - 0.5) * 2.0;
+          float strand = min(abs(side - wind), abs(side + wind));
+          float core = 1.0 - smoothstep(0.09, 0.26, strand);
           float halo = (1.0 - smoothstep(0.0, 1.0, edge)) * 0.45;
           float flow = fract(along * 1.6 - clock * 0.9);
           float pulse = smoothstep(0.35, 0.95, flow) * (1.0 - smoothstep(0.95, 1.0, flow));
@@ -97,7 +106,8 @@ export function createComboPaths(
           if (joined > 0.5) {
             float head = max(still * 2.0, (clock - path.y) / ${PATH_RUN.toFixed(2)});
             float front = head - at.x;
-            float tip = exp(-abs(front) * 9.0) * (1.0 - smoothstep(1.0, 1.5, head));
+            float tip = (exp(-abs(front) * 9.0) + 0.8 * exp(-abs(front) * 30.0)) *
+              (1.0 - smoothstep(1.0, 1.5, head));
             alpha = step(0.0, front) * max(core, halo) + tip * (1.0 - smoothstep(0.0, 1.0, edge));
             hot = max(tip, hot * step(0.0, front));
           }
@@ -133,7 +143,7 @@ export function createComboPaths(
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const length = Math.hypot(dx, dy);
-    const height = capRadius * (style === STYLE.join ? 1.5 : 0.62);
+    const height = capRadius * (style === STYLE.join ? 1.7 : 1);
     matrix.makeRotationZ(Math.atan2(dy, dx)).scale(scale.set(length, height, 1));
     matrix.setPosition((a.x + b.x) / 2, (a.y + b.y) / 2, 0.09);
     put(hex, style, start, length, height);

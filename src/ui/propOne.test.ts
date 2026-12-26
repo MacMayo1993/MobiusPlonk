@@ -5,7 +5,10 @@ const count = (svg: string, needle: string) => svg.split(needle).length - 1;
 
 describe('Prop. I figure across a level', () => {
   it('adds one construction per round and draws only the new one', () => {
-    const [one, two, three] = [1, 2, 3].map(propOneFigure);
+    const figures = [1, 2, 3].map(propOneFigure);
+    for (const svg of figures) expect(count(svg, 'prop-one-tip')).toBe(1);
+    // The pen's bright tip retraces the new line, so leave it out of the construction.
+    const [one, two, three] = figures.map((svg) => svg.replace(/<[^>]*prop-one-tip[^>]*>/g, ''));
     expect(count(one!, 'r="60"')).toBe(1);
     expect(count(two!, 'r="60"')).toBe(2);
     expect(count(three!, 'r="60"')).toBe(2);

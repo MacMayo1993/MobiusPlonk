@@ -4,14 +4,16 @@ import { critLabel, guideLayout } from './aimBar.ts';
 
 describe('drop guide', () => {
   it.each([
-    [390, 2, 388, 15, 360],
-    [320, 2, 318, 15, 290],
-    [390, 2, 388, 78, 297],
-    [844, 323, 521, 20, 804],
-    [412, -176, 570, 15, 382],
+    [390, 2, 388, 5, 380, false],
+    [320, 2, 318, 5, 310, false],
+    // A phone whose board runs past both sides of the screen.
+    [412, -21, 433, 5, 402, false],
+    [844, 323, 521, 20, 804, false],
+    // Zoomed in: the rails are off the screen, so the sweep is squeezed to fit.
+    [412, -176, 570, 15, 382, true],
   ])(
-    'keeps the sweep and every zone on the same scale at %i px, rails %i–%i',
-    (_, left, right, origin, width) => {
+    'hangs the guide plumb below the chip, or squeezes a zoomed sweep, at %i px, rails %i–%i',
+    (_, left, right, origin, width, squeezed) => {
       for (const at of [0, 74, 75, 500, 634, 704, 925, 1000]) {
         const x = left + ((right - left) * at) / 1000 + (at > 0 && at < 1000 ? 0.7 : 0);
         const g = guideLayout(
@@ -20,11 +22,18 @@ describe('drop guide', () => {
           70,
           width,
         );
-        expect(g.zoneLeft).toBeGreaterThanOrEqual(0);
-        expect(g.zoneLeft + g.zoneWidth).toBeLessThanOrEqual(width);
-        expect(g.markerX).toBeCloseTo(g.zoneLeft + (g.zoneWidth * at) / 1000);
-        expect(origin + g.markerX + g.offset).toBeCloseTo(x);
-        expect(origin + g.markerX + g.end).toBeCloseTo(x + 3);
+        expect(g.zoneLeft + g.trimLeft).toBeGreaterThanOrEqual(0);
+        expect(g.zoneLeft + g.zoneWidth - g.trimRight).toBeLessThanOrEqual(width);
+        expect(g.markerX).toBeGreaterThanOrEqual(0);
+        expect(g.markerX).toBeLessThanOrEqual(width + 1);
+        if (squeezed) {
+          expect(g.markerX).toBeCloseTo(g.zoneLeft + (g.zoneWidth * at) / 1000);
+          expect(origin + g.markerX + g.offset).toBeCloseTo(x);
+          expect(origin + g.markerX + g.end).toBeCloseTo(x + 3);
+        } else {
+          expect([g.offset, g.end]).toEqual([0, 0]);
+          if (at > 75 && at < 925) expect(origin + g.markerX).toBeCloseTo(x);
+        }
         expect(g.lead).toBe(140);
         expect(g.length).toBe(570);
         expect(g.topVisible && g.bottomVisible).toBe(true);
