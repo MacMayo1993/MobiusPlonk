@@ -2,6 +2,9 @@
 // boards get, and what each part and stamp is worth.
 //
 //   node tools/runbot.ts [--runs 100] [--strategy greedy|random|both] [--seed 1]
+//   --steer casual|practiced|rails|perfect plays real drops with a hand on the board (tools/steeringHand.ts).
+//   --goals 'a,b,…' tries other base quotas for levels 1 to 10 without editing the content.
+//   --json prints one line of counts, for adding up batches run side by side.
 //   node tools/runbot.ts --flip-trials 32 --strategy random --seed 1 --runs 64
 //   --trial-offset starts an independent batch of bot decisions for a repeat measurement.
 //
@@ -43,6 +46,8 @@ import {
 } from '../src/core/index.ts';
 import { dropReceipt, lineText } from '../src/app/receipt.ts';
 
+import { HANDS, steeredLaunch, type HandName } from './steeringHand.ts';
+
 type Strategy = 'greedy' | 'random';
 
 const arg = (name: string): string | undefined => {
@@ -53,6 +58,17 @@ const runs = Number(arg('runs') ?? 100);
 const firstSeed = Number(arg('seed') ?? 1);
 const which = arg('strategy') ?? 'both';
 const strategies: Strategy[] = which === 'both' ? ['greedy', 'random'] : [which as Strategy];
+
+const steer = arg('steer') as HandName | undefined;
+if (steer !== undefined && !(steer in HANDS))
+  throw new Error('Use --steer casual, practiced, rails or perfect.');
+const goals = arg('goals')?.split(',').map(Number);
+if (goals) {
+  if (goals.length !== ROUNDS.length || goals.some((g) => !Number.isSafeInteger(g) || g < 1))
+    throw new Error('Use ten whole goals.');
+  // This process only: the content file stays as it is.
+  goals.forEach((quota, i) => ((ROUNDS[i] as { quota: number }).quota = quota));
+}
 
 const cabinet = STARTER_CABINET;
 const pegs = buildPegs(cabinet);
@@ -355,6 +371,8 @@ function playRun(
   onDrop?: (drop: DropResult) => void,
 ): void {
   let state = startContract(seed, cabinet);
+  // The hand has its own stream, so the bot shops and aims alike with or without it.
+  const hand = createRng(deriveSeed(seed, 'bot-hand'));
   const tracker: Tracker = { contacts: new Map(), stops: [] };
   let rankedRound = -1;
   for (let guard = 0; guard < 400; guard++) {
@@ -372,7 +390,12 @@ function playRun(
       }
       const at = chooseStop(state, tracker.stops, rng);
       const before = state;
-      const result = step(state, { type: 'launch', at });
+      // Dark launches are left to fall: a lean toward a big catcher would only cost more.
+      const zone = zoneAt(meterFor(state), at);
+      const result =
+        steer && zone !== 'red' && zone !== 'void'
+          ? steeredLaunch(state, cabinet, at, HANDS[steer], () => hand.next())
+          : step(state, { type: 'launch', at });
       if (result.rejected || !result.drop) break;
       if (onDrop) onDrop(result.drop);
       else record(report, result.drop, before);
@@ -420,6 +443,12 @@ const pad = (s: string | number, n: number): string => String(s).padStart(n);
 
 function print(report: Report): void {
   const r = report.runs;
+  if (process.argv.includes('--json')) {
+    const { strategy, runs: n, won, reached, cleared, dropPayouts } = report;
+    const medians = dropPayouts.map((d) => median(d ?? []));
+    console.log(JSON.stringify({ strategy, steer, runs: n, won, reached, cleared, medians }));
+    return;
+  }
   console.log(`\n=== ${report.strategy}: ${r} runs ===`);
   console.log(
     `won ${report.won} (${pct(report.won, r)}), median rounds cleared ${median(report.clearedRounds)}`,
