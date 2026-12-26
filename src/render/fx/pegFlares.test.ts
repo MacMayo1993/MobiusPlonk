@@ -77,3 +77,17 @@ it('shares two layers across a full board and clears both even in reduced motion
   expect(rim.getW(71)).toBe(1);
   expect(crown!.material).toMatchObject({ uniforms: { ripples: { value: 1 } } });
 });
+
+it('throws the splash from the struck side only, and evenly for light from elsewhere', () => {
+  const flares = createPegFlares([new Vector3()], 0.1, 0.4);
+  const halo = flares.root.children[0] as InstancedMesh;
+  const rim = halo.geometry.getAttribute('flareRim');
+  flares.flare(0, 0xffffff, 1, { x: 3, y: 4 });
+  expect([rim.getX(0), rim.getY(0)]).toEqual([expect.closeTo(0.6), expect.closeTo(-0.8)]);
+  // A pulse during the strike leaves its direction; one after it has none.
+  flares.flare(0, 0xffffff, 1.4);
+  expect(rim.getX(0)).toBeCloseTo(0.6);
+  flares.update(2, true);
+  flares.flare(0, 0xffffff, 1);
+  expect([rim.getX(0), rim.getY(0)]).toEqual([0, 0]);
+});

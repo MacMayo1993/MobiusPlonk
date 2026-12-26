@@ -184,6 +184,8 @@ export function createDirector(options: DirectorOptions): Director {
   };
   const xAxis = new THREE.Vector3(1, 0, 0);
   const zAxis = new THREE.Vector3(0, 0, 1);
+  const up = new THREE.Vector3(0, 1, 0);
+  const down = new THREE.Vector3(0, -1, 0);
   const scratch = new THREE.Vector3();
 
   const sparks = (at: THREE.Vector3, colour: number, count: number, speed: number): void => {
@@ -458,6 +460,19 @@ export function createDirector(options: DirectorOptions): Director {
           overTunnel ? 22 : 16,
           1.1,
         );
+        // The kick: a jet of light out behind the PLONK as it leaves the slot.
+        if (!calm && prefs.flashes && !prefs.reducedMotion)
+          particles.burst({
+            at,
+            colour: event.dive ? METER_COLORS.red : FACE_GLOW[event.face],
+            count: 14,
+            speed: 2.6,
+            life: 0.5,
+            size: 0.09,
+            direction: event.face === 1 && cabinet.topBins ? down : up,
+            bias: 0.72,
+            brightness: 1,
+          });
         break;
       }
       case 'fling': {
