@@ -90,7 +90,7 @@ function action(kind: Mechanism): LedgerEvent {
   return { ...hit, part: kind };
 }
 
-it('reconstructs all eight moving assemblies at the same phase on a backwards seek', () => {
+it('reconstructs all moving assemblies at the same phase on a backwards seek', () => {
   const { impact, pose, lamp } = cabinet();
   const poses = new Set<string>();
   for (const kind of Object.keys(MECHANISM_INK) as Mechanism[]) {
@@ -110,7 +110,7 @@ it('reconstructs all eight moving assemblies at the same phase on a backwards se
     impact.update(0);
     expect(pose()).toEqual(live);
   }
-  expect(poses.size).toBe(8);
+  expect(poses.size).toBe(Object.keys(MECHANISM_INK).length);
 });
 
 it('waits for real flips, distant detonations and repairs and never animates a charge', () => {

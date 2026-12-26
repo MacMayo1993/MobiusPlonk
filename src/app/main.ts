@@ -270,6 +270,7 @@ import '../ui/cardAlbum.css';
 import '../ui/landscape.css';
 import '../ui/showtime.css';
 import '../ui/motion.css';
+import '../ui/metalwork.css';
 import { fitShopPage } from '../ui/shopLayout.ts';
 import { relicShopFace, mountWorkshop } from '../ui/workshop.ts';
 import { savantProfile } from '../ui/savantProfile.ts';
@@ -2253,13 +2254,13 @@ function main(): void {
     accounts.clear();
   }
   /** Let the board go: the gold drains, the light and the camera come back. */
-  function endFinale(): void {
+  function endFinale(missed = false): void {
     finaleArmed = finaleNear = false;
     finaleGap = Infinity;
     finaleDirty = true;
     finaleAt = null;
     finaleClock.reset();
-    winGlow.release(false);
+    winGlow.release(false, missed);
     finaleDim.hide();
     if (!showcase) stage.setFocus(null);
   }
@@ -2444,22 +2445,31 @@ function main(): void {
       stage.setMood(0.28);
       stage.rig.shake(0.45);
       const gap = Math.min(0.26, 1.5 / Math.max(1, order.length));
-      order.forEach((pegId, i) =>
+      order.forEach((pegId, i) => {
+        const hazard = run.hazards.find((h) => h.pegId === pegId)!.hazard;
+        const impactAt = 0.8 + i * gap;
+        const warnTime = Math.min(0.4, 3 * gap);
         cues.push({
-          at: 0.8 + i * gap,
+          at: impactAt - warnTime,
+          run() {
+            director.warn(pegId, HAZARD_COLORS[hazard], warnTime);
+          },
+        });
+        cues.push({
+          at: impactAt,
           run() {
             landed.add(pegId);
             render();
-            const hazard = run.hazards.find((h) => h.pegId === pegId)!.hazard;
             view.flashPeg(pegId, 2.2, HAZARD_COLORS[hazard]);
             stage.rig.shake(0.3);
             sound.cue('punch');
           },
-        }),
-      );
+        });
+      });
       length = 1.5 + order.length * gap;
     }
     show.play(cues, length, () => {
+      director.stopWarnings();
       hazardReveal = null;
       boardStamp.hide();
       stage.setMood(1);
@@ -2735,7 +2745,7 @@ function main(): void {
           view.releaseBins();
           sound.music.stop();
           const suspense = finaleShown && goalAhead !== null;
-          endFinale();
+          endFinale(suspense && !skipping && result?.outcome === 'lost');
           restSky();
           // Cut short by leaving the screen: the drop is already committed, just stop playing.
           playing = 'none';
@@ -4281,7 +4291,7 @@ function main(): void {
       announcer.toast(`Merge costs ${brassText(fee)} brass`);
       return;
     }
-    if (mintCommand({ type: 'merge', from, to, expectedTier }, 'place')) mintView.flashSlot(to);
+    mintView.merge(from, to, () => mintCommand({ type: 'merge', from, to, expectedTier }, 'place'));
   }
 
   function selectMintChute(chute: number): void {
@@ -4632,6 +4642,8 @@ function main(): void {
         clearSparkle();
         if (mode !== 'game' || shown !== opening) return;
         render();
+        // The workshop may have previewed the next finish behind an opaque page.
+        if (opening.stage === 1) view.revealFinish();
         const boss = roundInfo(opening.round, opening.seed).boss;
         if (boss && opening.stage === 1) {
           bossEntrance(opening, intro.title, intro.detail, () => {
@@ -5115,6 +5127,7 @@ function main(): void {
       className: 'modal-small peg-popup',
       onClose: () => {
         view.setInspect(null);
+        if (forged && part) revealUpgrades([id]);
         if (home) updateUpgradeFunds = undefined;
       },
     });
@@ -5231,6 +5244,22 @@ function main(): void {
     if (!run?.daily) body.append(actions);
   }
 
+  // Reveal each purchased rank once, after the modal uncovers the sockets.
+  function revealUpgrades(upgraded: Iterable<number>) {
+    if (prefs.reducedMotion) return;
+    const parts = mode === 'mint' ? mint.state().placements : shown?.placements;
+    if (!parts) return;
+    const sockets = new Set<number>();
+    for (const id of upgraded) {
+      const part = parts.find((p) => p.pegId === id)?.part;
+      if (part) for (const socket of socketsFor(cabinet, part, id) ?? [id]) sockets.add(socket);
+    }
+    for (const id of sockets) {
+      view.installPeg(id, true);
+      if (prefs.flashes) view.flashPeg(id, 1.12, GOLD);
+    }
+  }
+
   function openRunCardUpgrades(): void {
     const read = () => {
       const run = controller.run()!;
@@ -5240,10 +5269,18 @@ function main(): void {
         free: !!run.workshop?.prizes?.upgrade,
       };
     };
-    const body = runUpgradeList(read, (target) =>
-      command({ type: 'upgradeCard', ...target }, 'buy'),
-    );
-    modals.open({ title: 'Upgrade cards', className: 'leaf-dialog', body });
+    const upgraded = new Set<number>();
+    const body = runUpgradeList(read, (target) => {
+      const ok = command({ type: 'upgradeCard', ...target }, 'buy');
+      if (ok && target.pegId !== undefined) upgraded.add(target.pegId);
+      return ok;
+    });
+    modals.open({
+      title: 'Upgrade cards',
+      className: 'leaf-dialog',
+      body,
+      onClose: () => revealUpgrades(upgraded),
+    });
   }
 
   function openMintPegUpgrades(): void {
@@ -5267,16 +5304,20 @@ function main(): void {
       });
       return { choices, funds: shownBrass() };
     };
+    const upgraded = new Set<number>();
     const forge = mintPegUpgrades(read, ({ ability, pegId, rank }) => {
       const price = BRASS_COSTS[rank];
       if (pegId === undefined || price === undefined || shownBrass() < price) return false;
-      return mintCommand({ type: 'upgradeCard', ability, pegId, rank }, 'buy');
+      const ok = mintCommand({ type: 'upgradeCard', ability, pegId, rank }, 'buy');
+      if (ok) upgraded.add(pegId);
+      return ok;
     });
     updateUpgradeFunds = forge.updateFunds;
     modals.open({
       title: 'Upgrade Mint pegs',
       body: forge.body,
       onClose: () => {
+        revealUpgrades(upgraded);
         updateUpgradeFunds = undefined;
       },
     });

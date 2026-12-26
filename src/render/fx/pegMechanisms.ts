@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { alignPegLayers } from '../pegProjection.ts';
 
 export const MECHANISM_INK = {
+  tracingPeg: 0x74eeff,
+  monolith: 0xe8b674,
+  compoundPeg: 0x89fcb9,
   furnace: 0xff7226,
   supernovaPeg: 0xffd982,
   ouroboros: 0x45dfb0,
@@ -137,17 +140,101 @@ export function createPegMechanisms(radius: number) {
         }
         break;
       }
+      case 'tracingPeg': {
+        // A second comb takes an impression from the first and sweeps right.
+        for (let side = 0; side < 2; side++) {
+          const x = side === 0 ? -0.85 : -0.65 + 2.32 * open;
+          for (let i = 0; i < 5; i++) {
+            const y = (i - 2) * 0.57;
+            piece(
+              fragments,
+              side ? 0x85f6ff : ivory,
+              x + 0.15 * cos(turn + i),
+              y,
+              0.26 + side * 0.12,
+              0,
+              0.85 - 0.12 * Math.abs(i - 2),
+              0.21,
+              0.26,
+              turn,
+            );
+          }
+          piece(studs, side ? 0x4696c5 : gold, x - 0.51, 0, 0.18, 0, 0.12, 1.64, 0.83);
+        }
+        break;
+      }
+      case 'monolith': {
+        // A monument rises from three independently seated basalt pillars.
+        for (let i = -1; i <= 1; i++) {
+          const h = (i === 0 ? 2.35 : 1.4) * open;
+          const y = h * 0.5 - 0.62;
+          piece(studs, 0x28223e, i * 0.83, y, 0.25, 0, 0.46, 0.7 + h * 0.5, 1.8);
+          piece(studs, gold, i * 0.83, h + 0.04, 0.42, 0, 0.47, 0.095, 0.9);
+          piece(fragments, ivory, i * 0.83, h + 0.22, 0.46, Math.PI / 2, 0.33, 0.18, 0.18, turn);
+          piece(studs, bronze, i * 0.83, -1.13, 0.42, 0, 0.49, 0.12, 1);
+        }
+        break;
+      }
+      case 'compoundPeg': {
+        // The opposing screws press two stacks into one coin.
+        const seal = THREE.MathUtils.smoothstep(t, 0.26, 0.51);
+        for (const sign of [-1, 1]) {
+          for (let i = 0; i < 6; i++) {
+            const a = sign * (turn * 0.45 + (i * tau) / 6);
+            leaf(
+              a,
+              1.58 + 0.16 * sign,
+              sign < 0 ? 0x56dea1 : ivory,
+              0.57 * sign,
+              sign * 0.23,
+              sign * 0.12,
+              1.22,
+            );
+            piece(
+              fragments,
+              sign < 0 ? gold : ivory,
+              cos(a) * 2 * (1 - seal),
+              sin(a) * 2 * (1 - seal),
+              0.25,
+              a,
+              0.34 * (1 - seal),
+              0.17,
+              0.11,
+            );
+          }
+        }
+        piece(studs, 0x27905d, 0, 0, 0.49, 0, seal, seal, 1.1);
+        piece(studs, ivory, 0, 0, 0.66, 0, seal * 0.57, seal * 0.57, 0.7);
+        break;
+      }
       case 'supernovaPeg':
         for (let i = 0; i < 12; i++) {
           const a = (i * tau) / 12 + 0.18 * t;
-          const flare = THREE.MathUtils.smoothstep(t, 0.06, 0.36) * close;
-          const r = 1.31 + flare * (i % 2 ? 0.77 : 1.31);
+          const collapse = THREE.MathUtils.smoothstep(t, 0, 0.14);
+          const flare = THREE.MathUtils.smoothstep(t, 0.14, 0.35) * close;
+          const r = 1.6 - 1.01 * collapse + flare * (i % 2 ? 1.44 : 2.24);
           leaf(a, r, i % 2 ? ivory : gold, flare * 1.45, 0, 0.32 * open, 1.4);
           piece(fragments, ivory, cos(a) * r, sin(a) * r, 0.45 * open, a, 0.52 * open, 0.14, 0.18);
         }
         break;
       case 'ouroboros': {
         // The head overtakes the tapered tail, closing the last open arc.
+        // As the jaw closes, emerald teeth follow the tail into the centre.
+        for (let j = 0; j < 6; j++) {
+          const angle = turn - j * 0.52,
+            r = 0.94 * (1 - t) + 0.42;
+          piece(
+            fragments,
+            j % 2 ? gold : 0x6bffc6,
+            r * cos(angle),
+            r * sin(angle),
+            0.33,
+            angle,
+            0.14,
+            0.24 * open,
+            0.12,
+          );
+        }
         const gap = 0.21 * (1 - THREE.MathUtils.smoothstep(t, 0.12, 0.73));
         for (let i = 0; i < 12; i++) {
           const a = turn - (i * tau * (1 - gap)) / 12;
@@ -172,7 +259,20 @@ export function createPegMechanisms(radius: number) {
         for (let i = 0; i < 12; i++) {
           const a = (i * tau) / 12 + turn * 0.55,
             twist = a * 0.5 - turn;
-          leaf(a, 1.63, i % 2 ? 0x51c7eb : ivory, twist, 0, 0.31 * sin(2 * a - turn), 1.85);
+          const lift = 0.45 * sin(2 * a - turn);
+          leaf(a, 1.63, i % 2 ? 0x51c7eb : ivory, twist, 0, lift, 1.85);
+          const r = 1.63 + 0.42 * cos(twist);
+          piece(
+            fragments,
+            0xffc95a,
+            r * cos(a),
+            r * sin(a),
+            lift + 0.39 * sin(twist),
+            a,
+            0.14,
+            0.17,
+            0.16,
+          );
         }
         break;
       case 'blackHole':

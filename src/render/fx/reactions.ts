@@ -101,7 +101,8 @@ export function createReactions(prefs: Prefs, positionOf: (id: number) => THREE.
             light=mix(ink*1.6,pearl,lines);
           } else if(mode > 4.5) {
             float a=atan(p.y,p.x);
-            float radius=.14+.78*t;
+            float open=smoothstep(.15,.84,age);
+            float radius=.46-.39*smoothstep(0.,.15,age)+.85*open;
             float blast=stroke(r-radius,.034)+.4*stroke(r-radius,.109);
             float rays=pow(abs(cos(a*9.+.2*sin(a*7.))),10.)*stroke(r-.73*radius,.3);
             alpha=min(1.,max(blast+.56*stroke(r-radius*.73,.025),rays));

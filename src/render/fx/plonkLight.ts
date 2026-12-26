@@ -53,7 +53,7 @@ export function createPlonkLight(prefs: Prefs, halfWidth = 3, halfHeight = 4) {
         if (tier >= 6.) reach = 2.21;         // lens caustic, d < 2.20
         if (tier >= 7.) reach = 2.5;          // lens path and shards, d < 2.49
         if (tier >= 9.) reach = 2.6;          // half-twist strand, cut at d = 2.58
-        if (heat > 0.) reach = max(reach, 1.24);              // hot rim, d < 1.23
+        if (heat > 0.) reach = max(reach, heat >= .42 ? 1.68 : 1.24);              // hot rim, d < 1.23
         if (shine.w > 0.) reach = max(reach, 1.32 + .69*shine.w); // fusion arcs
         p = position.xy * reach;
         finish = shine;
@@ -181,6 +181,19 @@ export function createPlonkLight(prefs: Prefs, halfWidth = 3, halfHeight = 4) {
           float glint = max(0., dot(axis,face));
           colour = mix(colour, hot + pow(glint,8.) * 0.42, metal);
           alpha = max(alpha, metal);
+        }
+        // A slotted brass escapement records multiplication independently of points.
+        // Keep it inside the score satellites and outside the face.
+        if (ignition >= .42 && d>1.24 && d<1.68) {
+          float teeth=ignition>.83 ? 8. : 4.;
+          float phase=atan(p.y,p.x)+clock*(.65+.95*ignition);
+          float notch=smoothstep(-.12,.36,cos(teeth*phase));
+          float band=1.-smoothstep(.027,.075,abs(d-1.55));
+          float lip=1.-smoothstep(.01,.055,abs(d-1.31));
+          float brass=band*notch*.8 + lip*.66*smoothstep(.72,.99,ignition);
+          vec3 alloy=mix(vec3(1.8,.43,.035),vec3(2.,1.72,.89),ignition);
+          colour=mix(colour,alloy,brass);
+          alpha=max(alpha,brass);
         }
         if (finish.w>0. && d>1.) {
           // Opposing arcs wind inward with the surviving chip, meeting on its violet rim.

@@ -9,7 +9,7 @@ export interface WinGlow {
   readonly mesh: THREE.InstancedMesh;
   show(centres: readonly THREE.Vector3[]): void;
   /** `won` flares before it goes. */
-  release(won: boolean): void;
+  release(won: boolean, missed?: boolean): void;
   clear(): void;
   update(dt: number): void;
 }
@@ -27,6 +27,7 @@ export function createWinGlow(
     clock: { value: 0 },
     amount: { value: 0 },
     flare: { value: 0 },
+    fold: { value: 0 },
     ink: { value: new THREE.Color(0xffc94a) },
     size: { value: new THREE.Vector2(width, height) },
   };
@@ -37,15 +38,21 @@ export function createWinGlow(
     depthWrite: false,
     vertexShader: /* glsl */ `
       varying vec2 at;
+      uniform float fold;
       void main() {
         at = position.xy;
-        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        // The long sides fold together, then the last sliver pinches out.
+        vec3 v=position;
+        v.y*=1.-.94*smoothstep(0.,.64,fold);
+        v.x*=1.-smoothstep(.48,1.,fold);
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(v, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform float clock, amount, flare;
       uniform vec3 ink;
       uniform vec2 size;
       varying vec2 at;
+      uniform float fold;
       void main() {
         vec2 edge = (0.5 - abs(at)) * size;
         float d = min(edge.x, edge.y);
@@ -69,7 +76,8 @@ export function createWinGlow(
   const matrix = new THREE.Matrix4();
   const gold = new THREE.Color(0xffc94a);
   const pewter = new THREE.Color(0x7f8894);
-  let goal = 0;
+  let goal = 0,
+    lostAt = -1;
   return {
     mesh,
     show(centres) {
@@ -82,13 +90,16 @@ export function createWinGlow(
       mesh.instanceMatrix.needsUpdate = true;
       uniforms.ink.value.copy(gold);
       uniforms.flare.value = 0;
+      lostAt = -1;
+      uniforms.fold.value = 0;
       goal = 1;
       mesh.visible = mesh.count > 0;
     },
-    release(won) {
+    release(won, missed = false) {
       if (goal === 0) return;
       goal = 0;
       if (won) uniforms.flare.value = prefs.flashes && !prefs.reducedMotion ? 1 : 0.2;
+      else if (missed && !prefs.reducedMotion) lostAt = 0;
       else uniforms.ink.value.copy(pewter);
     },
     clear() {
@@ -98,6 +109,11 @@ export function createWinGlow(
     },
     update(dt) {
       if (!mesh.visible) return;
+      if (lostAt >= 0) {
+        lostAt += dt;
+        uniforms.fold.value = prefs.reducedMotion ? 0 : Math.min(1, lostAt / 0.56);
+        uniforms.ink.value.copy(gold).lerp(pewter, Math.min(1, lostAt / 0.38));
+      }
       if (!prefs.reducedMotion) uniforms.clock.value += dt;
       uniforms.flare.value = Math.max(0, uniforms.flare.value - dt * 1.6);
       const seconds = goal ? 0.22 : OUT_SECONDS;

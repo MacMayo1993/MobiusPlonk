@@ -7321,34 +7321,6 @@ body[data-phase='mint'] .bin-label {
   }
 }
 
-.slot.is-minted .slot-chip {
-  animation: slot-minted 0.62s cubic-bezier(0.3, 0.6, 0.4, 1);
-}
-
-@keyframes slot-minted {
-  0% {
-    opacity: 0;
-    transform: translateY(-34px) rotateY(540deg) scale(1.5);
-  }
-  34% {
-    opacity: 1;
-    filter: brightness(calc(1 + 1.2 * var(--pulse)));
-    transform: translateY(3px) rotateY(0) scale(1.18, 0.8);
-  }
-  56% {
-    filter: brightness(calc(1 + 0.3 * var(--pulse)));
-    transform: translateY(-5px) scale(0.95, 1.08);
-  }
-  78% {
-    transform: translateY(1px) scale(1.03, 0.97);
-  }
-  100% {
-    opacity: 1;
-    filter: brightness(1);
-    transform: none;
-  }
-}
-
 /* The chip under a finger while dragging. */
 .rack-ghost {
   position: fixed;
@@ -8068,7 +8040,6 @@ body[data-phase='mint'] .bin-label {
 :root[data-motion='reduced'] .bin-label.is-hit,
 :root[data-motion='reduced'] .popup .popup-word,
 :root[data-motion='reduced'] .slot.is-target,
-:root[data-motion='reduced'] .slot.is-minted .slot-chip,
 :root[data-motion='reduced'] .logo-letter,
 :root[data-motion='reduced'] .logo-o-glyph,
 :root[data-motion='reduced'] .logo-chip,
@@ -9088,8 +9059,6 @@ body[data-phase='mint'] .bin-label {
     inset 0 0 0 1px rgb(255 247 222 / 0.44),
     0 6px 18px rgb(20 22 25 / 0.34);
   transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  animation: pack-card-flip 0.62s cubic-bezier(0.2, 0.85, 0.3, 1) backwards;
-  animation-delay: calc(90ms + var(--i) * 0.13s);
   transition: transform 0.2s var(--ease-out);
 }
 
@@ -9182,29 +9151,6 @@ body[data-phase='mint'] .bin-label {
   box-shadow:
     inset 0 0 0 1px rgb(238 218 255 / 0.56),
     0 8px 22px rgb(22 14 34 / 0.44);
-}
-
-@keyframes pack-card-flip {
-  0% {
-    opacity: 0;
-    filter: brightness(calc(1 + 1.6 * var(--pulse)));
-    transform: perspective(800px) translateY(90px) rotateY(-170deg) scale(0.55);
-  }
-  14% {
-    opacity: 1;
-  }
-  58% {
-    filter: brightness(calc(1 + 1 * var(--pulse)));
-    transform: perspective(800px) translateY(-10px) rotateY(-20deg) scale(1.07);
-  }
-  80% {
-    transform: perspective(800px) rotateY(8deg) scale(1.01);
-  }
-  100% {
-    opacity: 1;
-    filter: brightness(1);
-    transform: none;
-  }
 }
 
 .pack-rarity {

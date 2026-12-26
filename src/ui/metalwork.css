@@ -1,0 +1,148 @@
+/* Both shops use the same hinge. The card back lifts exactly at edge-on.
+   The gilded strip starts as the face levels out, at 61% of this same turn. */
+.turn-foil {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .turning-plate {
+    position: relative;
+    isolation: isolate;
+    animation: turn-plate var(--turn-time) var(--turn-delay) linear backwards;
+  }
+  :root[data-motion='full'] .turning-plate .turn-foil {
+    display: block;
+    pointer-events: none;
+    z-index: 8;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    background:
+      repeating-radial-gradient(
+        ellipse at center,
+        transparent 0 7%,
+        #eec67e48 7.8% 8%,
+        transparent 8.6% 11%
+      ),
+      repeating-conic-gradient(from 0.25turn, #3a5265 0deg 5deg, #213c50 6deg 10deg);
+    border: 3px double var(--edge-ink);
+    box-shadow:
+      inset 0 0 0 3px #152433,
+      inset 0 0 0 4px #efd58e99;
+    animation:
+      card-back calc(var(--turn-time) * 0.36) var(--turn-delay) steps(1, end) both,
+      reveal-glint calc(var(--turn-time) * 0.39) calc(var(--turn-delay) + var(--turn-time) * 0.61)
+        ease-out forwards;
+  }
+  :root[data-motion='full'] .turning-plate .turn-foil::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      112deg,
+      transparent 35%,
+      var(--edge-ink) 44%,
+      #fff9da 47%,
+      transparent 53%
+    );
+    opacity: calc(0.58 * var(--pulse));
+    animation: plate-sheen calc(var(--turn-time) * 0.39)
+      calc(var(--turn-delay) + var(--turn-time) * 0.61) ease-out both;
+  }
+}
+@keyframes card-back {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes turn-plate {
+  0% {
+    opacity: 0;
+    transform: perspective(800px) translateY(22%) rotateY(-179deg) scale(0.7);
+  }
+  18% {
+    opacity: 1;
+    transform: perspective(800px) translateY(4%) rotateY(-155deg) scale(0.93);
+  }
+  36% {
+    transform: perspective(800px) translateY(-4%) rotateY(-90deg) scale(1);
+  }
+  61% {
+    transform: perspective(800px) translateY(-5%) rotateY(-8deg) scale(1.055);
+  }
+  77% {
+    transform: perspective(800px) translateY(-1%) rotateY(6deg) scale(1.015);
+  }
+}
+@keyframes reveal-glint {
+  from {
+    background: transparent;
+    opacity: 1;
+    box-shadow: inset 0 0 8px var(--edge-ink);
+  }
+  to {
+    background: transparent;
+    opacity: 0;
+    box-shadow: inset 0 0 1px var(--edge-ink);
+  }
+}
+@keyframes plate-sheen {
+  from {
+    transform: translateX(-95%);
+  }
+  to {
+    transform: translateX(95%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .turning-plate.rarity-legendary {
+    animation-timing-function: cubic-bezier(0.26, 0.08, 0.28, 1);
+  }
+  :root[data-motion='full']:not([data-no-flashes]) .turning-plate.rarity-legendary .turn-foil {
+    outline: 1px solid #f8d67d;
+    outline-offset: 3px;
+    filter: drop-shadow(0 0 7px #ffcf5cb8);
+  }
+}
+:root[data-no-flashes] .turning-plate .turn-foil {
+  filter: none;
+}
+:root[data-motion='reduced'] :is(.press-tooth, .press-orbit) {
+  display: none;
+}
+.press-orbit {
+  position: absolute;
+  inset: -6%;
+  pointer-events: none;
+  z-index: 2;
+  border-radius: 50%;
+  border: 1px solid #614025;
+  box-shadow: inset 0 0 0 1px #fff0a7;
+}
+.press-tooth {
+  position: absolute;
+  left: 45%;
+  top: 42%;
+  width: 10%;
+  height: 16%;
+  background: linear-gradient(90deg, #835020, #ffea9a 37%, #c78835 78%, #704422);
+  border: 1px solid #785028;
+  border-radius: 22%;
+}
+.merge-flight {
+  pointer-events: none;
+  position: fixed;
+  z-index: 1000;
+  margin: 0;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #402e18,
+    0 2px 2px #23190acc,
+    0 5px 12px #16111d77;
+}
+:root[data-motion='reduced'] .merge-flight {
+  display: none;
+}
