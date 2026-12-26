@@ -192,3 +192,22 @@ it('traces the top personal score exactly once and frames its own landing slot',
   const top = hit.row === 'top' ? cabinet.topBins!.top : cabinet.binTop;
   expect(art).toContain(`<rect x="${cabinet.railLeft + hit.bin * w + 3}" y="${top + 3}"`);
 });
+
+it('takes the lead marker through each change of ink in order without bridging portals', () => {
+  const route: PathPoint[] = [
+    [0, 0, 0, 0],
+    [10, 10, 0, 0],
+    [90, 40, 1, 1],
+    [80, 30, 1, 0],
+    [12, 65, 0, 1],
+    [14, 80, 0, 0],
+  ];
+  const result = simulateDrop({ cabinet, seed: 1, x: 405, placements: new Map() });
+  const j = traceJourneys(result, 1).get(0)!;
+  const art = clearPathArt(cabinet, 2, 786, [route], {
+    journey: { ...j, route },
+    catcher: undefined,
+  });
+  expect(art).toContain("offset-path:path('M0 0L10 10M90 40L80 30M12 65L14 80')");
+  expect(clearPathArt(cabinet, 2, 786, [route])).not.toContain('lead-runner');
+});

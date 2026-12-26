@@ -2,7 +2,7 @@ import { RESOLUTION } from '../core/index.ts';
 import type { Prefs } from '../render/prefs.ts';
 import type { Landing } from '../render/impacts.ts';
 import { compactScore, el } from './dom.ts';
-import { GOLD_INKS, middle, ripple, shower } from './sparkle.ts';
+import { GOLD_INKS, ripple, shower } from './sparkle.ts';
 
 interface Transfer {
   node: HTMLElement;
@@ -39,7 +39,7 @@ export function scoreFlight(
     received = undefined;
     destination = target;
   }
-  function stamp(debit: boolean) {
+  function stamp(debit: boolean, x: number, y: number, width: number) {
     if (!prefs.flashes) return;
     received?.cancel();
     const ink = debit ? '#ec674d' : '#ffd35b';
@@ -52,15 +52,14 @@ export function scoreFlight(
       { duration: 245, easing: 'ease-out' },
     );
     if (typeof window === 'undefined') return;
-    const at = middle(destination);
-    if (!at) return;
-    ripple(at.x, at.y, ink, Math.min(70, at.w * 0.7), 0.35);
+    ripple(x, y, ink, Math.min(70, width * 0.7), 0.35);
     shower({
-      ...at,
+      x,
+      y,
       count: 10,
       colours: debit ? ['#ec674d', '#ffb09c'] : GOLD_INKS,
       speed: 240,
-      wide: at.w * 0.25,
+      wide: width * 0.25,
       life: 0.45,
     });
   }
@@ -122,6 +121,7 @@ export function scoreFlight(
         flight.arc =
           Math.min(58, Math.max(20, Math.abs(ty - start.y) * 0.14)) * (tx > start.x ? 1 : -1);
       }
+      let receipt: boolean | undefined;
       for (const flight of moving) {
         if (!flight.started) continue;
         const { node } = flight;
@@ -129,7 +129,7 @@ export function scoreFlight(
         if (f >= 1) {
           node.remove();
           moving.delete(flight);
-          stamp(flight.debit);
+          receipt = flight.debit;
           continue;
         }
         // Re-aim just the remaining distance each frame. This also follows HUD
@@ -157,6 +157,8 @@ export function scoreFlight(
           ((WAKE_MIN + WAKE_GROWTH * progress) / WAKE_MAX).toFixed(3),
         );
       }
+      // Multiple chips arriving on a single frame share one impression and one layout read.
+      if (receipt !== undefined) stamp(receipt, tx, ty, rect.width);
     },
   };
 }

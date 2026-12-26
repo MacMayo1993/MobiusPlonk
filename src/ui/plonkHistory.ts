@@ -33,11 +33,11 @@ const svg = (w: number, h: number, art: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true" font-family="Georgia,serif">${art}</svg>`;
 
 // Combine like-coloured strokes, keeping a separate move at every rail and portal.
-function lines(path: readonly PathPoint[], glass = false) {
+function lines(path: readonly PathPoint[], glass = false, strokes = plonkTrail(path).strokes) {
   const palette = glass ? glassInks : inks;
   const traces = ['', '', '', ''];
   let marks = '';
-  for (const { first, last, ink, d } of plonkTrail(path).strokes) {
+  for (const { first, last, ink, d } of strokes) {
     traces[ink] += d;
     if (!glass) {
       const [x, y] = path[first]!;
@@ -78,10 +78,20 @@ export function clearPathArt(
         highlight = `<rect x="${cab.railLeft + w * catcher.bin + 3}" y="${row.top + 3}" width="${w - 6}" height="${row.bottom - row.top - 6}" rx="8" fill="#ffce64" fill-opacity=".17" stroke="#ffe090" stroke-width="3.5"/>`;
       }
     }
-    highlight += `<defs><g id="lead-trail">${lines(journey.route, true)}</g></defs>
+    // Keep chronological order for the traveller. Unlike the inks above, it visits a
+    // repeated colour in sequence and lifts off the glass at every rail or portal.
+    const { strokes } = plonkTrail(journey.route);
+    const trace = strokes.map((s) => s.d).join('');
+    highlight += `<defs><g id="lead-trail">${lines(journey.route, true, strokes)}</g></defs>
       <use href="#lead-trail" stroke-width="13" opacity=".18"/>
       <use href="#lead-trail" stroke-width="5" opacity=".97"/>
       <use href="#lead-trail" stroke-width="1.7" class="lead-core"/>`;
+    if (trace && strokes.length <= 64) {
+      highlight += `<g class="lead-runner" style="offset-path:path('${trace}')">
+        <circle r="17" fill="#ffd163" opacity=".25"/>
+        <circle r="9" fill="#ffe7aa" stroke="#72411c" stroke-width="2"/>
+        <circle r="5" fill="#fffdf1"/></g>`;
+    }
   }
   return `<svg viewBox="${cab.railLeft} ${top} ${cab.railRight - cab.railLeft} ${height}" preserveAspectRatio="none" aria-hidden="true">
     <defs><g id="clear-trails">${routes.join('')}</g></defs><g opacity="${opacity}">

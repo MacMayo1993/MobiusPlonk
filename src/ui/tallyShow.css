@@ -16,7 +16,7 @@
 }
 .tally-show.is-leaving {
   opacity: 0;
-  transition: opacity 260ms ease-in 240ms;
+  transition: opacity 180ms ease-in;
 }
 .tally-parts {
   display: flex;

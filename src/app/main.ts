@@ -198,7 +198,7 @@ import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu, TITLE_PLACES, type TitlePlace } from '../ui/menu.ts';
 import { mountTitleSwipe } from '../ui/titleSwipe.ts';
 import { createTitleTurn } from '../ui/titleTurn.ts';
-import { GOLD_INKS, PLONK_INKS, rays, shower } from '../ui/sparkle.ts';
+import { clearSparkle, GOLD_INKS, PLONK_INKS, rays, shower } from '../ui/sparkle.ts';
 import { scatterTitle } from '../ui/titleScatter.ts';
 import { playTally, type TallyShow } from '../ui/tallyShow.ts';
 import { tallySteps, tallyWeight, type TallyStep } from '../ui/tallySteps.ts';
@@ -269,6 +269,7 @@ import '../ui/motifCoat.css';
 import '../ui/cardAlbum.css';
 import '../ui/landscape.css';
 import '../ui/showtime.css';
+import '../ui/motion.css';
 import { fitShopPage } from '../ui/shopLayout.ts';
 import { relicShopFace, mountWorkshop } from '../ui/workshop.ts';
 import { savantProfile } from '../ui/savantProfile.ts';
@@ -514,6 +515,7 @@ function main(): void {
     prefs.haptics = settings.haptics;
     document.documentElement.dataset.motion = prefs.reducedMotion ? 'reduced' : 'full';
     document.documentElement.toggleAttribute('data-no-flashes', !prefs.flashes);
+    if (prefs.reducedMotion) clearSparkle();
     if (prefs.reducedMotion || !prefs.popups) deposits.clear();
     if (playing === 'run') playback.setSpeed(settings.speed);
     sound.refresh();
@@ -2870,6 +2872,7 @@ function main(): void {
       // The camera tracks #board. Give it the remaining grid cell beside the results
       // so a wrapped or rotated sheet can never consume the entire camera slot.
       const boardHome = document.createComment('cabinet position');
+      if (!skipping) stage.glide('recap');
       board.after(boardHome);
       app.classList.add('is-stage-clear');
       const modal = modals.open({
@@ -2885,6 +2888,7 @@ function main(): void {
           tallyShow?.finish();
           deposits.clear();
           hidePaths();
+          if (mode === 'game' && !skipping) stage.glide('recap');
           boardHome.replaceWith(board);
           app.classList.remove('is-stage-clear');
           boardZoom.restore();
@@ -2896,6 +2900,7 @@ function main(): void {
         '.stage-earned, .recap-progress > span:first-child',
       );
       if (total) deposits.redirect(total);
+      if (skipping) page.classList.add('is-instant');
       showPaths(routes, focus);
       stage.setBoardView(1, 0, 0);
       stage.setTopAligned(false);
@@ -2904,6 +2909,7 @@ function main(): void {
       tallyShow = playTally(modal.element, count.steps, {
         weight,
         debit,
+        destination: total,
         fast: settings.speed > 1,
         onStep(index, last) {
           sound.count(index, weight, last);
@@ -2923,7 +2929,11 @@ function main(): void {
               size: 0.06,
             });
         },
-        onBank: (progress) => recapScore(page, before, result.points, progress),
+        onBank: (progress) => {
+          recapScore(page, before, result.points, progress);
+          if (progress > 0 && progress < 1 && focus && prefs.flashes && !prefs.reducedMotion)
+            clearPaths?.classList.add('follow-lead');
+        },
       });
       // Any press lands the figure at once and still does its own job.
       const land = () => tallyShow?.finish();
@@ -4619,6 +4629,7 @@ function main(): void {
         window.clearTimeout(timer);
         if (generation !== owner) return;
         quotaOpen = false;
+        clearSparkle();
         if (mode !== 'game' || shown !== opening) return;
         render();
         const boss = roundInfo(opening.round, opening.seed).boss;
@@ -4859,7 +4870,7 @@ function main(): void {
 
   /** The board opens plain; then each special peg pops into its socket, top row first. */
   function revealParts(): void {
-    if (!shown) return;
+    if (!shown || prefs.reducedMotion) return;
     const order = [...new Set(shown.placements.map((p) => p.pegId))].sort((a, b) => a - b);
     if (order.length === 0) return;
     const reveal = { shown: new Set<number>() };
@@ -4873,14 +4884,15 @@ function main(): void {
         return;
       }
       // The Field Guide owns the board while it is open: wait, without redrawing the run.
-      if (tutDemo) {
+      if (prefs.reducedMotion) return finishPartReveal();
+      if (tutDemo || paused || document.hidden) {
         window.setTimeout(next, PART_REVEAL_STEP_MS);
         return;
       }
       const pegId = order[index++]!;
       reveal.shown.add(pegId);
       render();
-      view.flashPeg(pegId, 2);
+      if (prefs.flashes && !prefs.reducedMotion) view.flashPeg(pegId, 2);
       sound.cue('place');
       if (index < order.length) window.setTimeout(next, PART_REVEAL_STEP_MS);
       else partReveal = null;
@@ -4895,7 +4907,8 @@ function main(): void {
     partReveal = null;
     render();
     for (const { pegId } of shown.placements) {
-      if (!reveal.shown.has(pegId)) view.flashPeg(pegId, 2);
+      if (prefs.flashes && !prefs.reducedMotion && !reveal.shown.has(pegId))
+        view.flashPeg(pegId, 2);
     }
   }
 

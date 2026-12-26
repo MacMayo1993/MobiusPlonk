@@ -84,3 +84,21 @@ it('still finishes when there is no lettering to throw, after the caller has set
   await Promise.resolve();
   expect(done).toHaveBeenCalledTimes(1);
 });
+
+it('recovers from sustained 10 fps while still lighting every destination', () => {
+  const { frames, letters } = page();
+  const start = performance.now(),
+    done = vi.fn();
+  const hit = new Set<number>();
+  scatterTitle(
+    letters,
+    20,
+    () => {},
+    (i) => hit.add(i),
+    done,
+  );
+  for (let i = 1; i <= 12 && frames.length; i++) frames.shift()!(start + 100 * i);
+  expect(hit.size).toBe(20);
+  expect(done).toHaveBeenCalledTimes(1);
+  expect(frames.length).toBe(0);
+});

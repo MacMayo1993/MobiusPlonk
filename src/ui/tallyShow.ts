@@ -16,6 +16,7 @@ export function playTally(
   host: HTMLElement,
   steps: readonly TallyStep[],
   options: {
+    readonly destination: HTMLElement | null;
     readonly weight: number;
     readonly fast: boolean;
     /** A dark-edge drop takes the score away. */
@@ -25,7 +26,7 @@ export function playTally(
     onBank(progress: number): void;
   },
 ): TallyShow {
-  const { weight, debit } = options;
+  const { weight, debit, destination } = options;
   const node = el('div', 'tally-show');
   node.setAttribute('aria-hidden', 'true');
   node.classList.toggle('is-debit', debit);
@@ -39,7 +40,34 @@ export function playTally(
   total.style.setProperty('--score-length', String(Math.max(5, longest.length)));
 
   const beat = tallyLength(weight, options.fast) / (steps.length + 1);
-  const bank = Math.min(420, beat * 1.4);
+  // Reserve enough of the original fade for a legible handoff even with six small steps.
+  const bank = Math.max(options.fast ? 170 : 270, Math.min(420, beat * 1.4));
+  let passing = false;
+  let flight: Animation | undefined;
+  function passToSheet() {
+    if (!destination?.isConnected || !total.isConnected) return;
+    const source = total.getBoundingClientRect();
+    const target = destination.getBoundingClientRect();
+    if (!target.width || !source.width) return;
+    const x = target.left + target.width / 2 - source.left - source.width / 2;
+    const y = target.top + target.height / 2 - source.top - source.height / 2;
+    const scale = Math.max(0.1, Math.min(0.5, target.height / source.height));
+    // The same numeral travels to the printed score. In landscape it crosses to the side.
+    node.classList.add('is-banking');
+    flight = total.animate(
+      [
+        { transform: 'none', opacity: 1 },
+        {
+          transform: `translate(${x * 0.44}px,${y * 0.44 - 18}px) scale(.72)`,
+          opacity: 1,
+          offset: 0.52,
+        },
+        { transform: `translate(${x}px,${y}px) scale(${scale})`, opacity: 0 },
+      ],
+      { duration: bank, easing: 'cubic-bezier(.46,.02,.48,1)', fill: 'both' },
+    );
+    flight.pause();
+  }
   let landed = -1;
   let from = 0;
   let ms = 0;
@@ -72,7 +100,7 @@ export function playTally(
         { transform: 'scale(0.97)', offset: 0.6 },
         { transform: 'none' },
       ],
-      { duration: last ? 340 : 160, easing: 'ease-out' },
+      { duration: Math.min(beat, last ? 340 : 160), easing: 'ease-out' },
     );
     const at = middle(last ? total : part);
     if (at && !last)
@@ -82,15 +110,23 @@ export function playTally(
       if (!debit) {
         // Light for the best drops only: a small one keeps its ring.
         if (weight > 0.35) rays(at.x, at.y, '#ffcf5c', 170 + 190 * weight, 1, true);
-        shower({ ...at, count: Math.round(12 + 26 * weight), colours: GOLD_INKS, speed: 520 });
-        shower({
-          ...at,
-          count: Math.round(40 * weight),
-          colours: PLONK_INKS,
-          shape: 'disc',
-          speed: 560,
-          wide: at.w / 3,
-        });
+        // Keep the centre open, including for scores wider than the burst.
+        for (const sign of [-1, 1]) {
+          const edge = {
+            x: at.x + sign * Math.min(at.w * 0.48, window.innerWidth * 0.38),
+            y: at.y,
+            angle: -Math.PI / 2 + sign * 0.66,
+            spread: 0.6,
+          };
+          shower({ ...edge, count: Math.round(5 + 9 * weight), colours: GOLD_INKS, speed: 450 });
+          shower({
+            ...edge,
+            count: Math.round(12 * weight),
+            colours: PLONK_INKS,
+            shape: 'disc',
+            speed: 490,
+          });
+        }
       }
     }
     options.onStep(index, last);
@@ -103,6 +139,7 @@ export function playTally(
     options.onBank(1);
   }
   function frame(time: number): void {
+    if (document.documentElement.dataset.motion === 'reduced' || !host.isConnected) return finish();
     // Opening the sheet can hold up a frame. Count from what was actually shown.
     if (previous >= 0) ms += Math.max(0, Math.min(time - previous, 50));
     previous = time;
@@ -112,14 +149,23 @@ export function playTally(
     // The running total races to each new figure inside its beat.
     const k = Math.min(1, (ms - landed * beat) / (beat * 0.7));
     const value = k === 1 ? step.running : Math.round(from + (step.running - from) * k);
-    total.textContent = (debit ? '−' : '') + score(value);
+    const text = (debit ? '−' : '') + score(value);
+    if (total.textContent !== text) total.textContent = text;
     const over = ms - steps.length * beat;
+    if (over > 0 && !passing) {
+      passing = true;
+      passToSheet();
+    }
+    if (flight) flight.currentTime = Math.min(over, bank);
     if (over > 0) options.onBank(Math.min(1, over / bank));
     if (over >= bank) {
-      // Hold the figure a moment, then fade it off the board.
+      if (destination?.isConnected) {
+        destination.classList.toggle('bank-debit', debit);
+        destination.classList.add('bank-arrived');
+      }
       node.classList.add('is-leaving');
       done = true;
-      window.setTimeout(() => node.remove(), 520);
+      window.setTimeout(() => node.remove(), 220);
       return;
     }
     handle = requestAnimationFrame(frame);

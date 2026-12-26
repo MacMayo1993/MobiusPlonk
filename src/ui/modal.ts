@@ -59,12 +59,51 @@ function focusDialog(modal: Modal): void {
 export function createModalHost(root: HTMLElement): ModalHost {
   const stack: { modal: Modal; options: ModalOptions; restore: Element | null }[] = [];
 
-  const close = (modal: Modal): void => {
+  // Keep the paper for the exit only. Focus, controls and the caller move on immediately.
+  let leaving: HTMLElement | null = null;
+  function retire(node: HTMLElement) {
+    const cover = node.classList.contains('modal-round-clear');
+    const card = node.classList.contains('modal-scrim');
+    if (
+      (!cover && !card) ||
+      document.documentElement.dataset.motion !== 'full' ||
+      document.hidden ||
+      !node.animate
+    ) {
+      node.remove();
+      return;
+    }
+    leaving?.remove();
+    leaving = node;
+    node.inert = true;
+    node.classList.add('paper-exit');
+    node.querySelector('[role="dialog"]')?.removeAttribute('aria-modal');
+    const animation = node.animate(
+      cover
+        ? [
+            { transform: 'perspective(1600px) rotateY(0)', opacity: 1 },
+            {
+              transform: 'perspective(1600px) rotateY(-48deg) translateX(-15%)',
+              opacity: 0.9,
+              offset: 0.48,
+            },
+            { transform: 'perspective(1600px) rotateY(-84deg) translateX(-58%)', opacity: 0 },
+          ]
+        : [{ opacity: 1 }, { opacity: 0 }],
+      { duration: cover ? 350 : 145, easing: 'cubic-bezier(.35,.04,.3,1)' },
+    );
+    animation.oncancel = animation.onfinish = () => {
+      node.remove();
+      if (leaving === node) leaving = null;
+    };
+  }
+  const close = (modal: Modal, instant = false): void => {
     const index = stack.findIndex((entry) => entry.modal === modal);
     if (index < 0) return;
     const wasTop = index === stack.length - 1;
     const [entry] = stack.splice(index, 1);
-    entry!.modal.element.remove();
+    if (wasTop && !instant) retire(modal.element);
+    else modal.element.remove();
     if (wasTop) {
       const previous = stack.at(-1)?.modal;
       if (entry!.restore instanceof HTMLElement && entry!.restore.isConnected)
@@ -118,6 +157,8 @@ export function createModalHost(root: HTMLElement): ModalHost {
 
   return {
     open(options) {
+      leaving?.remove();
+      leaving = null;
       const scrim = el(
         'div',
         `${options.fullPage ? 'modal-page' : 'modal-scrim'} ${options.className ?? ''}`,
@@ -168,7 +209,9 @@ export function createModalHost(root: HTMLElement): ModalHost {
     isOpen: () => stack.length > 0,
     current: () => stack.at(-1)?.modal.element ?? null,
     closeAll() {
-      while (stack.length > 0) close(stack[stack.length - 1]!.modal);
+      while (stack.length > 0) close(stack[stack.length - 1]!.modal, true);
+      leaving?.remove();
+      leaving = null;
     },
   };
 }

@@ -1,0 +1,292 @@
+/* The book opens onto the cabinet. Only the outgoing paper moves. */
+#overlays > .paper-exit,
+#overlays > .paper-exit * {
+  pointer-events: none !important;
+}
+.paper-exit.modal-round-clear {
+  transform-origin: left center;
+  box-shadow: 12px 0 32px #18121955;
+}
+.paper-exit.modal-round-clear::after {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    #1c0f0580,
+    transparent 12%,
+    #fff7dc40 48%,
+    transparent 74%,
+    #46220e70
+  );
+  animation: page-shadow 340ms ease-in both;
+}
+@keyframes page-shadow {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+:root[data-motion='full'] .paper-exit.modal-scrim > .modal {
+  animation: close-sheet 145ms ease-in both;
+}
+@keyframes close-sheet {
+  to {
+    transform: perspective(1100px) translateY(10px) rotateX(-4deg) scale(0.978);
+  }
+}
+:root[data-motion='full']
+  .round-intro-begin
+  > :is(.round-intro-level, .round-intro-name, .round-intro-target, .round-intro-action) {
+  animation: set-type 330ms cubic-bezier(0.15, 0.72, 0.28, 1) backwards;
+}
+:root[data-motion='full'] .round-intro-begin .round-intro-name {
+  animation-delay: 45ms;
+}
+:root[data-motion='full'] .round-intro-begin .round-intro-target {
+  animation-delay: 100ms;
+}
+:root[data-motion='full'] .round-intro-begin .round-intro-action {
+  animation-delay: 150ms;
+}
+@keyframes set-type {
+  from {
+    opacity: 0.25;
+    transform: translateY(8px);
+  }
+}
+:root[data-motion='full'] .stage-summary:not(.is-instant) {
+  animation: settle-receipt 340ms cubic-bezier(0.2, 0.83, 0.26, 1) both;
+}
+@keyframes settle-receipt {
+  from {
+    opacity: 0;
+    transform: perspective(960px) translateY(24px) rotateX(-7deg);
+  }
+  65% {
+    opacity: 1;
+    transform: perspective(960px) translateY(-2px) rotateX(1deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (min-aspect-ratio: 6/5) and (min-width: 500px) {
+  @keyframes settle-receipt {
+    from {
+      opacity: 0;
+      transform: perspective(960px) translateX(26px) rotateY(7deg);
+    }
+    65% {
+      opacity: 1;
+      transform: perspective(960px) translateX(-2px) rotateY(-1deg);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+/* The drop is counted once. The numeral itself flies into the round total. */
+.tally-show.is-banking .tally-parts {
+  transform: translateY(-8px);
+  opacity: 0;
+  transition:
+    opacity 150ms ease,
+    transform 180ms ease;
+}
+.tally-show.is-banking {
+  z-index: 4;
+}
+:root[data-motion='full'] .bank-arrived {
+  animation: seat-total 300ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes seat-total {
+  from {
+    transform: scale(0.96);
+  }
+  38% {
+    transform: scale(1.1);
+  }
+}
+.stage-summary .bank-arrived.bank-debit {
+  color: #943f2c;
+}
+:root[data-motion='full'] .replay-dialog:not(.paper-exit) > .modal {
+  animation: open-replay 260ms cubic-bezier(0.18, 0.84, 0.34, 1) both;
+}
+@keyframes open-replay {
+  from {
+    opacity: 0;
+    transform: translateY(15px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Keep the face of the dial behind its inscription. The red dial runs backwards. */
+.board-stamp {
+  --metal: #f9d683;
+  --enamel: #101e2eea;
+  --start: -64deg;
+  --arc: 52deg;
+  --stop: 4deg;
+}
+.board-stamp[data-kind='boss'] {
+  --metal: #ffb67f;
+  --enamel: #420f14ef;
+  --start: 110deg;
+  --arc: -86deg;
+  --stop: -6deg;
+}
+.board-stamp[data-kind='combo'] {
+  --metal: var(--combo, #f9d683);
+  --start: -30deg;
+  --arc: 24deg;
+  --stop: 2deg;
+}
+.stamp-plate {
+  display: grid;
+  max-width: 100%;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+}
+.stamp-dial {
+  position: absolute;
+  width: min(65vmin, 310px);
+  height: auto;
+  z-index: -1;
+  color: var(--metal);
+  filter: drop-shadow(0 5px 5px #160f0c85);
+}
+.board-stamp .stamp-plate strong {
+  position: relative;
+  z-index: 1;
+  padding: 0.24em 0.62em 0.31em;
+  color: #fff6dc;
+  background: linear-gradient(0deg, #0d0d16a0, transparent 44%, #fffbea17), var(--enamel);
+  border: 1px solid var(--metal);
+  outline: 1px solid var(--metal);
+  outline-offset: -5px;
+  text-shadow: 0 2px 0 #130a08;
+  box-shadow:
+    0 3px #160e12,
+    0 7px 16px #110e1866,
+    inset 0 0 0 2px #281b15;
+  border-radius: 3px;
+  font-size: clamp(26px, 8.2vmin, 56px);
+}
+.board-stamp span {
+  z-index: 1;
+  background: var(--enamel);
+}
+.board-stamp[data-kind='combo'] .stamp-dial {
+  width: min(37vmin, 164px);
+}
+.board-stamp[data-kind='combo'] strong {
+  font-size: clamp(22px, 6.4vmin, 42px);
+}
+:root[data-motion='full'] .stamp-dial {
+  animation: dial-in 540ms cubic-bezier(0.22, 0.78, 0.28, 1) both;
+}
+:root[data-motion='full'] .dial-orbit {
+  transform-origin: center;
+  animation: dial-orbit 1.16s cubic-bezier(0.15, 0.76, 0.2, 1) both;
+}
+:root[data-motion='full'] .dial-scale {
+  transform-origin: center;
+  animation: dial-index 900ms cubic-bezier(0.22, 0.75, 0.2, 1) both;
+}
+@keyframes dial-in {
+  from {
+    transform: scale(0.54);
+    opacity: 0;
+  }
+  45% {
+    transform: scale(1.065);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(0.98);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes dial-orbit {
+  from {
+    transform: rotate(var(--arc));
+  }
+  to {
+    transform: rotate(0);
+  }
+}
+@keyframes dial-index {
+  from {
+    transform: rotate(var(--start));
+  }
+  70% {
+    transform: rotate(var(--stop));
+  }
+  to {
+    transform: rotate(0);
+  }
+}
+:root[data-motion='reduced'] .stamp-dial {
+  display: none;
+}
+:root[data-motion='reduced'] .paper-exit {
+  visibility: hidden;
+}
+:root[data-no-flashes] #app .lane-word::after {
+  animation: none;
+}
+:root[data-no-flashes] .hud-score-goal.is-goal-hit {
+  animation: none;
+}
+:root[data-motion='reduced'] .banner.is-leaving {
+  opacity: 0;
+  animation: none;
+}
+/* A covered cabinet keeps its last still image. Don't animate the chrome behind the paper. */
+body:has(#overlays [aria-modal='true'])
+  :is(#app, #stage)
+  :is(.meter-glint, .logo-chip, .menu-verb, .plate-glitter, .card-front, .plate-holo),
+body:has(#overlays [aria-modal='true'])
+  :is(#app, #stage)
+  :is(.meter-sheen, .card-front, .plate-holo)::before,
+body:has(#overlays [aria-modal='true']) :is(#app, #stage) :is(.card-front, .card.is-plate)::after {
+  animation-play-state: paused !important;
+}
+/* A single pass over the highest scoring route, after the numbers have cleared it. */
+.lead-runner {
+  display: none;
+}
+@supports (offset-path: path('M0 0L1 1')) {
+  :root[data-motion='full']:not([data-no-flashes]) .follow-lead .lead-runner {
+    display: inline;
+    offset-anchor: 0px 0px;
+    offset-rotate: 0deg;
+    animation: trace-lead 940ms 180ms cubic-bezier(0.3, 0.12, 0.4, 1) both;
+  }
+}
+@keyframes trace-lead {
+  from {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  9%,
+  87% {
+    opacity: 1;
+  }
+  to {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}

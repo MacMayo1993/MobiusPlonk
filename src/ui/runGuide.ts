@@ -55,7 +55,8 @@ export function recapScore(page: HTMLElement, from: number, to: number, progress
   // The sheet keeps the result to itself until the board has counted it.
   page.classList.toggle('is-counting', progress === 0);
   const total = page.querySelector('.stage-earned, .recap-progress > span:first-child');
-  if (total?.firstChild) total.firstChild.nodeValue = score(value);
+  const text = score(value);
+  if (total?.firstChild && total.firstChild.nodeValue !== text) total.firstChild.nodeValue = text;
   const fill = page.querySelector<HTMLElement>('.recap-track i');
   const goal = Number(fill?.dataset.goal);
   if (fill && goal) fill.style.width = `${Math.min(100, (100 * value) / goal)}%`;
@@ -195,16 +196,19 @@ export function roundIntroPage(
   if (intro.detail) begin.append(el('span', 'round-intro-detail', intro.detail));
   begin.append(el('span', 'round-intro-action', 'Begin'));
   page.append(begin);
-  // The line closes (prop-one-draw in styles.css), or in round three the triangle fills.
-  window.setTimeout(
+  // One clock owns both ink and foil. A skipped or cancelled drawing has no ending.
+  const stroke = figure.querySelector(intro.round === 3 ? '.prop-one-fill' : '.prop-one-draw');
+  stroke?.addEventListener(
+    'animationend',
     () => {
+      if (figure.closest('[inert]')) return;
       const at = middle(figure.isConnected ? figure : null);
       if (!at) return;
       ripple(at.x, at.y, INTRO_INKS[(intro.round - 1) % 3]!, at.w * 0.42, 0.6);
       const colours = [INTRO_INKS[(intro.round - 1) % 3]!, ...GOLD_INKS];
       shower({ ...at, count: 30, colours, shape: 'foil', speed: 380, wide: at.w * 0.2 });
     },
-    intro.round === 3 ? 1300 : 1100,
+    { once: true },
   );
   return { page, begin };
 }

@@ -190,6 +190,18 @@ export function attachSpiralOrb(
   host.append(frontOrb.svg);
 
   let raf = 0;
+  // The fade is fixed along the tail. Don't rewrite it on every frame.
+  for (let i = 0; i < TRAIL_SEGS; i++) {
+    const fade = (1 - i / TRAIL_SEGS) ** 2;
+    for (const [coil, size, opacity] of [
+      [frontOrb, 2.8, 0.96],
+      [backOrb, 1.7, 0.45],
+    ] as const) {
+      const line = coil.segs[i]!;
+      line.setAttribute('stroke-width', (0.6 + fade * size).toFixed(2));
+      line.setAttribute('opacity', (fade * opacity).toFixed(2));
+    }
+  }
   const draw = (ms: number): void => {
     const t = ms * 0.0022;
     const turns = 11;
@@ -208,14 +220,16 @@ export function attachSpiralOrb(
       return [bx + nx * radial + tx * z * slant, by + ny * radial + ty * z * slant, z];
     };
 
+    let joint = spiralAt(headU);
+    const [hx, hy, hz] = joint;
     for (let i = 0; i < TRAIL_SEGS; i++) {
       const f0 = i / TRAIL_SEGS;
       const f1 = (i + 1) / TRAIL_SEGS;
       const u0 = headU - f0 * trailSpan;
       const u1 = headU - f1 * trailSpan;
-      const [x0, y0, z0] = spiralAt(u0);
-      const [x1, y1, z1] = spiralAt(u1);
-      const fade = (1 - f0) * (1 - f0);
+      const [x0, y0, z0] = joint;
+      joint = spiralAt(u1);
+      const [x1, y1, z1] = joint;
       const colour = orbColour(u0);
       const zMid = (z0 + z1) * 0.5;
       const frontSeg = frontOrb.segs[i]!;
@@ -227,12 +241,12 @@ export function attachSpiralOrb(
       active.setAttribute('x2', x1.toFixed(1));
       active.setAttribute('y2', y1.toFixed(1));
       active.setAttribute('stroke', colour);
-      active.setAttribute('stroke-width', (0.6 + fade * (zMid >= 0 ? 2.8 : 1.7)).toFixed(2));
-      active.setAttribute('opacity', (fade * (zMid >= 0 ? 0.96 : 0.45)).toFixed(2));
-      hidden.setAttribute('opacity', '0');
+      if (hidden.style.display !== 'none') {
+        hidden.style.display = 'none';
+        active.style.display = '';
+      }
     }
 
-    const [hx, hy, hz] = spiralAt(headU);
     const headCol = orbColour(headU);
     spark.setAttribute('cx', hx.toFixed(1));
     spark.setAttribute('cy', hy.toFixed(1));
@@ -247,13 +261,15 @@ export function attachSpiralOrb(
       raf = 0;
       return;
     }
-    draw(ms);
+    if (!document.querySelector('#overlays [aria-modal="true"]') && !host.closest('.is-scattered'))
+      draw(ms);
     raf = window.requestAnimationFrame(tick);
   };
   return {
     start() {
-      draw(0);
-      if (!raf && !reducedMotion()) raf = window.requestAnimationFrame(tick);
+      if (raf) return;
+      draw(performance.now());
+      if (!reducedMotion()) raf = window.requestAnimationFrame(tick);
     },
     stop() {
       if (raf) {

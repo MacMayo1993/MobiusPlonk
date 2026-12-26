@@ -88,7 +88,7 @@ export function drawToken(
   spin: number,
   front: string,
   back: string,
-  matrix: { readonly ratio: number },
+  matrix: { readonly ratio: number; readonly glint?: boolean },
 ): void {
   const facing = Math.cos(flip);
   const across = Math.max(0.1, Math.abs(facing));
@@ -101,7 +101,7 @@ export function drawToken(
   else g.rect(-size, -size * 0.62, size * 2, size * 1.24);
   g.fill();
   // It catches the light for the moment it faces the lamp.
-  const glint = Math.max(0, Math.cos(flip - 0.5)) ** 14;
+  const glint = matrix.glint === false ? 0 : Math.max(0, Math.cos(flip - 0.5)) ** 14;
   if (glint > 0.05) {
     const before = g.globalAlpha;
     g.globalAlpha = before * glint * 0.85;
@@ -135,7 +135,7 @@ let canvas: HTMLCanvasElement | null = null;
 let pen: CanvasRenderingContext2D | null = null;
 let handle = 0;
 let last = 0;
-const page = { ratio: 1 };
+const page = { ratio: 1, glint: true };
 
 function wake(): void {
   if (handle) return;
@@ -145,20 +145,32 @@ function wake(): void {
     pen = canvas.getContext('2d');
   }
   if (!pen) return;
-  page.ratio = Math.min(MAX_RATIO, window.devicePixelRatio || 1);
-  canvas.width = Math.round(window.innerWidth * page.ratio);
-  canvas.height = Math.round(window.innerHeight * page.ratio);
+  sizeCanvas();
+  window.addEventListener?.('resize', sizeCanvas);
   document.body.append(canvas);
   last = -1;
   handle = requestAnimationFrame(draw);
 }
-
+function sizeCanvas() {
+  if (!canvas) return;
+  page.ratio = Math.min(
+    MAX_RATIO,
+    window.devicePixelRatio || 1,
+    Math.sqrt(2_000_000 / Math.max(1, window.innerWidth * window.innerHeight)),
+  );
+  canvas.width = Math.round(window.innerWidth * page.ratio);
+  canvas.height = Math.round(window.innerHeight * page.ratio);
+}
 function sleep(): void {
+  if (handle) window.removeEventListener?.('resize', sizeCanvas);
   handle = 0;
   canvas?.remove();
 }
 
 function draw(time: number): void {
+  if (still()) return clearSparkle();
+  page.glint = !dark();
+  if (!page.glint) glows.length = 0;
   const g = pen!;
   const dt = last < 0 ? 1 / 60 : Math.min(0.04, Math.max(0, (time - last) / 1000));
   last = time;

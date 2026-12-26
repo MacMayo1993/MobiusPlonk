@@ -99,7 +99,10 @@
 #app .hud-quota-fill {
   background: linear-gradient(90deg, rgb(245 211 128 / 0.52), rgb(235 184 77 / 0.76));
   box-shadow: inset -1px 0 #ae832c;
-  transition: width 140ms ease-out;
+  width: 100%;
+  transform: scaleX(var(--progress, 0));
+  transform-origin: left;
+  transition: transform 140ms ease-out;
 }
 #app .is-full .hud-quota-fill {
   background: linear-gradient(90deg, rgb(188 218 150 / 0.54), rgb(176 209 142 / 0.75));
