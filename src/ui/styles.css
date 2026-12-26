@@ -6754,9 +6754,9 @@ body[data-phase='menu'] {
   transform: translateY(0);
 }
 
-body[data-motion='reduced'] .banner-c3,
-body[data-motion='reduced'] .banner-ltr,
-body[data-motion='reduced'] .banner-coin {
+:root[data-motion='reduced'] .banner-c3,
+:root[data-motion='reduced'] .banner-ltr,
+:root[data-motion='reduced'] .banner-coin {
   animation: none !important;
   transition: none !important;
 }

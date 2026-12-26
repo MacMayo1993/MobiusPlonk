@@ -90,3 +90,14 @@ it('keeps a long personal score inside the phone at either outside catcher', () 
     fx.clear();
   }
 });
+
+it('uses a single HUD impression when three personal totals land in one frame', () => {
+  const { live, node, fx, landing } = prepare();
+  const measure = vi.spyOn(live, 'getBoundingClientRect');
+  for (let i = 0; i < 3; i++) fx.send(landing, false);
+  fx.update(1);
+  expect(live.animate).toHaveBeenCalledTimes(1);
+  expect(measure).toHaveBeenCalledTimes(1);
+  expect(node.remove).toHaveBeenCalledTimes(3);
+  expect(live.textContent).toBe('42');
+});

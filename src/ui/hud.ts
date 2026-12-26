@@ -296,7 +296,7 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
       // Past the goal the tile counts multiples: the same figure Overkill pays on.
       const shown = value >= quota && quota > 0 ? goalMultiple(value / quota) : label;
       if (percent.textContent !== shown) percent.textContent = shown;
-      quotaText.style.setProperty('--fill', `${progress}%`);
+      quotaFill.style.setProperty('--progress', String(progress / 100));
       quotaText.classList.toggle('is-full', value >= quota);
       quotaText.setAttribute('aria-valuenow', String(Math.min(value, quota)));
       quotaText.setAttribute('aria-valuetext', `${score(value)} of ${score(quota)}, ${label}`);

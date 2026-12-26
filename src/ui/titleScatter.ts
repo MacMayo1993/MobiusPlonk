@@ -134,7 +134,8 @@ export function scatterTitle(
   const pegs = Array.from({ length: targets }, () => ({ x: 0, y: 0 }));
   const lit = new Uint8Array(targets);
   const now = { x: 0, y: 0 };
-  const matrix = { ratio };
+  const matrix = { ratio, glint: true };
+  const startsMoving = document.documentElement.dataset.motion === 'full';
   let midX = 0;
   let midY = 0;
   for (const mote of motes) {
@@ -148,8 +149,15 @@ export function scatterTitle(
   let last = -1;
   let handle = 0;
   function draw(time: number): void {
-    // Building the run can hold up a frame. The dots wait for it instead of skipping ahead.
-    if (last >= 0) ms += Math.max(0, Math.min(time - last, 40));
+    // A single compilation stall shouldn't skip the throw. When frames stay slow,
+    // let the flight catch up instead of blocking the next page for several seconds.
+    if (last >= 0) ms += Math.max(0, Math.min(time - last, ms < 120 ? 40 : 100));
+    if (startsMoving && document.documentElement.dataset.motion === 'reduced') {
+      canvas.remove();
+      onDone();
+      return;
+    }
+    matrix.glint = !document.documentElement.hasAttribute?.('data-no-flashes');
     last = time;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalAlpha = 1;

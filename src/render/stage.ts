@@ -117,7 +117,7 @@ export interface Stage {
    * Carry the board from where it is on screen now to wherever the next layout puts it, and turn
    * the sky over to the next painting. Call before the change. Reduced motion cuts instead.
    */
-  glide(): void;
+  glide(mode?: 'title' | 'recap'): void;
   /** The next `setBackdrop` turns the sky over instead of cutting to its painting. */
   revealSky(): void;
   /** Turn the whole cabinet against a still sky, in radians. 0 faces the player. */
@@ -335,6 +335,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   // Where a glide began: the board's width and its origin on screen, in pixels.
   const glideFrom = { width: 1, x: 0, y: 0 };
   let glideLeft = 0;
+  let recapGlide = false;
   // Include phone browser tabs: browser chrome can remain visible even during play.
   const roomyBoard = window.matchMedia(
     '(max-width: 640px), (pointer: coarse) and (max-height: 640px), (display-mode: fullscreen), (display-mode: standalone)',
@@ -376,7 +377,9 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       const originY = y + lift(width);
       // Dip toward the board on the way, so the move reads as a drop and not a resize.
       const px =
-        width * (glideFrom.width / width) ** mix * (1 + 0.09 * Math.sin(Math.PI * glideLeft));
+        width *
+        (glideFrom.width / width) ** mix *
+        (recapGlide ? 1 : 1 + 0.09 * Math.sin(Math.PI * glideLeft));
       camera.zoom *= px / width;
       x += (glideFrom.x - x) * mix;
       y = originY + (glideFrom.y - originY) * mix - lift(px);
@@ -499,7 +502,9 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       pitch += Math.sin(clock * 0.29 + 1.3) * 0.008;
     }
     if (glideLeft > 0) {
-      glideLeft = Math.max(0, glideLeft - dt / GLIDE_SECONDS);
+      glideLeft = options.prefs.reducedMotion
+        ? 0
+        : Math.max(0, glideLeft - dt / (recapGlide ? 0.34 : GLIDE_SECONDS));
       projectView();
     }
     // Walking the camera round a still sky looks the same as turning the cabinet, and keeps every
@@ -664,13 +669,14 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     },
     twistSky: twist.turn,
     untwistSky: twist.turnBack,
-    glide() {
-      if (options.prefs.reducedMotion) return;
+    glide(mode = 'title') {
+      if (options.prefs.reducedMotion || boardPx <= 0) return;
+      recapGlide = mode === 'recap';
       glideFrom.width = boardPx * camera.zoom;
       glideFrom.x = boardAt.x;
       glideFrom.y = boardAt.y;
       glideLeft = 1;
-      revealNext = true;
+      if (!recapGlide) revealNext = true;
       frames.wake();
     },
     setSpin(angle) {

@@ -158,6 +158,8 @@ export function createPopups(prefs: Prefs): Popups {
   const root = new THREE.Group();
   root.name = 'popups';
   const live = new Map<CSS2DObject, number>();
+  // A routine hit gives up its space before a debit, stamp, critical or final amount.
+  const ordinary = new Set<CSS2DObject>();
   const stampLabels = new Map<
     CSS2DObject,
     { key: string; reward: string; lane: number; hits: number; label: HTMLSpanElement }
@@ -165,6 +167,7 @@ export function createPopups(prefs: Prefs): Popups {
   const remove = (object: CSS2DObject): void => {
     window.clearTimeout(live.get(object));
     live.delete(object);
+    ordinary.delete(object);
     stampLabels.delete(object);
     object.removeFromParent();
   };
@@ -182,9 +185,14 @@ export function createPopups(prefs: Prefs): Popups {
     build: (node: HTMLElement) => void,
     className: string,
     lifetime = LIFETIME_MS,
+    lowPriority = false,
   ): CSS2DObject | undefined => {
     if (!prefs.popups) return;
-    if (live.size >= MAX_LIVE) remove(live.keys().next().value!);
+    if (live.size >= MAX_LIVE) {
+      const first = ordinary.values().next().value;
+      if (!first && lowPriority) return;
+      remove(first ?? live.keys().next().value!);
+    }
     const outer = document.createElement('div');
     outer.className = 'popup-anchor';
     const inner = document.createElement('div');
@@ -195,6 +203,7 @@ export function createPopups(prefs: Prefs): Popups {
     object.position.copy(at);
     object.position.z += 0.3;
     root.add(object);
+    if (lowPriority) ordinary.add(object);
     keep(object, lifetime);
     return object;
   };
@@ -351,6 +360,14 @@ export function createPopups(prefs: Prefs): Popups {
         },
         cls.join(' '),
         award || highlight ? 1200 : 700,
+        !debit &&
+          !award &&
+          !highlight &&
+          !points &&
+          chips >= 0 &&
+          added >= 0 &&
+          !cash &&
+          factors.length === 0,
       );
       if (award && label) label.renderOrder = 2;
     },

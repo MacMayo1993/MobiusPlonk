@@ -200,10 +200,7 @@ export function mountMint(handlers: MintHandlers): MintView {
     contract.classList.remove('is-hovered');
   };
   contract.addEventListener('pointermove', (e) => {
-    if (
-      document.body.dataset.motion === 'reduced' ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
+    if (document.documentElement.dataset.motion === 'reduced') {
       return;
     }
     const r = contract.getBoundingClientRect();

@@ -42,6 +42,7 @@ export function mountAnnouncer(root: HTMLElement): Announcer {
     if (!current) return;
     const { node, done } = current;
     current = null;
+    node.inert = true;
     node.classList.add('is-leaving');
     window.setTimeout(() => node.remove(), 220);
     done();
@@ -102,9 +103,7 @@ export function mountAnnouncer(root: HTMLElement): Announcer {
         root.append(node);
 
         const timers: number[] = [];
-        const reduced =
-          document.body.dataset.motion === 'reduced' ||
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const reduced = document.documentElement.dataset.motion === 'reduced';
 
         if (!reduced && letters.length > 0) {
           const step = 36;
@@ -128,7 +127,6 @@ export function mountAnnouncer(root: HTMLElement): Announcer {
               letters.forEach((span, i) => {
                 const rev = letters.length - 1 - i;
                 span.classList.remove('sweep-ltr');
-                void span.offsetWidth;
                 span.style.setProperty('--dur', `${dur}ms`);
                 span.style.setProperty('--delay', `${rev * step}ms`);
                 span.classList.add('sweep-rtl');
