@@ -864,8 +864,7 @@ body {
   outline: 2px solid #795528;
 }
 
-/* The hidden board element still frames the WebGL cabinet. Let clicks on the
-   glass reach the overlay so a landed PLONK can open its own history. */
+/* The hidden board element still frames the WebGL cabinet. */
 #app.is-stage-clear,
 .stage-summary-overlay #board {
   visibility: hidden;

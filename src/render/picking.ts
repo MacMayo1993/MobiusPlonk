@@ -13,7 +13,6 @@ export function nearestPeg(
   candidates: readonly number[],
   positionOf: (pegId: number) => THREE.Vector3 | null,
   reachPx: number,
-  useDepth = false,
 ): number | null {
   const rect = canvas.getBoundingClientRect();
   const point = new THREE.Vector3();
@@ -22,10 +21,7 @@ export function nearestPeg(
   for (const id of candidates) {
     const pos = positionOf(id);
     if (!pos) continue;
-    point
-      .copy(pos)
-      .setZ(useDepth ? pos.z : 0.2)
-      .project(camera);
+    point.copy(pos).setZ(0.2).project(camera);
     const x = rect.left + ((point.x + 1) / 2) * rect.width;
     const y = rect.top + ((1 - point.y) / 2) * rect.height;
     const distance = (x - clientX) * (x - clientX) + (y - clientY) * (y - clientY);

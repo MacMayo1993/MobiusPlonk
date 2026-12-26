@@ -144,7 +144,7 @@ export function buildTutorialPages(): readonly BookPage[] {
       ],
       actionLabel: 'Aim for gold',
       action:
-        'Tap when the chip grows gold wings to launch from both ends. Tap a landed PLONK to replay its journey.',
+        'Tap when the chip grows gold wings to launch from both ends. Tap Replay on the results to watch a journey again.',
     },
     {
       key: '02-workshop',

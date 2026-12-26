@@ -2836,25 +2836,6 @@ function main(): void {
       open: shareClip,
     });
   }
-  function inspectLanded(event: MouseEvent) {
-    if (!histories.size) return false;
-    const id = nearestPeg(
-      stage.camera,
-      stage.renderer.domElement,
-      event.clientX,
-      event.clientY,
-      [...histories.keys()].reverse(),
-      discs.positionOf,
-      Math.max(15, pickReach() * 0.75),
-      true,
-    );
-    if (id !== null) {
-      boardPress = null;
-      showHistory([...histories.values()], histories.get(id)!);
-      return true;
-    }
-    return false;
-  }
 
   function showDropSummary(
     result: ReturnType<typeof roundClearModel> | ReturnType<typeof dropRecapModel>,
@@ -2915,9 +2896,6 @@ function main(): void {
       showPaths(routes, focus);
       stage.setBoardView(1, 0, 0);
       stage.setTopAligned(false);
-      modal.element.addEventListener('click', (event) => {
-        if (event.target === modal.element) inspectLanded(event);
-      });
       if (!count.steps.length || skipping || prefs.reducedMotion || !prefs.popups) return;
       const { weight, debit, before } = count;
       tallyShow = playTally(modal.element, count.steps, {
@@ -4116,7 +4094,6 @@ function main(): void {
       if (hit !== null) heatmap.inspect(hit);
       return;
     }
-    if (!busy && playing === 'none' && shown?.phase === 'aiming' && inspectLanded(event)) return;
     const peg = tappedSpecialPeg(event);
     if (peg !== null) {
       openPeg(peg);
@@ -5864,7 +5841,7 @@ function main(): void {
               bookInk('blue', `${score(result.chips)} PLONKS`),
               ' × ',
               bookInk('red', `${formatMilli(result.multMilli, 3)} mult`),
-              '\nThe trail changes color at the rail. Tap a landed PLONK after a clear to replay its journey.',
+              '\nThe trail changes color at the rail. Tap Replay on the results to watch a journey again.',
             ],
             'Try a drop',
             beginPractice,

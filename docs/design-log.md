@@ -1,5 +1,12 @@
 # Design log
 
+## 2026-12-26 · Resting PLONKS no longer take taps (presentation only)
+
+PLONKS from earlier drops rest in the catchers, and each was an unmarked tap target for its replay. A tap
+low on the board opened a replay instead of launching, and a steering tap that landed as the drop ended
+hit one on the results sheet. Replays now open only from **Replay** on the results and from the receipt.
+The replay's own list still reaches every PLONK of the round.
+
 ## 2026-12-26 · Goals checked against steering, and an update prompt (presentation only)
 
 **The goals stay.** The bot can now steer (`tools/runbot.ts --steer`, `tools/steeringHand.ts`), with a late,
