@@ -692,6 +692,8 @@ export interface PauseInfo {
 }
 
 export interface PauseHandlers {
+  /** Shown and hidden by the caller: a new version can turn up while the sheet is open. */
+  readonly update: HTMLElement;
   readonly onReceipt: (() => void) | null;
   readonly onRelics: (() => void) | null;
   onResume(): void;
@@ -763,7 +765,7 @@ export function pauseBody(info: PauseInfo, handlers: PauseHandlers): HTMLElement
   );
   if (!info.daily) more.append(button('Abandon run', 'btn pause-abandon', handlers.onAbandon));
   details.append(more);
-  body.append(el('p', 'end-detail', info.round), resume, toggles, details);
+  body.append(el('p', 'end-detail', info.round), resume, handlers.update, toggles, details);
   return body;
 }
 

@@ -5230,6 +5230,26 @@ body[data-motion='reduced'] .logo-chip {
   pointer-events: auto;
 }
 
+/* A newer version of the game is waiting. */
+.update-ready {
+  min-height: 48px;
+  border-color: #c9a86a;
+}
+
+.update-ready[hidden] {
+  display: none;
+}
+
+.menu-update {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 1;
+  width: max-content;
+  pointer-events: auto;
+  transform: translateX(-50%);
+}
+
 /* The three places, for anyone who would rather press than swipe. */
 .menu-places {
   position: absolute;
@@ -5297,6 +5317,10 @@ body[data-phase='menu'] {
 }
 
 @media (max-height: 520px) and (orientation: landscape) {
+  .menu-update {
+    left: max(16px, env(safe-area-inset-left));
+    transform: none;
+  }
   .menu-actions {
     top: calc(100% + 4px);
   }

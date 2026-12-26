@@ -276,6 +276,7 @@ import { itemArt } from '../ui/workshopArt.ts';
 import { relicLabel } from '../ui/relicLabel.ts';
 import { inventions, canTradeDraft } from '../meta/inventions.ts';
 import { chooseInvention } from '../ui/inventionPicker.ts';
+import { builtFiles, createFreshBuild, fetchThisPage } from './freshBuild.ts';
 import { bindSteering, createSteering } from './tilt.ts';
 import { createController, type DispatchResult } from './controller.ts';
 import {
@@ -1007,6 +1008,23 @@ function main(): void {
   let socketsKey = '';
   let stampsKey: string | null = null;
   let pauseModal: Modal | null = null;
+  // A tab left open keeps running the version it loaded, so look for a newer one on the way back to it.
+  const freshBuild = createFreshBuild(
+    new Set(builtFiles(document.documentElement.outerHTML)),
+    fetchThisPage,
+    showUpdate,
+  );
+  const pauseUpdate = button('Update ready', 'btn btn-wide update-ready', takeUpdate);
+  function showUpdate(): void {
+    menu.setUpdate(freshBuild.ready);
+    // Never in the middle of a drop.
+    pauseUpdate.hidden = !freshBuild.ready || playing !== 'none' || busy;
+  }
+  function takeUpdate(): void {
+    const kept = [controller.retrySave(), daily.retrySave()].every(Boolean);
+    if (kept) window.location.reload();
+    else announcer.toast('Your run is not saved yet. Try again in a moment.');
+  }
 
   // The drop meter while a Contract is aiming. The marker's position is a pure function of how
   // long this drop's meter has been sweeping (core `meterPosition`); a launch uses the position
@@ -1577,6 +1595,7 @@ function main(): void {
     onNewGame: () => {
       if (titleReady()) openContracts();
     },
+    onUpdate: takeUpdate,
     onPlace: turnTitleTo,
   });
   let guide: ReturnType<typeof mountRunGuide> | null = null;
@@ -4907,6 +4926,8 @@ function main(): void {
     const home = mint.state();
     const waiting = home.seenAt > 0 && Date.now() - home.seenAt >= MINT.away.minSeconds * 1000;
     const packs = Math.floor(home.seals / SEAL_SHOP.packPrice) + (home.pendingPack ? 1 : 0);
+    // Also on arrival: the page a browser had kept can be older than the site.
+    freshBuild.check();
     menu.show({
       place: titlePlace,
       saved: saved ? contractHint(saved) : null,
@@ -5274,6 +5295,8 @@ function main(): void {
     deposits.clear();
     controller.retrySave();
     paused = true;
+    showUpdate();
+    freshBuild.check();
     const activeRound = shown.workshop?.nextRound ?? shown.round;
     const cleared = shown.workshop ? shown.round : Math.max(0, shown.round - 1);
     let seals = (shown.stats.overkillSeals ?? 0) + (shown.stats.endlessSeals ?? 0);
@@ -5305,6 +5328,7 @@ function main(): void {
           daily: !!shown.daily,
         },
         {
+          update: pauseUpdate,
           onResume: () => pauseModal?.close(),
           onReceipt: openLastReceipt,
           onRelics: relics.length ? () => openRelics(relics) : null,
@@ -6240,7 +6264,7 @@ function main(): void {
     if (document.hidden) {
       pegDrag.cancel();
       haptics.stop();
-    }
+    } else freshBuild.check();
     if (document.hidden && mode === 'game' && !modals.isOpen()) openPause();
     if (mode === 'mint') {
       if (document.hidden) markSeen();
