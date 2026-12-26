@@ -78,6 +78,7 @@ export function liveRelay(
   // lead. A second, finer line follows another chip without covering the lead.
   const mesh = new THREE.Group();
   mesh.name = 'Relic relays';
+  mesh.visible = false;
   const lanes = [0, 1].map((i) => {
     const beam = createRelayBeam();
     mesh.add(beam.mesh);
@@ -102,6 +103,7 @@ export function liveRelay(
     reader.clear();
     pending.length = 0;
     for (const lane of lanes) retire(lane);
+    mesh.visible = false;
   }
   function start(lane: Lane, link: ContactLinks, delay: number) {
     lane.path.push(peg(link.peg));
@@ -175,6 +177,7 @@ export function liveRelay(
       }
       pending.length = 0;
       for (const lane of lanes) advance(lane, dt);
+      mesh.visible = lanes.some((lane) => lane.beam.mesh.visible);
     },
   };
 }

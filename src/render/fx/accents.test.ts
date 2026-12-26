@@ -170,14 +170,23 @@ it('follows two concurrent chains, acknowledges overflow and pays only completed
         after: { ...DISC_START, chips: DISC_START.chips + 10 + id },
       });
   }
+  expect(relay.mesh.visible).toBe(false);
   for (let i = 0; i < 6; i++) chain(i);
   relay.update(0.1);
+  expect(relay.mesh.visible).toBe(true);
   expect(relay.mesh.children.filter((c) => c.visible)).toHaveLength(2);
   expect(pulse).toHaveBeenCalledTimes(4);
-  relay.update(0.4);
+  relay.update(0.3);
+  expect(relay.mesh.children.filter((c) => c.visible)).toHaveLength(1);
+  expect(relay.mesh.visible).toBe(true);
+  relay.update(0.1);
+  expect(relay.mesh.visible).toBe(false);
   expect(pay.mock.calls.map((c) => c[1])).toEqual([15, 14]);
   chain(0);
+  relay.update(0.1);
+  expect(relay.mesh.visible).toBe(true);
   relay.clear();
+  expect(relay.mesh.visible).toBe(false);
   relay.update(1);
   expect(pay).toHaveBeenCalledTimes(2);
 });
