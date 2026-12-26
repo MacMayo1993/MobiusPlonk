@@ -593,4 +593,5 @@ for (const strategy of strategies) {
     print(report);
   }
 }
-console.log(`\n${((Date.now() - started) / 1000).toFixed(1)}s`);
+// To stderr, so that --json leaves nothing but records on stdout.
+console.error(`\n${((Date.now() - started) / 1000).toFixed(1)}s`);
