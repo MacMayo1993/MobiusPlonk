@@ -1,3 +1,4 @@
+import { GOLD_INKS, middle, PLONK_INKS, rays, shower } from './sparkle.ts';
 import type { RelicId } from '../core/index.ts';
 import { button, el, score } from './dom.ts';
 import { cardFace } from './workshop.ts';
@@ -103,5 +104,14 @@ export function dailyResultBody(model: DailyResultModel, handlers: DailyResultHa
   if (handlers.onClip) actions.append(button('Share clip', 'btn', handlers.onClip));
   actions.append(button('Done', 'btn', handlers.onDone));
   body.append(bars, stats, note, actions);
+  // The goal is beaten as the last bar fills (daily-bar in daily.css).
+  if (won)
+    window.setTimeout(() => {
+      const at = middle(body.isConnected ? body.querySelector('.daily-score') : null);
+      if (!at) return;
+      rays(at.x, at.y, '#ffcf5c', 190, 1, true);
+      const colours = [...PLONK_INKS, ...GOLD_INKS];
+      shower({ ...at, count: 60, colours, shape: 'disc', speed: 520, wide: at.w / 3 });
+    }, 700);
   return body;
 }

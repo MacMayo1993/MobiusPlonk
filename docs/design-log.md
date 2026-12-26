@@ -1,5 +1,22 @@
 # Design log
 
+## 2026-12-26 · Menus, packs, stamps and scores get real matter (presentation only)
+
+The drop had better light than the pages around it. Those moments now throw something, and land harder:
+
+- **Title.** The word bursts outward as small PLONKS, blue on one side and red on the other, which tumble,
+  hang and fall onto the pegs. The page after it opens when the last one lands, about 870 ms (was 620).
+- **Packs.** The foil sheds as it tears, light and flakes leave the opening, and cards turn over as they are
+  dealt. Each card's light follows its rarity; commons get none, so the rest mean something.
+- **Stamps and scores.** The clear, boss and combination plates, rank stamps, minted PLONKS, goal tile, score
+  flights and tally strike with sparks. Light behind a figure is soft, so the figure stays readable.
+- **Pages.** Pages swing up, leaves turn further, and callouts, catcher labels, toasts and shelves settle.
+- **Board celebrations** throw tumbling foil. Moving air keeps the old wisps.
+
+`ui/sparkle.ts` draws every page effect on one canvas, capped at 260 pieces and 1.5 pixels per point. It is
+on the page only while something is in the air, takes no taps, and stays off under Reduced motion. With
+Flashes off, its rings and rays go and the paper stays.
+
 ## 2026-12-26 · Launch, wake, hits, crossings and catches redrawn (presentation only)
 
 Filmed frame by frame, the most-seen moments were the plainest. Same events and timing, better light:

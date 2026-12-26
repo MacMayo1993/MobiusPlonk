@@ -1,5 +1,12 @@
 import type { PackKind } from '../core/index.ts';
-import { packArt } from './packArt.ts';
+import { BYRNE, packArt } from './packArt.ts';
+import { GOLD_INKS, rays, ripple, shower } from './sparkle.ts';
+
+const PACK_INK: Record<PackKind, string> = {
+  peg: BYRNE.red,
+  relic: BYRNE.blue,
+  plonk: BYRNE.yellow,
+};
 
 const still = () =>
   document.documentElement.dataset.motion === 'reduced' ||
@@ -27,6 +34,18 @@ export function sealPack(tile: HTMLButtonElement, kind: PackKind) {
     if (!still())
       strip.style.transform =
         'translateY(' + -fraction * 7 + 'px) rotate(' + -fraction * 13 + 'deg)';
+    // The foil gives a little at the finger as it tears.
+    if (fraction > 0.08 && fraction < 1)
+      shower({
+        x: e.clientX,
+        y: art.getBoundingClientRect().top + 6,
+        count: 1,
+        colours: GOLD_INKS,
+        shape: 'foil',
+        speed: 130,
+        size: 2.6,
+        life: 0.7,
+      });
   }
   tile.addEventListener('pointerdown', (e) => {
     if (tile.disabled || e.button !== 0 || !e.isPrimary) return;
@@ -68,16 +87,37 @@ export function sealPack(tile: HTMLButtonElement, kind: PackKind) {
       flap.animate(
         [
           { transform: 'rotate(' + -fraction * 13 + 'deg)' },
-          { transform: 'translate(-25px,-44px) rotate(-32deg)' },
+          { transform: 'translate(-14px,-30px) rotate(-58deg)', offset: 0.35 },
+          { transform: 'translate(-46px,-12px) rotate(-190deg)', opacity: 0 },
         ],
-        { duration: 270, fill: 'forwards', easing: 'ease-out' },
+        { duration: 560, fill: 'forwards', easing: 'cubic-bezier(.2,.7,.4,1)' },
       );
+      // Light leaves through the tear, and the wrapper's foil goes with it.
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height * 0.12;
+      rays(x, y, '#ffd27a', Math.max(150, rect.width * 1.9), 0.8);
+      ripple(x, rect.top + rect.height / 2, '#ffe9b8', rect.height * 0.95, 0.5);
+      const throwUp = { x, y, angle: -Math.PI / 2, spread: 0.95, wide: rect.width * 0.4 };
+      shower({
+        ...throwUp,
+        count: 34,
+        shape: 'foil',
+        colours: [PACK_INK[kind], '#fff3cf', ...GOLD_INKS],
+        speed: 520,
+      });
+      shower({ ...throwUp, count: 22, colours: ['#fffbe8', '#ffd873'], speed: 640, life: 0.6 });
       const spent = paper.animate(
         [
-          { opacity: 1, transform: 'none' },
-          { opacity: 0, transform: 'translateY(18%) scale(.85)' },
+          { opacity: 1, transform: 'none', filter: 'brightness(1)' },
+          { opacity: 1, transform: 'scale(1.1,.94)', filter: 'brightness(1.7)', offset: 0.16 },
+          { opacity: 1, transform: 'translateY(-5%) scale(.97,1.05)', offset: 0.34 },
+          {
+            opacity: 0,
+            transform: 'translateY(46%) rotate(7deg) scale(.8)',
+            filter: 'brightness(1)',
+          },
         ],
-        { duration: 300, easing: 'ease-in' },
+        { duration: 560, easing: 'ease-in-out' },
       );
       spent.onfinish = spent.oncancel = () => paper.remove();
     },

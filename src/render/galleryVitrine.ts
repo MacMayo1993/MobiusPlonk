@@ -25,6 +25,7 @@ import {
   steelMaterial,
 } from './materials.ts';
 import { relicShopFace } from '../ui/workshop.ts';
+import { greetCard } from '../ui/cardEntrance.ts';
 import { relicLabel } from '../ui/relicLabel.ts';
 import { createMiroWeb } from './fx/miroWeb.ts';
 import { createSavantFx } from './fx/savantFx.ts';
@@ -874,6 +875,9 @@ export function createGalleryVitrine(
     feature(relic) {
       featured = relic;
       showFeatured();
+      const slot = relic === null ? undefined : slots.find((each) => each.relic === relic);
+      // The camera is still closing in, so its light waits until the card is nearly there.
+      if (slot) greetCard(slot.button, itemRarity('relic', relic!), 720);
     },
     clearPulses() {
       sweepAt = -Infinity;

@@ -1292,15 +1292,33 @@
     translateY(calc(var(--fan, 0) * var(--fan, 0) * 6px));
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion='reduced']) .shop-leaf .pack-reveal-cards .leaf-offer {
-    animation: pack-deal 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
-    animation-delay: calc(var(--deal, 0) * 110ms);
+  /* Only as the pack opens: later updates rebuild the row, and the cards stay put. */
+  :root:not([data-motion='reduced']) .shop-leaf .pack-reveal-cards.is-dealing .leaf-offer {
+    animation: pack-deal 0.62s cubic-bezier(0.2, 0.85, 0.3, 1) both;
+    animation-delay: calc(90ms + var(--deal, 0) * 130ms);
   }
 }
 @keyframes pack-deal {
-  from {
+  0% {
     opacity: 0;
-    transform: translate(calc(var(--fan) * -90%), 40%) rotate(0deg) scale(0.7);
+    filter: brightness(2.6);
+    transform: perspective(700px) translate(calc(var(--fan) * -95%), 70%) rotateY(-170deg)
+      scale(0.4);
+  }
+  12% {
+    opacity: 1;
+  }
+  55% {
+    filter: brightness(2.2);
+    transform: perspective(700px) translate(calc(var(--fan) * -8%), -9%) rotateY(-24deg) scale(1.1);
+  }
+  78% {
+    filter: brightness(1.15);
+    transform: perspective(700px) translateY(-2%) rotateY(9deg) rotate(calc(var(--fan) * 4deg))
+      scale(1.02);
+  }
+  100% {
+    filter: brightness(1);
   }
 }
 .shop-leaf .pack-skip {
@@ -1699,24 +1717,34 @@
 }
 /* Dealt from a deck just off the right of the leaf, turning square as it lands. */
 @keyframes leaf-deal {
-  from {
+  0% {
     opacity: 0;
-    transform: translate(46%, -18%) rotate(10deg) scale(1.05);
+    transform: perspective(700px) translate(70%, -34%) rotateY(-64deg) rotate(14deg) scale(1.12);
   }
-  45% {
+  30% {
     opacity: 1;
   }
-  to {
+  70% {
+    transform: perspective(700px) translate(-2%, 1%) rotateY(8deg) rotate(-1.5deg) scale(0.985);
+  }
+  100% {
     opacity: 1;
     transform: none;
   }
 }
 @keyframes leaf-pack-deal {
-  from {
+  0% {
     opacity: 0;
-    transform: translateY(-26%) rotate(-6deg);
+    transform: translateY(-70%) rotate(-11deg) scale(1.08);
   }
-  to {
+  55% {
+    opacity: 1;
+    transform: translateY(3%) rotate(1.6deg) scale(1.03, 0.95);
+  }
+  78% {
+    transform: translateY(-1.5%) rotate(-0.6deg) scale(0.99, 1.02);
+  }
+  100% {
     opacity: 1;
     transform: none;
   }

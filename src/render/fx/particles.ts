@@ -35,6 +35,8 @@ export interface BurstOptions {
   readonly gravity?: number;
   /** How solid the sparks start (0..1). */
   readonly brightness?: number;
+  /** Tumbling foil discs, for a celebration. Without it a burst is wisps of moving air. */
+  readonly foil?: boolean;
 }
 
 const VERTEX = /* glsl */ `
@@ -120,6 +122,21 @@ const WISP_FRAGMENT = /* glsl */ `
   void main() {
     vec2 p = gl_PointCoord - 0.5;
     p.y = -p.y;
+    if (vSeed > 1.5) {
+      // A foil disc: vAngle is its tumble, so it narrows edge-on, shows its darker back and
+      // flashes as it faces the lamp. The whole number in the seed marks it as foil.
+      float tilt = (vSeed - 2.0) * 6.2832;
+      vec2 q = vec2(cos(tilt) * p.x + sin(tilt) * p.y, cos(tilt) * p.y - sin(tilt) * p.x);
+      float facing = cos(vAngle);
+      q.y /= max(0.14, abs(facing));
+      float r = length(q) * 2.0;
+      float glint = pow(max(0.0, cos(vAngle - 0.5)), 14.0);
+      vec3 side = facing > 0.0 ? vTint.rgb * 1.25 : vTint.rgb * 0.62;
+      side = mix(side, vec3(1.9, 1.75, 1.4), glint);
+      side *= 1.0 - 0.35 * smoothstep(0.62, 0.86, r);
+      gl_FragColor = vec4(side, (1.0 - smoothstep(0.82, 0.96, r)) * vTint.a);
+      return;
+    }
     float c = cos(vAngle);
     float s = sin(vAngle);
     float along = c * p.x + s * p.y;
@@ -376,6 +393,7 @@ export function createParticles(capacity = 900): Particles {
     seconds: number,
     radius: number,
     fall: number,
+    foil = false,
   ): void => {
     const i = next;
     next = (next + 1) % capacity;
@@ -388,7 +406,7 @@ export function createParticles(capacity = 900): Particles {
     age[i] = 0;
     startSize[i] = radius;
     gravity[i] = fall;
-    seedArr[i] = Math.random();
+    seedArr[i] = Math.random() * 0.999 + (foil ? 2 : 0);
     // Wisps curl one way or the other, a few hard: air, not shrapnel.
     swirl[i] = (Math.random() < 0.5 ? -1 : 1) * (1.6 + Math.random() * 3.4);
     heading[i] = Math.atan2(vy, vx);
@@ -412,6 +430,7 @@ export function createParticles(capacity = 900): Particles {
         bias = 0,
         gravity: fall = 0,
         brightness = 0.9,
+        foil = false,
       } = options;
       for (let n = 0; n < count; n++) {
         // Random direction, mostly in the board plane so sparks skate over the enamel.
@@ -430,6 +449,7 @@ export function createParticles(capacity = 900): Particles {
           seconds * (0.6 + Math.random() * 0.6),
           radius * (0.6 + Math.random() * 0.8),
           fall,
+          foil,
         );
       }
     },
@@ -621,29 +641,32 @@ export function createParticles(capacity = 900): Particles {
         alive++;
         const drag = Math.exp(-dt * 2.6);
         // Turn the velocity a little each frame: every wisp curls into a spiral as it slows.
-        const turn = swirl[i]! * dt * (1 - k * 0.5);
+        const foil = seedArr[i]! >= 2;
+        const turn = foil ? 0 : swirl[i]! * dt * (1 - k * 0.5);
         const cs = Math.cos(turn);
         const sn = Math.sin(turn);
         const vx = velocity[i * 3]!;
         const vy = velocity[i * 3 + 1]!;
         velocity[i * 3] = (vx * cs - vy * sn) * drag;
         // Warm air rises: a gentle lift instead of a fall, unless the burst asked for gravity.
-        velocity[i * 3 + 1] = (vx * sn + vy * cs) * drag - gravity[i]! * dt + 0.35 * dt;
+        velocity[i * 3 + 1] =
+          (vx * sn + vy * cs) * drag - gravity[i]! * dt + (foil ? -1.6 : 0.35) * dt;
         velocity[i * 3 + 2] = velocity[i * 3 + 2]! * drag;
         const hx = velocity[i * 3]!;
         const hy = velocity[i * 3 + 1]!;
-        if (hx * hx + hy * hy > 1e-6) heading[i] = Math.atan2(hy, hx);
+        if (foil) heading[i] = heading[i]! + swirl[i]! * 3.4 * dt;
+        else if (hx * hx + hy * hy > 1e-6) heading[i] = Math.atan2(hy, hx);
         position[i * 3] = position[i * 3]! + velocity[i * 3]! * dt;
         position[i * 3 + 1] = position[i * 3 + 1]! + velocity[i * 3 + 1]! * dt;
         position[i * 3 + 2] = position[i * 3 + 2]! + velocity[i * 3 + 2]! * dt;
         // Breathe in fast, thin out slowly: air gathers, then disperses.
-        const fade = Math.min(1, k * 9) * (1 - k) * (1 - k * 0.4);
+        const fade = foil ? Math.min(1, (1 - k) * 3) : Math.min(1, k * 9) * (1 - k) * (1 - k * 0.4);
         tint[i * 4] = base[i * 3]!;
         tint[i * 4 + 1] = base[i * 3 + 1]!;
         tint[i * 4 + 2] = base[i * 3 + 2]!;
         tint[i * 4 + 3] = fade * strength[i]!;
         // A wisp spreads as it thins.
-        size[i] = startSize[i]! * (1.9 + 1.4 * k);
+        size[i] = startSize[i]! * (foil ? 0.95 : 1.9 + 1.4 * k);
       }
       live = alive;
       angleAttr.needsUpdate = true;

@@ -18,6 +18,7 @@ import {
   type MintState,
 } from '../meta/mint.ts';
 import { button, el } from './dom.ts';
+import { greetCards } from './cardEntrance.ts';
 import { rubricate, tutorialLettering } from './narration.ts';
 import { PACK_LABEL } from './packArt.ts';
 import { itemArt } from './workshopArt.ts';
@@ -512,6 +513,7 @@ export function sealShop(
         return card;
       }),
     );
+    greetCards(packGrid);
   }
 
   function update() {

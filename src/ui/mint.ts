@@ -1,5 +1,6 @@
 import { mintRackPortrait } from '../render/mintCoinArt.ts';
 import { bump, button, el } from './dom.ts';
+import { GOLD_INKS, middle, ripple, shower } from './sparkle.ts';
 import { attachSpiralOrb } from './menu.ts';
 
 /** The roguelike mode's name, as the player sees it. In code it is still a Contract. */
@@ -623,6 +624,13 @@ export function mountMint(handlers: MintHandlers): MintView {
       node.classList.remove('is-minted');
       void node.offsetWidth;
       node.classList.add('is-minted');
+      // The die lands a third of the way in (slot-minted in styles.css).
+      window.setTimeout(() => {
+        const at = middle(node.isConnected ? node : null);
+        if (!at) return;
+        ripple(at.x, at.y, '#ffd873', at.w * 0.9, 0.4);
+        shower({ ...at, count: 16, colours: GOLD_INKS, speed: 300 });
+      }, 210);
     },
   };
 }
