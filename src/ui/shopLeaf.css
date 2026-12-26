@@ -1301,7 +1301,7 @@
 @keyframes pack-deal {
   0% {
     opacity: 0;
-    filter: brightness(2.6);
+    filter: brightness(calc(1 + 1.6 * var(--pulse)));
     transform: perspective(700px) translate(calc(var(--fan) * -95%), 70%) rotateY(-170deg)
       scale(0.4);
   }
@@ -1309,11 +1309,11 @@
     opacity: 1;
   }
   55% {
-    filter: brightness(2.2);
+    filter: brightness(calc(1 + 1.2 * var(--pulse)));
     transform: perspective(700px) translate(calc(var(--fan) * -8%), -9%) rotateY(-24deg) scale(1.1);
   }
   78% {
-    filter: brightness(1.15);
+    filter: brightness(calc(1 + 0.15 * var(--pulse)));
     transform: perspective(700px) translateY(-2%) rotateY(9deg) rotate(calc(var(--fan) * 4deg))
       scale(1.02);
   }

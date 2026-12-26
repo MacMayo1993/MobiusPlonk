@@ -109,7 +109,12 @@ export function sealPack(tile: HTMLButtonElement, kind: PackKind) {
       const spent = paper.animate(
         [
           { opacity: 1, transform: 'none', filter: 'brightness(1)' },
-          { opacity: 1, transform: 'scale(1.1,.94)', filter: 'brightness(1.7)', offset: 0.16 },
+          {
+            opacity: 1,
+            transform: 'scale(1.1,.94)',
+            filter: 'brightness(calc(1 + 0.7 * var(--pulse)))',
+            offset: 0.16,
+          },
           { opacity: 1, transform: 'translateY(-5%) scale(.97,1.05)', offset: 0.34 },
           {
             opacity: 0,

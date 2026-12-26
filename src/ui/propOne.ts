@@ -35,6 +35,9 @@ export function propOneFigure(round: number): string {
   const drawing = (n: number) => (n === step ? ' class="prop-one-draw"' : '');
   const circle = (x: number, colour: string, n: number) =>
     `<circle cx="${x}" cy="${Y}" r="${R}" fill="none" stroke="${colour}" stroke-width="2" pathLength="1"${drawing(n)}/>`;
+  // A bright point of ink leads the line round (prop-one-tip in styles.css).
+  const tip = (shape: string) =>
+    `<${shape} fill="none" stroke-width="5" stroke-linecap="round" pathLength="1" class="prop-one-tip"/>`;
   const triangle = `M${ax} ${Y}L${bx} ${Y}L${MID} ${APEX_Y.toFixed(2)}Z`;
   const parts = [circle(ax, RED, 1)];
   if (step >= 2) parts.push(circle(bx, BLUE, 2));
@@ -46,6 +49,13 @@ export function propOneFigure(round: number): string {
   }
   parts.push(
     `<line x1="${ax}" y1="${Y}" x2="${bx}" y2="${Y}" stroke="${INK}" stroke-width="2.2"/>`,
+  );
+  parts.push(
+    tip(
+      step === 3
+        ? `path d="${triangle}"`
+        : `circle cx="${step === 1 ? ax : bx}" cy="${Y}" r="${R}"`,
+    ),
   );
   for (const x of [ax, bx]) parts.push(`<circle cx="${x}" cy="${Y}" r="3" fill="${INK}"/>`);
   return parts.join('');

@@ -7,8 +7,8 @@
   place-items: center;
   isolation: isolate;
   width: var(--launch-width, 100%);
-  max-width: 100%;
-  margin-left: clamp(0px, var(--launch-left, 0px), 100% - var(--launch-width, 100%));
+  /* It can pass the frame's sides to stay over the board (guideLayout in aimBar.ts). */
+  margin-left: var(--launch-left, 0px);
   min-height: 44px;
   padding: 0;
   background: linear-gradient(#090f1c, #143957 42%, #0c2845 53%, #07182a 90%);
@@ -330,8 +330,12 @@
 .meter-glint {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse 5px 22px, white, var(--ray) 48%, transparent);
-  animation: meter-flow 1.05s linear infinite;
+  /* A bolt with two sparks behind it, falling faster as it goes. */
+  background:
+    radial-gradient(ellipse 5px 24px at 50% 56%, white, var(--ray) 48%, transparent),
+    radial-gradient(ellipse 3px 10px at 50% 34%, white, var(--ray) 50%, transparent),
+    radial-gradient(ellipse 2px 5px at 50% 20%, white, var(--ray) 50%, transparent);
+  animation: meter-flow 0.8s cubic-bezier(0.5, 0, 0.8, 0.6) infinite;
 }
 @keyframes meter-flow {
   from {
@@ -487,6 +491,23 @@
     100% 0
   );
 }
+/* The notch wakes as the chip reaches it, and the red ends light the track they guard. */
+:root[data-motion='full'] .meter[data-zone='crit'] .meter-prize {
+  animation: meter-prize 0.3s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes meter-prize {
+  from {
+    transform: rotate(-90deg) scale(0.6);
+  }
+  to {
+    transform: rotate(0) scale(1.3);
+  }
+}
+.meter:is([data-zone='void'], [data-zone='red']) .meter-groove {
+  box-shadow:
+    inset 0 0 0 1px #ff764c,
+    inset 0 0 14px #ff3b2ec9;
+}
 /* Hide the aim artwork in flight. The live receipt and Skip always sit above the burst. */
 .meter.is-still :is(.meter-run, .meter-wake, .meter-light) {
   display: none;
@@ -516,17 +537,19 @@
 
 /* Dropping the fired attribute on re-aim cancels even a very fast Skip. */
 :root:not([data-motion='reduced']) .meter[data-fired] {
-  animation: meter-recoil 205ms ease-out;
+  animation: meter-recoil 300ms ease-out;
 }
 @keyframes meter-recoil {
-  16% {
-    transform: translateY(2px) scaleY(0.82);
+  12% {
+    filter: brightness(calc(1 + 0.8 * var(--pulse)));
+    transform: translateY(5px) scaleY(0.66);
   }
-  42% {
-    transform: translateY(-1px) scaleY(1.08);
+  38% {
+    filter: brightness(calc(1 + 0.25 * var(--pulse)));
+    transform: translateY(-3px) scaleY(1.2);
   }
-  70% {
-    transform: scaleY(0.96);
+  68% {
+    transform: translateY(1px) scaleY(0.94);
   }
 }
 

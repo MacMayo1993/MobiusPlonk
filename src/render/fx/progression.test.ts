@@ -94,7 +94,9 @@ it('deterministically reassembles the same chip after a rewind and retracts on d
     return Array.from(batch.instanceMatrix.array.slice(0, batch.count * 16));
   }
   const phase = draw(0.22);
-  expect(phase.length).toBe(36 * 16);
+  // Three hoops of twelve, and the twelve slivers thrown off once the casing locks.
+  expect(phase.length).toBe(48 * 16);
+  expect(draw(0.1)).toHaveLength(36 * 16);
   expect(draw(0.36)).not.toEqual(phase);
   expect(draw(0.22)).toEqual(phase);
   expect(draw(0.75)).toHaveLength(0);

@@ -46,6 +46,7 @@ const FRAGMENT = /* glsl */ `
   uniform float flat2d;
   uniform float level;
   uniform vec3 tint;
+  uniform float glow;
   varying vec2 vUv;
   vec3 paint(float x) {
     // Reflect at the edges so the turning ribbon always has sky behind it.
@@ -75,9 +76,16 @@ const FRAGMENT = /* glsl */ `
       // A new painting is mirrored on the back, so it reads the right way once it has turned.
       if (c >= 0.0) colour = paint(x);
       else colour = reveal > 0.5 ? next(1.0 - x) : dye(paint(x));
-      // Shade the ribbon as it goes edge on, with a glint where it catches the light.
-      colour *= 0.42 + 0.58 * abs(c);
-      colour += tint * 0.35 * pow(1.0 - abs(c), 5.0);
+      // Shade the ribbon as it goes edge on. Light runs up it with the fold: a wide bloom in the
+      // new face's colour, a hot line at the edge itself, and silk threads that show the turn.
+      float fold = 1.0 - abs(c);
+      float bloom = fold * fold * fold;
+      float core = pow(fold, 14.0);
+      float threads = 0.5 + 0.5 * sin(vUv.x * 30.0 + vUv.y * 14.0 + side * angle * 2.0);
+      float across = 1.0 - smoothstep(0.1, 0.75, abs(vUv.x - 0.5));
+      colour *= 0.38 + 0.62 * abs(c);
+      colour += glow * tint * bloom * (0.24 + 0.2 * threads * threads);
+      colour += glow * mix(tint, vec3(1.0, 0.95, 0.82), 0.7) * core * across * 0.55;
       colour = mix(front, colour, mixBack);
     }
     gl_FragColor = vec4(colour * level, 1.0);
@@ -105,6 +113,8 @@ export function createSkyTwist(prefs: Prefs): SkyTwist {
     flat2d: { value: 0 },
     level: { value: 1 },
     tint: { value: new THREE.Color() },
+    /** The band of light on the fold. Screen flashes off turns it out. */
+    glow: { value: 1 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -184,6 +194,7 @@ export function createSkyTwist(prefs: Prefs): SkyTwist {
       map.updateMatrix();
       uniforms.frame.value.copy(map.matrix);
       uniforms.level.value = intensity;
+      uniforms.glow.value = prefs.flashes ? 1 : 0;
       uniforms.turn.value = THREE.MathUtils.clamp(
         uniforms.turn.value + (returning ? -dt : dt) / TURN_SECONDS,
         0,

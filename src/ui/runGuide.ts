@@ -1,3 +1,4 @@
+import { GOLD_INKS, middle, ripple, shower } from './sparkle.ts';
 import type { Stage, endlessProgress } from '../core/index.ts';
 import { button, compactScore, el, score } from './dom.ts';
 import { signedScore } from './receiptView.ts';
@@ -141,6 +142,9 @@ export interface RoundIntro {
 }
 
 /** One opaque page for the level name, quota and active rules. */
+/** The inks of the figure's three steps (propOne.ts). */
+const INTRO_INKS = ['#bf5132', '#326c90', '#dfa635'];
+
 export function roundIntroPage(
   intro: RoundIntro & { label: string; title: string; detail: string },
   onBegin: () => void,
@@ -191,6 +195,17 @@ export function roundIntroPage(
   if (intro.detail) begin.append(el('span', 'round-intro-detail', intro.detail));
   begin.append(el('span', 'round-intro-action', 'Begin'));
   page.append(begin);
+  // The line closes (prop-one-draw in styles.css), or in round three the triangle fills.
+  window.setTimeout(
+    () => {
+      const at = middle(figure.isConnected ? figure : null);
+      if (!at) return;
+      ripple(at.x, at.y, INTRO_INKS[(intro.round - 1) % 3]!, at.w * 0.42, 0.6);
+      const colours = [INTRO_INKS[(intro.round - 1) % 3]!, ...GOLD_INKS];
+      shower({ ...at, count: 30, colours, shape: 'foil', speed: 380, wide: at.w * 0.2 });
+    },
+    intro.round === 3 ? 1300 : 1100,
+  );
   return { page, begin };
 }
 
