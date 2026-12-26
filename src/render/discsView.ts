@@ -359,6 +359,7 @@ export interface DiscsView {
   isCrowded(): boolean;
   forEachFlying(visit: (chip: THREE.Object3D, radius: number) => void): void;
   /** World position of a live disc, if it is on the board. */
+  flyingPosition(id: number): THREE.Vector3 | null;
   positionOf(id: number): THREE.Vector3 | null;
   /** The one chip still in the air, or null while there are none or several. The object is reused. */
   soleFlying(): FlyingChip | null;
@@ -982,6 +983,10 @@ export function createDiscsView(
         if (entry.live && !entry.resting && entry.object.visible) visit(entry.object, outerRadius);
       }
     },
+    flyingPosition(id) {
+      const entry = pool.get(id);
+      return entry?.live && !entry.resting && !entry.hidden ? entry.object.position : null;
+    },
     positionOf(id) {
       const entry = pool.get(id);
       return entry?.live ? entry.object.position : null;
@@ -1146,8 +1151,10 @@ export function createDiscsView(
             });
           }
         }
-        const charged = detail && tier >= 3;
-        const helix = detail && tier >= 5 && !entry.braided;
+        // Give a high mult its own wake even when the chip still has very little base.
+        const heat = tag?.heat ?? 0;
+        const charged = detail && (tier >= 3 || heat >= 0.42);
+        const helix = detail && (tier >= 5 || heat >= 0.85) && !entry.braided;
         const wake = !detail
           ? WAKE.crowded
           : helix

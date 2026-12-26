@@ -1,6 +1,6 @@
 import { mintRackPortrait } from '../render/mintCoinArt.ts';
 import { bump, button, el } from './dom.ts';
-import { GOLD_INKS, middle, ripple, shower } from './sparkle.ts';
+import { createMintPress } from './metalwork.ts';
 import { attachSpiralOrb } from './menu.ts';
 
 /** The roguelike mode's name, as the player sees it. In code it is still a Contract. */
@@ -88,8 +88,7 @@ export interface MintView {
   reset(): void;
   /** A little bounce on the bank when brass lands. */
   pulseBank(): void;
-  /** Light a slot up: a chip was just minted there. */
-  flashSlot(slot: number): void;
+  merge(from: number, to: number, buy: () => boolean): void;
 }
 
 /** A small brass coin before a price. */
@@ -319,6 +318,7 @@ export function mountMint(handlers: MintHandlers): MintView {
   };
 
   // Slots, rebuilt when the rack grows. `keys` remembers what each slot shows.
+  const press = createMintPress();
   let slotNodes: HTMLButtonElement[] = [];
   const keys: string[] = [];
   let model: MintModel | null = null;
@@ -608,6 +608,7 @@ export function mountMint(handlers: MintHandlers): MintView {
       upgradesDetail.textContent = ready > 0 ? `${ready} ready` : `Lv ${next.level}`;
     },
     reset() {
+      press.stop();
       setDrawer(false);
       selected = null;
       endDrag();
@@ -615,19 +616,14 @@ export function mountMint(handlers: MintHandlers): MintView {
     pulseBank() {
       bump(bankValue);
     },
-    flashSlot(slot) {
-      const node = slotNodes[slot];
-      if (!node) return;
-      node.classList.remove('is-minted');
-      void node.offsetWidth;
-      node.classList.add('is-minted');
-      // The die lands a third of the way in (slot-minted in styles.css).
-      window.setTimeout(() => {
-        const at = middle(node.isConnected ? node : null);
-        if (!at) return;
-        ripple(at.x, at.y, '#ffd873', at.w * 0.9, 0.4);
-        shower({ ...at, count: 16, colours: GOLD_INKS, speed: 300 });
-      }, 210);
+    merge(from, to, buy) {
+      const a = slotNodes[from],
+        b = slotNodes[to];
+      if (!a || !b) {
+        buy();
+        return;
+      }
+      press.perform(a, b, buy);
     },
   };
 }

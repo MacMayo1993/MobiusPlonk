@@ -70,10 +70,40 @@ export function createCapSettings(width: number, y: number, z: number) {
   mesh.frustumCulled = false;
   let current = 0;
   let currentStage: Stage | undefined;
+  // Store the exact finished poses. Each new Endless level seats the stones
+  // from the clasp outwards, with no extra draw or work once they lock.
+  const poses = new Float32Array(mesh.instanceMatrix.array.length);
+  let elapsed = Infinity;
+  const wave = new THREE.Matrix4();
+  const seatTime = 1.16;
+  function update(dt: number, still: boolean) {
+    if (elapsed >= seatTime) return;
+    elapsed = still ? seatTime : Math.min(seatTime, elapsed + dt);
+    for (let i = 0; i < mesh.count; i++) {
+      wave.fromArray(poses, i * 16);
+      const x = wave.elements[12]!,
+        y = wave.elements[13]!;
+      const t = THREE.MathUtils.clamp((elapsed - (0.59 * Math.abs(x)) / (width / 2)) / 0.55, 0, 1);
+      if (t < 1) {
+        const lift = Math.sin(t * Math.PI),
+          travel = (1 - t) ** 3;
+        wave.elements[0] *= 0.12 + 0.88 * t + 0.24 * lift;
+        wave.elements[5] *= 0.22 + 0.78 * t + 0.28 * lift;
+        wave.setPosition(x * (1 - 0.65 * travel), y - Math.sign(y) * 0.045 * lift, z + 0.09 * lift);
+      }
+      mesh.setMatrixAt(i, wave);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
   return {
     mesh,
+    update,
+    reveal() {
+      if (endlessProgress(current)) elapsed = 0;
+    },
     apply(level: number, stage: Stage) {
       if (current === level && currentStage === stage) return;
+      const changing = current !== level;
       current = level;
       currentStage = stage;
       const progress = endlessProgress(level);
@@ -99,6 +129,8 @@ export function createCapSettings(width: number, y: number, z: number) {
       }
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor!.needsUpdate = true;
+      poses.set(mesh.instanceMatrix.array);
+      elapsed = changing && progress ? 0 : Infinity;
     },
   };
 }
@@ -115,7 +147,7 @@ function plate(width: number, height: number) {
 }
 
 // A single milled strip runs along the stiles and turns sideways across both caps.
-function border(g: CanvasRenderingContext2D, finish: Finish, palette: Palette) {
+function border(g: CanvasRenderingContext2D, finish: Finish, palette: Palette, level: number) {
   const { metal, enamel, light } = palette;
   const { width, height } = g.canvas;
   const bevel = g.createLinearGradient(0, 0, width, 0);
@@ -164,14 +196,34 @@ function border(g: CanvasRenderingContext2D, finish: Finish, palette: Palette) {
     g.save();
     g.fillStyle = enamel;
     g.fillRect(3, 0, width - 6, height);
+    const progress = endlessProgress(level)!;
+    const turns = 6 + progress.step;
+    // Strands accumulate facets within a cycle and reverse handedness at the boss.
     for (const side of [-1, 1]) {
       g.strokeStyle = side === 1 ? metal : light;
       g.lineWidth = 5;
       g.beginPath();
       for (let y = 0; y <= height; y += 2) {
-        g.lineTo(width / 2 + side * 10 * Math.sin((turn * 9 * y) / height), y);
+        g.lineTo(
+          width / 2 +
+            side * 10 * Math.sin((turn * turns * y) / height) * (progress.cycle % 2 ? 1 : -1),
+          y,
+        );
       }
       g.stroke();
+    }
+    for (let n = 1; n < 2 * turns; n++) {
+      const y = (height * n) / (2 * turns);
+      g.fillStyle = n % 2 ? metal : light;
+      g.beginPath();
+      g.moveTo(16, y - 12);
+      g.lineTo(25, y);
+      g.lineTo(16, y + 12);
+      g.lineTo(7, y);
+      g.closePath();
+      g.fill();
+      g.fillStyle = enamel;
+      g.fillRect(13, y - 4, 6, 8);
     }
     g.restore();
     return;
@@ -361,10 +413,10 @@ export function createCabinetInlay(cabinet: Cabinet, frame: CabinetFrame) {
     apply(level: number) {
       const finish = cabinetFinish(level);
       const palette = finishPalette(level);
-      const nextEngraving = Math.min(level, 3);
+      const nextEngraving = finish === 'endless' ? level : Math.min(level, 3);
       if (palette === current && nextEngraving === engravingLevel) return;
-      if (palette !== current) {
-        border(strip.g, finish, palette);
+      if (palette !== current || finish === 'endless') {
+        border(strip.g, finish, palette, level);
         strip.texture.needsUpdate = true;
       }
       current = palette;

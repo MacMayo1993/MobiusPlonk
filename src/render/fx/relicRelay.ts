@@ -74,65 +74,110 @@ export function liveRelay(
   pay: (at: THREE.Vector3, gain: number) => void,
 ) {
   const reader = contactReader();
-  const beam = createRelayBeam();
-  let current: ContactLinks | undefined,
-    age = 0,
-    step = -1;
-  const path: THREE.Vector3[] = [];
+  // Wait until the ledger has filled in this frame's contacts before choosing a
+  // lead. A second, finer line follows another chip without covering the lead.
+  const mesh = new THREE.Group();
+  mesh.name = 'Relic relays';
+  mesh.visible = false;
+  const lanes = [0, 1].map((i) => {
+    const beam = createRelayBeam();
+    mesh.add(beam.mesh);
+    beam.mesh.material.opacity = i === 0 ? 1 : 0.66;
+    return {
+      beam,
+      age: 0,
+      step: -1,
+      link: undefined as ContactLinks | undefined,
+      path: [] as THREE.Vector3[],
+    };
+  });
+  type Lane = (typeof lanes)[number];
+  const pending: ContactLinks[] = [];
   const enabled = () => prefs.flashes && !prefs.reducedMotion && gallery.root.visible;
+  function retire(lane: Lane) {
+    lane.link = undefined;
+    lane.beam.mesh.visible = false;
+    lane.path.length = 0;
+  }
   function clear() {
     reader.clear();
-    current = undefined;
-    beam.mesh.visible = false;
-    path.length = 0;
+    pending.length = 0;
+    for (const lane of lanes) retire(lane);
+    mesh.visible = false;
+  }
+  function start(lane: Lane, link: ContactLinks, delay: number) {
+    lane.path.push(peg(link.peg));
+    for (const card of link.cards) {
+      const frame = gallery.framePosition(card);
+      if (!frame) {
+        retire(lane);
+        return false;
+      }
+      lane.path.push(frame);
+    }
+    lane.path.push(new THREE.Vector3());
+    lane.link = link;
+    lane.age = -delay;
+    lane.step = -1;
+    return true;
+  }
+  function advance(lane: Lane, dt: number) {
+    if (!lane.link) return;
+    const { cards, disc, gain } = lane.link;
+    const at = chip(disc);
+    if (!at) return retire(lane);
+    lane.age += dt;
+    if (lane.age <= 0) return;
+    lane.path[lane.path.length - 1]!.copy(at);
+    const progress = Math.min(1, lane.age / Math.min(0.78, 0.19 + 0.095 * cards.length));
+    const arrived = Math.floor(progress * (cards.length + 1));
+    while (lane.step + 1 < Math.min(arrived, cards.length))
+      gallery.pulse(cards[++lane.step]!, undefined, lane === lanes[0] ? 0xffd879 : 0x85eada);
+    lane.beam.draw(lane.path, progress, lane === lanes[0] ? 0.028 : 0.019);
+    if (progress >= 1) {
+      if (gain && prefs.popups) pay(at, gain);
+      retire(lane);
+    }
   }
   return {
-    mesh: beam.mesh,
+    mesh,
     clear,
     hit(event: LedgerEvent) {
       if (!enabled()) return;
       const link = reader.read(event);
-      if (!link || link.cards.length < 2 || link === current) return;
-      // One beam across the cabinet. A more valuable simultaneous chain wins.
-      if (current && (age > 0 || Math.abs(current.gain) >= Math.abs(link.gain))) return;
-      current = link;
-      age = 0;
-      step = -1;
-      path.length = 0;
+      if (
+        !link ||
+        link.cards.length < 2 ||
+        pending.includes(link) ||
+        lanes.some((l) => l.link === link)
+      )
+        return;
+      // Collapse a burst of contacts into the strongest one per chip.
+      const k = pending.findIndex((p) => p.disc === link.disc);
+      if (k < 0) pending.push(link);
+      else if (Math.abs(link.gain) >= Math.abs(pending[k]!.gain)) pending[k] = link;
     },
     update(dt: number) {
-      if (!current) return;
-      if (!enabled()) return clear();
-      const { cards, disc, peg: source, gain } = current;
-      if (!path.length) {
-        path.push(peg(source));
-        for (const card of cards) {
-          const frame = gallery.framePosition(card);
-          if (!frame) {
-            current = undefined;
-            return;
-          }
-          path.push(frame);
-        }
-        path.push(new THREE.Vector3());
-      }
-      const at = chip(disc);
-      if (!at) {
-        beam.mesh.visible = false;
-        current = undefined;
+      if (!enabled()) {
+        if (pending.length || lanes.some((l) => l.link)) clear();
         return;
       }
-      path[path.length - 1]!.copy(at);
-      age += dt;
-      const progress = Math.min(1, age / Math.min(1.2, 0.46 + 0.11 * cards.length));
-      const arrived = Math.floor(progress * (cards.length + 1)) - 1;
-      while (step < Math.min(arrived, cards.length - 1))
-        gallery.pulse(cards[++step]!, undefined, 0xffcc66);
-      beam.draw(path, progress, 0.029);
-      if (progress >= 1) {
-        if (gain && prefs.popups) pay(at, gain);
-        current = undefined;
+      if (pending.length > 1) pending.sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain));
+      for (const link of pending) {
+        const free = lanes.find((l) => !l.link);
+        if (
+          free &&
+          !lanes.some((l) => l.link?.disc === link.disc) &&
+          start(free, link, free === lanes[0] ? 0 : 0.062)
+        )
+          continue;
+        // Never queue old strikes for a chip which may already have landed.
+        // A short acknowledgement on the last card leaves the score visible.
+        gallery.pulse(link.cards[link.cards.length - 1]!, undefined, 0x87cece);
       }
+      pending.length = 0;
+      for (const lane of lanes) advance(lane, dt);
+      mesh.visible = lanes.some((lane) => lane.beam.mesh.visible);
     },
   };
 }

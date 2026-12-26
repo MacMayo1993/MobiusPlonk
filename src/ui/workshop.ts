@@ -516,12 +516,10 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
           () => (paid ? handlers.onPickPack(paid.kind, i) : handlers.onDraft(i)),
           paid ? 'Keep' : 'Keep and place',
         );
-        tile.style.setProperty('--deal', String(i));
         tile.style.setProperty('--fan', String(i - (cards.length - 1) / 2));
         return tile;
       }),
     );
-    revealCards.classList.toggle('is-dealing', !wasOpen);
     if (!wasOpen) greetCards(revealCards);
     if (!modals.isOpen() && (!wasOpen || focusedCard >= 0)) {
       const buttons = revealCards.querySelectorAll('button');

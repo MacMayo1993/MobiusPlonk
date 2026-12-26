@@ -1,3 +1,4 @@
+import { rebuildCollar } from './metalwork.ts';
 import { el } from './dom.ts';
 import { GOLD_INKS, middle, ripple, shower } from './sparkle.ts';
 
@@ -42,6 +43,7 @@ export function stampRank(holder: HTMLElement, rank: number, strike = false) {
   stamp.setAttribute('aria-hidden', 'true');
   holder.append(stamp);
   if (!strike || still()) return;
+  rebuildCollar(holder, rank);
   const press = el('i', 'brass-press');
   press.setAttribute('aria-hidden', 'true');
   holder.append(press);

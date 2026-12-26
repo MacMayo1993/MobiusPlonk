@@ -1,4 +1,5 @@
 import { LANDING_MILESTONE } from './fx/landingSeal.ts';
+import { createAccents } from './fx/accents.ts';
 import { liveRelay } from './fx/relicRelay.ts';
 import { createCabinetImpact } from './fx/cabinetImpact.ts';
 import { createScoreMeter, type ScoreStrike } from './impacts.ts';
@@ -12,6 +13,7 @@ import * as THREE from 'three';
 import {
   settle,
   buildPegs,
+  PLONK_RANK,
   PAIR_RULES,
   DISCS,
   launchHeight,
@@ -72,6 +74,9 @@ export interface Director {
    * score popups or large screen washes. Featured crossings can light the band.
    */
   setCalm(calm: boolean): void;
+  /** Telegraph incoming hazard positions during a boss entrance. */
+  warn(pegId: number, ink: number, life: number): void;
+  stopWarnings(): void;
   update(dt: number): void;
 }
 
@@ -155,7 +160,7 @@ export function createDirector(options: DirectorOptions): Director {
     prefs,
     options.vitrine,
     view.pegPosition,
-    discs.positionOf,
+    discs.flyingPosition,
     (at, gain) => {
       popups.word(
         at.clone(),
@@ -165,7 +170,13 @@ export function createDirector(options: DirectorOptions): Director {
       );
     },
   );
-  particles.root.add(reactions.mesh, impact.root, relay.mesh);
+  const accents = createAccents(
+    prefs,
+    view.pegPosition,
+    discs.flyingPosition,
+    frame.len(cabinet.discRadius),
+  );
+  particles.root.add(reactions.mesh, impact.root, relay.mesh, accents.mesh);
   const repairInk = 0x55dec3;
   function drawPath(id: number, from: number, tick: number, colour: number, strength: number) {
     const track = options.trackOf(id);
@@ -211,6 +222,7 @@ export function createDirector(options: DirectorOptions): Director {
   // lets both chips go so no energy line can jump between opposite rails.
   function railFork(event: LedgerEvent & { kind: 'cross' }, at: THREE.Vector3) {
     if (event.twinId === undefined) return;
+    if (!calm) accents.fork(event.discId, event.twinId, at);
     for (const id of [event.discId, event.twinId])
       reactions.send('fork', at, FACE_GLOW[event.face], at, id);
   }
@@ -426,6 +438,7 @@ export function createDirector(options: DirectorOptions): Director {
       view.glowFilament(source, colour, 1, true);
       if (proof) view.flashPeg(target, 1.45, colour, undefined, 'refund');
       if (!calm) {
+        accents.repair(source, target);
         const at = view.pegPosition(target);
         reactions.send('link', view.pegPosition(source), colour, at);
         reactions.send('repair', at, colour);
@@ -525,6 +538,8 @@ export function createDirector(options: DirectorOptions): Director {
             'popup-part',
             hex(PAIR_RULES[event.synergy].color),
           );
+        if (!calm && event.part && !event.passed && view.pegRank(event.pegId) === PLONK_RANK)
+          accents.crown(event.pegId);
         lastContactPeg.set(event.discId, event.pegId);
         if (!calm && !event.passed) view.recordContact(event.pegId);
         if (event.miroLink)
@@ -675,6 +690,10 @@ export function createDirector(options: DirectorOptions): Director {
         if (!event.left) view.exhaustBand(event.pegId);
         break;
       case 'transfer': {
+        if (!calm && event.novaBursts?.some((b) => b.points > 0)) {
+          const landing = lastBinLanding.get(event.discId);
+          if (landing) accents.redeem(view.binPosition(landing.row, landing.bin));
+        }
         if (calm) break;
         if (event.synergy)
           popups.word(
@@ -756,11 +775,13 @@ export function createDirector(options: DirectorOptions): Director {
             at,
             event.discId,
           );
+          accents.fork(event.discId, event.twinId, at);
           reactions.send('fork', at, FACE_GLOW[event.twinFace], at, event.twinId);
           if (event.sourceRelic === 'mobiusScissors') break;
         }
         if (event.sourceRelic === 'savantGalton') {
           view.flashPeg(event.pegId, 1.4, 0xffd26a);
+          if (!calm) accents.print('bell', view.pegPosition(event.pegId));
           options.vitrine.showGaltonFork(view.pegPosition(event.pegId), prefs.reducedMotion);
           break;
         }
@@ -768,6 +789,7 @@ export function createDirector(options: DirectorOptions): Director {
           const twin = options.trackOf(event.twinId);
           if (twin?.xs.length) {
             const at = frame.toWorld(twin.xs[0]!, twin.ys[0]!, DISC_Z);
+            if (!calm) accents.print('twin', at);
             options.vitrine.showMagritteTwin(at, prefs.reducedMotion);
             if (!calm) popups.word(at, RELICS.savantMagritte.callout, 'popup-cross');
           }
@@ -857,6 +879,7 @@ export function createDirector(options: DirectorOptions): Director {
           break;
         }
         if (event.webPeg !== undefined) {
+          if (!calm) accents.print('web', view.pegPosition(event.webPeg));
           options.vitrine.fireMiroPeg(event.webPeg, prefs.reducedMotion);
           popups.score(view.pegPosition(event.webPeg).clone().setZ(0.2), event.ops, event.cash);
           break;
@@ -867,6 +890,7 @@ export function createDirector(options: DirectorOptions): Director {
             event.proofPegs,
             event.proofFace,
           );
+          if (!calm) accents.print('proof', points[0]!, points[points.length - 1]!);
           options.vitrine.showEuclidProof(points, proofColour, prefs.reducedMotion);
           points.forEach((_, idx) => {
             if (!prefs.reducedMotion && idx > 0) {
@@ -887,6 +911,7 @@ export function createDirector(options: DirectorOptions): Director {
           const hitPeg = hitId !== undefined ? pegs[hitId] : undefined;
           if (hitPeg) {
             const { from, to } = lightMirror(view, cabinet, hitPeg);
+            if (!calm) accents.print('mirror', from, to);
             options.vitrine.showChiricoMirror(from, to, prefs.reducedMotion);
             if (!calm) popups.score(to.clone().setZ(0.2), event.ops, event.cash);
             break;
@@ -902,6 +927,7 @@ export function createDirector(options: DirectorOptions): Director {
               view.flashBin(landing.row, b, false);
               return view.binPosition(landing.row, b).clone();
             });
+            if (!calm) for (const at of [centre, ...targets]) accents.print('melt', at);
             options.vitrine.showDaliSplash(centre, targets, prefs.reducedMotion);
             if (!calm) {
               popups.word(centre.clone(), RELICS.savantDali.callout, 'popup-cross');
@@ -923,6 +949,7 @@ export function createDirector(options: DirectorOptions): Director {
             : frame.toWorld(cabinet.width / 2, cabinet.height - 40);
           const toPos = fromPos.clone();
           toPos.y = frame.toWorld(cabinet.width / 2, cabinet.launchY).y;
+          if (!calm) accents.print('stair', fromPos);
           options.vitrine.showEscherWarp(fromPos, toPos, prefs.reducedMotion);
           if (!calm) popups.word(toPos.clone(), RELICS.savantEscher.callout, 'popup-cross');
           break;
@@ -943,6 +970,8 @@ export function createDirector(options: DirectorOptions): Director {
         if (event.relic === 'savantMagritte') break;
         if (event.relic === 'savantMobius') {
           const centre = frame.toWorld(cabinet.width / 2, cabinet.height / 2, 0.04);
+          if (!calm)
+            accents.print('loop', centre, new THREE.Vector3(frame.worldWidth * 0.42, 0, 0));
           options.vitrine.showMobiusLoop(centre, frame.worldWidth, prefs.reducedMotion);
           if (!calm) {
             popups.word(centre.clone(), RELICS.savantMobius.callout, 'popup-cross');
@@ -962,6 +991,7 @@ export function createDirector(options: DirectorOptions): Director {
             view.flashBin('bottom', 3, false);
             view.flashBin('top', 2, false);
             view.flashBin('top', 3, false);
+            if (!calm) accents.print('bell', centerSlots[0]!.clone().lerp(centerSlots[1]!, 0.5));
             options.vitrine.showGaltonBell(centerSlots, prefs.reducedMotion);
             const mid = frame.toWorld(cabinet.width / 2, cabinet.launchY + 40, 0.1);
             if (!calm) {
@@ -1120,11 +1150,14 @@ export function createDirector(options: DirectorOptions): Director {
   };
 
   return {
+    warn: accents.warn,
+    stopWarnings: accents.stopWarnings,
     onEvent(event, coinColour) {
       award = calm ? undefined : meter.read(event);
       if (!calm) {
         impact.hit(event, award?.tier ?? 0);
         relay.hit(event);
+        accents.hit(event);
       }
       view.motifEvent(event);
       const link = calm ? undefined : trace.read(event);
@@ -1161,6 +1194,7 @@ export function createDirector(options: DirectorOptions): Director {
       meter.clear();
       impact.clear();
       relay.clear();
+      accents.clear();
       award = undefined;
       strikes.reset();
       reactions.clear();
@@ -1182,6 +1216,7 @@ export function createDirector(options: DirectorOptions): Director {
         meter.clear();
         impact.clear();
         relay.clear();
+        accents.clear();
       }
       calm = next;
     },
@@ -1190,6 +1225,7 @@ export function createDirector(options: DirectorOptions): Director {
       meter.clear();
       impact.clear();
       relay.clear();
+      accents.clear();
       award = undefined;
       strikes.reset();
       reactions.clear();
@@ -1216,6 +1252,7 @@ export function createDirector(options: DirectorOptions): Director {
       meter.advance(dt);
       impact.update(dt);
       relay.update(dt);
+      accents.update(dt, discs.isCrowded());
       strikes.update(dt);
       reactions.update(dt);
       for (let i = windows.length - 1; i >= 0; i--) {

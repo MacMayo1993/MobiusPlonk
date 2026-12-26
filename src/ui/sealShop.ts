@@ -495,7 +495,6 @@ export function sealShop(
         const rarity = itemRarity('part', id);
         const card = el('div', `pack-card is-${rarity}`);
         card.dataset.part = id;
-        card.style.setProperty('--i', String(index));
         attachTilt(card, 11);
         const badge = el('span', `pack-rarity is-${rarity}`, RARITY_LABEL[rarity]);
         const art = el('span', 'pack-card-art');

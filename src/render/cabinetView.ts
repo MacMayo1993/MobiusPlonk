@@ -117,6 +117,8 @@ export interface CabinetView {
   readonly root: THREE.Group;
   /** Level-specific case hardware, light and engraving. Level 1 restores the base finish. */
   setFinish(level: number, stage?: Stage): void;
+  revealFinish(): void;
+  pegRank(id: number): number;
   setPhonePegFaces(enabled: boolean): void;
   /** Hang the idle disc over a chute (the Mint, the title screen). */
   setSelectedChute(index: number): void;
@@ -161,7 +163,7 @@ export interface CabinetView {
   fitMotif(id: number, progress: number): void;
   motifEvent(event: LedgerEvent, animate?: boolean): void;
   resetMotifs(): void;
-  installPeg(pegId: number): void;
+  installPeg(pegId: number, rebuild?: boolean): void;
   /**
    * Trace the rim and show a scoring pattern on the glass. Strength 1
    * is a plain direct hit. A physical strike supplies its cabinet-space contact side.
@@ -1054,6 +1056,7 @@ export function createCabinetView(
   const filamentCol = new THREE.Color();
   // Seconds since the last physical strike, its push direction and its strength.
   const lockTime = 0.28;
+  const unlockTime = 0.23;
   const installing = new Float32Array(pegs.length);
   const spinAxis = new THREE.Vector3(0, 0, 1);
   const knockAge = new Float32Array(pegs.length).fill(KNOCK_SETTLE);
@@ -1141,7 +1144,11 @@ export function createCabinetView(
           ? 0.28 - 0.24 * Math.exp(-age / 0.12)
           : 0.28;
     const remaining = installing[id]!;
-    const liftOff = Math.max(0, (remaining - 0.09) / (lockTime - 0.09));
+    // Upgrades lift the old head free before the new metal locks down.
+    const liftOff =
+      remaining > lockTime
+        ? 1 - THREE.MathUtils.smoothstep(remaining, lockTime, lockTime + unlockTime)
+        : Math.max(0, (remaining - 0.09) / (lockTime - 0.09));
     const snap = remaining > 0 && remaining < 0.09 ? Math.sin((Math.PI * remaining) / 0.09) : 0;
     const pop =
       size * (stroke?.radius ?? 1) * (1 + swell * heat) * (1 + 0.32 * liftOff - 0.09 * snap);
@@ -2251,8 +2258,9 @@ export function createCabinetView(
       }
       refreshPegs();
     },
-    installPeg(pegId) {
-      if (parts[pegId] && !options.prefs.reducedMotion) installing[pegId] = lockTime;
+    installPeg(pegId, rebuild = false) {
+      if (parts[pegId] && !options.prefs.reducedMotion)
+        installing[pegId] = lockTime + (rebuild ? unlockTime : 0);
     },
     flashPeg(pegId, strength = 1, colour, rim, signal) {
       const at = pegPositions[pegId];
@@ -2382,6 +2390,8 @@ export function createCabinetView(
     setBacklight(amount) {
       backlight = amount;
     },
+    revealFinish: capSettings.reveal,
+    pegRank: (id) => badgeRanks.get(id) ?? 0,
     pegPosition: (pegId) => pegPositions[pegId]!,
     pegGlow: pegGlowHex,
     binPosition: (row, index) => bins[row][index]?.centre ?? new THREE.Vector3(),
@@ -2569,6 +2579,7 @@ export function createCabinetView(
       collars.update(dt, options.prefs.reducedMotion);
       transfers.update(dt);
       binPulses.update(dt);
+      capSettings.update(dt, options.prefs.reducedMotion);
       caseLights.update(dt);
       railInlays.update(dt);
 
