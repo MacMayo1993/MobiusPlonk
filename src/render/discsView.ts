@@ -24,6 +24,7 @@ import {
   TIER_FINISHES,
 } from './palette.ts';
 import { chipFaceTexture, chipRimTexture, fusionFaceTexture, glowTexture } from './textures.ts';
+import { createTrailMaterial } from './trailMaterial.ts';
 
 const STEEL_RADIUS = 1.135;
 const STEEL_TUBE = 0.05;
@@ -390,7 +391,23 @@ interface Trail {
   readonly mesh: THREE.Mesh;
   readonly points: THREE.Vector3[];
   colour: THREE.Color;
+  /** Length drawn last frame, so a bounce lets the tail catch up instead of cutting it. */
+  reach: number;
 }
+
+/** How far the light behind a PLONK reaches: a cap in chip radii, and seconds of travel. */
+const WAKE = {
+  crowded: { radii: 3, seconds: 0.1 },
+  plain: { radii: 6.5, seconds: 0.34 },
+  charged: { radii: 8, seconds: 0.38 },
+  helix: { radii: 9, seconds: 0.27 },
+} as const;
+
+/** Chip radii per second the tail closes up after the PLONK slows. */
+const WAKE_CATCH_UP = 16;
+/** Chip radii between the points kept behind a chip: 24 of them span the longest wake at any
+ * refresh rate. */
+const WAKE_STEP = 0.36;
 
 export function createTrail(material: THREE.Material): Trail {
   const geometry = new THREE.BufferGeometry();
@@ -406,6 +423,10 @@ export function createTrail(material: THREE.Material): Trail {
       THREE.DynamicDrawUsage,
     ),
   );
+  // Every strip, single, braided or helix, writes its two edges as neighbouring vertices.
+  const across = new Float32Array(TRAIL_POINTS * 4);
+  for (let i = 0; i < across.length; i++) across[i] = i % 2 ? -1 : 1;
+  geometry.setAttribute('across', new THREE.BufferAttribute(across, 1));
   const index: number[] = [];
   for (let i = 0; i < TRAIL_POINTS - 1; i++) {
     const a = i * 2;
@@ -423,7 +444,7 @@ export function createTrail(material: THREE.Material): Trail {
   mesh.name = 'PLONK trail';
   mesh.frustumCulled = false;
   mesh.renderOrder = 20;
-  return { mesh, points: [], colour: new THREE.Color() };
+  return { mesh, points: [], colour: new THREE.Color(), reach: 0 };
 }
 
 const braidBlue = new THREE.Color(0x4e9eff);
@@ -458,8 +479,10 @@ export function drawTrail(
     const y = p.y + (ahead.y - p.y) * overshoot;
     const fade =
       braidPhase === undefined ? Math.max(0, 1 - travelled / reach) : 1 - i / TRAIL_POINTS;
-    nx = (nx / length) * width * fade;
-    ny = (ny / length) * width * fade;
+    // Full behind the chip, then a long taper to a point.
+    const girth = width * (braidPhase === undefined && !helix ? fade ** 0.7 : fade);
+    nx = (nx / length) * girth;
+    ny = (ny / length) * girth;
     // Deflect only the fading wake. The head and every physics sample stay put.
     const bent = x + pull * width * 1.7 * (1 - fade) ** 2;
     const alpha = 0.94 * fade;
@@ -747,13 +770,8 @@ export function createDiscsView(
     entry.halo.scale.setScalar(radius * 3.4 * chipScale);
   };
   const FLIP_SPEED = Math.PI / 0.2; // radians per second
-  const trailMaterial = new THREE.MeshBasicMaterial({
-    vertexColors: true,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  // Compile both sides with the actual four-component vertex colours. Reuse
+  const trailMaterial = createTrailMaterial();
+  // Compile with the actual four-component vertex colours. Reuse
   // this buffer on the first flight instead of keeping a spare trail alive.
   let firstTrail: Trail | undefined = createTrail(trailMaterial);
   firstTrail.mesh.visible = false;
@@ -777,6 +795,7 @@ export function createDiscsView(
 
   const clearTrail = (entry: Entry): void => {
     entry.trail.points.length = 0;
+    entry.trail.reach = 0;
     drawTrail(entry.trail, 0);
   };
 
@@ -1129,11 +1148,30 @@ export function createDiscsView(
         }
         const charged = detail && tier >= 3;
         const helix = detail && tier >= 5 && !entry.braided;
-        const reach = Math.min(
-          (!detail ? 1.8 : helix ? 7 : charged ? 4 : 3) * r,
-          (distance * (helix ? 0.27 : charged ? 0.13 : 0.09)) / Math.max(dt, 0.001),
+        const wake = !detail
+          ? WAKE.crowded
+          : helix
+            ? WAKE.helix
+            : charged
+              ? WAKE.charged
+              : WAKE.plain;
+        const reach = Math.max(
+          Math.min(wake.radii * r, (distance * wake.seconds) / Math.max(dt, 0.001)),
+          Math.min(entry.trail.reach, wake.radii * r) - WAKE_CATCH_UP * r * dt,
         );
-        if (!head || distance > 0.0001) {
+        entry.trail.reach = reach;
+        const kept = points[1];
+        if (
+          head &&
+          kept &&
+          distance > 0.0001 &&
+          !helix &&
+          !entry.braided &&
+          head.distanceToSquared(kept) < (WAKE_STEP * r) ** 2
+        ) {
+          // Still close to the last kept point: carry the head along instead of adding one.
+          head.copy(entry.last).setZ(0.006);
+        } else if (!head || distance > 0.0001) {
           // Keep the two strands resolved even at 4× playback.
           const steps = helix && head ? Math.min(12, Math.ceil(distance / (0.48 * r))) : 1;
           for (let i = 1; i <= steps; i++) {
@@ -1152,7 +1190,7 @@ export function createDiscsView(
           .multiplyScalar(!detail ? 1 : charged ? 2.2 : 1 + 0.16 * tier);
         drawTrail(
           entry.trail,
-          r * (entry.braided ? 0.92 : !detail ? 0.52 : charged ? 0.84 : 0.68),
+          r * (entry.braided ? 0.92 : !detail ? 0.6 : charged ? 0.92 : 0.8),
           Math.max(0.0001, reach),
           entry.braided ? entry.braidPhase : undefined,
           pull,
