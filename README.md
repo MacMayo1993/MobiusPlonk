@@ -431,6 +431,8 @@ Open the URL printed by Vite. Append `?seed=123` to seed a **new** Contract. Rep
 | `npm run preview`                                 | Serve the production build locally                        |
 | `npm run balance`                                 | Compare opening drops across seeds                        |
 | `node tools/runbot.ts --runs 100 --strategy both` | Compare greedy and random Contract runs                   |
+| `node tools/runbot.ts --steer rails`              | The same runs with an imperfect hand steering             |
+| `node tools/dailyBot.ts`                          | How often each kind of steering beats the daily goal      |
 | `node tools/savantBalance.ts shots 32`            | Compare Savant combinations on seeded drops               |
 
 ### Further reading
