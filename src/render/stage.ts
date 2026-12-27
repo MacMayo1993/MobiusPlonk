@@ -2,6 +2,7 @@ import { adaptiveQuality, pixelCap, type Quality } from './adaptiveQuality.ts';
 import { coveredFrames } from './coveredFrames.ts';
 import { warmPasses } from './warmPasses.ts';
 import { lightSky } from './sky.ts';
+import { galleryLayout, SHELF, SHELF_MOUNT, type GalleryLayout } from './galleryLayout.ts';
 import { createSkyTwist } from './fx/skyTwist.ts';
 import { createSeamLens } from './fx/seamLens.ts';
 import * as THREE from 'three';
@@ -102,6 +103,11 @@ export interface Stage {
   /** Repaint after a board edit under an unchanged sheet. */
   invalidate(): void;
   setHeadroom(height: number): void;
+  /**
+   * Make room for the gallery's cards, over the board or beside it (galleryLayout.ts). `scene` names
+   * what else is on the screen; a new one measures the room again.
+   */
+  seatGallery(scene: string, spread?: boolean): void;
   /** Give the board the full width on a phone and rest it above the bottom buttons. */
   setTopAligned(top: boolean): void;
   setBoardView(scale: number, panX: number, panY: number): void;
@@ -174,6 +180,10 @@ export interface CameraRig {
 export interface StageOptions {
   /** The element whose box the board must fill. */
   readonly fitTarget: HTMLElement;
+  /** The clear stretch of the screen at the board's height, in pixels, between any side panels. */
+  readonly clearSides?: () => readonly [left: number, right: number];
+  /** Where the gallery's cards go in the current layout. */
+  readonly onGallery?: (layout: GalleryLayout) => void;
   /** Position screen-space guides against the camera that just drew the cabinet. */
   isPaused?(): boolean;
   /** A stable occluding page or dialog, or null while the cabinet is active. */
@@ -201,7 +211,7 @@ const FOCUS_OUT = 0.65;
 /** Seconds for the title's board to reach its place in a run. */
 const GLIDE_SECONDS = 0.85;
 /** Pixels at the bottom of a phone's board slot for the level plate and the zoom buttons. */
-const BUTTON_ROW = 64;
+const BUTTON_ROW = 54;
 const BASE_PITCH = 0.07;
 const MAX_PIXELS = 4_000_000;
 const ROOM_LIGHT = { environment: 0.92, rim: 1.28, hemi: 0.26 } as const;
@@ -311,6 +321,9 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const viewport = new THREE.Vector2();
   let fitDistance = 10;
   let headroom = 0;
+  let galleryOn = false;
+  let galleryScene = '';
+  let gallerySpread = true;
   let topAligned = false;
   let scale = 1;
   let frameScale = 1;
@@ -342,13 +355,15 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   );
   /** A run on a portrait phone: the board takes the full width, so `resize` sets every margin. */
   const fillsPhone = (): boolean => topAligned && viewport.x <= 640;
+  const fitScale = (): number =>
+    !fillsPhone() && (roomyBoard.matches || document.fullscreenElement) ? 0.93 : 1;
   const projectView = (): void => {
     frames.wake();
     const { x: width, y: height } = viewport;
     const { x: cx, y: cy } = slotCentre;
     const fullWidth = 2 * Math.max(cx, width - cx);
     const fullHeight = 2 * Math.max(cy, height - cy);
-    const fitScale = !fillsPhone() && (roomyBoard.matches || document.fullscreenElement) ? 0.93 : 1;
+    const fit = fitScale();
     fullFrameHeight = fullHeight;
     let viewScale = scale;
     let viewX = panX;
@@ -357,7 +372,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       const zoom = Math.max(scale, focusZoom);
       const shift = focusPan(
         focusOffset,
-        zoom * fitScale * frameScale,
+        zoom * fit * frameScale,
         slotSize.x,
         slotSize.y,
         focusLift,
@@ -367,7 +382,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       viewX += (shift.x - panX) * focusMix;
       viewY += (shift.y - panY) * focusMix;
     }
-    camera.zoom = viewScale * fitScale * frameScale;
+    camera.zoom = viewScale * fit * frameScale;
     let x = cx + viewX * slotSize.x;
     let y = cy + viewY * slotSize.y;
     if (glideLeft > 0) {
@@ -429,8 +444,40 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     // cabinet fills the available width and height without clipping rails or bins.
     const compact = width <= 640 || height <= 640;
     const fills = fillsPhone();
-    const heightPad = fills ? 1.1 : compact ? 1.025 : 1.06;
+    let heightPad = fills ? 1.1 : compact ? 1.025 : 1.06;
     const widthPad = fills ? 1 : compact ? 1.035 : 1.02;
+    const cx = slot.left - box.left + slotWidth / 2;
+    if (galleryOn) {
+      const scaleFor = (over: number): number =>
+        Math.min(
+          slotHeight / ((options.fitHeight + over) * heightPad),
+          slotWidth / (options.fitWidth * widthPad),
+        );
+      // What a board at its full width leaves over it, once the bottom buttons have their row.
+      const snug = fills ? 1.005 : heightPad;
+      const spare =
+        ((slotHeight - (fills ? BUTTON_ROW : 0)) * options.fitWidth * widthPad) /
+          (slotWidth * snug) -
+        options.fitHeight;
+      const roomy = spare >= SHELF.height + SHELF_MOUNT;
+      const [clearLeft, clearRight] = options.clearSides?.() ?? [0, width];
+      const seat = galleryLayout({
+        boardWidth: options.fitWidth,
+        shelfScale:
+          (roomy
+            ? slotWidth / (options.fitWidth * widthPad)
+            : scaleFor(SHELF.height + SHELF_MOUNT)) * fitScale(),
+        openScale: scaleFor(0) * fitScale(),
+        spare,
+        viewport: width,
+        spread: gallerySpread,
+        slotHeight,
+        beside: Math.min(cx - clearLeft, clearRight - cx),
+      });
+      headroom = seat.kind === 'sides' ? 0 : seat.height + SHELF_MOUNT;
+      if (seat.kind === 'shelf' && roomy) heightPad = snug;
+      options.onGallery?.(seat);
+    }
     const unitsPerPx = Math.max(
       ((options.fitHeight + headroom) * heightPad) / slotHeight,
       (options.fitWidth * widthPad) / slotWidth,
@@ -440,7 +487,6 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     const spare = topAligned
       ? Math.max(0, slotHeight - ((options.fitHeight + headroom) * heightPad) / unitsPerPx)
       : 0;
-    const cx = slot.left - box.left + slotWidth / 2;
     const cy = slot.top - box.top + slotHeight / 2 - Math.min(spare, BUTTON_ROW) / 2;
     const fullHeight = 2 * Math.max(cy, height - cy);
     slotSize.set(slotWidth, slotHeight);
@@ -456,8 +502,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     projectView();
   };
   const observer = new ResizeObserver(resize);
-  roomyBoard.addEventListener('change', projectView);
-  document.addEventListener('fullscreenchange', projectView);
+  roomyBoard.addEventListener('change', resize);
+  document.addEventListener('fullscreenchange', resize);
   observer.observe(container);
   observer.observe(options.fitTarget);
   resize();
@@ -730,8 +776,16 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       resize();
     },
     setHeadroom(height) {
-      if (height === headroom) return;
+      if (height === headroom && !galleryOn) return;
+      galleryOn = false;
       headroom = height;
+      resize();
+    },
+    seatGallery(scene, spread = true) {
+      if (galleryOn && scene === galleryScene) return;
+      galleryOn = true;
+      galleryScene = scene;
+      gallerySpread = spread;
       resize();
     },
     setTopAligned(top) {
@@ -826,8 +880,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       observer.disconnect();
       document.removeEventListener('visibilitychange', resume);
       renderer.domElement.removeEventListener('webglcontextrestored', resume);
-      roomyBoard.removeEventListener('change', projectView);
-      document.removeEventListener('fullscreenchange', projectView);
+      roomyBoard.removeEventListener('change', resize);
+      document.removeEventListener('fullscreenchange', resize);
       composer.dispose();
       renderTarget.dispose();
       environment.dispose();

@@ -58,6 +58,8 @@ interface AimGuide {
   binX: number;
   binY: number;
   bottomLaunch?: boolean;
+  /** Top and bottom of the gallery's shelf, which the line passes behind. */
+  shelf?: readonly [top: number, bottom: number] | null;
 }
 
 /** Include extra hopper and Mitosis chips, but never later splits. */
@@ -223,6 +225,20 @@ export function mountAimBar(
   const bottom = el('i', 'meter-mouth is-bottom');
   lane.append(top, bottom);
   run.append(lead, lane, marker);
+  /** Hide the stretch of the line behind the gallery's shelf. `top` is the line's own start. */
+  function passBehind(shelf: AimGuide['shelf'], top: number, height: number): void {
+    const from = shelf ? Math.max(0, shelf[0] - top) : 0;
+    const to = shelf ? Math.min(height, shelf[1] - top) : 0;
+    const mask =
+      to > from
+        ? `linear-gradient(#000 ${from.toFixed(0)}px,#0000 0 ${to.toFixed(0)}px,#000 0)`
+        : '';
+    if (mask === maskNow) return;
+    maskNow = mask;
+    lead.style.maskImage = mask;
+  }
+  let maskNow = '';
+
   function beam(node: HTMLElement, x: number, y: number, dx: number, height: number) {
     put(node, 'height', height + 'px');
     // Horizontal shear keeps each end flush, including the join below the HUD.
@@ -439,6 +455,7 @@ export function mountAimBar(
       // Whole-pixel heights; the shear still lands each end exactly on its target.
       const leadHeight = Math.round(g.lead);
       beam(lead, 0, 0, g.offset, leadHeight);
+      passBehind(guide.shelf, rect.top + rect.height / 2, leadHeight);
       beam(lane, g.offset, leadHeight, g.end - g.offset, Math.round(g.length) - leadHeight);
     },
     setZone(next) {

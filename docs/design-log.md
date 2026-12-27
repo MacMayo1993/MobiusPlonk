@@ -1,5 +1,29 @@
 # Design log
 
+## 2026-12-27 · Bigger cards, over the board or beside it (presentation only)
+
+The board grew in an earlier pass and the gallery's cards did not, so they read as small. `galleryLayout.ts` now
+picks one of two places for them from the room the screen has:
+
+- **Shelf (upright):** one row over the board. It uses the height a full-width board leaves free, and never takes
+  size from the board to get it. Cards share the row by how many are owned, not by six. One or two become wide
+  plates with the whole name, and the rule if it is 100 letters or fewer.
+- **Sides (wide):** a column at each side of the board, clear of the HUD's panels, so the board gets the shelf's
+  height back. The left column fills first, top to bottom, so blue still reads 1 to n and red n to 1.
+
+The title always uses the shelf, because its own buttons stand at the board's sides. Empty frames are drawn only
+for an empty gallery; the Workshop prints how many frames are left.
+
+**Art first.** The figure fills the plate with the name on a strip under it. The live count and rank sit over the
+art. A card too short for a readable name shows the art alone.
+
+**Cards act.** An answering card comes forward and prints what that answer paid, in the score's own terms. A drain
+or an empty answer prints nothing. Reduced motion prints the payout without the movement, and Score pop-ups off
+hides it.
+
+The drop line passes behind the shelf. Rearranging works between columns: a dragged card takes the nearest place,
+and Shift with any arrow key moves it.
+
 ## 2026-12-26 · A plumb drop line, and the last animations redrawn (presentation only)
 
 **The drop line hangs straight.** The sweep covers the board and the red ends over its side tunnels. That is
