@@ -1,0 +1,230 @@
+/*
+ * The gallery's cards over or beside the board (render/galleryLayout.ts sizes them). The art comes
+ * first: it fills the plate, with the name on a strip under it, or beside it on a wide plate.
+ */
+.vitrine-frame {
+  container-type: size;
+}
+.vitrine-frame > .card {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  aspect-ratio: auto;
+  translate: var(--shift, 0px) var(--shift-y, 0px);
+}
+.vitrine-frame .card.is-plate .card-front {
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr) clamp(12px, 21cqh, 24px);
+  gap: 0;
+  padding: 3cqmin;
+  border-radius: 8cqmin;
+}
+.vitrine-frame .card.is-plate .item-stage {
+  order: 1;
+  position: relative;
+  padding: 0;
+  border-radius: 5cqmin 5cqmin 0 0;
+}
+.vitrine-frame .card.is-plate.has-edition .item-stage {
+  padding: 0;
+}
+.vitrine-frame .card.is-plate .item-stage::before {
+  display: none;
+}
+.vitrine-frame .card.is-plate .item-art {
+  position: absolute;
+  inset: 2%;
+  width: 96%;
+  height: 96%;
+}
+.vitrine-frame .card.is-plate .card-front .card-name {
+  order: 2;
+  border-radius: 0 0 5cqmin 5cqmin;
+  font-size: clamp(9px, 24cqw, min(18cqh, 19px));
+}
+.vitrine-frame .card.is-plate .card-front .card-name[data-length='6'] {
+  font-size: clamp(9px, 22cqw, min(18cqh, 19px));
+}
+.vitrine-frame .card.is-plate .card-front .card-name:is([data-length='7'], [data-length='8']) {
+  font-size: clamp(8px, 18.5cqw, min(18cqh, 19px));
+}
+/* The struck metal and the name's enamel already show the rarity. */
+.vitrine-frame .card.is-plate .card-rarity {
+  display: none;
+}
+.vitrine-frame .edition-tag {
+  z-index: 4;
+}
+
+/* The live count sits over the art, clear of the name. */
+.vitrine-frame[data-progress]:not([data-covered])::after {
+  top: 4cqmin;
+  right: 4cqmin;
+  bottom: auto;
+  padding: 1px 4px;
+  font-size: clamp(10px, 17cqmin, 14px);
+}
+.vitrine-frame[data-progress]:has(.has-edition)::after {
+  font-size: clamp(10px, 15cqmin, 13px);
+  padding-inline: 3px;
+}
+.vitrine-frame .rank-die,
+.vitrine-frame[data-progress] .rank-die {
+  visibility: visible;
+  top: 4cqmin;
+  left: 4cqmin;
+  right: auto;
+  bottom: auto;
+  width: auto;
+  min-width: 15px;
+  padding: 0 3px;
+  font-size: 11px;
+}
+
+/* The count and the payout go wherever the card does. */
+.vitrine-frame[data-progress]:not([data-covered])::after {
+  translate: var(--shift, 0px) var(--shift-y, 0px);
+  transition: translate 0.18s var(--ease-out);
+}
+.vitrine-frame.is-dragging[data-progress]:not([data-covered])::after {
+  transition: none;
+}
+
+/* A wide plate has room for the whole name, and the rule when it is short. */
+.vitrine-copy {
+  display: none;
+}
+.vitrine-frame.is-wide .card.is-plate .card-front {
+  grid-template: minmax(0, 1fr) / minmax(0, 92cqh) minmax(0, 1fr);
+}
+.vitrine-frame.is-wide .card.is-plate .card-front .card-name {
+  display: none;
+}
+.vitrine-frame.is-wide .card.is-plate .item-stage {
+  border-radius: 5cqmin 0 0 5cqmin;
+}
+.vitrine-frame.is-wide .vitrine-copy {
+  order: 2;
+  position: relative;
+  z-index: 2;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 2px 4px 2px 7px;
+  border-radius: 0 5cqmin 5cqmin 0;
+  color: #fffaed;
+  background: linear-gradient(#ffffff24, transparent 50%, #04071652), var(--enamel);
+  font: 500 clamp(10px, 13.2cqh, 15px)/1.1 var(--display);
+  text-align: left;
+  text-shadow: 0 1px 2px rgb(12 8 18 / 0.92);
+}
+.vitrine-copy.is-long {
+  font-size: clamp(9px, 11.4cqh, 13px);
+}
+.vitrine-frame.is-wide[data-progress]:not([data-covered])::after {
+  top: auto;
+  right: auto;
+  left: 6cqmin;
+  bottom: 6cqmin;
+}
+.vitrine-copy b {
+  font-size: 1.2em;
+  line-height: 1;
+}
+@container (max-height: 86px) {
+  .vitrine-copy > span {
+    display: none;
+  }
+  .vitrine-frame .vitrine-copy {
+    font-size: clamp(11px, 17cqh, 15px);
+  }
+}
+
+/* An answering card comes forward over the board and prints what it paid. */
+.vitrine-frame.is-firing {
+  z-index: 60 !important;
+}
+.vitrine-pay {
+  position: absolute;
+  z-index: 9;
+  left: 50%;
+  top: 40%;
+  padding: 1px 6px;
+  border-radius: 7px;
+  color: #1a1009;
+  background: #ffd35b;
+  box-shadow: 0 0 0 1.5px #1a1009;
+  font: 700 clamp(13px, 24cqmin, 24px)/1.15 var(--display);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  translate: -50% -50%;
+}
+.vitrine-pay:empty,
+.vitrine-frame[data-covered] .vitrine-pay {
+  display: none;
+}
+.vitrine-frame.is-firing .vitrine-pay {
+  opacity: 1;
+}
+:root:not([data-motion='reduced']) .vitrine-frame.is-firing .vitrine-pay {
+  animation: vitrine-pay 520ms ease-out both;
+}
+@keyframes vitrine-pay {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  24% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+  45%,
+  82% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(1);
+  }
+}
+:root:not([data-motion='reduced'])
+  .vitrine-frame.is-firing:not([data-covered], .is-lifted, .is-dragging)
+  > .card {
+  --swing: -18deg;
+  transform-origin: var(--pop-x, 50%) 50%;
+  animation: vitrine-pop 520ms cubic-bezier(0.22, 0.68, 0.28, 1) both;
+}
+:root:not([data-motion='reduced'])
+  .vitrine-frame.is-firing.is-read-red:not([data-covered], .is-lifted, .is-dragging)
+  > .card {
+  --swing: 18deg;
+  transform-origin: var(--pop-x, 50%) 50%;
+}
+@keyframes vitrine-pop {
+  0%,
+  100% {
+    transform: perspective(420px) scale(1) rotateY(0);
+  }
+  22% {
+    transform: perspective(420px) scale(1.26) rotateY(var(--swing));
+  }
+  50%,
+  72% {
+    transform: perspective(420px) scale(1.2) rotateY(0);
+  }
+}
+
+/* Too short for a readable name: the art alone. */
+@container (max-height: 44px) {
+  .vitrine-frame .card.is-plate .card-front {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .vitrine-frame .card.is-plate .card-front .card-name {
+    display: none;
+  }
+}

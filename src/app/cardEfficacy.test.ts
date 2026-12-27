@@ -368,8 +368,8 @@ it('lights each credited engraving in its own ink and throttles repeated pulses'
   live.event(event, 6);
   live.event({ ...event, tick: 11 }, 6);
   expect(pulse.mock.calls).toEqual([
-    ['supernova', undefined, SCORE_INKS.factor],
-    ['frontispiece', -1, SCORE_INKS.chips],
+    ['supernova', undefined, SCORE_INKS.factor, '×2'],
+    ['frontispiece', -1, SCORE_INKS.chips, '+5'],
   ]);
   live.clear();
   live.event(event, 6);

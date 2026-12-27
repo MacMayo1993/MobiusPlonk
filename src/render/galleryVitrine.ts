@@ -15,6 +15,7 @@ import {
   type RelicDef,
   type RelicId,
 } from '../core/index.ts';
+import { cardPlace, SHELF, type GalleryLayout } from './galleryLayout.ts';
 import { finishPalette } from './cabinetFinish.ts';
 import type { CabinetFrame } from './coords.ts';
 import {
@@ -35,12 +36,16 @@ export interface GalleryVitrine {
   setCovered(indices: readonly number[]): void;
   readout(id: RelicId, text: string): void;
   readonly root: THREE.Group;
-  /** Fit the owned cards to the six standard frames, or seven with Non-Euclidean. */
+  /** Hang the owned cards, as large as their number allows. An empty gallery shows its frames. */
   setRelics(
     relics: readonly RelicId[],
     stamps?: CardStamps,
     ranks?: Partial<Record<RelicId, number>>,
   ): void;
+  /** Put the cards where the screen has room for them (galleryLayout.ts). */
+  setLayout(next: GalleryLayout): void;
+  /** The shelf's lower and upper edges, for what must pass behind it; null at the sides. */
+  shelfEdges(): readonly [bottom: number, top: number] | null;
   /** Hit-test the visible gallery frames at the current board zoom. */
   relicAt(event: MouseEvent): RelicId | null;
   /** The middle of the frame `relic` hangs in, in world space; null when it is not hung. */
@@ -50,9 +55,9 @@ export interface GalleryVitrine {
   /**
    * Light up the frame of a card that answered during a drop. `read` is the way the gallery was
    * read (1 left to right for blue, −1 right to left for red): frames that answer the same event
-   * light one after another in that direction, in that face's colour.
+   * light one after another in that direction, in that face's colour. `pay` is what the card gave.
    */
-  pulse(relic: RelicId, read?: 1 | -1, ink?: number): void;
+  pulse(relic: RelicId, read?: 1 | -1, ink?: number, pay?: string): void;
   clearPulses(): void;
   /** Allow rearranging (between drops and in the workshop), or lock the vitrine for a drop. */
   setArrangeable(on: boolean): void;
@@ -84,6 +89,9 @@ interface FrameSlot {
   /** The colour the queued pulse lights in. */
   waitRead: 1 | -1 | 0;
   waitInk: number | undefined;
+  /** What the queued pulse paid, and where it is printed. */
+  waitPay: string | undefined;
+  readonly pay: HTMLElement;
 }
 
 /** Rearranging the gallery: the app turns moves into `reorderGallery` commands. */
@@ -202,6 +210,9 @@ const stampMarks: Record<StampId, string> = {
   minimalist: 'Min',
 };
 
+/** The longest rule, in letters, that a wide plate can print. */
+const RULE_FITS = 100;
+
 function galleryFace(id: RelicId, stamp?: StampId): HTMLElement {
   const card = relicShopFace(id, stamp);
   const name = card.querySelector<HTMLElement>('.card-name')!;
@@ -213,10 +224,24 @@ function galleryFace(id: RelicId, stamp?: StampId): HTMLElement {
     tag.title = STAMPS[stamp].name;
     tag.textContent = stampMarks[stamp];
   }
+  // A wide plate prints the whole name, and the rule if it is short enough to read at a glance.
+  const copy = document.createElement('span');
+  copy.className = 'vitrine-copy';
+  const full = document.createElement('b');
+  full.textContent = RELICS[id].name;
+  copy.append(full);
+  const { summary } = RELICS[id];
+  if (summary.length <= RULE_FITS) {
+    const rule = document.createElement('span');
+    rule.textContent = summary;
+    copy.append(rule);
+  }
+  copy.classList.toggle('is-long', summary.length > 60 && summary.length <= RULE_FITS);
+  card.querySelector('.card-front')!.append(copy);
   return card;
 }
 
-/** Six or seven recessed frames share the Mint hopper’s footprint above the board. */
+/** The owned cards, on a shelf over the board or in a column at each side of it. */
 export function createGalleryVitrine(
   cabinet: Cabinet,
   frame: CabinetFrame,
@@ -230,8 +255,11 @@ export function createGalleryVitrine(
   const savantFx = createSavantFx(frame.len(cabinet.pegRadius));
   root.add(web.root, savantFx.root);
 
-  const left = frame.toWorld(cabinet.railLeft, frame.top).x;
-  const width = frame.len(cabinet.railRight - cabinet.railLeft);
+  let layout: GalleryLayout = {
+    kind: 'shelf',
+    width: frame.len(cabinet.railRight - cabinet.railLeft),
+    height: SHELF.height,
+  };
   const base = frame.worldHeight / 2 + 0.16;
 
   const steel = gunmetalMaterial();
@@ -267,73 +295,79 @@ export function createGalleryVitrine(
     const mesh = new THREE.Mesh(cube, material);
     mesh.scale.set(w, h, depth);
     mesh.position.set(x, y, z);
-    root.add(mesh);
+    housing.add(mesh);
     return mesh;
   };
 
-  bar(0, base + 0.49, 0.14, width, 0.96, 0.05, backing);
-  const panes = new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(1, 0.92),
-    reflection,
-    GALLERY_SLOTS + 1,
-  );
+  // The housing is built at unit size and seated on whatever shelf the screen has room for. At the
+  // sides of a wide screen there is no shelf, and the cards hang free.
+  const housing = new THREE.Group();
+  root.add(housing);
+  const seats: ((width: number, height: number) => void)[] = [];
+  const back = bar(0, 0, 0.14, 1, 1, 0.05, backing);
+  seats.push((w, h) => {
+    back.scale.set(w, h * 0.98, 0.05);
+    back.position.y = base + h / 2;
+  });
+  const panes = new THREE.InstancedMesh(new THREE.PlaneGeometry(), reflection, GALLERY_SLOTS + 1);
   panes.renderOrder = 13;
   const dividers = new THREE.InstancedMesh(
-    new RoundedBoxGeometry(0.024, 0.93, 0.1, 1, 0.008),
+    new RoundedBoxGeometry(0.024, 1, 0.1, 1, 0.008),
     brass,
     GALLERY_SLOTS,
   );
-  root.add(panes, dividers);
-
-  // The printed cards and their glass share the same centres. Refit only when a slot opens or closes.
-  const matrix = new THREE.Matrix4();
-  function fitFrames(capacity: number) {
-    const pitch = width / capacity;
-    panes.count = capacity;
-    dividers.count = capacity - 1;
-    for (let i = 0; i < capacity; i++) {
-      const x = left + (i + 0.5) * pitch;
-      panes.setMatrixAt(i, matrix.makeScale(pitch - 0.022, 1, 1).setPosition(x, base + 0.49, 0.3));
-      if (i > 0)
-        dividers.setMatrixAt(i - 1, matrix.makeTranslation(x - pitch / 2, base + 0.49, 0.25));
-    }
-    for (const mesh of [panes, dividers]) {
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.boundingSphere = null;
-    }
-  }
+  housing.add(panes, dividers);
 
   // Rolled rails capture the glass at each end, with a polished lip facing the lights.
-  const railGeometry = new RoundedBoxGeometry(width + 0.19, 0.062, 0.16, 3, 0.026);
+  const railGeometry = new RoundedBoxGeometry(1, 0.062, 0.16, 3, 0.026);
   const silver = steelMaterial();
-  for (const offset of [0, 0.98]) {
+  for (const end of [0, 1]) {
     const rail = new THREE.Mesh(railGeometry, silver);
-    rail.position.set(0, base + offset, 0.25);
-    root.add(rail);
-    bar(0, base + offset, 0.332, width + 0.1, 0.016, 0.008, brass);
+    housing.add(rail);
+    const lip = bar(0, 0, 0.332, 1, 0.016, 0.008, brass);
+    seats.push((w, h) => {
+      rail.scale.x = w + 0.19;
+      rail.position.set(0, base + end * h, 0.25);
+      lip.scale.x = w + 0.1;
+      lip.position.y = base + end * h;
+    });
   }
-  bar(0, base + 0.04, 0.22, width + 0.08, 0.012, 0.08, glassRim);
+  const sill = bar(0, base + 0.04, 0.22, 1, 0.012, 0.08, glassRim);
+  seats.push((w) => {
+    sill.scale.x = w + 0.08;
+  });
 
-  const capGeometry = new RoundedBoxGeometry(0.1, 1.04, 0.24, 3, 0.035);
+  const capGeometry = new RoundedBoxGeometry(0.1, 1, 0.24, 3, 0.035);
   const screwGeometry = new THREE.CylinderGeometry(0.032, 0.032, 0.015, 16);
   screwGeometry.rotateX(Math.PI / 2);
   for (const side of [-1, 1]) {
-    const x = side * (width / 2 + 0.055);
     const cap = new THREE.Mesh(capGeometry, steel);
-    cap.position.set(x, base + 0.49, 0.22);
-    root.add(cap);
-    bar(side * (width / 2 + 0.014), base + 0.49, 0.34, 0.014, 0.92, 0.025, brass);
-    for (const offset of [0.07, 0.91]) {
+    housing.add(cap);
+    const edge = bar(0, 0, 0.34, 0.014, 1, 0.025, brass);
+    seats.push((w, h) => {
+      cap.scale.y = h + 0.06;
+      cap.position.set(side * (w / 2 + 0.055), base + h / 2, 0.22);
+      edge.scale.y = h - 0.06;
+      edge.position.set(side * (w / 2 + 0.014), base + h / 2, 0.34);
+    });
+    for (const end of [0, 1]) {
       const screw = new THREE.Mesh(screwGeometry, brass);
-      screw.position.set(x, base + offset, 0.348);
-      root.add(screw);
-      bar(x, base + offset, 0.357, 0.042, 0.008, 0.003, obsidian).rotation.z = side * 0.55;
+      housing.add(screw);
+      const slit = bar(0, 0, 0.357, 0.042, 0.008, 0.003, obsidian);
+      slit.rotation.z = side * 0.55;
+      seats.push((w, h) => {
+        const x = side * (w / 2 + 0.055);
+        const y = base + (end ? h - 0.07 : 0.07);
+        screw.position.set(x, y, 0.348);
+        slit.position.set(x, y, 0.357);
+      });
     }
   }
 
   // End-cap chevrons, inlaid on the brass brackets: blue reads from the left (→), red from the
   // right (←). They brighten while a card is being moved, to recall both directions.
   const chevrons: HTMLElement[] = [];
+  const chevronTags: CSS2DObject[] = [];
   for (const side of [-1, 1] as const) {
     const mark = document.createElement('span');
     const blue = side < 0;
@@ -347,8 +381,9 @@ export function createGalleryVitrine(
       (blue ? 'M3.5 2 L8.5 6 L3.5 10' : 'M8.5 2 L3.5 6 L8.5 10') +
       '"/></svg>';
     const tag = new CSS2DObject(mark);
-    tag.position.set(side * (width / 2 + 0.055), base + 0.49, 0.36);
     root.add(tag);
+    seats.push((w, h) => tag.position.set(side * (w / 2 + 0.055), base + h / 2, 0.36));
+    chevronTags.push(tag);
     chevrons.push(mark);
   }
 
@@ -369,7 +404,11 @@ export function createGalleryVitrine(
       wait: 0,
       waitRead: 0,
       waitInk: undefined,
+      waitPay: undefined,
+      pay: document.createElement('b'),
     };
+    slot.pay.className = 'vitrine-pay';
+    slot.pay.setAttribute('aria-hidden', 'true');
     const index = i;
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -382,6 +421,12 @@ export function createGalleryVitrine(
       pressStart(index, e, btn);
     });
     btn.addEventListener('pointermove', (e) => pressMove(e));
+    // A mouse drag across the board to the other column must not select the text it passes.
+    btn.addEventListener('mousedown', (e) => {
+      if (!press) return;
+      e.preventDefault();
+      btn.focus({ preventScroll: true });
+    });
     btn.addEventListener('pointerup', (e) => pressEnd(e, false));
     btn.addEventListener('pointercancel', (e) => pressEnd(e, true));
     btn.addEventListener('keydown', (e) => keyDown(index, e));
@@ -389,11 +434,11 @@ export function createGalleryVitrine(
     btn.addEventListener('contextmenu', (e) => {
       if (arrangeable) e.preventDefault();
     });
-    slot.tag.position.set(0, base + 0.49, 0.32);
     root.add(slot.tag);
     slots.push(slot);
   }
 
+  const matrix = new THREE.Matrix4();
   let lastKey: string | null = null;
   /** The card a showcase holds the eye on; the rest of the gallery recedes. */
   let featured: RelicId | null = null;
@@ -405,10 +450,57 @@ export function createGalleryVitrine(
     }
   };
 
+  /** Seat the housing and every frame for the current layout and number of cards. */
+  function seat(): void {
+    const shelf = layout.kind === 'shelf';
+    const { width, height } = layout;
+    housing.visible = shelf;
+    for (const tag of chevronTags) tag.visible = shelf;
+    if (shelf) for (const place of seats) place(width, height);
+    const frames = count || capacity;
+    panes.count = frames;
+    dividers.count = frames - 1;
+    slots.forEach((slot, i) => {
+      const active = i < frames;
+      slot.tag.visible = active;
+      slot.button.hidden = !active;
+      if (!active) return;
+      const place = cardPlace(layout, i, frames);
+      const y = shelf ? base + height / 2 : place.y;
+      slot.tag.position.set(place.x, y, 0.32);
+      const px = (units: number) =>
+        `calc(var(--board-px, 360) * ${(units / frame.worldWidth).toFixed(5)}px)`;
+      slot.button.style.width = px(place.width);
+      slot.button.style.height = px(place.height);
+      slot.button.classList.toggle('is-wide', place.wide);
+      // A card that pops forward at the end of a shelf leans in, so it stays on the screen.
+      slot.button.style.setProperty(
+        '--pop-x',
+        shelf && frames > 1 ? `${(i / (frames - 1)) * 100}%` : '50%',
+      );
+      panes.setMatrixAt(
+        i,
+        matrix.makeScale(place.width, height * 0.94, 1).setPosition(place.x, y, 0.3),
+      );
+      if (i > 0) {
+        const before = cardPlace(layout, i - 1, frames).x;
+        dividers.setMatrixAt(
+          i - 1,
+          matrix.makeScale(1, height * 0.95, 1).setPosition((before + place.x) / 2, y, 0.25),
+        );
+      }
+    });
+    for (const mesh of [panes, dividers]) {
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.boundingSphere = null;
+    }
+  }
+
   // Rearranging -------------------------------------------------------------------------------
   let arrangeable = false;
   /** Cards hung, left to right (the gallery is compact: frames 0 … count − 1). */
   let count = 0;
+  let capacity: number = GALLERY_SLOTS;
   /** A card lifted for tap-to-swap. */
   let lifted: number | null = null;
   /** A card picked up with the keyboard: where it started and where it is now. */
@@ -418,7 +510,9 @@ export function createGalleryVitrine(
     readonly slot: number;
     readonly pointer: number;
     readonly x: number;
-    readonly pitch: number;
+    readonly y: number;
+    /** The middle of every hung card when the press began. */
+    readonly homes: readonly { readonly x: number; readonly y: number }[];
     dragging: boolean;
     target: number;
     timer: number;
@@ -440,15 +534,30 @@ export function createGalleryVitrine(
       );
     });
   };
-  const shiftCards = (from: number | null, to: number, dx: number, pitch: number): void => {
+  /** Slide the cards to where a drop on `to` would leave them; the held one follows the finger. */
+  const shiftCards = (held: { dx: number; dy: number } | null): void => {
     slots.forEach((slot, i) => {
-      let shift = 0;
-      if (from !== null && i === from) shift = dx;
-      else if (from !== null && from < to && i > from && i <= to) shift = -pitch;
-      else if (from !== null && from > to && i < from && i >= to) shift = pitch;
-      if (shift) slot.button.style.setProperty('--shift', `${shift}px`);
-      else slot.button.style.removeProperty('--shift');
-      slot.button.classList.toggle('is-dragging', from !== null && i === from);
+      const from = press?.slot ?? 0;
+      const to = press?.target ?? 0;
+      let next = i;
+      if (from < to && i > from && i <= to) next = i - 1;
+      else if (from > to && i < from && i >= to) next = i + 1;
+      const homes = press?.homes;
+      const dragging = !!held && i === from;
+      let dx = 0;
+      let dy = 0;
+      if (held && dragging) ({ dx, dy } = held);
+      else if (held && homes && next !== i) {
+        dx = homes[next]!.x - homes[i]!.x;
+        dy = homes[next]!.y - homes[i]!.y;
+      }
+      for (const [name, by] of [
+        ['--shift', dx],
+        ['--shift-y', dy],
+      ] as const)
+        if (by) slot.button.style.setProperty(name, `${by}px`);
+        else slot.button.style.removeProperty(name);
+      slot.button.classList.toggle('is-dragging', dragging);
     });
   };
   const focusFrame = (slot: number): void => slots[slot]?.button.focus({ preventScroll: true });
@@ -497,13 +606,15 @@ export function createGalleryVitrine(
   const pressStart = (slot: number, e: PointerEvent, from: Element): boolean => {
     if (!arrangeable || !slots[slot]!.relic || e.button !== 0 || count < 2) return false;
     captor = from;
-    const a = slots[0]!.button.getBoundingClientRect();
-    const b = slots[1]!.button.getBoundingClientRect();
     press = {
       slot,
       pointer: e.pointerId,
       x: e.clientX,
-      pitch: Math.max(1, b.left - a.left),
+      y: e.clientY,
+      homes: slots.slice(0, count).map(({ button }) => {
+        const r = button.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }),
       dragging: false,
       target: slot,
       timer: window.setTimeout(() => {
@@ -521,16 +632,26 @@ export function createGalleryVitrine(
   const pressMove = (e: PointerEvent): void => {
     if (!press || e.pointerId !== press.pointer) return;
     const dx = e.clientX - press.x;
+    const dy = e.clientY - press.y;
     rollRelic(slots[press.slot]!.button, e, dx * 0.7);
     if (!press.dragging) {
-      if (Math.abs(dx) < DRAG_START_PX) return;
+      // Along the shelf, or any way between columns. Down the board stays a pan.
+      if ((layout.kind === 'shelf' ? Math.abs(dx) : Math.hypot(dx, dy)) < DRAG_START_PX) return;
       press.dragging = true;
       window.clearTimeout(press.timer);
       lifted = null;
       captor?.setPointerCapture(e.pointerId);
     }
-    press.target = Math.max(0, Math.min(count - 1, Math.round(press.slot + dx / press.pitch)));
-    shiftCards(press.slot, press.target, dx, press.pitch);
+    const home = press.homes[press.slot]!;
+    const lift = layout.kind === 'shelf' ? 0 : dy;
+    let near = Infinity;
+    press.homes.forEach((at, i) => {
+      const far = Math.hypot(home.x + dx - at.x, home.y + lift - at.y);
+      if (far >= near) return;
+      near = far;
+      press!.target = i;
+    });
+    shiftCards({ dx, dy: lift });
     showArranging();
   };
   const pressEnd = (e: PointerEvent, cancelled: boolean): void => {
@@ -541,7 +662,7 @@ export function createGalleryVitrine(
     press = null;
     if (!dragging) return;
     suppressClick = true;
-    shiftCards(null, 0, 0, 0);
+    shiftCards(null);
     if (!cancelled && target !== slot) {
       const name = nameAt(slot);
       if (move(slot, target)) arrange?.announce(`${name} moved to frame ${target + 1}.`);
@@ -549,7 +670,8 @@ export function createGalleryVitrine(
     showArranging();
   };
   const keyDown = (slot: number, e: KeyboardEvent): void => {
-    const side = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+    const back = e.key === 'ArrowLeft' || e.key === 'ArrowUp';
+    const side = back ? -1 : e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : 0;
     if (e.key === 'Home' || e.key === 'End') {
       e.preventDefault();
       focusFrame(e.key === 'Home' ? 0 : Math.max(0, count - 1));
@@ -609,7 +731,7 @@ export function createGalleryVitrine(
       restRelic(slots[press.slot]!.button);
       window.clearTimeout(press.timer);
       press = null;
-      shiftCards(null, 0, 0, 0);
+      shiftCards(null);
     }
     lifted = null;
     grabbed = null;
@@ -696,6 +818,7 @@ export function createGalleryVitrine(
   const light = (slot: FrameSlot): void => {
     if (slot.button.hasAttribute('data-covered')) return;
     slot.flash = 1;
+    slot.pay.textContent = slot.waitPay ?? '';
     if (slot.waitInk === undefined) slot.button.style.removeProperty('--answer-ink');
     else
       slot.button.style.setProperty(
@@ -759,14 +882,13 @@ export function createGalleryVitrine(
       savantFx.clear();
     },
     setRelics(relics, stamps = {}, ranks = {}) {
-      const capacity = galleryCapacity(stamps);
+      capacity = galleryCapacity(stamps);
       const visible = relics.slice(0, capacity);
       const key =
         capacity +
         '|' +
         visible.map((id) => id + ':' + (stamps[id] ?? '') + ':' + (ranks[id] ?? 0)).join(',');
       if (key === lastKey) return;
-      if (!lastKey || panes.count !== capacity) fitFrames(capacity);
       lastKey = key;
       count = visible.length;
       if (lifted !== null && lifted >= count) lifted = null;
@@ -774,11 +896,6 @@ export function createGalleryVitrine(
 
       for (let i = 0; i < slots.length; i++) {
         const slot = slots[i]!;
-        const active = i < capacity;
-        slot.tag.visible = active;
-        slot.button.hidden = !active;
-        slot.tag.position.x = left + ((i + 0.5) * width) / capacity;
-        slot.button.style.width = `calc(var(--board-px, 360) * ${(0.138 * GALLERY_SLOTS) / capacity}px)`;
         const id = visible[i] ?? null;
         slot.wait = slot.flash = 0;
         slot.relic = id;
@@ -788,6 +905,7 @@ export function createGalleryVitrine(
         slot.button.disabled = !id;
         slot.button.replaceChildren();
         slot.button.style.removeProperty('--shift');
+        slot.button.style.removeProperty('--shift-y');
 
         if (!id) {
           slot.button.className = 'vitrine-frame is-empty';
@@ -813,11 +931,17 @@ export function createGalleryVitrine(
             slot.button.getAttribute('aria-label') + ' · Rank ' + rank,
           );
         }
-        slot.button.append(face);
+        slot.button.append(face, slot.pay);
       }
+      seat();
       showArranging();
       showFeatured();
     },
+    setLayout(next) {
+      layout = next;
+      seat();
+    },
+    shelfEdges: () => (layout.kind === 'shelf' ? [base, base + layout.height] : null),
     readout(id, text) {
       const button = slots.find((s) => s.relic === id)?.button;
       if (!button || (button.dataset.progress ?? '') === text) return;
@@ -884,7 +1008,7 @@ export function createGalleryVitrine(
       sweepCount = 0;
       for (const slot of slots) if (slot.flash || slot.wait) extinguish(slot);
     },
-    pulse(relic, read, ink) {
+    pulse(relic, read, ink, pay) {
       const slot = slots.find((s) => s.relic === relic);
       if (!slot || slot.button.hasAttribute('data-covered')) return;
       // Cards answering one event arrive together, already in reading order: light them one
@@ -896,6 +1020,7 @@ export function createGalleryVitrine(
       slot.wait = Math.min(slot.wait || Infinity, sweepCount * SWEEP_STEP);
       slot.waitRead = read ?? 0;
       slot.waitInk = ink;
+      slot.waitPay = pay;
       if (slot.wait === 0) light(slot);
     },
     update(dt) {

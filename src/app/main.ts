@@ -271,6 +271,7 @@ import '../ui/landscape.css';
 import '../ui/showtime.css';
 import '../ui/motion.css';
 import '../ui/metalwork.css';
+import '../ui/gallery.css';
 import { fitShopPage } from '../ui/shopLayout.ts';
 import { relicShopFace, mountWorkshop } from '../ui/workshop.ts';
 import { savantProfile } from '../ui/savantProfile.ts';
@@ -792,6 +793,13 @@ function main(): void {
   let guideWidth = 0;
   let guideHeight = 0;
   const profiling = new URLSearchParams(window.location.search).has('perf');
+  /** The gallery's shelf on screen, which the drop line passes behind. */
+  function shelfOnScreen(camera: THREE.Camera, height: number): readonly [number, number] | null {
+    const edges = vitrine.root.visible ? vitrine.shelfEdges() : null;
+    if (!edges) return null;
+    const y = (at: number) => ((1 - projected.set(0, at, 0.3).project(camera).y) * height) / 2;
+    return [y(edges[1]), y(edges[0])];
+  }
   const stage = createStage(document.getElementById('stage')!, {
     measurePlay: () => !profiling && mode !== 'menu' && !tutDemo,
     cover() {
@@ -842,9 +850,27 @@ function main(): void {
         binX: ((1 + projected.x) * width) / 2,
         binY: ((1 - projected.y) * height) / 2,
         bottomLaunch: redY > cabinet.launchY,
+        shelf: shelfOnScreen(camera, height),
       });
     },
     fitTarget: board,
+    // A sideways phone hangs the HUD's panels at the sides of the board.
+    clearSides() {
+      // The title's own buttons stand at the board's sides.
+      if (mode === 'menu') return [window.innerWidth / 2, window.innerWidth / 2];
+      const slot = board.getBoundingClientRect();
+      let left = 0;
+      let right = window.innerWidth;
+      const middle = slot.left + slot.width / 2;
+      for (const panel of document.querySelectorAll('.hud-head *')) {
+        const r = panel.getBoundingClientRect();
+        if (!r.width || r.bottom < slot.top + 24) continue;
+        if (r.right < middle) left = Math.max(left, r.right + 10);
+        else if (r.left > middle) right = Math.min(right, r.left - 10);
+      }
+      return [left, right];
+    },
+    onGallery: (layout) => vitrine.setLayout(layout),
     // The board plus its lacquer caps and rail housings.
     fitWidth: frame.worldWidth,
     fitHeight: frame.worldHeight + 0.4,
@@ -949,9 +975,11 @@ function main(): void {
   let shown: RunState | null = null;
   let tally: DropTally | null = null;
   /** The parts on the board when the playing drop launched, for naming who scored. */
-  const liveGallery = liveCards(vitrine.readout, vitrine.pulse, playback.ledgerId);
+  const pulseCard: typeof vitrine.pulse = (id, read, ink, pay) =>
+    vitrine.pulse(id, read, ink, prefs.popups ? pay : undefined);
+  const liveGallery = liveCards(vitrine.readout, pulseCard, playback.ledgerId);
   /** The gallery's lights and counts during a new card's example drop. */
-  const showcaseCards = liveCards(vitrine.readout, vitrine.pulse, showcasePlayer.ledgerId);
+  const showcaseCards = liveCards(vitrine.readout, pulseCard, showcasePlayer.ledgerId);
   let watchKlein = false;
   const loopPegs = new Set<number>();
   const bankSources = new Map<number, number>();
@@ -1869,7 +1897,9 @@ function main(): void {
         !busy &&
         (shown?.phase === 'aiming' || shown?.phase === 'workshop' || shown?.phase === 'placing'),
     );
-    stage.setHeadroom(hopper.root.visible || vitrine.root.visible ? HOPPER_HEIGHT : 0);
+    if (hopper.root.visible || !vitrine.root.visible)
+      stage.setHeadroom(hopper.root.visible ? HOPPER_HEIGHT : 0);
+    else stage.seatGallery(mode + (shown?.phase ?? ''), shown?.phase !== 'placing');
     // On a phone the run's board fills the width and rests above the bottom buttons.
     // Placing a peg zooms in from the smaller fit, so the edge sockets stay on screen.
     stage.setTopAligned(
@@ -5474,7 +5504,8 @@ function main(): void {
       makeDisc.setRelics(scene.relics);
       discs.setScale(discRadiusMilli(scene.relics, undefined) / 1000);
       vitrine.setArrangeable(false);
-      stage.setHeadroom(vitrine.root.visible ? HOPPER_HEIGHT : 0);
+      if (vitrine.root.visible) stage.seatGallery('preview');
+      else stage.setHeadroom(0);
       stage.setTopAligned(false);
       setCabinetScene('game', scene.backdrop);
     }

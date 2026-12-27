@@ -9,7 +9,19 @@ import {
   type RelicId,
   type LedgerEvent,
   type RunState,
+  type ScoreOp,
 } from '../core/index.ts';
+
+/** What a card just gave, short enough to print on it. Drains and empty answers print nothing. */
+export function payText(ops: readonly ScoreOp[], cash = 0): string | undefined {
+  for (const op of ops) {
+    if (op.kind === 'addChips' && op.chips > 0) return '+' + formatBoardChips(op.chips);
+    if (op.kind === 'addMult' && op.milli > 0) return '+' + formatBoardMult(op.milli) + ' mult';
+    if (op.kind === 'mulMult' && op.factorMilli > 1000)
+      return '×' + Number((op.factorMilli / 1000).toFixed(2));
+  }
+  return cash > 0 ? '+$' + cash : undefined;
+}
 
 /**
  * `ledgerId` maps the disc ids `event` is given (a level's later drops are drawn, and their events
@@ -17,7 +29,7 @@ import {
  */
 export function liveCards(
   set: (id: RelicId, value: string) => void,
-  pulse: (id: RelicId, read?: 1 | -1, ink?: number) => void,
+  pulse: (id: RelicId, read?: 1 | -1, ink?: number, pay?: string) => void,
   ledgerId: (id: number) => number = (id) => id,
 ) {
   const cooldown = new Map<RelicId, number>();
@@ -90,13 +102,13 @@ export function liveCards(
       }
     },
     event(e: LedgerEvent, n: number, escherReturn = false) {
-      const light = (id: RelicId, read?: 1 | -1, ink?: number) => {
+      const light = (id: RelicId, read?: 1 | -1, ink?: number, pay?: string) => {
         if (quiet || e.tick < (flash.get(id) ?? 0)) return;
         flash.set(id, e.tick + Math.round(PHYSICS.tickHz * 0.18));
-        pulse(id, read, id === 'turnabout' ? SCORE_INKS.growth : ink);
+        pulse(id, read, id === 'turnabout' ? SCORE_INKS.growth : ink, pay);
       };
       if (e.kind === 'relic') {
-        light(e.relic, e.read, scoreInk(e));
+        light(e.relic, e.read, scoreInk(e), payText(e.ops, e.cash));
         if (e.landingBonus && e.relic !== 'savantGalton' && e.relic !== 'savantMagritte')
           show(e.relic, '×' + (1000 + e.landingBonus) / 1000);
         else if (isExhibit(e.relic) && !e.cardStamp) {
@@ -123,9 +135,11 @@ export function liveCards(
         if (!e.cardStamp && (e.relic === 'savantMobius' || e.relic === 'savantEuclid'))
           cooldown.set(e.relic, e.tick + wait);
       }
-      if (e.kind === 'pulse' && e.pulseRelic) light(e.pulseRelic, undefined, scoreInk(e));
+      if (e.kind === 'pulse' && e.pulseRelic)
+        light(e.pulseRelic, undefined, scoreInk(e), payText(e.ops, e.cash));
       if ('credits' in e)
-        for (const c of e.credits ?? []) light(c.relic, c.read, scoreInk({ ops: [c.op], cash: 0 }));
+        for (const c of e.credits ?? [])
+          light(c.relic, c.read, scoreInk({ ops: [c.op], cash: 0 }), payText([c.op]));
       if ('sourceRelic' in e && e.sourceRelic) light(e.sourceRelic);
       if (e.kind === 'split' && e.sourceRelic === 'savantMagritte' && marked.has(e.sourceRelic))
         show(e.sourceRelic, ++twins + '/' + RELICS.savantMagritte.params.maxTwins);
