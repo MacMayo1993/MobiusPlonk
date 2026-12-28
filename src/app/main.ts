@@ -192,7 +192,7 @@ import type { Prefs } from '../render/prefs.ts';
 import { createReplayView, type Recording } from '../render/replayView.ts';
 import type { DisplayTrack } from '../render/dropTracks.ts';
 import { createStage } from '../render/stage.ts';
-import type { Looks } from '../render/looks/looks.ts';
+import { createLooks } from '../render/looks/looks.ts';
 import { critLabel, mountAimBar } from '../ui/aimBar.ts';
 import { mountAnnouncer } from '../ui/announce.ts';
 import { button, compactScore, el, money, score } from '../ui/dom.ts';
@@ -803,6 +803,7 @@ function main(): void {
     },
     setQuality(quality) {
       view.setQuality(quality);
+      looks.setQuality(quality);
       hopper.setLightGlass(quality === 'light');
     },
     isPaused: () => (tutDemo ? !tutDemo.scene || tutDemo.paused : paused),
@@ -861,9 +862,6 @@ function main(): void {
       }),
     );
   }
-  // ?lab: visual upgrades under trial, to compare on the running game (loaded only then).
-  let looks: Looks | null = null;
-  let cabinetScene: Parameters<Looks['setScene']> = ['menu', 1];
   const discs = createDiscsView(
     frame,
     makeDisc,
@@ -925,23 +923,17 @@ function main(): void {
     winGlow.mesh,
     comboPaths.mesh,
   );
-  if (import.meta.env.VITE_LAB || new URLSearchParams(window.location.search).has('lab')) {
-    void import('../render/looks/lab.ts').then(({ createLab }) => {
-      looks = createLab({
-        stage,
-        view,
-        discs,
-        makeDisc,
-        prefs,
-        field: { top: launchLeft.y, bottom: binY },
-        pegs: pegs.map((peg) => view.pegPosition(peg.id)),
-        pegRadius: frame.len(cabinet.pegRadius),
-        binWidth: frame.len((cabinet.railRight - cabinet.railLeft) / cabinet.bins.length),
-      });
-      looks.setScene(...cabinetScene);
-      render();
-    });
-  }
+  const looks = createLooks({
+    stage,
+    view,
+    discs,
+    makeDisc,
+    prefs,
+    field: { top: launchLeft.y, bottom: binY },
+    pegs: pegs.map((peg) => view.pegPosition(peg.id)),
+    pegRadius: frame.len(cabinet.pegRadius),
+    binWidth: frame.len((cabinet.railRight - cabinet.railLeft) / cabinet.bins.length),
+  });
   const screen = mountScreenFlash(document.body, prefs);
   const director = createDirector({
     trackOf: (id) =>
@@ -1960,7 +1952,6 @@ function main(): void {
   let crossings = 0;
   function restSky(): void {
     crossings = 0;
-    looks?.reset();
     stage.untwistSky();
   }
   function setCabinetScene(
@@ -1969,8 +1960,7 @@ function main(): void {
     roundStage?: RunState['stage'],
   ): void {
     stage.setBackdrop(backdrop, level);
-    cabinetScene = [backdrop, level];
-    looks?.setScene(backdrop, level);
+    looks.setScene(backdrop, level);
     view.setFinish(level, roundStage);
     vitrine.setFinish(level);
   }
@@ -1980,16 +1970,14 @@ function main(): void {
     editPegs.hidden = !editablePhase() || !installedPegs().length;
     document.body.classList.toggle('plonk-in-flight', mode === 'game' && playing === 'run');
     syncBoard();
-    if (looks) {
-      if (mode === 'game' && shown)
-        looks.setRound(
-          shown.dropsLeft,
-          dropsForRound(shown.relics, shown.stage, shown.relicRanks?.extraToken),
-          shown.roundScore,
-          runQuota(shown),
-        );
-      else looks.setRound(0, 0, 0, 0);
-    }
+    if (mode === 'game' && shown)
+      looks.setRound(
+        shown.dropsLeft,
+        dropsForRound(shown.relics, shown.stage, shown.relicRanks?.extraToken),
+        shown.roundScore,
+        runQuota(shown),
+      );
+    else looks.setRound(0, 0, 0, 0);
     const visit =
       mode === 'game' &&
       shown &&
@@ -2246,7 +2234,7 @@ function main(): void {
     popups.word(GOAL_AT, 'Goal reached', 'popup-goal');
     hud.playGoal();
     view.showGoal();
-    looks?.triumph(1.6);
+    looks.triumph(1.6);
     sound.cue('goal');
     haptics.goal();
     if (finaleNear) {
@@ -2409,7 +2397,7 @@ function main(): void {
       const cues: ShowCue[] = [];
       const moving = !prefs.reducedMotion;
       boardStamp.show('clear', heading);
-      looks?.triumph(big ? 2.3 : 1.5);
+      looks.triumph(big ? 2.3 : 1.5);
       if (moving && prefs.flashes) {
         stage.setMood(big ? 1.6 : 1.3);
         const hits: number[] = [];
@@ -2549,6 +2537,7 @@ function main(): void {
       if ('after' in event || 'dropAfter' in event) countersDirty = true;
     }
     if (playing === 'run' && event.kind === 'bin') houseVisitors.land(event.bin);
+    if (playing === 'run' && event.kind === 'bin' && !skipping) looks.land(event);
     if (event.kind === 'house') houseMarks.event(event);
     if ('dropAfter' in event && event.dropAfter) tally = event.dropAfter;
     else if ('after' in event) tally = event.after;
@@ -2571,7 +2560,6 @@ function main(): void {
       if (playing === 'demo') menu.onRailCross(event.from, event.face);
     }
     if (!skipping) {
-      looks?.event(event);
       if (playing === 'run') discs.scoreEvent(event);
       const comboDepth = director.onEvent(event);
       if (playing === 'run') {
@@ -2852,8 +2840,12 @@ function main(): void {
   const mountReplay = (host: HTMLElement) => {
     replayView ??= createReplayView(stage, cabinet, frame, prefs);
     const viewer = replayView(host);
+    looks.lend(true);
     return {
-      close: viewer.close,
+      close() {
+        looks.lend(false);
+        viewer.close();
+      },
       select(j: Journey, impacts: ReplayImpacts) {
         const cuts = new Set<number>();
         j.route.forEach((p, i) => {

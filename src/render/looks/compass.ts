@@ -94,7 +94,6 @@ export function createCompass(area: CompassArea, prefs: Prefs) {
   mesh.name = 'Compass field';
   mesh.renderOrder = 11;
   mesh.frustumCulled = false;
-  mesh.visible = false;
   const near = new Float32Array(16);
   let live = 0;
   let still = true;

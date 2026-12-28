@@ -112,14 +112,12 @@ import {
   shadowTexture,
 } from './textures.ts';
 
-/** The board's own materials, for a look that refinishes them (`looks/`). */
+/** The board's own materials, for the coats laid over them (`looks/finishes.ts`). */
 export interface CabinetSurfaces {
   /** The slab's face, in world units. */
   readonly size: { readonly width: number; readonly height: number };
   readonly glass: THREE.MeshPhysicalMaterial;
   readonly cover: THREE.MeshPhysicalMaterial;
-  /** How much of the cover's reflection shows in full; 0 is the shipped pane. */
-  readonly coverGloss: { value: number };
   readonly metals: readonly THREE.MeshPhysicalMaterial[];
   readonly stones: readonly THREE.MeshPhysicalMaterial[];
   readonly jewels: readonly THREE.MeshPhysicalMaterial[];
@@ -654,13 +652,11 @@ export function createCabinetView(
   const steeringReflection = { value: 0 };
   const steeringInk = new THREE.Color(0x55f5fb);
   // Blending fades a transparent surface's reflections with its body, so a pane this clear shows
-  // about 3% of them. Above 0, this much of the reflection stands on its own opacity instead.
-  const coverGloss = { value: 0 };
+  // about 3% of them. This much of the reflection stands on its own opacity instead.
   pane.onBeforeCompile = (shader) => {
     shader.uniforms.steering = steeringReflection;
-    shader.uniforms.gloss = coverGloss;
     shader.fragmentShader =
-      'uniform float steering, gloss;\n' +
+      'uniform float steering;\n' +
       shader.fragmentShader
         .replace(
           '#include <normal_fragment_maps>',
@@ -669,8 +665,8 @@ export function createCabinetView(
         )
         .replace(
           '#include <opaque_fragment>',
-          `if (gloss > 0.) {
-         vec3 shine = gloss * (totalSpecular + (clearcoatSpecularDirect + clearcoatSpecularIndirect) * material.clearcoat);
+          `{
+         vec3 shine = .5 * (totalSpecular + (clearcoatSpecularDirect + clearcoatSpecularIndirect) * material.clearcoat);
          float body = diffuseColor.a;
          diffuseColor.a = clamp(body + max(shine.r, max(shine.g, shine.b)), 0., .7);
          outgoingLight = (totalDiffuse * body + shine) / max(diffuseColor.a, .001);
@@ -2066,7 +2062,6 @@ export function createCabinetView(
       size: { width: boardWidth, height: boardHeight },
       glass: glassMaterial,
       cover: pane,
-      coverGloss,
       metals: [brass, socketBrass, gunmetal],
       stones: [obsidian],
       jewels: [jewelMaterial, pinGlass],

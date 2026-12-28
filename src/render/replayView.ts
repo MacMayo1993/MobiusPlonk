@@ -44,6 +44,7 @@ import { NEGA_FINISH, chipTrailColour } from './palette.ts';
 import { replayMotion, replayOrigin } from './replayMotion.ts';
 import type { Prefs } from './prefs.ts';
 import type { Stage } from './stage.ts';
+import { createFinishes } from './looks/finishes.ts';
 import { createTrailMaterial } from './trailMaterial.ts';
 
 export interface Recording {
@@ -79,6 +80,7 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
     flareOverlay: true,
   });
   view.setQuality('light');
+  createFinishes(view.surfaces, makeDisc, scene.environment).setQuality('light');
   view.setIdleDiscVisible(false);
   view.showMintChute(false);
   const impact = createCabinetImpact(view, frame.len(cab.pegRadius), prefs, stage.seam);

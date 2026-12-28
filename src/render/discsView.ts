@@ -61,12 +61,8 @@ function enamelGeometry(radius: number, compact: boolean): THREE.RingGeometry {
 export type DiscFactory = (finish?: ChipFinish, airborne?: boolean) => THREE.Group;
 
 export type ChipSurface = 'face' | 'edge' | 'bezel';
-/** Told of every chip material: `source` is the one an airborne copy was made from. */
-export type ChipDresser = (
-  material: THREE.MeshPhysicalMaterial,
-  surface: ChipSurface,
-  source?: THREE.MeshPhysicalMaterial,
-) => void;
+/** Told of every chip material, as it is made. */
+export type ChipDresser = (material: THREE.MeshPhysicalMaterial, surface: ChipSurface) => void;
 
 /**
  * A two-faced chip: printed enamel faces (cobalt with one dot on the front, +z; vermilion with
@@ -117,19 +113,13 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame, compact
     clearcoat: 0.6,
     clearcoatRoughness: 0.14,
   });
-  const surfaces = new Map<THREE.Material, ChipSurface>();
+  const surfaces = new Map<THREE.MeshPhysicalMaterial, ChipSurface>();
   let dresser: ChipDresser | null = null;
-  /** List a chip material, so a look can refinish it now or later. */
-  const surface = <T extends THREE.Material>(
-    material: T,
-    kind: ChipSurface,
-    source?: THREE.MeshPhysicalMaterial,
-  ): T => {
-    if (material instanceof THREE.MeshPhysicalMaterial && !surfaces.has(material)) {
-      surfaces.set(material, kind);
-      dresser?.(material, kind, source);
-    }
-    return material;
+  /** List a chip material, so it can be coated now or later. */
+  const surface = (material: THREE.Material, kind: ChipSurface): void => {
+    if (!(material instanceof THREE.MeshPhysicalMaterial) || surfaces.has(material)) return;
+    surfaces.set(material, kind);
+    dresser?.(material, kind);
   };
   const printed = (texture: THREE.CanvasTexture): THREE.MeshPhysicalMaterial => {
     texture.colorSpace = THREE.SRGBColorSpace;
@@ -290,8 +280,8 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame, compact
       material = source.clone();
       material.transparent = true;
       material.forceSinglePass = true;
-      const kind = surfaces.get(source);
-      if (kind) surface(material, kind, source as THREE.MeshPhysicalMaterial);
+      const kind = surfaces.get(source as THREE.MeshPhysicalMaterial);
+      if (kind) surface(material, kind);
       material.onBeforeCompile = (shader) => {
         shader.vertexShader = shader.vertexShader.replace(
           '#include <project_vertex>',
@@ -348,11 +338,10 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame, compact
     return coin;
   };
   return Object.assign(makeDisc, {
-    /** Refinish every chip material, present and future; null stops. */
-    setDresser(next: ChipDresser | null) {
+    /** Coat every chip material, present and future. */
+    setDresser(next: ChipDresser) {
       dresser = next;
-      if (next)
-        for (const [material, kind] of surfaces) next(material as THREE.MeshPhysicalMaterial, kind);
+      for (const [material, kind] of surfaces) next(material, kind);
     },
     trimCanvas: trimDie.canvas,
     setRelics(relics: readonly RelicId[]) {
@@ -655,9 +644,10 @@ export function createDiscsView(
   const evolution = createEvolution(prefs);
   root.add(light.root, light.reflections, crown, evolution.root);
   const batchLanded = createLandedChips(root);
-  // Build the plain chip's landed batches now, empty, so their shaders compile with the board's
-  // instead of when the first chip settles mid-drop.
-  batchLanded([makeDisc()]);
+  // Build landed batches now, empty, so their shaders compile with the board's instead of when the
+  // first chip settles mid-drop. A finished chip's bezel is another recipe than the plain one's,
+  // so the black chip stands in for all of those.
+  batchLanded([makeDisc(), makeDisc(NEGA_FINISH)]);
   batchLanded([]);
   // Likewise the flying batches, from a sample chip wearing each score rim in turn: the warm-up
   // compiles hidden objects, the frame never draws an empty batch.
@@ -668,6 +658,7 @@ export function createDiscsView(
     setScoreRim(flightSample, tier);
     flying.add(flightSample);
   }
+  flying.add(makeDisc(NEGA_FINISH, true));
   flying.begin();
   flying.end();
   const addFlying = (entry: Entry): void => {

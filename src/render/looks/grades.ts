@@ -1,11 +1,8 @@
-import type { Look } from './catalogue.ts';
-
 /**
- * Colour grades as plain functions of display colour, baked into lookup tables. The shader only
- * reads the table, so a grade costs the same whatever it does, and it can be tested without a GPU.
+ * The colour grade as a plain function of display colour, baked into lookup tables. The shader only
+ * reads the table, so the grade costs the same whatever it does and can be tested without a GPU.
  */
 export type Rgb = readonly [number, number, number];
-export type GradeId = NonNullable<Look['grade']>;
 
 /** `rest` in play, `tense` on the last PLÖNKs with the goal unmet, `clear` as a round clears. */
 export const GRADE_STATES = ['rest', 'tense', 'clear'] as const;
@@ -17,8 +14,11 @@ export interface SceneTint {
   readonly shade: Rgb;
 }
 
-/** Entries along each side of a table. */
-export const LUT_SIZE = 32;
+/**
+ * Entries along each side of a table. A bake runs on every change of painting, so it must fit in a
+ * frame or two on a phone. At 16 the mean error is under half a display step, and the worst under 8.
+ */
+export const LUT_SIZE = 16;
 
 const clamp = (n: number): number => Math.min(1, Math.max(0, n));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -65,29 +65,12 @@ function splitTone(c: Rgb, shade: Rgb, light: Rgb, low: number, high: number): R
 
 const COOL: Rgb = [0.3, 0.52, 0.72];
 const GOLD: Rgb = [1, 0.8, 0.46];
-const TEAL: Rgb = [0.1, 0.42, 0.5];
-const BRASS: Rgb = [1, 0.76, 0.42];
-const CREAM: Rgb = [1, 0.92, 0.76];
 
-const LOOKS: Record<GradeId, (c: Rgb, scene: SceneTint) => Rgb> = {
-  gallery: (c, scene) =>
-    splitTone(saturate(contrast(c, 0.22), 1.04), scene.shade, scene.light, 0.2, 0.2),
-  technicolor: (c) => {
-    // Each dye takes a little from the other two records, which is what deepens a primary.
-    const strip = each(c, (v, i) => {
-      const others = (c[(i + 1) % 3]! + c[(i + 2) % 3]!) / 2;
-      return v + (v - others) * 0.24;
-    });
-    return tint(contrast(strip, 0.42), CREAM, 0.24 * step(0.6, 1, luma(c)));
-  },
-  nocturne: (c) => {
-    const y = luma(c);
-    const dimmed = each(c, (v) => v * mix(0.68, 0.98, step(0.1, 0.9, y)));
-    return splitTone(saturate(contrast(dimmed, 0.4), 0.9), TEAL, BRASS, 0.3, 0.36);
-  },
-};
+/** A soft film curve, with shadows and lights tinted from the level's own painting. */
+const gallery = (c: Rgb, scene: SceneTint): Rgb =>
+  splitTone(saturate(contrast(c, 0.22), 1.04), scene.shade, scene.light, 0.2, 0.2);
 
-/** The game's state sits on top of the grade, so every grade answers it the same way. */
+/** The game's state sits on top of the grade. */
 const STATES: Record<GradeState, (c: Rgb) => Rgb> = {
   rest: (c) => c,
   // Faces keep more of their colour than the room does.
@@ -101,27 +84,22 @@ const STATES: Record<GradeState, (c: Rgb) => Rgb> = {
     ),
 };
 
-export function grade(id: GradeId, state: GradeState, colour: Rgb, scene: SceneTint): Rgb {
-  return each(STATES[state](each(LOOKS[id](colour, scene), clamp)), clamp);
+export function grade(state: GradeState, colour: Rgb, scene: SceneTint): Rgb {
+  return each(STATES[state](each(gallery(colour, scene), clamp)), clamp);
 }
 
 /**
  * One state's table as a strip: `LUT_SIZE` tiles of red across and green down, one per step of
  * blue. A strip needs no 3D textures, which the final pass's GLSL can't sample.
  */
-export function bakeGrade(
-  id: GradeId,
-  state: GradeState,
-  scene: SceneTint,
-  size = LUT_SIZE,
-): Uint8Array {
+export function bakeGrade(state: GradeState, scene: SceneTint, size = LUT_SIZE): Uint8Array {
   const data = new Uint8Array(size * size * size * 4);
   const top = size - 1;
   for (let g = 0; g < size; g++)
     for (let b = 0; b < size; b++)
       for (let r = 0; r < size; r++) {
         const at = 4 * (g * size * size + b * size + r);
-        const out = grade(id, state, [r / top, g / top, b / top], scene);
+        const out = grade(state, [r / top, g / top, b / top], scene);
         for (let i = 0; i < 3; i++) data[at + i] = Math.round(out[i as 0 | 1 | 2] * 255);
         data[at + 3] = 255;
       }

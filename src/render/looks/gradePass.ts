@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import type { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { bakeGrade, GRADE_STATES, LUT_SIZE, type GradeId, type SceneTint } from './grades.ts';
+import { bakeGrade, GRADE_STATES, LUT_SIZE, type SceneTint } from './grades.ts';
 
 /** Grades the finished picture, after tone mapping, inside the pass that already draws it. */
 const SAMPLE = /* glsl */ `
   uniform sampler2D gradeTable;
-  uniform vec3 gradeMix;
+  uniform vec2 gradeMix;
   // Rows of the texture are the states; a state is a strip of blue tiles.
   vec3 gradeAt(vec3 c, float state) {
     const float n = ${LUT_SIZE}.0;
@@ -17,11 +17,10 @@ const SAMPLE = /* glsl */ `
     return mix(low, high, c.b - tile);
   }
   vec3 graded(vec3 c) {
-    if (gradeMix.x <= 0.0) return c;
     vec3 result = gradeAt(c, 0.0);
-    if (gradeMix.y > 0.0) result = mix(result, gradeAt(c, 1.0), gradeMix.y);
-    if (gradeMix.z > 0.0) result = mix(result, gradeAt(c, 2.0), gradeMix.z);
-    return mix(c, result, gradeMix.x);
+    if (gradeMix.x > 0.0) result = mix(result, gradeAt(c, 1.0), gradeMix.x);
+    if (gradeMix.y > 0.0) result = mix(result, gradeAt(c, 2.0), gradeMix.y);
+    return result;
   }
 `;
 
@@ -32,8 +31,8 @@ export function createGradePass(pass: OutputPass) {
   const table = new THREE.DataTexture(data, LUT_SIZE ** 2, LUT_SIZE * GRADE_STATES.length);
   table.minFilter = table.magFilter = THREE.LinearFilter;
   table.generateMipmaps = false;
-  /** On/off, tension, triumph. */
-  const mixes = new THREE.Vector3();
+  /** Tension, triumph. */
+  const mixes = new THREE.Vector2();
   const goal = new THREE.Vector2();
   Object.assign(pass.uniforms, { gradeTable: { value: table }, gradeMix: { value: mixes } });
   const source = pass.material.fragmentShader;
@@ -43,19 +42,14 @@ export function createGradePass(pass: OutputPass) {
     '  gl_FragColor.rgb = graded(gl_FragColor.rgb);\n}';
   pass.material.needsUpdate = true;
 
-  let id: GradeId | null = null;
   let baked = '';
+  let resting = false;
   return {
-    set(next: GradeId | null, scene: SceneTint) {
-      id = next;
-      mixes.x = id ? 1 : 0;
-      if (!id) return;
-      const key = JSON.stringify([id, scene]);
+    setScene(scene: SceneTint) {
+      const key = [...scene.light, ...scene.shade].join();
       if (key === baked) return;
       baked = key;
-      GRADE_STATES.forEach((state, i) =>
-        data.set(bakeGrade(id!, state, scene), i * LUT_SIZE ** 3 * 4),
-      );
+      GRADE_STATES.forEach((state, i) => data.set(bakeGrade(state, scene), i * LUT_SIZE ** 3 * 4));
       table.needsUpdate = true;
     },
     /** 0 at ease … 1 on the last PLÖNK. */
@@ -65,11 +59,18 @@ export function createGradePass(pass: OutputPass) {
     setTriumph(amount: number) {
       goal.y = amount;
     },
+    /** Show the painting's plain grade, whatever the live round is doing. */
+    setResting(on: boolean) {
+      resting = on;
+      if (on) mixes.set(0, 0);
+      else mixes.copy(goal);
+    },
     update(dt: number) {
+      if (resting) return;
       const ease = (now: number, to: number, seconds: number): number =>
         Math.abs(to - now) < 0.004 ? to : now + (to - now) * (1 - Math.exp((-3 * dt) / seconds));
-      mixes.y = ease(mixes.y, goal.x, EASE_SECONDS.tense);
-      mixes.z = ease(mixes.z, goal.y, EASE_SECONDS.clear);
+      mixes.x = ease(mixes.x, goal.x, EASE_SECONDS.tense);
+      mixes.y = ease(mixes.y, goal.y, EASE_SECONDS.clear);
     },
   };
 }

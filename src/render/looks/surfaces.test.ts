@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createCompass, lineTurn, restAngle } from './compass.ts';
-import { bakeRelief, flakeSlopes, guilloche, hammered, nacre, reeded } from './relief.ts';
-import { createWardrobe } from './wardrobe.ts';
+import type { CabinetSurfaces } from '../cabinetView.ts';
+import type { ChipDresser } from '../discsView.ts';
+import { createBeam } from './beam.ts';
+import { createFinishes } from './finishes.ts';
+import { bakeRelief, nacre, reeded } from './relief.ts';
 
 const prefs = { reducedMotion: false, popups: true, flashes: true };
 
@@ -35,7 +38,6 @@ describe('the compass field', () => {
   });
   it('swings to a passing chip, then settles and stops uploading', () => {
     const compass = createCompass(area, prefs);
-    compass.root.visible = true;
     const before = Float32Array.from(poses(compass).array);
     for (let i = 0; i < 30; i++) {
       compass.begin();
@@ -60,7 +62,6 @@ describe('the compass field', () => {
   });
   it('holds still under reduced motion', () => {
     const compass = createCompass(area, { ...prefs, reducedMotion: true });
-    compass.root.visible = true;
     const before = Float32Array.from(poses(compass).array);
     compass.begin();
     compass.magnet(0, 0);
@@ -76,60 +77,86 @@ describe('the relief maps', () => {
       expect([normal[i], normal[i + 1], normal[i + 2]]).toEqual([128, 128, 255]);
   });
   it('tiles without a step at the edge', () => {
-    for (const height of [reeded(4), hammered(6)])
-      for (let v = 0.05; v < 1; v += 0.1) {
-        expect(height(1.0001, v)).toBeCloseTo(height(0.0001, v), 5);
-        expect(height(v, 1.0001)).toBeCloseTo(height(v, 0.0001), 5);
-      }
+    for (let v = 0.05; v < 1; v += 0.1)
+      expect(reeded(4)(1.0001, v)).toBeCloseTo(reeded(4)(0.0001, v), 5);
+    const film = nacre(64);
+    const step = (a: number, b: number) => Math.abs(film[4 * a + 1]! - film[4 * b + 1]!);
+    for (let i = 0; i < 64; i++) {
+      expect(step(i * 64 + 63, i * 64)).toBeLessThan(40);
+      expect(step(63 * 64 + i, i)).toBeLessThan(40);
+    }
   });
   it('is the same on every load', () => {
-    expect(bakeRelief(hammered(5), 32, 8)).toEqual(bakeRelief(hammered(5), 32, 8));
-    expect(flakeSlopes(32, 4)).toEqual(flakeSlopes(32, 4));
+    expect(bakeRelief(reeded(4), 32, 8)).toEqual(bakeRelief(reeded(4), 32, 8));
     expect(nacre(16)).toEqual(nacre(16));
-  });
-  it('keeps the engraving round on a tall board', () => {
-    const cut = guilloche(12, 1, 1.5);
-    // Beyond the waviness, a point across and a point up at one distance lie on one ring.
-    const plain = guilloche(12, 0, 1.5);
-    expect(plain(0.5 + 0.3, 0.5)).toBeCloseTo(plain(0.5, 0.5 + 0.3 / 1.5), 6);
-    expect(cut(0.5, 0.5)).toBeGreaterThan(0.99);
   });
 });
 
-describe('the wardrobe', () => {
-  it('gives every borrowed property back, once, whatever was worn over it', () => {
-    const wardrobe = createWardrobe();
-    const material = new THREE.MeshPhysicalMaterial({ roughness: 0.4, clearcoat: 0.3 });
-    material.normalScale.setScalar(0.7);
-    const map = new THREE.Texture();
-    wardrobe.wear(material, { roughness: 0.1, normalMap: map, normalScale: 2 });
-    wardrobe.wear(material, { roughness: 0.9, clearcoat: 1 });
-    expect(material.roughness).toBe(0.9);
-    // The board rewrites its own properties every frame. One no look has set must survive.
-    material.transmission = 0.8;
-    const copy = material.clone();
-    wardrobe.copied(material, copy);
-    wardrobe.strip();
-    for (const each of [material, copy]) {
-      expect(each.roughness).toBe(0.4);
-      expect(each.clearcoat).toBe(0.3);
-      expect(each.normalMap).toBeNull();
-      expect(each.normalScale.x).toBe(0.7);
-      expect(each.transmission).toBe(0.8);
-    }
+describe('the pearl coat', () => {
+  const physical = () => new THREE.MeshPhysicalMaterial();
+  const board = (): CabinetSurfaces => ({
+    size: { width: 6, height: 9 },
+    glass: physical(),
+    cover: physical(),
+    metals: [physical()],
+    stones: [physical()],
+    jewels: [physical()],
+    enamel: physical(),
+    partSize: 0.3,
   });
-  it('hands a shining material the room, dims with it, and takes it away again', () => {
+  const dress = () => {
+    const surfaces = board();
     const room = new THREE.Texture();
-    const wardrobe = createWardrobe(() => room);
-    const material = new THREE.MeshPhysicalMaterial();
-    wardrobe.wear(material, { shine: 3 });
-    expect([material.envMap, material.envMapIntensity]).toEqual([room, 3]);
-    const copy = material.clone();
-    wardrobe.copied(material, copy);
-    wardrobe.light(0.5);
-    expect([material.envMapIntensity, copy.envMapIntensity]).toEqual([1.5, 1.5]);
-    wardrobe.strip();
-    for (const each of [material, copy])
-      expect([each.envMap, each.envMapIntensity]).toEqual([null, 1]);
+    let dresser: ChipDresser = () => {};
+    const finishes = createFinishes(surfaces, { setDresser: (next) => (dresser = next) }, room);
+    return { surfaces, room, finishes, chip: (m = physical()) => (dresser(m, 'face'), m) };
+  };
+
+  it('hands coated materials the room, and dims with it, chips made later included', () => {
+    const { surfaces, room, finishes, chip } = dress();
+    const before = chip();
+    const full = before.envMapIntensity;
+    expect(before.envMap).toBe(room);
+    finishes.light(0.5);
+    const after = chip();
+    expect([before.envMapIntensity, after.envMapIntensity]).toEqual([full / 2, full / 2]);
+    // The slab and brass stay on the scene's own light.
+    expect(surfaces.glass.envMap).toBeNull();
+    expect(surfaces.metals[0]!.envMap).toBeNull();
+  });
+  it('drops the film from the cover on the slowest phones, onto a shader built in advance', () => {
+    const { surfaces, finishes } = dress();
+    const { cover } = surfaces;
+    expect(cover.iridescence).toBe(1);
+    finishes.setQuality('light');
+    expect(cover.iridescence).toBe(0);
+    const twin = finishes.warm.material;
+    expect(finishes.warm.visible).toBe(false);
+    expect(twin.onBeforeCompile).toBe(cover.onBeforeCompile);
+    expect([twin.iridescence, twin.clearcoat, twin.envMap]).toEqual([
+      0,
+      cover.clearcoat,
+      cover.envMap,
+    ]);
+    finishes.setQuality('balanced');
+    expect(cover.iridescence).toBe(1);
+  });
+});
+
+describe('the catcher beam', () => {
+  const at = new THREE.Vector3(1, -3, 0);
+  it('shows on a landing, then stops drawing', () => {
+    const beam = createBeam({ height: 9, binWidth: 1 }, prefs);
+    expect(beam.root.visible).toBe(false);
+    beam.land(at, 0xffffff, false, 1);
+    beam.update(0.1);
+    expect(beam.root.visible).toBe(true);
+    for (let i = 0; i < 120; i++) beam.update(1 / 60);
+    expect(beam.root.visible).toBe(false);
+  });
+  it('stays dark when flashes are off', () => {
+    const beam = createBeam({ height: 9, binWidth: 1 }, { ...prefs, flashes: false });
+    beam.land(at, 0xffffff, false, 1);
+    expect(beam.root.visible).toBe(false);
   });
 });

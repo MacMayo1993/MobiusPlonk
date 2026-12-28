@@ -1,39 +1,37 @@
 # Design log
 
-## 2026-12-28 · The look lab: fifteen prototypes (presentation only)
+## 2026-12-28 · Needles, reeded glass, pearl, a graded picture and a catcher beam (presentation only)
 
-Three candidates for each of five techniques, on the running game. Open it with `?lab`; `?lab&look=coat:pearl,grade:gallery`
-starts with a set of picks. **The shipped look has not changed.** Without `?lab` none of it loads.
+Fifteen looks were tried on the running game, three for each of five techniques. These five ship, and the other
+ten and their picker are gone from the code (commit `ab1a571` has them).
 
-| Technique    | A             | B            | C               |
-| ------------ | ------------- | ------------ | --------------- |
-| Instancing   | Compass field | Coin geyser  | Falling bowlers |
-| PBR textures | Reeded glass  | Guilloché    | Hammered        |
-| Clear coat   | Piano lacquer | Pearl        | Candy flake     |
-| Colour grade | Gallery       | Three-strip  | Nocturne        |
-| Light shafts | Catcher beam  | Window light | Seam fan        |
+- **Compass field:** brass needles in the glass swing round each PLÖNK as it falls.
+- **Reeded glass:** upright flutes in the board, with the same relief on the brass and the case.
+- **Pearl:** a thin film over chips, jewels, parts and the cover pane. Metal parts go without it, because it
+  turned the Chain Bell's gold to mud.
+- **Gallery grade:** a soft film curve tinted from each level's painting. It tightens on the last two drops while
+  the goal is unmet, never on a round's opening drop, and warms when the goal is met or a round is won. A replay
+  always shows the plain grade.
+- **Catcher beam:** a shaft falls on the catcher a PLÖNK lands in, stronger for cash and strongest for a jackpot.
+  Contract drops only: in the Mint, chips land too often for it to mean anything.
 
-**Rules they keep.** Outcomes are unchanged, light is never added (normal blending, no bloom), and cobalt and
-vermilion stay apart under every grade.
+**The field is honest about the twist.** A needle's rest angle turns half a turn from rail to rail, so the field
+meets itself at the seam as lines but not as arrows. The needles have no heads, because a continuous field of
+arrows across the seam does not exist.
 
-**The compass field is honest about the twist.** Its rest angle turns half a turn from rail to rail, so the
-field meets itself at the seam as lines but not as arrows: the needles have no heads, because a continuous
-field of arrows across the seam does not exist.
+**Rules it keeps.** Outcomes are unchanged, light is never added (normal blending, no bloom), and cobalt and
+vermilion stay apart under the grade.
 
-**The grade follows the round.** It tightens on the last two drops while the goal is unmet, never on a round's
-opening drop, and warms when the goal is met.
+**Two three.js facts it depends on.** `envMapIntensity` is ignored on a material lit by `scene.environment`, so
+pearl materials are given that map as their own and follow the room as it dims. And a transparent pane fades its
+reflections with its body, so the cover's shader gives half of its reflection an opacity of its own.
 
-**Two three.js facts the coats depend on.** `envMapIntensity` is ignored on a material lit by
-`scene.environment`, so a look that wants a stronger reflection lends the material that map as its own. And a
-transparent pane fades its reflections with its body, so the cover glass has a `coverGloss` that keeps them; it
-is 0 in the shipped game.
+**Cost.** One more draw call at rest (the needles), two while a beam shows. The colour table has 16 steps a side,
+since it is baked again for each painting: at 32 that took about ten times as long. Frame times on a phone have
+not been measured.
 
-**Cost.** Textures, coats and grades add no draw call. Shafts add one. The compass adds one, the geyser and the
-bowlers two each, since the glass draws the opaque scene again. The bowlers are the heaviest, at about 91,000
-more triangles a frame. Frame times on a phone have not been measured.
-
-**Known limits.** At the lowest quality step the cabinet's glass is swapped for a plain pane, so the glass
-textures drop out there. On a portrait phone the board covers most of the sky, and most of the bowlers with it.
+**A hitch fixed on the way.** The first black PLÖNK built two shaders mid-drop, once in flight and once on
+landing, because its bezel is a different recipe from the plain chip's. Both are now built at the start.
 
 ## 2026-12-26 · A plumb drop line, and the last animations redrawn (presentation only)
 
