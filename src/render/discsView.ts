@@ -60,6 +60,10 @@ function enamelGeometry(radius: number, compact: boolean): THREE.RingGeometry {
  */
 export type DiscFactory = (finish?: ChipFinish, airborne?: boolean) => THREE.Group;
 
+export type ChipSurface = 'face' | 'edge' | 'bezel';
+/** Told of every chip material, as it is made. */
+export type ChipDresser = (material: THREE.MeshPhysicalMaterial, surface: ChipSurface) => void;
+
 /**
  * A two-faced chip: printed enamel faces (cobalt with one dot on the front, +z; vermilion with
  * two bars on the back) behind brass bezels, on an edge that is cobalt on its front half and
@@ -109,6 +113,14 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame, compact
     clearcoat: 0.6,
     clearcoatRoughness: 0.14,
   });
+  const surfaces = new Map<THREE.MeshPhysicalMaterial, ChipSurface>();
+  let dresser: ChipDresser | null = null;
+  /** List a chip material, so it can be coated now or later. */
+  const surface = (material: THREE.Material, kind: ChipSurface): void => {
+    if (!(material instanceof THREE.MeshPhysicalMaterial) || surfaces.has(material)) return;
+    surfaces.set(material, kind);
+    dresser?.(material, kind);
+  };
   const printed = (texture: THREE.CanvasTexture): THREE.MeshPhysicalMaterial => {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 8;
@@ -139,6 +151,14 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame, compact
   const skins = new Map<ChipFinish, Skin>();
   skins.set(-1, { cobalt: enamel(0), vermilion: enamel(1), bezel: brassMaterial(), rim });
   const skinFor = (finish: ChipFinish | undefined): Skin => {
+    const skin = buildSkin(finish);
+    surface(skin.cobalt, 'face');
+    surface(skin.vermilion, 'face');
+    surface(skin.bezel, 'bezel');
+    surface(skin.rim, 'edge');
+    return skin;
+  };
+  const buildSkin = (finish: ChipFinish | undefined): Skin => {
     const key = finish ?? -1;
     const cached = skins.get(key);
     if (cached) return cached;
@@ -260,6 +280,8 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame, compact
       material = source.clone();
       material.transparent = true;
       material.forceSinglePass = true;
+      const kind = surfaces.get(source as THREE.MeshPhysicalMaterial);
+      if (kind) surface(material, kind);
       material.onBeforeCompile = (shader) => {
         shader.vertexShader = shader.vertexShader.replace(
           '#include <project_vertex>',
@@ -316,6 +338,11 @@ export function createDiscFactory(cabinet: Cabinet, frame: CabinetFrame, compact
     return coin;
   };
   return Object.assign(makeDisc, {
+    /** Coat every chip material, present and future. */
+    setDresser(next: ChipDresser) {
+      dresser = next;
+      for (const [material, kind] of surfaces) next(material, kind);
+    },
     trimCanvas: trimDie.canvas,
     setRelics(relics: readonly RelicId[]) {
       trimDie.setRelics(relics);
@@ -361,6 +388,8 @@ export interface DiscsView {
   /** World position of a live disc, if it is on the board. */
   flyingPosition(id: number): THREE.Vector3 | null;
   positionOf(id: number): THREE.Vector3 | null;
+  /** Visit every chip in the air. */
+  eachFlying(visit: (at: THREE.Vector3, face: Face) => void): void;
   /** The one chip still in the air, or null while there are none or several. The object is reused. */
   soleFlying(): FlyingChip | null;
   /** Unhide everything and clear trails. */
@@ -615,9 +644,10 @@ export function createDiscsView(
   const evolution = createEvolution(prefs);
   root.add(light.root, light.reflections, crown, evolution.root);
   const batchLanded = createLandedChips(root);
-  // Build the plain chip's landed batches now, empty, so their shaders compile with the board's
-  // instead of when the first chip settles mid-drop.
-  batchLanded([makeDisc()]);
+  // Build landed batches now, empty, so their shaders compile with the board's instead of when the
+  // first chip settles mid-drop. A finished chip's bezel is another recipe than the plain one's,
+  // so the black chip stands in for all of those.
+  batchLanded([makeDisc(), makeDisc(NEGA_FINISH)]);
   batchLanded([]);
   // Likewise the flying batches, from a sample chip wearing each score rim in turn: the warm-up
   // compiles hidden objects, the frame never draws an empty batch.
@@ -628,6 +658,7 @@ export function createDiscsView(
     setScoreRim(flightSample, tier);
     flying.add(flightSample);
   }
+  flying.add(makeDisc(NEGA_FINISH, true));
   flying.begin();
   flying.end();
   const addFlying = (entry: Entry): void => {
@@ -990,6 +1021,10 @@ export function createDiscsView(
     positionOf(id) {
       const entry = pool.get(id);
       return entry?.live ? entry.object.position : null;
+    },
+    eachFlying(visit) {
+      for (const entry of pool.values())
+        if (entry.live && !entry.resting && !entry.hidden) visit(entry.object.position, entry.face);
     },
     soleFlying() {
       let count = 0;

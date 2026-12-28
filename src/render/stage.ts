@@ -87,6 +87,8 @@ export interface Stage {
   readonly camera: THREE.PerspectiveCamera;
   readonly renderer: THREE.WebGLRenderer;
   readonly rig: CameraRig;
+  /** The final pass: tone mapping, display colour and the seam lens. */
+  readonly output: OutputPass;
   /** Lend the existing canvas and multisample pass to a modal. The game stays parked. */
   present(
     host: HTMLElement,
@@ -611,6 +613,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
 
   return {
     seam,
+    output,
     scene,
     camera,
     renderer,

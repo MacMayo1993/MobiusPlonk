@@ -239,10 +239,14 @@ it('batches landed dies by finish and reuses steady stacks while another chip fl
     return count;
   };
   view.sync([...stack, extra, flying]);
-  expect(batches().map((b) => b.count)).toEqual([22, 1]);
+  // By material: the order of the batches in the scene is no part of the promise.
+  const batchOf = (material: THREE.Material) => batches().filter((b) => b.material === material);
+  expect(batches()).toHaveLength(2);
+  expect(batchOf(plain).map((b) => b.count)).toEqual([22]);
+  expect(batchOf(special).map((b) => b.count)).toEqual([1]);
   expect(visible(plain)).toBe(2);
   expect(visible(trim)).toBe(24);
-  const first = batches()[0]!;
+  const first = batchOf(plain)[0]!;
   expect(first.castShadow).toBe(true);
   const matrix = new THREE.Matrix4();
   const z = (i: number) => {
