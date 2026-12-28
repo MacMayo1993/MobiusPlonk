@@ -1,5 +1,40 @@
 # Design log
 
+## 2026-12-28 · The look lab: fifteen prototypes (presentation only)
+
+Three candidates for each of five techniques, on the running game. Open it with `?lab`; `?lab&look=coat:pearl,grade:gallery`
+starts with a set of picks. **The shipped look has not changed.** Without `?lab` none of it loads.
+
+| Technique    | A             | B            | C               |
+| ------------ | ------------- | ------------ | --------------- |
+| Instancing   | Compass field | Coin geyser  | Falling bowlers |
+| PBR textures | Reeded glass  | Guilloché    | Hammered        |
+| Clear coat   | Piano lacquer | Pearl        | Candy flake     |
+| Colour grade | Gallery       | Three-strip  | Nocturne        |
+| Light shafts | Catcher beam  | Window light | Seam fan        |
+
+**Rules they keep.** Outcomes are unchanged, light is never added (normal blending, no bloom), and cobalt and
+vermilion stay apart under every grade.
+
+**The compass field is honest about the twist.** Its rest angle turns half a turn from rail to rail, so the
+field meets itself at the seam as lines but not as arrows: the needles have no heads, because a continuous
+field of arrows across the seam does not exist.
+
+**The grade follows the round.** It tightens on the last two drops while the goal is unmet, never on a round's
+opening drop, and warms when the goal is met.
+
+**Two three.js facts the coats depend on.** `envMapIntensity` is ignored on a material lit by
+`scene.environment`, so a look that wants a stronger reflection lends the material that map as its own. And a
+transparent pane fades its reflections with its body, so the cover glass has a `coverGloss` that keeps them; it
+is 0 in the shipped game.
+
+**Cost.** Textures, coats and grades add no draw call. Shafts add one. The compass adds one, the geyser and the
+bowlers two each, since the glass draws the opaque scene again. The bowlers are the heaviest, at about 91,000
+more triangles a frame. Frame times on a phone have not been measured.
+
+**Known limits.** At the lowest quality step the cabinet's glass is swapped for a plain pane, so the glass
+textures drop out there. On a portrait phone the board covers most of the sky, and most of the bowlers with it.
+
 ## 2026-12-26 · A plumb drop line, and the last animations redrawn (presentation only)
 
 **The drop line hangs straight.** The sweep covers the board and the red ends over its side tunnels. That is

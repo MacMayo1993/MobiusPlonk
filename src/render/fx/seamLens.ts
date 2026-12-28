@@ -120,6 +120,7 @@ export function createSeamLens(pass: OutputPass, prefs: Prefs) {
       gl_FragColor.rgb=mix(gl_FragColor.rgb*shade,seamInk.rgb,seamInk.a);
     `,
     );
+  let onPulse: ((at: THREE.Vector3, face: Face, leaving: boolean) => void) | null = null;
   const clear = () => {
     impact.data.w = optics.value.x = 0;
     exit.data.w = entry.data.w = twin.data.w = 0;
@@ -160,11 +161,16 @@ export function createSeamLens(pass: OutputPass, prefs: Prefs) {
     },
     pulse(at: THREE.Vector3, face: Face, leaving: boolean) {
       if (prefs.reducedMotion || !prefs.flashes) return;
+      onPulse?.(at, face, leaving);
       const mouth = leaving ? exit : entry;
       // Cap simultaneous exits and rapid rail loops at one impression per mouth.
       if (Math.abs(mouth.data.w) > 0.64) return;
       mouth.at.copy(at);
       mouth.data.w = face === 0 ? 1 : -1;
+    },
+    /** Hear each PLÖNK leave or arrive at a rail mouth, at the moment it is shown. */
+    listen(hear: typeof onPulse) {
+      onPulse = hear;
     },
     followTwin(position: () => THREE.Vector3 | null, face: Face) {
       if (prefs.reducedMotion || !prefs.flashes) return;

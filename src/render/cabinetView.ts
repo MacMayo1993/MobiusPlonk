@@ -112,9 +112,27 @@ import {
   shadowTexture,
 } from './textures.ts';
 
+/** The board's own materials, for a look that refinishes them (`looks/`). */
+export interface CabinetSurfaces {
+  /** The slab's face, in world units. */
+  readonly size: { readonly width: number; readonly height: number };
+  readonly glass: THREE.MeshPhysicalMaterial;
+  readonly cover: THREE.MeshPhysicalMaterial;
+  /** How much of the cover's reflection shows in full; 0 is the shipped pane. */
+  readonly coverGloss: { value: number };
+  readonly metals: readonly THREE.MeshPhysicalMaterial[];
+  readonly stones: readonly THREE.MeshPhysicalMaterial[];
+  readonly jewels: readonly THREE.MeshPhysicalMaterial[];
+  /** Studs, heads and machines. Their geometry has no UVs, so they take no maps. */
+  readonly enamel: THREE.MeshPhysicalMaterial;
+  /** Half the width of a part's head, in world units. */
+  readonly partSize: number;
+}
+
 export interface CabinetView {
   setQuality(quality: Quality): void;
   readonly root: THREE.Group;
+  readonly surfaces: CabinetSurfaces;
   /** Level-specific case hardware, light and engraving. Level 1 restores the base finish. */
   setFinish(level: number, stage?: Stage): void;
   revealFinish(): void;
@@ -635,15 +653,30 @@ export function createCabinetView(
   // Deflect the reflected studio light without rotating the camera, cabinet or hit targets.
   const steeringReflection = { value: 0 };
   const steeringInk = new THREE.Color(0x55f5fb);
+  // Blending fades a transparent surface's reflections with its body, so a pane this clear shows
+  // about 3% of them. Above 0, this much of the reflection stands on its own opacity instead.
+  const coverGloss = { value: 0 };
   pane.onBeforeCompile = (shader) => {
     shader.uniforms.steering = steeringReflection;
+    shader.uniforms.gloss = coverGloss;
     shader.fragmentShader =
-      'uniform float steering;\n' +
-      shader.fragmentShader.replace(
-        '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>
+      'uniform float steering, gloss;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
        normal = normalize(normal + vec3(steering * .19, 0., 0.));`,
-      );
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `if (gloss > 0.) {
+         vec3 shine = gloss * (totalSpecular + (clearcoatSpecularDirect + clearcoatSpecularIndirect) * material.clearcoat);
+         float body = diffuseColor.a;
+         diffuseColor.a = clamp(body + max(shine.r, max(shine.g, shine.b)), 0., .7);
+         outgoingLight = (totalDiffuse * body + shine) / max(diffuseColor.a, .001);
+       }
+       #include <opaque_fragment>`,
+        );
   };
   // A pane is read from its edges: cool dichroic crystal cyan-silver rim harmonizing with the
   // Escher prism glass Möbius band behind the board.
@@ -2029,6 +2062,17 @@ export function createCabinetView(
 
   return {
     root,
+    surfaces: {
+      size: { width: boardWidth, height: boardHeight },
+      glass: glassMaterial,
+      cover: pane,
+      coverGloss,
+      metals: [brass, socketBrass, gunmetal],
+      stones: [obsidian],
+      jewels: [jewelMaterial, pinGlass],
+      enamel: painted,
+      partSize: headUnit,
+    },
     setQuality(quality) {
       for (const mesh of ornateCasters) mesh.castShadow = quality === 'full';
       collars.setLacquer(quality === 'full');
