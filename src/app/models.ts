@@ -26,6 +26,9 @@ import {
   BOARDS,
   BOARD_IDS,
   boardIdOf,
+  EARNED_CARDS,
+  lockedCards,
+  type Feats,
   LADDER,
   stageDrops,
   termsOf,
@@ -97,6 +100,7 @@ import type {
 } from '../ui/workshop.ts';
 import type { UpgradeChoice } from '../ui/cardUpgrades.ts';
 import { highestWon, runTag, stepAfter, stepName } from './ladder.ts';
+import { cardName, nextCards, readyNext, rewardFor } from './unlocks.ts';
 import type { Records } from './records.ts';
 
 /** Pure builders from run state to UI models. */
@@ -973,11 +977,17 @@ export function runLesson(activity: RoundContributions['activity']): string | nu
   return lines.length ? lines.join(' ') : null;
 }
 
+/** Cards earned in a run stay out of it, so they are news for the next one. */
+const READY = 'New for your next run';
+
+/** `feats` is what the player has done so far, for the cards earned and the closest ones left. */
 export function endModel(
   run: RunState,
   level: RoundContributions | null = null,
   lastDrop = '',
+  feats?: Feats,
 ): EndModel {
+  const ready = feats ? readyNext(run, feats) : [];
   const info = roundInfo(run.round, run.seed);
   const stats: StatRow[] = [
     { label: 'Total score', value: score(run.stats.totalScore) },
@@ -989,8 +999,11 @@ export function endModel(
   ];
   if (run.phase === 'won') {
     const next = stepAfter(run);
+    const reward = next && feats ? rewardFor(feats, boardIdOf(run.cabinetId), next) : null;
+    const earns = reward ? ` Earns ${cardName(reward)}.` : '';
     return {
       won: true,
+      ...(ready.length && { cards: { label: READY, ids: ready } }),
       headline: 'Victory',
       detail: [
         runTag(run),
@@ -999,7 +1012,7 @@ export function endModel(
         .filter(Boolean)
         .join(' · '),
       ladder: next
-        ? { rung: next, text: `${stepName(next)}. ${LADDER[next - 1]!.rule}` }
+        ? { rung: next, text: `${stepName(next)}. ${LADDER[next - 1]!.rule}${earns}` }
         : { rung: null, text: `Every step won on ${BOARDS[boardIdOf(run.cabinetId)].name}.` },
       stats,
       hint: null,
@@ -1017,8 +1030,11 @@ export function endModel(
   const quota = runQuota(run);
   const shortfall = quota - run.roundScore;
   stats.push({ label: 'Final quota', value: `${score(run.roundScore)} / ${score(quota)}` });
+  const goal = feats && !ready.length ? nextCards(feats, run.cabinetId) : null;
   return {
     won: false,
+    ...(ready.length && { cards: { label: READY, ids: ready } }),
+    ...(goal && { cards: { label: `Next · ${goal.how}`, ids: goal.ids } }),
     headline: 'Run over',
     detail: [
       runTag(run),
@@ -1047,6 +1063,10 @@ export function recordRows(records: Records, fresh: readonly string[] = []): Sta
   return [
     { label: 'Runs started', value: String(records.contracts) },
     { label: 'Runs won', value: String(records.wins) },
+    {
+      label: 'Cards earned',
+      value: `${EARNED_CARDS.length - lockedCards(records).length} of ${EARNED_CARDS.length}`,
+    },
     ...BOARD_IDS.map((id) => ({
       label: `${BOARDS[id].name} steps won`,
       value: `${highestWon(records.ladder, id)} of ${LADDER.length}`,

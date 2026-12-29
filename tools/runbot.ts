@@ -5,6 +5,7 @@
 //   --steer casual|practiced|rails|perfect plays real drops with a hand on the board (tools/steeringHand.ts).
 //   --cabinet cylinder|klein plays another board.
 //   --rung 1..6 plays a step of the difficulty ladder (src/core/content/ladder.ts).
+//   --cards new|levels locks what a new player, or one with no wins, has not earned (content/unlocks.ts).
 //   --goals 'a,b,…' tries other base quotas for levels 1 to 10 without editing the content.
 //   --json prints one line of counts, for adding up batches run side by side.
 //   node tools/runbot.ts --flip-trials 32 --strategy random --seed 1 --runs 64
@@ -28,6 +29,7 @@ import {
   createRng,
   deriveSeed,
   isRung,
+  lockedCards,
   meterFor,
   PART_IDS,
   PARTS,
@@ -76,6 +78,10 @@ if (goals) {
 
 const rung = Number(arg('rung') ?? 1);
 if (!isRung(rung)) throw new Error('Use --rung 1 to 6.');
+const cards = arg('cards') ?? 'all';
+if (!['all', 'levels', 'new'].includes(cards)) throw new Error('Use --cards all, levels or new.');
+const locked =
+  cards === 'all' ? [] : lockedCards({ cleared: cards === 'new' ? 0 : 10, ladder: {} });
 const board = cabinetById(arg('cabinet') ?? STARTER_CABINET.id);
 if (!board) throw new Error('Use --cabinet starter, cylinder or klein.');
 const cabinet = board;
@@ -379,6 +385,7 @@ function playRun(
   onDrop?: (drop: DropResult) => void,
 ): void {
   let state = startContract(seed, cabinet, undefined, rung);
+  if (locked.length) state = { ...state, locked };
   // The hand has its own stream, so the bot shops and aims alike with or without it.
   const hand = createRng(deriveSeed(seed, 'bot-hand'));
   const tracker: Tracker = { contacts: new Map(), stops: [] };

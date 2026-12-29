@@ -2,9 +2,33 @@
 
 [Back to the game guide](../README.md) · [Peg cards (66)](#peg-cards) · [Relics (67)](#relics) · [Savants (8)](#savants) · [Special PLONKS (8)](#special-plonks) · [Motifs (7)](#motifs)
 
-All **156 cards** are open in the beta. Prices are base values in Contract cash. The shelf adds a markup as you shop, and a bundled motif adds half its price, rounded up. Packs have their own prices.
+There are **156 cards**. Runs can offer 126 from the start and [30 are earned](#earned-cards). Prices are base values in Contract cash. The shelf adds a markup as you shop, and a bundled motif adds half its price, rounded up. Packs have their own prices.
 
 The last column on upgradeable cards shows what rank III adds on top of ranks I and II. A numerical bonus is an increment unless the text gives a new limit. Savants and motifs have no separate upgrade ranks.
+
+## Earned cards
+
+A card joins the next run once it is earned. Clearing a level counts on any board.
+
+| Level         | Cards                              |
+| ------------- | ---------------------------------- |
+| Clear level 2 | Turnstile, Washer, Polarity Polish |
+| Clear level 3 | Escrow Peg, Loaded Die, Minimalist |
+| Clear level 4 | Vane Magnet, Antipode Launcher     |
+| Clear level 5 | Twin Hopper                        |
+| Clear level 6 | Scaling Core, Euclid’s Chord       |
+| Clear level 7 | Black Hole                         |
+
+Winning a difficulty step earns one card.
+
+| Step | Möbius        | Cylinder         | Klein         |
+| ---- | ------------- | ---------------- | ------------- |
+| 1    | Wormhole Pair | Return Trip      | Klein Loop    |
+| 2    | Full House    | Sympathetic Bins | Bin Echo      |
+| 3    | Möbius Knot   | Tally Stick      | Split PLONK   |
+| 4    | Turnabout     | Shadow Peg       | Prism Cascade |
+| 5    | Violet Fusion | Ouroboros        | Monolith      |
+| 6    | August Möbius | Francis Galton   | M.C. Escher   |
 
 ## Scaling and landing rewards
 

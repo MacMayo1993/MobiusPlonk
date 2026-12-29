@@ -1,20 +1,29 @@
+import { BOARDS, type BoardId } from './boards.ts';
 import type { DiscId } from './discs.ts';
 import type { PartId } from './parts.ts';
 import type { RelicId } from './relics.ts';
 import type { StampId } from './stamps.ts';
 
-/**
- * Beta testing flag: keeps every card unlocked in gameplay while still documenting its
- * progression unlock rule in the Card Index / Collection screen.
- */
-export const BETA_ALL_UNLOCKED = true;
+/** How a card is earned: clear this level on any board, or win this ladder step on this board. */
+export type Earn = { readonly level: number } | { readonly board: BoardId; readonly rung: number };
 
 export interface UnlockRule {
   /** Base cards available from the very first Contract. */
   readonly starter?: boolean;
   /** Human-readable unlock condition shown in the Card Index. */
   readonly requirement: string;
+  /** Checked by the game. A card with a requirement but no `earn` is open until its rule is built. */
+  readonly earn?: Earn;
 }
+
+const level = (n: number): UnlockRule => ({
+  requirement: `Clear Level ${n}.`,
+  earn: { level: n },
+});
+const win = (board: BoardId, rung: number): UnlockRule => ({
+  requirement: `Win step ${rung} on ${BOARDS[board].name}.`,
+  earn: { board, rung },
+});
 
 export type CollectibleId = PartId | RelicId | DiscId | StampId;
 
@@ -95,9 +104,9 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
   chiralBumper: { requirement: 'Cross a Möbius rail 3 times in one Contract.' },
   inverterGate: { requirement: 'Flip a PLONK from blue to red and land in a top bin.' },
   oneSidedPeg: { requirement: 'Score 400+ in a single drop.' },
-  turnstile: { requirement: 'Clear Level 2.' },
+  turnstile: level(2),
   springCup: { requirement: 'Rebound a PLONK upward 3 times in a single drop.' },
-  escrowPeg: { requirement: 'Clear Level 3.' },
+  escrowPeg: level(3),
   bankShot: { requirement: 'Cross a rail within 3 peg hits of launching.' },
   keystone: { requirement: 'Install 4 adjacent parts on the board.' },
   ballast: { requirement: 'Land in a ×4.0 bin.' },
@@ -106,7 +115,7 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
 
   // --- Parts (Uncommon) ---
   splitterPrism: { requirement: 'Have 3 PLONKS on the board at the same time.' },
-  vaneMagnet: { requirement: 'Clear Level 4.' },
+  vaneMagnet: level(4),
   abacusPeg: { requirement: 'Hit 12 pegs in a single drop.' },
   emberPeg: { requirement: 'Hit the same part peg 3 drops in a row.' },
   climber: { requirement: 'Have a red PLONK climb all the way to a top bin.' },
@@ -124,37 +133,37 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
 
   // --- Parts (Rare) ---
   parityAmplifier: { requirement: 'Cross the Möbius band twice with a single PLONK.' },
-  scalingCore: { requirement: 'Clear Level 6.' },
+  scalingCore: level(6),
   stitchPair: { requirement: 'Hit both edge sockets of a row in a single drop.' },
-  blackHole: { requirement: 'Clear Level 7.' },
-  mobiusKnot: { requirement: 'Reach 10+ total rail crossings in one Contract.' },
+  blackHole: level(7),
+  mobiusKnot: win('starter', 3),
   antipode: { requirement: 'Score 2,500+ on a red-face landing.' },
   glassPeg: { requirement: 'Reach ×8.0 multiplier in a single drop.' },
   duskLamp: { requirement: 'Clear a Closing round on the very last drop.' },
   fusePeg: { requirement: 'Clear 3 rounds in a row with 1 drop to spare.' },
   crucible: { requirement: 'Replace 3 installed parts in a single Contract.' },
   twoFacedPeg: { requirement: 'Score both blue and red hits on the same peg in one drop.' },
-  wormholePair: { requirement: 'Win a Contract (Clear Level 10).' },
-  shadowPeg: { requirement: 'Survive a Rift or Non-Orientable nega-PLONK and win the round.' },
+  wormholePair: win('starter', 1),
+  shadowPeg: win('cylinder', 4),
 
   // --- Parts (Epic — $7+) ---
-  monolith: { requirement: 'Win a Contract with 10+ installed or upgraded pegs.' },
-  ouroboros: { requirement: 'Cross the Möbius band 25 times in a single Contract.' },
+  monolith: win('klein', 5),
+  ouroboros: win('cylinder', 5),
 
   // --- Discs ---
   carbonCopy: { starter: true, requirement: 'Base PLONK — unlocked from the start.' },
   flywheel: { starter: true, requirement: 'Base PLONK — unlocked from the start.' },
-  washer: { requirement: 'Clear Level 2.' },
-  loadedDie: { requirement: 'Clear Level 3.' },
+  washer: level(2),
+  loadedDie: level(3),
   switchback: { requirement: 'Cross a rail on 2 consecutive drops.' },
-  seamTwin: { requirement: 'Have 2 PLONKS cross a rail in the same drop.' },
+  seamTwin: win('klein', 3),
   honeycomb: { requirement: 'Hit 10 distinct pegs in a single drop.' },
   deadeye: { requirement: 'Hit the gold Crit torus 3 times in a single Contract.' },
 
   // --- Stamps ---
   euclidean: { starter: true, requirement: 'Base motif — unlocked from the start.' },
   surreal: { starter: true, requirement: 'Base motif — unlocked from the start.' },
-  minimalist: { requirement: 'Clear Level 3.' },
+  minimalist: level(3),
   renaissance: { requirement: 'Earn $30 total cash in a single Contract.' },
   abstract: { requirement: 'Score 3,000+ in a single drop.' },
   fractal: { requirement: 'Give 3 pegs a motif in a single Contract.' },
@@ -165,7 +174,7 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
   extraToken: { starter: true, requirement: 'Base relic — unlocked from the start.' },
   steadyHand: { starter: true, requirement: 'Base relic — unlocked from the start.' },
   pocketMagnet: { requirement: 'Cross a rail once.' },
-  polarityPolish: { requirement: 'Clear Level 2.' },
+  polarityPolish: level(2),
   rowLedger: { starter: true, requirement: 'Base relic - unlocked from the start.' },
   columnLedger: { starter: true, requirement: 'Base relic - unlocked from the start.' },
   pendulumDrop: { requirement: 'Land in a top bin and a bottom bin in the same round.' },
@@ -176,7 +185,7 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
   gildedNotch: { requirement: 'Hit the gold Crit torus 2 times in a single round.' },
   groundingStrap: { requirement: 'Hit a Rift or Non-Orientable Dead Zone once.' },
   bookends: { requirement: 'Land PLONKS in both top and bottom rows on the same drop.' },
-  antipodeLauncher: { requirement: 'Clear Level 4.' },
+  antipodeLauncher: level(4),
   apertureShift: { requirement: 'Install a Wormhole Pair or Stitch Pair.' },
   ghostReel: { requirement: 'Drop from the same half of the board 4 times in a row.' },
   billiardResonance: { requirement: 'Cause 2 PLONKS to collide in mid-air.' },
@@ -184,34 +193,61 @@ export const CARD_UNLOCKS: Readonly<Record<CollectibleId, UnlockRule>> = {
   heavyCoin: { requirement: 'Hit 12 pegs in a single drop.' },
 
   // --- Relics (Rare) ---
-  twinHopper: { requirement: 'Clear Level 5.' },
+  twinHopper: level(5),
   lookingGlass: { requirement: 'Score 4,000+ in a single drop.' },
-  fullHouse: { requirement: 'Land in 4 distinct bins in a single round.' },
+  fullHouse: win('starter', 2),
   solarInversion: { requirement: 'Have both a blue and a red PLONK airborne simultaneously.' },
-  euclidsChord: { requirement: 'Clear Level 6.' },
+  euclidsChord: level(6),
   goldNotchMitosis: { requirement: 'Hit the gold Crit torus 5 times in a single Contract.' },
-  binEcho: { requirement: 'Land 2 PLONKS in the same bin on one drop.' },
+  binEcho: win('klein', 2),
   chorusEffect: { requirement: 'Have 4+ PLONKS active on the board at once.' },
-  sympatheticBins: { requirement: 'Land in the same bin 3 times in one round.' },
+  sympatheticBins: win('cylinder', 2),
   dittoMark: { requirement: 'Rearrange the gallery between two drops of one round.' },
   lodestone: { requirement: 'Install 5 special pegs at once.' },
-  returnTrip: { requirement: 'Land a PLONK that crossed a rail twice.' },
+  returnTrip: win('cylinder', 1),
 
   // --- Relics (Epic) ---
-  turnabout: { requirement: 'Clear a level with all eight hazard types on the board.' },
-  violetFusion: { requirement: 'Collide a blue and red PLONK in mid-air.' },
-  kleinLoop: { requirement: 'Win a Contract with 15+ total rail crossings.' },
-  prismCascade: { requirement: 'Win a Contract after launching 3+ PLONKS in a single drop.' },
+  turnabout: win('starter', 4),
+  violetFusion: win('starter', 5),
+  kleinLoop: win('klein', 1),
+  prismCascade: win('klein', 4),
   colophon: { requirement: 'Win a Contract with a full gallery.' },
-  tallyStick: { requirement: 'Cross a rail on 10 drops in a row.' },
+  tallyStick: win('cylinder', 3),
 
   // --- Legendary Savants ---
   savantMagritte: { requirement: 'Win a Contract with 20+ physical rail crossings.' },
   savantDali: { requirement: 'Land in 8+ distinct bins across a single Contract.' },
-  savantEscher: { requirement: 'Win a Contract with a Wormhole Pair or Mirror Peg installed.' },
+  savantEscher: win('klein', 6),
   savantChirico: { requirement: 'Score 15,000+ in a single drop.' },
   savantMiro: { requirement: 'Strike 10+ distinct pegs in a single drop.' },
-  savantMobius: { requirement: 'Cross the Möbius band 4 times with a single PLONK.' },
+  savantMobius: win('starter', 6),
   savantEuclid: { requirement: 'Win a Contract where every round includes a rail crossing.' },
-  savantGalton: { requirement: 'Have 5+ PLONKS on the board simultaneously in a single drop.' },
+  savantGalton: win('cylinder', 6),
 };
+
+/** What a player has done that can earn cards. */
+export interface Feats {
+  /** The highest level cleared on any board. */
+  readonly cleared: number;
+  /** The highest ladder step won on each board. */
+  readonly ladder: Readonly<Partial<Record<BoardId, number>>>;
+}
+
+/** Every card that has to be earned, in table order. */
+export const EARNED_CARDS = (Object.keys(CARD_UNLOCKS) as CollectibleId[]).filter(
+  (id) => CARD_UNLOCKS[id].earn,
+);
+
+/** The cards this player has still to earn. */
+export const lockedCards = ({ cleared, ladder }: Feats): CollectibleId[] =>
+  EARNED_CARDS.filter((id) => {
+    const earn = CARD_UNLOCKS[id].earn!;
+    return 'level' in earn ? cleared < earn.level : (ladder[earn.board] ?? 0) < earn.rung;
+  });
+
+/** The card for winning a step of a board's ladder. */
+export const stepCard = (board: BoardId, rung: number): CollectibleId | undefined =>
+  EARNED_CARDS.find((id) => {
+    const earn = CARD_UNLOCKS[id].earn!;
+    return 'board' in earn && earn.board === board && earn.rung === rung;
+  });

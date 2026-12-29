@@ -17,7 +17,7 @@ import { runUpgradeCost, type UpgradeTarget } from '../content/upgrades.ts';
 
 import { socketsFor, buildPegs, cabinetById, type Cabinet } from '../cabinet.ts';
 import { BOSS_PLAN } from '../content/bosses.ts';
-import { soldOn } from '../content/boards.ts';
+import { canDeal } from '../content/boards.ts';
 import { termsOf } from '../content/ladder.ts';
 import { ECONOMY, HARD_CLOSING_COLUMNS, ROUNDS, sealsForRound } from '../content/contract.ts';
 import { rackOf, designRanks } from './state.ts';
@@ -193,7 +193,7 @@ function enterWorkshop(state: RunState): RunState {
       ...((prizes.upgrade || prizes.pack || prizes.savant) && { prizes }),
       purchases: 0,
       pay,
-      draft: draftOffers(state.seed, nextRound, state.placements, 0, cabinetOf(state), state.rung),
+      draft: draftOffers(state.seed, nextRound, state.placements, 0, cabinetOf(state), state),
       draftTaken: false,
       shopOffers: offers,
       shopRelics: stock.relics,
@@ -1013,7 +1013,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
         !workshop.prizes?.savant ||
         !Object.hasOwn(RELICS, command.relic) ||
         !isSavant(command.relic) ||
-        !soldOn(state.cabinetId, command.relic)
+        !canDeal(state, command.relic)
       )
         return reject(state, 'No Savant selection');
       const block = relicPurchaseBlock(state.relics, command.relic, state.cardStamps);
@@ -1359,7 +1359,7 @@ function applyCommand(state: RunState, command: Command): StepResult {
             state.placements,
             rerolls,
             cabinetOf(state),
-            state.rung,
+            state,
           );
       return {
         state: {

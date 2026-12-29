@@ -14,6 +14,7 @@ import { buildPegs, type Peg } from '../cabinet.ts';
 import { savedCabinet } from './cabinet.ts';
 import { ROUNDS } from '../content/contract.ts';
 import { isRung, LADDER_RULES, termsOf } from '../content/ladder.ts';
+import { CARD_UNLOCKS } from '../content/unlocks.ts';
 import { DISCS, RACK_SIZE } from '../content/discs.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { PARTS, EVOLUTION, type PartId } from '../content/parts.ts';
@@ -548,6 +549,12 @@ export function decodeRun(text: string): RunState | null {
     delete run.hardClosing;
   }
   if (run.rung !== undefined && !isRung(run.rung)) return null;
+  // Any known card will do, so changing which cards are earned never costs a run.
+  if (
+    run.locked !== undefined &&
+    !everyIs(run.locked, (id) => typeof id === 'string' && Object.hasOwn(CARD_UNLOCKS, id))
+  )
+    return null;
   if (
     run.closingColumns !== undefined &&
     (!termsOf(run.rung as number | undefined).columns ||

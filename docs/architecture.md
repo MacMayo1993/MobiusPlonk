@@ -335,6 +335,9 @@ inventions carry over between two boards.
 `content/ladder.ts` holds the six difficulty steps. `RunState.rung` is the step (absent on the first), and
 `termsOf(rung)` gives everything it changes: the closing columns, clear pay, hazard timing, goals and
 Closing drops. Read those terms, never the step number, so goals and previews agree.
+`content/unlocks.ts` says how each card is earned. `RunState.locked` is the list still locked when the run
+began, and every offer asks `canDeal(run, id)`, which also covers the board's own list. A run without the
+list (an older save, the daily board, a test) deals every card.
 `RULES_VERSION` changes whenever a change alters outcomes for the same seed and inputs.
 
 ### 4.9 Saves (`core/save`, exists)
@@ -524,6 +527,8 @@ and only the vibration paired with it is cut to one pulse. Music is still to do.
 - `settings.ts`, `records.ts`: device settings (steering, speed, motion, flashes, popups, sound, volume)
   and lifetime bests, stored through `platform/storage.ts`.
 - `ladder.ts`: which difficulty steps are open on each board, from the marks in `records.ts`.
+- `unlocks.ts`: cards just earned, cards ready for the next run and the closest ones left. The controller
+  gives a new run its `locked` list from the records.
 - `main.ts`: wiring and screen flow: title screen → the Mint (home) → Contracts, which return
   to the Mint. In a Contract the screen shows a `shown` run that lags the committed one while a
   drop plays: the HUD catches up when the disc lands, then a stamp, then the workshop or the

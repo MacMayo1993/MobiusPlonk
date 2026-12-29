@@ -48,3 +48,12 @@ export const boardOf = (cabinetId: string): BoardDef => BOARDS[boardIdOf(cabinet
 
 export const soldOn = (cabinetId: string, id: CollectibleId): boolean =>
   !boardOf(cabinetId).unsold.includes(id);
+
+/** Whether a run may be offered a card: its board sells it, and it was earned when the run began. */
+export const canDeal = (
+  run: {
+    readonly cabinetId: string;
+    readonly locked?: readonly CollectibleId[] | undefined;
+  },
+  id: CollectibleId,
+): boolean => soldOn(run.cabinetId, id) && !run.locked?.includes(id);

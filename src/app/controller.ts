@@ -7,6 +7,8 @@ import {
   decodeRun,
   decodeRewardEarned,
   encodeRun,
+  lockedCards,
+  type CollectibleId,
   startContract,
   step,
   type Command,
@@ -17,6 +19,7 @@ import { startWithInvention, tradeDraft, type InventionPick } from '../meta/inve
 import { readText, writeText } from '../platform/storage.ts';
 import type { MintController } from './mintController.ts';
 import { RUN_SAVE_KEY as SAVE_KEY } from './saveRecovery.ts';
+import { earnedBetween } from './unlocks.ts';
 import { afterDrop, loadRecords, saveRecords, startedContract, type Records } from './records.ts';
 
 /**
@@ -28,7 +31,14 @@ export interface Controller {
   /** The committed run (ahead of the screen while a drop plays back). */
   run(): RunState | null;
   savedRun(): RunState | null;
-  start(seed: number, pick?: InventionPick, cabinetId?: string, rung?: number): RunState;
+  /** `locked` is what the player has not earned; by default, what the records say. */
+  start(
+    seed: number,
+    pick?: InventionPick,
+    cabinetId?: string,
+    rung?: number,
+    locked?: readonly CollectibleId[],
+  ): RunState;
   deliver(pick: InventionPick): RunState;
   /** Continue the saved Contract, if there is one this version can read. */
   resume(): RunState | null;
@@ -44,6 +54,8 @@ export interface Controller {
 
 export type DispatchResult = StepResult & {
   readonly newRecords: readonly RecordKey[];
+  /** Cards this drop earned, for the next run. */
+  readonly newCards?: readonly CollectibleId[];
   readonly rewardPendingSave?: boolean;
 };
 
@@ -137,6 +149,7 @@ export function createController(
     earned += result.seals ?? 0;
     const saved = persist(current);
     const newRecords: RecordKey[] = [];
+    let newCards: readonly CollectibleId[] = [];
     if (result.drop) {
       const before = records;
       records = afterDrop(
@@ -146,11 +159,12 @@ export function createController(
         result.outcome === 'won',
       );
       saveRecords(records);
+      newCards = earnedBetween(before, records);
       for (const key of ['bestDrop', 'bestRound', 'bestTotal'] as const) {
         if (records[key] > before[key] && before[key] > 0) newRecords.push(key);
       }
     }
-    return { ...result, newRecords, rewardPendingSave: !saved && !!result.seals };
+    return { ...result, newRecords, newCards, rewardPendingSave: !saved && !!result.seals };
   };
 
   return {
@@ -162,7 +176,7 @@ export function createController(
       const text = readText(SAVE_KEY);
       deposit(decodeRewardEarned(text, 'sealsEarned'), decodeRewardEarned(text, 'mintBrassEarned'));
     },
-    start(seed, pick, cabinetId, rung) {
+    start(seed, pick, cabinetId, rung, locked = lockedCards(records)) {
       pending = undefined;
       refresh();
       // Older versions could bank a clear whose Contract write failed. A fresh run earns
@@ -171,7 +185,8 @@ export function createController(
       legacyBrass = Math.max(legacyBrass, mint.state().contractBrass);
       const error = mint.refresh();
       if (error) throw new Error(error);
-      const run = startWithInvention(seed, mint.state(), pick, cabinetId, rung);
+      const base = startWithInvention(seed, mint.state(), pick, cabinetId, rung);
+      const run: RunState = locked.length ? { ...base, locked } : base;
       if (pick) {
         const text = encodeRun(run, legacyBrass, earned);
         if (!mint.issueInvention(text, savedText, pick.source, true))

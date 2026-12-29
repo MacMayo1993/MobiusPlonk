@@ -6510,6 +6510,35 @@ body[data-phase='menu'] {
   margin: 0;
 }
 
+/* Cards earned, or the closest ones left. */
+.end-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  text-align: center;
+}
+
+.end-cards p {
+  flex-basis: 100%;
+  margin: 0;
+  font: 600 0.95rem/1.3 var(--display);
+}
+
+.end-card {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  max-width: 88px;
+  font-size: 0.8rem;
+  line-height: 1.15;
+}
+
+.end-card .item-art {
+  width: 34px;
+  height: 34px;
+}
+
 .end .end-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -7924,7 +7953,7 @@ body[data-phase='mint'] .bin-label {
   opacity: 0.55;
 }
 
-/* Two or three lines, so choosing another board or step does not move Play. */
+/* Room for three lines, so choosing another board or step does not move Play. */
 .run-note {
   min-height: 4.2em;
   margin: -4px 0 0;
