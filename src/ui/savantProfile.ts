@@ -1,4 +1,5 @@
 import { RELICS } from '../core/index.ts';
+import { setCardText } from './cardText.ts';
 import { el } from './dom.ts';
 import { savantPortrait, type SavantId } from './workshopArt.ts';
 
@@ -9,6 +10,6 @@ export function savantProfile(id: SavantId, portrait: Element = savantPortrait(i
   const identity = el('div', 'savant-identity');
   identity.append(portrait, el('small', '', `${artist.era} · ${artist.style}`));
   const ability = artist.summary.replace(/^[^:]+: /, '');
-  profile.append(identity, el('p', 'item-description', ability));
+  profile.append(identity, setCardText(el('p', 'item-description'), ability));
   return profile;
 }

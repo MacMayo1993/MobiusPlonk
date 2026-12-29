@@ -1,4 +1,5 @@
 import type { PartId } from '../core/index.ts';
+import { setCardText } from './cardText.ts';
 import { button, el } from './dom.ts';
 import { pegMark } from './pegMark.ts';
 import { itemArt, type WorkshopItem } from './workshopArt.ts';
@@ -90,7 +91,7 @@ export function mountPegShowcase(onNext: () => void, onReplonk: () => void): Peg
       const picture = itemArt(model.item);
       picture.setAttribute('class', 'item-art');
       art.replaceChildren(picture);
-      summary.textContent = model.summary;
+      setCardText(summary, model.summary);
       stampLine.textContent = model.stampLine ?? '';
       stampLine.hidden = !model.stampLine;
       comboLine.textContent = model.comboLine ?? '';

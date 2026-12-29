@@ -134,7 +134,6 @@ import {
   type CollectibleId,
   LADDER,
   cabinetById,
-  twistedRails,
   TIERS,
   buildPegs,
   zoneAt,
@@ -280,6 +279,7 @@ import '../ui/landscape.css';
 import '../ui/showtime.css';
 import '../ui/motion.css';
 import '../ui/metalwork.css';
+import '../ui/lot.css';
 import { fitShopPage } from '../ui/shopLayout.ts';
 import { relicShopFace, mountWorkshop } from '../ui/workshop.ts';
 import { savantProfile } from '../ui/savantProfile.ts';
@@ -379,8 +379,10 @@ import {
  */
 
 /** A new game's special pegs: wait for the board, then one every step. */
-const PART_REVEAL_DELAY_MS = 1600;
-const PART_REVEAL_STEP_MS = 350;
+const PART_REVEAL_DELAY_MS = 450;
+const PART_REVEAL_STEP_MS = 260;
+/** The last peg locks into its socket, then the drop opens. */
+const PART_REVEAL_SETTLE_MS = 340;
 /** How long the next round's plate stays before the round opens by itself (a tap opens it sooner). */
 const ROUND_INTRO_MS = 2600;
 /** The title cabinet is shown 7% larger than its Mint-style fit. */
@@ -949,14 +951,9 @@ function main(): void {
   const looks = createLooks({
     stage,
     view,
-    discs,
     makeDisc,
     prefs,
-    field: { top: launchLeft.y, bottom: binY },
-    pegs: pegs.map((peg) => view.pegPosition(peg.id)),
-    pegRadius: frame.len(cabinet.pegRadius),
     binWidth: frame.len((cabinet.railRight - cabinet.railLeft) / cabinet.bins.length),
-    straightRails: !twistedRails(cabinet),
   });
   const screen = mountScreenFlash(document.body, prefs);
   const director = createDirector({
@@ -1581,11 +1578,18 @@ function main(): void {
         if (disc) command({ type: 'buyDisc', disc }, 'buy');
       }
     },
-    onReroll: () => command({ type: 'reroll' }, 'buy'),
+    onReroll: () => {
+      if (command({ type: 'reroll' }, 'shuffle')) haptics.cards('shuffle');
+    },
     onCardUpgrades: () => openRunCardUpgrades(),
     onFlip: () => {
       sound.unlock();
       sound.cue('flip');
+    },
+    onCard: (moment, card) => {
+      if (moment === 'inspect') return;
+      sound.cue(card.kind === 'relic' ? 'lock' : 'flip');
+      haptics.cards('land');
     },
     onUndo: () => command({ type: 'undo' }, 'click'),
     onStart: nextRound,
@@ -1711,7 +1715,11 @@ function main(): void {
 
   let memoryKey = '';
   /** A new game's special pegs arriving one by one after the plain board (see revealParts). */
-  let partReveal: { readonly shown: Set<number> } | null = null;
+  let partReveal: {
+    readonly shown: Set<number>;
+    /** Seat every peg still waiting, now. */
+    hurry(): void;
+  } | null = null;
   // Only See board and placement mode show a forecast. It never becomes saved run state.
   let forecast: ReturnType<typeof forecastFor> = null;
   let quotaOpen = false;
@@ -1880,7 +1888,9 @@ function main(): void {
     }
     if (mode === 'menu' || playing !== 'none') clearInspect();
     const aiming =
-      mode === 'game' && shown?.phase === 'aiming' && playing === 'none' && !busy ? shown : null;
+      mode === 'game' && shown?.phase === 'aiming' && playing === 'none' && !busy && !partReveal
+        ? shown
+        : null;
     syncMeter(practice ?? aiming);
     if (!meter) {
       view.setIdleZone(null);
@@ -2164,7 +2174,7 @@ function main(): void {
       action:
         playing === 'run'
           ? 'skip'
-          : run.phase === 'aiming' && !busy && playing === 'none'
+          : run.phase === 'aiming' && !busy && !partReveal && playing === 'none'
             ? 'drop'
             : 'wait',
       twin: run.phase === 'aiming' && idleCount >= 2,
@@ -2187,7 +2197,7 @@ function main(): void {
 
   // Commands
   /** Run a command, show the result and play a cue. False if it was refused. */
-  function command(cmd: Command, cue: 'click' | 'buy' | 'place' | null): boolean {
+  function command(cmd: Command, cue: 'click' | 'buy' | 'place' | 'shuffle' | null): boolean {
     if (mode !== 'game' || playing === 'run' || showcase) return false;
     // Commands act on the saved run. The daily board is the same for everyone and takes none.
     if (shown?.daily) return false;
@@ -2659,14 +2669,14 @@ function main(): void {
     if (guideLoad === generation || quotaOpen || show.playing()) return;
     if (mode !== 'game' || !shown || shown.phase !== 'aiming' || playing !== 'none' || busy) return;
     sound.unlock();
+    // A press while the pegs are still going in hurries them. It never spends a drop.
+    if (partReveal) return partReveal.hurry();
     // A press over a banner dismisses it without launching.
     if (announcer.showing()) {
       announcer.clear();
       return;
     }
     announcer.clear();
-    // The drop is simulated against every installed peg and hazard, so all must be shown first.
-    finishPartReveal();
     const before = shown;
     // Freeze input mode at release. An automatic drop can safely run ahead of the picture.
     const automatic = settings.steering === 'off';
@@ -4766,6 +4776,7 @@ function main(): void {
     leaveMint();
     endShowcase();
     generation++;
+    partReveal = null;
     quotaOpen = false;
     skip();
     clearLanded();
@@ -4959,48 +4970,54 @@ function main(): void {
     else revealParts();
   }
 
-  /** The board opens plain; then each special peg pops into its socket, top row first. */
+  /**
+   * The board opens plain; then each special peg locks into its socket, top row first. The meter
+   * and the drop wait for the last one, because the drop is simulated against all of them.
+   */
   function revealParts(): void {
     if (!shown || prefs.reducedMotion) return;
-    const order = [...new Set(shown.placements.map((p) => p.pegId))].sort((a, b) => a - b);
-    if (order.length === 0) return;
-    const reveal = { shown: new Set<number>() };
+    const waiting = [...new Set(shown.placements.map((p) => p.pegId))].sort((a, b) => a - b);
+    if (waiting.length === 0) return;
+    const owner = generation;
+    let timer = 0;
+    const later = (step: () => void, ms: number): void => {
+      timer = window.setTimeout(() => {
+        if (partReveal !== reveal) return;
+        if (generation !== owner) partReveal = null;
+        else step();
+      }, ms);
+    };
+    const seat = (ids: readonly number[]): void => {
+      for (const id of ids) reveal.shown.add(id);
+      render();
+      for (const id of ids) {
+        view.installPeg(id);
+        if (prefs.flashes) view.flashPeg(id, 2);
+      }
+      sound.cue('place');
+      if (waiting.length) later(next, PART_REVEAL_STEP_MS);
+      else later(open, PART_REVEAL_SETTLE_MS);
+    };
+    const open = (): void => {
+      partReveal = null;
+      render();
+    };
+    const next = (): void => {
+      // The Field Guide owns the board while it is open: wait, without redrawing the run.
+      if (tutDemo || paused || document.hidden) later(next, PART_REVEAL_STEP_MS);
+      else seat(waiting.splice(0, prefs.reducedMotion ? waiting.length : 1));
+    };
+    const reveal = {
+      shown: new Set<number>(),
+      hurry: () => {
+        if (!waiting.length) return;
+        window.clearTimeout(timer);
+        seat(waiting.splice(0));
+      },
+    };
     partReveal = reveal;
     render();
-    const owner = generation;
-    let index = 0;
-    const next = () => {
-      if (generation !== owner || partReveal !== reveal) {
-        if (partReveal === reveal) partReveal = null;
-        return;
-      }
-      // The Field Guide owns the board while it is open: wait, without redrawing the run.
-      if (prefs.reducedMotion) return finishPartReveal();
-      if (tutDemo || paused || document.hidden) {
-        window.setTimeout(next, PART_REVEAL_STEP_MS);
-        return;
-      }
-      const pegId = order[index++]!;
-      reveal.shown.add(pegId);
-      render();
-      if (prefs.flashes && !prefs.reducedMotion) view.flashPeg(pegId, 2);
-      sound.cue('place');
-      if (index < order.length) window.setTimeout(next, PART_REVEAL_STEP_MS);
-      else partReveal = null;
-    };
-    window.setTimeout(next, PART_REVEAL_DELAY_MS);
-  }
-
-  /** Show every special peg still waiting in the reveal at once; its pending steps then stop. */
-  function finishPartReveal(): void {
-    const reveal = partReveal;
-    if (!reveal || !shown) return;
-    partReveal = null;
-    render();
-    for (const { pegId } of shown.placements) {
-      if (prefs.flashes && !prefs.reducedMotion && !reveal.shown.has(pegId))
-        view.flashPeg(pegId, 2);
-    }
+    later(next, PART_REVEAL_DELAY_MS);
   }
 
   /** The board each place shows: the demo, the player's own Mint, or the Shöppe's wares. */

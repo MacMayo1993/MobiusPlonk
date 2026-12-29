@@ -8,6 +8,8 @@ export interface Haptics {
   /** The live score reached the round goal. */
   goal(): void;
   action(kind: 'detent' | 'lock' | 'forge' | 'latch', still: boolean): void;
+  /** The shop's deck riffled, or a card reached its place. */
+  cards(moment: 'shuffle' | 'land'): void;
   stop(): void;
 }
 
@@ -106,6 +108,12 @@ export function createHaptics(
       const pattern =
         kind === 'latch' ? [32, 35, 16] : kind === 'forge' ? [9, 111, 34, 32, 9] : [6, 184, 18];
       pulse(still && kind !== 'latch' ? pattern.slice(2) : pattern, PRIORITY.landing + 1);
+    },
+    cards(moment) {
+      pulse(
+        moment === 'land' || prefs.reducedMotion ? 14 : [5, 40, 5, 40, 5, 60, 12],
+        PRIORITY.peg,
+      );
     },
     stop() {
       if (performance.now() < busyUntil) {

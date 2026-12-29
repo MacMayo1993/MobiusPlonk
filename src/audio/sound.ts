@@ -33,6 +33,7 @@ export type UiCue =
   | 'forge'
   | 'click'
   | 'flip'
+  | 'shuffle'
   | 'buy'
   | 'place'
   | 'combo'
@@ -905,6 +906,28 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
             wet: 0,
           });
           break;
+        case 'shuffle': {
+          // The deck squared, riffled, then three cards dealt, in time with the shelf (cardFlight).
+          const swish = (at: number, frequency: number, duration: number, gain: number) =>
+            noise({
+              filter: 'bandpass',
+              frequency,
+              sweepTo: frequency * 0.45,
+              q: 1.4,
+              at,
+              duration,
+              gain,
+              wet: 0,
+            });
+          coin(0, 0, 0.06);
+          if (prefs.reducedMotion) {
+            swish(0, 2400, 0.09, 0.07);
+            break;
+          }
+          for (let i = 0; i < 9; i++) swish(0.24 + i * 0.019, 3300 - i * 130, 0.022, 0.055);
+          for (let i = 0; i < 3; i++) swish(0.46 + i * 0.075, 2500 + i * 180, 0.08, 0.075);
+          break;
+        }
         case 'buy':
           coin(0, 0, 0.08);
           break;
