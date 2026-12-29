@@ -31,6 +31,7 @@ Current rules **0.80.0** · December 16, 2026
 - **[Six peg combinations](docs/card-index.md#neighboring-pegs)** activate when their parts sit next to each other. While you place or drag a part, lit paths show every socket that completes one. A diamond marks the link. Move either part to change the pairing.
 - **Compare** on a peg card tests two positions against your current layout. **Peg stats** shows quiet sockets and each installed part’s direct share of the previous level.
 
+- **Choose your board.** New Game offers three. **Möbius** is the classic: rails flip a PLONK. On the **Cylinder** rails never flip, so you need an Inverter Gate, a red twin or a crit to reach the top row. On **Klein** one column is open at both ends, and each PLONK can fall through it once.
 - **Carry three [special PLONKs](docs/card-index.md#special-plonks).** Tap **Rack** next to zoom or in **See board**. Pick one for your next drop, or press **Standard** to hold your specials. A critical launch spends one copy on the lead chip. A dark launch keeps it ready. Upgrade a design once and every copy in this Contract gets the same rank.
 - **Twelve new rank III effects** give pegs new interactions. A second Compound bank keeps the multiplier. Mirror plays both faces, Tracing copies two eligible neighbors along the row and Splitter Prism shares 35% of the parent’s score with the twin.
 
@@ -48,20 +49,20 @@ Current rules **0.80.0** · December 16, 2026
 - **Tap the title.** The spiral circles the whole word, the chip spins inside the Ö, and the separate Play and recovery buttons are gone. The opening book has larger Yes and No buttons and three color-coded destinations.
 - **Follow a drop.** The translucent score bar moves with the live calculation. During a drop, the Skip bar names the scoring source and shows what it added. Chips are 15% smaller than in the previous build, with curved enamel faces and a bright metal rim. Pegs compress on impact and spring back. Violet Fusion keeps its amethyst finish through a trip around the band.
 - **Time a crit.** The drop starts where the marker is when you press the bar. A gold hit launches a pair from opposite ends of the same column. A chip caught in a fast flip loop now rebounds off the rail.
-- **Plan the finish.** Midgame goals have risen, the Workshop previews the next hazard, and three bosses have alternate rules for crowded boards. Escher shares one return across the whole drop. The optional Hard Closing adds a five-column challenge to the last round.
+- **Plan the finish.** Midgame goals have risen, the Workshop previews the next hazard, and three bosses have alternate rules for crowded boards. Escher shares one return across the whole drop. A six-step difficulty ladder on each board gives a win somewhere to go.
 - **Keep your run.** If a Contract save fails, **Unsaved · Retry** lets you try again. The usual Continue path still loads saved runs.
 
 ## Your first drop
 
 Tap anywhere on the title screen. With a saved run it continues, and **New game** starts over. Swipe, or use the bar at the foot, to turn the cabinet to [the Mint or the Shöppe](docs/screenshots/39-mode-menu.png). On a first visit, answer **No** to watch a worked example and try a practice drop, or **Yes** to choose where to play.
 
-| Page       | What you do                                                                                        | What you spend              |
-| ---------- | -------------------------------------------------------------------------------------------------- | --------------------------- |
-| **PLÖNK**  | Continue a run or start a Standard or Hard Closing Contract. Build a scoring board between levels. | Cash earned during this run |
-| **Mint**   | Run an automatic board, merge chips and upgrade your Mint board.                                   | Brass earned in the Mint    |
-| **Shoppe** | Open Peg Packs, choose Mint upgrades and unlock finishes.                                          | Seals from Contract clears  |
+| Page       | What you do                                                                                                        | What you spend              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| **PLÖNK**  | Continue a run, or choose a board and a difficulty step and start a new one. Build a scoring board between levels. | Cash earned during this run |
+| **Mint**   | Run an automatic board, merge chips and upgrade your Mint board.                                                   | Brass earned in the Mint    |
+| **Shoppe** | Open Peg Packs, choose Mint upgrades and unlock finishes.                                                          | Seals from Contract clears  |
 
-For a first run, choose **Standard** and start with the stock board. The first goal is **420 points in two drops**. Watch the moving chip on the drop bar, then tap anywhere on the bar when the chip reaches gold. The timing determines the column. Aim for the green Mint Peg when you need cash and the orange Furnace Peg when you need multiplier.
+For a first run, choose **Möbius** and **step 1**, and start with the stock board. The first goal is **420 points in two drops**. Watch the moving chip on the drop bar, then tap anywhere on the bar when the chip reaches gold. The timing determines the column. Aim for the green Mint Peg when you need cash and the orange Furnace Peg when you need multiplier.
 
 ## How a drop scores
 
@@ -138,7 +139,18 @@ After a big drop, **Share clip** turns the top PLONK into a short portrait video
 
 Each level has three rounds with independent goals. **Preview** gives two drops, **Gala** three and **Closing** four. Clear a goal early to advance. The score resets each round while the installed board, gallery and wallet carry forward. If you run out of drops before meeting the round goal, the Contract ends.
 
-**Standard** requires the score goal in each round. **Hard Closing** adds a second requirement only in **Level 10, Closing**. Reach the score goal and land in **five different columns** across that round's drops. Top 3 and bottom 3 light the same column. The lights stay on between drops. If you hit 100% with four lit, use the remaining drops to find one more.
+Each board has its own **difficulty ladder**. Every step keeps the rules below it and adds one more. Win a step to open the next on that board.
+
+| Step | Name          | Adds                                                |
+| :--: | ------------- | --------------------------------------------------- |
+|  1   | Standard      | Meet the score goal in every round                  |
+|  2   | Hard Closing  | Level 10, Closing also needs five different columns |
+|  3   | Thin Purse    | Clearing a level pays $2 less                       |
+|  4   | Early Trouble | Every hazard arrives one level sooner, from level 1 |
+|  5   | High Goals    | Every goal is 20% higher                            |
+|  6   | Last Call     | Closing gives three drops, not four                 |
+
+**Hard Closing** adds its second requirement only in **Level 10, Closing**. Reach the score goal and land in **five different columns** across that round's drops. Top 3 and bottom 3 light the same column. The lights stay on between drops. If you hit 100% with four lit, use the remaining drops to find one more.
 
 ### Goals and rewards
 
@@ -170,7 +182,7 @@ The Workshop previews the next boss. The run seed picks a boss for levels 5 and 
 | Boss              | Rule                                                                                            | How to prepare                                                               |
 | ----------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Half Measure      | A drop with no rail crossing pays half.                                                         | Point a Vane Magnet toward a rail. A gate flip alone will not qualify.       |
-| Dead Seam         | Crossings still flip gravity but lose their base points and mult.                               | Use red hits and landing bonuses.                                            |
+| Dead Seam         | Crossings lose their base points and mult.                                                      | Use red hits and landing bonuses.                                            |
 | Dull Steel        | Plain pegs pay half. On a full board, multiplier catchers lose half their bonus instead.        | Stack part and motif rewards before landing.                                 |
 | Double Drain      | Doubles Rust and Leech losses. If no hazards fit, each landing drains 20% of mult.              | Use Quotient Peg to turn nearby losses into gains or build more base points. |
 | Red Sweep         | The meter runs 50% faster with two extra red zones.                                             | Steady Hand slows the sweep. Gilded Notch broadens gold.                     |
@@ -198,7 +210,7 @@ The table uses the 72-peg cabinet. Count rows from the top. Building on a target
 | Rust Peg       | Lose 20 PLONKS plus 20% of the portion above 500 PLONKS. Rebound more slowly.                                                            |
 | Leech Peg      | Lose 0.30 mult plus 20% of the portion above 10 mult.                                                                                    |
 | Rift           | Get pulled through the twist. For two seconds after returning, the dark chip's scoring works against the drop. At most one Rift appears. |
-| Turnstile Toll | First crossing free. Fill two notches on this rail. The next crossing costs 15% of mult and flips without bonuses or card triggers.      |
+| Turnstile Toll | First crossing free. Fill two notches on this rail. The next crossing costs 15% of mult, with no bonuses or card triggers.               |
 | Wet Ink        | Each of the three marked pegs pays once per drop.                                                                                        |
 | Crowd Control  | Every third distinct chip costs 15% of mult, waits one second and exits sideways.                                                        |
 | The Shutter    | Two extra payouts close the catcher to repeats. Land there to reopen it.                                                                 |
@@ -240,7 +252,7 @@ A seeded visitor takes **levels 4 and 8**, then **13, 18, 23…** in Endless. Th
 
 ## Overkill
 
-Each threshold pays once per level when you finish Closing. Use the displayed target, including any Mint adjustment. Hard Closing still requires all five columns. Seals go directly to the Mint. Open **Overkill** in the Workshop to use the remaining prizes before you enter the next level. Continue into Endless to spend the prizes from the final Contract level.
+Each threshold pays once per level when you finish Closing. Use the displayed target, including any Mint adjustment. From step 2, the last Closing still requires all five columns. Seals go directly to the Mint. Open **Overkill** in the Workshop to use the remaining prizes before you enter the next level. Continue into Endless to spend the prizes from the final Contract level.
 
 | Closing score ÷ target | Additional reward                                 |
 | ---------------------: | ------------------------------------------------- |
@@ -421,7 +433,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Append `?seed=123` to seed a **new** Contract. Reproduce a drop with the same rules version, board, seed and input sequence. The TypeScript simulation records a ledger and chip paths. Three.js plays them back. Practice shots, previews and rendering use separate randomness.
+Open the URL printed by Vite. Append `?seed=123` to seed a **new** Contract, or `?ladder` to open every difficulty step for testing. Reproduce a drop with the same rules version, board, seed and input sequence. The TypeScript simulation records a ledger and chip paths. Three.js plays them back. Practice shots, previews and rendering use separate randomness.
 
 | Command                                           | Purpose                                                   |
 | ------------------------------------------------- | --------------------------------------------------------- |

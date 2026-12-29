@@ -2,6 +2,7 @@
  * The ten-round Contract and its economy. Section 5 of the design document.
  */
 
+import { termsOf } from './ladder.ts';
 import type { PartId } from './parts.ts';
 
 export type RoundRuleId = 'highTension' | 'parityAudit';
@@ -85,7 +86,7 @@ export const ROUND_RULES = {
   parityAudit: { uncrossedPayoutMilli: 500 },
 } as const satisfies Record<RoundRuleId, Readonly<Record<string, number>>>;
 
-/** Optional Contract objective, shared by both catcher rows in the final Closing. */
+/** The ladder's second objective, shared by both catcher rows in the final Closing. */
 export const HARD_CLOSING_COLUMNS = 5;
 
 export type Stage = 1 | 2 | 3;
@@ -114,7 +115,13 @@ export function levelQuota(round: number): number {
   return value;
 }
 
-export function stageQuota(base: number, round: number, stage?: Stage, extraSockets = 0): number {
+export function stageQuota(
+  base: number,
+  round: number,
+  stage?: Stage,
+  extraSockets = 0,
+  rung = 1,
+): number {
   if (!stage) {
     let original = UNSTAGED_QUOTAS[Math.min(round, UNSTAGED_QUOTAS.length) - 1]!;
     for (let n = UNSTAGED_QUOTAS.length; n < round && Number.isFinite(original); n++)
@@ -123,7 +130,8 @@ export function stageQuota(base: number, round: number, stage?: Stage, extraSock
   }
   const level = 1 + 0.08 * Math.min(round - 1, ROUNDS.length - 1);
   const share = STAGES[stage].share;
-  return Math.max(1, Math.round(base * level * mintQuotaFactor(extraSockets, level) * share));
+  const goal = base * level * mintQuotaFactor(extraSockets, level) * share;
+  return Math.max(1, Math.round((goal * termsOf(rung).goalFactorMilli) / 1000));
 }
 
 export const ECONOMY = {

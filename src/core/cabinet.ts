@@ -32,7 +32,9 @@ export type SeamSpec =
   /** Re-enter at the same height (the starting cabinet). */
   | { readonly kind: 'sameHeight' }
   /** Re-enter shifted by `dy` (a later cabinet with offset rail exits). */
-  | { readonly kind: 'offset'; readonly dy: number };
+  | { readonly kind: 'offset'; readonly dy: number }
+  /** The rails join without the half-twist: same height, same face. */
+  | { readonly kind: 'untwisted' };
 
 export interface Cabinet {
   readonly id: string;
@@ -62,6 +64,12 @@ export interface Cabinet {
     readonly bottom: number;
     readonly bins: readonly BinSpec[];
   } | null;
+  /**
+   * A column with no floor at either end. The first time a disc reaches it, the disc leaves and
+   * comes back in at the other end of the same column, on the same face. After that the column
+   * catches that disc like any other. Requires `topBins`.
+   */
+  readonly openColumn?: number;
   /** Parts installed when a Contract starts. */
   readonly starterParts: readonly {
     readonly row: number;
@@ -189,6 +197,31 @@ export const PROTOTYPE_CABINET: Cabinet = {
   ],
 };
 
+/** The first board with its rails joined straight: a crossing keeps the disc's face. */
+export const CYLINDER_CABINET: Cabinet = {
+  ...STARTER_CABINET,
+  id: 'cylinder',
+  seam: { kind: 'untwisted' },
+};
+
+/** The first board with one column joined end to end as well as rail to rail. */
+export const KLEIN_CABINET: Cabinet = {
+  ...STARTER_CABINET,
+  id: 'klein',
+  openColumn: 1,
+};
+
+/** Rails that turn a disc over. */
+export const twistedRails = (cabinet: Cabinet): boolean => cabinet.seam.kind !== 'untwisted';
+
+/** Boards whose sockets sit in the same places, so a part fits one as it fits the other. */
+export const sameSockets = (a: Cabinet, b: Cabinet): boolean =>
+  a.rows.length === b.rows.length &&
+  a.rows.every((row, i) => {
+    const other = b.rows[i]!;
+    return row.y === other.y && row.count === other.count && row.span === other.span;
+  });
+
 /** The glass lip compresses on impact. The solid contact is the centreline of its torus. */
 export function pegCapRadius(cabinet: Cabinet): number {
   return cabinet.pegRadius - 2;
@@ -258,9 +291,7 @@ export function jackpotBin(cabinet: Cabinet, x: number): number | null {
 /** Where a disc that left through `side` at height `y` comes back in. */
 export function seamExit(cabinet: Cabinet, side: Side, y: number): { side: Side; y: number } {
   const entry: Side = side === 'left' ? 'right' : 'left';
-  return cabinet.seam.kind === 'sameHeight'
-    ? { side: entry, y }
-    : { side: entry, y: y + cabinet.seam.dy };
+  return { side: entry, y: cabinet.seam.kind === 'offset' ? y + cabinet.seam.dy : y };
 }
 
 /** Free space between a row's outermost pegs and the rails. Below a disc diameter, discs cannot fall past. */
@@ -277,6 +308,8 @@ const CABINETS: Readonly<Record<string, Cabinet>> = {
   [LEGACY_STARTER_CABINET.id]: LEGACY_STARTER_CABINET,
   [EARLY_LEGACY_STARTER_CABINET.id]: EARLY_LEGACY_STARTER_CABINET,
   [PROTOTYPE_CABINET.id]: PROTOTYPE_CABINET,
+  [CYLINDER_CABINET.id]: CYLINDER_CABINET,
+  [KLEIN_CABINET.id]: KLEIN_CABINET,
 };
 
 export function cabinetById(id: string): Cabinet | undefined {

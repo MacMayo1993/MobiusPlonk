@@ -21,15 +21,21 @@ export function unshieldedRift(
   );
 }
 
-export function hazardCount(round: number): number {
-  return Math.max(0, Math.min(round - 1, HAZARD_PLAN.endless));
+/** `early` is how many levels sooner each hazard arrives (content/ladder.ts). */
+export function hazardCount(round: number, early = 0): number {
+  return Math.max(0, Math.min(round - 1 + early, HAZARD_PLAN.endless));
 }
 
 /** The Workshop and the next level use the same plan. Never reroll a previous penalty. */
-export function planHazards(round: number, cabinet: Cabinet, placements: readonly Placement[]) {
+export function planHazards(
+  round: number,
+  cabinet: Cabinet,
+  placements: readonly Placement[],
+  early = 0,
+) {
   const hazards: HazardPlacement[] = [];
   let addition: HazardPlacement | null = null;
-  const count = hazardCount(round);
+  const count = hazardCount(round, early);
   if (!count) return { hazards, addition };
 
   const { firstRow, referenceLastRow, sequence } = HAZARD_PLAN;
@@ -85,7 +91,7 @@ export function planHazards(round: number, cabinet: Cabinet, placements: readonl
     taken.add(peg.id);
     const hazard = { pegId: peg.id, hazard: kind };
     hazards.push(hazard);
-    if (i === round - 2) addition = hazard;
+    if (i === round - 2 + early) addition = hazard;
   }
   hazards.sort((a, b) => a.pegId - b.pegId);
   return { hazards, addition };

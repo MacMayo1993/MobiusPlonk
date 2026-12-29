@@ -181,7 +181,7 @@ const shortNames: Record<RelicId, string> = {
   vanishingPoint: 'Void',
   mobiusScissors: 'Cut',
   antipodalTwins: 'Twin',
-  kleinBottle: 'Klein',
+  kleinBottle: 'Twist',
   railJet: 'Jet',
   redshift: 'Red ↑',
   skippingStone: 'Skip',

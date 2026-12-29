@@ -3,6 +3,8 @@
 //
 //   node tools/runbot.ts [--runs 100] [--strategy greedy|random|both] [--seed 1]
 //   --steer casual|practiced|rails|perfect plays real drops with a hand on the board (tools/steeringHand.ts).
+//   --cabinet cylinder|klein plays another board.
+//   --rung 1..6 plays a step of the difficulty ladder (src/core/content/ladder.ts).
 //   --goals 'a,b,…' tries other base quotas for levels 1 to 10 without editing the content.
 //   --json prints one line of counts, for adding up batches run side by side.
 //   node tools/runbot.ts --flip-trials 32 --strategy random --seed 1 --runs 64
@@ -20,10 +22,12 @@ import {
   AIM,
   BOSS_IDS,
   BOSSES,
+  cabinetById,
   bossFor,
   buildPegs,
   createRng,
   deriveSeed,
+  isRung,
   meterFor,
   PART_IDS,
   PARTS,
@@ -70,7 +74,11 @@ if (goals) {
   goals.forEach((quota, i) => ((ROUNDS[i] as { quota: number }).quota = quota));
 }
 
-const cabinet = STARTER_CABINET;
+const rung = Number(arg('rung') ?? 1);
+if (!isRung(rung)) throw new Error('Use --rung 1 to 6.');
+const board = cabinetById(arg('cabinet') ?? STARTER_CABINET.id);
+if (!board) throw new Error('Use --cabinet starter, cylinder or klein.');
+const cabinet = board;
 const pegs = buildPegs(cabinet);
 /** Meter stops the bot considers. */
 const STOPS = Array.from({ length: 10 }, (_, i) => Math.round(((i + 0.5) * AIM.span) / 10));
@@ -370,7 +378,7 @@ function playRun(
   rng = createRng(deriveSeed(seed, 'bot')),
   onDrop?: (drop: DropResult) => void,
 ): void {
-  let state = startContract(seed, cabinet);
+  let state = startContract(seed, cabinet, undefined, rung);
   // The hand has its own stream, so the bot shops and aims alike with or without it.
   const hand = createRng(deriveSeed(seed, 'bot-hand'));
   const tracker: Tracker = { contacts: new Map(), stops: [] };
@@ -529,7 +537,8 @@ function rankFlipSeeds(strategy: Strategy, trials: number, offset: number): void
           any = new Set<number>();
         for (const event of drop.ledger) {
           if (event.kind === 'cross') seam.add(event.discId);
-          if (event.kind === 'cross' || event.kind === 'gateFlip') any.add(event.discId);
+          if ((event.kind === 'cross' && !event.straight) || event.kind === 'gateFlip')
+            any.add(event.discId);
         }
         chips += drop.tracks.length;
         crossed += seam.size;

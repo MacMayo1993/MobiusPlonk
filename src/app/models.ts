@@ -23,7 +23,12 @@ import {
   buildPegs,
   applyRoundPayout,
   settle,
-  dropsForRound,
+  BOARDS,
+  BOARD_IDS,
+  boardIdOf,
+  LADDER,
+  stageDrops,
+  termsOf,
   ECONOMY,
   isPairedPart,
   PARTS,
@@ -91,6 +96,7 @@ import type {
   WorkshopModel,
 } from '../ui/workshop.ts';
 import type { UpgradeChoice } from '../ui/cardUpgrades.ts';
+import { highestWon, runTag, stepAfter, stepName } from './ladder.ts';
 import type { Records } from './records.ts';
 
 /** Pure builders from run state to UI models. */
@@ -425,7 +431,7 @@ export function hudModel({
       plateOf: '',
       plateLabel: 'Workshop',
       title: next.name,
-      quota: stageQuota(next.quota, next.number, 1, run.extraSockets),
+      quota: stageQuota(next.quota, next.number, 1, run.extraSockets, run.rung),
       roundScore: 0,
       quotaLabel: 'Next quota',
       dropsLeft: null,
@@ -453,7 +459,7 @@ export function hudModel({
     quota: runQuota(run),
     quotaLabel: 'Quota',
     dropsLeft: run.dropsLeft,
-    dropsTotal: dropsForRound(run.relics, run.stage, run.relicRanks?.extraToken),
+    dropsTotal: stageDrops(run),
     ...hudCounters(run, tally, nega, liveTaxMilli),
     rule: ruleBadge(run.round, run.seed, audited, run.dropIndex, run),
     ...(isHardClosing(run) && { closingColumns: run.closingColumns ?? [] }),
@@ -885,11 +891,11 @@ export function workshopModel(
       ? `Level ${w.nextRound} · ${VISITORS[visitor].name}`
       : next.endless
         ? next.name
-        : `Level ${w.nextRound} · ${next.name}${run.hardClosing && w.nextRound === ROUNDS.length ? ' · Hard Closing' : ''}`,
+        : `Level ${w.nextRound} · ${next.name}${termsOf(run.rung).columns && w.nextRound === ROUNDS.length ? ' · Hard Closing' : ''}`,
     brief: ([1, 2, 3] as const)
       .map(
         (stage) =>
-          `${STAGES[stage].name} ${compactScore(stageQuota(next.quota, next.number, stage, run.extraSockets))}`,
+          `${STAGES[stage].name} ${compactScore(stageQuota(next.quota, next.number, stage, run.extraSockets, run.rung))}`,
       )
       .join(' · '),
     pay: w.pay,
@@ -982,11 +988,19 @@ export function endModel(
     { label: 'Cash earned', value: money(run.stats.cashEarned) },
   ];
   if (run.phase === 'won') {
+    const next = stepAfter(run);
     return {
       won: true,
-      hardClosing: !!run.hardClosing,
-      headline: run.hardClosing ? 'Hard Closing cleared' : 'Victory',
-      detail: `Contract cleared in ${run.stats.drops} ${run.stats.drops === 1 ? 'drop' : 'drops'}.`,
+      headline: 'Victory',
+      detail: [
+        runTag(run),
+        `Contract cleared in ${run.stats.drops} ${run.stats.drops === 1 ? 'drop' : 'drops'}.`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      ladder: next
+        ? { rung: next, text: `${stepName(next)}. ${LADDER[next - 1]!.rule}` }
+        : { rung: null, text: `Every step won on ${BOARDS[boardIdOf(run.cabinetId)].name}.` },
       stats,
       hint: null,
       canEndless: true,
@@ -1005,9 +1019,9 @@ export function endModel(
   stats.push({ label: 'Final quota', value: `${score(run.roundScore)} / ${score(quota)}` });
   return {
     won: false,
-    hardClosing: !!run.hardClosing,
     headline: 'Run over',
     detail: [
+      runTag(run),
       round,
       run.stage && STAGES[run.stage].name,
       isHardClosing(run) &&
@@ -1033,6 +1047,10 @@ export function recordRows(records: Records, fresh: readonly string[] = []): Sta
   return [
     { label: 'Runs started', value: String(records.contracts) },
     { label: 'Runs won', value: String(records.wins) },
+    ...BOARD_IDS.map((id) => ({
+      label: `${BOARDS[id].name} steps won`,
+      value: `${highestWon(records.ladder, id)} of ${LADDER.length}`,
+    })),
     { label: 'Best drop', value: score(records.bestDrop), fresh: fresh.includes('bestDrop') },
     { label: 'Furthest level', value: round, fresh: fresh.includes('bestRound') },
     {

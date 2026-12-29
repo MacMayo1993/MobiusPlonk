@@ -1,5 +1,81 @@
 # Design log
 
+## 2026-12-29 · A six-step difficulty ladder on each board
+
+New Game now asks for a board and a difficulty step. Each step keeps every rule below it and adds one that can be
+said in a sentence. Winning a step opens the next on that board, so a finished board still has five more wins in it
+and the three boards are worth learning separately.
+
+1. **Standard:** the game as it was.
+2. **Hard Closing:** the last Closing also needs five different columns. This was a separate button.
+3. **Thin Purse:** clearing a level pays $2 less.
+4. **Early Trouble:** every hazard arrives one level sooner, so level 1 has one.
+5. **High Goals:** every goal is 20% higher, and Overkill's thresholds rise with it.
+6. **Last Call:** Closing gives three drops, not four.
+
+**Rules, not numbers alone.** Only step 5 is a plain score raise. The others change a choice: which columns to aim
+for, what to buy first, where to build, and what to save for Closing.
+
+**Balance.** The greedy bot played the same 240 seeds on Möbius at every step.
+
+| Step | 1     | 2     | 3     | 4     | 5    | 6    |
+| ---- | ----- | ----- | ----- | ----- | ---- | ---- |
+| Wins | 19.6% | 13.8% | 14.2% | 11.3% | 9.6% | 6.7% |
+
+Each is give or take 3 to 5 points, so the slope from first to last is real but no single step is proven harder
+than the one before. Thin Purse in particular did not show. Step 6 won 6.7% of 120 runs on both Cylinder and Klein.
+The bot does not aim for columns in the last Closing, so step 2 should cost a person less than it cost the bot.
+The numbers live in `LADDER_RULES`.
+
+**Hard Closing now has to be earned.** It used to be open from the first run, and now needs one win on that board.
+A saved Hard Closing run loads as step 2.
+
+**Earlier wins.** They count as step 1 on Möbius. Which of them were Hard Closings was never recorded, so they
+cannot be credited as step 2.
+
+**No rules version change.** Step 1 plays exactly as before. The daily board and the Mint have no steps.
+
+**Known gaps.** The steps carry on into Endless, which was not tuned for them. Harder steps pay no extra seals.
+
+## 2026-12-29 · Three boards: Möbius, Cylinder and Klein (prototype)
+
+New Game now asks which board to play. Each one changes a single rule about how the board is joined, and keeps the
+72 sockets, the catchers and the pegs, so every card and every Mint invention still fits.
+
+- **Möbius:** the board as it was. Rails flip a PLONK. It stays the first choice, and the Mint and the daily board
+  always use it.
+- **Cylinder:** the rails join without the twist. A PLONK comes back at the same height on the same face, so it
+  still falls. Only an Inverter Gate, a red twin or a crit's second PLONK reaches the top row.
+- **Klein:** rails flip, and the second column has no floor at either end. The first time a PLONK reaches it, it
+  goes through and comes back in at the other end of the same column, on the same face with the same speed. The
+  next time, the column catches it. That column pays +40 at both ends, so it reads the same from above and below.
+
+**What the names claim.** The rails join at the same height with a change of face, and gravity follows the face.
+That play space is a loop twice as wide as the board, and the Möbius band is what is left when each point is
+matched with its mirror half-way round. Joining the ends of a column straight, on both faces, closes that band into
+a Klein bottle in exactly the same sense, with the closed catchers as slits in it. Joining the rails straight gives
+a true cylinder. The relic called Klein Bottle reflects a PLONK's height at a rail, which is a Möbius join, so it
+is now **Half Twist**. Its id is unchanged, so saves keep it.
+
+**Cards that need the twist.** The Cylinder never deals Stitch Pair, Seam Twin or Euclid, because each waits for a
+rail to change a face. The list is `unsold` in `content/boards.ts`. Savant Möbius stays, since Inverter Gates pay
+it, and so does Half Twist, which needs only a rail. Parity Amplifier and Plumb Bob now count changes of face, not
+crossings. A straight crossing still spends the rail allowance, or Aperture Shift could lift a PLONK round the
+rails for the whole drop.
+
+**The picture agrees with the rule.** With no twist the band is a plain loop, the sky stays put on a crossing and
+the compass needles all stand upright. The open column has no sill and a two-way arrow on its label.
+
+**Balance.** The greedy bot played the same 240 seeds on each board: Möbius won 19.6%, Cylinder 21.7% and Klein
+19.2%, each give or take about 5 points. No difference shows at that size, so nothing was tuned. The bot does not
+plan around a board, so it says little about how strong a build made for one can get. Single opening drops do pay
+more on Klein (about a quarter more at the median).
+
+**No rules version change.** The first board plays exactly as before, and no older save can hold a new board.
+
+**Known gaps.** Changing board reloads the page, as moving between the Mint and an old layout already did. Card
+demos always play on the first board. Wins are not yet kept per board.
+
 ## 2026-12-28 · Needles, reeded glass, pearl, a graded picture and a catcher beam (presentation only)
 
 Fifteen looks were tried on the running game, three for each of five techniques. These five ship, and the other

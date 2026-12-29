@@ -1721,10 +1721,12 @@ export function createCabinetView(
 
       // Slim dark smoked-glass backstop floor/ceiling at the closed end of each pocket.
       const sillY = inverted ? centreY + height / 2 - sillH / 2 : centreY - height / 2 + sillH / 2;
-      dividerParts.push(sillGeo.clone().translate(x, sillY, 0));
+      // An open column has none: a chip goes on through to the other end.
+      const open = i === cabinet.openColumn;
+      if (!open) dividerParts.push(sillGeo.clone().translate(x, sillY, 0));
 
       const label = document.createElement('div');
-      label.className = `bin-label bin-${bin.effect.kind}`;
+      label.className = `bin-label bin-${bin.effect.kind}${open ? ' bin-open' : ''}`;
       label.textContent = bin.label;
       const tag = new CSS2DObject(label);
       tag.position.set(0, inverted ? 0.02 : -0.02, fasciaThick + fasciaBevel + 0.012);

@@ -722,7 +722,11 @@ export function openHistory(
     const crossing = event?.kind === 'cross';
     twist.hidden = !crossing;
     if (crossing)
-      twist.textContent = event.face === 1 ? 'Möbius  ·  Blue → Red' : 'Möbius  ·  Red → Blue';
+      twist.textContent = event.straight
+        ? 'Cylinder  ·  Same face'
+        : event.face === 1
+          ? 'Möbius  ·  Blue → Red'
+          : 'Möbius  ·  Red → Blue';
     const stop = j.stops[k]!;
     const group = impacts.rewards[k];
     const reward =

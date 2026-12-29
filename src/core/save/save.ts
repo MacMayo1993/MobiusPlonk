@@ -13,6 +13,7 @@ import { migrateLegacyCardRanks } from './cardRanks.ts';
 import { buildPegs, type Peg } from '../cabinet.ts';
 import { savedCabinet } from './cabinet.ts';
 import { ROUNDS } from '../content/contract.ts';
+import { isRung, LADDER_RULES, termsOf } from '../content/ladder.ts';
 import { DISCS, RACK_SIZE } from '../content/discs.ts';
 import { HAZARDS, type HazardId } from '../content/hazards.ts';
 import { PARTS, EVOLUTION, type PartId } from '../content/parts.ts';
@@ -540,10 +541,16 @@ export function decodeRun(text: string): RunState | null {
     (!isRecord(run.daily) || !isCount(run.daily.day) || !isCount(run.daily.goal))
   )
     return null;
-  if (run.hardClosing !== undefined && run.hardClosing !== true) return null;
+  // Hard Closing was a switch of its own before it became the ladder's second step.
+  if (run.hardClosing !== undefined) {
+    if (run.hardClosing !== true) return null;
+    run.rung ??= LADDER_RULES.columns.from;
+    delete run.hardClosing;
+  }
+  if (run.rung !== undefined && !isRung(run.rung)) return null;
   if (
     run.closingColumns !== undefined &&
-    (!run.hardClosing ||
+    (!termsOf(run.rung as number | undefined).columns ||
       run.round !== ROUNDS.length ||
       run.stage !== 3 ||
       !Array.isArray(run.closingColumns) ||

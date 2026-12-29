@@ -39,6 +39,7 @@ import {
   socketsFor,
   mirrorSocket,
   seamExit,
+  twistedRails,
   type BinSpec,
   type Cabinet,
   type Peg,
@@ -202,6 +203,8 @@ interface Disc {
    */
   ownCrossings: number;
   gateFlips: number;
+  /** Already been through the open column. */
+  wrapped: boolean;
   stallTicks: number;
   alive: boolean;
   /** Diving to a rail (a negadisc): straight along its velocity, touching nothing. */
@@ -443,6 +446,9 @@ function* runDrop(
     heavy === MILLI
       ? input.cabinet
       : { ...input.cabinet, discRadius: (input.cabinet.discRadius * heavy) / MILLI };
+  if (cab.openColumn !== undefined && !cab.topBins) {
+    throw new Error(`Cabinet ${cab.id}: openColumn needs topBins`);
+  }
   if (cab.gravityFollowsFace && !cab.topBins) {
     throw new Error(`Cabinet ${cab.id}: gravityFollowsFace needs topBins`);
   }
@@ -709,11 +715,16 @@ function* runDrop(
 
   const gravityDir = (disc: Disc): 1 | -1 => (cab.gravityFollowsFace && disc.face === 1 ? -1 : 1);
 
+  const twisted = twistedRails(cab);
+  const faceChanges = (disc: Disc): number =>
+    (twisted ? disc.physicalCrossings : 0) + disc.gateFlips;
+
   const facts = (disc: Disc): DiscFacts => ({
     id: disc.id,
     face: disc.face,
     physicalCrossings: disc.physicalCrossings,
     gateFlips: disc.gateFlips,
+    faceChanges: faceChanges(disc),
     x: disc.x,
     y: disc.y,
     vx: disc.vx,
@@ -944,6 +955,7 @@ function* runDrop(
       physicalCrossings: 0,
       ownCrossings: 0,
       gateFlips: 0,
+      wrapped: false,
       stallTicks: 0,
       alive: true,
       diving: false,
@@ -1383,7 +1395,7 @@ function* runDrop(
   }
   const payLanding = (disc: Disc) => {
     for (const [part, { pegId, amount }] of disc.pegBonuses ?? []) {
-      if (part === 'plumbBob' && (disc.physicalCrossings || disc.gateFlips)) continue;
+      if (part === 'plumbBob' && faceChanges(disc)) continue;
       const reward = new Collector();
       reward.ops.push(...landingOps(scores.get(disc.id), amount));
       const sources = part === 'supernovaPeg' ? disc.novaBursts : undefined;
@@ -1433,6 +1445,29 @@ function* runDrop(
       });
     }
   };
+  /**
+   * Out through the open column and in at its other end. The ends join without a twist, so the
+   * disc keeps its column, its face and its velocity.
+   */
+  const wrap = (disc: Disc): void => {
+    const from: BinRow = gravityDir(disc) > 0 ? 'bottom' : 'top';
+    const exitY = disc.y;
+    disc.wrapped = true;
+    disc.y = launchHeight(cab, disc.face);
+    disc.maxY = disc.y;
+    ledger.push({
+      kind: 'wrap',
+      tick,
+      discId: disc.id,
+      from,
+      column: cab.openColumn!,
+      x: disc.x,
+      exitY,
+      y: disc.y,
+      face: disc.face,
+    });
+  };
+
   const land = (disc: Disc): void => {
     if (nova) releaseNova();
     const row: BinRow = gravityDir(disc) > 0 ? 'bottom' : 'top';
@@ -2001,6 +2036,11 @@ function* runDrop(
   // like Switchback, but that credit did not send the twin through the band.
   const flipDisc = (disc: Disc): void => {
     disc.face = disc.face === 0 ? 1 : 0;
+    spendFlip(disc);
+  };
+  // A straight crossing spends the same allowance: Aperture Shift could otherwise lift one
+  // PLONK round the rails for the whole drop.
+  const spendFlip = (disc: Disc): void => {
     disc.flipTicks.push(tick);
     const firstInBurst = disc.flipTicks.at(-RESOLUTION.rapidFlipCount);
     disc.flipsLocked =
@@ -2109,7 +2149,9 @@ function* runDrop(
     disc.x =
       exit.side === 'right' ? cab.railRight - PHYSICS.seamInset : cab.railLeft + PHYSICS.seamInset;
     disc.y = exit.y;
-    flipDisc(disc);
+    if (twisted) flipDisc(disc);
+    else spendFlip(disc);
+    const straight = twisted ? {} : { straight: true as const };
     if (house.cross(from, disc.id)) {
       disc.physicalCrossings++;
       disc.ownCrossings++;
@@ -2127,6 +2169,7 @@ function* runDrop(
       ledger.push({
         kind: 'cross',
         tolled: true,
+        ...straight,
         tick,
         discId: disc.id,
         from,
@@ -2179,6 +2222,7 @@ function* runDrop(
     let twinId: number | undefined;
     if (
       design(disc) === 'seamTwin' &&
+      twisted &&
       disc.face === 1 &&
       splits < (discPlonked ? 2 : 1) &&
       liveCount() < RESOLUTION.maxLiveDiscs
@@ -2203,6 +2247,7 @@ function* runDrop(
     const scoredCross = commit(collector, disc);
     ledger.push({
       kind: 'cross',
+      ...straight,
       ...(twinId !== undefined ? { twinId } : {}),
       ...(design(disc)
         ? {
@@ -2281,105 +2326,106 @@ function* runDrop(
             relicBonus('apertureShift', disc);
           },
         },
-        {
+        twisted && {
           relic: 'savantMagritte',
           answer: () => magritteTwin(disc, exit.side === 'right' ? -1 : 1, 0, true),
         },
-        mobiusFlip(disc),
-        proof.length > 0 && {
-          relic: 'savantEuclid',
-          answer: () => {
-            if (tick < readyAt.savantEuclid) return;
-            const proofCollector = new Collector();
-            const discFacts = facts(disc);
-            const scoredProof: number[] = [];
-            const quotientLinks: QuotientLink[] = [];
-            const proofPayments: { pegId: number; ops: number; cash: number }[] = [];
-            for (const p of proof) {
-              if (house.wet(p.id, disc.id)) continue;
-              scoredProof.push(p.id);
-              const stepCol = new Collector();
-              const part = partAt(p.id);
-              const hazard = hazardAt[p.id] ?? null;
-              if (part || hazard) {
-                const noop = () => {};
-                const proofCtx: ContactContext = {
-                  cabinet: cab,
-                  disc: discFacts,
-                  peg: p,
-                  captured: false,
-                  pegMemory: pegMemory[p.id] ?? 0,
-                  setPegMemory: noop,
-                  chargeJackpot: noop,
-                  chargeBankShot: noop,
-                  holdSpring: () => false,
-                  facing: facingAt[p.id]!,
-                  wallet: startWallet + cashEarned,
-                  roundsCleared,
-                  contacts,
-                  neighbourParts: neighbourParts(p),
-                  lastDrop: !!input.lastDrop,
-                  weigh: noop,
-                  echoNext: noop,
-                  relay: noop,
-                  warp: noop,
-                  shatter: noop,
-                  random: () => rng.next(),
-                  addChips: (n) => stepCol.addChips(n),
-                  addMult: (n) => stepCol.addMult(n),
-                  mulMult: (n) => stepCol.mulMult(n),
-                  addCash: (n) => stepCol.addCash(n),
-                  setVelocity: noop,
-                  flipFace: () => false,
-                  spawnTwin: noop,
-                  pulseNeighbours: noop,
-                  stitchCharge: () => false,
-                  plainHit: (face) => plainReward(stepCol, face),
-                  stitchRelease: () => false,
-                };
-                if (part) {
-                  behaviourAt(p.id, part).onContact(proofCtx);
-                } else if (hazard) {
-                  HAZARD_BEHAVIOURS[hazard].onContact(proofCtx, scores.get(disc.id));
-                  if (hazard === 'rustPeg' || hazard === 'leechPeg') {
-                    const link = quotientLink(p, hazard);
-                    // A proof can't drain a second time. Keep genuine counter rewards and their links.
-                    if (link || turnabout) resolveDrain(stepCol, !!link);
-                    else stepCol.ops.length = 0;
-                    if (link) quotientLinks.push(link);
+        twisted && mobiusFlip(disc),
+        twisted &&
+          proof.length > 0 && {
+            relic: 'savantEuclid',
+            answer: () => {
+              if (tick < readyAt.savantEuclid) return;
+              const proofCollector = new Collector();
+              const discFacts = facts(disc);
+              const scoredProof: number[] = [];
+              const quotientLinks: QuotientLink[] = [];
+              const proofPayments: { pegId: number; ops: number; cash: number }[] = [];
+              for (const p of proof) {
+                if (house.wet(p.id, disc.id)) continue;
+                scoredProof.push(p.id);
+                const stepCol = new Collector();
+                const part = partAt(p.id);
+                const hazard = hazardAt[p.id] ?? null;
+                if (part || hazard) {
+                  const noop = () => {};
+                  const proofCtx: ContactContext = {
+                    cabinet: cab,
+                    disc: discFacts,
+                    peg: p,
+                    captured: false,
+                    pegMemory: pegMemory[p.id] ?? 0,
+                    setPegMemory: noop,
+                    chargeJackpot: noop,
+                    chargeBankShot: noop,
+                    holdSpring: () => false,
+                    facing: facingAt[p.id]!,
+                    wallet: startWallet + cashEarned,
+                    roundsCleared,
+                    contacts,
+                    neighbourParts: neighbourParts(p),
+                    lastDrop: !!input.lastDrop,
+                    weigh: noop,
+                    echoNext: noop,
+                    relay: noop,
+                    warp: noop,
+                    shatter: noop,
+                    random: () => rng.next(),
+                    addChips: (n) => stepCol.addChips(n),
+                    addMult: (n) => stepCol.addMult(n),
+                    mulMult: (n) => stepCol.mulMult(n),
+                    addCash: (n) => stepCol.addCash(n),
+                    setVelocity: noop,
+                    flipFace: () => false,
+                    spawnTwin: noop,
+                    pulseNeighbours: noop,
+                    stitchCharge: () => false,
+                    plainHit: (face) => plainReward(stepCol, face),
+                    stitchRelease: () => false,
+                  };
+                  if (part) {
+                    behaviourAt(p.id, part).onContact(proofCtx);
+                  } else if (hazard) {
+                    HAZARD_BEHAVIOURS[hazard].onContact(proofCtx, scores.get(disc.id));
+                    if (hazard === 'rustPeg' || hazard === 'leechPeg') {
+                      const link = quotientLink(p, hazard);
+                      // A proof can't drain a second time. Keep genuine counter rewards and their links.
+                      if (link || turnabout) resolveDrain(stepCol, !!link);
+                      else stepCol.ops.length = 0;
+                      if (link) quotientLinks.push(link);
+                    }
                   }
+                } else if (disc.face === 0) {
+                  stepCol.addChips(mods.base.plainCobaltChips);
+                } else {
+                  stepCol.addMult(mods.base.plainVermilionMultMilli);
                 }
-              } else if (disc.face === 0) {
-                stepCol.addChips(mods.base.plainCobaltChips);
-              } else {
-                stepCol.addMult(mods.base.plainVermilionMultMilli);
+                const stamp = hazard ? undefined : input.stamps?.get(p.id);
+                scorePegMotif(stamp, stepCol, p.id);
+                proofPayments.push({ pegId: p.id, ops: stepCol.ops.length, cash: stepCol.cash });
+                proofCollector.ops.push(...stepCol.ops);
+                proofCollector.cash += stepCol.cash;
               }
-              const stamp = hazard ? undefined : input.stamps?.get(p.id);
-              scorePegMotif(stamp, stepCol, p.id);
-              proofPayments.push({ pegId: p.id, ops: stepCol.ops.length, cash: stepCol.cash });
-              proofCollector.ops.push(...stepCol.ops);
-              proofCollector.cash += stepCol.cash;
-            }
-            if (scoredProof.length === 0) return;
-            // Append the route bonus after the per-peg audit ranges. Motifs only repeat the peg.
-            const { maxSteps, chipsPerStep, multPerStepMilli } = RELICS.savantEuclid.params;
-            const steps = Math.min(maxSteps, scoredProof.length);
-            proofCollector.addChips(steps * chipsPerStep);
-            proofCollector.addMult(steps * multPerStepMilli);
-            readyAt.savantEuclid = tick + flipCooldownTicks;
-            ledger.push({
-              kind: 'relic',
-              relic: 'savantEuclid',
-              tick,
-              discId: disc.id,
-              proofPegs: scoredProof,
-              ...(quotientLinks.length && { quotientLinks }),
-              audit: { proof: proofPayments },
-              proofFace: disc.face,
-              ...commit(proofCollector, disc),
-            });
+              if (scoredProof.length === 0) return;
+              // Append the route bonus after the per-peg audit ranges. Motifs only repeat the peg.
+              const { maxSteps, chipsPerStep, multPerStepMilli } = RELICS.savantEuclid.params;
+              const steps = Math.min(maxSteps, scoredProof.length);
+              proofCollector.addChips(steps * chipsPerStep);
+              proofCollector.addMult(steps * multPerStepMilli);
+              readyAt.savantEuclid = tick + flipCooldownTicks;
+              ledger.push({
+                kind: 'relic',
+                relic: 'savantEuclid',
+                tick,
+                discId: disc.id,
+                proofPegs: scoredProof,
+                ...(quotientLinks.length && { quotientLinks }),
+                audit: { proof: proofPayments },
+                proofFace: disc.face,
+                ...commit(proofCollector, disc),
+              });
+            },
           },
-        },
       ),
       scoredCross,
     );
@@ -2818,12 +2864,7 @@ function* runDrop(
         if (part === 'oddPeg' && contacts % 2 === 1) echoAfter = true;
         if (part === 'escrowPeg' && oldMemory && pegMemory[peg.id] === 0)
           earnPeg(disc, part, peg.id, EVOLUTION.escrowMilli);
-        if (
-          part === 'plumbBob' &&
-          !disc.physicalCrossings &&
-          !disc.gateFlips &&
-          !disc.pegBonuses?.has(part)
-        )
+        if (part === 'plumbBob' && !faceChanges(disc) && !disc.pegBonuses?.has(part))
           earnPeg(disc, part, peg.id, EVOLUTION.plumbMilli);
         if (part === 'tallyPeg' && faceAtContact === 1 && oldMemory && oldMemory > 0) {
           const stacks = Math.ceil(oldMemory / paramsAt(peg.id).tallyPeg.params.growth);
@@ -4134,8 +4175,13 @@ function* runDrop(
     }
 
     const dir = gravityDir(disc);
-    if (dir > 0 && disc.y >= cab.binTop + PHYSICS.landingDepth) land(disc);
-    else if (dir < 0 && disc.y <= cab.topBins!.bottom - PHYSICS.landingDepth) land(disc);
+    const arrived =
+      dir > 0
+        ? disc.y >= cab.binTop + PHYSICS.landingDepth
+        : disc.y <= cab.topBins!.bottom - PHYSICS.landingDepth;
+    if (!arrived) return;
+    if (!disc.wrapped && binIndexAt(cab, disc.x) === cab.openColumn) wrap(disc);
+    else land(disc);
   };
 
   // Launch.

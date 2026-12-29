@@ -442,7 +442,7 @@ function closing(count, first) {
   for (const [label, relics] of sets) {
     const cases = [];
     for (let seed = first; seed < first + count; seed++) {
-      let run = { ...fixture(seed, 'full', false), relics, hardClosing: true, closingColumns: [] };
+      let run = { ...fixture(seed, 'full', false), relics, rung: 2, closingColumns: [] };
       let firstRatio = 0,
         firstColumns = 0,
         fusions = 0;

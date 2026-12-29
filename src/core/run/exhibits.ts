@@ -7,6 +7,7 @@ import {
   type Exhibit,
 } from '../content/exhibits.ts';
 import type { DropResult, Face } from '../events.ts';
+import { termsOf } from '../content/ladder.ts';
 import { MILLI, mulMilli } from '../fixed.ts';
 import { settle } from '../scoring.ts';
 import { neighbourSockets } from '../rules/links.ts';
@@ -135,7 +136,8 @@ export function bandAnchors(
 }
 export function setupHazards(run: RunState, cab: Cabinet): readonly HazardPlacement[] {
   return run.workshop
-    ? planHazards(run.workshop.nextRound, cab, run.placements).hazards
+    ? planHazards(run.workshop.nextRound, cab, run.placements, termsOf(run.rung).hazardsEarly)
+        .hazards
     : run.hazards;
 }
 export function plainTargets(run: RunState, cab: Cabinet) {

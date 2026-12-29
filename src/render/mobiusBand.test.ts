@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, it, vi } from 'vitest';
-import { STARTER_CABINET, type Side } from '../core/index.ts';
+import { CYLINDER_CABINET, STARTER_CABINET, type Side } from '../core/index.ts';
 import { cabinetFrame } from './coords.ts';
 import { createMobiusBand } from './mobiusBand.ts';
 
@@ -71,3 +71,30 @@ it('trails a comet that changes ink where the chip turns over, and puts it away 
   band.update(1);
   expect(comet.visible).toBe(false);
 });
+
+it.each([STARTER_CABINET, CYLINDER_CABINET])(
+  'sets the chip down at the height it left ($id)',
+  (cab) => {
+    const frame = cabinetFrame(cab);
+    const band = createMobiusBand(cab, frame, () => new THREE.Group());
+    const light = band.root.getObjectByName('ghost light')!;
+    const straight = cab === CYLINDER_CABINET ? true : undefined;
+    for (const from of ['left', 'right'] as const) {
+      const y = cab.binTop * 0.3;
+      band.ride({
+        from,
+        y,
+        faceBefore: 0,
+        straight,
+        negadisc: false,
+        duration: 1,
+        onDone: () => {},
+      });
+      band.update(0.001);
+      const start = light.position.y;
+      band.update(0.998);
+      expect(light.position.y).toBeCloseTo(start, 1);
+      band.update(1);
+    }
+  },
+);

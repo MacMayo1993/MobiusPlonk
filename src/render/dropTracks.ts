@@ -325,8 +325,8 @@ export function sampleTracks(
       x1 = track.xs[j]!;
     const y0 = track.ys[i]!,
       y1 = track.ys[j]!;
-    // A seam crossing is a cut, never a sweep through the middle of the board.
-    const cut = Math.abs(x1 - x0) > 100;
+    // A rail or an open column is a cut, never a sweep through the middle of the board.
+    const cut = Math.abs(x1 - x0) > 100 || Math.abs(y1 - y0) > 100;
     const skin = trackFinish(track, tick, finish);
     const plunge =
       entryOffsetY !== 0 && t < ENTRY_TICKS ? entryOffsetY * (1 - t / ENTRY_TICKS) ** 2 : 0;

@@ -1,5 +1,5 @@
 import { buildPegs, cabinetById, PARTS, type RunState } from '../core/index.ts';
-import { inventions, inventionSockets, type InventionPick } from '../meta/inventions.ts';
+import { inventionsFor, inventionSockets, type InventionPick } from '../meta/inventions.ts';
 import type { MintPlacement, MintState } from '../meta/mint.ts';
 import { button, el } from './dom.ts';
 import type { ModalHost } from './modal.ts';
@@ -33,7 +33,7 @@ export function chooseInvention(
 ): Promise<InventionPick | null | undefined> {
   const cabinet = cabinetById(board.cabinetId)!;
   const pegs = buildPegs(cabinet);
-  const options = inventions(mint, delivery && board.mintOpening);
+  const options = inventionsFor(mint, board.cabinetId, delivery && board.mintOpening);
   const where = (id: number) => `row ${pegs[id]!.row + 1}, peg ${pegs[id]!.col + 1}`;
   const body = el('div', 'invention-picker');
   const browse = el('div', 'invention-scroll');

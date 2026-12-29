@@ -189,7 +189,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
 
     parityAmplifier: {
       onContact(ctx) {
-        const faceChanges = ctx.disc.physicalCrossings + ctx.disc.gateFlips;
+        const { faceChanges } = ctx.disc;
         if (faceChanges >= 2) ctx.mulMult(parityAmplifier.params.twoFlipFactorMilli);
         else if (faceChanges === 1) ctx.mulMult(parityAmplifier.params.oneFlipFactorMilli);
         else ctx.addChips(parityAmplifier.params.noFlipChips);
@@ -405,7 +405,7 @@ function buildBehaviours(parts: typeof PARTS, rank: number): Record<PartId, Part
     },
     plumbBob: {
       onContact(ctx) {
-        const pure = ctx.disc.physicalCrossings + ctx.disc.gateFlips === 0;
+        const pure = ctx.disc.faceChanges === 0;
         ctx.addChips(pure ? plumbBob.params.pureChips : plumbBob.params.chips);
       },
       onPulse(ctx) {

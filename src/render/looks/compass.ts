@@ -32,6 +32,8 @@ export interface CompassArea {
   readonly bottom: number;
   readonly pegs: readonly THREE.Vector3[];
   readonly clear: number;
+  /** Rails that join without a twist need no turn between them: every needle rests upright. */
+  readonly straight?: boolean;
 }
 
 export function createCompass(area: CompassArea, prefs: Prefs) {
@@ -50,7 +52,10 @@ export function createCompass(area: CompassArea, prefs: Prefs) {
   const pose = new Float32Array(count * 2);
   const rest = new Float32Array(count);
   for (let i = 0; i < count; i++) {
-    rest[i] = angle[i] = pose[i * 2] = restAngle(place[i * 2]! / (area.width / 2));
+    rest[i] =
+      angle[i] =
+      pose[i * 2] =
+        restAngle(area.straight ? 0 : place[i * 2]! / (area.width / 2));
   }
   const geometry = new THREE.InstancedBufferGeometry();
   // A lozenge: a needle seen from above, with a ridge down its middle for the light to split on.

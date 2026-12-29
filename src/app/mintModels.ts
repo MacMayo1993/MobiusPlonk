@@ -1,4 +1,5 @@
 import { MINT, ROUNDS, STAGES, TIERS, type RunState } from '../core/index.ts';
+import { runTag } from './ladder.ts';
 import {
   anchorsAvailable,
   chipPrice,
@@ -270,7 +271,9 @@ export function contractHint(saved: RunState | null): string {
   const round = saved.workshop ? saved.workshop.nextRound : saved.round;
   return round > ROUNDS.length
     ? `Endless ${round - ROUNDS.length}`
-    : `${saved.hardClosing ? 'Hard Closing · ' : ''}Level ${round}${saved.workshop || !saved.stage ? '' : ' · ' + STAGES[saved.stage].name}`;
+    : [runTag(saved), `Level ${round}`, !saved.workshop && saved.stage && STAGES[saved.stage].name]
+        .filter(Boolean)
+        .join(' · ');
 }
 
 function mintDropRows(state: MintState): StatRow[] {

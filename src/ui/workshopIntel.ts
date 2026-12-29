@@ -13,6 +13,7 @@ import {
   relicPurchaseBlock,
   RELICS,
   SAVANT_IDS,
+  soldOn,
   socketsFor,
   type Cabinet,
   type Command,
@@ -115,7 +116,7 @@ export function showPrizes(
   if (prizes.savant) {
     body.append(savants);
     savants.append(heading('Savant · Choose one'));
-    const ids = SAVANT_IDS.filter((id) => !run.relics.includes(id));
+    const ids = SAVANT_IDS.filter((id) => !run.relics.includes(id) && soldOn(run.cabinetId, id));
     if (!ids.length || ids.every((id) => relicPurchaseBlock(run.relics, id, run.cardStamps)))
       savants.append(note('Free a gallery frame in See board, then return to choose your Savant.'));
     for (const id of ids) {

@@ -289,7 +289,7 @@ export const EXHIBITS = {
     partner: 'Chain Bell',
   },
   kleinBottle: {
-    name: 'Klein Bottle',
+    name: 'Half Twist',
     price: 8,
     summary:
       'Each chip’s first clean exit on your chosen rail gives +40 base, ×1.25 mult and +75% at landing. Return at the reflected height on the other side.',

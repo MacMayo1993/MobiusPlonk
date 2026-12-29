@@ -29,7 +29,7 @@ export const HAZARDS = {
   toll: {
     name: 'Turnstile Toll',
     summary:
-      'First crossing free. Fill two notches on this rail. The next crossing costs 15% of mult and flips without bonuses or card triggers.',
+      'First crossing free. Fill two notches on this rail. The next crossing costs 15% of mult, with no bonuses or card triggers.',
     params: { notches: 2, drainMilli: 150 },
   },
   wetInk: {

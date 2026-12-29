@@ -29,6 +29,10 @@ export type Face = 0 | 1;
 
 export type BinRow = 'top' | 'bottom';
 
+/** The face a disc wore on its way into a rail. */
+export const faceBefore = (event: { readonly face: Face; readonly straight?: true }): Face =>
+  event.straight ? event.face : event.face === 0 ? 1 : 0;
+
 /** A single Quotient Peg can protect a hit. Euclid may replay several such hits. */
 export interface QuotientLink {
   readonly source: number;
@@ -261,7 +265,22 @@ export type LedgerEvent =
       readonly y: number;
       /** Face after crossing. */
       readonly face: Face;
+      /** The rails join without a twist here, so the disc kept its face. */
+      readonly straight?: true;
     })
+  /** A disc left through an open column and came back in at its other end, on the same face. */
+  | {
+      readonly kind: 'wrap';
+      readonly tick: number;
+      readonly discId: number;
+      readonly from: BinRow;
+      readonly column: number;
+      readonly x: number;
+      /** Where it left, and where it came back in. */
+      readonly exitY: number;
+      readonly y: number;
+      readonly face: Face;
+    }
   /** A chip used its flip allowance and now rebounds on its current face. */
   | {
       readonly kind: 'loopRelease';

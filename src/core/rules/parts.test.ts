@@ -39,6 +39,7 @@ function hit(
       face,
       physicalCrossings: 0,
       gateFlips: 0,
+      faceChanges: (disc.physicalCrossings ?? 0) + (disc.gateFlips ?? 0),
       x: 400,
       y: 300,
       vx: 0,

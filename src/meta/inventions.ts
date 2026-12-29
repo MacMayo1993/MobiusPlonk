@@ -2,6 +2,8 @@ import {
   cabinetById,
   socketsFor,
   openPack,
+  sameSockets,
+  soldOn,
   startContract,
   step,
   type Cabinet,
@@ -42,12 +44,21 @@ export function inventionSockets(
   return sockets && sockets.every((id) => !board.some((p) => p.pegId === id)) ? sockets : null;
 }
 
+/** What the Mint can send to `cabinetId`: the sockets must match, and the board must pay the part. */
+export function inventionsFor(
+  mint: MintState,
+  cabinetId: string,
+  excludeOpening = false,
+): MintPlacement[] {
+  if (!sameSockets(cabinetById(mint.cabinetId)!, cabinetById(cabinetId)!)) return [];
+  return inventions(mint, excludeOpening).filter((p) => soldOn(cabinetId, p.part));
+}
+
 function transferred(mint: MintState, run: RunState, pick: InventionPick): Placement[] {
-  const source = inventions(mint, run.mintOpening).find(
+  const source = inventionsFor(mint, run.cabinetId, run.mintOpening).find(
     (p) => p.pegId === pick.source && p.part === pick.part,
   );
-  if (!source || mint.cabinetId !== run.cabinetId)
-    throw Error('The selected Mint invention has changed.');
+  if (!source) throw Error('The selected Mint invention has changed.');
   const sockets = inventionSockets(
     cabinetById(run.cabinetId)!,
     source.part,
@@ -63,12 +74,19 @@ function transferred(mint: MintState, run: RunState, pick: InventionPick): Place
   }));
 }
 
-export function startWithInvention(seed: number, mint: MintState, pick?: InventionPick): RunState {
-  const cabinet = cabinetById(mint.cabinetId)!;
-  const starter = startContract(seed, cabinet);
+export function startWithInvention(
+  seed: number,
+  mint: MintState,
+  pick?: InventionPick,
+  cabinetId = mint.cabinetId,
+  rung = 1,
+): RunState {
+  const cabinet = cabinetById(cabinetId)!;
+  const starter = startContract(seed, cabinet, undefined, rung);
   if (!pick) return { ...starter, mintOpening: false };
   const added = transferred(mint, starter, pick);
-  return { ...startContract(seed, cabinet, [...starter.placements, ...added]), mintOpening: true };
+  const placements = [...starter.placements, ...added];
+  return { ...startContract(seed, cabinet, placements, rung), mintOpening: true };
 }
 
 export function canTradeDraft(run: RunState): boolean {

@@ -1,6 +1,6 @@
 import type { ChipFinish } from './finishes.ts';
 import * as THREE from 'three';
-import { PHYSICS, type Cabinet, type Face, type Side } from '../core/index.ts';
+import { PHYSICS, twistedRails, type Cabinet, type Face, type Side } from '../core/index.ts';
 import { DISC_Z } from './discsView.ts';
 import {
   backWallZ,
@@ -70,6 +70,8 @@ export interface RideOptions {
   readonly y: number;
   readonly exitY?: number;
   readonly faceBefore: Face;
+  /** The rails join without a twist: the chip comes back as it left. */
+  readonly straight?: true | undefined;
   readonly negadisc: boolean;
   readonly finish?: ChipFinish;
   readonly duration: number;
@@ -140,8 +142,8 @@ const LINES_REST = 0.14;
 const INK = new THREE.Color(PALETTE.ink);
 const CHIP_LIGHT = [new THREE.Color(FACE_GLOW[0]), new THREE.Color(FACE_GLOW[1])] as const;
 const VIOLET_LIGHT = new THREE.Color(FUSION_LIGHT);
-const rideFace = (incoming: Face, progress: number): Face =>
-  progress < 0.5 ? incoming : incoming === 0 ? 1 : 0;
+const rideFace = ({ faceBefore, straight }: RideOptions, progress: number): Face =>
+  straight || progress < 0.5 ? faceBefore : faceBefore === 0 ? 1 : 0;
 /** Ghosts are drawn larger than discs so they read from behind the board. */
 const GHOST_SCALE = 1.7;
 
@@ -196,6 +198,7 @@ export function createMobiusBand(
     lengths.push(lengths[i - 1]! + raw[i]!.distanceTo(raw[i - 1]!));
   const total = lengths[lengths.length - 1]!;
   const loopLength = lengths[200]!;
+  const twisted = twistedRails(cabinet);
   const twistStart = loopLength / total;
   const twistEnd = 1 - twistStart;
 
@@ -227,7 +230,7 @@ export function createMobiusBand(
     const mid = (twistStart + twistEnd) / 2;
     const half = ((twistEnd - twistStart) * TWIST_SPAN) / 2;
     const u = Math.min(1, Math.max(0, (s - (mid - half)) / (2 * half)));
-    const theta = Math.PI * u * u * (3 - 2 * u);
+    const theta = twisted ? Math.PI * u * u * (3 - 2 * u) : 0;
     const normal = new THREE.Vector3(-t.z, 0, t.x);
     across.push(
       new THREE.Vector3(0, 1, 0)
@@ -761,8 +764,10 @@ export function createMobiusBand(
   const ridePoint = (ride: Ride, s: number, out: THREE.Vector3): void => {
     const left = s < 0.5;
     const distanceFromRail = left ? s : 1 - s;
-    const lane = left ? ride.leftHeight : -ride.rightHeight;
-    pointAt(s, lane * (1 - THREE.MathUtils.smoothstep(distanceFromRail, 0, twistShoulder)), out);
+    // Past the twist the band is upside down; without one a lane keeps its height all the way.
+    const lane = left ? ride.leftHeight : twisted ? -ride.rightHeight : ride.rightHeight;
+    const gather = twisted ? THREE.MathUtils.smoothstep(distanceFromRail, 0, twistShoulder) : 0;
+    pointAt(s, lane * (1 - gather), out);
 
     // The ribbon's mouth sits inside the housing. Meet the live chip at the rail plane.
     const arriving = left !== (ride.options.from === 'left');
@@ -804,9 +809,7 @@ export function createMobiusBand(
       ny *= half;
       at.setXYZ(i * 2, p.x + nx, p.y + ny, p.z);
       at.setXYZ(i * 2 + 1, p.x - nx, p.y - ny, p.z);
-      puffTint
-        .setHex(chipTrailColour(rideFace(ride.options.faceBefore, then), finish))
-        .multiplyScalar(1.5);
+      puffTint.setHex(chipTrailColour(rideFace(ride.options, then), finish)).multiplyScalar(1.5);
       const alpha = (1 - u) * presence;
       ink.setXYZW(i * 2, puffTint.r, puffTint.g, puffTint.b, alpha);
       ink.setXYZW(i * 2 + 1, puffTint.r, puffTint.g, puffTint.b, alpha);
@@ -825,7 +828,7 @@ export function createMobiusBand(
     sampleAt(s, across, width).normalize();
     // Show the entering face until the coin turns edge-on at mid-twist, from either rail.
     normal.crossVectors(width, along).normalize();
-    const face = rideFace(ride.options.faceBefore, t);
+    const face = rideFace(ride.options, t);
     if (normal.z < 0 !== (face === 1)) normal.negate();
     const y = faceUp.crossVectors(normal, along);
     basis.makeBasis(along, y, normal);
@@ -878,7 +881,7 @@ export function createMobiusBand(
       p.y += chipRadius * age * 0.9;
       const radius = chipRadius * (0.8 + age * 1.5);
       const alpha = 0.48 * Math.min(1, age * 12) * (1 - age) ** 1.5 * presence;
-      const emittedFace = rideFace(ride.options.faceBefore, born);
+      const emittedFace = rideFace(ride.options, born);
       puffTint.setHex(
         chipTrailColour(emittedFace, ride.options.negadisc ? NEGA_FINISH : ride.options.finish),
       );
@@ -1017,7 +1020,7 @@ export function createMobiusBand(
               // Each stretch keeps the colour the die showed there. A red-to-blue
               // traversal leaves the red tail behind it as the leading light flips.
               const phase = ride.options.from === 'left' ? s : 1 - s;
-              const face = rideFace(ride.options.faceBefore, phase);
+              const face = rideFace(ride.options, phase);
               flashTint
                 .copy(ride.options.finish === PURPLE_FINISH ? VIOLET_LIGHT : CHIP_LIGHT[face])
                 .multiplyScalar(1.9)

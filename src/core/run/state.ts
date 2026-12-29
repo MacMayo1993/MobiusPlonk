@@ -18,6 +18,8 @@ import {
   type Stage,
   type RoundRuleId,
 } from '../content/contract.ts';
+import { termsOf } from '../content/ladder.ts';
+import { planHazards } from './hazards.ts';
 import type { DiscId } from '../content/discs.ts';
 import type { HazardId } from '../content/hazards.ts';
 import type { Prizes } from './overkill.ts';
@@ -189,8 +191,8 @@ export interface RunState {
   readonly chord?: readonly [number, number];
   readonly house?: HouseMemory;
   readonly bid?: Bid;
-  /** Absent for standard Contracts, including saves from before Hard Closing. */
-  readonly hardClosing?: true;
+  /** The step of the difficulty ladder (content/ladder.ts); absent on the first. */
+  readonly rung?: number;
   readonly closingColumns?: readonly number[];
   /** Absent on legacy full-board Contracts. True if a Mint invention was selected at start. */
   readonly mintOpening?: boolean;
@@ -239,12 +241,20 @@ export interface RunState {
 export function runQuota(run: RunState): number {
   return (
     run.daily?.goal ??
-    stageQuota(roundInfo(run.round, run.seed).quota, run.round, run.stage, run.extraSockets)
+    stageQuota(
+      roundInfo(run.round, run.seed).quota,
+      run.round,
+      run.stage,
+      run.extraSockets,
+      run.rung,
+    )
   );
 }
 
 export function isHardClosing(run: RunState): boolean {
-  return !!run.hardClosing && run.round === ROUNDS.length && run.stage === 3 && !run.workshop;
+  return (
+    termsOf(run.rung).columns && run.round === ROUNDS.length && run.stage === 3 && !run.workshop
+  );
 }
 
 /** A physical catcher column counts once, from either row, including replay landings. */
@@ -328,18 +338,28 @@ export function roundInfo(round: number, seed: number): RoundInfo {
 }
 
 /** Drops for this stage, including Extra Token. Unstaged legacy rounds use their original budget. */
-export function dropsForRound(relics: readonly RelicId[], stage?: Stage, extraRank = 0): number {
+export function dropsForRound(
+  relics: readonly RelicId[],
+  stage?: Stage,
+  extraRank = 0,
+  rung = 1,
+): number {
   return (
-    (stage ? STAGES[stage].drops : ECONOMY.dropsPerRound) +
+    (stage ? STAGES[stage].drops : ECONOMY.dropsPerRound) -
+    (stage === 3 ? termsOf(rung).closingCut : 0) +
     (relics.includes('extraToken')
       ? RELICS.extraToken.params.drops + (extraRank === PLONK_RANK ? 1 : 0)
       : 0)
   );
 }
 
+/** This run's allowance for its current stage, or for another. */
+export const stageDrops = (run: RunState, stage = run.stage): number =>
+  dropsForRound(run.relics, stage, run.relicRanks?.extraToken, run.rung);
+
 export function stageOpener(state: RunState): boolean {
   // The stage allowance includes Extra Token even when the Curator covers it mid-stage.
-  return state.dropsLeft === dropsForRound(state.relics, state.stage, state.relicRanks?.extraToken);
+  return state.dropsLeft === stageDrops(state);
 }
 
 export function sidecarCount(rank?: number): number {
@@ -415,6 +435,7 @@ export function startContract(
   seed: number,
   cabinet: Cabinet = STARTER_CABINET,
   initialPlacements?: readonly Placement[],
+  rung = 1,
 ): RunState {
   const pegs = buildPegs(cabinet);
   const map = new Map<number, PartId>();
@@ -432,7 +453,9 @@ export function startContract(
       if (peg) map.set(peg.id, part);
     }
   }
+  const placements = sortPlacements(map, facings, initialPlacements);
   return {
+    ...(rung > 1 && { rung }),
     seed: seed >>> 0,
     cabinetId: cabinet.id,
     phase: 'aiming',
@@ -444,9 +467,9 @@ export function startContract(
     dropIndex: 0,
     cash: ECONOMY.startingCash,
     roundsCleared: 0,
-    placements: sortPlacements(map, facings, initialPlacements),
-    // Round one is learnt on a clean board (HAZARD_PLAN).
-    hazards: [],
+    placements,
+    // Level one is learnt on a clean board, until the ladder brings hazards forward.
+    hazards: planHazards(1, cabinet, placements, termsOf(rung).hazardsEarly).hazards,
     relics: [],
     workshop: null,
     won: false,

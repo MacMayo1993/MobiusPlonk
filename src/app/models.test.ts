@@ -121,7 +121,7 @@ describe('roundIntroModel', () => {
   });
 
   it('keeps the extra objective for the actual Hard Closing and the exact remaining drops', () => {
-    const run: RunState = { ...startContract(7), round: 10, hardClosing: true, dropsLeft: 1 };
+    const run: RunState = { ...startContract(7), round: 10, rung: 2, dropsLeft: 1 };
     expect(roundIntroModel(run).objective).toBeNull();
     expect(roundIntroModel({ ...run, stage: 3 })).toMatchObject({
       objective: 'Light 5 columns, either end',
@@ -285,7 +285,7 @@ describe('dropRecapModel', () => {
     const hard: RunState = {
       ...closing,
       round: 10,
-      hardClosing: true,
+      rung: 2,
       closingColumns: [1, 2, 3, 5],
     };
     expect(dropRecapModel(hard, { ...applied, quota: 319 })).toMatchObject({
@@ -323,7 +323,7 @@ describe('roundClearModel', () => {
   });
 
   it('retains Hard Closing and shows earned rewards only on a full clear', () => {
-    const gala: RunState = { ...startContract(8), round: 10, stage: 2, hardClosing: true };
+    const gala: RunState = { ...startContract(8), round: 10, stage: 2, rung: 2 };
     const closing: RunState = { ...gala, stage: 3, dropsLeft: 1 };
     expect(roundClearModel(gala, closing, '').objective).toBe('Light 5 columns, either end');
     expect(
@@ -347,7 +347,7 @@ describe('hudModel', () => {
   it('shows the column goal only during Hard Closing, including a loss above quota', () => {
     const run: RunState = {
       ...startContract(13),
-      hardClosing: true,
+      rung: 2,
       round: 10,
       stage: 3,
       closingColumns: [0, 2, 4],
