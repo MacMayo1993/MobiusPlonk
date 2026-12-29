@@ -19,6 +19,11 @@
   border: 0;
 }
 
+/* At this size a Savant's school and rule are too small to read. A tap opens both in full. */
+.daily-card :is(.savant-style-row, .savant-perk) {
+  display: none;
+}
+
 .daily-goal {
   margin: 0;
   font: 600 24px/1.15 var(--display);

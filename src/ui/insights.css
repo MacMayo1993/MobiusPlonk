@@ -1,8 +1,17 @@
 /* The same brass controls and inky paper are used in both Workshop views. */
 #app .setup-dock {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* The way back and the way on carry the longer names. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.36fr);
   column-gap: 6px;
   align-items: center;
+}
+/* With a rack or a deal to offer, the tools need a row of their own. */
+@media (orientation: portrait) {
+  #app
+    .setup-dock:has(.setup-tools > :not([hidden]) ~ :not([hidden]) ~ :not([hidden]))
+    :is(.setup-tools, .setup-actions) {
+    grid-column: 1 / -1;
+  }
 }
 #app[data-phase='setup']:has(.setup-dock:not([hidden])) #board {
   position: relative;
@@ -72,15 +81,42 @@
   gap: 5px;
   grid-area: auto;
 }
-#app .setup-tools .btn,
-#app .setup-actions .btn,
-#app .heat-key .btn {
+/* The dock's buttons are the Shoppe's: pressed card stock, and bookcloth for the way on. */
+#app :is(.setup-tools, .setup-actions, .heat-key) .btn {
   min-width: 0;
   min-height: 44px;
-  font: 650 clamp(13px, 3.8vw, 17px)/1 var(--display);
+  font: 650 clamp(12.5px, 3.6vw, 17px)/1 var(--display);
   letter-spacing: 0;
-  white-space: normal;
-  padding: 4px;
+  white-space: nowrap;
+  padding: 4px 2px;
+  color: #34291c;
+  border: 1px solid #8a7052;
+  border-radius: 3px;
+  background: var(--stock-face);
+  box-shadow: var(--stock-lift);
+  text-shadow: 0 1px 0 rgb(255 252 240 / 0.75);
+}
+#app :is(.setup-tools, .setup-actions, .heat-key) .btn:active:not(:disabled) {
+  translate: 0 1px;
+  box-shadow: var(--stock-pressed);
+}
+#app :is(.setup-tools, .setup-actions, .heat-key) .btn:disabled {
+  color: rgb(72 57 44 / 0.62);
+  border-color: rgb(138 112 82 / 0.42);
+  background: rgb(120 90 50 / 0.05);
+  box-shadow: var(--stock-blind);
+}
+#app .setup-actions .btn-primary {
+  color: #f4d98f;
+  border-color: #142d40;
+  background: var(--cloth-face);
+  box-shadow: var(--cloth-lift);
+  text-shadow:
+    0 -1px 0 rgb(0 0 0 / 0.45),
+    0 1px 0 rgb(255 255 255 / 0.12);
+}
+#app .setup-actions .btn-primary:active:not(:disabled) {
+  box-shadow: var(--cloth-pressed);
 }
 #app .setup-dock .heat-key .btn[aria-pressed='true'] {
   outline: 2px solid #ffde86;
@@ -722,8 +758,11 @@
 }
 @media (max-height: 520px) and (orientation: landscape) {
   #app .setup-dock {
-    grid-template-columns: minmax(260px, 1fr) 24% 24%;
+    grid-template-columns: minmax(230px, 1fr) 21% 30%;
     padding: 3px 4px;
+  }
+  #app :is(.setup-tools, .setup-actions) .btn {
+    font-size: 15px;
   }
   #app .setup-head {
     grid-column: 1;

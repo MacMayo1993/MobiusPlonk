@@ -9,8 +9,81 @@
     <link rel="manifest" href="%BASE_URL%plonk.webmanifest" />
     <link rel="apple-touch-icon" href="%BASE_URL%plonk-192.png" />
     <title>PLÖNK</title>
+    <!-- Painted before any script runs. It moves by transform alone, so it keeps turning while
+         the board is being built. src/ui/bootScreen.ts takes it away. -->
+    <style>
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 999;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 22px;
+        color: #f4ecd8;
+        background: radial-gradient(ellipse 80% 60% at 50% 46%, #2f5f88, #17324a 62%, #0b1826);
+        font:
+          600 2.1rem/1 Georgia,
+          'Times New Roman',
+          serif;
+        letter-spacing: 0.22em;
+        text-indent: 0.22em;
+        transition: opacity 0.35s ease-out;
+      }
+      #boot.is-lifting {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #boot p {
+        margin: 0;
+        max-width: 22em;
+        padding: 0 24px;
+        font-size: 1rem;
+        line-height: 1.4;
+        letter-spacing: 0;
+        text-align: center;
+        text-indent: 0;
+      }
+      #boot p:empty {
+        display: none;
+      }
+      .boot-coin {
+        position: relative;
+        width: 74px;
+        height: 74px;
+        transform-style: preserve-3d;
+        animation: boot-turn 1.5s linear infinite;
+      }
+      .boot-coin i {
+        position: absolute;
+        inset: 0;
+        border: 5px solid #d9b86a;
+        border-radius: 50%;
+        backface-visibility: hidden;
+        background: radial-gradient(circle at 50% 50%, #f4ecd8 0 17%, #2a5f9e 18%);
+      }
+      .boot-coin i + i {
+        transform: rotateX(180deg);
+        background: radial-gradient(circle at 50% 50%, #f4ecd8 0 17%, #b8452c 18%);
+      }
+      @keyframes boot-turn {
+        to {
+          transform: rotateX(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-coin {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="boot" role="status" aria-label="Loading PLÖNK">
+      <span class="boot-coin" aria-hidden="true"><i></i><i></i></span>
+      <span aria-hidden="true">PLÖNK</span>
+      <p></p>
+    </div>
     <div id="stage"></div>
     <div id="app">
       <header id="hud-top"></header>

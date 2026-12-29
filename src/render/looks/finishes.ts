@@ -17,7 +17,8 @@ type Dress = Partial<
     | 'clearcoatRoughness'
     | 'iridescence'
     | 'iridescenceIOR'
-    | 'iridescenceThicknessRange'
+    | 'iridescenceThicknessMinimum'
+    | 'iridescenceThicknessMaximum'
     | 'iridescenceThicknessMap'
   >
 > & {
@@ -70,7 +71,8 @@ let maps: ReturnType<typeof bakeMaps> | null = null;
 const pearl = (film: THREE.Texture, thin: number, thick: number): Dress => ({
   iridescence: 1,
   iridescenceIOR: 2.1,
-  iridescenceThicknessRange: [thin, thick],
+  iridescenceThicknessMinimum: thin,
+  iridescenceThicknessMaximum: thick,
   iridescenceThicknessMap: film,
 });
 

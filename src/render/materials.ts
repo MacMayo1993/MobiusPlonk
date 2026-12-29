@@ -211,29 +211,20 @@ export function obsidianMaterial(): THREE.MeshPhysicalMaterial {
 }
 
 /**
- * Escher Dichroic Prism Glass for the Möbius band: translucent optical crystal that refracts
- * cobalt on the falling face and terracotta on the rising face, with crisp etched tessellation
- * lines catching specular highlights across the 180° twist.
+ * The Möbius band: a thin veil of tinted glass, cobalt on the falling face and terracotta on the
+ * rising one, with etched tessellation lines that brighten on a crossing. It can cover most of the
+ * screen, so it has one polish and no clear coat, which a veil this thin did not show.
  */
-export function dichroicCrystalBandMaterial(
+export function bandMaterial(
   color: number,
-  bumpMap: THREE.Texture,
   etchMap: THREE.Texture,
   emissiveIntensity: number,
-  side: THREE.Side,
-): THREE.MeshPhysicalMaterial {
+): THREE.MeshStandardMaterial {
   const crystal = new THREE.Color(color);
-  return new THREE.MeshPhysicalMaterial({
+  return new THREE.MeshStandardMaterial({
     color: crystal,
     metalness: 0.06,
     roughness: 0.08,
-    roughnessMap: brushedMap(),
-    bumpMap,
-    bumpScale: 0.008,
-    clearcoat: 1,
-    clearcoatRoughness: 0.04,
-    ior: 1.52,
-    specularIntensity: 1,
     envMapIntensity: 1.4,
     transparent: true,
     opacity: 0.19,
@@ -241,6 +232,5 @@ export function dichroicCrystalBandMaterial(
     emissive: new THREE.Color(0xf4f8ff).lerp(crystal, 0.25),
     emissiveMap: etchMap,
     emissiveIntensity,
-    side,
   });
 }

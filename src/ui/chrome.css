@@ -205,6 +205,15 @@
 #app :is(.hud-pause, .mint-menu) {
   color: var(--chrome-ink);
 }
+/* Narrow in the bar, but it takes a whole thumb. */
+#app .hud-pause {
+  position: relative;
+}
+#app .hud-pause::after {
+  content: '';
+  position: absolute;
+  inset: 0 -5px;
+}
 #app :is(.hud-pause, .mint-menu) span,
 #app .mint-menu::before,
 #app .mint-menu::after {
@@ -412,12 +421,19 @@
 #app .board-zoom:focus-within {
   opacity: 1;
 }
+/* Small to look at, but each key takes a whole thumb: the glass above it and the edge below. */
 @media (max-width: 640px) {
   #app .board-zoom button {
-    min-width: 28px;
-    min-height: 28px;
+    position: relative;
+    min-width: 44px;
+    min-height: 30px;
     padding: 0 5px;
-    font-size: 0.74rem;
+    font-size: 0.82rem;
+  }
+  #app .board-zoom button::after {
+    content: '';
+    position: absolute;
+    inset: -9px 0 -5px;
   }
 }
 
@@ -435,10 +451,15 @@
   color: var(--chrome-ink);
   font-weight: 700;
 }
-#app .slot-name {
+#app :is(.slot-name, .slot-value) {
   color: var(--chrome-ink);
   font-family: var(--display);
   text-shadow: none;
+}
+#app .slot-value {
+  font-size: 0.86rem;
+  font-weight: 650;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 /* Figures count in columns wherever the old machine type was used. */
@@ -900,13 +921,13 @@
   }
   #app .mint-links .mint-run {
     flex: 0 1 auto;
-    min-height: 38px;
+    min-height: 44px;
     padding: 0 10px;
     font-size: 0.86rem;
     letter-spacing: 0.12em;
   }
   #app .mint-links .seal-bank {
-    min-height: 38px;
+    min-height: 44px;
     padding-inline: 6px;
     font-size: 0.82rem;
   }

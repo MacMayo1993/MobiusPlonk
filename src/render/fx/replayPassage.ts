@@ -12,6 +12,7 @@ export function createPassage() {
   const turn = { value: 1 };
   const material = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     transparent: true,
     depthWrite: false,
     uniforms: { phase, red, turn },

@@ -106,6 +106,7 @@ import {
   frostedGlassTexture,
   glowTexture,
   METER_TEXTURE_HEIGHT,
+  OPEN_COLUMN,
   METER_TEXTURE_WIDTH,
   meterTexture,
   opticalGlassRoughnessTexture,
@@ -273,6 +274,8 @@ interface Bin {
   /** Its row's arch fronts, and its instance among them. */
   readonly fronts: THREE.InstancedMesh;
   readonly arch: number;
+  /** A chip goes on through it to the other end. */
+  readonly open: boolean;
   /** The glint's sway on the front's glass, set by the spring. */
   glintY: number;
   glintTilt: number;
@@ -345,9 +348,12 @@ const GLASS_MILK = 0.8;
 const GLASS_ROUGH = 0.13;
 const GLASS_TINT = new THREE.Color(0x9cb9cf);
 const DAYLIGHT = new THREE.Color(0xe3edf4);
+const OPEN_LIGHT = new THREE.Color(OPEN_COLUMN);
 const WHITE = new THREE.Color(0xffffff);
 /** Whisper-soft gallery glow inside each recessed smoked-glass arch chamber. */
 const BIN_MIST_REST = 0.14;
+/** An open column's two mouths are lit, so the way through is plain before anything falls in it. */
+const OPEN_MIST = 0.34;
 const CAST_SHADOW = 0.32;
 
 const BIN_LIGHT: Record<BinSpec['effect']['kind'], number> = {
@@ -1717,13 +1723,13 @@ export function createCabinetView(
         placeBin.makeScale(binWidth * 0.94, height * 0.94, 1).setPosition(x, centreY, 0.008),
       );
       mists.setColorAt(slot, _binLight.setHex(0xf3e7cf));
-      mistOpacity.setX(slot, BIN_MIST_REST);
 
       // Slim dark smoked-glass backstop floor/ceiling at the closed end of each pocket.
       const sillY = inverted ? centreY + height / 2 - sillH / 2 : centreY - height / 2 + sillH / 2;
       // An open column has none: a chip goes on through to the other end.
       const open = i === cabinet.openColumn;
       if (!open) dividerParts.push(sillGeo.clone().translate(x, sillY, 0));
+      mistOpacity.setX(slot, open ? OPEN_MIST : BIN_MIST_REST);
 
       const label = document.createElement('div');
       label.className = `bin-label bin-${bin.effect.kind}${open ? ' bin-open' : ''}`;
@@ -1742,6 +1748,7 @@ export function createCabinetView(
         slot,
         fronts,
         arch: i,
+        open,
         glintY: 0,
         glintTilt: 0,
         glintSize,
@@ -2680,7 +2687,7 @@ export function createCabinetView(
               ),
             ) | tinted;
           _binEmissive
-            .copy(pocketLight)
+            .copy(bin.open ? OPEN_LIGHT : pocketLight)
             .lerp(_binLight.setHex(bin.light), Math.min(1, bin.glow * 1.4));
           tinted = writeColour(mists.instanceColor!, bin.slot, _binEmissive) | tinted;
           tinted =
@@ -2689,7 +2696,7 @@ export function createCabinetView(
               bin.slot,
               Math.min(
                 0.62,
-                BIN_MIST_REST +
+                (bin.open ? OPEN_MIST : BIN_MIST_REST) +
                   flash * 0.44 +
                   (bin.target ? 0.14 : bin.lit ? 0.08 : 0) +
                   (bin.held ? 0.16 * breath : 0),
