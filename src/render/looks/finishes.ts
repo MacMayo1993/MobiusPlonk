@@ -114,6 +114,24 @@ function dome(enamel: THREE.MeshPhysicalMaterial, partSize: number): void {
   enamel.customProgramCacheKey = () => `domed-enamel-${swell}`;
 }
 
+/**
+ * The flutes catch the light but do not bend what is behind them. Refracted through each flute, the
+ * dark round a peg jumps sideways at every groove: a blur on a coarse screen, but on a phone's fine
+ * one a patchwork of hard-edged blocks.
+ */
+export function seeStraight(glass: THREE.MeshPhysicalMaterial): void {
+  glass.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <transmission_fragment>',
+      THREE.ShaderChunk.transmission_fragment.replace(
+        /(vec3 n = \w+\( )normal,/,
+        '$1nonPerturbedNormal,',
+      ),
+    );
+  };
+  glass.customProgramCacheKey = () => 'fluted-glass';
+}
+
 export function createFinishes(
   board: CabinetSurfaces,
   makeDisc: Pick<ReturnType<typeof createDiscFactory>, 'setDresser'>,
@@ -137,6 +155,7 @@ export function createFinishes(
 
   const { glass, brass, stone, film } = (maps ??= bakeMaps());
   wear(board.glass, glass);
+  seeStraight(board.glass);
   for (const metal of board.metals) wear(metal, brass);
   for (const each of board.stones)
     wear(each, {

@@ -1,5 +1,6 @@
 import { handleRelic } from './craft.ts';
-import { holdCard } from './cardHold.ts';
+import { countTo, rectOf, rollTo, shuffle, still } from './cardFlight.ts';
+import { frameOf, kindOf, openLot, rarityOf, type Lot } from './lotSheet.ts';
 import {
   DISCS,
   ECONOMY,
@@ -17,12 +18,11 @@ import {
   type PaidPackKind,
   type StampId,
 } from '../core/index.ts';
-import { cardDiagram, type CardDiagram } from './cardDiagram.ts';
+import type { CardDiagram } from './cardDiagram.ts';
 import { sealPack, mountCardFan } from './packGesture.ts';
 import { PACK_LABEL } from './packArt.ts';
-import { hasSavantProfile, itemArt, type WorkshopItem } from './workshopArt.ts';
+import { itemArt, type WorkshopItem } from './workshopArt.ts';
 import type { ModalHost } from './modal.ts';
-import { savantProfile } from './savantProfile.ts';
 import { button, el, money } from './dom.ts';
 import { GOLD_INKS, middle, shower } from './sparkle.ts';
 import { greetCards } from './cardEntrance.ts';
@@ -133,6 +133,8 @@ export interface WorkshopHandlers {
   onShop(index: number): void;
   /** A player inspected or closed an item (sound only). */
   onFlip(): void;
+  /** A card was picked up for a look, or reached the place it is kept. */
+  onCard(moment: 'inspect' | 'home', card: CardModel): void;
   onReroll(): void;
   onUndo(): void;
   onCardUpgrades(): void;
@@ -149,6 +151,20 @@ export interface WorkshopPanel {
   readonly placeBar: HTMLElement;
   update(model: WorkshopModel, deliveryAvailable: boolean): void;
   updatePlacing(placing: PlacingModel): void;
+}
+
+/** What a rerolled shelf is worth a look for: its rarest card, by name. */
+const PLAIN_WORDS = ['A fresh hang.', 'New plates on the wall.', 'The deck turns over.'];
+let plainWord = 0;
+function shelfWord(cards: readonly (CardModel | null)[]): string {
+  const best = (rarity: CardRarity) => cards.find((card) => card && rarityOf(card) === rarity);
+  const savant = best('legendary');
+  if (savant) return `A Savant walks in: ${savant.name}.`;
+  const epic = best('epic');
+  if (epic) return `${epic.name} is epic.`;
+  const rare = best('rare');
+  if (rare) return `${rare.name} is rare.`;
+  return PLAIN_WORDS[plainWord++ % PLAIN_WORDS.length]!;
 }
 
 const KIND_LABEL = { part: 'Peg', relic: 'Relic', disc: 'PLONK', stamp: 'Motif' } as const;
@@ -285,7 +301,34 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   const prizes = button('Overkill', 'leaf-odds leaf-prizes', handlers.onPrizes);
   titleLine.append(round, prizes, purse);
   const brief = el('p', 'leaf-brief');
+  const goals = el('span', 'brief-goals');
+  /** The house's word on what just happened. It takes the goals' place for a moment. */
+  const word = el('span', 'brief-word');
+  word.setAttribute('role', 'status');
+  brief.append(goals, word);
   head.append(imprint, rubricate(el('h1'), 'Avante Garde Carde Shöppe'), titleLine, brief);
+
+  let hush = 0;
+  function say(line: string, wait = 0): void {
+    window.clearTimeout(hush);
+    if (wait) {
+      hush = window.setTimeout(say, wait, line);
+      return;
+    }
+    word.replaceChildren(
+      ...line.split(' ').flatMap((part, i) => {
+        const piece = el('span', '', part);
+        piece.style.setProperty('--nth', String(i));
+        return i ? [' ', piece] : [piece];
+      }),
+    );
+    brief.classList.add('is-speaking');
+    hush = window.setTimeout(() => brief.classList.remove('is-speaking'), 1500 + line.length * 45);
+  }
+  function react(moment: 'inspect' | 'home', card: CardModel): void {
+    handlers.onCard(moment, card);
+    if (moment === 'home' && card.kind === 'disc') say(`${card.name} is in your rack.`);
+  }
 
   /** A shelf heading: a red numeral, the title in spaced capitals, a rule out to the note. */
   function shelf(numeral: string, title: string) {
@@ -342,70 +385,48 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
   packs.note.before(delivery);
   packs.note.after(oddsButton);
 
-  function offer(card: CardModel | null, take: () => void, keepLabel?: string): HTMLElement {
-    if (!card) {
+  /** The card's place once it is taken: its gallery frame, the placing bar, or the next level. */
+  const homeOf = (card: CardModel): HTMLElement | null =>
+    card.kind === 'relic'
+      ? document.querySelector<HTMLElement>(`.vitrine-frame[data-relic="${card.id}"]`)
+      : card.kind === 'disc'
+        ? nextRound
+        : swatch;
+  let revision = 0;
+  const inspect = (lots: readonly Lot[], lot: Lot): void =>
+    openLot(
+      {
+        modals,
+        handlers: { ...handlers, onCard: react },
+        face: plateFace,
+        cash: () => model.cash,
+        revision: () => revision,
+        home: homeOf,
+      },
+      lots,
+      lots.indexOf(lot),
+    );
+
+  function offer(lot: Lot | null, lots: () => readonly Lot[]): HTMLElement {
+    if (!lot) {
       const sold = el('span', 'leaf-offer is-sold');
       sold.append(el('span', 'leaf-stamp', 'Sold'));
       return sold;
     }
-    const { id, editionName, name, price, available } = card;
-    const rarity = itemRarity(card.kind, id);
-    const kind = card.tier === 'savant' ? 'Savant' : KIND_LABEL[card.kind];
-    const frame = `gallery-plate leaf-frame kind-${card.kind} rarity-${rarity}`;
+    const { card, keepLabel } = lot;
+    const { editionName, name, price, available } = card;
+    const rarity = rarityOf(card);
     const cost = keepLabel ? 'Keep' : price ? money(price) : 'Free';
-    const tile = button('', 'leaf-offer ' + frame, () => {
+    const tile = button('', 'leaf-offer ' + frameOf(card), () => {
       handlers.onFlip();
-      const body = el('div', 'modal-body leaf-detail');
-      const preview = el('span', frame + ' leaf-preview');
-      preview.setAttribute('aria-hidden', 'true');
-      preview.append(plateFace(card));
-      holdCard(preview);
-      if (hasSavantProfile(id)) body.append(savantProfile(id, preview));
-      else body.append(preview, el('p', '', card.summary));
-      if (card.diagram) body.append(cardDiagram(id as RelicId, card.diagram));
-      if (card.guide) body.append(el('p', 'card-insight', card.guide));
-      body.prepend(
-        el('small', '', [RARITY_LABEL[rarity], kind, editionName].filter(Boolean).join(' · ')),
-      );
-      const buy = button(
-        available
-          ? (keepLabel ?? (price ? 'Acquire ' + cost : 'Claim'))
-          : (card.note ?? 'Unavailable'),
-        'btn btn-primary',
-        () => {
-          modal.close();
-          take();
-        },
-      );
-      buy.disabled = !available;
-      if (card.kind === 'relic' && card.canPreview) {
-        const actions = el('div', 'trial-choice');
-        actions.append(
-          button('Preview', 'btn', () => handlers.onPreview(id as RelicId, price)),
-          buy,
-        );
-        body.append(actions);
-      } else if (card.kind === 'part') {
-        const actions = el('div', 'trial-choice');
-        actions.append(
-          button('Compare', 'btn', () =>
-            handlers.onCompare(card, (id) => {
-              if (!card.available) return;
-              modal.close();
-              take();
-              handlers.onTrialSocket(id);
-            }),
-          ),
-          buy,
-        );
-        body.append(actions);
-      } else body.append(buy);
-      const modal = modals.open({ title: name, body, className: 'modal-small leaf-dialog' });
+      inspect(lots(), lot);
     });
     tile.classList.toggle('is-unavailable', !available);
     tile.setAttribute(
       'aria-label',
-      [name, editionName, RARITY_LABEL[rarity], kind, cost, card.note].filter(Boolean).join(', '),
+      [name, editionName, RARITY_LABEL[rarity], kindOf(card), cost, card.note]
+        .filter(Boolean)
+        .join(', '),
     );
     const gem = el('i', `leaf-gem gem-${rarity}`);
     gem.setAttribute('aria-hidden', 'true');
@@ -417,6 +438,25 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     if (editionName) tile.title = editionName;
     return tile;
   }
+
+  /** The cards of a row as lots, in the row's own order. Sold places stay null. */
+  function lotsIn(
+    row: HTMLElement,
+    cards: readonly (CardModel | null)[],
+    take: (index: number) => void,
+    keepLabel?: string,
+  ): readonly (Lot | null)[] {
+    return cards.map(
+      (card, i) =>
+        card && {
+          card,
+          ...(keepLabel && { keepLabel }),
+          take: () => take(i),
+          tile: () => (row.children[i] as HTMLElement | undefined) ?? null,
+        },
+    );
+  }
+  const present = (lots: readonly (Lot | null)[]): Lot[] => lots.filter((lot) => lot !== null);
 
   function packTile(pack: PackModel): HTMLElement {
     const tile = button('', `leaf-pack pack-${pack.kind}`, () => {
@@ -509,13 +549,15 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
           : 'Choose a free peg to place.';
     skip.textContent = paid ? 'Skip pack' : 'Close';
     const cards = paid ? paid.cards : model.draft;
+    const lots = lotsIn(
+      revealCards,
+      cards,
+      (i) => (paid ? handlers.onPickPack(paid.kind, i) : handlers.onDraft(i)),
+      paid ? 'Keep' : 'Keep and place',
+    );
     revealCards.replaceChildren(
-      ...cards.map((card, i) => {
-        const tile = offer(
-          card,
-          () => (paid ? handlers.onPickPack(paid.kind, i) : handlers.onDraft(i)),
-          paid ? 'Keep' : 'Keep and place',
-        );
+      ...lots.map((lot, i) => {
+        const tile = offer(lot, () => present(lots));
         tile.style.setProperty('--fan', String(i - (cards.length - 1) / 2));
         return tile;
       }),
@@ -582,12 +624,23 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
     const offset = salePage * ECONOMY.shopSlots;
     const cards = model.shop.slice(offset, offset + ECONOMY.shopSlots);
     const keys = cards.map((c) => (c ? `${offset}:${c.id}:${c.edition ?? ''}` : `${offset}:sold`));
+    const lots = lotsIn(shop.row, cards, (i) => handlers.onShop(offset + i));
+    // A card that gave its place to another was rerolled, and then every new card comes off the
+    // shuffled deck, the ones filling sold places too.
+    const here = (key: string | undefined) => !visit && !!key?.startsWith(`${offset}:`);
+    const isCard = (key: string | undefined) => !!key && !key.endsWith(':sold');
+    const old = [...shop.row.children].slice(0, shelfKeys.length) as HTMLElement[];
+    const changes = keys.map((key, i) => key !== shelfKeys[i] && isCard(key));
+    const swapped = keys.map((_, i) => changes[i]! && here(shelfKeys[i]) && isCard(shelfKeys[i]));
+    const rerolled = swapped.includes(true) && !still() && !!rectOf(shop.row);
     shop.row.replaceChildren(
       ...cards.map((c, i) => {
-        const tile = offer(c, () => handlers.onShop(offset + i));
+        const tile = offer(lots[i]!, () => present(lots));
         const before = shelfKeys[i];
         const changed = visit || before !== keys[i];
-        if (changed && c) settle(tile, 'is-dealt', i + (visit ? model.packs.length : 0));
+        if (changed && c) {
+          if (!rerolled) settle(tile, 'is-dealt', i + (visit ? model.packs.length : 0));
+        }
         // Stamp only a card that just left this slot, not a sold slot turned up by a page flip.
         else if (changed && !visit && before?.startsWith(`${offset}:`))
           settle(tile, 'is-just-sold');
@@ -595,6 +648,17 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       }),
     );
     shelfKeys = keys;
+    let faceUp = 0;
+    if (rerolled) {
+      const tiles = [...shop.row.children] as HTMLElement[];
+      faceUp = shuffle(
+        shop.row,
+        tiles.flatMap((slot, i) => (swapped[i] ? [{ node: old[i]!, slot }] : [])),
+        tiles.flatMap((node, i) => (changes[i] ? [{ node, rarity: rarityOf(cards[i]!) }] : [])),
+      );
+    }
+    if (swapped.includes(true))
+      say(shelfWord(cards.filter((card, i) => card && changes[i])), faceUp);
     more.hidden = pages <= 1;
     more.textContent = `Shelf ${salePage + 1}/${pages} ›`;
     renderReveal();
@@ -610,7 +674,18 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
 
   const actions = el('nav', 'leaf-actions');
   actions.setAttribute('aria-label', 'Shoppe actions');
-  const reroll = button('', 'leaf-button', handlers.onReroll);
+  const reroll = button('', 'leaf-button leaf-reroll', () => {
+    handlers.onReroll();
+    if (!still())
+      rerollMark.animate([{ rotate: '0deg' }, { rotate: '-360deg' }], {
+        duration: 620,
+        easing: 'cubic-bezier(.3,.7,.2,1)',
+      });
+  });
+  const rerollMark = el('i', 'reroll-mark');
+  rerollMark.setAttribute('aria-hidden', 'true');
+  const rerollCost = el('b', 'reroll-cost');
+  reroll.append(rerollMark, el('span', '', 'Reroll'), ' ', rerollCost);
   const undo = button('Undo', 'leaf-button', handlers.onUndo);
   const see = button('See board', 'leaf-button', handlers.onSetup);
   const nextRound = button('', 'leaf-button leaf-enter', handlers.onStart);
@@ -647,6 +722,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
 
   let socketKey = '';
   const updatePlacing = (placing: PlacingModel): void => {
+    revision++;
     swatch.replaceChildren(itemArt(placing.id));
     swatch.style.background = placing.colour;
     placeName.textContent = placing.name;
@@ -728,10 +804,12 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
       prizes.textContent = (next.endlessRewards ? 'Rewards · ' : 'Overkill · ') + next.prizes;
       delivery.hidden = !deliveryAvailable;
       if (model?.heading !== next.heading) salePage = 0;
+      if (model?.heading !== next.heading) brief.classList.remove('is-speaking');
       model = next;
+      revision++;
       round.textContent = next.heading;
-      brief.textContent = next.brief;
-      cash.textContent = money(next.cash);
+      goals.textContent = next.brief;
+      countTo(cash, next.cash, money);
       cash.setAttribute('aria-label', 'Cash ' + money(next.cash));
       packs.note.textContent = next.draftTaken ? 'Free pack claimed' : 'Keep 1 of 3';
       shop.note.textContent = [
@@ -743,7 +821,7 @@ export function mountWorkshop(modals: ModalHost, handlers: WorkshopHandlers): Wo
         .join(' · ');
       renderOffers();
       undo.disabled = !next.canUndo;
-      reroll.textContent = `Reroll ${money(next.rerollCost)}`;
+      rollTo(rerollCost, money(next.rerollCost));
       reroll.disabled = !next.canReroll;
       nextRound.textContent = next.startLabel;
       if (next.placing) updatePlacing(next.placing);

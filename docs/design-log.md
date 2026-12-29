@@ -1,5 +1,36 @@
 # Design log
 
+## 2026-12-29 · A livelier shop, a cleaner board, and pegs before the drop
+
+Three notes from play on a phone.
+
+**The compass needles are gone.** They read as lines pointing at the edges, not as a field turning round the PLÖNK.
+Removing them saves a draw call. The reeded glass, pearl, grade and catcher beam stay.
+
+**The glass no longer breaks up on a fine screen.** Each flute refracted the dark round a peg sideways, which a coarse
+screen blurred and a phone showed as a patchwork of hard-edged blocks. The flutes still catch the light, but the
+picture behind them is refracted through a flat face (`seeStraight` in `looks/finishes.ts`).
+
+**No drop until the pegs are in.** Pegs arriving at the start of a level used to be seated while the meter was already
+live, so a PLÖNK could be dropped through a half-built board. The meter now starts when the last peg has settled.
+The pegs come in faster to make up for it, and a tap on the board or Space hurries them; it never spends a drop.
+
+**The shop moves like a table of cards.**
+
+- **Inspect:** the card flies from its place on the shelf into a lit alcove, larger than before, and leaves its plate
+  mark behind. Arrows turn through the rest of the shelf without closing. Its name is no longer printed twice.
+- **Reroll:** the old cards turn face down and gather, the deck is riffled, and the new ones are dealt face up. Rarer
+  cards arrive with light. It takes under a second and blocks nothing: a second reroll ends the first at once.
+- **Take:** the card flies to where it lives: a relic to its gallery frame as the camera moves in, a peg or motif to
+  the placing bar, a PLONK to the next level. A pack's other cards fall away. A refused purchase moves nothing.
+- **Text:** figures wear the colour they are paid in (mult purple, PLONKS blue, cash green, landing bonuses amber),
+  what sets a rule off is bold, and each rule has its own line. Speeds and counts stay plain, so colour always means
+  pay. The words did not change.
+- **The house speaks:** the goals line gives way for a moment after a reroll to name the best new card, once it is
+  face up.
+
+Presentation only: outcomes, offers and prices are as they were, so no rules version change.
+
 ## 2026-12-29 · Thirty cards are earned
 
 A ladder win used to give nothing but the next step, and 97 cards listed a requirement that nothing checked. Thirty

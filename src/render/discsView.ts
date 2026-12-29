@@ -388,8 +388,6 @@ export interface DiscsView {
   /** World position of a live disc, if it is on the board. */
   flyingPosition(id: number): THREE.Vector3 | null;
   positionOf(id: number): THREE.Vector3 | null;
-  /** Visit every chip in the air. */
-  eachFlying(visit: (at: THREE.Vector3, face: Face) => void): void;
   /** The one chip still in the air, or null while there are none or several. The object is reused. */
   soleFlying(): FlyingChip | null;
   /** Unhide everything and clear trails. */
@@ -1021,10 +1019,6 @@ export function createDiscsView(
     positionOf(id) {
       const entry = pool.get(id);
       return entry?.live ? entry.object.position : null;
-    },
-    eachFlying(visit) {
-      for (const entry of pool.values())
-        if (entry.live && !entry.resting && !entry.hidden) visit(entry.object.position, entry.face);
     },
     soleFlying() {
       let count = 0;

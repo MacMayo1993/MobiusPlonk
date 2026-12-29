@@ -17,6 +17,7 @@ import {
 } from '../core/index.ts';
 import { greetCard } from './cardEntrance.ts';
 import { holdCard, liftCard } from './cardHold.ts';
+import { setCardText } from './cardText.ts';
 import { button, el } from './dom.ts';
 import { GOLD_INKS, middle, shower } from './sparkle.ts';
 import type { ModalHost } from './modal.ts';
@@ -148,7 +149,10 @@ export function cardAlbumBody(
         );
         parts.push(
           card,
-          el('p', 'item-description', owned ? ruleOf(entry) : 'Two pegs that work as one.'),
+          setCardText(
+            el('p', 'item-description'),
+            owned ? ruleOf(entry) : 'Two pegs that work as one.',
+          ),
           el(
             'p',
             'held-how',
@@ -157,7 +161,7 @@ export function cardAlbumBody(
         );
       } else if (owned && hasSavantProfile(entry.id)) {
         parts.push(card, savantProfile(entry.id, el('span')));
-      } else parts.push(card, el('p', 'item-description', ruleOf(entry)));
+      } else parts.push(card, setCardText(el('p', 'item-description'), ruleOf(entry)));
       const earn = toEarn(entry);
       if (earn) parts.push(el('p', 'held-how', `Locked. ${earn}`));
       else if (!owned && entry.kind !== 'combo')

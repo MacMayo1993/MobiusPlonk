@@ -1,14 +1,12 @@
-import * as THREE from 'three';
 import type { LedgerEvent } from '../../core/index.ts';
 import type { Quality } from '../adaptiveQuality.ts';
 import { backdropFor } from '../backdrops.ts';
 import type { CabinetView } from '../cabinetView.ts';
-import type { DiscsView, createDiscFactory } from '../discsView.ts';
+import type { createDiscFactory } from '../discsView.ts';
 import { FACE_GLOW } from '../palette.ts';
 import type { Prefs } from '../prefs.ts';
 import type { Stage } from '../stage.ts';
 import { createBeam } from './beam.ts';
-import { createCompass } from './compass.ts';
 import { createFinishes } from './finishes.ts';
 import { createGradePass } from './gradePass.ts';
 import { dropTension, type Rgb } from './grades.ts';
@@ -16,15 +14,9 @@ import { dropTension, type Rgb } from './grades.ts';
 export interface LooksOptions {
   readonly stage: Stage;
   readonly view: CabinetView;
-  readonly discs: DiscsView;
   readonly makeDisc: Pick<ReturnType<typeof createDiscFactory>, 'setDresser'>;
   readonly prefs: Prefs;
-  /** The peg field, in world units, between the two launch lips. */
-  readonly field: { readonly top: number; readonly bottom: number };
-  readonly pegs: readonly THREE.Vector3[];
-  readonly pegRadius: number;
   readonly binWidth: number;
-  readonly straightRails: boolean;
 }
 
 const CASH_LIGHT = 0xffc44d;
@@ -37,36 +29,19 @@ const display = (hex: number): Rgb => [
 ];
 
 /**
- * The board's look: its glass and coats, the compass field, the beam on a landing and the grade
- * over the finished picture. It only listens to the ledger.
+ * The board's look: its glass and coats, the beam on a landing and the grade over the finished
+ * picture. It only listens to the ledger.
  */
 export function createLooks(options: LooksOptions) {
-  const { stage, view, discs, prefs } = options;
-  const { width, height } = view.surfaces.size;
+  const { stage, view, prefs } = options;
   const dayLight = stage.scene.environmentIntensity;
   const finishes = createFinishes(view.surfaces, options.makeDisc, stage.scene.environment);
   const grade = createGradePass(stage.output);
-  const compass = createCompass(
-    {
-      width,
-      ...options.field,
-      pegs: options.pegs,
-      clear: options.pegRadius * 1.7,
-      straight: options.straightRails,
-    },
-    prefs,
-  );
-  const beam = createBeam({ height, binWidth: options.binWidth }, prefs);
-  stage.scene.add(compass.root, beam.root, finishes.warm);
+  const beam = createBeam({ height: view.surfaces.size.height, binWidth: options.binWidth }, prefs);
+  stage.scene.add(beam.root, finishes.warm);
 
   let triumph = 0;
-  const pull = (at: THREE.Vector3): void => compass.magnet(at.x, at.y);
   stage.onFrame((dt) => {
-    if (compass.root.visible) {
-      compass.begin();
-      discs.eachFlying(pull);
-      compass.update(dt);
-    }
     finishes.light(stage.scene.environmentIntensity / dayLight);
     beam.update(dt);
     if (triumph > 0) {
@@ -86,11 +61,8 @@ export function createLooks(options: LooksOptions) {
 
   return {
     setScene,
-    /** The slowest phones go without the needles and the cover's film. */
-    setQuality(quality: Quality): void {
-      compass.root.visible = quality !== 'light';
-      finishes.setQuality(quality);
-    },
+    /** The slowest phones go without the cover's film. */
+    setQuality: (quality: Quality): void => finishes.setQuality(quality),
     /** Where the round stands: the picture tightens on its last drops. All zero away from one. */
     setRound(left: number, total: number, score: number, goal: number): void {
       grade.setTension(dropTension(left, total, score, goal));

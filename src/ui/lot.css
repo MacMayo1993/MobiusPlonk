@@ -1,0 +1,489 @@
+/* A card taken down for a closer look (ui/lotSheet.ts), the cards in the air between the shelf, the
+   hand and where they are kept (ui/cardFlight.ts), and the inks on every card's rules
+   (ui/cardText.ts). Movement is opacity and transform only. Reduced motion keeps the light and the
+   inks and drops the movement. */
+
+/* ---- The inks. On paper first, then on the dark placard. ---- */
+.effect {
+  --fx-mult: #6b36a8;
+  --fx-points: #1d5a8a;
+  --fx-cash: #2f6a2a;
+  --fx-landing: #8a5200;
+  --fx-blue: #1d5a8a;
+  --fx-red: #a8301c;
+  --fx-when: #33271c;
+}
+.peg-showcase .effect {
+  --fx-mult: #d9bcff;
+  --fx-points: #9fd2ff;
+  --fx-cash: #a6e59a;
+  --fx-landing: #ffcf73;
+  --fx-blue: #9fd2ff;
+  --fx-red: #ffab99;
+  --fx-when: #fff3d2;
+}
+.effect-line {
+  display: block;
+}
+.effect-line + .effect-line {
+  margin-top: 0.3em;
+}
+.effect-when {
+  color: var(--fx-when);
+  font-weight: 650;
+}
+.effect-arrow {
+  opacity: 0.55;
+}
+.effect-value {
+  display: inline-block;
+  font-weight: 750;
+  font-size: 1.14em;
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+.effect-face {
+  font-weight: 700;
+}
+.effect .is-mult {
+  color: var(--fx-mult);
+}
+.effect .is-points {
+  color: var(--fx-points);
+}
+.effect .is-cash {
+  color: var(--fx-cash);
+}
+.effect .is-landing {
+  color: var(--fx-landing);
+}
+.effect .is-blue {
+  color: var(--fx-blue);
+}
+.effect .is-red {
+  color: var(--fx-red);
+}
+
+/* ---- The sheet: a lit alcove over a printed label. ---- */
+.lot {
+  --glow: #e8d4a8;
+}
+.lot[data-rarity='uncommon'] {
+  --glow: #74d394;
+}
+.lot[data-rarity='rare'] {
+  --glow: #6db4ee;
+}
+.lot[data-rarity='epic'] {
+  --glow: #b98af0;
+}
+.lot[data-rarity='legendary'] {
+  --glow: #ffcf5c;
+}
+.lot-dialog > .modal {
+  overflow: hidden;
+  outline: 0;
+}
+.lot-dialog .book-headpiece {
+  display: none;
+}
+/* The card carries its name in its own band. The heading still names the dialog. */
+.modal-scrim.lot-dialog > .modal .modal-head {
+  position: absolute;
+  z-index: 4;
+  top: 6px;
+  right: 6px;
+  display: block;
+  padding: 0;
+  border: 0;
+}
+.modal-scrim.lot-dialog > .modal .modal-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.modal-scrim.lot-dialog > .modal .modal-close {
+  width: 44px;
+  height: 44px;
+  color: #f4e7c8;
+  border-color: rgb(244 231 200 / 0.35);
+  border-radius: 50%;
+  background: rgb(8 14 24 / 0.5);
+}
+.modal-body.lot {
+  /* The sheet scrolls before it squeezes the card. */
+  grid-template-rows: max-content max-content;
+  gap: 0;
+  padding: 0;
+}
+.lot-dialog > .modal {
+  grid-template-rows: minmax(0, 1fr);
+}
+.lot-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 26px 48px 52px;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      70% 58% at 50% 46%,
+      color-mix(in srgb, var(--glow) 34%, transparent),
+      transparent 74%
+    ),
+    linear-gradient(180deg, #101c2c, #1b2c42 62%, #0c1522 62.4%, #17263a);
+  box-shadow: inset 0 -1px 0 rgb(201 164 94 / 0.8);
+}
+.lot-cone {
+  position: absolute;
+  inset: 0 50% 0 auto;
+  width: 130%;
+  translate: 50% 0;
+  pointer-events: none;
+  opacity: 0.5;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--glow) 60%, #fff), transparent 86%);
+  clip-path: polygon(44% 0, 56% 0, 88% 100%, 12% 100%);
+  -webkit-mask: linear-gradient(90deg, transparent 12%, #000 42% 58%, transparent 88%);
+  mask: linear-gradient(90deg, transparent 12%, #000 42% 58%, transparent 88%);
+}
+/* The rarest two stand in slow rays. */
+.lot:is([data-rarity='epic'], [data-rarity='legendary']) .lot-stage::before {
+  content: '';
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: 170%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  pointer-events: none;
+  opacity: 0.3;
+  background: repeating-conic-gradient(var(--glow) 0 5deg, transparent 5deg 18deg);
+  -webkit-mask: radial-gradient(closest-side, #000 18%, transparent 78%);
+  mask: radial-gradient(closest-side, #000 18%, transparent 78%);
+}
+.lot-plinth {
+  position: relative;
+  z-index: 1;
+}
+.lot-plinth::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto 4% -13px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.6), transparent);
+}
+.lot .leaf-preview {
+  width: min(212px, 52vw, 29dvh);
+}
+.lot .leaf-preview.is-out {
+  opacity: 0;
+}
+/* The offer comes and goes with the phone's first tilt, so it takes no room of its own. */
+.modal-scrim.lot-dialog > .modal .card-tilt {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  width: max-content;
+  margin: 0;
+  translate: -50% 0;
+  color: #f4e7c8;
+}
+.lot-stage > .lot-turn {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  translate: 0 -50%;
+  width: 44px;
+  height: 72px;
+  color: #f4e7c8;
+  background: transparent;
+  border: 0;
+  font: 400 2.4rem/1 var(--display);
+  cursor: pointer;
+}
+.lot-turn.is-prev {
+  left: 2px;
+}
+.lot-turn.is-next {
+  right: 2px;
+}
+.lot-turn:active {
+  color: var(--glow);
+}
+.lot-turn:focus-visible {
+  outline: 2px solid var(--glow);
+  outline-offset: -4px;
+  border-radius: 6px;
+}
+/* One height for every card on the shelf, so the arrows and buttons stay under the thumb. */
+.lot-label {
+  display: flex;
+  flex-direction: column;
+  min-height: 236px;
+  gap: 9px;
+  padding: 13px 18px max(16px, env(safe-area-inset-bottom));
+}
+.lot-kind {
+  color: #6b5643;
+  font: 600 0.86rem/1.2 var(--display);
+  letter-spacing: 0.06em;
+}
+.lot-kind b {
+  color: var(--gem-ink, #48392c);
+  font-weight: 750;
+}
+.lot[data-rarity='uncommon'] {
+  --gem-ink: #2c6e42;
+}
+.lot[data-rarity='rare'] {
+  --gem-ink: #24578a;
+}
+.lot[data-rarity='epic'] {
+  --gem-ink: #6b36a8;
+}
+.lot[data-rarity='legendary'] {
+  --gem-ink: #8a5a00;
+}
+.modal-scrim > .modal .lot-label .item-description {
+  max-width: 32ch;
+  margin: 0 auto;
+  color: #33271c;
+  font: 500 1.2rem/1.28 var(--display);
+  text-wrap: balance;
+}
+.modal-scrim > .modal .lot-label .card-insight {
+  margin: 0;
+  text-align: left;
+  font-size: 0.95rem;
+}
+.lot-label .trial-choice {
+  margin-top: auto;
+}
+.modal-scrim.leaf-dialog > .modal .lot-label button.btn {
+  min-height: 48px;
+}
+.lot-label .trial-choice.is-single {
+  grid-template-columns: 1fr;
+}
+.modal-scrim.leaf-dialog > .modal button.lot-take {
+  flex-direction: column;
+  gap: 0;
+}
+.lot-take small {
+  display: block;
+  margin-top: 2px;
+  font: 500 0.78rem/1 var(--display);
+  opacity: 0.82;
+}
+/* A long rule on a short phone: a smaller card and closer lines keep the buttons in view. */
+@media (max-height: 720px) {
+  .lot.is-long .leaf-preview {
+    width: min(150px, 23dvh);
+  }
+  .lot.is-long .lot-stage {
+    padding-block: 18px 46px;
+  }
+  .lot.is-long .lot-label {
+    gap: 7px;
+    padding-top: 10px;
+  }
+  .modal-scrim > .modal .lot.is-long .item-description {
+    max-width: 38ch;
+    font-size: 1.04rem;
+    line-height: 1.2;
+  }
+}
+/* Turned sideways, the card stands beside its label. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .lot-dialog.modal-small > .modal {
+    width: min(100%, 640px);
+  }
+  .modal-body.lot {
+    grid-template: minmax(0, 1fr) / minmax(0, 0.8fr) minmax(0, 1.2fr);
+  }
+  :is(.lot, .lot.is-long) .leaf-preview {
+    width: min(190px, 24vw, 46dvh);
+  }
+  .lot-label {
+    min-height: 0;
+    padding-top: 14px;
+    overflow-y: auto;
+  }
+  .lot-label > :not(.trial-choice) {
+    margin-right: 40px;
+  }
+  .modal-scrim > .modal .lot-label .item-description {
+    margin-left: 0;
+    font-size: 1.04rem;
+  }
+  .modal-scrim.lot-dialog > .modal .modal-close {
+    color: #48392c;
+    background: rgb(255 250 236 / 0.6);
+    border-color: #897155;
+  }
+}
+
+/* ---- Cards in the air. ---- */
+.card-air {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.card-copy {
+  position: absolute;
+  will-change: transform;
+}
+.card-copy > * {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  filter: drop-shadow(0 12px 10px rgb(12 8 3 / 0.4));
+}
+/* While a card is in the hand, its place on the shelf shows the plate mark it left. */
+.leaf-offer.is-out {
+  background: rgb(255 250 236 / 0.24) !important;
+  box-shadow:
+    inset 1px 1.5px 2px rgb(70 48 22 / 0.3),
+    inset -1px -1px 0 rgb(255 251 238 / 0.6) !important;
+}
+.leaf-offer.is-out > * {
+  opacity: 0;
+}
+:is(.vitrine-frame, .swatch).is-awaiting {
+  opacity: 0;
+}
+
+/* The shuffle: the backs match the pack's. */
+.leaf-offers {
+  position: relative;
+}
+.leaf-offer.is-gathered {
+  position: absolute;
+  margin: 0;
+}
+.card-reverse {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  border: 3px double #e8d4a8;
+  border-radius: 4px;
+  background:
+    repeating-radial-gradient(
+      ellipse at center,
+      transparent 0 7%,
+      #eec67e48 7.8% 8%,
+      transparent 8.6% 11%
+    ),
+    repeating-conic-gradient(from 0.25turn, #3a5265 0deg 5deg, #213c50 6deg 10deg);
+  box-shadow:
+    inset 0 0 0 3px #152433,
+    inset 0 0 0 4px #efd58e99;
+}
+
+/* ---- The house's word, in the goals' place. ---- */
+.leaf-brief {
+  position: relative;
+  display: grid;
+}
+.leaf-brief > span {
+  grid-area: 1/1;
+  transition:
+    opacity 0.2s ease,
+    transform 0.24s ease;
+}
+.brief-word {
+  color: var(--shoppe-red);
+  font-weight: 650;
+  opacity: 0;
+  transform: translateY(45%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.leaf-brief.is-speaking > .brief-goals {
+  opacity: 0;
+  transform: translateY(-45%);
+}
+.leaf-brief.is-speaking > .brief-word {
+  opacity: 1;
+  transform: none;
+}
+.reroll-mark {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.34em;
+  vertical-align: -0.12em;
+  background: currentColor;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M13.2 8a5.2 5.2 0 1 1-1.6-3.8' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M13.8 1.4v4.4H9.4z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  -webkit-mask: var(--arrow);
+  mask: var(--arrow);
+}
+.reroll-cost {
+  display: inline-block;
+  font-weight: inherit;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .effect.is-struck .effect-line {
+    animation: line-in 0.3s ease-out both;
+  }
+  :root:not([data-motion='reduced']) .effect.is-struck .effect-value {
+    animation: value-struck 0.36s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+    animation-delay: calc(0.12s + var(--nth, 0) * 0.08s);
+  }
+  :root:not([data-motion='reduced']) .leaf-brief.is-speaking .brief-word > span {
+    display: inline-block;
+    animation: word-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+    animation-delay: calc(var(--nth, 0) * 0.045s);
+  }
+  :root:not([data-motion='reduced']) .lot-stage::before {
+    animation: lot-rays 48s linear infinite;
+  }
+  :root:not([data-motion='reduced']) .lot-cone {
+    animation: lot-lit 0.5s ease-out both;
+  }
+}
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes value-struck {
+  from {
+    opacity: 0;
+    transform: scale(1.9) rotate(-5deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.93);
+  }
+}
+@keyframes word-in {
+  from {
+    opacity: 0;
+    transform: translateY(60%);
+  }
+}
+@keyframes lot-rays {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes lot-lit {
+  from {
+    opacity: 0;
+    transform: scaleY(0.5);
+    transform-origin: top;
+  }
+}
