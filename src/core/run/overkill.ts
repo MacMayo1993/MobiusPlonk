@@ -13,7 +13,7 @@ export type Prizes = {
 
 /** Only a completed Closing earns rewards. The same quota is used after a win enters Endless. */
 export function overkill(run: RunState) {
-  const quota = stageQuota(levelQuota(run.round), run.round, run.stage, run.extraSockets);
+  const quota = stageQuota(levelQuota(run.round), run.round, run.stage, run.extraSockets, run.rung);
   const multiple = run.stage === 1 || run.stage === 2 ? 0 : Math.floor(run.roundScore / quota);
   const seals = Number(multiple >= OVERKILL.first) + 2 * Number(multiple >= OVERKILL.second);
   return {

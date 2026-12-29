@@ -21,6 +21,7 @@ export * from './content/rarity.ts';
 export * from './content/packs.ts';
 export * from './content/unlocks.ts';
 export * from './content/boards.ts';
+export * from './content/ladder.ts';
 export * from './content/contract.ts';
 export * from './content/aim.ts';
 export * from './content/mint.ts';

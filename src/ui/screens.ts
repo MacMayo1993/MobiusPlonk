@@ -1,11 +1,7 @@
 import {
   ALL_RELIC_IDS,
   VISITORS,
-  HARD_CLOSING_COLUMNS,
   BETA_ALL_UNLOCKED,
-  BOARDS,
-  BOARD_IDS,
-  type BoardId,
   CARD_UNLOCKS,
   DISCS,
   DISC_IDS,
@@ -13,6 +9,7 @@ import {
   RARITY_LABEL,
   stageQuota,
   HAZARD_PLAN,
+  LADDER_RULES,
   HAZARDS,
   MINT,
   MAX_TILT,
@@ -30,6 +27,8 @@ import {
 } from '../core/index.ts';
 import { DROP_SPEEDS, type Settings, type SteeringMode } from '../app/settings.ts';
 import { itemArt, type WorkshopItem } from './workshopArt.ts';
+import { runPicker, type RunChoice } from './runPicker.ts';
+import type { LadderMarks } from '../app/ladder.ts';
 import { button, el, money, score } from './dom.ts';
 import { createPlonkWordmark } from './menu.ts';
 import { mobileFullscreenSetting } from './mobileFullscreen.ts';
@@ -469,7 +468,7 @@ function hazardsSection(colours: CodexColours): HTMLElement {
     el(
       'p',
       'codex-intro',
-      `Level 1 is clear. Each level adds one hazard in the order below. Endless keeps all ${HAZARD_PLAN.endless}. Check See board before buying. A part in a planned spot moves that hazard to a nearby open peg.`,
+      `Level 1 is clear. Each level adds one hazard in the order below. Endless keeps all ${HAZARD_PLAN.endless}. From difficulty step ${LADDER_RULES.hazards.from}, each arrives one level sooner. Check See board before buying. A part in a planned spot moves that hazard to a nearby open peg.`,
     ),
   );
   const list = el('div', 'codex');
@@ -781,13 +780,16 @@ export interface EndModel {
   readonly lesson?: string | null;
   readonly hint: string | null;
   readonly canEndless: boolean;
-  readonly hardClosing?: boolean;
+  /** After a win: the next step of this board's ladder, or that all of them are won. */
+  readonly ladder?: { readonly rung: number | null; readonly text: string };
 }
 
 export interface EndHandlers {
   print?: HTMLElement;
   onEndless(): void;
   onNewContract(): void;
+  /** After a win: start again one step up the ladder. */
+  onStep(rung: number): void;
   /** Start again on the same seed: the same bosses, hazards and offers. */
   onRetry(): void;
   onMenu(): void;
@@ -819,12 +821,19 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
     endless.dataset.autofocus = '';
     actions.append(endless);
   }
-  const fresh = button(
-    model.hardClosing ? 'New Hard Closing' : 'New Game',
-    model.canEndless ? 'btn pause-chip' : 'btn btn-primary',
-    () => handlers.onNewContract(),
+  const fresh = button('New Game', model.canEndless ? 'btn pause-chip' : 'btn btn-primary', () =>
+    handlers.onNewContract(),
   );
   if (!model.canEndless) fresh.dataset.autofocus = '';
+  const next = model.ladder?.rung;
+  if (model.ladder) {
+    const line = el('p', 'end-detail end-ladder');
+    if (next) line.append(el('strong', '', 'Next: '), model.ladder.text);
+    else line.textContent = model.ladder.text;
+    body.append(line);
+  }
+  if (next)
+    actions.append(button(`Play step ${next}`, 'btn pause-chip', () => handlers.onStep(next)));
   actions.append(fresh);
   if (!model.won) actions.append(button('Retry seed', 'btn', () => handlers.onRetry()));
   actions.append(button('Mint', model.won ? 'btn pause-chip' : 'btn', () => handlers.onMenu()));
@@ -841,13 +850,15 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
 
 export interface ContractChoiceHandlers {
   onContinue(): void;
-  onNewContract(hardClosing: boolean, board: BoardId): void;
+  onNewContract(choice: RunChoice): void;
 }
 
-/** `board` is the one last played. */
+/** `last` is the board and step last played; `marks` are the steps won. */
 export function contractBody(
   saved: string | null,
-  board: BoardId,
+  last: RunChoice,
+  marks: LadderMarks,
+  openAll: boolean,
   handlers: ContractChoiceHandlers,
 ): HTMLElement {
   const body = el('div', 'modal-body contract-body');
@@ -894,31 +905,9 @@ export function contractBody(
     wirePortal(resume);
     actions.append(resume);
   }
-  const note = el('p', 'contract-board-note', BOARDS[board].summary);
-  note.setAttribute('aria-live', 'polite');
-  const boards = segmented(
-    'Board',
-    BOARD_IDS.map((value) => ({ value, label: BOARDS[value].name })),
-    board,
-    (value) => {
-      board = value;
-      note.textContent = BOARDS[value].summary;
-    },
-  );
-  boards.classList.add('contract-board');
-  const fresh = button('Standard', 'btn contract-btn-standard btn-wide', () =>
-    handlers.onNewContract(false, board),
-  );
-  if (!saved) {
-    fresh.dataset.autofocus = '';
-  }
-  const hard = button('Hard Closing', 'btn contract-btn-hard btn-wide', () =>
-    handlers.onNewContract(true, board),
-  );
-  hard.append(
-    el('small', 'contract-progress', `Final round · Quota + ${HARD_CLOSING_COLUMNS} lit columns`),
-  );
-  actions.append(boards, note, fresh, hard);
+  const picker = runPicker(last, marks, openAll, (choice) => handlers.onNewContract(choice));
+  if (!saved) picker.play.dataset.autofocus = '';
+  actions.append(...picker.nodes);
 
   body.append(stage, actions);
   return body;

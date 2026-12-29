@@ -7898,19 +7898,37 @@ body[data-phase='mint'] .bin-label {
   gap: 10px;
 }
 
-.contract-board {
+.run-choice {
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
 }
 
-.contract-board .segment {
-  min-height: 44px;
+.run-choice .segment {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 4px;
+  line-height: 1.15;
 }
 
-.contract-board-note {
+.run-choice .segment small {
+  min-height: 1.15em;
+  font-size: 0.7rem;
+  opacity: 0.85;
+}
+
+.run-steps .segment[data-state='locked']:not([aria-checked='true']) {
+  opacity: 0.55;
+}
+
+/* Two or three lines, so choosing another board or step does not move Play. */
+.run-note {
   min-height: 4.2em;
-  margin: 0;
+  margin: -4px 0 0;
+  font-size: 0.85rem;
   line-height: 1.4;
   text-align: center;
 }

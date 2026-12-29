@@ -79,12 +79,14 @@ export function startWithInvention(
   mint: MintState,
   pick?: InventionPick,
   cabinetId = mint.cabinetId,
+  rung = 1,
 ): RunState {
   const cabinet = cabinetById(cabinetId)!;
-  const starter = startContract(seed, cabinet);
+  const starter = startContract(seed, cabinet, undefined, rung);
   if (!pick) return { ...starter, mintOpening: false };
   const added = transferred(mint, starter, pick);
-  return { ...startContract(seed, cabinet, [...starter.placements, ...added]), mintOpening: true };
+  const placements = [...starter.placements, ...added];
+  return { ...startContract(seed, cabinet, placements, rung), mintOpening: true };
 }
 
 export function canTradeDraft(run: RunState): boolean {

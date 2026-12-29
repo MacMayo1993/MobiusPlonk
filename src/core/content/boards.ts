@@ -41,8 +41,10 @@ export type BoardId = keyof typeof BOARDS;
 export const BOARD_IDS = Object.keys(BOARDS) as BoardId[];
 
 /** Older layouts of the first board read as that board. */
-export const boardOf = (cabinetId: string): BoardDef =>
-  BOARDS[cabinetId as BoardId] ?? BOARDS.starter;
+export const boardIdOf = (cabinetId: string): BoardId =>
+  BOARD_IDS.find((id) => id === cabinetId) ?? 'starter';
+
+export const boardOf = (cabinetId: string): BoardDef => BOARDS[boardIdOf(cabinetId)];
 
 export const soldOn = (cabinetId: string, id: CollectibleId): boolean =>
   !boardOf(cabinetId).unsold.includes(id);

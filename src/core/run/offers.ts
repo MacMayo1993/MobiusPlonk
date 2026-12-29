@@ -21,6 +21,7 @@ import { SHOP_STAMPS, PEG_STAMP_IDS, STAMPS, STAMP_IDS, type StampId } from '../
 import { PACKS, PACK_ODDS, SHELF_SAVANT_CHANCE, type PaidPackKind } from '../content/packs.ts';
 import { itemRarity, type CardRarity } from '../content/rarity.ts';
 import { soldOn } from '../content/boards.ts';
+import { termsOf } from '../content/ladder.ts';
 import { createRng, deriveSeed, type Rng } from '../rng.ts';
 import { buildPegs, cabinetById, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
 import { planHazards, unshieldedRift } from './hazards.ts';
@@ -42,7 +43,14 @@ function unownedRelics(owned: readonly RelicId[]): RelicId[] {
 
 type OfferBoard = Pick<
   RunState,
-  'cabinetId' | 'placements' | 'relicRanks' | 'cardStamps' | 'workshop' | 'exhibits' | 'stamps'
+  | 'cabinetId'
+  | 'placements'
+  | 'relicRanks'
+  | 'cardStamps'
+  | 'workshop'
+  | 'exhibits'
+  | 'stamps'
+  | 'rung'
 >;
 function relicPool(
   seed: number,
@@ -52,7 +60,7 @@ function relicPool(
 ): RelicId[] {
   const cab = board ? cabinetById(board.cabinetId)! : STARTER_CABINET;
   const parts = board?.placements ?? startContract(seed, cab).placements;
-  const { hazards } = planHazards(round, cab, parts);
+  const { hazards } = planHazards(round, cab, parts, termsOf(board?.rung).hazardsEarly);
   const blocked = new Set<RelicId>();
   const hold = board?.exhibits?.hold?.offer;
   if (hold?.kind === 'relic') blocked.add(isLedger(hold.relic) ? 'rowLedger' : hold.relic);
@@ -292,8 +300,13 @@ export function shopOfferPrice(offer: ShopOffer, purchases = 0): number {
 }
 
 // Only deal new counters when the next cabinet actually has a matching hazard.
-function availablePegs(round: number, cab: Cabinet, placements: readonly Placement[]) {
-  const { hazards } = planHazards(round, cab, placements);
+function availablePegs(
+  round: number,
+  cab: Cabinet,
+  placements: readonly Placement[],
+  rung?: number,
+) {
+  const { hazards } = planHazards(round, cab, placements, termsOf(rung).hazardsEarly);
   const useful = new Set(hazards.map((h) => HAZARD_COUNTER[h.hazard]));
   return PART_IDS.filter((id) => (!isGuardPeg(id) || useful.has(id)) && soldOn(cab.id, id));
 }
@@ -303,6 +316,7 @@ function shelfPegs(round: number, board?: OfferBoard) {
     round,
     board ? cabinetById(board.cabinetId)! : STARTER_CABINET,
     board?.placements ?? [],
+    board?.rung,
   );
 }
 
@@ -316,6 +330,7 @@ export function draftOffers(
   placements: readonly Placement[],
   rerolls = 0,
   cabinet = STARTER_CABINET,
+  rung = 1,
 ): PartId[] {
   // Reroll 0 keeps the original stream, so a workshop's first draft is unchanged.
   const stream = rerolls
@@ -323,7 +338,7 @@ export function draftOffers(
     : deriveSeed(seed, 'draft', nextRound);
   const pool = packOrder(
     createRng(stream),
-    availablePegs(nextRound, cabinet, placements),
+    availablePegs(nextRound, cabinet, placements, rung),
     partRarity,
     PACKS.peg.legendary,
   );

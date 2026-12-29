@@ -408,8 +408,8 @@ export function buildTutorialPages(): readonly BookPage[] {
       caption: 'House hazards live: click any hazard pill to watch how it strikes the cabinet.',
       heading: [bookInk('red', 'Hazards'), ' & Boss Levels'],
       text: 'See board reveals the next hazards. Tap one to find its counter. Install on it to move it, or beside it to protect the route. Turnabout reverses all eight hazard types.',
-      actionLabel: 'Hard Closing',
-      action: `In Hard Closing mode, meet the final quota and light ${HARD_CLOSING_COLUMNS} different columns. Top and bottom landings in the same column count once.`,
+      actionLabel: 'Difficulty steps',
+      action: `Win a step to open the next on that board. From step 2, Hard Closing, meet the final quota and light ${HARD_CLOSING_COLUMNS} different columns. Top and bottom landings in the same column count once.`,
       chips: [
         { id: 'quotientPeg', kind: 'part', note: 'Flips hazards' },
         { id: 'groundingStrap', kind: 'relic', note: 'Cleanses Rift' },

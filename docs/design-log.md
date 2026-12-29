@@ -1,5 +1,42 @@
 # Design log
 
+## 2026-12-29 · A six-step difficulty ladder on each board
+
+New Game now asks for a board and a difficulty step. Each step keeps every rule below it and adds one that can be
+said in a sentence. Winning a step opens the next on that board, so a finished board still has five more wins in it
+and the three boards are worth learning separately.
+
+1. **Standard:** the game as it was.
+2. **Hard Closing:** the last Closing also needs five different columns. This was a separate button.
+3. **Thin Purse:** clearing a level pays $2 less.
+4. **Early Trouble:** every hazard arrives one level sooner, so level 1 has one.
+5. **High Goals:** every goal is 20% higher, and Overkill's thresholds rise with it.
+6. **Last Call:** Closing gives three drops, not four.
+
+**Rules, not numbers alone.** Only step 5 is a plain score raise. The others change a choice: which columns to aim
+for, what to buy first, where to build, and what to save for Closing.
+
+**Balance.** The greedy bot played the same 240 seeds on Möbius at every step.
+
+| Step | 1     | 2     | 3     | 4     | 5    | 6    |
+| ---- | ----- | ----- | ----- | ----- | ---- | ---- |
+| Wins | 19.6% | 13.8% | 14.2% | 11.3% | 9.6% | 6.7% |
+
+Each is give or take 3 to 5 points, so the slope from first to last is real but no single step is proven harder
+than the one before. Thin Purse in particular did not show. Step 6 won 6.7% of 120 runs on both Cylinder and Klein.
+The bot does not aim for columns in the last Closing, so step 2 should cost a person less than it cost the bot.
+The numbers live in `LADDER_RULES`.
+
+**Hard Closing now has to be earned.** It used to be open from the first run, and now needs one win on that board.
+A saved Hard Closing run loads as step 2.
+
+**Earlier wins.** They count as step 1 on Möbius. Which of them were Hard Closings was never recorded, so they
+cannot be credited as step 2.
+
+**No rules version change.** Step 1 plays exactly as before. The daily board and the Mint have no steps.
+
+**Known gaps.** The steps carry on into Endless, which was not tuned for them. Harder steps pay no extra seals.
+
 ## 2026-12-29 · Three boards: Möbius, Cylinder and Klein (prototype)
 
 New Game now asks which board to play. Each one changes a single rule about how the board is joined, and keeps the

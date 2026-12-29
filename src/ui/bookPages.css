@@ -1282,7 +1282,7 @@
     #e6e8d2;
 }
 
-.modal-scrim > .modal .contract-actions button:is(.contract-btn-standard, .contract-btn-hard) {
+.modal-scrim > .modal .contract-actions button.contract-btn-standard {
   color: #fff8e8;
   background: #234f72;
   min-height: 54px;
@@ -1292,8 +1292,11 @@
   font-variant: small-caps;
   letter-spacing: 0.05em;
 }
-.modal-scrim > .modal .contract-actions button.contract-btn-hard {
-  background: #993e31;
+/* A step that is not open yet: Play says what opens it. */
+.modal-scrim > .modal .contract-actions button.contract-btn-standard:disabled {
+  color: var(--leaf-ink-2);
+  background: #cdbf9f;
+  opacity: 1;
 }
 .modal-scrim > .modal .contract-actions button:hover:not(:disabled) {
   color: #fff8e8;

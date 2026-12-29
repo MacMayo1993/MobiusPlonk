@@ -4,7 +4,7 @@ import { MILLI, roundHalfUp } from '../fixed.ts';
 import { createRng, deriveSeed } from '../rng.ts';
 import { settle, type DropTally, type Tally } from '../scoring.ts';
 import type { LedgerEvent } from '../events.ts';
-import { dropsForRound, type RunState } from './state.ts';
+import { stageDrops, type RunState } from './state.ts';
 
 export type Bid = 'pass' | 'premium';
 export interface HouseMemory {
@@ -61,9 +61,7 @@ export function encounter(run: RunState, cab: Cabinet): Encounter {
     swapped: visitor === 'illusionist' && !!cab.topBins && n % 2 === 1,
     progress: run.workshop ? 0 : (memory?.progress ?? 0),
     gain: memory?.gain ?? 0,
-    price:
-      HOUSE_RULES.bid +
-      Math.max(0, dropsForRound(run.relics, run.stage, run.relicRanks?.extraToken) - run.dropsLeft),
+    price: HOUSE_RULES.bid + Math.max(0, stageDrops(run) - run.dropsLeft),
   };
 }
 

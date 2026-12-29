@@ -14,7 +14,7 @@ import {
   meterFor,
   meterX,
   PLONK_RANK,
-  planHazards,
+  setupHazards,
   turnaboutRate,
   neighbourSockets,
   unshieldedRift,
@@ -116,8 +116,7 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
     ? 'Latest catches · ' + lastStats.landedTop + ' top, ' + lastStats.landedBottom + ' bottom.'
     : 'Aim for a gold release to send chips from both ends.';
   const incoming = run.workshop?.nextRound ?? run.round;
-  const hazards = () =>
-    run.workshop ? planHazards(incoming, cab, run.placements).hazards : run.hazards;
+  const hazards = () => setupHazards(run, cab);
   const left = index === 0,
     right = index === active.relics.length - 1;
   const payer = (i: number, detail = false) => {

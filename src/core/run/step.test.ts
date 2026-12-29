@@ -942,7 +942,7 @@ describe('rearranging the gallery', () => {
 describe('Hard Closing', () => {
   const final: RunState = {
     ...startContract(13),
-    hardClosing: true,
+    rung: 2,
     round: 10,
     roundsCleared: 9,
     stage: 3,
@@ -976,7 +976,7 @@ describe('Hard Closing', () => {
     const short = { ...final, roundScore: 0, closingColumns: [0, 1, 2, 3, 4], dropsLeft: 1 };
     expect(step(short, plain(short)).outcome).toBe('lost');
     const standard = { ...final };
-    delete standard.hardClosing;
+    delete standard.rung;
     expect(step(standard, plain(standard)).outcome).toBe('won');
     const gala = { ...final, stage: 2 as const };
     const next = step(gala, plain(gala)).state;

@@ -18,6 +18,7 @@ import { runUpgradeCost, type UpgradeTarget } from '../content/upgrades.ts';
 import { socketsFor, buildPegs, cabinetById, type Cabinet } from '../cabinet.ts';
 import { BOSS_PLAN } from '../content/bosses.ts';
 import { soldOn } from '../content/boards.ts';
+import { termsOf } from '../content/ladder.ts';
 import { ECONOMY, HARD_CLOSING_COLUMNS, ROUNDS, sealsForRound } from '../content/contract.ts';
 import { rackOf, designRanks } from './state.ts';
 import { DISCS, RACK_SIZE, type DiscId } from '../content/discs.ts';
@@ -47,7 +48,7 @@ import {
   isHardClosing,
   discsForDrop,
   stageOpener,
-  dropsForRound,
+  stageDrops,
   facingMap,
   hazardMap,
   placementMap,
@@ -173,7 +174,11 @@ function cabinetOf(state: RunState): Cabinet {
 function enterWorkshop(state: RunState): RunState {
   const nextRound = state.round + 1;
   const bounty = isBossRound(state.round) ? BOSS_PLAN.bounty : 0;
-  const pay = ECONOMY.clearCash + state.dropsLeft * ECONOMY.cashPerUnusedDrop + bounty;
+  const pay =
+    ECONOMY.clearCash -
+    termsOf(state.rung).payCut +
+    state.dropsLeft * ECONOMY.cashPerUnusedDrop +
+    bounty;
   const { prizes } = clearRewards(state);
   const stock = shopStock(state.seed, nextRound, 0, state.relics, state);
   const offers = shopOffers(state.seed, nextRound, 0, state.relics, state);
@@ -188,7 +193,7 @@ function enterWorkshop(state: RunState): RunState {
       ...((prizes.upgrade || prizes.pack || prizes.savant) && { prizes }),
       purchases: 0,
       pay,
-      draft: draftOffers(state.seed, nextRound, state.placements, 0, cabinetOf(state)),
+      draft: draftOffers(state.seed, nextRound, state.placements, 0, cabinetOf(state), state.rung),
       draftTaken: false,
       shopOffers: offers,
       shopRelics: stock.relics,
@@ -429,7 +434,7 @@ function resolveLaunch(
           stage,
           galtonCenterChips: 0,
           roundScore: 0,
-          dropsLeft: dropsForRound(state.relics, stage, state.relicRanks?.extraToken),
+          dropsLeft: stageDrops(state, stage),
         },
         ...report,
         outcome: 'stage',
@@ -1348,7 +1353,14 @@ function applyCommand(state: RunState, command: Command): StepResult {
       const offers = shopOffers(state.seed, workshop.nextRound, rerolls, state.relics, state);
       const draft = workshop.draftTaken
         ? workshop.draft
-        : draftOffers(state.seed, workshop.nextRound, state.placements, rerolls, cabinetOf(state));
+        : draftOffers(
+            state.seed,
+            workshop.nextRound,
+            state.placements,
+            rerolls,
+            cabinetOf(state),
+            state.rung,
+          );
       return {
         state: {
           ...state,
@@ -1425,9 +1437,14 @@ function applyCommand(state: RunState, command: Command): StepResult {
           roundScore: 0,
           galtonCenterChips: 0,
           stage: 1,
-          dropsLeft: dropsForRound(state.relics, 1, state.relicRanks?.extraToken),
+          dropsLeft: stageDrops(state, 1),
           dropIndex: 0,
-          hazards: planHazards(workshop.nextRound, cabinetOf(state), state.placements).hazards,
+          hazards: planHazards(
+            workshop.nextRound,
+            cabinetOf(state),
+            state.placements,
+            termsOf(state.rung).hazardsEarly,
+          ).hazards,
           workshop: null,
         },
       };

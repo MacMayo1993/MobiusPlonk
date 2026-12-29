@@ -332,6 +332,9 @@ exits (GDD §12) is a new `Cabinet` value with `seam: { kind: 'offset' }`, not n
 (`soldOn`). `openColumn` marks a column with no floor: a disc's first arrival there emits `wrap` and
 puts it back in at the other end instead of landing. `sameSockets` says whether parts and Mint
 inventions carry over between two boards.
+`content/ladder.ts` holds the six difficulty steps. `RunState.rung` is the step (absent on the first), and
+`termsOf(rung)` gives everything it changes: the closing columns, clear pay, hazard timing, goals and
+Closing drops. Read those terms, never the step number, so goals and previews agree.
 `RULES_VERSION` changes whenever a change alters outcomes for the same seed and inputs.
 
 ### 4.9 Saves (`core/save`, exists)
@@ -520,6 +523,7 @@ and only the vibration paired with it is cut to one pulse. Music is still to do.
 - `tilt.ts` manages opt-in motion permission, orientation, recentering and touch and key input.
 - `settings.ts`, `records.ts`: device settings (steering, speed, motion, flashes, popups, sound, volume)
   and lifetime bests, stored through `platform/storage.ts`.
+- `ladder.ts`: which difficulty steps are open on each board, from the marks in `records.ts`.
 - `main.ts`: wiring and screen flow: title screen → the Mint (home) → Contracts, which return
   to the Mint. In a Contract the screen shows a `shown` run that lags the committed one while a
   drop plays: the HUD catches up when the disc lands, then a stamp, then the workshop or the

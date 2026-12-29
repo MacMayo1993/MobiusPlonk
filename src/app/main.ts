@@ -112,7 +112,8 @@ import {
   placementPreview,
   roundInfo,
   STAGES,
-  dropsForRound,
+  stageDrops,
+  termsOf,
   runQuota,
   type LaunchOutcome,
   sealsForRound,
@@ -125,13 +126,11 @@ import {
   STAMPS,
   START_TALLY,
   type RoundRuleId,
-  ROUNDS,
   startContract,
   STARTER_CABINET,
-  BOARDS,
-  BOARD_IDS,
-  boardOf,
-  type BoardId,
+  boardIdOf,
+  isRung,
+  LADDER,
   cabinetById,
   twistedRails,
   TIERS,
@@ -243,6 +242,7 @@ import {
   recordsBody,
   settingsBody,
 } from '../ui/screens.ts';
+import type { RunChoice } from '../ui/runPicker.ts';
 import { mountScreenFlash } from '../ui/screenFlash.ts';
 import type { TutorialBookHandle } from '../ui/tutorial.ts';
 import '@fontsource-variable/eb-garamond/wght.css';
@@ -345,6 +345,7 @@ import {
   runUpgradeChoices,
   dailyName,
 } from './models.ts';
+import { runTag } from './ladder.ts';
 import { DROP_SPEEDS, loadSettings, saveSettings, type Settings } from './settings.ts';
 import { escherReturned, liveCards } from './liveCards.ts';
 import { offThreadSearch } from './offThreadSearch.ts';
@@ -420,10 +421,18 @@ const UPGRADE_COMMANDS = {
 const MINT_INTRO_KEY = 'mint-intro/v1';
 
 const BOARD_KEY = 'board/v1';
-const lastBoard = (): BoardId => {
-  const saved = readText(BOARD_KEY);
-  return BOARD_IDS.find((id) => id === saved) ?? 'starter';
+const RUNG_KEY = 'rung/v1';
+/** The board and ladder step last chosen. */
+const lastChoice = (): RunChoice => {
+  const rung = Number(readText(RUNG_KEY));
+  return { board: boardIdOf(readText(BOARD_KEY) ?? ''), rung: isRung(rung) ? rung : 1 };
 };
+function rememberChoice({ board, rung }: RunChoice): void {
+  writeText(BOARD_KEY, board);
+  writeText(RUNG_KEY, String(rung));
+}
+/** `?ladder` opens every step, for testing. */
+const ALL_STEPS = new URLSearchParams(window.location.search).has('ladder');
 
 function contractSeed(): number {
   const fromUrl = Number(new URLSearchParams(window.location.search).get('seed'));
@@ -1718,7 +1727,12 @@ function main(): void {
       run.phase === 'placing' && selectedSocket !== null && placingItem()?.part
         ? step(run, { type: 'place', pegId: selectedSocket }).state
         : run;
-    const plan = planHazards(run.workshop.nextRound, cabinet, board.placements);
+    const plan = planHazards(
+      run.workshop.nextRound,
+      cabinet,
+      board.placements,
+      termsOf(run.rung).hazardsEarly,
+    );
     return { ...plan, guards: forecastGuards(cabinet, board, hazardMap(plan.hazards)) };
   }
   function penaltyLabel(h: HazardPlacement): string {
@@ -1983,12 +1997,7 @@ function main(): void {
     document.body.classList.toggle('plonk-in-flight', mode === 'game' && playing === 'run');
     syncBoard();
     if (mode === 'game' && shown)
-      looks.setRound(
-        shown.dropsLeft,
-        dropsForRound(shown.relics, shown.stage, shown.relicRanks?.extraToken),
-        shown.roundScore,
-        runQuota(shown),
-      );
+      looks.setRound(shown.dropsLeft, stageDrops(shown), shown.roundScore, runQuota(shown));
     else looks.setRound(0, 0, 0, 0);
     const visit =
       mode === 'game' &&
@@ -4645,17 +4654,23 @@ function main(): void {
     const modal = modals.open({
       title: 'PLÖNK',
       className: 'modal-small modal-contract',
-      body: contractBody(saved ? contractHint(saved) : null, lastBoard(), {
-        onContinue: () => {
-          modal.close();
-          continueContract();
+      body: contractBody(
+        saved ? contractHint(saved) : null,
+        lastChoice(),
+        controller.records().ladder,
+        ALL_STEPS,
+        {
+          onContinue: () => {
+            modal.close();
+            continueContract();
+          },
+          onNewContract: (choice) => {
+            modal.close();
+            rememberChoice(choice);
+            void newContract(choice);
+          },
         },
-        onNewContract: (hardClosing, board) => {
-          modal.close();
-          writeText(BOARD_KEY, board);
-          void newContract(hardClosing, board);
-        },
-      }),
+      ),
     });
   }
 
@@ -4697,7 +4712,12 @@ function main(): void {
           return;
         }
         // Saved boards retain their exact layout, including runs from before the fixed plan.
-        const added = planHazards(opening.round, cabinet, opening.placements).addition;
+        const added = planHazards(
+          opening.round,
+          cabinet,
+          opening.placements,
+          termsOf(opening.rung).hazardsEarly,
+        ).addition;
         if (
           added &&
           opening.hazards.some((h) => h.pegId === added.pegId && h.hazard === added.hazard)
@@ -4877,7 +4897,7 @@ function main(): void {
     });
   }
 
-  async function newContract(hardClosing: boolean, board: BoardId): Promise<void> {
+  async function newContract(choice: RunChoice): Promise<void> {
     sound.unlock();
     const saved = controller.savedRun();
     if (saved) {
@@ -4890,13 +4910,12 @@ function main(): void {
       );
       if (!ok) return;
     }
-    await startNewRun(hardClosing, contractSeed(), board);
+    await startNewRun(choice);
   }
 
   async function startNewRun(
-    hardClosing: boolean,
+    { board, rung }: RunChoice = { board: 'starter', rung: 1 },
     seed = contractSeed(),
-    board = 'starter',
   ): Promise<void> {
     let run: RunState;
     try {
@@ -4904,8 +4923,8 @@ function main(): void {
       if (error) throw Error(error);
       const state = mint.state();
       // The first board is whichever layout of it the Mint still has.
-      const cabinetId = boardOf(board) === BOARDS.starter ? state.cabinetId : board;
-      const starter = startContract(seed, cabinetById(cabinetId));
+      const cabinetId = board === 'starter' ? state.cabinetId : board;
+      const starter = startContract(seed, cabinetById(cabinetId), undefined, rung);
       const pick = inventionsFor(state, cabinetId).length
         ? await chooseInvention(modals, state, starter, false)
         : null;
@@ -4914,7 +4933,7 @@ function main(): void {
         else if (shown?.phase === 'lost' || shown?.phase === 'won') openEnd();
         return;
       }
-      run = controller.start(seed, pick ?? undefined, hardClosing, cabinetId);
+      run = controller.start(seed, pick ?? undefined, cabinetId, rung);
     } catch (error) {
       enterMint();
       announcer.toast(error instanceof Error ? error.message : 'Could not start the Contract.');
@@ -5421,9 +5440,10 @@ function main(): void {
               (shown.stage && !shown.workshop ? ' · ' + STAGES[shown.stage].name : ''),
           rule: [
             ruleBadge(activeRound, shown.seed, audited, shown.dropIndex, shown)?.detail,
-            shown.hardClosing &&
-              activeRound <= ROUNDS.length &&
-              `Hard Closing · Meet the final quota and light ${HARD_CLOSING_COLUMNS} different columns from either end.`,
+            shown.rung &&
+              `${runTag(shown)} · ${LADDER.slice(1, shown.rung)
+                .map((step) => step.rule)
+                .join(' ')}`,
           ]
             .filter(Boolean)
             .join(' '),
@@ -5714,6 +5734,7 @@ function main(): void {
     const run = shown;
     if (!run) return;
     const model = endModel(run, contributions, lossNote);
+    const sameChoice = { board: boardIdOf(run.cabinetId), rung: run.rung ?? 1 };
     const token = generation;
     modals.open({
       title: model.headline,
@@ -5731,11 +5752,16 @@ function main(): void {
         },
         onNewContract: () => {
           modals.closeAll();
-          void startNewRun(!!run.hardClosing, contractSeed(), run.cabinetId);
+          void startNewRun(sameChoice);
         },
         onRetry: () => {
           modals.closeAll();
-          void startNewRun(!!run.hardClosing, run.seed, run.cabinetId);
+          void startNewRun(sameChoice, run.seed);
+        },
+        onStep: (rung) => {
+          modals.closeAll();
+          rememberChoice({ ...sameChoice, rung });
+          void startNewRun({ ...sameChoice, rung });
         },
         onMenu: () => enterMint(),
       }),
@@ -6081,7 +6107,7 @@ function main(): void {
             if (guide !== page) return;
             closeRunGuide();
             if (saved) continueContract();
-            else void startNewRun(false);
+            else void startNewRun();
           }, 900);
         },
       },
