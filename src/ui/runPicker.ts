@@ -1,5 +1,6 @@
 import { BOARD_IDS, BOARDS, LADDER, TOP_RUNG, type BoardId } from '../core/index.ts';
 import { hardestOpen, highestWon, type LadderMarks } from '../app/ladder.ts';
+import { cardName, rewardFor } from '../app/unlocks.ts';
 import { button, el } from './dom.ts';
 
 /** The board and ladder step a new run starts on. */
@@ -94,6 +95,7 @@ export function runPicker(
     }
     const { name, rule } = LADDER[rung - 1]!;
     const locked = rung > open;
+    const reward = rewardFor({ ladder: marks }, board, rung);
     boardNote.textContent = BOARDS[board].summary;
     stepNote.replaceChildren(
       el('strong', '', `${name}.`),
@@ -103,6 +105,7 @@ export function runPicker(
         : rung > 3
           ? ` Steps 2 to ${rung - 1} still apply.`
           : '',
+      reward ? ` Earns ${cardName(reward)}.` : '',
     );
     play.disabled = locked;
     where.textContent = locked

@@ -139,7 +139,7 @@ After a big drop, **Share clip** turns the top PLONK into a short portrait video
 
 Each level has three rounds with independent goals. **Preview** gives two drops, **Gala** three and **Closing** four. Clear a goal early to advance. The score resets each round while the installed board, gallery and wallet carry forward. If you run out of drops before meeting the round goal, the Contract ends.
 
-Each board has its own **difficulty ladder**. Every step keeps the rules below it and adds one more. Win a step to open the next on that board.
+Each board has its own **difficulty ladder**. Every step keeps the rules below it and adds one more. Win a step to open the next on that board and earn a card.
 
 | Step | Name          | Adds                                                |
 | :--: | ------------- | --------------------------------------------------- |
@@ -315,7 +315,7 @@ Tap an owned card to see its conditions and progress. Antipode Launcher lets you
 
 **Daily board**, on the title, is one shared board a day: three drops, one try, and a result to send. It leaves your run alone.
 
-All **156 cards** are available during the open beta. **Pause → Card Index** is an album: play a drop with a card to collect it, then press it to pick it up. Prices, rarity filters and planned unlock requirements are under **How to play → Index**. Open **Tutorial Book** to try the [Field Guide’s interactive examples](docs/screenshots/38-field-guide.png). Its five chapters cover the basics, card types, combos, Savants and the house rules. Choose a card or hazard to jump to its effect. Pause or replay the example, then choose **Scene** to return to the chapter example. **How to play** is the quick reference.
+There are **156 cards**. Runs can offer 126 of them from the start, and **30 are earned**: 12 by clearing levels 2 to 7 on any board, and one for each of the 18 difficulty steps. A new card joins your next run, never the one you are playing. **Pause → Card Index** is an album: play a drop with a card to collect it, then press it to pick it up. A locked card says what earns it. Prices, rarity filters and every requirement are under **How to play → Index**. Open **Tutorial Book** to try the [Field Guide’s interactive examples](docs/screenshots/38-field-guide.png). Its five chapters cover the basics, card types, combos, Savants and the house rules. Choose a card or hazard to jump to its effect. Pause or replay the example, then choose **Scene** to return to the chapter example. **How to play** is the quick reference.
 
 | Collection                                          | Count | How it works                                                                                                |
 | --------------------------------------------------- | ----: | ----------------------------------------------------------------------------------------------------------- |
@@ -433,7 +433,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Append `?seed=123` to seed a **new** Contract, or `?ladder` to open every difficulty step for testing. Reproduce a drop with the same rules version, board, seed and input sequence. The TypeScript simulation records a ledger and chip paths. Three.js plays them back. Practice shots, previews and rendering use separate randomness.
+Open the URL printed by Vite. Append `?seed=123` to seed a **new** Contract, or `?ladder` to open every difficulty step and card for testing. Reproduce a drop with the same rules version, board, seed and input sequence. The TypeScript simulation records a ledger and chip paths. Three.js plays them back. Practice shots, previews and rendering use separate randomness.
 
 | Command                                           | Purpose                                                   |
 | ------------------------------------------------- | --------------------------------------------------------- |

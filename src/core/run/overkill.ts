@@ -1,6 +1,6 @@
 import { OVERKILL, levelQuota, stageQuota } from '../content/contract.ts';
 import { PARTS, PART_IDS } from '../content/parts.ts';
-import { soldOn } from '../content/boards.ts';
+import { canDeal } from '../content/boards.ts';
 import { itemRarity } from '../content/rarity.ts';
 import { createRng, deriveSeed } from '../rng.ts';
 import type { RunState } from './state.ts';
@@ -32,7 +32,7 @@ export function prizePegs(run: RunState) {
       PART_IDS.filter(
         (id) =>
           PARTS[id].rarity === 'rare' &&
-          soldOn(run.cabinetId, id) &&
+          canDeal(run, id) &&
           ['rare', 'epic', 'legendary'].includes(itemRarity('part', id)),
       ),
     )

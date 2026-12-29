@@ -217,6 +217,15 @@
   overflow-wrap: anywhere;
 }
 
+/* What earns a card that runs cannot offer yet. */
+.pocket-earn {
+  max-width: 100%;
+  color: #7a4316;
+  font: 600 0.75rem/1.15 var(--display);
+  text-align: center;
+  text-wrap: balance;
+}
+
 .pocket-pair {
   position: relative;
   display: flex;

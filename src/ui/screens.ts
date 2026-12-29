@@ -1,7 +1,6 @@
 import {
   ALL_RELIC_IDS,
   VISITORS,
-  BETA_ALL_UNLOCKED,
   CARD_UNLOCKS,
   DISCS,
   DISC_IDS,
@@ -23,8 +22,10 @@ import {
   STAMPS,
   ROUNDS,
   type CardRarity,
+  type CollectibleId,
   type HazardId,
 } from '../core/index.ts';
+import { cardName } from '../app/unlocks.ts';
 import { DROP_SPEEDS, type Settings, type SteeringMode } from '../app/settings.ts';
 import { itemArt, type WorkshopItem } from './workshopArt.ts';
 import { runPicker, type RunChoice } from './runPicker.ts';
@@ -306,7 +307,11 @@ interface IndexEntry {
   readonly rarity: CardRarity;
 }
 
-function buildIndexCard(entry: IndexEntry, number: number): HTMLElement {
+function buildIndexCard(
+  entry: IndexEntry,
+  number: number,
+  locked: ReadonlySet<CollectibleId>,
+): HTMLElement {
   const unlock = CARD_UNLOCKS[entry.id];
   const card = el('article', `catalog-card kind-${entry.kind} rarity-${entry.rarity}`);
   if (entry.kind === 'part') card.dataset.part = entry.id;
@@ -331,7 +336,11 @@ function buildIndexCard(entry: IndexEntry, number: number): HTMLElement {
     footer.append(el('span', 'catalog-badge is-base', 'Base card'));
   } else {
     unlockHead.append(
-      el('span', 'catalog-badge is-req', BETA_ALL_UNLOCKED ? 'Future unlock' : 'Unlock'),
+      el(
+        'span',
+        `catalog-badge ${unlock.earn && !locked.has(entry.id) ? 'is-base' : 'is-req'}`,
+        !unlock.earn ? 'Open · Future unlock' : locked.has(entry.id) ? 'Locked' : 'Earned',
+      ),
     );
     footer.append(unlockHead, el('p', 'catalog-req-text', unlock.requirement));
   }
@@ -340,7 +349,11 @@ function buildIndexCard(entry: IndexEntry, number: number): HTMLElement {
   return card;
 }
 
-function catalogSection(entries: readonly IndexEntry[], intro?: string): HTMLElement {
+function catalogSection(
+  entries: readonly IndexEntry[],
+  locked: ReadonlySet<CollectibleId>,
+  intro?: string,
+): HTMLElement {
   const sorted = [...entries].sort((a, b) => {
     const aBase = CARD_UNLOCKS[a.id].starter ? 0 : 1;
     const bBase = CARD_UNLOCKS[b.id].starter ? 0 : 1;
@@ -353,14 +366,12 @@ function catalogSection(entries: readonly IndexEntry[], intro?: string): HTMLEle
   const wrap = el('div', 'catalog-collection');
   const baseCount = sorted.filter((e) => CARD_UNLOCKS[e.id].starter).length;
 
+  const lockedCount = sorted.filter((e) => locked.has(e.id)).length;
+
   const summaryBar = el('div', 'catalog-summary-bar');
   summaryBar.append(
-    el(
-      'span',
-      'catalog-count',
-      `${sorted.length} cards${BETA_ALL_UNLOCKED ? ' · All unlocked in beta' : ''}`,
-    ),
-    el('span', 'catalog-base-count', `${baseCount} Base · ${sorted.length - baseCount} Unlockable`),
+    el('span', 'catalog-count', `${sorted.length} cards`),
+    el('span', 'catalog-base-count', lockedCount ? `${lockedCount} still to earn` : 'All open'),
   );
   wrap.append(summaryBar);
   if (intro) wrap.append(el('p', 'codex-intro', intro));
@@ -393,7 +404,7 @@ function catalogSection(entries: readonly IndexEntry[], intro?: string): HTMLEle
             ? Boolean(CARD_UNLOCKS[entry.id].starter)
             : entry.rarity === active,
       );
-    grid.replaceChildren(...visible.map(({ entry, num }) => buildIndexCard(entry, num)));
+    grid.replaceChildren(...visible.map(({ entry, num }) => buildIndexCard(entry, num, locked)));
   };
 
   for (const f of filters) {
@@ -560,7 +571,8 @@ function mintSection(): HTMLElement {
   return section;
 }
 
-export function helpBody(colours: CodexColours): HTMLElement {
+/** `locked` holds the cards still to earn. */
+export function helpBody(colours: CodexColours, locked: ReadonlySet<CollectibleId>): HTMLElement {
   const body = el('div', 'modal-body help');
   body.append(
     tabs([
@@ -569,32 +581,31 @@ export function helpBody(colours: CodexColours): HTMLElement {
       {
         label: 'Index',
         build: () =>
-          catalogSection([
-            ...allPartEntries(),
-            ...allRelicEntries(),
-            ...allDiscEntries(),
-            ...allStampEntries(),
-          ]),
+          catalogSection(
+            [...allPartEntries(), ...allRelicEntries(), ...allDiscEntries(), ...allStampEntries()],
+            locked,
+          ),
       },
       {
         label: 'PLONKS',
-        build: () => catalogSection(allDiscEntries()),
+        build: () => catalogSection(allDiscEntries(), locked),
       },
       {
         label: 'Parts',
-        build: () => catalogSection(allPartEntries()),
+        build: () => catalogSection(allPartEntries(), locked),
       },
       {
         label: 'Motifs',
         build: () =>
           catalogSection(
             allStampEntries(),
+            locked,
             'Buy motifs for pegs or gallery cards in the workshop. One per peg. They survive part swaps and pause under hazards.',
           ),
       },
       {
         label: 'Relics',
-        build: () => catalogSection(allRelicEntries()),
+        build: () => catalogSection(allRelicEntries(), locked),
       },
       { label: 'Hazards', build: () => hazardsSection(colours) },
       { label: 'Levels', build: roundsSection },
@@ -782,6 +793,8 @@ export interface EndModel {
   readonly canEndless: boolean;
   /** After a win: the next step of this board's ladder, or that all of them are won. */
   readonly ladder?: { readonly rung: number | null; readonly text: string };
+  /** Cards this run earned, or after a loss without any, the closest ones to earn. */
+  readonly cards?: { readonly label: string; readonly ids: readonly CollectibleId[] };
 }
 
 export interface EndHandlers {
@@ -795,6 +808,9 @@ export interface EndHandlers {
   onMenu(): void;
 }
 
+/** Two rows of cards, so a first win does not push the buttons off the page. */
+const END_CARDS = 6;
+
 export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
   const body = el('div', `modal-body end end-${model.won ? 'won' : 'lost'}`);
   if (handlers.print) body.append(handlers.print);
@@ -805,6 +821,19 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
     if (model.lesson) lesson.append(el('p', '', model.lesson));
     if (model.hint) lesson.append(el('p', '', model.hint));
     body.append(lesson);
+  }
+  if (model.cards) {
+    const cards = el('div', 'end-cards');
+    cards.append(el('p', '', model.cards.label));
+    const { ids } = model.cards;
+    for (const id of ids.slice(0, END_CARDS)) {
+      const card = el('span', 'end-card');
+      card.append(itemArt(id), el('b', '', cardName(id)));
+      cards.append(card);
+    }
+    if (ids.length > END_CARDS)
+      cards.append(el('p', '', `and ${ids.length - END_CARDS} more in the Card Index`));
+    body.append(cards);
   }
   const actions = el('div', 'modal-actions end-actions');
   if (model.canEndless) {

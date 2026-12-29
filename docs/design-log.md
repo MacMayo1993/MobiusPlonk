@@ -1,5 +1,46 @@
 # Design log
 
+## 2026-12-29 · Thirty cards are earned
+
+A ladder win used to give nothing but the next step, and 97 cards listed a requirement that nothing checked. Thirty
+of them now have to be earned:
+
+- **Levels (12 cards):** clearing levels 2 to 7 on any board, the conditions those cards already listed.
+- **Ladder steps (18 cards):** one for each step on each board, picked to suit the board. Möbius gives cards for
+  flips and both faces, up to Savant Möbius. The Cylinder gives cards that count crossings, up to Galton. Klein
+  gives cards that send a PLONK round again, up to Escher.
+
+The other 67 cards with a listed requirement stay open, marked "Future unlock".
+
+**A run keeps the list it began with.** `RunState.locked` is written at the start, so earning a card cannot change
+what that seed offers. The card joins the next run. Retry seed reuses the old list, because it promises the same
+offers. The same seed can now offer different cards to two players who have earned different ones.
+
+**Where the player sees it.** The step picker names the card a step earns. A level clear announces its cards. The
+end screen shows what is new for the next run, or after a loss without any, the closest cards to earn. The Card Index
+marks each locked card with what earns it.
+
+**Earlier play counts.** Reaching a level means the one before it was cleared, and a win counts as level 10 and step 1
+on Möbius. Runs already under way have no list, so nothing in them is locked.
+
+**Balance.** Locking cards does not make the game harder for the greedy bot. It won, over the same 240 seeds on each
+board at step 1:
+
+| Cards          | Möbius | Cylinder | Klein |
+| -------------- | ------ | -------- | ----- |
+| Every card     | 19.6%  | 21.7%    | 19.2% |
+| A new player's | 21.7%  | 30.4%    | 23.3% |
+
+Each is give or take 5 to 6 points. Only the Cylinder's gap is wider than chance would usually give, and it is one of
+three comparisons, so it may still be chance. If it is real, a likely cause is that some earned cards want both faces,
+which the Cylinder rarely gives. Earned cards are variety, not power. If the Cylinder feels worse as cards open, add
+those to its `unsold` list.
+
+**No rules version change.** A run with nothing locked deals exactly as before.
+
+**Not covered.** Mint Peg Packs can still hold a locked peg, and one carried from the Mint can still be placed. The
+daily board uses its own fixed lists.
+
 ## 2026-12-29 · A six-step difficulty ladder on each board
 
 New Game now asks for a board and a difficulty step. Each step keeps every rule below it and adds one that can be

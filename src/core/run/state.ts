@@ -27,6 +27,7 @@ import type { PaidPackKind } from '../content/packs.ts';
 import type { PartId } from '../content/parts.ts';
 import { RELICS, type CardStamps, type RelicId } from '../content/relics.ts';
 import type { StampId } from '../content/stamps.ts';
+import type { CollectibleId } from '../content/unlocks.ts';
 import { PLONK_RANK } from '../content/upgrades.ts';
 import type { Facing } from '../facing.ts';
 import { createRng, deriveSeed } from '../rng.ts';
@@ -193,6 +194,11 @@ export interface RunState {
   readonly bid?: Bid;
   /** The step of the difficulty ladder (content/ladder.ts); absent on the first. */
   readonly rung?: number;
+  /**
+   * Cards the player had not earned when this run began (content/unlocks.ts). Kept for the whole
+   * run, so earning one cannot change what the seed offers. Absent when nothing was locked.
+   */
+  readonly locked?: readonly CollectibleId[];
   readonly closingColumns?: readonly number[];
   /** Absent on legacy full-board Contracts. True if a Mint invention was selected at start. */
   readonly mintOpening?: boolean;

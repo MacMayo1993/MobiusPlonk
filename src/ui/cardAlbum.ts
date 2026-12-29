@@ -1,5 +1,8 @@
 import type { AlbumEntry, AlbumPage } from '../app/album.ts';
+import { cardName } from '../app/unlocks.ts';
 import {
+  CARD_UNLOCKS,
+  type CollectibleId,
   CARD_STAMP_EFFECT,
   DISCS,
   PAIR_RULES,
@@ -27,6 +30,8 @@ export interface AlbumModel {
   readonly collected: ReadonlySet<string>;
   /** Collected since the player last turned to its page. */
   readonly fresh: ReadonlySet<string>;
+  /** Cards still to earn before a run can offer them. */
+  readonly locked: ReadonlySet<CollectibleId>;
 }
 
 export interface AlbumHandlers {
@@ -39,20 +44,8 @@ export interface AlbumHandlers {
 const KIND_NAMES = { part: 'Peg', relic: 'Relic', disc: 'PLONK', stamp: 'Motif' } as const;
 const PLURALS = { part: 'pegs', relic: 'relics', disc: 'PLONKS', stamp: 'motifs' } as const;
 
-function nameOf(entry: AlbumEntry): string {
-  switch (entry.kind) {
-    case 'combo':
-      return PAIR_RULES[entry.id].name;
-    case 'part':
-      return PARTS[entry.id as PartId].name;
-    case 'relic':
-      return RELICS[entry.id as RelicId].name;
-    case 'disc':
-      return DISCS[entry.id as DiscId].name;
-    case 'stamp':
-      return STAMPS[entry.id as StampId].name;
-  }
-}
+const nameOf = (entry: AlbumEntry): string =>
+  entry.kind === 'combo' ? PAIR_RULES[entry.id].name : cardName(entry.id);
 
 function ruleOf(entry: AlbumEntry): string {
   switch (entry.kind) {
@@ -93,6 +86,11 @@ export function cardAlbumBody(
   const size = (list: readonly AlbumPage[]) =>
     list.reduce((sum, page) => sum + page.entries.length, 0);
   const fresh = new Set(model.fresh);
+  /** What earns a locked card, or null when it is open. */
+  const toEarn = (entry: AlbumEntry): string | null =>
+    entry.kind !== 'combo' && model.locked.has(entry.id)
+      ? CARD_UNLOCKS[entry.id].requirement
+      : null;
 
   function art(entry: AlbumEntry): HTMLElement {
     if (entry.kind === 'combo') {
@@ -160,7 +158,9 @@ export function cardAlbumBody(
       } else if (owned && hasSavantProfile(entry.id)) {
         parts.push(card, savantProfile(entry.id, el('span')));
       } else parts.push(card, el('p', 'item-description', ruleOf(entry)));
-      if (!owned && entry.kind !== 'combo')
+      const earn = toEarn(entry);
+      if (earn) parts.push(el('p', 'held-how', `Locked. ${earn}`));
+      else if (!owned && entry.kind !== 'combo')
         parts.push(el('p', 'held-how', HOW_TO_COLLECT[entry.kind]));
       body.replaceChildren(...parts, turner);
       place.textContent = `${at + 1} / ${entries.length}`;
@@ -256,17 +256,19 @@ export function cardAlbumBody(
         const index = pockets.length;
         const owned = has(entry);
         const isNew = fresh.has(keyOf(entry));
+        const earn = toEarn(entry);
         const pocket = button('', `pocket kind-${entry.kind}`, () => lift(entries, index, pockets));
         pocket.classList.toggle('is-empty', !owned);
         pocket.classList.toggle('is-new', isNew);
         pocket.setAttribute(
           'aria-label',
-          `${label(entry)}, ${owned ? (isNew ? 'new' : 'collected') : 'not collected'}`,
+          `${label(entry)}, ${owned ? (isNew ? 'new' : 'collected') : 'not collected'}${earn ? `, locked. ${earn}` : ''}`,
         );
         pocket.append(art(entry));
         // A printed plate already carries its name.
         if (!owned || entry.kind === 'combo')
           pocket.append(el('span', 'pocket-name', label(entry)));
+        if (earn) pocket.append(el('small', 'pocket-earn', earn));
         pockets.push(pocket);
         grid.append(pocket);
       }

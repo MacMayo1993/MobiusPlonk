@@ -130,6 +130,8 @@ import {
   STARTER_CABINET,
   boardIdOf,
   isRung,
+  lockedCards,
+  type CollectibleId,
   LADDER,
   cabinetById,
   twistedRails,
@@ -346,6 +348,7 @@ import {
   dailyName,
 } from './models.ts';
 import { runTag } from './ladder.ts';
+import { cardNames } from './unlocks.ts';
 import { DROP_SPEEDS, loadSettings, saveSettings, type Settings } from './settings.ts';
 import { escherReturned, liveCards } from './liveCards.ts';
 import { offThreadSearch } from './offThreadSearch.ts';
@@ -431,7 +434,7 @@ function rememberChoice({ board, rung }: RunChoice): void {
   writeText(BOARD_KEY, board);
   writeText(RUNG_KEY, String(rung));
 }
-/** `?ladder` opens every step, for testing. */
+/** `?ladder` opens every step and card, for testing. */
 const ALL_STEPS = new URLSearchParams(window.location.search).has('ladder');
 
 function contractSeed(): number {
@@ -2830,6 +2833,7 @@ function main(): void {
             rewardLabel,
             losses,
             suspense,
+            result.newCards,
           );
         },
       },
@@ -3016,6 +3020,7 @@ function main(): void {
     losses: readonly string[] = [],
     /** The last PLONK had a winning catcher in reach and missed it. */
     suspense = false,
+    newCards: readonly CollectibleId[] = [],
   ): Promise<void> {
     const token = generation;
     playing = 'none';
@@ -3221,6 +3226,10 @@ function main(): void {
     status = outcome === 'cleared' ? 'Level cleared' : '';
     render();
     if (outcome === 'cleared') workshop.panel.focus({ preventScroll: true });
+    if (outcome === 'cleared' && newCards.length)
+      announcer.toast(
+        `New ${newCards.length > 1 ? 'cards' : 'card'} for your next run: ${cardNames(newCards)}.`,
+      );
     if (outcome === 'won' || outcome === 'lost') openEnd();
   }
 
@@ -4916,6 +4925,8 @@ function main(): void {
   async function startNewRun(
     { board, rung }: RunChoice = { board: 'starter', rung: 1 },
     seed = contractSeed(),
+    /** Set to repeat a run's offers; otherwise whatever the records leave locked. */
+    locked: readonly CollectibleId[] | undefined = ALL_STEPS ? [] : undefined,
   ): Promise<void> {
     let run: RunState;
     try {
@@ -4933,7 +4944,7 @@ function main(): void {
         else if (shown?.phase === 'lost' || shown?.phase === 'won') openEnd();
         return;
       }
-      run = controller.start(seed, pick ?? undefined, cabinetId, rung);
+      run = controller.start(seed, pick ?? undefined, cabinetId, rung, locked);
     } catch (error) {
       enterMint();
       announcer.toast(error instanceof Error ? error.message : 'Could not start the Contract.');
@@ -5690,7 +5701,7 @@ function main(): void {
     modals.open({
       title: 'How to play',
       className: 'modal-tall',
-      body: helpBody({ hazard: hazardSwatch }),
+      body: helpBody({ hazard: hazardSwatch }, new Set(lockedCards(controller.records()))),
     });
   }
 
@@ -5705,6 +5716,7 @@ function main(): void {
           keyOf: albumKey,
           collected: album.collected(),
           fresh: album.fresh(),
+          locked: new Set(lockedCards(controller.records())),
         },
         {
           onSeen: album.markSeen,
@@ -5733,7 +5745,7 @@ function main(): void {
   function openEnd(): void {
     const run = shown;
     if (!run) return;
-    const model = endModel(run, contributions, lossNote);
+    const model = endModel(run, contributions, lossNote, controller.records());
     const sameChoice = { board: boardIdOf(run.cabinetId), rung: run.rung ?? 1 };
     const token = generation;
     modals.open({
@@ -5756,7 +5768,7 @@ function main(): void {
         },
         onRetry: () => {
           modals.closeAll();
-          void startNewRun(sameChoice, run.seed);
+          void startNewRun(sameChoice, run.seed, run.locked ?? []);
         },
         onStep: (rung) => {
           modals.closeAll();

@@ -3,6 +3,7 @@ import {
   BOARD_IDS,
   boardIdOf,
   isRung,
+  ROUNDS,
   type RunState,
 } from '../core/index.ts';
 import { highestWon, type LadderMarks } from './ladder.ts';
@@ -17,6 +18,8 @@ export interface Records {
   readonly bestRound: number;
   readonly bestTotal: number;
   readonly crossings: number;
+  /** Highest level cleared on any board. */
+  readonly cleared: number;
   readonly ladder: LadderMarks;
 }
 
@@ -27,6 +30,7 @@ export const EMPTY_RECORDS: Records = {
   bestRound: 0,
   bestTotal: 0,
   crossings: 0,
+  cleared: 0,
   ladder: {},
 };
 
@@ -34,14 +38,16 @@ const KEY = 'records/v2';
 
 export function loadRecords(): Records {
   if (readText(KEY) !== null) return withMarks(readJson(KEY, EMPTY_RECORDS));
-  const old = withMarks(readJson('records/v1', EMPTY_RECORDS));
+  const old = readJson('records/v1', EMPTY_RECORDS);
   // Only rounds past the old finale were Endless.
-  return old.bestRound > 5 ? { ...old, bestRound: old.bestRound + ADDED_CONTRACT_ROUNDS } : old;
+  const added = old.bestRound > 5 ? ADDED_CONTRACT_ROUNDS : 0;
+  return withMarks({ ...old, bestRound: old.bestRound + added });
 }
 
 /**
  * Keep only marks that name a real board and step. Wins from before the ladder were all on the
  * first board, and which of them were Hard Closings was never recorded, so they count as step 1.
+ * Reaching a level means the one before it was cleared, which credits play from before `cleared`.
  */
 function withMarks(records: Records): Records {
   const saved: LadderMarks = records.ladder ?? {};
@@ -49,7 +55,12 @@ function withMarks(records: Records): Records {
     BOARD_IDS.flatMap((id) => (isRung(saved[id]) ? [[id, saved[id]]] : [])),
   ) as LadderMarks;
   const early = records.wins > 0 && !Object.keys(ladder).length;
-  return { ...records, ladder: early ? { starter: 1 } : ladder };
+  const cleared = Math.max(
+    records.cleared,
+    records.bestRound - 1,
+    records.wins > 0 ? ROUNDS.length : 0,
+  );
+  return { ...records, cleared, ladder: early ? { starter: 1 } : ladder };
 }
 
 export function saveRecords(records: Records): void {
@@ -75,6 +86,7 @@ export function afterDrop(
     wins: records.wins + (newWin ? 1 : 0),
     bestDrop: Math.max(records.bestDrop, run.stats.bestDrop),
     bestRound: Math.max(records.bestRound, run.round),
+    cleared: Math.max(records.cleared, run.roundsCleared),
     bestTotal: Math.max(records.bestTotal, run.stats.totalScore),
     crossings: records.crossings + crossings,
   };
