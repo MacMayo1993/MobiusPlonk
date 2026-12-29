@@ -37,7 +37,7 @@ export const BOSSES = {
   seamstress: {
     name: 'Dead Seam',
     label: 'Seams pay nothing',
-    summary: 'Rail crossings still flip the PLONK, but add no PLONKS and no multiplier.',
+    summary: 'Rail crossings add no PLONKS and no multiplier.',
     params: {},
   },
   blank: {

@@ -618,7 +618,8 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           const from = event.from === 'left' ? -0.8 : 0.8;
           const rising = event.face === 1;
           const first = rising ? note(7) : note(9);
-          const second = rising ? note(9) : note(7);
+          // Rails without the twist: the phrase comes back on the note it left with.
+          const second = event.straight ? first : rising ? note(9) : note(7);
           noise({
             filter: 'bandpass',
             frequency: 600,
@@ -648,6 +649,22 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
           });
           break;
         }
+        case 'wrap':
+          // Out at one end, in at the other: one note leaves and its octave arrives.
+          tone(note(event.from === 'bottom' ? 2 : 9), {
+            type: 'sine',
+            duration: 0.22,
+            gain: 0.12,
+            wet: 0.4,
+          });
+          tone(note(event.from === 'bottom' ? 9 : 2), {
+            type: 'sine',
+            at: 0.09,
+            duration: 0.3,
+            gain: 0.13,
+            wet: 0.5,
+          });
+          break;
         case 'gateFlip':
           tone(event.face === 1 ? 520 : 780, {
             type: 'sine',

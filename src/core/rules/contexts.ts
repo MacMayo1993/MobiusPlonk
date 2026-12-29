@@ -14,6 +14,8 @@ export interface DiscFacts {
   readonly face: Face;
   readonly physicalCrossings: number;
   readonly gateFlips: number;
+  /** Times the disc was turned over, by a gate or by rails that twist. */
+  readonly faceChanges: number;
   readonly x: number;
   readonly y: number;
   readonly vx: number;

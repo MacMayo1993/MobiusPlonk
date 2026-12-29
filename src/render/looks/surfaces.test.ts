@@ -29,6 +29,10 @@ describe('the compass field', () => {
   const poses = (compass: ReturnType<typeof createCompass>) =>
     (compass.root as THREE.Mesh<THREE.InstancedBufferGeometry>).geometry.getAttribute('pose');
 
+  it('stands every needle upright where the rails join without a twist', () => {
+    const pose = poses(createCompass({ ...area, straight: true }, prefs));
+    for (let i = 0; i < pose.count; i++) expect(pose.getX(i)).toBeCloseTo(restAngle(0));
+  });
   it('leaves the pegs clear', () => {
     const compass = createCompass(area, prefs);
     const place = (compass.root as THREE.Mesh).geometry.getAttribute('place');

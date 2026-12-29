@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-/** A seekable half twist between the last departing and first arriving samples.
+/** A seekable half twist (or, where the rails join straight, a plain loop) between the last departing and first arriving samples.
  * The rim and the chip ride the very same centreline, in either direction. */
 export function createPassage() {
   const steps = 80;
@@ -8,11 +8,13 @@ export function createPassage() {
   const points = geometry.getAttribute('position');
   const phase = { value: 0 };
   const red = { value: 0 };
+  /** 1 where the ribbon turns over on the way, 0 where the rails join straight. */
+  const turn = { value: 1 };
   const material = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     transparent: true,
     depthWrite: false,
-    uniforms: { phase, red },
+    uniforms: { phase, red, turn },
     vertexShader: /* glsl */ `
       varying vec2 st;
       void main(){
@@ -23,11 +25,12 @@ export function createPassage() {
     fragmentShader: /* glsl */ `
       uniform float phase;
       uniform float red;
+      uniform float turn;
       varying vec2 st;
       void main(){
         float y=abs(st.y*2.-1.);
         float x=st.x;
-        float hand=smoothstep(.34,.66,x);
+        float hand=turn*smoothstep(.34,.66,x);
         float warmth=mix(red,1.-red,hand);
         vec3 silk=mix(vec3(.014,.09,.29),vec3(.39,.028,.01),warmth);
         float nearChip=1.-smoothstep(.02,.29,abs(x-phase));
@@ -56,14 +59,24 @@ export function createPassage() {
   }
   return {
     mesh,
-    ride(a: THREE.Vector3, b: THREE.Vector3, t: number, face: number, chip: THREE.Object3D) {
-      if (!from.equals(a) || !to.equals(b)) {
+    /** `before` and `face` are the face the chip left with and the one it comes back on. */
+    ride(
+      a: THREE.Vector3,
+      b: THREE.Vector3,
+      t: number,
+      before: number,
+      face: number,
+      chip: THREE.Object3D,
+    ) {
+      const turning = before === face ? 0 : 1;
+      if (!from.equals(a) || !to.equals(b) || turn.value !== turning) {
+        turn.value = turning;
         from.copy(a);
         to.copy(b);
         for (let i = 0; i <= steps; i++) {
           const u = i / steps;
           path(u, p);
-          const angle = Math.PI * THREE.MathUtils.smoothstep(u, 0.22, 0.78);
+          const angle = turning * Math.PI * THREE.MathUtils.smoothstep(u, 0.22, 0.78);
           const dy = 0.3 * Math.cos(angle),
             dz = 0.3 * Math.sin(angle);
           points.setXYZ(i, p.x, p.y + dy, p.z + dz);
@@ -73,11 +86,11 @@ export function createPassage() {
       }
       mesh.visible = true;
       phase.value = t;
-      red.value = 1 - face;
+      red.value = before;
       path(t, chip.position);
       chip.position.z += 0.35 * Math.sin(Math.PI * t);
       chip.rotation.y =
-        Math.PI * THREE.MathUtils.lerp(1 - face, face, THREE.MathUtils.smoothstep(t, 0.22, 0.78));
+        Math.PI * THREE.MathUtils.lerp(before, face, THREE.MathUtils.smoothstep(t, 0.22, 0.78));
     },
   };
 }

@@ -31,6 +31,7 @@ Current rules **0.80.0** · December 16, 2026
 - **[Six peg combinations](docs/card-index.md#neighboring-pegs)** activate when their parts sit next to each other. While you place or drag a part, lit paths show every socket that completes one. A diamond marks the link. Move either part to change the pairing.
 - **Compare** on a peg card tests two positions against your current layout. **Peg stats** shows quiet sockets and each installed part’s direct share of the previous level.
 
+- **Choose your board.** New Game offers three. **Möbius** is the classic: rails flip a PLONK. On the **Cylinder** rails never flip, so you need an Inverter Gate, a red twin or a crit to reach the top row. On **Klein** one column is open at both ends, and each PLONK can fall through it once.
 - **Carry three [special PLONKs](docs/card-index.md#special-plonks).** Tap **Rack** next to zoom or in **See board**. Pick one for your next drop, or press **Standard** to hold your specials. A critical launch spends one copy on the lead chip. A dark launch keeps it ready. Upgrade a design once and every copy in this Contract gets the same rank.
 - **Twelve new rank III effects** give pegs new interactions. A second Compound bank keeps the multiplier. Mirror plays both faces, Tracing copies two eligible neighbors along the row and Splitter Prism shares 35% of the parent’s score with the twin.
 
@@ -170,7 +171,7 @@ The Workshop previews the next boss. The run seed picks a boss for levels 5 and 
 | Boss              | Rule                                                                                            | How to prepare                                                               |
 | ----------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Half Measure      | A drop with no rail crossing pays half.                                                         | Point a Vane Magnet toward a rail. A gate flip alone will not qualify.       |
-| Dead Seam         | Crossings still flip gravity but lose their base points and mult.                               | Use red hits and landing bonuses.                                            |
+| Dead Seam         | Crossings lose their base points and mult.                                                      | Use red hits and landing bonuses.                                            |
 | Dull Steel        | Plain pegs pay half. On a full board, multiplier catchers lose half their bonus instead.        | Stack part and motif rewards before landing.                                 |
 | Double Drain      | Doubles Rust and Leech losses. If no hazards fit, each landing drains 20% of mult.              | Use Quotient Peg to turn nearby losses into gains or build more base points. |
 | Red Sweep         | The meter runs 50% faster with two extra red zones.                                             | Steady Hand slows the sweep. Gilded Notch broadens gold.                     |
@@ -198,7 +199,7 @@ The table uses the 72-peg cabinet. Count rows from the top. Building on a target
 | Rust Peg       | Lose 20 PLONKS plus 20% of the portion above 500 PLONKS. Rebound more slowly.                                                            |
 | Leech Peg      | Lose 0.30 mult plus 20% of the portion above 10 mult.                                                                                    |
 | Rift           | Get pulled through the twist. For two seconds after returning, the dark chip's scoring works against the drop. At most one Rift appears. |
-| Turnstile Toll | First crossing free. Fill two notches on this rail. The next crossing costs 15% of mult and flips without bonuses or card triggers.      |
+| Turnstile Toll | First crossing free. Fill two notches on this rail. The next crossing costs 15% of mult, with no bonuses or card triggers.               |
 | Wet Ink        | Each of the three marked pegs pays once per drop.                                                                                        |
 | Crowd Control  | Every third distinct chip costs 15% of mult, waits one second and exits sideways.                                                        |
 | The Shutter    | Two extra payouts close the catcher to repeats. Land there to reopen it.                                                                 |

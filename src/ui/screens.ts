@@ -3,6 +3,9 @@ import {
   VISITORS,
   HARD_CLOSING_COLUMNS,
   BETA_ALL_UNLOCKED,
+  BOARDS,
+  BOARD_IDS,
+  type BoardId,
   CARD_UNLOCKS,
   DISCS,
   DISC_IDS,
@@ -838,10 +841,15 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
 
 export interface ContractChoiceHandlers {
   onContinue(): void;
-  onNewContract(hardClosing: boolean): void;
+  onNewContract(hardClosing: boolean, board: BoardId): void;
 }
 
-export function contractBody(saved: string | null, handlers: ContractChoiceHandlers): HTMLElement {
+/** `board` is the one last played. */
+export function contractBody(
+  saved: string | null,
+  board: BoardId,
+  handlers: ContractChoiceHandlers,
+): HTMLElement {
   const body = el('div', 'modal-body contract-body');
 
   // Centered title-screen PLÖNK wordmark with the spinning 3D chip and exact title shadows.
@@ -886,19 +894,31 @@ export function contractBody(saved: string | null, handlers: ContractChoiceHandl
     wirePortal(resume);
     actions.append(resume);
   }
+  const note = el('p', 'contract-board-note', BOARDS[board].summary);
+  note.setAttribute('aria-live', 'polite');
+  const boards = segmented(
+    'Board',
+    BOARD_IDS.map((value) => ({ value, label: BOARDS[value].name })),
+    board,
+    (value) => {
+      board = value;
+      note.textContent = BOARDS[value].summary;
+    },
+  );
+  boards.classList.add('contract-board');
   const fresh = button('Standard', 'btn contract-btn-standard btn-wide', () =>
-    handlers.onNewContract(false),
+    handlers.onNewContract(false, board),
   );
   if (!saved) {
     fresh.dataset.autofocus = '';
   }
   const hard = button('Hard Closing', 'btn contract-btn-hard btn-wide', () =>
-    handlers.onNewContract(true),
+    handlers.onNewContract(true, board),
   );
   hard.append(
     el('small', 'contract-progress', `Final round · Quota + ${HARD_CLOSING_COLUMNS} lit columns`),
   );
-  actions.append(fresh, hard);
+  actions.append(boards, note, fresh, hard);
 
   body.append(stage, actions);
   return body;

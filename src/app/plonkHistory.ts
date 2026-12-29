@@ -257,6 +257,18 @@ export function traceJourneys(
       });
       continue;
     }
+    if (e.kind === 'wrap') {
+      const prior = j.stops.at(-1)!;
+      j.stops.push({
+        tick: e.tick,
+        label: 'Open column · Round again',
+        point: i,
+        chips: prior.chips,
+        multMilli: prior.multMilli,
+        points: prior.points,
+      });
+      continue;
+    }
     if (e.kind === 'gateFlip' || e.kind === 'warp' || (e.kind === 'bandBounce' && e.synergy)) {
       // A locked Inverter can score without turning. Keep a real flip with its
       // contact so that the separate zero-point row never restarts the action.

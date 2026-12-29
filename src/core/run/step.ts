@@ -17,6 +17,7 @@ import { runUpgradeCost, type UpgradeTarget } from '../content/upgrades.ts';
 
 import { socketsFor, buildPegs, cabinetById, type Cabinet } from '../cabinet.ts';
 import { BOSS_PLAN } from '../content/bosses.ts';
+import { soldOn } from '../content/boards.ts';
 import { ECONOMY, HARD_CLOSING_COLUMNS, ROUNDS, sealsForRound } from '../content/contract.ts';
 import { rackOf, designRanks } from './state.ts';
 import { DISCS, RACK_SIZE, type DiscId } from '../content/discs.ts';
@@ -1006,7 +1007,8 @@ function applyCommand(state: RunState, command: Command): StepResult {
       if (
         !workshop.prizes?.savant ||
         !Object.hasOwn(RELICS, command.relic) ||
-        !isSavant(command.relic)
+        !isSavant(command.relic) ||
+        !soldOn(state.cabinetId, command.relic)
       )
         return reject(state, 'No Savant selection');
       const block = relicPurchaseBlock(state.relics, command.relic, state.cardStamps);

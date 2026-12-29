@@ -96,7 +96,7 @@ export function mountBossPlate(cab: Cabinet) {
     }
     if (e.kind === 'cross') {
       if (boss === 'auditor') write('Full pay', true);
-      if (boss === 'seamstress') write('Unpaid flips · ' + ++count);
+      if (boss === 'seamstress') write('Unpaid crossings · ' + ++count);
     }
     if (e.kind === 'contact' && !e.passed) {
       if (boss === 'blank' && !e.part && !e.hazard) write('Half pay · ' + ++count);

@@ -69,17 +69,25 @@ describe('Replay highlights', () => {
     const a = new Vector3(2, -1, 0.1),
       b = new Vector3(-2, 1, 0.1);
     for (const face of [0, 1]) {
-      passage.ride(a, b, 0, face, coin);
+      passage.ride(a, b, 0, 1 - face, face, coin);
       expect(coin.position).toEqual(a);
       expect(coin.rotation.y).toBeCloseTo((1 - face) * Math.PI);
-      passage.ride(a, b, 0.5, face, coin);
+      passage.ride(a, b, 0.5, 1 - face, face, coin);
       expect(coin.position.z).toBeGreaterThan(a.z);
       expect(coin.rotation.y).toBeCloseTo(Math.PI / 2);
-      passage.ride(a, b, 1, face, coin);
+      passage.ride(a, b, 1, 1 - face, face, coin);
       expect(coin.position.distanceTo(b)).toBeLessThan(0.00001);
       expect(coin.rotation.y).toBeCloseTo(face * Math.PI);
       a.multiplyScalar(-1);
       b.multiplyScalar(-1);
+    }
+  });
+  it('rides a straight join without turning the chip over', () => {
+    const passage = createPassage();
+    const coin = new Object3D();
+    for (const t of [0, 0.5, 1]) {
+      passage.ride(new Vector3(2, -1, 0.1), new Vector3(-2, -1, 0.1), t, 1, 1, coin);
+      expect(coin.rotation.y).toBeCloseTo(Math.PI);
     }
   });
   it('ranks the complete hit across siblings, stays on this drop and holds its result', () => {

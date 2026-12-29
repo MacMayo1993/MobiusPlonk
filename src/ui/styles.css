@@ -3082,6 +3082,29 @@ select {
 }
 
 /* The jackpot bin: the figure takes the sky's ink and a dashed ring. */
+/* A column with no floor: the first visit goes through to the other end. */
+.bin-open::before {
+  content: '';
+  display: inline-block;
+  width: 0.5em;
+  height: 0.95em;
+  margin-right: 0.35em;
+  vertical-align: -0.12em;
+  background: #7fe3d4;
+  clip-path: polygon(
+    50% 0,
+    100% 30%,
+    64% 30%,
+    64% 70%,
+    100% 70%,
+    50% 100%,
+    0 70%,
+    36% 70%,
+    36% 30%,
+    0 30%
+  );
+}
+
 .bin-label.jackpot-charged,
 .bin-label.jackpot-target {
   color: #b8dcff;
@@ -7873,6 +7896,23 @@ body[data-phase='mint'] .bin-label {
 .contract-actions {
   display: grid;
   gap: 10px;
+}
+
+.contract-board {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.contract-board .segment {
+  min-height: 44px;
+}
+
+.contract-board-note {
+  min-height: 4.2em;
+  margin: 0;
+  line-height: 1.4;
+  text-align: center;
 }
 
 .contract-btn-portal {

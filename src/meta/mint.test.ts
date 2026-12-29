@@ -32,7 +32,7 @@ import {
   type MintCommand,
   type MintState,
 } from './mint.ts';
-import { inventions, startWithInvention } from './inventions.ts';
+import { inventions, inventionsFor, startWithInvention } from './inventions.ts';
 import { decodeMint, encodeMint } from './mintSave.ts';
 
 const run = (state: MintState, ...commands: MintCommand[]): MintState => {
@@ -75,6 +75,27 @@ describe('editing Mint pegs', () => {
       expect(inventions(issued, true)).toEqual([]);
     },
   );
+
+  it('sends an invention to any board that has its sockets and pays its part', () => {
+    const base = rich();
+    const pair = socketsFor(STARTER_CABINET, 'stitchPair', 0)!.map((pegId) => ({
+      pegId,
+      part: 'stitchPair' as const,
+    }));
+    const mint: MintState = {
+      ...base,
+      placements: [...base.placements, { pegId: 3, part: 'chainBell' }, ...pair],
+    };
+    const parts = (id: string) => inventionsFor(mint, id).map((p) => p.part);
+    expect(parts('klein')).toEqual(parts('starter'));
+    expect(parts('starter')).toEqual(expect.arrayContaining(['chainBell', 'stitchPair']));
+    expect(parts('cylinder')).toContain('chainBell');
+    expect(parts('cylinder')).not.toContain('stitchPair');
+    const pick = { source: 3, part: 'chainBell', target: 3 } as const;
+    const run = startWithInvention(1, mint, pick, 'cylinder');
+    expect(run.cabinetId).toBe('cylinder');
+    expect(run.placements).toContainEqual({ pegId: 3, part: 'chainBell' });
+  });
 
   it('migrates legacy stock, counts an anchored pair once, and preserves ambiguous purchases', () => {
     const base = rich();

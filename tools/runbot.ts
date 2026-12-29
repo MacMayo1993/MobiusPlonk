@@ -3,6 +3,7 @@
 //
 //   node tools/runbot.ts [--runs 100] [--strategy greedy|random|both] [--seed 1]
 //   --steer casual|practiced|rails|perfect plays real drops with a hand on the board (tools/steeringHand.ts).
+//   --cabinet cylinder|klein plays another board.
 //   --goals 'a,b,…' tries other base quotas for levels 1 to 10 without editing the content.
 //   --json prints one line of counts, for adding up batches run side by side.
 //   node tools/runbot.ts --flip-trials 32 --strategy random --seed 1 --runs 64
@@ -20,6 +21,7 @@ import {
   AIM,
   BOSS_IDS,
   BOSSES,
+  cabinetById,
   bossFor,
   buildPegs,
   createRng,
@@ -70,7 +72,9 @@ if (goals) {
   goals.forEach((quota, i) => ((ROUNDS[i] as { quota: number }).quota = quota));
 }
 
-const cabinet = STARTER_CABINET;
+const board = cabinetById(arg('cabinet') ?? STARTER_CABINET.id);
+if (!board) throw new Error('Use --cabinet starter, cylinder or klein.');
+const cabinet = board;
 const pegs = buildPegs(cabinet);
 /** Meter stops the bot considers. */
 const STOPS = Array.from({ length: 10 }, (_, i) => Math.round(((i + 0.5) * AIM.span) / 10));
@@ -529,7 +533,8 @@ function rankFlipSeeds(strategy: Strategy, trials: number, offset: number): void
           any = new Set<number>();
         for (const event of drop.ledger) {
           if (event.kind === 'cross') seam.add(event.discId);
-          if (event.kind === 'cross' || event.kind === 'gateFlip') any.add(event.discId);
+          if ((event.kind === 'cross' && !event.straight) || event.kind === 'gateFlip')
+            any.add(event.discId);
         }
         chips += drop.tracks.length;
         crossed += seam.size;

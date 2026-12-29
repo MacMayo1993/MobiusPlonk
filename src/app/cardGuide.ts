@@ -1,4 +1,4 @@
-import { isExhibit, EXHIBITS, tuningText } from '../core/index.ts';
+import { isExhibit, EXHIBITS, tuningText, twistedRails } from '../core/index.ts';
 import {
   AIM,
   stageOpener,
@@ -469,9 +469,12 @@ export function galleryGuide(id: RelicId, cab: Cabinet, run: RunState, last?: Dr
     case 'savantMobius':
       return (
         (lastStats
-          ? lastStats.physicalCrossings + lastStats.gateFlips + ' flips last drop. '
+          ? (twistedRails(cab) ? lastStats.physicalCrossings : 0) +
+            lastStats.gateFlips +
+            ' flips last drop. '
           : '') +
-        'Use an Inverter Gate or a side rail. Put mult boosts earlier in the reading order.'
+        (twistedRails(cab) ? 'Use an Inverter Gate or a side rail.' : 'Use an Inverter Gate.') +
+        ' Put mult boosts earlier in the reading order.'
       );
     case 'savantEuclid':
       return (

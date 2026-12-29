@@ -7,6 +7,7 @@ import {
   activeChoices,
   discRadiusMilli,
   encounter,
+  faceBefore,
   facingMap,
   hazardGuards,
   hazardMap,
@@ -408,7 +409,7 @@ export function createReplayView(stage: Stage, cab: Cabinet, frame: CabinetFrame
                   DISC_Z,
                 );
                 const b = frame.toWorld(track.xs[i] ?? state.x, track.ys[i] ?? cross.y, DISC_Z);
-                passage.ride(a, b, cue.progress, cross.face, coin);
+                passage.ride(a, b, cue.progress, faceBefore(cross), cross.face, coin);
                 centre.lerp(coin.position, THREE.MathUtils.smoothstep(cue.progress, 0, 0.12));
                 distance += 145 * Math.sin(Math.PI * cue.progress);
               } else if (cue && origin && cue.targets.length) {

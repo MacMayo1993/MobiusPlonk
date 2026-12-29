@@ -20,6 +20,7 @@ import {
 import { SHOP_STAMPS, PEG_STAMP_IDS, STAMPS, STAMP_IDS, type StampId } from '../content/stamps.ts';
 import { PACKS, PACK_ODDS, SHELF_SAVANT_CHANCE, type PaidPackKind } from '../content/packs.ts';
 import { itemRarity, type CardRarity } from '../content/rarity.ts';
+import { soldOn } from '../content/boards.ts';
 import { createRng, deriveSeed, type Rng } from '../rng.ts';
 import { buildPegs, cabinetById, STARTER_CABINET, type Cabinet } from '../cabinet.ts';
 import { planHazards, unshieldedRift } from './hazards.ts';
@@ -101,7 +102,7 @@ function relicPool(
     blocked.add('hinge');
     blocked.add('dittoMark');
   }
-  return unownedRelics(owned).filter((id) => !blocked.has(id));
+  return unownedRelics(owned).filter((id) => !blocked.has(id) && soldOn(cab.id, id));
 }
 const isIn =
   (list: readonly PartId[]) =>
@@ -201,8 +202,15 @@ export function packCards(
 ): string[] {
   const rng = createRng(deriveSeed(seed, 'pack', pack, nextRound, rerolls));
   const def = PACKS[pack];
+  const cabinetId = board?.cabinetId ?? STARTER_CABINET.id;
   if (pack === 'plonk')
-    return packOrder(rng, DISC_IDS, (id) => itemRarity('disc', id), 0, def.cards);
+    return packOrder(
+      rng,
+      DISC_IDS.filter((id) => soldOn(cabinetId, id)),
+      (id) => itemRarity('disc', id),
+      0,
+      def.cards,
+    );
   const shop = board?.workshop;
   const shelf =
     shop?.shopOffers?.flatMap((o) => (o?.kind === 'relic' ? [o.relic] : [])) ??
@@ -212,7 +220,10 @@ export function packCards(
   const pool = [
     ...relicPool(seed, nextRound, owned, board),
     ...SAVANT_IDS.filter(
-      (id) => !owned.includes(id) && !(held?.kind === 'relic' && held.relic === id),
+      (id) =>
+        soldOn(cabinetId, id) &&
+        !owned.includes(id) &&
+        !(held?.kind === 'relic' && held.relic === id),
     ),
   ].filter((id) => !shelf.includes(id) && !(isLedger(id) && shelf.some(isLedger)));
   // Keep the pack's rarity rolls and Legendary picks on their original stream.
@@ -284,7 +295,7 @@ export function shopOfferPrice(offer: ShopOffer, purchases = 0): number {
 function availablePegs(round: number, cab: Cabinet, placements: readonly Placement[]) {
   const { hazards } = planHazards(round, cab, placements);
   const useful = new Set(hazards.map((h) => HAZARD_COUNTER[h.hazard]));
-  return PART_IDS.filter((id) => !isGuardPeg(id) || useful.has(id));
+  return PART_IDS.filter((id) => (!isGuardPeg(id) || useful.has(id)) && soldOn(cab.id, id));
 }
 
 function shelfPegs(round: number, board?: OfferBoard) {
@@ -342,6 +353,7 @@ export function shopOffers(
   board?: OfferBoard,
 ): ShopOffer[] {
   const rng = createRng(deriveSeed(seed, 'shopOffers', nextRound, rerolls));
+  const cabinetId = board?.cabinetId ?? STARTER_CABINET.id;
   const parts = shelfPegs(nextRound, board);
   const usedParts = new Set<PartId>();
   const standardRelics = relicPool(seed, nextRound, owned, board);
@@ -357,7 +369,7 @@ export function shopOffers(
   for (let i = 0; i < ECONOMY.shopSlots - ECONOMY.shopDiscSlots; i++) {
     const availParts = parts.filter((id) => !usedParts.has(id));
     const hasRegular = regular.size > 0;
-    const availSavants = SAVANT_IDS.filter((id) => !usedRelics.has(id));
+    const availSavants = SAVANT_IDS.filter((id) => !usedRelics.has(id) && soldOn(cabinetId, id));
     const availStamps = STAMP_IDS.filter((id) => !usedStamps.has(id));
 
     const buckets: { kind: ShopOffer['kind']; w: number }[] = [];
@@ -400,7 +412,7 @@ export function shopOffers(
     }
   }
   for (const disc of rng
-    .shuffle([...DISC_IDS])
+    .shuffle(DISC_IDS.filter((id) => soldOn(cabinetId, id)))
     .filter((d) => held?.kind !== 'disc' || d !== held.disc)
     .slice(0, ECONOMY.shopDiscSlots))
     offers.push({ kind: 'disc', disc });

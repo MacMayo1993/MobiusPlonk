@@ -66,6 +66,7 @@ export function createHaptics(
           else pulse(event.part ? 20 : 9, PRIORITY.peg);
           break;
         case 'fling':
+        case 'wrap':
         case 'split':
         case 'stitchRelease':
           pulse([10, 18, 22], PRIORITY.feature);

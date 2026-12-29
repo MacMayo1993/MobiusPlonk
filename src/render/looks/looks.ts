@@ -24,6 +24,7 @@ export interface LooksOptions {
   readonly pegs: readonly THREE.Vector3[];
   readonly pegRadius: number;
   readonly binWidth: number;
+  readonly straightRails: boolean;
 }
 
 const CASH_LIGHT = 0xffc44d;
@@ -46,7 +47,13 @@ export function createLooks(options: LooksOptions) {
   const finishes = createFinishes(view.surfaces, options.makeDisc, stage.scene.environment);
   const grade = createGradePass(stage.output);
   const compass = createCompass(
-    { width, ...options.field, pegs: options.pegs, clear: options.pegRadius * 1.7 },
+    {
+      width,
+      ...options.field,
+      pegs: options.pegs,
+      clear: options.pegRadius * 1.7,
+      straight: options.straightRails,
+    },
     prefs,
   );
   const beam = createBeam({ height, binWidth: options.binWidth }, prefs);

@@ -1,12 +1,14 @@
 // Opening-drop sweep (GDD §2) on the TypeScript core: N seeds per chute on a fresh board.
 //
-//   node tools/balance.ts [--cabinet starter|prototype] [--seeds 1000] [--span7 455]
+//   node tools/balance.ts [--cabinet starter|prototype|cylinder|klein] [--seeds 1000] [--span7 455]
 //
 // --span7 sets the distance between the outer pegs of the 7-peg rows (prototype: 455).
 import {
   buildPegs,
   chuteX,
   deriveSeed,
+  CYLINDER_CABINET,
+  KLEIN_CABINET,
   PROTOTYPE_CABINET,
   simulateDrop,
   STARTER_CABINET,
@@ -22,6 +24,8 @@ const arg = (name: string): string | undefined => {
 const cabinets: Record<string, Cabinet> = {
   starter: STARTER_CABINET,
   prototype: PROTOTYPE_CABINET,
+  cylinder: CYLINDER_CABINET,
+  klein: KLEIN_CABINET,
 };
 const base = cabinets[arg('cabinet') ?? 'starter'];
 if (!base) throw new Error(`Unknown cabinet. Use one of: ${Object.keys(cabinets).join(', ')}`);

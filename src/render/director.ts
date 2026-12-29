@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import {
   settle,
   buildPegs,
+  faceBefore,
   PLONK_RANK,
   PAIR_RULES,
   DISCS,
@@ -265,7 +266,7 @@ export function createDirector(options: DirectorOptions): Director {
 
   /** A crossing in the Mint: both rails flash in the coin's colour (or face fallback) and carry on. */
   const calmCross = (event: LedgerEvent & { kind: 'cross' }, coinColour?: number): void => {
-    const before = flip(event.face);
+    const before = faceBefore(event);
     if (!band.isRiding()) band.illuminateFlip(event.face, prefs.reducedMotion);
     view.flashRail(event.from, coinColour ?? FACE_GLOW[before], 1.2);
     view.flashRail(other(event.from), coinColour ?? FACE_GLOW[event.face], 1.2);
@@ -277,7 +278,7 @@ export function createDirector(options: DirectorOptions): Director {
     finish?: ChipFinish,
     onDone?: () => void,
   ): number => {
-    const before = flip(event.face);
+    const before = faceBefore(event);
     const entry = other(event.from);
     const coinColour = mintTrailColour(finish);
     const duration = 0.7;
@@ -287,6 +288,7 @@ export function createDirector(options: DirectorOptions): Director {
         from: event.from,
         y: event.y,
         faceBefore: before,
+        straight: event.straight,
         negadisc: event.negadisc === true,
         ...(finish !== undefined ? { finish } : {}),
         duration,
@@ -311,7 +313,7 @@ export function createDirector(options: DirectorOptions): Director {
     const exitY =
       track?.ys[event.tick - track.startTick - 1] ??
       event.y - (cabinet.seam.kind === 'offset' ? cabinet.seam.dy : 0);
-    const before = flip(event.face);
+    const before = faceBefore(event);
     const exit = railPoint(event.from, exitY);
     if (!calm) {
       view.foldRail(event.from, exitY, true);
@@ -368,7 +370,7 @@ export function createDirector(options: DirectorOptions): Director {
     if (first)
       popups.word(
         exit.clone().addScaledVector(outward[other(event.from)], 0.9),
-        'Face flipped',
+        event.straight ? 'Same face' : 'Face flipped',
         'popup-cross',
       );
 
@@ -380,6 +382,7 @@ export function createDirector(options: DirectorOptions): Director {
         from: event.from,
         y: event.y,
         faceBefore: before,
+        straight: event.straight,
         exitY,
         negadisc: event.negadisc === true,
         ...(finish !== undefined ? { finish } : {}),
@@ -649,6 +652,21 @@ export function createDirector(options: DirectorOptions): Director {
           particles.streak(from, to, PART_COLORS.wormholePair, 24);
         }
         if (!calm) popups.word(to, 'Warp', 'popup-cross');
+        break;
+      }
+      case 'wrap': {
+        // Out of the open column and in at its other end, joined by a line up the column.
+        const enter: BinRow = event.from === 'bottom' ? 'top' : 'bottom';
+        const from = view.binPosition(event.from, event.column).clone();
+        const to = view.binPosition(enter, event.column).clone();
+        view.flashBin(event.from, event.column, false);
+        view.flashBin(enter, event.column, false);
+        if (!prefs.reducedMotion) {
+          particles.ring(from, zAxis, FACE_GLOW[event.face], 0.35);
+          particles.ring(to, zAxis, FACE_GLOW[event.face], 0.35);
+          particles.streak(from, to, FACE_GLOW[event.face], 28);
+        }
+        if (!calm) popups.word(to, 'Round again', 'popup-cross');
         break;
       }
       case 'stamp': {
