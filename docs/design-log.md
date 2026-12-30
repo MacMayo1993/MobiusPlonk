@@ -1,5 +1,44 @@
 # Design log
 
+## 2026-12-29 · Lighter frames, a clear board, and the weakest screens
+
+An audit found one object behind most of the frame's cost and the worst of its clutter: the band
+behind the glass.
+
+**The band behind the board shows on a crossing, not at rest.** This changes the earlier rule that
+the twist is always in view through the glass. At rest its two faces covered most of the screen to
+draw a faint tint and two dark curves behind the pegs. Now it runs in behind the case's side walls
+and stops there. A crossing opens it from both rails toward the twist and it closes afterwards, so
+the twist appears when it does something. The band beside the case is always whole, and so is the
+inside when the board turns.
+
+- The cut follows the eye: each point is carried along its line of sight to the board's plane and
+  dropped if it lands between the side walls, so it is hidden from any camera (`bandReveal.ts`).
+- The band's glass has no clear coat, and three lamps inside the case are gone. Every lit pixel
+  paid for those lamps, lit or not. The ghost still carries its own.
+- The composer keeps one full-size target instead of taking turns between two, and the sky painted
+  at startup is a small stand-in.
+
+In software rendering at phone size, a level 10 frame fell from about 975 to 570 ms, graphics
+memory from 153 to 98 MB, and the first stall at startup by roughly half. The ratios are the finding;
+a phone's own times still have to be measured with `?perf`.
+
+**A loading screen.** A turning PLONK stands in the page itself until the board has been drawn
+against its painting. If the board cannot start, it says so.
+
+**Screens.**
+
+- Klein's open column is a lit shaft with arrows at both mouths, so the board no longer opens looking
+  like Möbius.
+- Victory is printed in gold, with the score in foil and a throw of PLONKS. A loss stays plain paper.
+- The board view's buttons are the Shoppe's card stock and bookcloth.
+- Mint rack values are ink on paper, and a PLONK in the air fades only its picture.
+- Savant ribbons are gilt like every other Legendary's. The Daily shows a Savant's name alone, since
+  its rule was too small to read there; a tap opens it.
+- Zoom, close, pause, settings, Mint and Seal Shoppe controls take a 44 px touch.
+
+Presentation only, so no rules version change.
+
 ## 2026-12-29 · A livelier shop, a cleaner board, and pegs before the drop
 
 Three notes from play on a phone.

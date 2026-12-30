@@ -200,6 +200,7 @@ import { createStage } from '../render/stage.ts';
 import { createLooks } from '../render/looks/looks.ts';
 import { critLabel, mountAimBar } from '../ui/aimBar.ts';
 import { mountAnnouncer } from '../ui/announce.ts';
+import { afterBootPaint, failBootScreen, liftBootScreen } from '../ui/bootScreen.ts';
 import { button, compactScore, el, money, score } from '../ui/dom.ts';
 import { mountHud, relicListBody, type RelicChip } from '../ui/hud.ts';
 import { mountMenu, TITLE_PLACES, type TitlePlace } from '../ui/menu.ts';
@@ -832,6 +833,7 @@ function main(): void {
       hopper.setLightGlass(quality === 'light');
     },
     isPaused: () => (tutDemo ? !tutDemo.scene || tutDemo.paused : paused),
+    onReady: liftBootScreen,
     afterRender(camera, width, height, scores) {
       view.protectChips(camera, width, height, discs, scores);
       if (!exhibitGlass.overlay.hidden) projectGlass(exhibitGlass.overlay, camera, width, height);
@@ -6454,4 +6456,11 @@ function main(): void {
   void stage.warmShaders();
 }
 
-main();
+afterBootPaint(() => {
+  try {
+    main();
+  } catch (error) {
+    failBootScreen();
+    throw error;
+  }
+});

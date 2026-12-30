@@ -57,6 +57,7 @@ export function createSavantFx(pegRadius: number) {
       depthWrite: false,
       toneMapped: false,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
     });
 
   // A short-lived figure otherwise releases the last reference to its

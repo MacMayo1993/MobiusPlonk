@@ -33,6 +33,7 @@ import type { LadderMarks } from '../app/ladder.ts';
 import { button, el, money, score } from './dom.ts';
 import { createPlonkWordmark } from './menu.ts';
 import { mobileFullscreenSetting } from './mobileFullscreen.ts';
+import { GOLD_INKS, middle, PLONK_INKS, rays, shower } from './sparkle.ts';
 
 /** Bodies for the dialogs: settings, help and codex, records, pause, and the end of a Contract. */
 
@@ -811,8 +812,18 @@ export interface EndHandlers {
 /** Two rows of cards, so a first win does not push the buttons off the page. */
 const END_CARDS = 6;
 
+/** The score of a won Contract lands in light and a throw of PLONKS. */
+function celebrate(body: HTMLElement): void {
+  const at = middle(body.isConnected ? body.querySelector('.stat-grid dd') : null);
+  if (!at) return;
+  rays(at.x, at.y, '#ffcf5c', 230, 1.4, true);
+  const colours = [...PLONK_INKS, ...GOLD_INKS];
+  shower({ ...at, count: 70, colours, shape: 'disc', speed: 560, wide: at.w / 3 });
+}
+
 export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
   const body = el('div', `modal-body end end-${model.won ? 'won' : 'lost'}`);
+  if (model.won) window.setTimeout(() => celebrate(body), 260);
   if (handlers.print) body.append(handlers.print);
   body.append(el('p', 'end-detail', model.detail));
   body.append(statGrid(model.stats.slice(0, 1)));
@@ -844,13 +855,13 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
         'Each five-level cycle offers a free upgrade, a Rare Peg Pack and a Savant choice. Seal rewards rise through cycle four.',
       ),
     );
-    const endless = button('Continue to Endless', 'btn pause-resume btn-wide', () =>
+    const endless = button('Continue to Endless', 'btn btn-primary btn-wide', () =>
       handlers.onEndless(),
     );
     endless.dataset.autofocus = '';
     actions.append(endless);
   }
-  const fresh = button('New Game', model.canEndless ? 'btn pause-chip' : 'btn btn-primary', () =>
+  const fresh = button('New Game', model.canEndless ? 'btn' : 'btn btn-primary', () =>
     handlers.onNewContract(),
   );
   if (!model.canEndless) fresh.dataset.autofocus = '';
@@ -861,11 +872,10 @@ export function endBody(model: EndModel, handlers: EndHandlers): HTMLElement {
     else line.textContent = model.ladder.text;
     body.append(line);
   }
-  if (next)
-    actions.append(button(`Play step ${next}`, 'btn pause-chip', () => handlers.onStep(next)));
+  if (next) actions.append(button(`Play step ${next}`, 'btn', () => handlers.onStep(next)));
   actions.append(fresh);
   if (!model.won) actions.append(button('Retry seed', 'btn', () => handlers.onRetry()));
-  actions.append(button('Mint', model.won ? 'btn pause-chip' : 'btn', () => handlers.onMenu()));
+  actions.append(button('Mint', 'btn', () => handlers.onMenu()));
   body.append(actions);
   if (model.stats.length > 1) {
     const details = el('details', 'end-breakdown');

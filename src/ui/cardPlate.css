@@ -235,7 +235,7 @@
   --ribbon-hi: var(--m-hi);
   --ribbon-lo: var(--m-lo);
 }
-.card.is-plate.rarity-legendary:not(.card-savant) .card-name.card-name {
+.card.is-plate.rarity-legendary .card-name.card-name {
   color: #1f1406 !important;
   background:
     linear-gradient(

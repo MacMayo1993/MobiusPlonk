@@ -115,8 +115,8 @@
   grid-row: 2;
   justify-content: center;
   padding: 0;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   color: var(--leaf-ink);
   background: transparent;
   border: 1px solid var(--leaf-rule);
@@ -582,7 +582,8 @@
 .mint-drawer .modal-close {
   padding: 0;
   justify-content: center;
-  height: 40px;
+  min-width: 44px;
+  height: 44px;
   color: var(--leaf-ink);
   background: transparent;
   border: 1px solid var(--leaf-rule);
@@ -1056,7 +1057,7 @@
   background: var(--byrne-paper);
 }
 .modal-scrim > .modal input[type='range'] {
-  height: 18px;
+  height: 44px;
 }
 
 /* =========================================================================
@@ -1074,7 +1075,7 @@
 }
 .mint-shop-book .shop-book-index .tut-chapter-tab {
   min-width: 0;
-  min-height: 34px;
+  min-height: 44px;
   padding: 4px 2px;
   font-size: clamp(0.55rem, 2.45vw, 0.68rem);
   letter-spacing: 0.03em;
@@ -1397,4 +1398,91 @@
 }
 .mint-shop-book .avant-bay-note {
   color: #6b5643;
+}
+
+/* A won Contract is the one page printed in gold: a gilt frame and title, and the score in foil on
+   the same bookcloth as the button that goes on. A lost one stays plain paper. */
+.modal-scrim.modal-end.is-won {
+  background: radial-gradient(
+    ellipse 90% 70% at 50% 34%,
+    rgb(150 104 26 / 0.5),
+    rgb(24 15 4 / 0.82) 78%
+  );
+}
+.modal-scrim.modal-end.is-won > .modal {
+  outline: 3px solid #d9b86a;
+  outline-offset: -5px;
+  box-shadow:
+    0 0 0 1px #2a1c06,
+    0 0 0 5px #b98a34,
+    0 0 0 6px #2a1c06,
+    0 0 54px rgb(255 207 92 / 0.42),
+    0 18px 40px rgb(0 0 0 / 0.5);
+}
+.modal-scrim.modal-end.is-won > .modal .modal-title {
+  color: #6b470c;
+  font-size: clamp(2.3rem, 11vw, 3.1rem);
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 1px 0 rgb(255 246 214 / 0.95),
+    0 0 18px rgb(255 214 120 / 0.8);
+}
+.modal-scrim.modal-end.is-won > .modal .end > .stat-grid {
+  padding: 8px 12px 12px;
+  border: 1px solid #142d40;
+  border-radius: 3px;
+  background: var(--cloth-face);
+  box-shadow: var(--cloth-lift);
+}
+.modal-scrim.modal-end.is-won > .modal .end > .stat-grid dt {
+  color: #ead8b4;
+}
+.modal-scrim.modal-end.is-won > .modal .end > .stat-grid dd {
+  color: #f8dc93;
+  font-weight: 600;
+  text-shadow:
+    0 -1px 0 rgb(0 0 0 / 0.5),
+    0 0 20px rgb(255 207 92 / 0.5);
+}
+@media (max-width: 400px), (max-height: 520px) and (orientation: landscape) {
+  .modal-scrim.modal-end > .modal .end-actions .btn:not(.btn-wide) {
+    padding-inline: 2px;
+    font-size: 0.92rem;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+}
+/* Short screens: the score and the way on fit together, so the drawing of the board gives way. */
+@media (max-height: 700px) {
+  .modal-end.is-won .run-print svg {
+    height: 84px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .modal-scrim.modal-end.is-won > .modal {
+    width: min(100%, 720px);
+  }
+  .modal-scrim.modal-end.is-won > .modal .modal-title {
+    font-size: 1.9rem;
+  }
+  .modal-end.is-won .run-print {
+    display: none;
+  }
+  .modal-end.is-won .end {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-auto-flow: dense;
+    gap: 8px 18px;
+    align-items: start;
+  }
+  .modal-end.is-won .end > * {
+    grid-column: 2;
+  }
+  .modal-end.is-won .end > :is(.end-detail:first-of-type, .stat-grid) {
+    grid-column: 1;
+  }
+  .modal-end.is-won .end > .stat-grid {
+    grid-row: 2 / span 4;
+  }
 }

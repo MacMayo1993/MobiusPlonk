@@ -131,7 +131,8 @@
       bottom: max(8px, env(safe-area-inset-bottom));
     }
     .board-zoom button {
-      min-height: 40px;
+      min-width: 44px;
+      min-height: 44px;
     }
     .hud-status {
       position: absolute;
@@ -196,8 +197,8 @@
       min-width: 44px;
     }
     .mint-action-label {
-      font-size: clamp(10.5px, 1.6vw, 12px);
-      letter-spacing: 0.02em;
+      font-size: clamp(11px, 1.4vw, 12px);
+      letter-spacing: 0;
     }
     /* Zoom sits under the rack, so its 44 px keys never cover the catcher row. */
     .board-zoom {

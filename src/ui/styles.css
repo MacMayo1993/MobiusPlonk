@@ -5642,7 +5642,7 @@ body[data-phase='menu'] {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
+  height: 44px;
   padding: 0 4px 0 8px;
   color: var(--ink-2);
   border-radius: var(--radius);
@@ -5940,7 +5940,7 @@ body[data-phase='menu'] {
 
 .segment {
   min-width: 56px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 12px;
   font-size: 0.8rem;
   font-weight: 500;
@@ -6545,6 +6545,11 @@ body[data-phase='menu'] {
 }
 .end-actions .btn-wide {
   grid-column: 1/-1;
+}
+/* Three buttons share a row, instead of leaving one alone on the next. */
+.end .end-actions:has(> .btn:first-child + .btn + .btn:last-child),
+.end .end-actions:has(> .btn-wide + .btn + .btn + .btn:last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .pause-links .btn:last-child:nth-child(odd) {
   grid-column: 1/-1;
@@ -7342,13 +7347,14 @@ body[data-phase='mint'] .bin-label {
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.95);
 }
 
+/* The PLONK is away; what it is and what it pays still have to be read. */
 .slot.is-airborne {
-  opacity: 0.45;
   border-style: dashed;
   box-shadow: none;
 }
 
 .slot.is-airborne .slot-chip {
+  opacity: 0.45;
   transform: scale(0.9);
 }
 
@@ -7813,7 +7819,7 @@ body[data-phase='mint'] .bin-label {
 
 .mint-upgrade-buy {
   min-width: 86px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px 10px;
   border-radius: 8px;
   font-family: var(--mono);
@@ -7843,7 +7849,7 @@ body[data-phase='mint'] .bin-label {
 }
 
 .mint-drawer > .btn-wide {
-  min-height: 42px;
+  min-height: 44px;
   border-radius: 10px;
   background: rgb(8 10 14 / 0.34);
   border: 1.25px solid #b8dcff;
@@ -12284,7 +12290,7 @@ button.ws-upg-art {
   background: transparent;
 }
 .shop-book .shop-book-actions .btn {
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 14px;
   border: 1px solid rgb(65 56 40 / 0.55);
   border-radius: 2px;

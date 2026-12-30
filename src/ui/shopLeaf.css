@@ -442,6 +442,8 @@
    detail sheet uses the same two. */
 .shop-leaf,
 .leaf-dialog,
+.setup-dock,
+.modal-end,
 .mint-shop-book {
   --stock-face:
     linear-gradient(
@@ -580,8 +582,8 @@
   top: max(6px, env(safe-area-inset-top));
   left: max(6px, env(safe-area-inset-left));
   z-index: 4;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   background: var(--chrome-surface);
   border: 1.5px solid var(--chrome-brass);
   border-radius: 4px;

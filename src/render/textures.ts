@@ -156,52 +156,62 @@ export function opticalGlassRoughnessTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-/**
- * Machined height map for the Möbius band's track channels and cross-milled ribs: dark grooves
- * with crisp bevelled shoulders so specular light breaks physically across the curved twist.
- */
-export function bandGrooveBumpTexture(): THREE.CanvasTexture {
-  const [canvas, g] = surface(256, 512);
-  g.fillStyle = 'rgb(150,150,150)';
-  g.fillRect(0, 0, 256, 512);
-  // Subtle directional brushed grain along u (canvas x).
-  const random = grain(0x4c91);
-  for (let i = 0; i < 900; i++) {
-    const y = random() * 512;
-    const shade = Math.round(132 + random() * 38);
-    g.fillStyle = `rgba(${shade},${shade},${shade},0.4)`;
-    g.fillRect(random() * 256 - 48, y, 36 + random() * 160, 1);
-  }
-  // Fine transverse milled ribs across the band (make the 180° twist catch specular highlights).
-  for (let x = 0; x < 256; x += 64) {
-    g.fillStyle = 'rgb(76,76,76)';
-    g.fillRect(x, 0, 4, 512);
-    g.fillStyle = 'rgb(206,206,206)';
-    g.fillRect(x + 4, 0, 3, 512);
-  }
-  // Twin recessed guideway rails running along the band.
-  for (const y of [128, 384]) {
-    g.fillStyle = 'rgb(52,52,52)';
-    g.fillRect(0, y - 8, 256, 16);
-    g.fillStyle = 'rgb(220,220,220)';
-    g.fillRect(0, y - 11, 256, 3);
-    g.fillRect(0, y + 8, 256, 3);
-  }
-  // Raised shoulder rims along both outer edges.
-  g.fillStyle = 'rgb(230,230,230)';
-  g.fillRect(0, 0, 256, 14);
-  g.fillRect(0, 498, 256, 14);
-  g.fillStyle = 'rgb(70,70,70)';
-  g.fillRect(0, 14, 256, 4);
-  g.fillRect(0, 494, 256, 4);
-  return dataTexture(canvas);
-}
-
 /** Surface and glow colours of the two faces, as CSS. */
 const FACE_CSS: Record<Face, { base: string; deep: string; light: string }> = {
   0: { base: '#437bb3', deep: '#043365', light: '#75a7e3' },
   1: { base: '#b85637', deep: '#6d2b1a', light: '#e8987b' },
 };
+
+/** The ink of a column open at both ends: its shaft, its mouths and its label's arrow. */
+export const OPEN_COLUMN = 0x7fe3d4;
+
+/**
+ * The column a chip can fall right through: a shaft of sea-green glass, brightest at its two mouths,
+ * with arrowheads leading out of each, since either end leads to the other.
+ */
+function openShaft(
+  g: CanvasRenderingContext2D,
+  cabinet: Cabinet,
+  px: (x: number) => number,
+  py: (y: number) => number,
+  w: number,
+  h: number,
+): void {
+  const width = w / cabinet.bins.length;
+  const left = cabinet.openColumn! * width;
+  const ink = (alpha: number): string => `rgba(127,227,212,${alpha})`;
+  const shaft = g.createLinearGradient(0, 0, 0, h);
+  for (const [at, alpha] of [
+    [0, 0.95],
+    [0.16, 0.62],
+    [0.5, 0.3],
+    [0.84, 0.62],
+    [1, 0.95],
+  ] as const)
+    shaft.addColorStop(at, ink(alpha));
+  g.fillStyle = shaft;
+  g.fillRect(left, 0, width, h);
+  const middle = left + width / 2;
+  const span = px(cabinet.railRight) / 28;
+  g.lineWidth = span / 3.2;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  const top = py(cabinet.topBins?.bottom ?? cabinet.launchY);
+  const bottom = py(cabinet.binTop);
+  for (const [mouth, out] of [
+    [top, -1],
+    [bottom, 1],
+  ] as const)
+    for (let i = 0; i < 3; i++) {
+      const tip = mouth - out * span * (1 + i * 1.7);
+      g.strokeStyle = `rgba(226,255,249,${0.95 - i * 0.26})`;
+      g.beginPath();
+      g.moveTo(middle - span, tip - out * span * 0.8);
+      g.lineTo(middle, tip);
+      g.lineTo(middle + span, tip - out * span * 0.8);
+      g.stroke();
+    }
+}
 
 /**
  * Markings etched into the glass board, white on transparent: a fine dot field, a ring round
@@ -255,6 +265,8 @@ export function etchTexture(cabinet: Cabinet, frame: CabinetFrame): THREE.Canvas
       }
     }
   }
+
+  if (cabinet.openColumn !== undefined) openShaft(g, cabinet, px, py, w, h);
 
   // Etch only the socket lip so the board remains visible through an empty glass ring.
   const pegs = buildPegs(cabinet);
@@ -714,8 +726,11 @@ export function shadowTexture(contact = false): THREE.CanvasTexture {
   return colourTexture(canvas);
 }
 
-/** The sky the cabinet hangs in: its size in pixels, square so it can cover any screen. */
-const BACKDROP_SIZE = 1536;
+/**
+ * The size of the stand-in sky, in pixels, square so it can cover any screen. It shows only until a
+ * painting has loaded, so it is small: painted full size it held up the first frame.
+ */
+const BACKDROP_SIZE = 256;
 
 /**
  * A painted day sky: cerulean deepening toward the top, paling to a warm haze lower down, with
@@ -796,14 +811,6 @@ export function backdropTexture(): THREE.CanvasTexture {
   ];
   for (const [x, y, w] of clouds) cloud(x * size, y * size, w * size, w * size * 0.36);
 
-  // Fine paint grain, so the flat sky reads as a painted surface and does not band.
-  for (let i = 0; i < 60000; i++) {
-    const light = random() < 0.5;
-    g.fillStyle = light
-      ? `rgba(255,252,244,${random() * 0.035})`
-      : `rgba(40,48,60,${random() * 0.03})`;
-    g.fillRect(random() * size, random() * size, 1.5, 1.5);
-  }
   return colourTexture(canvas);
 }
 
