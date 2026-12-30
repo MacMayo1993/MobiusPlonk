@@ -1,4 +1,5 @@
 import { adaptiveQuality, pixelCap, type Quality } from './adaptiveQuality.ts';
+import { boardReady } from './boardReady.ts';
 import { coveredFrames } from './coveredFrames.ts';
 import { warmPasses } from './warmPasses.ts';
 import { lightSky } from './sky.ts';
@@ -183,7 +184,7 @@ export interface StageOptions {
   /** Sample visible play only. Manual profiling retains its own switches. */
   measurePlay?(): boolean;
   setQuality?(quality: Quality): void;
-  /** Once, when the cabinet has been drawn against its own painting. */
+  /** Once, when the cabinet can be shown (`boardReady.ts`). */
   onReady?(): void;
   afterRender?(
     camera: THREE.Camera,
@@ -207,8 +208,6 @@ const GLIDE_SECONDS = 0.85;
 /** Pixels at the bottom of a phone's board slot for the level plate and the zoom buttons. */
 const BUTTON_ROW = 64;
 const BASE_PITCH = 0.07;
-/** On a slow connection the board is shown on the stand-in sky after this many milliseconds. */
-const PAINTING_WAIT = 2500;
 const MAX_PIXELS = 4_000_000;
 const ROOM_LIGHT = { environment: 0.92, rim: 1.28, hemi: 0.26 } as const;
 
@@ -254,15 +253,12 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   const twist = createSkyTwist(options.prefs);
   twist.setPainting(activeBackdrop);
   scene.add(twist.mesh);
-  /** Whether the first painting is in, or has failed and left the stand-in sky. */
-  let painted = false;
-  let firstDraw = 0;
-  let ready = false;
+  const readiness = boardReady(() => options.onReady?.());
   /** The next painting arrives by turning the sky over. */
   let revealNext = false;
   const showPainting = (painting: THREE.Texture): void => {
     const previous = activeBackdrop;
-    painted = true;
+    readiness.painted();
     activeBackdrop = painting;
     fitBackdropCover(painting, viewport.x || 1, viewport.y || 1, activeFlip);
     if (revealNext && previous !== painting) twist.reveal(previous, painting);
@@ -620,13 +616,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     hooks?.afterDraw();
     labels.render(scene, camera);
     options.afterRender?.(camera, viewport.x, viewport.y, labels.scores);
-    if (!ready) {
-      firstDraw ||= time;
-      if (painted || time - firstDraw > PAINTING_WAIT) {
-        ready = true;
-        options.onReady?.();
-      }
-    }
+    readiness.drawn();
     hooks?.end();
   });
 
@@ -806,7 +796,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
         undefined,
         () => {
           // Keep procedural sky fallback if an asset is unavailable.
-          painted = true;
+          readiness.painted();
           frames.wake();
         },
       );
@@ -847,6 +837,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     dispose() {
       disposed = true;
       renderer.setAnimationLoop(null);
+      readiness.dispose();
       observer.disconnect();
       document.removeEventListener('visibilitychange', resume);
       renderer.domElement.removeEventListener('webglcontextrestored', resume);
