@@ -29,6 +29,19 @@
   fill: #261804;
   text-anchor: middle;
 }
+/* A PLONK falling in from the drop track passes in front of the frames (galleryVitrine.ts). */
+.vitrine-frame[data-passing] {
+  -webkit-mask-image: radial-gradient(
+    circle var(--pass-r) at calc(50% + var(--pass-x)) calc(50% + var(--pass-y)),
+    transparent calc(100% - 1px),
+    #000 100%
+  );
+  mask-image: radial-gradient(
+    circle var(--pass-r) at calc(50% + var(--pass-x)) calc(50% + var(--pass-y)),
+    transparent calc(100% - 1px),
+    #000 100%
+  );
+}
 .vitrine-frame[data-covered] {
   filter: grayscale(1) brightness(0.48);
 }

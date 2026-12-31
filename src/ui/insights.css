@@ -802,6 +802,17 @@
   box-shadow: 1px 0 0 #94653059;
   padding-inline: 0.035em;
   font-variant-numeric: tabular-nums lining-nums;
+  position: relative;
+}
+/* The figure a wheel has just turned past: above the new one going up, below it going down. */
+.hud-score-total span[data-was]::before {
+  content: attr(data-was);
+  position: absolute;
+  inset: -100% 0 100%;
+  text-align: center;
+}
+.hud-score-total span[data-way='down']::before {
+  inset: 100% 0 -100%;
 }
 .hud-score-total span:last-child {
   box-shadow: none;

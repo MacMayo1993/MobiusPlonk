@@ -1,5 +1,44 @@
 # Design log
 
+## 2026-12-31 · PLONKS with weight, and straight back to aiming
+
+**An ordinary drop no longer opens a page.** This changes the 2026-12-14 recap, which followed every
+drop. That page took one exact tap to leave and slid the board away and back, about a hundred times
+a run, to repeat a score the window had already counted live. Now:
+
+- The meter goes live as soon as the last PLONK settles. A strip under the track keeps what the
+  drop did and what is left to go, and opens the same results page on a tap.
+- A drop worth a quarter of the goal, or one that takes points away, is counted over the board
+  first (`COUNT_FROM`). Any press cuts it short.
+- Clearing a round or a level, a record, the end of a Daily and the end of a run still open the page.
+- Skip and the meter share a place, so a press just after a drop is ignored until the tapping stops.
+  It never spends the next PLONK.
+- Settings has **Full results page** for players who want it after every drop.
+
+**A PLONK has weight.** It used to be a stiff disc that turned at a fixed rate. It now gives on impact
+and rings back, keeps the spin a peg puts on it, leans into its path, and swings a little past flat
+when it changes face, on one damped spring, h(t) = h0 e^(-zwt) cos(wd t) (`chipMotion.ts`). All of it
+is drawn over the simulated path: where a PLONK goes and what it hits are unchanged.
+
+**You can follow it all the way down.** The gallery's cards are page elements over the picture, so a
+launched PLONK vanished behind them for about a fifth of a second. The card it passes now opens a
+round window for it.
+
+**The crossing swells.** The band's light went from nothing to full in one frame, which bleached the
+case, and the band opened behind a hard moving line. The light now takes 0.12 seconds to come up and
+the edge dissolves.
+
+**The score turns like an odometer.** Each old digit rides out as the new one rides in. Before, the
+window was empty for a few frames on every hit.
+
+**Steadier frames.**
+
+- Everything a drop can show is drawn once into a single pixel at startup, so no shader or effect is
+  prepared mid-drop (`rehearsal.ts`). It was 22 shaders in the first drop.
+- A material worn by both plain and instanced meshes made three.js rebuild its settings about twenty
+  times a frame. Each kind of mesh now has its own twin of the material (`materialTwins.ts`).
+- The page's sparkle canvas keeps its buffer between bursts instead of making a new one per launch.
+
 ## 2026-12-29 · Lighter frames, a clear board, and the weakest screens
 
 An audit found one object behind most of the frame's cost and the worst of its clutter: the band

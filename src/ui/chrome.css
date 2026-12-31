@@ -753,7 +753,7 @@
   pointer-events: none;
   animation: none;
 }
-#app .hud-drop-slot .tally-source :is(.source-name, .source-text, .tally-receipt-btn) {
+#app .hud-drop-slot .tally-source :is(.source-name, .source-text) {
   color: #fff5de;
   font: 600 14px/1 var(--display);
   text-shadow: 0 1px 2px #211b15;
@@ -775,18 +775,70 @@
   padding-left: 11px;
 }
 #app .hud-drop-slot > .tally-source.is-receipt:not([hidden]) {
-  inset: calc(100% + 19px) auto auto 50%;
+  inset: calc(100% + 14px) auto auto 50%;
   width: max-content;
   max-width: calc(100% - 6px);
-  gap: 7px;
-  padding: 0 4px 0 8px;
+  overflow: visible;
   transform: translateX(-50%);
-  border-radius: 6px;
-  background: rgb(31 30 34 / 0.91);
-  pointer-events: auto;
+  pointer-events: none;
 }
-#app .tally-receipt-btn {
-  min-height: 26px;
+/* What the last drop did, under the track while the next one is aimed. */
+#app .drop-result {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 12px;
+  color: #fff1d6;
+  background: rgb(27 26 31 / 0.94);
+  border: 1px solid #cda8679c;
+  border-radius: 16px;
+  box-shadow: 0 2px 8px rgb(10 8 14 / 0.4);
+  font: 600 15px/1 var(--display);
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+}
+/* A thumb gets the strip and the clear space around it. */
+#app .drop-result::before {
+  content: '';
+  position: absolute;
+  inset: -7px 0 -8px;
+}
+.drop-result-gain {
+  color: #ffd98a;
+  font-size: 17px;
+}
+.drop-result-gain.is-loss {
+  color: #ff9d86;
+}
+.drop-result-more {
+  color: #a9d3f2;
+}
+.drop-result-more::after {
+  content: ' ›';
+}
+:root[data-motion='full'] .drop-result {
+  animation: drop-result-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.12) both;
+}
+@keyframes drop-result-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.92);
+  }
+}
+/* The count sits over the live board. The board itself stays in place under it. */
+#board > .tally-show {
+  position: absolute;
+  inset: 0 0 auto;
+  top: 34%;
+}
+/* One part is the total itself. */
+#board > .tally-show.is-plain .tally-parts {
+  visibility: hidden;
 }
 #app .hud-bridge:has(.tally-source.is-receipt:not([hidden])) .combo-lane {
   visibility: hidden;

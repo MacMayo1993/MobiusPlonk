@@ -30,6 +30,7 @@ export function playTally(
   const node = el('div', 'tally-show');
   node.setAttribute('aria-hidden', 'true');
   node.classList.toggle('is-debit', debit);
+  node.classList.toggle('is-plain', steps.length === 1);
   node.style.setProperty('--weight', weight.toFixed(2));
   const parts = el('div', 'tally-parts');
   const total = el('strong', 'tally-total');

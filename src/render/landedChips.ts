@@ -30,7 +30,7 @@ export function createLandedChips(root: THREE.Group) {
     for (const batch of batches.values()) batch.count = 0;
     for (const coin of coins) {
       if (!coin.visible) continue;
-      coin.updateMatrix();
+      if (coin.matrixAutoUpdate) coin.updateMatrix();
       for (const part of solids(coin)) {
         const key = part.geometry.id + '/' + part.material.id;
         let batch = batches.get(key);
@@ -145,7 +145,8 @@ export function createFlyingChips(root: THREE.Group) {
       for (const batch of batches) batch.count = 0;
     },
     add(coin: THREE.Object3D): void {
-      coin.updateMatrix();
+      // A coin that poses itself (`discsView.ts`) has its matrix ready.
+      if (coin.matrixAutoUpdate) coin.updateMatrix();
       const list = piecesOf(coin);
       for (let i = 0; i < list.length; i++) {
         const piece = list[i]!;

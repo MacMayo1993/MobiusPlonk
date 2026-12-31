@@ -1,6 +1,8 @@
 import { adaptiveQuality, pixelCap, type Quality } from './adaptiveQuality.ts';
 import { boardReady } from './boardReady.ts';
 import { coveredFrames } from './coveredFrames.ts';
+import { splitSharedMaterials } from './materialTwins.ts';
+import { rehearse } from './rehearsal.ts';
 import { warmPasses } from './warmPasses.ts';
 import { lightSky } from './sky.ts';
 import { createSkyTwist } from './fx/skyTwist.ts';
@@ -221,6 +223,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   // Neutral keeps enamel, cobalt and vermilion close to their specified hues.
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1;
+  // Reading back each shader's log stops the page until the driver answers.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   // The glass board samples the scene behind it from a second render; it is blurred by the
@@ -827,12 +831,15 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     async warmShaders() {
       // A shader is built for the target it draws into: the multisampled pass draws linear and
       // untoned, the canvas toned and sRGB. Build the ones the loop actually draws with.
+      splitSharedMaterials(scene);
       const previous = renderer.getRenderTarget();
       renderer.setRenderTarget(direct ? null : composer.readBuffer);
       const ready = renderer.compileAsync(scene, camera);
       renderer.setRenderTarget(previous);
       if (!direct) warmPasses(renderer, scene, output, activeBackdrop);
       await ready;
+      if (!disposed && !presentation && !renderer.getContext().isContextLost())
+        rehearse(renderer, scene, camera, composer.readBuffer);
     },
     dispose() {
       disposed = true;

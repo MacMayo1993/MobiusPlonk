@@ -80,6 +80,9 @@ export function tallySteps(
 export const tallyWeight = (payout: number, goal: number): number =>
   goal > 0 ? Math.min(1, Math.sqrt(Math.max(0, payout) / goal)) : 0;
 
+/** A drop is counted over the live board once it is worth a quarter of the goal. */
+export const COUNT_FROM = 0.5;
+
 /** The whole count, from 0.7 to 1.5 seconds. Fast playback keeps every count short. */
 export const tallyLength = (weight: number, fast: boolean): number =>
   fast ? 600 : 700 + 800 * weight;

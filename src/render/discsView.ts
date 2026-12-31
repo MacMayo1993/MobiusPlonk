@@ -25,6 +25,15 @@ import {
 } from './palette.ts';
 import { chipFaceTexture, chipRimTexture, fusionFaceTexture, glowTexture } from './textures.ts';
 import { createTrailMaterial } from './trailMaterial.ts';
+import {
+  bendPose,
+  createChipMotion,
+  cutPath,
+  faceAt,
+  ringing,
+  stepMotion,
+  type ChipMotion,
+} from './chipMotion.ts';
 
 const STEEL_RADIUS = 1.135;
 const STEEL_TUBE = 0.05;
@@ -412,6 +421,8 @@ const scoreFigure = (n: number) =>
   n < 1e6 ? scoreDigits.format(n) : n < 1e15 ? compact.format(n) : formatBoardTotal(n);
 /** How far a chip banks at full steering force, in radians. */
 const STEER_BANK = 0.55;
+/** Radians a second a PLONK leaves the drop track turning at. */
+const LAUNCH_SPIN = 2.4;
 /** A frame-to-frame jump longer than this is a cut (seam crossing), not motion. */
 const CUT = 1;
 
@@ -608,8 +619,10 @@ interface Entry {
   turns: number;
   face: Face;
   spin: number;
-  /** The lean added to the turn last frame. */
-  bank: number;
+  readonly motion: ChipMotion;
+  /** How far it has moved since the motion was last stepped, in scene units. */
+  dx: number;
+  dy: number;
   hidden: boolean;
   live: boolean;
   resting: boolean;
@@ -650,6 +663,7 @@ export function createDiscsView(
   // Likewise the flying batches, from a sample chip wearing each score rim in turn: the warm-up
   // compiles hidden objects, the frame never draws an empty batch.
   const flying = createFlyingChips(root);
+  let chipScale = 1;
   const flightSample = makeDisc(undefined, true);
   flying.begin();
   for (let tier = 0; tier <= POWER_STEPS.length; tier++) {
@@ -659,8 +673,16 @@ export function createDiscsView(
   flying.add(makeDisc(NEGA_FINISH, true));
   flying.begin();
   flying.end();
+  /** The batches draw this pose: where the coin is, plus how it is bent by its last hit. */
+  const pose = (entry: Entry): void => {
+    entry.object.updateMatrix();
+    bendPose(entry.object.matrix.elements, entry.motion, radius * chipScale);
+    entry.object.matrixWorldNeedsUpdate = true;
+  };
   const addFlying = (entry: Entry): void => {
-    if (entry.live && !entry.resting && entry.object.visible) flying.add(entry.object);
+    if (!entry.live || entry.resting || !entry.object.visible) return;
+    pose(entry);
+    flying.add(entry.object);
   };
   function drawFlying(): void {
     flying.begin();
@@ -671,7 +693,9 @@ export function createDiscsView(
   function drawLanded(): void {
     const objects: THREE.Object3D[] = [];
     for (const entry of pool.values()) {
-      if (entry.live && entry.resting) objects.push(entry.object);
+      if (!entry.live || !entry.resting) continue;
+      pose(entry);
+      objects.push(entry.object);
     }
     batchLanded(objects);
   }
@@ -794,12 +818,10 @@ export function createDiscsView(
       if (tag) tag.landed = 0.7;
     }
   }
-  let chipScale = 1;
   const sizeEntry = (entry: Entry): void => {
     entry.object.scale.setScalar(chipScale);
     entry.halo.scale.setScalar(radius * 3.4 * chipScale);
   };
-  const FLIP_SPEED = Math.PI / 0.2; // radians per second
   const trailMaterial = createTrailMaterial();
   // Compile with the actual four-component vertex colours. Reuse
   // this buffer on the first flight instead of keeping a spare trail alive.
@@ -822,6 +844,14 @@ export function createDiscsView(
   const LIGHT_NEGA = new THREE.Color(0xac5143);
   const LIGHT_FUSION = new THREE.Color(FUSION_LIGHT);
   const LIGHT_BANKED = new THREE.Color(0xedd089);
+
+  /** Show the face it has, with no turn left to run. */
+  const show = (entry: Entry): void => {
+    faceAt(entry.motion, entry.turns * Math.PI);
+    entry.object.rotation.y = entry.motion.turn.at;
+  };
+  /** Which way a turn on its own axis looks from the front: the far side runs the other way. */
+  const facing = (entry: Entry): number => Math.sign(Math.cos(entry.motion.turn.at)) || 1;
 
   const clearTrail = (entry: Entry): void => {
     entry.trail.points.length = 0;
@@ -882,6 +912,8 @@ export function createDiscsView(
         let entry = pool.get(disc.id);
         if (!entry) {
           const object = makeDisc(disc.finish, !resting);
+          // `pose` writes the matrix, so the scene must not rebuild it.
+          object.matrixAutoUpdate = false;
           object.rotation.y = disc.face * Math.PI;
           const halo = new THREE.Mesh(
             haloGeometry,
@@ -903,7 +935,9 @@ export function createDiscsView(
             turns: disc.face,
             face: disc.face,
             spin: 0,
-            bank: 0,
+            motion: createChipMotion(),
+            dx: 0,
+            dy: 0,
             hidden: hiddenBeforeSpawn.delete(disc.id),
             live: false,
             resting,
@@ -921,6 +955,8 @@ export function createDiscsView(
           // Landed chips return to ordinary scene depth inside their payout pocket.
           root.remove(entry.object);
           entry.object = makeDisc(disc.finish, !resting);
+          entry.object.matrixAutoUpdate = false;
+          entry.object.rotation.y = entry.motion.turn.at;
           entry.finish = disc.finish;
           root.add(entry.object);
           sizeEntry(entry);
@@ -931,20 +967,28 @@ export function createDiscsView(
           entry.face = disc.face;
           entry.turns = disc.face;
           entry.spin = 0;
-          entry.object.rotation.y = disc.face * Math.PI;
+          // A straight fall still turns a little, one way or the other.
+          entry.motion.spin = resting ? 0 : disc.id % 2 ? LAUNCH_SPIN : -LAUNCH_SPIN;
+          show(entry);
         } else if (disc.face !== entry.face) {
           entry.face = disc.face;
           entry.turns += 1;
           // While hidden (riding the band) the flip happens out of sight.
-          if (prefs.reducedMotion || entry.hidden) entry.object.rotation.y = entry.turns * Math.PI;
+          if (prefs.reducedMotion || entry.hidden) show(entry);
         }
         const surface = resting ? (restingZ.get(disc.id) ?? SLAB_Z) : 0;
         const next = frame.toWorld(disc.x, disc.y, surface + DISC_Z + (disc.lift ?? 0));
-        if (!entry.live || next.distanceTo(entry.last) > CUT) clearTrail(entry);
-        else {
+        if (!entry.live || next.distanceTo(entry.last) > CUT) {
+          clearTrail(entry);
+          cutPath(entry.motion);
+          entry.dx = entry.dy = 0;
+        } else {
           if (resting || entry.resting) clearTrail(entry);
           const dx = next.x - entry.last.x;
-          entry.spin -= (dx / radius) * Math.sign(Math.cos(entry.object.rotation.y) || 1);
+          entry.dx += dx;
+          entry.dy += next.y - entry.last.y;
+          // In its pocket it rolls with the floor, and stops when it stops.
+          if (resting) entry.spin -= (dx / radius) * facing(entry);
         }
         entry.resting = resting;
         if (disc.braided && !entry.braided) {
@@ -955,7 +999,7 @@ export function createDiscsView(
         entry.banked = !!disc.banked;
         if (resting) {
           entry.turns = disc.face;
-          entry.object.rotation.y = disc.face * Math.PI;
+          show(entry);
         }
         entry.live = true;
         entry.last.copy(next);
@@ -1001,7 +1045,7 @@ export function createDiscsView(
       if (entry.resting) drawLanded();
       if (hidden) {
         clearTrail(entry);
-        entry.object.rotation.y = entry.turns * Math.PI;
+        show(entry);
       }
       drawFlying();
     },
@@ -1056,7 +1100,7 @@ export function createDiscsView(
       hiddenBeforeSpawn.clear();
       for (const entry of pool.values()) {
         entry.hidden = false;
-        entry.object.rotation.y = entry.turns * Math.PI;
+        show(entry);
         clearTrail(entry);
       }
       for (const slot of chipLights) {
@@ -1070,6 +1114,7 @@ export function createDiscsView(
       let first: Entry | undefined, second: Entry | undefined;
       let bright = -1,
         next = -1;
+      let settling = false;
       lens?.beginPower();
       helixPhase = (helixPhase + dt * 6) % (Math.PI * 2);
       evolution.begin();
@@ -1119,14 +1164,26 @@ export function createDiscsView(
           entry.trail.mesh.visible = false;
           continue;
         }
-        const target = entry.turns * Math.PI;
-        // The turn runs on its own; the bank into a steered lean rides on top of it.
-        entry.object.rotation.y = Math.min(
-          target,
-          entry.object.rotation.y - entry.bank + FLIP_SPEED * dt,
-        );
-        entry.bank = entry.resting || prefs.reducedMotion ? 0 : pull * STEER_BANK;
-        entry.object.rotation.y += entry.bank;
+        const { motion } = entry;
+        const scaled = radius * chipScale;
+        const bent = entry.resting && ringing(motion);
+        if (!entry.resting || bent || entry.dx || entry.dy)
+          stepMotion(
+            motion,
+            dt,
+            entry.dx / scaled,
+            entry.dy / scaled,
+            entry.turns * Math.PI,
+            entry.resting ? 0 : pull * STEER_BANK,
+            prefs.reducedMotion,
+          );
+        entry.dx = entry.dy = 0;
+        // Landed PLONKS are drawn once and kept. Draw them again only while one still rings.
+        if (entry.resting) settling ||= bent || ringing(motion);
+        else {
+          entry.spin += motion.spin * dt * facing(entry);
+          entry.object.rotation.set(0, motion.turn.at + motion.lean, entry.spin);
+        }
         // A real shadow is the absence of light, not a colour: it stays neutral. (A banked chip's
         // gold glow is a signal, not a shadow, and keeps its colour.)
         if (entry.banked) entry.halo.material.color.setHex(0xedc675);
@@ -1237,6 +1294,7 @@ export function createDiscsView(
 
       evolution.flush();
       light.flush(!crowded);
+      if (settling) drawLanded();
       drawFlying();
 
       // Track up to two airborne chips with subtle physical point lights so nearby pins and glass

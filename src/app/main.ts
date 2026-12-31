@@ -209,7 +209,7 @@ import { createTitleTurn } from '../ui/titleTurn.ts';
 import { clearSparkle, GOLD_INKS, PLONK_INKS, rays, shower } from '../ui/sparkle.ts';
 import { scatterTitle } from '../ui/titleScatter.ts';
 import { playTally, type TallyShow } from '../ui/tallyShow.ts';
-import { tallySteps, tallyWeight, type TallyStep } from '../ui/tallySteps.ts';
+import { COUNT_FROM, tallySteps, tallyWeight, type TallyStep } from '../ui/tallySteps.ts';
 import {
   mintIntroBody,
   mountRunGuide,
@@ -836,6 +836,7 @@ function main(): void {
     onReady: liftBootScreen,
     afterRender(camera, width, height, scores) {
       view.protectChips(camera, width, height, discs, scores);
+      vitrine.letPass(discs, camera, width, height);
       if (!exhibitGlass.overlay.hidden) projectGlass(exhibitGlass.overlay, camera, width, height);
       if (!heatmap.overlay.hidden) projectGlass(heatmap.overlay, camera, width, height);
       if (!houseVisitors.overlay.hidden) projectGlass(houseVisitors.overlay, camera, width, height);
@@ -928,6 +929,7 @@ function main(): void {
   const daily = createDaily();
   const album = createAlbum(comboLog.list);
   function clearLanded() {
+    boardCount?.finish();
     playback.clearResting();
     histories.clear();
     seal.clear();
@@ -2669,6 +2671,12 @@ function main(): void {
     // The second half of a double tap on the title must not spend a drop.
     if (app.classList.contains('is-arriving')) return;
     if (guideLoad === generation || quotaOpen || show.playing()) return;
+    if (spentPress) return;
+    // Someone still tapping is still skipping: the guard lasts until they stop.
+    if (performance.now() < aimFrom) {
+      aimFrom = performance.now() + AIM_GRACE_MS;
+      return;
+    }
     if (mode !== 'game' || !shown || shown.phase !== 'aiming' || playing !== 'none' || busy) return;
     sound.unlock();
     // A press while the pegs are still going in hurries them. It never spends a drop.
@@ -2919,6 +2927,89 @@ function main(): void {
     });
   }
 
+  interface DropCount {
+    readonly steps: TallyStep[];
+    readonly before: number;
+    readonly weight: number;
+    readonly debit: boolean;
+  }
+  const countsUp = (count: DropCount): boolean =>
+    count.steps.length > 0 && !skipping && !prefs.reducedMotion && prefs.popups;
+  /** One part of the count lands: its sound, its tap, and the board's answer to the last. */
+  function landCount({ weight, debit }: DropCount, index: number, last: boolean): void {
+    sound.count(index, weight, last);
+    haptics.action(last ? 'latch' : 'detent', false);
+    if (!last) return;
+    // A sheet lets the board rest. Wake it for the shake and the sparks.
+    stage.invalidate();
+    if (debit) return;
+    stage.rig.shake(0.12 + 0.5 * weight);
+    if (prefs.flashes && weight > 0.35)
+      particles.burst({
+        foil: true,
+        at: frame.toWorld(cabinet.width / 2, (frame.top + frame.bottom) / 2),
+        colour: GOLD,
+        count: Math.round(70 * weight),
+        speed: 3 + 3 * weight,
+        life: 0.9,
+        size: 0.06,
+      });
+  }
+
+  /** The count now running on the board. A press ends it, and does nothing else. */
+  let boardCount: TallyShow | null = null;
+  let spentPress = false;
+  /**
+   * Skip and the meter share a place, and a press meant for Skip or the count can land just after
+   * the drop it was for. It must not spend the next one.
+   */
+  let aimFrom = 0;
+  const AIM_GRACE_MS = 380;
+  window.addEventListener(
+    'pointerdown',
+    () => {
+      spentPress = boardCount !== null;
+      boardCount?.finish();
+    },
+    true,
+  );
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      spentPress = false;
+      if (!boardCount || (event.key !== ' ' && event.key !== 'Enter')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) boardCount.finish();
+    },
+    true,
+  );
+  /**
+   * Celebrate a drop over the live board. The score above it has climbed all the way down, so a
+   * small drop has nothing left to say and goes straight back to aiming.
+   */
+  function countOnBoard(count: DropCount): Promise<void> {
+    if (!countsUp(count) || (!count.debit && count.weight < COUNT_FROM)) return Promise.resolve();
+    // The big numeral carries the points up. The catcher's tag would say the same thing twice.
+    deposits.clear();
+    return new Promise((resolve) => {
+      const destination = hud.scoreTarget;
+      destination.classList.remove('bank-arrived', 'bank-debit');
+      boardCount = playTally(board, count.steps, {
+        weight: count.weight,
+        debit: count.debit,
+        destination,
+        fast: settings.speed > 1,
+        onStep: (index, last) => landCount(count, index, last),
+        onBank(progress) {
+          if (progress < 1) return;
+          boardCount = null;
+          resolve();
+        },
+      });
+    });
+  }
+
   function showDropSummary(
     result: ReturnType<typeof roundClearModel> | ReturnType<typeof dropRecapModel>,
     adjustment: string | null,
@@ -2927,7 +3018,7 @@ function main(): void {
     onReceipt: () => void,
     focus: LandingFocus | undefined,
     big: boolean,
-    count: { steps: TallyStep[]; before: number; weight: number; debit: boolean },
+    count: DropCount,
   ): Promise<void> {
     return new Promise((resolve) => {
       let tallyShow: TallyShow | null = null;
@@ -2981,31 +3072,14 @@ function main(): void {
       showPaths(routes, focus);
       stage.setBoardView(1, 0, 0);
       stage.setTopAligned(false);
-      if (!count.steps.length || skipping || prefs.reducedMotion || !prefs.popups) return;
+      if (!countsUp(count)) return;
       const { weight, debit, before } = count;
       tallyShow = playTally(modal.element, count.steps, {
         weight,
         debit,
         destination: total,
         fast: settings.speed > 1,
-        onStep(index, last) {
-          sound.count(index, weight, last);
-          haptics.action(last ? 'latch' : 'detent', false);
-          if (!last) return;
-          // The sheet lets the board rest. Wake it for the shake and the sparks.
-          stage.invalidate();
-          if (!debit) stage.rig.shake(0.12 + 0.5 * weight);
-          if (!debit && prefs.flashes && weight > 0.35)
-            particles.burst({
-              foil: true,
-              at: frame.toWorld(cabinet.width / 2, (frame.top + frame.bottom) / 2),
-              colour: GOLD,
-              count: Math.round(70 * weight),
-              speed: 3 + 3 * weight,
-              life: 0.9,
-              size: 0.06,
-            });
-        },
+        onStep: (index, last) => landCount(count, index, last),
         onBank: (progress) => {
           recapScore(page, before, result.points, progress);
           if (progress > 0 && progress < 1 && focus && prefs.flashes && !prefs.reducedMotion)
@@ -3097,7 +3171,7 @@ function main(): void {
           .join(' · ') || lineText(headline)
       : '';
     const landedThisStage = [...histories.values()];
-    openLastReceipt = () => {
+    const openReceipt = (openLastReceipt = () => {
       sound.cue('flip');
       modals.open({
         title: 'Receipt',
@@ -3132,8 +3206,8 @@ function main(): void {
           },
         }),
       });
-    };
-    hud.showReceipt(headline ? { ...chipOf(headline), text: headlineText } : null, openLastReceipt);
+    });
+    hud.showSource(null);
     const best = top ? ` Most from ${top.source.label}.` : '';
     status =
       nega || payout < 0
@@ -3174,26 +3248,44 @@ function main(): void {
         );
         if (token !== generation) return;
       }
-      await showDropSummary(
-        summary,
-        [lossNote, adjustment ? `${adjustment.source.label} ${headlineText}` : '']
-          .filter(Boolean)
-          .join(' · ') || null,
-        landingSummary(drop),
-        clearRoutes(drop, journeys, !!nega),
-        openLastReceipt,
-        landingFocus(drop, journeys, !!nega || applied.delta < 0),
-        // A record, a cleared level, or one drop worth a whole round.
-        bestDrop || outcome === 'cleared' || outcome === 'won' || payout >= goal || !!before.daily,
-        {
-          steps: tallySteps(drop),
-          before: applied.before,
-          weight: tallyWeight(payout, goal),
-          debit: !!nega,
-        },
-      );
+      const count: DropCount = {
+        steps: tallySteps(drop),
+        before: applied.before,
+        weight: tallyWeight(payout, goal),
+        debit: !!nega,
+      };
+      const showSheet = (counted: DropCount) =>
+        showDropSummary(
+          summary,
+          [lossNote, adjustment ? `${adjustment.source.label} ${headlineText}` : '']
+            .filter(Boolean)
+            .join(' · ') || null,
+          landingSummary(drop),
+          clearRoutes(drop, journeys, !!nega),
+          openReceipt,
+          landingFocus(drop, journeys, !!nega || applied.delta < 0),
+          // A record, a cleared level, or one drop worth a whole round.
+          bestDrop ||
+            outcome === 'cleared' ||
+            outcome === 'won' ||
+            payout >= goal ||
+            !!before.daily,
+          counted,
+        );
+      // Most drops just lead to the next one. They count on the board, and the sheet waits
+      // behind the strip under the track for whoever wants it.
+      const onBoard = outcome === 'continue' && !settings.fullResults && !bestDrop;
+      if (onBoard) await countOnBoard(count);
+      else await showSheet(count);
       if (token !== generation) return;
+      if (onBoard) aimFrom = performance.now() + AIM_GRACE_MS;
       busy = false;
+      if ('remaining' in summary && outcome === 'continue')
+        hud.showResult({ gain: applied.delta, goal: summary.goal }, () => {
+          if (playing !== 'none' || modals.isOpen()) return;
+          sound.cue('flip');
+          void showSheet({ ...count, steps: [] });
+        });
       if (!continuing) clearLanded();
     }
     // The recap keeps the just-played state. Return to armed sockets for the next aim.
@@ -6229,7 +6321,8 @@ function main(): void {
       !(practice && playing === 'guide') &&
       !modals.isOpen() &&
       !announcer.showing() &&
-      !show.playing()
+      !show.playing() &&
+      !boardCount
     )
       tickMeter(dt * 1000);
     show.update(dt);
