@@ -71,7 +71,17 @@ export interface GalleryVitrine {
   showGaltonFork(at: THREE.Vector3, reduced: boolean): void;
   showGaltonBell(bins: readonly THREE.Vector3[], reduced: boolean): void;
   clearMiroWeb(): void;
+  /**
+   * The frames are page elements over the canvas, so a PLONK falling in from the drop track would
+   * pass behind them. Open a window the size of the PLONK in each frame it is over.
+   */
+  letPass(chips: PassingChips, camera: THREE.Camera, width: number, height: number): void;
   update(dt: number): void;
+}
+
+/** Visits each PLONK in flight with its drawn radius (`discsView.ts`). */
+export interface PassingChips {
+  forEachFlying(visit: (chip: THREE.Object3D, radius: number) => void): void;
 }
 
 interface FrameSlot {
@@ -84,6 +94,8 @@ interface FrameSlot {
   /** The colour the queued pulse lights in. */
   waitRead: 1 | -1 | 0;
   waitInk: number | undefined;
+  /** A PLONK is showing through this frame. */
+  open: boolean;
 }
 
 /** Rearranging the gallery: the app turns moves into `reorderGallery` commands. */
@@ -352,6 +364,15 @@ export function createGalleryVitrine(
     chevrons.push(mark);
   }
 
+  /** PLONKS level with the gallery this frame, reused from one frame to the next. */
+  const passing: { chip: THREE.Object3D; radius: number }[] = [];
+  const middle = new THREE.Vector3();
+  const edge = new THREE.Vector3();
+  let anyOpen = false;
+  const notePassing = (chip: THREE.Object3D, radius: number): void => {
+    if (chip.position.y + radius > base) passing.push({ chip, radius });
+  };
+
   const slots: FrameSlot[] = [];
   for (let i = 0; i < GALLERY_SLOTS + 1; i++) {
     const btn = document.createElement('button');
@@ -369,6 +390,7 @@ export function createGalleryVitrine(
       wait: 0,
       waitRead: 0,
       waitInk: undefined,
+      open: false,
     };
     const index = i;
     btn.addEventListener('click', (e) => {
@@ -897,6 +919,40 @@ export function createGalleryVitrine(
       slot.waitRead = read ?? 0;
       slot.waitInk = ink;
       if (slot.wait === 0) light(slot);
+    },
+    letPass(chips, camera, viewWidth, viewHeight) {
+      // Nothing on the board reaches this high, so most frames end at the first test.
+      passing.length = 0;
+      chips.forEachFlying(notePassing);
+      if (!passing.length && !anyOpen) return;
+      anyOpen = false;
+      for (const slot of slots) {
+        let open = false;
+        if (slot.tag.visible && passing.length) {
+          middle.setFromMatrixPosition(slot.tag.matrixWorld).project(camera);
+          const reach = 0.62 * (width / panes.count);
+          for (const { chip, radius } of passing) {
+            if (Math.abs(chip.position.x - slot.tag.position.x) > reach + radius) continue;
+            // The camera leans, so measure the window on screen and not on the board.
+            edge.copy(chip.position).project(camera);
+            const x = edge.x;
+            const y = edge.y;
+            edge.copy(chip.position);
+            edge.x += radius;
+            const size = ((edge.project(camera).x - x) * viewWidth) / 2;
+            const { style } = slot.button;
+            style.setProperty('--pass-x', (((x - middle.x) * viewWidth) / 2).toFixed(1) + 'px');
+            style.setProperty('--pass-y', (((middle.y - y) * viewHeight) / 2).toFixed(1) + 'px');
+            style.setProperty('--pass-r', (size + 1).toFixed(1) + 'px');
+            open = true;
+            break;
+          }
+        }
+        anyOpen ||= open;
+        if (open === slot.open) continue;
+        slot.open = open;
+        slot.button.toggleAttribute('data-passing', open);
+      }
     },
     update(dt) {
       web.update(dt);

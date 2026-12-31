@@ -145,6 +145,9 @@ const rideFace = ({ faceBefore, straight }: RideOptions, progress: number): Face
 /** Ghosts are drawn larger than discs so they read from behind the board. */
 const GHOST_SCALE = 1.7;
 
+/** Seconds for the band's own light to come up when a PLONK reaches a rail. */
+const SWELLS = 0.12;
+
 export function createMobiusBand(
   cabinet: Cabinet,
   frame: CabinetFrame,
@@ -945,7 +948,11 @@ export function createMobiusBand(
 
   let flow = 0;
   let surge = 0;
+  /** What each side is asked for, and what it shows: it swells to a flip rather than switching on. */
   const flipLight: [number, number] = [0, 0];
+  const flipShown: [number, number] = [0, 0];
+  const swell = (shown: number, asked: number, dt: number): number =>
+    shown < asked ? Math.min(asked, shown + dt / SWELLS) : asked;
   const faceLight = [new THREE.Color(FACE_GLOW[0]), new THREE.Color(FACE_GLOW[1])] as const;
   /** Whether the casing is currently carrying a ghost's colour and still needs settling back. */
   let caseLit = false;
@@ -990,7 +997,7 @@ export function createMobiusBand(
       return true;
     },
     backlight() {
-      let amount = Math.max(...flipLight) * 0.65;
+      let amount = Math.max(flipShown[0], flipShown[1]) * 0.65;
       for (const ride of rides) {
         const t = Math.min(1, ride.elapsed / ride.options.duration);
         // Flash up fast, hold while the ghost is behind the board, fade as it comes back.
@@ -1011,23 +1018,24 @@ export function createMobiusBand(
       for (const ride of rides.splice(0)) release(ride);
       ghostLight.intensity = 0;
       flipLight.fill(0);
+      flipShown.fill(0);
       surge = 0;
       reveal.close();
       inside.visible = false;
     },
     update(dt) {
-      surge = Math.max(rides.length > 0 ? 1 : 0, surge - dt * 1.5);
+      surge = rides.length > 0 ? Math.min(1, surge + dt / SWELLS) : Math.max(0, surge - dt * 1.5);
       flow += dt * (surge * 0.45);
       lines.offset.x = -flow;
       sides.forEach((material, i) => {
-        const light = flipLight[i]!;
+        const light = (flipShown[i] = swell(flipShown[i]!, flipLight[i]!, dt));
         material.color
           .copy(bandRestColors[i]!)
           .lerp(bandLitColors[i]!, surge)
           .lerp(faceLight[i]!, light);
         material.opacity = 0.19 + Math.max(surge * 0.35, light * 0.63);
         material.emissiveIntensity = LINES_REST + surge * 0.28 + light * 1.5;
-        flipLight[i] = Math.max(0, light - dt * 1.45);
+        flipLight[i] = Math.max(0, flipLight[i]! - dt * 1.45);
       });
       edgeMaterial.opacity = 0.52 + surge * 0.38;
       edgeMaterial.emissiveIntensity = 0.08 + surge * 0.18;

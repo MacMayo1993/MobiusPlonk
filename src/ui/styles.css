@@ -2812,29 +2812,6 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-/* After the drop the line is a summary: names and worth only, what each added is in the receipt. */
-.tally-source.is-receipt .source-text {
-  display: none;
-}
-
-.tally-receipt-btn {
-  margin-left: auto;
-  flex: none;
-  padding: 2px 8px;
-  font-size: 0.75rem;
-  color: var(--ink-2);
-  background: none;
-  border: 1px solid var(--hair-2);
-  border-radius: var(--radius);
-  cursor: pointer;
-}
-
-.tally-receipt-btn:hover,
-.tally-receipt-btn:focus-visible {
-  color: var(--ink);
-  border-color: var(--ink-3);
-}
-
 /* The full receipt dialog. */
 .receipt {
   display: grid;
@@ -2948,14 +2925,6 @@ select {
   }
   55% {
     transform: translateY(1px) scale(1.02, 0.94);
-  }
-}
-
-/* Phones: the top two sources fit by name; the rest are a tap away in the receipt. */
-@media (max-width: 480px) {
-  .tally-source-kicker,
-  .tally-source.is-receipt .source-chip:nth-of-type(n + 3) {
-    display: none;
   }
 }
 

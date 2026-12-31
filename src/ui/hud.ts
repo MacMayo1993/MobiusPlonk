@@ -12,7 +12,7 @@ import { quotaCounter } from './quotaCounter.ts';
 import { button, compactScore, el, money, score } from './dom.ts';
 import { GOLD_INKS, middle, rays, ripple, shower } from './sparkle.ts';
 import { PROP_ONE_VIEWBOX, propOneFigure } from './propOne.ts';
-import { sourceChip, type SourceChip } from './receiptView.ts';
+import { signedScore, sourceChip, type SourceChip } from './receiptView.ts';
 
 export interface RuleBadge {
   readonly label: string;
@@ -79,8 +79,15 @@ export interface Hud {
   playGoal(): void;
   /** Name what just scored, under the tally; a multiplier punches the Mult cell. Null clears. */
   showSource(chips: readonly SourceChip[] | null, multiplies?: boolean): void;
-  /** A settled drop keeps its verdict or largest source beside the receipt button. */
-  showReceipt(headline: SourceChip | null, onDetails: () => void): void;
+  /** A settled drop stays under the track while the next is aimed. Pressing it opens the rest. */
+  showResult(result: DropResultStrip, onDetails: () => void): void;
+}
+
+export interface DropResultStrip {
+  /** What the drop did to the round score, signed. */
+  readonly gain: number;
+  /** What is left to do: "6,171 points to go". */
+  readonly goal: string;
 }
 
 /** Keep the calculation within the narrowest phone rail without rounding operands. */
@@ -337,13 +344,21 @@ export function mountHud(top: HTMLElement, board: HTMLElement, handlers: HudHand
         accent(mult, 'bump', 240);
       }
     },
-    showReceipt(headline, onDetails) {
+    showResult({ gain, goal }, onDetails) {
       dropSlot.append(source);
       source.classList.add('is-receipt');
+      source.classList.remove('bump');
       source.removeAttribute('aria-hidden');
-      const more = button('Receipt', 'tally-receipt-btn', onDetails);
-      more.setAttribute('aria-label', 'Open the receipt for this drop');
-      fillSource(headline ? [sourceChip(headline), more] : [more]);
+      const amount = signedScore(gain);
+      const open = button('', 'drop-result', onDetails);
+      const paid = el('strong', gain < 0 ? 'drop-result-gain is-loss' : 'drop-result-gain', amount);
+      open.append(
+        paid,
+        el('span', 'drop-result-goal', goal),
+        el('span', 'drop-result-more', 'Details'),
+      );
+      open.setAttribute('aria-label', `${amount} this drop. ${goal}. Open the results`);
+      fillSource([open]);
       source.hidden = !tallyShown;
     },
     update(model) {

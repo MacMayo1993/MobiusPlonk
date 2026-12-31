@@ -158,8 +158,17 @@ function sizeCanvas() {
     window.devicePixelRatio || 1,
     Math.sqrt(2_000_000 / Math.max(1, window.innerWidth * window.innerHeight)),
   );
-  canvas.width = Math.round(window.innerWidth * page.ratio);
-  canvas.height = Math.round(window.innerHeight * page.ratio);
+  const width = Math.round(window.innerWidth * page.ratio);
+  const height = Math.round(window.innerHeight * page.ratio);
+  // Setting either throws the whole buffer away and makes another, which is a hitch at every
+  // launch. The buffer outlives the burst, so wipe whatever a cancelled one left on it.
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  } else {
+    pen?.setTransform(1, 0, 0, 1, 0, 0);
+    pen?.clearRect(0, 0, width, height);
+  }
 }
 function sleep(): void {
   if (handle) window.removeEventListener?.('resize', sizeCanvas);

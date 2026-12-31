@@ -98,3 +98,20 @@ it.each([STARTER_CABINET, CYLINDER_CABINET])(
     }
   },
 );
+
+it('swells into a flip instead of switching on', () => {
+  const band = createMobiusBand(
+    STARTER_CABINET,
+    cabinetFrame(STARTER_CABINET),
+    () => new THREE.Group(),
+  );
+  band.illuminateFlip(1, false);
+  const seen: number[] = [];
+  for (let i = 0; i < 12; i++) {
+    band.update(1 / 60);
+    seen.push(band.backlight());
+  }
+  expect(seen[0]).toBeLessThan(0.15);
+  expect(Math.max(...seen)).toBeGreaterThan(0.5);
+  for (let i = 1; i < seen.length; i++) expect(seen[i]! - seen[i - 1]!).toBeLessThan(0.12);
+});

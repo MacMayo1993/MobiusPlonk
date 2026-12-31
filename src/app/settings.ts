@@ -12,6 +12,8 @@ export interface Settings {
   readonly motion: MotionSetting;
   readonly flashes: boolean;
   readonly popups: boolean;
+  /** Stop on the full results sheet after every drop, instead of counting it on the board. */
+  readonly fullResults: boolean;
   readonly sound: boolean;
   /** The bed that builds under a drop. */
   readonly music: boolean;
@@ -27,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   motion: 'system',
   flashes: true,
   popups: true,
+  fullResults: false,
   sound: true,
   music: true,
   volume: 0.7,
@@ -48,6 +51,7 @@ export function loadSettings(): Settings {
     volume: Math.min(1, Math.max(0, loaded.volume)),
     haptics: loaded.haptics !== false,
     music: loaded.music !== false,
+    fullResults: loaded.fullResults === true,
   };
 }
 

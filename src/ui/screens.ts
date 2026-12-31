@@ -156,6 +156,12 @@ export function settingsBody(
       current.speed,
       (speed) => set({ speed }),
     ),
+    toggle(
+      'Full results page',
+      'Stop on the results after every drop. Off, you aim again at once',
+      current.fullResults,
+      (fullResults) => set({ fullResults }),
+    ),
     steering,
     help,
     toggle(

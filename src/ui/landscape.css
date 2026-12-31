@@ -236,6 +236,17 @@
   #app .hud-drop-slot .meter .tally-source .source-name {
     display: none;
   }
+  /* The last drop's result waits in the right wing, over the zoom control. Under the track are
+     the gallery's cards, and beside it is where a zoomed track runs. */
+  #app .hud-drop-slot > .tally-source.is-receipt:not([hidden]) {
+    position: fixed;
+    inset: auto max(10px, env(safe-area-inset-right)) 66px auto;
+    max-width: none;
+    transform: none;
+  }
+  .drop-result-goal {
+    display: none;
+  }
   :root :is(.peg-badge, .house-notch) {
     padding: 1px 3px;
     font-size: 8px;

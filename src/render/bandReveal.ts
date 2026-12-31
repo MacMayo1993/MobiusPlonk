@@ -14,6 +14,8 @@ import * as THREE from 'three';
 /** The window takes this long to open, and to close, in seconds. */
 const OPENS = 0.16;
 const CLOSES = 0.5;
+/** How wide the moving edge dissolves, in board units. */
+const SOFT = 1.6;
 /** Past this much of a turn the case is seen from the side, so what is inside it has to be there. */
 const TURN_FROM = 0.16;
 const TURN_WHOLE = 0.42;
@@ -104,9 +106,17 @@ export function createBandReveal(
   const glsl = {
     vertex: 'varying vec2 vBehind;',
     fragment: 'uniform vec4 uWindow;\nvarying vec2 vBehind;',
+    // While it moves, the edge dissolves instead of sweeping across as a hard line. At rest, and
+    // once fully open, `soft` is nothing and the cut is exact.
     test: /* glsl */ `
-      if (vBehind.y < uWindow.y && abs(uWindow.x + (vBehind.x - uWindow.x)
-        * (uWindow.y - uWindow.w) / (uWindow.y - vBehind.y)) < uWindow.z) discard;`,
+      if (vBehind.y < uWindow.y) {
+        float past = abs(uWindow.x + (vBehind.x - uWindow.x)
+          * (uWindow.y - uWindow.w) / (uWindow.y - vBehind.y)) - uWindow.z;
+        float soft = min(${SOFT.toFixed(2)}, min(uWindow.z, ${half.toFixed(4)} - uWindow.z));
+        float grain = fract(52.9829189
+          * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        if (past < soft * grain) discard;
+      }`,
   };
 
   return {
