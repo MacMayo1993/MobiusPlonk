@@ -93,6 +93,8 @@ export interface DirectorOptions {
   readonly popups: Popups;
   readonly rig: CameraRig;
   readonly seam: Stage['seam'];
+  /** The player's playback speed for this drop. */
+  readonly speed: () => number;
   /** Full-screen colour wash from one edge (or the centre). */
   readonly flash: (
     colour: number,
@@ -105,6 +107,8 @@ export interface DirectorOptions {
 /** Contract rides in real seconds. The first two crossings get a ride, later crossings flash the rails. */
 const FIRST_RIDE = 0.95;
 const LATER_RIDE = 0.5;
+/** The drop waits for a ride, so a player at 4× waits half as long. */
+const ridePace = (speed: number): number => Math.max(1, speed / 2);
 /** Playback speed while a ghost rides: the board all but stops. */
 const RIDE_SPEED = 0.03;
 
@@ -375,7 +379,7 @@ export function createDirector(options: DirectorOptions): Director {
       );
 
     const entry = other(event.from);
-    const duration = first ? FIRST_RIDE : LATER_RIDE;
+    const duration = (first ? FIRST_RIDE : LATER_RIDE) / ridePace(options.speed());
     const riding =
       !prefs.reducedMotion &&
       band.ride({

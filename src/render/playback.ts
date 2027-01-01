@@ -121,6 +121,12 @@ export interface Playback {
   setSpeed(speed: number): void;
   isPlaying(): boolean;
   update(dt: number): void;
+  /**
+   * Seconds of the drop the last update played, measured from how far the playhead moved: more than
+   * the frame at 2× or 4×, less when a hold or a crossing cut it short, and none while a ride plays.
+   * Anything that reads speed off the picture needs this, not the frame.
+   */
+  played(): number;
 }
 
 /**
@@ -144,6 +150,7 @@ export function createPlayback(
   let nextRebound = 0;
   let finishTick = 0;
   let speed = 1;
+  let played = 0;
   let hold = 0,
     cooldown = 0,
     stops = 0;
@@ -231,6 +238,17 @@ export function createPlayback(
     h?.onFinish(done);
   };
 
+  /** Move earlier drops' chips on through their pocket bounce; false once all are still. */
+  const settle = (ticks: number): boolean => {
+    let settling = false;
+    for (const chip of resting) {
+      if (chip.age >= chip.landing.xs.length - 1) continue;
+      chip.age += ticks;
+      settling = true;
+    }
+    return settling;
+  };
+
   const draw = (tick = playhead): void => {
     const states: DiscState[] = [];
     sampleTracks(tracks, tick, states, undefined, lead);
@@ -293,7 +311,9 @@ export function createPlayback(
       speed = next;
     },
     isPlaying: () => result !== null,
+    played: () => played,
     update(dt) {
+      played = 0;
       cooldown = Math.max(0, cooldown - dt);
       if (hold > 0) {
         const paused = Math.min(dt, hold);
@@ -301,24 +321,24 @@ export function createPlayback(
         dt -= paused;
         if (dt <= 0) return;
       }
-      const step = dt * PHYSICS.tickHz * speed;
-      let settling = false;
-      for (const chip of resting) {
-        if (chip.age < chip.landing.xs.length - 1) {
-          chip.age += step;
-          settling = true;
-        }
-      }
+      const step = dt * speed * PHYSICS.tickHz;
       if (!result) {
-        if (settling) draw();
+        played = dt * speed;
+        if (settle(step)) draw();
         return;
       }
       if (speed === 0 || isRiding()) return;
+      const from = playhead;
       playhead += step;
       // The next integer sample brackets the visual interpolation point.
       const needed = Math.ceil(playhead);
       advance(live?.automatic ? Math.max(needed, result.ticks + AUTO_BATCH) : needed);
       const interrupted = emitUntil(Math.floor(playhead));
+      // An event can pull the playhead back to its own tick. Everything on the board moves by what is
+      // left, earlier drops' chips too, so one figure is true of every chip in the frame.
+      const moved = Math.max(0, playhead - from);
+      played = moved / PHYSICS.tickHz;
+      settle(moved);
       // A ride can stop the playhead mid-frame. Never light a later bounce early or on Skip.
       while (nextRebound < rebounds.length && rebounds[nextRebound]!.tick <= playhead) {
         const rebound = rebounds[nextRebound++]!;

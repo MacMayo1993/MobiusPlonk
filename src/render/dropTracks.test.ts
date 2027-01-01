@@ -53,6 +53,103 @@ describe('payout slab landings', () => {
     expect(view.shown()[1]!.y).toBeLessThan(result.tracks[1]!.ys[0]!);
   });
 
+  it('reports how much of the drop each frame played', () => {
+    const playback = createPlayback(scene(), cabinet);
+    playback.start(drop, { onEvent: vi.fn(), onFinish: vi.fn() });
+    playback.update(0.01);
+    expect(playback.played()).toBeCloseTo(0.01);
+    playback.holdImpact(0.03);
+    playback.update(0.02);
+    expect(playback.played()).toBe(0);
+    playback.update(0.02);
+    expect(playback.played()).toBeCloseTo(0.01);
+    playback.setSpeed(4);
+    playback.update(0.01);
+    expect(playback.played()).toBeCloseTo(0.04);
+  });
+
+  it('reports only what the playhead moved when a hold or a ride cuts a frame short', () => {
+    for (const speed of [1, 2, 4]) {
+      let riding = 0;
+      let cut = 0;
+      const playback = createPlayback(scene(), cabinet, () => riding > 0);
+      playback.start(drop, {
+        onEvent: (event) => {
+          if (event.kind === 'cross') riding = 5;
+          else if (event.kind === 'contact') playback.holdImpact(0.05);
+        },
+        onFinish: vi.fn(),
+      });
+      playback.setSpeed(speed);
+      const dt = 1 / 60;
+      for (let i = 0; i < 2000 && playback.isPlaying(); i++) {
+        const from = playback.tick();
+        const waiting = riding > 0;
+        playback.update(dt);
+        expect(playback.played() * PHYSICS.tickHz).toBeCloseTo(playback.tick() - from, 8);
+        if (waiting) expect(playback.played()).toBe(0);
+        else if (playback.played() < dt * speed - 1e-9) cut++;
+        if (waiting) riding--;
+      }
+      expect(playback.isPlaying()).toBe(false);
+      expect(cut).toBeGreaterThan(0);
+    }
+  });
+
+  it('moves earlier chips in their pockets by the same time as the rest of a cut frame', () => {
+    const view = scene();
+    let riding = false;
+    const playback = createPlayback(view, cabinet, () => riding);
+    playback.start(drop, { onEvent: vi.fn(), onFinish: vi.fn() });
+    while (playback.isPlaying()) playback.update(1 / 60);
+    const earlier = prepareTracks(cabinet, drop).flatMap(({ landing }) =>
+      landing && landing.tick + landing.xs.length - 1 > drop.ticks ? [landing] : [],
+    );
+    expect(earlier.length).toBeGreaterThan(0);
+    const spot = () => view.shown().filter((chip) => chip.resting && chip.id < 10);
+    playback.start(drop, {
+      onEvent: () => {
+        riding = true;
+      },
+      onFinish: vi.fn(),
+    });
+    const before = spot();
+    // The launch event stops the drop on its first tick, and the ride keeps it there.
+    playback.update(1 / 60);
+    playback.update(1 / 60);
+    expect(playback.played()).toBe(0);
+    expect(spot()).toEqual(before);
+  });
+
+  it('gives each Mint lane its own time when one stops for a crossing', () => {
+    const flights = createFlights(scene(), cabinet);
+    const crossing = drop.ledger.find((event) => event.kind === 'cross')!;
+    let rode = false;
+    const lanes = [true, false].map((rides) =>
+      flights.launch(drop, 0, {
+        onEvent: (event) => {
+          if (!rides || rode || event.kind !== 'cross') return;
+          rode = true;
+          return 0.1;
+        },
+        onLand: vi.fn(),
+      }),
+    );
+    const dt = 1 / 60;
+    const played = [0, 0];
+    let cut = 0;
+    for (let i = 0; i < 2000 && flights.count() === 2; i++) {
+      flights.update(dt, 1.25);
+      lanes.forEach((lane, j) => (played[j]! += flights.played(lane * LANE_STRIDE)));
+      const [stopped, free] = lanes.map((lane) => flights.played(lane * LANE_STRIDE));
+      expect(free).toBeCloseTo(dt * 1.25);
+      if (stopped! < free! - 1e-9) cut++;
+      if (rode && cut === 1) expect(played[0]! * PHYSICS.tickHz).toBeCloseTo(crossing.tick, 6);
+    }
+    // Six frames of ride, and the cut ones at either end.
+    expect(cut).toBeGreaterThanOrEqual(6);
+  });
+
   it('holds a fast replay at the re-entry coordinates until the band ride finishes', () => {
     const view = scene();
     const crossing = drop.ledger.find((event) => event.kind === 'cross')!;

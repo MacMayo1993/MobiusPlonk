@@ -4,6 +4,7 @@
  * already drew. Nothing here can move a PLONK's true position or change a score.
  *
  * Lengths are in PLONK radii and time in seconds, so the feel is the same at every board size.
+ * Speeds are in the drop's own seconds, so a hit is as hard at 4× as it is in slow motion.
  */
 
 /** Damped spring h(t) = e^(-ζωt)(A cos ω_d t + B sin ω_d t), advanced exactly for any frame time. */
@@ -33,6 +34,11 @@ const TURN = { omega: 24, zeta: 0.7 } as const;
  * reaches the most.
  */
 const HIT_FLOOR = 4;
+/**
+ * Free fall is 35 radii a second squared. A long or fast frame can hold more of it than the floor.
+ * Each speed is an average over its frame, so two of them differ by half of both frames' fall.
+ */
+const FALL = 1.5 * 35;
 const HIT_GIVE = 0.0115;
 const MOST_GIVE = 0.17;
 /** How much the PLONK widens across the hit as it flattens along it. */
@@ -49,6 +55,8 @@ const ROLL_DRIFT = 1.1;
 /** It comes towards the player by this much when it is edge on. */
 const HOP = 0.13;
 const LEAN_EASE = 12;
+/** Turns and rings keep up with a faster drop this far. Past it they would only flicker. */
+const MOST_PACE = 2;
 
 export interface ChipMotion {
   /** The turn about its upright axis, radians: 0 shows blue, π red. */
@@ -63,6 +71,8 @@ export interface ChipMotion {
   ny: number;
   vx: number;
   vy: number;
+  /** The seconds of the drop that speed was averaged over. */
+  span: number;
   moving: boolean;
   /** Symmetric stretch of the drawn PLONK in the board's plane, and its shift, in radii. */
   xx: number;
@@ -81,6 +91,7 @@ export const createChipMotion = (): ChipMotion => ({
   ny: 1,
   vx: 0,
   vy: 0,
+  span: 0,
   moving: false,
   xx: 1,
   xy: 0,
@@ -108,13 +119,19 @@ const giving = ({ give }: ChipMotion): boolean =>
 export const ringing = (motion: ChipMotion): boolean =>
   giving(motion) || motion.xx !== 1 || motion.yy !== 1 || motion.xy !== 0;
 
+/** The time a PLONK's turns and rings move on in a frame that showed `played` seconds of its drop. */
+export const motionTime = (dt: number, played: number): number =>
+  Math.max(dt, Math.min(played, dt * MOST_PACE));
+
 /**
- * Advance one frame. `dx` and `dy` are how far the PLONK moved since the last one, in radii;
- * `target` is the angle its face is turning to. `still` keeps it round and turns it plainly.
+ * Advance one frame of `dt` seconds, which showed `played` seconds of the drop. `dx` and `dy` are
+ * how far the PLONK moved since the last one, in radii; `target` is the angle its face is turning
+ * to. `still` keeps it round and turns it plainly.
  */
 export function stepMotion(
   motion: ChipMotion,
   dt: number,
+  played: number,
   dx: number,
   dy: number,
   target: number,
@@ -123,8 +140,9 @@ export function stepMotion(
 ): void {
   if (dt <= 0) return;
   const { give, turn } = motion;
-  const vx = dx / dt;
-  const vy = dy / dt;
+  const time = motionTime(dt, played);
+  const vx = played > 0 ? dx / played : 0;
+  const vy = played > 0 ? dy / played : 0;
   const speed = Math.hypot(vx, vy);
   // A held impact stops the picture, not the PLONK: keep the speed it had for when it resumes.
   if (speed > 0) {
@@ -132,7 +150,7 @@ export function stepMotion(
       const jx = vx - motion.vx;
       const jy = vy - motion.vy;
       const hit = Math.hypot(jx, jy);
-      if (hit > HIT_FLOOR) {
+      if (hit > Math.max(HIT_FLOOR, (FALL * (motion.span + played)) / 2)) {
         const nx = jx / hit;
         const ny = jy / hit;
         // Rolling without slipping on what it struck.
@@ -149,8 +167,9 @@ export function stepMotion(
     }
     motion.vx = vx;
     motion.vy = vy;
+    motion.span = played;
     motion.moving = true;
-    motion.spin += (clamp(-vx, MOST_SPIN) - motion.spin) * (1 - Math.exp(-ROLL_DRIFT * dt));
+    motion.spin += (clamp(-vx, MOST_SPIN) - motion.spin) * (1 - Math.exp(-ROLL_DRIFT * time));
   }
   motion.lean += (lean - motion.lean) * (1 - Math.exp(-LEAN_EASE * dt));
   if (still) {
@@ -160,13 +179,13 @@ export function stepMotion(
     return;
   }
   turn.at -= target;
-  advanceSpring(turn, dt, TURN.omega, TURN.zeta);
+  advanceSpring(turn, time, TURN.omega, TURN.zeta);
   if (Math.abs(turn.at) < 1e-3 && Math.abs(turn.rate) < 0.02) turn.at = turn.rate = 0;
   turn.at += target;
   if (!giving(motion)) give.at = give.rate = 0;
   // The hit shows at its deepest for the frame it lands on, then rings.
   shape(motion, speed);
-  advanceSpring(give, dt, RING.omega, RING.zeta);
+  advanceSpring(give, time, RING.omega, RING.zeta);
 }
 
 function round(motion: ChipMotion): void {

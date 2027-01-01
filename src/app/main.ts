@@ -976,6 +976,7 @@ function main(): void {
     rig: stage.rig,
     seam: stage.seam,
     flash: (colour, from, strength) => screen.flash(colour, from, strength),
+    speed: () => (playing === 'run' ? settings.speed : 1),
     prefs,
   });
   const sound = createSound(cabinet, prefs);
@@ -6302,7 +6303,7 @@ function main(): void {
       }
       band.update(dt * 2);
       director.update(dt);
-      discs.update(dt);
+      discs.update(dt, 0, player.played);
       view.update(dt);
       vitrine.update(dt);
       particles.update(dt);
@@ -6352,7 +6353,11 @@ function main(): void {
     // The level and all cabinet effects use the same smoothed control as physics.
     const pull = steeringLive ? force / MAX_TILT : 0;
     motes.update(dt, pull);
-    discs.update(dt, pull);
+    discs.update(
+      dt,
+      pull,
+      showcase ? showcasePlayer.played : mode === 'mint' ? flights.played : playback.played,
+    );
     view.update(dt, pull);
     vitrine.update(dt);
     // Sparks slow down with the board, but never freeze.
