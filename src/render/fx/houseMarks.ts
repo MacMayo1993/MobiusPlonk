@@ -37,6 +37,7 @@ function caption(kind: HazardId, n: number, action?: Cue['action']) {
 export function createHouseMarks(cab: Cabinet, pegs: readonly Peg[], frame: CabinetFrame) {
   const root = new THREE.Group();
   let guards: ReadonlyMap<number, number> = new Map();
+  let calms: ReadonlyMap<number, number> = new Map();
   let reversed = false;
   const marks: { source: number; target: number; kind: HazardId; tag: CSS2DObject }[] = [];
   function mark(source: number, target: number, kind: HazardId, x: number, y: number) {
@@ -55,13 +56,15 @@ export function createHouseMarks(cab: Cabinet, pegs: readonly Peg[], frame: Cabi
       hazards: ReadonlyMap<number, HazardId>,
       sources: ReadonlyMap<number, number> = new Map(),
       turnabout = false,
+      calmed: ReadonlyMap<number, number> = new Map(),
     ) {
       guards = sources;
+      calms = calmed;
       reversed = turnabout;
       for (const m of marks) m.tag.removeFromParent();
       marks.length = 0;
       for (const [id, hazard] of hazards)
-        if (hazard === 'rift' && (guards.has(id) || reversed))
+        if (calms.has(id) || (hazard === 'rift' && (guards.has(id) || reversed)))
           mark(id, id, hazard, pegs[id]!.x, pegs[id]!.y - 18);
       const l = houseLayout(cab, pegs, hazards);
       for (const [side, id] of l.rails)
@@ -91,12 +94,15 @@ export function createHouseMarks(cab: Cabinet, pegs: readonly Peg[], frame: Cabi
     },
     reset(stacks: Readonly<Record<number, number>> = {}) {
       for (const m of marks) {
-        if (guards.has(m.source) || reversed) {
+        const calm = calms.has(m.source);
+        if (guards.has(m.source) || calm || reversed) {
+          // ↺ pays instead of costing. ✓ does nothing now.
+          const pays = reversed || (calm && m.kind !== 'rift');
           m.tag.element.dataset.safe = 'true';
-          m.tag.element.textContent = reversed ? '↺' : '✓';
+          m.tag.element.textContent = pays ? '↺' : '✓';
           m.tag.element.setAttribute(
             'aria-label',
-            HAZARDS[m.kind].name + (reversed ? ' reversed' : ' guarded'),
+            HAZARDS[m.kind].name + (pays ? ' reversed' : calm ? ' calmed' : ' guarded'),
           );
           continue;
         }

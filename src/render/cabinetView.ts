@@ -91,6 +91,7 @@ import {
 } from './materials.ts';
 import {
   FACE_GLOW,
+  GUARD_COLOR,
   HAZARD_COLORS,
   HAZARD_LOOKS,
   HOLE_BLACK,
@@ -173,6 +174,8 @@ export interface CabinetView {
     hazards: ReadonlyMap<number, HazardId>,
     guards?: ReadonlyMap<number, number>,
     reversed?: boolean,
+    /** Hazard post to the Quotient Peg that answers it. A calmed Rift keeps its pull. */
+    calms?: ReadonlyMap<number, number>,
   ): void;
   /** Each socket retains its motif when the part above it changes. */
   setStamps(stamps: ReadonlyMap<number, StampId>): void;
@@ -1029,6 +1032,7 @@ export function createCabinetView(
   const parts: (PartId | undefined)[] = pegs.map(() => undefined);
   const facings: (Facing | undefined)[] = pegs.map(() => undefined);
   let guards: ReadonlyMap<number, number> = new Map();
+  let calms: ReadonlyMap<number, number> = new Map();
   let reversed = false;
   const hazards: (HazardId | undefined)[] = pegs.map(() => undefined);
   /** A Black Hole's spiral, as a share of the reach of its pull. */
@@ -1071,14 +1075,14 @@ export function createCabinetView(
     if (hazard === 'rift' && !guards.has(id)) {
       return {
         kind: 'rift',
-        colour: HAZARD_COLORS.rift,
+        colour: calms.has(id) ? GUARD_COLOR : HAZARD_COLORS.rift,
         radius: len(HAZARDS.rift.params.fieldRadius),
       };
     }
     if (hazard)
       return {
         kind: 'hazard',
-        colour: reversed || guards.has(id) ? 0x55dec3 : HAZARD_COLORS[hazard],
+        colour: reversed || guards.has(id) || calms.has(id) ? GUARD_COLOR : HAZARD_COLORS[hazard],
         radius: capRadius * 3.2,
       };
     return null;
@@ -1962,7 +1966,7 @@ export function createCabinetView(
     parts.forEach((part, id) => {
       if (part && !takenSockets.includes(id)) layout.set(id, part);
     });
-    for (const [target, source] of guards) {
+    for (const [target, source] of [...guards, ...calms]) {
       const part = layout.get(source);
       if (part) pairThreads.add(makeLinkBar(source, target, PART_COLORS[part], 0.72, 0.064));
     }
@@ -2257,8 +2261,9 @@ export function createCabinetView(
       }
       refreshPegs();
     },
-    setHazards(next, sources = new Map(), turnabout = false) {
+    setHazards(next, sources = new Map(), turnabout = false, calmed = new Map()) {
       guards = sources;
+      calms = calmed;
       reversed = turnabout;
       for (const peg of pegs) {
         if (hazards[peg.id] !== next.get(peg.id)) knockAge[peg.id] = KNOCK_SETTLE;

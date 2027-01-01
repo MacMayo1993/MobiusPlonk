@@ -37,6 +37,7 @@ export type UiCue =
   | 'buy'
   | 'place'
   | 'combo'
+  | 'guard'
   | 'deny'
   | 'punch'
   | 'clear'
@@ -945,6 +946,13 @@ export function createSound(cabinet: Cabinet, prefs: SoundPrefs): Sound {
             [13, 0.2],
           ] as const)
             tone(note(degree), { type: 'triangle', at, duration: 0.7, gain: 0.1, wet: 0.45 });
+          break;
+        case 'guard':
+          // A bolt shoots home on the post, then the hazard's low note lifts to a clear one.
+          noise({ filter: 'bandpass', frequency: 1500, sweepTo: 600, duration: 0.07, gain: 0.16 });
+          tone(96, { type: 'square', duration: 0.1, gain: 0.07, wet: 0.1 });
+          tone(note(3), { type: 'triangle', at: 0.06, duration: 0.34, gain: 0.1, wet: 0.35 });
+          tone(note(10), { type: 'triangle', at: 0.16, duration: 0.7, gain: 0.1, wet: 0.45 });
           break;
         case 'deny':
           tone(140, { type: 'sawtooth', duration: 0.18, gain: 0.05, wet: 0 });

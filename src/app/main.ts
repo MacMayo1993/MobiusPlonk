@@ -1,7 +1,16 @@
 import { createLandingSeal, LANDING_MILESTONE } from '../render/fx/landingSeal.ts';
 import { pegMoments } from './pegMoments.ts';
 import { showPrizes, showPegStats, comparePegs } from '../ui/workshopIntel.ts';
-import { forecastGuards } from './pegTrials.ts';
+import { activeBoard, forecastGuards } from './pegTrials.ts';
+import {
+  comingHazards,
+  fitted,
+  hazardCalms,
+  hazardLinks,
+  linkWords,
+  readyHazardLinks,
+  type HazardLink,
+} from './hazardLinks.ts';
 import {
   exampleLine,
   motifFitting,
@@ -39,7 +48,7 @@ import { mountBoardStamp } from '../ui/boardStamp.ts';
 import { mountSteerRibbon } from '../ui/steerRibbon.ts';
 import { dropHeat } from '../audio/music.ts';
 import { createWinGlow } from '../render/fx/winGlow.ts';
-import { createComboPaths, type PathMark } from '../render/fx/comboPaths.ts';
+import { createComboPaths, type JoinedPath, type PathMark } from '../render/fx/comboPaths.ts';
 import { createFinaleClock, winningCatchers } from './finale.ts';
 import { createShowtime, type Cue as ShowCue } from './showtime.ts';
 import { mountHeatmap } from '../ui/heatmap.ts';
@@ -184,6 +193,7 @@ import { createPopups } from '../render/fx/popups.ts';
 import { createSpotlight } from '../render/fx/spotlight.ts';
 import { createMobiusBand } from '../render/mobiusBand.ts';
 import {
+  GUARD_COLOR,
   HAZARD_COLORS,
   TIER_FINISHES,
   mintFinish,
@@ -1165,7 +1175,7 @@ function main(): void {
     const rank = now.placed.find((p) => p.pegId === sockets[0] && p.part === part)?.rank;
     return placementPreview(cabinet, now.placements, sockets, part, now.facing, rank);
   };
-  /** Placement paths on the board: a combination waiting for the part in hand. */
+  /** Placement paths on the board: what the part in hand would combine with, or answer. */
   let combosReady: PathMark[] = [];
   /** The Collector and a pawned peg can break a pair, so a Contract judges the whole run. */
   const comboRun = () => (mode === 'game' ? (shown ?? undefined) : undefined);
@@ -1176,6 +1186,8 @@ function main(): void {
       colour: PAIR_RULES[p.effect].color,
       style: 'ready',
     }));
+  const answerMarks = (links: readonly HazardLink[]): PathMark[] =>
+    links.map((l) => ({ from: l.target, to: l.socket, colour: GUARD_COLOR, style: 'ready' }));
   const openMarks = (paths: readonly ComboPath[]): PathMark[] =>
     paths.map((p) => ({
       from: p.socket,
@@ -1725,9 +1737,19 @@ function main(): void {
     /** Seat every peg still waiting, now. */
     hurry(): void;
   } | null = null;
-  // Only See board and placement mode show a forecast. It never becomes saved run state.
+  // Only See board, placement mode and a new peg's close-up show a forecast. It never becomes
+  // saved run state.
   let forecast: ReturnType<typeof forecastFor> = null;
   let quotaOpen = false;
+  /** A new peg's close-up is up, or the camera is still coming back from it. */
+  let showingPart = false;
+  /** Hazards just answered that still look live: the light from the new peg hasn't arrived. */
+  const arming = new Set<number>();
+  function settleHazards(): void {
+    if (!arming.size) return;
+    arming.clear();
+    syncBoard();
+  }
   /** A boss entrance's hazards that have slammed in so far; null shows them all. */
   let hazardReveal: Set<number> | null = null;
   const boardHazards = (run: RunState) =>
@@ -1738,7 +1760,7 @@ function main(): void {
         : (forecast?.hazards ?? run.hazards);
   // Test the actual placement command without committing it, including paired sockets.
   function forecastFor(run: RunState) {
-    if (!run.workshop || (!seeingBoard && run.phase !== 'placing')) return null;
+    if (!run.workshop || (!seeingBoard && !showingPart && run.phase !== 'placing')) return null;
     const board =
       run.phase === 'placing' && selectedSocket !== null && placingItem()?.part
         ? step(run, { type: 'place', pegId: selectedSocket }).state
@@ -1749,7 +1771,13 @@ function main(): void {
       board.placements,
       termsOf(run.rung).hazardsEarly,
     );
-    return { ...plan, guards: forecastGuards(cabinet, board, hazardMap(plan.hazards)) };
+    const { active, ranks } = activeBoard(cabinet, board);
+    const hazards = hazardMap(plan.hazards);
+    return {
+      ...plan,
+      guards: hazardGuards(cabinet, active, hazards, ranks),
+      calms: hazardCalms(cabinet, active, hazards, ranks),
+    };
   }
   function penaltyLabel(h: HazardPlacement): string {
     const peg = pegs[h.pegId]!;
@@ -1833,15 +1861,23 @@ function main(): void {
     const reversed =
       !(playing === 'run' && nega) &&
       !!run?.relics.some((r, i) => r === 'turnabout' && !visitor?.covered.includes(i));
-    const extras = `${key}|${[...facing].join(';')}|${[...hazards].join(';')}|${reversed}|${forecast ? [...forecast.guards].join(';') : ''}`;
+    const answered = forecast ? [...forecast.guards, ...forecast.calms].join(';') : '';
+    const extras = `${key}|${[...facing].join(';')}|${[...hazards].join(';')}|${reversed}|${answered}|${[...arming].join(',')}`;
     if (extras !== extrasKey) {
       extrasKey = extras;
       view.setFacing(facing);
       const active = new Map(placements);
       for (const id of taken) active.delete(id);
-      const guards = forecast?.guards ?? hazardGuards(cabinet, active, hazards, ranks);
-      view.setHazards(hazards, guards, reversed);
-      houseMarks.set(hazards, guards, reversed);
+      const guards = new Map(forecast?.guards ?? hazardGuards(cabinet, active, hazards, ranks));
+      const calms = reversed
+        ? new Map<number, number>()
+        : new Map(forecast?.calms ?? hazardCalms(cabinet, active, hazards, ranks));
+      for (const id of arming) {
+        guards.delete(id);
+        calms.delete(id);
+      }
+      view.setHazards(hazards, guards, reversed, calms);
+      houseMarks.set(hazards, guards, reversed, calms);
       houseMarks.reset(run?.boardMemory?.hazardStacks);
     }
     const memory = run?.boardMemory;
@@ -1878,7 +1914,12 @@ function main(): void {
             : candidatesOf(item).map((pegId) => ({ pegId, occupied: stamps.has(pegId) })),
       );
       combosReady = item?.part
-        ? readyMarks(readyCombos(cabinet, placements, item.part, comboRun()))
+        ? [
+            ...readyMarks(readyCombos(cabinet, placements, item.part, comboRun())),
+            ...(run
+              ? answerMarks(readyHazardLinks(cabinet, run, item.part, new Set(candidatesOf(item))))
+              : []),
+          ]
         : [];
       if (item || !showcase) comboPaths.mark(combosReady);
       if (!item) {
@@ -3381,10 +3422,23 @@ function main(): void {
         const combo = comboPath(cabinet, layout, sockets, item.part, comboRun());
         const open = openCombos(cabinet, layout, sockets, item.part, comboRun());
         comboPaths.mark([...combosReady, ...openMarks(open)]);
-        const colour = combo ? PAIR_RULES[combo.effect].color : PART_COLORS[item.part];
+        // Aegis sends its shield with the PLONK, so no line from the socket stands for it.
+        const answers =
+          mode === 'game' && shown && item.part !== 'aegisPeg'
+            ? hazardLinks(cabinet, fitted(cabinet, shown, item.part, sockets), item.part, sockets)
+            : [];
+        const colour = combo
+          ? PAIR_RULES[combo.effect].color
+          : answers.length
+            ? GUARD_COLOR
+            : PART_COLORS[item.part];
         view.setInspect(
           selectedSocket,
-          combo ? [combo.partner] : preview.links.map((link) => link.pegId),
+          combo
+            ? [combo.partner]
+            : answers.length
+              ? answers.map((link) => link.target)
+              : preview.links.map((link) => link.pegId),
           colour,
         );
         view.setFieldPreview(
@@ -3481,6 +3535,43 @@ function main(): void {
     sound.cue('combo');
     haptics.goal();
   }
+  /** The light from a new peg reaches the hazard it answers: the post locks and changes colour. */
+  function strikeHazard({ socket, target, hazard }: HazardLink, lead: boolean): void {
+    if (arming.delete(target)) syncBoard();
+    board.style.setProperty('--combo', css(GUARD_COLOR));
+    view.flashPeg(socket, 1.6, GUARD_COLOR, undefined, 'refund');
+    view.flashPeg(target, 2.4, GUARD_COLOR, undefined, 'refund');
+    if (!prefs.reducedMotion)
+      for (const [colour, count] of [
+        [HAZARD_COLORS[hazard], 22],
+        [GUARD_COLOR, 14],
+      ] as const)
+        particles.burst({
+          foil: true,
+          at: view.pegPosition(target).clone().setZ(0.25),
+          colour,
+          count,
+          speed: 1.8,
+          life: 0.7,
+          size: 0.05,
+          brightness: 3,
+        });
+    if (!lead) return;
+    sound.cue('guard');
+    haptics.goal();
+  }
+  /** One path to each hazard. Aegis only readies a shield, so its ring passes and nothing locks. */
+  const answerPaths = (links: readonly HazardLink[]): JoinedPath[] =>
+    links.map((l) => ({
+      from: l.socket,
+      to: l.target,
+      colour: GUARD_COLOR,
+      seal: l.part === 'aegisPeg' ? 'pass' : 'hold',
+    }));
+  function armHazards(links: readonly HazardLink[]): void {
+    arming.clear();
+    for (const l of links) if (l.part !== 'aegisPeg') arming.add(l.target);
+  }
   /** Fitting a motif never issues another purchase, even on Replonk. */
   function showFitting(stamp: StampId, sockets: readonly number[], before: RunState) {
     const rims = motifFitting(view, sockets, stampMap(before.stamps), shownStamps());
@@ -3576,21 +3667,46 @@ function main(): void {
     const open = openCombos(cabinet, before, sockets, part, comboRun());
     const found = combo && comboLog.find(combo.effect);
     const preview = previewOf(sockets, part);
-    const paths = combo
-      ? [{ from: combo.socket, to: combo.partner }]
-      : preview.links.map((link) => ({ from: lead, to: link.pegId }));
+    const run = mode === 'game' ? shown : null;
+    const inShop = run?.phase === 'workshop';
+    const answers = inShop ? hazardLinks(cabinet, run, part, sockets) : [];
+    const words = answers.length ? linkWords(answers) : null;
     const colour = combo ? PAIR_RULES[combo.effect].color : PART_COLORS[part];
+    const paths: JoinedPath[] = combo
+      ? [{ from: combo.socket, to: combo.partner, colour }]
+      : answers.length
+        ? []
+        : preview.links.map((link) => ({ from: lead, to: link.pegId, colour }));
+    paths.push(...answerPaths(answers));
     // The pool holds the part and its neighbours (both ends of a pair); the sight-lines to
     // the pegs it works with lead out of it. Zoom only as far as keeps the pool in view.
+    // A hazard it answers belongs in the picture too, and Aegis can answer one far away.
+    const pictured = [...sockets, ...answers.map((l) => l.target)];
+    if (answers.length) {
+      const low = view.pegPosition(lead).clone();
+      const high = low.clone();
+      for (const id of pictured) {
+        low.min(view.pegPosition(id));
+        high.max(view.pegPosition(id));
+      }
+      centre.addVectors(low, high).multiplyScalar(0.5);
+    }
     let reach = frame.len(96);
-    for (const id of sockets)
+    for (const id of pictured)
       reach = Math.max(reach, view.pegPosition(id).distanceTo(centre) + frame.len(60));
     const zoom = Math.min(SHOWCASE_ZOOM, Math.max(1.15, frame.worldWidth / (2.8 * reach)));
-    const run = mode === 'game' ? shown : null;
-    const search =
-      run && run.phase === 'workshop'
-        ? offThreadSearch({ kind: 'part', run, cab: cabinet, part, sockets })
-        : null;
+    const search = inShop
+      ? offThreadSearch({
+          kind: 'part',
+          run,
+          cab: cabinet,
+          part,
+          sockets,
+          ...(answers.length && {
+            house: { hazards: comingHazards(cabinet, run), links: answers },
+          }),
+        })
+      : null;
     const rarity = itemRarity('part', part);
     const reveal = (example: ShowcaseExample) =>
       showcasePlate.example(exampleLine(example.cue), example.special);
@@ -3603,6 +3719,10 @@ function main(): void {
         boardStamp.hide();
         view.setInspect(null);
         view.setFieldPreview(null);
+        // The coming level's hazards stay up, and the ones this peg answers start out live.
+        showingPart = inShop;
+        armHazards(answers);
+        syncBoard();
         fitting?.open();
         clearInspect();
         board.classList.add('is-showcasing');
@@ -3621,12 +3741,14 @@ function main(): void {
                 comboLine: `${PAIR_RULES[combo.effect].name} · ${PAIR_RULES[combo.effect].detail}`,
                 comboColour: css(colour),
               }
-            : open.length
-              ? {
-                  comboLine: comboHint(part, open) + '.',
-                  comboColour: css(PAIR_RULES[open[0]!.effect].color),
-                }
-              : {}),
+            : words
+              ? { comboLine: words.line, comboColour: css(GUARD_COLOR) }
+              : open.length
+                ? {
+                    comboLine: comboHint(part, open) + '.',
+                    comboColour: css(PAIR_RULES[open[0]!.effect].color),
+                  }
+                : {}),
           ...(stamp && { stampLine: `${STAMPS[stamp].name} motif: ${STAMPS[stamp].summary}` }),
         });
       },
@@ -3634,22 +3756,24 @@ function main(): void {
         view.setInspect(lead, [], colour);
         // A field's wash would hide the path, so a combination shows only its own light.
         if (paths.length)
-          comboPaths.join(
-            paths.map((path) => ({ ...path, colour })),
-            ({ to }) => {
-              if (combo) {
-                strikeCombo(combo);
-                boardStamp.show(
-                  'combo',
-                  PAIR_RULES[combo.effect].name,
-                  found?.fresh ? `New combo · ${found.count} of ${found.total} found` : 'Combo',
-                );
-              } else if (boardNow().placements.has(to)) {
-                view.flashPeg(to, 1.4, colour);
-                sound.cue('detent');
-              }
-            },
-          );
+          comboPaths.join(paths, ({ from, to }) => {
+            const answer = answers.find((l) => l.socket === from && l.target === to);
+            if (answer) {
+              const lead = answer === answers[0] && !combo;
+              strikeHazard(answer, lead);
+              if (lead && words) boardStamp.show('combo', words.title, words.detail);
+            } else if (combo) {
+              strikeCombo(combo);
+              boardStamp.show(
+                'combo',
+                PAIR_RULES[combo.effect].name,
+                found?.fresh ? `New combo · ${found.count} of ${found.total} found` : 'Combo',
+              );
+            } else if (boardNow().placements.has(to)) {
+              view.flashPeg(to, 1.4, colour);
+              sound.cue('detent');
+            }
+          });
         else comboPaths.mark(openMarks(open));
         view.setFieldPreview(
           preview.field && !combo
@@ -3663,7 +3787,17 @@ function main(): void {
         );
         for (const id of sockets) view.flashPeg(id, 2, PART_COLORS[part]);
       },
-      play: clip.play,
+      play(example) {
+        if (!clip.play(example)) return false;
+        // The placard still names the hazard. The sign would cover the pegs the drop plays on.
+        if (answers.length) boardStamp.hide();
+        // A toll is taken out at the rail, so the camera pulls back to the whole cabinet for it.
+        if (answers.some((l) => l.hazard === 'toll') && example.special) {
+          stage.setFocus(null);
+          spotlight.hide();
+        }
+        return true;
+      },
       step: clip.step,
       reveal(example) {
         reveal(example);
@@ -3677,6 +3811,7 @@ function main(): void {
         view.setInspect(null);
         view.setFieldPreview(null);
         fitting?.finish();
+        settleHazards();
         wrapShowcase(now, owner);
       },
     };
@@ -3759,7 +3894,7 @@ function main(): void {
     spotlight.hide(now);
     showcasePlate.hide(now);
     if (now || generation !== owner) {
-      shoppeWaiting = false;
+      shoppeWaiting = showingPart = false;
       board.classList.remove('is-showcasing');
       return;
     }
@@ -3855,7 +3990,7 @@ function main(): void {
   /** Leaving the screen: no showcase, no pull-back, nothing waiting on one. */
   function endShowcase(): void {
     showcase?.cancel();
-    shoppeWaiting = false;
+    shoppeWaiting = showingPart = false;
     board.classList.remove('is-showcasing');
     stage.resetFocus();
     spotlight.hide(true);
@@ -4058,9 +4193,20 @@ function main(): void {
     sound.unlock();
     moving = { edit, targets, over: null, home: mode === 'mint' };
     view.setSockets([...targets].map((pegId) => ({ pegId, occupied: false })));
-    combosReady = readyMarks(
-      readyCombos(cabinet, boardWithout(edit), edit.part, comboRun(), targets),
-    );
+    const held = new Set(socketsFor(cabinet, edit.part, edit.pegId) ?? [edit.pegId]);
+    combosReady = [
+      ...readyMarks(readyCombos(cabinet, boardWithout(edit), edit.part, comboRun(), targets)),
+      ...(mode === 'game' && shown
+        ? answerMarks(
+            readyHazardLinks(
+              cabinet,
+              { ...shown, placements: shown.placements.filter((p) => !held.has(p.pegId)) },
+              edit.part,
+              targets,
+            ),
+          )
+        : []),
+    ];
     comboPaths.mark(combosReady);
     view.setInspect(edit.pegId, [], PART_COLORS[edit.part]);
     sound.cue('click');
@@ -4106,6 +4252,22 @@ function main(): void {
     const ok = home ? mintCommand(cmd, null) : command(cmd, null);
     if (!ok) return;
     seatPegs(sockets);
+    const answers = !home && shown ? hazardLinks(cabinet, shown, edit.part, sockets) : [];
+    if (answers.length) {
+      armHazards(answers);
+      syncBoard();
+      comboPaths.join(
+        answerPaths(answers),
+        ({ to }) => {
+          const answer = answers.find((l) => l.target === to)!;
+          strikeHazard(answer, answer === answers[0]);
+          const { title, detail } = linkWords(answers);
+          if (answer === answers[0]) announcer.toast(`${title} · ${detail}`);
+        },
+        1.6,
+      );
+      return;
+    }
     if (!combo) return;
     const { fresh, count, total } = comboLog.find(combo.effect);
     const { name, color } = PAIR_RULES[combo.effect];
@@ -5282,6 +5444,10 @@ function main(): void {
       const counter = HAZARD_COUNTER[hazard];
       const guards = forecast?.guards ?? forecastGuards(cabinet, run, hazardMap(boardHazards(run)));
       const source = guards.get(id);
+      const { active, ranks } = activeBoard(cabinet, run);
+      const calm = (
+        forecast?.calms ?? hazardCalms(cabinet, active, hazardMap(boardHazards(run)), ranks)
+      ).get(id);
       if (source !== undefined)
         facts.push(
           PARTS[counter].name +
@@ -5290,6 +5456,10 @@ function main(): void {
             ', peg ' +
             (pegs[source]!.col + 1) +
             '.',
+        );
+      else if (calm !== undefined)
+        facts.push(
+          `A Quotient Peg ${hazard === 'rift' ? 'calms' : 'reverses'} this hazard from row ${pegs[calm]!.row + 1}, peg ${pegs[calm]!.col + 1}.`,
         );
       else
         facts.push(
@@ -6337,7 +6507,7 @@ function main(): void {
     playback.update(dt * scale);
     showcase?.update(dt);
     if (shoppeWaiting && !stage.focusing()) {
-      shoppeWaiting = false;
+      shoppeWaiting = showingPart = false;
       if (!showcase) board.classList.remove('is-showcasing');
       render();
       if (shopPage && !prefs.reducedMotion)
@@ -6366,6 +6536,8 @@ function main(): void {
     finaleDim.update(dt);
     winGlow.update(dt);
     comboPaths.update(dt);
+    // A moved peg's light was cut short by the next action: its hazards are answered all the same.
+    if (arming.size && !showcase && !comboPaths.joining()) settleHazards();
     if (mode === 'mint') {
       mintClock += dt;
       const now = Date.now();

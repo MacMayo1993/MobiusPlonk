@@ -1,5 +1,6 @@
 import {
   AIM,
+  EMPTY_BOARD,
   PHYSICS,
   buildPegs,
   deriveSeed,
@@ -9,13 +10,18 @@ import {
   placementMap,
   simulateDrop,
   stampMap,
+  hazardMap,
+  HAZARDS,
   type Cabinet,
   type DropResult,
+  type HazardId,
+  type HazardPlacement,
   type LedgerEvent,
   type PartId,
   type RunState,
   type StampId,
 } from '../core/index.ts';
+import type { HazardLink } from './hazardLinks.ts';
 
 /**
  * The ledger event that shows a part doing what it is for: what the Field Guide's demo cues on
@@ -36,6 +42,24 @@ export function abilityCue(part: PartId, e: LedgerEvent): boolean {
   )
     return e.kind === 'transfer' && e.part === part;
   return e.kind === 'contact' && e.part === part;
+}
+
+/** A hazard the new part answers, and the board it will meet it on (app/hazardLinks.ts). */
+export interface ShowcaseHazards {
+  readonly hazards: readonly HazardPlacement[];
+  readonly links: readonly HazardLink[];
+}
+
+/** The ledger event that shows one of these links at work: the hazard was hit, and answered. */
+export function linkCue(links: readonly HazardLink[], e: LedgerEvent): boolean {
+  if (e.kind === 'guard')
+    return links.some((l) => l.socket === e.pegId && l.target === e.hazardId && l.part === e.part);
+  return (
+    e.kind === 'contact' &&
+    !!e.quotientLinks?.some((q) =>
+      links.some((l) => l.socket === q.source && l.target === q.target && l.target === e.pegId),
+    )
+  );
 }
 
 /** The event happened at one of these sockets (either end of a Rubber Band). */
@@ -65,10 +89,13 @@ export const SHOWCASE = {
   follow: 1.15,
   /** Preview drops tried at most: each costs a full simulation on the main thread. */
   samples: 8,
+  /** And for a part that answers a hazard: the PLONK has to reach both pegs, or the right one. */
+  hazardSamples: 24,
   /** Preview stream samples start here, clear of the Workshop's matched releases. */
   firstSample: 100,
   /** Launch points tried are at least this far apart, in cabinet units. */
   spacing: 9,
+  hazardSpacing: 4,
 } as const;
 
 /**
@@ -77,9 +104,25 @@ export const SHOWCASE = {
  * Savants, no card stamps, no special chip, no house (boss, round rule, hazards) and no board
  * memory: it shows what a hit on the new part does among its neighbours, not the whole kit.
  * From the `peg-preview` stream, never a real drop's, and with tracks, so the chip is drawn.
+ *
+ * A part that answers a hazard is the exception: its turn needs the coming level's hazards. Each
+ * one it answers starts one step short of its penalty, so a single PLONK can set it off.
  */
-export function showcaseDrop(run: RunState, cab: Cabinet, at: number, sample: number): DropResult {
+export function showcaseDrop(
+  run: RunState,
+  cab: Cabinet,
+  at: number,
+  sample: number,
+  house?: ShowcaseHazards,
+): DropResult {
   return simulateDrop({
+    ...(house && {
+      hazards: hazardMap(house.hazards),
+      memory: {
+        ...EMPTY_BOARD,
+        hazardStacks: Object.fromEntries(house.links.map((l) => [l.target, PRIMED[l.hazard] ?? 0])),
+      },
+    }),
     cabinet: cab,
     placements: placementMap(run.placements),
     facing: facingMap(run.placements),
@@ -93,6 +136,13 @@ export function showcaseDrop(run: RunState, cab: Cabinet, at: number, sample: nu
     seed: deriveSeed(run.seed, 'peg-preview', run.round, sample),
   });
 }
+
+/** The count each stacking hazard holds just before it takes its penalty. */
+const PRIMED: Partial<Record<HazardId, number>> = {
+  toll: HAZARDS.toll.params.notches + 1,
+  shutter: HAZARDS.shutter.params.slats,
+  counterweight: HAZARDS.counterweight.params.weights - 1,
+};
 
 /** An example search spread over frames: one preview drop per `advance`. */
 export interface ShowcaseSearch {
@@ -115,7 +165,11 @@ export function showcaseSearch(
   cab: Cabinet,
   part: PartId,
   sockets: readonly number[],
+  house?: ShowcaseHazards,
 ): ShowcaseSearch {
+  const budget = house ? SHOWCASE.hazardSamples : SHOWCASE.samples;
+  // Aegis has to be hit first. The others work from where they stand, so aim at the hazard.
+  const aimed = house && part !== 'aegisPeg' ? house.links.map((l) => l.target) : sockets;
   let chosen: number[] | null = null;
   let next = 0;
   let found: ShowcaseExample | null = null;
@@ -124,8 +178,8 @@ export function showcaseSearch(
   function prepare(): void {
     const pegs = buildPegs(cab);
     let targetX = 0;
-    for (const id of sockets) targetX += pegs[id]!.x;
-    targetX /= sockets.length;
+    for (const id of aimed) targetX += pegs[id]!.x;
+    targetX /= aimed.length;
     // Every stop launches one plain chip here: no crit, no dive.
     const stops: number[] = [];
     for (let at = 0; at <= AIM.span; at++) stops.push(at);
@@ -134,9 +188,10 @@ export function showcaseSearch(
     );
     chosen = [];
     for (const at of stops) {
-      if (chosen.length === SHOWCASE.samples) break;
+      if (chosen.length === budget) break;
       const x = meterX(cab, at);
-      if (chosen.every((c) => Math.abs(meterX(cab, c) - x) >= SHOWCASE.spacing)) chosen.push(at);
+      const gap = house ? SHOWCASE.hazardSpacing : SHOWCASE.spacing;
+      if (chosen.every((c) => Math.abs(meterX(cab, c) - x) >= gap)) chosen.push(at);
     }
   }
   return {
@@ -152,9 +207,11 @@ export function showcaseSearch(
         return true;
       }
       const sample = SHOWCASE.firstSample + next;
-      const drop = showcaseDrop(run, cab, at, sample);
+      const drop = showcaseDrop(run, cab, at, sample, house);
       next++;
-      const own = drop.ledger.find((e) => abilityCue(part, e) && atSockets(e, sockets));
+      const own = drop.ledger.find((e) =>
+        house ? linkCue(house.links, e) : abilityCue(part, e) && atSockets(e, sockets),
+      );
       if (own) {
         found = sliceAround(drop, own, true, at, sample);
         done = true;
@@ -196,8 +253,9 @@ export function findShowcaseExample(
   cab: Cabinet,
   part: PartId,
   sockets: readonly number[],
+  house?: ShowcaseHazards,
 ): ShowcaseExample | null {
-  const search = showcaseSearch(run, cab, part, sockets);
+  const search = showcaseSearch(run, cab, part, sockets, house);
   while (!search.advance());
   return search.result();
 }
@@ -242,16 +300,20 @@ export function exampleLine(e: LedgerEvent): string {
   if (e.kind === 'guard' && e.bonusMilli) terms.push(`+${e.bonusMilli / 10}% at landing`);
   const what =
     e.kind === 'guard'
-      ? 'Blocked a hazard'
-      : e.kind === 'bandBounce'
-        ? 'Band bounce'
-        : e.kind === 'transfer'
-          ? 'Passed on at landing'
-          : e.kind === 'contact'
-            ? e.face === 0
-              ? 'Blue hit'
-              : 'Red hit'
-            : 'Hit';
+      ? `${HAZARDS[e.hazard].name} blocked`
+      : e.kind === 'contact' && e.quotientLinks
+        ? e.quotientLinks
+            .map((q) => `${HAZARDS[q.hazard].name} ${q.hazard === 'rift' ? 'calmed' : 'reversed'}`)
+            .join(' + ')
+        : e.kind === 'bandBounce'
+          ? 'Band bounce'
+          : e.kind === 'transfer'
+            ? 'Passed on at landing'
+            : e.kind === 'contact'
+              ? e.face === 0
+                ? 'Blue hit'
+                : 'Red hit'
+              : 'Hit';
   return [what, ...terms].join(' · ');
 }
 

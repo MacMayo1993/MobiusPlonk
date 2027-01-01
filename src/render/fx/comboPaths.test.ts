@@ -82,3 +82,28 @@ it('arrives at once and holds still under reduced motion', () => {
   expect(arrive).toHaveBeenCalledOnce();
   expect((paths.mesh.material as THREE.ShaderMaterial).uniforms.still!.value).toBe(1);
 });
+
+it('closes a ring on a hazard as the light arrives, and says while light is on its way', () => {
+  const paths = createComboPaths(at, 0.2, prefs());
+  const arrive = vi.fn();
+  expect(paths.joining()).toBe(false);
+  paths.join(
+    [
+      { from: 0, to: 1, colour: 1, seal: 'hold' },
+      { from: 0, to: 2, colour: 1, seal: 'pass' },
+      { from: 0, to: 3, colour: 1 },
+    ],
+    arrive,
+  );
+  // Three beams and two rings, still in one draw call.
+  expect(paths.mesh.count).toBe(5);
+  const info = paths.mesh.geometry.getAttribute('info');
+  const rings = [0, 1, 2, 3, 4].filter((i) => info.getX(i) < 0);
+  expect(rings.map((i) => info.getW(i))).toEqual([1, 0]);
+  expect(info.getY(rings[0]!)).toBeCloseTo(PATH_RUN);
+  expect(info.getY(rings[1]!)).toBeCloseTo(PATH_GAP + PATH_RUN);
+  expect(paths.joining()).toBe(true);
+  paths.update(PATH_RUN + 2 * PATH_GAP + 0.01);
+  expect(arrive).toHaveBeenCalledTimes(3);
+  expect(paths.joining()).toBe(false);
+});

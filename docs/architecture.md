@@ -523,6 +523,10 @@ and only the vibration paired with it is cut to one pulse. Music is still to do.
   pulls the camera back. Peg motifs use the same controls to show the 3D rim fitting over
   the old peg. Only the view changes during fitting, and closing always restores the saved
   finish. Shares `abilityCue` with the Field Guide's demos. Unit-tested with a fake host.
+- `hazardLinks.ts`: which coming hazards a peg answers, and the words for it: a guard peg blocks
+  a hazard beside it, a Quotient Peg reverses or calms one, and Aegis sends its shield with the
+  PLONK. Placing, moving and the close-up all read it, and the close-up's preview drop then
+  carries the coming hazards, one step short of their penalty. Checked against the simulation.
 - `relicShowcase.ts`: the same showcase for a card just taken (bought, picked from a pack or
   claimed as a Savant), on the same timeline: camera in on its gallery frame, then out to the
   whole cabinet for an example drop. The example has the player's pegs and this card alone, with

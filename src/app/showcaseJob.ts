@@ -1,5 +1,10 @@
 import type { Cabinet, PartId, RelicId, RunState } from '../core/index.ts';
-import { showcaseSearch, type ShowcaseExample, type ShowcaseSearch } from './pegShowcase.ts';
+import {
+  showcaseSearch,
+  type ShowcaseExample,
+  type ShowcaseHazards,
+  type ShowcaseSearch,
+} from './pegShowcase.ts';
 import { relicShowcaseSearch } from './relicShowcase.ts';
 
 /**
@@ -13,13 +18,15 @@ export type ShowcaseJob =
       readonly cab: Cabinet;
       readonly part: PartId;
       readonly sockets: readonly number[];
+      /** The hazards it answers, when it answers any. */
+      readonly house?: ShowcaseHazards;
     }
   | { readonly kind: 'card'; readonly next: RunState; readonly cab: Cabinet; readonly id: RelicId };
 
 /** The search a job describes, stepped one preview drop at a time. */
 export function jobSearch(job: ShowcaseJob): ShowcaseSearch {
   return job.kind === 'part'
-    ? showcaseSearch(job.run, job.cab, job.part, job.sockets)
+    ? showcaseSearch(job.run, job.cab, job.part, job.sockets, job.house)
     : relicShowcaseSearch(job.next, job.cab, job.id);
 }
 

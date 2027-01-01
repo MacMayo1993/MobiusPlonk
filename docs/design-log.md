@@ -1,5 +1,26 @@
 # Design log
 
+## 2027-01-01 · A peg that beats a hazard shows it
+
+Combinations lit up when placed. A peg that cancels a hazard drew faint lines to every neighbour and
+previewed an ordinary hit. It now gets the same treatment as a combination, in teal:
+
+- **While you choose:** every socket that would block a hazard is joined to it and ringed.
+- **When it lands:** the hazard starts out live. Light runs from the new peg, a ring springs shut round
+  the post, its rust flies off, and it turns teal with a ✓, or a ↺ when it now pays. The sign says
+  "Hazard guarded", "Hazard reversed" or "Shield ready", and the placard says what changed. Moving a
+  peg does the same with a short message.
+- **Then it is shown.** The preview drop carries the coming level's hazards, and each one the peg
+  answers starts one step short of its penalty, so a single PLONK can set it off. Crowd Control needs
+  three PLONKS and The Shutter needs repeat payouts, so those two still end on an ordinary hit. Aegis
+  has to be hit first: 43 of 66 test sockets found a drop that does both.
+- **Aegis draws no lasting line.** Its shield travels with the PLONK, so its light fades. A line that
+  stayed would say the two pegs are joined, and they are not.
+- **The hazards no longer flip back** to the last level's while the new peg is on show.
+- **Hazards a Quotient Peg covers now look covered** on the board all the time. Only guard pegs did.
+
+Nothing in the rules changed: this only reads them.
+
 ## 2027-01-01 · A real PLONK on the loading screen
 
 The old one was a flat circle with a flat ring. It looked nothing like a PLONK and vanished twice a

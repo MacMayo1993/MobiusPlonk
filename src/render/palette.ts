@@ -105,6 +105,9 @@ export const STAMP_COLORS: Record<StampId, number> = {
 };
 
 /** Hazards the house plants (core/content/hazards.ts): the colour each flares and glows in. */
+/** A hazard that something on the board answers: its ring, its tick and the light that reaches it. */
+export const GUARD_COLOR = 0x55dec3;
+
 export const HAZARD_COLORS: Record<HazardId, number> = {
   rift: 0x8b262f,
   toll: 0xc29750,

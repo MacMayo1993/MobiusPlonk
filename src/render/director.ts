@@ -40,6 +40,7 @@ import type { MobiusBand } from './mobiusBand.ts';
 import {
   FACE_GLOW,
   FUSION_LIGHT,
+  GUARD_COLOR,
   HAZARD_COLORS,
   METER_COLORS,
   mintTrailColour,
@@ -182,7 +183,7 @@ export function createDirector(options: DirectorOptions): Director {
     frame.len(cabinet.discRadius),
   );
   particles.root.add(reactions.mesh, impact.root, relay.mesh, accents.mesh);
-  const repairInk = 0x55dec3;
+  const repairInk = GUARD_COLOR;
   function drawPath(id: number, from: number, tick: number, colour: number, strength: number) {
     const track = options.trackOf(id);
     if (!track || prefs.reducedMotion) return;

@@ -49,15 +49,19 @@ export function fittedLinks(
 }
 
 // The Collector or a pawn can disable a guard. Resolve ties exactly as the live drop does.
+export function activeBoard(cab: Cabinet, state: RunState) {
+  const active = placementMap(state.placements);
+  const ranks = new Map(state.placements.map((p) => [p.pegId, p.rank ?? 0]));
+  for (const id of encounter(state, cab).taken) active.delete(id);
+  if (state.exhibits?.pawn !== undefined) active.delete(state.exhibits.pawn);
+  return { active, ranks };
+}
 export function forecastGuards(
   cab: Cabinet,
   state: RunState,
   hazards: ReadonlyMap<number, HazardId>,
 ) {
-  const active = placementMap(state.placements);
-  const ranks = new Map(state.placements.map((p) => [p.pegId, p.rank ?? 0]));
-  for (const id of encounter(state, cab).taken) active.delete(id);
-  if (state.exhibits?.pawn !== undefined) active.delete(state.exhibits.pawn);
+  const { active, ranks } = activeBoard(cab, state);
   return hazardGuards(cab, active, hazards, ranks);
 }
 

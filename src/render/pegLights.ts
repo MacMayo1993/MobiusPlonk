@@ -9,7 +9,7 @@ import {
 } from '../core/index.ts';
 import type { CabinetView } from './cabinetView.ts';
 import { pegSignal } from './fx/pegFlares.ts';
-import { FACE_GLOW, HAZARD_COLORS, PART_COLORS, STAMP_COLORS } from './palette.ts';
+import { FACE_GLOW, GUARD_COLOR, HAZARD_COLORS, PART_COLORS, STAMP_COLORS } from './palette.ts';
 import { scoreInk } from './scoreTrace.ts';
 
 type Lights = Pick<CabinetView, 'pegPosition' | 'flashPeg' | 'glowFilament'>;
@@ -38,7 +38,7 @@ export function contactLight(
   if (stamp) hitColour = STAMP_COLORS[stamp];
   hitColour = scoreInk(event) ?? hitColour;
   if (signal === 'drain') hitColour = 0xe54840;
-  if (signal === 'refund') hitColour = 0x55dec3;
+  if (signal === 'refund') hitColour = GUARD_COLOR;
 
   return { rim, split, stamp, signal, special, colour: hitColour };
 }
