@@ -402,8 +402,11 @@ export interface DiscsView {
   soleFlying(): FlyingChip | null;
   /** Unhide everything and clear trails. */
   reset(): void;
-  /** `played` is how much of the drop this frame showed (`Playback.played`); `dt` if left out. */
-  update(dt: number, pull?: number, played?: number): void;
+  /**
+   * `played` gives the seconds of its drop a chip moved through since the last update
+   * (`Playback.played`, `Flights.played`); the whole frame if left out.
+   */
+  update(dt: number, pull?: number, played?: (id: number) => number): void;
   /** Draw every chip this many times its usual size (Heavy Coin widens the PLONKS). */
   setScale(scale: number): void;
 }
@@ -1110,8 +1113,7 @@ export function createDiscsView(
         slot.light.intensity = 0;
       }
     },
-    update(dt, pull = 0, played = dt) {
-      const time = motionTime(dt, played);
+    update(dt, pull = 0, played) {
       // Keep the existing two physical lights. Higher-value chips get priority
       // and a tie keeps launch order. All chips retain their coloured rims.
       let first: Entry | undefined, second: Entry | undefined;
@@ -1169,12 +1171,13 @@ export function createDiscsView(
         }
         const { motion } = entry;
         const scaled = radius * chipScale;
+        const span = played ? played(id) : dt;
         const bent = entry.resting && ringing(motion);
         if (!entry.resting || bent || entry.dx || entry.dy)
           stepMotion(
             motion,
             dt,
-            played,
+            span,
             entry.dx / scaled,
             entry.dy / scaled,
             entry.turns * Math.PI,
@@ -1185,7 +1188,7 @@ export function createDiscsView(
         // Landed PLONKS are drawn once and kept. Draw them again only while one still rings.
         if (entry.resting) settling ||= bent || ringing(motion);
         else {
-          entry.spin += motion.spin * time * facing(entry);
+          entry.spin += motion.spin * motionTime(dt, span) * facing(entry);
           entry.object.rotation.set(0, motion.turn.at + motion.lean, entry.spin);
         }
         // A real shadow is the absence of light, not a colour: it stays neutral. (A banked chip's

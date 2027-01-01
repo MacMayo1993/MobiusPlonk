@@ -42,6 +42,11 @@ export interface Flights {
   /** Stop every flight without landing it (its result was banked when it launched). */
   clear(): void;
   update(dt: number, speed: number): void;
+  /**
+   * Seconds of its drop the last update played for a disc. Each lane stops for its own crossings, so
+   * unlike `Playback.played` there is no one answer for the board.
+   */
+  played(id: number): number;
 }
 
 /** Disc ids per lane: more than any drop can launch. */
@@ -62,6 +67,8 @@ export function createFlights(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet):
   const flights: Flight[] = [];
   // Keep finished lanes on display until the next chip is released.
   const resting: SettlingChip[] = [];
+  /** What the last update played, by lane. */
+  const played: number[] = [];
 
   const emitUntil = (flight: Flight, tick: number): number | undefined => {
     const { ledger } = flight.result;
@@ -103,6 +110,7 @@ export function createFlights(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet):
       return lane;
     },
     count: () => flights.length,
+    played: (id) => played[Math.floor(id / LANE_STRIDE)] ?? 0,
     clear() {
       flights.length = 0;
       resting.length = 0;
@@ -110,6 +118,8 @@ export function createFlights(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet):
     },
     update(dt, speed) {
       const step = dt * PHYSICS.tickHz * speed;
+      // A lane whose drop has landed settles through the whole frame.
+      played.fill(dt * speed);
       let settling = false;
       for (const chip of resting) {
         if (chip.age < chip.landing.xs.length - 1) {
@@ -122,6 +132,7 @@ export function createFlights(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet):
       const landed: Flight[] = [];
       for (const flight of flights) {
         let elapsed = dt;
+        played[flight.lane] = 0;
         if (flight.feedRemaining > 0) {
           const used = Math.min(elapsed, flight.feedRemaining);
           flight.feedRemaining -= used;
@@ -137,9 +148,11 @@ export function createFlights(discs: Pick<DiscsView, 'sync'>, cabinet: Cabinet):
           elapsed = -flight.ride.remaining;
           flight.ride = null;
         }
+        const from = flight.playhead;
         flight.playhead += elapsed * PHYSICS.tickHz * speed;
         const finished = flight.playhead >= flight.result.ticks;
         const ridingId = emitUntil(flight, finished ? Infinity : Math.floor(flight.playhead));
+        played[flight.lane] = Math.max(0, flight.playhead - from) / PHYSICS.tickHz;
         if (finished && ridingId === undefined) {
           for (const { landing } of flight.tracks) {
             if (landing && !flight.handlers.returnsToHopper) {

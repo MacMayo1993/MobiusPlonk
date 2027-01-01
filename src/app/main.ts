@@ -6303,7 +6303,7 @@ function main(): void {
       }
       band.update(dt * 2);
       director.update(dt);
-      discs.update(dt, 0, player.played());
+      discs.update(dt, 0, player.played);
       view.update(dt);
       vitrine.update(dt);
       particles.update(dt);
@@ -6356,11 +6356,7 @@ function main(): void {
     discs.update(
       dt,
       pull,
-      showcase
-        ? showcasePlayer.played()
-        : mode === 'mint'
-          ? dt * MINT.flightSpeed
-          : playback.played(),
+      showcase ? showcasePlayer.played : mode === 'mint' ? flights.played : playback.played,
     );
     view.update(dt, pull);
     vitrine.update(dt);

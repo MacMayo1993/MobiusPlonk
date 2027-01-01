@@ -34,7 +34,10 @@ const TURN = { omega: 24, zeta: 0.7 } as const;
  * reaches the most.
  */
 const HIT_FLOOR = 4;
-/** Free fall is 35 radii a second squared. A long or fast frame can hold more of it than the floor. */
+/**
+ * Free fall is 35 radii a second squared. A long or fast frame can hold more of it than the floor.
+ * Each speed is an average over its frame, so two of them differ by half of both frames' fall.
+ */
 const FALL = 1.5 * 35;
 const HIT_GIVE = 0.0115;
 const MOST_GIVE = 0.17;
@@ -68,6 +71,8 @@ export interface ChipMotion {
   ny: number;
   vx: number;
   vy: number;
+  /** The seconds of the drop that speed was averaged over. */
+  span: number;
   moving: boolean;
   /** Symmetric stretch of the drawn PLONK in the board's plane, and its shift, in radii. */
   xx: number;
@@ -86,6 +91,7 @@ export const createChipMotion = (): ChipMotion => ({
   ny: 1,
   vx: 0,
   vy: 0,
+  span: 0,
   moving: false,
   xx: 1,
   xy: 0,
@@ -144,7 +150,7 @@ export function stepMotion(
       const jx = vx - motion.vx;
       const jy = vy - motion.vy;
       const hit = Math.hypot(jx, jy);
-      if (hit > Math.max(HIT_FLOOR, FALL * played)) {
+      if (hit > Math.max(HIT_FLOOR, (FALL * (motion.span + played)) / 2)) {
         const nx = jx / hit;
         const ny = jy / hit;
         // Rolling without slipping on what it struck.
@@ -161,6 +167,7 @@ export function stepMotion(
     }
     motion.vx = vx;
     motion.vy = vy;
+    motion.span = played;
     motion.moving = true;
     motion.spin += (clamp(-vx, MOST_SPIN) - motion.spin) * (1 - Math.exp(-ROLL_DRIFT * time));
   }

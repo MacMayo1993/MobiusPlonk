@@ -146,6 +146,21 @@ describe('a PLONK at another playback speed', () => {
       }
   });
 
+  it('never takes falling for a hit when an event cuts a frame short', () => {
+    for (const dt of [1 / 60, 1 / 30, 0.1])
+      for (const pace of [1, 2, 4])
+        for (let cut = 0.01; cut < 1; cut += 0.07) {
+          const m = createChipMotion();
+          let t = 0;
+          for (const share of [1, cut, 1, 0, 1]) {
+            const played = dt * pace * share;
+            stepMotion(m, dt, played, 0, -35 * (t + played / 2) * played, 0, 0, false);
+            t += played;
+            expect(Math.abs(m.give.at)).toBe(0);
+          }
+        }
+  });
+
   it('does not take a change of speed for a hit', () => {
     const m = createChipMotion();
     for (const pace of [1, 4, 0.03, 0, 1, 2]) step(m, pace, -12);
