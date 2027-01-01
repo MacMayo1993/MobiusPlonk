@@ -12,7 +12,7 @@ import {
 const FRAME = 1 / 60;
 /** Move at a steady velocity (radii a second) for some frames. */
 const travel = (m: ChipMotion, vx: number, vy: number, frames = 1, dt = FRAME, still = false) => {
-  for (let i = 0; i < frames; i++) stepMotion(m, dt, vx * dt, vy * dt, 0, 0, still);
+  for (let i = 0; i < frames; i++) stepMotion(m, dt, dt, vx * dt, vy * dt, 0, 0, still);
 };
 /** Length along a direction of the stretched unit disc's image of that direction. */
 const along = (m: ChipMotion, x: number, y: number) =>
@@ -87,7 +87,7 @@ describe('a PLONK in flight', () => {
     let widest = 0;
     let flatAt = Infinity;
     for (let i = 1; i <= 40; i++) {
-      stepMotion(m, FRAME, 0, 0, Math.PI, 0, false);
+      stepMotion(m, FRAME, FRAME, 0, 0, Math.PI, 0, false);
       most = Math.max(most, m.turn.at);
       widest = Math.max(widest, m.yy);
       if (m.turn.at >= Math.PI) flatAt = Math.min(flatAt, i * FRAME);
@@ -105,7 +105,7 @@ describe('a PLONK in flight', () => {
     travel(m, 0, -40, 2, FRAME, true);
     travel(m, 0, 40, 1, FRAME, true);
     expect(ringing(m)).toBe(false);
-    stepMotion(m, FRAME, 0, 0, Math.PI, 0.5, true);
+    stepMotion(m, FRAME, FRAME, 0, 0, Math.PI, 0.5, true);
     expect([m.turn.at, m.lean, m.xx]).toEqual([Math.PI, 0, 1]);
   });
 
@@ -114,5 +114,55 @@ describe('a PLONK in flight', () => {
     const bent = [...pose];
     bendPose(bent, createChipMotion(), 0.3);
     expect(bent).toEqual(pose);
+  });
+});
+
+describe('a PLONK at another playback speed', () => {
+  /** One frame at `pace` times the drop's own speed. */
+  const step = (m: ChipMotion, pace: number, vy: number, dt = FRAME) =>
+    stepMotion(m, dt, dt * pace, 0, vy * dt * pace, 0, 0, false);
+  const PACES = [0.36, 1, 2, 4];
+
+  it('gives as much to the same hit at every speed', () => {
+    for (const change of [6, 10, 16]) {
+      const bends = PACES.map((pace) => {
+        const m = createChipMotion();
+        step(m, pace, -change / 2);
+        step(m, pace, change / 2);
+        return m.give.at > 0 && m.yy;
+      });
+      for (const bend of bends) expect(bend).toBeCloseTo(bends[1] as number, 10);
+    }
+  });
+
+  it('never takes falling for a hit, even at 4x on a slow phone', () => {
+    for (const pace of PACES)
+      for (const dt of [1 / 60, 1 / 30]) {
+        const m = createChipMotion();
+        for (let t = 0; t < 0.4; t += dt * pace) {
+          step(m, pace, -35 * t, dt);
+          expect(m.give.at).toBe(0);
+        }
+      }
+  });
+
+  it('does not take a change of speed for a hit', () => {
+    const m = createChipMotion();
+    for (const pace of [1, 4, 0.03, 0, 1, 2]) step(m, pace, -12);
+    expect(m.give.at).toBe(0);
+  });
+
+  it('turns over sooner at 2x, and no sooner than that at 4x', () => {
+    const frames = (pace: number) => {
+      const m = createChipMotion();
+      let n = 0;
+      while (m.turn.at < Math.PI * 0.9 && n < 100) {
+        stepMotion(m, FRAME, FRAME * pace, 0, 0, Math.PI, 0, false);
+        n++;
+      }
+      return n;
+    };
+    expect(frames(2)).toBeLessThan(frames(1));
+    expect(frames(4)).toBe(frames(2));
   });
 });

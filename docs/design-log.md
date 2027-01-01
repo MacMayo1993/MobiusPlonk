@@ -1,5 +1,18 @@
 # Design log
 
+## 2027-01-01 · PLONKS at 2× and 4×
+
+The speed setting plays the drop faster. Sparks, score pop-ups and peg reactions stay in real time so
+they can be read. Three things now follow the drop:
+
+- **A hit is judged in the drop's own time.** Squash was read from speed on the screen and tuned at
+  1×, so at 4× plain falling counted as a hit and a PLONK was visibly bent in 70% of its frames (40
+  simulated drops; now 20%, and 10% at 1× as before). `Playback.played` says how much of the drop a
+  frame showed, which also covers slow motion and held impacts.
+- **Turns and rings keep up with the drop as far as 2×.** Any faster and they only flicker.
+- **A crossing takes half as long at 4×:** 0.48 s for the first and 0.25 s for the second, because
+  the drop waits for it. At 1× and 2× the times are unchanged.
+
 ## 2026-12-31 · PLONKS with weight, and straight back to aiming
 
 **An ordinary drop no longer opens a page.** This changes the 2026-12-14 recap, which followed every

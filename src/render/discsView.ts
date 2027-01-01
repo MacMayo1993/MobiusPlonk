@@ -30,6 +30,7 @@ import {
   createChipMotion,
   cutPath,
   faceAt,
+  motionTime,
   ringing,
   stepMotion,
   type ChipMotion,
@@ -401,7 +402,8 @@ export interface DiscsView {
   soleFlying(): FlyingChip | null;
   /** Unhide everything and clear trails. */
   reset(): void;
-  update(dt: number, pull?: number): void;
+  /** `played` is how much of the drop this frame showed (`Playback.played`); `dt` if left out. */
+  update(dt: number, pull?: number, played?: number): void;
   /** Draw every chip this many times its usual size (Heavy Coin widens the PLONKS). */
   setScale(scale: number): void;
 }
@@ -1108,7 +1110,8 @@ export function createDiscsView(
         slot.light.intensity = 0;
       }
     },
-    update(dt, pull = 0) {
+    update(dt, pull = 0, played = dt) {
+      const time = motionTime(dt, played);
       // Keep the existing two physical lights. Higher-value chips get priority
       // and a tie keeps launch order. All chips retain their coloured rims.
       let first: Entry | undefined, second: Entry | undefined;
@@ -1171,6 +1174,7 @@ export function createDiscsView(
           stepMotion(
             motion,
             dt,
+            played,
             entry.dx / scaled,
             entry.dy / scaled,
             entry.turns * Math.PI,
@@ -1181,7 +1185,7 @@ export function createDiscsView(
         // Landed PLONKS are drawn once and kept. Draw them again only while one still rings.
         if (entry.resting) settling ||= bent || ringing(motion);
         else {
-          entry.spin += motion.spin * dt * facing(entry);
+          entry.spin += motion.spin * time * facing(entry);
           entry.object.rotation.set(0, motion.turn.at + motion.lean, entry.spin);
         }
         // A real shadow is the absence of light, not a colour: it stays neutral. (A banked chip's

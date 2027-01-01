@@ -53,6 +53,21 @@ describe('payout slab landings', () => {
     expect(view.shown()[1]!.y).toBeLessThan(result.tracks[1]!.ys[0]!);
   });
 
+  it('reports how much of the drop each frame played', () => {
+    const playback = createPlayback(scene(), cabinet);
+    playback.start(drop, { onEvent: vi.fn(), onFinish: vi.fn() });
+    playback.update(0.01);
+    expect(playback.played()).toBeCloseTo(0.01);
+    playback.holdImpact(0.03);
+    playback.update(0.02);
+    expect(playback.played()).toBe(0);
+    playback.update(0.02);
+    expect(playback.played()).toBeCloseTo(0.01);
+    playback.setSpeed(4);
+    playback.update(0.01);
+    expect(playback.played()).toBeCloseTo(0.04);
+  });
+
   it('holds a fast replay at the re-entry coordinates until the band ride finishes', () => {
     const view = scene();
     const crossing = drop.ledger.find((event) => event.kind === 'cross')!;

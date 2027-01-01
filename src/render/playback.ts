@@ -121,6 +121,11 @@ export interface Playback {
   setSpeed(speed: number): void;
   isPlaying(): boolean;
   update(dt: number): void;
+  /**
+   * Seconds of the drop the last update played: more than the frame at 2× or 4×, less in slow
+   * motion or a held impact. Anything that reads speed off the picture needs this, not the frame.
+   */
+  played(): number;
 }
 
 /**
@@ -144,6 +149,7 @@ export function createPlayback(
   let nextRebound = 0;
   let finishTick = 0;
   let speed = 1;
+  let played = 0;
   let hold = 0,
     cooldown = 0,
     stops = 0;
@@ -293,7 +299,9 @@ export function createPlayback(
       speed = next;
     },
     isPlaying: () => result !== null,
+    played: () => played,
     update(dt) {
+      played = 0;
       cooldown = Math.max(0, cooldown - dt);
       if (hold > 0) {
         const paused = Math.min(dt, hold);
@@ -301,7 +309,8 @@ export function createPlayback(
         dt -= paused;
         if (dt <= 0) return;
       }
-      const step = dt * PHYSICS.tickHz * speed;
+      played = dt * speed;
+      const step = played * PHYSICS.tickHz;
       let settling = false;
       for (const chip of resting) {
         if (chip.age < chip.landing.xs.length - 1) {
