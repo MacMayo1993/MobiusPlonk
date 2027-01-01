@@ -1,5 +1,20 @@
 # Design log
 
+## 2027-01-01 · A real PLONK on the loading screen
+
+The old one was a flat circle with a flat ring. It looked nothing like a PLONK and vanished twice a
+turn, when it was edge on. Now the game's PLONK bounces on a peg and lands on its other face each time.
+
+- **It is the game's own model.** `src/ui/boot` holds pictures of each face and of the edge, rendered
+  from `createDiscFactory` under the studio lights, with the pearl at 30% and a plain brass bezel: the
+  full swirl is too loud at 112 px. If the PLONK's art changes, render these again.
+- **It is built in CSS, in the page.** The board's setup can stop the page for a second. Transform and
+  opacity keep moving through that, and a canvas or a video would not.
+- **The game's stylesheet now comes after it** (`vite.config.ts`). In the head it held back the first
+  paint, so a slow connection (1.6 Mbit/s) showed a blank page for 8.3 s. Now it takes 0.25 s.
+- **The whole screen is one request of about 36 KB.** The name comes first in the page, so a slow
+  connection has something to show.
+
 ## 2027-01-01 · PLONKS at 2× and 4×
 
 The speed setting plays the drop faster. Sparks, score pop-ups and peg reactions stay in real time so

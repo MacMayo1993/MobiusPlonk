@@ -9,8 +9,9 @@
     <link rel="manifest" href="%BASE_URL%plonk.webmanifest" />
     <link rel="apple-touch-icon" href="%BASE_URL%plonk-192.png" />
     <title>PLÖNK</title>
-    <!-- Painted before any script runs. It moves by transform alone, so it keeps turning while
-         the board is being built. src/ui/bootScreen.ts takes it away. -->
+    <!-- Painted while the scripts load. Everything here moves by transform and opacity alone, so the
+         PLONK keeps bouncing while the board is being built. Its pictures are of the game's own
+         model, built into the page (vite.config.ts). src/ui/bootScreen.ts takes it all away. -->
     <style>
       #boot {
         position: fixed;
@@ -21,13 +22,7 @@
         justify-items: center;
         gap: 22px;
         color: #f4ecd8;
-        background: radial-gradient(ellipse 80% 60% at 50% 46%, #2f5f88, #17324a 62%, #0b1826);
-        font:
-          600 2.1rem/1 Georgia,
-          'Times New Roman',
-          serif;
-        letter-spacing: 0.22em;
-        text-indent: 0.22em;
+        background: radial-gradient(ellipse 70% 46% at 50% 43%, #2a5c88, #16364f 52%, #091522);
         transition: opacity 0.35s ease-out;
       }
       #boot.is-lifting {
@@ -38,52 +33,302 @@
         margin: 0;
         max-width: 22em;
         padding: 0 24px;
-        font-size: 1rem;
-        line-height: 1.4;
-        letter-spacing: 0;
+        font:
+          600 1rem/1.4 Georgia,
+          'Times New Roman',
+          serif;
         text-align: center;
-        text-indent: 0;
       }
       #boot p:empty {
         display: none;
       }
-      .boot-coin {
-        position: relative;
-        width: 74px;
-        height: 74px;
-        transform-style: preserve-3d;
-        animation: boot-turn 1.5s linear infinite;
+      .boot-word {
+        width: 250px;
+        filter: drop-shadow(0 2px 0 #2b2219) drop-shadow(0 6px 9px rgb(0 0 0 / 0.4));
       }
-      .boot-coin i {
+
+      /* One loop is two bounces, so the PLONK lands once on each face. */
+      .boot-coin {
+        --loop: 2.1s;
+        --bounce: 1.05s;
+        order: -1;
+        position: relative;
+        width: 112px;
+        height: 200px;
+        perspective: 620px;
+        perspective-origin: 50% 60%;
+      }
+      .boot-coin * {
+        position: absolute;
+        /* Spelled out: with no name to go on, the build shortens `animation` to `none`. */
+        animation-iteration-count: infinite;
+        animation-timing-function: linear;
+      }
+      .boot-hop,
+      .boot-give,
+      .boot-turn,
+      .boot-solid {
+        inset: 0;
+        transform-style: preserve-3d;
+      }
+      .boot-hop {
+        top: 66px;
+        bottom: 22px;
+        animation-name: boot-hop;
+        animation-duration: var(--bounce);
+      }
+      .boot-give {
+        transform-origin: 50% 100%;
+        animation-name: boot-give;
+        animation-duration: var(--bounce);
+      }
+      .boot-turn {
+        transform: rotateX(22deg);
+        animation-name: boot-turn;
+        animation-duration: var(--loop);
+      }
+      /* Built at three times its size and drawn at a third: browsers paint a layer that turns in
+         perspective at its own size, which is soft on a phone. */
+      .boot-solid {
+        inset: -112px;
+        transform: scale3d(0.3333, 0.3333, 0.3333);
+      }
+      .boot-face {
+        inset: 0;
+        backface-visibility: hidden;
+        transform: translateZ(22.5px);
+      }
+      .boot-face.is-red {
+        transform: rotateX(180deg) translateZ(22.5px);
+      }
+      /* Each face as it rests, as it turns up into the light, and shaded as it tips away. */
+      .boot-face img {
+        width: 100%;
+        height: 100%;
+      }
+      .boot-face img + img {
+        opacity: 0;
+        animation-name: boot-lit;
+        animation-duration: var(--loop);
+      }
+      .boot-dark {
+        inset: 1.3%;
+        border-radius: 50%;
+        background: linear-gradient(rgb(5 10 22 / 0.4), rgb(5 10 22 / 0.78));
+        opacity: 0;
+        animation-name: boot-dim;
+        animation-duration: var(--loop);
+      }
+      .boot-face.is-red > * {
+        animation-delay: calc(-1 * var(--bounce));
+      }
+      .boot-edge {
+        top: 50%;
+        left: 50%;
+        width: 30.2px;
+        height: 48.6px;
+        margin: -24.3px 0 0 -15.1px;
+        backface-visibility: hidden;
+        background: url('/src/ui/boot/edge.webp') 0 0 / 1055.6px 100%;
+      }
+      .boot-edge::after {
         position: absolute;
         inset: 0;
-        border: 5px solid #d9b86a;
-        border-radius: 50%;
-        backface-visibility: hidden;
-        background: radial-gradient(circle at 50% 50%, #f4ecd8 0 17%, #2a5f9e 18%);
+        background: #050910;
+        opacity: var(--shade);
+        content: '';
       }
-      .boot-coin i + i {
-        transform: rotateX(180deg);
-        background: radial-gradient(circle at 50% 50%, #f4ecd8 0 17%, #b8452c 18%);
+
+      .boot-peg {
+        bottom: 0;
+        left: 46px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 40% 32%, #fffdf6, #f1e6cd 46%, #bda981 78%, #8d7a58);
+        box-shadow:
+          0 0 0 3px #14181f,
+          0 0 0 4px #5a6473,
+          0 7px 9px 3px rgb(0 0 0 / 0.45);
+      }
+      .boot-peg i {
+        inset: -3px;
+        border-radius: 50%;
+        opacity: 0;
+        animation-duration: var(--loop);
+        animation-timing-function: ease-out;
+      }
+      .boot-glow {
+        background: radial-gradient(circle at 40% 32%, #fff, #7fc0f5 40%, #2f7fd0);
+        box-shadow: 0 0 18px 5px #5fb0f2;
+        animation-name: boot-glow;
+      }
+      .boot-ring {
+        border: 2px solid #9fd2fb;
+        animation-name: boot-ring;
+      }
+      .boot-peg .is-red {
+        animation-delay: calc(-1 * var(--bounce));
+      }
+      .boot-glow.is-red {
+        background: radial-gradient(circle at 40% 32%, #fff, #ff9d78 40%, #d64a24);
+        box-shadow: 0 0 18px 5px #ff8256;
+      }
+      .boot-ring.is-red {
+        border-color: #ffb899;
+      }
+
+      /* These two curves are exactly a parabola, up and then down. */
+      @keyframes boot-hop {
+        0% {
+          animation-timing-function: cubic-bezier(0.333, 0.667, 0.667, 1);
+        }
+        50% {
+          transform: translateY(-66px);
+          animation-timing-function: cubic-bezier(0.333, 0, 0.667, 0.333);
+        }
+      }
+      @keyframes boot-give {
+        0% {
+          transform: scale(1.045, 0.915);
+        }
+        4% {
+          transform: scale(1.014, 0.974);
+        }
+        8% {
+          transform: scale(0.984, 1.031);
+        }
+        12% {
+          transform: scale(0.996, 1.008);
+        }
+        16% {
+          transform: scale(1.005, 0.99);
+        }
+        24%,
+        98% {
+          transform: none;
+        }
+        100% {
+          transform: scale(1.045, 0.915);
+        }
       }
       @keyframes boot-turn {
-        to {
-          transform: rotateX(360deg);
+        0%,
+        9% {
+          transform: rotateX(22deg);
+          animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1);
+        }
+        41%,
+        59% {
+          transform: rotateX(-158deg);
+          animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1);
+        }
+        91%,
+        100% {
+          transform: rotateX(-338deg);
+        }
+      }
+      @keyframes boot-dim {
+        0%,
+        13% {
+          opacity: 0;
+        }
+        26%,
+        50% {
+          opacity: 1;
+        }
+        51%,
+        100% {
+          opacity: 0;
+        }
+      }
+      @keyframes boot-lit {
+        0%,
+        50% {
+          opacity: 0;
+        }
+        51%,
+        80% {
+          opacity: 1;
+        }
+        86.5%,
+        100% {
+          opacity: 0;
+        }
+      }
+      @keyframes boot-glow {
+        0% {
+          opacity: 1;
+        }
+        30%,
+        100% {
+          opacity: 0;
+        }
+      }
+      @keyframes boot-ring {
+        0% {
+          opacity: 0.95;
+          transform: scale(0.95);
+        }
+        34%,
+        100% {
+          opacity: 0;
+          transform: scale(2.5);
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        .boot-coin {
-          animation: none;
+        .boot-coin * {
+          animation: none !important;
         }
       }
     </style>
   </head>
   <body>
     <div id="boot" role="status" aria-label="Loading PLÖNK">
-      <span class="boot-coin" aria-hidden="true"><i></i><i></i></span>
-      <span aria-hidden="true">PLÖNK</span>
+      <!-- The name comes first, so a slow connection has something to show. -->
+      <img class="boot-word" src="/src/ui/boot/wordmark.svg" alt="" />
+      <span class="boot-coin" aria-hidden="true">
+        <i class="boot-peg">
+          <i class="boot-glow"></i>
+          <i class="boot-glow is-red"></i>
+          <i class="boot-ring"></i>
+          <i class="boot-ring is-red"></i>
+        </i>
+        <i class="boot-hop">
+          <i class="boot-give">
+            <i class="boot-turn">
+              <i class="boot-solid">
+                <i class="boot-face">
+                  <img src="/src/ui/boot/cobalt.webp" alt="" decoding="sync" />
+                  <img src="/src/ui/boot/cobalt-lit.webp" alt="" decoding="sync" />
+                  <i class="boot-dark"></i>
+                </i>
+                <i class="boot-face is-red">
+                  <img src="/src/ui/boot/vermilion.webp" alt="" decoding="sync" />
+                  <img src="/src/ui/boot/vermilion-lit.webp" alt="" decoding="sync" />
+                  <i class="boot-dark"></i>
+                </i>
+              </i>
+            </i>
+          </i>
+        </i>
+      </span>
       <p></p>
     </div>
+    <script>
+      // The PLONK's edge: 36 flat pieces of one printed strip, darker towards the sides.
+      const solid = document.querySelector('.boot-solid');
+      for (let i = 0; i < 36; i++) {
+        const side = Math.sin((i * Math.PI) / 18);
+        const piece = document.createElement('i');
+        piece.className = 'boot-edge';
+        piece.style.cssText = `
+          transform: rotateZ(${i * 10}deg) translateY(-165.5px) rotateX(90deg);
+          background-position-x: ${(i * -1055.6) / 36}px;
+          --shade: ${(side < 0 ? 0.2 : 0.5) * side * side}`;
+        solid.append(piece);
+      }
+    </script>
     <div id="stage"></div>
     <div id="app">
       <header id="hud-top"></header>
