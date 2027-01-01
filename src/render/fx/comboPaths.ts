@@ -42,8 +42,8 @@ export const PATH_RUN = 0.42;
 export const PATH_GAP = 0.08;
 const FADE = 0.35;
 const STYLE = { ready: 1, open: 2, join: 3, joinPass: 3.3, seal: 4 } as const;
-/** The ring's quad, in cap radii, and the radius it settles to within that quad. */
-const SEAL_SIZE = 6;
+/** The ring's quad, in peg radii, and where it settles in that quad: just outside the spikes. */
+const SEAL_SIZE = 9;
 const SEAL_REST = 0.52;
 /** Seconds a `pass` ring stays before it goes. */
 const SEAL_PASS = 1.1;
@@ -96,7 +96,7 @@ export function createComboPaths(
           float radius = ${SEAL_REST.toFixed(2)} + 0.42 * spring;
           vec2 p = (at - 0.5) * 2.0;
           float d = length(p);
-          float line = 1.0 - smoothstep(0.03, 0.062, abs(d - radius));
+          float line = 1.0 - smoothstep(0.018, 0.038, abs(d - radius));
           // Four brackets meet as it shuts.
           float mouth = 0.3 * (1.0 - shut);
           float gap = smoothstep(mouth - 0.05, mouth, min(abs(p.x), abs(p.y)));
@@ -104,7 +104,7 @@ export function createComboPaths(
           float front = ${SEAL_REST.toFixed(2)} + 0.9 * max(0.0, t - 0.12);
           float wave = (1.0 - smoothstep(0.02, 0.1, abs(d - front))) * step(0.12, t) *
             (1.0 - smoothstep(0.6, 0.98, d)) * (1.0 - still);
-          float halo = (1.0 - smoothstep(0.0, 0.2, abs(d - radius))) * 0.35;
+          float halo = (1.0 - smoothstep(0.0, 0.13, abs(d - radius))) * 0.35;
           hot = (1.0 - still) * exp(-abs(t - 0.13) * 11.0);
           alpha = max(max(line * gap, halo), wave * 0.55) * step(0.0, age + still * 9.0);
           alpha *= mix(1.0 - smoothstep(PASS, PASS + 0.5, age), 1.0, path.w);
